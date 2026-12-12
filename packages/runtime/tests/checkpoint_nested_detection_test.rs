@@ -77,7 +77,7 @@ impl Fixture {
         let capability = engine.probe().await;
         assert!(
             capability.available,
-            "T2.1 discovery test requires a real host git >= 2.20: {capability:?}"
+            "discovery test requires a real host git >= 2.20: {capability:?}"
         );
         Self { temp, engine }
     }
@@ -106,7 +106,7 @@ impl Fixture {
 
     async fn capture(&self, run_id: &str) -> CaptureOutcome {
         self.engine
-            .capture(WS, WS, run_id, "t21", "call-t21", false)
+            .capture(WS, WS, run_id, "nested-detect", "call-nested-detect", false)
             .await
             .expect("capture")
     }
@@ -122,7 +122,7 @@ async fn capture_reports_nested_repos_depth_ascending_and_still_flattens() {
     fixture.make_nested_repo("top", "main.rs");
     fixture.write("plain.txt", "ordinary file\n");
 
-    let outcome = fixture.capture("run-t21-a").await;
+    let outcome = fixture.capture("run-a").await;
     assert_eq!(
         outcome.nested_repos,
         vec!["top".to_string(), "deep/nested".to_string()],
@@ -161,7 +161,7 @@ async fn capture_reports_nested_repos_depth_ascending_and_still_flattens() {
     // screen is therefore the on-demand probe (re-stages the worktree); capture
     // warms the cache whenever detection fires (first run, newly added repos).
     // Persisting it instead would make the cache durable state, which it must not be.
-    let again = fixture.capture("run-t21-b").await;
+    let again = fixture.capture("run-b").await;
     assert!(again.no_change, "second capture has no changes");
     assert!(
         again.nested_repos.is_empty(),
@@ -171,7 +171,7 @@ async fn capture_reports_nested_repos_depth_ascending_and_still_flattens() {
 
     // A NEW nested repo added later is detected again (discovery is per-capture).
     fixture.make_nested_repo("later/new", "README.md");
-    let third = fixture.capture("run-t21-c2").await;
+    let third = fixture.capture("run-c2").await;
     assert!(!third.no_change, "the new repo changes the slice");
     assert_eq!(
         third.nested_repos,
@@ -186,7 +186,7 @@ async fn nested_repos_wire_field_is_optional_and_absent_when_nothing_found() {
     let fixture = Fixture::new().await;
     fixture.write("plain.txt", "ordinary file\n");
 
-    let empty = fixture.capture("run-t21-c").await;
+    let empty = fixture.capture("run-c").await;
     let json = serde_json::to_string(&empty).expect("serialize outcome");
     assert!(
         !json.contains("nestedRepos"),
@@ -197,7 +197,7 @@ async fn nested_repos_wire_field_is_optional_and_absent_when_nothing_found() {
     // yields exactly the frozen body (old readers see no new key at all; when the
     // key IS present, CP-side Jackson ignores unknown fields).
     fixture.make_nested_repo("vendor/lib", "README.md");
-    let discovered = fixture.capture("run-t21-d").await;
+    let discovered = fixture.capture("run-d").await;
     assert_eq!(
         discovered.nested_repos,
         vec!["vendor/lib".to_string()],
@@ -260,7 +260,7 @@ async fn detect_endpoint_lists_undeclared_and_flags_declared_roots() {
     );
     // Wire shape: the Rust keyword is renamed to `type`.
     let first = serde_json::to_value(&items[0]).expect("serialize item");
-    assert_eq!(first["type"], "bare", "F4 wire name: {first}");
+    assert_eq!(first["type"], "bare", "wire name: {first}");
     assert!(
         !fixture.temp.path().join(SHADOW_DIR_NAME).exists(),
         "detection never touches the real shadow store"

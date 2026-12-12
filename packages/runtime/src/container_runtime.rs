@@ -75,7 +75,7 @@ async fn main() {
         }
         return;
     }
-    eprintln!("xihe-container-runtime daemon mode retired (PLAN-0347 T1.5); use --oneshot");
+    eprintln!("xihe-container-runtime daemon mode is not supported; use --oneshot");
     std::process::exit(2);
 }
 // ── Oneshot dispatcher ───────────────────────────────────────────────────

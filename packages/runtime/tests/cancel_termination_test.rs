@@ -17,7 +17,7 @@ use xihe_runtime::workspace::WorkspaceManager;
 
 async fn materialize_coding_workspace() -> (WorkspaceManager, TempDir, String, String) {
     let dir = TempDir::new().expect("temp dir");
-    let ws_id = format!("t22b-{}", uuid::Uuid::new_v4());
+    let ws_id = format!("cancel-{}", uuid::Uuid::new_v4());
     let ws_path = dir.path().join(&ws_id).to_string_lossy().to_string();
     let mut mgr = WorkspaceManager::new();
     let state = mgr

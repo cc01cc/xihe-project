@@ -341,7 +341,7 @@ async fn t3_5_no_git_full_chain_smoke() {
 
     // capture #1
     let first = service
-        .capture("ws-1", "ws-1", "t35-run-1", "tester", "call-1", false)
+        .capture("ws-1", "ws-1", "capture-run-1", "tester", "call-1", false)
         .await
         .expect("capture #1 must not need git");
     let first_ref = first.slice_ref.expect("slice #1");
@@ -349,7 +349,7 @@ async fn t3_5_no_git_full_chain_smoke() {
     // capture #2 after a change
     std::fs::write(work.join("a.txt"), "alpha-modified").expect("mutate a");
     let second = service
-        .capture("ws-1", "ws-1", "t35-run-2", "tester", "call-2", false)
+        .capture("ws-1", "ws-1", "capture-run-2", "tester", "call-2", false)
         .await
         .expect("capture #2 must not need git");
     let second_ref = second.slice_ref.expect("slice #2");
@@ -436,7 +436,7 @@ async fn t3_5_no_git_full_chain_smoke() {
     assert!(diagnostics.fsck.ok);
 
     let report = serde_json::json!({
-        "suite": "t3-5-no-git-full-chain",
+        "suite": "no-git-full-chain",
         "path_stripped": true,
         "captures": 2,
         "list_slices": list.slices.len(),
@@ -450,10 +450,10 @@ async fn t3_5_no_git_full_chain_smoke() {
         "expected_warn_text": "checkpoint self capture: shadow backup skipped; store slice remains authoritative",
     });
     eprintln!(
-        "T35_REPORT {}",
+        "CHECKPOINT_REPORT {}",
         serde_json::to_string_pretty(&report).expect("report")
     );
-    if let Ok(path) = std::env::var("T35_REPORT_PATH") {
+    if let Ok(path) = std::env::var("CHECKPOINT_REPORT_PATH") {
         let target = std::path::Path::new(&path);
         if let Some(parent) = target.parent() {
             std::fs::create_dir_all(parent).expect("report dir");

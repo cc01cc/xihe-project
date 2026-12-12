@@ -110,8 +110,8 @@ const GATE_MIN_RMCP_VERSION: (u32, u32, u32) = (3, 11, 0);
 /// JSON-RPC 的 -32601 Method not found（`rmcp::model::ErrorCode::METHOD_NOT_FOUND`）。
 const METHOD_NOT_FOUND: i64 = -32601;
 const PROBE_FILE: &str = "capability-probe.txt";
-const PROBE_MARKER: &str = "task-1088-capability-probe";
-const PROBE_TOKEN: &str = "task-1088-test-token";
+const PROBE_MARKER: &str = "capability-probe";
+const PROBE_TOKEN: &str = "test-token";
 #[cfg(windows)]
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
@@ -274,7 +274,7 @@ impl CapabilityGateHarness {
             .env("XIHE_RUNTIME_PORT", runtime_port.to_string())
             .env("XIHE_CP_URL", format!("http://{cp_addr}"))
             .env("XIHE_RUNTIME_INBOUND_TOKEN", PROBE_TOKEN)
-            .env("XIHE_RUNTIME_SERVICE_TOKEN", "task-1088-test-service-token")
+            .env("XIHE_RUNTIME_SERVICE_TOKEN", "test-service-token")
             .env("XIHE_WORKSPACE_HOST_ROOT", workspace_root.path())
             .env("XIHE_RUNTIME_STATE_DIR", &state_dir)
             .env("XIHE_LOG_DIR", &log_dir)
@@ -583,11 +583,11 @@ async fn undeclared_capabilities_are_rejected_while_declared_tools_stay_usable()
     let negatives: [(u64, &str, Value); 4] = [
         (4, "prompts/list", json!({})),
         (5, "resources/list", json!({})),
-        (6, "prompts/get", json!({"name": "task-1088-absent"})),
+        (6, "prompts/get", json!({"name": "absent-prompt"})),
         (
             7,
             "resources/read",
-            json!({"uri": "file:///task-1088-absent.txt"}),
+            json!({"uri": "file:///absent.txt"}),
         ),
     ];
     for (id, method, params) in negatives {
@@ -625,7 +625,7 @@ async fn negative_capability_calls_do_not_poison_the_session_for_declared_tools(
         .rpc(
             3,
             "resources/read",
-            json!({"uri": "file:///task-1088-absent.txt"}),
+            json!({"uri": "file:///absent.txt"}),
             Some(&session),
         )
         .await;

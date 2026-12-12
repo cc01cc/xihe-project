@@ -626,7 +626,7 @@ mod tests {
         lifecycle.complete_destroy("ws-1").await;
         assert!(
             registry.get("ws-1").await.is_none(),
-            "F2: no destroyed residency"
+            "no destroyed residency"
         );
         let status = registry.status("ws-1").await.expect("status marker kept");
         assert_eq!(status.state, MaterializationState::Released);

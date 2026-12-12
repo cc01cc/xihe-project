@@ -23,7 +23,7 @@ pub(super) fn pump_stream<R: Read>(mut reader: R, path: &Path, counters: &Output
             tracing::warn!(
                 path = %path.display(),
                 error = %error,
-                "PLAN-0393: job output file open failed; draining stream instead"
+                "job output file open failed; draining stream instead"
             );
             drain(&mut reader);
             counters.truncated.store(true, Ordering::Relaxed);
@@ -43,7 +43,7 @@ pub(super) fn pump_stream<R: Read>(mut reader: R, path: &Path, counters: &Output
                         tracing::warn!(
                             path = %path.display(),
                             error = %error,
-                            "PLAN-0393: job output write failed"
+                            "job output write failed"
                         );
                         counters.truncated.store(true, Ordering::Relaxed);
                         drain(&mut reader);
@@ -65,7 +65,7 @@ pub(super) fn pump_stream<R: Read>(mut reader: R, path: &Path, counters: &Output
                 tracing::warn!(
                     path = %path.display(),
                     error = %error,
-                    "PLAN-0393: job output read failed"
+                    "job output read failed"
                 );
                 break;
             }

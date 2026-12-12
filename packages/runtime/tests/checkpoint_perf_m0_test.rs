@@ -22,7 +22,7 @@ use xihe_runtime::checkpoint::{CaptureOutcome, ShadowGit};
 mod checkpoint_test_support;
 use checkpoint_test_support::{RestoreTestSupport, declare_primary_root};
 
-const WS: &str = "ws-perf-m0";
+const WS: &str = "ws-perf";
 
 struct Fixture {
     temp: TempDir,
@@ -38,7 +38,7 @@ impl Fixture {
         let capability = engine.probe().await;
         assert!(
             capability.available,
-            "M0 perf harness requires real host git >= 2.20: {capability:?}"
+            "perf harness requires real host git >= 2.20: {capability:?}"
         );
         Self { temp, engine }
     }
@@ -74,7 +74,7 @@ impl Fixture {
 
     async fn capture(&self, run_id: &str) -> CaptureOutcome {
         self.engine
-            .capture(WS, WS, run_id, "perf-m0", "call-perf-m0", false)
+            .capture(WS, WS, run_id, "perf", "call-perf", false)
             .await
             .expect("capture")
     }
@@ -171,7 +171,7 @@ fn print_stats(label: &str, samples: &[u128], extra: &str) -> Stats {
         ""
     };
     eprintln!(
-        "[perf-m0] {label} n={} p50={}ms p95={}ms{p95_note} max={}ms samples=[{samples_joined}] {extra}",
+        "[perf] {label} n={} p50={}ms p95={}ms{p95_note} max={}ms samples=[{samples_joined}] {extra}",
         stats.n, stats.p50_ms, stats.p95_ms, stats.max_ms
     );
     stats
@@ -181,10 +181,10 @@ fn print_stats(label: &str, samples: &[u128], extra: &str) -> Stats {
 #[tokio::test]
 async fn m0_s0_small_100() {
     let fixture = Fixture::new().await;
-    eprintln!("[perf-m0] === S0 100×1KiB ===");
+    eprintln!("[perf] === S0 100×1KiB ===");
 
     fixture.write_bytes("seed.txt", 16);
-    let _ = fixture.capture("m0-s0-seed").await;
+    let _ = fixture.capture("s0-seed").await;
 
     for index in 0..100 {
         fixture.write_bytes(&format!("src/f{index:04}.txt"), 1024);
@@ -194,14 +194,14 @@ async fn m0_s0_small_100() {
         // Each sample: modify a distinct batch then capture (incremental path).
         if sample == 0 {
             let started = Instant::now();
-            let outcome = fixture.capture("m0-s0-first").await;
+            let outcome = fixture.capture("s0-first").await;
             first.push(started.elapsed().as_millis());
             assert_eq!(outcome.changed_files.len(), 100);
         } else {
             let path = format!("src/f{sample:04}.txt");
             fixture.write_bytes(&path, 1024 + sample);
             let started = Instant::now();
-            let outcome = fixture.capture(&format!("m0-s0-incr-{sample}")).await;
+            let outcome = fixture.capture(&format!("s0-incr-{sample}")).await;
             first.push(started.elapsed().as_millis());
             assert!(!outcome.no_change);
         }
@@ -220,7 +220,7 @@ async fn m0_s0_small_100() {
     let mut noops = Vec::new();
     for sample in 0..5 {
         let started = Instant::now();
-        let outcome = fixture.capture(&format!("m0-s0-noop-{sample}")).await;
+        let outcome = fixture.capture(&format!("s0-noop-{sample}")).await;
         noops.push(started.elapsed().as_millis());
         assert!(
             outcome.no_change,
@@ -278,23 +278,23 @@ async fn m0_s0_small_100() {
     let cleanup_ms = started.elapsed().as_millis();
     assert!(cleanup.removed);
     assert_eq!(fixture.shadow_size(), 0);
-    eprintln!("[perf-m0] S0.cleanup {cleanup_ms}ms (baseline-only)");
+    eprintln!("[perf] S0.cleanup {cleanup_ms}ms (baseline-only)");
 }
 
 /// S1: 500×1KiB — aligns with checkpoint_budget_test scale.
 #[tokio::test]
 async fn m0_s1_medium_500() {
     let fixture = Fixture::new().await;
-    eprintln!("[perf-m0] === S1 500×1KiB ===");
+    eprintln!("[perf] === S1 500×1KiB ===");
 
     fixture.write_bytes("seed.txt", 16);
-    let _ = fixture.capture("m0-s1-seed").await;
+    let _ = fixture.capture("s1-seed").await;
 
     for index in 0..500 {
         fixture.write_bytes(&format!("bulk/f{index:04}.txt"), 1024);
     }
     let started = Instant::now();
-    let base = fixture.capture("m0-s1-first").await;
+    let base = fixture.capture("s1-first").await;
     let first_ms = started.elapsed().as_millis();
     assert_eq!(base.changed_files.len(), 500);
     let mut samples = vec![first_ms];
@@ -304,7 +304,7 @@ async fn m0_s1_medium_500() {
             fixture.write_bytes(&path, 1024 + sample);
         }
         let started = Instant::now();
-        let outcome = fixture.capture(&format!("m0-s1-incr-{sample}")).await;
+        let outcome = fixture.capture(&format!("s1-incr-{sample}")).await;
         samples.push(started.elapsed().as_millis());
         assert!(!outcome.no_change);
     }
@@ -324,7 +324,7 @@ async fn m0_s1_medium_500() {
     let mut noops = Vec::new();
     for sample in 0..5 {
         let started = Instant::now();
-        let outcome = fixture.capture(&format!("m0-s1-noop-{sample}")).await;
+        let outcome = fixture.capture(&format!("s1-noop-{sample}")).await;
         noops.push(started.elapsed().as_millis());
         assert!(outcome.no_change);
     }
@@ -382,10 +382,10 @@ async fn m0_s1_medium_500() {
 #[tokio::test]
 async fn m0_s2_code_repo_5k() {
     let fixture = Fixture::new().await;
-    eprintln!("[perf-m0] === S2 5k code-repo proportion ===");
+    eprintln!("[perf] === S2 5k code-repo proportion ===");
 
     fixture.write_bytes("seed.txt", 16);
-    let _ = fixture.capture("m0-s2-seed").await;
+    let _ = fixture.capture("s2-seed").await;
 
     let total = 5000usize;
     let n_small = total * 75 / 100; // 3750
@@ -432,12 +432,12 @@ async fn m0_s2_code_repo_5k() {
     }
 
     eprintln!(
-        "[perf-m0] S2 fixture written small={n_small} medium={n_medium} large={n_large} oversized={n_oversized}"
+        "[perf] S2 fixture written small={n_small} medium={n_medium} large={n_large} oversized={n_oversized}"
     );
 
     // C-first: full tree capture
     let started = Instant::now();
-    let first = fixture.capture("m0-s2-first").await;
+    let first = fixture.capture("s2-first").await;
     let first_ms = started.elapsed().as_millis();
     assert!(!first.no_change);
     let changed = first.changed_files.len();
@@ -459,7 +459,7 @@ async fn m0_s2_code_repo_5k() {
         fixture.write_bytes(&format!("src/core/s{index:05}.ts"), 512 + index);
     }
     let started = Instant::now();
-    let incr1 = fixture.capture("m0-s2-incr1").await;
+    let incr1 = fixture.capture("s2-incr1").await;
     let incr1_ms = started.elapsed().as_millis();
     assert!(!incr1.no_change);
     print_stats(
@@ -473,7 +473,7 @@ async fn m0_s2_code_repo_5k() {
         fixture.write_bytes(&format!("src/adapters/s{index:05}.ts"), 300 + index);
     }
     let started = Instant::now();
-    let incr5 = fixture.capture("m0-s2-incr5").await;
+    let incr5 = fixture.capture("s2-incr5").await;
     let incr5_ms = started.elapsed().as_millis();
     assert!(!incr5.no_change);
     print_stats(
@@ -486,7 +486,7 @@ async fn m0_s2_code_repo_5k() {
     let mut noops = Vec::new();
     for sample in 0..3 {
         let started = Instant::now();
-        let outcome = fixture.capture(&format!("m0-s2-noop-{sample}")).await;
+        let outcome = fixture.capture(&format!("s2-noop-{sample}")).await;
         noops.push(started.elapsed().as_millis());
         assert!(outcome.no_change);
     }
@@ -496,7 +496,7 @@ async fn m0_s2_code_repo_5k() {
     let large_path = "assets/static/o00000.bin";
     fixture.write_incompressible(large_path, 8 * 1024 * 1024);
     let started = Instant::now();
-    let large = fixture.capture("m0-s2-large").await;
+    let large = fixture.capture("s2-large").await;
     let large_ms = started.elapsed().as_millis();
     assert!(!large.no_change);
     print_stats(
@@ -565,7 +565,7 @@ async fn m0_s2_code_repo_5k() {
     );
 }
 
-/// P2.4 gate 4: independent 10k self-store fixture, incremental capture and
+/// Self-store gate: independent 10k self-store fixture, incremental capture and
 /// self-vs-git restore ratio. Run with `--ignored` (large disk/time fixture).
 #[tokio::test]
 #[ignore = "P2.4 10k self performance/RSS fixture; run with --ignored --nocapture"]
@@ -585,7 +585,7 @@ async fn m0_s6_self_10k() {
     let store = Store::open(&store_root).expect("store");
     fixture.write_bytes("seed.txt", 16);
     let _ = self_engine
-        .capture(WS, WS, "m0-s6-seed", "perf-m0", "m0-s6-seed-call", false)
+        .capture(WS, WS, "s6-seed", "perf", "s6-seed-call", false)
         .await
         .expect("seed capture");
 
@@ -616,7 +616,7 @@ async fn m0_s6_self_10k() {
 
     let first_started = Instant::now();
     let first = self_engine
-        .capture(WS, WS, "m0-s6-first", "perf-m0", "m0-s6-first-call", false)
+        .capture(WS, WS, "s6-first", "perf", "s6-first-call", false)
         .await
         .expect("first capture");
     let first_ms = first_started.elapsed().as_millis();
@@ -628,7 +628,7 @@ async fn m0_s6_self_10k() {
     }
     let incr_started = Instant::now();
     let incr = self_engine
-        .capture(WS, WS, "m0-s6-incr", "perf-m0", "m0-s6-incr-call", false)
+        .capture(WS, WS, "s6-incr", "perf", "s6-incr-call", false)
         .await
         .expect("incremental capture");
     let incr_ms = incr_started.elapsed().as_millis();
@@ -669,7 +669,7 @@ async fn m0_s6_self_10k() {
     assert_eq!(git_restore.counts.failed, 0);
     let ratio = self_restore_ms as f64 / git_restore_ms.max(1) as f64;
     eprintln!(
-        "[perf-m0] SELF10K files={} first_ms={first_ms} incr_ms={incr_ms} self_restore_ms={self_restore_ms} git_restore_ms={git_restore_ms} ratio={ratio:.3} self_restored={} git_restored={}",
+        "[perf] SELF10K files={} first_ms={first_ms} incr_ms={incr_ms} self_restore_ms={self_restore_ms} git_restore_ms={git_restore_ms} ratio={ratio:.3} self_restored={} git_restored={}",
         small + medium + large + oversized + 1,
         self_stats.restored,
         git_restore.counts.restored
@@ -696,7 +696,7 @@ async fn m0_s6_self_10k() {
             .map(|d| d.as_millis())
             .unwrap_or(0),
     });
-    if let Ok(path) = std::env::var("P24_10K_OUT") {
+    if let Ok(path) = std::env::var("SELF_10K_OUT") {
         std::fs::write(path, serde_json::to_vec_pretty(&payload).expect("json"))
             .expect("write 10k evidence");
     }

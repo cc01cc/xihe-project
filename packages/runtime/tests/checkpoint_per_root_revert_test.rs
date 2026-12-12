@@ -24,7 +24,7 @@ impl Fixture {
         let capability = engine.probe().await;
         assert!(
             capability.available,
-            "M8 per-root revert requires a real host git >= 2.20: {capability:?}"
+            "per-root revert requires a real host git >= 2.20: {capability:?}"
         );
         Self { temp }
     }

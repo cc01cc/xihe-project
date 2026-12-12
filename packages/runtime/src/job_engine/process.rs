@@ -58,7 +58,7 @@ pub(super) fn spawn_watcher(entry: Arc<JobEntry>, timeout_ms: u64) {
                         tracing::warn!(
                             job_id = %entry.job_id,
                             error = %error,
-                            "PLAN-0393: timeout terminate failed"
+                            "timeout terminate failed"
                         );
                     }
                     let code = reap_child(&entry);
@@ -79,7 +79,7 @@ pub(super) fn spawn_watcher(entry: Arc<JobEntry>, timeout_ms: u64) {
                     tracing::warn!(
                         job_id = %entry.job_id,
                         wait_result = other,
-                        "PLAN-0393: unexpected process wait result"
+                        "unexpected process wait result"
                     );
                     entry.finish(JobStatus::Failed, None);
                 }
@@ -194,7 +194,7 @@ pub(super) fn terminate_and_confirm(entry: &Arc<JobEntry>) -> TerminateReport {
         tracing::warn!(
             job_id = %entry.job_id,
             confirmed,
-            "PLAN-0393: cancel used the recorded taskkill fallback"
+            "cancel used the recorded taskkill fallback"
         );
     }
     TerminateReport {
@@ -257,7 +257,7 @@ fn wait_until_empty(entry: &Arc<JobEntry>, timeout: Duration) -> bool {
                 tracing::warn!(
                     job_id = %entry.job_id,
                     error = %error,
-                    "PLAN-0393: job object pid query failed while confirming cancel"
+                    "job object pid query failed while confirming cancel"
                 );
             }
         }
@@ -266,7 +266,7 @@ fn wait_until_empty(entry: &Arc<JobEntry>, timeout: Duration) -> bool {
                 tracing::warn!(
                     job_id = %entry.job_id,
                     active,
-                    "PLAN-0393: job tree still active after the cancel window"
+                    "job tree still active after the cancel window"
                 );
             }
             return false;
@@ -305,12 +305,12 @@ fn taskkill_tree(entry: &Arc<JobEntry>) {
         Ok(status) => tracing::warn!(
             job_id = %entry.job_id,
             code = status.code().unwrap_or(-1),
-            "PLAN-0393: taskkill fallback did not report success"
+            "taskkill fallback did not report success"
         ),
         Err(error) => tracing::warn!(
             job_id = %entry.job_id,
             error = %error,
-            "PLAN-0393: taskkill fallback could not be spawned"
+            "taskkill fallback could not be spawned"
         ),
     }
 }
@@ -343,7 +343,7 @@ pub(super) fn reap_child(entry: &Arc<JobEntry>) -> Option<i32> {
             tracing::warn!(
                 job_id = %entry.job_id,
                 error = %error,
-                "PLAN-0393: child reap failed"
+                "child reap failed"
             );
             None
         }

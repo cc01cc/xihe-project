@@ -114,7 +114,7 @@ async fn read_capped<R: tokio::io::AsyncRead + Unpin>(
                 }
             }
             Err(error) => {
-                tracing::warn!(error = %error, "PLAN-0379: capped capture read failed");
+                tracing::warn!(error = %error, "capped capture read failed");
                 break;
             }
         }

@@ -41,10 +41,10 @@ impl Fixture {
         let capability = engine.probe().await;
         assert!(
             capability.available,
-            "T2.0 spike requires a real host git >= 2.20 (spec §6.0): {capability:?}"
+            "shadow-git test requires a real host git >= 2.20: {capability:?}"
         );
         eprintln!(
-            "T2.0 git capability: {}",
+            "git capability: {}",
             capability.version.as_deref().unwrap_or("unknown")
         );
         Self { temp, engine }
@@ -169,7 +169,7 @@ fn sorted(outcome: &CaptureOutcome) -> Vec<(String, String)> {
 
 fn noise_failure(engine: &ShadowGit, outcome: &CaptureOutcome) -> String {
     format!(
-        "spike(a) FAILED: the shadow snapshot reported noise that must not exist.\nchanged_files: {:#?}\n--- shadow state ---\n{}\n--- STOP (T2.0): report this git output verbatim; next step is an explicit `.git/**` exclude decision ---",
+        "spike(a) FAILED: the shadow snapshot reported noise that must not exist.\nchanged_files: {:#?}\n--- shadow state ---\n{}\n--- STOP: report this git output verbatim; next step is an explicit `.git/**` exclude decision ---",
         outcome.changed_files,
         dump_shadow_state(engine)
     )
@@ -275,7 +275,7 @@ async fn spike_a2_nested_repository_files_are_flattened_into_the_parent_slice() 
     let first = fixture.capture("run-n1").await;
     assert!(
         first.opaque_nested_repos.is_empty(),
-        "L1 flattens nested repositories; nothing stays opaque: {:?}",
+        "the slice flattens nested repositories; nothing stays opaque: {:?}",
         first.opaque_nested_repos
     );
     assert_eq!(

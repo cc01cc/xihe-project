@@ -410,7 +410,7 @@ impl JobEngine {
             tracing::warn!(
                 job_id = %job_id,
                 confirmed = report.confirmed,
-                "PLAN-0393: cancel went through the recorded taskkill fallback"
+                "cancel went through the recorded taskkill fallback"
             );
         }
         if report.confirmed {
@@ -492,7 +492,7 @@ impl JobEngine {
                     Err(error) => tracing::warn!(
                         job_output_dir = %entry.path().display(),
                         error = %error,
-                        "PLAN-0393: failed to remove orphan job output dir"
+                        "failed to remove orphan job output dir"
                     ),
                 }
             }
@@ -561,7 +561,7 @@ impl JobEngine {
                 tracing::warn!(
                     job_id = %job_id,
                     error = %error,
-                    "PLAN-0393: job output directory removal failed"
+                    "job output directory removal failed"
                 );
                 let mut state = entry.state.lock().expect("job state poisoned");
                 state.cleanup = CleanupState::Failed;

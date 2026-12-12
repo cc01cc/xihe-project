@@ -424,20 +424,20 @@ mod tests {
         let mut env = BTreeMap::new();
         env.insert(
             "LOCALAPPDATA".to_string(),
-            "C:/Users/x/AppData/Local".to_string(),
+            "workspace/localappdata".to_string(),
         );
         assert_eq!(
             install_dir_from(env_of(&env)),
-            PathBuf::from("C:/Users/x/AppData/Local/Xihe/mxc")
+            PathBuf::from("workspace/localappdata/Xihe/mxc")
         );
 
         env.insert(
             MXC_INSTALL_DIR_ENV.to_string(),
-            " D:/custom/xihe-mxc ".to_string(),
+            " workspace/custom/xihe-mxc ".to_string(),
         );
         assert_eq!(
             install_dir_from(env_of(&env)),
-            PathBuf::from("D:/custom/xihe-mxc")
+            PathBuf::from("workspace/custom/xihe-mxc")
         );
     }
 
@@ -629,7 +629,7 @@ mod tests {
         };
         let probed = resolve_answering_probe_from(bare);
         let launched = resolve_from(bare);
-        eprintln!("[task-1050] bare probe={probed:?} launch={launched:?}");
+        eprintln!("[mxc] bare probe={probed:?} launch={launched:?}");
         assert_eq!(probed, None, "bare name must not look available");
         assert!(
             matches!(launched, Err(MxcResolveError::EnvOverrideMissing(_))),
@@ -643,7 +643,7 @@ mod tests {
         match (resolve_mxc_executable(), &probed) {
             (Ok(resolved), Some(path)) => {
                 eprintln!(
-                    "[task-1050] live probe={path:?} launch={:?} source={:?}",
+                    "[mxc] live probe={path:?} launch={:?} source={:?}",
                     resolved.path, resolved.source
                 );
                 assert_eq!(*path, resolved.path, "probe must resolve the launch path");
@@ -651,7 +651,7 @@ mod tests {
             }
             (Ok(resolved), None) => {
                 eprintln!(
-                    "[task-1050] installed but not answering --probe: {:?}",
+                    "[mxc] installed but not answering --probe: {:?}",
                     resolved.path
                 );
             }

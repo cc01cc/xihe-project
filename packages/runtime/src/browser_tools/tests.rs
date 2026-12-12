@@ -187,7 +187,7 @@ fn click_target_classification() {
 }
 
 const PROBE_PAGE: &str = r#"<!doctype html>
-<html><head><title>task-993 browser probe</title></head>
+<html><head><title>browser probe</title></head>
 <body>
   <h1>Browser probe</h1>
   <span id="status">idle</span>
@@ -243,7 +243,7 @@ async fn real_browser_navigate_snapshot_click_screenshot() {
         .await
         .expect("navigate");
     eprintln!("REAL_BROWSER nav url={} title={}", nav.url, nav.title);
-    assert_eq!(nav.title, "task-993 browser probe");
+    assert_eq!(nav.title, "browser probe");
     assert!(
         nav.note.contains("not isolated"),
         "host-mode disclaimer missing"
@@ -352,7 +352,7 @@ async fn registry_shares_one_page_per_session_and_isolates_others() {
         .navigate(&format!("{origin}/"))
         .await
         .expect("navigate through handle A");
-    assert_eq!(nav.title, "task-993 browser probe");
+    assert_eq!(nav.title, "browser probe");
 
     // A handle that never navigated must still see the same page.
     let snap = second
@@ -453,7 +453,7 @@ async fn registry_evicts_by_capacity_and_idle_ttl_then_rebuilds_on_navigate() {
             .navigate(&format!("{origin}/"))
             .await
             .expect("navigate A");
-        assert_eq!(nav.title, "task-993 browser probe");
+        assert_eq!(nav.title, "browser probe");
     } // per-call handle drops; only the registry keeps the page alive
     assert_eq!(capped.len(), 1, "one live page before eviction");
 
@@ -472,7 +472,7 @@ async fn registry_evicts_by_capacity_and_idle_ttl_then_rebuilds_on_navigate() {
         .navigate(&format!("{origin}/"))
         .await
         .expect("navigate after eviction launches a fresh page");
-    assert_eq!(nav.title, "task-993 browser probe");
+    assert_eq!(nav.title, "browser probe");
     let snap = rebuilt.snapshot().await.expect("snapshot after rebuild");
     assert!(
         snap.text.contains("idle"),
@@ -507,7 +507,7 @@ async fn registry_evicts_by_capacity_and_idle_ttl_then_rebuilds_on_navigate() {
         .navigate(&format!("{origin}/"))
         .await
         .expect("navigate after idle eviction");
-    assert_eq!(nav.title, "task-993 browser probe");
+    assert_eq!(nav.title, "browser probe");
     after_ttl.shutdown().await;
 
     server.abort();

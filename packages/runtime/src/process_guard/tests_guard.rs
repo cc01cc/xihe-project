@@ -219,7 +219,7 @@
     async fn cleanup_failure_keeps_the_timeout_error() {
         let directory = tempfile::tempdir().expect("temporary workspace directory");
         let _injection = super::test_seam::inject(super::RuntimeError::ProcessTreeCleanupFailed {
-            detail: "injected by the BL-606 cleanup seam".to_string(),
+            detail: "injected by the cleanup seam".to_string(),
         });
         let error = super::execute(super::ProcessRequest {
             contract_version: CONTRACT_VERSION.to_string(),
@@ -536,7 +536,7 @@
             let found = tier_dependent_keys(&policy);
             assert!(
                 found.is_empty(),
-                "generated MXC policy carries tier-dependent keys {found:?}; see task-562"
+                "generated MXC policy carries tier-dependent keys {found:?}"
             );
         }
     }

@@ -86,7 +86,7 @@ fn no_callers_of_the_dead_one_shot_path_outside_its_own_module() {
     }
     assert!(
         violations.is_empty(),
-        "do not re-wire process_guard::execute - route new callers through job_engine::validate_cwd (task-559)\nfound: {violations:#?}"
+        "do not re-wire process_guard::execute - route new callers through job_engine::validate_cwd\nfound: {violations:#?}"
     );
 }
 

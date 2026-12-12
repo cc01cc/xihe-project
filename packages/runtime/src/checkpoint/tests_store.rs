@@ -126,7 +126,7 @@
         assert!(report.ok && report.blockers.is_empty(), "{report:?}");
 
         let json = serde_json::json!({
-            "suite": "p3-migration-tool",
+            "suite": "store-migration-tool",
             "first_run": first,
             "rerun": second,
             "byte_checked_entries": checked_entries,
@@ -250,7 +250,7 @@
         }
 
         let report = serde_json::json!({
-            "suite": "p3-migration-verify",
+            "suite": "store-migration-verify",
             "mode": "dual legacy workspace -> store vs shadow",
             "slices": refs_collected.len(),
             "entries": total_entries,
@@ -349,8 +349,8 @@
             .join("..")
             .join(".local")
             .join("evidence")
-            .join("plan-0653")
-            .join("p2.0-real-backfill");
+            .join("checkpoint-backfill")
+            .join("real-backfill");
         if evidence.exists() {
             std::fs::remove_dir_all(&evidence).expect("clean fixture");
         }
@@ -376,7 +376,7 @@
         )
         .expect("write report");
         eprintln!(
-            "P2_REAL_BACKFILL {}",
+            "REAL_BACKFILL {}",
             serde_json::to_string(&report).expect("report")
         );
     }
@@ -387,13 +387,13 @@
         use crate::checkpoint_store::gc::{GcOptions, gc};
         use crate::checkpoint_store::preflight::{PreflightOptions, run_preflight};
 
-        let store_path = std::env::var("P24_STORE").expect("P24_STORE");
-        let roots = std::env::var("P24_ROOTS")
-            .expect("P24_ROOTS")
+        let store_path = std::env::var("BACKFILL_STORE").expect("BACKFILL_STORE");
+        let roots = std::env::var("BACKFILL_ROOTS")
+            .expect("BACKFILL_ROOTS")
             .split(',')
             .map(str::to_owned)
             .collect::<Vec<_>>();
-        let shadow_root = std::env::var("P24_SHADOW_ROOT").expect("P24_SHADOW_ROOT");
+        let shadow_root = std::env::var("BACKFILL_SHADOW_ROOT").expect("BACKFILL_SHADOW_ROOT");
         let store = Store::open(&store_path).expect("open store");
         let mut shadows = HashMap::new();
         for root in &roots {
@@ -431,12 +431,12 @@
             "gc": gc,
             "storePath": store_path,
         });
-        if let Ok(out) = std::env::var("P24_OUT") {
+        if let Ok(out) = std::env::var("BACKFILL_OUT") {
             std::fs::write(&out, serde_json::to_vec_pretty(&payload).expect("json"))
-                .expect("write P24_OUT");
+                .expect("write BACKFILL_OUT");
         }
         eprintln!(
-            "P24_REAL {}",
+            "BACKFILL_REAL {}",
             serde_json::to_string(&payload).expect("payload")
         );
     }
@@ -447,10 +447,10 @@
         use crate::checkpoint_store::blob::{blob_path, write_blob};
         use crate::checkpoint_store::gc::{GcOptions, gc};
 
-        let store_path = std::env::var("P24_STORE").expect("P24_STORE");
+        let store_path = std::env::var("BACKFILL_STORE").expect("BACKFILL_STORE");
         let store = Store::open(&store_path).expect("open store");
         let content = format!(
-            "p24-unreferenced-orphan-{}",
+            "unreferenced-orphan-{}",
             std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
                 .expect("clock")
@@ -484,12 +484,12 @@
                 .map(|duration| duration.as_millis())
                 .unwrap_or(0),
         });
-        if let Ok(out) = std::env::var("P24_OUT") {
+        if let Ok(out) = std::env::var("BACKFILL_OUT") {
             std::fs::write(&out, serde_json::to_vec_pretty(&payload).expect("json"))
-                .expect("write P24_OUT");
+                .expect("write BACKFILL_OUT");
         }
         eprintln!(
-            "P24_ORPHAN {}",
+            "BACKFILL_ORPHAN {}",
             serde_json::to_string(&payload).expect("payload")
         );
     }
@@ -589,7 +589,7 @@
             assert_eq!(&actual, expected, "slice {slice_id}");
         }
         eprintln!(
-            "V6_ROUNDS store_slices={} git_refs={}",
+            "ROUNDS_REPORT store_slices={} git_refs={}",
             store_slices.len(),
             git_refs.len()
         );
@@ -886,6 +886,6 @@
         assert_eq!(
             dual_engine.store_failures(),
             0,
-            "P2 gate requires zero store failures"
+            "backfill gate requires zero store failures"
         );
     }

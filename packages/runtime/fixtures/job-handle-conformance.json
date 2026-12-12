@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "contract": "job-handle-v1",
-  "description": "Backend-neutral JobHandle conformance fixture. PLAN-0392/0394/0395 must satisfy every case with their own adapter; PLAN-0390 only validates this file is self-consistent.",
+  "description": "Backend-neutral JobHandle conformance fixture. Every backend adapter must satisfy every case; this file only validates itself.",
   "statusEnum": ["pending", "running", "succeeded", "failed", "timed_out", "cancelled", "unknown"],
   "cleanupStatusEnum": ["not_started", "running", "completed", "failed"],
   "cancelOutcomeEnum": ["cancelled", "not_found", "unconfirmed", "already_terminal"],

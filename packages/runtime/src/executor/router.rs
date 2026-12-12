@@ -615,7 +615,7 @@ impl WorkspaceExecutionRouter {
                                     == crate::job_engine::CancelOutcome::Cancelled
                         );
                         if let Err(error) = self.job_engine.cleanup(&job_id) {
-                            tracing::warn!(job_id = %job_id, error = %error, "PLAN-0397: cancelled one-shot cleanup failed");
+                            tracing::warn!(job_id = %job_id, error = %error, "cancelled one-shot cleanup failed");
                         }
                         return Err(RuntimeError::Cancelled {
                             detail: format!("one-shot job {job_id} cancelled by request"),
@@ -647,7 +647,7 @@ impl WorkspaceExecutionRouter {
                 let (stdout, stdout_truncated) = read("stdout");
                 let (stderr, stderr_truncated) = read("stderr");
                 if let Err(error) = self.job_engine.cleanup(&job_id) {
-                    tracing::warn!(job_id = %job_id, error = %error, "PLAN-0397: one-shot job cleanup failed");
+                    tracing::warn!(job_id = %job_id, error = %error, "one-shot job cleanup failed");
                 }
                 match snapshot.status {
                     crate::job_engine::JobStatus::TimedOut => Err(RuntimeError::ProcessTimeout {

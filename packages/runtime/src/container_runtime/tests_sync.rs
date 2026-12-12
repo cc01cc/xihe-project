@@ -16,7 +16,7 @@
         let big = vec![b'x'; 4096 + 2048];
         let (stdout, stderr, artifact, stdout_cut, stderr_cut) =
             retain_sync_output(tmp.path(), "ws-1", &big, b"tail-err", 4096);
-        let artifact = artifact.expect("over-limit output must produce a ref (B3 regression)");
+        let artifact = artifact.expect("over-limit output must produce a ref");
         assert!(stdout_cut && !stderr_cut);
         assert!(stdout.starts_with(&"x".repeat(4096)));
         assert!(stdout.ends_with("[truncated to 4096 bytes]"));

@@ -91,7 +91,7 @@ pub fn build_mxc_job_with_roots(
                 matched_path: cwd_scope.matched_path.clone(),
             }
         ),
-        "task-1745: MXC job root scope"
+        "MXC job root scope"
     );
     let workspace = PathBuf::from(&request.workspace_path);
     let cwd = request
@@ -436,7 +436,7 @@ mod tests {
             serde_json::from_slice(&std::fs::read(&policy_path).expect("policy file"))
                 .expect("policy json");
         println!(
-            "task-979 multi-root policy filesystem: {}",
+            "multi-root policy filesystem: {}",
             policy["filesystem"]
         );
         let granted = policy["filesystem"]["readwritePaths"]
@@ -782,11 +782,11 @@ mod tests {
             .output()
             .expect("run wxc-exec priority probe");
         println!(
-            "task-1723 priority probe stderr: {}",
+            "priority probe stderr: {}",
             String::from_utf8_lossy(&output.stderr)
         );
         println!(
-            "task-1723 priority probe stdout: {}",
+            "priority probe stdout: {}",
             String::from_utf8_lossy(&output.stdout)
         );
         assert!(output.status.success(), "wxc-exec priority probe failed");
@@ -867,7 +867,7 @@ mod tests {
             assert!(names.iter().any(|name| name == "PATH"), "{names:?}");
             assert!(names.iter().any(|name| name == "SystemRoot"), "{names:?}");
         }
-        println!("task-552 file-worker policy env names: {names:?}");
+        println!("file-worker policy env names: {names:?}");
         std::fs::remove_dir_all(root).expect("remove worker test output");
     }
 }

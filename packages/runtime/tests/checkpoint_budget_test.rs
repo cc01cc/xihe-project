@@ -32,7 +32,7 @@ impl Fixture {
         let capability = engine.probe().await;
         assert!(
             capability.available,
-            "T1.4 budget requires a real host git >= 2.20: {capability:?}"
+            "budget test requires a real host git >= 2.20: {capability:?}"
         );
         Self { temp, engine }
     }

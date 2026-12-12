@@ -107,7 +107,7 @@ impl Fixture {
 async fn clean_nested_repo_reports_no_drift() {
     let fixture = Fixture::new().await;
     fixture.make_nested_repo("vendor/lib");
-    let commit = fixture.capture_commit("run-t41-clean").await;
+    let commit = fixture.capture_commit("run-clean").await;
 
     let probe = fixture.probe(&commit, &["vendor/lib/README.md"]).await;
     assert_eq!(probe.affected.len(), 1, "{:?}", probe.affected);
@@ -123,7 +123,7 @@ async fn clean_nested_repo_reports_no_drift() {
 async fn dirty_nested_repo_blocks_scenario_b() {
     let fixture = Fixture::new().await;
     fixture.make_nested_repo("vendor/lib");
-    let commit = fixture.capture_commit("run-t41-dirty").await;
+    let commit = fixture.capture_commit("run-dirty").await;
 
     // Uncommitted change inside the nested repo: the only permanent-loss path (b).
     std::fs::write(
@@ -142,7 +142,7 @@ async fn dirty_nested_repo_blocks_scenario_b() {
 async fn head_drifted_nested_repo_is_predicted_read_only() {
     let fixture = Fixture::new().await;
     fixture.make_nested_repo("vendor/lib");
-    let commit = fixture.capture_commit("run-t41-drift").await;
+    let commit = fixture.capture_commit("run-drift").await;
 
     // Clean repo whose HEAD moved past the captured content (scenario c).
     std::fs::write(fixture.ws().join("vendor/lib/README.md"), "next commit\n").expect("edit");
@@ -162,7 +162,7 @@ async fn head_drifted_nested_repo_is_predicted_read_only() {
 async fn empty_ancestor_set_spends_zero_git_processes() {
     let fixture = Fixture::new().await;
     fixture.make_nested_repo("vendor/lib");
-    let commit = fixture.capture_commit("run-t41-zero").await;
+    let commit = fixture.capture_commit("run-zero").await;
 
     // A path outside every nested repo must not spawn any git process.
     let probe = fixture.probe(&commit, &["plain.txt"]).await;
@@ -196,11 +196,11 @@ async fn submodule_shaped_repo_is_classified_not_declared() {
     git_in(&sub, &["add", "-A"]);
     git_in(&sub, &["commit", "-m", "sub base"]);
 
-    let commit = fixture.capture_commit("run-t41-sub").await;
+    let commit = fixture.capture_commit("run-sub").await;
     let probe = fixture.probe(&commit, &["sub/lib/README.md"]).await;
     assert_eq!(probe.affected.len(), 1, "{:?}", probe.affected);
     assert_eq!(
         probe.affected[0].kind, "submodule",
-        "gitdir pointer into modules/ classifies as submodule (T4.4 marks, never declares)"
+        "gitdir pointer into modules/ classifies as submodule (marked, never declared)"
     );
 }

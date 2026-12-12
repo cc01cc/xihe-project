@@ -213,7 +213,7 @@ async fn collect_until(
 }
 
 #[tokio::test]
-#[ignore = "M0 probe; run with: cargo test --test session_probe_test -- --ignored --nocapture"]
+#[ignore = "probe; run with: cargo test --test session_probe_test -- --ignored --nocapture"]
 async fn session_probe() {
     let mut failures: Vec<String> = Vec::new();
     let docker = Docker::connect_with_local_defaults().expect("docker connect");

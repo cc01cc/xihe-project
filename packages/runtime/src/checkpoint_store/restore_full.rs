@@ -1624,12 +1624,12 @@ mod tests {
             "git_worktree_created_symlink": git_symlink.file_type().is_symlink(),
             "status": "blocked_by_t21_fail_closed",
         });
-        if let Ok(path) = std::env::var("V3_SYMLINK_REPORT_PATH") {
+        if let Ok(path) = std::env::var("SYMLINK_REPORT_PATH") {
             fs::write(path, serde_json::to_vec_pretty(&report).expect("report"))
                 .expect("write symlink report");
         }
         eprintln!(
-            "V3_SYMLINK {}",
+            "SYMLINK_REPORT {}",
             serde_json::to_string(&report).expect("report")
         );
         assert!(matches!(
@@ -1666,15 +1666,15 @@ mod tests {
             }
         });
         eprintln!(
-            "V3_REPORT {}",
+            "RESTORE_REPORT {}",
             serde_json::to_string_pretty(&report).expect("report json")
         );
-        if let Ok(path) = std::env::var("V3_REPORT_PATH") {
+        if let Ok(path) = std::env::var("RESTORE_REPORT_PATH") {
             fs::write(
                 path,
                 serde_json::to_vec_pretty(&report).expect("report json bytes"),
             )
-            .expect("write V3 report");
+            .expect("write restore report");
         }
         assert!(
             tiers
@@ -2152,9 +2152,9 @@ mod tests {
                 mismatches += 1;
             }
         }
-        assert_eq!(mismatches, 0, "V5 zero-diff violated");
+        assert_eq!(mismatches, 0, "zero-diff violated");
         eprintln!(
-            "V5_1000 restored={} mismatches={mismatches} elapsed_ms={elapsed_ms} bytes={}",
+            "RESTORE_1000 restored={} mismatches={mismatches} elapsed_ms={elapsed_ms} bytes={}",
             stats.restored, stats.bytes
         );
     }

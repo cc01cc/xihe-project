@@ -592,7 +592,7 @@ fn v8_crash_suite_46_plus_2() {
         "summary": {"total": checks.len(), "failed": checks.iter().filter(|check| check["ok"] != true).count()},
         "generated_at": chrono::Utc::now().to_rfc3339(),
     });
-    if let Ok(path) = std::env::var("V8_REPORT_PATH") {
+    if let Ok(path) = std::env::var("CRASH_REPORT_PATH") {
         fs::write(
             path,
             serde_json::to_vec_pretty(&report).expect("report json"),
@@ -600,8 +600,8 @@ fn v8_crash_suite_46_plus_2() {
         .expect("write report");
     }
     eprintln!(
-        "V8_REPORT {}",
+        "CRASH_REPORT {}",
         serde_json::to_string_pretty(&report).expect("report")
     );
-    assert!(all_ok, "V8 failures: {report}");
+    assert!(all_ok, "crash-recovery failures: {report}");
 }

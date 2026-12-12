@@ -1,10 +1,10 @@
 {
   "schema": "runtime-ignored-registry/1",
   "updatedAt": "2026-11-14",
-  "source": "A03-xihe/packages/runtime/**/*.rs 里的 #[ignore] 标注（注释中的文字不算）",
+  "source": "packages/runtime/**/*.rs 里的 #[ignore] 标注（注释中的文字不算）",
   "categories": {
     "env": "环境/特权不可得：真栈、外部 CP、MXC 宿主二进制、symlink 特权、真实 dev store",
-    "bl": "已知缺陷或环境前置挂起，必须有 BL 号承接（4 条 MXC = BL-568/task-46；同时已进 mxc 档）",
+    "bl": "已知缺陷或环境前置挂起，必须由 BL 号承接（MXC 条目同时归入 mxc 档）",
     "tier:functional": "已进 mise test:runtime:lib:ignored:functional（显式列名 + 实测超时）",
     "tier:isolated": "已进 mise test:runtime:lib:ignored:isolated（--test-threads=1）",
     "tier:heavy": "已进 mise test:runtime:lib:ignored:heavy（200x/10k 基准与手动诊断；超时为首跑估算值，跑完回填）",
@@ -16,7 +16,7 @@
       "file": "src/checkpoint.rs",
       "line": 5043,
       "category": "tier:functional",
-      "reason": "T3.1 migration tool: git-only history backfill, idempotent",
+      "reason": "migration tool: git-only history backfill, idempotent",
       "ref": null,
       "note": null,
       "tier": "test:runtime:lib:ignored:functional"
@@ -26,7 +26,7 @@
       "file": "src/checkpoint.rs",
       "line": 5187,
       "category": "tier:functional",
-      "reason": "T3.2 migration verify: store vs shadow, byte-for-byte per slice",
+      "reason": "migration verify: store vs shadow, byte-for-byte per slice",
       "ref": null,
       "note": null,
       "tier": "test:runtime:lib:ignored:functional"
@@ -36,7 +36,7 @@
       "file": "src/checkpoint.rs",
       "line": 5315,
       "category": "tier:heavy",
-      "reason": "P2.0 real dual-backfill fixture; run with --ignored --nocapture",
+      "reason": "real dual-backfill fixture; run with --ignored --nocapture",
       "ref": null,
       "note": null,
       "tier": "test:runtime:lib:ignored:heavy"
@@ -46,7 +46,7 @@
       "file": "src/checkpoint.rs",
       "line": 5416,
       "category": "env",
-      "reason": "P2.4 real dev-store preflight + GC dry run; env-driven",
+      "reason": "real dev-store preflight + GC dry run; env-driven",
       "ref": null,
       "note": null
     },
@@ -55,7 +55,7 @@
       "file": "src/checkpoint.rs",
       "line": 5476,
       "category": "env",
-      "reason": "P2.4 real store orphan GC dry-run; env-driven",
+      "reason": "real store orphan GC dry-run; env-driven",
       "ref": null,
       "note": null
     },
@@ -64,7 +64,7 @@
       "file": "src/checkpoint.rs",
       "line": 5529,
       "category": "tier:functional",
-      "reason": "V6: three self->git->self rounds; every store slice restores",
+      "reason": "three self->git->self rounds; every store slice restores",
       "ref": null,
       "note": null,
       "tier": "test:runtime:lib:ignored:functional"
@@ -94,7 +94,7 @@
       "file": "src/checkpoint_api.rs",
       "line": 1127,
       "category": "tier:isolated",
-      "reason": "T3.5(a) no-git full-chain smoke; run isolated (--ignored --test-threads=1)",
+      "reason": "no-git full-chain smoke; run isolated (--ignored --test-threads=1)",
       "ref": null,
       "note": null,
       "tier": "test:runtime:lib:ignored:isolated"
@@ -144,7 +144,7 @@
       "file": "src/checkpoint_store/restore.rs",
       "line": 385,
       "category": "helper",
-      "reason": "child helper for the manual T1.11 kill test",
+      "reason": "child helper for the manual mid-capture kill test",
       "ref": null,
       "note": "child entry for kill_mid_capture_leaves_no_visible_slice_and_fsck_heals (parent spawns this exact test with --ignored)"
     },
@@ -153,7 +153,7 @@
       "file": "src/checkpoint_store/restore.rs",
       "line": 397,
       "category": "tier:heavy",
-      "reason": "manual T1.11 mid-capture kill test; --ignored --nocapture",
+      "reason": "manual mid-capture kill test; --ignored --nocapture",
       "ref": null,
       "note": null,
       "tier": "test:runtime:lib:ignored:heavy"
@@ -163,7 +163,7 @@
       "file": "src/checkpoint_store/restore_full.rs",
       "line": 1579,
       "category": "env",
-      "reason": "V3 symlink probe: store restore is intentionally fail-closed",
+      "reason": "symlink probe: store restore is intentionally fail-closed",
       "ref": null,
       "note": null
     },
@@ -172,7 +172,7 @@
       "file": "src/checkpoint_store/restore_full.rs",
       "line": 1643,
       "category": "tier:functional",
-      "reason": "V3 git-checkout parity: 3 tiers x 3 slices + negative expectations",
+      "reason": "git-checkout parity: 3 tiers x 3 slices + negative expectations",
       "ref": null,
       "note": null,
       "tier": "test:runtime:lib:ignored:functional"
@@ -182,7 +182,7 @@
       "file": "src/checkpoint_store/restore_full.rs",
       "line": 2108,
       "category": "tier:functional",
-      "reason": "V5: 1000-file restore must have zero content differences",
+      "reason": "1000-file restore must have zero content differences",
       "ref": null,
       "note": null,
       "tier": "test:runtime:lib:ignored:functional"
@@ -241,7 +241,7 @@
       "file": "tests/checkpoint_perf_m0_test.rs",
       "line": 563,
       "category": "tier:heavy",
-      "reason": "P2.4 10k self performance/RSS fixture; run with --ignored --nocapture",
+      "reason": "10k self performance/RSS fixture; run with --ignored --nocapture",
       "ref": null,
       "note": null,
       "tier": "test:runtime:lib:ignored:heavy"
@@ -287,7 +287,7 @@
       "file": "tests/session_probe_test.rs",
       "line": 218,
       "category": "tier:heavy",
-      "reason": "M0 probe; run with: cargo test --test session_probe_test -- --ignored --nocapture",
+      "reason": "probe; run with: cargo test --test session_probe_test -- --ignored --nocapture",
       "ref": null,
       "note": null,
       "tier": "test:runtime:lib:ignored:heavy"

@@ -28,7 +28,7 @@ impl Fixture {
         let capability = engine.probe().await;
         assert!(
             capability.available,
-            "M7 per-root capture requires a real host git >= 2.20: {capability:?}"
+            "per-root capture requires a real host git >= 2.20: {capability:?}"
         );
         Self { temp }
     }

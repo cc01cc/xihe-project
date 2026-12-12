@@ -6,8 +6,8 @@ use xihe_runtime::workspace::WorkspaceManager;
 #[tokio::test]
 async fn test_m1b_sentinel_mount_verified() {
     let dir = TempDir::new().unwrap();
-    let ws_path = dir.path().join("ws_m1b_test").to_string_lossy().to_string();
-    let ws_id = format!("m1b-{}", uuid::Uuid::new_v4());
+    let ws_path = dir.path().join("ws_mount").to_string_lossy().to_string();
+    let ws_id = format!("mount-{}", uuid::Uuid::new_v4());
     let mut mgr = WorkspaceManager::new();
     let state = mgr
         .create_workspace(&ws_id, &ws_path, SecurityProfile::Coding, "xihe/workspace")
@@ -91,7 +91,7 @@ async fn test_m1b_host_writability_probe() {
     // On Windows, making a dir read-only is tricky (needs ACL). We'll just verify that normal writable dir passes.
     let dir = TempDir::new().unwrap();
     let ws_path = dir.path().join("ws_probe_ok").to_string_lossy().to_string();
-    let ws_id = format!("m1b-probe-{}", uuid::Uuid::new_v4());
+    let ws_id = format!("probe-{}", uuid::Uuid::new_v4());
     let mut mgr = WorkspaceManager::new();
     let state = mgr
         .create_workspace(&ws_id, &ws_path, SecurityProfile::Coding, "xihe/workspace")
