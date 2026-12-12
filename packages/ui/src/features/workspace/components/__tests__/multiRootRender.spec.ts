@@ -11,7 +11,7 @@ import { api } from "../../../../composables/api";
 /**
  * 多根工作区**渲染**判据（真组件 + 真 auth/workspace store；只 mock I/O）。
  *
- * <p>投影侧由 `task802MultiRootProjection.spec.ts` 钉住（roots 必须经 HTTP 刷新到 2）。
+ * <p>投影侧由 `multiRootProjection.spec.ts` 钉住（roots 必须经 HTTP 刷新到 2）。
  * 本文件补最后一跳：投影确实是 2 时 `FileTreePanel` 必须渲染 **两个**根头；投影是 1 时
  * 保持单根平铺（不渲染组头）。两条一起才排除「投影对了但模板没接」。</p>
  */

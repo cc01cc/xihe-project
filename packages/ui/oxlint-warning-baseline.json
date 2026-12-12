@@ -271,7 +271,7 @@
                     "e2e/real/tool-cards.spec.ts:325",
                     "e2e/real/workspace-files.spec.ts:410",
                     "src/composables/__tests__/api.spec.ts:239",
-                    "src/features/workspace/__tests__/task498TreeHydrationRace.spec.ts:25",
+                    "src/features/workspace/__tests__/treeHydrationRace.spec.ts:25",
                     "src/features/workspace/chat/__tests__/chatStore.spec.ts:738",
                     "src/features/workspace/chat/__tests__/chatStore.spec.ts:896",
                     "src/features/workspace/chat/__tests__/chatStore.spec.ts:904",
@@ -316,8 +316,8 @@
                     "src/features/workspace/chat/__tests__/MessageListVirtual.spec.ts:484",
                     "src/features/workspace/chat/__tests__/MessageListVirtual.spec.ts:488",
                     "src/features/workspace/chat/__tests__/MessageListVirtual.spec.ts:710",
-                    "src/features/workspace/chat/__tests__/bl602E1ContentVisibilityStub.spec.ts:182",
-                    "src/features/workspace/chat/__tests__/bl602E1ContentVisibilityStub.spec.ts:186",
+                    "src/features/workspace/chat/__tests__/contentVisibilityStub.spec.ts:182",
+                    "src/features/workspace/chat/__tests__/contentVisibilityStub.spec.ts:186",
                     "src/features/workspace/chat/__tests__/useSSE.spec.ts:1218",
                     "src/features/workspace/chat/__tests__/useSSE.spec.ts:1224",
                     "src/features/workspace/chat/__tests__/useSSE.spec.ts:1255"
@@ -360,8 +360,8 @@
                 ],
                 "typescript(prefer-for-of)": ["e2e/mock/task2-splitter-pointer-drag.spec.ts:136"],
                 "unicorn(custom-error-definition)": [
-                    "src/features/workspace/__tests__/task498TreeHydrationRace.spec.ts:67",
-                    "src/features/workspace/__tests__/task532TreeSingleLoad.spec.ts:67"
+                    "src/features/workspace/__tests__/treeHydrationRace.spec.ts:67",
+                    "src/features/workspace/__tests__/treeSingleLoad.spec.ts:67"
                 ],
                 "unicorn(error-message)": [
                     "e2e/mock/bl340-anchor-invariant.spec.ts:69",
@@ -549,7 +549,7 @@
             "src/components/settings/ProviderHub.vue:231",
             "src/composables/__tests__/api.spec.ts:239",
             "src/composables/api.ts:1462",
-            "src/features/workspace/__tests__/task498TreeHydrationRace.spec.ts:25",
+            "src/features/workspace/__tests__/treeHydrationRace.spec.ts:25",
             "src/features/workspace/chat/__tests__/chatStore.spec.ts:738",
             "src/features/workspace/chat/__tests__/chatStore.spec.ts:896",
             "src/features/workspace/chat/__tests__/chatStore.spec.ts:904",
@@ -614,8 +614,8 @@
             "src/features/workspace/chat/__tests__/MessageListVirtual.spec.ts:484",
             "src/features/workspace/chat/__tests__/MessageListVirtual.spec.ts:488",
             "src/features/workspace/chat/__tests__/MessageListVirtual.spec.ts:710",
-            "src/features/workspace/chat/__tests__/bl602E1ContentVisibilityStub.spec.ts:182",
-            "src/features/workspace/chat/__tests__/bl602E1ContentVisibilityStub.spec.ts:186",
+            "src/features/workspace/chat/__tests__/contentVisibilityStub.spec.ts:182",
+            "src/features/workspace/chat/__tests__/contentVisibilityStub.spec.ts:186",
             "src/features/workspace/chat/__tests__/useSSE.spec.ts:1218",
             "src/features/workspace/chat/__tests__/useSSE.spec.ts:1224",
             "src/features/workspace/chat/__tests__/useSSE.spec.ts:1255",
@@ -694,8 +694,8 @@
         "typescript(parameter-properties)": ["src/components/__tests__/VoiceOutput.spec.ts:27"],
         "typescript(prefer-for-of)": ["e2e/mock/task2-splitter-pointer-drag.spec.ts:136"],
         "unicorn(custom-error-definition)": [
-            "src/features/workspace/__tests__/task498TreeHydrationRace.spec.ts:67",
-            "src/features/workspace/__tests__/task532TreeSingleLoad.spec.ts:67"
+            "src/features/workspace/__tests__/treeHydrationRace.spec.ts:67",
+            "src/features/workspace/__tests__/treeSingleLoad.spec.ts:67"
         ],
         "unicorn(error-message)": [
             "e2e/mock/bl340-anchor-invariant.spec.ts:69",
