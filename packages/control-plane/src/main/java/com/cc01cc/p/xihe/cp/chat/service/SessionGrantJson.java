@@ -11,7 +11,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
-/** task-2207: the small JSON/identifier helpers shared by the Session grant service and controller. */
+/** The small JSON/identifier helpers shared by the Session grant service and controller. */
 final class SessionGrantJson {
 
     private SessionGrantJson() {

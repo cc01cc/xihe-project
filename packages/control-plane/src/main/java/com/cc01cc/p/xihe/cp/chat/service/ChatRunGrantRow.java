@@ -12,7 +12,7 @@ import java.time.Instant;
 import java.util.UUID;
 
 /**
- * task-2207: the grant a Run was admitted with. Runtime reads this row, never the live Session —
+ * The grant a Run was admitted with. Runtime reads this row, never the live Session —
  * an edit that lands while a Run is in flight cannot change what that Run may call.
  */
 @Entity

@@ -26,7 +26,7 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * PLAN-0410 T1.2/T1.4: branch path resolution and anchor cursor validation.
+ * Branch path resolution and anchor cursor validation.
  *
  * <p>All entry points are fail-closed: an unknown/forged branch id, a branch of
  * another Session, a broken parent chain, an anchor that cannot be mapped to a
@@ -73,7 +73,7 @@ public class BranchPathService {
      * Read happens first so existing Sessions never take the write path (the
      * entity callbacks call this inside persist transactions).
      *
-     * <p>PLAN-0410 T3.1: first-root creation is serialized on the Session row.
+     * <p>First-root creation is serialized on the Session row.
      * Without the lock two concurrent first bindings both INSERT, the loser
      * aborts its transaction on {@code uq_session_branches_root} and can never
      * read the winner's committed row (SQLSTATE 25P02) — the read-then-insert
@@ -119,9 +119,9 @@ public class BranchPathService {
     }
 
     /**
-     * PLAN-0410 T3.1: takes the Session row lock that serializes durable
+     * Takes the Session row lock that serializes durable
      * branch writes (first root creation, three-key projection upsert) — the
-     * same paradigm as the {@code context_events} sequence lock (PLAN-0346).
+     * same paradigm as the {@code context_events} sequence lock.
      * Runs on raw JDBC so it is safe inside entity {@code @PrePersist}
      * callbacks. A missing Session row returns no row: there is nothing to
      * serialize on and the caller's FK/unique constraints still apply.
@@ -144,7 +144,7 @@ public class BranchPathService {
     }
 
     /**
-     * PLAN-0410 T2.1: resolves the branch path visibility filter for one
+     * Resolves the branch path visibility filter for one
      * Session branch (spec §3 / field-matrix §5): Session/global events
      * (both association slots NULL) + every ancestor segment up to its child's
      * {@code fork_point_sequence} + all events of the current branch.
@@ -169,7 +169,7 @@ public class BranchPathService {
     }
 
     /**
-     * PLAN-0410 T2.1: read-only root visibility for projection/compaction READ
+     * Read-only root visibility for projection/compaction READ
      * paths (never bootstraps a row, so it is safe inside read-only
      * transactions). A Session without a root row cannot hold branch-tagged
      * rows either — write paths bootstrap the root — so in that state only
@@ -226,7 +226,7 @@ public class BranchPathService {
 
     /**
      * Resolves the fork anchor for a canonical {@code anchorMessageId}
-     * (PLAN-0409 contract): same Session, optional Workspace match, role
+     * same Session, optional Workspace match, role
      * {@code 'USER'}/{@code 'ASSISTANT'}, Run terminal, and a trusted cursor.
      *
      * <p>Does NOT reject the anchor because the Session has another active Run
@@ -261,7 +261,7 @@ public class BranchPathService {
                     "Anchor message must be a USER or ASSISTANT message");
         }
         if (message.getRunId() == null || message.getRunId().isBlank()) {
-            // Legacy/import content without a Run cannot produce a cursor.
+            // Imported content without a Run cannot produce a cursor.
             throw new CpApiException(HttpStatus.CONFLICT, "BRANCH_ANCHOR_UNAVAILABLE",
                     "Anchor message has no trusted cursor");
         }
@@ -295,7 +295,7 @@ public class BranchPathService {
     /**
      * Derives the branch for a run-scoped ContextEvent from
      * {@code correlation_id=runId}: the Run must exist inside the same Session
-     * and already carry a branch (T1.4 double verification).
+     * and already carry a branch (double verification).
      */
     public String deriveBranchForRun(String sessionId, String runId) {
         requireText(sessionId, "sessionId");
@@ -368,7 +368,7 @@ public class BranchPathService {
     }
 
     /**
-     * PLAN-0410 T2.1: visibility filter of one resolved branch path.
+     * Visibility filter of one resolved branch path.
      * {@code ancestorCutoffs} maps each ancestor branch id to its child's
      * {@code fork_point_sequence}: ancestor events at or before that cursor
      * are visible, later ones belong to sibling/parallel paths.

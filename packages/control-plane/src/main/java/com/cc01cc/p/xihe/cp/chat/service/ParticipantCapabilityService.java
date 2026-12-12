@@ -18,12 +18,12 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * PLAN-0623 M1b-②: resolve a run's capability from the <b>participant</b> that answers it.
+ * Resolve a run's capability from the <b>participant</b> that answers it.
  *
- * <p>Three rules, in order (Lead ruling 2026-11-02, option B — dual track):</p>
+ * <p>Three rules, in order:</p>
  * <ol>
- *   <li>The default path (no TO-owned responder) keeps the Session's frozen cap snapshot
- *       (PLAN-0622 checklist C3) — no live re-resolution. This class is never called for it.</li>
+ *   <li>The default path (no TO-owned responder) keeps the Session's frozen cap snapshot — no live
+ *       re-resolution. This class is never called for it.</li>
  *   <li>An explicit TO-owned responder overrides <b>this run's</b> cap with the participant's
  *       live cap: AGENT → {@code AgentPrincipalService.resolveCapFor} (the single entry, same
  *       semantics); HUMAN → {@code CapabilityProjectionService.permissionsFor}, the same projection
@@ -50,8 +50,8 @@ public class ParticipantCapabilityService {
 
     /**
      * @return the participant-scoped cap, or {@code null} when there is no responder (a
-     *     principal-null placeholder session) — callers then keep the legacy Session snapshot, so a
-     *     placeholder never turns into a 500 (same behaviour as before this change).
+     *     principal-null placeholder session) — callers then keep the Session snapshot, so a
+     *     placeholder never turns into a 500.
      */
     @Transactional(readOnly = true, noRollbackFor = CpApiException.class)
     public JsonNode resolveParticipantCap(SessionParticipantService.Responder responder,
@@ -82,7 +82,7 @@ public class ParticipantCapabilityService {
     }
 
     /**
-     * task-1591 / D-1971: a responder may only use a subset of the Session default TO's cap. This is
+     * A responder may only use a subset of the Session default TO's cap. This is
      * the lease-side twin of the grant-path ceiling; both sides must agree or one Run runs with two
      * principals. Delegates atom parsing, coverage and rendering to {@link PrincipalCapSupport},
      * which already owns that comparison — no second JSON comparator here.

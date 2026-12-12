@@ -23,7 +23,7 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * task-1689: the one resolver for member base, workspace-default and session-permission atoms.
+ * The one resolver for member base, workspace-default and session-permission atoms.
  *
  * <p>The default is an initialization template only. Effective runtime authorization remains
  * {@code base ∩ sessionPermission}; this class never participates in a live policy decision.</p>

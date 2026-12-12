@@ -11,7 +11,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * PLAN-0470 (T3.2): the single writer that guarantees a Session row exists
+ * The single writer that guarantees a Session row exists
  * before attachment upload / fork recovery reference it.
  *
  * <p>Purpose-built leaf in the session domain so the files domain can anchor an
@@ -30,7 +30,7 @@ public class SessionAttachmentAnchorService {
     private final SessionRepository sessionRepository;
 
     /**
-     * task-1520 ruling 1: an attachment anchor creates a real Session row, so it freezes a config
+     * An attachment anchor creates a real Session row, so it freezes a config
      * snapshot like every other creation path. Field injection keeps the constructor (and the
      * files-domain dependency shape described above) unchanged.
      */
@@ -38,10 +38,10 @@ public class SessionAttachmentAnchorService {
     private com.cc01cc.p.xihe.cp.config.SessionConfigSnapshotService sessionConfigSnapshotService;
 
     /**
-     * task-1543: an anchored Session is a real conversation, so it owes the task-1528 owner membership
+     * An anchored Session is a real conversation, so it owes the owner membership
      * like every other creation path. The participant service carries no dependency back into this
-     * class or the files domain (verified by the constructor-injection closure: it reaches neither
-     * {@code ChatAttachmentService} nor {@code SessionService}), so the leaf stays acyclic.
+     * class or the files domain — the constructor-injection closure reaches neither
+     * {@code ChatAttachmentService} nor {@code SessionService} — so the leaf stays acyclic.
      */
     private final SessionParticipantService sessionParticipantService;
 
@@ -75,7 +75,7 @@ public class SessionAttachmentAnchorService {
         session.setId(id);
         session.setConfigSnapshot(sessionConfigSnapshotService.compute(userId, workspaceId));
         Session saved = sessionRepository.save(session);
-        // task-1543: task-1528's invariant is "every creation path writes the owner membership".
+        // The invariant is "every creation path writes the owner membership".
         // This anchor is a creation path, so it writes the owner row in the same transaction.
         logger.info("Session created for attachments session={} workspace={}", sessionId, workspaceId);
     }

@@ -25,7 +25,7 @@ public class SessionBranchActionService {
     private final ChatRunRepository chatRunRepository;
     private final BranchPathService branchPathService;
     private final DbLockTimeout dbLockTimeout;
-    /** PLAN-0668 BL-298: branch list is a read face; same primitive as session/messages reads. */
+    /** Branch list is a read face; same primitive as session/messages reads. */
     private final SessionReadAccess sessionReadAccess;
 
     public SessionBranchActionService(SessionService sessionService,
@@ -45,7 +45,7 @@ public class SessionBranchActionService {
     @Transactional(readOnly = true)
     public BranchList list(String sessionId, String userId, String workspaceId) {
         String canonicalSessionId = parseSessionId(sessionId).toString();
-        // BL-298: invited HUMAN participants legitimately read branches (UI needs the branch path
+        // Invited HUMAN participants legitimately read branches (UI needs the branch path
         // before it can load messages). Write/branch-creation paths below stay owner-only.
         sessionReadAccess.requireReadable(userId, workspaceId, canonicalSessionId);
         List<BranchView> items = sessionBranchRepository
@@ -96,7 +96,7 @@ public class SessionBranchActionService {
                     "The anchor message is not visible on the selected source branch path");
         }
 
-        // V43 anchors each branch row to the branch that owns its anchor Message/Run.
+        // Each branch row is anchored to the branch that owns its anchor Message/Run.
         SessionBranch branch = new SessionBranch(UUID.randomUUID(), canonicalSessionId);
         branch.setParentBranchId(anchor.branchId());
         branch.setForkPointMessageId(anchor.messageId());

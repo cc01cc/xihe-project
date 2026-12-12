@@ -13,7 +13,7 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * task-2207: the write/admission gate for a Session grant.
+ * The write/admission gate for a Session grant.
  *
  * <p>Every check answers "is this selection inside the layer above?". A failure is a dedicated
  * 403/409 — never a silent truncation, because a repaired grant would mean the UI showed one

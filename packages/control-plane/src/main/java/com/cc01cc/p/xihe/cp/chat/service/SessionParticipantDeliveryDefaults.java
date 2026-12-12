@@ -9,7 +9,7 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * PLAN-0690 T2.1: the roster-level default delivery roles stored in
+ * The roster-level default delivery roles stored in
  * {@code session_participants.delivery_defaults}. The values are lower-case wire tokens (not the
  * upper-case policy vocabulary) because they travel in the same shape the composer consumes.
  *

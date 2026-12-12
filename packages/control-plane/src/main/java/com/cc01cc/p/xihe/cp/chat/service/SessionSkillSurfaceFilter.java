@@ -14,9 +14,9 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * task-2207: the Skill half of the Session grant, applied to what the model is shown.
+ * The Skill half of the Session grant, applied to what the model is shown.
  *
- * <p>The frozen listing stays the read source (D28-39); this is a pure filter over it, so no
+ * <p>The frozen listing stays the read source; this is a pure filter over it, so no
  * binding is re-resolved here and a mid-Run change cannot appear. When no grant narrows Skills the
  * filter is a no-op.</p>
  */

@@ -18,7 +18,7 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.Map;
 
 /**
- * task-1723 (D-1982): the session-level isolation switch.
+ * The session-level isolation switch.
  *
  * <p>Read uses the same session read predicate as the config face (owner or invited readable
  * human); write reuses {@link SessionConfigWriteGuard} so the owner / {@code

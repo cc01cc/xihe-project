@@ -12,7 +12,7 @@ import org.springframework.stereotype.Component;
 import java.util.UUID;
 
 /**
- * PLAN-0629 M1-6 (D29-26): {@link PassiveMemoryJudge} on the existing judge transport seam.
+ * {@link PassiveMemoryJudge} on the existing judge transport seam.
  *
  * <p>Why {@link JudgeModelClient} and not {@link JudgeDecisionService}: the latter owns the
  * "should this participant speak / may this action proceed" decisions and writes a durable
@@ -24,17 +24,16 @@ import java.util.UUID;
  * config-driven judge identity changes in one place for all three.</p>
  *
  * <p>Metering: the returned token counts are the provider's own numbers (possibly {@code null} — never
- * synthesized, PLAN-0416 T2.3) and the caller writes them into the structured log. The transport used
- * to log {@code judge_client_unwired} while no real client was wired; that fail-closed stub has since
- * been removed (PLAN-0690 T1.2b), so the only client bean is {@link AgentJudgeModelClient} and this
- * judge reports unavailable when that client fails closed.</p>
+ * synthesized) and the caller writes them into the structured log. The only client bean is
+ * {@link AgentJudgeModelClient}, and this judge reports unavailable when that client fails closed —
+ * there is no stub left that logs {@code judge_client_unwired} instead.</p>
  */
 @Component
 public class JudgeSeamPassiveMemoryJudge implements PassiveMemoryJudge {
 
     private static final Logger logger = LoggerFactory.getLogger(JudgeSeamPassiveMemoryJudge.class);
 
-    /** Same identity as the two existing judge call sites (D24-04 decision-model-preview). */
+    /** Same identity as the two other judge call sites. */
     static final String MODEL_PROVIDER = "bailian";
     static final String MODEL_NAME = "decision-model-preview";
 
@@ -72,7 +71,7 @@ public class JudgeSeamPassiveMemoryJudge implements PassiveMemoryJudge {
                     + "reason={} sessionId={} principalId={}", reason, sessionId, principalId);
             return Verdict.unavailable(reason);
         } catch (Exception unparseable) {
-            // An unreadable verdict is "no answer", never an implicit yes (fail-closed, Q2 phrasing).
+            // An unreadable verdict is "no answer", never an implicit yes (fail-closed).
             logger.warn("[LIFECYCLE] service=cp event=agent_memory_passive_judge_unparseable "
                     + "sessionId={} principalId={} error={}", sessionId, principalId,
                     unparseable.getClass().getSimpleName());

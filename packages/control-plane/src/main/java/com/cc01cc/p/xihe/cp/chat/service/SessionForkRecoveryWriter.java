@@ -10,7 +10,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * PLAN-0470 (T3.2): the session-domain write seam for the fork-request recovery
+ * The session-domain write seam for the fork-request recovery
  * state machine.
  *
  * <p>Purpose-built leaf so the files-domain recovery sweeper can advance

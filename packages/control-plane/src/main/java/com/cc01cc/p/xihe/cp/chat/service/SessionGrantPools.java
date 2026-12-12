@@ -25,7 +25,7 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * task-2207: the upper-layer pools and baselines the Session grant is intersected with.
+ * The upper-layer pools and baselines the Session grant is intersected with.
  *
  * <p>Read-only on purpose: nothing here writes, and nothing here decides what a Run sees. The
  * Session grant service combines these answers; keeping them in one place is what prevents a

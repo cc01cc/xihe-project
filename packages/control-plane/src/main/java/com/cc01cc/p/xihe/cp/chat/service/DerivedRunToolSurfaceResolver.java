@@ -12,13 +12,13 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
 /**
- * Resolves the tool surface a <b>delegation-derived</b> run gets (task-86, decision = (a)).
+ * Resolves the tool surface a <b>delegation-derived</b> run gets.
  *
- * <p>The measured defect: a run created by the dispatch face landed on {@code tool_mode=none} because
- * <em>nobody decided it</em> — the value fell through to the {@code ChatRun} entity column default,
- * while a human-initiated run in the same session, same principal, same capability ceiling got
- * {@code workspace} and really wrote files. A silent entity default is not a grant decision, so this
- * resolver owns the decision and every branch of it is auditable:
+ * <p>A run created by the dispatch face must not land on {@code tool_mode=none} by falling through
+ * to the {@code ChatRun} entity column default, while a human-initiated run in the same session,
+ * same principal, same capability ceiling gets {@code workspace} and really writes files. A silent
+ * entity default is not a grant decision, so this resolver owns the decision and every branch of it
+ * is auditable:
  *
  * <ul>
  *   <li><b>granted</b> — {@code agent_principals.context_policy->>'derivedRunToolMode'} is {@code none}
@@ -45,11 +45,10 @@ public class DerivedRunToolSurfaceResolver {
     /**
      * The {@code context_policy} key holding this principal's default tool surface for derived runs.
      *
-     * <p>task-16: the key and its enumeration are owned by {@code ContextPolicyValidator}, which is the
+     * <p>The key and its enumeration are owned by {@code ContextPolicyValidator}, which is the
      * single write-side gate — the same two constants are read here so a value the gate accepts can
-     * never be one this resolver reports as {@code invalid_value}. Before task-16 the product face
-     * could not write this key at all (the gate's top-level whitelist knew only {@code memory}), so the
-     * only producer was a direct SQL UPDATE.</p>
+     * never be one this resolver reports as {@code invalid_value}. The product face can only write
+     * this key through that gate, so there is no second producer.</p>
      */
     public static final String CONTEXT_POLICY_KEY =
             ContextPolicyValidator.DERIVED_RUN_TOOL_MODE_KEY;

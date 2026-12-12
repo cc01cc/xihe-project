@@ -21,7 +21,7 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * task-2207: the Session grant layer and its one resolution path.
+ * The Session grant layer and its one resolution path.
  *
  * <p>Five layers, each only narrowing the one before it:</p>
  * <ol>

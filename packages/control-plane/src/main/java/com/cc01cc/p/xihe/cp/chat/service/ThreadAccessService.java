@@ -19,19 +19,19 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * PLAN-0646 MVP (D-671): the minimal conversation-thread seam.
+ * The minimal conversation-thread seam.
  *
- * <p>MVP decisions are deliberate and narrow:</p>
+ * <p>The scope decisions are deliberate and narrow:</p>
  * <ul>
  *   <li>{@code user} scope is readable by its creator and nobody else (no workspace-wide widening);</li>
  *   <li>{@code agent} scope is readable by the agent principal's creator; the agent runtime identity itself
- *       remains on the internal face (full thread semantics deferred with V4/V5);</li>
+ *       remains on the internal face (full thread semantics are not implemented yet);</li>
  *   <li>{@code workspace} scope is accepted by the DB CHECK but every read/write fails closed with
- *       {@code THREAD_SCOPE_UNRESOLVED} — capability-driven audience is V4, deferred.</li>
+ *       {@code THREAD_SCOPE_UNRESOLVED} — a capability-driven audience is not implemented.</li>
  * </ul>
  *
  * <p>Attach is owner-only ({@code THREAD_WRITE_FORBIDDEN} otherwise), idempotent for the same thread
- * (200, {@code changed=false}) and overwrites a previous thread without cascading anything (D-671 #3).</p>
+ * (200, {@code changed=false}) and overwrites a previous thread without cascading anything.</p>
  */
 @Service
 public class ThreadAccessService {
@@ -104,7 +104,7 @@ public class ThreadAccessService {
 
     /**
      * Attach one session to a thread. The response carries {@code changed} so the wire can distinguish
-     * a first attach from the idempotent no-op (D-671 #3: same thread twice is 200, never 409).
+     * a first attach from the idempotent no-op (same thread twice is 200, never 409).
      */
     @Transactional
     public AttachResult attach(String actorUserId, UUID threadId, UUID sessionId) {
@@ -126,7 +126,7 @@ public class ThreadAccessService {
     }
 
     /**
-     * PLAN-0647 D-678 #3: the equivalent of the 0646 {@code requireWritable} name (deliberately not a
+     * The equivalent of the 0646 {@code requireWritable} name (deliberately not a
      * missing capability — 0646 is already queued). Owner semantics are the SAME as {@code attach()}:
      * only the thread's creator may write to it; everyone else gets {@code THREAD_WRITE_FORBIDDEN}.
      * A non-readable thread stays 404/403 from {@link #requireReadable} so no oracle is added.

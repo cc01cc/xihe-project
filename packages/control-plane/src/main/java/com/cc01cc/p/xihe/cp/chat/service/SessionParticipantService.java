@@ -41,26 +41,26 @@ import java.util.UUID;
 import java.util.Comparator;
 
 /**
- * PLAN-0623 M1a: session participants — CRUD, invariants and the two authorization paths.
+ * Session participants — CRUD, invariants and the two authorization paths.
  *
- * <p>The two paths are deliberately different (D23-08):</p>
+ * <p>The two paths are deliberately different:</p>
  * <ul>
  *   <li><b>manage</b> (add / change / remove a member) — the session owner, or whoever holds
  *       {@code MANAGE_WORKSPACE_AGENTS} in the session's workspace. An administrator may therefore
  *       <i>add people</i> to a conversation they do not own.</li>
  *   <li><b>send as</b> ({@code asParticipantId}) — only as a participant the caller is authorized
- *       for: themselves (HUMAN), or an agent principal in a session they own. Holding
+ *       to act for: themselves (HUMAN), or an agent principal in a session they own. Holding
  *       {@code MANAGE_WORKSPACE_AGENTS} never grants "speak on someone else's behalf"; that is
  *       speaking for someone else ({@code PARTICIPANT_CAP_DENIED}).</li>
  * </ul>
  *
- * <p>task-2197: a roster row is a member or guard. The answering default is the separate 0..N
+ * <p>A roster row is a member or guard. The answering default is the separate 0..N
  * default-TO set; there is no privileged single role.</p>
  */
 @Service
 public class SessionParticipantService {
 
-    /** Capability keys exposed to the UI (PLAN-0623 UI: 点击前就要禁用/提示). */
+    /** Capability keys exposed to the UI (click-time disable/prompt). */
     public static final String CAP_VIEW = "view";
     public static final String CAP_MANAGE = "manage";
     public static final String CAP_MENTION = "mention";
@@ -83,21 +83,21 @@ public class SessionParticipantService {
     private final UserRepository userRepository;
     private final WorkspaceService workspaceService;
     private final GrantAuthorizationService grantAuthorizationService;
-    /** PLAN-0668 D1: the single visibility primitive (also used by SessionService). */
+    /** The single visibility primitive (also used by SessionService). */
     private final SessionReadAccess sessionReadAccess;
-    /** PLAN-0651 T1.5 (proposal B): emits the canonical {@code action_atom_denied} deny stream. */
+    /** Emits the canonical {@code action_atom_denied} deny stream. */
     private final RequesterAuthority requesterAuthority;
     /**
-     * task-1688: the existing HUMAN/AGENT cap resolver. It is the only source of {@code base};
+     * The existing HUMAN/AGENT cap resolver. It is the only source of {@code base};
      * this service never recreates role/preset-to-atom mapping.
      */
     private final ParticipantCapabilityService participantCapabilityService;
-    /** task-1689: absent means sessionPermission inherits the member's live base. */
+    /** Absent means sessionPermission inherits the member's live base. */
     private final WorkspaceDefaultPermissionSource workspaceDefaultPermissionSource;
-    /** task-1689: permission edits and the explicit workspace-default reset are audited. */
+    /** Permission edits and the explicit workspace-default reset are audited. */
     private final AuditLogger auditLogger;
     private final com.cc01cc.p.xihe.cp.scheduled.WakeScheduleProjectionService wakeScheduleProjectionService;
-    /** PLAN-0660 T5.1/T5.2: session max sequence (clamp) + the derived unread aggregate. */
+    /** Session max sequence (clamp) + the derived unread aggregate. */
     private final EventStoreRepository eventStoreRepository;
 
     private static final org.slf4j.Logger logger =
@@ -107,12 +107,12 @@ public class SessionParticipantService {
             new tools.jackson.databind.ObjectMapper().reader();
     private static final ObjectMapper PERMISSION_MAPPER = new ObjectMapper();
 
-    /** True when the unread aggregate may run as native PostgreSQL JSONB SQL (PLAN-0670 M2b T2b.2). */
+    /** True when the unread aggregate may run as native PostgreSQL JSONB SQL. */
     private final boolean sqlUnreadAggregation;
 
     /**
-     * PLAN-0670 M2b (T2b.2): Spring wires this constructor; {@code dataSource} decides whether the
-     * roster may aggregate unread mentions in PostgreSQL. On the H2 legacy unit lane the answer is
+     * Spring wires this constructor; {@code dataSource} decides whether the
+     * roster may aggregate unread mentions in PostgreSQL. On the H2 unit lane the answer is
      * {@code false} and the Java fallback keeps running — the two paths must produce identical
      * counts, and the PostgreSQL path has its own integration test.
      */
@@ -142,7 +142,7 @@ public class SessionParticipantService {
                 auditLogger);
     }
 
-    /** Legacy/H2 constructor: no {@code DataSource} ⇒ the Java aggregation path (see BL-273). */
+    /** H2 constructor: no {@code DataSource} ⇒ the Java aggregation path. */
     public SessionParticipantService(SessionParticipantRepository participantRepository,
                                      SessionParticipantCursorRepository cursorRepository,
                                      SessionRepository sessionRepository,
@@ -180,7 +180,7 @@ public class SessionParticipantService {
                 null);
     }
 
-    /** Package-private seam with audit wiring for task-1689 focused tests. */
+    /** Package-private seam with audit wiring for focused tests. */
     SessionParticipantService(SessionParticipantRepository participantRepository,
                               SessionParticipantCursorRepository cursorRepository,
                               SessionRepository sessionRepository,
@@ -265,7 +265,7 @@ public class SessionParticipantService {
         }
         Map<UUID, String> humanNames = humanDisplayNames(rows);
         Map<UUID, AgentPrincipal> agents = agentPrincipals(rows);
-        // PLAN-0660 T5.2: unread is DERIVED once for the whole roster (one query + Java aggregation).
+        // Unread is DERIVED once for the whole roster (one query + Java aggregation).
         Map<UUID, Integer> unread = derivedMentionCounts(session.getId(), cursorThresholds(cursors));
         List<ParticipantView> views = new ArrayList<>(rows.size());
         for (SessionParticipant row : rows) {
@@ -278,7 +278,7 @@ public class SessionParticipantService {
         capabilities.put(CAP_VIEW, true);
         capabilities.put(CAP_MANAGE, canManage(actorId, workspaceId, session));
         capabilities.put(CAP_MENTION, true);
-        // D23-27 single truth: the block is true exactly when some row is selfOwned. Owning the
+        // Single truth: the block is true exactly when some row is selfOwned. Owning the
         // conversation does not by itself grant speak-as: the write path also requires a live agent
         // principal for AGENT rows, so the block must not advertise what the click would refuse.
         capabilities.put(CAP_SPEAK_AS, views.stream().anyMatch(ParticipantView::selfOwned));
@@ -288,7 +288,7 @@ public class SessionParticipantService {
     // ------------------------------------------------------------------ write
 
     /**
-     * PLAN-0660 T5.1: advance ONE human participant's read pointer — the only write the pointer
+     * Advance ONE human participant's read pointer — the only write the pointer
      * ever gets from a client.
      *
      * <p>Semantics frozen in `spec/session/user-channel.md` §2: <b>advance-only</b>
@@ -302,7 +302,7 @@ public class SessionParticipantService {
                                     String participantId, Long requestedSeq) {
         UUID sessionUuid = parseUuid(sessionId, "SESSION_NOT_FOUND");
         UUID participantUuid = parseUuid(participantId, "PARTICIPANT_NOT_FOUND");
-        // D-1438 (task-48): the read cursor is session-scoped. A workspace-less (independent)
+        // The read cursor is session-scoped. A workspace-less (independent)
         // session has no workspace id to compare, so the old equality made its cursor unreachable
         // entirely. The workspace equality stays for workspace sessions (byte-identical); an
         // independent session is authorized through the single visibility primitive instead
@@ -352,7 +352,7 @@ public class SessionParticipantService {
         if (SessionParticipant.KIND_HUMAN.equals(kind)
                 && session.getUserId() != null
                 && session.getUserId().equals(principalId.toString())) {
-            // task-2197: the owner is derived from sessions.user_id; persisting a HUMAN row would
+            // The owner is derived from sessions.user_id; persisting a HUMAN row would
             // make the owner look like an ordinary TO/CC member.
             throw new CpApiException(HttpStatus.CONFLICT, "PARTICIPANT_ALREADY_EXISTS",
                     "The Session owner is derived from the Session row and is not a participant");
@@ -389,21 +389,21 @@ public class SessionParticipantService {
                     session, kind, principalId, base));
         }
         SessionParticipant saved = participantRepository.save(toSave);
-        // R7: every participant gets a cursor; history counts as read (same rule as the V92 backfill).
+        // Every participant gets a cursor; history counts as read (same rule as the backfill).
         cursorRepository.save(new SessionParticipantCursor(saved.getId(),
                 lastEventSequence(session.getId())));
-        // PLAN-0624 M2/BL-448: 参与者加入后立即同步 SCHEDULE 投影（同一事务；非 SCHEDULE 为 no-op）。
+        // 参与者加入后立即同步 SCHEDULE 投影（同一事务；非 SCHEDULE 为 no-op）。
         wakeScheduleProjectionService.syncParticipant(saved, session);
         return toView(saved, null, humanDisplayName(saved),
                 isSelfOwned(saved, actorId, session, agentPrincipals(List.of(saved))), 0,
                 workspaceId);
     }
 
-    /** R4: participants are spaced by 10; the first row of an empty Session sits at 10. */
+    /** Participants are spaced by 10; the first row of an empty Session sits at 10. */
     private static final int ORDER_STEP = 10;
 
     /**
-     * task-2197: adds (or promotes) an Agent participant as a default TO target. This is the
+     * Adds (or promotes) an Agent participant as a default TO target. This is the
      * session-creation counterpart of a composer selection: no role is invented, and an existing
      * member merely gains the {@code to} delivery flag.
      *
@@ -444,7 +444,7 @@ public class SessionParticipantService {
                 principalId, resolveBasePermissions(SessionParticipant.KIND_AGENT, principalId,
                         session == null ? null : session.getWorkspaceId())));
         SessionParticipant saved = participantRepository.save(row);
-        // R7: a new default-TO Agent reads from the beginning.
+        // A new default-TO Agent reads from the beginning.
         cursorRepository.save(new SessionParticipantCursor(saved.getId(), 0L));
     }
     @Transactional
@@ -485,7 +485,7 @@ public class SessionParticipantService {
             row.setWakePolicy(wake);
             row.setWakeConfig(requireValidWakeConfig(wake, request.wakeConfig()));
         } else if (request.wakeConfig() != null) {
-            // 策略未动、只改 config：按现有策略重新校验并落库（M2 投影联动随 syncParticipant 发生）。
+            // 策略未动、只改 config：按现有策略重新校验并落库（投影联动随 syncParticipant 发生）。
             row.setWakeConfig(requireValidWakeConfig(row.getWakePolicy(), request.wakeConfig()));
         }
         if (request.disabled() != null) {
@@ -498,7 +498,7 @@ public class SessionParticipantService {
                     saved.getId().toString(),
                     "mode=" + (saved.getSessionPermission() == null ? "inherit" : "explicit"));
         }
-        // BL-448: 策略/配置/禁用或角色变更后同步投影；syncParticipant 自身幂等（非 SCHEDULE 即取消）。
+        // 策略/配置/禁用或角色变更后同步投影；syncParticipant 自身幂等（非 SCHEDULE 即取消）。
         wakeScheduleProjectionService.syncParticipant(saved, session);
         SessionParticipantCursor savedCursor = cursorRepository.findById(saved.getId()).orElse(null);
         long savedThreshold = savedCursor == null || savedCursor.getLastReadEventSeq() == null
@@ -516,7 +516,7 @@ public class SessionParticipantService {
         SessionParticipant row = participantRepository
                 .findByIdAndSessionId(parseUuid(participantId, "PARTICIPANT_NOT_FOUND"), session.getId())
                 .orElseThrow(SessionParticipantService::participantNotFound);
-        // D23-26: "remove" is a soft disable. The row (and its cursor) stay so the UI can keep the
+        // "Remove" is a soft disable. The row (and its cursor) stay so the UI can keep the
         // line with a "disabled" badge and the audit trail keeps "this person was in the
         // conversation". Hard deletion would silently drop the cursor history.
         if (row.getDisabledAt() == null) {
@@ -527,10 +527,10 @@ public class SessionParticipantService {
         // Idempotent: a second DELETE on an already-disabled row is a no-op 204, never a 500.
     }
 
-    // ------------------------------------------------------------------ D23-08
+    // ------------------------------------------------------- speak-as authorization
 
     /**
-     * R1 / task-2197: the principal this run answers as. An explicit participant wins (the caller
+     * The principal this run answers as. An explicit participant wins (the caller
      * was already authorized by {@code authorizeAsParticipant}); otherwise the first enabled Agent
      * in the Session's default TO set answers. A Session whose default TO set is empty has no
      * responder — null is the correct answer, never a role fallback.
@@ -542,7 +542,7 @@ public class SessionParticipantService {
     }
 
     /**
-     * PLAN-0623 M1b-②: the responder as a <b>single value object</b>.
+     * The responder as a <b>single value object</b>.
      *
      * <p>Same resolution as {@link #responderPrincipalIdFor} (an explicit participant wins,
      * otherwise the first default-TO Agent; a session without either keeps {@code null}), but it also carries the
@@ -568,7 +568,7 @@ public class SessionParticipantService {
     }
 
     /**
-     * task-2197: the Session's default TO set as responder values. Empty means "no default target"
+     * The Session's default TO set as responder values. Empty means "no default target"
      * (a legal state); disabled rows and non-Agent rows are excluded at the source.
      */
     @Transactional(readOnly = true)
@@ -589,7 +589,7 @@ public class SessionParticipantService {
                 .toList();
     }
 
-    /** task-2197: the default TO set as participant ids, in roster order. */
+    /** The default TO set as participant ids, in roster order. */
     @Transactional(readOnly = true)
     public List<UUID> defaultToParticipantIds(UUID sessionId) {
         if (sessionId == null) {
@@ -599,7 +599,7 @@ public class SessionParticipantService {
     }
 
     /**
-     * task-2197: persists the effective TO selection as the Session's next-turn default. Only an
+     * Persists the effective TO selection as the Session's next-turn default. Only an
      * enabled AGENT can carry the flag; a HUMAN TO target is a one-turn notification. {@code null}
      * is a no-op so a caller that never resolved a selection cannot erase the stored one.
      */
@@ -626,7 +626,7 @@ public class SessionParticipantService {
     public record Responder(UUID participantId, String principalKind, UUID principalId) {}
 
     /**
-     * PLAN-0669 D2: the participant row for a (session, principal) pair — used by the single
+     * The participant row for a (session, principal) pair — used by the single
      * assistant-write point to stamp durable message attribution. Empty when the pair has no row, so
      * the caller persists NULL instead of guessing a participant (an attribution that is wrong is
      * worse than an absent one).
@@ -641,7 +641,7 @@ public class SessionParticipantService {
     }
 
     /**
-     * task-2197: first default-TO Agent principal lookup, kept at the service layer so controllers
+     * First default-TO Agent principal lookup, kept at the service layer so controllers
      * never inject a JPA repository (CpArchitectureTest's CONTROLLER_TO_REPOSITORY rule).
      */
     @Transactional(readOnly = true)
@@ -649,7 +649,7 @@ public class SessionParticipantService {
         return participantRepository.defaultToPrincipalId(sessionId);
     }
 
-    /** task-2197: batched default-TO projection for list views — one query for the page. */
+    /** Batched default-TO projection for list views — one query for the page. */
     @Transactional(readOnly = true)
     public Map<UUID, UUID> defaultToPrincipalIdsFor(Collection<UUID> sessionIds) {
         return participantRepository.defaultToPrincipalIds(sessionIds);
@@ -658,7 +658,8 @@ public class SessionParticipantService {
 /**
      * Authorization for {@code POST /api/v1/chat} with {@code asParticipantId}.
      *
-     * <p>Adds nothing to the run yet — writing {@code chat_runs.agent_principal_id} is M1b; this
+     * <p>Adds nothing to the run yet — writing {@code chat_runs.agent_principal_id} belongs to the
+     * run-stamping path; this
      * method is the gate that must stay in front of it.</p>
      */
     @Transactional(readOnly = true)
@@ -668,7 +669,7 @@ public class SessionParticipantService {
     }
 
     /**
-     * PLAN-0660 T2.1 (BL-238): the wake path needs the same D23-08 judgment as a <b>value</b>, not as
+     * The wake path needs the same speak-as judgment as a <b>value</b>, not as
      * an exception. The catch sits INSIDE this transactional method, so a refusal can never mark the
      * caller's shared transaction rollback-only — that propagation is exactly what made
      * {@code WakeDispatchService.fire()} fail at commit time with
@@ -700,15 +701,16 @@ public class SessionParticipantService {
     }
 
     /**
-     * PLAN-0665 Q3: gate every explicit TO target ({@code toParticipantIds}) through the <b>same</b>
-     * D23-08 judgment as {@code asParticipantId} — a fan-out selector must not become an
+     * Gate every explicit TO target ({@code toParticipantIds}) through the <b>same</b>
+     * speak-as judgment as {@code asParticipantId} — a fan-out selector must not become an
      * authorization bypass.
      *
-     * <p>task-65 (D-1438 兑现②) splits the two questions this method used to conflate:</p>
+     * <p>Two questions are separated here, and this method must not conflate them:</p>
      * <ul>
      *   <li><b>speak-as</b> — "may the caller act AS this participant?" stays in
      *       {@link #authorizeAsParticipant}, including the impersonation refusal for another human
-     *       ({@code :599-604}). That is the {@code asParticipantId} question and it does not change.</li>
+     *       ({@code PARTICIPANT_CAP_DENIED}). That is the {@code asParticipantId} question and it does
+     *       not change.</li>
      *   <li><b>deliverability</b> — "may the caller hand this participant a notification?" is what a
      *       TO target actually asks. Its conditions are the ones CC observers have always used
      *       (roster membership + enabled): the target must be visible to the caller, must belong to
@@ -716,10 +718,10 @@ public class SessionParticipantService {
      *       target no longer needs the caller to own it — the same rule CC already applies.</li>
      * </ul>
      *
-     * <p>Concretely the old AGENT-only whitelist was <b>unreachable for the case it claimed to
-     * block</b>: a human target other than the caller died earlier in the speak-as gate with
-     * {@code 403 PARTICIPANT_CAP_DENIED}, so deleting the whitelist alone would have opened only
-     * "TO yourself". The guard had to move to a delivery check, not disappear.</p>
+     * <p>An AGENT-only whitelist would be <b>unreachable for the case it claims to block</b>: a human
+     * target other than the caller dies earlier in the speak-as gate with
+     * {@code 403 PARTICIPANT_CAP_DENIED}, so removing the whitelist alone would open only
+     * "TO yourself". The guard has to be a delivery check, not a disappearance.</p>
      *
      * @return authorized rows in the caller's selection order (first-seen, already de-duplicated)
      */
@@ -738,7 +740,7 @@ public class SessionParticipantService {
     }
 
     /**
-     * task-65: the TO target gate — <b>delivery</b> permission, deliberately NOT speak-as. A caller
+     * The TO target gate — <b>delivery</b> permission, deliberately NOT speak-as. A caller
      * who may read this Session may notify any of its enabled participants (that is exactly what CC
      * has always done); whether the caller could impersonate the target is a different question and
      * is answered only for {@code asParticipantId}.
@@ -770,7 +772,7 @@ public class SessionParticipantService {
         UUID actorUuid = parseUuid(actorId, "PARTICIPANT_CAP_DENIED");
         if (SessionParticipant.KIND_HUMAN.equals(row.getPrincipalKind())) {
             if (!actorUuid.equals(row.getPrincipalId())) {
-                // D23-08: speaking as another human is impersonation, not delegation.
+                // Speaking as another human is impersonation, not delegation.
                 throw capDenied();
             }
             return row;
@@ -792,7 +794,7 @@ public class SessionParticipantService {
     // ------------------------------------------------------------------ helpers
 
     private Session requireVisibleSession(String actorId, String workspaceId, String sessionId) {
-        // PLAN-0668 D1/D2: same SessionReadAccess decision as the read faces; the roster face
+        // Same SessionReadAccess decision as the read faces; the roster face
         // keeps its shipped 403 SESSION_ACCESS_DENIED shape (error shape is frozen per face).
         SessionReadAccess.Resolved resolved = sessionReadAccess.resolve(actorId, workspaceId, sessionId);
         if (!resolved.access().rosterAllowed()) {
@@ -803,8 +805,8 @@ public class SessionParticipantService {
     }
 
     /**
-     * D24-12: "all" is the reserved @all token; no participant may claim it as a display name.
-     * PLAN-0684 (B2): the HUMAN check reads the display source (username), so a user whose
+     * "All" is the reserved @all token; no participant may claim it as a display name.
+     * the HUMAN check reads the display source (username), so a user whose
      * username is "all" can never bypass the reserved @all token via a stale name field.
      */
     private void requireDisplayNameNotReserved(String kind, UUID principalId) {
@@ -823,7 +825,7 @@ public class SessionParticipantService {
     }
 
     /**
-     * task-29 / D-1890 M1: the display name of a participant row's principal — AGENT →
+     * The display name of a participant row's principal — AGENT →
      * {@code agent_principals.name}, HUMAN → the user's display name. Same sources as the roster
      * view, so a wake prompt that names its addressee can never disagree with what the roster
      * shows. Null when the principal row is gone (such a wake is refused earlier anyway).
@@ -842,7 +844,7 @@ public class SessionParticipantService {
 
     private void requireManage(String actorId, String workspaceId, Session session) {
         if (!canManage(actorId, workspaceId, session)) {
-            // PLAN-0651 T1.5 (proposal B): the participant-face denial joins the canonical
+            // The participant-face denial joins the canonical
             // action_atom_denied stream; the face atom is MANAGE_WORKSPACE_AGENTS, and a subject
             // denied here holds it from no source (B4: atom layer only, never audit_logs).
             requesterAuthority.logActionAtomDenied(ToolFaceRegistry.ACTION_MANAGE_WORKSPACE_AGENTS,
@@ -883,7 +885,7 @@ public class SessionParticipantService {
     }
 
     /**
-     * D23-27: can the caller send <b>as this row</b>? One predicate, two projections — the per-row
+     * Can the caller send <b>as this row</b>? One predicate, two projections — the per-row
      * {@code selfOwned} flag and the block-level {@code speakAs} (true when any row is selfOwned), so
      * the two can never disagree.
      *
@@ -910,7 +912,7 @@ public class SessionParticipantService {
     }
 
     private boolean canManage(String actorId, String workspaceId, Session session) {
-        // PLAN-0668 D1: one implementation (SessionReadAccess), no duplicate manager predicate.
+        // One implementation (SessionReadAccess), no duplicate manager predicate.
         return sessionReadAccess.canManage(actorId, workspaceId, session);
     }
 
@@ -932,9 +934,9 @@ public class SessionParticipantService {
     /**
      * The session's current max {@code context_events.sequence} — 0 for a session with no events.
      *
-     * <p>PLAN-0660 T5.1: this is the clamp ceiling for the read cursor. It also keeps the V92 rule
-     * ("a participant reads from the moment it joined") true on the runtime creation path, not just
-     * in the migration backfill.</p>
+     * <p>This is the clamp ceiling for the read cursor. It also keeps the rule
+     * ("a participant reads from the moment it joined") true on the runtime creation path, not only
+     * where the data was backfilled.</p>
      */
     private long lastEventSequence(UUID sessionId) {
         return eventStoreRepository.findTopBySessionIdOrderBySequenceDesc(sessionId.toString())
@@ -943,18 +945,17 @@ public class SessionParticipantService {
     }
 
     /**
-     * PLAN-0660 T5.2 (BL-273): {@code participantId → unread mention count} for one session.
+     * {@code participantId → unread mention count} for one session.
      *
      * <p>Unread is a <b>derived</b> value: notify rows whose {@code sequence} is past that
-     * participant's pointer. It is deliberately not a stored counter (D66-07 / B-4,
-     * `spec/session/user-channel.md` §3).</p>
+     * participant's pointer. It is deliberately not a stored counter
+     * (`spec/session/user-channel.md` §3).</p>
      *
-     * <p><b>Dialect-neutral on purpose (BL-273):</b> the events are fetched with a plain derived
-     * query and the {@code payload} JSON is interpreted in Java. The first implementation pushed
-     * {@code payload->>'outcome'} into native SQL — PostgreSQL-only syntax that H2
-     * ({@code MODE=PostgreSQL}) rejects with {@code SQL 42000}, which broke the roster on the H2 lane
-     * while the unit tests stayed green because the repository was mocked. The rule that came out of
-     * it: <em>any new native SQL needs a test that really executes it on the test database's dialect</em>.</p>
+     * <p><b>Dialect-neutral on purpose:</b> the events are fetched with a plain derived query and
+     * the {@code payload} JSON is interpreted in Java, because {@code payload->>'outcome'} is
+     * PostgreSQL-only syntax that H2 ({@code MODE=PostgreSQL}) rejects with {@code SQL 42000}. The
+     * rule: <em>any new native SQL needs a test that really executes it on the test database's
+     * dialect</em> — a mocked repository cannot prove it.</p>
      */
     private Map<UUID, Integer> derivedMentionCounts(UUID sessionId,
                                                     Map<UUID, Long> cursorSeqByParticipant) {
@@ -962,7 +963,7 @@ public class SessionParticipantService {
             return Map.of();
         }
         if (sqlUnreadAggregation) {
-            // PLAN-0670 M2b (T2b.2): aggregate in PostgreSQL. The response is a handful of
+            // Aggregate in PostgreSQL. The response is a handful of
             // (participantId, count) rows instead of every wake event of the session in Java.
             Map<UUID, Integer> aggregated = new LinkedHashMap<>();
             for (Object[] row : eventStoreRepository
@@ -979,9 +980,9 @@ public class SessionParticipantService {
     }
 
     /**
-     * Java fallback for the derived aggregate — kept for the H2 legacy unit lane (BL-273) and as the
-     * parity reference for the PostgreSQL query. It loads every wake event of the session, so it must
-     * not be the production path for long sessions (PLAN-0670 M2b measured ~74 MB heap at 20k events).
+     * Java fallback for the derived aggregate — kept for the H2 unit lane and as the parity
+     * reference for the PostgreSQL query. It loads every wake event of the session, so it must not be
+     * the production path for long sessions (a 20k-event session costs ~74 MB of heap).
      */
     private Map<UUID, Integer> derivedMentionCountsInJava(UUID sessionId,
                                                          Map<UUID, Long> cursorSeqByParticipant) {
@@ -1104,8 +1105,8 @@ public class SessionParticipantService {
     }
 
     /**
-     * PLAN-0684 (D-183): a human participant is shown by {@code username} — the v29 NameFormat
-     * identity (users.username is NOT NULL and unique since V82). Returning null here means "the
+     * A human participant is shown by {@code username} — the v29 NameFormat
+     * identity (users.username is NOT NULL and unique). Returning null here means "the
      * user record is gone", which the UI renders as an unknown-user placeholder rather than a UUID.
      */
     static String displayNameOf(User user) {
@@ -1138,8 +1139,8 @@ public class SessionParticipantService {
     }
 
     /**
-     * PLAN-0624 task-74 (wire 补丁): SCHEDULE 必须带合法 wake_config——intervalSeconds 必填
-     * 且 ≥60（对齐 M2 的 30s tick 与 V94 CHECK）；jitterSeconds/maxConcurrent 可选。
+     * SCHEDULE 必须带合法 wake_config——intervalSeconds 必填
+     * 且 ≥60（对齐 30s tick 与 CHECK 约束）；jitterSeconds/maxConcurrent 可选。
      * 非 SCHEDULE ⇒ config 必须为 null（显式清除语义，与 CLI 一致）；传了就是 400。
      */
     static tools.jackson.databind.JsonNode requireValidWakeConfig(
@@ -1191,7 +1192,7 @@ public class SessionParticipantService {
         return value;
     }
 
-    // ------------------------------------------------------- task-1688 permissions
+    // ------------------------------------------------------- permission projection
 
     /**
      * The live base cap of the participant's principal. This delegates to the existing
@@ -1447,7 +1448,7 @@ public class SessionParticipantService {
                                   List<PermissionAtomView> basePermission,
                                   List<PermissionAtomView> sessionPermission,
                                   List<PermissionAtomView> effectivePermission) {
-        /** Legacy test/host constructor: absent permission fields mean "not projected". */
+        /** Test/host constructor: absent permission fields mean "not projected". */
         public ParticipantView(UUID participantId, String principalKind, UUID principalId,
                                String role, Integer orderIndex, String wakePolicy,
                                String respondPolicy, List<String> deliveryDefaults,
@@ -1470,7 +1471,7 @@ public class SessionParticipantService {
     public record PermissionAtomView(String actionClass, String resource) {}
 
     /**
-     * task-1689 seam. Implementations return the workspace default atom array or null when the
+     * Permission-default seam. Implementations return the workspace default atom array or null when the
      * workspace has no configured default.
      */
     @FunctionalInterface

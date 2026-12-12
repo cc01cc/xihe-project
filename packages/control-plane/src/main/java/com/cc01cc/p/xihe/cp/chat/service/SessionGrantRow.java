@@ -14,7 +14,7 @@ import java.time.Instant;
 import java.util.UUID;
 
 /**
- * task-2207: one Session's grant document (the fourth layer of the five-layer model).
+ * One Session's grant document (the fourth layer of the five-layer model).
  *
  * <p>Only narrowing is stored. Each column keeps the {@code NULL | [] | [..]} distinction:
  * {@code NULL} means "inherit the layer above", {@code []} means "explicitly nothing". The values

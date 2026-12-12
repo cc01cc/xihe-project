@@ -10,9 +10,9 @@ import java.util.Optional;
 import java.util.UUID;
 
 /**
- * PLAN-0470 (decision #18): the Session-domain minimal-field read used by
+ * The Session-domain minimal-field read used by
  * authorization/judgment callers (grant principal path, tiered query chain).
- * Leaf component — only {@link SessionRepository} and (PLAN-0689 A2c) the
+ * Leaf component — only {@link SessionRepository} and the
  * {@link SessionParticipantRepository} default-TO lookup are injected, so consumers
  * in policy/ never reach back through the application-service graph (no provider
  * cycle) and still get a bounded view, never a {@code Session} entity.
@@ -43,8 +43,8 @@ public class SessionReadService {
     @Transactional(readOnly = true)
     public Optional<SessionPathView> findById(UUID id) {
         return sessionRepository.findById(id).map(session -> {
-            // task-2197: the path view's identity is the default-TO participant row — the
-            // sessions.agent_principal_id column is dropped in A7.
+            // The path view's identity is the default-TO participant row — the
+            // sessions.agent_principal_id column no longer exists.
             UUID agentPrincipalId = sessionParticipants.defaultToPrincipalId(session.getId()).orElse(null);
             return new SessionPathView(
                     session.getId(),
@@ -59,7 +59,7 @@ public class SessionReadService {
     }
 
     /**
-     * PLAN-0470 #24/D1a: the minimal routing fields the LLM summary hop needs
+     * The minimal routing fields the LLM summary hop needs
      * (provider connection, revision and model routing); never the Session
      * entity.
      */

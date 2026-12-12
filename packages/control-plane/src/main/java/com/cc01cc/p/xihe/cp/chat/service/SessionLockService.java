@@ -9,7 +9,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 /**
- * PLAN-0470 #24/D1d: the Session-domain row-lock seam. Holds the Session row
+ * The Session-domain row-lock seam. Holds the Session row
  * lock inside the caller's transaction (Context event-sequence allocation)
  * without returning the Session entity. Deliberately separate from
  * {@link SessionReadService} (read-only contract) and from SessionService
@@ -34,7 +34,7 @@ public class SessionLockService {
     }
 
     /**
-     * PLAN-0470 (T3.2): acquire the Session row lock and return the locked row so
+     * Acquire the Session row lock and return the locked row so
      * the caller (Policy default-grant idempotency) can read its kind/userId within
      * the same transaction. Empty when the row is absent.
      */

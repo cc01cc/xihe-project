@@ -24,7 +24,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * task-1541 (DEV-017 第五步): the session configuration snapshot's read/write face.
+ * The session configuration snapshot's read/write face.
  *
  * <p>{@code GET} returns the frozen document exactly as {@code sessions.config_snapshot} holds it
  * ({@code values{key:{v,src,clamped,clampedFrom?}}} + {@code digest} + {@code capturedAt}). {@code
@@ -134,7 +134,7 @@ public class SessionConfigController {
     }
 
     /**
-     * task-1877: restore inheritance for one key. Deleting the Session desired row and
+     * Restore inheritance for one key. Deleting the Session desired row and
      * re-rendering is the same write path as PATCH (one guard, one digest check, one
      * re-snapshot); it is not a second surface with its own rule. Idempotent: a key without a
      * desired row still answers the newly rendered document.
@@ -171,7 +171,7 @@ public class SessionConfigController {
      * The snapshot is built and stored with Jackson 2 ({@code SessionConfigSnapshotService}), but the
      * Boot 4 MVC converter is Jackson 3, which serializes an unknown Jackson 2 {@code JsonNode} as a
      * POJO — the wire body then carries {@code nodeType}/{@code object}/{@code textual} and none of
-     * {@code values}/{@code digest}/{@code capturedAt} (measured on a real stack, task-1541). The
+     * {@code values}/{@code digest}/{@code capturedAt}. The
      * snapshot therefore leaves this class as a plain map, the same boundary conversion
      * {@code WorkspaceProbeSupport#probeDirectAttachSnapshot} uses. A non-object document is data
      * damage, not an empty configuration: it is named rather than answered as {@code {}}.
@@ -201,7 +201,7 @@ public class SessionConfigController {
     }
 
     /**
-     * task-1859: accepts the body digest or the standard If-Match header (quoted ETag form is
+     * Accepts the body digest or the standard If-Match header (quoted ETag form is
      * normalized). A missing precondition is a 400 rather than an implicit last-write-wins.
      */
     private static String normalizedDigest(String raw) {

@@ -22,7 +22,7 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * task-2207: the Session grant face.
+ * The Session grant face.
  *
  * <p>One read and one full-replacement write. The write carries the same digest-style precondition
  * as the Session config face ({@code If-Match} / {@code body.revision}), and the same authorization

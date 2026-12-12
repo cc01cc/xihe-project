@@ -3,14 +3,14 @@ package com.cc01cc.p.xihe.cp.chat.service;
 import java.util.UUID;
 
 /**
- * PLAN-0624 M1 (D24-01, path A): the transport seam between CP's judge assembly and the model.
+ * The transport seam between CP's judge assembly and the model.
  *
  * <p>The interface is deliberately provider-agnostic: the concrete caller is the Agent-side
  * internal endpoint {@code POST /internal/v1/agent/judge/decide} (embedding-test precedent), and
- * the Q6 probe decides whether the model behind it speaks the OpenAI-compatible shape or a
+ * the integration decides whether the model behind it speaks the OpenAI-compatible shape or a
  * dedicated decision API. Neither shape leaks into this seam.</p>
  *
- * <p>Failure contract (PLAN-0624 Q2, fail-closed): any transport/HTTP/timeout problem is reported
+ * <p>Failure contract (fail-closed): any transport/HTTP/timeout problem is reported
  * as a {@link JudgeException} — the service records it and returns "do not speak". A judge that
  * cannot answer never produces a synthetic verdict.</p>
  */
@@ -20,23 +20,23 @@ public interface JudgeModelClient {
     JudgeVerdict decide(JudgeRequest request) throws JudgeException;
 
     /**
-     * What the judge needs: the model identity, the fully assembled prompt (Q1 window) and the
-     * owner context needed to issue a short-lived credential lease (PLAN-0690 T1.2b CP-1).
+     * What the judge needs: the model identity, the fully assembled prompt and the
+     * owner context needed to issue a short-lived credential lease.
      *
-     * <p>{@code sessionId}/{@code runId} are null at the two legacy seams that have no owner
+     * <p>{@code sessionId}/{@code runId} are null at the seams that have no owner
      * context ({@code JudgeSeamPassiveMemoryJudge}): the real client
      * then fails closed per spec §2 instead of borrowing another session's credential.</p>
      */
     public record JudgeRequest(String modelProvider, String modelName, String prompt,
                                UUID sessionId, UUID runId) {
 
-        /** Legacy seams without owner context — the call fails closed (spec §2). */
+        /** Seam without owner context — the call fails closed. */
         public JudgeRequest(String modelProvider, String modelName, String prompt) {
             this(modelProvider, modelName, prompt, null, null);
         }
     }
 
-    /** What the judge returned: the raw verdict text plus the metered facts (G-04/Q6). */
+    /** What the judge returned: the raw verdict text plus the metered facts. */
     record JudgeVerdict(String verdictText, long promptTokens, long completionTokens, long latencyMs) {}
 
     /** Transport failure. {@link Kind#TIMEOUT} is reported separately so the audit shows it. */

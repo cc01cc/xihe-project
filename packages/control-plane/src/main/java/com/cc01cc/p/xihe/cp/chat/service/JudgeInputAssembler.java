@@ -23,7 +23,7 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * PLAN-0690 T1.2b (CP-2, spec §4): assembles what the judge reads — recent window, roster, duty
+ * Assembles what the judge reads — recent window, roster, duty
  * line and the prompt that asks for a §1 verdict. Replaces the inline
  * {@code inputWindow="trigger=… round=…"} and the bare one-line prompt that
  * {@code WakeDispatchService} used to hand to {@link JudgeDecisionService}.

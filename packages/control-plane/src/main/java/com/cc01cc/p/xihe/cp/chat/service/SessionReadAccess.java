@@ -20,27 +20,27 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * PLAN-0668 D1/D1b (Lead 2026-11-05 ruling): the <b>single</b> session visibility resolver.
+ * The <b>single</b> session visibility resolver.
  *
- * <p>The two historical predicates — {@code SessionService.requireCurrent} (owner-only) and
- * {@code SessionParticipantService.requireVisibleSession} (owner / invited HUMAN / manager) —
- * drifted apart (BL-237). This component owns the primitive exactly once: {@link #resolve}
+ * <p>Two predicates used to answer this question separately — {@code SessionService.requireCurrent}
+ * (owner-only) and {@code SessionParticipantService.requireVisibleSession} (owner / invited HUMAN /
+ * manager) — and drifted apart. This component owns the primitive exactly once: {@link #resolve}
  * returns the three flags, and every guard consumes that same decision:</p>
  *
  * <ul>
- *   <li>{@link #requireOwned} — the historical {@code requireCurrent} semantics: owner only,
+ *   <li>{@link #requireOwned} — write-face semantics: owner only,
  *       {@code 404 SESSION_NOT_FOUND}. Every existing write/mutation call site keeps this
  *       mode, so "read widens" never widens a write face.</li>
  *   <li>{@link #requireReadable} — read faces: owner or invited, enabled HUMAN participant.
- *       {@code 404 SESSION_NOT_FOUND} for everyone else (not-区分, no existence oracle).</li>
+ *       {@code 404 SESSION_NOT_FOUND} for everyone else (no distinction, no existence oracle).</li>
  *   <li>the roster guard keeps its shipped {@code 403 SESSION_ACCESS_DENIED} shape and still
- *       accepts managers (D2: same decision, per-face error shape frozen).</li>
+ *       accepts managers (same decision; each face keeps its frozen error shape).</li>
  * </ul>
  *
- * <p>D1b: managers ({@code MANAGE_WORKSPACE_AGENTS} / instance
- * {@code MANAGE_WORKSPACE_MEMBERS}) are deliberately <b>not</b> part of {@link #requireReadable}
- * — that would let an instance administrator read every conversation's content, which is a much
- * larger authorization change than BL-237 needs. Managers keep the existing roster read only.</p>
+ * <p>Managers ({@code MANAGE_WORKSPACE_AGENTS} / instance
+ * {@code MANAGE_WORKSPACE_MEMBERS}) are deliberately <b>not</b> part of {@link #requireReadable}:
+ * that would let an instance administrator read every conversation's content, a much larger
+ * authorization change than read widening needs. Managers keep the roster read only.</p>
  */
 @Service
 public class SessionReadAccess {
@@ -80,13 +80,12 @@ public class SessionReadAccess {
 
     /**
      * Resolve the session and its visibility decision. Workspace accessibility is enforced by the
-     * guards that need it (HTTP read faces), so the roster guard keeps its historical semantics.
+     * guards that need it (HTTP read faces), so the roster guard keeps its existing semantics.
      *
-     * <p>D-1247 (task-399): a workspace-less session ({@code workspace_id IS NULL}, V145) belongs to
-     * its user, not to a workspace, so neither the workspace-context blank check nor the workspace
-     * equality filter applies to it — otherwise the caller's ambient workspace (which the
-     * interceptor resolves server-side from membership) would 404 every independent session.
-     * Workspace-bound rows keep both checks verbatim.</p>
+     * <p>A workspace-less session ({@code workspace_id IS NULL}) belongs to its user, not to a
+     * workspace, so neither the workspace-context blank check nor the workspace equality filter applies
+     * to it — otherwise the caller's ambient workspace (which the interceptor resolves server-side from
+     * membership) would 404 every independent session. Workspace-bound rows keep both checks.</p>
      */
     @Transactional(readOnly = true)
     public Resolved resolve(String actorId, String workspaceId, String sessionId) {
@@ -109,9 +108,9 @@ public class SessionReadAccess {
                 .existsBySessionIdAndPrincipalKindAndPrincipalIdAndDisabledAtIsNull(
                         session.getId(), SessionParticipant.KIND_HUMAN, actorUuid);
         // The manager tier needs a workspace: canManage answers false without a workspace context
-        // (D-1436 guards the null id instead of letting it reach WorkspaceService). A workspace-less
+        // (the null id is guarded here instead of reaching WorkspaceService). A workspace-less
         // session has no workspace to manage, so its roster stays owner/invited.
-        // Not a regression: these rows were unreachable (404/409) before this change.
+        // Nothing is lost: a workspace-less row has no manager tier, and its owner/invited answer stands.
         boolean manager = !owner && !invitedHuman && !workspaceless
                 && canManage(actorId, workspaceId, session);
         return new Resolved(session, new AccessDecision(owner, invitedHuman, manager));
@@ -127,7 +126,7 @@ public class SessionReadAccess {
         return resolved.session();
     }
 
-    /** PLAN-0668 read faces: owner or invited enabled HUMAN; 404 otherwise. */
+    /** Read faces: owner or invited enabled HUMAN; 404 otherwise. */
     public Session requireReadable(String actorId, String workspaceId, String sessionId) {
         Resolved resolved = resolve(actorId, workspaceId, sessionId);
         requireWorkspaceFor(actorId, workspaceId, resolved.session());
@@ -138,7 +137,7 @@ public class SessionReadAccess {
     }
 
     /**
-     * task-1541: the same read guard as {@link #requireReadable}, but returning the resolved
+     * The same read guard as {@link #requireReadable}, but returning the resolved
      * decision too. A write face must not call {@code resolve} on its own — that skips
      * {@code requireWorkspaceFor} and would let a caller reach a session in a workspace they cannot
      * access.
@@ -153,12 +152,12 @@ public class SessionReadAccess {
     }
 
     /**
-     * D23-08 / PLAN-0651 A8: the existing manager predicate — one implementation, moved here so
+     * The existing manager predicate — one implementation, moved here so
      * the roster guard and any future caller cannot drift. Requires
      * {@code MANAGE_WORKSPACE_AGENTS} at workspace scope or {@code MANAGE_WORKSPACE_MEMBERS} at
      * instance scope (the atom-level replacement for the old administrator-name bypass).
      *
-     * <p>Without a workspace context (a workspace-less session, D-1436) the workspace tiers are not
+     * <p>Without a workspace context (a workspace-less session) the workspace tiers are not
      * reachable, so the answer is {@code false} — the owner and the instance atom are still decided
      * on their own terms above it.</p>
      */
@@ -176,9 +175,9 @@ public class SessionReadAccess {
         if (instanceAdministrator) {
             return true;
         }
-        // D-1436 (task-48 phase-1 finding): a workspace-less session has no workspace tier. The
+        // A workspace-less session has no workspace tier. The
         // manager tier is *workspace*-scoped by construction (grant_preset_bindings.scope_type is exactly
-        // {instance, workspace}, V87:49-52 — there is no session-scoped binding), so "no workspace
+        // {instance, workspace} — there is no session-scoped binding), so "no workspace
         // context" can only mean "not a manager". Falling through parsed the null id in
         // WorkspaceService.isWorkspaceMember (WorkspaceService.java:317) and threw NPE, which the
         // roster face (SessionParticipantService.list -> the capabilities block) turned into a 500
@@ -196,7 +195,7 @@ public class SessionReadAccess {
     }
 
     /**
-     * D-1247 (task-399): membership is enforced for workspace-bound sessions only. A workspace-less
+     * Membership is enforced for workspace-bound sessions only. A workspace-less
      * session has no workspace to be a member of — its authority is the owner/invited decision, so
      * requiring a workspace here would make the user's own independent sessions unreachable.
      */
@@ -228,7 +227,7 @@ public class SessionReadAccess {
     }
 
     /**
-     * BL-294 (Lead ruling 2026-11-05): <b>parameter legality precedes resource visibility</b>.
+     * <b>parameter legality precedes resource visibility</b>.
      *
      * <p>"Not-区分" (one 404 for missing vs forbidden) exists to deny an existence oracle to callers
      * who may not see a Session — it says nothing about a value that is <b>not an id at all</b>.

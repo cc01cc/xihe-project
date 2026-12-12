@@ -8,7 +8,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * PLAN-0470 (T3.2): the session-domain read/write seam for the persisted
+ * The session-domain read/write seam for the persisted
  * approval-mode column ({@code sessions.approval_mode}).
  *
  * <p>Purpose-built leaf so the policy {@code SessionApprovalMode} view can read

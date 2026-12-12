@@ -15,7 +15,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * task-1541: the transactional write half of the session-config face.
+ * The transactional write half of the session-config face.
  *
  * <p>It exists as its own bean for one reason: authorization happens <b>before</b> the write
  * transaction opens ({@code SessionConfigWriteGuard} is called by the controller), so the write
@@ -66,7 +66,7 @@ public class SessionConfigWriteService {
     }
 
     /**
-     * task-1877: restore one inherited value. The same guard/digest/transaction path as {@link
+     * Restore one inherited value. The same guard/digest/transaction path as {@link
      * #apply}; this only names the operation, so the reset control cannot grow a second write
      * rule. A key with no Session desired row is already inherited, and re-rendering is a no-op
      * that still returns a fresh document.
@@ -85,7 +85,7 @@ public class SessionConfigWriteService {
     }
 
     /**
-     * task-1859: PATCH carries the snapshot digest; a stale write must not overwrite a concurrent
+     * PATCH carries the snapshot digest; a stale write must not overwrite a concurrent
      * edit. The check sits before any desired-row write so a conflict leaves both stores untouched.
      */
     private static void requireDigest(Session session, String expectedDigest) {
@@ -105,7 +105,7 @@ public class SessionConfigWriteService {
 
     /**
      * The guard has already answered 400 INVALID_REQUEST for a malformed id (visibility follows
-     * BL-294: legality first), so reaching here with an unparsable id is a programming error rather
+     * legality first), so reaching here with an unparsable id is a programming error rather
      * than caller input — it is refused the same way, never passed to {@code findById(null)}.
      */
     private static UUID parseUuid(String value) {
