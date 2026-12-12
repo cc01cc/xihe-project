@@ -31,7 +31,7 @@ if ($Reset -and $DryRun) {
 }
 
 $ProjectRoot = (Resolve-Path "$PSScriptRoot/../../..").Path
-# PLAN-0533: stack-scoped compose project / database / ports / container prefix.
+# stack-scoped compose project / database / ports / container prefix.
 $StackJson = & node "$PSScriptRoot/stack-run.mts" env-json
 if ($LASTEXITCODE -ne 0 -or -not $StackJson) {
   throw "Cannot resolve XIHE_STACK_ID; see the error above."

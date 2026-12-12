@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * 开窗准入的磁盘门 —— `packages/xhkit/src/e2e-preflight.mts` 的第 4 段检查（PLAN-0680 施行缺口）。
+ * 开窗准入的磁盘门 —— `packages/xhkit/src/e2e-preflight.mts` 的第 4 段检查（施行缺口）。
  *
  * 为什么单独成模块：`packages/xhkit/src/e2e-preflight.mts` 是**纯脚本**（import 它就会真跑 docker/端口/
  * 产物检查），所以仓库里对它的既有办法只能"读源码断言"（见

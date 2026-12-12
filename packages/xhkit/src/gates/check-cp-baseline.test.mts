@@ -6,7 +6,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
-// BL-368: three contract cases for the explicit CP baseline gate.
+// Three contract cases for the explicit CP baseline gate.
 const SCRIPT = path.join(path.dirname(fileURLToPath(import.meta.url)), 'check-cp-baseline.mts');
 
 function fixture({ report, baseline }) {
@@ -74,7 +74,7 @@ test('an expired reviewBy exits 1 even if every failure is covered', () => {
   assert.match(out.stderr, /EXPIRED: com\.acme\.FooTest\.known/u);
 });
 
-// BL-368 follow-up (2026-11-06): stale surefire reports must not produce a verdict about a tree that no
+// Follow-up (2026-11-06): stale surefire reports must not produce a verdict about a tree that no
 // longer exists. A run that predates HEAD reported a failure that had already been fixed, and the gate
 // answered "1 new failure" — a false red about the wrong tree.
 test('stale surefire reports (older than HEAD) exit 2', () => {
@@ -124,7 +124,7 @@ test('--allow-stale-reports is an explicit escape hatch', () => {
   assert.match(out.stdout, /baseline OK/);
 });
 
-// BL-370 audit follow-up: report health is observational and never changes the exit code.
+// Report health is observational and never changes the exit code.
 function healthFixture() {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'cp-health-'));
   const reports = path.join(root, 'reports');

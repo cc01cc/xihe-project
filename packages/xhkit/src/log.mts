@@ -14,7 +14,7 @@
  * `request_id`，Runtime 的 `Correlation::render()` 追加的是 `requestId=`/`runId=`/`toolCallId=`。
  * 所以本工具**不做字段名假设**，一律从行文本里按已知键名抽，键名清单集中在 KEY_NAMES。
  *
- * 三条硬规矩（task-1152）：
+ * 三条硬规矩：
  *   1. 缺模块日志 ⇒ 该模块报 `unknown` 并点名原因，**绝不**静默少一个模块还打 ok；
  *   2. `unknown`（扫不到东西）与 `0 命中`（扫到了但没有这个 id）必须是两种状态；
  *   3. 无时区的时间戳是**假定时区**，输出头必须写明 assumption，不许假装精确。

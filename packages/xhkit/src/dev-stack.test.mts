@@ -1,5 +1,5 @@
 /**
- * task-1343：`dev-stack gc --stacks` / `gc --orphans` 的判据测试。
+ * `dev-stack gc --stacks` / `gc --orphans` 的判据测试。
  *
  * 为什么走 CLI 而不是 import：`dev-stack.mjs` 是「import 即执行」的脚本（顶层就 parseArgs +
  * 落 `process.argv`），import 它会直接跑 `status`。所以这里用 `spawnSync` 打 CLI，夹具全部
@@ -121,7 +121,7 @@ test('阈值可参数化：同一份 90 分钟租约在默认阈值下 idle、�
 test('保护槽位永不被回收：stack-1 / stack-2 / stack-5 即使极旧也只报 protected-slot', () => {
   clearLeases();
   writeLease(1, { heartbeatAgoMs: 30 * 86400000 });
-  writeLease(2, { heartbeatAgoMs: 30 * 86400000 }); // task-1361：验收锚点，默认保护
+  writeLease(2, { heartbeatAgoMs: 30 * 86400000 }); // 验收锚点，默认保护
   writeLease(5, { heartbeatAgoMs: 30 * 86400000 });
   const got = runGc(['--stacks', '--json']);
   assert.equal(got.code, 0, got.out);
@@ -206,7 +206,7 @@ test('--stacks 与 --orphans 混用 ⇒ exit 2（两条独立读数不许揉成�
   assert.match(got.out, /不要混用/, got.out);
 });
 
-test('task-1361：--protect 追加保护（stack-6 极旧也只报 protected-slot）', () => {
+test('--protect 追加保护（stack-6 极旧也只报 protected-slot）', () => {
   clearLeases();
   writeLease(6, { heartbeatAgoMs: 30 * 86400000 });
   const base = readJson(runGc(['--stacks', '--json']).out).findings.find((e) => e.stackId === 'stack-6');
@@ -219,7 +219,7 @@ test('task-1361：--protect 追加保护（stack-6 极旧也只报 protected-slo
   assert.equal(entry.protected, true, got.out);
 });
 
-test('task-1361：--protect-none 反证恢复 reclaimable（stack-2 变可回收）+ WARN', () => {
+test('--protect-none 反证恢复 reclaimable（stack-2 变可回收）+ WARN', () => {
   clearLeases();
   writeLease(2, { heartbeatAgoMs: 30 * 86400000 });
   const got = runGc(['--stacks', '--json', '--protect-none']);
@@ -232,7 +232,7 @@ test('task-1361：--protect-none 反证恢复 reclaimable（stack-2 变可回收
   assert.ok(json.reclaimable.includes('stack-2'), got.out);
 });
 
-test('task-1361：protected 栈 --apply 零动作（不 spawn stop、applied 为空）', () => {
+test('protected 栈 --apply 零动作（不 spawn stop、applied 为空）', () => {
   clearLeases();
   writeLease(2, { heartbeatAgoMs: 30 * 86400000 });
   /* 只针对 protected 的 stack-2 跑 --apply：reclaimPlan 为空 ⇒ 不 spawn stop（不碰真实端口）。
@@ -266,7 +266,7 @@ test('默认 gc（不带新 flag）行为不变：仍是只读 sweep 且 killed=
   assert.ok(json.candidates >= 0, got.out);
 });
 
-test('T3.1a：dev-stack 子进程 env 不带任何服务 token，由 stack-run 按目标注入', () => {
+test('dev-stack 子进程 env 不带任何服务 token，由 stack-run 按目标注入', () => {
   const source = readFileSync(script, 'utf8');
   assert.match(source, /ensureStackSecrets\(\)/);
   assert.match(source, /loadOrCreateStackSecrets\(/);

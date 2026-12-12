@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 /**
- * i18n 常驻门禁（task-96 / PLAN-0752 T5.1）。**只读**：不改源码、不改 locale、不写任何文件。
+ * i18n 常驻门禁。**只读**：不改源码、不改 locale、不写任何文件。
  *
- * 为什么需要它：2026-11-10 的一次性扫描（task-95）抓到 `ApprovalModal.vue` 把
+ * 为什么需要它：2026-11-10 的一次性扫描抓到 `ApprovalModal.vue` 把
  * `workspace.approvalResolvedElsewhereDraftKept` 写成 `chat.*` —— 静态类型不报、单测不崩、页面照渲染，
  * 用户看到的是**一串裸 key**。这类缺陷只有把三件事都查一遍才发现：
  *
@@ -26,7 +26,7 @@ import { createRequire } from "node:module";
 
 const DEFAULT_ROOT = resolve(import.meta.dirname, "../../../..");
 const LOCALE_MODULE = "packages/ui/src/i18n/index.ts";
-/** task-1027/1031 拆分后的真实文案落点：门必须按目录通配递归扫，禁止只认平铺 `*.ts`。 */
+/** 文案拆分后的真实落点：门必须按目录通配递归扫，禁止只认平铺 `*.ts`。 */
 const MESSAGES_DIR = "packages/ui/src/i18n/messages";
 const FLATTEN_KEYS_MODULE = "packages/ui/src/i18n/flatten-keys.ts";
 const SOURCE_DIR = "packages/ui/src";
@@ -61,13 +61,13 @@ const USAGE = `用法：
   --root <dir>  扫描指定根目录（默认：脚本所在仓库根）
   --help        打印本说明
 
-检查项：两侧键集合差集 / 同键 {placeholder} 漂移 / 源码静态 t("…") 引用 / **键样字面量闭合**（task-93）/ 未闭合或字面花括号 / 漏译。
+检查项：两侧键集合差集 / 同键 {placeholder} 漂移 / 源码静态 t("…") 引用 / **键样字面量闭合** / 未闭合或字面花括号 / 漏译。
 退出码：0 通过（无输出）；1 发现问题；2 脚本自身或仓库结构问题。`;
 
 const posix = (value) => value.split(sep).join("/");
 
 /**
- * 域文件加载（task-1047 互锁修正）：**不做私有求值**，用 Node 自己的 TS 加载器读模块命名空间，
+ * 域文件加载（互锁修正）：**不做私有求值**，用 Node 自己的 TS 加载器读模块命名空间，
  * 再交给 `shard-merge.ts` 的 `mergeMessages` 合并 —— 与 `flatten-keys.ts` / 运行时 `index.ts`
  * 共用同一份合并实现（同一实现只有一个，复制两份必在下次改判据时分叉）。
  *
@@ -76,7 +76,7 @@ const posix = (value) => value.split(sep).join("/");
  * `flattenI18nKeys()` 做权威并**逐项硬对齐**（见 `assertFlattenKeysParity`，分叉即 exit 2），
  * 值只用来跑那三条判据 —— 两边任何一侧漂移都会红。
  *
- * <p>旧实现写死 `new Function(... \nreturn messages;)`，task-1062 的分片导出
+ * <p>旧实现写死 `new Function(... \nreturn messages;)`，分片导出的写法读不到，
  * `i18nRoot` + `shardMessages` 后当场 exit 2（`messages is not defined`）。现在改成**显式契约**：
  * 普通域 = 只导出 `messages`；分片 = 导出 `i18nRoot` + `shardMessages`；两者都不像 ⇒ 点名文件报错
  * （不做「猜哪个导出是文案」的形状探测，那样把 `shardMessages` 改名也测不出来）。
@@ -232,7 +232,7 @@ function readLocaleMessages(root) {
     if (existsSync(messagesDir) && statSync(messagesDir).isDirectory()) {
         return aggregateFromDomains(root, source);
     }
-    // 未拆分形态（单文件夹具 / 历史根）：保留 task-96 的求值口径
+    // 未拆分形态（单文件夹具 / 历史根）：保留旧求值口径
     if (!source.includes("export const i18n = createI18n(")) {
         throw new ScanError(`${LOCALE_MODULE} 结构变了：找不到 ` + '"export const i18n = createI18n("');
     }
@@ -315,7 +315,7 @@ function collectSourceFiles(dir, files = []) {
 const STATIC_CALL = /\bt\(\s*(["'`])([\w.-]+)\1/g;
 
 /**
- * 键样字面量（task-93）：`["']` 包起来的、形如 `root.a.b` 的字符串。
+ * 键样字面量：`["']` 包起来的、形如 `root.a.b` 的字符串。
  *
  * <p>为什么要有这一条：`t()` 的实参常常不是字面量而是**变量**（`t(item.labelKey)`、`t(TABLE[x])`、
  * `t(helper(code))`），`STATIC_CALL` 看不见它们。但那些变量的**取值几乎总是以字面量形式写在同一份
@@ -417,7 +417,7 @@ function scan(root) {
         }
     }
 
-    // 检查 4（task-93）：键样字面量闭合。母集 = 两侧 locale 的顶层命名空间（`settings` / `chat` / …），
+    // 检查 4：键样字面量闭合。母集 = 两侧 locale 的顶层命名空间（`settings` / `chat` / …），
     // 只有 root 命中的字面量才进判据，其它带点的字符串（文件名、日志、JSON 路径）不参与。
     const localeRoots = new Set([...primaryKeys.keys()].map((key) => key.split(".")[0]));
     let keyLiterals = 0;

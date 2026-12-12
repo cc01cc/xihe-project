@@ -3,9 +3,9 @@ import { describe, test } from "node:test";
 
 import { assertEnvValues, makeChildEnv } from "./env-values.mts";
 
-// BL-527 同类风险闸（task-56）：Node 对 env 的非 string 值会静默 String() 强转，
+// 同类风险闸：Node 对 env 的非 string 值会静默 String() 强转，
 // `{X: {ok:true, password:"..."}}` ⇒ `"[object Object]"` 传给子进程。这组测试钉住「宁可抛错」。
-describe("assertEnvValues：env 值必须是 string（BL-527 通道）", () => {
+describe("assertEnvValues：env 值必须是 string（[object Object] 通道）", () => {
     test("①全 string ⇒ 通过，且原样返回", () => {
         const env = { PATH: "/usr/bin", XIHE_STACK_ID: "stack-1" };
         assert.equal(assertEnvValues(env, "t"), env);
@@ -19,7 +19,7 @@ describe("assertEnvValues：env 值必须是 string（BL-527 通道）", () => {
                 assert.match(error.message, /spawn:cp/);
                 assert.match(error.message, /XIHE_DEV_ADMIN_PASSWORD/);
                 assert.match(error.message, /object/);
-                assert.match(error.message, /BL-527/);
+                assert.match(error.message, /\[object Object\] 通道/);
                 return true;
             },
         );

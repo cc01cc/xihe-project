@@ -153,7 +153,7 @@ test("both CP launch paths inject the resolved stack UUID into child env", () =>
   assert.match(devStackSource, /XIHE_INSTANCE_ID: stackInstanceId/);
 });
 
-// --- task-172 (D-1532 ④): dev lanes opt in to the seeded admin ----------------
+// --- dev lanes opt in to the seeded admin ----------------
 // The product default is "no seeded admin" (application.properties ships
 // cp.bootstrap.seed-admin=${XIHE_SEED_ADMIN:false} so a fresh install reaches /onboarding).
 // The dev lanes keep the old convention (an empty database already has admin@xihe.local):
@@ -199,7 +199,7 @@ test("dev-stack puts XIHE_SEED_ADMIN into the frozen childEnv of the spawned ser
   assert.match(block[0], /XIHE_DEV_ADMIN_PASSWORD: devAdmin\.password/, "the seed switch belongs to the same env literal as the dev-admin password");
 });
 
-/* --------------------------------------- task-1119: frozen UI carrier (940 F14) */
+/* --------------------------------------- frozen UI carrier */
 
 /** Run `stack-run.mjs ui-argv` without XIHE_UI_MODE and return the parsed payload. */
 function uiArgv(extraArgs = [], extraEnv = {}) {

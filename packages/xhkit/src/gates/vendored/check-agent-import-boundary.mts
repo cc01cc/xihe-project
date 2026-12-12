@@ -3,7 +3,7 @@
 // origin: one@40a204c25^ (2026-11-27)；唯一实现，直接修改，不再同步
 // 分叉：本副本改用 process.cwd() 求根
 /**
- * task-700｜Agent 导入边界三合一门（census #7；判据原文 A03-xihe/packages/agent/AGENTS.md:41,43,44,59）。
+ * Agent 导入边界三合一门（census #7；判据原文见 packages/agent/AGENTS.md:41,43,44,59）。
  *
  * 三条判据分档（卡面裁定，禁止三档都当阻断）：
  *   ① 阻断 —— `api/**`、`interfaces/**` 不得 import `langchain*` / `langgraph*`（含 `importlib.import_module`
@@ -274,7 +274,7 @@ function buildBaseline(report, root) {
   const g = spawnSync("git", ["-C", path.join(root, "A03-xihe"), "rev-parse", "--short", "HEAD"], { encoding: "utf8", timeout: 20000 });
   if (g.status === 0) commit = g.stdout.trim();
   return {
-    _note: "task-700 判据③ ratchet 基线（grandfather）。登记的是「`LLM_*` 码字面量出现在 " + CANON_FILE + " 之外」的存量，按「文件 → 计数」。只许降不许升：任一条目升高 ⇒ check-agent-import-boundary.mjs exit 1。降低后请跑 `--write-baseline` 收紧并 review 差异。本基线不代表这些字面量都合规——分类结论与本文件的收口建议见 internal/A03-xihe/evidence/2026-11-22-agent-import-gate/README.md。",
+    _note: "判据③ ratchet 基线（grandfather）。登记的是「`LLM_*` 码字面量出现在 " + CANON_FILE + " 之外」的存量，按「文件 → 计数」。只许降不许升：任一条目升高 ⇒ check-agent-import-boundary.mjs exit 1。降低后请跑 `--write-baseline` 收紧并 review 差异。本基线不代表这些字面量都合规——分类结论与收口建议见该门的设计说明。",
     generatedAt: new Date().toISOString(),
     a03Commit: commit,
     scanRoot: "packages/agent/src/xihe_agent",

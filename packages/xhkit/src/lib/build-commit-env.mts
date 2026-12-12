@@ -1,10 +1,10 @@
 /**
- * G12（task-154）—— **运维面注入** `XIHE_BUILD_COMMIT`（env-first 契约不动，项目侧仍只读 env）。
+ * G12 —— **运维面注入** `XIHE_BUILD_COMMIT`（env-first 契约不动，项目侧仍只读 env）。
  *
- * 背景（BL-535）：`GET /api/v1/version` 的 `commit` 只读 env `XIHE_BUILD_COMMIT`，三个服务都有
+ * 背景：`GET /api/v1/version` 的 `commit` 只读 env `XIHE_BUILD_COMMIT`，三个服务都有
  * 读取点（cp `VersionController.java`、agent `version.py`、runtime `main.rs`），但全仓**零注入点**
  * ⇒ 恒 null。而 launcher 编译后已把 commit 写进 `classes/META-INF/build-info.properties`
- * （PLAN-0662），`dev-stack status` 与 `XIHE_E2E_EXPECT_CP_COMMIT` 读的就是这个戳。
+ * ⇒ 恒 null。而 launcher 编译后已把 commit 写进 `classes/META-INF/build-info.properties`，
  *
  * 本模块只做一件事：**把那个戳翻成 env 值**，供 dev-stack / launcher 的子进程 env 出口使用。
  * 刻意不碰任何项目代码 —— 用户裁定 (a) 运维面注入，**禁止 (a)(b) 各修一半**：若这里改、项目里
@@ -79,11 +79,11 @@ export function resolveBuildCommit({ targetDir, read = readBuildInfo } = {}) {
 }
 
 /**
- * 「本次起栈应注入哪个 commit」—— task-61 的唯一实现。
+ * 「本次起栈应注入哪个 commit」—— 唯一实现。
  *
  * **为什么不能直接读 `cpBuildFor(...).targetDir` 的戳**：`targetDir` 在有 `.current` 指针时是
  * **上一次** start 用过的目录（`targetDirSource=pointer`），而 CP 的重建发生在**之后**
- * （`packages/xhkit/src/stack-run.mts` 的 stale 门，重建集 = `stale|missing|dirty`，见其注释 BL-325）。
+ * （`packages/xhkit/src/stack-run.mts` 的 stale 门，重建集 = `stale|missing|dirty`）。
  * ⇒ 只要本次 start 触发重建，指针里的 sha 就**不是**将要运行的那个构建，
  * 而 `/api/v1/version` 又会把它当「当前进程的构建提交」展示给用户 —— 那是一条**错的 sha**
  * （2026-11-12 实测：端点报 `be2cd4e9…`，跑着的 classes 是 `850a011cb…`）。
@@ -105,14 +105,14 @@ export function buildCommitForBoot({ cpBuild, resolve = resolveBuildCommit } = {
 
 
 /**
- * task-283：**「这套栈本次 start 该注入哪个 commit」的唯一解析入口**。
+ * **「这套栈本次 start 该注入哪个 commit」的唯一解析入口**。
  *
  * 为什么必须抽出来：`packages/xhkit/src/dev-stack.mts`（整栈）与 `packages/xhkit/src/stack-run.mts`（单服务）问的是
  * **同一个问题**，但历史上只有前者答过 ⇒ 单服务路径的 `XIHE_BUILD_COMMIT` 恒缺省 ⇒
  * `GET /api/v1/version` 的 `commit` 恒 `null` ⇒ 「commit == HEAD」判据**必假红**。
- * 两处各写一遍解析会造出「两个来源两个值」，正是本模块开头禁止的形态（D-896「能派生就不复制」）。
+ * 两处各写一遍解析会造出「两个来源两个值」，正是本模块开头禁止的形态（「能派生就不复制」）。
  *
- * 语义直接复用 `buildCommitForBoot`（含 task-61 的取舍）：**只有 `verdict === 'fresh'` 才给真值**。
+ * 语义直接复用 `buildCommitForBoot`（含既有取舍）：**只有 `verdict === 'fresh'` 才给真值**。
  * 调用方拿到空串时**不得**自己再猜一个 sha。
  *
  * @param {{projectRoot: string, stackId: string, env?: Record<string,string|undefined>,

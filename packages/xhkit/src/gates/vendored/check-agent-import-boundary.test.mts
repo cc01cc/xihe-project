@@ -3,7 +3,7 @@
 // origin: one@40a204c25^ (2026-11-27)；唯一实现，直接修改，不再同步
 // 分叉：测试随实现本地化
 /**
- * task-700｜check-agent-import-boundary.mjs 的正反分支测试（node --test）。
+ * check-agent-import-boundary.mjs 的正反分支测试（node --test）。
  *
  * 覆盖卡面每一条硬约束：
  *   ① 反例必须真红 —— api/interfaces import langchain/langgraph ⇒ exit 1 + E_LANGCHAIN_IMPORT（含 file:line）。
@@ -287,7 +287,7 @@ test("meta: committed baseline is internally consistent and total does not grow 
   const doc = JSON.parse(fs.readFileSync(LIVE_BASELINE, "utf8"));
   const sum = Object.values(doc.files).reduce((a, b) => a + b, 0);
   assert.equal(doc.total, sum, "baseline.total must equal sum(files)");
-  // 77 = 2026-11-22 task-700 实测读数（84 总数 − error_classification.py 内 7 个定义）。
+  // 77 = 2026-11-22 实测读数（84 总数 − error_classification.py 内 7 个定义）。
   // 用「上限」而不是等号：合法下降后基线可以在 review 下收紧，但绝不允许回涨。
   assert.ok(doc.total <= 77, "baseline total grew past the pinned 77: " + doc.total);
   for (const [file, count] of Object.entries(doc.files)) {

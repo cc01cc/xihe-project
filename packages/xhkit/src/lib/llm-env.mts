@@ -1,20 +1,20 @@
 /**
- * PLAN-0650 B-1: the Agent's LLM environment, built in exactly one place.
+ * The Agent's LLM environment, built in exactly one place.
  *
  * Why this module exists: `e2e-host.mjs` used to derive the Agent LLM env twice — once for the
  * initial launch and once for the restart contract (`XIHE_E2E_AGENT_RESTART_ENV`) that
  * workspace rebinds consume. Two copies drifted exactly the way copies do: the **fake** lane
- * learned to set `XIHE_API_BASE` (PLAN-0504 decision #9) while the **real** lane never did, so
+ * learned to set `XIHE_API_BASE` while the **real** lane never did, so
  * `--llm-mode=real` hit whatever endpoint the provider default picked. For the `native` route
  * that default happens to be the MiMo base, so it looked fine; for `openai-compat` the provider
  * is `openai`, whose default is `api.openai.com`, and the lane reported
- * `llmReady=invalid_credentials` for a perfectly good key (BL-205 ①, measured 2026-11-03: eight
+ * `llmReady=invalid_credentials` for a perfectly good key (measured 2026-11-03: eight
  * walkthrough rounds burned ~40 min on it).
  *
  * Contract (no I/O, no `process.env` reads — the caller passes everything in):
  * - real lane (`realKey` non-empty): provider + provider key + **`XIHE_API_BASE` on both routes**.
  *   `XIHE_API_BASE` is the env-only endpoint channel frozen by `xihe_agent/llm/base.py:248-256`
- *   (`XIHE_API_BASE` > caller fallback), so pinning it here does **not** touch the PLAN-0504
+ *   (`XIHE_API_BASE` > caller fallback), so pinning it here does **not** touch the
  *   "base URLs never travel through config" rule.
  * - fake lane: provider (`mock`/`openai`) and, for the lanes that actually reach a fake server,
  *   the fake keys plus the per-provider fake base (`/openai/v1`, matching the old config keys).
@@ -22,7 +22,7 @@
  *   not-ready (`LLM_NOT_CONFIGURED`) for the readiness gate to be meaningful.
  */
 
-/** The MiMo endpoint both real routes use (PLAN-0372 decisions #A/#B: same key, same host). */
+/** The MiMo endpoint both real routes use (same key, same host). */
 export const DEFAULT_REAL_API_BASE = 'https://api.xiaomimimo.com/v1';
 
 /**

@@ -3,12 +3,12 @@
 // origin: one@40a204c25^ (2026-11-27)；唯一实现，直接修改，不再同步
 // 分叉：本副本另含 --root 覆写
 /**
- * task-890：console 闪现门的固化——「子进程必须抑制新控制台窗口」。
+ * console 闪现门的固化——「子进程必须抑制新控制台窗口」。
  *
- * 事故背景（task-881 决定性探针，非推断）：从 detached（无控制台）父进程
+ * 事故背景（决定性探针，非推断）：从 detached（无控制台）父进程
  * spawn 控制台子系统子进程时，不带窗口抑制 ⇒ Windows 分配新控制台窗口
  * （owner = `OpenConsole`）并抢焦点。同一类缺陷在本仓已第三次出现
- * （task-828 MXC job / task-888 L2 runner / task-890 本轮普查），前两次都是
+ * （MXC job / L2 runner / 本轮普查），前两次都是
  * 逐点补，没有任何机制阻止新站点再犯。这个脚本就是那个机制。
  *
  * 判据（三语言各一条，只统计真正绑定到子进程 API 的调用）：
@@ -27,7 +27,7 @@
  *   结构性失败（非 git 工作树 / 基线缺失或损坏 / 一个文件都没扫到）⇒ exit 2。
  *   「什么也没扫到」不按安全处理。
  *
- * Node 枚举逻辑与 task-881 的 `enumerate-node-spawns.mjs` 同源（注释/字符串
+ * Node 枚举逻辑与 `enumerate-node-spawns.mjs` 同源（注释/字符串
  * 视图分离、别名与 namespace 绑定解析、对象字面量 options 变量回读），Rust
  * 侧与 `enumerate-rust-spawns.mjs` 同源（direct / fn-scope / builder 三级）。
  * 本文件不 import 那两个普查脚本：它们是证据目录里的可执行脚本，import 会
@@ -99,7 +99,7 @@ const DEFAULT_NODE_SCOPES = [
   'packages/control-plane/src/main/resources',
   'packages/runtime',
   'config',
-  // task-1181：devkit-core 此前不在任何 lint 面。只纳入 src —— 它是随 A03 公开的
+  // devkit-core 此前不在任何 lint 面。只纳入 src —— 它是随仓库公开的
   // 库代码；test/** 里还有 1 处未隐藏站点（boundary-gate.test.mjs:22），那张卡
   // 的写域不含 test/**，留给后续卡补 flag 后再扩面，不在这里悄悄放宽。
   'packages/devkit-core/src',
@@ -122,7 +122,7 @@ export class GateError extends Error {
 }
 
 // ---------------------------------------------------------------------------
-// Node: same binding-resolution rules as enumerate-node-spawns.mjs (task-881).
+// Node: same binding-resolution rules as `enumerate-node-spawns.mjs` (same source).
 // ---------------------------------------------------------------------------
 const CP_APIS = new Set([
   'spawn',
@@ -510,7 +510,7 @@ function gitList(repo, scopes, pattern) {
 }
 
 function collectNode(repo, scopes) {
-  // `.mts` is a legal module source (task-1251): a rename must not drop the file
+  // `.mts` is a legal module source: a rename must not drop the file
   // out of the scan face, otherwise devkit-core silently disappears from the gate.
   const files = gitList(repo, scopes, 'child_process').filter(
     (f) => /\.(mjs|mts|cjs|js|ts)$/.test(f) && !f.endsWith('.d.mts'),
@@ -569,7 +569,7 @@ function renderBaseline(entries) {
     return Number(al) - Number(bl);
   });
   return [
-    '# task-890 spawn-hide ratchet baseline (grandfather, decrease only).',
+    '# spawn-hide ratchet baseline (grandfather, decrease only).',
     '# Format: <file>:<line> <command> — one real child-process site per line.',
     '# Regenerate after fixing sites: node packages/xhkit/src/gates/vendored/spawn-hide-lint.mts --write-baseline',
     ...sorted,

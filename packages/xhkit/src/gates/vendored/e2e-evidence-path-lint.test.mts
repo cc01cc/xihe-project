@@ -106,7 +106,7 @@ test("模板串里的盘符仍然报机器绝对路径（three-width-overflow �
     assert.equal(hits[0].kind, "template");
 });
 
-test("行号指向 path 字面量所在行（task36 是 83 而不是调用点 82）", () => {
+test("行号指向 path 字面量所在行（不是调用点）", () => {
     const hits = scanText([
         "await page.screenshot({",
         '    path: "internal/A03-xihe/evidence/a.png",',
@@ -163,10 +163,10 @@ test("CLI：新命中 exit 1 / --update-baseline 后（去掉 stray）exit 0 / J
 });
 
 test("真树读数必须等于基线台账减去已修掉的条目（无新增、无静默漂移）", () => {
-    /* task-1063：原来这里把 4/19/0 写死。[实测] 树里有一处 NOT_PERSISTED 已被修掉
+    /* 原来这里把 4/19/0 写死。[实测] 树里有一处 NOT_PERSISTED 已被修掉
      * （`packages/ui/e2e/real/usage-line.spec.ts:116`，基线文件里还留着它 ⇒ 门自己报 stale），
      * 于是「19」在修好那天就过期成假红（本条就是那种红）。写死数字只回答「今天有多少」，
-     * 不回答「为什么变」⇒ 改成**从基线台账本身派生**（task-1045 口径）：
+     * 不回答「为什么变」⇒ 改成**从基线台账本身派生**：
      *   期望 = 基线各码条数 − 本轮 stale 条数，并**另外**要求「基线外新增 = 0」。
      * 覆盖面如实说明（不夸大）：
      *   ✅ 有人新写一处落点 ⇒ `freshNonStray` 非空 ⇒ 红（这是原常量也有、且更强的那条：

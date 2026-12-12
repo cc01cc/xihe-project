@@ -4,7 +4,7 @@ import { spawn, spawnSync } from "node:child_process";
 import { setTimeout as delay } from "node:timers/promises";
 
 const projectRoot = process.cwd();
-// PLAN-0533: stack-run.mjs injects the derived env; defaults keep stack-1 unchanged.
+// stack-run.mjs injects the derived env; defaults keep stack-1 unchanged.
 const logsDir = path.resolve(projectRoot, process.env.XIHE_LOG_DIR || "logs");
 const hostLogFile = path.join(logsDir, "host.log");
 const pollIntervalMs = 15_000;
@@ -202,7 +202,7 @@ function stopPostgres() {
 }
 
 function stopWorkspaceContainers() {
-  // PLAN-0533: only this stack's containers, matched by name prefix + xihe.stack-id
+  // only this stack's containers, matched by name prefix + xihe.stack-id
   // (missing label = legacy stack-1). The previous code referenced an undefined
   // `command` binding, so shutdown threw before postgres was stopped.
   const prefix = process.env.XIHE_SANDBOX_CONTAINER_PREFIX || "xihe-workspace-ws_";

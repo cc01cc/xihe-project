@@ -1,4 +1,4 @@
-// PLAN-0525: readiness wait for the isolated Agent, extracted so the
+// Readiness wait for the isolated Agent, extracted so the
 // fail-closed contract can be exercised by a bounded automated test without
 // importing `e2e-host.mjs` (importing the runner executes `main()`).
 //

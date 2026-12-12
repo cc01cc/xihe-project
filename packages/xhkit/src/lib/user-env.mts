@@ -1,7 +1,7 @@
 /**
- * Windows User 级环境变量读取（task-234）。
+ * Windows User 级环境变量读取。
  *
- * 背景：DSH 子 shell **不继承** User 级 env（`task-223` 坑 ⑧）⇒ 用 `node packages/xhkit/src/dev-stack.mts`
+ * 背景：DSH 子 shell **不继承** User 级 env（坑 ⑧）⇒ 用 `node packages/xhkit/src/dev-stack.mts`
  * 直启时 `XH_CARGO_TARGET_ROOT` 为空，cargo 回落 `lookup H:/.tmp/cargo-target`，使 cargo 单根不变量失效。
  * 本模块只做一件事：process env 缺值时从 `HKCU\Environment` 读一次并写回 process.env。
  *

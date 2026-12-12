@@ -1,5 +1,5 @@
 /**
- * PLAN-0632 M2-1 launcher tests (node --test, zero dependencies, no services required).
+ * launcher tests (node --test, zero dependencies, no services required).
  *
  * The two contracts the Lead called out:
  *   1. **No CP => the Agent is never started.** The Agent's startup config sync costs 58.46 s

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * `scripts/check-e2e-spec-lane.mjs` 的自测（T-2318 判据④）。
+ * `scripts/check-e2e-spec-lane.mjs` 的自测（判据④）。
  *
  * 为什么这个门需要自测：它拦的是「第 19 个孤儿 spec」（host/compose 车道都无法归属的 real spec）。
  * 判据松了（比如把注释里的标记词也算数）⇒ 删掉真标记后门照样绿 = 没门；判据紧了（比如把块注释
@@ -10,7 +10,7 @@
  * 「长出第 19 个孤儿」在 test:cli 里就会红，不用等 host 窗口）。
  *
  * 夹具在 `scripts/fixtures/e2e-spec-lane/`（扩展名 .txt：复制到临时目录才改名 .spec.ts，
- * 避免被 oxlint/typecheck 当真实源码解析，沿 task-66 先例）。
+ * 避免被 oxlint/typecheck 当真实源码解析，沿先例）。
  *
  * 跑法：`node --test packages/xhkit/src/check-e2e-spec-lane.test.mts`
  * （接线：单测文件需在 mise.toml `test:cli` 显式清单登记 —— 本卡写入面不含 mise.toml，
@@ -65,7 +65,7 @@ test("正例腿：describe 级标记 + lane 注释 + 逐测试形态都过（exi
     assert.match(result.stdout, /lane注释=1/); // lane-comment.txt
 });
 
-test("变异腿：删掉 describe 标题里的 @host ⇒ exit 1 且点名文件（T-2318 判据④核心要求）", () => {
+test("变异腿：删掉 describe 标题里的 @host ⇒ exit 1 且点名文件（判据④核心要求）", () => {
     const dir = mutatedFixture("marked.txt", [["@host ", ""]]);
     const result = runCli(["--dir", dir]);
     assert.equal(result.status, 1, `删标记后应 exit 1，实际 ${result.status}\n${result.stdout}${result.stderr}`);
@@ -85,7 +85,7 @@ test("无标记无注释 ⇒ exit 1 并说明两判据都不满足", () => {
     const result = runCli(["--dir", dir]);
     assert.equal(result.status, 1);
     assert.match(result.stderr, /unmarked\.spec\.ts/);
-    assert.match(result.stderr, /T-2318/);
+    assert.match(result.stderr, /车道都无法说明它的归属/);
 });
 
 test("防自证：行注释里提到 @host 不算标记（删真标记后门不能还绿）", () => {

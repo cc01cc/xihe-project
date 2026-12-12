@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * 开窗门的**判据**（PLAN-0680 / task-76 缺陷 1 + 缺陷 2），纯函数、可喂假数据单测。
+ * 开窗门的**判据**（缺陷 1 + 缺陷 2），纯函数、可喂假数据单测。
  *
  * 缺陷 1 的形状（"检查指向了一条永远走不到的路"）：`--jar-mode=auto`（默认）承诺
  * build-then-use —— 陈旧 jar 就重建、再复用；但 `runPreflightGate()` 只认
@@ -49,7 +49,7 @@ export const BUILD_SCOPE = 'build';
  * - `artifact-truth`：共享产物（`C:/xihe-build/e2e` 的 CP jar）的**内容**无法与源码对照（没有
  *   git 判据、读不出 jar 条目、mtime 也不可用）—— 这类"核不了"**重建一次也不会变绿**，所以不能
  *   跟 `build` 一样被延期（这是缺陷 4 的落地位置，见 packages/xhkit/src/lib/e2e-build-artifact.mts）。
- *   同一 scope 也承载 task-90 的**身份不符**：sidecar 存在但 jar 字节与之不符（jar 被人手 `mvn
+ *   同一 scope 也承载**身份不符**：sidecar 存在但 jar 字节与之不符（jar 被人手 `mvn
  *   package` 覆盖、或从别处拷来），"磁盘上这个 jar 不是我们盖过指纹的那个"同样不能用"源码前进
  *   了"解释，重建前不许放行（见 packages/xhkit/src/lib/cp-jar-sidecar.mts）；反过来，只是"由旧树构建"仍归
  *   `build`，可被前置重建治好 —— 不得借身份判据把普通陈旧一并升格。
@@ -110,7 +110,7 @@ export function artifactGatePolicy({ jarMode = 'auto', externalServer = false, c
 }
 
 /**
- * 宿主喂给 `artifactGatePolicy()` 的**入参组合**，收成一个可单测的纯函数（D-763②）。
+ * 宿主喂给 `artifactGatePolicy()` 的**入参组合**，收成一个可单测的纯函数。
  *
  * `cpBootMode` 的口径是 `resolveCpBootPlan()` 实际给出的入口（`jar|run|native`）；reuse 跑
  * 根本没有 boot plan（`main()` 在 `externalServer` 下不进入 `CP_BOOT_PLAN` 相位）。`reuse` 是

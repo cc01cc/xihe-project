@@ -2,18 +2,18 @@
 /**
  * `check:dev-i18n-drift` —— DEV 文档「中英编号集合漂移」+「编号登记面存在性」只读检查（**report-only**）。
  *
- * 为什么有这个工具（task-316，判据来自 task-310 的探针）：
+ * 为什么有这个工具（判据来自一次实测探针）：
  * `DEV-010` 连改 5 轮（redirect 假陈述 / 死组件名 / tab 清单 / 路由表 / 组件名），每一轮都是"发现了才改"。
  * 那个探针把 5 类可能的假陈述逐类跑了一遍：`*.vue` 名 / `data-testid` 词 / 路由 path 三类**假阳性 5/5**
  * —— 因为这份文档用同一种形态记录「已删除」「未落地」「无」，存在性检查会把"正确地不存在"判成假陈述。
  * 唯一真能机械核的一类是**跨语言集合差**：zh 引用了某个编号/术语而 en 没引用，反过来说 en 侧漏了一句
- * 溯源（`D-924`：模块名 工作区 → 工作台，就是被这条抓到，连带牵出 en 两处旧名残留）。
+ * 溯源（模块名「工作区 → 工作台」的改名就是被这条抓到，连带牵出 en 两处旧名残留）。
  *
  * 三条判据
  *   1. **编号对称差**：同一篇文档，`PLAN-\d{4}` / `D-\d{3,4}` / `task-\d+` 中英两侧集合取对称差，非空即报；
  *   2. **PLAN 登记面**：`PLAN-NNNN` 必须在 `plans/`（**含 `plans/archive/`，且单文件与目录都收**）有落点；
  *   3. **D 登记面**：`D-NNNN` 必须在台账主册（`lead-decisions-ledger.md`）**全文出现过**，或在归档 D 号卷里出现过。
- *   4. **小节标题对拍**（`task-88` 新增；判据来自 `task-87` 实测的口径盲区）：同一篇文档按**层级**（H2/H3/H4）取小节标题做对称差 ——
+ *   4. **小节标题对拍**（判据来自一次实测的口径盲区）：同一篇文档按**层级**（H2/H3/H4）取小节标题做对称差 ——
  *      三条老判据全部以「编号」为锚，**一个不含任何编号/日期/code span 的小节标题在另一册整节消失，一条都不会报**。
  *      实测样本：`DEV-011` zh 有 `### 可发现性例外`、en 无 ⇒ 旧版命中 0（见 `internal/A03-xihe/docs/dev-i18n-heading-drift-20261119.md`）。
  *      对齐口径（翻译场景下措辞必然不同，所以**不比文字**）：同层内**签名有交集即视为同一小节**；
@@ -32,27 +32,29 @@
  * 用法
  *   node packages/xhkit/src/gates/check-dev-i18n-drift.mts                # report-only：有命中仍 exit 0，只打印
  *   node packages/xhkit/src/gates/check-dev-i18n-drift.mts --json         # 机器可读
- *   node packages/xhkit/src/gates/check-dev-i18n-drift.mts --coverage     # 追加「en 覆盖」轴（task-1394，同样 report-only）
+ *   node packages/xhkit/src/gates/check-dev-i18n-drift.mts --coverage     # 追加「en 覆盖」轴（同样 report-only）
  *   node packages/xhkit/src/gates/check-dev-i18n-drift.mts --enforce      # 有命中 exit 1（**手工用；绝对不要接 validate**）
  *   node packages/xhkit/src/gates/check-dev-i18n-drift.mts --selftest     # 夹具自测，不起任何外部依赖
  *
- * task-1394（用户裁定 2026-11-27：**MVP 前只维护中文，定稿后统一翻译 en**）：
+ * en 覆盖轴（用户裁定 2026-11-27：**MVP 前只维护中文，定稿后统一翻译 en**）：
  *   「改一侧必须同批改另一侧」这条硬规则在三处都不成立 —— 真树上 en 缺篇 11 份、本工具本就
  *   report-only、且判据只取**配对篇**的对称差（缺篇没有对侧，压根不进判据）。所以它不是被违反了，
  *   是从来没被任何机器判据执行过。与其继续写一条恒不成立的规则，`--coverage` 把现实量出来：
  *   两个口径同时给（`en 册数 ÷ zh 册数` 与更严的**同名配对** `paired ÷ zh`）、缺篇清单、最老滞后天数。
- *   加轴**不改判据**：默认输出、`--enforce` 语义、exit 码口径与 task-85 的声明豁免制一字未动，
- *   仍然是 report-only（恒红的门必被绕过，D-1046）。要卡发布请走 `xh-mvp-verify --release`。
- * 退出码：0 = 扫过（report-only 命中也是 0）；1 = `--enforce` 且有命中；2 = **输入缺失（E_INPUT_MISSING）**或内部错误 —— 见下「task-73」。
+ *   加轴**不改判据**：默认输出、`--enforce` 语义、exit 码口径与既定声明豁免制一字未动，
+ *   仍然是 report-only（恒红的门必被绕过）。要卡发布请走 `xh-mvp-verify --release`。
+ * 退出码：0 = 扫过（report-only 命中也是 0）；1 = `--enforce` 且有命中；
+ * 2 = **输入缺失（E_INPUT_MISSING）**或内部错误 —— 见下「输入缺失」。
  *
- * **不许接 `validate.depends`**（task-316 明写）：一条会被绕过的红门等于没有门（`D-1046`）。
+ * **不许接 `validate.depends`**（明写）：一条会被绕过的红门等于没有门。
  *
- * task-73（2026-11-20）：**输入缺失一律 E 级，不许读成「0 命中」**。改前四处静默降级：
+ * **输入缺失一律 E 级，不许读成「0 命中」**。改前四处静默降级：
  *   (a) 单边篇（zh 独有 / en 独有）完全不进判据 —— 门自称覆盖全部册，实际只扫配对篇（真树上 33 篇里只扫了 19 篇）；
  *   (b) 登记面三源（plans/ 目录、台账主册、归档卷）缺失时静默成空集 —— 主册缺失 ⇒ 全部 D 号报「未登记」（假红），
- *       ops 台账缺失 ⇒ 「疑似错册登记」提示永不出现（假绿，正是 task-62 矩阵 ④-1）；
+ *       ops 台账缺失 ⇒ 「疑似错册登记」提示永不出现（假绿）。
  *   (c) 读取失败裸 throw ⇒ 整轮崩掉，已算出的 findings 全丢。
- * task-85（2026-11-20）：单边篇改**声明豁免制**。task-73 把 12 条单边篇一律报 E，其中 10 条（en 缺的 DEV-003/012/013/014/015/018/019/023/025 与 README）
+ * 单边篇改**声明豁免制**。早先把 12 条单边篇一律报 E，其中 10 条
+ * （en 缺的 DEV-003/012/013/014/015/018/019/023/025 与 README）
  * 其实已被 `zh-Hans/INDEX.md:55` 与 `en/INDEX.md` 的 "Chinese-only guides" 段（:50-64）明文裁定过：「其余 10 篇…保留中文原册：英文页需要时链接到中文文件并标 (zh)，
  * 不维护过期英文残稿」——把已生效的裁定当成缺口，等于门在跟 INDEX 打架。现口径：
  *   (a) 单边篇先查 INDEX 声明面：**在册 ⇒ W 级并计数**（已裁定不译，不算缺口）；**不在册 ⇒ 保持 E**；
@@ -94,7 +96,7 @@ const BLIND_SPOTS = [
     "  d. 不覆盖：组件名 / data-testid / CSS 类 / 参数值域 / 路由表（这些只能人读或另立专用门）。",
     "  e. 登记面取「出现过」而非「被定义为条目」：正文顺带提一句也算已登记 ⇒ 会漏掉「从未定义、只被引用」的号；",
     "  f. 小节标题对拍的残余盲区：无签名标题按「同层出现顺序」配对 ⇒ 两侧条数相同而内容互换（改名 + 换序）不报；章号在两册故意分叉（en DEV-011 第 10 节自己写着别按编号平移）⇒ H2 条数相同就不报。",
-    "  g. 单边篇（task-73 起）进「登记面存在性」，但不做中英对称差与标题对拍 —— 它们没有对侧，这两个判据在单边篇上本来就没有对象。task-85 / task-107 起按 INDEX 的**双向**声明面分档：zh 缺篇看 en/INDEX 的 Chinese-only 段，en 缺篇看 en/INDEX 的 English-only 块或段；命中声明面报 W、未声明仍报 E（不整体放宽，按 E 收口）。声明面本身只认 INDEX 原文，INDEX 没说的一律按未声明算。",
+    "  g. 单边篇进「登记面存在性」，但不做中英对称差与标题对拍 —— 它们没有对侧，这两个判据在单边篇上本来就没有对象。按 INDEX 的**双向**声明面分档：zh 缺篇看 en/INDEX 的 Chinese-only 段，en 缺篇看 en/INDEX 的 English-only 块或段；命中声明面报 W、未声明仍报 E（不整体放宽，按 E 收口）。声明面本身只认 INDEX 原文，INDEX 没说的一律按未声明算。",
 ];
 
 function readText(file) {
@@ -102,7 +104,7 @@ function readText(file) {
 }
 
 /**
- * task-1394：取一篇文档的「最后更新日」。
+ * 取一篇文档的「最后更新日」。
  * 顺序 = frontmatter `updated:` → frontmatter `created:` → git 最后一次提交日 → null。
  * 返回 null 表示**取不到**，调用方必须计 unknown，不得当 0 天滞后（那会把「没数据」读成「最新」）。
  */
@@ -140,7 +142,7 @@ function daysBehind(later, earlier, _nowMs) {
 }
 
 /**
- * task-1394：en 覆盖轴。**只读**，不改任何判据与 exit 口径。
+ * en 覆盖轴。**只读**，不改任何判据与 exit 口径。
  *
  * @param {{zhFiles: string[], enFiles: string[], missingOnEn: string[], missingOnZh: string[], a03: string, gitDate?: Function}} input
  */
@@ -217,7 +219,7 @@ export function renderCoverage(c) {
     return lines;
 }
 
-/** task-73：读取失败必须收成 E 级错误，不能变成「该篇不算数」。 */
+/** 读取失败必须收成 E 级错误，不能变成「该篇不算数」。 */
 function readTextSafe(file) {
     try {
         return { ok: true, text: readText(file) };
@@ -240,8 +242,8 @@ function extractIds(text) {
     return out;
 }
 
-/** 递归收集 `plans/` 下所有以 PLAN-NNNN 开头的**文件或目录**（含 `plans/archive/` —— task-314 的坑）。
- * task-73：目录缺失旧实现静默返回空集 ⇒ 每个 PLAN 号都被报「未登记」（假红）。现改为 E 级。 */
+/** 递归收集 `plans/` 下所有以 PLAN-NNNN 开头的**文件或目录**（含 `plans/archive/`）。
+ * 目录缺失旧实现静默返回空集 ⇒ 每个 PLAN 号都被报「未登记」（假红）。现改为 E 级。 */
 function collectPlanLandings(plansDir, out = new Set(), depth = 0, errors = []) {
     if (!fs.existsSync(plansDir)) {
         errors.push({ code: "E_INPUT_MISSING", detail: "登记面源不可读：plans 目录不存在（" + plansDir + "）⇒ 登记面判据停用", path: plansDir, source: "registry" });
@@ -259,14 +261,14 @@ function collectPlanLandings(plansDir, out = new Set(), depth = 0, errors = []) 
 /**
  * 台账登记面：主册 + 归档 D 号卷。
  * **判据取「全文出现过」而不是「有 `### D-xxxx` 标题」** —— 主册里相当一部分裁定是列表条目
- * （如 `- **D-766｜…**`，实测 `D-766`/`D-810` 都无三级标题），只认标题会当场造 2 条假阳
- * （`D-776`/`D-810` 的教训就写在 `D-1046`：一条会假红的判据会被绕过）。
+ * （如 `- **D-xxxx｜…**`，实测这类条目没有三级标题），只认标题会当场造 2 条假阳
+ * （教训：一条会假红的判据会被绕过）。
  * 反向代价：正文顺带提一句也算"登记"，会漏掉"只在别处被提到、从未被定义"的号 —— 写进盲区 e。
  */
 function collectDecisionLandings(docsDir, errors = []) {
     const main = new Set();
     const archive = new Set();
-    // 双卷台账 2026-12-11 起冻结进 `archive/`（D-2036），同时新增一条一文件的 `decisions/records/`。
+    // 双卷台账 2026-12-11 起冻结进 `archive/`，同时新增一条一文件的 `decisions/records/`。
     // 登记面 = 归档双卷 + 新决策文件；主册原位不再存在是**预期**，不是 E 级缺源。
     const archiveDir = path.join(docsDir, "archive");
     const recordsDir = path.join(docsDir, "..", "decisions", "records");
@@ -274,7 +276,7 @@ function collectDecisionLandings(docsDir, errors = []) {
         for (const m of text.matchAll(/(?:^|[^A-Za-z])D-(\d{3,4})(?!\d)/gmu)) into.add(`D-${m[1]}`);
     };
     const pushErr = (detail, p) => errors.push({ code: "E_INPUT_MISSING", detail, path: p, source: "registry" });
-    // task-73（b）：三源（主册 / 归档卷 / plans）缺失或读失败一律 E 级。
+    // （b）：三源（主册 / 归档卷 / plans）缺失或读失败一律 E 级。
     // 旧实现静默成空集 ⇒ 假红（全部 D 号报未登记）与假绿（ops 恒 0 ⇒「错册提示」永不出现）双向。
     const volumeFiles = [];
     if (fs.existsSync(archiveDir)) {
@@ -304,7 +306,7 @@ function collectDecisionLandings(docsDir, errors = []) {
     } else {
         pushErr(`登记面源不可读：决策文件目录不存在（${recordsDir}）⇒ 新裁定 D 号未纳入登记面`, recordsDir);
     }
-    // 操作台账（`lead-ledger.md`）：**不在登记面**（2026-11-19 按 D-1898 退役）。缺它不是错误，
+    // 操作台账（`lead-ledger.md`）：**不在登记面**（2026-11-19 退役）。缺它不是错误，
     // 但旧实现把「文件不存在」渲染成「另有 0 个」⇒ 读者读成「确实没有错册登记」。现显式带存在性。
     const opsFile = path.join(docsDir, "lead-ledger.md");
     const ops = new Set();
@@ -316,7 +318,7 @@ function collectDecisionLandings(docsDir, errors = []) {
     }
     return { main, archive, ops, opsFilePresent, effective: new Set([...main, ...archive]) };
 }
-// ─────────────────── 小节标题对拍（task-88：无 token 的分叉也要报） ───────────────────
+// ─────────────────── 小节标题对拍（无 token 的分叉也要报） ───────────────────
 const LF_CH = String.fromCharCode(10);
 const CR_CH = String.fromCharCode(13);
 const HEADING_LINE = /^ {0,3}(#{2,4}) +(.+?) *$/u;
@@ -408,14 +410,15 @@ function compareHeadings(name, zhText, enText, findings) {
     return { zh: zhAll.length, en: enAll.length };
 }
 
-// task-85（2026-11-20）：单边篇改「声明豁免制」。
+// 单边篇改「声明豁免制」。
 // 依据：zh-Hans/INDEX.md:55 与 en/INDEX.md 的 "Chinese-only guides" 段（:50-64）都明文写着「其余 10 篇…**保留中文原册**：
-// 英文页需要时链接到中文文件并标 (zh)，不维护过期英文残稿」⇒ task-73 把 12 条单边篇一律报 E，其中 10 条正是这条已生效的裁定，
+// 英文页需要时链接到中文文件并标 (zh)，不维护过期英文残稿」⇒ 早先把 12 条单边篇一律报 E，
+// 其中 10 条正是这条已生效的裁定，
 // 把「已声明的不译」当成缺口。判据改成：单边篇先查 INDEX 声明面 —— 在册 ⇒ 降 W 级并计数；不在册 ⇒ 保持 E。
 // **不从代码里 hardcode 文件清单**：声明只能从 INDEX 解析（en 侧解析链接目标，zh 侧解析「保留中文原册」句里点名的编号，
 // 编号按目录实际文件名解析而不是拼字符串）。声明面不可读时**不降级**：全部按未声明处理，E 照旧（fail-closed）。
-// task-107（DSD-1496）：声明面改为**双向对称** —— en/INDEX.md 的 "English-only" 段声明 en 独有篇（ADR/RFC 是英文原文
-// 系列，按 DSD-1496 不是待译残稿）；未声明仍报 E，声明面缺失仍 fail-closed（两条反向判据在 selftest 里钉住）。
+// 声明面改为**双向对称** —— en/INDEX.md 的 "English-only" 段声明 en 独有篇（ADR/RFC 是英文原文
+// 系列，不是待译残稿）；未声明仍报 E，声明面缺失仍 fail-closed（两条反向判据在 selftest 里钉住）。
 function parseDeclaredUnpaired(zhDir, enDir, errors) {
     const names = new Set();
     const sources = [];
@@ -423,11 +426,11 @@ function parseDeclaredUnpaired(zhDir, enDir, errors) {
     const zhIndex = path.join(zhDir, "INDEX.md");
     const resEn = readTextSafe(enIndex);
     if (resEn.ok) {
-        // task-107（DSD-1496）：一个 INDEX 里的两段声明各管一个方向，写法与位置对称：
+        // 一个 INDEX 里的两段声明各管一个方向，写法与位置对称：
         //   · "Chinese-only" 段 —— 链接 ../zh-Hans/*.md ⇒ 声明 zh 独有篇；
         //   · "English-only" 块 —— 同目录相对链接 *.md ⇒ 声明 en 独有篇（ADR/RFC 英文原文系列）。
         // 两种写法都认：标题段（"### ... english-only"）与加粗导语块（"**English-only guides ...**"）。
-        // 后者不新增标题 ⇒ 配对 INDEX.md 的小节标题对拍读数不会因本卡改动而漂移（task-107 实测：
+        // 后者不新增标题 ⇒ 配对 INDEX.md 的小节标题对拍读数不会因本卡改动而漂移（实测：
         // 加 H3 会多报 1 条 H3 分叉，而两侧标题数一致是这张卡的验收项）。
         // 边界：标题段到下一个同级或更高级标题为止；加粗块到首个空行（且已收到链接）或下一个标题为止。
         // 声明只能来自 INDEX，代码里不硬编码清单。
@@ -504,17 +507,17 @@ function parseDeclaredUnpaired(zhDir, enDir, errors) {
         : "INDEX 声明面不可读或未列任何单边篇 ⇒ 全部单边篇按「未声明」处理并保持 E（fail-closed：缺声明不会放宽判据）";
     return { names, sources: [...new Set(sources)], note };
 }
-// task-73（a）：单边篇的说明文字。真树上 en 缺篇 10 篇 / zh 缺篇 2 篇（ADR-001 / RFC-001 是 en 独有历史档），
-// 前者是真缺口（归 task-62 的 en 译稿面），后者按设计不参与对称差。门只报「这一侧无对侧」，不替人判定归属。
+// （a）：单边篇的说明文字。真树上 en 缺篇 10 篇 / zh 缺篇 2 篇（ADR-001 / RFC-001 是 en 独有历史档），
+// 前者是真缺口（属 en 译稿面），后者按设计不参与对称差。门只报「这一侧无对侧」，不替人判定归属。
 const UNPAIRED_NOTE = "该篇只有一侧可读 ⇒ 中英对称差与标题对拍在这一篇上没有对象（这本身就是 E 级覆盖缺口，不是 W 级措辞差异）";
-// task-85 / task-107：已声明的单边篇不是缺口。zh 侧声明面 = zh-Hans/INDEX.md「保留中文原册」句；
+// 已声明的单边篇不是缺口。zh 侧声明面 = zh-Hans/INDEX.md「保留中文原册」句；
 // en 侧声明面 = en/INDEX.md "English-only" 段（英文原文系列，不另出中文版 ⇒ 不是待译残稿）。
 const DECLARED_NOTE = "该篇在 INDEX 的单边篇声明面内（zh 侧=「保留中文原册」不译，英文页链中文文件并标 (zh)；en 侧=英文原文系列，不另出中文版）⇒ 属已裁定单边篇，降 W 级计数，不报 E";
 function scan({ workspace, a03 }) {
     const i18nRoot = path.join(a03, "docs", "i18n");
     const zhDir = path.join(i18nRoot, "zh-Hans");
     const enDir = path.join(i18nRoot, "en");
-    // task-73：**输入缺失 = E 级红，不是「0 命中」**。旧实现四处静默兜底（登记面三源 existsSync 跳过、
+    // **输入缺失 = E 级红，不是「0 命中」**。旧实现四处静默兜底（登记面三源 existsSync 跳过、
     // 单边篇不进判据、读取失败裸 throw 崩整轮），下面把每一处都收成显式 errors，由 main 以 exit 2 拦下。
     const errors = [];
     const noteInput = (detail, p) => errors.push({ code: "E_INPUT_MISSING", detail, path: p, source: "doc" });
@@ -539,11 +542,11 @@ function scan({ workspace, a03 }) {
     const enFiles = new Set(enList);
     const zhSet = new Set(zhFiles);
     const missingOnEn = zhFiles.filter((n) => !enFiles.has(n));
-    // task-73（a）：仅 en 有的篇（真树实测 ADR-001 / RFC-001）旧实现**完全不可见** —— 既不计数也不进判据。
+    // （a）：仅 en 有的篇（真树实测 ADR-001 / RFC-001）旧实现**完全不可见** —— 既不计数也不进判据。
     const missingOnZh = enList.filter((n) => !zhSet.has(n));
     const paired = zhFiles.filter((n) => enFiles.has(n));
 
-    // task-85：声明面先解析出来，单边篇按「在册 / 不在册」分 W 与 E。
+    // 声明面先解析出来，单边篇按「在册 / 不在册」分 W 与 E。
     const declared = parseDeclaredUnpaired(zhDir, enDir, errors);
     const surface = { pairedFiles: paired.length, missingOnEn: missingOnEn.length, missingOnZh: missingOnZh.length, zhFiles: zhFiles.length, enFiles: enFiles.size, zhSpans: 0, enSpans: 0, headingZh: 0, headingEn: 0, zhIds: {}, enIds: {}, declaredUnpaired: 0, undeclaredUnpaired: 0, declarationSources: declared.sources, declarationNote: declared.note };
     for (const c of CLASSES) {
@@ -585,7 +588,7 @@ function scan({ workspace, a03 }) {
         surface.headingZh += heads.zh;
         surface.headingEn += heads.en;
     }
-    // task-73（a）：单边篇不再被丢掉。它们没有对侧可做对称差（missingOnEn/missingOnZh 是既有口径），
+    // （a）：单边篇不再被丢掉。它们没有对侧可做对称差（missingOnEn/missingOnZh 是既有口径），
     // 但**编号登记面**照样适用于它们 —— 旧实现连它们的 D/PLAN 号都不收，等于「从没扫过」。
     for (const name of missingOnEn) {
         const t = readOrNote(zhDir, name, "zh");
@@ -593,9 +596,9 @@ function scan({ workspace, a03 }) {
         surface.zhSpans += countCodeSpans(t);
         const z = extractIds(t);
         for (const c of CLASSES) for (const id of z[c.key]) seenZh[c.key].add(id);
-        // task-73（a）：单边篇本身就是 E 级命中 —— 门自称覆盖全部册，实际只有这一侧可读，
+        // （a）：单边篇本身就是 E 级命中 —— 门自称覆盖全部册，实际只有这一侧可读，
         // 对侧的对称差与标题对拍**没有对象**。旧实现把它当成「不存在的篇」直接跳过 ⇒ 口径谎报。
-        // task-85：在 INDEX 声明面里的单边篇降 W（已裁定不译）；不在册的仍然 E。
+        // 在 INDEX 声明面里的单边篇降 W（已裁定不译）；不在册的仍然 E。
         if (declared.names.has(name)) {
             surface.declaredUnpaired += 1;
             findings.push({ kind: "unpairedDeclared", severity: "W", file: name, side: "zh", note: DECLARED_NOTE });
@@ -610,7 +613,7 @@ function scan({ workspace, a03 }) {
         surface.enSpans += countCodeSpans(t);
         const eIds = extractIds(t);
         for (const c of CLASSES) for (const id of eIds[c.key]) seenEn[c.key].add(id);
-        // task-85 / task-107：同一条声明面也用于 en 独有篇 —— ADR-001 / RFC-001 属英文原文系列，
+        // 同一条声明面也用于 en 独有篇 —— ADR-001 / RFC-001 属英文原文系列，
         // 在 en/INDEX.md 的 "English-only" 段声明后降 W；未声明仍保持 E（不整体放宽）。
         if (declared.names.has(name)) {
             surface.declaredUnpaired += 1;
@@ -639,12 +642,12 @@ function scan({ workspace, a03 }) {
                 class: "D",
                 ids: [id],
                 hint: decisions.ops.has(id)
-                    ? "仅在 lead-ledger.md（操作台账）出现 ⇒ 疑似错册登记（docs §1.1 实证：D-775～786 同类）"
+                    ? "仅在 lead-ledger.md（操作台账）出现 ⇒ 疑似错册登记"
                     : "",
             });
         }
     } else {
-        // task-73（b）：登记面源缺失时**必须抑制**由空登记面产生的 unregistered 假红（否则 300+ 条噪音淹没那条 E）。
+        // （b）：登记面源缺失时**必须抑制**由空登记面产生的 unregistered 假红（否则 300+ 条噪音淹没那条 E）。
         suppression = "登记面源缺失（见 errors）⇒ 本轮登记面判据停用：这不是「登记面全绿」，也不是「全部号未登记」";
     }
 
@@ -663,7 +666,7 @@ function scan({ workspace, a03 }) {
         },
         missingOnEn,
         missingOnZh,
-        // task-1394：--coverage 要的是**清单**（上面两个是既有口径的计数，不动它们）
+    // --coverage 要的是**清单**（上面两个是既有口径的计数，不动它们）
         zhFileList: zhFiles,
         enFileList: enList,
         dirs: { workspace, i18nRoot, plans: path.join(workspace, "plans") },
@@ -698,17 +701,17 @@ function render(result) {
             `台账主册 ${result.registry.decisionMain} 个 D 号 + 归档卷 ${result.registry.decisionArchive} 个` +
             `（操作台账 lead-ledger.md ${result.registry.opsFilePresent ? "存在，另有 " + result.registry.decisionOps + " 个 D 号，**不算登记面**，只作错册提示" : "**已退役、文件不存在** ⇒ 「错册登记」提示本轮无对象（旧版渲染成「另有 0 个」，读起来像已核过）"}）`,
     );
-    // task-73：E 级输入缺失必须**显式**打印，否则 report-only 的 exit 0 会被读成「扫过了」
+    // E 级输入缺失必须**显式**打印，否则 report-only 的 exit 0 会被读成「扫过了」
     if (result.errors.length) {
         lines.push(`[dev-i18n-drift] E 级输入缺失 ${result.errors.length} 条（本轮判据**不完整**，不得读成「0 命中」）：`);
         for (const e of result.errors) lines.push(`  E ${e.code} · ${e.detail}`);
     }
     if (result.suppression) lines.push(`[dev-i18n-drift] ${result.suppression}`);
-    // task-1394：三阶段规则写清后，「en 缺篇」不能被读成违规。这里只加一行解释，
-    // **不改 findings、不改 severity** —— 已声明单边篇降 W 的 task-85 口径原样保留。
+    // 三阶段规则写清后，「en 缺篇」不能被读成违规。这里只加一行解释，
+    // **不改 findings、不改 severity** —— 已声明单边篇降 W 的口径原样保留。
     if (result.surface.missingOnEn) {
         lines.push(
-            `[dev-i18n-drift] 注（task-1394）：MVP 前只维护中文，en 缺篇属既定节奏而非违规` +
+            `[dev-i18n-drift] 注：MVP 前只维护中文，en 缺篇属既定节奏而非违规` +
                 `（见 docs/AGENTS.md「双语节奏」）；覆盖量化用 --coverage，硬判据只在 xh-mvp-verify --release。`,
         );
     }
@@ -745,11 +748,11 @@ function makeFixture(root) {
     fs.mkdirSync(en, { recursive: true });
     fs.mkdirSync(path.join(root, "plans/PLAN-0099-fixture"), { recursive: true });
     fs.mkdirSync(path.join(root, "plans/archive/20260101"), { recursive: true });
-    // task-314 的坑：归档里老计划是**单文件**，必须也算落点
+    // 归档里老计划是**单文件**，必须也算落点
     fs.writeFileSync(path.join(root, "plans/archive/20260101/PLAN-0088-legacy.md"), "# legacy\n", "utf8");
     const docs = path.join(root, "internal/A03-xihe/docs");
     fs.mkdirSync(path.join(docs, "archive"), { recursive: true });
-    // 登记面三源（D-2036 后的真实布局）：
+    // 登记面三源（当前真实布局）：
     //   ① archive/ 卷 = D-0001（历史裁定正文）
     //   ② decisions/records/ = D-0002（新裁定，一条一份文件）
     // 原先把 D-0002 写进 docs 根的 lead-decisions-ledger.md；主册已冻结入 archive，这里对齐新布局。
@@ -827,7 +830,7 @@ function runSelftest() {
             JSON.stringify(badD.findings),
         );
 
-        // 6) task-314 的坑：归档里**单文件** PLAN-0088 必须算落点
+        // 6) 归档里**单文件** PLAN-0088 必须算落点
         fs.writeFileSync(path.join(fx.zh, "T3.md"), "`PLAN-0088`。\n", "utf8");
         fs.writeFileSync(path.join(fx.en, "T3.md"), "`PLAN-0088`.\n", "utf8");
         const archivedFile = scan({ workspace: fx.root, a03: fx.a03 });
@@ -854,7 +857,7 @@ function runSelftest() {
         // 9) 盲区段必须原样打印
         check("9 打印盲区自白", text.includes("盲区（本工具结构上不覆盖") && text.includes("负向陈述"), text.slice(-200));
 
-        // 10) task-88：无 token 的小节标题两侧**只是翻译不同**（条数相同）⇒ 不许误报
+        // 10) 无 token 的小节标题两侧**只是翻译不同**（条数相同）⇒ 不许误报
         fs.writeFileSync(path.join(fx.zh, "T4.md"), "## 章" + LF_CH + LF_CH + "### 可发现性例外" + LF_CH + LF_CH + "正文。" + LF_CH, "utf8");
         fs.writeFileSync(path.join(fx.en, "T4.md"), "## Chapter" + LF_CH + LF_CH + "### Discoverability exception" + LF_CH + LF_CH + "Text." + LF_CH, "utf8");
         const renamed = scan({ workspace: fx.root, a03: fx.a03 });
@@ -864,7 +867,7 @@ function runSelftest() {
             JSON.stringify(renamed.findings.filter((f) => f.kind === "headingAsymmetry")),
         );
 
-        // 11) task-88 主案：en 侧整节消失且该节**不含任何 token** ⇒ 必须报，并附标题原文
+        // 11) 主案：en 侧整节消失且该节**不含任何 token** ⇒ 必须报，并附标题原文
         fs.writeFileSync(path.join(fx.en, "T4.md"), "## Chapter" + LF_CH + LF_CH + "Text." + LF_CH, "utf8");
         const lost = scan({ workspace: fx.root, a03: fx.a03 });
         const lostHit = lost.findings.find((f) => f.kind === "headingAsymmetry" && f.file === "T4.md" && f.side === "zh");
@@ -882,7 +885,7 @@ function runSelftest() {
             firstLine,
         );
 
-        // 13) task-73 (a) 正：**单边篇必须报 E 级**（旧实现把它当「不存在的篇」直接跳过 ⇒ 自称覆盖 33 篇实际扫 19 篇）
+        // 13) (a) 正：**单边篇必须报 E 级**（旧实现把它当「不存在的篇」直接跳过 ⇒ 自称覆盖 33 篇实际扫 19 篇）
         fs.rmSync(path.join(fx.en, "T5.md"), { force: true });
         fs.writeFileSync(path.join(fx.zh, "T5.md"), "仅 zh 有，引用已登记的 `D-0002`。" + LF_CH, "utf8");
         const sideOnly = scan({ workspace: fx.root, a03: fx.a03 });
@@ -892,14 +895,14 @@ function runSelftest() {
             JSON.stringify(sideOnly.errors),
         );
 
-        // 14) task-73 (a) 反：单边篇**不进对称差 / 不报未登记**（它没有对侧，且编号已登记 ⇒ 不许借单边篇造噪音）
+        // 14) (a) 反：单边篇**不进对称差 / 不报未登记**（它没有对侧，且编号已登记 ⇒ 不许借单边篇造噪音）
         check(
             "14 单边篇不产生对称差与 unregistered 噪音",
             !sideOnly.findings.some((f) => f.file === "T5.md" && f.kind !== "unpaired"),
             JSON.stringify(sideOnly.findings),
         );
 
-        // 15) task-73 (a) 正：单边篇里的**未登记** D 号照样要进登记面判据（旧实现连读都不读）
+        // 15) (a) 正：单边篇里的**未登记** D 号照样要进登记面判据（旧实现连读都不读）
         fs.writeFileSync(path.join(fx.zh, "T5.md"), "仅 zh 有，且 `D-8888` 未登记。" + LF_CH, "utf8");
         const sideOnlyUnreg = scan({ workspace: fx.root, a03: fx.a03 });
         check(
@@ -909,7 +912,7 @@ function runSelftest() {
             JSON.stringify(sideOnlyUnreg.findings),
         );
 
-        // 16) task-73 (b) 正：登记面源（新决策文件目录）缺失 ⇒ E 级，且**必须抑制**由空登记面产生的 unregistered 假红
+        // 16) (b) 正：登记面源（新决策文件目录）缺失 ⇒ E 级，且**必须抑制**由空登记面产生的 unregistered 假红
         const recordsDir = path.join(fx.root, "internal/A03-xihe/decisions/records");
         const recordsBody = fs.readFileSync(path.join(recordsDir, "D-0002.md"), "utf8");
         fs.rmSync(recordsDir, { recursive: true, force: true });
@@ -924,7 +927,7 @@ function runSelftest() {
         fs.mkdirSync(recordsDir, { recursive: true });
         fs.writeFileSync(path.join(recordsDir, "D-0002.md"), recordsBody, "utf8");
 
-        // 17) task-73 (b) 正：plans/ 目录缺失同样 E 级，且抑制 PLAN 假红
+        // 17) (b) 正：plans/ 目录缺失同样 E 级，且抑制 PLAN 假红
         const plansDir = path.join(fx.root, "plans");
         fs.renameSync(plansDir, path.join(fx.root, "plans-bak"));
         const noPlans = scan({ workspace: fx.root, a03: fx.a03 });
@@ -937,7 +940,7 @@ function runSelftest() {
         );
         fs.renameSync(path.join(fx.root, "plans-bak"), plansDir);
 
-        // 18) task-73 (c) 正：读取失败收成 E，且**已算出的 findings 不许丢**（旧实现裸 throw ⇒ 整轮崩）
+        // 18) (c) 正：读取失败收成 E，且**已算出的 findings 不许丢**（旧实现裸 throw ⇒ 整轮崩）
         const badDir = path.join(fx.zh, "T6.md");
         fs.mkdirSync(badDir, { recursive: true });
         fs.writeFileSync(path.join(fx.en, "T6.md"), "paired only on en side." + LF_CH, "utf8");
@@ -949,7 +952,7 @@ function runSelftest() {
         );
         fs.rmSync(badDir, { recursive: true, force: true });
 
-        // 19) task-73 反：**可读输入不许误报 E_INPUT_MISSING**（夹具里本来就有一侧独有篇，那是 E_UNPAIRED_DOC，不是输入缺失）。
+        // 19) 反：**可读输入不许误报 E_INPUT_MISSING**（夹具里本来就有一侧独有篇，那是 E_UNPAIRED_DOC，不是输入缺失）。
         // 读数还必须显式打印 E 段（有 E 时）/ 单边篇计数 / ops 台账存在性，否则 exit 0 会被读成「扫过了」。
         const cleanAll = scan({ workspace: fx.root, a03: fx.a03 });
         const cleanText = render(cleanAll);
@@ -962,7 +965,7 @@ function runSelftest() {
         );
 
 
-        // ── task-85：单边篇「声明豁免制」三条正反 + 一条声明面来源覆盖 ──
+        // ── 单边篇「声明豁免制」三条正反 + 一条声明面来源覆盖 ──
         // 声明面必须从 INDEX 解析（en 侧解析 Chinese-only 段的链接目标，zh 侧解析「保留中文原册」句里点名的编号）。
         // 夹具里 Z9.md 是「仅 zh 有」的篇：先给它写一份 INDEX 声明，它就该从 E 降 W。
         const enIndexPath = path.join(fx.en, "INDEX.md");
@@ -1034,7 +1037,7 @@ function runSelftest() {
             noDecl.surface.declarationNote + " / " + JSON.stringify(noDecl.findings.filter((f) => f.kind.startsWith("unpaired"))),
         );
 
-        // ── task-107（DSD-1496）：声明面双向 —— en 独有篇的三条正反 + 一种写法覆盖 ──
+        // ── 声明面双向 —— en 独有篇的三条正反 + 一种写法覆盖 ──
         // en 独有篇 = 只在 en 目录里、无 zh 对侧（真树上的 ADR-001 / RFC-001 同形）。它们在 INDEX 的
         // "English-only" 块里声明后降 W；未声明保持 E；把声明删掉必须立刻升回 E（证明判据不是空转）。
         const enOnlyDeclared = path.join(fx.en, "E9.md");
@@ -1100,7 +1103,7 @@ function runSelftest() {
             JSON.stringify(enHeading.findings.filter((f) => f.kind.startsWith("unpaired"))),
         );
 
-        // ── task-1394：`--coverage` 轴（纯函数，不起 git、不碰真树）──
+        // ── `--coverage` 轴（纯函数，不起 git、不碰真树）──
         const TODAY = Date.parse("2026-11-27");
         const covPartial = computeCoverage({
             zhFiles: ["DEV-001-a.md", "DEV-002-b.md", "DEV-003-c.md", "DEV-004-d.md"],
@@ -1176,7 +1179,7 @@ function runSelftest() {
 }
 
 // ────────────────────────────── main ──────────────────────────────
-// task-1394：整段收进 isMain 守卫。原来模块**一被 import 就跑 main 并 process.exit(0)** ——
+// 整段收进 isMain 守卫。原来模块**一被 import 就跑 main 并 process.exit(0)** ——
 // 任何 `import { computeCoverage } from "check-dev-i18n-drift.mjs"` 的调用方（含 `node --test`
 // 的测试文件）都会在加载阶段直接退出、一条断言都不执行，且退出码还是 0（假绿）。
 // 直接 `node packages/xhkit/src/gates/check-dev-i18n-drift.mts` 的行为一字未变。
@@ -1188,7 +1191,7 @@ if (isMain) try {
     const workspace = argRoot ? path.resolve(argRoot.slice("--workspace=".length)) : DEFAULT_WORKSPACE;
     const a03 = path.join(workspace, "A03-xihe");
     const result = scan({ workspace, a03 });
-    // task-1394：`--coverage` 只**追加**一段读数，不改 findings、不改 exit 口径。
+    // `--coverage` 只**追加**一段读数，不改 findings、不改 exit 口径。
     // 日期取不到时 unknown 计数会显式打出来（不把「没数据」读成「最新」）。
     let coverageReport = null;
     if (coverage) {
@@ -1218,11 +1221,11 @@ if (isMain) try {
         console.log(render(result));
         if (coverageReport) console.log(renderCoverage(coverageReport).join(LF_CH));
     }
-    // task-73：输入缺失 ⇒ exit 2（E_INPUT_MISSING 就是「本轮判据不完整」的红）。旧实现一律 exit 0，
+    // 输入缺失 ⇒ exit 2（E_INPUT_MISSING 就是「本轮判据不完整」的红）。旧实现一律 exit 0，
     // report-only 的 0 会把「没扫到」读成「扫过且干净」。
-    // task-73：**输入缺失（E_INPUT_MISSING）= 判据不完整 ⇒ exit 2**；单边篇这类「可判定的真缺口」进 findings，
+    // **输入缺失（E_INPUT_MISSING）= 判据不完整 ⇒ exit 2**；单边篇这类「可判定的真缺口」进 findings，
     // 走 report-only（exit 0）/ --enforce（exit 1）的老口径。
-    // 理由：把真缺口塞进 exit 2 会让这条门在真树上恒红，恒红的门必被绕过（D-1046）。
+    // 理由：把真缺口塞进 exit 2 会让这条门在真树上恒红，恒红的门必被绕过。
     if (result.errors.length) process.exit(2);
     if (enforce && result.findings.length) process.exit(1);
     process.exit(0);

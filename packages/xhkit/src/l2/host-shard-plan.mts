@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Print the reproducible 4-shard plan for the W3 keypath (task-2106).
+ * Print the reproducible 4-shard plan for the W3 keypath.
  *
  * Read-only: no process, port or directory is created. The runner consumes
  * the same `planHostShard` / `assignSpecsToShards` functions, so this output

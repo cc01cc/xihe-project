@@ -1,7 +1,7 @@
 /**
- * PLAN-0694 T1.1/T1.2 — host 栈租约（P0 真相层）：**意图层**的唯一载体 + 字段交叉校验。
+ * host 栈租约（真相层）：**意图层**的唯一载体 + 字段交叉校验。
  *
- * 背景（`plans/PLAN-0694-XH-host-stack-lease/design.md` §方案设计）：同机多 instance 的故障域只有
+ * 背景：同机多 instance 的故障域只有
  * 一个，三个旧信号会互相打架——`dev-stack-pids.json` 的 pid（佐证）、`kill(pid,0)`（佐证）、
  * `Get-NetTCPConnection` 的监听（事实）。本模块只负责**读写租约**、**逐字段核对租约**、**把三层
  * 信号合成一个 verdict**，不采集、不探活、不执行任何动作：采集归调用方（`dev-stack.mjs` 复用
@@ -37,9 +37,9 @@
  * 读取侧不做 `[2,3]` 集合兼容 ⇒ 未来 bump 到 `LEASE_VERSION = 3` 时，现存 v2 租约会被判
  * `corrupt` ⇒ `status --all` 全报 `ghost` + exit 1。这是**响亮的拒绝**，正是期望行为（沉默的
  * 兼容比响亮的拒绝危险）；因此**引入 v3 时必须先放宽读取侧为集合判定**，否则一次版本号就把
- * 健康栈打成异常。task-75 给租约追加可选字段 `phase` 时据此**没有** bump 版本（见 `acquireLease`）。
+ * 健康栈打成异常。给租约追加可选字段 `phase` 时据此**没有** bump 版本（见 `acquireLease`）。
  *
- * **字段可写不可自述**（PLAN-0694 P0 批 2 硬要求，来自批 1 结论「没人校验的字段等于注释」）：
+ * **字段可写不可自述**（硬要求，来自「没人校验的字段等于注释」）：
  * - 写进租约的每个字段都必须在 `crossCheckLease()` 里被核对一次（pid↔alive、port↔bind+owner、
  *   heartbeatAt↔新鲜度、instanceId↔当前实例、cpVersion↔当前运行版本、releaseFailed↔残留端口）；
  * - 核对不了的字段**宁可不写**（`cpVersion` 未知时写 null，`pids` 只写观测到的服务）；
@@ -55,7 +55,7 @@ import { dirname, resolve } from 'node:path';
 /**
  * 租约形状版本；字段增删必须同步 bump，读到别的版本按「不认识的租约」降级。
  *
- * v1 → v2（PLAN-0694 批 2）：`owner`/`pid` 两个自述字段换成可核对的 `instanceId`/`pids`
+ * v1 → v2：`owner`/`pid` 两个自述字段换成可核对的 `instanceId`/`pids`
  * （每服务 `{launcher, listener}`），并补上 `projectRoot`/`cpVersion`。
  *
  * **v2 内追加了可选字段 `phase`，有意不 bump**：`isShapedLease` 用严格等值比版本，bump 会让
@@ -69,7 +69,7 @@ export const LEASE_VERSION = 2;
 export const DEFAULT_STALE_AFTER_MS = 10 * 60 * 1000;
 
 /**
- * 租约相位（task-75）。租约回答「有人认领了这个栈」，`phase` 回答「认领到哪一步了」：
+ * 租约相位。租约回答「有人认领了这个栈」，`phase` 回答「认领到哪一步了」：
  * - `starting`：已认领、**正在起栈**（spawn 之前就写，`waitReady` 通过前一直是它）；
  * - `started`：起栈完成/认领在跑的栈（**缺省值**：旧租约没有该字段一律按它算）；
  * - `stopping`：正在停栈（kill 之前写），期间端口递减属预期。
@@ -92,10 +92,10 @@ const STACK_ID_RE = /^stack-(\d+)$/;
 const NON_BLOCKING_CODES = new Set(['ok', 'skipped', 'unverifiable', 'lease-cold']);
 
 /**
- * **信息项**（task-586 / Lead 2026-11-14 裁 A）：不拦 healthy、不进 `mismatches`，但仍逐字段核对并打印。
+ * **信息项**（Lead 2026-11-14 裁 A）：不拦 healthy、不进 `mismatches`，但仍逐字段核对并打印。
  *
  * 目前只有 `cp-version-mismatch`：dev 期 CP 每次重建都换 build 戳，所以「租约声明的 commit ==
- * 现在跑的 commit」在活跃开发下**永远为假** ⇒ 一个恒真的阻塞项必然被绕过（`D-1410`）。
+ * 现在跑的 commit」在活跃开发下**永远为假** ⇒ 一个恒真的阻塞项必然被绕过。
  * 它原本想防的「以为在测新代码，其实跑的是旧构建」改由 `cpBuild`（运行戳 vs HEAD）承担 ——
  * 那才是能区分真假且不会恒真的判据。
  */
@@ -442,7 +442,7 @@ function normalizeListeners(listeners) {
 }
 
 /**
- * **逐字段核对租约**（PLAN-0694 批 2 的核心：不许字段自述）。
+ * **逐字段核对租约**（核心：不许字段自述）。
  *
  * 每个核对项都是「声明 vs 独立事实」，事实只来自 `facts`（由调用方采集，本函数不碰系统）：
  *   - `version` / `stackId` / `projectRoot` / `instanceId` —— 这份租约是不是**这个栈、这棵
@@ -452,7 +452,7 @@ function normalizeListeners(listeners) {
  *   - `ports.<svc>.bind` —— 该端口是否真的在听（bind 事实）；
  *   - `pids.<svc>` —— 记录的那一代进程是否还在（launcher/listener 死活 + 监听该端口的 pid 是不是
  *     记录的那个；**案例②：launcher 会 fork，pid 变了就是漂移**）。三项**合成一条**
- *     `lease-incarnation-stale`（task-586）：同一次重启下它们必然同时命中，按三条报会被读成三个故障；
+ *     `lease-incarnation-stale`：同一次重启下它们必然同时命中，按三条报会被读成三个故障；
  *   - `cpVersion` —— 记录的 CP 版本是否等于当前构建戳（声明了核不了 ⇒ `unverifiable`，拦 healthy）；
  *   - `releaseFailed` —— 上一次 stop 是否留了尾巴。
  *
@@ -517,7 +517,7 @@ export function crossCheckLease({ lease = null, facts = {} } = {}) {
       record(`pids.${service}`, 'skipped', 'no-claim', null);
       continue;
     }
-    // task-586（Lead 裁 A）：launcher 死 / listener 死 / 端口被别的 pid 占，这三件事在**同一次重启**下
+    // Lead 裁 A：launcher 死 / listener 死 / 端口被别的 pid 占，这三件事在**同一次重启**下
     // 必然同时发生 ⇒ 过去报成 3 条 mismatch，读者按条数读成「3 个故障」。现在按**服务**合成一条
     // `lease-incarnation-stale`，把 old→new 写进 expected/actual：事实一个没少核，少的是同一件事数三遍。
     const launcherPid = declared.launcher ?? null;

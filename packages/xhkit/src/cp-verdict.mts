@@ -1,12 +1,12 @@
 /**
- * cpBuild **双 verdict** 的单一实现（task-94 / D-…）：
+ * cpBuild **双 verdict** 的单一实现：
  *
  *   verdict       —— **commit 维度**：running 与 head 的关系
  *                    `fresh | behind | ahead | diverged | dirty | missing | unverified`
  *   treeVerdict   —— **子树维度**：被比较子树的内容是否一致
  *                    `equal | differs | unverified`（+ `subtrees` 说明比的是哪几棵）
  *
- * **两个词表不是同一层的同一件事（task-69，可证伪）**：
+ * **两个词表不是同一层的同一件事（可证伪）**：
  *   上面 7 值是**本模块的输出词表**（`commitVerdictOf` 自己算出）；它的**输入**是
  *   `packages/xhkit/src/lib/cp-build-info.mts` 的 cpBuild 对象，该对象的 `verdict` 字段是 **5 值 JSON
  *   字段契约**（`fresh | stale | dirty | missing | unverified`，见该文件 `cpBuildStatus` 的
@@ -15,7 +15,7 @@
  *   因此落进后面的 running/head 祖先比较，被细化为 `behind` / `ahead` / `diverged`（判不了则
  *   `unverified`）⇒ **本模块从不输出 `stale`**。「两套词表」是分层设计，不是漏网值。
  *
- *   可证伪（[实测] task-69）：临时加一行 `if (src === "stale") return "stale"` ⇒
+ *   可证伪（[实测]）：临时加一行 `if (src === "stale") return "stale"` ⇒
  *   `node --test cp-verdict.test.mjs` 立刻 4 红 2 绿（`tests 6 / pass 2 / fail 4`），红的正是喂
  *   `verdict: "stale"` 的 6 处用例（`cp-verdict.test.mjs:112/:127/:146/:150/:174/:183`，它们要求
  *   输出 behind / ahead / diverged / unverified）；还原后 6/6 绿。

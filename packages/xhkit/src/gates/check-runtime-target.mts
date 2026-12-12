@@ -15,7 +15,7 @@ const WARN_BYTES = 15 * GB;
 const FORCE_BYTES = 20 * GB;
 const FREE_FORCE_BYTES = 5 * GB;
 const JSON_MODE = process.argv.includes('--json');
-// task-80: the per-stack cargo target family may live on another volume. This check must
+// The per-stack cargo target family may live on another volume. This check must
 // look at THAT root — a check that measures a directory nobody builds into reports green
 // about nothing. Unset => the pre-080 `<one>/.tmp/cargo-target` derivation, unchanged.
 const CARGO_TARGET_ROOT_ENV = 'XH_CARGO_TARGET_ROOT';
@@ -126,7 +126,7 @@ function detectOwner(dir) {
 }
 
 // one/.tmp/cargo-target：从当前仓库根向上找到包含 .tmp/cargo-target 的 workspace 根（2026-11-01 起构建输出统一落 .tmp）。
-// task-80: `XH_CARGO_TARGET_ROOT` wins over the walk-up derivation. A set-but-unusable
+// `XH_CARGO_TARGET_ROOT` wins over the walk-up derivation. A set-but-unusable
 // value is a hard failure: reporting on a directory nobody builds into is the exact
 // "green about nothing" failure this script exists to prevent.
 function configuredExternalRoot() {
@@ -152,7 +152,7 @@ function deriveExternalRoot() {
     // Pre-080 this used the regex `\.[\\/]tmp[\\/]cargo-target…`, which expects ".<sep>tmp"
     // while real paths are "<sep>.tmp" — it never matched, so a CARGO_TARGET_DIR pointing
     // outside the walk-up tree was silently ignored. Fixed while adding the root variable
-    // (task-80); behavior only changes when CARGO_TARGET_DIR really points at such a root.
+    // while adding the root variable; behavior only changes when CARGO_TARGET_DIR really points at such a root.
     const resolved = resolve(override);
     const matched = /[\\/]\.tmp[\\/]cargo-target(?:[\\/][^\\/]+)?$/.test(resolved);
     if (matched) return /[\\/]\.tmp[\\/]cargo-target$/.test(resolved) ? resolved : join(resolved, '..');
@@ -176,7 +176,7 @@ function findExternalRoot() {
   return configuredExternalRoot() ?? deriveExternalRoot();
 }
 
-// task-80: after the target family moved volumes the stacks keep running from an already
+// After the target family moved volumes the stacks keep running from an already
 // deleted image, and `<root>/main/debug/xihe-runtime.exe` only reappears on the next build
 // or restart. That absence is EXPECTED, so it must never read as FAIL/gate-block. Classify
 // explicitly (present / migrated-away / unverifiable) and never let it touch `verdict`.

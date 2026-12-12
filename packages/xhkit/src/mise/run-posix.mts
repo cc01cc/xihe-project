@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * PLAN-0612 M2：跨平台 POSIX shell 启动器（替代历史 mise 任务里硬编码的 Git Bash 绝对路径）。
+ * 跨平台 POSIX shell 启动器（替代历史 mise 任务里硬编码的 Git Bash 绝对路径）。
  *
  * 为什么不是直接写 `bash`：Windows 上 PATH 里的 `bash` 很可能是 **WSL** 的启动器
  * （`C:\WINDOWS\system32\bash.exe`），它拿到 Windows 相对路径会把 cwd 变成

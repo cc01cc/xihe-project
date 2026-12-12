@@ -1,9 +1,9 @@
 /**
- * BL-477 / task-90: a **content fingerprint for the shared CP fat jar** — written next to the
+ * A **content fingerprint for the shared CP fat jar** — written next to the
  * artifact, never inside it.
  *
  * ## The gap this closes
- * `packages/xhkit/src/lib/e2e-build-artifact.mts` (task-84) judges the jar by *content evidence*, but for
+ * `packages/xhkit/src/lib/e2e-build-artifact.mts` judges the jar by *content evidence*, but for
  * compiled `.java` sources the strongest evidence available was "the last commit is older than the
  * jar" plus "the class is present". That is an *interval* argument, not an identity: it cannot
  * prove the jar was produced from the tree that is checked out now.
@@ -28,7 +28,7 @@
  *                            deterministic, recomputable by hand; see `sourceTreeSha256Command()`)
  * - `sourceScope`          — the pathspec the tree hash covers
  * - `builtAt`              — **packaging completion** time (ISO), the writer's own clock — never the
- *                            jar's mtime, because an mtime can be set to the future (task-703)
+ *                            jar's mtime, because an mtime can be set to the future
  * - `dirty` / `writtenBy`  — honest provenance: a tree that was dirty at build time cannot be
  *                            proven from `commit`
  *
@@ -36,7 +36,7 @@
  * 1. sidecar `jarSha256` == actual jar hash → `fresh` only if `sourceTreeSha256` also == HEAD tree
  * 2. sidecar present but jar hash differs → **`stale`, non-deferrable** (`artifact-truth`): the jar
  *    on disk is not the artifact the manifest describes
- * 3. sidecar missing → fall back to the task-84 content evidence path (never stricter, never looser)
+ * 3. sidecar missing → fall back to the content evidence path (never stricter, never looser)
  * 4. sidecar unreadable/corrupt → `unverifiable` (fail-closed; unknown is never green)
  * 5. identity ok but the tree hash cannot be recomputed (git unavailable, dirty tree, artifact
  *    built dirty) → fall back to content evidence
@@ -44,10 +44,10 @@
  * ## Rejected alternatives (膨胀门)
  * - put the fields in the jar's `build-info.properties`: lags one generation (measured 77 min above).
  * - compare only `commit`: a rebuild from the same commit is invisible, and a dirty build lies.
- * - trust `builtAt` / mtime order: that is exactly the mtime-as-truth defect task-84 removed.
+ * - trust `builtAt` / mtime order: that is exactly the mtime-as-truth defect the content path removed.
  * - hash the jar but skip the tree hash: then "same jar, newer sources" is undetectable.
  *
- * ## Forging must stay impossible-by-accident (measured 2026-11-08; both directions since task-703)
+ * ## Forging must stay impossible-by-accident (measured 2026-11-08; both directions guarded)
  * The one thing this module cannot verify is that the *current* tree actually produced the jar it is
  * told about — that is the producer's attestation. A demo run exposed the gap concretely: writing a
  * manifest for the existing shared jar (built from `bd4dcf5c` 81 minutes earlier) made the reader
@@ -59,7 +59,7 @@
  * production path would be the wrong shape, and the truthful-but-old manifest is exactly the thing
  * a hand-run forge would produce.
  *
- * **The lag guard alone is one-directional and that was a defect (task-703).** A jar mtime in the
+ * **The lag guard alone is one-directional and that was a defect.** A jar mtime in the
  * *future* makes `writeLagMs` negative, so `writeLagMs > maxWriteLagMs` can never fire — measured in a
  * real run: `mtime = now + 5 min` ⇒ the guard stayed silent, `maven-jar-plugin` saw the jar as newer
  * than `target/classes` and **skipped repackaging**, and the self-heal branch stamped a manifest for
@@ -102,7 +102,7 @@ export const DEFAULT_MAX_WRITE_LAG_MS = 120_000;
 
 /**
  * How far the jar's mtime may run **ahead of the writer's clock** and still be a real artifact
- * (default 2 s, task-703).
+ * (default 2 s).
  *
  * The lag guard only bounds `now - mtime`, so a mtime in the future produced a negative lag and could
  * never exceed it. This is the missing second direction. The window is not zero because filesystem
@@ -202,10 +202,10 @@ export function computeSourceTreeSha256({ projectDir, scope = DEFAULT_SOURCE_SCO
 /**
  * Build the sidecar payload for a jar that was just produced. Pure apart from the injected deps.
  *
- * `builtAt` is the **writer's clock** (`nowMs`) and nothing else (task-703). It used to be
+ * `builtAt` is the **writer's clock** (`nowMs`) and nothing else. It used to be
  * `Math.max(nowMs, jarMtimeMs)`, which took a future mtime as a legitimate build time: that turned a
  * forged or clock-skewed mtime into self-consistent evidence instead of a refusal. The ordering
- * invariant task-90 verifies (`builtAt >= jar.mtime`) is now protected the other way round — a jar
+ * invariant the reader verifies (`builtAt >= jar.mtime`) is now protected the other way round — a jar
  * whose mtime is ahead of the writer is **refused** unless it is within `maxFutureMtimeMs`, and inside
  * that tolerance `clockSkewMs` reports the skew instead of hiding it.
  *
@@ -259,7 +259,7 @@ export function buildSidecar({
         + ' the fingerprint exists to prevent — run the build and write the sidecar from the same invocation',
     };
   }
-  // task-703: the guard above is one-directional. `writeLagMs` goes *negative* for a future mtime, so
+  // The guard above is one-directional. `writeLagMs` goes *negative* for a future mtime, so
   // `writeLagMs > maxWriteLagMs` can never fire — and a future mtime is the more dangerous case, because
   // `maven-jar-plugin` then treats the jar as up to date and silently skips repackaging. Refusing here
   // is what stops a manifest for HEAD's tree from being stamped onto bytes that were never rebuilt.
@@ -283,7 +283,7 @@ export function buildSidecar({
   const tree = computeSourceTreeSha256({ projectDir, scope, run });
   if (!tree.ok) return { ok: false, data: null, error: `cannot hash the CP source tree: ${tree.error}` };
   // The writer's own clock. Never `max(nowMs, jarMtimeMs)`: that laundered a future mtime into a
-  // build time the reader would take at face value (task-703).
+  // build time the reader would take at face value.
   const builtAtMs = nowMs;
   const data = {
     schema: SIDECAR_SCHEMA,
@@ -315,7 +315,7 @@ export function buildSidecar({
  * Ordering contract: the caller writes **after** the jar has been produced, so
  * `mtime(sidecar) >= mtime(jar)`. `builtAt` is the writer's clock, so it is >= the jar mtime except
  * inside `DEFAULT_MAX_FUTURE_MTIME_MS`, where a slightly-ahead mtime is tolerated and reported as
- * `clockSkewMs` rather than folded into `builtAt` (task-703: taking the max used to launder a forged
+ * `clockSkewMs` rather than folded into `builtAt` (taking the max used to launder a forged
  * future mtime into evidence). A crash between the two leaves the
  * previous sidecar describing a jar that no longer exists → the reader reports
  * `identity-mismatch` (stale, non-deferrable) rather than a false green.
@@ -374,12 +374,12 @@ export function writeSidecarForJar(input) {
 }
 
 /**
- * Did the build actually produce new **bytes**? (task-703 — the content-level FAIL-FAST.)
+ * Did the build actually produce new **bytes**? (the content-level FAIL-FAST.)
  *
  * Both jar producers in `packages/xhkit/src/e2e-host.mts` (`label: 'rebuild'` and `label: 'preflight 前自愈'`)
  * used to trust `mvn`'s exit code plus an mtime comparison. Neither proves anything about the bytes:
  * `maven-jar-plugin` **silently skips repackaging** when the jar is newer than `target/classes`, so
- * "mvn succeeded" + "a fresh sidecar" + "stale content" can all be true at once. Measured in task-42
+ * "mvn succeeded" + "a fresh sidecar" + "stale content" can all be true at once. Measured in one run:
  * Run A: the jar's mtime had been pushed 5 min into the future, packaging was skipped, sha256 stayed
  * `eee4cb1d…` (identical to an artifact 11 CP files older), and the self-heal branch wrote HEAD's tree
  * into the manifest anyway — the strongest evidence, manufactured onto the wrong bytes.
@@ -428,7 +428,7 @@ export function verifyJarRepackaged({ beforeSha256, jarPath, jarName, label = 'r
         + ' Usual cause: the jar mtime is newer than target/classes (a hand-set or future mtime makes the'
         + ' plugin consider the jar up to date). Delete the jar or let the build rewrite it; do NOT move the'
         + ' mtime forward again. Continuing would stamp a manifest for HEAD onto stale bytes — the exact'
-        + ' false green task-42 Run A measured.',
+        + ' false green one run measured.',
       afterSha256: hashed.sha256,
       skipped: false,
     };
@@ -476,7 +476,7 @@ export function readSidecar({ jarPath, readFile = readFileSync }) {
   try {
     text = readFile(file, 'utf8');
   } catch (error) {
-    // Absence is not an error: artifacts built before task-90 (and plain `mvn package` runs) have
+    // Absence is not an error: artifacts that predate the sidecar (and plain `mvn package` runs) have
     // no sidecar, and the content-evidence path still applies to them. Any *other* read failure is
     // a manifest that exists but cannot be used — that must not look like "nothing here".
     const code = error && typeof error === 'object' ? error.code : null;
@@ -490,19 +490,19 @@ export function readSidecar({ jarPath, readFile = readFileSync }) {
 /**
  * The whole reader decision for one jar.
  *
- * **task-42: a sample may be handed in.** `sample` is what `sampleCpJarBytes()` read from disk. When the
+ * **A sample may be handed in.** `sample` is what `sampleCpJarBytes()` read from disk. When the
  * caller already sampled the artifact (the runner's boot plan does, and the window gate must reuse it),
  * passing it here means the *same* bytes decide both judgements — no second read, and therefore no
  * "boot plan said fresh, gate said stale" gap for the self-heal branch to hide in. Everything that is
  * **not** in the sample (HEAD, the CP tree hash) is still read here, so a handed-in sample cannot make
- * a stale tree look fresh. Omitting `sample` reproduces the pre-task-42 behaviour exactly.
+ * a stale tree look fresh. Omitting `sample` reproduces the previous behaviour exactly.
  *
  * States (all consumed by `resolveArtifactTruth`):
  * - `fresh`             identity ok **and** the recorded tree == the tree checked out now
  * - `stale`             identity ok, but the jar was built from a different CP tree than HEAD
  * - `identity-mismatch` the jar on disk is not the artifact the manifest describes
  * - `invalid`           manifest present but unusable
- * - `missing`           no manifest (pre-task-90 artifact)
+ * - `missing`           no manifest (artifact predating the sidecar)
  * - `degraded`          identity ok, tree comparison impossible (git unavailable / dirty tree /
  *                       artifact built from a dirty tree) → caller falls back to content evidence
  *
@@ -588,18 +588,18 @@ export function countChangedSources({ projectDir, fromCommit, scope, run = spawn
 }
 
 /**
- * Compose the sidecar verdict with the task-84 content-evidence path.
+ * Compose the sidecar verdict with the content-evidence path.
  *
- * The mapping is the contract task-90 fixes:
+ * The mapping is the contract:
  * - `fresh`             → fresh, nothing else is consulted (no mtime, no per-file scan)
  * - `stale`             → stale on the **`build`** scope: deferrable, because the pre-gate rebuild
  *                         (`resolveCpBootPlan()` runs before the gate) regenerates jar + sidecar and
- *                         heals it — making it non-deferrable would re-create the task-76 deadlock
+ *                         heals it — making it non-deferrable would re-create the boot deadlock
  * - `identity-mismatch` → stale but **non-deferrable** (`artifact-truth`): a jar that is not the
  *                         fingerprinted artifact cannot be explained by "sources moved on", and a
  *                         rebuild is required either way
  * - `invalid`           → `unverifiable`, non-deferrable (unknown is never green)
- * - `missing`/`degraded`→ fall back to the content path (behaviour **identical** to task-84)
+ * - `missing`/`degraded`→ fall back to the content path (behaviour **identical** to that path)
  *
  * @param {{sidecar: ReturnType<typeof evaluateSidecar>, runFallback: () => object}} input
  * @returns {{verdict: 'fresh'|'stale'|'unverifiable'|'fallback', blocking: 'build'|'artifact-truth'|null,

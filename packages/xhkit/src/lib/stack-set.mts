@@ -1,5 +1,5 @@
 /**
- * PLAN-0574 M4 (design decision #17): `stack-run.mjs --set KEY=VALUE`.
+ * (design decision #17): `stack-run.mjs --set KEY=VALUE`.
  *
  * The launcher is the only place that accepts `--set`. It validates against a
  * frozen, per-key non-sensitive allowlist, then writes the value directly into

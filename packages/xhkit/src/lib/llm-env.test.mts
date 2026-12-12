@@ -1,10 +1,10 @@
 /**
- * PLAN-0650 B-1 tests: the Agent LLM env table, lane by lane.
+ * Tests: the Agent LLM env table, lane by lane.
  *
  * The load-bearing case is the real lane: both routes must carry `XIHE_API_BASE`, because the
  * `openai-compat` route selects provider `openai`, whose default endpoint is `api.openai.com` —
  * that mismatch is what made `--llm-mode=real` report `llmReady=invalid_credentials` for a valid
- * MiMo key (BL-205 ①). The fake lanes are asserted value-for-value against the pre-refactor
+ * MiMo key. The fake lanes are asserted value-for-value against the pre-refactor
  * behaviour, so "extract, don't change" is a fact rather than an intention.
  *
  * Run: node --test packages/xhkit/src/lib/llm-env.test.mts
@@ -24,7 +24,7 @@ test('real lane, native route: provider xiaomi + key + an explicit MiMo base', (
     });
 });
 
-test('real lane, openai-compat route: provider openai + key + the SAME MiMo base (BL-205 ①)', () => {
+test('real lane, openai-compat route: provider openai + key + the SAME MiMo base', () => {
     assert.deepEqual(llmEnv({ realKey: REAL_KEY, realRoute: 'openai-compat' }), {
         XIHE_LLM_PROVIDER: 'openai',
         XIHE_OPENAI_API_KEY: REAL_KEY,

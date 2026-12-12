@@ -1,4 +1,4 @@
-// PLAN-0648（Lead 2026-11-04 批准）：kill-guard 的门测试——根治"陈旧 state PID 复用误杀"。
+// Lead 2026-11-04 批准：kill-guard 的门测试——根治"陈旧 state PID 复用误杀"。
 //
 // 两层断言：
 //   1) 纯判定（isOwnedE2ePid）：三信号各自的命中/不命中、端口块外不认领；

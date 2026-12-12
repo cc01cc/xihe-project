@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 /**
- * PLAN-0687 / check:e2e-bypass —— E2E in-page bypass 静态门（默认 report-only，永不阻断）。
+ * check:e2e-bypass —— E2E in-page bypass 静态门（默认 report-only，永不阻断）。
  *
- * 判据（承 PLAN-0644 §4.3 / D7，PLAN-0687 F1 改判后口径）：
+ * 判据（承既有的 bypass 审计口径）：
  *   - 扫描 `packages/ui/e2e/**` 的每个 `page.evaluate(...)` 块，块内出现 `fetch(` ⇒ in-page
  *     fetch 命中（即「在浏览器页内直接调后端接口」的候选，可能绕过被测产品 UI）。
  *   - 每个命中必须满足其一才算 PASS：
@@ -10,11 +10,11 @@
  *          —— 对应 0644 §4.3 允许通道（夹具准备 / 只读查询）；
  *       ② 在 allowlist `config/e2e-inpage-bypass-allowlist.json` 中登记（file + url）。
  *   - 其余 ⇒ VIOLATION。bypass（完成产品行为）应改产品 UI 路径，不得靠标注洗白 —— 标注只是
- *     「声明这是允许通道」的机制，裁定语义见 PLAN-0687 `spec/bypass-audit-matrix.md`。
+ *     「声明这是允许通道」的机制，裁定语义见 `spec/bypass-audit-matrix.md`。
  *
- * 口径与零依赖：注释/字符串内的 `page.evaluate`/`fetch` 不计（轻量 tokenizer；与 PLAN-0687 M0 的
- * TypeScript AST 扫描结果逐条对齐，见 `plans/PLAN-0687-.../evidence/rescan.md`）。**判据覆盖整条
- * e2e 面（含 mock lane；D-1039 ①，2026-11-12，与 `check-e2e-timeouts.mjs:16` 同口径）**：mock lane 同样
+ * 口径与零依赖：注释/字符串内的 `page.evaluate`/`fetch` 不计（轻量 tokenizer；与 TypeScript AST
+ * 扫描结果逐条对齐）。**判据覆盖整条 e2e 面（含 mock lane，2026-11-12，与
+ * `check-e2e-timeouts.mjs:16` 同口径）**：mock lane 同样
  * 是仓内被跟踪面，且 mock spec 会被单独执行 —— 此前只扫 `real` 等于把 `e2e/mock` 的改动判成「无脏」。
  *
  * 用法：
@@ -23,9 +23,9 @@
  *   node packages/xhkit/src/gates/check-e2e-inpage-bypass.mts --json         # 机器可读
  *   node packages/xhkit/src/gates/check-e2e-inpage-bypass.mts --write-baseline  # 当前 violation 写进 allowlist
  *   node packages/xhkit/src/gates/check-e2e-inpage-bypass.mts --root <dir> --config <file>
- *   node packages/xhkit/src/gates/check-e2e-inpage-bypass.mts --expect-hits 12 --expect-annotated 12   # BL-430 基线计数断言
+ *   node packages/xhkit/src/gates/check-e2e-inpage-bypass.mts --expect-hits 12 --expect-annotated 12   # 基线计数断言
  *
- * BL-430 / PLAN-0736：report-only 门只看 violation，命中计数漂移会静默通过。加 `--expect-hits <n>`
+ * report-only 门只看 violation，命中计数漂移会静默通过。加 `--expect-hits <n>`
  * 与 `--expect-annotated <n>`（或读 `config/e2e-inpage-bypass-baseline.json` 的 {hits, annotated}）后，
  * 实测 ≠ 期望 ⇒ exit 1 + 差异清单；计数变了必须显式改基线（登记新命中/清掉旧命中），不许静默漂移。
  *
@@ -36,7 +36,7 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { A03_ROOT } from "../paths.mts";
 
-/** 判据作用面：整条 e2e 面（real + mock + 其它 lane；D-1039 ①，与 check-e2e-timeouts 同口径）。 */
+/** 判据作用面：整条 e2e 面（real + mock + 其它 lane；与 check-e2e-timeouts 同口径）。 */
 export const SCAN_DIRS = ["packages/ui/e2e"];
 
 /** 参与扫描的源码后缀。 */
@@ -47,11 +47,11 @@ export const ANNOTATION_PATTERN = /\/\/\s*(fixture-only|read-only)\s*:/i;
 
 /** allowlist 默认位置（仓库相对）。 */
 export const DEFAULT_CONFIG = "config/e2e-inpage-bypass-allowlist.json";
-/** 基线计数默认位置（BL-430 / PLAN-0736）：report-only 门也校验 hits/annotated 不漂移。 */
+/** 基线计数默认位置：report-only 门也校验 hits/annotated 不漂移。 */
 export const DEFAULT_BASELINE = "config/e2e-inpage-bypass-baseline.json";
 
 /**
- * 读取基线计数（BL-430）：`{hits: n, annotated: m}`；文件缺失/字段非法 ⇒ null。
+ * 读取基线计数：`{hits: n, annotated: m}`；文件缺失/字段非法 ⇒ null。
  * 期望可通过 `--expect-hits/--expect-annotated` 显式覆盖基线。
  */
 export function loadBaselineCounts(absPath) {
@@ -69,7 +69,7 @@ export function loadBaselineCounts(absPath) {
 }
 
 /**
- * 对比实测与期望（BL-430）：只比给定的期望字段；返回差异清单，空数组 = 一致。
+ * 对比实测与期望：只比给定的期望字段；返回差异清单，空数组 = 一致。
  */
 export function countDiffs({ hits, annotated, expectHits, expectAnnotated }) {
     const diffs = [];
@@ -320,7 +320,7 @@ export function buildAllowlist({ hits, root, generatedAt }) {
         reason: `baseline ${generatedAt}（grandfathered；应改 // fixture-only: / // read-only: 标注或改产品路径）`,
     }));
     return {
-        $comment: "PLAN-0687 in-page bypass allowlist：仅用于历史残留登记。新增命中优先加 `// fixture-only:` / `// read-only:` 标注；禁止用本文件洗白 bypass。",
+        $comment: "E2E in-page bypass allowlist：仅用于历史残留登记。新增命中优先加 `// fixture-only:` / `// read-only:` 标注；禁止用本文件洗白 bypass。",
         version: 1,
         generatedBy: "packages/xhkit/src/gates/check-e2e-inpage-bypass.mts --write-baseline",
         generatedAt,
@@ -387,7 +387,7 @@ function parseArgs(argv) {
     return options;
 }
 
-const HELP = `check:e2e-bypass —— E2E in-page bypass 静态门（PLAN-0687）
+const HELP = `check:e2e-bypass —— E2E in-page bypass 静态门
 
 用法:
   node packages/xhkit/src/gates/check-e2e-inpage-bypass.mts [选项]
@@ -404,7 +404,7 @@ const HELP = `check:e2e-bypass —— E2E in-page bypass 静态门（PLAN-0687�
   --expect-annotated <n> 期望已标注数（缺省读基线；实测 ≠ 期望 ⇒ exit 1）
   --help              显示本帮助
 
-判据见文件头注释与 PLAN-0687 design.md。`;
+判据见文件头注释与 spec/bypass-audit-matrix.md。`;
 
 async function main(argv = process.argv.slice(2)) {
     const options = parseArgs(argv);
@@ -469,7 +469,7 @@ async function main(argv = process.argv.slice(2)) {
             }),
         );
     }
-    // BL-430 / PLAN-0736：report-only 门也要校验命中计数漂移；差异 ⇒ exit 1 + 清单。
+    // report-only 门也要校验命中计数漂移；差异 ⇒ exit 1 + 清单。
     // 仅当 root = 本仓库（REPO_ROOT）时才生效：fixture root 是夹具树（默认基线不适用），
     // 显式 --expect-hits/--expect-annotated/--baseline 时仍照常校验。
     const expectHits = options.expectHits ?? (baselineCounts?.hits ?? null);

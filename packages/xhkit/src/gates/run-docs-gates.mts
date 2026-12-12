@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 /**
- * Aggregated documentation gate runner (`check:docs`, Wave 1 task-2270).
+ * Aggregated documentation gate runner (`check:docs`, Wave 1).
  * Runs all 7 documentation gates keep-going and aggregates exit codes (2 > 1 > 0).
  *
- * task-2304/2313: the four markdown rules shared with the ONE workspace (tables,
+ * the four markdown rules shared with the workspace (tables,
  * emphasis, width) are no longer copied here. They delegate to `onekit check <id>`,
  * located through the shared git common-dir so the same invocation works from the
  * main checkout and any linked worktree. `doc-count-claims` is A03-specific and

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * `scripts/check-e2e-block-comments.mjs` 的变异自测（task-66）。
+ * `scripts/check-e2e-block-comments.mjs` 的变异自测。
  *
  * 为什么这个门需要自测：它是「门」本身 —— 判据写松了会漏掉整条车道加载失败的事故，
  * 判据写紧了会让人去改本来没问题的文件（误报的门比没门更糟）。第一版实现用 ts.createScanner，
@@ -84,7 +84,7 @@ test("未闭合块注释 ⇒ UNTERMINATED（同族症状）", () => {
 });
 
 test("CLI 目录不存在 ⇒ exit 2（环境问题不伪装成通过）", () => {
-    const result = runCli(["--dir", path.join(tmpdir(), "definitely-not-here-task66")]);
+    const result = runCli(["--dir", path.join(tmpdir(), "definitely-not-here")]);
     assert.equal(result.status, 2);
     assert.match(result.stderr, /E_ENV/);
 });
@@ -97,11 +97,11 @@ test("真实仓树：默认目录 exit 0（守住默认路径解析）", () => {
     assert.ok(Number(match[1]) > 100, `扫描文件数应 >100，实际 ${match?.[1]}`);
 });
 
-test("正则字面量里的引号不当字符串起点（task-814）", () => {
+test("正则字面量里的引号不当字符串起点", () => {
     assert.deepEqual(scanText('const re = /"([^"]*)"/;\n'), []);
 });
 
-test("bl352 原始正则（裸双引号）可撤销 \\x22 规避并转绿（task-814）", () => {
+test("原始正则（裸双引号）可撤销 \\x22 规避并转绿", () => {
     const text = [
         "for (const match of registry.matchAll(",
         "    /public\\s+static\\s+final\\s+String\\s+(ACTION_[A-Z0-9_]+)\\s*=\\s*\"([^\"]*)\";/gu,",
@@ -111,14 +111,14 @@ test("bl352 原始正则（裸双引号）可撤销 \\x22 规避并转绿（task
     assert.deepEqual(scanText(text), []);
 });
 
-test("真·未闭合模板串：UNTERMINATED 报真实起点行（task-814）", () => {
+test("真·未闭合模板串：UNTERMINATED 报真实起点行", () => {
     const problems = scanText("const A = 1;\nconst s = `没闭合\n");
     assert.equal(problems.length, 1);
     assert.equal(problems[0].kind, "UNTERMINATED");
     assert.equal(problems[0].line, 2);
 });
 
-test("真·块注释早闭仍要报（task-814，放宽 regex 不漏）", () => {
+test("真·块注释早闭仍要报（放宽 regex 不漏）", () => {
     const text = 'const A = 1;\n/**\n * page.route("**/api/v1/**")\n */\n';
     const problems = scanText(text);
     assert.equal(problems.length, 1);

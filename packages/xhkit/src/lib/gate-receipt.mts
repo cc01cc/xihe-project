@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * 门禁结论契约（gate receipt）—— **task-93 的唯一判据来源**。
+ * 门禁结论契约（gate receipt）—— **判据的唯一来源**。
  *
  * <h3>为什么需要它（不是「再包一层」，是今天真实栽的那一跤）</h3>
  * <p>2026-11-16 有两次收卡带着「测试通过」，但 HEAD 是红的。根因不是命令写错，而是
@@ -30,7 +30,7 @@
  * <b>采用的方案</b>：本文件只定义**契约与解析**（纯函数、零 I/O），runner 自己 spawn（因为要拿 stdout），
  * 老的 `xh-verify-gates.mjs` <b>一行不改</b>。</p>
  *
- * <h3>D-1736：参数形态的检查点必须在被调用方</h3>
+ * <h3>参数形态的检查点必须在被调用方</h3>
  * <p>`mutate-verify.mjs` 要求 `--cmd` 是**裸命令**（带 `FOO=1` 前缀会让 baseline 腿算错）。这条约定
  * 过去只写在卡面/README 上，下一个人照样踩。⇒ 本文件提供 `assertBareCommand`，
  * 由 runner 在**调用前**自己校验并给出可判错误码 `E_CMD_NOT_BARE`，不靠文档。</p>
@@ -56,7 +56,7 @@ export const CODES = Object.freeze({
     E_UNPARSABLE: "E_UNPARSABLE",
     /** verdict=pass 但 executed 无正数工作计数 ⇒ **假绿**（本契约的核心防线）。 */
     E_FAKE_GREEN: "E_FAKE_GREEN",
-    /** mutate-verify 的 --cmd 不是裸命令（带环境变量前缀等）。D-1736。 */
+    /** mutate-verify 的 --cmd 不是裸命令（带环境变量前缀等）。 */
     E_CMD_NOT_BARE: "E_CMD_NOT_BARE",
     /** 调用方传参/用法错。 */
     E_USAGE: "E_USAGE",
@@ -64,9 +64,9 @@ export const CODES = Object.freeze({
     E_SKIPPED: "E_SKIPPED",
     /** receipt 自身不符合 schema。 */
     E_SCHEMA: "E_SCHEMA",
-    /* ── task-2（拍图前置门 gate-screenshot-preflight）专用码；**additive，不改既有语义** ──
+    /* ── 拍图前置门（gate-screenshot-preflight）专用码；**additive，不改既有语义** ──
      * 为什么不给本门自造一套 verdict 词表：这三类都是「判不了 / 判不满足」，
-     * 必须落进同一份 receipt 契约才能被聚合读取（自造第二套词表就是 task-94 拆掉的那种病）。 */
+     * 必须落进同一份 receipt 契约才能被聚合读取（自造第二套词表就是早先拆掉的那种病）。 */
     /** CP 子树与 HEAD 不一致（treeVerdict!=equal）⇒ 跑的不是 HEAD 的 CP 代码。 */
     E_CP_NOT_AT_HEAD: "E_CP_NOT_AT_HEAD",
     /** 4 服务未全部「端口在听 + http 200」⇒ 没有栈可拍图。 */
@@ -81,8 +81,8 @@ export const CODES = Object.freeze({
     E_NO_PAGES: "E_NO_PAGES",
     /** cp-verdict.mjs（双 verdict 判据唯一实现）不可用 ⇒ 子树维度判不了。 */
     E_VERIFIER_MISSING: "E_VERIFIER_MISSING",
-    /* ── T-2327（截拍门判据加固）新增；**additive，不改既有语义** ── */
-    /** cpBuild.verdict=dirty ⇒ 构建含未提交改动、内容不可复现（BL-325：dirty 按非 fresh 处理，绝不按 stale）。 */
+    /* ── 截拍门判据加固新增；**additive，不改既有语义** ── */
+    /** cpBuild.verdict=dirty ⇒ 构建含未提交改动、内容不可复现（dirty 按非 fresh 处理，绝不按 stale）。 */
     E_CP_DIRTY: "E_CP_DIRTY",
     /** liveStatus=true 时 numbers.head != git rev-parse HEAD（读数与现场不同源），或 HEAD 读不出 ⇒ 判不了。 */
     E_HEAD_MISMATCH: "E_HEAD_MISMATCH",
@@ -247,7 +247,7 @@ export function parseI18nScan(stdout) {
 }
 
 /**
- * 拍图前置门（task-2 / 原 task-97）：**它的 stdout 就是自己的 receipt JSON** ⇒ 解析即读回。
+ * 拍图前置门：**它的 stdout 就是自己的 receipt JSON** ⇒ 解析即读回。
  *
  * <p>与其余六条门不同，本门不打子进程跑测试命令：它读 **栈状态**（dev-stack status）与 **git 树**，
  * 输出「能不能拍图」。因此 `counter` 是 `checks`（真正执行完的检查条数），

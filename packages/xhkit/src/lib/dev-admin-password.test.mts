@@ -26,7 +26,7 @@ import {
     writeDevAdminPasswordFile,
 } from "./dev-admin-password.mts";
 
-// D-766 乙案最小版 + PLAN-0770 B′：钉住「四层优先级（OS env > 文件 > .env 链 > 生成）+ 不 materialize + 不打印密码值」。
+// 乙案最小版 + B′：钉住「四层优先级（OS env > 文件 > .env 链 > 生成）+ 不 materialize + 不打印密码值」。
 // 全部在 os.tmpdir() 的临时 checkout 里跑，不读开发者机器上真实的 .env / .local。
 
 const SECRET = "s3cret-from-env-chain-9f2a";
@@ -156,7 +156,7 @@ describe("resolveDevAdminPassword 优先级（B′：OS env > 持久文件 > .en
 });
 
 describe("formatDevAdminPassword（只打非密元数据）", () => {
-    test("包含来源，绝不包含密码值（PLAN-0770 D4：**连长度也不打**）", (t) => {
+    test("包含来源，绝不包含密码值（**连长度也不打**）", (t) => {
         const root = fakeRoot(t);
         const result = resolveDevAdminPassword({ projectRoot: root, env: { [ADMIN_PASSWORD_ENV]: SECRET } });
         const line = formatDevAdminPassword(result);
@@ -180,7 +180,7 @@ describe("formatDevAdminPassword（只打非密元数据）", () => {
 });
 
 describe("buildResetAdminCommand（复用既有入口、密码完全不进命令行）", () => {
-    test("BL-523: 命令行里既没有密码值、也没有任何密码参数（连 $env: 引用都不留）", () => {
+    test("命令行里既没有密码值、也没有任何密码参数（连 $env: 引用都不留）", () => {
         const wrapperPath = resetAdminWrapperPath("H:/repo");
         const { args } = buildResetAdminCommand({ wrapperPath, stackId: "stack-2" });
         assert.deepEqual(args.slice(0, 2), ["-NoProfile", "-Command"]);
@@ -260,12 +260,12 @@ describe("resolveDevAdminPasswordSafe（解析/落盘失败降级，不炸起栈
     });
 });
 
-// BL-527 护栏：`resetAdminEnv()` / `devAdminPasswordFrom()` 出口只许 string。
+// 护栏：`resetAdminEnv()` / `devAdminPasswordFrom()` 出口只许 string。
 // 事故（2026-11-09）：dev-stack 把 `resolveDevAdminPasswordSafe()` 的**结果对象**当密码传下来，
 // Node 强转成 `"[object Object]"`（15 字符，绕开 ResetAdmin 的 <12 位告警）写进库 ⇒ 任何真实
 // 密码都 401，而日志仍是 `ok … length=36`（打的是元数据的 length 字段）。这组测试钉住：
 // 非 string 必须**抛错**，不允许静默强转。
-describe("BL-527 护栏：密码值必须是 string（禁止对象被强转进子进程 env）", () => {
+describe("护栏：密码值必须是 string（禁止对象被强转进子进程 env）", () => {
     test("正常路径：resetAdminEnv() 的值是 string，且与传入密码逐字节相同", () => {
         const env = resetAdminEnv({ env: { PATH: "/usr/bin" }, password: SECRET });
         assert.equal(typeof env[RESET_ADMIN_PASSWORD_ENV], "string");
@@ -300,8 +300,8 @@ describe("BL-527 护栏：密码值必须是 string（禁止对象被强转进�
     });
 });
 
-// PLAN-0770 M1/M3/M4：来源可观测的契约（只读 / 非密 / 单一链条）+ 不物化。
-describe("describeDevAdminSource（PLAN-0770 INV-3：只读、非密、单一链条）", () => {
+// 来源可观测的契约（只读 / 非密 / 单一链条）+ 不物化。
+describe("describeDevAdminSource（只读、非密、单一链条）", () => {
     test("文件命中 ⇒ source=file，且带出持久路径与 hasFile", (t) => {
         const root = fakeRoot(t);
         writeDevAdminPasswordFile(devAdminPasswordFile(root), FILE_SECRET);
@@ -366,11 +366,11 @@ describe("resolveDevAdminPassword({persist:false})（只读解析）", () => {
     });
 });
 
-// D-1753 ①（task-42）：upsert **结论行**的常驻守卫。task-62 落地时「每条 ok/FAILED/skipped
+// ①：upsert **结论行**的常驻守卫。落地时「每条 ok/FAILED/skipped
 // 都带 source=/persisted=」只有一次性 harness 验证（随 .tmp 清掉）；这里把逐字节 golden、
 // 可答性字段必在、值/长度零外泄三件事钉成常驻测试。golden 与抽取前的内联模板串逐字节等值
 // （2026-11-17 八路对照实测），改文案必须同批改这里 —— 单边漂移即红。
-describe("formatDevAdminUpsertLine（D-1753 ① 结论行守卫，task-42 抽纯函数）", () => {
+describe("formatDevAdminUpsertLine（结论行守卫，抽纯函数）", () => {
     const OK_LINE = "[dev-stack] dev admin upsert: ok stack=stack-2 source=env persisted=none (value not logged, 1234ms)";
     const FAILED_EXIT3 = "[dev-stack] dev admin upsert: FAILED source=generated persisted=created (exit 3, 500ms) — "
         + "the admin user row does not exist in this database; run `mise run dev:reset` or restart the stack so CP DataSeeder creates it, then re-run `start`.";
@@ -408,7 +408,7 @@ describe("formatDevAdminUpsertLine（D-1753 ① 结论行守卫，task-42 抽纯
         assert.equal(formatDevAdminUpsertLine(ALL_CASES[6]), SKIP_NOT_READY);
     });
 
-    test("可答性本体：**每条**结论行都带 source= 与 persisted=（D-1753 ① 的存在理由）", () => {
+    test("可答性本体：**每条**结论行都带 source= 与 persisted=（这条守卫的存在理由）", () => {
         for (const info of ALL_CASES) {
             const line = formatDevAdminUpsertLine(info);
             assert.match(line, /source=/, `缺 source=（401 时只能猜哪层生效）: ${line}`);
@@ -418,7 +418,7 @@ describe("formatDevAdminUpsertLine（D-1753 ① 结论行守卫，task-42 抽纯
         }
     });
 
-    test("值卫生：任何结论行不含密码值、不含 length=（PLAN-0770 D4：长度也是派生量）", () => {
+    test("值卫生：任何结论行不含密码值、不含 length=（长度也是派生量）", () => {
         const SENTINEL = "sentinel-pw-3f9a2b7c4d5e6f80";
         for (const info of ALL_CASES) {
             // 哨兵值从任何字段都不该被回显 —— 格式化器只认元数据字段，多余的键一律忽略。
@@ -442,7 +442,7 @@ describe("formatDevAdminUpsertLine（D-1753 ① 结论行守卫，task-42 抽纯
 });
 
 // 接线守卫：dev-stack.mjs 的六处结论行必须**经由**这个纯函数，而不是回退成内联模板串
-// （回退 = golden 还在但测不到真实输出，正是 task-62 harness 消失后的原缺陷形态）。
+// （回退 = golden 还在但测不到真实输出，正是旧 harness 消失后的原缺陷形态）。
 // 静态读源码的先例：stack-run.test.mjs 对 childEnv 的接线断言（CLI 无调用 seam）。
 describe("dev-stack.mts 结论行接线（防回退内联串）", () => {
     const source = readFileSync(new URL("../dev-stack.mts", import.meta.url), "utf8");

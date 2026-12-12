@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * task-1660 / check:event-keys —— 事件 key 结构门禁（默认 report-only）。
+ * check:event-keys —— 事件 key 结构门禁（默认 report-only）。
  *
  * 根因是事件 key 在业务代码里裸写，旧门只能靠手写 domain 白名单猜语义。本门不猜：
  * 每个模块有一个事件常量入口（SSOT），门只做结构校验，并把 wire 面裸写当债务棘轮。
@@ -456,7 +456,7 @@ export function buildBaseline(bare) {
     return {
         schema: "xh-baseline/v1",
         _note:
-            "task-1660 check:event-keys 基线：只登记 wire 面存量裸写（跨卡/跨写域暂时不能收口的调用点）。" +
+            "check:event-keys 基线：只登记 wire 面存量裸写（跨卡/跨写域暂时不能收口的调用点）。" +
             "日志名不再进基线，过期 alias 也不进基线（必须当场改名）。清单只减不增；收口一处就删一行。由 " +
             "`node packages/xhkit/src/gates/check-event-keys.mts --write-baseline` 生成。",
         generatedAt: new Date().toISOString(),

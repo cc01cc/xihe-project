@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Fixture: XH host E2E detached launcher (PLAN-0344 / session-retrospect 2026-09-18).
+// Fixture: XH host E2E detached launcher (session-retrospect 2026-09-18).
 //
 // Why: long-running `background_process` entries can be reaped mid-flight by the
 // session supervisor (no exit code, log stops). This launcher spawns the runner

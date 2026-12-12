@@ -1,13 +1,13 @@
 #!/usr/bin/env node
 /**
- * check-api-types-drift.mjs -- 手写 UI 类型 vs openapi.yaml 生成物 漂移门（task-73）
+ * check-api-types-drift.mjs -- 手写 UI 类型 vs openapi.yaml 生成物 漂移门
  *
  * 对同名类型逐对发三条 tsc 断言，把红按断言前缀归因：
  *   EXACT_<N>       手写 == 生成（双向严格相等）
  *   HAND_TO_GEN_<N> 手写 extends 生成  -- 危险方向：UI 以为必有，契约说可空/可缺
  *   GEN_TO_HAND_<N> 生成 extends 手写  -- UI 丢了服务器在发的字段（功能面缺失、不报错）
  *
- * 判据出处：internal/A03-xihe/docs/ui-type-drift.md §6（task-242 原型：70 对 / 210 断言 / 1.4 s /
+ * 判据出处：docs/ui-type-drift.md §6（原型：70 对 / 210 断言 / 1.4 s /
  * 44 红 / 32 条危险方向）。本脚本把原型正式化，不重写判据。
  *
  * 退出码（对齐本仓三态纪律：读不出 != ok => unknown，不许当绿）：
@@ -38,7 +38,7 @@ export const DEFAULT_BASELINE = "A03-xihe/packages/xhkit/src/gates/api-type-drif
 export const DEFAULT_UI_TSCONFIG = "A03-xihe/packages/ui/tsconfig.json";
 export const DEFAULT_TSC = "A03-xihe/packages/ui/node_modules/typescript/bin/tsc";
 export const DEFAULT_WORKDIR = ".tmp/xh/api-type-drift";
-// task-1276：生产者输入/工具。生成物由 `--generate` 产出（`node packages/xhkit/src/gates/check-api-types-drift.mts --generate`）。
+// 生产者输入/工具。生成物由 `--generate` 产出（`node packages/xhkit/src/gates/check-api-types-drift.mts --generate`）。
 export const DEFAULT_OPENAPI = "A03-xihe/spec/protocol/http/openapi.yaml";
 export const OPENAPI_TS_CLI = "A03-xihe/packages/ui/node_modules/openapi-typescript/bin/cli.js";
 export const OXFMT_BIN = "A03-xihe/packages/ui/node_modules/oxfmt/bin/oxfmt";
@@ -53,7 +53,7 @@ export const OXLINT_DISABLE = "/* oxlint-disable typescript/consistent-indexed-o
 export const KINDS = ["EXACT", "HAND_TO_GEN", "GEN_TO_HAND"];
 
 /**
- * task-1276：产物 provenance。
+ * 产物 provenance。
  *
  * 本门**消费已提交的生成物**（`check` 模式从不读 openapi.yaml）。如果只比「手写类型 vs 产物」，
  * 那么「产物落后于契约」这条路完全看不见：任何人改了 openapi.yaml 不重生成，门照样绿 ——
@@ -375,7 +375,7 @@ export function collectHandwritten(target) {
   };
   walk(abs);
   const types = [];
-  // task-1276：必须记下每个类型**来自哪个文件**。此前探针把所有 import 都指向一个硬编码的
+  // 必须记下每个类型**来自哪个文件**。此前探针把所有 import 都指向一个硬编码的
   // `<handwritten>/api.ts`，而本仓的手写类型分散在 index.ts / provider.ts / … ⇒ 那个文件不存在，
   // 所有 import 落空。落空后叠加下面的 tsc 中断（见 run() 的 E_GATE_BROKEN 判定），门会变成
   // 「一条错误都解析不到 ⇒ clean」的空跑恒绿。
@@ -396,7 +396,7 @@ export function readGeneratorVersion() {
 }
 
 /**
- * `--generate`：生产者本体（task-1276）。运行本文件的 `--generate`，产物入库。
+ * `--generate`：生产者本体。运行本文件的 `--generate`，产物入库。
  *
  * 三步缺一步都会让下游判据失真：
  *   1. `openapi-typescript` 从 `spec/protocol/http/openapi.yaml` 生成 `.d.ts`；
@@ -459,7 +459,7 @@ function runGenerate(opts) {
     process.stderr.write(`[api-type-drift] --generate 失败（exit 2）: E_FORMAT\n${String(fmt.error?.message ?? "")}${fmt.stdout ?? ""}${fmt.stderr ?? ""}\n`);
     return 2;
   }
-  // provenance 戳记（task-1276）：放在 oxlint-disable 之后、再跑一次 oxfmt 收敛格式。
+  // provenance 戳记：放在 oxlint-disable 之后、再跑一次 oxfmt 收敛格式。
   // 位置固定在第二行是为了保住 `startsWith(OXLINT_DISABLE)` 这条既有判据。
   {
     const withHeader = readFileSync(generatedAbs, "utf8").replace(/^[ \t]*\/\/ api-type-drift-source-sha256:.*\r?\n/mu, "");
@@ -530,12 +530,12 @@ export function runMain(argv) {
 
 function helpText() {
   return [
-    "check-api-types-drift.mjs -- UI 手写类型 vs openapi.yaml 生成物 漂移门（task-73）",
+    "check-api-types-drift.mjs -- UI 手写类型 vs openapi.yaml 生成物 漂移门",
     "",
     "用法: node packages/xhkit/src/gates/check-api-types-drift.mts [选项]",
     "",
     "  --handwritten <path>  手写类型文件或目录（默认 " + DEFAULT_HANDWRITTEN + "）",
-    "  --generated <path>    生成物（默认 " + DEFAULT_GENERATED + "；由 task-39 产出）",
+    "  --generated <path>    生成物（默认 " + DEFAULT_GENERATED + "；由生成步骤产出）",
     "  --baseline <path>     已知红基线（默认 " + DEFAULT_BASELINE + "）",
     "  --ui-tsconfig <path>  生成 probe tsconfig 时 extends 的 UI tsconfig",
     "  --tsc <path>          tsc 可执行文件（默认 " + DEFAULT_TSC + "）",
@@ -569,9 +569,9 @@ function run(opts) {
   };
   const generatedAbs = resolve(WORKSPACE_ROOT, opts.generated);
   if (!existsSync(generatedAbs)) {
-    return bail("E_NO_ARTIFACT", "生成物不存在: " + opts.generated + "（由 task-39 产出；未产出前本门无法判定，不是绿）");
+    return bail("E_NO_ARTIFACT", "生成物不存在: " + opts.generated + "（未产出前本门无法判定，不是绿）");
   }
-  // provenance（task-1276）：产物**已入库**时，必须证明它由**已提交的契约**生成。
+  // provenance：产物**已入库**时，必须证明它由**已提交的契约**生成。
   // 只对已入库产物强制，是因为 selftest / 反证夹具（.tmp、zeotmp）是本地实验件，
   // 不代表仓库状态；对它们强制只会制造噪声。已入库产物说谎的代价是「门恒绿但契约早变了」。
   const generatedText = readFileSync(generatedAbs, "utf8");
@@ -633,7 +633,7 @@ function run(opts) {
   mkdirSync(workdirAbs, { recursive: true });
   const handAbs = resolve(WORKSPACE_ROOT, opts.handwritten);
   const handEntry = statSync(handAbs).isDirectory() ? join(handAbs, "api.ts") : handAbs;
-  // task-1276：每个类型从它**自己的**源文件 import。此前一律指向 `<handwritten>/api.ts`，
+  // 每个类型从它**自己的**源文件 import。此前一律指向 `<handwritten>/api.ts`，
   // 而本仓根本没有该文件（手写类型分散在 index.ts / provider.ts / …）⇒ 全部 import 落空。
   const toSpecifier = (abs) => relative(workdirAbs, abs).replace(/\\/gu, "/").replace(/\.ts$/u, ".js");
   const handImport = toSpecifier(handEntry); // 仅当目标是单个文件时才用得上（保持旧行为）
@@ -660,7 +660,7 @@ function run(opts) {
   const probePath = join(workdirAbs, "gate.ts");
   writeFileSync(probePath, lines.join("\n") + "\n", "utf8");
   const tsconfigPath = join(workdirAbs, "tsconfig.gate.json");
-  // task-1276：UI 的 `import.meta.env` / `*.vue` 模块 / SpeechRecognition 等环境声明都在
+  // UI 的 `import.meta.env` / `*.vue` 模块 / SpeechRecognition 等环境声明都在
   // `src/vite-env.d.ts` 里。探针 `include` 只有 gate.ts 时会把这些丢掉 ⇒ tsc 报
   // `TS2339 Property 'env' does not exist on type 'ImportMeta'`（3 条 OTHER）。
   // 那是探针缺环境、不是漂移，必须一起纳入。
@@ -674,7 +674,7 @@ function run(opts) {
       // UI tsconfig 开了 noUnusedLocals/noUnusedParameters；探针里的 `type EXACT_x = Assert<...>`
       // 天生「声明了没人引用」，会被判成 TS6196 —— 那是探针形状的噪声，不是漂移。
       noUnusedLocals: false, noUnusedParameters: false,
-      // task-1276：探针 tsconfig 在 `one/.tmp/` 下，extends UI tsconfig 会继承 `types: ["node"]`，
+      // 探针 tsconfig 在 `.tmp/` 下，extends UI tsconfig 会继承 `types: ["node"]`，
       // 而 @types/node 只装在 A03-xihe/packages/ui/node_modules/ ⇒ tsc 以 TS2688 直接中断：
       // 一条断言都不求值、输出又解析不到任何 `file(line,col): error` ⇒ 门报 clean（空跑恒绿）。
       // typeRoots 指回 UI 包的 @types，让 tsc 真的把探针编译起来。
@@ -718,7 +718,7 @@ function run(opts) {
   if (current.length > 0 && other.length === current.length) {
     return bail("E_GATE_BROKEN", "tsc 只报与断言无关的错误 => 门本身不干净，不能判红也不能判绿:\n" + tscOut.slice(0, 500));
   }
-  // task-1276：tsc 明明报了错，却一条都解析不到（典型：TS2688 这类无 `file(line,col)` 前缀的
+  // tsc 明明报了错，却一条都解析不到（典型：TS2688 这类无 `file(line,col)` 前缀的
   // 程序级错误）。旧逻辑此时 current.length === 0 ⇒ 直接当 clean，等于「门恒绿 = 门失明」。
   // 解析不到不等于没漂移：一律判「判不了」。
   if (current.length === 0 && /(^|\n)\s*error\s+TS\d+/u.test(tscOut)) {
@@ -762,7 +762,7 @@ function run(opts) {
   if (staleBaseline.length > 10) human.push("  ... 还有 " + (staleBaseline.length - 10) + " 条基线过期");
 
   if (opts.updateBaseline) {
-    // task-1276：文档写的是「只许缩小」，旧实现却能把基线从小改大还 exit 0
+    // 文档写的是「只许缩小」，旧实现却能把基线从小改大还 exit 0
     // —— 那等于一条命令就能把新红洗成已知红，门恒绿。放宽必须是**显式**动作：
     // 新增条目要求 --allow-widen <理由>，理由原样写进基线（可审计），否则红。
     const prevIds = new Set((baseline.failures || []).map((f) => f.id));
@@ -786,7 +786,7 @@ function run(opts) {
       schema: "xh-baseline/v1",
       generatedAt: new Date().toISOString(),
       reviewedAt: new Date().toISOString().slice(0, 10),
-      generatedFrom: "internal/A03-xihe/docs/ui-type-drift.md §6（task-242 原型）+ packages/xhkit/src/gates/check-api-types-drift.mts",
+      generatedFrom: "docs/ui-type-drift.md §6（原型）+ packages/xhkit/src/gates/check-api-types-drift.mts",
       note: "由 --update-baseline 生成；只许缩小（转绿条目必须删）。exclude 每条必须有 reason。",
       stats: { pairs: stats.pairs, assertions: stats.assertions, excludedLiteralUnion: stats.excludedLiteralUnion },
       entries: {

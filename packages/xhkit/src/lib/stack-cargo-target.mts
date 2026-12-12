@@ -3,9 +3,9 @@ import { dirname, isAbsolute, join, resolve } from 'node:path';
 
 import { DEFAULT_STACK_ID } from './stack-ports.mts';
 
-// PLAN-0656 R1: per-stack cargo target directory.
+// Per-stack cargo target directory.
 //
-// Root cause (BL-221 / stack2-boot.log): `.cargo/config.toml` pins ONE project-level
+// Root cause (stack2-boot.log): `.cargo/config.toml` pins ONE project-level
 // `target-dir`, so `stack-2`'s `cargo run --bin xihe-runtime` recompiles into the very
 // directory `stack-1` is executing from — Windows then fails the overwrite with
 // `os error 5`, or (worse) the build silently replaces a running binary.
@@ -13,7 +13,7 @@ import { DEFAULT_STACK_ID } from './stack-ports.mts';
 // directory fixes the collision without touching the config (bare `cargo` and
 // rust-analyzer keep the shared default exactly as before).
 //
-// task-80 (2026-11-08): the base directory is now configurable via
+// 2026-11-08: the base directory is configurable via
 // `XH_CARGO_TARGET_ROOT` so the whole per-stack family (main / stack-N / e2e) can live
 // on another volume — H: ran out of room, G: replaced nothing else. Two hard rules:
 //   1. When the variable is unset the derivation below is byte-identical to pre-080
@@ -52,7 +52,7 @@ export function cargoTargetRoot({ env = {}, exists = existsSync } = {}) {
 /**
  * A linked `git worktree` has `.git` as a FILE (`gitdir: ...`); the primary checkout has
  * `.git` as a directory. Used to keep lanes from sharing one stack key on the shared root
- * (two lanes both running stack-2 must not compile over each other — the BL-221 failure,
+ * (two lanes both running stack-2 must not compile over each other — the same failure,
  * just relocated). Uses the injected `exists` so it stays testable without a real repo.
  */
 export function isLinkedWorktree(projectRoot, exists = existsSync) {
@@ -128,7 +128,7 @@ export function cargoTargetForStack({ stackId, projectRoot, env = {}, exists = e
  * `XH_CARGO_TARGET_ROOT` (e.g. `G:\zeocargo`). That is a base, not a
  * lane-specific override: two stacks launched with it both write
  * `<base>\debug\xihe-runtime.exe`, and Windows fails the second build with
- * `os error 5` while the first stack is running that executable (BL-221
+ * `os error 5` while the first stack is running that executable
  * relocated to a custom base). In that exact case derive `<base>\stack-N`.
  *
  * Explicit subdirectory overrides still win; this function never rewrites a

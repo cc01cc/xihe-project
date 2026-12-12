@@ -2,7 +2,7 @@
 /**
  * Static gate: `XIHE_LOG_LEVEL*` values in every `.env*` file MUST be uppercase.
  *
- * Why this exists (2026-11-03 PLAN-0630 walkthrough, ~2 rounds burned):
+ * Why this exists (2026-11-03 walkthrough, ~2 rounds burned):
  *   `.env` shipped `XIHE_LOG_LEVEL=info` (lowercase). That value flows through
  *   `application.properties:152` -> `logging.level.com.cc01cc.p.xihe.cp=${XIHE_LOG_LEVEL_CP:${XIHE_LOG_LEVEL:INFO}}`.
  *   Spring Boot 2.4+ parses `logging.level.*` **strictly against the `LogLevel` enum**, so lowercase

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * PLAN-0664 (BL-267): e2e-host CLI 三处易错的守卫测试。
+ * e2e-host CLI 三处易错的守卫测试。
  *
  * 结构（对应 design.md §8）：
  * - **纯判定**（T1–T13）：直接测 `lib/e2e-host-cli.mjs`，覆盖 warn / refuse / ok 三类返回，

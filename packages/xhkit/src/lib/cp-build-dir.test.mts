@@ -1,5 +1,5 @@
 /**
- * BL-253 L3 unit tests: per-stack build dir derivation, `.current` pointer and retention.
+ * Unit tests: per-stack build dir derivation, `.current` pointer and retention.
  *
  * The two properties worth pinning: (1) `XIHE_CP_TARGET_DIR` always wins (rollback channel must
  * never be weakened by the derivation), and (2) retention can only ever see

@@ -1,22 +1,22 @@
 #!/usr/bin/env node
-// task-118 ②的静态守卫：夹具失败诊断的「红点必须指向真因」三判据（Lead 2026-11-15 批）。
+// 静态守卫：夹具失败诊断的「红点必须指向真因」三判据（Lead 2026-11-15 批）。
 //
-// 事故形状（task-75）：spec 用了一个不在 KNOWN_WORKSPACE_IDS 里的 workspace id ⇒
+// 事故形状：spec 用了一个不在 KNOWN_WORKSPACE_IDS 里的 workspace id ⇒
 // GET /api/v1/workspaces/<id> 静默 404 ⇒ 页签工作区被清 ⇒ 页面不渲染 ⇒ 23 条用例连锁全红，
 // 而失败输出里只有一句「Failed to load resource: … 404 (Not Found)」，红点落在 chat-input 找不到。
-// 修法是两段（task-118）：夹具在 fulfill 之前同步登记原因（helpers/fixture-hints.ts），
+// 修法是两段：夹具在 fulfill 之前同步登记原因（helpers/fixture-hints.ts），
 // 收集器把三通道合并成一次断言并把原因拼进 >=400 条目。
 //
 // 为什么用**静态门**而不是 e2e spec：这三条约束不需要浏览器就能判；放进 spec 会占 mock 车道的
-// 收集面与基线计数（task-118 的 scratch 就曾因此污染别人的全量 lint）。
+// 收集面与基线计数（临时 scratch 曾因此污染别人的全量 lint）。
 //
-// 判据（全部 fail-closed：判据被删/被搬走 ⇒ 红，不静默跳过 —— D-1470）：
+// 判据（全部 fail-closed：判据被删/被搬走 ⇒ 红，不静默跳过）：
 //   1 三个文件必须都在；缺一个就报 FILE_MISSING（「判据被搬走」不是「没有判据」）；
 //   2 workspace-fixture.ts 的未知 id 分支必须调用 recordFixtureHint(（删掉登记 ⇒ 红）；
 //   3 page-failures.ts 必须 fixtureHintFor( 取回原因，且 failedResponses.push( 那一行必须用 hint
 //     （退回「只记 status + url」⇒ 红）；
-//   4 expectNoPageFailures 的函数体里只能有**一次** expect( —— 守 D-1475「合并不许减少输出」：
-//     三条独立 expect 会让第一条红就吞掉后两条的信息（task-75 实测：>=400 那条从未被打印）。
+//   4 expectNoPageFailures 的函数体里只能有**一次** expect( —— 守「合并不许减少输出」：
+//     三条独立 expect 会让第一条红就吞掉后两条的信息（实测：>=400 那条从未被打印）。
 //
 // 跑法：xhkit gate run lint:e2e（= 聚合器的第 3 道），或 node packages/xhkit/src/gates/check-e2e-fixture-diagnostics.mts
 import fs from "node:fs";
@@ -91,7 +91,7 @@ export function inspect(readFile = (file) => fs.readFileSync(file, "utf8")) {
             code: "HINT_NOT_RECORDED",
             message:
                 "未知 id 分支没有调用 recordFixtureHint( ⇒ 404 又不自解释了；" +
-                "那就退回 task-75 的形态：红在 chat-input 找不到，真因在几百行之外",
+                "那就退回旧形态：红在 chat-input 找不到，真因在几百行之外",
         });
     }
 
@@ -143,7 +143,7 @@ export function inspect(readFile = (file) => fs.readFileSync(file, "utf8")) {
                 code: "EXPECT_NOT_MERGED",
                 message:
                     "expectNoPageFailures 里有 " + expects.length + " 个 expect(，要求恰好 1 个：" +
-                    "多条独立 expect 会让第一条失败就 throw，后面的通道一行都打不出来（D-1475）",
+                    "多条独立 expect 会让第一条失败就 throw，后面的通道一行都打不出来",
             });
         }
     }

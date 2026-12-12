@@ -1,5 +1,5 @@
 /**
- * Host E2E watchdog and shutdown helpers (task-2106).
+ * Host E2E watchdog and shutdown helpers.
  *
  * The detached launcher already had a timeout, but it killed the process tree
  * and left the compose PostgreSQL project behind. The runner itself had no

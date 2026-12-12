@@ -1,17 +1,17 @@
-// BL-162: contract gate for spec/protocol/http/openapi.yaml.
+// Contract gate for spec/protocol/http/openapi.yaml.
 //
 // Wiring: `xhkit gate run check:openapi`; the same gate is part of `validate`, so a
 // contract drift fails the CP test wave instead of relying on someone remembering to run this by hand
-// (that was the pre-BL-162 state: zero references from mise.toml / pom.xml / scripts/).
+// (that was the earlier state: zero references from mise.toml / pom.xml / scripts/).
 //
 // Scope — deliberately narrow, see .local/evidence/bl-162-openapi-gate.md §blind spots:
 //   * text-level structure only: 3.1 header, unique paths, path-parameter declarations, Problem Details;
 //   * a few hand-written *frozen contract slices* (checkpoint revert, session read projection);
 //   * it does NOT parse YAML, resolve $ref, validate against the OpenAPI 3.1 schema, or diff Spring
 //     routes against the documented paths — "implemented route missing from the contract" is NOT
-//     caught here (BL-320 covers it in RouteContractParityTest).
+//     caught here (RouteContractParityTest covers the HTTP side).
 //   * it does NOT catch YAML *duplicate keys* either: oxfmt is a formatter, and duplicate keys are
-//     last-key-wins rather than a syntax error (task-246, measured — two such keys shipped here).
+//     last-key-wins rather than a syntax error (measured — two such keys shipped here).
 //     Do not add a hand-rolled key scan; that coverage lives in
 //     packages/control-plane/src/test/java/com/cc01cc/p/xihe/cp/api/OpenApiDuplicateKeyTest.java
 //     (SnakeYAML compose walk, key path + line, shrink-only baseline), because the repo declares no
@@ -31,7 +31,7 @@ const CONTRACT_FILE = process.env.XH_OPENAPI_CONTRACT
   ? path.resolve(process.env.XH_OPENAPI_CONTRACT)
   : DEFAULT_CONTRACT_FILE
 
-// BL-451: reuse the repo's existing mature YAML parser (oxfmt / oxc) instead of adding a
+// Reuse the repo's existing mature YAML parser (oxfmt / oxc) instead of adding a
 // dependency or hand-writing a parser. oxfmt parses YAML and reports source line:column.
 const OXFMT_BIN = path.join(REPO_ROOT, 'packages/ui/node_modules/oxfmt/bin/oxfmt')
 const REDOCLY_BIN = path.join(REPO_ROOT, 'packages/ui/node_modules/@redocly/cli/bin/cli.js')
@@ -154,7 +154,7 @@ function checkPaths(text) {
     )
     for (const name of path.matchAll(/\{([^}]+)\}/g)) {
       // Boundary-aware on purpose: a plain substring test lets `name: itemIdX` satisfy `name: itemId`
-      // (observed during the BL-162 refutation — the check reported green while the declaration no
+      // (observed while refuting the assumption — the check reported green while the declaration no
       // longer named the path parameter). The delimiter keeps the claim "this parameter is declared".
       const literal = name[1].replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
       if (!new RegExp(`name: ${literal}(?=[,\\s])`).test(block)) {
@@ -178,7 +178,7 @@ function checkProblemDetails(text) {
   }
 }
 
-// PLAN-0641 M3: the checkpoint-revert risk grading is a cross-layer contract — the wire fields and
+// The checkpoint-revert risk grading is a cross-layer contract — the wire fields and
 // the 409 gate codes must stay declared on the document, not only in prose. Scoped slices keep the
 // assertions honest: a name that appears elsewhere cannot satisfy them.
 function checkCheckpointRevert(text) {
@@ -192,7 +192,7 @@ function checkCheckpointRevert(text) {
       fail(
         'checkpoint-revert-request',
         `CheckpointRevertRequest must declare ${field}`,
-        '这两个字段是跨层风险分级契约（PLAN-0641 M3）；删改需同批改 Runtime 侧并通过契约评审',
+        '这两个字段是跨层风险分级契约；删改需同批改 Runtime 侧并通过契约评审',
       )
     }
   }
@@ -202,7 +202,7 @@ function checkCheckpointRevert(text) {
       fail(
         'checkpoint-revert-response',
         `${schema} must declare nestedRepoAffected`,
-        '嵌套仓库影响面是客户端预览确认的依据（PLAN-0641 M3）',
+        '嵌套仓库影响面是客户端预览确认的依据',
       )
     }
   }
@@ -212,7 +212,7 @@ function checkCheckpointRevert(text) {
       fail(
         'checkpoint-nested-repo',
         `CheckpointNestedRepoAffected must declare ${field}`,
-        '预览条目字段必须与 Runtime 上报一致（PLAN-0641 M3）',
+        '预览条目字段必须与 Runtime 上报一致',
       )
     }
   }
@@ -226,14 +226,14 @@ function checkCheckpointRevert(text) {
     '\n  /internal/v1/runtime/workspaces/{workspaceId}/checkpoints/revert:',
     '\n  /',
   )
-  // PLAN-0641 M4: the legacy-slice boundary is decided CP-side, so only the public operation names
+  // The legacy-slice boundary is decided CP-side, so only the public operation names
   // CROSS_ROOT_LEGACY_SLICE and the legacyRoots body; the Runtime pair keeps the M3 codes.
   for (const code of ['NESTED_REPO_DIRTY', 'NESTED_REPO_UNCONFIRMED', 'CROSS_ROOT_LEGACY_SLICE']) {
     if (!publicExecute.includes(code)) {
       fail(
         'checkpoint-revert-public-codes',
         `public checkpoint revert must name ${code}`,
-        '公开面的 409 拒绝码是客户端分支的依据（PLAN-0641 M3/M4）',
+        '公开面的 409 拒绝码是客户端分支的依据',
       )
     }
   }
@@ -241,7 +241,7 @@ function checkCheckpointRevert(text) {
     fail(
       'checkpoint-revert-legacy-roots',
       'public checkpoint revert must document the legacyRoots body',
-      'legacy slice 边界由 CP 决定，请求体必须显式声明（PLAN-0641 M4）',
+      'legacy slice 边界由 CP 决定，请求体必须显式声明',
     )
   }
   for (const code of ['NESTED_REPO_DIRTY', 'NESTED_REPO_UNCONFIRMED']) {
@@ -249,7 +249,7 @@ function checkCheckpointRevert(text) {
       fail(
         'checkpoint-revert-runtime-codes',
         `runtime checkpoint revert must name ${code}`,
-        'Runtime 侧只保留 M3 的两个码，不承担 legacy 边界判定（PLAN-0641 M4）',
+        'Runtime 侧只保留两个码，不承担 legacy 边界判定',
       )
     }
   }
@@ -261,7 +261,7 @@ function hasRequiredField(block, field) {
   return matches.some((m) => new RegExp(`^\\s+-\\s+['"]?${field}['"]?\\s*$`, 'm').test(m[1]))
 }
 
-// PLAN-0668 M2: the session read projection is a cross-layer contract. Lineage must be declared on
+// The session read projection is a cross-layer contract. Lineage must be declared on
 // `Session` (detail view) and required on `SessionSummary` (list view); `archived` stays required on
 // `Session`. Assertions are schema-scoped so a same-named field elsewhere cannot satisfy them.
 function checkSessionReadProjection(text) {
@@ -271,7 +271,7 @@ function checkSessionReadProjection(text) {
       fail(
         'session-lineage',
         `Session must declare lineage field ${field}`,
-        '会话树/委派树读取依赖这四个血缘字段（PLAN-0668 M2 / BL-270）',
+        '会话树/委派树读取依赖这四个血缘字段',
       )
     }
   }
@@ -288,7 +288,7 @@ function checkSessionReadProjection(text) {
       fail(
         'session-summary-required',
         `SessionSummary.required must include ${field}`,
-        '列表面必须与详见面同批携带血缘字段，否则侧边栏要发 N+1（PLAN-0655 T1.5）',
+        '列表面必须与详见面同批携带血缘字段，否则侧边栏要发 N+1',
       )
     }
   }

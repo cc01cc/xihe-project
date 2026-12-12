@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Transparent `cargo` launcher for the mise tasks that call cargo directly.
 //
-// Why this exists (task-80, 2026-11-08): `XH_CARGO_TARGET_ROOT` is only read by our own
+// Why this exists (2026-11-08): `XH_CARGO_TARGET_ROOT` is only read by our own
 // scripts (`stack-cargo-target.mjs` -> `stack-run.mjs` / `e2e-host.mjs`). Cargo itself
 // knows nothing about it, so every `mise run <task>` that runs a bare `cargo …` kept
 // writing `.tmp/cargo-target/main` through `.cargo/config.toml` — i.e. H: kept regrowing

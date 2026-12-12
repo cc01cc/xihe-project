@@ -1,4 +1,4 @@
-// task-117 (DSD-1501): the host-E2E PostgreSQL readiness gate decides freshness by
+// The host-E2E PostgreSQL readiness gate decides freshness by
 // **container identity**, not by the wall clock.
 //
 // Why this exists: the previous judge was `Date.parse(State.StartedAt) >= startedAtMs - 2s`
@@ -6,14 +6,14 @@
 // WSL2 VM clock, so any host clock drift makes the container look older than the `up` that
 // created it. Measured 2026-11-20 on this host: Windows host ~+5 s vs three independent
 // HTTP Date headers, docker container ~true time ⇒ the gate rejected a perfectly healthy
-// container every single run (task-27: two runs, exit 1, zero tests executed).
+// container every single run (two runs, exit 1, zero tests executed).
 //
 // `docker compose up --force-recreate` always replaces the container, so the container id
 // is the clock-free witness of "this is the instance I just created": a changed id means
 // fresh, an unchanged id means we are looking at the previous round's container.
 //
 // Fail-closed: an unknown/empty current id is never fresh — a gate that cannot identify the
-// instance must not pass it (task-237's original intent: never boot CP against an
+// instance must not pass it (original intent: never boot CP against an
 // unpublishable/older container).
 
 const ID_MISSING = 'id-missing'

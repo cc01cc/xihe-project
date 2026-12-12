@@ -1,11 +1,11 @@
 #!/usr/bin/env node
 /**
- * XH dev-stack — detached, turn-surviving full-stack supervisor (PLAN-0603 B′).
+ * XH dev-stack — detached, turn-surviving full-stack supervisor.
  *
  * Why: `mise run dev` is a foreground mise task; when the launching terminal /
  * agent turn ends the child tree is reaped. The ONE workspace's `ports.mjs dev xihe`
  * wrapper is detached but only starts services that declare a `runner` (xihe: UI only)
- * and always uses the main checkout as cwd; it is also outside this repo (PLAN-0612).
+ * and always uses the main checkout as cwd; it is also outside this repo.
  * This supervisor launches CP / Agent /
  * Runtime / UI through the package-owned `stack-run.mts` targets (which own the
  * per-service command, cwd and stack env derivation), keeps per-service logs and a
@@ -20,7 +20,7 @@
  *   node packages/xhkit/src/dev-stack.mts gc      [--stack N] [--cwd <repo>] [--json]
  *   node packages/xhkit/src/dev-stack.mts janitor [--stack N] [--cwd <repo>] [--apply] [--json]
  *
- * Lease layer (PLAN-0694 P0):
+ * Lease layer:
  * - `start` writes `<root>/.xihe-stacks/<n>/lease.json` once the services are launched, `stop`
  *   releases it (or keeps it and marks `releaseFailed` when residual ports survive — never a
  *   silent delete). `acquire` adopts a stack that is already running (writes the current facts),
@@ -39,8 +39,8 @@
  *   the stricter reading of "healthy" (facts + cross-check), which can only turn 0 into 1 for a
  *   stack that is lying about itself.
  *
- * - Stack ports come from this repo's `packages/xhkit/src/lib/stack-ports.mts` deriveStack() (PLAN-0612:
- *   the port fact source belongs to A03; no parent-directory lookup).
+ * - Stack ports come from this repo's `packages/xhkit/src/lib/stack-ports.mts` deriveStack() (the
+ *   port fact source belongs here; no parent-directory lookup).
  * - Works from the main checkout and from `.worktrees/<name>`: project root defaults
  *   to the directory that contains this script; `--cwd` points it at another checkout.
  * - `stop` keeps PostgreSQL by default; pass `--with-pg` to stop the compose container
@@ -71,8 +71,8 @@ import {
   resolveBuildCommit,
 } from './lib/build-commit-env.mts';
 import { describeCpNoRebuild, resolveCpNoRebuild, serviceArgs } from './lib/stack-cp-args.mts';
-// task-1119：frozen UI 的 dist↔HEAD 判定与 `stack-run.mjs ui-status` **共用同一个实现**
-// （本文件只有在 D-1949 扩围后才有权写；判定逻辑仍在 lib 里，这里只取数）。
+// frozen UI 的 dist↔HEAD 判定与 `stack-run.mjs ui-status` **共用同一个实现**
+// （判定逻辑在 lib 里，这里只取数）。
 import { formatUiBuild, readUiBuild } from './lib/ui-build-info.mts';
 import {
   DEFAULT_STALE_AFTER_MS,
@@ -136,7 +136,7 @@ import {
 } from './lib/fresh-review-stack.mts';
 import { parse } from '../../devkit-core/src/kernel/index.mts';
 // Windows + Node 24：`.mts`（类型剥离加载器）的异步句柄未收尾时 `process.exit()` 会撞
-// `Assertion failed: !(handle->flags & UV_HANDLE_CLOSING)`（task-1348 实测，重定向输出必现）。
+// `Assertion failed: !(handle->flags & UV_HANDLE_CLOSING)`（实测，重定向输出必现）。
 // 先让一个 macrotask 收尾，后续同步早退（usage / 参数错误）就恢复正常退出码。
 await new Promise((resolve) => setTimeout(resolve, 0));
 import {
@@ -146,8 +146,8 @@ import {
   validateResetDbTarget,
 } from './lib/dev-stack-stale-db.mts';
 
-// task-234 B：DSH 子 shell 不继承 User 级 env ⇒ 直启时 process.env 里没有
-// `XH_CARGO_TARGET_ROOT`，cargo 会回落 `<one>/.tmp/cargo-target` 使单根不变量失效。
+// DSH 子 shell 不继承 User 级 env ⇒ 直启时 process.env 里没有
+// `XH_CARGO_TARGET_ROOT`，cargo 会回落 `<workspace>/.tmp/cargo-target` 使单根不变量失效。
 // 这里在**任何派生/起进程之前**兜底读一次 HKCU\Environment（fail-open：读不到就保持原行为）。
 ensureEnvFromUser(CARGO_TARGET_ROOT_ENV);
 
@@ -164,7 +164,7 @@ const JANITOR_PROTECTED_STACKS = new Set(
     .map((entry) => entry.trim())
     .filter(Boolean),
 );
-/* task-1361：本次调用的有效保护名单。`--protect-none` 清空；否则 基名单 + `--protect` 追加。
+/* 本次调用的有效保护名单。`--protect-none` 清空；否则 基名单 + `--protect` 追加。
  * 默认基名单含 `stack-2`（验收锚点：`xh-mvp-verify` 的 A3 依赖它的 postgres 常驻）。 */
 function effectiveProtectedStacks(a = {}) {
   if (a.protectNone) return new Set();
@@ -203,9 +203,9 @@ function usage(exitCode = 2) {
   console.log('  --protect-none   gc/janitor: clear the static protection list (reverse-proof only; prints WARN)');
   console.log('  --help           this message');
   console.log('');
-  console.log('lease verbs (PLAN-0694 P0; lease lives at <root>/.xihe-stacks/<n>/lease.json):');
+  console.log('lease verbs (lease lives at <root>/.xihe-stacks/<n>/lease.json):');
   console.log('  acquire   adopt a stack that is already running: write the lease AND the pid record from');
-  console.log('            CURRENT facts (task-76: status reads alive from the pid record, so lease-only');
+  console.log('            CURRENT facts (status reads alive from the pid record, so lease-only');
   console.log('            adoption left every adopted stack permanently "not fully up")');
   console.log('            (refuses when no profile-matched listener exists — nothing to adopt)');
   console.log('  release   delete the lease file only; never stops anything');
@@ -215,15 +215,15 @@ function usage(exitCode = 2) {
   console.log('            stacks are stopped and their PG container removed — only with --apply;');
   console.log('            volumes are kept; claimed stacks (lease who/owner) are skipped by name');
   console.log('');
-  console.log('status adds `lease` + `verdict` (PLAN-0694 P0) next to the existing contract fields:');
+  console.log('status adds `lease` + `verdict` next to the existing contract fields:');
   console.log('  verdict         healthy | stale | orphan | ghost | null(未运行) — from lease+bind+pid');
   console.log('  lease.checks    每个租约字段一条「声明 vs 独立事实」的核对结果');
   console.log('  lease.mismatch  核不上的字段（非空 ⇒ 不可能 healthy）；unverifiable = 声明了却核不了');
   console.log('  ok              false unless facts are up AND every lease field verifies');
   console.log('');
-  console.log('status adds `cpBuild` (PLAN-0662 L4; **field names are a contract** for lane scripts):');
+  console.log('status adds `cpBuild` (**field names are a contract** for lane scripts):');
   console.log('                  **注意：文档里常见的 `cpBuild.commit` 并不存在** —— 字段名是 runningCommit。');
-  console.log('                  （task-477：多人按旧文档/人类可读输出 :formatCpBuild 的 commit 猜 JSON 字段，');
+  console.log('                  （多人按旧文档/人类可读输出 :formatCpBuild 的 commit 猜 JSON 字段，');
   console.log('                   结果是恒 undefined ⇒ 构建祖先门恒判「读不到」/ 与 HEAD 比对恒失败。）');
   console.log('  runningCommit   stamped commit of the classes this stack\'s CP runs (null = no stamp)');
   console.log('  headCommit      git rev-parse HEAD of this checkout (null = git unavailable)');
@@ -231,7 +231,7 @@ function usage(exitCode = 2) {
   console.log('  stale           true when the classes are provably not from HEAD (verdict stale|missing)');
   console.log('  verdict         fresh | stale | dirty | missing | unverified (same vocabulary as the start gate)');
   console.log('                  dirty = commit matches HEAD but the stamp says the tree was dirty at build time;'
-    + ' BL-325: treat it as NOT fresh (never as stale)');
+    + ' treat it as NOT fresh (never as stale)');
   console.log('  targetDirSource pointer | newest | env | derived — where targetDir came from');
   console.log('                  (pointer =该栈 .current 记录的最后一次启动目录；newest = 磁盘最新构建槽；');
   console.log('                   env = 显式 XIHE_CP_TARGET_DIR；derived = 尚未构建时按 HEAD 推出的路径)');
@@ -260,12 +260,12 @@ function parseArgs(argv) {
   if (values.apply === true) args.apply = true;
   // `gc` 永远 dry-run（P0 不给自动化口），`--dry-run` 只是让调用方把意图写明，不改变行为。
   if (values['dry-run'] === true) args.dryRun = true;
-  // task-1343：`gc` 的三个分级读数（历史栈 / 孤儿进程 / 死锁巡检）。
+  // `gc` 的三个分级读数（历史栈 / 孤儿进程 / 死锁巡检）。
   if (values.stacks === true) args.stacks = true;
   if (values.orphans === true) args.orphans = true;
   if (values['min-idle-min'] !== undefined) args.minIdleMin = Number(values['min-idle-min']);
   if (values['stale-min'] !== undefined) args.staleMin = Number(values['stale-min']);
-  // task-1361：验收锚点栈静态保护名单（默认含 stack-2）。--protect 追加、--protect-none 清空（留 WARN）。
+  // 验收锚点栈静态保护名单（默认含 stack-2）。--protect 追加、--protect-none 清空（留 WARN）。
   if (values.protect !== undefined) {
     args.protectNames = (Array.isArray(values.protect) ? values.protect : [values.protect]).map(String);
   }
@@ -276,7 +276,7 @@ function parseArgs(argv) {
   if (values['listener-check'] !== undefined) args.listenerCheck = String(values['listener-check']);
   if (values.stack !== undefined) args.stack = String(values.stack);
   if (values.cwd !== undefined) args.cwd = String(values.cwd);
-  // G12 反证逃生门（task-154）：把 `--no-rebuild` 透传给 cp 子进程；默认关闭。
+  // G12 反证逃生门：把 `--no-rebuild` 透传给 cp 子进程；默认关闭。
   if (values.rebuild === false) args.cpNoRebuild = true;
   if (values.timeout !== undefined) args.timeout = Number(values.timeout);
   rest.push(...positionals);
@@ -310,7 +310,7 @@ function parseArgs(argv) {
 
 /* ---------------------------------------------------------- stack ports */
 
-/* Ports/derived paths come from the in-repo module (PLAN-0612). */
+/* Ports/derived paths come from the in-repo module. */
 
 /* ---------------------------------------------------------------- utils */
 
@@ -387,8 +387,8 @@ function processAlive(pid) {
   }
 }
 
-// task-36：**身份读法已收敛到 `lib/stack-identity.mjs`**（单一 SSOT）。
-// 本文件不再自己定义「谁是这个服务的 launcher / 它还活着吗」—— task-30 已经付过一次学费：
+// **身份读法已收敛到 `lib/stack-identity.mjs`**（单一 SSOT）。
+// 本文件不再自己定义「谁是这个服务的 launcher / 它还活着吗」—— 以前已经付过一次学费：
 // dev-stack / lease / stack-run 三处各读各的，任一处改语义就静默影响另两处。
 // 这里只保留**判定为"是我们的人"之后**的动作（复用、树杀、展示）。
 
@@ -416,11 +416,11 @@ function resolveOwnLauncher(service, entry, facts = listenFacts()) {
   return { launcher: identity.launcherPid, listener: identity.listenerPid, via: identity.identitySource };
 }
 
-/* ------------------------------------------------- orphan sweep (PLAN-0656 R3) */
+/* ------------------------------------------------- orphan sweep */
 
-// PLAN-0656 R3: kill ORPHANED processes of this stack (a crashed/partial stop leaves the
+// Kill ORPHANED processes of this stack (a crashed/partial stop leaves the
 // runtime holding our port, so the next `start` fails with "port already in use"). The
-// sweep itself is shared with `stack-run.mts` (PLAN-0656 R5: the `mise run dev` path) and
+// sweep itself is shared with `stack-run.mts` (the `mise run dev` path) and
 // lives in `packages/xhkit/src/lib/stack-orphan.mts`; see that file for the ownership contract
 // (stack port + service identity profile; foreign occupants are warned, never killed).
 
@@ -459,7 +459,7 @@ function checkProjectRoot(projectRoot) {
 }
 
 /**
- * PLAN-0662 L4 + BL-253 L3: build freshness of **this stack's** CP build.
+ * Build freshness of **this stack's** CP build.
  *
  * With per-stack build dirs a single env-derived path is no longer the answer, so this reads the
  * same facts the launcher wrote: the stack's `.current` pointer first, then the newest build slot
@@ -470,10 +470,10 @@ function checkProjectRoot(projectRoot) {
  * Read-only: it never rebuilds and never touches a stack — it only reports `verdict`.
  */
 function cpBuildFor(root = projectRoot, stackId = derived.stackId) {
-  // task-283：解析整段收进 `lib/build-commit-env.mts` 的 `cpBuildForStack`，与
+  // 解析整段收进 `lib/build-commit-env.mts` 的 `cpBuildForStack`，与
   // `packages/xhkit/src/stack-run.mts`（单服务起栈路径）**共用同一个实现**。此前这段逻辑只在这里，
   // 单服务路径一行人没有 ⇒ 它的 `XIHE_BUILD_COMMIT` 恒缺省 ⇒ `/api/v1/version` 的
-  // `commit` 恒 null ⇒ 「commit == HEAD」判据在单服务路径上**必假红**（task-260 实测）。
+  // `commit` 恒 null ⇒ 「commit == HEAD」判据在单服务路径上**必假红**（实测）。
   return cpBuildForStack({ projectRoot: root, stackId, env: process.env });
 }
 
@@ -490,7 +490,7 @@ function formatCpBuild(cpBuild) {
 }
 
 /**
- * task-1119：frozen UI 的 `uiBuild` 行（与 `cpBuild` 同形）。
+ * frozen UI 的 `uiBuild` 行（与 `cpBuild` 同形）。
  *
  * **只读**：不重建、不写戳、不探测端口。940 起栈前要看的就是这一行：
  * `verdict=fresh` 且 `commit == HEAD` 才证明页面跑的是当前提交的构建。
@@ -532,7 +532,7 @@ const derived = (() => {
     process.exit(2);
   }
 })();
-// task-1385：`--reset-db` 是破坏性动作，库名闸放在**派生之后、任何 spawn 之前**。
+// `--reset-db` 是破坏性动作，库名闸放在**派生之后、任何 spawn 之前**。
 // 覆盖来源（XIHE_PG_DATABASE）可能把本栈指向别的库 ⇒ 只判「xihe_ 前缀」不够，必须等于本 stack 的 xihe_<index>。
 if (args.resetDb) {
   const target = validateResetDbTarget({ database: derived.database, stackIndex: derived.index });
@@ -552,17 +552,17 @@ const logDir = resolve(projectRoot, derived.logDir);
 const pidFile = join(logDir, 'dev-stack-pids.json');
 const stackRun = join(projectRoot, 'packages/xhkit/src/stack-run.mts');
 const ports = derived.ports;
-// task-56（BL-527 同类风险）：子进程 env 走**单一出口**并冻结 —— 任何散点赋值
+// 同类风险：子进程 env 走**单一出口**并冻结 —— 任何散点赋值
 // （如 `childEnv.X = <对象>`）在这里立刻 TypeError，而不是被 Node `String()` 静默强转成
-// "[object Object]" 传给子进程（那正是 BL-527 把一个 15 字符串写进库的通道）。
-// G12（task-154）：把本栈 CP build-info 的戳翻成 `XIHE_BUILD_COMMIT`，注入 cp/agent/runtime 三个子进程。
-// env-first（PLAN-0534）契约不变：项目侧仍只读 env，CP/agent/runtime 代码一行不动 —— 用户裁定 (a)
+// "[object Object]" 传给子进程（那正是把一个对象写进库的通道）。
+// G12：把本栈 CP build-info 的戳翻成 `XIHE_BUILD_COMMIT`，注入 cp/agent/runtime 三个子进程。
+// env-first 契约不变：项目侧仍只读 env，CP/agent/runtime 代码一行不动 —— 用户裁定 (a)
 // 运维面注入，**禁止 (a)(b) 各修一半**（那会造出「两个来源两个值」的新假信号）。
 // 三个服务共用这一个 childEnv ⇒「三处一致」由构造保证，而不是三处各写一遍。
 // 缺失/非法 ⇒ 注入空串（`buildCommitEnv` 恒返回一个键）而不是跳过：跳过会让「没有字段」和「值为空」
 // 两种状态混在一起，运维面就分不清了。
 //
-// task-61（止血）：`cpBuildFor()` 在有 `.current` 指针时给的是**上一次** start 用过的目录，而 CP 的
+// 止血：`cpBuildFor()` 在有 `.current` 指针时给的是**上一次** start 用过的目录，而 CP 的
 // 重建发生在**之后**（`stack-run.mjs` 的 stale 门，重建集 = `stale|missing|dirty`）⇒ 直接读那个
 // 目录的戳，等于把「上一次的构建」当成「这次要跑的构建」注入。实测后果：进程跑 `850a011cb…`，
 // 注入 `be2cd4e9…`，而 `GET /api/v1/version`（设置 → 监控 的数据源）把它当当前构建展示给用户。
@@ -614,7 +614,7 @@ let childEnv = Object.freeze(withoutStackTokenEnv(makeChildEnv({
   extra: buildCommitEnv(stackBuildCommit),
 })));
 
-/* ------------------------------------------------------- lease (PLAN-0694) */
+/* ------------------------------------------------------- lease */
 
 // 三层真相：租约（意图）/ 监听（事实）/ pid（佐证）。本段只做**采集与合成**；判定逻辑全在
 // `packages/xhkit/src/lib/stack-lease.mts`（纯函数、可单测、不碰系统），这里不重复实现任何阈值。
@@ -644,7 +644,7 @@ function listenFacts(p = ports) {
   for (const listener of stackListeners(Object.values(p))) {
     const decision = classifyListener(listener, { ports: p });
     if (decision.kind === 'unsupported') break;
-    // task-76: startedAt 必须带出来——acquire 要把它写进 pid 记录（进程真实启动时刻），
+    // startedAt 必须带出来——acquire 要把它写进 pid 记录（进程真实启动时刻），
     // 丢在这里就会退化成「认领时刻」，重复 acquire 也就没法幂等。
     const base = {
       port: listener.port,
@@ -673,7 +673,7 @@ function observedPids(record, listeners, p = ports) {
   const pids = {};
   for (const service of SERVICES) {
     const entry = record?.services?.[service];
-    // task-36：launcher/listener 都从 SSOT 读法取，不在租约这里另定一套「哪个字段是 launcher」。
+    // launcher/listener 都从 SSOT 读法取，不在租约这里另定一套「哪个字段是 launcher」。
     const launcher = launcherPidOf(entry);
     const listener = listenerPidOf(entry) ?? listeners.own.find((item) => item.port === p[service])?.pid ?? null;
     if (launcher === null && listener === null) continue;
@@ -699,7 +699,7 @@ function writeLease({ d = derived, p = ports, record, phase = 'started' }) {
 }
 
 /**
- * 起栈前先「认领」（task-75）：只声明 ports/instanceId + `phase:"starting"`，**不探监听**。
+ * 起栈前先「认领」：只声明 ports/instanceId + `phase:"starting"`，**不探监听**。
  *
  * 为什么必须在 spawn 之前写：实测启动头 40 秒里（`stack1=2/4` 观测于 03:52:05，而租约
  * `startedAt` 是 03:52:45）栈既没就绪、也没有租约 ⇒ 10 分钟层的「端口不全」必然误报成 P1。
@@ -776,7 +776,7 @@ function leaseSummary(state) {
     unverifiable: state.checks.unverifiable,
     skipped: state.checks.skipped,
     allOk: state.checks.allOk,
-    // task-586：记录过期（不是故障）时给可执行的下一步，机器与人都读同一行。
+    // 记录过期（不是故障）时给可执行的下一步，机器与人都读同一行。
     selfHeal: state.checks.checks.some((check) => check.code === 'lease-incarnation-stale')
       ? `node packages/xhkit/src/dev-stack.mts acquire --stack ${derived.stackId.replace(/^stack-/, '')}`
       : null,
@@ -792,7 +792,7 @@ function leaseSummary(state) {
  */
 function refreshHeartbeat(state, { factsOk = false, d = derived } = {}) {
   if (!state.lease) return false;
-  // task-586（Lead 2026-11-14 裁 A）：准入从「**字段相符**」改成「**事实核过**」。
+  // 准入从「**字段相符**」改成「**事实核过**」。
   // 旧口径要求 mismatches 为空 ⇒ 任何一次合法的单服务重启（旧 pids/cpVersion 必然不符）都会让心跳
   // 永不刷新 ⇒ `lease-cold` 永久 + 每次 status 都 exit 1 = 自锁。租约字段是否过期是**另一个维度**，
   // 由 verdict/reasons 表达；心跳只回答「这栈最近一次真的活着、而且有人核过吗」。
@@ -831,7 +831,7 @@ function printLease(state, { indent = '  ' } = {}) {
     if (check.code === 'ok' || check.code === 'skipped' || check.code === 'lease-cold') continue;
     console.log(`${indent}  ${check.code.padEnd(22)} ${check.field} expected=${JSON.stringify(check.expected)} actual=${JSON.stringify(check.actual)}`);
   }
-  // task-586：`lease-incarnation-stale` 的同族三条已合并成一条（launcher 死 / listener 死 / 端口换人
+  // `lease-incarnation-stale` 的同族三条已合并成一条（launcher 死 / listener 死 / 端口换人
   // 在同一次重启下必然同时命中）。读到它别当故障 —— 它是「记录早于现实」，给命令而不是给告警。
   if (state.checks.checks.some((check) => check.code === 'lease-incarnation-stale')) {
     const stackNo = derived.stackId.replace(/^stack-/, '');
@@ -853,7 +853,7 @@ function spawnDetached(service, outPath, errPath, exitPath) {
   const inner = `node "${stackRun}" ${childArgs.slice(1).join(' ')}`;
   if (isWindows) {
     const safeCwd = projectRoot.replace(/'/g, "''");
-    // task-21: 让 launcher 自己把退出码落盘 —— `Start-Process -PassThru` 拿到的 pid 是
+    // 让 launcher 自己把退出码落盘 —— `Start-Process -PassThru` 拿到的 pid 是
     // cmd.exe，它的退出码在**分离**进程里读不到（不是我们的 child）。三个细节都是实测踩出来的：
     //   ① `cmd /v:on` + `!ERRORLEVEL!`：延迟展开，在第二条命令执行时才取值；
     //      `%ERRORLEVEL%` 会在整行解析时就定型，永远读到 0。
@@ -877,7 +877,7 @@ function spawnDetached(service, outPath, errPath, exitPath) {
       child.stdout.on('data', (chunk) => {
         stdout += chunk;
       });
-      // task-21: 包装层自己的 stderr 以前被丢掉；launcher 起不来时那是唯一线索，留着报错用。
+      // 包装层自己的 stderr 以前被丢掉；launcher 起不来时那是唯一线索，留着报错用。
       child.stderr.on('data', (chunk) => {
         stderr += chunk;
       });
@@ -926,7 +926,7 @@ async function waitReady(timeoutSeconds, servicesToWait, launchers = {}) {
       state[service] = result;
       if (result.ready) continue;
       allReady = false;
-      // task-21: 端口没 ready 时先问「launcher 还活着吗」。还活着 = 真的还在启动（等下去合理）；
+      // 端口没 ready 时先问「launcher 还活着吗」。还活着 = 真的还在启动（等下去合理）；
       // 已经退出 = 这次启动注定失败，继续轮询只是白等（实测身份冲突白等满 600s）。
       const launcher = launchers[service];
       if (launcher?.pid && !processAlive(launcher.pid)) {
@@ -960,16 +960,16 @@ async function waitReady(timeoutSeconds, servicesToWait, launchers = {}) {
   };
 }
 
-/* ------------------------------------------- launcher exit / failure class (task-21) */
+/* ------------------------------------------- launcher exit / failure class */
 
-// task-21：`start` 原来只靠「端口在 N 秒内没 ready」判失败 ⇒ 真原因被藏起来（launcher 早就退出了，
+// `start` 原来只靠「端口在 N 秒内没 ready」判失败 ⇒ 真原因被藏起来（launcher 早就退出了，
 // 它还在原地轮询端口）。下面把三件事**分开**，因为它们的处置完全不同：
 //   ① launcher 非 0 退出        → 应用/构建失败，看日志，重跑无意义
 //   ② launcher 0 退出但日志 fail-fast → 契约性拒绝启动（如 instance_identity_mismatch）
 //   ③ launcher 还活着但端口没起 → 真超时（编译慢/机器忙），加大 --timeout 有意义
 const FAIL_FAST_LOG_PATTERN = /\[IDENTITY\][^\n]*result=fail-fast/u;
 const LAUNCHER_LOG_TAIL_BYTES = 65536;
-// task-1385：Flyway 的校验和失配行在「迁移失败」现场，可能被后续 100+ 行堆栈挤出 64 KB 尾窗，
+// Flyway 的校验和失配行在「迁移失败」现场，可能被后续 100+ 行堆栈挤出 64 KB 尾窗，
 // 所以识别用更大的尾窗（只读，不改变上面的 fail-fast 口径）。
 const STALE_DB_SCAN_BYTES = 512 * 1024;
 
@@ -1002,13 +1002,13 @@ function readLogTail(file, maxBytes = LAUNCHER_LOG_TAIL_BYTES) {
 
 async function classifyStartFailure(service, launcher, probe) {
   const exitCode = await readLauncherExitCode(launcher.exitPath);
-  // 顺序有讲究：应用日志走 stdout（cp.out.log），而 task-11 的探针把
+  // 顺序有讲究：应用日志走 stdout（cp.out.log），而就绪探针把
   // `([IDENTITY] ... result=fail-fast)` 这句**抄进了自己的错误提示**并输出到 stderr。
   // 先读 err 会命中探针那句自指文本，拿到的 logLine 就不是应用真日志行 —— 实测踩到过。
   const logText = readLogTail(launcher.outPath) + readLogTail(launcher.errPath);
   const match = logText.match(FAIL_FAST_LOG_PATTERN);
   const failFast = Boolean(match);
-  // task-1385：陈旧 dev 库的判据是**日志事实**，优先于「退出码非 0」这个笼统分类 ——
+  // 陈旧 dev 库的判据是**日志事实**，优先于「退出码非 0」这个笼统分类 ——
   // 否则 stack-5 只会被报成 launcher-exit-nonzero，处置出口全被藏起来。
   const stale = findChecksumMismatches(readLogTail(launcher.outPath, STALE_DB_SCAN_BYTES));
   const reason = stale.versions.length
@@ -1062,7 +1062,7 @@ function describeStartFailure(failure) {
   return `${where} launcher exited before the port became ready (exit code not captured on this platform)`;
 }
 
-/** task-1385：给「改用新栈」一个**当前存在且不是本栈**的示例 id（不改任何库）。 */
+/** 给「改用新栈」一个**当前存在且不是本栈**的示例 id（不改任何库）。 */
 function nextStackSuggestion() {
   const candidates = STACK_IDS.filter((id) => id !== derived.stackId);
   return candidates.includes('stack-7') ? 'stack-7' : candidates[candidates.length - 1] ?? 'stack-7';
@@ -1098,7 +1098,7 @@ async function ensurePg() {
 }
 
 /**
- * task-1385：解析本栈的 postgres 容器，并核对「项目标签 + 发布端口」两条所有权事实。
+ * 解析本栈的 postgres 容器，并核对「项目标签 + 发布端口」两条所有权事实。
  * 破坏性动作（drop schema）只允许发生在**确认属于本栈**的容器上。
  */
 function resolvePostgresContainer() {
@@ -1137,7 +1137,7 @@ function resolvePostgresContainer() {
 }
 
 /**
- * task-1385：`--reset-db` 的唯一实现。默认不调用；调用前库名闸已在 context 段跑过。
+ * `--reset-db` 的唯一实现。默认不调用；调用前库名闸已在 context 段跑过。
  *
  * 只做两件事：drop schema public → create schema public；随后用最小事实
  * （public schema 下的用户表数）自证「真的空了」。Flyway 迁移由 CP 启动时的既有链路完成。
@@ -1316,7 +1316,7 @@ async function stopPg() {
 /* ---------------------------------------------------------------- start */
 
 /**
- * D-766 乙案最小版：让**存量库**也用上本轮注入的 dev 管理员密码。
+ * 乙案最小版：让**存量库**也用上本轮注入的 dev 管理员密码。
  *
  * 为什么必须补这一步：`DataSeeder` 只在 `admin@xihe.local` 不存在时按
  * `XIHE_DEV_ADMIN_PASSWORD` 建行（只建不更）——存量库还挂着某个旧随机密码，
@@ -1331,14 +1331,14 @@ async function stopPg() {
  * 让操作者能修，而不是把一次 upsert 失败升级成「栈起不来」。
  */
 function applyDevAdminPassword(adminPassword, { source = 'unknown', persisted = 'none' } = {}) {
-  // BL-527 护栏 A：这一层只接受**字符串**密码。事故就是解析结果对象从这里漏进 env 的，
+  // 护栏 A：这一层只接受**字符串**密码。事故就是解析结果对象从这里漏进 env 的，
   // 所以入口再断言一次（调用方已用 devAdminPasswordFrom() 取值，这里是第二道闸）。
   const password = assertPasswordString(adminPassword, "applyDevAdminPassword(adminPassword)");
-  // D-1753 ①（task-62）：upsert 的**每条结论行**都带来源元数据。原来 `source=`/`persisted=`
+  // ①：upsert 的**每条结论行**都带来源元数据。原来 `source=`/`persisted=`
   // 只在 spawn 之前那一行打过，upsert 的 ok/FAILED/skipped 行看不到 ⇒ 库里到底是哪一层的值
   // 生效，401 时只能猜（2026-11-16 三方猜谜的根因是**可答性**，不是模型错误）。
   // 两个字段都来自 resolveDevAdminPassword 的返回结构（非密元数据）；**值一律不打**。
-  // task-42：结论行格式化抽成 lib 纯函数 formatDevAdminUpsertLine（常驻测试钉逐字节 golden
+  // 结论行格式化抽成 lib 纯函数 formatDevAdminUpsertLine（常驻测试钉逐字节 golden
   // + source=/persisted= 必在 + 不含值/长度），这里只决定 log/warn 通道。
   const meta = { source, persisted };
   if (!isWindows) {
@@ -1347,7 +1347,7 @@ function applyDevAdminPassword(adminPassword, { source = 'unknown', persisted = 
   }
   const wrapper = resetAdminWrapperPath(projectRoot);
   const { args: psArgs } = buildResetAdminCommand({ wrapperPath: wrapper, stackId: derived.stackId });
-  // BL-523：密码**只经 env** 传给入口（`XIHE_RESET_ADMIN_PASSWORD`，ResetAdmin 内部优先级
+  // 密码**只经 env** 传给入口（`XIHE_RESET_ADMIN_PASSWORD`，ResetAdmin 内部优先级
   // stdin > env > --password），argv 里不再出现明文 —— 进程表 / shell 历史都看不到。
   const upsertEnv = assertEnvValues(
     resetAdminEnv({ env: withoutStackTokenEnv(childEnv), password }),
@@ -1374,7 +1374,7 @@ function applyDevAdminPassword(adminPassword, { source = 'unknown', persisted = 
   }
   const elapsed = Date.now() - startedAt;
   if (result.status === 0 && !result.error) {
-    // BL-527 护栏 A（可观测）：把 **java 自己报的 `source=` 行回显出来**。
+    // 护栏 A（可观测）：把 **java 自己报的 `source=` 行回显出来**。
     // 事故当时 java 的输出只在失败时摘尾，于是「库里的密码来自哪个通道」没有任何信号；
     // 现在成功也回显（该行只含来源/邮箱，**不含密码值**）。
     const javaLine = [result.stdout, result.stderr]
@@ -1387,7 +1387,7 @@ function applyDevAdminPassword(adminPassword, { source = 'unknown', persisted = 
     console.log(formatDevAdminUpsertLine({ outcome: 'ok', stackId: derived.stackId, elapsedMs: elapsed, ...meta }));
     return { ok: true };
   }
-  // exit 3 = ResetAdmin 显式报告「用户行不存在」（BL-523：不再自建 admin 行），分叉文案在 lib 纯函数里。
+  // exit 3 = ResetAdmin 显式报告「用户行不存在」（不再自建 admin 行），分叉文案在 lib 纯函数里。
   console.warn(formatDevAdminUpsertLine({
     outcome: 'failed',
     exitStatus: result.status,
@@ -1404,7 +1404,7 @@ function applyDevAdminPassword(adminPassword, { source = 'unknown', persisted = 
   return { ok: false };
 }
 
-/* ----------------------------------- dev admin single source (PLAN-0770) */
+/* ----------------------------------- dev admin single source */
 
 /**
  * 上一次 `start` 的 dev-admin 对齐结果（**非密**）：`status` 用它回答
@@ -1434,7 +1434,7 @@ function writeDevAdminState({ source, upsert, reason }) {
 }
 
 /**
- * `status` 用的 dev-admin 元数据（PLAN-0770 INV-3）。
+ * `status` 用的 dev-admin 元数据。
  *
  * 三条硬约束：①**只读**（不生成、不落盘 —— 看一眼来源不该造出一份凭据）；
  * ②来源判定**复用** `describeDevAdminSource()`（单一链条，不在 status 里重排优先级）；
@@ -1457,7 +1457,7 @@ function devAdminStatus() {
     persistedPath: described.persistedPath,
     hasFile: described.hasFile,
     wouldGenerate: described.wouldGenerate,
-    // PLAN-0770：`upsert`/`bootSource` 来自**上一次 start 落的状态文件**，与上面的活视图是
+    // `upsert`/`bootSource` 来自**上一次 start 落的状态文件**，与上面的活视图是
     // 两个时间基。混在一起会被读成矛盾（例：带 XIHE_DEV_ADMIN_PASSWORD 起栈后，status 的活视图
     // 显示 source=file，而这次起栈实际用的是 env）⇒ 必须分开报，并带 bootAt 判断新鲜度。
     upsert: recorded?.upsert ?? 'not-run',
@@ -1540,24 +1540,24 @@ async function start() {
   console.log(`[dev-stack] XIHE_INSTANCE_ID=${stackInstanceId}`);
   // 卡面要求 3：起栈前只读扫一次历史栈，有 stale 就提示处置命令，但**不阻塞**启动。
   warnStaleBeforeStart();
-console.log(`[dev-stack] ${'XIHE_BUILD_COMMIT'}=${stackBuildCommit.value === '' ? '(空串)' : stackBuildCommit.value} — ${describeBuildCommit(stackBuildCommit)}（注入 cp/agent/runtime 三个子进程；env-first，项目侧只读 env；verdict=${stackCpBuildAtStart.verdict} ⇒ ${stackBuildCommit.status === 'ok' ? '不重建，注入的 sha 即将要运行的构建' : '本次可能重建，故不注入旧 sha（task-61 宁缺勿假）'}）`);
+console.log(`[dev-stack] ${'XIHE_BUILD_COMMIT'}=${stackBuildCommit.value === '' ? '(空串)' : stackBuildCommit.value} — ${describeBuildCommit(stackBuildCommit)}（注入 cp/agent/runtime 三个子进程；env-first，项目侧只读 env；verdict=${stackCpBuildAtStart.verdict} ⇒ ${stackBuildCommit.status === 'ok' ? '不重建，注入的 sha 即将要运行的构建' : '本次可能重建，故不注入旧 sha（宁缺勿假）'}）`);
 if (cpNoRebuild.active) console.log(`[dev-stack] WARN ${describeCpNoRebuild(cpNoRebuild)}`);
-  // D-766 乙案最小版：起栈前把**确定性**的 dev 管理员密码注入子进程环境（CP 的
+  // 乙案最小版：起栈前把**确定性**的 dev 管理员密码注入子进程环境（CP 的
   // DataSeeder 读 `XIHE_DEV_ADMIN_PASSWORD`），存量库的更新由 waitReady 之后的
   // reset-admin upsert 补上（见 applyDevAdminPassword）。0 产品面改动。
   // 日志只打来源/字符数/落盘路径 —— **绝不打印密码值**。
   //
-  // D-770 / W-22 verify：解析或落盘失败发生在 spawn **之前**，原来会直接打断起栈（与文档承诺的
+  // 解析或落盘失败发生在 spawn **之前**，原来会直接打断起栈（与文档承诺的
   // 「密码链路失败不阻塞起栈」不一致）。这里降级为 WARN + 跳过注入，`start` 继续走。
   const devAdmin = resolveDevAdminPasswordSafe({ projectRoot });
-  // BL-527：这里**必须取 `.password` 字符串**。事故版本写的是 `devAdmin.ok ? devAdmin : null`，
+  // 这里**必须取 `.password` 字符串**。事故版本写的是 `devAdmin.ok ? devAdmin : null`，
   // 于是「解析结果对象」被塞进 `XIHE_RESET_ADMIN_PASSWORD`，Node 强转成 `"[object Object]"`
   // （15 字符，绕过 ResetAdmin 的 <12 位告警）写进库 ⇒ 任何真实密码登录都 401。
   // `devAdminPasswordFrom()` 只返回 string|null，拿不到就跳过 upsert（绝不传对象）。
   const devAdminPassword = devAdminPasswordFrom(devAdmin);
   if (devAdmin.ok) {
     // 冻结对象不能原地赋值：改走「复制 → 断言 → 替换」，仍然是单一出口。
-    // task-172 (D-1532 ④): 车道显式 opt-in —— 空库起栈时由 DataSeeder 建出 admin@xihe.local。
+    // 车道显式 opt-in —— 空库起栈时由 DataSeeder 建出 admin@xihe.local。
     // 产品默认仍是「不 seed」（application.properties 的 ${XIHE_SEED_ADMIN:false}，全新安装走 /onboarding），
     // 所以开关由车道给，不由产品给。运维自己导出的 XIHE_SEED_ADMIN 优先。
     childEnv = Object.freeze({
@@ -1573,7 +1573,7 @@ if (cpNoRebuild.active) console.log(`[dev-stack] WARN ${describeCpNoRebuild(cpNo
         + 'run `mise run reset-admin` if you need to log in to this stack.',
     );
   }
-  // task-172 约束 3：日志要能看出「这套栈的管理员从哪来」。开关关时 CP 会打
+  // 约束 3：日志要能看出「这套栈的管理员从哪来」。开关关时 CP 会打
   // `Skipped the seeded admin: cp.bootstrap.seed-admin=false …`；这里再打一行，免得
   // 「谁也没权限登录」变成一次静默失败（ResetAdmin 是 UPDATE-only，没有兜底）。
   console.log(
@@ -1587,7 +1587,7 @@ if (cpNoRebuild.active) console.log(`[dev-stack] WARN ${describeCpNoRebuild(cpNo
 
   if (args.freshReview) await assertFreshReviewStackIdle();
   const pg = await ensurePg();
-  // task-1385：reset 必须在「PG 已就绪」之后、任何服务 spawn 之前；这样 drop 完的 schema
+  // reset 必须在「PG 已就绪」之后、任何服务 spawn 之前；这样 drop 完的 schema
   // 由本次 CP 启动的 Flyway 一次性迁移，不会和正在启动的 CP 抢同一套表。
   const resetDb = args.resetDb ? await resetStackDatabase() : null;
   // 必须在 reset 之后、spawn 之前：旧 dataRoot 里的 `.first-run-seed-status.properties`
@@ -1602,20 +1602,20 @@ if (cpNoRebuild.active) console.log(`[dev-stack] WARN ${describeCpNoRebuild(cpNo
     services: {},
   };
 
-  // task-75：**spawn 之前**先认领（phase=starting），`waitReady` 通过后再翻成 started。
+  // **spawn 之前**先认领（phase=starting），`waitReady` 通过后再翻成 started。
   // 这一段窗口（实测可达 40 s）里端口从 0 逐步涨到 4，期间没有任何租约 ⇒ 10 分钟层只能
   // 按「无主半起」报 P1。租约语义是「有人认领了这个栈」，认领时刻本就在进程之前。
   const claimed = claimStarting({ record });
   console.log(`[dev-stack] lease: phase=starting claimed before spawn (${claimed.path})`);
 
-  // task-21: 每个本次 spawn 的服务记一份「launcher 身份」——pid 判死活，exitPath 读退出码，
+  // 每个本次 spawn 的服务记一份「launcher 身份」——pid 判死活，exitPath 读退出码，
   // 两份日志用于判定 fail-fast 契约。只对**本次起的**服务登记：复用已在跑的服务没有 launcher 可判。
   const launchers = {};
-  // task-30: 端口事实只采一次，供「这个端口上的进程是不是我们自己的」判定复用。
+  // 端口事实只采一次，供「这个端口上的进程是不是我们自己的」判定复用。
   const reuseFacts = listenFacts();
   for (const service of SERVICES) {
     const prior = previous.services?.[service];
-    // task-30: 复用判断认 **launcher 身份**（记录里的 launcherPid，旧记录退回 pid），不再单看 `pid`
+    // 复用判断认 **launcher 身份**（记录里的 launcherPid，旧记录退回 pid），不再单看 `pid`
     // 是不是 wrapper —— acquire 写进记录的是 listener，那样判必然失配并触发整栈重启。
     const own = prior ? resolveOwnLauncher(service, prior, reuseFacts) : null;
     if (own) {
@@ -1633,11 +1633,11 @@ if (cpNoRebuild.active) console.log(`[dev-stack] WARN ${describeCpNoRebuild(cpNo
       continue;
     }
     if (await isPortListening(ports[service])) {
-      // PLAN-0656 R3: a leftover process of THIS stack (e.g. the runtime orphaned by a
+      // A leftover process of THIS stack (e.g. the runtime orphaned by a
       // crashed stop) is cleaned here instead of failing the whole start; foreign
       // occupants are only reported, so the original error below still surfaces.
       //
-      // task-30 反例实测发现：这里以前是**全栈扫**（不传 services），于是「agent 端口被外人占着」
+      // 反例实测发现：这里以前是**全栈扫**（不传 services），于是「agent 端口被外人占着」
       // 会把 cp/runtime/ui 三个**健康兄弟**也按画像杀掉 —— 拒绝路径带连坐。`classifyListener`
       // 本来就支持按服务收窄（lib 注释：healthy siblings 不是这个 guard 的事），这里传 [service]。
       sweepOrphanProcesses({ derived, reason: 'start', services: [service] });
@@ -1665,7 +1665,7 @@ if (cpNoRebuild.active) console.log(`[dev-stack] WARN ${describeCpNoRebuild(cpNo
   const readyWaitBegan = Date.now();
   const { ready, state, failure } = await waitReady(args.timeout, SERVICES, launchers);
   const readyWaitSeconds = Math.round((Date.now() - readyWaitBegan) / 1000);
-  // task-1385：`--reset-db` 的收口自证 —— 只有「迁移后不再出现 mismatch」才算真的修好；
+  // `--reset-db` 的收口自证 —— 只有「迁移后不再出现 mismatch」才算真的修好；
   // 没起来时不做这项判定（失败分类已经给出了原因与出口）。
   let resetDbVerify = null;
   if (resetDb && ready) {
@@ -1686,21 +1686,21 @@ if (cpNoRebuild.active) console.log(`[dev-stack] WARN ${describeCpNoRebuild(cpNo
       );
     }
   }
-  // PLAN-0694 P0: 起栈后写租约——记录「谁、在哪、哪些 pid、CP 什么版本」的**声明**。
+  // 起栈后写租约——记录「谁、在哪、哪些 pid、CP 什么版本」的**声明**。
   // 写完不做自证；能不能算健康由 `status` 拿独立事实逐字段核对（核对不上就是 stale）。
-  // task-75：这一步同时把 phase 从 starting 翻成 started —— **翻转点就在 waitReady 之后**，
+  // 这一步同时把 phase 从 starting 翻成 started —— **翻转点就在 waitReady 之后**，
   // 此后 `services<4` 不再被当成「过渡中」，回归真故障口径。
   const written = writeLease({ record, phase: 'started' });
   console.log(`[dev-stack] lease: ${written.path}`);
-  // D-766 乙案最小版：CP 起来（DB 已迁移、admin 行可能已存在）之后再做 upsert ——
+  // CP 起来（DB 已迁移、admin 行可能已存在）之后再做 upsert ——
   // 存量库靠这一步拿到本轮注入的密码（DataSeeder 只建不更）。租约先翻 started，
   // 不让这一段 java 耗时把「phase=starting」窗口拉长。
   //
-  // PLAN-0770 M2：对齐本身已在做（`ResetAdmin.java:139-146` 是纯 UPDATE，天然幂等）；
+  // 对齐本身已在做（`ResetAdmin.java:139-146` 是纯 UPDATE，天然幂等）；
   // 这里补的是**结果可观测** —— 三种跳过原因与成败都落 state 文件，`status` 直接读，
   // 不再需要翻起栈日志才知道「上次对齐到底做没做」。
   const devAdminSource = devAdmin.ok ? devAdmin.source : 'unavailable';
-  // D-1753 ①：解析失败时没有 persisted 字段 ⇒ 报 none（不是「不知道」，而是本轮确实没落盘）。
+  // 解析失败时没有 persisted 字段 ⇒ 报 none（不是「不知道」，而是本轮确实没落盘）。
   const devAdminPersisted = devAdmin.ok ? devAdmin.persisted : 'none';
   const devAdminMeta = { source: devAdminSource, persisted: devAdminPersisted };
   let devAdminUpsert;
@@ -1753,7 +1753,7 @@ if (cpNoRebuild.active) console.log(`[dev-stack] WARN ${describeCpNoRebuild(cpNo
           projectRoot,
           pg,
           ready,
-          // task-21: 失败必须带「分类 + launcher 退出码」，否则调用方只有 ready=false 可用，
+          // 失败必须带「分类 + launcher 退出码」，否则调用方只有 ready=false 可用，
           // 真原因（应用拒绝启动 / 编译慢 / 进程自己退了）全被抹平成同一个形状。
           failure,
           resetDb: resetDb ? { ...resetDb, verify: resetDbVerify } : null,
@@ -1795,7 +1795,7 @@ if (cpNoRebuild.active) console.log(`[dev-stack] WARN ${describeCpNoRebuild(cpNo
           `listen=${row.listening} http=${row.httpStatus ?? '-'} ready=${row.ready}`,
       );
     }
-    // task-21：早退 ≠ 超时。launcher 已经死了还说 "not ready within Ns" 会把真原因又藏回超时口径里。
+    // 早退 ≠ 超时。launcher 已经死了还说 "not ready within Ns" 会把真原因又藏回超时口径里。
     const earlyExit = !ready && failure && failure.reason !== 'readiness-timeout';
     console.log(
       `[dev-stack] ${
@@ -1808,11 +1808,11 @@ if (cpNoRebuild.active) console.log(`[dev-stack] WARN ${describeCpNoRebuild(cpNo
     );
   }
   if (!ready) {
-    // task-21：把分类、退出码、具体日志文件一次说清；`status` 之后还能从 pid 记录里复读。
+    // 把分类、退出码、具体日志文件一次说清；`status` 之后还能从 pid 记录里复读。
     const described = describeStartFailure(failure);
     console.error(`[dev-stack] start FAILED (${failure?.reason ?? 'unknown'}): ${described}`);
     if (failure?.reason === 'stale-db') {
-      // task-1385：不要只丢原始堆栈。三选一必须是**可直接执行**的文本（库名/栈号已填）。
+      // 不要只丢原始堆栈。三选一必须是**可直接执行**的文本（库名/栈号已填）。
       let container = '<postgres-container>';
       try {
         container = resolvePostgresContainer();
@@ -1857,7 +1857,7 @@ async function status() {
     rows.push({
       service,
       port: ports[service],
-      // task-30：`pid` 仍是 launcher（旧读者不受影响），listener 单列；alive 两个身份任一在跑即为真。
+      // `pid` 仍是 launcher（旧读者不受影响），listener 单列；alive 两个身份任一在跑即为真。
       pid: launcherPidOf(saved),
       launcherPid: launcherPidOf(saved),
       listenerPid: listenerPidOf(saved),
@@ -1869,12 +1869,12 @@ async function status() {
   }
   const pgListening = await isPortListening(ports.postgres);
   const factsOk = rows.every((row) => row.alive && row.listening) && pgListening;
-  // task-76: 记录里写着、但进程已经不在的服务。status 必须点名到服务/pid，
+  // 记录里写着、但进程已经不在的服务。status 必须点名到服务/pid，
   // 否则「租约在但进程死了」只能读成笼统的 "stack is not fully up"（无法归因）。
   const deadServices = deadRecordedServices({ record, services: SERVICES, isAlive: processAlive });
-  // PLAN-0694 P0: 租约不许「回显即通过」—— 每个字段都拿独立事实核一遍，核不上就写进 mismatch。
+  // 租约不许「回显即通过」—— 每个字段都拿独立事实核一遍，核不上就写进 mismatch。
   let lease = leaseState();
-  // task-586：续租准入用**独立事实**（端口在听 + HTTP 就绪 + PG 在），**不看记录里的 pid** ——
+  // 续租准入用**独立事实**（端口在听 + HTTP 就绪 + PG 在），**不看记录里的 pid** ——
   // 记录里的 pid 正是 incarnation-stale 要报的东西；把两者混在一起，「记录过期」就会把心跳一起冻住，
   // 那是自锁的另一半（旧代码在这里用 factsOk，而 factsOk 由 pid 记录推出 ⇒ 重启后永远续不上）。
   const liveFactsOk = rows.every((row) => row.listening && row.ready) && pgListening;
@@ -1885,11 +1885,11 @@ async function status() {
   const ok = factsOk && lease.checks.allOk;
   const cpBuild = cpBuildFor(projectRoot);
   const uiBuild = uiBuildFor(projectRoot);
-  // G12（task-154）：`buildCommit` 是**注入口径**（下一次 start 会塞给三个子进程的值），
+  // G12：`buildCommit` 是**注入口径**（下一次 start 会塞给三个子进程的值），
   // 与 `cpBuild.runningCommit`（已经跑着的 classes 的戳）并列展示 —— 两者都来自同一次
   // `readBuildInfo`，不同的是「将要注入」与「正在运行」。unknown 时必须带 reason（缺失/解析失败/非法）。
   const buildCommit = resolveBuildCommit({ targetDir: cpBuild.targetDir });
-  // PLAN-0770 INV-3：一条命令回答「当前这套栈的 dev 管理员凭据取自哪一层、上次对齐结果」。
+  // 一条命令回答「当前这套栈的 dev 管理员凭据取自哪一层、上次对齐结果」。
   const devAdmin = devAdminStatus();
   if (args.json) {
     console.log(
@@ -1904,13 +1904,13 @@ async function status() {
           cpBuild,
           uiBuild,
           buildCommit,
-          // PLAN-0770：`{user, source, envFile, stack, database, persistedPath, hasFile, upsert}`。
+          // `{user, source, envFile, stack, database, persistedPath, hasFile, upsert}`。
           // 契约：**不含密码值、不含长度、不含 hash/前后缀**（D4 值零外泄）。
           devAdmin,
           services: rows,
           factsOk,
           deadServices,
-          // task-21: 上一次 start 的死因（分类 + launcher 退出码），没失败过就是 null。
+          // 上一次 start 的死因（分类 + launcher 退出码），没失败过就是 null。
           startFailure: record?.startFailure ?? null,
           verdict: lease.verdict.verdict,
           reasons: lease.verdict.reasons,
@@ -1928,7 +1928,7 @@ async function status() {
       console.log(
         `  ${row.service.padEnd(8)} pid=${String(row.pid ?? '-').padEnd(7)} alive=${row.alive} ` +
           `port=${String(row.port).padEnd(6)} listen=${row.listening} http=${row.httpStatus ?? '-'} ready=${row.ready}`
-          // task-30：listener 与 launcher 不同才显示，避免四行都挂一串等值噪音。
+          // listener 与 launcher 不同才显示，避免四行都挂一串等值噪音。
           + (row.listenerPid && row.listenerPid !== row.pid ? ` listener=${row.listenerPid}` : ''),
       );
     }
@@ -1939,7 +1939,7 @@ async function status() {
     console.log(formatDevAdminStatus(devAdmin));
     printLease(lease);
     if (leaseRenewed) console.log('  (心跳已刷新：本次核对全绿)');
-    // task-76: 「租约还在、记录也还在，但进程已死」要说清楚是哪几个，
+    // 「租约还在、记录也还在，但进程已死」要说清楚是哪几个，
     // 不能和「端口缺」「租约不成立」混成同一句 not fully up。
     if (!factsOk && deadServices.length > 0) {
       console.log(
@@ -1948,11 +1948,11 @@ async function status() {
       );
     } else if (!factsOk && !existsSync(pidFile) && lease.lease !== null) {
       console.log(
-        `[dev-stack] lease exists but there is no pid record (${pidFile}): task-76 之前的认领只写了租约；`
+        `[dev-stack] lease exists but there is no pid record (${pidFile}): 早先的认领只写了租约；`
           + '重跑一次 `dev-stack acquire --stack N` 即补齐',
       );
     }
-    // task-21: 上一次 start 为什么没起来（**分类 + launcher 退出码**）。没有这一行，读的人只能从
+    // 上一次 start 为什么没起来（**分类 + launcher 退出码**）。没有这一行，读的人只能从
     // 「端口没起」倒推，而这正是 600s 空等掩盖真相的同一类病。
     if (!ok && record?.startFailure) {
       console.log(
@@ -1969,7 +1969,7 @@ async function status() {
 /* ------------------------------------------------------- status --all (R4) */
 
 /**
- * PLAN-0656 R4: dual-stack observability. Read-only overview of every registered
+ * Dual-stack observability. Read-only overview of every registered
  * stack that has a pid file OR any listening port (idle slots are skipped), with
  * per-service port/health, the PG database/compose project, and the cargo target
  * each stack builds into (per-stack for non-default stacks, shared default for
@@ -1978,14 +1978,14 @@ async function status() {
  */
 async function statusAll() {
   const stacks = [];
-  /* task-1343：同一份分级判定（`stackActivityFacts` 纯函数），数据源与 `gc --stacks` 完全一致
+  /* 同一份分级判定（`stackActivityFacts` 纯函数），数据源与 `gc --stacks` 完全一致
    * —— 一次 `docker ps` + 一次 `docker inspect`，不逐栈重复探测。 */
   const allDocker = listPgContainers();
   const allActivity = allDocker.ok
     ? containerActivity(allDocker.containers.map((entry) => entry.name))
     : { ok: false, error: allDocker.error, byName: {} };
   const idleNow = Date.now();
-  // One CP build per checkout in the current layout (BL-253: stacks share the classes dir), so
+  // One CP build per checkout in the current layout (stacks share the classes dir), so
   // the overview prints it once and every live stack repeats it in its own row.
   const cpBuild = cpBuildFor(projectRoot);
   for (const stackId of STACK_IDS) {
@@ -2008,7 +2008,7 @@ async function statusAll() {
       services.push({
         service,
         port: p[service],
-        // task-30：与 `status` 同口径 —— pid=launcher，listener 单列，alive 两个身份任一在跑即为真。
+        // 与 `status` 同口径 —— pid=launcher，listener 单列，alive 两个身份任一在跑即为真。
         pid: launcherPidOf(saved),
         listenerPid: listenerPidOf(saved),
         alive: recordAlive(saved, processAlive),
@@ -2031,7 +2031,7 @@ async function statusAll() {
     const stackCpBuild = cpBuildFor(projectRoot, d.stackId);
     const stackUiBuild = uiBuildFor(projectRoot, d.stackId);
     const stackCommit = resolveBuildCommit({ targetDir: stackCpBuild.targetDir });
-    // PLAN-0694 P0: 同一套核对链路，逐栈判定；`ok` 不再只看「端口在听」。
+    // 同一套核对链路，逐栈判定；`ok` 不再只看「端口在听」。
     const lease = leaseState({ d, p, cpVersion: stackCpBuild.runningCommit ?? null });
     const factsOk = services.every((row) => row.listening) && pgListening;
     /* 分级四字段：与 `gc --stacks` 同一个纯函数 + 同一批数据源（租约心跳 / 目录 mtime /
@@ -2072,7 +2072,7 @@ async function statusAll() {
       stackId: d.stackId,
       pidFile: stackPidFile,
       pidFileExists: existsSync(stackPidFile),
-      // task-1343 四字段（契约：monitor 与 W3 直接读，不要改名）
+      // 四字段（契约：monitor 与 W3 直接读，不要改名）
       lastActivityAt: activity.lastActivityAt,
       idleMinutes: activity.idleMinutes,
       hasRunningProcess: activity.hasRunningProcess,
@@ -2130,7 +2130,7 @@ async function statusAll() {
 /* ----------------------------------------------------------------- stop */
 
 async function stop() {
-  // task-75：**kill 之前**先声明「本实例正在停这个栈」（phase=stopping）。
+  // **kill 之前**先声明「本实例正在停这个栈」（phase=stopping）。
   // 停栈时端口是 4→0 递减的，10 分钟层若恰好在中间采样，看到的就是「有租约、端口 2/4」——
   // 这正是「服务启动后死了」的形状。相位让「这叫停栈、不叫故障」有据可依；
   // 停栈失败留下的 stopping 租约随心跳过期自动失效（见 isTransitionLease），不会变成长期免报牌。
@@ -2150,7 +2150,7 @@ async function stop() {
         console.log(`[dev-stack] ${service} pid ${recorded ?? recordedListener} not running`);
         continue;
       }
-      // task-30：先解析身份（记录里的 launcher，或从端口监听者往上找 wrapper）。旧记录只写 listener，
+      // 先解析身份（记录里的 launcher，或从端口监听者往上找 wrapper）。旧记录只写 listener，
       // 以前会走 "does not look like our wrapper; skipping kill" 而跳过 —— 现在能收掉整棵树。
       const own = resolveOwnLauncher(service, saved);
       const targetPid = own?.launcher ?? recorded ?? recordedListener;
@@ -2175,7 +2175,7 @@ async function stop() {
     }
   }
 
-  // PLAN-0656 R3: after the recorded trees are down, sweep listeners that the pid file
+  // After the recorded trees are down, sweep listeners that the pid file
   // never knew (crashed stop / restart leftovers). Runs even when no pid file exists —
   // that is exactly the orphan scenario that blocked the next start.
   sweepOrphanProcesses({ derived, reason: 'stop' });
@@ -2190,7 +2190,7 @@ async function stop() {
   }
   if (existsSync(pidFile)) rmSync(pidFile, { force: true });
 
-  // PLAN-0694 P0: 正常停栈释放租约；端口没让出来 = 释放失败 ⇒ **保留租约并打标**
+  // 正常停栈释放租约；端口没让出来 = 释放失败 ⇒ **保留租约并打标**
   // （`releaseFailed` 会被 status 核成 mismatch），绝不静默删 —— 残留 + 无租约正是 ghost 的温床。
   let leaseOutcome = { released: false, releaseFailed: false };
   if (remaining.length > 0) {
@@ -2234,7 +2234,7 @@ async function stop() {
 /* --------------------------------------------------- acquire / release / gc */
 
 /**
- * PLAN-0694 P0: 认领一套**已经在跑**的栈（升级前起的栈、或 start 没写租约的旧栈）。
+ * 认领一套**已经在跑**的栈（升级前起的栈、或 start 没写租约的旧栈）。
  *
  * 只从当前事实写租约：画像匹配的监听者、pid 记录、CP 构建戳。没有匹配的监听者就没有可认领的
  * 东西 —— 此时写租约会凭空造一份「意图」，那正是 ghost 误判的来源，所以直接拒绝（exit 2）。
@@ -2249,7 +2249,7 @@ async function acquire() {
     process.exitCode = 2;
     return;
   }
-  // task-76: 认领=两份状态一起落盘。只写租约 ⇒ status 的 alive/factsOk 恒 false
+  // 认领=两份状态一起落盘。只写租约 ⇒ status 的 alive/factsOk 恒 false
   // （它只读 pidFile），认领完仍报 "stack is not fully up" —— 全绿却 exit 1 的假红。
   // 记录结构与 start() 写出的完全一致（buildAdoptedRecord，勿发明第二种格式）。
   const previous = readJson(pidFile);
@@ -2262,7 +2262,7 @@ async function acquire() {
     previous,
     isAlive: processAlive,
   });
-  // task-30：buildAdoptedRecord 写的是 **listener** pid（认领时唯一能确认的事实），
+  // buildAdoptedRecord 写的是 **listener** pid（认领时唯一能确认的事实），
   // 这正是「acquire 之后 start 认不出自己人」的来源。这里按端口监听者反查 launcher 补回双身份，
   // 让下一次 `start` 走快路径复用；查不到 launcher 就保留 listener 作 pid（旧行为，不猜）。
   for (const service of SERVICES) {
@@ -2315,7 +2315,7 @@ async function acquire() {
   if (!state.checks.allOk) process.exitCode = 1;
 }
 
-/** PLAN-0694 P0: 只删租约文件，绝不碰进程（停栈是 `stop` 的事，两者不混）。 */
+/** 只删租约文件，绝不碰进程（停栈是 `stop` 的事，两者不混）。 */
 async function release() {
   const path = leasePath(projectRoot, derived.stackId);
   if (!existsSync(path)) {
@@ -2333,7 +2333,7 @@ async function release() {
 }
 
 /**
- * PLAN-0694 P0: **只读**回收扫描。判定口径 = 租约 + 交叉校验双基础：
+ * **只读**回收扫描。判定口径 = 租约 + 交叉校验双基础：
  *   - `orphan`（租约在但记录进程全死、端口还占着）/ `ghost`（无可用租约、端口还占着）→ 候选；
  *   - `stale`（租约自相矛盾）只报告，不算可回收；
  *   - 没有 own 监听也没有租约/pid 记录的栈直接跳过。
@@ -2511,7 +2511,7 @@ export function isReservedName(name) {
 }
 
 /**
- * 纯函数：容器「正在被某个测试/构建进程使用」的判据（task-1343 误伤复盘）。
+ * 纯函数：容器「正在被某个测试/构建进程使用」的判据（误伤复盘）。
  *
  * 为什么必须有这一条：栈级 lastActivity 分不清「没人管的历史残留」与「某个 cargo test
  * 刚起、正在用的沙箱」——两者同 image、同 stack 标签、同 TempDir bind 形态。2026-11-27
@@ -2959,7 +2959,7 @@ function selftest() {
   check('in-use-pid-unknown', isInUseByAncestor({ pid: null, table }).inUse, true);
   check('in-use-empty-table', isInUseByAncestor({ pid: 100, table: new Map() }).inUse, true);
   check('in-use-pid-not-in-table', isInUseByAncestor({ pid: 999, table }).inUse, true);
-  /* task-1361：静态保护名单 + fail-closed（env 无关，只测纯逻辑） */
+  /* 静态保护名单 + fail-closed（env 无关，只测纯逻辑） */
   check('protected-none-empty', effectiveProtectedStacks({ protectNone: true }).size, 0);
   check('protected-append', effectiveProtectedStacks({ protectNames: ['stack-9'] }).has('stack-9'), true);
   check('protected-failclosed-empty', isProtectedStack('', new Set()), true);
@@ -3026,7 +3026,7 @@ function gcOrphans() {
  */
 function collectJanitorFacts({ withContainers = true } = {}) {
   const now = Date.now();
-  /* task-1103 的教训：`processAlive(pid)` 只说明「这个号有人用」，说明不了「还是这套栈的人」——
+  /* 教训：`processAlive(pid)` 只说明「这个号有人用」，说明不了「还是这套栈的人」——
    * 实测 stack-7 的旧 launcher pid 已被 wslhost/tinypool 复用。所以「活」= 号还在 **且** 命令行
    * 仍是我们自己的 wrapper（`isOurWrapper`）；监听侧另由 ownPorts 兜底。 */
   const isStackPidAlive = (pid) => processAlive(pid) && isOurWrapper(pid);
@@ -3274,7 +3274,7 @@ function warnStaleBeforeStart() {
 /* ----------------------------------------------------------------- main */
 
 try {
-  // task-234 A：注入失败时只提示正确启动方式（不改语义）。B 已尝试 User 级兜底，走到这里仍为空 ⇒ 真没有可用的根。
+  // A：注入失败时只提示正确启动方式（不改语义）。B 已尝试 User 级兜底，走到这里仍为空 ⇒ 真没有可用的根。
   if (!process.env[CARGO_TARGET_ROOT_ENV]) {
     console.warn(
       `[dev-stack] WARN: ${CARGO_TARGET_ROOT_ENV} 未注入（当前 shell 不继承 User 级 env，且 User 级也未配置）；` +

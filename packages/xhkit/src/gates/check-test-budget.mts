@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * task-2109: test duration budget gate.
+ * test duration budget gate.
  *
  * Reads existing test result artifacts (never re-runs tests) and enforces:
  *   - single test > 30 s  -> WARN

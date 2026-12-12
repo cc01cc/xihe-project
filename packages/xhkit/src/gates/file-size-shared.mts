@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 /**
- * 跨模块文件长度 ratchet 引擎（task-1043）。
+ * 跨模块文件长度 ratchet 引擎。
  *
  * 为什么自研：oxlint 1.83.0 不实现长度规则，ruff 也没有文件长度规则；UI 侧
- * task-1030 已用 `check-file-size.mjs` 证明「行数 + 字节双阈值 + 基线只许变小」
+ * 已有的 `check-file-size.mjs` 证明「行数 + 字节双阈值 + 基线只许变小」
  * 这套 ratchet 能用。本文件把它参数化，供 UI / Agent 共用，避免复制第四份脚本。
  * CP 与 Runtime 仍用各自生态的原生机制（Checkstyle FileLength / clippy
  * too_many_lines），见 `length-gates.config.json` 与 `check-length-gates.mjs`。
@@ -29,7 +29,7 @@
  *   node packages/xhkit/src/gates/file-size-shared.mts --config <cfg> --profile <name> --write-baseline --all --reason <文本> [--prune]
  *   node packages/xhkit/src/gates/file-size-shared.mts --config <cfg> --profile <name> --root <dir> [--baseline <path>]
  *
- * `--write-baseline` 的写盘口径（task-1068：把「只吸收裁决过的条目」从自觉变成机器判据）：
+ * `--write-baseline` 的写盘口径（把「只吸收裁决过的条目」从自觉变成机器判据）：
  *   * `--only <path>`（可重复，也接受逗号分隔）：只有被点名的条目能写成新值，其余条目与
  *     `$exempt` 逐字节不变。点名不存在（既不在基线也没扫到）的条目 ⇒ `E_ONLY_UNKNOWN` exit 1。
  *   * 既不给 `--only` 也不给 `--all` ⇒ **拒绝**并 exit 1（旧行为是把该树所有增长一次吸收，属假绿通道）。
@@ -330,9 +330,9 @@ function absorbActionOf(before, after) {
 /**
  * 选择性吸收的**判定**（纯函数，不写盘）：产出「下一步基线 + 逐条清单 + 拒绝原因」。
  *
- * 为什么需要它（task-1068）：`buildBaseline()` 只做「把扫描树里 warn 以上的当前值全部写成
+ * 为什么需要它：`buildBaseline()` 只做「把扫描树里 warn 以上的当前值全部写成
  * 新允许值」，没有任何逐路径选择能力。于是「只吸收裁决过的条目」只能靠构造裁决树间接做到，
- * 而那条通道依赖执行体自觉（task-1054 在 blockers 里点名的缺口）。本函数把它变成机器判据：
+ * 而那条通道依赖执行体自觉（blockers 里点名的缺口）。本函数把它变成机器判据：
  *   * `only` 非空 ⇒ 只有被点名的条目参与改写；其余条目与 `$exempt` **逐字节保持 previous 原样**
  *     （未点名的键直接从 previous 复制，因此「其余条目不变」是构造性事实，不是事后比对结论）；
  *   * `only` 为空（`--all`）⇒ 整批重写，产物**逐字节沿用** `buildBaseline()`（旧语义不变），
@@ -728,8 +728,8 @@ export function runFileSizeGate(argv, defaults = {}) {
     const perRootScans = roots.map((root) => scanRoot(root, config));
     const files = mergeScans(perRootScans);
 
-    // 扫描集规模自报（task-1109）：`0` 个文件与「全绿」在读数上不可区分，
-    // 是 task-1072/1080 修过的同一形态。`0` 一律红，`--write-baseline` 同样红
+    // 扫描集规模自报：`0` 个文件与「全绿」在读数上不可区分，
+    // 是修过的同一形态。`0` 一律红，`--write-baseline` 同样红
     // （否则能拿空树把基线整批吸收成空）。按根判定而不是只看合并后的总数，
     // 避免「多根合起来非空、但每根都空」被掩盖。
     const emptyRoots = roots.filter((_, i) => perRootScans[i].length === 0);
@@ -752,14 +752,14 @@ export function runFileSizeGate(argv, defaults = {}) {
         }
         if (onlyPaths.length === 0 && !allMode) {
             console.error(
-                "FAIL E_WRITE_SCOPE_REQUIRED 拒绝全量重写基线（task-1068）：" +
+                "FAIL E_WRITE_SCOPE_REQUIRED 拒绝全量重写基线：" +
                     "`--write-baseline` 必须显式选择范围。",
             );
             console.error("  * 逐条吸收裁决过的条目 ⇒ --only <相对路径>[,<相对路径>…]（可重复给）");
             console.error('  * 确需整批重写         ⇒ --all --reason "<为什么整批都该被接受>"');
             console.error(
                 "  原因：不加范围时旧行为会把扫描树里所有增长一次吸收，门对这类增长从此失明" +
-                    "（task-1054 的反证是一次 CHANGED_COUNT=6）。",
+                    "（反证是一次 CHANGED_COUNT=6）。",
             );
             return 1;
         }
@@ -850,7 +850,7 @@ export function runFileSizeGate(argv, defaults = {}) {
             $comment:
                 config.baselineComment ??
                 defaults.baselineComment ??
-                "文件长度 ratchet 基线（task-1043）：行数 + 字节双阈值，存量只许变小。只能由共享门 --write-baseline 生成/收缩，勿手改。",
+                "文件长度 ratchet 基线：行数 + 字节双阈值，存量只许变小。只能由共享门 --write-baseline 生成/收缩，勿手改。",
             total: Object.keys(built.files).length,
             files: built.files,
             $exempt: built.exemptions,
@@ -913,7 +913,7 @@ export function runFileSizeGate(argv, defaults = {}) {
 
     const baseline = inlineBaseline ?? readJson(baselinePath);
     // 只读判定却带了吸收相关的 flag ⇒ 这些 flag 不会生效，必须点名而不是静默忽略
-    // （否则「我以为吸收了」会变成一张绿门背后的假账，与 task-1035/1055/1059 同一教训）。
+    // （否则「我以为吸收了」会变成一张绿门背后的假账，是同一教训）。
     if (onlyPaths.length > 0 || allMode || reason !== null || prune || allowOverError) {
         console.error(
             "FAIL E_FLAGS_IGNORED：--only / --all / --reason / --prune 只在 --write-baseline 下生效，" +

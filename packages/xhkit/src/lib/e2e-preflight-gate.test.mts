@@ -334,7 +334,7 @@ test('T15 artifact-truth 是"核不了"而不是"可自愈"：任何 jar 模式/
   assert.deepEqual(mixed.refusals, ['artifact-truth']);
 });
 
-// D-763② / PLAN-0682 M2 回归：ed1f3dab 让 e2e-host 把门的**输出**值 `reuse` 回灌成了**输入**。
+// 回归：ed1f3dab 让 e2e-host 把门的**输出**值 `reuse` 回灌成了**输入**。
 // external-server 模式下 `cpBootPlan` 恒为 null ⇒ 每个 reuse 跑都同步抛 TypeError，测量窗
 // Route A 开窗第一步就死（`--persistent` boot 因 `cpBootPlan` 非空而幸免）。修复前本用例必死
 // （组合函数不存在/组合里带 'reuse'），修复后必须全绿。

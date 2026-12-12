@@ -1,7 +1,7 @@
 /**
- * PLAN-0632 M2-1: ordered service supervisor with a readiness gate per step.
+ * Ordered service supervisor with a readiness gate per step.
  *
- * Why this exists (measured 2026-11-02, PLAN-0632 T1): the Agent's startup is an atomic
+ * Why this exists (measured 2026-11-02): the Agent's startup is an atomic
  * path that fetches 8 config domains and fails closed on `llm-provider`. With the Control
  * Plane reachable that sync costs **0.025 s**; with the CP absent the retry ladder takes
  * **58.46 s** before the Agent degrades. A launcher that starts the Agent in parallel with
@@ -30,17 +30,17 @@
  */
 export const DEFAULT_TIMEOUTS = Object.freeze({
   // TCP accept only. The bundled PostgreSQL payload is the zonky server-only runtime and has
-  // no psql/pg_dump/pg_isready/pg_config (PLAN-0632 D32-15), so there is nothing to ask. The
+  // no psql/pg_dump/pg_isready/pg_config, so there is nothing to ask. The
   // real gate is the CP phase: the CP runs Flyway on boot and cannot start without PG.
   // `postgres --single` is NOT a readiness signal either — it exits 0 even on SQL errors (D32-13).
   pgMs: 45_000,
   // CP cold start: it runs Flyway migrations after boot. Packaged native image reaches
-  // /actuator/health UP in ~3 s (PLAN-0632 T0 smoke), dev `mvn spring-boot:run` needs
+  // /actuator/health UP in ~3 s (smoke), dev `mvn spring-boot:run` needs
   // ~60-120 s, and a first run against a fresh database migrates from scratch — so the
   // budget covers the slow end rather than failing a legitimate first start.
   cpMs: 240_000,
   // Agent: with the CP gate in place this is mostly the packaging cost itself — onedir cold
-  // start p50 4.00 s (PLAN-0632 T1). The budget is deliberately much larger than that so a
+  // start p50 4.00 s. The budget is deliberately much larger than that so a
   // slow disk cannot turn a healthy start into a failure; it must NOT be relied on to paper
   // over a missing CP (that is the CP phase's job, and it is 58.46 s of retry ladder).
   agentMs: 90_000,

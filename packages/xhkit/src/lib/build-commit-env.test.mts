@@ -87,7 +87,7 @@ test('⑤targetDir 缺失或 read 抛错 ⇒ unknown，且 buildCommitEnv 恒有
     assert.deepEqual(buildCommitEnv(null), { [BUILD_COMMIT_ENV]: '' });
 });
 
-// task-61：注入值必须回答「**这次要跑的**构建是哪个」，而不是「上一次那个目录里躺着的是哪个」。
+// 注入值必须回答「**这次要跑的**构建是哪个」，而不是「上一次那个目录里躺着的是哪个」。
 const STALE_SHA = 'be2cd4e97554ed9a3d5f5554485574ca81904c89';
 
 test('⑥verdict=fresh ⇒ 注入指针里的 sha（fresh ⇒ 不会重建 ⇒ 必等于将要运行的构建）', () => {
@@ -99,7 +99,7 @@ test('⑥verdict=fresh ⇒ 注入指针里的 sha（fresh ⇒ 不会重建 ⇒ �
     });
 });
 
-test('⑦verdict≠fresh ⇒ 注入空串且**绝不**读旧 targetDir 的 sha（task-61 核心回归）', () => {
+test('⑦verdict≠fresh ⇒ 注入空串且**绝不**读旧 targetDir 的 sha（核心回归）', () => {
     // 旧 targetDir 里**确实躺着**一个合法 sha —— 正是真实事故形态（指针指向上一构建）。
     withTargetDir('commit=' + STALE_SHA + '\nbuiltAt=2026-11-11T13:13:00Z\ndirty=false\n', (targetDir) => {
         for (const verdict of ['stale', 'dirty', 'missing', 'unverified']) {
@@ -133,7 +133,7 @@ test('⑧fresh 才允许调用 read：verdict≠fresh 时 resolve 一次都不�
 });
 
 /**
- * task-283 判据③：**同一个问题只有一个实现**。
+ * 判据③：**同一个问题只有一个实现**。
  *
  * 这两条守的是「路径 B 不许重新长出自己的一套解析」：`cpBuildForStack` 必须把
  * 「找构建目录 → 读戳 → 判新鲜度」整段委托给 `resolveBuildTargetForStack` + `cpBuildStatus`，
@@ -184,7 +184,7 @@ test('⑨cpBuildForStack 委托同一个解析链：targetDir/verdict 与分步�
 });
 
 /**
- * task-283 判据②（负例保护）：**修根不许修成「两条路径一起报错值」**。
+ * 判据②（负例保护）：**修根不许修成「两条路径一起报错值」**。
  *
  * 非 fresh 时 `cpBuildForStack` + `buildCommitForBoot` 的组合必须仍然给空串 —— 空串是
  * 「不敢报」，不是「没有答案」。若哪天有人为了「让 commit 总能显示」而在这里退回猜测 sha，

@@ -5,7 +5,7 @@
  *
  * WHY
  *   On 2026-11-13 two cards computed the same Flyway number minutes apart. The announcement
- *   (plans/PLAN-0773-.../tasks.md:19) had ALREADY written that exact failure down: "parallel
+ *   (a prior plan's tasks.md:19) had ALREADY written that exact failure down: "parallel
  *   lanes may both compute V162 => Flyway duplicate version, the whole stack refuses to start".
  *   It did not help, because reading an announcement is voluntary and the only reader went
  *   back to it afterwards. What actually stopped the collision was a mechanism ("a gap is not
@@ -26,11 +26,11 @@
  *                 => E_MIGRATION_NOT_REGISTERED (only NEW numbers; the historical rows are not
  *                 required to be rewritten).
  *
- * SCOPE OF CHECK 3 IS A KNAPSACK, NOT A DESIGN (Lead ruling 2026-11-13, task-164)
+ * SCOPE OF CHECK 3 IS A KNAPSACK, NOT A DESIGN (Lead ruling 2026-11-13)
  *   "Anywhere in the document" depends on the registry CURRENTLY splitting "already used" across
  *   three sections (2 = V1-V147, 2.1 = V135+, 2.2 = V148-V159). Narrowing it to section 2.1 would
  *   report ~150 false positives on a clean tree, i.e. the gate would be born red and therefore
- *   get bypassed (D-1074: a gate nobody can keep green is no gate).
+ *   get bypassed (a gate nobody can keep green is no gate).
  *   ==> If the registry is ever reorganised into ONE table of used numbers, NARROW THIS BACK to
  *   that table. The criterion ("a new number must be registered") has not changed and must not;
  *   only the range where it is read is provisional, and this comment is the only place that says
@@ -57,7 +57,7 @@
  *   node packages/xhkit/src/gates/check-migration-numbers.mts --selftest     # 5 fixtures, each must fire
  *   node packages/xhkit/src/gates/check-migration-numbers.mts --dir <migration dir> --registry <registry.md>
  *
- * WIRING: not wired into mise/validate on purpose (task-164 = "prove the judgement fires before
+ * WIRING: not wired into mise/validate on purpose ("prove the judgement fires before
  * hanging it on the pipeline"). Wiring is a separate card.
  */
 
@@ -83,11 +83,11 @@ export const DEFAULT_MIGRATION_DIR = join(
 export const DEFAULT_REGISTRY = resolve(DEFAULT_REPO_ROOT, '../internal/A03-xihe/docs/migration-numbers.md');
 
 /**
- * 跨仓登记册定位（task-168 接线时补）。判据顺序：`--registry` > 本仓兄弟目录 > **主检出**（worktree 场景）。
+ * 跨仓登记册定位。判据顺序：`--registry` > 本仓兄弟目录 > **主检出**（worktree 场景）。
  *
  * 为什么需要第三步：lane 在 `.worktrees/<slot>` 里跑，`<repoRoot>/../internal/…` 落在
  * `.worktrees/internal/…` ⇒ 每一步都 exit 2。**exit 2 本身是对的**（判不了不是绿），但门在 lane 里
- * 永远绿不了 ⇒ 训练出「这条红是正常的」⇒ 必然被绕过（D-1074：开不了的门等于没有门）。
+ * 永远绿不了 ⇒ 训练出「这条红是正常的」⇒ 必然被绕过（开不了的门等于没有门）。
  * 第三步不猜路径：`git rev-parse --git-common-dir` 给出**主检出**的 `.git`，其父目录就是主检出根，
  * 登记册在主检出根的同级 `internal/` 下。找不到 ⇒ **保留 exit 2**，并把两条修法打印出来（不静默回落）。
  *
@@ -287,7 +287,7 @@ function main(argv) {
     const index = argv.indexOf(flag);
     return index >= 0 ? argv[index + 1] : undefined;
   };
-  // task-168：登记册定位（跨仓/前置）在 load() 之前定，缺登记册时的提示也在这里拼。
+  // 登记册定位（跨仓/前置）在 load() 之前定，缺登记册时的提示也在这里拼。
   const explicitRegistry = argOf('--registry');
   const repoRoot = argOf('--repo-root') ?? DEFAULT_REPO_ROOT;
   const picked = pickRegistry({
@@ -497,7 +497,7 @@ function selftest() {
       rmSync(root, { recursive: true, force: true });
     }
   }
-  /* task-168：登记册定位的判据也要自测 —— 否则「跨仓能找到」只是本次实测的结论，
+  /* 登记册定位的判据也要自测 —— 否则「跨仓能找到」只是本次实测的结论，
    * 下一个人改路径时不会有人发现它退化了。全部用注入的 exists，不碰真盘。 */
   const pickCases = [
     {

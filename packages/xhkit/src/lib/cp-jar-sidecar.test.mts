@@ -1,9 +1,9 @@
 /**
- * BL-477 / task-90: unit tests for the CP jar sidecar (fingerprint writer + reader priority).
+ * Unit tests for the CP jar sidecar (fingerprint writer + reader priority).
  *
  * The three axes the card requires are all here:
  * - manifest present but `jarSha256` mismatch ⇒ `stale` **and** mapped to the non-deferrable scope
- * - manifest missing ⇒ the task-84 content path is used unchanged (the fallback is called exactly
+ * - manifest missing ⇒ the content path is used unchanged (the fallback is called exactly
  *   once and its result is passed through untouched)
  * - neither usable ⇒ `unverifiable` (fail-closed)
  */
@@ -146,7 +146,7 @@ test('T4: source tree hash covers the raw ls-tree bytes and counts entries', () 
 });
 
 test('T5: buildSidecar records identity + provenance, and builtAt is the writer clock (never the jar mtime)', () => {
-  // task-703 rewrote the second half of this test. It used to assert `builtAt === max(now, jar mtime)`
+  // These two halves were rewritten together: the old assertion fixed `builtAt === max(now, jar mtime)`
   // with the jar mtime in 2030, i.e. it **codified the laundering**: a future mtime became a legitimate
   // build time and the only trace was a WARN. `builtAt` is now the writer's own clock; a mtime ahead of
   // it is reported as skew, and beyond the tolerance it is refused outright (T25).
@@ -456,9 +456,9 @@ test('T19: the manifest carries no absolute paths or host names (evidence is por
 
 test('T21: producer inventory — every producer stamps through ONE write point, and the gate reads it', () => {
   // Acceptance ①, made machine-checkable: the set of files that call `writeSidecarForJar` must be
-  // exactly {the module that defines it, task-180's shared stamp}. The jar's two marks (in-jar
+  // exactly {the module that defines it, the shared stamp}. The jar's two marks (in-jar
   // build-info + sidecar) are only ever written there, so a producer cannot stamp one without the
-  // other — before task-180 each caller duplicated the sequence and the copy in the preflight
+  // other — each caller used to duplicate the sequence, and the copy in the preflight
   // self-heal refreshed the stamp only, which left a new jar next to an old fingerprint.
   const files = readdirSync(SRC_ROOT, { recursive: true, encoding: 'utf8' })
     .filter((rel) => rel.endsWith('.mts') && !rel.endsWith('.test.mts'))
@@ -475,7 +475,7 @@ test('T21: producer inventory — every producer stamps through ONE write point,
     'packages/xhkit/src/lib/cp-jar-sidecar.mts',
   ]);
 
-  // …and the producers reach it only through that stamp (the regression task-180 fixed).
+  // …and the producers reach it only through that stamp (the regression the shared stamp fixed).
   const producers = {
     'e2e-host.mts': 2, // rebuild branch + preflight self-heal
   };
@@ -486,11 +486,11 @@ test('T21: producer inventory — every producer stamps through ONE write point,
     assert.doesNotMatch(text, /\bwriteBuildInfo\(/u, `${rel} must not stamp build-info by hand`);
   }
 
-  // …and the preflight must actually consume it, before the task-84 content path.
+  // …and the preflight must actually consume it, before the content path.
   const preflight = readFileSync(join(SRC_ROOT, 'e2e-preflight.mts'), 'utf8');
   assert.match(preflight, /import \{ evaluateSidecar, resolveArtifactTruth \} from '\.\/lib\/cp-jar-sidecar\.mts'/u);
   assert.match(preflight, /runFallback: \(\) => \{/u, 'the content-evidence path must remain the fallback');
-  // task-42: the reader is called with the **shared sample**, so the gate judges the bytes the boot plan
+  // The reader is called with the **shared sample**, so the gate judges the bytes the boot plan
   // already sampled instead of opening a second read (that gap was the self-heal branch's only trigger).
   const sidecarCall = preflight.indexOf('evaluateSidecar({ jarPath: cpJar.path, projectDir, sample: sharedSample })');
   const fallbackCall = preflight.indexOf('decideArtifactFreshness({');
@@ -537,9 +537,9 @@ test('T23: the write-lag window is a parameter — default accepts a producer ta
 });
 
 test('T24: every mode that skips the artifact section says so out loud (a silent skip is the defect)', () => {
-  // Ruling 2026-11-08: the three skip modes keep skipping (the frozen task-84 section layout is not
+  // Ruling 2026-11-08: the three skip modes keep skipping (the frozen artifact-section layout is not
   // restructured), but they must announce the consequence in the run header — a green run whose
-  // artifact section never executed is exactly the failure class BL-477 exists to stop.
+  // artifact section never executed is exactly the failure class this gate exists to stop.
   const preflight = readFileSync(join(import.meta.dirname, '..', 'e2e-preflight.mts'), 'utf8');
   assert.match(preflight, /CP artifact section SKIPPED — \$\{cause\}/u, 'the skip must be a WARN naming the cause');
   assert.match(preflight, /identity is NOT verified, and nothing later re-checks it/u, 'and it must state that nobody re-checks');
@@ -549,13 +549,13 @@ test('T24: every mode that skips the artifact section says so out loud (a silent
   assert.doesNotMatch(preflight, /CP artifact freshness skipped \(--ignore-build\)/u, 'the old INFO line stated the skip but not the consequence');
 });
 
-// ── task-703: the write-lag guard was one-directional ──────────────────────────────────────────
+// ── the write-lag guard was one-directional ──────────────────────────────────────────
 // A jar mtime in the future made `writeLagMs` negative, so it could never exceed the limit; combined
 // with `Math.max(now, mtime)` that turned "the producer touched the artifact forward" into a *clean*
-// manifest for bytes that were never rebuilt. Measured in task-42 Run A (jar sha unchanged, 11 CP
+// manifest for bytes that were never rebuilt. Measured in one run (jar sha unchanged, 11 CP
 // files behind HEAD). These cases are the regression net for both directions and for the content check.
 
-test('task-703 ①: a jar whose mtime is in the future is refused outright (the guard now runs both ways)', () => {
+test('①: a jar whose mtime is in the future is refused outright (the guard now runs both ways)', () => {
   const dir = tempDir('xihe-sidecar-future-');
   const jarPath = writeJar(dir);
   const future = Date.now() + 5 * 60_000; // the exact shape of the Run A forgery: +5 min
@@ -569,7 +569,7 @@ test('task-703 ①: a jar whose mtime is in the future is refused outright (the 
   assert.deepEqual(readdirSync(dir), ['control-plane-0.1.0.jar']);
 });
 
-test('task-703 ①b: the refusal is about the mtime, not the clock — a normal producer still passes', () => {
+test('①b: the refusal is about the mtime, not the clock — a normal producer still passes', () => {
   const dir = tempDir('xihe-sidecar-normal-');
   const jarPath = writeJar(dir); // mtime ≈ now, written by this test itself
   const built = writeSidecarForJar({ projectDir: 'C:/proj', jarPath, run: fakeGit().run });
@@ -577,7 +577,7 @@ test('task-703 ①b: the refusal is about the mtime, not the clock — a normal 
   assert.ok(built.clockSkewMs <= DEFAULT_MAX_FUTURE_MTIME_MS, `a just-written jar must sit inside the tolerance (skew ${built.clockSkewMs}ms)`);
 });
 
-test('task-703 ②: a future mtime inside the tolerance passes, and builtAt does NOT adopt it', () => {
+test('②: a future mtime inside the tolerance passes, and builtAt does NOT adopt it', () => {
   const dir = tempDir('xihe-sidecar-skew-');
   const jarPath = writeJar(dir);
   const nowMs = Date.now();
@@ -589,7 +589,7 @@ test('task-703 ②: a future mtime inside the tolerance passes, and builtAt does
   assert.equal(built.clockSkewMs, 1_000, 'the skew is reported instead of silently reordered');
 });
 
-test('task-703 ③: verifyJarRepackaged — unchanged bytes after a build is a refusal, changed bytes are proof', () => {
+test('③: verifyJarRepackaged — unchanged bytes after a build is a refusal, changed bytes are proof', () => {
   const dir = tempDir('xihe-jar-repackage-');
   const jarPath = writeJar(dir);
   const before = sha256File(jarPath);
@@ -622,12 +622,12 @@ test('task-703 ③: verifyJarRepackaged — unchanged bytes after a build is a r
   assert.match(unhashable.reason, /cannot hash/u);
 });
 
-test('task-703 ③b: both e2e-host jar producers call the ONE content guard, before any mark is written', () => {
-  // Requirement: the two producers must not grow two copies of this judgement (task-90 drifted that way).
+test('③b: both e2e-host jar producers call the ONE content guard, before any mark is written', () => {
+  // Requirement: the two producers must not grow two copies of this judgement (they drifted once already).
   const host = readFileSync(join(import.meta.dirname, '..', 'e2e-host.mts'), 'utf8');
   assert.match(host, /import \{[^}]*verifyJarRepackaged[^}]*\} from '\.\/lib\/cp-jar-sidecar\.mts'/u, 'the guard comes from the lib, not a second local implementation');
   // The wrapper's own definition has the same opening, so count call sites, not textual matches:
-  // exactly two producers must go through it (a third copy is how task-90 drifted).
+  // exactly two producers must go through it (a third copy is how the drift started).
   const calls = host.match(/(?<!function )assertJarRepackaged\(\{/gu) ?? [];
   assert.equal(calls.length, 2, 'exactly two producers: the rebuild branch and the preflight self-heal');
   const wrapperSites = host.match(/function assertJarRepackaged\(/gu) ?? [];
@@ -653,7 +653,7 @@ test('task-703 ③b: both e2e-host jar producers call the ONE content guard, bef
   assert.match(host, /beforeSha256: snapshot\?\.jarSha256/u, 'the self-heal site reuses the same shared sample');
 });
 
-test('task-703 ③c: the byte requirement is keyed to why the build ran (no new false red for a forced no-op rebuild)', () => {
+test('③c: the byte requirement is keyed to why the build ran (no new false red for a forced no-op rebuild)', () => {
   // The guard must catch Run A (content behind HEAD ⇒ the bytes had to move) without inventing a
   // failure for `--jar-mode=rebuild` on an already-current tree, where mvn legitimately produces the
   // same artifact. That distinction is `requireChange`, and it is driven by the branch's own stale flag.
@@ -674,7 +674,7 @@ test('task-703 ③c: the byte requirement is keyed to why the build ran (no new 
   assert.match(wrapper, /return \{ ok: true, reason: null, skipped: true \}/u, 'and it reports skipped, not verified');
 });
 
-test('task-703 ④: the tightening added no bypass and lowered no existing threshold', () => {
+test('④: the tightening added no bypass and lowered no existing threshold', () => {
   // Requirement 6 — the judgement is stricter, never configurable away.
   assert.equal(DEFAULT_MAX_WRITE_LAG_MS, 120_000, 'the lag limit must not have been loosened');
   assert.equal(DEFAULT_MAX_FUTURE_MTIME_MS, 2_000, 'the future window is a tolerance, not an invitation');
@@ -692,10 +692,10 @@ test('task-703 ④: the tightening added no bypass and lowered no existing thres
   assert.doesNotMatch(host, /forceCreation/u, 'the rejected alternative must not have been smuggled in');
 });
 
-test('task-703: the stale "forging is impossible" comments are gone (an out-of-date comment is worse than none)', () => {
+test('the stale "forging is impossible" comments are gone (an out-of-date comment is worse than none)', () => {
   const sidecar = readFileSync(join(import.meta.dirname, 'cp-jar-sidecar.mts'), 'utf8');
   const stamp = readFileSync(join(import.meta.dirname, 'cp-artifact-stamp.mts'), 'utf8');
-  assert.match(sidecar, /one-directional and that was a defect \(task-703\)/u, 'the docblock must state the gap it now closes');
+  assert.match(sidecar, /one-directional and that was a defect/u, 'the docblock must state the gap it now closes');
   assert.match(stamp, /This ordering is NOT a forge-proof|not a safety property on its own/u, 'the stamp module must stop claiming write ordering proves content');
   assert.doesNotMatch(stamp, /so a\s+\n?\s*\/\/?\s*manifest can never be forged onto an artifact from an earlier build/u);
   assert.doesNotMatch(stamp, /so `builtAt` can never predate the artifact it describes/u, 'that sentence was the false security claim');

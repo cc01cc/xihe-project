@@ -1,4 +1,4 @@
-// PLAN-0648（Lead 2026-11-04 批准，根治"陈旧 state PID 复用误杀"）：
+// Lead 2026-11-04 批准，根治"陈旧 state PID 复用误杀"：
 // `e2e-host --teardown` 此前按 state.pids **盲杀**（taskkill /T /F，不验身份）——
 // state 过期后 PID 被系统复用给别的栈/别的 lane 的进程，teardown 就会越界杀人
 // （2026-11-04 两次事故：stack-1 四服务与另一条 e2e 栈同签名死亡）。

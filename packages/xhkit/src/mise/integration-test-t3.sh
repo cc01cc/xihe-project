@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# PLAN-0410 T3.3: CP-Agent-PostgreSQL real-process suite.
+# CP-Agent-PostgreSQL real-process suite.
 # Teardown is mandatory on PASS / FAIL / interruption: the EXIT/INT/TERM trap
 # always runs `docker compose down`, so a failed pytest or a Ctrl+C can no
 # longer leave the partial stack running (previously `set -e` exited before
@@ -18,7 +18,7 @@ AGENT_PORT="${XIHE_AGENT_PORT:-12632}"
 export XIHE_CP_PORT="${CP_PORT}"
 export XIHE_AGENT_PORT="${AGENT_PORT}"
 
-# T3.1a / task-2288: Compose requires four distinct stack secrets. Generate
+# Compose requires four distinct stack secrets. Generate
 # ephemeral values for a standalone run; an explicit operator-provided value
 # still wins. The retired XIHE_CP_API_TOKEN is never exported.
 stack_secret() {

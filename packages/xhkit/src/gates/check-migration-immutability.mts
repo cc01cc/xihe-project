@@ -50,7 +50,7 @@
  *   node packages/xhkit/src/gates/check-migration-immutability.mts --report-only
  *   node packages/xhkit/src/gates/check-migration-immutability.mts --selftest
  *
- * WIRING: not wired into mise/validate/xh-commit on purpose (task-134 = prove the judgement
+ * WIRING: not wired into mise/validate/xh-commit on purpose (prove the judgement
  * fires before hanging it on the pipeline). Wiring is a separate ruling.
  */
 
@@ -256,7 +256,7 @@ export function evaluate({ repo = DEFAULT_REPO, base = DEFAULT_BASE, allows = []
 
 // ---------------------------------------------------------------------------------------------
 // Argument parsing. Unknown flags are a usage error, never silently ignored: a typo in an
-// off-switch must not look like a clean run (same failure family as task-128/BL-477).
+// off-switch must not look like a clean run (same failure family as an unwired gate).
 // ---------------------------------------------------------------------------------------------
 
 export function parseArgs(argv) {

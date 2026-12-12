@@ -1,10 +1,10 @@
 /**
- * task-180 (PLAN-0632 T4.4 follow-up): path-layered wait budget for `dev:wait-cp`.
+ * Path-layered wait budget for `dev:wait-cp`.
  *
  * Why this module exists: the 60 s window was sized for a **warm** CP. When `stack-run.mjs cp`
  * decides the classes are not from HEAD (stale/missing/dirty build-info stamp) it runs
  * `mvn -DskipTests clean compile` first, and the boot then runs its own test-compile — while
- * runtime may be cargo-compiling on the same machine. 2026-11-11 (task-178 event ①) stack-1's
+ * runtime may be cargo-compiling on the same machine. 2026-11-11 stack-1's
  * first start died exactly there: `CP NOT ready on 127.0.0.1:12631 after 60.0 s (ECONNREFUSED)`.
  *
  * The budget is selected from the **pre-start build verdict**, read with the same libs
@@ -33,7 +33,7 @@ export const REBUILD_TIMEOUT_ENV = "XIHE_WAIT_FOR_CP_REBUILD_TIMEOUT";
 
 /**
  * Reuse path: the stack boots classes that are already stamped from HEAD (no clean compile).
- * Measured 2026-11-11 (task-180, stack-2): **37.43 s** end-to-end (`CP ready ... after 37.43s
+ * Measured 2026-11-11 (stack-2): **37.43 s** end-to-end (`CP ready ... after 37.43s
  * (budget 60.0s, reuse path)`) ⇒ 60 s keeps a 1.6× margin for a warm restart's mvn + Spring boot.
  */
 export const REUSE_BUDGET_SECONDS = 60;
@@ -41,12 +41,12 @@ export const REUSE_BUDGET_SECONDS = 60;
 /**
  * Rebuild path: `clean compile` + the boot's own test-compile (+ possible cargo contention).
  *
- * Measured evidence for 240 s (task-180, 2026-11-11, t233 worktree / stack-2):
+ * Measured evidence for 240 s (2026-11-11, worktree / stack-2):
  *   **end-to-end rebuild = 77.26 s** — `[wait-for-cp] CP ready ... after 77.26s (budget 240.0s,
  *   rebuild path)`, with runtime cargo **cold-compiling in parallel** (near worst-case CPU
  *   contention on this machine; wall start→CP health 200 = 89.2 s). Evidence:
- *   `one/.tmp/xh/task-180/{SUMMARY.md,rebuild.log}`（相对 ONE 工作区根；task-119 起不写本机盘符）; the old fixed 60 s window died
- *   exactly here on 2026-11-11 (task-178 event ①: ECONNREFUSED after 60.0 s);
+ *   （证据留在工作区临时目录，不写机器盘符）; the old fixed 60 s window died
+ *   exactly here on 2026-11-11 (ECONNREFUSED after 60.0 s);
  *   support  `mvn -o -q -DskipTests clean test-compile` = 22.5 s solo (C: build dir, warm maven
  *             repo, no competing compile) — the compile phase alone, not the end-to-end number;
  *   lead ruling: keep 240 = 77.26 s × **3.1** upper bound — the only cost is failure-detection
@@ -68,7 +68,7 @@ export function classifyBuildPath(freshness) {
     if (REBUILD_VERDICTS.has(status)) return "rebuild";
     if (status === "unverified") return "reuse";
     // No verdict at all (probe failure) ⇒ assume the expensive path: a too-long wait is
-    // recoverable, a too-short one aborts `mise run dev` exactly like task-178.
+    // recoverable, a too-short one aborts `mise run dev` exactly like a first start.
     return "rebuild";
 }
 

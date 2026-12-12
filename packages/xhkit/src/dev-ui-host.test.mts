@@ -19,7 +19,7 @@ test("dev-ui-host resolves Vite from its module location when launched with the 
     "the UI cwd must not accidentally resolve a nested packages/ui",
   );
 
-  const logsDir = fs.mkdtempSync(path.join(os.tmpdir(), "task-1750-"));
+  const logsDir = fs.mkdtempSync(path.join(os.tmpdir(), "xihe-dev-ui-"));
   try {
     const result = spawnSync(process.execPath, [wrapper, "--version"], {
       cwd: uiRoot,

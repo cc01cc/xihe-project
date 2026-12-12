@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * dev-stack 的「陈旧 dev 库」识别与出口文案（task-1385）。
+ * dev-stack 的「陈旧 dev 库」识别与出口文案。
  *
  * 背景：`V162__plan0773_*` / `V172__task188_team_tasks.sql` 在 2026-11-22 `0c5bb735e` 被改过并已合入
  * develop，而早于该提交创建的 dev 库（`xihe_5` 等）里存的是旧校验和 ⇒ CP 启动时 Flyway 校验失败：

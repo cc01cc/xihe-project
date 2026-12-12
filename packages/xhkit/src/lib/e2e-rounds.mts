@@ -1,10 +1,10 @@
 /**
- * PLAN-0650 M5 (T5.1/T5.2/T5.4): retry-round planning and between-round state reset.
+ * Retry-round planning and between-round state reset.
  *
  * Why this module exists: host E2E used to pay a **full stack rebuild** for every retry. A failed
  * Playwright run tore the whole isolated stack down (`compose down --volumes`, new PG container,
  * `initdb`, fresh Flyway, four processes), so eight walkthrough rounds cost ~40 min of mostly
- * identical work (BL-205 ③). The single biggest lever was the CP artifact (fixed by M3's
+ * identical work. The single biggest lever was the CP artifact (fixed by
  * `build-then-use`) and the second was the stack itself: the only thing a retry actually needs is
  * *fresh application state*, not a fresh container.
  *
@@ -39,14 +39,14 @@ export const DEFAULT_ROUNDS = 2;
 /**
  * Tables that must survive a `truncate` reset (schema state, not test data).
  *
- * task-238/247: the authorization surface is **boot state**, not test data — the CP seeds the
+ * The authorization surface is **boot state**, not test data — the CP seeds the
  * SUPER_ADMIN binding + materialized `grants` at boot. A truncate reset that wipes them makes the
  * next round's `POST /api/v1/config/import` fail with `403` (`AuthorizationDeniedException` on
  * `holdsActionAtom('WRITE_INSTANCE_CONTENT')`). Keeping the whole family (including `users`, which
  * every later request authenticates against) also protects against `TRUNCATE … CASCADE` wiping it
  * through an FK reference.
  *
- * task-247: `pg_constraint` is consulted separately (see `keepTablesReferencedByKept`) so the list
+ * `pg_constraint` is consulted separately (see `keepTablesReferencedByKept`) so the list
  * cannot be defeated by a new FK from a kept table into a truncated one.
  */
 export const AUTHORIZATION_SURFACE_TABLES = Object.freeze([
@@ -161,7 +161,7 @@ export function roundRunId(runId, round) {
 }
 
 /**
- * BL-560: the host root a spec should read artifacts from. The runner passes the
+ * The host root a spec should read artifacts from. The runner passes the
  * process-level fixed root via XIHE_WORKSPACE_HOST_ROOT; without it, specs that build
  * the root from the per-round XIHE_E2E_RUN_ID (<root>-r2, ...) read a wrong directory
  * on round 2+. The runner now always sets the env (e2e-host.mjs:2195-2198); this helper
@@ -175,7 +175,7 @@ export function resolveSpecHostRoot(env, { projectDir = '', defaultRoot = null }
     if (explicit) return explicit;
     const runId = env?.XIHE_E2E_RUN_ID;
     if (runId && projectDir) {
-        // Deliberate: this is the BL-560-deficient path — a per-round id yields a
+        // Deliberate: this is the deficient path — a per-round id yields a
         // per-round root that diverges from the runner's fixed root. Kept only so the
         // self-test can assert the divergence is caught, not silently used.
         return join(projectDir, '.tmp', 'e2e-host', runId);
@@ -190,7 +190,7 @@ export function buildDatabaseTablesQuery() {
 }
 
 /**
- * Deterministic boot-seed detection (task-247).
+ * Deterministic boot-seed detection.
  *
  * `pg_stat_user_tables.n_live_tup` is filled asynchronously by the stats collector, so a table the
  * CP seeded seconds ago can still report 0 rows — which classified `grants`/`role_bindings` as "not

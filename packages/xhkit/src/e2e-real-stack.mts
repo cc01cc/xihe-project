@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * 真栈 e2e 跑批入口（task-161）。
+ * 真栈 e2e 跑批入口。
  *
  * Why: 对既有真栈跑 `packages/ui/e2e/real/**` 时，**两个环境变量是必需的**，缺任一个
  * 读数都会像产品红而不是配置错：
@@ -54,7 +54,7 @@ const TAG = '[e2e-real-stack]';
 
 function usage(code = 0) {
   const out = code === 0 ? console.log : console.error; // eslint-disable-line no-console
-  out(`${TAG} 真栈 e2e 跑批（task-161）：按栈 id 从 SSOT 派生 XIHE_UI_PORT，强制 external=1`);
+  out(`${TAG} 真栈 e2e 跑批：按栈 id 从 SSOT 派生 XIHE_UI_PORT，强制 external=1`);
   out('usage: node packages/xhkit/src/e2e-real-stack.mts --stack <n|stack-n> [--ui-port <port>] [--dry-run] <spec...> [playwright args...]');
   out('');
   out('  --stack      目标栈；缺省 XIHE_STACK_ID，再缺省 ' + DEFAULT_STACK_ID + '；可选 ' + STACK_IDS.join(' / '));

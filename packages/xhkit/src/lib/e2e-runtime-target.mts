@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * 缺陷 3（PLAN-0680 / task-76）：开窗前置检查必须看**真的那个** cargo target 目录。
+ * 缺陷 3：开窗前置检查必须看**真的那个** cargo target 目录。
  *
  * 为什么单独成模块：`packages/xhkit/src/e2e-preflight.mts` 是纯脚本（import 就会真跑 docker/端口/产物），
  * 数值/路径判定必须能喂假数据单测，故按仓库既有先例（`lib/e2e-preflight-disk.mjs`、
@@ -21,7 +21,7 @@
  * 3. 都拿不到 ⇒ **不可验证**（`unverifiable: true`），由调用方按阻塞处理：
  *    "未知不等于安全"（与磁盘门同一条判据）。
  *
- * 另外：真实跑法会给每个栈一个子目录（PLAN-0656 R1：`.tmp/cargo-target/main`、
+ * 另外：真实跑法会给每个栈一个子目录（`.tmp/cargo-target/main`、
  * `.tmp/cargo-target/stack-2`），所以解析出 target 目录后还要扫它的兄弟栈目录，
  * 否则"两套栈都在跑今天的二进制"这种事实又被看不见。
  */
@@ -39,7 +39,7 @@ export const CARGO_METADATA_ARGS = Object.freeze([
   '1',
 ]);
 
-/** 真实跑法里每个栈的 target 子目录名（PLAN-0656 R1）；`main` 是 stack-1 的默认目录。 */
+/** 真实跑法里每个栈的 target 子目录名；`main` 是 stack-1 的默认目录。 */
 const STACK_DIR_PATTERN = /^(?:main|stack-\d+)$/;
 
 /** 历史布局（本次缺陷的当事人）：只为在输出里显式声明"它不被采信"，绝不参与判定。 */
@@ -182,7 +182,7 @@ export function resolveRuntimeTargetDirs({
 
 /**
  * 判据（缺陷 3）：把"该看哪个 binary、看到什么、算不算阻塞"从 preflight 的打印里拆出来，
- * 好在不跑整段 preflight 的情况下单测（窗口期不允许跑只读门，见 PLAN-0680 task-76）。
+ * 好在不跑整段 preflight 的情况下单测（窗口期不允许跑只读门）。
  *
  * 判定规则：
  * - 解析不出 target 目录 ⇒ `unverifiable` + **阻塞**（"未知不等于安全"，与磁盘门同一条规则）；

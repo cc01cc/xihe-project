@@ -1,5 +1,5 @@
 /**
- * The three directional service credentials introduced by T3.1a.
+ * The three directional service credentials introduced by the per-service token split.
  *
  * They are deliberately not a generic `*_TOKEN` filter: each key has exactly
  * one owner and one transport direction. A generic filter would also strip

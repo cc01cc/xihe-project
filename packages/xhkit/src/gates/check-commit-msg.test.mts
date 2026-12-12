@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * `packages/xhkit/src/gates/check-commit-msg.mts` 的**参数契约**自测（task-128，BL-477）。
+ * `packages/xhkit/src/gates/check-commit-msg.mts` 的**参数契约**自测。
  *
  * 为什么单单为参数写测试：这门禁的结论只有在"参数真的按预期生效"时才有意义，而改前它是
  * 逐个 `argv.includes("--xxx")` 探测的 —— 认不出的参数被**静默丢掉**，命令照常 PASS。
@@ -52,7 +52,7 @@ function makeRepo(messages) {
     return dir;
 }
 
-const GOOD = "feat(scripts): 参数契约自测（BL-477）";
+const GOOD = "feat(scripts): 参数契约自测";
 /** 85 列 > 72（全 ASCII，宽度可算）：非 merge 首行超宽。 */
 const TOO_WIDE = `feat(scripts): ${"x".repeat(70)}`;
 

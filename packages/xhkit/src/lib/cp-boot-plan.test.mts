@@ -1,8 +1,8 @@
 /**
- * PLAN-0650 B-2 tests: the `--jar-mode` decision table.
+ * Tests: the `--jar-mode` decision table.
  *
  * The case that matters is `auto` + no jar: it used to mean `run` (`mvn spring-boot:run`), and
- * `run` never writes a jar, so every host-E2E round recompiled the CP (BL-205 ②, 1.5–2 min × 8
+ * `run` never writes a jar, so every host-E2E round recompiled the CP (1.5–2 min × 8
  * rounds). It must now mean `build-then-use`. Every other row is asserted to stay exactly where
  * it was, because the fix must not quietly change forced modes.
  *
@@ -13,7 +13,7 @@ import { test } from 'node:test';
 
 import { JAR_MODES, decideCpBoot } from './cp-boot-plan.mts';
 
-test('auto + no jar builds once and reuses (the BL-205 ② fix)', () => {
+test('auto + no jar builds once and reuses (the fix)', () => {
     const plan = decideCpBoot({ jarMode: 'auto', hasJar: false, stale: false });
     assert.equal(plan.action, 'build-then-use');
     assert.match(plan.reason, /no CP jar/);

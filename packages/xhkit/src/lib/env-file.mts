@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// PLAN-0547: zero-dependency .env chain loader for XH Node tooling.
+// Zero-dependency .env chain loader for XH Node tooling.
 //
 // Semantics mirror the CP-side DotenvLoader exactly (G1):
 //   chain: .env → .env.$XIHE_ENV (default dev) → .env.local, resolved from the
@@ -48,7 +48,7 @@ function parseEnvFile(text, lookup, origins, file) {
         }
         out.set(key, value);
         lookup.set(key, value);
-        // PLAN-0770: 记录"这个键是哪个文件给的" —— 只记路径，不记值。
+        // 记录"这个键是哪个文件给的" —— 只记路径，不记值。
         // 来源可观测必须问**同一个加载器**，不能让调用方自己再解释一遍链顺序（第二份链条）。
         if (origins) origins.set(key, file);
     }
@@ -58,7 +58,7 @@ function parseEnvFile(text, lookup, origins, file) {
 /**
  * Loads the .env chain and fills gaps in `env` (an object-like bag; defaults to
  * process.env). Returns { count, files, origins } — count of newly filled keys, never values.
- * `origins` (PLAN-0770) maps key → the file that supplied it, so callers can report
+ * `origins` maps key → the file that supplied it, so callers can report
  * "这个值来自 `.env.local`" without re-implementing the chain order.
  */
 export function loadEnvFileChain({ env = process.env, cwd = process.cwd() } = {}) {

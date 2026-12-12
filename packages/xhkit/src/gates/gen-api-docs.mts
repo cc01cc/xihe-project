@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * task-237: generate `docs/api/inventory.generated.md` from `spec/protocol/http/openapi.yaml`, and gate
+ * Generate `docs/api/inventory.generated.md` from `spec/protocol/http/openapi.yaml`, and gate
  * 「inventory 不会静默落后于契约」 with `--check`.
  *
  * Why this exists (user question, 2026-11-10): 「openapi 应该有直接从它生成 md 的工具吧?」
@@ -185,7 +185,7 @@ function apiPrefix(routePath) {
   return '/' + family
 }
 
-/** x-tagGroups name → 面 column. public / internal are the two levels PLAN-0763 M1 defined. */
+/** x-tagGroups name → 面 column. public / internal are the two levels the contract defines. */
 function faceOfGroup(groupName) {
   if (groupName === 'public') return '公开'
   if (groupName === 'internal') return '服务间'
@@ -232,7 +232,7 @@ function securityCell(operation) {
 }
 
 /**
- * Two-level sections, driven entirely by the contract (PLAN-0763 M1):
+ * Two-level sections, driven entirely by the contract:
  *   level 1 = the top-level `x-tagGroups` entry a tag belongs to (public / internal);
  *   level 2 = `operation.tags[0]`.
  * An operation the contract does not place — untagged, or tagged with a tag that appears in no
@@ -429,8 +429,8 @@ function render(model) {
     lines.push(
       '- 分组口径：**当前 0 个 operation 声明了 ' +
         codeCell('tags') +
-        '**（PLAN-0763 M1 尚未落地），故按 path 前缀兜底分组；tag 落地后本文件自动改为两级分组。' +
-        ' <!-- TODO(PLAN-0763 M1): 契约有 tags + x-tagGroups 后删除本行 -->',
+        '**（tags 尚未落地），故按 path 前缀兜底分组；tag 落地后本文件自动改为两级分组。' +
+        ' <!-- TODO: 契约有 tags + x-tagGroups 后删除本行 -->',
     )
   }
   lines.push('')

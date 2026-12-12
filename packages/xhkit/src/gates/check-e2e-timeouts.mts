@@ -1,26 +1,26 @@
 #!/usr/bin/env node
-// task-252: E2E timeout budget gate（task-237 扩面：deadline 式等待预算也进门）。
+// E2E timeout budget gate（deadline 式等待预算也进门）。
 //
 // User ruling 2026-11-08: E2E waits are budgeted — action/assertion ≤10 s, test ≤30 s; anything
 // above 10 s must say why it is exempt (`// timeout-exempt: <reason>` on the same or previous
 // line) and an exemption may never exceed 60 s. 240 s/300 s literals are bugs masking slowness,
-// not waits (a fallback toggle burned a full 240 s doing nothing in the 0691 T1.7 window).
+// not waits (a fallback toggle once burned a full 240 s doing nothing).
 //
 // **本门只判「等待预算有没有出处」，不判「这个出处合不合理」**：
 // 门能做到的是「每个 >10 s 的等待要么引用 SSOT 常量、要么写明豁免理由」；
 // 它无法判断「180 s 是不是太长」——过了门不等于超时设计没问题。
 //
-// 扫描三类形态（task-237）：
+// 扫描三类形态：
 //   ① `timeout: <literal>` / `test.setTimeout(<literal>)`            —— 原口径
 //   ② `Date.now() + <literal>` / `performance.now() + <literal>`     —— deadline 式等待预算
 //   ③ `Date.now() + <常量表达式>`                                    —— 合法出口，计入 declared（不判红）
 // 但 ② 有两个必须排除的形态：
 //   · **夹具时间戳**：`expiresAt: new Date(Date.now() + 5 * 60_000)` 是造数据，不是等（判红就是假红）
 //   · ≤10 s 的短等待：与 ① 同一口径（`ACTION_CAP_MS`）
-// 注意：正则是**按源码文本**匹配的 ⇒ 注释里写 `Date.now() + 180_000` 也会命中（task-236 实测教训：
+// 注意：正则是**按源码文本**匹配的 ⇒ 注释里写 `Date.now() + 180_000` 也会命中（实测教训：
 // 有人在注释里举例，门就红在那行）。这是有意为之 —— 注释里的示例会被下一个人复制成代码。
 //
-// task-133 扩面：`waitForTimeout(` **调用形态**判据（`packages/ui/AGENTS.md:125`「新 E2E 禁止固定 sleep/waitForTimeout」）。
+// 扩面：`waitForTimeout(` **调用形态**判据（`packages/ui/AGENTS.md:125`「新 E2E 禁止固定 sleep/waitForTimeout」）。
 // 此前本脚本只匹配 `timeout:`/`test.setTimeout(`/`Date.now()+字面量`，`waitForTimeout` 命中 0 ⇒ 禁令没有门。
 // 判据：扫 `packages/ui/e2e/**/*.{ts,mjs}`，先用 `maskSource`（复用 `check-e2e-inpage-bypass.mjs` 的注释/字符串
 // 掩码，保留换行与列宽）剥掉注释与字符串，再匹配 `\bwaitForTimeout\s*\(` —— 注释里写「禁 waitForTimeout(」不算命中。
@@ -43,11 +43,11 @@ const ACTION_CAP_MS = 10_000;
 const EXEMPT_CAP_MS = 60_000;
 const EXEMPT = /\/\/\s*timeout-exempt:\s*(.+)/;
 
-/** task-133：存量固定等待基线（只许降）。 */
+/** 存量固定等待基线（只许降）。 */
 const FIXED_WAIT_BASELINE = path.join(ROOT, "config/e2e-fixed-wait-baseline.json");
 const FIXED_WAIT_CALL = /\bwaitForTimeout\s*\(/g;
 const FIXED_WAIT_TEST = /\bwaitForTimeout\s*\(/;
-const DEFAULT_FIXED_WAIT_REASON = "grandfathered 2026-11-22 (task-133)：存量固定等待，只许降；归零后删除条目";
+const DEFAULT_FIXED_WAIT_REASON = "grandfathered 2026-11-22：存量固定等待，只许降；归零后删除条目";
 /** 超时预算门维持原扫描面（.ts）；固定等待门必须含 .mjs（preview/fixture 脚本里也有真调用）。 */
 const TIMEOUT_EXTS = new Set([".ts"]);
 const FIXED_WAIT_EXTS = new Set([".ts", ".mjs"]);
@@ -125,7 +125,7 @@ export function fixedWaitSignature(line) {
 /**
  * 扫 `packages/ui/e2e` 下全部 `.ts`/`.mjs` 的 `waitForTimeout(` **调用形态**。
  *
- * <p>先 `maskSource` 再匹配：注释/字符串里的 `waitForTimeout(` 不计（task-133 要求「匹配调用形态而非注释」）。
+ * <p>先 `maskSource` 再匹配：注释/字符串里的 `waitForTimeout(` 不计（要求「匹配调用形态而非注释」）。
  * 掩码保留换行，所以 `line` 是原文真实行号，`code` 取原文该行便于人工定位。</p>
  */
 export function scanFixedWaits(dir, rootForRel) {
@@ -259,7 +259,7 @@ export function writeFixedWaitBaseline(absPath, hits, { reason } = {}) {
     const generatedAt = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
     const payload = {
         $comment:
-            "task-133 固定 waitForTimeout 存量基线：只许降。判据与双向 ratchet 见 packages/xhkit/src/gates/check-e2e-timeouts.mts 文件头；" +
+            "固定 waitForTimeout 存量基线：只许降。判据与双向 ratchet 见 packages/xhkit/src/gates/check-e2e-timeouts.mts 文件头；" +
             "匹配键 = file + 掩码后整行签名（不按行号）。新增调用必须先登记并带 reason；条目失效必须同批删除。",
         version: 1,
         generatedBy: "packages/xhkit/src/gates/check-e2e-timeouts.mts --write-fixed-wait-baseline",
@@ -277,7 +277,7 @@ export function writeFixedWaitBaseline(absPath, hits, { reason } = {}) {
 }
 
 /**
- * 自检：两红三绿（task-237 判据 ④ 与「不许误伤合法用法」）+ 固定等待门四向用例（task-133）。
+ * 自检：两红三绿（判据 ④ 与「不许误伤合法用法」）+ 固定等待门四向用例。
  *
  * <p>为什么要「绿」的对照：扩门最容易犯的错是「扩了形态但顺手把合法写法判红」，
  * 而假红会让人给门加豁免，最后门形同废止。</p>
@@ -313,7 +313,7 @@ export function selftest() {
         { name: "旧口径豁免（45 s + 理由）→ 绿", ok: !flagged.includes("f-exempt.ts") },
         { name: "命中集合恰为 {a,b}（没有多判）", ok: JSON.stringify(flagged) === JSON.stringify(expected) },
     ];
-    // task-133：固定等待门自检（调用形态 vs 注释/字符串、双向 ratchet）。
+    // 固定等待门自检（调用形态 vs 注释/字符串、双向 ratchet）。
     const fwDir = fs.mkdtempSync(path.join(os.tmpdir(), "xh-fixed-wait-gate-"));
     const fwCases = {
         // 红：真调用

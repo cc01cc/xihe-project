@@ -13,7 +13,7 @@ const importPath = path.resolve(
 const cpPort = process.env.XIHE_CP_PORT ?? "12631";
 const cpBase = `http://127.0.0.1:${cpPort}`;
 
-// PLAN-0547: fills missing keys from the .env chain before XIHE_DEV_ADMIN_PASSWORD is
+// fills missing keys from the .env chain before XIHE_DEV_ADMIN_PASSWORD is
 // read. OS env wins (fill-gaps only). Invoked inside main() — the credential constants
 // below are evaluated at top level, so the chain load must happen before any read;
 // runImportHelper-style tests inject their own env and never hit this path.

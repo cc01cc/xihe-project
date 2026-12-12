@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * BL-461 / PLAN-0727: Maven `-Dtest` zero-match guard.
+ * Maven `-Dtest` zero-match guard.
  *
  * `mvn test -Dtest=<typo>` can print BUILD SUCCESS while executing **zero** tests and
  * writing **no** surefire reports. This script reads the reports Maven just wrote and
@@ -26,7 +26,7 @@ export function summarizeReports(reportsDir, { since = null } = {}) {
     for (const name of fs.readdirSync(reportsDir)) {
         if (!name.startsWith("TEST-") || !name.endsWith(".xml")) continue;
         const fullPath = path.join(reportsDir, name);
-        // BL-461: 只统计本次运行写出的报告；否则旧的 surefire 报告会让 0 执行也"绿".
+        // 只统计本次运行写出的报告；否则旧的 surefire 报告会让 0 执行也"绿".
         if (since !== null && fs.statSync(fullPath).mtimeMs < since) continue;
         const text = fs.readFileSync(fullPath, "utf8");
         const tests = /\btests="(\d+)"/.exec(text);

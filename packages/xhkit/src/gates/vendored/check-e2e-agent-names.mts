@@ -3,7 +3,7 @@
 // origin: one@40a204c25^ (2026-11-27)；唯一实现，直接修改，不再同步
 // 分叉：本副本改用 process.cwd() 求根
 /**
- * check-e2e-agent-names.mjs —— task-883：host-approval 夹具曾把含空格的
+ * check-e2e-agent-names.mjs —— host-approval 夹具曾把含空格的
  * `"Approval Agent"` 直接送进 `POST /api/v1/agent-principals`，run12 在 CP 的
  * `INVALID_NAME_FORMAT` 400 处才红（`auth/NameFormat.java`）。
  *

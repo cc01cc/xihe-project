@@ -23,7 +23,7 @@ test('host E2E generates three distinct directional tokens plus an operator toke
   assert.doesNotMatch(host, /\n\s*serviceToken,/u);
 });
 
-test('host E2E rejects pre-T3.1a persistent state instead of splitting one value', () => {
+test('host E2E rejects pre-split persistent state instead of splitting one value', () => {
   assert.match(host, /E2E_STATE_TOO_OLD/u);
   assert.match(host, /restorePersistentStackTokens\(state\)/u);
   assert.match(host, /Object\.hasOwn\(state, 'serviceToken'\)/u);

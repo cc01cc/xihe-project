@@ -38,7 +38,7 @@
 //                  Postgres volume preserved for post-mortem). Names are matched
 //                  exactly — no wildcards — printed as INFO and carried into the
 //                  run header; omitted ⇒ residue stays blocking (default).
-//   --jar-snapshot=FILE  task-42: the ONE CP jar-state sample the runner's boot plan already took
+//   --jar-snapshot=FILE  the ONE CP jar-state sample the runner's boot plan already took
 //                  (`<runRoot>/logs/cp-jar-snapshot.json`). The artifact section then judges **those**
 //                  bytes instead of re-reading the jar, so the boot plan and this gate cannot disagree
 //                  through a read gap. A snapshot that is expired / for another build dir / whose jar
@@ -51,22 +51,22 @@
 //   1. docker residue   leftover xihe-e2e-* containers/volumes/networks from
 //                       interrupted runs, plus e2e-labelled sandbox containers.
 //   2. port conflicts   listeners inside the e2e block and on every registered
-//                       XH stack slot (PLAN-0533); any stack's runtime port in
+//                       XH stack slot; any stack's runtime port in
 //                       particular blocks `cargo run` for the host runtime.
 //   3. build freshness  control-plane fat jar vs **CP source content** (the
 //                       runner boots any existing jar without a freshness check),
 //                       runtime debug binary vs source, cargo lock files.
-//                       Step 0 is the jar's **sidecar fingerprint** (task-90): the
+//                       Step 0 is the jar's **sidecar fingerprint**: the
 //                       producing script writes `<jar>.buildinfo.json` next to the
 //                       artifact with the jar's own sha256 + the CP source-tree
 //                       hash + commit + packaging-completion time, so identity is
 //                       byte-provable. Priority: sidecar match ⇒ fresh; sidecar
 //                       present but the jar's bytes differ ⇒ stale AND
 //                       non-deferrable (`artifact-truth`); no sidecar ⇒ the content
-//                       path below (identical behaviour to task-84); sidecar
+//                       path below (unchanged behaviour); sidecar
 //                       unreadable or the tree hash cannot be recomputed ⇒
 //                       unverifiable / fall back (packages/xhkit/src/lib/cp-jar-sidecar.mts).
-//                       Content truth, not mtime (2026-11-08, task-84): the jar
+//                       Content truth, not mtime (2026-11-08): the jar
 //                       lives outside git so its mtime is honest, but `git
 //                       checkout` rewrites tracked-file mtimes, which made the
 //                       same jar read red in one checkout and green in another.
@@ -112,7 +112,7 @@ import {
 } from './lib/e2e-build-artifact.mts'
 import { readBuildInfo } from './lib/cp-build-info.mts'
 import { evaluateSidecar, resolveArtifactTruth } from './lib/cp-jar-sidecar.mts'
-// task-42: the runner hands over the ONE jar-state sample its boot plan already took. Verifying that
+// The runner hands over the ONE jar-state sample its boot plan already took. Verifying that
 // handoff (age, build dir, artifact substitution) is what keeps "reuse the sample" from becoming
 // "trust an old read": anything questionable is refused as a **blocking** finding, never quietly re-read.
 import { describeSnapshotSource, loadJarSnapshot, sampleFromSnapshot } from './lib/cp-jar-snapshot.mts'
@@ -138,7 +138,7 @@ const E2E_DEFAULT_RANGE = [E2E_BASE_MIN, E2E_BASE_MIN + E2E_BASE_COUNT - 1 + E2E
 // HTTP.sys AURASDK reservation; the runner shifts its block around it, so a
 // listener there is never an e2e conflict (see e2e-host.mjs portBase).
 const OS_EXCLUDED_PORTS = new Set([27339])
-// PLAN-0533: dev ports are stack slots, not one fixed block. Derive them from
+// dev ports are stack slots, not one fixed block. Derive them from
 // packages/xhkit/src/stack-run.mts (which reads the workspace SSOT) so a second stack's
 // ports are reported too; every stack's runtime port is blocking because a
 // running dev runtime holds the cargo binary lock for this checkout.
@@ -178,8 +178,8 @@ let logCount = 8
 let strict = false
 let ignoreBuild = false
 let diskOnly = false
-// task-42: path of the sample the runner published (`--jar-snapshot=`). Empty ⇒ this is a standalone
-// preflight and the artifact section reads the disk for itself, exactly as it did before task-42.
+// path of the sample the runner published (`--jar-snapshot=`). Empty ⇒ this is a standalone
+// preflight and the artifact section reads the disk for itself, exactly as a standalone run always did.
 let jarSnapshotFile = ''
 const selfPids = new Set()
 let ownRunId = ''
@@ -342,7 +342,7 @@ console.log(`dev ports (current ${currentStackId}): ${devPorts.filter((p) => p.n
 console.log(`stack slots checked: ${stackSlots.length ? `${stackSlots.length} (runtime ports blocking: ${devPorts.filter((p) => p.blocking).map((p) => p.port).join(', ')})` : 'fallback stack-1 only'}`)
 console.log('')
 
-// PLAN-0680 task-76 (defect 2): `--disk-only` exists so a caller that wants to skip
+// `--disk-only` exists so a caller that wants to skip
 // the rest of the preflight (e2e-host.mjs --skip-preflight) still gets the disk gate.
 // Before this flag the only way to skip was to skip *everything*, which is how a
 // 12%-free disk could open a window and leave no trace in the run header.
@@ -400,7 +400,7 @@ if (!dockerVersion.ok) {
   const ownComposeNetworks = ownComposePrefix ? allE2eNetworks.filter((n) => n.toLowerCase().startsWith(ownComposePrefix)) : []
   const residueVolumes = allE2eVolumes.filter((n) => !ownComposeVolumes.includes(n))
   const residueNetworks = allE2eNetworks.filter((n) => !ownComposeNetworks.includes(n))
-  // `--allow-residual` (task-238, audited exemption): a caller that deliberately keeps a
+  // `--allow-residual` (audited exemption): a caller that deliberately keeps a
   // failed round's container/volume/network (e.g. the Postgres volume for post-mortem) names
   // it explicitly. Names are matched exactly, listed as INFO, and never broaden the default.
   const allowedResidueContainers = residueContainers.filter((item) => allowResidual.has(item.name))
@@ -484,7 +484,7 @@ console.log('')
 // ------------------------------------------------------------- 3. artifacts
 console.log('[3/5] build artifacts (artifact content vs source truth; mtime is only the trigger)')
 const cpDir = join(projectDir, 'packages', 'control-plane')
-// PLAN-0656 R2: the runner builds and boots the CP jar from its OWN build dir
+// The runner builds and boots the CP jar from its OWN build dir
 // (XIHE_CP_TARGET_DIR, default C:/xihe-build/e2e) — never from the checkout
 // target/. The freshness check must look where the runner looks; an in-tree jar
 // is not consulted by the default flow.
@@ -493,12 +493,12 @@ const e2eCpTargetDir =
     ? process.env.XIHE_CP_TARGET_DIR
     : 'C:/xihe-build/e2e'
 const cpTarget = e2eCpTargetDir
-// task-90 ruling (Lead, 2026-11-08): skipping the artifact section is not the defect — skipping it
+// Ruling (Lead, 2026-11-08): skipping the artifact section is not the defect — skipping it
 // *silently* is. Three modes land here and none of them boots the jar this section would check:
 // `--jar-mode=use`, `--jar-mode=native`, and `XIHE_E2E_EXTERNAL_SERVER=1` (the runner collapses all
 // of them into `--ignore-build`, and a human can pass that flag by hand too). A sidecar sitting next
 // to the jar is therefore NOT read and NOT part of this run's verdict, which is exactly the sort of
-// "green because the check never ran" that BL-477 exists to stop — so say it out loud, once, naming
+// "green because the check never ran" that this gate exists to stop — so say it out loud, once, naming
 // the cause when the cause is observable.
 if (ignoreBuild) {
   const externalReuse = process.env.XIHE_E2E_EXTERNAL_SERVER === '1'
@@ -517,7 +517,7 @@ if (existsSync(cpTarget)) {
     }
   }
 }
-// task-42 ①③: when the runner published its sample, this section judges **those** bytes instead of
+// ①③: when the runner published its sample, this section judges **those** bytes instead of
 // reading the artifact a second time. A handoff that cannot be vouched for is a blocking finding —
 // silently falling back to a fresh read here is precisely the read gap this card removes.
 const snapshotCheck = loadJarSnapshot({ file: jarSnapshotFile || null, targetDir: cpTarget })
@@ -541,7 +541,7 @@ if (snapshotCheck.verdict === 'ok') {
     'FAIL',
     'artifact-truth',
     `the jar snapshot handed over by the runner is not usable (${snapshotCheck.verdict}): ${snapshotCheck.reason}`,
-    'task-42 made the window gate consume the boot plan\'s single sample; a stale/foreign/substituted sample'
+    'the window gate consumes the boot plan\'s single sample; a stale/foreign/substituted sample'
       + ' must be re-decided by the runner (it refreshes the sample after every jar write), not re-read here'
       + ` (file ${snapshotCheck.file ?? jarSnapshotFile ?? 'none'})`,
   )
@@ -563,13 +563,13 @@ const sharedSample = snapshotCheck.verdict === 'ok'
 if (!cpJar) {
   console.log(`  INFO  control-plane: no fat jar in the E2E build dir (${e2eCpTargetDir}) — the runner builds one on first boot (mvn package -Dxihe.target.dir=...; no stale-jar risk)`)
 } else {
-  // BL-477 / task-90: ask the artifact first. A sidecar manifest (`<jar>.buildinfo.json`) written by
+  // Ask the artifact first. A sidecar manifest (`<jar>.buildinfo.json`) written by
   // the same code path that produced the jar carries the jar's own sha256 plus the CP source-tree
   // hash, so identity is provable without touching mtimes or scanning 8 files one by one.
   const sidecar = evaluateSidecar({ jarPath: cpJar.path, projectDir, sample: sharedSample })
   const truth = resolveArtifactTruth({
     sidecar,
-    // BL-477 / task-84 (unchanged when no sidecar exists): `mtime` is the trigger, never the verdict.
+    // Content path (unchanged when no sidecar exists): `mtime` is the trigger, never the verdict.
     // The jar sits outside git, so its own mtime is honest; tracked files are not — `git checkout`
     // rewrites their mtime even when the content is byte-identical, which made one checkout red and
     // another green over the same jar. Sources newer than the jar are re-judged by content: sha256
@@ -662,7 +662,7 @@ if (!cpJar) {
   } else {
     const artifactVerdict = truth.fallback
     // Honest note about which evidence path judged this jar (mirrors the migration contract:
-    // artifacts built before task-90, and hand-run `mvn package`, have no sidecar).
+    // artifacts that predate the sidecar, and hand-run `mvn package`, have no sidecar).
     if (sidecar.state === 'missing') {
       console.log(`  INFO  CP jar identity: no sidecar (${sidecar.file}) — judging by content evidence; one runner rebuild adds the fingerprint`)
     } else {
@@ -718,7 +718,7 @@ if (!cpJar) {
 // wave it through. Unknown freshness here is blocking ("未知不等于安全").
 const runtimeDir = join(projectDir, 'packages', 'runtime')
 const runtimeBinaryName = isWindows ? 'xihe-runtime.exe' : 'xihe-runtime'
-// PLAN-0680 task-76 (defect 3): the freshness check used to read the in-tree
+// (defect 3) the freshness check used to read the in-tree
 // packages/runtime/target/{debug,release} — a deprecated layout whose binary is
 // days older than the one host E2E actually runs. Real runs use
 // `.tmp/cargo-target/{main,stack-2}/debug/xihe-runtime.exe`, i.e. whatever
@@ -911,7 +911,7 @@ function queryListeners(ranges, dev) {
   for (const [a, b] of ranges) for (let p = a; p <= b; p += 1) wanted.add(p)
   for (const entry of dev) wanted.add(entry.port)
   if (isWindows) {
-    // BL-413: dev ports must be part of the Get-NetTCPConnection filter too —
+    // Dev ports must be part of the Get-NetTCPConnection filter too —
     // dropping them only after the JSON round-trip cannot recover a listener
     // the query never returned (e.g. the stack runtime on 12633).
     const queryRanges = [...ranges, ...dev.map(({ port }) => [port, port])]

@@ -1,8 +1,8 @@
 #!/usr/bin/env node
-// task-66: E2E 静态卫生门的**聚合执行器**。
+// E2E 静态卫生门的**聚合执行器**。
 //
 // 为什么需要它：`lint:e2e` 原来用 `&&` 串两个门，于是**前一个门红 ⇒ 后一个门永远不执行**。
-// 一个被旧红永久遮住的新门，比"开不了的门"更糟 —— 连"它开没开过"都没人知道（D-1074 同族：
+// 一个被旧红永久遮住的新门，比"开不了的门"更糟 —— 连"它开没开过"都没人知道
 // 开不了的门等于没有门）。这里改成：**每门都跑，各自报 exit，退出码按最严聚合**
 // （2 环境/用法错误 > 1 判定失败 > 0 全绿）。红也要红得看得见全景，而不是只看得到第一个。
 //
@@ -20,42 +20,42 @@ export const GATES = [
     {
         name: "timeout-budget",
         script: "packages/xhkit/src/gates/check-e2e-timeouts.mts",
-        summary: "E2E 超时预算（task-252）",
+        summary: "E2E 超时预算",
     },
     {
         name: "block-comments",
         script: "packages/xhkit/src/gates/check-e2e-block-comments.mts",
-        summary: "块注释提前闭合（task-66）",
+        summary: "块注释提前闭合",
     },
     {
-        // task-118 ②：夹具失败诊断必须「红点指向真因」——未知 id 分支登记原因、收集器取回并拼进
-        // `>=400` 条目、三通道合并成一次断言（D-1475）。全部 fail-closed：判据被搬走 ⇒ 红（D-1470）。
+        // 夹具失败诊断必须「红点指向真因」——未知 id 分支登记原因、收集器取回并拼进
+        // `>=400` 条目、三通道合并成一次断言。全部 fail-closed：判据被搬走 ⇒ 红。
         name: "fixture-diagnostics",
         script: "packages/xhkit/src/gates/check-e2e-fixture-diagnostics.mts",
-        summary: "夹具失败诊断可读性（task-118）",
+        summary: "夹具失败诊断可读性",
     },
     {
-        // T-2318：real 车道孤儿 spec 门 —— e2e/real 每 spec 必须有 profile 标记（标题里的
+        // real 车道孤儿 spec 门 —— e2e/real 每 spec 必须有 profile 标记（标题里的
         // @host 等）或 "// lane:" 注释，否则 host/compose 车道都无法说明其归属
         //（host grep /@host/ 不选它，compose 车道已冻结 2026-10-07 ⇒ 只剩 profile=all 直跑可达）。
         name: "spec-lane",
         script: "packages/xhkit/src/gates/check-e2e-spec-lane.mts",
-        summary: "real spec 车道归属声明（T-2318）",
+        summary: "real spec 车道归属声明",
     },
     {
         name: "e2e-evidence-path",
         script: "packages/xhkit/src/gates/vendored/e2e-evidence-path-lint.mts",
-        summary: "E2E 证据路径规范（task-892）",
+        summary: "E2E 证据路径规范",
     },
     {
         name: "e2e-agent-names",
         script: "packages/xhkit/src/gates/vendored/check-e2e-agent-names.mts",
-        summary: "E2E Agent 命名一致性（task-952）",
+        summary: "E2E Agent 命名一致性",
     },
     {
         name: "visual-await",
         script: "packages/xhkit/src/gates/vendored/check-visual-await.mts",
-        summary: "E2E 视觉等待规范（task-952）",
+        summary: "E2E 视觉等待规范",
     },
 ];
 

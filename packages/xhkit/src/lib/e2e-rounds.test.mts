@@ -1,5 +1,5 @@
 /**
- * PLAN-0650 M5 tests: retry-round planning + between-round reset SQL.
+ * Tests: retry-round planning + between-round reset SQL.
  *
  * Three contracts worth pinning:
  *   1. **Legacy is opt-in, not lost.** `XIHE_E2E_REBUILD_ON_RETRY=1` must give exactly one round,
@@ -258,12 +258,12 @@ test('a reset with no test-data tables is a no-op, not an error', () => {
 });
 
 // ---------------------------------------------------------------------------
-// BL-560: a spec must resolve the host root from the process-level fixed env, not
+// A spec must resolve the host root from the process-level fixed env, not
 // from the per-round XIHE_E2E_RUN_ID. The runner passes XIHE_WORKSPACE_HOST_ROOT to
 // Playwright (e2e-host.mjs:2195-2198) so every round reads the same root the runner
 // and native services use.
 // ---------------------------------------------------------------------------
-test('BL-560: the explicit XIHE_WORKSPACE_HOST_ROOT wins over the per-round RUN_ID', () => {
+test('the explicit XIHE_WORKSPACE_HOST_ROOT wins over the per-round RUN_ID', () => {
     const base = 'H:\\proj\\.tmp\\e2e-host\\host-1';
     const root = resolveSpecHostRoot(
         { XIHE_WORKSPACE_HOST_ROOT: base, XIHE_E2E_RUN_ID: 'host-1-r2' },
@@ -272,7 +272,7 @@ test('BL-560: the explicit XIHE_WORKSPACE_HOST_ROOT wins over the per-round RUN_
     assert.equal(root, base, 'the process-level fixed root must win, not the -r2 round id');
 });
 
-test('BL-560: without the env, a per-round RUN_ID yields a per-round root that diverges from the runner root', () => {
+test('without the env, a per-round RUN_ID yields a per-round root that diverges from the runner root', () => {
     const projectDir = 'H:\\proj';
     const round2 = resolveSpecHostRoot({ XIHE_E2E_RUN_ID: 'host-1-r2' }, { projectDir });
     const runnerRoot = join(projectDir, '.tmp', 'e2e-host', 'host-1');
@@ -286,7 +286,7 @@ test('BL-560: without the env, a per-round RUN_ID yields a per-round root that d
     assert.equal(fixed, runnerRoot);
 });
 
-test('BL-560: returns the caller default when neither env nor run id is present', () => {
+test('returns the caller default when neither env nor run id is present', () => {
     const fallback = 'H:\\proj\\.xihe-workspaces';
     assert.equal(resolveSpecHostRoot({}, { defaultRoot: fallback }), fallback);
     assert.equal(resolveSpecHostRoot({}, {}), null);

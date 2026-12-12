@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * check:ui-copy —— UI 文案判据快档（task-172，来源 task-101 判定 (b)）。
+ * check:ui-copy —— UI 文案判据快档（判定 (b)）。
  *
  * 把 packages/ui 的 i18n 判据簇（terminology / locale / settingsCopyRules / usageCopyRules，
  * 4 文件 42 例，实测 ~4.75 s）从 604 s 全量单测里拆出来高频执行。这些是「判产品不变量」的
@@ -16,7 +16,7 @@
  * 用法
  *   node packages/xhkit/src/gates/check-ui-copy.mts                # report-only（默认）
  *   node packages/xhkit/src/gates/check-ui-copy.mts --enforce      # 阻断
- *   node packages/xhkit/src/gates/check-ui-copy.mts --selftest     # 决策逻辑夹具（8 例，含 DSD-1531 两条反向夹具）+ 一次真跑冒烟
+ *   node packages/xhkit/src/gates/check-ui-copy.mts --selftest     # 决策逻辑夹具（8 例，含两条反向夹具）+ 一次真跑冒烟
  *
  * 转阻断判据（照 check:a11y-refs 形态）：连续两个窗口 findings=0 才提 :enforce 接线。
  */
@@ -38,7 +38,7 @@ export function classify(result, enforce) {
     if (status === null || status === undefined) return { exit: 2, ran: false, failed: false, reason: "vitest killed (no exit status)" };
     const ran = /Test Files\s+\d/.test(output) && /Tests\s+\d/.test(output);
     if (!ran) return { exit: 2, ran: false, failed: false, reason: "no vitest summary (crash before/at run)" };
-    // DSD-1531（task-223 J2）：绿 = exit 0 ∧ 无 Errors 行 ∧ Tests 行无 failed，三条缺一不可。
+    // J2：绿 = exit 0 ∧ 无 Errors 行 ∧ Tests 行无 failed，三条缺一不可。
     // 旧版只看 Tests 文本行 ⇒ 「Tests 111 passed (111)」+「Errors 1 error」+ exit 1 会被判绿
     // （unhandled rejection 不计入 Tests 计数，只在 Errors 行与 exit code 上体现）。
     const textFailed = /Tests\s+[^\n]*?(\d+) failed/.test(output);
@@ -81,7 +81,7 @@ function selftest() {
     check("有失败：report-only ⇒ 0，enforce ⇒ 1", classify({ spawnError: null, status: 1, output: failOut }, false).exit === 0 && classify({ spawnError: null, status: 1, output: failOut }, true).exit === 1);
     check("有失败时 failed=true（供打印分支）", classify({ spawnError: null, status: 1, output: failOut }, false).failed === true);
 
-    // DSD-1531 反向夹具（task-223 J3）：文本全绿但进程异常 ⇒ 必须判红。
+    // J3 反向夹具：文本全绿但进程异常 ⇒ 必须判红。
     const greenTextButExit = " Test Files  4 passed (4)\n      Tests  42 passed (42)\n";
     const unhandledGreen = " Test Files  4 passed (4)\n      Tests 111 passed (111)\n\n⎯⎯ Unhandled Errors ⎯⎯\n\n      Errors  1 error\n";
     const v1 = classify({ spawnError: null, status: 1, output: greenTextButExit }, false);

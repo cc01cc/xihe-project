@@ -1,10 +1,10 @@
 #!/usr/bin/env node
 /**
- * task-720：已知踩坑注释转可失败门（第一批）—— 「多构造器 + 无 @Autowired」固化成门。
+ * 已知踩坑注释转可失败门（第一批）—— 「多构造器 + 无 @Autowired」固化成门。
  *
  * 源事故：`cp/chat/UserQuestionService.java:118-128` 的注释写着「双构造器必须显式 @Autowired」，
  * 因为 Spring 在候选构造器 >1 时回退到「no-arg or explicit annotation」，两个普通构造器会让
- * bean 无法实例化（task-5 踩过）。这类坑此前只靠注释传递，没有任何会红的机制。
+ * bean 无法实例化（踩过）。这类坑此前只靠注释传递，没有任何会红的机制。
  *
  * 规则（只看 production 源码 `packages/*\/src/main/java/**\/*.java`）：
  *   同一个类/枚举/记录内声明的构造器数 >= 2 且**没有任何一个**构造器带 `@Autowired`
@@ -35,7 +35,7 @@
  *   node packages/xhkit/src/gates/check-spring-ctor-injection.mts --json
  *   node packages/xhkit/src/gates/check-spring-ctor-injection.mts --selftest
  *
- * 退出码（task-156/157 同口径）：
+ * 退出码：
  *   0 = 干净 / 命中已在基线内
  *   1 = 未登记命中或超基线
  *   2 = 结构性判不了（缺扫描根、非 git 工作树、读文件失败、基线缺失/损坏、参数错）
@@ -474,7 +474,7 @@ function renderBaseline(scan, roots, repoRoot) {
   const { files, total } = baselineFromTally(scan.tally);
   return {
     _note:
-      'task-720 ratchet 基线（grandfather）。登记「同一类型内构造器 >= 2 且无任何构造器带 ' +
+      'ratchet 基线（grandfather）。登记「同一类型内构造器 >= 2 且无任何构造器带 ' +
       '@Autowired」的存量，按「文件 → 命中计数」。只许降不许升：任一计数升高 ⇒ ' +
       'check-spring-ctor-injection.mjs exit 1。判据是结构性的（不判定类是不是 Spring bean），' +
       'JPA 实体/DTO/异常的双构造器同样计入；逐条处置与待修清单见 ' +

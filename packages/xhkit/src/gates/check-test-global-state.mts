@@ -1,12 +1,12 @@
 #!/usr/bin/env node
 /**
- * BL-262 guard (D): no **process-global mutation** in Rust test code unless it is explicitly
+ * Guard: no **process-global mutation** in Rust test code unless it is explicitly
  * isolated. This is the "把教训变成静态门" half of the fix — the CWD race itself was removed by
  * making the tests take an absolute root, and this check stops the next one from sneaking back in.
  *
  * Why a check and not a doc line: the failing mode is invisible in review (a `set_var` inside a
  * `#[test]` looks local) and only shows up as a random failure in a *different* module, exactly
- * how BL-262 hid for weeks (`cargo test --lib` red 9/10 times, a different checkpoint test each run).
+ * how the hole hid for weeks (`cargo test --lib` red 9/10 times, a different checkpoint test each run).
  *
  * Rule: inside `#[cfg(test)]` regions, `set_var(`, `remove_var(` and `set_current_dir(` are only
  * allowed when the innermost enclosing function either
@@ -41,7 +41,7 @@ function lineAt(text, index) {
 /**
  * Last index of the raw string literal that opens at `start` (a `r` / `br` prefix), or -1 when
  * `start` is not a raw string. `r"…"` and `r#…"#` style literals may contain quotes and braces,
- * so they have to be skipped wholesale (task-45: a brace inside one shifted every later region).
+ * so they have to be skipped wholesale (a brace inside one shifted every later region).
  * @returns {number} index of the last character of the literal, or -1
  */
 function rawStringEnd(text, start) {

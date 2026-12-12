@@ -1,5 +1,5 @@
 /**
- * task-42: the jar-state snapshot is the single sample the boot plan and the window gate share.
+ * The jar-state snapshot is the single sample the boot plan and the window gate share.
  *
  * Every case here is pure node (tmp dirs + fake git): no stack, no Docker, no Maven. The real-stack
  * green run (J1) is a separate, Lead-scheduled window — see
@@ -101,14 +101,14 @@ function snapshotFor(dir, extra = {}) {
   return buildJarSnapshot({ state: jarState({ dir }), targetDir: dir, runId: 'host-1-abc', seq: 1, sampledBy: 'boot-plan', ...extra })
 }
 
-test('task-42: the sample id is observable, stable and safe to grep', () => {
+test('the sample id is observable, stable and safe to grep', () => {
   assert.equal(snapshotId({ runId: 'host-1700000000-ff00', seq: 2 }), 'snap-host-1700000000-ff00-2')
   // Junk in the run id cannot smuggle a space/newline into a log line or a filename.
   assert.equal(snapshotId({ runId: 'a b\n../x' }), 'snap-abx-1')
   assert.equal(snapshotId({ runId: 'x', seq: 0 }), 'snap-x-1', 'a bad seq degrades to 1, never to snap-x-0')
 })
 
-test('task-42: every file-level field is a bare name (only the build dir itself is absolute)', () => {
+test('every file-level field is a bare name (only the build dir itself is absolute)', () => {
   const dir = tempDir('xihe-jar-snapshot-paths-')
   try {
     pairedJar({ dir })
@@ -134,7 +134,7 @@ test('task-42: every file-level field is a bare name (only the build dir itself 
   }
 })
 
-test('task-42: the record round-trips into the SAME reader input, so boot plan and gate judge one read', () => {
+test('the record round-trips into the SAME reader input, so boot plan and gate judge one read', () => {
   const dir = tempDir('xihe-jar-snapshot-same-')
   try {
     const { jarPath, sidecar } = pairedJar({ dir })
@@ -162,7 +162,7 @@ test('task-42: the record round-trips into the SAME reader input, so boot plan a
   }
 })
 
-test('task-42 J2: a jar changed behind its sidecar is still identity-mismatch through the snapshot', () => {
+test('J2: a jar changed behind its sidecar is still identity-mismatch through the snapshot', () => {
   // The negative control for this card: sharing one read must not soften the reader. If a jar replaced
   // after the stamp ever came back `fresh`, the "fix" would be a widened criterion, not a shared sample.
   const dir = tempDir('xihe-jar-snapshot-mismatch-')
@@ -180,7 +180,7 @@ test('task-42 J2: a jar changed behind its sidecar is still identity-mismatch th
   }
 })
 
-test('task-42 J1 reachability: HEAD moved past the sidecar tree ⇒ the shared sample says stale `build`, not fresh', () => {
+test('J1 reachability: HEAD moved past the sidecar tree ⇒ the shared sample says stale `build`, not fresh', () => {
   // This is the condition that used to be visible **only** to the preflight (boot plan's cheap check
   // reads mtime + identity, both green). `decideSharedSample` runs the reader's state machine over the
   // same sample, so the self-heal branch fires on content instead of on a read gap.
@@ -208,7 +208,7 @@ test('task-42 J1 reachability: HEAD moved past the sidecar tree ⇒ the shared s
   }
 })
 
-test('task-42: `missing`/`degraded` answer `fallback` — never a silent fresh (the gate keeps deciding)', () => {
+test('`missing`/`degraded` answer `fallback` — never a silent fresh (the gate keeps deciding)', () => {
   const dir = tempDir('xihe-jar-snapshot-fallback-')
   try {
     const jarPath = join(dir, 'control-plane-0.1.0.jar')
@@ -224,7 +224,7 @@ test('task-42: `missing`/`degraded` answer `fallback` — never a silent fresh (
   }
 })
 
-test('task-42: the handoff survives a write/read round trip through the run dir', () => {
+test('the handoff survives a write/read round trip through the run dir', () => {
   const dir = tempDir('xihe-jar-snapshot-file-')
   try {
     pairedJar({ dir })
@@ -243,7 +243,7 @@ test('task-42: the handoff survives a write/read round trip through the run dir'
   }
 })
 
-test('task-42 J4: an expired snapshot is refused, and a bad handoff is never quietly re-read as green', () => {
+test('J4: an expired snapshot is refused, and a bad handoff is never quietly re-read as green', () => {
   const dir = tempDir('xihe-jar-snapshot-expired-')
   try {
     pairedJar({ dir })
@@ -277,7 +277,7 @@ test('task-42 J4: an expired snapshot is refused, and a bad handoff is never qui
   }
 })
 
-test('task-42: a sample with no jar hands back nothing (the gate reads the artifact itself)', () => {
+test('a sample with no jar hands back nothing (the gate reads the artifact itself)', () => {
   const snapshot = buildJarSnapshot({
     state: { jar: null, newestSource: { path: 'x', mtimeMs: 1 }, sidecar: { state: 'missing', identity: null }, sample: { sidecarRead: null, jarHash: null } },
     targetDir: 'C:/xihe-build/e2e',
@@ -291,7 +291,7 @@ test('task-42: a sample with no jar hands back nothing (the gate reads the artif
   assert.equal(verdict.verdict, 'absent')
 })
 
-test('task-42: the manifest content in the record is the manifest on disk (identity travels with the sample)', () => {
+test('the manifest content in the record is the manifest on disk (identity travels with the sample)', () => {
   const dir = tempDir('xihe-jar-snapshot-manifest-')
   try {
     const { jarPath, sidecar } = pairedJar({ dir, commit: OTHER_COMMIT })

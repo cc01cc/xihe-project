@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/** BL-461 / PLAN-0727: zero-execution guard fixtures (no Maven needed). */
+/** zero-execution guard fixtures (no Maven needed). */
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";

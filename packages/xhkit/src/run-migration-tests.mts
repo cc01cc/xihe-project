@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// task-192（infra-1，2026-11-13）：`mise run test:cp:migration` 的执行体。
+// `mise run test:cp:migration` 的执行体（infra-1，2026-11-13）。
 //
-// 为什么不把 mvn 命令直接写进 mise.toml（task-181 证据包 §5 给的那两行）：
+// 为什么不把 mvn 命令直接写进 mise.toml（证据包里给的那两行）：
 //   本机 mise 用 **cmd.exe** 执行 run 串，`$(...)` **不会被展开**。实测（2026-11-13 09:54）：
 //   直接把 `-Dtest=$(node gates/check-migration-test-coverage.mts --test-filter)` 交给 mvn，
 //   surefire 报 `No tests matching pattern "$(node ... --test-filter)" were executed!` ⇒ BUILD FAILURE。

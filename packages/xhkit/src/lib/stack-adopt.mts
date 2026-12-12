@@ -1,4 +1,4 @@
-// task-76（issue: dev-stack acquire 只写租约不写 pidFile）：
+// （issue: dev-stack acquire 只写租约不写 pidFile）：
 // 「认领」必须把**两份**状态一起落盘——租约（声明）与 pid 记录（佐证）。少了后者，
 // status 的 alive/factsOk 恒为 false（它只读 pidFile），于是刚认领完的栈仍然报
 // stack is not fully up —— 全绿却 exit 1 的假红，会训练人忽略 status。

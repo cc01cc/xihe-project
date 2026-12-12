@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * task-898 / D-1930: DEV-038 resource-family count gate.
+ * DEV-038 resource-family count gate.
  *
  * DEV-038 stated two different numbers for the same thing: §1 said "5 shapes" while
  * §5 said "six shapes" above a six-row table. Both numbers were right — 5 registered

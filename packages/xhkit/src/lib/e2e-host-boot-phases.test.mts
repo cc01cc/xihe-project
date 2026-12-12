@@ -1,10 +1,10 @@
 #!/usr/bin/env node
 /**
- * 接线级测试（task-86 第五形态）：断言**真实 runner 的相位顺序**，而不是手工复刻的接线。
+ * 接线级测试（第五形态）：断言**真实 runner 的相位顺序**，而不是手工复刻的接线。
  *
  * 为什么需要这一份：`e2e-preflight-gate.test.mjs` 的 T1/T2/T6 用 `simulateRun()` 复刻
  * `e2e-host.mjs main()` 的接线，断言对象是「库函数 + 复刻逻辑」。2026-11-08 实测：把
- * `runPreflightGate()` 挪到 `resolveCpBootPlan()`（内含 mvn 重建）之前——也就是 PLAN-0680 缺陷 ①
+ * `runPreflightGate()` 挪到 `resolveCpBootPlan()`（内含 mvn 重建）之前——也就是缺陷 ①
  * 复发——`node --test "scripts/lib/*.test.mjs"` 仍然 **270/270 全绿**。复刻逻辑不会被真实接线的
  * 漂移带红。
  *
@@ -17,7 +17,7 @@
  *   T8：**闸门自检**——用真实 `--help` 输出去掉 `--plan-only` 那一行，验证闸门确实会红、
  *       且不会误伤（删掉无关 flag 不触发）；把"接缝被删 ⇒ 红"从一次性演示变成 CI 可复现。
  *
- * 反面口径（task-86 明确不接受的糊法）：读源码正则匹配行号。这里一个字符都没读源码。
+ * 反面口径（明确不接受的糊法）：读源码正则匹配行号。这里一个字符都没读源码。
  */
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'

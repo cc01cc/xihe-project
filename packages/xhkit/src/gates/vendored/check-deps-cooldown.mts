@@ -3,7 +3,7 @@
 // origin: one@40a204c25^ (2026-11-27)；唯一实现，直接修改，不再同步
 // 分叉：正文与上游一致，无 --root 覆写
 /**
- * task-1344 · 供应链冷却期检查门（pnpm / uv / cargo / maven 统一 48h）。
+ * 供应链冷却期检查门（pnpm / uv / cargo / maven 统一 48h）。
  *
  * <p>为什么要分两种机制：pnpm 的 `minimumReleaseAge` 与 uv 的 `exclude-newer` 是**原生支持**，
  * 改配置/写回时间戳就生效；cargo 与 maven **没有原生冷却开关**（cargo 无「只解析 N 天前发布」的
@@ -216,8 +216,8 @@ export function collectCargo(root, candidates) {
         available = false;
     }
     if (!available) {
-        /* 既有限制：`cargo outdated` 未安装（安装属 task-1345），不为升级装全局工具。 */
-        problems.push("NOTE_CARGO_OUTDATED_UNAVAILABLE cargo outdated 未安装（task-1345 承接）");
+        /* 既有限制：`cargo outdated` 未安装（安装属另一项工作），不为升级装全局工具。 */
+        problems.push("NOTE_CARGO_OUTDATED_UNAVAILABLE cargo outdated 未安装（后续承接）");
     }
     return {
         sourceFiles: manifests.length,
@@ -491,7 +491,7 @@ export function dedupeCandidates(candidates) {
 
 /**
  * 尝试取 `cargo outdated --format json`。未安装 / 解析失败一律返回 null，
- * 由调用方回退到「清单当前声明版本」——本卡不装 `cargo-outdated`（属 task-1345）。
+ * 由调用方回退到「清单当前声明版本」——本门不装 `cargo-outdated`（属另一项工作）。
  */
 export function readCargoOutdatedJson(root = ONE_ROOT) {
     const dir = join(root, RUNTIME_DIR_REL);

@@ -11,7 +11,7 @@
  *
  *   跨语言仓库里，语料不覆盖四种语言包 + SQL/YAML/JSON 时，"零命中"结论不可信。
  *
- *   实证（PLAN-0622 M0.3 对账）：
+ *   实证（对账）：
  *   - 首轮漏 `packages/runtime` → `WorkspaceOperationLock` 报"0 命中"，实际 16 处；
  *   - 漏 `.sql` → 表名类 token 假 0（`runtime_jobs`/`ledger_operations` 实际在迁移里）；
  *   - 漏 `.py` → `DiagnosticsLedger` 报"0 命中"，实际在
@@ -19,7 +19,7 @@
  *   三轮补齐后 code-hit-0 从 43 → 34 → 32。
  * ─────────────────────────────────────────────────────────────────────────────
  *
- * 三态判定（与 PLAN-0622 evidence/m0-3-term-reconcile.md 同口径）：
+ * 三态判定：
  *   一致       代码里能找到该标识（大小写敏感、子串命中）
  *   预期 0 命中 该 token 本就不该出现在代码里（路径/行号/backlog ID/`表.列` 串/禁止写法/历史名）
  *              → 必须显式登记原因（这就是本脚本把"预期"变成契约的地方）
@@ -37,7 +37,7 @@
 import fs from "node:fs";
 import path from "node:path";
 
-/** A03 自主副本（task-1210）：xhkit 统一从仓库根运行。 */
+/** 自主副本：xhkit 统一从仓库根运行。 */
 const REPO_ROOT = path.resolve(process.cwd());
 
 const args = process.argv.slice(2);
@@ -82,23 +82,23 @@ const EXPECTED_ZERO = {
     participant: "Mermaid 序列图关键字（§1.1a 反例：禁止裸写）；领域概念用 session participant",
     // 禁止写法列 / 历史名（代码里本就不该有）
     revert_snapshot: "DEV-032 §2.3 禁止写法：写前恢复点正名是 checkpoint",
-    ExecutionLease: "PLAN-0474 已改名的历史名（正名 workspace operation lock）",
+    ExecutionLease: "已改名的历史名（正名 workspace operation lock）",
     // `表.列` 组合串：表名与列名在代码里分开出现，组合串天然 0 命中
     "sessions.user_id": "组合串；且属 §1.1 历史形态（user-only schema）",
     "workspace_users.user_id": "组合串；workspace_users 已被 V89 删除（历史形态）",
     "provider_connections.owner_id": "组合串；§1.1 历史形态 user-only 字段",
     "ledger_operations.actor_type": "组合串；表名历史形态 session_operations（V33 改名）",
     "role_bindings.subject_type": "组合串；表名 role_bindings 与列名 subject_type 分开出现",
-    "agent_principals.scope": "组合串；scope 列由 PLAN-0622 T0.2 落地（未实现）",
+    "agent_principals.scope": "组合串；scope 列尚未实现",
 };
 
 /** 未实现白名单：token → 承接计划。代码 0 命中是预期内的，不算缺陷。 */
 const NOT_IMPLEMENTED = {
-    wakePolicy: "PLAN-0623（session participant 策略）",
-    respondPolicy: "PLAN-0623",
-    guard_agent: "PLAN-0622 M2 / PLAN-0623（预制 agent 主体）",
-    PERSONAL: "PLAN-0622（agent scope 三档）",
-    CREATE_OWN_AGENT: "PLAN-0622 M1 T1.1（授权原子）",
+    wakePolicy: "session participant 策略",
+    respondPolicy: "session participant 策略",
+    guard_agent: "预制 agent 主体",
+    PERSONAL: "agent scope 三档",
+    CREATE_OWN_AGENT: "授权原子",
 };
 
 /** 非标识规则：路径/行号、backlog ID、复合枚举、`表.列` 形式。命中即不计。 */
@@ -108,8 +108,8 @@ const NON_IDENTIFIER_RULES = [
         "文件名 / 行号引用（不是代码标识）",
     ],
     [/\//, "路径或行号引用"],
-    // 2026-11-18（D-1850）：原规则只覆盖 M/CTX/P0/BL/K，**漏了 D 号**。
-    // 后果：术语表里合法的裁定号（如 DEV-032:114 的 `D-1783` ← HUMAN/AGENT 等价面那节的裁定出处）
+    // 原规则只覆盖 M/CTX/P0/BL/K，**漏了 D 号**。
+    // 后果：术语表里合法的裁定号（如某条目引用的真实裁定号）
     // 被当成「代码标识符」→ 代码 0 命中 → 判 red「术语表可能写了一个不存在的名字」。
     // D 号是台账裁定编号（append-only，唯一登记在 lead-decisions-ledger.md），与代码标识无关。
     [/^(M|CTX|P0|BL|K|D)-?\d+$/, "backlog / 里程碑 / **D 号裁定** ID（DEV-032 §0 规则 3：ID 不改）"],

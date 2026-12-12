@@ -1,12 +1,12 @@
 #!/usr/bin/env node
 /**
- * Scan log-like files for plaintext secrets (PLAN-196 M4 gate for PLAN-195 M6).
+ * Scan log-like files for plaintext secrets.
  *
- * task-174 (2026-11-17) — scan face narrowed to git-TRACKED files:
+ * 2026-11-17 — scan face narrowed to git-TRACKED files:
  * the gate used to scan logs/ unconditionally, which made it fire on gitignored
  * runtime logs (HIT bare-secret-field logs/cp.out.log:125 on 2026-11-17) and
  * kept \`mise run lint\` permanently red — a standing false signal that drowns
- * real ones (D-1005 family: the gate was scanning objects it does not own).
+ * real ones (the gate was scanning objects it does not own).
  * Boundary: runtime logs are NOT the secrets surface. If a secret is printed
  * into a runtime log, that is a defect of the PRINTER (redaction discipline,
  * DEV-004 / RedactingWriter), never something a log-file scanner should patch.
@@ -36,7 +36,7 @@ const PATTERNS = [
   { name: 'bearer-token', re: /Bearer\s+[A-Za-z0-9._~+/=-]{8,}/gi },
   { name: 'jwt', re: /eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+/g },
   { name: 'private-key', re: /-----BEGIN [A-Z ]*PRIVATE KEY-----/g },
-  // XH Channel (PLAN-245): envelope payloads must never carry secrets; catch
+  // XH Channel: envelope payloads must never carry secrets; catch
   // Authorization/pwd-style keys inside channel/LogRecord JSON fields.
   {
     name: 'quoted-secret-field',
@@ -148,7 +148,7 @@ function scan(roots, cwd = process.cwd()) {
 
 const SECRET_LINE = 'service_token: super-secret-value-12345'
 
-/** Built-in fixtures (task-174): the reverse control lives here, not in e2e. */
+/** Built-in fixtures: the reverse control lives here, not in e2e. */
 function selftest() {
   const root = mkdtempSync(join(tmpdir(), 'scan-log-secrets-selftest-'))
   const repo = join(root, 'repo')

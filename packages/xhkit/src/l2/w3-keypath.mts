@@ -1,5 +1,5 @@
 /**
- * W3 P0 keypath list (task-2106 / D-2035).
+ * W3 P0 keypath list.
  *
  * The regular W3 gate runs 30-50 P0 cases instead of all 326 host tests.
  * The file format is deliberately small and reviewable:

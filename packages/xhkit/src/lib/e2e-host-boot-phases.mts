@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * 真实 runner 的「开窗相位顺序」——顺序变成数据，main() 只是执行器（task-86 第五形态）。
+ * 真实 runner 的「开窗相位顺序」——顺序变成数据，main() 只是执行器（第五形态）。
  *
  * 缺陷形状（一手事实，2026-11-08）：`e2e-preflight-gate.test.mjs` 的 T1/T2/T6 用 `simulateRun()`
  * **手工复刻** runner 接线，断言对象是「库函数 + 复刻逻辑」。把 `e2e-host.mjs` 的
@@ -19,7 +19,7 @@
  * 语句**（重活短路：不重建、不跑 preflight、不起栈），打印 declared（计划）与 executed（实际进入
  * 顺序）。因为干跑走的就是生产路径上那两条语句，把 gate 连同 `enter()` 一起搬走 ⇒ executed 变形
  * ⇒ `--plan-only` exit 1 ⇒ 单测真的红。`packages/xhkit/src/lib/e2e-host-boot-phases.test.mts` 的 T5 就是这么
- * 断言的（正例贴输出、负例见 task-86 回报里的漂移实测）。
+ * 断言的（正例贴输出、负例是漂移实测）。
  */
 
 /** 本轮开窗前必须按序完成的相位（名字是契约，改名字等于改接线，别随手改）。 */
@@ -57,7 +57,7 @@ export class BootPhaseOrderError extends Error {
     super(
       `e2e-host boot phase order violated: ${detail}; the preflight gate must run AFTER the CP boot plan`
       + ' (resolveCpBootPlan() rebuilds a stale jar first — a gate-first order re-locks the defect that'
-      + ' PLAN-0375 R2 / PLAN-0680 fixed)'
+      + ' a gate-first order re-locks the defect this order exists to prevent)'
       + ` plan=[${plan.join(' -> ')}] executed=[${trail.join(' -> ')}]`,
     )
     this.name = 'BootPhaseOrderError'

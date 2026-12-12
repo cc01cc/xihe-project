@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * D-766（用户裁定 P5=A）乙案最小版：dev 栈管理员密码的**确定性来源**。
+ * 乙案最小版（用户裁定 P5=A）：dev 栈管理员密码的**确定性来源**。
  *
  * 问题：`DataSeeder` 只在 `admin@xihe.local` **不存在**时按 `XIHE_DEV_ADMIN_PASSWORD`
  * 建行，存量库里随机生成的旧密码不会被更新 ⇒ 拿不到密码就没法登录 dev 栈。
@@ -18,7 +18,7 @@
  *      `xihe` CLI 同一口径；fill-gaps）—— **仅首次种子**，不覆盖 ②
  *   4. 生成一次（24 字节 base64url = 32 字符）并持久到 ② 的路径，此后稳定复用
  *
- * B′ 与旧序（D-766 乙案）的唯一差别：②③ **对调**。旧的 `.env` 优先会让持久文件被永久遮蔽
+ * B′ 与旧序的唯一差别：②③ **对调**。旧的 `.env` 优先会让持久文件被永久遮蔽
  * （实测主检 `source=env-file` 且 `hasFile=true`，改了 `.env.local` 悄悄换掉登录密码），
  * 现在**文件存在即文件生效**，改 `.env.local` 不再影响已持久化的 checkout。
  * 显式 OS env 仍在最前，CI/临时验证的覆盖通道保留。
@@ -34,7 +34,7 @@ import { randomBytes } from "node:crypto";
 import { dirname, resolve } from "node:path";
 import { loadEnvFileChain } from "./env-file.mts";
 
-/** 与 CP `DataSeeder` 同一个注入键（PLAN-0547）。 */
+/** 与 CP `DataSeeder` 同一个注入键。 */
 export const ADMIN_PASSWORD_ENV = "XIHE_DEV_ADMIN_PASSWORD";
 
 /** 相对 checkout 根的持久位置（`.local/` 已在 .gitignore，见 .gitignore §Dev/test data）。 */
@@ -121,7 +121,7 @@ export function resolveDevAdminPassword({
         };
     }
 
-    // PLAN-0770：`persist: false` 是**只读观察**（status/诊断用）——绝不因为"看一眼来源"
+    // `persist: false` 是**只读观察**（status/诊断用）——绝不因为"看一眼来源"
     // 就凭空生成并落盘一份凭据。命不中任何一层时报 `source: "missing"`，由调用方显示
     // "尚未材料化"，而不是让读操作产生副作用。
     if (!persist) {
@@ -146,7 +146,7 @@ function chainValue(name, cwd) {
 }
 
 /**
- * `.env` 链里某个键的**值与来源文件**（PLAN-0770）。来源取自 `env-file.mjs` 自己的
+ * `.env` 链里某个键的**值与来源文件**。来源取自 `env-file.mjs` 自己的
  * `origins` 映射 —— 不在本模块重排链顺序（第二份链条 = 同一事实多处写）。
  */
 function chainOrigin(name, cwd) {
@@ -160,7 +160,7 @@ function chainOrigin(name, cwd) {
 }
 
 /**
- * **只读**来源描述（PLAN-0770 INV-3）：给 `status` / `--json` 用，回答「当前 checkout 的
+ * **只读**来源描述：给 `status` / `--json` 用，回答「当前 checkout 的
  * dev 管理员凭据现在会取自哪一层」，而**不**产生任何副作用（不生成、不落盘）。
  *
  * 契约（D4 值零外泄）：返回的每个字段都必须能回答「它能不能反推密码」——
@@ -195,9 +195,9 @@ export function devAdminEmail(env = process.env) {
 }
 
 /**
- * 密码值**只接受非空 string**（BL-527 护栏 A）。
+ * 密码值**只接受非空 string**（护栏 A）。
  *
- * 事故（2026-11-09 W-23 后）：`dev-stack.mjs` 把 `resolveDevAdminPasswordSafe()` 的**结果对象**
+ * 事故（2026-11-09 后）：`dev-stack.mjs` 把 `resolveDevAdminPasswordSafe()` 的**结果对象**
  * 当成密码传下来，Node 把它写进子进程 env 时强转成 `"[object Object]"`（15 字符）——
  * 长度 ≥12 不触发 `ResetAdmin` 的短密码告警，于是这个串被 bcrypt 写库，**任何真实密码都 401**，
  * 而起栈日志照样打印 `ok … length=36`（打的是解析元数据的 length 字段）。宁可抛错，不可静默强转。
@@ -270,14 +270,14 @@ function psLiteral(value) {
     return `'${String(value).replace(/'/g, "''")}'`;
 }
 
-/** `ResetAdmin.java` 的**非 argv** 输入通道（BL-523 / D-766 后续）：优先级高于已废弃的 `--password`。 */
+/** `ResetAdmin.java` 的**非 argv** 输入通道：优先级高于已废弃的 `--password`。 */
 export const RESET_ADMIN_PASSWORD_ENV = "XIHE_RESET_ADMIN_PASSWORD";
 
 /**
  * 生成调用既有 `reset-admin.ps1` 的 PowerShell 参数（`pwsh` / `powershell.exe` 通用）。
  *
  * 关键点：命令行里**不再出现任何密码**（连 `$env:` 引用都去掉更干脆）。密码只经子进程 env
- * `XIHE_RESET_ADMIN_PASSWORD` 传给 `ResetAdmin.java`（`stdin > env > --password`，见 BL-523）；
+ * `XIHE_RESET_ADMIN_PASSWORD` 传给 `ResetAdmin.java`（`stdin > env > --password`）；
  * 命令行会进进程表与 shell 历史，这条链路必须彻底不碰它。
  *
  * @param {{wrapperPath: string, stackId: string}} options
@@ -292,7 +292,7 @@ export function buildResetAdminCommand({ wrapperPath, stackId }) {
  * 给 `reset-admin.ps1` 子进程准备 env：在既有 env 上叠加非 argv 密码通道。
  * **这是密码在本链路里唯一的传递方式**（不写盘、不进 argv、不进日志）。
  *
- * BL-527 护栏 A：出口强制校验——非 string / 空串 / 含 `[object …]` 一律抛 TypeError。
+ * 护栏 A：出口强制校验——非 string / 空串 / 含 `[object …]` 一律抛 TypeError。
  * Node 对非 string 的 env 值会 `String()` 强转（对象 ⇒ `"[object Object]"`），这个强转
  * 曾把库里的密码写成 15 字符的对象字符串，因此绝不能静默通过。
  */
@@ -305,7 +305,7 @@ export function resetAdminEnv({ env = process.env, password }) {
  * 非密元数据行（**绝不**含密码值）：来源 / 落盘路径。
  * 任何新增字段都必须先回答「它能不能反推密码」。
  *
- * PLAN-0770 D4：**连长度都不报**（长度也是派生量，可按长度缩小搜索空间）。
+ * **连长度都不报**（长度也是派生量，可按长度缩小搜索空间）。
  * 老版本打过 `length=36`，已按用户裁定的凭据卫生口径删除。
  */
 export function formatDevAdminPassword(result) {
@@ -315,11 +315,11 @@ export function formatDevAdminPassword(result) {
 }
 
 /**
- * D-1753 ①（task-42 抽纯函数）：upsert **结论行**的唯一格式化出口。
+ * ①：upsert **结论行**的唯一格式化出口。
  * 原来 ok/FAILED/skipped 三类行是 dev-stack.mjs 里的内联模板串，「每条结论行都带
- * source=/persisted=」这条可答性契约没有常驻守卫（task-62 的验证 harness 随 .tmp 清了）。
+ * 「source=/persisted=」这条可答性契约没有常驻守卫（旧验证 harness 已随临时目录清掉）。
  * 抽到这里与 formatDevAdminPassword 同址：零 I/O、只格式化**非密元数据**，
- * 任何新增字段先回答「它能不能反推密码」（长度也不行 —— PLAN-0770 D4）。
+ * 任何新增字段先回答「它能不能反推密码」（长度也不行）。
  *
  * @param {object} info
  * @param {'ok'|'failed'|'skipped'} info.outcome
@@ -347,7 +347,7 @@ export function formatDevAdminUpsertLine({ outcome, source, persisted, stackId, 
     if (outcome === 'ok') {
         return `[dev-stack] dev admin upsert: ok stack=${stackId}${meta} (value not logged, ${elapsedMs}ms)`;
     }
-    // failed：exit 3 = ResetAdmin 显式报告「用户行不存在」（BL-523），指向建行路径。
+    // failed：exit 3 = ResetAdmin 显式报告「用户行不存在」，指向建行路径。
     const userMissing = exitStatus === 3;
     return `[dev-stack] dev admin upsert: FAILED${meta} (exit ${exitStatus ?? 'spawn-error'}${errorCode ? `, ${errorCode}` : ''}, ${elapsedMs}ms) — `
         + (userMissing
@@ -357,7 +357,7 @@ export function formatDevAdminUpsertLine({ outcome, source, persisted, stackId, 
 
 /* ------------------------------------------------------------------ CLI */
 
-// PLAN-0770 M4：`reset-admin.ps1` 成功后要把同一把钥匙写回持久文件（单源不漂），
+// `reset-admin.ps1` 成功后要把同一把钥匙写回持久文件（单源不漂），
 // 但它不该自己再实现一遍「24B base64url 生成 + 优先级链」——那正是第二份链条。
 // 因此这里开两个**值只走 stdout/stdin** 的子命令（与 `env-file.mjs --print` 同一先例）：
 //   --ensure      按优先级解析；命中 env/env-file 时把它**材料化**到持久文件；都没有则生成并落盘。
@@ -382,7 +382,7 @@ function main(argv = process.argv.slice(2)) {
             process.stderr.write("[dev-admin] 无法解析 dev 管理员密码（生成失败）\n");
             process.exit(1);
         }
-        // **不在 --ensure 里 materialize**（已裁定：D-1753 / PLAN-0770 B′）：
+        // **不在 --ensure 里 materialize**（已裁定）：
         // 命中 env/env-file 时只回报值，不把 env 值写进持久文件 —— 文件即真相、env 链只做种子。
         // 真正的写回只发生在 `reset-admin` 成功后（M4，显式 -WriteBack 动作）。
         process.stderr.write(`[dev-admin] resolved source=${resolved.source} (not materialized)\n`);

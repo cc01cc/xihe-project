@@ -12,7 +12,7 @@ import {
 } from './stack-cargo-target.mts';
 import { DEFAULT_STACK_ID } from './stack-ports.mts';
 
-// PLAN-0656 R1: the default stack must keep the ambient config target, every other
+// The default stack must keep the ambient config target, every other
 // stack must get its own directory anchored to the SAME `.cargo/config.toml` base,
 // and a pre-set CARGO_TARGET_DIR is never rewritten.
 
@@ -58,7 +58,7 @@ test('an existing CARGO_TARGET_DIR always wins (worktree-env / manual override)'
   assert.equal(cargoTargetForStack({ stackId: 'stack-2', projectRoot, env: { CARGO_TARGET_DIR: '  ' } }).endsWith('stack-2'), true);
 });
 
-// task-80: `XH_CARGO_TARGET_ROOT` relocates the whole key family off the workspace
+// `XH_CARGO_TARGET_ROOT` relocates the whole key family off the workspace
 // volume. Two properties matter more than the move itself:
 //   1. UNSET is byte-identical to the pre-080 derivation (the regression guard).
 //   2. SET but unusable THROWS instead of falling back to the old volume.
@@ -150,7 +150,7 @@ test('a relative root is rejected instead of being resolved against the cwd', ()
 });
 
 // Two lanes both running `dev:stack --stack 2` must not compile over each other on the
-// shared root — that is the BL-221 failure relocated to another volume. Linked worktrees
+// shared root — that is the same failure relocated to another volume. Linked worktrees
 // therefore namespace their keys under <root>/<worktree-dir>/; the primary checkout keeps
 // the flat layout the volume move created (main / stack-N / e2e).
 test('linked worktrees namespace their keys; the primary checkout stays flat', () => {

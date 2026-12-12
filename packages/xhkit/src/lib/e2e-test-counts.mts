@@ -1,5 +1,5 @@
 /**
- * BL-421: turn a Playwright JSON report into an explicit pass/fail decision about **how many
+ * turn a Playwright JSON report into an explicit pass/fail decision about **how many
  * tests actually ran**.
  *
  * Why this exists: a spec that gates itself (`test.skip(!process.env.XIHE_E2E_ASK_USER, …)`)

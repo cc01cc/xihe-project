@@ -1,12 +1,12 @@
 #!/usr/bin/env node
 /**
- * PLAN-0534 version consistency check.
+ * version consistency check.
  *
  * Verifies the four manifests are the only authority, production source has no
  * module-version literal, the derivation anchors exist, and CHANGELOG has the
  * expected structure. Read-only; exits 1 on any failure.
  *
- * PLAN-0574 T1.4: the check is exported as checkVersions(root) so `xihe version
+ * The check is exported as checkVersions(root) so `xihe version
  * --check` reuses this exact logic instead of duplicating it. Importing this
  * module no longer runs the check; the CLI entry runs only when executed.
  */

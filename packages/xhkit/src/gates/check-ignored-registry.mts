@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * check-ignored-registry.mjs — task-612 / task-616：runtime 的 #[ignore] 必须逐条有归属。
+ * check-ignored-registry.mjs — runtime 的 #[ignore] 必须逐条有归属。
  *
  * 判据（三件）：
  *   ① 实测标注数 == 登记条数（多一条未登记即红）

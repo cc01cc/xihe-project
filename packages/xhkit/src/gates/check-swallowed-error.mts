@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 /**
- * task-710：CP 禁吞 Error —— `catch (Throwable)` 固化成门。
+ * CP 禁吞 Error —— `catch (Throwable)` 固化成门。
  *
- * 背景（task-18）：`FirstRunContentSeedTrigger` / `FirstRunContentSeedRequestFilter` 曾写
+ * 背景：`FirstRunContentSeedTrigger` / `FirstRunContentSeedRequestFilter` 曾写
  * `catch (Throwable …)`，把 `OutOfMemoryError` / `StackOverflowError` 一起吞掉，JVM 带病继续服务。
  * 那两处已收窄为 `Exception`；本门防的是**复犯**：新代码再出现同类捕获时直接红。
  *
@@ -22,7 +22,7 @@
  *   node packages/xhkit/src/gates/check-swallowed-error.mts --json
  *   node packages/xhkit/src/gates/check-swallowed-error.mts --selftest         # 内置四类反例夹具
  *
- * 退出码（task-156/157 同口径）：
+ * 退出码：
  *   0 = 干净 / 命中已在基线内
  *   1 = 未登记命中或超基线
  *   2 = 结构性判不了（缺扫描根、非 git 工作树、读文件失败、基线缺失/损坏、参数错）
@@ -510,7 +510,7 @@ function renderBaseline(scan, roots, repoRoot) {
   const { files, total } = baselineFromTally(scan.tally);
   return {
     _note:
-      'task-710 ratchet 基线（grandfather）。登记「production 源码里吞 Throwable/Error/' +
+      'ratchet 基线（grandfather）。登记「production 源码里吞 Throwable/Error/' +
       'BaseException、裸 except、TS 空 catch」的存量，按「文件 → 规则 → 计数」。' +
       '只许降不许升：任一计数升高 ⇒ check-swallowed-error.mjs exit 1。' +
       '降低后跑 --write-baseline 收紧并 review 差异。本基线不代表这些命中都合规——逐条定性与盲区见 ' +

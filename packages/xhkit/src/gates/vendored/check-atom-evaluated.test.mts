@@ -2,7 +2,7 @@
 // local canonical — 上游脚本已于 one@40a204c25 (2026-11-30) 退役
 // origin: one@40a204c25^ (2026-11-27)；唯一实现，直接修改，不再同步
 // 分叉：测试随实现本地化
-/** task-968: fixtures for check-atom-evaluated (the script also has --selftest). */
+/** fixtures for check-atom-evaluated (the script also has --selftest). */
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -159,7 +159,7 @@ test('exemptions are owned, only-shrink and time-boxed', () => {
     ),
     [path.join(POLICY, 'Users.java')]: 'class Users { String a = ToolFaceRegistry.ACTION_B; }',
   });
-  const entry = (atom, reviewBy) => ({ atom, reason: 'fixture', ownerCard: 'task-968', reviewBy });
+  const entry = (atom, reviewBy) => ({ atom, reason: 'fixture', ownerCard: 'selftest-fixture', reviewBy });
   try {
     const exempt = evaluate({ repoRoot: root, exemptions: { maxEntries: 1, entries: [entry('ACTION_A', '2099-12-31')] } });
     assert.equal(exempt.findings.find((f) => f.atom === 'ACTION_A')?.exempted, true);

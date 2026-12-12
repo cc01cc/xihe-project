@@ -3,7 +3,7 @@ import { test } from 'node:test';
 
 import { classifyListener, SERVICE_OWNER, serviceForPort } from './stack-orphan.mts';
 
-// PLAN-0656 R3/R5: the ownership decision must be pure and testable without PowerShell.
+// the ownership decision must be pure and testable without PowerShell.
 // Ownership = listens on a stack port AND matches the service identity profile;
 // anything else is foreign (reported, never killed).
 

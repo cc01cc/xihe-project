@@ -3,7 +3,7 @@
 // "for this batch and this pinned SHA, exactly what will be run, under which
 // preconditions, and where does the evidence land?"
 //
-// Discipline (task-44 / internal/A03-xihe/docs/l2-window-protocol.md §6):
+// Discipline (`docs/l2-window-protocol.md` §6):
 // this script is a **planner, not a runner**. It reads the batch manifest and the
 // member spec sources, prints commands, and exits. It never starts a stack, never
 // runs Playwright, never writes a file, and never calls a child process — the

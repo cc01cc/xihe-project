@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 
 const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 const uiRoot = path.join(projectRoot, "packages", "ui");
-// PLAN-0533: log dir and port come from the derived stack env; defaults keep stack-1 unchanged.
+// log dir and port come from the derived stack env; defaults keep stack-1 unchanged.
 const logsDir = path.resolve(projectRoot, process.env.XIHE_LOG_DIR || "logs");
 const logFile = path.join(logsDir, "ui.log");
 
@@ -14,7 +14,7 @@ const logStream = fs.createWriteStream(logFile, { flags: "a" });
 const viteEntry = path.join(uiRoot, "node_modules", "vite", "bin", "vite.js");
 
 /**
- * task-1119: `--ui-mode` 选本包装的**运行形态**，刻意**不叫** `--mode` ——
+ * `--ui-mode` 选本包装的**运行形态**，刻意**不叫** `--mode` ——
  * `--mode` 是 Vite 自己的业务 mode（决定 `loadEnv` 读哪份 `.env.*`），
  * dev 路径必须把它原样透传（HEAD 版就是 `--mode dev`）。
  * 用同一个名字会把「形态」和「env 档」绑死：frozen 想复用 `.env.dev` 就做不到。

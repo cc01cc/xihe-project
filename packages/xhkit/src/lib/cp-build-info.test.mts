@@ -1,9 +1,9 @@
 /**
- * PLAN-0662 L1/L2 unit tests: the build stamp and the freshness verdict the launcher acts on.
+ * Unit tests: the build stamp and the freshness verdict the launcher acts on.
  *
  * Why these matter: the gate's whole value is the `stale → rebuild` decision. If the verdict is
  * wrong in the safe direction it only costs a compile; if it is wrong in the unsafe direction the
- * resident stack silently serves pre-fix classes again (BL-240). So the decision is a pure
+ * resident stack silently serves pre-fix classes again. So the decision is a pure
  * function and every branch — fresh / stale / missing stamp / unknown HEAD / short sha — is
  * pinned here.
  */
@@ -146,7 +146,7 @@ test('evaluateCpFreshness: fresh only when the stamp equals HEAD', () => {
     headCommit: HEAD_A,
     read: () => formatBuildInfo({ commit: HEAD_A.slice(0, 7), builtAt: '', dirty: true }),
   });
-  assert.equal(shortStamp.status, 'dirty', 'BL-325: matching commit + dirty stamp is its own verdict');
+  assert.equal(shortStamp.status, 'dirty', 'matching commit + dirty stamp is its own verdict');
   assert.equal(shortStamp.fresh, false, 'dirty is NOT fresh: callers must not boot it as clean HEAD');
   assert.equal(shortStamp.dirty, true);
 });
@@ -183,7 +183,7 @@ test('writeBuildInfo creates classes/META-INF and stamps HEAD', (t) => {
   assert.equal(file, buildInfoPath(targetDir));
   const { info } = readBuildInfo(targetDir);
   assert.deepEqual(info, { commit: HEAD_A, builtAt: '2026-11-04T21:30:00.000Z', dirty: true });
-  // BL-325: a dirty stamp must NOT be read back as fresh — the same file round-trips to `dirty`.
+  // A dirty stamp must NOT be read back as fresh — the same file round-trips to `dirty`.
   assert.equal(evaluateCpFreshness({ targetDir, headCommit: HEAD_A }).status, 'dirty');
 });
 
@@ -315,7 +315,7 @@ test('externalCpBuildCheck: a declared expectation wins over HEAD', (t) => {
   assert.equal(result.expectedCommit, HEAD_A);
 });
 
-test('BL-325 verdict: fresh / dirty / stale are three distinct answers', () => {
+test('verdict: fresh / dirty / stale are three distinct answers', () => {
   const targetDir = join(projectRoot, 'target-verdict-dirty-test');
   const clean = evaluateCpFreshness({
     targetDir,

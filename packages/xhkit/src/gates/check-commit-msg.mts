@@ -13,7 +13,7 @@
  *   node packages/xhkit/src/gates/check-commit-msg.mts --range 1dd57056..HEAD --json
  *   node packages/xhkit/src/gates/check-commit-msg.mts --range a632de77..HEAD --stats     # 观察窗统计（翻阻断判据）
  *   node packages/xhkit/src/gates/check-commit-msg.mts --range a632de77..HEAD --enforce   # 显式阻断口径（默认即阻断；
- *       xhkit gate run check:commit-msg 走这条，并已是 validate 的依赖，见 D-216）
+ *       xhkit gate run check:commit-msg 走这条，并已是 validate 的依赖）
  *   node packages/xhkit/src/gates/check-commit-msg.mts --range 1dd57056..HEAD --report-only # 只打印、永不失败（回归/观察用）
  *   node packages/xhkit/src/gates/check-commit-msg.mts --range HEAD --strict   # ✗ 未知参数 ⇒ exit 2 + usage，不再静默忽略
  *
@@ -41,9 +41,9 @@ const DEFAULT_SINCE = "1dd57056";
 const EMOJI = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}]/u;
 
 /**
- * 正文 TAB 门（task-877）：只判「本次新增/修改的 Markdown 行」。
+ * 正文 TAB 门：只判「本次新增/修改的 Markdown 行」。
  *
- * 事故：PowerShell here-string 把反引号当转义符，`` `task-858 `` 被吃成 TAB + `ask-858`。
+ * 事故：PowerShell here-string 把反引号当转义符，被反引号包住的词被吃成 TAB + 少了首字母的词。
  * 同一根因已三次出现，所以把它变成可执行门，而不是继续写提醒。
  *
  * 判据：代码围栏（``` / ~~~）**内部**的 TAB 放行（制表符缩进在代码块里合法）；
@@ -329,7 +329,7 @@ const ALLOWLIST = new Map();
 }
 
 /**
- * 逐条**流式**读 `git log <span>` 并回调（task-286）。
+ * 逐条**流式**读 `git log <span>` 并回调。
  *
  * 病根：原实现 `execSync('git log ...', { encoding: "utf8" })` 用的是 Node 默认
  * `maxBuffer` = 1 MiB；而 `a632de77..HEAD` 实测 **1476 条 / 1 265 619 B（1.21 MiB）**

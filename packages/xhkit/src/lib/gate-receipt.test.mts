@@ -1,5 +1,5 @@
 /**
- * task-93：门禁结论契约的用例。
+ * 门禁结论契约的用例。
  *
  * <p>解析器全部用**真实抓下来的输出**做夹具（不是编的），否则「解析器能跑」和
  * 「解析器能读真输出」是两件事。</p>
@@ -44,7 +44,7 @@ const OUT_I18N = JSON.stringify({
     counts: { sourceFiles: 618, keyLiterals: 3711, uniqueKeys: 3258 },
     findings: [{ kind: "unresolved-t" }, { kind: "unresolved-key" }],
 });
-/** task-2 拍图前置门的真实输出形状（stdout = 自己的 receipt JSON）。 */
+/** 拍图前置门的真实输出形状（stdout = 自己的 receipt JSON）。 */
 const OUT_PREFLIGHT_RECEIPT = JSON.stringify({
     schemaVersion: 1,
     gate: "screenshot-preflight",
@@ -124,7 +124,7 @@ test("i18n-scan：坏 JSON ⇒ 不可解析", () => {
     assert.equal(parseI18nScan("not json").parsed, false);
 });
 
-/* ── D-1736：参数形态的检查点在被调用方 ── */
+/* ── 参数形态的检查点在被调用方 ── */
 
 test("assertBareCommand：环境变量前缀必须被拒，并给可判码", () => {
     const bad = assertBareCommand("FOO=1 pnpm exec vitest run");
@@ -274,7 +274,7 @@ test("门表里每条门都声明了 counter，且 counter 在该门 executed �
         vitest: OUT_VITEST,
         mutate: OUT_MUTATE,
         "i18n-scan": OUT_I18N,
-        // task-2：本门 stdout 就是自己的 receipt ⇒ 夹具用**真跑出来的 receipt**（2026-11-16 19:3x 抓取形状）。
+        // 本门 stdout 就是自己的 receipt ⇒ 夹具用**真跑出来的 receipt**（2026-11-16 抓取形状）。
         "screenshot-preflight": OUT_PREFLIGHT_RECEIPT,
     };
     for (const [gate, spec] of Object.entries(GATES)) {

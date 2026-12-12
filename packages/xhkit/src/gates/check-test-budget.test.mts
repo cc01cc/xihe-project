@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/** task-2109: fixtures for the test duration budget gate (no runner needed). */
+/** fixtures for the test duration budget gate (no runner needed). */
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";

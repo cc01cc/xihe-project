@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * PLAN-0612 T1.4-adjacent：端口分配**对照**（A03 事实源 vs ONE 分配文档）。
+ * 端口分配**对照**（本仓事实源 vs 工作区分配文档）。
  *
  * 为什么单独一个门：A03 运行时不依赖 ONE（`packages/xhkit/src/lib/stack-ports.mts` 是事实源），
  * 但"事实源"与 one 的端口**分配文档/编排镜像**仍需防止漂移。本脚本只在 ONE 存在时
@@ -17,11 +17,11 @@
  *         1 = 发现漂移（打印逐项差异；优先于下面的 2）；
  *         2 = --require-mirror 要求镜像比对，但找不到 ONE 工作区（fail-closed，不默认绿）。
  *
- * 注：不提供任何"one 根目录定位开关"（PLAN-0612 决策 #1 已否决该逃逸口）；ONE 根目录
+ * 注：不提供任何"工作区根目录定位开关"（已否决该逃逸口）；根目录
  * 只按"从本仓库向上查找 config/ports.mjs"解析。找不到时**默认**仍允许单独 clone 运行，
  * 但必须是显式 SKIP（`skipped:true` + 人读行 `SKIP (...)`，退出码 0）——**跳过不等于通过**；
  * 门禁/CI 必须带 `--require-mirror`，否则这条唯一的 A03↔ONE 镜像校验在脱离 ONE 的
- * 工作副本里永远不被触发（task-61 P1-3 假信号）。
+ * 工作副本里永远不被触发（假信号）。
  */
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
@@ -31,7 +31,7 @@ import { A03_ROOT } from "../paths.mts";
 const projectRoot = A03_ROOT;
 const args = process.argv.slice(2);
 const json = args.includes("--json");
-/** task-61 P1-3 / AC-3.1：门禁必须能要求"镜像真的比过了"；找不到 ONE 根时不得默认绿。 */
+/** 门禁必须能要求"镜像真的比过了"；找不到工作区根时不得默认绿。 */
 const requireMirror = args.includes("--require-mirror");
 
 function findOneRoot(start) {
@@ -76,7 +76,7 @@ for (const [key, expected] of Object.entries(deriveStack("stack-1").env)) {
 
 const oneRoot = findOneRoot(projectRoot);
 if (!oneRoot || !existsSync(join(oneRoot, "config", "ports.mjs"))) {
-  /* task-61 P1-3：这个分支过去把「找不到 ONE 根」写成 `skipped:false` + `ok:true` + 人读行 `OK (`，
+  /* 这个分支过去把「找不到工作区根」写成 `skipped:false` + `ok:true` + 人读行 `OK (`，
    * 于是同一份漂移表「有 ONE 根 ⇒ exit 1 / 无 ONE 根 ⇒ exit 0」—— 判定真值来自**目录位置**而不是端口是否漂移。
    * 现三处对齐：①`skipped:true`（真跳过了）②人读行 `SKIP (`（跳过 ≠ 通过）③`--require-mirror` ⇒ exit 2。 */
   const reason = `no ONE workspace (config/ports.mjs) found above ${projectRoot}`;

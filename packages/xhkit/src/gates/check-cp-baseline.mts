@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * BL-368 (2026-11-06): explicit CP known-baseline gate.
+ * Explicit CP known-baseline gate (2026-11-06).
  *
  * CP's full suite is red on two *known* baseline items while a larger refactor is pending. `validate`
  * must still be a binary answer, so this script compares the latest surefire reports against
@@ -33,7 +33,7 @@
  * describe the wrong tree — this produced a false "1 new failure" right after a baseline shrink).
  * `--allow-stale-reports` bypasses it explicitly.
  *
- * Report health (BL-370 audit, 2026-11-06) is **observational only and never changes the exit code**:
+ * Report health (2026-11-06) is **observational only and never changes the exit code**:
  *   - any `Tests run: 0` report        ⇒ WARN "zero-test class: <class>" (the invisible failure mode);
  *   - report count dropped vs the last run (≥1) ⇒ WARN;
  *   - Skipped total jumped vs the last run (≥3) ⇒ WARN.
@@ -143,7 +143,7 @@ export function parseReportHealth(reportsDir) {
 }
 
 /**
- * BL-370 audit follow-up: report health is observational (never changes exit code). A zero-test
+ * Report health is observational (never changes exit code). A zero-test
  * class, a shrinking report set, or a skipped jump is exactly how a suite silently stops running.
  */
 export function checkReportHealth({ reportsDir, healthFile }) {

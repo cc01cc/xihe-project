@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Aggregated CI / architecture / process gate runner (`check:arch-ci`, Wave 1 task-2270).
+ * Aggregated CI / architecture / process gate runner (`check:arch-ci`, Wave 1).
  */
 import { spawnSync } from "node:child_process";
 import path from "node:path";
@@ -55,13 +55,13 @@ export const GATES = [
         name: "test-global-state",
         args: ["packages/xhkit/src/gates/check-test-global-state.mts"],
         mode: "report-only" as const,
-        summary: "Rust test process-global state guard (BL-262; D-2044)",
+        summary: "Rust test process-global state guard",
     },
     {
         name: "ignored-registry",
         args: ["packages/xhkit/src/gates/check-ignored-registry.mts", "--check"],
         mode: "report-only" as const,
-        summary: "Runtime #[ignore] registry ownership (D-2045)",
+        summary: "Runtime #[ignore] registry ownership",
     },
 ];
 

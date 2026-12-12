@@ -1,5 +1,5 @@
 /**
- * BL-262 guard tests (D): the static check must flag unguarded process-global mutation in test
+ * Guard tests: the static check must flag unguarded process-global mutation in test
  * code, and must not flag the two legitimate patterns (an `#[ignore]`d isolated test, or a test
  * holding the module's `PROCESS_LOCK`). The real file is covered too: the guard runs against
  * `packages/runtime` in `test:cli`, so a regression there fails the gate.
@@ -119,12 +119,12 @@ test('cfgTestRegions / enclosingFunctions work on brace nesting', () => {
 test('the real runtime tree is clean (this is what test:cli enforces)', () => {
     const file = join(repoRoot, 'packages', 'runtime', 'src', 'dotenv_loader.rs');
     const violations = analyzeSource(readFileSync(file, 'utf8'), 'packages/runtime/src/dotenv_loader.rs');
-    assert.deepEqual(violations, [], 'BL-262 fix keeps dotenv tests off the process CWD');
+    assert.deepEqual(violations, [], 'the fix keeps dotenv tests off the process CWD');
     const checkpointApi = join(repoRoot, 'packages', 'runtime', 'src', 'checkpoint_api.rs');
     assert.deepEqual(analyzeSource(readFileSync(checkpointApi, 'utf8'), 'src/checkpoint_api.rs'), []);
 });
 
-test('a lifetime does not swallow the rest of a cfg(test) module (task-45)', () => {
+test('a lifetime does not swallow the rest of a cfg(test) module', () => {
     // Regression: `&'static str` used to open a "char literal" that ran to the next quote, so
     // `matchingBrace` returned -1 and the whole module fell out of `cfgTestRegions` — the guard
     // reported OK on files it had never scanned.
@@ -144,7 +144,7 @@ test('a lifetime does not swallow the rest of a cfg(test) module (task-45)', () 
     assert.equal(violations[0].function, 'leaks_global_state');
 });
 
-test('braces inside a raw string do not shift the region (task-45)', () => {
+test('braces inside a raw string do not shift the region', () => {
     const source = [
         '#[cfg(test)]',
         'mod tests {',
@@ -159,7 +159,7 @@ test('braces inside a raw string do not shift the region (task-45)', () => {
     assert.equal(analyzeSource(source, 'x.rs').length, 1);
 });
 
-test('char literals holding a brace do not change nesting (task-45)', () => {
+test('char literals holding a brace do not change nesting', () => {
     const source = [
         '#[cfg(test)]',
         'mod tests {',
@@ -175,7 +175,7 @@ test('char literals holding a brace do not change nesting (task-45)', () => {
     assert.equal(analyzeSource(source, 'x.rs').length, 1);
 });
 
-test('every cfg(test) module in the real main.rs is covered end to end (task-45)', () => {
+test('every cfg(test) module in the real main.rs is covered end to end', () => {
     const text = readFileSync(join(repoRoot, 'packages', 'runtime', 'src', 'main.rs'), 'utf8');
     const regions = cfgTestRegions(text);
     assert.ok(regions.length >= 9, `expected at least the 9 cfg(test) regions, got ${regions.length}`);

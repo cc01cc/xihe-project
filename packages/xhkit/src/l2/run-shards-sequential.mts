@@ -12,7 +12,7 @@
 // missCounts. That is the same counter used by the instrumented runs, so the two-shard sum is directly
 // comparable with the 2026-11-02 baseline (A 67 + B 66 = 133).
 //
-// HARDENING (BL-326, 2026-11-05 — a whole L2 round was invalidated by exactly the hole these close):
+// HARDENING (2026-11-05 — a whole L2 round was invalidated by exactly the hole these close):
 //   1. ISOLATED BUILD DIR. Every shard compiles into `--target-root/<runTag>-<shard>` (default under
 //      H:/zeotmp). The main checkout's `target/` is never used: a sibling lane's probe had compiled a
 //      "gate removed" class into it, and a round that ran `surefire:test` on those stale classes looked
@@ -24,17 +24,17 @@
 //      each shard's targetDir, the compile exit code, and the `build-info.properties` commit/dirty when
 //      the build emits it. A round that cannot answer "which tree, which sha, dirty?" is not evidence.
 //   4. GUARD LITERAL. After compiling, a load-bearing literal (default `instance-admin`, the hard gate
-//      that the BL-326 probe removed) must exist inside the compiled class; absent ⇒ fail-fast, because
+//      that the earlier probe removed) must exist inside the compiled class; absent ⇒ fail-fast, because
 //      build and source have drifted apart.
 //
 // USAGE
 //   xhkit l2 run-shards [--root <worktree>] [--out <dir>] [--run-tag <tag>]
 //                                            [--target-root <dir>] [--guard-literal <s>]...
 //                                            [--allow-dirty] [--compile-only]
-//   --root 默认取当前 checkout 的 `git rev-parse --show-toplevel`（BL-362：不再硬编码某个 worktree，
+//   --root 默认取当前 checkout 的 `git rev-parse --show-toplevel`（不再硬编码某个 worktree，
 //   也不再在目录不存在时"只打印一行 fatal 就继续"——启动自检会直接退出并打印实测值）。
 // Env: JAVA_TOOL_OPTIONS must carry the heap cap (e.g. -Xmx4g); this script does not set it silently.
-// Env: 需要能启动 shell 的环境（BL-362）。spawn 用 `shell: true`；若在受限沙箱里仍然 ENOENT，
+// Env: 需要能启动 shell 的环境。spawn 用 `shell: true`；若在受限沙箱里仍然 ENOENT，
 //   脚本会打印可操作提示（改在宿主跑 / 或只跑 mvn 后用 solo-rerun.mjs 消费既有结果），
 //   并把 `spawnError` 写进结果 JSON，而不是让整轮静默失败。
 // The old contract ("caller compiled first, runner only runs surefire") is gone on purpose: the caller's
@@ -58,7 +58,7 @@ const flags = (name) => {
   return values;
 };
 
-// BL-362 (bug 1): 不再硬编码一个可能已不存在的 worktree —— 不传 --root 时取当前 checkout 的
+// bug 1: 不再硬编码一个可能已不存在的 worktree —— 不传 --root 时取当前 checkout 的
 // `git rev-parse --show-toplevel`。实际使用的 ROOT 一律打印（见下方 preflight）：量错树比跑不起来更危险。
 function readToplevel() {
   try {
@@ -85,7 +85,7 @@ const PYTHON = [
 
 mkdirSync(OUT, { recursive: true });
 
-// BL-362: 启动自检 —— 下面三件事任何一件不成立，后面的测量都不可能是证据。上一版在 ROOT 不存在时
+// 启动自检 —— 下面三件事任何一件不成立，后面的测量都不可能是证据。上一版在 ROOT 不存在时
 // 只打印 `fatal: cannot change to …` 然后继续跑（最坏情况：量到了错误的树）。现在直接退出，
 // 并把**实测值**打印出来，让人一眼看出错在哪。
 function preflightFail(message, details) {
@@ -124,7 +124,7 @@ function git(...args) {
 function provenance(label) {
   const raw = git('status', '--short', '--untracked-files=all').split('\n').filter(Boolean);
   const paths = raw.map((line) => line.replace(/^.{2}\s+/u, '').trim());
-  // BL-326: evidence/bookkeeping writes under `.local/` must not make a measurement round look dirty —
+  // Evidence/bookkeeping writes under `.local/` must not make a measurement round look dirty —
   // the lane writes evidence while it measures, so counting `.local/` would make every round "cannot
   // name its tree". They are still kept verbatim in `rawDirty` for audit (nothing is hidden).
   const isLocalNoise = (path) => path === '.local' || path.startsWith('.local/') || path.startsWith('.local\\');
@@ -148,7 +148,7 @@ function assertClean(snapshot) {
   throw new Error(`dirty working tree at ${snapshot.label}; a round that cannot name the tree it measured is not evidence`);
 }
 
-// BL-362 (bug 2): 旧写法 spawn(ComSpec, ['/c', command]) 在受限环境里会 ENOENT（cmd.exe 明明存在却
+// bug 2: 旧写法 spawn(ComSpec, ['/c', command]) 在受限环境里会 ENOENT（cmd.exe 明明存在却
 // 起不来），且失败没有任何可操作提示。现在用 shell: true 让 Node 自己选 shell；spawn 失败会记进
 // 结果（exitCode=-1 + spawnError）并打印可操作提示，不静默、也不伪装成"测试失败"。
 function run(command, logPath) {
@@ -302,7 +302,7 @@ if (DIRTY_PROBE) {
   console.log(`[self-test] wrote probe ${DIRTY_PROBE} (simulates a third-party write in the after window)`);
 }
 const after = provenance('after');
-// BL-326 收尾缺陷修复（2026-11-06，Lead 批准）：`after` 变脏 **不再抛错丢弃整轮证据**。
+// 收尾缺陷修复（2026-11-06，Lead 批准）：`after` 变脏 **不再抛错丢弃整轮证据**。
 // 判据是"measure 时刻 clean"：before / shard-a / shard-b 三处断言仍致命（脏了就不测），但收尾那一刻
 // 若第三方在冻结窗口写了文件（2026-11-06 实测：跑完最后一例后被 lane 写入 3 个 docs 文件），
 // 正确做法是把 `ok` 降级为 false、把脏清单记进 `afterDirty`、**保留两 shard 全部测量数据**，
@@ -364,7 +364,7 @@ const summary = {
   targetRoot: TARGET_ROOT,
   // legacy field kept for old readers; now a real sha instead of `ref: refs/heads/develop`
   head: before.head,
-  // BL-326: the three keys a reader needs to answer "which tree was measured?", mirrored at the top
+  // The three keys a reader needs to answer "which tree was measured?", mirrored at the top
   // level because that is where consumers look first. They are mirrors, not new measurements:
   // `headCommit` === `head`; `dirty` === the (non-`.local/`) before/after union captured below;
   // `targetDir` === `targetRoot` (each shard's own dir stays in `shards[].targetDir`).

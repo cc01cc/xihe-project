@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/** PLAN-0735 / BL-164: mock baseline fixtures (report + baseline JSON, no Playwright). */
+/** Mock baseline fixtures (report + baseline JSON, no Playwright). */
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
@@ -22,9 +22,9 @@ import {
 
 const SCRIPT = fileURLToPath(new URL("./check-mock-baseline.mts", import.meta.url));
 
-// task-272：工作区口径「所有子进程调用显式传 timeout」（test-timeout-budget.md §1.2）。
+// 工作区口径「所有子进程调用显式传 timeout」（test-timeout-budget.md §1.2）。
 // 2026-11-26 实测：单个 child 门空跑仍 ~450ms，但在 `mise run test` 的 L2 并行负载下
-// 同一 child 跑到 10.4s 被 SIGKILL ⇒ `status=null`，task-179 那条因此假红
+// 同一 child 跑到 10.4s 被 SIGKILL ⇒ `status=null`，flaky 判据因此假红
 // （run21 @ ce84c2f4f：`actual: null !== expected: 0`；单跑 38/38 绿）。
 // 10s 是按空跑读数定的，没有覆盖「并行负载 + 冷 node 启动 + git 子进程」的最坏情况 ⇒ 抬到 60s。
 const CHILD_TIMEOUT_MS = 60_000;
@@ -89,7 +89,7 @@ test("summarizeReport extracts counts and skip titles", () => {
     assert.deepEqual(summary.skipNames, ["registered skip A"]);
 });
 
-test("task-179: summarizeReport 带出 flaky 用例名与文件名", () => {
+test("summarizeReport 带出 flaky 用例名与文件名", () => {
     const summary = summarizeReport({
         suites: [
             {
@@ -114,7 +114,7 @@ test("task-179: summarizeReport 带出 flaky 用例名与文件名", () => {
     assert.deepEqual(summary.flakyCases, [{ title: "heavy case", file: "e2e/mock/heavy.spec.ts" }]);
 });
 
-test("task-179: evaluateFlakyPolicy 纯函数分支（空 flaky ⇒ 无 error/warning）", () => {
+test("evaluateFlakyPolicy 纯函数分支（空 flaky ⇒ 无 error/warning）", () => {
     const policy = evaluateFlakyPolicy({
         flakyCases: [],
         changedSpecs: { specs: [] },
@@ -126,7 +126,7 @@ test("task-179: evaluateFlakyPolicy 纯函数分支（空 flaky ⇒ 无 error/wa
     assert.deepEqual(policy.entry.flaky, []);
 });
 
-test("PLAN-0735 zero-flaky design: flaky=0 ⇒ exit 0", () => {
+test("zero-flaky design: flaky=0 ⇒ exit 0", () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "mock-baseline-"));
     try {
         const green = {
@@ -150,7 +150,7 @@ test("PLAN-0735 zero-flaky design: flaky=0 ⇒ exit 0", () => {
 });
 
 // ---------------------------------------------------------------------------
-// task-179（Lead 裁定 2026-11-13）：flaky 移出精确比对，改由四条正交判据处理。
+// flaky 移出精确比对，改由四条正交判据处理（Lead 裁定 2026-11-13）。
 // 判据核心是下面那对**阴性对照**：改动面内 flaky ⇒ exit 1；同一份报告把该 spec
 // 移出改动面 ⇒ WARN（带用例名与环境证据）+ exit 0。
 // ---------------------------------------------------------------------------
@@ -216,7 +216,7 @@ function runFlaky(dir, extra = [], history = null) {
     );
 }
 
-test("task-179: flaky 不再进精确比对，改动面外只 WARN + exit 0", () => {
+test("flaky 不再进精确比对，改动面外只 WARN + exit 0", () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "mock-baseline-"));
     try {
         const result = runFlaky(dir, ["--changed-specs", "e2e/mock/unrelated.spec.ts"]);
@@ -231,7 +231,7 @@ test("task-179: flaky 不再进精确比对，改动面外只 WARN + exit 0", ()
     }
 });
 
-test("task-179 判据①: 改动面内 flaky ⇒ E_MOCK_FLAKY_IN_CHANGED_SPEC / exit 1", () => {
+test("判据①: 改动面内 flaky ⇒ E_MOCK_FLAKY_IN_CHANGED_SPEC / exit 1", () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "mock-baseline-"));
     try {
         const result = runFlaky(dir, ["--changed-specs", "e2e/mock/chat.spec.ts"]);
@@ -243,7 +243,7 @@ test("task-179 判据①: 改动面内 flaky ⇒ E_MOCK_FLAKY_IN_CHANGED_SPEC / 
     }
 });
 
-test("task-179 判据③: 基线 counts.flaky 非 0 ⇒ E_MOCK_BASELINE_FLAKY_NONZERO / exit 2", () => {
+test("判据③: 基线 counts.flaky 非 0 ⇒ E_MOCK_BASELINE_FLAKY_NONZERO / exit 2", () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "mock-baseline-"));
     try {
         const reportFile = path.join(dir, "report.json");
@@ -271,7 +271,7 @@ test("task-179 判据③: 基线 counts.flaky 非 0 ⇒ E_MOCK_BASELINE_FLAKY_NO
     }
 });
 
-test("task-179 判据④: 同一用例名连续 3 轮 ⇒ E_MOCK_FLAKY_PERSISTENT / exit 1", () => {
+test("判据④: 同一用例名连续 3 轮 ⇒ E_MOCK_FLAKY_PERSISTENT / exit 1", () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "mock-baseline-"));
     try {
         const result = runFlaky(
@@ -290,7 +290,7 @@ test("task-179 判据④: 同一用例名连续 3 轮 ⇒ E_MOCK_FLAKY_PERSISTEN
     }
 });
 
-test("task-179: 连续不到 3 轮 ⇒ 不升级（只 WARN / exit 0）", () => {
+test("连续不到 3 轮 ⇒ 不升级（只 WARN / exit 0）", () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "mock-baseline-"));
     try {
         const result = runFlaky(
@@ -415,7 +415,7 @@ test("compareWithBaseline flags retired skip titles", () => {
     assert.deepEqual(retired, ["registered skip B"]);
 });
 
-test("task-48: subset report filename ⇒ exit 2 E_MOCK_REPORT_SCOPE", () => {
+test("subset report filename ⇒ exit 2 E_MOCK_REPORT_SCOPE", () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "mock-baseline-"));
     try {
         const reportFile = path.join(dir, "report.subset.json");
@@ -434,7 +434,7 @@ test("task-48: subset report filename ⇒ exit 2 E_MOCK_REPORT_SCOPE", () => {
     }
 });
 
-test("task-48: report covering <50% of baseline ⇒ exit 2 E_MOCK_REPORT_SCOPE", () => {
+test("report covering <50% of baseline ⇒ exit 2 E_MOCK_REPORT_SCOPE", () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "mock-baseline-"));
     try {
         // 全量 317 条 vs 单文件/5 文件子集 60 量级：拿子集比全量基线既不是回归也不是修好。
@@ -456,7 +456,7 @@ test("task-48: report covering <50% of baseline ⇒ exit 2 E_MOCK_REPORT_SCOPE",
     }
 });
 
-test("task-48: full-size report still judged normally (guard does not block)", () => {
+test("full-size report still judged normally (guard does not block)", () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "mock-baseline-"));
     try {
         const result = runCli(dir);
@@ -468,7 +468,7 @@ test("task-48: full-size report still judged normally (guard does not block)", (
 });
 
 // ---------------------------------------------------------------------------
-// D-1039 ②（2026-11-12）：E_STALE_REPORT（两级判据）。夹具是一间真 git 仓库（cwd=仓库根，
+// E_STALE_REPORT（两级判据，2026-11-12）。夹具是一间真 git 仓库（cwd=仓库根，
 // 这样脚本的 `resolveRepoRoot()` 解析到的就是夹具而不是本仓），报告/基线都落在
 // `packages/ui/e2e/` 下，与生产布局一致。
 // ---------------------------------------------------------------------------
@@ -529,7 +529,7 @@ function runInRepo(root, files, extra = []) {
     );
 }
 
-test("task-244: 未提交的 spec 比报告新 ⇒ E_STALE_REPORT / exit 2", () => {
+test("未提交的 spec 比报告新 ⇒ E_STALE_REPORT / exit 2", () => {
     const root = makeRepo();
     try {
         commitSpec(root, "packages/ui/e2e/mock/old.spec.ts", "test('a', () => {});\n");
@@ -549,7 +549,7 @@ test("task-244: 未提交的 spec 比报告新 ⇒ E_STALE_REPORT / exit 2", () 
     }
 });
 
-test("task-244: --allow-stale-report 接受陈旧报告（仍判 drift）", () => {
+test("--allow-stale-report 接受陈旧报告（仍判 drift）", () => {
     const root = makeRepo();
     try {
         commitSpec(root, "packages/ui/e2e/mock/old.spec.ts", "test('a', () => {});\n");
@@ -567,7 +567,7 @@ test("task-244: --allow-stale-report 接受陈旧报告（仍判 drift）", () =
     }
 });
 
-test("task-244: 纯 mtime 伪影（clean 且提交早于报告）不判红", () => {
+test("纯 mtime 伪影（clean 且提交早于报告）不判红", () => {
     const root = makeRepo();
     try {
         const spec = commitSpec(
@@ -588,7 +588,7 @@ test("task-244: 纯 mtime 伪影（clean 且提交早于报告）不判红", () 
     }
 });
 
-test("task-244: 已跟踪但改过的 spec（dirty）比报告新 ⇒ exit 2", () => {
+test("已跟踪但改过的 spec（dirty）比报告新 ⇒ exit 2", () => {
     const root = makeRepo();
     try {
         const spec = commitSpec(
@@ -607,7 +607,7 @@ test("task-244: 已跟踪但改过的 spec（dirty）比报告新 ⇒ exit 2", (
     }
 });
 
-// ---- task-211：标尺自洽（counts.expected ↔ sourceRun 文本） --------------------------------
+// ---- 标尺自洽（counts.expected ↔ sourceRun 文本） --------------------------------
 // 为什么在单测里钉：这条判据是「文件里的两个数互相对账」，出错时在真栈上表现为
 // 「基线和报告都对，但没人敢信基线」——比红更难排查，所以四态都要有正例/反例。
 
@@ -679,7 +679,7 @@ test("inspectBaselineCounts：缺 counts.expected ⇒ error（比对会退化成
 });
 
 
-// ---------------- task-250（模型丙）：写基线路径的纯函数判据 ----------------
+// ---------------- 模型丙：写基线路径的纯函数判据 ----------------
 
 test("buildSourceRunText：人可回溯到具体跑次，且四个数能被自洽轴解析回来", () => {
     const text = buildSourceRunText({
@@ -695,7 +695,7 @@ test("buildSourceRunText：人可回溯到具体跑次，且四个数能被自�
     assert.match(text, /采集 2026-11-15T12:00:00\.000Z/);
     assert.match(text, /HEAD 1e95b75/);
     assert.match(text, /specs sha256 0123456789abcdef（140 文件）/);
-    // 自洽轴（task-211）从 sourceRun 里解析四个数：写进去的数必须能被它读回来
+    // 自洽轴从 sourceRun 里解析四个数：写进去的数必须能被它读回来
     const parsed = parseCountsFromSourceRun(text);
     assert.deepEqual(parsed, { expected: 544, skipped: 70, failed: 0, flaky: 0 });
 });
@@ -740,12 +740,12 @@ test("writeBaselineIfChanged：同内容第二次不写（幂等），内容变�
 });
 
 // ---------------------------------------------------------------------------
-// task-272 / D-1648（2026-11-16）：子进程显式 timeout + 吞失败 catch 修复。
+// 子进程显式 timeout + 吞失败 catch 修复（2026-11-16）。
 // 验收 ①⑤：挂住夹具 / 启动错误 / 意外非零 / 超时 ⇒ 门 exit 非 0 且报明确错误码；
 // 非法 timeout env ⇒ fail-fast。判据强度不变：既有 30 例与 selftest 16 例照旧全绿。
 // ---------------------------------------------------------------------------
 
-test("task-272: classifyChildFailure 区分超时/启动错误/信号杀死；正常退出（含非零）不属基础设施失败", () => {
+test("classifyChildFailure 区分超时/启动错误/信号杀死；正常退出（含非零）不属基础设施失败", () => {
     const timedOut = { error: Object.assign(new Error("spawnSync ETIMEDOUT"), { code: "ETIMEDOUT" }) };
     assert.match(classifyChildFailure(timedOut, 1000), /E_SELFTEST_CHILD_TIMEOUT/);
     const spawnErr = { error: Object.assign(new Error("spawn ENOENT"), { code: "ENOENT" }) };
@@ -757,7 +757,7 @@ test("task-272: classifyChildFailure 区分超时/启动错误/信号杀死；�
     assert.equal(classifyChildFailure({ status: 2 }, 1000), null);
 });
 
-test("task-272 验收①: 故意挂住的子进程 ⇒ timeout 内被杀且报 E_SELFTEST_CHILD_TIMEOUT", () => {
+test("验收①: 故意挂住的子进程 ⇒ timeout 内被杀且报 E_SELFTEST_CHILD_TIMEOUT", () => {
     const started = Date.now();
     const result = spawnSync(
         process.execPath,
@@ -769,7 +769,7 @@ test("task-272 验收①: 故意挂住的子进程 ⇒ timeout 内被杀且报 E
     assert.ok(elapsed < 5000, "应在 timeout 内退出，实际 " + elapsed + "ms");
 });
 
-test("task-272 验收⑤: 子进程启动错误 ⇒ E_SELFTEST_CHILD_SPAWN，门非零", () => {
+test("验收⑤: 子进程启动错误 ⇒ E_SELFTEST_CHILD_SPAWN，门非零", () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "mock-baseline-spawn-"));
     try {
         const result = spawnSync(path.join(dir, "no-such-executable.exe"), [], {
@@ -790,7 +790,7 @@ function writeRequireFixture(dir, name, body) {
     return file.split(path.sep).join("/");
 }
 
-test("task-272 验收①（端到端）: selftest 子进程全部挂住 ⇒ 门在 timeout 内退出非零并报 16 条明确超时", () => {
+test("验收①（端到端）: selftest 子进程全部挂住 ⇒ 门在 timeout 内退出非零并报 16 条明确超时", () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "mock-baseline-hang-"));
     try {
         const hang = writeRequireFixture(
@@ -817,7 +817,7 @@ test("task-272 验收①（端到端）: selftest 子进程全部挂住 ⇒ 门�
     }
 });
 
-test("task-272 验收⑤（端到端）: 子进程意外非零退出（exit 3）⇒ selftest 门 exit 1，不被吞", () => {
+test("验收⑤（端到端）: 子进程意外非零退出（exit 3）⇒ selftest 门 exit 1，不被吞", () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "mock-baseline-exit3-"));
     try {
         const exit3 = writeRequireFixture(
@@ -841,7 +841,7 @@ test("task-272 验收⑤（端到端）: 子进程意外非零退出（exit 3）
     }
 });
 
-test("task-272: 非法 timeout env ⇒ fail-fast 非零，不静默回落默认（预算 §2.1）", () => {
+test("非法 timeout env ⇒ fail-fast 非零，不静默回落默认（预算 §2.1）", () => {
     const invalid = [
         ["XIHE_MOCK_GIT_TIMEOUT_MS", "abc"],
         ["XIHE_MOCK_GIT_TIMEOUT_MS", "0"],
@@ -860,7 +860,7 @@ test("task-272: 非法 timeout env ⇒ fail-fast 非零，不静默回落默认�
     }
 });
 
-test("task-272 / D-1648: git 失败（无提交 ⇒ log 非零）⇒ 显式降级并点名原因，不吞成 git = ok", () => {
+test("git 失败（无提交 ⇒ log 非零）⇒ 显式降级并点名原因，不吞成 git = ok", () => {
     const root = makeRepo(); // 只 git init、无提交 ⇒ git log 必非零退出
     try {
         fs.writeFileSync(path.join(root, "packages/ui/e2e/mock/dirty.spec.ts"), "test('x', () => {});\n");
@@ -890,7 +890,7 @@ test("task-272 / D-1648: git 失败（无提交 ⇒ log 非零）⇒ 显式降�
     }
 });
 
-test("task-272: git 成功但基线无历史（空输出）⇒ gitAvailable 保持 true（与失败区分，不过度收紧）", () => {
+test("git 成功但基线无历史（空输出）⇒ gitAvailable 保持 true（与失败区分，不过度收紧）", () => {
     const root = makeRepo();
     try {
         commitSpec(root, "packages/ui/e2e/mock/old.spec.ts", "test('a', () => {});\n");

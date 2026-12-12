@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-// task-43: 从 `packages/xihe-cli/login-lock.mts`（BL-396）抽出的**通用文件锁原语**。
+// 从 `packages/xihe-cli/login-lock.mts` 抽出的**通用文件锁原语**。
 //
 // 为什么抽：登录锁那套 `wx` 独占 + staleness（pid 死 / 超龄）+ **pid 守卫的 release** 已被
 // `packages/xihe-cli/__tests__` 钉住；测试锁（`packages/xhkit/src/cp-test-run.mts`）需要同一套语义但生命周期不同

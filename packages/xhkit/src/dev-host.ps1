@@ -5,7 +5,7 @@
   dev host preflight/stop — Windows native CP/Agent/Runtime/UI + Docker PostgreSQL/Sandbox
 
 .DESCRIPTION
-  Stack-aware (PLAN-0533): reads XIHE_STACK_ID (default stack-1) through
+  Stack-aware: reads XIHE_STACK_ID (default stack-1) through
   packages/xhkit/src/stack-run.mts → workspace SSOT deriveStack(). Ports, compose project,
   sandbox container prefix and data/log/state dirs all come from that single
   derivation. stack-1 keeps today's ports and paths unchanged.

@@ -1,5 +1,5 @@
 /**
- * task-1119 — UI 冻结构建的身份戳与新鲜度判定（**唯一实现**）。
+ * — UI 冻结构建的身份戳与新鲜度判定（**唯一实现**）。
  *
  * 为什么抽到这里：`packages/xhkit/src/stack-run.mts`（frozen 启动门 + `ui-status`）与
  * `packages/xhkit/src/dev-stack.mts`（`status` 的 `uiBuild` 行）问的是**同一个问题**：

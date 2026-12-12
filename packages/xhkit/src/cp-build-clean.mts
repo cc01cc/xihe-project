@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * BL-253 L3: per-stack CP build retention (`xhkit dev cp-clean`).
+ * Per-stack CP build retention (`xhkit dev cp-clean`).
  *
  * Retention is **explicit only** — the start path never prunes (a build dir that a running stack
  * is still serving from must not vanish because someone restarted a sibling). Default is a

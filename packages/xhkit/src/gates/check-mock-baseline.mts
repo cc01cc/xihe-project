@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * PLAN-0735 / BL-164: compare the mock-lane report against the registered baseline.
+ * Compare the mock-lane report against the registered baseline.
  *
  * Why: Playwright exits 0 while skipped tests simply do not run; a "green" run can
  * silently shrink the suite (a spec turned fixme/skip) or absorb new failures as flaky.
@@ -11,24 +11,24 @@
  * Usage: node packages/xhkit/src/gates/check-mock-baseline.mts [--report <json>] [--baseline <json>]
  *        [--allow-drift] [--allow-stale-report] [--no-write-baseline] [--write-baseline]
  *
- * task-250（用户裁定「丙」，2026-11-15）：**计数默认自动跟随实际收集数**。
+ * 计数默认自动跟随实际收集数（用户裁定「丙」，2026-11-15）。
  *   - failed=0 ⇒ 就地改写 `counts.expected/skipped`（+ `sourceRun` 记录命令/采集时刻/HEAD/spec sha256/收集数）；
  *   - failed≠0 ⇒ 一个字都不写（红不入基线），仍按 drift 判红；
  *   - `--no-write-baseline` = 退回「只读比对」的老语义（自洽轴不一致重新变成硬红）；
  *   - `--write-baseline` = 只写不比对（failed≠0 时 exit 2 + 点名 failed 清单）。
  * Exit 0 = match; 1 = drift; 2 = missing/unparsable inputs, or a stale report (`E_STALE_REPORT`).
  *
- * D-1039 ②（2026-11-12）: a report *file* turns this gate blind — comparing against a report
+ * A report *file* turns this gate blind (2026-11-12) — comparing against a report
  * generated before the specs it claims to cover reports "no drift" for tests nobody ran.
  * Two-tier criterion (the naive "report mtime < newest spec mtime" alone red-lights 8 pure
  * checkout-mtime artifacts, measured 2026-11-12): the naive layer only marks "suspicious";
  * only a spec that is untracked/dirty, or whose last commit is NEWER than the report, is red.
  * `git log -1 --format=%ct` is the evidence — never the file mtime (checkout rewrites it).
  *
- * task-272 / D-1648（2026-11-16）: 所有子进程调用显式 timeout（值按 internal/A03-xihe/docs/
- * test-timeout-budget.md 分档，实测见常量注释）；子进程「超时 / 启动错误 / 信号杀死」必须
- * 显式失败（E_SELFTEST_CHILD_*），git 失败不得吞成「git = ok」。只加 timeout 会把响亮挂起
- * 变成静默假绿（D-1644②），故 catch 错误传播同批收口；判据强度不变。
+ * 所有子进程调用显式 timeout（值按 test-timeout-budget.md 分档，实测见常量注释）；
+ * 子进程「超时 / 启动错误 / 信号杀死」必须显式失败（E_SELFTEST_CHILD_*），
+ * git 失败不得吞成「git = ok」。只加 timeout 会把响亮挂起变成静默假绿，
+ * 故 catch 错误传播同批收口；判据强度不变。
  */
 import fs from "node:fs";
 import os from "node:os";
@@ -41,7 +41,7 @@ import { parse } from "../../../devkit-core/src/kernel/index.mts";
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 
 /**
- * task-272 / D-1648：子进程超时一律显式、动态可配（test-timeout-budget.md §1.4），
+ * 子进程超时一律显式、动态可配（test-timeout-budget.md §1.4），
  * 非法值 fail-fast（§2.1 模式：不静默回落默认值——「我设了却没生效」比「没设」更难查）。
  * 分档与实测（2026-11-16，本机，5/3 轮）：
  *   - git 一次性查询：§1.2 默认 ≤10s（实测 rev-parse 11–23ms / status -uall 46–79ms）；
@@ -66,7 +66,7 @@ const SELFTEST_CHILD_TIMEOUT_MS = timeoutFromEnv("XIHE_MOCK_SELFTEST_TIMEOUT_MS"
 const PROBE_TIMEOUT_MS = timeoutFromEnv("XIHE_MOCK_PROBE_TIMEOUT_MS", 5_000, 10_000);
 
 /**
- * PLAN-0739: resolve the A03 checkout the caller is actually in (primary checkout or
+ * Resolve the checkout the caller is actually in (primary checkout or
  * linked worktree) instead of guessing it from this file's location. `mise` runs tasks at
  * the repo root, and every other entry point passes `--report`/`--baseline` explicitly.
  */
@@ -90,14 +90,14 @@ function parseArgs(argv) {
         baseline: path.join(repoRoot, "packages/ui/e2e/mock-baseline.json"),
         allowDrift: false,
         allowStaleReport: false,
-        // task-179：改动面（判据 ① 的输入）、flaky 历史（判据 ④ 的输入）、环境证据采集开关。
+        // 改动面（判据 ① 的输入）、flaky 历史（判据 ④ 的输入）、环境证据采集开关。
         changedSpecs: null,
         flakyHistory: null,
         noFlakyHistory: false,
         noProbeProcs: false,
         workers: process.env.XIHE_E2E_WORKERS ?? null,
         selftest: false,
-        // task-250（用户裁定「丙」）：只自动更新 expected/skipped 计数；失败必须为 0 才允许写。
+        // 模型丙：只自动更新 expected/skipped 计数；失败必须为 0 才允许写。
         writeBaseline: false,
         noWriteBaseline: false,
     };
@@ -157,7 +157,7 @@ function normalizePath(value) {
 }
 
 /**
- * task-211：从 `sourceRun` 文本里抽 `expected/skipped/failed/flaky` 四个数（没有就是 `null`）。
+ * 从 `sourceRun` 文本里抽 `expected/skipped/failed/flaky` 四个数（没有就是 `null`）。
  *
  * 为什么要有这个：标尺文件里 `counts` 是**机器比对**用的现值，`sourceRun` 是**给人看**的出处。
  * 两处各写一个数、又没有任何东西保证它们一致 ⇒ 只读 `sourceRun` 的人必然读成「标尺自相矛盾」
@@ -178,7 +178,7 @@ export function parseCountsFromSourceRun(sourceRun) {
 }
 
 /**
- * task-211：标尺**自洽**检查（`counts.expected` ↔ `sourceRun` 文本）。
+ * 标尺**自洽**检查（`counts.expected` ↔ `sourceRun` 文本）。
  *
  * 三态：
  * - `ok`：两处一致，或 `sourceRun` 里根本没有可解析的 expected（历史夹具没有该字段）；
@@ -259,12 +259,12 @@ export function summarizeReport(report) {
     const skipped = Math.trunc(Number(stats.skipped ?? 0));
     const skipNames = [];
     const flakyCases = [];
-    /** task-250：写基线被拒绝时要把 failed 清单摆出来 —— 只说「failed=3」不给人可核对的对象。 */
+    /** 写基线被拒绝时要把 failed 清单摆出来 —— 只说「failed=3」不给人可核对的对象。 */
     const failedCases = [];
     const walk = (suite) => {
         const file = typeof suite?.file === "string" ? normalizePath(suite.file) : null;
         for (const spec of suite?.specs ?? []) {
-            // task-179: flaky 必须连**文件名**一起拿出来 —— 判据 ① 判的是
+            // flaky 必须连**文件名**一起拿出来 —— 判据 ① 判的是
             // 「本轮 flaky 用例 ∩ 本轮改到的 spec 文件」，只留标题无法落地。
             const tests = spec?.tests ?? [];
             if (tests.some((test) => test?.status === "flaky")) {
@@ -281,7 +281,7 @@ export function summarizeReport(report) {
             }
         }
         for (const spec of suite?.specs ?? []) {
-            // PLAN-0739: the JSON reporter emits one result even for skipped tests (status
+            // The JSON reporter emits one result even for skipped tests (status
             // "skipped"), so "no results" never matched. Judge the plan, not result count.
             const skipped =
                 (spec?.tests ?? []).length > 0 &&
@@ -299,7 +299,7 @@ export function summarizeReport(report) {
 }
 
 /**
- * task-179（Lead 裁定 2026-11-13）：`expected`/`skipped`/`failed` 仍**精确比对**；
+ * `expected`/`skipped`/`failed` 仍**精确比对**（Lead 裁定 2026-11-13）；
  * `flaky` **移出精确比对**，改由 `evaluateFlakyPolicy` 的四条正交判据处理。
  *
  * 为什么不改成「≤ 基线」：那允许有人把基线写成 flaky=5，一次采样就把偶发固化成永久许可，
@@ -327,7 +327,7 @@ export function compareWithBaseline(summary, baseline) {
 }
 
 /**
- * task-48（2026-11-11）：**拒收子集报告**。
+ * **拒收子集报告**（2026-11-11）。
  *
  * 判据两道，任一命中即认定「输入不合格」（exit 2），而不是当 drift（exit 1）——
  * 因为拿 5 文件子集去和全量基线比，得到的差异既不是回归也不是修好的证据。
@@ -356,7 +356,7 @@ function iso(seconds) {
 }
 
 /**
- * D-1039 ②（2026-11-12）：**陈旧报告**判据（两级）。
+ * **陈旧报告**判据（两级，2026-11-12）。
  *
  * 一级（naive）：报告 mtime < 任一个 mock spec 的 mtime ⇒ 只记「可疑」，**不判红**。
  *   单独用它在本仓实测会假红 8 条 —— checkout/编辑会重写 mtime，但文件内容与提交都比报告旧。
@@ -472,7 +472,7 @@ export function detectStaleReport({ repoRoot, reportPath }) {
 }
 
 /**
- * task-179 判据 ① 的输入：**本轮改到的 spec 文件**（两个来源取并集，且都在输出里点名，
+ * 判据 ① 的输入：**本轮改到的 spec 文件**（两个来源取并集，且都在输出里点名，
  * 因为「改动面」是判据的关键前提，前提不清就等于判据不清）：
  *   ① 工作树：`git status --porcelain` 里的 dirty / untracked `.spec.ts`（还没提交的改动）；
  *   ② 提交面：基线文件最后一次提交 .. HEAD 之间改过的 `.spec.ts`（已提交但基线没跟上的改动）。
@@ -543,7 +543,7 @@ export function resolveChangedSpecs({ repoRoot, baselinePath }) {
                 }
             }
         } catch (error) {
-            // task-272 / D-1648：git **失败**（非零退出 / 启动错误 / 超时）≠「基线未入库 / 无历史」——
+            // git **失败**（非零退出 / 启动错误 / 超时）≠「基线未入库 / 无历史」——
             // 后者是 git 成功但输出为空（不抛异常），走上面的 if (commit) 分支，gitAvailable 保持 true。
             // 失败必须显式降级为「只认工作树」并记录原因（basis 里点名），不得吞成「git = ok」：
             // 那会让判据 ① 悄悄丢掉提交面改动集，flaky 落在已提交 spec 里时被当「改动面外」放行（假绿）。
@@ -571,7 +571,7 @@ function probeProcessCounts() {
                     "-Command",
                     "@(Get-Process -Name ".concat(name, " -ErrorAction SilentlyContinue).Count"),
                 ],
-                // task-272：监控/巡检档 ≤5s、上限 10s（test-timeout-budget.md §2）；原 20s 超上限。
+                // 监控/巡检档 ≤5s、上限 10s（test-timeout-budget.md §2）；原 20s 超上限。
                 { encoding: "utf8", timeout: PROBE_TIMEOUT_MS },
             ).trim();
             const value = Number(out);
@@ -620,7 +620,7 @@ export function formatEnvEvidence(env) {
 }
 
 /**
- * task-179 判据 ②③④（纯函数，便于 selftest 与单测直接喂夹具）：
+ * 判据 ②③④（纯函数，便于 selftest 与单测直接喂夹具）：
  *   ① 改动面内 flaky ⇒ error `E_MOCK_FLAKY_IN_CHANGED_SPEC`（exit 1，本次改动可疑）；
  *   ② 改动面外 flaky ⇒ WARN **逐条**打印用例名 + 文件 + 该轮环境证据（只打数字的 WARN 等于没有 WARN）；
  *   ④ 同一用例名连续 ≥3 轮出现 ⇒ error `E_MOCK_FLAKY_PERSISTENT`（真不稳定不许被「环境性」解释吃掉）。
@@ -672,13 +672,13 @@ export function evaluateFlakyPolicy({ flakyCases, changedSpecs, history, env }) 
         if (outside.length > 0) {
             warnings.push("       basis: ".concat(basis));
         }
-        // task-225：**环境性 flaky 的最常见来源要给出来**（原来只报用例名与环境证据，
+        // **环境性 flaky 的最常见来源要给出来**（原来只报用例名与环境证据，
         // 读的人得自己想到「是不是并发把产物目录清了」）。这是一条**线索**，不是判定：
         // 命中它不等于这条 flaky 一定是环境性的 —— 改动面内那条判据照旧会红（此处不放松）。
         warnings.push(
             "       可能原因（提示，不作判定）：多个 Playwright 进程共用同一 artifact 目录 ⇒ " +
                 "后启动者在开跑时清空 test-results/，先启动者写 trace 时 ENOENT，" +
-                "第二次重试跑绿 ⇒ 被 retries 静默吸收成 flaky（task-224 / D-1599）。" +
+                "第二次重试跑绿 ⇒ 被 retries 静默吸收成 flaky。" +
                 "并发跑时给每个 lane 设 XIHE_MOCK_OUTPUT_DIR（DEV-020 §3.6 / §3.3）。",
         );
     }
@@ -749,7 +749,7 @@ export function appendFlakyHistory(file, entry, maxRuns = 20) {
     return trimmed;
 }
 /**
- * task-179 卡面要求的 `--selftest`：四条判据各自的正负例，**全部用夹具报告，不起浏览器**。
+ * 卡面要求的 `--selftest`：四条判据各自的正负例，**全部用夹具报告，不起浏览器**。
  * 判据核心是那对阴性对照 ——
  *   ① 改动面内 flaky ⇒ E_MOCK_FLAKY_IN_CHANGED_SPEC + exit 1；
  *   ② **同一份报告**把该 spec 移出改动面 ⇒ WARN（带用例名与环境证据）+ **exit 0**。
@@ -759,16 +759,16 @@ export function appendFlakyHistory(file, entry, maxRuns = 20) {
 let selftestCases = [];
 
 
-// ---------------- task-250：基线模型「丙」的写路径 ----------------
+// ---------------- 基线模型「丙」的写路径 ----------------
 //
 // 用户裁定（2026-11-15）：**只自动更新 expected / skipped 计数（跟随实际收集数）；failed 必须为 0 才允许写**。
 // 两条语义都在：计数永不漂（不等人工抄），红永不被吸收（failed≠0 直接拒写）。
 //
 // 为什么写在这里而不是另起一个生成器：比对与写入必须用**同一份** summarizeReport 结果，
-// 否则「拿 A 跑次的计数去判、用 B 跑次的计数去写」就是 D-1611 的混跑次错误 —— 一个文件里没有这个缝。
+// 否则「拿 A 跑次的计数去判、用 B 跑次的计数去写」就是混跑次错误 —— 一个文件里没有这个缝。
 
 const BASELINE_WRITE_MODEL =
-    "task-250 模型丙：只自动更新 expected/skipped；failed!==0 拒写";
+    "模型丙：只自动更新 expected/skipped；failed!==0 拒写";
 
 /** 本轮报告覆盖到的 spec 文件（相对 packages/ui），排序后稳定。 */
 export function collectedSpecFiles(report) {
@@ -842,7 +842,7 @@ export function applyBaselineCounts({ baseline, summary, sourceRun, collectedAt 
         failed: summary.failed,
         flaky: 0,
     };
-    // task-272 同批 lint 收口：原条件含恒真析取项（e2b489152 引入，no-constant-condition 红）；
+    // 同批 lint 收口：原条件含恒真析取项（e2b489152 引入，no-constant-condition 红）；
     // 语义不变——本来就无条件写 sourceRun。
     next.sourceRun = sourceRun;
     if (typeof baseline?.generatedAt === "string") next.generatedAt = collectedAt.slice(0, 10);
@@ -964,9 +964,9 @@ export function runWriteBaseline({ options, report, summary, baseline }) {
 }
 
 /**
- * task-272 / D-1648②：子进程的**基础设施失败**（超时 / 启动错误 / 信号杀死）必须显式分类。
+ * 子进程的**基础设施失败**（超时 / 启动错误 / 信号杀死）必须显式分类。
  * 只加 timeout 而不看 result.error/signal，会把「响亮挂起」变成「exit=null 恰好撞断言」的
- * 静默假绿族（D-1644②）——这里把失败原因写成明确错误码，selftest 逐例强制红。
+ * 静默假绿族 ——这里把失败原因写成明确错误码，selftest 逐例强制红。
  * 返回 null = 子进程正常跑完（退出码可能非 0，那由用例断言判，不属于基础设施失败）。
  * timeout 分类口径：ETIMEDOUT / error / status===null。
  */
@@ -1033,7 +1033,7 @@ function runSelftest() {
         fs.writeFileSync(reportFile, JSON.stringify(report));
         fs.writeFileSync(baselineFile, JSON.stringify(baseline));
         if (history) fs.writeFileSync(historyFile, JSON.stringify(history));
-        // task-272：显式 timeout（§1.2 默认 10s，实测单 child ~450ms）。Windows 注意：
+        // 显式 timeout（§1.2 默认 10s，实测单 child ~450ms）。Windows 注意：
         // spawnSync 的 timeout 杀的是子进程本身而非整棵子树——
         // 子门自己的 git/pwsh 调用也都有 timeout，故孤儿进程有界；挂住夹具本身不起孙进程。
         const result = spawnSync(
@@ -1082,7 +1082,7 @@ function runSelftest() {
                 /flaky case A/.test(outside.output) &&
                 /head=/.test(outside.output) &&
                 /procs=/.test(outside.output) &&
-                // task-225：环境性 flaky 要给线索（并发共用产物目录），否则读到 WARN 的人不知道去查哪里。
+                // 环境性 flaky 要给线索（并发共用产物目录），否则读到 WARN 的人不知道去查哪里。
                 /可能原因/.test(outside.output) &&
                 /XIHE_MOCK_OUTPUT_DIR/.test(outside.output),
             "②",
@@ -1115,7 +1115,7 @@ function runSelftest() {
             ],
         });
         assertCase(persistent.exit === 1 && /E_MOCK_FLAKY_PERSISTENT/.test(persistent.output), "④");
-        // ⑤ 模型丙（task-250）：计数漂移不再判红，而是**就地跟随实际收集数**
+        // ⑤ 模型丙：计数漂移不再判红，而是**就地跟随实际收集数**
         const drift = run("⑤ 计数漂移 ⇒ 自动跟随 + exit 0（丙）", {
             report: baseReport([], "e2e/mock/chat.spec.ts", {
                 expected: 280,
@@ -1188,7 +1188,7 @@ function runSelftest() {
             childFailure: subsetFailure,
         });
         assertCase(subset.status === 2 && /E_MOCK_REPORT_SCOPE/.test(subsetOutput), "⑥");
-        // ⑦ task-211：counts 与 sourceRun 不一致且**没有** $countsDerivation ⇒ 必须红（exit 1，点名两处数字）
+        // ⑦ counts 与 sourceRun 不一致且**没有** $countsDerivation ⇒ 必须红（exit 1，点名两处数字）
         const inconsistent = run("⑦ 标尺内部矛盾（--no-write-baseline）⇒ exit 1", {
             report: baseReport([], "e2e/mock/chat.spec.ts", {
                 expected: 283,
@@ -1196,7 +1196,7 @@ function runSelftest() {
                 unexpected: 0,
                 flaky: 0,
             }),
-            // task-250：这三条钉的是「关掉计数自动跟随」时的硬红语义（丙默认会把它重写掉）。
+            // 这三条钉的是「关掉计数自动跟随」时的硬红语义（丙默认会把它重写掉）。
             extra: ["--no-write-baseline"],
             baseline: {
                 ...cleanBaseline,
@@ -1252,7 +1252,7 @@ function runSelftest() {
                 !/自洽轴未评估/.test(consistent.output) &&
                 !/SELF_INCONSISTENT/.test(consistent.output) &&
                 !/MOCK_BASELINE_COUNTS_DERIVED/.test(consistent.output) &&
-                // task-225 阴性对照：没有 flaky 就**不许**出现「可能原因」那行（提示只在有 flaky 时打印）。
+                // 阴性对照：没有 flaky 就**不许**出现「可能原因」那行（提示只在有 flaky 时打印）。
                 !/可能原因/.test(consistent.output),
             "⑨",
         );
@@ -1276,7 +1276,7 @@ function runSelftest() {
                 !/自洽轴通过/.test(noSource.output),
             "⑩",
         );
-        // ---------------- task-250（模型丙）：写基线的四个判据（负例 / 正例 / 幂等 / 纠错） ----------------
+        // ---------------- 模型丙：写基线的四个判据（负例 / 正例 / 幂等 / 纠错） ----------------
         // 用**同一个目录**连续跑，才能断言「文件字节变没变」；--allow-stale-report 只隔离队友在途的 spec 噪声，
         // 写路径真正要守的是「failed=0 才写」与「字节相同才不写」。
         const writeDir = fs.mkdtempSync(path.join(tmpRoot, "write-"));
@@ -1284,7 +1284,7 @@ function runSelftest() {
         const writeBaseline = path.join(writeDir, "baseline.json");
         const writeHistory = path.join(writeDir, "history.json");
         const writeCase = (name, exit, output, ok, childFailure = null) => {
-            // task-272 / D-1648：与 assertCase 同口径——基础设施失败恒红。
+            // 与 assertCase 同口径——基础设施失败恒红。
             selftestCases.push({ name, exit, output, ok: Boolean(ok) && !childFailure, childFailure });
         };
         const runWrite = (flags = ["--write-baseline"]) => {
@@ -1466,7 +1466,7 @@ function runSelftest() {
 
 function assertCase(condition, label) {
     const item = selftestCases.pop();
-    // task-272 / D-1648：子进程基础设施失败（超时/启动错误/被杀）⇒ 恒红，
+    // 子进程基础设施失败（超时/启动错误/被杀）⇒ 恒红，
     // 不允许被「断言恰好成立」盖过去（只强化，不放松）。
     item.ok = Boolean(condition) && !item.childFailure;
     selftestCases.push(item);
@@ -1491,7 +1491,7 @@ function main() {
         return 2;
     }
     const summary = summarizeReport(report);
-    // task-179 判据 ③（基线不变量）：基线 flaky 必须恒为 0，门**主动拒收**非零基线 ——
+    // 判据 ③（基线不变量）：基线 flaky 必须恒为 0，门**主动拒收**非零基线 ——
     // 否则前三条判据都能被「改基线消红」绕过去。这是输入不合格（exit 2），不是 drift。
     const baselineFlaky = Math.trunc(Number(baseline?.counts?.flaky ?? 0));
     if (baselineFlaky !== 0) {
@@ -1499,7 +1499,7 @@ function main() {
             `E_MOCK_BASELINE_FLAKY_NONZERO: baseline ${options.baseline} declares counts.flaky=${baselineFlaky}`,
         );
         console.error(
-            "  基线 flaky 恒为 0（task-179 判据 ③）：偶发不能被写成永久许可；" +
+            "  基线 flaky 恒为 0（判据 ③）：偶发不能被写成永久许可；" +
                 "若某轮确有 flaky，让它走「改动面交集 / 可见性 / 连续 3 轮升级」三条判据，" +
                 "而不是把数字抄进基线。",
         );
@@ -1517,7 +1517,7 @@ function main() {
         console.error(`E_MOCK_REPORT_SCOPE: ${subsetProblem}`);
         console.error(
             "  run the full lane (`mise run test:mock`) and re-check; " +
-                "subset runs write .mock-report.subset.json (task-48)",
+                "subset runs write .mock-report.subset.json",
         );
         return 2;
     }
@@ -1552,7 +1552,7 @@ function main() {
             `[check-mock-baseline] ${staleness.suspicious.length} spec(s) newer by mtime but clean and committed before the report ⇒ checkout mtime artifacts (not red)`,
         );
     }
-    // task-250（模型丙）：写基线走独立出口 —— 输入合格性（子集/陈旧/flaky 基线）已经在上面判完了，
+    // 模型丙：写基线走独立出口 —— 输入合格性（子集/陈旧/flaky 基线）已经在上面判完了，
     // 这里只负责「跟随计数」与「failed=0 才写」，不再走 drift 比对。
     if (options.writeBaseline) return runWriteBaseline({ options, report, summary, baseline });
 
@@ -1562,10 +1562,10 @@ function main() {
         effectiveBaseline = maybeAutoUpdateCounts({ options, report, summary, baseline }).baseline;
     }
 
-    // task-250：自洽轴（task-211）挪到「计数自动跟随」之后 —— 丙的判据是「计数永远跟实际值」，
+    // 自洽轴挪到「计数自动跟随」之后 —— 丙的判据是「计数永远跟实际值」，
     // 所以「counts 与 sourceRun 不一致」在 failed=0 时会被这次运行当场重写掉，不该再当硬红；
     // 只有 --no-write-baseline（或 failed≠0 不写）时，它才回到原来的硬红语义。
-    // task-211：标尺自洽（counts.expected ↔ sourceRun 文本）。
+    // 标尺自洽（counts.expected ↔ sourceRun 文本）。
     // 红/黄/绿三态见 `inspectBaselineCounts`：无 derivation 的不一致必须红，有 derivation 才 WARN 放行。
     const baselineConsistency = inspectBaselineCounts(effectiveBaseline, options.baseline);
     if (baselineConsistency.status === "error" && !options.writeBaseline) {
@@ -1574,7 +1574,7 @@ function main() {
     }
     // ok 态也要打印（`MOCK_BASELINE_COUNTS_CONSISTENT: 自洽轴通过`）——静默会被读成「没判」。
     for (const line of baselineConsistency.lines) console.log(line);
-    // task-250：写基线的模式下，**不能用基线的计数**去判「这是不是子集跑」——
+    // 写基线的模式下，**不能用基线的计数**去判「这是不是子集跑」——
     // 模型丙的前提正是「基线数字可能落后几百条」，拿它当分母会把一份全量报告判成子集
     // （实测：把 expected 手改成 9999 后，一份 302 条的合法报告被 50% 启发式拒掉）。
     // 写模式只保留与计数无关的那道：文件名是 .subset.json 就不是全量跑。
@@ -1584,7 +1584,7 @@ function main() {
         `failed=${summary.failed} flaky=${summary.flaky} skips=${summary.skipNames.length}`;
     console.log(line);
 
-    // ---- task-179：flaky 四条正交判据（精确比对里已经没有 flaky 了）----
+    // ---- flaky 四条正交判据（精确比对里已经没有 flaky 了）----
     const procs = options.noProbeProcs ? null : probeProcessCounts();
     const env = {
         ...treeFingerprint(options.repoRoot),

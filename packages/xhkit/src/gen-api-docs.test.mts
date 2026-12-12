@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * task-237 / PLAN-0763 M4: tests for the openapi -> markdown inventory generator (gen-api-docs.mjs).
+ * Tests for the openapi -> markdown inventory generator (gen-api-docs.mjs).
  *
  * What is worth pinning here:
  *   1. The rows carry the fields the contract actually has — method/path, operationId, security (all
@@ -168,7 +168,7 @@ test('no tags => the header says so and carries an explicit TODO until M1 lands'
   try {
     const text = fx.generate()
     assert.match(text, /当前 0 个 operation 声明了 `tags`/u)
-    assert.match(text, /TODO\(PLAN-0763 M1\)/u)
+    assert.match(text, /TODO:/u)
   } finally {
     fx.cleanup()
   }

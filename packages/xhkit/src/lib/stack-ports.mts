@@ -1,11 +1,11 @@
 #!/usr/bin/env node
 /**
- * XH 并行 host 栈的端口事实源（PLAN-0612 M1）。
+ * XH 并行 host 栈的端口事实源。
  *
  * 为什么在本仓库：XH 必须能被单独 clone 后启动（用户 2026-10-31/11-01 裁定
  * 「XH 不应依赖 ONE，必须严格剥离」）。历史实现从 `<one>/scripts/ports.mjs`
  * 向上查找并 import，单独 clone 时找不到即 `exit 2`，发生在任何服务启动之前。
- * 自 PLAN-0612 起：**端口默认值与派生规则归 A03**；`one/` 只保留端口**分配文档**
+ * **端口默认值与派生规则归本仓**；工作区只保留端口**分配文档**
  * （项目 → 端口段），不再作为本模块的运行时依赖。
  *
  * 契约：
@@ -31,7 +31,7 @@ export const STACK_IDS = Object.freeze(Object.keys(STACK_PORTS));
 export const DEFAULT_STACK_ID = "stack-1";
 
 /**
- * task-853：独立验收库的**唯一**覆盖旋钮。缺省不读、不设 ⇒ 派生值原样（`--stack 2` → `xihe_2`）。
+ * 独立验收库的**唯一**覆盖旋钮。缺省不读、不设 ⇒ 派生值原样（`--stack 2` → `xihe_2`）。
  * 只收小写 Postgres 标识符，避免把库名/URL 拼装变成注入面。
  */
 export const PG_DATABASE_ENV = "XIHE_PG_DATABASE";

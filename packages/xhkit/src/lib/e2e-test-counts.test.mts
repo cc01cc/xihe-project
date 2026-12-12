@@ -1,5 +1,5 @@
 /**
- * BL-421 tests: the test-count gate that stops "exit 0" from meaning "verified".
+ * Tests: the test-count gate that stops "exit 0" from meaning "verified".
  *
  * The contract that matters: a gated spec self-skipping must **not** produce an acceptable
  * run, and `--expect-tests=N` must compare against tests that actually executed — a skipped
@@ -59,7 +59,7 @@ test('judge: an all-green run with no skips is acceptable', () => {
     assert.deepEqual(problems, []);
 });
 
-test('judge: BL-421 — 1 skipped test fails the run even though Playwright exited 0', () => {
+test('judge: 1 skipped test fails the run even though Playwright exited 0', () => {
     const stats = summarizePlaywrightReport(report({ expected: 0, skipped: 1, skippedTitles: ['plan0660 ask user'] }));
     const { ok, problems } = judgeTestCounts({ stats });
     assert.equal(ok, false);
@@ -77,7 +77,7 @@ test('judge: --expect-tests matches only tests that actually executed', () => {
     const twoRan = summarizePlaywrightReport(report({ expected: 2 }));
     assert.equal(judgeTestCounts({ stats: twoRan, expectTests: 2 }).ok, true);
 
-    // The exact BL-421 shape: the spec exists but self-skipped, so 0 ran while 2 were asked for.
+    // The exact shape: the spec exists but self-skipped, so 0 ran while 2 were asked for.
     const noneRan = summarizePlaywrightReport(report({ skipped: 2, skippedTitles: ['a', 'b'] }));
     const { ok, problems } = judgeTestCounts({ stats: noneRan, expectTests: 2, allowSkip: true });
     assert.equal(ok, false);

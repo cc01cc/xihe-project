@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * PLAN-0632 T4.4（方案 C，2026-11-05；task-180 分层预算 2026-11-11）：起 Agent 之前先等 CP readiness。
+ * 方案 C（2026-11-05；分层预算 2026-11-11）：起 Agent 之前先等 CP readiness。
  *
  * 为什么需要：`mise run dev` 把 cp/agent/runtime/ui 放在**同一个并行 group**，Agent 的启动
  * config sync 会跑在 CP 就绪之前（D32-22/D32-27 的"重试阶梯"来源）。实测（隔离探针
@@ -11,13 +11,13 @@
  * 最后状态 + CP 日志路径打到 stderr —— 由 mise 的 depends 语义中止 `dev:start:agent`，
  * 绝不"等不到也继续起"。
  *
- * task-180：预算按**起栈路径**分层（判据 = stack-run.mjs cp 的**前置状态**，用同一套
+ * 预算按**起栈路径**分层（判据 = `stack-run.mjs cp` 的**前置状态**，用同一套
  * `cp-build-info`/`cp-build-dir` 读 build-info 戳 vs HEAD）：
  *   - 复用已构建（stamp == HEAD 且不 dirty）→ 60 s（热重启，和以前一样快）
  *   - 重建路径（stale/missing/dirty ⇒ 本次起栈会先 `clean compile`，且并发 cargo 可能在编译）
  *     → DEFAULT_REBUILD_BUDGET_SECONDS（240 s；本机实测 clean test-compile 22.5 s，端到端
- *       重建+启动实测见 task-180 证据）
- *   - 探针失败/未知 → 保守取重建预算（等太久可恢复，等太短就是 task-178 那次首启失败）
+ *       重建+启动实测读数见预算常量注释）
+ *   - 探针失败/未知 → 保守取重建预算（等太久可恢复，等太短就是首启失败）
  * 预算选择的纯函数在 `packages/xhkit/src/lib/wait-for-cp-budget.mts`（单测 `wait-for-cp-budget.test.mts`）。
  *
  * 环境变量：XIHE_CP_PORT（默认取本栈 deriveStack().ports.cp）｜XIHE_CP_LOG（stderr 里提示的日志路径）

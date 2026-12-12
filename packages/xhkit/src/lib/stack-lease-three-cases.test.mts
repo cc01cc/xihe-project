@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * PLAN-0694 T2.1 — 租约三案例回归（可重跑序列）
+ * 租约三案例回归（可重跑序列）
  *
  * 一条命令跑完：`node --test packages/xhkit/src/lib/stack-lease-three-cases.test.mts`
  *
@@ -91,7 +91,7 @@ function factsFor(now, overrides = {}) {
   };
 }
 
-/** 一条「命令 → 期望 → 实测」的可读证据行（T2.1 验收表就靠它）。 */
+/** 一条「命令 → 期望 → 实测」的可读证据行（验收表就靠它）。 */
 function reportRow(id, name, expected, actual) {
   const ok = expected === actual ? '一致' : '不一致';
   console.log(`CASE ${id} ${name} | 期望=${expected} | 实测=${actual} | ${ok}`);
@@ -224,8 +224,8 @@ liveStackTest('案例 C（真栈只读）：status --all --json ⇒ 每栈 healt
       stack && typeof stack.stackId === 'string',
       `缺失 stackId：${JSON.stringify(stack)?.slice(0, 200)}`,
     );
-    // 租约面（T2.1 的判据主体）
-    assert.equal(stack.verdict, 'healthy', `${stack.stackId} verdict=${stack.verdict}（现场不满足 ⇒ T2.1 案例 C 不成立）`);
+    // 租约面（判据主体）
+    assert.equal(stack.verdict, 'healthy', `${stack.stackId} verdict=${stack.verdict}（现场不满足 ⇒ 案例 C 不成立）`);
     assert.equal(stack.factsOk, true, `${stack.stackId} factsOk=${stack.factsOk}`);
     assert.deepEqual(mismatch, [], `${stack.stackId} lease.mismatch=${JSON.stringify(mismatch)}`);
     assert.deepEqual(unverifiable, [], `${stack.stackId} lease.unverifiable=${JSON.stringify(unverifiable)}`);

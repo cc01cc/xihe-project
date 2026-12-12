@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * gate-screenshot-preflight — 拍图前置门（task-2 / 原 task-97）
+ * gate-screenshot-preflight — 拍图前置门
  *
  * <h3>这道门为什么存在（判据层面的错，不是工具缺失）</h3>
  * <p>自审批次拍图前必须能回答一句话：<b>「我拍的图，是哪个 sha 的代码？」</b>。旧卡面判据写的是
@@ -12,14 +12,14 @@
  * 动过两次（d24b153ba → 0cfd5304d）。所以本门是<b>前置门</b>：每次拍图前重跑，receipt 跟着图一起交。</p>
  *
  * <h3>四条检查（缺一条 = 未检查 = error，不是 pass）</h3>
- * <p><b>报码顺序钉死（T-2327）：②CP → ③服务 → ④脏树</b> —— problems 按此序追加，
+ * <p><b>报码顺序钉死：②CP → ③服务 → ④脏树</b> —— problems 按此序追加，
  * receipt.code 取第一条；②内部再按「伪造戳 → dirty → 子树 → head 同源」排。
  * 用例「报码顺序」腿钉住这个次序，改序必红。</p>
  * <ol>
  *   <li><b>CP 子树</b>：目标栈的 cpBuild → cpVerdictsOf() 现算 treeVerdict；!= equal ⇒ E_CP_NOT_AT_HEAD。
  *       <b>本门从不采信输入里自带的 verdict 戳</b>：带了戳就与现算值比对，不符 ⇒ E_FORGED_STAMP
- *       （「读一个伪造的 equal 戳」必须报错）。<b>T-2327 加两条</b>：
- *       (a) cpBuild.verdict=dirty ⇒ E_CP_DIRTY（BL-325：dirty=「commit 对但构建时树脏」，
+ *       （「读一个伪造的 equal 戳」必须报错）。<b>另加两条</b>：
+ *       (a) cpBuild.verdict=dirty ⇒ E_CP_DIRTY（dirty=「commit 对但构建时树脏」，
  *       按<b>非 fresh</b> 处理——构建内容不可复现，拍到的图可能含已消失的改动；绝不按 stale 归类）；
  *       (b) <b>仅 liveStatus=true</b> 时校验 numbers.head == git rev-parse HEAD（实时读数必须与现场同源；
  *       不等或 HEAD 读不出 ⇒ E_HEAD_MISMATCH）。夹具腿（--stack-status）豁免比对，
@@ -36,7 +36,7 @@
  * 代价是任何一条读不出来（dev-stack 空 stdout / 非 JSON / 栈名不存在 / 判据模块缺失 / 没有 --pages）
  * 都必须走 verdict=error 并带可判 code。这就是 fail-closed：<b>判不了 ≠ 没问题</b>。</p>
  *
- * <p>schema 与 task-93 的 receipt 契约同一份（packages/xhkit/src/lib/gate-receipt.mts 的 validateReceipt）；
+ * <p>schema 与 receipt 契约同一份（packages/xhkit/src/lib/gate-receipt.mts 的 validateReceipt）；
  * receipt 落盘前<b>先自校</b>，自校不过就改判 E_SCHEMA —— 不产出「看不出问题但其实不合规」的 receipt。</p>
  *
  * <h3>用法（手工工具，不在 xhkit 命令表；第二人复算就这一行）</h3>
@@ -77,7 +77,7 @@ const STATUS_TIMEOUT_MS = 120000;
  * <p>--stack-status 是<b>显式</b>夹具入口（变异腿/用例用）：默认不带，带了会原样写进 receipt 的
  * command 字段，谁读 receipt 都看得见判据输入不是实时现场。</p>
  *
- * <p>T-2327：opts.liveStatus 是<b>测试注入口</b>（仅 evaluate() 直调可达，CLI 不暴露）——
+ * <p>opts.liveStatus 是<b>测试注入口</b>（仅 evaluate() 直调可达，CLI 不暴露）——
  * 让「live 判定」的变异腿不必起真栈。注入值原样生效并追加进 command 留痕，
  * 谁读 receipt 都看得见 live 语义是被注入的，不是实跑 dev-stack 得来的。</p>
  */
@@ -149,7 +149,7 @@ function isAncestor(a, b) {
   return null;
 }
 
-/** 现场 HEAD（git rev-parse HEAD）。读不出 ⇒ null（fail-closed：判不了不猜，T-2327）。 */
+/** 现场 HEAD（git rev-parse HEAD）。读不出 ⇒ null（fail-closed：判不了不猜）。 */
 function gitHeadNow() {
   try {
     const s = gitRaw(["rev-parse", "HEAD"]).toString("utf8").trim();
@@ -181,7 +181,7 @@ function cpVerdictsOf(mod, cpBuild) {
 /** git status --porcelain -uall → [{code, path}]（rename 取新路径；带引号剥引号）。 */
 /**
  * dirty 行解析：porcelain -uall → [{code,path}]（rename 取新路径；剥引号）。
- * task-1304：把「解析」与「读 git」拆开，是为了让同源断言能逐字比较纯解析函数
+ * 把「解析」与「读 git」拆开，是为了让同源断言能逐字比较纯解析函数
  * （另一侧 `packages/xihe-cli/window-preflight.mts` 的 `parseDirtyRows` 就是纯函数形态；
  * 比较「读 git + 解析」的复合体永远不可能相等，那样的断言是假判据）。
  */
@@ -218,7 +218,7 @@ function overlapOf(dirty, pages) {
   return hits;
 }
 
-/* ───────────────────── 同源断言（task-1304 要求 4(b)）─────────────────────
+/* ───────────────────── 同源断言（要求 4(b)）─────────────────────
  *
  * 为什么是 (b) 而不是 (a) 抽共享模块：真正与 `dirtyRows`/`overlapOf` 逐字重复的是
  * `packages/xihe-cli/window-preflight.mts`（它的注释自称「逐字对齐 gate-screenshot-preflight」）。
@@ -368,14 +368,14 @@ async function evaluate(opts) {
           );
         }
       }
-      // T-2327①：源词表 dirty ⇒ error（BL-325：按非 fresh 处理，绝不按 stale）。
+      // ①：源词表 dirty ⇒ error（按非 fresh 处理，绝不按 stale）。
       // 只看**源 verdict**（dev-stack 的原始声明），不用现算 cpv.verdict 反推——两维不可互推。
       // 排在 E_CP_NOT_AT_HEAD 之前：dirty 是更具体的成因（构建身份不可复现），先点名它。
       if (cpBuild?.verdict === "dirty") {
         add(
           CODES.E_CP_DIRTY,
           "cpBuild.verdict=dirty（commit 对但构建时工作树脏）⇒ 构建内容不可复现，"
-            + "拍到的图可能含已消失的改动（BL-325：dirty 按非 fresh 处理，绝不按 stale）；重建后再拍",
+            + "拍到的图可能含已消失的改动（dirty 按非 fresh 处理，绝不按 stale）；重建后再拍",
         );
       }
       if (cpv.treeVerdict !== "equal") {
@@ -387,7 +387,7 @@ async function evaluate(opts) {
             + " ⇒ 拍到的图不是你审的 HEAD 的 CP 代码",
         );
       }
-      // T-2327②：head 同源校验。**仅 liveStatus=true 判**；夹具腿豁免比对但必须写 headVerified:false。
+      // ②：head 同源校验。**仅 liveStatus=true 判**；夹具腿豁免比对但必须写 headVerified:false。
       numbers.headVerified = false;
       if (numbers.liveStatus === true) {
         const nowHead = gitHeadNow();

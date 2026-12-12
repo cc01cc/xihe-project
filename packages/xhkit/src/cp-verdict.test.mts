@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * task-94 自测：cpBuild **双 verdict**（commit 维度 / 子树维度）用**真 git 仓库**造夹具。
+ * 自测：cpBuild **双 verdict**（commit 维度 / 子树维度）用**真 git 仓库**造夹具。
  *
  * 为什么用临时仓库而不是手写 sha：子树一致性判据的全部内容就是
  * `git ls-tree -r <rev> -- packages/control-plane` 的原始字节 sha256 —— 用假的 sha 断言
@@ -84,7 +84,7 @@ const withRepo = (fn) => {
     }
 };
 
-test("task-94 词表：commit 维度与子树维度是两套独立词表，不可互推", () => {
+test("词表：commit 维度与子树维度是两套独立词表，不可互推", () => {
     assert.deepEqual([...COMMIT_VERDICTS], ["fresh", "behind", "ahead", "diverged", "dirty", "missing", "unverified"]);
     assert.deepEqual([...TREE_VERDICTS], ["equal", "differs", "unverified"]);
     assert.deepEqual([...CP_SUBTREES], ["packages/control-plane"]);
@@ -94,7 +94,7 @@ test("task-94 词表：commit 维度与子树维度是两套独立词表，不�
     }
 });
 
-test("task-94 ①：同 commit ⇒ verdict=fresh + treeVerdict=equal(same-commit)", () => withRepo((dir, deps) => {
+test("①：同 commit ⇒ verdict=fresh + treeVerdict=equal(same-commit)", () => withRepo((dir, deps) => {
     const c1 = commit(dir, "init", { "packages/control-plane/A.java": "a\n" });
     const cpv = cpVerdictsOf({ verdict: "fresh", runningCommit: c1, headCommit: c1, behind: 0 }, deps);
     assert.equal(cpv.verdict, "fresh");
@@ -105,7 +105,7 @@ test("task-94 ①：同 commit ⇒ verdict=fresh + treeVerdict=equal(same-commit
     assert.equal(isStaleWorthWarning(cpv), false);
 }));
 
-test("task-94 ②：落后但 CP 子树没变 ⇒ verdict=behind + treeVerdict=equal（旧写法会压成 fresh）", () => withRepo((dir, deps) => {
+test("②：落后但 CP 子树没变 ⇒ verdict=behind + treeVerdict=equal（旧写法会压成 fresh）", () => withRepo((dir, deps) => {
     const c1 = commit(dir, "cp", { "packages/control-plane/A.java": "a\n" });
     // 只动 ui：CP 子树内容不变 —— 这正是连续 4 小时那个假信号的真实形态
     const c2 = commit(dir, "ui only", { "packages/ui/B.vue": "b\n" });
@@ -121,7 +121,7 @@ test("task-94 ②：落后但 CP 子树没变 ⇒ verdict=behind + treeVerdict=e
     assert.notEqual(cpv.verdict, "fresh");
 }));
 
-test("task-94 ③：落后且 CP 子树变了 ⇒ verdict=behind + treeVerdict=differs（真 stale 必须继续告警）", () => withRepo((dir, deps) => {
+test("③：落后且 CP 子树变了 ⇒ verdict=behind + treeVerdict=differs（真 stale 必须继续告警）", () => withRepo((dir, deps) => {
     const c1 = commit(dir, "cp", { "packages/control-plane/A.java": "a\n" });
     const c2 = commit(dir, "cp change", { "packages/control-plane/A.java": "a2\n" });
     const cpv = cpVerdictsOf({ verdict: "stale", runningCommit: c1, headCommit: c2, behind: 1 }, deps);
@@ -135,7 +135,7 @@ test("task-94 ③：落后且 CP 子树变了 ⇒ verdict=behind + treeVerdict=d
     assert.ok(a && b && a !== b);
 }));
 
-test("task-94 ④：ahead 与 diverged 是两个词 —— 都不能被描述成'落后'", () => withRepo((dir, deps) => {
+test("④：ahead 与 diverged 是两个词 —— 都不能被描述成'落后'", () => withRepo((dir, deps) => {
     const c1 = commit(dir, "cp", { "packages/control-plane/A.java": "a\n" });
     const c2 = commit(dir, "main 前进", { "packages/ui/B.vue": "b\n" });
     // 从 c1 拉一条分支，造分叉
@@ -155,7 +155,7 @@ test("task-94 ④：ahead 与 diverged 是两个词 —— 都不能被描述成
     assert.equal(isStaleWorthWarning(ahead), true);
 }));
 
-test("task-94 ⑤：dirty / missing / unverified 各自独立，且 unverified 不当作 fresh", () => withRepo((dir, deps) => {
+test("⑤：dirty / missing / unverified 各自独立，且 unverified 不当作 fresh", () => withRepo((dir, deps) => {
     const c1 = commit(dir, "cp", { "packages/control-plane/A.java": "a\n" });
 
     const dirty = cpVerdictsOf({ verdict: "dirty", runningCommit: c1, headCommit: c1, dirty: true }, deps);

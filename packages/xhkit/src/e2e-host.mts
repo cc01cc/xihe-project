@@ -18,12 +18,12 @@ import { DEFAULT_REAL_API_BASE, llmEnv } from './lib/llm-env.mts'
 import { chooseBindablePortBase, probePortBindByBinding } from './lib/e2e-port-bind-guard.mts'
 import { decideCpBoot } from './lib/cp-boot-plan.mts'
 import { evaluateSidecar, readSidecar, resolveArtifactTruth, sha256File, verifyJarRepackaged } from './lib/cp-jar-sidecar.mts'
-// task-180: the jar's two identities are written by ONE call, so no branch can write half a pair.
+// The jar's two identities are written by ONE call, so no branch can write half a pair.
 import { describeStamp, stampCpArtifact } from './lib/cp-artifact-stamp.mts'
 import { stopPidIfOwned, E2E_PORT_MIN, E2E_PORT_MAX } from './lib/kill-guard.mts'
 import { ensureEnvFromUser } from './lib/user-env.mts'
 import { classifyChildExit } from './lib/e2e-child-exit.mts'
-// task-117 (DSD-1501): PG readiness freshness is a pure, clock-free judgement.
+// PG readiness freshness is a pure, clock-free judgement.
 import { evaluatePgInstanceFreshness } from './lib/pg-readiness.mts'
 import { CARGO_TARGET_ROOT_ENV } from './lib/stack-cargo-target.mts'
 import {
@@ -77,8 +77,8 @@ import {
 const projectDir = process.cwd()
 const uiDir = join(projectDir, 'packages', 'ui')
 
-// task-237（坑 8 补充）：DSH 出的子进程/裸 node 环境里没有 User 级变量 ⇒ e2e 构建根会回落
-// <one>/.tmp/cargo-target/e2e（H 根已被 task-205 删除 ⇒ 重新长出 1.6–2.0 GB 的 e2e 键）。
+// 坑 8 补充：DSH 出的子进程/裸 node 环境里没有 User 级变量 ⇒ e2e 构建根会回落
+// <workspace>/.tmp/cargo-target/e2e（原共享构建根已删除 ⇒ 重新长出 1.6–2.0 GB 的 e2e 键）。
 // 入口先用同源 helper 从 User 级补齐（写回 process.env），后续派生/起进程都吃这同一个值。
 const cargoRootWiring = ensureEnvFromUser(CARGO_TARGET_ROOT_ENV)
 if (cargoRootWiring.source === 'unset') {
@@ -89,13 +89,13 @@ if (cargoRootWiring.source === 'unset') {
 }
 let e2eRunId = ''
 
-// PLAN-0656 R2 (build isolation): the E2E stack builds with its OWN target
+// Build isolation: the E2E stack builds with its OWN target
 // directories, so a normal `mise run test:e2e:host` no longer requires stopping the
-// dev stacks. Both settings follow the R1 precedence rule — an explicitly provided
+// dev stacks. Both settings follow the same precedence rule — an explicitly provided
 // environment value always wins:
 //   C1  CARGO_TARGET_DIR  default <anchor>/.tmp/cargo-target/e2e — without this the
 //       E2E `cargo run` collides with the running dev runtime over one exe
-//       (BL-221 family; this was the sole reason the runner used to demand 12633 free).
+//       (a shared exe lock; this was the sole reason the runner used to demand 12633 free).
 //   C2  XIHE_CP_TARGET_DIR default C:/xihe-build/e2e — without it the E2E mvn build
 //       overwrites the checkout target/classes a running dev CP is loading from.
 import {
@@ -104,7 +104,7 @@ import {
   summarizePlaywrightReport,
 } from './lib/e2e-test-counts.mts'
 import { cargoTargetBase } from './lib/stack-cargo-target.mts'
-// PLAN-0680 task-76: the window gate's *judgement* lives in a pure lib so the
+// The window gate's *judgement* lives in a pure lib so the
 // "which mode rejects / what does it defer" matrix is unit-tested instead of
 // being re-derived at every call site (see the lib header for the two defects).
 import {
@@ -117,7 +117,7 @@ import {
   parseDiskLine,
   preflightGatePolicy,
 } from './lib/e2e-preflight-gate.mts'
-// task-42: the boot plan and the window gate consume **one** jar-state sample (see the lib header for
+// The boot plan and the window gate consume **one** jar-state sample (see the lib header for
 // why two independent reads made the self-heal branch unreachable except by a read gap).
 import {
   JAR_SNAPSHOT_FILE_NAME,
@@ -127,9 +127,9 @@ import {
   sampleCpJarBytes,
   writeJarSnapshotFile,
 } from './lib/cp-jar-snapshot.mts'
-// task-86 (第五形态): the ORDER in which this runner opens a window is data, not something a
+// 第五形态：the ORDER in which this runner opens a window is data, not something a
 // reader has to trust. `bootPhasePlan()` is the single source and `main()` must `enter()` each
-// phase — a gate-before-rebuild drift (defect ① of PLAN-0680) now throws instead of staying green.
+// phase — a gate-before-rebuild drift now throws instead of staying green.
 import { BOOT_PHASE, bootPhasePlan, createBootPhaseCursor } from './lib/e2e-host-boot-phases.mts'
 import { parse } from '../../devkit-core/src/kernel/index.mts'
 if (typeof process.env.CARGO_TARGET_DIR !== 'string' || process.env.CARGO_TARGET_DIR.trim() === '') {
@@ -141,12 +141,12 @@ const e2eCpTargetDir =
     : 'C:/xihe-build/e2e'
 const e2eCpBuildArgs = ['-Dxihe.target.dir=' + mavenTargetDirArg(e2eCpTargetDir)]
 console.log(
-  `[e2e-host] PLAN-0656 R2 build isolation: CARGO_TARGET_DIR=${process.env.CARGO_TARGET_DIR}` +
+  `[e2e-host] build isolation: CARGO_TARGET_DIR=${process.env.CARGO_TARGET_DIR}` +
     ` XIHE_CP_TARGET_DIR=${e2eCpTargetDir} (dev stacks are NOT stopped for this run)`,
 )
 // 外部复用（XIHE_E2E_EXTERNAL_SERVER=1）时栈属于更早的 runId，而隔离 DB 名与 host root
 // 都由 runId 派生：传给 Playwright 的必须是**栈的** runId，否则会去查不存在的库/目录（假失败）。
-// 审计发现（PLAN-0337 Audit 2 B2）：reuse 分支此前只回写 ports，未回写 runId。
+// 审计发现：reuse 分支此前只回写 ports，未回写 runId。
 // 参数解析：runner 自有 flag 交给 devkit kernel/argv.mts；其余原样透传给 Playwright。
 const RUNNER_OWNED_BOOLEANS = ['keep', 'skip-preflight', 'persistent', 'teardown', 'validate-at-end', 'list-batches', 'help', 'check-cli', 'plan-only', 'allow-llm-mode-override', 'allow-skip', 'include-docker-frozen', 'skip-runtime'];
 const RUNNER_OWNED_STRINGS = ['jar-mode', 'batch', 'report-name', 'expect-tests', 'allow-residual', 'llm-mode', 'auth-lane', 'registration-policy', 'port-base', 'shard', 'shard-group', 'run-stamp', 'data-root', 'artifact-dir', 'watchdog-min', 'keypath'];
@@ -211,20 +211,20 @@ const shardAllowPorts = hostShardPlan
   : []
 let runIdForTests = e2eRunId
 const isKeep = runnerHas('keep')
-// PLAN-294 M4-a: persistent stack for regression matrices — boot the whole
+// Persistent stack for regression matrices — boot the whole
 // isolated stack once, then run Playwright repeatedly against it.
 const isPersistent = runnerHas('persistent')
 const isTeardown = runnerHas('teardown')
 const stateFile = join(projectDir, '.tmp', 'e2e-host', 'persistent-stack.json')
 const externalServer = process.env.XIHE_E2E_EXTERNAL_SERVER === '1'
 
-// PLAN-0375 (BL-40) runner flags. Everything the runner consumes itself must be
+// Runner flags. Everything the runner consumes itself must be
 // kept out of the Playwright passthrough (see runPlaywright), otherwise the
 // test CLI would reject the unknown option.
 const showHelp = runnerHas('help')
 const listBatches = runnerHas('list-batches')
 const skipPreflight = runnerHas('skip-preflight')
-// PLAN-0680 task-76 (defect 2): what the gate actually decided this run, so the
+// Window gate (defect 2): what the gate actually decided this run, so the
 // run header can prove it later. Before this, `--skip-preflight` produced ONE
 // console line and left no artifact — a run that opened a window on a 12%-free
 // disk looked identical to one that passed every check.
@@ -232,21 +232,21 @@ let preflightRecord = null
 const validateAtEnd = runnerHas('validate-at-end')
 const jarMode = runnerValue('jar-mode', 'auto')
 const batchName = runnerValue('batch', '')
-// PLAN-0618: the docker workspace backend is frozen, so the docker-bound specs/cases are not collected by
-// default. `--include-docker-frozen` restores them (one switch; inventory in
-// plans/PLAN-0618-XH-docker-freeze-complete/evidence/m3-frozen-tests.md).
+// The docker workspace backend is frozen, so the docker-bound specs/cases are not collected by
+// default. `--include-docker-frozen` restores them (one switch; the frozen list is tracked in
+// the freeze plan's evidence).
 const includeDockerFrozen = runnerHas('include-docker-frozen')
 process.env.XIHE_E2E_INCLUDE_DOCKER_FROZEN = includeDockerFrozen ? '1' : '0'
 const reportName = runnerValue('report-name', '')
-// PLAN-0664 (BL-267) runner flags. Kept out of the Playwright passthrough exactly like the rest of
+// CLI-trap runner flags. Kept out of the Playwright passthrough exactly like the rest of
 // the runner-owned surface (see runPlaywright): a leaked `--only`/`--check-cli` would be rejected
 // by the Playwright CLI with a misleading "unknown option" error.
 const checkCli = runnerHas('check-cli')
-// task-86: dry-run the boot-phase ORDER only (enters the real phases, short-circuits the heavy work):
+// Dry-run the boot-phase ORDER only (enters the real phases, short-circuits the heavy work):
 // no rebuild, no preflight, no stack. Prints declared vs executed; exit 1 when they disagree.
 const planOnly = runnerHas('plan-only')
 const allowLlmModeOverride = runnerHas('allow-llm-mode-override')
-// BL-421: a gated spec that self-skips still exits 0, so "green" could mean "ran nothing".
+// A gated spec that self-skips still exits 0, so "green" could mean "ran nothing".
 // `--expect-tests=N` pins how many tests must actually execute this round, and a non-zero
 // skip count fails the run unless the caller says `--allow-skip` out loud.
 const allowSkip = runnerHas('allow-skip')
@@ -254,7 +254,7 @@ const expectTestsRaw = runnerValue('expect-tests', '')
 const expectTests = expectTestsRaw === '' ? null : Number(expectTestsRaw)
 const onlyPatterns = runnerList('only')
 /**
- * task-238: exact residual names the caller deliberately keeps (e.g. a failed round's Postgres
+ * Exact residual names the caller deliberately keeps (e.g. a failed round's Postgres
  * volume for post-mortem). Forwarded verbatim to the preflight's audited `--allow-residual`;
  * omitted ⇒ the default "residue blocks the run" behaviour is unchanged.
  */
@@ -291,7 +291,7 @@ if (expectTests !== null && (!Number.isInteger(expectTests) || expectTests < 0))
 }
 const e2eBatchesFile = join(projectDir, 'config', 'e2e-batches.jsonc')
 
-// PLAN-0375 (R4): batch manifest. A batch pins one llm-mode and a spec list, so
+// Batch manifest. A batch pins one llm-mode and a spec list, so
 // `--batch=<name>` replaces hand-listing specs for a lane/mode combination.
 function stripJsonComments(text) {
   let out = ''
@@ -418,7 +418,7 @@ function assignPortBlock(portBase: number) {
   fakeLlmPort = process.env.XIHE_FAKE_LLM_PORT ?? String(portBase + 12)
 }
 const llmModeArg = RUNNER['llm-mode']
-// PLAN-0758 (D-787): the retired local-mode first-run lane is gone. Every stack now
+// The retired local-mode first-run lane is gone. Every stack now
 // boots with the seeded dev admin, so the lane flags and their state round-trip went with it.
 const registrationPolicyArg = RUNNER['registration-policy']
 let registrationPolicy = registrationPolicyArg
@@ -432,7 +432,7 @@ const requestedLlmMode = process.env.XIHE_E2E_LLM_MODE
   ?? (llmModeArg === undefined ? undefined : String(llmModeArg))
   ?? batch?.llmMode
 let batchSpecs = batch?.specs ?? []
-// PLAN-0664 (BL-267): `--only` narrows an expanded batch. Refuse before any side effect; `--help` /
+// `--only` narrows an expanded batch. Refuse before any side effect; `--help` /
 // `--list-batches` / `--teardown` stay reachable because they never boot a run.
 if (onlyPatterns.length > 0 && !showHelp && !listBatches && !isTeardown) {
   const onlyResolution = resolveOnlyPatterns({ batchName, batchSpecs, onlyPatterns })
@@ -489,7 +489,7 @@ const checkpointResumeRequested = process.argv.some((arg) => {
     || normalized.endsWith('/e2e/real/checkpoint-resume.spec.ts')
 })
 const exactCheckpointHostProbeRequested = checkpointSaverProbeRequested || checkpointResumeRequested
-// task-724: the C-group spec needs the same runner-owned control surface as the
+// The C-group spec needs the same runner-owned control surface as the
 // exact checkpoint probes (arm/disarm a fault, never a second stack orchestration).
 // Gate it to the one spec so every other lane keeps the historical surface.
 const teamCGroupSpecRequested =
@@ -509,7 +509,7 @@ const hostControlRequested = exactCheckpointHostProbeRequested || teamCGroupRequ
 const llmMode = checkpointResumeRequested && requestedLlmMode === undefined
   ? 'checkpoint_resume'
   : requestedLlmMode ?? 'mock'
-// PLAN-0566 (D6): auth rate-limit lane selection over the existing
+// Auth rate-limit lane selection over the existing
 // XIHE_CP_AUTH_* key surface (no product code change, no new keys). `exempt`
 // (default) disables the register dimension for full-matrix lanes so journey
 // registrations never trip AUTH_RATE_LIMITED; `ratelimit` lowers thresholds
@@ -521,22 +521,22 @@ if (authLane !== 'exempt' && authLane !== 'ratelimit') {
   throw new Error(`invalid --auth-lane value: ${authLane} (expected exempt|ratelimit)`)
 }
 const skipRuntime = runnerHas('skip-runtime')
-// task-732 counterexample lane: start the Agent with an empty XIHE_CP_URL so both
+// Counterexample lane: start the Agent with an empty XIHE_CP_URL so both
 // conditional-face builders (team_task + handoff) take their documented gray seam and
 // grant nothing. XIHE_CP_PORT is passed too so `CP_URL`'s fallback still points at this
 // stack, keeping checkpoints / config / logical MCP wired; only the face gate is off.
 const unwireConditionalFaces = process.env.XIHE_E2E_AGENT_UNWIRE_FACES === '1'
 if (unwireConditionalFaces) {
-  console.log('[e2e-host] task-732 counterexample: Agent XIHE_CP_URL empty ⇒ conditional faces unwired')
+  console.log('[e2e-host] counterexample: Agent XIHE_CP_URL empty ⇒ conditional faces unwired')
 }
 
-// Supplementary real-provider sampling (PLAN-247, requires explicit user
+// Supplementary real-provider sampling (requires explicit user
 // approval per run). The key travels only via this env var into the CP Admin
 // API import below; it is never logged, never written to fixtures, and never
 // committed. When set, the Fake LLM fixture is skipped and llmMode is used
 // only for spec selection.
 const realXiaomiKey = process.env.XIHE_E2E_REAL_XIAOMI_KEY ?? ''
-// PLAN-0372 (BL-28) decisions #A/#B: the real lane has two isolated route
+// Real-lane route decisions #A/#B: the real lane has two isolated route
 // fixtures. `native` (default) keeps the historical native Xiaomi slug — tool
 // calls are rejected by design, which boundary case A asserts explicitly;
 // `openai-compat` points the OpenAI-compatible route at the same MiMo
@@ -544,18 +544,18 @@ const realXiaomiKey = process.env.XIHE_E2E_REAL_XIAOMI_KEY ?? ''
 // mode is per-invocation; only the two real-lane cases read it and no other
 // spec is affected.
 const realRoute = process.env.XIHE_E2E_REAL_ROUTE ?? 'native'
-// PLAN-0504: base URLs no longer travel through config; the real-lane specs
+// Base URLs no longer travel through config; the real-lane specs
 // read XIHE_E2E_REAL_OPENAI_BASE from the inherited env directly when they
 // create the connection fixture, so the runner keeps no constant for it.
 const fakeMcpAccessToken = randomPassword(24)
 const fakeMcpResumeControlToken = checkpointResumeRequested ? randomPassword(32) : ''
 let e2eAdminPassword = randomPassword(24)
 
-// PLAN-0547 decision #3: e2e-host deliberately does NOT read the .env chain — its admin
-// password is self-generated per run (or taken from the harness state at :1602) so E2E
-// runs stay hermetic and cannot be influenced by a developer's .env.local.
+// e2e-host deliberately does NOT read the .env chain — its admin password is
+// self-generated per run (or taken from the harness state at :1602) so E2E runs
+// stay hermetic and cannot be influenced by a developer's .env.local.
 
-// PLAN-0465: reuse 模式下按栈 runId 恢复（与 pgProjectName 同批）——DB 名由栈
+// reuse 模式下按栈 runId 恢复（与 pgProjectName 同批）——DB 名由栈
 // runId 派生，调用方 runId 派生的名字在持久栈上不存在。
 let pgDatabase = `xihe_e2e_${e2eRunId.replace(/[^a-z0-9]/gi, '_')}`
 const pgUser = 'xihe'
@@ -564,7 +564,7 @@ const hostRootParent = shardDataRoot
 const hostRoot = join(hostRootParent, e2eRunId)
 const e2eLogDir = join(hostRoot, 'logs')
 
-// ③1 (PLAN-294 review): prune run dirs older than 3 days so failed-run
+// ③1: prune run dirs older than 3 days so failed-run
 // preservation (G-1) cannot grow .tmp/e2e-host unbounded.
 async function pruneStaleRunDirs() {
   if (!existsSync(hostRootParent)) return
@@ -590,7 +590,7 @@ async function pruneStaleRunDirs() {
     }
   }
 }
-// PLAN-0465: reuse 模式下必须恢复为栈的 pg project（见 reuse block）。
+// reuse 模式下必须恢复为栈的 pg project（见 reuse block）。
 let pgProjectName = `xihe-e2e-host-${e2eRunId.replace(/[^a-z0-9]/gi, '')}`
 let runtimeInboundToken = randomPassword(24)
 let runtimeServiceToken = randomPasswordDifferent(24, runtimeInboundToken)
@@ -617,19 +617,19 @@ const nativeServiceChildren = new Map()
 let checkpointProbeControlServer = null
 let checkpointProbeControlToken = null
 let checkpointProbeControlUrl = null
-// task-724 C3: a transparent loopback proxy in front of the Agent. CP keeps its
+// C3: a transparent loopback proxy in front of the Agent. CP keeps its
 // historical env shape; only the base URL points here. The control surface below
 // arms one path-scoped fault, so "CP→Agent respond fails" is deterministic
 // without killing the Agent or cloning the stack orchestration.
 let agentFaultProxyServer = null
 let agentFaultProxyUrl = null
 const agentFault = { armed: false, target: '', status: 502 }
-// BL-538: per-run directory a spec writes its declared service-stop window into, e.g.
+// Per-run directory a spec writes its declared service-stop window into, e.g.
 // `runtime.json` = { service, spec, startedAt, expiresAt }. Kept under the run dir (never the
 // repo) and consumed single-use below, so a crash-restart loop cannot be forgiven twice.
 let declaredExitDir = null
 let agentDatabaseConfigPresent = null
-// task-42: the ONE jar-state sample this run makes, plus where it was published for the gate's child
+// The ONE jar-state sample this run makes, plus where it was published for the gate's child
 // process. `jarSnapshotSeq` is what makes the id observable: it only advances at a refresh point, and a
 // refresh point is only ever **after** a jar was written. Nothing else re-reads the artifact.
 let jarSnapshot = null
@@ -642,7 +642,7 @@ let result = { code: 0 }
 let recycleRunDirOnCleanup = false
 
 /**
- * task-1209: a canonical UUID derived from the e2e run id.
+ * A canonical UUID derived from the e2e run id.
  *
  * CP's InstanceIdentityFormat accepts a canonical lowercase UUID or 32-hex, and
  * InstanceIdentityInitializer fails fast when the raw property is blank. A run-scoped UUID keeps
@@ -670,7 +670,7 @@ function fmtAge(ms) {
   return `${Math.round(h / 24)}d`
 }
 
-// PLAN-0375 (R2): same source-vs-artifact comparison as e2e-preflight.mjs, but
+// Same source-vs-artifact comparison as e2e-preflight.mjs, but
 // in the runner so it can *repair* the one condition it owns (a stale CP jar)
 // before the read-only preflight would otherwise block on it.
 function newestMtimeSync(root, skipDirs = ['node_modules', 'target', '.git']) {
@@ -718,13 +718,13 @@ function resolveCpJarState(targetDir = join(projectDir, 'packages', 'control-pla
     const pomStat = statSync(pomPath)
     if (pomStat.mtimeMs > newestSource.mtimeMs) newestSource = { path: pomPath, mtimeMs: pomStat.mtimeMs }
   }
-  // BL-477 / task-90: identity comes from the sidecar when a producer wrote one. A jar whose bytes
+  // Identity comes from the sidecar when a producer wrote one. A jar whose bytes
   // differ from the manifest that describes it is NOT "fresh because its mtime is new": the manifest
   // only exists because some producer fingerprinted *that* artifact, so a mismatch means the jar was
   // replaced behind it (hand-run `mvn package`, a copied jar). Hashing ~78 MB costs a few hundred ms
   // and only happens when a sidecar exists; without one `identity` stays null and mtime decides.
   let sidecar = { state: 'missing', file: null, data: null, identity: null, reason: 'no sidecar manifest' }
-  // task-42: the bytes and the manifest are read **here and only here**. `sample` is carried out of the
+  // The bytes and the manifest are read **here and only here**. `sample` is carried out of the
   // sampler so the snapshot, the boot plan and the window gate all judge the same read — before this,
   // `e2e-preflight.mjs` hashed the same jar and re-read the same sidecar a second time, and the
   // self-heal branch was only reachable when those two samples disagreed.
@@ -754,13 +754,13 @@ function resolveCpJarState(targetDir = join(projectDir, 'packages', 'control-pla
   return { cpDir, jar, newestSource, sidecar, sample }
 }
 
-// task-42 ①: **one** jar-state sample per refresh point, and the only two refresh points are
+// ①: **one** jar-state sample per refresh point, and the only two refresh points are
 // "the boot plan looked" and "a jar was just written" (`after-rebuild` / `after-self-heal`).
 // The window gate's child process is handed this record instead of reading the artifact again: before
 // this change `e2e-preflight.mjs` hashed the same jar and re-read the same sidecar a second time, so
 // the preflight 前自愈 branch was reachable only when the two reads disagreed — reachability by luck.
 // Publishing is best-effort by design: when the file cannot be written the gate samples for itself and
-// says so, which is the pre-task-42 behaviour (never a silent pass).
+// says so, which is the previous behaviour (never a silent pass).
 function recordJarSample({ sampledBy, publish = true, targetDir = e2eCpTargetDir }) {
   const state = resolveCpJarState(targetDir)
   jarSnapshotSeq += 1
@@ -790,7 +790,7 @@ function recordJarSample({ sampledBy, publish = true, targetDir = e2eCpTargetDir
   return { state, snapshot: jarSnapshot }
 }
 
-// task-42 ③: the self-heal branch must fire on **content**, not on a read gap. `decideSharedSample`
+// ③: the self-heal branch must fire on **content**, not on a read gap. `decideSharedSample`
 // runs the reader's own state machine (packages/xhkit/src/lib/cp-jar-sidecar.mts) over the shared sample, so the
 // one condition only the gate used to see — "the sidecar's CP tree is no longer HEAD's tree" (`build`
 // scope, which the pre-gate rebuild is the documented cure for) — now reaches this branch by name.
@@ -815,10 +815,10 @@ function selfHealIsNeeded(snapshot) {
   }
 }
 
-// task-703: the content-level FAIL-FAST shared by BOTH jar producers (the `build-then-use` branch of
+// The content-level FAIL-FAST shared by BOTH jar producers (the `build-then-use` branch of
 // resolveCpBootPlan and the preflight 前自愈 branch). Neither `mvn`'s exit code nor an mtime comparison
 // proves the bytes changed — `maven-jar-plugin` skips repackaging silently when the jar is newer than
-// target/classes, and that is how task-42 Run A produced "mvn green + fresh sidecar + stale content".
+// target/classes, and that is how one run produced "mvn green + fresh sidecar + stale content".
 // One function, one exit policy: the judgement must not be able to drift between the two sites.
 // `beforeSha256` comes from the shared sample the boot plan already took, so this adds no second read.
 //
@@ -844,13 +844,13 @@ function assertJarRepackaged({ beforeSha256, jarPath, jarName, label, requireCha
 
 // R2 decision table (--jar-mode): auto = fresh jar, else build-then-use (a MISSING jar
 // is built once and reused instead of falling into `mvn spring-boot:run`, which never
-// produces a jar — BL-205 ②); use = always boot the existing jar; rebuild = always
+// produces a jar); use = always boot the existing jar; rebuild = always
 // rebuild first; run = never boot a jar. A stale jar must never be used silently.
 // The decision itself is `lib/cp-boot-plan.mjs` (pure, unit-tested); this function only
 // performs the side effects (warn, build, re-inspect, fall back).
 async function resolveCpBootPlan() {
   if (jarMode === 'native') {
-    // PLAN-0656 R2: the native mode keeps its historical checkout `target/` layout
+    // The native mode keeps its historical checkout `target/` layout
     // (native-image output does not follow -Dxihe.target.dir the same way); it is an
     // explicit opt-in mode and out of the dev-stack coexistence scope.
     const state = resolveCpJarState()
@@ -869,13 +869,13 @@ async function resolveCpBootPlan() {
       reason: 'forced native executable',
     }
   }
-  // task-42 ①: this is refresh point 1. Every decision below (stale by mtime, identity mismatch, and the
+  // ①: this is refresh point 1. Every decision below (stale by mtime, identity mismatch, and the
   // reader's own tree verdict) comes out of ONE read of the artifact, and the same read is what the
   // window gate will consume. No second hash, no second sidecar read.
-  // task-703: that single read also carries the **pre-build** jar hash, which is what the rebuild below
+  // That single read also carries the **pre-build** jar hash, which is what the rebuild below
   // is compared against — proving the bytes changed costs no extra read of the artifact.
   const { state, snapshot: bootPlanSnapshot } = recordJarSample({ sampledBy: 'boot-plan' })
-  // task-90: an artifact that is not the one its sidecar describes cannot be trusted on mtime alone,
+  // An artifact that is not the one its sidecar describes cannot be trusted on mtime alone,
   // so it takes the same "build before boot" path as a stale jar (never booted silently).
   const identityMismatch = state.sidecar.state === 'ok' && state.sidecar.identity === false
   const staleByMtime = state.jar ? state.newestSource.mtimeMs > state.jar.mtimeMs : false
@@ -907,21 +907,21 @@ async function resolveCpBootPlan() {
     console.warn(`[e2e-host] CP jar rebuild failed (exit=${rebuild.code}); falling back to mvn spring-boot:run`)
     return { mode: 'run', jar: null, reason: 'rebuild failed' }
   }
-  // task-180: the stamp (in-jar build-info) and the fingerprint (sidecar) are ONE write point,
+  // The stamp (in-jar build-info) and the fingerprint (sidecar) are ONE write point,
   // called only after the successful build and the fresh-jar check above. The old hand-written
   // copy here was one of two producers that could drift apart; `stampCpArtifact` is the only
   // place the order (stamp first, sidecar second) is expressed now.
   //
-  // task-42 ① refresh point 2: the state is re-sampled **after** the jar was produced, so what the gate
+  // ① refresh point 2: the state is re-sampled **after** the jar was produced, so what the gate
   // is handed describes the new artifact and the new manifest — never a pre-rebuild half-truth.
   const { state: after } = recordJarSample({ sampledBy: 'after-rebuild', publish: false })
   if (!after.jar || after.newestSource.mtimeMs > after.jar.mtimeMs) {
     console.warn('[e2e-host] CP jar still stale after rebuild; falling back to mvn spring-boot:run')
     return { mode: 'run', jar: null, reason: 'still stale after rebuild' }
   }
-  // task-703: `mvn` exiting 0 does not mean it repackaged anything, and neither does the mtime check
+  // `mvn` exiting 0 does not mean it repackaged anything, and neither does the mtime check
   // above — a jar whose mtime was pushed forward passes it while holding bytes from an older tree
-  // (task-42 Run A). Compare the content before any mark is written: content first, marks second.
+  // (one run's failure). Compare the content before any mark is written: content first, marks second.
   // The byte requirement is keyed to the *reader's* verdict on the pre-build sample, not to the mtime
   // flag: a forged future mtime makes `staleByMtime` false while the tree is still behind HEAD, and
   // `--jar-mode=rebuild` takes this branch regardless. Only a sample the reader called `fresh` (bytes
@@ -941,15 +941,15 @@ async function resolveCpBootPlan() {
     writtenBy: 'packages/xhkit/src/e2e-host.mts',
   })
   for (const line of describeStamp({ ...stamp, label: 'rebuild' })) console.log(line)
-  // task-42: the pair is on disk now, so this is where the snapshot is republished — the gate reuses the
+  // The pair is on disk now, so this is where the snapshot is republished — the gate reuses the
   // post-stamp sample and the rebuild it just watched cannot be judged against a stale manifest.
   recordJarSample({ sampledBy: 'after-rebuild-stamped' })
   console.log(`[e2e-host] CP jar rebuilt: ${after.jar.name} (${fmtAge(Date.now() - after.jar.mtimeMs)} old)`)
   return { mode: 'jar', jar: after.jar, reason: 'rebuilt' }
 }
 
-// task-86: side-effect-free twin of `resolveCpBootPlan()` for `--plan-only`. Same jar-state read
-// (mtime staleness + the task-90 sidecar identity check) and the same `decideCpBoot()` table, but it
+// Side-effect-free twin of `resolveCpBootPlan()` for `--plan-only`. Same jar-state read
+// (mtime staleness + the sidecar identity check) and the same `decideCpBoot()` table, but it
 // never runs `mvn` — the point of the dry run is the phase ORDER, not a build. The `reason` says so,
 // so nobody can read a preview as "the jar is fresh".
 function previewCpBootPlan() {
@@ -970,7 +970,7 @@ function previewCpBootPlan() {
 }
 
 function printRunnerHelp() {
-  console.log(`XH host E2E runner (PLAN-0375)
+  console.log(`XH host E2E runner
 
 usage: node packages/xhkit/src/e2e-host.mts [runner flags] [playwright args...]
 
@@ -986,7 +986,7 @@ runner flags:
   --plan-only           dry-run the boot-phase ORDER only: enter the real phases with the heavy work short-circuited
                         (no rebuild, no preflight, no stack), print declared vs executed, exit 1 if they disagree
   --allow-llm-mode-override  let --llm-mode/XIHE_E2E_LLM_MODE differ from the batch llmMode (default: refuse to start)
-  --auth-lane=<lane>    CP auth env lane (PLAN-0566 D6): exempt (default, register dimension off) | ratelimit (lowered thresholds + loopback trusted proxies for auth-lockout / auth-rate-limit)
+  --auth-lane=<lane>    CP auth env lane: exempt (default, register dimension off) | ratelimit (lowered thresholds + loopback trusted proxies for auth-lockout / auth-rate-limit)
   --registration-policy=<p>  open | closed (default open); injected as XIHE_AUTH_REGISTRATION_POLICY
   --keypath=<file>      run the W3 P0 spec subset (missing/empty/<30/>50 entries refuse); cannot be combined with --batch/--only
   --shard=<i>/<n>       host shard i of n (n<=4); fixed port base, data root, PG project and artifact dir per shard
@@ -1013,7 +1013,7 @@ runner flags:
   --keep                keep isolated resources for debugging
   --help, -h            this text
 
-retry semantics (PLAN-0650 M5 + PLAN-0664; these are TWO different knobs and they stack):
+retry semantics (these are TWO different knobs and they stack):
 ${RETRY_HELP_LINES.join('\n')}
   XIHE_E2E_REBUILD_ON_RETRY=1        legacy shape: one attempt per process (a re-run rebuilds the stack)
   XIHE_E2E_ROUND_RESET=<strategy>    truncate (default) | template | dump-restore — see lib/e2e-rounds.mjs
@@ -1043,7 +1043,7 @@ function printBatchList() {
   }
 }
 
-// PLAN-0375 (R3): per-run artifact fingerprints. The run root is recycled on a
+// Per-run artifact fingerprints. The run root is recycled on a
 // successful teardown, so the fingerprints are also printed to the log (which
 // lives in .local/dev) and to <runRoot>/logs/artifacts.json for evidence.
 async function fingerprintArtifact(name, path, used) {
@@ -1092,7 +1092,7 @@ async function writeArtifactsManifest(cpBootPlan) {
     realRoute,
     jarMode,
     cpBoot: cpBootPlan ? { mode: cpBootPlan.mode, reason: cpBootPlan.reason } : { mode: 'external-server', reason: 'stack reuse' },
-    // PLAN-0680 task-76: the window gate's own verdict belongs in the run header.
+    // The window gate's own verdict belongs in the run header.
     // `diskGate.mode` is `enforced` when the disk section actually ran (always, unless
     // the segment itself was unusable) and `bypassed` only when it produced no verdict —
     // so "opened on a nearly-full disk" and "skipped the disk gate" stop looking alike.
@@ -1131,7 +1131,7 @@ function randomPasswordDifferent(length, ...existing) {
 }
 
 /**
- * A persistent stack created before T3.1a stores one shared `serviceToken`,
+ * A persistent stack created before the per-service token split stores one shared `serviceToken`,
  * and one created before the operator credential lacks that key. Neither can
  * be repaired without inventing values, so old state is an explicit refusal.
  */
@@ -1172,7 +1172,7 @@ function isWithin(child, parent) {
   return childPath === parentPath || childPath.startsWith(`${parentPath}/`)
 }
 
-// PLAN-0631: argv 数组语义在 cmd 拼接层会丢 —— 含 cmd 元字符（| & < > ^ ( ) % ! " 空格）的
+// argv 数组语义在 cmd 拼接层会丢 —— 含 cmd 元字符（| & < > ^ ( ) % ! " 空格）的
 // arg 必须加 cmd 安全引号（双引号包裹 + 内部 " 转义为 \"），否则 `|` 会被当成管道符
 // （实测：合并 grep 正则里的 `|` 把 argv 切成两半，管道另一端垃圾 ⇒ EPIPE）。
 // 无特殊字符的 arg 原样不动：现状行为不变，爆炸半径最小。
@@ -1317,7 +1317,7 @@ async function waitForRuntimeChannelHandshake(child, timeoutMs = readinessTimeou
 }
 
 /**
- * PLAN-0611 (Lead ruling D): turn a channel-handshake timeout into an actionable failure.
+ * Turn a channel-handshake timeout into an actionable failure.
  *
  * The symptom that hid G2-e was a *silent* breaker: the runtime never received a channel URL, the CP
  * logged `event=circuitBreakerOpen service=runtime failureCount=…` forever, and the only visible
@@ -1358,7 +1358,7 @@ async function stopProcess(child) {
   }
 }
 
-// task-237: **失败即退，禁止 hang**。
+// **失败即退，禁止 hang**。
 // 事故（两次同因）：native CP 因 PG 端口未就绪 `exited code=1` 后，父 `node e2e-host.mjs` 仍活、
 // fake server 子进程继续占端口 —— 原因是失败路径要等 `cleanup()`（compose down + 逐个 stop +
 // waitForChildExit），任何一步卡住就永远不退出。
@@ -1388,7 +1388,7 @@ function withTeardownTimeout(promise, label, timeoutMs) {
 /** 主动收尾期间不触发 fail-fast（teardown 杀进程会产生非零退出码，那是预期）。 */
 let shuttingDown = false
 let aborted = false
-/** task-257: oot -> 	ests -> cleanup; only boot/tests exits stay fail-fast. */
+/** boot -> tests -> cleanup; only boot/tests exits stay fail-fast. */
 let lifecyclePhase = 'boot'
 
 async function forceKillAllChildren(reason) {
@@ -1485,7 +1485,7 @@ async function cleanupWithDeadline(reason, exitCode) {
   process.exit(exitCode)
 }
 
-// PLAN-0369: specs may restart stack processes themselves (journey-b restarts
+// Specs may restart stack processes themselves (journey-b restarts
 // Runtime; `ensureAgentWorkspaceBinding` restarts Agent). Those detached
 // processes have no runner handle, so reap leftover listeners on the run's own
 // (uniquely reserved) ports before teardown reverse assertions and before the
@@ -1517,7 +1517,7 @@ async function listLeftoverListeners(ports) {
 }
 
 async function killPortListeners(ports) {
-  // PLAN-0648 端口白名单：只允许杀 e2e 块（27000-29999）内的监听者。state 文件若被
+  // 端口白名单：只允许杀 e2e 块（27000-29999）内的监听者。state 文件若被
   // 污染成 dev/stack-slot 端口（12630-34 / 12640-44 / …），这里必须拒绝而不是照杀——
   // 这是"teardown 只动 e2e 自己的"硬断言的第二道（第一道在 kill-guard 的 PID 身份门）。
   const requested = [...new Set(ports.map(Number).filter((port) => Number.isInteger(port) && port > 0))]
@@ -1555,7 +1555,7 @@ async function dockerCompose(args, options = {}) {
   })
   const usePlugin = probe.code === 0
   const cmd = usePlugin ? dockerCommand : 'docker-compose.exe'
-  // task-237: compose **v1**（docker-compose.exe）不支持 `up --wait`。以前把 `--wait` 照传给 v1，
+  // compose **v1**（docker-compose.exe）不支持 `up --wait`。以前把 `--wait` 照传给 v1，
   // 结果"启动成功"其实只是容器创建完就返回 —— 这正给了 CP 一个"端口还没 publish 好"的窗口。
   // v1 下去掉 `--wait`，就绪判定改由 waitForPostgresContainerHealthy() 的 docker inspect 轮询负责。
   const adapted = usePlugin ? args : args.filter((arg) => arg !== '--wait')
@@ -1586,7 +1586,7 @@ async function startIsolatedPostgres() {
     POSTGRES_USER: pgUser,
     POSTGRES_PASSWORD: pgPassword,
   }
-  // task-117 (DSD-1501): freshness is judged by container IDENTITY, never by the wall clock.
+  // Freshness is judged by container IDENTITY, never by the wall clock.
   // Docker Desktop reports State.StartedAt from its WSL2 VM clock, so a host clock drifting
   // ahead (measured ~+5 s on this machine) makes every freshly created container look older
   // than the `up` that created it. `--force-recreate` always replaces the container, so
@@ -1599,10 +1599,10 @@ async function startIsolatedPostgres() {
   if (result.code !== 0) {
     throw new Error(`isolated PostgreSQL failed to start (exit=${result.code})`)
   }
-  // task-237: `up` 返回 ≠ 这个**新**容器已经在 published 端口上服务。旧代码直接进 wire 探针，
+  // `up` 返回 ≠ 这个**新**容器已经在 published 端口上服务。旧代码直接进 wire 探针，
   // 探针可能命中"上一次运行的旧容器/正在 recreate 的瞬间"，于是 CP 拿到 Connection refused。
   // 这里先按容器身份硬等：本项目的容器、running、health=healthy（若有 healthcheck）、
-  // 且容器 Id 必须与 `up` 之前读到的既有 Id 不同（task-117 / DSD-1501：不再拿 StartedAt 对墙钟）。
+  // 且容器 Id 必须与 `up` 之前读到的既有 Id 不同（比较容器身份，不拿 StartedAt 对墙钟）。
   await waitForPostgresContainerHealthy(priorContainerId)
 }
 
@@ -1680,7 +1680,7 @@ async function launchNativeService({ name, cmd, args, cwd, extraEnv, healthUrl }
     serviceEnv.XIHE_RUNTIME_SERVICE_TOKEN = runtimeServiceToken
   }
   if (name === 'agent') {
-    // Only the exact T0.5 spec receives the dedicated router flag. The same
+    // Only the exact checkpoint-probe spec receives the dedicated router flag. The same
     // pair is carried separately in agentRestartEnv for workspace rebinds.
     serviceEnv.XIHE_E2E_PROFILE = exactCheckpointHostProbeRequested ? 'host' : ''
     serviceEnv.XIHE_E2E_CHECKPOINT_PROBE = checkpointSaverProbeRequested ? '1' : '0'
@@ -1691,9 +1691,9 @@ async function launchNativeService({ name, cmd, args, cwd, extraEnv, healthUrl }
     }
     console.log(`[e2e-host] Agent database connection env present=${agentDatabaseConfigPresent}`)
   } else if (name === 'control-plane') {
-    // Probe lineage IDs are accepted only by the runner-owned exact T0.5 lane.
+    // Probe lineage IDs are accepted only by the runner-owned exact checkpoint-probe lane.
     serviceEnv.XIHE_E2E_CHECKPOINT_PROBE = checkpointSaverProbeRequested ? '1' : '0'
-    // PLAN-0566 D6: default lane exempts the register dimension (0 disables
+    // Default lane exempts the register dimension (0 disables
     // it, LoginAttemptService early-returns); the ratelimit lane lowers the
     // register threshold, trusts the loopback proxies (XFF honored) and pins
     // the account-lockout knobs the auth-lockout spec documents.
@@ -1725,9 +1725,9 @@ async function launchNativeService({ name, cmd, args, cwd, extraEnv, healthUrl }
   nativeServiceChildren.set(name, child)
   child.once('exit', (code, signal) => {
     console.log(`[e2e-host] native ${name} exited code=${code ?? 'null'} signal=${signal ?? 'none'}`)
-    // task-237 fail-fast for a real crash; task-257: a nonzero exit during the cleanup window is
-    // expected (the runner terminates its own services) and must not turn a green suite into exit=1.
-    // BL-538: a spec may declare "I am about to stop this service" beforehand; the declaration is
+    // Fail fast for a real crash; a nonzero exit during the cleanup window is expected
+    // (the runner terminates its own services) and must not turn a green suite into exit=1.
+    // A spec may declare "I am about to stop this service" beforehand; the declaration is
     // consumed here and only downgrades this phase to `declared` (logged with spec + window, never
     // silent). Signal deaths and undeclared/expired exits keep the fail path.
     const intent = takeDeclaredServiceExit(name)
@@ -1738,7 +1738,7 @@ async function launchNativeService({ name, cmd, args, cwd, extraEnv, healthUrl }
       console.warn(
         `[e2e-host] native ${name} exited code=${code ?? 'null'} inside a DECLARED stop window `
           + `(spec=${intent.spec} window=${new Date(intent.startedAt).toISOString()}→${new Date(intent.expiresAt).toISOString()}) `
-          + '— not fatal; declaration consumed (BL-538)',
+          + '— not fatal; declaration consumed',
       )
     } else if (disposition === 'warn') {
       console.warn(
@@ -1764,7 +1764,7 @@ async function waitForChildExit(child, timeoutMs = 15_000) {
   })
 }
 
-// PLAN-0650 M5 (T5.1/T5.2): between-round state reset without rebuilding the stack.
+// Between-round state reset without rebuilding the stack.
 //
 // What a retry actually needs is *fresh application state*, not a fresh container. The expensive
 // parts of a rebuild (postgres container + initdb + full Flyway + CP/Agent cold starts + a CP
@@ -1826,11 +1826,11 @@ function splitPsqlLines(stdout) {
 }
 
 /** Snapshot the protected table set once, after boot and before the first spec runs. */
-/** task-247: `pg_constraint` snapshot (direction preserved) used to extend the keep list. */
+/** `pg_constraint` snapshot (direction preserved) used to extend the keep list. */
 let foreignKeySnapshot = null;
 
 async function captureSeedTables() {
-  // task-247: deterministic `count(*)` per table instead of `pg_stat_user_tables.n_live_tup`.
+  // Deterministic `count(*)` per table instead of `pg_stat_user_tables.n_live_tup`.
   // The stats collector is asynchronous, so a table the CP seeded seconds ago could still read 0
   // and be classified "test data" ⇒ truncated on the retry, dropping the authorization surface
   // (`grants`/`role_bindings`) and turning `/api/v1/config/import` into 403. `count(*)` also makes
@@ -1864,7 +1864,7 @@ async function runDatabaseReset({ strategy, round }) {
     const tables = splitPsqlLines(await psqlCapture(pgDatabase, buildDatabaseTablesQuery()));
     let plan = selectTablesToTruncate({ tables, seedTables: seedTablesSnapshot ?? [] });
     if (plan.refused) throw new Error(plan.refused);
-    // task-247: `TRUNCATE … CASCADE` follows FKs from a referencing table to the referenced one.
+    // `TRUNCATE … CASCADE` follows FKs from a referencing table to the referenced one.
     // A kept table that points at a to-be-truncated table would be truncated through it, so the
     // keep list is extended from the `pg_constraint` snapshot instead of trusting the static list.
     const referencedByKept = keepTablesReferencedByKept({
@@ -2141,7 +2141,7 @@ function sendControlJson(response, status, value) {
 }
 
 /**
- * BL-538: read AND consume a declared stop window for one service.
+ * Read AND consume a declared stop window for one service.
  *
  * Single-use on purpose: the first exit consumes the declaration, so a second non-zero exit inside
  * the same window (a crash-restart loop) goes back to the normal `fail` path instead of being
@@ -2169,7 +2169,7 @@ function takeDeclaredServiceExit(service) {
 }
 
 /**
- * task-724 C3: transparent loopback reverse proxy for CP→Agent traffic.
+ * C3: transparent loopback reverse proxy for CP→Agent traffic.
  *
  * The proxy is byte-transparent unless a fault is armed. A fault matches on a
  * path substring (e.g. `/internal/v1/agent/user-question/respond`) and answers
@@ -2376,7 +2376,7 @@ async function closeCheckpointProbeControl() {
 
 async function launchUIVite() {
   console.log('[e2e-host] launching UI Vite')
-  // task-237（坑 8）：候选 worktree 可能从未 `pnpm install` —— 此时 Vite 启动只会抛
+  // 坑 8：候选 worktree 可能从未 `pnpm install` —— 此时 Vite 启动只会抛
   // "Cannot find module .../vite/bin/vite.js"，对操作者不可读、且发生在 boot 中段。
   // 启动前预检 `node_modules/vite` 并给一条可直接照抄的修复命令。
   const viteEntry = join(uiDir, 'node_modules', 'vite', 'bin', 'vite.js')
@@ -2428,7 +2428,7 @@ function describeFixtures() {
     } },
   ]
         if (!realXiaomiKey) {
-            // The fake LLM also serves the mock lane: PLAN-0439 chat always
+            // The fake LLM also serves the mock lane: chat always
             // goes through a ProviderConnection, so the mock lane needs a
             // reachable OpenAI-compatible endpoint for bound sessions even
             // though the legacy path still resolves provider=mock.
@@ -2455,13 +2455,12 @@ async function startFixtures(only = null) {
   }
 }
 
-// PLAN-0648 对账修复（Lead 2026-11-04 A 类授权）：task-24 的严格解析要求
-// "instance profile → 消费用户自己的 USER 连接（providerId+connectionKey+READY）"，
+// 对账修复：严格解析要求"instance profile → 消费用户自己的 USER 连接（providerId+connectionKey+READY）"，
 // 而本文件的 fake import 只写 profile 不建连接（见下方「连接靠 spec 自建」注释）
 // ⇒ goldpath admin 用 UI 建会话必 409 LLM_PROFILE_CONFLICT（窗口 3 G2-e :921 实测）。
 // 补齐：为 token 主体建一条 connectionKey='default' 的 USER 连接并 verify 到 READY。
 // 幂等：reuse/external 轮会重复进入——已存在则只补 verify。
-// BL-204 之后 fake/real 两分支共用：real 分支传真实 key/model 与 MiMo baseUrl（不带 fakeLlmPort）。
+// fake/real 两分支共用：real 分支传真实 key/model 与 MiMo baseUrl（不带 fakeLlmPort）。
 async function ensureDefaultFakeConnection({ cpBaseUrl, accessToken, apiKey, modelId, realBase }) {
   const headers = { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' }
   const list = await fetch(`${cpBaseUrl}/api/v1/provider-connections`, { headers })
@@ -2514,7 +2513,7 @@ async function ensureDefaultFakeConnection({ cpBaseUrl, accessToken, apiKey, mod
 }
 
 async function configureFakeLlm() {
-  // task-733: the first-install lane is the one stack with NO seeded admin
+  // The first-install lane is the one stack with NO seeded admin
   // (XIHE_SEED_ADMIN=false), so the admin-login-based import cannot run. The
   // spec only reads onboarding/DB state and needs no LLM profile; require the
   // explicit `missing` mode rather than silently booting a half-configured
@@ -2544,10 +2543,10 @@ async function configureFakeLlm() {
   const accessToken = loginBody.accessToken
 
   if (realXiaomiKey) {
-    // PLAN-0372 decision #A: the default native route (tools rejected by
-    // design). PLAN-0372 decision #B: `openai-compat` reuses the same MiMo
+    // Route decision #A: the default native route (tools rejected by
+    // design). Route decision #B: `openai-compat` reuses the same MiMo
     // endpoint/key through the OpenAI-compatible provider (tools work).
-    // PLAN-0504: the default identity is the whole profile unit; base URLs no
+    // The default identity is the whole profile unit; base URLs no
     // longer travel through config (connection grants / env only).
     const llmProvider = realRoute === 'openai-compat'
       ? { profile: { providerId: 'openai', connectionKey: 'default', model: 'mimo-v2.6-flash' } }
@@ -2565,11 +2564,11 @@ async function configureFakeLlm() {
       throw new Error(`real provider config import failed: HTTP ${imported.status} ${problem.slice(0, 500)}`)
     }
     console.log(`[e2e-host] real provider configuration imported route=${realRoute} (key stays in the Agent env only)`)
-    // task-24 严格解析的另一半对 real lane 同样成立：instance profile 引用
+    // 严格解析的另一半对 real lane 同样成立：instance profile 引用
     // {providerId:openai, connectionKey:'default'}，而 strict resolve 要求消费用户自己有一条
-    // USER+READY+key='default' 的连接（PLAN-0648 fake 分支已修，real 分支同批补齐，否则
+    // USER+READY+key='default' 的连接（fake 分支已修，real 分支同批补齐，否则
     // spec 自建 key='plan0630-*' 的连接救不了解析）。幂等：已存在则只在非 READY 时补 verify。
-    // PLAN-0650 M4 V5 缺陷修复：real 分支的 baseUrl 兜底不得回落到 fake LLM 端口
+    // V5 缺陷修复：real 分支的 baseUrl 兜底不得回落到 fake LLM 端口
     // （real lane 不起 fake fixture，回落值指向死端口）；未显式给 base 时与 Agent env
     // 同源，取 lib/llm-env.mjs 的 DEFAULT_REAL_API_BASE。
     await ensureDefaultFakeConnection({
@@ -2581,7 +2580,7 @@ async function configureFakeLlm() {
     })
     return
   }
-  // PLAN-0504: the default identity is the whole `profile` unit (providerId /
+  // The default identity is the whole `profile` unit (providerId /
   // connectionKey / model) at the instance layer (no connection validation).
   // `mock` writes an explicit mock profile so readiness is genuinely ready
   // (decision #10 removed the implicit mock default); `missing` keeps the
@@ -2618,7 +2617,7 @@ async function configureFakeLlm() {
     throw new Error(`fake LLM config import failed: HTTP ${imported.status} ${problem.slice(0, 500)}`)
   }
   console.log(`[e2e-host] fake LLM configuration imported mode=${llmMode}`)
-  // task-24 严格解析的另一半：profile 引用 key='default'，连接必须真实存在且 READY。
+  // 严格解析的另一半：profile 引用 key='default'，连接必须真实存在且 READY。
   await ensureDefaultFakeConnection({ cpBaseUrl, accessToken })
 }
 
@@ -2663,7 +2662,7 @@ async function recycleHostRoot() {
   await rm(hostRoot, { recursive: true, force: true })
 }
 
-// PLAN-0579 R2: resolve the runtime binary across an external CARGO_TARGET_DIR.
+// Resolve the runtime binary across an external CARGO_TARGET_DIR.
 // `cargo run` honors CARGO_TARGET_DIR (passed through by the runtime launch
 // below), so the artifact may live outside packages/runtime/target. Candidates
 // mirror cargo's resolution: external debug/release first, then the in-tree
@@ -2679,8 +2678,8 @@ function resolveRuntimeBinary() {
 }
 
 async function runPlaywright() {
-  // PLAN-0375: runner-owned flags must never reach the Playwright CLI. The lists live at module
-  // scope (`RUNNER_ONLY_ARGS`/`RUNNER_ONLY_PREFIXES`) so the PLAN-0664 CLI preflight and this
+  // Runner-owned flags must never reach the Playwright CLI. The lists live at module
+  // scope (`RUNNER_ONLY_ARGS`/`RUNNER_ONLY_PREFIXES`) so the CLI preflight and this
   // passthrough compute "positional specs" from exactly the same rule set.
   const testArgs = isolateShardOutputArgs(playwrightPassthroughArgs, {
     artifactDir,
@@ -2688,13 +2687,13 @@ async function runPlaywright() {
   })
   let playwrightTestArgs = [...batchSpecs, ...testArgs]
   if (playwrightTestArgs.length === 0) playwrightTestArgs = ['e2e/real']
-  // PLAN-0375 (R7): --report-name pins the JSON report under .local/dev
+  // --report-name pins the JSON report under .local/dev
   // without depending on a hand-exported PLAYWRIGHT_JSON_OUTPUT_NAME.
   const reportPath = reportName
     ? (isAbsolute(reportName) ? reportName : join(artifactDir, reportName))
     : ''
   const hasReporter = playwrightTestArgs.some((arg) => arg === '--reporter' || arg.startsWith('--reporter='))
-  // BL-421: the count assertions need a machine-readable reporter. When the caller brought its
+  // The count assertions need a machine-readable reporter. When the caller brought its
   // own `--reporter` we cannot inject `json` without dropping theirs, so the counts are simply
   // not asserted for that run — but `--expect-tests` explicitly asked for them, so that
   // combination is refused instead of quietly degrading to "no assertion at all".
@@ -2705,7 +2704,7 @@ async function runPlaywright() {
     throw new Error('[e2e-host] --expect-tests needs the runner-owned JSON reporter; drop your --reporter or drop --expect-tests')
   }
   if (!hasReporter) playwrightTestArgs = ['--reporter=list,json', ...playwrightTestArgs]
-  // PLAN-0631: 用户传的 --grep 必须与车道的 @host 门**合并成单个正则**，不能追加第二个
+  // 用户传的 --grep 必须与车道的 @host 门**合并成单个正则**，不能追加第二个
   // --grep —— Playwright 多只取最后一个，会**静默覆盖**用户的过滤（实测：`--grep S6`
   // 实际跑了全链 7 passed）。顺序无关：测试名里 S6 可能出现在 @host 前或后。
   let userGrep = null
@@ -2720,7 +2719,7 @@ async function runPlaywright() {
     playwrightTestArgs = merged
   }
   if (userGrep) {
-    // 退化情形（PLAN-0658 实测）：用户 grep 本身**已经含 `@host`**（如 headed 场景
+    // 退化情形（实测）：用户 grep 本身**已经含 `@host`**（如 headed 场景
     // `--grep 'R4@host'`）。此时再套 "(?:grep)…@host | @host…(?:grep)" 会要求标题里出现
     // **两次** `@host`，结果 `No tests found`（假阴性，看起来像参数没透传）。它已满足车道门，
     // 直接原样使用即可 —— 只加这一个分支，其它参数解析逻辑不变。
@@ -2733,7 +2732,7 @@ async function runPlaywright() {
     )
   }
   if (reportPath) console.log(`[e2e-host] JSON report → ${reportPath}`)
-  // PLAN-0579 R2: specs that restart the Runtime (journey-b B1) must spawn the
+  // Specs that restart the Runtime (journey-b B1) must spawn the
   // same binary the runner launched, resolved across an external CARGO_TARGET_DIR.
   const runtimeBinary = resolveRuntimeBinary()
   if (runtimeBinary.path) {
@@ -2741,17 +2740,17 @@ async function runPlaywright() {
   } else {
     console.warn(`[e2e-host] runtime binary not found; probed: ${runtimeBinary.candidates.join(', ')}`)
   }
-  // PLAN-0369: the Agent binds one MCP workspace per process. Specs that move
+  // The Agent binds one MCP workspace per process. Specs that move
   // between workspaces restart the Agent through `ensureAgentWorkspaceBinding`
   // and need the exact provider/credential env the Agent was launched with.
-  // PLAN-0372 (BL-28) decisions #A/#B: the real-provider lane restarts through
+  // Real-lane decisions #A/#B: the real-provider lane restarts through
   // the same contract so a full real run can rebind across spec-local
   // workspaces; the contract follows the selected real route fixture (`native`
   // -> XIHE_XIAOMI_API_KEY, `openai-compat` -> XIHE_OPENAI_API_KEY). The key
   // value is the same one the runner already passes down the process tree (env
   // inheritance); it stays in memory only and is never logged.
   //
-  // PLAN-0650 B-1: the LLM portion now comes from `lib/llm-env.mjs` — the SAME
+  // The LLM portion now comes from `lib/llm-env.mjs` — the SAME
   // function the initial launch uses. Two hand-maintained copies had drifted (the
   // fake lane learned to set XIHE_API_BASE, the real lane never did), and the real
   // `openai-compat` route fell through to api.openai.com. One function removes that
@@ -2766,12 +2765,12 @@ async function runPlaywright() {
   // A restarted Agent must keep its own directional token; the UI helper
   // spreads this contract after its process.env defaults.
   agentRestartEnv.XIHE_AGENT_API_TOKEN = agentApiToken
-  // PLAN-0588 T4.2a (M4 gate passed 2026-10-31): one Agent process keeps a
+  // One Agent process keeps a
   // per-workspace MCP shard, so a spec no longer needs a process restart to
   // switch workspace. `disabled` turns journey.ensureAgentWorkspaceBinding into
   // a no-op that logs once; deleting this single key restores rebinding
   // (spec/e2e-rebind-exit.md §4 rollback).
-  agentRestartEnv.disabled = 'BL-141 fixed (0588 M1-M3)'
+  agentRestartEnv.disabled = 'workspace rebinding disabled'
   if (checkpointSaverProbeRequested) {
     agentRestartEnv.XIHE_E2E_PROFILE = 'host'
     agentRestartEnv.XIHE_E2E_CHECKPOINT_PROBE = '1'
@@ -2780,7 +2779,7 @@ async function runPlaywright() {
     agentRestartEnv.XIHE_E2E_PROFILE = 'host'
     agentRestartEnv.XIHE_E2E_CHECKPOINT_RESUME = '1'
   }
-  // PLAN-0631: 不再经 pnpm.cmd → cmd.exe 转发（argv 数组语义在 cmd 拼接层会丢：
+  // 不再经 pnpm.cmd → cmd.exe 转发（argv 数组语义在 cmd 拼接层会丢：
   // 含 `|` 的合并 grep 正则曾被当成管道符 ⇒ EPIPE；且 cmd 对引号/管道组合的解析
   // 有实测不可收敛的怪癖——同类 shape 一个清一个浊）。直接 node 跑 playwright CLI，
   // spawn 保持 argv 语义，正则/空格/引号类参数全都不再经过 shell 解析。
@@ -2794,7 +2793,7 @@ async function runPlaywright() {
   if (!playwrightCli) {
     throw new Error(`[e2e-host] playwright CLI not found (tried: ${cliCandidates.join(', ')})`)
   }
-  // BL-538: fresh per-run directory for declared stop windows (wiped with the run dir).
+  // Fresh per-run directory for declared stop windows (wiped with the run dir).
   declaredExitDir = join(hostRootParent, runIdForTests, 'expected-exits')
   await mkdir(declaredExitDir, { recursive: true }).catch((error) => {
     console.warn(`[e2e-host] declared-exit dir unavailable (${error instanceof Error ? error.message : String(error)}); declared windows disabled`)
@@ -2817,14 +2816,14 @@ async function runPlaywright() {
       XIHE_E2E_PROFILE: 'host',
       XIHE_E2E_EXTERNAL_SERVER: '1',
       XIHE_E2E_RUN_ID: runIdForTests,
-      // BL-560: the per-round RUN_ID above rotates (`-r2`, ...) but the host root is
+      // The per-round RUN_ID above rotates (`-r2`, ...) but the host root is
       // process-level fixed (e2e-host.mjs:369). Specs that resolve evidence/artifacts
       // from the host root (checkpoint-rollback/slices, bl382, attachment-preview-budget,
       // ...) previously fell back to `path.join(..., '.tmp/e2e-host', <RUN_ID>)` and so
       // read a wrong, per-round root on round 2+. Passing the real hostRoot lets every
       // spec read the same process-level root the runner and native services use.
       XIHE_WORKSPACE_HOST_ROOT: hostRoot,
-      // BL-538: specs declare an intentional service stop here (see takeDeclaredServiceExit).
+      // Specs declare an intentional service stop here (see takeDeclaredServiceExit).
       ...(declaredExitDir ? { XIHE_E2E_EXPECTED_EXIT_DIR: declaredExitDir } : {}),
       XIHE_RUNTIME_INBOUND_TOKEN: runtimeInboundToken,
       XIHE_RUNTIME_SERVICE_TOKEN: runtimeServiceToken,
@@ -2833,7 +2832,7 @@ async function runPlaywright() {
       XIHE_CP_PORT: cpPort,
       XIHE_AGENT_PORT: agentPort,
       XIHE_RUNTIME_PORT: runtimePort,
-      // PLAN-0579 R2: injected for journey-b's B1 runtime restart; specs fall
+      // Injected for journey-b's B1 runtime restart; specs fall
       // back to the same multi-candidate resolution when absent.
       ...(runtimeBinary.path ? { XIHE_RUNTIME_EXE: runtimeBinary.path } : {}),
       XIHE_FAKE_OAUTH_PORT: fakeOAuthPort,
@@ -2847,7 +2846,7 @@ async function runPlaywright() {
       XIHE_E2E_PG_USER: pgUser,
       XIHE_E2E_PG_PORT: pgPort,
       XIHE_E2E_LLM_MODE: llmMode,
-      // PLAN-0566 D6: expose the selected auth lane so auth-lane specs can gate
+      // Expose the selected auth lane so auth-lane specs can gate
       // themselves (skip in the default `exempt` full-matrix lane instead of
       // failing on thresholds that only the `ratelimit` lane lowers).
       XIHE_E2E_AUTH_LANE: authLane,
@@ -2863,10 +2862,10 @@ async function runPlaywright() {
             XIHE_E2E_HOST_CONTROL_TOKEN: checkpointProbeControlToken,
           }
         : {}),
-      // PLAN-0372 decisions #A/#B: the real-lane cases read the selected route
+      // Real-lane decisions #A/#B: the real-lane cases read the selected route
       // fixture (no secrets; mock lane ignores it).
       XIHE_E2E_REAL_ROUTE: realRoute,
-      // BL-148: the real lane starts no fake-LLM fixture, so specs cannot build
+      // The real lane starts no fake-LLM fixture, so specs cannot build
       // the mock-lane chat connection. Expose the real provider identity to THIS
       // node test process only (never logged, never persisted, never forwarded to
       // the browser by our helpers) so `ensureChatBinding` can create a
@@ -2882,7 +2881,7 @@ async function runPlaywright() {
             XIHE_E2E_REAL_PROVIDER: realRoute === 'openai-compat' ? 'openai' : 'xiaomi',
             XIHE_E2E_REAL_API_TYPE_ID: realRoute === 'openai-compat' ? 'openai-chat-completions' : 'openai-responses',
             XIHE_E2E_REAL_API_TYPE_VERSION: '1',
-            // Both route fixtures use the same MiMo endpoint (PLAN-0372 #B).
+            // Both route fixtures use the same MiMo endpoint.
             XIHE_E2E_REAL_BASE_URL: 'https://api.xiaomimimo.com/v1',
             XIHE_E2E_REAL_MODEL: 'mimo-v2.6-flash',
           }
@@ -2892,12 +2891,12 @@ async function runPlaywright() {
       ...(hostShardPlan || artifactDirExplicit
         ? { XIHE_MOCK_OUTPUT_DIR: join(artifactDir, 'test-results') }
         : {}),
-      // 2026-11-06（PLAN-0684 窗口，Lead A 类授权）：mention-cursor 车道的三个
+      // 2026-11-06（Lead A 类授权）：mention-cursor 车道的三个
       // runner-owned 信号量在此显式透传（缺省不设置时零变化，specs 自我 skip 维持）。
       ...(process.env.XIHE_E2E_MENTION_CURSOR ? { XIHE_E2E_MENTION_CURSOR: process.env.XIHE_E2E_MENTION_CURSOR } : {}),
       ...(process.env.XIHE_DEMO_STATE_FILE ? { XIHE_DEMO_STATE_FILE: process.env.XIHE_DEMO_STATE_FILE } : {}),
       ...(process.env.XIHE_MENTION_CURSOR_DIR ? { XIHE_MENTION_CURSOR_DIR: process.env.XIHE_MENTION_CURSOR_DIR } : {}),
-      // 2026-11-06（PLAN-0660 T5.23 窗口）：ask_user 真栈车道的门控与证据落点同样显式透传
+      // 2026-11-06：ask_user 真栈车道的门控与证据落点同样显式透传
       // （缺省不设置时零变化，spec 自我 skip 维持；卡片 testid 可先用 env 探一次）。
       ...(process.env.XIHE_E2E_ASK_USER
         ? { XIHE_E2E_ASK_USER: process.env.XIHE_E2E_ASK_USER }
@@ -2920,7 +2919,7 @@ async function runPlaywright() {
 }
 
 /**
- * BL-421: not every self-skip is a hole. `config/e2e-batches.jsonc` is explicit that a
+ * Not every self-skip is a hole. `config/e2e-batches.jsonc` is explicit that a
  * batch selects one llm-mode and the specs gated for the other modes skip by design. Two
  * classes are therefore acceptable, and they are proven from the report annotation rather
  * than from the skip count:
@@ -2933,10 +2932,10 @@ async function runPlaywright() {
  */
 
 /**
- * task-1175: how far a declared line may drift before the entry stops matching.
+ * How far a declared line may drift before the entry stops matching.
  *
  * Why a tolerance exists at all: the declared `line` is the *content* line of `test.skip(`
- * that Playwright reports, so any unrelated edit above it (task-1023 deleted one import and
+ * that Playwright reports, so any unrelated edit above it (deleting one import shifted both MXC skips
  * shifted both MXC skips by one line) turned a correct declaration into an unclassified red.
  * Pinning an exact line made the gate depend on formatting elsewhere in the file, which is
  * not what the gate is about — the reason string is the semantics; the line is the locator.
@@ -2988,7 +2987,7 @@ const MODE_GATE_REASON_PATTERNS = Object.freeze([
 const NO_SKIP_ANNOTATION_REASON = '(no skip annotation reason)'
 
 /**
- * BL-421 lane/environment gates. Unlike mode/platform gates these are opt-in run
+ * Lane/environment gates. Unlike mode/platform gates these are opt-in run
  * profiles, frozen-backend declarations or credential prerequisites. Every entry is an
  * explicit reason prefix with the source of the gate; matching is never a generic
  * "contains requires" test. A spec that starts skipping for a new reason fails until a
@@ -3006,7 +3005,7 @@ export const LANE_GATE_REASON_WHITELIST = Object.freeze([
   Object.freeze({ id: 'approval-fixture', prefix: 'requires deterministic approval tool-call fixture' }),
   // auth-lockout/auth-rate-limit.spec.ts: the opt-in ratelimit auth lane was not selected.
   Object.freeze({ id: 'ratelimit-auth-lane', prefix: 'requires the ratelimit auth lane' }),
-  // chat-availability.spec.ts: BL-148 real lane needs the runner provider identity.
+  // chat-availability.spec.ts: the real lane needs the runner provider identity.
   Object.freeze({ id: 'bl148-real-lane', prefix: 'BL-148: real lane requires the runner-provided provider identity' }),
   // checkpoint-resume.spec.ts: dedicated checkpoint-resume lane not selected.
   Object.freeze({ id: 'checkpoint-resume-lane', prefix: 'requires the dedicated checkpoint-resume lane' }),
@@ -3018,7 +3017,7 @@ export const LANE_GATE_REASON_WHITELIST = Object.freeze([
   Object.freeze({ id: 'approval-expire', prefix: 'set XIHE_E2E_APPROVAL_EXPIRE=1' }),
   // k1-batch2-agent-to.spec.ts: the real provider lane (not the real-full batch) is required.
   Object.freeze({ id: 'real-provider-lane', prefix: 'requires the real provider lane (XIHE_E2E_REAL_KEY)' }),
-  // Docker-backed specs: PLAN-0618 froze the workspace docker execution backend.
+  // Docker-backed specs: the workspace docker execution backend is frozen.
   Object.freeze({ id: 'docker-frozen', prefix: 'DOCKER_FROZEN (PLAN-0618):' }),
   // plan-0608-browser.spec.ts: zero-member workspace cannot be constructed by design;
   // the behaviour is covered by SessionWorkspaceResolverTest.
@@ -3037,9 +3036,9 @@ function isLaneGateReason(reason) {
 }
 
 /**
- * BL-421 fifth class: known product defects / unfrozen contracts. These skips are not
+ * Fifth class: known product defects / unfrozen contracts. These skips are not
  * lane or environment gates — the code they cover is deliberately parked until the
- * owning BL/D item closes. The registry is data (`scripts/e2e-known-defects.json`) and
+ * owning item closes. The registry is data (`scripts/e2e-known-defects.json`) and
  * is matched **exactly** on `(id, spec)`: the reason must start with `<id>:` and the
  * reported spec path must be that file. No prefix/glob batches, and an unregistered
  * pair still falls through to `unclassified` and fails the run.
@@ -3088,7 +3087,7 @@ function normalizeSkipPath(file) {
 function annotationLocationMatches(annotation, entry) {
   const file = normalizeSkipPath(annotation.location?.file)
   if (!(file === entry.file || file.endsWith('/' + entry.file))) return false
-  /* task-1175: ±PLATFORM_SKIP_LINE_TOLERANCE instead of exact equality — the declared line is a
+  /* ±PLATFORM_SKIP_LINE_TOLERANCE instead of exact equality — the declared line is a
    * locator, not the judgement. A non-numeric reported line keeps the old fail-closed behaviour
    * (a report without a usable line must not be waved through). */
   const reported = annotation.location?.line
@@ -3229,8 +3228,8 @@ export function judgeSkipClassification(classification, options = {}) {
 }
 
 /**
- * BL-421: a gated spec that self-skips still lets `playwright test` exit 0, so a lane could
- * report success while having executed nothing (the 0660 ask-user spec is exactly that shape:
+ * A gated spec that self-skips still lets `playwright test` exit 0, so a lane could
+ * report success while having executed nothing (the ask-user spec is exactly that shape:
  * `test.skip(!ENABLED, …)` behind `XIHE_E2E_ASK_USER`). Read the runner-owned JSON report and
  * make the numbers an explicit part of the verdict:
  *   - always print `executed/skipped/flaky/unexpected` so "1 skipped" cannot hide behind exit 0;
@@ -3245,7 +3244,7 @@ async function assertExecutedTestCounts(result, statsPath) {
   try {
     report = JSON.parse(await readFile(statsPath, 'utf8'))
   } catch (error) {
-    const message = `[e2e-host] BL-421: cannot read the Playwright JSON report at ${statsPath} (${error instanceof Error ? error.message : String(error)}); refusing to treat exit=${result.code} as a pass`
+    const message = `[e2e-host] cannot read the Playwright JSON report at ${statsPath} (${error instanceof Error ? error.message : String(error)}); refusing to treat exit=${result.code} as a pass`
     console.error(message)
     return { ...result, code: result.code === 0 ? 1 : result.code }
   }
@@ -3255,13 +3254,13 @@ async function assertExecutedTestCounts(result, statsPath) {
   try {
     knownDefectRegistry = loadKnownDefects()
   } catch (error) {
-    const message = `[e2e-host] BL-421: cannot load the known-defect registry (${error instanceof Error ? error.message : String(error)}); refusing to treat exit=${result.code} as a pass`
+    const message = `[e2e-host] cannot load the known-defect registry (${error instanceof Error ? error.message : String(error)}); refusing to treat exit=${result.code} as a pass`
     console.error(message)
     return { ...result, code: result.code === 0 ? 1 : result.code }
   }
   const classification = classifyPlaywrightSkips(report, { knownDefects: knownDefectRegistry })
   console.log(
-    `[e2e-host] BL-421 skip classes: total=${classification.total}`
+    `[e2e-host] skip classes: total=${classification.total}`
       + ` (mode-gate=${classification.counts.modeGate}`
       + ` platform-gate=${classification.counts.platformGate}`
       + ` lane-gate=${classification.counts.laneGate}`
@@ -3269,18 +3268,18 @@ async function assertExecutedTestCounts(result, statsPath) {
       + ` unclassified=${classification.counts.unclassified})`,
   )
   for (const row of classification.platformGates) {
-    console.log(`[e2e-host] BL-421 skip[platform-gate] ${row.file}:${row.line} — ${row.reason}`)
+    console.log(`[e2e-host] skip[platform-gate] ${row.file}:${row.line} — ${row.reason}`)
   }
   for (const row of classification.knownDefects) {
-    console.warn(`[e2e-host] BL-421 skip[known-defect] ${row.file}:${row.line} — ${row.reason}`)
+    console.warn(`[e2e-host] skip[known-defect] ${row.file}:${row.line} — ${row.reason}`)
   }
   if (allowSkip) {
     if (classification.counts.unclassified > 0) {
-      console.warn(`[e2e-host] BL-421: --allow-skip accepts ${classification.counts.unclassified} unclassified skip(s) this run`)
+      console.warn(`[e2e-host] --allow-skip accepts ${classification.counts.unclassified} unclassified skip(s) this run`)
     }
   } else {
     for (const row of classification.unclassified) {
-      console.error(`[e2e-host] BL-421 skip[unclassified] ${row.file}:${row.line} — ${row.reason}`)
+      console.error(`[e2e-host] skip[unclassified] ${row.file}:${row.line} — ${row.reason}`)
     }
   }
   // The skip rule is judged below from annotations; `judgeTestCounts` is kept for the
@@ -3293,14 +3292,14 @@ async function assertExecutedTestCounts(result, statsPath) {
   const problems = [...countVerdict.problems, ...skipVerdict.problems]
   const ok = problems.length === 0
   if (ok) return result
-  for (const problem of problems) console.error(`[e2e-host] BL-421 FAIL: ${problem}`)
+  for (const problem of problems) console.error(`[e2e-host] FAIL: ${problem}`)
   return { ...result, code: result.code === 0 ? 1 : result.code }
 }
 
 /**
  * Tear-down liveness probe. Node's fetch has no default timeout, so a TCP peer
  * that accepts and never answers used to freeze cleanup forever when one of the
- * five loopback endpoints half-opened (task-740). Each probe is bounded; the
+ * five loopback endpoints half-opened. Each probe is bounded; the
  * whole fan-out has its own ceiling so a wedged DNS/TCP layer cannot extend it.
  */
 export async function probeTeardownUrls(urls, options = {}) {
@@ -3351,7 +3350,7 @@ async function collectIsolatedResources(preserveRunDir = false) {
   }
 
   if (!externalServer) {
-    // PLAN-0369: reap spec-restarted detached processes (Runtime/Agent) first —
+    // Reap spec-restarted detached processes (Runtime/Agent) first —
     // they are outside `dockerProcesses`, their log handles live under the host
     // root being recycled, and ports are run-unique.
     await killPortListeners([uiPort, cpPort, agentPort, runtimePort])
@@ -3365,7 +3364,7 @@ async function collectIsolatedResources(preserveRunDir = false) {
     }
 
     // 3. Destroy the isolated PostgreSQL project and volume.
-    //    PLAN-0650 M5 (T5.5) zero-residue note: the between-round reset leaves exactly two kinds of
+    //    Zero-residue note: the between-round reset leaves exactly two kinds of
     //    residue, and both live inside this project/volume — the template database
     //    (`<roundDb>_tpl`) and the schema dump in the container's /tmp. `down --volumes` below
     //    removes the volume that holds the template DB and destroys the container that holds the
@@ -3380,7 +3379,7 @@ async function collectIsolatedResources(preserveRunDir = false) {
       failures.push(`compose down failed: ${error instanceof Error ? error.message : String(error)}`)
     }
 
-    // ①3 (PLAN-294 review): on failure dump the context/ledger rows a
+    // ①3: on failure dump the context/ledger rows a
     // debugger needs (compaction cursor, usage extensions) next to the logs
     // — reading them used to require a whole extra run with --keep.
     if (preserveRunDir) {
@@ -3440,10 +3439,10 @@ async function collectIsolatedResources(preserveRunDir = false) {
 async function cleanup() {
   if (cleaned) return teardownResult
   cleaned = true
-  // task-257: shutdown window — child exits here are expected terminations, not run failures.
+  // shutdown window — child exits here are expected terminations, not run failures.
   shuttingDown = true
   lifecyclePhase = 'cleanup'
-  // PLAN-294 appendix G-1: a failed run without --keep used to delete its
+  // A failed run without --keep used to delete its
   // own logs with teardown, forcing a full rerun just to read an exception.
   // Preserve the run directory when the tests failed (recycled later by
   // normal .tmp hygiene); --keep still preserves everything unconditionally.
@@ -3474,18 +3473,18 @@ async function cleanup() {
   return teardownResult
 }
 
-// ③3 (PLAN-294 review): a running dev runtime holds xihe-runtime.exe, so
+// ③3: a running dev runtime holds xihe-runtime.exe, so
 // `cargo run --bin xihe-runtime` fails with os error 5. Detect and say so —
-// this cost a debugging round trip in PLAN-294 M0.
-// task-237: `docker compose up -d` 返回只代表"容器已创建/已 recreate"，不代表 published 端口可用。
+// this cost a debugging round trip during bring-up.
+// `docker compose up -d` 返回只代表"容器已创建/已 recreate"，不代表 published 端口可用。
 // 两次事故（15:42 / 16:24，不同端口、同样 `Connection refused` → CP exit 1）都发生在 `up` 之后的
 // 几十毫秒窗口里。这里用 **容器身份** 硬等，避免把"上一次运行的旧容器 / recreate 中间态"当成就绪：
 //   ① 容器存在且 State.Status=running；
 //   ② 有 healthcheck 时 State.Health.Status 必须 healthy；
 //   ③ State.Id 必须与本次 `up` 之前读到的既有 Id 不同（证明是本轮新起的实例；
-//      task-117/DSD-1501 把它从 wall-clock 的 StartedAt 对比改成容器身份对比，
+//      这里比较容器身份而不是 wall-clock 的 StartedAt，
 //      因为 StartedAt 来自 Docker VM 时钟，宿主时钟漂移会把它恒判成「旧容器」）。
-// task-117 (DSD-1501): read the container id that already exists, if any, BEFORE `up`.
+// Read the container id that already exists, if any, BEFORE `up`.
 // An absent container is not an error here — it is the normal cold-start case ('') and the
 // pure judge treats it as fresh. Only a changed id after `up` proves we created a new instance.
 async function readPgContainerId() {
@@ -3523,7 +3522,7 @@ async function waitForPostgresContainerHealthy(priorContainerId, timeoutMs = 60_
   }
   throw new Error(
     `PostgreSQL container ${container} did not become ready within ${timeoutMs}ms (last: ${last}); `
-    + 'refusing to boot CP against an unpublishable/older container (task-237/task-117)',
+    + 'refusing to boot CP against an unpublishable/older container',
   )
 }
 
@@ -3543,7 +3542,7 @@ async function waitPostgresReady() {
   throw new Error('PostgreSQL did not become ready in time (pg_isready)')
 }
 
-// PLAN-0584: pg_isready above runs inside the container and does not exercise
+// pg_isready above runs inside the container and does not exercise
 // the host-published port CP actually uses. On this Windows host the fresh
 // port publish intermittently reset the first host-side connection during the
 // PostgreSQL SSLRequest exchange (SocketException: Connection reset from
@@ -3594,10 +3593,11 @@ async function waitForPostgresWireReady() {
   throw new Error('PostgreSQL host port did not answer SSLRequest within 30s')
 }
 
-// PLAN-0656 R2 C3: `precheckDevRuntimeConflict` used to hard-fail when 12633 was
+// C3: `precheckDevRuntimeConflict` used to hard-fail when 12633 was
 // busy, forcing operators to stop the dev stack before every E2E run. Its only
-// justification was the shared cargo target's exe lock (BL-221 family), which the
+// justification was the shared cargo target's exe lock, which the
 // build isolation above removes — the gate is gone for good (no opt-in switch: a
+// premise that is no longer true should not survive as a flag).
 // premise that is no longer true should not survive as a flag).
 
 async function teardownPersistent() {
@@ -3609,7 +3609,7 @@ async function teardownPersistent() {
   const state = JSON.parse(await readFile(stateFile, 'utf8'))
   console.log(`[e2e-host] tearing down persistent stack ${state.runId}`)
   await stopPersistentProcesses(state)
-  // PLAN-0375 (R5): reuse rounds skip per-run container cleanup, so the stack's
+  // Reuse rounds skip per-run container cleanup, so the stack's
   // Sandbox containers are reclaimed here by the stack run id (otherwise the
   // next window's preflight reports them as residue).
   try {
@@ -3627,7 +3627,7 @@ async function teardownPersistent() {
       : ['-p', state.pgProjectName, '-f', join(projectDir, 'docker-compose.yml'), 'down', '--volumes', '--remove-orphans']
     await run(cmd, args, { stdio: 'inherit' })
   }
-  // PLAN-0369: spec-restarted Runtime/Agent processes are detached; port 扫尾
+  // Spec-restarted Runtime/Agent processes are detached; port 扫尾
   // keeps `--teardown` from leaking them.
   await killPortListeners([state.ports?.ui, state.ports?.cp, state.ports?.agent, state.ports?.runtime])
   await rm(stateFile, { force: true })
@@ -3635,7 +3635,7 @@ async function teardownPersistent() {
 }
 
 async function stopPersistentProcesses(state) {
-  // PLAN-0648（Lead 2026-11-04 批准）：state 过期后里面的 PID 会被系统复用给别的栈/
+  // Lead 2026-11-04 批准：state 过期后里面的 PID 会被系统复用给别的栈/
   // 别的 lane 的进程，盲杀 = 越界杀人（当日两次同签名事故）。杀之前必须过 `kill-guard`
   // 身份门（path-in-projectDir / runId-in-cmdline / listening-on-e2e-port 三信号任一），
   // 证明不了就 `refused to kill foreign pid` 跳过——leak 比误杀安全（下次 preflight 的
@@ -3666,7 +3666,7 @@ async function stopPersistentProcesses(state) {
   }
 }
 
-// PLAN-0375 (R1) + PLAN-0680 task-76 (defects 1 & 2): read-only preflight gate.
+// Read-only preflight gate (defects 1 & 2).
 // Returns false when the run must not start. `allowPorts`/`ownRunId` mark the
 // caller's own persistent stack in reuse mode; `--self-pid` marks this process's
 // own detached log/pid record.
@@ -3688,24 +3688,24 @@ async function stopPersistentProcesses(state) {
 async function runPreflightGate({ allowPorts = [], ownRunId = '', ownRunPrefix = '', extraSelfPids = [], cpBootPlan = null, allowResidual = [] } = {}) {
   // Who boots the artifact decides the section, not the `--jar-mode` argument:
   // `auto` can end up in `run` (rebuild failed) and `--jar-mode=run` is only one
-  // of the ways to get there (see resolveCpBootPlan()). D-763②: the composition
+  // of the ways to get there (see resolveCpBootPlan()). The composition
   // lives in the lib — a reuse run has no boot plan and `reuse` is an *output*
   // of the policy (`externalServer`), never something to feed back in.
   const policy = preflightGatePolicy({ jarMode, externalServer, cpBootPlan })
   if (skipPreflight) return runSkipPreflightDiskGate(policy)
-  // task-237（坑 7）：共享 e2e 构建根里的**旧 jar** 会被只读 preflight 直接 refuse
+  // 坑 7：共享 e2e 构建根里的**旧 jar** 会被只读 preflight 直接 refuse
   // （"CP jar 过期"）。`--jar-mode=auto` 的自愈本该在 resolveCpBootPlan 里发生，但 reuse/外部栈
   // 等入口走不到那段 ⇒ 这里在 preflight **之前**补一次同语义动作：stale jar ⇒ 重建；
   // 重建失败 ⇒ 明确 fail-fast（不让它退化成"preflight 拒绝"这种看不出根因的失败）。
   if ((jarMode === 'auto' || jarMode === 'rebuild') && !externalServer) {
-    // task-42 ①: the gate consumes the sample taken a moment ago by `resolveCpBootPlan()` instead of
+    // ①: the gate consumes the sample taken a moment ago by `resolveCpBootPlan()` instead of
     // re-reading the artifact (that second read used to be the only thing that could make this branch
     // fire). The mtime/identity conditions are re-derived from that same record, and
     // `selfHealIsNeeded()` adds the reader's `build`-scope verdict — the condition this branch exists to
     // repair and which previously only the preflight could see.
     const snapshot = jarSnapshot ?? recordJarSample({ sampledBy: 'preflight-gate' }).snapshot
     const { needed: stale, shared: sharedVerdict } = selfHealIsNeeded(snapshot)
-    // Same guard as before task-42: only a *usable* manifest can call the jar "not the artifact it
+    // Same guard as before: only a *usable* manifest can call the jar "not the artifact it
     // describes". An unusable manifest (`state: 'invalid'`) is the reader's `unverifiable`, which stays
     // out of `stale` above and remains the gate's non-deferrable refusal.
     const identityMismatch = snapshot?.identity?.state === 'ok' && snapshot.identity.identity === false
@@ -3728,20 +3728,20 @@ async function runPreflightGate({ allowPorts = [], ownRunId = '', ownRunPrefix =
         console.error(`[e2e-host] FAIL-FAST: CP jar 重建失败 (exit=${rebuild.code})；拒绝继续（否则 preflight 只会报"过期"）`)
         process.exit(1)
       }
-      // task-180: a jar re-packaged here must get BOTH marks, exactly like the rebuild branch.
+      // A jar re-packaged here must get BOTH marks, exactly like the rebuild branch.
       // Before this, only the in-jar stamp was refreshed, so the very next preflight compared the
-      // NEW jar against the OLD sidecar and refused on artifact-truth (task-141 run1: exit 1,
-      // Playwright never started). Same single write point, so the pair cannot drift again.
+      // NEW jar against the OLD sidecar and refused on artifact-truth (one run exited 1 before
+      // Playwright ever started). Same single write point, so the pair cannot drift again.
       //
-      // task-42 ① refresh point: re-sample **after** the jar was produced (publish is deferred until the
+      // ① refresh point: re-sample **after** the jar was produced (publish is deferred until the
       // stamp exists, so the gate is never handed a half-written pair).
       const { state: healed } = recordJarSample({ sampledBy: 'after-self-heal', publish: false })
       if (!healed.jar) {
         console.error('[e2e-host] FAIL-FAST: 自愈重建后找不到 CP jar；拒绝继续（preflight 会判 artifact 缺失）')
         process.exit(1)
       }
-      // task-703: same content check as the rebuild branch, same function — this branch is exactly where
-      // Run A failed: mvn skipped repackaging, the sha never changed, and the marks below would have
+      // Same content check as the rebuild branch, same function — this branch is exactly where
+      // one run failed: mvn skipped repackaging, the sha never changed, and the marks below would have
       // stamped HEAD's tree onto an artifact from an older tree. Compared against the **shared sample**
       // taken before mvn, so the judgement costs no second read of the artifact.
       assertJarRepackaged({
@@ -3760,7 +3760,7 @@ async function runPreflightGate({ allowPorts = [], ownRunId = '', ownRunPrefix =
         writtenBy: 'packages/xhkit/src/e2e-host.mts',
       })
       for (const line of describeStamp({ ...stamp, label: 'preflight 前自愈' })) console.log(line)
-      // task-42 ②: publish the post-stamp sample and name it in the log, so this branch's own green run
+      // ②: publish the post-stamp sample and name it in the log, so this branch's own green run
       // is identifiable afterwards: the id here and the id in the preflight's artifact section match.
       const published = recordJarSample({ sampledBy: 'after-self-heal-stamped' })
       console.log(`[e2e-host] preflight 前自愈完成：gate 将复用 ${published.snapshot.id}（不再二次读盘）`)
@@ -3771,14 +3771,14 @@ async function runPreflightGate({ allowPorts = [], ownRunId = '', ownRunPrefix =
   const selfPids = [process.pid, ...extraSelfPids.filter((pid) => Number.isInteger(pid) && pid > 0)]
   const preflightArgs = [join(projectDir, 'packages/xhkit/src/e2e-preflight.mts'), `--self-pid=${selfPids.join(',')}`]
   if (policy.ignoreBuild) preflightArgs.push('--ignore-build')
-  // task-42 ①: hand the gate the sample. Without it the gate self-samples and prints `source=own-read`,
-  // which is the honest pre-task-42 behaviour (a standalone preflight run has nothing to reuse).
+  // ①: hand the gate the sample. Without it the gate self-samples and prints `source=own-read`,
+  // which is the honest behaviour for a standalone preflight run (nothing to reuse).
   if (jarSnapshotFile) preflightArgs.push(`--jar-snapshot=${jarSnapshotFile}`)
   if (allowPorts.length > 0) preflightArgs.push(`--allow-ports=${allowPorts.join(',')}`)
   if (ownRunId) preflightArgs.push(`--own-run-id=${ownRunId}`)
   if (ownRunPrefix) preflightArgs.push(`--own-run-prefix=${ownRunPrefix}`)
   if (allowResidual.length > 0) {
-    // task-238: audited exemption — the names are logged here and in the preflight output, so
+    // Audited exemption — the names are logged here and in the preflight output, so
     // the run record proves which kept resources were deliberately tolerated.
     console.log(`[e2e-host] preflight residual allowance (--allow-residual): ${allowResidual.join(', ')}`)
     preflightArgs.push(`--allow-residual=${allowResidual.join(',')}`)
@@ -3855,7 +3855,7 @@ async function runSkipPreflightDiskGate(policy) {
 }
 
 /**
- * PLAN-0664 (BL-267): the three CLI traps are decided here — after `--help`/`--list-batches`/
+ * The three CLI traps are decided here — after `--help`/`--list-batches`/
  * `--teardown` are handled, and **before** any build, port, container or process work. Nothing in
  * this function derives ports, creates directories or starts child processes, so `--check-cli`
  * (print the plan and exit) can never boot part of a stack.
@@ -3942,15 +3942,15 @@ async function main() {
     await teardownPersistent()
     return
   }
-  // PLAN-0664 (BL-267): CLI traps are decided before any artifact/port/container work, and
+  // CLI traps are decided before any artifact/port/container work, and
   // `--check-cli` stops here (nothing below this line has run yet).
   if (!runCliPreflight()) return
-  // task-86: `--plan-only` dry-runs the *owned* boot sequence; a reuse run boots nothing of its own,
+  // `--plan-only` dry-runs the *owned* boot sequence; a reuse run boots nothing of its own,
   // so there is no rebuild phase to order against (and the defect shape cannot exist there).
   if (planOnly && externalServer) {
     throw new Error('--plan-only dry-runs the owned boot sequence; a reuse run (XIHE_E2E_EXTERNAL_SERVER=1) has no rebuild phase')
   }
-  // task-86: the phase order is `lib/e2e-host-boot-phases.mjs`; main() only consumes it. Wrong order
+  // The phase order is `lib/e2e-host-boot-phases.mjs`; main() only consumes it. Wrong order
   // ⇒ BootPhaseOrderError before anything is built, instead of a silent regression.
   const bootPhases = createBootPhaseCursor({ plan: bootPhasePlan({ externalServer }) })
   if (jarMode === 'native' && skipRuntime) {
@@ -3959,13 +3959,13 @@ async function main() {
   if (externalServer && jarMode === 'native') {
     throw new Error('--jar-mode=native owns the isolated stack and cannot be combined with XIHE_E2E_EXTERNAL_SERVER=1')
   }
-  // PLAN-0375 (R2): repair the artifact condition the runner owns *before* the
+  // Repair the artifact condition the runner owns *before* the
   // read-only preflight runs — preflight fails on a stale CP jar, so a
   // preflight-first order would make the rebuild unreachable.
   let cpBootPlan = null
   if (!externalServer) {
     bootPhases.enter(BOOT_PHASE.CP_BOOT_PLAN)
-    // task-86: `--plan-only` must not run `mvn` — it reads the same jar state and asks the same
+    // `--plan-only` must not run `mvn` — it reads the same jar state and asks the same
     // `decideCpBoot()` table, so the operator still sees which artifact a real run would boot.
     cpBootPlan = planOnly ? previewCpBootPlan() : await resolveCpBootPlan()
     const cpBootCommand = cpBootPlan.mode === 'jar'
@@ -3978,7 +3978,7 @@ async function main() {
   console.log(`[e2e-host] runId=${e2eRunId} ports ui=${uiPort} cp=${cpPort} agent=${agentPort} runtime=${runtimePort} pg=${pgPort}`)
   console.log(`[e2e-host] isolated pg project=${pgProjectName} db=${pgDatabase} hostRoot=${hostRoot}`)
   if (skipRuntime) console.log('[e2e-host] --skip-runtime set; this run validates chat-only paths without Sandbox execution')
-  // task-86: `--plan-only` must not delete anything — pruning stale run dirs is a real side effect.
+  // `--plan-only` must not delete anything — pruning stale run dirs is a real side effect.
   if (!planOnly) await pruneStaleRunDirs()
 
   // Reuse mode: a persistent stack is already up — point this run's ports at
@@ -3991,7 +3991,7 @@ async function main() {
     reuseRunnerPid = Number(state.runnerPid) || 0
     uiPort = state.ports.ui; cpPort = state.ports.cp; agentPort = state.ports.agent
     runtimePort = state.ports.runtime; pgPort = state.ports.pg
-    // PLAN-0365 (root cause A): restore fixture ports the same way — without
+    // Root cause A: restore fixture ports the same way — without
     // this the reserved random values point at nothing and fixture-backed
     // specs (fake OAuth/MCP/LLM) fail with ERR_CONNECTION_REFUSED.
         if (state.ports.fakeOAuth) fakeOAuthPort = state.ports.fakeOAuth
@@ -4010,8 +4010,8 @@ async function main() {
         if (state.adminPassword) e2eAdminPassword = state.adminPassword
         if (state.registrationPolicy) registrationPolicy = state.registrationPolicy
         runIdForTests = state.runId
-    // PLAN-0465: PG fixture 元数据同样由栈 runId 派生——端口/fixture 已恢复
-    // （PLAN-0365 root cause A）但 pg project/DB 名仍取本进程 runId，导致
+    // PG fixture 元数据同样由栈 runId 派生——端口/fixture 已恢复（root cause A）
+    // 但 pg project/DB 名仍取本进程 runId，导致
     // reuse 模式下 docker exec 指向不存在的容器（session-branch 授权种子、
     // plan0366 S5 域表断言都会命中此坑）。
     if (state.pgProjectName) pgProjectName = state.pgProjectName
@@ -4023,9 +4023,9 @@ async function main() {
     // （隔离库名与 host root 都由它派生）。两者都打印，避免操作者误判。
     console.log(`[e2e-host] reuse: 传给 Playwright 的 XIHE_E2E_RUN_ID=${runIdForTests}（本次进程 runId=${e2eRunId} 仅用于日志）`)
   } else if (externalServer) {
-    // PLAN-0662 L5 (+ BL-253 L3): an external stack is exactly the case where "which commit is CP
+    // An external stack is exactly the case where "which commit is CP
     // actually running" is invisible — and where a stale build manufactures fake product bugs
-    // (BL-240: a 20:01 build was read as `develop` 11 merges later). Assert before any spec runs.
+    // (a 20:01 build was once read as `develop` 11 merges later). Assert before any spec runs.
     //
     // Which directory to check: with per-stack build dirs, "from env" is a guess. Ask the stack
     // record instead — `XIHE_STACK_ID` → that stack's `.current` pointer (last start), then the
@@ -4066,12 +4066,12 @@ async function main() {
     console.log('[e2e-host] XIHE_E2E_EXTERNAL_SERVER=1 set; assuming services are already running externally')
   }
 
-  // PLAN-0375 (R1) + PLAN-0680 task-76: open the window with the read-only
+  // Read-only preflight gate + window verdict: open the window with the
   // preflight. It runs after `resolveCpBootPlan()` (so the artifact section asks
   // about the artifact this run boots, and a stale jar was already rebuilt) and
   // after the reuse restore (so the caller's own persistent stack — ports and
   // sandbox labels — is recognised instead of being reported as leaked residue).
-  // task-86: THIS enter() and the `CP_BOOT_PLAN` one above are the wiring the old unit tests only
+  // THIS enter() and the `CP_BOOT_PLAN` one above are the wiring the old unit tests only
   // *simulated*. The order comes from `lib/e2e-host-boot-phases.mjs`; moving either step without
   // moving the plan throws `BootPhaseOrderError` here — before a rebuild, a port or a container.
   bootPhases.enter(BOOT_PHASE.PREFLIGHT_GATE)
@@ -4104,13 +4104,13 @@ async function main() {
     if (teamCGroupRequested) {
       throw new Error('C-group fault injection requires a runner-owned one-shot stack, not a reused/persistent one')
     }
-    // PLAN-0365 (root cause E): the LLM provider config is imported at boot
+    // Root cause E: the LLM provider config is imported at boot
     // time from --llm-mode; restore it here so external spec runs can use a
-    // different mode than the boot run. PLAN-0504: every lane (mock included)
+    // different mode than the boot run. Every lane (mock included)
     // imports its profile — the mock lane is no longer implicitly ready.
     if (!process.env.XIHE_E2E_SKIP_FIXTURES) {
       if (llmMode !== 'mock') {
-        // PLAN-0365 (root cause E) + D4: a persistent stack already owns some
+        // Root cause E + D4: a persistent stack already owns some
         // or all of the fixtures. Probe every fixture and start only the
         // missing ones — re-spawning the running OAuth/MCP pair hits
         // EADDRINUSE on the reused ports and aborts the run before Playwright
@@ -4128,13 +4128,13 @@ async function main() {
       await configureFakeLlm()
     }
   } else {
-  // PLAN-294 F.5 L1+L2: parallel boot orchestration. Fixtures and PostgreSQL
+  // Parallel boot orchestration. Fixtures and PostgreSQL
   // run concurrently; then all four services launch together (Agent's config
   // sync self-heals via periodic re-poll when CP is not ready yet; the chat
   // path's LLM readiness gate covers the remaining window). CP prefers the
   // pre-built fat jar (skips ~20s of Maven lifecycle per boot).
     const cpDatasource = `jdbc:postgresql://localhost:${pgPort}/${pgDatabase}`
-    // task-724 C3: CP's whole Agent surface goes through the transparent proxy
+    // C3: CP's whole Agent surface goes through the transparent proxy
     // in the C-group lane. Other lanes keep the direct loopback URLs.
     if (teamCGroupRequested) await startAgentFaultProxy()
     const agentBaseUrlForCp = agentFaultProxyUrl ?? `http://127.0.0.1:${agentPort}`
@@ -4142,7 +4142,7 @@ async function main() {
     const useCpJar = cpBootPlan?.mode === 'jar'
     const cpJar = useCpJar ? cpBootPlan.jar.path : null
     const cpNativeExecutable = useCpNative ? cpBootPlan.executable.path : null
-    // task-2184: provider egress is an instance config domain seeded by V292, so the lane no
+    // Provider egress is an instance config domain seeded by V292, so the lane no
     // longer injects an allowlist env. Fixture origins (fake LLM, remote MCP, OAuth) are granted
     // through the explicit E2E fixture seed, which writes the same instance keys an admin would.
     const cpEgressFixtureExtraOrigins = [fakeLlmPort, fakeOAuthPort, fakeMcpPort]
@@ -4150,7 +4150,7 @@ async function main() {
       .flatMap((port) => [`http://127.0.0.1:${port}`, `http://localhost:${port}`]);
     const commonCpEnv = {
       XIHE_CP_PORT: cpPort,
-      // task-1209: CP's InstanceIdentityInitializer is an ApplicationRunner and fails fast when
+      // CP's InstanceIdentityInitializer is an ApplicationRunner and fails fast when
       // XIHE_INSTANCE_ID is absent. dev-stack injects a per-stack identity; the e2e lane used to
       // rely on the dev fallback, which only exists in InstanceIdentityService — the runner reads
       // the raw property and does not fall back. Derive a stable id from the run id so restarts of
@@ -4166,11 +4166,11 @@ async function main() {
       XIHE_RUNTIME_URL: `http://127.0.0.1:${runtimePort}`,
       XIHE_DEV_ADMIN_PASSWORD: e2eAdminPassword,
       XIHE_AUTH_REGISTRATION_POLICY: registrationPolicy,
-      // PLAN-0612 M4: the host E2E lane is the single documented exemption from the
+    // The host E2E lane is the single documented exemption from the
       // frozen workspace docker backend; inject it explicitly instead of relying on a
       // developer's shell env.
       XIHE_WORKSPACE_DOCKER_BACKEND: 'disabled',
-      // PLAN-0611 (Lead ruling D): the CP↔Runtime WebSocket channel is a readiness concern in every
+    // The CP↔Runtime WebSocket channel is a readiness concern in every
       // boot mode, not a native-image nicety. `xihe.channel.enabled` defaults to false in
       // application.properties, so without this env a non-native boot silently stays on HTTP
       // heartbeats and the CP's runtime circuit breaker opens
@@ -4208,7 +4208,7 @@ async function main() {
     else if (useCpNative) console.log(`[e2e-host] CP boot via native executable ${cpBootPlan.executable.name} (${cpBootPlan.reason})`)
     else console.log(`[e2e-host] CP boot via mvn spring-boot:run (${cpBootPlan?.reason ?? 'external decision'})`)
 
-    // PLAN-0650 M5 (T5.3/T5.4): the criterion compares a second round against the first, so both
+    // The criterion compares a second round against the first, so both
     // numbers have to be on the record. `boot` is the whole stack; each retry logs its own reset.
     const bootBegan = Date.now()
 
@@ -4285,9 +4285,9 @@ async function main() {
             ...(unwireConditionalFaces
               ? { XIHE_CP_URL: '', XIHE_CP_PORT: cpPort }
               : { XIHE_CP_URL: `http://127.0.0.1:${cpPort}` }),
-            // PLAN-0307 decision #21/#37 (BYOK): fake/real credentials travel
+            // BYOK decisions #21/#37: fake/real credentials travel
             // through the Agent env fallback, never through config layers.
-            // PLAN-0650 B-1: provider / provider key / XIHE_API_BASE come from the
+            // Provider / provider key / XIHE_API_BASE come from the
             // same `lib/llm-env.mjs` the restart contract uses — no second copy to
             // drift (real lanes pin the endpoint on both routes, see that module).
             ...llmEnv({
@@ -4304,10 +4304,10 @@ async function main() {
         // ready; its config sync then 401s and the next re-poll is 30s away.
         // Playwright must not start until the agent actually reports
         // llmReady=ready, or the first chat 503s out of the send window.
-        // PLAN-0504: `missing` intentionally has no profile and stays
+        // `missing` intentionally has no profile and stays
         // not-ready (LLM_NOT_CONFIGURED) — that lane must not burn the full
         // readiness budget waiting for a state it will never reach.
-        // PLAN-0525 (decision #9): the wait is fail-closed — exhausting the
+        // Decision #9: the wait is fail-closed — exhausting the
         // budget now aborts the run instead of falling through to Playwright,
         // where it used to surface as an opaque 30s `beforeAll` timeout.
         const expectNotReady = llmMode === 'missing'
@@ -4344,12 +4344,12 @@ async function main() {
       })()]),
       launchUIVite(),
     ]
-    // task-237: boot 整体带 deadline —— 任何子任务卡住都要在有限时间内失败退出，而不是无限等。
+    // boot 整体带 deadline —— 任何子任务卡住都要在有限时间内失败退出，而不是无限等。
     await Promise.race([
       Promise.all(bootTasks),
       new Promise((_, reject) => {
         setTimeout(
-          () => reject(new Error(`stack boot exceeded ${BOOT_TIMEOUT_MS}ms (task-237 fail-fast)`)),
+          () => reject(new Error(`stack boot exceeded ${BOOT_TIMEOUT_MS}ms (fail-fast)`)),
           BOOT_TIMEOUT_MS,
         ).unref?.()
       }),
@@ -4366,11 +4366,11 @@ async function main() {
     for (const entry of dockerProcesses) pids[entry.name] = entry.child.pid ?? null
     await writeFile(stateFile, JSON.stringify({
       runId: e2eRunId,
-      // PLAN-0375 (R5): the stack supervisor's pid; reuse runs hand it to the
+      // The stack supervisor's pid; reuse runs hand it to the
       // preflight so the stack's continuously-written log is not mistaken for
       // a concurrent run (see runPreflightGate).
       runnerPid: process.pid,
-      // PLAN-0365 (root cause A): fixture ports must round-trip too — external
+      // Root cause A: fixture ports must round-trip too — external
       // spec runs inject them into Playwright, and a stale random port yields
       // ERR_CONNECTION_REFUSED in the OAuth/MCP fixture flows.
       ports: { ui: uiPort, cp: cpPort, agent: agentPort, runtime: runtimePort, pg: pgPort, fakeOAuth: fakeOAuthPort, fakeMcp: fakeMcpPort, fakeLlm: fakeLlmPort },
@@ -4386,7 +4386,7 @@ async function main() {
       // up; the dev admin password is regenerated per process otherwise.
       adminPassword: e2eAdminPassword,
       registrationPolicy,
-      // PLAN-0680 task-76: the boot-only lane is where a skipped disk gate used to
+      // The boot-only lane is where a skipped disk gate used to
       // vanish entirely; reuse runs inherit this file, so the verdict must round-trip.
       preflight: preflightRecord,
     }, null, 2))
@@ -4399,8 +4399,8 @@ async function main() {
   }
   await writeArtifactsManifest(cpBootPlan)
   if (hostControlRequested) await startCheckpointProbeControl()
-  // PLAN-0650 M5: retries are in-process by default. A failed round resets the data plane and
-  // replays, instead of tearing the stack down and paying the whole boot again (BL-205 ③).
+  // Retries are in-process by default. A failed round resets the data plane and
+  // replays, instead of tearing the stack down and paying the whole boot again.
   const retryPolicy = decideRetryRounds({
     rounds: process.env.XIHE_E2E_RETRY_ROUNDS,
     rebuildOnRetry: process.env.XIHE_E2E_REBUILD_ON_RETRY === '1',
@@ -4438,7 +4438,7 @@ async function main() {
       console.warn(`[e2e-host] round ${round}/${retryPolicy.rounds} failed (exit=${result.code}); resetting state and retrying in-process`)
     }
   }
-  // PLAN-0650 M5 (T5.4): print the number the acceptance criterion is about, and say plainly when
+  // Print the number the acceptance criterion is about, and say plainly when
   // it is missed — a warm-start claim that is never measured is exactly what M5 replaced.
   if (lastRoundResetMs !== null && stackBootElapsedMs) {
     const ratio = lastRoundResetMs / stackBootElapsedMs;
@@ -4458,7 +4458,7 @@ async function main() {
     process.exitCode = 2
     return
   }
-  // PLAN-0375 (R6): validate is a batch-closure action, not an iteration one.
+  // Validate is a batch-closure action, not an iteration one.
   // It runs after teardown: with the isolated Runtime still up, `cargo build`
   // would hit the Windows binary lock (os error 5).
   if (validateAtEnd) {
@@ -4472,7 +4472,7 @@ async function main() {
     }
   }
   process.exitCode = result.code
-  // PLAN-0656 R2 C4: E2E no longer stops or disturbs the dev stacks (build
+  // C4: E2E no longer stops or disturbs the dev stacks (build
   // isolation), so the old "dev runtime was stopped for this run" reminder is gone.
 }
 
@@ -4524,7 +4524,7 @@ if (invokedDirectly) {
     .then(() => watchdog?.disarm())
     .catch(async (error) => {
       console.error(`[e2e-host] ${error instanceof Error ? error.message : String(error)}`)
-      // task-237: 以前这里是 `await cleanup()` 无上限 —— 任一步卡住（compose down / waitForChildExit）
+      // 以前这里是 `await cleanup()` 无上限 —— 任一步卡住（compose down / waitForChildExit）
       // 就是"父进程永远活着、fake server 还占端口"。现在 cleanup 带 deadline，超时即强杀并 exit。
       await cleanupWithDeadline('main() failed', 1)
     })

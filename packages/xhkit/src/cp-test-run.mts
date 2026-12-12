@@ -1,11 +1,11 @@
 #!/usr/bin/env node
 /**
- * BL-461 / PLAN-0727：跑 CP Maven 套件，然后证明「用例真的执行过」。
+ * 跑 CP Maven 套件，然后证明「用例真的执行过」。
  *
  * `mise run test:cp -- -Dtest=<typo>` 曾打印 BUILD SUCCESS 却零报告。本包装器保持 Maven 命令不变，
  * 只在成功路径上加零执行守卫（真失败时保留原退出码）。
  *
- * task-104 债①（infra-1, 2026-11-11）：同一位置再加一道「本轮残留」报告/门。
+ * 债①（infra-1, 2026-11-11）：同一位置再加一道「本轮残留」报告/门。
  * 背景（实测，非推断）：`test:cp` 曾两次（VW-20261111-08/-09）**exit 0 却留下
  * `xihe-workspace-ws_*` 沙箱容器**；而 `packages/xhkit/src/e2e-preflight.mts:412-414` 对**未打标**的
  * 沙箱只打 INFO「do not remove blindly」⇒「用例全绿、环境未复原」在门里看不见。
@@ -15,7 +15,7 @@
  * **归属安全清理**：默认只删除带本轮精确 run-id 标签的容器；删除后按同一标签复核。
  *   `--no-clean-residue` 保留现场，`--enforce-residue` 把残留或不可判归为 exit 2。
  *
- * task-43（rule-1, 2026-11-21）：**单树互斥 + fork 假红分类**。
+ * **单树互斥 + fork 假红分类**（rule-1, 2026-11-21）。
  * 背景（实测）：13:00 `mise run test:cp` exit 1，`Tests run: 317, Failures: 0, Errors: 20`，
  * 全是 `NoClassDefFoundError` + `SurefireBooterForkException`；同刻另一条裸 `mvn -B -o clean`
  * 在同一棵树里跑，两个 mvn 共用 `target/{classes,test-classes}`（一读一写）⇒ fork 出来的
@@ -33,8 +33,8 @@
  * 退出码：0 通过 / 1 mvn 失败 / 2 包装器自身错 / **3 并发拒绝** / **4 环境冲突（fork 期）**。
  * 自检：`--selftest`（注入 runner 与进程表，**不起真 mvn**；真 mvn 只在手工验收里跑）。
  *
- * task-116（audit-1, 2026-11-22）：**基线 / 新红自动分类接进包装器**。
- * 旧口径（BL-368 原注释）说「不接进 test:cp，否则会吞掉 mvn 输出」——实测不成立：mvn 以
+ * **基线 / 新红自动分类接进包装器**（audit-1, 2026-11-22）。
+ * 旧口径的注释说「不接进 test:cp，否则会吞掉 mvn 输出」——实测不成立：mvn 以
  * `stdio: 'inherit'` 跑完，分类器在它**之后**以子进程跑（stdout 走管道解析、stderr 原样转述），
  * mvn 的输出一个字不少。现在无论 mvn 成败都多打一行「N 条失败中 基线 a / 新红 b」，
  * **只加读数、不改退出码**（`check-cp-baseline.mjs` 自己的 exit code 永不覆盖 mvn 的）。
@@ -68,7 +68,7 @@ export const PACKAGE_DIR = path.join(ROOT, 'packages', 'control-plane');
 export const LOCK_FILENAME = '.cp-test.lock';
 /** 绝对上限：活 pid 但锁超过 12h 仍判过期（覆盖 pid 复用与宿主睡眠导致的 mtime 漂移）。 */
 export const DEFAULT_LOCK_STALE_MS = 12 * 60 * 60 * 1000;
-/** 本开关属于包装器自身，必须从透传参数里剔除（D-893 同族：参数没到达它该到的地方）。 */
+/** 本开关属于包装器自身，必须从透传参数里剔除（参数没到达它该到的地方这一类）。 */
 const ENFORCE_RESIDUE = '--enforce-residue';
 const NO_CLEAN_RESIDUE = '--no-clean-residue';
 const NO_LOCK = '--no-lock';
@@ -358,7 +358,7 @@ export function classifyForkConflict({
 
 /* ------------------------------------------------------------ 主流程 */
 
-/* ------------------------------------------------------------ 基线 / 新红分类（task-116） */
+/* ------------------------------------------------------------ 基线 / 新红分类 */
 
 /** 分类器脚本名（与包装器同目录）。 */
 export const BASELINE_SCRIPT = 'check-cp-baseline.mts';
@@ -597,7 +597,7 @@ export function main({ argv = process.argv.slice(2), deps = {} } = {}) {
         log('[cp-test-run] ⇒ exit 4（按裁定不自动重跑；确认无并发后原样重跑即可）');
         // 卡面要求 1「跑完 mvn 后**无论成败**都调一次」⇒ 这一档也要出读数，但**分开记账**：
         // exit 4 是包装器对「本轮证据是否可信」的判定，不是用例红；真正的用例账由下面这行的
-        // 「基线 a / 新红 b」回答。实测（task-116, 2026-11-22）dumpstream 在默认树里**每轮都在**
+        // 「基线 a / 新红 b」回答。实测（2026-11-22）dumpstream 在默认树里**每轮都在**
         // （2026-11-21 一天 13 个 dumpstream，含全绿轮），若在 exit 4 分支跳过分类，
         // 「基线 / 新红」就永远不会被打出来——正是本卡要消灭的「红点被当存量长期放过」。
         log('[cp-baseline] 注：本轮已被判 exit 4（fork 期 target 漂移）——该判定与下面这行的用例账**分开记**');
@@ -661,7 +661,7 @@ function probeForeignMaven({ targetDir, packageDir, table, log, fsImpl }) {
   return findForeignMaven(entries, { targetDir, packageDir, selfPids: selfProcessIds(entries) });
 }
 
-/* ------------------------------------------------------------ 残留报告（task-104 债①） */
+/* ------------------------------------------------------------ 残留报告（债①） */
 
 /**
  * 本轮（run-id 相同）还留着的容器，按两个标签族分别查——**两个族是不同的东西**，
@@ -672,7 +672,7 @@ function probeForeignMaven({ targetDir, packageDir, table, log, fsImpl }) {
  * 只查容器，**不断言卷/网络**（Testcontainers 默认不建命名卷/网络；越界断言会误红）。
  *
  * 语义边界（别把它读成「残留检测」）：查询是 `label=<key>=<value>` 的**精确匹配** ⇒ 标签值必须与被查
- * run id 相等；所以本门只保证「**本轮没漏**」，**跨轮残留不归它**（归窗口收尾，如 task-95 那一类）。
+ * run id 相等；所以本门只保证「**本轮没漏**」，**跨轮残留不归它**（归窗口收尾那一类）。
  * 默认清理同一条精确查询返回的容器；任何无法解析或无法删除的名字都 fail-closed 报告，不做模糊匹配。
  */
 export function reportResidue(
@@ -1211,7 +1211,7 @@ export function runSelftest({ deps = {} } = {}) {
     );
   });
 
-  // ⑥ 基线 / 新红分类（task-116）：三种情形各给原文读数。
+  // ⑥ 基线 / 新红分类：三种情形各给原文读数。
   // 这里**真跑** `check-cp-baseline.mjs` 子进程（不起 mvn），所以读数就是分类器的真实判定；
   // 临时目录里的 baseline 与生产 `cp-known-baseline.json` 无关，生产文件全程只读、不写。
   const blPkg = path.join(tmpRoot, 'bl-tree');

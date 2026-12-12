@@ -1,11 +1,11 @@
 #!/usr/bin/env node
-// T-2318: `packages/ui/e2e/real/` 每 spec 必须能回答「属于哪条车道」。
+// `packages/ui/e2e/real/` 每 spec 必须能回答「属于哪条车道」。
 //
 // 背景：real 车道选择 = `playwright.config.ts:127` 的 `grep: /@host/`（host profile）与
 // `grepInvert: /@host/`（compose profile，**车道已冻结 2026-10-07**）。一个既没有 profile 标记
 // （@host 写在 test/describe 标题里）也没有 lane 注释的 spec，host 车道 0 命中、compose 车道已死，
 // 只剩 profile=all 直跑可达 —— 2026-11-16 实测 137 个 real spec 里 18 个处于这个孤儿态
-// （含 task-79 改过 3 处 A 类断言的 auth-flows），见
+// （含 auth-flows 里改过的 3 处 A 类断言），见
 // `internal/A03-xihe/evidence/2026-11-16-host-spec-lane/classification.md`。
 // 本门把「第 19 个孤儿」从静默缺口变成红灯。
 //
@@ -16,7 +16,7 @@
 //
 // 防「自证通过」：标记词出现在**注释里不算数** —— lane 注释本身会解释「为什么没有 @host」，
 // 若把注释文本也当标记，删掉真标记后门照样绿。块注释整段覆盖的行（词法用
-// check-e2e-block-comments.mjs 的 lex()，task-66 已审）与行首 `//` 行都不作标记判据。
+// check-e2e-block-comments.mjs 的 lex()，已审）与行首 `//` 行都不作标记判据。
 // 已知残余盲区（记录不修）：行中缀块注释（`code; /* @host */`）里的标记词会计入 ——
 // 构造这种行来骗门比直接写对标记更费力，且真实树腿（单测里对 e2e/real 全量跑）兜底。
 //
@@ -112,13 +112,13 @@ function main(argv) {
         console.error(
             `[spec-lane] FAIL ${path.relative(process.cwd(), file)}: ` +
                 "既没有 profile 标记（test/describe 标题里的 @host 等），也没有 \"// lane:\" 注释 " +
-                "⇒ host/compose 车道都无法说明它的归属（T-2318）",
+                "⇒ host/compose 车道都无法说明它的归属",
         );
     }
     return violations.length > 0 ? 1 : 0;
 }
 
-// 单测会 import 本文件的纯函数 —— 只有「直接执行本文件」时才跑 CLI（task-66 同款守卫）。
+// 单测会 import 本文件的纯函数 —— 只有「直接执行本文件」时才跑 CLI（同款守卫）。
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
     process.exit(main(process.argv.slice(2)));
 }

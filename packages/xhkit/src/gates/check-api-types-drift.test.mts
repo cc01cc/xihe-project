@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * check-api-types-drift.test.mjs -- 漂移门正负例（task-73）
+ * check-api-types-drift.test.mjs -- 漂移门正负例
  *
  * 跑法: node --test A03-xihe/packages/xhkit/src/gates/check-api-types-drift.test.mts
  *

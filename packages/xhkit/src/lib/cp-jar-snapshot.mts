@@ -1,12 +1,12 @@
 /**
- * task-42: **one** CP jar-state sample per run, shared by the boot plan and the window gate.
+ * **one** CP jar-state sample per run, shared by the boot plan and the window gate.
  *
- * The defect this removes (task-17 結項裁定 C, carried into task-42): `resolveCpBootPlan()` read the jar directory,
+ * The defect this removes: `resolveCpBootPlan()` read the jar directory,
  * the sidecar and the jar's bytes, and `packages/xhkit/src/e2e-preflight.mts` read the **same three things a
  * second time** in a child process. The preflight-前自愈 branch was only reachable when those two
  * independent samples disagreed ("boot plan says fresh, gate says stale") — so the branch that exists
  * to *repair* the artifact had its reachability handed by a read gap. An unreproducible branch cannot
- * be acceptance-tested, and J1 of task-17 could never be answered honestly.
+ * be acceptance-tested, so the question could never be answered honestly.
  *
  * The fix is not "sample twice and compare notes". It is: sample **once**, give the sample an id, and
  * hand that same sample to the gate. Concretely:
@@ -47,7 +47,7 @@ export const JAR_SNAPSHOT_SCHEMA = 1
  * was written seconds earlier in the same window; anything older means the boot plan's decision is no
  * longer this window's decision, and a sample that cannot vouch for the artifact must not open the
  * window by being ignored.
- * Refusing is safe: the gate then samples for itself and judges exactly as it did before task-42 — an
+ * Refusing is safe: the gate then samples for itself and judges exactly as it did before — an
  * expired snapshot can never make a run *looser*.
  */
 export const DEFAULT_SNAPSHOT_MAX_AGE_MS = 10 * 60 * 1000
@@ -58,7 +58,7 @@ export const JAR_SNAPSHOT_FILE_NAME = 'cp-jar-snapshot.json'
 /** The reasons `loadJarSnapshot()` can refuse with, in one place so the wording stays greppable. */
 export const SNAPSHOT_REFUSALS = Object.freeze({
   absent: 'no snapshot file was handed to the gate',
-  unusable: 'the snapshot file is not a usable task-42 record',
+  unusable: 'the snapshot file is not a usable shared-sample record',
   expired: 'the snapshot is older than the gate will accept',
   foreignTarget: 'the snapshot describes a different CP build dir than the one being checked',
   substituted: 'the jar on disk is not the artifact the snapshot sampled',
@@ -85,7 +85,7 @@ export function normalizeTargetDir(dir) {
 /**
  * Read the jar's identity **once**: the bytes to hash and the sidecar that describes them.
  *
- * This is the seam task-42 needed. Before it, `resolveCpJarState()` hashed the jar and read the sidecar,
+ * This is the seam the shared sample needed. Before it, `resolveCpJarState()` hashed the jar and read the sidecar,
  * and the preflight hashed the same jar and read the same sidecar again — two samples, one verdict
  * each. The pair returned here is what `evaluateSidecar({ sample })` consumes downstream, so the boot
  * plan and the gate run the *same* state machine over the *same* bytes.
@@ -183,7 +183,7 @@ export function sampleFromSnapshot({ snapshot, targetDir }) {
  *
  * Why the runner asks this at all: the preflight's artifact section knows one thing the boot plan's cheap
  * check does not — whether the sidecar's CP tree hash still equals HEAD's. That difference is what the
- * self-heal branch exists to repair, and before task-42 the branch could only notice it by reading disk a
+ * self-heal branch exists to repair, and before the shared sample the branch could only notice it by reading disk a
  * *second* time (the read gap). Feeding `evaluateSidecar` the **same** sample the gate will use makes the
  * branch fire on content instead of on luck.
  *

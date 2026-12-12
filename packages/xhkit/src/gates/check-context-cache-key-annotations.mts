@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * task-29 (S/M) ratchet: every test-source annotation that changes the Spring TestContext **cache
+ * (S/M) ratchet: every test-source annotation that changes the Spring TestContext **cache
  * key** must be registered in the baseline TSV.
  *
  * Why this exists: the 255 context-reuse work made "how many Spring contexts boot" a first-class
@@ -63,7 +63,7 @@ export const ANNOTATIONS = Object.freeze(Object.keys(ANNOTATION_REASONS));
 export const REASON_CODES = Object.freeze([...new Set(Object.values(ANNOTATION_REASONS))]);
 
 const HEADER = [
-    '# context cache-key annotation baseline — task-29 (PLAN-0691 / PLAN-0682 context-reuse)',
+    '# context cache-key annotation baseline',
     '#',
     '# 生成：node packages/xhkit/src/gates/check-context-cache-key-annotations.mts --write（不得手抄；守卫会重算并逐行比对）',
     '# 列：annotation <TAB> file（相对 src/test/java）<TAB> reasonCode（由注解类别推导，不接受自定义理由）',

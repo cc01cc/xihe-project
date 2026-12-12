@@ -1,5 +1,5 @@
 /**
- * BL-477 / task-84 — the *fourth* preflight pathology: **the check points at a shared artifact
+ * — the *fourth* preflight pathology: **the check points at a shared artifact
  * and treats `mtime` as truth**.
  *
  * The shared CP fat jar lives outside git (`C:/xihe-build/e2e`), so its own mtime is honest: it is

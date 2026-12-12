@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Aggregated UI hygiene gate runner (`check:ui-hygiene`, Wave 1 task-2270).
+ * Aggregated UI hygiene gate runner (`check:ui-hygiene`, Wave 1).
  * Runs oxlint JSON once and feeds it to `check-lint-warnings --from-json`,
  * plus UI hygiene checks (`lint:hygiene`, ui-copy, i18n-scan, a11y, atom-evaluated).
  */

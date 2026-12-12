@@ -5,7 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { loadEnvFileChain } from "../lib/env-file.mts";
 
-// PLAN-0547 T2.2: pins env-file.mjs chain semantics to mirror DotenvLoader:
+// pins env-file.mjs chain semantics to mirror DotenvLoader:
 // chain order, first-wins inside chain, OS env / existing keys never overwritten,
 // missing files skipped, quote stripping, no interpolation.
 

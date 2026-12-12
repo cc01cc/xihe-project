@@ -1,5 +1,5 @@
 /**
- * task-234：`scripts/lib/user-env.mjs` 单测（三态 + reg 解析 + fail-open）。
+ * `scripts/lib/user-env.mjs` 单测（三态 + reg 解析 + fail-open）。
  * 不碰真实注册表：`exec` 全部注入；process.env 改动都在 try/finally 里还原。
  */
 import assert from 'node:assert/strict';

@@ -2,7 +2,7 @@
 // Does every test that lives under a `migration` test directory actually get run by the
 // migration sweep?
 //
-// The gap this closes (task-181, found in task-178): a test that the standard command does not
+// The gap this closes (found during a first-start failure): a test that the standard command does not
 // select is a test nobody runs. It exists, it is green, and it protects nothing -- while the
 // reading "234/234 green" makes everyone believe the guard surface is covered. That is the same
 // failure shape as a constraint that is never violated or a gate that never fires.

@@ -1,12 +1,12 @@
 /**
- * PLAN-0650 B-2: which CP artifact should host E2E boot, decided by a pure function.
+ * Which CP artifact should host E2E boot, decided by a pure function.
  *
  * Why this module exists: `resolveCpBootPlan()` in `e2e-host.mjs` already had the right
  * *ingredients* — `--jar-mode`, a source-vs-jar freshness comparison and a rebuild branch — but
  * one case was wrong in a way that cost real time. With `--jar-mode=auto` (the default) and no
  * jar in `target/`, it returned `run` (`mvn spring-boot:run`), and `run` never produces a jar, so
- * the next round went down the same path: **every** run paid the 1.5–2 min compile (BL-205 ②,
- * measured 2026-11-03: eight rounds = 12–16 min of pure recompilation).
+ * the next round went down the same path: **every** run paid the 1.5–2 min compile
+ * (measured 2026-11-03: eight rounds = 12–16 min of pure recompilation).
  *
  * The fix is one decision, so it lives here and is unit-tested: missing jar under `auto` means
  * **build once, then reuse** (`build-then-use`) instead of `run`. The runner still performs the
@@ -56,7 +56,7 @@ export function decideCpBoot({ jarMode = 'auto', hasJar = false, stale = false }
     if (jarMode === 'rebuild') {
         return { action: 'build-then-use', reason: '--jar-mode=rebuild', stale };
     }
-    // auto: the only mode whose default behaviour changes in PLAN-0650.
+    // auto: the only mode whose default behaviour changes here.
     if (!hasJar) {
         return {
             action: 'build-then-use',

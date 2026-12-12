@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * `scripts/check-migration-immutability.mjs` 的自测（task-134）。
+ * `scripts/check-migration-immutability.mjs` 的自测。
  *
  * 为什么必须是**真 git 仓库 + 真退出码**：这条判据的全部难点在「已发布集合怎么算」——
  * `git merge-base develop HEAD` 那棵树里的 `**\/db/migration/V*.sql`。用内存里拼一个

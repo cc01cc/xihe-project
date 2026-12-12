@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/** task-898: fixtures for the DEV-038 resource-family count gate. */
+/** fixtures for the DEV-038 resource-family count gate. */
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';

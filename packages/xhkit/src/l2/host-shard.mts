@@ -1,5 +1,5 @@
 /**
- * Host E2E shard plan (task-2106).
+ * Host E2E shard plan.
  *
  * The host lane used to derive one port block, one data root and one
  * PostgreSQL project from one process-wide run id. Four shards therefore

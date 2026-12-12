@@ -3,16 +3,16 @@
 // origin: one@40a204c25^ (2026-11-27)；唯一实现，直接修改，不再同步
 // 分叉：本副本改用 process.cwd() 求根
 /**
- * task-968 / D-1940: every declared action atom must have an evaluation site.
+ * Every declared action atom must have an evaluation site.
  *
  * Context (measured, not inferred):
  *   - Audit of `ToolFaceRegistry`'s action-atom constants found five with zero non-declaration
- *     references before task-966. Four were false positives because they are evaluated through
+ *     references before. Four were false positives because they are evaluated through
  *     shapes this gate must accept (face mount / constant reference / bare-string call); the
- *     fifth, `ACTION_CLONE`, had no evaluation site at all and task-966 added one.
- *   - The root cause is the same family as D-1940: something was declared and nobody executed it.
+ *     fifth, `ACTION_CLONE`, had no evaluation site at all; one was added.
+ *   - The root cause is the same family: something was declared and nobody executed it.
  *     A gate that never runs and an atom that is never evaluated are both "equal to a comment".
- *   - After task-966 the tree is fully green. The value of this gate is regression prevention:
+ *   - The tree is now fully green. The value of this gate is regression prevention:
  *     a new atom without an evaluation site (or a removed one) must turn lint red.
  *
  * Criteria (any one of three forms counts as an evaluation site):
@@ -427,7 +427,7 @@ function runSelftest() {
       repoRoot: root,
       exemptions: {
         maxEntries: 1,
-        entries: [{ atom: 'ACTION_NONE', reason: 'selftest', ownerCard: 'task-968', reviewBy: '2099-12-31' }],
+        entries: [{ atom: 'ACTION_NONE', reason: 'selftest', ownerCard: 'selftest-fixture', reviewBy: '2099-12-31' }],
       },
     });
     check(
@@ -439,7 +439,7 @@ function runSelftest() {
       repoRoot: root,
       exemptions: {
         maxEntries: 0,
-        entries: [{ atom: 'ACTION_NONE', reason: 'selftest', ownerCard: 'task-968', reviewBy: '2099-12-31' }],
+        entries: [{ atom: 'ACTION_NONE', reason: 'selftest', ownerCard: 'selftest-fixture', reviewBy: '2099-12-31' }],
       },
     });
     check(grew.findings.some((f) => f.code === 'E_EXEMPTIONS_GREW'), '豁免新增超出 maxEntries ⇒ 红');
@@ -448,7 +448,7 @@ function runSelftest() {
       repoRoot: root,
       exemptions: {
         maxEntries: 1,
-        entries: [{ atom: 'ACTION_REF', reason: 'selftest', ownerCard: 'task-968', reviewBy: '2099-12-31' }],
+        entries: [{ atom: 'ACTION_REF', reason: 'selftest', ownerCard: 'selftest-fixture', reviewBy: '2099-12-31' }],
       },
     });
     check(stale.findings.some((f) => f.code === 'E_EXEMPTION_STALE'), '豁免对应原子已求值 ⇒ 陈旧红');
@@ -457,7 +457,7 @@ function runSelftest() {
       repoRoot: root,
       exemptions: {
         maxEntries: 1,
-        entries: [{ atom: 'ACTION_NONE', reason: 'selftest', ownerCard: 'task-968', reviewBy: '2000-01-01' }],
+        entries: [{ atom: 'ACTION_NONE', reason: 'selftest', ownerCard: 'selftest-fixture', reviewBy: '2000-01-01' }],
       },
     });
     check(expired.findings.some((f) => f.code === 'E_EXEMPTION_EXPIRED'), 'reviewBy 过期 ⇒ 红');

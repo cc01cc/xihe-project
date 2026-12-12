@@ -1,7 +1,7 @@
-// task-36：**服务身份的唯一读法**。
-//// 背景（BL-582 家族病根）：pid 记录里有 `{pid, launcherPid, listenerPid}`、lease 里有
+// **服务身份的唯一读法**。
+//// 背景：pid 记录里有 `{pid, launcherPid, listenerPid}`、lease 里有
 // `{launcher, listener}`、而 `stack-run` 的 `recordedServiceAlive()` 又自己读一遍 `pid` ——
-// 三处各读各的，任一处改语义就静默影响另两处。task-30 只治了「写入口」，没治「读法分散」。
+// 三处各读各的，任一处改语义就静默影响另两处。以前只治了「写入口」，没治「读法分散」。
 //
 // 本模块把「谁是这个服务的 launcher / listener、它还活着吗、这个结论有几成证据」收敛为一处：
 //   - 纯函数：字段读法（launcherPidOf / listenerPidOf / recordAlive / launcherAlive）与记录构造；
@@ -39,7 +39,7 @@ export function recordAlive(entry, isAlive) {
  * launcher 进程是否还在 —— **`stack-run` 的 `recordedServiceAlive()` 专用口径**。
  *
  * 与 `recordAlive` 的差别是刻意的：`stack-run` 的守卫问的是「这套服务树是不是我们管着的」
- * （是就别抢端口），它必须与 task-30 之前的结论逐案相同，所以只看 launcher（wrapper）这一条。
+ * （是就别抢端口），它必须与早先的结论逐案相同，所以只看 launcher（wrapper）这一条。
  * 想判断"服务活没活着"用 `recordAlive`；想判断"这栈归我们管吗"用本函数。
  */
 export function launcherAlive(entry, isAlive) {
@@ -122,7 +122,7 @@ export function resolveServiceIdentity({
 
 /* ------------------------------------------------------- 进程事实（Windows） */
 
-// 一次拉全表 + 3s TTL：逐 pid 起 PowerShell 实测把 `acquire` 拖到 32s（task-30 §3.5）。
+// 一次拉全表 + 3s TTL：逐 pid 起 PowerShell 实测把 `acquire` 拖到 32s（实测）。
 const PROCESS_TABLE_TTL_MS = 3000;
 let tableCache = { at: 0, table: null };
 let processFacts = null;
@@ -188,7 +188,7 @@ export function commandLineOf(pid) {
 /**
  * 进程全表（`Map<pid, {parentPid, commandLine}>`；非 Windows 或探测失败时为空表）。
  *
- * task-43：`cp-test-run.mjs` 需要「有没有别家 mvn 正在写同一棵 target」这一判断，复用本模块
+ * `cp-test-run.mjs` 需要「有没有别家 mvn 正在写同一棵 target」这一判断，复用本模块
  * 已带 3s TTL 缓存的批量探测（逐 pid 起 PowerShell 实测把 acquire 拖到 32s，见上）。调用方必须
  * 把**空表**读成「无法判定」而不是「没有别的 mvn」——不要在这里偷偷造一条 mvn 记录。
  */

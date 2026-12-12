@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * task-1236 · three-source authorization snapshot consistency gate (card B: 强制同批).
+ * three-source authorization snapshot consistency gate (card B: 强制同批).
  *
  * WHAT IT ENFORCES
  *   Every Java unit under the scan root that mutates `source='assigned'` grant rows
@@ -39,7 +39,7 @@ const SYNC_DEF = /\bvoid\s+syncBaselineBindingSnapshots\s*\(/;
 const SESSION_SNAPSHOT_WRITE = /setAgentPermissionsSnapshot\s*\(/;
 
 function parseArgs(argv) {
-    // 复用 devkit 的声明式参数解析（task-1285 adoption 契约），不再手写 process.argv 循环。
+    // 复用 devkit 的声明式参数解析（adoption 契约），不再手写 process.argv 循环。
     const { values, positionals } = parse(argv, {
         strings: ["root"],
         booleans: ["json", "help"],

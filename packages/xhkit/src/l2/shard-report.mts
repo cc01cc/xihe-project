@@ -98,7 +98,7 @@ const shards = ['a', 'b'].map((shard) => {
 
 const { computeExpectedTestClasses } = await import('./lib/test-class-set.mts');
 const expectedRaw = computeExpectedTestClasses({ repoRoot: ROOT });
-// BL-572 的第二层缺陷（本门改完才暴露）：helper 的契约字段是 `expected`，而这里读的是
+// 第二层缺陷（本门改完才暴露）：helper 的契约字段是 `expected`，而这里读的是
 // `classes` / `classNames` —— 两个都不存在 ⇒ **分母恒为 0**，覆盖判据从构造上就是空转。
 // 三条字段都认，但一条都读不到就**说出来并以 exit 2 收场**，不再静默退化成空数组。
 const EXPECTED_FIELDS = ['expected', 'classes', 'classNames'];
@@ -121,7 +121,7 @@ const coverage = {
   unexpected: [...ranSet].filter((name) => !expectedSet.has(name)).sort(),
   duplicates,
 };
-// BL-572 / D-816：判据硬门。此前是
+// 判据硬门。此前是
 //   `coverage.ok = missing==0 && unexpected==0 && duplicates==0`
 // —— `expected==0`（报告目录不存在、源码根指错）时**恒为 true**，于是空输入印 `coverage ok=true`
 // 且整个脚本没有一处 exit ⇒ 永远 exit 0。这是「声称结论却不阻断」的假绿门形态。

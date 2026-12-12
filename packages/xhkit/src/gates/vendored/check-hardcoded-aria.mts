@@ -3,7 +3,7 @@
 // origin: one@40a204c25^ (2026-11-27)；唯一实现，直接修改，不再同步
 // 分叉：仅少 shebang，正文与上游一致
 /**
- * check-hardcoded-aria.mjs — literal aria-label gate (task-759).
+ * check-hardcoded-aria.mjs — literal aria-label gate.
  *
  * Scans `A03-xihe/packages/ui/src/**\/*.vue` for a literal (non-bound) aria-label
  * whose value is not an expression. Rule (same as the card's rg probe):
@@ -107,7 +107,7 @@ function main(argv) {
 
     const uiRoot = path.resolve(root, "..");
     const files = walkVueFiles(root);
-    // 空集守卫（task-1109）：`0 file(s) scanned` 与「全绿」在读数上同形，
+    // 空集守卫：`0 file(s) scanned` 与「全绿」在读数上同形，
     // 与 `check-i18n-hardcoded.mjs` 的 `E_NOTHING_SCANNED` 同码同判据。
     if (files.length === 0) {
         console.error(

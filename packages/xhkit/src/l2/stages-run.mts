@@ -38,7 +38,7 @@ import {
     stageCommandSummary,
 } from "./stages.mts";
 
-const TASK = "task-1209";
+const TASK = "l2-host";
 const DEFAULT_RUN_DIR = "G:/zeotmp/l2-runs";
 const CHEAP_STAGE_TIMEOUT_MS = 20 * 60 * 1000;
 const DEFAULT_HOST_STAGE_TIMEOUT_MINUTES = 120;

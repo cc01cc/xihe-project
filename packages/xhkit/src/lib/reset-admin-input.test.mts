@@ -1,4 +1,4 @@
-// BL-523 / task-19：ResetAdmin 的输入优先级与「只改密码」契约。
+// ResetAdmin 的输入优先级与「只改密码」契约。
 //
 // 两层验证：
 //   ①  Java 侧（需要 JDK + spring-security-crypto jar）：用 `--dry-run` 真跑三种输入通道，
@@ -56,7 +56,7 @@ function dryRun({ env = {}, input, args = [] } = {}) {
     return { status: result.status, stdout: result.stdout ?? "", stderr: result.stderr ?? "", error: result.error };
 }
 
-describe("ResetAdmin 输入优先级（stdin > env > --password，BL-523）", { skip: SKIP_REASON }, () => {
+describe("ResetAdmin 输入优先级（stdin > env > --password）", { skip: SKIP_REASON }, () => {
     test("只有 env ⇒ source=env，且输出不含密码值", () => {
         const r = dryRun({ env: { [PASSWORD_ENV]: SECRET } });
         assert.equal(r.status, 0, r.stderr);
@@ -84,13 +84,13 @@ describe("ResetAdmin 输入优先级（stdin > env > --password，BL-523）", { 
         const r = dryRun({});
         assert.equal(r.status, 0, r.stderr);
         assert.match(r.stdout, /password-source = not-provided/);
-        // PLAN-0770：dry-run 若报 generated，会被读成"这次要随机生成一个新密码"，
+        // dry-run 若报 generated，会被读成"这次要随机生成一个新密码"，
         // 而经 wrapper 调用时真实来源是单源链（B′）—— 实测已误导过一次。
         assert.ok(!/password-source = generated/.test(r.stdout), "dry-run 不得把'没传值'报成'将随机生成'");
     });
 });
 
-describe("ResetAdmin 只改密码（BL-523 静态契约，无运行时依赖）", () => {
+describe("ResetAdmin 只改密码（静态契约，无运行时依赖）", () => {
     const source = readFileSync(SOURCE, "utf8");
 
     test("INSERT 分支已删除：不再写 users.role（V89 已删该列）", () => {
@@ -115,18 +115,18 @@ describe("ResetAdmin 只改密码（BL-523 静态契约，无运行时依赖）"
     });
 });
 
-describe("reset-admin.ps1 包装层（BL-523：-Password 不再进 argv）", () => {
+describe("reset-admin.ps1 包装层（-Password 不再进 argv）", () => {
     const wrapper = readFileSync(join(REPO_ROOT, "packages", "xhkit", "src", "reset-admin.ps1"), "utf8");
 
-    test("java 参数里没有 --password；wrapper 的 -Password 入口整条删除（D-1753 ③）", () => {
+    test("java 参数里没有 --password；wrapper 的 -Password 入口整条删除", () => {
         assert.ok(!wrapper.includes('"--password"'), "no --password may reach java argv any more");
-        // D-1753 ③（task-62）：不是「接受后悄悄转 env」，而是**参数绑定就拒绝** —— 只要
+        // 不是「接受后悄悄转 env」，而是**参数绑定就拒绝** —— 只要
         // param 块还声明 -Password，明文就仍然会进 shell 历史，转 env 也救不回来。
         assert.ok(!/\[string\]\$Password/.test(wrapper), "param 块不得再声明 -Password");
         assert.ok(!/\$Password\b/.test(wrapper), "脚本体内不得再引用 $Password");
         // 单一注入点不变：解析出来的值仍然只在末尾一处进 env。
         assert.match(wrapper, /\$env:XIHE_RESET_ADMIN_PASSWORD = \$resolvedPassword/);
-        assert.match(wrapper, /D-1753/);
+        assert.match(wrapper, /参数绑定即报错/);
         // 拒绝靠的是 CmdletBinding：简单脚本会把未知命名参数静默塞进 $args（实测 exit 0），
         // 删掉这一行 = 把「显式拒绝」换回「静默忽略」，所以它必须被钉住。
         assert.match(wrapper, /\[CmdletBinding\(\)\]/);
@@ -137,9 +137,9 @@ describe("reset-admin.ps1 包装层（BL-523：-Password 不再进 argv）", () 
         assert.match(wrapper, /\$javaArgs \+= "--dry-run"/);
     });
 
-    // D-952 F1（2026-11-12，task-85）：java 侧早已改成 `password-source = not-provided`，
+    // （2026-11-12）：java 侧早已改成 `password-source = not-provided`，
     // wrapper 的括号文案却还写「上面 java 的 generated 只表示未传值」——**指着一个并不存在的词**，
-    // 照它去读输出会找不到（PLAN-0770 §4.6.4「读命令自报错源」那个坑的指代版）。
+    // 照它去读输出会找不到（「读命令自报错源」那个坑的指代版）。
     // 静态文本断言是唯一能钉住"两处用同一个词"的方式：谁单边改词，这条就红。
     test("dry-run 文案与 java 侧同词：wrapper 不出现 generated，且指向 not-provided", () => {
         assert.ok(!/\bgenerated\b/u.test(wrapper), "wrapper 不得再提 java 侧已不存在的 generated（要指就指 not-provided）");
@@ -150,7 +150,7 @@ describe("reset-admin.ps1 包装层（BL-523：-Password 不再进 argv）", () 
     });
 });
 
-// D-1753 ③（task-62）：静态断言只能证明「源码里没有」，这条证明**真进程**会拒绝 ——
+// 静态断言只能证明「源码里没有」，这条证明**真进程**会拒绝 ——
 // 参数绑定失败必须发生在任何副作用之前（不导出 maven classpath、不调 java、不回显值）。
 const HAS_PWSH = spawnSync("pwsh", ["-NoProfile", "-Command", "exit 0"], { encoding: "utf8" }).status === 0;
 

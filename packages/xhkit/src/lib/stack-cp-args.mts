@@ -1,5 +1,5 @@
 /**
- * G12（task-154）反证专用逃生门：把 `stack-run.mjs cp --no-rebuild` 透传给 cp 子进程。
+ * G12 反证专用逃生门：把 `stack-run.mjs cp --no-rebuild` 透传给 cp 子进程。
  *
  * 为什么需要它（写进证据的那句）：`stack-run.mjs cp` 在 build-info 缺失时**会自动重建并重写戳**
  * （`packages/xhkit/src/stack-run.mts`，60–120 s）。所以「把 build-info 改名 ⇒ 端点 null + status unknown」

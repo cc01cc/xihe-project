@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * XH host 服务启动器（PLAN-0533 方案 A）。
+ * XH host 服务启动器（方案 A）。
  *
  * 职责：读 XIHE_STACK_ID（或 --stack N）→ 调 workspace SSOT 的 deriveStack()
  * → 只补缺省 env（不覆盖已存在的 env）→ 以派生后的环境启动原命令。
@@ -11,7 +11,7 @@
  *   node packages/xhkit/src/stack-run.mts slots-json            全部已登记栈槽位（给 preflight）
  *
  * 契约：本文件不定义端口，全部来自仓库内 `packages/xhkit/src/lib/stack-ports.mts` 的
- * deriveStack()（PLAN-0612：端口事实源归 A03，不再向上查找 one 工作区）。
+ * deriveStack()（端口事实源归本包，不再向上查找工作区）。
  */
 import { spawn, spawnSync } from "node:child_process";
 import { fstatSync } from "node:fs";
@@ -44,8 +44,8 @@ import { CARGO_TARGET_ROOT_ENV, cargoTargetForStack } from "./lib/stack-cargo-ta
 import { ensureEnvFromUser } from "./lib/user-env.mts";
 import { mkdirSync, statSync, writeFileSync } from "node:fs";
 import { formatUiBuild, readUiBuild, uiStampPath } from "./lib/ui-build-info.mts";
-// task-283：单目标路径的构建戳注入。与 dev-stack.mjs:406 共用 build-commit-env.mjs 的
-// **同一个**实现（D-896「能派生就不复制」）——这里只决定「什么时候调」，不重写解析逻辑。
+// 单目标路径的构建戳注入。与 dev-stack.mts 共用 build-commit-env.mts 的
+// **同一个**实现（「能派生就不复制」）——这里只决定「什么时候调」，不重写解析逻辑。
 import {
   BUILD_COMMIT_ENV,
   buildCommitEnv,
@@ -54,7 +54,7 @@ import {
   describeBuildCommit,
 } from "./lib/build-commit-env.mts";
 import { recordedServiceAlive, sweepOrphanProcesses } from "./lib/stack-orphan.mts";
-// PLAN-0770 INV-3：dev 管理员凭据的来源可观测（只读、非密）。与 dev-stack 共用同一条解析链。
+// dev 管理员凭据的来源可观测（只读、非密）。与 dev-stack 共用同一条解析链。
 import { describeDevAdminSource } from "./lib/dev-admin-password.mts";
 import {
   DEFAULT_STACK_ID,
@@ -69,8 +69,8 @@ import { resolveStackInstanceId } from "./lib/stack-instance-id.mts";
 
 const projectRoot = resolve(process.cwd());
 const xhkitSrc = join(projectRoot, "packages", "xhkit", "src");
-// task-234 B：直启路径（不经 mise）时 process env 缺 `XH_CARGO_TARGET_ROOT` ⇒ 兜底读 User 级 env，
-// 否则下游 cargoTargetForStack 会回落 `<one>/.tmp/cargo-target`（fail-open：读不到保持原行为）。
+// 直启路径（不经 mise）时 process env 缺 `XH_CARGO_TARGET_ROOT` ⇒ 兜底读 User 级 env，
+// 否则下游 cargoTargetForStack 会回落 `<workspace>/.tmp/cargo-target`（fail-open：读不到保持原行为）。
 ensureEnvFromUser(CARGO_TARGET_ROOT_ENV);
 
 function readStackArg(args) {
@@ -87,7 +87,7 @@ function resolveStack(args) {
 }
 
 /**
- * task-853：`XIHE_PG_DATABASE` 一旦生效，就必须压过 OS env 里可能残留的
+ * `XIHE_PG_DATABASE` 一旦生效，就必须压过 OS env 里可能残留的
  * `XIHE_CP_DATASOURCE_URL` / `XIHE_PG_DSN` / `POSTGRES_DB`（`stackEnvDefaults` 只补缺省，
  * 不覆盖已有值）。覆盖的是同一个栈连哪个库，端口与 compose 项目不动。
  */
@@ -128,7 +128,7 @@ function launch({ command, args, cwd, env, guard }) {
   // E2E, CI) otherwise pops a new terminal window for every service. Interactive
   // dev can opt back in with XIHE_DEV_SHOW_CONSOLE=1.
   const hideWindow = process.env.XIHE_DEV_SHOW_CONSOLE !== "1";
-  // task-11 C: a guard needs to read the child's output, so it tees both streams back to ours.
+  // A guard needs to read the child's output, so it tees both streams back to ours.
   // Without a guard this stays exactly "inherit" (byte-for-byte the old behaviour).
   const stdio = guard ? ["inherit", "pipe", "pipe"] : "inherit";
   const child = isWindows && !direct
@@ -145,7 +145,7 @@ function launch({ command, args, cwd, env, guard }) {
     process.exit(1);
   });
 
-  // task-11 C: fail as soon as the log proves the application refused to start, instead of letting
+  // Fail as soon as the log proves the application refused to start, instead of letting
   // the caller (dev-stack) poll a port for the full readiness budget. `exit code` alone is not
   // enough on the dev runway — that is the whole point of this probe.
   let failFast = false;
@@ -215,7 +215,7 @@ function describeTarget(target, derived, hostRoot) {
   );
 }
 
-// task-11 C（D-949 第 24 条）：dev 形态的「进程已退出即提前失败」探针。
+// dev 形态的「进程已退出即提前失败」探针。
 //
 // A 让正常失败回到退出码（见 targets.cp 的 -Dspring.devtools.restart.enabled=false）；但
 // **只看退出码不足以兜住 devtools**：只要 restart 又被打开（或 devtools 行为再变），`mvn
@@ -240,7 +240,7 @@ const targets = {
   pg: () => ({ command: "docker", args: ["compose", "up", "-d", "--wait", "postgres"], cwd: projectRoot }),
   cp: (effectiveEnv) => ({
     command: "mvn",
-    // dev 形态必须让 ApplicationRunner 的失败可见（task-11 / D-949 第 24 条）：
+    // dev 形态必须让 ApplicationRunner 的失败可见：
     // spring-boot-devtools 的 RestartLauncher 把 forked `main` 抛出的 Throwable 存进 error 字段后
     // return（不重抛、不 System.exit），Restarter.restart() 只 return launcher.getError() ⇒ 应用打出
     // 「Application run failed」之后 `mvn spring-boot:run` 仍然 exit 0 / BUILD SUCCESS。于是
@@ -255,7 +255,7 @@ const targets = {
     //
     // -Dxihe.target.dir：把 CP 的构建输出（target/）放到快卷上。
     // 背景：H: 是 ReFS，每文件写 56-170ms，CP 冷编译在 H: 上要 ~8 分钟；C: 上 ~15s。
-    // BL-253 L3：值来自本脚本的派生（每栈每 commit 一个目录），显式 env 仍最优先。
+    // 值来自本脚本的派生（每栈每 commit 一个目录），显式 env 仍最优先。
     args: [
       "spring-boot:run",
       ...(effectiveEnv.XIHE_CP_TARGET_DIR
@@ -267,7 +267,7 @@ const targets = {
   }),
   agent: () => ({ command: "uv", args: ["run", "python", "-m", "xihe_agent.main"], cwd: join(projectRoot, "packages", "agent") }),
   runtime: () => ({ command: "cargo", args: ["run", "--bin", "xihe-runtime"], cwd: join(projectRoot, "packages", "runtime") }),
-  // task-1119：默认 argv 与 HEAD 逐字节相同（`--mode dev` 是 Vite 自己的 env 档，必须保留）；
+  // 默认 argv 与 HEAD 逐字节相同（`--mode dev` 是 Vite 自己的 env 档，必须保留）；
   // frozen 只**追加**一个 `--ui-mode frozen`。两个名字分开是刻意的：`--mode` 决定读哪份
   // `.env.*`（走查要看 dev 档），`--ui-mode` 只决定「dev server 还是 preview 静态服务」。
   ui: (effectiveEnv) => {
@@ -291,14 +291,14 @@ if (!target || target === "--help" || target === "-h") {
   console.log("       stack-run.mjs slots-json");
   console.log("       stack-run.mjs ui-argv   [--stack N] [--ui=dev|frozen]   print the ui argv (no process)");
   console.log("       stack-run.mjs ui-status [--stack N] [--ui=dev|frozen]   dist-vs-HEAD verdict (exit 1 unless fresh)");
-  console.log("       ui frozen (task-1119): --ui=frozen (or XIHE_UI_MODE=frozen) builds dist from HEAD,");
+  console.log("       ui frozen: --ui=frozen (or XIHE_UI_MODE=frozen) builds dist from HEAD,");
   console.log("       stamps <stack>/ui-build.json, then serves it with `vite preview` (no watcher, no HMR).");
   console.log("       Default stays the Vite dev server — argv is byte-identical when the switch is absent.");
   console.log("       --set accepts only XIHE_CP_PORT / XIHE_AGENT_PORT / XIHE_RUNTIME_PORT (1..65535),");
   console.log("       injected into the subprocess env of the target that consumes the key.");
-  console.log("       cp gate (PLAN-0662): compares classes/META-INF/build-info.properties `commit` with");
+  console.log("       cp gate: compares classes/META-INF/build-info.properties `commit` with");
   console.log("       git HEAD; stale/missing ⇒ rebuild from HEAD. --no-rebuild keeps the old classes (WARN).");
-  console.log("       cp dev runway (task-11): devtools restart is disabled by appending");
+  console.log("       cp dev runway: devtools restart is disabled by appending");
   console.log("       -Dspring.devtools.restart.enabled=false to JAVA_TOOL_OPTIONS (a real JVM property;");
   console.log("       mvn's own -D does NOT reach the forked app JVM — measured 2026-11-11).");
   console.log("       so an ApplicationRunner failure reaches the exit code; the log is also scanned for");
@@ -321,7 +321,7 @@ try {
   process.exit(2);
 }
 
-// T3.1a A0: every entry that can spawn a service first materialises this
+// A0: every entry that can spawn a service first materialises this
 // stack's secrets file. Read-only subcommands (ui-argv/ui-status/slots-json)
 // stay side-effect free; `env-json` reports metadata only, never values.
 const STACK_SECRET_TARGETS = new Set(["env-json", "cp", "agent", "runtime", "pg"]);
@@ -339,7 +339,7 @@ if (STACK_SECRET_TARGETS.has(target)) {
   }
 }
 
-// PLAN-0574 M4: `--set KEY=VALUE` bootstrap overrides. The base env (OS env +
+// `--set KEY=VALUE` bootstrap overrides. The base env (OS env +
 // derived stack defaults) is assembled first so the parser can tell launcher
 // derived connection URLs (re-pointed to the new port) from user-provided ones
 // (kept, with a warning). Every check runs before anything is launched; an
@@ -351,7 +351,7 @@ applyDatabaseOverrideEnv(baseEnv, derived);
 if (derived.databaseSource === "env") {
   console.error(`[stack] database override ${PG_DATABASE_ENV}=${derived.database} (stack ${derived.stackId})`);
 }
-// task-172 (D-1532 ④): the dev lanes keep the "an empty database already has an admin"
+// The dev lanes keep the "an empty database already has an admin"
 // convention. packages/xhkit/src/dev-stack.mts (§dev 管理员密码自动注入) injects only
 // XIHE_DEV_ADMIN_PASSWORD and expects DataSeeder to create the row, and reset-admin is
 // UPDATE-only (missing row => exit 3) => without this the first stack start on an empty
@@ -361,9 +361,9 @@ if (derived.databaseSource === "env") {
 // An explicit XIHE_SEED_ADMIN from the operator always wins (that is why this only fills
 // the gap when the key is absent).
 baseEnv.XIHE_SEED_ADMIN = baseEnv.XIHE_SEED_ADMIN ?? "true";
-// PLAN-0656 R1: every non-default stack gets its own cargo target so its
+// Every non-default stack gets its own cargo target so its
 // `cargo run --bin xihe-runtime` never overwrites the binary another stack is
-// executing (BL-221: `os error 5` on the shared target-dir). CARGO_TARGET_DIR
+// executing (`os error 5` on the shared target-dir). CARGO_TARGET_DIR
 // outranks `.cargo/config.toml`; the default stack and any pre-set override keep
 // their current behavior unchanged.
 const cargoTargetDir = cargoTargetForStack({ stackId: derived.stackId, projectRoot, env: baseEnv });
@@ -392,13 +392,13 @@ if (target === "env-json") {
     ...stackEnvDefaults(derived, process.env),
     XIHE_WORKSPACE_HOST_ROOT: hostRootResolved,
     ...(cargoTargetDir ? { CARGO_TARGET_DIR: cargoTargetDir } : {}),
-    // task-172: same dev-lane seed default as baseEnv below, so the consumers of env-json
+    // Same dev-lane seed default as baseEnv below, so the consumers of env-json
     // (reset-admin.ps1, ops scripts) read the same picture the spawned CP will get.
     XIHE_SEED_ADMIN: process.env.XIHE_SEED_ADMIN === undefined ? "true" : process.env.XIHE_SEED_ADMIN,
     XIHE_INSTANCE_ID: stackInstanceId,
   });
   applyDatabaseOverrideEnv(env, derived);
-  // PLAN-0770：附上 dev 管理员凭据的来源元数据（**非密**：身份 / 层级 / 相对路径 / 布尔），
+  // 附上 dev 管理员凭据的来源元数据（**非密**：身份 / 层级 / 相对路径 / 布尔），
   // 让 `env-json` 的消费者（reset-admin.ps1、运维脚本）能一并回答「这套栈的钥匙从哪来」。
   // 只读：不生成、不落盘、不含值/长度/hash。
   const devAdmin = describeDevAdminSource({
@@ -426,7 +426,7 @@ if (target === "slots-json") {
   process.exit(0);
 }
 
-/* ------------------------------------------------ UI frozen build (task-1119) */
+/* ------------------------------------------------ UI frozen build */
 
 // 940-F14（P0）：走查被并行 lane 的 Vite HMR 打成解析错误 ⇒ 栈里从来没有「冻结构建载体」。
 // 本段把「一次 build + vite preview」接成可选的 `frozen` 形态，并把 dist 与 HEAD 绑定。
@@ -628,7 +628,7 @@ if (target === "agent") {
 
 describeTarget(target, derived, hostRootResolved);
 
-// task-1119：frozen 的前置（构建 + 写戳）必须在 `launch()` 之前完成；dev 路径在这里是空操作。
+// frozen 的前置（构建 + 写戳）必须在 `launch()` 之前完成；dev 路径在这里是空操作。
 if (target === "ui") {
   try {
     prepareUiFrozen(env, derived, resolveUiMode({ args: rest, env }));
@@ -638,7 +638,7 @@ if (target === "ui") {
   }
 }
 
-// T3.3: PostgreSQL must belong to this stack's compose project and listen on the
+// PostgreSQL must belong to this stack's compose project and listen on the
 // derived port. A stale container from another project on the same port would
 // otherwise silently serve the wrong database.
 if (target === "pg") {
@@ -730,8 +730,8 @@ function isPortListening(port, timeoutMs = 500) {
   });
 }
 
-// PLAN-0656 R5: `mise run dev` (and any direct `stack-run <service>`) launches
-// services through THIS script, not through dev-stack — the R3 sweep in dev-stack never
+// `mise run dev` (and any direct `stack-run <service>`) launches
+// services through THIS script, not through dev-stack — the orphan sweep in dev-stack never
 // ran on this path, and a leftover runtime from a crashed stop blocked the port (0648
 // lane, second incident). Guard every service launch the same way: if our port is busy,
 // a healthy dev-stack-managed service is reported and left alone; anything else that
@@ -763,14 +763,14 @@ if (GUARDED_TARGETS.includes(target) && process.platform === "win32") {
   }
 }
 
-// PLAN-0662 L2: **the** dev-stack build freshness gate, and the only one.
+// **the** dev-stack build freshness gate, and the only one.
 //
 // `mise run dev` and the detached `dev:stack` supervisor all
 // end up here (`dev-stack.mjs` spawns `stack-run.mjs cp`), so the decision lives in exactly one
 // place. Before Maven boots the service we compare the stamp the previous build left in
 // `classes/META-INF/build-info.properties` with `git rev-parse HEAD`:
 //
-//   fresh   → boot as-is (hot restart stays fast; BL-240 came from *pretending* an old tree was
+//   fresh   → boot as-is (hot restart stays fast; the failure mode came from *pretending* an old tree was
 //             current, not from restarting)
 //   stale   → default **rebuild** from HEAD, so "restart" always means "latest"
 //   missing → same as stale: a tree nobody stamped cannot be proven current
@@ -778,7 +778,7 @@ if (GUARDED_TARGETS.includes(target) && process.platform === "win32") {
 //
 // `--no-rebuild` downgrades stale/missing to a WARN and continues — the escape hatch for
 // "I know the tree is old and I need this stack up now", which must stay visible in the log.
-// task-283：本目标的「本次构建 commit」注入态。cp 分支里在**重建之后**赋值（那时 verdict
+// 本目标的「本次构建 commit」注入态。cp 分支里在**重建之后**赋值（那时 verdict
 // 才是权威的，见下方 gate 注释）；非 cp 目标在 launch 前用 .current/构建目录解析。
 let cpBuildCommitState = null;
 
@@ -786,7 +786,7 @@ if (target === "cp") {
   const cpDir = join(projectRoot, "packages", "control-plane"),
     head = gitHead({ cwd: projectRoot }),
     noRebuild = rest.includes("--no-rebuild");
-  // task-11 A（D-949 第 24 条）：dev 跑道关掉 devtools restart，让 ApplicationRunner 的失败回到退出码。
+  // dev 跑道关掉 devtools restart，让 ApplicationRunner 的失败回到退出码。
   //
   // 为什么是 JAVA_TOOL_OPTIONS —— 四种形态逐一实测（2026-11-11 20:45–20:50；判据 = 日志线程名
   // `[restartedMain]` vs `[main]` + `mvn` 退出码）：
@@ -806,7 +806,7 @@ if (target === "cp") {
   if (!toolOptions.includes(restartOff)) {
     env.JAVA_TOOL_OPTIONS = toolOptions ? `${toolOptions} ${restartOff}` : restartOff;
   }
-  // BL-253 L3: derive this stack's own build dir **before** Maven runs, so two stacks never
+  // Derive this stack's own build dir **before** Maven runs, so two stacks never
   // compile into one directory again. Priority: explicit XIHE_CP_TARGET_DIR (rollback channel,
   // untouched) → `<root>/<stackId>/<sha12>[-dirty]`. Setting it on the effective env here is what
   // also fixes the old `dev-stack` gap: detached stacks spawn this script, so they get the same
@@ -822,7 +822,7 @@ if (target === "cp") {
   }
   const targetDir = cpTargetDir({ projectRoot, env });
   console.error(
-    `[stack] cp build dir (BL-253 L3): ${targetDir} source=${layout.source}`
+    `[stack] cp build dir: ${targetDir} source=${layout.source}`
     + ` stack=${derived.stackId} commit=${shortSha(head.commit) || "(unknown)"} dirty=${head.dirty}`,
   );
   if (layout.source === "unresolved") {
@@ -832,7 +832,7 @@ if (target === "cp") {
   }
   let verdict = evaluateCpFreshness({ targetDir, headCommit: head.commit });
   console.error(`[stack] cp build-info: ${describeBuildVerdict(verdict, head)}`);
-  // BL-325: `dirty` joins stale/missing in the rebuild set — a build stamped from the right commit
+  // `dirty` joins stale/missing in the rebuild set — a build stamped from the right commit
   // but a dirty tree is not what HEAD says. Consumers must branch on `!== "fresh"` here.
   if (verdict.status === "stale" || verdict.status === "missing" || verdict.status === "dirty") {
     const notFromHead =
@@ -880,13 +880,13 @@ if (target === "cp") {
   } else if (verdict.status === "unverified") {
     console.error(`[stack] WARNING: cp freshness unverified (${verdict.reason}); booting as-is`);
   }
-  // PLAN-0662 L1: one line in the stack log naming the build about to serve traffic.
+  // One line in the stack log naming the build about to serve traffic.
   console.error(
     `[stack] cp.build commit=${shortSha(verdict.fileCommit) || "(none)"}`
     + ` built=${verdict.builtAt || "(none)"}`
     + ` dirty=${verdict.dirty === null ? "?" : verdict.dirty}`,
   );
-  // BL-253 L3: record which dir this start uses. This is a **launcher-written fact about the last
+  // Record which dir this start uses. This is a **launcher-written fact about the last
   // start** (status + external-E2E assertion read it) — not an introspection of the running JVM.
   try {
     writePointer({
@@ -905,10 +905,10 @@ if (target === "cp") {
   } catch (error) {
     console.error(`[stack] WARNING: could not write the cp build pointer: ${error.message}`);
   }
-  // task-283 **A 案**：注入点必须在**重建之后**。
+  // **A 案**：注入点必须在**重建之后**。
   // 判据来源是上面 gate 的最终 `verdict`（重建后会重新 evaluate），所以此刻「将要运行的 classes」
-  // 已经确定 ⇒ 从 `targetDir` 的戳读 commit 才是真话。task-61 的教训正是反例：在 mvn **之前**读
-  // 指针里的 sha，结果跑的是 `850a011cb…` 却注入 `be2cd4e9…`。
+  // 已经确定 ⇒ 从 `targetDir` 的戳读 commit 才是真话。反例教训：在 mvn **之前**读
+  // 指针里的 sha，结果跑的是新构建却注入旧 sha。
   cpBuildCommitState = buildCommitForBoot({
     cpBuild: { verdict: verdict.status, targetDir, file: verdict.file ?? null },
   });
@@ -917,16 +917,15 @@ if (target === "cp") {
 const currentCommitEnv =
   typeof env[BUILD_COMMIT_ENV] === "string" ? env[BUILD_COMMIT_ENV].trim() : "";
 
-// task-283 **归属规则（谁说了算）** —— 这一条是「修根不许重开 task-61」的关键，不是可选优化。
+// **归属规则（谁说了算）** —— 这一条是「修根不许重开旧伤」的关键，不是可选优化。
 //
 // cp 目标：**本进程的构建门说了算**，覆盖已有的值。
 //   为什么不能「调用方给了就照用」：整栈路径（`dev-stack.mjs`）在 start 前就把它对
 //   `cpBuildFor()` 的**预测**塞进 childEnv，再 spawn `stack-run cp`。那个预测是**重建之前**的读数。
 //   若两步之间 HEAD 前进 / 树变脏，本进程会真的执行 `clean compile`，但「不覆盖已有值」会让它保留
-//   那个**旧的预测** ⇒ 跑的是新构建、报的是旧 sha ⇒ 正是 task-61 那起事故
-//   （进程跑 `850a011cb…` 却注入 `be2cd4e9…`）的形状，只是换了个入口。
+//   那个**旧的预测** ⇒ 跑的是新构建、报的是旧 sha ⇒ 正是那起事故的形状，只是换了个入口。
 //   代价与取舍：`stack-run cp` 是**开发跑道**的构建门，部署面的 env-first 覆盖走 `pkg/launcher.mjs`
-//   （PLAN-0534 的兼容位在那里，本文件不碰）。所以这里让构建门赢，不削弱部署契约。
+//   （env-first 的兼容位在那里，本文件不碰）。所以这里让构建门赢，不削弱部署契约。
 //   守的是「宁可没有值，不可报错值」：verdict 非 fresh ⇒ 仍是空串，绝不凑一个 sha。
 //
 // 非 cp 目标（agent/runtime/ui）：**只补缺省**（与 `stackEnvDefaults` 同一口径）。它们没有自己的
@@ -958,9 +957,9 @@ if (cpBuildCommitState !== null) {
   );
 }
 
-// task-64 (D-1715): a service started from a **captured** pipe dies with its caller.
+// A service started from a **captured** pipe dies with its caller.
 //
-// This script is a first-class entry — the `dev:start:*` mise tasks and PLAN-0656 R5's
+// This script is a first-class entry — the `dev:start:*` mise tasks and
 // "any direct `stack-run <service>`" both run it — and by design it never opens a log file:
 // the destination is the CALLER's stdout/stderr (see `launch()`: `stdio: "inherit"` unless a
 // guard demands pipes). `dev-stack.mjs` is therefore what owns the log files: it redirects our
@@ -1004,7 +1003,7 @@ if (SERVING_TARGETS.includes(target) && outputIsCaptured()) {
       "          mise run dev:stack",
       "        Foreground debugging in a terminal is fine — a TTY is not captured.",
       "        After-the-fact check: node packages/xhkit/src/dev-stack.mts status --all --json",
-      "        (task-64 / D-1715; see AGENTS.md \"长驻服务只能走 dev-stack\")",
+      "        (see AGENTS.md \"长驻服务只能走 dev-stack\")",
     ].join("\n"),
   );
 }

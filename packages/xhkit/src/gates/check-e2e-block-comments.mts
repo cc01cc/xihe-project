@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// task-66: E2E 块注释提前闭合门（事故来源 task-62）。
+// E2E 块注释提前闭合门。
 //
 // 症状：块注释正文里出现「星号紧跟斜杠」这一对相邻字符 ⇒ 注释被**提前闭合**，后半段变成代码。
 // 最常见后果是反引号开了一个永不结束的模板串 ⇒ SyntaxError: Unterminated string constant

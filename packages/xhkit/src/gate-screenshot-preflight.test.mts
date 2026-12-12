@@ -1,5 +1,5 @@
 /**
- * gate-screenshot-preflight（拍图前置门，task-2 / 原 task-97）的用例。
+ * gate-screenshot-preflight（拍图前置门）的用例。
  *
  * <p><b>为什么用例里必须有一条「变异腿」和一条「pass 腿」</b>：本门的全部意义是
  * 「未检查不许当 pass」。只证明它敢报错是不够的 —— 一个永远报错的门也能通过那种用例。
@@ -119,7 +119,7 @@ test("pass 腿：behind>0 但 CP 子树与 HEAD 一致 + 4 服务 200 ⇒ pass�
     assert.equal(receipt.numbers.head, PREV_CP_SAME);
     assert.equal(receipt.numbers.servicesReady, "4/4");
     assert.equal(typeof receipt.numbers.dirtyCount, "number");
-    // T-2327 树态稳健化：不再假设「所审页面此刻恰好在脏树里」（旧断言 :113 是环境态红的根源，
+    // 树态稳健化：不再假设「所审页面此刻恰好在脏树里」（旧断言 :113 是环境态红的根源，
     // 8673077e0 因此把本文件登记 EXCLUDED）。改为与**现场脏树对账**的恒真不变量：
     // 脏树里有该页 ⇒ 必须记进交集；没有 ⇒ 交集必须为 0。两种树态下都成立，且仍能抓「漏记交集」。
     // 命中口径必须与门的 overlapOf 完全一致（等值/后缀/子串三写法，宁可多报）——
@@ -134,12 +134,12 @@ test("pass 腿：behind>0 但 CP 子树与 HEAD 一致 + 4 服务 200 ⇒ pass�
     } else {
         assert.equal(receipt.numbers.dirtyOverlapCount, 0, "所审页面不在脏树里却记了交集");
     }
-    // T-2327②：夹具腿豁免 head 比对，但必须显式留痕 headVerified:false（豁免≠验过）
+    // ②：夹具腿豁免 head 比对，但必须显式留痕 headVerified:false（豁免≠验过）
     assert.equal(receipt.numbers.liveStatus, false);
     assert.equal(receipt.numbers.headVerified, false, "夹具腿必须写 headVerified:false");
-    assert.ok(validateReceipt(receipt).ok, "receipt 必须过 task-93 的 validateReceipt");
+    assert.ok(validateReceipt(receipt).ok, "receipt 必须过 validateReceipt");
 
-    // 同一份 stdout 喂给 task-93 的门表解析器：reader 不会判它假绿
+    // 同一份 stdout 喂给门表的 receipt 解析器：reader 不会判它假绿
     const parsed = GATES["screenshot-preflight"].parse(stdout);
     assert.equal(parsed.parsed, true);
     assert.ok(parsed.executed.checks > 0, "executed.checks 必须正数，否则 reader 判假绿");
@@ -249,9 +249,9 @@ test("schema：所有腿的 receipt 都过 validateReceipt 且不触发假绿", 
     }
 });
 
-/* ───────────────── ⑥ T-2327①：cpBuild.verdict=dirty ⇒ E_CP_DIRTY（BL-325 口径） ───────────────── */
+/* ───────────────── ⑥ ①：cpBuild.verdict=dirty ⇒ E_CP_DIRTY（按非 fresh 口径） ───────────────── */
 
-test("T-2327 变异腿：cpBuild.verdict=dirty（commit==HEAD、treeVerdict=equal）⇒ error E_CP_DIRTY，绝不按 stale", () => {
+test("变异腿：cpBuild.verdict=dirty（commit==HEAD、treeVerdict=equal）⇒ error E_CP_DIRTY，绝不按 stale", () => {
     // dirty 的典型形态：running==head ⇒ 现算 treeVerdict=equal（same-commit 短路）。
     // 旧门只看 treeVerdict ⇒ 这种「构建时树脏」的 CP 会漏成 pass —— 本腿钉住它必须红。
     const fx = writeFixture("cp-dirty", [
@@ -263,12 +263,12 @@ test("T-2327 变异腿：cpBuild.verdict=dirty（commit==HEAD、treeVerdict=equa
     assert.equal(receipt.code, CODES.E_CP_DIRTY, "dirty 必须报专属码，不许混进 E_CP_NOT_AT_HEAD（stale 语义）");
     assert.equal(receipt.numbers.treeVerdict, "equal", "子树维度读数照记（两维不可互推）");
     assert.equal(receipt.numbers.cpBuildVerdict, "dirty", "源词表原样记录");
-    assert.match(receipt.reason, /BL-325/);
+    assert.match(receipt.reason, /按非 fresh 处理/);
     assert.match(receipt.reason, /非 fresh/);
     assert.ok(validateReceipt(receipt).ok, "E_CP_DIRTY 必须在码表内（reader 不得报 E_SCHEMA）");
 });
 
-test("T-2327 正例腿：verdict=fresh + commit==HEAD + 4 服务 200 ⇒ pass（dirty 检查不误伤 fresh）", () => {
+test("正例腿：verdict=fresh + commit==HEAD + 4 服务 200 ⇒ pass（dirty 检查不误伤 fresh）", () => {
     const fx = writeFixture("cp-fresh", [stackRow()]); // 默认夹具即 fresh：running==head==PREV_CP_SAME
     const { exitCode, receipt } = runGate(["--pages", "WorkspaceView.vue", "--stack-status", fx]);
     assert.equal(exitCode, 0, "fresh 正例必须 exit 0（收到 " + exitCode + "）");
@@ -279,9 +279,9 @@ test("T-2327 正例腿：verdict=fresh + commit==HEAD + 4 服务 200 ⇒ pass（
     assert.ok(validateReceipt(receipt).ok);
 });
 
-/* ───────────────── ⑦ T-2327②：numbers.head == git rev-parse HEAD（仅 liveStatus=true 判） ───────────────── */
+/* ───────────────── ⑦ ②：numbers.head == git rev-parse HEAD（仅 liveStatus=true 判） ───────────────── */
 
-test("T-2327 变异腿：liveStatus=true 且 numbers.head != 现场 HEAD ⇒ error E_HEAD_MISMATCH", async () => {
+test("变异腿：liveStatus=true 且 numbers.head != 现场 HEAD ⇒ error E_HEAD_MISMATCH", async () => {
     const fx = writeFixture("head-drift", [stackRow()]); // headCommit=PREV_CP_SAME ≠ 现场 HEAD
     const { receipt } = await evaluate(evalOpts(fx, { liveStatus: true }));
     assert.equal(receipt.verdict, "error");
@@ -294,7 +294,7 @@ test("T-2327 变异腿：liveStatus=true 且 numbers.head != 现场 HEAD ⇒ err
     assert.ok(validateReceipt(receipt).ok, "E_HEAD_MISMATCH 必须在码表内（reader 不得报 E_SCHEMA）");
 });
 
-test("T-2327 正例腿：liveStatus=true 且 numbers.head == 现场 HEAD ⇒ headVerified:true 且 pass", async () => {
+test("正例腿：liveStatus=true 且 numbers.head == 现场 HEAD ⇒ headVerified:true 且 pass", async () => {
     // 现场 HEAD 动态取（不硬编码 sha —— 那会造出新的「基线漂移」耦合）；
     // running==head ⇒ treeVerdict=equal（same-commit），与 CP 子树内容无关，任何 HEAD 下都成立。
     const liveHead = spawnSync("git", ["-C", resolve(dirname(SCRIPT), ".."), "rev-parse", "HEAD"], { encoding: "utf8" }).stdout.trim();
@@ -311,7 +311,7 @@ test("T-2327 正例腿：liveStatus=true 且 numbers.head == 现场 HEAD ⇒ hea
     assert.ok(validateReceipt(receipt).ok);
 });
 
-test("T-2327 夹具豁免腿：同一份 head≠现场 的夹具，不带 liveStatus ⇒ 不判 E_HEAD_MISMATCH（但 headVerified:false）", async () => {
+test("夹具豁免腿：同一份 head≠现场 的夹具，不带 liveStatus ⇒ 不判 E_HEAD_MISMATCH（但 headVerified:false）", async () => {
     // 与上一条变异腿**同一夹具形状**，唯一差别是 liveStatus —— 钉住「仅 live 判」的边界，
     // 防止把夹具腿也拖进 head 比对（那会让全部既有夹具用例环境态红）。
     const fx = writeFixture("head-fixture-exempt", [stackRow()]);
@@ -322,9 +322,9 @@ test("T-2327 夹具豁免腿：同一份 head≠现场 的夹具，不带 liveSt
     assert.ok(!("gitHead" in receipt.numbers), "夹具腿不做现场比对，不产 gitHead 读数");
 });
 
-/* ───────────────── ⑧ T-2327：报码顺序钉死 ②CP → ③服务 → ④脏树 ───────────────── */
+/* ───────────────── ⑧ 报码顺序钉死 ②CP → ③服务 → ④脏树 ───────────────── */
 
-test("T-2327 报码顺序：CP+服务+脏树三维同时坏 ⇒ code 取 ②E_CP_NOT_AT_HEAD，reason 按 ②→③→④ 排", () => {
+test("报码顺序：CP+服务+脏树三维同时坏 ⇒ code 取 ②E_CP_NOT_AT_HEAD，reason 按 ②→③→④ 排", () => {
     const fx = writeFixture("order-all-bad", [
         stackRow({
             cpBuild: { runningCommit: PREV_CP_SAME, headCommit: HEAD_CP_CHANGED, behind: 1, stale: true, verdict: "stale" }, // ② differs
@@ -340,7 +340,7 @@ test("T-2327 报码顺序：CP+服务+脏树三维同时坏 ⇒ code 取 ②E_CP
     assert.ok(iCp >= 0 && iSvc > iCp && iPg > iSvc, "reason 必须按 ②CP→③服务→④脏树 排：" + receipt.reason);
 });
 
-test("T-2327 报码顺序：②内部 dirty 先于子树码；②整体先于 ③服务", () => {
+test("报码顺序：②内部 dirty 先于子树码；②整体先于 ③服务", () => {
     const fx = writeFixture("order-dirty-first", [
         stackRow({
             // dirty + running≠head 且子树 differs：②内部两条都触发，E_CP_DIRTY 必须先点名
@@ -356,9 +356,9 @@ test("T-2327 报码顺序：②内部 dirty 先于子树码；②整体先于 �
     assert.ok(iDirty >= 0 && iTree > iDirty && iSvc > iTree, "顺序必须 dirty→子树→服务：" + receipt.reason);
 });
 
-/* ───────────────── ⑨ T-2327：交集命中机制（纯函数，零树态依赖） ───────────────── */
+/* ───────────────── ⑨ 交集命中机制（纯函数，零树态依赖） ───────────────── */
 
-test("T-2327 纯函数腿：overlapOf 等值/后缀/子串三种写法都命中（承接旧 pass 腿的机制断言）", () => {
+test("纯函数腿：overlapOf 等值/后缀/子串三种写法都命中（承接旧 pass 腿的机制断言）", () => {
     const dirty = [{ code: " M", path: "packages/ui/src/features/workspace/pages/WorkspaceMembersView.vue" }];
     for (const q of ["WorkspaceMembersView.vue", "pages/WorkspaceMembersView.vue", "workspacemembersview"]) {
         const hits = overlapOf(dirty, [q]);

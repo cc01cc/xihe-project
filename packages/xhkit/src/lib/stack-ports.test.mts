@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * PLAN-0612 M1 回归：A03 内置端口表必须与约定表逐项一致。
+ * 回归：内置端口表必须与约定表逐项一致。
  *
  * 这份期望值是**冻结契约**（对应 one 侧端口分配文档与 `spec/stack-contract.md §2`）：
  * - 8 个 stack × 5 个端口（ui/cp/agent/runtime/postgres），逐段显式登记；

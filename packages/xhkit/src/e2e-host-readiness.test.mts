@@ -1,4 +1,4 @@
-// PLAN-0525 decision #9: bounded acceptance test for the Agent readiness gate.
+// Decision #9: bounded acceptance test for the Agent readiness gate.
 // Deterministic and side-effect free — the health endpoint, clock and sleep are
 // injected, so nothing binds a port and no stack starts.
 //
@@ -142,8 +142,8 @@ test('rebuild stamping writes build-info from the real HEAD; a dirty CP tree is 
     const { info } = readBuildInfo(targetDir)
     assert.equal(info.commit, head.commit)
     assert.equal(info.dirty, head.dirty)
-    // BL-524: a lane with uncommitted CP edits used to fail this test because the stamp's
-    // commit equals HEAD but the tree is dirty. Dirty is a real, nameable state (BL-325), not a
+    // A lane with uncommitted CP edits used to fail this test because the stamp's
+    // commit equals HEAD but the tree is dirty. Dirty is a real, nameable state, not a
     // regression: the stamp still belongs to the tested commit. Assert the *relative* fact
     // (stamp commit == HEAD) and let `dirty` be its own verdict.
     const verdict = evaluateCpFreshness({ targetDir, headCommit: head.commit })
@@ -153,7 +153,7 @@ test('rebuild stamping writes build-info from the real HEAD; a dirty CP tree is 
 })
 
 /**
- * BL-524: deterministic `gitHead` double — the freshness gate's dirty bit is scoped by
+ * Deterministic `gitHead` double — the freshness gate's dirty bit is scoped by
  * `git status --porcelain -- packages/control-plane`, so tests must simulate that exact call
  * instead of reading the real working tree (which makes the suite fail on any CP lane).
  */
@@ -168,7 +168,7 @@ function fakeGitRun({ commit = 'a'.repeat(40), cpStatus = '' } = {}) {
     return { run, calls }
 }
 
-test('BL-524: uncommitted CP edits => stamp keeps HEAD commit and gets the named `dirty` verdict', (t) => {
+test('uncommitted CP edits => stamp keeps HEAD commit and gets the named `dirty` verdict', (t) => {
     const targetDir = mkdtempSync(join(tmpdir(), 'xihe-e2e-cp-dirty-'))
     t.after(() => rmSync(targetDir, { recursive: true, force: true }))
 
@@ -183,7 +183,7 @@ test('BL-524: uncommitted CP edits => stamp keeps HEAD commit and gets the named
     assert.equal(verdict.fileCommit, head.commit, 'the stamp still belongs to the tested commit')
 })
 
-test('BL-524: clean CP tree => same-commit stamp still passes freshness', (t) => {
+test('clean CP tree => same-commit stamp still passes freshness', (t) => {
     const targetDir = mkdtempSync(join(tmpdir(), 'xihe-e2e-cp-clean-'))
     t.after(() => rmSync(targetDir, { recursive: true, force: true }))
 
@@ -198,7 +198,7 @@ test('BL-524: clean CP tree => same-commit stamp still passes freshness', (t) =>
     assert.equal(verdict.fresh, true)
 })
 
-test('BL-524: non-CP changes do not affect the judgement (dirty is scoped to packages/control-plane)', () => {
+test('non-CP changes do not affect the judgement (dirty is scoped to packages/control-plane)', (t) => {
     const { run, calls } = fakeGitRun({ cpStatus: '' })
     const head = gitHead({ cwd: projectRoot, run })
     assert.equal(head.dirty, false)
@@ -220,7 +220,7 @@ test('BL-524: non-CP changes do not affect the judgement (dirty is scoped to pac
 
 const STAMP_TREE_TEXT = '100644 blob aaaa\tpackages/control-plane/pom.xml\n'
 const STAMP_COMMIT = 'b'.repeat(40)
-const JAR_BYTES = Buffer.from('task-180: bytes are bytes\n', 'utf8')
+const JAR_BYTES = Buffer.from('jar bytes are bytes\n', 'utf8')
 
 /** The four git answers stampCpArtifact needs (HEAD, CP-scoped dirty, source tree listing). */
 function fakeStampGit({ headFails = false } = {}) {
@@ -237,14 +237,14 @@ function fakeStampGit({ headFails = false } = {}) {
     }
 }
 
-test('task-180: the rebuild branch writes the fresh jar\'s two marks through ONE call', () => {
+test('the rebuild branch writes the fresh jar\'s two marks through ONE call', () => {
     // The stamp (in-jar build-info) and the fingerprint (sidecar) may only be written by the path that
     // produced the jar, and only *after* packaging finished — otherwise `builtAt` predates the artifact
     // it describes (the exact failure mode of the in-jar stamp). Both used to be hand-written here and
     // in the preflight self-heal branch; the self-heal copy refreshed only the stamp, so every run
-    // compared a NEW jar against an OLD sidecar (task-141 run1: exit 1, Playwright never started).
+    // compared a NEW jar against an OLD sidecar (one run exited 1 before Playwright started).
     const source = readFileSync(new URL('./e2e-host.mts', import.meta.url), 'utf8')
-    // task-42 moved this read behind the shared sampler: the re-inspection after `mvn package` is a
+    // The shared sampler moved this read behind one sample: the re-inspection after `mvn package` is a
     // **refresh point**, so the anchor is the sampler call that produces it.
     const start = source.indexOf("const { state: after } = recordJarSample({ sampledBy: 'after-rebuild', publish: false })")
     const end = source.indexOf("return { mode: 'jar', jar: after.jar, reason: 'rebuilt' }")
@@ -257,7 +257,7 @@ test('task-180: the rebuild branch writes the fresh jar\'s two marks through ONE
     assert.doesNotMatch(source, /writeSidecarForJar\(/u)
 })
 
-test('task-180: the preflight self-heal branch shares that one call, so a rebuilt jar is never half stamped', () => {
+test('the preflight self-heal branch shares that one call, so a rebuilt jar is never half stamped', () => {
     const source = readFileSync(new URL('./e2e-host.mts', import.meta.url), 'utf8')
     const start = source.indexOf('preflight 前自愈：CP jar')
     const end = source.indexOf('[e2e-host] preflight (read-only)')
@@ -269,7 +269,7 @@ test('task-180: the preflight self-heal branch shares that one call, so a rebuil
     assert.equal(callSites.length, 2, 'exactly two producers: the rebuild branch and the preflight self-heal')
 })
 
-test('task-42 J3: the boot plan and the window gate consume ONE published sample (same source, same id)', () => {
+test('J3: the boot plan and the window gate consume ONE published sample (same source, same id)', () => {
     // The defect was two independent reads: the boot plan judged one sample, `e2e-preflight.mjs` read the
     // same artifact again, and the self-heal branch could only fire when they disagreed (a read gap).
     // These are the structural half of the fix — the behavioural half is `cp-jar-snapshot.test.mjs`,
@@ -293,7 +293,7 @@ test('task-42 J3: the boot plan and the window gate consume ONE published sample
     assert.match(preflight, /shared jar sample REFUSED/u, 'a bad handoff must be loud, not a silent re-read')
 })
 
-test('task-180: the stamp lands before the fingerprint, and the pair describes this jar', () => {
+test('the stamp lands before the fingerprint, and the pair describes this jar', () => {
     const dir = mkdtempSync(join(tmpdir(), 'xihe-artifact-stamp-'))
     try {
         const targetDir = join(dir, 'target')
@@ -334,7 +334,7 @@ test('task-180: the stamp lands before the fingerprint, and the pair describes t
     }
 })
 
-test('task-180 J2: a jar that is not the artifact its sidecar describes is still identity-mismatch', () => {
+test('J2: a jar that is not the artifact its sidecar describes is still identity-mismatch', () => {
     // The negative control for the whole card: sharing the write path must not weaken the READER. A
     // jar replaced behind a valid manifest stays the non-deferrable identity failure — if this ever
     // goes green, the fix "paired the writes" by loosening the judgement instead.
@@ -365,7 +365,7 @@ test('task-180 J2: a jar that is not the artifact its sidecar describes is still
 test('Windows preflight queries dev-only stack ports, not only the e2e block', () => {
     // preflight is a CLI (importing it runs the checks), so pin the Windows query wiring:
     // dev ports must be merged into $ranges before Get-NetTCPConnection; filtering only
-    // after the JSON round-trip can never surface a dev-only port such as 12633 (BL-413).
+    // after the JSON round-trip can never surface a dev-only port such as 12633.
     const source = readFileSync(new URL('./e2e-preflight.mts', import.meta.url), 'utf8')
     const start = source.indexOf('function queryListeners(ranges, dev)')
     const end = source.indexOf('function pidAlive', start)
@@ -376,10 +376,10 @@ test('Windows preflight queries dev-only stack ports, not only the e2e block', (
     assert.doesNotMatch(branch, /const rangeLiteral = ranges\.map/u)
 })
 
-// task-117 (DSD-1501): the PG readiness gate must judge freshness by container identity.
+// The PG readiness gate must judge freshness by container identity.
 // These cases pin the judgement that replaced the wall-clock 2 s tolerance: on this host the
 // Windows clock runs ~+5 s ahead of the Docker VM clock, so `StartedAt >= upMicros - 2 s`
-// rejected a healthy, freshly created container on every run (task-27: two runs, exit 1,
+// rejected a healthy, freshly created container on every run (two runs, exit 1,
 // zero tests executed).
 
 test('host clock running 10 s ahead still counts as fresh once the container id changed', () => {
@@ -461,7 +461,7 @@ function skipReport({ file = 'e2e/real/gated.spec.ts', line = 10, description, l
     }
 }
 
-test('BL-421 classifies a --llm-mode gate as an expected skip', () => {
+test('classifies a --llm-mode gate as an expected skip', () => {
     const report = skipReport({
         description: 'requires XIHE_E2E_LLM_MODE=success (provider wire); current: real',
     })
@@ -470,9 +470,9 @@ test('BL-421 classifies a --llm-mode gate as an expected skip', () => {
     assert.equal(judgeSkipClassification(classification, { expectedSkipped: 1 }).ok, true)
 })
 
-test('BL-421 classifies a whitelisted win32 visual baseline skip as a platform gate', () => {
+test('classifies a whitelisted win32 visual baseline skip as a platform gate', () => {
     const entry = PLATFORM_SKIP_WHITELIST.find((candidate) => candidate.file === 'e2e/helpers/visual.ts')
-    /* task-1175（追加要求，来自 task-1177 的 C 项）：这里过去写死本机根
+    /* 这里过去写死本机根
      * `<本机 one 根>/A03-xihe/packages/ui/e2e/helpers/visual.ts`，`xhkit gate run check:standalone`
      * 因此判「this machine workspace root」违规。改成一个**别的盘**上的绝对路径即可 —— 不能改相对路径，
      * 本用例要证明的正是「Playwright 上报绝对路径时 normalizeSkipPath 仍能匹配 e2e/helpers/visual.ts」。
@@ -489,7 +489,7 @@ test('BL-421 classifies a whitelisted win32 visual baseline skip as a platform g
     assert.equal(judgeSkipClassification(classification, { expectedSkipped: 1 }).ok, true)
 })
 
-test('BL-421 still fails a skip whose reason is neither a mode gate nor a platform gate', () => {
+test('still fails a skip whose reason is neither a mode gate nor a platform gate', () => {
     const report = skipReport({
         file: 'e2e/real/provider-key.spec.ts',
         line: 42,
@@ -502,7 +502,7 @@ test('BL-421 still fails a skip whose reason is neither a mode gate nor a platfo
     assert.ok(verdict.problems.some((problem) => problem.includes('e2e/real/provider-key.spec.ts:42')))
 })
 
-test('BL-421 fails a platform skip that is not declared in the static whitelist', () => {
+test('fails a platform skip that is not declared in the static whitelist', () => {
     const report = skipReport({
         description: '视觉基线只在 linux 平台比较（e2e/helpers/visual.ts）；当前平台 win32，matcher 未执行 ⇒ 记 skipped 而不是 passed',
         location: { file: 'e2e/helpers/visual.ts', line: 99, column: 14 },
@@ -515,14 +515,14 @@ test('BL-421 fails a platform skip that is not declared in the static whitelist'
     assert.ok(verdict.problems.some((problem) => problem.includes('not declared in the static whitelist')))
 })
 
-/* ---------------------------------------------------------------- task-1175：行号漂移 */
+/* ---------------------------------------------------------------- 行号漂移 */
 
 const MXC_SKIP_REASON =
     'this host reports a usable windows-mxc backend; the spec covers the unavailable branch (boot with XIHE_MXC_EXECUTABLE pointing at a missing path)'
 
-test('task-1175 行号漂移仍归平台门：declared 行上下移 2 行不改变判定', () => {
+test('行号漂移仍归平台门：declared 行上下移 2 行不改变判定', () => {
     /* 真因：declared `line` 是 `test.skip(` 的**内容行**，任何它上方的编辑都会让它整体平移
-     * （task-1023 删一行 import ⇒ 131→130 / 155→154）。判据是 reason 语义，行号只是定位器。 */
+     * （删一行 import ⇒ 131→130 / 155→154）。判据是 reason 语义，行号只是定位器。 */
     const entry = PLATFORM_SKIP_WHITELIST.find((candidate) => candidate.file === 'e2e/real/plan0384-mxc-unavailable.spec.ts')
     assert.ok(entry, 'plan0384-mxc-unavailable 的条目必须还在白名单里')
     for (const drift of [-2, -1, 0, 1, 2]) {
@@ -555,7 +555,7 @@ test('task-1175 行号漂移仍归平台门：declared 行上下移 2 行不改�
     assert.ok(gap > 2 * PLATFORM_SKIP_LINE_TOLERANCE, `两条容差窗口不得重叠：gap=${gap} tolerance=${PLATFORM_SKIP_LINE_TOLERANCE}`)
 })
 
-test('task-1175 reason 改字必须红：同文件同平台但 reasonIncludes 不命中 ⇒ unclassified', () => {
+test('reason 改字必须红：同文件同平台但 reasonIncludes 不命中 ⇒ unclassified', () => {
     const entry = PLATFORM_SKIP_WHITELIST.find((candidate) => candidate.file === 'e2e/real/plan0384-mxc-unavailable.spec.ts')
     const report = skipReport({
         file: entry.file,
@@ -570,7 +570,7 @@ test('task-1175 reason 改字必须红：同文件同平台但 reasonIncludes �
     assert.ok(verdict.problems.some((problem) => problem.includes('not declared in the static whitelist')))
 })
 
-test('BL-421 --allow-skip remains an explicit escape, not the default verdict', () => {
+test('--allow-skip remains an explicit escape, not the default verdict', () => {
     const report = skipReport({
         description: 'requires an undeclared specialty lane',
     })
@@ -579,7 +579,7 @@ test('BL-421 --allow-skip remains an explicit escape, not the default verdict', 
     assert.equal(judgeSkipClassification(classification, { expectedSkipped: 1, allowSkip: true }).ok, true)
 })
 
-test('BL-421 classifies a declared lane/environment gate as an expected skip', () => {
+test('classifies a declared lane/environment gate as an expected skip', () => {
     const report = skipReport({
         description: 'requires the ratelimit auth lane (node packages/xhkit/src/e2e-host.mts --auth-lane=ratelimit ...); current lane=exempt',
     })
@@ -588,7 +588,7 @@ test('BL-421 classifies a declared lane/environment gate as an expected skip', (
     assert.equal(judgeSkipClassification(classification, { expectedSkipped: 1 }).ok, true)
 })
 
-test('BL-421 fails an undeclared "requires ..." reason instead of treating it as a lane gate', () => {
+test('fails an undeclared "requires ..." reason instead of treating it as a lane gate', () => {
     const report = skipReport({
         file: 'e2e/real/undeclared-lane.spec.ts',
         line: 77,
@@ -601,7 +601,7 @@ test('BL-421 fails an undeclared "requires ..." reason instead of treating it as
     assert.ok(verdict.problems.some((problem) => problem.includes('e2e/real/undeclared-lane.spec.ts:77')))
 })
 
-test('BL-421 always fails a skip with no annotation reason', () => {
+test('always fails a skip with no annotation reason', () => {
     const report = skipReport({})
     const classification = classifyPlaywrightSkips(report, { platform: 'win32' })
     assert.deepEqual(classification.counts, { modeGate: 0, platformGate: 0, laneGate: 0, knownDefect: 0, unclassified: 1 })
@@ -610,7 +610,7 @@ test('BL-421 always fails a skip with no annotation reason', () => {
     assert.ok(verdict.problems.some((problem) => problem.includes('(no skip annotation reason)')))
 })
 
-test('BL-421 lets an exactly registered (id, spec) known defect through', () => {
+test('lets an exactly registered (id, spec) known defect through', () => {
     const report = skipReport({
         file: 'e2e/real/approval-policy.spec.ts',
         line: 159,
@@ -621,7 +621,7 @@ test('BL-421 lets an exactly registered (id, spec) known defect through', () => 
     assert.equal(judgeSkipClassification(classification, { expectedSkipped: 1 }).ok, true)
 })
 
-test('BL-421 still fails a known-defect id registered for a different spec', () => {
+test('still fails a known-defect id registered for a different spec', () => {
     const report = skipReport({
         file: 'e2e/real/plan0680-skill-dual-axis.spec.ts',
         line: 340,
@@ -634,7 +634,7 @@ test('BL-421 still fails a known-defect id registered for a different spec', () 
     assert.ok(verdict.problems.some((problem) => problem.includes('e2e/real/plan0680-skill-dual-axis.spec.ts:340')))
 })
 
-test('BL-421 known-defect matching never rescues a skip with no reason', () => {
+test('known-defect matching never rescues a skip with no reason', () => {
     const report = skipReport({ file: 'e2e/real/approval-policy.spec.ts', line: 159 })
     const classification = classifyPlaywrightSkips(report, { platform: 'win32', knownDefects: loadKnownDefects() })
     assert.deepEqual(classification.counts, { modeGate: 0, platformGate: 0, laneGate: 0, knownDefect: 0, unclassified: 1 })

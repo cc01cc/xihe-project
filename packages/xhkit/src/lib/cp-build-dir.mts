@@ -1,8 +1,8 @@
 /**
- * BL-253 L3: per-stack / per-commit CP build directories.
+ * Per-stack / per-commit CP build directories.
  *
- * Why this module exists: PLAN-0662 can *detect* a stale CP build, but both stacks still compiled
- * into one directory (`C:/xihe-build/dev-host`, BL-253) — so "rebuild because this stack is stale"
+ * Why this module exists: the freshness gate can *detect* a stale CP build, but both stacks still compiled
+ * into one shared directory — so "rebuild because this stack is stale"
  * overwrote the classes another stack was running. In practice lanes had already started working
  * around it by hand (`C:/xihe-build/bl240-cp` for stack-1, `C:/xihe-build/stack-2-6c31ef3e` for
  * stack-2, measured 2026-11-04). This module turns that workaround into a derivation:
@@ -12,7 +12,7 @@
  * <root>/<stackId>/.current                pointer: which dir this stack LAST STARTED with
  * ```
  *
- * Honesty note (same boundary as PLAN-0662): `.current` is a **launcher-written record of the last
+ * Honesty note (same boundary as the freshness gate): `.current` is a **launcher-written record of the last
  * start**, not an introspection of the running JVM. It makes `status`/E2E assertions follow the
  * stack's actual build dir instead of guessing from env, and nothing more.
  *
@@ -188,7 +188,7 @@ export function scanStackBuilds({ root, stackId }, io = {}) {
 /**
  * Retention decision, as a pure function.
  *
- * Rules (BL-253 L3 §2): keep the newest `keep` slot dirs **plus** the pointer target; everything
+ * Rules: keep the newest `keep` slot dirs **plus** the pointer target; everything
  * older is a prune candidate. Names outside the slot pattern are never returned — legacy roots
  * (`dev-host`, `bl240-cp`, `stack-2-<sha>`, E2E `e2e/`, rust targets) are not under this root.
  *

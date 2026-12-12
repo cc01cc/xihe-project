@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * task-1660 / check:event-keys 自测 —— 结构判据的正反例。
+ * check:event-keys 自测 —— 结构判据的正反例。
  *
  * 门不再按手写 domain 白名单猜语义，所以这里没有「改名不够多」的用例：
  * 每个用例断言一条结构判据（SSOT 在位 / owner+kind / 重复 / 跨模块冲突 /

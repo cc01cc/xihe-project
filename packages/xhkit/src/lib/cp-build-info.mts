@@ -1,13 +1,13 @@
 /**
- * PLAN-0662 L1/L2: CP build identity (`build-info.properties`) + the dev-stack freshness verdict.
+ * CP build identity (`build-info.properties`) + the dev-stack freshness verdict.
  *
  * Why this module exists: the resident dev stack had no way to say **which commit** its classes
  * came from. `health UP` says nothing about code version, so on 2026-11-04 a walkthrough read a
- * 20:01 build as `develop` and filed BL-240 against code that had already been fixed 11 merges ago.
+ * 20:01 build as `develop` and blamed code that had already been fixed 11 merges ago.
  *
  * The stamp is written by the launcher (`packages/xhkit/src/stack-run.mts`) right after it has compiled the
  * tree, not by the Spring build: no new Maven plugin, no placeholder plumbing for a git sha, and
- * `git diff --stat` for this plan stays inside pom/scripts/docs.
+ * `git diff --stat` therefore stays inside pom/scripts/docs.
  *
  * Hash discipline (V1): `commit` is stored as the **full 40-char** `git rev-parse HEAD` value and
  * compared against HEAD; `shortSha()` (12 chars) is display-only. A stamp carrying a historical
@@ -40,7 +40,7 @@ export function cpTargetDir({ projectRoot, env = process.env }) {
 
 /**
  * Maven sees `-Dxihe.target.dir` as a relative path when it contains a Windows backslash or a
- * shell-escaped drive colon; the pom's validate guard then rejects it (task-1754), but stack
+ * shell-escaped drive colon; the pom's validate guard then rejects it, but stack
  * launchers must hand Maven the one form it accepts. Keep this conversion at the argument
  * boundary so every consumer cannot drift back to `path.join()` output.
  *
@@ -66,7 +66,7 @@ export function mavenTargetDirArg(value) {
 }
 
 /**
- * Same grammar as `packages/control-plane/pom.xml`'s `xihe-target-dir-explicit` regex (task-1754).
+ * Same grammar as `packages/control-plane/pom.xml`'s `xihe-target-dir-explicit` regex.
  * It is built with `new RegExp` rather than a literal because Node's TypeScript stripper misreads
  * `\p{C}` inside a regex literal; the string form keeps the same character class.
  */
@@ -109,7 +109,7 @@ export function parseBuildInfo(text) {
 export function formatBuildInfo({ commit, builtAt, dirty }) {
   return (
     [
-      '# PLAN-0662 L1: written by packages/xhkit/src/stack-run.mts after compiling the CP tree.',
+      '# written by packages/xhkit/src/stack-run.mts after compiling the CP tree.',
       `commit=${commit}`,
       `builtAt=${builtAt}`,
       `dirty=${dirty ? 'true' : 'false'}`,
@@ -196,7 +196,7 @@ export function sameCommit(head, recorded) {
  * `fresh` is the "may boot without rebuilding" answer: only an exact commit match **and a clean
  * build stamp** is fresh; a missing stamp and an unresolvable HEAD both default to **rebuild**
  * (fail-safe — the cost of one compile is far below the cost of debugging pre-fix code, which is
- * what BL-240 was). BL-325: a stamp whose commit matches HEAD but whose `dirty=true` gets its own
+ * what that failure looked like). A stamp whose commit matches HEAD but whose `dirty=true` gets its own
  * verdict (`dirty`) instead of `fresh`, because "commit right, tree dirty" is a real state that
  * must be nameable in the monitor rather than hidden behind `fresh`.
  *
@@ -239,7 +239,7 @@ export function evaluateCpFreshness({ targetDir, headCommit, read = readFileSync
   const commitMatch = sameCommit(head, info.commit);
   const dirty = info.dirty === true;
   const fresh = commitMatch && !dirty;
-  // BL-325: `dirty` is deliberately a separate verdict, not folded into `stale` — a dirty build is
+  // `dirty` is deliberately a separate verdict, not folded into `stale` — a dirty build is
   // from the right commit but not provably from the committed tree, and callers that only know
   // fresh/stale treat anything other than `fresh` as "not fresh".
   const status = !commitMatch ? 'stale' : dirty ? 'dirty' : 'fresh';
@@ -278,7 +278,7 @@ export function commitDistance({ cwd, from, to, run = spawnSync }) {
 }
 
 /**
- * PLAN-0662 L4: the per-stack build-freshness row.
+ * The per-stack build-freshness row.
  *
  * **Field names are a contract** (`mise run dev:status -- --json` / `ports.mjs status --json`);
  * lane scripts assert on them, so renaming is a breaking change:
@@ -288,9 +288,9 @@ export function commitDistance({ cwd, from, to, run = spawnSync }) {
  * - `behind`        `git rev-list --count runningCommit..headCommit` (`null` when unknown)
  * - `stale`         provably not from HEAD (`verdict` is `stale` or `missing`)
  * - `verdict`       `fresh` | `stale` | `dirty` | `missing` | `unverified` (same vocabulary as the
- *   start gate; BL-325: `dirty` means the stamped commit matches HEAD but the stamp says the tree
+ *   start gate; `dirty` means the stamped commit matches HEAD but the stamp says the tree
  *   was dirty at build time, and it is never reported as `fresh`)
- * - `targetDirSource` **additive (BL-253 L3)**: `pointer` | `newest` | `env` | `derived` — where
+ * - `targetDirSource` **additive**: `pointer` | `newest` | `env` | `derived` — where
  *   `targetDir` came from. Existing fields keep their meaning unchanged.
  *
  * @param {{
@@ -312,7 +312,7 @@ export function cpBuildStatus({ targetDir, headCommit, cwd, run = spawnSync, tar
     headCommit: head,
     behind: commitDistance({ cwd, from: verdict.fileCommit, to: head, run }),
     // `stale` keeps its narrow documented meaning ("provably not from HEAD"); a `dirty` verdict
-    // means "from the right commit, dirty tree" and is reported via `verdict` (BL-325). Consumers
+    // means "from the right commit, dirty tree" and is reported via `verdict`. Consumers
     // that gate on freshness must require `verdict === 'fresh'`, never `!stale`.
     stale: verdict.status === 'stale' || verdict.status === 'missing',
     verdict: verdict.status,
@@ -322,9 +322,9 @@ export function cpBuildStatus({ targetDir, headCommit, cwd, run = spawnSync, tar
 }
 
 /**
- * PLAN-0662 L5: the external-server E2E gate. Running specs against a CP whose classes
+ * The external-server E2E gate. Running specs against a CP whose classes
  * predate the commit under test produces "product bugs" that are really stale-build
- * artefacts (BL-240), so the runner refuses to start instead of failing mysteriously later.
+ * artefacts, so the runner refuses to start instead of failing mysteriously later.
  *
  * Expected commit: `XIHE_E2E_EXPECT_CP_COMMIT` when the caller declares one, else HEAD.
  * A **missing stamp is a failure**, not a pass: an old CP without build-info would
@@ -360,7 +360,7 @@ export function externalCpBuildCheck({ targetDir, expectedCommit, headCommit }) 
         + ' Rebuild and restart CP first: `mise run dev:cp` (or `node packages/xhkit/src/stack-run.mts cp`)',
     };
   }
-  // BL-325: the E2E gate is a *verification* gate, so it must require fresh (clean tree), not just
+  // The E2E gate is a *verification* gate, so it must require fresh (clean tree), not just
   // a matching commit — a dirty build can contain uncommitted product code that is not the commit
   // under test. Dirty therefore fails with its own verdict/message.
   const commitMatch = sameCommit(expected, info.commit);

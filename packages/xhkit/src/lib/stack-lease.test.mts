@@ -1,5 +1,5 @@
 /**
- * PLAN-0694 T1.1/T1.2 — `stack-lease.mjs` 单测。
+ * `stack-lease.mjs` 单测。
  *
  * 纪律（这是「纯函数库」的守卫）：
  * - **不绑端口、不起进程、不 kill**：所有事实（listeners / isAlive / cpVersion）都是入参，
@@ -118,7 +118,7 @@ test('leasePath 统一落 .xihe-stacks/<n>/lease.json，stack-1 也是 <1>（不
 
 // ── acquire ─────────────────────────────────────────────────────────────────
 
-test('acquireLease 写出十字段形状（v2 + task-75 的 phase：instanceId/pids/cpVersion 取代 owner/pid）', () => {
+test('acquireLease 写出十字段形状（v2 + phase：instanceId/pids/cpVersion 取代 owner/pid）', () => {
   withRoot((root) => {
     const now = Date.parse('2026-11-08T02:00:00.000Z');
     const lease = acquireLease({
@@ -515,7 +515,7 @@ test('cross-check 正例：全部声明字段核对通过 → allOk（含反斜�
   assert.ok(result.checks.some((check) => check.field === 'cpVersion' && check.code === 'ok'));
 });
 
-test('cross-check 负例①：pid 死 → 按服务合成一条 lease-incarnation-stale（task-586 裁 A）', () => {
+test('cross-check 负例①：pid 死 → 按服务合成一条 lease-incarnation-stale（裁 A）', () => {
   const now = Date.parse('2026-11-08T02:00:00.000Z');
   const facts = factsFor(now, { isAlive: (pid) => pid === 222 || pid === 444 });
   const result = crossCheckLease({ lease: freshLease(now), facts });
@@ -565,12 +565,12 @@ test('cross-check 负例④：owner（instanceId）不符 → instance-mismatch�
   assert.deepEqual(mismatchFields(result), ['instanceId:instance-mismatch']);
 });
 
-test('cross-check 负例⑤：cpVersion 不符 → 记在 checks，但**不拦** healthy（task-586 裁 A：信息项）', () => {
+test('cross-check 负例⑤：cpVersion 不符 → 记在 checks，但**不拦** healthy（裁 A：信息项）', () => {
   const now = Date.parse('2026-11-08T02:00:00.000Z');
   const facts = factsFor(now, { cpVersion: 'deadbee' });
   const result = crossCheckLease({ lease: freshLease(now), facts });
   // dev 期 CP 每次重建都换 build 戳 ⇒「租约 commit == 现在跑的 commit」在活跃开发下**永远为假**；
-  // 恒真的阻塞项必被绕过（D-1410）。它想防的「以为在测新代码其实跑旧构建」由 cpBuild（运行戳 vs HEAD）承担。
+  // 恒真的阻塞项必被绕过。它想防的「以为在测新代码其实跑旧构建」由 cpBuild（运行戳 vs HEAD）承担。
   assert.deepEqual(mismatchFields(result), [], '信息项不进 mismatches');
   assert.equal(result.allOk, true, '信息项不拦 allOk');
   const cpVersion = result.checks.find((check) => check.field === 'cpVersion');
@@ -647,7 +647,7 @@ test('checks 有 blocking mismatch + 其余全绿 → 不是 healthy（降 stale
   assert.deepEqual(result.fieldMismatches, ['instance-mismatch']);
 });
 
-test('cp-version-mismatch 是信息项：不进 reasons、不降 healthy（task-586 裁 A 的回归守卫）', () => {
+test('cp-version-mismatch 是信息项：不进 reasons、不降 healthy（裁 A 的回归守卫）', () => {
   const now = Date.parse('2026-11-08T02:00:00.000Z');
   const checks = crossCheckLease({ lease: freshLease(now), facts: factsFor(now, { cpVersion: 'deadbee' }) }).checks;
   const result = computeVerdict({ lease: freshLease(now), listeners: { own: OWN_ALL }, pidAlive: true, now, checks });
@@ -656,7 +656,7 @@ test('cp-version-mismatch 是信息项：不进 reasons、不降 healthy（task-
   assert.ok(result.reasons.includes('fields-verified'));
 });
 
-// ── phase（task-75：租约覆盖整个启动过程） ─────────────────────────────────
+// ── phase（租约覆盖整个启动过程） ─────────────────────────────────
 
 test('旧租约没有 phase 字段：仍算合法形状，leasePhase 缺省 started（向后兼容）', () => {
   const now = Date.parse('2026-11-08T02:00:00.000Z');
@@ -761,7 +761,7 @@ test('setLeasePhase：只动 phase + heartbeat，声明字段一律不动；无�
   });
 });
 /* ------------------------------------------------------------ leaseStaleness */
-/* janitor（task-1195）只消费这四个读数；这里把「心跳新鲜 / pid 分身 / 认领标记」的语义钉死。
+/* janitor 只消费这四个读数；这里把「心跳新鲜 / pid 分身 / 认领标记」的语义钉死。
  * 注意：`pidAlive` 的 `isPidAlive` 由调用方提供 —— dev-stack 传的是「号活着 **且** 命令行仍是
  * 我们的 wrapper」，本层只负责原样计算，不自己猜身份。 */
 
