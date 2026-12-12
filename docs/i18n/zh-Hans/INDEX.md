@@ -66,11 +66,6 @@ sidebar_order: 0
 英文页需要时链接到中文文件并标 `(zh)`，不维护过期英文残稿（约定见 DEV-033、DEV-034）。
 缺口普查与逐篇决定按本仓 `check:dev-i18n-drift --coverage` 重新生成，不在索引里维护过期 backlog。
 
-### 退役册
-
-- `DEV-023` 已并入 `DEV-022 §0`，编号退役。
-- `DEV-036` 是 DSH 时期 Lead 流程，已归档，编号退役。
-
 ## 项目级 SPEC（Agent/GitHub-only）
 
 - `spec/README.md`：XH 项目级契约入口（仓库根目录，不进入文档站）

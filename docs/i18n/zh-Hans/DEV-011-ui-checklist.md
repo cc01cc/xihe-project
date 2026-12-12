@@ -340,7 +340,7 @@ grep -ro 'ease-\[[^]]*\]'     --include=*.vue --include=*.css . | wc -l
 - `workspace-container-tabs` 紧接其后，无运行态横幅时 y=32，高 32px。
 - 桌面态同一屏 `workspace-dock-toggle` 恰好 1 个，位于 `session-topbar`，不在主容器行或右栏子树。
 - 会话页 `workspace-secondary-nav` 与 `workspace-nav-*` 计数为 0；同一工作区的 `/members` 页仍有导航带。
-- 六面板图标簇已退役：`workspace-panel-actions` 计数为 0。
+- 不得出现六面板图标簇：`workspace-panel-actions` 计数必须为 0。
 - 面板入口只有一条路径：`workspace-dock-toggle` 开右栏 → 右栏页签行 `+` → 选面板类型。
 - 桌面态 `workspace-toolbar` 高 0 或不存在；移动端仍渲染，是窄屏唯一页面入口。
 
@@ -441,7 +441,7 @@ vendor 输入环、两个分隔条环、容器环与常驻边不得同画，以�
 不覆盖：一次性 `role="status"` 通知、控件缺失时的解释 `composer-workspace-less-hint`、
 空态与错误文案、tooltip 浮层本身。
 
-**判据**：按字段渲染成永久整行的说明退役，迁进 tooltip
+**判据**：说明不得按字段渲染成永久整行，必须迁进 tooltip
 （栈内 `components/ui/tooltip/*`，reka-ui 原语，禁止手搓），四条同时成立：
 
 - 键盘可达：focus 时显示，不能只 hover。
@@ -537,7 +537,7 @@ portal 轴默认只报不判红，`--portals-enforce` 才并入总账；实际�
 
 ### 14.4 反例锚点（两个方向都要钉）
 
-- 只扫 i18n 源层会假阳：源码命中多是注释与已迁移 / 未挂载的面。
+- 只扫 i18n 源层会假阳：源码命中多是注释或未挂载的面。
   源码清单不是渲染级证据。
 - 只扫默认态会假阴：面板在页签后面，仪器没看见不等于不存在。
 
@@ -971,8 +971,7 @@ portal 轴默认只报不判红，`--portals-enforce` 才并入总账；实际�
 - 默认层至少 1 个可操作出口：每个资源面默认层在 `main` 内至少渲染一个可操作控件
   （`button` / `a[href]` / `input` / `select` / `textarea`）。
   默认层只显示说明文字、真正面板在页签后面，即红。
-- 迁移或移除的入口仍回落到可用层：层迁走后，深链必须静默回落到有可操作控件的层；
-  退役指针节点 `workspace-layer-moved` 与其动作反向查找为 0。
+- 切换层后，深链必须静默回落到有可操作控件的层；`workspace-layer-moved` 指针节点与其动作反向查找必须为 0。
 - 「功能存在但用户找不到」没有通用探针；审阅记录必须为每个 `v-if` 隐藏动作
   写出常驻入口 testid，或记录「无入口」。
 

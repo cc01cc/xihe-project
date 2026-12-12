@@ -138,7 +138,7 @@ direct-attach 落库前必须先经 Runtime probe；probe 失败不落库。创�
 
 ### 5.3 成员与访问角色
 
-成员事实唯一来源是 `role_bindings`；`workspace_users` 已删除。workspace ownerId 从最早授予的 WS_OWNER 绑定派生，不再存列。
+成员事实唯一来源是 `role_bindings`。workspace ownerId 从最早授予的 WS_OWNER 绑定派生。
 
 工作区角色变更只做同事务物化与缓存失效，不 bump `token_version`。`PUT /bindings` 不得移除最后一枚可用 WS_OWNER，否则返回 409 `LAST_OWNER`。agent 主体禁授集合以 `PermissionAtomCatalog` 的标记为唯一真相。
 

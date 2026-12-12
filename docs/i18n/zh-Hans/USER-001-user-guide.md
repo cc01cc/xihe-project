@@ -40,7 +40,7 @@ mise run dev
 
 `mise run dev` 会先启动并等待 PostgreSQL，再并行启动原生 CP / Agent / Runtime / UI。浏览器打开 `http://localhost:12630`。
 
-> 全容器 Compose 入口已退役，不用于日常开发。`mise run dev` 不自动导入 `config.import.local.jsonc`；需要时在 CP ready 后显式运行 `mise run dev:import-config`。
+> 全容器 Compose 入口不用于日常开发。`mise run dev` 不自动导入 `config.import.local.jsonc`；需要时在 CP ready 后显式运行 `mise run dev:import-config`。
 
 ### 1.4. 注册与登录
 
