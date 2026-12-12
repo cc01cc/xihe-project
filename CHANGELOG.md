@@ -4,176 +4,260 @@
 
 The UI, Control Plane, Agent, and Runtime version independently; each manifest is
 the single authority. Add unreleased changes under `[Unreleased]`, then move them
-to a dated `[x.y.z]` section at release time. The bump checklist and the shared
-identity endpoint (`GET /api/v1/version`) are documented in DEV-002 §7.
+to a dated `[x.y.z]` section at release time.
+
+The bump checklist and the shared identity endpoint (`GET /api/v1/version`) are
+documented in DEV-002 §7.
 
 ## [Unreleased]
 
 ### Added
 
-- **PLAN-0442 XH ChatRun Follow-up Queue（BL-63 Follow-up 子项，未发布）**：① **CP durable FIFO（V49 `session_follow_up_items`）**：per-Session 排队（硬上限 5，计入 queued/paused/admitted 全部未结束项，完成/撤回后释放；`session_id+queue_sequence` 与 `session_id+idempotency_key` 唯一、`child_run_id` 部分唯一、`status` 五态 CHECK、`provider/model` 成对 CHECK），`FollowUpQueueService` 承载 enqueue/withdraw/continue/snapshot——claim/withdraw 以 Session 行锁 + item 行锁串行（并发至多一方转换成功）；父 Run terminal（succeeded/partial/failed）经 `settleTerminal` 与 Run 结算同事务推进（consumed child → completed、next re-anchor 并续跑），cancelled/ambiguous → 整队 `paused`（`parent_cancelled`/`child_cancelled`/`child_ambiguous`），已 admission 的 ambiguous child 不重放；`admitHead` 在 REQUIRES_NEW 内完成 QueueItem + child ChatRun + user Message + Operation 原子写入（回滚不留半成品），附件所有权、branch 可见性与 stale binding 在 admission 时重验失败即 `paused`（fail-closed，`attachment_unavailable` 等）；启动恢复 `recoverQueueOnStartup` 暂停 admitted-without-child 并 wake queued head（幂等）。② **普通 Chat gate**：队列未清空时 `POST /api/v1/chat` 409 `FOLLOW_UP_QUEUE_NOT_EMPTY`；Session 删除意图期间 Queue 变更与普通 Chat 均 409 `SESSION_DELETING`；跨 user/workspace/tenant 一律 `SESSION_NOT_FOUND`。③ **API/UI**：`GET/POST/DELETE /api/v1/sessions/{sessionId}/follow-ups` 与 `POST .../continue`（Idempotency-Key，202 = durable 入队而非即刻 admission），OpenAPI + inventory 同步；UI `FollowUpQueuePanel`（FIFO 列表、逐项撤回、整队暂停 Continue、容量 footer、admitted child 无撤回）+ `chat-queue-button` 显式「排队」与普通发送区分，恢复走 snapshot。验证：CP 定向 **43 passed**（PG Testcontainers **16**：并发 FIFO/容量、withdraw×admission 双向竞态（`pg_stat_activity` 锁等待证明）、QueueItem+child 原子回滚、普通 Chat gate、用户/租户隔离、删除意图 409、FIFO 单飞与自动推进、容量计数与释放、ambiguous no-replay、附件 stale fail-closed、Session 级联无孤儿、启动恢复含升级幂等）+ `checkstyle:check` 0；UI 单测 **688 passed**（含 `FollowUpQueuePanel.spec` 7）、`vue-tsc` 0 err、oxlint 0 error；真实 host E2E 桌面 1920×1080 + 移动 390×844 全流程（入队持久化、刷新恢复、parent approval → child dispatch → 队列清空，动作后截图）；V48→V49 升级探针 PASS（V1–V48 + seed + V49，既有数据完好）。文档同批：DEV-014/017/019/010、`spec/session/chat-run-operation.md`、`spec/agent/run-guardrails.md`（BL-63 仅关闭 Follow-up 子项，Guidance/Steering 保持待立项）。
-- **PLAN-0456–0461 全 XH 静态代码检查强化（BL-79 闭环，已合并 develop）**：六计划在唯一 worktree `feat/xh-static-checks`（基线 `c9263e0`）实施，CI workflow 只读；实施批次经用户授权后以 `git merge --autostash` 依次合并（`6d82956e` 主批、`97c49f19` lint:links、`0a501f03` formatter、本批风格波），并行会话未提交改动全程保留。① **UI**：`no-unused-vars`/`prefer-const`/`import/no-duplicates` 提为 error（负向探针阻断），清理 4 处 unused binding；typecheck/build/全量 vitest 676 通过；419/449 formatter 历史漂移按用户裁定归独立波次，不设本波全树 oxfmt 硬门。② **CP**：Checkstyle 改为 `violationSeverity=error` + `failOnViolation=true`，9 个高置信规则模块提级，清理 105 条既存重复/同包导入；error 负向探针 EXIT=1、warning 探针 EXIT=0 且记入报告；1716 条 warning 级存量风格告警按分层裁定列后续波次；`mvn -o test` 1377/1377 通过。③ **Agent**：移除 mypy 全局 `ignore_errors`，105 条诊断逐条分诊全部修复（接口 async-generator 契约、`token_counter` o200k fallback 缺陷、store optional 收窄、pydantic v1/v2 schema 分支、LangGraph `InputAgentState` 边界等），0 override / 0 type-ignore，mypy 0 error + ruff 全过 + 单测 594 通过。④ **Runtime**：现有 fmt/Clippy `-D warnings` 强门禁复核有效（负向探针证明阻断），26 处局部 allow 盘点无吞错，no-change；fmt/check/clippy 全 0 + `unit_tools_test` 19/19；非 Windows 分支与 release build 明确未验证。⑤ **集成（0461）**：13 行跨包矩阵全绿；`lint:links` 在 worktree 层级报 3 条伪断链（develop 布局 0 断链，属 `..` 逃逸结构伪影）。文档同步：四包 AGENTS + DEV-002 中英；BL-79 台账回写。后续波次：UI formatter、CP 风格告警清理、host/E2E 与合并门（三者处置见下一条）。
+#### 会话、运行与审批
 
-- **BL-79 残项处置（已合并 develop：`97c49f19`/`0a501f03`/本批）**：① **`lint:links` worktree 兼容**——新增仓内 `scripts/check-doc-links-entry.sh`（git common-dir 解析 `one/scripts`，主 checkout 与 linked worktree 同一调用可用），workspace 侧 `check-doc-links.sh` 增加 worktree 检测与 `check-doc-links-worktree.mjs` 重基后处理器（worktree 内 3 条 `../../plans` 逃逸链接按共享 `.git` 重基到主 checkout、负向断链探针仍 exit 1、主 checkout 直连路径行为不变）。② **UI formatter 独立波**——全量 `oxfmt` 写入清零 419/449 历史漂移（419 文件，二次幂等 pass 修正 1 残留），`lint` 门禁改为 `oxfmt --check . && oxlint .`，lint/typecheck/676 单测/build 全绿。③ **CP 风格波**——1,716 条 Checkstyle warning 逐规则分诊：约定错配走规则对齐（LeftCurly tokens 限控制结构、MethodName/Member/Parameter format 允许下划线、ConstantName 精确 logger+7 名白名单、EmptyBlock `option=text`），真实问题走代码修复（129 星号导入展开 +721 显式导入、112 无括号控制结构加括号、103 无用导入清理、2 工具类私有构造器、SESSION→session、8 单行控制块展开）；`Checker.severity` 提为 **error**——全规则硬阻断、报告 0 违规，负向探针 BUILD FAILURE，全量 `mvn -o test` 1377/0 失败/2 skip 与波前零回归。④ **release gate**——`cargo build --release --offline` 1m08s 通过。⑤ **host E2E 失败排查与修复（2026-10-07）**——首轮 mock-full 2 失败经基线 A/B 归因：circuit toast 为基线既有竞态（compact 早于页面 `GET /api/v1/events` SSE 订阅 650ms，push-only 事件无回补）、session-branch 为前序 success toast 队列遮挡 send 的时序 flaky（HEAD 2 挂 1 过，格式批 420 文件 token/配置筛证无语义差异）；修复 `186831ca`（circuit 等 SSE 就绪再 compact + sendChat 点击前有界排空 toast）与 `311014af`（session-branch serial 双测预算 30s→90s），断言语义不变；验证轮 2 3/3 过，全量 mock-full **62 passed/0 failed/34 skipped 对齐 0440 基线**（报告 `.local/dev/bl79-e2e-final.json`）。同步 CP AGENTS 与 DEV-002 中英、四包证据与 BL-79 台账。⑥ **Compose E2E 车道执行与分类（2026-10-07）**——`e2e-real` 全量 **16 failed/44 passed**：失败族全部集中在 workspace/chat 实时链路（chat 页 textarea 不渲染、发送渲染、workspace 页 console/hit-test、mobile 聊天控件），login/register/settings/静态截图/legacy 路由全过；栈内证据为 CP→Runtime `circuitBreakerOpen failureCount=15`（§11 探针属性错配既有缺口）+ `STORAGE_UNAVAILABLE: sentinel mismatch` + §1 agent-rebind env 未下发，构建期 Spring AOT 报 Hibernate dialect 告警但镜像正常产出；**同一代码在 host 拓扑 62/0 全绿**，交叉证明为既有车道拓扑缺口而非本批回归。按既有缺口记录（不并入 BL-79 通过判据）。**冻结裁定（2026-10-07 用户）：容器化发布形态与 docker runtime 两块均冻结——短期不考虑、不涉及，未来会话遇到 compose E2E（`test:e2e`/`e2e-real.mjs`）与 Runtime Docker 测试集一律跳过，不构建镜像不发射**（发现点见 `xh-host-e2e-pitfalls` SKILL §0；解冻需新裁定）。
+- 会话级 Follow-up 队列：每个 Session 一条持久 FIFO，容量 5；完成或撤回后释放名额。
+- Follow-up API：`GET/POST/DELETE /api/v1/sessions/{sessionId}/follow-ups` 与
+  `POST .../continue`；新建入队返回 202，幂等重放返回 200。
+- 队列推进：父 Run 成功、部分成功或失败后自动续跑下一项；父 Run 取消或
+  ambiguous 时整队暂停。
+- 已 admission 的 ambiguous 子 Run 不重放；附件与分支归属在 admission 时重验，
+  失效即暂停队列。
+- 普通 Chat 在队列未清空时返回 409 `FOLLOW_UP_QUEUE_NOT_EMPTY`；删除意图期间
+  队列变更与普通 Chat 返回 409 `SESSION_DELETING`。
+- 跨用户、跨工作区或跨租户访问 Follow-up 返回 404 `SESSION_NOT_FOUND`。
+- UI 新增 Follow-up 队列面板与显式「排队」按钮；刷新后从 snapshot 恢复列表与状态。
+- Run 取消：`POST /api/v1/chat/runs/{runId}/cancel`，run 进入 `cancelling`；
+  聊天输入区提供停止按钮。
+- Run 恢复：`GET /api/v1/chat/runs/{runId}` 返回 run 状态与活跃审批；
+  UI 显示「已恢复 / 已取消 / 请重试」三态横幅。
+- 刷新后待决审批可继续 approve/reject；关闭审批弹窗不自动 reject。
+- 审批错误语义：不存在 404 `APPROVAL_NOT_FOUND`；决策进行中或冲突 409；
+  过期 410 `APPROVAL_EXPIRED`；`dispatch_unknown` 可显式重试。
+- CP 重启恢复：可恢复的 `awaiting_approval` 继续；不可恢复的活跃 run 标记
+  `ambiguous`，错误码 `CP_RESTARTED`。
+- 会话删除：先取消该会话全部非终态 run，最多等待 2s 终态投递，再执行删除；
+  成功后发送 SSE `complete` 并关闭订阅。
+- CP 健康检查每 10s 轮询 Agent / Runtime；连续 3 次失败熔断，30s 后
+  half-open 探测。
+- Agent 不可用时 chat 请求进入暂存队列，TTL 60s；恢复后自动 drain 重发。
 
-- **PLAN-0414 上下文模板与组件配置（M1+M2 主体，未发布）**：① **配置域 `context-templates`**：仿 agent-templates 显式分层读写（三层白名单注册、merged effective 拒绝、instance 层非 ADMIN 403），schema `config-schemas/context-templates.json`（九类组件按类型属性校验）+ 导入样例注释块 + UI store 白名单四处同步；模板 `id+version` 追加不可变（修改/删除/跳号 409 `CONTEXT_TEMPLATE_REVISION_IMMUTABLE`），组件标记 `{{component:<instanceId>}}` 引用校验。② **Session 钉住与 Run 快照（V48）**：`sessions.context_template_layer/id/version` 创建时解析（provider/model 默认 → 用户默认 → instance 默认 → 内置模板）或显式选择；`PATCH /api/v1/sessions/{sessionId}/context-template` 换绑（未知修订 404）；admission 原子复制 `chat_runs.context_template_snapshot`，模板编辑不漂移在途 Run；V48 为纯 schema（三列 DEFAULT 钉内置模板，不携带数据清理；存量清库=迁移前置 `dev:reset` 运维动作，用户 2026-10-03 裁定「先清库，迁移里不该清」）。③ **UI**：设置页 `ContextTemplatesPanel`（Markdown 文档编辑 + 组件插入/JSON 属性 + 配置级构建预览，版本追加保存）与聊天页 `SessionContextTemplate` 绑定选择器。验证：CP 定向 `ContextTemplateIntegrationTest` 8/8（PG testcontainers 含 V48 迁移）+ 回归 `ConfigControllerTest` 24、`SessionIntegrationTest` 16、`ChatIntegrationTest` 13；UI 单测 33 + `ChatPanel` 10、typecheck/oxlint 通过。OpenAPI（新 PATCH 路由 + Session/绑定 schema）、inventory、DEV-014 §8f、DEV-017、DEV-019（V48 行与字段）同批同步；运行期上下文装配归 PLAN-0415。
+#### 上下文、模板与用量
 
-- **PLAN-0407 主体授权与会话派生模型（授权面对外行为，未发布）**：① **policy rules 裁决引擎退役（breaking，未发布）**：授权道改为 grant 一跳查表（`GrantAuthorizationService`：HardGuard L0 → grants 查表 → approval，grant deny 不进审批、不建 pending approval；无权限集命中 = 拒不弹，翻转原「无规则默认 ASK」），规则求值产 allow/ask/deny 的授权裁决与 `/api/v1/policy/rules` CRUD（list/create/conflicts/delete）移除，`LayeredPolicyResolver` 仅保留 shape-aware resource matcher 与 `manual/auto` 模式常量；`/api/v1/policy/domains` 词表与 ToolFace 分类保留，`policy_rules` 表与 `PolicyRuleService` 仅保留审批复用存储 + `policy_revision` 失效源（迁名后置，审批存储侧 `ApprovalGrantWriter.RulePlan` 不退役）；permission-rules UI 页退役随 PLAN-0374 T3.4 交付；② **`approval-policy` 新增 `askActionClasses[]`**：要问 actionClass 清单（缺省 `write`/`exec`/`delete`/`credential`/`CREATE_ACCOUNT`/`CREATE_TEMPLATE`/`MANAGE_WORKSPACE_AGENTS`/`SPAWN_AGENT`；在册 + `mode=manual` → 弹审批、在册 + `mode=auto` → 放行记 `allowed_by`、不在册 → 授权过后直过；缺配置回退代码默认清单，显式空数组 = 什么都不问），schema 与 `config.import.example.jsonc` 同批；③ **新增内部分级查询 API**：`GET /internal/v1/queries/tier1/status`（沿 provenance 单向向下 + 同 workspace 免 grant 的状态元数据 `{sessionId,runId,state,at}`，无内容字段）与 `GET /internal/v1/queries/tier2/access`（同链规则 + 唯一授权内核判定，无显式 grant 即 403），service Bearer；④ **注册默认最小集断言**：新注册 USER `source=default` 权限集 = `read/write/delete/exec/network` 五类（`credential` 不在 USER 默认集）+ 仅本人资源（subject/workspace 隔离 + HardGuard L0 路径收口），断言测试落地。OpenAPI/inventory、DEV-003/014 与根级 SPEC（`spec/security/principal-workspace-scope.md`）同批同步；证据见 `plans/PLAN-0407-XH-principal-scope-derivation/evidence/`（t2-7 / t2-8 / t3-1）。
-- **PLAN-0367 XH CP 维护批（F1 约束保留 + DDL-13 级联修复 + 归档残留）**：① **F1**：`ContextService` shrink 失败降级（`fallbackReason=shrink_failed`）的截断摘要此前只含 `[Goal]`+`[Recent]`，会静默丢弃 `[Constraints]`（0355 实测 1/54 触发丢 2 条；触发条件与模型无关，默认 `rule` 路径同样可达）——现注入 `ConstraintExtractor` 并输出 `[Goal]+[Constraints]+[Recent]`，prior 约束经 `SummarySections.parse` carry-forward，与两个 provider 同源（0354 I3）；② **DDL-13**：V34 将 `operation_extensions` 两目标 FK 由 `ON DELETE SET NULL` 改 `ON DELETE CASCADE`（`ck_operation_extensions_target` 保留），修复含 `llm_usage`/`job_state`/`mcp_call` 档案的会话硬删被 CHECK 阻断（整事务回滚；0352 M0 双库复现）——硬删随账本删除 extension 档案为接受的取舍（登记于 backlog DDL-13）；③ **归档残留**：7 处指向旧活跃区的引用改指 `plans/archive/20260919/…`（journey-b spec 证据路径、LlmSummaryProvider 注释、DEV-014/018/019、本文件）；V33 迁移注释按「迁移文件不可变（Flyway checksum）」豁免保留历史路径。验证：`ContextServiceTest` 13/13（含新 shrink_failed 约束保留用例）、`OperationLedgerFreshMigrationTest` 19/19（含 V33→V34 升级与 CASCADE 结构）、`SessionIntegrationTest` 14/14（含 extension 会话硬删级联）、`OperationServiceIntegrationTest` 32/32、`JobStateServiceIntegrationTest` 10/10、`mise run validate` 全绿；文档面 DEV-018/019 与迁移水位 V1–V34 同批同步。
-- **PLAN-0355 摘要质量与成本门（裁定：reject → 保持规则式）**：以固定样本（8 段 × 四类场景 × N=3）对照规则式与 LLM（`xiaomi/mimo-v2.5`、`summaryTimeoutMs=45000`），按 M0 冻结判据逐维判定——LLM 失败率 35.2%（18 timeout + 1 shrink_failed / 54）、延迟 p95 44,391ms（阈值 10s）、约束保留 96.97%（规则式基线 100%）、ITT carry-forward 关键项回归 4、冲突消解 0.5（边界）→ **reject**；CP `LlmSummaryProvider` 代码默认 `"llm"` → `"rule"` + 注释，`config.import.example.jsonc` 示例同步（schema/UI 无需改；显式 `llm` 仍合法、失败自动回退不变）；台账新增 CTX-4。复测先决：修复 F1（`shrink_failed` 截断摘要丢 `[Constraints]`，1/54 触发即丢 2 条约束），并以 p95 ≤10s 的 provider/model 按冻结判据复跑。证据：`plans/archive/20260919/PLAN-0355-XH-quality-cost-gate/evidence/`（`gate-decision.md` / `quality-baseline.md` / `cost-backtest.md` / `validation.md`）。
-- **PLAN-0354 摘要提供方 seam 与 LLM 回退**：压缩摘要从规则式扩展为可切换的 `SummaryProvider` 接缝——`LlmSummaryProvider`（`@Primary` 默认实现，初始默认 `context-policy.summaryProvider=llm`；0355 质量门裁定后默认 `rule`，见上条）经 CP→Agent 内部路由 `POST /internal/v1/agent/summarize` 调用模型（CP 签发 2 分钟短租约、Agent 经既有 provider-leases redeem 兑换；固定六节 prompt；usage 三档 real/estimated/fallback），`RuleBasedSummaryProvider` 保留为 0341 基线（`summaryProvider=rule` 时直属规则式，非回退）。任一失败（`no_credential` / `lease_failed` / `timeout` / `agent_error` / `invalid_output` / `shrink_failed`）在 `LlmSummaryProvider` 内全捕获降级规则式并填 `fallbackReason`，不抛出、不阻塞 run（I1）；`ContextService.compact/compactForOverflow` 只依赖接口。`compaction.applied` 前向兼容追加 `provider/model/durationMs/beforeTokens/afterTokens/source`（仅回退时 `fallbackReason`、仅 LLM 完成时 0343 同名 `usage`，写入前经 `UsageCostMapper` 计价，`unmapped`→`cost=null`+warn）；输入有界（单条 4000 chars + 复用 `pruneWindowChars` 预算 + omitted marker），`[Constraints]` 永不进 LLM（I3，代码抽取后拼接）；`compact()`/`compactForOverflow()` 去 `@Transactional`（外部 HTTP 不得持有 DB 事务）。`context-policy` 增 `summaryProvider`/`summaryModel`/`summaryTimeoutMs` 三键（schema + import 模板同步；UI JSON 透传无需改动）。验证：CP 定向（`LlmSummaryProviderTest`/`SummaryInputBudgetTest`/`AgentSummarizeIntegrationTest` WireMock）、Agent `test_summarize`、`mise run validate` 退出成功；host journey-d 真实链路覆盖回退路径（无 BYOK 环境），LLM 成功路径启用与质量门归 PLAN-0355。openapi + inventory + DEV-013/014/018 同批同步。
-- **PLAN-0366 XH MCP 状态可见与单 job 取消**：把 0347/0344 已产出的后端事实接成产品面。① **状态查询**：CP 新增 `GET /api/v1/workspaces/{workspaceId}/mcp/servers`（成员可见，薄代理）——Runtime `SessionSnapshot`（wire `server_id/state/attempt/last_error/since_ms/epoch`）在 CP 侧做唯一一次显式 camelCase 键名映射（`serverId/state/attempt/lastError/sinceMs/epoch`，`state` 保持小写字面量），错误表冻结（404 `WORKSPACE_NOT_FOUND` / 409 `WORKSPACE_DESTROYING|BUSY` / 503 `WORKSPACE_MATERIALIZATION_FAILED` 透传；不可达/超时/不可解析/未知码 → 502 `RUNTIME_UNAVAILABLE`；首次查询可能触发物化，接受不反向改 Runtime）；② **单 job 取消**：Runtime 新增内部路由 `POST .../jobs/cancel`（`{jobId}` → `{jobId,status:cancelled|failed}`，复用四阶段终止，404 `JOB_NOT_FOUND`），CP 新增 `POST /api/v1/operations/items/{itemId}/cancel`（owner-only，与 job-output 同键位；非归属/不存在一律 404 `OPERATION_ITEM_NOT_FOUND`，无 403；已终态幂等 200 + 原状态 + `changed:false`；终止未确认 502 `JOB_CANCEL_UNCONFIRMED` 不改档案；Runtime 404 → 档案落 `orphaned`（新增 `cancelReason=job_missing`）；取消 job ≠ 取消 run）；归属校验通过且存在档案的每次调用写 `operation_events`（`event_type=job.cancel`、`actor=user`、payload jobId/workspaceId/runId/result/changed），不改写 `ledger_operations.actor_type`；③ **缓存修复**：CP `toolServerCache` 在 stdio `tools/list` 转发非 2xx 时移除该 serverId 的全部旧映射（warn），部分失败不影响其他 server 合并（防 `tools/call` 误路由）；④ **UI**：设置页 workspace 标签新建 stdio 服务器列表（配置 ∪ 快照合并，五态徽章 +「无记录」行 + 失败原因 + 30s 轮询/页面不可见暂停），job 卡片取消按钮（二次确认/pending/未确认与不可达反馈，不改 run 状态区）。验证：CP 定向 20（映射/错误表/缓存失效/取消全分支含审计与 404 负例）、Runtime 映射用例 1、UI 单元 25；host 真实浏览器 E2E（徽章 ready/failed/无记录 + 桌面/移动截图 + 同 run 双 job 取消其一的 network/DOM/审计证据）；openapi + inventory + DEV-014/016 同波次同步。
-- **PLAN-0352 会话删除收尾与清理批**：① **LIF-1a/1b**：会话删除改为在删除事务外先取消该会话全部非终态 run（`ChatRunCancellationService` 共享取消编排，复用 PLAN-0317 收敛链），有界等待终态投递（≤2s）后执行删除，并以 `complete` 收尾 SSE（修正旧 `complete` 口径）；② 清理面：Agent `ruff format` 全量重排（46/91 → 91 files formatted，`ruff format --check`/`ruff check` 通过），过时注释逐条判活后无遗留（唯一登记项已由 PLAN-0347 `0206cf5` 消费）。验证：CP 定向 70/70、Agent 447 passed/15 skipped、`mise run validate` 退出码 0；host 真实浏览器 2 passed（SSE 关闭语义）。台账：DEV-018 新增收尾节；DDL-13（含 `operation_extensions` 行的会话硬删被 `ck_operation_extensions_target` 阻断）与 LIF-1c（`scope=session` 存活 job 无处置入口）登记 backlog，LIF-1c 承接 PLAN-0353。
-- **PLAN-0351 Schema/DDL 清理与账本改名**：① **M1**：V30 直接 ADD `ck_ledger_operations_chat_session`（`kind='chat' ⇒ session_id IS NOT NULL`，免存量迁移）；V31 补 FK 子列索引（`idx_chat_runs_workspace_id`、`idx_operation_events_item_sequence`、`idx_operation_events_attempt_sequence`）；V32 删死列（`workspaces.settings/storage_path`、`users.settings`、`messages.metadata`、`mcp_remote_servers.auth_config`；新 JSON 列一律 JSONB，`messages.attachments`/`operation_items.policy_summary` 例外登记）；`operation_events` append-only 由测试钉住（不引入 DB 触发器，决策 #6）；`getOperationTrace` N+1 修复（K=1/K=10 `prepareStatementCount` 4/4，Δ=0）；② **M2**：V33 `session_operations` RENAME `ledger_operations` + 14 项跟随改名（PK ×1、FK ×4、CHECK ×5、索引 ×4；子表侧 FK 名不变），Entity `LedgerOperation`/Repository/测试同步；旧名→新名映射登记于 `plans/archive/20260919/PLAN-0351-XH-schema-cleanup/spec/migration-contract.md` §5。验证：fresh V1→V33 迁移链回归 + 真 PG 结构对账、`ddl-auto=validate`、`mise run validate` 退出码 0（CP 941/941、Agent 447、UI 72 文件、Runtime lib 217）。
-- **PLAN-0349 XH OAuth token broker**：remote MCP 的 access token 取用从「每次调用现刷」收口为 **CP 进程内 broker**（`OAuthTokenBroker` + `OAuthCredentialRepository.findForUpdate` + `OAuthBrokerException` + `OAuthRevocationClient`）：① **缓存**按 `(userId, workspaceId, serverId)`，TTL `clamp(expires_in − 60, 0, 300)` 秒（缺 `expires_in` 用 300s，`ttl=0` 返回但不缓存）；② **单飞**同键并发只发一次 provider 刷新，等待方共享同一结果/同一失败，撤销代数防止「撤销后缓存被在飞刷新复活」；③ **轮换写回**在凭据行锁内串行（`SELECT ... FOR UPDATE` + PLAN-0346 `lock_timeout`，超时 503 `OPERATION_LOCK_TIMEOUT`），刷新不再互相 `invalid_grant`（T0.2 探针已运行态复现原竞态）；④ **错误两档**：401 `OAUTH_REAUTH_REQUIRED`（缺凭据 / 非 AUTHORIZED / scope 不符 / provider 4xx 明确拒绝）与 503 `OAUTH_TOKEN_UNAVAILABLE`（不可达 / 超时 / 5xx），Runtime 按 HTTP 状态消费（首取 401/403→`authorization_required`、其余→`token_broker_unavailable`；401 重取点承袭 `remote_mcp_error_response`），内部端点 400 仅参数校验；⑤ **撤销**本地终态 + 缓存立即失效 + 提交后 best-effort RFC 7009（metadata 发现撤回端点，无端点/失败不阻断）；⑥ **观测**结构化事件 `oauth_token_hit/miss/refresh/merge/revoke/failure`（`requestId` + 三元组），token 与 provider 响应体不落日志。验证：CP 定向 25（单飞/缓存/TTL/撤销交织/错误映射/脱敏/RFC 7009 + PG 强制交错 S4 与锁超时 503）、Runtime 映射用例 2；openapi + DEV-016 同波次同步。
-- **PLAN-0347 Backend seam 与 bridge 收敛**：stdio MCP 从「容器内 HTTP bridge + 发布端口/容器 IP」改为**长驻 `exec attach` 会话直连**（`mcp_session.rs`：`(workspace, serverId)` 单会话、状态机 starting/ready/restarting(n)/failed/stopped、预算 3 次 + 退避 1/5/15s + 冷却 5 分钟半开、FIFO 单飞 + `MCP_SESSION_BUSY`、按 id 配对与无 id 通知旁路、stderr 脱敏、容器内 `ps` 固定串 kill（`inspect_exec` pid 属宿主命名空间不可用于容器内 kill、EOF 不保证退出））；宿主执行层新增 `SandboxBackend` 接缝（`backend.rs`：`ensure/destroy/execute/capabilities` + `declared/probed/reason` + `Unsupported` fail-closed，destroy 路径经接口）；生命周期唯一写入口收口（`Lifecycle::begin_materialize/register_ready/mark_ready/fail_materialization/evict`，Registry 状态写方法降 `pub(crate)`，ensure/reaper/config-poll 零直写）；配置轮询改会话 reconcile（仅 ready 实例、失败保留现状 CHN-2、spec 变化/删除停会话）；daemon HTTP 与 39001 端口发布删除（`--oneshot` 保留，创建健康检查改 exec 探针）；`McpProcessManager`/`mcp_bridge`/`capability.rs` 退役。验证：Runtime lib 217 + 真容器会话测试（惰性建会话/往返/杀进程自愈/失败显式/对账停止/清理零残留）+ fmt/clippy 0；openapi/inventory/AGENTS/DEV 同波次同步。
-- **PLAN-0344 durable job 档案与续看**：job 事实面补齐——① **档案**：新增 `job_state` extension v1（锚定 tool_call item；按状态机前进 upsert——行锁 + 唯一索引竞争重试 + 终态不可回退；`scope` 前向占位固定 `session`），三源回填（MCP 代理拦 start 响应建档 / get·cancel 结果同步 / 5min 对账只查档案内 running）；② **续看**：`GET /api/v1/operations/items/{itemId}/job-output`（owner-only，字节游标分页，缺省 64KiB / 上限 1MiB；`nextOffset` 恒为 UTF-8 rune 边界，Runtime `utf8_safe_chunk` 单一修点；容器销毁 `JOB_OUTPUT_LOST`、TTL 清理 `JOB_OUTPUT_EXPIRED` 显式区分、Runtime 不可达 502），Runtime 新增内部路由 `jobs/status|output` 与结构化 `read_job_output` op；③ **终态收敛**：destroy 窗口内 Runtime 枚举存活 job 并在删除响应返回 `jobIds`，CP 落 `orphaned`（枚举失败 fail-closed）；④ **计时**：运行时限按累计运行时间（`paused_at`/`paused_total_secs`，reaper 暂停前打点、unpause 激活后折算，消除「解冻即 timeout」误杀）；⑤ **UI**：messages DTO 增 `jobSummary`，刷新后 job 卡片可重建并分页续看（中英 i18n）。修复既有缺陷：`JobInfo` 序列化 snake/camel 不一致导致 `get/list_background_process` 必现缺字段（契约测试钉死）。验证：CP 59（JobState 10 / 端点 4 / McpProxy 45）、Runtime cargo 新增 7；openapi + inventory 同波次同步。
-- **PLAN-0346 账本并发一致性（A–E 空隙 + 读端 + 有界等待）**：账本/context 写路径并发收口。① 派发成功按**四段判定**收 mcp item 终态（HTTP 200：`result.isError=false`→completed、`=true`→failed、JSON-RPC `error` 对象→failed（仅 `error.code`，不带 message 原文）、不可解析→留对账）；② `appendExtension` 并发撞唯一索引改为 **REQUIRES_NEW 新事务重查比较**（同 payload 幂等命中，异 payload 仍 409）；③ `startAttempt` 行锁内取号；④ `context_events` 取号对齐 Session 行锁（`SessionRepository.findByIdForUpdate`）；⑤ 新增只读读端 `replayOperation`（最小重放投影：status/id/sequence 对账 + 可定位报告）与 trace 增量字段 `toolCallPairs`（agent/mcp 双行配对，`OperationViews` 双端透传，公开端向后兼容）；⑥ **有界等待**：`DbLockTimeout` 事务级 `SET LOCAL lock_timeout`（`cp.lock-timeout-ms` / `XIHE_CP_LOCK_TIMEOUT_MS`，默认 5s，H2 测试跳过），超时经 `CannotAcquireLockException` 统一映射 **503 `OPERATION_LOCK_TIMEOUT`**（日志 `event=operation_lock_timeout`）。验证：McpProxy 45 / OperationService 29 / EventStore 1 / LedgerLockTimeout 3（真 PG 演练：持锁快速失败、无残留行、释放即恢复、HTTP 503 错误码）/ ChatRunLease 22 / H2 性能烟测 1 全绿；openapi + inventory 同波次同步。
-- **PLAN-0343 用量与成本契约**：usage 事件增 `model`（`provider/model`，Agent SSE 出口注入，pricing 查表键）；CP `persistUsageExtension` 为**唯一 cost 计算点**（run 终态一次映射）——ConfigService 新增 **`pricing` 域**（instance-only，per-MTok：`models.<provider/model>.{inputPerMTok,outputPerMTok,currency}`，schema/import 模板/代码默认三处同步），映射后同源落 llm_usage extension（schemaVersion 仍 1）、context event `llm.usage`、UI SSE `usage` 事件（原「吞事件 audit-only」改为转发，每 run 一次 done 前）；unmapped → `cost=null` + log warn `usage_cost_unmapped`（禁 0，I2）；存量无 `model` 行原样保留、聚合计 partial。内部只读聚合 `UsageAggregator.aggregate(sessionId)`（测试与 0355 消费；**无公开 `/usage` 端点**）。UI 会话信息区一行（ChatView + WorkspaceView header）：`in/out tokens · cost 或 未映射 · source 徽章`。OpenAPI SSE example 补 `usage` 事件。验证：CP 定向 3 绿（含 pricing 映射与 unmapped null 成本集成测试）/ Agent 48 / UI 164 + vue-tsc 0 err；host 真实浏览器 2 passed（`未映射 real` 行渲染 + 截图 + CP 日志三源互证）。
-- **PLAN-0365 host E2E 遗留失败排障**：判定 6 根因并处置——产品缺陷修复 ×2（①工作区点文件现在自动打开编辑器辅助面板（0328 M3 布局重构后的回归）；②`loadTree` 竞态：进行中加载吞掉变更后刷新，`loadTreePending` 排空重跑）；checkpoint 语义补齐（materialize fast-path 同步补 C0 capture，cleanup 后可重捕基线）；e2e 基建 ×2（external 模式持久化 fakeOAuth/MCP/LLM 端口；external 复用栈支持 llm-mode 切换：起 fixture + 重导入 provider 配置）。全量 host E2E 失败面从 10 spec 收敛到 4（全部为 Agent 单 workspace 绑定（PLAN-262）的结构性预期失败，单 spec 复跑口径全绿；根治归 PLAN-0365 移交的 PLAN-0348 rebind）。基线口径与判定矩阵见 `plans/PLAN-0365-.../evidence/`。
-- **PLAN-0345 工作区生命周期核心**：Runtime 新增 `lifecycle.rs` 六态权威状态机（`Lifecycle` 单一写路径 + `ExecutionLease` in-flight 执行权，无心跳/无持久化/重启 rebuild）；Registry 降级可重建缓存，旧 `Suspended/Released` 不再写入（statuses 保留 `released` 字面供 UI「已释放」推导）。M-2：materialize 对 Paused 容器先 unpause（禁 force recreate，失败 fail-closed）；M-3 锁语义补验收测试（取消只取消等待/超时锁后计时）。destroy：进入即置 `destroying`（迟到 ensure/materialize → 409 `WORKSPACE_DESTROYING`，CP 原样透传不 collapse 502）、完成注销无常驻 `destroyed` 态、失败可区分。idle reaper 收敛 3 档（原 7d `Released` 档删除）。REST read/list/stat 收口 executor router（真实容器断言 list/open exec；binary write 仍 host 例外=债）。CP `mapRuntimeState` 6 态分支（`paused/stopped/destroying` 不再落 degraded）+ UI `STATUS_META` 同步。openapi 登记 409。验证：cargo 全套全绿（lib 213）、CP 848、`mise run validate` 0 error。
-- **PLAN-0342 诊断回灌与工具卡片呈现**：Agent 新增 `context/diagnostics.py`——`extract_command_result` 容错提取 `(stdout, stderr, exit_code)`，`extract_diagnostics` 按冻结 L0 规则 `path:line[:col]: message`（path-like 锚定 + 保守 severity/kind 映射）解析失败命令，未命中保留原文不改写（L2）；会话级 `DiagnosticsLedger` 连续重复抑制（解析成功的零退出 = 观察空集清除，复现重新回灌）；预算 Top-N 20 / 单条 1k / 命令结果中段 48k 头尾保留。四通道回灌：不可信信封内 `<diagnostics>` 文本块（仅 items 非空）、`ToolMessage.artifact = {"diagnostics": bundle}`（`response_format="content_and_artifact"`，不进模型 wire）、durable `tool.result` payload、SSE `tool_result.data.diagnostics`（CP relay 原样透传）。UI `ToolCallCard` 有诊断时整卡自动展开（前 3 条 +「另有 N 条」，原文回退默认折叠）。
-- **PLAN-0341 上下文管道与 prune（M1）**：`CONTEXT_OVERFLOW` 补进 relay 白名单并接「至多一次」重跑（force-compact 旁路冷却 → 预检 → 复用原 runId；首次溢出不落终态；二次超窗显式文案）。prune 升格为事件化墓碑（`context.prune`，hash/size/首尾；CP/Agent 投影防复活）+ 装配熔断不对孤悬 tool 结果 + `pruneWindowChars` 固定窗。摘要收敛：分节 carry-forward / 同节去重 / Work State 归档、缩减失败降级截断、恢复带熔断（`context.compaction_circuit`，overflow 优先）。SUM 去双写（摘要只走 `epoch.system_messages`）。SC `[Constraints]` 代码抽取（用户显式约束 + 已决审批）。`context-policy` 增 `maxInputTokens`/`pruneWindowChars`/`recoveryBand`/`maxConsecutiveIneffective`，Agent 经 `context_policy.resolve` 真生效（tokenizerRef allowlist）。U3/U4 toast（overflow 重试 / 熔断开闭）。公开 `POST /api/v1/sessions/{id}/compact` 补登 openapi。定向：CP 844 / Agent 406 全绿。
-- **PLAN-0340 上下文源与注入**：每 run 前置刷新 `AGENTS.md`（`execAsync` 锁内）→ epoch **L1/SUM 分槽**（`source_hash`/`summary_hash`/`l1_rendered`），压缩不再清 L1、源变更替换 L1 槽；跨 session 首注入不被 workspace hash 抑制；失败清源可见（`status=failed`）。L1b env（cwd/platform/date/shell + Runtime `git-facts` branch/HEAD，无 dirty）。工具输出不可信包装；最小 JIT 目录标记。U1 `GET /api/v1/context/{id}/sources` + `ContextSourcesU1`（元信息无正文）；U2 SSE `context_sources_changed` + toast（仅 AGENTS 链变更）。V29 清空 `context_source_hashes`；`context-policy` 增 `agentsMdMaxBytes`/`envMaxBytes`；inventory/openapi 同步。定向：CP context + Agent 50 + UI chat 套件绿；`scan-log-secrets` clean。
-- 上下文管道贯通与自动压缩（PLAN-294 M0-M3）：① **对话历史进 LLM**——LangGraphRunner 输入组装改为消费 CP 投影快照（`context.messages`，截断最近 20 条为触发前熔断），多轮对话从无状态变为有记忆（journey-d D1 Host 实证）；② **assistant 回复落事件流**——`assistant.responded` 事件（投影映射为 ai 消息，UI messages 表与事件流同源）；③ **压缩语义修复**——`applyCompaction` 保留最近 K=10 条 + 将摘要写入 `epoch.system_messages`（runner 真正可读）、`compact()` 从上一条游标增量取数（RunningSummary 形态）、结构化分节规则摘要（Goal/Decisions/Files/Errors/Recent，标识符逐字保留）；④ **自动压缩门**——`shouldAutoCompact` 升级为真实信号版（llm.usage context event + 模型窗口 70% 软阈值 + 消息/工具数兜底 + 10 事件冷却），接入 run 启动前置（锁内、失败降级）；⑤ **超窗兜底**——runner 捕获 `ContextWindowExceededError` → `CONTEXT_OVERFLOW` 结构化错误码；⑥ **手动压缩**——`POST /api/v1/sessions/{id}/compact`（USER 可达 + 活跃 run 锁）+ `contextPolicy` config schema（per-model maxInputTokens/tokenizerRef/阈值）；⑦ **usage 管道**——relay 拦截 usage 事件落 `llm_usage` operation extension（V10 放开 kind CHECK）+ `chat_runs.token_count` 语义修正（chunk 计数→真实/估算 totalTokens）+ `include_usage` 开启 + RunUsage 双值（估算+真实+source 三档）。测试：agent 257 / CP 13 定向全绿；journey-d D1+D2 2 passed；journey-c 4 passed（含历史上下文审批流）。已知 P1（附录 G.5）：非 fixture 触发的 MCP executor 请求 30s 挂起待排障。
-- E2E 效率基建：e2e-host `--persistent/--teardown` 驻留栈模式（复用运行 17s/轮 vs 全栈生灭 ~4min）、失败 run 自动保留日志与 DB 状态快照（context_events/operation_extensions/chat_runs）、12633 dev runtime 冲突预检与处置指引、>3 天旧 run 目录自动回收；fake-llm-server `history-marker` 模式（多轮记忆断言）与 write_file 阶段判定修复（M1 历史 tool 消息不再误判 followUp）；journey helper 抽取（register/seed/send/terminal-wait/empty-state 恢复）。`scan-log-secrets` 挂入 `mise run lint`（lint:log-secrets）。
+- 上下文源：每 run 前置刷新 `AGENTS.md`；`GET /api/v1/context/{sessionId}/sources`
+  返回元信息，不含正文；SSE `context_sources_changed` 触发 UI 提示。
+- 上下文预算：`model-config` 的 `maxInputTokens`、`pruneWindowChars`、
+  `recoveryBand`、`maxConsecutiveIneffective`、`agentsMdMaxBytes`、`envMaxBytes`
+  均可配置；未设置时使用代码默认值。
+- 自动压缩：达到模型窗口 70% 时触发；超窗时 `CONTEXT_OVERFLOW` 至多重试一次；
+  prune 写事件墓碑，压缩熔断在连续无效后暂停重试。
+- 手动压缩：`POST /api/v1/sessions/{sessionId}/compact`；必须带 `branchId`，
+  活跃 run 期间返回 409 `BRANCH_LOCK`。
+- API 请求模板：组件清单跟随模板修订；Session 通过
+  `PATCH /api/v1/sessions/{sessionId}/api-request-template` 钉住
+  layer / templateId / version；run admission 复制模板快照。
+- 摘要提供方：`model-config` 的 `summaryProvider` 默认 `rule`，
+  `summaryModel` 可选，`summaryTimeoutMs` 默认 15000ms；`llm` 为显式选项，
+  失败自动回退规则式并记录 `fallbackReason`。
+- 用量与成本：usage 事件带 `model`；CP 在 run 终态按 `pricing` 域的
+  每百万 token 输入/输出单价计算一次成本；未映射时 `cost=null` 并告警，不写 0。
+- UI 会话信息区显示输入/输出 token、成本或「未映射」、source 徽章。
+- 诊断回灌：失败命令的 `path:line[:col]: message` 被解析、去重并限量回灌；
+  工具卡片有诊断时展开前 3 条与总数，原文回退默认折叠。
+- 任务连续性：TaskPlan / todo / question 事件持久化；run usage 记录
+  输入/输出/总 token、轮次、工具调用数、耗时与成本。
 
-- post-290 加固三线（PLAN-292 M1-M3）：① **Grant 哈希匹配**——`approval_requests.arguments_hash`（V9 migration）+ `consumeApprovedGrant` canonical SHA-256 匹配优先（Python↔Java 同向量 fixture，无 hash 存量行走 legacy JSON 比较，仍 fail-closed），大参数 `write_file` 批准后不再因 preview 截断 409；② **工具面收敛**——契约测试新增 `INTERNAL_ONLY` 集（`apply_patch/create_snapshot/revert_snapshot` 保持 require_approval 但不上 Gateway，分类全量记账），Policy 死名对齐 Runtime 实现（`snapshot/revert→create_snapshot/revert_snapshot`），`write_file_binary` 死配置从 Policy/Proxy/Agent 三处清理，`read_file_range` 接通沙盒二进制安全实现（16MiB 预览上限；修复 Gateway 侧文本重复实现且硬编码 `is_binary:false` 的漂移）；③ **旅程 C 最小可恢复**——`GET /api/v1/chat/runs/{runId}`（所有权校验、leaseExpired、活跃审批派生 `awaiting_approval`）+ UI 恢复三态横幅（会话已恢复/任务已取消/请重试，SSE 错误与页面挂载自动触发）+ 刷新后 pending approval 重放可继续 approve/reject。修复 PLAN-290 收尾遗留回归：`McpProxyTest` 过时断言（补 Agent run header 表征 Agent 路径 + 新增 B2 用户直连旁路用例）、`WorkspaceServiceTest` 与 dev 栈的环境耦合（钉死不可达 runtime URL）。`journey-c.spec.ts` Host 用例 **4/4 PASS**（T6/H2/C1-C3/C2-reject，`XIHE_E2E_LLM_MODE=write_file` 标记模式）；实施中另修：operation 状态机 `waiting_for_approval→completed/failed` 缺口（批准后 run 收尾被拒永久卡住）、中继流中断误判 run 失败（approval_in_flight 时改为 ambiguous 收尾保持可恢复）、Gateway `read_file_range` 未接沙盒二进制实现的漂移。
+#### 工作区与运行时
+
+- 工作区创建接受可选 `profile`（`strict` / `coding` / `isolated`）与
+  `image`（`xihe/workspace:latest`）；非法值返回 400 `INVALID_PROFILE` /
+  `INVALID_IMAGE`。
+- `POST /api/v1/workspaces/{id}/materialize` 异步触发物化并返回 202；
+  归属校验失败 404，Runtime 不可达 502。
+- 工作区 UI：创建与设置弹窗、改名/删除二次确认；文件树与右键菜单；
+  移动端文件树 Sheet、聊天 Sheet 与全屏弹窗；环境五态、恢复说明、手动刷新与
+  Prepare。
+- 工作区生命周期：Runtime 使用 `creating/ready/paused/stopped/failed/destroying`
+  六态；destroy 期间迟到请求返回 409 `WORKSPACE_DESTROYING`；空闲回收三档。
+- 工作区删除：Runtime 清理在提交后 best-effort，失败只记日志。
+- Runtime 工作区工具按请求走 Docker exec；strict profile 使用
+  `network_mode=none` 与 `readonly_rootfs`；`--oneshot` 以 stdin 单帧进、
+  stdout 单帧出。
+- 后台 job 使用 `/tmp/xihe-jobs` 状态文件；TTL 15 分钟，最多 100 个，
+  输出上限 1MiB；取消按 SIGTERM → 3s → SIGKILL → 校验四阶段执行。
+- 文件写入经 openat2 的 `RESOLVE_BENEATH`、`RESOLVE_NO_SYMLINKS`、
+  `RESOLVE_NO_MAGICLINKS` 与 `RESOLVE_NO_XDEV`；二进制写入走
+  `POST /api/v1/workspaces/{workspaceId}/files/upload` 的 FormData 通道。
+- `apply_patch` 支持多文件两阶段原子写入；UI DiffViewer 支持 unified diff 与
+  Monaco 两种模式。
+
+#### MCP 与工具
+
+- MCP 服务器状态：`GET /api/v1/workspaces/{workspaceId}/mcp/servers`；错误表为
+  404 `WORKSPACE_NOT_FOUND`、409 `WORKSPACE_DESTROYING` / `WORKSPACE_BUSY`、
+  503 `WORKSPACE_MATERIALIZATION_FAILED`、502 `RUNTIME_UNAVAILABLE`。
+- 工作区设置页展示 stdio MCP 服务器列表：配置与运行时快照合并、五态徽章、
+  「无记录」行、失败原因、30s 轮询，页面不可见时暂停。
+- 工作区 Job API：`GET/POST /api/v1/workspaces/{workspaceId}/jobs`、
+  `GET .../{jobId}/output`、`POST .../{jobId}/cancel`。
+- Job 输出分页默认 64KiB、上限 1MiB，游标落在 UTF-8 边界；错误包括
+  404 `JOB_ARCHIVE_NOT_FOUND`、`JOB_OUTPUT_LOST`、`JOB_OUTPUT_EXPIRED`；
+  取消未确认返回 502 `JOB_CANCEL_UNCONFIRMED`。
+- 取消 job 不等于取消 run；job 卡片刷新后可重建并分页续看，取消按钮带二次确认、
+  pending 与未确认反馈。
+- Remote MCP OAuth：Authorization Code + PKCE；CP 回调保存加密凭据；Agent 只连
+  CP 逻辑端点；401 经 CP broker 刷新一次；`requestState` 带 TTL 且一次性消费。
+- OAuth token broker：按 user/workspace/server 缓存，TTL 取
+  `clamp(expires_in − 60, 0, 300)` 秒；同键刷新单飞；轮换在凭据行锁内串行。
+- OAuth 错误：401 `OAUTH_REAUTH_REQUIRED`、503 `OAUTH_TOKEN_UNAVAILABLE`；
+  撤销时本地终态、缓存失效，并 best-effort 调用 RFC 7009。
+- stdio MCP 改为按 `(workspace, serverId)` 的长驻 `exec attach` 会话；
+  状态机、3 次重试与退避、`MCP_SESSION_BUSY` 单飞；不再使用 HTTP bridge 或
+  39001 端口。
+- 工具面：带 `workspace_id` 的请求按需发现并注入 MCP 工具；纯 chat 只保留
+  审批与图片工具；缺 workspace 的 MCP 初始化显式失败。
+- Remote MCP 路由：系统 server 走 `POST /api/v1/mcp`，stdio 走
+  `/internal/v1/runtime/workspaces/{workspaceId}/mcp/stdio/{serverId}`，remote 走
+  `/internal/v1/runtime/remote-mcp/{workspaceId}/{serverId}/call`；`no-auth`
+  公开 server 跳过 broker；工具名冲突只给新者加前缀，别名落盘。
+- 工具能力门：provider catalog 提供 per-API-type `tools` 与 provider 级
+  `supports.toolsPartial`；当前 `catalogRevision` 为 v3；不支持的 apiType 在
+  dispatch 前失败，错误码 `LLM_TOOL_ROUTE_UNSUPPORTED`，SSE 返回 200 + `error`。
+- 用户直连 MCP mutation 不要求 Agent 审批，并记 Ledger `actorType=user`、
+  `kind=tool_call`；`web_fetch` auto-allow；`INTERNAL_ONLY` 工具不上 Gateway。
+
+#### UI 与客户端
+
+- Chat SSE 使用会话级持久连接：`done` 只结束当前 run，不关闭 SSE；
+  heartbeat 15s；重连单飞；token 逐段渲染。
+- `POST /api/v1/chat` 是唯一提交入口；缺少活跃订阅 409
+  `SSE_SUBSCRIPTION_REQUIRED`；并发超限 409 `CHAT_IN_PROGRESS`；
+  Agent 熔断返回 `AGENT_CIRCUIT_OPEN`。
+- 附件链路：批量上传、前端白名单与大小校验、自动发送、历史消息加载、附件删除；
+  通用 `FileUpload.vue` 支持选择与拖拽。
+- Markdown 支持 CommonMark + GFM、`<think>` 折叠块与行内 citation。
+- MessageScroller 组件族支持锚定、自动跟随、预加载保持、消息级跳转与可见性追踪；
+  打开聊天默认滚到 `last-anchor`。
+- 模型选择器使用 reka-ui `Combobox` + `Collapsible`，值采用 `provider/model`，
+  支持搜索、分组、收藏置顶、feature tags 与 context window。
+- 输入区改为圆角卡片，textarea 使用 `field-sizing: content` 自适应高度，
+  焦点环画在容器上。
+- 移动端使用侧栏抽屉与移动 IA；聊天、文件树与全屏弹窗各有移动入口。
+- 空聊天状态显示欢迎消息与建议提示卡片。
+
+#### 安全与契约
+
+- 公开 API 统一 `/api/v1`、服务间统一 `/internal/v1`；统一 Bearer、camelCase
+  与 Problem Details，MCP / OAuth 协议字段保持原样。
+- Chat SSE 使用 `Authorization` header 鉴权，token 不再出现在 URL query。
+- 服务端日志统一脱敏 token、JWT、Bearer 与 PEM；`X-Request-Id` 贯通
+  CP / Runtime / Agent。
+
+### Changed
+
+#### 破坏性变更
+
+- policy rules 裁决与 `/api/v1/policy/rules` CRUD 退役；授权改为 grant 查表，
+  审批触发由 `approval-policy` 的 ask 清单决定；`/api/v1/policy/domains` 与
+  ToolFace 分类保留。
+- 独立 `context-templates` 写入面退役；写请求返回 410
+  `CONTEXT_TEMPLATE_CONFIG_RETIRED`；上下文组件归属 API 请求模板修订。
+- 数据库 Schema 由 Flyway 单一管理，基线为 `V1__baseline_schema.sql`、
+  `V2__baseline_seed.sql` 与后续增量迁移；旧本地数据库需
+  `mise run dev:reset -- -Reset` 重建，不复用旧结构。
+- 工作区删除接口恒返回 204，移除非文档化的 502；数据库逻辑删除为权威。
+- stdio MCP 从容器内 HTTP bridge 改为长驻 `exec attach`；daemon HTTP 与
+  39001 端口发布删除。
+- Runtime 工作区执行改为 per-request Docker exec；host fs fallback、
+  `container_addr` HTTP 路径与 instance token 删除。
+- Provider catalog 当前 `catalogRevision` 为 v3；客户端需读取
+  `supports.tools`、`supports.toolsPartial` 与 per-API-type capability。
+- Session 模板绑定路由改为 `PATCH /api/v1/sessions/{sessionId}/api-request-template`；
+  `layer`、`templateId`、`version` 必须同时提供，缺一返回 400 `INVALID_REQUEST`。
+- Job API 收敛到 `/api/v1/workspaces/{workspaceId}/jobs`；旧
+  `/api/v1/operations/items/{itemId}/job-output` 与 `/cancel` 退役。
+- MiMo 使用原生 `xiaomi_mimo` 路由，带工具时不再自动切 OpenAI 兼容路由；
+  OpenAI 兼容路由缺 `baseUrl` 直接失败，不回落到默认端点，错误码
+  `LLM_BASE_URL_MISSING`。
+
+#### 默认值与行为
+
+- `approval-policy.askActionClasses` 控制要问的 actionClass；默认清单为
+  `write`、`exec`、`delete`、`network`、`CREATE_ACCOUNT`、`CREATE_TEMPLATE`、
+  `MANAGE_WORKSPACE_AGENTS`、`SPAWN_AGENT`。
+- `askActionClasses` 行为：在册 + `mode=manual` 弹审批；在册 + `mode=auto`
+  放行并记 `allowed_by`；不在册在授权通过后直过；缺配置用默认清单，
+  显式空数组表示什么都不问。
+- 摘要默认从 `llm` 改为 `rule`；`llm` 仍可显式启用，失败自动回退规则式。
+- 设置页配置面板改为 schema 驱动：数据库为空时仍渲染全部字段。
+- Agent 配置送达：非必需域瞬断保留上一份有效值并上报 `degraded`；
+  用户层 `embedding` / `rag` / `agent-runtime` 覆盖随 run payload 送达。
+
 ### Fixed
 
-- **XH Run Guidance 收口（PLAN-0543）**：① CP `consume` 与 Run 终态结算改为同一 `chat_run_guidance` 行上的条件 UPDATE（`WHERE status='pending'`），由受影响行数裁判终态互斥——consume 不再先读后锁；终态后 consume 稳定 `409 GUIDANCE_ALREADY_TERMINAL_EXPIRED`、重复 consume 稳定 `200`，状态竞态不再产生 500；终态失效仍在 Run 终态事务内执行，失败时与 Run 终态一起回滚。② `submit` 的幂等 replay 移到 ownership 校验之后：非属主同 `(runId, Idempotency-Key)` 返回 `403` 且不返回任何记录字段；owner 回放返回存储状态（可为 `consumed`/`terminal_expired`）。③ 启动清扫改为单条子查询批量更新，监听器非事务 + fail-open（失败仅 warn，不阻断 CP 启动）。④ Agent `chat.py` 在成功/异常/取消三条退出路径恰好关闭一次 `GuidanceConsumer`（`asyncio.shield`；关闭失败仅 warn，不改变 Run 结果）。契约同步：OpenAPI submit `201/200` 拆为 `GuidanceSubmitCreated`/`GuidanceSubmitReplay`，spec/inventory 补 `firstConsumption` 与 replay owner-only/终态语义；源码 docstring 与 DEV-014 指针改指 `spec/session/chat-run-operation.md`。
-- Runtime bridge 生命周期止血（PLAN-0327 / CHN-2/3/4）：stdio 配置轮询失败不再被当作"配置为空"而停掉在跑 bridge（`poll_config_with_generation` 区分失败/空配置）；删除失效的空闲回收（只删内存记账、不杀容器进程）与零调用宿主健康检查循环；起 bridge 前先按 pid 文件终止残留进程，消除宿主重启后的孤儿 bridge + pid 覆盖。
-- CP→Runtime 调用超时有界（PLAN-0327 / CHN-5）：唯一 CP 端 `RestTemplate` 加 connect 2s / read 10s，Runtime 半死不再悬挂 CP 请求线程（新增 10s 有界性测试）。
-- 工作区删除语义（PLAN-0327 / STO-1）：Runtime 清理移出事务、提交后 best-effort（失败记 `RUNTIME_CLEANUP_FAILED` 日志）；DB 逻辑删除为权威，接口恒 `204`（与 OpenAPI 一致，移除未文档化的 502）。
-- Agent 配置送达与韧性（PLAN-0327 / CFG-1/2/3）：修复 llm-ready 守卫读死键 `effective`（改 `status`）；非必需域瞬断保留上一份有效值并上报 `degraded`；user 层 `embedding`/`rag`/`agent-runtime` 覆盖经 run payload 送达 Agent。
+#### 会话与运行
 
-### Changed
+- 压缩缩容失败时保留 `[Constraints]`，并 carry-forward 上一轮约束，
+  不再静默丢约束。
+- Guidance 终态互斥：consume 与 run 终态用条件更新判定；终态 consume 返回
+  409 `GUIDANCE_ALREADY_TERMINAL_EXPIRED`，重复 consume 返回 200；
+  非属主 replay 返回 403 且不回记录字段。
+- 取消 run 不再绕过待决审批清理，已取消 run 不再残留在 `get_pending()`。
+- 审批状态机补齐 `waiting_for_approval` → `completed/failed`；中继流中断改为
+  ambiguous 收尾，保持可恢复。
+- 流活性：心跳、工具、审批与状态事件都参与判活；连续 30s 无事件才算静默，
+  长工具调用不再误报 `AGENT_TIMEOUT(ambiguous)`。
+- 物化增加总时限，超时标记 failed 并署名，不再无限停留 `materializing`。
+- Agent 配置就绪读取 `status` 而非失效键。
+- Agent 崩溃后可通过 `XIHE_RECOVER_SESSION_IDS` 从 CP Event Store 重放并重建会话。
 
-- **PLAN-0591 工具能力 fail-closed（BL-149 闭环，未发布）**：工具能力下沉为 catalog 数据 `supportedApiTypes[].capability.tools`（粒度 `providerId + apiTypeId + version`），`GET /api/v1/provider-catalog` 的 `catalogRevision` 由 `v1` 升至 **`v2`** 并新增 provider 级 `supports.toolsPartial`（= `any && !all`，表达混合态）；声明不支持的 apiType 在 **dispatch 前**即以稳定码 `LLM_TOOL_ROUTE_UNSUPPORTED` 显式失败（`attempt=0`、0 `tools/call`、0 文件；SSE 走 200 + `error` 事件，不作 HTTP≥400 归一），空 `tools` 请求不受影响。契约见 `spec/capability-gate.md`、`spec/protocol/provider-api-types.md`；数据维护与证据指针见 `packages/control-plane/src/main/resources/provider-catalog/README.md` 与 DEV-014 §8i。**升级/回滚顺序**：CP 与 Agent 需同批升级（**禁止「新 CP + 旧 Agent」**）；允许「新 Agent + 旧 CP」，但此时只有 `v1` 语义、不按 per-Type 判定；无需 feature flag；升级需 CP 与 Agent 各重启一次（两次进程重启窗口），Agent-first 期间工具不 fail-closed。模型级 capability 与多模态图像输入不在本变更范围（见 DEV-018）。
+#### 工作区与文件
 
-- **Compose E2E 车道命名修正（BL-79 残项）**：`scripts/e2e-real.mjs` → `scripts/e2e-compose.mjs`（原名带 "real" 实为 compose 拓扑 runner，与 host real E2E `e2e-host.mjs` 长期混淆）；mise 新增规范任务 `test:e2e:compose`，旧任务名 `test:e2e` 保留为 deprecated 别名（`validate:full` depends 改指规范名）。同步 AGENTS、DEV-002 中英、DEV-020 中英、spec 头注释（顺带修正不存在的 `test:e2e-host` → `test:e2e:host`）；workspace 侧 `xh-host-e2e-pitfalls` SKILL §0、`xh-e2e-evidence-matrix`、`DEV-016` quickref 同批更新。compose 车道冻结裁定（2026-10-07）不受重命名影响，遇跳过不变。
+- 工作区文件点击自动打开编辑器辅助面板。
+- 文件树加载竞态修复：进行中的加载不再吞掉变更后的刷新。
+- 目录判定使用 API `type` 字段；创建/删除等待真实结果后再提示，消除假成功。
+- 二进制上传走 FormData，PNG/字体不再经 UTF-8 损坏；`splitPdf` 无路由时
+  fail-closed 显式报错。
+- Runtime 配置轮询失败不再被当作空配置而停掉在跑 bridge；启动前按 pid 文件
+  终止残留 bridge，避免孤儿进程与 pid 覆盖。
+- CP→Runtime 调用增加 connect 2s / read 10s 超时，Runtime 半死不再悬挂请求线程。
 
-- workspace 沙盒镜像构建基线（PLAN-0344 收尾配套）：builder `rust:1.88-slim` → `rust:1.97.1-slim-bookworm`（与 `rust-toolchain.toml` pin 对齐，消除每次源码变更重建时重下 rustup 工具链）；runtime `node:22-slim` → `node:24-bookworm-slim`（对齐 workspace Node 24 标准；bookworm 与 builder 同族，修复 trixie 新 glibc 2.38/2.39 不兼容——曾实证二进制在运行镜像无法启动）；BuildKit cache mounts（cargo registry + target，target 使用 bookworm 专用 cache id）复用依赖与增量编译——无变更重建 3.6s、仅改 Dockerfile 重编 77s、改 runtime 源码仅增量重编。
+#### MCP、认证与工具
 
-- MiMo 按配置调用（PLAN-0364 M3）：移除 Agent `bind_tools` 在 `provider=xiaomi` 且带工具时自动切 `openai/mimo-v2.5` 的隐式行为；native `xiaomi_mimo` 的工具请求由 litellm 报错并映射为 `LLM_TOOL_ROUTE_UNSUPPORTED`；OpenAI wire 路由（`openai`/`custom_openai`/`openai_like`）缺 `baseUrl` 时 fail-fast（`LLM_BASE_URL_MISSING`），不再回落到 OpenAI 默认端点；catalog native `xiaomi` 标 `supports.tools=false`；UI `errorMessages` 增两条文案。
+- OAuth 刷新竞态修复：同键单飞、凭据行锁内轮换、撤销代数防止旧刷新复活。
+- stdio job 结果字段序列化补全，`get/list_background_process` 不再缺字段。
+- 只读 `read_file_range` 接通沙盒二进制实现，修复文本重复实现与硬编码
+  `is_binary:false` 的漂移。
+- `write_file_binary` 死配置从 Policy / Proxy / Agent 三处清理。
+- Gateway 工具 registry 与 Runtime 实际工具对齐；`apply_patch` 等内部工具
+  保留审批但不暴露到 Gateway。
 
-- PLAN-0326：操作账本改为 v3 通道事实模型——中继按 SSE 阶段记录 Agent 侧事实，MCP 网关记录派发事实；`source` 纳入 `operation_items` 唯一键 `(operation_id, source, tool_call_id)`，删除启发式匹配与悬空 `runtime_jobs`（V14）。修复 Runtime attached collector 等待 oneshot EOF 导致正常 `list_directory` 命中 30 秒超时：首个完整 JSON 帧即返回并关闭 stdin。
+#### 聊天与 UI
 
-- Runtime 门禁与工具链（PLAN-0323）：`mise run lint:runtime` 升级为 `cargo fmt --check && cargo clippy --all-targets -- -D warnings`；`scripts/mise/format.sh` 三段 fail-fast（UI 段 `--if-present`）；Rust 工具链统一 pin 1.97.1（`packages/runtime/rust-toolchain.toml` + mise `[tools].rust`，AGENTS/DEV 文档同步）。
-- 数据库 Schema 一次性重新基线化（PLAN-280）：active Flyway 链收敛为单一 `V1__init_schema.sql`（21 表，原生 UUID 主键、`TIMESTAMPTZ`、显式命名 FK/CHECK/UNIQUE/索引与 `ON DELETE`）；`ddl-auto=validate`、`baseline-on-migrate=false`，Flyway 成为唯一 schema manager。**旧本地数据库必须 reset（`mise run dev:reset -- -Reset`），不再兼容**。修复 `spring-boot-flyway` 模块缺失导致的 Flyway 自动配置失效；Testcontainers 镜像切换 `pgvector/pgvector:pg17`。Java 层：@Id 主键统一 `UUID` 类型，FK 列保持 `String` + `UuidStringConverter`，Repository/Service/Controller 同步适配。
-
-### Added
-
-- 用户旅程 v1 闭环（PLAN-290 Journey A/B）：Agent MCP 本地 hop 超时（审批等待不计入）+ 禁用 Streamable HTTP GET server stream（消除 CP 405 竞态）+ workspace 路径 leading `/` 归一化；Cancel 三态 `RunCancelRegistry` + `POST /internal/v1/agent/runs/{id}/cancel`；CP 审批加固（details≤512、非法 requestId 400、`dispatch_unknown` 可重试）+ Gateway 工具 registry contract（`web_fetch` auto-allow）；用户直连 MCP mutation 免 Agent 审批并记 Ledger `actorType=user`/`kind=tool_call`；UI `errorMessages` 人话错误（RUNTIME_ERROR→沙盒未就绪等）；`journey-a.spec.ts` Host 用例；连续截图走查 A2/A3/A5 PASS、A4 短 TTL 过期 PASS。Agent unit 231 / UI vitest 345 / CP 定向 Approval+Policy+Rewriter 全绿。
-- Chat Approval 与失败恢复闭环（PLAN-271）：Agent `ApprovalCoordinator` 生成 canonical `approval_request`（`requestId/runId/sessionId/workspaceId/tool/action/details/expiresAt`，事件先发后等待，terminal TTL 保留幂等 `accepted/already_decided/conflict/expired`）；CP `ApprovalService.decide` 条件更新链（行锁抢占→`pending→dispatching`→service Bearer 转发 Agent→`approved/rejected`/`dispatch_unknown`，过期 410/冲突 409/越权 404）；`ChatRun` durable lease（`lease_owner/lease_expires_at`，DB 为准 TTL 10min）与启动 reconciliation（`awaiting_approval` 恢复/`ambiguous`+`CP_RESTARTED`）；Agent health 新增 opaque `instanceId`；UI `ApprovalModal` + `useSSE` 消费 + `decideChatApproval`（关闭≠reject、重复提交 guard）；mock E2E 7 用例 + host real E2E（`--llm-mode=approval` Fake LLM 单流 approve/reject/persistence 全绿）验证。
-- Runtime 基础正确性与 Workspace 生命周期（PLAN-274 M1+M2）：Strict profile 创建 Docker 容器（`network_mode=none` + `readonly_rootfs`）走统一 Sandbox executor，不再 host-direct 执行；idle reaper 路由到 WorkspaceManager（消除独立 Docker 连接），Tier 3/4 失效 hydrate cache；cache hit 检查 `state == Active`（非 Active 触发 re-materialization）；`failure()` 移除 stale cache entry；Channel hello 从 registry 动态构建 workspace summary；cross-map 一致性检查（Active+Failed 不得共存）；BackgroundProcess frozen v1 schema（`job_id`/`workspace_id`/`created_at`/`updated_at`/`stdout_preview`/`stderr_preview`）；jobId 路径校验（reject `/`/`\`/`..`/null）；executor 注入 workspaceId；CP `runtime_jobs` durable registry（V3 migration + Entity + Repository + Service）；cancel 4 阶段（SIGTERM→3s wait→SIGKILL→verify）；前台 timeout SIGTERM→1s→SIGKILL；stale generation vs spec hash drift 三种日志。
-- 单 Workspace 安全 Coding Loop（PLAN-275 M0-M4）：PolicyEngine 3 类工具分类（auto_allow/require_approval/deny）+ `__system__` 不再绕过策略；Approval request 绑定 `snapshotId`/`policyClass`（V5 migration）；cancel contract（`POST /api/v1/chat/runs/{runId}/cancel` + ChatRun `cancelling` 状态 + Agent 转发）；workspace snapshot（V4 migration `workspace_snapshots` + `workspace_snapshot_files` + 2 Entity + 2 Repository）；Runtime `create_snapshot`（SHA-256 pre-image capture）+ `revert_snapshot`（conflict detection）+ `apply_patch`（2-phase atomic multi-file）；UI cancel button（api.ts + SSEStream.vue stop calls cancel）+ DiffViewer 双模式（unified diff + Monaco）；builtInTools 同步 Runtime 实际工具；mock E2E 5 用例（policy approval + cancel contract + diff viewer）。
-- Agent 任务连续性（PLAN-276 M0-M3）：TaskPlan/todo/question 7 种域事件 + AgentContext 投影；CP `task_plans` + `task_items` 持久化（V6 migration + 2 Entity + 2 Repository）；自动 compaction（3 thresholds + SHA-256 summary hash + context epoch + kept task items）；RunUsage telemetry（inputTokens/outputTokens/totalTokens/turns/toolCalls/durationMs/cost）；mock E2E 4 用例（SSE streaming + usage event + compaction contract + event structure）。
-- Session Operation Ledger（PLAN-281 M1）：Flyway `V2__session_operation_ledger.sql` 6 表（operation/item/attempt/event/extension/diagnostic_artifacts，17 FK/8 唯一/10 CHECK 全显式命名）+ 6 Entity/Repository；`OperationService` 幂等创建/条件状态转换/append-only event；User 脱敏分页查询 `GET /api/v1/operations`（owner-only trace）+ 服务间 `POST /internal/v1/operations`（幂等）与完整 trace 查询；fresh DB 全迁移链回归测试；dev-reset 兼容确认。
-- Chat SSE 真实流式（PLAN-230）：`XiheLiteLLM._astream()` 显式 `streaming=True` 使真实 MiMo 产生多 `on_chat_model_stream` token 并经 `LangGraphEventAdapter` 按 `run_id` 去重（`on_chat_model_end` 仅 fallback），`SseEmitterManager` 会话持久 SSE + `generation` + `compareAndRemove` + `heartbeat` 15s，UI `chatTransport` 单飞/退避重连 + `ensureConnected` 受控 409 恢复 + `replaceStreamingParts` 逐 token 实时渲染；真实浏览器 115 distinct lengths（0→704）与截图 `xh-incremental-stream-verified.png` 验证。
-- 小米 MiMo 多模态 provider 真实验证：`mimo-v2.5` 为 canonical 模型（`GET /api/v1/models` 返回 6 模型，经 `GET /internal/v1/agent/models` 汇聚），`config.import.example.jsonc` 与 `ConfigClient`/`LLMConfig`/`UI BUILTIN_PROVIDERS` 均已对齐 `mimo-v2.5`，`ProviderManager`/`ChatLiteLLM` 使用 `xiaomi_mimo/mimo-v2.5` 原生 LiteLLM 路由（PLAN-0364 M3 后不再在富工具时自动切 `openai/mimo-v2.5`；需工具请用 OpenAI 兼容连接），文本 + 图片多模态经真实 CP→Agent→MiMo 链路验证（M3 截图与 SSE 日志证据）。
-- 服务韧性架构：CP 新增 HealthMonitor（10s 轮询 Agent/Runtime 健康）、CircuitBreaker（3 次失败 → open → 30s half-open）、RequestQueue（Agent 故障时暂存 chat 请求，60s TTL，恢复后自动 drain 重发）。
-- 外部进程保活：Docker Compose 所有服务加 `restart: unless-stopped` + healthcheck；`dev-host.ps1` 新增 `-Watch` 模式（health loop + 自动重启）。
-- Agent readiness gate：config sync 完成后才将 health 从 `starting` 改为 `ok`，config sync 失败时保持 `starting`。
-- Agent MCP lazy init：MCP 初始化从 Agent 启动阶段移到带 workspace 的请求路径，不阻塞纯 chat 启动；工具发现失败时不复用其他 workspace 的工具。
-- 结构化生命周期日志：所有服务统一 `[LIFECYCLE]` 前缀（CP 10 个事件、Agent 9 个事件、Runtime 4 个事件），支持 `grep [LIFECYCLE] logs/` 排查。
-- E2E 前置治理：确立 `dev:host` 为日常 host 开发主入口（host-only Postgres），统一 `logs/<module>.log` + `logs/runtime.log.<date>` + `logs/host.log`，固定配置生效链路，并建立 Playwright 视觉审查与 chat 前置验收流程。
-- Chat endpoint 条件化 MCP tools 注入：带 workspace_id 时按需发现并注入 MCP tools，否则仅 approval + image tools。
-- MCPClientManager workspace_id fail-fast：实际执行 MCP 初始化时缺少 workspace 会明确失败，纯 chat 启动不触发该路径。
-- 统一 HTTP API 契约：公开 API 使用 `/api/v1`、服务间 API 使用 `/internal/v1`，统一 Bearer 鉴权、camelCase 和 Problem Details；MCP/OAuth 协议字段保持原样。
-- Remote MCP 最小闭环：UI OAuth（Authorization Code + PKCE）→ CP callback/加密 credential → Agent 只连 CP logical endpoint → Runtime 短期 token 调用远程 MCP，401 经 CP broker 单次 refresh/retry；requestState 绑定/TTL/一次性消费。
-- CP remote 接线（PLAN-242 M2）：`forwardToRuntime` 按 `mcp_servers` 表命中分三路（系统/`/mcp`、stdio/`/mcp/stdio/{id}`、remote/`/remote-mcp/{ws}/{server}/call`）；remote 只做身份校验不建容器；`mcp_servers.auth_mode` 支持 `no-auth` 公开 server（跳过 broker）；工具命名 sticky（冲突仅新者加前缀，`mcp_tool_aliases` 落盘永不晋升）；`spawn` HTTP 三端点标 deprecated（轮询自同步为正道）。
-- 日志安全与可观测性：四模块序列化层统一脱敏（token/JWT/Bearer/PEM → `***redacted***`），`X-Request-Id` 由 CP 生成并向 Runtime/Agent 贯通，审计日志持久化至 `logs/audit.log`，新增 `scripts/scan-log-secrets.mjs` 泄露扫描门禁。
-- UI 响应式修复：移动端根据 viewport 使用侧栏抽屉，收起时隐藏内部内容，补充移动导航入口；侧栏背景和导航图标改用有效的主题变量与 `@lucide/vue` 组件。
-- Agent 非致命路径治理：无 embedding 凭据时跳过 RAG enrichment 并让 RAG ingest/search 返回 503；MCP 初始化延迟到 workspace 请求；事件存储时间统一使用带时区 UTC。
-- Workspace 管理面 UI（PLAN-262 M0-M4）：创建弹窗（名称/描述/profile 三选/image 白名单只读，空态唯一入口）+ 设置弹窗（改名 PATCH/删除 DELETE + 名称二次确认）；文件右键菜单基于 reka-ui ContextMenu 重写（Rename/Move/Duplicate/New File/New Directory/Delete）；文件树基于 reka-ui TreeRoot/TreeItem 重写（受控 expanded、搜索过滤高亮、操作后保持展开）；移动端独立 IA（树 Sheet + Chat 底部抽屉 + 全屏弹窗）；Environment 五态分色 + 恢复说明 + 手动刷新 + Prepare 按钮（异步 materialize + 轮询）。
-- CP workspace 创建契约扩展（PLAN-262 M2）：`POST /api/v1/workspaces` 接受可选 profile/image（白名单：strict/coding/isolated + xihe/workspace:latest，非法 400 INVALID_PROFILE/INVALID_IMAGE），initialSpec 按选择生成；`POST /api/v1/workspaces/{id}/materialize` 异步触发物化代理（202，归属校验 404，Runtime 不可达 502）。
-- Runtime 主动物化端点（PLAN-262 M4）：`POST /internal/v1/runtime/workspaces/{id}/materialize` 仅触发返回 202（lock 内幂等），进度复用既有 per-workspace status 端点。
-
-### Changed
-
-- Runtime Workspace 执行边界（PLAN-235）：三 profile 统一 per-request Docker exec，`xihe-container-runtime` 新增 `--oneshot` CLI 模式（stdin 单帧 → stdout 单帧；宿主读取首个完整 result JSON 后关闭 stdin，EOF 是清理边界）；删除 host fs fallback、`container_addr` HTTP 路径、instance token；background tools 改为 `/tmp/xihe-jobs` 状态文件约定（opaque `jobId` + `cancel_background_process`，TTL 15min/上限 100 job/1MiB）；FS 写路径经 rustix openat2（`RESOLVE_BENEATH|RESOLVE_NO_SYMLINKS`）helper。
-- Chat SSE API 契约（PLAN-230）：`GET /api/v1/events?sessionId=` 明确为会话级持久 SSE（`docs/api/openapi.yaml`：`done` 仅结束 run、不关闭 SSE，`heartbeat` 15s，错误边界 `SSE_SUBSCRIPTION_REQUIRED`/`CHAT_IN_PROGRESS`/`AGENT_CIRCUIT_OPEN`）；`POST /api/v1/chat` 负责唯一的聊天提交入口。
-- Runtime 迁移至 Rust edition 2024 与 rmcp 3.1.4（MCP protocol `2026-07-28`）；测试基础设施修复：`e2e-real.mjs` 隔离端口全量生效，Runtime 全量测试可编译执行（201 passed / 3 ignored）。
-
-- 实现 Agent 崩溃恢复：启动时可通过 `XIHE_RECOVER_SESSION_IDS` 从 CP Event Store 重放事件并重建会话状态
-- CP 新增 `context_source_hashes` 表，`ContextSourceRefreshService` 持久化 AGENTS.md 最后哈希，避免重复生成 `context.source_changed` 事件
-- CP 新增事件存储性能测试 `EventStoreServicePerformanceTest`，验证批量写入远高于单条写入
-- Agent 新增 `AgentContext.apply_event()` / `from_events()` 事件重放能力，新增 `CrashRecovery` 服务与 `test_crash_recovery.py` 测试
-- Agent `MCPClientManager.tools` 现在返回 `list[BaseAgentTool]`，完成工具层 public API 与 LangChain 的解耦
-- Agent `supervisor.py` / `registry/registry.py` public API 已迁移到 `BaseAgentTool`，内部通过适配器继续使用 LangGraph 编排
-- Agent `agent/prompts.py` 的 `build_prompt()` 改为返回纯字符串模板，去除 `ChatPromptTemplate` 依赖
-- 基于 pnpm workspace 的 monorepo 项目结构
-- Docker Compose 全栈部署（4 服务 + PostgreSQL）
-- `mise run validate` 全量验证管道
-- 集成 shadcn-vue 组件库：CLI 生成 Button、Input、Textarea、Card、Sheet、Progress、Badge、Dialog、AlertDialog、Sonner、Tooltip、Switch、RadioGroup、Checkbox、Skeleton、Separator、ScrollArea 等组件
-- 使用 vue-sonner 替代自定义 Toast 方案（`useToast.ts` + `ToastContainer.vue`）
-- 新增 `cn()` 工具函数（`clsx` + `tailwind-merge`）
-- 清理旧的 `src/styles/variables.css`
-- 新增 AI 聊天组件库：MessageScroller、Message、Bubble、Attachment、Marker 五个组件族
-- 新增 MessageScroller 滚动控制器：锚定/自动跟随/预加载保持/消息级跳转/可见性追踪
-- 新增 `scroll-fade` 与 `shimmer` CSS utility
-- ChatView 集成 MessageScroller 替换旧虚拟滚动：SSE 开始即创建真实 assistant 消息，流式内容直接更新消息 content
-- MessageItem 渲染层替换为 Message + Bubble 组件族，用户消息 `align=end`，助手消息 `align=start`
-- 移除 `@tanstack/vue-virtual` 依赖及 sentinel-based 自动滚动实现
-- 打开聊天时默认滚动到 `last-anchor`，用户消息自动设为滚动锚点
-- 支持 CommonMark + GFM（表格、删除线、任务列表、自动链接、嵌套列表、引用块）
-- 支持 `<think>` reasoning 折叠块与行内 citation `[n]`
-- Chat 附件持久化前端链路：`AttachmentService` 批量上传、前端白名单/大小校验、自动发送、历史消息从后端加载、附件删除
-- `AttachmentFile` 类型扩展 `fileId`，消息发送时附带 `attachments: fileId[]`
-- `ChatView` 挂载时从后端 `GET /api/v1/sessions/{sessionId}/messages` 加载历史消息并回填本地状态
-- 新增 `FileUpload.vue` 通用附件选择/拖拽组件
-- Mock E2E 覆盖附件选择→批量上传→文本+附件合并发送→刷新仍可见的完整流程
-- 详见各包源码和 `docs/` 目录
-
-### Fixed
-
-- UI toast 基础样式（PLAN-0325）：`components/ui/sonner/Sonner.vue` 显式导入 `vue-sonner/style.css`，修复 toast 落文档流底部、全应用不可见的问题（PLAN-0323 复核发现）。
-- 流活性语义（PLAN-0323 S-1）：UI 活性计时器改为心跳/工具/审批/状态事件均参与判活（`useSSE.ts`），长工具调用不再误报 `AGENT_TIMEOUT(ambiguous)`；"静默"口径 = 连续 ≥30s 无任何事件（含心跳），run 级停滞由 CP 终态/恢复接口承担（静默期已登记于 DEV-018 风险）。
-- 审批取消清理（PLAN-0323 A-1）：任务取消（`asyncio.CancelledError`，BaseException）不再绕过待决审批清理，已取消 run 的审批不再残留于 `get_pending()`。
-- 物化总时限（PLAN-0323 M-1）：`ensure_workspace_materialized` 增加总时限（env `XIHE_WORKSPACE_MATERIALIZE_TIMEOUT_SECS`，默认 600s，锁后计时）；超时 `mark_failed` 并署名，不再无限停留 `materializing`。
-- Workspace 正确性修复（PLAN-262 M1）：目录判定改用 API `type` 字段（`v1.2` 目录/`Makefile` 不再误判）；删除/创建等待真实结果后分支 toast（消除假成功）；二进制上传走 `POST /api/v1/files/upload` FormData 保真通道（PNG/字体不再经 UTF-8 损坏）；`splitPdf` 在 CP 无 split-pdf 路由时 fail-closed 显式报错（openapi 删除漂移声明）。
-- Chat SSE 生命周期与连续消息（PLAN-230）：修复 CP 每轮 `finally complete(sessionId)` 导致会话 SSE 一次性化及旧 `onCompletion` 按 `sessionId` 误删新连接的竞态（`SseEmitterManager` 增加 `generation`/`compareAndRemove` + `stale_cleanup_ignored`），移除 per-run 关闭、仅在客户端断开/session 删除/不可写时清理；修复 UI 长回复单 text part 卡首字符（`SSEStream` 每 `token` `replaceStreamingParts` 整量替换）；修复假流式 `stream=False` 单 `token`（`XiheLiteLLM` 真实 `streaming=True`）。
-- 修复 Runtime Windows 本地构建与测试兼容性：隔离 Unix socket/symlink 代码，并统一 Windows canonical path 的 workspace 相对路径处理
-- 将 CP JSON Schema 校验迁移到 `json-schema-validator 3.0.7` 的 `SchemaRegistry`/`Schema`/`Error` API
-- 修复 `packages/agent/src/xihe_agent/main.py` 两处静默异常捕获，改为 `logger.warning(..., exc_info=True)`，确保异常可观测
-- 修复 `mise run test:e2e` 中全部 mock/real 用例失败：移除 `networkidle` 等待策略、补齐 `setupMockAuth` 认证 mock、更新 settings 路由选择器、替换 PDF 性能测试 fixture、重新生成截图基线
-- 登录页未认证时 `App.vue` 不再请求配置接口，避免 401 触发循环刷新页面
-- `request` 在 401 时若已在 `/login` 或 `/register` 页面则不再重复跳转，消除认证相关路由死循环
-- 代码块在 Shiki 异步高亮未完成或失败时正确回退显示原始代码，不再出现空代码块
-- 模型选择器始终显示当前生效模型（会话选择 → `user-preference.defaultModel` / `llm-provider.defaultProvider` → 内置兜底），与 SSE 请求发送的 `model` 字段保持一致
-- SSE 连接未建立时发送消息不再永久卡在 "Thinking..." 状态，而是提示错误并恢复可发送状态
-- Config settings panels now show all fields even when database is empty (schema-driven rendering)
-- 流式回复时代码块高亮与数学公式不再闪烁
-- SSE 流式传输显示（`done` 事件丢失时 30s 超时自动降级）
-- 修复聊天消息气泡垂直/水平间距过宽的问题：减少外圈 `px/py`、`gap`，气泡内边距收紧，时间戳/操作栏改为绝对定位避免占用行高
-- 修复 `useToast` 允许相同错误消息无限堆叠的问题，新增去重与最大数量上限
-- 修复 SSE 连接重试期间反复弹出 `Failed to fetch` 提示：运输层重试错误不再直接触发用户 Toast，仅当连接最终失败或发送消息失败时提示一次
-
-### Changed
-
-- 更新四模块稳定依赖与锁文件：UI、Agent、Control Plane、Runtime 均按两天冷却期刷新；TypeScript 7 因当前 vue-tsc API 链路不兼容暂保留 TypeScript 6
-- Agent LiteLLM 更新至 `1.98.0`，MiMo provider 兼容性验证使用原生 `xiaomi_mimo` 路由
-- 输入区域改为圆角卡片容器，textarea 使用 CSS `field-sizing: content` 自适应高度，焦点环在容器上
-- `InputToolbar.vue` 改为声明式 action map（`leftActions`/`rightActions`），模型选择器、附件、语音、发送按钮统一映射
-- 模型选择器整体改用 reka-ui `Combobox` + `Collapsible`，值使用 `provider/model` 复合格式，支持键盘导航、搜索过滤、分组折叠、收藏置顶
-- 模型列表项展示 feature tags（vision/reasoning/tool-use）与 context window
-- 统一消息气泡间距，用户/助手保留水平偏移；时间戳与操作栏默认隐藏，hover/focus 时显示
-- 消息列表使用 `IntersectionObserver` 底部哨兵实现自动滚动，支持用户暂停滚动与恢复
-- 流式生成时发送按钮切换为停止按钮，支持中断当前生成
-- SSE 传输引入 `ChatTransport` 服务层，使用 `@microsoft/fetch-event-source` 替代原生 `EventSource`
-- SSE 认证统一使用 `Authorization` header，不再通过 URL query param 传递 token
-- 流式消息状态使用 `shallowRef` + `triggerRef` 优化高频 token 更新性能
-- 空聊天状态添加欢迎消息和建议提示卡片
-- 代码块在流式时使用 `highlight.js` 同步高亮，完成后切换为 `Shiki` 异步高亮
+- 长回复不再卡在首个字符；真实流式使用 `streaming=True`，按 token 更新。
+- 未认证时登录页不再请求配置接口，消除 401 循环刷新。
+- 401 时若已在 `/login` 或 `/register`，不再重复跳转，消除认证路由死循环。
+- Shiki 异步高亮未完成或失败时回退显示原始代码，不再出现空代码块。
+- 模型选择器始终显示当前生效模型，与 SSE 请求的 `model` 字段一致。
+- SSE 未建立时发送消息不再永久停在「Thinking...」，提示错误并恢复可发送状态。
+- 流式回复中的代码高亮与数学公式不再闪烁。
+- `done` 丢失时 30s 超时降级，不再永久等待。
+- 消息气泡间距收紧；时间戳与操作栏绝对定位，不再占用行高。
+- Toast 增加去重与数量上限。
+- 运输层重试错误不再反复弹出 `Failed to fetch`。
 
 ### Removed
 
-- 删除旧的 `Popover.vue`，模型选择器 Popover 功能由 reka-ui Combobox 替代
+- `/api/v1/policy/rules` 的 list/create/conflicts/delete 路由与 permission-rules UI。
+- 独立 `context-templates` 配置写入面。
+- stdio MCP 的容器内 HTTP bridge、daemon HTTP 与 39001 端口发布。
+- Runtime 的 host fs fallback、`container_addr` HTTP 路径与 instance token。
+- 旧 `/api/v1/operations/items/{itemId}/job-output` 与 `/cancel` 路由。
+- 旧的 sentinel 自动滚动实现。
+- 旧的自定义 Toast 方案与 `src/styles/variables.css`。
 
 ## [0.1.0] — 2026-10-21
 
 ### Added
 
-- 初始版本基线：四个模块保持 `0.1.0`，建立 manifest 单一派生、`GET /api/v1/version`
-  身份面与 bump 校验；本条目不改变任何模块版本号。
+- 初始版本基线：四个模块保持 `0.1.0`，建立 manifest 单一派生、
+  `GET /api/v1/version` 身份面与 bump 校验；本条目不改变任何模块版本号。
