@@ -11,7 +11,7 @@ import {
   cargoTargetForStack,
   cargoTargetForStackLaunch,
 } from './lib/stack-cargo-target.mts';
-import { ensureEnvFromUser } from './lib/user-env.mts';
+import { ensureEnvFromUser } from './lib/env.mts';
 import { shortSha } from './lib/cp-build-info.mts';
 import {
   buildCommitEnv,
@@ -66,9 +66,9 @@ import {
   resetAdminWrapperPath,
   resolveDevAdminPasswordSafe,
 } from './lib/dev-admin-password.mts';
-import { assertEnvValues, makeChildEnv } from './lib/env-values.mts';
+import { assertEnvValues, makeChildEnv } from './lib/env.mts';
 import { resolveStackInstanceId } from './lib/stack-instance-id.mts';
-import { STACK_SECRET_KEYS, withoutStackTokenEnv } from './lib/service-env.mts';
+import { STACK_SECRET_KEYS, withoutStackTokenEnv } from './lib/env.mts';
 import {
   describeStackSecrets,
   loadOrCreateStackSecrets,

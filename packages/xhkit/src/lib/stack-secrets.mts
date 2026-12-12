@@ -12,7 +12,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { dirname, resolve } from 'node:path';
-import { STACK_SECRET_KEYS } from './service-env.mts';
+import { STACK_SECRET_KEYS } from './env.mts';
 
 const SECRETS_FILE_NAME = 'secrets.env';
 const PUBLIC_DEV_TOKEN = 'dev-token-not-secure';

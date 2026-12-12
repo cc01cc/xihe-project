@@ -10,7 +10,7 @@ import {
   stackSecretEnvForTarget,
   stackSecretsPath,
 } from './stack-secrets.mts';
-import { STACK_SECRET_KEYS } from './service-env.mts';
+import { STACK_SECRET_KEYS } from './env.mts';
 
 function tempRoot(t) {
   const root = mkdtempSync(join(tmpdir(), 'stack-secrets-'));

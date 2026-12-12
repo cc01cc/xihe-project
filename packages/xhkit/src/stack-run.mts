@@ -8,7 +8,7 @@ import {
   STACK_SECRET_KEYS,
   isRestrictedServiceEnvKey,
   withoutStackTokenEnv,
-} from "./lib/service-env.mts";
+} from "./lib/env.mts";
 import {
   describeStackSecrets,
   loadOrCreateStackSecrets,
@@ -27,7 +27,7 @@ import {
 import { cpBuildRoot, resolveCpTargetDir, writePointer } from "./lib/cp-build-dir.mts";
 import { applySetToEnv, applyUrlSyncToEnv, parseStackSetArgs } from "./lib/stack-set.mts";
 import { CARGO_TARGET_ROOT_ENV, cargoTargetForStack } from "./lib/stack-cargo-target.mts";
-import { ensureEnvFromUser } from "./lib/user-env.mts";
+import { ensureEnvFromUser } from "./lib/env.mts";
 import { mkdirSync, statSync, writeFileSync } from "node:fs";
 import { formatUiBuild, readUiBuild, uiStampPath } from "./lib/ui-build-info.mts";
 import {
