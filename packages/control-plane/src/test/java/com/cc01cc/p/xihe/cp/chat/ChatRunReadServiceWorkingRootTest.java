@@ -23,7 +23,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 /**
- * task-2088: the public Run status carries only the safe half of the frozen working-root snapshot.
+ * The public Run status carries only the safe half of the frozen working-root snapshot.
  */
 class ChatRunReadServiceWorkingRootTest {
 

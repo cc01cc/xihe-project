@@ -8,7 +8,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/** PLAN-0543 T2.2: a failed startup sweep is logged, never fatal to CP startup. */
+/** A failed startup sweep is logged, never fatal to CP startup. */
 class ChatRunGuidanceRecoveryTest {
 
     private final ChatRunGuidanceService service = mock(ChatRunGuidanceService.class);

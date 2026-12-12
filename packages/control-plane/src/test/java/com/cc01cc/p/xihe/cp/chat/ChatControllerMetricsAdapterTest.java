@@ -10,11 +10,11 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
 /**
- * task-1150: the CP-side adapter, not the metric, is where a wrong tag hides.
+ * The CP-side adapter, not the metric, is where a wrong tag hides.
  *
  * <p>{@link ChatController} sees CP's own vocabulary — the durable run status ({@code succeeded},
  * {@code partial}, {@code ambiguous}, {@code failed}) and the stable error codes from
- * {@code DEV-004 §6.3}. The card fixes the metric's tag set to {@code succeeded|failed|rejected},
+ * {@code DEV-004 §6.3}. The metric's tag set is fixed to {@code succeeded|failed|rejected},
  * so the mapping between the two has to be an assertion: silently passing {@code partial} through
  * would create a fourth series nobody planned, and mapping {@code ambiguous} to {@code succeeded}
  * would inflate the success count.

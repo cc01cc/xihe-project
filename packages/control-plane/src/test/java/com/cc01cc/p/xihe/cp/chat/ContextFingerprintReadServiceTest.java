@@ -14,7 +14,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * PLAN-0666 M1: read envelope + two-run diff, pure logic (no DB). Covers design D4/D5: absence is
+ * Read envelope + two-run diff, pure logic (no DB). Absence is
  * named, cross-session diffs are rejected, and every diff class has a case.
  */
 class ContextFingerprintReadServiceTest {

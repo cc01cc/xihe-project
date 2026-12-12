@@ -35,8 +35,8 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 /**
- * PLAN-0328 M1 batch 4b — decision tiers, rejection feedback and session propagation
- * (spec/approval.md §14, decisions #23/#25).
+ * Decision tiers, rejection feedback and session propagation.
+ * Each tier fixes how long the decision stays reusable.
  */
 class ApprovalDecisionTierTest {
 
@@ -54,7 +54,7 @@ class ApprovalDecisionTierTest {
             new PolicyEngine(mock(AuditLogger.class), new BuiltinPolicyContextProvider()));
     private final ApprovalPendingStore pendingStore = new ApprovalPendingStore(
             approvals, new ObjectMapper(), policySummary);
-    /** task-161：恢复闸替身。默认放行（claim=true），既有用例语义不变；park 路径专门用例反转。 */
+    /** 恢复闸替身。默认放行（claim=true）；park 路径在专门用例里反转。 */
     private final ChatRunDispatchQueueService dispatchQueue =
             org.mockito.Mockito.mock(ChatRunDispatchQueueService.class);
     private final com.cc01cc.p.xihe.cp.policy.SessionPolicyState sessionPolicyState =

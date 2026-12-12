@@ -12,7 +12,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * task-1383 环境读数：JVM 时钟 vs 数据库时钟。
+ * 环境读数：JVM 时钟 vs 数据库时钟。
  *
  * <p>为什么留这条探针：{@code AgentRunTokenService} 的 {@code issued_at} 来自 JVM，而撤销用的是 DB
  * 的 {@code CURRENT_TIMESTAMP}。Docker Desktop 下容器时钟与宿主不同源（实测测试 PG 慢 2.6 s），

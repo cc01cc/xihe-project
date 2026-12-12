@@ -114,11 +114,11 @@ class ChatControllerTest extends AbstractIntegrationTest {
     @MockitoSpyBean
     private com.cc01cc.p.xihe.cp.provider.service.ApiRequestTemplateService apiRequestTemplates;
 
-    /** PLAN-0660 T5.6 / BL-273：roster 读面故障时 warn 必须可观测（本类唯一注入点）。 */
+    /** roster 读面故障时 warn 必须可观测（本类唯一注入点）。 */
     @MockitoSpyBean
     private com.cc01cc.p.xihe.cp.chat.service.SessionParticipantService sessionParticipantService;
 
-    /** task-134 A1: 用来把「读健康快照」与「入队」之间的窗口撑开（见交错③的用例）。 */
+    /** 用来把「读健康快照」与「入队」之间的窗口撑开（见交错③的用例）。 */
     @MockitoSpyBean
     private ChatSubmissionService chatSubmissionService;
 
@@ -144,7 +144,7 @@ class ChatControllerTest extends AbstractIntegrationTest {
     @Autowired
     private ChatRunRepository chatRunRepository;
 
-    /** PLAN-0660 T5.11: the relay's durable side. */
+    /** The relay's durable side. */
     @org.springframework.beans.factory.annotation.Autowired
     private com.cc01cc.p.xihe.cp.auth.repository.UserQuestionRepository userQuestionRepository;
 
@@ -199,7 +199,7 @@ class ChatControllerTest extends AbstractIntegrationTest {
     @Autowired
     private HealthMonitor healthMonitor;
 
-    /** task-448 wave / D-1295: the governor slot count is the mechanism quantity for "no admission leak". */
+    /** The governor slot count is the mechanism quantity for "no admission leak". */
     @Autowired
     private com.cc01cc.p.xihe.cp.policy.ResourceGovernor resourceGovernor;
 
@@ -209,11 +209,11 @@ class ChatControllerTest extends AbstractIntegrationTest {
     @MockitoSpyBean
     private ApprovalAgentClient approvalAgentClient;
 
-    /** PLAN-0338: terminal transitions must request a Run slice capture. */
+    /** Terminal transitions must request a Run slice capture. */
     @MockitoSpyBean
     private com.cc01cc.p.xihe.cp.checkpoint.service.RunCheckpointService runCheckpointService;
 
-    /** PLAN-0648 D1: the suppression branch must still fan out the mention wake. */
+    /** The suppression branch must still fan out the mention wake. */
     @MockitoSpyBean
     private WakeFanOutService wakeFanOutService;
 
@@ -312,7 +312,7 @@ class ChatControllerTest extends AbstractIntegrationTest {
 
     @AfterEach
     void tearDown() throws IOException {
-        // PLAN-eff/task-13 M1: 与 application-test.properties 的
+        // 与 application-test.properties 的
         // `XIHE_FILES_BASE_PATH=...blobs-${surefire.forkNumber:0}` 保持同一表达式，
         // 否则 2-shard 时会去清一个不存在的目录（并漏清本 fork 的现场）。
         String basePath = System.getProperty("java.io.tmpdir") + "/xihe-test/blobs-"
@@ -389,7 +389,7 @@ class ChatControllerTest extends AbstractIntegrationTest {
                 baseUrl + "/api/v1/chat", HttpMethod.POST,
                 chatEntity(request, headers), Map.class);
 
-        // task-1365: a Session without an Agent principal is a legal conversation. With no TO/CC
+        // A Session without an Agent principal is a legal conversation. With no TO/CC
         // selection the submission persists a message and does not create a Run.
         assertEquals(HttpStatus.ACCEPTED, response.getStatusCode());
         Map body = response.getBody();
@@ -492,7 +492,7 @@ class ChatControllerTest extends AbstractIntegrationTest {
         assertEquals(1, ((Number) replay.getBody().get("outstandingCount")).intValue());
 
         Map<String, Object> changedModel = new LinkedHashMap<>(request);
-        // PLAN-0439: a bound Session takes its provider/model from the binding,
+        // A bound Session takes its provider/model from the binding,
         // so reuse detection keys on the always-hashed request fields.
         changedModel.put("content", "Different follow-up content");
         ResponseEntity<Map> reusedKey = restClient.exchange(
@@ -594,9 +594,9 @@ class ChatControllerTest extends AbstractIntegrationTest {
         Message assistantMsg = messages.stream().filter(m -> m.getRole() == MessageRole.ASSISTANT).findFirst().orElse(null);
         assertNotNull(assistantMsg, "Assistant reply should be persisted");
         assertEquals("hello", assistantMsg.getContent());
-        // task-118 (DSD-1502): the terminal commits the run status right after the assistant message,
-        // so one immediate read raced on the PG lane (this body never executed on H2: setUp threw).
-        // Await the same terminal state the class pins elsewhere, then keep every downstream assertion.
+        // The terminal commits the run status right after the assistant message,
+        // so an immediate read races it; await that terminal state instead of sleeping.
+        // Every downstream assertion then runs against the settled row.
         String attachedRunId = (String) response.getBody().get("runId");
         await().atMost(java.time.Duration.ofSeconds(10)).untilAsserted(() -> {
             ChatRun settled = chatRunRepository.findById(UUID.fromString(attachedRunId)).orElseThrow();
@@ -621,7 +621,7 @@ class ChatControllerTest extends AbstractIntegrationTest {
         assertEquals(1, runItems.size());
         assertEquals(run.getId().toString(), runItems.getFirst().get("runId"));
         assertEquals("succeeded", runItems.getFirst().get("status"));
-        // PLAN-0464 T1.1: ChatRun is the only root — the submit response carries
+        // ChatRun is the only root — the submit response carries
         // no operationId and the terminal writes exactly one history row.
         assertNull(response.getBody().get("operationId"));
         assertEquals(1, jdbcTemplate.queryForObject(
@@ -629,7 +629,7 @@ class ChatControllerTest extends AbstractIntegrationTest {
                 Integer.class, run.getId().toString()), "the terminal must write exactly one chat_run_history row");
     }
 
-    // ── PLAN-0645 M2 T2.1: run-level relayed events always carry the dispatch runId ─────────
+    // ── run-level relayed events always carry the dispatch runId ────────────────────────────
 
     @Test
     void relayedTokenEvent_isStampedWithDispatchRunIdWhenTheAgentOmitsIt() {
@@ -667,12 +667,12 @@ class ChatControllerTest extends AbstractIntegrationTest {
                 any());
     }
 
-    // ── PLAN-0645 V8 (D45-08): run attribution never crosses under concurrent runs ──────────
+    // ── run attribution never crosses under concurrent runs ─────────────────────────────────
 
     /**
      * Two runs in one session with different responders, three relayed token events interleaved
      * across them: every SSE envelope must carry the participant of the run that produced it, and
-     * the payload keeps the producing runId (PLAN-0645 M2 T2.1 stamping).
+     * the payload keeps the producing runId.
      *
      * <p>The agent stream is held open on purpose: `runParticipants` (the run → responder map) is
      * cleared when a run terminates, so a finished run would attribute {@code null} and the test
@@ -741,7 +741,7 @@ class ChatControllerTest extends AbstractIntegrationTest {
     }
 
     /**
-     * PLAN-0660 T5.11: the {@code session_question_asked} relay writes the durable row, pushes a user-channel
+     * The {@code session_question_asked} relay writes the durable row, pushes a user-channel
      * hint — and <b>never</b> puts the question (or its body) on the session stream. A second ask for
      * the same run is refused as {@code QUESTION_ALREADY_PENDING} without duplicating the row or
      * breaking the relay.
@@ -775,7 +775,7 @@ class ChatControllerTest extends AbstractIntegrationTest {
                 "QUESTION_ALREADY_PENDING is refused at the relay instead of duplicating the row");
     }
 
-    // ── PLAN-0507: session monitor aggregate ──────────────────────────────
+    // ── session monitor aggregate ───────────────────────────────────────────────────────────
 
     @Test
     void sessionMonitor_returnsAggregateWithHistoryAndReadiness() throws IOException {
@@ -842,7 +842,7 @@ class ChatControllerTest extends AbstractIntegrationTest {
         assertEquals(runId, lastObserved.get("runId"));
     }
 
-    // ── PLAN-0508 T2.2/T3.2: transport attempt relay persistence + read surface ──
+    // ── transport attempt relay persistence + read surface ──────────────────────────────────
 
     @Test
     void runAttempts_relaysTelemetryDurablyAndServesReadSurface() {
@@ -982,8 +982,8 @@ class ChatControllerTest extends AbstractIntegrationTest {
         assertEquals(HttpStatus.NOT_FOUND, malformed.getStatusCode());
         assertEquals("RUN_NOT_FOUND", malformed.getBody().get("code"));
 
-        // task-118: a real user row for the foreign run. A random UUID satisfied H2 (create-drop has
-        // no fk_chat_runs_user) and PostgreSQL refuses it with
+        // A real user row for the foreign run: a random UUID satisfies H2 (create-drop has
+        // no fk_chat_runs_user) while PostgreSQL refuses it with
         // "insert or update on table \"chat_runs\" violates foreign key constraint \"fk_chat_runs_user\"".
         User foreignOwner = userRepository.save(new User(
                 "chat-ctrl-foreign-" + UUID.randomUUID() + "@test.com", "hash", "Foreign Owner"));
@@ -1252,7 +1252,7 @@ class ChatControllerTest extends AbstractIntegrationTest {
         } finally {
             // This test only proves "排进去"; clearing here is teardown, not the assertion. The
             // matching "排出来" evidence lives in chat_queuedRunIsRedeliveredAfterTheAgentRecovers,
-            // which asserts the queue empties itself and never clears it (task-131).
+            // which asserts the queue empties itself and never clears it.
             requestQueue.clear();
             AGENT_AVAILABLE.set(true);
             healthMonitor.pollHealth();
@@ -1269,7 +1269,7 @@ class ChatControllerTest extends AbstractIntegrationTest {
     }
 
     /**
-     * task-134 T1（守卫对撞）: reconciliation may terminalize a parked run first; the recovery drain
+     * 守卫对撞：reconciliation may terminalize a parked run first; the recovery drain
      * then meets the same entry and must lose cleanly — one terminal history row, no second frame,
      * and the loser's suppression code is the guard's own ({@code CHAT_IN_PROGRESS}), never
      * {@code AGENT_UNAVAILABLE} (that would mean the drain still owns TTL expiry).
@@ -1356,7 +1356,7 @@ class ChatControllerTest extends AbstractIntegrationTest {
     }
 
     /**
-     * task-134 交错③（A 路径）: a request that reads the cached health snapshot <b>before</b> the
+     * 交错③（A 路径）: a request that reads the cached health snapshot <b>before</b> the
      * agent recovers, and only reaches {@code enqueue} <b>after</b> the recovery drain already ran,
      * must still be delivered.
      *
@@ -1440,7 +1440,7 @@ class ChatControllerTest extends AbstractIntegrationTest {
     }
 
     /**
-     * task-131 (source runtime-1 task-127 shape ①): a run parked for transport recovery must be
+     * A run parked for transport recovery must be
      * <b>delivered</b> when the agent comes back, not buried as CHAT_IN_PROGRESS.
      *
      * <p>Three things this pins that no other test does:</p>
@@ -1451,8 +1451,8 @@ class ChatControllerTest extends AbstractIntegrationTest {
      *       directly would test a path that does not exist in production;</li>
      *   <li>it asserts <b>delivery</b>, not the absence of a red status: the queued run must reach
      *       the agent (ASSISTANT reply persisted) and finish {@code succeeded};</li>
-     *   <li>it leaves the queue alone in {@code finally}: the older queued-run test clears it, which
-     *       is exactly why "排进去" was verified for years while "排出来" never was.</li>
+     *   <li>it leaves the queue alone in {@code finally}: clearing it in teardown would hide the
+     *       drain, so this case checks that the queue empties itself.</li>
      * </ol>
      */
     @Test
@@ -1665,7 +1665,7 @@ class ChatControllerTest extends AbstractIntegrationTest {
 
         assertEquals(HttpStatus.ACCEPTED, response.getStatusCode());
         pollMessages(5000);
-        // PLAN-0464 T2.2: the relay only writes the MCP execution domain now —
+        // The relay only writes the MCP execution domain —
         // one agent invocation keyed by the canonical toolCallId plus its
         // agent_tool attempt, both settled by the tool_result event.
         String runId = acceptedRunId(response);
@@ -1720,9 +1720,9 @@ class ChatControllerTest extends AbstractIntegrationTest {
 
         List<Message> messages = pollMessages(5000);
         assertTrue(messages.stream().anyMatch(message -> "possibly charged".equals(message.getContent())));
-        // task-118 (DSD-1502): the ambiguous terminal is committed asynchronously after the last
-        // message lands, so a single read raced on the PG lane (this body was dead on H2: setUp threw).
-        // Await the same terminal state; neither expected value changes, only the read stops racing.
+        // The ambiguous terminal is committed asynchronously after the last
+        // message lands, so a single read races it; await the terminal state instead.
+        // Neither expected value changes; only the read stops racing.
         String ambiguousRunId = (String) first.getBody().get("runId");
         await().atMost(java.time.Duration.ofSeconds(10)).untilAsserted(() -> {
             ChatRun settled = chatRunRepository.findById(UUID.fromString(ambiguousRunId)).orElseThrow();
@@ -1872,8 +1872,8 @@ class ChatControllerTest extends AbstractIntegrationTest {
         assertEquals(HttpStatus.BAD_REQUEST, missing.getStatusCode());
         assertEquals("ATTACHMENT_NOT_FOUND", missing.getBody().get("code"));
 
-        // task-118: a real second Session row. A random UUID satisfied H2 (create-drop has no
-        // fk_files_session), while PostgreSQL refuses the orphan attachment with
+        // A real second Session row: a random UUID satisfies H2 (create-drop has no
+        // fk_files_session) while PostgreSQL refuses the orphan attachment with
         // "insert or update on table \"files\" violates foreign key constraint \"fk_files_session\"".
         com.cc01cc.p.xihe.cp.chat.entity.Session otherSession =
                 new com.cc01cc.p.xihe.cp.chat.entity.Session(workspaceId, userId, "Other session");
@@ -1893,7 +1893,7 @@ class ChatControllerTest extends AbstractIntegrationTest {
         assertEquals("FORBIDDEN", forbidden.getBody().get("code"));
     }
 
-    // ── PLAN-0308 M1 T1.9：run 请求 per-call 超时（`toolTimeouts`） ─────────────
+    // ── run 请求 per-call 超时（`toolTimeouts`） ──────────────────────────────────────────────
 
     @Test
     void chat_rejectsInvalidToolTimeoutsBeforeAnyRunSideEffect() {
@@ -1977,7 +1977,7 @@ class ChatControllerTest extends AbstractIntegrationTest {
     }
 
     /**
-     * PLAN-0660 T5.16 (LD-16=A): a spawned Run tells the Agent it is a child. The root-Run half is
+     * A spawned Run tells the Agent it is a child. The root-Run half is
      * asserted on the real wire in {@link #chat_forwardsPerCallToolTimeoutsToAgentPayload()}; this
      * pins the put rule (absent/blank never produce the key, a durable parent id always does).
      */
@@ -2095,7 +2095,7 @@ class ChatControllerTest extends AbstractIntegrationTest {
                 chatEntity(request, headers), Map.class);
         assertEquals(HttpStatus.ACCEPTED, response.getStatusCode());
 
-        // T1.9: the blocked Agent waiter is notified exactly like a user rejection...
+        // the blocked Agent waiter is notified exactly like a user rejection...
         verify(approvalAgentClient, timeout(5000)).respond(
                 eq(requestId), eq(false), eq("reject"), eq("denied by review"));
         // ...and the relay keeps going: the probe event is processed after the approval
@@ -2120,7 +2120,7 @@ class ChatControllerTest extends AbstractIntegrationTest {
     }
 
     /**
-     * task-118: {@code jsonb::text} on PostgreSQL re-inserts a space after every ':' and ',' (H2's
+     * {@code jsonb::text} on PostgreSQL re-inserts a space after every ':' and ',' (H2's
      * PostgreSQL mode prints the compact form), so assertions written as
      * {@code contains("\"costSource\":\"price_table\"")} silently stop matching when the class
      * moves off H2. Re-serialising through Jackson yields the same compact text the assertions were
@@ -2143,7 +2143,7 @@ class ChatControllerTest extends AbstractIntegrationTest {
         }
     }
 
-    /** PLAN-0464 T1.4: reads the run-scoped llm.usage ContextEvent written at terminal. */
+    /** Reads the run-scoped llm.usage ContextEvent written at terminal. */
     private String usageEventPayload(String runId) {
         String payload = jdbcTemplate.query(
                 "SELECT payload::text FROM context_events "
@@ -2192,7 +2192,7 @@ class ChatControllerTest extends AbstractIntegrationTest {
 
     @Test
     void chat_withUsageEvent_persistsExtensionAndWritesTokenCount() throws IOException {
-        // PLAN-294 M1 (decisions #13/#14): the relay must intercept the
+        // The relay must intercept the
         // agent's usage event, persist it as an llm.usage ContextEvent, and
         // write chat_runs.token_count from usage.totalTokens instead of the
         // SSE chunk counter.
@@ -2215,7 +2215,7 @@ class ChatControllerTest extends AbstractIntegrationTest {
         Map<String, Object> request = Map.of(
                 "sessionId", sessionId,
                 "content", "usage persistence probe",
-                // task-1673: an omitted TO is an ordinary message (message_only, no run).
+                // An omitted TO is an ordinary message (message_only, no run).
                 // This probe is about the agent usage relay, so target the PRIMARY explicitly.
                 "toParticipantIds", List.of(primaryParticipantId()),
                 "workspaceId", workspaceId,
@@ -2235,7 +2235,7 @@ class ChatControllerTest extends AbstractIntegrationTest {
             // Real totalTokens (150), not the SSE chunk count (1 token event).
             assertEquals(150, run.getTokenCount());
 
-            // PLAN-0464 T1.4: the terminal writes llm.usage from the relay's
+            // The terminal writes llm.usage from the relay's
             // in-memory usageData — one run-scoped ContextEvent, no extension row.
             String payload = usageEventPayload(runId);
             assertTrue(payload.contains("source"), "usage event payload must carry source tag");
@@ -2245,7 +2245,7 @@ class ChatControllerTest extends AbstractIntegrationTest {
 
     @Test
     void chat_withUsageEvent_mapsCostFromPricingAndRelaysToUi() throws IOException {
-        // PLAN-0343 T1.2 (decisions #7/#9/#11): the relay must map cost at the
+        // The relay must map cost at the
         // run-terminal snapshot (persistUsageExtension), store the enriched
         // payload verbatim, and relay the mapped usage event to the UI SSE.
         com.cc01cc.p.xihe.cp.config.entity.ConfigEntity pricing = new com.cc01cc.p.xihe.cp.config.entity.ConfigEntity();
@@ -2290,10 +2290,10 @@ class ChatControllerTest extends AbstractIntegrationTest {
             String payload = usageEventPayload(runId);
             assertTrue(payload.contains("\"costSource\":\"price_table\""),
                     "mapped payload must carry costSource=price_table");
-            // task-118 (DSD-1502): the cost assertion used to read contains("\"cost\":0.0"), which this
-            // class never exercised on the H2 lane. The real product computes 120 tok x 0.27/MTok +
-            // 30 tok x 1.10/MTok = 0.0000654 and jsonb renders it as 6.54E-5, so compare numerically
-            // instead of matching text: this pins the same value the price table implies, no loosening.
+            // Compare the cost numerically instead of matching text: the real product computes
+            // 120 tok x 0.27/MTok + 30 tok x 1.10/MTok = 0.0000654 and jsonb renders it as 6.54E-5,
+            // so this pins the same value the price table implies, without loosening the assertion.
+            // The rendered text is a jsonb artifact; the numeric value is the contract.
             assertEquals(0, new java.math.BigDecimal("0.0000654").compareTo(usageCost(payload)),
                     "mapped payload must carry the computed cost: " + payload);
             assertTrue(payload.contains("deepseek/deepseek-v4-flash"),
@@ -2303,7 +2303,7 @@ class ChatControllerTest extends AbstractIntegrationTest {
 
     @Test
     void chat_withUnmappedModel_writesNullCostAndUnmappedSource() throws IOException {
-        // PLAN-0343 V2 (I2): no pricing entry → cost stays null (never 0),
+        // No pricing entry → cost stays null (never 0),
         // costSource=unmapped; the row is still persisted (never dropped).
         String sseBody = "event: token\ndata: {\"content\":\"hi\"}\n\n"
                 + "event: usage\ndata: {\"usage\":{\"inputTokens\":10,\"outputTokens\":5,\"totalTokens\":15,"
@@ -2347,7 +2347,7 @@ class ChatControllerTest extends AbstractIntegrationTest {
         });
     }
 
-    // ── PLAN-0338：终态路径的 Run 切片捕获触发 ────────────────────────
+    // ── 终态路径的 Run 切片捕获触发 ────────────────────────────────────────────────────────
 
     @Test
     void chat_terminalSuccessRequestsCheckpointSeal() throws IOException {
@@ -2470,7 +2470,7 @@ class ChatControllerTest extends AbstractIntegrationTest {
                 "SELECT count(*) FROM chat_run_history WHERE run_id = CAST(? AS UUID)",
                 Integer.class, runId), "PLAN-0464 T1.3: exactly one terminal history row");
         verify(runCheckpointService, timeout(5000)).requestCapture(runId);
-        // PLAN-0464 T2.2: the relayed tool fact is the execution-domain invocation.
+        // The relayed tool fact is the execution-domain invocation.
         org.awaitility.Awaitility.await().atMost(java.time.Duration.ofSeconds(5)).untilAsserted(() -> {
             assertEquals("completed", jdbcTemplate.queryForObject(
                     "SELECT status FROM mcp_invocations WHERE run_id = CAST(? AS UUID) "
@@ -2579,7 +2579,7 @@ class ChatControllerTest extends AbstractIntegrationTest {
         assertEquals(HttpStatus.ACCEPTED, response.getStatusCode());
         String runId = (String) response.getBody().get("runId");
 
-        // PLAN-0416 V12/V6: these codes are raised by the Agent BEFORE any provider
+        // These codes are raised by the Agent BEFORE any provider
         // dispatch. The run terminal and the SSE error event are driven by one
         // upstreamCode value, so asserting the persisted code also pins the wire
         // the UI reads; they must not collapse to the generic AGENT_UNAVAILABLE.
@@ -2592,7 +2592,7 @@ class ChatControllerTest extends AbstractIntegrationTest {
         verify(sseEmitterManager, timeout(5000)).send(eq(sessionId), eq("done"), any(), eq(primaryParticipantId()));
     }
 
-    // PLAN-0591 M3: the capability gate code must survive the CP safeErrorCode
+    // The capability gate code must survive the CP safeErrorCode
     // allowlist on the non-SSE (HTTP>=400) relay path instead of collapsing to
     // AGENT_UNAVAILABLE.
     @Test
@@ -2628,7 +2628,7 @@ class ChatControllerTest extends AbstractIntegrationTest {
         });
     }
 
-    // task-111: the dedicated tool-arguments-truncation code must also survive
+    // The dedicated tool-arguments-truncation code must also survive
     // the CP safeErrorCode allowlist on the HTTP>=400 relay path.
     @Test
     void chatToolArgumentsTruncatedCodeSurvivesToRunTerminal() {
@@ -2663,7 +2663,7 @@ class ChatControllerTest extends AbstractIntegrationTest {
         });
     }
 
-    // task-30 / D-1890③: the informational truncation code must survive the CP
+    // The informational truncation code must survive the CP
     // safeErrorCode allowlist on the HTTP>=400 relay path (otherwise the run terminal reads
     // AGENT_UNAVAILABLE), and it must NOT enter the compaction retry arm, which is keyed on
     // CONTEXT_OVERFLOW only (ChatController:2014/2037). A retried run would POST
@@ -2723,7 +2723,7 @@ class ChatControllerTest extends AbstractIntegrationTest {
         assertEquals("cancelled", chatRunRepository.findById(run.getId()).orElseThrow().getStatus());
         verify(runCheckpointService, timeout(5000)).requestCapture(run.getId().toString());
     }
-    // ── PLAN-0648 D1: mention semantics on the submission path (branch level) ─────────────
+    // ── mention semantics on the submission path (branch level) ─────────────────────────────
 
     private String seedAgentParticipant(AgentPrincipal principal, String role, String respondPolicy, int order) {
         return seedAgentParticipant(principal, role, respondPolicy, order, false);
@@ -2761,7 +2761,7 @@ class ChatControllerTest extends AbstractIntegrationTest {
                 });
     }
 
-    /** The SSE attribution row for the default TO: PLAN-0689 A7 resolves it from the participant. */
+    /** The SSE attribution row for the default TO: resolved from the Session's PRIMARY participant. */
     private String primaryParticipantId() {
         return sessionParticipantRepository.findBySessionIdOrderByOrderIndexAsc(UUID.fromString(sessionId))
                 .stream()
@@ -2786,12 +2786,12 @@ class ChatControllerTest extends AbstractIntegrationTest {
     }
 
     private ResponseEntity<Map> postChat(String content) {
-        // task-1673: an omitted TO is message_only. Tests using this helper need a Run,
+        // An omitted TO is message_only. Tests using this helper need a Run,
         // so the shared helper explicitly targets the session PRIMARY participant.
         return postChatWithTo(content, List.of(primaryParticipantId()));
     }
 
-    /** For contract tests that genuinely exercise the omitted-TO (message_only) wire shape. */
+    /** Contract tests that exercise the omitted-TO (message_only) wire shape use this helper. */
     private ResponseEntity<Map> postChatWithoutTo(String content) {
         Map<String, Object> request = new java.util.LinkedHashMap<>();
         request.put("sessionId", sessionId);
@@ -2831,7 +2831,7 @@ class ChatControllerTest extends AbstractIntegrationTest {
                         String.class, runId),
                 "the Run must keep its normal, non-suppressed lifecycle");
     }
-    // ── task-443 (F-12 / D-1273): absent TO field vs explicit empty array are distinct contracts ──
+    // ── absent TO field vs explicit empty array are distinct contracts ──────────────────────────
 
     /** postChat variant that carries the raw toParticipantIds wire value (null ⇒ field omitted). */
     private ResponseEntity<Map> postChatWithTo(String content, Object toParticipantIds) {
@@ -2856,7 +2856,7 @@ class ChatControllerTest extends AbstractIntegrationTest {
         seedAgentParticipant(primaryPrincipal(), SessionParticipant.ROLE_MEMBER,
                 SessionParticipant.RESPOND_ALWAYS, 0, true);
 
-        // task-2197: an explicit empty array clears the default TO set for this turn.
+        // An explicit empty array clears the default TO set for this turn.
         ResponseEntity<Map> response = postChatWithTo("这条谁都不通知", List.of());
 
         assertEquals(HttpStatus.ACCEPTED, response.getStatusCode());
@@ -2872,15 +2872,15 @@ class ChatControllerTest extends AbstractIntegrationTest {
                 Mockito.anyString(), Mockito.anyString(), Mockito.anyString(), Mockito.any(), Mockito.any());
     }
 
-    // ── task-53: the 202 body carries the notified bucket (D-1438 precondition) ─────────────
+    // ── the 202 body carries the notified bucket ─────────────────────────────────────────────
 
     /**
-     * task-53 judgement 2, assembly half: a notified target must appear under
+     * Assembly half: a notified target must appear under
      * {@code notifiedTargets[]} in the 202 body and never under {@code failedTargets[]}. Human TO is
-     * still refused by {@code authorizeToTargets} (task-48 opens that guard), so the {@code notify}
-     * outcome is injected at the fan-out boundary; what this test pins is the controller's copy,
-     * which is exactly where this bug class lives — a bucket the service computes but the response
-     * forgets to carry.
+     * still refused by {@code authorizeToTargets}, so the {@code notify} outcome is injected
+     * at the fan-out boundary; what this test pins is the controller's copy, which is exactly
+     * where this bug class lives — a bucket the service computes but the response forgets
+     * to carry.
      */
     @Test
     void chat_twoTargets_carriesNotifiedBucketIn202Body() {
@@ -2909,17 +2909,17 @@ class ChatControllerTest extends AbstractIntegrationTest {
         assertNull(body.get("deferredTargets"));
     }
 
-    // ── task-60: the 202 body carries the suppressed bucket, with its detail token ──────────
+    // ── the 202 body carries the suppressed bucket, with its detail token ──────────────────
 
     /**
-     * task-60: a suppressed target must appear under {@code suppressedTargets[]} with its
+     * A suppressed target must appear under {@code suppressedTargets[]} with its
      * {@code detail} token, and never under {@code failedTargets[]}. The token is what makes the
      * classes distinguishable on the wire — {@code reason} alone still says only
-     * {@code skipped_muted}/{@code judged_no}/{@code refused}, which is exactly the granularity that
-     * was not enough.
+     * {@code skipped_muted}/{@code judged_no}/{@code refused}; that granularity alone cannot
+     * distinguish the classes on the wire.
      *
      * <p>The controller log is captured as well, because the conservation identity lives in exactly
-     * one place ({@code to_fanout_accounting_mismatch}) and the whole card is about levels: a
+     * one place ({@code to_fanout_accounting_mismatch}): a
      * suppression must emit INFO and <b>no</b> WARN/ERROR. Dropping {@code suppressedTargets} from
      * that sum is a mutation this test catches (the mismatch line would appear at ERROR).</p>
      */
@@ -2976,7 +2976,7 @@ class ChatControllerTest extends AbstractIntegrationTest {
                 () -> "task-60: a suppression is INFO, not an alarm: " + appender.list);
     }
 
-    /** task-60: entries without a cause (deferred/notified) omit the key instead of sending null. */
+    /** Entries without a cause (deferred/notified) omit the key instead of sending null. */
     @Test
     void chat_deferredBucketOmitsAbsentDetailKey() {
         String[] pair = seedMentionPair("DeferredNoDetailE");
@@ -2999,9 +2999,9 @@ class ChatControllerTest extends AbstractIntegrationTest {
                 "an absent detail is omitted, not serialized as null");
     }
 
-    // ── task-65: TO a HUMAN is delivery, not speak-as (D-1438 兑现②) ────────────────────────
+    // ── TO a HUMAN is delivery, not speak-as ────────────────────────────────────────────────
 
-    /** A HUMAN roster row — TO/CC targets may be humans since task-65. */
+    /** A HUMAN roster row — TO/CC targets may be humans. */
     private SessionParticipant seedHumanMember(String respondPolicy) {
         SessionParticipant row = new SessionParticipant(UUID.fromString(sessionId),
                 SessionParticipant.KIND_HUMAN, UUID.randomUUID(), SessionParticipant.ROLE_MEMBER, 5,
@@ -3041,7 +3041,7 @@ class ChatControllerTest extends AbstractIntegrationTest {
         request.put("workspaceId", workspaceId);
         request.put("userId", userId);
         request.put("branchId", branchId);
-        // task-1673: CC rides an accepted Run; an omitted TO would make this message_only.
+        // CC rides an accepted Run; an omitted TO would make this message_only.
         request.put("toParticipantIds", List.of(primaryParticipantId()));
         request.put("cc", ccParticipantIds); // wire field name is `cc` (ChatController:529)
         HttpHeaders headers = new HttpHeaders();
@@ -3143,10 +3143,10 @@ class ChatControllerTest extends AbstractIntegrationTest {
     }
 
     /**
-     * task-87 judgement 1: the SAME target set must produce the SAME answer in both orders. Before
-     * this change the Run owner was derived from toParticipantIds[0] unconditionally, so a HUMAN
-     * first target walked the speak-as gate and answered 403 PARTICIPANT_CAP_DENIED while the very
-     * same set answered 202 with the agent listed first — one set, two answers.
+     * The SAME target set must produce the SAME answer in both orders. Deriving the Run owner from
+     * toParticipantIds[0] unconditionally is wrong: a HUMAN first target walks the speak-as gate
+     * and answers 403 PARTICIPANT_CAP_DENIED while the very same set answers 202 with the agent
+     * listed first — one set, two answers.
      */
     @Test
     void chat_toHumanFirstAndAgentSecond_answersLikeAgentFirst() {
@@ -3189,7 +3189,7 @@ class ChatControllerTest extends AbstractIntegrationTest {
     }
 
     /**
-     * task-87: a TO set with no AGENT target has no responder at all — the named humans are notified
+     * A TO set with no AGENT target has no responder at all — the named humans are notified
      * and the Run is terminalized explicitly instead of silently answered by the PRIMARY.
      */
     @Test
@@ -3217,23 +3217,23 @@ class ChatControllerTest extends AbstractIntegrationTest {
                 "the PRIMARY must not answer a TO set it was not part of");
     }
 
-    // ── task-66②: 人在 composer 里打错名字 ⇒ 既有 durable 行，又有可见投影 ────────────────────
+    // ── 人在 composer 里打错名字 ⇒ 既有 durable 行，又有可见投影 ──────────────────────────────
 
     /**
-     * task-66② (D-1884-B) 的反例锚点，**人路径自备**，不搭 ①（agent 路径）的绿。
+     * 反例锚点，**人路径自备**，不搭 ①（agent 路径）的绿。
      *
-     * <p>改之前：人写「这件事我交给 @GhostWriterZ 处理吧」，而花名册里没有这个名字 ⇒ 平台只留一行
-     * 日志（{@code WakeFanOutService.runSerial} 的 {@code wake_mention_unresolved}），消息照发、
+     * <p>场景：人写「这件事我交给 @GhostWriterZ 处理吧」，而花名册里没有这个名字 ⇒ 只留一行
+     * 日志（{@code WakeFanOutService.runSerial} 的 {@code wake_mention_unresolved}）并不够：消息照发、
      * 界面什么都不说 ⇒ 发送者看着自己写下了一次不存在的送达。</p>
      *
-     * <p>现在两侧必须同时成立：</p>
+     * <p>两侧必须同时成立：</p>
      * <ul>
      *   <li><b>可见面</b>：刚发出去的那条 <b>user 消息自己</b>的 {@code delivery} 里出现
      *       {@code unresolved} 含原文 token —— 与 ① 同一个格子、同一份投影代码（同一个方法）。</li>
      *   <li><b>durable 面</b>：{@code context_events} 里出现
      *       {@code wake_dispatch{outcome=refused, reason=mention_unresolved, triggerSource=mention}}，
      *       {@code participantId} 为空串（未解析的 token 点名不了任何人），且 payload <b>不含</b>原文
-     *       token —— 事件流会被喂回上下文，task-63 划的边界在这里同样成立。</li>
+     *       token —— 事件流会被喂回上下文，这条边界在这里同样成立。</li>
      * </ul>
      */
     @Test
@@ -3299,12 +3299,12 @@ class ChatControllerTest extends AbstractIntegrationTest {
                 "没有 miss ⇒ 不许留下 mention_unresolved 行");
     }
 
-    // ── task-104: delivering to YOURSELF is refused at the delivery gate (cp-1 task-100 ①) ─────
+    // ── delivering to YOURSELF is refused at the delivery gate ───────────────────────────────
 
     /**
      * A HUMAN roster row that IS the authenticated caller.
      *
-     * <p>task-103 §A measured that {@code GET /sessions/{id}/participants} returns every row of the
+     * <p>{@code GET /sessions/{id}/participants} returns every row of the
      * session with no caller filter, so such a row really does reach the UI TO candidates. It only
      * exists when someone explicitly added the caller (or a workspace-less default roster listed
      * them) — the reachability is conditional, the hole is not: a direct API client needs no UI at
@@ -3338,7 +3338,7 @@ class ChatControllerTest extends AbstractIntegrationTest {
     }
 
     /**
-     * task-104 judgement ①: naming your own participant row as a TO target is refused with its own
+     * Naming your own participant row as a TO target is refused with its own
      * code — not silently dropped (a dropped target would turn the caller's explicit intent into a
      * request that answers something else) and not accepted (the notification would tell the author
      * about the message the author just wrote, and a self-only set can only ever reach the
@@ -3363,9 +3363,9 @@ class ChatControllerTest extends AbstractIntegrationTest {
     }
 
     /**
-     * task-104 judgement ②: a self target mixed with a real one refuses the WHOLE request. Partial
+     * A self target mixed with a real one refuses the WHOLE request. Partial
      * delivery (notify the agent, drop the self silently) is exactly the "silent drop" the card
-     * forbids — the same rule §5b already states for failed pre-checks.
+     * forbids — the same rule that governs failed pre-checks.
      */
     @Test
     void chat_toSelfTogetherWithAnAgentTargetRefusesTheWholeRequest() {
@@ -3386,11 +3386,11 @@ class ChatControllerTest extends AbstractIntegrationTest {
     }
 
     /**
-     * task-104 judgement ③ (the over-blocking half): an AGENT target that equals the speaker is the
-     * NORMAL fan-out shape — task-87 derives {@code as} from the first AGENT target and every TO run
+     * The over-blocking half: an AGENT target that equals the speaker is the
+     * NORMAL fan-out shape — {@code as} is derived from the first AGENT target and every TO run
      * belongs to a target. A blanket "as must not be a target" rule would refuse this request, so the
      * guard is stated over the CALLER's identity only. Pinned, because a future "as ∈ TO is
-     * suspicious" cleanup would break fan-out silently (the same way task-87's dropped guard did).
+     * suspicious" cleanup would break fan-out silently.
      */
     @Test
     void chat_asTheAgentWhoseRowIsAlsoTheTarget_staysAccepted() {
@@ -3410,8 +3410,8 @@ class ChatControllerTest extends AbstractIntegrationTest {
     }
 
     /**
-     * task-104, @-self half: the caller's own row is dropped from the mention roster (task-103 §A
-     * made "@ yourself" conditionally reachable), so mentioning your own name never creates a
+     * @-self half: the caller's own row is dropped from the mention roster (that row
+     * is conditionally reachable), so mentioning your own name never creates a
      * self-notification — and never suppresses the answer either, because a message that merely
      * contains its author's name is not an addressing act.
      */
@@ -3420,7 +3420,7 @@ class ChatControllerTest extends AbstractIntegrationTest {
         // Order matters: the caller's own row sits FIRST in roster order, so a round that still
         // contained it would have written its notify row before the mentioned agent's run could even
         // start. That makes "0 notify rows for self" a deterministic assertion instead of a race
-        // against the wake pool (D-1455: an assertion that can pass for the wrong reason is not one).
+        // against the wake pool: an assertion that can pass for the wrong reason is not one).
         seedAgentParticipant(primaryPrincipal(), SessionParticipant.ROLE_MEMBER,
                 SessionParticipant.RESPOND_ALWAYS, 10, true);
         AgentPrincipal member = seedMentionablePrincipal("MentionTargetSelfJ");
@@ -3443,7 +3443,7 @@ class ChatControllerTest extends AbstractIntegrationTest {
         assertEquals(0, wakeDispatchRows(self.getId().toString(), "skipped_muted"));
     }
 
-    /** task-104, cc half: cc to yourself resolves against the same self-filtered roster ⇒ ignored. */
+    /** cc to yourself resolves against the same self-filtered roster ⇒ ignored. */
     @Test
     void chat_ccOwnParticipantIsIgnoredInsteadOfNotifyingTheCaller() {
         SessionParticipant self = seedSelfHumanMember(5);
@@ -3464,7 +3464,7 @@ class ChatControllerTest extends AbstractIntegrationTest {
                 SessionParticipant.RESPOND_ALWAYS, 0, true);
         clearDefaultTo();
 
-        // task-2197: an omitted TO field means "use the Session default TO". With that set empty,
+        // An omitted TO field means "use the Session default TO". With that set empty,
         // this is an ordinary conversation message.
         ResponseEntity<Map> response = postChatWithTo("普通消息谁答", null);
 
@@ -3525,7 +3525,7 @@ class ChatControllerTest extends AbstractIntegrationTest {
 
     @Test
     void chat_pureChatWithoutTo_persistsMessageOnly() {
-        // task-1673 also applies to a workspace-less Session: no TO/CC means no Run.
+        // The same rule applies to a workspace-less Session: no TO/CC means no Run.
         String pureSessionId = UUID.randomUUID().toString();
         Session pure = new Session(null, userId, "Pure Chat");
         pure.setId(UUID.fromString(pureSessionId));
@@ -3564,7 +3564,7 @@ class ChatControllerTest extends AbstractIntegrationTest {
         Mockito.verify(wakeFanOutService, Mockito.never()).fanOut(Mockito.any(), Mockito.anyString(),
                 Mockito.anyString(), Mockito.anyString(), Mockito.anyString(), Mockito.any(), Mockito.any());
     }
-    // ── PLAN-0648 task-33: suppressing the PRIMARY must hand the turn over, not swallow it ──
+    // ── suppressing the PRIMARY must hand the turn over, not swallow it ──────────────────────
 
     private void stubAgentSuccessReply() {
         String sseBody = "event: token\ndata: {\"content\":\"hello\"}\n\n"
@@ -3626,7 +3626,7 @@ class ChatControllerTest extends AbstractIntegrationTest {
         clearDefaultTo();
         stubAgentSuccessReply();
 
-        // task-2197: an @Agent joins the turn's TO, so the mention hands off even when the wire TO
+        // An @Agent joins the turn's TO, so the mention hands off even when the wire TO
         // field is omitted.
         ResponseEntity<Map> response = postChatWithoutTo("@MentionTargetG 你来答这个");
 
@@ -3654,15 +3654,15 @@ class ChatControllerTest extends AbstractIntegrationTest {
         assertNull(body.get("terminalOutcome"),
                 "a hand-off that could not be enqueued must not suppress the answer");
     }
-    // ── PLAN-0648 task-34: every enqueued hand-off must drain (no "enqueued then nothing") ──
+    // ── every enqueued hand-off must drain (no "enqueued then nothing") ───────────────────────
 
     /**
-     * PLAN-0660 T5.6 / BL-273：roster 读面故障必须**可观测**（greppable warn 带 sessionId/requestId）
+     * roster 读面故障必须**可观测**（greppable warn 带 sessionId/requestId）
      * 且**不拖垮主流程**（降级为空 @ 名单，请求仍 202，不 500）。
      *
      * <p>用 {@code ListAppender} 挂在 {@code ChatController} 的 logger 上；让
      * {@code SessionParticipantService.list(...)} 抛 {@code RuntimeException} 模拟 DB/权限故障
-     * —— 这是该 warn 唯一可达路径（参数错误会先被 SSE 门 409 拦下，见 T5.6 联调结论）。</p>
+     * —— 这是该 warn 唯一可达路径（参数错误会先被 SSE 门 409 拦下）。</p>
      */
     @Test
     void mentionRosterFailureIsLoggedWithCorrelationAndDispatchStillAccepted() {

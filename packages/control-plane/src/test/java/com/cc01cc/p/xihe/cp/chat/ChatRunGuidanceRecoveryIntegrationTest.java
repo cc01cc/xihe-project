@@ -33,9 +33,9 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
 /**
- * PLAN-0543 T2.2: the startup sweep is one bounded bulk update over terminal
- * Runs. It must not regress to the old "load every terminal run id, then IN"
- * shape, and must leave rows on non-terminal Runs pending.
+ * The startup sweep is one bounded bulk update over terminal
+ * Runs. It must be one bounded UPDATE rather than "load every terminal run id,
+ * then IN", and must leave rows on non-terminal Runs pending.
  */
 class ChatRunGuidanceRecoveryIntegrationTest extends AbstractIntegrationTest {
 

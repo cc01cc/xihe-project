@@ -20,10 +20,10 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 /**
- * task-105 (D-1869 ①): the Run read face must carry BOTH budget numbers plus the limits that make
+ * The Run read face must carry BOTH budget numbers plus the limits that make
  * the budget adjustable, and it must carry the accounting value honestly.
  *
- * <p>The three claims under test are the card's criteria:
+ * <p>The three claims under test:
  * <ol>
  *   <li>field presence — {@code tokenCount}, {@code budgetConsumed}, {@code runMaxTokens},
  *       {@code runMaxTokensCeiling}, {@code budgetAccounting} are all on one response;</li>
@@ -131,7 +131,7 @@ class ChatRunBudgetViewTest {
     @Test
     void historicalRowWithNullBudgetConsumedReturnsNullAndNeverZero() {
         ChatRun historical = durableRow();
-        // The card's counter-example: budget_consumed IS NULL (V174: NULL is the honest value).
+        // budget_consumed IS NULL is the honest value for a row without accounting.
         historical.setBudgetConsumed(null);
         serve(historical);
         serveRuntimeConfig(Map.of("runMaxTokens", "500000", "runMaxTokensCeiling", "1000000"));

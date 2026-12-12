@@ -20,7 +20,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
 /**
- * task-1257: proves the H2 lane can actually drive a run to a terminal state.
+ * Proves the H2 lane can actually drive a run to a terminal state.
  *
  * <p>Every other H2 class that touches {@code agent_run_tokens}
  * ({@code AgentRunTokenServiceTest}, {@code McpProxyRunContextTest}) creates the table itself in
@@ -31,7 +31,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
  * <p>No {@code @Transactional} on purpose. {@code ChatRunTerminalService.terminalize} is
  * {@code REQUIRES_NEW}, so a test-managed outer transaction would suspend it into a separate
  * transaction that cannot see the uncommitted fixture rows and the call would answer
- * {@code NOT_FOUND} — a green run that never touched the table (the false-green shape this card is
+ * {@code NOT_FOUND} — a green run that never touched the table, the false-green shape
  * meant to prevent). Seeding through the repositories commits each row, and the assertion below
  * reads the committed state, so a pass means the revocation was really written.</p>
  */

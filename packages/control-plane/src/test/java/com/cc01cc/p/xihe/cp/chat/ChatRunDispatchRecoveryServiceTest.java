@@ -114,7 +114,7 @@ class ChatRunDispatchRecoveryServiceTest {
 
     @Test
     void queuedSpawnJoinParentIsRebuiltWithChildResultsAndDrained() {
-        // task-2279: restart rearm reads the durable join, not a lost in-memory event.
+        // Restart rearm reads the durable join, not a lost in-memory event.
         UUID run = UUID.fromString(RUN_ID);
         SpawnJoinChildResult child = new SpawnJoinChildResult(
                 "44444444-4444-4444-8444-444444444444", SESSION, RUN_ID,

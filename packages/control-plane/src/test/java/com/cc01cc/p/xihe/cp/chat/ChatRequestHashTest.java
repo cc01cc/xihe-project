@@ -9,8 +9,8 @@ import java.util.Map;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * PLAN-0665 D6: the idempotency request hash must cover the TO target set while staying
- * order-insensitive for the set itself. task-1864 removed the retired explicit-speaker wire field.
+ * The idempotency request hash must cover the TO target set while staying
+ * order-insensitive for the set itself. The explicit-speaker wire field is not part of the hash.
  */
 class ChatRequestHashTest {
 
@@ -51,7 +51,7 @@ class ChatRequestHashTest {
 
     @Test
     void legacyOverloads_keepTheirExactHash() {
-        // Backward compatibility: the 8/9-arg overloads (used by queued follow-up replay) must keep
+        // The 8/9-arg overloads (used by queued follow-up replay) must keep
         // producing today's value — otherwise stored hashes would stop matching after an upgrade.
         String legacy = ChatRequestHash.calculate(objectMapper, "hello", "openai", "fake-openai",
                 "none", List.of(), Map.of(), "principal-1", "branch-1");
@@ -66,7 +66,7 @@ class ChatRequestHashTest {
         assertThat(ChatRequestHash.canonicalToTargets(List.of())).isEmpty();
     }
 
-    // --- PLAN-0689 A2 (T1.2 / verify.md V16): the two identity generations, pinned as constants.
+    // --- the two identity shapes, pinned as constants.
     // Same logical inputs throughout (content/provider/model/toolMode, empty attachments and
     // timeouts); only the principal input differs, so the hex strings isolate that one variable.
     private static final String V16_PRINCIPAL = "11111111-1111-1111-1111-111111111111";
@@ -99,7 +99,7 @@ class ChatRequestHashTest {
 
     @Test
     void v3_mainPath_passesNullPrincipal_andDropsTheKey() {
-        // PLAN-0689 design §3 B3: the wire field is retired, so the main path always passes null
+        // The explicit-speaker wire field is not part of the canonical form, so the main path
         // and "agentPrincipalId" never enters the canonical form — this is identity v3.
         String hash = ChatRequestHash.calculate(objectMapper, "hello", "openai", "gpt-4o", "none",
                 List.of(), Map.of(), null, V16_BRANCH, List.of());

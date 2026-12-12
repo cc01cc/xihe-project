@@ -13,7 +13,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-/** G3-a C4-approval (task-188 D-1834): the agent-facing approval envelope wire shape (internal read mouth). */
+/** The agent-facing approval envelope wire shape (internal read mouth). */
 class ApprovalInternalControllerTest {
 
     private final ApprovalService service = mock(ApprovalService.class);

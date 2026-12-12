@@ -36,8 +36,8 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
 
 /**
- * PLAN-0464 T1.5: {@code approval_history} plus the single approval-domain
- * transaction that replaced the eight operation-record write sites.
+ * {@code approval_history} plus the single approval-domain transaction that writes it:
+ * every decision path goes through that one write.
  */
 class ApprovalHistoryIntegrationTest extends AbstractIntegrationTest {
 

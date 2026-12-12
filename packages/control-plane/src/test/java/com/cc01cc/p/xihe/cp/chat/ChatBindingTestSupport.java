@@ -14,7 +14,7 @@ import java.util.HexFormat;
 import java.util.UUID;
 
 /**
- * PLAN-0439 test support: chat admission requires an explicit Session binding —
+ * Chat admission requires an explicit Session binding —
  * a visible chat connection at the pinned revision plus a complete template pin
  * triple (NULL pins or a missing connection return
  * {@code API_TYPE_REBIND_REQUIRED}). Fixtures that predate the API-native
@@ -48,7 +48,7 @@ public final class ChatBindingTestSupport {
     public static ProviderConnection ensureChatConnection(ProviderConnectionRepository connections,
                                                           String ownerType, String ownerId, String connectionKey,
                                                           String providerId) {
-        // PLAN-0577: idempotent for the same business key (owner + provider +
+        // Idempotent for the same business key (owner + provider +
         // connectionKey). The unique index only covers the normalized label, so
         // every distinct key needs a distinct label; a digest keeps the label
         // bounded and free of case/whitespace normalization collisions.
@@ -86,7 +86,7 @@ public final class ChatBindingTestSupport {
     }
 
     /**
-     * Deterministic, bounded and normalization-safe fixture label. The V79
+     * Deterministic, bounded and normalization-safe fixture label. The
      * unique index compares {@code lower(btrim(label))}, so the raw key cannot
      * be embedded: keys that differ only by case or padding would still clash.
      */
@@ -125,7 +125,7 @@ public final class ChatBindingTestSupport {
      */
     public static void bind(Session session, ProviderConnection connection,
                             ApiRequestTemplateService templates) {
-        // V208: sessions.config_snapshot is NOT NULL, and task-1520's child derivation requires
+        // sessions.config_snapshot is NOT NULL, and child derivation requires
         // the frozen document shape ({values:{...}}) rather than an arbitrary JSON object.
         // Fixtures that build a Session directly bypass SessionService; seed the same shape.
         if (session.getConfigSnapshot() == null) {

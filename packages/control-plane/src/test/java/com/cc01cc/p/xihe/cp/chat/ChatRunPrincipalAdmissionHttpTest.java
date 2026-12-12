@@ -68,15 +68,15 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * task-1239: the per-principal chat-run ceiling over the real servlet stack + PostgreSQL.
+ * The per-principal chat-run ceiling over the real servlet stack + PostgreSQL.
  *
- * <p>The workspace ceiling of task-1200 bounds one tenant; nothing bounded one <b>subject</b>, so a
+ * <p>The workspace ceiling bounds one tenant; nothing bounds one <b>subject</b>, so a
  * single agent could take a whole workspace's run budget. This test drives the principal layer with
  * the workspace layer deliberately wide open (16) and an all-unlimited credential, so a refusal can
  * only come from the principal layer:</p>
  * <ol>
  *   <li>same principal, second concurrent run ⇒ {@code 429 RESOURCE_EXHAUSTED} with
- *       {@code scope=run:principal:agent:<id>} and <b>no</b> run row (checklist R2: refuse first,
+ *       {@code scope=run:principal:agent:<id>} and <b>no</b> run row (refuse first,
  *       persist never);</li>
  *   <li>a different principal in the same workspace is still admitted while the first one is
  *       parked, which also proves the workspace layer was never the one refusing;</li>
@@ -85,9 +85,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  *
  * <p>Note on the "null means never refuse" counter-proof: it is NOT attempted here. With
  * {@code cp.chat.run.principal.max-inflight} absent or non-positive the governor falls back to a
- * finite default (task-1239 requirement 5), so configuration cannot produce an unlimited principal
+ * finite default, so configuration cannot produce an unlimited principal
  * layer at all — that counter-proof lives in the unit test, where the seam can reach
- * {@code null}. Claiming it over HTTP would have been a reading of a different layer.</p>
+ * {@code null}. Claiming it over HTTP would read a different layer.</p>
  */
 class ChatRunPrincipalAdmissionHttpTest extends AbstractIntegrationTest {
 
@@ -354,7 +354,7 @@ class ChatRunPrincipalAdmissionHttpTest extends AbstractIntegrationTest {
                 "content", content,
                 "workspaceId", workspaceId,
                 "userId", userId,
-                // task-1673: an omitted TO is message_only. These cases exercise the Run ceiling,
+                // An omitted TO is message_only. These cases exercise the Run ceiling,
                 // so each request must target an actual responder.
                 "toParticipantIds", List.of(primaryParticipantId(sessionId)));
         HttpHeaders headers = new HttpHeaders();

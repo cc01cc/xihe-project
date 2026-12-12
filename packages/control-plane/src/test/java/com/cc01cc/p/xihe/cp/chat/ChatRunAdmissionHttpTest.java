@@ -68,12 +68,12 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * task-1200: the workspace-scoped chat-run ceiling, over the real servlet stack + PostgreSQL.
+ * The workspace-scoped chat-run ceiling, over the real servlet stack + PostgreSQL.
  *
- * <p>Before this card the only admission was the credential lease: with {@code maxInflight=null}
+ * <p>The credential lease alone does not bound admission: with {@code maxInflight=null}
  * on a connection a workspace could start an unbounded number of runs, each holding a thread that
  * blocks on the Agent's SSE read for its whole life. This test drives the ceiling through HTTP with
- * an all-unlimited connection, so the refusal can only come from the new run admission:</p>
+ * an all-unlimited connection, so the refusal can only come from run admission:</p>
  * <ol>
  *   <li>second concurrent run in the same workspace ⇒ {@code 429 RESOURCE_EXHAUSTED} with
  *       {@code resourceKind=RUN} and {@code scope=run:<workspaceId>}, and <b>no</b> run row;</li>
@@ -331,7 +331,7 @@ class ChatRunAdmissionHttpTest extends AbstractIntegrationTest {
                 "content", content,
                 "workspaceId", workspaceId,
                 "userId", userId,
-                // task-1673: an omitted TO is message_only. These cases exercise the Run ceiling,
+                // An omitted TO is message_only. These cases exercise the Run ceiling,
                 // so each request must target an actual responder.
                 "toParticipantIds", List.of(primaryParticipantId(sessionId)));
         HttpHeaders headers = new HttpHeaders();

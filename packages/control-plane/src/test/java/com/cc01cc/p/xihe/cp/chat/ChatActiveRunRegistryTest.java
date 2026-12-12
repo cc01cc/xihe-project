@@ -10,7 +10,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * PLAN-0645 D45-02: one Session may drive several Runs, so the registry holds a set per Session —
+ * One Session may drive several Runs, so the registry holds a set per Session —
  * and the Follow-up queue's serialization token lives beside it, never inside it.
  */
 class ChatActiveRunRegistryTest {
@@ -92,7 +92,7 @@ class ChatActiveRunRegistryTest {
         assertTrue(registry.tryReserve("follow-up-queue:" + SESSION, "token-2"));
     }
 
-    // ── task-131: a parked run still counts as in flight, but the recovery drain may take it back ──
+    // ── a parked run still counts as in flight, but the recovery drain may take it back ──
 
     @Test
     void aHandedOffRunStaysInFlightForItsOtherReaders() {

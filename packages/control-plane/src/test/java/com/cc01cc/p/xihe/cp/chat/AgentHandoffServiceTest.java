@@ -30,7 +30,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * task-40 S3 (D-1884 / D-1885): the agent-initiated TO face. Unit-level here, because the two
+ * The agent-initiated TO face. Unit-level here, because the two
  * questions this class answers are about the ORDER and the ACCOUNTING of one call, and both are
  * already covered end to end where they belong to the database (ChatSubmissionServiceIntegrationTest
  * proves the write-kind side; WakeFanOutServiceTest proves the dispatch coordinates).
@@ -144,10 +144,10 @@ class AgentHandoffServiceTest {
                 "the agent round is a delegation edge, not a sibling of a user submission");
     }
 
-    // ── task-40 §3 第二批：按显示名点名（模型只读得到名字，读不到 UUID） ──────────────────
-    //
-    // 名字从哪儿来必须是**它自己读的**（Lead 2026-11-19），所以解析只在 CP 侧做、名册只在
-    // sessionParticipantService 一处取；这几条钉的是判法本身：精确、忽略大小写、重名不猜。
+    // ── 按显示名点名（模型只读得到名字，读不到 UUID） ─────────────────────────────────────
+    // 名字从哪儿来必须是**它自己读的**：解析只在 CP 侧做，
+    // 名册只在 sessionParticipantService 一处取；这几条钉的是判法本身：
+    // 精确、忽略大小写、重名不猜。
 
     private static SessionParticipantService.ParticipantView peer(UUID id, String displayName) {
         return new SessionParticipantService.ParticipantView(id, "AGENT", UUID.randomUUID(), "PRIMARY",
@@ -389,7 +389,7 @@ class AgentHandoffServiceTest {
                 anyString(), any());
     }
 
-    /** task-2232: the target is already in this submission's durable TO set ⇒ no second run. */
+    /** The target is already in this submission's durable TO set ⇒ no second run. */
     @Test
     void targetAlreadyInThisSubmissionsToIsReportedAsAlreadyTargetedAndNotDispatchedAgain() {
         stubDelivery("{\"to\":[\"" + TARGET + "\"],\"cc\":[]}");

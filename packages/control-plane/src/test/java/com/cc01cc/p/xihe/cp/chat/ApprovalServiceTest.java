@@ -69,9 +69,9 @@ class ApprovalServiceTest {
     private final AnswererChain answererChain = new AnswererChain(
             List.of(new UserAnswerer(), new AutoReviewAnswerer()));
     private final TriggerEventPublisher triggerEvents = mock(TriggerEventPublisher.class);
-    /** PLAN-0676 T3：审批已决广播的出口，只断言"发了一条 approval_decided"。 */
+    /** 审批已决广播的出口，只断言“发了一条 approval_decided”。 */
     private final SseEmitterManager sse = mock(SseEmitterManager.class);
-    /** task-161：恢复闸替身。默认「拿到槽」（claim 返回 true），park 路径在专门用例里反转。 */
+    /** 恢复闸替身。默认「拿到槽」（claim 返回 true），park 路径在专门用例里反转。 */
     private final ChatRunDispatchQueueService dispatchQueue =
             mock(ChatRunDispatchQueueService.class);
     private final com.cc01cc.p.xihe.cp.auth.service.InstanceIdentityService identity =
@@ -95,7 +95,7 @@ class ApprovalServiceTest {
     void stubGrantInputs() {
         when(policyRevision.current()).thenReturn(0L);
         stubWorkspaceGeneration(0);
-        // task-161：默认放行恢复槽，既有用例语义不变（decide 照原路执行）。
+        // 默认放行恢复槽，decide 照原路执行。
         when(dispatchQueue.claimApproval(any(), any())).thenReturn(true);
         when(identity.instanceId()).thenReturn(java.util.UUID.randomUUID());
     }
@@ -220,7 +220,7 @@ class ApprovalServiceTest {
 
         assertNotNull(saved);
         assertNull(saved.getPolicySummary());
-        // PLAN-0337 V25：便利重载属 Agent 中继路径，来源必须落成 agent_relay。
+        // 便利重载属 Agent 中继路径，来源必须落成 agent_relay。
         assertEquals(ChatApproval.ORIGIN_AGENT_RELAY, saved.getOrigin());
         verify(approvals).save(any(ChatApproval.class));
     }
@@ -232,7 +232,7 @@ class ApprovalServiceTest {
         ChatApproval gated = pending(Instant.now().plusSeconds(60));
         gated.setOrigin(ChatApproval.ORIGIN_CP_GATE);
 
-        // PLAN-0371 (APV-4): the durable provenance must reach the live/replay envelope.
+        // The durable provenance must reach the live/replay envelope.
         assertEquals(ChatApproval.ORIGIN_AGENT_RELAY, service.livePayload(relayed).get("origin"));
         assertEquals(ChatApproval.ORIGIN_CP_GATE, service.livePayload(gated).get("origin"));
     }
@@ -286,7 +286,7 @@ class ApprovalServiceTest {
     }
 
     /**
-     * task-161 / D-1786 面 B：拿不到执行槽 ⇒ 整单决定入队，且**不**执行 respond/markDecided。
+     * 拿不到执行槽 ⇒ 整单决定入队，且**不**执行 respond/markDecided。
      * 这是「决定已作出、等执行」与「决定已执行」的分界：闸在 claim 之后、规则物化之前。
      */
     @Test
@@ -316,7 +316,7 @@ class ApprovalServiceTest {
 
     @Test
     void decideBroadcastsApprovalResolvedToEveryConnectionOfTheSession() {
-        // PLAN-0676 T3（BL-333）：A 页决定后必须让同会话的其它页知道"这张卡已处理"，
+        // A 页决定后必须让同会话的其它页知道“这张卡已处理”，
         // 否则 B 页再点会拿到幂等 200（看起来成功、实际什么都没发生）或 409 冲突。
         ChatApproval approval = pending(Instant.now().plusSeconds(60));
         when(approvals.findById(UUID.fromString(TEST_REQUEST_ID))).thenReturn(Optional.of(approval));
@@ -348,11 +348,11 @@ class ApprovalServiceTest {
 
     @Test
     void decideRelaysToAgentForCpGateApprovalsAndToleratesNotFound() {
-        // BL-232 (real-stack finding): a cp_gate row can have an Agent-side waiter (PLAN-0328 T1.9
-        // post-gate listener) — the MCP gate answers the first tools/call with a 409 gate frame and
+        // A cp_gate row can have an Agent-side waiter (the gate's post-gate listener):
+        // the MCP gate answers the first tools/call with a 409 gate frame and
         // the Agent blocks until this push arrives. Without the relay the waiter sleeps until the
         // approval TTL and the run dies with CHAT_EXECUTION_FAILED.
-        // A cp_gate row with NO waiter (PLAN-0655 human delegation) answers 404 APPROVAL_NOT_FOUND;
+        // A cp_gate row with NO waiter (human delegation) answers 404 APPROVAL_NOT_FOUND;
         // that is expected: keep the local decision, never mark dispatch_unknown.
         ChatApproval approval = pending(Instant.now().plusSeconds(60));
         approval.setOrigin(ChatApproval.ORIGIN_CP_GATE);
@@ -370,7 +370,7 @@ class ApprovalServiceTest {
                 ApprovalDecision.once());
 
         assertEquals("accepted", response.get("status"));
-        // the relay is attempted for gate rows too (BL-232 restores it)
+        // the relay is attempted for gate rows too
         verify(agent).respond(TEST_REQUEST_ID, true, "once", null);
         // ...but a missing Agent waiter does not strand the row
         verify(approvals).markDecided(eq(UUID.fromString(TEST_REQUEST_ID)), eq("approved"), eq("once"), any());
@@ -379,7 +379,7 @@ class ApprovalServiceTest {
 
     @Test
     void decideKeepsTheDurableDecisionWhenTheAgentRelayFails() {
-        // task-2185: the decision commits before the relay; a failed/slow Agent push must never
+        // The decision commits before the relay; a failed/slow Agent push must never
         // roll the row back to dispatch_unknown (the user already answered).
         ChatApproval approval = pending(Instant.now().plusSeconds(60));
         approval.setOrigin(ChatApproval.ORIGIN_AGENT_RELAY);
@@ -409,7 +409,7 @@ class ApprovalServiceTest {
 
     @Test
     void slowAgentRelayDoesNotDelayTheDurableDecision() throws Exception {
-        // task-2185: the user's POST must return with decidedAt committed; a 10s Agent call
+        // The user's POST must return with decidedAt committed; a 10s Agent call
         // that is still sleeping cannot hold it open.
         ChatApproval approval = pending(Instant.now().plusSeconds(60));
         when(approvals.findById(UUID.fromString(TEST_REQUEST_ID))).thenReturn(Optional.of(approval));
@@ -444,7 +444,7 @@ class ApprovalServiceTest {
 
     @Test
     void approvedGateRetryWithTheSameInvocationIsRefusedNotReCarded() {
-        // task-2185: after an approval, the same run/tool/arguments retry must not create a
+        // After an approval, the same run/tool/arguments retry must not create a
         // second pending row nor park the run again. The unconsumed grant releases the retry.
         when(approvals.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
         when(approvals.findBySessionIdAndToolAndArgumentsHashAndStateInOrderByCreatedAtAsc(
@@ -485,7 +485,7 @@ class ApprovalServiceTest {
 
     @Test
     void parallelDuplicateGateDeliveriesWithinTheWindowRaiseOnePendingOnly() {
-        // task-2185: two identical deliveries arrive before any decision (model retry / two
+        // Two identical deliveries arrive before any decision (model retry / two
         // tabs). The second must reuse the first row instead of creating a second pending ask.
         when(approvals.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
         when(approvals.findBySessionIdAndToolAndArgumentsHashAndStateInOrderByCreatedAtAsc(
@@ -756,7 +756,7 @@ class ApprovalServiceTest {
         assertTrue(consumed);
         verify(approvals).consumeApprovedGrant(eq(UUID.fromString(TEST_REQUEST_ID)), eq(TEST_USER),
                 eq(TEST_WORKSPACE), eq(TEST_SESSION), eq("write_file"), any(Instant.class));
-        // T1.7 R7: the consumption audit shares the consume success boundary.
+        // The consumption audit shares the consume success boundary.
         verify(audit).record(eq(TEST_SESSION), eq("write_file"), eq("approval_grant_consumed"),
                 eq(TEST_REQUEST_ID));
     }
@@ -790,7 +790,7 @@ class ApprovalServiceTest {
                 "{\"params\":{\"arguments\":{\"path\":\"a\"}}}"));
     }
 
-    // PLAN-292 M1 shared cross-language fixture: the expected hash below was
+    // Shared cross-language fixture: the expected hash below comes from
     // produced by the Agent's Python canonical serialization
     // (json.dumps(wrapper, ensure_ascii=False, sort_keys=True, separators=(",", ":")))
     // over the same wrapper {"tool", "arguments"} — see
@@ -1331,7 +1331,7 @@ class ApprovalServiceTest {
         assertTrue(service.findActiveForRun(TEST_RUN_ID, TEST_USER, "99999999-9999-9999-9999-999999999999").isEmpty());
     }
 
-    // T1.9 answerer seam: both creation paths (Agent relay + gate) converge on one chain.
+    // Answerer seam: both creation paths (Agent relay + gate) converge on one chain.
 
     @Test
     void recordPendingKeepsTheHumanPathAndAuditsTheUserAnswerer() {
@@ -1367,7 +1367,7 @@ class ApprovalServiceTest {
                 eq("answerer=none outcome=unavailable decision=reject"));
         verify(historyWriter).append(eq(UUID.fromString(TEST_REQUEST_ID)), any(), any(),
                 eq("decided"), any(), eq("rejected"), eq(false), any(), any(), any());
-        // T1.9: the blocked Agent waiter is notified exactly like a user rejection.
+        // The blocked Agent waiter is notified exactly like a user rejection.
         verify(agent).respond(TEST_REQUEST_ID, false, "reject", "no answerer is available");
 
         // Not actionable: no later decision can turn the terminal row into a live approval.
@@ -1424,7 +1424,7 @@ class ApprovalServiceTest {
 
         assertTrue(outcome.orElseThrow().parked());
         assertEquals("pending", outcome.orElseThrow().row().getState());
-        // PLAN-0337 V25：闸门创建的 durable 行必须带 cp_gate 来源，才能与 Agent 中继行区分。
+        // 闸门创建的 durable 行必须带 cp_gate 来源，才能与 Agent 中继行区分。
         assertEquals(ChatApproval.ORIGIN_CP_GATE, outcome.orElseThrow().row().getOrigin());
         verify(audit).record(eq(TEST_SESSION), eq("write_file"), eq("approval_answerer"),
                 eq("answerer=user outcome=defer"));
@@ -1450,7 +1450,7 @@ class ApprovalServiceTest {
         verify(runs, never()).transition(any(), any(), any(), any(), any(), any(), anyInt(), anyInt());
         verify(audit).record(eq(TEST_SESSION), eq("write_file"), eq("approval_answerer"),
                 eq("answerer=none outcome=unavailable decision=reject"));
-        // T1.9: no card can ever be answered, so the gate reports a terminal rejection instead.
+        // No card can ever be answered, so the gate reports a terminal rejection instead.
         verify(agent).respond(any(), eq(false), eq("reject"), any());
     }
 }

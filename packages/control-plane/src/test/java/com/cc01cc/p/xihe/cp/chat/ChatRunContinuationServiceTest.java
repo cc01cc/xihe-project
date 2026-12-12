@@ -65,7 +65,7 @@ class ChatRunContinuationServiceTest {
     @Mock private DbLockTimeout dbLockTimeout;
     @Mock private EntityManager entityManager;
     @Mock private ApplicationEventPublisher eventPublisher;
-    /** PLAN-0645 D45-01: the bounded-concurrency gate (void requireSlot is a no-op on a mock). */
+    /** The bounded-concurrency gate (void requireSlot is a no-op on a mock). */
     @Mock private SessionRunConcurrencyGate runConcurrencyGate;
 
     private ChatRun source;
@@ -101,7 +101,7 @@ class ChatRunContinuationServiceTest {
     }
 
     /**
-     * PLAN-0628 M2a (D28-39 ②): the child inherits the parent's frozen listing instead of resolving a
+     * The child inherits the parent's frozen listing instead of resolving a
      * fresh one — a binding added while the parent ran must not appear in the continuation, and the
      * record says so via {@code snapshotSource=inherited}.
      */
@@ -125,7 +125,7 @@ class ChatRunContinuationServiceTest {
     }
 
     /**
-     * task-1972: the child continues the parent's frozen configuration, and the entity setter
+     * The child continues the parent's frozen configuration, and the entity setter
      * deep-copies it. Mutating the child must never rewrite what the parent already dispatched.
      */
     @Test
@@ -355,7 +355,7 @@ class ChatRunContinuationServiceTest {
                 new ChatRunContinuationRequest(ChatRunContinuationRequest.RESUME_PENDING, null));
 
         assertNotNull(result.runId(), "HUMAN responder continuation remains allowed");
-        // PLAN-0689 A3 (design §2): attribution falls back run → NULL and never guesses the
+        // Attribution falls back run → NULL and never guesses the
         // Session's PRIMARY row, so a HUMAN-run continuation stays unattributed on purpose.
         assertNull(savedChild().getAgentPrincipalId(),
                 "the Session's PRIMARY principal must not be used as the child's stamp");
@@ -381,7 +381,7 @@ class ChatRunContinuationServiceTest {
         }
     }
 
-    /** BL-354: a HUMAN-responder continuation keeps NULL by contract, but it must be visible. */
+    /** A HUMAN-responder continuation keeps NULL by contract, but it must be visible. */
     @Test
     void humanResponderContinuationLogsRunPrincipalStampWarning() {
         stubNewChildCreation();
@@ -404,8 +404,8 @@ class ChatRunContinuationServiceTest {
     }
 
     private void stubNewChildCreation() {
-        // PLAN-0645: the former "Session has no in-flight run" read is replaced by the gate's
-        // requireSlot (a no-op on the mock), so there is no read-model stub left to set up here.
+        // There is no "Session has no in-flight run" read: the gate's requireSlot (a no-op
+        // on the mock) is the only admission point, so no read-model stub is needed here.
         stubFreshCheckpoint();
         when(lineageInvocations.requireContinuationEligible(SOURCE_RUN_ID, LINEAGE_ID))
                 .thenReturn(new LineageInvocationService.ContinuationAdmission(

@@ -16,8 +16,8 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
 /**
- * PLAN-0679 T2.2: the {@code provider_request_fingerprint} relay branch keeps the
- * durable-before-forward contract (design D4): the recorder sees the parsed payload, and the SSE
+ * The {@code provider_request_fingerprint} relay branch keeps the
+ * durable-before-forward contract: the recorder sees the parsed payload, and the SSE
  * forward still runs — a diagnostics write can never break a run. Any other event name must not
  * touch the recorder.
  */

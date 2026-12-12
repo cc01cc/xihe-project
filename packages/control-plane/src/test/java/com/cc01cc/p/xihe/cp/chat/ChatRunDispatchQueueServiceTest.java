@@ -22,7 +22,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
 
 /**
- * task-161 / D-1786 面 B：恢复闸的两个分支（立即恢复 / 排队）与**兜底**。
+ * 恢复闸的两个分支（立即恢复 / 排队）与**兜底**。
  *
  * <p>兜底那条是本卡唯一「宁可破不变量也不能丢事实」的路径：park 的状态期望集落空时，
  * 答案已经 durable 写入，若既不排队也不唤醒，用户会看到一个「已回答」但永远不恢复的 run。

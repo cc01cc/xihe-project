@@ -19,9 +19,9 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * task-2279: V3 must upgrade an existing V2 database and preserve old join rows.
+ * The migration must upgrade a database that already holds join rows without losing them.
  *
- * <p>The test intentionally stops at V2, seeds a valid historical join, then migrates to head.
+ * <p>The test stops at the older schema version, seeds a valid join row, then migrates to head.
  * That is the only way to prove the nullable columns are actually nullable for existing rows and
  * that the CHECK constraints do not reject history.</p>
  */

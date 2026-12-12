@@ -46,7 +46,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * PLAN-0543 T1.4: consume and terminal settlement are two conditional updates
+ * Consume and terminal settlement are two conditional updates
  * over the same row, so PostgreSQL decides the winner. The tests are
  * direction-ordered, never random stress: each interleaving is produced by a
  * lock holder with a known application_name, observed through

@@ -163,7 +163,7 @@ class AgentSpawnPrincipalContractTest extends AbstractIntegrationTest {
     private UUID principalId;
 
     /**
-     * task-97: the chat runs this fixture created (parent runs are inserted {@code running} on
+     * The chat runs this fixture creates (parent runs are inserted {@code running} on
      * purpose and one test even walks one to {@code completed}, which is not terminal). They are the
      * explicitly declared wait scope handed to the cleanup gate; a non-terminal run outside this list
      * still fails the gate loudly.
@@ -178,7 +178,7 @@ class AgentSpawnPrincipalContractTest extends AbstractIntegrationTest {
             TestWorkspaceCleanup.deleteWorkspaceData(jdbcTemplate, additionalWorkspaceId.toString());
         }
         if (workspaceId != null) {
-            // Child-first fixed order (PLAN-0710): MCP invocations before the session cascade, and
+            // Child-first fixed order: MCP invocations before the session cascade, and
             // the utility deletes chat_runs -> sessions with a 40P01 deadlock retry.
             SpawnTestSupport.clearForWorkspace(mcpInvocationRepository, jdbcTemplate, workspaceId, fixtureRunIds);
             fixtureRunIds.clear();
@@ -255,21 +255,21 @@ class AgentSpawnPrincipalContractTest extends AbstractIntegrationTest {
         assertEquals(principalId,
                 sessionParticipantRepository.defaultToPrincipalId(child.getId()).orElse(null),
                 "PLAN-0689 A7: the spawn child's identity is its PRIMARY participant");
-        // task-1373: sessions.agent_permissions_snapshot is gone (V193) — the child's cap is resolved
-        // live from its own principal + binding, so there is no per-session copy left to compare.
+        // The child's cap is resolved live from its own principal + binding; no per-session
+        // snapshot copy exists to compare against.
         Session parentSession = sessionRepository
                 .findById(UUID.fromString(parent.parentSessionId)).orElseThrow();
         assertEquals(parentSession.getTitle(), child.getTitle());
 
         ChatRun spawnRun = chatRunRepository
                 .findById(UUID.fromString((String) body.get("runId"))).orElseThrow();
-        // task-97: the spawn route created this child run for the fixture parent and nothing here
+        // The spawn route creates this child run for the fixture parent and nothing here
         // drives it to a terminal state, so the fixture declares it as deliberately unsettled.
         fixtureRunIds.add(spawnRun.getId().toString());
         assertEquals(ChatRun.ORIGIN_SPAWN, spawnRun.getOrigin());
         assertEquals(child.getId().toString(), spawnRun.getSessionId());
         assertEquals(workspaceId, spawnRun.getWorkspaceId());
-        // PLAN-0464 T1.1/T2.1: the spawn idempotency key is the canonical tool call
+        // The spawn idempotency key is the canonical tool call
         // id, the child run has no operation root, and the waiting link lives here.
         assertEquals(parent.toolCallId, spawnRun.getIdempotencyKey());
         assertEquals(parent.parentRunId, spawnRun.getWaitingOnRunId());
@@ -281,7 +281,7 @@ class AgentSpawnPrincipalContractTest extends AbstractIntegrationTest {
         assertEquals("build the widget", childMessages.get(0).getContent());
 
         ChatRun parentRun = chatRunRepository.findById(UUID.fromString(parent.parentRunId)).orElseThrow();
-        // task-1592 / V191: the parent-side mirror is written in the same transaction as the child,
+        // The parent-side mirror is written in the same transaction as the child,
         // so the only live state after a successful spawn is awaiting_child, not running.
         assertEquals(RunWakeupService.AWAITING_CHILD_STATUS, parentRun.getStatus());
         assertEquals(spawnRun.getId().toString(), parentRun.getAwaitingChildRunId());
@@ -337,10 +337,10 @@ class AgentSpawnPrincipalContractTest extends AbstractIntegrationTest {
 
     @Test
     void spawnAcceptsLegacyEnvelopePreviewReachingTheGrantGate() {
-        // BL-220：CP MCP 代理侧曾把整条 JSON-RPC 信封写进 arguments_preview，与 Agent 事件侧
-        // 的纯参数双形状并存；deriveSpawnContent 只认纯参数 ⇒ 授权/预算闸永远到不了
-        // （0649 两次真栈实证为硬阻塞）。读侧现在容忍信封：本用例钉"信封不再
-        // SPAWN_ARGUMENTS_INVALID，而是正常走到授权闸"。
+        // CP 的 MCP 代理侧可能把整条 JSON-RPC 信封写进 arguments_preview，与 Agent 事件侧的
+        // 纯参数双形状并存；deriveSpawnContent 只认纯参数，信封形状会到不了授权/预算闸
+        // （真栈实证为硬阻塞）。读侧因此容忍信封：本用例钉“信封不报
+        // SPAWN_ARGUMENTS_INVALID，而是正常走到授权闸”。
         String envelope = "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\","
                 + "\"params\":{\"name\":\"spawn_agent\",\"arguments\":{\"prompt\":\"envelope child\"}}}";
         ParentFixture parent = fixture("spawn_agent", envelope);
@@ -417,10 +417,10 @@ class AgentSpawnPrincipalContractTest extends AbstractIntegrationTest {
         assertEquals(0, approvalCount(parent.parentSessionId));
     }
 
-    // task-1373: `spawnChildSnapshotTakesCurrentBindingCapIntersection` is deleted with the column it
-    // asserted. A child session no longer freezes the parent's cap; its run resolves the cap live from
-    // the child principal's current binding (see GrantAuthorizationService), so the narrowing contract
-    // is exercised by the delegation-cap tests instead of a per-session snapshot comparison.
+    // A child session does not freeze the parent's cap: its run resolves the cap live from
+    // the child principal's current binding (see GrantAuthorizationService). The narrowing
+    // contract is exercised by the delegation-cap tests, not by a per-session snapshot
+    // comparison.
 
     @Test
     void mcpSpawnInvocationMatchesDurableToolCallAndCarriesInvocationId() {
@@ -474,7 +474,7 @@ class AgentSpawnPrincipalContractTest extends AbstractIntegrationTest {
         String userSourcedCallId = userSourced.toolCallId;
         assertNoWrites(() -> {
             ResponseEntity<Map> wrongSource = spawnWithLease(userSourced, userSourcedCallId);
-            // PLAN-0464 T2.1: a direct-user invocation never resolves as an agent
+            // A direct-user invocation never resolves as an agent
             // spawn call, so the lookup reports "not found", not "forbidden".
             assertEquals(HttpStatus.NOT_FOUND, wrongSource.getStatusCode());
             assertEquals("SPAWN_EVENT_NOT_FOUND", wrongSource.getBody().get("code"));
@@ -541,7 +541,7 @@ class AgentSpawnPrincipalContractTest extends AbstractIntegrationTest {
     }
 
     /**
-     * task-1889: an Agent that opts out of being a spawn target refuses an explicit-target spawn
+     * An Agent that opts out of being a spawn target refuses an explicit-target spawn
      * before any approval row or child is written. The fixture's caller already holds SPAWN_AGENT +
      * clone, so the only failing input is the target's own consent. The default-true target in the
      * next test proves the opt-in default did not silently disable existing delegation.
@@ -619,7 +619,7 @@ class AgentSpawnPrincipalContractTest extends AbstractIntegrationTest {
     @Test
     void spawnRouteRejectsParentWithoutPrincipalOrWorkspaceBindingWithoutWrites() {
         ParentFixture parent = fixture("spawn_agent", "{\"prompt\":\"unbound parent test\"}");
-        // task-1373: with the per-session cap column gone (V193), "the parent Session has no bound
+        // With no per-session cap column, "the parent Session has no bound
         // agent identity" is exactly "it has no PRIMARY participant row" — that is the gate
         // SpawnSubmissionCoordinator now reads. Remove the row (and its cursor) to express it.
         UUID parentSessionId = UUID.fromString(parent.parentSessionId);
@@ -931,11 +931,11 @@ class AgentSpawnPrincipalContractTest extends AbstractIntegrationTest {
     }
 
     /**
-     * A rejected caller context must answer with the coded tool-result envelope (PLAN-0649 follow-up,
-     * 2026-11-04): HTTP 200 + {@code result.isError=true} + {@code result.structuredContent.code} +
-     * {@code content:"Tool error: <CODE>"}. It used to be a bare {@code 403 FORBIDDEN} problem, which
-     * the MCP SDK collapsed into an opaque "Server returned an error response" — the model could not
-     * tell "no permission" from "wrong context". Whatever the code is, the four no-side-effect
+     * A rejected caller context must answer with the coded tool-result envelope:
+     * HTTP 200 + {@code result.isError=true} + {@code result.structuredContent.code} +
+     * {@code content:"Tool error: <CODE>"}. A bare {@code 403 FORBIDDEN} problem does not work:
+     * the MCP SDK collapses it into an opaque "Server returned an error response", so the model
+     * cannot tell "no permission" from "wrong context". Whatever the code is, the four no-side-effect
      * invariants below stay the real contract of this test: no invocation, no attempt, no approval,
      * no Runtime dispatch.
      */
@@ -1077,7 +1077,7 @@ class AgentSpawnPrincipalContractTest extends AbstractIntegrationTest {
         return toolCallId;
     }
 
-    /** task-1889: seed a second durable spawn invocation whose arguments name an explicit target. */
+    /** Seed a second durable spawn invocation whose arguments name an explicit target. */
     private String spawnInvocationWithTarget(ParentFixture parent, String targetPrincipalId) {
         String toolCallId = UUID.randomUUID().toString();
         String arguments = "{\"prompt\":\"delegate to explicit target\",\"agentPrincipalId\":\""
@@ -1088,7 +1088,7 @@ class AgentSpawnPrincipalContractTest extends AbstractIntegrationTest {
     }
 
     /**
-     * PLAN-0464 T2.1: the spawn path reads the execution-domain invocation row.
+     * The spawn path reads the execution-domain invocation row.
      * The MCP gate is what creates it in production; fixtures seed the same shape
      * directly (source maps the same way the gate does: non-agent sources become
      * {@code direct_user}).
@@ -1158,7 +1158,7 @@ class AgentSpawnPrincipalContractTest extends AbstractIntegrationTest {
         tools.jackson.databind.node.ObjectNode spawn = objectMapper.createObjectNode();
         spawn.put("actionClass", "action:SPAWN_AGENT");
         cap.add(spawn);
-        // task-969 / D-1942: agent presets (V187) carry action:clone; the self-spawn gate now
+        // Agent presets carry action:clone; the self-spawn gate
         // evaluates it, so a spawn-capable agent fixture must hold both atoms.
         tools.jackson.databind.node.ObjectNode clone = objectMapper.createObjectNode();
         clone.put("actionClass", "action:clone");

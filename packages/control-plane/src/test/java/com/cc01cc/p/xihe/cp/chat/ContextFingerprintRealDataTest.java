@@ -16,13 +16,13 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * PLAN-0666 M1a: real-data determinism (verify V1.4, Lead's hard requirement).
+ * Real-data determinism.
  *
  * <p>The fixture is a sanitized copy of a real {@code context_projections.payload} row. PostgreSQL
  * rewrites {@code jsonb} object keys (length-then-byte order), so this input carries key orders that
  * a hand-built fixture would never reproduce. Two <b>independent JVMs</b> must produce byte-identical
  * fingerprints from it — that is the check that catches "canonicalization only works inside one
- * process/JVM version" regressions (design D6 / R2).
+ * process/JVM version" regressions.
  */
 class ContextFingerprintRealDataTest {
 

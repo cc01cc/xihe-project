@@ -27,11 +27,11 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * task-85: the tree-wide row-lock order is <b>every Session row before every chat_runs row</b>.
+ * The tree-wide row-lock order is <b>every Session row before every chat_runs row</b>.
  *
- * <p>Why this test exists: {@code DelegationChainWalkIntegrationTest} used to deadlock
- * ({@code SQLSTATE 40P01}, statement {@code select ... from sessions ... for no key update}) on the
- * spawn path. The cause was two transactions with opposite orders over the same two rows:
+ * <p>Why this test exists: two transactions taking opposite orders over the same two rows
+ * deadlock ({@code SQLSTATE 40P01}, statement {@code select ... from sessions ... for no key update})
+ * on the spawn path. The two orders:
  * <ul>
  *   <li><b>wake path</b> — {@code WakeDispatchService#refuseBrokenChain} locked the parent
  *       {@code chat_runs} row and only later asked for the child {@code sessions} row (through the
@@ -40,9 +40,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  *       first and the {@code chat_runs} row second (and its spawn branch even locked the parent Run
  *       before the child Session).</li>
  * </ul>
- * Both sides now take Session rows first. The SQL-level cases below are the deterministic
+ * Both sides take Session rows first. The SQL-level cases below are the deterministic
  * demonstration; the source-order case is the tripwire that fails if either production method is
- * reordered back.
+ * reordered.
  *
  * <p>Deterministic by construction: two independent connections, a {@link CyclicBarrier} so each
  * side provably holds its first lock before either sends its second statement. No load generation,

@@ -16,7 +16,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 /**
- * task-2232: the internal hand-off wire must carry the read-only already-targeted bucket.
+ * The internal hand-off wire must carry the read-only already-targeted bucket.
  *
  * <p>The service-level cases prove the classification; this test pins the projection, because a
  * bucket the service computes but the response forgets would leave the Agent transport back on

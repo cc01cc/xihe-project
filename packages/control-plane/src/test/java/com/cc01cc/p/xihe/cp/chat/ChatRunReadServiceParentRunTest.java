@@ -19,7 +19,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
 
-/** task-2279: the nested-run read face exposes the durable parent link. */
+/** The nested-run read face exposes the durable parent link. */
 class ChatRunReadServiceParentRunTest {
 
     private static final String SESSION = "11111111-1111-1111-1111-111111111111";

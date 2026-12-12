@@ -37,8 +37,8 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * PLAN-0528 wire-level assertions for the public Guidance surface (frozen:
- * spec/session/chat-run-operation.md §Run Guidance): idempotency replay status,
+ * Wire-level assertions for the public Guidance surface (frozen:
+ * the Guidance contract): idempotency replay status,
  * non-active run 409 with frozen code, snapshot ordering and cross-user isolation.
  */
 class ChatRunGuidanceHttpIntegrationTest extends AbstractIntegrationTest {
@@ -148,7 +148,7 @@ class ChatRunGuidanceHttpIntegrationTest extends AbstractIntegrationTest {
         assertTrue(response.getBody().contains("GUIDANCE_RUN_NOT_ACTIVE"));
     }
 
-    /** PLAN-0543 D2/V4: knowing runId and key is not a capability; only the owner replays. */
+    /** Knowing runId and key is not a capability; only the owner replays. */
     @Test
     void replayAsNonOwnerReturns403WithoutRecordMetadata() throws Exception {
         String runId = createRun("running");
@@ -197,7 +197,7 @@ class ChatRunGuidanceHttpIntegrationTest extends AbstractIntegrationTest {
                 "replay returns the stored record instead of resurrecting pending");
     }
 
-    /** PLAN-0543 T1.4: internal consume is the Agent's only ack surface. */
+    /** Internal consume is the Agent's only ack surface. */
     @Test
     void internalConsumeAcknowledgesOnceReplaysAndRejectsExpired() {
         String runId = createRun("streaming");

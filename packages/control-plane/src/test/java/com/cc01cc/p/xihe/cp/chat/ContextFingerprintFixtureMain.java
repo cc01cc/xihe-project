@@ -11,7 +11,7 @@ import java.util.Map;
 
 /**
  * Prints the real-data fingerprint of a projection payload, so the determinism test can run it in a
- * <b>separate JVM</b> (design D6 / verify V1.4: two independent processes must agree). Deliberately
+ * <b>separate JVM</b> (two independent processes must agree). Deliberately
  * a plain {@code main} with no Spring context: the point is to prove the same file bytes produce the
  * same hash in a fresh process, not to test the dispatch wiring (that is M1b).
  */

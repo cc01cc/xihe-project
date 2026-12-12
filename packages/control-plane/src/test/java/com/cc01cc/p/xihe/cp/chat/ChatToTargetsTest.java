@@ -11,11 +11,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * PLAN-0665 M1: {@code toParticipantIds} wire-shape validation + canonicalization.
+ * {@code toParticipantIds} wire-shape validation + canonicalization.
  *
  * <p>Fail-closed by design: a malformed selector answers {@code 400 INVALID_REQUEST} instead of being
  * silently dropped (a dropped target would look like "the agent ignored me" rather than a bad request).
- * Order matters for dispatch/queueing (D2) but NOT for the idempotency identity (D6).</p>
+ * Order matters for dispatch/queueing but NOT for the idempotency identity.</p>
  */
 class ChatToTargetsTest {
 
@@ -32,7 +32,7 @@ class ChatToTargetsTest {
         assertThat(ChatToTargets.parse(List.of())).isEmpty();
     }
 
-    // task-443 (F-12 / D-1273): parse() collapses absent and explicit-empty to the same empty list,
+    // parse() collapses absent and explicit-empty to the same empty list,
     // so the presence distinction the suppression branch needs lives in this classifier.
     @Test
     void explicitEmptySelection_absentField_isNotExplicitEmpty() {

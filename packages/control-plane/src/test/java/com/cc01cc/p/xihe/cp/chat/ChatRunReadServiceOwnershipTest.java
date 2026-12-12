@@ -17,12 +17,12 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 /**
- * BL-370 S1: the controller-facing read methods of {@link ChatRunReadService}.
+ * The controller-facing read methods of {@link ChatRunReadService}.
  *
  * <p>The important contract is the frozen 404-before-403 order: an unknown run must be
  * RUN_NOT_FOUND even when the caller is not its owner, and only an existing run may produce
- * FORBIDDEN. Controllers used to implement this inline; a regression here would turn a
- * cross-tenant probe into a 403-vs-404 oracle.
+ * FORBIDDEN. Controllers delegate the rule rather than implementing it inline: a
+ * regression would turn a cross-tenant probe into a 403-vs-404 oracle.
  */
 class ChatRunReadServiceOwnershipTest {
 
@@ -94,15 +94,15 @@ class ChatRunReadServiceOwnershipTest {
     void hasTransportAttemptIsTheOnlyDispatchProbeControllersNeed() {
         when(attempts.existsByRunId(RUN_ID)).thenReturn(true);
         assertThat(service.hasTransportAttempt(RUN_ID)).isTrue();
-        // BL-370 audit follow-up: the DISPATCHED decision has two halves; absence is the one that
-        // produces NOT_DISPATCHED and was previously untested.
+        // The DISPATCHED decision has two halves; absence is the one that
+        // produces NOT_DISPATCHED.
         when(attempts.existsByRunId("run-without-attempts")).thenReturn(false);
         assertThat(service.hasTransportAttempt("run-without-attempts")).isFalse();
     }
 
     @Test
     void executionRunCarriesTheDurableParentRunIdForDispatch() {
-        // PLAN-0660 T5.16 (LD-16=A): the dispatch payload marks a spawned Run; the durable
+        // The dispatch payload marks a spawned Run; the durable
         // parent_run_id must reach ExecutionRun or the Agent can never refuse a child's ask.
         ChatRun spawnRun = runOwnedBy(USER_ID, WORKSPACE_ID);
         when(spawnRun.getParentRunId()).thenReturn("parent-run-1");

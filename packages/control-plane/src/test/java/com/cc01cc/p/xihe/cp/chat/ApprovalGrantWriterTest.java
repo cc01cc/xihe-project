@@ -26,7 +26,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * PLAN-0328 M1 batch 4b + T1.7 — grant materialization guardrails (classification authority,
+ * Grant materialization guardrails (classification authority, layers, shape-gated reuse tiers,
  * layers, shape-gated reuse tiers, exact session fingerprint, idempotent duplicate rule).
  */
 class ApprovalGrantWriterTest {

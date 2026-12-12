@@ -20,7 +20,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
 
 /**
- * task-161 / D-1786 面 B：排水机制用例 —— 不变量 {@code E ≤ cap}（证据 README §7.2）。
+ * 排水机制用例 —— 不变量 {@code E ≤ cap}。
  *
  * <p>钉的是「求解而非禁令」这条：插队不是被拒出来的，而是 {@code E + Q} 计数 +
  * 排水只在 {@code E < cap} 时弹队首算出来的。所以这里的断言是**数值**：排水弹了几个、

@@ -18,7 +18,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * task-134 A2: a run parked for transport recovery is skipped by reconciliation only while the
+ * A run parked for transport recovery is skipped by reconciliation only while the
  * queue can still deliver it. Past the queue's TTL the parked entry is dead, and the run must be
  * taken over — with its own outcome ({@code QUEUE_EXPIRED}) rather than "unknown".
  */

@@ -21,11 +21,11 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 /**
- * PLAN-0642 V4 (D42-03) L0: the resolution chain is priority-ordered and deterministic.
+ * The resolution chain is priority-ordered and deterministic.
  *
- * <p>MVP scope: steps 2-5 (Session binding → PRIMARY intent → effective model-config profile → 409
- * {@code LLM_NOT_CONFIGURED}). Step 1 (the public {@code ChatRequest.provider/model} legacy hint)
- * is deliberately not implemented — B-3 is pending the user ruling, so the conservative default
+ * <p>Steps involved: Session binding → PRIMARY intent → effective model-config profile → 409
+ * {@code LLM_NOT_CONFIGURED}. The public {@code ChatRequest.provider/model} hint
+ * is deliberately not implemented, so the conservative default
  * keeps the hint ignored (no wire semantics change).</p>
  */
 class ChatModelResolutionServiceTest {

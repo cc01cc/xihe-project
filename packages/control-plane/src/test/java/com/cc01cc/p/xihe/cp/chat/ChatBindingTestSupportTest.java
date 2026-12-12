@@ -13,7 +13,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * PLAN-0577: the chat binding fixture must stay idempotent for the same
+ * The chat binding fixture must stay idempotent for the same
  * business key without collapsing different keys onto one label.
  */
 class ChatBindingTestSupportTest extends AbstractReusableIntegrationTest {

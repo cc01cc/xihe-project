@@ -38,14 +38,14 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
 /**
- * task-935 / D-1935: delegation hierarchy is a grant resource, not an {@code if (isDescendant)}.
+ * Delegation hierarchy is a grant resource, not an {@code if (isDescendant)}.
  *
  * <p>The first half pins the kernel: {@code action:spawn × agent-unit:<subtree>} covers self and
  * descendants, rejects siblings and ancestors, and {@code action:clone} is an ordinary AND-ed atom.
  * The second half pins the gate wiring through the real
  * {@link AgentSpawnAuthorizationService} rather than a hand-built {@code PolicyRequest}: the caller
  * agent's own unit subtree and the {@code action:clone} class are appended on the agent arm only, so
- * removing either append flips the corresponding case red (task-870 / task-966, D-1942).</p>
+ * removing either append flips the corresponding case red.</p>
  */
 class AgentSpawnSubtreeScopeTest {
 
@@ -99,9 +99,9 @@ class AgentSpawnSubtreeScopeTest {
 
     @Test
     void agentSpawnRequiresCloneThroughTheRealGate() {
-        // task-966: this used to build a PolicyRequest by hand, which proved the kernel could
-        // handle `clone` but not that the spawn path ever asked for it. The gate is now the
-        // subject: the agent arm must append `clone`, the human delegation arm must not.
+        // A hand-built PolicyRequest only proves the kernel can handle `clone`, not that the
+        // spawn path ever asks for it, so the gate is the subject: the agent arm must append
+        // `clone`, the human delegation arm must not.
         agentGate();
         ArgumentCaptor<List<String>> actions = ArgumentCaptor.forClass(List.class);
         verify(policy).allowsByGrant(any(PolicyContext.class),
@@ -183,7 +183,7 @@ class AgentSpawnSubtreeScopeTest {
 
     @Test
     void theEngineAppendsCloneWithoutDroppingTheSpawnFace() {
-        // task-966: proves the 9-argument overload merges `clone` into the face's own classes
+        // The 9-argument overload merges `clone` into the face's own classes
         // instead of substituting them, by capturing the PolicyRequest the engine actually hands
         // to grant evaluation. Without the merge, `spawn_agent`'s class disappears and a caller
         // holding only clone would silently pass.

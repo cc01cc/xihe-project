@@ -43,12 +43,12 @@ import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.verify;
 
 /**
- * task-134 T1（对撞·帧级）: the recovery drain and the reconciler may both meet the same parked run.
+ * 对撞·帧级: the recovery drain and the reconciler may both meet the same parked run.
  * Only one of them may produce a terminal record, and only that one may emit frames.
  *
- * <p>Why a separate class: the frame assertion needs s {@code SseEmitterManager} stand-in, and a
+ * <p>Why a separate class: the frame assertion needs an {@code SseEmitterManager} stand-in, and a
  * {@code @TestConfiguration}/{@code @MockitoBean} override is scoped to <b>this</b> context only, so
- * {@code ChatControllerTest}'s 73 cases keep their own bean and their own preconditions.</p>
+ * {@code ChatControllerTest} keeps its own bean and its own preconditions.</p>
  *
  * <p>Both directions are asserted, because an empty recorder proves nothing on its own: the winner
  * case must be seen to produce an {@code error} frame through this very recorder, and only then is

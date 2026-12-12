@@ -39,9 +39,9 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doAnswer;
 
 /**
- * PLAN-0528 M4: real CP+PostgreSQL integration for Guidance idempotency,
+ * Real CP+PostgreSQL integration for Guidance idempotency,
  * active-state gating, terminal settlement and consume semantics (frozen:
- * spec/session/chat-run-operation.md §Run Guidance). No mock store.
+ * the Guidance contract). No mock store.
  */
 class ChatRunGuidanceServiceIntegrationTest extends AbstractIntegrationTest {
 
@@ -201,7 +201,7 @@ class ChatRunGuidanceServiceIntegrationTest extends AbstractIntegrationTest {
     }
 
     /**
-     * PLAN-0543 T1.5: settlement runs inside the Run terminal transaction. If it
+     * Settlement runs inside the Run terminal transaction. If it
      * fails after its own update, the whole terminal transaction must roll back —
      * a committed terminal Run with pending guidance is the forbidden state.
      */
@@ -229,7 +229,7 @@ class ChatRunGuidanceServiceIntegrationTest extends AbstractIntegrationTest {
         assertNull(row.get("terminal_expired_at"));
     }
 
-    /** PLAN-0543 T1.5: bulk updates bypass @PreUpdate, so both timestamps are written explicitly. */
+    /** Bulk updates bypass @PreUpdate, so both timestamps are written explicitly. */
     @Test
     void bulkTransitionsWriteUpdatedAtAndStageTimestampsExplicitly() {
         String runId = createRun("running");

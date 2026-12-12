@@ -66,7 +66,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * PLAN-0622 D28 (verify V7 / D14): an over-limit {@code POST /chat} is refused <b>on the request
+ * An over-limit {@code POST /chat} is refused <b>on the request
  * thread</b> with {@code 429 RESOURCE_EXHAUSTED} — {@code Retry-After} header plus
  * {@code code/retryAfterSeconds/resourceKind/scope} in the body — instead of answering {@code 202}
  * and failing the run asynchronously.
@@ -75,7 +75,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * Agent used by {@link ChatIntegrationTest}:</p>
  * <ol>
  *   <li>two sessions sharing one {@code maxInflight=1} connection: the second submit is 429 and
- *       leaves <b>no</b> {@code chat_runs} row behind (R2);</li>
+ *       leaves <b>no</b> {@code chat_runs} row behind;</li>
  *   <li>once the first run reaches its terminal state the slot is released, so a later submit is
  *       admitted again;</li>
  *   <li>the restart-recovery path ({@link ChatRunRecoveryService}) releases the slots it settles.</li>

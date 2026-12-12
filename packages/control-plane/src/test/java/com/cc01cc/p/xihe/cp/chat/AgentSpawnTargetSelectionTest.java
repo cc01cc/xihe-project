@@ -34,7 +34,7 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
 /**
- * task-961: explicit spawn target selection. The gate must ask the policy for
+ * Explicit spawn target selection. The gate must ask the policy for
  * {@code spawn_agent × agent-unit:<target subtree>}; only the self-spawn shape (no target) adds
  * {@code action:clone}. Sibling and ancestor targets must be refused by the normal TREE matcher,
  * never by an {@code isDescendant} branch in the service.
@@ -110,7 +110,7 @@ class AgentSpawnTargetSelectionTest {
 
     @Test
     void explicitSelfTargetRequiresClone() {
-        // CLONE ruling: an explicit target naming the caller is still self-derivation, not
+        // The clone contract: an explicit target naming the caller is still self-derivation, not
         // delegation. It must consume clone exactly like the no-target shape.
         grantSet = atoms(atom(ToolFaceRegistry.ACTION_SPAWN_AGENT, "*"));
         assertDenied(agentInvocation(CALLER.toString()),
@@ -165,7 +165,7 @@ class AgentSpawnTargetSelectionTest {
     void humanDelegationUsesTheSameTargetMatrix() {
         grantSet = atoms(atom(ToolFaceRegistry.ACTION_SPAWN_AGENT, "agent-unit:" + TEAM));
         assertHumanAllowed(userInvocation(CHILD_TARGET.toString()));
-        // CLONE ruling: the human arm never appends clone, even when it names its own principal.
+        // The clone contract: the human arm never appends clone, even when it names its own principal.
         assertHumanAllowed(userInvocation(CALLER.toString()));
         assertThrows(CpApiException.class,
                 () -> service.authorizeUserSpawn(userInvocation(SIBLING_TARGET.toString()), null));

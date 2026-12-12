@@ -9,11 +9,11 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * PLAN-0665 D3 (V120): the durable delivery payload written on the user Message.
+ * The durable delivery payload written on the user Message.
  *
  * <p>Pins the contract the UI (and later history reads) rely on: participant ids only, TO is the
  * caller's TO set, CC is always a list, and "nothing to persist" is a NULL payload rather than an
- * empty object (so pre-V120-shaped messages stay distinguishable).</p>
+ * empty object (so a message without a delivery payload stays distinguishable).</p>
  */
 class ChatDeliveryPayloadTest {
 

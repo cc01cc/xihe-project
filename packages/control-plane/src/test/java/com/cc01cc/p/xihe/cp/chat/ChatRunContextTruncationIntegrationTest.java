@@ -28,13 +28,13 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * PLAN-0670 M2c / BL-293: the Agent's inbound truncation marker is persisted on the ChatRun terminal
+ * The Agent's inbound truncation marker is persisted on the ChatRun terminal
  * write as {@code chat_runs.context_truncation} (jsonb), the exact same object the UI receives on
  * {@code done.agentContextTruncation}. Real PostgreSQL (Testcontainers), not H2.
  *
  * <p>Two states are mandatory: truncation present ⇒ JSON round-trip equals the object; no truncation ⇒
  * {@code NULL} (never {@code {}} or all-zero stats). The migration test additionally proves the
- * baseline schema (formerly V124) can be
+ * baseline schema can be
  * applied and that a row written without the marker stays null in an already-migrated database.
  */
 class ChatRunContextTruncationIntegrationTest extends AbstractIntegrationTest {

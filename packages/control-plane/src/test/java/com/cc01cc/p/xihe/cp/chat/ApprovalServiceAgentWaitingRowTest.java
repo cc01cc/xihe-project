@@ -27,10 +27,10 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * G3-a C4-approval (task-188 D-1834): the Agent resume claim read mouth. The load-bearing
- * invariants: reading an approved/rejected row mutates NOTHING (C5 deliberate non-symmetry —
- * no consume on a fact read), and an overdue pending row is lazily settled to expired in the
- * DB (same discipline as the user-question mouth).
+ * The Agent resume claim read mouth. The load-bearing invariants: reading an
+ * approved/rejected row mutates NOTHING (a fact read never consumes the grant), and an
+ * overdue pending row is lazily settled to expired in the DB (same discipline as the
+ * user-question mouth).
  */
 class ApprovalServiceAgentWaitingRowTest {
 

@@ -8,7 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 /**
- * PLAN-0328 M1 batch 4b — decision body validation (fail-closed, spec §12 "未知选项 → fail-closed").
+ * Decision body validation is fail-closed: an unknown option is refused, not guessed.
  */
 class ApprovalDecisionTest {
 

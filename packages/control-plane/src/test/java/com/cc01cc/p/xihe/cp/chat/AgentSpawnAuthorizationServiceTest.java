@@ -37,7 +37,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * PLAN-0663 M1: the internal spawn gate ({@code /internal/v1/agents/spawn}, shared with the human
+ * The internal spawn gate ({@code /internal/v1/agents/spawn}, shared with the human
  * delegation route) must evaluate the delegation budget <b>before</b> parking an approval request.
  */
 class AgentSpawnAuthorizationServiceTest {
@@ -82,8 +82,8 @@ class AgentSpawnAuthorizationServiceTest {
                 UUID.randomUUID(), "user-1", WORKSPACE_ID, PRINCIPAL_ID, "canonical-body");
 
         when(policy.loadContext(any(), any(), any())).thenReturn(PolicyContext.EMPTY);
-        // task-969 / D-1942: the agent arm asks for the spawn face (PLUS `action:clone` only when
-        // self-deriving) and the target's `agent-unit:` subtree. Model "the caller holds the spawn
+        // The agent arm asks for the spawn face (PLUS `action:clone` only when self-deriving)
+        // and the target's `agent-unit:` subtree. Model "the caller holds the spawn
         // face on the named subtree" at the policy seam; the denial cases below override this to
         // false, and AgentSpawnTargetSelectionTest proves the clone AND on the real evaluator.
         when(policy.allowsByGrant(any(PolicyContext.class), anyString(), anyString(), anyString(),
@@ -140,7 +140,7 @@ class AgentSpawnAuthorizationServiceTest {
 
     @Test
     void grantDenialLogsTheCanonicalActionAtomDeniedLine() {
-        // PLAN-0651 T1.5 (proposal B): the spawn-face grant denial joins the canonical
+        // The spawn-face grant denial joins the canonical
         // action_atom_denied stream — atom=SPAWN_AGENT, the denied caller's channel subject.
         when(policy.allowsByGrant(any(PolicyContext.class), anyString(), anyString(), anyString(),
                 anyString(), anyString(), any(boolean.class), any(), any())).thenReturn(false);
@@ -219,8 +219,8 @@ class AgentSpawnAuthorizationServiceTest {
 
     @Test
     void selfSpawnHoldingOnlySpawnAgentButNotCloneIsDenied() {
-        // task-969 / D-1942 positive coverage: the caller holds SPAWN_AGENT but not action:clone.
-        // The old 7/8-arg overloads stay permissive on purpose; the denials must come from the
+        // The caller holds SPAWN_AGENT but not action:clone.
+        // The 7/8-arg overloads stay permissive on purpose; the denials must come from the
         // clone-evaluating 9-arg request, which here reports the missing AND-ed atom.
         when(policy.allowsByGrant(any(PolicyContext.class), anyString(), anyString(), anyString(),
                 anyString(), anyString(), any(boolean.class), any(), any())).thenReturn(false);
@@ -237,8 +237,8 @@ class AgentSpawnAuthorizationServiceTest {
 
     @Test
     void explicitSelfTargetHoldingOnlySpawnAgentButNotCloneIsDenied() {
-        // CLONE ruling: an explicit target naming the caller must not fall into the "other target"
-        // branch. This is the regression that let self-derivation bypass clone.
+        // The clone contract: an explicit target naming the caller must not fall into the
+        // "other target" branch, which would let self-derivation bypass clone.
         String toolCallId = "33333333-3333-3333-3333-333333333333";
         ChatSubmissionService.SpawnInvocation selfTarget =
                 new ChatSubmissionService.SpawnInvocation(invocation.parentRunId(), toolCallId,

@@ -80,7 +80,7 @@ class ChatSubmissionServiceIntegrationTest extends AbstractIntegrationTest {
     @Autowired
     private com.cc01cc.p.xihe.cp.provider.service.ApiRequestTemplateService apiRequestTemplates;
 
-    /** PLAN-0645: cap=1 is the rollback valve and must reproduce the frozen single-flight answer. */
+    /** cap=1 is the rollback valve and must reproduce the frozen single-flight answer. */
     @Autowired
     private ConfigService configService;
 
@@ -97,8 +97,8 @@ class ChatSubmissionServiceIntegrationTest extends AbstractIntegrationTest {
     private MessageRepository messageRepository;
 
     /**
-     * task-40 S3 N2 counter-evidence: the chain seam must be OBSERVABLE here. A SpyBean keeps the
-     * real behaviour (the 28 existing cases still walk the real chain), so the two handoff cases below
+     * Counter-evidence: the chain seam must be OBSERVABLE here. A SpyBean keeps the
+     * real behaviour (every case walks the real chain), so the two handoff cases below
      * can prove both directions — MODEL_RESPONSE enters it exactly once, AGENT_HANDOFF never.
      */
     @org.springframework.test.context.bean.override.mockito.MockitoSpyBean
@@ -153,8 +153,8 @@ class ChatSubmissionServiceIntegrationTest extends AbstractIntegrationTest {
         saveBoundSession(persistedSession, principal);
 
         String runId = UUID.randomUUID().toString();
-        // PLAN-0464 T1.1: startOperation is gone; the failure point after the
-        // ChatRun insert is now the user-message write in the same transaction.
+        // The failure point after the
+        // ChatRun insert is the user-message write in the same transaction.
         doThrow(new IllegalStateException("forced message failure"))
                 .when(messageRepository)
                 .save(any(Message.class));
@@ -193,7 +193,7 @@ class ChatSubmissionServiceIntegrationTest extends AbstractIntegrationTest {
     }
 
     /**
-     * PLAN-0689 A4b/A7: there is no first-Chat binding any more. The responder comes from the
+     * There is no first-Chat binding. The responder comes from the
      * session_participants PRIMARY row, and the client-supplied principal is deliberately ignored —
      * a second caller naming a different principal cannot switch the conversation identity.
      */
@@ -314,7 +314,7 @@ class ChatSubmissionServiceIntegrationTest extends AbstractIntegrationTest {
     }
 
     /**
-     * PLAN-0645 V3（cap=1 逐项等价）：把回滚开关切到 cap=1 后，直接调用服务层（不经
+     * cap=1 逐项等价：把回滚开关切到 cap=1 后，直接调用服务层（不经
      * ChatController 的本地 claim），对同一 Session 的第二次 create 必须在 Session 行锁内被
      * CHAT_IN_PROGRESS 拒绝。两次 submit 的 runId 不同，因此幂等 key（"idem-" + runId）也不同
      * ——这道拒绝只能来自锁内计数门；若缺少该检查，本用例会建出两条 ChatRun。
@@ -360,10 +360,10 @@ class ChatSubmissionServiceIntegrationTest extends AbstractIntegrationTest {
     }
 
     /**
-     * BL-283（PLAN-0660 T2.1 同族）：唤醒路径用**返回值**问准入要 slot。cap 满时答案是一个空
-     * Optional，而关键点是**调用方事务仍可提交** —— 原先 `createScheduled` 抛出的 409 会穿过它
+     * 唤醒路径用**返回值**问准入要 slot。cap 满时答案是一个空
+     * Optional，而关键点是**调用方事务仍可提交** —— `createScheduled` 抛 409 会穿过它
      * 自己的 REQUIRED 事务边界，把共享事务标成 rollback-only，deferred 入队与 wake 审计随事务一起
-     * 回滚，提交时变成 `UnexpectedRollbackException`（BL-283：该唤醒既没跑也没留下"顺延"事实）。
+     * 回滚，提交时变成 `UnexpectedRollbackException`：该唤醒既没跑也没留下“顺延”事实。
      *
      * <p>本用例把 `tryCreateScheduled` 放进一个真实事务：cap 满 ⇒ 返回空；随后在同一事务里做一次
      * 可观测写入并提交。若事务被标脏，`execute` 会在提交时抛 `UnexpectedRollbackException`；若没被
@@ -425,7 +425,7 @@ class ChatSubmissionServiceIntegrationTest extends AbstractIntegrationTest {
     }
 
     /**
-     * PLAN-0645 V1（服务层）：默认 cap=2 时，第一条 run 仍在非终态，第二次 create 必须被接纳，
+     * 服务层 cap=2：第一条 run 仍在非终态，第二次 create 必须被接纳，
      * 且两条 run 同时非终态、user Message 各一条。
      */
     @Test
@@ -514,7 +514,7 @@ class ChatSubmissionServiceIntegrationTest extends AbstractIntegrationTest {
 
 
     // ---------------------------------------------------------------------------------------------
-    // V247: an unusable Agent participant is refused by the explicit speak-as authorization door.
+    // An unusable Agent participant is refused by the explicit speak-as authorization door.
     // ChatSubmissionService itself persists an already-authorized submission; it is not that door.
     // ---------------------------------------------------------------------------------------------
 
@@ -598,10 +598,10 @@ class ChatSubmissionServiceIntegrationTest extends AbstractIntegrationTest {
 
     @Test
     void refusalCodeSurvivesTheDurableSanitizerSnapshotAndTheMessageListing() {
-        // PLAN-0649 M2 (T2.2/T2.4): the code is metadata, so it must survive the three carriers on
+        // The code is metadata, so it must survive the three carriers on
         // one path — sanitized durable event → assistant Message snapshot → GET /messages DTO —
         // while the body stays the CP placeholder at every hop.
-        // Both the original budget code and the table extension added 2026-11-04 must survive: the
+        // Both the budget code and the table extension must survive: the
         // shape gate only checks the pattern, so a code that is malformed (or dropped as unknown)
         // would silently lose the refusal reason on the wire.
         for (String code : List.of(
@@ -735,13 +735,13 @@ class ChatSubmissionServiceIntegrationTest extends AbstractIntegrationTest {
     }
 
     /**
-     * PLAN-0761 (BL-555): reasoning round-trip at the single assistant-write point.
+     * Reasoning round-trip at the single assistant-write point.
      *
-     * <p>This is the "measured against the real store" evidence for the new {@code messages.reasoning}
-     * column: the text written through {@code persistAssistantResponse} must come back from
+     * <p>Measured against the real store: the {@code messages.reasoning}
+     * column's text, written through {@code persistAssistantResponse}, must come back from
      * {@code messageRepository} unchanged. It also pins the two behaviours that make the column
      * additive — a reasoning-only turn (blank assistant text) is persisted, while a blank/blank
-     * reasoning pair is not (the pre-PLAN-0761 null contract).</p>
+     * reasoning pair is not (the null contract for absent reasoning).</p>
      */
     @Test
     void persistsReasoningAndReadsItBack() {
@@ -815,9 +815,9 @@ class ChatSubmissionServiceIntegrationTest extends AbstractIntegrationTest {
     }
 
     /**
-     * PLAN-0689 A4b: the submission signatures no longer take a run principal — the responder is
+     * The submission signatures do not take a run principal — the responder is
      * resolved server-side (explicit {@code as} &gt; PRIMARY) and stamped at admission. This overload is
-     * kept so the ~25 call sites do not have to drop an argument that never selected a responder;
+     * kept so call sites do not have to drop an argument that never selected a responder;
      * {@code ignoredPrincipalId} is intentionally unread.
      */
     private ChatSubmissionService.Submission submit(String runId, Session session, User user,
@@ -850,8 +850,8 @@ class ChatSubmissionServiceIntegrationTest extends AbstractIntegrationTest {
     }
 
     /**
-     * PLAN-0689 A7: a "bound" Session means its PRIMARY participant row. task-1373 removed the
-     * per-Session cap column, so there is nothing else to freeze at binding time.
+     * A "bound" Session means its PRIMARY participant row. There is no
+     * per-Session cap column, so nothing else is frozen at binding time.
      */
     private Session saveBoundSession(Session session, AgentPrincipal principal) {
         Session saved = sessionRepository.saveAndFlush(session);
@@ -889,11 +889,11 @@ class ChatSubmissionServiceIntegrationTest extends AbstractIntegrationTest {
                                        AgentPrincipal principal, UUID inboxId) {}
 
     /**
-     * PLAN-0678 T2.1 (BL-284 / BL-285 anti-regression): a real admission must freeze BOTH the
-     * memory ({@code agent_memory}) and the skills ({@code skill_catalog}) component in
-     * {@code chat_runs.context_template_snapshot}. The 11-05 fixes that merged the component
-     * manifest were never asserted on the DB path — a revert of {@code 1dfab579} (BL-284) or
-     * {@code 939c8e6b} (BL-285) would otherwise pass every mock.
+     * A real admission must freeze BOTH the memory ({@code agent_memory}) and the skills
+     * ({@code skill_catalog}) component in {@code chat_runs.context_template_snapshot}.
+     * The component-manifest merge is asserted on the DB path here, because mocks never
+     * see the frozen document: a revert that un-merges the components would pass every
+     * mock-only test and fail here.
      */
     @Test
     void admissionSnapshotFreezesMemoryAndSkillComponents() {
@@ -922,7 +922,7 @@ class ChatSubmissionServiceIntegrationTest extends AbstractIntegrationTest {
     }
 
     /**
-     * PLAN-0678 T2.2 (BL-347): a NULL-principal parent must be refused explicitly on the human
+     * A NULL-principal parent must be refused explicitly on the human
      * delegation route too — the child would otherwise inherit an unowned derived chain.
      */
     @Test
@@ -959,13 +959,13 @@ class ChatSubmissionServiceIntegrationTest extends AbstractIntegrationTest {
                 "no derived run may be written for a NULL-principal parent");
     }
 
-    // ---------------------------------------------------------- PLAN-0655 human delegation
+    // ---------------------------------------------------------- human delegation
 
     /**
      * The end-to-end settlement contract behind the human route: a delegation child carries full
      * provenance (spawned_from_session/run + waiting link) because
      * {@code ChatRunTerminalService.lockParentLink} rejects a spawn child without it. Code review
-     * was not enough for the PLAN — this drives the child to a terminal state and asserts the
+     * is not enough — this drives the child to a terminal state and asserts the
      * invariant holds (a missing provenance row would throw instead of committing).
      */
     @Test
@@ -1063,9 +1063,9 @@ class ChatSubmissionServiceIntegrationTest extends AbstractIntegrationTest {
                 "the replay never inserts a second Run");
     }
 
-    // ------------------------------------------- PLAN-0669 M1 (V121): durable message attribution
+    // ------------------------------------------- durable message attribution
 
-    /** PLAN-0669 D2 acceptance: the assistant Message must name the Run's responding participant. */
+    /** The assistant Message must name the Run's responding participant. */
     @Test
     void assistantMessageIsAttributedToTheRunsResponderParticipant() {
         ChatFixture fixture = createChatFixture("attribution");
@@ -1094,8 +1094,8 @@ class ChatSubmissionServiceIntegrationTest extends AbstractIntegrationTest {
     }
 
     /**
-     * PLAN-0689 A1: the former "fall back to the Session binding" step is gone with the column.
-     * A derived Run with no responder stamp keeps the Message unattributed — correctness beats a
+     * There is no "fall back to the Session binding" step:
+     * a derived Run with no responder stamp keeps the Message unattributed — correctness beats a
      * guessed badge.
      */
     @Test
@@ -1115,7 +1115,7 @@ class ChatSubmissionServiceIntegrationTest extends AbstractIntegrationTest {
                 "no run responder ⇒ NULL; A1 removed the Session-column fallback instead of guessing PRIMARY");
     }
 
-    /** PLAN-0689 A7: a Run without a roster responder keeps its durable message unattributed. */
+    /** A Run without a roster responder keeps its durable message unattributed. */
     @Test
     void noParticipantRunKeepsAssistantAttributionNull() {
         ChatFixture fixture = createChatFixture("attribution-none");
@@ -1134,11 +1134,11 @@ class ChatSubmissionServiceIntegrationTest extends AbstractIntegrationTest {
                 "no participant row ⇒ NULL; the read face then omits the field and the UI renders no badge");
     }
 
-    // -------------------------------- task-40 S3 (D-1884 / D-1885): the agent handoff write kind
+    // -------------------------------- the agent handoff write kind
 
     /**
-     * N2 counter-evidence #1 (Lead: 「assistant_message_id 仍指向真答案」). An agent handoff line is
-     * an ASSISTANT message under the CALLING run — that is what 告知 means on screen (Q3) — but it must
+     * Counter-evidence #1: an agent handoff line is
+     * an ASSISTANT message under the CALLING run — that is what 告知 means on screen — but it must
      * not become the Run's reply. If the pointer moved, every trace/continuation reader that resolves
      * a Run through assistant_message_id would start showing the handoff sentence instead of the
      * answer, and the model reply would become unreachable from its own Run.
@@ -1184,7 +1184,7 @@ class ChatSubmissionServiceIntegrationTest extends AbstractIntegrationTest {
     }
 
     /**
-     * N2 counter-evidence #2 (Lead: 「:361 会二次自动开链」). A handoff names its audience explicitly
+     * Counter-evidence #2: a handoff names its audience explicitly
      * through the TO fan-out; re-entering the mention chain with the same sentence would be a SECOND
      * dispatch mechanism for one message, and it would also dodge the duplicate-hop gate that only
      * exists because the fan-out passes a parentRunId. Asserted in BOTH directions so the case cannot
@@ -1210,7 +1210,7 @@ class ChatSubmissionServiceIntegrationTest extends AbstractIntegrationTest {
     }
 
     /**
-     * task-66① counter-evidence (the visible half): a name the roster cannot resolve is recorded
+     * Counter-evidence (the visible half): a name the roster cannot resolve is recorded
      * on the message that carries it, in the SAME delivery jsonb the audience already uses. Without
      * this the session shows "@ghost 我把活交给你" and nothing anywhere else — the durable
      * wake_dispatch row is invisible to a human, which is the whole gap.
@@ -1255,7 +1255,7 @@ class ChatSubmissionServiceIntegrationTest extends AbstractIntegrationTest {
     }
 
     /**
-     * task-21 counter-evidence (the wake half): assistant replies paste code, and a fenced block that
+     * Counter-evidence (the wake half): assistant replies paste code, and a fenced block that
      * names a real roster member must neither be projected as "未识别" nor start a wake chain — the
      * same parse call feeds both surfaces. The negative is asserted on the durable {@code
      * wake_dispatch} log, which also carries a would-be refusal ({@code outcome=chain_refused}), so
@@ -1282,7 +1282,7 @@ class ChatSubmissionServiceIntegrationTest extends AbstractIntegrationTest {
                 "a roster name inside a fence must not wake anybody");
     }
 
-    /** PLAN-0669 M1b: the durable listing projects participantId only when attributed. */
+    /** The durable listing projects participantId only when attributed. */
     @Test
     void messageListingProjectsParticipantIdOnlyWhenAttributed() {
         ChatFixture fixture = createChatFixture("attribution-read");
@@ -1317,7 +1317,7 @@ class ChatSubmissionServiceIntegrationTest extends AbstractIntegrationTest {
                 "user rows carry no v1 attribution — the field is omitted, not null");
     }
 
-    // ------------------------------------------------- BL-280: derived runs stamp the agent principal
+    // ------------------------------------------------- derived runs stamp the agent principal
 
     @Test
     void derivedRunsStampTheSessionBoundPrincipal() {

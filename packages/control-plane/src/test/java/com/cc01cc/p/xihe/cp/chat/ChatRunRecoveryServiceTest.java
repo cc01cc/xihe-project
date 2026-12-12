@@ -34,7 +34,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * PLAN-0338: startup recovery must also compensate "terminal but not yet
+ * Startup recovery must also compensate "terminal but not yet
  * captured" Run slices (single capture, no pre-dispatch row) — once, without
  * failing the recovery.
  */
@@ -190,7 +190,7 @@ class ChatRunRecoveryServiceTest {
 
     @Test
     void recoveryNeverBuriesQueuedSpawnJoinParent() {
-        // task-2279: queued + durable child join is rearmed by ChatRunDispatchRecoveryService.
+        // Queued + durable child join is rearmed by ChatRunDispatchRecoveryService.
         ChatRun parkedParent = runWithStatus("queued");
         SpawnChildJoinProjection joins = mock(SpawnChildJoinProjection.class);
         when(joins.hasProjection(UUID.fromString(RUN_ID))).thenReturn(true);
@@ -237,7 +237,7 @@ class ChatRunRecoveryServiceTest {
 
     @Test
     void recoveryKeepsAwaitingChildParentSuspendedInsteadOfTerminalizingIt() {
-        // task-1596: awaiting_child is a live status, not a terminal one. The recovery scan must
+        // awaiting_child is a live status, not a terminal one. The recovery scan must
         // leave the parent on its single child and must never hand it to the ambiguous settle path.
         String childRunId = "33333333-3333-3333-3333-333333333333";
         String toolCallId = "66666666-6666-6666-6666-666666666666";
@@ -276,7 +276,7 @@ class ChatRunRecoveryServiceTest {
         RunCheckpointRepository checkpointRepository = mock(RunCheckpointRepository.class);
         RuntimeCheckpointClient client = mock(RuntimeCheckpointClient.class);
         List<RunCheckpoint> rows = new ArrayList<>();
-        // PLAN-0639 M8: (run, workspace) now yields one row **per captured root**.
+        // (run, workspace) yields one row **per captured root**.
         when(checkpointRepository.findBySourceRunIdAndWorkspaceId(anyString(), anyString()))
                 .thenAnswer(invocation -> rows.stream()
                         .filter(row -> row.getSourceRunId().equals(invocation.getArgument(0))

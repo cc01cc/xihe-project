@@ -294,7 +294,7 @@ class ChatRunLeaseIntegrationTest extends AbstractIntegrationTest {
                 new ApprovalHistoryWriter(approvalHistoryRepository), runCheckpointService);
     }
 
-    // ── PLAN-0317 T2.7：周期对账（grace=-1 让所有测试 run 立即进入候选） ──────
+    // ── 周期对账（grace=-1 让所有测试 run 立即进入候选） ──────────────────────
 
     private ChatRunReconciliationService staleRunReconciler() {
         return new ChatRunReconciliationService(chatRunRepository, activeRunRegistry, chatRunTerminalService,
@@ -337,7 +337,7 @@ class ChatRunLeaseIntegrationTest extends AbstractIntegrationTest {
     }
 
     /**
-     * T2.6 + T2.4：Agent 不回音（本测试无 Agent）时取消仍自主收敛；Runtime 不可达
+     * Agent 不回音（本测试无 Agent）时取消仍自主收敛；Runtime 不可达
      * 时运行记录落 `aborted`（spec S4 三分映射的"未确认"分支）。
      */
     @Test
@@ -389,7 +389,7 @@ class ChatRunLeaseIntegrationTest extends AbstractIntegrationTest {
     }
 
     /**
-     * PLAN-0352 T1.2：删除路径的取消面——会话下非终态 run 全部纳入等待清单；
+     * 删除路径的取消面——会话下非终态 run 全部纳入等待清单；
      * `running` 走完整取消编排收敛为 `cancelled`；`cancelling` 复用端点语义
      * （不重复转发/结算，仅等待）；已终态 run 不在面内。
      */
@@ -413,7 +413,7 @@ class ChatRunLeaseIntegrationTest extends AbstractIntegrationTest {
     }
 
     /**
-     * PLAN-0352 T1.2 / V1：release 信号（`releaseRun`，终态投递之后）唤醒有界等待。
+     * release 信号（`releaseRun`，终态投递之后）唤醒有界等待。
      */
     @Test
     void awaitTerminalDeliveryReturnsTrueAfterReleaseSignal() {
@@ -428,7 +428,7 @@ class ChatRunLeaseIntegrationTest extends AbstractIntegrationTest {
     }
 
     /**
-     * PLAN-0352 T1.2 / V1：等待上界到点后返回 false，并记
+     * 等待上界到点后返回 false，并记
      * `session_delete_sse_wait_timeout`（含 sessionId/runId/N）。
      */
     @Test
@@ -481,7 +481,7 @@ class ChatRunLeaseIntegrationTest extends AbstractIntegrationTest {
                 Integer.class, invocation.getId().toString());
 
         Object target = org.springframework.test.util.AopTestUtils.getUltimateTargetObject(chatController);
-        // PLAN-0464 T2.2：记账组件只剩执行域 McpRelayToolRecorder，直接以其 record() 驱动。
+        // 记账组件只剩执行域 McpRelayToolRecorder，直接以其 record() 驱动。
         com.cc01cc.p.xihe.cp.mcp.McpRelayToolRecorder recorder =
                 (com.cc01cc.p.xihe.cp.mcp.McpRelayToolRecorder) org.springframework.test.util.ReflectionTestUtils
                         .getField(target, "mcpRelayToolRecorder");

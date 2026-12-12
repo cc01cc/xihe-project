@@ -473,7 +473,7 @@ class ApprovalIntegrationTest extends AbstractIntegrationTest {
 
     @Test
     void decidePersistsTheApprovalWhenTheAgentRelayFails() {
-        // task-2185: the user's decision is durable first; the Agent push failure is logged only.
+        // The user's decision is durable first; an Agent push failure is logged only.
         activeRun("running");
         pendingApproval(requestId, Instant.now().plusSeconds(300));
         AGENT_DECISION_STATUS.set(500);
@@ -528,7 +528,7 @@ class ApprovalIntegrationTest extends AbstractIntegrationTest {
                 "approved",
                 Instant.now().plusSeconds(300));
         approval.setApproved(true);
-        // PLAN-0328 T1.7: the V20 columns decide whether the grant is still consumable.
+        // The revision and generation columns decide whether the grant is still consumable.
         approval.setPolicyRevision(policyRevision.current());
         Workspace workspace = workspaceRepository.findById(UUID.fromString(workspaceId)).orElseThrow();
         approval.setSandboxGeneration(workspace.getGeneration() == null ? 0 : workspace.getGeneration());
@@ -606,7 +606,7 @@ class ApprovalIntegrationTest extends AbstractIntegrationTest {
     }
 
     // ------------------------------------------------------------------
-    // T1.7 retry window: a re-claim after dispatch_unknown must re-stamp the
+    // Retry window: a re-claim after dispatch_unknown must re-stamp the
     // decision-time revision/generation/scope, or consumeStillValid would
     // reject the freshly re-approved grant forever.
     // ------------------------------------------------------------------
@@ -728,7 +728,7 @@ class ApprovalIntegrationTest extends AbstractIntegrationTest {
     }
 
     // ------------------------------------------------------------------
-    // PLAN-0328 M1 batch 4b — decision tiers, feedback, propagation, pending indicator
+    // Decision tiers, feedback, propagation, pending indicator
     // ------------------------------------------------------------------
 
     private ChatApproval pendingToolApproval(String reqId, String tool, String run, String session,
@@ -771,7 +771,7 @@ class ApprovalIntegrationTest extends AbstractIntegrationTest {
         assertEquals("session", response.getBody().get("decision"));
         ChatApproval decided = approvalRepository.findById(pending.getRequestId()).orElseThrow();
         assertEquals("approved", decided.getState());
-        // T1.7: the decision records the reuse scope, the durable revision and the sandbox generation.
+        // The decision records the reuse scope, the durable revision and the sandbox generation.
         assertEquals("session", decided.getReuseScope());
         assertNotNull(decided.getPolicyRevision());
         assertNotNull(decided.getSandboxGeneration());
@@ -820,7 +820,7 @@ class ApprovalIntegrationTest extends AbstractIntegrationTest {
         assertEquals("saved", response.getBody().get("decision"));
         ChatApproval decided = approvalRepository.findById(UUID.fromString(requestId)).orElseThrow();
         assertEquals("approved", decided.getState());
-        // T1.7: persistent grants keep writing rules, but also record their reuse scope + revisions.
+        // Persistent grants keep writing rules, but also record their reuse scope + revisions.
         assertEquals("saved", decided.getReuseScope());
         assertNotNull(decided.getPolicyRevision());
         assertNotNull(decided.getSandboxGeneration());

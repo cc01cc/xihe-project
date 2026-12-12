@@ -31,12 +31,12 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * PLAN-0666 M1b: migration + write-once dispatch write + read-side absence naming against a real
+ * Migration + write-once dispatch write + read-side absence naming against a real
  * migrated PostgreSQL schema.
  *
- * <p>This is the integration slice of the evidence: the unit tests pin the document shape, this test
- * pins that column V113 really exists as {@code jsonb}, that the SQL guard makes the write genuinely
- * write-once, that the stored document is small enough for the design estimate, and that the read
+ * <p>The unit tests pin the document shape, this test
+ * pins that the column really exists as {@code jsonb}, that the SQL guard makes the write genuinely
+ * write-once, that the stored document stays small enough, and that the read
  * envelope names absence instead of faking a state.
  */
 class ContextFingerprintIntegrationTest extends AbstractReusableIntegrationTest {
@@ -87,9 +87,9 @@ class ContextFingerprintIntegrationTest extends AbstractReusableIntegrationTest 
     }
 
     /**
-     * task-1860: dispatch consumes the Run's frozen document. The fixture seeds the same
+     * Dispatch consumes the Run's frozen document. The fixture seeds the same
      * {@code values} adapter shape the run payload projects, so this test exercises the
-     * real DataIntegrity guards (V204/V208) instead of an empty pre-V204 row.
+     * real DataIntegrity guards instead of an empty row.
      */
     private static tools.jackson.databind.JsonNode configSnapshot() {
         var snapshot = MAPPER.createObjectNode();
@@ -162,9 +162,9 @@ class ContextFingerprintIntegrationTest extends AbstractReusableIntegrationTest 
 
     @Test
     void providerAuditFullRowPersistsThroughSpringProxiedRecorder() {
-        // task-14 regression: without a transaction on the Spring-proxied recorder, the
-        // @Modifying native INSERT was refused ("No active transaction for update or
-        // delete query") and the fail-open WARN left zero rows for a full-tier run.
+        // Without a transaction on the Spring-proxied recorder, the
+        // @Modifying native INSERT is refused ("No active transaction for update or delete")
+        // and the fail-open WARN wrote zero rows for a full-tier run.
         byte[] requestBytes = "{\"messages\":[{\"role\":\"user\",\"content\":\"ping\"}]}"
                 .getBytes(StandardCharsets.UTF_8);
         providerRequestRecorder.recordFirstDispatch(providerAuditPayload(requestBytes), runId);

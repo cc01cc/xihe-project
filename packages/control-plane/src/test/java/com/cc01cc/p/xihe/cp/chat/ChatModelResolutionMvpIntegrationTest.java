@@ -32,11 +32,11 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 /**
- * PLAN-0642 MVP V1/V2 (delta 档，L0): an unbound Session resolves its model at run time and writes
+ * An unbound Session resolves its model at run time and writes
  * the resolution to {@code chat_runs} only (Session columns stay NULL); a bound Session keeps the
  * revision fail-closed gate.
  *
- * <p>Scope note (B-3 pending): the public {@code ChatRequest.provider/model} legacy hint is not
+ * <p>Scope note: the public {@code ChatRequest.provider/model} hint is not
  * implemented, so the conservative default is "ignored" and no wire semantics change.</p>
  */
 class ChatModelResolutionMvpIntegrationTest extends AbstractIntegrationTest {

@@ -17,7 +17,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 /**
- * PLAN-0605: dispatch reads the run's admitted attachment JSON from the user message, so
+ * Dispatch reads the run's admitted attachment JSON from the user message, so
  * `images[]` no longer depends on `files.message_id` being linked first.
  */
 class ChatRunReadServiceAttachmentsTest {

@@ -89,7 +89,7 @@ class ChatIntegrationTest extends AbstractIntegrationTest {
         thread.setDaemon(true);
         return thread;
     });
-    /** PLAN-0352：假 Agent 可被切到“持有流直到取消”模式（删除在飞 run 的终态投递证据）。 */
+    /** 假 Agent 可被切到“持有流直到取消”模式（删掉在飞 run 的终态投递证据）。 */
     private static final java.util.concurrent.atomic.AtomicBoolean HOLD_CHAT_STREAM =
             new java.util.concurrent.atomic.AtomicBoolean(false);
     private static volatile java.util.concurrent.CountDownLatch cancelSignal =
@@ -166,7 +166,7 @@ class ChatIntegrationTest extends AbstractIntegrationTest {
     @Autowired
     private SseEmitterManager sseEmitterManager;
 
-    /** PLAN-0645: the per-Session run cap is instance config; cap=1 is the rollback valve. */
+    /** The per-Session run cap is instance config; cap=1 is the rollback valve. */
     @Autowired
     private ConfigService configService;
 
@@ -183,13 +183,13 @@ class ChatIntegrationTest extends AbstractIntegrationTest {
     private final java.util.concurrent.atomic.AtomicBoolean sseClosed =
             new java.util.concurrent.atomic.AtomicBoolean(false);
 
-    /** PLAN-0492: 假 Agent 可切到“预算耗尽”模式（RUN_BUDGET_EXHAUSTED + dimension）。 */
+    /** 假 Agent 可切到“预算耗尽”模式（RUN_BUDGET_EXHAUSTED + dimension）。 */
     private static final java.util.concurrent.atomic.AtomicBoolean BUDGET_EXHAUSTED =
             new java.util.concurrent.atomic.AtomicBoolean(false);
 
     /**
-     * PLAN-0493: 假 Agent 可切到“无进展停止”模式（tier-2 上报 RUN_NO_PROGRESS + signal，
-     * 走 0492 {stop, interrupt} 同一错误事件管道，不新增 wire 状态）。
+     * 假 Agent 可切到“无进展停止”模式（tier-2 上报 RUN_NO_PROGRESS + signal，
+     * 走 {stop, interrupt} 同一错误事件管道，不新增 wire 状态）。
      */
     private static final java.util.concurrent.atomic.AtomicBoolean NO_PROGRESS =
             new java.util.concurrent.atomic.AtomicBoolean(false);
@@ -358,7 +358,7 @@ class ChatIntegrationTest extends AbstractIntegrationTest {
 
         ResponseEntity<Map> response = postChatWithoutTarget(sessionId, "message without an agent");
 
-        // task-1365 (user ruling 2026-11-27): "does this Session have an agent" is no longer a
+        // "Does this Session have an agent" is not a
         // send-time admission gate. With no TO the message is persisted alone (message_only, no
         // Run) instead of refusing the send with 403 AGENT_PRINCIPAL_MISSING.
         assertEquals(HttpStatus.ACCEPTED, response.getStatusCode(), String.valueOf(response.getBody()));
@@ -384,7 +384,7 @@ class ChatIntegrationTest extends AbstractIntegrationTest {
         ResponseEntity<Map> response = postChatOnBranch(
                 sessionId, "bind on first message", selectedBranchId, principalId, "first-bind-idem", false);
 
-        // PLAN-0689 A4b/A7 / task-1673: no caller can name a run principal, and an omitted TO is an
+        // No caller can name a run principal, and an omitted TO is an
         // ordinary message. The client-supplied principal is ignored, so the message is stored
         // alone and no PRIMARY/Run is created from the request.
         assertEquals(HttpStatus.ACCEPTED, response.getStatusCode());
@@ -518,7 +518,7 @@ class ChatIntegrationTest extends AbstractIntegrationTest {
     }
 
     /**
-     * PLAN-0492 T2.2/T2.3: Agent 上报 RUN_BUDGET_EXHAUSTED（带 dimension）→ ChatRun
+     * Agent 上报 RUN_BUDGET_EXHAUSTED（带 dimension）→ ChatRun
      * `failed` 终态 + errorDetail 归因 + chat_run_history durable 记录携带维度；
      * 同 session 可继续发送（接管不依赖旧 Run 图状态）。
      */
@@ -661,7 +661,7 @@ class ChatIntegrationTest extends AbstractIntegrationTest {
     }
 
     /**
-     * PLAN-0645 V1（HTTP 并发）：默认 cap=2 时，同 session、不同 key+content 的两个并发 POST
+     * 默认 cap=2 时，同 session、不同 key+content 的两个并发 POST
      * 必须**都被接纳**，且两条 run 同时在非终态。假 Agent 在 HOLD 模式持有在飞 run，
      * 判定点稳定落在并发窗口内。
      */
@@ -697,7 +697,7 @@ class ChatIntegrationTest extends AbstractIntegrationTest {
     }
 
     /**
-     * PLAN-0645 V3（cap=1 逐项等价冻结单飞）：把回滚开关切到 cap=1 后，同 session 的两个
+     * cap=1 冻结单飞：把回滚开关切到 cap=1 后，同 session 的两个
      * 并发 POST 必须回到「恰好一个 202、一个 409 CHAT_IN_PROGRESS、DB 一行」。
      */
     @Test
@@ -724,7 +724,7 @@ class ChatIntegrationTest extends AbstractIntegrationTest {
                         .findFirst()
                         .orElseThrow();
                 assertEquals("CHAT_IN_PROGRESS", conflict.getBody().get("code"));
-                // task-931「失败发送留痕」（用户裁定 A：留痕）：被拒的这一次不在准入事务里插非终态
+                // 失败发送留痕：被拒的这一次不在准入事务里插非终态
                 // run，而是在独立事务补一条终态 failed run（errorCode=CHAT_IN_PROGRESS）并挂上它自己
                 // 的 user Message。于是 chat_runs 是 2 行、user Message 也是 2 条——但**在飞**仍必须
                 // 恰好 1 行。单飞不变量靠下面两条 SQL 断言收紧，绝不靠"把行数放宽到 2"变绿。
@@ -803,7 +803,7 @@ class ChatIntegrationTest extends AbstractIntegrationTest {
                 Integer.class, sessionId);
     }
 
-    /** task-1000: runs that still occupy an admission slot (mirror of the gate's non-terminal set). */
+    /** Runs that still occupy an admission slot (mirror of the gate's non-terminal set). */
     private int countNonTerminalRunRows(String sessionId) {
         return jdbcTemplate.queryForObject(
                 "SELECT count(*) FROM chat_runs WHERE CAST(session_id AS VARCHAR) = ? "
@@ -812,7 +812,7 @@ class ChatIntegrationTest extends AbstractIntegrationTest {
                 Integer.class, sessionId);
     }
 
-    /** task-931 留痕：the terminal trace row a refused submission writes (not an admitted run). */
+    /** The terminal trace row a refused submission writes (not an admitted run). */
     private int countFailedTraceRunRows(String sessionId) {
         return jdbcTemplate.queryForObject(
                 "SELECT count(*) FROM chat_runs WHERE CAST(session_id AS VARCHAR) = ? "
@@ -853,7 +853,7 @@ class ChatIntegrationTest extends AbstractIntegrationTest {
     }
 
     /**
-     * PLAN-0352 V1（无在飞 run）：删除成功后服务端 `complete`，会话 SSE 连接结束、
+     * 无在飞 run：删除成功后服务端 `complete`，会话 SSE 连接结束、
      * 无重连所需的错误事件、emitter 注销。
      */
     @Test
@@ -875,7 +875,7 @@ class ChatIntegrationTest extends AbstractIntegrationTest {
     }
 
     /**
-     * PLAN-0352 V1（有在飞 run）：删除先取消 → 终态序列（error code=cancelled + done）
+     * 有在飞 run：删除先取消 → 终态序列（error code=cancelled + done）
      * 投递到会话 SSE → relay 终结（releaseRun）后删除事务 → complete；客户端先收到
      * 终态再看到连接结束，不产生悬挂流式状态。
      */
@@ -1020,7 +1020,7 @@ class ChatIntegrationTest extends AbstractIntegrationTest {
         request.put("workspaceId", workspaceId);
         request.put("userId", userId);
         if (withAgentTarget) {
-            // task-1673: an omitted TO is an ordinary message and never creates a Run. Tests that
+            // An omitted TO is an ordinary message and never creates a Run. Tests that
             // assert Run admission must address the Session's primary agent participant.
             request.put("toParticipantIds", List.of(primaryParticipantId(sessionId)));
         }

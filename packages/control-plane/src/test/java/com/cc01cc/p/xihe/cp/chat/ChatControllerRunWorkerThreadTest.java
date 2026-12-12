@@ -12,13 +12,13 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * task-1200 requirement 1: the chat run worker must be a virtual thread.
+ * The chat run worker must be a virtual thread.
  *
  * <p>A behavioural assertion is not available here: a virtual thread cannot be observed through
  * {@code Thread.getAllStackTraces()} (it simply is not in that set), and asserting "the thread is
  * virtual" from inside the worker would prove nothing about the next edit. So this gate reads the
- * production source and fails if the worker factory regresses to a platform thread — the same
- * mechanically reproducible check the counter-proof in the evidence directory runs.</p>
+ * production source and fails if the worker factory regresses to a platform thread — a check
+ * that does not depend on observing the thread at runtime.</p>
  */
 class ChatControllerRunWorkerThreadTest {
 

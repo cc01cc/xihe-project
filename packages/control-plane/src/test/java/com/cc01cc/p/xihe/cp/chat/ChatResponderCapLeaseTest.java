@@ -25,12 +25,12 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * PLAN-0623 M1b-②: the lease cap must come from the ONE Responder resolved in the request
+ * The lease cap must come from the ONE Responder resolved in the request
  * thread ({@code ChatController.leaseCapFor}). Four contract cases:
  * a) two participants with different caps each get their own;
  * b) an explicit HUMAN asParticipantId yields the HUMAN projection, not the PRIMARY's;
  * c) a non-PRIMARY AGENT participant yields that AGENT's cap;
- * d) the responder==null default path keeps the frozen 0622 C3 snapshot field-for-field.
+ * d) the responder==null default path keeps the snapshot pin field-for-field.
  */
 class ChatResponderCapLeaseTest extends AbstractReusableIntegrationTest {
 
@@ -168,8 +168,8 @@ class ChatResponderCapLeaseTest extends AbstractReusableIntegrationTest {
 
     @Test
     void nullResponderOrPrincipalRefusesTheLeaseInsteadOfFallingBackToTheSnapshot() {
-        // PLAN-0689 A4/A7 (D-55): the D23-31 snapshot fallback is gone and the Session column is
-        // dropped. A run with no resolved Responder — or a Responder with no principal — has no
+        // There is no snapshot fallback and no Session column:
+        // a run with no resolved Responder — or a Responder with no principal — has no
         // identity to bound a lease against; refusing is the strict reading, because an uncapped
         // lease would be a permission regression.
         com.cc01cc.p.xihe.cp.config.CpApiException refused = assertThrows(
@@ -187,7 +187,7 @@ class ChatResponderCapLeaseTest extends AbstractReusableIntegrationTest {
 
     @Test
     void derivedDispatchWithoutPrimaryFailsClosed() {
-        // PLAN-0689 A7/D-55: this is exactly the derived execAsync branch — responder == null,
+        // This is the derived execAsync branch — responder == null,
         // responderFor(sessionId, null) is the only identity lookup, and the resulting null Responder
         // must be refused with 403 AGENT_PRINCIPAL_MISSING (never a Session-column fallback).
         Session unbound = new Session();
@@ -211,9 +211,9 @@ class ChatResponderCapLeaseTest extends AbstractReusableIntegrationTest {
 
     @Test
     void derivedPathPrimaryCapEqualsExplicitPrimaryCap() {
-        // PLAN-0689 A7/D-55 + Lead 2026-11-07 ruling (option A): a derived dispatch resolves the
+        // A derived dispatch resolves the
         // PRIMARY once, then calls the SAME leaseCapFor/resolveParticipantCap as an explicit
-        // responder. The cap is live (design.md:118 / 2026-11-02 ruling); D-54's Session snapshot
+        // responder. The cap is live; the Session snapshot
         // is an authorization-intersection input only and must not leak into the lease cap.
         String primaryParticipantId = participantRows.findBySessionIdOrderByOrderIndexAsc(sessionId)
                 .stream()

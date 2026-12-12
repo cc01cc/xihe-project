@@ -80,7 +80,7 @@ import static org.junit.jupiter.api.Assertions.fail;
 import static org.awaitility.Awaitility.await;
 
 /**
- * task-1984: the real PostgreSQL + HTTP acceptance lane for "a disabled Agent cannot be addressed
+ * The real PostgreSQL + HTTP acceptance lane for "a disabled Agent cannot be addressed
  * through {@code POST /api/v1/chat}".
  *
  * <p>{@code AgentLifecyclePgHttpSseTest} proves the lifecycle side by inserting its running run
@@ -253,10 +253,10 @@ class AgentDisabledChatAdmissionPgHttpTest extends AbstractIntegrationTest {
     }
 
     /**
-     * task-1365 keeps an ordinary message legal when the Session has no addressee: disabling the
-     * Agent must not turn "just say something in this conversation" into a refusal. task-2197 also
-     * makes an explicit empty TO a message-only send: it never dispatches a model and therefore
-     * creates no Run.
+     * An ordinary message stays legal when the Session has no addressee: disabling the Agent
+     * must not turn "just say something in this conversation" into a refusal. An explicit
+     * empty TO is a message-only send: it never dispatches a model and therefore creates
+     * no Run.
      */
     @Test
     void ordinaryMessageAndExplicitEmptySelectionStayMessageOnlyWithTheAgentDisabled() {
@@ -283,8 +283,8 @@ class AgentDisabledChatAdmissionPgHttpTest extends AbstractIntegrationTest {
     }
 
     /**
-     * task-1994: an omitted TO stays an ordinary message even when the roster includes an ALWAYS
-     * Agent member. It must not create a Run for that disabled Agent.
+     * An omitted TO stays an ordinary message even when the roster includes an ALWAYS Agent
+     * member. It must not create a Run for that disabled Agent.
      */
     @Test
     void noToRemainsMessageOnlyWithDisabledAlwaysAgentMember() {
@@ -317,9 +317,9 @@ class AgentDisabledChatAdmissionPgHttpTest extends AbstractIntegrationTest {
     }
 
     /**
-     * task-1994 requirement 4: TO=[human] is a notification, not an Agent invocation. Even when the
-     * Session's PRIMARY Agent is disabled, the send still answers 202 suppressed_no_responder and
-     * creates no Agent run.
+     * TO=[human] is a notification, not an Agent invocation. Even when the Session's PRIMARY
+     * Agent is disabled, the send still answers 202 suppressed_no_responder and creates no
+     * Agent run.
      */
     @Test
     void toHumanOnlyStaysAcceptedWithoutAnAgentRunWhenTheAgentIsDisabled() {
@@ -346,7 +346,7 @@ class AgentDisabledChatAdmissionPgHttpTest extends AbstractIntegrationTest {
     }
 
     /**
-     * task-1994: hold the target participant row so the real disable endpoint obtains the Agent row
+     * Hold the target participant row so the real disable endpoint obtains the Agent row
      * lock and waits while updating its roster row. The chat request can pass preflight and commit
      * its user Message, then blocks on the same Agent row lock at admission. Releasing the
      * participant lock lets disable commit first; admission must wake, observe disabled, and record

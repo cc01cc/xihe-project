@@ -9,11 +9,11 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * task-2197: the effective TO set is the only reason a send creates a Run. Empty (absent default,
+ * The effective TO set is the only reason a send creates a Run. Empty (absent default,
  * explicit clear, or no @Agent) is a plain conversation message; a non-empty selection still needs
  * an enabled Agent recipient unless every target is a HUMAN notification.
  *
- * <p>task-2278: an empty TO records the message only and must not rewrite the stored default.</p>
+ * <p>An empty TO records the message only and must not rewrite the stored default.</p>
  */
 class ChatMessageOnlyFlowTest {
 

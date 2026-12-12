@@ -13,9 +13,9 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * PLAN-0666 D5: the stored document is a closed set of four states and every "nothing here" case
+ * The stored document is a closed set of four states and every "nothing here" case
  * carries an explicit reason. The rule this test enforces: <b>a reader can never mistake "off" for
- * "failed", or either for "empty context"</b> (BL-268 lesson: a missing parameter must be explicit).
+ * "failed", or either for "empty context"</b> (a missing parameter must be explicit).
  */
 class ContextFingerprintDocumentStatesTest {
 
@@ -60,7 +60,7 @@ class ContextFingerprintDocumentStatesTest {
     void notDispatchedIsReadSideOnlyAndNeverAStoredStatus() {
         ObjectNode synthetic = ContextFingerprintCalculator.notDispatched();
         assertEquals("not_dispatched", synthetic.path("status").asText());
-        // Two-level model (Lead 2026-11-05): stored documents are exactly ok/disabled/error.
+        // Two-level model: stored documents are exactly ok/disabled/error.
         java.util.Set<String> storable = java.util.Set.of(
                 ContextFingerprintCalculator.STATUS_OK,
                 ContextFingerprintCalculator.STATUS_DISABLED,

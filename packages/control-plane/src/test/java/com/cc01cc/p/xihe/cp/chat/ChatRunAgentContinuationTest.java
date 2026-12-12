@@ -8,7 +8,7 @@ import java.util.Map;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/** task-2279: the spawn-join side channel must survive the continuation envelope. */
+/** The spawn-join side channel must survive the continuation envelope. */
 class ChatRunAgentContinuationTest {
 
     @Test

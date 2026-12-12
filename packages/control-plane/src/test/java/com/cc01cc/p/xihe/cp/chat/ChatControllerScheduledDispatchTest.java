@@ -26,7 +26,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * PLAN-0489 决策 #7：dispatchScheduledRun 的 headless handoff 契约——origin=
+ * dispatchScheduledRun 的 headless handoff 契约——origin=
  * scheduled + accepted 的 Run 在普通会话上完成 lease/registry 交接并进入
  * execAsync；origin/状态不符直接 false；不复用 dispatchSpawnRun 的 KIND_SPAWN
  * 会话门。
@@ -52,7 +52,7 @@ class ChatControllerScheduledDispatchTest {
         messageReadService = Mockito.mock(MessageReadService.class);
         sessionService = Mockito.mock(SessionService.class);
         activeRunRegistry = Mockito.mock(ChatActiveRunRegistry.class);
-        // PLAN-0645: the registry claim is idempotent per run; the success path needs it to win.
+        // The registry claim is idempotent per run; the success path needs it to win.
         when(activeRunRegistry.claim(anyString(), anyString())).thenReturn(true);
         chatRunLifecycleService = Mockito.mock(ChatRunLifecycleService.class);
         ChatRunCancellationService cancellationService = Mockito.mock(ChatRunCancellationService.class);
@@ -172,8 +172,8 @@ class ChatControllerScheduledDispatchTest {
 
     @Test
     void missing_user_message_is_refused_with_a_reason_instead_of_throwing() {
-        // PLAN-0630 M5b / D2: the old contract threw from inside the event listener, which left the
-        // committed Run in "accepted" with no owner. A refusal now names its branch.
+        // A refusal must not throw from inside the event listener, which would leave the
+        // committed Run in "accepted" with no owner; the refusal names its branch.
         Session normalSession = new Session(WORKSPACE_ID, USER_ID, "normal target");
         when(chatRunReadService.findDispatchRun(RUN_ID)).thenReturn(Optional.of(
                 scheduledRun(ChatRun.ORIGIN_SCHEDULED, "accepted")));
@@ -228,8 +228,8 @@ class ChatControllerScheduledDispatchTest {
 
     @Test
     void listener_terminalizes_a_refused_run_so_it_never_stays_accepted() {
-        // The defect that blocked PLAN-0630 T5b.4: dispatched=false used to leave the Run accepted
-        // for ever. The listener owns the committed Run, so it must terminalize it.
+        // dispatched=false must not leave the Run accepted
+        // for ever: the listener owns the committed Run, so it terminalizes it.
         Session normalSession = new Session(WORKSPACE_ID, USER_ID, "normal target");
         stubCommittedScheduledRun(scheduledRun(ChatRun.ORIGIN_SCHEDULED, "accepted"), normalSession);
         when(activeRunRegistry.claim(SESSION_ID, RUN_ID)).thenReturn(false);

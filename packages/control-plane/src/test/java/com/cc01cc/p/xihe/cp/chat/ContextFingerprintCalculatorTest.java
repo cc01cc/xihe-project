@@ -15,8 +15,8 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * PLAN-0666 M1a: the fingerprint calculator's whole contract is determinism (design D6, the head
- * acceptance item) and explicit representation of what the caller cannot see (D1/D3). These tests
+ * The fingerprint calculator's whole contract is determinism (the head
+ * acceptance item) and explicit representation of what the caller cannot see. These tests
  * are pure — no Spring, no database.
  */
 class ContextFingerprintCalculatorTest {

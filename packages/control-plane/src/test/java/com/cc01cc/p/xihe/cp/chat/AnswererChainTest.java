@@ -12,8 +12,8 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * PLAN-0328 M1 T1.9 (spec §3 ⑦/⑧, §12, decisions #18/#22): the pluggable answerer chain —
- * fall-through, per-answerer failure isolation and the fail-closed all-UNAVAILABLE verdict.
+ * The pluggable answerer chain — fall-through, per-answerer failure isolation and
+ * the fail-closed all-UNAVAILABLE verdict.
  */
 class AnswererChainTest {
 
