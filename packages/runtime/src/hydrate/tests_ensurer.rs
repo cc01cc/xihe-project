@@ -235,7 +235,7 @@
         mock.assert_async().await;
     }
 
-    /// PLAN-242 M2: identity check passes on a valid spec without creating
+    /// Identity check passes on a valid spec without creating
     /// any container, registry entry, or sentinel file.
     #[tokio::test]
     async fn identity_check_passes_without_materializing_container() {
@@ -263,7 +263,7 @@
         mock.assert_async().await;
     }
 
-    /// PLAN-0639 D39-5: declared_roots returns spec.roots verbatim (ordered).
+    /// `declared_roots` returns `spec.roots` verbatim (ordered).
     #[tokio::test]
     async fn declared_roots_reads_spec_roots_ordered() {
         let mut server = Server::new_async().await;
@@ -314,7 +314,7 @@
         mock.assert_async().await;
     }
 
-    /// task-1723: a scoped run's frozen grants replace the workspace root union.
+    /// A scoped run's frozen grants replace the workspace root union.
     #[tokio::test]
     async fn declared_roots_applies_the_per_run_scoped_grants() {
         let mut server = Server::new_async().await;
@@ -425,7 +425,7 @@
         assert!(matches!(error, RuntimeError::InvalidExecutionSpec { .. }));
     }
 
-    /// BL-415: empty roots plus no hostPath is a hard error, not a panic and not an
+    /// Empty roots plus no hostPath is a hard error, not a panic and not an
     /// invented boundary.
     #[test]
     fn declared_root_list_fails_closed_for_empty_roots_without_host_path() {
@@ -485,7 +485,7 @@
         mock.assert_async().await;
     }
 
-    /// PLAN-0639 D39-5: a spec that declares neither roots nor hostPath fails
+    /// A spec that declares neither roots nor hostPath fails
     /// closed instead of inventing a boundary.
     #[tokio::test]
     async fn declared_roots_fails_closed_when_spec_declares_no_roots() {
@@ -519,7 +519,7 @@
         mock.assert_async().await;
     }
 
-    /// PLAN-242 M2: unknown workspace ids fail closed (no silent fallback).
+    /// Unknown workspace ids fail closed (no silent fallback).
     #[tokio::test]
     async fn identity_check_fails_closed_on_unknown_workspace() {
         let mut server = Server::new_async().await;
@@ -633,7 +633,7 @@
         assert!(server.await.unwrap_err().is_cancelled());
     }
 
-    /// PLAN-242 M2: unsafe workspace ids are rejected before any CP lookup.
+    /// Unsafe workspace ids are rejected before any CP lookup.
     #[tokio::test]
     async fn identity_check_rejects_unsafe_workspace_id() {
         let registry = Arc::new(WorkspaceRegistry::new());
@@ -654,7 +654,7 @@
         );
     }
 
-    /// PLAN-0323 M-1: a total materialization timeout marks the workspace
+    /// A total materialization timeout marks the workspace
     /// failed with the effective value and its source, without needing Docker.
     #[tokio::test]
     async fn materialization_timeout_marks_failed_with_signature() {

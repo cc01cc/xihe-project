@@ -22,19 +22,20 @@ pub struct WorkspaceExecutionSpec {
     pub storage_mode: String,
     #[serde(rename = "hostPath", default)]
     pub host_path: Option<String>,
-    /// PLAN-0639 M1: ordered root list [{rootId, hostPath}].  Absent on legacy specs.
+    /// Ordered root list `[{rootId, hostPath}]`; optional so a spec without
+    /// declared roots still parses.
     #[serde(rename = "roots", default)]
     pub roots: Option<Vec<SpecRoot>>,
     #[serde(rename = "executionMode", default = "default_execution_mode")]
     pub execution_mode: String,
-    /// CP-owned run permission snapshot result. Absent on legacy specs,
-    /// which preserve the pre-D-1982 `workspace` behaviour.
+    /// CP-owned run permission snapshot result. When absent,
+    /// [`Self::isolation`] returns [`IsolationMode::Workspace`].
     #[serde(rename = "isolation", default)]
     pub isolation: Option<IsolationMode>,
 }
 
-/// Root access axis. `Read` is the default so a legacy spec that never declared
-/// an access value cannot silently become writable.
+/// Root access axis. `Read` is the default so a spec that omits the access
+/// value cannot silently become writable.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum RootAccess {
@@ -58,7 +59,7 @@ impl RootAccess {
 /// Isolation mode supplied by the run permission snapshot (CP-owned schema).
 ///
 /// Runtime only consumes the result: `scoped` means the CP narrowed the roots
-/// for this run, while `workspace` keeps the pre-D-1982 whole-workspace grant.
+/// for this run, while `workspace` grants the whole workspace.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum IsolationMode {
@@ -72,7 +73,7 @@ impl IsolationMode {
     }
 }
 
-/// PLAN-0639 M1: one entry of `WorkspaceExecutionSpec.roots`.
+/// One entry of `WorkspaceExecutionSpec.roots`.
 #[derive(Debug, Clone, Deserialize)]
 pub struct SpecRoot {
     #[serde(rename = "rootId")]

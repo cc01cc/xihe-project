@@ -1,8 +1,7 @@
-//! V8 crash/consistency suite (test-only fault hooks).
+//! Crash/consistency suite (test-only fault hooks).
 //!
-//! This is the current-code port of the spike crash matrix. Hooks live behind
-//! `cfg(test)` and deliberately panic at the same phase boundaries the spike
-//! killed the process: mid-capture, before slice commit, mid-restore, and
+//! Hooks live behind `cfg(test)` and deliberately panic at the phase boundaries
+//! where a crash hurts: mid-capture, before slice commit, mid-restore, and
 //! mid-GC.
 
 use std::fs;

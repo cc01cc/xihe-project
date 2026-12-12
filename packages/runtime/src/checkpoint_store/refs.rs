@@ -1,4 +1,4 @@
-//! P2 external slice-ref -> store-slice sidecar (`index/refs`).
+//! External slice-ref -> store-slice sidecar (`index/refs`).
 //!
 //! FORMAT v1 keeps store slice JSON frozen, so the mapping from the public git
 //! slice ref to the store slice id lives in a separate index sidecar.

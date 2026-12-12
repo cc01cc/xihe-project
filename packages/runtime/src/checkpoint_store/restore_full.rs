@@ -1,6 +1,6 @@
-//! T2.1 product full restore (PLAN-0653).
+//! Product full restore.
 //!
-//! Safety model (D53-26): deletion candidates come only from the current store
+//! Safety model: deletion candidates come only from the current store
 //! tail manifest; modified files are preserved unless explicitly forced; deleted
 //! files are quarantined; symlinks are rejected before any mutation.
 
@@ -20,7 +20,7 @@ use super::store::{Store, StoreError};
 pub const RESTORE_MARKER: &str = ".xhs-restore-inprogress";
 pub const RESTORE_TRASH: &str = ".xhs-restore-trash";
 pub const RESTORE_CHECKOUT_CHUNK: usize = 64;
-/// Files above this size are streamed from blob to temp file (T2.8) instead of
+/// Files above this size are streamed from blob to temp file instead of
 /// being buffered in memory.
 pub const STREAMING_BLOB_THRESHOLD: u64 = 8 * 1024 * 1024;
 
@@ -31,10 +31,10 @@ pub struct FullRestoreOptions {
     pub force_modified_deletions: bool,
     /// Resume a marker left by an interrupted restore of the same target.
     pub resume_same_target: bool,
-    /// T2.2 subtree scope: `None` = full workspace; `Some("dir")` = that path
+    /// Subtree scope: `None` = full workspace; `Some("dir")` = that path
     /// and its children (literal path semantics, no wildcard).
     pub path_prefix: Option<String>,
-    /// T2.2 batch scope: all listed paths (literal, no wildcard). Chunked at
+    /// Batch scope: all listed paths (literal, no wildcard). Chunked at
     /// [`RESTORE_CHECKOUT_CHUNK`] by [`restore_paths`].
     pub paths: Vec<String>,
     /// Test-only fault injection after the destructive deletion phase.
@@ -446,7 +446,7 @@ fn trash_entries(work_tree: &Path) -> Vec<String> {
 }
 
 /// Report whether an interrupted restore left a marker/trash. This is the
-/// T2.3 status primitive consumed by the runtime/CP projection later.
+/// status primitive consumed by the runtime/CP projection.
 pub fn restore_status(work_tree: &Path) -> Result<RestoreStatus, FullRestoreError> {
     let marker_path = work_tree.join(RESTORE_MARKER);
     let trash_entries = trash_entries(work_tree);
@@ -703,7 +703,7 @@ pub fn preview_full(
     Ok(preview)
 }
 
-/// T2.2 single-path/subtree restore; reuses the full plan and safety rules.
+/// Single-path/subtree restore; reuses the full plan and safety rules.
 pub fn restore_path(
     store: &Store,
     root_id: &str,
@@ -718,7 +718,7 @@ pub fn restore_path(
     restore_full(store, root_id, slice_id, work_tree, &scoped)
 }
 
-/// T2.2 batch restore: literal paths are restored in chunks of
+/// Batch restore: literal paths are restored in chunks of
 /// [`RESTORE_CHECKOUT_CHUNK`], in deterministic order. No git subprocess is
 /// spawned; chunking is only the semantic boundary used by the git fallback.
 pub fn restore_paths(
@@ -901,7 +901,7 @@ pub fn restore_full(
                     .map_err(|error| io_error(&tmp, error))?;
             }
             // No per-file fsync: tmp->rename only guarantees no half-written
-            // file after a process crash, not power-loss durability (D53-18).
+            // file after a process crash, not power-loss durability.
             if let Err(error) = fs::rename(&tmp, &destination) {
                 let _ = fs::remove_file(&tmp);
                 return Err(io_error(&destination, error));
@@ -932,7 +932,7 @@ pub fn restore_full(
         Ok(())
     })();
     if result.is_err() {
-        // Deliberately leave the marker and quarantine for T2.3/manual recovery.
+        // Deliberately leave the marker and quarantine for manual recovery.
         return result.map(|()| stats);
     }
     // Successful restore: remove the quarantine and only then the marker.
@@ -1576,7 +1576,7 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "V3 symlink probe: store restore is intentionally fail-closed"]
+    #[ignore = "symlink probe: store restore is intentionally fail-closed"]
     fn v3_symlink_probe() {
         let temp = tempfile::tempdir().expect("tempdir");
         let root = temp.path().join("symlink-root");
@@ -1640,7 +1640,7 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "V3 git-checkout parity: 3 tiers x 3 slices + negative expectations"]
+    #[ignore = "git-checkout parity: 3 tiers x 3 slices + negative expectations"]
     fn v3_git_checkout_parity() {
         let temp = tempfile::tempdir().expect("tempdir");
         let mut tiers = Vec::new();
@@ -2105,7 +2105,7 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "V5: 1000-file restore must have zero content differences"]
+    #[ignore = "1000-file restore must have zero content differences"]
     fn v5_1000_file_restore_zero_diff() {
         let workspace = workspace();
         let root = workspace.path().join("v5-ws");

@@ -142,9 +142,9 @@
                 .expect("fixture restore")
         }
 
-        /// PLAN-0641 M3: the dirty-nested-repo gate refuses an undeclared dirty repo by
-        /// default. The 0361 fixtures below create that exact state on purpose, so they take
-        /// the same explicit override a user confirms (force=true).
+        /// The dirty-nested-repo gate refuses an undeclared dirty repo by default.
+        /// The nested-repo fixtures below create that exact state on purpose, so
+        /// they take the same explicit override a user confirms (force=true).
         async fn execute_forced(&self, slice_ref: &str) -> RestoreResult {
             self.engine
                 .restore_execute_for_root(WS, WS, slice_ref, &[], true, &[])
@@ -365,7 +365,7 @@
         assert!(status.success(), "nested git {args:?} failed");
     }
 
-    /// PLAN-0361 L1: a nested repository's files are ordinary blobs, so restore
+    /// A nested repository's files are ordinary blobs, so restore
     /// recovers them file-by-file while leaving the nested `.git` (never captured)
     /// untouched and the nested repository usable.
     #[tokio::test]
@@ -406,8 +406,8 @@
             "flattened nested content must not be a type change: {changed:?}"
         );
 
-        // M3: the post-capture drift inside the nested repo makes it dirty, so the restore
-        // must be the explicit force path (the behavior under test is 0361 flatten recovery).
+        // The post-capture drift inside the nested repo makes it dirty, so the restore
+        // must take the explicit force path (the behavior under test is flatten recovery).
         let result = fixture.execute_forced(&slice).await;
         assert_eq!(result.counts.failed, 0);
         assert_eq!(fixture.read("sub/nested/README.md"), "nested-base");
@@ -424,7 +424,7 @@
         assert!(status.status.success());
     }
 
-    /// PLAN-0361 V5: a per-path failure inside a nested repository is reported per
+    /// A per-path failure inside a nested repository is reported per
     /// path and never masked as overall success; the sibling nested path still
     /// restores (partial success stays attributable). Windows-only: it needs a
     /// no-share file handle (the platform these suites run on).
@@ -464,8 +464,8 @@
 
         // The file→directory shadow is a type change, so acknowledge it and let git
         // fail to overwrite the non-empty directory: exactly that path fails.
-        // M3: the nested repo is dirty (rewritten directory shadow), so the restore has to
-        // take the explicit force override; the behavior under test is the 0361 per-path
+        // The nested repo is dirty (rewritten directory shadow), so the restore has to
+        // take the explicit force override; the behavior under test is the per-path
         // failure attribution below.
         let result = fixture
             .engine

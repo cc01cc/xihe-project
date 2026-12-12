@@ -1,7 +1,6 @@
-// task-1263: `include!`ed into `mod tests` below so the test paths stay
-// `checkpoint::tests::*`. mise.toml pins six of them with `--exact`, and a wrong path
-// runs 0 tests with exit 0 instead of failing, so the module path must not change.
-// Same手法 as `container_runtime_parity_tests.rs` (task-1136).
+// `include!`ed into `mod tests` in `checkpoint.rs`: inserting the file there keeps
+// every test at `checkpoint::tests::<name>`, whereas `mod tests_engine;` would nest
+// it one level deeper and silently break a filter that names the flat path.
 
     async fn require_git(engine: &ShadowGit) -> bool {
         let capability = engine.probe().await;

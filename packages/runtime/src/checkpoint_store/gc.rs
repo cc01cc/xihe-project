@@ -1,4 +1,4 @@
-//! P2.3 conservative store GC (PLAN-0653).
+//! Conservative store GC.
 //!
 //! Only unreferenced blobs older than the grace window are candidates. Referenced
 //! means: any slice manifest, `index/refs`, `index/dual/pending|done`, or an

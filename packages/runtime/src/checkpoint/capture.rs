@@ -1,11 +1,14 @@
-//! Slice capture: git-fed capture, dual-write into the store, dual-pending audit.
-//!
-//! task-1263: moved verbatim out of `checkpoint.rs` (pure split, no behaviour change).
+//! Slice capture: git-fed capture, store mirror, pending-audit records.
 
 use super::*;
 
 impl ShadowGit {
     /// Capture one explicitly selected declared root.
+    ///
+    /// `root_id` selects both the shadow repository
+    /// (`<hostRoot>/.xihe-shadow/<rootId>.git`) and the work tree
+    /// ([`Self::work_tree_for_root`]), so every declared root gets its own
+    /// slice chain and is never inferred from a first/primary root.
     ///
     /// A single short-lived temp index (`GIT_INDEX_FILE`) stages the whole
     /// workspace with the usual exclusions (`add -A`), `write-tree` produces the
@@ -13,6 +16,15 @@ impl ShadowGit {
     /// is written as `refs/xihe/slices/<epochMs>-<hash>`. A capture that detects
     /// no change writes no commit and no ref.
     ///
+    /// Declared roots nested **inside** the captured root are excluded from this
+    /// root's slice, because each of them is captured by its own shadow repo.
+    /// Without that exclusion the parent's `add -A` would flatten the child's
+    /// content, and the two chains would disagree about who owns those files.
+    ///
+    /// The git slice is authoritative here: a store failure only increments
+    /// `store_failures` and logs. Under `Opaque` the store mirror keeps the
+    /// gitlink and excludes nested contents from its entries while keeping the
+    /// metadata.
     pub async fn capture(
         &self,
         workspace_id: &str,
@@ -26,21 +38,8 @@ impl ShadowGit {
             .await
     }
 
-    /// PLAN-0639 M7 (VM11): capture **one declared root** of a workspace.
-    ///
-    /// `root_id` selects both the shadow repository
-    /// (`<hostRoot>/.xihe-shadow/<rootId>.git`) and the work tree
-    /// ([`Self::work_tree_for_root`]), so every declared root gets its own
-    /// slice chain and is never inferred from a first/primary root.
-    ///
-    /// VM13 (D39-5b①): declared roots nested **inside** the captured root are
-    /// excluded from this root's slice, because each of them is captured by its own
-    /// shadow repo. Without it the parent's `add -A` would flatten/overwrite the
-    /// child's content, and the two chains would disagree about who owns those
-    /// files.
-    /// P1 shadow write: git is authoritative, store failure only increments
-    /// `store_failures` and logs. `Opaque` dual mirrors git's gitlink by
-    /// excluding nested contents from store entries while keeping metadata.
+    /// `ls-tree -r -l -z` for one tree: blob entries and nested commit roots,
+    /// both sorted by path so callers get a deterministic order.
     async fn git_tree_snapshot(
         &self,
         env: &[(String, String)],
@@ -610,7 +609,7 @@ impl ShadowGit {
         }
     }
 
-    /// Replay pending dual-write audit records. This is a harness entry, not a
+    /// Replay pending store-mirror audit records. This is a harness entry, not a
     /// product CLI: capture never performs this synchronous comparison.
     #[cfg(test)]
     pub async fn audit_dual_pending(

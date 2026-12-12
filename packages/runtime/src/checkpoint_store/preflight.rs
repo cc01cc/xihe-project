@@ -1,6 +1,6 @@
-//! P2.0 self-mode preflight (dry-run; no mode switch).
+//! Self-mode preflight (dry-run; no mode switch).
 //!
-//! Validates the store, backfills `index/refs` from audited dual records, and
+//! Validates the store, backfills `index/refs` from audited mirror records, and
 //! reports blockers (unmapped refs/slices, symlink manifests, corrupt objects).
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
@@ -23,8 +23,8 @@ pub struct PreflightOptions {
     pub shadow_git_dirs: HashMap<String, PathBuf>,
     /// Explicit override: symlink blockers become restricted-root warnings.
     pub allow_symlink_override: bool,
-    /// P2.0 dry-run leaves this false; the switch path sets true only after
-    /// P2.2 read adapters are complete.
+    /// Read-path enforcement switch: a dry run leaves it false; self-mode
+    /// startup sets it true so a root whose read path is incomplete blocks.
     pub enforce_read_paths: bool,
 }
 
@@ -365,7 +365,7 @@ fn validate_done(
         fs::read(&manifest_path).map_err(|error| format!("manifest unreadable: {error}"))?;
     Manifest::parse_verified(&manifest_bytes, &record.store_manifest_id)
         .map_err(|error| format!("manifest invalid: {error}"))?;
-    // P3 T2.5: a store-direct self ref has no shadow object (git_tree is empty
+    // A store-direct self ref has no shadow object (git_tree is empty
     // when the backup was skipped); its store mapping is validated above and
     // the git cross-check is intentionally skipped instead of failing.
     if record.git_tree.is_empty() {
@@ -380,7 +380,7 @@ fn validate_done(
         #[cfg(windows)]
         {
             use std::os::windows::process::CommandExt;
-            // task-890: no console window for the git probe (same flag as
+            // No console window for the git probe (same flag as
             // `process_guard::hide_console_window`).
             command.creation_flags(0x0800_0000);
         }

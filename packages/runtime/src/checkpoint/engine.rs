@@ -1,6 +1,4 @@
 //! Engine construction, configuration, accessors and git capability probing.
-//!
-//! task-1263: moved verbatim out of `checkpoint.rs` (pure split, no behaviour change).
 
 use super::*;
 
@@ -54,8 +52,8 @@ impl ShadowGit {
         self.store_failures.load(Ordering::SeqCst)
     }
 
-    /// P3 T2.5: how many best-effort shadow backup attempts failed after a
-    /// successful self capture (visibility requirement: never silent).
+    /// How many best-effort shadow backup attempts failed after a successful
+    /// self capture (visibility requirement: never silent).
     pub fn shadow_backup_failures(&self) -> u64 {
         self.shadow_backup_failures.load(Ordering::SeqCst)
     }
@@ -64,8 +62,9 @@ impl ShadowGit {
         self.store.as_ref().map(Store::root)
     }
 
-    /// Configure P1 dual-write. `Git` never opens/creates a store; `Dual`/`Self_`
-    /// initialize the store now so a bad path or VERSION fails at startup.
+    /// Configure the checkpoint storage mode. `Git` never opens or creates a
+    /// store; `Dual`/`Self_` initialize the store now so a bad path or VERSION
+    /// fails at startup.
     pub fn configure_checkpoint_storage(
         &mut self,
         mode: CheckpointStorageMode,
@@ -94,10 +93,10 @@ impl ShadowGit {
 
     /// `<hostRoot>/.xihe-shadow/<rootId>.git`.
     ///
-    /// PLAN-0639 M1: the parameter is a **root id** (not a workspace id).  For the primary
-    /// root the root id equals the workspace id, so the legacy single-root shadow path
-    /// `<hostRoot>/.xihe-shadow/<workspaceId>.git` is byte-for-byte unchanged.  Additional
-    /// roots get their own shadow repo under the same directory.
+    /// The parameter is a **root id**, not a workspace id. For the primary root
+    /// the two are equal, so the shadow path is
+    /// `<hostRoot>/.xihe-shadow/<workspaceId>.git`; additional roots get their
+    /// own shadow repo under the same directory.
     pub fn shadow_git_dir(&self, root_id: &str) -> Result<PathBuf> {
         validate_workspace_id(root_id)?;
         Ok(self
@@ -107,8 +106,8 @@ impl ShadowGit {
     }
 
     /// Effective workspace work tree: the validated ExecutionSpec/materialized
-    /// path registered by the handler (PLAN-0470 decision #17), falling back to
-    /// the legacy `<hostRoot>/<workspaceId>` layout when no override is set.
+    /// path registered by the handler, falling back to `<hostRoot>/<workspaceId>`
+    /// when no override is set.
     pub fn work_tree(&self, workspace_id: &str) -> Result<PathBuf> {
         validate_workspace_id(workspace_id)?;
         let overrides = self
@@ -141,9 +140,8 @@ impl ShadowGit {
             .remove(workspace_id);
     }
 
-    /// PLAN-0639 M1: the effective work tree for one **root** of a multi-root workspace.
-    /// Falls back to the workspace-wide override, then to the legacy
-    /// `<hostRoot>/<rootId>` layout.
+    /// The effective work tree for one **root** of a multi-root workspace: the
+    /// per-root override registered for `root_id`, else `<hostRoot>/<rootId>`.
     pub fn work_tree_for_root(&self, root_id: &str) -> Result<PathBuf> {
         validate_workspace_id(root_id)?;
         let overrides = self
@@ -156,7 +154,7 @@ impl ShadowGit {
         Ok(self.host_root.join(root_id))
     }
 
-    /// PLAN-0639 M1: registers the effective work tree for one root.
+    /// Registers the effective work tree for one root.
     pub fn set_work_tree_override_for_root(&self, root_id: &str, path: PathBuf) {
         if validate_workspace_id(root_id).is_err() {
             return;
@@ -167,11 +165,11 @@ impl ShadowGit {
             .insert(root_id.to_string(), path);
     }
 
-    /// PLAN-0639 M7 (VM11/VM13): registers the ordered declared roots of one
-    /// workspace `(root_id, host_path)` and points the per-root work-tree map at
-    /// each of them. This is the single registration seam for per-root capture:
-    /// before it, `work_tree_for_root` had no production caller and every capture
-    /// silently used the workspace path.
+    /// Registers the ordered declared roots of one workspace `(root_id, host_path)`
+    /// and points the per-root work-tree map at each of them. This is the only
+    /// production seam that registers per-root work trees: without it
+    /// `work_tree_for_root` has no production caller and every capture silently
+    /// uses the workspace path.
     pub fn set_declared_roots(&self, workspace_id: &str, roots: Vec<(String, String)>) {
         if validate_workspace_id(workspace_id).is_err() {
             return;
@@ -214,8 +212,8 @@ impl ShadowGit {
             .unwrap_or_default()
     }
 
-    /// PLAN-0639 M7 (VM13): declared roots that live **strictly inside**
-    /// `work_tree`, as workspace-relative POSIX prefixes (`sub/root`).
+    /// Declared roots that live **strictly inside** `work_tree`, as
+    /// workspace-relative POSIX prefixes (`sub/root`).
     ///
     /// Lookup is across every registered workspace rather than one id: the
     /// exclusion has to be identical on the capture path (which knows the
@@ -258,10 +256,10 @@ impl ShadowGit {
         prefixes
     }
 
-    /// PLAN-0639 M8: is `root_id` routable for this workspace?
+    /// Is `root_id` routable for this workspace?
     ///
-    /// Accepts any **registered declared root**. Restore/preview call this so
-    /// a caller-supplied id cannot address an unregistered directory under the host
+    /// Accepts any **registered declared root**. Restore/preview call this so a
+    /// caller-supplied id cannot address an unregistered directory under the host
     /// root: without the check the resolver would join `<hostRoot>/<id>`
     /// unconditionally, which turns a bad `rootId` into a path probe.
     pub(crate) fn is_routable_root(&self, workspace_id: &str, root_id: &str) -> bool {
@@ -270,11 +268,9 @@ impl ShadowGit {
             .any(|(id, _)| id == root_id)
     }
 
-    /// Cached host-git probe (`git --version` ≥ 2.20). Failures are retried after a
-    /// backoff; the result is a structured value and never panics, even when git is
-    /// missing entirely.
-    /// P3 T2.5: synchronous `git --version` probe used by the sync self
-    /// startup gate to degrade shadow validation when git is absent.
+    /// Synchronous, uncached `git --version` probe used by the self-mode startup
+    /// gate to degrade shadow validation when git is absent. The async [`Self::probe`]
+    /// is the cached variant that parses the version.
     pub fn git_binary_available(&self) -> bool {
         let mut command = std::process::Command::new(&self.git_binary);
         command
@@ -285,7 +281,7 @@ impl ShadowGit {
         #[cfg(windows)]
         {
             use std::os::windows::process::CommandExt;
-            // task-890: same `CREATE_NO_WINDOW` (`0x0800_0000`) that
+            // Same `CREATE_NO_WINDOW` (`0x0800_0000`) that
             // `process_guard::hide_console_window` applies; without it the
             // probe flashes a console window and steals focus.
             command.creation_flags(0x0800_0000);

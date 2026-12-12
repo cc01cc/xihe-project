@@ -1,6 +1,4 @@
 //! Slice reads, retention GC, workspace locks and workspace cleanup.
-//!
-//! task-1263: moved verbatim out of `checkpoint.rs` (pure split, no behaviour change).
 
 use super::*;
 use crate::checkpoint_store::store::root_id_dir;
@@ -56,7 +54,7 @@ impl ShadowGit {
             })
     }
 
-    /// Retention (decision #10, slice model): delete slices oldest-first beyond
+    /// Retention (slice model): delete slices oldest-first beyond
     /// `max_slices` or older than `ttl_days`, then `reflog expire` + `gc --prune=now`.
     ///
     /// Slice age is parsed out of the ref leaf (`<epochMs>-<hash>`), so abnormal
@@ -180,7 +178,7 @@ impl ShadowGit {
         self.active_restore_locks.load(Ordering::SeqCst)
     }
 
-    /// Explicit cleanup (frozen plan B): delete every declared root's shadow
+    /// Explicit cleanup: delete every declared root's shadow
     /// repository plus its store sidecars (`slices`, `index/refs`,
     /// `index/stat`). Manifests and blobs stay for the existing store GC.
     ///

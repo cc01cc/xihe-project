@@ -1,6 +1,4 @@
 //! Shadow repository bootstrap, exclude/staging writes and nested-repo handling.
-//!
-//! task-1263: moved verbatim out of `checkpoint.rs` (pure split, no behaviour change).
 
 use super::*;
 
@@ -95,7 +93,7 @@ impl ShadowGit {
                 "core.excludesFile",
                 normalize_path_for_git(&shadow.join("exclude")),
             ),
-            // PLAN-0358: persist untracked cache in the saved index so the next
+            // Persist untracked cache in the saved index so the next
             // capture can skip a full untracked rescan when the tree is quiet.
             ("core.untrackedCache", "true".to_string()),
         ];
@@ -215,7 +213,7 @@ impl ShadowGit {
     ) -> Result<()> {
         let env = self.isolated_env(shadow, work_tree, Some(index));
         // Prefer the persisted last-index (valid stat + untracked cache) over a
-        // bare `read-tree` (zeroed stats → full re-hash on `add -A`). PLAN-0358.
+        // bare `read-tree` (zeroed stats → full re-hash on `add -A`).
         let last_index = shadow.join(LAST_INDEX_NAME);
         if last_index.is_file() {
             tokio::fs::copy(&last_index, index).await?;
@@ -226,7 +224,7 @@ impl ShadowGit {
         let dynamic = self
             .collect_oversized_untracked(shadow, work_tree, Some(index))
             .await?;
-        // PLAN-0639 M7 (VM13 / D39-5b①): a declared root nested inside this one is
+        // A declared root nested inside this one is
         // captured by its own shadow repo, so it must not enter this root's tree.
         // The exclusion is expressed through the same `core.excludesFile` that
         // `add -A` already honours, which keeps one exclusion implementation.
@@ -256,18 +254,18 @@ impl ShadowGit {
     }
 
     /// Stage the whole workspace into `index` and write its tree, applying the
-    /// nested-repository policy (PLAN-0361): `Flatten` drops each nested repo's
-    /// gitlink and stages its files as ordinary blobs (restorable per file),
-    /// `Opaque` keeps the legacy gitlinks, `Reject` fails with
+    /// nested-repository policy: `Flatten` drops each nested repo's gitlink and
+    /// stages its files as ordinary blobs (restorable per file), `Opaque` keeps
+    /// the gitlinks, `Reject` fails with
     /// [`CheckpointError::NestedRepoLimit`]. Returns the tree hash and the opaque
     /// nested-repo paths (always empty under `Flatten`).
     ///
     /// Both capture and restore planning go through this so the "current" tree
     /// they compare is built identically.
     ///
-    /// PLAN-0641 T2.1: the third element is the discovery list (every gitlink
-    /// candidate regardless of policy, depth-ascending) that feeds `nestedRepos`
-    /// — internal wire only, never persisted (contract-draft F1 / D41-24).
+    /// The third element is the discovery list (every gitlink candidate
+    /// regardless of policy, depth-ascending) that feeds `nestedRepos` —
+    /// internal wire only, never persisted.
     pub(crate) async fn stage_workspace(
         &self,
         shadow: &Path,
@@ -288,7 +286,7 @@ impl ShadowGit {
         .await?;
         let index_env = self.isolated_env(shadow, work_tree, Some(index));
         let detected = self.staged_gitlinks(&index_env).await?;
-        // PLAN-0641 T2.1: discovery is a fact of staging, independent of the
+        // Discovery is a fact of staging, independent of the
         // policy below. Depth-ascending (parents before children), then
         // lexicographic so two siblings keep a stable order.
         let mut nested_repos = detected.clone();
@@ -312,13 +310,12 @@ impl ShadowGit {
         Ok((tree, opaque, nested_repos))
     }
 
-    /// PLAN-0641 T2.3 (contract F3) + task-9: read-only discovery for the
-    /// on-demand endpoint. One **index-free** enumeration into a throwaway shadow
-    /// (no object, index, tree or ref ever reaches the real shadow store) plus a
-    /// single-level readdir for bare repos (gitlink-style discovery never lists
-    /// them; design §6.1「一次 readdir 启发式」—— never a recursive walk, D41-7),
-    /// then five-kind classification. Nothing is staged, so the read cost does not
-    /// scale with tree content and the result is always fresh.
+    /// Read-only discovery for the on-demand endpoint. One **index-free**
+    /// enumeration into a throwaway shadow (no object, index, tree or ref ever
+    /// reaches the real shadow store) plus a single-level readdir for bare repos
+    /// (gitlink-style discovery never lists them; one readdir per level, never a
+    /// recursive walk), then five-kind classification. Nothing is staged, so the
+    /// read cost does not scale with tree content and the result is always fresh.
     ///
     /// [`Self::probe_nested_paths`] applies the same `core.excludesFile` capture
     /// uses, so its results are undeclared candidates; declared roots that ARE
@@ -366,7 +363,7 @@ impl ShadowGit {
             ));
         }
 
-        // PLAN-0641 M2 T3.5 (B10 / D41-25): recurse into every declared root so a
+        // Recurse into every declared root so a
         // repository nested INSIDE an already declared one still surfaces (one more
         // index-free enumeration per root — bounded by the declared-root count).
         for (_, host_path) in self.declared_roots(workspace_id) {
@@ -407,26 +404,23 @@ impl ShadowGit {
         Ok(items)
     }
 
-    /// PLAN-0641 T2.3/M2 T3.5 + task-9: one throwaway-shadow, **index-free**
-    /// enumeration scoped to `work_tree` — embedded-repository candidates plus the
-    /// one-level bare readdir (design §6.1「一次 readdir 启发式」, D41-7: never a
-    /// recursive walk).
+    /// One throwaway-shadow, **index-free** enumeration scoped to `work_tree` —
+    /// embedded-repository candidates plus the one-level bare readdir (one
+    /// readdir per level; never a recursive walk).
     ///
-    /// Why no staging: the old probe seeded a fresh shadow with no `last-index`, so
-    /// every request ran a cold `git add -A` — measured 45 s on the 1.6 GB
-    /// acceptance tree and 110–115 s end-to-end across three roots, against a 15 s
-    /// CP timeout. `git status --porcelain -uall` reports the same
-    /// embedded-repository boundary as a `?? <dir>/` record **without hashing
-    /// blobs or writing any object or index** (measured 120–907 ms on that tree,
-    /// 0 objects, 80 KB shadow). It honours the same `core.excludesFile` (static +
-    /// declared-root prefixes) and the work-tree `.gitignore`, so discovery parity
-    /// with capture is preserved: a 19-case equivalence matrix matched 18/19, the
-    /// sole difference being a `.git` directory with no commit, where `add -A`
-    /// fails outright (rc=128) and `status` still reports it.
+    /// Why no staging: a cold `git add -A` on a fresh shadow hashes every blob —
+    /// measured 45 s on the 1.6 GB acceptance tree and 110–115 s end-to-end across
+    /// three roots, against a 15 s CP timeout. `git status --porcelain -uall`
+    /// reports the same embedded-repository boundary as a `?? <dir>/` record
+    /// **without hashing blobs or writing any object or index** (measured 120–907 ms
+    /// on that tree, 0 objects, 80 KB shadow). It honours the same `core.excludesFile`
+    /// (static + declared-root prefixes) and the work-tree `.gitignore`, so discovery
+    /// keeps parity with capture; the one known divergence is a `.git` directory with
+    /// no commit, where `add -A` fails outright (rc=128) and `status` still reports it.
     ///
     /// No cache is introduced: every request re-reads the tree, so there is no
-    /// invalidation window (a persisted staging index demonstrably keeps stale
-    /// `160000` gitlinks after a nested `.git` is removed).
+    /// invalidation window (a persisted staging index keeps stale `160000` gitlinks
+    /// after a nested `.git` is removed).
     async fn probe_nested_paths(&self, work_tree: &Path) -> Result<Vec<String>> {
         let scratch = tempfile::TempDir::new()?;
         let shadow = scratch.path().join(SHADOW_DIR_NAME).join("probe.git");
@@ -521,7 +515,7 @@ impl ShadowGit {
         Ok(detected)
     }
 
-    /// T2.3 classify-only mode (contract F1 warm path, §3.1): classify explicit
+    /// Classify-only mode for the warm path: classify explicit
     /// workspace-relative paths — the capture-time `nestedRepos` list — without
     /// staging anything. CP uses this to warm its TTL cache after a capture at
     /// the cost of one `stat` per path.
@@ -564,7 +558,7 @@ impl ShadowGit {
             .any(|prefix| lowered == *prefix || lowered.starts_with(&format!("{prefix}/")))
     }
 
-    /// PLAN-0641 M2 T3.5: workspace-relative POSIX prefix of a declared root's host
+    /// Workspace-relative POSIX prefix of a declared root's host
     /// path, or [`None`] when it IS the captured root or sits outside the tree.
     /// Windows paths are normalised before the case-insensitive comparison.
     fn workspace_relative_path(base: &Path, candidate_host: &str) -> Option<String> {
@@ -581,7 +575,7 @@ impl ShadowGit {
         Some(normalized_candidate[normalized_base.len() + 1..].to_string())
     }
 
-    /// L1 (PLAN-0361): flatten each detected nested repository into the parent
+    /// Flatten each detected nested repository into the parent
     /// index as ordinary blobs so its contents are captured and restorable per
     /// file. The repo-root gitlink is dropped and every file below is staged by
     /// path with the same exclusion semantics as the workspace (static + dynamic
@@ -602,7 +596,7 @@ impl ShadowGit {
         let env = self.isolated_env(shadow, work_tree, Some(index));
         let mut flattened = Vec::new();
         for root in nested_roots {
-            // PLAN-0639 M7 (VM13): a nested repo that is itself a declared root is
+            // A nested repo that is itself a declared root is
             // captured by its own shadow repo; flattening it here would make the
             // parent chain own the child's files (and fight the child's chain).
             if excluded_prefixes

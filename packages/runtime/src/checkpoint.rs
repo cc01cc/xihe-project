@@ -1,6 +1,6 @@
-//! Host-side shadow-git checkpoint engine (PLAN-0338 slice model).
+//! Host-side shadow-git checkpoint engine (slice model, `spec/workspace/storage-checkpoint.md`).
 //!
-//! Operating model (spec `slice-model.md`):
+//! Operating model:
 //!
 //! - the shadow repository lives at `<hostRoot>/.xihe-shadow/<workspaceId>.git`,
 //!   outside the workspace and never bind-mounted into the sandbox;
@@ -54,23 +54,24 @@ use crate::storage;
 /// Directory under `hostRoot` that holds all shadow repositories.
 pub const SHADOW_DIR_NAME: &str = ".xihe-shadow";
 
-/// Minimum usable host git version (spec §6.0).
+/// Minimum usable host git version; older binaries fail the capability probe.
 pub const MIN_GIT_VERSION: (u32, u32) = (2, 20);
 
 /// Ref namespace of checkpoint slices: `refs/xihe/slices/<epochMs>-<hash>`.
 pub const SLICE_REF_PREFIX: &str = "refs/xihe/slices/";
 
-/// Default retention: keep the newest N slices per workspace (decision #10).
+/// Default retention: keep the newest N slices per workspace.
 pub const DEFAULT_RETENTION_MAX_SLICES: usize = 50;
 
-/// Default retention: delete slices older than this (decision #10).
+/// Default retention: delete slices older than this.
 pub const DEFAULT_RETENTION_TTL_DAYS: u64 = 30;
 
-/// Default size cap for untracked files entering the snapshot (decision #14).
+/// Default size cap for untracked files entering the snapshot.
 pub const DEFAULT_MAX_UNTRACKED_FILE_BYTES: u64 = 10 * 1024 * 1024;
 
-/// P1 checkpoint storage selector (D53-05). `Git` is the default and performs
-/// no store access; `Dual` writes the store after the authoritative git slice.
+/// Checkpoint storage selector. `Git` is the default and performs no store
+/// access; `Dual` writes the store after the authoritative git slice, and `Self_`
+/// makes the store primary with git as a best-effort backup.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum CheckpointStorageMode {
     #[default]
@@ -100,7 +101,7 @@ impl CheckpointStorageMode {
     }
 }
 
-/// Capture context shared by the dual-write and consistency helpers.
+/// Capture context shared by the store-mirror and consistency helpers.
 struct DualWriteContext<'a> {
     workspace_id: &'a str,
     root_id: &'a str,
@@ -165,8 +166,8 @@ fn parse_git_tree_output(output: &[u8]) -> (Vec<GitTreeEntry>, Vec<String>) {
     (entries, nested_roots)
 }
 
-/// B3 safety class (PLAN-0641 M5 T6.1): credential material and Runtime infrastructure.
-/// Always excluded on **every** root — declaring a child root must not make credentials
+/// Safety excludes: credential material and Runtime infrastructure. Always
+/// excluded on **every** root — declaring a child root must not make credentials
 /// (or the shadow/store machinery itself) capturable.
 pub const SAFETY_EXCLUDE_PATTERNS: &[&str] = &[
     "*.pem",
@@ -204,34 +205,34 @@ impl ExcludeProfile {
 
 const BOOTSTRAP_MARKER: &str = ".xihe-bootstrapped";
 
-/// Persisted index with valid stat cache (PLAN-0358): seeded into the next
-/// scratch index so `add -A` skips re-hashing unchanged files.
+/// Persisted index with a valid stat cache, seeded into the next scratch index
+/// so `add -A` skips re-hashing unchanged files.
 const LAST_INDEX_NAME: &str = "last-index";
 const PROBE_RETRY_BACKOFF: Duration = Duration::from_secs(60);
 const PROBE_TIMEOUT: Duration = Duration::from_secs(15);
 const GIT_CALL_TIMEOUT: Duration = Duration::from_secs(120);
-/// G8 `git_diff` patch cap (256 KiB, PLAN-0686): larger patches are cut on a
-/// UTF-8 character boundary and flagged `truncated`; never silently dropped.
+/// `git_diff` patch cap (256 KiB): larger patches are cut on a UTF-8 character
+/// boundary and flagged `truncated`; never silently dropped.
 const GIT_DIFF_PATCH_CAP: usize = 256 * 1024;
-/// G8 `git_log` window (PLAN-0686): default page size and hard upper bound.
-/// `truncated: true` only means "more commits matched than `limit`", never
-/// "this is the whole repository history".
+/// `git_log` window: default page size and hard upper bound. `truncated: true`
+/// only means "more commits matched than `limit`", never "this is the whole
+/// repository history".
 pub const GIT_LOG_DEFAULT_LIMIT: usize = 20;
 const GIT_LOG_MAX_LIMIT: usize = 200;
 const MAX_RUN_ID_LEN: usize = 128;
 const MAX_DYNAMIC_EXCLUDES: usize = 4096;
 const LOCK_MAP_PRUNE_THRESHOLD: usize = 1024;
 
-/// Nested-repository capture policy (PLAN-0361; default `Flatten`).
+/// Nested-repository capture policy (default `Flatten`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum NestedRepoPolicy {
-    /// L1 file-level flatten (default, PLAN-0361): each nested repository's files
-    /// are staged as ordinary blobs in the parent slice, so their contents are
-    /// captured and restorable per file. Any `.git` entry (directory or `gitdir:`
-    /// pointer) is skipped and never enters the shadow object store.
+    /// File-level flatten (default): each nested repository's files are staged as
+    /// ordinary blobs in the parent slice, so their contents are captured and
+    /// restorable per file. Any `.git` entry (directory or `gitdir:` pointer) is
+    /// skipped and never enters the shadow object store.
     Flatten,
-    /// Legacy (PLAN-0338): record nested repositories as opaque gitlinks whose
-    /// contents are neither captured nor restorable.
+    /// Record nested repositories as opaque gitlinks whose contents are neither
+    /// captured nor restorable.
     Opaque,
     /// Opt-in hard limit: refuse the capture when any nested repository is
     /// present, with an explicit degraded reason (never silent).
@@ -297,7 +298,7 @@ impl From<CheckpointError> for RuntimeError {
 
 pub type Result<T> = std::result::Result<T, CheckpointError>;
 
-/// Structured host-git capability result (spec §6.0; never panics).
+/// Structured host-git capability result; the probe never panics.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct GitCapability {
     pub available: bool,
@@ -334,9 +335,9 @@ pub(crate) struct SliceRef {
 #[serde(rename_all = "camelCase")]
 pub struct CaptureOutcome {
     pub run_id: String,
-    /// task-2089: the explicit declared root this slice was captured from.
-    /// There is no implied primary root; the value is the caller's selected
-    /// `rootId`. `#[serde(default)]` keeps historical slice readers working.
+    /// The explicit declared root this slice was captured from. There is no
+    /// implied primary root; the value is the caller's selected `rootId`.
+    /// `#[serde(default)]` lets a reader accept payloads that omit the field.
     #[serde(default)]
     pub root_id: String,
     /// `true` when the captured tree equals the chain tail: no ref was written.
@@ -353,12 +354,12 @@ pub struct CaptureOutcome {
     /// Sub-directories recorded as opaque gitlinks (mode 160000); their contents
     /// are not captured and cannot be restored.
     pub opaque_nested_repos: Vec<String>,
-    /// PLAN-0641 T2.1 (D41-24): every nested repository this capture discovered —
-    /// the staged gitlink candidates regardless of policy (flattened, opaque, or
+    /// Every nested repository this capture discovered: the staged gitlink
+    /// candidates regardless of policy (flattened, opaque, or
     /// declared-root-excluded), depth-ascending (parents before children).
-    /// Internal wire only (contract-draft F1): CP warms its TTL cache from this
-    /// and never persists it — zero durable migration. `skip_serializing_if`
-    /// keeps pre-M1 readers and fixtures byte-identical when nothing is found.
+    /// Internal wire only — the control plane warms its TTL cache from this and
+    /// never persists it. `skip_serializing_if` keeps an empty list out of the
+    /// JSON, so fixtures with no nested repository stay byte-identical.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub nested_repos: Vec<String>,
     /// Slice ref this capture was compared against / created on top of.
@@ -373,7 +374,7 @@ struct GitPathCapture {
     ref_target_commit: Option<String>,
 }
 
-/// T3.1 migration report: one root's shadow slice refs -> store sidecars.
+/// Migration report: one root's shadow slice refs -> store sidecars.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct MigrationReport {
@@ -396,14 +397,14 @@ pub struct RetentionReport {
     pub gc_ran: bool,
 }
 
-/// Result of one explicit shadow-repository cleanup (frozen plan B).
+/// Result of one explicit shadow-repository cleanup.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CleanupOutcome {
     /// `true` when a shadow repository existed and was removed.
     pub removed: bool,
     /// Bytes deleted across shadow repositories and store sidecars. Runtime logs
-    /// this diagnostic; it is deliberately not part of the HTTP wire (G0-18).
+    /// this diagnostic; it is deliberately not part of the HTTP wire.
     #[serde(skip)]
     pub bytes_freed: u64,
 }
@@ -420,7 +421,7 @@ pub struct GitStatusEntry {
 
 /// `GET .../git-status` body: the user repository's own pending changes.
 ///
-/// This is the "待提交" side of the dual-diff separation (spec §6.4 / S4): the
+/// This is the "待提交" side of the dual-diff separation: the
 /// shadow slice change set and the user repository status are two independent
 /// projections and must never be mixed.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -432,7 +433,7 @@ pub struct WorkspaceGitStatus {
 }
 
 /// `GET .../git-diff` body: read-only unified diff of the user repository's work
-/// tree against its index (G8 `git_diff` v1, PLAN-0686).
+/// tree against its index.
 ///
 /// `patch_bytes` is the untruncated raw byte length; `patch` is capped at
 /// [`GIT_DIFF_PATCH_CAP`] on a UTF-8 character boundary with `truncated: true`.
@@ -446,8 +447,7 @@ pub struct WorkspaceGitDiff {
     pub patch_bytes: u64,
 }
 
-/// `GET .../git-log` body: newest-first commit window of the user repository
-/// (G8 `git_log` v1, PLAN-0686).
+/// `GET .../git-log` body: newest-first commit window of the user repository.
 ///
 /// `truncated: true` means more commits matched the query than `limit` returned;
 /// it says nothing about the rest of the repository history.
@@ -471,7 +471,7 @@ pub struct GitLogEntry {
     pub subject: String,
 }
 
-/// PLAN-0340 L1b git half: stable facts only (branch + short HEAD), no dirty.
+/// Stable git facts only (branch + short HEAD); no dirty list.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct WorkspaceGitFacts {
@@ -543,17 +543,16 @@ pub struct ShadowGit {
     host_root: PathBuf,
     git_binary: String,
     locks: StdMutex<HashMap<String, Arc<tokio::sync::Mutex<()>>>>,
-    /// PLAN-0470 (decision #17): per-workspace effective work-tree overrides.
-    /// Handlers refresh these from the validated `ExecutionSpec`/materialized
-    /// instance path before each operation, so direct-attach workspaces whose
-    /// `hostPath` is not `<hostRoot>/<workspaceId>` capture/restore the real
-    /// directory. Empty map falls back to the legacy `<hostRoot>/<workspaceId>`.
+    /// Per-workspace effective work-tree overrides. Handlers refresh these from
+    /// the validated `ExecutionSpec`/materialized instance path before each
+    /// operation, so a direct-attach workspace whose `hostPath` is not
+    /// `<hostRoot>/<workspaceId>` captures and restores the real directory.
+    /// An empty map falls back to `<hostRoot>/<workspaceId>`.
     work_tree_overrides: StdMutex<HashMap<String, PathBuf>>,
-    /// PLAN-0639 M7 (VM13): ordered declared roots (`(root_id, host_path)`) per
-    /// workspace, registered by the same seam that refreshes the work tree.
-    /// Capture uses them to (a) route to the requested root and (b) keep a parent
-    /// root's slice from flattening/overwriting a nested declared root, which is
-    /// captured by its own shadow repo (D39-5b①).
+    /// Ordered declared roots (`(root_id, host_path)`) per workspace, registered
+    /// by the same seam that refreshes the work tree. Capture uses them to route
+    /// to the requested root and to keep a parent root's slice from flattening a
+    /// nested declared root, which has its own shadow repo.
     declared_roots: StdMutex<HashMap<String, Vec<(String, String)>>>,
     git_tree_cache: StdMutex<HashMap<String, CachedGitTree>>,
     active_capture_locks: Arc<AtomicUsize>,
@@ -564,8 +563,8 @@ pub struct ShadowGit {
     checkpoint_storage: CheckpointStorageMode,
     store: Option<Store>,
     store_failures: Arc<AtomicU64>,
-    /// P3 T2.5: best-effort shadow backup failures after a successful store
-    /// capture. Never blocks the store result; surfaced in diagnostics.
+    /// Best-effort shadow backup failures after a successful store capture.
+    /// Never blocks the store result; surfaced in diagnostics.
     shadow_backup_failures: Arc<AtomicU64>,
     pub(crate) call_timeout: Duration,
 }
@@ -578,9 +577,9 @@ mod init;
 mod paths;
 mod store;
 
-// task-1263: the implementation now lives in the submodules above. These imports keep every
-// `crate::checkpoint::*` call site, the private helpers used by the sibling impl blocks and
-// `checkpoint::tests` reachable without touching any consumer file.
+// The submodules above hold the implementation. These re-exports keep every
+// `crate::checkpoint::*` call site, the private helpers used by the sibling impl
+// blocks, and `checkpoint::tests` reachable without touching consumer modules.
 use paths::{
     absolute_for_git, absolutize_host_root_lossy, bounded_git_diff_patch, normalize_path_for_git,
     normalize_user_git_paths, null_device, parse_git_log_entries, parse_git_version,

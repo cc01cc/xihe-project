@@ -146,8 +146,9 @@ fn run_key_is_workspace_scoped_and_unambiguous() {
     );
 }
 
-/// PLAN-0639 M7 (VM11): two roots of one workspace must not share a replay
-/// entry — that was the silent no-op shape of the pre-M7 key `(workspace, run)`.
+/// Two roots of one workspace must not share a replay
+/// entry: a workspace-only `(workspace, run)` key would silently replay one
+/// root's outcome for the other.
 #[test]
 fn capture_key_separates_roots_of_one_workspace() {
     let primary = capture_key("ws-a", "ws-a", "run-1");
@@ -174,7 +175,7 @@ async fn diagnostics_exposes_storage_and_store_failure_counter() {
     assert!(dual_diagnostics.store_root.is_some());
 }
 
-/// P3 T2.5 (D53-37): the self primary path must capture, start up and GC
+/// The self primary path must capture, start up and GC
 /// with git entirely absent; the skipped backup stays visible.
 #[tokio::test]
 async fn self_capture_startup_and_gc_work_without_git() {
@@ -227,7 +228,7 @@ async fn self_capture_startup_and_gc_work_without_git() {
     assert!(diagnostics.last_gc.is_some());
 }
 
-/// P3 T2.5: with git present the backup publishes the SAME slice ref the
+/// With git present the backup publishes the SAME slice ref the
 /// store records, so a later git-mode rollback sees a consistent list.
 #[tokio::test]
 async fn self_backup_shares_store_slice_ref_and_preflight_validates_it() {
@@ -293,12 +294,12 @@ async fn self_backup_shares_store_slice_ref_and_preflight_validates_it() {
     assert_eq!(service.engine().store_failures(), 0);
 }
 
-/// T3.5 (a, D53-38): the full chain on an isolated fixture with PATH
+/// The full chain on an isolated fixture with PATH
 /// stripped to an empty directory, so even a literal `git` spawn fails.
 /// capture → list → diff → restore (full + single path) → gc → fsck all run
 /// through the store; every skipped shadow backup is counted.
 #[tokio::test]
-#[ignore = "T3.5(a) no-git full-chain smoke; run isolated (--ignored --test-threads=1)"]
+#[ignore = "no-git full-chain smoke; run isolated (--ignored --test-threads=1)"]
 async fn t3_5_no_git_full_chain_smoke() {
     use crate::checkpoint_store::manifest::Manifest;
     use crate::checkpoint_store::refs;

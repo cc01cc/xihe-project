@@ -1,6 +1,4 @@
 //! Read-only workspace git facts plus the isolated git call layer.
-//!
-//! task-1263: moved verbatim out of `checkpoint.rs` (pure split, no behaviour change).
 
 use super::*;
 
@@ -247,7 +245,7 @@ impl ShadowGit {
         })
     }
 
-    /// Read-only unified diff of the user repository (G8 `git_diff` v1, PLAN-0686).
+    /// Read-only unified diff of the user repository.
     ///
     /// Pathspecs are workspace-relative and validated by [`normalize_user_git_path`]
     /// (absolute/UNC/drive/`..`/NUL/empty rejected), then passed after `--`. The
@@ -303,7 +301,7 @@ impl ShadowGit {
         Ok(bounded_git_diff_patch(stdout))
     }
 
-    /// Shared read-only user-repository environment (G8, PLAN-0686): nulled
+    /// Shared read-only user-repository environment: nulled
     /// global/system config first, then the user repo as `GIT_DIR` / `GIT_WORK_TREE`
     /// with optional locks and terminal prompts disabled. Never sets
     /// `GIT_INDEX_FILE` and never points `GIT_DIR` at the shadow repository.
@@ -319,8 +317,7 @@ impl ShadowGit {
         env
     }
 
-    /// Read-only newest-first commit window of the user repository (G8 `git_log`
-    /// v1, PLAN-0686).
+    /// Read-only newest-first commit window of the user repository.
     ///
     /// `limit` is validated to `1..=200` (the HTTP default is 20) and probed with
     /// `limit + 1`, so `truncated: true` means exactly "more commits matched than
@@ -449,7 +446,7 @@ impl ShadowGit {
         Some(String::from_utf8_lossy(&output).trim().to_string())
     }
 
-    /// PLAN-0340 T1.2: `branch` + short `HEAD` for L1b (no dirty list).
+    /// `branch` + short `HEAD` only; the dirty list stays out of this projection.
     pub async fn workspace_git_facts(&self, workspace_id: &str) -> Result<WorkspaceGitFacts> {
         let work_tree = self.work_tree(workspace_id)?;
         if !work_tree.is_dir() {
@@ -504,7 +501,7 @@ impl ShadowGit {
         })
     }
 
-    /// PLAN-0641 M3: shared with the restore-side nested-repo probe (`checkpoint_revert`).
+    /// Shared with the restore-side nested-repo probe (`checkpoint_revert`).
     pub(crate) fn null_config_env(&self) -> Vec<(String, String)> {
         let mut env = platform_env();
         env.push(("GIT_CONFIG_GLOBAL".to_string(), null_device().to_string()));
@@ -553,7 +550,7 @@ impl ShadowGit {
         command.kill_on_drop(true);
         #[cfg(windows)]
         {
-            // task-890: no console window for host Git (same flag as
+            // No console window for host Git (same flag as
             // `process_guard::hide_console_window`).
             command.creation_flags(0x0800_0000);
         }
@@ -579,7 +576,7 @@ impl ShadowGit {
         })
     }
 
-    /// Run git with a byte payload piped to stdin (PLAN-0361 L1: `hash-object`
+    /// Run git with a byte payload piped to stdin (`hash-object`
     /// for symlink targets and `check-ignore` for batched ignore checks). The
     /// payload is written on a separate task so a full stdout pipe cannot
     /// deadlock the writer.
@@ -609,7 +606,7 @@ impl ShadowGit {
         command.kill_on_drop(true);
         #[cfg(windows)]
         {
-            // task-890: no console window for host Git (same flag as
+            // No console window for host Git (same flag as
             // `process_guard::hide_console_window`).
             command.creation_flags(0x0800_0000);
         }

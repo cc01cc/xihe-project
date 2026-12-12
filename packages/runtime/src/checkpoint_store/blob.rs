@@ -8,7 +8,7 @@
 //! Decoding is bounded by [`MAX_BLOB_RAW_BYTES`] before any allocation, and
 //! verified callers also check the decoded length and SHA-256 against the
 //! content-addressed file name. That is the triple check required by
-//! `FORMAT.md` §3 and enforced by the T1.2 reader.
+//! `FORMAT.md` §3.
 
 use std::fs;
 use std::io::{Read, Write};
@@ -26,13 +26,13 @@ pub const CODEC_ZLIB: u8 = 1;
 
 /// Hard cap for a single decoded blob. Checkpoint files are normally far
 /// smaller; the cap prevents a forged `raw_len` from causing an unbounded
-/// allocation. Raise it together with the streaming decoder work (T2.8).
+/// allocation. Raise it only together with a streaming decoder.
 pub const MAX_BLOB_RAW_BYTES: u64 = 1024 * 1024 * 1024;
 
 /// Reject a zlib stream whose declared output is more than this multiple of
 /// its compressed payload *before* allocating memory to decode it. This is the
-/// v1 zip-bomb guard; the streaming decoder (T2.8) can relax it once output is
-/// written incrementally instead of buffered in memory.
+/// v1 zip-bomb guard; a streaming decoder can relax it once output is written
+/// incrementally instead of buffered in memory.
 pub const MAX_DECOMPRESSION_RATIO: u64 = 4096;
 
 /// Content below this size is stored raw even if it happens to compress.
@@ -286,7 +286,7 @@ pub fn decode_blob_verified(
     Ok(decoded)
 }
 
-/// T2.8: stream a verified blob into `writer` without buffering the full
+/// Stream a verified blob into `writer` without buffering the full
 /// decoded content. The decoded length and SHA-256 are checked while copying;
 /// a writer error/length/hash mismatch leaves only the caller's temporary file
 /// to clean up.
@@ -849,7 +849,7 @@ mod tests {
 
     #[test]
     fn digest_hex_encodes_finalized_digest_without_rehashing() {
-        // task-1135: `sha256_hex_bytes(hasher.finalize())` hashed the digest a
+        // `sha256_hex_bytes(hasher.finalize())` hashed the digest a
         // second time, so streaming verification compared `sha256(sha256(raw))`
         // against `sha256(raw)` and rejected every streamed large blob.
         let raw = b"double-hash regression guard";

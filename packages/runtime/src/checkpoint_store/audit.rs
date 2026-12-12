@@ -1,4 +1,4 @@
-//! Durable dual-write audit records (`index/dual/pending`, T1.10 harness).
+//! Durable store-mirror audit records (`index/dual/pending`; harness only).
 //!
 //! Capture writes only the small pair record in the hot path; a separate
 //! replay compares it with the git tree and moves it to `done/` on success.

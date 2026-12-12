@@ -1,10 +1,8 @@
 //! Free helpers: identifier and path validation, git output parsers, environment builders.
-//!
-//! task-1263: moved verbatim out of `checkpoint.rs` (pure split, no behaviour change).
 
 use super::*;
 
-/// Validate one workspace-relative git pathspec for the read-only G8 tools.
+/// Validate one workspace-relative git pathspec for the read-only git tools.
 ///
 /// The process cwd is the repository work tree, so a pathspec must stay inside
 /// it: absolute POSIX/UNC paths, drive-qualified paths, `..` segments (including
@@ -78,7 +76,7 @@ pub(super) fn bounded_git_diff_patch(stdout: Vec<u8>) -> WorkspaceGitDiff {
     }
 }
 
-/// Validate the `limit` window for `git_log` (G8, PLAN-0686).
+/// Validate the `limit` window for `git_log`.
 pub(super) fn validate_git_log_limit(limit: usize) -> Result<()> {
     if (1..=GIT_LOG_MAX_LIMIT).contains(&limit) {
         Ok(())
@@ -320,7 +318,7 @@ pub(super) fn parse_name_status_z(bytes: &[u8]) -> Result<Vec<ChangedFile>> {
 /// into a directory that is itself a repository and instead emits ONE record for
 /// it — `?? <dir>/` with a trailing slash — exactly the boundary `git add -A`
 /// would record as a mode-160000 gitlink. This is the index-free equivalent of
-/// [`parse_staged_gitlinks`] used by the nested-repo probe (task-9).
+/// [`parse_staged_gitlinks`] used by the nested-repo probe.
 ///
 /// Records whose path does not end in `/` are ordinary untracked files and are
 /// skipped, as are the status letters of non-untracked entries.
@@ -346,7 +344,7 @@ pub(super) fn parse_nested_dir_records(bytes: &[u8]) -> Vec<String> {
 ///
 /// Records look like `160000 <oid> 0\t<path>\0`; nested repository directories
 /// are recorded as opaque gitlinks whose contents are neither captured nor
-/// restorable (PLAN-0338 §1 / PLAN-0361).
+/// restorable.
 pub(super) fn parse_staged_gitlinks(bytes: &[u8]) -> Vec<String> {
     let mut paths = Vec::new();
     for field in bytes.split(|byte| *byte == 0) {
@@ -447,7 +445,7 @@ pub(super) fn normalize_path_for_git(path: &Path) -> String {
 
 /// Absolute path for a git env value. `checkpoint.rs` runs git with
 /// `cwd=Some(work_tree)` for some commands, so a relative `GIT_DIR` would be
-/// interpreted against the work tree (BL-118). Keep the invariant local to the
+/// interpreted against the work tree. Keep the invariant local to the
 /// engine so embedders/tests cannot violate it.
 pub(super) fn absolute_for_git(path: &Path) -> String {
     let absolute = if path.is_absolute() {

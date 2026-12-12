@@ -1,11 +1,10 @@
-// task-1263: `include!`ed into `mod tests` below so the test paths stay
-// `checkpoint::tests::*`. mise.toml pins six of them with `--exact`, and a wrong path
-// runs 0 tests with exit 0 instead of failing, so the module path must not change.
-// Same手法 as `container_runtime_parity_tests.rs` (task-1136).
-    /// T3.1 migration tool gate: git-only history -> store sidecars, idempotent,
-    /// then byte-verify every migrated slice against the shadow object.
+// `include!`ed into `mod tests` in `checkpoint.rs`: inserting the file there keeps
+// every test at `checkpoint::tests::<name>`, whereas `mod tests_store;` would nest
+// it one level deeper and silently break a filter that names the flat path.
+    /// Migration gate: git-only history -> store sidecars, idempotent, then
+    /// byte-verify every migrated slice against the shadow object.
     #[tokio::test]
-    #[ignore = "T3.1 migration tool: git-only history backfill, idempotent"]
+    #[ignore = "migration tool: git-only history backfill, idempotent"]
     async fn p3_migration_tool_backfills_git_only_history() {
         use std::process::Command;
 
@@ -21,7 +20,7 @@
             return;
         }
 
-        // Legacy history: captures made with NO store configured (git only).
+        // Captures made with NO store configured (git only).
         let mut legacy_refs = Vec::new();
         for round in 0..3usize {
             match round {
@@ -147,11 +146,11 @@
         }
     }
 
-    /// T3.2 migration gate: every sidecar-mapped slice of a legacy dual-mode
-    /// workspace must byte-match its shadow git object (`git show ref:path`).
-    /// Read-only over both stores; the report is the migration verifier.
+    /// Migration gate: every sidecar-mapped slice of a dual-mode workspace must
+    /// byte-match its shadow git object (`git show ref:path`). Read-only over both
+    /// stores; the report is the migration verifier.
     #[tokio::test]
-    #[ignore = "T3.2 migration verify: store vs shadow, byte-for-byte per slice"]
+    #[ignore = "migration verify: store vs shadow, byte-for-byte per slice"]
     async fn p3_migration_verify_store_matches_shadow() {
         use std::process::Command;
 
@@ -281,7 +280,7 @@
     }
 
     #[tokio::test]
-    #[ignore = "P2.0 real dual-backfill fixture; run with --ignored --nocapture"]
+    #[ignore = "real store backfill fixture; run with --ignored --nocapture"]
     async fn p2_real_dual_backfill_fixture() {
         use crate::checkpoint_store::preflight::{PreflightOptions, run_preflight};
 
@@ -315,7 +314,7 @@
         assert_eq!(audit.failed, 0, "{audit:?}");
         assert!(audit.passed >= 2);
         let store = Store::open(&store_root).expect("store");
-        // Simulate historical dual slices from before P2.1: no refs sidecars.
+        // Simulate dual-mode slices with no refs sidecars.
         let refs_dir = store.root().join("index").join("refs");
         if refs_dir.exists() {
             std::fs::remove_dir_all(&refs_dir).expect("remove refs for backfill");
@@ -383,7 +382,7 @@
     }
 
     #[test]
-    #[ignore = "P2.4 real dev-store preflight + GC dry run; env-driven"]
+    #[ignore = "real dev-store preflight + GC dry run; env-driven"]
     fn p24_real_store_checks() {
         use crate::checkpoint_store::gc::{GcOptions, gc};
         use crate::checkpoint_store::preflight::{PreflightOptions, run_preflight};
@@ -443,7 +442,7 @@
     }
 
     #[test]
-    #[ignore = "P2.4 real store orphan GC dry-run; env-driven"]
+    #[ignore = "real store orphan GC dry-run; env-driven"]
     fn p24_real_gc_orphan_dry_run() {
         use crate::checkpoint_store::blob::{blob_path, write_blob};
         use crate::checkpoint_store::gc::{GcOptions, gc};
@@ -496,7 +495,7 @@
     }
 
     #[tokio::test]
-    #[ignore = "V6: three self->git->self rounds; every store slice restores"]
+    #[ignore = "three self->git->self rounds; every store slice restores"]
     async fn v6_three_rounds_self_git_self_restore_history() {
         use crate::checkpoint_store::restore_full::{FullRestoreOptions, restore_full};
 

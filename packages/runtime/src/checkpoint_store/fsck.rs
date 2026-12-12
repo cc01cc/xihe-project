@@ -1,4 +1,4 @@
-//! Store fsck (`FORMAT.md` §4–§8, PLAN-0653 T1.8).
+//! Store fsck (`FORMAT.md` §4–§8).
 //!
 //! Read-only by default. `repair` only removes objects that are provably not
 //! referenced (orphan blobs) or rebuilds the disposable stat cache; it writes a

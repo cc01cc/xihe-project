@@ -1,4 +1,4 @@
-//! P2.2 store read adapters: list slices and diff by external git ref.
+//! Store read adapters: list slices and diff by external git ref.
 
 use std::fs;
 

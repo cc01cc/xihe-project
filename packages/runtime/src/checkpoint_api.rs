@@ -1,4 +1,4 @@
-//! PLAN-0338: slice-model Run-checkpoint host API surface.
+//! Run-checkpoint host API surface for the slice model (`spec/workspace/storage-checkpoint.md`).
 //!
 //! Wires the shadow-git engine ([`crate::checkpoint`]) into the frozen Runtime
 //! HTTP contract:
@@ -10,8 +10,8 @@
 //!   in-memory `(workspace, run) → sliceRef` map; after a restart the map is empty
 //!   and a replay of an unchanged workspace reports `noChange` against the chain
 //!   tail instead (documented limitation of the in-memory record);
-//! - retention GC (decision #10: newest 50 slices + TTL 30 days per workspace)
-//!   and the diagnostics projection (active capture/restore lock counts).
+//! - retention GC (newest 50 slices + 30-day TTL per workspace) and the
+//!   diagnostics projection (active capture/restore lock counts).
 //!
 //! The axum handlers in `main.rs` only map these outcomes to the frozen
 //! Problem+JSON shapes; no control-plane or UI concept lives here.
@@ -50,8 +50,8 @@ pub const REASON_WORKSPACE_UNKNOWN: &str = "WORKSPACE_UNKNOWN";
 /// Capture rejected because nested repositories are present and the opt-in
 /// hard limit (default off) is enabled; the detail lists the offending paths.
 pub const REASON_NESTED_REPO_LIMIT: &str = "NESTED_REPO_LIMIT";
-/// P2.4 store/self reasons. Unknown adapter reasons are carried through as
-/// `Cow::Owned`; these are only the known tokens used by this crate.
+/// Store and self-mode failure reasons. Unknown adapter reasons are carried
+/// through as `Cow::Owned`; these are only the known tokens used by this crate.
 pub const REASON_STORE_BUSY: &str = "STORE_BUSY";
 pub const REASON_STORE_CORRUPT: &str = "STORE_CORRUPT";
 pub const REASON_SELF_STORE_CORRUPT: &str = "SELF_STORE_CORRUPT";
@@ -93,20 +93,20 @@ pub struct CheckpointDiagnostics {
     pub nested_repo_policy: &'static str,
     /// `git` (default), `dual`, or explicit-only `self`.
     pub checkpoint_storage: &'static str,
-    /// Number of dual-write store attempts that failed since process start.
+    /// Number of store-mirror write attempts that failed since process start.
     pub store_failures: u64,
-    /// P3 T2.5: best-effort shadow backup failures after a successful self
+    /// Best-effort shadow backup failures after a successful self
     /// capture (store stayed authoritative; never silent).
     pub shadow_backup_failures: u64,
     /// Configured store root; absent for `git` mode.
     pub store_root: Option<String>,
-    /// P2.4: last store fsck summary (non-mutating check).
+    /// Last store fsck summary (non-mutating check).
     pub fsck: FsckDiagnostics,
-    /// P2.4: incomplete restore marker/trash summary.
+    /// Incomplete restore marker/trash summary.
     pub incomplete_restore: IncompleteRestoreDiagnostics,
-    /// P2.4: slices without an `index/refs` mapping.
+    /// Slices without an `index/refs` mapping.
     pub unmapped_slices: usize,
-    /// P2.4: last GC attempt (retention or store GC).
+    /// Last GC attempt (retention or store GC).
     pub last_gc: Option<LastGcDiagnostics>,
 }
 
@@ -228,7 +228,7 @@ impl CheckpointService {
         self
     }
 
-    /// Test/embedding hook: override the retention policy (decision #10 defaults).
+    /// Test/embedding hook: override the retention policy defaults.
     pub fn with_retention(mut self, max_slices: usize, ttl_days: u64) -> Self {
         self.max_slices = max_slices;
         self.ttl_days = ttl_days;
@@ -241,15 +241,15 @@ impl CheckpointService {
         self
     }
 
-    /// Test/embedding hook: opt into the nested-repository hard limit
-    /// (default `Opaque`; `Reject` refuses captures with nested repositories).
+    /// Test/embedding hook: choose the nested-repository policy (`Reject`
+    /// refuses a capture that finds a nested repository).
     pub fn with_nested_repo_policy(mut self, policy: NestedRepoPolicy) -> Self {
         self.engine = self.engine.with_nested_repo_policy(policy);
         self
     }
 
-    /// Configure P1 dual-write. `Store::init` runs now so a bad path/VERSION
-    /// fails startup rather than surfacing only on the first capture.
+    /// Configure the checkpoint storage mode. `Store::init` runs now so a bad
+    /// path/VERSION fails startup rather than surfacing only on the first capture.
     pub fn with_checkpoint_storage(
         mut self,
         mode: CheckpointStorageMode,
@@ -263,7 +263,7 @@ impl CheckpointService {
         &self.engine
     }
 
-    /// P2.4 fail-closed startup validation for `self`: open the store, discover
+    /// Fail-closed startup validation for `self`: open the store, discover
     /// roots, verify every root's shadow exists, run preflight (including refs
     /// backfill + fsck + read-path readiness), and reject if anything is incomplete.
     /// This is deliberately synchronous and runs before the HTTP server starts.
@@ -289,7 +289,7 @@ impl CheckpointService {
                 }
             }
         }
-        // P3 T2.5 (D53-37): git is the best-effort backup, not a gate. When the
+        // Git is the best-effort backup, not a gate. When the
         // binary is absent the shadow cross-check degrades with a visible WARN
         // instead of blocking self startup; store validation still runs.
         let git_available = self.engine.git_binary_available();
@@ -355,13 +355,13 @@ impl CheckpointService {
         Ok(())
     }
 
-    /// PLAN-0470 (decision #17): refresh the effective work tree from the
+    /// Refresh the effective work tree from the
     /// validated ExecutionSpec/materialized instance path before an operation.
     pub fn set_work_tree(&self, workspace_id: &str, path: PathBuf) {
         self.engine.set_work_tree_override(workspace_id, path);
     }
 
-    /// PLAN-0639 M7 (VM11/VM13): register the ordered declared roots of one
+    /// Register the ordered declared roots of one
     /// workspace `(root_id, host_path)`. This is what turns per-root capture from
     /// a naming convention into a routed operation: the engine learns both the
     /// shadow-repo key and the work tree of every root.
@@ -401,7 +401,7 @@ impl CheckpointService {
             .await
     }
 
-    /// PLAN-0639 M7 (VM11): capture **one declared root** into its own slice chain.
+    /// Capture **one declared root** into its own slice chain.
     ///
     /// The replay cache is keyed by `(workspace, root, run)` so two roots of the
     /// same workspace can be captured for the same run without one replaying the
@@ -424,8 +424,8 @@ impl CheckpointService {
         validate_run_id(run_id).map_err(|error| CaptureFailure::Validation {
             detail: error.to_string(),
         })?;
-        // P3 T2.5: the self primary path (Flatten default) must not gate on git
-        // capability; git/dual and the legacy self policies keep the probe.
+        // The self primary path (Flatten default) must not gate on git
+        // capability; every other combination keeps the probe.
         let needs_git_gate = self.engine.checkpoint_storage() != CheckpointStorageMode::Self_
             || self.engine.nested_repo_policy() != NestedRepoPolicy::Flatten;
         if needs_git_gate {
@@ -502,10 +502,10 @@ impl CheckpointService {
         Ok(outcome)
     }
 
-    /// PLAN-0641 T2.3 (contract F3): on-demand nested-repo discovery — delegates
-    /// to the engine's read-only probe (throwaway staging + bare readdir +
-    /// five-kind classification). The TTL cache lives CP-side; this facade stays
-    /// stateless so a cold probe is always fresh.
+    /// On-demand nested-repo discovery: delegates to the engine's read-only probe
+    /// (throwaway shadow + `git status` + bare readdir + five-kind classification).
+    /// The TTL cache lives CP-side; this facade stays stateless so a cold probe is
+    /// always fresh.
     pub async fn detect_nested_repos(
         &self,
         workspace_id: &str,
@@ -513,7 +513,7 @@ impl CheckpointService {
         self.engine.detect_nested_repos(workspace_id).await
     }
 
-    /// T2.3 classify-only mode (contract F1 warm path): explicit paths, no staging.
+    /// Classify-only mode for the warm path: explicit paths, no staging.
     pub fn classify_nested_repos(
         &self,
         workspace_id: &str,
@@ -522,7 +522,7 @@ impl CheckpointService {
         self.engine.classify_nested_repos(workspace_id, paths)
     }
 
-    /// Retention sweep (decision #10, slice model). Counts slices; abnormal
+    /// Retention sweep (slice model). Counts slices; abnormal
     /// slices participate exactly like normal ones.
     pub async fn gc(&self, workspace_id: &str) -> Result<GcOutcome, GcFailure> {
         validate_workspace_id(workspace_id).map_err(|error| GcFailure::Validation {
@@ -533,9 +533,9 @@ impl CheckpointService {
                 detail: "checkpoint GC is disabled by XIHE_CHECKPOINT_GC=off".into(),
             });
         }
-        // P3 T2.5: self mode sweeps the store (blob + stale stat-cache) and never
-        // spawns git. Store slices are never deleted by GC (P2.3 policy), so the
-        // counts keep their slice meaning; blob sweep numbers live in `lastGc`.
+        // Self mode sweeps the store (blob + stale stat-cache) and never spawns
+        // git. Store GC never deletes slices, so the counts keep their slice
+        // meaning; blob sweep numbers live in `lastGc`.
         if self.engine.checkpoint_storage() == CheckpointStorageMode::Self_ {
             return self.store_gc_sweep(workspace_id);
         }
@@ -564,11 +564,11 @@ impl CheckpointService {
             },
         })
     }
-    /// Explicit cleanup (frozen plan B, Runtime side): remove every declared
+    /// Explicit cleanup: remove every declared
     /// root's shadow repository and store sidecars for one workspace. A capture
     /// or restore in progress rejects the cleanup (409 busy, no queueing).
     /// CP-side projection invalidation, the user confirmation flow and the UI
-    /// entry are PLAN-0339.
+    /// entry live outside Runtime.
     pub async fn cleanup(
         &self,
         workspace_id: &str,
@@ -685,7 +685,7 @@ impl CheckpointService {
         }
     }
 
-    /// P3 T2.5: explicit self-mode GC = store blob/cache sweep, no git spawn.
+    /// Explicit self-mode GC: store blob/cache sweep, no git spawn.
     fn store_gc_sweep(&self, workspace_id: &str) -> Result<GcOutcome, GcFailure> {
         use crate::checkpoint_store::gc::{GcError, GcOptions, gc as store_gc};
 
@@ -777,7 +777,7 @@ impl CheckpointService {
     }
 }
 
-/// PLAN-0639 M7 (VM11): replay-cache key for one `(workspace, root, run)` capture.
+/// Replay-cache key for one `(workspace, root, run)` capture.
 /// Root ids are workspace-id shaped (no `/`), so the composite stays unambiguous.
 fn capture_key(workspace_id: &str, root_id: &str, run_id: &str) -> String {
     format!("{workspace_id}/{root_id}/{run_id}")

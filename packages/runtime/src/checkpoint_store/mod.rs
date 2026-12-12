@@ -1,8 +1,7 @@
-//! Checkpoint store v1 (PLAN-0653).
+//! Checkpoint store v1.
 //!
 //! The frozen on-disk contract lives in [`FORMAT.md`](FORMAT.md); implementation
-//! modules must follow it. This module is introduced incrementally: M1 starts
-//! with the blob codec/atomic write path and the manifest codec.
+//! modules must follow it.
 
 pub mod audit;
 pub mod blob;
@@ -30,7 +29,7 @@ pub fn sha256_hex_bytes(data: impl AsRef<[u8]>) -> String {
 ///
 /// `finalize()` already produced the digest, so its bytes must be hex-encoded,
 /// not hashed again. Passing them to [`sha256_hex_bytes`] hashes the digest a
-/// second time and silently yields `sha256(sha256(content))` (task-1135).
+/// second time and silently yields `sha256(sha256(content))`.
 pub fn sha256_hex_digest(digest: impl AsRef<[u8]>) -> String {
     digest
         .as_ref()

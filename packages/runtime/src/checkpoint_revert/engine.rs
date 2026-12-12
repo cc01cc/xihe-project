@@ -1,9 +1,7 @@
-// task-1331: moved verbatim out of checkpoint_revert.rs (pure split, no behaviour change).
-
 use super::*;
 
 impl ShadowGit {
-    /// PLAN-0641 M3 (T4.1): undeclared nested repositories touched by a restore
+    /// Undeclared nested repositories touched by a restore
     /// plan. For every affected path the nearest ancestor directory that carries
     /// a `.git` marker is collected (declared roots are skipped — they are not
     /// part of this root's slice); each repository then costs exactly two git
@@ -160,11 +158,11 @@ impl ShadowGit {
         })
     }
 
-    /// PLAN-0639 M8: execute the restore of one slice of a **declared root**.
+    /// Execute the restore of one slice of a **declared root**.
     ///
     /// The shadow repo and the work tree are both resolved from `root_id`, so a
     /// revert of root B never touches root A — the capture-side per-root routing
-    /// (M7) is only honest if restore uses the same key.
+    /// is only honest if restore uses the same key.
     pub async fn restore_execute_for_root(
         &self,
         workspace_id: &str,
@@ -184,9 +182,9 @@ impl ShadowGit {
             .ok_or(RestoreError::RestoreLocked)?;
         let planned = self.plan_restore(&context, &target).await?;
         ensure_type_changes_acknowledged(&planned, acknowledge_type_changes)?;
-        // PLAN-0641 M3 (T4.2): the undeclared-nested-repo gate. Dirty repos block
+        // The undeclared-nested-repo gate. Dirty repos block
         // unless forced; clean-but-drifted repos must all be acknowledged so a
-        // partial confirmation can never slip through (lead ruling (a)).
+        // partial confirmation can never slip through.
         let affected_paths: Vec<String> = planned.iter().map(|entry| entry.path.clone()).collect();
         let probe = self
             .probe_nested_repos(
@@ -249,7 +247,7 @@ impl ShadowGit {
             results.push(outcome);
         }
         // Batch restores: one `git checkout` per chunk instead of per path
-        // (Windows process-spawn dominated; PLAN-0358 T1.2). Chunk keeps argv
+        // (Windows process-spawn dominated). Chunk keeps argv
         // under the Windows command-line limit; a failed chunk falls back to
         // per-path restore so partial success stays attributable.
         for chunk in restore_paths.chunks(RESTORE_CHECKOUT_CHUNK) {
@@ -339,7 +337,7 @@ impl ShadowGit {
         })
     }
 
-    /// PLAN-0639 M8: read one file out of a slice of a **declared root**.
+    /// Read one file out of a slice of a **declared root**.
     pub async fn slice_blob_for_root(
         &self,
         workspace_id: &str,
@@ -509,7 +507,7 @@ impl ShadowGit {
             .await
             .map_err(restore_git_failure)?;
         let index_env = self.isolated_env(&context.shadow, &context.work_tree, Some(&index));
-        // Keep stat cache warm for the next capture/preview (PLAN-0358).
+        // Keep stat cache warm for the next capture/preview.
         if let Err(error) = self.save_last_index(&context.shadow, &index).await {
             warn!(
                 error = %error,
@@ -595,7 +593,7 @@ impl ShadowGit {
         Ok(())
     }
 
-    /// Batched restore: one `git checkout` for many literal paths (PLAN-0358).
+    /// Batched restore: one `git checkout` for many literal paths.
     async fn restore_paths_batch(
         &self,
         context: &RestoreContext,

@@ -1,6 +1,6 @@
-//! Workspace walker for checkpoint capture (`FORMAT.md` §2/§4, PLAN-0653 T1.6).
+//! Workspace walker for checkpoint capture (`FORMAT.md` §2/§4).
 //!
-//! The walker is intentionally separate from the legacy shadow-git capture:
+//! The walker is intentionally separate from the shadow-git capture:
 //! capture consumes `WalkEntry` values and later hashes them into store blobs.
 //! It reproduces the frozen exclusion semantics (`STATIC_EXCLUDE_PATTERNS` plus
 //! in-tree `.gitignore`, including negation), never descends into `.git` or a
@@ -191,7 +191,7 @@ fn symlink_entry(path: &Path, root: &Path) -> Result<WalkEntry, WalkIssue> {
 
 fn static_exclude_matcher(root: &Path) -> Result<Gitignore, WalkError> {
     let mut builder = GitignoreBuilder::new(root);
-    // task-2089: the store walk and git-path capture share the same safety-only
+    // The store walk and git-path capture share the same safety-only
     // table; build-output noise comes from each root's own `.gitignore`.
     for pattern in crate::checkpoint::ExcludeProfile::AllRoots.patterns() {
         builder
@@ -252,7 +252,7 @@ where
         .ignore(false)
         .require_git(false);
     builder.filter_entry(move |entry| {
-        // T1.6 test hook: lets the mid-walk-deletion test remove a sibling
+        // Test hook: lets the mid-walk-deletion test remove a sibling
         // after the first entry is observed. Production passes a no-op.
         hook_for_filter(entry.path());
         if entry.depth() == 0 {

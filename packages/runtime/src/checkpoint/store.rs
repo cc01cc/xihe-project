@@ -1,6 +1,4 @@
 //! Per-root capture paths and the shadow-to-store migration tool.
-//!
-//! task-1263: moved verbatim out of `checkpoint.rs` (pure split, no behaviour change).
 
 use super::*;
 
@@ -17,7 +15,7 @@ impl ShadowGit {
         let capture_started = Instant::now();
         validate_run_id(run_id)?;
         validate_workspace_id(root_id)?;
-        // task-2089: only explicitly declared roots are routable. Without this,
+        // Only explicitly declared roots are routable. Without this,
         // a caller-supplied id would be joined under the host root and could
         // capture an unrelated directory.
         if !self.is_routable_root(workspace_id, root_id) {
@@ -34,10 +32,10 @@ impl ShadowGit {
                 &work_tree,
             )));
         }
-        // P3 T2.5 (D53-37): in self mode the store is the primary write path;
+        // In self mode the store is the primary write path;
         // the shadow becomes a best-effort backup captured after the store
-        // succeeds. `Reject` keeps the legacy git path (the hard-limit check
-        // lives in stage_workspace), and git/dual modes are unchanged.
+        // succeeds. `Reject` keeps the git path (the hard-limit check lives in
+        // stage_workspace), and git/dual modes are unchanged.
         if self.checkpoint_storage == CheckpointStorageMode::Self_
             && self.nested_repo_policy == NestedRepoPolicy::Flatten
         {
@@ -59,7 +57,7 @@ impl ShadowGit {
         .map(|git| git.outcome)
     }
 
-    /// The legacy git-path capture (git/dual modes and self-mode backup).
+    /// The git-path capture used by git/dual modes and the self-mode backup.
     /// `forced_slice_ref` pins the ref name so a self backup shares the store
     /// slice ref; in that mode the store is never touched again.
     #[allow(clippy::too_many_arguments)]
@@ -82,7 +80,7 @@ impl ShadowGit {
                 &work_tree,
             )));
         }
-        // task-2089: every declared root uses the same safety-only exclusion
+        // Every declared root uses the same safety-only exclusion
         // table; each root's own `.gitignore` owns build-output noise.
         let exclude_profile = ExcludeProfile::AllRoots;
         self.ensure_initialized(&shadow, &work_tree, exclude_profile)
@@ -168,7 +166,7 @@ impl ShadowGit {
                     state: state.to_string(),
                     changed_files: Vec::new(),
                     opaque_nested_repos: Vec::new(),
-                    // PLAN-0641 T2.1: discovery still reports what staging found —
+                    // Discovery still reports what staging found —
                     // a no-change run must warm the same cache as a changed one.
                     nested_repos,
                     predecessor,
@@ -231,7 +229,7 @@ impl ShadowGit {
                 state: state.to_string(),
                 changed_files,
                 opaque_nested_repos,
-                // PLAN-0641 T2.1: per-capture discovery list (internal wire, F1).
+                // Per-capture discovery list (internal wire only).
                 nested_repos,
                 predecessor,
             },
@@ -240,7 +238,7 @@ impl ShadowGit {
         })
     }
 
-    /// P3 T2.5: self-mode store-first capture. The store write is
+    /// Self-mode store-first capture. The store write is
     /// authoritative; the shadow backup runs afterwards and its failure is
     /// visible (WARN + `shadowBackupFailures`) but never blocks the result.
     #[allow(clippy::needless_update)]
@@ -369,8 +367,8 @@ impl ShadowGit {
                 state: state.to_owned(),
                 changed_files: Vec::new(),
                 opaque_nested_repos: Vec::new(),
-                // PLAN-0641 T2.1: the self-store path has no gitlink staging in v1,
-                // so discovery reports empty (F1 stays the git-path fact source).
+                // The self-store path has no gitlink staging in v1,
+                // so discovery reports empty (the git path stays the fact source).
                 nested_repos: Vec::new(),
                 predecessor,
             });
@@ -508,7 +506,8 @@ impl ShadowGit {
             state: state.to_owned(),
             changed_files,
             opaque_nested_repos: Vec::new(),
-            // PLAN-0641 T2.1: self-store path has no gitlink staging in v1 (F1 = git path).
+            // The self-store path has no gitlink staging in v1, so discovery is
+            // empty here; the git path stays the fact source.
             nested_repos: Vec::new(),
             predecessor,
         })
@@ -522,7 +521,7 @@ impl ShadowGit {
         CheckpointError::StoreCaptureFailed { detail }
     }
 
-    /// T3.1 migration tool: backfill legacy shadow slice refs into the store.
+    /// Backfill git-only shadow slice refs into the store.
     ///
     /// Idempotent and interruptible: refs with a sidecar mapping are skipped,
     /// the first per-ref failure stops the run (the chain stays contiguous) and

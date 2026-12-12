@@ -1,4 +1,4 @@
-//! Store-backed capture path (`FORMAT.md` §5/§6, PLAN-0653 T1.7).
+//! Store-backed capture path (`FORMAT.md` §5/§6).
 //!
 //! One capture = one root = one slice. The walker supplies paths/metadata,
 //! blobs are content-addressed and deduplicated, the manifest is canonical
@@ -221,8 +221,8 @@ fn cache_matches(cached: &StatCacheEntry, size: u64, mtime: u64, file_id: Option
     }
     match (cached.file_id.as_deref(), file_id) {
         (Some(cached_id), Some(current_id)) => cached_id == current_id,
-        // Old v1 caches did not carry an identity; fall back to size+mtime and
-        // record the known risk in FORMAT §6.
+        // A cache entry with no identity falls back to size+mtime; the known
+        // risk is recorded in FORMAT §6.
         (None, None) => true,
         _ => false,
     }
@@ -400,7 +400,7 @@ fn fast_no_change(
 }
 
 fn exclusion_patterns(root: &Path) -> (Vec<String>, Vec<String>) {
-    // task-2089: every root uses the shared safety-only exclusion table and
+    // Every root uses the shared safety-only exclusion table and
     // contributes its own `.gitignore`; there is no primary-root noise profile.
     let mut patterns: Vec<String> = crate::checkpoint::ExcludeProfile::AllRoots
         .patterns()
@@ -538,7 +538,7 @@ fn discover_nested_roots(
 }
 
 /// Capture behavior for store callers. `exclude_opaque_nested` is used by the
-/// P1 dual-write path: git `Opaque` records only a gitlink, so the store must
+/// store-mirror path: git `Opaque` records only a gitlink, so the store must
 /// not add nested contents to entries; nested roots remain in slice metadata.
 #[derive(Debug, Clone, Default)]
 pub struct CaptureOptions {

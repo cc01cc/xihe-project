@@ -1,8 +1,9 @@
-//! Minimal store-level restore for T1.11 consistency runs.
+//! Minimal store-level restore for consistency tests.
 //!
-//! This is intentionally not the product restore path (T2.1 owns full restore,
-//! deletion, chunking and crash markers). It restores one slice into a target
-//! directory so T1.11 can verify every byte independently of the manifest.
+//! Intentionally not the product restore path: [`super::restore_full`] owns full
+//! restore, deletion, chunking and crash markers. This helper restores one slice
+//! into a target directory so a test can verify every byte independently of the
+//! manifest.
 
 #[cfg(test)]
 use std::fs;
@@ -379,10 +380,10 @@ mod tests {
         );
     }
 
-    /// Child process for the T1.11 kill test; does nothing unless the parent
+    /// Child process for the mid-capture kill test; does nothing unless the parent
     /// sets `XIHE_T111_CHILD=1`.
     #[test]
-    #[ignore = "child helper for the manual T1.11 kill test"]
+    #[ignore = "child helper for the manual mid-capture kill test"]
     fn kill_capture_child() {
         if std::env::var("XIHE_T111_CHILD").as_deref() != Ok("1") {
             return;
@@ -394,7 +395,7 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "manual T1.11 mid-capture kill test; --ignored --nocapture"]
+    #[ignore = "manual mid-capture kill test; --ignored --nocapture"]
     fn kill_mid_capture_leaves_no_visible_slice_and_fsck_heals() {
         use std::process::{Command, Stdio};
         use std::time::Duration;
