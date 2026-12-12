@@ -58,7 +58,7 @@ sidebar_order: 0
 - [DEV-037: 授权模型（交集授权）](DEV-037-authorization-model.md)
 - [DEV-038: 授权词汇类型学](DEV-038-authorization-vocabulary.md)
 - [DEV-039: 主体级编排（run 不是图节点）](DEV-039-principal-orchestration.md)
-- [DEV-040: Agent 身份（主体模型、凭据链、缺口清单）](DEV-040-agent-identity.md)
+- [DEV-040: Agent 身份（主体模型、凭据链、生命周期）](DEV-040-agent-identity.md)
 
 ### 英文册（缺口与约定）
 
