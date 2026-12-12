@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://xihe.local/schema/instance.schema.json",
   "title": "XH instance manifest",
-  "description": "D-2001 deployment topology only. Manager state, runtime state and secrets live elsewhere.",
+  "description": "Deployment topology only. Manager state, runtime state and secrets live elsewhere.",
   "type": "object",
   "additionalProperties": false,
   "required": [

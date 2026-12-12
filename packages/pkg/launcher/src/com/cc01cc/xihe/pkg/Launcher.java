@@ -3942,7 +3942,7 @@ public final class Launcher {
                     "安装包不完整（payload/pgsql.txz 缺失），重新安装");
         }
         log("first-run: extracting " + archive.getFileName() + " (" + Files.size(archive) / (1024 * 1024)
-                + " MiB -> ~75 MiB share-trimmed, PLAN-0632③)");
+                + " MiB -> ~75 MiB share-trimmed)");
         Files.createDirectories(pgsqlDir);
         int code = runProcess(List.of("tar.exe", "-xJf", archive.toString(), "-C", pgsqlDir.toString()),
                 pgsqlDir, "tar").exitCode;
@@ -4072,7 +4072,7 @@ public final class Launcher {
                     + "); role/database/extension will be re-verified over JDBC");
             return;
         }
-        log("first-run: initdb " + pgData + " (measured 1.71 s, PLAN-0632 T1)");
+        log("first-run: initdb " + pgData);
         Path passwordFile = dataRoot.resolve("secrets").resolve("pg-password.initdb");
         Files.writeString(passwordFile, requireSecret(secrets, "pg.bootstrap.password"),
                 StandardCharsets.UTF_8);
