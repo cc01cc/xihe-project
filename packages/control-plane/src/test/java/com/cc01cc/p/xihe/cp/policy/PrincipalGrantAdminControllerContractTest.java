@@ -19,49 +19,28 @@ import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.web.client.DefaultResponseErrorHandler;
 import com.cc01cc.p.xihe.cp.support.TestRestClient;
-
 import java.io.IOException;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
-
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * The {@code /api/v1/principal-grants/*} surface answers {@code 410 PRINCIPAL_GRANTS_RETIRED}
- * at the service layer.
- *
- * <p>Why retirement instead of a source rename: {@code ck_grants_source} admits only the five
- * direct-grant-free values, so the {@code source='direct'} write can never succeed; a still-live
- * writer would answer 500 on the next PATCH. The surface is replaced by access-role bindings; the
- * controller routes and the UI page are gone with it.</p>
- */
- */
 class PrincipalGrantAdminControllerContractTest extends AbstractReusableIntegrationTest {
-
-    /** The shared TestRestClient uses HttpURLConnection: no PATCH and it drops non-2xx bodies. */
     private TestRestClient patchClient;
-
     @Autowired
     private UserRepository userRepository;
-
     @Autowired
     private AuthorizationGrantRepository grantRepository;
-
     @Autowired
     private JdbcTemplate jdbcTemplate;
-
     @Autowired
     private AuthzContext authzContext;
-
     private UUID adminId;
     private String adminUsername;
     private String adminToken;
     private String targetUsername;
     private String targetToken;
-
     @BeforeEach
     void usePatchCapableClient() {
         patchClient = new TestRestClient(new JdkClientHttpRequestFactory());
@@ -72,7 +51,6 @@ class PrincipalGrantAdminControllerContractTest extends AbstractReusableIntegrat
             }
         });
     }
-
     private void fixture() {
         User admin = userRepository.saveAndFlush(new User("pg-admin-" + UUID.randomUUID() + "@test.com", "hash",
                 "Grant admin", "pgadmin" + shortId()));
@@ -85,57 +63,40 @@ class PrincipalGrantAdminControllerContractTest extends AbstractReusableIntegrat
         adminToken = TestDataFactory.createGlobalToken(adminId.toString(), admin.getEmail(), "ADMIN", 0);
         targetToken = TestDataFactory.createGlobalToken(target.getId().toString(), target.getEmail(), "USER", 0);
     }
-
-    /**
-     * An instance administrator is a binding holder (no {@code users.role}
-     * column never authorizes). Capability atoms are never materialized, so no grant row is needed
-     * by {@code cap:instance:admin}, yet the cache is dropped because
-     * the row is written behind {@code AuthzContext}'s back.
-     */
     private void grantInstanceAdmin(UUID userId) {
         jdbcTemplate.update("INSERT INTO grant_preset_bindings (id, role_id, subject_type, subject_id, scope_type,"
                 + " granted_at) SELECT gen_random_uuid(), r.id, 'user', CAST(? AS UUID), 'instance',"
                 + " NOW() FROM grant_presets r WHERE r.name = 'ADMIN'", userId);
         authzContext.invalidateAll();
     }
-
     private static String shortId() {
         return UUID.randomUUID().toString().replace("-", "").substring(0, 8);
     }
-
     @Test
     void readIsRetiredWith410() {
         fixture();
-
         ResponseEntity<Map> response = get(adminToken, targetUsername);
-
         assertEquals(HttpStatus.GONE, response.getStatusCode(), String.valueOf(response.getBody()));
         assertEquals(PrincipalGrantAdminService.RETIRED_CODE, response.getBody().get("code"));
         assertTrue(String.valueOf(response.getBody().get("detail"))
                 .contains("access-role bindings"), String.valueOf(response.getBody()));
     }
-
     @Test
     void readDoesNotLeakUnknownAccountsAfterRetirement() {
         fixture();
-
         ResponseEntity<Map> response = get(adminToken, "missing-" + shortId());
-
         assertEquals(HttpStatus.GONE, response.getStatusCode(),
                 "retirement wins over USER_NOT_FOUND: the surface no longer resolves targets");
         assertEquals(PrincipalGrantAdminService.RETIRED_CODE, response.getBody().get("code"));
     }
-
     @Test
     void patchIsRetiredWith410AndWritesNothing() {
         fixture();
         int grantsBefore = grantRepository.findAll().size();
         int auditBefore = jdbcTemplate.queryForObject(
                 "SELECT count(*) FROM audit_logs WHERE resource_type = 'principal_grant'", Integer.class);
-
         ResponseEntity<Map> response = patch(adminToken, targetUsername,
                 Map.of("add", List.of(Map.of("actionClass", "CREATE_ACCOUNT"))));
-
         assertEquals(HttpStatus.GONE, response.getStatusCode(), String.valueOf(response.getBody()));
         assertEquals(PrincipalGrantAdminService.RETIRED_CODE, response.getBody().get("code"));
         assertEquals(grantsBefore, grantRepository.findAll().size(),
@@ -144,44 +105,34 @@ class PrincipalGrantAdminControllerContractTest extends AbstractReusableIntegrat
                 "SELECT count(*) FROM audit_logs WHERE resource_type = 'principal_grant'", Integer.class),
                 "the retired surface must not write an audit row");
     }
-
     @Test
     void emptyPatchBodyIsAlsoRetiredRatherThanA400() {
         fixture();
-
         ResponseEntity<Map> response = patch(adminToken, targetUsername, Map.of());
-
         assertEquals(HttpStatus.GONE, response.getStatusCode(),
                 "retirement is checked before request validation");
         assertEquals(PrincipalGrantAdminService.RETIRED_CODE, response.getBody().get("code"));
     }
-
     @Test
     void nonAdminStillGets403BeforeRetirement() {
         fixture();
-
         ResponseEntity<Map> read = get(targetToken, adminUsername);
-
         assertEquals(HttpStatus.FORBIDDEN, read.getStatusCode());
         assertEquals("FORBIDDEN", read.getBody().get("code"));
     }
-
     private ResponseEntity<Map> get(String token, String username) {
         return patchClient.exchange(url(path(username)), HttpMethod.GET,
                 new HttpEntity<>(auth(token)), Map.class);
     }
-
     private ResponseEntity<Map> patch(String token, String username, Object body) {
         HttpHeaders headers = auth(token);
         headers.setContentType(MediaType.APPLICATION_JSON);
         return patchClient.exchange(url(path(username)), HttpMethod.PATCH,
                 new HttpEntity<>(body, headers), Map.class);
     }
-
     private static String path(String username) {
         return "/api/v1/principal-grants/" + username;
     }
-
     private static HttpHeaders auth(String token) {
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(token);

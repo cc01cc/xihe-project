@@ -3,18 +3,10 @@ package com.cc01cc.p.xihe.cp.principal.service;
 import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.principal.entity.AgentMemory;
 import org.springframework.http.HttpStatus;
-
 import java.util.UUID;
 
-/**
- * The stateless validation rules of a memory write. The owner tuple must be exactly one
- * of the three owner shapes; the authorization workspace is required; the channel vocabulary is the
- * explicit/passive pair; the content bound is the declared content limit.
- */
 final class MemoryWriteRules {
-
     private MemoryWriteRules() {}
-
     static AgentMemoryService.MemoryOwner requireOwner(AgentMemoryService.MemoryOwner owner) {
         if (owner == null) {
             throw invalid("memory owner is required");
@@ -39,13 +31,11 @@ final class MemoryWriteRules {
         }
         return owner;
     }
-
     static void requireAuthzContext(AgentMemoryService.MemoryOwner owner, UUID authzWorkspaceId) {
         if (owner == null || authzWorkspaceId == null) {
             throw invalid("memory writes require an owner and an authorization workspace");
         }
     }
-
     static String requireExplicitOrigin(String origin) {
         if (origin == null || !AgentMemory.V1_WRITE_ORIGINS.contains(origin)) {
             throw invalid("memory origin must be one of " + AgentMemory.V1_WRITE_ORIGINS
@@ -53,18 +43,15 @@ final class MemoryWriteRules {
         }
         return origin;
     }
-
     static String requirePassiveOrigin(String origin) {
         if (origin == null || !AgentMemory.PASSIVE_WRITE_ORIGINS.contains(origin)) {
             throw invalid("passive memory origin must be one of " + AgentMemory.PASSIVE_WRITE_ORIGINS);
         }
         return origin;
     }
-
     static String requireSourceRef(String sourceRef) {
         return requireBounded("memory sourceRef", sourceRef, AgentMemory.MAX_SOURCE_REF_LENGTH);
     }
-
     static String normalizeContent(String content) {
         String normalized = AgentMemoryNormalizer.normalize(content);
         if (normalized.isEmpty()) {
@@ -77,14 +64,12 @@ final class MemoryWriteRules {
         }
         return normalized;
     }
-
     static String requireBounded(String label, String value, int maxLength) {
         if (value == null || value.isBlank() || value.length() > maxLength) {
             throw invalid(label + " must be 1.." + maxLength + " characters");
         }
         return value;
     }
-
     static String optionalBounded(String label, String value, int maxLength) {
         if (value == null) {
             return null;
@@ -94,7 +79,6 @@ final class MemoryWriteRules {
         }
         return value;
     }
-
     static CpApiException invalid(String detail) {
         return new CpApiException(HttpStatus.BAD_REQUEST, "INVALID_REQUEST", detail);
     }

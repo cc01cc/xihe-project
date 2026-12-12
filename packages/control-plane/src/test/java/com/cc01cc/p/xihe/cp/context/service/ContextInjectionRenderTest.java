@@ -1,13 +1,10 @@
 package com.cc01cc.p.xihe.cp.context.service;
 
 import org.junit.jupiter.api.Test;
-
 import java.util.List;
-
 import static org.assertj.core.api.Assertions.assertThat;
 
 class ContextInjectionRenderTest {
-
     @Test
     void rendersSingleRootPath() {
         String html = ContextInjectionRender.renderAgentsChain(List.of(
@@ -16,7 +13,6 @@ class ContextInjectionRenderTest {
         assertThat(html).contains("be kind");
         assertThat(html).contains("<system-reminder>");
     }
-
     @Test
     void sortsPathsStably() {
         var sorted = ContextInjectionRender.sortStable(List.of(

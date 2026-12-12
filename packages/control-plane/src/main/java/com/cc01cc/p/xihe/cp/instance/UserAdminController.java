@@ -23,45 +23,16 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-/**
- * The user-management surface (6 routes, ADMIN only).
- *
- * <pre>
- * GET    /api/v1/users                              list (q/status/includeDeleted/page/size)
- * GET    /api/v1/users/{userId}                     detail
- * POST   /api/v1/users                              create (+ one-time temporaryPassword)
- * PATCH  /api/v1/users/{userId}/status              ACTIVE|DISABLED
- * soft-delete  DELETE /api/v1/users/{userId}        204
- * POST   /api/v1/users/{userId}/password-reset      one-time temporaryPassword
- * </pre>
- *
- * <p>No route changes an account's role: elevation is a role-binding write, not an account
- * field. The two controllers share the {@code /api/v1/users} base path, which is fine —
- * different classes, disjoint sub-paths.</p>
- *
- *
- * <p>All writes delegate to {@link UserAdminService}, which owns the instance
- * lock, the guard order, the dual-channel revocation and the audit rows. This
- * class only translates HTTP shapes.
- */
 @RestController
 @RequestMapping("/api/v1/users")
 public class UserAdminController {
-
-    /** Body of the status change; anything outside ACTIVE/DISABLED is 400 INVALID_STATUS. */
     public record StatusRequest(String status) {}
-
-    /** Body of the admin create route: password is optional (server generates one then). */
-    /** There is no {@code role} field; creation always assigns USER. */
     public record CreateUserRequest(String email, String username, String password,
                                     String name) {}
-
     private final UserAdminService userAdminService;
-
     public UserAdminController(UserAdminService userAdminService) {
         this.userAdminService = userAdminService;
     }
-
     @GetMapping
     @PreAuthorize("hasAuthority('cap:instance:admin')")
     public ResponseEntity<Map<String, Object>> list(
@@ -80,13 +51,11 @@ public class UserAdminController {
         body.put("size", result.getSize());
         return ResponseEntity.ok(body);
     }
-
     @GetMapping("/{userId}")
     @PreAuthorize("hasAuthority('cap:instance:admin')")
     public ResponseEntity<UserAdminView> detail(@PathVariable String userId) {
         return ResponseEntity.ok(userAdminService.detail(parseUserId(userId)));
     }
-
     @PostMapping
     @PreAuthorize("hasAuthority('cap:instance:admin')")
     public ResponseEntity<Map<String, Object>> create(
@@ -100,12 +69,10 @@ public class UserAdminController {
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("user", created.view());
         if (created.temporaryPassword() != null) {
-            // Contract §3: appears exactly once, only when the caller did not supply one.
             body.put("temporaryPassword", created.temporaryPassword());
         }
         return ResponseEntity.status(HttpStatus.CREATED).body(body);
     }
-
     @PatchMapping("/{userId}/status")
     @PreAuthorize("hasAuthority('cap:instance:admin')")
     public ResponseEntity<UserAdminView> changeStatus(@PathVariable String userId,
@@ -114,14 +81,12 @@ public class UserAdminController {
         return ResponseEntity.ok(userAdminService.changeStatus(
                 callerId(), parseUserId(userId), status));
     }
-
     @DeleteMapping("/{userId}")
     @PreAuthorize("hasAuthority('cap:instance:admin')")
     public ResponseEntity<Void> softDelete(@PathVariable String userId) {
         userAdminService.softDelete(callerId(), parseUserId(userId));
         return ResponseEntity.noContent().build();
     }
-
     @PostMapping("/{userId}/password-reset")
     @PreAuthorize("hasAuthority('cap:instance:admin')")
     public ResponseEntity<Map<String, Object>> resetPassword(@PathVariable String userId) {
@@ -131,15 +96,6 @@ public class UserAdminController {
         body.put("temporaryPassword", temporaryPassword);
         return ResponseEntity.ok(body);
     }
-
-    /**
-     * The acting administrator, read from {@link TenantContext} — the same
-     * source {@code InstanceOwnerController.callerId()} reads. Reading it here removes the
-     * controller→controller dependency while keeping the identical fail-closed guard.
-     *
-     * <p>{@code @PreAuthorize} already guarantees a principal, so the throw is an invariant fuse, not
-     * a reachable branch.</p>
-     */
     private static String callerId() {
         String userId = TenantContext.getUserId();
         if (userId == null || userId.isBlank()) {
@@ -148,7 +104,6 @@ public class UserAdminController {
         }
         return userId;
     }
-
     private static UUID parseUserId(String raw) {
         try {
             return UUID.fromString(raw);
@@ -157,12 +112,6 @@ public class UserAdminController {
                     "userId must be a UUID", e);
         }
     }
-
-    /**
-     * Two shapes on purpose: a list filter may be omitted (null = no filter), while
-     * the PATCH body must name a status — a missing value there is 400
-     * INVALID_STATUS, never a silent no-op.
-     */
     private static UserStatus parseStatusFilter(String raw, boolean required) {
         if (raw == null || raw.isBlank()) {
             if (required) {

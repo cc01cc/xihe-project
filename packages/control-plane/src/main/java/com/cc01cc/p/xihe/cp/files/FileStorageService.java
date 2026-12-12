@@ -6,7 +6,6 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.stereotype.Service;
-
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Path;
@@ -19,28 +18,18 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
-/**
- * CP-owned file metadata writer.
- *
- * <p>The physical object is committed before the database transaction starts.
- * A transaction failure therefore leaves only an unreferenced object, which
- * the GC path can remove; a committed row can never point at absent bytes.</p>
- */
 @Lazy
 @Service
 public class FileStorageService {
-
     public static final long MAX_UPLOAD_BYTES = 500L * 1024 * 1024;
     private static final Set<String> FILE_KINDS =
             Set.of("chat_attachment", "harness_attachment", "generated");
-
     private final FileStorageRouter storageRouter;
     private final FileStorageMaintenanceService maintenance;
     private final JdbcTemplate jdbc;
     private final TransactionTemplate transactions;
     private final ObjectMapper objectMapper;
     private final FileStorageBackupService backups;
-
     public FileStorageService(
             BlobStoreRegistry blobStores,
             FileStorageRouter storageRouter,
@@ -56,11 +45,9 @@ public class FileStorageService {
         this.backups = new FileStorageBackupService(
                 blobStores, storageRouter, jdbc, objectMapper);
     }
-
     public FileRecord store(InputStream input, NewFile request) {
         return store(input, request, MAX_UPLOAD_BYTES);
     }
-
     public FileRecord store(InputStream input, NewFile request, long maxBytes) {
         validateNewFile(request);
         if (maxBytes <= 0) {
@@ -71,7 +58,6 @@ public class FileStorageService {
         ensurePhysicalContent(stored);
         return transactions.execute(status -> persist(stored, request));
     }
-
     public FileRecord storeSessionDraft(InputStream input, NewFile request, UUID sessionId,
                                         long maxBytes) {
         validateNewFile(request);
@@ -92,7 +78,6 @@ public class FileStorageService {
             return file;
         });
     }
-
     public Optional<FileRecord> find(UUID fileId) {
         if (fileId == null) {
             return Optional.empty();
@@ -116,7 +101,6 @@ public class FileStorageService {
                 fileId);
         return rows.stream().findFirst();
     }
-
     public Optional<FileContent> findContent(UUID fileId) {
         if (fileId == null) {
             return Optional.empty();
@@ -128,7 +112,6 @@ public class FileStorageService {
                 fileId);
         return rows.stream().findFirst();
     }
-
     public List<FileContent> findContents(Collection<UUID> fileIds) {
         if (fileIds == null || fileIds.isEmpty()) {
             return List.of();
@@ -141,7 +124,6 @@ public class FileStorageService {
                 (rs, rowNum) -> mapContent(rs),
                 ids.toArray());
     }
-
     public FileRecord copyLogicalFile(FileRecord source, NewFile request) {
         if (source == null || source.blobId() == null) {
             throw new FileStorageException(FileStorageException.Code.FILE_NOT_FOUND,
@@ -169,7 +151,6 @@ public class FileStorageService {
         return find(fileId).orElseThrow(() -> new IllegalStateException(
                 "Copied file row disappeared"));
     }
-
     public InputStream open(FileContent content) {
         try {
             return storageRouter.requireRead(content.storageRootId())
@@ -179,7 +160,6 @@ public class FileStorageService {
                     "Could not open blob content", e);
         }
     }
-
     public byte[] readRange(FileContent content, long offset, int length) {
         try {
             return storageRouter.requireRead(content.storageRootId())
@@ -189,7 +169,6 @@ public class FileStorageService {
                     "Could not read blob content", e);
         }
     }
-
     public boolean softDelete(UUID fileId, UUID ownerUserId) {
         if (fileId == null || ownerUserId == null) {
             return false;
@@ -200,11 +179,9 @@ public class FileStorageService {
                 fileId, ownerUserId) == 1);
         return Boolean.TRUE.equals(changed);
     }
-
     public GcResult collectGarbage(Instant orphanedBefore) {
         return maintenance.collectGarbage(orphanedBefore);
     }
-
     private FileRecord persist(StoredBlob stored, NewFile request) {
         UUID blobId = ensureBlobRow(stored, request.mimeType());
         UUID fileId = UUID.randomUUID();
@@ -219,7 +196,6 @@ public class FileStorageService {
         return find(fileId).orElseThrow(() -> new IllegalStateException(
                 "Inserted file row disappeared"));
     }
-
     private UUID ensureBlobRow(StoredBlob stored, String mimeType) {
         UUID proposedId = UUID.randomUUID();
         jdbc.update(
@@ -275,11 +251,9 @@ public class FileStorageService {
                 mimeType, row.id());
         return row.id();
     }
-
     private void ensurePhysicalContent(StoredBlob stored) {
         verifyPhysical(stored.storageRootId(), stored.storageKey(), stored.sizeBytes());
     }
-
     private void verifyPhysical(String rootId, String storageKey, long sizeBytes) {
         Optional<BlobStat> stat = storageRouter.requireRead(rootId).stat(storageKey);
         if (stat.isEmpty() || stat.get().sizeBytes() != sizeBytes) {
@@ -287,7 +261,6 @@ public class FileStorageService {
                     "Blob content is not present after staging");
         }
     }
-
     private StoredBlob put(InputStream input, BlobStore store, long maxBytes) {
         try {
             return store.put(input, maxBytes);
@@ -300,24 +273,19 @@ public class FileStorageService {
             throw e;
         }
     }
-
     public void migrateBlob(UUID blobId, String targetRootId) {
         maintenance.migrateBlob(blobId, targetRootId);
     }
-
     public void removeStorageRoot(String rootId) {
         maintenance.removeStorageRoot(rootId);
     }
-
     public BackupResult backup(Path destination) {
         return backups.backup(destination);
     }
-
     public RestoreResult restoreBackup(
             Path backupDirectory, Map<String, RestoreTarget> targets) {
         return backups.restore(backupDirectory, targets);
     }
-
     private String json(Map<String, Object> metadata) {
         try {
             return objectMapper.writeValueAsString(metadata == null ? Map.of() : metadata);
@@ -326,7 +294,6 @@ public class FileStorageService {
                     "File metadata is not valid JSON", e);
         }
     }
-
     private static void validateNewFile(NewFile request) {
         if (request == null) {
             throw new FileStorageException(FileStorageException.Code.INVALID_REQUEST,
@@ -352,7 +319,6 @@ public class FileStorageService {
                     "File MIME type is too long");
         }
     }
-
     public record NewFile(
             UUID ownerUserId,
             UUID workspaceId,
@@ -361,20 +327,15 @@ public class FileStorageService {
             String mimeType,
             Map<String, Object> metadata) {
     }
-
     public record GcResult(int markedBlobs, int removedObjects, int removedStaging) {
     }
-
     public record BackupResult(
             int rootCount, int objectCount, long bytes, String manifestPath) {
     }
-
     public record RestoreResult(int rootCount, int objectCount, long bytes) {
     }
-
     public record RestoreTarget(Path path, long quotaBytes) {
     }
-
     public record FileContent(
             FileRecord file,
             String sha256,
@@ -383,7 +344,6 @@ public class FileStorageService {
             String storageKey,
             String storageBackend,
             String storageRootId) {
-
         public FileContent(
                 FileRecord file,
                 String sha256,
@@ -395,28 +355,22 @@ public class FileStorageService {
                     BlobStorageRoot.DEFAULT_ROOT_ID);
         }
     }
-
     public record AttachmentBinding(UUID sessionId, UUID messageId, int position) {
     }
-
     public record ChatAttachment(FileContent content, AttachmentBinding binding) {
         public UUID fileId() {
             return content.file().id();
         }
-
         public UUID sessionId() {
             return binding.sessionId();
         }
-
         public UUID messageId() {
             return binding.messageId();
         }
-
         public int position() {
             return binding.position();
         }
     }
-
     private record BlobRow(
             UUID id,
             long sizeBytes,
@@ -425,7 +379,6 @@ public class FileStorageService {
             String storageKey,
             String status) {
     }
-
     private void lockSession(UUID sessionId) {
         List<UUID> rows = jdbc.queryForList(
                 "SELECT id FROM sessions WHERE id = ? FOR UPDATE", UUID.class, sessionId);
@@ -434,7 +387,6 @@ public class FileStorageService {
                     "Session not found");
         }
     }
-
     private int nextDraftPosition(UUID sessionId) {
         Integer next = jdbc.queryForObject(
                 "SELECT COALESCE(MAX(position), -1) + 1 FROM session_draft_files"
@@ -442,14 +394,12 @@ public class FileStorageService {
                 Integer.class, sessionId);
         return next == null ? 0 : next;
     }
-
     private void insertDraft(UUID sessionId, UUID fileId, int position) {
         jdbc.update(
                 "INSERT INTO session_draft_files (session_id, file_id, position)"
                         + " VALUES (?, ?, ?)",
                 sessionId, fileId, position);
     }
-
     private static String contentSql() {
         return "SELECT f.id, f.blob_id, f.owner_user_id, f.workspace_id, f.filename, f.kind,"
                 + " f.status, f.metadata::text AS metadata_json, f.created_at, f.deleted_at,"
@@ -457,7 +407,6 @@ public class FileStorageService {
                 + " b.storage_root_id"
                 + " FROM files f JOIN blob_objects b ON b.id = f.blob_id";
     }
-
     private static FileContent mapContent(ResultSet rs) throws java.sql.SQLException {
         return new FileContent(
                 new FileRecord(

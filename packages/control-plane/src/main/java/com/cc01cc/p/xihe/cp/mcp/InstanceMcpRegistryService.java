@@ -2,7 +2,6 @@ package com.cc01cc.p.xihe.cp.mcp;
 
 import static com.cc01cc.p.xihe.cp.mcp.InstanceMcpRegistryTypes.InstanceMcpServerView;
 import static com.cc01cc.p.xihe.cp.mcp.InstanceMcpRegistryTypes.UpsertRequest;
-
 import com.cc01cc.p.xihe.cp.audit.AuditLogger;
 import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.credentials.CredentialEnvelope;
@@ -16,7 +15,6 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
 import java.net.InetAddress;
 import java.net.URI;
 import java.net.UnknownHostException;
@@ -29,23 +27,8 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
-/**
- * The instance-level MCP registry (CRUD, credential reference validation and an
- * outbound-host gate). The instance is the only registration point, and the entry must reference an
- * existing credential instead of inventing a second secret store.
- *
- * <p>The outbound gate mirrors the existing OAuth endpoint policy
- * ({@code cp.oauth.allowed-hosts}): https only (plain http only for loopback /
- * {@code host.docker.internal}), no private address, no custom https port, and — when the allowlist
- * is configured — only declared hosts or {@code *.suffix} wildcards. An empty allowlist keeps the
- * existing OAuth semantics (no host restriction, structural checks still apply); operators restrict
- * it with the Spring property {@code cp.mcp.allowed-hosts} (env {@code CP_MCP_ALLOWED_HOSTS}) or the
- * OAuth list. Workspace rows are untouched: this registry is the
- * phase-1 catalog and does not rewrite the live workspace MCP execution path.</p>
- */
 @Service
 public class InstanceMcpRegistryService {
-
     private static final Logger logger = LoggerFactory.getLogger(InstanceMcpRegistryService.class);
     private static final ObjectMapper JSON = new ObjectMapper();
     private static final int MAX_NAME_LENGTH = 255;
@@ -56,13 +39,11 @@ public class InstanceMcpRegistryService {
             InstanceMcpServer.TRANSPORT_HTTP,
             InstanceMcpServer.TRANSPORT_SSE,
             InstanceMcpServer.TRANSPORT_STDIO);
-
     private final InstanceMcpServerRepository servers;
     private final CredentialRepository credentials;
     private final CredentialEnvelope credentialEnvelope;
     private final AuditLogger audit;
     private final String allowedHosts;
-
     public InstanceMcpRegistryService(
             InstanceMcpServerRepository servers,
             CredentialRepository credentials,
@@ -75,14 +56,12 @@ public class InstanceMcpRegistryService {
         this.audit = audit;
         this.allowedHosts = allowedHosts;
     }
-
     @Transactional(readOnly = true)
     public List<InstanceMcpServerView> list() {
         return servers.findAllByOrderByNameAsc().stream()
                 .map(InstanceMcpRegistryService::toView)
                 .toList();
     }
-
     @Transactional
     public InstanceMcpServerView create(String actorUserId, UpsertRequest request) {
         if (request == null) {
@@ -101,7 +80,6 @@ public class InstanceMcpRegistryService {
                 RESOURCE_TYPE, row.getId().toString(), auditDetail(row));
         return toView(row);
     }
-
     @Transactional
     public InstanceMcpServerView update(String actorUserId, String pathKey, UpsertRequest request) {
         if (request == null) {
@@ -118,7 +96,6 @@ public class InstanceMcpRegistryService {
                 RESOURCE_TYPE, row.getId().toString(), auditDetail(row));
         return toView(row);
     }
-
     @Transactional
     public void delete(String actorUserId, String pathKey) {
         InstanceMcpServer row = require(pathKey);
@@ -127,7 +104,6 @@ public class InstanceMcpRegistryService {
         audit.recordInstanceDurableChange(actorUserId, "mcp_server_deleted",
                 RESOURCE_TYPE, row.getId().toString(), detail);
     }
-
     @Transactional(readOnly = true)
     public InstanceMcpServer require(String pathKey) {
         if (pathKey == null || pathKey.isBlank()) {
@@ -140,15 +116,9 @@ public class InstanceMcpRegistryService {
                 return byId.get();
             }
         } catch (IllegalArgumentException notUuid) {
-            // A registry name is not a UUID; fall through to the name lookup.
         }
         return servers.findByName(key).orElseThrow(() -> notFound(key));
     }
-
-    /**
-     * Resolves the credential plaintext for the probe path. Never logs the value and never returns
-     * it on the wire; only the probe transport reads it. {@code null} when no credential is bound.
-     */
     @Transactional(readOnly = true)
     public String bearerTokenFor(InstanceMcpServer row) {
         if (row.getCredentialId() == null) {
@@ -167,7 +137,6 @@ public class InstanceMcpRegistryService {
         String plaintext = credentialEnvelope.decrypt(credential);
         return extractToken(plaintext);
     }
-
     public boolean isAllowedEndpoint(String url) {
         if (url == null || url.isBlank()) {
             return false;
@@ -179,7 +148,6 @@ public class InstanceMcpRegistryService {
             return false;
         }
     }
-
     private void apply(InstanceMcpServer row, UpsertRequest request, boolean create) {
         if (create || request.transport() != null) {
             row.setTransport(requireTransport(request.transport()));
@@ -204,11 +172,6 @@ public class InstanceMcpRegistryService {
                     request.credentialScope());
         }
     }
-
-    /**
-     * Stdio is a structured program + argv pair. The old single command line is
-     * refused instead of parsed, so a shell string can never sneak back into the execution face.
-     */
     private void applyStdio(InstanceMcpServer row, UpsertRequest request, boolean create) {
         if (request.url() != null && !request.url().isBlank()) {
             throw new CpApiException(HttpStatus.BAD_REQUEST, STDIO_COMMAND_LINE_UNSUPPORTED,
@@ -239,7 +202,6 @@ public class InstanceMcpRegistryService {
                     "catalogId", request.catalogId(), 128));
         }
     }
-
     private void applyRemote(InstanceMcpServer row, UpsertRequest request, boolean create) {
         if (!request.stdioOnlyFields().isEmpty()) {
             throw badRequest("Fields " + String.join(", ", request.stdioOnlyFields())
@@ -256,7 +218,6 @@ public class InstanceMcpRegistryService {
                     "catalogId", request.catalogId(), 128));
         }
     }
-
     private void applyCredential(InstanceMcpServer row, String rawCredentialId, String rawScope) {
         if (rawScope != null && !rawScope.isBlank()
                 && !InstanceMcpServer.SCOPE_INSTANCE.equals(rawScope.trim())) {
@@ -284,7 +245,6 @@ public class InstanceMcpRegistryService {
         row.setCredentialId(credentialId);
         row.setCredentialScope(InstanceMcpServer.SCOPE_INSTANCE);
     }
-
     private static String requireName(String rawName) {
         String name = rawName == null ? "" : rawName.trim();
         if (name.isEmpty()) {
@@ -298,7 +258,6 @@ public class InstanceMcpRegistryService {
         }
         return name;
     }
-
     private static String requireTransport(String rawTransport) {
         String transport = rawTransport == null ? "" : rawTransport.trim().toLowerCase(Locale.ROOT);
         if (!TRANSPORTS.contains(transport)) {
@@ -306,7 +265,6 @@ public class InstanceMcpRegistryService {
         }
         return transport;
     }
-
     private String validateEndpointValue(String rawUrl, String transport) {
         String url = rawUrl == null ? "" : rawUrl.trim();
         if (url.isEmpty()) {
@@ -331,12 +289,6 @@ public class InstanceMcpRegistryService {
         }
         return url;
     }
-
-    /**
-     * Structural egress check shared by create/update and the probe. Returns a machine-readable
-     * reason or {@code null} when the URL passes. {@code allowUnresolvable} keeps a DNS failure out
-     * of the probe's rejection path so it can report {@code unreachable} instead.
-     */
     private String endpointProblem(URI uri, boolean allowUnresolvable) {
         if (uri.getUserInfo() != null || uri.getHost() == null) {
             return "missing_host";
@@ -369,11 +321,6 @@ public class InstanceMcpRegistryService {
         }
         return null;
     }
-
-    /**
-     * Empty configuration keeps the {@code cp.oauth.allowed-hosts} behaviour (no host restriction);
-     * a configured list accepts exact hosts and {@code *.suffix} wildcards only.
-     */
     private boolean isAllowedHost(String host) {
         if (allowedHosts == null || allowedHosts.isBlank()) {
             return true;
@@ -391,12 +338,10 @@ public class InstanceMcpRegistryService {
         }
         return false;
     }
-
     private static boolean isLoopbackHost(String host) {
         return "localhost".equalsIgnoreCase(host) || "127.0.0.1".equals(host) || "::1".equals(host)
                 || "[::1]".equals(host);
     }
-
     private static String[] normalizeToolAllowlist(List<String> rawTools) {
         if (rawTools == null || rawTools.isEmpty()) {
             return null;
@@ -416,7 +361,6 @@ public class InstanceMcpRegistryService {
         }
         return unique.isEmpty() ? null : unique.toArray(String[]::new);
     }
-
     private static String extractToken(String plaintext) {
         if (plaintext == null || plaintext.isBlank()) {
             return null;
@@ -426,14 +370,11 @@ public class InstanceMcpRegistryService {
             String token = root.path("token").asText(null);
             return token == null || token.isBlank() ? null : token;
         } catch (Exception notJson) {
-            // The stored payload is opaque to this class; a non-token shape simply means the probe
-            // runs unauthenticated (and reports credential_required if the server demands auth).
             logger.warn("Instance MCP credential payload is not a JSON token document: {}",
                     notJson.getClass().getSimpleName());
             return null;
         }
     }
-
     private static String auditDetail(InstanceMcpServer row) {
         List<String> parts = new ArrayList<>();
         parts.add("name=" + row.getName());
@@ -451,7 +392,6 @@ public class InstanceMcpRegistryService {
         parts.add("command=" + (row.getCommand() == null ? "-" : "set"));
         return String.join(" ", parts);
     }
-
     private static String hostOf(String endpoint) {
         if (endpoint == null || endpoint.isBlank()) {
             return null;
@@ -462,7 +402,6 @@ public class InstanceMcpRegistryService {
             return null;
         }
     }
-
     private static InstanceMcpServerView toView(InstanceMcpServer row) {
         String[] allowlist = row.getToolAllowlist();
         List<String> tools = allowlist == null ? null : Arrays.asList(allowlist.clone());
@@ -485,16 +424,12 @@ public class InstanceMcpRegistryService {
                 row.getCreatedAt(),
                 row.getUpdatedAt());
     }
-
     private static CpApiException badRequest(String detail) {
         return new CpApiException(HttpStatus.BAD_REQUEST, "INVALID_REQUEST", detail);
     }
-
     private static CpApiException notFound(String key) {
         return new CpApiException(HttpStatus.NOT_FOUND, "MCP_SERVER_NOT_FOUND",
                 "No instance MCP server with this name or id: " + (key == null ? "" : key));
     }
-
     private static final String RESOURCE_TYPE = "mcp_instance_server";
-
 }

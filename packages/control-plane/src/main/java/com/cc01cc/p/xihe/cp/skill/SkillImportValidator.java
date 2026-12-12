@@ -2,53 +2,24 @@ package com.cc01cc.p.xihe.cp.skill;
 
 import com.cc01cc.p.xihe.cp.config.CpApiException;
 import org.springframework.http.HttpStatus;
-
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.regex.Pattern;
 
-/**
- * The <b>single validation seam</b> for skill import (mirrors {@code ContextPolicyValidator}'s "one
- * seam" rule — the CLI, the UI and any importer all pass through here, so the stored document can
- * never disagree with the wire).
- *
- * <p>Two layers of protection exist on purpose: the DDL also rejects an empty body and a
- * whitespace-only description, because a direct insert must not be able to persist what the seam
- * refuses. Neither layer is redundant — a test asserts both independently.</p>
- *
- * <p><b>Why the path rules are duplicated here instead of calling
- * {@code NestedAgentsMdResolver.normalizeTouchedPath}:</b> {@code cp.skill} must not depend on
- * {@code cp.context}, and {@code CpArchitectureRules} asserts that edge as a build failure. The
- * <i>rule family</i> is the same (normalise backslashes, reject absolute / drive prefix / {@code ..}
- * / NUL); the local spelling is the guard.</p>
- *
- * <p>Item-level problems are returned (the import endpoint reports them in {@code rejected[]} and
- * keeps going); only request-level problems throw.</p>
- */
 public final class SkillImportValidator {
-
-    /** Mirrors {@code skills.name} CHECK and the {@code ':'} qualifier rule. */
     public static final Pattern NAME_PATTERN = Pattern.compile("^[a-z0-9][a-z0-9._-]{0,63}$");
-    /**
-     * {@code Cc} = every control character (CR, LF, tab, NUL, BEL, ESC…); {@code Zl}/{@code Zp} = the
-     * Unicode line and paragraph separators, which break a line without being control characters.
-     */
     private static final Pattern DESCRIPTION_CONTROL = Pattern.compile("[\\p{Cc}\\p{Zl}\\p{Zp}]");
-    /** One request carries at most this many skills (whole-batch refusal). */
     public static final int MAX_SKILLS_PER_REQUEST = 64;
     public static final int MAX_SOURCE_PATH_LENGTH = 512;
     private static final Pattern SHA256_PATTERN = Pattern.compile("^[0-9a-f]{64}$");
     private static final Pattern DRIVE_PREFIX = Pattern.compile("^[a-zA-Z]:.*");
-
     public static final String SKILL_NAME_INVALID = "SKILL_NAME_INVALID";
     public static final String SKILL_DESCRIPTION_REQUIRED = "SKILL_DESCRIPTION_REQUIRED";
     public static final String SKILL_DESCRIPTION_TOO_LONG = "SKILL_DESCRIPTION_TOO_LONG";
-    /** A description whose edges {@code strip()} would change. */
     public static final String SKILL_DESCRIPTION_EDGE_WHITESPACE =
             "SKILL_DESCRIPTION_EDGE_WHITESPACE";
-    /** A description that is not on one line (line break / control character). */
     public static final String SKILL_DESCRIPTION_CONTROL_CHARACTER =
             "SKILL_DESCRIPTION_CONTROL_CHARACTER";
     public static final String SKILL_BODY_EMPTY = "SKILL_BODY_EMPTY";
@@ -57,19 +28,8 @@ public final class SkillImportValidator {
     public static final String SKILL_SOURCE_PATH_INVALID = "SKILL_SOURCE_PATH_INVALID";
     public static final String SKILL_TRUSTED_FORBIDDEN = "SKILL_TRUSTED_FORBIDDEN";
     public static final String SKILL_IMPORT_TOO_LARGE = "SKILL_IMPORT_TOO_LARGE";
-
     private SkillImportValidator() {}
-
-    /** One refused item, reported in the response's {@code rejected[]} array. */
     public record Rejection(String sourcePath, String code, String detail) {}
-
-    /**
-     * Validates one item.
-     *
-     * @param callerIsInstanceAdmin only an instance admin may import {@code trusted: true}; everyone
-     *     else gets {@link #SKILL_TRUSTED_FORBIDDEN}
-     * @return the first violation, or empty when the item may be written
-     */
     public static Optional<Rejection> validate(SkillImportItem item, boolean callerIsInstanceAdmin) {
         Rejection nameViolation = validateName(item);
         if (nameViolation != null) {
@@ -97,22 +57,18 @@ public final class SkillImportValidator {
         }
         return Optional.empty();
     }
-
-    /** Whole-batch refusal: too many items cannot be reported per item. */
     public static void requireBatchSize(int size) {
         if (size > MAX_SKILLS_PER_REQUEST) {
             throw new CpApiException(HttpStatus.BAD_REQUEST, SKILL_IMPORT_TOO_LARGE,
                     "a single import carries at most " + MAX_SKILLS_PER_REQUEST + " skills");
         }
     }
-
     private static Rejection validateName(SkillImportItem item) {
         String name = item.name();
         if (name == null || !NAME_PATTERN.matcher(name).matches()) {
             return rejection(item, SKILL_NAME_INVALID,
                     "name must match ^[a-z0-9][a-z0-9._-]{0,63}$ (no ':' qualifier separator)");
         }
-        // The source directory name is the same identity: <...>/<dir>/SKILL.md with <dir> == name.
         String sourcePath = normalizePath(item.sourcePath());
         if (sourcePath != null) {
             String[] segments = sourcePath.split("/");
@@ -127,7 +83,6 @@ public final class SkillImportValidator {
         }
         return null;
     }
-
     private static Rejection validateSourcePath(SkillImportItem item) {
         String raw = item.sourcePath();
         if (raw == null || raw.isBlank()) {
@@ -143,27 +98,6 @@ public final class SkillImportValidator {
         }
         return null;
     }
-
-    /**
-     * The description must be exactly what the listing will render, one item per line.
-     *
-     * <p><b>Reject, do not trim:</b> silently trimming would make "what the importer stored" differ
-     * from "what the caller sent", and the caller has no way to see that — the next
-     * {@code unchanged}/{@code updated} answer would then describe a document they never wrote. The
-     * listing renderer still normalises ({@link SkillCatalogSourceService} — stored rows may carry
-     * older text), but a <i>new</i> write must be clean rather than quietly corrected. Note also that
-     * {@code content_hash} covers the description: a silent trim would change the hash of a document
-     * the caller believes is byte-identical.</p>
-     *
-     * <p><b>Why a line break is a refusal and not a formatting nit:</b> one listing item is one
-     * prompt line. The Agent joins rendered items with {@code "\n"}, so a description containing a
-     * break puts half of it on the next line, where the model reads it as <b>a second skill</b>
-     * (with a name it can try to load). Splitting one binding into two hallucinated ones is a
-     * semantic corruption of the listing, so CR/LF and every other control character (NUL/BEL/ESC
-     * also reach logs and the prompt) are refused outright. The CHECK on {@code description} only
-     * bounds the trimmed <i>length</i>; it cannot express this rule, hence the second layer lives in
-     * the seam.</p>
-     */
     private static Rejection validateDescription(SkillImportItem item) {
         String description = item.description();
         if (description == null || description.isBlank()) {
@@ -186,7 +120,6 @@ public final class SkillImportValidator {
         }
         return null;
     }
-
     private static Rejection validateBody(SkillImportItem item) {
         String body = item.body();
         if (body == null || body.isBlank()) {
@@ -199,7 +132,6 @@ public final class SkillImportValidator {
         }
         return null;
     }
-
     private static Rejection validateAttachments(SkillImportItem item) {
         List<SkillAttachmentView> attachments = item.attachments();
         for (SkillAttachmentView attachment : attachments) {
@@ -226,23 +158,6 @@ public final class SkillImportValidator {
         }
         return null;
     }
-
-    /**
-     * The path rule family shared with {@code NestedAgentsMdResolver.normalizeTouchedPath}
-     * (deliberately duplicated, see class javadoc).
-     *
-     * <p><b>Kept behaviourally identical, and parity-tested</b>
-     * ({@code cp.context.service.PathRuleParityTest}): the same normalisation (strip, backslashes to
-     * slashes, drop empty and {@code .} segments) and the same refusals (NUL, absolute, UNC, drive
-     * prefix, {@code ..}). "Local spelling" is only allowed to differ in <i>placement</i>, not in
-     * meaning — that test is the tripwire for the day it drifts.</p>
-     *
-     * <p>One intentional convention difference: where the nested resolver returns {@code ""} for
-     * "nothing was given" (it has an optional input), this returns {@code null}, because a skill's
-     * {@code sourcePath} is required — both callers see "no usable path".</p>
-     *
-     * @return the normalised relative path, or {@code null} when the input is unsafe or empty
-     */
     public static String normalizePath(String raw) {
         if (raw == null || raw.isBlank()) {
             return null;
@@ -267,7 +182,6 @@ public final class SkillImportValidator {
         String joined = String.join("/", parts);
         return joined.isEmpty() ? null : joined;
     }
-
     private static Rejection rejection(SkillImportItem item, String code, String detail) {
         return new Rejection(item.sourcePath(), code, detail);
     }

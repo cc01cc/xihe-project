@@ -12,12 +12,10 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mockito;
-
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -31,9 +29,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/** An acting-user Agent row belongs to the Session owner, never to the Agent Owner. */
 class CalendarSubjectPartitionTest {
-
     private static final UUID AGENT_OWNER =
             UUID.fromString("11111111-1111-4111-8111-111111111111");
     private static final UUID USER_A = UUID.fromString("22222222-2222-4222-8222-222222222222");
@@ -42,7 +38,6 @@ class CalendarSubjectPartitionTest {
     private static final UUID WORKSPACE =
             UUID.fromString("55555555-5555-4555-8555-555555555555");
     private static final String CONTENT_VISIBILITY_POLICY = "owner_content_always";
-
     private CalendarEventRepository events;
     private CalendarRepository calendars;
     private CalendarAgentLookup principals;
@@ -54,7 +49,6 @@ class CalendarSubjectPartitionTest {
     private CalendarAccess access;
     private CalendarService service;
     private CalendarSubject agentCalendar;
-
     @BeforeEach
     void setUp() {
         events = Mockito.mock(CalendarEventRepository.class);
@@ -70,7 +64,6 @@ class CalendarSubjectPartitionTest {
                 Mockito.mock(CalendarRunLookup.class), principals, access, identity,
                 subjectContext, Mockito.mock(CalendarAudit.class), new ObjectMapper(), audit,
                 reminders, Mockito.mock(ScheduledTaskReferenceLookup.class));
-
         agentCalendar = newCalendar();
         when(identity.resolveAgentCreate(any(), any())).thenReturn(agentCalendar);
         when(identity.mergeWorkspace(any(), any()))
@@ -98,85 +91,66 @@ class CalendarSubjectPartitionTest {
                 new CalendarAccess.Decision(CalendarAccess.Group.MEMBER, false, true,
                         CalendarVisibility.ownerSettings(), false));
     }
-
     @Test
     void actingUserAgentWritesSubjectFromTheVerifiedSessionOwner() {
         when(subjectContext.resolve(AGENT)).thenReturn(Optional.of(USER_A));
         when(subjectContext.isActingUserPartition(AGENT)).thenReturn(true);
-
         service.proposeForAgent(AGENT, AGENT_OWNER, WORKSPACE, input("key-write"));
-
         CalendarEvent saved = captureSaved();
         assertEquals(USER_A, saved.getSubjectUserId());
         assertEquals(AGENT_OWNER, saved.getOwnerUserId());
         assertEquals(agentCalendar.getId(), saved.getCalendarId());
         assertEquals(CalendarEvent.CREATOR_AGENT, saved.getCreatorType());
     }
-
     @Test
     void missingActingUserContextFailsClosed() {
         when(subjectContext.resolve(AGENT)).thenReturn(Optional.empty());
         when(subjectContext.isActingUserPartition(AGENT)).thenReturn(true);
-
         CpApiException denied = assertThrows(CpApiException.class,
                 () -> service.proposeForAgent(AGENT, AGENT_OWNER, WORKSPACE,
                         input("key-missing-context")));
-
         assertEquals(org.springframework.http.HttpStatus.FORBIDDEN, denied.getStatus());
         verify(events, never()).save(any());
     }
-
     @Test
     void principalPartitionKeepsSubjectNull() {
         when(subjectContext.resolve(AGENT)).thenReturn(Optional.empty());
         when(subjectContext.isActingUserPartition(AGENT)).thenReturn(false);
-
         service.proposeForAgent(AGENT, AGENT_OWNER, WORKSPACE, input("key-principal"));
-
         assertNull(captureSaved().getSubjectUserId());
     }
-
     @Test
     void agentReminderBelongsToTheSubjectNotTheOwner() {
         CalendarReminderOccurrence occurrence =
                 CalendarReminderOccurrenceFactory.from(subjectRow(USER_A));
-
         assertEquals(USER_A, occurrence.ownerUserId());
         assertTrue(occurrence.humanParticipantIds().contains(USER_A.toString()));
         assertFalse(occurrence.humanParticipantIds().contains(AGENT_OWNER.toString()));
     }
-
     @Test
     void subjectNullRowsKeepReminderOwnership() {
         CalendarReminderOccurrence occurrence =
                 CalendarReminderOccurrenceFactory.from(subjectRow(null));
-
         assertEquals(AGENT_OWNER, occurrence.ownerUserId());
         assertTrue(occurrence.humanParticipantIds().contains(AGENT_OWNER.toString()));
     }
-
     @Test
     void ownerCannotChangeAnotherSubjectsOccurrence() {
         CalendarEvent row = subjectRow(USER_A);
         when(events.findById(any())).thenReturn(Optional.of(row));
-
         CpApiException denied = assertThrows(CpApiException.class,
                 () -> service.cancel(AGENT_OWNER.toString(), row.getId(), row.getRevision()));
-
         assertEquals("CALENDAR_FORBIDDEN", denied.getCode());
         verify(events, never()).casStatus(any(), any(), anyLong(), any(), any(), any());
     }
-
     @Test
     void subjectPartitionOwnershipIsExclusive() {
         CalendarEvent row = subjectRow(USER_A);
-
         assertTrue(CalendarIdentitySupport.subjectPartitionOwned(USER_A, row));
         assertFalse(CalendarIdentitySupport.subjectPartitionOwned(USER_B, row));
         assertFalse(CalendarIdentitySupport.ownsPartition(AGENT_OWNER, row));
         assertEquals(USER_A, CalendarIdentitySupport.partitionUserId(row));
     }
-
     @Test
     void ownerProjectionOfAnotherSubjectRowIsRestrictedMetadata() {
         CalendarAccess access = Mockito.mock(CalendarAccess.class);
@@ -187,9 +161,7 @@ class CalendarSubjectPartitionTest {
                 access, workspaceAccess, Mockito.mock(CalendarAudit.class), new ObjectMapper(),
                 noDisclosure());
         CalendarEvent row = subjectRow(USER_A);
-
         EventView view = visible.project(AGENT_OWNER, row, null);
-
         assertNull(view.title());
         assertNull(view.description());
         assertNull(view.conclusion());
@@ -197,13 +169,10 @@ class CalendarSubjectPartitionTest {
         assertTrue(view.refs().isEmpty());
         assertTrue(view.masked());
         assertEquals("subject_partition_masked", view.maskedReason());
-        // A masked projection must not carry the real occurrence key, since it
-        // correlates the row back to a run or a recurring schedule. The placeholder is constant.
         assertEquals(CalendarEvent.MASKED_OCCURRENCE_KEY, view.occurrenceKey());
         verify(audit, never()).recordDurableChange(any(), any(), any(), any(), any(), any(),
                 any());
     }
-
     @Test
     void subjectReadsItsOwnRowInFull() {
         CalendarAccess access = Mockito.mock(CalendarAccess.class);
@@ -213,13 +182,10 @@ class CalendarSubjectPartitionTest {
         CalendarIdentitySupport visible = new CalendarIdentitySupport(calendars, principals,
                 access, workspaceAccess, Mockito.mock(CalendarAudit.class), new ObjectMapper(),
                 noDisclosure());
-
         EventView view = visible.project(USER_A, subjectRow(USER_A), null);
-
         assertEquals("A private plan", view.title());
         assertEquals("Private body", view.description());
     }
-
     @Test
     void subscriberCannotSeeAnotherSubjectsRow() {
         CalendarAccess access = Mockito.mock(CalendarAccess.class);
@@ -229,14 +195,8 @@ class CalendarSubjectPartitionTest {
         CalendarIdentitySupport visible = new CalendarIdentitySupport(calendars, principals,
                 access, workspaceAccess, Mockito.mock(CalendarAudit.class), new ObjectMapper(),
                 noDisclosure());
-
         assertNull(visible.project(USER_B, subjectRow(USER_A), null));
     }
-
-    /**
-     * * List/range projection must stay metadata-only even when the body policy would
-     * grant a single-resource read. The body decision belongs to {@code projectSingle}.
-     */
     @Test
     void ownerListMasksAnotherSubjectsBodyEvenWhenConsentCouldGrantIt() {
         CalendarAccess access = Mockito.mock(CalendarAccess.class);
@@ -255,20 +215,13 @@ class CalendarSubjectPartitionTest {
         CalendarIdentitySupport visible = new CalendarIdentitySupport(calendars, principals,
                 access, workspaceAccess, Mockito.mock(CalendarAudit.class), new ObjectMapper(),
                 granted);
-
         EventView view = visible.project(AGENT_OWNER, row, null);
-
         assertNull(view.title());
         assertNull(view.description());
         assertTrue(view.masked());
         verify(granted, never()).mayReadOwnerContent(any(), any(), any(), any(), any(),
                 any());
     }
-
-    /**
-     * Break-glass is its own audited door: it is not the Agent Owner, so it must not be routed
-     * through the Owner consent guard; the access row is written by CalendarAccess instead.
-     */
     @Test
     void breakGlassReadsTheBodyWithoutTheOwnerDisclosureDecision() {
         CalendarAccess access = Mockito.mock(CalendarAccess.class);
@@ -280,15 +233,11 @@ class CalendarSubjectPartitionTest {
         CalendarIdentitySupport visible = new CalendarIdentitySupport(calendars, principals,
                 access, workspaceAccess, Mockito.mock(CalendarAudit.class), new ObjectMapper(),
                 disclosure);
-
         EventView view = visible.project(AGENT_OWNER, row, "incident-42");
-
         assertEquals("A private plan", view.title());
         verify(disclosure, never()).mayReadOwnerContent(any(), any(), any(), any(), any(),
                 any());
     }
-
-    /** A row whose Agent author is unknown cannot be granted: metadata only, never a body. */
     @Test
     void ownerGetsMetadataWhenTheRowHasNoAgentAuthor() {
         CalendarAccess access = Mockito.mock(CalendarAccess.class);
@@ -300,19 +249,11 @@ class CalendarSubjectPartitionTest {
                 Mockito.mock(CalendarOwnerDisclosure.class));
         CalendarEvent row = subjectRow(USER_A);
         row.setCreatedByAgentPrincipalId(null);
-
         EventView view = visible.project(AGENT_OWNER, row, null);
-
         assertNull(view.title());
         assertTrue(view.masked());
         assertEquals("subject_partition_masked", view.maskedReason());
     }
-
-    /**
-     * A row must never silently disappear just because the body policy refuses it. If the Owner
-     * may not even know the row exists, the projector drops it; that is the failure mode this
-     * test pins so the earlier "no disclosure -> hidden" bug cannot come back unnoticed.
-     */
     @Test
     void ownerLosesTheRowOnlyWhenTheMetadataQuestionIsAlsoRefused() {
         CalendarAccess access = Mockito.mock(CalendarAccess.class);
@@ -326,25 +267,20 @@ class CalendarSubjectPartitionTest {
                 access, workspaceAccess, Mockito.mock(CalendarAudit.class), new ObjectMapper(),
                 noDisclosure());
         CalendarEvent row = subjectRow(USER_A);
-
         EventView view = visible.project(AGENT_OWNER, row, null);
-
         assertNotNull(view, "metadata-only refusal must keep the row, not drop it");
         assertTrue(view.masked());
     }
-
     @Test
     void listMineSelectsThePartitionBranches() {
         Instant from = Instant.now().minusSeconds(60);
         Instant to = Instant.now().plusSeconds(3600);
         when(events.findVisibleToUser(USER_A, CalendarEvent.VIEW_SCHEDULE, to, from))
                 .thenReturn(List.of(subjectRow(USER_A)));
-
         assertEquals(1, service.listMine(USER_A.toString(), null,
                 CalendarEvent.VIEW_SCHEDULE, from, to).size());
         verify(events).findVisibleToUser(USER_A, CalendarEvent.VIEW_SCHEDULE, to, from);
     }
-
     @Test
     void listSubscribedProjectsOwnerMetadataAndDropsMemberRows() {
         Instant from = Instant.now().minusSeconds(60);
@@ -358,28 +294,23 @@ class CalendarSubjectPartitionTest {
         CalendarIdentitySupport visible = new CalendarIdentitySupport(calendars, principals,
                 access, workspaceAccess, Mockito.mock(CalendarAudit.class), new ObjectMapper(),
                 noDisclosure());
-
         assertNull(visible.project(USER_B, subjectRow(USER_A), null));
         when(access.resolve(eq(AGENT_OWNER), eq(agentCalendar), any(), any()))
                 .thenReturn(new CalendarAccess.Decision(CalendarAccess.Group.AGENT, true, false,
                         CalendarVisibility.fullForOwner(), false));
         assertNull(visible.project(AGENT_OWNER, subjectRow(USER_A), null).title());
     }
-
     @Test
     void occurrenceUniquenessIsPerSubjectPartition() {
         when(subjectContext.resolve(AGENT)).thenReturn(Optional.of(USER_A));
         when(subjectContext.isActingUserPartition(AGENT)).thenReturn(true);
         when(events.existsByCalendarPartition(agentCalendar.getId(), USER_A, "shared-key"))
                 .thenReturn(true);
-
         CpApiException conflict = assertThrows(CpApiException.class,
                 () -> service.proposeForAgent(AGENT, AGENT_OWNER, WORKSPACE,
                         input("shared-key")));
-
         assertEquals("CALENDAR_CONFLICT", conflict.getCode());
     }
-
     @Test
     void teamBusyOmitsOtherSubjects() {
         Instant from = Instant.now().minusSeconds(60);
@@ -394,20 +325,16 @@ class CalendarSubjectPartitionTest {
                         CalendarEvent.STATUS_ACCEPTED, to, from))
                 .thenReturn(List.of(otherSubject, ownSubject));
         when(identity.busyVisible(any(), any())).thenReturn(true);
-
         CalendarEvent.BusyView busy = service.teamBusy(
                 USER_A.toString(), WORKSPACE, from, to);
-
         assertEquals(1, busy.blocks().size());
         assertEquals(USER_A, busy.blocks().getFirst().ownerUserId());
     }
-
     private CalendarEvent captureSaved() {
         ArgumentCaptor<CalendarEvent> captor = ArgumentCaptor.forClass(CalendarEvent.class);
         verify(events).save(captor.capture());
         return captor.getValue();
     }
-
     private static CalendarSubject newCalendar() {
         CalendarSubject row = CalendarSubject.create();
         row.setOwnerPrincipalKind(CalendarSubject.OWNER_AGENT);
@@ -420,7 +347,6 @@ class CalendarSubjectPartitionTest {
         row.setDefaultCalendar(true);
         return row;
     }
-
     private CalendarEvent subjectRow(UUID subject) {
         Instant startsAt = Instant.now().plusSeconds(600);
         CalendarEvent row = CalendarEvent.create();
@@ -443,14 +369,12 @@ class CalendarSubjectPartitionTest {
         row.setOccurrenceKey("subject:" + (subject == null ? "null" : subject));
         return row;
     }
-
     private static EventInput input(String key) {
         Instant startsAt = Instant.now().plusSeconds(600);
         return new EventInput(CalendarEvent.VIEW_SCHEDULE, "subject proposal", null, startsAt,
                 startsAt.plusSeconds(1800), "UTC", "busy", "async", "blocked", "workspace",
                 key, null, null, List.of(), List.of(), null, false, null, null);
     }
-
     private static CalendarOwnerDisclosure noDisclosure() {
         return new CalendarOwnerDisclosure() {
             @Override
@@ -458,7 +382,6 @@ class CalendarSubjectPartitionTest {
                                                String eventId, String reason, String policy) {
                 return false;
             }
-
             @Override
             public boolean mayListOwnerMetadata(UUID owner, UUID agent, UUID subject,
                                                 String eventId) {

@@ -7,33 +7,21 @@ import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 import org.springframework.stereotype.Component;
-
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 
-/**
- * The durable {@code memory_injected} audit row.
- *
- * <p>Only identifiers and decisions are recorded: runId, principal, owner kind, memory ids,
- * budget readings and filtered counts. The content is never copied, and neither are ref locators
- * or excerpts, so an audit read cannot become a second memory read face.</p>
- */
 @Component
 public class MemoryInjectionAudit {
-
     public static final String ACTION = "memory_injected";
     public static final String RESOURCE_TYPE = AgentMemoryService.RESOURCE_TYPE;
-
     private final AuditLogger auditLogger;
     private final ObjectMapper objectMapper;
-
     public MemoryInjectionAudit(AuditLogger auditLogger, ObjectMapper objectMapper) {
         this.auditLogger = auditLogger;
         this.objectMapper = objectMapper;
     }
-
     public void record(String actorUserId, UUID workspaceId, String runId, UUID principalId,
                        String status, List<AgentMemory> admitted, int maxEntries, int maxTokens,
                        int usedTokens, boolean truncated, int filteredCount, String reason) {

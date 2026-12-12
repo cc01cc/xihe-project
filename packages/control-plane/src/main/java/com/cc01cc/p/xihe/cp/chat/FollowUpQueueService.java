@@ -34,7 +34,6 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
-
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.Instant;
@@ -48,7 +47,6 @@ import java.util.TreeMap;
 import java.util.UUID;
 import java.util.function.Function;
 
-/** Durable owner for the Session-scoped Follow-up FIFO. */
 @Service
 public class FollowUpQueueService {
     private static final Logger logger = LoggerFactory.getLogger(FollowUpQueueService.class);
@@ -59,7 +57,6 @@ public class FollowUpQueueService {
     private static final Set<String> SUCCESS_TRIGGER_STATUSES = Set.of("succeeded", "partial", "failed");
     private static final Set<String> TERMINAL_STATUSES = Set.of(
             "succeeded", "partial", "failed", "cancelled", "ambiguous");
-
     private final SessionRepository sessions;
     private final SessionFollowUpItemRepository items;
     private final ChatRunRepository runs;
@@ -71,11 +68,9 @@ public class FollowUpQueueService {
     private final EntityManager entityManager;
     private final ApplicationEventPublisher events;
     private final TaskScheduler taskScheduler;
-    /** Derive the queued turn's tool face instead of trusting the request body. */
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private org.springframework.beans.factory.ObjectProvider<com.cc01cc.p.xihe.cp.chat.service.SessionGrantService>
             sessionGrantService;
-
     public FollowUpQueueService(SessionRepository sessions,
                                 SessionFollowUpItemRepository items,
                                 ChatRunRepository runs,
@@ -99,7 +94,6 @@ public class FollowUpQueueService {
         this.events = events;
         this.taskScheduler = taskScheduler;
     }
-
     @Order(Ordered.LOWEST_PRECEDENCE)
     @EventListener(ApplicationReadyEvent.class)
     @Transactional
@@ -135,7 +129,6 @@ public class FollowUpQueueService {
             items.saveAll(queue);
             pausedMissingChildren += missing.size();
         }
-
         List<String> queuedHeads = items.findDistinctQueuedHeadSessionIds(
                 SessionFollowUpItemRepository.OUTSTANDING_STATUSES);
         queuedHeads.forEach(sessionId -> publishAfterCommit(new FollowUpQueueWakeupEvent(sessionId)));
@@ -143,7 +136,6 @@ public class FollowUpQueueService {
                         + "pausedMissingChildren={} queuedHeadSessions={} readyEvent={}",
                 pausedMissingChildren, queuedHeads.size(), event.getClass().getSimpleName());
     }
-
     @Transactional
     public EnqueueResult enqueue(String sessionId, String userId, String workspaceId,
                                  String idempotencyKey, FollowUpCreateRequest request) {
@@ -156,7 +148,6 @@ public class FollowUpQueueService {
         String toolMode = grants == null
                 ? (effectiveWorkspaceId == null || effectiveWorkspaceId.isBlank() ? "none" : "workspace")
                 : grants.effectiveToolMode(sessionId, userId, effectiveWorkspaceId).mode();
-
         String hash = requestHash(sessionId, request, timeouts, unboundProvider, toolMode);
         SessionFollowUpItem previous = items.findBySessionIdAndIdempotencyKey(sessionId, idempotencyKey)
                 .orElse(null);
@@ -166,7 +157,6 @@ public class FollowUpQueueService {
             }
             return new EnqueueResult(snapshotLocked(sessionId), true);
         }
-
         List<SessionFollowUpItem> outstanding = outstanding(sessionId);
         boolean activeRun = runs.existsBySessionIdAndStatusIn(sessionId, ChatRunRepository.ACTIVE_LEASE_STATUSES);
         if (outstanding.isEmpty() && !activeRun) {
@@ -175,7 +165,6 @@ public class FollowUpQueueService {
         if (outstanding.size() >= CAPACITY_LIMIT) {
             throw conflict("FOLLOW_UP_QUEUE_FULL", "Session Follow-up queue is full");
         }
-
         String branchId = canonicalBranchId(sessionId, request.branchId());
         List<FileStorageService.ChatAttachment> attachments = validateAttachmentOwnership(
                 session, request.attachments(), false);
@@ -199,13 +188,11 @@ public class FollowUpQueueService {
         publishAfterCommit(new FollowUpQueueWakeupEvent(sessionId));
         return new EnqueueResult(snapshotLocked(sessionId), false);
     }
-
     @Transactional(readOnly = true)
     public FollowUpQueueSnapshot snapshot(String sessionId, String userId, String workspaceId) {
         requireAuthorizedSession(sessionId, userId, workspaceId);
         return snapshotLocked(sessionId);
     }
-
     @Transactional
     public FollowUpQueueSnapshot withdraw(String sessionId, String userId, String workspaceId, UUID itemId) {
         lockAuthorizedSession(sessionId, userId, workspaceId);
@@ -226,7 +213,6 @@ public class FollowUpQueueService {
         publishAfterCommit(new FollowUpQueueWakeupEvent(sessionId));
         return snapshotLocked(sessionId);
     }
-
     @Transactional
     public ContinueResult continueQueue(String sessionId, String userId, String workspaceId) {
         lockAuthorizedSession(sessionId, userId, workspaceId);
@@ -255,11 +241,6 @@ public class FollowUpQueueService {
         }
         return new ContinueResult(snapshotLocked(sessionId), changed);
     }
-
-    /**
-     * Applies a committed ChatRun terminal outcome to the FIFO. It is safe to
-     * invoke repeatedly; QueueItem status transitions are the idempotency fence.
-     */
     @Transactional
     public FollowUpQueueSnapshot settleTerminal(String sessionId, String runId, String status) {
         UUID runUuid = parseUuid(runId, "runId");
@@ -295,7 +276,6 @@ public class FollowUpQueueService {
             items.saveAll(outstanding);
             return snapshotLocked(sessionId);
         }
-
         if (consumedChild != null) {
             consumedChild.setStatus(SessionFollowUpItem.STATUS_COMPLETED);
             consumedChild.setCompletedAt(Instant.now());
@@ -313,12 +293,6 @@ public class FollowUpQueueService {
         items.saveAll(outstanding);
         return snapshotLocked(sessionId);
     }
-
-    /**
-     * Calls the supplied existing CP admission path while the Session and queue
-     * head are locked. The callback must create Message + ChatRun + Operation in
-     * this transaction and return their durable identifiers.
-     */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public AdmissionResult admitHead(String sessionId, Function<AdmissionContext, ChildAdmission> admission) {
         Session session = lockSession(sessionId);
@@ -349,7 +323,6 @@ public class FollowUpQueueService {
             pauseQueue(outstanding, head.getAnchorRunId(), reason);
             return new AdmissionResult(false, null, reason, snapshotLocked(sessionId));
         }
-
         ChildAdmission created = admission.apply(new AdmissionContext(session, head, attachments));
         if (created == null || created.runId() == null || created.messageId() == null) {
             throw new IllegalStateException("Chat admission callback returned incomplete durable identifiers");
@@ -370,8 +343,6 @@ public class FollowUpQueueService {
                 sessionId, head.getId(), created.runId().toString(), timeouts));
         return new AdmissionResult(true, created.runId(), null, snapshotLocked(sessionId));
     }
-
-    /** Rechecks logical File refs immediately before normal Chat admission. */
     @Transactional(readOnly = true)
     public AdmissionAttachments revalidateAttachmentsForAdmission(String sessionId, String userId,
                                                                   String workspaceId, UUID itemId) {
@@ -380,14 +351,12 @@ public class FollowUpQueueService {
                 .orElseThrow(() -> notFound("FOLLOW_UP_NOT_FOUND", "Follow-up item not found"));
         return revalidateAttachmentsForAdmission(session, item);
     }
-
     private AdmissionAttachments revalidateAttachmentsForAdmission(Session session, SessionFollowUpItem item) {
         List<String> ids = attachmentIds(item.getAttachmentRefs());
         List<FileStorageService.ChatAttachment> attached =
                 validateAttachmentOwnership(session, ids, true);
         return new AdmissionAttachments(List.copyOf(ids), List.copyOf(attached), attachmentInfos(item.getAttachmentRefs()));
     }
-
     private String headIneligibility(SessionFollowUpItem head) {
         if (head.getAnchorRunId() == null) {
             return PAUSE_STALE_ANCHOR;
@@ -408,7 +377,6 @@ public class FollowUpQueueService {
         }
         return null;
     }
-
     private void pauseQueue(List<SessionFollowUpItem> queue, UUID pauseRunId, String reason) {
         for (SessionFollowUpItem item : queue) {
             if (SessionFollowUpItem.STATUS_ADMITTED.equals(item.getStatus()) && item.getChildRunId() != null) {
@@ -420,7 +388,6 @@ public class FollowUpQueueService {
         }
         items.saveAll(queue);
     }
-
     private Session lockAuthorizedSession(String sessionId, String userId, String workspaceId) {
         requireTenant(userId, workspaceId);
         Session session = lockSession(sessionId);
@@ -433,7 +400,6 @@ public class FollowUpQueueService {
         }
         return session;
     }
-
     private Session requireAuthorizedSession(String sessionId, String userId, String workspaceId) {
         requireTenant(userId, workspaceId);
         UUID sessionUuid = parseUuid(sessionId, "sessionId");
@@ -443,7 +409,6 @@ public class FollowUpQueueService {
                 .orElseThrow(() -> notFound("SESSION_NOT_FOUND", "Session not found"));
         return session;
     }
-
     private Session lockSession(String sessionId) {
         lockTimeout.apply();
         Session session = sessions.findByIdForUpdate(parseUuid(sessionId, "sessionId"))
@@ -457,7 +422,6 @@ public class FollowUpQueueService {
         }
         return session;
     }
-
     private static void requireTenant(String userId, String workspaceId) {
         if (userId == null || workspaceId == null
                 || !userId.equals(TenantContext.getUserId())
@@ -465,12 +429,10 @@ public class FollowUpQueueService {
             throw new CpApiException(HttpStatus.NOT_FOUND, "SESSION_NOT_FOUND", "Session not found");
         }
     }
-
     private List<SessionFollowUpItem> outstanding(String sessionId) {
         return items.findBySessionIdAndStatusInOrderByQueueSequenceAsc(
                 sessionId, SessionFollowUpItemRepository.OUTSTANDING_STATUSES);
     }
-
     private FollowUpQueueSnapshot snapshotLocked(String sessionId) {
         List<SessionFollowUpItem> rows = items.findBySessionIdAndStatusInOrderByQueueSequenceAsc(
                 sessionId, List.of(SessionFollowUpItem.STATUS_QUEUED, SessionFollowUpItem.STATUS_PAUSED,
@@ -495,10 +457,6 @@ public class FollowUpQueueService {
                     attachmentInfos(row.getAttachmentRefs()), row.getBranchId(), row.getAnchorRunId(),
                     row.getPauseReason(), row.getChildRunId(), row.getChildMessageId(),
                     row.getCreatedAt(), row.getUpdatedAt(),
-                    // Pass the columns through VERBATIM — a null source_kind
-                    // means "no attribution" on the wire, not "human". Defaulting it here would
-                    // make every row without a source kind render as attributed, which is exactly the
-                    // "never unknown" rule the badge follows (DEV-032).
                     row.getSourceKind(),
                     row.getFromSessionId() == null
                             ? null : java.util.UUID.fromString(row.getFromSessionId()),
@@ -507,7 +465,6 @@ public class FollowUpQueueService {
         String state = paused ? "paused" : count == 0 ? "empty" : "queued";
         return new FollowUpQueueSnapshot(sessionId, state, count, CAPACITY_LIMIT, pauseReason, List.copyOf(views));
     }
-
     private List<FileStorageService.ChatAttachment> validateAttachmentOwnership(
             Session session, List<String> ids, boolean admission) {
         List<FileStorageService.ChatAttachment> result = new ArrayList<>();
@@ -533,7 +490,6 @@ public class FollowUpQueueService {
         }
         return result;
     }
-
     private ArrayNode attachmentRefs(
             List<FileStorageService.ChatAttachment> attachments) {
         ArrayNode refs = mapper.createArrayNode();
@@ -542,7 +498,6 @@ public class FollowUpQueueService {
         }
         return refs;
     }
-
     private List<AttachmentInfo> attachmentInfos(JsonNode refs) {
         List<String> ids = attachmentIds(refs);
         if (ids.isEmpty()) {
@@ -563,7 +518,6 @@ public class FollowUpQueueService {
         }
         return List.copyOf(result);
     }
-
     private static List<String> attachmentIds(JsonNode refs) {
         List<String> result = new ArrayList<>();
         if (refs != null && refs.isArray()) {
@@ -571,7 +525,6 @@ public class FollowUpQueueService {
         }
         return List.copyOf(result);
     }
-
     private String canonicalBranchId(String sessionId, String requestedBranchId) {
         String value;
         try {
@@ -582,7 +535,6 @@ public class FollowUpQueueService {
         branches.resolveVisibility(sessionId, value);
         return value;
     }
-
     private String requestHash(String sessionId, FollowUpCreateRequest request,
                                Map<String, Integer> timeouts, boolean unboundSession,
                                String toolMode) {
@@ -606,14 +558,12 @@ public class FollowUpQueueService {
             throw new IllegalStateException("Unable to hash Follow-up request", e);
         }
     }
-
     private static List<String> canonicalAttachmentIds(List<String> ids) {
         if (ids == null) {
             return List.of();
         }
         return ids.stream().map(id -> canonicalUuid(id, "attachmentId")).toList();
     }
-
     private static String canonicalUuid(String value, String field) {
         try {
             return UUID.fromString(value).toString();
@@ -621,7 +571,6 @@ public class FollowUpQueueService {
             throw new CpApiException(HttpStatus.BAD_REQUEST, "INVALID_REQUEST", field + " must be a UUID");
         }
     }
-
     private static Map<String, Integer> validateRequest(FollowUpCreateRequest request, boolean unboundProvider) {
         if (request == null || request.content() == null || request.content().isBlank()) {
             throw new CpApiException(HttpStatus.BAD_REQUEST, "INVALID_REQUEST", "content is required");
@@ -655,21 +604,18 @@ public class FollowUpQueueService {
         }
         return Map.copyOf(timeouts);
     }
-
     private static void validateIdempotencyKey(String key) {
         if (key == null || key.isBlank() || key.length() > 128) {
             throw new CpApiException(HttpStatus.BAD_REQUEST, "INVALID_REQUEST",
                     "Idempotency-Key must contain 1 to 128 characters");
         }
     }
-
     private static void withdrawRow(SessionFollowUpItem item) {
         item.setStatus(SessionFollowUpItem.STATUS_WITHDRAWN);
         item.setWithdrawnAt(Instant.now());
         item.setContent(null);
         item.setAttachmentRefs(null);
     }
-
     private static UUID parseUuid(String value, String field) {
         try {
             return UUID.fromString(value);
@@ -677,15 +623,12 @@ public class FollowUpQueueService {
             throw new CpApiException(HttpStatus.BAD_REQUEST, "INVALID_REQUEST", field + " must be a UUID");
         }
     }
-
     private static CpApiException conflict(String code, String detail) {
         return new CpApiException(HttpStatus.CONFLICT, code, detail);
     }
-
     private static CpApiException notFound(String code, String detail) {
         return new CpApiException(HttpStatus.NOT_FOUND, code, detail);
     }
-
     void publishAfterCommit(Object event) {
         if (!TransactionSynchronizationManager.isSynchronizationActive()) {
             publishEventOrDeferWake(event);
@@ -698,7 +641,6 @@ public class FollowUpQueueService {
             }
         });
     }
-
     private void publishEventOrDeferWake(Object event) {
         if (!(event instanceof FollowUpQueueWakeupEvent wake)) {
             events.publishEvent(event);
@@ -724,7 +666,6 @@ public class FollowUpQueueService {
             throw e;
         }
     }
-
     void scheduleAdmissionRetry(FollowUpQueueWakeupEvent failedEvent) {
         if (failedEvent.retryAttempt() >= MAX_ADMISSION_RETRIES) {
             logger.error("[LIFECYCLE] service=cp event=follow_up_admission_retry_exhausted "
@@ -732,7 +673,6 @@ public class FollowUpQueueService {
                     failedEvent.sessionId(), failedEvent.retryAttempt());
             return;
         }
-
         FollowUpQueueWakeupEvent retry = new FollowUpQueueWakeupEvent(
                 failedEvent.sessionId(), failedEvent.retryAttempt() + 1);
         Instant retryAt = Instant.now().plusMillis(LEASE_RECHECK_MARGIN_MILLIS);
@@ -757,7 +697,6 @@ public class FollowUpQueueService {
             }
         }
     }
-
     public record AdmissionAttachments(
             List<String> fileIds,
             List<FileStorageService.ChatAttachment> files,

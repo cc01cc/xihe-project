@@ -3,41 +3,18 @@ package com.cc01cc.p.xihe.cp.chat;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
-
 import java.util.List;
 
-/**
- * The pluggable answerer chain for one
- * {@code ask} verdict.
- *
- * <p>Contract: {@code spec/security/approval.md}. Answerers are consulted in order
- * ({@code user} → {@code auto_review}):
- * {@code DEFER} and {@code UNAVAILABLE} fall through to the next answerer, and the first
- * {@code ALLOW}/{@code DENY} wins. An answerer that throws or returns nothing is treated as
- * {@code UNAVAILABLE} with a safe lifecycle log — an answerer failure can never become an
- * allow. When no answerer can answer (all-UNAVAILABLE, or an empty chain) the chain reports
- * {@link #ANSWERER_NONE}: the caller owns the fail-closed reject so that a pending row nobody
- * can answer is never persisted ("no available answerer ⇒ deny").</p>
- */
 @Component
 public class AnswererChain {
-
     private static final Logger logger = LoggerFactory.getLogger(AnswererChain.class);
-
-    /** Audit id used when no answerer produced an answer. */
     public static final String ANSWERER_NONE = "none";
-
     private final List<ApprovalAnswerer> answerers;
-
     public AnswererChain(List<ApprovalAnswerer> answerers) {
         this.answerers = List.copyOf(answerers);
     }
-
-    /** One chain result: which answerer answered, the effective outcome and its safe reason. */
     public record Resolution(String answerer, ApprovalAnswerer.Outcome outcome, String reason) {
     }
-
-    /** Resolve one ask in order, with per-answerer failure isolation. */
     public Resolution resolve(ApprovalAnswerer.Ask ask) {
         ApprovalAnswerer.Answer deferred = null;
         String deferredBy = null;
@@ -59,7 +36,6 @@ public class AnswererChain {
         return new Resolution(ANSWERER_NONE, ApprovalAnswerer.Outcome.UNAVAILABLE,
                 "no answerer is available");
     }
-
     private ApprovalAnswerer.Answer safeAnswer(ApprovalAnswerer answerer, ApprovalAnswerer.Ask ask) {
         try {
             ApprovalAnswerer.Answer answer = answerer.answer(ask);
@@ -75,7 +51,6 @@ public class AnswererChain {
             return ApprovalAnswerer.Answer.unavailable("answerer failed");
         }
     }
-
     private static String answererId(ApprovalAnswerer answerer) {
         try {
             String id = answerer.id();

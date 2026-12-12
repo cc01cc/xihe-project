@@ -13,15 +13,11 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/internal/v1/provider-leases")
 public class ProviderCredentialLeaseController {
-
     private static final Logger logger = LoggerFactory.getLogger(ProviderCredentialLeaseController.class);
-
     private final ProviderCredentialLeaseService leases;
-
     public ProviderCredentialLeaseController(ProviderCredentialLeaseService leases) {
         this.leases = leases;
     }
-
     @PostMapping("/redeem")
     public ResponseEntity<?> redeem(@RequestBody RedeemRequest request) {
         try {
@@ -34,7 +30,6 @@ public class ProviderCredentialLeaseController {
                     HttpStatus.CONFLICT, "PROVIDER_CREDENTIAL_LEASE_INVALID", e.getMessage());
         }
     }
-
     public record RedeemRequest(
             String lease,
             String runId,

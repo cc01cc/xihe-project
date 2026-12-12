@@ -10,7 +10,6 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
-
 import com.cc01cc.p.xihe.cp.auth.AgentRunTokenAuthentication;
 import com.cc01cc.p.xihe.cp.auth.AgentRunTokenService;
 import com.cc01cc.p.xihe.cp.auth.AgentServiceAuthentication;
@@ -22,17 +21,14 @@ import java.security.MessageDigest;
 
 @Component
 public class InternalTokenFilter extends OncePerRequestFilter {
-
     private static final Logger log = LoggerFactory.getLogger(InternalTokenFilter.class);
     private static final String RUN_LEASE_HEADER = "x-xh-run-lease";
-
     private final String expectedToken;
     private final String expectedAgentToken;
     private final AgentRunTokenService runTokens;
     private final RuntimeInfraEndpointMatcher endpointMatcher;
     private final AgentServiceEndpointMatcher agentEndpointMatcher;
     private final RunLeaseEndpointPolicy runLeasePolicy;
-
     public InternalTokenFilter(
             @Value("${cp.runtime-service-token:}") String expectedToken,
             @Value("${cp.agent-api-token:}") String expectedAgentToken,
@@ -47,7 +43,6 @@ public class InternalTokenFilter extends OncePerRequestFilter {
         this.agentEndpointMatcher = agentEndpointMatcher;
         this.runLeasePolicy = runLeasePolicy;
     }
-
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response,
                                     FilterChain filterChain) throws ServletException, IOException {
@@ -85,8 +80,6 @@ public class InternalTokenFilter extends OncePerRequestFilter {
             log.debug("Agent service authenticated: {} {}",
                     request.getMethod(), request.getRequestURI());
         } else if (bearerToken != null && RunLeaseCodec.looksLikeLease(bearerToken)) {
-            // The Lease has one inbound channel. A Lease-shaped bearer here is the old
-            // transport, and silently honoring it would recreate a dual-read credential path.
             log.warn("[RUN_LEASE] service=cp event=rejected status={} method={} uri={} "
                             + "reason=lease_in_authorization",
                     AgentRunTokenService.Status.MISSING,
@@ -96,13 +89,9 @@ public class InternalTokenFilter extends OncePerRequestFilter {
         }
         filterChain.doFilter(request, response);
     }
-
     private boolean authenticateRunLease(String token, HttpServletRequest request,
                                          HttpServletResponse response) throws IOException {
         long requiredOperations = runLeasePolicy.requiredOperation(request.getRequestURI());
-        // A Lease is valid only on a positive-listed run surface. "No matching rule"
-        // must never become "zero required operations", because that would let a run
-        // credential reach arbitrary internal/user endpoints.
         if (requiredOperations == 0L) {
             log.warn("[RUN_LEASE] service=cp event=rejected status={} method={} uri={}",
                     AgentRunTokenService.Status.OPERATION_NOT_ALLOWED,
@@ -129,9 +118,6 @@ public class InternalTokenFilter extends OncePerRequestFilter {
             writeRunLeaseProblem(response, verification.status());
             return false;
         }
-        // Query parameters are a second declaration channel (attachments and
-        // context snapshots carry runId in the query). Reject any contradiction
-        // even when the path/header declaration already matched.
         if (!verification.context().coversRun(request.getParameter("runId"))
                 || !verification.context().covers(
                         request.getParameter("workspaceId"),
@@ -148,7 +134,6 @@ public class InternalTokenFilter extends OncePerRequestFilter {
                 verification.context().runId(), request.getMethod(), request.getRequestURI());
         return true;
     }
-
     private static String bearerToken(HttpServletRequest request) {
         String authHeader = request.getHeader("Authorization");
         if (authHeader == null || !authHeader.startsWith("Bearer ")) {
@@ -156,7 +141,6 @@ public class InternalTokenFilter extends OncePerRequestFilter {
         }
         return trimToNull(authHeader.substring(7));
     }
-
     private static String trimToNull(String value) {
         if (value == null) {
             return null;
@@ -164,7 +148,6 @@ public class InternalTokenFilter extends OncePerRequestFilter {
         String trimmed = value.trim();
         return trimmed.isEmpty() ? null : trimmed;
     }
-
     private static String firstNonBlank(String... values) {
         if (values == null) {
             return null;
@@ -176,7 +159,6 @@ public class InternalTokenFilter extends OncePerRequestFilter {
         }
         return null;
     }
-
     private static void writeRunLeaseProblem(HttpServletResponse response,
                                              AgentRunTokenService.Status status)
             throws IOException {
@@ -198,19 +180,16 @@ public class InternalTokenFilter extends OncePerRequestFilter {
             + (scopeDenied ? "Forbidden" : "Unauthorized") + "\","
             + "\"status\":" + (scopeDenied ? 403 : 401) + ",\"code\":\"" + code + "\"}");
     }
-
     private boolean tokenMatchesRuntimeInfrastructure(String token) {
         return !token.isBlank()
                 && !expectedToken.isBlank()
                 && constantTimeEquals(token, expectedToken);
     }
-
     private boolean tokenMatchesAgentService(String token) {
         return !token.isBlank()
                 && !expectedAgentToken.isBlank()
                 && constantTimeEquals(token, expectedAgentToken);
     }
-
     private static void writeRuntimeScopeDenied(HttpServletResponse response) throws IOException {
         response.setStatus(HttpServletResponse.SC_FORBIDDEN);
         response.setContentType("application/problem+json");
@@ -219,7 +198,6 @@ public class InternalTokenFilter extends OncePerRequestFilter {
                 + "\"status\":403,\"code\":\"RUNTIME_SCOPE_DENIED\","
                 + "\"detail\":\"Runtime infrastructure credential is not valid for this endpoint\"}");
     }
-
     private static void writeAgentScopeDenied(HttpServletResponse response) throws IOException {
         response.setStatus(HttpServletResponse.SC_FORBIDDEN);
         response.setContentType("application/problem+json");
@@ -228,7 +206,6 @@ public class InternalTokenFilter extends OncePerRequestFilter {
                 + "\"status\":403,\"code\":\"AGENT_SERVICE_SCOPE_DENIED\","
                 + "\"detail\":\"Agent service credential is not valid for this endpoint\"}");
     }
-
     private static boolean constantTimeEquals(String presented, String expected) {
         if (presented == null || expected == null) {
             return false;
@@ -238,4 +215,3 @@ public class InternalTokenFilter extends OncePerRequestFilter {
             expected.getBytes(StandardCharsets.UTF_8));
     }
 }
-

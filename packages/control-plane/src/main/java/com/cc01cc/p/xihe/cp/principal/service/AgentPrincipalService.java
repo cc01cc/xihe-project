@@ -44,29 +44,10 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
-/**
- * Lifecycle writes for stable Agent principals and Workspace-local permission caps.
- *
- * <p>User/Workspace identity reads go through the Auth and
- * Workspace narrow entries; the agent-principal default grant write is owned
- * by Policy ({@link GrantDefaultService#createAgentPrincipalGrant}). Direct
- * User/Workspace/Grant-repository access (there is no {@code workspace_users} table: workspace
- * membership is a role binding) is limited to this
- * service's own AgentPrincipal/WorkspaceAgent tables plus the Policy grant
- * <em>reads</em> used for permission ceilings (reads stay until a dedicated
- * Policy query seam is approved).
- */
 @Service
 public class AgentPrincipalService implements ApplicationEventPublisherAware {
-    /**
-     * The default preset an agent principal is bound to when a
-     * workspace binding is created without an explicit preset set. The value lives in
-     * {@link SystemGrantPresetCatalog} (the seed catalog is the truth for default grants); this is
-     * only the local name for that catalog constant.
-     */
     static final String DEFAULT_AGENT_WORKSPACE_ROLE =
             SystemGrantPresetCatalog.DEFAULT_AGENT_WORKSPACE_PRESET;
-    /** The instance role a fresh principal is bound to (agent-user seed, no frozen ceiling). */
     static final String DEFAULT_AGENT_INSTANCE_ROLE = "AGENT_USER";
     final AgentPrincipalRepository agentPrincipalRepository;
     final AuthorizationGrantRepository grantRepository;
@@ -79,18 +60,13 @@ public class AgentPrincipalService implements ApplicationEventPublisherAware {
     final ObjectMapper objectMapper;
     final AgentTemplateService agentTemplateService;
     final AuthzContext authzContext;
-    /** The instance-administrator bypass is an action atom, not a role name. */
     final RequesterAuthority requesterAuthority;
-    /** The structural default workspace binding passes the grant-side subset guard. */
     final com.cc01cc.p.xihe.cp.policy.GrantabilityGuard grantability;
-    /** 锁序：instance mutex → role 行（稳定序）→ 主体/绑定/用户（GrantPresetAdmin 同协议）。 */
     final com.cc01cc.p.xihe.cp.auth.repository.InstanceOwnerRepository owners;
-    /** Roles are the permission source, so bindings and materialization live here. */
     final GrantPresetBindingRepository roleBindingRepository;
     final GrantPresetRepository roleRepository;
     final GrantPresetAtomRepository rolePermissionRepository;
     final PresetGrantMaterializer roleMaterializer;
-    /** The subject's org-unit governance grants join every evaluation read. */
     final com.cc01cc.p.xihe.cp.policy.OrgUnitGrants orgUnitGrants;
     final PrincipalCreationSupport creation;
     public final PrincipalCapSupport cap;
@@ -158,12 +134,10 @@ public class AgentPrincipalService implements ApplicationEventPublisherAware {
         this.settings = new PrincipalSettingsSupport(this);
         this.reads = new PrincipalReadSupport(this);
     }
-
     @Override
     public void setApplicationEventPublisher(ApplicationEventPublisher applicationEvents) {
         this.applicationEvents = applicationEvents;
     }
-
     @org.springframework.beans.factory.annotation.Autowired
     void setLifecycleCollaborators(AgentLifecycleService agentLifecycle,
                                    com.cc01cc.p.xihe.cp.chat.repository.ChatRunRepository chatRuns,
@@ -175,12 +149,9 @@ public class AgentPrincipalService implements ApplicationEventPublisherAware {
         this.lifecycle.setLifecycleCollaborators(agentLifecycle, authzContext, chatRuns,
                 participants, runTokens, cancellations, wakeProjections, sse);
     }
-
-
     void requestAdviceProjection(UUID principalId) {
         applicationEvents.publishEvent(new AdviceProjectionRequested(principalId));
     }
-/** Thin delegates to the split clusters; behavior and signatures are unchanged. */
     @Transactional
     public AgentPrincipal createPrincipalFromTemplate(String actorUserId, String name, String templateId, String defaultModelProvider, String defaultModelName, JsonNode allowedModels, JsonNode hooks,
                 String origin, String presetId, List<UUID> roleIds) {
@@ -246,7 +217,6 @@ public class AgentPrincipalService implements ApplicationEventPublisherAware {
         requestAdviceProjection(principalId);
         return removed;
     }
-    // The workspace declares no default-agent flag, so there is no set/clear/read trio to delegate.
     @Transactional(readOnly = true)
     public boolean isSessionAgentUsable(UUID workspaceId, UUID principalId) { return this.binding.isSessionAgentUsable(workspaceId, principalId); }
     @Transactional(readOnly = true, noRollbackFor = CpApiException.class)
@@ -267,24 +237,15 @@ public class AgentPrincipalService implements ApplicationEventPublisherAware {
     public PrincipalSettings applyPrincipalSettings(String actorUserId, UUID principalId, PrincipalSettingsPatch patch) {
         return applySettingsWithPersonaHistory(actorUserId, principalId, patch);
     }
-
-    /** Read face for the persona history; visibility is the same principal read gate. */
     @Transactional(readOnly = true)
     public List<PersonaRevision> personaRevisions(String actorUserId, UUID principalId) {
         getPrincipal(actorUserId, principalId);
         return readPersonaRevisions(principalId);
     }
-
-    /** Restore appends a new revision; old revisions are never rewritten. */
     @Transactional
     public PrincipalSettings restorePersonaRevision(String actorUserId, UUID principalId, int revision) {
         return restorePersonaRevisionInternal(actorUserId, principalId, revision);
     }
-
-    /**
-     * Seed hook: the bootstrap seeder owns no persona policy, but it must give the three
-     * default subjects distinct initial revisions.
-     */
     @Transactional
     public AgentPrincipal seedPersona(UUID principalId, String personaId, String systemPrompt) {
         AgentPrincipal principal = agentPrincipalRepository.findById(principalId)
@@ -319,33 +280,16 @@ public class AgentPrincipalService implements ApplicationEventPublisherAware {
             .comparing((WorkspaceAgentView view) -> view.name() == null
                     ? "" : view.name().toLowerCase(java.util.Locale.ROOT))
             .thenComparing(view -> view.principalId().toString());
-    /** Same ordering rule as {@link #WORKSPACE_AGENT_LIST_ORDER} — both lists render in one panel. */
     static final java.util.Comparator<BindableCandidate> BINDABLE_CANDIDATE_ORDER = java.util.Comparator
             .comparing((BindableCandidate candidate) -> candidate.name() == null
                     ? "" : candidate.name().toLowerCase(java.util.Locale.ROOT))
             .thenComparing(candidate -> candidate.principalId().toString());
-    /** Effective cap plus hit source and grant provenance (the single evaluation result). */
     record CapEvaluation(Set<GrantIntersectionEvaluator.PermissionAtom> effective,
                                  String bindingSource, List<UUID> principalGrantIds,
                                  List<UUID> bindingGrantIds, Map<String, String> grantSources,
                                  ActiveWorkspaceBinding binding) {}
-    /** An atom set plus the grant-row ids that produced it (read-face provenance). */
     public record AtomEvaluation(Set<GrantIntersectionEvaluator.PermissionAtom> atoms, List<UUID> grantIds,
                                   Map<String, String> grantSources) {}
-    /**
-     * Grant id → source label, covering the same rows as {@link #grantIds} (scoped rows plus
-     * the org-unit expansion). The map is the contract's {@code provenance.grantSources}; its key set
-     * must equal the union of the two id lists, so both are derived from the SAME row lists.
-     *
-     * <p>A row whose {@code id} is null is skipped: {@code OrgUnitGrantExpander.toGrant} leaves the
-     * id null on purpose (an id is filled by {@code @PrePersist}, so null witnesses "never persisted")
-     * — and such a row cannot key a map at all. That is why {@code org_unit} stays an unreachable
-     * label on the wire today (DEV-018); the vocabulary still carries it so a future persisted
-     * org-unit row is not mislabelled.</p>
-     *
-     * <p>Package-private for the null-id regression test: the wire cannot produce such a row without
-     * an org-unit binding, so the boundary is asserted directly on this seam.</p>
-     */
     static Map<String, String> grantSources(List<AuthorizationGrant> rows,
                                             java.util.Collection<AuthorizationGrant> expanded) {
         Map<String, String> labels = new LinkedHashMap<>();
@@ -357,40 +301,21 @@ public class AgentPrincipalService implements ApplicationEventPublisherAware {
         }
         return labels;
     }
-    /** 主体的默认模型身份；未设置时两个字段都为 null。 */
     public record DefaultModel(String provider, String model) {}
-    /**
-     * Live-cap read-face result. {@code effectiveCap} is byte-identical to
-     * {@link #resolveCapFor}; {@code bindingSource} is the hit source of the binding atoms
-     * ({@code binding-snapshot} or {@code role-binding}); the grant-id lists are the provenance
-     * (P1-1). Neither id list ever carries an org-unit synthetic entry: that row has no id yet
-     * (filled by {@code @PrePersist}, DEV-018) and its existence is expressed only by the cap atom
-     * it contributes. A disabled principal never reaches a 200 here (409 upstream), so
-     * {@code disabled} is always false on the wire and kept only to document the state dimension.
-     */
     public record EffectiveCapResult(UUID principalId, UUID workspaceId, JsonNode effectiveCap,
                                      String bindingSource, List<UUID> principalGrantIds,
                                      List<UUID> bindingGrantIds, Map<String, String> grantSources,
                                      boolean bound, boolean disabled) {}
-    /** Durable-audit marker for the system-materialized workspace default roster. */
     static final String DEFAULT_MATERIALIZE_SOURCE = "default-materialize";
-    /** The persona is a bounded plain-text document in the frozen snapshot. */
     static final int SYSTEM_PROMPT_MAX_LENGTH = 65_536;
-    /**
-     * One PATCH's parsed documents. The presence flags exist because a present-but-null document means
-     * "clear the column" while an absent one means "leave it alone" — {@code JsonNode} alone cannot say both.
-     */
     public record PrincipalSettingsPatch(JsonNode hooks, boolean hooksPresent,
                                          JsonNode contextPolicy, boolean contextPolicyPresent,
                                          JsonNode delegationPolicy, boolean delegationPolicyPresent,
                                          String defaultModelProvider, boolean defaultModelProviderPresent,
                                          String defaultModelName, boolean defaultModelNamePresent,
                                          JsonNode allowedModels, boolean allowedModelsPresent,
-                                         // present+null clears the persona, absent keeps it.
                                          String systemPrompt, boolean systemPromptPresent,
-                                         // null = absent (keep); true/false = write.
                                          Boolean acceptsDelegation) {
-        /** Documents-only patch (no model-intent keys): every model-intent key is absent. */
         public PrincipalSettingsPatch(JsonNode hooks, boolean hooksPresent,
                                       JsonNode contextPolicy, boolean contextPolicyPresent,
                                       JsonNode delegationPolicy, boolean delegationPolicyPresent) {
@@ -398,8 +323,6 @@ public class AgentPrincipalService implements ApplicationEventPublisherAware {
                     delegationPolicyPresent, null, false, null, false, null, false,
                     null, false, null);
         }
-
-        /** Patch without target-side consent: {@code acceptsDelegation} is absent. */
         public PrincipalSettingsPatch(JsonNode hooks, boolean hooksPresent,
                                       JsonNode contextPolicy, boolean contextPolicyPresent,
                                       JsonNode delegationPolicy, boolean delegationPolicyPresent,
@@ -413,21 +336,13 @@ public class AgentPrincipalService implements ApplicationEventPublisherAware {
                     systemPrompt, systemPromptPresent, null);
         }
     }
-    /**
-     * The subject-level documents and model intent after a write, all read back from the persisted row
-     * (the model-intent triple lets the edit face render persisted state, including a kept half).
-     */
     public record PrincipalSettings(JsonNode hooks, JsonNode contextPolicy, JsonNode delegationPolicy,
                                     String defaultModelProvider, String defaultModelName,
                                     JsonNode allowedModels, String systemPrompt,
                                     boolean acceptsDelegation) {}
-
     public record AdviceProjectionRequested(UUID principalId) {
     }
-
-    /** One readable persona revision. The text is returned; audit logs still carry only a hash. */
     public record PersonaRevision(int revision, String systemPrompt, String createdAt, String createdBy) {}
-
     private PrincipalSettings applySettingsWithPersonaHistory(String actorUserId, UUID principalId,
                                                               PrincipalSettingsPatch patch) {
         AgentPrincipal principal = agentPrincipalRepository.findById(principalId)
@@ -467,7 +382,6 @@ public class AgentPrincipalService implements ApplicationEventPublisherAware {
         agentPrincipalRepository.save(updated);
         return result;
     }
-
     private PrincipalSettings restorePersonaRevisionInternal(String actorUserId, UUID principalId,
                                                              int revision) {
         AgentPrincipal principal = agentPrincipalRepository.findById(principalId)
@@ -483,13 +397,11 @@ public class AgentPrincipalService implements ApplicationEventPublisherAware {
                 target.systemPrompt(), true);
         return applyPrincipalSettings(actorUserId, principalId, patch);
     }
-
     private List<PersonaRevision> readPersonaRevisions(UUID principalId) {
         AgentPrincipal principal = agentPrincipalRepository.findById(principalId)
                 .orElseThrow(AgentPrincipalService::principalNotFound);
         return readPersonaRevisions(principal);
     }
-
     private List<PersonaRevision> readPersonaRevisions(AgentPrincipal principal) {
         ObjectNode snapshot = snapshot(principal);
         ensureInitialPersonaRevision(snapshot, principal,
@@ -509,14 +421,12 @@ public class AgentPrincipalService implements ApplicationEventPublisherAware {
         result.sort(java.util.Comparator.comparingInt(PersonaRevision::revision).reversed());
         return List.copyOf(result);
     }
-
     private static ObjectNode snapshot(AgentPrincipal principal) {
         JsonNode raw = principal.getTemplateSnapshot();
         return raw != null && raw.isObject()
                 ? ((ObjectNode) raw).deepCopy()
                 : tools.jackson.databind.node.JsonNodeFactory.instance.objectNode();
     }
-
     private static void ensureInitialPersonaRevision(ObjectNode snapshot, AgentPrincipal principal,
                                                      String currentPrompt) {
         if (!snapshot.hasNonNull("personaId")) {
@@ -545,11 +455,9 @@ public class AgentPrincipalService implements ApplicationEventPublisherAware {
         first.put("createdBy", principal.getCreatedByUserId() == null
                 ? "" : principal.getCreatedByUserId());
     }
-
     private static String normalizePersonaPrompt(String value) {
         return value == null || value.isBlank() ? null : value;
     }
-
     private static String optionalText(JsonNode node, String field) {
         if (node == null || node.path(field).isMissingNode() || !node.path(field).isTextual()) {
             return null;
@@ -557,12 +465,10 @@ public class AgentPrincipalService implements ApplicationEventPublisherAware {
         String value = node.path(field).asText();
         return value.isBlank() ? null : value;
     }
-
     private static CpApiException principalNotFound() {
         return new CpApiException(HttpStatus.NOT_FOUND, "AGENT_PRINCIPAL_NOT_FOUND",
                 "Agent principal not found");
     }
-    /** Keeps only the candidate atoms the ceiling covers; the intersection is computed, never written back. */
     Set<GrantIntersectionEvaluator.PermissionAtom> retainCovered(
             Set<GrantIntersectionEvaluator.PermissionAtom> candidate,
             Set<GrantIntersectionEvaluator.PermissionAtom> ceiling) {
@@ -574,25 +480,13 @@ public class AgentPrincipalService implements ApplicationEventPublisherAware {
         }
         return Set.copyOf(result);
     }
-    /** Wire projection of a principal (list route, not the workspace binding). */
     public record AgentPrincipalView(UUID principalId, String name, String templateId, String templateName,
                                      Instant createdAt, String origin,
                                      String defaultModelProvider, String defaultModelName,
-                                     // Agent ↔ model is many-to-one: one principal binds exactly one
-                                     // provider+model intent, so an allow-list carries no authority.
-                                     // {@code allowedModels} stays in the wire shape — accepted by
-                                     // PATCH and echoed back for rows that already hold an array —
-                                     // but nothing selects a model from it and the UI does not
-                                     // render it; no new logic may read it.
                                      JsonNode allowedModels, Instant disabledAt, JsonNode hooks,
                                      JsonNode contextPolicy,
-                                     // The editable persona lives in template_snapshot.systemPrompt;
-                                     // the read face exposes only that key, never the CP-owned
-                                     // snapshot keys beside it.
                                      String systemPrompt,
-                                     // Target-side consent, read by the delegation governance UI.
                                      boolean acceptsDelegation,
-                                     // Read-only user-data partition governance facts.
                                      String dataPartition,
                                      String contentVisibilityPolicy) {}
     public record WorkspaceAgentView(UUID principalId, String name, String templateId,
@@ -600,50 +494,32 @@ public class AgentPrincipalService implements ApplicationEventPublisherAware {
                                      JsonNode permissions,
                                      boolean bound, boolean disabled, JsonNode hooks,
                                      JsonNode contextPolicy,
-                                     // The workspace-scoped roles that authorize this row.
                                      java.util.List<UUID> roleIds,
-                                     // Provenance of the frozen cap (null = no cap row).
                                      String capSource,
-                                     // The subject's model intent must be on this list —
-                                     // the first-run wizard verifies the seeded Lead through it.
                                      String defaultModelProvider,
                                      String defaultModelName) {}
-    /**
-     * One bindable-candidate row. {@code origin} distinguishes the builtin system preset from an
-     * ordinary organization member without reintroducing a second management axis.
-     */
     public record BindableCandidate(UUID principalId, String name, String origin,
                                     boolean disabled,
                                     boolean bindable, String unbindableReason) {}
     record ActiveWorkspaceBinding(AgentPrincipal principal, WorkspaceAgent workspaceAgent) {}
-
-    /**
-     * Persona read/restore face. Nested in the service file so the controller can only call the
-     * already-authorized service methods and cannot grow a second persistence path.
-     */
     @RestController
     @RequestMapping("/api/v1/agent-principals/{principalId}/persona")
     public static class PersonaRevisionController {
-
         private final AgentPrincipalService service;
-
         public PersonaRevisionController(AgentPrincipalService service) {
             this.service = service;
         }
-
         @GetMapping("/revisions")
         List<PersonaRevision> revisions(@PathVariable String principalId) {
             return service.personaRevisions(TenantContext.getUserId(),
                     parse(principalId));
         }
-
         @PostMapping("/revisions/{revision}/restore")
         ResponseEntity<Void> restore(@PathVariable String principalId,
                                      @PathVariable int revision) {
             service.restorePersonaRevision(TenantContext.getUserId(), parse(principalId), revision);
             return ResponseEntity.noContent().build();
         }
-
         private static UUID parse(String value) {
             try {
                 return UUID.fromString(value);

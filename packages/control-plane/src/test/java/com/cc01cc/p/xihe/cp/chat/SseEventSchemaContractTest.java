@@ -8,34 +8,24 @@ import com.networknt.schema.SpecificationVersion;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
-
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * Validates Control Plane session SSE payloads against the single-source contract
- * {@code spec/protocol/event-stream.schema.json}.
- */
 class SseEventSchemaContractTest {
-
     private static final ObjectMapper MAPPER = new ObjectMapper();
     private static final Path SCHEMA_PATH = Path.of("..", "..", "spec", "protocol", "event-stream.schema.json");
-
     @Test
     void cpSsePayloadsConformToSingleSourceSchema() throws Exception {
         String schemaText = Files.readString(SCHEMA_PATH);
         JsonNode rootSchema = MAPPER.readTree(schemaText);
         assertTrue(rootSchema.path("$defs").has("token"));
         assertTrue(rootSchema.path("$defs").has("derived_state_changed"));
-
         SchemaRegistry registry = SchemaRegistry.withDefaultDialect(SpecificationVersion.DRAFT_2020_12);
         Schema schema = registry.getSchema(schemaText, InputFormat.JSON);
-
         List<String> validFrames = List.of(
                 """
                 {"type":"token","content":"hello","hint":"text","runId":"r-1"}
@@ -59,13 +49,10 @@ class SseEventSchemaContractTest {
                 {"type":"done","requestId":"rq-1","runId":"r-1","outcome":"completed","synthetic":false}
                 """
         );
-
         for (String frame : validFrames) {
             List<Error> errors = schema.validate(frame, InputFormat.JSON);
             assertEquals(List.of(), errors, () -> "Schema rejected valid CP frame: " + frame + " -> " + errors);
         }
-
-        // Negative probe: derived_state_changed missing required "at" or invalid error/token
         List<Error> invalidToken = schema.validate("{\"type\":\"token\",\"hint\":\"text\"}", InputFormat.JSON);
         assertFalse(invalidToken.isEmpty(), "token without content must fail schema validation");
     }

@@ -10,20 +10,11 @@ import com.cc01cc.p.xihe.cp.chat.service.SessionParticipantService;
 import jakarta.persistence.EntityManager;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
-
 import java.time.Instant;
 import java.util.UUID;
 
-/**
- * The two ways a spawn acquires its child Session — create a fresh {@code kind=spawn}
- * child, or resolve the existing child named by {@code targetSessionId}.
- *
- * <p>Extracted from {@code SpawnSubmissionCoordinator} because the coordinator crossed the
- * 500-line/150-line review limits. Behaviour, ordering and fail-closed checks are unchanged.</p>
- */
 @Component
 public class SpawnChildSessionFactory {
-
     private final SessionRepository sessionRepository;
     private final EntityManager entityManager;
     private final SessionParticipantService sessionParticipantService;
@@ -32,7 +23,6 @@ public class SpawnChildSessionFactory {
     private final SessionAllowedConfigService sessionAllowedConfigService;
     private final DelegationBudgetService delegationBudgetService;
     private final SpawnAuditWriter spawnAuditWriter;
-
     public SpawnChildSessionFactory(
             SessionRepository sessionRepository, EntityManager entityManager,
             SessionParticipantService sessionParticipantService,
@@ -50,19 +40,9 @@ public class SpawnChildSessionFactory {
         this.delegationBudgetService = delegationBudgetService;
         this.spawnAuditWriter = spawnAuditWriter;
     }
-
-    /**
-     * The standard spawn child: it inherits the parent's frozen config and gets the one default-TO
-     * roster row the mention/wake chain needs.
-     */
     public Session createFresh(Session parentSession, ChatRun parentRun, String childAgentPrincipalId) {
         return createFresh(parentSession, parentSession, parentRun, childAgentPrincipalId);
     }
-
-    /**
-     * Source-aware creation used by {@code contextMode=fork}: provenance and frozen configuration
-     * follow the session being forked, while the workspace/user still come from the spawning Run.
-     */
     public Session createFresh(Session sourceSession, Session parentSession, ChatRun parentRun,
                                String childAgentPrincipalId) {
         Session childSession = new Session(parentRun.getWorkspaceId(), parentRun.getUserId(),
@@ -72,8 +52,6 @@ public class SpawnChildSessionFactory {
         childSession.setSpawnedFromSessionId(sourceSession.getId());
         childSession.setSpawnedFromRunId(parentRun.getId());
         childSession.setSpawnedAt(Instant.now());
-        // There is no per-Session cap column: the child's cap is resolved live from its own
-        // principal at run time. The active-binding gate stays explicit here (fail-closed).
         agentPrincipalService.requireActiveWorkspaceBinding(childAgentPrincipalId,
                 parentRun.getWorkspaceId());
         childSession.setModelProvider(sourceSession.getModelProvider());
@@ -84,8 +62,6 @@ public class SpawnChildSessionFactory {
         childSession.setContextTemplateLayer(sourceSession.getContextTemplateLayer());
         childSession.setContextTemplateId(sourceSession.getContextTemplateId());
         childSession.setContextTemplateVersion(sourceSession.getContextTemplateVersion());
-        // A child inherits the parent's frozen config and never re-merges the upper layers; a parent
-        // without a snapshot is a broken data invariant, not a fallback case.
         childSession.setConfigSnapshot(sessionConfigSnapshotService
                 .deriveForChild(sourceSession.getConfigSnapshot(), sourceSession.getId()));
         sessionRepository.saveAndFlush(childSession);
@@ -93,17 +69,9 @@ public class SpawnChildSessionFactory {
                 new SessionAllowedConfigService.ParentSnapshot(
                         sourceSession.getId(), sourceSession.getKind(), parentRun.getBudgetConsumed()),
                 childSession.getConfigSnapshot());
-        // A spawn child is a standard Session, so it must own
-        // a default TO set (same rule as create/fork). Existing children are not backfilled.
         sessionParticipantService.ensureDefaultToParticipant(childSession.getId(), childAgentPrincipalId);
         return childSession;
     }
-
-    /**
-     * {@code targetSessionId} must name an existing spawn child of the SAME root tree,
-     * workspace and owner, whose default-TO agent is the one this spawn is addressed to. Any mismatch
-     * fails closed before a run row is written.
-     */
     public Session resolveReuseTarget(String targetSessionId, Session parentSession, ChatRun parentRun,
                                       String childAgentPrincipalId,
                                       SpawnAgents.SpawnArguments arguments) {
@@ -152,8 +120,6 @@ public class SpawnChildSessionFactory {
         }
         return target;
     }
-
-    /** The roster row admission must freeze with for a targeted spawn/delegation. */
     public String responderParticipantId(UUID sessionId, String agentPrincipalId) {
         return sessionParticipantService
                 .participantIdForPrincipal(sessionId, UUID.fromString(agentPrincipalId))
@@ -161,7 +127,6 @@ public class SpawnChildSessionFactory {
                 .orElseThrow(() -> new CpApiException(HttpStatus.CONFLICT, "PARTICIPANT_NOT_FOUND",
                         "The spawned Run target is not a participant of its Session"));
     }
-
     private void refused(ChatRun parentRun, SpawnAgents.SpawnArguments arguments, String reason) {
         spawnAuditWriter.refused(parentRun, arguments, reason);
     }

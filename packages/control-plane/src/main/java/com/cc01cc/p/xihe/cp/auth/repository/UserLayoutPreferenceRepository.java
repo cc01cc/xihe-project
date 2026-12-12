@@ -5,23 +5,18 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
-
 import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
 
-/** One preference row per user and scope, with a CAS guard on edits. */
 public interface UserLayoutPreferenceRepository extends JpaRepository<UserLayoutPreference, UUID> {
-
     @Query("SELECT p FROM UserLayoutPreference p "
             + "WHERE p.userId = :userId AND p.scopeKind = 'global' AND p.workspaceId IS NULL")
     Optional<UserLayoutPreference> findGlobal(@Param("userId") UUID userId);
-
     @Query("SELECT p FROM UserLayoutPreference p "
             + "WHERE p.userId = :userId AND p.scopeKind = 'workspace' AND p.workspaceId = :workspaceId")
     Optional<UserLayoutPreference> findWorkspace(
             @Param("userId") UUID userId, @Param("workspaceId") UUID workspaceId);
-
     @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query("UPDATE UserLayoutPreference p SET "
             + "p.navWidth = :navWidth, "

@@ -1,7 +1,6 @@
 package com.cc01cc.p.xihe.cp.principal.service;
 
 import com.cc01cc.p.xihe.cp.workspace.service.WorkspaceMemberService;
-
 import com.cc01cc.p.xihe.cp.chat.ChatRunCancellationService;
 import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.chat.entity.ChatRun;
@@ -13,7 +12,6 @@ import com.cc01cc.p.xihe.cp.chat.repository.SessionRepository;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -25,62 +23,17 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
-/**
- * The <b>workspace-level</b> read face behind "how many child sessions has this
- * Agent been delegated".
- *
- * <p><b>Why the count cannot live in the UI.</b> The session list is the CALLER's visible set —
- * owner, or an enabled HUMAN participant, archived excluded ({@code SessionRepository},
- * {@code SessionReadAccess}). In a multi-member workspace the sessions an Agent produced while
- * a colleague was chatting are therefore absent from that list, so a client-side filter over
- * {@code GET /api/v1/sessions} silently under-reports. This service answers from the workspace side
- * instead: attribution is the child's <b>default-TO</b> participant
- * ({@code ChatSubmissionService}), never the caller's visibility.</p>
- *
- * <p><b>Two independent invariants.</b> The count face and
- * the content face must NOT share one decision: merging them means any future relaxation on either
- * side silently relaxes the other. So:</p>
- *
- * <ul>
- *   <li><b>Count</b> — every delegated child in this workspace, whole descendant cone flattened, no
- *       read-visibility filter. Honest by construction.</li>
- *   <li><b>Content</b> — {@code title} is projected only for a row the caller may read (owner, or an
- *       enabled HUMAN participant: managers never read content); an unreadable
- *       row answers {@code title: null, readable: false} and is still counted.</li>
- * </ul>
- *
- * <p><b>One snapshot.</b> {@code counts.all} and {@code counts.direct} come from ONE
- * materialized cohort and ONE traversal of it — never two queries. Two queries could see a child
- * created between them and report {@code direct > all} inside the same response.</p>
- *
- * <p><b>Depth.</b> {@code depth(s) = 1 + (parent is a spawn session ? depth(parent) : 0)}, i.e. the
- * number of spawn edges from the topmost non-delegated session. Depth 1 = delegated straight from a
- * normal conversation. The chain is walked over a batched ancestor closure (PK lookups) with a hard
- * {@link #MAX_DEPTH} cap, so corrupt or cyclic ancestry degrades to a bounded number, never a 500.</p>
- *
- * <p>Read-only: no durable write, no SSE. Attribution has no run-stamp fallback on
- * purpose: a second attribution source raises "which one wins" without adding an honest row.</p>
- */
 @Service
 public class AgentSpawnSessionReadService {
-
-    /** Whole descendant cone flattened (default: the honest aggregate the UI shows). */
     public static final String DEPTH_ALL = "all";
-    /** Only {@code depth == 1} rows (the drill-down arm; counts still carry both). */
     public static final String DEPTH_DIRECT = "direct";
-
-    /** Row-cap default/maximum; the counts are never capped. */
     public static final int DEFAULT_LIMIT = 100;
     public static final int MAX_LIMIT = 500;
-
-    /** Ancestry walk bound (delegation maxDepth defaults to 3; this is a corruption guard). */
     public static final int MAX_DEPTH = 32;
-
     private final SessionRepository sessions;
     private final SessionParticipantRepository participants;
     private final ChatRunRepository chatRuns;
     private final WorkspaceMemberService memberService;
-
     public AgentSpawnSessionReadService(SessionRepository sessions,
                                         SessionParticipantRepository participants,
                                         ChatRunRepository chatRuns,
@@ -90,55 +43,31 @@ public class AgentSpawnSessionReadService {
         this.chatRuns = chatRuns;
         this.memberService = memberService;
     }
-
-    /** One delegated child session as the wire sees it (content already redacted when unreadable). */
     public record Row(UUID id, UUID parentSessionId, int depth, boolean direct, boolean readable,
                       String title, boolean archived, String runStatus, boolean active,
                       Instant spawnedAt) {
     }
-
-    /** The honest counts: one materialized cohort, one traversal. */
     public record Counts(int all, int direct) {
     }
-
-    /** Frozen response envelope. */
     public record Response(UUID workspaceId, UUID principalId, String depth, boolean includeArchived,
                            Counts counts, List<Row> sessions, boolean truncated, int limit) {
         public Response {
             sessions = List.copyOf(sessions);
         }
     }
-
-    /** One cohort member with its resolved nesting level (the single traversal's output). */
     private record Candidate(Session session, int depth) {
     }
-
-    /**
-     * Resolve the delegated-child view for one (workspace, Agent principal) pair.
-     *
-     * <p>Authorization is the member roster's gate ({@link WorkspaceMemberService#requireRosterRead}):
-     * OWNER/EDITOR, or the instance-scope {@code MANAGE_WORKSPACE_MEMBERS} atom; a VIEWER answers 403.
-     * The gate is expressed once, in the roster's own service — never re-stated here.</p>
-     *
-     * <p>An unknown or unbound principal answers an empty cohort with zero counts rather than 404: the
-     * response is a workspace-scoped aggregate carrying no subject content, so "no delegations" and
-     * "no such principal" stay deliberately indistinguishable (this face is not an existence oracle,
-     * and a 404 would also turn "this agent has never delegated" into a UI error).</p>
-     */
     @Transactional(readOnly = true)
     public Response read(String actorUserId, UUID workspaceId, UUID principalId, String depthParam,
                          boolean includeArchived, Integer limitParam) {
         String depth = normalizeDepth(depthParam);
         int limit = normalizeLimit(limitParam);
         memberService.requireRosterRead(workspaceId == null ? null : workspaceId.toString(), actorUserId);
-
         List<Session> cohort = loadCohort(workspaceId, principalId, includeArchived);
         if (cohort.isEmpty()) {
             return new Response(workspaceId, principalId, depth, includeArchived,
                     new Counts(0, 0), List.of(), false, limit);
         }
-
-        // ONE traversal: the same candidate list feeds the counts AND the projected rows.
         List<Candidate> candidates = resolveDepths(cohort);
         int direct = 0;
         for (Candidate candidate : candidates) {
@@ -147,7 +76,6 @@ public class AgentSpawnSessionReadService {
             }
         }
         Counts counts = new Counts(candidates.size(), direct);
-
         List<Candidate> selected = new ArrayList<>();
         for (Candidate candidate : candidates) {
             if (DEPTH_DIRECT.equals(depth) && candidate.depth() != 1) {
@@ -159,15 +87,12 @@ public class AgentSpawnSessionReadService {
         boolean truncated = selected.size() > limit;
         List<Candidate> page = truncated ? List.copyOf(selected.subList(0, limit))
                 : List.copyOf(selected);
-
         Map<UUID, Session> cohortById = new HashMap<>();
         for (Session session : cohort) {
             cohortById.put(session.getId(), session);
         }
-        // Content face: a SEPARATE resolution (owner / invited HUMAN) — never the count's predicate.
         Set<UUID> readable = readableSessionIds(actorUserId, page, cohortById);
         Map<UUID, String> activeStatus = activeRunStatus(page);
-
         List<Row> rows = new ArrayList<>(page.size());
         for (Candidate candidate : page) {
             Session session = candidate.session();
@@ -180,15 +105,12 @@ public class AgentSpawnSessionReadService {
         return new Response(workspaceId, principalId, depth, includeArchived, counts, rows,
                 truncated, limit);
     }
-
-    /** Newest spawned first; a row without {@code spawnedAt} sorts last; id breaks ties deterministically. */
     private static final Comparator<Candidate> CANDIDATE_ORDER = Comparator
             .comparing((Candidate candidate) -> candidate.session().getSpawnedAt() == null
                     ? Instant.EPOCH : candidate.session().getSpawnedAt())
             .reversed()
             .thenComparing(candidate -> candidate.session().getId().toString(),
                     Comparator.reverseOrder());
-
     private List<Session> loadCohort(UUID workspaceId, UUID principalId, boolean includeArchived) {
         if (workspaceId == null || principalId == null) {
             return List.of();
@@ -207,7 +129,6 @@ public class AgentSpawnSessionReadService {
         if (candidateIds.isEmpty()) {
             return List.of();
         }
-        // Snapshot read: the cohort is materialized once and never re-queried (tightening #2).
         String workspace = workspaceId.toString();
         List<Session> cohort = new ArrayList<>();
         for (Session session : sessions.findAllById(candidateIds)) {
@@ -224,8 +145,6 @@ public class AgentSpawnSessionReadService {
         }
         return cohort;
     }
-
-    /** Resolve every cohort member's nesting level in one pass over one batched ancestor closure. */
     private List<Candidate> resolveDepths(List<Session> cohort) {
         Map<UUID, Session> ancestry = loadAncestry(cohort);
         List<Candidate> candidates = new ArrayList<>(cohort.size());
@@ -234,11 +153,6 @@ public class AgentSpawnSessionReadService {
         }
         return candidates;
     }
-
-    /**
-     * Batched ancestor closure for the cohort: PK lookups only, one round per nesting level (a
-     * delegated cone is shallow by construction; {@link #MAX_DEPTH} bounds a corrupt chain).
-     */
     private Map<UUID, Session> loadAncestry(List<Session> cohort) {
         Map<UUID, Session> byId = new HashMap<>();
         for (Session session : cohort) {
@@ -272,11 +186,6 @@ public class AgentSpawnSessionReadService {
         }
         return byId;
     }
-
-    /**
-     * Spawn-nesting level: count while the ancestor is itself a spawn session. A missing ancestor
-     * (deleted parent) or a cyclic chain stops at the bound instead of failing the request.
-     */
     private int depthOf(Session session, Map<UUID, Session> ancestry) {
         int depth = 1;
         Set<UUID> seen = new HashSet<>();
@@ -291,11 +200,6 @@ public class AgentSpawnSessionReadService {
         }
         return depth;
     }
-
-    /**
-     * The content face: owner, or an enabled HUMAN participant. Managers are absent on
-     * purpose — reading the workspace roster must not become reading every conversation's title.
-     */
     private Set<UUID> readableSessionIds(String actorUserId, List<Candidate> page,
                                          Map<UUID, Session> cohortById) {
         if (page.isEmpty()) {
@@ -323,8 +227,6 @@ public class AgentSpawnSessionReadService {
         }
         return readable;
     }
-
-    /** Newest non-terminal Run per shown session — the "is it still running" arm of the row. */
     private Map<UUID, String> activeRunStatus(List<Candidate> page) {
         if (page.isEmpty()) {
             return Map.of();
@@ -350,7 +252,6 @@ public class AgentSpawnSessionReadService {
         newest.forEach((sessionId, run) -> status.put(sessionId, run.getStatus()));
         return status;
     }
-
     private static boolean isNewer(ChatRun candidate, ChatRun current) {
         Instant left = candidate.getCreatedAt();
         Instant right = current.getCreatedAt();
@@ -362,7 +263,6 @@ public class AgentSpawnSessionReadService {
         }
         return left.isAfter(right);
     }
-
     private static UUID parseUuidOrNull(String value) {
         if (value == null || value.isBlank()) {
             return null;
@@ -373,7 +273,6 @@ public class AgentSpawnSessionReadService {
             return null;
         }
     }
-
     private static String normalizeDepth(String value) {
         if (value == null || value.isBlank()) {
             return DEPTH_ALL;
@@ -384,7 +283,6 @@ public class AgentSpawnSessionReadService {
         throw new CpApiException(HttpStatus.BAD_REQUEST, "INVALID_REQUEST",
                 "depth must be all or direct");
     }
-
     private static int normalizeLimit(Integer value) {
         if (value == null) {
             return DEFAULT_LIMIT;

@@ -43,7 +43,6 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
-
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -61,41 +60,15 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * The per-principal chat-run ceiling over the real servlet stack + PostgreSQL.
- *
- * <p>The workspace ceiling bounds one tenant; nothing bounds one <b>subject</b>, so a
- * single agent could take a whole workspace's run budget. This test drives the principal layer with
- * the workspace layer deliberately wide open (16) and an all-unlimited credential, so a refusal can
- * only come from the principal layer:</p>
- * <ol>
- *   <li>same principal, second concurrent run ⇒ {@code 429 RESOURCE_EXHAUSTED} with
- *       {@code scope=run:principal:agent:<id>} and <b>no</b> run row (refuse first,
- *       persist never);</li>
- *   <li>a different principal in the same workspace is still admitted while the first one is
- *       parked, which also proves the workspace layer was never the one refusing;</li>
- *   <li>the terminal owner frees the principal slot, so the same principal can run again.</li>
- * </ol>
- *
- * <p>Note on the "null means never refuse" counter-proof: it is NOT attempted here. With
- * {@code cp.chat.run.principal.max-inflight} absent or non-positive the governor falls back to a
- * finite default, so configuration cannot produce an unlimited principal
- * layer at all — that counter-proof lives in the unit test, where the seam can reach
- * {@code null}. Claiming it over HTTP would read a different layer.</p>
- */
 class ChatRunPrincipalAdmissionHttpTest extends AbstractIntegrationTest {
-
     private static HttpServer agentServer;
     private static final AtomicBoolean HOLD_CHAT_STREAM = new AtomicBoolean(false);
-    /** Recreated per test: a one-shot latch shared across methods would let the held run escape. */
     private static volatile CountDownLatch releaseHold = new CountDownLatch(1);
-
     @DynamicPropertySource
     static void configureRunCeilings(DynamicPropertyRegistry registry) {
         try {
@@ -153,13 +126,10 @@ class ChatRunPrincipalAdmissionHttpTest extends AbstractIntegrationTest {
         }
         registry.add("cp.agent-url", () -> "http://localhost:" + agentServer.getAddress().getPort()
                 + "/internal/v1/agent/chat");
-        // The workspace layer is wide open on purpose: the refusal under test must be attributable
-        // to the principal layer and to nothing else.
         registry.add("cp.chat.run.max-inflight", () -> "16");
         registry.add("cp.chat.run.principal.max-inflight", () -> "1");
         registry.add("cp.chat.run.lease-ttl-seconds", () -> "1800");
     }
-
     @Autowired private UserRepository userRepository;
     @Autowired private SessionRepository sessionRepository;
     @Autowired private SessionParticipantRepository sessionParticipantRepository;
@@ -174,12 +144,9 @@ class ChatRunPrincipalAdmissionHttpTest extends AbstractIntegrationTest {
     @Autowired private AgentTemplateService agentTemplateService;
     @Autowired private WorkspaceAgentRepository workspaceAgentRepository;
     @Autowired private ResourceGovernor governor;
-    /** Not on the base class: each HTTP test declares its own (same as ChatRunAdmissionHttpTest). */
     @Autowired private JdbcTemplate jdbcTemplate;
-
     private final HttpClient http = HttpClient.newHttpClient();
     private final List<InputStream> openStreams = new ArrayList<>();
-
     private String authToken;
     private String userId;
     private String workspaceId;
@@ -189,7 +156,6 @@ class ChatRunPrincipalAdmissionHttpTest extends AbstractIntegrationTest {
     private String firstSessionId;
     private String secondSessionId;
     private String otherPrincipalSessionId;
-
     @BeforeEach
     void setUp() throws Exception {
         restClient.setFailOnServerErrorsOnly();
@@ -219,14 +185,10 @@ class ChatRunPrincipalAdmissionHttpTest extends AbstractIntegrationTest {
                 second.getId().toString(), workspaceId, principalPermissions.deepCopy()));
         firstPrincipalId = first.getId().toString();
         secondPrincipalId = second.getId().toString();
-
-        // Deliberately unlimited: the credential lease must NOT be the reason for any refusal here.
         ProviderConnection connection = ChatBindingTestSupport.ensureChatConnection(
                 connectionRepository, "USER", userId, "principal-admission-" + UUID.randomUUID());
         connection.setMaxInflight(null);
         ProviderConnection unlimited = connectionRepository.saveAndFlush(connection);
-        // Two sessions for the SAME principal (the refusal pair), one for a DIFFERENT principal
-        // (the no-collateral-damage pair). Same workspace throughout.
         firstSessionId = createBoundSession("PrincipalAdmissionA1", unlimited, firstPrincipalId);
         secondSessionId = createBoundSession("PrincipalAdmissionA2", unlimited, firstPrincipalId);
         otherPrincipalSessionId = createBoundSession("PrincipalAdmissionB1", unlimited, secondPrincipalId);
@@ -234,7 +196,6 @@ class ChatRunPrincipalAdmissionHttpTest extends AbstractIntegrationTest {
         openSse(secondSessionId);
         openSse(otherPrincipalSessionId);
     }
-
     @AfterEach
     void closeStreams() {
         HOLD_CHAT_STREAM.set(false);
@@ -243,23 +204,19 @@ class ChatRunPrincipalAdmissionHttpTest extends AbstractIntegrationTest {
             try {
                 stream.close();
             } catch (IOException ignored) {
-                // Only the subscription needs dropping.
             }
         }
         openStreams.clear();
     }
-
     @AfterAll
     static void stopAgentServer() {
         if (agentServer != null) {
             agentServer.stop(0);
         }
     }
-
     @Test
     void secondConcurrentRunOfTheSamePrincipalIsRefusedAtAdmissionWithNoRowBehind() throws Exception {
         HOLD_CHAT_STREAM.set(true);
-
         ResponseEntity<Map> first = postChat(firstSessionId, "hold the principal run slot");
         assertEquals(HttpStatus.ACCEPTED.value(), first.getStatusCode().value(), body(first));
         String heldRunId = String.valueOf(first.getBody().get("runId"));
@@ -267,9 +224,7 @@ class ChatRunPrincipalAdmissionHttpTest extends AbstractIntegrationTest {
         assertEquals(1, governor.inflight(principalKey), "the held run occupies the principal bucket");
         assertEquals(1, governor.inflight(ResourceKey.run(workspaceId)),
                 "the workspace layer admits freely here (ceiling 16), so any refusal is the principal one");
-
         ResponseEntity<Map> refused = postChat(secondSessionId, "must be refused by the principal ceiling");
-
         assertEquals(HttpStatus.TOO_MANY_REQUESTS.value(), refused.getStatusCode().value(),
                 "the principal ceiling must answer on the request thread, not as an async run failure: "
                         + body(refused));
@@ -288,34 +243,27 @@ class ChatRunPrincipalAdmissionHttpTest extends AbstractIntegrationTest {
                 "counter-proof 3: the refusal did not leak a second slot");
         assertEquals(1, governor.inflight(ResourceKey.run(workspaceId)),
                 "counter-proof 3: the workspace slot borrowed before the refusal was released again");
-
         HOLD_CHAT_STREAM.set(false);
         releaseHold.countDown();
         awaitTerminal(heldRunId);
         assertEquals(0, governor.inflight(principalKey), "the terminal owner frees the principal slot");
-
         ResponseEntity<Map> admittedAgain = postChat(secondSessionId, "after the release");
         assertEquals(HttpStatus.ACCEPTED.value(), admittedAgain.getStatusCode().value(), body(admittedAgain));
         awaitTerminal(String.valueOf(admittedAgain.getBody().get("runId")));
     }
-
     @Test
     void anotherPrincipalInTheSameWorkspaceIsStillAdmittedWhileTheFirstIsParked() throws Exception {
         HOLD_CHAT_STREAM.set(true);
-
         ResponseEntity<Map> parked = postChat(firstSessionId, "park principal A");
         assertEquals(HttpStatus.ACCEPTED.value(), parked.getStatusCode().value(), body(parked));
         String parkedRunId = String.valueOf(parked.getBody().get("runId"));
         assertEquals(1, governor.inflight(ResourceKey.runPrincipal("agent:" + firstPrincipalId)));
-
-        // Same workspace, different subject: must NOT be starved by principal A's full budget.
         ResponseEntity<Map> other = postChat(otherPrincipalSessionId, "principal B runs alongside");
         assertEquals(HttpStatus.ACCEPTED.value(), other.getStatusCode().value(),
                 "counter-proof 2: one principal filling its ceiling must not block another: " + body(other));
         assertEquals(1, governor.inflight(ResourceKey.runPrincipal("agent:" + secondPrincipalId)));
         assertEquals(2, governor.inflight(ResourceKey.run(workspaceId)),
                 "both occupy the workspace bucket (ceiling 16), so the workspace layer is not the limiter");
-
         HOLD_CHAT_STREAM.set(false);
         releaseHold.countDown();
         awaitTerminal(parkedRunId);
@@ -323,7 +271,6 @@ class ChatRunPrincipalAdmissionHttpTest extends AbstractIntegrationTest {
         assertEquals(0, governor.inflight(ResourceKey.runPrincipal("agent:" + firstPrincipalId)));
         assertEquals(0, governor.inflight(ResourceKey.runPrincipal("agent:" + secondPrincipalId)));
     }
-
     private String createBoundSession(String title, ProviderConnection boundConnection, String principalId) {
         String sessionId = UUID.randomUUID().toString();
         Session session = new Session(workspaceId, userId, title);
@@ -334,7 +281,6 @@ class ChatRunPrincipalAdmissionHttpTest extends AbstractIntegrationTest {
         branchPathService.ensureRootBranchId(sessionId);
         return sessionId;
     }
-
     private void openSse(String sessionId) throws Exception {
         HttpRequest request = HttpRequest.newBuilder()
                 .uri(URI.create(baseUrl + "/api/v1/events?sessionId=" + sessionId))
@@ -346,7 +292,6 @@ class ChatRunPrincipalAdmissionHttpTest extends AbstractIntegrationTest {
         assertEquals(HttpStatus.OK.value(), response.statusCode());
         openStreams.add(response.body());
     }
-
     private ResponseEntity<Map> postChat(String sessionId, String content) {
         Map<String, Object> request = Map.of(
                 "sessionId", sessionId,
@@ -354,8 +299,6 @@ class ChatRunPrincipalAdmissionHttpTest extends AbstractIntegrationTest {
                 "content", content,
                 "workspaceId", workspaceId,
                 "userId", userId,
-                // An omitted TO is message_only. These cases exercise the Run ceiling,
-                // so each request must target an actual responder.
                 "toParticipantIds", List.of(primaryParticipantId(sessionId)));
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(authToken);
@@ -363,7 +306,6 @@ class ChatRunPrincipalAdmissionHttpTest extends AbstractIntegrationTest {
         return restClient.exchange(baseUrl + "/api/v1/chat", HttpMethod.POST,
                 new HttpEntity<>(request, headers), Map.class);
     }
-
     private String primaryParticipantId(String sessionId) {
         return sessionParticipantRepository.findBySessionIdOrderByOrderIndexAsc(UUID.fromString(sessionId))
                 .stream()
@@ -373,7 +315,6 @@ class ChatRunPrincipalAdmissionHttpTest extends AbstractIntegrationTest {
                 .getId()
                 .toString();
     }
-
     private void awaitTerminal(String runId) throws InterruptedException {
         long deadline = System.currentTimeMillis() + 15_000;
         while (System.currentTimeMillis() < deadline) {
@@ -387,7 +328,6 @@ class ChatRunPrincipalAdmissionHttpTest extends AbstractIntegrationTest {
         }
         assertTrue(false, "run " + runId + " never reached a terminal state");
     }
-
     private static String body(ResponseEntity<Map> response) {
         return String.valueOf(response.getBody());
     }

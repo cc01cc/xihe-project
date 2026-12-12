@@ -11,49 +11,27 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.JsonNode;
-
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
 
-/**
- * The CP owner of "which declared root is this Run's working root".
- *
- * <p>The resolver is deliberately strict: a configured default/override is never replaced with
- * "the first active root" or the Workspace host path. A missing, cross-workspace, soft-deleted or
- * unavailable root fails closed at admission. The Run row keeps the resolved identity and a
- * CP-private path snapshot; Runtime still resolves paths from {@code rootId}.</p>
- */
 @Service
 public class WorkingRootService {
-
     public static final String SOURCE_WORKSPACE_DEFAULT = "workspace_default";
     public static final String SOURCE_SESSION_OVERRIDE = "session_override";
     public static final String SOURCE_CONTINUATION = "continuation";
-
     private final WorkspaceRepository workspaces;
     private final WorkspaceRootRepository roots;
-
     public WorkingRootService(WorkspaceRepository workspaces, WorkspaceRootRepository roots) {
         this.workspaces = workspaces;
         this.roots = roots;
     }
-
-    /** One immutable admission result. {@code hostPath} is CP-private audit state. */
     public record Resolved(UUID rootId, String hostPath, String source, Instant resolvedAt) {
     }
-
-    /** The two display states a Session read can expose. */
     public record Effective(UUID rootId, String source) {
     }
-
-    /**
-     * Resolve the Run working root once. Session override wins; an absent override inherits the
-     * Workspace default at this moment. The root must belong to the Session workspace, be active
-     * and still be a readable directory.
-     */
     @Transactional(readOnly = true)
     public Resolved resolveForRun(Session session) {
         if (session == null || session.getWorkspaceId() == null
@@ -76,11 +54,6 @@ public class WorkingRootService {
         String hostPath = requireUsablePath(root);
         return new Resolved(root.getId(), hostPath, source, Instant.now());
     }
-
-    /**
-     * Read-side projection only: it names the explicit override or the current Workspace default
-     * without validating path availability. Admission always goes through {@link #resolveForRun}.
-     */
     @Transactional(readOnly = true)
     public Optional<Effective> effective(Session session) {
         if (session == null) {
@@ -101,11 +74,6 @@ public class WorkingRootService {
             return Optional.empty();
         }
     }
-
-    /**
-     * Validate a Session override write. The caller keeps the transaction; this method only
-     * enforces workspace membership, active state and a usable directory.
-     */
     @Transactional(readOnly = true)
     public WorkspaceRoot requireOverrideRoot(String workspaceId, String rootId) {
         if (workspaceId == null || workspaceId.isBlank()) {
@@ -124,11 +92,6 @@ public class WorkingRootService {
         requireUsablePath(root);
         return root;
     }
-
-    /**
-     * The working root must be one of the Run's frozen declared roots, never a derived
-     * {@code :git} metadata root.
-     */
     public void requireInPermissionSnapshot(Resolved working, JsonNode permissionSnapshot) {
         String expected = working.rootId().toString();
         JsonNode frozen = permissionSnapshot == null ? null : permissionSnapshot.path("roots");
@@ -143,7 +106,6 @@ public class WorkingRootService {
         throw new CpApiException(HttpStatus.CONFLICT, "WORKING_ROOT_NOT_PERMITTED",
                 "The working root is not part of this Run's frozen permission roots");
     }
-
     private Workspace requireWorkspace(String workspaceId) {
         try {
             return workspaces.findByIdAndDeletedAtIsNull(UUID.fromString(workspaceId))
@@ -154,7 +116,6 @@ public class WorkingRootService {
                     "The workspace id is invalid");
         }
     }
-
     private WorkspaceRoot requireActiveRoot(Workspace workspace, UUID rootId) {
         WorkspaceRoot root = roots.findById(rootId)
                 .filter(candidate -> candidate.getDeletedAt() == null)
@@ -166,7 +127,6 @@ public class WorkingRootService {
         }
         return root;
     }
-
     private static String requireUsablePath(WorkspaceRoot root) {
         String lexical = PathKey.lexical(root.getHostPath());
         if (lexical == null || lexical.isBlank() || !isAbsolute(lexical)) {
@@ -187,7 +147,6 @@ public class WorkingRootService {
         }
         return lexical;
     }
-
     private static boolean isAbsolute(String lexical) {
         try {
             return Path.of(PathKey.runtimeHostPath(lexical)).isAbsolute();

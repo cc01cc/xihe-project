@@ -15,28 +15,19 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
-
 import java.io.IOException;
 import java.util.Map;
 
-/**
- * {@code POST /internal/v1/llm/dispatch} and {@code POST /internal/v1/llm/embed} — the CP-side LLM
- * passthrough and its embedding sibling.
- */
 @RestController
 @RequestMapping("/internal/v1/llm")
 public class LlmDispatchController {
-
     private static final Logger logger = LoggerFactory.getLogger(LlmDispatchController.class);
-
     private final LlmDispatcher dispatcher;
     private final ObjectMapper mapper;
-
     public LlmDispatchController(LlmDispatcher dispatcher, ObjectMapper mapper) {
         this.dispatcher = dispatcher;
         this.mapper = mapper;
     }
-
     @PostMapping("/dispatch")
     @PolicyChecked(atom = "action:USE_WORKSPACE_RUNTIME")
     public void dispatch(@RequestBody LlmDispatchRequest request, HttpServletResponse response)
@@ -70,7 +61,6 @@ public class LlmDispatchController {
                     "provider stream failed: " + transport.getMessage());
         }
     }
-
     @PostMapping("/embed")
     @PolicyChecked(atom = "action:USE_WORKSPACE_RUNTIME")
     public void embed(@RequestBody LlmDispatchRequest request, HttpServletResponse response)
@@ -102,7 +92,6 @@ public class LlmDispatchController {
                     "provider call failed: " + transport.getMessage());
         }
     }
-
     private void writeProblem(HttpServletResponse response, HttpStatus status, String code, String detail)
             throws IOException {
         if (response.isCommitted()) {

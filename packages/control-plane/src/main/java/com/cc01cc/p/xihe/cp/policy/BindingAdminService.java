@@ -21,7 +21,6 @@ import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
@@ -32,51 +31,11 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
-/**
- * {@code GET/PUT /api/v1/bindings}: the scope's complete user binding set.
- *
- * <p>The PUT is a <b>full replacement of one scope's user bindings</b>: the body is the complete
- * desired set; rows that are absent get deleted, new pairs get inserted. It is computed as a diff,
- * so sending the same body twice is a true no-op — no epoch bump, no audit row, no
- * re-materialization (the idempotency the contract promises).</p>
- *
- * <p>Write-time validation, in this order (a refusal leaves nothing behind — every check runs
- * before the first write):</p>
- *
- * <ol>
- *   <li>scope parsing: {@code scope=instance} must not carry a {@code scopeId};
- *       {@code scope=workspace} requires an existing, non-deleted workspace
- *       ({@code 404 WORKSPACE_NOT_FOUND});</li>
- *   <li>{@code MANAGE_ROLES} (the endpoint annotation) and, for workspace scope,
- *       {@code MANAGE_WORKSPACE_AGENTS} in that workspace ({@code 403 FORBIDDEN});</li>
- *   <li>subject existence ({@code 404 USER_NOT_FOUND}) and terminal state
- *       ({@code 409 USER_DELETED}), role existence ({@code 404 ROLE_NOT_FOUND});</li>
- *   <li>atom/scope compatibility ({@code 400 ROLE_SCOPE_MISMATCH}): an atom may only be bound in a
- *       scope its role declares;</li>
- *   <li>escalation: the caller must already hold every atom it hands out
- *       ({@code 403 PRIVILEGE_ESCALATION}).</li>
- * </ol>
- *
- * <p>Every affected subject is re-materialized in the same transaction: {@code source='assigned'}
- * atoms (the only source this path writes) are reconciled, and the capability cache is invalidated
- * immediately and again after completion, so a concurrent read never sees the old answer.
- * An instance-tier change additionally moves the subject's epoch once through
- * {@link PresetGrantMaterializer#materializeSubjectWithEpochBump} — the access token carries the
- * instance role claim; a workspace-tier change only materializes, because the token carries no
- * workspace role and bumping would log the subject out for a claim the token never had.</p>
- *
- * <p>Lock order: {@code instance_owner} (instance mutex, the same first lock as the user/role admin
- * paths) → {@code users} rows (materializer, ascending id order). No {@code roles} row lock is
- * needed: role edits take the instance mutex too, so the two paths serialize on it.</p>
- */
 @Service
 public class BindingAdminService {
-
     private static final Logger logger = LoggerFactory.getLogger(BindingAdminService.class);
-
     private static final String SUBJECT_USER = AuthzContext.SUBJECT_USER;
     private static final String RESOURCE_TYPE = "role_binding";
-
     private final GrantPresetRepository roles;
     private final GrantPresetAtomRepository permissions;
     private final GrantPresetBindingRepository bindings;
@@ -88,7 +47,6 @@ public class BindingAdminService {
     private final AuditLogger audit;
     private final DbLockTimeout dbLockTimeout;
     private final GrantabilityGuard grantability;
-
     public BindingAdminService(GrantPresetRepository roles,
                                GrantPresetAtomRepository permissions,
                                GrantPresetBindingRepository bindings,
@@ -112,8 +70,6 @@ public class BindingAdminService {
         this.dbLockTimeout = dbLockTimeout;
         this.grantability = grantability;
     }
-
-    /** Resolves the {@code scope}/{@code scopeId} selector into a validated {@link AccessScope}. */
     @Transactional(readOnly = true)
     public AccessScope resolveScope(String scopeType, String scopeId) {
         String type = scopeType == null || scopeType.isBlank() ? AccessScope.INSTANCE
@@ -146,8 +102,6 @@ public class BindingAdminService {
         }
         return AccessScope.workspace(workspaceId);
     }
-
-    /** {@code GET /api/v1/bindings?scope=&scopeId=}: the complete binding set of one scope. */
     @Transactional(readOnly = true)
     public GrantPresetAdminViews.BindingSetView list(String scopeType, String scopeId) {
         AccessScope scope = resolveScope(scopeType, scopeId);
@@ -158,11 +112,6 @@ public class BindingAdminService {
         return new GrantPresetAdminViews.BindingSetView(scope.type(), scope.id(),
                 viewOf(bindingsInScope(scope), scope));
     }
-
-    /**
-     * {@code PUT /api/v1/bindings?scope=&scopeId=}: replace the scope's user bindings with exactly
-     * {@code requested} and return the resulting set.
-     */
     @Transactional
     public GrantPresetAdminViews.BindingSetView replace(String scopeType, String scopeId,
                                                  List<GrantPresetAdminViews.BindingInput> requested) {
@@ -173,19 +122,12 @@ public class BindingAdminService {
             requester.requireWorkspaceBindingAuthority(scope.id());
         }
         lockInstanceMutex();
-
-        // Validation is request-scoped. A row already in the table is reconciled by the full-set
-        // diff below (deleted when absent from the request), never re-validated as if the caller had
-        // asked to grant it. Soft delete (UserAdminService#softDelete) keeps orphan subjects out of
-        // the table entirely, so there is no second "tolerate stored orphans" rule to maintain.
         Map<BindingKey, UUID> desired = validateAndCollect(requested);
-
         List<GrantPresetBinding> existing = bindingsInScope(scope);
         Map<BindingKey, GrantPresetBinding> existingByKey = new LinkedHashMap<>();
         for (GrantPresetBinding binding : existing) {
             existingByKey.put(new BindingKey(binding.getSubjectId(), binding.getRoleId()), binding);
         }
-
         List<GrantPresetBinding> toDelete = existing.stream()
                 .filter(binding -> !desired.containsKey(
                         new BindingKey(binding.getSubjectId(), binding.getRoleId())))
@@ -193,26 +135,18 @@ public class BindingAdminService {
         List<Map.Entry<BindingKey, UUID>> toInsert = desired.entrySet().stream()
                 .filter(entry -> !existingByKey.containsKey(entry.getKey()))
                 .toList();
-
         if (toDelete.isEmpty() && toInsert.isEmpty()) {
             logger.info("[POLICY] event=grant_preset_bindings_unchanged scope={} scopeId={} count={}",
                     scope.type(), scope.id(), existing.size());
             return new GrantPresetAdminViews.BindingSetView(scope.type(), scope.id(),
                     viewOf(bindingsInScope(scope), scope));
         }
-
-        // Escalation and scope compatibility apply to what the request actually <b>grants</b> —
-        // the added pairs. Re-stating a binding somebody already holds is not a grant, so a role
-        // manager may keep an existing super-admin binding inside a full-set payload without being
-        // able to mint one itself.
         requireGrantable(toInsert.stream().map(Map.Entry::getValue).toList(), scope);
-
         Set<UUID> affected = new LinkedHashSet<>();
         toDelete.forEach(binding -> affected.add(binding.getSubjectId()));
         toInsert.forEach(entry -> affected.add(entry.getKey().subjectId()));
         List<UUID> orderedAffected = new ArrayList<>(affected);
         orderedAffected.sort(UUID::compareTo);
-
         bindings.deleteAll(toDelete);
         for (Map.Entry<BindingKey, UUID> entry : toInsert) {
             bindings.save(new GrantPresetBinding(entry.getValue(), SUBJECT_USER,
@@ -221,12 +155,6 @@ public class BindingAdminService {
         bindings.flush();
         requireScopeKeepsItsOwner(scope);
         for (UUID subjectId : orderedAffected) {
-            // One epoch contract only — the materializer owns the bump. The bump is
-            // scoped to instance-tier changes (I4): an access token carries no workspace role, so a
-            // workspace binding is read per request from the materialized rows and only the capability
-            // cache has to be invalidated. Bumping there would log the subject (or the actor granting
-            // membership, or the creator of a workspace) out of every session for a change the token
-            // does not even carry.
             if (scope.isInstance()) {
                 materializer.materializeSubjectWithEpochBump(SUBJECT_USER, subjectId, actorUuid(),
                         null);
@@ -252,19 +180,6 @@ public class BindingAdminService {
         return new GrantPresetAdminViews.BindingSetView(scope.type(), scope.id(),
                 viewOf(bindingsInScope(scope), scope));
     }
-
-    // ── validation ──────────────────────────────────────────────────────────
-
-    /**
-     * The {@code 409 LAST_SUPER_ADMIN} guard: removing the last usable {@code SUPER_ADMIN} instance
-     * binding is refused and rolls the whole replacement back. A full-set PUT is the only place
-     * that can express "nobody is a super administrator any more", so the guard lives here next to
-     * the write it forbids rather than in a caller.
-     *
-     * <p>The workspace analogue ({@code 409 LAST_OWNER}) uses the same shape: the same full-set
-     * write can drop the last {@code WS_OWNER} of a workspace, which the member API refuses one row
-     * at a time.</p>
-     */
     private void requireScopeKeepsItsOwner(AccessScope scope) {
         if (scope.isInstance()) {
             ScopeOwnerGuard.Facts facts = ScopeOwnerGuard.requireInstanceFacts(roles, bindings);
@@ -283,34 +198,6 @@ public class BindingAdminService {
                     "The workspace must keep at least one usable WS_OWNER binding");
         }
     }
-
-    /**
-     * The org-unit role-binding write gate — the write side's call into the
-     * governance whitelist.
-     *
-     * <p>An org-unit binding hands a role to the unit's whole subtree, and its atoms are
-     * projected as {@code instance} rows — a role carrying a workspace-content atom would
-     * therefore spread that atom to every workspace its members can reach. The whitelist
-     * that forbids this (atoms ⊆ MANAGE_ORG_UNITS / MANAGE_ORG_UNIT_MEMBERS /
-     * READ_ORG_UNIT_MEMBERS) lives in {@link OrgUnitGovernancePolicy} and nowhere else; this
-     * method is the write-side entry into it, {@code OrgUnitGrantExpander} is the
-     * evaluation-side entry (same class, same predicate). Each entry must work on its own: a row
-     * that reaches the table by any other route is still filtered at evaluation.
-     *</p>
-     *
-     * <p><b>Where the writer is.</b> No code path in this repository inserts an org-unit preset
-     * binding, so this gate is the mandatory first call for the writer that will, and the reason it
-     * is here — in the service that owns binding writes — is the same reason
-     * {@code requireScopeKeepsItsOwner} is here: a guard lives next to the write it forbids, not in
-     * a caller that can be forgotten. Stated rather than papered over: the proof this gate offers
-     * is "refused <b>and no writer reached</b>", not "count(*) unchanged" — the latter would only
-     * say the table happens to be empty.</p>
-     *
-     * @param roleIds the roles the org-unit binding would grant (may be null/empty)
-     * @throws CpApiException {@code 409 ORG_SCOPE_PRESET_FORBIDDEN} naming the preset and the
-     *                        offending atoms; {@code 404 ROLE_NOT_FOUND} for an unresolved
-     *                        role (fail closed — an unknown role is not an empty one)
-     */
     public void requireOrgUnitRoleBindingsAreGovernance(java.util.Collection<UUID> roleIds) {
         if (roleIds == null || roleIds.isEmpty()) {
             return;
@@ -343,8 +230,6 @@ public class BindingAdminService {
             OrgUnitGovernancePolicy.requireGovernanceRole(roleName, atoms);
         }
     }
-
-    /** Structural validation: subject/role existence, subject type, terminal subject state. */
     private Map<BindingKey, UUID> validateAndCollect(List<GrantPresetAdminViews.BindingInput> requested) {
         if (requested == null) {
             throw new CpApiException(HttpStatus.BAD_REQUEST, "INVALID_REQUEST",
@@ -380,8 +265,6 @@ public class BindingAdminService {
         }
         return desired;
     }
-
-    /** Scope compatibility (400) and least-privilege (403) over the atoms actually being granted. */
     private void requireGrantable(java.util.Collection<UUID> roleIds, AccessScope scope) {
         Set<UUID> distinctRoles = new LinkedHashSet<>(roleIds);
         Set<String> atoms = new LinkedHashSet<>();
@@ -393,14 +276,8 @@ public class BindingAdminService {
         for (String atom : atoms) {
             PermissionAtomCatalog.requireScopeCompatible(atom, scope.type());
         }
-        // Binding atoms must be a subset of what the caller holds in the
-        // TARGET scope (instance rows always participate; workspace rows only for that workspace).
-        // 403 PRIVILEGE_ESCALATION names the offending atoms; the target-cap gate stays a 409.
         grantability.assertGrantable(atoms, scope);
     }
-
-    // ── read helpers ────────────────────────────────────────────────────────
-
     private List<GrantPresetBinding> bindingsInScope(AccessScope scope) {
         List<GrantPresetBinding> rows = scope.isInstance()
                 ? bindings.findBySubjectTypeAndScopeType(SUBJECT_USER, AccessScope.INSTANCE)
@@ -411,18 +288,6 @@ public class BindingAdminService {
                         .thenComparing(GrantPresetBinding::getRoleId))
                 .toList();
     }
-
-    /**
-     * The row view plus the guard's own answer per row.
-     *
-     * <p>{@code guard} is resolved <b>once per set</b>, not once per row — the count is a property of
-     * the scope, and re-reading it per row would let a long set disagree with itself mid-render. It is
-     * {@code null} when the scope's system preset is absent from the schema (the Flyway-disabled H2
-     * lane): the read side then carries no guard facts and every row stays removable, while the write
-     * side keeps failing closed on the same missing row. That asymmetry is deliberate and stated: a
-     * read view must not 500 because a seed row is missing, but a write must not silently skip a
-     * guard.</p>
-     */
     private List<GrantPresetAdminViews.BindingView> viewOf(List<GrantPresetBinding> rows,
                                                            AccessScope scope) {
         if (rows.isEmpty()) {
@@ -454,12 +319,6 @@ public class BindingAdminService {
         }
         return views;
     }
-
-    /**
-     * The instance write mutex (same singleton row as {@code UserRoleService} /
-     * {@code InstanceOwnershipService} / {@code GrantPresetAdminService}), so binding writes serialize with
-     * every other authorization write instead of deadlocking on {@code users} rows.
-     */
     private void lockInstanceMutex() {
         owners.lockSingleton().orElseGet(() -> {
             logger.warn("instance_owner singleton row missing; binding writes proceed without the"
@@ -467,20 +326,13 @@ public class BindingAdminService {
             return owners.save(new InstanceOwner());
         });
     }
-
     private static String actorId() {
         return TenantContext.getUserId();
     }
-
     private static UUID actorUuid() {
         String actor = actorId();
         return actor == null ? null : UUID.fromString(actor);
     }
-
-    /** Identity of one binding row (subject × role; the scope is the request's). */
     private record BindingKey(UUID subjectId, UUID roleId) {
     }
 }
-
-
-

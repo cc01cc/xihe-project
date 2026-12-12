@@ -2,7 +2,6 @@ package com.cc01cc.p.xihe.cp.mcp;
 
 import static com.cc01cc.p.xihe.cp.mcp.InstanceMcpRegistryTypes.InstanceMcpServerView;
 import static com.cc01cc.p.xihe.cp.mcp.InstanceMcpRegistryTypes.UpsertRequest;
-
 import com.cc01cc.p.xihe.cp.audit.AuditLogger;
 import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.runtime.NodeRuntimeManager;
@@ -15,7 +14,6 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
-
 import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -26,16 +24,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 
-/**
- * The curated MCP catalog.
- *
- * <p>The catalog is metadata only. A ready remote entry becomes an instance registry row; stdio
- * entries are surfaced now but installed by the runtime manager. Secrets never appear
- * in the catalog file and are never accepted by this service.</p>
- */
 @Service
 public class McpCatalogService {
-
     private static final Logger logger = LoggerFactory.getLogger(McpCatalogService.class);
     private static final Set<String> FORBIDDEN_IDS = Set.of("filesystem", "git", "fetch", "memory");
     private static final Set<String> TRANSPORTS = Set.of("http", "sse", "stdio");
@@ -44,14 +34,12 @@ public class McpCatalogService {
     private static final Set<String> AVAILABILITY =
             Set.of("ready", "runtime_required", "oauth_required", "phase2");
     private static final String BROWSER_NOT_INSTALLED = "BROWSER_NOT_INSTALLED";
-
     private final InstanceMcpRegistryService registry;
     private final AuditLogger audit;
     private final ObjectMapper json;
     private final NodeRuntimeManager runtimes;
     private final McpCatalogStartupVerifier startupVerifier;
     private final String catalogPathValue;
-
     public McpCatalogService(
             InstanceMcpRegistryService registry,
             AuditLogger audit,
@@ -59,7 +47,6 @@ public class McpCatalogService {
             @Value("${cp.mcp.catalog-path:}") String catalogPath) {
         this(registry, audit, json, null, null, catalogPath);
     }
-
     @Autowired
     public McpCatalogService(
             InstanceMcpRegistryService registry,
@@ -75,12 +62,10 @@ public class McpCatalogService {
         this.startupVerifier = startupVerifier;
         this.catalogPathValue = catalogPath;
     }
-
     public CatalogView catalog() {
         CatalogFile file = load();
         return new CatalogView(file.version(), file.updatedAt(), file.entries(), file.entries().size());
     }
-
     public AddResult add(String actorUserId, String catalogId, AddRequest request) {
         CatalogEntry entry = load().entries().stream()
                 .filter(candidate -> candidate.id().equals(catalogId))
@@ -178,7 +163,6 @@ public class McpCatalogService {
                         + " enabled=" + enabled + " credentialRequired=" + credentialRequired);
         return new AddResult(server, credentialRequired, entry.availability());
     }
-
     private CatalogFile load() {
         Path path = resolvePath();
         try {
@@ -207,7 +191,6 @@ public class McpCatalogService {
                     "MCP_CATALOG_INVALID", "MCP catalog could not be read", e);
         }
     }
-
     private Path resolvePath() {
         if (catalogPathValue != null && !catalogPathValue.isBlank()) {
             return Path.of(catalogPathValue).toAbsolutePath().normalize();
@@ -224,7 +207,6 @@ public class McpCatalogService {
         }
         return null;
     }
-
     private static void validate(CatalogFile file) {
         if (file == null || file.entries() == null || file.entries().isEmpty()) {
             throw invalid("catalog entries are required");
@@ -290,20 +272,16 @@ public class McpCatalogService {
             }
         }
     }
-
     private static boolean requiresStartupProbe(CatalogEntry entry) {
         return "playwright".equals(entry.id());
     }
-
     private static boolean requiresToolProbe(CatalogEntry entry) {
         return "playwright".equals(entry.id());
     }
-
     private static CpApiException invalid(String detail) {
         return new CpApiException(HttpStatus.INTERNAL_SERVER_ERROR,
                 "MCP_CATALOG_INVALID", detail);
     }
-
     private static List<String> browserArguments(CatalogEntry entry, List<String> args) {
         if (entry.browser() == null || "none".equals(entry.browser().kind())) {
             return args;
@@ -321,7 +299,6 @@ public class McpCatalogService {
         }
         return List.copyOf(result);
     }
-
     private static String resolveBrowserExecutable(CatalogEntry entry, String channel) {
         String configured = System.getenv("XIHE_BROWSER_EXECUTABLE");
         if (configured != null && !configured.isBlank()) {
@@ -356,7 +333,6 @@ public class McpCatalogService {
                         + display
                         + ", or set XIHE_BROWSER_EXECUTABLE to its executable path, then retry.");
     }
-
     private static void removeFlag(List<String> args, String flag) {
         for (int index = args.size() - 1; index >= 0; index--) {
             if (!flag.equals(args.get(index))) {
@@ -368,7 +344,6 @@ public class McpCatalogService {
             }
         }
     }
-
     private static String path(String base, String... parts) {
         if (base == null || base.isBlank()) {
             return null;
@@ -379,10 +354,8 @@ public class McpCatalogService {
         }
         return value.toString();
     }
-
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record CatalogFile(int version, String updatedAt, List<CatalogEntry> entries) {}
-
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record CatalogEntry(
             String id,
@@ -406,24 +379,18 @@ public class McpCatalogService {
             String versionLabel,
             String availability,
             String notes) {}
-
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record RuntimeRequirement(String kind, String minVersion) {}
-
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record BrowserRequirement(String kind, String channel, boolean download) {
         public BrowserRequirement {
             channel = channel == null || channel.isBlank() ? "msedge" : channel;
         }
     }
-
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record CredentialRequirement(boolean required, String kind, List<String> fields) {}
-
     public record CatalogView(int version, String updatedAt, List<CatalogEntry> entries, int count) {}
-
     public record AddRequest(String name, Boolean enabled) {}
-
     public record AddResult(
             InstanceMcpServerView server,
             boolean credentialRequired,

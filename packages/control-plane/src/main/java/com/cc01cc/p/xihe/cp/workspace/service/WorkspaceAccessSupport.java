@@ -1,6 +1,5 @@
 package com.cc01cc.p.xihe.cp.workspace.service;
 
-
 import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.config.TenantContext;
 import com.cc01cc.p.xihe.cp.workspace.entity.Workspace;
@@ -9,19 +8,11 @@ import java.util.List;
 import java.util.UUID;
 import java.util.Optional;
 
-/**
- * WorkspaceAccessSupport — the read/authorization face of {@link WorkspaceService}.
- *
- * <p>Repositories, transaction boundaries and error codes stay owned by the core service; the
- * support class reaches them through {@code s}.</p>
- */
 class WorkspaceAccessSupport {
     private final WorkspaceService s;
-
     WorkspaceAccessSupport(WorkspaceService s) {
         this.s = s;
     }
-
     public Optional<Workspace> firstActiveWorkspace(String userId) {
         if (userId == null || userId.isBlank()) {
             return Optional.empty();
@@ -29,23 +20,18 @@ class WorkspaceAccessSupport {
         try {
             return memberWorkspaces(UUID.fromString(userId)).stream().findFirst();
         } catch (IllegalArgumentException e) {
-            // A non-UUID subject (service token / tests) has no membership by definition.
             return Optional.empty();
         }
     }
-
     public Optional<Workspace> findCurrentWorkspace(String userId) {
         return firstActiveWorkspace(userId);
     }
-
     public Workspace getWorkspace(String id) {
         return requireActiveWorkspace(id);
     }
-
     public List<Workspace> getWorkspacesByUser(String userId) {
         return memberWorkspaces(UUID.fromString(userId));
     }
-
     public int countActiveMemberWorkspaces(String userId) {
         if (userId == null || userId.isBlank()) {
             return 0;
@@ -53,15 +39,12 @@ class WorkspaceAccessSupport {
         try {
             return memberWorkspaces(UUID.fromString(userId)).size();
         } catch (IllegalArgumentException e) {
-            // A non-UUID subject (service token / tests): treat as no workspace.
             return 0;
         }
     }
-
     List<Workspace> memberWorkspaces(UUID userId) {
         return s.workspaceRepository.findActiveByMemberBinding(userId);
     }
-
     public Workspace requireActiveWorkspace(String workspaceId) {
         return findActiveWorkspace(workspaceId)
                 .orElseThrow(() -> new CpApiException(
@@ -69,11 +52,9 @@ class WorkspaceAccessSupport {
                         "WORKSPACE_NOT_FOUND",
                         "Workspace not found"));
     }
-
     public Optional<Workspace> findActiveWorkspace(String workspaceId) {
         return s.workspaceRepository.findByIdAndDeletedAtIsNull(UUID.fromString(workspaceId));
     }
-
     public Workspace requireAccessibleWorkspace(String workspaceId, String userId) {
         Workspace workspace = requireActiveWorkspace(workspaceId);
         if (userId == null
@@ -85,7 +66,6 @@ class WorkspaceAccessSupport {
         }
         return workspace;
     }
-
     public String requireContextWorkspace(String workspaceId, String userId) {
         String normalized = TenantContext.normalizeWorkspaceId(workspaceId);
         if (normalized == null || !isWorkspaceMember(normalized, userId)) {
@@ -96,7 +76,6 @@ class WorkspaceAccessSupport {
         }
         return normalized;
     }
-
     public boolean isWorkspaceMember(String workspaceId, String userId) {
         if (userId == null) {
             return false;
@@ -105,7 +84,6 @@ class WorkspaceAccessSupport {
         return s.workspaceRepository.findByIdAndDeletedAtIsNull(workspaceUuid).isPresent()
                 && s.memberships.isMember(workspaceUuid, UUID.fromString(userId));
     }
-
     public void requireOwnerOrMemberAccess(String workspaceId, String userId) {
         Workspace workspace = s.workspaceRepository.findById(UUID.fromString(workspaceId))
                 .orElseThrow(() -> new IllegalArgumentException("workspace_not_found"));
@@ -113,11 +91,9 @@ class WorkspaceAccessSupport {
             throw new IllegalArgumentException("workspace_forbidden");
         }
     }
-
     public String ownerIdOf(UUID workspaceId) {
         return s.memberships.ownerOf(workspaceId).map(UUID::toString).orElse(null);
     }
-
     public String resolveWorkspaceRole(String workspaceId, String userId) {
         if (userId == null) {
             return null;
@@ -126,7 +102,6 @@ class WorkspaceAccessSupport {
                 .map(WorkspaceRole::canonicalName)
                 .orElse(null);
     }
-
     void requireOwnerOrAdmin(Workspace workspace, String actorId) {
         boolean isOwner = s.memberships.isOwner(workspace.getId(), UUID.fromString(actorId));
         UUID actorUuid = UUID.fromString(actorId);
@@ -138,7 +113,6 @@ class WorkspaceAccessSupport {
                     "Only the workspace owner or a workspace admin can manage roots");
         }
     }
-
     void ensureOwner(Workspace workspace, String ownerId) {
         UUID actor;
         try {
@@ -153,7 +127,6 @@ class WorkspaceAccessSupport {
                     "Workspace not found");
         }
     }
-
     static UUID parseSubjectOrNull(String subjectId) {
         try {
             return subjectId == null ? null : UUID.fromString(subjectId);

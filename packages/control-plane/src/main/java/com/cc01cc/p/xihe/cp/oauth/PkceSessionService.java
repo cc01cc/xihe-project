@@ -8,19 +8,14 @@ import java.util.Base64;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
-
 import org.springframework.stereotype.Service;
 
-/** Owns the short-lived, one-time state used by an OAuth PKCE flow. */
 @Service
 public class PkceSessionService {
-
     private static final int VERIFIER_BYTES = 32;
     private static final long SESSION_TTL_MILLIS = 10 * 60 * 1000L;
-
     private final SecureRandom random = new SecureRandom();
     private final Map<String, PendingSession> sessions = new ConcurrentHashMap<>();
-
     public PendingSession start(
             String userId,
             String workspaceId,
@@ -38,7 +33,6 @@ public class PkceSessionService {
         requireNonBlank(tokenEndpoint, "tokenEndpoint");
         requireNonBlank(redirectUri, "redirectUri");
         requireNonBlank(scope, "scope");
-
         String verifier = randomUrlValue(VERIFIER_BYTES);
         PendingSession session = new PendingSession(
                 UUID.randomUUID().toString(),
@@ -56,8 +50,6 @@ public class PkceSessionService {
         sessions.put(session.state(), session);
         return session;
     }
-
-    /** Atomically consumes a state and verifies its tenant binding. */
     public PendingSession consume(
             String state,
             String userId,
@@ -76,8 +68,6 @@ public class PkceSessionService {
         }
         return session;
     }
-
-    /** Consumes a callback state after the opaque state has authenticated the flow. */
     public PendingSession consume(String state) {
         PendingSession session = sessions.remove(state);
         if (session == null || session.expiresAtMillis() < System.currentTimeMillis()) {
@@ -85,7 +75,6 @@ public class PkceSessionService {
         }
         return session;
     }
-
     public static String challenge(String verifier) {
         requireNonBlank(verifier, "codeVerifier");
         try {
@@ -96,19 +85,16 @@ public class PkceSessionService {
             throw new IllegalStateException("SHA-256 is unavailable", e);
         }
     }
-
     private String randomUrlValue(int byteCount) {
         byte[] bytes = new byte[byteCount];
         random.nextBytes(bytes);
         return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
     }
-
     private static void requireNonBlank(String value, String name) {
         if (value == null || value.isBlank()) {
             throw new IllegalArgumentException(name + " must not be blank");
         }
     }
-
     public record PendingSession(
             String state,
             String userId,

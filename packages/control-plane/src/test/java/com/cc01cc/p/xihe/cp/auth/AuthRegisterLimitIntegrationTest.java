@@ -10,22 +10,15 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.test.context.TestPropertySource;
 import com.cc01cc.p.xihe.cp.AbstractIntegrationTest;
 import com.cc01cc.p.xihe.cp.integration.TestDataFactory;
-
 import java.util.Map;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-/**
- * PLAN-0558: register is rate-limited per client IP, while loopback stays
- * exempt by default so host E2E registration is not self-poisoned.
- */
 @TestPropertySource(properties = {
         "cp.auth.login.register.max-attempts=2",
         "cp.auth.login.register.exempt-loopback=true",
         "cp.auth.login.trusted-proxies=127.0.0.1/32,::1/128"
 })
 class AuthRegisterLimitIntegrationTest extends AbstractIntegrationTest {
-
     @Test
     void loopbackRegisterIsExempt() {
         assertEquals(HttpStatus.CREATED.value(),
@@ -33,7 +26,6 @@ class AuthRegisterLimitIntegrationTest extends AbstractIntegrationTest {
         assertEquals(HttpStatus.CREATED.value(),
                 register("loop-register-b-" + System.nanoTime() + "@test.com", null).getStatusCode().value());
     }
-
     @Test
     void publicIpRegisterIsLimited() {
         assertEquals(HttpStatus.CREATED.value(),
@@ -44,7 +36,6 @@ class AuthRegisterLimitIntegrationTest extends AbstractIntegrationTest {
         assertEquals(HttpStatus.TOO_MANY_REQUESTS.value(), limited.getStatusCode().value());
         assertEquals("AUTH_RATE_LIMITED", limited.getBody().get("code"));
     }
-
     private ResponseEntity<Map> register(String email, String forwardedFor) {
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(MediaType.APPLICATION_JSON);
@@ -56,4 +47,3 @@ class AuthRegisterLimitIntegrationTest extends AbstractIntegrationTest {
                 new HttpEntity<>(request, headers), Map.class);
     }
 }
-

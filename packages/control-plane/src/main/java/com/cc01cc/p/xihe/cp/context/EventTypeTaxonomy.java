@@ -2,22 +2,7 @@ package com.cc01cc.p.xihe.cp.context;
 
 import java.util.Set;
 
-/**
- * Frozen event-type taxonomy for {@code context_events}.
- *
- * <p>CP is the single choke point for {@code context_events} appends: any type
- * that is not registered here is rejected before a row is written. An
- * unregistered type never defaults to global.
- *
- * <p>The classification drives branch derivation: Session/global events keep
- * {@code correlation_id}/{@code branch_id} NULL, ChatRun-scoped events must
- * carry {@code correlation_id = ChatRun.id} and CP derives the branch from that
- * durable Run. {@code taskplan.*} / {@code question.*} are run-scoped families
- * registered by prefix.
- */
 public final class EventTypeTaxonomy {
-
-    /** Session/global: both correlation and branch slots stay NULL. */
     private static final Set<String> SESSION_GLOBAL = Set.of(
             "session.created",
             "context.source_changed",
@@ -25,10 +10,7 @@ public final class EventTypeTaxonomy {
             "epoch.started",
             "epoch.replaced",
             "session.forked",
-            // Per-recipient wake fan-out record: one durable row per wakee, outside any Run.
             "wake_dispatch");
-
-    /** ChatRun-scoped: {@code correlation_id = ChatRun.id}, branch derived from that Run. */
     private static final Set<String> RUN_SCOPED = Set.of(
             "prompt.admitted",
             "llm.token",
@@ -42,25 +24,15 @@ public final class EventTypeTaxonomy {
             "context.overflow_retry",
             "llm.usage",
             "runtime.state_cleared");
-
-    /**
-     * Branch-targeted: written by a user-triggered action that has no Run —
-     * {@code correlation_id} stays NULL and {@code branch_id} is the
-     * CP-validated explicit branch of the manual compaction request.
-     */
     private static final Set<String> BRANCH_TARGETED = Set.of(
             "compaction.manual_applied");
-
     private static final String TASKPLAN_PREFIX = "taskplan.";
     private static final String QUESTION_PREFIX = "question.";
-
     private EventTypeTaxonomy() {
     }
-
     public static boolean isSessionGlobal(String eventType) {
         return eventType != null && SESSION_GLOBAL.contains(eventType);
     }
-
     public static boolean isRunScoped(String eventType) {
         if (eventType == null) {
             return false;
@@ -69,15 +41,9 @@ public final class EventTypeTaxonomy {
                 || eventType.startsWith(TASKPLAN_PREFIX)
                 || eventType.startsWith(QUESTION_PREFIX);
     }
-
     public static boolean isBranchTargeted(String eventType) {
         return eventType != null && BRANCH_TARGETED.contains(eventType);
     }
-
-    /**
-     * An unregistered type must never default to global — it is rejected at the
-     * append choke point instead.
-     */
     public static boolean isRegistered(String eventType) {
         return isSessionGlobal(eventType) || isRunScoped(eventType)
                 || isBranchTargeted(eventType);

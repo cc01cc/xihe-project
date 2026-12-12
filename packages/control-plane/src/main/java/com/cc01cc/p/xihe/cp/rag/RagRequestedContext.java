@@ -3,20 +3,10 @@ package com.cc01cc.p.xihe.cp.rag;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
-/**
- * Reads the frozen request-template snapshot for the RAG data slot.
- *
- * <p>The slot is a scalar template expression, not a provider capability. This
- * check is pure and uses no Spring bean, so RAG can own it without importing
- * the provider validator.</p>
- */
 public final class RagRequestedContext {
-
     private static final ObjectMapper JSON = new ObjectMapper();
-
     private RagRequestedContext() {
     }
-
     public static boolean requested(JsonNode snapshot) {
         if (snapshot == null || snapshot.isNull() || snapshot.isMissingNode()) {
             return false;
@@ -31,7 +21,6 @@ public final class RagRequestedContext {
             throw new IllegalArgumentException("Invalid admission template JSON", invalid);
         }
     }
-
     private static boolean usesRagSlot(JsonNode node) {
         if (node.isTextual()) {
             String text = node.asText();

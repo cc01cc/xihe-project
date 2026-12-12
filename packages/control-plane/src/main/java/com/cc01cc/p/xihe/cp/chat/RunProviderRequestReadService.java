@@ -4,36 +4,14 @@ import com.cc01cc.p.xihe.cp.chat.entity.ChatRun;
 import com.cc01cc.p.xihe.cp.chat.entity.ChatRunProviderRequest;
 import com.cc01cc.p.xihe.cp.chat.repository.ChatRunProviderRequestRepository;
 import org.springframework.stereotype.Service;
-
 import java.util.List;
 
-/**
- * The one impure step of the provider-request read path, kept out of the
- * controller.
- *
- * <p>{@code CpArchitectureTest#controllersDoNotDependOnRepositories} forbids a controller from
- * holding a JPA repository, so "does this run have stored steps, and what did each carry" lives
- * here. The projection itself stays pure in {@link ProviderRequestFingerprintReadService} (no
- * repository, no clock, no HTTP) - this service only resolves the rows and hands them over.</p>
- */
 @Service
 public class RunProviderRequestReadService {
-
     private final ChatRunProviderRequestRepository providerRequestRepository;
-
     public RunProviderRequestReadService(ChatRunProviderRequestRepository providerRequestRepository) {
         this.providerRequestRepository = providerRequestRepository;
     }
-
-    /**
-     * Row presence is the only truth. There is no "submitted but not yet captured" state to name:
-     * the diagnostics event travels with the dispatch, so between capture and absence the run is
-     * simply not captured yet (envelope reason {@code not_captured}, two-level model).
-     *
-     * <p>Every step is returned, in provider order. {@code fingerprint} / {@code request} at
-     * the top of the envelope stay the first step's (the v1 shape every existing reader expects);
-     * {@code steps} carries all of them plus the attempt facts, so retries are countable.</p>
-     */
     public ProviderRequestFingerprintReadService.View viewFor(ChatRun run) {
         List<ChatRunProviderRequest> rows =
                 providerRequestRepository.findByRunIdOrderByProviderStepAsc(run.getId());
@@ -56,7 +34,6 @@ public class RunProviderRequestReadService {
                 metadataOf(first),
                 steps);
     }
-
     private static ProviderRequestFingerprintReadService.Step stepOf(ChatRunProviderRequest row) {
         return new ProviderRequestFingerprintReadService.Step(
                 row.getProviderStep(),
@@ -79,7 +56,6 @@ public class RunProviderRequestReadService {
                         row.getRequestParams(),
                         row.getToolSurface()));
     }
-
     private static ProviderRequestFingerprintReadService.Metadata metadataOf(ChatRunProviderRequest row) {
         return new ProviderRequestFingerprintReadService.Metadata(
                 row.getApiTypeId(),

@@ -4,7 +4,6 @@ import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
-/** Normalized DSH {@code session.v4} domain. */
 public record DshV4Domain(
         String sourceSessionId,
         Session session,
@@ -14,7 +13,6 @@ public record DshV4Domain(
         List<Todo> todos,
         List<Subagent> subagents,
         List<Attachment> attachments) implements HarnessDomainPayload {
-
     public record Session(
             String parentSessionId,
             String origin,
@@ -30,7 +28,6 @@ public record DshV4Domain(
             String completeness,
             String sourceHash) {
     }
-
     public record Edge(
             String parentSessionId,
             String childSessionId,
@@ -38,7 +35,6 @@ public record DshV4Domain(
             int depth,
             long sourceSeq) {
     }
-
     public record Event(
             long sourceSeq,
             int frameNo,
@@ -52,7 +48,6 @@ public record DshV4Domain(
             String contentHash,
             boolean payloadTruncated) {
     }
-
     public record Task(
             String teamId,
             String taskId,
@@ -68,14 +63,12 @@ public record DshV4Domain(
             long sourceSeqLast,
             boolean deleted) {
     }
-
     public record Todo(
             long snapshotSeq,
             int position,
             String content,
             String status) {
     }
-
     public record Subagent(
             String childSessionId,
             String kind,
@@ -84,7 +77,6 @@ public record DshV4Domain(
             long sourceSeq,
             String payloadJson) {
     }
-
     public record Attachment(
             long eventSeq,
             UUID fileId,

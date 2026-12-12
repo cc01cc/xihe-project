@@ -13,68 +13,30 @@ import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.JdbcTemplate;
-
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * Both halves of the org-unit seed, on a real PostgreSQL database.
- *
- * <p>The real {@code /members} page reported that it could not read the org units. The root
- * cause was two missing rows, and each is asserted separately here because fixing either one alone
- * leaves the page empty:</p>
- *
- * <ol>
- *   <li><b>The seeded root unit</b> — asserted through startup, not through Flyway: this class extends
- *       {@link AbstractIntegrationTest}, whose database is a clone of the migrated template, so
- *       "the migration ran" is not what is being claimed. What is claimed is that a database
- *       that went through the whole chain <i>and then booted the application</i> has a root.</li>
- *   <li><b>DataSeeder's membership row</b> — the migration cannot write it (no {@code users} row
- *       exists at migration time) and the page needs it, so "the admin sits in the root" is a
- *       separate fact with a separate failure mode.</li>
- * </ol>
- *
- * <p>The two halves are pinned to each other: the unit id asserted here is
- * {@link DataSeeder#ROOT_ORG_UNIT_ID}, the constant the seeder queries by, and the unit it finds
- * must be the one the migration wrote. A test that asserted only "some root exists" would pass while the
- * seeder placed the admin somewhere the migration never created.</p>
- *
- * <p><b>Re-runnability is part of the assertion, not a bonus</b>: {@code run()} is what a restart
- * executes again, so it is called a second time here and the row counts must not move. Without
- * that, a restart would either duplicate the membership or move a subject an operator had moved —
- * and both would be invisible until someone read the table.</p>
- */
 class OrgUnitRootSeedIntegrationTest extends AbstractIntegrationTest {
-
     private static final String ROOT_NAME = "默认组织";
     private static final String ORG_UNITS = "/api/v1/org-units";
-    /** The seeded ltree path for the root; the user-created unit below hangs off it. */
     private static final String ROOT_PATH = "000000000000400080000000000000e1";
-    /** The central group sits between the root and the two groups below it. */
     private static final String CENTRAL_ORG_UNIT_ID = "00000000-0000-4000-8000-0000000000e4";
     private static final String CENTRAL_LABEL = "000000000000400080000000000000e4";
-
     @Autowired
     private DataSeeder dataSeeder;
-
     @Autowired
     private UserRepository users;
-
     @Autowired
     private OrgUnitReadRepository orgUnits;
-
     @Autowired
     private OrgUnitMemberRepository orgUnitMembers;
-
     @Autowired
     private JdbcTemplate jdbc;
-
     private HttpHeaders adminHeaders() {
         ResponseEntity<Map> login = restClient.postForEntity(
                 url("/api/v1/auth/login"),
@@ -87,7 +49,6 @@ class OrgUnitRootSeedIntegrationTest extends AbstractIntegrationTest {
         headers.setBearerAuth(token);
         return headers;
     }
-
     private HttpHeaders nonMemberHeaders() {
         ResponseEntity<Map> registered = restClient.postForEntity(
                 url("/api/v1/auth/register"),
@@ -101,36 +62,25 @@ class OrgUnitRootSeedIntegrationTest extends AbstractIntegrationTest {
         headers.setBearerAuth(token);
         return headers;
     }
-
     @Test
     void aBootedDatabaseHasTheRootUnitAndTheAdminIsPlacedInIt() {
         User admin = users.findByEmail("admin@xihe.local").orElseThrow();
-
         assertTrue(orgUnits.findUnit(DataSeeder.ROOT_ORG_UNIT_ID).isPresent(),
                 "V167 must have created the root unit: without it the seeder cannot place anyone,"
                         + " because it refuses to guess a unit id");
         assertFalse(orgUnits.findUnit(DataSeeder.ROOT_ORG_UNIT_ID).orElseThrow().parentId() != null,
                 "the seeded unit must be a root (parent_id NULL), otherwise the tree hangs off"
                         + " nothing and the member-facing list has no entry point");
-
         assertEquals(java.util.Optional.of(DataSeeder.ROOT_ORG_UNIT_ID),
                 orgUnitMembers.findUnitOf("human", admin.getId()),
                 "DataSeeder must place admin@xihe.local in the root unit -- this row is exactly"
                         + " what the org members page was missing (task-260)");
     }
-
-    /**
-     * The seeded tree hangs two groups under the root, so the same request returns the root
-     * <em>with</em> children. Asserting "exactly one node, hasChildren=false" would make a
-     * correctly seeded tree look unseeded — the very symptom this class exists to catch — so the
-     * assertion pins the current shape instead.
-     */
     @Test
     void theAdminSeesTheRootOverHttpInsteadOfAnEmptyTree() {
         ResponseEntity<Map> list = restClient.exchange(
                 url(ORG_UNITS), HttpMethod.GET, new HttpEntity<>(adminHeaders()), Map.class);
         assertEquals(HttpStatus.OK, list.getStatusCode());
-
         Object rawNodes = list.getBody().get("nodes");
         assertNotNull(rawNodes, "the list response always carries a nodes array, even when empty");
         List<Map<String, Object>> nodes = (List<Map<String, Object>>) rawNodes;
@@ -146,16 +96,6 @@ class OrgUnitRootSeedIntegrationTest extends AbstractIntegrationTest {
                 "V181 adds 负责人组 under the root: hasChildren=true is what lets the UI expand, and"
                         + " false here would mean the two seeded groups are missing");
     }
-
-    /**
-     * The lazy second level, i.e. what {@code hasChildren=true} promises. The chain is
-     * root -> central group (depth 1) -> owner group / execution group (depth 2, siblings). Each
-     * level is asked separately and each answer is asserted by name.
-     *
-     * <p>Assertions are looked up <b>by name</b>, not by position: {@code findChildren} orders by
-     * {@code name, id} under the database collation, and asserting a zh name order would pin a
-     * collation-dependent fact that nothing in the product promises.</p>
-     */
     @Test
     void theRootHasTheLeadersGroupAndThatGroupHasTheExecutionGroup() {
         ResponseEntity<Map> children = restClient.exchange(
@@ -163,7 +103,6 @@ class OrgUnitRootSeedIntegrationTest extends AbstractIntegrationTest {
                 HttpMethod.GET, new HttpEntity<>(adminHeaders()), Map.class);
         assertEquals(HttpStatus.OK, children.getStatusCode());
         List<Map<String, Object>> nodes = (List<Map<String, Object>>) children.getBody().get("nodes");
-
         assertEquals(1, nodes.size(), "V275 hangs exactly the central group under the root: " + nodes);
         Map<String, Object> central = nodes.get(0);
         assertEquals("中枢组", central.get("name"),
@@ -173,7 +112,6 @@ class OrgUnitRootSeedIntegrationTest extends AbstractIntegrationTest {
         assertEquals(1, central.get("depth"));
         assertEquals(true, central.get("hasChildren"),
                 "the central group owns the two V181 groups, so this node must advertise children");
-
         ResponseEntity<Map> grandChildren = restClient.exchange(
                 url(ORG_UNITS + "?parentId=00000000-0000-4000-8000-0000000000e4"),
                 HttpMethod.GET, new HttpEntity<>(adminHeaders()), Map.class);
@@ -191,13 +129,6 @@ class OrgUnitRootSeedIntegrationTest extends AbstractIntegrationTest {
                     "V275 seeds nothing below these two groups, so both are leaves");
         }
     }
-
-    /**
-     * The seeded names are translatable at the READ FACE, and the wire response stays
-     * one string. This is the pg-lane proof that the locale plumbing is actually wired to the org tree
-     * rather than merely compiled: the en label comes from {@code config/OrgUnitNameKeys}, the stored
-     * zh literal stays untouched in the row, and a user-created unit (no key) is never translated.
-     */
     @Test
     void aLocaleTranslatesTheSeededNamesWithoutTouchingTheStoredOnes() {
         ResponseEntity<Map> en = restClient.exchange(
@@ -205,12 +136,9 @@ class OrgUnitRootSeedIntegrationTest extends AbstractIntegrationTest {
                 HttpMethod.GET, new HttpEntity<>(adminHeaders()), Map.class);
         assertEquals(HttpStatus.OK, en.getStatusCode());
         List<Map<String, Object>> nodes = (List<Map<String, Object>>) en.getBody().get("nodes");
-        // The central group sits between the root and the two groups below it, so the first
-        // child is the central group, and it is translated by the same name_key mechanism.
         assertEquals(List.of("Central group"), nodes.stream()
                 .map(node -> (String) node.get("name")).toList(),
                 "en-US must translate the seeded central group through its name_key");
-
         ResponseEntity<Map> enExecution = restClient.exchange(
                 url(ORG_UNITS + "?parentId=00000000-0000-4000-8000-0000000000e4&locale=en-US"),
                 HttpMethod.GET, new HttpEntity<>(adminHeaders()), Map.class);
@@ -221,17 +149,10 @@ class OrgUnitRootSeedIntegrationTest extends AbstractIntegrationTest {
                 "负责人组 is translated at its own level: " + execution);
         assertTrue(execution.stream().anyMatch(node -> "Execution".equals(node.get("name"))),
                 "执行组 is translated at its own level: " + execution);
-
         assertEquals("负责人组", jdbc.queryForObject(
                 "SELECT name FROM org_units WHERE id = '00000000-0000-4000-8000-0000000000e2'",
                 String.class),
                 "translation happens on the way out only: the stored name is still the zh literal");
-
-        // A unit a user created has no row-level key by construction (the seed writes keys only for the
-        // three sentinels), so an en-US request must still answer with the stored name. Inserted
-        // straight into the table on purpose: the claim is about the READ face's fallback, not about
-        // the write face's authorization, and routing through POST would drag MANAGE_ORG_UNITS into
-        // an otherwise unrelated assertion.
         UUID userUnitId = UUID.randomUUID();
         String userPath = ROOT_PATH + "." + CENTRAL_LABEL + "."
                 + userUnitId.toString().replace("-", "");
@@ -248,36 +169,22 @@ class OrgUnitRootSeedIntegrationTest extends AbstractIntegrationTest {
                     "a unit with name_key = NULL must fall back to its stored name even under en-US:"
                             + " translating a name a user typed would be inventing data");
         } finally {
-            // The class shares one database across its methods; this row would otherwise turn the
-            // "exactly two children" assertion above into an order-dependent one.
             jdbc.update("DELETE FROM org_units WHERE id = ?", userUnitId);
         }
     }
-
-    /**
-     * The negative that makes the positive mean something: the same endpoint, the same database,
-     * a caller without a membership. If this returned nodes too, the page's emptiness would not
-     * have been a seeding problem at all.
-     */
     @Test
     void aCallerWithoutTheReadAtomNeverSeesTheSameTree() {
         ResponseEntity<Map> list = restClient.exchange(
                 url(ORG_UNITS), HttpMethod.GET, new HttpEntity<>(nonMemberHeaders()), Map.class);
-        // The seed auto-places accounts in the default tree, so the caller is a member but does not
-        // hold READ_ORG_UNIT_MEMBERS; the negative now closes with 403 instead of "no membership".
         assertEquals(HttpStatus.FORBIDDEN, list.getStatusCode());
         assertEquals("FORBIDDEN", list.getBody().get("code"));
     }
-
     @Test
     void runningTheSeederAgainMovesNoRow() {
         User admin = users.findByEmail("admin@xihe.local").orElseThrow();
         int unitsBefore = count("SELECT count(*) FROM org_units");
         int membersBefore = count("SELECT count(*) FROM org_unit_members");
-
-        // The seed is @Transactional, so a direct call takes the same path a restart takes.
         dataSeeder.run();
-
         assertEquals(unitsBefore, count("SELECT count(*) FROM org_units"),
                 "a restart must not create a second root or a child: the seed is a seed, not a migration");
         assertEquals(membersBefore, count("SELECT count(*) FROM org_unit_members"),
@@ -287,7 +194,6 @@ class OrgUnitRootSeedIntegrationTest extends AbstractIntegrationTest {
                 orgUnitMembers.findUnitOf("human", admin.getId()),
                 "the re-run must leave the subject where it was, not move it again");
     }
-
     private int count(String sql) {
         Integer value = jdbc.queryForObject(sql, Integer.class);
         return value == null ? 0 : value;

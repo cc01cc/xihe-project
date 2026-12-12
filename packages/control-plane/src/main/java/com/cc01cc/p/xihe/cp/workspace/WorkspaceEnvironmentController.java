@@ -33,16 +33,13 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RestController;
-
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
 @RestController
 public class WorkspaceEnvironmentController {
-
     private static final Logger logger = LoggerFactory.getLogger(WorkspaceEnvironmentController.class);
-
     private final WorkspaceService workspaceService;
     private final WorkspaceBackendPolicy backendPolicy;
     private final WorkspaceExecutionSpecService executionSpecService;
@@ -52,7 +49,6 @@ public class WorkspaceEnvironmentController {
     private final JobStateService jobStateService;
     private final WorkspaceRuntimeReleaseService releaseService;
     private final RequesterAuthority requesterAuthority;
-
     public WorkspaceEnvironmentController(
             WorkspaceService workspaceService,
             WorkspaceBackendPolicy backendPolicy,
@@ -73,7 +69,6 @@ public class WorkspaceEnvironmentController {
         this.releaseService = releaseService;
         this.requesterAuthority = requesterAuthority;
     }
-
     @GetMapping("/api/v1/workspaces/{workspaceId}/environment")
     @PreAuthorize("isAuthenticated()")
     @PolicyChecked(atom = "action:USE_WORKSPACE_RUNTIME")
@@ -85,54 +80,39 @@ public class WorkspaceEnvironmentController {
             return ResponseEntity.status(HttpStatus.NOT_FOUND)
                     .body(Map.of("code", "WORKSPACE_NOT_FOUND", "detail", "Workspace not found"));
         }
-
         String userId = authentication == null ? TenantContext.getUserId() : authentication.getName();
-        // "May use this workspace's runtime" is the use-runtime atom, evaluated at
-        // workspace scope (instance rows always participate, so the instance-admin bypass is kept).
         boolean canUseRuntime = requesterAuthority.holdsActionAtom(
                 parseUuid(userId), ToolFaceRegistry.ACTION_USE_WORKSPACE_RUNTIME, parseUuid(workspaceId));
         if (!canUseRuntime && !workspaceService.isWorkspaceMember(workspaceId, userId)) {
             return ResponseEntity.status(HttpStatus.NOT_FOUND)
                     .body(Map.of("code", "WORKSPACE_NOT_FOUND", "detail", "Workspace not found"));
         }
-
         WorkspaceExecutionSpec assignment = null;
         try {
             assignment = executionSpecService.findCurrentExecutionSpec(workspaceId);
         } catch (com.cc01cc.p.xihe.cp.config.CpApiException ignored) {
-            // no spec yet; treat as unassigned
         }
         RuntimeHeartbeatState.RuntimeHeartbeatRequest heartbeat = heartbeatState.latest();
         Map<String, Object> workspaceRuntime = readWorkspaceRuntimeStatus(workspaceId);
         String materializationStatus = workspaceRuntime.getOrDefault("status", "unbound").toString();
-
         Map<String, Object> response = new LinkedHashMap<>();
         response.put("workspaceId", workspaceId);
-        // Heartbeat is device-wide. It cannot prove that this workspace has
-        // been materialized, so the per-workspace Runtime status is canonical.
         response.put("status", materializationStatus);
         response.put("storageBackend", valueOrDefault(workspace.getStorageBackend(), "host_directory"));
         response.put("storageRef", valueOrDefault(workspace.getStorageRef(), workspaceId));
         response.put("storageMode", valueOrDefault(workspace.getStorageMode(), "direct_attach"));
-        // Host-path visibility is `action:MANAGE_WORKSPACE_RUNTIME` on the workspace's
-        // `fs:<id>` resource (default seeds: instance ADMIN + workspace WS_OWNER), never
-        // an owner comparison and never a capability-atom-only shortcut.
         boolean canSeeHostPath = canSeeHostPath(workspaceId, userId);
         response.put("hostPath", visibleHostPath(workspace, canSeeHostPath));
         response.put("executionMode", valueOrDefault(workspace.getExecutionMode(), "docker"));
         response.put("capability", workspaceService.capabilitySnapshot(workspace));
-        // Job 可用性来自 Runtime capabilities（单一事实源），
-        // 探测失败只降级本块，不影响 environment 其余字段。
         response.put("jobCapability", jobCapabilityView(
                 valueOrDefault(workspace.getExecutionMode(), "docker"),
                 runtimeJobClient.jobCapabilities(workspaceId)));
-
         Map<String, Object> assignmentView = new LinkedHashMap<>();
         assignmentView.put("status", assignment == null ? "unassigned" : "assigned");
         assignmentView.put("generation", assignment == null ? 0 : assignment.getGeneration());
         assignmentView.put("sandboxSpecHash", assignment == null ? "" : assignment.getSandboxSpecHash());
         response.put("executionSpec", assignmentView);
-
         Map<String, Object> runtimeView = new LinkedHashMap<>();
         runtimeView.put("status", materializationStatus);
         runtimeView.put("deviceId", heartbeat == null ? "" : heartbeat.deviceId());
@@ -143,9 +123,6 @@ public class WorkspaceEnvironmentController {
         if (workspaceRuntime.containsKey("lastError")) {
             runtimeView.put("lastError", workspaceRuntime.get("lastError"));
         }
-        // Additive release projection. These keys are
-        // whitelisted here on purpose — the runtime sub-object is rebuilt key by
-        // key, so an unlisted field would be silently dropped.
         runtimeView.put("activeJobCount", jobStateService.activeJobCount(workspaceId));
         java.util.UUID wsUuid = parseUuid(workspaceId);
         WorkspaceLifecycleOperation latestRelease = wsUuid == null ? null
@@ -160,7 +137,6 @@ public class WorkspaceEnvironmentController {
         response.put("runtime", runtimeView);
         return ResponseEntity.ok(response);
     }
-
     @PatchMapping("/api/v1/workspaces/{workspaceId}/execution-mode")
     @PreAuthorize("isAuthenticated()")
     @PolicyChecked(atom = "action:MANAGE_WORKSPACE_RUNTIME")
@@ -169,8 +145,6 @@ public class WorkspaceEnvironmentController {
             @RequestBody(required = false) ExecutionModeRequest request,
             Authentication authentication) {
         String userId = authentication == null ? TenantContext.getUserId() : authentication.getName();
-        // "May switch this workspace's execution mode" is the manage-runtime atom
-        // (owner semantics; the service-side owner branch is untouched).
         boolean canManageRuntime = requesterAuthority.holdsActionAtom(
                 parseUuid(userId), ToolFaceRegistry.ACTION_MANAGE_WORKSPACE_RUNTIME, parseUuid(workspaceId));
         try {
@@ -188,14 +162,6 @@ public class WorkspaceEnvironmentController {
             return ProblemDetailsHandler.problemResponse(e.getStatus(), e.getCode(), e.getMessage());
         }
     }
-
-    /**
-     * Public capability preflight so the create/import UI can
-     * show the real execution backend before a Workspace is persisted. A
-     * reachable Runtime reporting {@code available:false} is a 200 with its
-     * {@code reason}; only an unreachable Runtime or invalid JSON is 502
-     * {@code RUNTIME_UNAVAILABLE}.
-     */
     @PostMapping("/api/v1/workspaces/capabilities/preflight")
     @PreAuthorize("isAuthenticated()")
     @PolicyChecked(atom = "action:USE_WORKSPACE_RUNTIME")
@@ -215,11 +181,6 @@ public class WorkspaceEnvironmentController {
             return ProblemDetailsHandler.problemResponse(e.getStatus(), e.getCode(), e.getMessage());
         }
     }
-
-    /**
-     * 能力块三态映射。能力字段只从 Runtime 回包白名单
-     * 透传，禁止键（pid/policyPath/tier 等）不进入 CP 响应。
-     */
     static Map<String, Object> jobCapabilityView(
             String executionMode,
             RuntimeJobClient.JobCapabilityResult result) {
@@ -255,9 +216,6 @@ public class WorkspaceEnvironmentController {
             String reason = node.path("unavailableReason").asText(null);
             view.put("unavailableReason", reason == null || reason.isBlank() ? null : reason);
             if (node.has("fileOperations")) {
-                // fileOperations is a nested document from the Runtime
-                // capability. Lower it to Map/List/scalars before putting it in the response map;
-                // JacksonNodeExit keeps that wire shape explicit across mapper changes.
                 view.put("fileOperations", JacksonNodeExit.toDocument(node.get("fileOperations")));
             } else {
                 view.put("fileOperations", unavailableFileOperations(executionMode,
@@ -267,7 +225,6 @@ public class WorkspaceEnvironmentController {
         view.put("checkedAt", java.time.Instant.now().toString());
         return view;
     }
-
     private static Map<String, Object> unavailableFileOperations(String executionMode, String reason) {
         List<String> names = List.of(
                 "read_file", "read_file_range", "list_directory", "get_file_info", "glob", "grep",
@@ -288,16 +245,9 @@ public class WorkspaceEnvironmentController {
         result.put("operations", operations);
         return result;
     }
-
     static String visibleHostPath(Workspace workspace, boolean canSeeHostPath) {
         return canSeeHostPath ? workspace.getHostPath() : null;
     }
-
-    /**
-     * The host-path read decision is an atom + resource check, not an owner comparison.
-     * See {@code WorkspaceController#canSeeHostPaths} for why MANAGE_WORKSPACE_RUNTIME is the atom
-     * whose default population equals the "instance admin or workspace owner" rule.
-     */
     private boolean canSeeHostPath(String workspaceId, String userId) {
         if (workspaceId == null || userId == null) {
             return false;
@@ -315,10 +265,7 @@ public class WorkspaceEnvironmentController {
             return false;
         }
     }
-
     private Map<String, Object> readWorkspaceRuntimeStatus(String workspaceId) {
-        // Runtime HTTP mechanics live in RuntimeWorkspaceClient; the
-        // adapter only maps the outcome into the environment projection.
         RuntimeWorkspaceClient.RuntimeStatusResult result =
                 runtimeWorkspaceClient.fetchStatusDetailed(workspaceId);
         if (result.unbound()) {
@@ -332,20 +279,11 @@ public class WorkspaceEnvironmentController {
         view.put("status", mapRuntimeState(body.get("state")));
         return view;
     }
-
-    /**
-     * The projection a Workspace keeps when the Runtime cannot
-     * report status — the Workspace row is never deleted by a Runtime failure,
-     * so the view stays readable and explicitly says why.
-     */
     static Map<String, Object> runtimeStatusUnavailableView() {
         return Map.of("status", "blocked", "lastError", "Runtime status unavailable");
     }
-
     static String mapRuntimeState(Object rawState) {
         String state = rawState == null ? "" : rawState.toString().toLowerCase();
-        // 6-state mapping. `creating/paused/stopped/destroying` must surface as themselves —
-        // never fall into `degraded`.
         return switch (state) {
             case "ready" -> "ready";
             case "creating", "materializing" -> "materializing";
@@ -357,11 +295,9 @@ public class WorkspaceEnvironmentController {
             default -> "degraded";
         };
     }
-
     private String valueOrDefault(String value, String fallback) {
         return value == null || value.isBlank() ? fallback : value;
     }
-
     private static java.util.UUID parseUuid(String value) {
         if (value == null || value.isBlank()) {
             return null;
@@ -372,21 +308,11 @@ public class WorkspaceEnvironmentController {
             return null;
         }
     }
-
     public record ExecutionModeRequest(String executionMode) {}
-
-    /** Preflight body; {@code storageMode} defaults to {@code direct_attach}. */
     public record WorkspaceCapabilityPreflightRequest(
             String storageMode,
             String hostPath,
             String executionMode) {}
-
-    /**
-     * Explicit async materialization trigger.
-     * Proxies to the Runtime materialize endpoint and returns 202 immediately;
-     * the UI polls GET .../environment for progress. Membership is enforced
-     * via requireAccessibleWorkspace (404 on unknown or foreign workspace).
-     */
     @PostMapping("/api/v1/workspaces/{workspaceId}/materialize")
     @PreAuthorize("isAuthenticated()")
     @PolicyChecked(atom = "action:MANAGE_WORKSPACE_RUNTIME")
@@ -395,8 +321,6 @@ public class WorkspaceEnvironmentController {
             Authentication authentication) {
         String userId = authentication == null ? TenantContext.getUserId() : authentication.getName();
         try {
-            // Materialization executes against the Runtime; docker workspaces
-            // fail closed (503 BACKEND_DISABLED) while the backend is frozen.
             Workspace workspace = workspaceService.requireAccessibleWorkspace(workspaceId, userId);
             backendPolicy.requireOperationAllowed(workspace);
         } catch (CpApiException e) {
@@ -412,9 +336,6 @@ public class WorkspaceEnvironmentController {
                     HttpStatus.BAD_GATEWAY, "RUNTIME_UNAVAILABLE", result.problemDetail());
         }
         if (result.problemCode() != null) {
-            // Pass Runtime Problem status/code/detail
-            // through unchanged — destroying-conflict (409 WORKSPACE_DESTROYING)
-            // must never collapse into 502 RUNTIME_UNAVAILABLE.
             return ProblemDetailsHandler.problemResponse(
                     HttpStatus.valueOf(result.httpStatus()), result.problemCode(), result.problemDetail());
         }
@@ -422,5 +343,3 @@ public class WorkspaceEnvironmentController {
         return ResponseEntity.accepted().body(body == null ? Map.of("status", "accepted") : body);
     }
 }
-
-

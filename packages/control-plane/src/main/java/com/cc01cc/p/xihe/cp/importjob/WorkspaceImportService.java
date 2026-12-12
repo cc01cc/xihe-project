@@ -8,7 +8,6 @@ import com.cc01cc.p.xihe.cp.runtime.RuntimeWorkspaceImportClient;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
 import java.util.List;
 import java.util.UUID;
 import java.util.Map;
@@ -19,20 +18,16 @@ public class WorkspaceImportService {
     private final WorkspaceImportRepository repository;
     private final WorkspaceImportAccess workspaceAccess;
     private final RuntimeWorkspaceImportClient runtimeClient;
-
     public WorkspaceImportService(WorkspaceImportRepository repository, WorkspaceImportAccess workspaceAccess,
                                   RuntimeWorkspaceImportClient runtimeClient) {
         this.repository = repository;
         this.workspaceAccess = workspaceAccess;
         this.runtimeClient = runtimeClient;
     }
-
     @Transactional
     public WorkspaceImport create(String workspaceId, String ownerId, String sourcePath,
                                   String excludeRules, String idempotencyKey) {
         workspaceAccess.requireWritable(workspaceId, ownerId);
-        // Imports write into the workspace through the Runtime; docker
-        // workspaces fail closed (503 BACKEND_DISABLED) while the backend is frozen.
         if (sourcePath == null || sourcePath.isBlank()) {
             throw new CpApiException(HttpStatus.BAD_REQUEST, "IMPORT_SOURCE_REQUIRED", "sourcePath is required");
         }
@@ -59,7 +54,6 @@ public class WorkspaceImportService {
                 });
         return record;
     }
-
     @Transactional(readOnly = true)
     public WorkspaceImport get(String importId, String ownerId) {
         WorkspaceImport record = repository.findByIdAndOwnerId(UUID.fromString(importId), ownerId)
@@ -72,7 +66,6 @@ public class WorkspaceImportService {
         }
         return record;
     }
-
     @Transactional
     public WorkspaceImport cancel(String importId, String ownerId) {
         WorkspaceImport record = get(importId, ownerId);
@@ -83,13 +76,11 @@ public class WorkspaceImportService {
         record.cancel();
         return repository.save(record);
     }
-
     @Transactional(readOnly = true)
     public List<WorkspaceImport> list(String workspaceId, String ownerId) {
         workspaceAccess.requireReadable(workspaceId, ownerId);
         return repository.findByWorkspaceIdOrderByCreatedAtDesc(UUID.fromString(workspaceId));
     }
-
     @Transactional(readOnly = true)
     public Optional<Map<String, Object>> listSourceDirectory(String path) {
         if (path == null || path.isBlank()) {
@@ -97,10 +88,8 @@ public class WorkspaceImportService {
         }
         return runtimeClient.listSourceDirectory(path);
     }
-
     private OptionalExisting findExisting(String ownerId, String idempotencyKey) {
         return new OptionalExisting(repository.findByOwnerIdAndIdempotencyKey(ownerId, idempotencyKey).orElse(null));
     }
-
     private record OptionalExisting(WorkspaceImport value) {}
 }

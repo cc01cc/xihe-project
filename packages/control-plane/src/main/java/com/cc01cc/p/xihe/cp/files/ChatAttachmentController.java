@@ -17,22 +17,17 @@ import com.cc01cc.p.xihe.cp.config.TenantContext;
 import com.cc01cc.p.xihe.cp.config.ProblemDetailsHandler;
 import com.cc01cc.p.xihe.cp.files.dto.AttachmentInfo;
 import com.cc01cc.p.xihe.cp.files.dto.BatchUploadResult;
-
 import java.util.List;
 import java.util.Map;
 
 @RestController
 @RequestMapping("/api/v1/sessions/{sessionId}/attachments")
 public class ChatAttachmentController {
-
     private static final Logger logger = LoggerFactory.getLogger(ChatAttachmentController.class);
-
     private final ChatAttachmentService chatAttachmentService;
-
     public ChatAttachmentController(ChatAttachmentService chatAttachmentService) {
         this.chatAttachmentService = chatAttachmentService;
     }
-
     @PreAuthorize("isAuthenticated()")
     @PostMapping
     public ResponseEntity<?> uploadAttachments(
@@ -59,7 +54,6 @@ public class ChatAttachmentController {
             return ProblemDetailsHandler.problemResponse(HttpStatus.INTERNAL_SERVER_ERROR, "UPLOAD_FAILED", "Attachment upload failed");
         }
     }
-
     @PreAuthorize("isAuthenticated()")
     @DeleteMapping("/{fileId}")
     public ResponseEntity<?> deleteAttachment(
@@ -81,7 +75,6 @@ public class ChatAttachmentController {
             return ProblemDetailsHandler.problemResponse(HttpStatus.INTERNAL_SERVER_ERROR, "DELETE_FAILED", "Attachment deletion failed");
         }
     }
-
     @PreAuthorize("isAuthenticated()")
     @GetMapping("/{fileId}")
     public ResponseEntity<?> getAttachmentMetadata(

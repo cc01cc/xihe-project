@@ -3,23 +3,19 @@ package com.cc01cc.p.xihe.cp.harness;
 import com.cc01cc.p.xihe.cp.harness.HarnessHistoryStore.AttachmentStatus;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
-
 import java.io.InputStream;
 import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.UUID;
-
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class KiloHarnessSourceAdapterTest {
-
     @TempDir
     Path temp;
-
     @Test
     void readsTextToolAndMaterializesDataUrlAttachment() throws Exception {
         Path db = temp.resolve("kilo.db");
@@ -43,7 +39,6 @@ class KiloHarnessSourceAdapterTest {
                 "INSERT INTO part VALUES ('p4','m1',"
                         + "'{\"type\":\"text\",\"text\":\"injected\","
                         + "\"synthetic\":true}')");
-
         KiloHarnessSourceAdapter adapter = new KiloHarnessSourceAdapter(db);
         var sessions = adapter.listSessions();
         assertEquals(1, sessions.size());
@@ -51,7 +46,6 @@ class KiloHarnessSourceAdapterTest {
         assertEquals("H:/work", sessions.getFirst().cwdLabel());
         assertEquals(3, adapter.preview("s1").eventCount());
         assertEquals(1, adapter.preview("s1").attachmentCount());
-
         var payload = adapter.read("s1");
         assertEquals(3, payload.events().size());
         assertEquals("hello kilo", payload.events().get(0).contentText());
@@ -60,12 +54,10 @@ class KiloHarnessSourceAdapterTest {
                 payload.events().get(2).attachments().getFirst().status());
         assertTrue(adapter.read("s1").events().stream()
                 .noneMatch(event -> event.contentText().contains("injected")));
-
         var content = adapter.openAttachment(
                 payload.events().get(2).attachments().getFirst()).orElseThrow();
         assertArrayEquals(new byte[3], content.stream().readAllBytes());
     }
-
     @Test
     void importsThroughTheServiceAndMaterializesBytes() throws Exception {
         Path db = temp.resolve("kilo.db");
@@ -83,7 +75,6 @@ class KiloHarnessSourceAdapterTest {
                         + "'{\"type\":\"file\",\"filename\":\"pic.png\","
                         + "\"mime\":\"image/png\","
                         + "\"url\":\"data:image/png;base64,AAAA\"}')");
-
         InMemoryHarnessHistoryStore store = new InMemoryHarnessHistoryStore();
         RecordingMaterializer materializer = new RecordingMaterializer();
         UUID owner = UUID.randomUUID();
@@ -97,10 +88,8 @@ class KiloHarnessSourceAdapterTest {
                 },
                 materializer,
                 Clock.fixed(Instant.parse("2026-12-04T00:00:00Z"), ZoneOffset.UTC));
-
         HarnessImportService.ImportReport report =
                 service.run(owner.toString(), workspace, false);
-
         assertEquals(1, report.imported());
         assertEquals(1, report.attachmentCount());
         assertArrayEquals(new byte[3], materializer.bytes);
@@ -109,7 +98,6 @@ class KiloHarnessSourceAdapterTest {
         assertEquals(AttachmentStatus.MATERIALIZED, link.status());
         assertEquals(materializer.fileId, link.fileId());
     }
-
     @Test
     void mimoUsesTheSameSchemaWithItsOwnIdentity() throws Exception {
         Path db = temp.resolve("mimocode.db");
@@ -127,7 +115,6 @@ class KiloHarnessSourceAdapterTest {
         assertEquals("mimo", adapter.sourceKind());
         assertEquals(1, adapter.listSessions().size());
         assertEquals(1, adapter.preview("s1").eventCount());
-
         InMemoryHarnessHistoryStore store = new InMemoryHarnessHistoryStore();
         HarnessImportService service = new HarnessImportService(
                 store,
@@ -139,18 +126,15 @@ class KiloHarnessSourceAdapterTest {
                 Clock.fixed(Instant.parse("2026-12-04T00:00:00Z"), ZoneOffset.UTC));
         HarnessImportService.ImportReport report =
                 service.run(UUID.randomUUID().toString(), UUID.randomUUID(), false);
-
         assertEquals(1, report.imported());
         assertEquals(1, report.eventCount());
         assertEquals("MiMo session", store.onlySession().title());
     }
-
     private static final class RecordingMaterializer
             implements HarnessAttachmentMaterializer {
         private final UUID fileId = UUID.randomUUID();
         private byte[] bytes;
         private String filename;
-
         @Override
         public UUID materialize(
                 UUID workspaceId,

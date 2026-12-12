@@ -42,7 +42,6 @@ import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
-/** CP egress transport; proxy tunnels receive only the locally validated IP. */
 @Component
 public class OutboundHttpExecutor {
     private static final ObjectMapper JSON = new ObjectMapper();
@@ -82,7 +81,6 @@ public class OutboundHttpExecutor {
         return execute(target, ProxySelection.systemValue(), method, headers, body,
                 connectTimeout, readTimeout);
     }
-    /** Execute with the Run-frozen selection; this method never resolves a default. */
     public OutboundHttpResponse execute(OutboundTarget target, ProxySelection selection,
                                         String method, Map<String, String> headers, byte[] body,
                                         Duration connectTimeout, Duration readTimeout)
@@ -108,7 +106,6 @@ public class OutboundHttpExecutor {
         }
         ProxyRoute route;
         if (target.loopback()) {
-            // A loopback probe is explicitly local: never route it through a host proxy.
             route = ProxyRoute.directValue();
         } else if (selection.system()) {
             SystemProxyResolver.Resolved resolved = systemProxies.resolve(target.uri());
@@ -269,7 +266,6 @@ public class OutboundHttpExecutor {
         try {
             socket.close();
         } catch (IOException ignored) {
-            // The next validated address is more useful than a close failure.
         }
     }
     record ProxyCredentials(String username, String password) {

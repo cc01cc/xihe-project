@@ -3,7 +3,6 @@ package com.cc01cc.p.xihe.cp.provider;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import org.springframework.stereotype.Component;
-
 import java.net.URI;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -14,7 +13,6 @@ import java.util.Set;
 
 @Component
 public class ProviderConnectionProfileCodec {
-
     private static final Set<String> DOCUMENT_FIELDS =
             Set.of("schemaVersion", "endpoint", "capability", "transportHeaders");
     private static final Set<String> ENDPOINT_FIELDS = Set.of("mode", "allowlist");
@@ -25,13 +23,10 @@ public class ProviderConnectionProfileCodec {
             Set.of("streaming", "tools", "vision");
     private static final Set<String> ENDPOINT_MODES =
             Set.of("legacy", "catalog", "public", "local", "private");
-
     private final ObjectMapper json;
-
     public ProviderConnectionProfileCodec(ObjectMapper json) {
         this.json = json;
     }
-
     public String encode(ProviderConnectionProfileDocument document) {
         validate(document);
         try {
@@ -40,7 +35,6 @@ public class ProviderConnectionProfileCodec {
             throw new IllegalArgumentException("Provider profile cannot be encoded", invalid);
         }
     }
-
     public ProviderConnectionProfileDocument decode(String raw) {
         if (raw == null || raw.isBlank()) {
             throw new IllegalArgumentException("Provider profile is empty");
@@ -51,7 +45,6 @@ public class ProviderConnectionProfileCodec {
             throw new IllegalArgumentException("Provider profile is not valid JSON", invalid);
         }
     }
-
     public void validate(ProviderConnectionProfileDocument document) {
         if (document == null) {
             throw new IllegalArgumentException("Provider profile is required");
@@ -63,19 +56,16 @@ public class ProviderConnectionProfileCodec {
         validateCapability(document.capability());
         ProviderTransportHeaders.withCustom(Map.of(), document.transportHeaders());
     }
-
     private ProviderConnectionProfileDocument fromTree(JsonNode root) {
         requireObject(root, "profile");
         requireExactFields(root, DOCUMENT_FIELDS, DOCUMENT_FIELDS, "profile");
         int schemaVersion = requireInt(root, "schemaVersion");
-
         JsonNode endpointNode = requireObject(root.get("endpoint"), "endpoint");
         requireExactFields(endpointNode, ENDPOINT_FIELDS, ENDPOINT_FIELDS, "endpoint");
         ProviderConnectionProfileDocument.Endpoint endpoint =
                 new ProviderConnectionProfileDocument.Endpoint(
                         requireText(endpointNode, "mode"),
                         requireStringArray(endpointNode.get("allowlist"), "endpoint.allowlist"));
-
         JsonNode capabilityNode = requireObject(root.get("capability"), "capability");
         requireExactFields(capabilityNode, CAPABILITY_FIELDS, CAPABILITY_FIELDS, "capability");
         JsonNode overridesNode = requireObject(capabilityNode.get("overrides"), "capability.overrides");
@@ -95,7 +85,6 @@ public class ProviderConnectionProfileCodec {
                         requireBoolean(capabilityNode, "embedding"),
                         requireText(capabilityNode, "evidence"),
                         overrides);
-
         JsonNode headerNode = requireObject(root.get("transportHeaders"), "transportHeaders");
         Map<String, String> headers = new LinkedHashMap<>();
         headerNode.properties().forEach(entry -> {
@@ -105,13 +94,11 @@ public class ProviderConnectionProfileCodec {
             }
             headers.put(entry.getKey(), entry.getValue().asText());
         });
-
         ProviderConnectionProfileDocument document = new ProviderConnectionProfileDocument(
                 schemaVersion, endpoint, capability, headers);
         validate(document);
         return document;
     }
-
     private static void validateEndpoint(ProviderConnectionProfileDocument.Endpoint endpoint) {
         if (endpoint == null || endpoint.mode() == null
                 || !ENDPOINT_MODES.contains(endpoint.mode())) {
@@ -134,7 +121,6 @@ public class ProviderConnectionProfileCodec {
             }
         }
     }
-
     private static void validateCapability(ProviderConnectionProfileDocument.Capability capability) {
         if (capability == null || capability.profile() == null
                 || capability.profile().isBlank() || capability.profile().length() > 128) {
@@ -152,7 +138,6 @@ public class ProviderConnectionProfileCodec {
                     "Provider tools capability requires a chat API Type");
         }
     }
-
     private static void requireAuthority(String authority) {
         if (authority == null || authority.isBlank() || authority.length() > 255) {
             throw new IllegalArgumentException("Provider endpoint authority is invalid");
@@ -171,14 +156,12 @@ public class ProviderConnectionProfileCodec {
             throw new IllegalArgumentException("Provider endpoint authority is invalid");
         }
     }
-
     private static JsonNode requireObject(JsonNode node, String field) {
         if (node == null || !node.isObject()) {
             throw new IllegalArgumentException(field + " must be an object");
         }
         return node;
     }
-
     private static void requireExactFields(
             JsonNode node, Set<String> allowed, Set<String> required, String field) {
         List<String> unknown = new ArrayList<>();
@@ -197,7 +180,6 @@ public class ProviderConnectionProfileCodec {
             }
         }
     }
-
     private static String requireText(JsonNode node, String field) {
         JsonNode value = node.get(field);
         if (value == null || !value.isTextual() || value.asText().isBlank()) {
@@ -205,7 +187,6 @@ public class ProviderConnectionProfileCodec {
         }
         return value.asText();
     }
-
     private static boolean requireBoolean(JsonNode node, String field) {
         JsonNode value = node.get(field);
         if (value == null || !value.isBoolean()) {
@@ -213,7 +194,6 @@ public class ProviderConnectionProfileCodec {
         }
         return value.asBoolean();
     }
-
     private static Boolean optionalBoolean(JsonNode node, String field) {
         JsonNode value = node.get(field);
         if (value == null || value.isNull()) {
@@ -224,7 +204,6 @@ public class ProviderConnectionProfileCodec {
         }
         return value.asBoolean();
     }
-
     private static int requireInt(JsonNode node, String field) {
         JsonNode value = node.get(field);
         if (value == null || !value.isInt()) {
@@ -232,7 +211,6 @@ public class ProviderConnectionProfileCodec {
         }
         return value.asInt();
     }
-
     private static List<String> requireStringArray(JsonNode node, String field) {
         if (node == null || !node.isArray()) {
             throw new IllegalArgumentException(field + " must be an array");

@@ -1,7 +1,6 @@
 package com.cc01cc.p.xihe.cp.operation;
 
 import com.cc01cc.p.xihe.cp.integration.WorkspaceFixture;
-
 import com.cc01cc.p.xihe.cp.AbstractIntegrationTest;
 import com.cc01cc.p.xihe.cp.auth.AuthResponse;
 import com.cc01cc.p.xihe.cp.auth.RegisterRequest;
@@ -36,7 +35,6 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.web.client.HttpServerErrorException;
 import org.mockito.ArgumentCaptor;
-
 import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -47,7 +45,6 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -62,52 +59,33 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/**
- * Workspace Job start 的 durable
- * 契约（`workspace_jobs` 域）、幂等（含并发同 key）、scope 收口触发与 Runtime
- * 重启 interrupted 收口；wire 以 domain jobId 为身份。
- */
 class WorkspaceJobStartIntegrationTest extends AbstractIntegrationTest {
-
     @Autowired
     private WorkspaceFixture workspaceFixture;
-
     @MockitoBean
     private RuntimeJobClient runtimeJobClient;
-
     @Autowired
     private JobStateService jobStateService;
-
     @Autowired
     private ChatRunTerminalService chatRunTerminalService;
-
     @Autowired
     private SessionRepository sessionRepository;
-
     @Autowired
     private ChatRunRepository chatRunRepository;
-
     @Autowired
     private UserRepository userRepository;
-
     @Autowired
     private WorkspaceRepository workspaceRepository;
-
     @Autowired
     private WorkspaceJobRepository workspaceJobs;
-
-
     @Autowired
     private WorkspaceJobHistoryRepository jobHistory;
-
     @Autowired
     private WorkspaceService workspaceService;
-
     private String authToken;
     private String userId;
     private String workspaceId;
     private String sessionId;
-
     @BeforeEach
     void setUp() {
         String email = "ws-job-" + UUID.randomUUID().toString().substring(0, 8) + "@test.com";
@@ -118,12 +96,10 @@ class WorkspaceJobStartIntegrationTest extends AbstractIntegrationTest {
         User user = userRepository.findByEmail(email).orElseThrow();
         userId = user.getId().toString();
         workspaceId = workspaceFixture.ensureOwnedWorkspace(UUID.fromString(userId)).getId().toString();
-
         Session session = new Session(workspaceId, userId, "Workspace Job Session");
         session.setId(UUID.randomUUID());
         sessionId = sessionRepository.save(session).getId().toString();
     }
-
     private HttpHeaders headers(String idempotencyKey) {
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(authToken);
@@ -133,7 +109,6 @@ class WorkspaceJobStartIntegrationTest extends AbstractIntegrationTest {
         }
         return headers;
     }
-
     private UUID createWorkspaceJob(String scope, String scopedSessionId, String runId,
                                     String runtimeJobId, String runtimeBootId) {
         UUID jobId = UUID.randomUUID();
@@ -173,11 +148,9 @@ class WorkspaceJobStartIntegrationTest extends AbstractIntegrationTest {
         workspaceJobs.saveAndFlush(row);
         return jobId;
     }
-
     private Map<String, Object> body(String command, String scope) {
         return body(command, scope, null);
     }
-
     private Map<String, Object> body(String command, String scope, Map<String, String> env) {
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("command", command);
@@ -191,42 +164,33 @@ class WorkspaceJobStartIntegrationTest extends AbstractIntegrationTest {
         }
         return body;
     }
-
     private ResponseEntity<Map> postStart(String idempotencyKey, Map<String, Object> body) {
         return restClient.exchange(
                 baseUrl + "/api/v1/workspaces/" + workspaceId + "/jobs",
                 HttpMethod.POST, new HttpEntity<>(body, headers(idempotencyKey)), Map.class);
     }
-
     private void stubDispatch(String runtimeJobHandle) {
         when(runtimeJobClient.startJob(eq(workspaceId), anyString(), anyString(), any(), any(), any(),
                 any(), any()))
                 .thenReturn(new RuntimeJobClient.JobStartResult(true, true, false, runtimeJobHandle, null));
         when(runtimeJobClient.runtimeBootId()).thenReturn("boot-1");
     }
-
     @Test
     void startCreatesDurableJobWithScopeAndBackendAndDispatches() {
         stubDispatch("job-1");
-
         ResponseEntity<Map> response = postStart("key-1", body("echo", "workspace"));
-
         assertEquals(HttpStatus.ACCEPTED, response.getStatusCode());
         Map<?, ?> job = response.getBody();
         assertNotNull(job);
-        // wire 身份 = domain jobId；Runtime handle 落 runtimeJobId。
         String jobId = (String) job.get("jobId");
         assertNotNull(jobId);
         assertEquals("workspace", job.get("scope"));
-        // The carrier workspace uses the product's direct_attach shape (the docker backend
-        // is frozen); this case verifies the durable Job row + dispatch, not container semantics.
         assertEquals("windows-host", job.get("backendKind"));
         assertEquals("windows-host", job.get("executionMode"));
         assertEquals("running", job.get("status"));
         assertEquals("job-1", job.get("runtimeJobId"));
         assertNull(job.get("sessionId"));
         assertFalse(job.containsKey("operationItemId"), "the wire has no retired operation-record alias");
-
         JobStateService.JobArchive archive =
                 jobStateService.findByJobId(UUID.fromString(jobId)).orElseThrow();
         assertEquals("running", archive.status());
@@ -241,18 +205,14 @@ class WorkspaceJobStartIntegrationTest extends AbstractIntegrationTest {
         assertEquals("job-1", archive.jobId());
         assertEquals(jobId, workspaceJobs.findById(UUID.fromString(jobId)).orElseThrow()
                 .getId().toString());
-
         List<Map<String, Object>> listed = jobStateService.listView(workspaceId);
         assertTrue(listed.stream().anyMatch(row -> jobId.equals(row.get("jobId"))));
     }
-
     @Test
     void replayWithSameKeyReturnsExistingJobWithoutSecondDispatch() {
         stubDispatch("job-2");
-
         ResponseEntity<Map> first = postStart("key-2", body("echo", "workspace"));
         ResponseEntity<Map> second = postStart("key-2", body("echo", "workspace"));
-
         assertEquals(HttpStatus.ACCEPTED, first.getStatusCode());
         assertEquals(HttpStatus.OK, second.getStatusCode());
         assertEquals(first.getBody().get("jobId"), second.getBody().get("jobId"));
@@ -260,44 +220,34 @@ class WorkspaceJobStartIntegrationTest extends AbstractIntegrationTest {
         verify(runtimeJobClient, times(1))
                 .startJob(eq(workspaceId), anyString(), anyString(), any(), any(), any(), any(), any());
     }
-
     @Test
     void sameKeyWithDifferentCommandIsRejected() {
         stubDispatch("job-3");
         postStart("key-3", body("echo", "workspace"));
-
         ResponseEntity<Map> response = postStart("key-3", body("npm", "workspace"));
-
         assertEquals(HttpStatus.CONFLICT, response.getStatusCode());
         assertTrue(String.valueOf(response.getBody()).contains("JOB_IDEMPOTENCY_CONFLICT"));
     }
-
     @Test
     void missingIdempotencyKeyIsRejected() {
         stubDispatch("job-4");
-
         ResponseEntity<Map> response = postStart(null, body("echo", "workspace"));
-
         assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
         assertTrue(String.valueOf(response.getBody()).contains("IDEMPOTENCY_KEY_REQUIRED"));
         verify(runtimeJobClient, never()).startJob(any(), any(), any(), any(), any(), any(), any(), any());
     }
-
     @Test
     void windowsHostWorkspaceDispatchesRuntimeJob() {
         var workspace = workspaceRepository.findById(UUID.fromString(workspaceId)).orElseThrow();
         workspace.setExecutionMode("windows-host");
         workspaceRepository.save(workspace);
         stubDispatch("host-job");
-
         ResponseEntity<Map> response = postStart("key-5", body("echo", "workspace"));
-
         assertEquals(HttpStatus.ACCEPTED, response.getStatusCode());
         assertEquals("host-job", response.getBody().get("runtimeJobId"));
         verify(runtimeJobClient).startJob(eq(workspaceId), anyString(), anyString(), any(), any(), any(),
                 any(), any());
     }
-
     @Test
     void workspaceDeclarationIsPersistedAndJobOverrideUsesExplicitAllowlist() {
         Workspace workspace = workspaceRepository.findById(UUID.fromString(workspaceId)).orElseThrow();
@@ -313,10 +263,8 @@ class WorkspaceJobStartIntegrationTest extends AbstractIntegrationTest {
         assertNotEquals(beforeHash, stored.getSandboxSpecHash(),
                 "env declaration must move the existing sandboxSpecHash");
         stubDispatch("env-job");
-
         ResponseEntity<Map> response = postStart("key-env", body("echo", "workspace",
                 Map.of("NODE_ENV", "request")));
-
         assertEquals(HttpStatus.ACCEPTED, response.getStatusCode());
         ArgumentCaptor<Map<String, String>> env = ArgumentCaptor.forClass(Map.class);
         ArgumentCaptor<List<String>> allowlist = ArgumentCaptor.forClass(List.class);
@@ -325,50 +273,40 @@ class WorkspaceJobStartIntegrationTest extends AbstractIntegrationTest {
         assertEquals(Map.of("NODE_ENV", "request"), env.getValue());
         assertEquals(List.of("NODE_ENV"), allowlist.getValue());
     }
-
     @Test
     void undeclaredJobEnvIsRejectedBeforeRuntimeDispatch() {
         stubDispatch("env-bad");
-
         ResponseEntity<Map> error = postStart("key-env-bad", body("echo", "workspace",
                 Map.of("UNAUTHORIZED", "x")));
-
         assertEquals(HttpStatus.BAD_REQUEST, error.getStatusCode());
         assertTrue(String.valueOf(error.getBody()).contains("RUNTIME_ENV_KEY_NOT_DECLARED"));
         verify(runtimeJobClient, never()).startJob(any(), any(), any(), any(), any(), any(), any(), any());
     }
-
     @Test
     void sameKeyWithDifferentDeclaredEnvConflicts() {
         workspaceService.updateWorkspace(workspaceId, userId, null, null,
                 new WorkspaceEnvDeclaration(Map.of("NODE_ENV", "declared"), List.of()));
         stubDispatch("env-idem");
         postStart("key-env-idem", body("echo", "workspace", Map.of("NODE_ENV", "old")));
-
         ResponseEntity<Map> error = postStart("key-env-idem", body("echo", "workspace",
                 Map.of("NODE_ENV", "new")));
-
         assertEquals(HttpStatus.CONFLICT, error.getStatusCode());
         assertTrue(String.valueOf(error.getBody()).contains("JOB_IDEMPOTENCY_CONFLICT"));
         verify(runtimeJobClient, times(1))
                 .startJob(any(), any(), any(), any(), any(), any(), any(), any());
     }
-
     @Test
     void windowsMxcWorkspaceDispatchesRuntimeJob() {
         var workspace = workspaceRepository.findById(UUID.fromString(workspaceId)).orElseThrow();
         workspace.setExecutionMode("windows-mxc");
         workspaceRepository.save(workspace);
         stubDispatch("mxc-job");
-
         ResponseEntity<Map> response = postStart("key-5-mxc", body("echo", "workspace"));
-
         assertEquals(HttpStatus.ACCEPTED, response.getStatusCode());
         assertEquals("mxc-job", response.getBody().get("runtimeJobId"));
         verify(runtimeJobClient).startJob(eq(workspaceId), anyString(), anyString(), any(), any(), any(),
                 any(), any());
     }
-
     @Test
     void runtime501ForWindowsWorkspaceFailsClosedWithoutFallback() {
         var workspace = workspaceRepository.findById(UUID.fromString(workspaceId)).orElseThrow();
@@ -378,27 +316,22 @@ class WorkspaceJobStartIntegrationTest extends AbstractIntegrationTest {
                 any(), any()))
                 .thenReturn(new RuntimeJobClient.JobStartResult(true, false, true, null,
                         "JOB_BACKEND_LAUNCH_PENDING"));
-
         HttpServerErrorException error = org.junit.jupiter.api.Assertions.assertThrows(
                 HttpServerErrorException.class,
                 () -> postStart("key-5-pending", body("echo", "workspace")));
-
         assertEquals(HttpStatus.NOT_IMPLEMENTED, error.getStatusCode());
         assertTrue(error.getResponseBodyAsString().contains("JOB_BACKEND_LAUNCH_PENDING"));
         verify(runtimeJobClient, times(1)).startJob(any(), any(), any(), any(), any(), any(), any(), any());
         assertEquals("interrupted", jobStateService.listView(workspaceId).get(0).get("status"));
     }
-
     @Test
     void unreachableRuntimeLeavesInterruptedDurableJobAndReports502() {
         when(runtimeJobClient.startJob(eq(workspaceId), anyString(), anyString(), any(), any(), any(),
                 any(), any()))
                 .thenReturn(new RuntimeJobClient.JobStartResult(false, false, false, null, null));
-
         HttpServerErrorException error = org.junit.jupiter.api.Assertions.assertThrows(
                 HttpServerErrorException.class,
                 () -> postStart("key-6", body("echo", "workspace")));
-
         assertEquals(HttpStatus.BAD_GATEWAY, error.getStatusCode());
         assertTrue(error.getResponseBodyAsString().contains("RUNTIME_UNAVAILABLE"));
         List<Map<String, Object>> listed = jobStateService.listView(workspaceId);
@@ -406,7 +339,6 @@ class WorkspaceJobStartIntegrationTest extends AbstractIntegrationTest {
         assertEquals("interrupted", listed.get(0).get("status"));
         assertEquals("RUNTIME_UNAVAILABLE", listed.get(0).get("errorCode"));
     }
-
     @Test
     void concurrentSameKeyCreatesExactlyOneDurableJob() throws Exception {
         stubDispatch("job-7");
@@ -424,7 +356,6 @@ class WorkspaceJobStartIntegrationTest extends AbstractIntegrationTest {
             start.countDown();
             ResponseEntity<Map> first = a.get(30, TimeUnit.SECONDS);
             ResponseEntity<Map> second = b.get(30, TimeUnit.SECONDS);
-
             assertEquals(first.getBody().get("jobId"), second.getBody().get("jobId"));
             List<Map<String, Object>> listed = jobStateService.listView(workspaceId);
             assertEquals(1, listed.size(), "concurrent same-key start must yield one durable Job");
@@ -432,15 +363,12 @@ class WorkspaceJobStartIntegrationTest extends AbstractIntegrationTest {
             pool.shutdownNow();
         }
     }
-
     @Test
     void startWritesDomainHistoryStartAndRunning() {
         stubDispatch("job-hist");
-
         ResponseEntity<Map> response = postStart("key-hist", body("echo", "workspace"));
         assertEquals(HttpStatus.ACCEPTED, response.getStatusCode());
         UUID jobId = UUID.fromString((String) response.getBody().get("jobId"));
-
         List<WorkspaceJobHistory> history = jobHistory.findByJobIdOrderBySequenceAsc(jobId);
         assertEquals(2, history.size(), "start + running 两条 transition history");
         assertEquals(WorkspaceJobHistory.EVENT_START, history.get(0).getEventType());
@@ -451,12 +379,6 @@ class WorkspaceJobStartIntegrationTest extends AbstractIntegrationTest {
         assertEquals(JobStateService.STATUS_RUNNING, history.get(1).getToStatus());
         assertEquals(2L, history.get(1).getSequence());
     }
-
-    /**
-     * ChatRun 终态的 after-commit 触发器
-     * 必须把本 Run 的 active Job 收口在 **`workspace_jobs`** 上，且收口后
-     * `hasRunningForWorkspace` 门（WORKSPACE_BUSY / 删除阻塞）解除。
-     */
     @Test
     void chatRunTerminalClosesRunScopedJobOnWorkspaceJobsAndUnblocksWorkspace() throws Exception {
         String runId = UUID.randomUUID().toString();
@@ -465,20 +387,16 @@ class WorkspaceJobStartIntegrationTest extends AbstractIntegrationTest {
         UUID jobId = createWorkspaceJob("run", sessionId, runId, "job-run-term-1", null);
         when(runtimeJobClient.cancelJob(workspaceId, "job-run-term-1"))
                 .thenReturn(new RuntimeJobClient.JobCancelResult(true, true, "cancelled"));
-
         assertTrue(jobStateService.hasRunningForWorkspace(workspaceId),
                 "run-scope active Job 先占住 workspace 保护门");
-
         ChatRunTerminalService.TerminalResult result = chatRunTerminalService.terminalize(
                 new ChatRunTerminalService.TerminalRequest(runId, List.of("running"),
                         "succeeded", "success", null, null, 0, 0,
                         ChatRunTerminalService.TerminalSource.STREAM, null));
         assertTrue(result.committed());
-
         JobStateService.JobArchive archive = jobStateService.findByJobId(jobId).orElseThrow();
         assertEquals("cancelled", archive.status(), "Run 终态必须收口本 Run 的 run-scope Job");
         assertEquals(JobStateService.REASON_SCOPE_RUN_END, archive.cancelReason());
-        // 收口落在 `workspace_jobs` 上（触发器行为回归断言）。
         List<Map<String, Object>> listed = jobStateService.listView(workspaceId);
         assertEquals(1, listed.size());
         assertEquals("cancelled", listed.get(0).get("status"));
@@ -486,27 +404,20 @@ class WorkspaceJobStartIntegrationTest extends AbstractIntegrationTest {
                 "收口后 Workspace 不再被 active Job 阻塞（hasRunningForWorkspace 门解除）");
         verify(runtimeJobClient).cancelJob(workspaceId, "job-run-term-1");
     }
-
     @Test
     void sessionDeleteClosesSessionScopedJobBeforeCascade() throws Exception {
         UUID jobId = createWorkspaceJob("session", sessionId, null, "job-session-1", null);
         when(runtimeJobClient.cancelJob(workspaceId, "job-session-1"))
                 .thenReturn(new RuntimeJobClient.JobCancelResult(true, true, "cancelled"));
-
         restClient.exchange(baseUrl + "/api/v1/sessions/" + sessionId, HttpMethod.DELETE,
                 new HttpEntity<>(headers(null)), Void.class);
-
         verify(runtimeJobClient).cancelJob(workspaceId, "job-session-1");
-        // session 级联删除后 durable 行随之消失：会话级 Job 不得跨 Session 存活
-        // （workspace_jobs.session_id FK ON DELETE CASCADE）。
         assertTrue(workspaceJobs.findById(jobId).isEmpty());
     }
-
     @Test
     void runtimeRestartMarksOnlyStaleBootIdJobsInterrupted() throws Exception {
         UUID stale = createWorkspaceJob("workspace", null, null, "job-old", "boot-old");
         UUID fresh = createWorkspaceJob("workspace", null, null, "job-new", "boot-new");
-
         assertEquals(1, jobStateService.markInterruptedForRuntimeRestart(workspaceId, "boot-new"),
                 "only the job recorded by the previous Runtime boot is stale");
         JobStateService.JobArchive interrupted = jobStateService.findByJobId(stale).orElseThrow();

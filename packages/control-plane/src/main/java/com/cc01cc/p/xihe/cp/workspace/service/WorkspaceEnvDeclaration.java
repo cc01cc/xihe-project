@@ -6,7 +6,6 @@ import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 import org.springframework.http.HttpStatus;
-
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.ArrayList;
@@ -15,35 +14,20 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-/**
- * The workspace layer of runtime env injection.
- *
- * <p>{@code sandboxSpec.env} is the only storage node. This type deliberately has
- * no second persistence path: create/update normalize a request into this record,
- * merge it into the current sandbox spec, and let
- * {@code WorkspaceExecutionSpecService} update both {@code sandboxSpec} and its hash.</p>
- */
 public record WorkspaceEnvDeclaration(Map<String, String> vars, List<SecretRef> secretRefs) {
-
     private static final ObjectMapper MAPPER = new ObjectMapper();
-
     public record SecretRef(String key, String credentialId, String field) {
     }
-
     public WorkspaceEnvDeclaration {
         vars = vars == null ? Map.of() : vars;
         secretRefs = secretRefs == null ? List.of() : secretRefs;
     }
-
     public static WorkspaceEnvDeclaration empty() {
         return new WorkspaceEnvDeclaration(Map.of(), List.of());
     }
-
     public boolean isEmpty() {
         return vars.isEmpty() && secretRefs.isEmpty();
     }
-
-    /** Reads the declaration from the current sandbox spec; missing means an empty declaration. */
     public static WorkspaceEnvDeclaration fromSandboxSpec(String sandboxSpecJson) {
         if (sandboxSpecJson == null || sandboxSpecJson.isBlank()) {
             return empty();
@@ -81,11 +65,6 @@ public record WorkspaceEnvDeclaration(Map<String, String> vars, List<SecretRef> 
             throw invalidStored("sandboxSpec.env is not valid JSON");
         }
     }
-
-    /**
-     * Replaces only {@code sandboxSpec.env}, preserving every other execution-spec node.
-     * The returned JSON is the input to the existing hash/generation updater.
-     */
     public String mergeIntoSandboxSpec(String sandboxSpecJson) {
         try {
             ObjectNode root;
@@ -118,8 +97,6 @@ public record WorkspaceEnvDeclaration(Map<String, String> vars, List<SecretRef> 
                     "Workspace runtime env declaration could not be merged into sandboxSpec", error);
         }
     }
-
-    /** Stable fingerprint of the normalized declaration, used by create idempotency. */
     public String canonicalFingerprint() {
         List<String> pairs = new ArrayList<>();
         vars.entrySet().stream().sorted(Map.Entry.comparingByKey())
@@ -135,12 +112,10 @@ public record WorkspaceEnvDeclaration(Map<String, String> vars, List<SecretRef> 
             throw new IllegalStateException("SHA-256 unavailable", error);
         }
     }
-
     private static String textOrNull(JsonNode node, String field) {
         JsonNode value = node.get(field);
         return value == null || value.isNull() ? null : value.asText();
     }
-
     private static CpApiException invalidStored(String detail) {
         return new CpApiException(HttpStatus.INTERNAL_SERVER_ERROR,
                 "WORKSPACE_RUNTIME_ENV_INVALID", detail);

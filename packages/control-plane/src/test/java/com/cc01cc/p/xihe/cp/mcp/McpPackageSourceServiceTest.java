@@ -6,7 +6,6 @@ import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
-
 import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.net.URI;
@@ -19,33 +18,24 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-/**
- * URL MCP packages use the same restart-safe downloader as the Node runtime. The
- * endpoint allow-list stays mandatory for the initial URL and every redirect hop.
- */
 class McpPackageSourceServiceTest {
-
     @TempDir
     Path temp;
-
     private HttpServer server;
     private final AtomicInteger rangeRequests = new AtomicInteger();
     private final AtomicReference<String> lastRange = new AtomicReference<>();
-
     @AfterEach
     void stopServer() {
         if (server != null) {
             server.stop(0);
         }
     }
-
     @Test
     void aUrlPackageResumesFromTheRetainedPartial() throws Exception {
         byte[] zip = zipWithManifest();
@@ -60,16 +50,13 @@ class McpPackageSourceServiceTest {
         String key = "package-" + digest.substring(0, 12);
         Files.write(cache.resolve(key + ".part"), java.util.Arrays.copyOf(zip, 10));
         Files.writeString(cache.resolve(key + ".part.json"), sidecar(uri("/package.zip"), 10));
-
         McpPackageSourceService.PreparedSource prepared =
                 sources.prepare("url", uri("/package.zip").toString(), digest);
-
         assertEquals(digest, prepared.digest());
         assertTrue(Files.isRegularFile(prepared.staging().resolve("manifest.json")));
         assertEquals(1, rangeRequests.get());
         assertEquals("bytes=10-", lastRange.get());
     }
-
     @Test
     void aUrlOutsideTheEndpointAllowListIsRejectedBeforeDownload() throws Exception {
         startServer(zipWithManifest());
@@ -77,11 +64,9 @@ class McpPackageSourceServiceTest {
         when(registry.isAllowedEndpoint(org.mockito.ArgumentMatchers.anyString())).thenReturn(false);
         McpPackageSourceService sources = new McpPackageSourceService(registry, new ObjectMapper(),
                 temp.resolve("packages").toString(), temp.resolve("sources").toString());
-
         assertThrows(CpApiException.class, () ->
                 sources.prepare("url", uri("/package.zip").toString(), "0".repeat(64)));
     }
-
     private void startServer(byte[] zip) throws IOException {
         server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         server.createContext("/", exchange -> {
@@ -117,17 +102,14 @@ class McpPackageSourceServiceTest {
         });
         server.start();
     }
-
     private URI uri(String path) {
         return URI.create("http://127.0.0.1:" + server.getAddress().getPort() + path);
     }
-
     private static String sidecar(URI uri, int downloaded) {
         return """
                 {"source":"%s","etag":"\\"v1\\"","totalBytes":%d,"downloadedBytes":%d}
                 """.formatted(uri, zipWithManifest().length, downloaded);
     }
-
     private static byte[] zipWithManifest() {
         try {
             var bytes = new java.io.ByteArrayOutputStream();
@@ -148,7 +130,6 @@ class McpPackageSourceServiceTest {
             throw new IllegalStateException(error);
         }
     }
-
     private static String digest(byte[] body) {
         try {
             MessageDigest sha = MessageDigest.getInstance("SHA-256");

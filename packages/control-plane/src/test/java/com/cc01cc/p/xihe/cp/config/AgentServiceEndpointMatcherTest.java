@@ -1,14 +1,11 @@
 package com.cc01cc.p.xihe.cp.config;
 
 import org.junit.jupiter.api.Test;
-
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class AgentServiceEndpointMatcherTest {
-
     private final AgentServiceEndpointMatcher matcher = new AgentServiceEndpointMatcher();
-
     @Test
     void allowsOnlyTheExactGetReadSurface() {
         assertTrue(matcher.matches("GET", "/internal/v1/config/effective/model-config"));

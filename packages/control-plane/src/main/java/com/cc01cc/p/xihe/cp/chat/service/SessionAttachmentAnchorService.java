@@ -10,54 +10,18 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/**
- * The single writer that guarantees a Session row exists
- * before attachment upload / fork recovery reference it.
- *
- * <p>Purpose-built leaf in the session domain so the files domain can anchor an
- * upload without injecting {@link SessionService} (which already depends on
- * {@code ChatAttachmentService} for delete-time cleanup — injecting it would form a
- * constructor cycle). It carries no other dependencies, so {@code files/...}
- * depends on it one-way. The ownership assertion (workspaceId/userId match,
- * non-archived) is preserved from the previous {@code ChatAttachmentService}
- * logic; the Session canonical writer stays inside the session domain.</p>
- */
 @Service
 public class SessionAttachmentAnchorService {
-
     private static final Logger logger = LoggerFactory.getLogger(SessionAttachmentAnchorService.class);
-
     private final SessionRepository sessionRepository;
-
-    /**
-     * An attachment anchor creates a real Session row, so it freezes a config
-     * snapshot like every other creation path. Field injection keeps the constructor (and the
-     * files-domain dependency shape described above) unchanged.
-     */
     @Autowired
     private com.cc01cc.p.xihe.cp.config.SessionConfigSnapshotService sessionConfigSnapshotService;
-
-    /**
-     * An anchored Session is a real conversation, so it owes the owner membership
-     * like every other creation path. The participant service carries no dependency back into this
-     * class or the files domain — the constructor-injection closure reaches neither
-     * {@code ChatAttachmentService} nor {@code SessionService} — so the leaf stays acyclic.
-     */
     private final SessionParticipantService sessionParticipantService;
-
     public SessionAttachmentAnchorService(SessionRepository sessionRepository,
                                           SessionParticipantService sessionParticipantService) {
         this.sessionRepository = sessionRepository;
         this.sessionParticipantService = sessionParticipantService;
     }
-
-    /**
-     * Ensure the Session row exists for an attachment reference, creating a
-     * placeholder row when absent.
-     *
-     * @throws IllegalArgumentException when the existing Session is archived or
-     *                                  owned by a different workspace/user
-     */
     @Transactional
     public void ensureExistsForAttachment(String sessionId, String workspaceId, String userId) {
         UUID id = UUID.fromString(sessionId);
@@ -75,16 +39,8 @@ public class SessionAttachmentAnchorService {
         session.setId(id);
         session.setConfigSnapshot(sessionConfigSnapshotService.compute(userId, workspaceId));
         Session saved = sessionRepository.save(session);
-        // The invariant is "every creation path writes the owner membership".
-        // This anchor is a creation path, so it writes the owner row in the same transaction.
         logger.info("Session created for attachments session={} workspace={}", sessionId, workspaceId);
     }
-
-    /**
-     * Read-only existence probe. Returns the raw Session row (no ownership
-     * filtering) so the files caller can preserve its two distinct failures
-     * ("not found" vs "access denied"). Empty when the row is absent.
-     */
     @Transactional(readOnly = true)
     public Optional<Session> findExistingSession(String sessionId) {
         if (sessionId == null || sessionId.isBlank()) {
@@ -92,14 +48,6 @@ public class SessionAttachmentAnchorService {
         }
         return sessionRepository.findById(UUID.fromString(sessionId));
     }
-
-    /**
-     * Read-only ownership probe for attachment download resolution. Returns the
-     * Session when it exists and is owned by the given workspace/user without
-     * being archived; {@code null} otherwise (including a {@code null}/blank
-     * {@code sessionId}), so the files caller can collapse every failure into
-     * its existing single forbidden path.
-     */
     @Transactional(readOnly = true)
     public Session findOwnedSession(String sessionId, String workspaceId, String userId) {
         if (sessionId == null || sessionId.isBlank()) {

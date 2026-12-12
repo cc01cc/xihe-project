@@ -3,7 +3,6 @@ package com.cc01cc.p.xihe.cp.chat;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.node.ObjectNode;
 import tools.jackson.databind.node.JsonNodeFactory;
-
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -14,73 +13,20 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-/**
- * Deterministic per-layer context fingerprint.
- *
- * <p>Only a <b>pure function</b> lives here: no Spring, no repository, no clock. The dispatch path
- * supplies the layer payloads and persists the returned document into
- * {@code chat_runs.context_fingerprint}.
- *
- * <p>Determinism is the whole contract: the same input must
- * produce the same bytes in any JVM, in any order the caller happened to build its maps in. That is
- * why this class <b>does not delegate serialization to a configured {@code ObjectMapper}</b> — key
- * order, number formatting and escaping all become explicit rules below:
- *
- * <ul>
- *   <li>object keys are sorted by their UTF-8 bytes (unsigned);</li>
- *   <li>array order is preserved — the caller is responsible for semantic order
- *       (history by {@code sequence}, tools by name, attachments by {@code fileId});</li>
- *   <li>numbers are normalized ({@code 1}, {@code 1.0} and {@code 1.00} are the same value;
- *       {@code -0.0} becomes {@code 0}; NaN/Infinity are rejected);</li>
- *   <li>strings are escaped with the fixed rule below (short escapes for control characters,
- *       {@code \\u00xx} otherwise) — no platform or Jackson-version variance;</li>
- *   <li>a missing key and an explicit {@code null} are <b>different</b> inputs (and different hashes).</li>
- * </ul>
- *
- * <p>Layers are a fixed, ordered set. Every layer is present in the output: one that the caller
- * cannot see yet is emitted as {@code {"unavailable": "<reason>"}} instead of being omitted — a
- * silently missing layer would read as "unchanged" in a diff.
- */
 public final class ContextFingerprintCalculator {
-
-    /** Hash algorithm recorded in the document; changing it is a schema change, not a constant tweak. */
     public static final String ALGO = "sha256";
-
-    /** Fixed layer order (design §2.1); the document follows it, so diffs stay comparable. */
     public static final List<String> LAYER_ORDER = List.of(
             "template", "skills", "history", "memory", "userInput", "attachments", "config", "tools");
-
-    /** Reason used when the caller has no payload for a CP-visible layer at all. */
     public static final String UNAVAILABLE_NOT_PROVIDED = "not_provided";
-
-    /**
-     * Stored-document states, a closed set: a reader must be able to
-     * tell "workspace switched it off" from "collection failed" from "the run never dispatched".
-     * The absence of a stored document is a <b>read-side</b> reason, never a fifth
-     * status — see {@link ContextFingerprintReadService}.
-     */
     public static final String STATUS_OK = "ok";
-
     public static final String STATUS_DISABLED = "disabled";
-
     public static final String STATUS_NOT_DISPATCHED = "not_dispatched";
-
     public static final String STATUS_ERROR = "error";
-
-    /** Closed reason set used when a workspace switched fingerprinting off. */
     public static final String REASON_WORKSPACE_DISABLED = "workspace_disabled";
-
-    /** Read-side reason: the run never reached dispatch, so no document was ever written. */
     public static final String REASON_NOT_DISPATCHED = "not_dispatched";
-
-    /** Read-side reason: the row carries no fingerprint and never will; indistinguishable from a failed write. */
     public static final String REASON_PRE_PLAN = "pre_plan";
-
     private static final JsonNodeFactory NODES = JsonNodeFactory.instance;
-
     private ContextFingerprintCalculator() {}
-
-    /** Marks a layer the caller intentionally reports as not observable from this side. */
     public record Unavailable(String reason) {
         public Unavailable {
             if (reason == null || reason.isBlank()) {
@@ -88,19 +34,7 @@ public final class ContextFingerprintCalculator {
             }
         }
     }
-
-    /** Hash + size summary of one layer. {@code count} is the payload's element count. */
     public record LayerFingerprint(String hash, int count, int bytes) {}
-
-    /**
-     * Build the fingerprint document.
-     *
-     * @param layerPayloads payload per layer key ({@link #LAYER_ORDER}); {@code null} values are
-     *                      reported as {@link #UNAVAILABLE_NOT_PROVIDED}, {@link Unavailable}
-     *                      values carry an explicit reason (e.g. {@code agent_side} for tools)
-     * @param outbound      the full outbound dispatch document (or {@code null} to mark unavailable)
-     * @param dispatchAttempt 1-based dispatch counter; v1 only ever passes 1 (design §2.2)
-     */
     public static ObjectNode calculate(Map<String, Object> layerPayloads, Object outbound, int dispatchAttempt) {
         if (dispatchAttempt < 1) {
             throw new IllegalArgumentException("dispatchAttempt must be >= 1");
@@ -131,16 +65,9 @@ public final class ContextFingerprintCalculator {
         }
         return document;
     }
-
-    /**
-     * Document stored when the workspace switched fingerprinting off (D5). Deliberately carries
-     * {@code enabled:false} + a reason, so a reader can never confuse "off" with "empty context".
-     */
     public static ObjectNode disabled() {
         return disabled(REASON_WORKSPACE_DISABLED);
     }
-
-    /** Same as {@link #disabled()}, with an explicit (closed-set) reason. */
     public static ObjectNode disabled(String reason) {
         requireText(reason, "disabled reason");
         ObjectNode document = NODES.objectNode();
@@ -149,17 +76,6 @@ public final class ContextFingerprintCalculator {
         document.put("reason", reason);
         return document;
     }
-
-    /**
-     * Synthetic document for "the run never reached dispatch".
-     *
-     * <p><b>Two-level model:</b> only {@code ok/disabled/error} are
-     * <b>stored</b>; {@code not_dispatched} never is. Absence is carried by the read-side envelope
-     * ({@code available=false + reason ∈ {pre_plan, not_dispatched}}). This method therefore exists
-     * only so a read-side adapter <i>could</i> materialize the state for a client that prefers a
-     * document over an envelope — it is never written to {@code chat_runs}. Turning it into a
-     * stored fifth state requires its own decision; do not add it silently.
-     */
     public static ObjectNode notDispatched() {
         ObjectNode document = NODES.objectNode();
         document.put("enabled", true);
@@ -167,11 +83,6 @@ public final class ContextFingerprintCalculator {
         document.put("reason", REASON_NOT_DISPATCHED);
         return document;
     }
-
-    /**
-     * Fail-open document (D5): hashing failed, the run was <b>not</b> affected. {@code enabled}
-     * stays true so "collection failed" is distinguishable from "workspace disabled".
-     */
     public static ObjectNode error(String reasonCode) {
         requireText(reasonCode, "error reasonCode");
         ObjectNode document = NODES.objectNode();
@@ -180,7 +91,6 @@ public final class ContextFingerprintCalculator {
         document.put("reasonCode", reasonCode);
         return document;
     }
-
     private static void requireText(String value, String label) {
         if (value == null || value.isBlank()) {
             throw new IllegalArgumentException(label + " must not be blank");
@@ -200,8 +110,6 @@ public final class ContextFingerprintCalculator {
         node.put("bytes", canonical.length);
         return node;
     }
-
-    /** Element count of a payload: array size, object property count, or 1 for a scalar. */
     public static int countOf(Object payload) {
         if (payload == null) {
             return 0;
@@ -230,24 +138,17 @@ public final class ContextFingerprintCalculator {
         }
         return 1;
     }
-
-    /** SHA-256 hex of the canonical JSON of {@code value} (the one hash used by every layer). */
     public static String hash(Object value) {
         return sha256Hex(canonicalBytes(value));
     }
-
-    /** Canonical UTF-8 JSON bytes of {@code value}; see the class-level rules. */
     public static byte[] canonicalBytes(Object value) {
         return canonicalJson(value).getBytes(StandardCharsets.UTF_8);
     }
-
-    /** Canonical JSON text of {@code value}; see the class-level rules. */
     public static String canonicalJson(Object value) {
         StringBuilder out = new StringBuilder(256);
         writeCanonical(value, out);
         return out.toString();
     }
-
     private static void writeCanonical(Object value, StringBuilder out) {
         if (value == null) {
             out.append("null");
@@ -291,7 +192,6 @@ public final class ContextFingerprintCalculator {
         }
         throw new IllegalArgumentException("unsupported fingerprint value type: " + value.getClass().getName());
     }
-
     private static void writeNode(JsonNode node, StringBuilder out) {
         if (node.isNull()) {
             out.append("null");
@@ -320,7 +220,6 @@ public final class ContextFingerprintCalculator {
             throw new IllegalArgumentException("unsupported JSON node type: " + node.getNodeType());
         }
     }
-
     private static void writeObject(Map<?, ?> map, StringBuilder out) {
         List<Map.Entry<?, ?>> entries = new ArrayList<>(map.entrySet());
         for (Map.Entry<?, ?> entry : entries) {
@@ -343,7 +242,6 @@ public final class ContextFingerprintCalculator {
         }
         out.append('}');
     }
-
     private static void writeArray(Iterable<?> iterable, StringBuilder out) {
         out.append('[');
         boolean first = true;
@@ -356,7 +254,6 @@ public final class ContextFingerprintCalculator {
         }
         out.append(']');
     }
-
     private static void writeJsonNumber(JsonNode node, StringBuilder out) {
         if (node.isIntegralNumber()) {
             out.append(node.bigIntegerValue().toString());
@@ -368,7 +265,6 @@ public final class ContextFingerprintCalculator {
         }
         writeBigDecimal(value, out);
     }
-
     private static void writeNumber(Number number, StringBuilder out) {
         if (number instanceof Integer || number instanceof Long || number instanceof Short
                 || number instanceof Byte) {
@@ -394,7 +290,6 @@ public final class ContextFingerprintCalculator {
         }
         writeBigDecimal(value, out);
     }
-
     private static void writeBigDecimal(BigDecimal value, StringBuilder out) {
         if (value.signum() == 0) {
             out.append('0');
@@ -402,8 +297,6 @@ public final class ContextFingerprintCalculator {
         }
         out.append(value.stripTrailingZeros().toPlainString());
     }
-
-    /** Fixed string escaping: only the characters JSON requires, with a stable spelling. */
     private static void writeString(String value, StringBuilder out) {
         out.append('"');
         for (int index = 0; index < value.length(); index += 1) {
@@ -427,7 +320,6 @@ public final class ContextFingerprintCalculator {
         }
         out.append('"');
     }
-
     private static int compareUtf8(String left, String right) {
         byte[] leftBytes = left.getBytes(StandardCharsets.UTF_8);
         byte[] rightBytes = right.getBytes(StandardCharsets.UTF_8);
@@ -440,7 +332,6 @@ public final class ContextFingerprintCalculator {
         }
         return Integer.compare(leftBytes.length, rightBytes.length);
     }
-
     private static String sha256Hex(byte[] bytes) {
         try {
             return HexFormat.of().formatHex(MessageDigest.getInstance(ALGO).digest(bytes));

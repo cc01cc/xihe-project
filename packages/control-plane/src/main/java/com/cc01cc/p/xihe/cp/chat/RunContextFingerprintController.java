@@ -16,27 +16,13 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
-
 import java.util.UUID;
 
-/**
- * Read-only context fingerprint + two-run diff.
- *
- * <p>Route prefix follows the existing run read surfaces ({@code /api/v1/chat/runs/{runId}/trace});
- * one route carries both behaviours: without {@code against} it returns the envelope, with
- * {@code against} it returns the per-layer diff. Authorization reuses the run-trace path
- * (run identity + {@code SessionService.requireCurrent}) — no new bypass.
- *
- * <p>Jackson-2 nodes never leave the control plane directly: both responses go through
- * {@link JacksonNodeExit#toDocument(JsonNode)}.
- */
 @RestController
 public class RunContextFingerprintController {
-
     private final ChatRunReadService chatRunReadService;
     private final SessionService sessionService;
     private final ObjectMapper objectMapper;
-
     public RunContextFingerprintController(ChatRunReadService chatRunReadService,
                                            SessionService sessionService,
                                            ObjectMapper objectMapper) {
@@ -44,7 +30,6 @@ public class RunContextFingerprintController {
         this.sessionService = sessionService;
         this.objectMapper = objectMapper;
     }
-
     @PreAuthorize("isAuthenticated()")
     @GetMapping("/api/v1/chat/runs/{runId}/context-fingerprint")
     public ResponseEntity<?> getFingerprint(@PathVariable String runId,
@@ -73,7 +58,6 @@ public class RunContextFingerprintController {
                     exception.getStatus(), exception.getCode(), exception.getMessage());
         }
     }
-
     private ChatRun requireRun(String runId, String userId, String workspaceId) {
         UUID runUuid;
         try {
@@ -81,14 +65,10 @@ public class RunContextFingerprintController {
         } catch (IllegalArgumentException exception) {
             throw new CpApiException(HttpStatus.NOT_FOUND, "RUN_NOT_FOUND", "Chat run not found");
         }
-        // 404-vs-403 order stays inside the service (unknown ⇒ 404 before owner ⇒ 403); the
-        // session-level gate stays here because it must run *after* the owner gate, exactly as before.
         ChatRun found = chatRunReadService.requireOwnedRun(runUuid, userId, workspaceId);
         sessionService.requireCurrent(found.getSessionId(), userId, workspaceId);
         return found;
     }
-
-    /** Absence is named here (two-level model): never re-encoded as disabled/error. */
     private ContextFingerprintReadService.View viewOf(ChatRun run) {
         JsonNode stored = run.getContextFingerprint();
         ContextFingerprintReadService.DispatchState state = stored != null
@@ -99,7 +79,6 @@ public class RunContextFingerprintController {
         return ContextFingerprintReadService.view(
                 run.getId().toString(), run.getSessionId(), stored, state);
     }
-
     private static ObjectNode envelope(ContextFingerprintReadService.View view) {
         ObjectNode node = tools.jackson.databind.node.JsonNodeFactory.instance.objectNode();
         node.put("runId", view.runId());

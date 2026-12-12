@@ -9,7 +9,6 @@ import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ObjectNode;
 import org.springframework.http.HttpStatus;
-
 import java.io.StringWriter;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -21,27 +20,12 @@ import java.util.Locale;
 import java.util.Set;
 import java.util.regex.Pattern;
 
-/**
- * The manifest validation chain.
- *
- * <p>Order is fixed and fail-closed: JSON parse (≤256 KiB) → JSON-Schema shape (draft 2020-12 with
- * {@code additionalProperties=false}) → cross-field semantics → digest recompute →
- * source-directory/allowlist/{@code compatibility.xhApi} checks. Every failure is one 422
- * {@code PLUGIN_MANIFEST_INVALID} — install never guesses or repairs a manifest.</p>
- *
- * <p>This class is the executable definition of the manifest format for the fields the registry
- * actually reads; the digest uses the frozen canonical form: keys sorted by Unicode code point,
- * compact separators, no top-level {@code digest}.</p>
- */
 public final class PluginManifestValidator {
-
     public static final int MAX_MANIFEST_BYTES = 262_144;
     public static final String ERROR_CODE = "PLUGIN_MANIFEST_INVALID";
-
     private static final ObjectMapper MAPPER = JsonMapper.builder()
             .enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
             .build();
-
     private static final Pattern ID_PATTERN =
             Pattern.compile("^[a-z0-9][a-z0-9-]*(\\.[a-z0-9][a-z0-9-]*)+$");
     private static final Pattern SEMVER_PATTERN =
@@ -53,13 +37,11 @@ public final class PluginManifestValidator {
     private static final Pattern ACTION_NAME_PATTERN = Pattern.compile("^[a-z][a-z0-9_.-]{0,63}$");
     private static final Pattern ATOM_NAME_PATTERN = Pattern.compile("^[a-z][a-z0-9_]{0,31}$");
     private static final Pattern CONTENT_TYPE_PATTERN = Pattern.compile("^[a-z]+/[a-z0-9.+-]+$");
-
     private static final Set<String> TOP_FIELDS = Set.of("manifestVersion", "id", "title",
             "description", "version", "digest", "source", "runtime", "actions", "requestedAtoms",
             "limits", "storage", "compatibility");
     private static final Set<String> TOP_REQUIRED = Set.of("manifestVersion", "id", "version",
             "digest", "runtime", "actions", "requestedAtoms", "compatibility");
-
     private static final Set<String> HTTP_FIELDS = Set.of("kind", "endpoint");
     private static final Set<String> STDIO_FIELDS = Set.of("kind", "command", "args", "workdir");
     private static final Set<String> ACTION_FIELDS = Set.of("name", "title", "actionClass",
@@ -72,23 +54,11 @@ public final class PluginManifestValidator {
             "indexes");
     private static final Set<String> INDEX_FIELDS = Set.of("name", "fields", "unique");
     private static final Set<String> BLOBS_FIELDS = Set.of("maxBytes", "contentTypes");
-
     private static final Set<String> ATOM_VALUES = Set.of("plugin:manage", "plugin:bind",
             "plugin:invoke", "plugin:data");
     private static final Set<String> ACTION_CLASSES = Set.of("read", "write", "exec", "network");
-
     private static final int MAX_INDEXES_PER_PLUGIN = 12;
-
     private PluginManifestValidator() {}
-
-    /**
-     * Validates {@code rawBytes} against the frozen schema and returns the registry projection.
-     *
-     * @param expectedSource the source directory the package was read from ({@code builtin} or
-     *                       {@code third-party}); the validator rechecks the declared {@code source} against
-     *                       it and applies the {@code official.} prefix rule.
-     * @throws CpApiException 422 {@code PLUGIN_MANIFEST_INVALID} on the first failure
-     */
     public static PluginManifest validate(byte[] rawBytes, String expectedSource) {
         if (rawBytes == null || rawBytes.length == 0) {
             throw invalid("manifest is empty");
@@ -107,18 +77,15 @@ public final class PluginManifestValidator {
             throw invalid("manifest must be a JSON object");
         }
         requireObject(root, "$", TOP_FIELDS, TOP_REQUIRED);
-
         String manifestVersion = requireField(root, "manifestVersion", 1, 16, null);
         if (!"1".equals(manifestVersion)) {
             throw invalid("manifestVersion must be \"1\"");
         }
-
         String id = requireField(root, "id", 1, 128, ID_PATTERN);
         String version = requireField(root, "version", 1, 64, SEMVER_PATTERN);
         String digest = requireField(root, "digest", 1, 80, DIGEST_PATTERN);
         optionalText(root, "title", 1, 80, null);
         optionalText(root, "description", 0, 800, null);
-
         String declaredSource = optionalText(root, "source", 1, 16, null);
         if (declaredSource != null) {
             if (!Plugin.SOURCE_BUILTIN.equals(declaredSource)
@@ -136,14 +103,12 @@ public final class PluginManifestValidator {
         if (!builtin && id.startsWith("official.")) {
             throw invalid("the official. prefix is reserved for builtin packages");
         }
-
         String runtimeKind = validateRuntime(root.get("runtime"));
         List<PluginManifest.Action> actions = validateActions(root.get("actions"));
         List<String> requestedAtoms = validateRequestedAtoms(root.get("requestedAtoms"));
         PluginManifest.Limits limits = validateLimits(root.get("limits"));
         validateStorage(root.get("storage"));
         validateCompatibility(root.get("compatibility"));
-
         String computed = computeDigest(root);
         if (!computed.equals(digest)) {
             throw invalid("digest mismatch: manifest declares " + digest + " but canonical form is "
@@ -153,16 +118,12 @@ public final class PluginManifestValidator {
         return new PluginManifest(id, version, digest, effectiveSource, manifestVersion, actions,
                 requestedAtoms, limits, root);
     }
-
-    /** §3: {@code sha256:} + lowercase hex over the canonical JSON (top-level digest excluded). */
     public static String computeDigest(JsonNode manifest) {
         ObjectNode canonical = (ObjectNode) manifest.deepCopy();
         canonical.remove("digest");
         String json = canonicalJson(canonical);
         return "sha256:" + sha256Hex(json.getBytes(StandardCharsets.UTF_8));
     }
-
-    /** True when {@code candidate} is a strictly greater semantic version than {@code current}. */
     public static boolean isNewerVersion(String candidate, String current) {
         int[] left = versionNumbers(candidate);
         int[] right = versionNumbers(current);
@@ -173,12 +134,10 @@ public final class PluginManifestValidator {
         }
         return left.length > right.length;
     }
-
     private static int[] versionNumbers(String version) {
         return version.split("-")[0].split("\\.").length == 0 ? new int[0] : java.util.Arrays.stream(
                 version.split("-")[0].split("\\.")).mapToInt(Integer::parseInt).toArray();
     }
-
     private static String validateRuntime(JsonNode runtime) {
         if (!runtime.isObject()) {
             throw invalid("runtime must be an object");
@@ -216,7 +175,6 @@ public final class PluginManifestValidator {
         }
         throw invalid("runtime.kind must be mcp-http or mcp-stdio");
     }
-
     private static List<PluginManifest.Action> validateActions(JsonNode actions) {
         if (!actions.isArray()) {
             throw invalid("actions must be an array");
@@ -250,7 +208,6 @@ public final class PluginManifestValidator {
         }
         return parsed;
     }
-
     private static List<String> validateRequestedAtoms(JsonNode atoms) {
         if (!atoms.isArray()) {
             throw invalid("requestedAtoms must be an array");
@@ -271,7 +228,6 @@ public final class PluginManifestValidator {
         }
         return parsed;
     }
-
     private static PluginManifest.Limits validateLimits(JsonNode limits) {
         int timeoutMs = 5000;
         int maxConcurrency = 4;
@@ -286,7 +242,6 @@ public final class PluginManifestValidator {
         maxConcurrency = integer(limits, "maxConcurrency", 1, 32, maxConcurrency);
         return new PluginManifest.Limits(timeoutMs, maxConcurrency);
     }
-
     private static void validateStorage(JsonNode storage) {
         if (storage == null || storage.isNull()) {
             return;
@@ -299,7 +254,6 @@ public final class PluginManifestValidator {
         validateCollections(storage.get("collections"));
         validateBlobs(storage.get("blobs"));
     }
-
     private static void validateKv(JsonNode kv) {
         if (kv == null || kv.isNull()) {
             return;
@@ -328,7 +282,6 @@ public final class PluginManifestValidator {
         integer(kv, "maxValueBytes", 1, 262144, 65536);
         integer(kv, "ttlSecondsMax", 60, 7_776_000, 2_592_000);
     }
-
     private static void validateCollections(JsonNode collections) {
         if (collections == null || collections.isNull()) {
             return;
@@ -364,7 +317,6 @@ public final class PluginManifestValidator {
             throw invalid("declared indexes exceed " + MAX_INDEXES_PER_PLUGIN + " per plugin");
         }
     }
-
     private static int validateIndexes(JsonNode indexes, String path, String collectionName,
             List<String> declaredFields) {
         if (indexes == null || indexes.isNull()) {
@@ -406,14 +358,6 @@ public final class PluginManifestValidator {
         }
         return indexes.size();
     }
-
-    /**
-     * {@code storage.collections[].fields[]} is an <b>object</b> array of {@code {name, type}}, and
-     * {@code type} is one of the four frozen types (string/number/boolean/date). The type is validated
-     * here, with the field name and its position in the message, rather than being discovered at DDL
-     * time: a manifest that asks for {@code text} or {@code datetime} must be a 422 naming the field,
-     * not a {@code CREATE INDEX} that silently orders lexicographically ({@code "10" < "9"}).
-     */
     private static List<PluginIndexDeclaration.DeclaredField> declaredFields(JsonNode collection,
             String path) {
         JsonNode fields = collection.get("fields");
@@ -450,7 +394,6 @@ public final class PluginManifestValidator {
         }
         return declared;
     }
-
     private static void validateBlobs(JsonNode blobs) {
         if (blobs == null || blobs.isNull()) {
             return;
@@ -473,7 +416,6 @@ public final class PluginManifestValidator {
             }
         }
     }
-
     private static void validateCompatibility(JsonNode compatibility) {
         if (!compatibility.isObject()) {
             throw invalid("compatibility must be an object");
@@ -481,7 +423,6 @@ public final class PluginManifestValidator {
         requireObject(compatibility, "compatibility", Set.of("xhApi"), Set.of("xhApi"));
         requireValue(compatibility.get("xhApi"), "compatibility.xhApi", 1, 16, XH_API_PATTERN);
     }
-
     private static List<String> stringList(JsonNode node, String path, int min, int max,
             Pattern pattern) {
         if (!node.isArray()) {
@@ -500,7 +441,6 @@ public final class PluginManifestValidator {
         }
         return values;
     }
-
     private static void requireObject(JsonNode node, String path, Set<String> allowed,
             Set<String> required) {
         if (!node.isObject()) {
@@ -518,7 +458,6 @@ public final class PluginManifestValidator {
             throw invalid(path + " is missing required fields " + missing);
         }
     }
-
     private static void rejectUnknownFields(JsonNode node, String path, Set<String> allowed) {
         node.propertyNames().forEach(field -> {
             if (!allowed.contains(field)) {
@@ -526,13 +465,6 @@ public final class PluginManifestValidator {
             }
         });
     }
-
-    /**
-     * Reads a <b>named field</b> of {@code node} as text. Separate from {@link #requireValue}
-     * on purpose: both used to be overloads of one name, and since every caller passes a
-     * {@link JsonNode}, Java always picked the value overload — so the root object itself was
-     * checked for being textual and every manifest failed with "manifestVersion must be a string".
-     */
     private static String requireField(JsonNode node, String field, int min, int max,
             Pattern pattern) {
         JsonNode value = node == null ? null : node.get(field);
@@ -541,7 +473,6 @@ public final class PluginManifestValidator {
         }
         return requireValue(value, field, min, max, pattern);
     }
-
     private static String requireValue(JsonNode value, String path, int min, int max,
             Pattern pattern) {
         if (value == null || value.isNull() || !value.isTextual()) {
@@ -556,7 +487,6 @@ public final class PluginManifestValidator {
         }
         return text;
     }
-
     private static String optionalText(Object node, String field, int min, int max, Pattern pattern) {
         JsonNode value = node instanceof JsonNode json ? json.get(field) : null;
         if (value == null || value.isNull()) {
@@ -564,7 +494,6 @@ public final class PluginManifestValidator {
         }
         return requireValue(value, field, min, max, pattern);
     }
-
     private static int integer(Object node, String field, int min, int max, int defaultValue) {
         JsonNode value = node instanceof JsonNode json ? json.get(field) : null;
         if (value == null || value.isNull()) {
@@ -579,11 +508,9 @@ public final class PluginManifestValidator {
         }
         return (int) number;
     }
-
     private static CpApiException invalid(String detail) {
         return new CpApiException(HttpStatus.UNPROCESSABLE_ENTITY, ERROR_CODE, detail);
     }
-
     private static String canonicalJson(JsonNode node) {
         StringWriter writer = new StringWriter();
         try (JsonGenerator generator = MAPPER.createGenerator(writer)) {
@@ -593,7 +520,6 @@ public final class PluginManifestValidator {
         }
         return writer.toString();
     }
-
     private static void writeCanonical(JsonGenerator generator, JsonNode node) {
         if (node.isObject()) {
             generator.writeStartObject();
@@ -617,8 +543,6 @@ public final class PluginManifestValidator {
         }
         generator.writeTree(node);
     }
-
-    /** §3 orders object keys by Unicode code point (String#compareTo is UTF-16 order). */
     static int compareCodePoints(String left, String right) {
         int i = 0;
         int j = 0;
@@ -633,7 +557,6 @@ public final class PluginManifestValidator {
         }
         return Integer.compare(left.length() - i, right.length() - j);
     }
-
     private static String sha256Hex(byte[] bytes) {
         try {
             MessageDigest digest = MessageDigest.getInstance("SHA-256");
@@ -643,7 +566,6 @@ public final class PluginManifestValidator {
             throw new IllegalStateException("SHA-256 unavailable", e);
         }
     }
-
     private static String hex(byte[] bytes) {
         StringBuilder builder = new StringBuilder(bytes.length * 2);
         for (byte value : bytes) {

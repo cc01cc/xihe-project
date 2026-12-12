@@ -2,7 +2,6 @@ package com.cc01cc.p.xihe.cp.session;
 
 import com.cc01cc.p.xihe.cp.support.TestAgentPrincipals;
 import com.cc01cc.p.xihe.cp.integration.WorkspaceFixture;
-
 import com.cc01cc.p.xihe.cp.AbstractIntegrationTest;
 import com.cc01cc.p.xihe.cp.auth.AuthResponse;
 import com.cc01cc.p.xihe.cp.auth.RegisterRequest;
@@ -49,7 +48,6 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -58,7 +56,6 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -68,77 +65,53 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.when;
 
 class SessionIntegrationTest extends AbstractIntegrationTest {
-
     @Autowired
     private SessionRepository sessionRepository;
-
     @Autowired
     private SessionParticipantRepository sessionParticipantRepository;
-
     @Autowired
     private MessageRepository messageRepository;
-
     @Autowired
     private UserRepository userRepository;
-
     @Autowired
     private WorkspaceRepository workspaceRepository;
-
     @Autowired
     private WorkspaceFixture workspaceFixture;
-
     @Autowired
     private AgentPrincipalRepository agentPrincipalRepository;
-
     @Autowired
     private WorkspaceAgentRepository workspaceAgentRepository;
-
     @Autowired
     private ObjectMapper objectMapper;
-
     @Autowired
     private ConfigService configService;
-
     @Autowired
     private SessionService sessionService;
-
     @Autowired
     private com.cc01cc.p.xihe.cp.chat.service.BranchPathService branchPathService;
-
     @Autowired
     private com.cc01cc.p.xihe.cp.provider.repository.ProviderConnectionRepository providerConnections;
-
     @Autowired
     private GrantDefaultService grantDefaultService;
-
     @Autowired
     private EventStoreRepository eventStoreRepository;
-
     @Autowired
     private ContextProjectionRepository contextProjectionRepository;
-
     @Autowired
     private McpAttemptRepository mcpAttemptRepository;
-
     @Autowired
     private McpDispatchHistoryRepository mcpDispatchHistoryRepository;
-
     @Autowired
     private SseEmitterManager sseEmitterManager;
-
     @Autowired
     private ChatRunRepository chatRunRepository;
-
     @Autowired
     private AuthorizationGrantRepository authorizationGrantRepository;
-
     @Autowired
     private McpInvocationRepository mcpInvocationRepository;
-
     private String authToken;
     private String userId;
     private String workspaceId;
-
     @BeforeEach
     void setUp() {
         String email = "session-int-" + UUID.randomUUID().toString().substring(0, 8) + "@test.com";
@@ -146,23 +119,16 @@ class SessionIntegrationTest extends AbstractIntegrationTest {
         ResponseEntity<AuthResponse> regResponse = restClient.postForEntity(
                 baseUrl + "/api/v1/auth/register", register, AuthResponse.class);
         authToken = regResponse.getBody().getAccessToken();
-
         User user = userRepository.findByEmail(email).orElseThrow();
         userId = user.getId().toString();
-        // The register path does not create a workspace, so the fixture creates one
-        // explicitly (the session APIs under test need a real workspace + WS_OWNER binding).
         workspaceId = workspaceFixture.ensureOwnedWorkspace(UUID.fromString(userId)).getId().toString();
-
         when(sseEmitterManager.hasEmitter(anyString())).thenReturn(true);
     }
-
     @Test
     void createSession_returnsNewSession() {
         Session session = new Session(workspaceId, userId, "Test Session");
         session.setId(UUID.randomUUID());
-
         Session saved = sessionRepository.save(session);
-
         assertNotNull(saved.getId());
         assertEquals(workspaceId, saved.getWorkspaceId());
         assertEquals(userId, saved.getUserId());
@@ -171,7 +137,6 @@ class SessionIntegrationTest extends AbstractIntegrationTest {
         assertNotNull(saved.getCreatedAt());
         assertNotNull(saved.getUpdatedAt());
     }
-
     @Test
     void mcpSessionOwnerReadPreservesInternalAndUserPredicates() {
         Session session = new Session(workspaceId, userId, "MCP Session");
@@ -179,7 +144,6 @@ class SessionIntegrationTest extends AbstractIntegrationTest {
         session.setConfigSnapshot(
                 com.cc01cc.p.xihe.cp.support.SessionConfigSnapshotFixtures.minimal());
         sessionRepository.saveAndFlush(session);
-
         assertEquals(userId, sessionService.findMcpSessionOwner(session.getId(), workspaceId, null).orElseThrow());
         assertEquals(userId, sessionService.findMcpSessionOwner(
                 session.getId(), workspaceId, userId).orElseThrow());
@@ -187,46 +151,36 @@ class SessionIntegrationTest extends AbstractIntegrationTest {
                 session.getId(), workspaceId, "other-user").isEmpty());
         assertTrue(sessionService.findMcpSessionOwner(
                 session.getId(), UUID.randomUUID().toString(), null).isEmpty());
-
         session.setArchived(true);
         sessionRepository.saveAndFlush(session);
         assertTrue(sessionService.findMcpSessionOwner(session.getId(), workspaceId, null).isEmpty());
     }
-
     @Test
     void listSessions_returnsUserSessions() {
         String sid1 = UUID.randomUUID().toString();
         String sid2 = UUID.randomUUID().toString();
-
         Session s1 = new Session(workspaceId, userId, "Session A");
         s1.setId(UUID.fromString(sid1));
         sessionRepository.save(s1);
-
         Session s2 = new Session(workspaceId, userId, "Session B");
         s2.setId(UUID.fromString(sid2));
         sessionRepository.save(s2);
-
         List<Session> sessions = sessionRepository.findByUserIdAndArchivedFalseOrderByCreatedAtDesc(userId);
-
         assertTrue(sessions.size() >= 2);
         assertTrue(sessions.stream().anyMatch(s -> "Session A".equals(s.getTitle())));
         assertTrue(sessions.stream().anyMatch(s -> "Session B".equals(s.getTitle())));
     }
-
     @Test
     void renameSession_updatesTitle() {
         Session session = new Session(workspaceId, userId, "Original Title");
         session.setId(UUID.randomUUID());
         sessionRepository.save(session);
-
         Session found = sessionRepository.findById(session.getId()).orElseThrow();
         found.setTitle("Renamed Title");
         sessionRepository.save(found);
-
         Session updated = sessionRepository.findById(session.getId()).orElseThrow();
         assertEquals("Renamed Title", updated.getTitle());
     }
-
     @Test
     void deleteSession_viaService_removesRelatedRows() {
         Session session = sessionService.create(userId, workspaceId, "To Be Deleted", null, null);
@@ -240,7 +194,6 @@ class SessionIntegrationTest extends AbstractIntegrationTest {
         assertEquals(0L, authorizationGrantRepository.countBySubjectTypeAndSubjectIdAndSource(
                 "agent", session.getId(), "default"));
     }
-
     @Test
     void deletingSessionConcurrentWithDefaultGrantEnsureLeavesNoOrphanGrant() throws Exception {
         Session session = new Session(workspaceId, userId, "Concurrent delete and grant");
@@ -249,7 +202,6 @@ class SessionIntegrationTest extends AbstractIntegrationTest {
         String sessionId = session.getId().toString();
         Session grantTarget = session;
         CountDownLatch start = new CountDownLatch(1);
-
         try (ExecutorService executor = Executors.newFixedThreadPool(2)) {
             var ensure = executor.submit(() -> {
                 start.await();
@@ -271,12 +223,10 @@ class SessionIntegrationTest extends AbstractIntegrationTest {
                         "ensure may only lose because deletion committed first");
             }
         }
-
         assertFalse(sessionRepository.findById(session.getId()).isPresent());
         assertEquals(0L, authorizationGrantRepository.countBySubjectTypeAndSubjectIdAndSource(
                 "agent", session.getId(), "default"));
     }
-
     @Test
     void createSessionAllowsPrincipalLessSessionAndStillGatesAnExplicitUnboundPrincipal() throws Exception {
         AgentPrincipal principal = TestAgentPrincipals.newUserAgentPrincipal(UUID.fromString(userId));
@@ -300,27 +250,17 @@ class SessionIntegrationTest extends AbstractIntegrationTest {
         workspaceAgentRepository.saveAndFlush(new WorkspaceAgent(principal.getId().toString(), workspaceId,
                 objectMapper.readTree(
                         "[{\"actionClass\":\"action:read\"},{\"actionClass\":\"action:write\"}]")));
-
         long before = sessionRepository.count();
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(authToken);
-        // A creation without X-Workspace-Id is workspace-less by contract (the
-        // token's workspace claim is not a fallback). This fixture asserts a workspace-bound
-        // principal, so it must send the workspace explicitly.
         headers.set("X-Workspace-Id", workspaceId);
         headers.setContentType(org.springframework.http.MediaType.APPLICATION_JSON);
-
-        // 建会话允许空：缺 agentPrincipalId 时先走默认链，解析不到就是
-        // 「无 TO 会话」——201 落地，不是 400。
         ResponseEntity<Map> missingPrincipal = restClient.exchange(baseUrl + "/api/v1/sessions", HttpMethod.POST,
                 new HttpEntity<>(Map.of("title", "Missing principal"), headers), Map.class);
         assertEquals(HttpStatus.CREATED, missingPrincipal.getStatusCode(),
                 String.valueOf(missingPrincipal.getBody()));
         assertEquals(before + 1, sessionRepository.count(),
                 "a principal-less Session is a legal state since task-1365");
-
-        // 裸会话已被禁止，建会话必须带显式 provider 绑定，
-        // 否则 CP 在写行前返回 400 PROVIDER_REQUIRED。
         var chatConnection = com.cc01cc.p.xihe.cp.chat.ChatBindingTestSupport.ensureChatConnection(
                 providerConnections, "USER", userId,
                 "ses-int-" + UUID.randomUUID().toString().substring(0, 8));
@@ -338,17 +278,9 @@ class SessionIntegrationTest extends AbstractIntegrationTest {
         assertEquals(principal.getId(),
                 sessionParticipantRepository.defaultToPrincipalId(session.getId()).orElse(null),
                 "PLAN-0689 A7: Session creation writes the PRIMARY participant");
-        // There is no per-Session cap column; the binding row above is the only cap.
         assertEquals(0L, authorizationGrantRepository.countBySubjectTypeAndSubjectIdAndSource(
                 "agent", session.getId(), "default"));
     }
-
-    /**
-     * A stale default participant must be skipped without poisoning the surrounding session-create
-     * transaction. The admission probe is transactional and throws a domain exception; catching that
-     * exception in the roster seeder is allowed only when the inner read-only transaction did not
-     * mark the outer transaction rollback-only.
-     */
     @Test
     void createSessionSkipsAStaleDefaultAgentWithoutRollingBackTheSession() throws Exception {
         AgentPrincipal principal = TestAgentPrincipals.newUserAgentPrincipal(UUID.fromString(userId));
@@ -359,7 +291,6 @@ class SessionIntegrationTest extends AbstractIntegrationTest {
         snapshot.set("permissions", objectMapper.createArrayNode());
         principal.setTemplateSnapshot(snapshot);
         principal = agentPrincipalRepository.saveAndFlush(principal);
-
         AuthorizationGrant principalGrant = new AuthorizationGrant();
         principalGrant.setGranterType("user");
         principalGrant.setGranterId(UUID.fromString(userId));
@@ -373,13 +304,11 @@ class SessionIntegrationTest extends AbstractIntegrationTest {
         workspaceAgentRepository.saveAndFlush(new WorkspaceAgent(principal.getId().toString(), workspaceId,
                 objectMapper.readTree(
                         "[{\"actionClass\":\"action:read\"},{\"actionClass\":\"action:write\"}]")));
-
         String staleAgentId = UUID.randomUUID().toString();
         configService.putLayer("user", "agent-config",
                 Map.of("defaultParticipants",
                         "[{\"principalKind\":\"AGENT\",\"principalId\":\"" + staleAgentId + "\"}]"),
                 "test", UUID.fromString(userId), null);
-
         var chatConnection = com.cc01cc.p.xihe.cp.chat.ChatBindingTestSupport.ensureChatConnection(
                 providerConnections, "USER", userId,
                 "ses-stale-roster-" + UUID.randomUUID().toString().substring(0, 8));
@@ -395,7 +324,6 @@ class SessionIntegrationTest extends AbstractIntegrationTest {
                         "modelName", "gpt-test",
                         "providerConnectionId", chatConnection.getId().toString()), headers),
                 Map.class);
-
         assertEquals(HttpStatus.CREATED, created.getStatusCode(), String.valueOf(created.getBody()));
         UUID sessionId = UUID.fromString((String) created.getBody().get("id"));
         assertTrue(sessionRepository.findById(sessionId).isPresent(),
@@ -405,20 +333,12 @@ class SessionIntegrationTest extends AbstractIntegrationTest {
                                 sessionId, "AGENT", UUID.fromString(staleAgentId)),
                 "an unadmitted default Agent must not become a participant");
     }
-
-    /**
-     * 无 TO 的会话不仅能建，还能收消息——消息落库、但不产生 ChatRun。
-     *
-     * <p>反证：只断言 201 只能证明「建得出来」，证不了「建出来还能用」。
-     * 真实 PG + 真实 HTTP 面，避免 mock 绿。
-     */
     @Test
     void messageToPrincipalLessSessionPersistsAndStartsNoRun() {
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(authToken);
         headers.set("X-Workspace-Id", workspaceId);
         headers.setContentType(org.springframework.http.MediaType.APPLICATION_JSON);
-
         var chatConnection = com.cc01cc.p.xihe.cp.chat.ChatBindingTestSupport.ensureChatConnection(
                 providerConnections, "USER", userId,
                 "ses-no-agent-" + UUID.randomUUID().toString().substring(0, 8));
@@ -433,7 +353,6 @@ class SessionIntegrationTest extends AbstractIntegrationTest {
         assertNull(created.getBody().get("agentPrincipalId"),
                 "no default agent resolved ⇒ the Session simply has no TO");
         String branchId = branchPathService.ensureRootBranchId(sessionId);
-
         ResponseEntity<Map> sent = restClient.exchange(baseUrl + "/api/v1/chat", HttpMethod.POST,
                 new HttpEntity<>(Map.of("sessionId", sessionId, "branchId", branchId,
                         "content", "hello without an agent"), headers),
@@ -446,8 +365,6 @@ class SessionIntegrationTest extends AbstractIntegrationTest {
                         sessionId, org.springframework.data.domain.PageRequest.of(0, 10)).isEmpty(),
                 "a principal-less Session must leave chat_runs at 0 rows");
     }
-
-    /** Session hard delete removes MCP invocation history owned by that session. */
     @Test
     void deleteSession_removesMcpInvocationHistory() {
         Session session = sessionService.create(userId, workspaceId, "Delete With Extensions", null, null);
@@ -471,7 +388,6 @@ class SessionIntegrationTest extends AbstractIntegrationTest {
         attempt.setModule("agent");
         attempt.setStatus(McpAttempt.STATUS_SUCCEEDED);
         mcpAttemptRepository.saveAndFlush(attempt);
-
         UUID historyId = UUID.randomUUID();
         McpDispatchHistory history = new McpDispatchHistory();
         history.setId(historyId);
@@ -481,20 +397,17 @@ class SessionIntegrationTest extends AbstractIntegrationTest {
         history.setEventType(McpDispatchHistory.EVENT_ATTEMPT_SUCCEEDED);
         history.setActorType("agent");
         mcpDispatchHistoryRepository.saveAndFlush(history);
-
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(authToken);
         ResponseEntity<Void> response = restClient.exchange(
                 baseUrl + "/api/v1/sessions/" + sessionId,
                 HttpMethod.DELETE, new HttpEntity<>(headers), Void.class);
-
         assertEquals(HttpStatus.NO_CONTENT, response.getStatusCode());
         assertFalse(sessionRepository.findById(UUID.fromString(sessionId)).isPresent());
         assertTrue(mcpInvocationRepository.findById(invocation.getId()).isEmpty());
         assertTrue(mcpAttemptRepository.findById(attemptId).isEmpty());
         assertTrue(mcpDispatchHistoryRepository.findById(historyId).isEmpty());
     }
-
     @Test
     void deleteSession_endpointReturns204() {
         Session session = sessionService.create(userId, workspaceId, "Delete Endpoint", null, null);
@@ -506,31 +419,19 @@ class SessionIntegrationTest extends AbstractIntegrationTest {
         assertEquals(HttpStatus.NO_CONTENT, response.getStatusCode());
         assertFalse(sessionRepository.findById(session.getId()).isPresent());
     }
-
-    /**
-     * 删除成功后服务端收尾 SSE（`complete`），连接不驻留。
-     */
     @Test
     void deleteSession_endpointCompletesSseSubscription() {
         Session session = sessionService.create(userId, workspaceId, "Delete SSE", null, null);
         String sessionId = session.getId().toString();
         when(sseEmitterManager.hasEmitter(sessionId)).thenReturn(true);
-
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(authToken);
         ResponseEntity<Void> response = restClient.exchange(
                 baseUrl + "/api/v1/sessions/" + sessionId,
                 HttpMethod.DELETE, new HttpEntity<>(headers), Void.class);
-
         assertEquals(HttpStatus.NO_CONTENT, response.getStatusCode());
         Mockito.verify(sseEmitterManager).complete(sessionId);
     }
-
-    /**
-     * 在飞 run 先取消 + 有界等待（上界 2s）后删除；
-     * 等待无法满足（无 worker release）也必须返回并完成删除，由
-     * `session_delete_sse_wait_timeout` 日志留证（超时分支见 ChatRunLeaseIntegrationTest）。
-     */
     @Test
     void deleteSession_endpointCancelsInFlightRunWithBoundedWait() {
         Session session = sessionService.create(userId, workspaceId, "Delete In-Flight", null, null);
@@ -540,7 +441,6 @@ class SessionIntegrationTest extends AbstractIntegrationTest {
         run.setLeaseOwner("cp-instance-test");
         run.setLeaseExpiresAt(java.time.Instant.now().plusSeconds(600));
         chatRunRepository.save(run);
-
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(authToken);
         long startNanos = System.nanoTime();
@@ -548,7 +448,6 @@ class SessionIntegrationTest extends AbstractIntegrationTest {
                 baseUrl + "/api/v1/sessions/" + sessionId,
                 HttpMethod.DELETE, new HttpEntity<>(headers), Void.class);
         long elapsedMs = (System.nanoTime() - startNanos) / 1_000_000;
-
         assertEquals(HttpStatus.NO_CONTENT, response.getStatusCode());
         assertFalse(sessionRepository.findById(UUID.fromString(sessionId)).isPresent(),
                 "session delete must proceed after the bounded wait");
@@ -556,7 +455,6 @@ class SessionIntegrationTest extends AbstractIntegrationTest {
         assertTrue(elapsedMs < 5000, "wait must stay bounded (N=2s), elapsedMs=" + elapsedMs);
         Mockito.verify(sseEmitterManager).complete(sessionId);
     }
-
     @Test
     void listSessionsEndpoint_returnsOwnSessions() {
         Session s1 = sessionService.create(userId, workspaceId, "Listed A", null, null);
@@ -571,7 +469,6 @@ class SessionIntegrationTest extends AbstractIntegrationTest {
         assertTrue(items.stream().anyMatch(item -> s1.getId().toString().equals(item.get("id"))));
         assertTrue(items.stream().anyMatch(item -> s2.getId().toString().equals(item.get("id"))));
     }
-
     @Test
     void sessionEndpoint_returns403ForCrossUser() {
         Session s1 = sessionService.create(userId, workspaceId, "Mine", null, null);
@@ -582,8 +479,6 @@ class SessionIntegrationTest extends AbstractIntegrationTest {
         String otherToken = restClient.postForEntity(baseUrl + "/api/v1/auth/login",
                 Map.of("identifier", otherEmail, "password", password), Map.class)
                 .getBody().get("accessToken").toString();
-        // The second account needs its own workspace, otherwise the tenant gate answers 401
-        // before the ownership check this test is about (existing codes only, no new ones).
         workspaceFixture.ensureOwnedWorkspace(
                 userRepository.findByEmail(otherEmail).orElseThrow().getId(), "Other workspace");
         HttpHeaders headers = new HttpHeaders();
@@ -593,7 +488,6 @@ class SessionIntegrationTest extends AbstractIntegrationTest {
                 HttpMethod.GET, new HttpEntity<>(headers), Map.class);
         assertEquals(HttpStatus.NOT_FOUND, response.getStatusCode());
     }
-
     @Test
     void sessionEndpoint_returnsOwnSession() {
         Session s1 = sessionService.create(userId, workspaceId, "My Session", null, null);
@@ -605,7 +499,6 @@ class SessionIntegrationTest extends AbstractIntegrationTest {
         assertEquals(HttpStatus.OK, response.getStatusCode());
         assertEquals(s1.getId().toString(), response.getBody().get("id"));
     }
-
     @Test
     void eventsEndpoint_rejectsSessionOwnedByAnotherUser() {
         Session session = sessionService.create(userId, workspaceId, "Private Events", null, null);
@@ -615,78 +508,59 @@ class SessionIntegrationTest extends AbstractIntegrationTest {
         String otherToken = restClient.postForEntity(baseUrl + "/api/v1/auth/login",
                 Map.of("identifier", otherEmail, "password", TestDataFactory.PASSWORD), Map.class)
                 .getBody().get("accessToken").toString();
-        // Give the other account a workspace so the ownership check (404) is reached.
         workspaceFixture.ensureOwnedWorkspace(
                 userRepository.findByEmail(otherEmail).orElseThrow().getId(), "Events other workspace");
-
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(otherToken);
         headers.setAccept(List.of(org.springframework.http.MediaType.TEXT_EVENT_STREAM));
         ResponseEntity<Map> response = restClient.exchange(
                 baseUrl + "/api/v1/events?sessionId=" + session.getId(),
                 HttpMethod.GET, new HttpEntity<>(headers), Map.class);
-
         assertEquals(HttpStatus.NOT_FOUND, response.getStatusCode());
     }
-
     @Test
     void switchSession_loadsCorrectMessages() {
         String sid1 = UUID.randomUUID().toString();
         String sid2 = UUID.randomUUID().toString();
-
         Session s1 = new Session(workspaceId, userId, "Session One");
         s1.setId(UUID.fromString(sid1));
         sessionRepository.save(s1);
-
         Session s2 = new Session(workspaceId, userId, "Session Two");
         s2.setId(UUID.fromString(sid2));
         sessionRepository.save(s2);
-
         messageRepository.save(new Message(sid1, MessageRole.USER, "Message in session 1"));
         messageRepository.save(new Message(sid1, MessageRole.ASSISTANT, "Reply in session 1"));
         messageRepository.save(new Message(sid2, MessageRole.USER, "Message in session 2"));
-
         List<Message> session1Messages = messageRepository.findBySessionIdOrderByCreatedAtAsc(sid1);
         List<Message> session2Messages = messageRepository.findBySessionIdOrderByCreatedAtAsc(sid2);
-
         assertEquals(2, session1Messages.size());
         assertEquals("Message in session 1", session1Messages.get(0).getContent());
         assertEquals("Reply in session 1", session1Messages.get(1).getContent());
-
         assertEquals(1, session2Messages.size());
         assertEquals("Message in session 2", session2Messages.get(0).getContent());
     }
-
     @Test
     void sessionIsolation_betweenUsers() {
         String emailB = "session-int-b-" + UUID.randomUUID().toString().substring(0, 8) + "@test.com";
         restClient.postForEntity(baseUrl + "/api/v1/auth/register",
                 new RegisterRequest(emailB, TestDataFactory.PASSWORD, "UserB"), AuthResponse.class);
-
         User userB = userRepository.findByEmail(emailB).orElseThrow();
         String userIdB = userB.getId().toString();
-
         Session sessionA = new Session(workspaceId, userId, "User A Session");
         sessionA.setId(UUID.randomUUID());
         sessionRepository.save(sessionA);
-
         Session sessionB = new Session(workspaceId, userIdB, "User B Session");
         sessionB.setId(UUID.randomUUID());
         sessionRepository.save(sessionB);
-
         List<Session> userASessions = sessionRepository.findByUserIdAndArchivedFalseOrderByCreatedAtDesc(userId);
         List<Session> userBSessions = sessionRepository.findByUserIdAndArchivedFalseOrderByCreatedAtDesc(userIdB);
-
         assertTrue(userASessions.stream().anyMatch(s -> "User A Session".equals(s.getTitle())));
         assertTrue(userBSessions.stream().anyMatch(s -> "User B Session".equals(s.getTitle())));
-
         assertTrue(userASessions.stream().noneMatch(s -> "User B Session".equals(s.getTitle())));
         assertTrue(userBSessions.stream().noneMatch(s -> "User A Session".equals(s.getTitle())));
     }
-
     @TestConfiguration
     static class TestMockConfig {
-
         @Bean
         @Primary
         SseEmitterManager testSseEmitterManager() {
@@ -694,5 +568,3 @@ class SessionIntegrationTest extends AbstractIntegrationTest {
         }
     }
 }
-
-

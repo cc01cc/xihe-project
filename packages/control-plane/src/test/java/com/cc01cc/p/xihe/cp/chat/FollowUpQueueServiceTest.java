@@ -17,7 +17,6 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.scheduling.TaskScheduler;
-
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -26,7 +25,6 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.atomic.AtomicBoolean;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -40,12 +38,10 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 class FollowUpQueueServiceTest {
-
     @AfterEach
     void clearTenantContext() {
         TenantContext.clear();
     }
-
     @Test
     void explicitContinueAllowsHeadAfterCancelledAnchor() {
         SessionRepository sessions = mock(SessionRepository.class);
@@ -60,7 +56,6 @@ class FollowUpQueueServiceTest {
         TaskScheduler taskScheduler = mock(TaskScheduler.class);
         FollowUpQueueService service = new FollowUpQueueService(sessions, items, runs, files, fileBindings, branches,
                 lockTimeout, new ObjectMapper(), entityManager, events, taskScheduler);
-
         UUID sessionUuid = UUID.randomUUID();
         UUID parentRunUuid = UUID.randomUUID();
         String sessionId = sessionUuid.toString();
@@ -80,7 +75,6 @@ class FollowUpQueueServiceTest {
         item.setBranchId(UUID.fromString(branchId));
         ChatRun parent = new ChatRun(parentRunUuid.toString(), sessionId, userId, workspaceId,
                 "parent", "hash", null, null, "none", "cancelled");
-
         TenantContext.setUserId(userId);
         TenantContext.setWorkspaceId(workspaceId);
         when(sessions.findByIdForUpdate(sessionUuid)).thenReturn(Optional.of(session));
@@ -90,22 +84,18 @@ class FollowUpQueueServiceTest {
         when(branches.resolveVisibility(sessionId, branchId))
                 .thenReturn(new BranchPathService.BranchVisibility(branchId, Map.of()));
         when(items.saveAndFlush(item)).thenReturn(item);
-
         FollowUpQueueService.ContinueResult continued = service.continueQueue(sessionId, userId, workspaceId);
         assertTrue(continued.changed());
         assertEquals(SessionFollowUpItem.STATUS_QUEUED, item.getStatus());
         assertEquals("continued_after_terminal", item.getPauseReason());
-
         UUID childRunUuid = UUID.randomUUID();
         FollowUpQueueService.AdmissionResult admission = service.admitHead(sessionId,
                 ignored -> new FollowUpQueueService.ChildAdmission(childRunUuid, UUID.randomUUID()));
-
         assertTrue(admission.admitted());
         assertEquals(SessionFollowUpItem.STATUS_ADMITTED, item.getStatus());
         assertEquals(childRunUuid, item.getChildRunId());
         assertNull(item.getPauseReason());
     }
-
     @Test
     void leaseWakeIsScheduledOnceAndRecheckedBeforePublishing() {
         SessionRepository sessions = mock(SessionRepository.class);
@@ -120,7 +110,6 @@ class FollowUpQueueServiceTest {
         TaskScheduler taskScheduler = mock(TaskScheduler.class);
         FollowUpQueueService service = new FollowUpQueueService(sessions, items, runs, files, fileBindings, branches,
                 lockTimeout, new ObjectMapper(), entityManager, events, taskScheduler);
-
         String sessionId = UUID.randomUUID().toString();
         Instant firstExpiry = Instant.now().plusSeconds(10);
         Instant renewedExpiry = firstExpiry.plusSeconds(10);
@@ -134,22 +123,17 @@ class FollowUpQueueServiceTest {
             retryTimes.add(invocation.getArgument(1));
             return scheduled;
         });
-
         service.publishAfterCommit(new FollowUpQueueWakeupEvent(sessionId));
         verify(events, never()).publishEvent(any(Object.class));
-
         assertEquals(1, callbacks.size());
         assertEquals(firstExpiry.plusMillis(50), retryTimes.get(0));
-
         callbacks.get(0).run();
         verify(events, never()).publishEvent(any(Object.class));
         assertEquals(2, callbacks.size());
         assertEquals(renewedExpiry.plusMillis(50), retryTimes.get(1));
-
         callbacks.get(1).run();
         verify(events).publishEvent(new FollowUpQueueWakeupEvent(sessionId));
     }
-
     @Test
     void admissionFailureWakeupSchedulesOnlyOneRetry() {
         SessionRepository sessions = mock(SessionRepository.class);
@@ -164,7 +148,6 @@ class FollowUpQueueServiceTest {
         TaskScheduler taskScheduler = mock(TaskScheduler.class);
         FollowUpQueueService service = new FollowUpQueueService(sessions, items, runs, files, fileBindings, branches,
                 lockTimeout, new ObjectMapper(), entityManager, events, taskScheduler);
-
         String sessionId = UUID.randomUUID().toString();
         Instant beforeSchedule = Instant.now();
         ScheduledFuture<?> scheduled = mock(ScheduledFuture.class);
@@ -175,21 +158,16 @@ class FollowUpQueueServiceTest {
             retryTimes.add(invocation.getArgument(1));
             return scheduled;
         });
-
         service.scheduleAdmissionRetry(new FollowUpQueueWakeupEvent(sessionId));
-
         assertEquals(1, callbacks.size());
         assertTrue(retryTimes.get(0).isAfter(beforeSchedule));
         callbacks.get(0).run();
         verify(events).publishEvent(new FollowUpQueueWakeupEvent(sessionId, 1));
-
         service.scheduleAdmissionRetry(new FollowUpQueueWakeupEvent(sessionId, 1));
-
         assertEquals(1, callbacks.size(), "a failed retry must not reschedule indefinitely");
         verify(taskScheduler, org.mockito.Mockito.times(1))
                 .schedule(any(Runnable.class), any(Instant.class));
     }
-
     @Test
     void schedulerFailureFallsBackToOneImmediateRetryEvent() {
         SessionRepository sessions = mock(SessionRepository.class);
@@ -204,19 +182,15 @@ class FollowUpQueueServiceTest {
         TaskScheduler taskScheduler = mock(TaskScheduler.class);
         FollowUpQueueService service = new FollowUpQueueService(sessions, items, runs, files, fileBindings, branches,
                 lockTimeout, new ObjectMapper(), entityManager, events, taskScheduler);
-
         String sessionId = UUID.randomUUID().toString();
         when(taskScheduler.schedule(any(Runnable.class), any(Instant.class)))
                 .thenThrow(new IllegalStateException("scheduler is stopping"));
-
         service.scheduleAdmissionRetry(new FollowUpQueueWakeupEvent(sessionId));
-
         verify(taskScheduler, org.mockito.Mockito.times(1))
                 .schedule(any(Runnable.class), any(Instant.class));
         verify(events, org.mockito.Mockito.times(1))
                 .publishEvent(new FollowUpQueueWakeupEvent(sessionId, 1));
     }
-
     @Test
     void missingAttachmentPausesHeadWithoutCallingAdmission() {
         SessionRepository sessions = mock(SessionRepository.class);
@@ -232,7 +206,6 @@ class FollowUpQueueServiceTest {
         ObjectMapper mapper = new ObjectMapper();
         FollowUpQueueService service = new FollowUpQueueService(sessions, items, runs, files, fileBindings, branches,
                 lockTimeout, mapper, entityManager, events, taskScheduler);
-
         UUID sessionUuid = UUID.randomUUID();
         UUID runUuid = UUID.randomUUID();
         UUID itemUuid = UUID.randomUUID();
@@ -255,7 +228,6 @@ class FollowUpQueueServiceTest {
         ChatRun parent = new ChatRun(runUuid.toString(), sessionId, userId, workspaceId,
                 "parent", "hash", null, null, "none", "succeeded");
         AtomicBoolean admissionCalled = new AtomicBoolean(false);
-
         when(sessions.findByIdForUpdate(sessionUuid)).thenReturn(Optional.of(session));
         when(items.findBySessionIdAndStatusInOrderByQueueSequenceAsc(
                 eq(sessionId), anyCollection())).thenReturn(List.of(item));
@@ -263,18 +235,15 @@ class FollowUpQueueServiceTest {
         when(branches.resolveVisibility(sessionId, branchId))
                 .thenReturn(new BranchPathService.BranchVisibility(branchId, Map.of()));
         when(fileBindings.findChatAttachment(any())).thenReturn(Optional.empty());
-
         FollowUpQueueService.AdmissionResult result = service.admitHead(sessionId, ignored -> {
             admissionCalled.set(true);
             return new FollowUpQueueService.ChildAdmission(UUID.randomUUID(), UUID.randomUUID());
         });
-
         assertFalse(result.admitted());
         assertEquals(SessionFollowUpItem.STATUS_PAUSED, item.getStatus());
         assertEquals(SessionFollowUpItem.PAUSE_ATTACHMENT_UNAVAILABLE, item.getPauseReason());
         assertFalse(admissionCalled.get());
     }
-
     @Test
     void terminalAnchorAdmitsTheQueuedHead() {
         SessionRepository sessions = mock(SessionRepository.class);
@@ -290,7 +259,6 @@ class FollowUpQueueServiceTest {
         ObjectMapper mapper = new ObjectMapper();
         FollowUpQueueService service = new FollowUpQueueService(sessions, items, runs, files, fileBindings, branches,
                 lockTimeout, mapper, entityManager, events, taskScheduler);
-
         UUID sessionUuid = UUID.randomUUID();
         UUID anchorRunUuid = UUID.randomUUID();
         UUID childRunUuid = UUID.randomUUID();
@@ -311,7 +279,6 @@ class FollowUpQueueServiceTest {
         item.setAttachmentRefs(mapper.createArrayNode());
         ChatRun anchor = new ChatRun(anchorRunUuid.toString(), sessionId, userId, workspaceId,
                 "parent", "hash", null, null, "none", "succeeded");
-
         when(sessions.findByIdForUpdate(sessionUuid)).thenReturn(Optional.of(session));
         when(items.findBySessionIdAndStatusInOrderByQueueSequenceAsc(
                 eq(sessionId), anyCollection())).thenReturn(List.of(item));
@@ -319,16 +286,13 @@ class FollowUpQueueServiceTest {
         when(branches.resolveVisibility(sessionId, branchId))
                 .thenReturn(new BranchPathService.BranchVisibility(branchId, Map.of()));
         when(items.saveAndFlush(item)).thenReturn(item);
-
         FollowUpQueueService.AdmissionResult result = service.admitHead(sessionId,
                 ignored -> new FollowUpQueueService.ChildAdmission(childRunUuid, UUID.randomUUID()));
-
         assertTrue(result.admitted());
         assertEquals(SessionFollowUpItem.STATUS_ADMITTED, item.getStatus());
         assertEquals(childRunUuid, item.getChildRunId());
         assertNull(item.getPauseReason());
     }
-
     @Test
     void ambiguousAnchorPausesTheHeadWithoutAdmission() {
         SessionRepository sessions = mock(SessionRepository.class);
@@ -344,7 +308,6 @@ class FollowUpQueueServiceTest {
         ObjectMapper mapper = new ObjectMapper();
         FollowUpQueueService service = new FollowUpQueueService(sessions, items, runs, files, fileBindings, branches,
                 lockTimeout, mapper, entityManager, events, taskScheduler);
-
         UUID sessionUuid = UUID.randomUUID();
         UUID anchorRunUuid = UUID.randomUUID();
         String sessionId = sessionUuid.toString();
@@ -365,17 +328,14 @@ class FollowUpQueueServiceTest {
         ChatRun anchor = new ChatRun(anchorRunUuid.toString(), sessionId, userId, workspaceId,
                 "parent", "hash", null, null, "none", "ambiguous");
         AtomicBoolean admissionCalled = new AtomicBoolean(false);
-
         when(sessions.findByIdForUpdate(sessionUuid)).thenReturn(Optional.of(session));
         when(items.findBySessionIdAndStatusInOrderByQueueSequenceAsc(
                 eq(sessionId), anyCollection())).thenReturn(List.of(item));
         when(runs.findById(anchorRunUuid)).thenReturn(Optional.of(anchor));
-
         FollowUpQueueService.AdmissionResult result = service.admitHead(sessionId, ignored -> {
             admissionCalled.set(true);
             return new FollowUpQueueService.ChildAdmission(UUID.randomUUID(), UUID.randomUUID());
         });
-
         assertFalse(result.admitted());
         assertEquals(SessionFollowUpItem.PAUSE_PARENT_AMBIGUOUS, result.blockedReason());
         assertEquals(SessionFollowUpItem.STATUS_PAUSED, item.getStatus());
@@ -384,7 +344,6 @@ class FollowUpQueueServiceTest {
         assertEquals(SessionFollowUpItem.PAUSE_PARENT_AMBIGUOUS, result.snapshot().pauseReason());
         assertFalse(admissionCalled.get());
     }
-
     @Test
     void explicitContinueReleasesAnAmbiguousAnchor() {
         SessionRepository sessions = mock(SessionRepository.class);
@@ -400,7 +359,6 @@ class FollowUpQueueServiceTest {
         ObjectMapper mapper = new ObjectMapper();
         FollowUpQueueService service = new FollowUpQueueService(sessions, items, runs, files, fileBindings, branches,
                 lockTimeout, mapper, entityManager, events, taskScheduler);
-
         UUID sessionUuid = UUID.randomUUID();
         UUID anchorRunUuid = UUID.randomUUID();
         UUID childRunUuid = UUID.randomUUID();
@@ -423,7 +381,6 @@ class FollowUpQueueServiceTest {
         item.setAttachmentRefs(mapper.createArrayNode());
         ChatRun anchor = new ChatRun(anchorRunUuid.toString(), sessionId, userId, workspaceId,
                 "parent", "hash", null, null, "none", "ambiguous");
-
         TenantContext.setUserId(userId);
         TenantContext.setWorkspaceId(workspaceId);
         when(sessions.findByIdForUpdate(sessionUuid)).thenReturn(Optional.of(session));
@@ -433,16 +390,12 @@ class FollowUpQueueServiceTest {
         when(branches.resolveVisibility(sessionId, branchId))
                 .thenReturn(new BranchPathService.BranchVisibility(branchId, Map.of()));
         when(items.saveAndFlush(item)).thenReturn(item);
-
         FollowUpQueueService.ContinueResult continued = service.continueQueue(sessionId, userId, workspaceId);
-
         assertTrue(continued.changed());
         assertEquals(SessionFollowUpItem.STATUS_QUEUED, item.getStatus());
         assertEquals("continued_after_terminal", item.getPauseReason());
-
         FollowUpQueueService.AdmissionResult result = service.admitHead(sessionId,
                 ignored -> new FollowUpQueueService.ChildAdmission(childRunUuid, UUID.randomUUID()));
-
         assertTrue(result.admitted());
         assertEquals(SessionFollowUpItem.STATUS_ADMITTED, item.getStatus());
         assertEquals(childRunUuid, item.getChildRunId());

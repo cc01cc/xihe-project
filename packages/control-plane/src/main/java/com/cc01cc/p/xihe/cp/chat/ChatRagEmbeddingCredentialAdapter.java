@@ -5,16 +5,12 @@ import com.cc01cc.p.xihe.cp.rag.RagEmbeddingCredentialPort;
 import com.cc01cc.p.xihe.cp.rag.RagEmbeddingProfile;
 import org.springframework.stereotype.Component;
 
-/** Chat-owned lease issuer for the RAG embedding data plane. */
 @Component
 public class ChatRagEmbeddingCredentialAdapter implements RagEmbeddingCredentialPort {
-
     private final ProviderCredentialLeaseService leases;
-
     public ChatRagEmbeddingCredentialAdapter(ProviderCredentialLeaseService leases) {
         this.leases = leases;
     }
-
     @Override
     public String issueRagLease(RagEmbeddingProfile profile, String userId, String workspaceId,
                                 String sessionId, String runId) {

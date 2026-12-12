@@ -14,7 +14,6 @@ import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientResponseException;
-
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
@@ -22,12 +21,10 @@ import java.util.Optional;
 @Component
 public class RuntimeWorkspaceImportClient {
     private static final Logger logger = LoggerFactory.getLogger(RuntimeWorkspaceImportClient.class);
-
     private final RestClient restClient;
     private final ObjectMapper objectMapper;
     private final String runtimeUrl;
     private final String serviceToken;
-
     public RuntimeWorkspaceImportClient(
             RestClient restClient,
             ObjectMapper objectMapper,
@@ -38,7 +35,6 @@ public class RuntimeWorkspaceImportClient {
         this.runtimeUrl = runtimeUrl;
         this.serviceToken = serviceToken;
     }
-
     public Optional<Map<String, Object>> start(WorkspaceImport record) {
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("importId", record.getId().toString());
@@ -52,7 +48,6 @@ public class RuntimeWorkspaceImportClient {
         }
         return post("/internal/v1/runtime/workspaces/" + record.getWorkspaceId() + "/imports", body);
     }
-
     public Optional<Map<String, Object>> status(String workspaceId, String importId) {
         try {
             HttpHeaders headers = headers();
@@ -67,11 +62,9 @@ public class RuntimeWorkspaceImportClient {
             return Optional.empty();
         }
     }
-
     public Optional<Map<String, Object>> cancel(String workspaceId, String importId) {
         return post("/internal/v1/runtime/workspaces/" + workspaceId + "/imports/" + importId + "/cancel", Map.of());
     }
-
     public Optional<Map<String, Object>> listSourceDirectory(String path) {
         try {
             return Optional.ofNullable(restClient.post()
@@ -103,7 +96,6 @@ public class RuntimeWorkspaceImportClient {
             return Optional.empty();
         }
     }
-
     private Optional<Map<String, Object>> post(String path, Map<String, Object> body) {
         try {
             return Optional.ofNullable(restClient.post()
@@ -118,7 +110,6 @@ public class RuntimeWorkspaceImportClient {
             return Optional.empty();
         }
     }
-
     private HttpHeaders headers() {
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(MediaType.APPLICATION_JSON);

@@ -4,7 +4,6 @@ import tools.jackson.databind.ObjectMapper;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
-
 import java.io.IOException;
 import java.net.URI;
 import java.net.URISyntaxException;
@@ -21,44 +20,29 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 
-/**
- * Instance-level browser origin allowlist.
- *
- * <p>The packaged launcher injects a loopback-only environment default. A settings-page save
- * writes one shared JSON file under the runtime state directory; runtime reads that file on every
- * browser navigation, so a save applies without a restart. The saved file wins over the env
- * default, while an empty saved list remains an explicit fail-closed state.</p>
- */
 @Service
 public class BrowserAllowlistService {
-
     static final String ENV_ALLOWED_ORIGINS = "XIHE_BROWSER_ALLOWED_ORIGINS";
     static final String ENV_RUNTIME_STATE_DIR = "XIHE_RUNTIME_STATE_DIR";
     private static final String DEFAULT_STATE_DIR = ".xihe-state";
     private static final Path RELATIVE_FILE =
             Path.of("browser-tools", "allowed-origins.json");
     private static final int MAX_ORIGINS = 64;
-
     public record AllowlistView(List<String> origins, String source, boolean restartRequired) {}
-
     private record SavedAllowlist(int version, List<String> origins) {}
-
     private final ObjectMapper mapper;
     private final Path allowlistFile;
     private final String environmentValue;
     private final Object lock = new Object();
-
     @Autowired
     public BrowserAllowlistService(ObjectMapper mapper) {
         this(mapper, resolveStateDir(), System.getenv(ENV_ALLOWED_ORIGINS));
     }
-
     BrowserAllowlistService(ObjectMapper mapper, Path stateDir, String environmentValue) {
         this.mapper = mapper;
         this.allowlistFile = stateDir.resolve(RELATIVE_FILE);
         this.environmentValue = environmentValue;
     }
-
     public AllowlistView current() {
         synchronized (lock) {
             if (Files.isRegularFile(allowlistFile)) {
@@ -70,7 +54,6 @@ public class BrowserAllowlistService {
             return new AllowlistView(List.of(), "unset", false);
         }
     }
-
     public AllowlistView save(List<String> requested) {
         if (requested == null) {
             throw new IllegalArgumentException("origins is required");
@@ -81,7 +64,6 @@ public class BrowserAllowlistService {
             return new AllowlistView(normalized, "settings", false);
         }
     }
-
     static String normalizeOrigin(String raw) {
         if (raw == null || raw.isBlank()) {
             throw new IllegalArgumentException("origin must not be blank");
@@ -120,9 +102,6 @@ public class BrowserAllowlistService {
         if (port != -1 && (port < 1 || port > 65535)) {
             throw new IllegalArgumentException("origin port is out of range: " + trimmed);
         }
-        // A loopback entry without a port would otherwise read as "this host, any port" once the
-        // runtime compares origins. That would let one instance reach another instance's loopback
-        // ports, so loopback entries must pin the exact port they are allowed to reach.
         if (isLoopbackHost(host) && port == -1) {
             throw new IllegalArgumentException(
                     "loopback origin requires an explicit port: " + trimmed);
@@ -132,18 +111,15 @@ public class BrowserAllowlistService {
                 ? scheme + "://" + renderedHost
                 : scheme + "://" + renderedHost + ":" + port;
     }
-
     private static boolean isLoopbackHost(String host) {
         return "localhost".equals(host) || "127.0.0.1".equals(host) || "::1".equals(host);
     }
-
     private static String stripBrackets(String host) {
         if (host.startsWith("[") && host.endsWith("]")) {
             return host.substring(1, host.length() - 1);
         }
         return host;
     }
-
     private List<String> readSaved() {
         try {
             String raw = Files.readString(allowlistFile, StandardCharsets.UTF_8);
@@ -157,7 +133,6 @@ public class BrowserAllowlistService {
                     error);
         }
     }
-
     private void writeSaved(List<String> origins) {
         try {
             Path parent = allowlistFile.getParent();
@@ -193,7 +168,6 @@ public class BrowserAllowlistService {
                     error);
         }
     }
-
     private static List<String> normalizeOrigins(List<String> requested) {
         List<String> raw = new ArrayList<>();
         for (String entry : requested) {
@@ -210,7 +184,6 @@ public class BrowserAllowlistService {
         }
         return List.copyOf(deduped);
     }
-
     private static List<String> parseOrigins(String[] entries) {
         try {
             return normalizeOrigins(Arrays.asList(entries));
@@ -222,7 +195,6 @@ public class BrowserAllowlistService {
                     error);
         }
     }
-
     private static Path resolveStateDir() {
         String value = System.getenv(ENV_RUNTIME_STATE_DIR);
         return Path.of(value == null || value.isBlank() ? DEFAULT_STATE_DIR : value);

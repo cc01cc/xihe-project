@@ -7,25 +7,17 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
-
 import java.util.List;
 import java.util.UUID;
 
-/**
- * Lease + CAS automation worker. A lease is only a right to execute; every final write rechecks the
- * owner, so an expired worker cannot overwrite a newer attempt.
- */
 @Component
 public class TriggerDeliveryWorker {
-
     private static final Logger logger = LoggerFactory.getLogger(TriggerDeliveryWorker.class);
-
     private final TriggerDeliveryStore deliveries;
     private final TriggerDeliveryActionService actionService;
     private final long leaseMillis;
     private final int batchSize;
     private final String leaseOwner;
-
     @Autowired
     public TriggerDeliveryWorker(TriggerDeliveryStore deliveries,
                                  TriggerDeliveryActionService actionService,
@@ -34,7 +26,6 @@ public class TriggerDeliveryWorker {
         this(deliveries, actionService, leaseMillis, batchSize,
                 "trigger-" + UUID.randomUUID());
     }
-
     TriggerDeliveryWorker(TriggerDeliveryStore deliveries,
                           TriggerDeliveryActionService actionService,
                           long leaseMillis, int batchSize, String leaseOwner) {
@@ -44,7 +35,6 @@ public class TriggerDeliveryWorker {
         this.batchSize = batchSize;
         this.leaseOwner = leaseOwner;
     }
-
     @Scheduled(fixedDelayString = "${cp.trigger.worker-interval-ms:1000}",
             initialDelayString = "${cp.trigger.worker-initial-delay-ms:30000}")
     public void poll() {
@@ -56,8 +46,6 @@ public class TriggerDeliveryWorker {
                     failure.getClass().getSimpleName(), failure);
         }
     }
-
-    /** Visible for targeted tests; returns the number of claimed deliveries. */
     public int runOnce() {
         List<TriggerRecords.DeliveryClaim> claimed =
                 deliveries.claimDue(leaseOwner, leaseMillis, batchSize);
@@ -76,12 +64,6 @@ public class TriggerDeliveryWorker {
         }
         return claimed.size();
     }
-
-    /**
-     * The decision channel has its own claim predicate. The two worker methods
-     * deliberately stay separate: a decision must not be executed by the automation round
-     * (different handler/action matrix) and the union query would blur that boundary.
-     */
     public int runDecisionOnce() {
         List<TriggerRecords.DeliveryClaim> claimed =
                 deliveries.claimDecisionDue(leaseOwner, leaseMillis, batchSize);

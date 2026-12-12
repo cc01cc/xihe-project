@@ -2,14 +2,9 @@ package com.cc01cc.p.xihe.cp.logging;
 
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import net.logstash.logback.encoder.LogstashEncoder;
-
 import java.nio.charset.StandardCharsets;
 
-/**
- * LogstashEncoder that redacts secrets from the serialized JSON output.
- */
 public class RedactingLogstashEncoder extends LogstashEncoder {
-
     @Override
     public byte[] encode(ILoggingEvent event) {
         byte[] raw = super.encode(event);

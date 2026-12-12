@@ -12,34 +12,22 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
-/**
- * Commits approval rows and their optional metadata in the caller's transaction.
- *
- * <p>Row, policy summary and history share one approval-domain transaction, so they commit or
- * roll back together. Isolated {@code REQUIRES_NEW} writes would reopen a partial-commit
- * window: the approval row durable, its history row lost.</p>
- */
 @Component
 public class ApprovalPendingStore {
-
     private static final Logger logger = LoggerFactory.getLogger(ApprovalPendingStore.class);
-
     private final ChatApprovalRepository approvalRepository;
     private final ObjectMapper objectMapper;
     private final ApprovalPolicySummary policySummary;
-
     public ApprovalPendingStore(ChatApprovalRepository approvalRepository, ObjectMapper objectMapper,
                                 ApprovalPolicySummary policySummary) {
         this.approvalRepository = approvalRepository;
         this.objectMapper = objectMapper;
         this.policySummary = policySummary;
     }
-
     @Transactional
     public ChatApproval save(ChatApproval approval) {
         return approvalRepository.save(approval);
     }
-
     @Transactional
     public String capturePolicySummary(UUID requestId, String tool, String sessionId,
                                        String userId, String workspaceId) {

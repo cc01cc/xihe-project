@@ -6,7 +6,6 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
-
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
@@ -19,22 +18,14 @@ import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 
-/**
- * The only control-plane-to-launcher bridge for the instance manifest.
- *
- * <p>This class never reads or writes instance.json itself. It invokes the packaged launcher with
- * a bounded subprocess and consumes the launcher's stable {@code __XIHE_JSON__} read protocol.</p>
- */
 @Component
 public class LauncherManifestCommand {
-
     static final String JSON_MARKER = "__XIHE_JSON__ ";
     private static final int MAX_OUTPUT_BYTES = 64 * 1024;
     private static final String MAIN_CLASS = "com.cc01cc.xihe.pkg.Launcher";
     private static final String UNAVAILABLE = "INSTANCE_MANIFEST_UNAVAILABLE";
     private static final String TIMEOUT = "INSTANCE_MANIFEST_TIMEOUT";
     private static final String CONFLICT = "INSTANCE_MANIFEST_CONFLICT";
-
     private final ObjectMapper objectMapper;
     private final Path launcherJar;
     private final Path installDir;
@@ -42,7 +33,6 @@ public class LauncherManifestCommand {
     private final Path managerDb;
     private final Path runtimeCacheRoot;
     private final long timeoutSeconds;
-
     public LauncherManifestCommand(
             ObjectMapper objectMapper,
             @Value("${xihe.launcher.jar:}") String launcherJar,
@@ -59,13 +49,9 @@ public class LauncherManifestCommand {
         this.runtimeCacheRoot = resolvePath(runtimeCacheRoot);
         this.timeoutSeconds = Math.max(1, Math.min(timeoutSeconds, 120));
     }
-
-    /** Reads the current manifest through {@code instance edit --json}. */
     public InstanceManifestWire.View read() {
         return read(null);
     }
-
-    /** Reads with the launcher's existing CAS expectation; a stale token is rejected before write. */
     public InstanceManifestWire.View read(String expected) {
         requireConfiguration();
         List<String> command = new ArrayList<>(List.of(
@@ -87,12 +73,6 @@ public class LauncherManifestCommand {
         }
         return parseView(output.stdout());
     }
-
-    /**
-     * Applies the launcher's existing whitelist flags, then reads the committed manifest back.
-     * The launcher remains the CAS and atomic-write owner; this method only translates a typed
-     * patch into flags and requires {@code --expect}.
-     */
     public InstanceManifestWire.View write(WriteRequest request) {
         requireConfiguration();
         if (request.expected() == null || request.expected().isBlank()) {
@@ -150,15 +130,12 @@ public class LauncherManifestCommand {
         }
         return read();
     }
-
     Path dataRoot() {
         return dataRoot;
     }
-
     Path installDir() {
         return installDir;
     }
-
     private InstanceManifestWire.View parseView(String output) {
         String json = markerPayload(output);
         JsonNode root;
@@ -198,19 +175,16 @@ public class LauncherManifestCommand {
                     "Launcher manifest fields are incomplete");
         }
     }
-
     private static InstanceManifestWire.Versions parseVersions(JsonNode node) {
         return new InstanceManifestWire.Versions(
                 node.path("app").asText(), node.path("pg").asText(),
                 node.path("node").asText(), node.path("mxc").asText());
     }
-
     private static InstanceManifestWire.Ports parsePorts(JsonNode node) {
         return new InstanceManifestWire.Ports(
                 node.path("ui").asInt(), node.path("cp").asInt(), node.path("agent").asInt(),
                 node.path("runtime").asInt(), node.path("pg").asInt());
     }
-
     private static List<InstanceManifestWire.StorageRoot> parseStorageRoots(JsonNode node) {
         List<InstanceManifestWire.StorageRoot> roots = new ArrayList<>();
         if (node != null && node.isArray()) {
@@ -226,7 +200,6 @@ public class LauncherManifestCommand {
         }
         return roots;
     }
-
     private static Map<String, String> parseLabels(JsonNode node) {
         Map<String, String> labels = new java.util.LinkedHashMap<>();
         if (node != null && node.isObject()) {
@@ -234,7 +207,6 @@ public class LauncherManifestCommand {
         }
         return labels;
     }
-
     private static List<InstanceManifestWire.Note> parseNotes(JsonNode node) {
         List<InstanceManifestWire.Note> notes = new ArrayList<>();
         if (node != null && node.isArray()) {
@@ -250,7 +222,6 @@ public class LauncherManifestCommand {
         }
         return notes;
     }
-
     private static String markerPayload(String output) {
         int marker = output.indexOf(JSON_MARKER);
         if (marker < 0) {
@@ -259,7 +230,6 @@ public class LauncherManifestCommand {
         }
         return output.substring(marker + JSON_MARKER.length()).trim();
     }
-
     private ProcessOutput run(List<String> command, String operation) {
         Process process = null;
         try {
@@ -307,7 +277,6 @@ public class LauncherManifestCommand {
                     "Launcher manifest " + operation + " failed");
         }
     }
-
     private CpApiException mapFailure(ProcessOutput output, boolean write) {
         String combined = output.stdout() + "\n" + output.stderr();
         String marked = output.stdout().contains(JSON_MARKER) ? output.stdout() : output.stderr();
@@ -322,7 +291,6 @@ public class LauncherManifestCommand {
                             error.path("detail").asText("instance manifest read failed"));
                 }
             } catch (tools.jackson.core.JacksonException ignored) {
-                // fall through to the stable unavailable error
             }
         }
         if (write && (combined.contains("revision 冲突")
@@ -341,12 +309,10 @@ public class LauncherManifestCommand {
         return new CpApiException(HttpStatus.SERVICE_UNAVAILABLE, UNAVAILABLE,
                 "Launcher refused the instance manifest operation");
     }
-
     private static CpApiException conflict() {
         return new CpApiException(HttpStatus.CONFLICT, CONFLICT,
                 "The instance manifest changed since the supplied revision/sha256");
     }
-
     private static CpApiException failureFromPayload(String code, String detail) {
         if (detail.contains("revision 冲突") || detail.contains("sha256 冲突")) {
             return conflict();
@@ -358,7 +324,6 @@ public class LauncherManifestCommand {
         return new CpApiException(HttpStatus.SERVICE_UNAVAILABLE, UNAVAILABLE,
                 "Launcher refused the instance manifest operation");
     }
-
     private void requireConfiguration() {
         if (launcherJar == null || installDir == null || dataRoot == null
                 || !Files.isRegularFile(launcherJar)
@@ -369,20 +334,17 @@ public class LauncherManifestCommand {
                     "XIHE_LAUNCHER_JAR and XIHE_INSTALL_DIR are not injected");
         }
     }
-
     private Path javaExecutable() {
         String name = System.getProperty("os.name", "").toLowerCase().contains("win")
                 ? "java.exe" : "java";
         return Path.of(System.getProperty("java.home")).resolve("bin").resolve(name);
     }
-
     private static Path resolvePath(String raw) {
         if (raw == null || raw.isBlank()) {
             return null;
         }
         return Path.of(raw.trim()).toAbsolutePath().normalize();
     }
-
     private static String readBounded(InputStream stream) {
         try {
             byte[] data = stream.readNBytes(MAX_OUTPUT_BYTES + 1);
@@ -394,13 +356,11 @@ public class LauncherManifestCommand {
             return "";
         }
     }
-
     private static void destroy(Process process) {
         if (process != null) {
             process.destroyForcibly();
         }
     }
-
     public record WriteRequest(
             String expected,
             String description,
@@ -421,7 +381,6 @@ public class LauncherManifestCommand {
             notesUpdate = notesUpdate == null ? List.of() : List.copyOf(notesUpdate);
             notesRemove = notesRemove == null ? List.of() : List.copyOf(notesRemove);
         }
-
         public boolean hasMutation() {
             return description != null || purpose != null || !storageRootAdds.isEmpty()
                     || !storageRootRemoves.isEmpty()
@@ -429,8 +388,6 @@ public class LauncherManifestCommand {
                     || !notesAdd.isEmpty() || !notesUpdate.isEmpty() || !notesRemove.isEmpty();
         }
     }
-
     private record ProcessOutput(int exitCode, String stdout, String stderr) {
     }
-
 }

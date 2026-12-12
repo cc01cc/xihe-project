@@ -2,7 +2,6 @@ package com.cc01cc.p.xihe.cp.workspace;
 
 import com.cc01cc.p.xihe.cp.policy.RequesterAuthority;
 import com.cc01cc.p.xihe.cp.policy.ToolFaceRegistry;
-
 import java.util.UUID;
 import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.config.ProblemDetailsHandler;
@@ -19,20 +18,11 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RestController;
 
-/**
- * User-triggered "release execution resources" for one Workspace.
- *
- * <p>Authorization: any member with Workspace access
- * ({@code OWNER}/{@code MEMBER}); platform {@code ADMIN} reuses the environment
- * GET's admin bypass; a non-member gets 404 (indistinguishable from unknown).</p>
- */
 @RestController
 public class WorkspaceRuntimeReleaseController {
-
     private final WorkspaceService workspaceService;
     private final WorkspaceRuntimeReleaseService releaseService;
     private final RequesterAuthority requesterAuthority;
-
     public WorkspaceRuntimeReleaseController(WorkspaceService workspaceService,
                                              WorkspaceRuntimeReleaseService releaseService,
                                              RequesterAuthority requesterAuthority) {
@@ -40,7 +30,6 @@ public class WorkspaceRuntimeReleaseController {
         this.releaseService = releaseService;
         this.requesterAuthority = requesterAuthority;
     }
-
     private UUID parseUuid(String value) {
         if (value == null || value.isBlank()) {
             return null;
@@ -51,7 +40,6 @@ public class WorkspaceRuntimeReleaseController {
             return null;
         }
     }
-
     @PostMapping("/api/v1/workspaces/{workspaceId}/runtime/release")
     @PreAuthorize("isAuthenticated()")
     public ResponseEntity<?> release(
@@ -59,8 +47,6 @@ public class WorkspaceRuntimeReleaseController {
             @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
             Authentication authentication) {
         String userId = authentication == null ? TenantContext.getUserId() : authentication.getName();
-        // "May use this workspace's runtime" is the use-runtime atom, evaluated at
-        // workspace scope (instance rows always participate, so the instance-admin bypass is kept).
         boolean canUseRuntime = requesterAuthority.holdsActionAtom(
                 parseUuid(userId), ToolFaceRegistry.ACTION_USE_WORKSPACE_RUNTIME, parseUuid(workspaceId));
         Workspace workspace = workspaceService.findActiveWorkspace(workspaceId).orElse(null);
@@ -78,5 +64,3 @@ public class WorkspaceRuntimeReleaseController {
         }
     }
 }
-
-

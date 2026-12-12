@@ -7,28 +7,16 @@ import tools.jackson.databind.JsonNode;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
-
 import java.util.List;
 
-/**
- * Skill-surface advice. Never binds, hides or recommends a skill for execution.
- *
- * <p>A skill already used in the run recommends {@code reorder}; an empty binding surface
- * recommends {@code recommend}; otherwise the set is {@code retain}. Invalid facts and foreign
- * events answer {@code ask}.</p>
- */
 @Service
 public class SkillGuardAdvisor implements HookAdvisor {
-
     public static final String KIND = "skill-guard";
-
     private static final Logger logger = LoggerFactory.getLogger(SkillGuardAdvisor.class);
-
     @Override
     public String kind() {
         return KIND;
     }
-
     @Override
     public HookVerdict advise(HookInvocation invocation) {
         if (invocation == null
@@ -53,12 +41,9 @@ public class SkillGuardAdvisor implements HookAdvisor {
             return HookVerdict.ask("skill guard input is invalid");
         }
     }
-
-    /** Parsed skill fact. */
     record SkillFact(String runId, String sessionId, String taskSummary, List<String> boundSkills,
                      List<String> hitRecords, List<String> refs) {
     }
-
     static SkillFact parseSkill(JsonNode payload) {
         String runId = ContextGuardAdvisor.text(payload, "runId", 100);
         String sessionId = ContextGuardAdvisor.text(payload, "sessionId", 100);

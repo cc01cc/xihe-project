@@ -15,24 +15,19 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
-
 import java.util.Map;
 import java.util.UUID;
 
-/** Management is a user/workspace face; the ingress route is the only public webhook surface. */
 @RestController
 @RequestMapping("/api/v1/workspaces/{workspaceId}/automation/webhook-endpoints")
 public class WebhookEndpointController {
-
     private final WebhookEndpointService service;
     private final ObjectMapper objectMapper;
-
     public WebhookEndpointController(WebhookEndpointService service,
                                      ObjectMapper objectMapper) {
         this.service = service;
         this.objectMapper = objectMapper;
     }
-
     @PostMapping
     @PolicyChecked(atom = "action:AUTOMATION_MANAGE")
     public ResponseEntity<?> create(@PathVariable String workspaceId,
@@ -57,7 +52,6 @@ public class WebhookEndpointController {
                     invalid.getMessage()));
         }
     }
-
     @DeleteMapping("/{id}")
     @PolicyChecked(atom = "action:AUTOMATION_MANAGE")
     public ResponseEntity<?> disable(@PathVariable String workspaceId,
@@ -74,14 +68,12 @@ public class WebhookEndpointController {
             return problem(error);
         }
     }
-
     private ObjectNode actionSpec(Map<String, Object> value) {
         if (value == null) {
             return objectMapper.createObjectNode();
         }
         return objectMapper.valueToTree(value);
     }
-
     private static UUID caller() {
         String userId = TenantContext.getUserId();
         if (userId == null || userId.isBlank()) {
@@ -90,7 +82,6 @@ public class WebhookEndpointController {
         }
         return uuid(userId, "userId");
     }
-
     private static UUID uuid(String value, String field) {
         try {
             return UUID.fromString(value);
@@ -99,15 +90,12 @@ public class WebhookEndpointController {
                     field + " must be a UUID");
         }
     }
-
     private static ResponseEntity<Map<String, Object>> problem(CpApiException error) {
         return ProblemDetailsHandler.problemResponse(error.getStatus(), error.getCode(),
                 error.getMessage());
     }
-
     public record CreateRequest(String actionKind, Map<String, Object> actionSpec) {
     }
-
     public record CreateResponse(
             UUID id,
             UUID subscriptionId,

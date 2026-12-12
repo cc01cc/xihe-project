@@ -9,72 +9,50 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
-
 import com.cc01cc.p.xihe.cp.chat.service.SessionApprovalModeStore;
 import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
-/**
- * The session approval override is stored only as {@code sessions.approval_mode}. The
- * permission tier has no read or write path through this component.
- */
 class SessionApprovalModeTest {
-
     private static final UUID SESSION_ID = UUID.fromString("55555555-5555-4555-8555-555555555555");
-
     private final SessionApprovalModeStore store = mock(SessionApprovalModeStore.class);
     private final SessionApprovalMode mode = new SessionApprovalMode(store);
-
     @Test
     void readsThePersistedMode() {
         when(store.findApprovalMode(SESSION_ID)).thenReturn(Optional.of("auto"));
-
         assertEquals(Optional.of("auto"), mode.modeOf(SESSION_ID.toString()));
     }
-
     @Test
     void unsetModeMeansInherit() {
         when(store.findApprovalMode(SESSION_ID)).thenReturn(Optional.ofNullable(null));
-
         assertTrue(mode.modeOf(SESSION_ID.toString()).isEmpty());
     }
-
     @Test
     void unsupportedStoredValueIsIgnoredInsteadOfRelaxing() {
         when(store.findApprovalMode(SESSION_ID)).thenReturn(Optional.of("yolo"));
-
         assertTrue(mode.modeOf(SESSION_ID.toString()).isEmpty());
     }
-
     @Test
     void unreadableStoreFailsClosedToInherit() {
         when(store.findApprovalMode(SESSION_ID)).thenThrow(new IllegalStateException("db down"));
-
         assertTrue(mode.modeOf(SESSION_ID.toString()).isEmpty());
     }
-
     @Test
     void persistsASupportedModeWithoutTouchingAPermissionTier() {
         mode.setMode(SESSION_ID.toString(), "auto");
-
         verify(store).setApprovalMode(SESSION_ID, "auto");
     }
-
     @Test
     void rejectsAnUnsupportedModeWithoutWriting() {
         assertThrows(IllegalArgumentException.class, () -> mode.setMode(SESSION_ID.toString(), "yolo"));
-
         verify(store, never()).setApprovalMode(any(), any());
     }
-
     @Test
     void rejectsAMissingSession() {
         doThrow(new IllegalStateException("session not found: " + SESSION_ID))
                 .when(store).setApprovalMode(SESSION_ID, "manual");
-
         assertThrows(IllegalStateException.class, () -> mode.setMode(SESSION_ID.toString(), "manual"));
-
         verify(store).setApprovalMode(SESSION_ID, "manual");
     }
 }

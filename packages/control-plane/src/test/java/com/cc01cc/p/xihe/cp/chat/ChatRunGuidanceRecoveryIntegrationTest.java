@@ -1,7 +1,6 @@
 package com.cc01cc.p.xihe.cp.chat;
 
 import com.cc01cc.p.xihe.cp.integration.WorkspaceFixture;
-
 import com.cc01cc.p.xihe.cp.AbstractIntegrationTest;
 import com.cc01cc.p.xihe.cp.auth.AuthResponse;
 import com.cc01cc.p.xihe.cp.auth.RegisterRequest;
@@ -20,10 +19,8 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
-
 import java.time.Instant;
 import java.util.UUID;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -32,38 +29,24 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
-/**
- * The startup sweep is one bounded bulk update over terminal
- * Runs. It must be one bounded UPDATE rather than "load every terminal run id,
- * then IN", and must leave rows on non-terminal Runs pending.
- */
 class ChatRunGuidanceRecoveryIntegrationTest extends AbstractIntegrationTest {
-
     @Autowired
     private WorkspaceFixture workspaceFixture;
-
     @Autowired
     private ChatRunGuidanceService service;
-
     @MockitoSpyBean
     private ChatRunGuidanceRepository guidance;
-
     @MockitoSpyBean
     private ChatRunRepository runs;
-
     @Autowired
     private SessionRepository sessions;
-
     @Autowired
     private UserRepository userRepository;
-
     @Autowired
     private WorkspaceRepository workspaceRepository;
-
     private String userId;
     private String workspaceId;
     private String sessionId;
-
     @BeforeEach
     void setUp() {
         String email = "guidance-recovery-" + UUID.randomUUID().toString().substring(0, 8) + "@test.com";
@@ -79,7 +62,6 @@ class ChatRunGuidanceRecoveryIntegrationTest extends AbstractIntegrationTest {
         session.setId(UUID.randomUUID());
         sessionId = sessions.save(session).getId().toString();
     }
-
     @Test
     void sweepExpiresOnlyPendingRowsOnTerminalRunsWithOneBulkUpdate() {
         Fixture terminal = fixture();
@@ -88,9 +70,7 @@ class ChatRunGuidanceRecoveryIntegrationTest extends AbstractIntegrationTest {
         Fixture consumed = fixture();
         service.consume(consumed.runId(), consumed.guidanceId());
         markTerminal(consumed);
-
         int expired = service.recoverPendingOnTerminalRuns();
-
         assertTrue(expired >= 1, "the sweep must report the rows it expired");
         assertEquals(ChatRunGuidance.STATUS_TERMINAL_EXPIRED,
                 reload(terminal.guidanceId()).getStatus(),
@@ -102,17 +82,13 @@ class ChatRunGuidanceRecoveryIntegrationTest extends AbstractIntegrationTest {
         assertEquals(ChatRunGuidance.STATUS_CONSUMED, alreadyConsumed.getStatus(),
                 "terminal states stay mutually exclusive and irreversible");
         assertNull(alreadyConsumed.getTerminalExpiredAt());
-
         assertEquals(0, service.recoverPendingOnTerminalRuns(),
                 "a second sweep has nothing left to expire");
-
         verify(runs, never()).findIdsByStatusIn(any());
         verify(guidance, never()).findByRunIdInAndStatus(any(), anyString());
     }
-
     private record Fixture(String runId, String guidanceId) {
     }
-
     private Fixture fixture() {
         String runId = UUID.randomUUID().toString();
         runs.save(new ChatRun(runId, sessionId, userId, workspaceId,
@@ -122,14 +98,12 @@ class ChatRunGuidanceRecoveryIntegrationTest extends AbstractIntegrationTest {
                 runId, userId, workspaceId, "idem-" + UUID.randomUUID(), "guidance");
         return new Fixture(runId, submitted.record().getId().toString());
     }
-
     private void markTerminal(Fixture fixture) {
         ChatRun run = runs.findById(UUID.fromString(fixture.runId())).orElseThrow();
         run.setStatus("succeeded");
         run.setTerminalAt(Instant.now());
         runs.save(run);
     }
-
     private ChatRunGuidance reload(String guidanceId) {
         return guidance.findById(UUID.fromString(guidanceId)).orElseThrow();
     }

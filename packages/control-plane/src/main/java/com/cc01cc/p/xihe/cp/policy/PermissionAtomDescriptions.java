@@ -1,20 +1,8 @@
 package com.cc01cc.p.xihe.cp.policy;
 
-/**
- * Bilingual descriptions for the permission-atom vocabulary.
- *
- * <p>The label table names an atom; this table explains what granting it means. Both strings are
- * resolved server-side from the explicit request locale, so the UI never grows a second atom
- * vocabulary. The description is derived from the label for every catalog atom, which keeps new
- * atoms covered automatically; only the few management atoms whose consequence is not obvious from
- * the label carry a hand-written override.</p>
- */
 public final class PermissionAtomDescriptions {
-
     private PermissionAtomDescriptions() {
     }
-
-    /** Description for {@code atom}; unknown atoms get a stable non-empty fallback. */
     public static String description(String atom, String locale) {
         String resolved = PermissionAtomLabels.normalize(locale);
         String key = canonical(atom);
@@ -37,7 +25,6 @@ public final class PermissionAtomDescriptions {
                 ? "Grants the \"" + label + "\" action."
                 : "授予「" + label + "」动作的权限。";
     }
-
     private static String override(String atom, String locale) {
         if (AtomNames.action(ToolFaceRegistry.ACTION_ANNOUNCEMENT_PUBLISH).equals(atom)) {
             return PermissionAtomLabels.EN_LOCALE.equals(locale)
@@ -61,7 +48,6 @@ public final class PermissionAtomDescriptions {
         }
         return null;
     }
-
     private static String canonical(String atom) {
         if (atom == null || AtomNames.isPrefixed(atom)) {
             return atom;

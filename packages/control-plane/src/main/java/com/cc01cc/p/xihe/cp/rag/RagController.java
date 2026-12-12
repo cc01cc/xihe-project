@@ -13,34 +13,24 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
-
 import java.io.IOException;
 import java.util.Map;
 import java.util.UUID;
 
-/**
- * Public RAG surface. The old Agent proxy is intentionally retired: all
- * document/vector state lives in CP, and the Agent is only an embedding
- * provider behind {@link RagEmbeddingClient}.
- */
 @RestController
 @RequestMapping("/api/v1/rag")
 public class RagController {
-
     private final RagDataService data;
     private final RagRequestContextPort context;
-
     public RagController(RagDataService data, RagRequestContextPort context) {
         this.data = data;
         this.context = context;
     }
-
     @PreAuthorize("isAuthenticated()")
     @GetMapping("/stats")
     public ResponseEntity<Map<String, Object>> stats() {
         return ResponseEntity.ok(data.stats(currentUserId(), currentWorkspaceId()));
     }
-
     @PreAuthorize("isAuthenticated()")
     @PostMapping(value = "/ingest", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<Map<String, Object>> ingest(
@@ -63,19 +53,16 @@ public class RagController {
                     "Uploaded file could not be read", e);
         }
     }
-
     @PreAuthorize("isAuthenticated()")
     @PostMapping("/search")
     public ResponseEntity<Map<String, Object>> search(@RequestBody RagDataService.SearchRequest request) {
         return ResponseEntity.ok(data.search(currentUserId(), currentWorkspaceId(), request));
     }
-
     @PreAuthorize("isAuthenticated()")
     @DeleteMapping("/documents/{docId}")
     public ResponseEntity<Map<String, Object>> delete(@PathVariable String docId) {
         return ResponseEntity.ok(data.delete(currentUserId(), currentWorkspaceId(), docId));
     }
-
     private UUID currentUserId() {
         String value = context.userId();
         if (value == null || value.isBlank()) {
@@ -84,7 +71,6 @@ public class RagController {
         }
         return UUID.fromString(value);
     }
-
     private UUID currentWorkspaceId() {
         String value = context.workspaceId();
         return value == null || value.isBlank() ? null : UUID.fromString(value);

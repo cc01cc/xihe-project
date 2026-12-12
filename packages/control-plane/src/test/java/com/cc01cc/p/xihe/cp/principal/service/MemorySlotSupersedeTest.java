@@ -1,8 +1,6 @@
 package com.cc01cc.p.xihe.cp.principal.service;
 
-
 import com.cc01cc.p.xihe.cp.support.TestWorkspaceCleanup;
-
 import com.cc01cc.p.xihe.cp.AbstractReusableIntegrationTest;
 import com.cc01cc.p.xihe.cp.principal.entity.AgentMemory;
 import com.cc01cc.p.xihe.cp.principal.entity.AgentPrincipal;
@@ -19,24 +17,14 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import tools.jackson.databind.ObjectMapper;
-
 import java.util.List;
 import java.util.UUID;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
-/**
- * Same-slot supersede and conflict on a real PostgreSQL.
- *
- * <p>A slot is one semantic position in one owner tuple. UPDATE supersedes the old row and points
- * the new one at it; CONFLICT keeps both active in one group; a different owner's same slot is not
- * touched; NULL slot keeps the pre-1917 content-only behaviour.</p>
- */
 class MemorySlotSupersedeTest extends AbstractReusableIntegrationTest {
-
     @Autowired private AgentMemoryService memoryService;
     @Autowired private AgentMemoryRepository memories;
     @Autowired private AgentPrincipalRepository principalRepository;
@@ -46,12 +34,10 @@ class MemorySlotSupersedeTest extends AbstractReusableIntegrationTest {
     @Autowired private WorkspaceFixture workspaceFixture;
     @Autowired private ObjectMapper objectMapper;
     @Autowired private JdbcTemplate jdbcTemplate;
-
     private UUID userId;
     private UUID principalId;
     private UUID workspaceId;
     private UUID otherPrincipalId;
-
     @AfterEach
     void cleanFixtures() {
         jdbcTemplate.update("DELETE FROM audit_logs WHERE resource_type = 'agent_memory'");
@@ -79,7 +65,6 @@ class MemorySlotSupersedeTest extends AbstractReusableIntegrationTest {
         workspaceId = null;
         userId = null;
     }
-
     @Test
     void aSameSlotUpdateSupersedesTheOldRowAndLinksTheNewOne() {
         fixture();
@@ -87,7 +72,6 @@ class MemorySlotSupersedeTest extends AbstractReusableIntegrationTest {
                 "The deploy window is 09:00 UTC.", "deploy-window", false));
         AgentMemory next = memoryService.remember(write(principalId,
                 "The deploy window is 10:30 UTC.", "deploy-window", false));
-
         AgentMemory oldRow = memories.findById(prior.getId()).orElseThrow();
         assertEquals(AgentMemory.STATE_SUPERSEDED, oldRow.getLifecycleState());
         assertNull(oldRow.getDeletedAt(), "supersede is a state transition, never a delete");
@@ -100,7 +84,6 @@ class MemorySlotSupersedeTest extends AbstractReusableIntegrationTest {
                 "injection must see only the new slot value");
         assertEquals(2, memories.count(), "both rows stay durable");
     }
-
     @Test
     void aConflictKeepsBothRowsActiveInOneGroup() {
         fixture();
@@ -108,7 +91,6 @@ class MemorySlotSupersedeTest extends AbstractReusableIntegrationTest {
                 "The deploy window is 09:00 UTC.", "deploy-window", false));
         AgentMemory second = memoryService.remember(write(principalId,
                 "The deploy window is 10:30 UTC.", "deploy-window", true));
-
         assertEquals(AgentMemory.STATE_ACTIVE,
                 memories.findById(first.getId()).orElseThrow().getLifecycleState());
         assertEquals(AgentMemory.STATE_ACTIVE, second.getLifecycleState());
@@ -118,7 +100,6 @@ class MemorySlotSupersedeTest extends AbstractReusableIntegrationTest {
         assertEquals(2, memoryService.activeMemories(principalId).size(),
                 "a conflict keeps both facts injectable");
     }
-
     @Test
     void aConflictOnAFeaturedSlotDoesNotTripTheOneLiveRowIndex() {
         fixture();
@@ -128,7 +109,6 @@ class MemorySlotSupersedeTest extends AbstractReusableIntegrationTest {
                 "The deploy window is 10:30 UTC.", "deploy-window", true));
         AgentMemory third = memoryService.remember(write(principalId,
                 "The deploy window is 11:15 UTC.", "deploy-window", true));
-
         List<UUID> groupIds = memories.findAll().stream()
                 .map(AgentMemory::getConflictGroupId).distinct().toList();
         assertEquals(1, groupIds.size(), "all conflict members share one group: " + groupIds);
@@ -137,7 +117,6 @@ class MemorySlotSupersedeTest extends AbstractReusableIntegrationTest {
                 memoryService.activeMemories(principalId).size(),
                 "the order is: join the group, flush, then insert the replacement");
     }
-
     @Test
     void aDifferentOwnerWithTheSameSlotIsIndependent() {
         fixture();
@@ -145,7 +124,6 @@ class MemorySlotSupersedeTest extends AbstractReusableIntegrationTest {
                 "deploy-window", false));
         memoryService.remember(write(otherPrincipalId, "Other agent deploy window",
                 "deploy-window", false));
-
         assertEquals(2, memories.count());
         assertEquals(AgentMemory.STATE_ACTIVE,
                 memories.findAll().stream()
@@ -157,7 +135,6 @@ class MemorySlotSupersedeTest extends AbstractReusableIntegrationTest {
                         .filter(row -> row.getPrincipalId().equals(otherPrincipalId))
                         .findFirst().orElseThrow().getLifecycleState());
     }
-
     @Test
     void aNullSlotKeepsTheContentOnlyDedupe() {
         fixture();
@@ -165,12 +142,10 @@ class MemorySlotSupersedeTest extends AbstractReusableIntegrationTest {
                 "Deploys happen on Fridays", null, false));
         AgentMemory second = memoryService.remember(write(principalId,
                 "Deploys happen on Fridays", null, false));
-
         assertEquals(first.getId(), second.getId(), "NULL slot is the old NOOP on identical content");
         assertEquals(1, memories.count());
         assertNull(second.getSlotKey());
     }
-
     @Test
     void aStaleSlotIsStillOccupiedUntilATerminalStateReleasesIt() {
         fixture();
@@ -179,14 +154,12 @@ class MemorySlotSupersedeTest extends AbstractReusableIntegrationTest {
         AgentMemory row = memories.findById(stale.getId()).orElseThrow();
         row.setLifecycleState(AgentMemory.STATE_STALE);
         memories.saveAndFlush(row);
-
         AgentMemory replacement = memoryService.remember(write(principalId,
                 "The deploy window is 10:30 UTC.", "deploy-window", false));
         assertEquals(AgentMemory.STATE_SUPERSEDED,
                 memories.findById(stale.getId()).orElseThrow().getLifecycleState());
         assertNotNull(replacement.getSupersedesMemoryId());
     }
-
     @Test
     void identicalContentInTheSameSlotIsADedupeHitNotANewRow() {
         fixture();
@@ -194,14 +167,12 @@ class MemorySlotSupersedeTest extends AbstractReusableIntegrationTest {
                 "The deploy window is 09:00 UTC.", "deploy-window", false));
         AgentMemory same = memoryService.remember(write(principalId,
                 "The deploy window is 09:00 UTC.", "deploy-window", false));
-
         assertEquals(first.getId(), same.getId());
         assertEquals(1, memories.count());
         assertEquals(AgentMemory.STATE_ACTIVE, same.getLifecycleState());
         assertFalse(memories.findById(first.getId()).orElseThrow().getLifecycleState()
                 .equals(AgentMemory.STATE_SUPERSEDED));
     }
-
     @Test
     void anUpdateAfterAConflictLeavesAConflictFreeSingleActiveRow() {
         fixture();
@@ -211,7 +182,6 @@ class MemorySlotSupersedeTest extends AbstractReusableIntegrationTest {
                 "The deploy window is 10:30 UTC.", "deploy-window", true));
         AgentMemory resolved = memoryService.remember(write(principalId,
                 "The deploy window is 10:30 UTC, approved.", "deploy-window", false));
-
         AgentMemory resolvedRow = memories.findById(resolved.getId()).orElseThrow();
         assertNull(resolvedRow.getConflictGroupId(),
                 "a conflict of one is not a conflict; the update must clear the group");
@@ -227,7 +197,6 @@ class MemorySlotSupersedeTest extends AbstractReusableIntegrationTest {
         assertEquals(AgentMemory.STATE_SUPERSEDED,
                 memories.findById(second.getId()).orElseThrow().getLifecycleState());
     }
-
     @Test
     void aSlotWithOneRemainingConflictMemberCanTakeANewNonConflictValue() {
         fixture();
@@ -238,13 +207,11 @@ class MemorySlotSupersedeTest extends AbstractReusableIntegrationTest {
         AgentMemory only = memories.findById(first.getId()).orElseThrow();
         only.setLifecycleState(AgentMemory.STATE_INVALIDATED);
         memories.saveAndFlush(only);
-
         AgentMemory replacement = memoryService.remember(write(principalId,
                 "The deploy window is 12:00 UTC.", "deploy-window", false));
         assertEquals(AgentMemory.STATE_ACTIVE, replacement.getLifecycleState());
         assertEquals(1, memoryService.activeMemories(principalId).size());
     }
-
     private AgentMemoryService.MemoryWrite write(UUID ownerPrincipal, String content,
                                                 String slotKey, boolean conflict) {
         return new AgentMemoryService.MemoryWrite(
@@ -252,7 +219,6 @@ class MemorySlotSupersedeTest extends AbstractReusableIntegrationTest {
                         ownerPrincipal, null), workspaceId, content, AgentMemory.ORIGIN_UI,
                 "user-" + ownerPrincipal, false, userId.toString(), List.of(), slotKey, conflict);
     }
-
     private void fixture() {
         User user = userRepository.saveAndFlush(new User(
                 "memory-slot-" + UUID.randomUUID() + "@test.com", "hash", "Memory slot owner"));
@@ -262,7 +228,6 @@ class MemorySlotSupersedeTest extends AbstractReusableIntegrationTest {
         workspaceId = workspaceFixture.createOwnedWorkspace("Memory slot ws",
                 userId.toString()).getId();
     }
-
     private UUID savePrincipal(String name, UUID owner) {
         AgentPrincipal principal = TestAgentPrincipals.newUserAgentPrincipal(owner);
         principal.setName(name);

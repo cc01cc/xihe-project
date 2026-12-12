@@ -8,7 +8,6 @@ import com.cc01cc.p.xihe.cp.chat.repository.SessionParticipantRepository;
 import com.cc01cc.p.xihe.cp.status.HealthMonitor;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
-
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -16,27 +15,17 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-/**
- * Read-only Session monitor aggregate over existing durable facts
- * (sessions row, chat_runs, provider verify facts, agent readiness snapshot).
- * No new durable state; unavailable values stay explicit (null), never zero-filled.
- */
 @Service
 public class SessionMonitorService {
-
     private static final int HISTORY_WINDOW = 20;
-
-    /** Terminal set owned by ChatRunTerminalService; activity = its complement. */
     static final List<String> TERMINAL_STATUSES =
             List.of("succeeded", "partial", "failed", "cancelled", "ambiguous");
-
     private final ChatRunRepository chatRuns;
     private final ChatRunTransportAttemptRepository transportAttempts;
     private final ApprovalService approvalService;
     private final ChatProviderVisibilityPort providerConnections;
     private final HealthMonitor healthMonitor;
     private final SessionParticipantRepository sessionParticipants;
-
     public SessionMonitorService(ChatRunRepository chatRuns,
                                  ChatRunTransportAttemptRepository transportAttempts,
                                  ApprovalService approvalService,
@@ -49,10 +38,8 @@ public class SessionMonitorService {
         this.healthMonitor = healthMonitor;
         this.sessionParticipants = sessionParticipants;
     }
-
     public Map<String, Object> getMonitor(Session session, String userId, String workspaceId) {
         String sessionId = session.getId().toString();
-        // The monitor's agentPrincipalId comes from the default-TO participant row.
         UUID agentPrincipalId = sessionParticipants.defaultToPrincipalId(session.getId()).orElse(null);
         List<ChatRun> window = chatRuns.findBySessionIdAndStatusInOrderByTerminalAtDescIdDesc(
                 sessionId, TERMINAL_STATUSES, PageRequest.of(0, HISTORY_WINDOW));
@@ -65,7 +52,6 @@ public class SessionMonitorService {
         body.put("readiness", readiness(session, window));
         return body;
     }
-
     private Map<String, Object> transportCounts(String sessionId) {
         List<Object[]> aggregates = transportAttempts.aggregateCountsForSession(sessionId);
         if (aggregates.isEmpty() || aggregates.getFirst().length != 3) {
@@ -77,12 +63,6 @@ public class SessionMonitorService {
                 "failedCount", ((Number) aggregate[1]).longValue(),
                 "partialCount", ((Number) aggregate[2]).longValue());
     }
-
-    /**
-     * {@code agentPrincipalId} is the Session's default-TO participant principal,
-     * resolved by {@link #getMonitor}. Empty default TO ⇒ null (display class: no exception, and
-     * never a fallback to the {@code sessions.agent_principal_id} column).
-     */
     private static Map<String, Object> sessionView(Session session, UUID agentPrincipalId) {
         Map<String, Object> view = new LinkedHashMap<>();
         view.put("id", session.getId().toString());
@@ -96,7 +76,6 @@ public class SessionMonitorService {
         view.put("updatedAt", session.getUpdatedAt() == null ? null : session.getUpdatedAt().toString());
         return view;
     }
-
     private List<Map<String, Object>> activity(String sessionId, String userId, String workspaceId) {
         List<ChatRun> runs = chatRuns.findBySessionIdAndStatusNotInOrderByCreatedAtDescIdDesc(
                 sessionId, TERMINAL_STATUSES);
@@ -121,7 +100,6 @@ public class SessionMonitorService {
         }
         return items;
     }
-
     private static Map<String, Object> history(List<ChatRun> window) {
         Map<String, Long> counts = new LinkedHashMap<>();
         List<Map<String, Object>> recent = new ArrayList<>(window.size());
@@ -143,7 +121,6 @@ public class SessionMonitorService {
         history.put("recent", recent);
         return history;
     }
-
     private Map<String, Object> readiness(Session session, List<ChatRun> window) {
         Map<String, Object> readiness = new LinkedHashMap<>();
         readiness.put("connection", connectionReadiness(session.getProviderConnectionId()));
@@ -157,7 +134,6 @@ public class SessionMonitorService {
         readiness.put("lastObservedRun", window.isEmpty() ? null : lastObserved(window.getFirst()));
         return readiness;
     }
-
     private Map<String, Object> connectionReadiness(String connectionId) {
         if (connectionId == null || connectionId.isBlank()) {
             return null;
@@ -166,7 +142,6 @@ public class SessionMonitorService {
         try {
             connection = providerConnections.requireVisible(connectionId);
         } catch (IllegalArgumentException notVisible) {
-            // Missing row or no visibility: explicit null, never a fabricated state.
             return null;
         }
         Map<String, Object> view = new LinkedHashMap<>();
@@ -176,7 +151,6 @@ public class SessionMonitorService {
                 ? null : connection.lastVerifiedAt().toString());
         return view;
     }
-
     private static Map<String, Object> lastObserved(ChatRun run) {
         Map<String, Object> view = new LinkedHashMap<>();
         view.put("runId", run.getId().toString());

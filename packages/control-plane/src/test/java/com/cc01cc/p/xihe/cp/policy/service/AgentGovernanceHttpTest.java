@@ -41,20 +41,17 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.JdbcTemplate;
-
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class AgentGovernanceHttpTest extends AbstractReusableIntegrationTest {
-
     @Autowired private UserRepository users;
     @Autowired private WorkspaceRepository workspaces;
     @Autowired private WorkspaceFixture workspaceFixture;
@@ -69,7 +66,6 @@ class AgentGovernanceHttpTest extends AbstractReusableIntegrationTest {
     @Autowired private SessionParticipantRepository participants;
     @Autowired private JdbcTemplate jdbc;
     @Autowired private ObjectMapper objectMapper;
-
     private UUID adminId;
     private UUID memberId;
     private UUID externalOwnerId;
@@ -79,7 +75,6 @@ class AgentGovernanceHttpTest extends AbstractReusableIntegrationTest {
     private UUID principalId;
     private final List<UUID> roleBindingIds = new ArrayList<>();
     private final List<UUID> sessionIds = new ArrayList<>();
-
     @BeforeEach
     void createFixtures() {
         User admin = createUser("agent-gov-admin");
@@ -88,11 +83,9 @@ class AgentGovernanceHttpTest extends AbstractReusableIntegrationTest {
         Workspace workspace = workspaceFixture.createOwnedWorkspace(
                 "Agent governance workspace", adminId.toString());
         workspaceId = workspace.getId();
-
         User member = createUser("agent-gov-member");
         memberId = member.getId();
         workspaceFixture.bindWorkspaceRole(workspaceId, memberId, WorkspaceRole.VIEWER);
-
         AgentPrincipal principal = new AgentPrincipal();
         principal.setName("Governance Agent");
         principal.setCreatedByUserId(adminId.toString());
@@ -103,7 +96,6 @@ class AgentGovernanceHttpTest extends AbstractReusableIntegrationTest {
         agentBindings.saveAndFlush(new WorkspaceAgent(
                 principalId.toString(), workspaceId.toString(), objectMapper.createArrayNode()));
     }
-
     @AfterEach
     void cleanFixtures() {
         for (UUID sessionId : sessionIds) {
@@ -136,7 +128,6 @@ class AgentGovernanceHttpTest extends AbstractReusableIntegrationTest {
         deleteUser(governanceReaderId);
         deleteUser(adminId);
     }
-
     @Test
     void governanceCountsUnreadableSessionButRedactsItsTitle() {
         Session session = new Session(workspaceId.toString(), memberId.toString(),
@@ -154,7 +145,6 @@ class AgentGovernanceHttpTest extends AbstractReusableIntegrationTest {
         memberRow.setDeliveryDefaults(new String[] {
                 com.cc01cc.p.xihe.cp.chat.entity.SessionParticipant.DELIVERY_TO});
         participants.saveAndFlush(memberRow);
-
         ResponseEntity<Map> response = getGovernance(adminId);
         assertEquals(HttpStatus.OK, response.getStatusCode(), String.valueOf(response.getBody()));
         Map<String, Object> counts = (Map<String, Object>) response.getBody().get("participationCounts");
@@ -167,13 +157,11 @@ class AgentGovernanceHttpTest extends AbstractReusableIntegrationTest {
         assertFalse(response.getBody().toString().contains("Private colleague conversation"));
         assertTrue(((Map<?, ?>) response.getBody().get("binding")).get("bound").equals(true));
     }
-
     @Test
     void readableRunResponseContainsOnlySummaryFields() {
         Session session = createSessionWithDefaultToAgent(adminId,
                 "Readable governance conversation");
         insertPrivateRun(session);
-
         ResponseEntity<Map> response = getGovernance(adminId);
         assertEquals(HttpStatus.OK, response.getStatusCode(), String.valueOf(response.getBody()));
         List<Map<String, Object>> runs = (List<Map<String, Object>>) response.getBody().get("runs");
@@ -184,13 +172,11 @@ class AgentGovernanceHttpTest extends AbstractReusableIntegrationTest {
         assertFalse(response.getBody().toString().contains("private-run-prompt"));
         assertFalse(response.getBody().toString().contains("private-tool-result"));
     }
-
     @Test
     void workspaceMemberWithoutGovernanceAccessIsForbidden() {
         ResponseEntity<Map> response = getGovernance(memberId);
         assertEquals(HttpStatus.FORBIDDEN, response.getStatusCode());
     }
-
     @Test
     void agentOwnerOutsideWorkspaceReadsGovernanceButNotSessionOrRunContent() {
         externalOwnerId = createUser("agent-gov-external-owner").getId();
@@ -198,20 +184,16 @@ class AgentGovernanceHttpTest extends AbstractReusableIntegrationTest {
         principal.setAgentOwnerUserId(externalOwnerId);
         principals.saveAndFlush(principal);
         createUnreadableSessionAndRun();
-
         assertGovernanceOnlySummary(externalOwnerId);
     }
-
     @Test
     void governanceAtomOutsideWorkspaceReadsGovernanceButNotSessionOrRunContent()
             throws Exception {
         governanceReaderId = createUser("agent-gov-reader").getId();
         addGovernanceReadGrant(governanceReaderId);
         createUnreadableSessionAndRun();
-
         assertGovernanceOnlySummary(governanceReaderId);
     }
-
     @Test
     void governanceCountsOnlySessionsInRequestedWorkspace() throws Exception {
         governanceReaderId = createUser("agent-gov-reader").getId();
@@ -222,11 +204,9 @@ class AgentGovernanceHttpTest extends AbstractReusableIntegrationTest {
         agentBindings.saveAndFlush(new WorkspaceAgent(
                 principalId.toString(), secondaryWorkspaceId.toString(),
                 objectMapper.createArrayNode()));
-
         createSessionWithDefaultToAgent(memberId, "Scoped default-TO session");
         createSessionWithAgentRole(secondaryWorkspaceId, adminId, "Other workspace member session",
                 com.cc01cc.p.xihe.cp.chat.entity.SessionParticipant.ROLE_MEMBER);
-
         ResponseEntity<Map> response = getGovernance(governanceReaderId);
         assertEquals(HttpStatus.OK, response.getStatusCode(), String.valueOf(response.getBody()));
         Map<String, Object> counts =
@@ -235,7 +215,6 @@ class AgentGovernanceHttpTest extends AbstractReusableIntegrationTest {
         assertEquals(1, counts.get("member"));
         assertEquals(0, counts.get("guard"));
     }
-
     @Test
     void principalLevelBreakGlassReceiptRouteIsRetired() {
         ResponseEntity<Map> response = postBreakGlass(adminId, Map.of(
@@ -244,14 +223,12 @@ class AgentGovernanceHttpTest extends AbstractReusableIntegrationTest {
         assertEquals(HttpStatus.NOT_FOUND, response.getStatusCode());
         assertEquals(0, auditCount());
     }
-
     private User createUser(String prefix) {
         User user = users.saveAndFlush(new User(
                 prefix + "-" + UUID.randomUUID() + "@test.com", "hash", prefix));
         grantDefaults.ensureUserDefault(user);
         return user;
     }
-
     private void assertGovernanceOnlySummary(UUID actorId) {
         ResponseEntity<Map> response = getGovernance(actorId);
         assertEquals(HttpStatus.OK, response.getStatusCode(), String.valueOf(response.getBody()));
@@ -268,13 +245,11 @@ class AgentGovernanceHttpTest extends AbstractReusableIntegrationTest {
         assertFalse(response.getBody().toString().contains("private-run-prompt"));
         assertFalse(response.getBody().toString().contains("private-tool-result"));
     }
-
     private void createUnreadableSessionAndRun() {
         Session session = createSessionWithDefaultToAgent(memberId,
                 "Private colleague conversation");
         insertPrivateRun(session);
     }
-
     private Session createSessionWithDefaultToAgent(UUID ownerId, String title) {
         Session session = createSessionWithAgentRole(workspaceId, ownerId, title,
                 com.cc01cc.p.xihe.cp.chat.entity.SessionParticipant.ROLE_MEMBER);
@@ -285,7 +260,6 @@ class AgentGovernanceHttpTest extends AbstractReusableIntegrationTest {
         });
         return session;
     }
-
     private Session createSessionWithAgentRole(UUID sessionWorkspaceId, UUID ownerId,
                                                String title, String participantRole) {
         Session session = new Session(
@@ -301,7 +275,6 @@ class AgentGovernanceHttpTest extends AbstractReusableIntegrationTest {
                 com.cc01cc.p.xihe.cp.chat.entity.SessionParticipant.RESPOND_ALWAYS));
         return session;
     }
-
     private void insertPrivateRun(Session session) {
         UUID branchId = jdbc.queryForObject(
                 "SELECT id FROM session_branches WHERE session_id = ? AND parent_branch_id IS NULL",
@@ -315,7 +288,6 @@ class AgentGovernanceHttpTest extends AbstractReusableIntegrationTest {
                 workspaceId, UUID.randomUUID().toString(), "a".repeat(64), "failed",
                 "user_submission", "private-run-prompt private-tool-result");
     }
-
     private void addGovernanceReadGrant(UUID actorId) throws Exception {
         AuthorizationGrant grant = new AuthorizationGrant();
         grant.setGranterType("user");
@@ -331,7 +303,6 @@ class AgentGovernanceHttpTest extends AbstractReusableIntegrationTest {
                 + ResourceNamespaces.agentResource(principalId) + "\"}]"));
         grants.saveAndFlush(grant);
     }
-
     private void bindRole(User user, String roleName) {
         GrantPreset role = presets.findByName(roleName)
                 .orElseThrow(() -> new IllegalStateException(roleName + " preset missing"));
@@ -340,15 +311,12 @@ class AgentGovernanceHttpTest extends AbstractReusableIntegrationTest {
         roleBindingIds.add(binding.getId());
         materializer.materializeSubject("user", user.getId(), user.getId(), null);
     }
-
     private ResponseEntity<Map> getGovernance(UUID actor) {
         return exchange(actor, HttpMethod.GET, "/governance?workspaceId=" + workspaceId, null);
     }
-
     private ResponseEntity<Map> postBreakGlass(UUID actor, Object body) {
         return exchange(actor, HttpMethod.POST, "/break-glass", body);
     }
-
     private ResponseEntity<Map> exchange(UUID actor, HttpMethod method, String suffix, Object body) {
         String token = TestDataFactory.createGlobalToken(actor.toString(),
                 users.findById(actor).orElseThrow().getEmail(), "USER", 0);
@@ -358,7 +326,6 @@ class AgentGovernanceHttpTest extends AbstractReusableIntegrationTest {
         return restClient.exchange(url("/api/v1/agent-principals/" + principalId + suffix),
                 method, new HttpEntity<>(body, headers), Map.class);
     }
-
     private int auditCount() {
         return jdbc.queryForObject(
                 "SELECT count(*) FROM audit_logs "
@@ -366,7 +333,6 @@ class AgentGovernanceHttpTest extends AbstractReusableIntegrationTest {
                         + "AND CAST(resource_id AS VARCHAR) = ?",
                 Integer.class, principalId.toString());
     }
-
     private void deleteUser(UUID userId) {
         if (userId == null) {
             return;

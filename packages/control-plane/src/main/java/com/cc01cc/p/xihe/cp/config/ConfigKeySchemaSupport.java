@@ -3,7 +3,6 @@ package com.cc01cc.p.xihe.cp.config;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.node.ObjectNode;
-
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -11,15 +10,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-/**
- * Schema/default projection extracted from {@link ConfigKeyRegistry}, keeping the registry below the
- * project's file-size gate without weakening any declaration check.
- */
 final class ConfigKeySchemaSupport {
-
     private ConfigKeySchemaSupport() {}
-
-    /** Resolves the storage key from the declaration rows themselves. */
     static ConfigKeyRegistry.KeyDecl withResolvedTopLevel(
             List<ConfigKeyRegistry.KeyDecl> rows, ConfigKeyRegistry.KeyDecl row) {
         Set<String> declared = new LinkedHashSet<>();
@@ -40,7 +32,6 @@ final class ConfigKeySchemaSupport {
                 row.constraint(), row.layers(), row.lockable(), row.explicitOnly(),
                 row.sessionSurface(), row.sessionOverridable());
     }
-
     static void validateConstraint(ConfigKeyRegistry.KeyDecl row, List<String> problems) {
         ConfigKeyRegistry.Constraint constraint = row.constraint();
         if (constraint.min() != null && constraint.max() != null
@@ -56,7 +47,6 @@ final class ConfigKeySchemaSupport {
             problems.add(row.key() + ": defaultParticipants constraint.max must be 20");
         }
     }
-
     static Map<String, String> assembleDefaults(
             String domain, List<ConfigKeyRegistry.KeyDecl> declarations, ObjectMapper objectMapper) {
         Map<String, String> flat = new LinkedHashMap<>();
@@ -81,7 +71,6 @@ final class ConfigKeySchemaSupport {
         nested.forEach((key, value) -> flat.put(key, value.toString()));
         return Map.copyOf(flat);
     }
-
     static JsonNode readJson(String text, String key, ObjectMapper objectMapper) {
         try {
             return objectMapper.readTree(text);
@@ -89,7 +78,6 @@ final class ConfigKeySchemaSupport {
             throw new IllegalStateException(key + ": invalid JSON in config_keys", malformed);
         }
     }
-
     private static void setPath(ObjectNode root, String path, JsonNode value) {
         int dot = path.indexOf('.');
         if (dot < 0) {
@@ -102,7 +90,6 @@ final class ConfigKeySchemaSupport {
         root.set(head, child);
         setPath(child, path.substring(dot + 1), value);
     }
-
     private static String render(JsonNode value, String type) {
         return switch (type) {
             case "json", "array" -> value.toString();

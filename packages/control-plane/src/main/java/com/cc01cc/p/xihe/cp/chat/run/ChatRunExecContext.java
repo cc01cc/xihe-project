@@ -7,7 +7,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicBoolean;
 
-/** Per-run state handed to the ChatRunExecution phases (one worker thread owns it). */
 final class ChatRunExecContext {
     final String sessionId;
     final String content;
@@ -54,7 +53,6 @@ final class ChatRunExecContext {
     String currentRunStatus;
     boolean durableTerminal;
     boolean cancelOwnsTerminal;
-
     ChatRunExecContext(String sessionId, String content, String provider, String model,
                          String toolMode, Map<String, Integer> toolTimeouts,
                          List<AttachmentInfo> attachments, String userId, String workspaceId,

@@ -1,7 +1,6 @@
 package com.cc01cc.p.xihe.cp.workspace.service;
 
 import com.cc01cc.p.xihe.cp.chat.service.SessionParticipantDeliveryDefaults;
-
 import com.cc01cc.p.xihe.cp.principal.service.AgentAvailabilityGuard;
 import com.cc01cc.p.xihe.cp.config.ConfigService;
 import com.cc01cc.p.xihe.cp.principal.entity.AgentPrincipal;
@@ -19,50 +18,22 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
-/**
- * The <b>workspace-less</b> creation path for the default session roster.
- *
- * <p>The backing key, {@code agent-config.defaultParticipants}, is shared by both session creation
- * paths. This class handles only the independent-session half: it seeds the config chain directly.
- * A workspace-bound session is handled by {@code WorkspaceSessionDefaultRoster}, which intersects
- * the configured principals with the workspace admission set before snapshotting; membership is an
- * <b>admission filter</b>, never the source of the default roster. An independent session has no
- * workspace, so the chain degrades to {@code user > instance}.</p>
- *
- * <p>The key's shape lives in {@code config-schemas/agent-config.json} and its write rules in
- * {@link ConfigService}. <b>Rows are snapshotted at creation</b> and are the single source of truth
- * afterwards: sending a message never re-reads the chain, so editing the config cannot rewrite an
- * existing roster.</p>
- *
- * <p><b>A default must never block creating a session.</b> A stale or disabled principal, a
- * malformed entry, a reserved display name or a duplicated principal is skipped with a WARN, and
- * the session still gets created. {@code SessionParticipantService.add} answers 4xx instead because
- * a user explicitly asked for that row.</p>
- */
 @Service
 public class WorkspacelessDefaultRoster {
-
-    /** The config domain/key pair that owns the default roster. */
     public static final String DOMAIN = "agent-config";
     public static final String KEY = "defaultParticipants";
-
-    /** Same spacing the roster uses everywhere (first row at 10, step 10). */
     private static final int ORDER_STEP = 10;
-
     private static final ObjectMapper MAPPER = new ObjectMapper();
     private static final Logger logger = LoggerFactory.getLogger(WorkspacelessDefaultRoster.class);
-
     private final ConfigService configService;
     private final SessionParticipantRepository participantRepository;
     private final SessionParticipantCursorRepository cursorRepository;
     private final UserRepository userRepository;
     private final AgentPrincipalRepository agentPrincipalRepository;
-
     public WorkspacelessDefaultRoster(ConfigService configService,
                                       SessionParticipantRepository participantRepository,
                                       SessionParticipantCursorRepository cursorRepository,
@@ -74,13 +45,6 @@ public class WorkspacelessDefaultRoster {
         this.userRepository = userRepository;
         this.agentPrincipalRepository = agentPrincipalRepository;
     }
-
-    /**
-     * Seeds the configured defaults into a just-created workspace-less session.
-     *
-     * @return the ids of the participant rows actually created (never null; empty when nothing is
-     *         configured) — the caller does not need the ids, tests do.
-     */
     @Transactional
     public List<UUID> seed(Session session, String ownerUserId) {
         List<UUID> created = new ArrayList<>();
@@ -95,8 +59,6 @@ public class WorkspacelessDefaultRoster {
         try {
             parsed = MAPPER.readTree(raw);
         } catch (JacksonException invalidJson) {
-            // The write path validates the shape, so this only fires for a row written before the
-            // schema existed (or by hand). Skipping keeps session creation working.
             logger.warn("[task-48] event=default_roster_skipped sessionId={} reason=invalid_json",
                     session.getId());
             return created;
@@ -114,7 +76,6 @@ public class WorkspacelessDefaultRoster {
                     continue;
                 }
                 SessionParticipant saved = participantRepository.save(row);
-                // Every participant gets a cursor; a brand-new session has no events yet.
                 cursorRepository.save(new SessionParticipantCursor(saved.getId(), 0L));
                 created.add(saved.getId());
                 orderIndex += ORDER_STEP;
@@ -131,8 +92,6 @@ public class WorkspacelessDefaultRoster {
         }
         return created;
     }
-
-    /** Maps one configured entry to an unsaved row, or null when it is a no-op (already a member). */
     private SessionParticipant toRow(UUID sessionId, String ownerUserId, JsonNode entry,
                                      int orderIndex) {
         String kind = entry.path("principalKind").asText("");
@@ -147,7 +106,6 @@ public class WorkspacelessDefaultRoster {
         requirePrincipalUsable(kind, principalId);
         if (participantRepository.existsBySessionIdAndPrincipalKindAndPrincipalId(
                 sessionId, kind, principalId)) {
-            // Named twice (config + the Agent this create already made a default TO target).
             return null;
         }
         String role = entry.path("role").asText(SessionParticipant.ROLE_MEMBER);
@@ -158,7 +116,6 @@ public class WorkspacelessDefaultRoster {
         String wake = entry.path("wakePolicy").asText(SessionParticipant.WAKE_MENTION);
         boolean deliveryTo = defaults != null && defaults.contains(SessionParticipant.DELIVERY_TO);
         String entryRespond = entry.path("respondPolicy").asText("");
-        // An explicit respondPolicy always wins; otherwise the role + default-TO contract decides.
         String respond = entryRespond.isBlank()
                 ? SessionParticipant.defaultRespondPolicy(role, deliveryTo)
                 : entryRespond;
@@ -167,8 +124,6 @@ public class WorkspacelessDefaultRoster {
         row.setDeliveryDefaults(SessionParticipantDeliveryDefaults.normalize(defaults));
         return row;
     }
-
-    /** Stale / disabled principals are a WARN, never a failed session create. */
     private void requirePrincipalUsable(String kind, UUID principalId) {
         if (SessionParticipant.KIND_HUMAN.equals(kind)) {
             if (!userRepository.existsById(principalId)) {
@@ -184,7 +139,6 @@ public class WorkspacelessDefaultRoster {
             throw new IllegalArgumentException("agent principal is disabled");
         }
     }
-
     private static List<String> deliveryDefaults(JsonNode entry) {
         JsonNode node = entry.path("deliveryDefaults");
         if (!node.isArray()) {
@@ -196,7 +150,6 @@ public class WorkspacelessDefaultRoster {
         }
         return values;
     }
-
     private static UUID parseUuid(String raw) {
         try {
             return UUID.fromString(raw);
@@ -204,7 +157,6 @@ public class WorkspacelessDefaultRoster {
             throw new IllegalArgumentException("principalId is not a UUID: " + raw);
         }
     }
-
     private static UUID parseOwner(String ownerUserId) {
         if (ownerUserId == null || ownerUserId.isBlank()) {
             return null;

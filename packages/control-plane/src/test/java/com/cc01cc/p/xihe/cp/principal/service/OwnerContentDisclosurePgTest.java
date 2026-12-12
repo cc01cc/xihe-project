@@ -12,36 +12,23 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
-
 import java.time.Instant;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * The pure service/policy coverage for {@link OwnerContentDisclosure}.
- *
- * <p>The merge gate covers the full projection path with persisted Agent facts. This class
- * isolates the request-shape rules: only the three consent resource types are accepted, the
- * target user cannot be swapped, a disabled Agent is unavailable, and an invalid policy never
- * reaches a body supplier.</p>
- */
 class OwnerContentDisclosurePgTest extends AbstractReusableIntegrationTest {
-
     @Autowired private JdbcTemplate jdbc;
     @Autowired private UserRepository users;
     @Autowired private AgentPrincipalRepository principals;
     @Autowired private OwnerContentDisclosure disclosure;
     @Autowired private AgentUserDataConsentService consentService;
-
     private User owner;
     private User target;
     private AgentPrincipal agent;
-
     @BeforeEach
     void fixture() {
         owner = createUser("disclosure-owner-unit");
@@ -51,7 +38,6 @@ class OwnerContentDisclosurePgTest extends AbstractReusableIntegrationTest {
         principals.saveAndFlush(agent);
         setPolicy(AgentPrincipal.CONTENT_VISIBILITY_OWNER_CONTENT_ALWAYS);
     }
-
     @Test
     void onlyConsentResourceTypesAreAcceptable() {
         for (String type : new String[]{"memory", "calendar_event", "scratchpad_notebook"}) {
@@ -65,12 +51,10 @@ class OwnerContentDisclosurePgTest extends AbstractReusableIntegrationTest {
             assertEquals("OWNER_CONTENT_DISCLOSURE_FORBIDDEN", denied.getCode(), type);
         }
     }
-
     @Test
     void targetUserAndResourceIdentityMustBeServerFacts() {
         OwnerContentDisclosure.ResourceFact row = fact(target.getId(), "memory", "memory-1");
         assertTrue(disclosure.mayReadBody(row, owner.getId()));
-
         OwnerContentDisclosure.ResourceFact missingTarget =
                 new OwnerContentDisclosure.ResourceFact(null, agent.getId(), "memory",
                         "memory-1", null);
@@ -84,7 +68,6 @@ class OwnerContentDisclosurePgTest extends AbstractReusableIntegrationTest {
         assertThrows(CpApiException.class, () -> disclosure.project(blankResource, owner.getId()));
         assertThrows(CpApiException.class, () -> disclosure.project(longResource, owner.getId()));
     }
-
     @Test
     void disabledAgentAndDisallowedAdminAreUnavailable() {
         agent.setDisabledAt(Instant.now());
@@ -94,7 +77,6 @@ class OwnerContentDisclosurePgTest extends AbstractReusableIntegrationTest {
                         owner.getId()));
         assertEquals("OWNER_CONTENT_DISCLOSURE_FORBIDDEN", disabled.getCode());
     }
-
     @Test
     void invalidPolicyNeverReachesTheBodySupplier() {
         jdbc.execute("""
@@ -112,7 +94,6 @@ class OwnerContentDisclosurePgTest extends AbstractReusableIntegrationTest {
                         }));
         assertFalse(read.get());
     }
-
     @Test
     void ownerMetadataOnlyIsAProjectionDecisionNotABodyRead() {
         setPolicy(AgentPrincipal.CONTENT_VISIBILITY_OWNER_METADATA_ONLY);
@@ -121,7 +102,6 @@ class OwnerContentDisclosurePgTest extends AbstractReusableIntegrationTest {
         assertEquals(OwnerContentDisclosure.Decision.masked("owner_metadata_only"),
                 disclosure.project(row, owner.getId()));
     }
-
     @Test
     void consentIsScopedToThePersistedResourceType() {
         setPolicy(AgentPrincipal.CONTENT_VISIBILITY_OWNER_CONTENT_WITH_CONSENT);
@@ -132,24 +112,20 @@ class OwnerContentDisclosurePgTest extends AbstractReusableIntegrationTest {
                 fact(target.getId(), "memory", "calendar-1");
         assertFalse(disclosure.mayReadBody(memory, owner.getId()));
     }
-
     private OwnerContentDisclosure.ResourceFact fact(UUID userId, String resourceType,
                                                       String resourceId) {
         return new OwnerContentDisclosure.ResourceFact(userId, agent.getId(), resourceType,
                 resourceId, null);
     }
-
     private void setPolicy(String policy) {
         jdbc.update("UPDATE agent_principals SET content_visibility_policy = ? WHERE id = ?",
                 policy, agent.getId());
     }
-
     private User createUser(String prefix) {
         String unique = UUID.randomUUID().toString().substring(0, 8);
         return users.saveAndFlush(new User(prefix + "-" + unique + "@test.local",
                 "hash", prefix + "-" + unique));
     }
-
     private AgentPrincipal createAgent(User agentOwner) {
         AgentPrincipal principal = new AgentPrincipal();
         principal.setName("disclosure-unit-agent-" + UUID.randomUUID().toString().substring(0, 8));

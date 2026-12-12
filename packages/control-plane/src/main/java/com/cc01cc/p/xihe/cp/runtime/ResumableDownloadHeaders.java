@@ -10,28 +10,22 @@ import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-/** HTTP response interpretation for {@link ResumableDownloader}. */
 final class ResumableDownloadHeaders {
-
     private static final Pattern CONTENT_RANGE =
             Pattern.compile("bytes\\s+(\\d+)-(\\d+)/(\\d+|\\*)");
     private static final Pattern UNSATISFIED_RANGE =
             Pattern.compile("bytes\\s+\\*/(\\d+)");
-
     private ResumableDownloadHeaders() {}
-
     static boolean isRedirect(int status) {
         return status == 301 || status == 302 || status == 303
                 || status == 307 || status == 308;
     }
-
     static ResumableDownloadException httpFailure(int status, HttpHeaders headers) {
         boolean retryable = status == 408 || status == 429 || status >= 500;
         return new ResumableDownloadException(ResumableDownloader.HTTP_ERROR,
                 "Download answered HTTP " + status, retryable, false, null,
                 retryAfter(headers));
     }
-
     static long totalBytes(
             ResumableDownloadRequest request, HttpHeaders headers, int status) {
         if (status == 206) {
@@ -48,7 +42,6 @@ final class ResumableDownloadHeaders {
             return request.expectedBytes();
         }
     }
-
     static void verifyRange(
             ResumableDownloadRequest request,
             HttpHeaders headers,
@@ -73,7 +66,6 @@ final class ResumableDownloadHeaders {
                     true, true);
         }
     }
-
     static void verifyValidator(
             int status,
             long offset,
@@ -94,7 +86,6 @@ final class ResumableDownloadHeaders {
                     "Last-Modified changed during a ranged download", true, true);
         }
     }
-
     static Long unsatisfiedTotal(String raw) {
         if (raw == null) {
             return null;
@@ -102,7 +93,6 @@ final class ResumableDownloadHeaders {
         Matcher matcher = UNSATISFIED_RANGE.matcher(raw.trim());
         return matcher.matches() ? Long.parseLong(matcher.group(1)) : null;
     }
-
     private static Optional<Duration> retryAfter(HttpHeaders headers) {
         String raw = headers.firstValue("retry-after").orElse(null);
         if (raw == null || raw.isBlank()) {
@@ -122,7 +112,6 @@ final class ResumableDownloadHeaders {
             }
         }
     }
-
     private static ContentRange parseContentRange(String raw) {
         if (raw == null) {
             throw new ResumableDownloadException(ResumableDownloader.RANGE_MISMATCH,
@@ -139,6 +128,5 @@ final class ResumableDownloadHeaders {
                 ? -1L : Long.parseLong(matcher.group(3));
         return new ContentRange(start, end, total);
     }
-
     private record ContentRange(long start, long end, long total) {}
 }

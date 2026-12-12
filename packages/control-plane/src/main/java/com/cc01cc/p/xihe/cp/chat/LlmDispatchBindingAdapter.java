@@ -19,22 +19,13 @@ import com.cc01cc.p.xihe.cp.provider.repository.ProviderCredentialLeaseRepositor
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
-
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.Base64;
 
-/**
- * Provider-facing adapter for LLM transport's identity and wire-binding contract.
- *
- * <p>All connection, lease and apiType checks stay in the provider-owned services. LLM transport
- * receives only non-secret binding facts plus the per-attempt key, so it never imports a provider
- * entity or repository.</p>
- */
 @Component
 public class LlmDispatchBindingAdapter implements LlmDispatchBindingPort {
-
     private final ProviderConnectionService connections;
     private final ProviderCredentialAccess credentials;
     private final ProviderCredentialLeaseService leases;
@@ -43,7 +34,6 @@ public class LlmDispatchBindingAdapter implements LlmDispatchBindingPort {
     private final ProxyPolicyService proxyPolicies;
     @org.springframework.beans.factory.annotation.Autowired
     private ProviderConnectionProfileService connectionProfiles;
-
     @Autowired
     public LlmDispatchBindingAdapter(ProviderConnectionService connections,
                                      ProviderCredentialAccess credentials,
@@ -58,8 +48,6 @@ public class LlmDispatchBindingAdapter implements LlmDispatchBindingPort {
         this.apiTypes = apiTypes;
         this.proxyPolicies = proxyPolicies;
     }
-
-    /** Test seam for transport-only fixtures that do not wire the proxy policy service. */
     public LlmDispatchBindingAdapter(ProviderConnectionService connections,
                                      ProviderCredentialAccess credentials,
                                      ProviderCredentialLeaseService leases,
@@ -67,7 +55,6 @@ public class LlmDispatchBindingAdapter implements LlmDispatchBindingPort {
                                      ApiInputTypeService apiTypes) {
         this(connections, credentials, leases, leaseRepository, apiTypes, null);
     }
-
     @Override
     public Binding resolveRun(LlmDispatchRequest request, LlmRunSnapshot run,
                               String expectedOperation) {
@@ -108,7 +95,6 @@ public class LlmDispatchBindingAdapter implements LlmDispatchBindingPort {
                 headers(connection),
                 frozenProxy(run.id()));
     }
-
     @Override
     public LeaseBinding resolveLease(LlmDispatchRequest request, String expectedOperation, LlmRunSnapshot run) {
         ProviderCredentialLease lease = leaseRepository.findByLeaseHash(leaseHash(request.lease()))
@@ -164,11 +150,6 @@ public class LlmDispatchBindingAdapter implements LlmDispatchBindingPort {
                 run == null ? storedProxy(connection) : frozenProxy(run.id()));
         return new LeaseBinding(binding, grant.apiTypeId(), grant.apiTypeVersion());
     }
-
-    /**
-     * Run dispatch consumes only the admission-time row. A missing row is fail-closed: resolving
-     * the live connection or policy here would make a later edit change an already admitted Run.
-     */
     private ProxySelection frozenProxy(java.util.UUID runId) {
         if (proxyPolicies == null) {
             return ProxySelection.systemValue();
@@ -180,24 +161,16 @@ public class LlmDispatchBindingAdapter implements LlmDispatchBindingPort {
                         HttpStatus.CONFLICT, "PROVIDER_PROXY_NOT_FROZEN",
                         "provider proxy selection is not frozen for this Run"));
     }
-
-    /**
-     * A connection-scoped lease has no Run to freeze. Honor only the connection's already stored
-     * explicit choice; never resolve the instance/workspace/session default here.
-     */
     private static ProxySelection storedProxy(ProviderConnection connection) {
         String stored = connection.getProxySelection();
         return stored == null || stored.isBlank()
                 ? ProxySelection.systemValue()
                 : ProxySelection.parse(stored);
     }
-
     private java.util.Map<String, String> headers(ProviderConnection connection) {
         return connectionProfiles == null
                 ? java.util.Map.of() : connectionProfiles.transportHeaders(connection);
     }
-
-    /** Mirrors ProviderCredentialLeaseService: sha256(token) as url-safe base64 without padding. */
     private static String leaseHash(String token) {
         try {
             byte[] digest = MessageDigest.getInstance("SHA-256")

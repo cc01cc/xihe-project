@@ -27,7 +27,6 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
 import java.io.InputStream;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
@@ -46,15 +45,12 @@ import java.util.regex.Pattern;
 
 @Service
 public class ProviderConnectionService {
-
     private static final Logger logger = LoggerFactory.getLogger(ProviderConnectionService.class);
     private static final Duration VERIFY_TIMEOUT = Duration.ofSeconds(8);
     private static final Pattern CONNECTION_KEY_PATTERN =
             Pattern.compile("[a-z0-9]+(?:-[a-z0-9]+)*");
     private static final int MODEL_DISCOVERY_URL_MAX_LENGTH = 2048;
-    /** Display names are short, single-line labels. */
     private static final int LABEL_MAX_CODE_POINTS = 40;
-
     private final ProviderConnectionRepository repository;
     private final ProviderConnectionAuditRepository auditRepository;
     private final com.cc01cc.p.xihe.cp.provider.repository.ProviderCredentialLeaseRepository leaseRepository;
@@ -64,10 +60,6 @@ public class ProviderConnectionService {
     private final ProviderCredentialAccess credentialAccess;
     private final ObjectMapper objectMapper;
     private final com.cc01cc.p.xihe.cp.provider.service.ApiRequestTemplateService requestTemplates;
-    // ConfigService field-injects ProviderConnectionService, so a constructor
-    // dependency here would be an unresolvable cycle; ObjectProvider defers the
-    // resolution to first use (same pattern as ApiRequestTemplateService in
-    // ConfigService).
     private final org.springframework.beans.factory.ObjectProvider<com.cc01cc.p.xihe.cp.config.ConfigService> configService;
     private final com.cc01cc.p.xihe.cp.provider.repository.ProviderConnectionModelLimitRepository modelLimitRepository;
     private final RequesterAuthority requesterAuthority;
@@ -76,7 +68,6 @@ public class ProviderConnectionService {
     private final OutboundHttpExecutor httpExecutor;
     private final ProviderConnectionProfileService connectionProfiles;
     private final ProxyPolicyService proxyPolicies;
-
     public ProviderConnectionService(
             ProviderConnectionRepository repository,
             ProviderConnectionAuditRepository auditRepository,
@@ -113,12 +104,10 @@ public class ProviderConnectionService {
         this.connectionProfiles = connectionProfiles;
         this.proxyPolicies = proxyPolicies;
     }
-
     @Transactional(readOnly = true)
     public List<ProviderConnectionView> listVisible() {
         return listVisibleEntities().stream().map(this::toView).toList();
     }
-
     @Transactional(readOnly = true)
     public List<ProviderConnection> listVisibleEntities() {
         String userId = requireUserId();
@@ -129,26 +118,16 @@ public class ProviderConnectionService {
             connections.addAll(repository.findByOwnerTypeAndOwnerId(
                     ProviderConnection.OWNER_WORKSPACE, workspaceId));
         }
-        // INSTANCE rows are visible only to cap:instance:admin; runtime resolution still consumes
-        // them for every consumer through the profile chain.
         if (isInstanceAdmin()) {
             connections.addAll(repository.findByOwnerTypeAndOwnerId(
                     ProviderConnection.OWNER_INSTANCE, instanceIdentity.ownerId()));
         }
         return connections;
     }
-
-    /** Bounded config export projection; plaintext is populated only on the audited admin path. */
     public record ConfigExportView(UUID id, String providerId, String label, String ownerType,
                                    String ownerId, String baseUrl, String status, boolean enabled,
                                    String connectionKey, String apiTypeId, int apiTypeVersion,
                                    String modelDiscovery, String manualModels, String apiKey) {}
-
-    /**
-     * ConfigService consumes a provider-owned export projection, not ProviderConnection entities.
-     * Credential plaintext is materialized only when the caller's already-authorized export
-     * explicitly requests secrets.
-     */
     @Transactional(readOnly = true)
     public List<ConfigExportView> listForConfigExport(boolean includeSecrets) {
         return repository.findAll().stream()
@@ -163,18 +142,10 @@ public class ProviderConnectionService {
                                 : null))
                 .toList();
     }
-
-    /** Connection count for the config export audit record. */
     @Transactional(readOnly = true)
     public long countForConfigExport() {
         return repository.count();
     }
-
-    /**
-     * Ready connection lookup by logical key, consumed by the model-config profile write validation
-     * and profile resolution (the connection is identified by owner scope + provider + connectionKey,
-     * enforced by the unique constraint). Returns empty unless the connection is enabled and READY.
-     */
     @Transactional(readOnly = true)
     public Optional<ProviderConnection> findReadyByKey(String ownerType, String ownerId,
                                                        String provider, String connectionKey) {
@@ -183,20 +154,11 @@ public class ProviderConnectionService {
                 .filter(connection -> connection.isEnabled()
                         && ProviderConnection.STATUS_READY.equals(connection.getStatus()));
     }
-
-    /**
-     * Profile connection resolution. The connection belongs to the layer that supplied the profile
-     * (workspace profile → WORKSPACE, user or instance profile → the consuming user's USER scope); a
-     * missing layer connection falls through to the INSTANCE shared connection as the last resort. It
-     * never searches the other personal or workspace layer.
-     */
     @Transactional(readOnly = true)
     public Optional<ProviderConnection> findReadyForProfileScope(
             String profileScope, String userId, String workspaceId,
             String provider, String connectionKey) {
         Optional<ProviderConnection> own = Optional.empty();
-        // A workspace-default profile owns its connection in the current WORKSPACE layer; only a
-        // missing workspace connection falls through to INSTANCE.
         if (("workspace".equals(profileScope) || "workspace-default".equals(profileScope))
                 && workspaceId != null && !workspaceId.isBlank()) {
             own = findReadyByKey(ProviderConnection.OWNER_WORKSPACE, workspaceId, provider, connectionKey);
@@ -210,12 +172,10 @@ public class ProviderConnectionService {
         return findReadyByKey(ProviderConnection.OWNER_INSTANCE,
                 instanceIdentity.ownerId(), provider, connectionKey);
     }
-
     @Transactional
     public ProviderConnection create(ConnectionInput input) {
         return create(input, null, null);
     }
-
     @Transactional
     public ProviderConnection create(ConnectionInput input, String apiTypeId, Integer apiTypeVersion) {
         String userId = requireUserId();
@@ -243,8 +203,6 @@ public class ProviderConnectionService {
             throw new KeyConflictException("A connection already exists for this provider, key and scope");
         }
         String label = requireLabel(input.label());
-        // Validate data fields before the uniqueness pre-check so an invalid
-        // request still reports its field error rather than a conflict.
         String modelDiscovery = requireModelDiscovery(
                 input.modelDiscovery() == null || input.modelDiscovery().isBlank()
                 ? pair.path("modelDiscovery").asText("remote-models")
@@ -263,7 +221,6 @@ public class ProviderConnectionService {
                 TenantContext.getWorkspaceId(), label);
         ProxySelection proxySelection =
                 proxyPolicies.validateProviderConnectionSelection(input.proxySelection());
-
         ProviderConnection connection = new ProviderConnection();
         connection.setId(UUID.randomUUID());
         connection.setOwnerType(scope);
@@ -288,7 +245,6 @@ public class ProviderConnectionService {
                 capabilityOverrides(input.capabilityOverride()));
         return saved;
     }
-
     @Transactional
     public ProviderConnection update(String id, ConnectionInput input) {
         ProviderConnection connection = requestTemplates.lockConnection(id);
@@ -397,13 +353,6 @@ public class ProviderConnectionService {
                 capabilityOverrides(input.capabilityOverride()));
         return saved;
     }
-
-    /*
-     * Deliberately not transactional: the provider HTTP call must not hold a DB
-     * transaction open. The VERIFYING transition is committed first, then the
-     * bounded outbound request runs, and the terminal status is persisted after
-     * it returns. Authorization and ownership are re-read before the transition.
-     */
     public ProviderConnection verify(String id) {
         ProviderConnection connection = requireVisible(id);
         ensureCanManage(connection);
@@ -419,7 +368,6 @@ public class ProviderConnectionService {
             return markVerificationFailure(
                     connection, "LLM_PROVIDER_PROFILE_INVALID", previousStatus);
         }
-
         ModelDiscoveryProfile discovery =
                 ModelDiscoveryProfile.parse(connection.getModelDiscovery());
         if (!discovery.remoteFirst()) {
@@ -428,7 +376,6 @@ public class ProviderConnectionService {
             }
             return markReady(connection, previousStatus);
         }
-
         String baseUrl = connection.getBaseUrl();
         if (baseUrl == null || baseUrl.isBlank()) {
             return markVerificationFailure(connection, "LLM_PROVIDER_BASE_URL_MISSING", previousStatus);
@@ -450,9 +397,6 @@ public class ProviderConnectionService {
             return markVerificationFailure(connection, "LLM_PROVIDER_URL_INVALID", previousStatus);
         }
         boolean sameOrigin = outboundUrlPolicy.isSameOrigin(URI.create(baseUrl), modelsUri);
-        // INSTANCE verifies the admin-owned credential by shape only. A required provider with no
-        // link is a diagnosed failure, not a 500; credential-less providers verify for real.
-        // A cross-origin discovery URL is deliberately anonymous, so it must not trigger decryption.
         if (connection.getCredentialId() == null
                 && catalog.requiresCredential(connection.getProviderId())) {
             return markVerificationFailure(connection, "LLM_CREDENTIALS_INVALID", previousStatus);
@@ -463,8 +407,6 @@ public class ProviderConnectionService {
                         : credentialAccess.decryptForUse(connection.getCredentialId(),
                                 requireUserId(), TenantContext.getWorkspaceId());
         try {
-            // A model-discovery URL may live on a different origin, but a
-            // credential may only travel to the connection's own origin.
             java.util.Map<String, String> headers = ProviderTransportHeaders.withBearer(
                     ProviderTransportHeaders.withCustom(
                             ProviderTransportHeaders.acceptJson(),
@@ -507,20 +449,15 @@ public class ProviderConnectionService {
             return markVerificationFailure(connection, "LLM_PROVIDER_UNREACHABLE", previousStatus);
         }
     }
-
     private static boolean hasManualModels(ProviderConnection connection) {
         return connection.getManualModels() != null
                 && !connection.getManualModels().isBlank();
     }
-
     @Transactional
     public void delete(String id) {
         ProviderConnection connection = requestTemplates.lockConnection(id);
         requireVisible(id);
         ensureCanManage(connection);
-        // Session references block the delete inside the same transaction and connection lock as the
-        // cleanup below: no check-then-act window against SessionService.bindProviderConnection, which
-        // takes the same lock.
         long sessionCount = requestTemplates.sessionReferenceCount(connection.getId().toString());
         if (sessionCount > 0) {
             throw new SessionBlockedException(connection.getId().toString(), sessionCount);
@@ -540,28 +477,21 @@ public class ProviderConnectionService {
                 counts.bindingScopes(), removedProfiles, sessionCount);
         repository.delete(connection);
     }
-
-    /** The delete is rejected while sessions reference the connection. */
     public static class SessionBlockedException extends RuntimeException {
         private final String connectionId;
         private final long sessionCount;
-
         public SessionBlockedException(String connectionId, long sessionCount) {
             super("Connection is referenced by " + sessionCount + " session(s); delete or rebind them first");
             this.connectionId = connectionId;
             this.sessionCount = sessionCount;
         }
-
         public String getConnectionId() {
             return connectionId;
         }
-
         public long getSessionCount() {
             return sessionCount;
         }
     }
-
-    /** Read-only delete impact preview (no locks, no writes). */
     @Transactional(readOnly = true)
     public java.util.Map<String, Object> deleteImpact(String id) {
         ProviderConnection connection = requireVisible(id);
@@ -578,7 +508,6 @@ public class ProviderConnectionService {
                 .map(com.cc01cc.p.xihe.cp.config.ConfigService.ProfileHit::layer).distinct().toList());
         return impact;
     }
-
     private void revokeLeases(String connectionId) {
         Instant now = Instant.now();
         List<ProviderCredentialLease> leases =
@@ -590,19 +519,12 @@ public class ProviderConnectionService {
             leaseRepository.saveAll(leases);
         }
     }
-
     public ProviderConnection requireVisible(String id) {
         ProviderConnection connection = repository.findById(UUID.fromString(id))
                 .orElseThrow(() -> new IllegalArgumentException("Provider connection not found"));
         String userId = requireUserId();
         return requireVisible(connection, userId, TenantContext.getWorkspaceId());
     }
-
-    /**
-     * Admission-time freeze owner check. The Run carries the exact user/workspace it was admitted for,
-     * so a direct service call (workspace jobs, tests, continuation) does not depend on an ambient
-     * request thread. Instance-owned connections still use the full instance-admin gate.
-     */
     public ProviderConnection requireVisibleForRun(String id, String userId, String workspaceId) {
         ProviderConnection connection = repository.findById(UUID.fromString(id))
                 .orElseThrow(() -> new IllegalArgumentException("Provider connection not found"));
@@ -616,7 +538,6 @@ public class ProviderConnectionService {
         }
         return requireVisible(connection, requireUserId(), TenantContext.getWorkspaceId());
     }
-
     private ProviderConnection requireVisible(ProviderConnection connection, String userId,
                                               String workspaceId) {
         if (ProviderConnection.OWNER_USER.equals(connection.getOwnerType())
@@ -636,7 +557,6 @@ public class ProviderConnectionService {
         }
         throw new IllegalArgumentException("Provider connection is not accessible");
     }
-
     public ProviderConnection requireUsable(String id) {
         ProviderConnection connection = requireVisible(id);
         if (!connection.isEnabled() || !ProviderConnection.STATUS_READY.equals(connection.getStatus())) {
@@ -644,7 +564,6 @@ public class ProviderConnectionService {
         }
         return connection;
     }
-
     public ProviderConnection requireUsableForOwner(String id, String userId, String workspaceId) {
         ProviderConnection connection = repository.findById(UUID.fromString(id))
                 .orElseThrow(() -> new IllegalArgumentException("Provider connection not found"));
@@ -652,8 +571,6 @@ public class ProviderConnectionService {
                 && connection.getOwnerId().equals(userId))
                 || (ProviderConnection.OWNER_WORKSPACE.equals(connection.getOwnerType())
                 && connection.getOwnerId().equals(workspaceId))
-                // An INSTANCE connection is usable by any authenticated consumer bound to it
-                // (listing and writing stay admin-only).
                 || (ProviderConnection.OWNER_INSTANCE.equals(connection.getOwnerType())
                 && instanceIdentity.isInstanceOwnerId(connection.getOwnerId())
                 && userId != null && !userId.isBlank());
@@ -662,12 +579,9 @@ public class ProviderConnectionService {
         }
         return connection;
     }
-
     public ProviderConnectionView view(ProviderConnection connection) {
         return toView(connection);
     }
-
-    /** The Run admission copy of the connection-level selection; never resolves a default. */
     @Transactional(readOnly = true)
     public ProxySelection proxySelectionForRun(String connectionId) {
         UUID id;
@@ -684,15 +598,12 @@ public class ProviderConnectionService {
                 ? ProxySelection.systemValue()
                 : ProxySelection.parse(selection);
     }
-
-    /** A NULL provider selection means "follow the system", not "bypass it". */
     private static ProxySelection storedProxySelection(ProviderConnection connection) {
         String selection = connection.getProxySelection();
         return selection == null || selection.isBlank()
                 ? ProxySelection.systemValue()
                 : ProxySelection.parse(selection);
     }
-
     private void ensureCanManage(ProviderConnection connection) {
         if (ProviderConnection.OWNER_USER.equals(connection.getOwnerType())) {
             if (!requireUserId().equals(connection.getOwnerId())) {
@@ -702,7 +613,6 @@ public class ProviderConnectionService {
         }
         if (ProviderConnection.OWNER_WORKSPACE.equals(connection.getOwnerType())) {
             String role = TenantContext.getWorkspaceRole();
-            // The instance-level bypass is a capability, not a role name.
             if (!connection.getOwnerId().equals(TenantContext.getWorkspaceId())
                     || !(WorkspaceRole.canWrite(role)
                     || canManageProviderConnections())) {
@@ -710,7 +620,6 @@ public class ProviderConnectionService {
             }
             return;
         }
-        // The INSTANCE write surface is cap:instance:admin only; non-admins get 403.
         if (ProviderConnection.OWNER_INSTANCE.equals(connection.getOwnerType())) {
             if (!instanceIdentity.isInstanceOwnerId(connection.getOwnerId())
                     || !isInstanceAdmin()) {
@@ -720,7 +629,6 @@ public class ProviderConnectionService {
         }
         throw new IllegalArgumentException("Provider connection owner type is not writable");
     }
-
     @Transactional(readOnly = true)
     public java.util.Map<String, Object> typeImpact(String id, String type, int version) {
         ProviderConnection connection = requireVisible(id);
@@ -728,7 +636,6 @@ public class ProviderConnectionService {
         catalog.supportedPair(connection.getProviderId(), type, version);
         return requestTemplates.impact(connection, type, version);
     }
-
     @Transactional
     public ProviderConnection updateType(String id, ConnectionInput input, String type, Integer version,
                                           Long expectedRevision, JsonNode defaultRef, boolean confirmed) {
@@ -759,19 +666,12 @@ public class ProviderConnectionService {
         }
         return repository.saveAndFlush(updated);
     }
-
     private boolean isInstanceAdmin() {
         return requesterAuthority.holdsCapabilityAtom(PermissionAtomCatalog.CAP_INSTANCE_ADMIN);
     }
-
     private static CpApiException forbidden(String detail) {
         return new CpApiException(HttpStatus.FORBIDDEN, "FORBIDDEN", detail);
     }
-
-    /**
-     * An INSTANCE connection may only link the calling admin's own USER lease-tier credential, so the
-     * consumer leases a credential whose owner is an instance administrator.
-     */
     private void requireInstanceOwnCredential(UUID credentialId, String userId) {
         com.cc01cc.p.xihe.cp.credentials.entity.Credential credential =
                 credentialAccess.findUsable(credentialId).orElse(null);
@@ -782,13 +682,6 @@ public class ProviderConnectionService {
                     "Instance connections must link the admin's own active lease-tier USER credential");
         }
     }
-
-    /**
-     * The workspace provider-connection face is the {@code MANAGE_PROVIDER_CONNECTIONS} atom,
-     * evaluated at workspace scope (instance rows always participate, so the built-in
-     * ADMIN/SUPER_ADMIN bypass is preserved). The {@code WorkspaceRole.canWrite(role)} judgement is
-     * kept as well, so a plain EDITOR keeps this reach even without an explicit atom grant.
-     */
     private boolean canManageProviderConnections() {
         String actor = TenantContext.getUserId();
         if (actor == null) {
@@ -805,7 +698,6 @@ public class ProviderConnectionService {
             return false;
         }
     }
-
     private String resolveOwnerId(String scope, String userId) {
         if (ProviderConnection.OWNER_USER.equals(scope)) {
             return userId;
@@ -819,7 +711,6 @@ public class ProviderConnectionService {
         if (ProviderConnection.OWNER_WORKSPACE.equals(scope)) {
             String workspaceId = TenantContext.getWorkspaceId();
             String role = TenantContext.getWorkspaceRole();
-            // The instance-level bypass is a capability, not a role name.
             if (workspaceId == null || !(WorkspaceRole.canWrite(role)
                     || canManageProviderConnections())) {
                 throw new IllegalArgumentException("Workspace editor permission is required");
@@ -828,7 +719,6 @@ public class ProviderConnectionService {
         }
         throw new IllegalArgumentException("Unsupported provider connection scope");
     }
-
     private String normalizeScope(String scope) {
         String normalized = scope == null || scope.isBlank()
                 ? ProviderConnection.OWNER_USER : scope.trim().toUpperCase(Locale.ROOT);
@@ -839,7 +729,6 @@ public class ProviderConnectionService {
         }
         return normalized;
     }
-
     private String requireConnectionKey(String value) {
         if (value == null || value.isBlank() || value.length() > 64
                 || !CONNECTION_KEY_PATTERN.matcher(value).matches()) {
@@ -847,16 +736,9 @@ public class ProviderConnectionService {
         }
         return value;
     }
-
     private String requireModelDiscovery(String value) {
         return ModelDiscoveryProfile.parse(value).wireValue();
     }
-
-    /**
-     * R17: a supplied URL is absolute and http(s) only. Validation lives here rather than in the
-     * controller so every writer (HTTP, future importers) shares the same rule; the exception
-     * carries the field name the client must fix.
-     */
     private String requireModelDiscoveryUrl(String value) {
         String normalized = value.trim();
         if (normalized.length() > MODEL_DISCOVERY_URL_MAX_LENGTH) {
@@ -884,13 +766,10 @@ public class ProviderConnectionService {
         }
         return normalized;
     }
-
     private static String ignoredReason(String modelDiscovery) {
         return "modelDiscoveryUrl is ignored because modelDiscovery is " + modelDiscovery
                 + "; it only applies to auto or remote-models";
     }
-
-    /** Cross-origin is a warning, never a rejection: same-origin/unknown stay false. */
     private boolean isCrossOrigin(String modelDiscovery, String baseUrl, String url) {
         if (!ModelDiscoveryProfile.parse(modelDiscovery).usesDiscoveryUrl()
                 || url == null || url.isBlank() || baseUrl == null || baseUrl.isBlank()) {
@@ -900,12 +779,9 @@ public class ProviderConnectionService {
             return outboundUrlPolicy.isCrossOrigin(
                     URI.create(baseUrl.trim()), URI.create(url.trim()));
         } catch (IllegalArgumentException e) {
-            // A malformed stored value must not break the read projection; it simply cannot be
-            // classified as cross-origin.
             return false;
         }
     }
-
     private String normalizeBaseUrl(String input, JsonNode definition) {
         if (input != null && !input.isBlank()) {
             return input.trim().replaceAll("/$", "");
@@ -913,7 +789,6 @@ public class ProviderConnectionService {
         JsonNode value = definition.get("defaultBaseUrl");
         return value == null || value.isNull() ? null : value.asText().replaceAll("/$", "");
     }
-
     private void validateBaseUrl(String value, String apiTypeId, int apiTypeVersion) {
         if (value == null || value.isBlank()) {
             return;
@@ -931,17 +806,12 @@ public class ProviderConnectionService {
             }
             String requiredSuffix = apiTypes.requiredBaseSuffix(apiTypeId, apiTypeVersion);
             if (!requiredSuffix.isEmpty() && !value.endsWith(requiredSuffix)) {
-                // 官方端点并非都以 /v1 结尾（Gemini …/v1beta/openai、智谱 …/api/paas/v4、
-                // 火山 …/api/v3）。requiredBaseSuffix 只是"必须带版本段"的默认期望；
-                // 接受任意以版本段结尾的路径，否则这些 provider 的默认连接会被直接 400 挡死。
                 boolean versionedPath = value.matches(".*/v\\d+[A-Za-z0-9]*(/openai)?$");
                 if (!versionedPath) {
                     throw new IllegalArgumentException(
                             "Base URL must end with the API Type path prefix " + requiredSuffix);
                 }
             }
-            // The embedding type contract pins this host. This is a type-contract pin, not a generic
-            // policy — other types keep legitimate custom endpoints.
             if (ApiTypeShapes.DASHSCOPE_MULTIMODAL_EMBEDDING.equals(apiTypes.shape(apiTypeId, apiTypeVersion))) {
                 String host = uri.getHost();
                 if (host == null || !host.equalsIgnoreCase("dashscope.aliyuncs.com")) {
@@ -954,14 +824,11 @@ public class ProviderConnectionService {
         }
         outboundUrlPolicy.requireSafe(value, "Base URL", true);
     }
-
     private boolean originChanged(
             ProviderConnection connection, String originalBaseUrl, String originalModelDiscoveryUrl) {
         return originChanged(originalBaseUrl, connection.getBaseUrl())
                 || originChanged(originalModelDiscoveryUrl, connection.getModelDiscoveryUrl());
     }
-
-    /** A path-only edit is not an origin change; scheme/host/port changes are. */
     private boolean originChanged(String before, String after) {
         if (java.util.Objects.equals(before, after)) {
             return false;
@@ -975,11 +842,6 @@ public class ProviderConnectionService {
             return true;
         }
     }
-
-    /**
-     * A connection can link an existing credential (owner/use/manage checked by the credential domain)
-     * or quick-create a USER lease-tier token from the dialog's apiKey. It never stores a secret.
-     */
     private UUID resolveCredentialLink(String apiKey, String credentialId, String scope,
                                        String userId, String workspaceId, String label) {
         if (apiKey != null) {
@@ -1004,7 +866,6 @@ public class ProviderConnectionService {
         }
         return null;
     }
-
     private UUID requireCredentialId(String value) {
         try {
             return UUID.fromString(value.trim());
@@ -1012,7 +873,6 @@ public class ProviderConnectionService {
             throw new IllegalArgumentException("credentialId must be a UUID", e);
         }
     }
-
     private ProviderConnection markReady(ProviderConnection connection, String previousStatus) {
         ProviderConnection target = currentVerificationTarget(connection);
         if (target == null) {
@@ -1025,7 +885,6 @@ public class ProviderConnectionService {
         audit(saved, "VERIFIED", previousStatus, saved.getStatus());
         return saved;
     }
-
     private ProviderConnection markVerificationFailure(
             ProviderConnection connection, String code, String previousStatus) {
         ProviderConnection target = currentVerificationTarget(connection);
@@ -1040,14 +899,6 @@ public class ProviderConnectionService {
         audit(saved, "VERIFY_FAILED", previousStatus, saved.getStatus());
         return saved;
     }
-
-    /**
-     * Verification runs outside a transaction: the outbound call can take seconds, so the
-     * connection may be edited meanwhile. Re-read before publishing the result and refuse to
-     * overwrite a newer address, credential or enablement. update() bumps the revision on every
-     * such change, so a stale READY/UNREACHABLE write can never resurrect an old origin or a
-     * rotated credential.
-     */
     private ProviderConnection currentVerificationTarget(ProviderConnection connection) {
         ProviderConnection current = repository.findById(connection.getId()).orElse(null);
         if (current == null
@@ -1060,7 +911,6 @@ public class ProviderConnectionService {
         }
         return current;
     }
-
     private ProviderConnection discardSupersededVerification(
             ProviderConnection connection, String previousStatus) {
         ProviderConnection current = repository.findById(connection.getId())
@@ -1068,7 +918,6 @@ public class ProviderConnectionService {
         audit(current, "VERIFY_SUPERSEDED", previousStatus, current.getStatus());
         return current;
     }
-
     private void audit(ProviderConnection connection, String action, String fromStatus, String toStatus) {
         ProviderConnectionAudit entry = new ProviderConnectionAudit();
         entry.setId(UUID.randomUUID());
@@ -1087,13 +936,6 @@ public class ProviderConnectionService {
         entry.setConnectionRevision(connection.getRevision());
         auditRepository.save(entry);
     }
-
-    /**
-     * One secret-free consumption row per lease issued against an INSTANCE connection. The consumer
-     * (user/workspace) and source=INSTANCE are stored explicitly so usage is readable from
-     * {@code provider_connection_audit} instead of inferred from the lease table; USER and WORKSPACE
-     * connections keep their management-only audit surface.
-     */
     @Transactional
     public void recordConsumptionAudit(ProviderConnection connection, String userId, String workspaceId) {
         if (!ProviderConnection.OWNER_INSTANCE.equals(connection.getOwnerType())
@@ -1118,7 +960,6 @@ public class ProviderConnectionService {
         entry.setConnectionRevision(connection.getRevision());
         auditRepository.save(entry);
     }
-
     private String serializeModels(List<String> models) {
         if (models == null) {
             return null;
@@ -1129,7 +970,6 @@ public class ProviderConnectionService {
             throw new IllegalArgumentException("Manual model list is invalid", e);
         }
     }
-
     private String requireLabel(String value) {
         String normalized = value == null ? "" : value.trim();
         if (normalized.isEmpty()) {
@@ -1144,20 +984,10 @@ public class ProviderConnectionService {
         }
         return normalized;
     }
-
-    /** C0/C1 controls plus Unicode line/paragraph separators. */
     private static boolean containsControlCharacter(String value) {
         return value.codePoints().anyMatch(codePoint ->
                 Character.isISOControl(codePoint) || codePoint == 0x2028 || codePoint == 0x2029);
     }
-
-    /**
-     * Display names are unique per owner layer, case-insensitively and after trimming. Cross-layer
-     * duplicates stay legal (INSTANCE and USER may both own a "DeepSeek" connection). The layer-wide
-     * DB expression index is the authority; this pre-check gives a stable 409 on the common path and
-     * keeps the error inside the request transaction. The provider-scoped query is a subset of the
-     * same rule and is merged in so the pre-check and the persisted rows never diverge.
-     */
     private void requireUniqueLabel(String ownerType, String ownerId, String providerId,
                                     String label, UUID excludeId) {
         String normalized = normalizeLabelKey(label);
@@ -1178,12 +1008,6 @@ public class ProviderConnectionService {
             }
         }
     }
-
-    /**
-     * The unique index is the final arbiter for concurrent writers: the losing insert/update
-     * fails at flush, and only the label indexes are translated to the typed 409. Any other
-     * integrity failure (e.g. the connection-key slot) keeps its existing handling.
-     */
     private ProviderConnection saveAndFlushTranslatingLabelConflict(ProviderConnection connection) {
         try {
             return repository.saveAndFlush(connection);
@@ -1194,7 +1018,6 @@ public class ProviderConnectionService {
             throw e;
         }
     }
-
     private static boolean isLabelUniquenessViolation(Throwable failure) {
         for (Throwable cause = failure; cause != null; cause = cause.getCause()) {
             if (cause instanceof org.hibernate.exception.ConstraintViolationException constraint
@@ -1206,11 +1029,9 @@ public class ProviderConnectionService {
         }
         return false;
     }
-
     private static String normalizeLabelKey(String value) {
         return value == null ? "" : value.trim().toLowerCase(Locale.ROOT);
     }
-
     private String requireUserId() {
         String userId = TenantContext.getUserId();
         if (userId == null || userId.isBlank()) {
@@ -1218,11 +1039,9 @@ public class ProviderConnectionService {
         }
         return userId;
     }
-
     private String blankToNull(String value) {
         return value == null || value.isBlank() ? null : value;
     }
-
     private ProviderConnectionView toView(ProviderConnection connection) {
         String operation = apiTypes.operation(connection.getApiTypeId(), connection.getApiTypeVersion());
         boolean hasKey = credentialAccess.isUsable(connection.getCredentialId());
@@ -1254,7 +1073,6 @@ public class ProviderConnectionService {
                 capability.tools(), capability.vision(), capability.embedding(),
                 capability.evidence(), transportHeaders, connection.getProxySelection());
     }
-
     private static ProviderConnectionProfileDocument.CapabilityOverrides capabilityOverrides(
             CapabilityOverrideInput input) {
         if (input == null) {
@@ -1263,14 +1081,6 @@ public class ProviderConnectionService {
         return new ProviderConnectionProfileDocument.CapabilityOverrides(
                 input.streaming(), input.tools(), input.vision());
     }
-
-    /**
-     * Writes the resource-limit configuration. Scalars are set-only (an absent field keeps the stored
-     * value); {@code modelLimits} is <b>full replacement</b> — any list, including the empty one,
-     * replaces every row, so a caller clears them with {@code []}. Values are validated through
-     * {@link LimitSpec}, the same type the governor enforces at admission, so a stored value can never
-     * disagree with the admission rule.
-     */
     private void applyLimits(ProviderConnection connection, ConnectionInput input) {
         new LimitSpec(input.maxInflight(), input.maxQueue(), input.windowTokenBudget(), input.windowSeconds());
         if (input.maxInflight() != null) {
@@ -1307,14 +1117,12 @@ public class ProviderConnectionService {
             modelLimitRepository.saveAll(rows);
         }
     }
-
     private List<ModelLimitView> modelLimitsOf(UUID connectionId) {
         return modelLimitRepository.findByConnectionId(connectionId).stream()
                 .map(row -> new ModelLimitView(row.getProvider(), row.getModel(), row.getMaxInflight(),
                         row.getWindowTokenBudget(), row.getWindowSeconds()))
                 .toList();
     }
-
     private List<String> readManualModels(ProviderConnection connection) {
         String value = connection.getManualModels();
         if (value == null || value.isBlank()) {
@@ -1332,7 +1140,6 @@ public class ProviderConnectionService {
             throw new IllegalStateException("Stored manual model list is invalid", e);
         }
     }
-
     public record ConnectionInput(
             String providerId,
             String label,
@@ -1360,8 +1167,6 @@ public class ProviderConnectionService {
                     enabled, connectionKey, null, null, null, null, null, null, null, null, null,
                     null);
         }
-
-        /** {@code modelLimits == null} keeps the rows; any list replaces them. */
         public ConnectionInput(String providerId, String label, String scope, String apiKey,
                                String baseUrl, String modelDiscovery, List<String> manualModels,
                                Boolean enabled, String connectionKey, String credentialId,
@@ -1371,7 +1176,6 @@ public class ProviderConnectionService {
                     connectionKey, credentialId, maxInflight, maxQueue, windowTokenBudget,
                     windowSeconds, modelLimits, null, null, null, null);
         }
-
         public ConnectionInput(String providerId, String label, String scope, String apiKey,
                                String baseUrl, String modelDiscovery, List<String> manualModels,
                                Boolean enabled, String connectionKey, String credentialId,
@@ -1382,7 +1186,6 @@ public class ProviderConnectionService {
                     connectionKey, credentialId, maxInflight, maxQueue, windowTokenBudget,
                     windowSeconds, modelLimits, modelDiscoveryUrl, null, null, null);
         }
-
         public ConnectionInput(String providerId, String label, String scope, String apiKey,
                                String baseUrl, String modelDiscovery, List<String> manualModels,
                                Boolean enabled, String connectionKey, String credentialId) {
@@ -1390,8 +1193,6 @@ public class ProviderConnectionService {
                     connectionKey, credentialId, null, null, null, null, null, null, null, null,
                     null);
         }
-
-        /** Keeps the 18-argument shape and inherits the proxy policy. */
         public ConnectionInput(String providerId, String label, String scope, String apiKey,
                                String baseUrl, String modelDiscovery, List<String> manualModels,
                                Boolean enabled, String connectionKey, String credentialId,
@@ -1404,11 +1205,6 @@ public class ProviderConnectionService {
                     windowSeconds, modelLimits, modelDiscoveryUrl, transportHeaders,
                     capabilityOverride, null);
         }
-
-        /**
-         * Resource limits are deliberately <b>not</b> connectivity changes: editing them must not
-         * flip the connection back to VERIFYING or bump the revision beyond the save itself.
-         */
         public boolean hasChanges() {
             return label != null || apiKey != null || credentialId != null || baseUrl != null
                     || modelDiscovery != null || modelDiscoveryUrl != null
@@ -1416,14 +1212,11 @@ public class ProviderConnectionService {
                     || transportHeaders != null || capabilityOverride != null
                     || proxySelection != null;
         }
-
-        /** Any limit dimension supplied (scalar or model list) means the caller wants them written. */
         public boolean hasLimitChanges() {
             return maxInflight != null || maxQueue != null || windowTokenBudget != null
                     || windowSeconds != null || modelLimits != null;
         }
     }
-
     public record ProviderConnectionView(
             String id,
             String providerId,
@@ -1462,48 +1255,30 @@ public class ProviderConnectionService {
             String capabilityEvidence,
             Map<String, String> transportHeaders,
             String proxySelection) {}
-
-    /** Explicit, evidence-bearing capability override for one connection. */
     public record CapabilityOverrideInput(
             Boolean streaming, Boolean tools, Boolean vision, String evidence) {}
-
-    /** One per-model limit override as accepted on PATCH. */
     public record ModelLimitInput(String provider, String model, Integer maxInflight,
                                   Long windowTokenBudget, Integer windowSeconds) {}
-
-    /** One per-model limit override as projected on read. */
     public record ModelLimitView(String provider, String model, Integer maxInflight,
                                  Long windowTokenBudget, Integer windowSeconds) {}
-
     public static final class KeyInvalidException extends IllegalArgumentException {
         public KeyInvalidException(String message) { super(message); }
     }
-
-    /** Label validation failure (empty or too long). */
     public static final class LabelInvalidException extends IllegalArgumentException {
         public LabelInvalidException(String message) { super(message); }
     }
-
-    /** R17: modelDiscoveryUrl is not an absolute http(s) URL. */
     public static final class ModelDiscoveryUrlInvalidException extends IllegalArgumentException {
         public ModelDiscoveryUrlInvalidException(String message) { super(message); }
     }
-
-    /** Duplicate display name inside one owner + provider. */
     public static final class LabelConflictException extends IllegalStateException {
         public LabelConflictException(String label) {
             super("A connection with the label \"" + label + "\" already exists in this scope");
         }
     }
-
     public static final class KeyConflictException extends IllegalStateException {
         public KeyConflictException(String message) { super(message); }
     }
-
     public static final class KeyImmutableException extends IllegalStateException {
         public KeyImmutableException(String message) { super(message); }
     }
 }
-
-
-

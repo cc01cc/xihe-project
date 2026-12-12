@@ -19,7 +19,6 @@ import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -29,7 +28,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
@@ -37,12 +35,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * POST /api/v1/sessions with no workspace surface creates a
- * workspace-less session; an explicit body/header workspace keeps the workspace behaviour byte-identical.
- */
 class WorkspaceLessSessionCreationIntegrationTest extends AbstractIntegrationTest {
-
     @Autowired private WorkspaceFixture workspaceFixture;
     @Autowired private ObjectMapper json;
     @Autowired private SessionRepository sessions;
@@ -52,10 +45,8 @@ class WorkspaceLessSessionCreationIntegrationTest extends AbstractIntegrationTes
     @Autowired private ChatController chatController;
     @Autowired private ProviderConnectionRepository providerConnections;
     @Autowired private ConfigService configService;
-
     private final HttpClient http = HttpClient.newBuilder()
             .connectTimeout(Duration.ofSeconds(5)).build();
-
     private String token;
     private String userId;
     private String workspaceId;
@@ -63,7 +54,6 @@ class WorkspaceLessSessionCreationIntegrationTest extends AbstractIntegrationTes
     private String principalId;
     private String connectionId;
     private String providerId;
-
     @BeforeEach
     void fixture() {
         AuthResponse owner = register("wsless-owner");
@@ -75,8 +65,6 @@ class WorkspaceLessSessionCreationIntegrationTest extends AbstractIntegrationTes
                 """
                 {"name":"WslessAgent"}""").body();
         principalId = principal.path("principalId").asText();
-        // A workspace-scoped Session resolves the principal's cap through its active workspace
-        // binding; bind the fixture principal in both workspaces it may be created under.
         assertEquals(200, send(workspaceId, "PUT",
                 "/api/v1/workspaces/" + workspaceId + "/agents/" + principalId,
                 "{\"permissions\":[]}").status(), "fixture must bind the principal to the workspace");
@@ -88,7 +76,6 @@ class WorkspaceLessSessionCreationIntegrationTest extends AbstractIntegrationTes
         connectionId = binding.getId().toString();
         providerId = binding.getProviderId();
     }
-
     @Test
     void noWorkspaceSurfaceCreatesAWorkspaceLessSession() {
         Reply created = send(null, "POST", "/api/v1/sessions", body(null));
@@ -96,12 +83,10 @@ class WorkspaceLessSessionCreationIntegrationTest extends AbstractIntegrationTes
         String sessionId = created.body().path("id").asText();
         assertTrue(created.body().path("workspaceId").isNull() || created.body().path("workspaceId").isMissingNode(),
                 "workspaceless Session must expose workspaceId=null: " + created.body());
-
         Session row = sessions.findById(UUID.fromString(sessionId)).orElseThrow();
         assertNull(row.getWorkspaceId(), "D-678: no interceptor fallback may assign a workspace");
         assertEquals(userId, row.getUserId());
     }
-
     @Test
     void explicitHeaderStillCreatesAWorkspaceSession() {
         Reply created = send(workspaceId, "POST", "/api/v1/sessions", body(null));
@@ -110,7 +95,6 @@ class WorkspaceLessSessionCreationIntegrationTest extends AbstractIntegrationTes
         assertEquals(workspaceId, sessions.findById(UUID.fromString(sessionId)).orElseThrow().getWorkspaceId(),
                 "the existing header surface must be byte-identical");
     }
-
     @Test
     void explicitBodyWorkspaceIdIsAnExplicitWorkspaceSurface() {
         Reply created = send(null, "POST", "/api/v1/sessions", body(otherWorkspaceId));
@@ -119,7 +103,6 @@ class WorkspaceLessSessionCreationIntegrationTest extends AbstractIntegrationTes
         assertEquals(otherWorkspaceId, sessions.findById(UUID.fromString(sessionId)).orElseThrow().getWorkspaceId(),
                 "body workspaceId is explicit: it wins and is membership/write-role checked");
     }
-
     @Test
     void explicitNullBodyWithHeaderKeepsTheHeaderWorkspace() {
         String payload = """
@@ -131,7 +114,6 @@ class WorkspaceLessSessionCreationIntegrationTest extends AbstractIntegrationTes
         String sessionId = created.body().path("id").asText();
         assertEquals(workspaceId, sessions.findById(UUID.fromString(sessionId)).orElseThrow().getWorkspaceId());
     }
-
     @Test
     void workspaceLessChatDoorRejectsWorkspaceOnlyFeatures() throws Exception {
         String sessionId = createWorkspaceless();
@@ -144,13 +126,6 @@ class WorkspaceLessSessionCreationIntegrationTest extends AbstractIntegrationTes
         assertEquals(400, attachments.status(), attachments.body().toString());
         assertEquals("WORKSPACE_LESS_FEATURE_FORBIDDEN", attachments.body().path("code").asText());
         assertTrue(chatRuns.findBySessionIdOrderByCreatedAtDescIdDesc(sessionId, Pageable.ofSize(10)).isEmpty());
-
-        // TO is not AGENT-only — a HUMAN target is DELIVERED as a
-        // notification (zero runs), so the participant gate asks for deliverability, not speak-as.
-        // This harness has no agent, so admission stops at a LATER gate (202, or 503
-        // AGENT_UNAVAILABLE/readiness) — the point is that the TO gate is not the refusal.
-        // The caller/owner is derived from the Session row, so a HUMAN row
-        // of the owner is refused; a peer human stays admissible.
         String peerUserId = register("wsless-peer").getUser().getId();
         Reply joined = send(null, "POST", "/api/v1/sessions/" + sessionId + "/participants",
                 """
@@ -168,10 +143,6 @@ class WorkspaceLessSessionCreationIntegrationTest extends AbstractIntegrationTes
                     {"sessionId":"%s","branchId":"%s","content":"hi","toolMode":"none",
                     "toParticipantIds":["%s"]}"""
                             .formatted(sessionId, branchId, humanParticipantId));
-            // A workspace-less Session stops at the working-root admission
-            // (409 WORKING_ROOT_REQUIRED) before any run is dispatched. The
-            // assertion below is about the TO gate itself: it must not refuse a HUMAN
-            // target with INVALID_REQUEST, whichever later gate produced the outcome.
             assertTrue(fanout.status() == 202 || fanout.status() == 503
                             || fanout.status() == 409,
                     "task-65: a HUMAN TO target is not refused by the TO gate: " + fanout.body());
@@ -179,35 +150,25 @@ class WorkspaceLessSessionCreationIntegrationTest extends AbstractIntegrationTes
                     "task-65: the TO gate no longer refuses a HUMAN target: " + fanout.body());
             assertNotEquals("TO_TARGET_NOT_DELIVERABLE", fanout.body().path("code").asText(),
                     "task-65: deliverability of a HUMAN target is no longer the refusal: " + fanout.body());
-
         }
     }
-
     @Test
     void workspaceLessChatDoorAcceptsCcObservers() throws Exception {
         String sessionId = createWorkspaceless();
         String branchId = rootBranch(sessionId);
         String defaultToId = defaultToParticipantId(sessionId);
-        // Chat admission requires an active SSE subscription (409 otherwise) — unrelated to the
-        // workspace-less gate, so the stream is opened first and closed with the block.
         try (java.io.InputStream stream = subscribe(sessionId, "").body()) {
             Reply cc = send(null, "POST", "/api/v1/chat",
                     """
                     {"sessionId":"%s","branchId":"%s","content":"hi","toolMode":"none",
                     "toParticipantIds":[],"cc":["%s"]}"""
                             .formatted(sessionId, branchId, defaultToId));
-            // The harness has no agent, so admission may stop at the LLM-readiness gate (503
-            // AGENT_UNAVAILABLE) — that gate runs AFTER this one, which is exactly the proof the
-            // cc request is not refused for being workspace-less. Without that contract it never
-            // gets that far: it answers 400 WORKSPACE_LESS_FEATURE_FORBIDDEN here.
             assertTrue(cc.status() == 202 || cc.status() == 503,
                     "D-1438: cc is admitted past the workspace-less gate: " + cc.body());
             assertNotEquals("WORKSPACE_LESS_FEATURE_FORBIDDEN", cc.body().path("code").asText(),
                     "D-1438: cc must not be refused as a workspace-less-only feature: " + cc.body());
         }
     }
-
-    /** Opens the session event stream; {@code extraQuery} carries extra params, e.g. asParticipantId. */
     private HttpResponse<java.io.InputStream> subscribe(String sessionId, String extraQuery)
             throws Exception {
         URI uri = URI.create(url("/api/v1/events?sessionId=" + sessionId + extraQuery));
@@ -218,12 +179,6 @@ class WorkspaceLessSessionCreationIntegrationTest extends AbstractIntegrationTes
                 .build();
         return http.send(request, HttpResponse.BodyHandlers.ofInputStream());
     }
-
-    /**
-     * The SSE declared participant view answered
-     * {@code WORKSPACE_LESS_FEATURE_FORBIDDEN} and had <b>no test</b> pinning either
-     * behaviour; this is the positive pin that keeps the gate from coming back.
-     */
     @Test
     void workspaceLessSessionAllowsADeclaredParticipantViewOnTheEventStream() throws Exception {
         String sessionId = createWorkspaceless();
@@ -239,11 +194,6 @@ class WorkspaceLessSessionCreationIntegrationTest extends AbstractIntegrationTes
                     "the stream must open with the connected event, got: " + head);
         }
     }
-
-    /**
-     * The default roster is seeded from {@code agent-config.defaultParticipants}
-     * and a stale principal is <b>skipped with a WARN</b> — never a failed session create.
-     */
     @Test
     void workspaceLessSessionSeedsTheConfiguredRosterAndSkipsAStalePrincipal() {
         String peerUserId = register("wsless-roster-peer").getUser().getId();
@@ -255,7 +205,6 @@ class WorkspaceLessSessionCreationIntegrationTest extends AbstractIntegrationTes
                 .formatted(peerUserId, stalePrincipal);
         configService.putLayer("user", "agent-config",
                 Map.of("defaultParticipants", configured), "test", UUID.fromString(userId), null);
-
         String sessionId = createWorkspaceless();
         List<String> humanIds = new ArrayList<>();
         for (JsonNode participant : send(null, "GET",
@@ -266,8 +215,6 @@ class WorkspaceLessSessionCreationIntegrationTest extends AbstractIntegrationTes
         }
         assertEquals(List.of(peerUserId), humanIds,
                 "the configured human is seeded; a stale principal is skipped");
-        // regression: the roster snapshot and the default-TO insert must not both claim order 10
-        // (uq_session_participants_order turned session creation into a 500 before this fix).
         List<Integer> orderIndexes = new java.util.ArrayList<>();
         for (JsonNode participant : send(null, "GET",
                 "/api/v1/sessions/" + sessionId + "/participants", null).body().path("participants")) {
@@ -276,7 +223,6 @@ class WorkspaceLessSessionCreationIntegrationTest extends AbstractIntegrationTes
         assertEquals(orderIndexes.size(), new java.util.HashSet<>(orderIndexes).size(),
                 "participant order indexes must stay unique: " + orderIndexes);
     }
-
     @Test
     void workspaceLessGuardUsesTheSharedMutedDefaultAndHonorsAnExplicitPolicy() {
         JsonNode guard = send(workspaceId, "POST", "/api/v1/agent-principals",
@@ -288,26 +234,22 @@ class WorkspaceLessSessionCreationIntegrationTest extends AbstractIntegrationTes
                 .formatted(guardId);
         configService.putLayer("user", "agent-config",
                 Map.of("defaultParticipants", configured), "test", UUID.fromString(userId), null);
-
         String defaultSession = createWorkspaceless();
         JsonNode defaultGuard = participantForPrincipal(defaultSession, guardId);
         assertEquals("GUARD", defaultGuard.path("role").asText());
         assertEquals("MUTED", defaultGuard.path("respondPolicy").asText(),
                 "a GUARD without an explicit respondPolicy must use the shared MUTED default");
-
         String explicit = """
                 [{"principalKind":"AGENT","principalId":"%s","role":"GUARD",
                   "respondPolicy":"WHEN_MENTIONED"}]"""
                 .formatted(guardId);
         configService.putLayer("user", "agent-config",
                 Map.of("defaultParticipants", explicit), "test", UUID.fromString(userId), null);
-
         String explicitSession = createWorkspaceless();
         assertEquals("WHEN_MENTIONED",
                 participantForPrincipal(explicitSession, guardId).path("respondPolicy").asText(),
                 "an explicit GUARD policy still overrides the default");
     }
-
     private JsonNode participantForPrincipal(String sessionId, String principalId) {
         for (JsonNode participant : send(null, "GET",
                 "/api/v1/sessions/" + sessionId + "/participants", null).body().path("participants")) {
@@ -317,7 +259,6 @@ class WorkspaceLessSessionCreationIntegrationTest extends AbstractIntegrationTes
         }
         throw new AssertionError("participant not found for principal " + principalId);
     }
-
     private String defaultToParticipantId(String sessionId) {
         JsonNode participants = send(null, "GET",
                 "/api/v1/sessions/" + sessionId + "/participants", null).body().path("participants");
@@ -334,7 +275,6 @@ class WorkspaceLessSessionCreationIntegrationTest extends AbstractIntegrationTes
         assertEquals(1, defaultToCount, participants.toString());
         return defaultToId;
     }
-
     private String participantIdForPrincipal(String sessionId, String principalId) {
         for (JsonNode participant : send(null, "GET",
                 "/api/v1/sessions/" + sessionId + "/participants", null).body().path("participants")) {
@@ -351,16 +291,12 @@ class WorkspaceLessSessionCreationIntegrationTest extends AbstractIntegrationTes
                 "modelName":"gpt-test","providerConnectionId":"%s"%s}"""
                 .formatted(principalId, providerId, connectionId, workspaceField);
     }
-
     @Test
     void workspaceLessAdmissionFailsClosedAtWorkingRootRequired() {
         String sessionId = createWorkspaceless();
         String branchId = rootBranch(sessionId);
         Session row = sessions.findById(UUID.fromString(sessionId)).orElseThrow();
         ProviderConnection connection = providerConnections.findById(UUID.fromString(connectionId)).orElseThrow();
-        // A Run must not be persisted with a null workspace:
-        // a Run resolves and freezes a working root at admission, and a workspace-less
-        // Session has no root namespace, so it fails closed instead.
         var refused = assertThrows(com.cc01cc.p.xihe.cp.config.CpApiException.class,
                 () -> chatSubmissionService.create(
                         UUID.randomUUID().toString(), sessionId, userId, null, branchId,
@@ -370,7 +306,6 @@ class WorkspaceLessSessionCreationIntegrationTest extends AbstractIntegrationTes
         assertEquals("WORKING_ROOT_REQUIRED", refused.getCode());
         assertNull(row.getWorkspaceId(), "the session row itself remains workspace-less");
     }
-
     @Test
     void workspaceLessLeaseCapIsAnExplicitEmptyArray() {
         tools.jackson.databind.JsonNode cap = chatController.leaseCapFor(
@@ -384,7 +319,6 @@ class WorkspaceLessSessionCreationIntegrationTest extends AbstractIntegrationTes
         assertEquals(201, created.status(), created.body().toString());
         return created.body().path("id").asText();
     }
-
     private String rootBranch(String sessionId) {
         return branches.findBySessionIdAndParentBranchIdIsNull(sessionId).orElseThrow()
                 .getId().toString();
@@ -397,7 +331,6 @@ class WorkspaceLessSessionCreationIntegrationTest extends AbstractIntegrationTes
         assertNotNull(response.getBody());
         return response.getBody();
     }
-
     private Reply send(String workspaceHeader, String method, String path, String body) {
         try {
             HttpRequest.Builder builder = HttpRequest.newBuilder(URI.create(url(path)))
@@ -417,6 +350,5 @@ class WorkspaceLessSessionCreationIntegrationTest extends AbstractIntegrationTes
             throw new IllegalStateException("HTTP " + method + " " + path + " failed", e);
         }
     }
-
     private record Reply(int status, JsonNode body) {}
 }

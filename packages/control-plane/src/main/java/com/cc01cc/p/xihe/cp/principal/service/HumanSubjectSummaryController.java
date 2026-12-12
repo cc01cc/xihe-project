@@ -11,20 +11,15 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
-
 import java.util.UUID;
 
-/** Human-side subject detail read face; every row is workspace-scoped. */
 @RestController
 @RequestMapping("/api/v1/members/{userId}")
 public class HumanSubjectSummaryController {
-
     private final HumanSubjectSummaryService service;
-
     public HumanSubjectSummaryController(HumanSubjectSummaryService service) {
         this.service = service;
     }
-
     @PreAuthorize("isAuthenticated()")
     @GetMapping("/subject-summary")
     public ResponseEntity<?> get(@PathVariable String userId,
@@ -37,7 +32,6 @@ public class HumanSubjectSummaryController {
                     exception.getCode(), exception.getMessage());
         }
     }
-
     private static UUID actorId() {
         String userId = TenantContext.getUserId();
         if (userId == null || userId.isBlank()) {
@@ -49,7 +43,6 @@ public class HumanSubjectSummaryController {
             return null;
         }
     }
-
     private static UUID parseUuid(String value, String field) {
         try {
             return UUID.fromString(value);

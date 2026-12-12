@@ -11,25 +11,15 @@ import tools.jackson.databind.node.JsonNodeFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
 import java.util.UUID;
 
-/**
- * Endpoint lifecycle on the existing automation subscription face.
- *
- * <p>Creating an endpoint also creates its subscription in the caller's transaction. The
- * subscription is constrained to {@code webhook.received} and the three delivery-safe actions;
- * {@code wake_agent}/{@code advise} are refused here as well as by the venue's CHECK.</p>
- */
 @Service
 public class WebhookEndpointService {
-
     private final TriggerAutomationPort automations;
     private final WebhookEndpointRepository endpoints;
     private final WebhookCrypto crypto;
     private final RequesterAuthority authority;
     private final AuditLogger audit;
-
     public WebhookEndpointService(TriggerAutomationPort automations,
                                   WebhookEndpointRepository endpoints,
                                   WebhookCrypto crypto,
@@ -41,17 +31,14 @@ public class WebhookEndpointService {
         this.authority = authority;
         this.audit = audit;
     }
-
     public record EndpointView(
             UUID id,
             UUID subscriptionId,
             UUID workspaceId,
             boolean enabled) {
     }
-
     public record CreatedEndpointView(EndpointView endpoint, String secret) {
     }
-
     @Transactional
     public CreatedEndpointView create(UUID workspaceId, UUID callerId,
                                       TriggerTypes.ActionKind actionKind,
@@ -77,7 +64,6 @@ public class WebhookEndpointService {
         return new CreatedEndpointView(
                 new EndpointView(endpointId, subscriptionId, workspaceId, true), secret);
     }
-
     @Transactional
     public EndpointView disable(UUID workspaceId, UUID endpointId, UUID callerId) {
         requireManage(workspaceId, callerId);
@@ -95,7 +81,6 @@ public class WebhookEndpointService {
                 "subscriptionId=" + endpoint.subscriptionId());
         return new EndpointView(endpointId, endpoint.subscriptionId(), workspaceId, false);
     }
-
     private void requireManage(UUID workspaceId, UUID callerId) {
         if (authority == null || !authority.holdsActionAtom(
                 callerId, ToolFaceRegistry.ACTION_AUTOMATION_MANAGE, workspaceId)) {

@@ -2,12 +2,9 @@ package com.cc01cc.p.xihe.cp.chat.repository;
 
 import com.cc01cc.p.xihe.cp.auth.repository.UserRepository;
 import com.cc01cc.p.xihe.cp.workspace.repository.WorkspaceRepository;
-
 import com.cc01cc.p.xihe.cp.support.TestWorkspaceCleanup;
-
 import com.cc01cc.p.xihe.cp.integration.TestDataFactory;
 import com.cc01cc.p.xihe.cp.integration.WorkspaceFixture;
-
 import com.cc01cc.p.xihe.cp.AbstractReusableIntegrationTest;
 import com.cc01cc.p.xihe.cp.chat.entity.ChatRun;
 import com.cc01cc.p.xihe.cp.chat.entity.Session;
@@ -24,27 +21,22 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
-
 import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/** PostgreSQL-backed checks for the bounded Run Trace source queries. */
 class RunTraceSourceRepositoryPostgresIntegrationTest extends AbstractReusableIntegrationTest {
-
     private static final String ARGUMENT_MARKER = "trace-arguments-secret-marker";
     private static final String RESULT_MARKER = "trace-result-secret-marker";
     private static final String EXTRA_MARKER = "trace-extra-secret-marker";
     private static final String TEMPLATE_BODY_MARKER = "trace-template-body-secret-marker";
     private static final String PROMPT_BODY_MARKER = "trace-prompt-body-secret-marker";
-
     @Autowired private RunTraceSourceRepository sourceRepository;
     @Autowired private UserRepository userRepository;
     @Autowired private WorkspaceRepository workspaceRepository;
@@ -53,34 +45,28 @@ class RunTraceSourceRepositoryPostgresIntegrationTest extends AbstractReusableIn
     @Autowired private ChatRunRepository chatRunRepository;
     @Autowired private JdbcTemplate jdbcTemplate;
     @Autowired private ObjectMapper objectMapper;
-
     private UUID userId;
     private UUID workspaceId;
     private UUID sessionId;
     private UUID otherSessionId;
     private UUID runId;
-
     @BeforeEach
     void createTenantFixture() {
         User user = userRepository.saveAndFlush(new User("run-trace-" + UUID.randomUUID() + "@test.com", "hash",
                 "Run Trace repository test"));
         userId = user.getId();
-
         Workspace workspace = workspaceRepository.saveAndFlush(
                 TestDataFactory.directAttachWorkspace("Run Trace repository test"));
         workspaceId = workspace.getId();
         workspaceFixture.bindWorkspaceRole(workspaceId.toString(), userId.toString(), WorkspaceRole.OWNER);
-
         Session session = createSession("Run Trace source session");
         sessionId = session.getId();
         otherSessionId = createSession("Run Trace other session").getId();
-
         runId = UUID.randomUUID();
         chatRunRepository.saveAndFlush(new ChatRun(runId.toString(), sessionId.toString(),
                 userId.toString(), workspaceId.toString(), "run-trace-" + runId,
                 "request-hash", "test-provider", "test-model", "workspace", "running"));
     }
-
     @AfterEach
     void cleanTenantFixture() {
         if (runId != null) {
@@ -110,19 +96,16 @@ class RunTraceSourceRepositoryPostgresIntegrationTest extends AbstractReusableIn
             userRepository.deleteById(userId);
         }
     }
-
     @Test
     void unlinkedRuntimeJobCandidateRequiresSameSessionNullRunAndVisibleTimeWindow() {
         Instant runCreatedAt = chatRunRepository.findById(runId).orElseThrow().getCreatedAt();
         Instant runWindowEnd = runCreatedAt.plusSeconds(20);
         Instant candidateAt = runCreatedAt.plusSeconds(5);
-
         insertWorkspaceJob(sessionId, runId, runCreatedAt.plusSeconds(2));
         insertWorkspaceJob(otherSessionId, null, runCreatedAt.plusSeconds(3));
         insertWorkspaceJob(sessionId, null, runCreatedAt.minusSeconds(1));
         insertWorkspaceJob(sessionId, null, runWindowEnd.plusSeconds(1));
         insertWorkspaceJob(sessionId, null, candidateAt);
-
         assertFalse(sourceRepository.hasUnlinkedRuntimeJobCandidate(
                 sessionId, runCreatedAt, runWindowEnd, candidateAt.minusSeconds(1)),
                 "a matching job newer than asOf is not visible yet");
@@ -133,7 +116,6 @@ class RunTraceSourceRepositoryPostgresIntegrationTest extends AbstractReusableIn
                 sessionId, runCreatedAt, runWindowEnd, candidateAt.plusSeconds(1)),
                 "the query returns a boolean existence fact for a same-session unlinked job in-window");
     }
-
     @Test
     void linkedRuntimeJobWithoutHistoryUsesVisibleStatusTimeAndStableCursorOrder() {
         Instant runCreatedAt = chatRunRepository.findById(runId).orElseThrow().getCreatedAt();
@@ -145,14 +127,12 @@ class RunTraceSourceRepositoryPostgresIntegrationTest extends AbstractReusableIn
                 "pending", queuedAt, null, null, queuedAt);
         UUID completedJobId = insertWorkspaceJobSnapshot(
                 "succeeded", jobCreatedAt, startedAt, endedAt, endedAt.plusSeconds(5));
-
         Instant runningAsOf = startedAt.plusSeconds(1);
         SourceRecord running = sourceRepository.readRuntimeJobs(runId, runningAsOf, null, 10).stream()
                 .filter(record -> completedJobId.toString().equals(record.sourceRecordId()))
                 .findFirst().orElseThrow();
         assertEquals("running", running.status());
         assertEquals(startedAt, running.occurredAt());
-
         Instant completedAsOf = endedAt.plusSeconds(1);
         List<SourceRecord> firstPage = sourceRepository.readRuntimeJobs(runId, completedAsOf, null, 1);
         assertEquals(1, firstPage.size());
@@ -166,7 +146,6 @@ class RunTraceSourceRepositoryPostgresIntegrationTest extends AbstractReusableIn
         assertEquals("completed", secondPage.getFirst().status());
         assertEquals(endedAt, secondPage.getFirst().occurredAt());
     }
-
     @Test
     void runMetadataQueryReturnsAllowlistedConfigurationScalarsWithoutTemplateBody()
             throws JacksonException {
@@ -180,10 +159,8 @@ class RunTraceSourceRepositoryPostgresIntegrationTest extends AbstractReusableIn
                         + "connection_revision = ?, context_template_snapshot = CAST(? AS jsonb) "
                         + "WHERE id = ?::uuid",
                 providerConnectionId.toString(), 4L, snapshot, runId.toString());
-
         RunMetadata metadata = sourceRepository.readRunMetadata(runId).orElseThrow();
         RunIdentity identity = sourceRepository.readRunIdentity(runId).orElseThrow();
-
         assertEquals(runId, metadata.id());
         assertEquals(runId, identity.id());
         assertEquals(sessionId.toString(), identity.sessionId());
@@ -201,7 +178,6 @@ class RunTraceSourceRepositoryPostgresIntegrationTest extends AbstractReusableIn
         assertFalse(safeProjectionJson.contains("connection-secret-marker"));
         assertFalse(safeProjectionJson.contains("body"));
     }
-
     @Test
     void promptAdmissionProjectsOnlyEventIdentityAndAdmissionStatus() throws JacksonException {
         Instant occurredAt = Instant.now().minusSeconds(2);
@@ -209,10 +185,8 @@ class RunTraceSourceRepositoryPostgresIntegrationTest extends AbstractReusableIn
         insertContextEvent(eventId, 1, "prompt.admitted", occurredAt,
                 "{\"message\":{\"role\":\"human\",\"content\":\""
                         + PROMPT_BODY_MARKER + "\"},\"private\":\"ignored\"}");
-
         List<SourceRecord> records = sourceRepository.readContextEvents(
                 runId, Instant.now(), null, 10);
-
         assertEquals(1, records.size());
         SourceRecord event = records.getFirst();
         assertEquals("input.admitted", event.kind());
@@ -225,20 +199,16 @@ class RunTraceSourceRepositoryPostgresIntegrationTest extends AbstractReusableIn
         assertFalse(safeProjectionJson.contains("human"));
         assertFalse(safeProjectionJson.contains("private"));
     }
-
     @Test
     void assistantRespondedMarkerIsExcludedInsteadOfDegradingCompleteness() {
         Instant occurredAt = Instant.now().minusSeconds(1);
         insertContextEvent(UUID.randomUUID(), 1, "assistant.responded", occurredAt,
                 "{\"messageId\":\"message-1\"}");
-
         List<SourceRecord> records = sourceRepository.readContextEvents(
                 runId, Instant.now(), null, 10);
-
         assertTrue(records.isEmpty(),
                 "assistant.responded is an outcome marker and must not surface as an unknown trace event");
     }
-
     @Test
     void contextEventProjectionUsesSafeScalarsAndSuppressesMcpDuplicateRows() throws JacksonException {
         Instant calledAt = Instant.now().minusSeconds(20);
@@ -248,7 +218,6 @@ class RunTraceSourceRepositoryPostgresIntegrationTest extends AbstractReusableIn
         Instant asOf = mcpResultAt.plusSeconds(1);
         UUID customToolCallId = UUID.randomUUID();
         UUID mcpToolCallId = UUID.randomUUID();
-
         insertContextEvent(UUID.randomUUID(), 1, "tool.called", calledAt,
                 "{\"toolCallId\":\"" + customToolCallId + "\",\"toolName\":\"ApprovalAgentTool\","
                         + "\"arguments\":{\"marker\":\"" + ARGUMENT_MARKER + "\"},"
@@ -264,10 +233,8 @@ class RunTraceSourceRepositoryPostgresIntegrationTest extends AbstractReusableIn
                 "{\"toolCallId\":\"" + mcpToolCallId + "\",\"toolName\":\"mcp__files__read\","
                         + "\"status\":\"completed\",\"result\":\"" + RESULT_MARKER + "\"}");
         insertMcpInvocation(mcpToolCallId, mcpCalledAt, mcpResultAt);
-
         List<SourceRecord> contextRecords = sourceRepository.readContextEvents(runId, asOf, null, 20);
         List<SourceRecord> mcpRecords = sourceRepository.readMcpInvocations(runId, asOf, null, 20);
-
         assertEquals(2, contextRecords.size(), "the MCP ContextEvent pair must be deduplicated");
         assertTrue(contextRecords.stream().allMatch(record -> "agent.tool".equals(record.kind())));
         assertEquals(List.of("started", "succeeded"),
@@ -277,7 +244,6 @@ class RunTraceSourceRepositoryPostgresIntegrationTest extends AbstractReusableIn
         assertEquals(250L, contextRecords.getLast().durationMs());
         assertEquals(1, mcpRecords.size(), "the MCP invocation remains the canonical trace row");
         assertEquals(mcpToolCallId.toString(), mcpRecords.getFirst().toolCallId());
-
         String safeProjectionJson = objectMapper.writeValueAsString(contextRecords);
         assertFalse(safeProjectionJson.contains(ARGUMENT_MARKER));
         assertFalse(safeProjectionJson.contains(RESULT_MARKER));
@@ -288,13 +254,11 @@ class RunTraceSourceRepositoryPostgresIntegrationTest extends AbstractReusableIn
         assertNull(contextRecords.getFirst().providerId());
         assertNull(contextRecords.getFirst().modelId());
     }
-
     private Session createSession(String title) {
         Session session = new Session(workspaceId.toString(), userId.toString(), title);
         session.setId(UUID.randomUUID());
         return sessionRepository.saveAndFlush(session);
     }
-
     private void insertWorkspaceJob(UUID session, UUID linkedRun, Instant createdAt) {
         Timestamp timestamp = Timestamp.from(createdAt);
         jdbcTemplate.update("INSERT INTO workspace_jobs "
@@ -304,7 +268,6 @@ class RunTraceSourceRepositoryPostgresIntegrationTest extends AbstractReusableIn
                 UUID.randomUUID().toString(), workspaceId.toString(), userId.toString(), session.toString(),
                 linkedRun == null ? null : linkedRun.toString(), timestamp, timestamp);
     }
-
     private UUID insertWorkspaceJobSnapshot(String status, Instant createdAt, Instant startedAt,
                                             Instant endedAt, Instant updatedAt) {
         UUID jobId = UUID.randomUUID();
@@ -318,11 +281,9 @@ class RunTraceSourceRepositoryPostgresIntegrationTest extends AbstractReusableIn
                 timestamp(createdAt), timestamp(updatedAt));
         return jobId;
     }
-
     private static Timestamp timestamp(Instant value) {
         return value == null ? null : Timestamp.from(value);
     }
-
     private void insertContextEvent(UUID eventId, long sequence, String eventType,
                                     Instant createdAt, String payload) {
         jdbcTemplate.update("INSERT INTO context_events "
@@ -332,7 +293,6 @@ class RunTraceSourceRepositoryPostgresIntegrationTest extends AbstractReusableIn
                 eventId.toString(), sessionId.toString(), workspaceId.toString(), userId.toString(),
                 eventType, sequence, payload, runId.toString(), Timestamp.from(createdAt));
     }
-
     private void insertMcpInvocation(UUID toolCallId, Instant startedAt, Instant finishedAt) {
         Timestamp started = Timestamp.from(startedAt);
         Timestamp finished = Timestamp.from(finishedAt);

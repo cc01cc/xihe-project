@@ -1,6 +1,5 @@
 package com.cc01cc.p.xihe.cp.config.service;
 
-
 import com.cc01cc.p.xihe.cp.chat.repository.SessionRepository;
 import com.cc01cc.p.xihe.cp.chat.repository.MessageRepository;
 import tools.jackson.databind.ObjectMapper;
@@ -15,12 +14,10 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 class ExportServiceTest {
-
     private final SessionRepository sessionRepo = mock(SessionRepository.class);
     private final MessageRepository messageRepo = mock(MessageRepository.class);
     private final ObjectMapper objectMapper = new ObjectMapper();
     private final ExportService service = new ExportService(sessionRepo, messageRepo, objectMapper);
-
     @Test
     void exportSettings_returnsJsonWithUserId() {
         String json = service.exportSettings("user-1");
@@ -28,7 +25,6 @@ class ExportServiceTest {
         assertTrue(json.contains("exportedAt"));
         assertTrue(json.contains("version"));
     }
-
     @Test
     void exportChats_withNoSessions_returnsEmptyChats() {
         when(sessionRepo.findByUserIdAndArchivedFalseOrderByCreatedAtDesc(any()))
@@ -37,7 +33,6 @@ class ExportServiceTest {
         assertNotNull(json);
         assertFalse(json.isEmpty());
     }
-
     @Test
     void exportChats_checksRateLimit() {
         when(sessionRepo.findByUserIdAndArchivedFalseOrderByCreatedAtDesc(any()))

@@ -7,24 +7,13 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-/**
- * {@code GET /api/v1/me/permissions} — the caller's own effective capabilities.
- *
- * <p>Read-only self-service surface (design §3.5): instance-scope atoms plus one entry per active
- * workspace membership. The data source is the materialized {@code grants} union plus the
- * binding-backed capability projection; {@code users.role} is never read. No other subject's
- * permissions are reachable from here (no path/query parameter).</p>
- */
 @RestController
 @RequestMapping("/api/v1/me")
 public class MePermissionsController {
-
     private final CapabilityProjectionService projection;
-
     public MePermissionsController(CapabilityProjectionService projection) {
         this.projection = projection;
     }
-
     @GetMapping("/permissions")
     @PreAuthorize("isAuthenticated()")
     public CapabilityProjectionService.SelfPermissions permissions() {

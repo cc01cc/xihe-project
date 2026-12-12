@@ -15,27 +15,16 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
-
 import java.util.LinkedHashMap;
 import java.util.Map;
 
-/**
- * Session participants CRUD.
- *
- * <p>Response shape follows the envelope rule (a named object, never a bare array):
- * {@code {participants:[…], capabilities:{view,manage,mention}}}. The capability block exists so the
- * UI can disable actions <i>before</i> the click, instead of surfacing a 403 afterwards.</p>
- */
 @RestController
 @RequestMapping("/api/v1/sessions/{sessionId}/participants")
 public class SessionParticipantController {
-
     private final SessionParticipantService participantService;
-
     public SessionParticipantController(SessionParticipantService participantService) {
         this.participantService = participantService;
     }
-
     @GetMapping
     @PreAuthorize("isAuthenticated()")
     public ResponseEntity<?> list(@PathVariable String sessionId) {
@@ -55,7 +44,6 @@ public class SessionParticipantController {
             return ProblemDetailsHandler.problemResponse(e.getStatus(), e.getCode(), e.getMessage());
         }
     }
-
     @PostMapping
     @PreAuthorize("isAuthenticated()")
     public ResponseEntity<?> add(@PathVariable String sessionId,
@@ -83,14 +71,6 @@ public class SessionParticipantController {
             return ProblemDetailsHandler.problemResponse(e.getStatus(), e.getCode(), e.getMessage());
         }
     }
-
-    /**
-     * Advance the caller's own read cursor for this session.
-     *
-     * <p>Advance-only + clamped + self-only (`spec/session/user-channel.md` §2). The response is the
-     * same {@code readCursor} shape the list endpoint returns, so the UI can render the derived
-     * unread count straight from it.</p>
-     */
     @PatchMapping("/{participantId}/cursor")
     @PreAuthorize("isAuthenticated()")
     public ResponseEntity<?> advanceCursor(@PathVariable String sessionId,
@@ -121,7 +101,6 @@ public class SessionParticipantController {
             return ProblemDetailsHandler.problemResponse(e.getStatus(), e.getCode(), e.getMessage());
         }
     }
-
     @PatchMapping("/{participantId}")
     @PreAuthorize("isAuthenticated()")
     public ResponseEntity<?> update(@PathVariable String sessionId,
@@ -151,7 +130,6 @@ public class SessionParticipantController {
             return ProblemDetailsHandler.problemResponse(e.getStatus(), e.getCode(), e.getMessage());
         }
     }
-
     @DeleteMapping("/{participantId}")
     @PreAuthorize("isAuthenticated()")
     public ResponseEntity<?> remove(@PathVariable String sessionId,
@@ -168,7 +146,6 @@ public class SessionParticipantController {
             return ProblemDetailsHandler.problemResponse(e.getStatus(), e.getCode(), e.getMessage());
         }
     }
-
     private static java.util.List<String> stringList(Object value) {
         if (value == null) {
             return null;
@@ -185,12 +162,10 @@ public class SessionParticipantController {
         }
         return strings;
     }
-
     private static CpApiException invalidDeliveryDefaults() {
         return new CpApiException(HttpStatus.BAD_REQUEST, "PARTICIPANT_DELIVERY_DEFAULTS_INVALID",
                 "deliveryDefaults must be an array of to/cc/mention_only values");
     }
-
     private static java.util.List<SessionParticipantService.PermissionAtomInput> permissionAtoms(
             Object value) {
         if (value == null) {
@@ -216,19 +191,16 @@ public class SessionParticipantController {
         }
         return atoms;
     }
-
     private static CpApiException invalidPermissionAtoms() {
         return new CpApiException(HttpStatus.BAD_REQUEST,
                 "PARTICIPANT_INVALID_SESSION_PERMISSION",
                 "sessionPermission must be null or an array of {actionClass, resource} atoms");
     }
-
     @SuppressWarnings("unchecked")
     private static java.util.Map<String, Object> configMap(Object value) {
         return value instanceof java.util.Map<?, ?> map
                 ? (java.util.Map<String, Object>) map : null;
     }
-
     private static String text(Object value) {
         return value instanceof String string && !string.isBlank() ? string : null;
     }

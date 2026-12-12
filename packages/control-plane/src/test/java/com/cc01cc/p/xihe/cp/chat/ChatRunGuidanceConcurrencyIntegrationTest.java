@@ -1,7 +1,6 @@
 package com.cc01cc.p.xihe.cp.chat;
 
 import com.cc01cc.p.xihe.cp.integration.WorkspaceFixture;
-
 import com.cc01cc.p.xihe.cp.AbstractIntegrationTest;
 import com.cc01cc.p.xihe.cp.auth.AuthResponse;
 import com.cc01cc.p.xihe.cp.auth.RegisterRequest;
@@ -27,7 +26,6 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
-
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
@@ -38,63 +36,38 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * Consume and terminal settlement are two conditional updates
- * over the same row, so PostgreSQL decides the winner. The tests are
- * direction-ordered, never random stress: each interleaving is produced by a
- * lock holder with a known application_name, observed through
- * {@code pg_stat_activity} before the holder commits.
- */
 class ChatRunGuidanceConcurrencyIntegrationTest extends AbstractIntegrationTest {
-
     @Autowired
     private WorkspaceFixture workspaceFixture;
-
-    /**
-     * The blocked consume must outlive the await window below if the machine is
-     * slow; 15s is still bounded, so a genuine deadlock fails the test instead
-     * of hanging.
-     */
     @DynamicPropertySource
     static void lockBudget(DynamicPropertyRegistry registry) {
         registry.add("cp.lock-timeout-ms", () -> 15_000);
     }
-
     @Autowired
     private ChatRunGuidanceService service;
-
     @Autowired
     private ChatRunGuidanceRepository guidance;
-
     @Autowired
     private ChatRunRepository runs;
-
     @Autowired
     private SessionRepository sessions;
-
     @Autowired
     private UserRepository userRepository;
-
     @Autowired
     private WorkspaceRepository workspaceRepository;
-
     @Autowired
     private JdbcTemplate jdbcTemplate;
-
     @Autowired
     private PlatformTransactionManager transactionManager;
-
     private String userId;
     private String workspaceId;
     private String sessionId;
-
     @BeforeEach
     void setUp() {
         String email = "guidance-concurrency-" + UUID.randomUUID().toString().substring(0, 8) + "@test.com";
@@ -110,20 +83,15 @@ class ChatRunGuidanceConcurrencyIntegrationTest extends AbstractIntegrationTest 
         session.setId(UUID.randomUUID());
         sessionId = sessions.save(session).getId().toString();
     }
-
-    /** Direction 1: consume commits first; settlement must find nothing to expire. */
     @Test
     void consumeFirstWinsAndLaterSettlementLeavesConsumedRowUntouched() {
         Fixture fixture = fixture("running");
-
         ChatRunGuidanceService.ConsumeResult first =
                 service.consume(fixture.runId(), fixture.guidanceId());
-
         assertTrue(first.firstConsumption());
         assertEquals(ChatRunGuidance.STATUS_CONSUMED, first.record().getStatus());
         assertEquals(0, service.settleTerminal(UUID.fromString(fixture.runId())),
                 "settlement must not overwrite a consumed row");
-
         ChatRunGuidance reloaded = guidance.findById(UUID.fromString(fixture.guidanceId())).orElseThrow();
         assertEquals(ChatRunGuidance.STATUS_CONSUMED, reloaded.getStatus());
         assertNull(reloaded.getTerminalExpiredAt());
@@ -132,17 +100,13 @@ class ChatRunGuidanceConcurrencyIntegrationTest extends AbstractIntegrationTest 
         assertEquals(ChatRunGuidance.STATUS_CONSUMED, service.consume(
                 fixture.runId(), fixture.guidanceId()).record().getStatus());
     }
-
-    /** Direction 2: settlement commits first; consume is an explicit 409, never a 500. */
     @Test
     void settlementFirstWinsAndConsumeReturns409BothTimes() {
         Fixture fixture = fixture("running");
-
         assertEquals(1, service.settleTerminal(UUID.fromString(fixture.runId())));
         ChatRunGuidance settled = guidance.findById(UUID.fromString(fixture.guidanceId())).orElseThrow();
         assertEquals(ChatRunGuidance.STATUS_TERMINAL_EXPIRED, settled.getStatus());
         assertNull(settled.getConsumedAt());
-
         for (int attempt = 0; attempt < 2; attempt++) {
             CpApiException conflict = assertThrows(CpApiException.class,
                     () -> service.consume(fixture.runId(), fixture.guidanceId()));
@@ -152,12 +116,6 @@ class ChatRunGuidanceConcurrencyIntegrationTest extends AbstractIntegrationTest 
         assertEquals(0, service.settleTerminal(UUID.fromString(fixture.runId())),
                 "settlement is idempotent once every row is terminal");
     }
-
-    /**
-     * Settlement holds the row lock, consume is provably blocked on it, then
-     * settlement commits terminal_expired. PostgreSQL re-evaluates the blocked
-     * conditional update against the new row version: affected=0 → 409.
-     */
     @Test
     void consumeBlockedBehindSettlementLockConvergesToConflict() throws Exception {
         Fixture fixture = fixture("running");
@@ -167,7 +125,6 @@ class ChatRunGuidanceConcurrencyIntegrationTest extends AbstractIntegrationTest 
         TransactionTemplate transactions = new TransactionTemplate(transactionManager);
         Future<?> holder = null;
         Future<Object> consumption = null;
-
         try {
             holder = executor.submit(() -> transactions.execute(status -> {
                 lockGuidanceRow(fixture.guidanceId(), "p543-settlement-holder");
@@ -180,11 +137,9 @@ class ChatRunGuidanceConcurrencyIntegrationTest extends AbstractIntegrationTest 
             }));
             assertTrue(holderLocked.await(5, TimeUnit.SECONDS),
                     "settlement holder must own the guidance row first");
-
             consumption = executor.submit(() -> consumeTraced(transactions, "p543-consume-waiter", fixture));
             awaitPostgresLockWait("p543-consume-waiter");
             releaseHolder.countDown();
-
             holder.get(15, TimeUnit.SECONDS);
             Object outcome = consumption.get(15, TimeUnit.SECONDS);
             assertTrue(outcome instanceof CpApiException,
@@ -198,15 +153,12 @@ class ChatRunGuidanceConcurrencyIntegrationTest extends AbstractIntegrationTest 
             awaitQuietly(holder);
             awaitQuietly(consumption);
         }
-
         Map<String, Object> row = jdbcTemplate.queryForMap(
                 "SELECT status, consumed_at, terminal_expired_at FROM chat_run_guidance WHERE id = ?",
                 UUID.fromString(fixture.guidanceId()));
         assertEquals(ChatRunGuidance.STATUS_TERMINAL_EXPIRED, row.get("status"));
         assertNull(row.get("consumed_at"), "the losing consume must not write consumed_at");
     }
-
-    /** Two consumes blocked on the same row: exactly one firstConsumption=true. */
     @Test
     void twoBlockedConsumersYieldExactlyOneFirstConsumption() throws Exception {
         Fixture fixture = fixture("running");
@@ -217,7 +169,6 @@ class ChatRunGuidanceConcurrencyIntegrationTest extends AbstractIntegrationTest 
         Future<?> holder = null;
         Future<Object> first = null;
         Future<Object> second = null;
-
         try {
             holder = executor.submit(() -> transactions.execute(status -> {
                 lockGuidanceRow(fixture.guidanceId(), "p543-consume-holder");
@@ -226,13 +177,11 @@ class ChatRunGuidanceConcurrencyIntegrationTest extends AbstractIntegrationTest 
                 return null;
             }));
             assertTrue(holderLocked.await(5, TimeUnit.SECONDS));
-
             first = executor.submit(() -> consumeTraced(transactions, "p543-consume-a", fixture));
             awaitPostgresLockWait("p543-consume-a");
             second = executor.submit(() -> consumeTraced(transactions, "p543-consume-b", fixture));
             awaitPostgresLockWait("p543-consume-b");
             releaseHolder.countDown();
-
             holder.get(15, TimeUnit.SECONDS);
             Object a = first.get(20, TimeUnit.SECONDS);
             Object b = second.get(20, TimeUnit.SECONDS);
@@ -255,16 +204,11 @@ class ChatRunGuidanceConcurrencyIntegrationTest extends AbstractIntegrationTest 
             awaitQuietly(first);
             awaitQuietly(second);
         }
-
         assertEquals(ChatRunGuidance.STATUS_CONSUMED, guidance.findById(
                 UUID.fromString(fixture.guidanceId())).orElseThrow().getStatus());
     }
-
-    // ── fixtures ────────────────────────────────────────────────────────────
-
     private record Fixture(String runId, String guidanceId) {
     }
-
     private Fixture fixture(String runStatus) {
         String runId = UUID.randomUUID().toString();
         runs.save(new ChatRun(runId, sessionId, userId, workspaceId,
@@ -274,12 +218,6 @@ class ChatRunGuidanceConcurrencyIntegrationTest extends AbstractIntegrationTest 
                 service.submit(runId, userId, workspaceId, "idem-" + UUID.randomUUID(), "guidance");
         return new Fixture(runId, submitted.record().getId().toString());
     }
-
-    /**
-     * The service's @Transactional boundary joins this template's transaction and
-     * marks it rollback-only on a conflict, so the template rethrows the domain
-     * error after rolling back — catch it outside the template.
-     */
     private Object consumeTraced(TransactionTemplate transactions, String applicationName, Fixture fixture) {
         try {
             return transactions.execute(status -> {
@@ -290,13 +228,11 @@ class ChatRunGuidanceConcurrencyIntegrationTest extends AbstractIntegrationTest 
             return error;
         }
     }
-
     private void lockGuidanceRow(String guidanceId, String applicationName) {
         jdbcTemplate.execute("SET LOCAL application_name = '" + applicationName + "'");
         jdbcTemplate.query("SELECT id FROM chat_run_guidance WHERE id = ? FOR UPDATE",
                 resultSet -> null, UUID.fromString(guidanceId));
     }
-
     private void awaitPostgresLockWait(String applicationName) {
         Awaitility.await().atMost(Duration.ofSeconds(5)).pollInterval(Duration.ofMillis(25))
                 .untilAsserted(() -> assertEquals(1, jdbcTemplate.queryForObject(
@@ -305,7 +241,6 @@ class ChatRunGuidanceConcurrencyIntegrationTest extends AbstractIntegrationTest 
                                 + "AND wait_event_type = 'Lock'",
                         Integer.class, applicationName)));
     }
-
     private static void awaitLatch(CountDownLatch latch, String description) {
         try {
             if (!latch.await(10, TimeUnit.SECONDS)) {
@@ -316,7 +251,6 @@ class ChatRunGuidanceConcurrencyIntegrationTest extends AbstractIntegrationTest 
             throw new IllegalStateException("Interrupted while waiting for " + description, error);
         }
     }
-
     private static void awaitQuietly(Future<?> future) {
         if (future == null) {
             return;
@@ -326,7 +260,6 @@ class ChatRunGuidanceConcurrencyIntegrationTest extends AbstractIntegrationTest 
         } catch (InterruptedException error) {
             Thread.currentThread().interrupt();
         } catch (ExecutionException | java.util.concurrent.TimeoutException ignored) {
-            // The assertion already ran; cleanup must not mask it.
         }
     }
 }

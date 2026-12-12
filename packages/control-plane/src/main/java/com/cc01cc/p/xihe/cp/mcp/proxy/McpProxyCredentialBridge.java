@@ -9,14 +9,10 @@ import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 
-/** Keeps the tokenized request and the substituted dispatch body at one explicit boundary. */
 final class McpProxyCredentialBridge {
-
     private static final Logger logger = LoggerFactory.getLogger(McpProxyCredentialBridge.class);
-
     private McpProxyCredentialBridge() {
     }
-
     static DispatchPayload prepare(CredentialTokenSubstitutionService service,
             RequestRewriter rewriter, McpProxySupport support, String toolName,
             String policyToolName, String serverId, String body, String rewritten,
@@ -50,7 +46,6 @@ final class McpProxyCredentialBridge {
                     "Credential substitution failed closed");
         }
     }
-
     record DispatchPayload(String body, String rewritten) {
     }
 }

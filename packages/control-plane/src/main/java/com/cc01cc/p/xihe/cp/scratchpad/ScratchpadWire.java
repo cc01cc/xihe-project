@@ -4,7 +4,6 @@ import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.scratchpad.entity.ScratchpadContainer;
 import com.cc01cc.p.xihe.cp.scratchpad.entity.ScratchpadNotebook;
 import org.springframework.http.HttpStatus;
-
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -17,17 +16,9 @@ import java.util.Set;
 import java.util.TreeMap;
 import java.util.UUID;
 
-/**
- * Request guards and view shaping for the multi-notebook scratchpad surface.
- *
- * <p>A container is owner-private; every text unit inside it carries its own title, body,
- * revision, TTL and archive state. The owner is always derived server-side.</p>
- */
 final class ScratchpadWire {
-
     private ScratchpadWire() {
     }
-
     static Map<String, Object> request(Map<String, Object> body, Set<String> allowed) {
         if (body == null || body.isEmpty()) {
             throw invalid("A scratchpad write requires a request body");
@@ -37,20 +28,17 @@ final class ScratchpadWire {
         }
         return new LinkedHashMap<>(body);
     }
-
     static void validateFields(Map<String, Object> input, Set<String> allowed) {
         if (input == null || input.isEmpty() || !allowed.containsAll(input.keySet())) {
             throw invalid("Request contains missing or unsupported fields");
         }
         requiredOperationKey(input);
     }
-
     static void validateOptionalFields(Map<String, Object> input, Set<String> allowed) {
         if (input != null && !allowed.containsAll(input.keySet())) {
             throw invalid("Request contains unsupported fields");
         }
     }
-
     static void requireIdentity(String ownerType, UUID ownerId) {
         if (!(ScratchpadService.OWNER_USER.equals(ownerType)
                 || ScratchpadService.OWNER_AGENT_PRINCIPAL.equals(ownerType))) {
@@ -60,18 +48,15 @@ final class ScratchpadWire {
             throw invalid("A valid owner principal is required");
         }
     }
-
     static void requireContext(UUID workspaceId) {
         if (workspaceId == null) {
             throw new CpApiException(HttpStatus.BAD_REQUEST, "INVALID_WORKSPACE_ID",
                     "A workspace context is required for Agent Scratchpad access");
         }
     }
-
     static long requiredRevision(Map<String, Object> input) {
         return requiredLong(input, "revision", -1);
     }
-
     static String requiredOperationKey(Map<String, Object> input) {
         String value = requiredText(input, "operationKey", true);
         if (value.length() > ScratchpadService.MAX_OP_KEY_LENGTH) {
@@ -80,7 +65,6 @@ final class ScratchpadWire {
         }
         return value;
     }
-
     static String requiredTitle(Map<String, Object> input) {
         String value = requiredText(input, "title", true);
         if (value.length() > ScratchpadService.MAX_TITLE_LENGTH) {
@@ -89,21 +73,18 @@ final class ScratchpadWire {
         }
         return value;
     }
-
     static String optionalTitle(Map<String, Object> input) {
         if (input == null || !input.containsKey("title")) {
             return null;
         }
         return requiredTitle(input);
     }
-
     static String requiredText(Map<String, Object> input, String field, boolean trim) {
         if (input == null || !(input.get(field) instanceof String text) || text.isBlank()) {
             throw invalid(field + " is required");
         }
         return trim ? text.trim() : text;
     }
-
     static String optionalBody(Map<String, Object> input, String fallback) {
         if (input == null || !input.containsKey("body") || input.get("body") == null) {
             return fallback;
@@ -113,7 +94,6 @@ final class ScratchpadWire {
         }
         return value;
     }
-
     static String optionalString(Map<String, Object> input, String field, String fallback) {
         if (input == null || !input.containsKey(field) || input.get(field) == null) {
             return fallback;
@@ -123,7 +103,6 @@ final class ScratchpadWire {
         }
         return value;
     }
-
     static int requiredInt(Map<String, Object> input, String field, int fallback) {
         if (input == null || !input.containsKey(field) || input.get(field) == null) {
             return fallback;
@@ -135,7 +114,6 @@ final class ScratchpadWire {
         }
         return number.intValue();
     }
-
     static int ttlDays(Map<String, Object> input, int fallback) {
         int ttl = requiredInt(input, "ttlDays", fallback);
         if (!ScratchpadService.TTL_OPTIONS.contains(ttl)) {
@@ -143,32 +121,27 @@ final class ScratchpadWire {
         }
         return ttl;
     }
-
     static void validateBodyCapacity(String body) {
         if (NotebookDocument.utf8Bytes(body) > ScratchpadService.MAX_BODY_BYTES) {
             throw quotaExceeded("Notebook capacity would be exceeded; nothing was written");
         }
     }
-
     static UUID requiredNotebookId(Map<String, Object> input) {
         String value = requiredText(input, "notebookId", true);
         return parseUuid(value);
     }
-
     static int cursorLine(Map<String, Object> input, int fallback) {
         if (input != null && input.containsKey("cursorLine")) {
             return requiredInt(input, "cursorLine", 1);
         }
         return requiredInt(input, "fromLine", fallback);
     }
-
     static int cursorParagraph(Map<String, Object> input, int fallback) {
         if (input != null && input.containsKey("cursorParagraph")) {
             return requiredInt(input, "cursorParagraph", 1);
         }
         return requiredInt(input, "fromParagraph", fallback);
     }
-
     static void validateCursor(ScratchpadNotebook notebook, Map<String, Object> input) {
         if (input == null) {
             return;
@@ -187,7 +160,6 @@ final class ScratchpadWire {
             throw invalid("A cursor can carry either a line or paragraph position, not both");
         }
     }
-
     static Map<String, Object> notebookView(
             ScratchpadNotebook notebook, ScratchpadContainer container, Instant now) {
         boolean readable = notebook.isReadable(now);
@@ -215,7 +187,6 @@ final class ScratchpadWire {
         result.put("readable", readable);
         return result;
     }
-
     static Map<String, Object> exportView(
             ScratchpadNotebook notebook, ScratchpadContainer container, Instant now, String source) {
         Map<String, Object> result = notebookView(notebook, container, now);
@@ -223,7 +194,6 @@ final class ScratchpadWire {
         result.put("source", source);
         return result;
     }
-
     static Map<String, Object> listView(
             ScratchpadContainer container, List<ScratchpadNotebook> notebooks, Instant now) {
         Map<String, Object> result = new LinkedHashMap<>();
@@ -238,7 +208,6 @@ final class ScratchpadWire {
                 .toList());
         return result;
     }
-
     static Map<String, Object> disclosureView(
             Map<String, Object> view, boolean masked, String maskedReason) {
         Map<String, Object> result = new LinkedHashMap<>(view);
@@ -257,7 +226,6 @@ final class ScratchpadWire {
         }
         return result;
     }
-
     static Map<String, Object> readLines(ScratchpadNotebook notebook,
                                          ScratchpadContainer container,
                                          Map<String, Object> input,
@@ -283,7 +251,6 @@ final class ScratchpadWire {
         result.put("source", "notebook.read");
         return result;
     }
-
     static Map<String, Object> readParagraphs(ScratchpadNotebook notebook,
                                               ScratchpadContainer container,
                                               Map<String, Object> input, Instant now) {
@@ -312,7 +279,6 @@ final class ScratchpadWire {
         result.put("source", "notebook.read");
         return result;
     }
-
     static Map<String, Object> readSearch(ScratchpadNotebook notebook,
                                           ScratchpadContainer container,
                                           Map<String, Object> input, Instant now) {
@@ -342,7 +308,6 @@ final class ScratchpadWire {
         result.put("source", "notebook.search");
         return result;
     }
-
     static String writeHash(String operation, Map<String, Object> input) {
         Map<String, Object> material = new LinkedHashMap<>();
         if (input != null) {
@@ -363,38 +328,31 @@ final class ScratchpadWire {
             throw new IllegalStateException("SHA-256 is unavailable", error);
         }
     }
-
     static String importedBlock(String filename, String content) {
         String name = filename == null || filename.isBlank()
                 ? "Imported file" : filename.replace("\r", " ").replace("\n", " ");
         return "## Imported: " + name + "\n\n" + content;
     }
-
     static CpApiException notFound() {
         return new CpApiException(HttpStatus.NOT_FOUND, "SCRATCHPAD_NOTEBOOK_NOT_FOUND",
                 "Scratchpad notebook not found");
     }
-
     static CpApiException expired() {
         return new CpApiException(HttpStatus.GONE, "SCRATCHPAD_NOTEBOOK_EXPIRED",
                 "The expired notebook is awaiting recovery");
     }
-
     static CpApiException conflict(long actual, long expected) {
         return new CpApiException(HttpStatus.CONFLICT, "SCRATCHPAD_CONFLICT",
                 "Notebook revision is " + actual + ", caller read " + expected
                         + "; re-read before writing");
     }
-
     static CpApiException quotaExceeded(String message) {
         return new CpApiException(HttpStatus.TOO_MANY_REQUESTS, "SCRATCHPAD_QUOTA_EXCEEDED",
                 message);
     }
-
     static CpApiException invalid(String message) {
         return new CpApiException(HttpStatus.BAD_REQUEST, "INVALID_REQUEST", message);
     }
-
     static UUID parseUuid(String value) {
         try {
             return UUID.fromString(value);
@@ -403,7 +361,6 @@ final class ScratchpadWire {
                     "A valid UUID is required", error);
         }
     }
-
     private static long requiredLong(Map<String, Object> input, String field, long fallback) {
         if (input == null || !input.containsKey(field)) {
             if (fallback >= 0) {

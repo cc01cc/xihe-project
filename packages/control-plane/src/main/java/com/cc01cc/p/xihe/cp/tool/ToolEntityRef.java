@@ -6,23 +6,12 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.regex.Pattern;
 
-/**
- * One navigable entity reference carried beside a tool result.
- *
- * <p>The wire contract is deliberately small: {@code kind}, {@code id}, and the
- * optional {@code workspaceId}/{@code label}. URLs, paths, credentials and
- * arbitrary tool payloads are never copied into this shape. Unknown kinds are
- * omitted by {@link ToolResultEntityRefs}, so the original tool text remains the
- * fallback rendering.</p>
- */
 public record ToolEntityRef(String kind, String id, String workspaceId, String label) {
-
     public static final String TASK = "task";
     public static final String DECISION = "decision";
     public static final String CALENDAR = "calendar";
     public static final String SESSION = "session";
     public static final String RUN = "run";
-
     private static final Set<String> KINDS = Set.of(TASK, DECISION, CALENDAR, SESSION, RUN);
     private static final Pattern SAFE_ID = Pattern.compile("[A-Za-z0-9][A-Za-z0-9._-]{0,127}");
     private static final Pattern URI_LABEL = Pattern.compile(
@@ -32,7 +21,6 @@ public record ToolEntityRef(String kind, String id, String workspaceId, String l
                     + "(?:api[_-]?key|access[_-]?token|secret[_-]?key|client[_-]?secret|"
                     + "password)\\s*[=:]\\s*\\S+)");
     private static final int MAX_LABEL_CHARS = 200;
-
     public ToolEntityRef {
         if (!KINDS.contains(kind)) {
             throw new IllegalArgumentException("unsupported entity kind");
@@ -47,7 +35,6 @@ public record ToolEntityRef(String kind, String id, String workspaceId, String l
             throw new IllegalArgumentException("entity label is not safe for navigation");
         }
     }
-
     public static Optional<ToolEntityRef> of(
             String rawKind, Object rawId, Object rawWorkspaceId, Object rawLabel) {
         String kind = lower(rawKind);
@@ -62,7 +49,6 @@ public record ToolEntityRef(String kind, String id, String workspaceId, String l
         String label = safeLabel(rawLabel);
         return Optional.of(new ToolEntityRef(kind, id, workspaceId, label));
     }
-
     public Map<String, Object> toWire() {
         Map<String, Object> wire = new LinkedHashMap<>();
         wire.put("kind", kind);
@@ -75,7 +61,6 @@ public record ToolEntityRef(String kind, String id, String workspaceId, String l
         }
         return wire;
     }
-
     static String safeId(Object value) {
         if (value == null) {
             return null;
@@ -83,7 +68,6 @@ public record ToolEntityRef(String kind, String id, String workspaceId, String l
         String text = value.toString().trim();
         return SAFE_ID.matcher(text).matches() ? text : null;
     }
-
     static String safeLabel(Object value) {
         if (value == null) {
             return null;
@@ -94,7 +78,6 @@ public record ToolEntityRef(String kind, String id, String workspaceId, String l
         }
         return isSafeLabel(text) ? text : null;
     }
-
     private static boolean isSafeLabel(String text) {
         if (text == null || text.isBlank() || text.length() > MAX_LABEL_CHARS) {
             return false;
@@ -107,7 +90,6 @@ public record ToolEntityRef(String kind, String id, String workspaceId, String l
         }
         return !URI_LABEL.matcher(text).find() && !SECRET_LABEL.matcher(text).find();
     }
-
     private static String lower(String value) {
         return value == null ? "" : value.trim().toLowerCase(java.util.Locale.ROOT);
     }

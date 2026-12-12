@@ -17,7 +17,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
-
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -26,22 +25,11 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.regex.Matcher;
 
-/**
- * Substitutes run-scoped credential variables at the CP MCP {@code tools/call}
- * boundary.
- *
- * <p>Only a token that is present in the current run's non-redeemed lease map
- * and whose credential still has an exact {@code credential_use} decision is
- * replaced. Unknown, expired, cross-run or unauthorized tokens are left
- * unchanged; this is not an error path for the model.</p>
- */
 @Component
 public class CredentialTokenSubstitutionService {
-
     private static final Set<String> CONTROL_FIELDS = Set.of(
             "path", "file_path", "filepath", "url", "uri", "rootid", "root_id",
             "cwd", "method", "tool", "toolname", "expectedhash");
-
     private final CredentialLeaseService leases;
     private final PolicyEngine policy;
     private final RunLeaseStatusPort runs;
@@ -50,7 +38,6 @@ public class CredentialTokenSubstitutionService {
     private final EgressDlpPolicy dlp;
     private final EgressDlpPolicy.BindingResolver bindings;
     private final boolean dlpBindingLookupEnabled;
-
     @Autowired
     public CredentialTokenSubstitutionService(CredentialLeaseService leases,
             PolicyEngine policy,
@@ -69,15 +56,12 @@ public class CredentialTokenSubstitutionService {
         this.bindings = bindings == null ? EgressDlpPolicy.BindingResolver.EMPTY : bindings;
         this.dlpBindingLookupEnabled = dlpBindingLookupEnabled;
     }
-
     CredentialTokenSubstitutionService(CredentialLeaseService leases, PolicyEngine policy,
             RunLeaseStatusPort runs, AuditLogger audit, ObjectMapper objectMapper,
             EgressDlpPolicy dlp) {
         this(leases, policy, runs, audit, objectMapper, dlp,
                 EgressDlpPolicy.BindingResolver.EMPTY, true);
     }
-
-    /** Identity and correlation facts for one tool call. */
     public record Context(
             String userId,
             String runId,
@@ -86,15 +70,12 @@ public class CredentialTokenSubstitutionService {
             String workspaceId,
             String toolCallId) {
     }
-
-    /** The rewritten body plus non-secret audit counters. */
     public record Result(
             String body,
             boolean changed,
             int replacements,
             Map<String, Integer> fields) {
     }
-
     public Result substitute(String toolName, String body, Context context) {
         if (body == null || toolName == null || context == null
                 || blank(context.runId()) || blank(context.principalId())
@@ -102,7 +83,6 @@ public class CredentialTokenSubstitutionService {
                 || !CredentialTokenFormat.containsToken(body)) {
             return unchanged(body);
         }
-
         JsonNode root;
         try {
             root = objectMapper.readTree(body);
@@ -117,7 +97,6 @@ public class CredentialTokenSubstitutionService {
         if (!isActiveRun(context)) {
             return unchanged(body);
         }
-
         PolicyContext policyContext;
         try {
             policyContext = policy.loadContext(
@@ -128,14 +107,12 @@ public class CredentialTokenSubstitutionService {
         if (policyContext == null) {
             return unchanged(body);
         }
-
         JsonNode arguments = root.path("params").path("arguments");
         if (!arguments.isObject()) {
             return unchanged(body);
         }
         Work work = new Work(context, policyContext, toolName, (ObjectNode) arguments);
         substituteArguments(toolName, (ObjectNode) arguments, work);
-
         audit(work, toolName);
         if (work.dlpViolation != null && work.dlpViolation.blocked()) {
             throw new CpApiException(HttpStatus.FORBIDDEN,
@@ -148,7 +125,6 @@ public class CredentialTokenSubstitutionService {
         return new Result(root.toString(), true, work.replacements,
                 Map.copyOf(work.totalFields));
     }
-
     private void substituteArguments(String toolName, ObjectNode arguments, Work work) {
         switch (toolName) {
             case "write_file" -> substituteField(arguments, "content", "content", work);
@@ -161,13 +137,11 @@ public class CredentialTokenSubstitutionService {
             default -> walk(arguments, null, null, work);
         }
     }
-
     private void substituteField(ObjectNode arguments, String field, String auditField, Work work) {
         if (arguments.has(field)) {
             arguments.set(field, walk(arguments.get(field), field, auditField, work));
         }
     }
-
     private void substitutePatchHunks(ObjectNode arguments, Work work) {
         JsonNode patches = arguments.get("patches");
         if (patches == null || !patches.isArray()) {
@@ -189,7 +163,6 @@ public class CredentialTokenSubstitutionService {
             }
         }
     }
-
     private JsonNode walk(JsonNode node, String fieldName, String auditField, Work work) {
         if (node == null || node.isNull()) {
             return node;
@@ -221,7 +194,6 @@ public class CredentialTokenSubstitutionService {
         }
         return node;
     }
-
     private JsonNode walkHeaderValues(JsonNode node, String auditField, Work work) {
         if (node == null || node.isNull()) {
             return node;
@@ -247,7 +219,6 @@ public class CredentialTokenSubstitutionService {
         }
         return node;
     }
-
     private JsonNode replaceText(JsonNode node, String field, Work work) {
         String text = node.asText();
         Matcher matcher = CredentialTokenFormat.matcher(text);
@@ -281,7 +252,6 @@ public class CredentialTokenSubstitutionService {
         result.append(text, offset, text.length());
         return StringNode.valueOf(result.toString());
     }
-
     private boolean isActiveRun(Context context) {
         if (runs == null) {
             return true;
@@ -298,7 +268,6 @@ public class CredentialTokenSubstitutionService {
             return false;
         }
     }
-
     private void audit(Work work, String toolName) {
         String toolCallId = work.context.toolCallId();
         for (Map.Entry<String, Map<String, Integer>> entry : work.byCredentialField.entrySet()) {
@@ -327,23 +296,18 @@ public class CredentialTokenSubstitutionService {
                     work.dlpAudit);
         }
     }
-
     private static String value(String value) {
         return value == null || value.isBlank() ? "-" : value;
     }
-
     private static boolean blank(String value) {
         return value == null || value.isBlank();
     }
-
     private static boolean equals(String left, String right) {
         return left != null && left.equals(right);
     }
-
     private static boolean isControlField(String field) {
         return field != null && CONTROL_FIELDS.contains(field.toLowerCase(java.util.Locale.ROOT));
     }
-
     private static String dlpTargetHost(ObjectNode arguments) {
         if (arguments == null) {
             return "";
@@ -359,11 +323,9 @@ public class CredentialTokenSubstitutionService {
         }
         return "";
     }
-
     private static boolean isHeaderMap(String field) {
         return field != null && ("headers".equalsIgnoreCase(field) || "header".equalsIgnoreCase(field));
     }
-
     private static boolean containsToken(JsonNode node) {
         if (node == null || node.isNull()) {
             return false;
@@ -390,11 +352,9 @@ public class CredentialTokenSubstitutionService {
         }
         return false;
     }
-
     private static Result unchanged(String body) {
         return new Result(body, false, 0, Map.of());
     }
-
     private final class Work {
         private final Context context;
         private final PolicyContext policyContext;
@@ -408,7 +368,6 @@ public class CredentialTokenSubstitutionService {
         private EgressDlpPolicy.Decision dlpViolation;
         private String dlpAudit;
         private int replacements;
-
         private Work(Context context, PolicyContext policyContext,
                 String toolName, ObjectNode arguments) {
             this.context = context;
@@ -416,11 +375,9 @@ public class CredentialTokenSubstitutionService {
             this.toolName = toolName;
             this.arguments = arguments;
         }
-
         private Resolution resolution(String token) {
             return resolutions.computeIfAbsent(token, this::resolve);
         }
-
         private Resolution resolve(String token) {
             var resolved = leases.resolveVariableToken(token, context.principalId(),
                     context.sessionId(), context.runId(), context.workspaceId());
@@ -444,7 +401,6 @@ public class CredentialTokenSubstitutionService {
             }
             return new Resolution(value, value.credentialId(), null);
         }
-
         private void observeDlp(String credentialId, String field) {
             if (dlpAudit != null || credentialId == null) {
                 return;
@@ -472,7 +428,6 @@ public class CredentialTokenSubstitutionService {
             dlpAudit = auditDetail;
         }
     }
-
     private record Resolution(
             CredentialLeaseService.ResolvedVariable resolved,
             String credentialId,

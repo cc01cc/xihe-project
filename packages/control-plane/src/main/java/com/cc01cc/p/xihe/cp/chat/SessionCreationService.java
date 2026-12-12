@@ -12,62 +12,32 @@ import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 
-/**
- * The single decision point for "which workspace owns a new session". Both entry surfaces —
- * {@code POST /api/v1/sessions} and
- * {@code POST /api/v1/workspaces/{workspaceId}/sessions} — funnel through
- * {@link SessionWorkspaceResolver} here, so the ownership rule exists exactly once.
- *
- * <p>The narrower rule is scoped to <b>session creation only</b>: other tenant consumers (policy,
- * workspace files, chat attachments) keep their existing fallback untouched.
- */
 @Service
 public class SessionCreationService {
-
     private static final Logger logger = LoggerFactory.getLogger(SessionCreationService.class);
-
-    /** Everything the session row needs, resolved by the calling controller. */
     public record Params(String title, String modelProvider, String modelName,
                          String providerConnectionId, String agentPrincipalId,
                          ContextTemplateService.TemplateSelection templateSelection,
                          String workingRootId) {}
-
     private final SessionService sessionService;
     private final WorkspaceService workspaceService;
-
     public SessionCreationService(SessionService sessionService, WorkspaceService workspaceService) {
         this.sessionService = sessionService;
         this.workspaceService = workspaceService;
     }
-
-    /**
-     * @param pathWorkspaceId   raw {@code {workspaceId}} path variable (path form), else null
-     * @param headerWorkspaceId raw {@code X-Workspace-Id} header value, else null
-     */
     public Session create(String userId, String pathWorkspaceId, String headerWorkspaceId, Params params) {
         return create(userId, pathWorkspaceId, headerWorkspaceId, null, params);
     }
-
-    /**
-     * The body may carry an explicit {@code workspaceId}; when path,
-     * header <b>and</b> body all agree that no workspace is named, this creates a workspace-less
-     * session instead of falling back to the interceptor's "first active workspace".
-     *
-     * @param bodyWorkspaceId raw body {@code workspaceId} (absent and null are equivalent), else null
-     */
     public Session create(String userId, String pathWorkspaceId, String headerWorkspaceId,
                           String bodyWorkspaceId, Params params) {
         if (userId == null || userId.isBlank()) {
             throw new CpApiException(HttpStatus.UNAUTHORIZED, "AUTHORIZATION_REQUIRED",
                     "Authentication required");
         }
-        // Malformed explicit ids are a client error (400 INVALID_WORKSPACE_ID), never a 500.
         String pathWorkspace = TenantContext.normalizeWorkspaceId(pathWorkspaceId);
         String headerWorkspace = TenantContext.normalizeWorkspaceId(headerWorkspaceId);
         String bodyWorkspace = TenantContext.normalizeWorkspaceId(bodyWorkspaceId);
-
         if (pathWorkspace == null && headerWorkspace == null && bodyWorkspace == null) {
-            // Genuinely no workspace — do not resolve the interceptor fallback.
             Session session = sessionService.createAgentSession(userId, null,
                     params == null ? null : params.title(),
                     params == null ? null : params.modelProvider(),
@@ -80,7 +50,6 @@ public class SessionCreationService {
                     session.getId());
             return session;
         }
-
         if ((bodyWorkspace != null && pathWorkspace != null
                 && !bodyWorkspace.equalsIgnoreCase(pathWorkspace))
                 || (bodyWorkspace != null && headerWorkspace != null
@@ -95,7 +64,6 @@ public class SessionCreationService {
         SessionWorkspaceResolver.Resolution resolution = SessionWorkspaceResolver.resolve(
                 explicitWorkspace, headerWorkspace, memberWorkspaceCount,
                 TenantContext.getWorkspaceId(), TenantContext.getWorkspaceSource());
-
         switch (resolution.outcome()) {
             case CONFLICT -> throw new CpApiException(HttpStatus.BAD_REQUEST, "WORKSPACE_CONTEXT_CONFLICT",
                     "X-Workspace-Id conflicts with the workspace in the path; send only one of them");
@@ -103,14 +71,10 @@ public class SessionCreationService {
                     "This account belongs to multiple workspaces; create the session under an explicit workspace"
                             + " (POST /api/v1/workspaces/{workspaceId}/sessions or X-Workspace-Id)");
             default -> {
-                // USE
             }
         }
-
         String workspaceId = resolution.workspaceId();
         if (explicitWorkspace != null) {
-            // The header surface was already membership-checked by the interceptor; the path/body
-            // surfaces are new, so they are checked here with the same gate + write role.
             workspaceService.requireContextWorkspace(explicitWorkspace, userId);
             String pathRole = workspaceService.resolveWorkspaceRole(explicitWorkspace, userId);
             if (!WorkspaceWriteGuard.allows(pathRole, WorkspaceWriteGuard.Requirement.WRITE)) {
@@ -119,11 +83,7 @@ public class SessionCreationService {
             }
             workspaceId = explicitWorkspace;
         }
-
-        // A session on the frozen docker backend is refused before any row is
-        // written, with the same 503 BACKEND_DISABLED the other workspace operations return.
         sessionService.requireBackendUsableWorkspace(workspaceId);
-
         String workingRootId = params == null ? null : params.workingRootId();
         Session session;
         if (workingRootId == null) {
@@ -144,4 +104,3 @@ public class SessionCreationService {
                 session.getId(), workspaceId, resolution.source());
         return session;
     }}
-

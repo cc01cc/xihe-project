@@ -7,26 +7,15 @@ import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Service;
-
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 
-/**
- * Privacy-safe aggregate for one human subject inside one Workspace.
- *
- * <p>The session list is delegated to {@link PrincipalSessionReadService#readHuman}: that service
- * owns the roster gate and the per-session content guard, so an unreadable title never enters this
- * response. Approval, task and delegated-decision projections are counts only; their bodies and
- * tool arguments never leave their durable stores through this face.</p>
- */
 @Service
 public class HumanSubjectSummaryService {
-
     private final PrincipalSessionReadService sessions;
     private final NamedParameterJdbcTemplate jdbc;
     private final AuditLogger audit;
-
     public HumanSubjectSummaryService(PrincipalSessionReadService sessions,
                                       NamedParameterJdbcTemplate jdbc,
                                       AuditLogger audit) {
@@ -34,7 +23,6 @@ public class HumanSubjectSummaryService {
         this.jdbc = jdbc;
         this.audit = audit;
     }
-
     public record SessionSummary(PrincipalSessionReadService.HumanCounts counts,
                                  java.util.List<PrincipalSessionReadService.Row> sessions,
                                  boolean truncated, int limit) {
@@ -42,21 +30,16 @@ public class HumanSubjectSummaryService {
             sessions = java.util.List.copyOf(sessions);
         }
     }
-
     public record ApprovalCounts(long all, long pending, long approved, long rejected,
                                  long expired) {
     }
-
     public record TaskCounts(long all, long pending, long inProgress, long completed) {
     }
-
     public record DecisionCounts(long all, long allow, long deny, long defer) {
     }
-
     public record Summary(UUID workspaceId, UUID subjectUserId, SessionSummary sessions,
                           ApprovalCounts approvals, TaskCounts tasks, DecisionCounts decisions) {
     }
-
     public Summary read(UUID actorId, UUID workspaceId, UUID subjectUserId) {
         if (actorId == null) {
             throw new CpApiException(HttpStatus.UNAUTHORIZED, "AUTHORIZATION_REQUIRED",
@@ -66,7 +49,6 @@ public class HumanSubjectSummaryService {
             throw new CpApiException(HttpStatus.BAD_REQUEST, "INVALID_REQUEST",
                     "workspaceId and memberId must be UUIDs");
         }
-
         PrincipalSessionReadService.HumanResponse participation = sessions.readHuman(
                 actorId.toString(), workspaceId, subjectUserId,
                 PrincipalSessionReadService.MAX_LIMIT);
@@ -77,7 +59,6 @@ public class HumanSubjectSummaryService {
                 new SessionSummary(participation.counts(), participation.sessions(),
                         participation.truncated(), participation.limit()),
                 approvals, tasks, decisions);
-
         long readable = participation.sessions().stream()
                 .filter(PrincipalSessionReadService.Row::readable)
                 .count();
@@ -91,7 +72,6 @@ public class HumanSubjectSummaryService {
                         + ";decisions=" + decisions.all());
         return summary;
     }
-
     private ApprovalCounts approvals(UUID workspaceId, UUID subjectUserId) {
         Map<String, Long> byState = groupedCounts("""
                 SELECT state AS bucket, count(*) AS total
@@ -104,7 +84,6 @@ public class HumanSubjectSummaryService {
         return new ApprovalCounts(sum(byState), pending, value(byState, "approved"),
                 value(byState, "rejected"), value(byState, "expired"));
     }
-
     private TaskCounts tasks(UUID workspaceId, UUID subjectUserId) {
         Map<String, Long> byStatus = groupedCounts("""
                 SELECT status AS bucket, count(*) AS total
@@ -118,11 +97,6 @@ public class HumanSubjectSummaryService {
         return new TaskCounts(sum(byStatus), value(byStatus, "pending"),
                 value(byStatus, "in_progress"), value(byStatus, "completed"));
     }
-
-    /**
-     * The decision record has no workspace column. The workspace is derived from the approval or question
-     * row named by {@code subject_id}; an unreadable/unscoped subject is not counted here.
-     */
     private DecisionCounts decisions(UUID workspaceId, UUID subjectUserId) {
         MapSqlParameterSource parameters = params(workspaceId, subjectUserId)
                 .addValue("workspaceText", workspaceId.toString());
@@ -147,7 +121,6 @@ public class HumanSubjectSummaryService {
         return new DecisionCounts(sum(byOutcome), value(byOutcome, "allow"),
                 value(byOutcome, "deny"), value(byOutcome, "defer"));
     }
-
     private Map<String, Long> groupedCounts(String sql, MapSqlParameterSource parameters) {
         Map<String, Long> counts = new HashMap<>();
         for (Map<String, Object> row : jdbc.queryForList(sql, parameters)) {
@@ -159,17 +132,14 @@ public class HumanSubjectSummaryService {
         }
         return counts;
     }
-
     private static MapSqlParameterSource params(UUID workspaceId, UUID subjectUserId) {
         return new MapSqlParameterSource()
                 .addValue("workspaceId", workspaceId)
                 .addValue("subjectUserId", subjectUserId);
     }
-
     private static long value(Map<String, Long> counts, String key) {
         return counts.getOrDefault(key, 0L);
     }
-
     private static long sum(Map<String, Long> counts) {
         return counts.values().stream().mapToLong(Long::longValue).sum();
     }

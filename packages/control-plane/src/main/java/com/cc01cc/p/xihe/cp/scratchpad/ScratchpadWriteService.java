@@ -12,7 +12,6 @@ import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.ByteBuffer;
@@ -27,26 +26,17 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
-/**
- * Write side for independent notebooks inside one owner-private container.
- *
- * <p>Every mutation is revision-bound and idempotent per container. Archive, TTL expiry and
- * restore are soft-delete transitions; no method removes content.</p>
- */
 @Service
 public class ScratchpadWriteService {
-
     private static final Set<String> TEXT_MIME_TYPES = Set.of(
             "text/plain", "text/markdown", "text/x-markdown", "application/json",
             "application/yaml", "text/yaml");
-
     private final ScratchpadContainerRepository containerRepository;
     private final ScratchpadNotebookRepository repository;
     private final JdbcTemplate jdbcTemplate;
     private final AuditLogger auditLogger;
     private final ChatAttachmentService attachments;
     private final FileStorageService fileStorage;
-
     public ScratchpadWriteService(
             ScratchpadContainerRepository containerRepository,
             ScratchpadNotebookRepository repository,
@@ -61,7 +51,6 @@ public class ScratchpadWriteService {
         this.attachments = attachments;
         this.fileStorage = fileStorage;
     }
-
     @Transactional
     public Map<String, Object> create(String ownerType, UUID ownerId, Map<String, Object> input) {
         ScratchpadWire.validateFields(input, ScratchpadService.CREATE_KEYS);
@@ -99,7 +88,6 @@ public class ScratchpadWriteService {
                 ScratchpadService.RESOURCE_TYPE, saved.getId().toString(), "revision=0");
         return ScratchpadWire.notebookView(saved, container, now);
     }
-
     @Transactional
     public Map<String, Object> save(String ownerType, UUID ownerId, UUID notebookId,
                                     Map<String, Object> input) {
@@ -121,7 +109,6 @@ public class ScratchpadWriteService {
                     }
                 });
     }
-
     @Transactional
     public Map<String, Object> append(String ownerType, UUID ownerId, UUID notebookId,
                                       Map<String, Object> input) {
@@ -139,7 +126,6 @@ public class ScratchpadWriteService {
                     notebook.setBodyMarkdown(next);
                 });
     }
-
     @Transactional
     public Map<String, Object> replaceRange(String ownerType, UUID ownerId, UUID notebookId,
                                             Map<String, Object> input) {
@@ -153,7 +139,6 @@ public class ScratchpadWriteService {
                     notebook.setBodyMarkdown(next);
                 });
     }
-
     @Transactional
     public Map<String, Object> clear(String ownerType, UUID ownerId, UUID notebookId,
                                      Map<String, Object> input) {
@@ -162,7 +147,6 @@ public class ScratchpadWriteService {
         return writeNotebook(ownerType, ownerId, notebookId, input, "clear", hash,
                 notebook -> notebook.setBodyMarkdown(""));
     }
-
     @Transactional
     public Map<String, Object> archive(String ownerType, UUID ownerId, UUID notebookId,
                                        Map<String, Object> input) {
@@ -171,7 +155,6 @@ public class ScratchpadWriteService {
         return writeNotebook(ownerType, ownerId, notebookId, input, "archive", hash,
                 notebook -> notebook.setArchivedAt(Instant.now()));
     }
-
     @Transactional
     public Map<String, Object> restore(String ownerType, UUID ownerId, UUID notebookId,
                                        Map<String, Object> input) {
@@ -180,7 +163,6 @@ public class ScratchpadWriteService {
         return writeNotebook(ownerType, ownerId, notebookId, input, "restore", hash,
                 notebook -> notebook.setArchivedAt(null));
     }
-
     @Transactional
     public Map<String, Object> importFile(String ownerType, UUID ownerId, UUID notebookId,
                                           UUID contextWorkspaceId, Map<String, Object> input) {
@@ -218,7 +200,6 @@ public class ScratchpadWriteService {
                     notebook.setBodyMarkdown(next);
                 });
     }
-
     private Map<String, Object> writeNotebook(
             String ownerType,
             UUID ownerId,
@@ -252,7 +233,6 @@ public class ScratchpadWriteService {
         if (!"restore".equals(operation) && notebook.getExpiresAt().isBefore(now)) {
             throw ScratchpadWire.expired();
         }
-
         mutation.apply(notebook);
         NotebookDocument.Stats stats = NotebookDocument.stats(notebook.getBodyMarkdown());
         if (stats.utf8Bytes() > ScratchpadService.MAX_BODY_BYTES) {
@@ -274,7 +254,6 @@ public class ScratchpadWriteService {
         ScratchpadNotebook saved = repository.saveAndFlush(notebook);
         return ScratchpadWire.notebookView(saved, container, now);
     }
-
     private ScratchpadNotebook replayInContainer(
             ScratchpadContainer container, String operationKey, String payloadHash,
             UUID expectedNotebookId) {
@@ -294,7 +273,6 @@ public class ScratchpadWriteService {
         }
         return existing;
     }
-
     private ScratchpadContainer lockAndFindOrCreateContainer(
             String ownerType, UUID ownerId, Instant now) {
         lockOwner(ownerType, ownerId);
@@ -310,21 +288,17 @@ public class ScratchpadWriteService {
                     return containerRepository.saveAndFlush(created);
                 });
     }
-
     private ScratchpadContainer lockAndFindContainer(String ownerType, UUID ownerId) {
         lockOwner(ownerType, ownerId);
         return containerRepository.findByOwnerForUpdate(ownerType, ownerId)
                 .orElseThrow(ScratchpadWire::notFound);
     }
-
     private static void touch(ScratchpadContainer container, Instant now) {
         container.setUpdatedAt(now);
     }
-
     private interface NotebookMutation {
         void apply(ScratchpadNotebook notebook);
     }
-
     private String readTextFile(FileStorageService.FileContent file) {
         try (InputStream input = fileStorage.open(file)) {
             byte[] bytes = input.readNBytes(ScratchpadService.MAX_BODY_BYTES + 1);
@@ -346,7 +320,6 @@ public class ScratchpadWriteService {
                     "The referenced text file could not be read", error);
         }
     }
-
     private static String replaceRangeBody(
             ScratchpadNotebook notebook, Map<String, Object> input, String block) {
         try {
@@ -361,13 +334,11 @@ public class ScratchpadWriteService {
                             + " of the notebook; re-read before writing");
         }
     }
-
     private void lockOwner(String ownerType, UUID ownerId) {
         jdbcTemplate.queryForList(
                 "SELECT pg_advisory_xact_lock(hashtextextended(?, 0))",
                 ownerType + ":" + ownerId);
     }
-
     private void bindPrincipal(String ownerType, UUID ownerId) {
         jdbcTemplate.queryForList(
                 "SELECT set_config('app.principal_type', ?, true),"

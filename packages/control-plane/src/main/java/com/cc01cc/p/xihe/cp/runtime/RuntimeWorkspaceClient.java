@@ -10,22 +10,17 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientResponseException;
-
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
-/** Thin client for the Runtime's targeted workspace status and cleanup routes. */
 @Component
 public class RuntimeWorkspaceClient {
-
     private static final Logger logger = LoggerFactory.getLogger(RuntimeWorkspaceClient.class);
-
     private final RestClient restClient;
     private final String runtimeUrl;
     private final String serviceToken;
-
     public RuntimeWorkspaceClient(RestClient restClient,
                                   @Value("${cp.mcp.runtime-url:http://localhost:12633}") String runtimeUrl,
                                   @Value("${cp.runtime-inbound-token:}") String serviceToken) {
@@ -33,8 +28,6 @@ public class RuntimeWorkspaceClient {
         this.runtimeUrl = runtimeUrl;
         this.serviceToken = serviceToken;
     }
-
-    /** Reads the Runtime-owned materialization status for one workspace. */
     public Optional<Map<String, Object>> fetchStatus(String workspaceId) {
         try {
             HttpHeaders headers = new HttpHeaders();
@@ -56,20 +49,12 @@ public class RuntimeWorkspaceClient {
             return Optional.empty();
         }
     }
-
     public boolean deleteSandbox(String workspaceId) {
         Map<String, String> body = new LinkedHashMap<>();
         body.put("workspaceId", workspaceId);
         return invokeBool("deleteSandbox", "/internal/v1/runtime/workspaces/delete", body);
     }
-
-    /**
-     * Richer status outcome for the environment adapter — 404/null
-     * is an explicit {@code unbound}, transport/unknown failure is
-     * {@code unreachable}, everything else carries the Runtime body.
-     */
     public record RuntimeStatusResult(Map<String, Object> body, boolean unbound, boolean unreachable) {}
-
     public RuntimeStatusResult fetchStatusDetailed(String workspaceId) {
         try {
             HttpHeaders headers = new HttpHeaders();
@@ -93,14 +78,8 @@ public class RuntimeWorkspaceClient {
             return new RuntimeStatusResult(null, false, true);
         }
     }
-
-    /**
-     * Async materialize trigger. Runtime Problem {@code code/detail}
-     * are preserved verbatim so callers can pass 409 conflicts through.
-     */
     public record MaterializeResult(Integer httpStatus, Map<String, Object> body,
                                     String problemCode, String problemDetail, boolean unreachable) {}
-
     public MaterializeResult materialize(String workspaceId) {
         try {
             HttpHeaders headers = new HttpHeaders();
@@ -136,16 +115,8 @@ public class RuntimeWorkspaceClient {
             return new MaterializeResult(null, null, null, null, true);
         }
     }
-
-    /**
-     * Release the Workspace's execution resources over the Runtime
-     * internal channel. Returns backend-neutral facts
-     * ({@code released}/{@code cleaned}/{@code cleanupFailed}); Runtime Problem
-     * {@code code/detail} are preserved so 409 conflicts pass through unchanged.
-     */
     public record ReleaseResult(Integer httpStatus, Map<String, Object> body,
                                 String problemCode, String problemDetail, boolean unreachable) {}
-
     public ReleaseResult release(String workspaceId, String releaseOperationId) {
         try {
             HttpHeaders headers = new HttpHeaders();
@@ -183,12 +154,6 @@ public class RuntimeWorkspaceClient {
             return new ReleaseResult(null, null, null, null, true);
         }
     }
-
-    /**
-     * CP 把 direct_attach 工作区的 hostPath + roots
-     * 推给 Runtime 登记（幂等覆盖；不 materialize 沙盒）。失败只 WARN 并返回 false，
-     * 由调用方按 best-effort 处理（绝不因运行期路由元数据失败而回滚业务事务）。
-     */
     public boolean registerWorkspace(String workspaceId, String workspacePath,
                                      String executionMode, List<Map<String, String>> roots) {
         Map<String, Object> body = new LinkedHashMap<>();
@@ -218,7 +183,6 @@ public class RuntimeWorkspaceClient {
             return false;
         }
     }
-
     private boolean invokeBool(String op, String path, Map<String, String> body) {
         try {
             HttpHeaders headers = new HttpHeaders();
@@ -238,7 +202,6 @@ public class RuntimeWorkspaceClient {
             return false;
         }
     }
-
     private static <T> ResponseEntityWrap<T> invoke(
             org.springframework.http.ResponseEntity<T> responseEntity,
             String op) {
@@ -247,13 +210,11 @@ public class RuntimeWorkspaceClient {
         }
         return new ResponseEntityWrap<>(responseEntity.getBody(), responseEntity.getStatusCode());
     }
-
     private static Map<String, Object> problemBody(RestClientResponseException error) {
         if (error instanceof HttpClientErrorException clientError) {
             try {
                 return clientError.getResponseBodyAs(Map.class);
             } catch (RuntimeException ignored) {
-                // Fall through to raw-body decoding below.
             }
         }
         try {
@@ -269,7 +230,6 @@ public class RuntimeWorkspaceClient {
             }
         }
     }
-
     private record ResponseEntityWrap<T>(T body, org.springframework.http.HttpStatusCode status) {
         boolean isNotFound() {
             return status != null && status.value() == 404;

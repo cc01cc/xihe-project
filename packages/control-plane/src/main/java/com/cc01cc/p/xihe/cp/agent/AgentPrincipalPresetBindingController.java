@@ -17,47 +17,23 @@ import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
-
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
-/**
- * Agent-principal <b>preset binding</b> API.
- *
- * <pre>
- * GET    /api/v1/agent-principals/{principalId}/presets
- * POST   /api/v1/agent-principals/{principalId}/presets
- * [DELETE] /api/v1/agent-principals/{principalId}/presets/{bindingId}
- * </pre>
- *
- * <p>Deliberately a separate controller: the user binding surface ({@code BindingController})
- * keeps its user-only contract and its full-replacement semantics, so an agent binding can never
- * be written through a user path. The two-tier gate lives in
- * {@link AgentPrincipalBindingAuthority} because the skill surface uses exactly the same rule.</p>
- *
- * <p>{@code atoms} in the response are <b>localized short labels</b> (never machine names): the
- * locale comes from {@code ?locale=} when given, else the {@code Accept-Language} header, else
- * {@code zh-CN} ({@link PermissionAtomLabels#normalize}). {@code atomCount} is the real distinct
- * atom count, so the UI can show "first three + 共 N 个" without exposing the whole atom set.</p>
- */
 @RestController
 @RequestMapping("/api/v1/agent-principals/{principalId}/presets")
 public class AgentPrincipalPresetBindingController {
-
     private static final Set<String> BIND_KEYS = Set.of("presetId");
-
     private final AgentPrincipalPresetBindingService bindingService;
     private final AgentPrincipalBindingAuthority authority;
-
     public AgentPrincipalPresetBindingController(AgentPrincipalPresetBindingService bindingService,
                                                AgentPrincipalBindingAuthority authority) {
         this.bindingService = bindingService;
         this.authority = authority;
     }
-
     @PreAuthorize("isAuthenticated()")
     @GetMapping
     public ResponseEntity<?> list(@PathVariable String principalId,
@@ -76,7 +52,6 @@ public class AgentPrincipalPresetBindingController {
             return ProblemDetailsHandler.problemResponse(e.getStatus(), e.getCode(), e.getMessage());
         }
     }
-
     @PreAuthorize("isAuthenticated()")
     @PostMapping
     public ResponseEntity<?> bind(@PathVariable String principalId,
@@ -102,7 +77,6 @@ public class AgentPrincipalPresetBindingController {
             return ProblemDetailsHandler.problemResponse(e.getStatus(), e.getCode(), e.getMessage());
         }
     }
-
     @PreAuthorize("isAuthenticated()")
     @DeleteMapping("/{bindingId}")
     public ResponseEntity<?> unbind(@PathVariable String principalId,
@@ -120,17 +94,9 @@ public class AgentPrincipalPresetBindingController {
             return ProblemDetailsHandler.problemResponse(e.getStatus(), e.getCode(), e.getMessage());
         }
     }
-
-    /**
-     * The scope is server-derived —
-     * a {@code workspaceId} authorization context means workspace scope, no context means the
-     * instance scope (which needs {@code MANAGE_AGENT_PRINCIPALS}). Nothing here trusts a
-     * client-supplied scope, so this method deliberately has no scope branch to audit.
-     */
     private static String resolveLocale(String locale, String acceptLanguage) {
         return PermissionAtomLabels.normalize(locale != null ? locale : acceptLanguage);
     }
-
     private static Map<String, Object> toView(
             AgentPrincipalPresetBindingService.AgentRoleBindingView view) {
         Map<String, Object> result = new LinkedHashMap<>();
@@ -143,9 +109,6 @@ public class AgentPrincipalPresetBindingController {
         result.put("scopeType", view.scopeType());
         result.put("scopeId", view.scopeId());
         result.put("scopeName", view.scopeName());
-        // The public `isSystem` flag means "seed binding" (default
-        // grant, immutable), NOT "the role is a system role". A user-created binding of a system
-        // role is deletable and therefore reports false (the UI enables the unbind button).
         result.put("isSystem", view.isSeed());
         result.put("atomCount", view.atomCount());
         result.put("atoms", view.atoms());

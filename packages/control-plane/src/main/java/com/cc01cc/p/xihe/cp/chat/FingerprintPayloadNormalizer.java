@@ -4,36 +4,12 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
-
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-/**
- * The fingerprint may only hash <b>context state</b>, never values that merely prove "this dispatch
- * happened later". Two rules keep that true:
- *
- * <ol>
- *   <li><b>Volatile fields</b> — {@code skills_snapshot.capturedAt} (and any future timestamp) changes
- *       on every run, so without stripping it the {@code skills} layer reads as "changed" forever.
- *       A fingerprint that always changes is not a fingerprint.</li>
- *   <li><b>Layer aggregation</b> — the {@code memory} layer must hash only the memory + tree components
- *       ({@code agent_memory}, {@code workspace_tree}, {@code agents_md_tree}). Hashing <i>all</i>
- *       {@code componentSources} lets a skills change pollute the memory layer, and "only layer X
- *       changed" could never hold; skill sources belong to the dedicated {@code skills} layer.</li>
- * </ol>
- *
- * <p>Only the payload that enters the fingerprint is normalized — the stored snapshots
- * ({@code context_template_snapshot}, {@code skills_snapshot}) keep their original bytes; diagnostics
- * ({@code status/version/truncated/diagnostics/snapshotSource}) are preserved.</p>
- */
 final class FingerprintPayloadNormalizer {
-
-    /**
-     * Keys that are stripped wherever they appear in a hashed payload. The shared property is
-     * "changes without the context changing".
-     */
     static final List<String> VOLATILE_KEYS = List.of(
             "capturedAt",
             "createdAt",
@@ -48,16 +24,10 @@ final class FingerprintPayloadNormalizer {
             "runId",
             "requestId",
             "credentialLease");
-
-    /** Component types whose source documents stay in the {@code memory} layer. */
     static final List<String> MEMORY_LAYER_COMPONENT_TYPES = List.of(
             "agent_memory", "workspace_tree", "agents_md_tree");
-
     private static final ObjectMapper MAPPER = new ObjectMapper();
-
     private FingerprintPayloadNormalizer() {}
-
-    /** Recursively strips {@link #VOLATILE_KEYS}; everything else keeps its value and order. */
     static Object normalize(Object payload) {
         if (payload == null) {
             return null;
@@ -85,7 +55,6 @@ final class FingerprintPayloadNormalizer {
         }
         return payload;
     }
-
     private static JsonNode normalizeNode(JsonNode node) {
         if (node == null || node.isNull()) {
             return node;
@@ -106,12 +75,6 @@ final class FingerprintPayloadNormalizer {
         }
         return node;
     }
-
-    /**
-     * The {@code memory} layer payload: only the component sources whose declared type belongs to
-     * {@link #MEMORY_LAYER_COMPONENT_TYPES}, in the template's component order (stable across runs).
-     * Skill sources are intentionally excluded — the {@code skills} layer already hashes them.
-     */
     static Map<String, Object> memorySources(Map<String, Object> componentSources,
                                              JsonNode templateSnapshot) {
         if (componentSources == null || componentSources.isEmpty()) {
@@ -121,7 +84,6 @@ final class FingerprintPayloadNormalizer {
                 : templateSnapshot.path("template").path("components");
         Map<String, Object> selected = new LinkedHashMap<>();
         if (components == null || !components.isArray()) {
-            // No manifest to classify by: fall back to the whole map (never silently drop a layer).
             componentSources.forEach((key, value) -> selected.put(key, normalize(value)));
             return selected;
         }

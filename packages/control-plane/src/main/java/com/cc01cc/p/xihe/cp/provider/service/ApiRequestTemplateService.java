@@ -2,7 +2,6 @@ package com.cc01cc.p.xihe.cp.provider.service;
 
 import com.cc01cc.p.xihe.cp.auth.service.InstanceIdentityService;
 import com.cc01cc.p.xihe.cp.workspace.service.WorkspaceService;
-
 import com.cc01cc.p.xihe.cp.policy.RequesterAuthority;
 import com.cc01cc.p.xihe.cp.policy.ToolFaceRegistry;
 import com.cc01cc.p.xihe.cp.config.CpApiException;
@@ -29,7 +28,6 @@ import jakarta.persistence.LockModeType;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -42,7 +40,6 @@ import java.util.Set;
 import java.util.TreeSet;
 import java.util.UUID;
 
-/** API body revisions and binding maps using the existing scope config store. */
 @Service
 public class ApiRequestTemplateService {
     public static final String DOMAIN = "model-config";
@@ -58,7 +55,6 @@ public class ApiRequestTemplateService {
     private final DbLockTimeout timeout;
     private final RequesterAuthority requesterAuthority;
     private final InstanceIdentityService instanceIdentity;
-
     public ApiRequestTemplateService(ConfigJpaRepository configs, ConfigAuditRepository audits, ProviderConnectionRepository connections,
                                      EntityManager em, ObjectMapper json, ApiInputTypeService types,
                                      ApiRequestValidator validator, org.springframework.beans.factory.ObjectProvider<WorkspaceService> workspaces, DbLockTimeout timeout,
@@ -76,40 +72,21 @@ public class ApiRequestTemplateService {
         this.requesterAuthority = requesterAuthority;
         this.instanceIdentity = instanceIdentity;
     }
-
     public static CpApiException invalid(String message) {
         return new CpApiException(HttpStatus.BAD_REQUEST, "INVALID_REQUEST", message);
     }
-
     public static CpApiException conflict(String code, String message) {
         return new CpApiException(HttpStatus.CONFLICT, code, message);
     }
-
-    /**
-     * The instance-layer read surface is the {@code READ_INSTANCE_CONTENT} atom,
-     * evaluated at instance scope.
-     */
     private boolean canReadInstanceContent() {
         return holdsInstanceAtom(ToolFaceRegistry.ACTION_READ_INSTANCE_CONTENT);
     }
-
-    /**
-     * The instance-layer write surface is the {@code WRITE_INSTANCE_CONTENT} atom,
-     * evaluated at instance scope.
-     */
     private boolean canWriteInstanceContent() {
         return holdsInstanceAtom(ToolFaceRegistry.ACTION_WRITE_INSTANCE_CONTENT);
     }
-
-    /**
-     * The cross-user / cross-workspace support bypass keeps the privileged-operator meaning: either
-     * instance-content atom qualifies, so the built-in ADMIN/SUPER_ADMIN roles keep today's reach
-     * while a custom role can be granted it explicitly.
-     */
     private boolean canManageAnyTemplateLayer() {
         return canReadInstanceContent() || canWriteInstanceContent();
     }
-
     private boolean holdsInstanceAtom(String actionClass) {
         String actor = TenantContext.getUserId();
         if (actor == null) {
@@ -121,7 +98,6 @@ public class ApiRequestTemplateService {
             return false;
         }
     }
-
     private void access(String layer, UUID user, UUID workspace, boolean write) {
         String actor = TenantContext.getUserId();
         if (actor == null) {
@@ -145,7 +121,6 @@ public class ApiRequestTemplateService {
                 }
                 workspaces.getObject().requireAccessibleWorkspace(workspace.toString(), actor);
                 if (write) {
-                    // Workspace-layer writes require EDITOR or OWNER.
                     String role = TenantContext.getWorkspaceRole();
                     if (!canManageAnyTemplateLayer() && !(workspace.toString().equals(TenantContext.getWorkspaceId())
                             && WorkspaceRole.canWrite(role))) {
@@ -153,9 +128,6 @@ public class ApiRequestTemplateService {
                     }
                 }
             }
-            // workspace-default is the deployment-level custom-template layer. Reads are available to
-            // any authenticated caller; writes reuse the existing MANAGE_WORKSPACE_DEFAULT_CONFIG atom
-            // (the controller route also carries it).
             case "workspace-default" -> {
                 if (write && !holdsInstanceAtom(
                         ToolFaceRegistry.ACTION_MANAGE_WORKSPACE_DEFAULT_CONFIG)) {
@@ -166,13 +138,10 @@ public class ApiRequestTemplateService {
             default -> throw invalid("Unknown config layer");
         }
     }
-
     public Map<String, String> readLayer(String layer, UUID user, UUID workspace) {
         access(layer, user, workspace, false);
         Map<String, String> result = raw(layer, user, workspace);
         ArrayNode templates = array(result.getOrDefault("templates", "[]"));
-        // Built-ins are code-owned projections and stay instance-only. workspace-default returns only
-        // its own stored custom templates (never a second copy of the same built-in set).
         if (layer.equals("instance")) {
             if (!canReadInstanceContent()) {
                 result.clear();
@@ -185,14 +154,6 @@ public class ApiRequestTemplateService {
                 templates = visible;
             }
             for (JsonNode builtin : builtins()) {
-                // A built-in id carries more than one immutable revision, so the "already present?"
-                // test must be per (id, version). Dedupe by id alone would hide the newer seed from
-                // the editor as soon as any client round-trips an older revision.
-
-                // Built-ins are code-owned projections. A stored copy with the same (id, version) is
-                // replaced by the code revision, so a seed rename or description change reaches an
-                // existing database without a migration and without a stale display name in front of
-                // the user.
                 int kept = -1;
                 for (int i = 0; i < templates.size(); i++) {
                     JsonNode item = templates.get(i);
@@ -212,7 +173,6 @@ public class ApiRequestTemplateService {
         result.put("templates", write(templates));
         return result;
     }
-
     private List<ConfigEntity> rows(String layer, UUID user, UUID workspace) {
         return switch (layer) {
             case "instance" -> configs.findByLayerAndDomain(layer, DOMAIN);
@@ -222,7 +182,6 @@ public class ApiRequestTemplateService {
             default -> throw invalid("Unknown config layer");
         };
     }
-
     private Map<String, String> raw(String layer, UUID user, UUID workspace) {
         Map<String, String> result = new LinkedHashMap<>();
         for (ConfigEntity row : rows(layer, user, workspace)) {
@@ -230,18 +189,10 @@ public class ApiRequestTemplateService {
         }
         return result;
     }
-
     @Transactional
     public void putLayer(String layer, Map<String, String> entries, String actor, UUID user, UUID workspace) {
         putLayer(layer, entries, actor, user, workspace, null);
     }
-
-    /**
-     * The same write, tagged with the door whose atom gate authorized it. This domain writes the same
-     * {@code config_audit} table as the main path with the same digest shape ({@link #auditHash}), so
-     * it must carry the same source tag — otherwise "covered" would be true only for the domains that
-     * happen to route through {@code ConfigService}.
-     */
     @Transactional
     public void putLayer(String layer, Map<String, String> entries, String actor, UUID user, UUID workspace,
             String atomSource) {
@@ -267,13 +218,10 @@ public class ApiRequestTemplateService {
         ArrayNode persistedTemplates = validateTemplates(old, next);
         validateMaps(layer, user, workspace, proposed, next);
         for (Map.Entry<String, String> entry : entries.entrySet()) {
-            // The templates key is rewritten filtered (built-ins are code-owned and must not be
-            // persisted); every other key is stored exactly as the caller sent it.
             String stored = "templates".equals(entry.getKey()) ? write(persistedTemplates) : entry.getValue();
             save(layer, user, workspace, entry.getKey(), stored, actor, atomSource);
         }
     }
-
     private Set<String> connectionIds(Map<String, String> entries) {
         Set<String> ids = new TreeSet<>();
         for (String key : List.of("connectionDefaultTemplates", "providerModelBindings")) {
@@ -284,23 +232,15 @@ public class ApiRequestTemplateService {
         }
         return ids;
     }
-
     @Transactional
     public ProviderConnection lockConnection(String id) {
         timeout.apply();
-        // Both binding faces reach the row through this lock (PATCH pre-checks with it, the creation
-        // path calls it inside the funnel), so the shape guard lives here ONCE instead of a second
-        // copy per face. A raw UUID.fromString failure would otherwise surface either as the generic
-        // "Request validation failed" or as the leaked Java text "Invalid UUID string: …" — neither
-        // tells the caller which field is wrong.
         UUID connectionId = requireConnectionId(id);
         ProviderConnection connection = connections.findByIdForUpdate(connectionId)
                 .orElseThrow(() -> new CpApiException(HttpStatus.NOT_FOUND, "PROVIDER_CONNECTION_NOT_FOUND", "Connection not found"));
         em.refresh(connection);
         return connection;
     }
-
-    /** A readable, field-named refusal for a missing or malformed connection id. */
     private static UUID requireConnectionId(String id) {
         if (id == null || id.isBlank()) {
             throw invalid("providerConnectionId must be a UUID");
@@ -311,9 +251,7 @@ public class ApiRequestTemplateService {
             throw invalid("providerConnectionId must be a UUID");
         }
     }
-
     private void lockScope(String layer, UUID user, UUID workspace) {
-        // A transaction advisory lock also serializes the first insert of an absent config row.
         String owner = layer + ":" + (layer.equals("user") ? user : layer.equals("workspace") ? workspace : "instance") + ":" + DOMAIN;
         if (em.getEntityManagerFactory().getProperties().getOrDefault("hibernate.dialect", "").toString().contains("PostgreSQL")
                 || em.getEntityManagerFactory().unwrap(org.hibernate.engine.spi.SessionFactoryImplementor.class).getJdbcServices().getDialect()
@@ -327,12 +265,9 @@ public class ApiRequestTemplateService {
             em.refresh(row);
         }
     }
-
     private void save(String layer, UUID user, UUID workspace, String key, String value, String actor) {
         save(layer, user, workspace, key, value, actor, null);
     }
-
-    /** The same write, tagged with the door whose atom gate authorized it (null = no gate). */
     private void save(String layer, UUID user, UUID workspace, String key, String value, String actor,
             String atomSource) {
         ConfigEntity row = rows(layer, user, workspace).stream().filter(r -> r.getConfigKey().equals(key))
@@ -360,24 +295,6 @@ public class ApiRequestTemplateService {
         audit.setAtomSource(atomSource);
         audits.save(audit);
     }
-
-    /**
-     * Validates the whole-table template payload a writer sent and returns the rows that may be
-     * persisted, i.e. the payload with built-in rows removed.
-     *
-     * <p>Built-ins are code-owned. {@link #readLayer} merges them into the read face, so any client
-     * that round-trips "read → edit → whole-table PUT" (the UI included) sends them back. Storing what
-     * the client echoed would either duplicate the seed or, worse, trip the "published revisions
-     * cannot be deleted" branch every time the seed moved. The write half therefore persists
-     * user-authored rows only; built-ins are re-projected on every read. An identical built-in row in
-     * the payload is tolerated (that is the round-trip case) rather than rejected — see the
-     * {@code sameBuiltinRevision} gate below.</p>
-     *
-     * <p>The {@code seen} set still records built-in (id, version) pairs so the deletion branch can
-     * tell "the client stopped echoing a seed row" from "the client deleted a published revision". A
-     * stored shadow of a built-in revision also counts as seen: the seed is the only copy, so dropping
-     * the shadow is cleanup, not a deletion.</p>
-     */
     private ArrayNode validateTemplates(ArrayNode current, ArrayNode next) {
         Map<String, JsonNode> previous = new HashMap<>();
         Map<String, JsonNode> storedBuiltins = new HashMap<>();
@@ -395,14 +312,6 @@ public class ApiRequestTemplateService {
             uuid(value.path("id").asText());
             boolean builtinRow = false;
             for (JsonNode builtin : builtins()) {
-                // Built-in revisions stay byte-frozen for writers: the built-in row is read-only;
-                // renaming it is a seed change, not a user edit.
-
-                // One built-in id carries more than one revision, so membership is (id, version):
-                // an id-only comparison flags the *other* revision as a tampered copy and makes every
-                // instance-layer round-trip 409 even when the client changed no byte. Equality reuses
-                // sameBuiltinRevision, which also folds the code-owned display fields
-                // (name/description) and canonicalises bodySource.
                 if (builtin.path("id").asText().equals(value.path("id").asText())
                         && builtin.path("version").asInt() == value.path("version").asInt()
                         && !sameBuiltinRevision(builtin, value)) {
@@ -417,12 +326,6 @@ public class ApiRequestTemplateService {
             int version = value.path("version").asInt();
             String key = value.path("id").asText() + "@" + version;
             if (builtinRow) {
-                // An unchanged built-in echo is code-owned data, not the caller's content. Skip the
-                // whole validation stage — the seed was validated when it was authored, and an
-                // embedding seed is library-only precisely because it must not pass the chat
-                // validator (see contextBody). Validating a non-chat built-in echo here would reject
-                // every round-trip of the embedding seed with 400 instead of 409. Nothing is
-                // persisted: readLayer re-projects it.
                 seen.add(key);
                 continue;
             }
@@ -451,9 +354,6 @@ public class ApiRequestTemplateService {
             }
             persisted.add(value);
         }
-        // A built-in the client did not echo was not deleted: the seed is re-projected on read. Its
-        // stored shadow is dropped by the filter above, so recording the identity here keeps the
-        // deletion branch from misreading the cleanup as a delete.
         seen.addAll(storedBuiltins.keySet());
         for (Map.Entry<String, JsonNode> old : previous.entrySet()) {
             if (old.getValue().path("status").asText().equals("published") && !seen.contains(old.getKey())) {
@@ -462,13 +362,6 @@ public class ApiRequestTemplateService {
         }
         return persisted;
     }
-
-    /**
-     * Chat keeps the existing shape validator. The publish validator is chat-only, so a non-chat
-     * template would otherwise never be publishable even though the template library intentionally
-     * supports every API Type. Until the validator grows operation-specific shapes, a non-chat body
-     * must still be one strict JSON object.
-     */
     boolean publishedBodyValid(String type, int typeVersion, String bodySource) {
         if ("chat".equals(types.operation(type, typeVersion))) {
             return validator.validate(type, typeVersion, bodySource).valid();
@@ -480,16 +373,10 @@ public class ApiRequestTemplateService {
             return false;
         }
     }
-
     private void validateMaps(String layer, UUID user, UUID workspace, Map<String, String> entries, ArrayNode proposed) {
         UUID visibleWorkspace = workspace != null ? workspace : TenantContext.getWorkspaceId() == null ? null : uuid(TenantContext.getWorkspaceId());
         ObjectNode defaults = object(entries.getOrDefault("connectionDefaultTemplates", "{}"));
         ObjectNode overrides = object(entries.getOrDefault("providerModelBindings", "{}"));
-        // The storage layer of a model override is the "to" layer of the binding — the consumer's own
-        // user row, or the Connection owner's layer. Defaults already derive their layer from the
-        // Connection owner (below), so overrides follow the same rule instead of being rejected
-        // outside the user layer. An INSTANCE connection is consumable by every bound consumer;
-        // resolve() therefore falls back to the owner layer after the consuming user's own row.
         String layerOwnerId = layer.equals("user") ? String.valueOf(user)
                 : layer.equals("workspace") ? String.valueOf(workspace)
                 : instanceIdentity.ownerId();
@@ -498,9 +385,6 @@ public class ApiRequestTemplateService {
                 ProviderConnection connection = connections.findById(UUID.fromString(id)).orElseThrow();
                 if (!connection.getOwnerType().equalsIgnoreCase(layer)
                         || !connection.getOwnerId().equals(layerOwnerId)) {
-                    // Cross-owner writes stay rejected: from this layer's point of view the
-                    // Connection is not in scope, so it reads as "not found". INSTANCE rows are
-                    // visible to consumers, not writable from a foreign layer.
                     throw new CpApiException(HttpStatus.NOT_FOUND, "PROVIDER_CONNECTION_NOT_FOUND",
                             "Connection not found in this layer's scope");
                 }
@@ -528,10 +412,7 @@ public class ApiRequestTemplateService {
             });
         });
     }
-
     public void requireVisible(ProviderConnection connection, String user, String workspace) {
-        // An INSTANCE connection is consumable by any bound consumer; listing and writes are gated
-        // separately by the instance:admin capability.
         if (ProviderConnection.OWNER_INSTANCE.equals(connection.getOwnerType())
                 && instanceIdentity.isInstanceOwnerId(connection.getOwnerId())) {
             return;
@@ -541,7 +422,6 @@ public class ApiRequestTemplateService {
             throw new CpApiException(HttpStatus.FORBIDDEN, "FORBIDDEN", "Connection is not accessible");
         }
     }
-
     private ObjectNode resolveRef(JsonNode ref, UUID user, UUID workspace, String proposedLayer, ArrayNode proposed) {
         if (!ref.isObject() || !ref.path("layer").isTextual() || !ref.path("templateId").isTextual()
                 || !ref.path("version").isIntegralNumber() || ref.path("version").asInt() < 1) {
@@ -564,7 +444,6 @@ public class ApiRequestTemplateService {
                 .map(t -> (ObjectNode) t.deepCopy()).findFirst()
                 .orElseThrow(() -> conflict("API_TYPE_TEMPLATE_MISMATCH", "Published template is unavailable"));
     }
-
     private void compatible(ProviderConnection connection, JsonNode template) {
         if (!connection.getApiTypeId().equals(template.path("apiTypeId").asText())
                 || connection.getApiTypeVersion() != template.path("apiTypeVersion").asInt()
@@ -572,7 +451,6 @@ public class ApiRequestTemplateService {
             throw conflict("API_TYPE_TEMPLATE_MISMATCH", "Template and Connection API Type must match");
         }
     }
-
     public ObjectNode resolve(ProviderConnection connection, String model, UUID user, UUID workspace, JsonNode explicit) {
         JsonNode ref = explicit;
         String source = "explicit";
@@ -582,10 +460,6 @@ public class ApiRequestTemplateService {
             source = "provider-model";
         }
         if (ref == null) {
-            // Overrides may also live in the Connection owner's layer (an INSTANCE connection's model
-            // bindings belong to the instance). The consuming user's own row above still wins, so an
-            // existing user-layer binding keeps its exact meaning; a USER-owned connection resolves
-            // through that row already and skips this step.
             String overrideLayer = ownerLayer(connection);
             if (!"user".equals(overrideLayer)) {
                 UUID overrideOwner = ownerUuid(connection);
@@ -622,12 +496,6 @@ public class ApiRequestTemplateService {
         snapshot.put("connectionScope", connection.getOwnerType());
         return snapshot;
     }
-
-    /**
-     * The request template is the single source of its component manifest. A revision may carry
-     * {@code components} directly; admission freezes exactly what the template says. There is no
-     * second context-template default to merge at run time.
-     */
     void validateContextComponents(ObjectNode template) {
         JsonNode existing = template.path("components");
         if (existing.isMissingNode() || existing.isNull()) {
@@ -640,8 +508,6 @@ public class ApiRequestTemplateService {
         }
         indexByType(existing);
     }
-
-    /** Rejects a manifest that declares the same component type twice (illegal input, not a conflict). */
     private void indexByType(JsonNode manifest) {
         Map<String, JsonNode> byType = new LinkedHashMap<>();
         for (JsonNode component : manifest) {
@@ -653,23 +519,6 @@ public class ApiRequestTemplateService {
             }
         }
     }
-
-    /**
-     * The model/connection bundle is <b>optional</b>; what a Session must always carry is the
-     * context-template triple.
-     *
-     * <ul>
-     *   <li><b>Mandatory</b>: the context-template triple (the run's template + skills snapshot must
-     *       be pinned). Missing ⇒ 409 {@code API_TYPE_REBIND_REQUIRED} with {@code reason=partial_binding}.</li>
-     *   <li><b>Bound</b>: all four model/connection columns present ⇒ today's revision check stays
-     *       fail-closed ({@code reason=connection_revision_changed}).</li>
-     *   <li><b>Partially set</b> ⇒ 409 {@code API_TYPE_REBIND_REQUIRED} ({@code reason=partial_binding});
-     *       a half-written bundle can never silently mean "unbound".</li>
-     *   <li><b>Unbound</b>: the four columns are all empty ⇒ the model identity is resolved at run
-     *       time by {@link com.cc01cc.p.xihe.cp.chat.ChatModelResolutionService}; admission only pins
-     *       the stored context-template ref ({@code source=pinned}).</li>
-     * </ul>
-     */
     public ObjectNode admissionSnapshot(Session session) {
         if (session.getContextTemplateLayer() == null || session.getContextTemplateId() == null
                 || session.getContextTemplateVersion() == null) {
@@ -687,43 +536,28 @@ public class ApiRequestTemplateService {
                     session.getWorkspaceId() == null ? null : UUID.fromString(session.getWorkspaceId()),
                     sessionTemplateRef(session));
         }
-        // A half-written model bundle is treated as unbound for admission. The missing connection is
-        // surfaced by the target Run's own connection admission, not as a 409 here.
         return pinnedSnapshot(session);
     }
-
-    /** The explicit model/connection bundle is complete only when all four columns are set. */
     public static boolean isModelBindingComplete(Session session) {
         return hasText(session.getModelProvider()) && hasText(session.getModelName())
                 && hasText(session.getProviderConnectionId()) && session.getConnectionRevision() != null;
     }
-
-    /** Any-but-not-all four columns is a half-written bundle, never "unbound". */
     public static boolean isModelBindingPartial(Session session) {
         boolean any = hasText(session.getModelProvider()) || hasText(session.getModelName())
                 || hasText(session.getProviderConnectionId()) || session.getConnectionRevision() != null;
         return any && !isModelBindingComplete(session);
     }
-
     private static boolean hasText(String value) {
         return value != null && !value.isBlank();
     }
-
     private static CpApiException rebindRequired(String message, String reason) {
         return conflict("API_TYPE_REBIND_REQUIRED", message).withExtra(Map.of("reason", reason));
     }
-
     private ObjectNode sessionTemplateRef(Session session) {
         return json.createObjectNode().put("layer", session.getContextTemplateLayer())
                 .put("templateId", session.getContextTemplateId().toString())
                 .put("version", session.getContextTemplateVersion());
     }
-
-    /**
-     * The unbound-Session snapshot: the request-template ref is already pinned on the Session, so
-     * resolve it directly (no connection is needed to read the stored pin). The revision carries
-     * its own component manifest; nothing else is merged here.
-     */
     private ObjectNode pinnedSnapshot(Session session) {
         UUID user = UUID.fromString(session.getUserId());
         UUID workspace = UUID.fromString(session.getWorkspaceId());
@@ -736,7 +570,6 @@ public class ApiRequestTemplateService {
         snapshot.set("template", template);
         return snapshot;
     }
-
     public JsonNode pinnedTemplate(Session session) {
         if (session.getContextTemplateLayer() == null || session.getContextTemplateId() == null
                 || session.getContextTemplateVersion() == null) {
@@ -746,18 +579,11 @@ public class ApiRequestTemplateService {
                         .put("templateId", session.getContextTemplateId().toString()).put("version", session.getContextTemplateVersion()),
                 uuid(session.getUserId()), uuid(session.getWorkspaceId()), "", json.createArrayNode());
     }
-
-    /**
-     * Session admission gate. The template <b>library</b> covers every operation, but
-     * "can exist / can be copied" must never be read as "can be used by a Session": an embedding
-     * connection or template is still refused here with {@code API_TYPE_OPERATION_MISMATCH}.
-     */
     public void requireChat(ProviderConnection connection) {
         if (!"chat".equals(types.operation(connection.getApiTypeId(), connection.getApiTypeVersion()))) {
             throw new CpApiException(HttpStatus.BAD_REQUEST, "API_TYPE_OPERATION_MISMATCH", "Chat requires operation=chat");
         }
     }
-
     public List<ProviderConnection> effectiveConnections(String user, String workspace, String provider) {
         Map<String, ProviderConnection> slots = new LinkedHashMap<>();
         List<ProviderConnection> visible = new ArrayList<>(connections.findByOwnerTypeAndOwnerId("USER", user));
@@ -772,8 +598,6 @@ public class ApiRequestTemplateService {
             }
             slots.put(connection.getProviderId() + ":" + connection.getConnectionKey(), connection);
         }
-        // The shared INSTANCE connection is only a last-resort fallback - it is considered when no
-        // USER/WORKSPACE chat candidate exists for this provider.
         if (slots.isEmpty()) {
             for (ProviderConnection connection : connections.findByOwnerTypeAndOwnerId(
                     ProviderConnection.OWNER_INSTANCE, instanceIdentity.ownerId())) {
@@ -787,7 +611,6 @@ public class ApiRequestTemplateService {
         }
         return List.copyOf(slots.values());
     }
-
     public void requireModel(ProviderConnection connection, String model) {
         if (model == null || model.isBlank()) {
             throw invalid("modelName is required");
@@ -802,26 +625,16 @@ public class ApiRequestTemplateService {
             }
         }
     }
-
-    /**
-     * The default pin for a connection that never chose a template: the CURRENT built-in revision,
-     * revision 2, which carries the {@code ${xh.skill_catalog}} / {@code ${xh.agent_memory}} blocks.
-     * Revision 1 stays published and resolvable for Sessions and connections that already pinned it —
-     * a published revision is never rewritten in place, so an existing pin does not silently gain the
-     * new slots; only newly created Sessions get them.
-     */
     public ObjectNode builtinRef(String type, int version) {
         types.require(type, version);
         return json.createObjectNode().put("layer", "instance").put("templateId", builtinId(type, version).toString()).put("version", 2);
     }
-
     @Transactional
     public int changeConnectionDefault(ProviderConnection connection, JsonNode ref) {
         String layer = ownerLayer(connection);
         UUID owner = ownerUuid(connection);
         UUID user = layer.equals("user") ? owner : null;
         UUID workspace = layer.equals("workspace") ? owner : null;
-        // Connection row is already locked by the mutation owner.
         List<ConfigEntity> overrides = bindingRows(connection);
         Set<String> scopes = new TreeSet<>();
         scopes.add(layer + ":" + (owner == null ? "instance" : owner));
@@ -877,7 +690,6 @@ public class ApiRequestTemplateService {
         }
         return removed;
     }
-
     public Map<String, Object> impact(ProviderConnection connection, String type, int version) {
         types.require(type, version);
         List<JsonNode> candidates = new ArrayList<>();
@@ -917,8 +729,6 @@ public class ApiRequestTemplateService {
         List<Map<String, Object>> incompatibleOverrides = new ArrayList<>();
         incompatibleOverrides.add(Map.of("scope", "user", "count", count));
         if (ownerLayerCount > 0) {
-            // The owner layer binds its own connections; report it instead of folding it into the user
-            // bucket (the field is free text, so no contract change).
             incompatibleOverrides.add(Map.of("scope", layer, "count", ownerLayerCount));
         }
         return Map.of("connectionRevision", connection.getRevision(),
@@ -928,23 +738,10 @@ public class ApiRequestTemplateService {
                 "sessionRebindCount", connection.getApiTypeId().equals(type) && connection.getApiTypeVersion() == version ? 0L
                         : sessionReferenceCount(connection.getId().toString()));
     }
-
     public long sessionReferenceCount(String connectionId) {
         return em.createQuery("select count(s) from Session s where s.providerConnectionId = :id", Long.class)
                 .setParameter("id", connectionId).getSingleResult();
     }
-
-    // Connection delete reference impact and cascade cleanup.
-
-    /**
-     * The single definition of "config rows whose {@code providerModelBindings} hold a non-empty entry
-     * for this connection", shared by the delete preview, the delete cascade and the two type-change
-     * impact readers so predicate, lock set, removal set and audit counts cannot drift apart.
-     *
-     * <p>The write guard follows the connection owner layer, so the owner layer row is a real binding
-     * scope and must be scanned here too — otherwise a delete silently leaves a dangling connection id
-     * behind and a type change under-reports its impact.</p>
-     */
     private List<ConfigEntity> bindingRows(ProviderConnection connection) {
         String connectionId = connection.getId().toString();
         String ownerLayer = ownerLayer(connection);
@@ -958,8 +755,6 @@ public class ApiRequestTemplateService {
                 .thenComparing(row -> String.valueOf(row.getUserId())));
         return rows;
     }
-
-    /** Rows in ONE layer whose {@code providerModelBindings} hold a non-empty entry for this connection. */
     private List<ConfigEntity> bindingRowsIn(String layer, UUID owner, String connectionId) {
         return configs.findByLayerAndDomain(layer, DOMAIN).stream()
                 .filter(row -> row.getConfigKey().equals("providerModelBindings"))
@@ -970,7 +765,6 @@ public class ApiRequestTemplateService {
                 })
                 .toList();
     }
-
     private boolean matchesOwnerScope(ConfigEntity row, String layer, UUID owner) {
         if ("instance".equals(layer)) {
             return row.getUserId() == null && row.getWorkspaceId() == null;
@@ -978,11 +772,8 @@ public class ApiRequestTemplateService {
         if ("workspace".equals(layer)) {
             return row.getUserId() == null && owner != null && owner.equals(row.getWorkspaceId());
         }
-        // user rows: every user is a candidate scope (a user may bind another user's visible connection)
         return true;
     }
-
-    /** Lock-set key of one binding row (instance / workspace / user scope). */
     private String scopeKey(ConfigEntity row) {
         return switch (row.getLayer()) {
             case "instance" -> "instance:instance";
@@ -990,30 +781,19 @@ public class ApiRequestTemplateService {
             default -> "user:" + row.getUserId();
         };
     }
-
     private ObjectNode ownerDefaultTemplates(ProviderConnection connection) {
         String layer = ownerLayer(connection);
         UUID owner = ownerUuid(connection);
         return object(raw(layer, layer.equals("user") ? owner : null,
                 layer.equals("workspace") ? owner : null).getOrDefault("connectionDefaultTemplates", "{}"));
     }
-
     private String ownerLayer(ProviderConnection connection) {
         return connection.getOwnerType().toLowerCase(java.util.Locale.ROOT);
     }
-
     private UUID ownerUuid(ProviderConnection connection) {
-        // INSTANCE rows carry the deployment instance id in owner_id; the instance config layer has no
-        // per-owner id, so it resolves as (layer=instance, user=null, workspace=null).
         return ProviderConnection.OWNER_INSTANCE.equals(connection.getOwnerType())
                 ? null : UUID.fromString(connection.getOwnerId());
     }
-
-    /**
-     * The delete-impact preview: counts of the config references that a connection delete would
-     * cascade away. Read-only — no locks, no writes; other users' binding contents are never exposed,
-     * only counts.
-     */
     public Map<String, Object> deleteImpact(ProviderConnection connection) {
         List<ConfigEntity> overrides = bindingRows(connection);
         boolean defaultTemplateRef = ownerDefaultTemplates(connection)
@@ -1029,17 +809,7 @@ public class ApiRequestTemplateService {
                 "sessionCount", sessionCount,
                 "blocked", sessionCount > 0);
     }
-
-    /** Counts for the audit record of one delete cleanup run. */
     public record CleanupCounts(int removedBindings, boolean removedDefaultTemplate, int bindingScopes) {}
-
-    /**
-     * Cascade cleanup: removes this connection's entries from every user layer
-     * {@code providerModelBindings} row (cross-user) and from the connection owner layer row (instance
-     * / workspace), plus the owner layer {@code connectionDefaultTemplates} entry, and returns the
-     * counts for the audit record. Runs inside the caller's delete transaction; the caller holds the
-     * connection row lock. Scopes are locked in lexical order. {@code templates} is never touched.
-     */
     public CleanupCounts cleanupReferences(ProviderConnection connection) {
         String connectionId = connection.getId().toString();
         List<ConfigEntity> overrides = bindingRows(connection);
@@ -1084,21 +854,10 @@ public class ApiRequestTemplateService {
         }
         return new CleanupCounts(removedBindings, removedDefaultTemplate, overrides.size());
     }
-
     private UUID builtinId(String type, int version) {
         return UUID.nameUUIDFromBytes((DOMAIN + ":" + type + "@" + version).getBytes(StandardCharsets.UTF_8));
     }
-
-    /**
-     * Display-only fields of a built-in revision. The request shape and body stay frozen; the
-     * human-readable name/description belong to the code seed, so renaming the seed must not turn
-     * every later save on an existing database into a 409. {@code components} joins this set for
-     * the same reason: revision 2's context manifest is code-owned seed data, while older stored
-     * copies may legitimately predate it.
-     */
     private static final Set<String> BUILTIN_DISPLAY_FIELDS = Set.of("name", "description", "components");
-
-    /** A stored copy rebuilt without display-only fields, with the body canonicalised as JSON. */
     private JsonNode builtinComparable(JsonNode value) {
         if (!(value instanceof ObjectNode node)) {
             return value;
@@ -1113,18 +872,11 @@ public class ApiRequestTemplateService {
         }
         return copy;
     }
-
-    /** {@code true} when {@code value} is the same built-in revision (display fields ignored). */
     private boolean sameBuiltinRevision(JsonNode builtin, JsonNode value) {
         return builtin.path("id").asText().equals(value.path("id").asText())
                 && builtin.path("version").asInt() == value.path("version").asInt()
                 && builtinComparable(builtin).equals(builtinComparable(value));
     }
-
-    /**
-     * A published revision is immutable, except that a stored built-in copy may carry the display
-     * fields of an older seed: those are code-owned, so a rename is not a revision change.
-     */
     private boolean samePublishedRevision(JsonNode old, JsonNode value) {
         if (old.equals(value)) {
             return true;
@@ -1137,8 +889,6 @@ public class ApiRequestTemplateService {
         }
         return false;
     }
-
-    /** Whitespace-insensitive JSON text; unparsable text falls back to the raw string. */
     private String canonicalJson(String text) {
         try {
             return write(json.readTree(text));
@@ -1146,21 +896,6 @@ public class ApiRequestTemplateService {
             return text;
         }
     }
-
-    /**
-     * One built-in seed per (apiType, revision). Revision 1 is FROZEN byte-for-byte — it is what
-     * every Session/connection pinned before revision 2 resolves to, so changing it in place would
-     * silently rewrite a published revision (and break
-     * {@code API_REQUEST_TEMPLATE_REVISION_IMMUTABLE} equality checks against stored copies).
-     * Revision 2 is the current seed and carries the two context-block slots for chat types. Existing
-     * pins therefore keep working unchanged and simply do not carry the new blocks — upgrading does
-     * NOT retro-fit a slot into an already published template.
-     *
-     * <p>The template domain is not chat-only: every entry of the API Type registry gets a built-in
-     * seed, so an {@code embedding} template exists in the instance library and is visible/copyable.
-     * "Can exist" is deliberately not the same as "can be used by a Session":
-     * {@link #requireChat(ProviderConnection)} still hard-rejects non-chat connections.</p>
-     */
     public List<JsonNode> builtins() {
         List<JsonNode> result = new ArrayList<>();
         for (Map<String, Object> type : types.list()) {
@@ -1175,42 +910,15 @@ public class ApiRequestTemplateService {
         }
         return List.copyOf(result);
     }
-
-    /**
-     * Human-readable names for the built-in seeds: a wire identifier spliced into a user-facing label
-     * is not a name.
-     *
-     * <p>The labels match the English API-Type names the UI already shows
-     * ({@code packages/ui/src/lib/apiTypeLabels.ts} + the {@code settings.apiType*} keys), so the seed
-     * stays readable in both locales.</p>
-     *
-     * <p>The name deliberately carries <b>no</b> revision token. Both consumers append the version
-     * themselves — the template list renders {@code name} + {@code v{version}}
-     * ({@code ContextTemplatesPanel.vue:378-381}) and {@code templateLabel} appends {@code vN} unless
-     * the name already ends with one — so a name that also said "v2" would read "… Built-in v2 v2".
-     * Revisions of one built-in id share the display name and are told apart by the version chip; the
-     * list already collapses to the newest revision per id.
-     */
     private static final String BUILTIN_NAME_SUFFIX = " · Built-in";
-
     private static final Map<String, String> BUILTIN_DISPLAY_NAMES = Map.of(
             "openai-chat-completions", "OpenAI Chat Completions",
             "anthropic-messages", "Anthropic Messages",
             "openai-responses", "OpenAI Responses",
             "dashscope-multimodal-embedding", "DashScope Multimodal Embedding");
-
     private static String builtinDisplayName(String apiTypeId) {
         return BUILTIN_DISPLAY_NAMES.getOrDefault(apiTypeId, apiTypeId);
     }
-
-    /**
-     * Revision 1 (frozen): the seed without context-block slots.
-     *
-     * <p>Selection is by the registry's declared {@code shape}, never by apiType id: replacing an id
-     * must not change the seed body. An unknown shape fails closed rather than silently borrowing
-     * another family's container — that is exactly the drift
-     * {@code ApiRequestTemplateShapeContractTest} pins.</p>
-     */
     private String legacyBody(String shape, String operation) {
         if ("embedding".equals(operation)) {
             return embeddingBody();
@@ -1223,20 +931,8 @@ public class ApiRequestTemplateService {
         }
         throw new IllegalStateException("No built-in request body for API Type shape: " + shape);
     }
-
-    /**
-     * Revision 2 (current seed): the same shapes with {@code ${xh.skill_catalog}} and
-     * {@code ${xh.agent_memory}} appended to the instruction block.
-     *
-     * They are JOINED into the existing instruction string rather than emitted as their own messages
-     * on purpose: both slots render empty when a run has nothing to inject, and a provider message
-     * whose content is the empty string is rejected by some upstreams, while trailing newlines are
-     * harmless.
-     */
     private String contextBody(String shape, String operation) {
         if ("embedding".equals(operation)) {
-            // Embedding requests have no conversation/context blocks: both revisions intentionally
-            // share the same wire shape (the seed exists for the library, not for Session admission).
             return embeddingBody();
         } else if (ApiTypeShapes.RESPONSES.equals(shape)) {
             return "{\"model\":\"${xh.model}\",\"input\":[\"${xh.conversation_history}\",{\"role\":\"user\",\"content\":\"${xh.user_input}\"}],\"instructions\":\"${xh.agent_instructions}\\n\\n${xh.skill_catalog}\\n\\n${xh.agent_memory}\",\"tools\":[\"${xh.tools}\"],\"stream\":true}";
@@ -1247,15 +943,9 @@ public class ApiRequestTemplateService {
         }
         throw new IllegalStateException("No built-in request body for API Type shape: " + shape);
     }
-
-    /**
-     * embedding wire shape of {@code dashscope-multimodal-embedding}:
-     * {@code model, input.contents[{text}], parameters.dimension}.
-     */
     private String embeddingBody() {
         return "{\"model\":\"${xh.model}\",\"input\":{\"contents\":[{\"text\":\"${xh.user_input}\"}]},\"parameters\":{\"dimension\":1024}}";
     }
-
     private ObjectNode builtin(String id, int apiTypeVersion, int revision, String name, String body) {
         ObjectNode node = json.createObjectNode().put("id", builtinId(id, apiTypeVersion).toString())
                 .put("version", revision)
@@ -1268,12 +958,6 @@ public class ApiRequestTemplateService {
         }
         return node;
     }
-
-    /**
-     * Revision 2 is the current seed: the same request body plus the four context-block slots.
-     * The manifest lives on the request-template revision itself; there is no independent
-     * context-template default that a run has to merge in.
-     */
     private ArrayNode builtinContextComponents() {
         ArrayNode components = json.createArrayNode();
         ObjectNode prompt = components.addObject();
@@ -1293,7 +977,6 @@ public class ApiRequestTemplateService {
                 json.createObjectNode().put("maxSkills", 40).put("includeDescriptions", true).put("sort", "binding"));
         return components;
     }
-
     private void addComponent(ArrayNode components, String type, ObjectNode config) {
         ObjectNode component = components.addObject();
         component.put("instanceId", UUID.nameUUIDFromBytes(("context:" + type).getBytes(StandardCharsets.UTF_8)).toString());
@@ -1301,7 +984,6 @@ public class ApiRequestTemplateService {
         component.put("enabled", true);
         component.set("config", config);
     }
-
     private JsonNode parse(String value) {
         try {
             return json.readTree(value);
@@ -1309,7 +991,6 @@ public class ApiRequestTemplateService {
             throw invalid("Invalid config JSON");
         }
     }
-
     private static UUID uuid(String value) {
         try {
             return UUID.fromString(value);
@@ -1317,7 +998,6 @@ public class ApiRequestTemplateService {
             throw invalid("Identifier must be a UUID");
         }
     }
-
     private static String auditHash(String value) {
         if (value == null) {
             return "missing";
@@ -1329,7 +1009,6 @@ public class ApiRequestTemplateService {
             throw new IllegalStateException("SHA-256 is required for config audit", e);
         }
     }
-
     private ObjectNode object(String value) {
         JsonNode parsed = parse(value);
         if (parsed == null || !parsed.isObject()) {
@@ -1337,7 +1016,6 @@ public class ApiRequestTemplateService {
         }
         return (ObjectNode) parsed;
     }
-
     private ArrayNode array(String value) {
         JsonNode parsed = parse(value);
         if (parsed == null || !parsed.isArray()) {
@@ -1345,7 +1023,6 @@ public class ApiRequestTemplateService {
         }
         return (ArrayNode) parsed;
     }
-
     private String write(JsonNode value) {
         try {
             return json.writeValueAsString(value);
@@ -1354,6 +1031,3 @@ public class ApiRequestTemplateService {
         }
     }
 }
-
-
-

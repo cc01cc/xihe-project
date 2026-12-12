@@ -4,12 +4,9 @@ import java.util.List;
 import java.util.Locale;
 import java.util.regex.Pattern;
 
-/** The bounded path normalisation and glob matching used by the context tree sources. */
 public final class WorkspaceTreePathMatcher {
-
     private WorkspaceTreePathMatcher() {
     }
-
     public static String safeRelativePath(String raw) {
         if (raw == null || raw.isBlank()) {
             return null;
@@ -30,11 +27,9 @@ public final class WorkspaceTreePathMatcher {
         }
         return parts.isEmpty() ? null : String.join("/", parts);
     }
-
     public static boolean excluded(List<Pattern> patterns, String path) {
         return patterns.stream().anyMatch(pattern -> pattern.matcher(path).matches());
     }
-
     public static Pattern glob(String raw) {
         String normalized = fold(raw.replace('\\', '/'));
         StringBuilder regex = new StringBuilder("^");
@@ -56,7 +51,6 @@ public final class WorkspaceTreePathMatcher {
         }
         return Pattern.compile(regex.append('$').toString());
     }
-
     public static String fold(String value) {
         return value.replace('\\', '/').toLowerCase(Locale.ROOT);
     }

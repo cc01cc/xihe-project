@@ -12,7 +12,6 @@ import tools.jackson.databind.node.ObjectNode;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
-
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -21,50 +20,25 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-/**
- * Builds the bounded tool-call snapshot persisted on an
- * assistant Message.
- *
- * <p>The source is the Run's own durable tool events. The durable payload is
- * already sanitized by CP (result bodies are placeholders), so this service
- * never has access to raw tool output; it only normalizes card metadata.</p>
- */
 @Service
 public class ToolCallSnapshotService {
-
     private static final Logger logger = LoggerFactory.getLogger(ToolCallSnapshotService.class);
-
     static final int ARG_LIMIT = 4096;
     static final int RESULT_LIMIT = 4096;
     static final int MAX_CALLS = 200;
     static final int MESSAGE_BUDGET_BYTES = 64 * 1024;
     static final int MIN_ARG_BUDGET = 256;
-
     private static final Set<String> EVENT_TYPES = Set.of("tool.called", "tool.result");
     private static final String APPROVAL_TOOL = "request_approval";
-
-    /**
-     * The same refusal-code shape the durable sanitizer keeps.
-     * Re-checked here rather than trusted: the snapshot is a separate carrier, and every layer is
-     * fail-closed on its own (a malformed value is dropped, never stored).
-     */
     private static final java.util.regex.Pattern REFUSAL_CODE_PATTERN =
             java.util.regex.Pattern.compile("^[A-Z][A-Z0-9_]{0,63}$");
-
     private final EventStoreRepository eventStoreRepository;
     private final ObjectMapper objectMapper;
-
     public ToolCallSnapshotService(EventStoreRepository eventStoreRepository,
                                    ObjectMapper objectMapper) {
         this.eventStoreRepository = eventStoreRepository;
         this.objectMapper = objectMapper;
     }
-
-    /**
-     * Returns the compact JSON snapshot, or {@code null} when the Run has no
-     * projected tool calls (or the projection failed — message persistence must
-     * never be blocked by this snapshot).
-     */
     public String snapshotJson(String sessionId, String runId) {
         if (sessionId == null || sessionId.isBlank() || runId == null || runId.isBlank()) {
             return null;
@@ -80,7 +54,6 @@ public class ToolCallSnapshotService {
             return null;
         }
     }
-
     private String buildSnapshot(List<ContextEvent> events) {
         Map<String, Card> cards = new LinkedHashMap<>();
         for (ContextEvent event : events) {
@@ -132,7 +105,6 @@ public class ToolCallSnapshotService {
         }
         return render(ordered, truncated, total);
     }
-
     private String render(List<Card> cards, boolean truncated, int total) {
         int budget = ARG_LIMIT;
         String json = renderJson(cards, budget, truncated, total);
@@ -147,7 +119,6 @@ public class ToolCallSnapshotService {
         }
         return json;
     }
-
     private String renderJson(List<Card> cards, int argBudget, boolean truncated, int total) {
         ObjectNode root = objectMapper.createObjectNode();
         root.put("version", 1);
@@ -185,7 +156,6 @@ public class ToolCallSnapshotService {
             return null;
         }
     }
-
     private JsonNode parsePayload(ContextEvent event) {
         try {
             return objectMapper.readTree(event.getPayload());
@@ -195,7 +165,6 @@ public class ToolCallSnapshotService {
             return null;
         }
     }
-
     private String serializeArguments(JsonNode payload) {
         JsonNode arguments = payload.has("arguments") ? payload.get("arguments") : payload.get("tool_input");
         if (arguments == null || arguments.isNull()) {
@@ -213,7 +182,6 @@ public class ToolCallSnapshotService {
             return "{}";
         }
     }
-
     private String extractResult(JsonNode result) {
         if (result == null || result.isNull()) {
             return null;
@@ -233,7 +201,6 @@ public class ToolCallSnapshotService {
             return null;
         }
     }
-
     private List<Map<String, Object>> entityRefs(JsonNode payload) {
         JsonNode raw = payload.get(ToolResultEntityRefs.KEY);
         if (raw == null || !raw.isArray()) {
@@ -242,7 +209,6 @@ public class ToolCallSnapshotService {
         return ToolEntityRefsJson.normalize(
                 raw, payload.path("workspaceId").asText(null), objectMapper);
     }
-
     private static String firstText(JsonNode payload, String primary, String legacy) {
         for (String key : List.of(primary, legacy)) {
             JsonNode value = payload.get(key);
@@ -252,12 +218,10 @@ public class ToolCallSnapshotService {
         }
         return null;
     }
-
     private static String text(JsonNode payload, String key) {
         JsonNode value = payload.get(key);
         return value != null && value.isTextual() && !value.asText().isBlank() ? value.asText() : null;
     }
-
     private static String status(String raw, boolean hasResult) {
         if (raw == null || raw.isBlank()) {
             return hasResult ? "completed" : "running";
@@ -269,13 +233,9 @@ public class ToolCallSnapshotService {
             default -> "failed";
         };
     }
-
-    /** Shape-checked refusal metadata; anything else is "no refusal information". */
     private static String refusalCode(String raw) {
         return raw != null && REFUSAL_CODE_PATTERN.matcher(raw).matches() ? raw : null;
     }
-
-    /** Bounds one text field; the marker is itself a valid compact JSON string. */
     static Bound bound(String raw, int limit, boolean arguments) {
         if (raw == null) {
             return new Bound(arguments ? "{}" : "", false);
@@ -293,7 +253,6 @@ public class ToolCallSnapshotService {
         }
         return new Bound(marker, true);
     }
-
     private static String quote(String value) {
         StringBuilder builder = new StringBuilder(value.length() + 2);
         builder.append('"');
@@ -316,7 +275,6 @@ public class ToolCallSnapshotService {
         }
         return builder.append('"').toString();
     }
-
     private static final class Card {
         private final String id;
         private final String name;
@@ -327,7 +285,6 @@ public class ToolCallSnapshotService {
         private String refusalCode;
         private String result;
         private List<Map<String, Object>> entityRefs = List.of();
-
         private Card(String id, String name, Instant startedAt, String arguments) {
             this.id = id;
             this.name = name;
@@ -335,7 +292,6 @@ public class ToolCallSnapshotService {
             this.arguments = arguments;
         }
     }
-
     record Bound(String text, boolean truncated) {
     }
 }

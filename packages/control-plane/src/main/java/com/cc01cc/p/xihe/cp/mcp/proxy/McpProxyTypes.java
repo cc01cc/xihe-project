@@ -8,77 +8,48 @@ import org.springframework.http.ResponseEntity;
 import com.cc01cc.p.xihe.cp.mcp.LineageInvocationService;
 import com.cc01cc.p.xihe.cp.mcp.McpProxyController.AccessContext;
 
-/**
- * {@code McpProxyController} 各段共享的 13 个内部类型。
- *
- * <p>它们是 Controller 各段共享的 private 嵌套 record/enum（连同访问器）。提到本类后，
- * Controller 只加一行 {@code import}，方法体零改动；各段
- * （Discover/Invoke/Dispatch/Transport/Approval）共用同一份类型定义，不需要复制（副本会各自
- * 漂移）。
- *
- * <p>{@code AccessContext} 与 {@code ForwardWait} 刻意留回 Controller：测试分别按二进制名
- * （{@code Class.forName("...McpProxyController$AccessContext")}，8 个测试类）与编译期类型名
- * （{@code McpProxyController.ForwardWait}，McpProxyTest 3 处）引用它们；前者 {@code javac} 不报、
- * 只在运行期炸。⇒ 切分时「测试引用的类型」也是一条钉子，不只看访问器。</p>
- */
 public final class McpProxyTypes {
-
     private McpProxyTypes() {
     }
-
     public static record DependencyFailure(
             HttpStatus status, String code, String dependency, String reason,
             boolean retryable, String detail, Integer upstreamStatus) {
     }
-
     public static record GitToolArguments(List<String> paths, int limit, String range) {
     }
-
     public static record SystemToolSurface(List<Map<String, Object>> tools, DependencyFailure failure) {
     }
-
     public static record MappingRefresh(
             long generation, int stdioMerged, int stdioFailed, int remoteFailed,
             DependencyFailure failure, List<Map<String, Object>> remoteDiagnostics) {
     }
-
     public static record RemoteServerFailure(String reason, Integer upstreamStatus, boolean retryable) {
     }
-
     public static record RemoteToolFetch(List<Map<String, Object>> tools, DependencyFailure failure,
                                    RemoteServerFailure remoteFailure) {
     }
-
     public static record RebuildOutcome(String serverId, boolean rebuilt, DependencyFailure failure) {
     }
-
     public static record AuthorizationResult(AccessContext context, ResponseEntity<String> failure) {
         public static AuthorizationResult success(AccessContext context) {
             return new AuthorizationResult(context, null);
         }
-
         public static AuthorizationResult failure(ResponseEntity<String> failure) {
             return new AuthorizationResult(null, failure);
         }
-
         public boolean allowed() {
             return context != null;
         }
     }
-
     public static record McpDispatch(String toolName, String toolCallId, UUID invocationId, UUID dispatchAttemptId,
                                LineageInvocationService.Reservation lineageReservation,
                                boolean terminalProjection) {}
-
     public static enum McpResultKind { COMPLETED, TOOL_ERROR, PROTOCOL_ERROR }
-
     public static record McpResult(McpResultKind kind, String errorCode) {}
-
     public static record TeamTaskToolArguments(
             String taskId, String action, Long expectedRevision,
             String ownerSessionId, String subject, String description, String status,
             List<String> blockedBy, List<String> writeScopes) {
     }
-
     public static record JobTimeoutConfig(long defaultSecs, long maxSecs, String defaultOrigin, String maxOrigin) {}
 }

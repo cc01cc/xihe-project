@@ -2,7 +2,6 @@ package com.cc01cc.p.xihe.cp.trigger;
 
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.node.ObjectNode;
-
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -10,45 +9,32 @@ import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
 
-/**
- * Closed action payloads. The subscription action is a typed object, never a script, class name or
- * arbitrary HTTP target.
- */
 public final class TriggerActionSpec {
-
     public static final Set<String> WORKSPACE_JOB_SCOPES =
             Set.of("run", "session", "workspace");
-
     private static final int MAX_PROMPT = 20_000;
     private static final int MAX_COMMAND = 4_096;
     private static final int MAX_CWD = 1_024;
     private static final int MAX_ARG = 4_096;
     private static final int MAX_ARGS = 128;
     private static final long MAX_TIMEOUT_SECS = 86_400L;
-
     private TriggerActionSpec() {
     }
-
     public record WakeAgent(UUID participantId) {
     }
-
     public record StartAgentRun(UUID sessionId, String prompt) {
     }
-
     public record StartWorkspaceJob(String command, List<String> args, String cwd,
                                     Long timeoutSecs, String scope) {
     }
-
     public static WakeAgent wakeAgent(ObjectNode spec) {
         requireOnly(spec, Set.of("participantId"), Set.of(), "wake_agent");
         return new WakeAgent(uuid(spec, "participantId"));
     }
-
     public static StartAgentRun startAgentRun(ObjectNode spec) {
         requireOnly(spec, Set.of("sessionId", "prompt"), Set.of(), "start_agent_run");
         return new StartAgentRun(uuid(spec, "sessionId"), text(spec, "prompt", MAX_PROMPT));
     }
-
     public static StartWorkspaceJob startWorkspaceJob(ObjectNode spec) {
         requireOnly(spec, Set.of("command"),
                 Set.of("args", "cwd", "timeoutSecs", "scope"), "start_workspace_job");
@@ -64,7 +50,6 @@ public final class TriggerActionSpec {
         }
         return new StartWorkspaceJob(command, optionalArgs(spec), cwd, timeoutSecs, scope);
     }
-
     private static List<String> optionalArgs(ObjectNode spec) {
         JsonNode value = spec.get("args");
         if (value == null) {
@@ -86,7 +71,6 @@ public final class TriggerActionSpec {
         }
         return List.copyOf(args);
     }
-
     private static void requireOnly(ObjectNode spec, Set<String> required, Set<String> optional,
                                     String action) {
         if (spec == null || !spec.isObject()) {
@@ -107,7 +91,6 @@ public final class TriggerActionSpec {
             throw invalid(action + " actionSpec is missing keys: " + missing);
         }
     }
-
     private static UUID uuid(ObjectNode spec, String key) {
         String value = text(spec, key, 64);
         try {
@@ -116,7 +99,6 @@ public final class TriggerActionSpec {
             throw invalid("actionSpec." + key + " must be a UUID");
         }
     }
-
     private static String text(ObjectNode spec, String key, int maxLength) {
         JsonNode value = spec.get(key);
         if (value == null || !value.isTextual() || value.asText().isBlank()
@@ -126,7 +108,6 @@ public final class TriggerActionSpec {
         }
         return value.asText();
     }
-
     private static String optionalText(ObjectNode spec, String key, int maxLength) {
         JsonNode value = spec.get(key);
         if (value == null || value.isNull()) {
@@ -138,7 +119,6 @@ public final class TriggerActionSpec {
         }
         return value.asText().isBlank() ? null : value.asText();
     }
-
     private static Long optionalLong(ObjectNode spec, String key, long min, long max) {
         JsonNode value = spec.get(key);
         if (value == null || value.isNull()) {
@@ -150,7 +130,6 @@ public final class TriggerActionSpec {
         }
         return value.asLong();
     }
-
     private static IllegalArgumentException invalid(String message) {
         return new IllegalArgumentException("TRIGGER_INVALID: " + message);
     }

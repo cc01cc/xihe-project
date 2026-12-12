@@ -12,23 +12,18 @@ import com.cc01cc.p.xihe.cp.chat.entity.MessageRole;
 import com.cc01cc.p.xihe.cp.chat.entity.Session;
 import com.cc01cc.p.xihe.cp.chat.repository.SessionRepository;
 import com.cc01cc.p.xihe.cp.chat.repository.MessageRepository;
-
 import java.time.Instant;
 import java.util.UUID;
 
 @Service
 public class ImportService {
-
     private static final Logger logger = LoggerFactory.getLogger(ImportService.class);
     private static final long IMPORT_MAX_SIZE = 500 * 1024 * 1024;
-
     private final SessionRepository sessionRepository;
     private final MessageRepository messageRepository;
     private final ObjectMapper objectMapper;
     private final TransactionTemplate transactionTemplate;
-    /** An imported chat becomes a real Session row and freezes a config snapshot for it. */
     private final com.cc01cc.p.xihe.cp.config.SessionConfigSnapshotService sessionConfigSnapshotService;
-
     public ImportService(SessionRepository sessionRepository,
                          MessageRepository messageRepository,
                          ObjectMapper objectMapper,
@@ -40,7 +35,6 @@ public class ImportService {
         this.transactionTemplate = new TransactionTemplate(transactionManager);
         this.sessionConfigSnapshotService = sessionConfigSnapshotService;
     }
-
     public ImportResult importChats(String json, String userId, String workspaceId) {
         ImportResult result = new ImportResult();
         JsonNode chats;
@@ -56,7 +50,6 @@ public class ImportService {
             result.addError(e.getMessage());
             return result;
         }
-
         for (JsonNode chat : chats) {
             JsonNode idNode = chat == null ? null : chat.get("id");
             String id = idNode == null ? "unknown" : idNode.asText();
@@ -67,7 +60,6 @@ public class ImportService {
                 result.addSkipped(id);
                 continue;
             }
-
             try {
                 boolean imported = transactionTemplate.execute(status -> importChat(
                         chat, id, parsedId, userId, workspaceId));
@@ -83,7 +75,6 @@ public class ImportService {
         }
         return result;
     }
-
     private boolean importChat(JsonNode chat, String id, UUID parsedId, String userId, String workspaceId) {
         if (sessionRepository.existsById(parsedId)) {
             return false;
@@ -97,7 +88,6 @@ public class ImportService {
         session.setArchived(false);
         session.setConfigSnapshot(sessionConfigSnapshotService.compute(userId, workspaceId));
         sessionRepository.save(session);
-
         JsonNode messages = chat.get("messages");
         if (messages != null) {
             for (JsonNode message : messages) {
@@ -111,16 +101,13 @@ public class ImportService {
         }
         return true;
     }
-
     public static class ImportResult {
         private int imported;
         private int skipped;
         private String lastError;
-
         void addImported(String id) { imported++; }
         void addSkipped(String id) { skipped++; }
         void addError(String err) { this.lastError = err; }
-
         public int getImported() { return imported; }
         public int getSkipped() { return skipped; }
         public String getLastError() { return lastError; }

@@ -8,7 +8,6 @@ import com.tngtech.archunit.core.importer.ClassFileImporter;
 import com.tngtech.archunit.lang.ArchRule;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
-
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -21,24 +20,14 @@ import java.util.TreeSet;
 import java.util.TreeMap;
 import java.util.ArrayDeque;
 import static com.tngtech.archunit.library.dependencies.SlicesRuleDefinition.slices;
-
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class CpArchitectureTest {
-
     private static JavaClasses production;
-
     @BeforeAll
     static void importProductionAndWriteBaseline() throws IOException {
-        // ArchUnit 1.5.1's `DoNotIncludeTests` is a hardcoded `.*/target/test-classes/.*` pattern, so it
-        // stops filtering as soon as the build output lives elsewhere — e.g. the opt-in
-        // `-Dxihe.target.dir=C:/xihe-build/<lane>` isolation (packages/control-plane/AGENTS.md
-        // §同 checkout 的两条 lane 并行) puts test classes under `<dir>/test-classes`. Importing them
-        // makes this self-check (`assertFalse(production.contain(CpArchitectureTest.class))`) fail and
-        // would also feed test fixtures into the rule baseline. Filter by path fragment instead: that
-        // is build-dir agnostic and still excludes every test class.
         production = new ClassFileImporter()
                 .withImportOption(location -> !location.contains("test-classes"))
                 .importPackages("com.cc01cc.p.xihe.cp");
@@ -46,38 +35,22 @@ class CpArchitectureTest {
         assertTrue(production.contain("com.cc01cc.p.xihe.cp.chat.ChatRunTerminalService"));
         assertTrue(production.contain("com.cc01cc.p.xihe.cp.chat.repository.SessionRepository"));
         assertFalse(production.contain(CpArchitectureTest.class));
-
         List<Map<String, Object>> rules = new ArrayList<>();
-        // task-617: the origin predicate now comes from the rule itself (CpArchitectureRules.CLASS_TARGETS).
-        // The old positional list paired rule i with predicate i, so reordering ALL silently mislabelled
-        // every row of the baseline.
         for (int index = 0; index < CpArchitectureRules.ALL.size(); index++) {
             ArchRule rule = CpArchitectureRules.ALL.get(index);
             var origin = CpArchitectureRules.CLASS_TARGETS.get(rule);
-            // task-123: the dependency-side predicate is keyed by rule too, so appending a rule to ALL
-            // cannot pair it with a stale predicate any more. Constructor-shape rules have no dependency
-            // target; their row says so instead of pretending "0 pairs = 0 dependencies".
             var target = CpArchitectureRules.DEPENDENCY_TARGETS.get(rule);
-            // task-617: strict on the full import - a rule that selects nothing is red, not green.
             var result = CpArchitectureRules.forFullImport(rule).evaluate(production);
             Map<String, Object> row = new LinkedHashMap<>();
             row.put("rule", rule.getDescription());
-            // task-617: quotable reading - how many production classes the rule actually looked at.
             row.put("matched", production.stream().filter(origin).count());
             row.put("violationCount", result.getFailureReport().getDetails().size());
             row.put("violations", result.getFailureReport().getDetails().stream().sorted().toList());
             if (target != null) {
                 row.put("classPairs", dependencyPairs(production, origin, target));
             } else if (rule == CpArchitectureRules.SPRING_BEAN_WITH_MULTIPLE_CONSTRUCTORS_NEEDS_EXPLICIT_AUTOWIRED) {
-                // task-123: a constructor-shape rule has no dependency pairs to show, so its row names the
-                // classes it selected together with the Spring form each one resolved to. Without this,
-                // matched=<n> is a number nobody can audit by name, and "which classes are exempt because they
-                // use the no-arg fallback" could only be answered by a regex sweep again.
                 row.put("constructorForms", constructorCensus(production, origin));
             } else {
-                // task-132: the slice rule's audit trail — every owner edge ArchUnit sees, tagged with whether
-                // it closes a cycle today and whether the baseline admits it. This is the artifact the Lead
-                // shrinks the whitelist against; matched=<n> alone would not say which edges are loaded.
                 row.put("sliceEdges", sliceEdgeCensus(production));
                 row.put("sliceCycleBaselineEdges", CpArchitectureRules.sliceCycleBaselineEdges().size());
                 row.put("sliceCycleReviewBy", CpArchitectureRules.SLICE_CYCLE_REVIEW_BY);
@@ -115,24 +88,12 @@ class CpArchitectureTest {
         baseline.put("cycleDiagnosticsAreTypeDependenciesNotProvenStateWriterCycles", true);
         baseline.put("cycleDetectionLimit", com.tngtech.archunit.ArchConfiguration.get()
                 .getPropertyOrDefault("cycles.maxNumberToDetect", "library default"));
-        // task-622 (same family as task-607): follow the real build output instead of a hard coded
-        // target/, otherwise two lanes building into different directories overwrite each other's report.
         Path report = buildReportDirectory().resolve("cp-architecture").resolve("baseline.json");
         Files.createDirectories(report.getParent());
         new ObjectMapper().writerWithDefaultPrettyPrinter().writeValue(report.toFile(), baseline);
         System.out.println("CP architecture baseline: " + production.size() + " production classes; wrote "
                 + report.toAbsolutePath());
     }
-
-    /**
-     * task-622: every rule declared in {@link CpArchitectureRules#ALL} is gated by an assertion, not just by
-     * a row in the baseline report.
-     *
-     * <p>Before this test two of the six rules (crypto facilities, repositories-below-services) were only
-     * evaluated into {@code baseline.json}: {@code evaluate(...)} records a violation instead of throwing,
-     * so nothing failed if they broke. The strict path ({@link CpArchitectureRules#forFullImport}) also makes
-     * an empty selection a violation, so a rule that matches no production class fails here by name.</p>
-     */
     @Test
     void everyDeclaredRuleHoldsOnProduction() {
         for (ArchRule rule : CpArchitectureRules.ALL) {
@@ -147,8 +108,6 @@ class CpArchitectureTest {
                     .isPositive();
         }
     }
-
-    /** The build output root: {@code <build>/test-classes} -> {@code <build>}; see task-607. */
     private static Path buildReportDirectory() {
         try {
             var location = CpArchitectureTest.class.getProtectionDomain().getCodeSource().getLocation();
@@ -158,12 +117,6 @@ class CpArchitectureTest {
             throw new IllegalStateException("cannot resolve this class's code source location", ex);
         }
     }
-
-    /**
-     * task-123: census of the classes a constructor-shape rule selected, with the Spring form each one
-     * resolved to. Uses {@link CpArchitectureRules#injectionFormOf}, i.e. the same classifier the gate
-     * enforces, so the reported form cannot disagree with the verdict.
-     */
     private static List<Map<String, Object>> constructorCensus(JavaClasses production,
             DescribedPredicate<JavaClass> origin) {
         return production.stream().filter(origin).map(type -> {
@@ -176,14 +129,6 @@ class CpArchitectureTest {
             return entry;
         }).sorted(java.util.Comparator.comparing(entry -> (String) entry.get("class"))).toList();
     }
-
-    /**
-     * task-132: the owner-level edge census the slice whitelist is audited against. Rebuilds the same graph
-     * ArchUnit builds (attribution via {@link CpModuleAssignment}, never by package prefix), tags every edge
-     * with whether it closes a cycle <i>today</i> and whether the baseline admits it, and prints the totals so
-     * the "148 of 181" figure behind this card's premise deviation is quotable from the build log instead of
-     * from a throwaway script.
-     */
     private static List<Map<String, Object>> sliceEdgeCensus(JavaClasses production) {
         var ownership = new CpModuleAssignment();
         Map<String, Set<String>> graph = new TreeMap<>();
@@ -218,7 +163,6 @@ class CpArchitectureTest {
                 edge.put("edge", from + "->" + to);
                 edge.put("closesCycle", closes);
                 edge.put("inBaseline", admitted);
-                // An edge outside the baseline that closes a cycle is exactly what the gate now fails on.
                 edge.put("blocksBuild", closes && !admitted);
                 edges.add(edge);
             }
@@ -229,11 +173,6 @@ class CpArchitectureTest {
                 + " (baseline review by " + CpArchitectureRules.SLICE_CYCLE_REVIEW_BY + ")");
         return edges;
     }
-
-    /**
-     * task-123: the {@code origin -> target} dependency pairs a rule with a dependency should-clause saw.
-     * Extracted from the baseline loop so the loop stays readable now that a rule may have no target side.
-     */
     private static List<String> dependencyPairs(JavaClasses production,
             DescribedPredicate<JavaClass> origin, DescribedPredicate<JavaClass> target) {
         return production.stream().filter(origin)
@@ -243,7 +182,6 @@ class CpArchitectureTest {
                         + dependency.getTargetClass().getName())
                 .distinct().sorted().toList();
     }
-
     static List<List<String>> stronglyConnectedOwners(Map<String, Set<String>> graph) {
         Set<String> remaining = new TreeSet<>(graph.keySet());
         List<List<String>> groups = new ArrayList<>();
@@ -258,7 +196,6 @@ class CpArchitectureTest {
         }
         return groups;
     }
-
     private static boolean reaches(Map<String, Set<String>> graph, String from, String target) {
         Set<String> seen = new TreeSet<>();
         var pending = new ArrayDeque<String>();
@@ -274,42 +211,30 @@ class CpArchitectureTest {
         }
         return false;
     }
-
     @Test
     void controllersDoNotDependOnControllers() {
         CpArchitectureRules.forFullImport(CpArchitectureRules.CONTROLLER_TO_CONTROLLER).check(production);
     }
-
     @Test
     void applicationsDoNotDependOnControllers() {
         CpArchitectureRules.forFullImport(CpArchitectureRules.APPLICATION_TO_CONTROLLER).check(production);
     }
-
     @Test
     void controllersDoNotDependOnRepositories() {
         CpArchitectureRules.forFullImport(CpArchitectureRules.CONTROLLER_TO_REPOSITORY).check(production);
     }
-
-    /**
-     * BL-370 S1 acceptance: both S2 exemptions were removed after the read paths moved into
-     * {@code ChatRunReadService}, so the list must be empty and the rule must pass on its own.
-     * A non-empty list means someone re-introduced an allowlist — that is a deliberate decision
-     * requiring this test and the commit message to say why.
-     */
     @Test
     void readServiceStaysNonTransactional() {
         CpArchitectureRules.forFullImport(CpArchitectureRules.READ_SERVICE_IS_NOT_TRANSACTIONAL).check(production);
         CpArchitectureRules.forFullImport(CpArchitectureRules.READ_SERVICE_METHODS_ARE_NOT_TRANSACTIONAL)
                 .check(production);
     }
-
     @Test
     void controllerRepositoryExemptionsAreEmpty() {
         assertThat(CpArchitectureRules.CONTROLLER_REPOSITORY_EXEMPTIONS)
                 .as("BL-370: no controller→repository exemptions remain after S1")
                 .isEmpty();
     }
-
     @Test
     void persistenceDoesNotDependOnControllers() {
         CpArchitectureRules.forFullImport(CpArchitectureRules.PERSISTENCE_TO_CONTROLLER).check(production);

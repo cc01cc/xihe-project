@@ -13,7 +13,6 @@ import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
@@ -25,36 +24,13 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
-/**
- * The shared team-task board.
- *
- * <p>One board per tree: the board key is the tree's root session, established by
- * {@link DelegationChainWalker} on every call — the tree, not the caller's session, is the team.
- * The stored {@code team_root_session_id} on each row is the write-time snapshot; reads
- * recompute the root anyway.</p>
- *
- * <p>All four CP-owned tool faces ({@code team_task_create/list/get/update}) gate on the single
- * {@code TEAM_TASK_MANAGE} atom through the normal grant path (the spawn_agent precedent in
- * {@link AgentSpawnAuthorizationService}); denials are audited and answered 403. Lifecycle is
- * advisory CAS: every mutation carries {@code expectedRevision} and is applied through a guarded
- * {@code WHERE revision = :expected} update — 0 affected rows ⇒ 409 TEAM_TASK_CONFLICT, never a
- * trusted stale read. Authorizations beyond the atom are row-local: claim needs the row unclaimed,
- * complete/reopen/move/update_details need the caller to BE the owner session, reassign needs
- * creator lineage (the creator's session must still walk to this board's root). {@code blocked_by}
- * and {@code write_scopes} are advisory — they never gate transitions; {@code write_scope_warnings}
- * is derived at read time and deliberately not stored.</p>
- */
 @Service
 public class TeamTaskService {
-
     private static final Logger logger = LoggerFactory.getLogger(TeamTaskService.class);
-
     static final int SUBJECT_MAX = 200;
     static final int DESCRIPTION_MAX = 16384;
     static final int SCOPE_ENTRY_MAX = 512;
     static final int SCOPE_LIST_MAX = 50;
-
-    /** wire-ready projection row — the {@code ApiTeamTask} contract (15 fields, taskRootSessionId included). */
     public record TeamTaskView(
             String taskId,
             String teamRootSessionId,
@@ -71,12 +47,6 @@ public class TeamTaskService {
             String createdBySessionId,
             java.time.Instant createdAt,
             java.time.Instant updatedAt) {
-
-        /**
-         * The canonical 15-field wire projection, shared by every mouth (the UI read controller,
-         * the four MCP tool faces) — one builder so the surfaces can never drift apart.
-         * Instants serialize as RFC-3339 UTC strings; the two lists are defensively copied.
-         */
         public Map<String, Object> toWire() {
             Map<String, Object> row = new HashMap<>();
             row.put("taskId", taskId);
@@ -97,13 +67,11 @@ public class TeamTaskService {
             return row;
         }
     }
-
     private final TeamTaskRepository teamTasks;
     private final SessionRepository sessions;
     private final DelegationChainWalker chainWalker;
     private final PolicyEngine policy;
     private final AuditLogger audit;
-
     public TeamTaskService(TeamTaskRepository teamTasks, SessionRepository sessions,
                            DelegationChainWalker chainWalker, PolicyEngine policy, AuditLogger audit) {
         this.teamTasks = teamTasks;
@@ -112,13 +80,7 @@ public class TeamTaskService {
         this.policy = policy;
         this.audit = audit;
     }
-
-    // ---------------------------------------------------------------------------------------------
-    // Board resolution — the tree, not the caller's session, is the team.
-    // ---------------------------------------------------------------------------------------------
-
     private record Board(Session caller, Session root, List<TeamTask> rows) {}
-
     private Board boardOf(String sessionId) {
         Session caller = sessions.findById(parseUuid(sessionId, "sessionId"))
                 .orElseThrow(() -> new CpApiException(HttpStatus.NOT_FOUND, "SESSION_NOT_FOUND",
@@ -127,7 +89,6 @@ public class TeamTaskService {
         try {
             walk = chainWalker.walkFromSession(caller);
         } catch (DelegationChainWalker.AncestorMissingException broken) {
-            // Fail closed on a structurally broken chain; the durable reason is the audit value.
             throw new CpApiException(HttpStatus.CONFLICT, "TEAM_TASK_TREE_BROKEN",
                     broken.reason() + ": " + broken.getMessage());
         }
@@ -137,8 +98,6 @@ public class TeamTaskService {
         List<TeamTask> rows = teamTasks.findByTeamRootSessionIdOrderByTaskNo(root.getId().toString());
         return new Board(caller, root, rows);
     }
-
-    /** The human read face's gate: resolve the board for a session the CALLER may read. */
     @Transactional(readOnly = true)
     public BoardView boardView(String sessionId, String userId) {
         Board board = boardOf(sessionId);
@@ -146,33 +105,19 @@ public class TeamTaskService {
         return new BoardView(board.root.getId().toString(),
                 board.rows.stream().map(row -> view(board.rows, row)).toList());
     }
-
     public record BoardView(String teamRootSessionId, List<TeamTaskView> tasks) {}
-
     @Transactional(readOnly = true)
     public TeamTaskView getForRead(String sessionId, String userId, String taskId) {
         Board board = boardOf(sessionId);
         requireHumanReader(board.root, userId);
         return view(board.rows, requireOnBoard(board, taskId));
     }
-
-    /**
-     * Read-face conservatism: the readable human is the ROOT session's
-     * owner — the Lead. Tree members are agent principals (they use the tool faces, not this
-     * HTTP mouth); a non-owner human gets 403 even for a session they can read elsewhere, because
-     * the board names every teammate's task.
-     */
     private void requireHumanReader(Session root, String userId) {
         if (userId == null || !userId.equals(root.getUserId())) {
             throw new CpApiException(HttpStatus.FORBIDDEN, "TEAM_TASK_FORBIDDEN",
                     "only the team root's owner may read the task board");
         }
     }
-
-    // ---------------------------------------------------------------------------------------------
-    // Tool face entry points — TEAM_TASK_MANAGE-gated.
-    // ---------------------------------------------------------------------------------------------
-
     @Transactional
     public TeamTaskView create(String tool, String userId, String workspaceId, String sessionId,
                                String subject, String description,
@@ -186,7 +131,6 @@ public class TeamTaskService {
         }
         List<String> blocked = normalizeScopeList(blockedBy, "blockedBy");
         List<String> scopes = normalizeScopeList(writeScopes, "writeScopes");
-
         TeamTask row = TeamTask.create();
         row.setSubject(trimmed);
         row.setDescription(description);
@@ -205,24 +149,16 @@ public class TeamTaskService {
                 board.root.getId(), row.getTaskNo(), sessionId);
         return view(teamTasks.findByTeamRootSessionIdOrderByTaskNo(board.root.getId().toString()), row);
     }
-
     @Transactional(readOnly = true)
     public List<TeamTaskView> list(String tool, String userId, String workspaceId, String sessionId) {
         Board board = authorizedBoard(tool, userId, workspaceId, sessionId);
         return board.rows.stream().map(row -> view(board.rows, row)).toList();
     }
-
     @Transactional(readOnly = true)
     public TeamTaskView get(String tool, String userId, String workspaceId, String sessionId, String taskId) {
         Board board = authorizedBoard(tool, userId, workspaceId, sessionId);
         return view(board.rows, requireOnBoard(board, taskId));
     }
-
-    /**
-     * The six {@code action} verbs of team_task_update: claim / complete / reopen / move /
-     * reassign / update_details. {@code expectedRevision} is mandatory and advisory-CAS-checked;
-     * a stale value answers 409 TEAM_TASK_CONFLICT (the row is the referee, not the caller).
-     */
     @Transactional
     public TeamTaskView update(String tool, String userId, String workspaceId, String sessionId,
                                String taskId, String action, Long expectedRevision,
@@ -240,8 +176,6 @@ public class TeamTaskService {
         }
         long expected = expectedRevision;
         String callerId = board.caller.getId().toString();
-        // One reading of the clock per update; the repository binds it (CURRENT_TIMESTAMP cannot
-        // be assigned to an Instant field — see TeamTaskRepository's javadoc).
         java.time.Instant now = java.time.Instant.now();
         int updated;
         switch (action == null ? "" : action) {
@@ -250,7 +184,6 @@ public class TeamTaskService {
                     throw new CpApiException(HttpStatus.CONFLICT, "TEAM_TASK_CONFLICT",
                             "task is already claimed");
                 }
-                // The caller already proved tree membership (their root == the board root).
                 updated = teamTasks.casClaim(row.getId(), expected, callerId,
                         board.caller.getTitle(), now);
             }
@@ -302,7 +235,6 @@ public class TeamTaskService {
                     "unknown update action: " + action);
         }
         if (updated == 0) {
-            // Lost the CAS race between the pre-check and the guarded UPDATE — the row is the referee.
             throw new CpApiException(HttpStatus.CONFLICT, "TEAM_TASK_CONFLICT",
                     "task changed concurrently; re-read and retry");
         }
@@ -316,11 +248,6 @@ public class TeamTaskService {
                         "task disappeared mid-update"));
         return view(fresh, freshRow);
     }
-
-    // ---------------------------------------------------------------------------------------------
-    // Authorization + row-local rules.
-    // ---------------------------------------------------------------------------------------------
-
     private Board authorizedBoard(String tool, String userId, String workspaceId, String sessionId) {
         Board board = boardOf(sessionId);
         if (!policy.allowsByGrant(policy.loadContext(userId, workspaceId, sessionId), tool, null,
@@ -331,29 +258,23 @@ public class TeamTaskService {
         }
         return board;
     }
-
     private void requireWorkspace(Session root) {
         if (root.getWorkspaceId() == null || root.getWorkspaceId().isBlank()) {
             throw new CpApiException(HttpStatus.FORBIDDEN, "TEAM_TASK_FORBIDDEN",
                     "the team task board lives in workspace trees; this tree has no workspace");
         }
     }
-
     private void requireOwner(TeamTask row, String callerId, String verb) {
         if (!callerId.equals(row.getOwnerSessionId())) {
             throw new CpApiException(HttpStatus.CONFLICT, "TEAM_TASK_CONFLICT",
                     "only the owner session may " + verb + " this task");
         }
     }
-
     private void requireCreatorLineage(Board board, TeamTask row, String callerId) {
         if (!callerId.equals(row.getCreatedBySessionId())) {
             throw new CpApiException(HttpStatus.CONFLICT, "TEAM_TASK_CONFLICT",
                     "only the creating session may reassign this task");
         }
-        // Creator lineage: the creator's session must still walk to THIS board's root. A task
-        // handed down the tree keeps its board; a creator that has since been re-rooted (never in
-        // the current model, kept as the guard's reason to exist) loses reassign.
         DelegationChainWalker.ChainWalk walk = chainWalker.walkFromSession(board.caller);
         UUID walkRoot = walk.hops().get(walk.hops().size() - 1).nodeId();
         if (!board.root.getId().equals(walkRoot)) {
@@ -361,7 +282,6 @@ public class TeamTaskService {
                     "the creator session no longer resolves to this board's root");
         }
     }
-
     private void requireTreeMember(Board board, Session target) {
         DelegationChainWalker.ChainWalk walk;
         try {
@@ -376,14 +296,12 @@ public class TeamTaskService {
                     "reassign target is not a session of this board's tree");
         }
     }
-
     private void requireStatus(TeamTask row, String expected, String verb) {
         if (!expected.equals(row.getStatus())) {
             throw new CpApiException(HttpStatus.CONFLICT, "TEAM_TASK_CONFLICT",
                     "task must be " + expected + " to " + verb);
         }
     }
-
     private String requireStatusName(String status) {
         if (!List.of(TeamTask.STATUS_PENDING, TeamTask.STATUS_IN_PROGRESS, TeamTask.STATUS_COMPLETED)
                 .contains(status)) {
@@ -392,18 +310,12 @@ public class TeamTaskService {
         }
         return status;
     }
-
     private TeamTask requireOnBoard(Board board, String taskId) {
         UUID id = parseUuid(taskId, "taskId");
         return board.rows.stream().filter(t -> t.getId().equals(id)).findFirst()
                 .orElseThrow(() -> new CpApiException(HttpStatus.NOT_FOUND, "TEAM_TASK_NOT_FOUND",
                         "task " + taskId + " is not on this board"));
     }
-
-    // ---------------------------------------------------------------------------------------------
-    // Validation + derivation.
-    // ---------------------------------------------------------------------------------------------
-
     private String requireSubject(String subject) {
         if (subject == null || subject.isBlank()) {
             throw new CpApiException(HttpStatus.BAD_REQUEST, "INVALID_REQUEST",
@@ -415,7 +327,6 @@ public class TeamTaskService {
         }
         return subject.trim();
     }
-
     private List<String> normalizeScopeList(List<String> values, String field) {
         if (values == null) {
             return List.of();
@@ -434,8 +345,6 @@ public class TeamTaskService {
         }
         return List.copyOf(out);
     }
-
-    /** blockedBy must reference same-board rows and introduce no cycle (self-reachability check). */
     private void validateDependencyClosure(Board board, String taskId, List<String> blockedBy) {
         Map<String, TeamTask> byId = new HashMap<>();
         for (TeamTask row : board.rows) {
@@ -451,7 +360,6 @@ public class TeamTaskService {
                         "blockedBy task " + dep + " is not on this board");
             }
         }
-        // Would adding taskId → blockedBy edges close a cycle back to taskId? DFS from each new dep.
         Set<String> targetSet = new LinkedHashSet<>(blockedBy);
         Deque<String> stack = new ArrayDeque<>(targetSet);
         Set<String> seen = new HashSet<>();
@@ -474,8 +382,6 @@ public class TeamTaskService {
             }
         }
     }
-
-    /** ready = no unfinished dependency. write_scope_warnings derived from advisory scope overlap. */
     private TeamTaskView view(List<TeamTask> board, TeamTask row) {
         Set<String> unfinished = new HashSet<>();
         for (TeamTask other : board) {
@@ -511,8 +417,6 @@ public class TeamTaskService {
                 row.getCreatedAt(),
                 row.getUpdatedAt());
     }
-
-    /** Advisory overlap warnings: a non-terminal task whose writeScopes overlap this row's. */
     private List<String> deriveWarnings(List<TeamTask> board, TeamTask row) {
         List<String> scopes = toStringList(row.getWriteScopes());
         if (scopes.isEmpty()) {
@@ -536,18 +440,14 @@ public class TeamTaskService {
         }
         return List.copyOf(warnings);
     }
-
-    /** Prefix overlap on normalized '/'-separated paths; exact equality overlaps too. */
     private boolean overlaps(String a, String b) {
         String na = normalizePath(a);
         String nb = normalizePath(b);
         return na.equals(nb) || na.startsWith(nb + "/") || nb.startsWith(na + "/");
     }
-
     private String normalizePath(String scope) {
         return scope.replace('\\', '/').replaceAll("/+$", "").toLowerCase(java.util.Locale.ROOT);
     }
-
     private List<String> toStringList(JsonNode node) {
         if (node == null || !node.isArray()) {
             return List.of();
@@ -560,14 +460,12 @@ public class TeamTaskService {
         });
         return List.copyOf(out);
     }
-
     private JsonNode jsonArray(List<String> values) {
         return tools.jackson.databind.node.JsonNodeFactory.instance
                 .arrayNode().addAll(values.stream()
                         .map(tools.jackson.databind.node.JsonNodeFactory.instance::textNode)
                         .toList());
     }
-
     private UUID parseUuid(String value, String field) {
         try {
             return UUID.fromString(value);
@@ -576,7 +474,6 @@ public class TeamTaskService {
                     field + " must be a uuid");
         }
     }
-
     private String safeSubject(String subject) {
         return subject.length() > 120 ? subject.substring(0, 120) : subject;
     }

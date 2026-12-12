@@ -1,6 +1,5 @@
 package com.cc01cc.p.xihe.cp.workspace.service;
 
-
 import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.workspace.entity.Workspace;
 import org.springframework.http.HttpHeaders;
@@ -15,19 +14,11 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
-/**
- * WorkspaceLifecycleSupport — the update/delete face of {@link WorkspaceService}.
- *
- * <p>Repositories, transaction boundaries and error codes stay owned by the core service; the
- * support class reaches them through {@code s}.</p>
- */
 public class WorkspaceLifecycleSupport {
     private final WorkspaceService s;
-
     public WorkspaceLifecycleSupport(WorkspaceService s) {
         this.s = s;
     }
-
     public Workspace updateWorkspace(String workspaceId, String ownerId, String name, String description,
             WorkspaceEnvDeclaration runtimeEnv) {
         Workspace workspace = s.workspaceRepository.findByIdForUpdate(UUID.fromString(workspaceId))
@@ -53,7 +44,6 @@ public class WorkspaceLifecycleSupport {
         }
         return workspace;
     }
-
     private void recordRuntimeEnvChanged(String actorId, String workspaceId,
             WorkspaceEnvDeclaration declaration) {
         String summary = declaration.vars().entrySet().stream()
@@ -64,7 +54,6 @@ public class WorkspaceLifecycleSupport {
         s.auditLogger.recordDurableChange(actorId, workspaceId, "workspace_runtime_env_changed",
                 "workspace", workspaceId, "vars=" + summary);
     }
-
     public Workspace changeExecutionMode(String workspaceId, String actorId, boolean admin,
             String executionMode) {
         Workspace workspace = s.workspaceRepository.findByIdForUpdate(UUID.fromString(workspaceId))
@@ -106,7 +95,6 @@ public class WorkspaceLifecycleSupport {
                 "actorType=" + (admin ? "admin" : "user") + " from=" + previousMode + " to=" + normalizedMode);
         return workspace;
     }
-
     public Workspace deleteWorkspace(String workspaceId, String actorId) {
         Workspace workspace = s.workspaceRepository.findByIdForUpdate(UUID.fromString(workspaceId))
                 .orElseThrow(() -> new CpApiException(
@@ -117,19 +105,8 @@ public class WorkspaceLifecycleSupport {
         workspace.setDeletedAt(Instant.now());
         s.workspaceRepository.save(workspace);
         recordWorkspaceDeleted(workspace, actorId);
-
-        // Runtime owns the ephemeral Sandbox. WorkspaceStorage remains untouched.
-        // STO-1: the Runtime notification must not run inside the delete
-        // transaction (it would hold the workspace row lock across a remote call),
-        // and a Runtime outage must not roll back an already-written logical
-        // delete. Register it for after-commit and treat it as best-effort: the DB
-        // delete is authoritative, and the Runtime reconciles orphan containers at
-        // startup (cleanup_orphans).
         String storageRef = workspace.getStorageRef();
         Runnable cleanup = () -> {
-            // Runtime 在 destroying 窗口内枚举存活 job；
-            // 枚举失败（null）→ CP 把该 workspace 全部 running 档案落 orphaned
-            // （fail-closed），不留悬空 running。
             Set<String> aliveJobIds = notifyRuntimeDeleteBestEffort(workspaceId, storageRef);
             try {
                 s.jobStateService.markOrphanedForWorkspace(workspaceId, aliveJobIds);
@@ -157,11 +134,9 @@ public class WorkspaceLifecycleSupport {
                 s.workspaceEventManager.completeWorkspace(workspaceId, "workspace_deleted");
             }
         }
-
         WorkspaceService.logger.info("Workspace logically deleted: id={} name={}", workspaceId, workspace.getName());
         return workspace;
     }
-
     void authorizeWorkspaceDelete(Workspace workspace, String actorId) {
         UUID actor = s.access.parseSubjectOrNull(actorId);
         if (actor != null
@@ -174,7 +149,6 @@ public class WorkspaceLifecycleSupport {
                 "WORKSPACE_FORBIDDEN",
                 "Workspace delete requires ownership or workspace administration");
     }
-
     void recordWorkspaceDeleted(Workspace workspace, String actorId) {
         String owner = s.memberships.ownerOf(workspace.getId()).map(UUID::toString).orElse(null);
         boolean crossOwner = owner != null && !owner.equals(actorId);
@@ -184,7 +158,6 @@ public class WorkspaceLifecycleSupport {
                         + " owner=" + (owner == null ? "none" : owner)
                         + " crossOwner=" + crossOwner);
     }
-
     Set<String> notifyRuntimeDeleteBestEffort(String workspaceId, String storageRef) {
         try {
             HttpHeaders headers = new HttpHeaders();
@@ -228,7 +201,6 @@ public class WorkspaceLifecycleSupport {
             return null;
         }
     }
-
     private void markTerminalProjectionOrphaned(String workspaceId) {
         if (s.terminalSandboxes == null) {
             return;
@@ -245,7 +217,6 @@ public class WorkspaceLifecycleSupport {
                     workspaceId, e.getClass().getName(), e);
         }
     }
-
     private void markTerminalProjectionUnknown(String workspaceId, String reason) {
         if (s.terminalSandboxes == null) {
             return;
@@ -262,10 +233,7 @@ public class WorkspaceLifecycleSupport {
                     workspaceId, e.getClass().getName(), e);
         }
     }
-
     boolean hasNonTerminalRuns(String workspaceId) {
-        // ambiguous/partial 也是终态（capture 已落切片），否则一次异常终态会让
-        // “声明根”永久 409 ROOT_IN_USE。与 RunCheckpointService 的非终态白名单保持一致。
         String sql = "SELECT COUNT(*) FROM chat_runs WHERE workspace_id = :workspaceId "
                 + "AND status IN ('accepted','queued','running','streaming','awaiting_approval','dispatching','cancelling')";
         Object result = s.entityManager.createNativeQuery(sql)
@@ -273,7 +241,6 @@ public class WorkspaceLifecycleSupport {
                 .getSingleResult();
         return result instanceof Number n && n.longValue() > 0;
     }
-
     boolean hasNonTerminalRunForRoot(String workspaceId, String rootId) {
         String sql = "SELECT COUNT(*) FROM run_checkpoints rc "
                 + "JOIN chat_runs cr ON cr.id = rc.source_run_id "
@@ -282,8 +249,6 @@ public class WorkspaceLifecycleSupport {
         Object result = s.entityManager.createNativeQuery(sql).getSingleResult();
         return result instanceof Number n && n.longValue() > 0;
     }
-
-    /** A Session explicitly overriding its working root blocks root deletion. */
     boolean hasUnarchivedSessionUsingWorkingRoot(String workspaceId, UUID rootId) {
         String sql = "SELECT COUNT(*) FROM sessions "
                 + "WHERE workspace_id = CAST(:workspaceId AS uuid) "
@@ -295,8 +260,6 @@ public class WorkspaceLifecycleSupport {
                 .getSingleResult();
         return result instanceof Number n && n.longValue() > 0;
     }
-
-    /** A non-terminal Run that froze this root blocks root deletion. */
     boolean hasNonTerminalRunUsingWorkingRoot(String workspaceId, UUID rootId) {
         String sql = "SELECT COUNT(*) FROM chat_runs "
                 + "WHERE workspace_id = CAST(:workspaceId AS uuid) "
@@ -309,7 +272,6 @@ public class WorkspaceLifecycleSupport {
                 .getSingleResult();
         return result instanceof Number n && n.longValue() > 0;
     }
-
     void requireNonBlank(String value, String field) {
         if (value == null || value.isBlank()) {
             throw new CpApiException(

@@ -15,7 +15,6 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
-
 import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.DriverManager;
@@ -29,18 +28,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.request;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-/**
- * * A large attachment through the production adapter/controller path.
- *
- * <p>The adapter is the real read-only OpenCode SQLite reader; the store, materializer,
- * quota and controller are the same classes the product wires. Only the HTTP entrypoint is
- * MockMvc here so the asynchronous import worker can run against this integration context's
- * PostgreSQL and CP blob root without a second full application context.</p>
- */
 class HarnessQuotaProductionAdapterPostgresTest extends AbstractIntegrationTest {
-
     private static final int LARGE_BYTES = 3 * 1024 * 1024;
-
     @Autowired private JdbcTemplate jdbc;
     @Autowired private MultiuserUsageService usage;
     @Autowired private HarnessHistoryStore history;
@@ -51,11 +40,9 @@ class HarnessQuotaProductionAdapterPostgresTest extends AbstractIntegrationTest 
     @Autowired private AuditLogger audit;
     @Autowired private RequesterAuthority authority;
     @Autowired private AuthorizationGrantRepository grants;
-
     private UUID owner;
     private UUID workspace;
     private Path databasePath;
-
     @BeforeEach
     void fixture(@org.junit.jupiter.api.io.TempDir Path tempDir) throws Exception {
         jdbc.update("DELETE FROM harness_attachment_links");
@@ -96,7 +83,6 @@ class HarnessQuotaProductionAdapterPostgresTest extends AbstractIntegrationTest 
                 UUID.randomUUID());
         createOpenCodeFixture(databasePath);
     }
-
     @AfterEach
     void cleanup() {
         TenantContext.clear();
@@ -104,7 +90,6 @@ class HarnessQuotaProductionAdapterPostgresTest extends AbstractIntegrationTest 
                 + " AND domain = 'multiuser-policy'"
                 + " AND config_key = 'maxHarnessImportBytesPerUser'");
     }
-
     @Test
     void largeInlineAttachmentIsRefusedByQuotaBeforeFileOrBlobIsPersisted()
             throws Exception {
@@ -112,7 +97,6 @@ class HarnessQuotaProductionAdapterPostgresTest extends AbstractIntegrationTest 
         TenantContext.setWorkspaceId(workspace.toString());
         MockMvc mvc = MockMvcBuilders.standaloneSetup(controller())
                 .build();
-
         MvcResult pending = mvc.perform(post("/api/v1/harness/imports")
                         .param("sourceKind", "opencode"))
                 .andExpect(request().asyncStarted())
@@ -122,7 +106,6 @@ class HarnessQuotaProductionAdapterPostgresTest extends AbstractIntegrationTest 
                 .andExpect(jsonPath("$.imported").value(1))
                 .andExpect(jsonPath("$.attachmentCount").value(1))
                 .andExpect(jsonPath("$.issues[0].code").value("ATTACHMENT_QUOTA_EXCEEDED"));
-
         assertEquals(0, jdbc.queryForObject(
                 "SELECT count(*) FROM files WHERE owner_user_id = ?"
                         + " AND kind = 'harness_attachment'",
@@ -152,7 +135,6 @@ class HarnessQuotaProductionAdapterPostgresTest extends AbstractIntegrationTest 
                 "SELECT count(*) FROM harness_sessions WHERE workspace_id = ?",
                 Integer.class, workspace) >= 1);
     }
-
     @Test
     void sameAttachmentImportsWhenTheOwnerQuotaFits() throws Exception {
         jdbc.update("UPDATE config SET config_value = '999999999'"
@@ -162,7 +144,6 @@ class HarnessQuotaProductionAdapterPostgresTest extends AbstractIntegrationTest 
         TenantContext.setWorkspaceId(workspace.toString());
         MockMvc mvc = MockMvcBuilders.standaloneSetup(controller())
                 .build();
-
         MvcResult pending = mvc.perform(post("/api/v1/harness/imports")
                         .param("sourceKind", "opencode"))
                 .andExpect(request().asyncStarted())
@@ -171,7 +152,6 @@ class HarnessQuotaProductionAdapterPostgresTest extends AbstractIntegrationTest 
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.imported").value(1))
                 .andExpect(jsonPath("$.attachmentCount").value(1));
-
         assertEquals(1, jdbc.queryForObject(
                 "SELECT count(*) FROM files WHERE owner_user_id = ? AND kind = 'harness_attachment'",
                 Integer.class, owner));
@@ -181,7 +161,6 @@ class HarnessQuotaProductionAdapterPostgresTest extends AbstractIntegrationTest 
                 Integer.class, workspace));
         assertEquals(LARGE_BYTES, usage.usageFor(owner).harnessImportBytes());
     }
-
     private HarnessImportController controller() {
         HarnessAdapterRegistry registry = new HarnessAdapterRegistry(
                 java.util.List.of(new OpenCodeHarnessSourceAdapter(databasePath)));
@@ -189,7 +168,6 @@ class HarnessQuotaProductionAdapterPostgresTest extends AbstractIntegrationTest 
                 history, registry, authority, audit, materializer, usage,
                 ingress, domains, rawSnapshots);
     }
-
     private static void createOpenCodeFixture(Path db) throws Exception {
         base64Large = java.util.Base64.getEncoder().encodeToString(new byte[LARGE_BYTES]);
         HarnessSqliteFixture.create(db,
@@ -199,9 +177,6 @@ class HarnessQuotaProductionAdapterPostgresTest extends AbstractIntegrationTest 
                         + " type TEXT, seq INTEGER, time_created INTEGER,"
                         + " time_updated INTEGER, data TEXT)",
                 "INSERT INTO session_v2 VALUES ('large-ses','Large OpenCode','/work',1000,2000)");
-        // A 3 MiB attachment base64s to ~4 MiB. Inlining it makes SQLite's native prepare reject
-        // the statement at SQLITE_MAX_SQL_LENGTH (1 MiB), so bind the payload instead of pasting it
-        // into the SQL text. The database shape is otherwise identical.
         String data = "{\"time\":{\"created\":1000},"
                 + "\"text\":\"large upload\",\"files\":[{\"filename\":\"large.bin\","
                 + "\"mime\":\"application/octet-stream\",\"data\":\"" + base64Large + "\"}]}";
@@ -219,6 +194,5 @@ class HarnessQuotaProductionAdapterPostgresTest extends AbstractIntegrationTest 
             insert.executeUpdate();
         }
     }
-
     private static String base64Large;
 }

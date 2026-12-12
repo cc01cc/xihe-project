@@ -30,13 +30,11 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.transaction.support.TransactionTemplate;
-
 import javax.sql.DataSource;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -45,12 +43,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
-/**
- * * File deliveries recheck the owner at execution time and stop excess events for the
- * same subscription+path with an explicit {@code skipped_rate_limited} reading.
- */
 class TriggerFileEventDeliveryTest {
-
     private static final ObjectMapper JSON = new ObjectMapper();
     private static final UUID WORKSPACE =
             UUID.fromString("a1111111-1111-4111-8111-111111111111");
@@ -60,7 +53,6 @@ class TriggerFileEventDeliveryTest {
             UUID.fromString("c1111111-1111-4111-8111-111111111111");
     private static final UUID PRINCIPAL =
             UUID.fromString("d1111111-1111-4111-8111-111111111111");
-
     private static JdbcTemplate jdbc;
     private static TransactionTemplate transaction;
     private static TriggerEventStore eventStore;
@@ -70,7 +62,6 @@ class TriggerFileEventDeliveryTest {
     private static TriggerFanoutService fanout;
     private static RuntimeWorkspaceEventIngressService ingress;
     private static AuditLogger audit;
-
     @BeforeAll
     static void migrate() {
         TestDatabaseProvider.DatabaseRef database =
@@ -96,36 +87,30 @@ class TriggerFileEventDeliveryTest {
         ingress = new RuntimeWorkspaceEventIngressService(
                 new TriggerEventPublisher(eventStore));
     }
-
     private static TriggerSubscriptionAuthorityPort authorityStub() {
         return new TriggerSubscriptionAuthorityPort() {
             @Override
             public void requireWorkspace(UUID workspaceId, UUID callerId) {
             }
-
             @Override
             public boolean canSelfManage(UUID callerId, UUID workspaceId) {
                 return true;
             }
-
             @Override
             public boolean canManage(UUID callerId, UUID workspaceId) {
                 return true;
             }
-
             @Override
             public boolean activeAgent(UUID workspaceId, UUID ownerId) {
                 return true;
             }
         };
     }
-
     @BeforeEach
     void cleanTriggerRows() {
         jdbc.execute("TRUNCATE human_notifications, trigger_deliveries, "
                 + "trigger_subscriptions, trigger_events CASCADE");
     }
-
     @Test
     void ownerWhoLostWorkspaceMembershipIsDeadLettered() {
         Fixture fixture = fixture();
@@ -135,15 +120,12 @@ class TriggerFileEventDeliveryTest {
         jdbc.update("DELETE FROM grant_preset_bindings WHERE subject_type = 'user'"
                         + " AND subject_id = ? AND scope_type = 'workspace' AND scope_id = ?",
                 fixture.userId(), fixture.workspaceId());
-
         worker(actions()).runOnce();
-
         TriggerRecords.DeliveryView delivery =
                 deliveryStore.recentDeliveries(fixture.workspaceId(), 10).getFirst();
         assertEquals(TriggerTypes.DeliveryStatus.DEAD_LETTER, delivery.status());
         assertTrue(notificationStore.recent(fixture.workspaceId(), 10).isEmpty());
     }
-
     @Test
     void rateLimitSkipsOnlyExcessEventsForTheSamePath() {
         Fixture fixture = fixture();
@@ -153,7 +135,6 @@ class TriggerFileEventDeliveryTest {
         publish(fixture, UUID.randomUUID().toString(), "src/main.ts", "modified");
         publish(fixture, UUID.randomUUID().toString(), "src/other.ts", "modified");
         fanout.fanOutOnce();
-
         TriggerFileRateLimiter limiter =
                 new TriggerFileRateLimiter(2, 60_000L, System::currentTimeMillis);
         TriggerFileRateLimiter.FileDeliveryGate gate =
@@ -163,7 +144,6 @@ class TriggerFileEventDeliveryTest {
         TriggerDeliveryWorker worker = new TriggerDeliveryWorker(
                 deliveryStore, gate, 30_000L, 20, "file-rate-test");
         assertEquals(4, worker.runOnce());
-
         List<TriggerRecords.DeliveryView> deliveries =
                 deliveryStore.recentDeliveries(fixture.workspaceId(), 10);
         assertEquals(4, deliveries.size());
@@ -183,7 +163,6 @@ class TriggerFileEventDeliveryTest {
         assertEquals(3, notificationStore.recent(fixture.workspaceId(), 10).size());
         assertEquals(1, limiter.rejectedCount());
     }
-
     @Test
     void startAgentRunRechecksCurrentSpawnPermission() {
         SessionWakeupService wakeup = mock(SessionWakeupService.class);
@@ -199,16 +178,13 @@ class TriggerFileEventDeliveryTest {
                 mock(WakeDispatchService.class), mock(SessionParticipantRepository.class),
                 sessionReads, sessionAccess, grants, chatRuns);
         TriggerStartAgentRunAction action = new TriggerStartAgentRunAction(agentActions, recipients);
-
         TriggerActionExecutor.ActionOutcome outcome = action.execute(context(
                 TriggerTypes.ActionKind.START_AGENT_RUN,
                 objectNode("sessionId", SESSION.toString(), "prompt", "summarize")));
-
         assertEquals(TriggerActionExecutor.Outcome.DEAD_LETTER, outcome.outcome());
         assertEquals("forbidden", outcome.failureCode());
         verifyNoInteractions(wakeup);
     }
-
     @Test
     void startWorkspaceJobRechecksCurrentExecPermission() {
         WorkspaceJobStartService jobs = mock(WorkspaceJobStartService.class);
@@ -224,16 +200,13 @@ class TriggerFileEventDeliveryTest {
                 new WorkspaceJobTriggerActionAdapter(jobs, workspaces, backendPolicy, grants);
         TriggerStartWorkspaceJobAction action =
                 new TriggerStartWorkspaceJobAction(jobActions, recipients);
-
         TriggerActionExecutor.ActionOutcome outcome = action.execute(context(
                 TriggerTypes.ActionKind.START_WORKSPACE_JOB,
                 objectNode("command", "node")));
-
         assertEquals(TriggerActionExecutor.Outcome.DEAD_LETTER, outcome.outcome());
         assertEquals("forbidden", outcome.failureCode());
         verifyNoInteractions(jobs);
     }
-
     @Test
     void rateLimiterWindowResetsAfterTheWindow() {
         long[] now = {0L};
@@ -248,18 +221,15 @@ class TriggerFileEventDeliveryTest {
         assertEquals(1, limiter.maxEvents());
         assertEquals(1_000L, limiter.windowMillis());
     }
-
     private static TriggerDeliveryWorker worker(TriggerActionRegistry actions) {
         return new TriggerDeliveryWorker(deliveryStore,
                 new TriggerDeliveryActionService(deliveryStore, actions, hint -> {
                 }, audit), 30_000L, 20, "file-delivery-test");
     }
-
     private static TriggerActionRegistry actions() {
         return new TriggerActionRegistry(new TriggerNotifyHumanAction(notificationStore,
                 new TriggerRecipientResolver(notificationStore)));
     }
-
     private static TriggerRecords.Subscription createFile(Fixture fixture) {
         TriggerRecords.Subscription row = subscriptions.create(fixture.workspaceId(), "user",
                 fixture.userId(), TriggerTypes.EventType.WORKSPACE_FILE_CHANGED,
@@ -269,7 +239,6 @@ class TriggerFileEventDeliveryTest {
                 + "NOW() - INTERVAL '1 second' WHERE id = ?", row.id());
         return row;
     }
-
     private static UUID publish(Fixture fixture, String sourceEventId, String path,
                                 String changeType) {
         return transaction.execute(status -> ingress.registerFileChanged(
@@ -277,18 +246,15 @@ class TriggerFileEventDeliveryTest {
                 new RuntimeWorkspaceEventIngressService.FileEvent(
                         sourceEventId, "root", path, changeType)));
     }
-
     private static ObjectNode fileFilter() {
         ObjectNode filter = JSON.createObjectNode();
         filter.putArray("pathPrefixes").add("src/");
         filter.putArray("changeTypes").add("modified");
         return filter;
     }
-
     private static ObjectNode notifySpec() {
         return objectNode("selector", "self", "title", "File changed");
     }
-
     private static TriggerRecords.DeliveryContext context(
             TriggerTypes.ActionKind actionKind, ObjectNode actionSpec) {
         UUID deliveryId = UUID.randomUUID();
@@ -314,12 +280,10 @@ class TriggerFileEventDeliveryTest {
         return new TriggerRecords.DeliveryContext(claim, event, subscription,
                 Instant.now().plusSeconds(30));
     }
-
     private static SessionReadService.SessionPathView session() {
         return new SessionReadService.SessionPathView(SESSION, OWNER.toString(),
                 WORKSPACE.toString(), PRINCIPAL.toString(), null, null, null, "chat");
     }
-
     private static ObjectNode objectNode(String... keyValues) {
         ObjectNode node = JSON.createObjectNode();
         for (int index = 0; index < keyValues.length; index += 2) {
@@ -327,7 +291,6 @@ class TriggerFileEventDeliveryTest {
         }
         return node;
     }
-
     private static Fixture fixture() {
         UUID userId = UUID.randomUUID();
         UUID workspaceId = UUID.randomUUID();
@@ -346,7 +309,6 @@ class TriggerFileEventDeliveryTest {
                         """, userId, workspaceId);
         return new Fixture(workspaceId, userId);
     }
-
     private record Fixture(UUID workspaceId, UUID userId) {
     }
 }

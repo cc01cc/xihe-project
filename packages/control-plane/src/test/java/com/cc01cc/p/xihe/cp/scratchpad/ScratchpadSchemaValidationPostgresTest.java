@@ -6,33 +6,20 @@ import com.cc01cc.p.xihe.cp.integration.TestDatabaseProvider;
 import org.hibernate.SessionFactory;
 import org.hibernate.cfg.Configuration;
 import org.junit.jupiter.api.Test;
-
 import java.sql.Connection;
 import java.sql.DatabaseMetaData;
 import java.sql.DriverManager;
 import java.sql.ResultSet;
 import java.sql.Types;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * * Pins {@link ScratchpadNotebook} to the migrated PostgreSQL schema.
- *
- * <p>The full application context cannot be the first line of defence here: an unrelated entity
- * mapping error would prevent Hibernate from reaching this table. This test therefore validates
- * only the notebook entity against the real Flyway-migrated database, so a ttl_days or revision
- * regression is isolated and reported without depending on another lane. It also asserts that the
- * * multi-note table is absent instead of surviving unnoticed as a hidden compatibility path.</p>
- */
 class ScratchpadSchemaValidationPostgresTest {
-
     @Test
     void hibernateValidateAcceptsMigratedNotebookSchema() throws Exception {
         TestDatabaseProvider.DatabaseRef database =
                 TestDatabaseProvider.migratedDatabase("scratchpad_notebook_schema");
-
         try (Connection connection = DriverManager.getConnection(
                 database.jdbcUrl(), database.username(), database.password())) {
             DatabaseMetaData metadata = connection.getMetaData();
@@ -56,7 +43,6 @@ class ScratchpadSchemaValidationPostgresTest {
                         "the retired multi-note table must not survive V268");
             }
         }
-
         Configuration configuration = new Configuration();
         configuration.addAnnotatedClass(ScratchpadNotebook.class);
         configuration.addAnnotatedClass(ScratchpadContainer.class);
@@ -68,9 +54,8 @@ class ScratchpadSchemaValidationPostgresTest {
         configuration.setProperty("hibernate.dialect",
                 "org.hibernate.dialect.PostgreSQLDialect");
         configuration.setProperty("hibernate.hbm2ddl.auto", "validate");
-
         try (SessionFactory ignored = configuration.buildSessionFactory()) {
-            // buildSessionFactory runs Hibernate's validate action for ScratchpadNotebook only.
+            // 建出 SessionFactory 即完成 schema 校验。
         }
     }
 }

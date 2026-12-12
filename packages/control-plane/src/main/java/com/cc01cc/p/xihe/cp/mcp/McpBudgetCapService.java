@@ -13,7 +13,6 @@ import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
 import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.HashSet;
@@ -33,7 +32,6 @@ public class McpBudgetCapService {
     private final RequesterAuthority requesterAuthority;
     private final SessionReadAccess sessionReadAccess;
     private final McpBudgetCapResolver resolver;
-
     public McpBudgetCapService(NamedParameterJdbcTemplate jdbc, AuditLogger audit,
                                WorkspaceService workspaces, AuthzContext authzContext,
                                RequesterAuthority requesterAuthority,
@@ -47,7 +45,6 @@ public class McpBudgetCapService {
         this.sessionReadAccess = sessionReadAccess;
         this.resolver = resolver;
     }
-
     @Transactional(readOnly = true)
     public List<CapView> list(String kind, UUID scopeId) {
         if ("instance".equals(kind)) {
@@ -57,8 +54,6 @@ public class McpBudgetCapService {
         requireRead(kind, scopeId, workspaceId);
         MapSqlParameterSource params = new MapSqlParameterSource()
                 .addValue("kind", kind).addValue("scope", scopeId).addValue("workspace", workspaceId);
-        // maxTokens is always null on the read face — MCP calls expose no token
-        // usage, so a stored token cap would name a dimension that can never be enforced.
         return jdbc.query("""
                 SELECT c.scope_kind, c.scope_id, c.server_name, c.max_calls, c.max_tokens,
                        c.max_bytes, c.soft_pct,
@@ -77,8 +72,6 @@ public class McpBudgetCapService {
                 row.getObject("max_bytes", Long.class), row.getInt("soft_pct"),
                 row.getBoolean("matched")));
     }
-
-    /** Resolve the addressable budget scope and its authorization in one place. */
     @Transactional(readOnly = true)
     public McpBudgetScope resolveScope(String kind, UUID scopeId) {
         if ("instance".equals(kind)) {
@@ -109,8 +102,6 @@ public class McpBudgetCapService {
                 """, new MapSqlParameterSource("id", scopeId), UUID.class);
         return new McpBudgetScope(kind, scopeId, workspaceId, scopeId, fullPath(sessionId));
     }
-
-    /** Root -> leaf chain, identical to the dispatch path's provenance walk. */
     private McpBudgetSessionPath fullPath(UUID leaf) {
         if (leaf == null) {
             return McpBudgetSessionPath.parse("");
@@ -135,7 +126,6 @@ public class McpBudgetCapService {
         }
         return McpBudgetSessionPath.parse(text.toString());
     }
-
     @Transactional
     public CapView put(McpBudgetCapController.CapRequest request) {
         validateWriteScope(request);
@@ -185,13 +175,6 @@ public class McpBudgetCapService {
         return list(request.scopeKind(), request.scopeId()).stream()
                 .filter(cap -> server.equals(cap.serverName())).findFirst().orElseThrow();
     }
-
-    /**
-     * The instance layer stores its cap in two existing rows. The calls/bytes cap is
-     * the per-server budget row keyed by the deterministic instance scope UUID, while the
-     * period and depth/fan-out limits stay in mcp_budget_instance_limits. A single PUT therefore
-     * upserts both sides and reads them back as one view, never a second budget record.
-     */
     private CapView putInstance(McpBudgetCapController.CapRequest request) {
         ValidatedPayload payload = validateInstanceRequest(request);
         String server = payload.server();
@@ -200,7 +183,6 @@ public class McpBudgetCapService {
         int softPct = payload.softPct();
         int depth = payload.depthLimit();
         int fanout = payload.runFanoutLimit();
-        // The instance row is root-level; there is no parent to compare against.
         UUID scope = McpBudgetCapResolver.instanceScopeId(server);
         jdbc.update("""
                 INSERT INTO mcp_budget_instance_limits
@@ -225,8 +207,6 @@ public class McpBudgetCapService {
         return listInstance(null).stream()
                 .filter(cap -> server.equals(cap.serverName())).findFirst().orElseThrow();
     }
-
-    /** Pure payload checks, split so a unit test can prove the refusal codes. */
     static ValidatedPayload validateInstanceRequest(McpBudgetCapController.CapRequest request) {
         if (request.scopeId() != null) {
             throw invalid("scopeId must be omitted for the instance layer");
@@ -259,8 +239,6 @@ public class McpBudgetCapService {
         }
         return new ValidatedPayload(server, period, softPct, depth, fanout);
     }
-
-    /** The run layer is derived-only; refuse any write before touching storage. */
     static void validateWriteScope(McpBudgetCapController.CapRequest request) {
         if (request == null) {
             throw invalid("A cap is required");
@@ -270,7 +248,6 @@ public class McpBudgetCapService {
                     "The run layer is a derived budget boundary and is read-only");
         }
     }
-
     private List<CapView> listInstance(UUID scopeId) {
         if (scopeId != null) {
             throw invalid("scopeId must be omitted for the instance layer");
@@ -292,7 +269,6 @@ public class McpBudgetCapService {
                 true, row.getString("period"), row.getInt("depth_limit"),
                 row.getInt("run_fanout_limit")));
     }
-
     private void requireRead(String kind, UUID scopeId, UUID workspaceId) {
         String userId = TenantContext.getUserId();
         if (userId == null || userId.isBlank()) {
@@ -317,7 +293,6 @@ public class McpBudgetCapService {
         }
         sessionReadAccess.requireReadable(userId, workspaceId.toString(), scopeId.toString());
     }
-
     private void requireWrite(String kind, UUID scopeId, UUID workspaceId) {
         String userId = TenantContext.getUserId();
         if (userId == null || userId.isBlank()) {
@@ -357,11 +332,6 @@ public class McpBudgetCapService {
                 "The session owner or MANAGE_SESSION_CONFIG is required to change this session's "
                         + "MCP budget");
     }
-
-    /**
-     * A child row may tighten the parent but never widen it. This is checked at the
-     * write boundary so the UI receives a readable 409 instead of a silently clamped value.
-     */
     void requireParentCeiling(String kind, UUID scopeId, UUID workspaceId, String server,
                               Long calls, Long bytes) {
         McpBudgetTypes.Layer parent;
@@ -391,7 +361,6 @@ public class McpBudgetCapService {
                             + " for server '" + server + "'");
         }
     }
-
     private static String joinNodes(List<UUID> nodes) {
         StringBuilder text = new StringBuilder();
         for (UUID node : nodes) {
@@ -402,14 +371,12 @@ public class McpBudgetCapService {
         }
         return text.toString();
     }
-
     private void requireWorkspaceRead(UUID workspaceId, String userId) {
         if (!workspaces.isWorkspaceMember(workspaceId.toString(), userId)) {
             throw new CpApiException(HttpStatus.NOT_FOUND, "WORKSPACE_NOT_FOUND",
                     "Workspace not found");
         }
     }
-
     private void requireInstanceAdmin() {
         String userId = TenantContext.getUserId();
         if (userId == null || userId.isBlank()) {
@@ -422,7 +389,6 @@ public class McpBudgetCapService {
                     "cap:instance:admin is required for instance MCP budgets");
         }
     }
-
     private static UUID uuid(String value) {
         try {
             return UUID.fromString(value);
@@ -430,7 +396,6 @@ public class McpBudgetCapService {
             return null;
         }
     }
-
     private UUID workspace(String kind, UUID scopeId) {
         if (kind == null || !KINDS.contains(kind) || scopeId == null) {
             throw invalid("scopeKind must be workspace, session, or run and scopeId is required");
@@ -449,11 +414,9 @@ public class McpBudgetCapService {
         }
         return rows.get(0);
     }
-
     private static boolean negative(Long value) {
         return value != null && value < 0;
     }
-
     private static String requireServerName(String raw) {
         String server = raw == null ? "" : raw.trim();
         if (server.isEmpty() || server.length() > 255
@@ -465,23 +428,19 @@ public class McpBudgetCapService {
         }
         return server;
     }
-
     private static CpApiException invalid(String detail) {
         return new CpApiException(HttpStatus.BAD_REQUEST, "INVALID_REQUEST", detail);
     }
-
     public record CapView(String scopeKind, UUID scopeId, String serverName,
                           Long maxCalls, Long maxTokens, Long maxBytes, int softPct,
                           boolean matchedLiveServer, String period, Integer depthLimit,
                           Integer runFanoutLimit) {
-
         public CapView(String scopeKind, UUID scopeId, String serverName, Long maxCalls,
                        Long maxTokens, Long maxBytes, int softPct, boolean matchedLiveServer) {
             this(scopeKind, scopeId, serverName, maxCalls, maxTokens, maxBytes, softPct,
                     matchedLiveServer, null, null, null);
         }
     }
-
     record ValidatedPayload(String server, String period, int softPct, int depthLimit,
                             int runFanoutLimit) {
     }

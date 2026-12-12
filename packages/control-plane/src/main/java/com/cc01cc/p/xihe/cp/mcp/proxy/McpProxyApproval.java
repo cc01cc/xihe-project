@@ -4,7 +4,6 @@ import static com.cc01cc.p.xihe.cp.mcp.proxy.McpProxyConstants.AGENT_EXECUTION_C
 import static com.cc01cc.p.xihe.cp.mcp.proxy.McpProxyConstants.APPROVAL_REQUEST_TTL_SECONDS;
 import static com.cc01cc.p.xihe.cp.mcp.proxy.McpProxyConstants.APPROVAL_REJECTED_JSONRPC_CODE;
 import static com.cc01cc.p.xihe.cp.mcp.proxy.McpProxyConstants.APPROVAL_REJECTED_CODE;
-
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.node.ObjectNode;
 import org.springframework.http.HttpHeaders;
@@ -20,19 +19,14 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import com.cc01cc.p.xihe.cp.mcp.McpProxyController.AccessContext;
 
-/** Approval 段 —— 何时需要审批、审批帧生成与拒绝、三判。 */
 public class McpProxyApproval {
-
     private static final Logger logger = LoggerFactory.getLogger(McpProxyApproval.class);
-
     private final PolicyEngine policy;
     private final ApprovalService approvalService;
     private final ObjectMapper objectMapper;
     private final SseEmitterManager sse;
     private final McpProxySupport support;
-
     private McpProxyTransport transport;
-
     public McpProxyApproval(
             PolicyEngine policy,
             ApprovalService approvalService,
@@ -44,14 +38,10 @@ public class McpProxyApproval {
         this.objectMapper = objectMapper;
         this.sse = sse;
         this.support = support;
-
     }
-
-    /** 段间协作者后注入（构造环不可解）。 */
     public void wire(McpProxyTransport transport) {
         this.transport = transport;
     }
-
     public static boolean isUserDirectMutation(HttpHeaders headers, AccessContext access) {
         if (access == null || access.internalService()) {
             return false;
@@ -59,23 +49,18 @@ public class McpProxyApproval {
         String runId = headers.getFirst("X-Chat-Run-Id");
         return runId == null || runId.isBlank();
     }
-
     public static boolean hasAgentExecutionContext(HttpHeaders headers) {
         return AGENT_EXECUTION_CONTEXT_HEADERS.stream()
                 .map(headers::getFirst)
                 .anyMatch(value -> value != null && !value.isBlank());
     }
-
     public static boolean isWorkspaceUserMutationTool(String toolName) {
-        // Gateway never exposes write_file_binary, so a user-direct MCP call with that name cannot
-        // exist.
         return switch (toolName) {
             case "write_file", "edit_file", "delete_file",
                  "delete_directory", "move_file", "copy_file", "mkdir" -> true;
             default -> false;
         };
     }
-
     public ResponseEntity<String> approvalRequired(
             String wsId, String sessionId, String toolName, String body,
             HttpHeaders headers, AccessContext access) {
@@ -99,13 +84,11 @@ public class McpProxyApproval {
         }
         ChatApproval row = outcome.row();
         if (!outcome.parked()) {
-            // An already decided ask must not re-card, only refuse visibly.
             return approvalRejectedFrame(body, toolName, row);
         }
         sse.send(applicationSessionId, "approval_request", approvalService.livePayload(row));
         return approvalRequiredFrame(body, toolName, runId, row);
     }
-
     public ResponseEntity<String> approvalRequiredFrame(String body, String toolName,
                                                          String runId, ChatApproval row) {
         ObjectNode root = objectMapper.createObjectNode();
@@ -137,7 +120,6 @@ public class McpProxyApproval {
                     "Tool execution requires approval before dispatch");
         }
     }
-
     public ResponseEntity<String> approvalRejectedFrame(String body, String toolName, ChatApproval row) {
         ObjectNode root = objectMapper.createObjectNode();
         root.put("jsonrpc", "2.0");

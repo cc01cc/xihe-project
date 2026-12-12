@@ -12,14 +12,11 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
 
-/** Split out of ChatController; reaches the controller through {@code c}. */
 class ChatRunStream {
     private final ChatController c;
-
     ChatRunStream(ChatController c) {
         this.c = c;
     }
-
     StreamRelayResult relayAgentStream(String sessionId, InputStream agentStream, String requestId,
                                        String runId, String userId, String workspaceId,
                                        AtomicBoolean approvalInFlight, boolean suppressOverflowError)
@@ -78,7 +75,6 @@ class ChatRunStream {
                 st.outcome, st.errorCode, st.budgetDimension, usageTotal, List.copyOf(st.terminalEvents),
                 st.runState, st.usageEnvelope, st.contextTruncation);
     }
-
     void flushEvent(ChatRunRelayState st, String sessionId, String requestId, String runId,
                             String userId, String workspaceId, AtomicBoolean approvalInFlight,
                             boolean suppressOverflowError, String eventName, String data) {
@@ -130,7 +126,6 @@ class ChatRunStream {
                     userId, workspaceId, st.runState);
         }
     }
-
     void applyDone(ChatRunRelayState st, String data) {
         Map<?, ?> donePayload = c.diagnostics.asMap(c.diagnostics.parsePayload("done", data));
         st.contextTruncation = c.diagnostics.contextTruncationOf(donePayload, st.contextTruncation);
@@ -146,7 +141,6 @@ class ChatRunStream {
             st.outcome = doneOutcome;
         }
     }
-
     void flushTail(ChatRunRelayState st, String sessionId, String requestId, String runId,
                            String userId, String workspaceId, boolean suppressOverflowError,
                            String eventName, String data) {
@@ -180,7 +174,6 @@ class ChatRunStream {
                     userId, workspaceId, st.runState);
         }
     }
-
     void recordStreamEvent(Map<String, Integer> eventCounts, String eventName, int payloadLength,
                                    String requestId, String sessionId, String runId, int eventIndex) {
         if (payloadLength <= 0) {
@@ -190,21 +183,17 @@ class ChatRunStream {
         ChatController.logger.debug("[LIFECYCLE] service=cp event=chat_stream_event_received requestId={} sessionId={} runId={} eventIndex={} eventName={} payloadLength={}",
                 requestId, sessionId, runId, eventIndex, eventName, payloadLength);
     }
-
     record StreamRelayResult(String assistantContent, String reasoningContent, String outcome,
                              String errorCode, String budgetDimension, int tokenCount,
                              List<ChatRunApproval.RelayedTerminalEvent> terminalEvents,
                              com.cc01cc.p.xihe.cp.mcp.McpRelayToolRecorder.RunState runState,
                              Map<?, ?> usageEnvelope, JsonNode agentContextTruncation) {
     }
-
     void collectEventContent(StringBuilder text, StringBuilder reasoning,
                                     String eventName, String payload) {
         if (payload == null || payload.isBlank()) {
             return;
         }
-        // Agent emits token/tool_call/tool_result/done; UI expects token for text.
-        // Accumulate assistant text from token and message events; ignore tool/status/done.
         if (!"token".equals(eventName) && !"message".equals(eventName)) {
             return;
         }
@@ -231,16 +220,13 @@ class ChatRunStream {
             text.append(s);
         }
     }
-
     void dispatchEvent(String sessionId, String eventName, String payload) {
         if (payload == null || payload.isBlank()) {
             return;
         }
-
         Object parsedPayload = c.diagnostics.parsePayload(eventName, payload);
         c.sseManager.send(sessionId, eventName, parsedPayload, null);
     }
-
     Object mapUsageCost(String runId, Object parsedPayload) {
         try {
             Map<?, ?> envelope = c.diagnostics.asMap(parsedPayload);
@@ -250,8 +236,6 @@ class ChatRunStream {
             }
             String model = c.diagnostics.stringValue(usage, "model");
             if (model == null) {
-                // A payload without a model key stays verbatim: aggregation handles such rows,
-                // no alert.
                 return parsedPayload;
             }
             Map<String, Object> usageCopy = new java.util.HashMap<>();
@@ -270,7 +254,6 @@ class ChatRunStream {
             return parsedPayload;
         }
     }
-
     void persistTransportTelemetry(String eventName, Map<?, ?> payload, String runId) {
         try {
             UUID attemptId = UUID.fromString(c.diagnostics.requiredString(payload, "attemptId"));

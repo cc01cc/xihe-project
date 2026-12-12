@@ -11,7 +11,6 @@ import tools.jackson.databind.node.ObjectNode;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
@@ -20,34 +19,14 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
-/**
- * The Session grant layer and its one resolution path.
- *
- * <p>Five layers, each only narrowing the one before it:</p>
- * <ol>
- *   <li>instance registry / hard bounds;</li>
- *   <li>workspace pool and defaults ({@link SessionGrantPools#workspacePool});</li>
- *   <li>Agent template / principal baseline ({@code allowedTools}, {@code allowedSkills},
- *       {@code allowedModels});</li>
- *   <li><b>this service</b>: the Session's own selection, stored in {@code session_grants};</li>
- *   <li>the Run freeze ({@code chat_run_grants}) that runtime reads instead of the live Session.</li>
- * </ol>
- *
- * <p>Every key has exactly one write path ({@link #write}); {@code NULL} means "inherit the layer
- * above" and {@code []} means "explicitly nothing". Out-of-bounds selections are refused with a
- * dedicated 403 code — never truncated silently, never repaired.</p>
- */
 @Service
 public class SessionGrantService {
-
     public static final String SOURCE_SESSION = "session";
     public static final String SOURCE_WORKSPACE = "workspace";
     public static final String SOURCE_BINDING = "binding";
     public static final String SOURCE_PERMISSION = "permission";
-
     public static final String TOOL_MODE_NONE = "none";
     public static final String TOOL_MODE_WORKSPACE = "workspace";
-
     private final SessionGrantRepository grants;
     private final ChatRunGrantRepository runGrants;
     private final SessionRepository sessions;
@@ -57,7 +36,6 @@ public class SessionGrantService {
     private final SessionGrantValidator validator;
     private final AuditLogger audit;
     private final ObjectMapper json;
-
     public SessionGrantService(SessionGrantRepository grants,
                                ChatRunGrantRepository runGrants,
                                SessionRepository sessions,
@@ -77,53 +55,34 @@ public class SessionGrantService {
         this.audit = audit;
         this.json = json;
     }
-
-    /** The stored selection. A {@code null} list inherits; an empty list means "none". */
     public record Selection(List<String> mcpServers, List<String> toolNames,
                             List<UUID> skillIds, List<UUID> credentialIds) {
     }
-
-    /** What the UI shows: effective values, their source layer and the bounding pools. */
     public record GrantView(String sessionId, long revision,
                             List<String> mcpServers, List<String> toolNames,
                             List<UUID> skillIds, List<UUID> credentialIds,
                             Sources sources, Available available,
                             FileRoot fileRoot, String toolMode, List<String> diagnostics) {
     }
-
     public record Sources(String mcpServers, String toolNames, String skillIds,
                           String credentialIds) {
     }
-
     public record Available(List<String> mcpServers, List<UUID> skillIds,
                             List<UUID> credentialIds) {
     }
-
     public record FileRoot(String rootId, String source) {
     }
-
-    /** Derived runtime mode, never a client knob. */
     public record ToolModeResolution(String mode, String source, String reason) {
     }
-
-    /** The concrete limits a runtime gate enforces. {@code null} sets mean "no narrowing here". */
     public record GrantLimits(Set<String> servers, Set<String> tools, Set<String> templateTools,
                               Set<UUID> skillIds, Set<UUID> credentialIds, boolean restricted) {
     }
-
-    /** The frozen admission result. */
     public record FrozenGrant(String sessionId, long revision, JsonNode document) {
     }
-
-    // ---------------------------------------------------------------------------------------
-    // Read / write (the only write path)
-    // ---------------------------------------------------------------------------------------
-
     @Transactional(readOnly = true)
     public GrantView read(String sessionId, String userId, String workspaceId) {
         return view(sessionService.requireReadable(sessionId, userId, workspaceId));
     }
-
     @Transactional
     public GrantView write(String sessionId, String userId, String workspaceId,
                            Selection selection, String expectedRevision) {
@@ -157,16 +116,6 @@ public class SessionGrantService {
                 "session_grant", sessionId, "revision=" + row.getRevision());
         return view(session);
     }
-
-    // ---------------------------------------------------------------------------------------
-    // Admission: validate the five layers and freeze
-    // ---------------------------------------------------------------------------------------
-
-    /**
-     * Validates the Session grant against the workspace pool and the Agent baseline, and returns the
-     * document that must be frozen on the Run. A violation is a 403 with a dedicated code: the
-     * caller must refuse the Run rather than run with a repaired value.
-     */
     @Transactional(readOnly = true)
     public FrozenGrant requireAdmissible(String sessionId, String userId, String workspaceId,
                                          String principalId, String provider, String model) {
@@ -180,12 +129,6 @@ public class SessionGrantService {
         return new FrozenGrant(sessionId, resolution.revision(),
                 frozenDocument(session, resolution));
     }
-
-    /**
-     * Persists the admission result for the Run's actual target Agent. SkillIds stored on the
-     * Session are intersected with that Agent's bindings, so a second target can never inherit the
-     * default TO's capabilities. Idempotent: a re-dispatch keeps the first frozen document.
-     */
     @Transactional
     public FrozenGrant freezeForRun(String runId, String sessionId, UUID principalId) {
         UUID run = SessionGrantJson.requireUuid(runId, "runId");
@@ -209,21 +152,12 @@ public class SessionGrantService {
         runGrants.save(frozen);
         return new FrozenGrant(sessionId, resolution.revision(), document);
     }
-
-    /** The frozen document for one Run, or empty when the Run predates the grant layer. */
     @Transactional(readOnly = true)
     public Optional<JsonNode> frozen(String runId) {
         UUID run = SessionGrantJson.uuidOrNull(runId);
         return run == null ? Optional.empty()
                 : runGrants.findById(run).map(ChatRunGrantRow::getGrantDocument);
     }
-
-    /**
-     * Limits for runtime enforcement. A call carrying a Run id must have that Run's freeze; there
-     * is no live-Session fallback for a Run-bound call. Discovery calls without a Run id may use
-     * the Session's live grant, and an absent Session grant means the workspace pool is the only
-     * narrowing.
-     */
     @Transactional(readOnly = true)
     public Optional<GrantLimits> limits(String runId, String sessionId) {
         Optional<JsonNode> frozen = frozen(runId);
@@ -249,24 +183,15 @@ public class SessionGrantService {
         return Optional.of(limitsOf(frozenDocument(live,
                 resolve(live, stored(row), row.getRevision(), true, null))));
     }
-
-    /** The Skills the Run may see, or empty when no grant narrows them. */
     @Transactional(readOnly = true)
     public Optional<Set<UUID>> allowedSkillIds(String runId, String sessionId) {
         return limits(runId, sessionId).map(GrantLimits::skillIds);
     }
-
-    /**
-     * Ratifies one issued tool name against the frozen limits. Built-in CP/system tools are not
-     * narrowed here — their face is governed by toolMode and the policy engine.
-     */
     public boolean allowsTool(GrantLimits limits, String issuedToolName, String serverName) {
         if (limits == null || !limits.restricted()) {
             return true;
         }
         if (serverName == null || serverName.isBlank()) {
-            // An unmapped tool under a restricting grant cannot be proven to belong to the
-            // selected pool, so it is refused.
             return false;
         }
         if (limits.servers() != null && !limits.servers().contains(serverName)) {
@@ -277,41 +202,17 @@ public class SessionGrantService {
         }
         return limits.templateTools() == null || limits.templateTools().contains(issuedToolName);
     }
-
     public boolean allowsCredential(GrantLimits limits, UUID credentialId) {
         return limits == null || !limits.restricted() || limits.credentialIds() == null
                 || limits.credentialIds().contains(credentialId);
     }
-
     public boolean allowsSkill(GrantLimits limits, UUID skillId) {
         return limits == null || !limits.restricted() || limits.skillIds().contains(skillId);
     }
-
-    // ---------------------------------------------------------------------------------------
-    // toolMode derivation
-    // ---------------------------------------------------------------------------------------
-
-    /**
-     * The run's tool face, derived from the Session's workspace instead of the request body.
-     *
-     * <p>{@code workspace} is the built-in tool face of a workspace Session: the Runtime's
-     * file/exec faces and the CP-owned tools exist even when no external MCP server or Skill was
-     * granted. An empty external grant means "no external tools", not "no tools". Only a
-     * workspace-less Session is {@code none}, because it has no workspace roots to act on.</p>
-     */
     @Transactional(readOnly = true)
     public ToolModeResolution effectiveToolMode(String sessionId, String userId, String workspaceId) {
         return effectiveToolMode(sessionId, userId, workspaceId, null);
     }
-
-    /**
-     * The same derivation for a target-Agent run.
-     *
-     * <p>The built-in face is a property of the Session's workspace, not of the target Agent; the
-     * target principal is still accepted because dispatch call sites carry it, and the external
-     * grant is narrowed per target later by {@link #requireAdmissible}. No Agent can turn the
-     * built-in file/exec face off by having an empty binding set.</p>
-     */
     @Transactional(readOnly = true)
     public ToolModeResolution effectiveToolMode(String sessionId, String userId, String workspaceId,
                                                 UUID principalId) {
@@ -325,17 +226,11 @@ public class SessionGrantService {
                 row == null ? SOURCE_WORKSPACE : SOURCE_SESSION,
                 row == null ? "workspace_default" : "session_grant");
     }
-
-    // ---------------------------------------------------------------------------------------
-    // Resolution
-    // ---------------------------------------------------------------------------------------
-
     private record Resolution(long revision, List<String> mcpServers, List<String> toolNames,
                               List<UUID> skillIds, List<UUID> credentialIds,
                               String serverSource, String skillSource, String credentialSource,
                               Set<String> templateTools, boolean templateToolRestricted) {
     }
-
     private Selection stored(SessionGrantRow row) {
         if (row == null) {
             return new Selection(null, null, null, null);
@@ -345,19 +240,16 @@ public class SessionGrantService {
                 SessionGrantJson.uuids(row.getSkillIds()),
                 SessionGrantJson.uuids(row.getCredentialIds()));
     }
-
     private Resolution resolve(Session session, Selection stored, long revision, boolean narrow,
                                UUID principalOverride) {
         UUID workspaceId = SessionGrantJson.uuidOrNull(session.getWorkspaceId());
         UUID userId = SessionGrantJson.uuidOrNull(session.getUserId());
         UUID principalId = principalOverride == null ? pools.sessionPrincipal(session) : principalOverride;
         boolean narrowToPrincipal = principalOverride != null;
-
         List<String> pool = pools.workspacePool(workspaceId);
         List<UUID> bound = pools.skillsAfterTemplateBaseline(
                 pools.boundSkillIds(principalId, userId, workspaceId), principalId, userId, workspaceId);
         SessionGrantPools.ToolBaseline baseline = pools.toolBaseline(principalId);
-
         List<String> mcpServers = stored.mcpServers() == null
                 ? new ArrayList<>(pool) : new ArrayList<>(stored.mcpServers());
         if ((narrow || narrowToPrincipal) && baseline.serverRestricted()) {
@@ -392,7 +284,6 @@ public class SessionGrantService {
                 stored.credentialIds() == null ? SOURCE_PERMISSION : SOURCE_SESSION,
                 baseline.tools(), baseline.toolRestricted());
     }
-
     private JsonNode frozenDocument(Session session, Resolution resolution) {
         ObjectNode document = SessionGrantJson.object(json);
         document.put("version", 1);
@@ -420,7 +311,6 @@ public class SessionGrantService {
         file.put("source", root.source() == null ? "" : root.source());
         return document;
     }
-
     private GrantLimits limitsOf(JsonNode document) {
         return new GrantLimits(
                 new LinkedHashSet<>(SessionGrantJson.texts(document.path("mcpServers"))),
@@ -435,11 +325,6 @@ public class SessionGrantService {
                         : null,
                 true);
     }
-
-    // ---------------------------------------------------------------------------------------
-    // View
-    // ---------------------------------------------------------------------------------------
-
     private GrantView view(Session session) {
         SessionGrantRow row = grants.findById(session.getId()).orElse(null);
         Selection stored = stored(row);
@@ -472,24 +357,17 @@ public class SessionGrantService {
                 new Available(pool, skills, credentials), fileRoot(session),
                 toolMode, List.copyOf(diagnostics));
     }
-
-    /**
-     * The one derivation of the tool face. A workspace Session always has its built-in face;
-     * external grants only decide which external tools are additionally visible.
-     */
     private static String toolModeForSession(Session session) {
         String workspaceId = session.getWorkspaceId();
         return workspaceId == null || workspaceId.isBlank()
                 ? TOOL_MODE_NONE : TOOL_MODE_WORKSPACE;
     }
-
     private FileRoot fileRoot(Session session) {
         if (session.getWorkingRootId() != null) {
             return new FileRoot(session.getWorkingRootId().toString(), "session");
         }
         return new FileRoot(null, "workspace_default");
     }
-
     private JsonNode encode(List<?> values) {
         return values == null ? null : SessionGrantJson.array(json, values);
     }

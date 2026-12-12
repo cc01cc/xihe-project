@@ -10,23 +10,13 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
 import org.springframework.http.HttpStatus;
-
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 
-/**
- * The stateless spawn helpers the two coordinators share.
- *
- * <p>They live here so no class in the cluster exceeds the 500-line threshold. The bodies take
- * {@code ObjectMapper} / {@code Logger} as parameters instead of reading instance fields.</p>
- */
 final class SpawnAgents {
-
     static final int MAX_SPAWN_ARGUMENTS_PREVIEW_LENGTH = PreviewLimits.ARGUMENTS_PREVIEW_CHARS;
-
-    /** The closed context-mode vocabulary. */
     static final String CONTEXT_MODE_CONTINUE = "continue";
     static final String CONTEXT_MODE_FRESH = "fresh";
     static final String CONTEXT_MODE_FORK = "fork";
@@ -34,12 +24,9 @@ final class SpawnAgents {
     static final String CONTEXT_MODE_SNAPSHOT = "snapshot";
     static final Set<String> CONTEXT_MODES = Set.of(CONTEXT_MODE_CONTINUE, CONTEXT_MODE_FRESH,
             CONTEXT_MODE_FORK, CONTEXT_MODE_REFS, CONTEXT_MODE_SNAPSHOT);
-    /** Anti-footgun rail: one durable context reference list cannot be unbounded. */
     static final int MAX_CONTEXT_REFS = 32;
-
     private SpawnAgents() {
     }
-
     static boolean spawnArgumentKeys(JsonNode args) {
         for (String key : args.propertyNames()) {
             if (!"prompt".equals(key) && !"agentPrincipalId".equals(key)
@@ -50,8 +37,6 @@ final class SpawnAgents {
         }
         return true;
     }
-
-    /** Normalizes the optional explicit target; a malformed value is rejected, never dropped. */
     static String spawnTargetPrincipalId(JsonNode target) {
         if (target == null) {
             return null;
@@ -65,8 +50,6 @@ final class SpawnAgents {
             throw invalidSpawnArguments();
         }
     }
-
-    /** The optional target Session being reused instead of creating a new child. */
     static String spawnTargetSessionId(JsonNode target) {
         if (target == null) {
             return null;
@@ -80,12 +63,6 @@ final class SpawnAgents {
             throw invalidSpawnArguments();
         }
     }
-
-    /**
-     * Context-mode parsing with the spawn defaults — a prompt-only call (no
-     * {@code targetSessionId}) gets a new child with no inherited context, and an explicit reuse
-     * defaults to {@code continue}.
-     */
     static String spawnContextMode(JsonNode mode, String targetSessionId) {
         String fallback = targetSessionId == null ? CONTEXT_MODE_FRESH : CONTEXT_MODE_CONTINUE;
         if (mode == null) {
@@ -99,19 +76,14 @@ final class SpawnAgents {
             throw invalidSpawnArguments();
         }
         if (CONTEXT_MODE_CONTINUE.equals(value) && targetSessionId == null) {
-            // "continue" without a target would silently degrade to fresh; refuse instead.
             throw invalidSpawnArguments();
         }
         if (targetSessionId != null && (CONTEXT_MODE_FRESH.equals(value)
                 || CONTEXT_MODE_REFS.equals(value) || CONTEXT_MODE_SNAPSHOT.equals(value))) {
-            // These modes always create a new child. Accepting a target would silently ignore it
-            // (fresh) or pretend the refs/snapshot came from that session; refuse instead.
             throw invalidSpawnArguments();
         }
         return value;
     }
-
-    /** {@code contextRefs} is only meaningful for {@code contextMode=refs}; strict on purpose. */
     static List<String> spawnContextRefs(JsonNode refs, String contextMode) {
         if (refs == null || refs.isNull()) {
             if (CONTEXT_MODE_REFS.equals(contextMode)) {
@@ -137,8 +109,6 @@ final class SpawnAgents {
         }
         return List.copyOf(values);
     }
-
-    /** {@code snapshotId} is only meaningful for {@code contextMode=snapshot}. */
     static String spawnSnapshotId(JsonNode snapshot, String contextMode) {
         if (snapshot == null || snapshot.isNull()) {
             if (CONTEXT_MODE_SNAPSHOT.equals(contextMode)) {
@@ -152,29 +122,17 @@ final class SpawnAgents {
         }
         return snapshot.textValue().trim();
     }
-
-    /**
-     * {@code fork} and {@code refs} materialise in this cut. {@code snapshot} is part of the frozen
-     * vocabulary but still depends on the persistent snapshot contract, so it must fail closed
-     * rather than degrade to fresh.
-     */
     static boolean isExecutableContextMode(String contextMode) {
         return CONTEXT_MODE_FRESH.equals(contextMode)
                 || CONTEXT_MODE_CONTINUE.equals(contextMode)
                 || CONTEXT_MODE_FORK.equals(contextMode)
                 || CONTEXT_MODE_REFS.equals(contextMode);
     }
-
     static String childAgentPrincipalIdFor(SpawnArguments arguments, ChatRun parentRun) {
         return arguments.targetAgentPrincipalId() != null
                 ? arguments.targetAgentPrincipalId()
                 : uuidStr(parentRun.getAgentPrincipalId());
     }
-
-    /**
-     * Target-side consent applies only to a different explicit target. No target or an
-     * explicit self-target is a clone of the caller, whose own opt-out must not veto its clone.
-     */
     static void requireExplicitTargetAccepts(
                                              com.cc01cc.p.xihe.cp.chat.spawn.AgentTargetDelegationGate gate,
                                              SpawnArguments arguments,
@@ -189,7 +147,6 @@ final class SpawnAgents {
                 parentRun.getWorkspaceId(), parentSession.getId().toString(),
                 parentRun.getId().toString(), toolCallId, caller);
     }
-
     static SpawnArguments deriveSpawnArguments(String argumentsPreview, ObjectMapper objectMapper,
                                                 Logger logger) {
         if (argumentsPreview == null || argumentsPreview.isBlank()
@@ -211,10 +168,6 @@ final class SpawnAgents {
             JsonNode contextRefs = args.get("contextRefs");
             JsonNode snapshotId = args.get("snapshotId");
             if (prompt == null && args.has("params")) {
-                // Read-side tolerance: preview may hold a whole JSON-RPC envelope instead of plain
-                // arguments. The write side stores plain arguments only; this tolerance stops a
-                // third-party path from re-introducing the envelope. The envelope must be a real
-                // tools/call with an object params.arguments; any other method is refused.
                 JsonNode params = args.get("params");
                 if (params != null && params.isObject()
                         && "tools/call".equals(args.path("method").asText(""))) {
@@ -230,8 +183,6 @@ final class SpawnAgents {
                     }
                 }
             }
-            // 纯参数形态只接受闭集参数：prompt / agentPrincipalId / targetSessionId / contextMode
-            // / contextRefs / snapshotId。
             if (prompt == null || !prompt.isTextual() || prompt.textValue().isBlank()
                     || (!envelope && !spawnArgumentKeys(args))) {
                 throw invalidSpawnArguments();
@@ -248,7 +199,6 @@ final class SpawnAgents {
             throw invalidSpawnArguments();
         }
     }
-
     static String authorizationBody(SpawnArguments arguments, ObjectMapper objectMapper) {
         tools.jackson.databind.node.ObjectNode body = objectMapper.createObjectNode();
         body.put("jsonrpc", "2.0");
@@ -274,15 +224,9 @@ final class SpawnAgents {
         }
         return body.toString();
     }
-
     static String authorizationBody(String content, ObjectMapper objectMapper) {
         return authorizationBody(new SpawnArguments(content, null), objectMapper);
     }
-
-    /**
-     * Canonical approval body for a spawn MCP request. The gate and the durable spawn path must
-     * freeze and consume the same arguments, including defaults a prompt-only body omitted.
-     */
     static String canonicalApprovalBody(String mcpBody, ObjectMapper objectMapper, Logger logger)
             throws JacksonException {
         JsonNode arguments = objectMapper.readTree(mcpBody).path("params").path("arguments");
@@ -292,22 +236,16 @@ final class SpawnAgents {
         SpawnArguments spawn = deriveSpawnArguments(arguments.toString(), objectMapper, logger);
         return authorizationBody(spawn, objectMapper);
     }
-
-    /** The durable spawn arguments: prompt plus the optional target principal/session and context mode. */
     record SpawnArguments(String prompt, String targetAgentPrincipalId, String targetSessionId,
                           String contextMode, List<String> contextRefs, String snapshotId) {
-
         SpawnArguments(String prompt, String targetAgentPrincipalId) {
             this(prompt, targetAgentPrincipalId, null, CONTEXT_MODE_FRESH, List.of(), null);
         }
     }
-
     record LockedSpawnParent(Session session, ChatRun run) {}
-
     static String uuidStr(UUID value) {
         return value == null ? null : value.toString();
     }
-
     static void requireUuid(String value, String field) {
         try {
             UUID.fromString(value);
@@ -315,26 +253,20 @@ final class SpawnAgents {
             throw new CpApiException(HttpStatus.BAD_REQUEST, "INVALID_REQUEST", field + " must be a UUID");
         }
     }
-
     static CpApiException spawnProvenanceConflict(String detail) {
         return new CpApiException(HttpStatus.CONFLICT, "SPAWN_PROVENANCE_CONFLICT", detail);
     }
-
     static CpApiException idempotencyConflict() {
         return new CpApiException(HttpStatus.CONFLICT, "IDEMPOTENCY_KEY_CONFLICT",
                 "Spawn event id was already used for a different request");
     }
-
     static CpApiException invalidSpawnArguments() {
         return new CpApiException(HttpStatus.BAD_REQUEST, ToolRefusalCodes.SPAWN_ARGUMENTS_INVALID,
                 "Durable spawn arguments must be a complete prompt-only object below the preview limit");
     }
-
     static CpApiException agentSpawnForbidden(String detail) {
         return new CpApiException(HttpStatus.FORBIDDEN, "FORBIDDEN", detail);
     }
-
-    /** A context mode the frozen vocabulary names but this cut cannot materialise. */
     static CpApiException contextModeUnsupported(String contextMode) {
         return new CpApiException(HttpStatus.CONFLICT, "SPAWN_CONTEXT_MODE_UNSUPPORTED",
                 "contextMode=" + contextMode

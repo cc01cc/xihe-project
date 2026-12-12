@@ -1,13 +1,10 @@
 package com.cc01cc.p.xihe.cp.chat;
 
 import org.junit.jupiter.api.Test;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/** The 503 diagnosis names the effective-model gate, never an instance-only cache reading. */
 class LlmReadinessReasonTest {
-
     @Test
     void missingEffectiveModelIsActionableAndNotLayerSpecific() {
         LlmReadinessReason.Diagnosis diagnosis = LlmReadinessReason.effectiveModelMissing();

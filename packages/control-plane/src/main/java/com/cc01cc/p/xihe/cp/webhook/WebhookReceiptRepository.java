@@ -2,38 +2,30 @@ package com.cc01cc.p.xihe.cp.webhook;
 
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
-
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
-/** Persistent replay and event-id identity; both uniqueness rules are database constraints. */
 @Repository
 public class WebhookReceiptRepository {
-
     public enum ReceiptKind {
         INSERTED,
         DUPLICATE_EVENT,
         REPLAYED_NONCE
     }
-
     public record ReceiptResult(ReceiptKind kind, UUID eventId) {
     }
-
     private final JdbcTemplate jdbc;
-
     public WebhookReceiptRepository(JdbcTemplate jdbc) {
         this.jdbc = jdbc;
     }
-
     public boolean nonceExists(UUID endpointId, String nonce) {
         return jdbc.queryForObject("""
                 SELECT EXISTS (SELECT 1 FROM webhook_receipts
                                WHERE endpoint_id = ? AND nonce = ?)
                 """, Boolean.class, endpointId, nonce);
     }
-
     public UUID eventIdForExternal(UUID endpointId, String externalEventId) {
         List<UUID> rows = jdbc.query("""
                 SELECT event_id FROM webhook_receipts
@@ -42,7 +34,6 @@ public class WebhookReceiptRepository {
                 endpointId, externalEventId);
         return rows.stream().findFirst().orElse(null);
     }
-
     public void insert(UUID receiptId, UUID endpointId, UUID eventId, String nonce,
                        String externalEventId, long requestTimestamp, String bodySha256,
                        Instant receivedAt) {
@@ -54,16 +45,6 @@ public class WebhookReceiptRepository {
                 """, receiptId, endpointId, eventId, nonce, externalEventId, requestTimestamp,
                 bodySha256, Timestamp.from(receivedAt));
     }
-
-    /**
-     * Inserts one receipt and maps the two unique constraints to their distinct meanings.
-     *
-     * <p>The endpoint+external-event-id constraint is an idempotent duplicate (return the winning
-     * event id); the endpoint+nonce constraint is a replay (refuse). Both are checked again after
-     * a concurrent insert, so the caller never has to guess which request won. {@code ON CONFLICT
-     * DO NOTHING} keeps the PostgreSQL transaction usable after a racing insert; catching a unique
-     * violation would leave the transaction aborted and make the follow-up reads fail.</p>
-     */
     public ReceiptResult insertOrGet(UUID receiptId, UUID endpointId, UUID eventId, String nonce,
                                      String externalEventId, long requestTimestamp,
                                      String bodySha256, Instant receivedAt) {

@@ -3,12 +3,9 @@ package com.cc01cc.p.xihe.cp.chat;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
-/** The continuation envelope sent to the Agent. */
 final class ChatRunAgentContinuation {
-
     private ChatRunAgentContinuation() {
     }
-
     static Map<String, Object> build(ChatRunExecContext ctx) {
         if (ctx.continuationContext == null) {
             return null;

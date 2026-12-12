@@ -7,32 +7,16 @@ import tools.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
-
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.UUID;
 
-/**
- * Internal read-only aggregation over the session's
- * llm.usage context events.
- * NOT a public API surface — consumers are tests and back-testing.
- *
- * Recomputation contract: sums are derived from the per-run snapshots;
- * rows without a {@code model} key count toward {@code partial} but
- * contribute nothing to cost sums and never trigger alerts.
- *
- * Aggregation runs on ONE branch path — a sibling branch's
- * usage never enters this branch's sums.
- */
 @Service
 public class UsageAggregator {
-
     private static final Logger log = LoggerFactory.getLogger(UsageAggregator.class);
-
     private final EventStoreService eventStore;
     private final com.cc01cc.p.xihe.cp.chat.service.BranchPathService branchPathService;
     private final ObjectMapper objectMapper;
-
     public UsageAggregator(EventStoreService eventStore,
                            com.cc01cc.p.xihe.cp.chat.service.BranchPathService branchPathService,
                            ObjectMapper objectMapper) {
@@ -40,24 +24,9 @@ public class UsageAggregator {
         this.branchPathService = branchPathService;
         this.objectMapper = objectMapper;
     }
-
-    /**
-     * Aggregated usage for the Session root path (selector-less entry;
-     * a Session without a root row can only hold Session/global events).
-     */
     public Agg aggregate(UUID sessionId) {
         return aggregate(sessionId, null);
     }
-
-    /**
-     * Aggregated usage visible on {@code branchId}'s path. {@code branchId}
-     * null selects the Session root path; a supplied foreign/forged branch
-     * fails closed via branch path resolution.
-     *
-     * <p>{@code sumCost} is null when no row carries a cost; {@code partial} is
-     * true when any snapshot lacks a computable cost (unmapped, fallback or
-     * true when any snapshot lacks a computable cost (unmapped, fallback or a row without a model key).
-     */
     public Agg aggregate(UUID sessionId, String branchId) {
         long sumIn = 0;
         long sumOut = 0;
@@ -99,7 +68,6 @@ public class UsageAggregator {
         }
         return new Agg(sumIn, sumOut, sumCost, withCost, withoutCost, withoutCost > 0);
     }
-
     public record Agg(long sumInputTokens, long sumOutputTokens, BigDecimal sumCost,
                       int runsWithCost, int runsWithoutCost, boolean partial) {}
 }

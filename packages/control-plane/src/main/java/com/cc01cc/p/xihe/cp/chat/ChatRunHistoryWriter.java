@@ -5,29 +5,15 @@ import com.cc01cc.p.xihe.cp.chat.repository.ChatRunHistoryRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
-
 import java.util.UUID;
 
-/**
- * Sole writer of {@code chat_run_history}.
- *
- * <p>Runs inside the caller's transaction so a history row commits or rolls back
- * with the transition it describes. Callers must already hold the ChatRun row
- * lock (terminal/recovery transaction) or be the sole writer of the row
- * (startup restore), which is what makes the {@code max(sequence)+1} allocation
- * safe.</p>
- */
 @Service
 public class ChatRunHistoryWriter {
-
     private static final Logger logger = LoggerFactory.getLogger(ChatRunHistoryWriter.class);
-
     private final ChatRunHistoryRepository history;
-
     public ChatRunHistoryWriter(ChatRunHistoryRepository history) {
         this.history = history;
     }
-
     public void append(String eventType, String source, String actorType,
                        UUID runId, UUID sessionId, String fromStatus, String toStatus,
                        String terminalOutcome, String errorCode, String payload) {

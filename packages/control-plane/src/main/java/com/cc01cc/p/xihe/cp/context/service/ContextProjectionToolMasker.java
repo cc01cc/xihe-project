@@ -8,31 +8,25 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 final class ContextProjectionToolMasker {
-
     private static final Logger logger = LoggerFactory.getLogger(ContextProjectionToolMasker.class);
     private final ObjectMapper objectMapper;
-
     ContextProjectionToolMasker(ObjectMapper objectMapper) {
         this.objectMapper = objectMapper;
     }
-
     static final class ReplayState {
         final java.util.Map<String, java.util.List<JsonNode>> runMessages = new java.util.HashMap<>();
         final java.util.Map<JsonNode, java.util.List<JsonNode>> carrierOccurrences = new java.util.IdentityHashMap<>();
         final java.util.Map<JsonNode, String> runOfMessage = new java.util.IdentityHashMap<>();
         final java.util.Set<String> blockedRuns = new java.util.HashSet<>();
     }
-
     static final int ARG_LIMIT = 4096;
     static final int ARG_PREFIX_CHARS = 4000;
     static final int JSON_PREVIEW_LIMIT = 4096;
     static final String JSON_TRUNCATED_SUFFIX = "...[truncated]";
-    /** Historical tool bodies are untrusted unless a reader can prove a current schema match. */
     static final String UNSAFE_TOOL_RESULT_PLACEHOLDER =
             "Tool result withheld from durable history because no checkpoint-safe output schema is registered.";
     static final String CREDENTIAL_RESULT_PLACEHOLDER =
             "<credential variable token; five minute TTL>";
-
     static String utf16SafeCut(String value, int limit) {
         if (value.length() <= limit) {
             return value;
@@ -43,11 +37,6 @@ final class ContextProjectionToolMasker {
         }
         return value.substring(0, cut);
     }
-
-    /** Marker objects must themselves serialize within ARG_LIMIT: the prefix is a
-     * JSON string value, so escaping inflates it (\\ ×2, controls up to ×6) past the
-     * frozen limit — the Python {@code _fit_marker_payload} mirrors this. Shrink
-     * iteratively by the observed ratio. */
     static ObjectNode shrinkMarker(ObjectNode marker, String textKey) {
         for (int i = 0; i < 8 && marker.toString().length() > ARG_LIMIT; i++) {
             String text = marker.get(textKey).asText("");
@@ -59,8 +48,6 @@ final class ContextProjectionToolMasker {
             if (keep >= text.length()) {
                 keep = text.length() - 1;
             }
-            // The shrink cut must not split a surrogate pair either — same rule as
-            // utf16SafeCut.
             if (keep > 0 && Character.isHighSurrogate(text.charAt(keep - 1))) {
                 keep--;
             }
@@ -71,9 +58,6 @@ final class ContextProjectionToolMasker {
         }
         return marker;
     }
-
-    /** Complete raw arguments bounded by the frozen 4096 limit — truncation replaces
-     * the object with an explicit marker, never an in-place value rewrite. */
     JsonNode boundArguments(JsonNode raw) {
         if (raw == null || raw.isNull()) {
             return objectMapper.createObjectNode();
@@ -100,7 +84,6 @@ final class ContextProjectionToolMasker {
         marker.put("__prefix__", utf16SafeCut(serialized, ARG_PREFIX_CHARS));
         return shrinkMarker(marker, "__prefix__");
     }
-
     ObjectNode toolCallEntry(String callId, String toolName, JsonNode arguments) {
         ObjectNode entry = objectMapper.createObjectNode();
         entry.put("call_id", callId);
@@ -108,17 +91,10 @@ final class ContextProjectionToolMasker {
         entry.set("arguments", arguments);
         return entry;
     }
-
     static boolean isToolResult(JsonNode message) {
         return message != null && message.isObject()
                 && "tool".equals(message.path("role").asText(""));
     }
-
-    /**
-     * Idempotency: the projection is rebuilt from the event log on every read (no
-     * cross-request state), so the duplicate checks are linear scans over the
-     * current messages — the accepted O(events × messages) cost.
-     */
     static boolean hasDeclarationFor(ArrayNode messages, String callId, String runId, ReplayState replay) {
         for (JsonNode message : messages) {
             if (runId != null && !runId.equals(replay.runOfMessage.get(message))) {
@@ -139,8 +115,6 @@ final class ContextProjectionToolMasker {
         }
         return false;
     }
-
-    /** First-wins: a replayed {@code tool.result} repeats one fact. */
     static boolean hasResultFor(ArrayNode messages, String callId, String runId, ReplayState replay) {
         for (JsonNode message : messages) {
             if ((runId == null || runId.equals(replay.runOfMessage.get(message)))
@@ -150,18 +124,7 @@ final class ContextProjectionToolMasker {
         }
         return false;
     }
-
-    /**
-     * Assistant tool-call declarations join the projected history; consecutive
-     * declarations merge into ONE ai message. A payload without a resolvable call
-     * id must not fabricate a pair — it degrades to an explicit ai text fact (the
-     * snapshot never emits {@code system}: buildForkSeed only accepts human/ai/tool
-     * roles).
-     */
     void addToolCalled(ObjectNode context, ObjectNode payload, String runId, ReplayState replay) {
-        // The schemaVersion 2 spellings are canonical, but {@code context_events}
-        // rows are immutable and a row may use the v1 keys. Read both so a
-        // declaration keeps its pair instead of degrading to an unpaired text fact.
         String callId = payload.path("toolCallId").asText(payload.path("call_id").asText(""));
         String toolName = payload.path("toolName").asText(payload.path("tool_name").asText(""));
         JsonNode rawArguments = payload.hasNonNull("arguments")
@@ -177,9 +140,6 @@ final class ContextProjectionToolMasker {
             messages.add(fact);
             return;
         }
-        // A declaration already present for this call id wins — no second ref,
-        // no second message (degraded payloads carry no id and are never
-        // deduplicated).
         if (hasDeclarationFor(messages, callId, runId, replay)) {
             logger.info("[LIFECYCLE] service=cp event=duplicate_declaration_ignored toolCallId={}", callId);
             return;
@@ -203,9 +163,6 @@ final class ContextProjectionToolMasker {
         message.set("tool_calls", calls);
         messages.add(message);
     }
-
-    /** Whitelist passthrough for object results: only bounded preview metadata
-     * fields move onto the projected message. */
     void putResultWhitelist(ObjectNode message, ObjectNode result) {
         if (result.path("truncated").asBoolean(false)) {
             message.put("truncated", true);
@@ -223,9 +180,6 @@ final class ContextProjectionToolMasker {
             message.put("error_code", errorCode.asText(""));
         }
     }
-
-    /** A content-less object or array normalizes to a bounded JSON preview; the cut
-     * is explicit ({@code truncated} + {@code legacy_normalized}). */
     void putBoundedJsonPreview(ObjectNode message, JsonNode value) {
         String serialized = value.toString();
         if (serialized.length() <= JSON_PREVIEW_LIMIT) {
@@ -235,27 +189,13 @@ final class ContextProjectionToolMasker {
         message.put("content", utf16SafeCut(serialized, JSON_PREVIEW_LIMIT - JSON_TRUNCATED_SUFFIX.length()) + JSON_TRUNCATED_SUFFIX);
         message.put("truncated", true);
     }
-
-    /**
-     * Every projected tool result is withheld, so no tool output body can reach durable history.
-     *
-     * <p>{@code acquire_credential} is handled the same way on both sides. Unlike that tool, a
-     * {@code skill_read} body needs <b>no branch here</b>: the projection withholds every result
-     * unconditionally, so the body cannot appear in the projected context at all — a strictly
-     * tighter ceiling than the hash/length/preview record {@code ContextEventPayloadSafety} keeps
-     * for the event payload. Adding a preview branch here would only widen it.</p>
-     */
     void putResultContent(ObjectNode message, JsonNode result) {
         message.put("content", UNSAFE_TOOL_RESULT_PLACEHOLDER);
     }
-
     void addToolResult(ObjectNode context, ObjectNode payload, long sequence, String runId, ReplayState replay) {
         String callId = payload.path("toolCallId").asText(payload.path("call_id").asText(""));
         String toolName = payload.path("toolName").asText(payload.path("tool_name").asText(""));
         ArrayNode messages = (ArrayNode) context.get("messages");
-        // First-wins on the call id — a replayed event is the same fact, so the
-        // first result stays authoritative. A blank or absent id has no dedup key,
-        // so that result is projected as degraded.
         if (!callId.isBlank() && hasResultFor(messages, callId, runId, replay)) {
             logger.info("[LIFECYCLE] service=cp event=duplicate_result_ignored toolCallId={}", callId);
             return;
@@ -276,8 +216,6 @@ final class ContextProjectionToolMasker {
         message.put("status", status.isBlank() ? "completed" : status);
         messages.add(message);
     }
-
-    /** Keep provider-required call/result shape while hiding every historical body. */
     ArrayNode maskNativeToolOutputs(String apiTypeId, JsonNode records) {
         ArrayNode safe = objectMapper.createArrayNode();
         if (records == null || !records.isArray()) {
@@ -332,7 +270,6 @@ final class ContextProjectionToolMasker {
         }
         return safe;
     }
-
     java.util.Set<String> nativeCredentialCallIds(String apiTypeId, JsonNode records) {
         java.util.Set<String> ids = new java.util.HashSet<>();
         String shape = com.cc01cc.p.xihe.cp.provider.ApiTypeShapes.of(apiTypeId);
@@ -357,5 +294,4 @@ final class ContextProjectionToolMasker {
         }
         return ids;
     }
-
 }

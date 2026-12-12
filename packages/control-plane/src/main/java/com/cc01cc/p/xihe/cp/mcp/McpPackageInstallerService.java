@@ -2,7 +2,6 @@ package com.cc01cc.p.xihe.cp.mcp;
 
 import static com.cc01cc.p.xihe.cp.mcp.InstanceMcpRegistryTypes.InstanceMcpServerView;
 import static com.cc01cc.p.xihe.cp.mcp.InstanceMcpRegistryTypes.UpsertRequest;
-
 import com.cc01cc.p.xihe.cp.audit.AuditLogger;
 import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.runtime.NodeRuntimeManager;
@@ -12,7 +11,6 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
-
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -26,25 +24,11 @@ import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.locks.ReentrantLock;
 
-/**
- * Installable MCP server packages.
- *
- * <p>An install fetches a zip (url) or copies a directory, verifies a SHA-256 digest, validates
- * {@code mcp-manifest.json}, and extracts it under {@code cp.mcp.package-root}. The registry row
- * only stores the relative install path and package identity, so the database never carries a
- * host-specific absolute path.</p>
- *
- * <p>v1 intentionally supports SHA-256 only. Signatures are not implemented; unsigned packages are
- * accepted when the digest is pinned, and a future signing key would be an additive field.
- * stdio env is rejected by {@link McpPackageManifest} before it can reach an instance row.</p>
- */
 @Service
 public class McpPackageInstallerService {
-
     private static final Logger logger = LoggerFactory.getLogger(McpPackageInstallerService.class);
     private static final int MAX_MANIFEST_BYTES = 1024 * 1024;
     private static final String AUDIT_RESOURCE = "mcp_package";
-
     private final McpPackageRepository packages;
     private final InstanceMcpServerRepository servers;
     private final InstanceMcpRegistryService registry;
@@ -53,14 +37,11 @@ public class McpPackageInstallerService {
     private final AuditLogger audit;
     private final ObjectMapper json;
     private final Map<String, ReentrantLock> locks = new ConcurrentHashMap<>();
-
-    /** Direct-construction seam; Spring uses the autowired constructor below. */
     McpPackageInstallerService(McpPackageRepository packages, InstanceMcpServerRepository servers,
             InstanceMcpRegistryService registry, McpPackageSourceService sources,
             AuditLogger audit, ObjectMapper json) {
         this(packages, servers, registry, sources, null, audit, json);
     }
-
     @Autowired
     public McpPackageInstallerService(
             McpPackageRepository packages,
@@ -78,7 +59,6 @@ public class McpPackageInstallerService {
         this.audit = audit;
         this.json = json;
     }
-
     public List<PackageView> list() {
         List<McpPackage> rows = packages.findAllByOrderByPackageIdAscInstalledAtDesc();
         Map<String, String> currentVersion = new LinkedHashMap<>();
@@ -89,11 +69,9 @@ public class McpPackageInstallerService {
                 .map(row -> toView(row, currentVersion.get(row.getPackageId())))
                 .toList();
     }
-
     public long totalBytes() {
         return packages.findAll().stream().mapToLong(McpPackage::getSizeBytes).sum();
     }
-
     public PackageView install(String actorUserId, InstallRequest request) {
         if (request == null) {
             throw invalid("request body is required");
@@ -160,14 +138,12 @@ public class McpPackageInstallerService {
             lock.unlock();
         }
     }
-
     public InstallResult installAndBind(String actorUserId, InstallRequest request, String serverName) {
         PackageView installed = install(actorUserId, request);
         InstanceMcpServerView server =
                 bind(actorUserId, installed.id(), serverName);
         return new InstallResult(installed, server);
     }
-
     public InstanceMcpServerView bind(
             String actorUserId, String packageId, String serverName) {
         List<McpPackage> versions = versions(packageId);
@@ -208,7 +184,6 @@ public class McpPackageInstallerService {
                 "server=" + name + " version=" + manifest.version());
         return view;
     }
-
     public PackageView rollback(String actorUserId, String packageId) {
         List<McpPackage> versions = versions(packageId);
         if (versions.size() < 2) {
@@ -247,7 +222,6 @@ public class McpPackageInstallerService {
                         + " servers=" + bound.size());
         return toView(previous, previous.getVersion());
     }
-
     public void uninstall(String actorUserId, String packageId) {
         List<McpPackage> versions = versions(packageId);
         long bound = servers.findAllByOrderByNameAsc().stream()
@@ -265,7 +239,6 @@ public class McpPackageInstallerService {
         audit.recordInstanceDurableChange(actorUserId, "mcp_package_uninstalled",
                 AUDIT_RESOURCE, packageId, "versions=" + versions.size());
     }
-
     private McpPackageManifest readManifest(Path staging) throws IOException {
         Path manifestPath = staging.resolve(McpPackageManifest.FILE_NAME);
         if (!Files.isRegularFile(manifestPath)) {
@@ -276,7 +249,6 @@ public class McpPackageInstallerService {
         }
         return McpPackageManifest.parse(Files.readAllBytes(manifestPath));
     }
-
     private List<McpPackage> versions(String packageId) {
         List<McpPackage> versions = packages.findByPackageIdOrderByInstalledAtDesc(packageId);
         if (versions.isEmpty()) {
@@ -285,7 +257,6 @@ public class McpPackageInstallerService {
         }
         return versions;
     }
-
     private McpPackageManifest manifestOf(McpPackage row) {
         try {
             return json.treeToValue(row.getManifest(), McpPackageManifest.class);
@@ -295,7 +266,6 @@ public class McpPackageInstallerService {
                     "stored manifest is not readable for package " + row.getPackageId(), e);
         }
     }
-
     private ResolvedCommand resolve(McpPackageManifest manifest, Path installDir) {
         Path cwd = installDir.resolve(manifest.workingDirectory()).normalize();
         if (!cwd.startsWith(installDir)) {
@@ -340,7 +310,6 @@ public class McpPackageInstallerService {
         }
         return new ResolvedCommand(program, args, cwd.toString());
     }
-
     private void requireMinimumNodeVersion(String minVersion) {
         if (minVersion == null || minVersion.isBlank()) {
             return;
@@ -354,7 +323,6 @@ public class McpPackageInstallerService {
                     + installed);
         }
     }
-
     private static int compareVersions(String left, String right) {
         String[] a = left.split("[.-]");
         String[] b = right.split("[.-]");
@@ -368,7 +336,6 @@ public class McpPackageInstallerService {
         }
         return 0;
     }
-
     private static int numericPart(String value) {
         int end = 0;
         while (end < value.length() && Character.isDigit(value.charAt(end))) {
@@ -376,7 +343,6 @@ public class McpPackageInstallerService {
         }
         return end == 0 ? 0 : Integer.parseInt(value.substring(0, end));
     }
-
     private static boolean isRelativePath(String value) {
         if (value == null) {
             return false;
@@ -384,7 +350,6 @@ public class McpPackageInstallerService {
         String normalized = value.replace('\\', '/');
         return normalized.startsWith("./") || normalized.startsWith("../");
     }
-
     private static boolean pathLike(String value) {
         if (value == null || value.isBlank()) {
             return false;
@@ -392,21 +357,17 @@ public class McpPackageInstallerService {
         String normalized = value.replace('\\', '/');
         return normalized.contains("/") || normalized.startsWith(".");
     }
-
     private static void requireInside(Path root, Path candidate, String field) {
         if (!candidate.startsWith(root)) {
             throw invalid(field + " escapes the package directory");
         }
     }
-
     private Path packageRoot() {
         return sources.packageRoot();
     }
-
     private Path installDirectory(String packageId, String version) {
         return packageRoot().resolve(packageId).resolve(version).normalize();
     }
-
     private Path installDirectory(McpPackage row) {
         Path root = packageRoot();
         Path path = root.resolve(row.getInstallPath()).normalize();
@@ -416,7 +377,6 @@ public class McpPackageInstallerService {
         }
         return path;
     }
-
     private static String normalizeSourceKind(String raw) {
         String kind = raw == null ? "" : raw.trim().toLowerCase(Locale.ROOT);
         if (!"url".equals(kind) && !"directory".equals(kind)) {
@@ -424,7 +384,6 @@ public class McpPackageInstallerService {
         }
         return kind;
     }
-
     private static String requireSource(String raw) {
         String source = raw == null ? "" : raw.trim();
         if (source.isEmpty()) {
@@ -435,7 +394,6 @@ public class McpPackageInstallerService {
         }
         return source;
     }
-
     private static String normalizeDigest(String raw) {
         if (raw == null || raw.isBlank()) {
             return null;
@@ -446,11 +404,9 @@ public class McpPackageInstallerService {
         }
         return digest;
     }
-
     private ReentrantLock lockFor(String key) {
         return locks.computeIfAbsent(key, ignored -> new ReentrantLock());
     }
-
     private PackageView toView(McpPackage row, String currentVersion) {
         return new PackageView(
                 row.getPackageId(),
@@ -466,19 +422,14 @@ public class McpPackageInstallerService {
                 manifestOf(row),
                 row.getInstalledAt());
     }
-
     private static CpApiException invalid(String detail) {
         return new CpApiException(HttpStatus.BAD_REQUEST, "MCP_PACKAGE_SOURCE_INVALID", detail);
     }
-
     private static CpApiException conflict(String code, String detail) {
         return new CpApiException(HttpStatus.CONFLICT, code, detail);
     }
-
     private record ResolvedCommand(String command, List<String> args, String cwd) {}
-
     public record InstallRequest(String sourceType, String source, String sha256, String expectedId) {}
-
     public record PackageView(
             String id,
             String name,
@@ -492,7 +443,6 @@ public class McpPackageInstallerService {
             String currentVersion,
             McpPackageManifest manifest,
             Instant installedAt) {}
-
     public record InstallResult(
             PackageView packageView,
             InstanceMcpServerView server) {}

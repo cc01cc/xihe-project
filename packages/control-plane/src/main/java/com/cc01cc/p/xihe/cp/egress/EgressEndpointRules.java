@@ -5,11 +5,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
-/** Parsing and matching for the provider egress allowlist. */
 final class EgressEndpointRules {
-
     private EgressEndpointRules() {}
-
     static List<EndpointRule> parse(String raw) {
         List<EndpointRule> rules = new ArrayList<>();
         if (raw == null || raw.isBlank()) {
@@ -28,14 +25,11 @@ final class EgressEndpointRules {
         }
         return List.copyOf(rules);
     }
-
     static EndpointRule parseEntry(String entry) {
         if (entry.contains("://")) {
             URI uri = URI.create(entry);
             String host = normalizeHost(uri.getHost());
             if (host.isBlank()) {
-                // A wildcard origin (`https://*.trusted.example`) is a valid rule shape but not a
-                // parseable URI authority; the matcher supports it, so recover the host here.
                 String authority = uri.getRawAuthority();
                 if (authority != null && authority.startsWith("*.")) {
                     host = normalizeHost(authority);
@@ -52,7 +46,6 @@ final class EgressEndpointRules {
             }
             return new EndpointRule(scheme, host, effectivePort(uri));
         }
-
         String host = entry;
         Integer port = null;
         if (entry.startsWith("[")) {
@@ -82,12 +75,10 @@ final class EgressEndpointRules {
         }
         if (host.contains("/") || host.contains("?") || host.contains("#")
                 || host.contains("@")) {
-            // A bare entry is scheme-less; it still may not smuggle a path/query/userinfo.
             throw new IllegalArgumentException("origin entries must contain only host and port");
         }
         return new EndpointRule(null, host, port);
     }
-
     static List<String> parseHosts(String raw) {
         List<String> hosts = new ArrayList<>();
         if (raw == null || raw.isBlank()) {
@@ -101,14 +92,12 @@ final class EgressEndpointRules {
         }
         return List.copyOf(hosts);
     }
-
     static int effectivePort(URI uri) {
         if (uri.getPort() != -1) {
             return uri.getPort();
         }
         return "https".equalsIgnoreCase(uri.getScheme()) ? 443 : 80;
     }
-
     static String normalizeHost(String host) {
         if (host == null) {
             return "";
@@ -119,7 +108,6 @@ final class EgressEndpointRules {
         }
         return normalized;
     }
-
     private static int parsePort(String value) {
         try {
             int port = Integer.parseInt(value);
@@ -131,7 +119,6 @@ final class EgressEndpointRules {
             throw new IllegalArgumentException("port must be numeric", invalid);
         }
     }
-
     record EndpointRule(String scheme, String host, Integer port) {
         boolean matches(URI uri, String candidateHost, int candidatePort) {
             if (scheme != null && (uri.getScheme() == null

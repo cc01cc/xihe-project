@@ -7,7 +7,6 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.stereotype.Service;
-
 import java.io.IOException;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -18,12 +17,9 @@ import java.util.Optional;
 
 @Service
 public class ApiInputTypeService {
-
     private static final Logger logger = LoggerFactory.getLogger(ApiInputTypeService.class);
     private static final List<String> OPERATIONS = List.of("chat", "embedding");
-
     private final List<Map<String, Object>> definitions;
-
     public ApiInputTypeService(ObjectMapper objectMapper) {
         try (var input = new ClassPathResource("api-input-types/api-input-types.json").getInputStream()) {
             JsonNode root = objectMapper.readTree(input);
@@ -39,7 +35,6 @@ public class ApiInputTypeService {
             throw new IllegalStateException("API Type registry initialization failed", e);
         }
     }
-
     private void validate(List<Map<String, Object>> loaded) {
         java.util.Set<String> keys = new java.util.HashSet<>();
         for (Map<String, Object> definition : loaded) {
@@ -68,7 +63,6 @@ public class ApiInputTypeService {
             }
         }
     }
-
     private void validateChatWire(Object rawWire) {
         if (!(rawWire instanceof Map<?, ?> wire)) {
             throw new IllegalStateException("Chat API Type is missing wire profile");
@@ -97,12 +91,10 @@ public class ApiInputTypeService {
             throw new IllegalStateException("API Type streamEvents.eventPrefix must be a non-blank string");
         }
     }
-
     @SuppressWarnings("unchecked")
     private static Map<String, Object> immutableDefinition(Map<String, Object> definition) {
         return (Map<String, Object>) immutableValue(definition);
     }
-
     private static Object immutableValue(Object value) {
         if (value instanceof Map<?, ?> map) {
             Map<String, Object> copy = new LinkedHashMap<>();
@@ -122,11 +114,9 @@ public class ApiInputTypeService {
         }
         throw new IllegalStateException("API Type contract fields must be immutable JSON scalars, arrays or objects");
     }
-
     public List<Map<String, Object>> list() {
         return definitions;
     }
-
     public Optional<Map<String, Object>> find(String apiTypeId, int version) {
         return definitions.stream()
                 .filter(definition -> apiTypeId.equals(definition.get("apiTypeId"))
@@ -134,21 +124,16 @@ public class ApiInputTypeService {
                         && number.intValue() == version)
                 .findFirst();
     }
-
     public Map<String, Object> require(String apiTypeId, int version) {
         return find(apiTypeId, version)
                 .orElseThrow(() -> new IllegalArgumentException("Unsupported API Type: " + apiTypeId + "@" + version));
     }
-
     public boolean contains(String apiTypeId, int version) {
         return find(apiTypeId, version).isPresent();
     }
-
     public String operation(String apiTypeId, int version) {
         return Objects.toString(require(apiTypeId, version).get("operation"), "");
     }
-
-    /** Behaviour profile for this API Type; for chat this is the registry wire renderer/parser family. */
     public String shape(String apiTypeId, int version) {
         Map<String, Object> definition = require(apiTypeId, version);
         if (!"chat".equals(definition.get("operation"))) {
@@ -160,8 +145,6 @@ public class ApiInputTypeService {
         }
         return Objects.toString(profile.get("renderer"), "");
     }
-
-    /** Base-URL path prefix this API Type requires, e.g. {@code /v1}. */
     public String requiredBaseSuffix(String apiTypeId, int version) {
         return Objects.toString(require(apiTypeId, version).get("requiredBaseSuffix"), "");
     }

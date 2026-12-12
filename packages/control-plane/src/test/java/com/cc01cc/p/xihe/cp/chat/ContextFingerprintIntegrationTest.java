@@ -15,7 +15,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
-
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -25,51 +24,31 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * Migration + write-once dispatch write + read-side absence naming against a real
- * migrated PostgreSQL schema.
- *
- * <p>The unit tests pin the document shape, this test
- * pins that the column really exists as {@code jsonb}, that the SQL guard makes the write genuinely
- * write-once, that the stored document stays small enough, and that the read
- * envelope names absence instead of faking a state.
- */
 class ContextFingerprintIntegrationTest extends AbstractReusableIntegrationTest {
-
     private static final ObjectMapper MAPPER = new ObjectMapper();
-
     @Autowired
     private UserRepository userRepository;
-
     @Autowired
     private WorkspaceFixture workspaceFixture;
-
     @Autowired
     private SessionRepository sessionRepository;
-
     @Autowired
     private ChatRunRepository chatRunRepository;
-
     @Autowired
     private ContextFingerprintRecorder recorder;
-
     @Autowired
     private ProviderRequestFingerprintRecorder providerRequestRecorder;
-
     @Autowired
     private JdbcTemplate jdbcTemplate;
-
     private String userId;
     private String workspaceId;
     private String sessionId;
     private String runId;
     private static final String BRANCH_ID = "66666666-6666-4666-8666-666666666666";
-
     @BeforeEach
     void seedRun() {
         User user = userRepository.save(new User(
@@ -85,12 +64,6 @@ class ContextFingerprintIntegrationTest extends AbstractReusableIntegrationTest 
         chatRunRepository.saveAndFlush(new ChatRun(runId, sessionId, userId, workspaceId,
                 "cf-key-" + runId, "hash", "provider", "model", "none", "accepted"));
     }
-
-    /**
-     * Dispatch consumes the Run's frozen document. The fixture seeds the same
-     * {@code values} adapter shape the run payload projects, so this test exercises the
-     * real DataIntegrity guards instead of an empty row.
-     */
     private static tools.jackson.databind.JsonNode configSnapshot() {
         var snapshot = MAPPER.createObjectNode();
         snapshot.put("digest", "fixture-digest");
@@ -100,7 +73,6 @@ class ContextFingerprintIntegrationTest extends AbstractReusableIntegrationTest 
         snapshot.set("values", MAPPER.createObjectNode());
         return snapshot;
     }
-
     @Test
     void migrationAddsNullableJsonbColumn() {
         List<Map<String, Object>> rows = jdbcTemplate.queryForList(
@@ -110,13 +82,11 @@ class ContextFingerprintIntegrationTest extends AbstractReusableIntegrationTest 
         assertEquals("jsonb", rows.getFirst().get("data_type"));
         assertEquals("YES", rows.getFirst().get("is_nullable"),
                 "legacy rows and never-dispatched runs have no document; absence is explicit in the API");
-
         List<Map<String, Object>> indexes = jdbcTemplate.queryForList(
                 "SELECT indexname FROM pg_indexes WHERE tablename = 'chat_runs' "
                         + "AND indexdef LIKE '%context_fingerprint%'");
         assertTrue(indexes.isEmpty(), "D2: no index on the fingerprint column (read by PK only)");
     }
-
     @Test
     void recordsOnceAndReportsDocumentSize() {
         recorder.recordFirstDispatch(input("first content"));
@@ -127,11 +97,9 @@ class ContextFingerprintIntegrationTest extends AbstractReusableIntegrationTest 
         assertEquals("agent_side", first.path("layers").path("tools").path("unavailable").asText());
         assertTrue(first.path("layers").path("history").has("hash"));
         assertTrue(first.path("layers").path("config").has("hash"));
-
         recorder.recordFirstDispatch(input("second content entirely different"));
         JsonNode afterSecond = storedDocument();
         assertEquals(first, afterSecond, "the SQL guard makes the dispatch write write-once (D3 v1 boundary)");
-
         Integer bytes = jdbcTemplate.queryForObject(
                 "SELECT pg_column_size(context_fingerprint) FROM chat_runs WHERE id = ?::uuid",
                 Integer.class, runId);
@@ -140,7 +108,6 @@ class ContextFingerprintIntegrationTest extends AbstractReusableIntegrationTest 
                 + first.toString().length() + " json chars");
         assertTrue(bytes < 8192, "design §5 estimate is ~1.3 KB/run; a TOASTed fingerprint would break it");
     }
-
     @Test
     void readEnvelopeNamesAbsenceInsteadOfFakingAState() {
         ContextFingerprintReadService.View notDispatched = ContextFingerprintReadService.view(
@@ -148,27 +115,20 @@ class ContextFingerprintIntegrationTest extends AbstractReusableIntegrationTest 
         assertFalse(notDispatched.available());
         assertEquals("not_dispatched", notDispatched.reason());
         assertEquals(false, storedDocumentOrNull() != null, "no document exists yet");
-
         ContextFingerprintReadService.View legacy = ContextFingerprintReadService.view(
                 runId, sessionId, null, ContextFingerprintReadService.DispatchState.DISPATCHED);
         assertEquals("pre_plan", legacy.reason());
-
         recorder.recordFirstDispatch(input("content"));
         ContextFingerprintReadService.View present = ContextFingerprintReadService.view(
                 runId, sessionId, storedDocument(), ContextFingerprintReadService.DispatchState.DISPATCHED);
         assertTrue(present.available());
         assertEquals("ok", present.fingerprint().path("status").asText());
     }
-
     @Test
     void providerAuditFullRowPersistsThroughSpringProxiedRecorder() {
-        // Without a transaction on the Spring-proxied recorder, the
-        // @Modifying native INSERT is refused ("No active transaction for update or delete")
-        // and the fail-open WARN wrote zero rows for a full-tier run.
         byte[] requestBytes = "{\"messages\":[{\"role\":\"user\",\"content\":\"ping\"}]}"
                 .getBytes(StandardCharsets.UTF_8);
         providerRequestRecorder.recordFirstDispatch(providerAuditPayload(requestBytes), runId);
-
         List<Map<String, Object>> rows = jdbcTemplate.queryForList(
                 "SELECT tier, octet_length(request_body) AS body_bytes, "
                         + "encode(sha256(request_body), 'hex') AS sha, request_bytes "
@@ -182,7 +142,6 @@ class ContextFingerprintIntegrationTest extends AbstractReusableIntegrationTest 
         assertEquals(requestBytes.length, ((Number) row.get("request_bytes")).intValue());
         assertEquals(sha256Hex(requestBytes), row.get("sha"));
     }
-
     @Test
     void writeOnceGuardReadsByPrimaryKey() {
         String plan = jdbcTemplate.queryForList(
@@ -192,7 +151,6 @@ class ContextFingerprintIntegrationTest extends AbstractReusableIntegrationTest 
         System.out.println("[PLAN-0666] update plan=" + plan);
         assertTrue(plan.contains("Scan"), "the guarded update must be a plain scan path, got: " + plan);
     }
-
     private Map<String, Object> providerAuditPayload(byte[] requestBytes) {
         Map<String, Object> layers = new LinkedHashMap<>();
         layers.put("systemTemplate", Map.of("hash", "a", "bytes", 100));
@@ -203,7 +161,6 @@ class ContextFingerprintIntegrationTest extends AbstractReusableIntegrationTest 
         document.put("providerStep", 1);
         document.put("layers", layers);
         document.put("outbound", Map.of("hash", "c", "bytes", requestBytes.length));
-
         Map<String, Object> request = new LinkedHashMap<>();
         request.put("apiTypeId", "openai-chat-completions");
         request.put("apiTypeVersion", 1);
@@ -213,7 +170,6 @@ class ContextFingerprintIntegrationTest extends AbstractReusableIntegrationTest 
         request.put("bytesTotal", requestBytes.length);
         request.put("roleHistogram", Map.of("user", 1));
         request.put("systemSources", Map.of("slots", Map.of("user_input", true)));
-
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("bodyB64", Base64.getEncoder().encodeToString(requestBytes));
         body.put("sha256", sha256Hex(requestBytes));
@@ -224,7 +180,6 @@ class ContextFingerprintIntegrationTest extends AbstractReusableIntegrationTest 
         audit.put("httpStatus", 200);
         audit.put("streamed", false);
         audit.put("finishReason", "stop");
-
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("runId", runId);
         payload.put("document", document);
@@ -232,7 +187,6 @@ class ContextFingerprintIntegrationTest extends AbstractReusableIntegrationTest 
         payload.put("audit", audit);
         return payload;
     }
-
     private static String sha256Hex(byte[] body) {
         try {
             return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(body));
@@ -240,7 +194,6 @@ class ContextFingerprintIntegrationTest extends AbstractReusableIntegrationTest 
             throw new IllegalStateException("SHA-256 unavailable", exception);
         }
     }
-
     private ContextFingerprintRecorder.RecordInput input(String content) {
         Map<String, Object> componentSources = new LinkedHashMap<>();
         componentSources.put("agent_memory", "remembered fact");
@@ -256,13 +209,11 @@ class ContextFingerprintIntegrationTest extends AbstractReusableIntegrationTest 
                 componentSources, "system instructions",
                 Map.of("values", Map.of()), outbound);
     }
-
     private JsonNode storedDocument() {
         JsonNode document = storedDocumentOrNull();
         assertTrue(document != null, "expected a stored fingerprint document");
         return document;
     }
-
     private JsonNode storedDocumentOrNull() {
         ChatRun reloaded = chatRunRepository.findById(UUID.fromString(runId)).orElseThrow();
         return reloaded.getContextFingerprint();

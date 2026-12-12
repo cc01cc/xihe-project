@@ -11,12 +11,10 @@ import com.cc01cc.p.xihe.cp.workspace.service.DecisionService;
 import com.cc01cc.p.xihe.cp.workspace.service.WorkspaceService;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
-
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -33,7 +31,6 @@ class CollabRefReadModelAdapterTest {
     private final DecisionService decisions = mock(DecisionService.class);
     private final CollabRefReadModelAdapter adapter = new CollabRefReadModelAdapter(
             workspaces, tasks, calendars, announcements, decisions);
-
     @Test
     void calendarBusyRequiresWorkspaceAcceptedScheduledNonFreeEvent() {
         UUID id = UUID.randomUUID();
@@ -43,7 +40,6 @@ class CollabRefReadModelAdapterTest {
         event.setAvailability(CalendarEvent.AVAILABILITY_BUSY);
         event.setOccurrenceKey("ref:" + id);
         when(calendars.findById(id)).thenReturn(Optional.of(event));
-
         CalendarEvent workspace = CalendarEvent.create();
         workspace.setViewKind(CalendarEvent.VIEW_SCHEDULE);
         workspace.setStatus(CalendarEvent.STATUS_ACCEPTED);
@@ -51,14 +47,12 @@ class CollabRefReadModelAdapterTest {
         workspace.setWorkspaceId(UUID.randomUUID());
         workspace.setOccurrenceKey("ref-workspace:" + id);
         when(calendars.findById(id)).thenReturn(Optional.of(workspace));
-
         assertTrue(adapter.findCalendar(id).orElseThrow().teamBusy());
         workspace.setAvailability(CalendarEvent.AVAILABILITY_FREE);
         assertFalse(adapter.findCalendar(id).orElseThrow().teamBusy());
         event.setAvailability(CalendarEvent.AVAILABILITY_BUSY);
         assertFalse(adapter.findCalendar(id).orElseThrow().teamBusy());
     }
-
     @Test
     void missingTargetsAreHiddenAndOtherFailuresPropagate() {
         UUID user = UUID.randomUUID();
@@ -68,13 +62,11 @@ class CollabRefReadModelAdapterTest {
         CpApiException denied = new CpApiException(HttpStatus.FORBIDDEN, "DENIED", "denied");
         when(decisions.get(user, workspace, id)).thenThrow(missing);
         when(announcements.get(user, id)).thenThrow(missing).thenThrow(denied);
-
         assertTrue(adapter.findDecision(user, workspace, id).isEmpty());
         assertTrue(adapter.findAnnouncement(user, id).isEmpty());
         assertEquals(denied, assertThrows(CpApiException.class,
                 () -> adapter.findAnnouncement(user, id)));
     }
-
     @Test
     void effectiveDecisionListKeepsProjectionAndRefsButDropsOtherStatuses() {
         UUID user = UUID.randomUUID();
@@ -89,10 +81,8 @@ class CollabRefReadModelAdapterTest {
                         List.of(), decidedAt),
                 decision(effectiveId, workspace, CollabDecision.STATUS_EFFECTIVE, "project-x",
                         refs, decidedAt)));
-
         List<CollabRefReadModel.Decision> rows =
                 adapter.findEffectiveDecisions(user, workspace);
-
         assertEquals(1, rows.size());
         CollabRefReadModel.Decision row = rows.getFirst();
         assertEquals(effectiveId, row.id());
@@ -104,7 +94,6 @@ class CollabRefReadModelAdapterTest {
         assertEquals(refs.getFirst().id(), row.refs().getFirst().id());
         verify(decisions).list(user, workspace, null);
     }
-
     private static DecisionService.DecisionView decision(
             UUID id, UUID workspace, String status, String projectKey,
             List<DecisionService.RefView> refs, Instant decidedAt) {

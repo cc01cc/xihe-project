@@ -3,7 +3,6 @@ package com.cc01cc.p.xihe.cp.context;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.junit.jupiter.api.Assertions.assertThrows;
-
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
@@ -31,17 +30,14 @@ import org.springframework.mock.web.MockHttpServletRequest;
 import tools.jackson.databind.json.JsonMapper;
 
 class ContextEventResponseMapperTest {
-
     private static final String SESSION_ID = "10000000-0000-4000-8000-000000000001";
     private static final Instant CREATED_AT = Instant.parse("2026-10-09T03:00:00.123456789Z");
     private static final String DETAIL = "Context event response could not be constructed";
-
     private final ContextEventResponseMapper mapper = new ContextEventResponseMapper();
     private final JsonMapper wireMapper = JsonMapper.builder()
             .changeDefaultPropertyInclusion(inclusion -> inclusion
                     .withValueInclusion(JsonInclude.Include.NON_NULL))
             .build();
-
     @Test
     void serializesExactlySevenKeysIncludingNullIdentifiers() {
         var event = event("{\"nested\":{\"items\":[null,true,{\"name\":\"value\","
@@ -51,7 +47,6 @@ class ContextEventResponseMapperTest {
                 + "\"decimal\":0.123456789012345678901234567890}");
         var response = mapper.events(List.of(event)).getFirst();
         var wire = wireMapper.readTree(wireMapper.writeValueAsString(response));
-
         assertThat(wire.size()).isEqualTo(7);
         assertThat(wire.propertyNames()).containsExactlyInAnyOrder("aggregate_id", "sequence",
                 "type", "payload", "created_at", "correlation_id", "causation_id");
@@ -79,7 +74,6 @@ class ContextEventResponseMapperTest {
                 .contains("123456789012345678901234567890", "0.123456789012345678901234567890")
                 .doesNotContain("workspaceId", "userId", "branchId", "sessionId", "\"id\"");
     }
-
     @Test
     void preservesIdentifiersOrderAndEmptyLists() {
         var first = event("{}");
@@ -95,7 +89,6 @@ class ContextEventResponseMapperTest {
         assertThat(mapper.replay(Map.of("snapshot", new ObjectMapper().createObjectNode(), "events", List.of()))
                 .get("events")).isEmpty();
     }
-
     @Test
     void oldToolResultAndNativeCarrierRowsAreMaskedFromEventResponses() throws Exception {
         String canary = "legacy-event-response-canary";
@@ -120,16 +113,13 @@ class ContextEventResponseMapperTest {
                         Map.of("role", "tool", "tool_name", "read_file", "content", canary,
                                 "artifact_ref", "artifact-" + canary))))));
         fork.setEventType("session.forked");
-
         var responses = mapper.events(List.of(toolResult, carrier, prune, fork));
         String wire = wireMapper.writeValueAsString(responses);
-
         assertThat(wire).doesNotContain(canary, "artifact-" + canary);
         assertThat(wire).contains(ContextEventPayloadSafety.UNSAFE_TOOL_RESULT_PLACEHOLDER,
                 "legacy-call", "call-1", "pruned-call");
         assertThat(wire).doesNotContain("head", "tail", "artifact_ref", "content_hash");
     }
-
     @ParameterizedTest
     @NullSource
     @ValueSource(strings = {"null", "[]", "\"text\"", "42", "true", "{invalid", "{} {}"})
@@ -138,14 +128,12 @@ class ContextEventResponseMapperTest {
                 () -> mapper.events(List.of(event("{}"), event(payload), event("{}"))));
         assertSafeFailure(failure);
     }
-
     @Test
     void conversionFailureAlsoUsesSafeError() {
         var event = event("{}");
         event.setCreatedAt(null);
         assertSafeFailure(assertThrows(CpApiException.class, () -> mapper.events(List.of(event))));
     }
-
     @Test
     void invalidJsonDoesNotLeakSyntheticSensitiveMarkerIntoLogsOrError() {
         String marker = "syntheticSensitiveMarker";
@@ -181,7 +169,6 @@ class ContextEventResponseMapperTest {
             appender.stop();
         }
     }
-
     @Test
     void replayCarriesSnapshotTreeAndEventsWithoutMutatingEnvelope() {
         ObjectNode snapshot = new ObjectMapper().createObjectNode().put("latest_sequence", 3L);
@@ -189,22 +176,16 @@ class ContextEventResponseMapperTest {
         Map<String, Object> original = new LinkedHashMap<>();
         original.put("snapshot", snapshot);
         original.put("events", originalEvents);
-
         var response = mapper.replay(original);
-
         assertThat(response.size()).isEqualTo(2);
         assertThat(response.get("snapshot")).isSameAs(snapshot);
         assertThat(response.get("events")).hasSize(1);
         assertThat(response.get("events").get(0).get("sequence")).isNotNull();
-        // The Spring Boot 4 converter runs Jackson 3, which bean-serializes a
-        // Jackson 2 JsonNode into isInt/nodeType/pojo/... metadata. The tree must
-        // travel as JSON, never as bean properties.
         assertThat(response.toString())
                 .doesNotContain("nodeType", "bigDecimal", "\"pojo\"", "\"valueNode\"", "\"isInt\"");
         assertThat(original.get("events")).isSameAs(originalEvents);
         assertThat(original.get("snapshot")).isSameAs(snapshot);
     }
-
     @Test
     void replayRejectsSnapshotThatIsNotATree() {
         Map<String, Object> original = new LinkedHashMap<>();
@@ -212,7 +193,6 @@ class ContextEventResponseMapperTest {
         original.put("events", List.of());
         assertSafeFailure(assertThrows(CpApiException.class, () -> mapper.replay(original)));
     }
-
     @Test
     void replayFailureDoesNotMutateOriginalEnvelope() {
         Object snapshot = new Object();
@@ -229,14 +209,12 @@ class ContextEventResponseMapperTest {
         assertThatThrownBy(() -> mapper.replay(Map.of("events", List.of("not an event"))))
                 .isInstanceOf(CpApiException.class).hasMessage(DETAIL).hasNoCause();
     }
-
     private void assertSafeFailure(CpApiException failure) {
         assertThat(failure.getStatus()).isEqualTo(HttpStatus.INTERNAL_SERVER_ERROR);
         assertThat(failure.getCode()).isEqualTo("INTERNAL_ERROR");
         assertThat(failure.getMessage()).isEqualTo(DETAIL);
         assertThat(failure.getCause()).isNull();
     }
-
     private ContextEvent event(String payload) {
         var event = new ContextEvent(SESSION_ID, "10000000-0000-4000-8000-000000000002",
                 "10000000-0000-4000-8000-000000000003", "test.event", 7L, payload);

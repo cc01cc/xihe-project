@@ -1,7 +1,6 @@
 package com.cc01cc.p.xihe.cp.chat;
 
 import com.cc01cc.p.xihe.cp.integration.WorkspaceFixture;
-
 import com.cc01cc.p.xihe.cp.AbstractReusableIntegrationTest;
 import com.cc01cc.p.xihe.cp.auth.AuthResponse;
 import com.cc01cc.p.xihe.cp.auth.RegisterRequest;
@@ -27,27 +26,15 @@ import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.JdbcTemplate;
-
 import java.time.Instant;
 import java.util.Map;
 import java.util.UUID;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-/**
- * Session DELETE must succeed once the session owns a non-root branch:
- * messages are deleted only after no child branch references them through the
- * ON DELETE RESTRICT anchor FK ({@code fk_session_branches_anchor_message}).
- * Root-only sessions never hit that ordering (root anchor columns are NULL), so
- * the branch-owned session is the case that exercises it: delete the parent
- * session and read the branch rows back.
- */
 class SessionDeleteWithBranchIntegrationTest extends AbstractReusableIntegrationTest {
-
     private String authToken;
     private String userId;
     private String workspaceId;
-
     @Autowired private UserRepository userRepository;
     @Autowired
     private com.cc01cc.p.xihe.cp.provider.repository.ProviderConnectionRepository providerConnectionRepository;
@@ -59,7 +46,6 @@ class SessionDeleteWithBranchIntegrationTest extends AbstractReusableIntegration
     @Autowired private SessionService sessionService;
     @Autowired private BranchPathService branchPathService;
     @Autowired private JdbcTemplate jdbcTemplate;
-
     @BeforeEach
     void registerUserAndWorkspace() {
         String email = "session-del-branch-" + UUID.randomUUID().toString().substring(0, 8) + "@test.com";
@@ -70,7 +56,6 @@ class SessionDeleteWithBranchIntegrationTest extends AbstractReusableIntegration
                 AuthResponse.class);
         assertEquals(HttpStatus.CREATED, registered.getStatusCode());
         authToken = registered.getBody().getAccessToken();
-
         User user = userRepository.findByEmail(email).orElseThrow();
         userId = user.getId().toString();
         workspaceId = workspaceFixture.ensureOwnedWorkspace(user.getId()).getId().toString();
@@ -78,7 +63,6 @@ class SessionDeleteWithBranchIntegrationTest extends AbstractReusableIntegration
             workspaceFixture.bindWorkspaceRole(workspaceId, userId, WorkspaceRole.OWNER);
         }
     }
-
     @Test
     void deleteSessionWithChildBranchRemovesBranchAnchoredRowsWithoutFkViolation() {
         String sessionId = UUID.randomUUID().toString();
@@ -87,7 +71,6 @@ class SessionDeleteWithBranchIntegrationTest extends AbstractReusableIntegration
         sessionService.createWithId(sessionId, userId, workspaceId,
                 "Delete with child branch", "openai", "gpt-test", chatConnection.getId().toString());
         String rootBranchId = branchPathService.ensureRootBranchId(sessionId);
-
         String runId = UUID.randomUUID().toString();
         ChatRun run = new ChatRun(runId, sessionId, userId, workspaceId,
                 "del-branch-" + runId, "a".repeat(64), "openai", "gpt-test", "none", "succeeded");
@@ -95,12 +78,10 @@ class SessionDeleteWithBranchIntegrationTest extends AbstractReusableIntegration
         run.setTerminalAt(Instant.now());
         run.setTerminalOutcome("success");
         run = chatRunRepository.saveAndFlush(run);
-
         Message anchor = new Message(sessionId, MessageRole.USER, "anchor before delete");
         anchor.setRunId(runId);
         anchor.setBranchId(rootBranchId);
         anchor = messageRepository.saveAndFlush(anchor);
-
         SessionBranch childBranch = new SessionBranch(UUID.randomUUID(), sessionId);
         childBranch.setParentBranchId(rootBranchId);
         childBranch.setForkPointMessageId(anchor.getId().toString());
@@ -109,7 +90,6 @@ class SessionDeleteWithBranchIntegrationTest extends AbstractReusableIntegration
         childBranch.setIdempotencyKey("del-branch-" + sessionId);
         childBranch.setRequestHash("a".repeat(64));
         sessionBranchRepository.saveAndFlush(childBranch);
-
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(authToken);
         ResponseEntity<Map> response = restClient.exchange(
@@ -117,7 +97,6 @@ class SessionDeleteWithBranchIntegrationTest extends AbstractReusableIntegration
                 new HttpEntity<>(headers), Map.class);
         assertEquals(HttpStatus.NO_CONTENT, response.getStatusCode(),
                 "DELETE must not fail on the branch anchor FK");
-
         assertEquals(0, jdbcTemplate.queryForObject(
                 "select count(*) from session_branches where session_id = ?", Integer.class,
                 UUID.fromString(sessionId)));

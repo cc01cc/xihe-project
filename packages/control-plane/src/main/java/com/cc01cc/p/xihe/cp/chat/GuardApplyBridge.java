@@ -14,41 +14,19 @@ import org.slf4j.LoggerFactory;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.node.ObjectNode;
-
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
-/**
- * The chat-side implementation of {@link GuardApplyPort}.
- *
- * <p>It answers the card's two questions about an apply in one place:</p>
- *
- * <ol>
- *   <li><b>Who is this guard, and does it hold a central-group configure grant?</b>
- *       {@link GuardConfigureGrantReader} supplies the grant facts; the delivery's owner must
- *       still be an active principal bound to the event's workspace, otherwise the answer is
- *       "advice only" — an unbound principal may advice but never apply.</li>
- *   <li><b>Would this apply widen authority?</b> {@link GuardSurfaceNarrowing} decides from the
- *       before document and refuses anything that adds a tool, a skill or a budget.</li>
- * </ol>
- *
- * <p>An advisor is evaluated exactly as on the approval path (the same {@link HookAdvisor} seam),
- * so a timeout/exception is {@code ask} and therefore never applies. A verdict that presents an
- * explicit {@code deny} also never applies: the guard can refuse, not force its own narrowing.</p>
- */
 @Component
 public class GuardApplyBridge implements GuardApplyPort {
-
     private static final Logger logger = LoggerFactory.getLogger(GuardApplyBridge.class);
-
     private final JdbcTemplate jdbc;
     private final AdviceMergeService advice;
     private final HookAdvisorRegistry advisors;
     private final AgentPrincipalRepository principals;
     private final WorkspaceAgentRepository bindings;
     private final GuardConfigureGrantReader grants;
-
     public GuardApplyBridge(JdbcTemplate jdbc, AdviceMergeService advice,
                             HookAdvisorRegistry advisors, AgentPrincipalRepository principals,
                             WorkspaceAgentRepository bindings,
@@ -60,7 +38,6 @@ public class GuardApplyBridge implements GuardApplyPort {
         this.bindings = bindings;
         this.grants = grants;
     }
-
     @Override
     public Prepared prepare(TriggerRecords.DeliveryContext context, String advisorKind,
                             String recommendation, ObjectNode beforeDoc) {
@@ -98,8 +75,6 @@ public class GuardApplyBridge implements GuardApplyPort {
         if (verdicts == null || verdicts.isEmpty()) {
             return Prepared.advice("apply:advice_empty");
         }
-        // Apply is granted by a PRESENTED allow. Ask (uncertainty/timeout/exception) and a
-        // presented deny both keep the surface unchanged.
         Optional<HookVerdict> allow = verdicts.stream()
                 .map(AdviceMergeService.Advice::verdict)
                 .filter(value -> value != null && HookVerdict.ALLOW.equals(value.decision()))
@@ -119,7 +94,6 @@ public class GuardApplyBridge implements GuardApplyPort {
         return new Prepared(true, "apply:" + narrowed.reason(), beforeDoc.deepCopy(),
                 narrowed.after(), snapshot.grantRefs());
     }
-
     private boolean ownerBound(UUID principalId, UUID workspaceId) {
         Optional<AgentPrincipal> principal = principals.findById(principalId);
         if (principal.isEmpty() || principal.get().getDisabledAt() != null) {
@@ -128,7 +102,6 @@ public class GuardApplyBridge implements GuardApplyPort {
         return bindings.findByIdPrincipalId(principalId).stream()
                 .anyMatch(binding -> workspaceId.equals(binding.getId().getWorkspaceId()));
     }
-
     private static UUID parseRunId(TriggerRecords.EventFact event) {
         String runId = event.payload().path("runId").asText("");
         if (runId.isBlank()) {
@@ -140,7 +113,6 @@ public class GuardApplyBridge implements GuardApplyPort {
             return null;
         }
     }
-
     private static final tools.jackson.databind.ObjectMapper MAPPER =
             new tools.jackson.databind.ObjectMapper();
 }

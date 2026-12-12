@@ -3,21 +3,11 @@ package com.cc01cc.p.xihe.cp.chat;
 import java.util.List;
 import java.util.UUID;
 
-/**
- * Dispatches an admitted Follow-up child. The queue commits the child Run and publishes
- * {@link FollowUpChildAdmittedEvent}; without this listener the child stays {@code accepted}
- * forever and the session FIFO never advances.
- *
- * <p>Kept out of {@link ChatRunLifecycle} so the lifecycle class stays inside the 500-line
- * checkstyle bound; the listener in {@link ChatController} delegates here.
- */
 class ChatFollowUpDispatch {
     private final ChatController c;
-
     ChatFollowUpDispatch(ChatController c) {
         this.c = c;
     }
-
     void dispatch(FollowUpChildAdmittedEvent event) {
         String runId = event.childRunId();
         ChatRunReadService.DispatchRun run = c.chatRunReadService.findDispatchRun(runId).orElse(null);
@@ -51,7 +41,6 @@ class ChatFollowUpDispatch {
             fail(event.sessionId(), runId);
         }
     }
-
     private void fail(String sessionId, String runId) {
         try {
             c.chatRunLifecycleService.transition(runId, List.of("accepted"), "ambiguous",

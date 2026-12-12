@@ -17,21 +17,14 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.transaction.support.TransactionTemplate;
-
 import javax.sql.DataSource;
 import java.util.List;
 import java.util.UUID;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.mock;
 
-/**
- * * Explicit file subscriptions share the automation subscription table and delivery path, but accept
- * only a non-empty path/change scope and the three file-safe actions.
- */
 class TriggerFileSubscriptionTest {
-
     private static final ObjectMapper JSON = new ObjectMapper();
     private static JdbcTemplate jdbc;
     private static TransactionTemplate transaction;
@@ -42,7 +35,6 @@ class TriggerFileSubscriptionTest {
     private static TriggerFanoutService fanout;
     private static TriggerDeliveryWorker worker;
     private static RuntimeWorkspaceEventIngressService ingress;
-
     @BeforeAll
     static void migrate() {
         TestDatabaseProvider.DatabaseRef database =
@@ -76,36 +68,30 @@ class TriggerFileSubscriptionTest {
         ingress = new RuntimeWorkspaceEventIngressService(
                 new TriggerEventPublisher(eventStore));
     }
-
     private static TriggerSubscriptionAuthorityPort authorityStub() {
         return new TriggerSubscriptionAuthorityPort() {
             @Override
             public void requireWorkspace(UUID workspaceId, UUID callerId) {
             }
-
             @Override
             public boolean canSelfManage(UUID callerId, UUID workspaceId) {
                 return true;
             }
-
             @Override
             public boolean canManage(UUID callerId, UUID workspaceId) {
                 return true;
             }
-
             @Override
             public boolean activeAgent(UUID workspaceId, UUID ownerId) {
                 return true;
             }
         };
     }
-
     @BeforeEach
     void cleanTriggerRows() {
         jdbc.execute("TRUNCATE human_notifications, trigger_deliveries, "
                 + "trigger_subscriptions, trigger_events CASCADE");
     }
-
     @Test
     void fileSubscriptionRequiresNonEmptyPathAndChangeScope() {
         Fixture fixture = fixture();
@@ -113,24 +99,20 @@ class TriggerFileSubscriptionTest {
         onlyChange.putArray("changeTypes").add("modified");
         assertThrows(IllegalArgumentException.class,
                 () -> createFile(fixture, onlyChange, notifySpec()));
-
         ObjectNode emptyPrefixes = JSON.createObjectNode();
         emptyPrefixes.putArray("pathPrefixes");
         emptyPrefixes.putArray("changeTypes").add("modified");
         assertThrows(IllegalArgumentException.class,
                 () -> createFile(fixture, emptyPrefixes, notifySpec()));
-
         ObjectNode onlyPrefix = JSON.createObjectNode();
         onlyPrefix.putArray("pathPrefixes").add("src/");
         assertThrows(IllegalArgumentException.class,
                 () -> createFile(fixture, onlyPrefix, notifySpec()));
-
         ObjectNode emptyTypes = JSON.createObjectNode();
         emptyTypes.putArray("pathPrefixes").add("src/");
         emptyTypes.putArray("changeTypes");
         assertThrows(IllegalArgumentException.class,
                 () -> createFile(fixture, emptyTypes, notifySpec()));
-
         assertThrows(IllegalArgumentException.class,
                 () -> createFile(fixture, fileFilter("src/", "renamed"), notifySpec()));
         assertThrows(IllegalArgumentException.class,
@@ -140,7 +122,6 @@ class TriggerFileSubscriptionTest {
         assertEquals(0, jdbc.queryForObject(
                 "SELECT COUNT(*) FROM trigger_subscriptions", Integer.class));
     }
-
     @Test
     void fileSubscriptionOnlyAllowsTheThreeActionsAndTheFileEvent() {
         Fixture fixture = fixture();
@@ -161,7 +142,6 @@ class TriggerFileSubscriptionTest {
                 () -> TriggerFileSubscriptionService.validateFileSubscription(
                         TriggerTypes.EventType.CHAT_RUN_TERMINAL, fileFilter("src/", "modified"),
                         TriggerTypes.ActionKind.NOTIFY_HUMAN, notifySpec()));
-
         createFile(fixture, fileFilter("src/", "modified"), notifySpec());
         createFile(fixture, fileFilter("src/", "modified"),
                 TriggerTypes.ActionKind.START_AGENT_RUN,
@@ -171,7 +151,6 @@ class TriggerFileSubscriptionTest {
         assertEquals(3, jdbc.queryForObject(
                 "SELECT COUNT(*) FROM trigger_subscriptions", Integer.class));
     }
-
     @Test
     void explicitActionPayloadsAreRequired() {
         Fixture fixture = fixture();
@@ -190,7 +169,6 @@ class TriggerFileSubscriptionTest {
         assertEquals(0, jdbc.queryForObject(
                 "SELECT COUNT(*) FROM trigger_subscriptions", Integer.class));
     }
-
     @Test
     void fileSubscriptionCannotBeRepurposedToAnotherEvent() {
         Fixture fixture = fixture();
@@ -202,7 +180,6 @@ class TriggerFileSubscriptionTest {
                         TriggerTypes.EventType.CHAT_RUN_TERMINAL, null,
                         TriggerTypes.ActionKind.NOTIFY_HUMAN, notifySpec(), null, 0));
     }
-
     @Test
     void pathAndChangeTypeFilterGatesFanout() {
         Fixture fixture = fixture();
@@ -211,14 +188,12 @@ class TriggerFileSubscriptionTest {
                 "modified");
         publish(fixture, UUID.randomUUID().toString(), "docs/readme.md", "modified");
         publish(fixture, UUID.randomUUID().toString(), "src/main.ts", "created");
-
         assertEquals(3, fanout.fanOutOnce());
         List<TriggerRecords.DeliveryView> deliveries =
                 deliveryStore.recentDeliveries(fixture.workspaceId(), 10);
         assertEquals(1, deliveries.size());
         assertEquals(matching, deliveries.getFirst().eventId());
     }
-
     @Test
     void noSubscriptionMeansNoDelivery() {
         Fixture fixture = fixture();
@@ -226,7 +201,6 @@ class TriggerFileSubscriptionTest {
         fanout.fanOutOnce();
         assertEquals(0, deliveryStore.recentDeliveries(fixture.workspaceId(), 10).size());
     }
-
     @Test
     void disablingTheSubscriptionCancelsPendingFileDelivery() {
         Fixture fixture = fixture();
@@ -237,16 +211,13 @@ class TriggerFileSubscriptionTest {
         assertEquals(TriggerTypes.DeliveryStatus.PENDING,
                 deliveryStore.recentDeliveries(fixture.workspaceId(), 10)
                         .getFirst().status());
-
         subscriptions.disableForCaller(fixture.workspaceId(), subscription.id(),
                 fixture.userId(), 0);
-
         TriggerRecords.DeliveryView delivery =
                 deliveryStore.recentDeliveries(fixture.workspaceId(), 10).getFirst();
         assertEquals(TriggerTypes.DeliveryStatus.CANCELLED, delivery.status());
         assertEquals("subscription_disabled", delivery.lastError());
     }
-
     @Test
     void duplicateSourceEventIdIsOneFactAndOneDelivery() {
         Fixture fixture = fixture();
@@ -255,7 +226,6 @@ class TriggerFileSubscriptionTest {
         UUID first = publish(fixture, sourceEventId, "src/main.ts", "modified");
         UUID second = publish(fixture, sourceEventId, "src/main.ts", "modified");
         assertEquals(first, second);
-
         fanout.fanOutOnce();
         assertEquals(1, worker.runOnce());
         assertEquals(1, notificationStore.recent(fixture.workspaceId(), 10).size());
@@ -263,12 +233,10 @@ class TriggerFileSubscriptionTest {
         assertEquals(1, eventStore.recent(fixture.workspaceId(), 10).size());
         assertEquals(1, deliveryStore.recentDeliveries(fixture.workspaceId(), 10).size());
     }
-
     private static TriggerRecords.Subscription createFile(Fixture fixture, ObjectNode filter,
                                                           ObjectNode actionSpec) {
         return createFile(fixture, filter, TriggerTypes.ActionKind.NOTIFY_HUMAN, actionSpec);
     }
-
     private static TriggerRecords.Subscription createFile(
             Fixture fixture,
             ObjectNode filter,
@@ -282,7 +250,6 @@ class TriggerFileSubscriptionTest {
                 + "NOW() - INTERVAL '1 second' WHERE id = ?", row.id());
         return row;
     }
-
     private static UUID publish(Fixture fixture, String sourceEventId, String path,
                                 String changeType) {
         return transaction.execute(status -> ingress.registerFileChanged(
@@ -290,7 +257,6 @@ class TriggerFileSubscriptionTest {
                 new RuntimeWorkspaceEventIngressService.FileEvent(
                         sourceEventId, "root", path, changeType)));
     }
-
     private static ObjectNode fileFilter(String prefix, String... changeTypes) {
         ObjectNode filter = JSON.createObjectNode();
         filter.putArray("pathPrefixes").add(prefix);
@@ -300,11 +266,9 @@ class TriggerFileSubscriptionTest {
         }
         return filter;
     }
-
     private static ObjectNode notifySpec() {
         return objectNode("selector", "self", "title", "File changed");
     }
-
     private static ObjectNode objectNode(String... keyValues) {
         ObjectNode node = JSON.createObjectNode();
         for (int index = 0; index < keyValues.length; index += 2) {
@@ -312,7 +276,6 @@ class TriggerFileSubscriptionTest {
         }
         return node;
     }
-
     private static Fixture fixture() {
         UUID userId = UUID.randomUUID();
         UUID workspaceId = UUID.randomUUID();
@@ -331,7 +294,6 @@ class TriggerFileSubscriptionTest {
                         """, userId, workspaceId);
         return new Fixture(workspaceId, userId);
     }
-
     private record Fixture(UUID workspaceId, UUID userId) {
     }
 }

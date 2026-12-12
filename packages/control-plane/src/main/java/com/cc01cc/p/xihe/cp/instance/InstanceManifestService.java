@@ -4,36 +4,23 @@ import com.cc01cc.p.xihe.cp.audit.AuditLogger;
 import com.cc01cc.p.xihe.cp.config.CpApiException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
-
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
-/**
- * The instance-manifest application boundary.
- *
- * <p>The launcher owns the manifest schema, atomic write and CAS. This service only:
- * validates that the typed patch is non-empty, converts the whitelisted fields into launcher
- * flags, and writes an audit row with hashes/field names (never full host paths or values).</p>
- */
 @Service
 public class InstanceManifestService {
-
     static final String AUDIT_ACTION = "instance_manifest_write";
     static final String RESOURCE_TYPE = "instance_manifest";
-
     private final LauncherManifestCommand launcher;
     private final AuditLogger audit;
-
     public InstanceManifestService(LauncherManifestCommand launcher, AuditLogger audit) {
         this.launcher = launcher;
         this.audit = audit;
     }
-
     public InstanceManifestWire.View read() {
         return launcher.read();
     }
-
     public InstanceManifestWire.View write(
             String actorUserId,
             InstanceManifestWire.Patch patch,
@@ -56,13 +43,11 @@ public class InstanceManifestService {
             throw new CpApiException(HttpStatus.BAD_REQUEST, "INVALID_REQUEST",
                     "Unsupported manifest expectation");
         }
-
         WriteTranslation translation = translate(patch, expected);
         if (!translation.request().hasMutation()) {
             throw new CpApiException(HttpStatus.BAD_REQUEST, "INVALID_REQUEST",
                     "The manifest patch has no writable changes");
         }
-
         InstanceManifestWire.View before = launcher.read(expected);
         InstanceManifestWire.View after;
         try {
@@ -83,7 +68,6 @@ public class InstanceManifestService {
                         + " reason=" + AuditLogger.escapeField(reason));
         return after;
     }
-
     private WriteTranslation translate(InstanceManifestWire.Patch patch, String expected) {
         List<String> fields = new ArrayList<>();
         List<String> storageRootAdds = new ArrayList<>();
@@ -93,7 +77,6 @@ public class InstanceManifestService {
         List<String> notesAdd = new ArrayList<>();
         List<String> notesUpdate = new ArrayList<>();
         List<String> notesRemove = new ArrayList<>();
-
         if (patch.description() != null) {
             fields.add("description");
         }
@@ -162,14 +145,12 @@ public class InstanceManifestService {
             fields.add("notes");
             notesRemove.addAll(patch.removeNoteIds());
         }
-
         LauncherManifestCommand.WriteRequest request = new LauncherManifestCommand.WriteRequest(
                 expected,
                 patch.description(), patch.purpose(), storageRootAdds, storageRootRemoves,
                 labelsAdd, labelsRemove, notesAdd, notesUpdate, notesRemove);
         return new WriteTranslation(request, fields);
     }
-
     private static String bodyExpectation(InstanceManifestWire.Patch patch) {
         if (patch.expectedSha256() != null && !patch.expectedSha256().isBlank()) {
             String sha = patch.expectedSha256().trim();
@@ -177,7 +158,6 @@ public class InstanceManifestService {
         }
         return patch.expectedRevision() == null ? null : String.valueOf(patch.expectedRevision());
     }
-
     private static String normaliseIfMatch(String ifMatch) {
         if (ifMatch == null || ifMatch.isBlank()) {
             return null;
@@ -188,18 +168,14 @@ public class InstanceManifestService {
         }
         return value.startsWith("sha256:") ? value : "sha256:" + value;
     }
-
-
     private static boolean isValidExpectation(String expected) {
         return expected.matches("[0-9]{1,18}")
                 || expected.matches("sha256:[0-9a-f]{64}");
     }
-
     private static CpApiException conflict() {
         return new CpApiException(HttpStatus.CONFLICT, "INSTANCE_MANIFEST_CONFLICT",
                 "The instance manifest changed since the supplied revision/sha256");
     }
-
     private record WriteTranslation(LauncherManifestCommand.WriteRequest request, List<String> fields) {
     }
 }

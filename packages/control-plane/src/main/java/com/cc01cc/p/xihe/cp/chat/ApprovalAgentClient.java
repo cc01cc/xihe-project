@@ -6,7 +6,6 @@ import com.cc01cc.p.xihe.cp.config.CpApiException;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
-
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -17,16 +16,13 @@ import java.util.Map;
 
 @Component
 public class ApprovalAgentClient {
-
     private final HttpClient httpClient = HttpClient.newBuilder()
             .connectTimeout(Duration.ofSeconds(2))
             .build();
     private final ObjectMapper objectMapper;
     private final String agentBaseUrl;
     private final String agentApiToken;
-    /** The decision relay must never pin a caller thread for the old 10s budget. */
     private final Duration respondTimeout;
-
     public ApprovalAgentClient(
             ObjectMapper objectMapper,
             @Value("${cp.agent-base-url:http://localhost:12632}") String agentBaseUrl,
@@ -37,11 +33,6 @@ public class ApprovalAgentClient {
         this.agentApiToken = agentApiToken;
         this.respondTimeout = Duration.ofMillis(Math.max(500L, respondTimeoutMs));
     }
-
-    /**
-     * Forwards one decision to the Agent: {@code decision} is the wire kind and
-     * {@code feedback} the optional rejection note carried to the model.
-     */
     public Map<String, Object> respond(String requestId, boolean approved, String decision, String feedback) {
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("requestId", requestId);
@@ -54,14 +45,12 @@ public class ApprovalAgentClient {
         }
         return post("/internal/v1/agent/approval/respond", body, respondTimeout);
     }
-
     public Map<String, Object> status(String requestId) {
         if (requestId == null || !requestId.matches("[A-Za-z0-9-]{1,128}")) {
             throw new CpApiException(HttpStatus.BAD_REQUEST, "INVALID_REQUEST", "requestId is invalid");
         }
         return get("/internal/v1/agent/approval/" + requestId, Duration.ofSeconds(10));
     }
-
     private Map<String, Object> post(String path, Map<String, Object> body, Duration timeout) {
         try {
             HttpRequest request = HttpRequest.newBuilder(URI.create(agentBaseUrl + path))
@@ -79,7 +68,6 @@ public class ApprovalAgentClient {
             throw new CpApiException(HttpStatus.BAD_GATEWAY, "AGENT_UNAVAILABLE", "Agent approval service is unavailable", e);
         }
     }
-
     private Map<String, Object> get(String path, Duration timeout) {
         try {
             HttpRequest request = HttpRequest.newBuilder(URI.create(agentBaseUrl + path))
@@ -96,7 +84,6 @@ public class ApprovalAgentClient {
             throw new CpApiException(HttpStatus.BAD_GATEWAY, "AGENT_UNAVAILABLE", "Agent approval service is unavailable", e);
         }
     }
-
     private Map<String, Object> parseResponse(HttpResponse<String> response, String method, String path) throws Exception {
         Map<String, Object> payload = objectMapper.readValue(
                 response.body(), new TypeReference<Map<String, Object>>() { });

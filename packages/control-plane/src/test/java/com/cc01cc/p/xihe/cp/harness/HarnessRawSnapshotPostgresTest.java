@@ -18,7 +18,6 @@ import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.testcontainers.DockerClientFactory;
 import tools.jackson.databind.ObjectMapper;
-
 import javax.sql.DataSource;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -28,7 +27,6 @@ import java.util.Arrays;
 import java.util.Map;
 import java.util.List;
 import java.util.UUID;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -36,9 +34,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 
-/** Real PostgreSQL + LocalBlobStore contract for raw snapshots and replay. */
 class HarnessRawSnapshotPostgresTest {
-
     private static TestDatabaseProvider.DatabaseRef database;
     private static JdbcTemplate jdbc;
     private static LocalBlobStore blobs;
@@ -46,14 +42,11 @@ class HarnessRawSnapshotPostgresTest {
     private static JdbcHarnessRawSnapshotStore rawSnapshots;
     private static JdbcHarnessDomainStore domains;
     private static Path blobRoot;
-
     @TempDir
     static Path tempDir;
-
     private UUID workspace;
     private UUID owner;
     private UUID sourceId;
-
     @BeforeAll
     static void migrate() {
         Assumptions.assumeTrue(
@@ -80,7 +73,6 @@ class HarnessRawSnapshotPostgresTest {
         domains = new JdbcHarnessDomainStore(
                 jdbc, new DataSourceTransactionManager(dataSource));
     }
-
     @BeforeEach
     void seed() throws Exception {
         for (String key : blobs.listObjectKeys()) {
@@ -107,7 +99,6 @@ class HarnessRawSnapshotPostgresTest {
                         + " VALUES (?, ?, 'dsh', 'dsh-blob-test', 'DSH', ?)",
                 sourceId, workspace, owner);
     }
-
     @Test
     void rawBytesLandInBlobStoreAndReplayWorksAfterSourceDeletion() throws Throwable {
         Path source = tempDir.resolve("source/session.v4.jsonl.zstd");
@@ -140,7 +131,6 @@ class HarnessRawSnapshotPostgresTest {
                 domain.todos().size(), domain.subagents().size(),
                 HarnessProjectionHash.dshV4(domain));
         rawSnapshots.save(request);
-
         assertEquals(1, count("harness_raw_snapshots"));
         assertEquals(1, count("blob_objects"));
         assertEquals(1, count("files"));
@@ -152,7 +142,6 @@ class HarnessRawSnapshotPostgresTest {
         assertEquals(0, columnCount("harness_raw_snapshots", "bytes"));
         assertEquals("harness_attachment", jdbc.queryForObject(
                 "SELECT kind FROM files", String.class));
-
         domains.apply(workspace, sourceId, domain);
         Files.delete(source);
         domains.deleteDshV4(workspace, "blob-root");
@@ -166,7 +155,6 @@ class HarnessRawSnapshotPostgresTest {
         assertEquals(request.projectionHash(), result.projectionHash());
         assertEquals(domain.events().size(), domains.stats(workspace, "blob-root").events());
     }
-
     @Test
     void missingRawAndRetentionRulesFailClosed() throws Throwable {
         Path source = tempDir.resolve("source2/session.v4.jsonl.zstd");
@@ -191,7 +179,6 @@ class HarnessRawSnapshotPostgresTest {
                                 recordCount(frames.getFirst())))),
                 domain.events().size(), 0, 0, 0, 0, HarnessProjectionHash.dshV4(domain)));
         domains.apply(workspace, sourceId, domain);
-
         HarnessReplayService replay = new HarnessReplayService(
                 rawSnapshots, domains, mock(AuditLogger.class));
         jdbc.update("UPDATE harness_raw_snapshots SET storage_file_id = NULL");
@@ -200,20 +187,17 @@ class HarnessRawSnapshotPostgresTest {
         assertEquals("HARNESS_RAW_MISSING", missing.code());
         UUID fileId = jdbc.queryForObject("SELECT id FROM files", UUID.class);
         jdbc.update("UPDATE harness_raw_snapshots SET storage_file_id = ?", fileId);
-
         HarnessRawRetentionService retention = new HarnessRawRetentionService(
                 rawSnapshots, domains, mock(AuditLogger.class));
         HarnessReplayException active = assertThrows(HarnessReplayException.class,
                 () -> retention.cleanup(
                         workspace, "blob-root", owner.toString(), false, Instant.now()));
         assertEquals("HARNESS_RAW_RETENTION_ACTIVE", active.code());
-
         domains.deleteDshV4(workspace, "blob-root");
         HarnessReplayException rebuild = assertThrows(HarnessReplayException.class,
                 () -> retention.cleanup(
                         workspace, "blob-root", owner.toString(), true, Instant.now()));
         assertEquals("HARNESS_RAW_REQUIRED_FOR_REBUILD", rebuild.code());
-
         domains.apply(workspace, sourceId, domain);
         HarnessRawRetentionService.CleanupResult purged = retention.cleanup(
                 workspace, "blob-root", owner.toString(), true, Instant.now());
@@ -231,14 +215,12 @@ class HarnessRawSnapshotPostgresTest {
                 () -> replay.replay(workspace, "blob-root", owner.toString()));
         assertEquals("HARNESS_RAW_MISSING", gone.code());
     }
-
     @Test
     void frameMetadataMismatchAndMissingFramesFailClosed() throws Throwable {
         saveStandardSnapshot("frame-check");
         HarnessReplayService replay = new HarnessReplayService(
                 rawSnapshots, domains, mock(AuditLogger.class));
         int events = domains.stats(workspace, "frame-check").events();
-
         jdbc.update("UPDATE harness_raw_frames SET compressed_hash = 'tampered'"
                 + " WHERE frame_no = 1");
         HarnessReplayException hash = assertThrows(HarnessReplayException.class,
@@ -246,7 +228,6 @@ class HarnessRawSnapshotPostgresTest {
         assertEquals("HARNESS_REPLAY_MISMATCH", hash.code());
         assertTrue(hash.getMessage().contains("compressed hash mismatch"));
         assertEquals(events, domains.stats(workspace, "frame-check").events());
-
         jdbc.update("DELETE FROM harness_raw_frames WHERE frame_no = 1");
         HarnessReplayException missing = assertThrows(HarnessReplayException.class,
                 () -> replay.replay(workspace, "frame-check", owner.toString()));
@@ -254,7 +235,6 @@ class HarnessRawSnapshotPostgresTest {
         assertTrue(missing.getMessage().contains("frame count mismatch"));
         assertEquals(events, domains.stats(workspace, "frame-check").events());
     }
-
     @Test
     void retentionSweepTombstonesAndSoftDeletesBlob() throws Throwable {
         saveStandardSnapshot("sweep");
@@ -262,9 +242,7 @@ class HarnessRawSnapshotPostgresTest {
                 + " NOW() - INTERVAL '1 day' WHERE source_session_id = 'sweep'");
         HarnessRawRetentionService retention = new HarnessRawRetentionService(
                 rawSnapshots, domains, mock(AuditLogger.class));
-
         HarnessRawRetentionService.SweepResult first = retention.sweep(Instant.now());
-
         assertTrue(first.purged() >= 1);
         Map<String, Object> row = jdbc.queryForMap(
                 "SELECT deletion_state, storage_file_id, purged_at"
@@ -282,10 +260,8 @@ class HarnessRawSnapshotPostgresTest {
                 () -> new HarnessReplayService(rawSnapshots, domains, mock(AuditLogger.class))
                         .replay(workspace, "sweep", owner.toString()));
         assertEquals("HARNESS_RAW_MISSING", gone.code());
-
         HarnessRawRetentionService.SweepResult second = retention.sweep(Instant.now());
         assertEquals(0, second.purged());
-
         saveStandardSnapshot("sweep");
         assertEquals("retained", jdbc.queryForObject(
                 "SELECT deletion_state FROM harness_raw_snapshots"
@@ -294,7 +270,6 @@ class HarnessRawSnapshotPostgresTest {
                 rawSnapshots, domains, mock(AuditLogger.class))
                 .replay(workspace, "sweep", owner.toString()).tasks());
     }
-
     @Test
     void retentionSweepBlocksWhenProjectionIsMissing() throws Throwable {
         saveStandardSnapshot("blocked-sweep");
@@ -303,9 +278,7 @@ class HarnessRawSnapshotPostgresTest {
                 + " NOW() - INTERVAL '1 day' WHERE source_session_id = 'blocked-sweep'");
         HarnessRawRetentionService retention = new HarnessRawRetentionService(
                 rawSnapshots, domains, mock(AuditLogger.class));
-
         HarnessRawRetentionService.SweepResult result = retention.sweep(Instant.now());
-
         assertTrue(result.blocked() >= 1);
         Map<String, Object> row = jdbc.queryForMap(
                 "SELECT deletion_state, storage_file_id FROM harness_raw_snapshots"
@@ -314,7 +287,6 @@ class HarnessRawSnapshotPostgresTest {
         assertNotNull(row.get("storage_file_id"));
         assertEquals("active", jdbc.queryForObject(
                 "SELECT status FROM files", String.class));
-
         HarnessReplayService.ReplayResult replayed = new HarnessReplayService(
                 rawSnapshots, domains, mock(AuditLogger.class))
                 .replay(workspace, "blocked-sweep", owner.toString());
@@ -323,7 +295,6 @@ class HarnessRawSnapshotPostgresTest {
                 "SELECT deletion_state FROM harness_raw_snapshots"
                         + " WHERE source_session_id = 'blocked-sweep'", String.class));
     }
-
     private void saveStandardSnapshot(String sourceSessionId) throws Throwable {
         Path source = tempDir.resolve(sourceSessionId + "/session.v4.jsonl.zstd");
         HarnessZstdFixture.write(source,
@@ -359,12 +330,10 @@ class HarnessRawSnapshotPostgresTest {
                 HarnessProjectionHash.dshV4(domain)));
         domains.apply(workspace, sourceId, domain);
     }
-
     private static int count(String table) {
         Integer value = jdbc.queryForObject("SELECT COUNT(*) FROM " + table, Integer.class);
         return value == null ? 0 : value;
     }
-
     private static int recordCount(HarnessZstd.Frame frame) {
         return (int) Arrays.stream(new String(frame.uncompressed(), StandardCharsets.UTF_8)
                         .split("\n", -1))
@@ -372,7 +341,6 @@ class HarnessRawSnapshotPostgresTest {
                 .filter(line -> !line.isBlank())
                 .count();
     }
-
     private static int columnCount(String table, String column) {
         Integer value = jdbc.queryForObject(
                 "SELECT COUNT(*) FROM information_schema.columns"

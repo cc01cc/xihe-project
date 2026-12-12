@@ -1,7 +1,6 @@
 package com.cc01cc.p.xihe.cp.chat;
 
 import com.cc01cc.p.xihe.cp.integration.WorkspaceFixture;
-
 import com.cc01cc.p.xihe.cp.AbstractIntegrationTest;
 import com.cc01cc.p.xihe.cp.auth.AuthResponse;
 import com.cc01cc.p.xihe.cp.auth.RegisterRequest;
@@ -25,7 +24,6 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
-
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
@@ -34,7 +32,6 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -47,41 +44,29 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
 class ChatRunLeaseIntegrationTest extends AbstractIntegrationTest {
-
     private static final String OWNER_A = "cp-instance-a";
     private static final String OWNER_B = "cp-instance-b";
-
     @Autowired
     private UserRepository userRepository;
-
     @Autowired
     private WorkspaceRepository workspaceRepository;
-
     @Autowired
     private WorkspaceFixture workspaceFixture;
-
     @Autowired
     private SessionRepository sessionRepository;
-
     @Autowired
     private ChatRunRepository chatRunRepository;
-
     @Autowired
     private ChatApprovalRepository approvalRepository;
-
     @Autowired
     private UserQuestionRepository userQuestionRepository;
-
     @Autowired
     private ApprovalHistoryRepository approvalHistoryRepository;
-
     @Autowired
     private JwtTokenProvider jwtTokenProvider;
-
     private String userId;
     private String workspaceId;
     private String sessionId;
-
     @BeforeEach
     void setUp() {
         String email = "lease-int-" + UUID.randomUUID().toString().substring(0, 8) + "@test.com";
@@ -89,20 +74,17 @@ class ChatRunLeaseIntegrationTest extends AbstractIntegrationTest {
         ResponseEntity<AuthResponse> regResponse = restClient.postForEntity(
                 baseUrl + "/api/v1/auth/register", register, AuthResponse.class);
         regResponse.getBody().getAccessToken();
-
         User user = userRepository.findByEmail(email).orElseThrow();
         userId = user.getId().toString();
         Workspace ws = workspaceFixture.ensureOwnedWorkspace(UUID.fromString(userId));
         workspaceId = ws.getId().toString();
         workspaceFixture.bindWorkspaceRole(workspaceId, userId, WorkspaceRole.OWNER);
         jwtTokenProvider.createAccessToken(userId, email, "USER", workspaceId, 0);
-
         sessionId = UUID.randomUUID().toString();
         Session session = new Session(workspaceId, userId, "Lease Integration");
         session.setId(UUID.fromString(sessionId));
         sessionRepository.save(session);
     }
-
     private ChatRun runWithLease(String status, String owner, Instant expiresAt) {
         ChatRun run = new ChatRun(UUID.randomUUID().toString(), sessionId, userId, workspaceId,
                 "idem-" + UUID.randomUUID(), "hash", "openai", "gpt-test", "none", status);
@@ -110,13 +92,11 @@ class ChatRunLeaseIntegrationTest extends AbstractIntegrationTest {
         run.setLeaseExpiresAt(expiresAt);
         return chatRunRepository.save(run);
     }
-
     private int acquire(String runId, String owner, Instant expiresAt) {
         return chatRunRepository.tryAcquireLease(
                 UUID.fromString(runId), owner, expiresAt, Instant.now(),
                 ChatRunRepository.ACTIVE_LEASE_STATUSES);
     }
-
     @Test
     void concurrentAcquireIsMutuallyExclusive() throws Exception {
         ChatRun run = runWithLease("running", null, null);
@@ -135,51 +115,41 @@ class ChatRunLeaseIntegrationTest extends AbstractIntegrationTest {
         ChatRun winner = chatRunRepository.findById(run.getId()).orElseThrow();
         assertEquals(1, chatRunRepository.releaseLease(run.getId(), winner.getLeaseOwner()));
     }
-
     @Test
     void releaseLeaseOnlyClearsOwnOwnership() {
         ChatRun run = runWithLease("running", OWNER_A, Instant.now().plusSeconds(600));
-
         assertEquals(0, chatRunRepository.releaseLease(run.getId(), OWNER_B));
         ChatRun untouched = chatRunRepository.findById(run.getId()).orElseThrow();
         assertEquals(OWNER_A, untouched.getLeaseOwner());
         assertNotNull(untouched.getLeaseExpiresAt());
-
         assertEquals(1, chatRunRepository.releaseLease(run.getId(), OWNER_A));
         ChatRun released = chatRunRepository.findById(run.getId()).orElseThrow();
         assertNull(released.getLeaseOwner());
         assertNull(released.getLeaseExpiresAt());
     }
-
     @Test
     void expiredLeaseCanBeTakenOver() {
         ChatRun run = runWithLease("running", OWNER_A, Instant.now().minusSeconds(1));
-
         assertEquals(1, acquire(run.getId().toString(), OWNER_B, Instant.now().plusSeconds(600)));
         ChatRun takenOver = chatRunRepository.findById(run.getId()).orElseThrow();
         assertEquals(OWNER_B, takenOver.getLeaseOwner());
         assertTrue(takenOver.getLeaseExpiresAt().isAfter(Instant.now()));
     }
-
     @Test
     void liveLeaseBlocksForeignTakeover() {
         ChatRun run = runWithLease("running", OWNER_A, Instant.now().plusSeconds(600));
-
         assertEquals(0, acquire(run.getId().toString(), OWNER_B, Instant.now().plusSeconds(600)));
         ChatRun unchanged = chatRunRepository.findById(run.getId()).orElseThrow();
         assertEquals(OWNER_A, unchanged.getLeaseOwner());
     }
-
     @Test
     void terminalStatusIsNotRecoverable() {
         ChatRun run = runWithLease("succeeded", OWNER_A, Instant.now().plusSeconds(600));
-
         assertEquals(0, acquire(run.getId().toString(), OWNER_B, Instant.now().plusSeconds(600)));
         assertEquals(0, chatRunRepository.findRecoverableRuns(ChatRunRepository.ACTIVE_LEASE_STATUSES).stream()
                 .filter(candidate -> candidate.getId().equals(run.getId()))
                 .count());
     }
-
     @Test
     void reconciliationRestoresAwaitingApprovalForLiveApproval() {
         ChatRun run = runWithLease("running", OWNER_A, Instant.now().plusSeconds(600));
@@ -195,14 +165,11 @@ class ChatRunLeaseIntegrationTest extends AbstractIntegrationTest {
                 "pending",
                 Instant.now().plusSeconds(300));
         approvalRepository.save(approval);
-
         reconciliationService().reconcileOnStartup();
-
         ChatRun restored = chatRunRepository.findById(run.getId()).orElseThrow();
         assertEquals("awaiting_approval", restored.getStatus());
         assertNull(restored.getErrorCode());
     }
-
     @Test
     void reconciliationRestoresAwaitingApprovalForLiveDispatchUnknownWithoutAgentResponse() {
         ChatRun run = runWithLease("running", OWNER_A, Instant.now().plusSeconds(600));
@@ -218,28 +185,22 @@ class ChatRunLeaseIntegrationTest extends AbstractIntegrationTest {
                 "dispatch_unknown",
                 Instant.now().plusSeconds(300));
         approvalRepository.save(unknown);
-
         reconciliationService().reconcileOnStartup();
-
         ChatRun restored = chatRunRepository.findById(run.getId()).orElseThrow();
         assertEquals("awaiting_approval", restored.getStatus());
         assertTrue(activeRunRegistry.isRunActiveLocally(run.getId().toString()));
         assertEquals("dispatch_unknown", approvalRepository.findById(unknown.getRequestId()).orElseThrow().getState());
         verify(approvalAgentClient, never()).respond(anyString(), anyBoolean(), anyString(), any());
     }
-
     @Test
     void reconciliationMarksAmbiguousWithoutLiveApproval() {
         ChatRun run = runWithLease("running", OWNER_A, Instant.now().plusSeconds(600));
-
         reconciliationService().reconcileOnStartup();
-
         ChatRun marked = chatRunRepository.findById(run.getId()).orElseThrow();
         assertEquals("ambiguous", marked.getStatus());
         assertEquals("ambiguous", marked.getTerminalOutcome());
         assertEquals("CP_RESTARTED", marked.getErrorCode());
     }
-
     @Test
     void reconciliationIgnoresExpiredApprovalAndMarksAmbiguous() {
         ChatRun run = runWithLease("running", OWNER_A, Instant.now().plusSeconds(600));
@@ -255,14 +216,11 @@ class ChatRunLeaseIntegrationTest extends AbstractIntegrationTest {
                 "pending",
                 Instant.now().minusSeconds(1));
         approvalRepository.save(expired);
-
         reconciliationService().reconcileOnStartup();
-
         ChatRun marked = chatRunRepository.findById(run.getId()).orElseThrow();
         assertEquals("ambiguous", marked.getStatus());
         assertEquals("CP_RESTARTED", marked.getErrorCode());
     }
-
     @Test
     void reconciliationExpiresDispatchUnknownAndMarksAmbiguous() {
         ChatRun run = runWithLease("running", OWNER_A, Instant.now().plusSeconds(600));
@@ -278,68 +236,48 @@ class ChatRunLeaseIntegrationTest extends AbstractIntegrationTest {
                 "dispatch_unknown",
                 Instant.now().minusSeconds(1));
         approvalRepository.save(expired);
-
         reconciliationService().reconcileOnStartup();
-
         ChatRun marked = chatRunRepository.findById(run.getId()).orElseThrow();
         assertEquals("ambiguous", marked.getStatus());
         assertEquals("CP_RESTARTED", marked.getErrorCode());
         assertFalse(activeRunRegistry.hasActive(sessionId));
         assertEquals("expired", approvalRepository.findById(expired.getRequestId()).orElseThrow().getState());
     }
-
     private ChatRunRecoveryService reconciliationService() {
         return new ChatRunRecoveryService(chatRunRepository, approvalRepository, userQuestionRepository,
                 activeRunRegistry, chatRunTerminalService, historyWriter,
                 new ApprovalHistoryWriter(approvalHistoryRepository), runCheckpointService);
     }
-
-    // ── 周期对账（grace=-1 让所有测试 run 立即进入候选） ──────────────────────
-
     private ChatRunReconciliationService staleRunReconciler() {
         return new ChatRunReconciliationService(chatRunRepository, activeRunRegistry, chatRunTerminalService,
                 chatRunTransportService, -1);
     }
-
     @Test
     void staleRunWithoutLeaseIsReconciledToAmbiguous() {
         ChatRun run = runWithLease("running", null, null);
-
         staleRunReconciler().reconcileStaleRuns();
-
         ChatRun marked = chatRunRepository.findById(run.getId()).orElseThrow();
         assertEquals("ambiguous", marked.getStatus());
         assertEquals("ambiguous", marked.getTerminalOutcome());
         assertEquals("CP_RECONCILED", marked.getErrorCode());
     }
-
     @Test
     void staleCancellingRunIsReconciledToCancelled() {
         ChatRun run = runWithLease("cancelling", null, null);
-
         staleRunReconciler().reconcileStaleRuns();
-
         ChatRun marked = chatRunRepository.findById(run.getId()).orElseThrow();
         assertEquals("cancelled", marked.getStatus());
         assertEquals("cancelled", marked.getTerminalOutcome());
         assertNull(marked.getErrorCode());
     }
-
     @Test
     void locallyActiveRunIsNotReconciled() {
         ChatRun run = runWithLease("running", null, null);
         activeRunRegistry.restore(sessionId, run.getId().toString());
-
         staleRunReconciler().reconcileStaleRuns();
-
         ChatRun untouched = chatRunRepository.findById(run.getId()).orElseThrow();
         assertEquals("running", untouched.getStatus(), "an in-flight run must not be reconciled");
     }
-
-    /**
-     * Agent 不回音（本测试无 Agent）时取消仍自主收敛；Runtime 不可达
-     * 时运行记录落 `aborted`（spec S4 三分映射的"未确认"分支）。
-     */
     @Test
     void cancelConvergesWithoutAgentEchoAndFallsBackToAborted() {
         ChatRun run = runWithLease("running", OWNER_A, Instant.now().plusSeconds(600));
@@ -350,10 +288,8 @@ class ChatRunLeaseIntegrationTest extends AbstractIntegrationTest {
         String toolCallId = UUID.randomUUID().toString();
         SpawnTestSupport.seedAgentInvocation(mcpInvocationRepository, sessionId,
                 run.getId().toString(), workspaceId, userId, toolCallId, "shell", "{}");
-
         com.cc01cc.p.xihe.cp.config.TenantContext.setUserId(userId);
         com.cc01cc.p.xihe.cp.config.TenantContext.setWorkspaceId(workspaceId);
-        // @PreAuthorize 走方法级安全拦截，直接调用 bean 也需要 SecurityContext。
         org.springframework.security.core.context.SecurityContextHolder.getContext().setAuthentication(
                 new org.springframework.security.authentication.UsernamePasswordAuthenticationToken(
                         userId, null,
@@ -371,7 +307,6 @@ class ChatRunLeaseIntegrationTest extends AbstractIntegrationTest {
         assertEquals(200, runStatus.getStatusCode().value());
         assertTrue(((java.util.List<?>) runStatus.getBody().get("pendingApprovals")).isEmpty(),
                 "cancelled ChatRuns must not surface approvals that can no longer be acted on");
-
         ChatRun after = chatRunRepository.findById(run.getId()).orElseThrow();
         assertEquals("cancelled", after.getStatus(), "cancel must converge without an Agent echo");
         assertEquals("cancelled", after.getTerminalOutcome());
@@ -387,21 +322,13 @@ class ChatRunLeaseIntegrationTest extends AbstractIntegrationTest {
                 Integer.class, approvalId),
                 "run cancellation must retain approval expiry in its durable history");
     }
-
-    /**
-     * 删除路径的取消面——会话下非终态 run 全部纳入等待清单；
-     * `running` 走完整取消编排收敛为 `cancelled`；`cancelling` 复用端点语义
-     * （不重复转发/结算，仅等待）；已终态 run 不在面内。
-     */
     @Test
     void cancelInFlightForSessionMarksRunsCancelledAndReturnsIds() {
         ChatRun running = runWithLease("running", OWNER_A, Instant.now().plusSeconds(600));
         ChatRun cancelling = runWithLease("cancelling", null, null);
         ChatRun finished = runWithLease("succeeded", null, null);
-
         List<String> ids = chatRunCancellationService.cancelInFlightForSession(
                 sessionId, userId, workspaceId, "session_deleted");
-
         assertEquals(2, ids.size());
         assertTrue(ids.contains(running.getId().toString()));
         assertTrue(ids.contains(cancelling.getId().toString()));
@@ -411,32 +338,20 @@ class ChatRunLeaseIntegrationTest extends AbstractIntegrationTest {
         assertEquals("succeeded", chatRunRepository.findById(finished.getId()).orElseThrow().getStatus(),
                 "terminal runs are outside the cancellation surface");
     }
-
-    /**
-     * release 信号（`releaseRun`，终态投递之后）唤醒有界等待。
-     */
     @Test
     void awaitTerminalDeliveryReturnsTrueAfterReleaseSignal() {
         ChatRun run = runWithLease("running", OWNER_A, Instant.now().plusSeconds(600));
         List<String> ids = chatRunCancellationService.cancelInFlightForSession(
                 sessionId, userId, workspaceId, "session_deleted");
-
         chatRunCancellationService.onRunReleased(run.getId().toString());
-
         assertTrue(chatRunCancellationService.awaitTerminalDelivery(
                 sessionId, ids, java.time.Duration.ofSeconds(2)));
     }
-
-    /**
-     * 等待上界到点后返回 false，并记
-     * `session_delete_sse_wait_timeout`（含 sessionId/runId/N）。
-     */
     @Test
     void awaitTerminalDeliveryTimesOutWithExplicitLog() {
         ChatRun run = runWithLease("running", OWNER_A, Instant.now().plusSeconds(600));
         List<String> ids = chatRunCancellationService.cancelInFlightForSession(
                 sessionId, userId, workspaceId, "session_deleted");
-
         ch.qos.logback.classic.Logger logger =
                 (ch.qos.logback.classic.Logger) org.slf4j.LoggerFactory.getLogger(
                         ChatRunCancellationService.class);
@@ -451,7 +366,6 @@ class ChatRunLeaseIntegrationTest extends AbstractIntegrationTest {
         } finally {
             logger.detachAppender(appender);
         }
-
         assertFalse(delivered, "wait must report the timeout branch");
         String messages = appender.list.stream()
                 .map(ch.qos.logback.classic.spi.ILoggingEvent::getFormattedMessage)
@@ -461,12 +375,6 @@ class ChatRunLeaseIntegrationTest extends AbstractIntegrationTest {
         assertTrue(messages.contains(run.getId().toString()), messages);
         assertTrue(messages.contains("waitTimeoutMs=200"), messages);
     }
-
-    /**
-     * 2026-09-13 E2E（决策 #8 补充）：run 进入取消流程后，中继不得再为工具事件
-     * 写终态——取消副作用（Agent 工具中止 → Tool error）被回写为 failed 时，
-     * 与取消收口竞态导致 item 无法落 cancelled。
-     */
     @Test
     void relayToolResultSkippedAfterRunCancelled() {
         ChatRun run = runWithLease("cancelled", null, null);
@@ -479,9 +387,7 @@ class ChatRunLeaseIntegrationTest extends AbstractIntegrationTest {
         int historyBefore = jdbcTemplate.queryForObject(
                 "SELECT count(*) FROM mcp_dispatch_history WHERE invocation_id = CAST(? AS UUID)",
                 Integer.class, invocation.getId().toString());
-
         Object target = org.springframework.test.util.AopTestUtils.getUltimateTargetObject(chatController);
-        // 记账组件只剩执行域 McpRelayToolRecorder，直接以其 record() 驱动。
         com.cc01cc.p.xihe.cp.mcp.McpRelayToolRecorder recorder =
                 (com.cc01cc.p.xihe.cp.mcp.McpRelayToolRecorder) org.springframework.test.util.ReflectionTestUtils
                         .getField(target, "mcpRelayToolRecorder");
@@ -490,7 +396,6 @@ class ChatRunLeaseIntegrationTest extends AbstractIntegrationTest {
                         "toolCallId", toolCallId),
                 run.getId().toString(), null,
                 com.cc01cc.p.xihe.cp.mcp.McpRelayToolRecorder.RunState.create());
-
         assertEquals("active", mcpInvocationRepository.findById(invocation.getId()).orElseThrow().getStatus(),
                 "late tool results after cancellation must not update invocation state");
         assertEquals(historyBefore, jdbcTemplate.queryForObject(
@@ -498,8 +403,6 @@ class ChatRunLeaseIntegrationTest extends AbstractIntegrationTest {
                 Integer.class, invocation.getId().toString()),
                 "late tool results after cancellation must not append dispatch history");
     }
-
-    /** 2026-09-13 E2E：CP→Agent 取消转发不得重复 `/internal/v1/agent` 前缀（曾 404）。 */
     @Test
     void agentCancelUrlHasNoDuplicatedPrefix() {
         String runId = UUID.randomUUID().toString();
@@ -508,35 +411,24 @@ class ChatRunLeaseIntegrationTest extends AbstractIntegrationTest {
         assertEquals(url.indexOf("/internal/v1/agent/runs/"),
                 url.lastIndexOf("/internal/v1/agent/runs/"), url);
     }
-
     @Autowired
     private ChatController chatController;
-
     @Autowired
     private ChatActiveRunRegistry activeRunRegistry;
-
     @Autowired
     private ChatRunCancellationService chatRunCancellationService;
-
     @Autowired
     private ChatRunTerminalService chatRunTerminalService;
-
     @Autowired
     private ChatRunTransportService chatRunTransportService;
-
     @MockitoBean
     private ApprovalAgentClient approvalAgentClient;
-
     @Autowired
     private com.cc01cc.p.xihe.cp.checkpoint.service.RunCheckpointService runCheckpointService;
-
     @Autowired
     private com.cc01cc.p.xihe.cp.mcp.repository.McpInvocationRepository mcpInvocationRepository;
-
     @Autowired
     private org.springframework.jdbc.core.JdbcTemplate jdbcTemplate;
-
     @Autowired
     private com.cc01cc.p.xihe.cp.chat.ChatRunHistoryWriter historyWriter;
-
 }

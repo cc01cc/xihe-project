@@ -8,57 +8,43 @@ import jakarta.persistence.Id;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
-
 import java.time.Instant;
 import java.util.UUID;
 
 @Entity
 @Table(name = "task_items")
 public class TaskItem {
-
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
     @Column(columnDefinition = "uuid")
     private UUID id;
-
     @Column(name = "task_plan_id", nullable = false, columnDefinition = "uuid")
     private UUID taskPlanId;
-
     @Column(nullable = false, columnDefinition = "TEXT")
     private String title;
-
     @Column(nullable = false, length = 32)
     private String status;
-
     @Column(name = "depends_on", columnDefinition = "uuid")
     private UUID dependsOn;
-
     @Column(columnDefinition = "TEXT")
     private String evidence;
-
     @Column(nullable = false)
     private Integer position;
-
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
-
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
-
     public TaskItem() {}
-
     @PrePersist
     protected void onCreate() {
         Instant now = Instant.now();
         createdAt = now;
         updatedAt = now;
     }
-
     @PreUpdate
     protected void onUpdate() {
         updatedAt = Instant.now();
     }
-
     public UUID getId() { return id; }
     public void setId(UUID id) { this.id = id; }
     public UUID getTaskPlanId() { return taskPlanId; }

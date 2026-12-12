@@ -7,15 +7,12 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-/** Test-only import record that keeps the latest item per source session. */
 final class InMemoryHarnessIngressStore implements HarnessIngressStore {
-
     private final Map<String, UUID> imports = new LinkedHashMap<>();
     private final Map<String, String> owners = new LinkedHashMap<>();
     private final Map<String, String> sourceKinds = new LinkedHashMap<>();
     private final Map<String, String> sourceIds = new LinkedHashMap<>();
     private final Map<String, ItemView> items = new LinkedHashMap<>();
-
     @Override
     public UUID startImport(Start start) {
         UUID importId = UUID.randomUUID();
@@ -25,11 +22,9 @@ final class InMemoryHarnessIngressStore implements HarnessIngressStore {
         sourceIds.put(importId.toString(), start.sourceId());
         return importId;
     }
-
     @Override
     public void finishImport(UUID workspaceId, UUID importId, Finish finish) {
     }
-
     @Override
     public void recordItem(UUID workspaceId, UUID importId, Item item) {
         String owner = owners.get(importId == null ? "" : importId.toString());
@@ -63,7 +58,6 @@ final class InMemoryHarnessIngressStore implements HarnessIngressStore {
                 Instant.now(),
                 Instant.now()));
     }
-
     @Override
     public void updateSourceDetection(
             UUID workspaceId,
@@ -71,7 +65,6 @@ final class InMemoryHarnessIngressStore implements HarnessIngressStore {
             HarnessFormatRegistry.Detection detection,
             HarnessFormatRegistry.Resolution resolution) {
     }
-
     @Override
     public List<ItemView> listRecentItems(
             UUID workspaceId, String viewerPrincipalId, int limit) {

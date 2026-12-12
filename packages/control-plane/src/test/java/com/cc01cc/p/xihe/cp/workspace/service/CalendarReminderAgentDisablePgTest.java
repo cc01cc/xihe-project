@@ -30,25 +30,14 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.TestPropertySource;
-
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 
-/**
- * task-2022: real PostgreSQL acceptance for Agent disable calendar-reminder cleanup.
- *
- * <p>The calendar rows come from the product proposal path and the reminder rows from the product
- * projection service. Only the one seeded condition the task allows — a reminder occurrence that
- * already fired — is written with the schema's {@code published} shape; the due scanner itself is
- * covered by {@code CalendarReminderIntegrationTest}. Disable goes through the public HTTP route.
- * </p>
- */
 @TestPropertySource(properties = {
         "cp.scheduled.scan-initial-delay-ms=3600000",
         "cp.scheduled.scan-interval-ms=3600000",
@@ -56,7 +45,6 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
         "cp.trigger.worker-initial-delay-ms=3600000"
 })
 class CalendarReminderAgentDisablePgTest extends AbstractIntegrationTest {
-
     @Autowired private WorkspaceFixture workspaces;
     @Autowired private WorkspaceAgentRepository workspaceAgents;
     @Autowired private AgentTemplateService agentTemplates;
@@ -65,17 +53,14 @@ class CalendarReminderAgentDisablePgTest extends AbstractIntegrationTest {
     @Autowired private CalendarReminderProjectionService reminderProjection;
     @Autowired private CalendarReminderRepository reminderConfigs;
     @Autowired private JdbcTemplate jdbc;
-
     private String ownerToken;
     private UUID ownerId;
     private UUID workspaceId;
     private UUID agentId;
-
     @AfterEach
     void clearTenant() {
         com.cc01cc.p.xihe.cp.config.TenantContext.clear();
     }
-
     @Test
     void disableCancelsTwoUnpublishedRemindersAndEnableNeverRevivesThem() {
         fixture("unpublished");
@@ -85,9 +70,7 @@ class CalendarReminderAgentDisablePgTest extends AbstractIntegrationTest {
         arm(second);
         assertEquals(1, reminderConfigs.findByCalendarEventId(first.id()).size());
         assertEquals(1, reminderConfigs.findByCalendarEventId(second.id()).size());
-
         assertEquals(HttpStatus.NO_CONTENT, lifecycle("disable").getStatusCode());
-
         assertEquals(0, openOccurrences(first.id()),
                 "disable cancels the unpublished occurrence of the first future event");
         assertEquals(0, openOccurrences(second.id()),
@@ -96,7 +79,6 @@ class CalendarReminderAgentDisablePgTest extends AbstractIntegrationTest {
                 "the disable audit records cancelledCalendarReminders=2 without event bodies");
         assertEquals(1, reminderConfigs.findByCalendarEventId(first.id()).size(),
                 "cancel stops the projection only; the config row stays");
-
         assertEquals(HttpStatus.NO_CONTENT, lifecycle("enable").getStatusCode());
         assertEquals(0, openOccurrences(first.id()),
                 "enable does not revive the reminder cancelled by disable");
@@ -105,7 +87,6 @@ class CalendarReminderAgentDisablePgTest extends AbstractIntegrationTest {
         assertEquals(1, reminderConfigs.findByCalendarEventId(first.id()).size(),
                 "enable never re-creates an old reminder config");
     }
-
     @Test
     void publishedOccurrenceSurvivesDisableWhileTheEventCancelPathStillStopsIt() {
         fixture("published");
@@ -115,18 +96,13 @@ class CalendarReminderAgentDisablePgTest extends AbstractIntegrationTest {
         UUID scheduledTaskId = config(event.id()).scheduledTaskId();
         assertEquals("published", occurrenceStatus(scheduledTaskId),
                 "fixture precondition: the reminder occurrence already fired");
-
         assertEquals(HttpStatus.NO_CONTENT, lifecycle("disable").getStatusCode());
         assertEquals("published", occurrenceStatus(scheduledTaskId),
                 "disable must not rewrite an occurrence that already notified a human");
-
-        // LEAD ruling A evidence: the event-cancel path still stops the same published occurrence,
-        // because the business event itself no longer exists.
         reminderProjection.cancel(event.id(), "calendar_event_cancelled");
         assertEquals("cancelled", occurrenceStatus(scheduledTaskId),
                 "the event-cancel path still cancels the published occurrence (semantics split)");
     }
-
     @Test
     void cancelUnpublishedLeavesThePublishedOccurrenceUntouchedOnTheSameConfig() {
         fixture("compare");
@@ -134,31 +110,25 @@ class CalendarReminderAgentDisablePgTest extends AbstractIntegrationTest {
         arm(event);
         seedPublishedOccurrence(config(event.id()));
         UUID scheduledTaskId = config(event.id()).scheduledTaskId();
-
         reminderProjection.cancelUnpublished(event.id(), "agent_disabled");
         assertEquals("published", occurrenceStatus(scheduledTaskId),
                 "cancelUnpublished never rewrites a published occurrence");
-
         reminderProjection.cancel(event.id(), "calendar_event_cancelled");
         assertEquals("cancelled", occurrenceStatus(scheduledTaskId),
                 "cancel still rewrites the same published occurrence");
     }
-
     @Test
     void reArmWhileDisabledIsRejectedByTheAvailabilityGuard() {
         fixture("rearm");
         EventView event = agentProposal("rearm");
         int configsBefore = reminderConfigs.findByCalendarEventId(event.id()).size();
         assertEquals(HttpStatus.NO_CONTENT, lifecycle("disable").getStatusCode());
-
         reminderProjection.arm(event.id(), CalendarReminderKeys.DEFAULT_OFFSET_SEC);
-
         assertEquals(0, openOccurrences(event.id()),
                 "re-arm by a disabled creator Agent creates no live occurrence");
         assertEquals(configsBefore, reminderConfigs.findByCalendarEventId(event.id()).size(),
                 "a rejected re-arm writes no second reminder config");
     }
-
     private void fixture(String label) {
         String unique = UUID.randomUUID().toString().substring(0, 8);
         ResponseEntity<AuthResponse> registered = restClient.postForEntity(
@@ -181,8 +151,6 @@ class CalendarReminderAgentDisablePgTest extends AbstractIntegrationTest {
         workspaceAgents.saveAndFlush(new WorkspaceAgent(agentId.toString(), workspaceId.toString(),
                 agent.getTemplateSnapshot().get("permissions").deepCopy()));
     }
-
-    /** Agent proposal → human accept, both through the product service. Accept arms the reminder. */
     private EventView agentProposal(String key) {
         Instant startsAt = Instant.now().plusSeconds(3600).truncatedTo(ChronoUnit.MICROS);
         EventView proposed = calendars.proposeForAgent(agentId, ownerId, workspaceId,
@@ -193,21 +161,12 @@ class CalendarReminderAgentDisablePgTest extends AbstractIntegrationTest {
         return calendars.respond(ownerId.toString(), proposed.id(), proposed.revision(),
                 CalendarEvent.STATUS_ACCEPTED);
     }
-
     private void arm(EventView event) {
         reminderProjection.arm(event.id(), CalendarReminderKeys.DEFAULT_OFFSET_SEC);
     }
-
     private CalendarReminderRepository.ReminderConfig config(UUID eventId) {
         return reminderConfigs.findByCalendarEventId(eventId).stream().findFirst().orElseThrow();
     }
-
-    /**
-     * The one seeded condition task-2022 allows: an already-published reminder occurrence. The
-     * row is written in the schema's published shape because the event fact is immutable and
-     * cannot be regenerated after the fact; the scanner that normally writes it is covered by
-     * {@code CalendarReminderIntegrationTest}.
-     */
     private void seedPublishedOccurrence(CalendarReminderRepository.ReminderConfig config) {
         Instant scheduledFor = Instant.now().minusSeconds(60).truncatedTo(ChronoUnit.MICROS);
         UUID triggerEventId = UUID.randomUUID();
@@ -228,7 +187,6 @@ class CalendarReminderAgentDisablePgTest extends AbstractIntegrationTest {
                 config.id() + ":" + scheduledFor, java.sql.Timestamp.from(scheduledFor),
                 triggerEventId);
     }
-
     private int openOccurrences(UUID eventId) {
         int open = 0;
         for (CalendarReminderRepository.ReminderConfig config
@@ -241,13 +199,11 @@ class CalendarReminderAgentDisablePgTest extends AbstractIntegrationTest {
         }
         return open;
     }
-
     private String occurrenceStatus(UUID scheduledTaskId) {
         return jdbc.queryForObject("""
                 SELECT status FROM trigger_schedule_occurrences WHERE schedule_id = ?
                 """, String.class, scheduledTaskId);
     }
-
     private int cancelledCalendarRemindersAudit() {
         Integer value = jdbc.queryForObject("""
                 SELECT NULLIF(details::jsonb ->> 'cancelledCalendarReminders', '')::int
@@ -260,13 +216,11 @@ class CalendarReminderAgentDisablePgTest extends AbstractIntegrationTest {
         assertNotNull(value, "disable must write cancelledCalendarReminders");
         return value;
     }
-
     private ResponseEntity<Map> lifecycle(String action) {
         return restClient.exchange(
                 url("/api/v1/agent-principals/" + agentId + "/" + action), HttpMethod.POST,
                 new HttpEntity<>(null, headers(ownerToken)), Map.class);
     }
-
     private HttpHeaders headers(String token) {
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(token);

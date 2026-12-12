@@ -30,62 +30,42 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.JdbcTemplate;
-
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 
-/**
- * The tiered query internal API on a real PostgreSQL chain:
- * Tier-1 stays grant-free downward, reverse/out-of-chain queries fail closed, and Tier-2 denies
- * without an explicit grant through the single evaluation kernel.
- */
 class TieredQueryIntegrationTest extends AbstractReusableIntegrationTest {
-
     private static final String SERVICE_TOKEN = "lease";
-
     @Autowired
     private SessionRepository sessionRepository;
-
     @Autowired
     private ChatRunRepository chatRunRepository;
-
     @Autowired
     private WorkspaceRepository workspaceRepository;
-
     @Autowired
     private UserRepository userRepository;
-
     @Autowired
     private AgentPrincipalRepository agentPrincipalRepository;
-
     @Autowired
     private WorkspaceAgentRepository workspaceAgentRepository;
-
     @Autowired
     private AuthorizationGrantRepository grantRepository;
-
     @Autowired
     private ObjectMapper objectMapper;
-
     @Autowired
     private JdbcTemplate jdbcTemplate;
-
     @Autowired
     private com.cc01cc.p.xihe.cp.auth.AgentRunTokenService runTokens;
-
     private String userId;
     private String workspaceId;
     private String otherWorkspaceId;
     private UUID principalId;
     private final List<UUID> grantIds = new ArrayList<>();
-
     @AfterEach
     void cleanFixtures() {
         if (workspaceId != null) {
@@ -120,9 +100,6 @@ class TieredQueryIntegrationTest extends AbstractReusableIntegrationTest {
             userId = null;
         }
     }
-
-    // ---------------------------------------------------------------- Tier-1
-
     @Test
     void tier1ReturnsExactMetadataDownwardAcrossTheChainWithoutAnyGrant() {
         ensureWorkspace(true);
@@ -132,13 +109,11 @@ class TieredQueryIntegrationTest extends AbstractReusableIntegrationTest {
         ChatRun childRun = newRun(child, "streaming");
         Session grandchild = newChildSession(child, childRun, Session.KIND_SPAWN);
         ChatRun grandchildRun = newRun(grandchild, "running");
-
         ResponseEntity<Map> depthOne = tier1(SERVICE_TOKEN, root.getId().toString(),
                 child.getId().toString());
         assertEquals(HttpStatus.OK, depthOne.getStatusCode());
         assertEquals(child.getId().toString(), depthOne.getBody().get("sessionId"));
         assertEquals(childRun.getId().toString(), depthOne.getBody().get("runId"));
-
         ResponseEntity<Map> depthTwo = tier1(SERVICE_TOKEN, root.getId().toString(),
                 grandchild.getId().toString());
         assertEquals(HttpStatus.OK, depthTwo.getStatusCode());
@@ -148,9 +123,7 @@ class TieredQueryIntegrationTest extends AbstractReusableIntegrationTest {
         assertEquals(grandchildRun.getId().toString(), depthTwo.getBody().get("runId"));
         assertEquals("running", depthTwo.getBody().get("state"));
         assertNotNull(depthTwo.getBody().get("at"));
-        // no grant rows for any subject exist in this fixture: grant-free is the point
     }
-
     @Test
     void tier1DeniesReverseOutOfChainCrossWorkspaceAndBrokenLineage() {
         ensureWorkspace(true);
@@ -160,14 +133,12 @@ class TieredQueryIntegrationTest extends AbstractReusableIntegrationTest {
         newRun(child, "running");
         Session unrelated = newRootSession("tier1-rev-other");
         newRun(unrelated, "running");
-
         assertEquals(HttpStatus.FORBIDDEN, tier1(SERVICE_TOKEN,
                 child.getId().toString(), root.getId().toString()).getStatusCode(),
                 "reverse direction: a child may not query an ancestor's status");
         assertEquals(HttpStatus.FORBIDDEN, tier1(SERVICE_TOKEN,
                 root.getId().toString(), unrelated.getId().toString()).getStatusCode(),
                 "out-of-chain sessions are denied even inside the same workspace");
-
         otherWorkspaceId = workspaceRepository.save(
                 TestDataFactory.directAttachWorkspace("Tier1 foreign ws")).getId().toString();
         Session foreign = new Session(otherWorkspaceId, userId, "Tier1 foreign");
@@ -177,7 +148,6 @@ class TieredQueryIntegrationTest extends AbstractReusableIntegrationTest {
         assertEquals(HttpStatus.FORBIDDEN, tier1(SERVICE_TOKEN,
                 root.getId().toString(), foreign.getId().toString()).getStatusCode(),
                 "cross-workspace query is denied");
-
         Session dangling = new Session(workspaceId, userId, "Tier1 dangling");
         dangling.setId(UUID.randomUUID());
         dangling.setKind(Session.KIND_SPAWN);
@@ -188,7 +158,6 @@ class TieredQueryIntegrationTest extends AbstractReusableIntegrationTest {
         assertEquals(HttpStatus.FORBIDDEN, tier1(SERVICE_TOKEN,
                 root.getId().toString(), dangling.getId().toString()).getStatusCode(),
                 "dangling provenance fails closed");
-
         Session cycleA = new Session(workspaceId, userId, "Tier1 cycle A");
         cycleA.setId(UUID.randomUUID());
         cycleA.setConfigSnapshot(SessionConfigSnapshotFixtures.minimal());
@@ -213,7 +182,6 @@ class TieredQueryIntegrationTest extends AbstractReusableIntegrationTest {
                 root.getId().toString(), cycleA.getId().toString()).getStatusCode(),
                 "cyclic provenance fails closed instead of looping");
     }
-
     @Test
     void tier1RequiresTheInternalServiceBearer() {
         ensureWorkspace(true);
@@ -221,15 +189,11 @@ class TieredQueryIntegrationTest extends AbstractReusableIntegrationTest {
         ChatRun rootRun = newRun(root, "running");
         Session child = newChildSession(root, rootRun, Session.KIND_SPAWN);
         newRun(child, "running");
-
         assertEquals(HttpStatus.UNAUTHORIZED, tier1(null, root.getId().toString(),
                 child.getId().toString()).getStatusCode());
         assertEquals(HttpStatus.UNAUTHORIZED, tier1("wrong-token", root.getId().toString(),
                 child.getId().toString()).getStatusCode());
     }
-
-    // ---------------------------------------------------------------- Tier-2
-
     @Test
     void tier2DeniesWithoutAnExplicitGrantEvenWhenTheChainAllows() {
         ensureWorkspace(true);
@@ -238,13 +202,11 @@ class TieredQueryIntegrationTest extends AbstractReusableIntegrationTest {
         Session child = newChildSession(root, rootRun, Session.KIND_SPAWN);
         sessionRepository.saveAndFlush(child);
         newRun(child, "running");
-        // binding + session caps allow read, but the principal holds no grant row at all
         ResponseEntity<Map> denied = tier2(SERVICE_TOKEN, root.getId().toString(),
                 child.getId().toString());
         assertEquals(HttpStatus.FORBIDDEN, denied.getStatusCode(),
                 "Tier-2 without an explicit grant must deny (V6)");
     }
-
     @Test
     void tier2GrantsReadThroughTheSharedKernelButKeepsChainRules() {
         ensureWorkspace(true);
@@ -256,12 +218,10 @@ class TieredQueryIntegrationTest extends AbstractReusableIntegrationTest {
         newRun(child, "running");
         Session unrelated = newRootSession("tier2-unrelated");
         newRun(unrelated, "running");
-
         ResponseEntity<Map> allowed = tier2(SERVICE_TOKEN, root.getId().toString(),
                 child.getId().toString());
         assertEquals(HttpStatus.OK, allowed.getStatusCode());
         assertEquals(Map.of("allowed", true), allowed.getBody());
-
         assertEquals(HttpStatus.FORBIDDEN, tier2(SERVICE_TOKEN, child.getId().toString(),
                 root.getId().toString()).getStatusCode(),
                 "same-chain reverse stays denied even with a grant");
@@ -269,7 +229,6 @@ class TieredQueryIntegrationTest extends AbstractReusableIntegrationTest {
                 unrelated.getId().toString()).getStatusCode(),
                 "out-of-chain stays denied even with a grant");
     }
-
     @Test
     void tier2FailsClosedWhenTheRequesterSessionHasNoPrincipalPath() {
         ensureWorkspace(true);
@@ -279,22 +238,16 @@ class TieredQueryIntegrationTest extends AbstractReusableIntegrationTest {
         ChatRun rootRun = newRun(root, "running");
         Session child = newChildSession(root, rootRun, Session.KIND_SPAWN);
         newRun(child, "running");
-
         assertEquals(HttpStatus.FORBIDDEN, tier2(SERVICE_TOKEN, root.getId().toString(),
                 child.getId().toString()).getStatusCode(),
                 "a session without an AgentPrincipal path fails closed");
     }
-
-    // ---------------------------------------------------------------- helpers
-
     private ResponseEntity<Map> tier1(String bearer, String requester, String target) {
         return query("/internal/v1/queries/tier1/status", bearer, requester, target);
     }
-
     private ResponseEntity<Map> tier2(String bearer, String requester, String target) {
         return query("/internal/v1/queries/tier2/access", bearer, requester, target);
     }
-
     private ResponseEntity<Map> query(String path, String bearer, String requester, String target) {
         HttpHeaders headers = new HttpHeaders();
         headers.setAccept(List.of(MediaType.APPLICATION_JSON));
@@ -306,8 +259,6 @@ class TieredQueryIntegrationTest extends AbstractReusableIntegrationTest {
                         + "&targetSessionId=" + target),
                 HttpMethod.GET, new HttpEntity<>(headers), Map.class);
     }
-
-    /** Tiered queries are run-scoped: the credential is the requester session's own Lease. */
     private String leaseForRequester(String requesterSessionId) {
         ChatRun run = chatRunRepository
                 .findBySessionIdAndStatusIn(requesterSessionId, List.of("running", "streaming"))
@@ -320,7 +271,6 @@ class TieredQueryIntegrationTest extends AbstractReusableIntegrationTest {
                 UUID.fromString(run.getWorkspaceId()), run.getAgentPrincipalId(),
                 com.cc01cc.p.xihe.cp.auth.AgentRunTokenService.ISSUER_DISPATCH).token();
     }
-
     private void ensureWorkspace(boolean withPrincipal) {
         if (userId != null) {
             return;
@@ -343,21 +293,18 @@ class TieredQueryIntegrationTest extends AbstractReusableIntegrationTest {
                     new WorkspaceAgent(principalId.toString(), workspaceId, readCapNode()));
         }
     }
-
     private Session newBoundRootSession() {
         Session root = newRootSession("tier2-bound-root");
         Session saved = sessionRepository.saveAndFlush(root);
         bindPrimaryParticipant(saved.getId().toString(), principalId.toString());
         return saved;
     }
-
     private Session newRootSession(String title) {
         Session session = new Session(workspaceId, userId, title);
         session.setId(UUID.randomUUID());
         session.setConfigSnapshot(SessionConfigSnapshotFixtures.minimal());
         return sessionRepository.saveAndFlush(session);
     }
-
     private Session newChildSession(Session parent, ChatRun parentRun, String kind) {
         Session child = new Session(workspaceId, userId,
                 "tier-child-" + UUID.randomUUID().toString().substring(0, 8));
@@ -371,14 +318,12 @@ class TieredQueryIntegrationTest extends AbstractReusableIntegrationTest {
         bindPrimaryParticipant(saved.getId().toString(), principalId.toString());
         return saved;
     }
-
     private ChatRun newRun(Session session, String status) {
         String runId = UUID.randomUUID().toString();
         return chatRunRepository.saveAndFlush(new ChatRun(
                 runId, session.getId().toString(), userId, session.getWorkspaceId(),
                 "tier-" + runId, "tier-hash", "provider", "model", "workspace", status));
     }
-
     private tools.jackson.databind.node.ArrayNode readCapNode() {
         tools.jackson.databind.node.ArrayNode cap = objectMapper.createArrayNode();
         tools.jackson.databind.node.ObjectNode atom = objectMapper.createObjectNode();
@@ -386,7 +331,6 @@ class TieredQueryIntegrationTest extends AbstractReusableIntegrationTest {
         cap.add(atom);
         return cap;
     }
-
     private void addPrincipalReadGrant() {
         AuthorizationGrant grant = new AuthorizationGrant();
         grant.setId(UUID.randomUUID());

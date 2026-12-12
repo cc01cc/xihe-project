@@ -1,14 +1,11 @@
 package com.cc01cc.p.xihe.cp.config;
 
 import org.junit.jupiter.api.Test;
-
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class RuntimeInfraEndpointMatcherTest {
-
     private final RuntimeInfraEndpointMatcher matcher = new RuntimeInfraEndpointMatcher();
-
     @Test
     void allowsTheExactRuntimeInfrastructureSurface() {
         assertTrue(matcher.matches("GET",
@@ -23,7 +20,6 @@ class RuntimeInfraEndpointMatcherTest {
                 "/internal/v1/runtime/workspaces/ws-1/events"));
         assertTrue(matcher.matches("GET", "/internal/v1/channel"));
     }
-
     @Test
     void rejectsOtherRuntimePathsAndUserSurfaces() {
         assertFalse(matcher.matches("GET",

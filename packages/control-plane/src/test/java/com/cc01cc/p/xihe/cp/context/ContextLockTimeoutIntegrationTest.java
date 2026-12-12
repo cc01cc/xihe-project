@@ -1,7 +1,6 @@
 package com.cc01cc.p.xihe.cp.context;
 
 import com.cc01cc.p.xihe.cp.integration.WorkspaceFixture;
-
 import com.cc01cc.p.xihe.cp.AbstractIntegrationTest;
 import com.cc01cc.p.xihe.cp.auth.AuthResponse;
 import com.cc01cc.p.xihe.cp.auth.RegisterRequest;
@@ -21,7 +20,6 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
-
 import java.util.UUID;
 import java.util.Map;
 import java.util.concurrent.CountDownLatch;
@@ -29,47 +27,32 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
-
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * Context writes fail quickly under a held Session row lock and recover after
- * the lock is released. Real PostgreSQL only — H2 cannot express this.
- */
 class ContextLockTimeoutIntegrationTest extends AbstractIntegrationTest {
-
     @Autowired
     private WorkspaceFixture workspaceFixture;
-
     @DynamicPropertySource
     static void lockTimeout(DynamicPropertyRegistry registry) {
         registry.add("cp.lock-timeout-ms", () -> "800");
     }
-
     @Autowired
     private EventStoreService eventStoreService;
-
     @Autowired
     private SessionRepository sessionRepository;
-
     @Autowired
     private UserRepository userRepository;
-
     @Autowired
     private WorkspaceRepository workspaceRepository;
-
     @Autowired
     private PlatformTransactionManager transactionManager;
-
     @Autowired
     private JdbcTemplate jdbcTemplate;
-
     private String userId;
     private String workspaceId;
     private String sessionId;
-
     @BeforeEach
     void setUp() {
         String email = "context-lock-" + UUID.randomUUID() + "@test.com";
@@ -83,7 +66,6 @@ class ContextLockTimeoutIntegrationTest extends AbstractIntegrationTest {
         session.setId(UUID.randomUUID());
         sessionId = sessionRepository.save(session).getId().toString();
     }
-
     @Test
     void contextAppendFailsFastOnLockedSessionRow() throws Exception {
         long start = System.nanoTime();
@@ -98,18 +80,14 @@ class ContextLockTimeoutIntegrationTest extends AbstractIntegrationTest {
                 "prompt.admitted", Map.of("probe", true));
         assertNotNull(event.getId());
     }
-
-    /** Holds an acquired row lock in its own transaction until closed. */
     private LockHolder holdLock(Runnable acquire) throws InterruptedException {
         return new LockHolder(transactionManager, acquire);
     }
-
     private static final class LockHolder implements AutoCloseable {
         private final ExecutorService executor = Executors.newSingleThreadExecutor();
         private final CountDownLatch held = new CountDownLatch(1);
         private final CountDownLatch release = new CountDownLatch(1);
         private final Future<?> future;
-
         private LockHolder(PlatformTransactionManager transactionManager, Runnable acquire)
                 throws InterruptedException {
             this.future = executor.submit(() -> new TransactionTemplate(transactionManager).execute(status -> {
@@ -126,7 +104,6 @@ class ContextLockTimeoutIntegrationTest extends AbstractIntegrationTest {
                 throw new IllegalStateException("lock holder did not acquire the row lock in time");
             }
         }
-
         @Override
         public void close() {
             release.countDown();

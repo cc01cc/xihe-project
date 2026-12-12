@@ -1,6 +1,5 @@
 package com.cc01cc.p.xihe.cp.workspace.service;
 
-
 import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.policy.entity.AuthorizationGrant;
 import com.cc01cc.p.xihe.cp.workspace.entity.Workspace;
@@ -25,7 +24,6 @@ import tools.jackson.databind.node.ObjectNode;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
@@ -36,27 +34,10 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
-/**
- * The CP owner of the root + access result.
- *
- * <p>There are two consumers: the execution spec (Runtime hydrate / MXC) and the Run permission
- * snapshot (what this Run was admitted with). Both read the same resolved list here, so a root
- * cannot be read-only in one surface and write in the other.</p>
- *
-     * <p>{@code scoped} is resolved from the Run's subject. A HUMAN run reads the user's own file
-     * atoms; an AGENT run reads the binding cap intersected with the agent-principal grant path.
-     * The grant vocabulary still has one {@code fs:} namespace per <b>workspace</b>, so the
-     * implementation can only narrow on the <b>access axis</b>: a subject without write/exec/delete
-     * file atoms loses write on every declared root and {@code .git}; a subject without read file
-     * atoms gets no roots at all (fail closed). Per-root membership is not expressible and remains
-     * UNMEASURED.</p>
- */
 @Service
 public class WorkspacePermissionRootsService implements RunWorkspaceRootsReader {
-
     public static final String ACCESS_READ = "read";
     public static final String ACCESS_WRITE = "write";
-
     private final WorkspaceRepository workspaces;
     private final WorkspaceRootRepository roots;
     private final AuthorizationGrantRepository grants;
@@ -64,7 +45,6 @@ public class WorkspacePermissionRootsService implements RunWorkspaceRootsReader 
     private final OrgUnitGrants orgUnitGrants;
     private final GrantIntersectionEvaluator evaluator;
     private final ObjectMapper objectMapper;
-
     public WorkspacePermissionRootsService(WorkspaceRepository workspaces,
                                            WorkspaceRootRepository roots,
                                            AuthorizationGrantRepository grants,
@@ -80,15 +60,7 @@ public class WorkspacePermissionRootsService implements RunWorkspaceRootsReader 
         this.evaluator = evaluator;
         this.objectMapper = objectMapper;
     }
-
-    /**
-     * The Run's own subject facts. {@code principalKind}/{@code principalId} identify the agent or
-     * human whose cap decides this run's file access; the caller resolves them once at admission
-     * (the same identity the permission path already stamps), so no second roster read is needed.
-     */
     public record Subject(String userId, String sessionId, String principalKind, UUID principalId) {}
-
-    /** One declared root as the persisted JSON/wire shape. */
     public record Root(String rootId, String hostPath, String access) {
         public Root {
             if (access == null || access.isBlank()) {
@@ -99,11 +71,9 @@ public class WorkspacePermissionRootsService implements RunWorkspaceRootsReader 
                 throw new IllegalArgumentException("root access must be read or write: " + access);
             }
         }
-
         public boolean writable() {
             return ACCESS_WRITE.equals(access);
         }
-
         public Map<String, String> asMap() {
             Map<String, String> map = new LinkedHashMap<>();
             map.put("rootId", rootId);
@@ -112,15 +82,6 @@ public class WorkspacePermissionRootsService implements RunWorkspaceRootsReader 
             return map;
         }
     }
-
-    /**
-     * The declared roots of one workspace, in display order.
-     *
-     * <p>Every root is an entity row; the Workspace host path does not synthesize a
-     * phantom primary. Each root may add a derived {@code <rootId>:git} metadata root when the
-     * directory exists. A relative/non-absolute row is fail-closed and skipped here; admission
-     * cannot use it as a working root.</p>
-     */
     @Transactional(readOnly = true)
     public List<Root> declaredRoots(String workspaceId) {
         requireWorkspace(workspaceId);
@@ -145,27 +106,11 @@ public class WorkspacePermissionRootsService implements RunWorkspaceRootsReader 
         }
         return List.copyOf(result);
     }
-
     @Override
     @Transactional(readOnly = true)
     public List<Map<String, String>> declaredRootsForRun(String workspaceId) {
         return declaredRoots(workspaceId).stream().map(Root::asMap).toList();
     }
-
-    /**
-     * Root set frozen into one Run. {@code workspace} keeps the whole declaration at each root's
-     * access. {@code scoped} resolves the subject's file atoms and applies the two provable rules:
-     *
-     * <ul>
-     *   <li>no write/exec/delete file atom ⇒ every surviving root becomes read and
-     *       {@code .git} is dropped;</li>
-     *   <li>no read file atom ⇒ an empty root set (fail closed).</li>
-     * </ul>
-     *
-     * <p>Additional roots keep their declared access only when the subject has the write axis;
-     * otherwise they are narrowed to read as well. Per-root membership is not expressible in the
-     * current {@code fs:} vocabulary.</p>
-     */
     @Transactional(readOnly = true)
     public FrozenRoots freeze(String workspaceId, String isolationMode, Subject subject) {
         if (workspaceId == null || workspaceId.isBlank()) {
@@ -197,18 +142,13 @@ public class WorkspacePermissionRootsService implements RunWorkspaceRootsReader 
         }
         return new FrozenRoots(isolation, executionMode, declared, false, null);
     }
-
-    /** Result of {@link #freeze}; {@code downgraded} says the scoped fallback was applied. */
     public record FrozenRoots(String isolation, String executionMode, List<Root> roots,
                               boolean downgraded, String degradedReason) {
         public List<Map<String, String>> asMaps() {
             return roots.stream().map(Root::asMap).toList();
         }
     }
-
-    /** The two file axes this projection can prove from a cap. */
     record FileAccess(boolean read, boolean write) {}
-
     private FileAccess resolveFileAccess(String workspaceId, Subject subject) {
         if (subject == null || subject.principalId() == null
                 || subject.principalKind() == null || subject.principalKind().isBlank()) {
@@ -240,12 +180,6 @@ public class WorkspacePermissionRootsService implements RunWorkspaceRootsReader 
         }
         return new FileAccess(read, write);
     }
-
-    /**
-     * File atoms of the run's subject without touching {@code AgentPrincipalService} (which
-     * depends on {@code WorkspaceService → WorkspaceExecutionSpecService → this service}). The
-     * binding snapshot stays a ceiling, so a principal grant can never widen it.
-     */
     private Set<GrantIntersectionEvaluator.PermissionAtom> fileAtomsFor(
             String workspaceId, Subject subject) {
         UUID workspace = UUID.fromString(workspaceId);
@@ -285,7 +219,6 @@ public class WorkspacePermissionRootsService implements RunWorkspaceRootsReader 
         }
         return Set.of();
     }
-
     private Set<GrantIntersectionEvaluator.PermissionAtom> unionFor(
             String subjectType, UUID principalId, UUID workspace) {
         List<AuthorizationGrant> scoped = grants.findScopedGrants(
@@ -294,12 +227,6 @@ public class WorkspacePermissionRootsService implements RunWorkspaceRootsReader 
                 orgUnitGrants.forPrincipal(subjectType, principalId);
         return evaluator.union(OrgUnitGrants.merge(scoped, expanded));
     }
-
-    /**
-     * An {@code fs:} atom counts only when its declaration key belongs to this workspace, or is the
-     * bare {@code *} wildcard (which covers every workspace). A path key from another workspace must
-     * never make this workspace writable.
-     */
     private static boolean isFileAtomForWorkspace(
             GrantIntersectionEvaluator.PermissionAtom atom, String workspaceId) {
         if (atom == null || atom.resource() == null) {
@@ -311,12 +238,9 @@ public class WorkspacePermissionRootsService implements RunWorkspaceRootsReader 
         ResourceIdentity.FsKey key = ResourceIdentity.parseDeclaration(atom.resource());
         return key != null && workspaceId.equals(key.rootScopeId());
     }
-
     private static boolean isGitRoot(Root root) {
         return root != null && root.rootId() != null && root.rootId().endsWith(":git");
     }
-
-    /** Persisted execution-spec JSON: ordered roots with their access. */
     public String executionSpecRootsJson(String workspaceId) {
         try {
             return objectMapper.writeValueAsString(declaredRoots(workspaceId).stream()
@@ -326,8 +250,6 @@ public class WorkspacePermissionRootsService implements RunWorkspaceRootsReader 
                     "INVALID_EXECUTION_SPEC", "roots could not be serialized", e);
         }
     }
-
-    /** The CP-owned snapshot shape for {@code ChatRun.permission_snapshot}. */
     public ObjectNode snapshot(FrozenRoots frozen) {
         ObjectNode root = objectMapper.createObjectNode();
         root.put("isolation", frozen.isolation());
@@ -346,7 +268,6 @@ public class WorkspacePermissionRootsService implements RunWorkspaceRootsReader 
         }
         return root;
     }
-
     private Workspace requireWorkspace(String workspaceId) {
         try {
             return workspaces.findByIdAndDeletedAtIsNull(UUID.fromString(workspaceId))
@@ -357,22 +278,18 @@ public class WorkspacePermissionRootsService implements RunWorkspaceRootsReader 
                     "workspaceId must be a UUID");
         }
     }
-
     private static String normalizeIsolation(String value) {
         if (com.cc01cc.p.xihe.cp.chat.entity.Session.ISOLATION_SCOPED.equals(value)) {
             return com.cc01cc.p.xihe.cp.chat.entity.Session.ISOLATION_SCOPED;
         }
         return com.cc01cc.p.xihe.cp.chat.entity.Session.ISOLATION_WORKSPACE;
     }
-
     private static String normalizeExecutionMode(String value) {
         return value == null || value.isBlank() ? "docker" : value.trim();
     }
-
     private static String accessOf(String value) {
         return Workspace.ACCESS_READ.equals(value) ? ACCESS_READ : ACCESS_WRITE;
     }
-
     private static boolean isAbsolute(String lexical) {
         try {
             return Paths.get(PathKey.runtimeHostPath(lexical)).isAbsolute();
@@ -380,8 +297,6 @@ public class WorkspacePermissionRootsService implements RunWorkspaceRootsReader 
             return false;
         }
     }
-
-    /** The {@code .git} directory when it exists; null for a non-repository or unreadable path. */
     private static Path gitDirectory(String rootPath) {
         try {
             Path candidate = Paths.get(rootPath).resolve(".git");

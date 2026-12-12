@@ -9,12 +9,10 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
-
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -28,18 +26,15 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 class HumanSubjectSummaryServiceTest {
-
     private static final UUID ACTOR = UUID.fromString("10000000-0000-4000-8000-000000000001");
     private static final UUID WORKSPACE = UUID.fromString("20000000-0000-4000-8000-000000000001");
     private static final UUID SUBJECT = UUID.fromString("30000000-0000-4000-8000-000000000001");
     private static final UUID READABLE = UUID.fromString("40000000-0000-4000-8000-000000000001");
     private static final UUID HIDDEN = UUID.fromString("40000000-0000-4000-8000-000000000002");
-
     private PrincipalSessionReadService sessions;
     private NamedParameterJdbcTemplate jdbc;
     private AuditLogger audit;
     private HumanSubjectSummaryService service;
-
     @BeforeEach
     void setUp() {
         sessions = mock(PrincipalSessionReadService.class);
@@ -47,7 +42,6 @@ class HumanSubjectSummaryServiceTest {
         audit = mock(AuditLogger.class);
         service = new HumanSubjectSummaryService(sessions, jdbc, audit);
     }
-
     @Test
     void combinesPrivacySafeSessionsWithCountOnlyGovernanceSummaries() {
         when(sessions.readHuman(ACTOR.toString(), WORKSPACE, SUBJECT,
@@ -67,10 +61,8 @@ class HumanSubjectSummaryServiceTest {
                         Map.of("bucket", "allow", "total", 2L),
                         Map.of("bucket", "deny", "total", 1L),
                         Map.of("bucket", "defer", "total", 3L)));
-
         HumanSubjectSummaryService.Summary summary =
                 service.read(ACTOR, WORKSPACE, SUBJECT);
-
         assertEquals(new PrincipalSessionReadService.HumanCounts(2, 1, 1),
                 summary.sessions().counts());
         assertEquals(2, summary.sessions().sessions().size());
@@ -83,7 +75,6 @@ class HumanSubjectSummaryServiceTest {
         assertEquals(new HumanSubjectSummaryService.TaskCounts(11, 4, 2, 5), summary.tasks());
         assertEquals(new HumanSubjectSummaryService.DecisionCounts(6, 2, 1, 3),
                 summary.decisions());
-
         ArgumentCaptor<String> detail = ArgumentCaptor.forClass(String.class);
         verify(audit).recordDurableChange(eq(ACTOR.toString()), eq(WORKSPACE.toString()),
                 eq("human_subject_summary_read"), eq("user"), eq(SUBJECT.toString()),
@@ -95,14 +86,12 @@ class HumanSubjectSummaryServiceTest {
         assertFalse(detail.getValue().contains("prompt"));
         assertFalse(detail.getValue().contains("tool result"));
     }
-
     @Test
     void refusesUnauthenticatedCallersBeforeReadingAnything() {
         CpApiException error = assertThrows(CpApiException.class,
                 () -> service.read(null, WORKSPACE, SUBJECT));
         assertEquals("AUTHORIZATION_REQUIRED", error.getCode());
     }
-
     private static PrincipalSessionReadService.HumanResponse humanResponse() {
         Instant now = Instant.parse("2026-12-08T10:00:00Z");
         return new PrincipalSessionReadService.HumanResponse(WORKSPACE, SUBJECT,

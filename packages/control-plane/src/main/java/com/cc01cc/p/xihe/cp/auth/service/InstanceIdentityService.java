@@ -11,38 +11,20 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/**
- * The instance identity decision point.
- *
- * <p>The row is immutable after the first boot, so once {@link #ensureSeeded} has committed the
- * UUID is cached in memory; consumer sites read
- * {@link #ownerId()} / {@link #isInstanceOwnerId(String)} instead of a literal sentinel. Seeding is
- * one transaction: env three-state check, idempotent insert, sentinel backfill, residual assertion
- * and the init/backfill audit row either all commit or all roll back.</p>
- */
 @Service
 public class InstanceIdentityService {
-
     private static final Logger logger = LoggerFactory.getLogger(InstanceIdentityService.class);
     private static final String RESOURCE_TYPE = "instance_identity";
-
-    /** The wire-level schema version of this milestone: M1 never reports one (spec §5). */
     public static final String SCHEMA_VERSION = null;
-
     private final InstanceIdentityRepository repository;
     private final AuditLogger audit;
-
-    /** Seeded values; never null after a successful {@link #ensureSeeded} (the row is immutable). */
     private volatile UUID cachedInstanceId;
     private volatile Instant cachedCreatedAt;
-
     public InstanceIdentityService(InstanceIdentityRepository repository,
                                    AuditLogger audit) {
         this.repository = repository;
         this.audit = audit;
     }
-
-    /** The deployment identity anchor (UUID). */
     public UUID instanceId() {
         UUID value = cachedInstanceId;
         if (value == null) {
@@ -50,35 +32,17 @@ public class InstanceIdentityService {
         }
         return value;
     }
-
-    /** The same identity as the wire string used by {@code provider_connections.owner_id}. */
     public String ownerId() {
         return instanceId().toString();
     }
-
-    /** First-boot instant of the identity row (the immutable {@code createdAt} of the read view). */
     public Instant createdAt() {
         instanceId();
         return cachedCreatedAt;
     }
-
-    /**
-     * True when {@code candidate} denotes this instance: dashes and case are ignored, so the
-     * 32-hex deployment-id form and a canonical UUID compare equal.
-     */
     public boolean isInstanceOwnerId(String candidate) {
         UUID value = cachedInstanceId;
         return value != null && InstanceIdentityFormat.equalsIdentity(candidate, value.toString());
     }
-
-    /**
-     * First-boot seeding, idempotent and run on every start (also the repair path for sentinel rows
-     * left by a pre-identity build). The packaged CP takes the canonical UUID from
-     * {@code XIHE_INSTANCE_ID}; the method argument is a test-only fallback. Fail-fast in prod on an
-     * invalid or conflicting instance id:
-     * the fixed log line carries no UUID value, and the thrown exception makes the process exit
-     * non-zero before it can serve business traffic.
-     */
     @Transactional
     public void ensureSeeded(String legacyArgument) {
         String configuredInstanceId = configuredInstanceId(legacyArgument);
@@ -95,7 +59,6 @@ public class InstanceIdentityService {
             created = inserted == 1;
             requireEnvMatches(configuredInstanceId, row.getInstanceId());
         }
-
         int backfilled = repository.backfillInstanceConnectionOwner(row.getInstanceId().toString());
         long residual = repository.countSentinelInstanceConnections();
         if (residual != 0) {
@@ -116,7 +79,6 @@ public class InstanceIdentityService {
         cachedInstanceId = row.getInstanceId();
         cachedCreatedAt = row.getCreatedAt();
     }
-
     private Seed resolveSeed(String legacyArgument) {
         String env = System.getenv("XIHE_INSTANCE_ID");
         if (env != null && !env.isBlank()) {
@@ -154,7 +116,6 @@ public class InstanceIdentityService {
                 + "reason=XIHE_INSTANCE_ID is absent outside prod");
         return new Seed(derived, "derived-dev-only");
     }
-
     private void requireEnvMatches(String configuredInstanceId, UUID stored) {
         if (configuredInstanceId == null || configuredInstanceId.isBlank()) {
             return;
@@ -166,16 +127,13 @@ public class InstanceIdentityService {
                     "XIHE_INSTANCE_ID does not match the stored instance identity");
         }
     }
-
     private static String configuredInstanceId(String legacyArgument) {
         String instanceId = System.getenv("XIHE_INSTANCE_ID");
         return instanceId != null && !instanceId.isBlank() ? instanceId.trim() : legacyArgument;
     }
-
     private static boolean isProd() {
         String value = System.getenv("XIHE_ENV");
         return value != null && "prod".equalsIgnoreCase(value.trim());
     }
-
     private record Seed(UUID instanceId, String source) {}
 }

@@ -8,49 +8,25 @@ import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.List;
-
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.slf4j.MDC;
 import org.springframework.stereotype.Component;
-
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import com.cc01cc.p.xihe.cp.logging.RequestIdFilter;
 
-/**
- * Best-effort RFC 7009 token revocation.
- *
- * <p>The credential row does not store a revocation endpoint, so the endpoint
- * is discovered per revoke from the token endpoint origin via RFC 8414
- * ({@code /.well-known/oauth-authorization-server}) or OpenID discovery
- * ({@code /.well-known/openid-configuration}). Providers without a published
- * endpoint are skipped (plain local revoke). Any failure is logged and never
- * blocks the local revocation. Known boundary: RFC 8414 issuer path-insertion
- * is not implemented — providers publishing metadata under an issuer path
- * degrade to a local-only revoke (best-effort semantics by decision #8).
- *
- * <p>Logs never contain the token or the provider response body.
- */
 @Component
 public class OAuthRevocationClient {
-
     private static final Logger logger = LoggerFactory.getLogger(OAuthRevocationClient.class);
     private static final Duration DISCOVERY_TIMEOUT = Duration.ofSeconds(3);
     private static final Duration REVOKE_TIMEOUT = Duration.ofSeconds(5);
-
     private final HttpClient httpClient;
     private final ObjectMapper objectMapper;
-
     public OAuthRevocationClient(ObjectMapper objectMapper) {
         this.objectMapper = objectMapper;
         this.httpClient = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(3)).build();
     }
-
-    /**
-     * Notifies the provider that the refresh token is no longer valid. Never
-     * throws; the local revocation is already authoritative.
-     */
     public void revoke(String tokenEndpoint, String clientId, String refreshToken) {
         if (tokenEndpoint == null || tokenEndpoint.isBlank()
                 || refreshToken == null || refreshToken.isBlank()) {
@@ -81,7 +57,6 @@ public class OAuthRevocationClient {
             event("oauth_token_revoke", "result=failed reason=" + e.getClass().getSimpleName());
         }
     }
-
     private String discoverRevocationEndpoint(String tokenEndpoint) {
         URI tokenUri;
         try {
@@ -102,7 +77,6 @@ public class OAuthRevocationClient {
         }
         return null;
     }
-
     private String fetchRevocationEndpoint(String metadataUrl) {
         try {
             HttpRequest request = HttpRequest.newBuilder(URI.create(metadataUrl))
@@ -127,13 +101,11 @@ public class OAuthRevocationClient {
             Thread.currentThread().interrupt();
             return null;
         } catch (Exception e) {
-            // Never log the metadata body (may be attacker-influenced); class only.
             logger.debug("service=cp event=oauth_revocation_discovery_failed url={} reason={}",
                     metadataUrl, e.getClass().getSimpleName());
             return null;
         }
     }
-
     private static String form(String... values) {
         StringBuilder body = new StringBuilder();
         for (int i = 0; i < values.length; i += 2) {
@@ -146,7 +118,6 @@ public class OAuthRevocationClient {
         }
         return body.toString();
     }
-
     private static void event(String event, String fields) {
         String requestId = MDC.get(RequestIdFilter.MDC_KEY);
         logger.info("service=cp event={} requestId={} {}", event, requestId == null ? "-" : requestId, fields);

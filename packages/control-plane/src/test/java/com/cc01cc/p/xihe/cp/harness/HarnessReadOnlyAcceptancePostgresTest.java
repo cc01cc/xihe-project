@@ -18,7 +18,6 @@ import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.testcontainers.DockerClientFactory;
 import tools.jackson.databind.ObjectMapper;
-
 import javax.sql.DataSource;
 import java.nio.file.Path;
 import java.time.Clock;
@@ -30,7 +29,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -38,12 +36,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 
-/**
- * * Independent read-only acceptance against PostgreSQL, CP files and
- * the real DSH adapter. The class is skipped only when Docker is unavailable.
- */
 class HarnessReadOnlyAcceptancePostgresTest {
-
     private static final List<String> NATIVE_TABLES = List.of(
             "sessions",
             "messages",
@@ -51,7 +44,6 @@ class HarnessReadOnlyAcceptancePostgresTest {
             "session_participants",
             "workspace_tasks",
             "team_tasks");
-
     private static TestDatabaseProvider.DatabaseRef database;
     private static JdbcTemplate jdbc;
     private static LocalBlobStore blobs;
@@ -60,13 +52,10 @@ class HarnessReadOnlyAcceptancePostgresTest {
     private static JdbcHarnessIngressStore ingress;
     private static JdbcHarnessDomainStore domains;
     private static JdbcHarnessRawSnapshotStore rawSnapshots;
-
     @TempDir
     static Path tempDir;
-
     private UUID owner;
     private UUID workspace;
-
     @BeforeAll
     static void migrateAndWireStorage() {
         Assumptions.assumeTrue(
@@ -81,7 +70,6 @@ class HarnessReadOnlyAcceptancePostgresTest {
         DataSource dataSource = new DriverManagerDataSource(
                 database.jdbcUrl(), database.username(), database.password());
         jdbc = new JdbcTemplate(dataSource);
-
         Path blobRoot = tempDir.resolve("blobs");
         BlobStoreRegistry registry = new BlobStoreRegistry(List.of(
                 BlobStorageRoot.defaultRoot(blobRoot, 64L * 1024 * 1024)));
@@ -102,7 +90,6 @@ class HarnessReadOnlyAcceptancePostgresTest {
         rawSnapshots = new JdbcHarnessRawSnapshotStore(
                 jdbc, new DataSourceTransactionManager(dataSource), files);
     }
-
     @BeforeEach
     void reset() throws Exception {
         for (String key : blobs.listObjectKeys()) {
@@ -124,7 +111,6 @@ class HarnessReadOnlyAcceptancePostgresTest {
         jdbc.update("INSERT INTO workspaces (id, name) VALUES (?, ?)",
                 workspace, "accept-" + workspace);
     }
-
     @Test
     void importsDshDomainAndReplaysWithoutWritingNativeState() throws Throwable {
         Path source = tempDir.resolve("source");
@@ -135,11 +121,9 @@ class HarnessReadOnlyAcceptancePostgresTest {
         writeDshSession(source, "grandchild", "child", 2,
                 "{\"type\":\"user/message\",\"seq\":1,\"data\":{\"content\":"
                         + "[{\"type\":\"text\",\"text\":\"grandchild work\"}]}}");
-
         Map<String, Integer> nativeBefore = nativeCounts();
         HarnessImportService.ImportReport report = service(source)
                 .run(owner.toString(), workspace, false);
-
         assertEquals(3, report.imported(), report.toString());
         assertNativeCounts(nativeBefore);
         assertEquals(3, count("harness_sessions"));
@@ -150,7 +134,6 @@ class HarnessReadOnlyAcceptancePostgresTest {
         assertEquals(1, count("harness_dsh_v4_subagents"));
         assertEquals(3, count("harness_raw_snapshots"));
         assertTrue(count("harness_dsh_v4_events") > 0);
-
         assertEquals("root", jdbc.queryForObject(
                 "SELECT parent_session_id FROM harness_dsh_v4_sessions"
                         + " WHERE source_session_id = 'child'", String.class));
@@ -166,7 +149,6 @@ class HarnessReadOnlyAcceptancePostgresTest {
         assertEquals(Boolean.TRUE, jdbc.queryForObject(
                 "SELECT edge_matched FROM harness_dsh_v4_subagents"
                         + " WHERE child_session_id = 'child'", Boolean.class));
-
         assertEquals(2, jdbc.queryForObject(
                 "SELECT revision FROM harness_dsh_v4_tasks WHERE task_id = 't1'",
                 Integer.class));
@@ -186,7 +168,6 @@ class HarnessReadOnlyAcceptancePostgresTest {
                         + " WHERE session_id = (SELECT id FROM harness_dsh_v4_sessions"
                         + " WHERE source_session_id = 'root')",
                 Integer.class));
-
         assertEquals(2, jdbc.queryForObject(
                 "SELECT COUNT(*) FROM harness_dsh_v4_events e"
                         + " JOIN harness_dsh_v4_sessions s ON s.id = e.session_id"
@@ -216,7 +197,6 @@ class HarnessReadOnlyAcceptancePostgresTest {
                 String.class);
         assertNotNull(tool);
         assertTrue(tool.contains("\"diffs\""));
-
         assertEquals(1, count("harness_raw_snapshots"
                 , " WHERE source_session_id = 'root'"));
         HarnessRawSnapshotStore.Snapshot rootSnapshot =
@@ -238,7 +218,6 @@ class HarnessReadOnlyAcceptancePostgresTest {
             assertTrue(((Number) locator.get("frame_no")).intValue() > 0);
             assertTrue(((Number) locator.get("line_no")).intValue() > 0);
         }
-
         HarnessDomainStore.ProjectionStats original =
                 domains.stats(workspace, "root");
         domains.deleteDshV4(workspace, "root");
@@ -254,7 +233,6 @@ class HarnessReadOnlyAcceptancePostgresTest {
         assertEquals(original.subagents(), replay.subagents());
         assertEquals(rootSnapshot.projectionHash(), replay.projectionHash());
         assertNativeCounts(nativeBefore);
-
         jdbc.update("UPDATE harness_raw_snapshots SET byte_hash = ?"
                         + " WHERE workspace_id = ? AND source_session_id = 'root'",
                 "tampered", workspace);
@@ -265,7 +243,6 @@ class HarnessReadOnlyAcceptancePostgresTest {
                         .replay(workspace, "root", owner.toString()));
         assertEquals("HARNESS_REPLAY_MISMATCH", mismatch.code());
         assertEquals(original.events(), domains.stats(workspace, "root").events());
-
         jdbc.update("DELETE FROM harness_raw_snapshots"
                         + " WHERE workspace_id = ? AND source_session_id = 'root'",
                 workspace);
@@ -277,7 +254,6 @@ class HarnessReadOnlyAcceptancePostgresTest {
         assertEquals("HARNESS_RAW_MISSING", missing.code());
         assertNativeCounts(nativeBefore);
     }
-
     @Test
     void unsupportedMajorVersionWritesIngressOnlyAndNoProjection() throws Throwable {
         Path source = tempDir.resolve("v5-source");
@@ -287,11 +263,9 @@ class HarnessReadOnlyAcceptancePostgresTest {
                         + "\"delegationDepth\":0,\"createdAt\":1000}",
                 "{\"type\":\"user/message\",\"seq\":1,\"data\":{\"content\":"
                         + "[{\"type\":\"text\",\"text\":\"unsupported\"}]}}");
-
         Map<String, Integer> nativeBefore = nativeCounts();
         HarnessImportService.ImportReport report = service(source)
                 .run(owner.toString(), workspace, false);
-
         assertEquals(1, report.failed(), report.toString());
         assertEquals("HARNESS_FORMAT_UNSUPPORTED",
                 report.outcomes().getFirst().errorCode());
@@ -306,7 +280,6 @@ class HarnessReadOnlyAcceptancePostgresTest {
                 Integer.class));
         assertNativeCounts(nativeBefore);
     }
-
     @Test
     void v5ProbeLeavesAnExistingV4DomainReadOnly() throws Throwable {
         Path v4Source = tempDir.resolve("v4-source");
@@ -322,7 +295,6 @@ class HarnessReadOnlyAcceptancePostgresTest {
         Integer eventCount = count("harness_dsh_v4_events",
                 " WHERE session_id = '" + sessionId + "'");
         assertEquals(2, eventCount);
-
         Path v5Source = tempDir.resolve("other-v5-source");
         HarnessZstdFixture.write(
                 v5Source.resolve("sessions/session-v5/session.v5.jsonl.zstd"),
@@ -332,7 +304,6 @@ class HarnessReadOnlyAcceptancePostgresTest {
                         + "[{\"type\":\"text\",\"text\":\"must not land\"}]}}");
         HarnessImportService.ImportReport v5 = service(v5Source)
                 .run(owner.toString(), workspace, false);
-
         assertEquals(1, v5.failed(), v5.toString());
         assertEquals("HARNESS_FORMAT_UNSUPPORTED",
                 v5.outcomes().getFirst().errorCode());
@@ -344,7 +315,6 @@ class HarnessReadOnlyAcceptancePostgresTest {
         assertEquals(0, count("harness_dsh_v4_sessions"
                 , " WHERE source_session_id = 'v5-root'"));
     }
-
     @Test
     void crossHarnessSearchKeepsSourceIdentityAndReadsBodyOnlyExplicitly()
             throws Throwable {
@@ -359,14 +329,12 @@ class HarnessReadOnlyAcceptancePostgresTest {
                 null,
                 Clock.fixed(Instant.parse("2026-12-04T00:00:00Z"), ZoneOffset.UTC));
         assertEquals(1, fixtureImport.run(owner.toString(), workspace, false).imported());
-
         Path dshSource = tempDir.resolve("search-source");
         writeDshSession(dshSource, "search-root", "", 0,
                 "{\"type\":\"session/title\",\"seq\":1,\"data\":{\"title\":\"Root search\"}}",
                 "{\"type\":\"user/message\",\"seq\":2,\"data\":{\"content\":"
                         + "[{\"type\":\"text\",\"text\":\"dsh body\"}]}}");
         assertEquals(1, service(dshSource).run(owner.toString(), workspace, false).imported());
-
         HarnessHistoryReader reader = new HarnessHistoryReader(history);
         List<HarnessHistoryReader.SessionSearchHit> fixtureHits =
                 reader.search(workspace, owner.toString(), "event");
@@ -390,7 +358,6 @@ class HarnessReadOnlyAcceptancePostgresTest {
                                         .getRecordComponents())
                         .map(java.lang.reflect.RecordComponent::getName)
                         .toArray(String[]::new)));
-
         List<Map<String, Object>> sources = jdbc.queryForList(
                 "SELECT hs.id::text AS session_id, hs.source_session_id,"
                         + " s.source_kind, hs.source_format_version"
@@ -403,7 +370,6 @@ class HarnessReadOnlyAcceptancePostgresTest {
         assertTrue(sources.stream().anyMatch(row ->
                 "dsh".equals(row.get("source_kind"))
                         && Integer.valueOf(4).equals(row.get("source_format_version"))));
-
         Map<String, Object> fixtureRow = sources.stream()
                 .filter(row -> "fixture".equals(row.get("source_kind")))
                 .findFirst().orElseThrow();
@@ -414,7 +380,6 @@ class HarnessReadOnlyAcceptancePostgresTest {
                 .anyMatch(event -> event.event().contentText().contains("single event")));
         assertTrue(reader.search(workspace, UUID.randomUUID().toString(), "event").isEmpty());
     }
-
     private HarnessImportService service(Path source) {
         return new HarnessImportService(
                 history,
@@ -431,7 +396,6 @@ class HarnessReadOnlyAcceptancePostgresTest {
                 domains,
                 rawSnapshots);
     }
-
     private Map<String, Integer> nativeCounts() {
         Map<String, Integer> counts = new LinkedHashMap<>();
         for (String table : NATIVE_TABLES) {
@@ -439,21 +403,17 @@ class HarnessReadOnlyAcceptancePostgresTest {
         }
         return counts;
     }
-
     private void assertNativeCounts(Map<String, Integer> expected) {
         assertEquals(expected, nativeCounts(), "external history changed XH native rows");
     }
-
     private int count(String table) {
         return count(table, "");
     }
-
     private int count(String table, String suffix) {
         Integer value = jdbc.queryForObject(
                 "SELECT COUNT(*) FROM " + table + suffix, Integer.class);
         return value == null ? 0 : value;
     }
-
     private static void writeDshSession(
             Path root, String id, String parent, int depth, String... events)
             throws Throwable {
@@ -467,7 +427,6 @@ class HarnessReadOnlyAcceptancePostgresTest {
         HarnessZstdFixture.write(root.resolve("sessions/session-" + id
                 + "/session.v4.jsonl.zstd"), lines.toArray(String[]::new));
     }
-
     private static String[] rootEvents() {
         return new String[] {
                 "{\"type\":\"session/title\",\"seq\":1,\"data\":{\"title\":\"Root work\"}}",
@@ -492,7 +451,6 @@ class HarnessReadOnlyAcceptancePostgresTest {
                         + "\"content\":[{\"type\":\"text\",\"text\":\"done\"}]}}}"
         };
     }
-
     private static String task(
             long seq, String taskId, long revision, String status) {
         return "{\"type\":\"team/task\",\"seq\":" + seq + ",\"data\":{\"version\":2,"

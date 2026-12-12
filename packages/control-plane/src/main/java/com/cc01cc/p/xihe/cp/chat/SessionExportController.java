@@ -17,52 +17,19 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBody;
-
 import java.io.IOException;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.UUID;
 
-/**
- * The {@code /export} face — a Markdown artifact, not a prompt.
- *
- * <p>Export is a read of data CP already owns, so the document is generated here from the existing
- * message read surface and never touches the Agent or a provider.
- *
- * <p>Export is a <b>bounded artifact</b>, not an error face. The renderer
- * ({@link SessionExportService#MAX_MESSAGES}) caps the document and discloses the cut in the
- * header ({@code messagesTruncated}/{@code contentTruncated}). A session-wide count precheck would
- * count ALL session rows (every branch/visibility) and therefore refuse legitimate exports of a
- * small branch in a large session, so no numeric refusal exists. The streaming read
- * ({@link SessionExportStreamRenderer}) keeps memory decoupled from the session size: a 20k-message
- * session with 50 visible messages exports 50 messages, and a session with more than 2000 visible
- * messages exports the newest 2000 with an explicit disclosure.
- *
- * <p>The document is prepared inside a short read-only transaction by
- * {@link SessionExportStreamRenderer} (cursor-backed read; document capped at {@code 2M} chars) and
- * the response is written with {@link StreamingResponseBody} in fixed-size chunks, so the body is
- * never buffered by the servlet layer and a client that disconnects stops the write immediately.
- * Wire format is {@code text/markdown; charset=UTF-8} plus the attachment disposition.
- *
- * <p>Why the headers are set on {@link HttpServletResponse} instead of a {@code ResponseEntity}:
- * Spring MVC only dispatches {@link StreamingResponseBody} when it is the declared return type
- * (a {@code ResponseEntity<StreamingResponseBody>} falls through to the message converters and
- * fails with {@code HttpMessageNotWritableException}). Error faces therefore throw
- * {@link CpApiException}; the problem body stays RFC 9457 with the same fields.
- */
 @RestController
 @RequestMapping("/api/v1/sessions")
 public class SessionExportController {
-
     private static final Logger logger = LoggerFactory.getLogger(SessionExportController.class);
-
-    /** Chunk size for the streaming write; small enough to flush early, large enough to be cheap. */
     private static final int EXPORT_CHUNK_BYTES = 32 * 1024;
-
     private final SessionService sessionService;
     private final BranchPathService branchPathService;
     private final SessionExportStreamRenderer streamRenderer;
-
     public SessionExportController(SessionService sessionService,
                                    BranchPathService branchPathService,
                                    SessionExportStreamRenderer streamRenderer) {
@@ -70,7 +37,6 @@ public class SessionExportController {
         this.branchPathService = branchPathService;
         this.streamRenderer = streamRenderer;
     }
-
     @PreAuthorize("isAuthenticated()")
     @GetMapping("/{sessionId}/export")
     public StreamingResponseBody export(@PathVariable String sessionId,
@@ -106,10 +72,6 @@ public class SessionExportController {
         } catch (CpApiException e) {
             throw e;
         }
-        // Bounded export, no numeric refusal. The renderer caps the document at
-        // MAX_MESSAGES and discloses the cut in the header; the old session-wide count precheck was
-        // removed (it refused a 50-message branch of a 20k-message session). Streaming decouples
-        // memory from session size, so this path is always 200 for an authorised session/branch.
         SessionExportService.ExportResult result = streamRenderer.render(sessionId, workspaceId,
                 rootBranchId, visibility);
         logger.info("[LIFECYCLE] service=cp event=session_export sessionId={} messages={} messagesTruncated={} contentTruncated={}",
@@ -124,12 +86,6 @@ public class SessionExportController {
                         .toString());
         return output -> writeExport(output, payload, sessionId);
     }
-
-    /**
-     * Writes the prepared document in fixed-size chunks. A client disconnect surfaces as an
-     * {@link IOException}; we log it once (with how much made it out) and stop — never retry the
-     * read, never keep draining the session.
-     */
     private void writeExport(OutputStream output, byte[] payload, String sessionId) throws IOException {
         int written = 0;
         try {
@@ -145,7 +101,6 @@ public class SessionExportController {
             throw disconnected;
         }
     }
-
     private static boolean isUuid(String value) {
         try {
             UUID.fromString(value);

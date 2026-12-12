@@ -3,92 +3,24 @@ package com.cc01cc.p.xihe.cp.policy;
 import com.cc01cc.p.xihe.cp.config.CpApiException;
 import tools.jackson.databind.JsonNode;
 import org.springframework.http.HttpStatus;
-
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Set;
 
-/**
- * Shape validation for the agent subject's memory policy document stored in
- * {@code agent_principals.context_policy}: a nullable {@code jsonb} column that stays on the subject
- * instead of in the {@code model-config} config domain.
- *
- * <p>Frozen shape:</p>
- * <pre>{@code
- * { "memory": { "enabled": false, "writeMode": "off", "passive": "off",
- *               "types": ["profile", "fact"] } }
- * }</pre>
- *
- * <ul>
- *   <li>{@code enabled} — boolean, default {@code false}: a new subject has no memory until the user
- *       switches it on;</li>
- *   <li>{@code writeMode} — {@code off | tool} only. {@code judge} is a <b>reserved</b> value: it is
- *       rejected with an explicit detail instead of being stored, because no adjudication path exists
- *       yet;</li>
- *   <li>{@code passive} — {@code off | summary | judge}, default {@code off}. It enables
- *       the <b>system-side</b> write path rather than naming a channel: {@code summary} derives one
- *       memory from the compaction summary that already exists, {@code judge} additionally asks the
- *       existing judge seam whether that segment is worth remembering. Both land as
- *       {@code status=candidate} and are invisible until an explicit channel promotes them, which is why
- *       the value is a policy and not an {@code origin}: the writers set
- *       {@code origin=passive.summary|passive.judge} and the database pairs {@code origin LIKE
- *       'passive.%'} with {@code status='candidate'};</li>
- *   <li>{@code types} — subset of {@code profile|fact}; an empty array means "no type", i.e. memory is
- *       effectively off. The passive writer additionally requires the type it produces ({@code fact}) to
- *       be listed: {@code types} is fail-closed, never "every type by default";</li>
- *   <li>unknown keys are rejected at both levels ({@code additionalProperties:false}) so a typo cannot
- *       silently become a no-op setting;</li>
- *   <li>{@code null} = clear the column (write SQL {@code NULL}).</li>
- * </ul>
- *
- * <p>Deliberately absent from this document: any {@code origin} field. The channel is not a setting —
- * the code path that writes decides it. The guard is mechanical: the durable {@code origin} enum is
- * paired with the row status, no value goes straight to {@code active} except the three explicit
- * channels, and {@code passive.%} is a candidate by DB CHECK. "Silently effective auto write" is
- * therefore impossible: a candidate may appear without a human asking for it, but it never becomes
- * visible without one.</p>
- *
- * <p>One validation seam, mirroring {@link HookAdvisorRegistry#validateSubscriptions(JsonNode)}: the
- * create/update write paths call only this method, so the wire and the stored document can never
- * disagree.</p>
- */
 public final class ContextPolicyValidator {
-
-/** v1 memory types: profile and fact only. */
     public static final Set<String> MEMORY_TYPES = Set.of("profile", "fact");
     public static final String WRITE_MODE_OFF = "off";
     public static final String WRITE_MODE_TOOL = "tool";
-    /** v1-reserved; kept named so the refusal message can cite the roadmap value. */
     public static final String WRITE_MODE_JUDGE_RESERVED = "judge";
-
-    /**
-     * Passive (system-side) write modes. {@link #PASSIVE_OFF} is the default:
-     * nothing is written unless the user turns a mode on. Neither {@code summary} nor {@code judge} can
-     * ever produce an {@code active} row — the DDL pairs {@code origin LIKE 'passive.%'} with
-     * {@code status='candidate'} and the service refuses anything else.
-     */
     public static final String PASSIVE_OFF = "off";
     public static final String PASSIVE_SUMMARY = "summary";
     public static final String PASSIVE_JUDGE = "judge";
-
-    /**
-     * The top-level key that decides the tool surface a <b>delegation-derived</b> run gets. It is
-     * accepted on the product face, so the surface is never set by writing the column directly; an
-     * unknown value is a 400 at the write gate instead of a stored setting the resolver would later
-     * have to reject.
-     *
-     * <p>The enumeration is the resolver's, not a second copy: {@link #DERIVED_RUN_TOOL_MODES} is
-     * what {@code DerivedRunToolSurfaceResolver} hands over verbatim, so a value accepted here can
-     * never be one the resolver records as {@code invalid_value}.</p>
-     */
     public static final String DERIVED_RUN_TOOL_MODE_KEY = "derivedRunToolMode";
     public static final String DERIVED_RUN_TOOL_MODE_NONE = "none";
     public static final String DERIVED_RUN_TOOL_MODE_WORKSPACE = "workspace";
-    /** {@code none | workspace} — the same two values the derived-run resolver grants. */
     public static final Set<String> DERIVED_RUN_TOOL_MODES =
             Set.of(DERIVED_RUN_TOOL_MODE_NONE, DERIVED_RUN_TOOL_MODE_WORKSPACE);
-
     private static final Set<String> ALLOWED_TOP_LEVEL_KEYS =
             Set.of("memory", DERIVED_RUN_TOOL_MODE_KEY);
     private static final Set<String> ALLOWED_MEMORY_KEYS =
@@ -96,16 +28,7 @@ public final class ContextPolicyValidator {
     private static final Set<String> ALLOWED_WRITE_MODES = Set.of(WRITE_MODE_OFF, WRITE_MODE_TOOL);
     private static final Set<String> ALLOWED_PASSIVE_MODES =
             Set.of(PASSIVE_OFF, PASSIVE_SUMMARY, PASSIVE_JUDGE);
-
     private ContextPolicyValidator() {}
-
-    /**
-     * Validates one {@code contextPolicy} document.
-     *
-     * @return the normalised document (deep copy), or {@code null} when the caller sent {@code null}
-     *     (clear the column)
-     * @throws CpApiException 400 {@code INVALID_REQUEST} on any shape or value violation
-     */
     public static JsonNode validate(JsonNode policy) {
         if (policy == null || policy.isNull()) {
             return null;
@@ -115,10 +38,6 @@ public final class ContextPolicyValidator {
         }
         rejectUnknownKeys(policy, ALLOWED_TOP_LEVEL_KEYS,
                 "contextPolicy accepts only the memory section and " + DERIVED_RUN_TOOL_MODE_KEY);
-
-        // Shape-checked here so an illegal value is a 400 at the write gate, never a stored
-        // document the resolver later reports as a wiring fault (invalid_value). Both sides trim the
-        // wire value identically, so a padded value is granted exactly as validation saw it.
         JsonNode derivedToolMode = policy.get(DERIVED_RUN_TOOL_MODE_KEY);
         if (derivedToolMode != null) {
             if (!derivedToolMode.isTextual()) {
@@ -134,11 +53,8 @@ public final class ContextPolicyValidator {
                         + " surface of a delegation-derived run and is handed over verbatim)");
             }
         }
-
         JsonNode memory = policy.get("memory");
         if (memory == null) {
-            // `{}` = no memory section, i.e. memory off. Accepted so a future section can be added
-            // without redefining the empty document as invalid.
             return policy.deepCopy();
         }
         if (!memory.isObject()) {
@@ -146,12 +62,10 @@ public final class ContextPolicyValidator {
         }
         rejectUnknownKeys(memory, ALLOWED_MEMORY_KEYS,
                 "contextPolicy.memory accepts only enabled, writeMode, types and passive");
-
         JsonNode enabled = memory.get("enabled");
         if (enabled != null && !enabled.isBoolean()) {
             throw invalid("contextPolicy.memory.enabled must be a boolean (default false)");
         }
-
         JsonNode writeMode = memory.get("writeMode");
         if (writeMode != null) {
             if (!writeMode.isTextual()) {
@@ -159,7 +73,6 @@ public final class ContextPolicyValidator {
             }
             String mode = writeMode.asText();
             if (WRITE_MODE_JUDGE_RESERVED.equals(mode)) {
-                // v1 reserved: refuse instead of storing a mode nothing can execute yet.
                 throw invalid("writeMode judge is not implemented in v1 (planned for M2)");
             }
             if (!ALLOWED_WRITE_MODES.contains(mode)) {
@@ -167,7 +80,6 @@ public final class ContextPolicyValidator {
                         + "\"judge\" is reserved for M2");
             }
         }
-
         JsonNode types = memory.get("types");
         if (types != null) {
             if (!types.isArray()) {
@@ -184,18 +96,14 @@ public final class ContextPolicyValidator {
                         + "rejected: " + String.join(", ", rejected));
             }
         }
-
         JsonNode passive = memory.get("passive");
         if (passive != null) {
             if (!passive.isTextual() || !ALLOWED_PASSIVE_MODES.contains(passive.asText())) {
-                // Exactly three values, no "auto"/"always" alias — an unlisted word must not
-                // silently degrade into a mode nobody implemented.
                 throw invalid("contextPolicy.memory.passive must be \"off\", \"summary\" or \"judge\"");
             }
         }
         return policy.deepCopy();
     }
-
     private static void rejectUnknownKeys(JsonNode node, Set<String> allowed, String detail) {
         List<String> unknown = new ArrayList<>();
         Iterator<String> names = node.propertyNames().iterator();
@@ -210,7 +118,6 @@ public final class ContextPolicyValidator {
                     + "; allowed: " + String.join(", ", allowed.stream().sorted().toList()));
         }
     }
-
     private static CpApiException invalid(String detail) {
         return new CpApiException(HttpStatus.BAD_REQUEST, "INVALID_REQUEST", detail);
     }

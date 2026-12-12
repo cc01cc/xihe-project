@@ -1,6 +1,5 @@
 package com.cc01cc.p.xihe.cp.auth.service;
 
-
 import com.cc01cc.p.xihe.cp.audit.AuditLogger;
 import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.config.DbLockTimeout;
@@ -26,31 +25,20 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
-
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
-/**
- * The single writer of human account lifecycle state.
- *
- * <p>Every "disable or soft-delete the account" path must come through this service: the admin
- * surface and {@code OrgUnitMemberService.remove} both call it, so the guards (self → instance
- * owner → last admin, plus the workspace-owner and owned-agent checks) live here once and the
- * surfaces only decide who may call.</p>
- */
 @Service
 public class UserLifecycleService {
-
     private static final Logger logger = LoggerFactory.getLogger(UserLifecycleService.class);
     private static final String RESOURCE_TYPE = "user";
     private static final Set<String> WORKSPACE_ROLE_NAMES = Set.of(
             SystemGrantPresetCatalog.WS_OWNER);
     private static final String AGENT_OWNER_MUST_TRANSFER = "AGENT_OWNER_MUST_TRANSFER";
     private static final String WORKSPACE_OWNER_MUST_TRANSFER = "WORKSPACE_OWNER_MUST_TRANSFER";
-
     private final UserRepository users;
     private final AgentPrincipalRepository principals;
     private final InstanceOwnerRepository owners;
@@ -62,7 +50,6 @@ public class UserLifecycleService {
     private final DbLockTimeout dbLockTimeout;
     private final TransactionTemplate auditTransaction;
     private final AgentLifecycleService agentLifecycle;
-
     public UserLifecycleService(UserRepository users,
                                 AgentPrincipalRepository principals,
                                 InstanceOwnerRepository owners,
@@ -87,13 +74,6 @@ public class UserLifecycleService {
         this.auditTransaction = new TransactionTemplate(transactionManager);
         this.auditTransaction.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
     }
-
-    /**
-     * The lifecycle write: soft-delete one human.
-     *
-     * <p>Frozen order: instance lock → target row lock → guards → owned-agent disable → column
-     * write → dual-channel revocation → bindings removal (delete only) → durable audit.</p>
-     */
     @Transactional
     public User softDelete(String actorUserId, UUID targetUserId) {
         dbLockTimeout.apply();
@@ -116,12 +96,6 @@ public class UserLifecycleService {
                 saved.getId(), bindingsRemoved);
         return saved;
     }
-
-    /**
-     * Disable (or re-enable) one human without deleting. Same guard chain, plus the workspace-owner
-     * check: a soft-deleted workspace owner cannot log in, so leaving the binding behind would
-     * strand the workspace on an unusable account.
-     */
     @Transactional
     public User changeStatus(String actorUserId, UUID targetUserId, UserStatus newStatus) {
         if (newStatus == null) {
@@ -155,14 +129,6 @@ public class UserLifecycleService {
                 + " to=ACTIVE", saved.getId());
         return saved;
     }
-
-    /**
-     * The single entry used by {@code OrgUnitMemberService.remove}: same guards, same transaction,
-     * same audit event as the org door has always written.
-     *
-     * @return true when the subject was already deactivated (a row whose membership outlived
-     *     the account), false when this call performed the transition
-     */
     @Transactional
     public boolean deactivateForOrgRemoval(String actorUserId, UUID memberId) {
         dbLockTimeout.apply();
@@ -182,18 +148,12 @@ public class UserLifecycleService {
                 + " bindingsRemoved={}", saved.getId(), bindingsRemoved);
         return false;
     }
-
-    /**
-     * Re-check the full guard chain for any future lifecycle door. Public so a new surface cannot
-     * "forget" to call it; the two writes above also call it inside their own transaction.
-     */
     public void requireLifecycleAllowed(String actorUserId, UUID targetUserId, boolean removesAdmin,
                                         boolean requireNoWorkspaceOwnership) {
         UUID ownerUserId = lockInstanceOwner();
         User target = lockTarget(targetUserId);
         guard(actorUserId, target, ownerUserId, removesAdmin, requireNoWorkspaceOwnership);
     }
-
     private void guard(String actorUserId, User target, UUID ownerUserId, boolean removesAdmin,
                        boolean requireNoWorkspaceOwnership) {
         if (target.getId().toString().equals(actorUserId)) {
@@ -221,7 +181,6 @@ public class UserLifecycleService {
         }
         requireNoOwnedAgents(actorUserId, target);
     }
-
     private void requireNoOwnedAgents(String actorUserId, User target) {
         List<AgentPrincipal> ownedAgents = principals.findByAgentOwnerUserId(target.getId())
                 .stream()
@@ -238,7 +197,6 @@ public class UserLifecycleService {
                 "Transfer Agent ownership before disabling or deleting this account: " + ids,
                 Map.of("agentPrincipalIds", ids));
     }
-
     private List<UUID> ownedWorkspaceIds(UUID userId) {
         return roles.findByNameIn(WORKSPACE_ROLE_NAMES).stream()
                 .flatMap(role -> bindings
@@ -250,20 +208,6 @@ public class UserLifecycleService {
                 .distinct()
                 .toList();
     }
-
-    /**
-     * Personal Agents are the ones this account created and that are not bound to a
-     * workspace; workspace-scoped and system-preset Agents keep their workspace ownership and are
-     * only covered by the owner-transfer guard above. The owner is re-pointed before the disable
-     * because a database trigger requires an ACTIVE human owner on every agent_principals write.
-     *
-     * <p>Every disable goes through {@link AgentLifecycleService#disableForAccountCascade} so the
-     * account door cannot bypass the single Agent lifecycle writer: run tokens are revoked,
-     * non-terminal runs are cancelled, scheduled/wake rows are cancelled, participants are
-     * disabled, SSE is notified and durable audit is written. The cascade stays in this human
-     * transaction (the target user row is already locked) and the audit actor is the retiring
-     * account, because the cascade is its lifecycle consequence.</p>
-     */
     private int disablePersonalAgentsAfterGuard(UUID userId, UUID instanceOwnerId,
                                                  String actorUserId) {
         UUID fallbackOwner = instanceOwnerId;
@@ -292,19 +236,12 @@ public class UserLifecycleService {
         }
         return disabled;
     }
-
-    /**
-     * A principal may be disabled without an ownership transfer only when the target account is
-     * its creator, its current owner, it is not a system preset, and it has no workspace binding.
-     * Everything else must transfer the Owner first.
-     */
     private boolean isDisableablePersonalAgent(AgentPrincipal principal, UUID ownerUserId) {
         return ownerUserId.toString().equals(principal.getCreatedByUserId())
                 && ownerUserId.equals(principal.getAgentOwnerUserId())
                 && !AgentPrincipal.ORIGIN_SYSTEM_PRESET.equals(principal.getOrigin())
                 && workspaceAgents.findByIdPrincipalId(principal.getId()).isEmpty();
     }
-
     private static UUID parseUuidOrNull(String value) {
         try {
             return UUID.fromString(value);
@@ -312,7 +249,6 @@ public class UserLifecycleService {
             return null;
         }
     }
-
     private void requireNotDeleted(User target) {
         if (target.getDeletedAt() != null) {
             logger.info("[LIFECYCLE] service=cp event=user_admin_action_denied target={}"
@@ -321,12 +257,10 @@ public class UserLifecycleService {
                     "A soft-deleted account cannot be modified (deletion is irreversible in v1)");
         }
     }
-
     private void deny(String actorUserId, User target, String reason, HttpStatus status,
                       String code, String detail) {
         deny(actorUserId, target, reason, status, code, detail, Map.of());
     }
-
     private void deny(String actorUserId, User target, String reason, HttpStatus status,
                       String code, String detail, Map<String, Object> extra) {
         String targetId = target.getId().toString();
@@ -337,18 +271,15 @@ public class UserLifecycleService {
                 targetId, reason);
         throw new CpApiException(status, code, detail).withExtra(extra);
     }
-
     private UUID lockInstanceOwner() {
         return owners.lockSingleton()
                 .map(InstanceOwner::getOwnerUserId)
                 .orElse(null);
     }
-
     private User lockTarget(UUID targetUserId) {
         return users.findByIdForUpdate(targetUserId).orElseThrow(() -> new CpApiException(
                 HttpStatus.NOT_FOUND, "USER_NOT_FOUND", "User not found"));
     }
-
     private static void revokeSessions(User user) {
         user.bumpTokenVersion();
         user.bumpSessionVersion();

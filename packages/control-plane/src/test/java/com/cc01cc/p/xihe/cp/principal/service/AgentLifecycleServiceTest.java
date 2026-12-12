@@ -1,6 +1,5 @@
 package com.cc01cc.p.xihe.cp.principal.service;
 
-
 import com.cc01cc.p.xihe.cp.audit.AuditLogger;
 import com.cc01cc.p.xihe.cp.auth.AgentRunTokenService;
 import com.cc01cc.p.xihe.cp.chat.ChatRunCancellationService;
@@ -25,12 +24,10 @@ import com.cc01cc.p.xihe.cp.policy.RequesterAuthority;
 import org.junit.jupiter.api.Test;
 import org.springframework.transaction.PlatformTransactionManager;
 import tools.jackson.databind.ObjectMapper;
-
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
-
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -44,7 +41,6 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 class AgentLifecycleServiceTest {
-
     private final AgentPrincipalRepository principals = mock(AgentPrincipalRepository.class);
     private final ChatRunRepository runs = mock(ChatRunRepository.class);
     private final SessionParticipantRepository participants = mock(SessionParticipantRepository.class);
@@ -69,7 +65,6 @@ class AgentLifecycleServiceTest {
             scheduledTasks, triggerDeliveries, calendarReminders, calendarEvents, sse,
             authz, requesterAuthority, audit, new ObjectMapper(),
             mock(PlatformTransactionManager.class));
-
     @Test
     void disableStopsEveryParticipantRowAndRevokesTheLiveToken() {
         UUID actor = UUID.randomUUID();
@@ -110,7 +105,6 @@ class AgentLifecycleServiceTest {
         when(scheduledTasks.markCancelled(scheduled.getId(),
                 List.of(ScheduledTask.STATUS_SCHEDULED), "agent_disabled")).thenReturn(1);
         when(calendarEvents.liveEventIdsCreatedByAgent(principalId)).thenReturn(List.of());
-
         assertTrue(service.disable(actor, principalId));
         assertNotNull(principal.getDisabledAt());
         assertNotNull(sessionRow.getDisabledAt());
@@ -132,7 +126,6 @@ class AgentLifecycleServiceTest {
                 org.mockito.ArgumentMatchers.eq("agent_principal"),
                 org.mockito.ArgumentMatchers.eq(principalId.toString()), org.mockito.ArgumentMatchers.anyString());
     }
-
     @Test
     void cancellationFailureIsReportedInTheLifecycleFrameAndDoesNotShortCircuitIt() {
         UUID actor = UUID.randomUUID();
@@ -166,7 +159,6 @@ class AgentLifecycleServiceTest {
         when(cancellations.cancelSerialized(runId.toString(), sessionId.toString(),
                 null, null, "agent_disabled"))
                 .thenThrow(new IllegalStateException("remote cancel unavailable"));
-
         assertTrue(service.disable(actor, principalId));
         verify(runTokens).revokeForRun(runId);
         verify(sse).send(sessionId.toString(), "agent_principal_disabled",
@@ -182,7 +174,6 @@ class AgentLifecycleServiceTest {
                 org.mockito.ArgumentMatchers.eq(principalId.toString()),
                 org.mockito.ArgumentMatchers.anyString());
     }
-
     @Test
     void enableOnlyRestoresAdmissionAndNeverRevivesOldRunOrToken() {
         UUID actor = UUID.randomUUID();
@@ -200,12 +191,10 @@ class AgentLifecycleServiceTest {
         when(runs.findByAgentPrincipalIdAndStatusIn(any(UUID.class), any())).thenReturn(List.of());
         when(scheduledTasks.findByAgentPrincipalIdAndStatusIn(any(UUID.class), any()))
                 .thenReturn(List.of());
-
         assertTrue(service.enable(actor, principalId));
         assertNull(principal.getDisabledAt());
         verify(runTokens, org.mockito.Mockito.never()).revokeForRun(any());
     }
-
     @Test
     void aSecondDisableIsIdempotent() {
         UUID actor = UUID.randomUUID();
@@ -215,10 +204,8 @@ class AgentLifecycleServiceTest {
         when(authz.isInstanceSuper(actor)).thenReturn(true);
         when(principals.findById(principalId)).thenReturn(Optional.of(principal));
         when(principals.findByIdForUpdate(principalId)).thenReturn(Optional.of(principal));
-
         assertFalse(service.disable(actor, principalId));
     }
-
     @Test
     void accountCascadeTransfersTheOwnerUnderTheRowLockAndRunsTheSameSideEffects() {
         UUID account = UUID.randomUUID();
@@ -248,7 +235,6 @@ class AgentLifecycleServiceTest {
         when(scheduledTasks.findByAgentPrincipalIdAndStatusIn(principalId,
                 List.of(ScheduledTask.STATUS_SCHEDULED, ScheduledTask.STATUS_FIRING,
                         ScheduledTask.STATUS_MISSED))).thenReturn(List.of());
-
         assertTrue(service.disableForAccountCascade(account, principalId, replacement));
         assertNotNull(principal.getDisabledAt());
         assertEquals(replacement, principal.getAgentOwnerUserId(),
@@ -262,7 +248,6 @@ class AgentLifecycleServiceTest {
                 org.mockito.ArgumentMatchers.eq(principalId.toString()),
                 org.mockito.ArgumentMatchers.anyString());
     }
-
     @Test
     void accountCascadeStillTransfersAnAlreadyDisabledAgentAndNeverCountsItTwice() {
         UUID account = UUID.randomUUID();
@@ -271,13 +256,11 @@ class AgentLifecycleServiceTest {
         AgentPrincipal principal = principal(principalId, account);
         principal.setDisabledAt(java.time.Instant.now());
         when(principals.findByIdForUpdate(principalId)).thenReturn(Optional.of(principal));
-
         assertFalse(service.disableForAccountCascade(account, principalId, replacement),
                 "the account cascade reports only transitions it performed");
         assertEquals(replacement, principal.getAgentOwnerUserId(),
                 "V247 still requires an ACTIVE owner after the account becomes DISABLED");
     }
-
     @Test
     void aNonOwnerWithoutSuperAuthorityCannotDisableOrEnable() {
         UUID actor = UUID.randomUUID();
@@ -289,13 +272,11 @@ class AgentLifecycleServiceTest {
         when(requesterAuthority.holdsActionAtom(any(UUID.class), anyString(), anyString(),
                 nullable(UUID.class))).thenReturn(false);
         when(principals.findById(principalId)).thenReturn(Optional.of(principal));
-
         var refused = org.junit.jupiter.api.Assertions.assertThrows(
                 com.cc01cc.p.xihe.cp.config.CpApiException.class,
                 () -> service.disable(actor, principalId));
         org.junit.jupiter.api.Assertions.assertEquals("AGENT_LIFECYCLE_FORBIDDEN", refused.getCode());
     }
-
     @Test
     void aLifecycleManagerCanDisableWithoutBeingOwnerOrSuper() {
         UUID actor = UUID.randomUUID();
@@ -311,14 +292,8 @@ class AgentLifecycleServiceTest {
         when(participants.findByPrincipalKindAndPrincipalId(any(), any())).thenReturn(List.of());
         when(runs.findByAgentPrincipalIdAndStatusIn(any(), any())).thenReturn(List.of());
         when(scheduledTasks.findByAgentPrincipalIdAndStatusIn(any(), any())).thenReturn(List.of());
-
         assertTrue(service.disable(actor, principalId));
     }
-
-    /**
-     * Disable cancels each live Agent-created event's reminder exactly once,
-     * and enable restores admission only — it must never re-arm a cancelled reminder.
-     */
     @Test
     void disableCancelsRemindersForAgentCreatedEventsAndEnableDoesNotRearmThem() {
         UUID actor = UUID.randomUUID();
@@ -334,26 +309,21 @@ class AgentLifecycleServiceTest {
         when(participants.findByPrincipalKindAndPrincipalId(any(), any())).thenReturn(List.of());
         when(runs.findByAgentPrincipalIdAndStatusIn(any(), any())).thenReturn(List.of());
         when(scheduledTasks.findByAgentPrincipalIdAndStatusIn(any(), any())).thenReturn(List.of());
-        // Already terminal: enable() below must flip the row back to active, not re-arm reminders.
         principal.setDisabledAt(null);
         when(calendarEvents.liveEventIdsCreatedByAgent(principalId))
                 .thenReturn(List.of(firstEvent, secondEvent));
-
         assertTrue(service.disable(actor, principalId));
-
         verify(calendarReminders).cancelUnpublished(firstEvent, "agent_disabled");
         verify(calendarReminders).cancelUnpublished(secondEvent, "agent_disabled");
         verify(calendarReminders, org.mockito.Mockito.never()).arm(any(CalendarReminderOccurrence.class));
         verify(calendarReminders, org.mockito.Mockito.never())
                 .arm(any(CalendarReminderOccurrence.class), any(Integer.class));
-
         assertTrue(service.enable(actor, principalId));
         assertNull(principal.getDisabledAt());
         verify(calendarReminders, org.mockito.Mockito.never()).arm(any(CalendarReminderOccurrence.class));
         verify(calendarReminders, org.mockito.Mockito.never())
                 .arm(any(CalendarReminderOccurrence.class), any(Integer.class));
     }
-
     @Test
     void aFailedCalendarReminderCleanupDoesNotRollBackTheDisable() {
         UUID actor = UUID.randomUUID();
@@ -373,7 +343,6 @@ class AgentLifecycleServiceTest {
                 .thenReturn(List.of(brokenEvent, healthyEvent));
         org.mockito.Mockito.doThrow(new IllegalStateException("calendar read unavailable"))
                 .when(calendarReminders).cancelUnpublished(brokenEvent, "agent_disabled");
-
         assertTrue(service.disable(actor, principalId));
         assertNotNull(principal.getDisabledAt());
         verify(calendarReminders).cancelUnpublished(healthyEvent, "agent_disabled");
@@ -385,14 +354,12 @@ class AgentLifecycleServiceTest {
                 org.mockito.ArgumentMatchers.eq(principalId.toString()),
                 org.mockito.ArgumentMatchers.contains(brokenEvent.toString()));
     }
-
     private static AgentPrincipal principal(UUID id, UUID owner) {
         AgentPrincipal principal = new AgentPrincipal();
         principal.setId(id);
         principal.setAgentOwnerUserId(owner);
         return principal;
     }
-
     private static ChatRun terminalRun(UUID runId, String sessionId) {
         ChatRun run = new ChatRun();
         run.setId(runId);

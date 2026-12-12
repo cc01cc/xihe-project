@@ -4,20 +4,15 @@ import com.cc01cc.p.xihe.cp.config.CpApiException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
-
 import java.time.Instant;
 import java.util.UUID;
 
-/** Inherits a continuation Run's authorization boundary from the Run it continues. */
 @Component
 public class SessionGrantContinuationService {
-
     private final ChatRunGrantRepository runGrants;
-
     public SessionGrantContinuationService(ChatRunGrantRepository runGrants) {
         this.runGrants = runGrants;
     }
-
     @Transactional
     public SessionGrantService.FrozenGrant inheritForRun(String runId, String sourceRunId) {
         UUID run = SessionGrantJson.requireUuid(runId, "runId");

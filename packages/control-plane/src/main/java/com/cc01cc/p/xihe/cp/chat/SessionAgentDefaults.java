@@ -8,63 +8,21 @@ import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
-/**
- * Which agent a Session gets when the caller does
- * not name one.
- *
- * <p>The chain, highest priority first — the same order {@link ConfigService#resolve} uses, so
- * this key behaves like every other config key (env &gt; administrator lock &gt; workspace &gt;
- * workspace-default &gt; user &gt; instance):</p>
- *
- * <ol>
- *   <li><b>env</b> — {@code AGENT_RUNTIME_DEFAULTAGENTPRINCIPALID}-style override;</li>
- *   <li><b>administrator lock</b> — a pinned instance value ends the chain exactly as it does in
- *       {@code ConfigService.resolve};</li>
- *   <li><b>workspace</b> / <b>workspace-default</b> / <b>user</b> / <b>instance</b> layers of
- *       {@code agent-config.defaultAgentPrincipalId};</li>
- * </ol>
- *
- * <p>Two boundaries that are deliberate:</p>
- * <ul>
- *   <li>a workspace-less Session skips the three workspace-scoped sources (there is no
- *       workspace context to resolve from);</li>
- *   <li>every candidate is re-validated ({@link AgentPrincipalService#isSessionAgentUsable}) before it
- *       is returned: a stale or disabled principal is skipped with a WARN and the chain continues —
- *       same rule as {@link WorkspacelessDefaultRoster} ("a default must never block creating a
- *       session"). Only when nothing usable exists does the create fail, and it fails with the
- *       actionable message below rather than a bare "agentPrincipalId is required".</li>
- * </ul>
- */
 @Service
 public class SessionAgentDefaults {
-
-    /** Config domain that owns the key (same domain as {@code defaultParticipants}). */
     public static final String DOMAIN = "agent-config";
-
-    /** The config key the chain reads when the caller names no agent. */
     public static final String KEY = "defaultAgentPrincipalId";
-
     private static final Logger logger = LoggerFactory.getLogger(SessionAgentDefaults.class);
-
     private final ConfigService configService;
     private final AgentPrincipalService agentPrincipalService;
-
     public SessionAgentDefaults(ConfigService configService, AgentPrincipalService agentPrincipalService) {
         this.configService = configService;
         this.agentPrincipalService = agentPrincipalService;
     }
-
-    /**
-     * Resolve the agent for a Session that did not name one.
-     *
-     * @return the usable principal id as text (the wire/id shape the callers already carry)
-     * @throws CpApiException 400 {@code INVALID_REQUEST} when every source is empty or unusable
-     */
     @Transactional(readOnly = true)
     public String resolve(String userId, String workspaceId) {
         UUID userUuid = hasText(userId) ? uuid(userId) : null;
@@ -78,7 +36,6 @@ public class SessionAgentDefaults {
             try {
                 principalId = UUID.fromString(raw.trim());
             } catch (IllegalArgumentException e) {
-                // A malformed value is a configuration mistake, not a reason to fail the create.
                 logger.warn("[task-106] event=default_agent_skipped layer={} reason=invalid_uuid length={}",
                         candidate.layer(), raw.trim().length());
                 continue;
@@ -96,11 +53,6 @@ public class SessionAgentDefaults {
                         + "instance). A default only counts while the principal is enabled and bound to "
                         + "the workspace.");
     }
-
-    /**
-     * **没有 TO 的会话也是合法会话**。
-     * 链路与 {@link #resolve} 一致，只是「一条都没解析到」时返回 {@code null} 而不是抛 400。
-     */
     @Transactional(readOnly = true)
     public String resolveOrNull(String userId, String workspaceId) {
         try {
@@ -111,25 +63,14 @@ public class SessionAgentDefaults {
             return null;
         }
     }
-
-
-    /**
-     * The ordered candidate list. Kept separate from {@link #resolve} so the chain shape is readable in
-     * one place; entries with a {@code null} value are "this layer has no row" and are skipped.
-     */
     private List<Candidate> candidates(UUID userUuid, UUID workspaceUuid) {
         List<Candidate> chain = new ArrayList<>();
         chain.add(new Candidate("env", configService.envOverridden(DOMAIN).get(KEY)));
         if (configService.isAdminLocked(DOMAIN, KEY)) {
-            // The lock pins an instance value and outranks every DB layer in ConfigService.resolve —
-            // keep that shape here instead of inventing a shorter chain.
             chain.add(new Candidate("instance-lock", configService.instanceValue(DOMAIN, KEY)));
             return chain;
         }
         if (workspaceUuid != null) {
-            // There is no "workspace default binding" layer: a workspace's default agent is not a
-            // single bindable flag — the roster is
-            // the many-to-many answer, so this chain starts at the config layers.
             chain.add(new Candidate("workspace",
                     configService.layerEntries("workspace", DOMAIN, null, workspaceUuid).get(KEY)));
             chain.add(new Candidate("workspace-default",
@@ -142,20 +83,15 @@ public class SessionAgentDefaults {
         chain.add(new Candidate("instance", configService.instanceValue(DOMAIN, KEY)));
         return chain;
     }
-
     private static UUID uuid(String value) {
         try {
             return UUID.fromString(value);
         } catch (IllegalArgumentException e) {
-            // Same contract as SessionProviderDefaults: a malformed caller id is a 400, not a 500.
             throw new CpApiException(HttpStatus.BAD_REQUEST, "INVALID_REQUEST", "Malformed id: " + value);
         }
     }
-
     private static boolean hasText(String value) {
         return value != null && !value.isBlank();
     }
-
-    /** One source of the chain; {@code layer} exists for the WARN lines and never reaches the wire. */
     private record Candidate(String layer, String value) {}
 }

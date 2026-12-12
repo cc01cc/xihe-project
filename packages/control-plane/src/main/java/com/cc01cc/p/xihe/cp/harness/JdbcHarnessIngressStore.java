@@ -4,31 +4,20 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
-
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
-/**
- * PostgreSQL import record for harness imports.
- *
- * <p>Every statement runs after {@code set_config('app.workspace_id', ...)}
- * so V255 FORCE RLS is the access boundary. Job rows contain detection and
- * counters only, never message bodies or attachment bytes.</p>
- */
 @Service
 public class JdbcHarnessIngressStore implements HarnessIngressStore {
-
     private final JdbcTemplate jdbc;
     private final TransactionTemplate transactions;
-
     public JdbcHarnessIngressStore(
             JdbcTemplate jdbc, PlatformTransactionManager transactionManager) {
         this.jdbc = jdbc;
         this.transactions = new TransactionTemplate(transactionManager);
     }
-
     @Override
     public UUID startImport(Start start) {
         requireWorkspace(start.workspaceId());
@@ -51,7 +40,6 @@ public class JdbcHarnessIngressStore implements HarnessIngressStore {
             return importId;
         });
     }
-
     @Override
     public void finishImport(UUID workspaceId, UUID importId, Finish finish) {
         requireWorkspace(workspaceId);
@@ -69,7 +57,6 @@ public class JdbcHarnessIngressStore implements HarnessIngressStore {
             return null;
         });
     }
-
     @Override
     public void recordItem(UUID workspaceId, UUID importId, Item item) {
         requireWorkspace(workspaceId);
@@ -123,7 +110,6 @@ public class JdbcHarnessIngressStore implements HarnessIngressStore {
             return null;
         });
     }
-
     @Override
     public void updateSourceDetection(
             UUID workspaceId,
@@ -151,7 +137,6 @@ public class JdbcHarnessIngressStore implements HarnessIngressStore {
             return null;
         });
     }
-
     @Override
     public List<ItemView> listRecentItems(
             UUID workspaceId, String viewerPrincipalId, int limit) {
@@ -199,23 +184,19 @@ public class JdbcHarnessIngressStore implements HarnessIngressStore {
                         instant(rs, "finished_at")),
                 workspaceId, viewerPrincipalId, bounded));
     }
-
     private static String value(Enum<?> value) {
         return value == null ? null : value.name().toLowerCase(java.util.Locale.ROOT);
     }
-
     private static Integer integer(java.sql.ResultSet rs, String column)
             throws java.sql.SQLException {
         Number value = (Number) rs.getObject(column);
         return value == null ? null : value.intValue();
     }
-
     private static Instant instant(java.sql.ResultSet rs, String column)
             throws java.sql.SQLException {
         Timestamp value = rs.getTimestamp(column);
         return value == null ? null : value.toInstant();
     }
-
     private static UUID principalId(String value) {
         try {
             return UUID.fromString(value);
@@ -223,13 +204,11 @@ public class JdbcHarnessIngressStore implements HarnessIngressStore {
             throw new IllegalArgumentException("Harness owner must be a UUID", error);
         }
     }
-
     private static void requireWorkspace(UUID workspaceId) {
         if (workspaceId == null) {
             throw new IllegalArgumentException("workspaceId is required");
         }
     }
-
     private <T> T inWorkspace(UUID workspaceId, JdbcWork<T> work) {
         return transactions.execute(status -> {
             jdbc.queryForObject(
@@ -239,7 +218,6 @@ public class JdbcHarnessIngressStore implements HarnessIngressStore {
             return work.run(jdbc);
         });
     }
-
     @FunctionalInterface
     private interface JdbcWork<T> {
         T run(JdbcTemplate jdbc);

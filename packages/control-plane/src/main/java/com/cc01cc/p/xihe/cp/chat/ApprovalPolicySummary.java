@@ -19,16 +19,12 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
-/** Builds the display-only policy metadata attached to approval events and recovery payloads. */
 @Component
 public class ApprovalPolicySummary {
-
     private static final Logger logger = LoggerFactory.getLogger(ApprovalPolicySummary.class);
-    /** Safe display descriptor; the permission tier and its source layer are retired. */
     private static final Set<String> POLICY_KEYS = Set.of(
             "effect", "sourceLayer", "matchedRule", "reason", "mode", "actionClass", "shape",
             "principalId");
-    /** Snapshot shape without an explicit principalId; the parser projects it as null. */
     private static final Set<String> LEGACY_POLICY_KEYS = Set.of(
             "effect", "sourceLayer", "matchedRule", "reason", "mode", "actionClass", "shape");
     private static final Set<String> EFFECTS = Set.of("allow", "ask", "deny");
@@ -37,23 +33,14 @@ public class ApprovalPolicySummary {
     private static final Set<String> SHAPES = Set.of("structured", "interpreter", "opaque");
     private final PolicyEngine policyEngine;
     private final ObjectMapper objectMapper;
-
     @Autowired
     public ApprovalPolicySummary(PolicyEngine policyEngine, ObjectMapper objectMapper) {
         this.policyEngine = policyEngine;
         this.objectMapper = objectMapper;
     }
-
-    /** Convenience constructor for focused unit tests; uses a default mapper. */
     public ApprovalPolicySummary(PolicyEngine policyEngine) {
         this(policyEngine, new ObjectMapper());
     }
-
-    /**
-     * Evaluates once while the approval is being created. Agent approval details are a preview, not
-     * an MCP request body, so the resource extractor must receive an empty body and conservatively
-     * use its wildcard fallback.
-     */
     public Optional<Map<String, Object>> buildAtCreation(String tool, String sessionId,
                                                          String userId, String workspaceId) {
         try {
@@ -67,7 +54,6 @@ public class ApprovalPolicySummary {
                     || face.shape() == null) {
                 throw new IllegalStateException("policy descriptor is incomplete");
             }
-
             Map<String, Object> summary = new LinkedHashMap<>();
             summary.put("effect", verdict.effect().name().toLowerCase(Locale.ROOT));
             summary.put("sourceLayer", verdict.sourceLayer().name().toLowerCase(Locale.ROOT));
@@ -76,20 +62,14 @@ public class ApprovalPolicySummary {
             summary.put("mode", effectiveMode(context, verdict));
             summary.put("actionClass", face.actionClass());
             summary.put("shape", face.shape().name().toLowerCase(Locale.ROOT));
-            // The principal is not resolved on this path yet, so it stays null rather than echoing
-            // the user id as if it were an agent principal.
             summary.put("principalId", null);
             return Optional.of(summary);
         } catch (RuntimeException e) {
-            // A display descriptor must never block durable approval delivery. Do not log body,
-            // details, or exception messages because they may contain credentials or arguments.
             logger.warn("[POLICY] approval_summary_failed sessionId={} userId={} workspaceId={} failureType={}",
                     sessionId, userId, workspaceId, e.getClass().getName());
             return Optional.empty();
         }
     }
-
-    /** Reads the persisted display-only snapshot without policy evaluation or audit writes. */
     public Optional<Map<String, Object>> readStored(String serialized) {
         Optional<Map<String, Object>> parsed = parse(serialized);
         if (parsed.isEmpty()) {
@@ -98,8 +78,6 @@ public class ApprovalPolicySummary {
         }
         return parsed;
     }
-
-    /** Pure parser for the exact safe policy-summary shape. */
     public Optional<Map<String, Object>> parse(String serialized) {
         if (serialized == null || serialized.isBlank()) {
             return Optional.empty();
@@ -111,15 +89,11 @@ public class ApprovalPolicySummary {
             if (root == null || !root.isObject()) {
                 return Optional.empty();
             }
-            // The stored summary may carry the versioned "hooks" advice section
-            // (AdviceMergeService). Extra keys beyond POLICY_KEYS+hooks still fail;
-            // a malformed hooks section is DROPPED, never poisons the policy parse.
             Set<String> keys = keysOf(root);
             boolean hasHooks = keys.remove("hooks");
             if (!keys.equals(POLICY_KEYS) && !keys.equals(LEGACY_POLICY_KEYS)) {
                 return Optional.empty();
             }
-
             String effect = requiredLowerCase(root, "effect", EFFECTS);
             String sourceLayer = requiredLowerCase(root, "sourceLayer", SOURCE_LAYERS);
             String reason = requiredText(root, "reason");
@@ -132,7 +106,6 @@ public class ApprovalPolicySummary {
                     || shape == null) {
                 return Optional.empty();
             }
-
             Map<String, Object> summary = new LinkedHashMap<>();
             summary.put("effect", effect);
             summary.put("sourceLayer", sourceLayer);
@@ -154,7 +127,6 @@ public class ApprovalPolicySummary {
             return Optional.empty();
         }
     }
-
     private static String effectiveMode(PolicyContext context, PolicyVerdict verdict) {
         String mode = context == null ? null : context.mode();
         if (mode == null || mode.isBlank()) {
@@ -166,11 +138,6 @@ public class ApprovalPolicySummary {
         return mode == null || mode.isBlank()
                 ? LayeredPolicyResolver.MODE_MANUAL : mode.toLowerCase(Locale.ROOT);
     }
-
-    /**
-     * A hooks section is advice-shaped ({version:int>=1, advisors:[{kind,verdict,…}]}).
-     * Anything else is dropped (null) so the policy parse still succeeds.
-     */
     private static JsonNode sanitizeHooks(JsonNode hooks) {
         if (hooks == null || !hooks.isObject() || !hooks.path("version").isInt()
                 || hooks.path("version").asInt() < 1 || !hooks.path("advisors").isArray()) {
@@ -184,18 +151,15 @@ public class ApprovalPolicySummary {
         }
         return hooks;
     }
-
     private static Set<String> keysOf(JsonNode root) {
         Set<String> keys = new HashSet<>();
         root.propertyNames().forEach(keys::add);
         return keys;
     }
-
     private static String requiredText(JsonNode root, String key) {
         JsonNode value = root.get(key);
         return value != null && value.isTextual() && !value.asText().isBlank() ? value.asText() : null;
     }
-
     private static String requiredLowerCase(JsonNode root, String key, Set<String> allowed) {
         String value = requiredText(root, key);
         if (value == null || !value.equals(value.toLowerCase(Locale.ROOT))
@@ -204,7 +168,6 @@ public class ApprovalPolicySummary {
         }
         return value;
     }
-
     private static String optionalText(JsonNode root, String key) {
         JsonNode value = root.get(key);
         if (value == null || value.isNull()) {
@@ -215,7 +178,6 @@ public class ApprovalPolicySummary {
         }
         return value.asText();
     }
-
     private static String optionalLowerCase(JsonNode root, String key) {
         String value = optionalText(root, key);
         if (value != null && !value.equals(value.toLowerCase(Locale.ROOT))) {

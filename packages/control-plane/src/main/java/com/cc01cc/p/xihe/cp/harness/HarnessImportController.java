@@ -16,7 +16,6 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseBodyEmitter;
-
 import java.io.IOException;
 import java.util.Set;
 import java.util.UUID;
@@ -25,18 +24,10 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.Semaphore;
 
-/**
- * Minimal public entry point for a configured harness adapter.
- *
- * <p>No adapter is installed by default. Callers receive a typed 501 instead
- * of an ad-hoc importer or a source-specific fallback.</p>
- */
 @RestController
 @RequestMapping("/api/v1/harness/imports")
 public class HarnessImportController {
-
     private static final String IMPORT_ATOM = ToolFaceRegistry.ACTION_WRITE_WORKSPACE_CONTENT;
-
     private final HarnessHistoryStore store;
     private final HarnessAdapterRegistry adapters;
     private final RequesterAuthority requesterAuthority;
@@ -48,7 +39,6 @@ public class HarnessImportController {
     private final HarnessRawSnapshotStore rawSnapshots;
     private final ExecutorService scanExecutor = Executors.newVirtualThreadPerTaskExecutor();
     private final Semaphore scanSlots = new Semaphore(2);
-
     public HarnessImportController(
             HarnessHistoryStore store,
             HarnessAdapterRegistry adapters,
@@ -69,7 +59,6 @@ public class HarnessImportController {
         this.domainStore = domainStore;
         this.rawSnapshots = rawSnapshots;
     }
-
     @PostMapping
     @PreAuthorize("isAuthenticated()")
     @PolicyChecked(atom = "action:WRITE_WORKSPACE_CONTENT")
@@ -125,7 +114,6 @@ public class HarnessImportController {
         }
         return emitter;
     }
-
     private HarnessImportService service(
             HarnessSourceAdapter adapter, String owner, UUID workspaceId) {
         return new HarnessImportService(
@@ -152,12 +140,10 @@ public class HarnessImportController {
                 domainStore,
                 rawSnapshots);
     }
-
     @PreDestroy
     void shutdown() {
         scanExecutor.shutdownNow();
     }
-
     private HarnessSourceAdapter adapter(String sourceKind) {
         var available = adapters.availableAdapters();
         if (available.isEmpty()) {
@@ -181,7 +167,6 @@ public class HarnessImportController {
                                 .map(HarnessAdapterRegistry.AdapterStatus::reason)
                                 .orElse("UNKNOWN_SOURCE") + ")"));
     }
-
     private static UUID workspaceId() {
         String value = TenantContext.getWorkspaceId();
         if (value == null || value.isBlank()) {
@@ -196,7 +181,6 @@ public class HarnessImportController {
                     "INVALID_WORKSPACE_ID", "Workspace context must be a UUID", error);
         }
     }
-
     private static String owner() {
         String value = TenantContext.getUserId();
         if (value == null || value.isBlank()) {
@@ -205,7 +189,6 @@ public class HarnessImportController {
         }
         return value;
     }
-
     private static String auditDetail(HarnessImportHooks.AuditEvent event) {
         return "outcome=" + event.outcome()
                 + " source=" + event.sourceKind()

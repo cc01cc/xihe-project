@@ -1,6 +1,5 @@
 package com.cc01cc.p.xihe.cp.credentials;
 
-
 import com.cc01cc.p.xihe.cp.AbstractReusableIntegrationTest;
 import com.cc01cc.p.xihe.cp.auth.AuthResponse;
 import com.cc01cc.p.xihe.cp.auth.RegisterRequest;
@@ -30,36 +29,16 @@ import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
-
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * The five
- * instance credential endpoints over real HTTP.
- *
- * <p>Every endpoint carries at least one <b>negative</b> case, and each assertion pins the exact
- * status code <b>and</b> the {@code problem.code} — "a request failed somehow" is not evidence that
- * the contract's rule fired. The three contract rules exercised here are:</p>
- * <ul>
- *   <li>a non-INSTANCE row answers 404 {@code CREDENTIAL_NOT_FOUND}, the same answer a missing row
- *       gives, so the surface cannot be used to probe foreign credential ids (constraint 2);</li>
- *   <li>create refuses {@code ownerType}/{@code ownerId} with 400 {@code INVALID_REQUEST}
- *       (constraint 3);</li>
- *   <li>reveal needs {@code credential_reveal@credential:<id>} in addition to
- *       {@code cap:instance:admin}, and keeps the step-up throttle (constraint 4).</li>
- * </ul>
- */
 class InstanceCredentialControllerIntegrationTest extends AbstractReusableIntegrationTest {
-
     private static final String INSTANCE_CREDENTIALS = "/api/v1/instance/credentials";
-
     @Autowired private AuthzContext authzContext;
     @Autowired private GrantPresetRepository roleRepository;
     @Autowired private GrantPresetBindingRepository bindingRepository;
@@ -69,15 +48,11 @@ class InstanceCredentialControllerIntegrationTest extends AbstractReusableIntegr
     @Autowired private UserRepository userRepository;
     @Autowired private AuditLogRepository auditLogRepository;
     @Autowired private ObjectMapper objectMapper;
-
     private final List<UUID> credentialIds = new ArrayList<>();
     private final List<UUID> bindingIds = new ArrayList<>();
     private final List<UUID> userIds = new ArrayList<>();
-
     @AfterEach
     void cleanFixtures() {
-        // Explicit ids only: "delete every credential" would also remove migration seeds and hide a
-        // real leak in the exact-id list assertions.
         credentialIds.forEach(id -> credentialRepository.findById(id)
                 .ifPresent(row -> credentialRepository.deleteById(row.getId())));
         credentialIds.clear();
@@ -90,20 +65,17 @@ class InstanceCredentialControllerIntegrationTest extends AbstractReusableIntegr
         });
         userIds.clear();
     }
-
     @Test
     void listRequiresInstanceAdminAndReturnsExactlyTheInstanceRows() {
         UUID adminId = registerInstanceAdmin("list");
         String adminToken = tokenOf(adminId);
         UUID instanceCredentialId = seedInstanceCredential(adminId, "instance-list", Credential.TIER_LEASE,
                 "list-secret");
-
         String plainToken = registerPlainUser("list-plain");
         ResponseEntity<String> denied = exchange(plainToken, HttpMethod.GET, INSTANCE_CREDENTIALS, null);
         assertEquals(HttpStatus.FORBIDDEN, denied.getStatusCode(),
                 "without cap:instance:admin the instance list must be refused: " + denied.getBody());
         assertEquals("FORBIDDEN", problemCode(denied));
-
         ResponseEntity<String> listed = exchange(adminToken, HttpMethod.GET, INSTANCE_CREDENTIALS, null);
         assertEquals(HttpStatus.OK, listed.getStatusCode(), listed.getBody());
         JsonNode body = parse(listed.getBody());
@@ -113,34 +85,28 @@ class InstanceCredentialControllerIntegrationTest extends AbstractReusableIntegr
                 "count assertion as well: a leaked row would make it 2");
         assertEquals("no-store", listed.getHeaders().getFirst("Cache-Control"));
     }
-
     @Test
     void createRefusesOwnerCoordinatesAndNeedsTheManageWildcard() {
         UUID adminId = registerInstanceAdmin("create");
         String adminToken = tokenOf(adminId);
-
         ResponseEntity<String> denied = exchange(adminToken, HttpMethod.POST, INSTANCE_CREDENTIALS,
                 Map.of("label", "no-atom", "kind", "token", "deliveryTier", "lease", "token", "s1"));
         assertEquals(HttpStatus.FORBIDDEN, denied.getStatusCode(),
                 "cap:instance:admin alone must not be enough to register a credential");
         assertEquals("FORBIDDEN", problemCode(denied));
-
         grantUserAtom(adminId, "{\"actionClass\":\"credential_manage\",\"resource\":\"credential:*\"}");
-
         ResponseEntity<String> ownerType = exchange(adminToken, HttpMethod.POST, INSTANCE_CREDENTIALS,
                 Map.of("ownerType", "INSTANCE", "label", "owner-typed", "kind", "token",
                         "deliveryTier", "lease", "token", "s2"));
         assertEquals(HttpStatus.BAD_REQUEST, ownerType.getStatusCode(),
                 "constraint 3: an ownerType on the instance side is INVALID_REQUEST");
         assertEquals("INVALID_REQUEST", problemCode(ownerType));
-
         ResponseEntity<String> ownerId = exchange(adminToken, HttpMethod.POST, INSTANCE_CREDENTIALS,
                 Map.of("ownerId", UUID.randomUUID().toString(), "label", "owner-id", "kind", "token",
                         "deliveryTier", "lease", "token", "s3"));
         assertEquals(HttpStatus.BAD_REQUEST, ownerId.getStatusCode(),
                 "constraint 3: an ownerId on the instance side is INVALID_REQUEST");
         assertEquals("INVALID_REQUEST", problemCode(ownerId));
-
         ResponseEntity<String> created = exchange(adminToken, HttpMethod.POST, INSTANCE_CREDENTIALS,
                 Map.of("label", "instance-created", "kind", "token", "deliveryTier", "lease",
                         "token", "instance-create-secret"));
@@ -157,7 +123,6 @@ class InstanceCredentialControllerIntegrationTest extends AbstractReusableIntegr
         assertEquals(Credential.OWNER_INSTANCE, row.getOwnerType());
         assertEquals(null, row.getOwnerId());
     }
-
     @Test
     void getAnswersTheSameNotFoundForForeignAndMissingRows() {
         UUID adminId = registerInstanceAdmin("one");
@@ -165,26 +130,22 @@ class InstanceCredentialControllerIntegrationTest extends AbstractReusableIntegr
         UUID instanceCredentialId = seedInstanceCredential(adminId, "instance-one", Credential.TIER_LEASE,
                 "one-secret");
         UUID userCredentialId = seedUserCredential(adminId, "user-one");
-
         ResponseEntity<String> foreign = exchange(adminToken, HttpMethod.GET,
                 INSTANCE_CREDENTIALS + "/" + userCredentialId, null);
         assertEquals(HttpStatus.NOT_FOUND, foreign.getStatusCode(),
                 "constraint 2: a USER-owned row must answer the same 404 as a missing one");
         assertEquals("CREDENTIAL_NOT_FOUND", problemCode(foreign));
-
         ResponseEntity<String> missing = exchange(adminToken, HttpMethod.GET,
                 INSTANCE_CREDENTIALS + "/" + UUID.randomUUID(), null);
         assertEquals(HttpStatus.NOT_FOUND, missing.getStatusCode());
         assertEquals("CREDENTIAL_NOT_FOUND", problemCode(missing),
                 "the two answers must be identical, otherwise the 404 becomes an existence oracle");
-
         ResponseEntity<String> own = exchange(adminToken, HttpMethod.GET,
                 INSTANCE_CREDENTIALS + "/" + instanceCredentialId, null);
         assertEquals(HttpStatus.OK, own.getStatusCode(), own.getBody());
         assertEquals(instanceCredentialId.toString(), parse(own.getBody()).path("id").asText());
         assertEquals("INSTANCE", parse(own.getBody()).path("ownerType").asText());
     }
-
     @Test
     void deleteRequiresTheConcreteAtomAndAnswersNotFoundForForeignRows() {
         UUID adminId = registerInstanceAdmin("delete");
@@ -192,7 +153,6 @@ class InstanceCredentialControllerIntegrationTest extends AbstractReusableIntegr
         UUID instanceCredentialId = seedInstanceCredential(adminId, "instance-delete", Credential.TIER_LEASE,
                 "delete-secret");
         UUID userCredentialId = seedUserCredential(adminId, "user-delete");
-
         ResponseEntity<String> foreign = exchange(adminToken, HttpMethod.DELETE,
                 INSTANCE_CREDENTIALS + "/" + userCredentialId, null);
         assertEquals(HttpStatus.NOT_FOUND, foreign.getStatusCode(),
@@ -200,13 +160,11 @@ class InstanceCredentialControllerIntegrationTest extends AbstractReusableIntegr
         assertEquals("CREDENTIAL_NOT_FOUND", problemCode(foreign));
         assertTrue(credentialRepository.findByIdAndDeletedAtIsNull(userCredentialId).isPresent(),
                 "a refused delete must leave the foreign row untouched");
-
         ResponseEntity<String> denied = exchange(adminToken, HttpMethod.DELETE,
                 INSTANCE_CREDENTIALS + "/" + instanceCredentialId, null);
         assertEquals(HttpStatus.FORBIDDEN, denied.getStatusCode(),
                 "delete needs credential_manage@credential:<id> on top of cap:instance:admin");
         assertEquals("FORBIDDEN", problemCode(denied));
-
         grantUserAtom(adminId, "{\"actionClass\":\"credential_manage\",\"resource\":\"credential:*\"}");
         ResponseEntity<String> deleted = exchange(adminToken, HttpMethod.DELETE,
                 INSTANCE_CREDENTIALS + "/" + instanceCredentialId, null);
@@ -215,12 +173,10 @@ class InstanceCredentialControllerIntegrationTest extends AbstractReusableIntegr
         assertTrue(credentialRepository.findByIdAndDeletedAtIsNull(instanceCredentialId).isEmpty(),
                 "the instance row must really be soft-deleted");
     }
-
     @Test
     void revealNeedsTheInstanceRevealAtomAndAnswersNotFoundForForeignRows() {
         UUID adminId = registerInstanceAdmin("reveal");
         String adminToken = tokenOf(adminId);
-        // A reveal-tier credential created through the instance endpoint itself (the wire path under test).
         ResponseEntity<String> deniedCreate = exchange(adminToken, HttpMethod.POST, INSTANCE_CREDENTIALS,
                 Map.of("label", "instance-reveal", "kind", "token", "deliveryTier", "reveal",
                         "token", "instance-reveal-secret"));
@@ -236,50 +192,33 @@ class InstanceCredentialControllerIntegrationTest extends AbstractReusableIntegr
         UUID userCredentialId = seedUserCredential(adminId, "user-reveal");
         grantUserAtom(adminId, "{\"actionClass\":\"credential_reveal\",\"resource\":\"credential:"
                 + userCredentialId + "\"}");
-
-        // foreign row first: the atom IS granted for it, so a 403 would mean "row exists" leaked.
         ResponseEntity<String> foreign = exchange(adminToken, HttpMethod.POST,
                 INSTANCE_CREDENTIALS + "/" + userCredentialId + "/reveal",
                 Map.of("password", TestDataFactory.PASSWORD));
         assertEquals(HttpStatus.NOT_FOUND, foreign.getStatusCode(),
                 "constraint 2 wins over the atom: a foreign row is 404 even when reveal is granted for it");
         assertEquals("CREDENTIAL_NOT_FOUND", problemCode(foreign));
-
-        // no instance-scope credential_reveal atom ⇒ 403 FORBIDDEN
         ResponseEntity<String> denied = exchange(adminToken, HttpMethod.POST,
                 INSTANCE_CREDENTIALS + "/" + instanceCredentialId + "/reveal",
                 Map.of("password", TestDataFactory.PASSWORD));
         assertEquals(HttpStatus.FORBIDDEN, denied.getStatusCode());
         assertEquals("FORBIDDEN", problemCode(denied));
-
         grantUserAtom(adminId, "{\"actionClass\":\"credential_reveal\",\"resource\":\"credential:"
                 + instanceCredentialId + "\"}");
-
-        // step-up: wrong password keeps the unchanged 401 shape. TestRestClient's default
-        // HttpURLConnection factory drops 401 problem bodies (CredentialRevealIntegrationTest found
-        // this too), so this one assertion goes through the JDK HttpClient probe or it would be
-        // indistinguishable from "the body was never produced".
         HttpProbe wrongStepUp = probeReveal(adminToken,
                 INSTANCE_CREDENTIALS + "/" + instanceCredentialId + "/reveal", TestDataFactory.INVALID_PASSWORD);
         assertEquals(401, wrongStepUp.status(), wrongStepUp.body());
         assertTrue(wrongStepUp.body().contains("CREDENTIAL_REVEAL_STEP_UP_FAILED"),
                 "constraint 4: the step-up verification is unchanged: " + wrongStepUp.body());
-
         ResponseEntity<String> revealed = exchange(adminToken, HttpMethod.POST,
                 INSTANCE_CREDENTIALS + "/" + instanceCredentialId + "/reveal",
                 Map.of("password", TestDataFactory.PASSWORD));
         assertEquals(HttpStatus.OK, revealed.getStatusCode(), revealed.getBody());
-        // The decrypted payload of a token-kind credential is its stored JSON envelope, so the exact
-        // assertion is on the token field: a wrong-key or wrong-AAD decrypt yields other bytes here.
         JsonNode revealedPayload = parse(parse(revealed.getBody()).path("value").asText());
         assertEquals("instance-reveal-secret", revealedPayload.path("token").asText(),
                 "the revealed plaintext must be the secret that was registered");
         assertEquals("no-store", revealed.getHeaders().getFirst("Cache-Control"));
     }
-
-    // --- fixtures ---------------------------------------------------------------------------
-
-    /** Registers a user over HTTP (real token) and binds ADMIN at instance scope. */
     private UUID registerInstanceAdmin(String prefix) {
         UUID userId = registerUserViaHttp(prefix);
         GrantPreset adminRole = roleRepository.findByName(SystemGrantPresetCatalog.ADMIN).orElseThrow();
@@ -292,17 +231,13 @@ class InstanceCredentialControllerIntegrationTest extends AbstractReusableIntegr
                 "fixture must really hold instance:admin, otherwise the positive cases prove nothing");
         return userId;
     }
-
     private String registerPlainUser(String prefix) {
         return tokens.get(registerUserViaHttp(prefix));
     }
-
     private final java.util.Map<UUID, String> tokens = new java.util.HashMap<>();
-
     private String tokenOf(UUID userId) {
         return tokens.get(userId);
     }
-
     private UUID registerUserViaHttp(String prefix) {
         String email = "instance-cred-" + prefix + "-" + UUID.randomUUID() + "@test.com";
         ResponseEntity<AuthResponse> response = restClient.postForEntity(
@@ -315,16 +250,13 @@ class InstanceCredentialControllerIntegrationTest extends AbstractReusableIntegr
         tokens.put(user.getId(), response.getBody().getAccessToken());
         return user.getId();
     }
-
     private UUID seedInstanceCredential(UUID actorId, String label, String tier, String secret) {
         return seedCredential(Credential.OWNER_INSTANCE, null, actorId, label, tier, secret);
     }
-
     private UUID seedUserCredential(UUID actorId, String label) {
         return seedCredential(Credential.OWNER_USER, actorId.toString(), actorId, label,
                 Credential.TIER_REVEAL, "user-secret");
     }
-
     private UUID seedCredential(String ownerType, String ownerId, UUID actorId, String label, String tier,
             String secret) {
         Credential created = credentialService.create(new CredentialService.CreateRequest(
@@ -333,8 +265,6 @@ class InstanceCredentialControllerIntegrationTest extends AbstractReusableIntegr
         credentialIds.add(created.getId());
         return created.getId();
     }
-
-    /** A subject holds one direct grant row; successive atoms merge into it (same shape as V64 tests). */
     private void grantUserAtom(UUID userId, String atomJson) {
         AuthorizationGrant row = grantRepository.findBySubjectTypeAndSubjectId("user", userId).stream()
                 .findFirst().orElse(null);
@@ -357,7 +287,6 @@ class InstanceCredentialControllerIntegrationTest extends AbstractReusableIntegr
         row.setPermissions(merged);
         grantRepository.save(row);
     }
-
     private ResponseEntity<String> exchange(String token, HttpMethod method, String path,
             Map<String, Object> body) {
         HttpHeaders headers = new HttpHeaders();
@@ -368,7 +297,6 @@ class InstanceCredentialControllerIntegrationTest extends AbstractReusableIntegr
         HttpEntity<?> entity = body == null ? new HttpEntity<>(headers) : new HttpEntity<>(body, headers);
         return restClient.exchange(baseUrl + path, method, entity, String.class);
     }
-
     private JsonNode parse(String json) {
         try {
             return objectMapper.readTree(json);
@@ -376,7 +304,6 @@ class InstanceCredentialControllerIntegrationTest extends AbstractReusableIntegr
             throw new AssertionError(e);
         }
     }
-
     private static String problemCode(ResponseEntity<String> response) {
         try {
             return new ObjectMapper().readTree(response.getBody()).path("code").asText("");
@@ -384,20 +311,12 @@ class InstanceCredentialControllerIntegrationTest extends AbstractReusableIntegr
             throw new AssertionError(e);
         }
     }
-
     private static List<String> ids(JsonNode array) {
         List<String> values = new ArrayList<>();
         array.forEach(item -> values.add(item.path("id").asText()));
         return values;
     }
-
     private record HttpProbe(int status, String body) {}
-
-    /**
-     * The JDK HttpClient reads 401 problem bodies that TestRestClient's default HttpURLConnection
-     * factory drops (same finding as {@code CredentialRevealIntegrationTest}); the step-up assertion
-     * therefore uses this probe against the same running CP.
-     */
     private HttpProbe probeReveal(String token, String path, String password) {
         String payload;
         try {

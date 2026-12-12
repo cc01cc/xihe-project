@@ -1,7 +1,6 @@
 package com.cc01cc.p.xihe.cp.policy;
 
 import com.cc01cc.p.xihe.cp.config.ProblemDetailsHandler;
-
 import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.config.TenantContext;
 import com.cc01cc.p.xihe.cp.policy.entity.PolicyRuleEntity;
@@ -10,7 +9,6 @@ import com.cc01cc.p.xihe.cp.policy.repository.PolicyRuleRepository;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -19,22 +17,8 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
-/**
- * Rule-row administration: dictionary view plus the approval storage write path
- * (the authorization CRUD, list/conflicts/delete, and rule adjudication are gone;
- * {@code create} remains only so the approval system keeps materializing its saved/reject rows
- * system keeps materializing its saved/reject rows and advancing {@code policy_revision}).
- *
- * <p>Guardrails on {@code create}:</p>
- * <ul>
- *   <li>layer 只允许 instance / user / workspace；instance 层需 ADMIN（且 owner 恒为 null）；</li>
- *   <li>user 层 owner 取本人；workspace 层 owner 取当前 workspace（L3 写入需 workspace OWNER/ADMIN，决策 #58）；</li>
- *   <li>locked 仅 ADMIN 可设，且只能 deny/ask（与 DB CHECK 一致）。</li>
- * </ul>
- */
 @Service
 public class PolicyRuleService {
-
     public static final String LAYER_INSTANCE = "instance";
     public static final String LAYER_USER = "user";
     public static final String LAYER_WORKSPACE = "workspace";
@@ -42,26 +26,20 @@ public class PolicyRuleService {
     private static final Set<String> EFFECTS = Set.of("allow", "ask", "deny");
     private static final int MAX_ACTION_CLASS = 64;
     private static final int MAX_RESOURCE = 512;
-
     private final PolicyRuleRepository repository;
     private final PolicyRevision policyRevision;
     private final RequesterAuthority requesterAuthority;
-
     public PolicyRuleService(PolicyRuleRepository repository, PolicyRevision policyRevision,
                              RequesterAuthority requesterAuthority) {
         this.repository = repository;
         this.policyRevision = policyRevision;
         this.requesterAuthority = requesterAuthority;
     }
-
     public record RuleInput(String actionClass, String resource, String effect, Integer priority, Boolean locked) {}
-
     public record RuleView(UUID id, String layer, String ownerId, String actionClass, String resource,
                            String effect, int priority, boolean locked) {}
-
     public record DomainView(String actionClass, String effectiveLayer, List<String> configuredLayers,
                              Map<String, Integer> ruleCounts) {}
-
     @Transactional
     public RuleView create(String layer, String userId, String workspaceId, boolean admin, RuleInput input) {
         String owner = ownerFor(layer, userId, workspaceId, admin, true);
@@ -82,15 +60,12 @@ public class PolicyRuleService {
                     "locked rules may only be deny or ask");
         }
         int priority = input.priority() == null ? 0 : input.priority();
-
         PolicyRuleEntity entity = new PolicyRuleEntity(UUID.randomUUID(), layer, owner, actionClass,
                 resource, effect, priority, locked, userId == null ? "system" : userId);
         repository.save(entity);
         policyRevision.bump();
         return new RuleView(entity.getId(), layer, owner, actionClass, resource, effect, priority, locked);
     }
-
-    /** Per-domain view: which layer is effective and how many rules each layer holds. */
     @Transactional(readOnly = true)
     public List<DomainView> domains(String userId, String workspaceId) {
         Map<String, List<PolicyRuleEntity>> byLayer = Map.of(
@@ -99,10 +74,8 @@ public class PolicyRuleService {
                         : repository.findByLayerAndOwnerIdOrderByCreatedAtAscIdAsc(LAYER_USER, userId),
                 LAYER_WORKSPACE, workspaceId == null ? List.of()
                         : repository.findByLayerAndOwnerIdOrderByCreatedAtAscIdAsc(LAYER_WORKSPACE, workspaceId));
-
         Set<String> domains = new LinkedHashSet<>(ToolFaceRegistry.builtinActionClasses());
         byLayer.values().forEach(rules -> rules.forEach(rule -> domains.add(rule.getActionClass())));
-
         List<DomainView> views = new ArrayList<>();
         for (String domain : domains) {
             Map<String, Integer> counts = new LinkedHashMap<>();
@@ -119,17 +92,6 @@ public class PolicyRuleService {
         }
         return views;
     }
-
-    /**
-     * Workspace-layer policy rules are <b>OWNER-only</b>: the gate is {@code canManage}, not
-     * {@code canWrite} (a workspace EDITOR may edit content but not policy); the rule is
-     * 「有读写权限的编辑者不能改工作区配置/策略」.
-     *
-     * <p>The instance-admin bypass is {@code MANAGE_WORKSPACE_POLICY} evaluated at <b>instance
-     * scope</b> ({@code workspaceId = null}), so a workspace-scoped row cannot act as a global
-     * bypass; ADMIN/SUPER_ADMIN hold the atom at instance scope ⇒ the instance cell stays "pass".
-     * Refusal shape (403 {@code FORBIDDEN}) is unchanged; the message names OWNER.</p>
-     */
     private void requireWorkspaceAdmin(String layer, String userId) {
         if (!LAYER_WORKSPACE.equals(layer)) {
             return;
@@ -149,7 +111,6 @@ public class PolicyRuleService {
                     "workspace-layer rules require workspace OWNER");
         }
     }
-
     private static String requireText(String value, String field, int max) {
         if (value == null || value.isBlank()) {
             throw new CpApiException(HttpStatus.BAD_REQUEST, "INVALID_REQUEST", field + " is required");
@@ -160,13 +121,6 @@ public class PolicyRuleService {
         }
         return value.trim();
     }
-
-    /**
-     * Resolves the ownership scope for a layer.
-     *
-     * @param requireOwner when true, a missing identity for user/workspace layers is an error
-     *                     (create path); list/delete tolerate it by returning null owner
-     */
     private static String ownerFor(String layer, String userId, String workspaceId, boolean admin,
                                    boolean requireOwner) {
         if (layer == null || !LAYERS.contains(layer)) {
@@ -196,4 +150,3 @@ public class PolicyRuleService {
         };
     }
 }
-

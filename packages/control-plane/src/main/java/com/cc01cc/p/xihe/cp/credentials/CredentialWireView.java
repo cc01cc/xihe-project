@@ -1,25 +1,12 @@
 package com.cc01cc.p.xihe.cp.credentials;
 
 import com.cc01cc.p.xihe.cp.credentials.entity.Credential;
-
 import java.util.LinkedHashMap;
 import java.util.Map;
 
-/**
- * The single wire projection for {@code CredentialView} (openapi.yaml).
- *
- * <p>Both credential surfaces — the user/workspace management API
- * ({@code /api/v1/credentials}) and the instance API ({@code /api/v1/instance/credentials}) — must
- * emit the same sanitized shape, so the projection lives here instead of in each controller. The
- * contract requires {@code ownerId} to be <b>present-but-null</b> for INSTANCE rows; a
- * {@link LinkedHashMap} keeps that key in the response while never carrying ciphertext, suffixes or
- * plaintext.</p>
- */
 public final class CredentialWireView {
-
     private CredentialWireView() {
     }
-
     public static Map<String, Object> toWire(Credential credential) {
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("id", credential.getId().toString());

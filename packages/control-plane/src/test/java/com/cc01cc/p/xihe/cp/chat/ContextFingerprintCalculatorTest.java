@@ -3,30 +3,21 @@ package com.cc01cc.p.xihe.cp.chat;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.node.ObjectNode;
 import org.junit.jupiter.api.Test;
-
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * The fingerprint calculator's whole contract is determinism (the head
- * acceptance item) and explicit representation of what the caller cannot see. These tests
- * are pure — no Spring, no database.
- */
 class ContextFingerprintCalculatorTest {
-
     private static Map<String, Object> layers(Object history) {
         Map<String, Object> payloads = new LinkedHashMap<>();
         payloads.put("history", history);
         return payloads;
     }
-
     @Test
     void sameInputTwiceGivesTheSameHash() {
         Map<String, Object> input = layers(List.of(Map.of("role", "human", "content", "hello")));
@@ -38,19 +29,16 @@ class ContextFingerprintCalculatorTest {
                 second.path("layers").path("history").path("hash").asText());
         assertEquals(first.path("outbound").path("hash").asText(), second.path("outbound").path("hash").asText());
     }
-
     @Test
     void nestedMapInsertionOrderDoesNotMatter() {
         Map<String, Object> abc = new LinkedHashMap<>();
         abc.put("alpha", "1");
         abc.put("beta", Map.of("x", 1, "y", 2));
         abc.put("gamma", List.of(1, 2, 3));
-
         Map<String, Object> shuffled = new LinkedHashMap<>();
         shuffled.put("gamma", List.of(1, 2, 3));
         shuffled.put("alpha", "1");
         shuffled.put("beta", Map.of("y", 2, "x", 1));
-
         assertEquals(
                 ContextFingerprintCalculator.hash(abc),
                 ContextFingerprintCalculator.hash(shuffled),
@@ -58,7 +46,6 @@ class ContextFingerprintCalculatorTest {
         assertEquals(ContextFingerprintCalculator.canonicalJson(abc),
                 "{\"alpha\":\"1\",\"beta\":{\"x\":1,\"y\":2},\"gamma\":[1,2,3]}");
     }
-
     @Test
     void numbersAreNormalizedAndNullDiffersFromMissingKey() {
         assertEquals(
@@ -80,7 +67,6 @@ class ContextFingerprintCalculatorTest {
         assertEquals("{\"a\":null}", ContextFingerprintCalculator.canonicalJson(withNull));
         assertEquals("{}", ContextFingerprintCalculator.canonicalJson(Map.of()));
     }
-
     @Test
     void rejectsNonFiniteNumbersAndUnknownValueTypes() {
         assertThrows(IllegalArgumentException.class,
@@ -90,7 +76,6 @@ class ContextFingerprintCalculatorTest {
         assertThrows(IllegalArgumentException.class,
                 () -> ContextFingerprintCalculator.hash(Map.of("o", new Object())));
     }
-
     @Test
     void missingLayerIsExplicitAndUnavailableReasonIsCarried() {
         ObjectNode document = ContextFingerprintCalculator.calculate(
@@ -108,7 +93,6 @@ class ContextFingerprintCalculatorTest {
         assertFalse(document.path("layers").path("history").has("hash"),
                 "an unavailable layer must not pretend to have a hash");
     }
-
     @Test
     void unknownLayerNamesAreRejectedInsteadOfSilentlyDropped() {
         assertThrows(IllegalArgumentException.class,
@@ -117,7 +101,6 @@ class ContextFingerprintCalculatorTest {
                 () -> ContextFingerprintCalculator.calculate(Map.of(), null, 0),
                 "dispatchAttempt is 1-based (design §2.2)");
     }
-
     @Test
     void layerCountsAndBytesDescribeTheCanonicalPayload() {
         List<Map<String, String>> messages = List.of(
@@ -131,7 +114,6 @@ class ContextFingerprintCalculatorTest {
         assertEquals(1, document.path("dispatchAttempt").asInt());
         assertEquals(ContextFingerprintCalculator.ALGO, document.path("algo").asText());
     }
-
     @Test
     void fingerprintNeverContainsMessageContent() {
         String secret = "the-secret-user-prompt-do-not-leak";
@@ -142,13 +124,11 @@ class ContextFingerprintCalculatorTest {
         assertFalse(serialized.contains(secret), "fingerprint must not embed message content");
         assertFalse(serialized.contains("hello"), "no fragment of the payload either");
     }
-
     @Test
     void unavailableReasonIsRequired() {
         assertThrows(IllegalArgumentException.class,
                 () -> new ContextFingerprintCalculator.Unavailable(" "));
     }
-
     @Test
     void nullAndMissingNestedValuesAreDistinguishable() {
         Map<String, Object> nested = new LinkedHashMap<>();

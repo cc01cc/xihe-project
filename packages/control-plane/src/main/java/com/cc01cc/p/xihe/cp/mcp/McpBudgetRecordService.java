@@ -10,7 +10,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
-
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -19,26 +18,14 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
 
-/**
- * The reserve -> settle/release state machine.
- *
- * <p>Reservation is one REQUIRES_NEW transaction. Every node of the session path gets a
- * conditional increment in fixed order (instance -> workspace -> session* -> run); a zero-row
- * update rolls the whole transaction back and reports that level. Settle refunds the estimate
- * and books the actual cost; release refunds the estimate without booking anything. Rejections
- * still write an audit entry (outcome=rejected, zero cost) so over-cap attempts are visible.</p>
- */
 @Service
 public class McpBudgetRecordService {
-
     private static final Logger logger = LoggerFactory.getLogger(McpBudgetRecordService.class);
-
     private final McpBudgetStore store;
     private final McpBudgetCapResolver resolver;
     private final TransactionTemplate newTransaction;
     private final AuditLogger audit;
     private final McpBudgetSoftThresholdAuditor softThreshold;
-
     public McpBudgetRecordService(McpBudgetStore store, McpBudgetCapResolver resolver,
                                   PlatformTransactionManager transactionManager, AuditLogger audit,
                                   McpBudgetSoftThresholdAuditor softThreshold) {
@@ -49,7 +36,6 @@ public class McpBudgetRecordService {
         this.newTransaction = new TransactionTemplate(transactionManager);
         this.newTransaction.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
     }
-
     public UUID reserve(UUID operationItemId, UUID workspaceId, String serverName,
                         UUID principalId, UUID runId, McpBudgetSessionPath path,
                         McpBudgetTypes.Estimate estimate) {
@@ -105,7 +91,6 @@ public class McpBudgetRecordService {
             throw exception;
         }
     }
-
     public void settle(UUID operationItemId, McpBudgetTypes.Estimate actual) {
         if (actual == null) {
             throw invalid("actual cost is required");
@@ -149,7 +134,6 @@ public class McpBudgetRecordService {
                     operationItemId);
         }
     }
-
     public void release(UUID operationItemId, String outcome) {
         if (operationItemId == null) {
             throw invalid("operationItemId is required");
@@ -179,8 +163,6 @@ public class McpBudgetRecordService {
                     operationItemId);
         }
     }
-
-    /** Read face for the UI and the 429 body: used / cap / remaining for every path node. */
     public List<McpBudgetTypes.Reading> snapshot(UUID workspaceId, String serverName, UUID runId,
                                                  McpBudgetSessionPath path) {
         McpBudgetTypes.Caps caps = resolver.resolve(serverName, workspaceId, path, runId,
@@ -189,12 +171,6 @@ public class McpBudgetRecordService {
                 .map(layer -> store.readLayer(layer, caps.serverName(), caps.windowStart()))
                 .toList();
     }
-
-    /**
-     * The HTTP snapshot face. It reads the stored child value and the clamped effective
-     * value from the same resolver, then joins the existing counter projection for used/remaining;
-     * there is no second accounting table.
-     */
     public McpBudgetTypes.Snapshot detailedSnapshot(UUID workspaceId, String serverName, UUID runId,
                                                     McpBudgetSessionPath path) {
         McpBudgetTypes.DetailedCaps caps = resolver.resolveDetailed(serverName, workspaceId, path,
@@ -222,12 +198,6 @@ public class McpBudgetRecordService {
         return new McpBudgetTypes.Snapshot(caps.serverName(), caps.period(), caps.windowStart(),
                 caps.depthLimit(), caps.runFanoutLimit(), layers);
     }
-
-    /**
-     * The instance layer has no workspace anchor. It is still one row of the same
-     * budget pool: the instance limit supplies configured/effective, and the window counter supplies
-     * used/remaining. No workspace, session or run layer is invented.
-     */
     public McpBudgetTypes.Snapshot instanceSnapshot(String serverName) {
         String server = serverName == null ? "" : serverName.trim();
         if (server.isEmpty()) {
@@ -253,30 +223,25 @@ public class McpBudgetRecordService {
         return new McpBudgetTypes.Snapshot(server, limit.period(), windowStart,
                 limit.depthLimit(), limit.runFanoutLimit(), List.of(snapshotLayer));
     }
-
     private static McpBudgetTypes.Metric metric(long used, Long configured, Long effective,
                                                 String source) {
         return new McpBudgetTypes.Metric(used, configured, effective,
                 effective == null ? null : effective - used, source);
     }
-
     private static boolean softTriggered(long used, Long cap, int softPct) {
         return cap != null && cap > 0 && used > 0 && used * 100L >= cap * softPct;
     }
-
     private McpBudgetTypes.Caps reservationCaps(McpBudgetTypes.Reservation reservation) {
         return resolver.resolve(reservation.serverName(), reservation.workspaceId(),
                 McpBudgetSessionPath.parse(reservation.sessionPath()), reservation.runId(),
                 reservation.createdAt());
     }
-
     private McpBudgetTypes.Reservation requireReservation(UUID operationItemId) {
         return store.findReservation(operationItemId)
                 .orElseThrow(() -> new CpApiException(HttpStatus.NOT_FOUND,
                         "MCP_BUDGET_RESERVATION_NOT_FOUND",
                         "No reserved budget entry for this operation item"));
     }
-
     private CpApiException reject(UUID operationItemId, UUID workspaceId, String serverName,
                                   UUID principalId, UUID runId, McpBudgetSessionPath path,
                                   McpBudgetTypes.Estimate estimate, McpBudgetTypes.Caps caps,
@@ -292,7 +257,6 @@ public class McpBudgetRecordService {
         return new CpApiException(HttpStatus.TOO_MANY_REQUESTS, "MCP_BUDGET_CAP_EXCEEDED", detail)
                 .withExtra(extra);
     }
-
     public void recordRejected(UUID operationItemId, UUID workspaceId, String serverName,
                                UUID principalId, UUID runId, UUID sessionId, String sessionPath,
                                String capLevel, String code) {
@@ -308,7 +272,6 @@ public class McpBudgetRecordService {
             }
         });
     }
-
     private static Map<String, Object> capExceededExtra(McpBudgetTypes.Caps caps,
                                                         McpBudgetTypes.Layer level,
                                                         McpBudgetTypes.Reading reading,
@@ -351,11 +314,9 @@ public class McpBudgetRecordService {
         extra.put("usage", usageMap(reading, level));
         return extra;
     }
-
     private static boolean over(long used, Long cap, long delta) {
         return cap != null && used + delta > cap;
     }
-
     private static Map<String, Object> estimateMap(McpBudgetTypes.Estimate estimate) {
         Map<String, Object> map = new LinkedHashMap<>();
         map.put("calls", estimate.calls());
@@ -363,7 +324,6 @@ public class McpBudgetRecordService {
         map.put("bytes", estimate.bytes());
         return map;
     }
-
     private static Map<String, Object> usageMap(McpBudgetTypes.Reading reading,
                                                 McpBudgetTypes.Layer level) {
         Map<String, Object> usage = new LinkedHashMap<>();
@@ -372,7 +332,6 @@ public class McpBudgetRecordService {
         usage.put("bytes", metricMap(reading.usedBytes(), level.capBytes()));
         return usage;
     }
-
     private static Map<String, Object> metricMap(long used, Long cap) {
         Map<String, Object> map = new LinkedHashMap<>();
         map.put("used", used);
@@ -380,21 +339,15 @@ public class McpBudgetRecordService {
         map.put("remaining", cap == null ? null : cap - used);
         return map;
     }
-
     private static CpApiException invalid(String detail) {
         return new CpApiException(HttpStatus.BAD_REQUEST, "INVALID_REQUEST", detail);
     }
-
-    /** Internal control flow: unwinds the reservation transaction without an HTTP mapping. */
     private static final class CapExceeded extends RuntimeException {
-
         private final McpBudgetTypes.Layer layer;
-
         private CapExceeded(McpBudgetTypes.Layer layer) {
             super("budget cap exceeded at " + layer.kind(), null, false, false);
             this.layer = layer;
         }
-
         private McpBudgetTypes.Layer layer() {
             return layer;
         }

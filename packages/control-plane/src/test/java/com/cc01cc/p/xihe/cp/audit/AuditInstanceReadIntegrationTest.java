@@ -26,36 +26,23 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.JdbcTemplate;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
-
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * The instance operation record over real HTTP and a real PostgreSQL schema.
- *
- * <p>It proves three boundaries: (1) non-admin is refused with the same
- * 403 for an empty or populated record, (2) the admin can read both {@code audit_logs} and
- * {@code config_audit} rows while workspace-scoped rows stay out, and (3) action/resource/time
- * filters and pagination are applied in SQL. The fixture deliberately writes token-like text into
- * {@code audit_logs.details}; the response must not contain it.</p>
- */
 class AuditInstanceReadIntegrationTest extends AbstractReusableIntegrationTest {
-
     private static final String INSTANCE_AUDIT = "/api/v1/audit/instance";
     private static final String SECRET_MARKER = "TASK2182_SHOULD_NOT_LEAK_987654321";
     private static final String TOKENISH_MARKER = "xhcred_deadbeefdeadbeefdeadbeefdeadbeef";
     private static final String PLAIN_TOKEN_MARKER = "TASK2182_PLAIN_TOKEN_246813579";
     private static final String QUOTED_SECRET_MARKER = "TASK2182_QUOTED_SECRET_135792468";
-
     @Autowired private AuthzContext authzContext;
     @Autowired private WorkspaceFixture workspaceFixture;
     @Autowired private GrantPresetRepository roleRepository;
@@ -63,16 +50,12 @@ class AuditInstanceReadIntegrationTest extends AbstractReusableIntegrationTest {
     @Autowired private UserRepository userRepository;
     @Autowired private JdbcTemplate jdbc;
     @Autowired private ObjectMapper objectMapper;
-
     private final List<UUID> auditIds = new ArrayList<>();
     private final List<UUID> configAuditIds = new ArrayList<>();
     private final List<UUID> configIds = new ArrayList<>();
     private final List<UUID> bindingIds = new ArrayList<>();
     private final List<String> userIds = new ArrayList<>();
-
-    /** One per-test suffix shared by register()+registerAdmin() and by the fixture keys. */
     private String mark;
-
     @AfterEach
     void cleanFixtures() {
         auditIds.forEach(id -> jdbc.update("DELETE FROM audit_logs WHERE id = ?", id));
@@ -85,15 +68,12 @@ class AuditInstanceReadIntegrationTest extends AbstractReusableIntegrationTest {
         bindingIds.clear();
         userIds.clear();
     }
-
     @Test
     void nonAdminIsRefusedWithTheSame403ForAnEmptyOrPopulatedRecord() {
         AuthResponse plain = register("plain");
-
         ResponseEntity<String> empty = exchange(plain.getAccessToken(), INSTANCE_AUDIT, null);
         assertEquals(HttpStatus.FORBIDDEN, empty.getStatusCode(), empty.getBody());
         assertEquals("FORBIDDEN", problemCode(empty));
-
         seedAuditLog("config_export", "audit", null, null, "exported=true");
         ResponseEntity<String> populated = exchange(plain.getAccessToken(), INSTANCE_AUDIT, null);
         assertEquals(HttpStatus.FORBIDDEN, populated.getStatusCode(), populated.getBody());
@@ -102,7 +82,6 @@ class AuditInstanceReadIntegrationTest extends AbstractReusableIntegrationTest {
                 populated.getBody() == null ? null : problemDetail(populated),
                 "an empty and a populated record must answer with the same refusal");
     }
-
     @Test
     void adminReadsBothSourcesAndNeverTheWorkspaceRows() {
         AuthResponse admin = registerAdmin();
@@ -111,7 +90,6 @@ class AuditInstanceReadIntegrationTest extends AbstractReusableIntegrationTest {
         UUID workspaceAuditId = seedWorkspaceAuditLog();
         UUID configAuditId = seedConfigAudit("model-config", "provider-key", "instance",
                 "secret-before", "secret-after");
-
         JsonNode body = list(admin.getAccessToken(), "?size=50");
         List<JsonNode> entries = entries(body);
         assertTrue(entries.stream().anyMatch(row -> instanceAuditId.toString()
@@ -136,7 +114,6 @@ class AuditInstanceReadIntegrationTest extends AbstractReusableIntegrationTest {
         assertEquals("config_audit", configEntry.path("source").asText());
         assertTrue(configEntry.path("requestId").isNull());
     }
-
     @Test
     void workspaceAndUnattributedRowsStayOutAfterWorkspaceForeignKeyIsCleared() {
         AuthResponse admin = registerAdmin();
@@ -151,7 +128,6 @@ class AuditInstanceReadIntegrationTest extends AbstractReusableIntegrationTest {
                 UUID.class, deletedWorkspaceAuditId),
                 "deleting the workspace must clear only the foreign key");
         UUID unknownAuditId = seedUnattributedAuditLog();
-
         List<JsonNode> entries = entries(list(admin.getAccessToken(), "?size=50"));
         assertFalse(entries.stream().anyMatch(row -> deletedWorkspaceAuditId.toString()
                 .equals(row.path("id").asText())),
@@ -160,7 +136,6 @@ class AuditInstanceReadIntegrationTest extends AbstractReusableIntegrationTest {
                 .equals(row.path("id").asText())),
                 "unattributed history must never be projected as instance history");
     }
-
     @Test
     void actionResourceAndWindowFiltersPlusPaginationAreAppliedInSql() {
         AuthResponse admin = registerAdmin();
@@ -171,23 +146,19 @@ class AuditInstanceReadIntegrationTest extends AbstractReusableIntegrationTest {
         }
         seedConfigAudit("approval-policy", "task2182_filter_key_" + Unique.now(), "instance",
                 "before", "after");
-
         JsonNode filtered = list(admin.getAccessToken(),
                 "?action=" + action + "&size=50");
         assertEquals(3, entries(filtered).size(), "exact action filter must select those three rows");
-
         JsonNode byConfig = list(admin.getAccessToken(), "?resourceType=config&size=50");
         assertTrue(entries(byConfig).stream()
                 .allMatch(row -> "config".equals(row.path("resourceType").asText())),
                 "resourceType=config must not mix in audit_logs rows");
-
         Instant oldest = Instant.now().minus(5, ChronoUnit.MINUTES),
                 newest = Instant.now().plus(1, ChronoUnit.MINUTES);
         JsonNode windowed = list(admin.getAccessToken(),
                 "?from=" + oldest + "&to=" + newest + "&size=50");
         assertTrue(entries(windowed).stream().noneMatch(row -> row.path("createdAt").isNull()),
                 "the window is a real filter on created_at");
-
         JsonNode firstPage = list(admin.getAccessToken(), "?page=0&size=2");
         assertEquals(2, entries(firstPage).size());
         assertNotNull(firstPage.path("totalElements").asLong());
@@ -196,7 +167,6 @@ class AuditInstanceReadIntegrationTest extends AbstractReusableIntegrationTest {
         assertTrue(firstPage.path("page").asInt() == 0 && secondPage.path("page").asInt() == 1,
                 "page numbers are echoed from the request");
     }
-
     @Test
     void responseRedactsAuditDetailsAndNeverCarriesConfigValues() {
         AuthResponse admin = registerAdmin();
@@ -206,7 +176,6 @@ class AuditInstanceReadIntegrationTest extends AbstractReusableIntegrationTest {
                         + "; {\"credential\": \"" + QUOTED_SECRET_MARKER + "\"}");
         seedConfigAudit("llm-provider", "api-key", "instance",
                 "OLD_" + SECRET_MARKER, "NEW_" + SECRET_MARKER);
-
         String raw = listRaw(admin.getAccessToken(), "?action=credential_rotated&size=50");
         assertTrue(raw.contains(auditId.toString()), "the redacted row itself should exist");
         assertFalse(raw.contains(SECRET_MARKER), "credential/token values must never reach the wire");
@@ -216,7 +185,6 @@ class AuditInstanceReadIntegrationTest extends AbstractReusableIntegrationTest {
         assertFalse(raw.contains("OLD_" + SECRET_MARKER), "config old_value must never be returned");
         assertFalse(raw.contains("NEW_" + SECRET_MARKER), "config new_value must never be returned");
     }
-
     @Test
     void malformedWindowAndInvalidRequestAre400() {
         AuthResponse admin = registerAdmin();
@@ -224,15 +192,11 @@ class AuditInstanceReadIntegrationTest extends AbstractReusableIntegrationTest {
                 INSTANCE_AUDIT + "?from=not-an-instant", null);
         assertEquals(HttpStatus.BAD_REQUEST, invalid.getStatusCode(), invalid.getBody());
         assertEquals("INVALID_REQUEST", problemCode(invalid));
-
         ResponseEntity<String> reversed = exchange(admin.getAccessToken(),
                 INSTANCE_AUDIT + "?from=" + Instant.now() + "&to=" + Instant.now().minusSeconds(1),
                 null);
         assertEquals(HttpStatus.BAD_REQUEST, reversed.getStatusCode(), reversed.getBody());
     }
-
-    // --- fixtures ---------------------------------------------------------------------------
-
     private AuthResponse register(String prefix) {
         String email = "task2182-" + prefix + "-" + mark() + "@test.com";
         ResponseEntity<AuthResponse> response = restClient.postForEntity(
@@ -246,14 +210,12 @@ class AuditInstanceReadIntegrationTest extends AbstractReusableIntegrationTest {
         userIds.add(user.getId().toString());
         return auth;
     }
-
     private String mark() {
         if (mark == null) {
             mark = Unique.now();
         }
         return mark;
     }
-
     private AuthResponse registerAdmin() {
         AuthResponse response = register("admin");
         String email = "task2182-admin-" + mark() + "@test.com";
@@ -268,13 +230,11 @@ class AuditInstanceReadIntegrationTest extends AbstractReusableIntegrationTest {
                 "fixture must really hold instance:admin");
         return response;
     }
-
     private UUID seedAuditLog(String action, String resourceType, UUID workspaceId, Instant at,
                               String details) {
         return seedAuditLog(action, resourceType, workspaceId, at, details,
                 workspaceId == null ? "instance" : "workspace", null);
     }
-
     private UUID seedAuditLog(String action, String resourceType, UUID workspaceId, Instant at,
                               String details, String scope, String requestId) {
         UUID id = UUID.randomUUID();
@@ -286,13 +246,11 @@ class AuditInstanceReadIntegrationTest extends AbstractReusableIntegrationTest {
                 java.sql.Timestamp.from(at == null ? Instant.now() : at), scope, requestId);
         return id;
     }
-
     private UUID seedUnattributedAuditLog() {
         return seedAuditLog("task2248_unknown_" + UUID.randomUUID().toString().substring(0, 12),
                 "audit", null, null,
                 "historical scope cannot be determined", "unattributed", null);
     }
-
     private UUID seedWorkspaceAuditLog() {
         User user = userRepository.findByEmail("task2182-admin-" + mark() + "@test.com")
                 .orElseThrow();
@@ -300,7 +258,6 @@ class AuditInstanceReadIntegrationTest extends AbstractReusableIntegrationTest {
         return seedAuditLog("workspace_task_create_" + Unique.now(), "workspace_task",
                 workspaceId, null, "workspace-scoped row");
     }
-
     private UUID seedConfigAudit(String domain, String key, String layer,
                                  String oldValue, String newValue) {
         UUID configId = UUID.randomUUID(),
@@ -316,18 +273,15 @@ class AuditInstanceReadIntegrationTest extends AbstractReusableIntegrationTest {
                 auditId, configId, layer, domain, key, oldValue, newValue, "task2182-test");
         return auditId;
     }
-
     private JsonNode list(String token, String query) {
         return parse(listRaw(token, query));
     }
-
     private String listRaw(String token, String query) {
         ResponseEntity<String> response = exchange(token, INSTANCE_AUDIT + query, null);
         assertEquals(HttpStatus.OK, response.getStatusCode(), response.getBody());
         assertNotNull(response.getBody());
         return response.getBody();
     }
-
     private ResponseEntity<String> exchange(String token, String path, String body) {
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(token);
@@ -337,7 +291,6 @@ class AuditInstanceReadIntegrationTest extends AbstractReusableIntegrationTest {
         return restClient.exchange(url(path), HttpMethod.GET, new HttpEntity<>(body, headers),
                 String.class);
     }
-
     private JsonNode parse(String body) {
         try {
             return objectMapper.readTree(body);
@@ -345,13 +298,11 @@ class AuditInstanceReadIntegrationTest extends AbstractReusableIntegrationTest {
             throw new IllegalStateException("response is not JSON: " + body, cause);
         }
     }
-
     private static List<JsonNode> entries(JsonNode body) {
         List<JsonNode> rows = new ArrayList<>();
         body.path("entries").forEach(rows::add);
         return rows;
     }
-
     private static String problemCode(ResponseEntity<String> response) {
         try {
             return new ObjectMapper().readTree(response.getBody()).path("code").asText("");
@@ -359,7 +310,6 @@ class AuditInstanceReadIntegrationTest extends AbstractReusableIntegrationTest {
             return "";
         }
     }
-
     private static String problemDetail(ResponseEntity<String> response) {
         try {
             return new ObjectMapper().readTree(response.getBody()).path("detail").asText("");
@@ -367,11 +317,8 @@ class AuditInstanceReadIntegrationTest extends AbstractReusableIntegrationTest {
             return "";
         }
     }
-
-    /** A monotonic fixture suffix; the test class runs serially, so no clock race is needed. */
     private static final class Unique {
         private static int last;
-
         private static synchronized String now() {
             last += 1;
             return Long.toHexString(System.nanoTime()) + "-" + last;

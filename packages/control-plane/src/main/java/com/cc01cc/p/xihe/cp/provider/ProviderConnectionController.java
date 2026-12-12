@@ -17,20 +17,16 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.bind.annotation.RequestParam;
-
 import java.util.Map;
 import java.util.List;
 
 @RestController
 @RequestMapping("/api/v1/provider-connections")
 public class ProviderConnectionController {
-
     private static final Logger logger = LoggerFactory.getLogger(ProviderConnectionController.class);
-
     private final ProviderConnectionService connections;
     private final ProviderCatalogService catalog;
     private final ProviderVerificationFinalizer verificationFinalizer;
-
     public ProviderConnectionController(
             ProviderConnectionService connections,
             ProviderCatalogService catalog,
@@ -39,13 +35,11 @@ public class ProviderConnectionController {
         this.catalog = catalog;
         this.verificationFinalizer = verificationFinalizer;
     }
-
     @PreAuthorize("isAuthenticated()")
     @GetMapping
     public ResponseEntity<?> listConnections() {
         return ResponseEntity.ok(Map.of("connections", connections.listVisible()));
     }
-
     @PreAuthorize("isAuthenticated()")
     @PostMapping
     public ResponseEntity<?> create(@RequestBody ConnectionRequest request) {
@@ -88,7 +82,6 @@ public class ProviderConnectionController {
                     HttpStatus.BAD_REQUEST, "PROVIDER_CONNECTION_INVALID", e.getMessage());
         }
     }
-
     @PreAuthorize("isAuthenticated()")
     @PatchMapping("/{connectionId}")
     public ResponseEntity<?> update(
@@ -143,7 +136,6 @@ public class ProviderConnectionController {
                     HttpStatus.BAD_REQUEST, "PROVIDER_CONNECTION_INVALID", e.getMessage());
         }
     }
-
     @PreAuthorize("isAuthenticated()")
     @PostMapping("/{connectionId}/verify")
     public ResponseEntity<?> verify(@PathVariable String connectionId) {
@@ -153,8 +145,6 @@ public class ProviderConnectionController {
                 try {
                     verificationFinalizer.finalizeAfterVerify(verified);
                 } catch (RuntimeException finalizationFailure) {
-                    // Verification already committed READY. A defaults write is a best-effort
-                    // follow-up and must not turn a successful provider probe into an error.
                     logger.warn("Provider verify defaults finalization failed connectionId={} "
                                     + "errorType={}", connectionId,
                             finalizationFailure.getClass().getSimpleName());
@@ -173,14 +163,12 @@ public class ProviderConnectionController {
                     HttpStatus.BAD_REQUEST, "PROVIDER_CONNECTION_INVALID", e.getMessage());
         }
     }
-
     @PreAuthorize("isAuthenticated()")
     @GetMapping("/{connectionId}/api-type-change-impact")
     public ResponseEntity<?> impact(@PathVariable String connectionId, @RequestParam String apiTypeId,
                                     @RequestParam int version) {
         return ResponseEntity.ok(connections.typeImpact(connectionId, apiTypeId, version));
     }
-
     @PreAuthorize("isAuthenticated()")
     @GetMapping("/{connectionId}/delete-impact")
     public ResponseEntity<?> deleteImpact(@PathVariable String connectionId) {
@@ -196,7 +184,6 @@ public class ProviderConnectionController {
                     HttpStatus.BAD_REQUEST, "PROVIDER_CONNECTION_INVALID", e.getMessage());
         }
     }
-
     @PreAuthorize("isAuthenticated()")
     @DeleteMapping("/{connectionId}")
     public ResponseEntity<?> delete(@PathVariable String connectionId) {
@@ -218,7 +205,6 @@ public class ProviderConnectionController {
                     HttpStatus.BAD_REQUEST, "PROVIDER_CONNECTION_INVALID", e.getMessage());
         }
     }
-
     private ResponseEntity<?> validateType(ConnectionRequest request, String providerId) {
         if (request.operation() != null && !request.operation().isMissingNode()) {
             return ProblemDetailsHandler.problemResponse(HttpStatus.BAD_REQUEST,
@@ -249,7 +235,6 @@ public class ProviderConnectionController {
         }
         return null;
     }
-
     public record ConnectionRequest(
             String providerId,
             String label,
@@ -283,15 +268,9 @@ public class ProviderConnectionController {
                     connectionKey, apiTypeId, apiTypeVersion, operation, null, null, null, null,
                     null, null, null, null, null, null, null, null, null);
         }
-
         String typeId() {
             return apiTypeId == null ? null : apiTypeId.asText();
         }
-
-        /**
-         * {@code absent} keeps the rows, {@code null} and {@code []} clear them, any
-         * array replaces them wholesale. A malformed entry is a 400, never a silent skip.
-         */
         private List<ProviderConnectionService.ModelLimitInput> parsedModelLimits() {
             if (modelLimits == null) {
                 return null;
@@ -314,12 +293,10 @@ public class ProviderConnectionController {
             }
             return limits;
         }
-
         private static String textOrNull(JsonNode entry, String field) {
             JsonNode value = entry.get(field);
             return value == null || value.isNull() ? null : value.asText();
         }
-
         private static Integer intOrNull(JsonNode entry, String field) {
             JsonNode value = entry.get(field);
             if (value == null || value.isNull()) {
@@ -330,7 +307,6 @@ public class ProviderConnectionController {
             }
             return value.asInt();
         }
-
         private static Long longOrNull(JsonNode entry, String field) {
             JsonNode value = entry.get(field);
             if (value == null || value.isNull()) {
@@ -341,7 +317,6 @@ public class ProviderConnectionController {
             }
             return value.asLong();
         }
-
         Integer typeVersion() {
             return apiTypeVersion == null ? null : apiTypeVersion.asInt();
         }
@@ -365,12 +340,6 @@ public class ProviderConnectionController {
                     capabilityOverride == null ? null : capabilityOverride.toInput(),
                     proxySelectionValue());
         }
-
-        /**
-         * Absent keeps the stored choice; JSON null clears back to inherit; a string is the
-         * persisted {@code direct|proxy:<key>} form. The empty string is the service-level clear
-         * sentinel, so "absent" and "explicit null" stay distinguishable across PATCH.
-         */
         private String proxySelectionValue() {
             if (proxySelection == null || proxySelection.isMissingNode()) {
                 return null;
@@ -384,7 +353,6 @@ public class ProviderConnectionController {
             return proxySelection.asText();
         }
     }
-
     public record CapabilityOverrideRequest(
             Boolean streaming, Boolean tools, Boolean vision, String evidence) {
         ProviderConnectionService.CapabilityOverrideInput toInput() {

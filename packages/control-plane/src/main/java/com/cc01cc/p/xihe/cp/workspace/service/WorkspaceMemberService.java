@@ -24,7 +24,6 @@ import org.springframework.data.jpa.domain.Specification;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -33,45 +32,17 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
-/**
- * Workspace membership management (spec/api-members-contract.md).
- *
- * <p>The full permission matrix is self-held here (spec §3): a caller's
- * membership in the <em>path</em> workspace plus the instance-scope member-management atom decide
- * every branch, in the fixed order authorization → workspace existence → operation.
- * The tenant interceptor/guard are deliberately untouched; with an
- * {@code X-Workspace-Id} header a VIEWER's writes are pre-empted with 403
- * WORKSPACE_READ_ONLY before reaching this service, and a non-member's request
- * is rejected with 403 WORKSPACE_FORBIDDEN at the tenant gate.</p>
- *
- * <p>The <b>membership fact</b> is not read or written here — it comes from
- * {@link WorkspaceMembershipService}, the single seam over
- * {@code grant_preset_bindings(scope=workspace)}. This class keeps only the policy matrix,
- * the API shape and the audit rows, so the member surface, the tenant interceptor and the grant
- * evaluation can no longer disagree about who a member is.</p>
- *
- * <p>All writes serialize on the workspace row lock ({@code findByIdForUpdate}) before any
- * membership read or mutation, so last-owner checks, duplicate-add checks and mutations share one
- * serialization point (spec §4). Last-owner protection is server-authoritative with no role
- * exception, including instance-ADMIN emergency removal.</p>
- */
 @Service
 public class WorkspaceMemberService {
-
     private static final Logger logger = LoggerFactory.getLogger(WorkspaceMemberService.class);
-    /** The add-member live search returns at most this many not-yet-member accounts. */
     private static final int MEMBER_CANDIDATE_LIMIT = 20;
-
     private final WorkspaceRepository workspaceRepository;
     private final UserRepository userRepository;
     private final WorkspaceMembershipService memberships;
     private final AuditLogger auditLogger;
     private final MaintenanceWriteFreeze writeFreeze;
-    /** The instance-administrator bypass is an action atom, not a role name. */
     private final RequesterAuthority requesterAuthority;
-    /** The one capability projection (the same bean {@code /me/permissions} uses). */
     private final CapabilityProjectionService capabilityProjection;
-
     public WorkspaceMemberService(WorkspaceRepository workspaceRepository,
             UserRepository userRepository,
             WorkspaceMembershipService memberships,
@@ -87,8 +58,6 @@ public class WorkspaceMemberService {
         this.requesterAuthority = requesterAuthority;
         this.capabilityProjection = capabilityProjection;
     }
-
-    /** spec §3: GET list — OWNER/EDITOR see the list; VIEWER and outsiders do not. */
     @Transactional(readOnly = true)
     public List<MemberView> listMembers(String workspaceId, String callerUserId) {
         requireRosterRead(workspaceId, callerUserId);
@@ -96,20 +65,6 @@ public class WorkspaceMemberService {
                 .map(WorkspaceMemberService::toView)
                 .toList();
     }
-
-    /**
-     * Not-yet-member accounts for the add-member live search.
-     *
-     * <p>Same gate as {@link #addMember}: a caller must pass {@link #authorize} and be the
-     * workspace OWNER. Instance administrators without the workspace role are deliberately
-     * refused, because they cannot add members either; showing them
-     * candidates would advertise an operation they cannot perform.</p>
-     *
-     * <p>{@code q} is a case-insensitive substring over username/email/name, the same match
-     * shape as the admin user list. Blank means "all candidates", still capped at
-     * {@value #MEMBER_CANDIDATE_LIMIT}. Only ACTIVE, non-soft-deleted accounts qualify, and a
-     * current workspace member is never a candidate (adding them would answer 409).</p>
-     */
     @Transactional(readOnly = true)
     public List<MemberCandidateView> listMemberCandidates(String workspaceId, String q,
             String callerUserId) {
@@ -129,7 +84,6 @@ public class WorkspaceMemberService {
                         user.getEmail(), user.getName()))
                 .toList();
     }
-
     private static Specification<User> candidateSpec(Set<UUID> memberIds, String needle) {
         return (root, query, cb) -> {
             List<Predicate> predicates = new ArrayList<>();
@@ -148,22 +102,6 @@ public class WorkspaceMemberService {
             return cb.and(predicates.toArray(new Predicate[0]));
         };
     }
-
-    /**
-     * The member-roster read gate as a <b>reusable decision</b>.
-     *
-     * <p>The roster's policy matrix (spec §3) is: a member sees the roster, except a VIEWER; anyone
-     * who is not a member at all is refused earlier by {@link #authorize} (403, with the
-     * instance-scope {@code MANAGE_WORKSPACE_MEMBERS} bypass). {@code GET /workspaces/{id}/members}
-     * is its first consumer; the workspace Agent delegation view (delegated child sessions) is the
-     * second — it exposes roster-adjacent facts about <b>other members'</b> sessions, so it must not
-     * be readable by a role the roster itself excludes.</p>
-     *
-     * <p>Extracted instead of re-stated: two copies of "who may read roster-level facts" is exactly
-     * the semantic fork this seam removes. It is a role check here because the matrix is the
-     * members contract's; it is not an instance-administrator role special-case (that bypass is the
-     * {@code MANAGE_WORKSPACE_MEMBERS} action atom inside {@link #authorize}).</p>
-     */
     @Transactional(readOnly = true)
     public void requireRosterRead(String workspaceId, String callerUserId) {
         Caller caller = authorize(workspaceId, callerUserId);
@@ -171,14 +109,10 @@ public class WorkspaceMemberService {
             throw forbidden();
         }
     }
-
-    /** The owner-only gate used by the member permission-default write face. */
     @Transactional(readOnly = true)
     public void requireMemberAdmin(String workspaceId, String callerUserId) {
         requireOwner(authorize(workspaceId, callerUserId));
     }
-
-    /** spec §3: POST — OWNER only (instance ADMIN cannot add). */
     @Transactional
     public MemberView addMember(String workspaceId, String username, String role,
             String callerUserId) {
@@ -187,7 +121,6 @@ public class WorkspaceMemberService {
         requireOwner(caller);
         WorkspaceRole targetRole = requireAssignableRole(role);
         String targetUsername = requireUsername(username);
-
         lockWorkspace(workspaceId);
         UUID workspaceUuid = UUID.fromString(workspaceId);
         User target = userRepository.findByUsername(targetUsername)
@@ -205,8 +138,6 @@ public class WorkspaceMemberService {
         return toView(new WorkspaceMembershipService.Member(target.getId(), target.getUsername(),
                 target.getEmail(), target.getName(), targetRole, java.time.Instant.now()));
     }
-
-    /** spec §3: PATCH role — OWNER only; unique OWNER downgrade is rejected. */
     @Transactional
     public MemberView updateMemberRole(String workspaceId, String targetUserId, String role,
             String callerUserId) {
@@ -215,7 +146,6 @@ public class WorkspaceMemberService {
         requireOwner(caller);
         WorkspaceRole newRole = requireAssignableRole(role);
         UUID targetId = requireTargetUserId(targetUserId);
-
         lockWorkspace(workspaceId);
         UUID workspaceUuid = UUID.fromString(workspaceId);
         WorkspaceRole currentRole = requireMemberRole(workspaceUuid, targetId);
@@ -232,8 +162,6 @@ public class WorkspaceMemberService {
         return toView(new WorkspaceMembershipService.Member(targetId, identity.getUsername(),
                 identity.getEmail(), identity.getName(), newRole, java.time.Instant.now()));
     }
-
-    /** spec §3: DELETE — workspace OWNER, or instance-ADMIN emergency removal (ruling #3). */
     @Transactional
     public void removeMember(String workspaceId, String targetUserId, String callerUserId) {
         writeFreeze.requireWritable("workspace member removal");
@@ -243,7 +171,6 @@ public class WorkspaceMemberService {
             throw forbidden();
         }
         UUID targetId = requireTargetUserId(targetUserId);
-
         lockWorkspace(workspaceId);
         UUID workspaceUuid = UUID.fromString(workspaceId);
         WorkspaceRole currentRole = requireMemberRole(workspaceUuid, targetId);
@@ -256,23 +183,6 @@ public class WorkspaceMemberService {
         logger.info("Member removed: workspace={} user={} role={} emergency={}", workspaceId,
                 targetId, currentRole.canonicalName(), !owner);
     }
-
-    /**
-     * The effective capability atoms of ONE member of this workspace.
-     *
-     * <p>The shape and the evaluation are the SAME as {@code GET /api/v1/me/permissions}: this
-     * method only decides <b>who may look</b>, and {@link CapabilityProjectionService#permissionsFor}
-     * does all the resolving — no second rule, and nothing inside it changes. Parity is therefore
-     * structural, and it is machine-checked: for the self view the atom set and the {@code sources}
-     * keys have an empty symmetric difference against that workspace's entry in
-     * {@code /me/permissions}.</p>
-     *
-     * <p>Authorization: the caller always sees their own atoms; another subject needs the instance
-     * {@code MANAGE_WORKSPACE_MEMBERS} atom or this workspace's member-management atom (an OWNER
-     * passes through its workspace role). Every refusal — missing atom, not a member, unknown user
-     * id — answers the SAME {@code 404 MEMBER_NOT_FOUND} body on purpose: this endpoint
-     * must never become an existence oracle.</p>
-     */
     @Transactional(readOnly = true)
     public CapabilityProjectionService.SelfPermissions effectivePermissions(
             String workspaceId, String targetUserId, String callerUserId) {
@@ -292,7 +202,6 @@ public class WorkspaceMemberService {
             try {
                 authorize(workspaceId, callerUserId);
             } catch (CpApiException refused) {
-                // Same body as "not a member": the caller may not learn whether the id exists.
                 throw memberNotFound();
             }
             if (memberships.roleOf(workspaceUuid, target).isEmpty()) {
@@ -301,20 +210,13 @@ public class WorkspaceMemberService {
         }
         return capabilityProjection.permissionsFor(target);
     }
-
     private static CpApiException memberNotFound() {
         return new CpApiException(HttpStatus.NOT_FOUND, "MEMBER_NOT_FOUND",
                 "Member not found");
     }
-
     private Caller authorize(String workspaceId, String callerUserId) {
         requireWorkspaceId(workspaceId);
         UUID workspaceUuid = UUID.fromString(workspaceId);
-        // The instance-administrator bypass is the instance-scope
-        // MANAGE_WORKSPACE_MEMBERS atom (ADMIN/SUPER_ADMIN hold it through the seeded roles). WS_OWNER
-        // deliberately does NOT hold this atom: it keeps managing members through its workspace
-        // role (the owner branch below), so this atom only restores the instance-admin reach — it
-        // grants no new workspace-scope power.
         boolean instanceAdmin = callerUserId != null
                 && requesterAuthority.holdsActionAtom(UUID.fromString(callerUserId),
                         ToolFaceRegistry.ACTION_MANAGE_WORKSPACE_MEMBERS, workspaceUuid);
@@ -322,15 +224,11 @@ public class WorkspaceMemberService {
                 : memberships.roleOf(workspaceUuid, UUID.fromString(callerUserId));
         if (membership.isEmpty()) {
             if (!instanceAdmin) {
-                // The member-face denial joins the canonical
-                // action_atom_denied stream — atom layer only, source=none expected here.
                 requesterAuthority.logActionAtomDenied(
                         ToolFaceRegistry.ACTION_MANAGE_WORKSPACE_MEMBERS,
                         callerUserId == null ? null : UUID.fromString(callerUserId), workspaceUuid);
                 throw forbidden();
             }
-            // An instance ADMIN bypasses the membership gate, but an
-            // unknown or deleted workspace stays 404 (spec §3.2).
             workspaceRepository.findByIdAndDeletedAtIsNull(workspaceUuid)
                     .orElseThrow(() -> new CpApiException(HttpStatus.NOT_FOUND,
                             "WORKSPACE_NOT_FOUND", "Workspace not found"));
@@ -338,36 +236,29 @@ public class WorkspaceMemberService {
         }
         return new Caller(membership.get().canonicalName(), instanceAdmin);
     }
-
     private void requireOwner(Caller caller) {
         if (!"OWNER".equals(caller.workspaceRole())) {
             throw forbidden();
         }
     }
-
-    /** The target's current workspace role, or 404 MEMBER_NOT_FOUND (the 0565 contract code). */
     private WorkspaceRole requireMemberRole(UUID workspaceId, UUID targetId) {
         return memberships.roleOf(workspaceId, targetId)
                 .orElseThrow(() -> new CpApiException(HttpStatus.NOT_FOUND, "MEMBER_NOT_FOUND",
                         "Target user is not a member of this workspace"));
     }
-
     private User requireIdentity(UUID userId) {
         return userRepository.findById(userId)
                 .orElseThrow(() -> new CpApiException(HttpStatus.NOT_FOUND, "MEMBER_NOT_FOUND",
                         "Target user is not a member of this workspace"));
     }
-
     private void lockWorkspace(String workspaceId) {
         workspaceRepository.findByIdForUpdate(UUID.fromString(workspaceId))
                 .orElseThrow(() -> new CpApiException(HttpStatus.NOT_FOUND, "WORKSPACE_NOT_FOUND",
                         "Workspace not found"));
     }
-
     private static boolean isOwner(WorkspaceRole role) {
         return "OWNER".equals(role.canonicalName());
     }
-
     private WorkspaceRole requireAssignableRole(String role) {
         if (role != null) {
             try {
@@ -381,18 +272,13 @@ public class WorkspaceMemberService {
         }
         throw invalidRequest();
     }
-
     private String requireUsername(String username) {
         if (username == null || username.isBlank()) {
             throw invalidRequest();
         }
-        // username 只允许 字母/汉字/数字 且不得数字开头、不得含空格与符号。对原始输入判定
-        // （不 trim）：含空格即非法，静默 trim 会把前导空格当成合法。长度上限取 username 面的
-        // 32（列宽 VARCHAR(32)），不是 agent 名的 64。
         NameFormat.require(username, "username", NameFormat.USERNAME_MAX_LENGTH);
         return username.trim();
     }
-
     private UUID requireTargetUserId(String targetUserId) {
         try {
             return UUID.fromString(targetUserId);
@@ -401,7 +287,6 @@ public class WorkspaceMemberService {
             throw invalidRequest();
         }
     }
-
     private void requireWorkspaceId(String workspaceId) {
         try {
             UUID.fromString(workspaceId);
@@ -411,7 +296,6 @@ public class WorkspaceMemberService {
                     "Workspace not found");
         }
     }
-
     private static UUID actor(String callerUserId) {
         try {
             return callerUserId == null ? null : UUID.fromString(callerUserId);
@@ -419,27 +303,22 @@ public class WorkspaceMemberService {
             return null;
         }
     }
-
     private static MemberView toView(WorkspaceMembershipService.Member member) {
         return new MemberView(member.userId(), member.username(), member.email(),
                 member.name(), member.role().canonicalName(), member.joinedAt());
     }
-
     private static CpApiException forbidden() {
         return new CpApiException(HttpStatus.FORBIDDEN, "WORKSPACE_FORBIDDEN",
                 "Workspace access denied");
     }
-
     private static CpApiException lastOwner() {
         return new CpApiException(HttpStatus.CONFLICT, "LAST_OWNER",
                 "Cannot remove or downgrade the last owner of this workspace");
     }
-
     private static CpApiException invalidRequest() {
         return new CpApiException(HttpStatus.BAD_REQUEST, "INVALID_REQUEST",
                 "Invalid member request");
     }
-
     private record Caller(String workspaceRole, boolean instanceAdmin) {
     }
 }

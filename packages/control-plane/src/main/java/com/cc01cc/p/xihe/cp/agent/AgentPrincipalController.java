@@ -17,7 +17,6 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
-
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.UUID;
@@ -25,12 +24,6 @@ import java.util.Map;
 
 @RestController
 public class AgentPrincipalController {
-
-    // Jackson-2 nodes leave through JacksonNodeExit only — the rule and its rationale live there
-    // (single source), and two mechanical gates enforce it. The wire body/response projections
-    // live in AgentPrincipalWireBody / AgentPrincipalWireView, so every operation emits one
-    // shared shape.
-
     private static UUID parseUuid(String value) {
         try {
             return UUID.fromString(value);
@@ -39,11 +32,9 @@ public class AgentPrincipalController {
                     "A valid UUID is required", e);
         }
     }
-
     private final AgentPrincipalService agentPrincipalService;
     private final AgentOwnerResolver agentOwnerResolver;
     private final ObjectMapper objectMapper;
-
     public AgentPrincipalController(AgentPrincipalService agentPrincipalService,
                                      AgentOwnerResolver agentOwnerResolver,
                                      ObjectMapper objectMapper) {
@@ -51,8 +42,6 @@ public class AgentPrincipalController {
         this.agentOwnerResolver = agentOwnerResolver;
         this.objectMapper = objectMapper;
     }
-
-    /** Lists principals visible to the caller, optionally within one workspace. */
     @GetMapping("/api/v1/agent-principals")
     @PreAuthorize("isAuthenticated()")
     public ResponseEntity<?> list(@RequestParam(required = false) String workspaceId) {
@@ -72,18 +61,6 @@ public class AgentPrincipalController {
             return ProblemDetailsHandler.problemResponse(e.getStatus(), e.getCode(), e.getMessage());
         }
     }
-
-    /**
-     * `GET /api/v1/agent-principals/{principalId}` — one organization-member row.
-     *
-     * <p>The body is the <b>same flat projection the list emits per row</b>
-     * ({@link AgentPrincipalWireView#principalView}): there is no second wire shape for a single row,
-     * so a consumer that already renders a list row cannot drift from this route. No envelope — like
-     * {@code POST /api/v1/agent-principals} and the PATCH below, a single row answers bare.</p>
-     *
-     * <p>Visibility and the 404 rule live in the service (single gate); this method only supplies the
-     * actor and translates {@link CpApiException} into the problem shape.</p>
-     */
     @GetMapping("/api/v1/agent-principals/{principalId}")
     @PreAuthorize("isAuthenticated()")
     public ResponseEntity<?> get(@PathVariable String principalId) {
@@ -99,8 +76,6 @@ public class AgentPrincipalController {
             return ProblemDetailsHandler.problemResponse(e.getStatus(), e.getCode(), e.getMessage());
         }
     }
-
-    /** `POST /api/v1/agent-principals/{id}/disable` → `204` (idempotent). */
     @PostMapping("/api/v1/agent-principals/{principalId}/disable")
     @PreAuthorize("isAuthenticated()")
     public ResponseEntity<?> disable(@PathVariable String principalId) {
@@ -116,12 +91,6 @@ public class AgentPrincipalController {
             return ProblemDetailsHandler.problemResponse(e.getStatus(), e.getCode(), e.getMessage());
         }
     }
-
-    /**
-     * The symmetric lifecycle door. Enable clears {@code disabled_at} and the
-     * participant projection only; runs and run tokens that were stopped by disable stay dead and
-     * must be minted again by a new run.
-     */
     @PostMapping("/api/v1/agent-principals/{principalId}/enable")
     @PreAuthorize("isAuthenticated()")
     public ResponseEntity<?> enable(@PathVariable String principalId) {
@@ -137,15 +106,6 @@ public class AgentPrincipalController {
             return ProblemDetailsHandler.problemResponse(e.getStatus(), e.getCode(), e.getMessage());
         }
     }
-
-    /**
-     * {@code POST /api/v1/agent-principals/{principalId}/owner} → 204.
-     *
-     * <p>Only an instance {@code SUPER_ADMIN} may transfer the Agent Owner. The service owns
-     * the authority check, the ACTIVE-human target check and the durable audit; this method
-     * supplies the actor, validates the exact wire shape, and translates domain failures into
-     * the shared problem shape.</p>
-     */
     @PostMapping("/api/v1/agent-principals/{principalId}/owner")
     @PreAuthorize("isAuthenticated()")
     public ResponseEntity<?> transferOwner(@PathVariable String principalId,
@@ -163,18 +123,6 @@ public class AgentPrincipalController {
             return ProblemDetailsHandler.problemResponse(e.getStatus(), e.getCode(), e.getMessage());
         }
     }
-
-    /**
-     * The subscription update surface. Ruling: no separate
-     * {@code /hooks} or {@code /model-config} sub-resource — the principal's own update face accepts
-     * the documents, so the existing tier authority (and the {@code GUARD_HOOKS_IMMUTABLE} refusal) is
-     * reused verbatim.
-     *
-     * <p>The body is {@code {"hooks"?: <object|null>, "contextPolicy"?: <object|null>}}
-     * ({@code additionalProperties:false}): at least one key is required, any other key is a 400
-     * {@code INVALID_REQUEST}, and an explicit {@code null} clears that document. Validation lives in
-     * the service (single write-side gate). The response echoes the persisted documents.</p>
-     */
     @PatchMapping("/api/v1/agent-principals/{principalId}")
     @PreAuthorize("isAuthenticated()")
     public ResponseEntity<?> updateDocuments(@PathVariable String principalId,
@@ -189,20 +137,16 @@ public class AgentPrincipalController {
             UUID principalUuid = parseUuid(principalId);
             AgentPrincipalService.PrincipalSettings stored = agentPrincipalService
                     .applyPrincipalSettings(actorUserId, principalUuid, patch);
-            // Echo the persisted documents (null = cleared), never the caller's raw input.
             return ResponseEntity.ok(AgentPrincipalWireView.documentsView(principalUuid, stored,
                     objectMapper));
         } catch (CpApiException e) {
             return ProblemDetailsHandler.problemResponse(e.getStatus(), e.getCode(), e.getMessage());
         }
     }
-
     @PostMapping("/api/v1/agent-principals")
     @PreAuthorize("isAuthenticated()")
     public ResponseEntity<?> create(@RequestBody(required = false) Map<String, Object> body) {
         try {
-            // Shape validation lives in the service (single write-side gate);
-            // here we only tree-ify the wire value.
             AgentPrincipalWireBody.CreateBody parsed = AgentPrincipalWireBody.parseCreate(body, objectMapper);
             String actorUserId = TenantContext.getUserId();
             if (actorUserId == null || actorUserId.isBlank()) {

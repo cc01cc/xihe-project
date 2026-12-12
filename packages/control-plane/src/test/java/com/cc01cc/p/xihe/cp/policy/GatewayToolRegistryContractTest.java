@@ -6,36 +6,11 @@ import java.util.Set;
 import java.util.TreeSet;
 import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 
-/**
- * Cross-layer tool registry contract.
- *
- * <p>The Gateway MCP tool surface (packages/runtime/src/main.rs #[tool_router]
- * fn names) is the canonical public LLM tool set. Every Gateway-public tool
- * must be classified by CP PolicyEngine as ALLOW or REQUIRE_APPROVAL;
- * unregistered tools fall through to the explicit-classification ASK path and
- * are not part of this Gateway contract.
- *
- * <p>The Gateway set below is intentionally hardcoded (extracted from
- * #[tool] function names) rather than parsed at test time: a drift in the
- * Gateway must be an explicit edit here, visible in review — mirroring the
- * "single source of truth + contract alignment" principle.
- * CP-only entries not yet on Gateway (snapshot/revert/
- * write_file_binary) are allowed as a superset; the reverse direction
- * (Gateway → Policy gap) is what this test fails on.
- */
 class GatewayToolRegistryContractTest {
-
-    /**
-     * Canonical Gateway MCP tool set — extracted from
-     * packages/runtime/src/main.rs #[tool_router] impl XiheRuntime
-     * (rmcp exposes snake_case fn names as MCP tool names).
-     * Frozen by the cross-layer contract; update in lockstep with #[tool] additions.
-     */
     private static final Set<String> GATEWAY_PUBLIC_TOOLS = Set.of(
         "read_file",
         "read_file_range",
@@ -61,24 +36,20 @@ class GatewayToolRegistryContractTest {
         "cancel_background_process",
         "apply_patch"
     );
-
     private PolicyEngine createEngine() {
         return new PolicyEngine(mock(AuditLogger.class), new BuiltinPolicyContextProvider());
     }
-
     private static Set<String> classifiedUnion() {
         Set<String> union = new TreeSet<>(PolicyEngine.autoAllowTools());
         union.addAll(PolicyEngine.requireApprovalTools());
         return union;
     }
-
     @Test
     void gatewayTools_areNotEmpty() {
         assertEquals(23, GATEWAY_PUBLIC_TOOLS.size(),
             "Gateway tool count changed — re-extract from main.rs #[tool_router] "
                 + "and update this frozen set intentionally");
     }
-
     @Test
     void everyGatewayTool_hasPolicyClassification() {
         Set<String> union = classifiedUnion();
@@ -89,7 +60,6 @@ class GatewayToolRegistryContractTest {
              "Gateway-public tools missing from PolicyEngine "
                  + "AUTO_ALLOW ∪ REQUIRE_APPROVAL: " + missing);
     }
-
     @Test
     void policySets_areDisjoint() {
         Set<String> intersection = new TreeSet<>(PolicyEngine.autoAllowTools());
@@ -97,7 +67,6 @@ class GatewayToolRegistryContractTest {
         assertTrue(intersection.isEmpty(),
             "Tool must not be in both AUTO_ALLOW and REQUIRE_APPROVAL: " + intersection);
     }
-
     @Test
     void evaluate_neverDeniesGatewayPublicTool() {
         PolicyEngine engine = createEngine();
@@ -108,7 +77,6 @@ class GatewayToolRegistryContractTest {
         assertTrue(denied.isEmpty(),
             "PolicyEngine.evaluate must not DENY Gateway-public tools: " + denied);
     }
-
     @Test
     void evaluate_matchesSetMembershipForEveryGatewayTool() {
         PolicyEngine engine = createEngine();
@@ -129,12 +97,6 @@ class GatewayToolRegistryContractTest {
             }
         }
     }
-
-    /**
-     * web_fetch performs CP-governed outbound I/O. It must pass the
-     * network action grant and the approval policy, never the local read
-     * auto-allow set.
-     */
     @Test
     void webFetch_isApprovalGated() {
         assertTrue(PolicyEngine.requireApprovalTools().contains("web_fetch"));
@@ -144,7 +106,6 @@ class GatewayToolRegistryContractTest {
         assertEquals(ToolFaceRegistry.ACTION_NETWORK,
             new ToolFaceRegistry().faceOf("web_fetch").actionClass());
     }
-
     @Test
     void gatewayMutationTools_requireApproval() {
         Set<String> mutationOnGateway = Set.of(
@@ -162,13 +123,6 @@ class GatewayToolRegistryContractTest {
                 tool + " must require approval");
         }
     }
-
-    /**
-     * Every classified tool must be
-     * Gateway-public — no floating policy entries, no undeclared superset drift.
-     * The internal-only snapshot operations do not exist, so their classification entries do not either.
-     * snapshot implementation; their classification entries are gone too.
-     */
     @Test
     void policyClassification_isFullyAccountedFor() {
         Set<String> union = classifiedUnion();
@@ -177,12 +131,6 @@ class GatewayToolRegistryContractTest {
         assertTrue(unaccounted.isEmpty(),
             "Policy entries must be Gateway-public: " + unaccounted);
     }
-
-    /**
-     * Every Gateway-public tool must resolve to a classified action class
-     * and a declared shape — the approval-grant path refuses unclassified tools, so a gap here
-     * would make "保存为规则" fail on a Gateway tool.
-     */
     @Test
     void everyGatewayTool_hasAClassifiedFace() {
         ToolFaceRegistry registry = new ToolFaceRegistry();
@@ -192,7 +140,6 @@ class GatewayToolRegistryContractTest {
                 tool + " must resolve to a built-in action class but got " + face.actionClass());
         }
     }
-
     @Test
     void shapesMatchTheToolSemantics() {
         ToolFaceRegistry registry = new ToolFaceRegistry();

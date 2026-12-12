@@ -4,35 +4,24 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
-
 import java.util.Map;
 
 @RestController
 @RequestMapping("/api/v1/api-input-types")
 public class ApiInputTypeController {
-
     @org.springframework.beans.factory.annotation.Autowired
     private ApiRequestValidator validator;
-
     private final ApiInputTypeService apiTypes;
     private final TemplateProbeService probes;
-
     public ApiInputTypeController(ApiInputTypeService apiTypes, TemplateProbeService probes) {
         this.apiTypes = apiTypes;
         this.probes = probes;
     }
-
     @PreAuthorize("isAuthenticated()")
     @GetMapping
     public Map<String, Object> list() {
         return Map.of("types", apiTypes.list());
     }
-
-    /**
-     * The same pre-dispatch validation route also carries a dry run ({@code dryRun=true}), so no new
-     * route is added. Without {@code dryRun} the response is byte-identical to the validation-only
-     * contract.
-     */
     @PreAuthorize("isAuthenticated()")
     @org.springframework.web.bind.annotation.PostMapping("/{apiTypeId}/versions/{version}/validate")
     public Object validate(@org.springframework.web.bind.annotation.PathVariable String apiTypeId,
@@ -56,7 +45,6 @@ public class ApiInputTypeController {
         }
         return validator.validate(apiTypeId, version, request.get("bodySource"));
     }
-
     private static boolean isDryRun(String value) {
         return value != null && ("true".equalsIgnoreCase(value) || "1".equals(value));
     }

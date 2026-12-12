@@ -1,7 +1,6 @@
 package com.cc01cc.p.xihe.cp.policy;
 
 import static org.assertj.core.api.Assertions.assertThat;
-
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -11,18 +10,8 @@ import java.util.regex.Pattern;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-/**
- * The atom vocabulary size is stated as prose in three places, and the numbers are checked against
- * the catalog: a reader who opens the catalog and reads a prose count must see the same number.
- *
- * <p>This gate closes that class: the expected numbers are <b>computed from the atom collections</b>
- * (never hardcoded), and each prose site is asserted against the computed values, so a
- * mutation in any single site fails at that site's assertion.</p>
- */
 class PolicyVocabularyCountProseTest {
-
     private static final int EXPECTED_CAPABILITY_ATOMS = 3;
-
     private static final Pattern CATALOG_HEADER =
             Pattern.compile("Action atoms \\((\\d+)\\)");
     private static final Pattern ROLE_CONTROLLER =
@@ -31,32 +20,25 @@ class PolicyVocabularyCountProseTest {
             Pattern.compile("The action atoms, in canonical order \\((\\d+)\\)\\.?");
     private static final Pattern OPENAPI =
             Pattern.compile("(\\d+) atoms = (\\d+) action atoms \\+ (\\d+) capability");
-
     private static Path moduleRoot() {
-        // Surefire runs with the module base directory as the working directory.
         return Path.of("");
     }
-
     private static int actionAtoms() {
         return PermissionAtomCatalog.actionAtoms().size();
     }
-
     private static int capabilityAtoms() {
         return PermissionAtomCatalog.capabilityAtoms().size();
     }
-
     private static String read(String relative) throws IOException {
         Path path = moduleRoot().resolve(relative);
         assertThat(Files.exists(path)).as("gate fixture missing: %s", relative).isTrue();
         return Files.readString(path, StandardCharsets.UTF_8);
     }
-
     @Test
     @DisplayName("capability atom count is the documented 3 (anchor for the derived totals)")
     void capabilityAtomCountIsAnchored() {
         assertThat(capabilityAtoms()).isEqualTo(EXPECTED_CAPABILITY_ATOMS);
     }
-
     @Test
     @DisplayName("PermissionAtomCatalog header states the computed action-atom count")
     void catalogHeaderMatchesComputedCount() throws IOException {
@@ -67,7 +49,6 @@ class PolicyVocabularyCountProseTest {
                 .as("PermissionAtomCatalog header action-atom count")
                 .isEqualTo(String.valueOf(actionAtoms()));
     }
-
     @Test
     @DisplayName("actionAtoms() javadoc states the computed action-atom count")
     void actionAccessorJavadocMatchesComputedCount() throws IOException {
@@ -78,7 +59,6 @@ class PolicyVocabularyCountProseTest {
                 .as("actionAtoms() javadoc action-atom count")
                 .isEqualTo(String.valueOf(actionAtoms()));
     }
-
     @Test
     @DisplayName("GrantPresetController route javadoc states the computed totals")
     void roleControllerJavadocMatchesComputedCount() throws IOException {
@@ -95,7 +75,6 @@ class PolicyVocabularyCountProseTest {
                 .as("GrantPresetController capability-atom count")
                 .isEqualTo(String.valueOf(capabilityAtoms()));
     }
-
     @Test
     @DisplayName("openapi role-catalog description states the computed totals")
     void openapiCatalogDescriptionMatchesComputedCount() throws IOException {

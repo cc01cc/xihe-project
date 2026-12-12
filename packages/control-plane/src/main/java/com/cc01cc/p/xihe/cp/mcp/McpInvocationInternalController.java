@@ -11,32 +11,18 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
-
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
 
-/**
- * Internal late-termination entry point targeting the MCP
- * execution domain.
- *
- * <p>Contract:
- * the invocation is addressed by its execution-domain UUID; a Runtime
- * confirmation appends {@code unknown → late_confirmed} to the history and
- * never rewrites an already settled invocation.</p>
- */
 @RestController
 @RequestMapping("/internal/v1/mcp/invocations")
 public class McpInvocationInternalController {
-
     private static final Logger logger = LoggerFactory.getLogger(McpInvocationInternalController.class);
-
     private final McpInvocationService mcpInvocationService;
-
     public McpInvocationInternalController(McpInvocationService mcpInvocationService) {
         this.mcpInvocationService = mcpInvocationService;
     }
-
     @PostMapping("/{invocationId}/late-termination")
     public ResponseEntity<?> lateTermination(@PathVariable String invocationId,
                                              @RequestBody(required = false) LateTerminationRequest request) {
@@ -73,6 +59,5 @@ public class McpInvocationInternalController {
             throw e;
         }
     }
-
     public record LateTerminationRequest(boolean confirmed, String attemptId) {}
 }

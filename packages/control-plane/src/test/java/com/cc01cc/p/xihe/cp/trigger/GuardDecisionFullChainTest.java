@@ -13,14 +13,12 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import tools.jackson.databind.node.ObjectNode;
-
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -28,20 +26,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.when;
 
-/**
- * * One real Spring container, one real PostgreSQL database, one end-to-end decision.
- *
- * <p>The chain is the product one: a durable approval event is written by the real publisher,
- * the real fan-out writes a {@code decision} delivery, the decision worker claims it (the
- * automation round must not), the real {@link GuardDecisionExecutor} reads the grant/profile
- * rows, the real {@link com.cc01cc.p.xihe.cp.chat.DecisionGuardBridge} calls the real
- * {@link ApprovalService#decide}, and the decision record is appended only after the command applied.</p>
- *
- * <p>Only {@link ApprovalAgentClient} is stubbed: it would call the separate Agent process. A
- * "no grant" run pins that the command is never called and the decision record shows a DEFER.</p>
- */
 class GuardDecisionFullChainTest extends AbstractIntegrationTest {
-
     @Autowired private JdbcTemplate jdbc;
     @Autowired private TriggerDeliveryStore deliveries;
     @Autowired private TriggerFanoutService fanout;
@@ -50,14 +35,12 @@ class GuardDecisionFullChainTest extends AbstractIntegrationTest {
     @Autowired private TriggerEventPublisher publisher;
     @Autowired private ApprovalService approvals;
     @MockitoBean private ApprovalAgentClient approvalAgentClient;
-
     private final AtomicReference<String> relayed = new AtomicReference<>();
     private UUID workspaceId;
     private UUID userId;
     private UUID guardId;
     private UUID sessionId;
     private UUID runId;
-
     @BeforeEach
     void seedWorld() {
         workspaceId = UUID.randomUUID();
@@ -106,7 +89,6 @@ class GuardDecisionFullChainTest extends AbstractIntegrationTest {
                 + "trigger_events CASCADE");
         jdbc.update("DELETE FROM decision_guard_profiles");
     }
-
     @Test
     void aDelegatedDecisionRunsTheRealBeansAndLandsOneDecisionRecordRow() {
         UUID requestId = UUID.randomUUID();
@@ -121,13 +103,11 @@ class GuardDecisionFullChainTest extends AbstractIntegrationTest {
         UUID grantId = subscribe();
         profile(grantId, "0.95");
         publishApproval(requestId);
-
         assertFanoutCoversThisEvent(requestId);
         TriggerDeliveryWorker worker = new TriggerDeliveryWorker(
                 deliveries, actionService, 30_000L, 20, "chain-worker");
         assertEquals(0, worker.runOnce(), "automation must never claim a decision delivery");
         assertEquals(1, worker.runDecisionOnce());
-
         assertEquals("approved", jdbc.queryForObject(
                 "SELECT state FROM approval_requests WHERE request_id = ?", String.class, requestId));
         org.awaitility.Awaitility.await().atMost(java.time.Duration.ofSeconds(5))
@@ -141,7 +121,6 @@ class GuardDecisionFullChainTest extends AbstractIntegrationTest {
         assertTrue(rows.getFirst().basisRefs().stream()
                 .anyMatch(ref -> ref.startsWith("grant:decide_on_behalf:user:")));
     }
-
     @Test
     void withoutAGrantTheCommandIsNeverCalledAndTheDecisionRecordShowsDefer() {
         UUID requestId = UUID.randomUUID();
@@ -153,13 +132,9 @@ class GuardDecisionFullChainTest extends AbstractIntegrationTest {
                           '{"effect":"ask","actionClass":"write"}')
                 """, requestId, runId, sessionId, userId, workspaceId,
                 java.sql.Timestamp.from(Instant.now().plusSeconds(300)));
-        // The no-grant case still needs the durable decision subscription; without it the
-        // fan-out has no rule to deliver to and the assertion below would be testing setup,
-        // not the guard's defer behaviour.
         subscribe();
         profile(null, "0.99");
         publishApproval(requestId);
-
         assertFanoutCoversThisEvent(requestId);
         TriggerDeliveryWorker worker = new TriggerDeliveryWorker(
                 deliveries, actionService, 30_000L, 20, "chain-worker");
@@ -173,7 +148,6 @@ class GuardDecisionFullChainTest extends AbstractIntegrationTest {
         assertEquals("defer", rows.getFirst().outcome());
         assertTrue(rows.getFirst().reason().contains("no_grant"));
     }
-
     private void publishApproval(UUID requestId) {
         ObjectNode payload = TriggerJson.objectNode(null)
                 .put("requestId", requestId.toString())
@@ -194,12 +168,6 @@ class GuardDecisionFullChainTest extends AbstractIntegrationTest {
                 null, TriggerTypes.Visibility.SESSION, Instant.now(), payload, runId.toString(),
                 null, null, 0));
     }
-
-    /**
-     * The shared class database can still hold another test's event and {@code lockUnfanned}
-     * drains in recorded-at order. Drain until this event is marked, then assert exactly one
-     * delivery exists for it.
-     */
     private void assertFanoutCoversThisEvent(UUID requestId) {
         UUID eventId = jdbc.queryForObject(
                 "SELECT id FROM trigger_events WHERE event_key = ?", UUID.class,
@@ -218,7 +186,6 @@ class GuardDecisionFullChainTest extends AbstractIntegrationTest {
                 "SELECT COUNT(*) FROM trigger_deliveries WHERE event_id = ?", Integer.class,
                 eventId));
     }
-
     private UUID subscribe() {
         UUID id = UUID.randomUUID();
         jdbc.update("""
@@ -232,12 +199,10 @@ class GuardDecisionFullChainTest extends AbstractIntegrationTest {
                 """, id, workspaceId, userId, guardId);
         return id;
     }
-
     private void profile(UUID grantRef, String confidence) {
         profiles.upsert(userId, guardId, "personal", "{}", new BigDecimal(confidence),
                 "read,write", grantRef == null ? null : grantRef.toString(), true);
     }
-
     private static String shortUuid(UUID value) {
         return value.toString().substring(0, 8);
     }

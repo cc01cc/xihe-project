@@ -1,7 +1,6 @@
 package com.cc01cc.p.xihe.cp.chat;
 
 import com.cc01cc.p.xihe.cp.integration.WorkspaceFixture;
-
 import com.cc01cc.p.xihe.cp.AbstractIntegrationTest;
 import com.cc01cc.p.xihe.cp.chat.entity.ApprovalHistory;
 import com.cc01cc.p.xihe.cp.chat.entity.ChatApproval;
@@ -22,25 +21,18 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
-
 import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
 
-/**
- * {@code approval_history} plus the single approval-domain transaction that writes it:
- * every decision path goes through that one write.
- */
 class ApprovalHistoryIntegrationTest extends AbstractIntegrationTest {
-
     @Autowired
     private ApprovalService approvalService;
     @Autowired
@@ -59,13 +51,10 @@ class ApprovalHistoryIntegrationTest extends AbstractIntegrationTest {
     private UserRepository userRepository;
     @Autowired
     private JdbcTemplate jdbcTemplate;
-
     @MockitoSpyBean
     private ApprovalHistoryWriter historyWriter;
-
     private String userId;
     private String workspaceId;
-
     @AfterEach
     void cleanUp() {
         if (workspaceId != null) {
@@ -82,9 +71,7 @@ class ApprovalHistoryIntegrationTest extends AbstractIntegrationTest {
         userId = null;
         workspaceId = null;
     }
-
     private record Fixture(String sessionId, String runId) {}
-
     private Fixture fixture() {
         User user = userRepository.save(new User("approval-history-" + UUID.randomUUID() + "@test.com", "hash", "Approval history"));
         userId = user.getId().toString();
@@ -101,7 +88,6 @@ class ApprovalHistoryIntegrationTest extends AbstractIntegrationTest {
                 "provider", "model", "none", "running"));
         return new Fixture(session.getId().toString(), runId);
     }
-
     private Map<String, Object> payload(Fixture fixture) {
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("requestId", UUID.randomUUID().toString());
@@ -114,16 +100,13 @@ class ApprovalHistoryIntegrationTest extends AbstractIntegrationTest {
         payload.put("expiresAt", Instant.now().plusSeconds(300).toString());
         return payload;
     }
-
     @Test
     void recordPendingWritesRequestedHistoryWithTheApprovalRow() {
         Fixture fixture = fixture();
         Map<String, Object> payload = payload(fixture);
         String requestId = (String) payload.get("requestId");
-
         approvalService.recordPending(payload, fixture.sessionId(), fixture.runId(), userId, workspaceId,
                 ChatApproval.ORIGIN_CP_GATE);
-
         assertTrue(approvalRepository.findById(UUID.fromString(requestId)).isPresent(),
                 "the approval row must be durable");
         List<ApprovalHistory> history = historyRepository.findByRequestIdOrderBySequenceAsc(
@@ -134,25 +117,17 @@ class ApprovalHistoryIntegrationTest extends AbstractIntegrationTest {
         assertEquals(1L, history.get(0).getSequence());
         assertEquals("cp", history.get(0).getActorType());
     }
-
-    /**
-     * The single-domain transaction: a history failure after the approval row
-     * insert must roll the row back instead of leaving a partial commit.
-     */
     @Test
     void historyWriteFailureRollsBackTheApprovalRow() {
         Fixture fixture = fixture();
         Map<String, Object> payload = payload(fixture);
         String requestId = (String) payload.get("requestId");
-
         doThrow(new IllegalStateException("forced history failure"))
                 .when(historyWriter)
                 .append(any(), any(), any(), any(), any(), any(), any(), any(), any(), any());
-
         assertThrows(IllegalStateException.class, () ->
                 approvalService.recordPending(payload, fixture.sessionId(), fixture.runId(), userId, workspaceId,
                         ChatApproval.ORIGIN_CP_GATE));
-
         assertTrue(approvalRepository.findById(UUID.fromString(requestId)).isEmpty(),
                 "a failed history write must roll back the approval row (no partial commit)");
         assertTrue(historyRepository.findByRequestIdOrderBySequenceAsc(

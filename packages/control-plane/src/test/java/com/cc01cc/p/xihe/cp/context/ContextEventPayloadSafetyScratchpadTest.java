@@ -10,9 +10,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.node.ObjectNode;
 import org.junit.jupiter.api.Test;
-
 import java.util.List;
-
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -20,10 +18,8 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 class ContextEventPayloadSafetyScratchpadTest {
-
     private static final ObjectMapper MAPPER = new ObjectMapper();
     private static final String PRIVATE_BODY = "PRIVATE-SCRATCHPAD-BODY-ALPHA";
-
     @Test
     void resultKeepsOnlyBodyDigestForExplicitNoteReads() {
         ObjectNode result = MAPPER.createObjectNode();
@@ -34,15 +30,12 @@ class ContextEventPayloadSafetyScratchpadTest {
         ObjectNode payload = MAPPER.createObjectNode();
         payload.put("toolName", "scratchpad_read");
         payload.set("result", result);
-
         JsonNode safe = ContextEventPayloadSafety.sanitize("tool.result", payload, MAPPER);
-
         assertFalse(safe.toString().contains(PRIVATE_BODY));
         assertFalse(safe.toString().contains("private title"));
         assertEquals(ContextEventPayloadSafety.SCRATCHPAD_RESULT_PLACEHOLDER,
                 safe.path("result").asText());
     }
-
     @Test
     void readResultsNeverPersistNotebookBodies() {
         ObjectNode note = MAPPER.createObjectNode();
@@ -54,15 +47,12 @@ class ContextEventPayloadSafetyScratchpadTest {
         ObjectNode payload = MAPPER.createObjectNode();
         payload.put("toolName", "scratchpad_append");
         payload.set("result", result);
-
         JsonNode safe = ContextEventPayloadSafety.sanitize("tool.result", payload, MAPPER);
-
         assertFalse(safe.toString().contains(PRIVATE_BODY));
         assertFalse(safe.toString().contains("private title"));
         assertEquals(ContextEventPayloadSafety.SCRATCHPAD_RESULT_PLACEHOLDER,
                 safe.path("result").asText());
     }
-
     @Test
     void toolRoleBodyIsReplacedWithWithheldMetadata() {
         ObjectNode message = MAPPER.createObjectNode();
@@ -71,14 +61,11 @@ class ContextEventPayloadSafetyScratchpadTest {
         message.put("content", PRIVATE_BODY);
         ObjectNode payload = MAPPER.createObjectNode();
         payload.set("message", message);
-
         JsonNode safe = ContextEventPayloadSafety.sanitize("assistant.responded", payload, MAPPER);
         String durableContent = safe.path("message").path("content").asText();
-
         assertFalse(durableContent.contains(PRIVATE_BODY));
         assertEquals(ContextEventPayloadSafety.SCRATCHPAD_RESULT_PLACEHOLDER, durableContent);
     }
-
     @Test
     void toolCalledArgumentsNeverPersistScratchpadBodies() {
         ObjectNode arguments = MAPPER.createObjectNode();
@@ -89,9 +76,7 @@ class ContextEventPayloadSafetyScratchpadTest {
         payload.put("toolCallId", "call-scratchpad");
         payload.put("toolName", "scratchpad_append");
         payload.set("arguments", arguments);
-
         JsonNode safe = ContextEventPayloadSafety.sanitize("tool.called", payload, MAPPER);
-
         assertFalse(safe.toString().contains(PRIVATE_BODY));
         assertFalse(safe.toString().contains("private title"));
         assertEquals("call-scratchpad", safe.path("toolCallId").asText());
@@ -99,7 +84,6 @@ class ContextEventPayloadSafetyScratchpadTest {
         assertEquals(ContextEventPayloadSafety.SCRATCHPAD_ARGUMENTS_PLACEHOLDER,
                 safe.path("arguments").asText());
     }
-
     @Test
     void toolCalledInputNeverPersistsScratchpadBodies() {
         ObjectNode payload = MAPPER.createObjectNode();
@@ -107,29 +91,23 @@ class ContextEventPayloadSafetyScratchpadTest {
         payload.put("tool_name", "scratchpad_read");
         payload.set("tool_input", MAPPER.createObjectNode().put("notebookId", "notebook-1")
                 .put("body", PRIVATE_BODY));
-
         JsonNode safe = ContextEventPayloadSafety.sanitize("tool.called", payload, MAPPER);
-
         assertFalse(safe.toString().contains(PRIVATE_BODY));
         assertEquals("call-legacy", safe.path("call_id").asText());
         assertEquals(ContextEventPayloadSafety.SCRATCHPAD_ARGUMENTS_PLACEHOLDER,
                 safe.path("tool_input").asText());
     }
-
     @Test
     void futureScratchpadFamilyIsCoveredWithoutASecondSanitizerEdit() {
         ObjectNode payload = MAPPER.createObjectNode();
         payload.put("toolCallId", "call-share");
         payload.put("toolName", "scratchpad_share");
         payload.set("arguments", MAPPER.createObjectNode().put("body", PRIVATE_BODY));
-
         JsonNode safe = ContextEventPayloadSafety.sanitize("tool.called", payload, MAPPER);
-
         assertFalse(safe.toString().contains(PRIVATE_BODY));
         assertEquals(ContextEventPayloadSafety.SCRATCHPAD_ARGUMENTS_PLACEHOLDER,
                 safe.path("arguments").asText());
     }
-
     @Test
     void ordinaryToolArgumentsStayIntact() {
         ObjectNode arguments = MAPPER.createObjectNode().put("path", "src/a.txt");
@@ -137,34 +115,22 @@ class ContextEventPayloadSafetyScratchpadTest {
         payload.put("toolCallId", "call-read");
         payload.put("toolName", "read_file");
         payload.set("arguments", arguments);
-
         JsonNode safe = ContextEventPayloadSafety.sanitize("tool.called", payload, MAPPER);
-
         assertEquals("src/a.txt", safe.path("arguments").path("path").asText());
     }
-
     @Test
     void unknownToolCalledArgumentsChannelIsDropped() {
         ObjectNode payload = MAPPER.createObjectNode();
         payload.put("toolCallId", "call-unknown");
         payload.put("toolName", "read_file");
         payload.put("argz", PRIVATE_BODY);
-
         JsonNode safe = ContextEventPayloadSafety.sanitize("tool.called", payload, MAPPER);
-
         assertFalse(safe.toString().contains(PRIVATE_BODY));
         assertFalse(safe.has("argz"));
     }
-
-    /**
-     * End to end on the durable path: the sanitizer is what {@code EventStoreService} applies
-     * before insert, and the projection consumes the stored payload. A scratchpad body must
-     * therefore be absent from both the row and the projected tool call.
-     */
     @Test
     void durableRowAndProjectionNeverCarryTheScratchpadBody() throws Exception {
         var events = mock(EventStoreService.class);
-
         ObjectNode arguments = MAPPER.createObjectNode()
                 .put("title", "private title")
                 .put("body", PRIVATE_BODY);
@@ -173,16 +139,13 @@ class ContextEventPayloadSafetyScratchpadTest {
                 .put("toolCallId", "call-durable")
                 .put("toolName", "scratchpad_append");
         payload.set("arguments", arguments);
-
         JsonNode sanitized = ContextEventPayloadSafety.sanitize("tool.called", payload, MAPPER);
         assertFalse(sanitized.toString().contains(PRIVATE_BODY));
-
         var event = new ContextEvent("session", "ws", "user", "tool.called", 1L,
                 MAPPER.writeValueAsString(sanitized));
         var projection = new ContextProjectionService(events,
                 mock(ContextProjectionRepository.class), mock(BranchPathService.class), MAPPER);
         when(events.read("session", 0L, null)).thenReturn(List.of(event));
-
         JsonNode messages = projection.project("session", 0L, null).path("messages");
         assertFalse(messages.toString().contains(PRIVATE_BODY));
         JsonNode argumentsNode = messages.get(0).path("tool_calls").get(0).path("arguments");
@@ -192,7 +155,6 @@ class ContextEventPayloadSafetyScratchpadTest {
         assertEquals("scratchpad_append", messages.get(0).path("tool_calls").get(0)
                 .path("tool_name").asText());
     }
-
     @Test
     void unpairedScratchpadDeclarationDegradesToPlaceholderNotArguments() throws Exception {
         var events = mock(EventStoreService.class);
@@ -205,12 +167,9 @@ class ContextEventPayloadSafetyScratchpadTest {
         var projection = new ContextProjectionService(events,
                 mock(ContextProjectionRepository.class), mock(BranchPathService.class), MAPPER);
         when(events.read("session", 0L, null)).thenReturn(List.of(event));
-
         String content = projection.project("session", 0L, null)
                 .path("messages").get(0).path("content").asText();
-
         assertFalse(content.contains(PRIVATE_BODY));
         assertTrue(content.contains(ContextEventPayloadSafety.SCRATCHPAD_ARGUMENTS_PLACEHOLDER));
     }
-
 }

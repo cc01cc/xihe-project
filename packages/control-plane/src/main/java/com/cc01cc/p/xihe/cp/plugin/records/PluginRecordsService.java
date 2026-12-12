@@ -16,7 +16,6 @@ import org.springframework.stereotype.Service;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
-
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -24,47 +23,8 @@ import java.util.List;
 import java.util.UUID;
 import java.util.regex.Pattern;
 
-/**
- * The records data plane's application service:
- * {@code /internal/v1/plugin-bindings/{bindingId}/records/{collection}}.
- *
- * <p><b>Request order is the security design, not an implementation detail.</b> Every operation walks
- * the same five steps in this order:
- * <ol>
- *   <li><b>Authorization</b> — token↔path binding match, binding exists, state is {@code enabled},
- *       binding's plugin version exists and matches the token's digest.</li>
- *   <li><b>Rate and concurrency</b> — per-binding, via the shared {@link PluginKvRateLimiter}: the
- *       budget is per binding, so KV and records share it rather than each getting a private
- *       allowance.</li>
- *   <li><b>Collection declared?</b> — the manifest projection is the only whitelist (an undeclared
- *       field is 400). An undeclared collection answers 404 {@code PLUGIN_NOT_FOUND}: from the
- *       caller's side it does not exist, and saying "exists but not declared" would leak manifest
- *       content.</li>
- *   <li><b>Quota and size</b> — document count (429) and document bytes (413).</li>
- *   <li><b>The statement</b> — one row per {@code (binding_id, collection, id)}.</li>
- * </ol>
- * Authorization and rate limiting precede every read of caller-provided state, so a rejected caller
- * cannot probe another binding's collections, quota or documents.
- *
- * <p><b>Audit.</b> Every operation writes one audit row — success and rejection alike — with
- * {@code action} from the data-plane vocabulary ({@code plugin.data.read|write|delete}), the binding
- * as resource id and a detail string carrying the collection, document id, outcome and the
- * authorization source that matched. The actor is left null: a binding token represents a plugin, not
- * a user, and inventing a user id here would put a lie in the audit trail.
- *
- * <p><b>Deliberately absent: CAS.</b> Records stay on plain {@code id} upsert; {@code PUT} has no
- * {@code If-Match}/{@code 412} and {@code version} is a CP-owned counter that only ever increases.
- * A client cannot pin a version, and no code here pretends otherwise.
- *
- * <p><b>Statement timeout.</b> A PostgreSQL {@code 57014} surfaces as
- * {@link QueryTimeoutException} and becomes 429 {@code PLUGIN_RATE_LIMITED} without a
- * {@code Retry-After} header: the timeout rule names the status, not a wait time, and the retry hint
- * belongs to the rate-limit path that {@code PluginKvProblemAdvice} already renders.
- */
 @Service
 public class PluginRecordsService {
-
-    /** Error codes used by this surface. */
     public static final String CODE_NOT_FOUND = "PLUGIN_NOT_FOUND";
     public static final String CODE_GRANT_DENIED = "PLUGIN_GRANT_DENIED";
     public static final String CODE_BINDING_INACTIVE = "PLUGIN_BINDING_INACTIVE";
@@ -73,27 +33,13 @@ public class PluginRecordsService {
     public static final String CODE_RECORD_CONFLICT = "PLUGIN_RECORD_CONFLICT";
     public static final String CODE_INVALID_REQUEST = "INVALID_REQUEST";
     public static final String CODE_RATE_LIMITED = "PLUGIN_RATE_LIMITED";
-
-    /** The data-plane audit action vocabulary. */
     public static final String ACTION_READ = "plugin.data.read";
     public static final String ACTION_WRITE = "plugin.data.write";
     public static final String ACTION_DELETE = "plugin.data.delete";
-
     private static final String RESOURCE_TYPE = "plugin_record";
-
-    /**
-     * The frozen {@code date} type's storage form: a normalized fixed-width UTC instant
-     * ({@code 2026-11-08T13:40:00Z}, exactly 20 characters). It is the only text form whose
-     * lexicographic order equals its chronological order, which is what lets {@code date} be indexed
-     * as plain text. Anything else — an offset, a fraction, a space separator, a bare date, a
-     * lowercase {@code z}, or a naive local time — is refused rather than normalized.
-     */
     static final Pattern NORMALIZED_UTC_INSTANT = Pattern.compile(
             "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$");
-
-    /** The one frozen field type whose stored form the write path constrains (see the method below). */
     private static final String DATE_TYPE = "date";
-
     private final PluginRecordsRepository repository;
     private final PluginRecordsLimits limits;
     private final PluginRecordsCursorCodec cursorCodec;
@@ -102,7 +48,6 @@ public class PluginRecordsService {
     private final PluginKvRateLimiter rateLimiter;
     private final AuditLogger auditLogger;
     private final ObjectMapper objectMapper;
-
     public PluginRecordsService(PluginRecordsRepository repository, PluginRecordsLimits limits,
             PluginRecordsCursorCodec cursorCodec, PluginBindingRepository bindingRepository,
             PluginRepository pluginRepository, PluginKvRateLimiter rateLimiter,
@@ -116,16 +61,10 @@ public class PluginRecordsService {
         this.auditLogger = auditLogger;
         this.objectMapper = objectMapper;
     }
-
-    /** One document as the wire sees it: the {@code doc} is a Jackson 3 node. */
     public record Item(String id, JsonNode doc, long version, Instant updatedAt) {
     }
-
-    /** One page plus the opaque cursor for the next one ({@code null} when this is the last page). */
     public record Page(List<Item> items, String nextCursor) {
     }
-
-    /** {@code GET /records/{collection}/{id}}; a missing document is 404. */
     public Item read(PluginKvClaims claims, UUID bindingId, String collection, String id) {
         Audit trail = new Audit(ACTION_READ, bindingId, collection, id);
         try {
@@ -142,8 +81,6 @@ public class PluginRecordsService {
             trail.flush();
         }
     }
-
-    /** {@code GET /records/{collection}} — filter/sort/limit/cursor per the query grammar. */
     public Page list(PluginKvClaims claims, UUID bindingId, String collection, String filter,
             String sort, Integer limit, String cursor) {
         Audit trail = new Audit(ACTION_READ, bindingId, collection, null);
@@ -177,11 +114,6 @@ public class PluginRecordsService {
             trail.flush();
         }
     }
-
-    /**
-     * {@code POST}/{@code PUT}. A {@code null} {@code id} means {@code POST} (CP mints one); a
-     * present id means {@code PUT}, which upserts and increments {@code version}.
-     */
     public Item write(PluginKvClaims claims, UUID bindingId, String collection, String id,
             JsonNode doc) {
         Audit trail = new Audit(ACTION_WRITE, bindingId, collection, id);
@@ -215,8 +147,6 @@ public class PluginRecordsService {
             trail.flush();
         }
     }
-
-    /** {@code DELETE}: 404 when there was nothing to remove, 204 on success. */
     public void delete(PluginKvClaims claims, UUID bindingId, String collection, String id) {
         Audit trail = new Audit(ACTION_DELETE, bindingId, collection, id);
         try {
@@ -235,8 +165,6 @@ public class PluginRecordsService {
             trail.flush();
         }
     }
-
-    /** The authorization checks, in the order {@code PluginKvService.authorize} established for KV. */
     private Authorized authorize(PluginKvClaims claims, UUID bindingId, Audit trail) {
         if (claims == null) {
             throw new CpApiException(HttpStatus.UNAUTHORIZED, "AUTHORIZATION_REQUIRED",
@@ -266,19 +194,11 @@ public class PluginRecordsService {
                         "plugin version is no longer installed (SEC-2)"));
         return new Authorized(binding, plugin, PluginRecordSchema.from(plugin.getManifest()));
     }
-
-    /** The manifest projection is the whitelist for both the collection name and its fields. */
     private PluginRecordSchema.Collection requireDeclared(Authorized authorized, String collection) {
         return authorized.schema().find(collection).orElseThrow(() -> new CpApiException(
                 HttpStatus.NOT_FOUND, CODE_NOT_FOUND,
                 "collection '" + collection + "' is not declared by the manifest (API-12)"));
     }
-
-    /**
-     * Decodes the cursor and decides its status in authorization-first order:
-     * a cursor that belongs to another binding is 403 {@code PLUGIN_GRANT_DENIED} even if some other
-     * aspect of it would be a 400, because the binding check is the security decision.
-     */
     private PluginQueryCompiler.Anchor anchor(UUID bindingId, String collection,
             PluginQueryCompiler.Sort sort, String cursor) {
         if (cursor == null || cursor.isBlank()) {
@@ -301,7 +221,6 @@ public class PluginRecordsService {
         }
         return new PluginQueryCompiler.Anchor(decoded.lastKey(), decoded.lastId());
     }
-
     private String nextPosition(UUID bindingId, String collection, PluginQueryCompiler.Plan plan,
             PluginRecordsRepository.Row last) {
         String key = "id".equals(plan.sort().field()) ? null : last.sortKey();
@@ -309,21 +228,17 @@ public class PluginRecordsService {
                 PluginRecordsCursorCodec.VERSION, collection, bindingId, plan.sort().wire(), key,
                 last.id()));
     }
-
     private Item toItem(PluginRecordsRepository.Row row, Audit trail) {
         JsonNode doc;
         try {
             doc = objectMapper.readTree(row.docJson());
         } catch (JacksonException e) {
-            // jsonb is validated on write, so unreadable text means the database or the casting layer
-            // broke; it is never the caller's fault.
             throw new CpApiException(HttpStatus.INTERNAL_SERVER_ERROR, "INTERNAL_ERROR",
                     "stored record is not valid JSON", e);
         }
         trail.succeeded();
         return new Item(row.id(), doc, row.version(), row.updatedAt());
     }
-
     private String serialise(JsonNode doc) {
         try {
             return objectMapper.writeValueAsString(doc);
@@ -331,12 +246,6 @@ public class PluginRecordsService {
             throw invalidRequest("record document could not be serialised");
         }
     }
-
-    /**
-     * The deployment ceiling ({@code cp.plugin.records.doc-bytes-max}) and the manifest's own
-     * {@code docBytesMax} both apply, and the smaller one wins — a manifest may narrow the deployment
-     * limit but never widen it (§2.1 L59: 不得高于上限).
-     */
     private void requireWithinDocBytes(PluginRecordSchema.Collection declared, String docJson) {
         int ceiling = declared.docBytesMax() == null ? limits.docBytesMax()
                 : Math.min(limits.docBytesMax(), declared.docBytesMax());
@@ -347,27 +256,6 @@ public class PluginRecordsService {
                             + "' allows " + ceiling + " (QUOTA-7)");
         }
     }
-
-    /**
-     * The write half of the {@code date} lane, and the reason the index can stay a plain text
-     * expression: a declared {@code date} must be the normalized fixed-width UTC instant
-     * {@code 2026-11-08T13:40:00Z} (see {@link #NORMALIZED_UTC_INSTANT}). Only that 20-character form
-     * orders lexicographically exactly like it orders chronologically, so {@code (doc ->> 'f')} is a
-     * correct index key for the type. Casting the document text to {@code timestamptz} instead is
-     * impossible: {@code timestamptz_in} is {@code STABLE}, so PostgreSQL refuses the whole
-     * {@code CREATE INDEX} ({@code functions in index expression must be marked IMMUTABLE}, measured
-     * on PG 17).
-     *
-     * <p>Refused, never rewritten: accepting {@code +08:00}, a fraction, a space separator, a bare date
-     * or a naive local time and "normalizing" it here would make the stored bytes differ from the
-     * caller's value and — worse — turn the index key into something the writer guessed. The refusal
-     * happens before the row is written (and before the repository call), so a malformed value can
-     * never enter the table an index scans.</p>
-     *
-     * <p>Only declared top-level fields are inspected, because only they can become an index
-     * expression: an absent field or an explicit {@code null} is allowed (a declared field is optional),
-     * and a declared {@code date} carrying a non-string value is refused like a malformed string.</p>
-     */
     private void requireNormalizedDates(PluginRecordSchema.Collection declared, JsonNode doc) {
         for (String field : declared.fields()) {
             if (!DATE_TYPE.equals(declared.typeOf(field))) {
@@ -380,8 +268,6 @@ public class PluginRecordsService {
             if (value.isTextual() && NORMALIZED_UTC_INSTANT.matcher(value.asText()).matches()) {
                 continue;
             }
-            // The refused value's text is not echoed: an error detail is durable (audit trail) and the
-            // document body is caller data. Its shape is enough to act on.
             throw invalidRequest("declared date field '" + field + "' must be a normalized UTC"
                     + " instant 2026-11-08T13:40:00Z (20 characters, no offset, no fraction,"
                     + " trailing Z); got " + (value.isTextual()
@@ -389,16 +275,6 @@ public class PluginRecordsService {
                             : "a JSON " + value.getNodeType()));
         }
     }
-
-    /**
-     * Database-level refusals that are part of the data plane's contract.
-     *
-     * <p>A cancelled statement (the {@code statement_timeout}) is a resource refusal, not a
-     * server error. A unique violation is the only way a manifest-declared unique index can answer, and
-     * It is 409 {@code PLUGIN_RECORD_CONFLICT}. Mapping it here rather than relying on the
-     * shared handler keeps the code the spec named — the generic handler answers 409 with a code of its
-     * own (or none), which would satisfy the status but not the contract.
-     */
     private <T> T guardTimeout(java.util.function.Supplier<T> body) {
         try {
             return body.get();
@@ -410,47 +286,27 @@ public class PluginRecordsService {
                     "the document collides with a declared unique index (API-5)", e);
         }
     }
-
-    /**
-     * {@code POST} mints the id.
-     *
-     * <p>TODO(cp-plugin): the id format (ULID vs UUIDv7) is explicitly undecided in the contract. This uses
-     * the platform's existing generator and asserts only "non-empty and unique"; switching formats is a
-     * one-line change here once that is decided.
-     */
     private String mintId() {
         return UUID.randomUUID().toString();
     }
-
     private static CpApiException notFound(String collection, String id) {
         return new CpApiException(HttpStatus.NOT_FOUND, CODE_NOT_FOUND,
                 "record '" + id + "' does not exist in collection '" + collection + "' (API-7)");
     }
-
     private static CpApiException invalidRequest(String detail) {
         return new CpApiException(HttpStatus.BAD_REQUEST, CODE_INVALID_REQUEST, detail);
     }
-
     private static CpApiException invalidFilter(String detail) {
         return new CpApiException(HttpStatus.BAD_REQUEST, PluginQueryCompiler.CODE_INVALID_FILTER,
                 detail);
     }
-
     private CpApiException recordsQuota() {
         return new CpApiException(HttpStatus.TOO_MANY_REQUESTS, CODE_RECORDS_QUOTA_EXCEEDED,
                 "binding already holds " + limits.maxDocs() + " records (QUOTA-6)");
     }
-
-    /** The resolved binding + plugin + manifest projection, carried through one request. */
     private record Authorized(PluginBinding binding, Plugin plugin, PluginRecordSchema schema) {
     }
-
-    /**
-     * Mutable per-request audit state. One instance per call, filled as the request progresses and
-     * written in a {@code finally} so a rejection is recorded as faithfully as a success.
-     */
     private final class Audit {
-
         private final String action;
         private final UUID bindingId;
         private final String collection;
@@ -458,41 +314,32 @@ public class PluginRecordsService {
         private String matchedSource = "none";
         private String result = "ok";
         private String workspaceId;
-
         Audit(String action, UUID bindingId, String collection, String documentId) {
             this.action = action;
             this.bindingId = bindingId;
             this.collection = collection;
             this.documentId = documentId;
         }
-
         void matchedSource(String source) {
             this.matchedSource = source;
         }
-
         void workspaceId(String id) {
             this.workspaceId = id;
         }
-
         void documentId(String id) {
             this.documentId = id;
         }
-
         void succeeded() {
             this.result = "ok";
         }
-
-        /** Records the refusal and returns the same exception, so call sites stay one-liners. */
         CpApiException rejected(CpApiException e) {
             this.result = "denied:" + e.getCode();
             return e;
         }
-
         void flush() {
             auditLogger.recordDurableChange(null, workspaceId, action, RESOURCE_TYPE,
                     bindingId.toString(), detail());
         }
-
         private String detail() {
             return "op=" + action + "; result=" + result + "; matchedSource=" + matchedSource
                     + "; collection=" + collection

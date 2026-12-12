@@ -1,10 +1,8 @@
 package com.cc01cc.p.xihe.cp.crossmodule;
 
 import com.cc01cc.p.xihe.cp.support.TestWorkspaceCleanup;
-
 import org.junit.jupiter.api.Tag;
 import com.cc01cc.p.xihe.cp.integration.WorkspaceFixture;
-
 import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
 import static com.github.tomakehurst.wiremock.client.WireMock.containing;
 import static com.github.tomakehurst.wiremock.client.WireMock.created;
@@ -23,7 +21,6 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
-
 import com.cc01cc.p.xihe.cp.workspace.entity.Workspace;
 import com.cc01cc.p.xihe.cp.audit.entity.AuditLog;
 import com.cc01cc.p.xihe.cp.operation.entity.WorkspaceJob;
@@ -48,7 +45,6 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.web.client.RestClient;
-
 import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -56,68 +52,43 @@ import java.util.Map;
 import java.util.UUID;
 import java.nio.file.Path;
 
-// task-109: this class belongs on the PostgreSQL lane. Its load-bearing assertion is an ALLOW
-// (200 + a per-workspace status), and the only action atom on that path is
-// WorkspaceEnvironmentController's ACTION_USE_WORKSPACE_RUNTIME read — which runs BEFORE the
-// workspace-membership fallback that decides 200/404. On H2 the org_units family does not exist, so
-// that read throws and (since task-25 b2b062543) answers 500 POLICY_EVALUATION_FAILED without ever
-// reaching the fallback: the allow case could not be proven there. The H2 comment this replaces
-// claimed the verdict came from workspace_members and therefore never touched the atom — that was
-// true only while the atom layer silently returned an empty set.
 class RuntimeWorkspaceIntegrationTest extends AbstractWireMockPgTest {
-
     @DynamicPropertySource
     static void configureProperties(DynamicPropertyRegistry registry) {
         registry.add("cp.mcp.runtime-url", () -> "http://localhost:" + wireMock.port());
     }
-
     @Autowired
     private WorkspaceService workspaceService;
-
     @Autowired
     private WorkspaceRepository workspaceRepository;
-
     @Autowired
     private WorkspaceFixture workspaceFixture;
-
     @Autowired
     private AuditLogRepository auditLogRepository;
-
     @Autowired
     private WorkspaceJobRepository workspaceJobRepository;
-
     @Autowired
     private WorkspaceJobHistoryRepository workspaceJobHistoryRepository;
-
     @Autowired
     private JdbcTemplate jdbcTemplate;
-
     @MockitoSpyBean
     private JobStateService jobStateService;
-
     @MockitoSpyBean
     private WorkspaceEventManager workspaceEventManager;
-
     @MockitoSpyBean
     @Qualifier("runtimeCleanupRestClient")
     private RestClient runtimeCleanupRestClient;
-
     private Workspace createdWorkspace;
     private UUID createdOwnerId;
     private UUID createdJobId;
-
     @TempDir
     private Path tempWorkspace;
-
     @BeforeEach
     void setUp() {
         super.setUp();
     }
-
     @AfterEach
     void cleanup() {
-        // Absolute request counts are asserted with wireMock.verify below, so
-        // the request journal must stay scoped to one test.
         wireMock.resetRequests();
         if (createdJobId != null) {
             workspaceJobHistoryRepository.deleteAll(
@@ -135,14 +106,12 @@ class RuntimeWorkspaceIntegrationTest extends AbstractWireMockPgTest {
             createdOwnerId = null;
         }
     }
-
     private String createWorkspaceOwner(String prefix) {
         String email = prefix + "-" + UUID.randomUUID().toString().substring(0, 8) + "@test.com";
         User owner = userRepository.save(new User(email, "hash", "Job Owner"));
         createdOwnerId = owner.getId();
         return owner.getId().toString();
     }
-
     private UUID createRunningWorkspaceJob(String workspaceId, String userId, String runtimeJobId) {
         WorkspaceJob job = new WorkspaceJob();
         job.setId(UUID.randomUUID());
@@ -160,24 +129,15 @@ class RuntimeWorkspaceIntegrationTest extends AbstractWireMockPgTest {
         createdJobId = job.getId();
         return createdJobId;
     }
-
     @Test
     void createWorkspaceDoesNotCallRuntime() {
-        // Lazy workspace execution: CP only persists metadata; the Runtime
-        // materializes the Sandbox when it fetches the WorkspaceExecutionSpec.
-        // task-109 (PG lane): the creator must be a real user row. Creating a workspace binds the
-        // owner role with granted_by = actor, and V87 gives that column a FK to users(id); the old
-        // dangling random UUID only worked on the H2 create-drop lane, which has no such constraint.
         String ownerId = createWorkspaceOwner("test-ws");
         createdWorkspace = workspaceService.createWorkspace("test-ws-" + UUID.randomUUID().toString().substring(0, 8), null, ownerId, "coding", null, "managed_import", null, "docker", null);
-
         assertNotNull(createdWorkspace.getId());
         assertEquals(createdWorkspace.getId().toString(), createdWorkspace.getStorageRef());
         assertEquals("host_directory", createdWorkspace.getStorageBackend());
-
         wireMock.verify(0, postRequestedFor(urlEqualTo("/internal/v1/runtime/workspaces")));
     }
-
     @Test
     void directAttachCreationProbesRuntimeAndIsIdempotent() {
         wireMock.stubFor(post(urlEqualTo("/internal/v1/runtime/capabilities/direct-attach/probe"))
@@ -191,7 +151,6 @@ class RuntimeWorkspaceIntegrationTest extends AbstractWireMockPgTest {
                         .withBody("{\"contractVersion\":\"v1\",\"backendKind\":\"windows-host\","
                                 + "\"backendRevision\":\"builtin\",\"maturity\":\"stable\","
                                 + "\"executionMode\":\"windows-host\",\"available\":true}")));
-
         String ownerId = UUID.randomUUID().toString();
         User owner = userRepository.save(new User("owner-" + ownerId + "@test.com", "hash", "Owner"));
         ownerId = owner.getId().toString();
@@ -200,20 +159,15 @@ class RuntimeWorkspaceIntegrationTest extends AbstractWireMockPgTest {
         createdWorkspace = workspaceService.createWorkspace(
                 "direct-attach", null, ownerId, null, null,
                 "direct_attach", tempWorkspace.toString(), "windows-host", idempotencyKey);
-
         Workspace replay = workspaceService.createWorkspace(
                 "direct-attach", null, ownerId, null, null,
                 "direct_attach", tempWorkspace.toString(), "windows-host", idempotencyKey);
-
         assertEquals(createdWorkspace.getId(), replay.getId());
         assertEquals("direct_attach", createdWorkspace.getStorageMode());
-        // cp-2: the persisted hostPath is the LEXICAL canonical form (task-517 PathKey:
-        // lowercase, forward slashes), not the raw @TempDir spelling.
         assertEquals(com.cc01cc.p.xihe.cp.policy.PathKey.lexical(tempWorkspace.toString()),
                 createdWorkspace.getHostPath());
         assertEquals("windows-host", createdWorkspace.getExecutionMode());
         assertTrue(workspaceService.capabilitySnapshot(createdWorkspace).get("available") instanceof Boolean value && value);
-
         wireMock.stubFor(post(urlEqualTo("/internal/v1/runtime/capabilities/direct-attach/probe"))
                 .withRequestBody(matchingJsonPath("$.executionMode", equalTo("windows-mxc")))
                 .willReturn(aResponse()
@@ -235,11 +189,6 @@ class RuntimeWorkspaceIntegrationTest extends AbstractWireMockPgTest {
         wireMock.verify(3, postRequestedFor(
                 urlEqualTo("/internal/v1/runtime/capabilities/direct-attach/probe")));
     }
-
-    /**
-     * PLAN-0379 T3.7：创建前 probe 失败必须不落 Workspace（fail-closed 503，
-     * 且不写库）——创建后的启动失败才保留 Workspace 并投影 blocked。
-     */
     @Test
     void directAttachCreationFailsClosedWhenProbeReportsUnavailable() {
         wireMock.stubFor(post(urlEqualTo("/internal/v1/runtime/capabilities/direct-attach/probe"))
@@ -250,7 +199,6 @@ class RuntimeWorkspaceIntegrationTest extends AbstractWireMockPgTest {
                                 + "\"backendRevision\":\"builtin\",\"maturity\":\"experimental\","
                                 + "\"executionMode\":\"windows-mxc\",\"available\":false,"
                                 + "\"reason\":\"MXC is not installed\"}")));
-
         String ownerId = UUID.randomUUID().toString();
         com.cc01cc.p.xihe.cp.config.CpApiException error = assertThrows(
                 com.cc01cc.p.xihe.cp.config.CpApiException.class,
@@ -263,24 +211,18 @@ class RuntimeWorkspaceIntegrationTest extends AbstractWireMockPgTest {
                         .noneMatch(workspace -> "direct_attach".equals(workspace.getStorageMode())),
                 "a failed probe must not persist a Workspace");
     }
-
     @Test
     void deleteWorkspaceNotifiesRuntime() {
         wireMock.stubFor(post(urlEqualTo("/internal/v1/runtime/workspaces/delete"))
                 .willReturn(aResponse().withStatus(200)));
-
         String ownerId = createWorkspaceOwner("del-ws");
         createdWorkspace = workspaceService.createWorkspace("del-ws-" + UUID.randomUUID().toString().substring(0, 8), null, ownerId, "coding", null, "managed_import", null, "docker", null);
-
         workspaceService.deleteWorkspace(createdWorkspace.getId().toString(), ownerId);
-
         wireMock.verify(postRequestedFor(urlEqualTo("/internal/v1/runtime/workspaces/delete"))
                 .withRequestBody(matchingJsonPath("$.workspaceId", containing(createdWorkspace.getId().toString())))
                 .withRequestBody(matchingJsonPath("$.storageRef", containing(createdWorkspace.getId().toString()))));
-
         assertTrue(workspaceRepository.findByIdAndDeletedAtIsNull(createdWorkspace.getId()).isEmpty());
     }
-
     @Test
     void deleteWorkspaceRunsRuntimeThenOrphansJobsThenCompletesEvents() {
         String ownerId = createWorkspaceOwner("delete-order");
@@ -289,12 +231,10 @@ class RuntimeWorkspaceIntegrationTest extends AbstractWireMockPgTest {
         String storageRef = createdWorkspace.getStorageRef();
         String runtimeJobId = "runtime-job-" + UUID.randomUUID();
         UUID jobId = createRunningWorkspaceJob(workspaceId, ownerId, runtimeJobId);
-
         wireMock.stubFor(post(urlEqualTo("/internal/v1/runtime/workspaces/delete"))
                 .willReturn(aResponse().withHeader("Content-Type", "application/json")
                         .withBody("{\"jobsEnumerationFailed\":false,\"jobIds\":[\""
                                 + runtimeJobId + "\"]}")));
-
         org.mockito.Mockito.doAnswer(invocation -> {
             assertTrue(workspaceRepository.findByIdAndDeletedAtIsNull(createdWorkspace.getId()).isEmpty(),
                     "Workspace soft-delete must commit before Runtime cleanup starts");
@@ -302,7 +242,6 @@ class RuntimeWorkspaceIntegrationTest extends AbstractWireMockPgTest {
                     "Job reconciliation must wait for Runtime cleanup response");
             return invocation.callRealMethod();
         }).when(runtimeCleanupRestClient).post();
-
         org.mockito.Mockito.doAnswer(invocation -> {
             wireMock.verify(postRequestedFor(urlEqualTo("/internal/v1/runtime/workspaces/delete"))
                     .withRequestBody(matchingJsonPath("$.workspaceId", equalTo(workspaceId)))
@@ -310,7 +249,6 @@ class RuntimeWorkspaceIntegrationTest extends AbstractWireMockPgTest {
             return invocation.callRealMethod();
         }).when(jobStateService).markOrphanedForWorkspace(
                 org.mockito.ArgumentMatchers.eq(workspaceId), org.mockito.ArgumentMatchers.any());
-
         org.mockito.Mockito.doAnswer(invocation -> {
             assertEquals("orphaned", jdbcTemplate.queryForObject(
                     "select status from workspace_jobs where id = ?", String.class, jobId));
@@ -321,9 +259,7 @@ class RuntimeWorkspaceIntegrationTest extends AbstractWireMockPgTest {
                     Integer.class, jobId, WorkspaceJobHistory.EVENT_ORPHANED));
             return invocation.callRealMethod();
         }).when(workspaceEventManager).completeWorkspace(workspaceId, "workspace_deleted");
-
         workspaceService.deleteWorkspace(workspaceId, ownerId);
-
         Workspace deleted = workspaceRepository.findById(createdWorkspace.getId()).orElseThrow();
         assertNotNull(deleted.getDeletedAt());
         assertEquals(storageRef, deleted.getStorageRef(), "WorkspaceStorage reference is retained");
@@ -335,21 +271,15 @@ class RuntimeWorkspaceIntegrationTest extends AbstractWireMockPgTest {
         assertEquals(WorkspaceJobHistory.EVENT_ORPHANED, history.getLast().getEventType());
         org.mockito.Mockito.verify(workspaceEventManager).completeWorkspace(workspaceId, "workspace_deleted");
     }
-
     @Test
     void deleteWorkspaceSucceedsAndDefersCleanupWhenRuntimeUnavailable() {
-        // STO-1: the delete transaction commits unconditionally; a failing Runtime
-        // cleanup is best-effort and reconciled later by Runtime orphan cleanup.
         wireMock.stubFor(post(urlEqualTo("/internal/v1/runtime/workspaces/delete"))
                 .willReturn(aResponse().withStatus(500)));
-
         String ownerId = createWorkspaceOwner("offline-ws");
         createdWorkspace = workspaceService.createWorkspace("offline-ws-" + UUID.randomUUID().toString().substring(0, 8), null, ownerId, "coding", null, "managed_import", null, "docker", null);
         String workspaceId = createdWorkspace.getId().toString();
         UUID jobId = createRunningWorkspaceJob(workspaceId, ownerId, "offline-job-" + UUID.randomUUID());
-
         assertDoesNotThrow(() -> workspaceService.deleteWorkspace(workspaceId, ownerId));
-
         assertTrue(workspaceRepository.findByIdAndDeletedAtIsNull(createdWorkspace.getId()).isEmpty(),
                 "DB delete is authoritative even when Runtime cleanup fails");
         assertEquals("orphaned", jobStateService.findByJobId(jobId).orElseThrow().status(),
@@ -358,7 +288,6 @@ class RuntimeWorkspaceIntegrationTest extends AbstractWireMockPgTest {
                 workspaceJobHistoryRepository.findByJobIdOrderBySequenceAsc(jobId).getLast().getEventType());
         wireMock.verify(postRequestedFor(urlEqualTo("/internal/v1/runtime/workspaces/delete")));
     }
-
     @Test
     void deleteWorkspaceFailsClosedWhenRuntimeCannotEnumerateJobs() {
         wireMock.stubFor(post(urlEqualTo("/internal/v1/runtime/workspaces/delete"))
@@ -368,14 +297,11 @@ class RuntimeWorkspaceIntegrationTest extends AbstractWireMockPgTest {
         createdWorkspace = workspaceService.createWorkspace("enum-failed-" + UUID.randomUUID().toString().substring(0, 8), null, ownerId, "coding", null, "managed_import", null, "docker", null);
         UUID jobId = createRunningWorkspaceJob(
                 createdWorkspace.getId().toString(), ownerId, "enumeration-job-" + UUID.randomUUID());
-
         workspaceService.deleteWorkspace(createdWorkspace.getId().toString(), ownerId);
-
         assertEquals("orphaned", jobStateService.findByJobId(jobId).orElseThrow().status());
         assertEquals(WorkspaceJobHistory.EVENT_ORPHANED,
                 workspaceJobHistoryRepository.findByJobIdOrderBySequenceAsc(jobId).getLast().getEventType());
     }
-
     @Tag("docker-frozen")
     @Test
     void materializeProxiesToRuntimeAndReturns202() {
@@ -386,8 +312,6 @@ class RuntimeWorkspaceIntegrationTest extends AbstractWireMockPgTest {
                 .willReturn(aResponse().withStatus(202)
                         .withHeader("Content-Type", "application/json")
                         .withBody("{\"workspaceId\":\"" + target + "\",\"state\":\"materializing\"}")));
-
-        // Register a real user, then grant them membership to the workspace under test.
         String email = "mat-" + UUID.randomUUID().toString().substring(0, 8) + "@test.com";
         org.springframework.http.ResponseEntity<java.util.Map> reg = restClient.postForEntity(
                 url("/api/v1/auth/register"),
@@ -397,7 +321,6 @@ class RuntimeWorkspaceIntegrationTest extends AbstractWireMockPgTest {
         String memberUserId = userIdOf(email);
         workspaceFixture.bindWorkspaceRole(target, memberUserId, com.cc01cc.p.xihe.cp.workspace.entity.WorkspaceRole.MEMBER);
         String token = (String) reg.getBody().get("accessToken");
-
         org.springframework.http.HttpHeaders headers = new org.springframework.http.HttpHeaders();
         headers.setContentType(org.springframework.http.MediaType.APPLICATION_JSON);
         headers.setBearerAuth(token);
@@ -405,14 +328,12 @@ class RuntimeWorkspaceIntegrationTest extends AbstractWireMockPgTest {
                 url("/api/v1/workspaces/" + target + "/materialize"),
                 new org.springframework.http.HttpEntity<>(java.util.Map.of(), headers),
                 java.util.Map.class);
-
         assertEquals(202, response.getStatusCode().value());
         assertNotNull(response.getBody());
         assertEquals("materializing", response.getBody().get("state"));
         wireMock.verify(postRequestedFor(
                 urlEqualTo("/internal/v1/runtime/workspaces/" + target + "/materialize")));
     }
-
         @Test
     void materializeRejectsForeignWorkspaceWith404() {
         String token = registerAndLogin();
@@ -426,12 +347,9 @@ class RuntimeWorkspaceIntegrationTest extends AbstractWireMockPgTest {
         assertEquals(404, response.getStatusCode().value());
         assertEquals("WORKSPACE_NOT_FOUND", response.getBody().get("code"));
     }
-
     @Tag("docker-frozen")
     @Test
     void materializePassesThroughRuntime409WorkspaceDestroying() {
-        // PLAN-0345 T2.4b (decision #11): the destroying-conflict must reach the
-        // caller as 409 WORKSPACE_DESTROYING, never collapsed into 502.
         String ownerId = UUID.randomUUID().toString();
         createdWorkspace = workspaceService.createWorkspace("mat409-ws", null, ownerId, "coding", null, "managed_import", null, "docker", null);
         String target = createdWorkspace.getId().toString();
@@ -442,7 +360,6 @@ class RuntimeWorkspaceIntegrationTest extends AbstractWireMockPgTest {
                                 + "\"title\":\"Conflict\",\"status\":409,"
                                 + "\"code\":\"WORKSPACE_DESTROYING\","
                                 + "\"detail\":\"Workspace " + target + " is being destroyed\"}")));
-
         String email = "mat409-" + UUID.randomUUID().toString().substring(0, 8) + "@test.com";
         org.springframework.http.ResponseEntity<java.util.Map> reg = restClient.postForEntity(
                 url("/api/v1/auth/register"),
@@ -451,12 +368,9 @@ class RuntimeWorkspaceIntegrationTest extends AbstractWireMockPgTest {
         String memberUserId = userIdOf(email);
         workspaceFixture.bindWorkspaceRole(target, memberUserId, com.cc01cc.p.xihe.cp.workspace.entity.WorkspaceRole.MEMBER);
         String token = (String) reg.getBody().get("accessToken");
-
         org.springframework.http.HttpHeaders headers = new org.springframework.http.HttpHeaders();
         headers.setContentType(org.springframework.http.MediaType.APPLICATION_JSON);
         headers.setBearerAuth(token);
-        // The shared test TestRestClient treats only 5xx as errors, so a 409 comes
-        // back as a normal response entity.
         org.springframework.http.ResponseEntity<java.util.Map> response = restClient.postForEntity(
                 url("/api/v1/workspaces/" + target + "/materialize"),
                 new org.springframework.http.HttpEntity<>(java.util.Map.of(), headers),
@@ -466,7 +380,6 @@ class RuntimeWorkspaceIntegrationTest extends AbstractWireMockPgTest {
         assertNotNull(response.getBody());
         assertEquals("WORKSPACE_DESTROYING", response.getBody().get("code"));
     }
-
     @Tag("docker-frozen")
     @Test
     void materializeReturns502WhenRuntimeUnreachable() {
@@ -475,7 +388,6 @@ class RuntimeWorkspaceIntegrationTest extends AbstractWireMockPgTest {
         String target = createdWorkspace.getId().toString();
         wireMock.stubFor(post(urlEqualTo("/internal/v1/runtime/workspaces/" + target + "/materialize"))
                 .willReturn(aResponse().withStatus(500)));
-
         String email = "mat502-" + UUID.randomUUID().toString().substring(0, 8) + "@test.com";
         org.springframework.http.ResponseEntity<java.util.Map> reg = restClient.postForEntity(
                 url("/api/v1/auth/register"),
@@ -484,11 +396,9 @@ class RuntimeWorkspaceIntegrationTest extends AbstractWireMockPgTest {
         String memberUserId = userIdOf(email);
         workspaceFixture.bindWorkspaceRole(target, memberUserId, com.cc01cc.p.xihe.cp.workspace.entity.WorkspaceRole.MEMBER);
         String token = (String) reg.getBody().get("accessToken");
-
         org.springframework.http.HttpHeaders headers = new org.springframework.http.HttpHeaders();
         headers.setContentType(org.springframework.http.MediaType.APPLICATION_JSON);
         headers.setBearerAuth(token);
-        // The shared test TestRestClient throws on 5xx; assert on the caught status instead.
         try {
             restClient.postForEntity(
                     url("/api/v1/workspaces/" + target + "/materialize"),
@@ -500,13 +410,6 @@ class RuntimeWorkspaceIntegrationTest extends AbstractWireMockPgTest {
             assertTrue(e.getResponseBodyAsString().contains("RUNTIME_UNAVAILABLE"));
         }
     }
-
-    /**
-     * PLAN-0614: register no longer creates a workspace; fixtures create one through the API.
-     * PLAN-0618: `storageMode` is required and the docker backend is frozen, so this fixture states the
-     * direct_attach contract explicitly (the class' WireMock Runtime stub answers the preflight).
-     */
-    /** PLAN-0618: creating a direct_attach workspace asks the Runtime for a capability probe first. */
     private void stubDirectAttachProbe() {
         wireMock.stubFor(post(urlEqualTo("/internal/v1/runtime/capabilities/direct-attach/probe"))
                 .willReturn(aResponse()
@@ -516,7 +419,6 @@ class RuntimeWorkspaceIntegrationTest extends AbstractWireMockPgTest {
                                 + "\"backendRevision\":\"builtin\",\"maturity\":\"stable\","
                                 + "\"executionMode\":\"windows-host\",\"available\":true}")));
     }
-
     private String createFixtureWorkspace(String token) {
         stubDirectAttachProbe();
         org.springframework.http.HttpHeaders headers = new org.springframework.http.HttpHeaders();
@@ -533,7 +435,6 @@ class RuntimeWorkspaceIntegrationTest extends AbstractWireMockPgTest {
         assertEquals(201, created.getStatusCode().value(), String.valueOf(created.getBody()));
         return (String) created.getBody().get("id");
     }
-
     @Test
     void createWorkspaceReturnsFlatWorkspaceJson() {
         String email = "create-shape-" + UUID.randomUUID().toString().substring(0, 8) + "@test.com";
@@ -543,12 +444,10 @@ class RuntimeWorkspaceIntegrationTest extends AbstractWireMockPgTest {
                 java.util.Map.class);
         assertEquals(201, registration.getStatusCode().value());
         String ownerId = userIdOf(email);
-        // PLAN-0614: register no longer provisions a workspace — the fixture creates (and later deletes) one.
         String existingWorkspaceId = createFixtureWorkspace((String) registration.getBody().get("accessToken"));
         wireMock.stubFor(post(urlEqualTo("/internal/v1/runtime/workspaces/delete"))
                 .willReturn(aResponse().withStatus(200)));
         workspaceService.deleteWorkspace(existingWorkspaceId, ownerId);
-
         String token = (String) registration.getBody().get("accessToken");
         org.springframework.http.HttpHeaders headers = new org.springframework.http.HttpHeaders();
         headers.setContentType(org.springframework.http.MediaType.APPLICATION_JSON);
@@ -563,7 +462,6 @@ class RuntimeWorkspaceIntegrationTest extends AbstractWireMockPgTest {
                         "acknowledgeNoIsolation", true,
                         "executionMode", "windows-host"), headers),
                 java.util.Map.class);
-
         assertEquals(201, response.getStatusCode().value());
         assertNotNull(response.getBody());
         assertTrue(response.getBody().get("id") instanceof String);
@@ -572,7 +470,6 @@ class RuntimeWorkspaceIntegrationTest extends AbstractWireMockPgTest {
         createdWorkspace = workspaceRepository.findByIdAndDeletedAtIsNull(
                 UUID.fromString((String) response.getBody().get("id"))).orElseThrow();
     }
-
     @Test
     void listWorkspacesReturnsAllActiveMemberships() {
         String email = "list-workspaces-" + UUID.randomUUID().toString().substring(0, 8) + "@test.com";
@@ -582,7 +479,6 @@ class RuntimeWorkspaceIntegrationTest extends AbstractWireMockPgTest {
                 java.util.Map.class);
         assertEquals(201, registration.getStatusCode().value());
         String token = (String) registration.getBody().get("accessToken");
-
         org.springframework.http.HttpHeaders headers = new org.springframework.http.HttpHeaders();
         headers.setContentType(org.springframework.http.MediaType.APPLICATION_JSON);
         headers.setBearerAuth(token);
@@ -596,19 +492,15 @@ class RuntimeWorkspaceIntegrationTest extends AbstractWireMockPgTest {
                         "executionMode", "windows-host"), headers),
                 java.util.Map.class);
         assertEquals(201, created.getStatusCode().value());
-
         org.springframework.http.ResponseEntity<java.util.List> response = restClient.exchange(
                 url("/api/v1/workspaces"),
                 org.springframework.http.HttpMethod.GET,
                 new org.springframework.http.HttpEntity<>(headers),
                 java.util.List.class);
-
         assertEquals(200, response.getStatusCode().value());
         assertNotNull(response.getBody());
-        // PLAN-0614: registration creates no workspace, so the fixture's explicit one is the only row.
         assertEquals(1, response.getBody().size());
     }
-
         @Test
     void workspaceImportCanBeQueuedWithoutSession() {
         wireMock.resetAll();
@@ -629,7 +521,6 @@ class RuntimeWorkspaceIntegrationTest extends AbstractWireMockPgTest {
         assertEquals(201, registration.getStatusCode().value());
         String token = (String) registration.getBody().get("accessToken");
         String workspaceId = createFixtureWorkspace(token);
-
         org.springframework.http.HttpHeaders headers = new org.springframework.http.HttpHeaders();
         headers.setContentType(org.springframework.http.MediaType.APPLICATION_JSON);
         headers.setBearerAuth(token);
@@ -640,11 +531,9 @@ class RuntimeWorkspaceIntegrationTest extends AbstractWireMockPgTest {
                         "excludeRules", java.util.List.of("node_modules", "target"),
                         "idempotencyKey", "import-test-1"), headers),
                 java.util.Map.class);
-
         assertEquals(202, accepted.getStatusCode().value());
         assertEquals("running", accepted.getBody().get("status"));
         String importId = (String) accepted.getBody().get("importId");
-
         org.springframework.http.ResponseEntity<java.util.Map> status = restClient.exchange(
                 url("/api/v1/workspace-imports/" + importId),
                 org.springframework.http.HttpMethod.GET,
@@ -652,7 +541,6 @@ class RuntimeWorkspaceIntegrationTest extends AbstractWireMockPgTest {
                 java.util.Map.class);
         assertEquals(200, status.getStatusCode().value());
         assertEquals(importId, status.getBody().get("importId"));
-
         org.springframework.http.ResponseEntity<java.util.Map> cancelled = restClient.postForEntity(
                 url("/api/v1/workspace-imports/" + importId + "/cancel"),
                 new org.springframework.http.HttpEntity<>(java.util.Map.of(), headers),
@@ -660,7 +548,6 @@ class RuntimeWorkspaceIntegrationTest extends AbstractWireMockPgTest {
         assertEquals(200, cancelled.getStatusCode().value());
         assertEquals("cancelled", cancelled.getBody().get("status"));
     }
-
         @Test
     void environmentUsesPerWorkspaceStatusInsteadOfGlobalHeartbeat() {
         String email = "env-status-" + UUID.randomUUID().toString().substring(0, 8) + "@test.com";
@@ -672,7 +559,6 @@ class RuntimeWorkspaceIntegrationTest extends AbstractWireMockPgTest {
         String workspaceId = createFixtureWorkspace((String) registration.getBody().get("accessToken"));
         createdWorkspace = workspaceRepository.findByIdAndDeletedAtIsNull(UUID.fromString(workspaceId)).orElseThrow();
         String token = (String) registration.getBody().get("accessToken");
-
         org.springframework.http.HttpHeaders internalHeaders = new org.springframework.http.HttpHeaders();
         internalHeaders.setContentType(org.springframework.http.MediaType.APPLICATION_JSON);
         internalHeaders.setBearerAuth("dev-token-not-secure");
@@ -682,7 +568,6 @@ class RuntimeWorkspaceIntegrationTest extends AbstractWireMockPgTest {
                 java.util.Map.class);
         wireMock.stubFor(get(urlEqualTo("/internal/v1/runtime/workspaces/" + workspaceId + "/status"))
                 .willReturn(aResponse().withStatus(404)));
-
         org.springframework.http.HttpHeaders userHeaders = new org.springframework.http.HttpHeaders();
         userHeaders.setBearerAuth(token);
         org.springframework.http.ResponseEntity<java.util.Map> response = restClient.exchange(
@@ -690,15 +575,9 @@ class RuntimeWorkspaceIntegrationTest extends AbstractWireMockPgTest {
                 org.springframework.http.HttpMethod.GET,
                 new org.springframework.http.HttpEntity<>(userHeaders),
                 java.util.Map.class);
-
         assertEquals(200, response.getStatusCode().value());
         assertEquals("unbound", response.getBody().get("status"));
         assertEquals("unbound", ((java.util.Map<?, ?>) response.getBody().get("runtime")).get("status"));
-
-        // PLAN-0633 C1-5 gold-path anchor: when the Runtime capability carries a fileOperations
-        // document, the environment response must deliver it as plain JSON. Before C1-1 this branch
-        // handed a Jackson-2 node to Jackson 3, whose introspection answered
-        // {"array":false,…,"nodeType":"OBJECT",…} instead of the document (Gap I/J shape, 3rd site).
         wireMock.stubFor(post(urlEqualTo("/internal/v1/runtime/workspaces/" + workspaceId + "/jobs/capabilities"))
                 .willReturn(aResponse().withStatus(200)
                         .withHeader("Content-Type", "application/json")
@@ -706,7 +585,6 @@ class RuntimeWorkspaceIntegrationTest extends AbstractWireMockPgTest {
                                 + "\"fileOperations\":{\"contractVersion\":\"v1\","
                                 + "\"executionMode\":\"windows-host\","
                                 + "\"operations\":{\"read_file\":{\"available\":true}}}}")));
-
         org.springframework.http.ResponseEntity<String> raw = restClient.exchange(
                 url("/api/v1/workspaces/" + workspaceId + "/environment"),
                 org.springframework.http.HttpMethod.GET,
@@ -716,21 +594,13 @@ class RuntimeWorkspaceIntegrationTest extends AbstractWireMockPgTest {
         assertTrue(raw.getBody().contains("\"fileOperations\":{\"contractVersion\":\"v1\""),
                 "fileOperations must reach the wire as a plain document: " + raw.getBody());
     }
-
     @Autowired
     private com.cc01cc.p.xihe.cp.auth.repository.UserRepository userRepository;
-
     private String userIdOf(String email) {
         return userRepository.findByEmail(email)
                 .orElseThrow(() -> new AssertionError("registered user not found: " + email))
                 .getId().toString();
     }
-
-    /**
-     * PLAN-0612: the workspace import fixture must not hardcode this machine's checkout path.
-     * Walk up from the Maven working directory to the repo root (identified by
-     * {@code scripts/stack-run.mjs}) and fall back to the working directory.
-     */
     private static String importSourceRoot() {
         java.nio.file.Path path = java.nio.file.Path.of(System.getProperty("user.dir")).toAbsolutePath();
         for (int depth = 0; depth < 6 && path != null; depth += 1) {

@@ -2,10 +2,8 @@ package com.cc01cc.p.xihe.cp.status;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.env.MockEnvironment;
-
 import java.util.List;
 import java.util.Map;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -14,7 +12,6 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 class VersionControllerTest {
-
     @Test
     void responseShapeIsVersionIdentityOnly() {
         MockEnvironment environment = new MockEnvironment()
@@ -28,10 +25,8 @@ class VersionControllerTest {
         when(monitor.getRuntimeHealth()).thenReturn(new HealthMonitor.ServiceHealth(
             "up", 0, 1, "up", "unknown", "", null,
             "0.1.0", "b0c68ddf", null));
-
         Map<String, Object> result = new VersionController(
             new BuildVersion(), monitor, environment).getVersion();
-
         assertEquals(List.of("stackId", "releaseChannel", "startedAt", "commit", "modules"),
             List.copyOf(result.keySet()));
         assertEquals("stack-2", result.get("stackId"));
@@ -53,17 +48,14 @@ class VersionControllerTest {
         assertEquals(List.of("version", "commit"), List.copyOf(runtime.keySet()));
         assertEquals("langgraph", agent.get("framework"));
     }
-
     @Test
     void defaultsToStackOneDevAndNullCommit() {
         MockEnvironment environment = new MockEnvironment();
         HealthMonitor monitor = mock(HealthMonitor.class);
         when(monitor.getAgentHealth()).thenReturn(new HealthMonitor.ServiceHealth("down", 3, 1));
         when(monitor.getRuntimeHealth()).thenReturn(new HealthMonitor.ServiceHealth("down", 3, 1));
-
         Map<String, Object> result = new VersionController(
             new BuildVersion(), monitor, environment).getVersion();
-
         assertEquals("stack-1", result.get("stackId"));
         assertEquals("dev", result.get("releaseChannel"));
         assertNull(result.get("commit"));
@@ -78,7 +70,6 @@ class VersionControllerTest {
         assertNull(agent.get("framework"));
         assertNull(runtime.get("version"));
     }
-
     @Test
     void invalidChannelAndCommitFallBackHonestly() {
         MockEnvironment environment = new MockEnvironment()
@@ -87,10 +78,8 @@ class VersionControllerTest {
         HealthMonitor monitor = mock(HealthMonitor.class);
         when(monitor.getAgentHealth()).thenReturn(new HealthMonitor.ServiceHealth("down", 3, 1));
         when(monitor.getRuntimeHealth()).thenReturn(new HealthMonitor.ServiceHealth("down", 3, 1));
-
         Map<String, Object> result = new VersionController(
             new BuildVersion(), monitor, environment).getVersion();
-
         assertEquals("dev", result.get("releaseChannel"));
         assertNull(result.get("commit"));
     }

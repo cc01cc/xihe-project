@@ -8,10 +8,8 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
-
 import java.io.IOException;
 import java.util.UUID;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -19,24 +17,19 @@ import static org.mockito.Mockito.doCallRealMethod;
 import static org.mockito.Mockito.doThrow;
 
 class SessionForkRecoveryServiceIntegrationTest extends AbstractIntegrationTest {
-
     @Autowired private JdbcTemplate jdbcTemplate;
     @Autowired private SessionForkRecoveryService recoveryService;
     @Autowired private SessionForkRequestRepository forkRequestRepository;
     @MockitoSpyBean private ChatAttachmentService attachmentSpy;
-
     @AfterEach
     void restoreRealCleanup() throws IOException {
         doCallRealMethod().when(attachmentSpy).deleteForkNamespaceStrict(anyString());
     }
-
     @Test
     void startupScanDrainsCleanupPendingToRetryableWithoutReplay() throws Exception {
         UUID childId = UUID.randomUUID();
         insertCleanupPendingRow(childId, "recovery-drain-" + UUID.randomUUID());
-
         recoveryService.recoverOnStartup();
-
         SessionForkRequest request = forkRequestRepository.findById(childId).orElseThrow();
         assertEquals(SessionForkRequest.RETRYABLE, request.getState());
         assertNull(request.getLastErrorCode());
@@ -48,16 +41,13 @@ class SessionForkRecoveryServiceIntegrationTest extends AbstractIntegrationTest 
                                 + "where child_session_id = ? and state = ?",
                         Integer.class, childId, SessionForkRequest.CLEANUP_PENDING));
     }
-
     @Test
     void startupScanKeepsCleanupPendingWhenCleanupStillFails() throws Exception {
         UUID childId = UUID.randomUUID();
         doThrow(new IOException("injected cleanup failure"))
                 .when(attachmentSpy).deleteForkNamespaceStrict(anyString());
         insertCleanupPendingRow(childId, "recovery-pending-" + UUID.randomUUID());
-
         recoveryService.recoverOnStartup();
-
         SessionForkRequest request = forkRequestRepository.findById(childId).orElseThrow();
         assertEquals(SessionForkRequest.CLEANUP_PENDING, request.getState());
         assertEquals("FORK_CLEANUP_FAILED", request.getLastErrorCode());
@@ -65,7 +55,6 @@ class SessionForkRecoveryServiceIntegrationTest extends AbstractIntegrationTest 
                 "select count(*) from sessions where id = ?", Integer.class, childId),
                 "a pending cleanup must keep its child Session invisible");
     }
-
     private void insertCleanupPendingRow(UUID childId, String idempotencyKey) {
         jdbcTemplate.update(
                 "insert into session_fork_requests "

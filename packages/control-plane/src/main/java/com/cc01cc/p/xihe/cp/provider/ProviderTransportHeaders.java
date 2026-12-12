@@ -7,12 +7,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.regex.Pattern;
 
-/**
- * Builds provider transport headers without letting connection metadata own
- * authentication. Authorization is injected only by the CP credential path.
- */
 public final class ProviderTransportHeaders {
-
     private static final Pattern TOKEN = Pattern.compile("[!#$%&'*+.^_`|~0-9A-Za-z-]+");
     private static final Set<String> RESERVED = Set.of(
             "authorization",
@@ -29,16 +24,13 @@ public final class ProviderTransportHeaders {
             "upgrade",
             "keep-alive",
             "te");
-
     private ProviderTransportHeaders() {
     }
-
     public static Map<String, String> acceptJson() {
         Map<String, String> headers = new LinkedHashMap<>();
         headers.put("Accept", "application/json");
         return headers;
     }
-
     public static Map<String, String> withBearer(
             Map<String, String> base, String bearerToken) {
         Map<String, String> headers = validatedCopy(base);
@@ -48,15 +40,12 @@ public final class ProviderTransportHeaders {
         }
         return headers;
     }
-
     public static Map<String, String> withCustom(
             Map<String, String> base, Map<String, String> custom) {
         Map<String, String> headers = validatedCopy(base);
         headers.putAll(custom(custom));
         return headers;
     }
-
-    /** Validate and copy a connection's non-sensitive static headers. */
     public static Map<String, String> custom(Map<String, String> custom) {
         Map<String, String> headers = new LinkedHashMap<>();
         if (custom == null) {
@@ -66,7 +55,6 @@ public final class ProviderTransportHeaders {
                 requireName(name), requireValue(name, value)));
         return headers;
     }
-
     private static Map<String, String> validatedCopy(Map<String, String> base) {
         Map<String, String> headers = new LinkedHashMap<>();
         if (base == null) {
@@ -76,7 +64,6 @@ public final class ProviderTransportHeaders {
                 requireName(name), requireValue(name, value)));
         return headers;
     }
-
     private static String requireName(String name) {
         Objects.requireNonNull(name, "header name");
         if (!TOKEN.matcher(name).matches()) {
@@ -88,7 +75,6 @@ public final class ProviderTransportHeaders {
         }
         return name;
     }
-
     private static String requireValue(String name, String value) {
         Objects.requireNonNull(value, "header value");
         for (int index = 0; index < value.length(); index++) {

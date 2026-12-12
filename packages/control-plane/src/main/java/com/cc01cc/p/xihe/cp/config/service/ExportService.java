@@ -8,21 +8,16 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import com.cc01cc.p.xihe.cp.chat.repository.SessionRepository;
 import com.cc01cc.p.xihe.cp.chat.repository.MessageRepository;
-
 import java.time.Instant;
 
 @Service
 public class ExportService {
-
     private static final Logger logger = LoggerFactory.getLogger(ExportService.class);
     private static final long EXPORT_MAX_SIZE = 500 * 1024 * 1024;
-
     private final SessionRepository sessionRepository;
     private final MessageRepository messageRepository;
     private final ObjectMapper objectMapper;
-
     private volatile Instant lastExportTime = Instant.EPOCH;
-
     public ExportService(SessionRepository sessionRepository,
                          MessageRepository messageRepository,
                          ObjectMapper objectMapper) {
@@ -30,7 +25,6 @@ public class ExportService {
         this.messageRepository = messageRepository;
         this.objectMapper = objectMapper;
     }
-
     public String exportSettings(String userId) {
         ObjectNode root = objectMapper.createObjectNode();
         root.put("exportedAt", Instant.now().toString());
@@ -39,7 +33,6 @@ public class ExportService {
         settings.put("userId", userId);
         return serialize(root);
     }
-
     public String exportChats(String userId) {
         checkRateLimit();
         ObjectNode root = objectMapper.createObjectNode();
@@ -62,7 +55,6 @@ public class ExportService {
         }
         return serialize(root);
     }
-
     private void checkRateLimit() {
         Instant now = Instant.now();
         if (now.toEpochMilli() - lastExportTime.toEpochMilli() < 30_000) {
@@ -70,7 +62,6 @@ public class ExportService {
         }
         lastExportTime = now;
     }
-
     private String serialize(ObjectNode node) {
         try {
             return objectMapper.writerWithDefaultPrettyPrinter().writeValueAsString(node);

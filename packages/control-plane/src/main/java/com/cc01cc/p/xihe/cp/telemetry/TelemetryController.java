@@ -19,7 +19,6 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
-
 import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -27,19 +26,9 @@ import java.util.Map;
 import java.util.Set;
 import java.util.regex.Pattern;
 
-/**
- * Client telemetry ingress. The batch is validated, then written to
- * the local {@code {XIHE_LOG_DIR}/telemetry.log} sink; entries carrying an
- * explicit structured {@code eventId}/{@code eventType} are additionally
- * best-effort relayed to the shared TLM service when the instance
- * {@code logging.centralTelemetryEnabled} gate and the deployment
- * XIHE_TLM_URL/XIHE_TLM_INGEST_TOKEN are configured. {@code 200 {"status":"ok"}}
- * only acknowledges the local sink — never the central relay.
- */
 @RestController
 @RequestMapping("/api/v1/telemetry")
 public class TelemetryController {
-
     static final int MAX_ENTRIES_PER_BATCH = 100;
     static final int MAX_MESSAGE_LENGTH = 8192;
     static final int MAX_EVENT_TYPE_LENGTH = 64;
@@ -59,19 +48,15 @@ public class TelemetryController {
     private static final Set<String> SCREEN_BUCKETS = Set.of("xs", "sm", "md", "lg", "xl");
     private static final Pattern EVENT_TYPE_PATTERN =
             Pattern.compile("^[a-z][a-z0-9_]*(\\.[a-z0-9_]+)+$");
-
     private static final Logger telemetryLogger;
-
     static {
         LoggerContext context = (LoggerContext) LoggerFactory.getILoggerFactory();
         telemetryLogger = context.getLogger("xihe.telemetry");
         telemetryLogger.setAdditive(false);
-
         RollingFileAppender<ILoggingEvent> appender = new RollingFileAppender<>();
         appender.setContext(context);
         appender.setName("TELEMETRY_FILE");
         appender.setFile(System.getProperty("XIHE_LOG_DIR", System.getenv().getOrDefault("XIHE_LOG_DIR", "logs")) + "/telemetry.log");
-
         SizeAndTimeBasedRollingPolicy<ILoggingEvent> policy = new SizeAndTimeBasedRollingPolicy<>();
         policy.setContext(context);
         policy.setParent(appender);
@@ -80,27 +65,22 @@ public class TelemetryController {
         policy.setTotalSizeCap(FileSize.valueOf("500MB"));
         policy.setMaxFileSize(FileSize.valueOf("100MB"));
         policy.start();
-
         RedactingLogstashEncoder encoder = new RedactingLogstashEncoder();
         encoder.setContext(context);
         encoder.start();
-
         appender.setRollingPolicy(policy);
         appender.setEncoder(encoder);
         appender.start();
         telemetryLogger.addAppender(appender);
     }
-
     private final TelemetryRelayService telemetryRelay;
     private final ObjectMapper objectMapper;
-
     public TelemetryController(@Value("${XIHE_LOG_DIR:logs}") String logDir,
                                TelemetryRelayService telemetryRelay,
                                ObjectMapper objectMapper) {
         this.telemetryRelay = telemetryRelay;
         this.objectMapper = objectMapper;
     }
-
     @PostMapping("/logs")
     @PreAuthorize("isAuthenticated()")
     public ResponseEntity<?> ingestAuth(@RequestBody TelemetryEntry.BatchRequest request) {
@@ -114,12 +94,6 @@ public class TelemetryController {
         }
         return ResponseEntity.ok(Map.of("status", "ok"));
     }
-
-    /**
-     * Server-side caps before any write/relay. An empty batch stays an accepted
-     * no-op; violations fail the whole batch with a
-     * Problem Details body and write nothing.
-     */
     ResponseEntity<?> validate(TelemetryEntry.BatchRequest request) {
         if (request == null || request.getEntries() == null || request.getEntries().isEmpty()) {
             return null;
@@ -183,15 +157,12 @@ public class TelemetryController {
         }
         return null;
     }
-
     private static boolean tooLong(String value, int max) {
         return value != null && value.length() > max;
     }
-
     private static ResponseEntity<?> invalid(String detail) {
         return ProblemDetailsHandler.problemResponse(HttpStatus.BAD_REQUEST, "INVALID_REQUEST", detail);
     }
-
     private void writeEntries(TelemetryEntry.BatchRequest request, String source) {
         if (request.getEntries() == null || request.getEntries().isEmpty()) {
             return;

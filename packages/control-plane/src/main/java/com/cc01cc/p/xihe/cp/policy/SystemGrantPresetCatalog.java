@@ -8,59 +8,25 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
-
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
-/**
- * The built-in access-role catalog.
- *
- * <p>The migration seeds these rows for PostgreSQL; this class is the same catalog expressed in
- * code so a schema built from the entities (the H2 test profile, where Flyway is disabled) is
- * seeded too, and so `scope_class` stays in {@link PermissionAtomCatalog}. The two sides must
- * agree: {@code DynamicGrantPresetMigrationTest} asserts the migrated rows equal
- * {@link #presetSeeds()}, which turns any drift into a failing test instead of a silent split.</p>
- *
- * <p>Ids are fixed constants shared with the migration so the bootstrap is idempotent and
- * cross-checkable.</p>
- */
 @Component
 public class SystemGrantPresetCatalog {
-
     private static final Logger logger = LoggerFactory.getLogger(SystemGrantPresetCatalog.class);
-
     public static final UUID SUPER_ADMIN_ID = UUID.fromString("00000000-0000-4000-8000-000000000001");
     public static final UUID ADMIN_ID = UUID.fromString("00000000-0000-4000-8000-000000000002");
     public static final UUID USER_ID = UUID.fromString("00000000-0000-4000-8000-000000000003");
     public static final UUID WS_OWNER_ID = UUID.fromString("00000000-0000-4000-8000-000000000004");
     public static final UUID WS_EDITOR_ID = UUID.fromString("00000000-0000-4000-8000-000000000005");
     public static final UUID WS_VIEWER_ID = UUID.fromString("00000000-0000-4000-8000-000000000006");
-    /** The non-administrative delegation role for agent principals. */
     public static final UUID AGENT_DELEGATOR_ID = UUID.fromString("00000000-0000-4000-8000-000000000007");
-    /**
-     * The default instance role bound to a freshly created agent principal. It is simply the base
-     * set: no atom is carved out for agents by name, and human USER keeps its own set.
-     */
     public static final UUID AGENT_USER_ID = UUID.fromString("00000000-0000-4000-8000-000000000008");
-
-    /**
-     * Three preset roles so an agent can work without executing. They are ordinary built-in roles
-     * with fixed ids in the same id space as the seeded roles, NOT a new binding tier:
-     * the scope of a role lives on the binding (see {@code GrantPreset}), so the same role may be
-     * bound at instance scope (reach) and at workspace scope (cap reach) — exec needs both, because
-     * {@code GrantIntersectionEvaluator.allows} intersects every level of the principal path.
-     */
     public static final UUID AGENT_READER_ID = UUID.fromString("00000000-0000-4000-8000-000000000009");
     public static final UUID AGENT_WORKER_ID = UUID.fromString("00000000-0000-4000-8000-000000000010");
     public static final UUID WS_RUNNER_ID = UUID.fromString("00000000-0000-4000-8000-000000000011");
-    /**
-     * The org-unit governance preset. It is an ordinary built-in preset bound <b>inside an org
-     * unit</b>; its atom set is exactly the governance whitelist
-     * ({@link OrgUnitGovernancePolicy#governanceAtoms()}), so {@code isGovernanceRole} accepts it.
-     */
     public static final UUID ORG_LEADER_ID = UUID.fromString("00000000-0000-4000-8000-000000000012");
-
     public static final String SUPER_ADMIN = "SUPER_ADMIN";
     public static final String ADMIN = "ADMIN";
     public static final String USER = "USER";
@@ -68,82 +34,39 @@ public class SystemGrantPresetCatalog {
     public static final String WS_EDITOR = "WS_EDITOR";
     public static final String WS_VIEWER = "WS_VIEWER";
     public static final String AGENT_DELEGATOR = "AGENT_DELEGATOR";
-    /** Agent default instance role — the base set. */
     public static final String AGENT_USER = "AGENT_USER";
-
-    /**
-     * Read-only agent preset — the agent counterpart of WS_VIEWER. Read plus the
-     * workspace runtime channel, nothing that writes.
-     */
     public static final String AGENT_READER = "AGENT_READER";
-    /**
-     * Read/write agent preset without exec — the "works without executing"
-     * middle ground the session-permission ladder needs (read-only and full are not enough).
-     */
     public static final String AGENT_WORKER = "AGENT_WORKER";
-    /**
-     * The workload preset that carries exec. Exec is not in the agent defaults, so execution is an
-     * explicit, per-principal act: bind WS_RUNNER at instance scope
-     * (reach) and let the workspace side grant exec as well (cap or workspace-scope binding).
-     */
     public static final String WS_RUNNER = "WS_RUNNER";
-    /** The org-unit governance preset. */
     public static final String ORG_LEADER = "ORG_LEADER";
-
-    /** The three instance-level system roles, used to keep one tier binding per user. */
     public static final List<String> INSTANCE_TIER_PRESETS = List.of(SUPER_ADMIN, ADMIN, USER);
-
-    /**
-     * The workspace preset a newly created agent principal is bound to when the caller
-     * supplies no explicit preset set. It lives here, next to the seeds, because "what a fresh agent
-     * gets by default" is a default-grant fact — {@code AgentPrincipalService} reading a local
-     * literal would be a second source of truth that drifts the day the seed changes.
-     */
     public static final String DEFAULT_AGENT_WORKSPACE_PRESET = WS_EDITOR;
-
     public record AtomRef(String actionClass, String resourcePattern) {
-
         static AtomRef wildcard(String actionClass) {
             String canonical = PermissionAtomCatalog.isCapabilityAtom(actionClass)
                     ? AtomNames.capability(actionClass)
                     : AtomNames.action(actionClass);
-            // The canonical resource comes from the registry (credential:* for the credential
-            // family, `$request` for approve — never `*` for approve, or one approval would cover
-            // every resource).
             return new AtomRef(canonical, ResourceNamespaces.canonicalResourceFor(actionClass));
         }
     }
-
     public record PresetSeed(UUID id, String name, String displayName, String description, List<AtomRef> atoms) {
     }
-
-    /** The complete {@code mcp:*} ceiling (all gateway actions), for SUPER_ADMIN and ADMIN. */
     public static List<AtomRef> mcpCeilingAtoms() {
         return PermissionCatalogData.mcpCeilingAtoms();
     }
-
     private final GrantPresetRepository roleRepository;
     private final GrantPresetAtomRepository permissionRepository;
-
     public SystemGrantPresetCatalog(GrantPresetRepository roleRepository,
                                    GrantPresetAtomRepository permissionRepository) {
         this.roleRepository = roleRepository;
         this.permissionRepository = permissionRepository;
     }
-
-    /** The built-in catalog: 3 instance roles (SUPER_ADMIN/ADMIN/USER) + 3 workspace roles. */
     public static List<PresetSeed> presetSeeds() {
         return PermissionCatalogData.presetSeeds();
     }
-
     public Optional<UUID> roleIdByName(String name) {
         return roleRepository.findByName(name).map(GrantPreset::getId);
     }
-
-    /**
-     * Idempotent bootstrap of the built-in catalog. Missing roles/atoms are inserted; existing
-     * system rows are left untouched (the migration is the canonical writer on PostgreSQL).
-     */
     @Transactional
     public void ensureSeeded() {
         int insertedRoles = 0;

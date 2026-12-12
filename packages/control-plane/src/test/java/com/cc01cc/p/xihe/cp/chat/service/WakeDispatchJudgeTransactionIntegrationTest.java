@@ -1,6 +1,5 @@
 package com.cc01cc.p.xihe.cp.chat.service;
 
-
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
@@ -29,14 +28,12 @@ import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.UnexpectedRollbackException;
 import org.springframework.transaction.support.TransactionTemplate;
-
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -51,67 +48,31 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/**
- * judge 审计写失败时的事务边界。
- *
- * <p>契约：{@link JudgeDecisionService#decide} 的 REQUIRES_NEW
- * 事务让 judge 写失败只回滚独立事务；{@code WakeDispatchService.judgeSaysSpeak()} 记录
- * {@code wake_judge_failed} 后返回 false，外层 {@code fire()} 继续写 durable
- * {@code wake_dispatch outcome=judged_no} 并正常提交。若 judge 事务自身抛出
- * {@link UnexpectedRollbackException}，{@code judgeSaysSpeak()} 记录后**重抛**，外层整轮回滚，
- * 不能把已损坏的事务伪装成成功的 {@code judged_no}。</p>
- *
- * <p>三个用例都走<b>真实事务边界</b>，不是 mock 行为测试：只 mock 两个外部边界
- * （speak-as 判定、judge 模型调用）；{@code judge_decisions} 写入用 spy（默认真实插入，两条事务
- * 边界用例显式强制失败），{@code WakeDispatchService} / {@code JudgeDecisionService} / event
- * store / repositories / transaction manager 全部用真实 Bean。
- * 测试方法**故意不加 {@code @Transactional}**：Spring 测试默认回滚会把外层提交结果藏掉。</p>
- */
 class WakeDispatchJudgeTransactionIntegrationTest extends AbstractH2Test {
-
     @Autowired
     private WakeDispatchService wakeDispatchService;
-
     @Autowired
     private SessionRepository sessions;
-
     @Autowired
     private SessionParticipantRepository participants;
-
     @Autowired
     private JdbcTemplate jdbc;
-
     @Autowired
     private PlatformTransactionManager transactionManager;
-
-    /** Boundary 1: the wake path's speak-as decision is a real production service; only its answer is stubbed. */
     @MockitoBean
     private SessionParticipantService participantService;
-
-    /** Boundary 2: the model call is external; the service around it stays real. */
     @MockitoBean
     private JudgeModelClient judgeModelClient;
-
-    /**
-     * Boundary 3: a spy, not a mock — the durable judge row is written for real unless a test stubs
-     * the insert to fail. The two transaction-boundary cases above need the forced failure; the
-     * zero-side-effect case below needs the real {@code judge_decisions} row.
-     */
     @MockitoSpyBean
     private JudgeDecisionRepository judgeDecisionRepository;
-
     @Autowired
     private UserQuestionRepository userQuestions;
-
     @Autowired
     private UserRepository users;
-
     @Autowired
     private WorkspaceRepository workspaces;
-
     @Autowired
     private ChatRunRepository chatRuns;
-
     private UUID seedJudgeParticipant() {
         Session session = new Session();
         session.setId(UUID.randomUUID());
@@ -119,14 +80,12 @@ class WakeDispatchJudgeTransactionIntegrationTest extends AbstractH2Test {
         session.setUserId(UUID.randomUUID().toString());
         session.setTitle("T2.1 judge transaction repro");
         sessions.saveAndFlush(session);
-
         SessionParticipant judge = new SessionParticipant(session.getId(),
                 SessionParticipant.KIND_AGENT, UUID.randomUUID(), SessionParticipant.ROLE_MEMBER,
                 20, SessionParticipant.WAKE_MENTION, SessionParticipant.RESPOND_JUDGE);
         judge.setId(UUID.randomUUID());
         return participants.saveAndFlush(judge).getId();
     }
-
     @Test
     void judgeAuditInsertFailureKeepsTheWakeRoundAndPersistsJudgedNo() throws JudgeModelClient.JudgeException {
         UUID participantId = seedJudgeParticipant();
@@ -134,19 +93,14 @@ class WakeDispatchJudgeTransactionIntegrationTest extends AbstractH2Test {
         stubJudgePath();
         doThrow(new DataIntegrityViolationException("judge_decisions insert failed"))
                 .when(judgeDecisionRepository).save(any(JudgeDecision.class));
-
         ListAppender<ILoggingEvent> appender = attachWakeLog();
         try {
             AtomicReference<WakeDispatchService.WakeFireResult> fireResult = new AtomicReference<>();
             TransactionTemplate template = new TransactionTemplate(transactionManager);
-
-            // REQUIRES_NEW: the failed judge insert rolls back only its own transaction, so the
-            // outer wake transaction can still commit the durable judged_no row.
             assertDoesNotThrow(() -> template.executeWithoutResult(status -> fireResult.set(
                             wakeDispatchService.fire(participantId, "mention",
                                     "wake:mention:t2.1", sessionId, null))),
                     "the outer wake transaction must commit when only the judge insert failed");
-
             assertNotNull(fireResult.get(), "fire() must return a result");
             assertEquals("judged_no", fireResult.get().outcome());
             assertFalse(fireResult.get().dispatched());
@@ -162,13 +116,11 @@ class WakeDispatchJudgeTransactionIntegrationTest extends AbstractH2Test {
         } finally {
             detachWakeLog(appender);
         }
-
         verify(participantService, times(1))
                 .judgeSpeakAs(anyString(), anyString(), anyString(), anyString());
         verify(judgeModelClient, times(1)).decide(any());
         verify(judgeDecisionRepository, times(1)).save(any(JudgeDecision.class));
     }
-
     @Test
     void unexpectedRollbackFromJudgeTransactionIsRethrownNotSwallowed() throws JudgeModelClient.JudgeException {
         UUID participantId = seedJudgeParticipant();
@@ -176,13 +128,9 @@ class WakeDispatchJudgeTransactionIntegrationTest extends AbstractH2Test {
         stubJudgePath();
         doThrow(new UnexpectedRollbackException("judge transaction commit failed"))
                 .when(judgeDecisionRepository).save(any(JudgeDecision.class));
-
         ListAppender<ILoggingEvent> appender = attachWakeLog();
         try {
             TransactionTemplate template = new TransactionTemplate(transactionManager);
-
-            // A broken judge transaction is not a refusal: the exception must reach the caller so
-            // the fan-out records dropped, rather than being swallowed into a false judged_no.
             UnexpectedRollbackException propagated = assertThrows(UnexpectedRollbackException.class,
                     () -> template.executeWithoutResult(status -> wakeDispatchService.fire(
                             participantId, "mention", "wake:mention:t2.1-rb", sessionId, null)));
@@ -196,29 +144,14 @@ class WakeDispatchJudgeTransactionIntegrationTest extends AbstractH2Test {
         } finally {
             detachWakeLog(appender);
         }
-
         verify(participantService, times(1))
                 .judgeSpeakAs(anyString(), anyString(), anyString(), anyString());
         verify(judgeModelClient, times(1)).decide(any());
         verify(judgeDecisionRepository, times(1)).save(any(JudgeDecision.class));
     }
-
-    /**
-     * The JUDGE branch decides only <em>whether to speak</em>.
-     *
-     * <p>One real {@link WakeDispatchService#fire} on a JUDGE participant whose verdict says
-     * {@code speak=false} triggers exactly one {@code decide} and must write exactly one
-     * {@code judge_decisions} row carrying the assembled {@code input_window}, and nothing else: no
-     * {@code user_questions} transition, no {@code session_participants.respond_policy} rewrite (all
-     * four enum values are snapshotted), no {@code chat_runs} insertion, and no audit beyond the
-     * pre-existing fire path's own durable {@code wake_dispatch} row. The fixture seeds real
-     * users/workspaces/sessions/chat_runs rows, so the pending question's foreign keys are real
-     * (real foreign keys) rather than dangling ids.</p>
-     */
     @Test
     void judgeDecisionWritesNoUserQuestionsNorRespondPolicy() throws JudgeModelClient.JudgeException {
         JudgeZeroSideEffects fixture = seedJudgeZeroSideEffects();
-
         Map<String, String> policiesBefore = respondPolicySnapshot(fixture.sessionId());
         assertEquals(Set.of(SessionParticipant.RESPOND_ALWAYS,
                         SessionParticipant.RESPOND_WHEN_MENTIONED,
@@ -233,20 +166,15 @@ class WakeDispatchJudgeTransactionIntegrationTest extends AbstractH2Test {
         long chatRunsBefore = rowCount("chat_runs");
         long auditLogsBefore = rowCount("audit_logs");
         long wakeDispatchBefore = contextEventCount(fixture.sessionId(), "wake_dispatch");
-
         when(participantService.judgeSpeakAs(anyString(), anyString(), anyString(), anyString()))
                 .thenReturn(SessionParticipantService.SpeakDecision.permit());
         stubJudgeVerdict("{\"speak\":false}");
-
         WakeDispatchService.WakeFireResult result = wakeDispatchService.fire(
                 fixture.judgeParticipantId(), "mention", "wake:mention:t1.2",
                 fixture.sessionId(), null);
-
         assertEquals("judged_no", result.outcome(), "speak=false must not dispatch a run");
         assertFalse(result.dispatched());
         assertNull(result.runId(), "a judged_no wake has no run");
-
-        // The judge path's only durable output is its decision row, with its input window.
         assertEquals(judgeDecisionsBefore + 1, judgeDecisionCount(fixture.sessionId()),
                 "exactly one judge_decisions row must be added");
         Map<String, Object> decision = jdbc.queryForMap(
@@ -258,8 +186,6 @@ class WakeDispatchJudgeTransactionIntegrationTest extends AbstractH2Test {
                 "CP-2 (T1.2b): the window is assembled session history, not the inline trigger=… round=… string");
         assertNull(decision.get("run_id"), "a judged_no wake has no run row");
         assertEquals("succeeded", decision.get("outcome"));
-
-        // Zero side effects on the policy column, the pending question and the run table.
         assertEquals(policiesBefore, respondPolicySnapshot(fixture.sessionId()),
                 "judging must not rewrite any respond_policy value");
         assertEquals(questionStatesBefore, userQuestionStateCounts(fixture.sessionId()),
@@ -270,8 +196,6 @@ class WakeDispatchJudgeTransactionIntegrationTest extends AbstractH2Test {
                 fixture.questionId()), "judging must not answer the question");
         assertEquals(chatRunsBefore, rowCount("chat_runs"),
                 "a judged_no wake must not create a chat run");
-
-        // The one new durable row is the fire path's own audit; JUDGE adds no audit of its own.
         assertEquals(wakeDispatchBefore + 1, contextEventCount(fixture.sessionId(), "wake_dispatch"),
                 "the fire path's wake_dispatch row is the only new durable audit");
         assertTrue(wakeDispatchPayload(fixture.sessionId()).replaceAll("\\s+", "")
@@ -279,41 +203,27 @@ class WakeDispatchJudgeTransactionIntegrationTest extends AbstractH2Test {
                 "the wake_dispatch row must carry outcome=judged_no");
         assertEquals(auditLogsBefore, rowCount("audit_logs"),
                 "JUDGE classes must not write audit_logs");
-
         verify(participantService, times(1))
                 .judgeSpeakAs(anyString(), anyString(), anyString(), anyString());
         verify(judgeModelClient, times(1)).decide(any());
         verify(judgeDecisionRepository, times(1)).save(any(JudgeDecision.class));
     }
-
-    /** Ids of the fixture; every foreign key behind the pending question is a real row. */
     private record JudgeZeroSideEffects(UUID judgeParticipantId, UUID sessionId, UUID questionId) {}
-
-    /**
-     * Fixture: real {@code users} / {@code workspaces} / {@code sessions} /
-     * {@code chat_runs} rows so the {@code user_questions} row satisfies
-     * {@code fk_user_questions_session|run|asked_by_participant|addressee} instead of
-     * pointing at dangling ids. All four {@code respond_policy} values are present in the session.
-     */
     private JudgeZeroSideEffects seedJudgeZeroSideEffects() {
         User addressee = users.saveAndFlush(new User(
                 "plan-0690-t12-" + UUID.randomUUID() + "@test.local", "hash", "T1.2 addressee"));
         Workspace workspace = workspaces.saveAndFlush(
                 new Workspace("plan-0690 T1.2 judge zero side effects"));
-
         Session session = new Session();
         session.setId(UUID.randomUUID());
         session.setWorkspaceId(workspace.getId().toString());
         session.setUserId(addressee.getId().toString());
         session.setTitle("T1.2 judge zero side effects");
         sessions.saveAndFlush(session);
-
-        // chat_runs has real FK targets; the seed row must not be dangling either.
         ChatRun run = chatRuns.saveAndFlush(new ChatRun(UUID.randomUUID().toString(),
                 session.getId().toString(), addressee.getId().toString(),
                 workspace.getId().toString(), "plan-0690-t12-" + UUID.randomUUID(),
                 "a".repeat(64), "provider", "model", "workspace", "running"));
-
         String[] policies = {SessionParticipant.RESPOND_ALWAYS,
                 SessionParticipant.RESPOND_WHEN_MENTIONED, SessionParticipant.RESPOND_JUDGE,
                 SessionParticipant.RESPOND_MUTED};
@@ -330,16 +240,12 @@ class WakeDispatchJudgeTransactionIntegrationTest extends AbstractH2Test {
             }
         }
         assertNotNull(judgeParticipantId, "the JUDGE participant must be seeded");
-
         UserQuestion question = new UserQuestion(session.getId(), run.getId(), judgeParticipantId,
                 addressee.getId(), "T1.2 pending question that must stay untouched", null);
         question.setId(UUID.randomUUID());
         UUID questionId = userQuestions.saveAndFlush(question).getId();
-
         return new JudgeZeroSideEffects(judgeParticipantId, session.getId(), questionId);
     }
-
-    /** Snapshot ①: ids and policies, ordered by id. */
     private Map<String, String> respondPolicySnapshot(UUID sessionId) {
         Map<String, String> snapshot = new LinkedHashMap<>();
         for (Map<String, Object> row : jdbc.queryForList(
@@ -350,8 +256,6 @@ class WakeDispatchJudgeTransactionIntegrationTest extends AbstractH2Test {
         }
         return snapshot;
     }
-
-    /** Snapshot ②: per-state counts of the session's questions. */
     private Map<String, Long> userQuestionStateCounts(UUID sessionId) {
         Map<String, Long> counts = new LinkedHashMap<>();
         for (Map<String, Object> row : jdbc.queryForList(
@@ -362,26 +266,21 @@ class WakeDispatchJudgeTransactionIntegrationTest extends AbstractH2Test {
         }
         return counts;
     }
-
     private long rowCount(String table) {
         return jdbc.queryForObject("SELECT count(*) FROM " + table, Long.class);
     }
-
     private String scalarString(String sql, Object argument) {
         return jdbc.queryForObject(sql, String.class, argument);
     }
-
     private void stubJudgePath() throws JudgeModelClient.JudgeException {
         when(participantService.judgeSpeakAs(anyString(), anyString(), anyString(), anyString()))
                 .thenReturn(SessionParticipantService.SpeakDecision.permit());
         stubJudgeVerdict("{\"speak\":true}");
     }
-
     private void stubJudgeVerdict(String verdictJson) throws JudgeModelClient.JudgeException {
         when(judgeModelClient.decide(any()))
                 .thenReturn(new JudgeModelClient.JudgeVerdict(verdictJson, 10L, 5L, 12L));
     }
-
     private ListAppender<ILoggingEvent> attachWakeLog() {
         Logger logger = (Logger) LoggerFactory.getLogger(WakeDispatchService.class);
         ListAppender<ILoggingEvent> appender = new ListAppender<>();
@@ -389,11 +288,9 @@ class WakeDispatchJudgeTransactionIntegrationTest extends AbstractH2Test {
         logger.addAppender(appender);
         return appender;
     }
-
     private void detachWakeLog(ListAppender<ILoggingEvent> appender) {
         ((Logger) LoggerFactory.getLogger(WakeDispatchService.class)).detachAppender(appender);
     }
-
     private long failureLogCount(ListAppender<ILoggingEvent> appender, String failureType) {
         return appender.list.stream()
                 .map(ILoggingEvent::getFormattedMessage)
@@ -401,7 +298,6 @@ class WakeDispatchJudgeTransactionIntegrationTest extends AbstractH2Test {
                 .filter(message -> message.contains("failureType=" + failureType))
                 .count();
     }
-
     private String wakeDispatchPayload(UUID sessionId) {
         String payload = jdbc.queryForObject(
                 "SELECT payload::text FROM context_events "
@@ -410,15 +306,12 @@ class WakeDispatchJudgeTransactionIntegrationTest extends AbstractH2Test {
         assertNotNull(payload, "the durable wake_dispatch row must exist");
         return payload;
     }
-
     private long contextEventCount(UUID sessionId, String eventType) {
         return jdbc.queryForObject(
                 "SELECT count(*) FROM context_events WHERE session_id = ? AND event_type = ?",
                 Long.class, sessionId.toString(), eventType);
     }
-
     private long judgeDecisionCount(UUID sessionId) {
-        // judge_decisions.session_id is UUID, not varchar.
         return jdbc.queryForObject(
                 "SELECT count(*) FROM judge_decisions WHERE session_id = ?",
                 Long.class, sessionId);

@@ -14,7 +14,6 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
-
 import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -22,35 +21,19 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
-/**
- * Orchestrates the user-triggered "release
- * execution resources" command for one Workspace.
- *
- * <p>Order: idempotent replay → active-Job / in-flight gate → durable
- * accepted operation → Runtime dispatch → settle. Authorization is done by the
- * controller entry; this service never re-checks membership,
- * but the Runtime re-checks active-Job/Destroying under its operation lock.</p>
- */
 @Service
 public class WorkspaceRuntimeReleaseService {
-
     private static final Logger logger = LoggerFactory.getLogger(WorkspaceRuntimeReleaseService.class);
-
     private static final Set<String> ACTIVE_STATUSES = Set.of(
             WorkspaceLifecycleOperation.STATUS_ACCEPTED,
             WorkspaceLifecycleOperation.STATUS_RUNNING);
-
     private static final int MAX_IDEMPOTENCY_KEY_LENGTH = 128;
-
-    /** Release outcome: {@code replayed=true} → HTTP 200 existing operation; false → 202 new. */
     public record ReleaseOutcome(Map<String, Object> operation, boolean replayed) {}
-
     private final WorkspaceLifecycleOperationRepository operations;
     private final JobStateService jobStateService;
     private final RuntimeWorkspaceClient runtimeWorkspaceClient;
     private final ApplicationContext applicationContext;
     private final WorkspaceTerminalLifecyclePort terminalSandboxes;
-
     @org.springframework.beans.factory.annotation.Autowired
     public WorkspaceRuntimeReleaseService(WorkspaceLifecycleOperationRepository operations,
                                           JobStateService jobStateService,
@@ -63,16 +46,9 @@ public class WorkspaceRuntimeReleaseService {
         this.applicationContext = applicationContext;
         this.terminalSandboxes = terminalSandboxes;
     }
-
     private WorkspaceRuntimeReleaseService self() {
         return applicationContext.getBean(WorkspaceRuntimeReleaseService.class);
     }
-
-    /**
-     * The workspace's most recent lifecycle operation, for the environment
-     * projection. Lives here because this service owns {@code workspace_lifecycle_operations};
-     * controllers must not reach for the repository themselves.
-     */
     @Transactional(readOnly = true)
     public Optional<WorkspaceLifecycleOperation> latestForWorkspace(UUID workspaceId) {
         if (workspaceId == null) {
@@ -80,7 +56,6 @@ public class WorkspaceRuntimeReleaseService {
         }
         return operations.findFirstByWorkspaceIdOrderByCreatedAtDesc(workspaceId);
     }
-
     public ReleaseOutcome release(String workspaceId, String userId, String idempotencyKey) {
         if (idempotencyKey == null || idempotencyKey.isBlank()) {
             throw new CpApiException(HttpStatus.BAD_REQUEST, "IDEMPOTENCY_KEY_REQUIRED",
@@ -95,15 +70,11 @@ public class WorkspaceRuntimeReleaseService {
         if (workspaceUuid == null || userUuid == null) {
             throw new CpApiException(HttpStatus.NOT_FOUND, "WORKSPACE_NOT_FOUND", "Workspace not found");
         }
-
-        // 1) Idempotent replay: same key returns the existing operation.
         Optional<WorkspaceLifecycleOperation> replay =
                 operations.findByUserIdAndWorkspaceIdAndIdempotencyKey(userUuid, workspaceUuid, idempotencyKey);
         if (replay.isPresent()) {
             return new ReleaseOutcome(view(replay.get()), true);
         }
-
-        // 2) Gates: an active Job, or another in-flight release, blocks release.
         if (jobStateService.hasRunningForWorkspace(workspaceId)) {
             throw new CpApiException(HttpStatus.CONFLICT, "WORKSPACE_BUSY",
                     "Workspace has an active job; release is refused");
@@ -112,8 +83,6 @@ public class WorkspaceRuntimeReleaseService {
             throw new CpApiException(HttpStatus.CONFLICT, "WORKSPACE_BUSY",
                     "Another release operation is in flight for this workspace");
         }
-
-        // 3) Durable accepted operation (unique indexes close the remaining race).
         WorkspaceLifecycleOperation op;
         try {
             op = self().insertAccepted(workspaceUuid, userUuid, idempotencyKey);
@@ -130,8 +99,6 @@ public class WorkspaceRuntimeReleaseService {
         }
         logger.info("[LIFECYCLE] service=cp event=workspace_release_accepted releaseOperationId={} workspaceId={}",
                 op.getId(), workspaceId);
-
-        // 4) Dispatch to Runtime; CP is the durable writer, Runtime returns facts.
         RuntimeWorkspaceClient.ReleaseResult result =
                 runtimeWorkspaceClient.release(workspaceId, op.getId().toString());
         if (result.unreachable()) {
@@ -142,13 +109,8 @@ public class WorkspaceRuntimeReleaseService {
         }
         if (result.problemCode() != null) {
             markTerminalProjectionUnknown(workspaceUuid, "RUNTIME_RELEASE_REJECTED");
-            // Pass Runtime Problem status/code through unchanged
-            // (409 WORKSPACE_BUSY / WORKSPACE_DESTROYING must not collapse).
             String code = result.problemCode();
             if (isRetryableConflict(code)) {
-                // The Runtime lock may still be held by an in-flight materialize;
-                // this rejection is transient, so do NOT consume the idempotency
-                // key — discard the accepted row so a same-key retry can dispatch.
                 self().discard(op.getId());
             } else {
                 self().settle(op.getId(), WorkspaceLifecycleOperation.STATUS_FAILED, null, code);
@@ -160,7 +122,6 @@ public class WorkspaceRuntimeReleaseService {
             }
             throw new CpApiException(status, code, result.problemDetail());
         }
-
         boolean cleanupFailed = result.body() != null
                 && Boolean.TRUE.equals(result.body().get("cleanupFailed"));
         if (cleanupFailed) {
@@ -178,7 +139,6 @@ public class WorkspaceRuntimeReleaseService {
         }
         return new ReleaseOutcome(view(operations.findById(op.getId()).orElse(op)), false);
     }
-
     private boolean markTerminalProjectionReleased(UUID workspaceId) {
         try {
             WorkspaceTerminalLifecyclePort registry = registryFromContext();
@@ -195,7 +155,6 @@ public class WorkspaceRuntimeReleaseService {
             return false;
         }
     }
-
     private void markTerminalProjectionUnknown(UUID workspaceId, String reason) {
         try {
             WorkspaceTerminalLifecyclePort registry = registryFromContext();
@@ -208,7 +167,6 @@ public class WorkspaceRuntimeReleaseService {
                     workspaceId, e.getClass().getName(), e);
         }
     }
-
     private WorkspaceTerminalLifecyclePort registryFromContext() {
         if (terminalSandboxes != null) {
             return terminalSandboxes;
@@ -217,7 +175,6 @@ public class WorkspaceRuntimeReleaseService {
                 applicationContext.getBeanProvider(WorkspaceTerminalLifecyclePort.class);
         return provider == null ? null : provider.getIfAvailable();
     }
-
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public WorkspaceLifecycleOperation insertAccepted(UUID workspaceId, UUID userId, String idempotencyKey) {
         WorkspaceLifecycleOperation row = new WorkspaceLifecycleOperation();
@@ -228,7 +185,6 @@ public class WorkspaceRuntimeReleaseService {
         row.setStatus(WorkspaceLifecycleOperation.STATUS_ACCEPTED);
         return operations.save(row);
     }
-
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void settle(UUID id, String status, String reason, String errorCode) {
         operations.findByIdForUpdate(id).ifPresent(row -> {
@@ -241,18 +197,13 @@ public class WorkspaceRuntimeReleaseService {
             operations.save(row);
         });
     }
-
-    /** Transient Runtime rejections that must not consume the idempotency key. */
     private static boolean isRetryableConflict(String code) {
         return "WORKSPACE_BUSY".equals(code) || "WORKSPACE_DESTROYING".equals(code);
     }
-
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void discard(UUID id) {
         operations.deleteById(id);
     }
-
-    /** Wire projection of one operation (camelCase). */
     public static Map<String, Object> view(WorkspaceLifecycleOperation op) {
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("releaseOperationId", op.getId() == null ? null : op.getId().toString());
@@ -264,7 +215,6 @@ public class WorkspaceRuntimeReleaseService {
         body.put("endedAt", op.getEndedAt() == null ? null : op.getEndedAt().toString());
         return body;
     }
-
     private static UUID parseUuid(String value) {
         if (value == null || value.isBlank()) {
             return null;

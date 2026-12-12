@@ -23,7 +23,6 @@ import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
-
 import java.net.URI;
 import java.time.Duration;
 import java.util.LinkedHashMap;
@@ -34,12 +33,8 @@ import java.util.UUID;
 @RestController
 @RequestMapping("/api/v1/sessions")
 public class SessionController {
-
     private static final Logger logger = LoggerFactory.getLogger(SessionController.class);
-
-    /** 删除路径等待终态投递的上界 N=2s。 */
     private static final Duration SESSION_DELETE_SSE_WAIT = Duration.ofSeconds(2);
-
     private final SessionService sessionService;
     private final SessionForkService sessionForkService;
     private final com.cc01cc.p.xihe.cp.chat.service.SessionDerivedStateService derivedStateService;
@@ -50,7 +45,6 @@ public class SessionController {
     private final com.cc01cc.p.xihe.cp.operation.JobScopeClosureService jobScopeClosureService;
     private final SessionCreationService sessionCreationService;
     private final SessionParticipantService sessionParticipantService;
-
     public SessionController(SessionService sessionService,
                              SessionForkService sessionForkService,
                              com.cc01cc.p.xihe.cp.chat.service.SessionDerivedStateService derivedStateService,
@@ -72,12 +66,6 @@ public class SessionController {
         this.sessionCreationService = sessionCreationService;
         this.sessionParticipantService = sessionParticipantService;
     }
-
-    /**
-     * The Session view's {@code agentPrincipalId} is the first enabled Agent in the
-     * default TO set. An empty default TO renders the field as null (display class — no exception,
-     * and never a fallback to the dropped {@code sessions.agent_principal_id} column).
-     */
     private Map<String, Object> view(Session session) {
         UUID primaryPrincipalId = sessionParticipantService.defaultToPrincipalIdFor(session.getId()).orElse(null);
         var effective = sessionService.effectiveWorkingRoot(session).orElse(null);
@@ -85,12 +73,6 @@ public class SessionController {
                 effective == null ? null : effective.rootId(),
                 effective == null ? null : effective.source());
     }
-
-    /**
-     * The optional {@code scope} parameter selects the workspace-less read face.
-     * Without it the behaviour is unchanged (workspace context required); an unknown value is a
-     * client input error, answered 400 INVALID_SCOPE like the other scope-bearing routes.
-     */
     @GetMapping
     @PreAuthorize("isAuthenticated()")
     public ResponseEntity<?> list(
@@ -106,7 +88,6 @@ public class SessionController {
             return ProblemDetailsHandler.workspaceContextRequired();
         }
         List<Session> readable = sessionService.listReadable(userId, workspaceId, scope);
-        // One batched default-TO read for the whole page (no per-Session query).
         Map<UUID, UUID> primaries = sessionParticipantService.defaultToPrincipalIdsFor(
                 readable.stream().map(Session::getId).toList());
         List<Map<String, Object>> sessions = readable.stream()
@@ -114,7 +95,6 @@ public class SessionController {
                 .toList();
         return ResponseEntity.ok(Map.of("sessions", sessions));
     }
-
     @PostMapping("/{sessionId}/fork")
     @PreAuthorize("isAuthenticated()")
     public ResponseEntity<?> fork(@PathVariable String sessionId,
@@ -141,10 +121,6 @@ public class SessionController {
             return ProblemDetailsHandler.problemResponse(e.getStatus(), e.getCode(), e.getMessage());
         }
     }
-
-    // User-facing manual compaction. The context
-    // controller exposes the same operation on /internal/v1 (service-only);
-    // this is the browser-reachable entry with USER ownership checks.
     @PostMapping("/{sessionId}/compact")
     @PreAuthorize("isAuthenticated()")
     public ResponseEntity<?> compact(@PathVariable String sessionId,
@@ -162,8 +138,6 @@ public class SessionController {
             return ProblemDetailsHandler.problemResponse(
                     HttpStatus.BAD_REQUEST, "INVALID_REQUEST", "branchId must be a UUID");
         }
-        // A manual compaction must not tear context out from under an active run
-        // (no tools in flight during compaction).
         if (activeRunRegistry.hasActive(sessionId)) {
             return ProblemDetailsHandler.problemResponse(
                     HttpStatus.CONFLICT, "BRANCH_LOCK",
@@ -190,7 +164,6 @@ public class SessionController {
                 "createdAt", event.getCreatedAt().toString()
         ));
     }
-
     @GetMapping("/{sessionId}")
     @PreAuthorize("isAuthenticated()")
     public ResponseEntity<?> get(@PathVariable String sessionId) {
@@ -202,7 +175,6 @@ public class SessionController {
             return ProblemDetailsHandler.problemResponse(e.getStatus(), e.getCode(), e.getMessage());
         }
     }
-
     @GetMapping("/{sessionId}/derived-state")
     @PreAuthorize("isAuthenticated()")
     public ResponseEntity<?> derivedState(@PathVariable String sessionId) {
@@ -220,7 +192,6 @@ public class SessionController {
             return ProblemDetailsHandler.problemResponse(e.getStatus(), e.getCode(), e.getMessage());
         }
     }
-
     @PostMapping
     @PreAuthorize("isAuthenticated()")
     public ResponseEntity<?> create(
@@ -235,7 +206,6 @@ public class SessionController {
             return ProblemDetailsHandler.problemResponse(e.getStatus(), e.getCode(), e.getMessage());
         }
     }
-
     @PatchMapping("/{sessionId}")
     @PreAuthorize("isAuthenticated()")
     public ResponseEntity<?> update(
@@ -262,7 +232,6 @@ public class SessionController {
             return ProblemDetailsHandler.problemResponse(e.getStatus(), e.getCode(), e.getMessage());
         }
     }
-
     @PatchMapping("/{sessionId}/api-request-template")
     @PreAuthorize("isAuthenticated()")
     public ResponseEntity<?> updateContextTemplate(@PathVariable String sessionId,
@@ -280,11 +249,6 @@ public class SessionController {
             return ProblemDetailsHandler.problemResponse(e.getStatus(), e.getCode(), e.getMessage());
         }
     }
-
-    /**
-     * 把已存在的"裸会话"按默认绑定重绑（老数据补救路径）。
-     * 幂等：已绑定则原样返回；无可用默认配置 ⇒ 400 PROVIDER_REQUIRED。
-     */
     @PostMapping("/{sessionId}/bind-defaults")
     @PreAuthorize("isAuthenticated()")
     public ResponseEntity<?> bindDefaults(@PathVariable String sessionId) {
@@ -296,29 +260,17 @@ public class SessionController {
             return ProblemDetailsHandler.problemResponse(e.getStatus(), e.getCode(), e.getMessage());
         }
     }
-
     @DeleteMapping("/{sessionId}")
     @PreAuthorize("isAuthenticated()")
     public ResponseEntity<?> delete(@PathVariable String sessionId) {
         String userId = TenantContext.getUserId();
         String workspaceId = TenantContext.getWorkspaceId();
         try {
-            // 授权校验 → 删除事务外取消在飞 run +
-            // 有界等待终态投递 → 删除事务 → 成功后 complete（删除失败保留连接）。
-            // Reject an already-copying fork before cancellation has any side effect,
-            // and record the durable delete intent in the
-            // same short lock: later fork claims/mutations get SESSION_DELETING, so the
-            // lock-free cancellation window below can no longer race a fork claim.
-            // Re-entrant: a retried DELETE resumes from here; the intent has no undo.
             sessionService.beginDeleteIntent(sessionId, userId, workspaceId);
             List<String> inFlightRuns = chatRunCancellationService.cancelInFlightForSession(
                     sessionId, userId, workspaceId, "session_deleted");
             chatRunCancellationService.awaitTerminalDelivery(
                     sessionId, inFlightRuns, SESSION_DELETE_SSE_WAIT);
-            // Session 硬删前关闭 scope=session 的 active Job。
-            // Close Session-scoped Jobs before deleting the owner Session; purge
-            // Session-owned MCP invocations as part of the same deletion lifecycle.
-            // Session-scoped Jobs must not outlive their Session.
             try {
                 jobScopeClosureService.closeSessionScope(sessionId);
             } catch (RuntimeException e) {
@@ -338,7 +290,6 @@ public class SessionController {
             throw e;
         }
     }
-
     private Map<String, Object> toForkView(Session session) {
         Map<String, Object> forked = view(session);
         forked.put("kind", session.getKind());
@@ -347,43 +298,27 @@ public class SessionController {
         forked.put("spawnedAt", session.getSpawnedAt() == null ? null : session.getSpawnedAt().toString());
         return forked;
     }
-
     private static Map<String, Object> toSummary(Session session, UUID agentPrincipalId) {
         Map<String, Object> view = new LinkedHashMap<>();
         view.put("id", session.getId());
         view.put("title", session.getTitle());
-        // Delegation projection — the sidebar draws the parent/child tree from the
-        // LIST (the detail view already carried these; without them the UI needs N+1 GETs).
         view.put("kind", session.getKind());
         view.put("spawnedFromSessionId", session.getSpawnedFromSessionId());
         view.put("spawnedAt", session.getSpawnedAt() == null ? null : session.getSpawnedAt().toString());
-        // WorkspaceView uses the list projection to select an existing session
-        // when entering a workspace. Omitting this field makes direct workspace
-        // navigation create a duplicate session.
         view.put("workspaceId", session.getWorkspaceId());
-        // The owner is sessions.user_id (no OWNER participant row); the UI uses this
-        // projection to decide whether Session settings are editable for the current user.
         view.put("ownerUserId", session.getUserId());
         view.put("workingRootId", session.getWorkingRootId());
-        // The list projection's agentPrincipalId is the first enabled Agent in the
-        // default TO set (resolved once per page by `list()`), not the sessions column.
         view.put("agentPrincipalId", agentPrincipalId == null ? null : agentPrincipalId.toString());
         view.put("contextTemplateLayer", session.getContextTemplateLayer());
         view.put("contextTemplateId", session.getContextTemplateId());
         view.put("contextTemplateVersion", session.getContextTemplateVersion());
         view.put("isolation", session.getIsolationMode() == null
                 ? Session.ISOLATION_WORKSPACE : session.getIsolationMode());
-        // Chat binding must be projected on the LIST too. The UI's provider
-        // guard reads the session row (`hasBinding` = providerConnectionId); a missing field made every
-        // send re-run `POST bind-defaults` + toast on a real stack although the session was already
-        // bound (the single-session GET carried the fields). Same three fields/values as
-        // `SessionViews.toView` — do not extend this projection further.
         view.put("providerConnectionId", session.getProviderConnectionId());
         view.put("modelProvider", session.getModelProvider());
         view.put("modelName", session.getModelName());
         return view;
     }
-
     public record ContextTemplateBindingRequest(String layer, String templateId, Integer version, Long connectionRevision) {
         public ContextTemplateBindingRequest(String layer, String templateId, Integer version) {
             this(layer, templateId, version, null);
@@ -400,7 +335,6 @@ public class SessionController {
                     null, false, null, false);
         }
     }
-
     private static ContextTemplateService.TemplateSelection selection(String layer, String id, Integer version) {
         if (layer == null && id == null && version == null) {
             return null;
@@ -410,7 +344,4 @@ public class SessionController {
         }
         return new ContextTemplateService.TemplateSelection(layer, id, version);
     }
-
 }
-
-

@@ -6,14 +6,11 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
-
 import java.util.Map;
 
 @RestController
 public class LogController {
-
     private static final Logger logger = LoggerFactory.getLogger("xihe.ui");
-
     @PostMapping("/api/v1/logs")
     public ResponseEntity<Map<String, String>> ingest(@RequestBody LogEntry.BatchRequest request) {
         if (request.getEntries() == null || request.getEntries().isEmpty()) {

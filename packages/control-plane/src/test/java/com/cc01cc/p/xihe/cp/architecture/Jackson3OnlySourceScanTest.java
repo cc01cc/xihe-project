@@ -1,7 +1,6 @@
 package com.cc01cc.p.xihe.cp.architecture;
 
 import org.junit.jupiter.api.Test;
-
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -12,20 +11,15 @@ import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 
-/** task-1822: CP-owned Java sources use Jackson 3 and never import Jackson 2 core or databind. */
 class Jackson3OnlySourceScanTest {
-
     private static final List<Path> SOURCE_ROOTS = List.of(
             Path.of("src/main/java"), Path.of("src/test/java"));
-
     private static final Pattern JACKSON2 = Pattern.compile(
             "\\bcom\\.fasterxml\\.jackson\\.(?:core|databind|datatype|module|dataformat)"
                     + "(?:\\.[A-Za-z_$][\\w$]*)*");
-
     @Test
     void cpSourcesDoNotUseJackson2CoreOrDatabind() throws IOException {
         Map<String, String> sources = new LinkedHashMap<>();
@@ -36,21 +30,18 @@ class Jackson3OnlySourceScanTest {
                 }
             }
         }
-
         List<String> violations = scanSources(sources);
         assertEquals(List.of(), violations,
                 "CP-owned code must use tools.jackson. Jackson 2 core/databind is allowed only "
                         + "behind a registered third-party boundary, never imported by XH sources: "
                         + violations);
     }
-
     @Test
     void pomDropsTheJackson2StarterBridge() throws IOException {
         String pom = Files.readString(Path.of("pom.xml"));
         assertFalse(pom.contains("<artifactId>spring-boot-jackson2</artifactId>"),
                 "the CP no longer needs Spring Boot's Jackson 2 bridge");
     }
-
     @Test
     void gateDetectsCodeAndIgnoresCommentsStringsAndAnnotations() {
         Map<String, String> fixtures = new LinkedHashMap<>();
@@ -76,13 +67,11 @@ class Jackson3OnlySourceScanTest {
                 "class Jackson3 {",
                 "    JsonNode value;",
                 "}"));
-
         assertEquals(List.of(
                         "bad/FullyQualified.java:2 com.fasterxml.jackson.databind.JsonNode",
                         "bad/Imported.java:1 com.fasterxml.jackson.core.JsonFactory"),
                 scanSources(fixtures));
     }
-
     static List<String> scanSources(Map<String, String> sources) {
         List<String> violations = new ArrayList<>();
         for (Map.Entry<String, String> entry : sources.entrySet()) {
@@ -97,8 +86,6 @@ class Jackson3OnlySourceScanTest {
         }
         return List.copyOf(violations);
     }
-
-    /** Replaces comments and literal bodies with spaces while preserving line boundaries. */
     private static String maskCommentsAndLiterals(String source) {
         StringBuilder masked = new StringBuilder(source.length());
         int index = 0;

@@ -8,55 +8,24 @@ import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.node.ObjectNode;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
 import java.time.Instant;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 
-/**
- * The only place where a memory row and its structured provenance refs are written.
- *
- * <p>Both the explicit channel ({@code tool|ui|cli}) and the passive producer
- * ({@code passive.summary|passive.judge}) enter here; {@code AgentMemoryService} stays the public
- * facade so callers and wire semantics see one write entry. The decision rules move with the
- * write:</p>
- * <ul>
- *   <li>a {@code tool} write without a ref is a candidate; with a ref it may be active, because a
- *       tool assertion without provenance must not become injectable by accident;</li>
- *   <li>passive writes still only produce candidates;</li>
- *   <li>all owner coordinates and all ref columns are derived from server-side inputs, never from
- *       a request body;</li>
- *   <li>the memory row and its refs share one transaction. A ref failure rolls the whole write back,
- *       so there is no memory without its promised provenance.</li>
- * </ul>
- *
- * <p>Dedupe is {@code (owner shape, content_sha256)} as the schema's unique indexes declare it; a
- * hit keeps the original provenance and only refreshes {@code updated_at}. Within one memory, the
- * same ref coordinates are written once (idempotent), which is why a retried explicit write cannot
- * grow duplicate refs.</p>
- */
 @Service
 public class MemoryWriteService {
-
-    /** A bounded reference supplied by the server-side write channel. */
     public record Ref(String refKind, String refId, UUID workspaceId, UUID sessionId, UUID runId,
                       String locator, String excerptHash) {
-
-        /** A locator-less reference: the common shape when only the resource identity is known. */
         public static Ref of(String refKind, String refId, UUID workspaceId, UUID sessionId,
                              UUID runId) {
             return new Ref(refKind, refId, workspaceId, sessionId, runId, null, null);
         }
     }
-
-    /** Explicit channel write: owner coordinates are chosen by the caller, content by the channel. */
     public record ExplicitWrite(AgentMemoryService.MemoryOwner owner, UUID authzWorkspaceId,
                                 String content, String origin, String sourceRef, boolean pinned,
                                 String actorId, List<Ref> refs, String slotKey, boolean conflict) {
-
-        /** Convenience constructor: no slot, content-only dedupe. */
         public ExplicitWrite(AgentMemoryService.MemoryOwner owner, UUID authzWorkspaceId,
                              String content, String origin, String sourceRef, boolean pinned,
                              String actorId, List<Ref> refs) {
@@ -64,19 +33,15 @@ public class MemoryWriteService {
                     null, false);
         }
     }
-
-    /** Passive producer write: always a candidate and never pinned. */
     public record PassiveWrite(AgentMemoryService.MemoryOwner owner, UUID authzWorkspaceId,
                                String content, String origin, String sourceRef, String actorId,
                                List<Ref> refs) {}
-
     private final AgentMemoryRepository memories;
     private final MemoryRefWriter refs;
     private final MemorySlotWriter slots;
     private final EntityManager entityManager;
     private final AuditLogger auditLogger;
     private final ObjectMapper objectMapper;
-
     public MemoryWriteService(AgentMemoryRepository memories, MemoryRefWriter refs,
                               MemorySlotWriter slots,
                               EntityManager entityManager, AuditLogger auditLogger,
@@ -88,8 +53,6 @@ public class MemoryWriteService {
         this.auditLogger = auditLogger;
         this.objectMapper = objectMapper;
     }
-
-    /** The explicit path. {@code tool} without refs is candidate; otherwise an active write. */
     @Transactional
     public AgentMemory remember(ExplicitWrite write) {
         Objects.requireNonNull(write, "write");
@@ -107,7 +70,6 @@ public class MemoryWriteService {
         String hash = AgentMemoryNormalizer.sha256Hex(normalized);
         String slotKey = MemoryWriteRules.optionalBounded("memory slotKey", write.slotKey(),
                 AgentMemory.MAX_SLOT_KEY_LENGTH);
-
         Optional<AgentMemory> existing = findLiveByOwner(owner, hash);
         if (slotKey != null) {
             return rememberInSlot(write, owner, origin, sourceRef, pinned, validatedRefs,
@@ -119,8 +81,6 @@ public class MemoryWriteService {
                 return promote(row, owner, origin, sourceRef, normalized, pinned,
                         write.actorId(), write.authzWorkspaceId(), validatedRefs);
             }
-            // A dedupe hit keeps the assertion and its original provenance; the same ref coordinates
-            // are still recorded so a provenance backfill is not lost.
             refs.writeIfAbsent(row, validatedRefs);
             row.setUpdatedAt(Instant.now());
             AgentMemory saved = memories.saveAndFlush(row);
@@ -128,14 +88,11 @@ public class MemoryWriteService {
                     write.authzWorkspaceId(), origin, sourceRef);
             return saved;
         }
-
         AgentMemory memory = newMemory(owner);
         memory.setContent(normalized);
         memory.setContentSha256(hash);
         memory.setOrigin(origin);
         memory.setSourceRef(sourceRef);
-        // A tool assertion without a ref has no verified source and must stay a candidate.
-        // An explicit channel with refs may be active; passive never reaches this branch.
         memory.setLifecycleState(stateFor(origin, validatedRefs));
         memory.setPinned(pinned);
         if (pinned) {
@@ -147,22 +104,6 @@ public class MemoryWriteService {
                 write.authzWorkspaceId(), origin, sourceRef);
         return saved;
     }
-
-    /**
-     * The slot-aware explicit write.
-     *
-     * <p>Two rules meet here and must not be confused:</p>
-     * <ul>
-     *   <li>content dedupe is owner-wide ({@code content_sha256}, the unique dedupe indexes) and
-     *       decides whether the
-     *       assertion already exists;</li>
-     *   <li>a slot is one semantic position inside the same owner tuple. An UPDATE supersedes every
-     *       live row in that slot; a CONFLICT keeps them active and joins one group.</li>
-     * </ul>
-     * <p>A row that leaves the conflict group rejoins the one-live-row index immediately, which is
-     * why an UPDATE clears the surviving row's group and the slot unique index excludes conflict
-     * members.</p>
-     */
     private AgentMemory rememberInSlot(ExplicitWrite write, AgentMemoryService.MemoryOwner owner,
                                        String origin, String sourceRef, boolean pinned,
                                        List<Ref> validatedRefs, String normalized, String hash,
@@ -173,10 +114,6 @@ public class MemoryWriteService {
             if (row.getSlotKey() != null && !slotKey.equals(row.getSlotKey())) {
                 throw MemoryWriteRules.invalid("memory content already occupies another slot");
             }
-            // Conflict rows must leave the slot index (which excludes conflict members) before
-            // this row joins the group. In the UPDATE branch the survivors move to
-            // {@code STATE_SUPERSEDED}, so no such
-            // ordering exists. For a one-member conflict the row itself must carry a group id too.
             boolean multiMember = slotRows.stream()
                     .anyMatch(candidate -> !Objects.equals(candidate.getId(), row.getId()));
             UUID groupId = write.conflict() && multiMember
@@ -207,7 +144,6 @@ public class MemoryWriteService {
                     write.authzWorkspaceId(), origin, sourceRef);
             return saved;
         }
-
         AgentMemory memory = newMemory(owner);
         memory.setContent(normalized);
         memory.setContentSha256(hash);
@@ -232,12 +168,6 @@ public class MemoryWriteService {
                 write.authzWorkspaceId(), origin, sourceRef);
         return saved;
     }
-
-    /**
-     * Puts every live slot member into one conflict group. The rows are flushed before the new
-     * member arrives: the slot unique index ignores conflict members, and the order makes that
-     * predicate visible to the database before the second live row is inserted.
-     */
     private UUID joinConflictGroup(List<AgentMemory> rows) {
         UUID groupId = rows.stream()
                 .map(AgentMemory::getConflictGroupId)
@@ -254,11 +184,6 @@ public class MemoryWriteService {
         }
         return groupId;
     }
-
-    /**
-     * The update path's slot branch: every other live member moves to {@code STATE_SUPERSEDED};
-     * the survivor points at the newest.
-     */
     private UUID supersedeOthers(List<AgentMemory> others, AgentMemory survivor) {
         if (others.isEmpty()) {
             return null;
@@ -268,8 +193,6 @@ public class MemoryWriteService {
         survivor.setSupersedesMemoryId(others.get(0).getId());
         return null;
     }
-
-    /** Members moved to {@code STATE_SUPERSEDED} are not pinned: the schema keeps {@code pinned ⇒ active}. */
     private static void supersedeSlot(List<AgentMemory> rows) {
         for (AgentMemory row : rows) {
             row.setLifecycleState(AgentMemory.STATE_SUPERSEDED);
@@ -279,8 +202,6 @@ public class MemoryWriteService {
             }
         }
     }
-
-    /** The passive path: always a candidate, never pinned, still with structured refs. */
     @Transactional
     public Optional<AgentMemory> rememberPassive(PassiveWrite write) {
         Objects.requireNonNull(write, "write");
@@ -291,7 +212,6 @@ public class MemoryWriteService {
         List<Ref> validatedRefs = refs.validate(write.refs());
         String normalized = MemoryWriteRules.normalizeContent(write.content());
         String hash = AgentMemoryNormalizer.sha256Hex(normalized);
-
         Optional<AgentMemory> existing = findLiveByOwner(owner, hash);
         if (existing.isPresent()) {
             AgentMemory row = existing.get();
@@ -305,7 +225,6 @@ public class MemoryWriteService {
                     write.authzWorkspaceId(), origin, sourceRef);
             return Optional.of(saved);
         }
-
         AgentMemory memory = newMemory(owner);
         memory.setContent(normalized);
         memory.setContentSha256(hash);
@@ -319,8 +238,6 @@ public class MemoryWriteService {
                 write.authzWorkspaceId(), origin, sourceRef);
         return Optional.of(saved);
     }
-
-    /** The only candidate → active transition: an explicit channel wrote the same assertion. */
     private AgentMemory promote(AgentMemory row, AgentMemoryService.MemoryOwner owner, String origin,
                                 String sourceRef, String normalized, boolean pinned, String actorId,
                                 UUID authzWorkspaceId, List<Ref> validatedRefs) {
@@ -336,17 +253,10 @@ public class MemoryWriteService {
         audit(AgentMemoryService.AUDIT_PROMOTED, saved, actorId, authzWorkspaceId, origin, sourceRef);
         return saved;
     }
-
-    /**
-     * A write without refs for an explicit channel that is not {@code tool} remains active (the
-     * UI/CLI already carry its own source_ref). A tool write needs at least one ref to leave
-     * candidate. A passive write never calls this method.
-     */
     private static String stateFor(String origin, List<Ref> validatedRefs) {
         return AgentMemory.ORIGIN_TOOL.equals(origin) && validatedRefs.isEmpty()
                 ? AgentMemory.STATE_CANDIDATE : AgentMemory.STATE_ACTIVE;
     }
-
     private AgentMemory newMemory(AgentMemoryService.MemoryOwner owner) {
         AgentMemory memory = new AgentMemory();
         memory.setOwnerKind(owner.ownerKind());
@@ -359,36 +269,14 @@ public class MemoryWriteService {
         memory.setInjectable(true);
         return memory;
     }
-
-    /**
-     * The update path's collision probe: same live-row predicate as the write path, so an
-     * assertion in {@code STATE_INVALIDATED}/{@code STATE_SUPERSEDED} does not block an edit that
-     * would otherwise be legal under the dedupe key. Package-private: this is an internal service
-     * seam, not a new write API.
-     */
     Optional<AgentMemory> findLiveOwnerRow(AgentMemoryService.MemoryOwner owner, String contentSha256) {
         return findLiveByOwner(MemoryWriteRules.requireOwner(owner), contentSha256);
     }
-
-    /**
-     * Attach structured provenance to a candidate that had to be written without refs.
-     *
-     * <p>A {@code tool} write without a ref is the only tool candidate shape the schema allows; a
-     * tool write that carries refs is active. Extraction must therefore land the candidate first
-     * and attach its refs in the same transaction, through the one ref writer (so ref validation,
-     * dedupe and the "no ref without provenance" rule stay single-sourced). Package-private: this
-     * is an internal seam for the extraction service, not a new write API.</p>
-     */
     void attachRefs(AgentMemory memory, List<Ref> requested) {
         Objects.requireNonNull(memory, "memory");
         refs.writeIfAbsent(memory, refs.validate(requested));
     }
-
     private Optional<AgentMemory> findLiveByOwner(AgentMemoryService.MemoryOwner owner, String hash) {
-        // Rows in {@code STATE_INVALIDATED}/{@code STATE_SUPERSEDED} release the content key.
-        // Keeping them in the probe would resurrect the failed assertion on the next identical
-        // write, contradicting the schema's dedupe predicate and the "the failed row is not
-        // reused" contract.
         List<String> released = List.of(AgentMemory.STATE_INVALIDATED, AgentMemory.STATE_SUPERSEDED);
         return switch (owner.ownerKind()) {
             case AgentMemory.OWNER_KIND_USER -> entityManager.createQuery("""
@@ -441,7 +329,6 @@ public class MemoryWriteService {
             default -> throw MemoryWriteRules.invalid("unsupported memory owner kind");
         };
     }
-
     private void audit(String action, AgentMemory memory, String actorId, UUID authzWorkspaceId,
                        String origin, String sourceRef) {
         ObjectNode detail = objectMapper.createObjectNode();
@@ -452,8 +339,6 @@ public class MemoryWriteService {
         auditLogger.recordDurableChange(actorId, authzWorkspaceId.toString(), action,
                 AgentMemoryService.RESOURCE_TYPE, memory.getId().toString(), detail.toString());
     }
-
-    /** The archive audit lives here so the memory and the write service share one detail shape. */
     void auditForget(AgentMemory memory, String actorId, UUID authzWorkspaceId) {
         ObjectNode detail = objectMapper.createObjectNode();
         detail.put("contentSha256", memory.getContentSha256());
@@ -461,8 +346,6 @@ public class MemoryWriteService {
                 AgentMemoryService.AUDIT_DELETED, AgentMemoryService.RESOURCE_TYPE,
                 memory.getId().toString(), detail.toString());
     }
-
-    /** An in-place edit audit: hash and pin only, never the raw assertion text. */
     void auditUpdate(AgentMemory memory, String actorId, UUID authzWorkspaceId) {
         ObjectNode detail = objectMapper.createObjectNode();
         detail.put("contentSha256", memory.getContentSha256());
@@ -471,5 +354,4 @@ public class MemoryWriteService {
                 AgentMemoryService.AUDIT_UPDATED, AgentMemoryService.RESOURCE_TYPE,
                 memory.getId().toString(), detail.toString());
     }
-
 }

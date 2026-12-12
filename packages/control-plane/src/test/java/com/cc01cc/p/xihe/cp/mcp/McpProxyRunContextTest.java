@@ -15,47 +15,29 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
-
 import java.util.UUID;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * The MCP face must take its identity from the run credential, not from the request:
- * a token scoped to one workspace plus a different {@code X-Workspace-Id} is a 403.
- *
- * <p>These run against the live servlet stack (random port), so {@code InternalTokenFilter} and
- * {@code McpProxyController.authorize()} are the real ones. The guard runs before any workspace or
- * session lookup, which is why a chat_runs row is the only fixture needed for the refusal cases.</p>
- */
 class McpProxyRunContextTest extends AbstractH2Test {
-
     @Autowired
     private AgentRunTokenService runTokens;
-
     @Autowired
     private ChatRunRepository chatRuns;
-
     @Autowired
     private EntityManager entityManager;
-
     @Autowired
     private PlatformTransactionManager transactionManager;
-
     private String runToken;
     private UUID workspaceId;
     private UUID sessionId;
-
     @BeforeEach
     void seedRunCredential() {
         UUID runId = UUID.randomUUID();
         sessionId = UUID.randomUUID();
         workspaceId = UUID.randomUUID();
         UUID userId = UUID.randomUUID();
-        // Committed on purpose: the request is served on a different thread, which cannot see a
-        // test-managed transaction.
         new TransactionTemplate(transactionManager).executeWithoutResult(status -> {
             entityManager.createNativeQuery(
                     "create table if not exists agent_run_tokens ("
@@ -71,63 +53,46 @@ class McpProxyRunContextTest extends AbstractH2Test {
         });
         runToken = runTokens.issue(runId, sessionId, workspaceId, null, null).token();
     }
-
-    /** A lease for one workspace plus a foreign X-Workspace-Id => 403 RUN_LEASE_SCOPE_DENIED at the Lease gate. */
     @Test
     void declaringAnotherWorkspaceIsRefused() {
         ResponseEntity<String> response = callMcpWithLease(runToken,
                 UUID.randomUUID().toString(), null);
-
         assertEquals(403, response.getStatusCode().value());
         assertTrue(response.getBody() != null && response.getBody().contains("RUN_LEASE_SCOPE_DENIED"),
                 "body was: " + response.getBody());
     }
-
-    /** ② lease + X-Session-Id: <another session> => 403 at the Lease gate. */
     @Test
     void declaringAnotherSessionIsRefused() {
         ResponseEntity<String> response = callMcpWithLease(runToken, null,
                 UUID.randomUUID().toString());
-
         assertEquals(403, response.getStatusCode().value());
         assertTrue(response.getBody() != null && response.getBody().contains("RUN_LEASE_SCOPE_DENIED"),
                 "body was: " + response.getBody());
     }
-
-    /** ③ no declaration => the guard is not a blanket reject: it proceeds with the token's context. */
     @Test
     void undeclaredWorkspaceFallsThroughToTheTokenContext() {
         ResponseEntity<String> response = callMcpWithLease(runToken, null, null);
-
         assertFalse(response.getBody() != null && response.getBody().contains("RUN_CONTEXT_MISMATCH"),
                 "the guard must not reject an undeclared request; body was: " + response.getBody());
-        // The workspace exists only as a token claim in this fixture, so the next stage answers "no such
-        // workspace" -- which is the proof that the request reached that stage at all.
         assertEquals(404, response.getStatusCode().value());
         assertTrue(response.getBody() != null && response.getBody().contains("WORKSPACE_NOT_FOUND"),
                 "body was: " + response.getBody());
     }
-
-    /** ④ the Runtime service token is not accepted on the user MCP surface. */
     @Test
     void runtimeServiceTokenCannotUseTheUserMcpSurface() {
         ResponseEntity<String> response = callMcp(
                 "test-runtime-service-token", UUID.randomUUID().toString(), null);
-
         assertEquals(403, response.getStatusCode().value());
         assertTrue(response.getBody() != null && response.getBody().contains("RUNTIME_SCOPE_DENIED"),
                 "body was: " + response.getBody());
     }
-
     private ResponseEntity<String> callMcpWithLease(String lease, String workspaceHeader,
                                                    String sessionHeader) {
         return callMcp(lease, workspaceHeader, sessionHeader, true);
     }
-
     private ResponseEntity<String> callMcp(String token, String workspaceHeader, String sessionHeader) {
         return callMcp(token, workspaceHeader, sessionHeader, false);
     }
-
     private ResponseEntity<String> callMcp(String token, String workspaceHeader, String sessionHeader,
                                            boolean asLease) {
         HttpHeaders headers = new HttpHeaders();

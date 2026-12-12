@@ -22,25 +22,14 @@ import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
-
 import java.util.List;
 import java.util.UUID;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
-/**
- * An unbound Session resolves its model at run time and writes
- * the resolution to {@code chat_runs} only (Session columns stay NULL); a bound Session keeps the
- * revision fail-closed gate.
- *
- * <p>Scope note: the public {@code ChatRequest.provider/model} hint is not
- * implemented, so the conservative default is "ignored" and no wire semantics change.</p>
- */
 class ChatModelResolutionMvpIntegrationTest extends AbstractIntegrationTest {
-
     @Autowired
     private ChatSubmissionService submissionService;
     @Autowired
@@ -65,10 +54,8 @@ class ChatModelResolutionMvpIntegrationTest extends AbstractIntegrationTest {
     private ObjectMapper objectMapper;
     @Autowired
     private JdbcTemplate jdbcTemplate;
-
     private record Fixture(User user, Workspace workspace, AgentPrincipal principal,
                            ProviderConnection connection) {}
-
     private Fixture fixture(String prefix) {
         User user = userRepository.save(new User(prefix + "-" + UUID.randomUUID() + "@test.com",
                 "hash", prefix));
@@ -90,8 +77,6 @@ class ChatModelResolutionMvpIntegrationTest extends AbstractIntegrationTest {
                 workspace.getId().toString(), objectMapper.createArrayNode()));
         return new Fixture(user, workspace, principal, connection);
     }
-
-    /** Creates a Session whose context-template triple is pinned but whose model four columns are NULL. */
     private Session unboundSession(Fixture fixture) {
         Session session = new Session(fixture.workspace().getId().toString(),
                 fixture.user().getId().toString(), "unbound");
@@ -106,7 +91,6 @@ class ChatModelResolutionMvpIntegrationTest extends AbstractIntegrationTest {
         saved.setConnectionRevision(null);
         return sessionRepository.saveAndFlush(saved);
     }
-
     private Session boundSession(Fixture fixture) {
         Session session = new Session(fixture.workspace().getId().toString(),
                 fixture.user().getId().toString(), "bound");
@@ -117,7 +101,6 @@ class ChatModelResolutionMvpIntegrationTest extends AbstractIntegrationTest {
         ChatBindingTestSupport.bind(saved, fixture.connection(), apiRequestTemplates);
         return sessionRepository.saveAndFlush(saved);
     }
-
     private ChatSubmissionService.Submission submit(Fixture fixture, Session session, String content) {
         String runId = UUID.randomUUID().toString();
         String branchId = branchPathService.ensureRootBranchId(session.getId().toString());
@@ -126,7 +109,6 @@ class ChatModelResolutionMvpIntegrationTest extends AbstractIntegrationTest {
                 "idem-" + runId, "request-hash", null, null, "none", null, null,
                 "lease-owner", UUID.randomUUID().toString(), content, "[]", List.of());
     }
-
     @Test
     void unboundSessionResolvesFromThePrimaryIntentAndWritesOnlyTheRun() {
         Fixture fixture = fixture("mvp-v1");
@@ -136,14 +118,12 @@ class ChatModelResolutionMvpIntegrationTest extends AbstractIntegrationTest {
         assertEquals("wire-model", run.getModel());
         assertEquals(fixture.connection().getId().toString(), run.getProviderConnectionId());
         assertEquals(fixture.connection().getRevision(), run.getConnectionRevision());
-
         Session reloaded = sessionRepository.findById(session.getId()).orElseThrow();
         assertNull(reloaded.getModelProvider(), "resolution is never written back to the Session");
         assertNull(reloaded.getModelName());
         assertNull(reloaded.getProviderConnectionId());
         assertNull(reloaded.getConnectionRevision());
     }
-
     @Test
     void unboundSessionWithoutAnyResolvableModelFailsClosedWithTheReusedCode() {
         Fixture fixture = fixture("mvp-v1-negative");
@@ -156,7 +136,6 @@ class ChatModelResolutionMvpIntegrationTest extends AbstractIntegrationTest {
         assertEquals("LLM_NOT_CONFIGURED", refused.getCode());
         assertNotNull(refused.getMessage());
     }
-
     @Test
     void boundSessionKeepsTheRevisionFailClosedGateAndUnboundIgnoresIt() {
         Fixture fixture = fixture("mvp-v2");
@@ -175,7 +154,6 @@ class ChatModelResolutionMvpIntegrationTest extends AbstractIntegrationTest {
                 "SELECT count(*) FROM chat_runs WHERE session_id = CAST(? AS UUID)", Long.class,
                 bound.getId().toString()),
                 "refusal leaves exactly one failed Run trace");
-
         Session unbound = unboundSession(fixture);
         com.cc01cc.p.xihe.cp.chat.entity.ChatRun run = submit(fixture, unbound, "unbound after drift").run();
         assertEquals(2L, run.getConnectionRevision(),

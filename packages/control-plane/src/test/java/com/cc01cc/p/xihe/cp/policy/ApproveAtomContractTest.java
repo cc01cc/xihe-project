@@ -4,7 +4,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -12,20 +11,9 @@ import java.util.Map;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
 
-/**
- * Approval authority is the atom
- * {@code (action:approve, the resource of this request)} — not a hard-coded run-owner branch.
- *
- * <p>Three invariants are pinned here: the atom carries the request-scoped sentinel instead of
- * {@code *}; only SUPER_ADMIN (mirror) / ADMIN / WS_OWNER receive it by default; and the sentinel
- * matches exactly the request's own resource for the approve action — never a wildcard request and
- * never another atom.</p>
- */
 class ApproveAtomContractTest {
-
     private static final String APPROVE = "action:approve";
     private static final String WORKSPACE_ID = "11111111-1111-4111-8111-111111111111";
-
     @Test
     void approveIsAnOrdinaryActionAtomWithARequestScopedResource() {
         PermissionAtomCatalog.Atom atom = PermissionAtomCatalog.atom("approve");
@@ -38,7 +26,6 @@ class ApproveAtomContractTest {
         assertTrue(PermissionAtomCatalog.isActionAtom(APPROVE));
         assertEquals(atom, PermissionAtomCatalog.atom(APPROVE), "bare and canonical resolve alike");
     }
-
     @Test
     void onlySuperAdminAdminAndWorkspaceOwnerCarryTheDefaultApproveGrant() {
         Map<String, Set<String>> seeds = new LinkedHashMap<>();
@@ -62,7 +49,6 @@ class ApproveAtomContractTest {
                     other + " must NOT carry approve by default (least privilege)");
         }
     }
-
     @Test
     void theSentinelCoversTheRequestsOwnResourceForApproveOnly() {
         GrantIntersectionEvaluator evaluator = new GrantIntersectionEvaluator();
@@ -74,12 +60,10 @@ class ApproveAtomContractTest {
                 ToolShape.STRUCTURED, "user", "ws", "session", null, null);
         assertTrue(evaluator.allows(request, List.of(level)),
                 "the request's own resource is covered by the approve sentinel");
-
         PolicyRequest wildcardRequest = new PolicyRequest("approve", List.of(APPROVE),
                 List.of("*"), ToolShape.STRUCTURED, "user", "ws", "session", null, null);
         assertFalse(evaluator.allows(wildcardRequest, List.of(level)),
                 "a wildcard approve request names no object and must fail closed");
-
         Set<GrantIntersectionEvaluator.PermissionAtom> readLevel = Set.of(
                 new GrantIntersectionEvaluator.PermissionAtom("action:read",
                         ResourceNamespaces.REQUEST_RESOURCE));

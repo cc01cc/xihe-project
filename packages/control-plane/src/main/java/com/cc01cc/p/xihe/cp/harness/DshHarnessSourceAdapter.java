@@ -3,7 +3,6 @@ package com.cc01cc.p.xihe.cp.harness;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
-
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.StringReader;
@@ -24,33 +23,22 @@ import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-/**
- * Read-only adapter for DeepSeek Harness session logs.
- *
- * <p>DSH appends multi-frame zstd JSONL. Only {@code source.kind=user}
- * messages are treated as human input; AGENTS.md, skill catalogs and runtime
- * context injections are excluded.</p>
- */
 @Component
 public class DshHarnessSourceAdapter implements HarnessSourceAdapter {
-
     static final int MAX_FILES = 2_000;
     static final int MAX_EVENTS = 20_000;
     static final long MAX_COMPRESSED_BYTES = 128L * 1024 * 1024;
     static final long MAX_OUTPUT_BYTES = 128L * 1024 * 1024;
     private static final Pattern VERSION =
             Pattern.compile("session\\.v(\\d+)\\.jsonl\\.zstd");
-
     private final Path root;
     private final Path sessionsRoot;
     private final Path projectionRoot;
     private final ObjectMapper mapper = new ObjectMapper();
     private volatile Map<String, Path> filesBySession = Map.of();
-
     public DshHarnessSourceAdapter() {
         this(defaultRoot());
     }
-
     DshHarnessSourceAdapter(Path root) {
         this.root = root == null ? null : root.toAbsolutePath().normalize();
         this.sessionsRoot = this.root == null ? null : this.root.resolve("sessions");
@@ -58,22 +46,18 @@ public class DshHarnessSourceAdapter implements HarnessSourceAdapter {
                 ? null : this.root.resolve("storages").resolve("session_projcache")
                         .resolve("sessions");
     }
-
     @Override
     public String sourceKind() {
         return "dsh";
     }
-
     @Override
     public String sourceId() {
         return "dsh:" + sha256(root == null ? "" : root.toString()).substring(0, 16);
     }
-
     @Override
     public String label() {
         return "DeepSeek Harness";
     }
-
     @Override
     public HarnessFormatRegistry.AdapterFormat format() {
         return new HarnessFormatRegistry.AdapterFormat(
@@ -87,7 +71,6 @@ public class DshHarnessSourceAdapter implements HarnessSourceAdapter {
                 Set.of("sessions", "events", "edges", "tasks", "todos",
                         "subagents", "attachments", "raw_snapshot"));
     }
-
     @Override
     public HarnessFormatRegistry.Detection detectFormat(String sourceSessionId)
             throws IOException {
@@ -105,14 +88,12 @@ public class DshHarnessSourceAdapter implements HarnessSourceAdapter {
                 HarnessFormatRegistry.Confidence.HIGH,
                 "session.header.version=" + header.formatVersion());
     }
-
     @Override
     public java.util.Optional<HarnessDomainPayload> readDomain(String sourceSessionId)
             throws IOException {
         return java.util.Optional.of(new DshV4DomainReader()
                 .read(file(sourceSessionId), sourceSessionId));
     }
-
     @Override
     public java.util.Optional<RawSnapshot> readRawSnapshot(String sourceSessionId)
             throws IOException {
@@ -142,7 +123,6 @@ public class DshHarnessSourceAdapter implements HarnessSourceAdapter {
         return java.util.Optional.of(new RawSnapshot(
                 bytes, sha256(bytes), header, java.util.List.copyOf(rawFrames)));
     }
-
     @Override
     public boolean available() {
         return HarnessZstd.available()
@@ -150,7 +130,6 @@ public class DshHarnessSourceAdapter implements HarnessSourceAdapter {
                 && Files.isDirectory(sessionsRoot, LinkOption.NOFOLLOW_LINKS)
                 && !Files.isSymbolicLink(sessionsRoot);
     }
-
     @Override
     public String unavailableReason() {
         if (!HarnessZstd.available()) {
@@ -158,7 +137,6 @@ public class DshHarnessSourceAdapter implements HarnessSourceAdapter {
         }
         return "DSH_SESSIONS_NOT_FOUND";
     }
-
     @Override
     public List<SessionDescriptor> listSessions() throws IOException {
         Map<String, Path> selected = new LinkedHashMap<>();
@@ -197,7 +175,6 @@ public class DshHarnessSourceAdapter implements HarnessSourceAdapter {
                 Comparator.nullsLast(Comparator.reverseOrder())));
         return List.copyOf(sessions);
     }
-
     @Override
     public SessionPreview preview(String sourceSessionId) throws IOException {
         Counter counter = new Counter();
@@ -213,7 +190,6 @@ public class DshHarnessSourceAdapter implements HarnessSourceAdapter {
         });
         return new SessionPreview(sourceSessionId, counter.events, 0);
     }
-
     @Override
     public SessionPayload read(String sourceSessionId) throws IOException {
         Path file = file(sourceSessionId);
@@ -271,7 +247,6 @@ public class DshHarnessSourceAdapter implements HarnessSourceAdapter {
                         header.cwd()),
                 List.copyOf(events));
     }
-
     private Header header(Path file) throws IOException {
         byte[] first = HarnessZstd.decompressFirstFrame(file, 4L * 1024 * 1024);
         try (BufferedReader reader = new BufferedReader(new StringReader(
@@ -299,7 +274,6 @@ public class DshHarnessSourceAdapter implements HarnessSourceAdapter {
         }
         return null;
     }
-
     private void readRecords(Path file, long maxOutput, RecordConsumer consumer)
             throws IOException {
         byte[] bytes = HarnessZstd.decompressAll(
@@ -315,7 +289,6 @@ public class DshHarnessSourceAdapter implements HarnessSourceAdapter {
             }
         }
     }
-
     private Path file(String sourceSessionId) throws IOException {
         Path cached = filesBySession.get(sourceSessionId);
         if (cached != null) {
@@ -328,7 +301,6 @@ public class DshHarnessSourceAdapter implements HarnessSourceAdapter {
         }
         return found;
     }
-
     private String title(String sessionId, String fallback) {
         Path projection = projectionRoot == null ? null : projectionRoot.resolve(sessionId + ".json");
         if (projection != null && Files.isRegularFile(projection, LinkOption.NOFOLLOW_LINKS)) {
@@ -344,17 +316,14 @@ public class DshHarnessSourceAdapter implements HarnessSourceAdapter {
                     return title;
                 }
             } catch (IOException | RuntimeException ignored) {
-                // Projection cache is advisory; the session header is authoritative.
             }
         }
         return firstNonBlank(fallback, "DSH session");
     }
-
     private static boolean humanUser(JsonNode record) {
         String kind = record.path("data").path("source").path("kind").asText("");
         return kind.isBlank() || "user".equals(kind);
     }
-
     private static String text(JsonNode content) {
         if (content.isTextual()) {
             return HarnessJsonl.text(content.asText(""), 2_000_000);
@@ -377,7 +346,6 @@ public class DshHarnessSourceAdapter implements HarnessSourceAdapter {
         }
         return HarnessJsonl.text(text.toString(), 2_000_000);
     }
-
     private static SourceEvent event(
             String id,
             long sequence,
@@ -391,7 +359,6 @@ public class DshHarnessSourceAdapter implements HarnessSourceAdapter {
                 id, sequence, role, eventType, content, toolName,
                 occurredAt, sha256(content), List.copyOf(attachments));
     }
-
     private JsonNode parse(String line) {
         if (line == null || line.isBlank()) {
             return null;
@@ -402,31 +369,25 @@ public class DshHarnessSourceAdapter implements HarnessSourceAdapter {
             return null;
         }
     }
-
     private static long version(Path file) {
         Matcher matcher = VERSION.matcher(file.getFileName().toString());
         return matcher.matches() ? Long.parseLong(matcher.group(1)) : 0;
     }
-
     private static Instant instant(long epochMillis) {
         return epochMillis <= 0 ? null : Instant.ofEpochMilli(epochMillis);
     }
-
     private static String firstNonBlank(String first, String second) {
         return first == null || first.isBlank() ? second : first;
     }
-
     private static Path defaultRoot() {
         String configured = System.getenv("DSH_HOME");
         return configured == null || configured.isBlank()
                 ? Path.of(System.getProperty("user.home"), ".dsh")
                 : Path.of(configured);
     }
-
     private static String sha256(String value) {
         return sha256(value.getBytes(StandardCharsets.UTF_8));
     }
-
     private static String sha256(byte[] bytes) {
         try {
             byte[] digest = MessageDigest.getInstance("SHA-256")
@@ -436,7 +397,6 @@ public class DshHarnessSourceAdapter implements HarnessSourceAdapter {
             throw new IllegalStateException("SHA-256 is unavailable", error);
         }
     }
-
     private record Header(
             String sessionId,
             String cwd,
@@ -447,11 +407,9 @@ public class DshHarnessSourceAdapter implements HarnessSourceAdapter {
             String origin,
             int delegationDepth) {
     }
-
     private static final class Counter {
         private int events;
     }
-
     @FunctionalInterface
     private interface RecordConsumer {
         void accept(JsonNode record);

@@ -10,7 +10,6 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
-
 import com.cc01cc.p.xihe.cp.audit.AuditLogger;
 import com.cc01cc.p.xihe.cp.policy.AuthzContext;
 import com.cc01cc.p.xihe.cp.policy.GrantIntersectionEvaluator;
@@ -37,31 +36,17 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
-/**
- * Delegation hierarchy is a grant resource, not an {@code if (isDescendant)}.
- *
- * <p>The first half pins the kernel: {@code action:spawn × agent-unit:<subtree>} covers self and
- * descendants, rejects siblings and ancestors, and {@code action:clone} is an ordinary AND-ed atom.
- * The second half pins the gate wiring through the real
- * {@link AgentSpawnAuthorizationService} rather than a hand-built {@code PolicyRequest}: the caller
- * agent's own unit subtree and the {@code action:clone} class are appended on the agent arm only, so
- * removing either append flips the corresponding case red.</p>
- */
 class AgentSpawnSubtreeScopeTest {
-
     private static final String WS = "11111111-1111-4111-8111-111111111111";
     private static final String ROOT_TEAM = "root/team";
     private static final String CHILD = "root/team/child";
     private static final String SIBLING = "root/other";
     private static final String PARENT = "root";
-
     private final GrantIntersectionEvaluator evaluator = new GrantIntersectionEvaluator();
-
     private PolicyEngine policy;
     private AgentSpawnAuthorizationService service;
     private OrgUnitMemberRepository members;
     private OrgUnitReadRepository units;
-
     @BeforeEach
     void setUp() {
         policy = mock(PolicyEngine.class);
@@ -84,7 +69,6 @@ class AgentSpawnSubtreeScopeTest {
                 .thenReturn(new ToolFaceRegistry.Face(ToolFaceRegistry.ACTION_SPAWN_AGENT,
                         ToolShape.STRUCTURED));
     }
-
     @Test
     void agentUnitTreeCoversSelfAndDescendants() {
         assertTrue(allowsSpawn("agent-unit:" + ROOT_TEAM, "agent-unit:" + ROOT_TEAM),
@@ -96,12 +80,8 @@ class AgentSpawnSubtreeScopeTest {
         assertFalse(allowsSpawn("agent-unit:" + CHILD, "agent-unit:" + PARENT),
                 "an ancestor must not be covered by a descendant grant");
     }
-
     @Test
     void agentSpawnRequiresCloneThroughTheRealGate() {
-        // A hand-built PolicyRequest only proves the kernel can handle `clone`, not that the
-        // spawn path ever asks for it, so the gate is the subject: the agent arm must append
-        // `clone`, the human delegation arm must not.
         agentGate();
         ArgumentCaptor<List<String>> actions = ArgumentCaptor.forClass(List.class);
         verify(policy).allowsByGrant(any(PolicyContext.class),
@@ -110,7 +90,6 @@ class AgentSpawnSubtreeScopeTest {
         assertEquals(List.of(ToolFaceRegistry.ACTION_CLONE), actions.getValue(),
                 "the self-spawn arm must AND action:clone onto the spawn face");
     }
-
     @Test
     void humanDelegationDoesNotRequireClone() {
         ChatSubmissionService.SpawnInvocation invocation = invocation("88888888-8888-4888-8888-888888888888");
@@ -124,11 +103,9 @@ class AgentSpawnSubtreeScopeTest {
         assertTrue(actions.getValue().isEmpty(),
                 "human presets never carry clone; requiring it here would deny every delegation");
     }
-
     @Test
     void gateAppendsTheCallerAgentsOwnSubtreeResource() {
         ChatSubmissionService.SpawnInvocation invocation = agentGate();
-
         ArgumentCaptor<List<String>> resources = ArgumentCaptor.forClass(List.class);
         verify(policy).allowsByGrant(any(PolicyContext.class),
                 eq(ChatSubmissionService.SPAWN_TOOL_NAME), eq(invocation.authorizationBody()),
@@ -137,11 +114,8 @@ class AgentSpawnSubtreeScopeTest {
         assertEquals(List.of("agent-unit:root/team"), resources.getValue(),
                 "the ltree path must be projected onto the TREE matcher with `/` separators");
     }
-
     @Test
     void removingTheHierarchyResourceFlipsTheCounterexampleRed() {
-        // Counter-evidence in the kernel's own terms: without the agent-unit pair, a grant that
-        // covers the caller's sibling still adds nothing to the request and the pair is missing.
         PolicyRequest request = new PolicyRequest(ChatSubmissionService.SPAWN_TOOL_NAME,
                 List.of(ToolFaceRegistry.ACTION_SPAWN_AGENT), List.of("agent-unit:" + ROOT_TEAM),
                 ToolShape.STRUCTURED, "agent-1", WS, "session", null, null);
@@ -149,11 +123,8 @@ class AgentSpawnSubtreeScopeTest {
                 atom(ToolFaceRegistry.ACTION_SPAWN_AGENT, "agent-unit:" + SIBLING)))),
                 "a sibling-scoped grant cannot satisfy the caller's own subtree resource");
     }
-
     @Test
     void spawnAndCloneAreTwoAndedAtoms() {
-        // Kernel half of the counter-evidence: once the gate asks for both classes, a grant set
-        // holding only `spawn` (i.e. the agent preset with `action:clone` removed) is denied.
         PolicyRequest request = new PolicyRequest(ChatSubmissionService.SPAWN_TOOL_NAME,
                 List.of(ToolFaceRegistry.ACTION_SPAWN_AGENT, ToolFaceRegistry.ACTION_CLONE),
                 List.of("agent-unit:" + ROOT_TEAM), ToolShape.STRUCTURED, "agent-1", WS, "session", null, null);
@@ -167,7 +138,6 @@ class AgentSpawnSubtreeScopeTest {
                 atom(ToolFaceRegistry.ACTION_CLONE, "agent-unit:" + ROOT_TEAM)))),
                 "clone alone (no spawn) must be denied");
     }
-
     @Test
     void notificationFacesNeverUseTheSpawnAtom() {
         assertNotEquals(ToolFaceRegistry.ACTION_SPAWN_AGENT,
@@ -180,23 +150,15 @@ class AgentSpawnSubtreeScopeTest {
         assertEquals(ResourceNamespaces.Matcher.TREE,
                 ResourceNamespaces.find(ResourceNamespaces.AGENT_UNIT).orElseThrow().matcher());
     }
-
     @Test
     void theEngineAppendsCloneWithoutDroppingTheSpawnFace() {
-        // The 9-argument overload merges `clone` into the face's own classes
-        // instead of substituting them, by capturing the PolicyRequest the engine actually hands
-        // to grant evaluation. Without the merge, `spawn_agent`'s class disappears and a caller
-        // holding only clone would silently pass.
         GrantAuthorizationService grants = mock(GrantAuthorizationService.class);
-        // PolicyEngine takes the run-scoped overload; the one-argument form is never called.
         when(grants.allows(any(), any())).thenReturn(true);
         PolicyEngine engine = new PolicyEngine(mock(AuditLogger.class),
                 mock(PolicyContextProvider.class), grants);
-
         engine.allowsByGrant(PolicyContext.EMPTY, ChatSubmissionService.SPAWN_TOOL_NAME, "{}",
                 "session", "user-1", WS, false, List.of("agent-unit:" + ROOT_TEAM),
                 List.of(ToolFaceRegistry.ACTION_CLONE));
-
         ArgumentCaptor<PolicyRequest> request = ArgumentCaptor.forClass(PolicyRequest.class);
         verify(grants).allows(request.capture(), org.mockito.ArgumentMatchers.isNull());
         assertTrue(request.getValue().actionClasses().containsAll(
@@ -205,7 +167,6 @@ class AgentSpawnSubtreeScopeTest {
         assertTrue(request.getValue().resources().contains("agent-unit:" + ROOT_TEAM),
                 "the hierarchy resource must still ride the same request");
     }
-
     private boolean allowsSpawn(String grantResource, String requestResource) {
         PolicyRequest request = new PolicyRequest(ChatSubmissionService.SPAWN_TOOL_NAME,
                 List.of(ToolFaceRegistry.ACTION_SPAWN_AGENT), List.of(requestResource),
@@ -213,11 +174,9 @@ class AgentSpawnSubtreeScopeTest {
         return evaluator.allows(request, List.of(Set.of(
                 atom(ToolFaceRegistry.ACTION_SPAWN_AGENT, grantResource))));
     }
-
     private static GrantIntersectionEvaluator.PermissionAtom atom(String action, String resource) {
         return new GrantIntersectionEvaluator.PermissionAtom(action, resource);
     }
-
     private static ChatSubmissionService.SpawnInvocation invocation(String principalId) {
         return new ChatSubmissionService.SpawnInvocation(
                 "11111111-1111-4111-8111-111111111111",
@@ -225,11 +184,6 @@ class AgentSpawnSubtreeScopeTest {
                 "55555555-5555-4555-8555-555555555555",
                 UUID.randomUUID(), "user-1", WS, principalId, "canonical-body");
     }
-
-    /**
-     * Drive the agent (self-spawn) arm of the real gate for an agent that sits in {@code root.team},
-     * and return the invocation so callers can assert on what the gate actually passed to the policy.
-     */
     private ChatSubmissionService.SpawnInvocation agentGate() {
         ChatSubmissionService.SpawnInvocation invocation =
                 invocation("88888888-8888-4888-8888-888888888888");

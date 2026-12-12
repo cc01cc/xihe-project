@@ -2,7 +2,6 @@ package com.cc01cc.p.xihe.cp.files;
 
 import org.springframework.jdbc.core.JdbcTemplate;
 import tools.jackson.databind.ObjectMapper;
-
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.ByteBuffer;
@@ -26,26 +25,14 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
-/**
- * Instance-scoped physical backup for CP-owned blob roots.
- *
- * <p>The manifest contains only stable root ids and relative object keys. It never
- * contains a host path, so restore can map a root id to a new drive or directory.
- * Database backup/restore remains the caller's responsibility; this service only
- * materializes and verifies the bytes named by {@code blob_objects}.</p>
- */
 final class FileStorageBackupService {
-
     static final String MANIFEST_FILE = "backup-manifest.json";
-
     private static final int BUFFER_SIZE = 64 * 1024;
-
     private final BlobStoreRegistry blobStores;
     private final FileStorageRouter storageRouter;
     private final JdbcTemplate jdbc;
     private final ObjectMapper objectMapper;
     private final FileStorageRestoreService restoreService;
-
     FileStorageBackupService(
             BlobStoreRegistry blobStores,
             FileStorageRouter storageRouter,
@@ -57,13 +44,11 @@ final class FileStorageBackupService {
         this.objectMapper = objectMapper;
         this.restoreService = new FileStorageRestoreService(objectMapper);
     }
-
     FileStorageService.BackupResult backup(Path destination) {
         Path backupRoot = prepareBackupDirectory(destination);
         rejectBackupInsideStorageRoot(backupRoot);
         Map<String, List<BlobRow>> rowsByRoot = groupRows(loadCommittedRows());
         rejectUnknownRoots(rowsByRoot.keySet());
-
         Path staging = prepareDirectory(backupRoot.resolve(".staging"));
         List<FileStorageBackupManifest.RootManifest> manifestRoots = new ArrayList<>();
         long totalBytes = 0;
@@ -105,18 +90,15 @@ final class FileStorageBackupService {
         return new FileStorageService.BackupResult(
                 manifestRoots.size(), objectCount, totalBytes, MANIFEST_FILE);
     }
-
     FileStorageService.RestoreResult restore(
             Path backupDirectory, Map<String, FileStorageService.RestoreTarget> targets) {
         return restoreService.restore(backupDirectory, targets);
     }
-
     private List<BlobStorageRoot> backupRoots(Set<String> referencedRoots) {
         return blobStores.roots().stream()
                 .filter(root -> root.enabled() || referencedRoots.contains(root.rootId()))
                 .toList();
     }
-
     private List<BlobRow> loadCommittedRows() {
         return jdbc.query(
                 "SELECT sha256, size_bytes, storage_backend, storage_root_id, storage_key"
@@ -133,7 +115,6 @@ final class FileStorageBackupService {
                     return row;
                 });
     }
-
     private static void validateBlobRow(BlobRow row) {
         if (!"local".equals(row.storageBackend())) {
             throw new FileStorageException(
@@ -152,7 +133,6 @@ final class FileStorageBackupService {
                     "Blob metadata is not a valid root-relative object");
         }
     }
-
     private static Map<String, List<BlobRow>> groupRows(List<BlobRow> rows) {
         Map<String, List<BlobRow>> result = new LinkedHashMap<>();
         for (BlobRow row : rows) {
@@ -160,7 +140,6 @@ final class FileStorageBackupService {
         }
         return result;
     }
-
     private void rejectUnknownRoots(Set<String> referencedRoots) {
         Set<String> configured = new HashSet<>();
         for (BlobStorageRoot root : blobStores.roots()) {
@@ -172,7 +151,6 @@ final class FileStorageBackupService {
             }
         }
     }
-
     private static void copyObject(
             BlobStore source, BlobRow row, Path destination, Path staging) {
         Optional<BlobStat> stat = source.stat(row.storageKey());
@@ -229,7 +207,6 @@ final class FileStorageBackupService {
             deleteQuietly(staged);
         }
     }
-
     private void writeManifest(
             Path backupRoot, Path staging, FileStorageBackupManifest.BackupManifest manifest) {
         Path staged = staging.resolve("manifest-" + UUID.randomUUID() + ".json");
@@ -248,7 +225,6 @@ final class FileStorageBackupService {
             deleteQuietly(staged);
         }
     }
-
     private void rejectBackupInsideStorageRoot(Path backupRoot) {
         for (BlobStorageRoot root : blobStores.roots()) {
             if (overlaps(normalized(backupRoot), normalized(root.path()))) {
@@ -256,7 +232,6 @@ final class FileStorageBackupService {
             }
         }
     }
-
     private static Path prepareBackupDirectory(Path destination) {
         if (destination == null) {
             throw invalid("Backup destination is required");
@@ -281,7 +256,6 @@ final class FileStorageBackupService {
             throw ioFailure("Could not prepare the backup destination", e);
         }
     }
-
     private static Path prepareDirectory(Path path) {
         try {
             Files.createDirectories(path);
@@ -294,7 +268,6 @@ final class FileStorageBackupService {
             throw ioFailure("Could not prepare a backup directory", e);
         }
     }
-
     private static long fileSize(Path path) {
         try {
             return Files.size(path);
@@ -302,7 +275,6 @@ final class FileStorageBackupService {
             throw ioFailure("Could not read a backup object size", e);
         }
     }
-
     private static void writeFile(Path path, byte[] bytes) throws IOException {
         try (FileChannel channel = FileChannel.open(
                 path, StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE)) {
@@ -310,13 +282,11 @@ final class FileStorageBackupService {
             channel.force(true);
         }
     }
-
     private static void writeFully(FileChannel channel, ByteBuffer buffer) throws IOException {
         while (buffer.hasRemaining()) {
             channel.write(buffer);
         }
     }
-
     private static void moveAtomically(Path source, Path target) throws IOException {
         try {
             Files.move(source, target, StandardCopyOption.ATOMIC_MOVE);
@@ -326,7 +296,6 @@ final class FileStorageBackupService {
                     "Backup destination does not support atomic moves", e);
         }
     }
-
     private static void requireContained(Path candidate, Path base) {
         String child = normalized(candidate);
         String parent = normalized(base);
@@ -334,13 +303,11 @@ final class FileStorageBackupService {
             throw invalid("Path escapes its configured directory");
         }
     }
-
     private static boolean overlaps(String first, String second) {
         return first.equals(second)
                 || first.startsWith(second + "/")
                 || second.startsWith(first + "/");
     }
-
     private static String normalized(Path path) {
         Path resolved = path.toAbsolutePath().normalize();
         try {
@@ -352,7 +319,6 @@ final class FileStorageBackupService {
         }
         return resolved.toString().replace('\\', '/').toLowerCase(Locale.ROOT);
     }
-
     private static MessageDigest sha256() {
         try {
             return MessageDigest.getInstance("SHA-256");
@@ -360,42 +326,34 @@ final class FileStorageBackupService {
             throw new IllegalStateException("SHA-256 is unavailable", e);
         }
     }
-
     private static void deleteQuietly(Path path) {
         try {
             if (path != null) {
                 Files.deleteIfExists(path);
             }
         } catch (IOException ignored) {
-            // An incomplete backup is rejected by the absence of its manifest.
         }
     }
-
     private static void deleteEmptyDirectory(Path path) {
         try {
             if (path != null) {
                 Files.deleteIfExists(path);
             }
         } catch (IOException ignored) {
-            // A leftover empty staging directory is not a second backup truth.
         }
     }
-
     private static FileStorageException invalid(String message) {
         return new FileStorageException(FileStorageException.Code.INVALID_REQUEST, message);
     }
-
     private static FileStorageException unavailable() {
         return new FileStorageException(
                 FileStorageException.Code.BLOB_ROOT_UNAVAILABLE,
                 "Blob storage root is unavailable");
     }
-
     private static FileStorageException ioFailure(String message, Exception cause) {
         return new FileStorageException(
                 FileStorageException.Code.BLOB_CONTENT_LOST, message, cause);
     }
-
     private record BlobRow(
             String sha256, long sizeBytes, String storageBackend,
             String storageRootId, String storageKey) {

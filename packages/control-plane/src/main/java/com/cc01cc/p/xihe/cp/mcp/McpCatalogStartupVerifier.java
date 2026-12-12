@@ -8,7 +8,6 @@ import tools.jackson.databind.ObjectMapper;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
-
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -27,7 +26,6 @@ public class McpCatalogStartupVerifier {
     private final String runtimeUrl;
     private final String token;
     private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
-
     public McpCatalogStartupVerifier(WorkspaceService workspaces,
             InstanceMcpMaterializationService materialization, ObjectMapper json,
             @Value("${cp.mcp.runtime-url:http://localhost:12633}") String runtimeUrl,
@@ -38,22 +36,15 @@ public class McpCatalogStartupVerifier {
         this.runtimeUrl = runtimeUrl;
         this.token = token;
     }
-
     public String workspaceFor(String actorUserId) {
         return workspaces.findCurrentWorkspace(actorUserId)
                 .orElseThrow(() -> new CpApiException(HttpStatus.CONFLICT, "MCP_STARTUP_WORKSPACE_REQUIRED",
                         "A workspace is required to verify the MCP server."))
                 .getId().toString();
     }
-
     public void verify(String workspaceId, String serverName) {
         verify(workspaceId, serverName, null);
     }
-
-    /**
-     * @param probeTool catalog id whose safe probe action may run after tools/list; null
-     *                  keeps the verification read-only (tools/list only).
-     */
     public void verify(String workspaceId, String serverName, String probeTool) {
         materialization.synchronize(workspaceId);
         try {
@@ -82,7 +73,6 @@ public class McpCatalogStartupVerifier {
                     "MCP startup or tools/list failed: " + error.getClass().getSimpleName(), error);
         }
     }
-
     private JsonNode post(String workspaceId, String serverName, String body) throws Exception {
         HttpRequest.Builder builder = HttpRequest.newBuilder()
                 .uri(URI.create(runtimeUrl + "/internal/v1/runtime/workspaces/" + workspaceId
@@ -107,7 +97,6 @@ public class McpCatalogStartupVerifier {
         }
         return parsed;
     }
-
     private static boolean hasTool(JsonNode body, String name) {
         for (JsonNode tool : body.path("result").path("tools")) {
             if (name.equals(tool.path("name").asText())) {
@@ -116,7 +105,6 @@ public class McpCatalogStartupVerifier {
         }
         return false;
     }
-
     public boolean stop(String workspaceId, String serverName) {
         try {
             HttpRequest.Builder builder = HttpRequest.newBuilder()
@@ -134,7 +122,6 @@ public class McpCatalogStartupVerifier {
             return false;
         }
     }
-
     public void refreshProjection(String workspaceId) {
         materialization.synchronize(workspaceId);
     }

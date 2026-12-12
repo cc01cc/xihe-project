@@ -10,49 +10,26 @@ import java.util.function.LongSupplier;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
-/**
- * 审计写入 fail-open 计数器的可观测出口。
- *
- * 三处审计写入只有计数器与事件名，没有任何可读出口 —— 看不见的缺口等于没有门，
- * 缺了失败也没人能看见。本类把四个
- * fail-open 计数器接到 Micrometer，统一前缀 {@code xihe.audit.fail_open.}。</p>
- *
- * <p><b>「读数为 0」怎么解释</b>（本类的存在理由）：光有 {@code failures=0} 分不清「没失败」与
- * 「没接线」，所以同时发布三个接线读数 —— {@code wiring.registered}（已注册的计数器个数）、
- * {@code wiring.expected}（应有个数）、{@code wiring.incomplete}（差额）。判读规则：
- * {@code incomplete == 0} 时 {@code failures=0} 表示没失败；{@code incomplete > 0} 或整组指标不存在
- * 表示没接线（缺 bean / 未注册）。</p>
- *
- * <p>只读出口：不改变 fail-open 语义（审计写失败仍不阻断业务），也不改任何写入路径。</p>
- */
 @Component
 public class AuditFailOpenMetrics {
-
-    /** 统一前缀：一条查询 {@code xihe_audit_fail_open_*} 即可看全。 */
     public static final String METRIC_PREFIX = "xihe.audit.fail_open.";
-
-    /** 期望接线的计数器标识（顺序即登记顺序，便于日志/读数对账）。 */
     public static final List<String> COMPONENTS = List.of(
             "workspace_created",
             "session_snapshot",
             "checkpoint_revert",
             "checkpoint_revert_unwired");
-
     private final MeterRegistry registry;
     private final Map<String, LongSupplier> suppliers;
-
     @Autowired
     public AuditFailOpenMetrics(MeterRegistry registry,
             List<AuditFailOpenMetricSource> sources) {
         this(registry, collect(sources));
     }
-
     AuditFailOpenMetrics(MeterRegistry registry, Map<String, LongSupplier> suppliers) {
         this.registry = registry;
         this.suppliers = new LinkedHashMap<>(suppliers);
         register();
     }
-
     private static Map<String, LongSupplier> collect(List<AuditFailOpenMetricSource> sources) {
         Map<String, LongSupplier> wired = new LinkedHashMap<>();
         if (sources == null) {
@@ -69,7 +46,6 @@ public class AuditFailOpenMetrics {
         }
         return wired;
     }
-
     private void register() {
         suppliers.forEach((component, value) -> Gauge
                 .builder(METRIC_PREFIX + "failures", value, LongSupplier::getAsLong)
@@ -87,8 +63,6 @@ public class AuditFailOpenMetrics {
                 .description("0 = wiring complete; >0 = counters not wired (0 failures is then unreadable)")
                 .register(registry);
     }
-
-    /** 已注册的计数器标识（同一份事实供测试与运维对账）。 */
     public List<String> wiredComponents() {
         return List.copyOf(suppliers.keySet());
     }

@@ -1,26 +1,18 @@
 package com.cc01cc.p.xihe.cp.policy;
 
 import org.junit.jupiter.api.Test;
-
 import java.util.LinkedHashSet;
 import java.util.Set;
-
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * Every permission atom must carry a non-empty bilingual description, and the
- * catalog view must project it next to the already-localized display name.
- */
 class PermissionAtomDescriptionsTest {
-
     private static Set<String> allAtoms() {
         Set<String> atoms = new LinkedHashSet<>(PermissionAtomCatalog.actionAtoms());
         atoms.addAll(PermissionAtomCatalog.capabilityAtoms());
         return atoms;
     }
-
     @Test
     void everyAtomHasANonEmptyDescriptionInBothLocales() {
         for (String atom : allAtoms()) {
@@ -34,7 +26,6 @@ class PermissionAtomDescriptionsTest {
             }
         }
     }
-
     @Test
     void descriptionsAreBilingualAndCoverNamedManagementAtoms() {
         for (String atom : allAtoms()) {
@@ -60,7 +51,6 @@ class PermissionAtomDescriptionsTest {
                         PermissionAtomLabels.EN_LOCALE)
                 .contains("creating, changing and binding authorization presets"));
     }
-
     @Test
     void catalogViewCarriesNameAndDescription() {
         GrantPresetAdminViews.AtomView view = GrantPresetAdminViews.AtomView.of(

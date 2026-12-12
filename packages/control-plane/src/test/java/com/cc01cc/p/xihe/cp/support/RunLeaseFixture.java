@@ -5,28 +5,16 @@ import com.cc01cc.p.xihe.cp.chat.entity.ChatRun;
 import com.cc01cc.p.xihe.cp.chat.repository.ChatRunRepository;
 import com.cc01cc.p.xihe.cp.chat.repository.SessionRepository;
 import com.cc01cc.p.xihe.cp.chat.service.SessionParticipantService;
-
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 
-/**
- * Test-side factory for the run-bound Lease required by every business
- * {@code /internal/v1/...} surface (spawn, context, MCP, queries).
- *
- * <p>The Lease must mirror {@code chat_runs} exactly (the database trigger
- * rejects a divergent session/workspace/principal), so this fixture reads the
- * durable run instead of trusting caller input.</p>
- */
 public final class RunLeaseFixture {
-
-    /** The first run of a session, creating one if the fixture has none yet. */
     public static ChatRun ensureRun(ChatRunRepository runs, SessionRepository sessions,
                                     SessionParticipantService participants, String sessionId,
                                     String userId, String workspaceId) {
         return ensureRun(runs, sessions, participants, sessionId, userId, workspaceId, null);
     }
-
     public static ChatRun ensureRun(ChatRunRepository runs, SessionRepository sessions,
                                     SessionParticipantService participants, String sessionId,
                                     String userId, String workspaceId, String principalId) {
@@ -37,7 +25,6 @@ public final class RunLeaseFixture {
                 return run;
             }
         }
-        // A context route only needs a liveness row; a run without a principal is legal.
         UUID localPrincipal = principalId == null ? null : UUID.fromString(principalId);
         String runId = UUID.randomUUID().toString();
         ChatRun run = new ChatRun(runId, sessionId, userId, workspaceId,
@@ -49,8 +36,6 @@ public final class RunLeaseFixture {
         }
         return run;
     }
-
-    /** Mint a Lease for the run as it actually exists in the database. */
     public static String issue(AgentRunTokenService tokens, ChatRun run) {
         if (run == null) {
             return null;
@@ -59,8 +44,6 @@ public final class RunLeaseFixture {
         return tokens.issue(run.getId(), UUID.fromString(run.getSessionId()), workspaceId,
                 run.getAgentPrincipalId(), AgentRunTokenService.ISSUER_DISPATCH).token();
     }
-
-    /** Headers that present a Lease on the business internal surface. */
     public static Map<String, String> headers(String lease) {
         Map<String, String> headers = new HashMap<>();
         if (lease != null) {
@@ -68,7 +51,6 @@ public final class RunLeaseFixture {
         }
         return headers;
     }
-
     private RunLeaseFixture() {
     }
 }

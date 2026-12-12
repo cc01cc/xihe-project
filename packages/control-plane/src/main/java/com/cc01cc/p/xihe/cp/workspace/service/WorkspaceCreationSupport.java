@@ -1,6 +1,5 @@
 package com.cc01cc.p.xihe.cp.workspace.service;
 
-
 import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.audit.AuditLogger;
 import com.cc01cc.p.xihe.cp.workspace.entity.Workspace;
@@ -19,40 +18,29 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.Optional;
 
-/**
- * WorkspaceCreationSupport — the create/normalize face of {@link WorkspaceService}.
- *
- * <p>Repositories, transaction boundaries and error codes stay owned by the core service; the
- * support class reaches them through {@code s}.</p>
- */
 class WorkspaceCreationSupport {
     private final WorkspaceService s;
-
     WorkspaceCreationSupport(WorkspaceService s) {
         this.s = s;
     }
-
     public Workspace createWorkspace(String name, String description, String ownerId,
             String profile, String image, String storageMode, String hostPath,
             String executionMode, String idempotencyKey) {
         return createWorkspace(name, description, ownerId, profile, image,
                 storageMode, hostPath, null, executionMode, idempotencyKey, null);
     }
-
     public Workspace createWorkspace(String name, String description, String ownerId,
             String profile, String image, String storageMode, String hostPath,
             List<Map<String, String>> roots, String executionMode, String idempotencyKey) {
         return createWorkspace(name, description, ownerId, profile, image, storageMode, hostPath,
                 roots, executionMode, idempotencyKey, null);
     }
-
     public Workspace createWorkspace(String name, String description, String ownerId,
             String profile, String image, String storageMode, String hostPath,
             String executionMode, String idempotencyKey, WorkspaceEnvDeclaration runtimeEnv) {
         return createWorkspace(name, description, ownerId, profile, image, storageMode, hostPath,
                 null, null, executionMode, idempotencyKey, runtimeEnv);
     }
-
     public Workspace createWorkspace(String name, String description, String ownerId,
             String profile, String image, String storageMode, String hostPath,
             List<Map<String, String>> roots, String executionMode, String idempotencyKey,
@@ -60,11 +48,6 @@ class WorkspaceCreationSupport {
         return createWorkspace(name, description, ownerId, profile, image, storageMode, hostPath,
                 roots, null, executionMode, idempotencyKey, runtimeEnv);
     }
-
-    /**
-     * The explicit default-root surface. A multi-root workspace must name the default by
-     * path; the array position is never treated as the default.
-     */
     public Workspace createWorkspace(String name, String description, String ownerId,
             String profile, String image, String storageMode, String hostPath,
             List<Map<String, String>> roots, String defaultRootPath, String executionMode,
@@ -74,8 +57,6 @@ class WorkspaceCreationSupport {
         String normalizedExecutionMode = normalizeExecutionMode(executionMode, normalizedStorageMode);
         WorkspaceEnvDeclaration normalizedEnv = runtimeEnv == null
                 ? null : s.envPolicy.normalizeDeclaration(runtimeEnv);
-
-        // roots[] and hostPath are mutually exclusive.
         boolean hasRoots = roots != null && !roots.isEmpty();
         boolean hasHostPath = hostPath != null && !hostPath.isBlank();
         if (hasRoots && hasHostPath) {
@@ -84,11 +65,9 @@ class WorkspaceCreationSupport {
                     "INVALID_REQUEST",
                     "roots[] and hostPath are mutually exclusive");
         }
-
         List<WorkspaceRoot> validatedRoots;
         String normalizedHostPath;
         if (hasRoots) {
-            // Only a multi-root-capable execution mode can address every declared root.
             WorkspaceBackendPolicy.requireRootCountSupported(normalizedExecutionMode, roots.size());
             validatedRoots = normalizeRoots(roots, normalizedStorageMode);
             normalizedHostPath = null;
@@ -99,14 +78,12 @@ class WorkspaceCreationSupport {
         String selectedDefaultRootPath = selectDefaultRootPath(validatedRoots, defaultRootPath);
         String projectedHostPath = selectedDefaultRootPath == null
                 ? normalizedHostPath : selectedDefaultRootPath;
-
         String normalizedProfile = s.probe.normalizeProfileForExecution(profile, normalizedExecutionMode);
         String normalizedImage = s.probe.normalizeImageForExecution(image, normalizedExecutionMode);
         String normalizedIdempotencyKey = normalizeIdempotencyKey(idempotencyKey);
         String requestHash = requestHash(name, description, normalizedProfile, normalizedImage,
                 normalizedStorageMode, projectedHostPath, normalizedExecutionMode, normalizedEnv,
                 rootsFingerprint(validatedRoots), selectedDefaultRootPath);
-
         if (normalizedIdempotencyKey != null) {
             Optional<Workspace> existing = s.workspaceRepository
                     .findByCreateIdempotencyKeyAndDeletedAtIsNull(normalizedIdempotencyKey)
@@ -122,19 +99,14 @@ class WorkspaceCreationSupport {
                 return existing.get();
             }
         }
-
         if ("direct_attach".equals(normalizedStorageMode)) {
             s.probe.probeDirectAttach(normalizedStorageMode, projectedHostPath, normalizedExecutionMode);
         }
-
-        // MULTIUSER-001: idempotent replays above returned before this gate, so only a
-        // genuinely new workspace counts. The gate locks the owner row before counting.
         s.multiuserUsage.requireWorkspaceCreateAllowed(UUID.fromString(ownerId));
         return s.createWorkspaceLocked(name, description, ownerId, normalizedProfile, normalizedImage,
                 normalizedStorageMode, projectedHostPath, validatedRoots, selectedDefaultRootPath,
                 normalizedExecutionMode, normalizedIdempotencyKey, requestHash, normalizedEnv);
     }
-
     private static List<WorkspaceRoot> legacyRoot(String hostPath, String storageMode) {
         if (!"direct_attach".equals(storageMode) || hostPath == null || hostPath.isBlank()) {
             return List.of();
@@ -145,11 +117,6 @@ class WorkspaceCreationSupport {
         root.setAccess(WorkspaceRoot.ACCESS_WRITE);
         return List.of(root);
     }
-
-    /**
-     * Chooses the default root by explicit path. A single root is unambiguous; a multi-root create
-     * without a selection fails instead of falling back to position 0.
-     */
     String selectDefaultRootPath(List<WorkspaceRoot> roots, String requestedDefaultRootPath) {
         if (roots == null || roots.isEmpty()) {
             if (requestedDefaultRootPath != null && !requestedDefaultRootPath.isBlank()) {
@@ -179,7 +146,6 @@ class WorkspaceCreationSupport {
                 "DEFAULT_WORKING_ROOT_INVALID",
                 "defaultRootPath does not match a declared root");
     }
-
     private static String rootsFingerprint(List<WorkspaceRoot> roots) {
         if (roots == null || roots.isEmpty()) {
             return "";
@@ -191,7 +157,6 @@ class WorkspaceCreationSupport {
         }
         return String.join("\n", entries);
     }
-
     String normalizeStorageMode(String storageMode) {
         if (storageMode == null || storageMode.isBlank()) {
             throw new CpApiException(
@@ -210,7 +175,6 @@ class WorkspaceCreationSupport {
         }
         return normalized;
     }
-
     String normalizeExecutionMode(String executionMode, String storageMode) {
         String normalized = executionMode == null || executionMode.isBlank()
                 ? ("direct_attach".equals(storageMode) ? "windows-mxc" : WorkspaceService.DEFAULT_EXECUTION_MODE)
@@ -225,12 +189,9 @@ class WorkspaceCreationSupport {
         }
         return normalized;
     }
-
     String normalizeHostPath(String hostPath, String storageMode) {
         if ("direct_attach".equals(storageMode)) {
             s.lifecycle.requireNonBlank(hostPath, "hostPath");
-            // Store the LEXICAL canonical form on the way in (\ -> /, no trailing slash,
-            // lowercase); . / .. / UNC / \\?\ are rejected fail-closed, not normalised.
             String lexical = PathKey.lexical(hostPath);
             if (lexical == null || lexical.isEmpty()) {
                 throw new CpApiException(
@@ -248,7 +209,6 @@ class WorkspaceCreationSupport {
         }
         return null;
     }
-
     List<WorkspaceRoot> normalizeRoots(List<Map<String, String>> roots, String storageMode) {
         if (!"direct_attach".equals(storageMode)) {
             if (roots != null && !roots.isEmpty()) {
@@ -265,15 +225,12 @@ class WorkspaceCreationSupport {
                     "INVALID_REQUEST",
                     "roots[] is required for direct_attach (or use legacy hostPath)");
         }
-
         List<WorkspaceRoot> result = new java.util.ArrayList<>();
         Set<String> seenPaths = new LinkedHashSet<>();
-
         for (int i = 0; i < roots.size(); i++) {
             Map<String, String> entry = roots.get(i);
             String path = entry.get("path");
             s.lifecycle.requireNonBlank(path, "roots[" + i + "].path");
-            // Store the LEXICAL canonical form; \ -> /, trailing slash, lowercase.
             String canonical = PathKey.lexical(path);
             if (canonical == null || canonical.isEmpty()) {
                 throw new CpApiException(
@@ -318,17 +275,13 @@ class WorkspaceCreationSupport {
             }
             result.add(root);
         }
-
-        // Overlap detection: fully-nested allowed, partial overlap rejected.
         for (int i = 0; i < result.size(); i++) {
             for (int j = i + 1; j < result.size(); j++) {
                 requireNoPartialOverlap(result.get(i).getHostPath(), result.get(j).getHostPath());
             }
         }
-
         return result;
     }
-
     static void requireNoPartialOverlap(String first, String second) {
         String a = comparablePath(first);
         String b = comparablePath(second);
@@ -345,13 +298,10 @@ class WorkspaceCreationSupport {
                     "Roots partially overlap: " + first + " vs " + second);
         }
     }
-
     static String comparablePath(String value) {
-        // The single lexical normalisation.
         String normalized = PathKey.lexical(value);
         return normalized == null ? "" : normalized;
     }
-
     void writeCreatedAudit(String ownerId, Workspace workspace, String storageMode,
             String executionMode, int rootCount) {
         try {
@@ -367,11 +317,9 @@ class WorkspaceCreationSupport {
                     workspace.getId(), error.getClass().getName());
         }
     }
-
     public long createdAuditFailureCount() {
         return s.createdAuditFailures.get();
     }
-
     String normalizeIdempotencyKey(String idempotencyKey) {
         if (idempotencyKey == null || idempotencyKey.isBlank()) {
             return null;
@@ -385,20 +333,17 @@ class WorkspaceCreationSupport {
         }
         return normalized;
     }
-
     String requestHash(String name, String description, String profile, String image,
             String storageMode, String hostPath, String executionMode) {
         return requestHash(name, description, profile, image, storageMode, hostPath,
                 executionMode, null);
     }
-
     String requestHash(String name, String description, String profile, String image,
             String storageMode, String hostPath, String executionMode,
             WorkspaceEnvDeclaration runtimeEnv) {
         return requestHash(name, description, profile, image, storageMode, hostPath,
                 executionMode, runtimeEnv, "", null);
     }
-
     String requestHash(String name, String description, String profile, String image,
             String storageMode, String hostPath, String executionMode,
             WorkspaceEnvDeclaration runtimeEnv, String rootsFingerprint,

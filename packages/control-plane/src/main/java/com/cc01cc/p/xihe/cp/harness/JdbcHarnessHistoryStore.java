@@ -5,7 +5,6 @@ import org.springframework.jdbc.core.RowMapper;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
-
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.List;
@@ -13,25 +12,15 @@ import java.util.Locale;
 import java.util.Optional;
 import java.util.UUID;
 
-/**
- * PostgreSQL persistence for the five-store harness history slice.
- *
- * <p>Every operation is workspace-scoped and starts with
- * {@code app.workspace_id}, so the RLS policies in V243 are the access
- * boundary rather than an application-only filter.</p>
- */
 @Service
 public class JdbcHarnessHistoryStore implements HarnessHistoryStore {
-
     private final JdbcTemplate jdbc;
     private final TransactionTemplate transactions;
-
     public JdbcHarnessHistoryStore(
             JdbcTemplate jdbc, PlatformTransactionManager transactionManager) {
         this.jdbc = jdbc;
         this.transactions = new TransactionTemplate(transactionManager);
     }
-
     @Override
     public Optional<HarnessSource> findSource(
             UUID workspaceId, String sourceKind, String sourceId) {
@@ -52,12 +41,10 @@ public class JdbcHarnessHistoryStore implements HarnessHistoryStore {
                         instant(rs, "last_import_at")),
                 workspaceId, sourceKind, sourceId).stream().findFirst());
     }
-
     @Override
     public HarnessSource ensureSource(UUID workspaceId, NewSource source) {
         return ensureSource(workspaceId, source, null);
     }
-
     @Override
     public HarnessSource ensureSource(
             UUID workspaceId, NewSource source, SourceFormat format) {
@@ -114,7 +101,6 @@ public class JdbcHarnessHistoryStore implements HarnessHistoryStore {
                     .orElseThrow(() -> new IllegalStateException("Harness source disappeared"));
         });
     }
-
     @Override
     public Optional<HarnessSession> findSession(
             UUID workspaceId, UUID sourceId, String sourceSessionId) {
@@ -127,7 +113,6 @@ public class JdbcHarnessHistoryStore implements HarnessHistoryStore {
                 (RowMapper<HarnessSession>) (rs, rowNum) -> session(rs),
                 workspaceId, sourceId, sourceSessionId).stream().findFirst());
     }
-
     @Override
     public List<HarnessSession> listSessions(UUID workspaceId, UUID sourceId) {
         requireWorkspace(workspaceId);
@@ -140,7 +125,6 @@ public class JdbcHarnessHistoryStore implements HarnessHistoryStore {
                 (RowMapper<HarnessSession>) (rs, rowNum) -> session(rs),
                 workspaceId, sourceId));
     }
-
     @Override
     public List<HarnessSession> listSessions(UUID workspaceId) {
         requireWorkspace(workspaceId);
@@ -153,7 +137,6 @@ public class JdbcHarnessHistoryStore implements HarnessHistoryStore {
                 (RowMapper<HarnessSession>) (rs, rowNum) -> session(rs),
                 workspaceId));
     }
-
     @Override
     public Optional<HarnessSession> findSession(UUID workspaceId, UUID sessionId) {
         requireWorkspace(workspaceId);
@@ -168,7 +151,6 @@ public class JdbcHarnessHistoryStore implements HarnessHistoryStore {
                 (RowMapper<HarnessSession>) (rs, rowNum) -> session(rs),
                 workspaceId, sessionId).stream().findFirst());
     }
-
     @Override
     public Optional<SourceIdentity> sourceIdentity(UUID workspaceId, UUID sessionId) {
         requireWorkspace(workspaceId);
@@ -195,7 +177,6 @@ public class JdbcHarnessHistoryStore implements HarnessHistoryStore {
                 },
                 workspaceId, sessionId).stream().findFirst());
     }
-
     @Override
     public void applySession(UUID workspaceId, SessionBatch batch) {
         requireWorkspace(workspaceId);
@@ -221,7 +202,6 @@ public class JdbcHarnessHistoryStore implements HarnessHistoryStore {
             return null;
         });
     }
-
     @Override
     public Optional<HarnessEvent> findEvent(
             UUID workspaceId, UUID sessionId, String sourceEventId) {
@@ -234,7 +214,6 @@ public class JdbcHarnessHistoryStore implements HarnessHistoryStore {
                 (RowMapper<HarnessEvent>) (rs, rowNum) -> event(rs),
                 workspaceId, sessionId, sourceEventId).stream().findFirst());
     }
-
     @Override
     public List<HarnessEvent> listEvents(UUID workspaceId, UUID sessionId) {
         requireWorkspace(workspaceId);
@@ -247,7 +226,6 @@ public class JdbcHarnessHistoryStore implements HarnessHistoryStore {
                 (RowMapper<HarnessEvent>) (rs, rowNum) -> event(rs),
                 workspaceId, sessionId));
     }
-
     @Override
     public List<HarnessEventChunk> listChunks(UUID workspaceId, UUID eventId) {
         requireWorkspace(workspaceId);
@@ -263,7 +241,6 @@ public class JdbcHarnessHistoryStore implements HarnessHistoryStore {
                         rs.getString("chunk_text")),
                 workspaceId, eventId));
     }
-
     @Override
     public List<HarnessAttachmentLink> listAttachmentLinks(UUID workspaceId, UUID eventId) {
         requireWorkspace(workspaceId);
@@ -285,7 +262,6 @@ public class JdbcHarnessHistoryStore implements HarnessHistoryStore {
                         attachmentStatus(rs.getString("status"))),
                 workspaceId, eventId));
     }
-
     @Override
     public boolean isMaterializedFileUsable(UUID workspaceId, UUID fileId) {
         requireWorkspace(workspaceId);
@@ -298,7 +274,6 @@ public class JdbcHarnessHistoryStore implements HarnessHistoryStore {
                         + " AND f.status = 'active' AND b.status = 'committed'",
                 Integer.class, fileId, workspaceId).isEmpty());
     }
-
     private void upsertSession(UUID workspaceId, SessionBatch batch) {
         HarnessSession session = batch.session();
         SessionFormat format = batch.format() == null
@@ -336,21 +311,18 @@ public class JdbcHarnessHistoryStore implements HarnessHistoryStore {
                 format.completeness() == null ? "full" : format.completeness(),
                 format.projectionDomain());
     }
-
     private void deleteEventChunks(UUID workspaceId, UUID eventId) {
         jdbc.update(
                 "DELETE FROM harness_event_chunks"
                         + " WHERE workspace_id = ? AND event_id = ?",
                 workspaceId, eventId);
     }
-
     private void deleteEventAttachmentLinks(UUID workspaceId, UUID eventId) {
         jdbc.update(
                 "DELETE FROM harness_attachment_links"
                         + " WHERE workspace_id = ? AND harness_event_id = ?",
                 workspaceId, eventId);
     }
-
     private void upsertEvent(UUID workspaceId, HarnessEvent event) {
         jdbc.update(
                 "INSERT INTO harness_events"
@@ -371,7 +343,6 @@ public class JdbcHarnessHistoryStore implements HarnessHistoryStore {
                 event.toolName(), timestamp(event.occurredAt()), event.contentHash(),
                 event.rawFileId());
     }
-
     private void insertChunk(UUID workspaceId, HarnessEventChunk chunk) {
         jdbc.update(
                 "INSERT INTO harness_event_chunks"
@@ -379,7 +350,6 @@ public class JdbcHarnessHistoryStore implements HarnessHistoryStore {
                         + " VALUES (?, ?, ?, ?, ?)",
                 chunk.id(), workspaceId, chunk.eventId(), chunk.chunkNo(), chunk.text());
     }
-
     private void insertAttachmentLink(UUID workspaceId, HarnessAttachmentLink link) {
         jdbc.update(
                 "INSERT INTO harness_attachment_links"
@@ -391,7 +361,6 @@ public class JdbcHarnessHistoryStore implements HarnessHistoryStore {
                 link.sourceRef(), link.originalName(), link.mimeType(), link.sizeBytes(),
                 link.status().name().toLowerCase(Locale.ROOT));
     }
-
     private static HarnessSession session(java.sql.ResultSet rs) throws java.sql.SQLException {
         return new HarnessSession(
                 rs.getObject("id", UUID.class),
@@ -407,7 +376,6 @@ public class JdbcHarnessHistoryStore implements HarnessHistoryStore {
                 visibility(rs.getString("visibility")),
                 instant(rs, "last_imported_at"));
     }
-
     private static HarnessEvent event(java.sql.ResultSet rs) throws java.sql.SQLException {
         return new HarnessEvent(
                 rs.getObject("id", UUID.class),
@@ -422,29 +390,23 @@ public class JdbcHarnessHistoryStore implements HarnessHistoryStore {
                 rs.getString("content_hash"),
                 rs.getObject("raw_file_id", UUID.class));
     }
-
     private static Instant instant(java.sql.ResultSet rs, String column)
             throws java.sql.SQLException {
         Timestamp value = rs.getTimestamp(column);
         return value == null ? null : value.toInstant();
     }
-
     private static Timestamp timestamp(Instant value) {
         return value == null ? null : Timestamp.from(value);
     }
-
     private static Visibility visibility(String value) {
         return Visibility.valueOf(value.toUpperCase(Locale.ROOT));
     }
-
     private static AttachmentSourceKind attachmentSourceKind(String value) {
         return AttachmentSourceKind.valueOf(value.toUpperCase(Locale.ROOT));
     }
-
     private static AttachmentStatus attachmentStatus(String value) {
         return AttachmentStatus.valueOf(value.toUpperCase(Locale.ROOT));
     }
-
     private static UUID principalId(String value) {
         try {
             return UUID.fromString(value);
@@ -452,13 +414,11 @@ public class JdbcHarnessHistoryStore implements HarnessHistoryStore {
             throw new IllegalArgumentException("Harness owner must be a UUID", error);
         }
     }
-
     private static void requireWorkspace(UUID workspaceId) {
         if (workspaceId == null) {
             throw new IllegalArgumentException("workspaceId is required");
         }
     }
-
     private <T> T inWorkspace(UUID workspaceId, JdbcWork<T> work) {
         return transactions.execute(status -> {
             jdbc.queryForObject(
@@ -468,7 +428,6 @@ public class JdbcHarnessHistoryStore implements HarnessHistoryStore {
             return work.run(jdbc);
         });
     }
-
     @FunctionalInterface
     private interface JdbcWork<T> {
         T run(JdbcTemplate jdbc);

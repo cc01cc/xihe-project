@@ -11,67 +11,36 @@ import tools.jackson.databind.node.ObjectNode;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 
-/**
- * The only candidate → active seam that is not an explicit re-write.
- *
- * <p>The write service already promotes a candidate when an explicit channel (tool/ui/cli)
- * re-asserts the exact same content. That is one of the three allowed paths. This service owns the
- * other two and the human corrections that keep the candidate pool honest:</p>
- * <ol>
- *   <li><b>user confirmation</b> — a candidate a person reviewed; the body may be edited in the
- *       same call, and the row keeps its identity while its content hash and refs move with it;</li>
- *   <li><b>administrator batch approval</b> — several reviewed candidates in one audited call;</li>
- *   <li><b>low-risk automatic promotion</b> — off by default; when a deployment turns it on, only
- *       a candidate at or above the configured confidence, carrying structured refs and not in a
- *       sensitive memory kind is eligible. The rule is not a second write path: it still calls the
- *       same state transition as a human confirmation.</li>
- * </ol>
- *
- * <p>Rejection is an {@code STATE_INVALIDATED} transition with a reason; it is never a delete. Editing
- * is an in-place content change on a still-candidate row; merging retires both sources into one
- * survivor by moving the loser to {@code STATE_SUPERSEDED} and pointing it at the survivor. The row
- * count is monotonic: no path in this class removes a row, so every decision stays auditable after the
- * fact.</p>
- */
 @Service
 public class AgentMemoryPromotionService {
-
-    /** Why a candidate left the pool or became visible; stored in the durable audit detail. */
     public enum Decision {
         USER_CONFIRMED("user_confirmed"),
         ADMIN_APPROVED("admin_approved"),
         LOW_RISK("low_risk_rule"),
         REJECTED("rejected"),
         MERGED("merged");
-
         private final String wire;
-
         Decision(String wire) {
             this.wire = wire;
         }
-
         public String wire() {
             return wire;
         }
     }
-
     public static final String AUDIT_REJECTED = "memory_rejected";
     public static final String AUDIT_MERGED = "memory_merged";
     public static final String AUDIT_LOW_RISK = "memory_low_risk_promoted";
-
     private final AgentMemoryRepository memories;
     private final MemoryRefRepository refs;
     private final MemoryWriteService writes;
     private final AgentMemoryPromotionProperties properties;
     private final AuditLogger auditLogger;
     private final ObjectMapper objectMapper;
-
     public AgentMemoryPromotionService(AgentMemoryRepository memories, MemoryRefRepository refs,
                                   MemoryWriteService writes, AgentMemoryPromotionProperties properties,
                                   AuditLogger auditLogger, ObjectMapper objectMapper) {
@@ -82,18 +51,8 @@ public class AgentMemoryPromotionService {
         this.auditLogger = auditLogger;
         this.objectMapper = objectMapper;
     }
-
-    /** A candidate's human decision. {@code content} is nullable: a confirmation may keep the text. */
     public record Review(UUID memoryId, String content, String actorId, String reason) {}
-
-    /** One administrator batch: the same decision over a reviewed set, each in its own audit row. */
     public record BatchApproval(List<UUID> memoryIds, String actorId, String reason) {}
-
-    /**
-     * A user confirms a candidate. A candidate at the same id that is still {@code candidate} moves
-     * to {@code active}; content, if supplied, is normalised and the hash recomputed before the
-     * transition, so the active row can never keep a stale content key.
-     */
     @Transactional
     public AgentMemory confirm(Review review, AgentMemoryService.MemoryOwner owner,
                                UUID authzWorkspaceId, String actorId) {
@@ -111,8 +70,6 @@ public class AgentMemoryPromotionService {
         }
         return promote(row, Decision.USER_CONFIRMED, actorId, authzWorkspaceId);
     }
-
-    /** Administrator batch: every id is checked against the same owner before any transition. */
     @Transactional
     public List<AgentMemory> approve(BatchApproval approval, AgentMemoryService.MemoryOwner owner,
                                      UUID authzWorkspaceId, String actorId) {
@@ -127,11 +84,6 @@ public class AgentMemoryPromotionService {
                 .map(row -> promote(row, Decision.ADMIN_APPROVED, actorId, authzWorkspaceId))
                 .toList();
     }
-
-    /**
-     * Rejection: {@code invalidated} plus a reason. The row and its refs stay; a pinned candidate
-     * cannot exist (the pin check requires {@code pinned ⇒ active}), so there is no pin to clear.
-     */
     @Transactional
     public AgentMemory reject(Review review, AgentMemoryService.MemoryOwner owner,
                               UUID authzWorkspaceId, String actorId) {
@@ -144,12 +96,6 @@ public class AgentMemoryPromotionService {
                 reason == null ? AUDIT_REJECTED : reason);
         return saved;
     }
-
-    /**
-     * Merge: the survivor keeps its identity, the loser enters {@code STATE_SUPERSEDED} and points at
-     * the survivor. The survivor must itself be a candidate so the merge cannot resurrect an
-     * invalidated row or move a live visible assertion by accident.
-     */
     @Transactional
     public AgentMemory merge(AgentMemoryService.MemoryOwner owner, UUID survivorId, UUID mergedId,
                              UUID authzWorkspaceId, String actorId, String reason) {
@@ -165,11 +111,6 @@ public class AgentMemoryPromotionService {
                 MemoryWriteRules.optionalBounded("memory merge reason", reason, 128));
         return survivor;
     }
-
-    /**
-     * The low-risk rule, applied over a caller-supplied candidate set. No admin call is required;
-     * every transition is still audited, and a candidate that fails any predicate is left alone.
-     */
     @Transactional
     public List<AgentMemory> promoteLowRisk(List<UUID> memoryIds,
                                             AgentMemoryService.MemoryOwner owner,
@@ -183,7 +124,6 @@ public class AgentMemoryPromotionService {
                 .map(row -> promote(row, Decision.LOW_RISK, actorId, authzWorkspaceId))
                 .toList();
     }
-
     private boolean eligibleForLowRisk(AgentMemory row) {
         if (row.getConfidence() == null || row.getConfidence() < properties.getMinimumConfidence()) {
             return false;
@@ -193,18 +133,6 @@ public class AgentMemoryPromotionService {
         }
         return row.getId() != null && refs.countByMemoryId(row.getId()) > 0;
     }
-
-    /**
-     * The passive-origin check forbids a {@code passive.%} origin from ever being {@code active},
-     * so a promotion is
-     * always a <b>channel rewrite plus state transition</b>:
-     * an explicit channel promotes the same row by rewriting its origin together with the state.
-     *
-     * <p>The channel is not cosmetic — the wire buckets it into "manual" vs "run". A human
-     * confirmation/batch is {@code ui}; the low-risk rule is an operator-configured policy, so it
-     * attributes to {@code cli}. The audit row separately records which decision actually ran, so
-     * "a rule promoted it" stays distinguishable from "a person approved it".</p>
-     */
     private AgentMemory promote(AgentMemory row, Decision decision, String actorId,
                                 UUID authzWorkspaceId) {
         row.setOrigin(decision == Decision.LOW_RISK
@@ -214,7 +142,6 @@ public class AgentMemoryPromotionService {
         audit(decision, saved, actorId, authzWorkspaceId, null);
         return saved;
     }
-
     private AgentMemory requireCandidate(AgentMemoryService.MemoryOwner owner, UUID memoryId) {
         if (owner == null || memoryId == null) {
             throw MemoryWriteRules.invalid("a candidate decision requires an owner and a memory id");
@@ -226,7 +153,6 @@ public class AgentMemoryPromotionService {
         }
         return row;
     }
-
     private AgentMemory requireOwnerRow(AgentMemoryService.MemoryOwner owner, UUID memoryId) {
         AgentMemory row = memories.findById(memoryId).orElseThrow(AgentMemoryPromotionService::notFound);
         MemoryWriteRules.requireOwner(owner);
@@ -241,7 +167,6 @@ public class AgentMemoryPromotionService {
         }
         return row;
     }
-
     private void audit(Decision decision, AgentMemory row, String actorId, UUID authzWorkspaceId,
                        String reason) {
         ObjectNode detail = objectMapper.createObjectNode();
@@ -263,12 +188,9 @@ public class AgentMemoryPromotionService {
         auditLogger.recordDurableChange(actorId, authzWorkspaceId.toString(), action,
                 AgentMemoryService.RESOURCE_TYPE, row.getId().toString(), detail.toString());
     }
-
     private static CpApiException notFound() {
         return new CpApiException(HttpStatus.NOT_FOUND, "MEMORY_NOT_FOUND", "Memory entry not found");
     }
-
-    /** Cached per-call shape test; the entity columns are the authority, not a second tuple type. */
     private enum OwnerMatch {
         USER {
             @Override
@@ -292,7 +214,6 @@ public class AgentMemoryPromotionService {
                         && Objects.equals(owner.subjectUserId(), row.getSubjectUserId());
             }
         };
-
         abstract boolean matches(AgentMemoryService.MemoryOwner owner, AgentMemory row);
     }
 }

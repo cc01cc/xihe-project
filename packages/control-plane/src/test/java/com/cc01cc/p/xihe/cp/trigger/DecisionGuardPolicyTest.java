@@ -1,24 +1,13 @@
 package com.cc01cc.p.xihe.cp.trigger;
 
 import org.junit.jupiter.api.Test;
-
 import java.util.List;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-/**
- * * The pure decision matrix of the guard.
- *
- * <p>The guard is the user's proxy: only an explicit grant, an enabled profile, a low-risk
- * reversible action, the represented user as the subject, and confidence at/above the threshold
- * may produce ALLOW. Everything else DEFERs; a user deny preference produces DENY.</p>
- */
 class DecisionGuardPolicyTest {
-
     private static final String USER = "11111111-1111-1111-1111-111111111111";
     private static final List<String> BASIS = List.of("grant:decide_on_behalf:user:" + USER
             + ":22222222-2222-2222-2222-222222222222", "policy:decision_guard.v1");
-
     private static DecisionGuardPolicy.Facts facts(String actionClass, String subjectUser,
                                                    boolean grant, boolean profileEnabled,
                                                    double confidence) {
@@ -26,7 +15,6 @@ class DecisionGuardPolicyTest {
                 grant, profileEnabled, confidence, DecisionGuardPolicy.DEFAULT_MIN_CONFIDENCE,
                 List.of("read", "write"), List.of(), BASIS);
     }
-
     @Test
     void grantedLowRiskReversibleWriteIsAllowed() {
         DecisionGuardPolicy.Verdict verdict = DecisionGuardPolicy.evaluate(
@@ -39,7 +27,6 @@ class DecisionGuardPolicyTest {
         assertEquals(BASIS, verdict.decision().basisRefs());
         assertEquals(USER, verdict.decision().onBehalfOfUserId());
     }
-
     @Test
     void noGrantDefersEvenForALowRiskAction() {
         DecisionGuardPolicy.Verdict verdict = DecisionGuardPolicy.evaluate(
@@ -47,7 +34,6 @@ class DecisionGuardPolicyTest {
         assertEquals(DecisionGuardRecord.Outcome.DEFER, verdict.decision().outcome());
         assertEquals("no_grant", verdict.reasonCode());
     }
-
     @Test
     void disabledProfileDefersEvenWithAGrant() {
         DecisionGuardPolicy.Verdict verdict = DecisionGuardPolicy.evaluate(
@@ -55,7 +41,6 @@ class DecisionGuardPolicyTest {
         assertEquals(DecisionGuardRecord.Outcome.DEFER, verdict.decision().outcome());
         assertEquals("profile_disabled", verdict.reasonCode());
     }
-
     @Test
     void aDifferentSubjectUserIsAlwaysDeferred() {
         DecisionGuardPolicy.Verdict verdict = DecisionGuardPolicy.evaluate(
@@ -63,7 +48,6 @@ class DecisionGuardPolicyTest {
         assertEquals(DecisionGuardRecord.Outcome.DEFER, verdict.decision().outcome());
         assertEquals("cross_user", verdict.reasonCode());
     }
-
     @Test
     void irreversibleAndSensitiveActionsAreDeferred() {
         for (String action : List.of("delete", "credential_use", "credential_manage", "approve",
@@ -76,7 +60,6 @@ class DecisionGuardPolicyTest {
             assertEquals("sensitive_action", verdict.reasonCode(), action);
         }
     }
-
     @Test
     void outOfScopeActionIsDeferred() {
         DecisionGuardPolicy.Verdict verdict = DecisionGuardPolicy.evaluate(
@@ -84,7 +67,6 @@ class DecisionGuardPolicyTest {
         assertEquals(DecisionGuardRecord.Outcome.DEFER, verdict.decision().outcome());
         assertEquals("out_of_scope", verdict.reasonCode());
     }
-
     @Test
     void belowConfidenceIsDeferred() {
         DecisionGuardPolicy.Verdict verdict = DecisionGuardPolicy.evaluate(
@@ -92,7 +74,6 @@ class DecisionGuardPolicyTest {
         assertEquals(DecisionGuardRecord.Outcome.DEFER, verdict.decision().outcome());
         assertEquals("below_confidence", verdict.reasonCode());
     }
-
     @Test
     void anExplicitUserDenyPreferenceProducesDeny() {
         DecisionGuardPolicy.Facts denied = new DecisionGuardPolicy.Facts(USER, USER, "read",
@@ -103,7 +84,6 @@ class DecisionGuardPolicyTest {
         assertEquals(DecisionGuardRecord.Outcome.DENY, verdict.decision().outcome());
         assertEquals("user_denied", verdict.reasonCode());
     }
-
     @Test
     void thresholdCannotBeLoweredBelowTheDefault() {
         DecisionGuardPolicy.Facts weakened = new DecisionGuardPolicy.Facts(USER, USER, "write",

@@ -9,7 +9,6 @@ import org.springframework.jdbc.core.ConnectionCallback;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
-
 import java.io.IOException;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -26,47 +25,19 @@ import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 
-/**
- * The **user-level** SSE channel behind {@code GET /api/v1/user-events}.
- *
- * <p>Frozen contract ({@code spec/session/user-channel.md} §4):</p>
- * <ul>
- *   <li>keyed by <b>userId</b> (not session, not workspace) — the channel survives workspace switching;</li>
- *   <li>event names are a closed set of <b>public wire</b> names: {@code connected},
- *       {@code participant_notified}, {@code user_question}, {@code announcement_changed},
- *       {@code security_notice_created} —
- *       deliberately <b>not</b> the internal {@code wake_*} names (renaming an internal event must
- *       never break the UI);</li>
- *   <li><b>multiple tabs are all kept</b> (no single-connection replacement, unlike Chat SSE);</li>
- *   <li>cap <b>8</b> subscribers per user — the 9th is refused explicitly, never silently dropped;</li>
- *   <li>heartbeat every 15s; no replay, no ordering promise, no DB atomicity.</li>
- * </ul>
- *
- * <p>Terminology: a durable <b>notification</b> is the parent; a user question, a pending approval
- * aggregation, and a {@code participant_notified} roster change are notification subtypes. This
- * class is only the user-level delivery pipe for hints from those subtypes. The pipe is not a
- * second notification store: projections remain the source of truth, and hints carry no counts or
- * body text.</p>
- */
 @Component
 public class UserChannelSseManager implements UserChannelPort {
-
     private static final Logger logger = LoggerFactory.getLogger(UserChannelSseManager.class);
-
-    /** Frozen cap (same rule as Workspace/Chat channels): a 9th tab is an explicit refusal. */
     static final int MAX_SUBSCRIBERS_PER_USER = 8;
     static final long HEARTBEAT_SECONDS = 15L;
-
     static final String EVENT_CONNECTED = EventKeys.CONNECTED.key();
     static final String EVENT_PARTICIPANT_NOTIFIED = EventKeys.PARTICIPANT_NOTIFIED.key();
     static final String EVENT_USER_QUESTION = EventKeys.USER_QUESTION.key();
     static final String EVENT_ANNOUNCEMENT_CHANGED = EventKeys.ANNOUNCEMENT_CHANGED.key();
     static final String EVENT_SECURITY_NOTICE_CREATED = EventKeys.SECURITY_NOTICE_CREATED.key();
-
     private final Map<String, Set<Subscriber>> subscribers = new ConcurrentHashMap<>();
     private final JdbcTemplate jdbc;
     private final ScheduledExecutorService heartbeat;
-
     public UserChannelSseManager(JdbcTemplate jdbc) {
         this.jdbc = jdbc;
         heartbeat = Executors.newSingleThreadScheduledExecutor(runnable -> {
@@ -77,49 +48,33 @@ public class UserChannelSseManager implements UserChannelPort {
         heartbeat.scheduleAtFixedRate(this::sendHeartbeatsSafely, HEARTBEAT_SECONDS, HEARTBEAT_SECONDS,
                 TimeUnit.SECONDS);
     }
-
     @PreDestroy
     void stopHeartbeat() {
         heartbeat.shutdown();
     }
-
     private record UserState(int tokenVersion, int sessionVersion, boolean usable) { }
-
-    /** One live connection of one user (a tab), bound to the versions at registration. */
     static final class Subscriber {
         private final UUID userId;
         private final int tokenVersion;
         private final int sessionVersion;
         private final SseEmitter emitter;
         private final AtomicBoolean closed = new AtomicBoolean(false);
-
         Subscriber(UUID userId, int tokenVersion, int sessionVersion, SseEmitter emitter) {
             this.userId = userId;
             this.tokenVersion = tokenVersion;
             this.sessionVersion = sessionVersion;
             this.emitter = emitter;
         }
-
         boolean closeOnce() {
             return closed.compareAndSet(false, true);
         }
     }
-
-    /**
-     * Open one channel for a user and hand the emitter back to the controller.
-     *
-     * <p>Refuses the 9th concurrent subscriber with {@code 429 USER_CHANNEL_FULL}: the UI must know
-     * the difference between "too many tabs" and a broken connection.</p>
-     */
     public SseEmitter register(String userId, int tokenVersion) {
         return subscribe(userId, tokenVersion, new SseEmitter(0L));
     }
-
-    /** Test seam: same authentication state and cap, but the caller supplies the emitter. */
     SseEmitter registerForTest(String userId, int tokenVersion, SseEmitter emitter) {
         return subscribe(userId, tokenVersion, emitter);
     }
-
     private SseEmitter subscribe(String userId, int tokenVersion, SseEmitter emitter) {
         UUID userUuid;
         try {
@@ -153,7 +108,6 @@ public class UserChannelSseManager implements UserChannelPort {
                 userId, connectionCount(userId));
         return emitter;
     }
-
     @Override
     public void participantNotified(String userId, String sessionId, String participantId) {
         Map<String, Object> payload = new LinkedHashMap<>();
@@ -161,11 +115,8 @@ public class UserChannelSseManager implements UserChannelPort {
         payload.put("participantId", participantId);
         broadcast(userId, EVENT_PARTICIPANT_NOTIFIED, payload);
     }
-
     @Override
     public void questionChanged(String userId, String questionId, String sessionId, String state) {
-        // The frozen user_question hint is emitted only when a question becomes pending. Terminal
-        // settlement is never pushed; readers converge through the durable projection.
         if (!"pending".equals(state)) {
             return;
         }
@@ -177,11 +128,6 @@ public class UserChannelSseManager implements UserChannelPort {
             recordFirstDelivery(userId, questionId);
         }
     }
-
-    /**
-     * An announcement changed. The hint carries identifiers only — the body and read
-     * counts stay behind {@code GET /api/v1/announcements}; no replay is promised.
-     */
     public void announcementChanged(String userId, String announcementId, String channelId,
                                     String state) {
         Map<String, Object> payload = new LinkedHashMap<>();
@@ -190,7 +136,6 @@ public class UserChannelSseManager implements UserChannelPort {
         payload.put("state", state);
         broadcast(userId, EVENT_ANNOUNCEMENT_CHANGED, payload);
     }
-
     @Override
     public void securityNoticeCreated(String userId, UUID notificationId) {
         if (notificationId == null) {
@@ -199,13 +144,10 @@ public class UserChannelSseManager implements UserChannelPort {
         broadcast(userId, EVENT_SECURITY_NOTICE_CREATED,
                 Map.of("notificationId", notificationId.toString()));
     }
-
-    /** Visible for tests: how many live connections this user currently has. */
     int connectionCount(String userId) {
         Set<Subscriber> perUser = subscribers.get(userId);
         return perUser == null ? 0 : perUser.size();
     }
-
     private int broadcast(String userId, String event, Object payload) {
         if (userId == null || userId.isBlank()) {
             return 0;
@@ -222,7 +164,6 @@ public class UserChannelSseManager implements UserChannelPort {
         }
         return delivered;
     }
-
     private boolean sendOne(String userId, Subscriber subscriber, String event, Object payload) {
         synchronized (subscriber) {
             if (subscriber.closed.get()) {
@@ -245,14 +186,6 @@ public class UserChannelSseManager implements UserChannelPort {
             }
         }
     }
-
-    /**
-     * Stamp the durable first-delivery fact after at least one live tab accepted the hint.
-     *
-     * <p>The conditional update makes retries and concurrent sends idempotent: once a timestamp
-     * exists, later deliveries keep it. No subscriber means the question was not delivered yet, so
-     * an offline user's projection read remains the source of truth and this column stays null.</p>
-     */
     private void recordFirstDelivery(String userId, String questionId) {
         try {
             UUID user = UUID.fromString(userId);
@@ -267,21 +200,11 @@ public class UserChannelSseManager implements UserChannelPort {
                         + "questionId={} userId={}", questionId, userId);
             }
         } catch (RuntimeException failure) {
-            // Delivery is the primary fact and already happened. Recording its first timestamp is
-            // best-effort telemetry and must not turn a successful push into a failed relay.
             logger.info("[LIFECYCLE] service=cp event=run_question_first_delivery_write_failed "
                             + "questionId={} userId={} reason={}", questionId, userId,
                     failure.getClass().getSimpleName());
         }
     }
-
-    /**
-     * Read scalar columns, not a potentially stale managed User. JdbcTemplate joins any caller
-     * transaction, avoiding an extra pool connection while WakeDispatchService holds one. At
-     * READ_COMMITTED each statement sees the latest committed row. An existing snapshot transaction
-     * cannot provide that guarantee, so it fails closed instead of sending with stale credentials.
-     * No database row lock is held across the network write; the read is the send's decision point.
-     */
     private UserState readUserState(UUID userId) {
         return jdbc.execute((ConnectionCallback<UserState>) connection -> {
             if (!connection.getAutoCommit()
@@ -302,7 +225,6 @@ public class UserChannelSseManager implements UserChannelPort {
             }
         });
     }
-
     void sendHeartbeats() {
         for (Map.Entry<String, Set<Subscriber>> entry : subscribers.entrySet()) {
             for (Subscriber subscriber : entry.getValue()) {
@@ -311,16 +233,13 @@ public class UserChannelSseManager implements UserChannelPort {
             }
         }
     }
-
     private void sendHeartbeatsSafely() {
         try {
             sendHeartbeats();
         } catch (RuntimeException failure) {
-            // ScheduledExecutorService suppresses every future execution after an uncaught exception.
             logger.warn("[LIFECYCLE] service=cp event=user_channel_heartbeat_failed", failure);
         }
     }
-
     private void close(String userId, Subscriber subscriber) {
         if (subscriber.closeOnce()) {
             removeFromRegistry(userId, subscriber);
@@ -332,7 +251,6 @@ public class UserChannelSseManager implements UserChannelPort {
             }
         }
     }
-
     private void remove(String userId, Subscriber subscriber) {
         synchronized (subscriber) {
             if (subscriber.closeOnce()) {
@@ -340,7 +258,6 @@ public class UserChannelSseManager implements UserChannelPort {
             }
         }
     }
-
     private void removeFromRegistry(String userId, Subscriber subscriber) {
         subscribers.computeIfPresent(userId, (key, perUser) -> {
             perUser.remove(subscriber);

@@ -8,23 +8,11 @@ import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
-
 import java.util.Map;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-/**
- * {@code /internal/v1/**} judges the capability, not the role name.
- *
- * <p>The Runtime service credential reaches only its infrastructure whitelist; the run credential
- * keeps {@code cap:internal_service} for agent traffic. These two readings are the counter-proof
- * this class asks for; the run-token half stays covered by {@code McpProxyRunContextTest} and
- * {@code AgentRunTokenServiceTest}.</p>
- */
 class InternalServiceCapabilityRuleTest extends AbstractIntegrationTest {
-
     private static final String INTERNAL_TOKEN = "test-runtime-service-token";
-
     private ResponseEntity<Map> heartbeat(String bearer) {
         HttpHeaders headers = new HttpHeaders();
         if (bearer != null) {
@@ -35,13 +23,11 @@ class InternalServiceCapabilityRuleTest extends AbstractIntegrationTest {
                 new HttpEntity<>(Map.of("deviceId", "w1-cap-rule", "status", "READY"), headers),
                 Map.class);
     }
-
     @Test
     void serviceTokenStillReachesTheInternalSurface() {
         assertEquals(HttpStatus.OK.value(), heartbeat(INTERNAL_TOKEN).getStatusCode().value(),
                 "cap:runtime_infra reaches the heartbeat whitelist");
     }
-
     @Test
     void noCredentialIsRejectedOnTheInternalSurface() {
         assertEquals(HttpStatus.UNAUTHORIZED.value(), heartbeat(null).getStatusCode().value(),

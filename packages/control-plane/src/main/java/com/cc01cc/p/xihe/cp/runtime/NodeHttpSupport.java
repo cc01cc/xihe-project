@@ -3,7 +3,6 @@ package com.cc01cc.p.xihe.cp.runtime;
 import com.cc01cc.p.xihe.cp.proxy.SystemProxyResolver;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-
 import java.io.IOException;
 import java.net.Authenticator;
 import java.net.InetSocketAddress;
@@ -16,24 +15,18 @@ import java.net.http.HttpClient;
 import java.time.Duration;
 import java.util.List;
 
-/** HTTP client construction for managed runtime downloads, including the system/direct mode. */
 final class NodeHttpSupport {
-
     private static final Logger log = LoggerFactory.getLogger(NodeHttpSupport.class);
-
     private NodeHttpSupport() {}
-
     static HttpClient newHttpClient() {
         return newHttpClient(new NodeDownloadProxyResolver.Decision(
                 NodeDownloadProxyResolver.SOURCE_ENVIRONMENT, NodeDownloadProxyResolver.Kind.SYSTEM,
                 "system", null, null, null, 0, null, null, List.of()),
                 SystemProxyResolver.fromEnvironment());
     }
-
     static HttpClient newHttpClient(NodeDownloadProxyResolver.Decision decision) {
         return newHttpClient(decision, SystemProxyResolver.fromEnvironment());
     }
-
     static HttpClient newHttpClient(NodeDownloadProxyResolver.Decision decision,
                                     SystemProxyResolver systemProxies) {
         HttpClient.Builder builder = HttpClient.newBuilder()
@@ -62,18 +55,11 @@ final class NodeHttpSupport {
         }
         return builder.build();
     }
-
-    /**
-     * One selector for the whole client. It consults the single CP resolver per request, so
-     * NO_PROXY matching and the system/no-system fallback stay in one place.
-     */
     private static final class SystemProxySelector extends ProxySelector {
         private final SystemProxyResolver resolver;
-
         private SystemProxySelector(SystemProxyResolver resolver) {
             this.resolver = resolver;
         }
-
         @Override
         public List<Proxy> select(URI uri) {
             try {
@@ -88,7 +74,6 @@ final class NodeHttpSupport {
                         "system proxy configuration is invalid: " + failure.getMessage(), failure);
             }
         }
-
         @Override
         public void connectFailed(URI uri, SocketAddress address, IOException failure) {
             log.warn("Managed Node download proxy connection failed target={} error={}",

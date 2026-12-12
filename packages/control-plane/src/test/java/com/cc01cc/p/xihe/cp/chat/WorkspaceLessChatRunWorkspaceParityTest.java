@@ -19,22 +19,14 @@ import com.cc01cc.p.xihe.cp.workspace.repository.WorkspaceAgentRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-
 import java.util.List;
 import java.util.UUID;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
-/**
- * run/session workspace parity INCLUDING null. There is no "one null, one
- * non-null" pair: a pure-chat Run carries the Session's NULL, a workspace Run carries the same
- * non-null workspace. The scan also covers every pre-existing row in the class database.
- */
 class WorkspaceLessChatRunWorkspaceParityTest extends AbstractIntegrationTest {
-
     @Autowired private WorkspaceFixture workspaceFixture;
     @Autowired private SessionRepository sessions;
     @Autowired private SessionBranchRepository branches;
@@ -44,12 +36,10 @@ class WorkspaceLessChatRunWorkspaceParityTest extends AbstractIntegrationTest {
     @Autowired private AgentPrincipalRepository principals;
     @Autowired private WorkspaceAgentRepository workspaceAgents;
     @Autowired private com.cc01cc.p.xihe.cp.provider.service.ApiRequestTemplateService apiRequestTemplates;
-
     private String userId;
     private String workspaceId;
     private String principalId;
     private String connectionId;
-
     @BeforeEach
     void fixture() {
         AuthResponse owner = restClient.postForEntity(url("/api/v1/auth/register"),
@@ -68,7 +58,6 @@ class WorkspaceLessChatRunWorkspaceParityTest extends AbstractIntegrationTest {
                 providerConnections, "USER", userId, "parity-" + UUID.randomUUID());
         connectionId = connection.getId().toString();
     }
-
     @Test
     void workspaceLessRunFailsClosedAtWorkingRootAdmission() {
         Session session = new Session(null, userId, "pure chat parity");
@@ -79,9 +68,6 @@ class WorkspaceLessChatRunWorkspaceParityTest extends AbstractIntegrationTest {
         ProviderConnection connection = providerConnections.findById(
                 UUID.fromString(session.getProviderConnectionId())).orElseThrow();
         String runId = UUID.randomUUID().toString();
-        // A Run resolves and freezes a workspace working root at admission. A
-        // workspace-less Session has no root namespace, so it must fail closed instead of
-        // persisting a null-workspace Run; message-only sends remain legal (SessionNoAgent...).
         CpApiException refused = assertThrows(CpApiException.class,
                 () -> chatSubmissionService.create(runId, session.getId().toString(), userId, null,
                         branches.findBySessionIdAndParentBranchIdIsNull(session.getId().toString())
@@ -90,14 +76,11 @@ class WorkspaceLessChatRunWorkspaceParityTest extends AbstractIntegrationTest {
                         session.getProviderConnectionId(), connection.getRevision(), null,
                         "req-parity-null", "hi", null, List.of(), null, null));
         assertEquals("WORKING_ROOT_REQUIRED", refused.getCode());
-        // The request-thread path records a traceable failed Run (status=failed, error code)
-        // instead of silently dropping the admission; see SubmissionTrace.persistFailure.
         var failed = chatRuns.findById(UUID.fromString(runId)).orElseThrow();
         assertEquals("failed", failed.getStatus(),
                 "a refused admission leaves a failed Run trace, never a live one");
         assertEquals("WORKING_ROOT_REQUIRED", failed.getErrorCode());
     }
-
     @Test
     void workspaceRunAndSessionCarryTheSameNonNullWorkspace() {
         Session session = new Session(workspaceId, userId, "ws parity");
@@ -120,7 +103,6 @@ class WorkspaceLessChatRunWorkspaceParityTest extends AbstractIntegrationTest {
         assertEquals(reloaded.getWorkspaceId(), run.getWorkspaceId(),
                 "V8: a workspace run carries the session's non-null workspace");
     }
-
     @Test
     void noRowInTheDatabaseHasAMismatchedWorkspacePair() {
         for (var run : chatRuns.findAll()) {
@@ -133,7 +115,6 @@ class WorkspaceLessChatRunWorkspaceParityTest extends AbstractIntegrationTest {
                     "V8: run/session workspace must be identical (null included) for run " + run.getId());
         }
     }
-
     private void assertNullPair(String sessionId, String runId) {
         Session session = sessions.findById(UUID.fromString(sessionId)).orElseThrow();
         var run = chatRuns.findById(UUID.fromString(runId)).orElseThrow();

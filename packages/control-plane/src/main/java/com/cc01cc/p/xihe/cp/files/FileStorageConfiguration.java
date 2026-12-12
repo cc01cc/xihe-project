@@ -6,7 +6,6 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Lazy;
-
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Iterator;
@@ -14,16 +13,12 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 
-/** Deployment wiring for the local blob backend. */
 @Configuration(proxyBeanMethods = false)
 public class FileStorageConfiguration {
-
-    /** One LocalBlobStore belongs to one XH instance; this quota never spans instances. */
     private static final long DEFAULT_INSTANCE_QUOTA_BYTES = 50L * 1024 * 1024 * 1024;
     private static final String DEFAULT_BASE_PATH = "/data/xihe/blobs";
     private static final Set<String> ROOT_FIELDS = Set.of(
             "rootId", "kind", "path", "quotaBytes", "priority", "enabled");
-
     @Bean
     @Lazy
     public BlobStoreRegistry blobStoreRegistry(
@@ -34,13 +29,11 @@ public class FileStorageConfiguration {
                 ? DEFAULT_BASE_PATH : basePath;
         return new BlobStoreRegistry(parseRoots(configured, rootsJson, objectMapper));
     }
-
     @Bean
     @Lazy
     public FileStorageRouter fileStorageRouter(BlobStoreRegistry registry) {
         return new FileStorageRouter(registry);
     }
-
     private static List<BlobStorageRoot> parseRoots(
             String basePath, String rootsJson, ObjectMapper objectMapper) {
         if (rootsJson == null || rootsJson.isBlank()) {
@@ -68,7 +61,6 @@ public class FileStorageConfiguration {
             throw new IllegalStateException("Blob storage roots JSON is invalid", e);
         }
     }
-
     private static BlobStorageRoot parseRoot(JsonNode node) {
         if (node == null || !node.isObject()) {
             throw invalid("Each blob storage root must be an object");
@@ -92,11 +84,9 @@ public class FileStorageConfiguration {
         boolean enabled = optionalBoolean(node, "enabled", true);
         return new BlobStorageRoot(rootId, kind, Path.of(path), quota, priority, enabled);
     }
-
     private static Path absolute(String value) {
         return Path.of(value).toAbsolutePath().normalize();
     }
-
     private static String requiredText(JsonNode node, String field) {
         JsonNode value = node.get(field);
         if (value == null || !value.isTextual() || value.asText().isBlank()) {
@@ -104,7 +94,6 @@ public class FileStorageConfiguration {
         }
         return value.asText();
     }
-
     private static String optionalText(JsonNode node, String field, String fallback) {
         JsonNode value = node.get(field);
         if (value == null) {
@@ -115,7 +104,6 @@ public class FileStorageConfiguration {
         }
         return value.asText();
     }
-
     private static long optionalLong(JsonNode node, String field, long fallback) {
         JsonNode value = node.get(field);
         if (value == null) {
@@ -126,7 +114,6 @@ public class FileStorageConfiguration {
         }
         return value.asLong();
     }
-
     private static int optionalInt(JsonNode node, String field, int fallback) {
         JsonNode value = node.get(field);
         if (value == null) {
@@ -137,7 +124,6 @@ public class FileStorageConfiguration {
         }
         return value.asInt();
     }
-
     private static boolean optionalBoolean(JsonNode node, String field, boolean fallback) {
         JsonNode value = node.get(field);
         if (value == null) {
@@ -148,7 +134,6 @@ public class FileStorageConfiguration {
         }
         return value.asBoolean();
     }
-
     private static IllegalStateException invalid(String message) {
         return new IllegalStateException(message);
     }

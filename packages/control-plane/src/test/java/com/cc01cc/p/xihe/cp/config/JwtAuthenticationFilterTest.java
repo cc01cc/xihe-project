@@ -17,22 +17,17 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 class JwtAuthenticationFilterTest {
-
     private static final String USER_ID = "11111111-1111-4111-8111-111111111111";
-
     private final JwtTokenProvider jwtProvider = mock(JwtTokenProvider.class);
     private final UserRepository userRepository = mock(UserRepository.class);
     private final com.cc01cc.p.xihe.cp.policy.AuthzContext authzContext =
             mock(com.cc01cc.p.xihe.cp.policy.AuthzContext.class);
     private final JwtAuthenticationFilter filter = new JwtAuthenticationFilter(
             new AccessTokenAuthenticator(jwtProvider, userRepository), authzContext);
-
     @AfterEach
     void tearDown() {
         SecurityContextHolder.clearContext();
     }
-
-    /** A matching epoch authenticates with the principal being the user id. */
     @Test
     void validToken_setsAuthentication() throws Exception {
         var request = mock(HttpServletRequest.class);
@@ -44,26 +39,20 @@ class JwtAuthenticationFilterTest {
         when(jwtProvider.getTokenVersionFromToken("valid-jwt")).thenReturn(3);
         when(userRepository.findById(java.util.UUID.fromString(USER_ID)))
                 .thenReturn(java.util.Optional.of(userWithVersion(3)));
-
         filter.doFilterInternal(request, response, chain);
-
         var auth = SecurityContextHolder.getContext().getAuthentication();
         assertNotNull(auth);
         assertEquals(USER_ID, auth.getPrincipal());
-        // The ROLE_<claim role> authority does not exist; only cap:* carries
-        // authorization (this fixture's AuthzContext stub grants nothing).
         assertFalse(auth.getAuthorities().stream()
             .anyMatch(a -> a.getAuthority().startsWith("ROLE_")),
             "no ROLE_ compatibility authority may be injected: " + auth.getAuthorities());
     }
-
     private static User userWithVersion(int tokenVersion) {
         User user = new User("user@test.com", "hash", "User", "user");
         user.setId(java.util.UUID.fromString(USER_ID));
         user.setTokenVersion(tokenVersion);
         return user;
     }
-
     @Test
     void invalidToken_doesNotSetAuthentication() throws Exception {
         var request = mock(HttpServletRequest.class);
@@ -71,46 +60,34 @@ class JwtAuthenticationFilterTest {
         var chain = mock(FilterChain.class);
         when(request.getHeader("Authorization")).thenReturn("Bearer invalid-jwt");
         when(jwtProvider.validateToken("invalid-jwt")).thenReturn(false);
-
         filter.doFilterInternal(request, response, chain);
-
         assertNull(SecurityContextHolder.getContext().getAuthentication());
     }
-
     @Test
     void missingHeader_doesNotSetAuthentication() throws Exception {
         var request = mock(HttpServletRequest.class);
         var response = mock(HttpServletResponse.class);
         var chain = mock(FilterChain.class);
         when(request.getHeader("Authorization")).thenReturn(null);
-
         filter.doFilterInternal(request, response, chain);
-
         assertNull(SecurityContextHolder.getContext().getAuthentication());
     }
-
     @Test
     void nonBearerHeader_doesNotSetAuthentication() throws Exception {
         var request = mock(HttpServletRequest.class);
         var response = mock(HttpServletResponse.class);
         var chain = mock(FilterChain.class);
         when(request.getHeader("Authorization")).thenReturn("Basic credentials");
-
         filter.doFilterInternal(request, response, chain);
-
         assertNull(SecurityContextHolder.getContext().getAuthentication());
     }
-
     @Test
     void alwaysInvokesFilterChain() throws Exception {
         var request = mock(HttpServletRequest.class);
         var response = mock(HttpServletResponse.class);
         var chain = mock(FilterChain.class);
         when(request.getHeader("Authorization")).thenReturn(null);
-
         filter.doFilterInternal(request, response, chain);
-
         verify(chain).doFilter(request, response);
     }
 }
-

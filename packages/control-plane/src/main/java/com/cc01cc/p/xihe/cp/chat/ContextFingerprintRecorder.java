@@ -8,35 +8,19 @@ import com.cc01cc.p.xihe.cp.chat.repository.ChatRunRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
-
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-/**
- * Writes the per-run context fingerprint at the first dispatch.
- *
- * <p><b>Failure policy (D5, fail-open):</b> nothing here may fail the run. Any exception is logged
- * (redacted), the document is re-attempted as {@code {"status":"error","reasonCode":"HASH_FAILED"}},
- * and dispatch continues. A fingerprint is an observability artifact, never a precondition.
- *
- * <p><b>Write-once (D3 / design §2.2):</b> the UPDATE is guarded by {@code context_fingerprint IS
- * NULL}, so a context-overflow re-dispatch cannot replace the first document. v1 records the first
- * dispatch only; attempt-level fingerprints are v2.
- */
 @Component
 public class ContextFingerprintRecorder {
-
     private static final Logger log = LoggerFactory.getLogger(ContextFingerprintRecorder.class);
-
     private static final String CONTEXT_POLICY_DOMAIN = "model-config";
     private static final String FINGERPRINT_FLAG = "fingerprintEnabled";
-
     private final ChatRunRepository chatRunRepository;
     private final ContextProjectionService projectionService;
     private final ObjectMapper objectMapper;
-
     public ContextFingerprintRecorder(ChatRunRepository chatRunRepository,
                                       ContextProjectionService projectionService,
                                       ObjectMapper objectMapper) {
@@ -44,8 +28,6 @@ public class ContextFingerprintRecorder {
         this.projectionService = projectionService;
         this.objectMapper = objectMapper;
     }
-
-    /** Dispatch-side inputs; every layer the control plane can see is passed explicitly. */
     public record RecordInput(String runId,
                               String sessionId,
                               String branchId,
@@ -58,11 +40,6 @@ public class ContextFingerprintRecorder {
                               String instructions,
                               Map<String, Object> runConfig,
                               Map<String, Object> outbound) {}
-
-    /**
-     * Record the fingerprint for the run's first dispatch. Never throws: see the failure policy.
-     * Safe to call more than once (the SQL update is write-once).
-     */
     public void recordFirstDispatch(RecordInput input) {
         if (input == null || input.runId() == null || input.runId().isBlank()) {
             log.warn("[CONTEXT-FINGERPRINT] event=record_skipped reason=no_run_id");
@@ -79,16 +56,6 @@ public class ContextFingerprintRecorder {
             write(input.runId(), ContextFingerprintCalculator.error("HASH_FAILED"));
         }
     }
-
-    /**
-     * Every layer payload goes through
-     * {@link FingerprintPayloadNormalizer} before hashing —
-     * volatile fields ({@code capturedAt} and friends) are stripped, and the {@code memory} layer is
-     * narrowed to the memory/tree component sources so a skills change cannot pollute it. The stored
-     * snapshots are untouched; only the hashed payload is normalized.
-     *
-     * <p>Package-private so the determinism test can build the document without a database.</p>
-     */
     ObjectNode buildDocument(RecordInput input) {
         Map<String, Object> layers = new LinkedHashMap<>();
         layers.put("template", FingerprintPayloadNormalizer.normalize(input.templateSnapshot()));
@@ -103,12 +70,6 @@ public class ContextFingerprintRecorder {
         layers.put("tools", new ContextFingerprintCalculator.Unavailable("agent_side"));
         return ContextFingerprintCalculator.calculate(layers, outboundForHash(input.outbound()), 1);
     }
-
-    /**
-     * History = the stored projection's messages *before* this turn (the Agent appends the prompt).
-     * A single unreadable layer must not blank the whole fingerprint: it is reported as
-     * {@code unavailable} while the remaining layers stay usable.
-     */
     private Object historyLayer(String sessionId, String branchId) {
         try {
             return projectionService.currentHistoryMessages(sessionId, branchId);
@@ -118,7 +79,6 @@ public class ContextFingerprintRecorder {
             return new ContextFingerprintCalculator.Unavailable("history_unreadable");
         }
     }
-
     private static Map<String, Object> attachments(Map<String, Object> outbound) {
         Map<String, Object> attachments = new LinkedHashMap<>();
         for (String key : List.of("images", "attachments", "pathMentions")) {
@@ -128,7 +88,6 @@ public class ContextFingerprintRecorder {
         }
         return attachments;
     }
-
     private static Map<String, Object> configLayer(RecordInput input) {
         Map<String, Object> config = new LinkedHashMap<>();
         if (input.instructions() != null) {
@@ -139,12 +98,6 @@ public class ContextFingerprintRecorder {
         }
         return config;
     }
-
-    /**
-     * Copy without the per-dispatch volatile fields (token/run id/request id/timestamps) before
-     * hashing. Delegates to the shared normalizer so the outbound hash and the layer payloads cannot
-     * drift apart in what they consider volatile.
-     */
     @SuppressWarnings("unchecked")
     private static Map<String, Object> outboundForHash(Map<String, Object> outbound) {
         if (outbound == null) {
@@ -152,13 +105,6 @@ public class ContextFingerprintRecorder {
         }
         return (Map<String, Object>) FingerprintPayloadNormalizer.normalize(outbound);
     }
-
-    /**
-     * Workspace switch: {@code model-config.defaults.fingerprintEnabled}, default true.
-     *
-     * <p>This reads the same frozen {@code runConfig} that dispatch sends. It must not
-     * resolve live configuration — an in-flight Run keeps the switch it was admitted with.</p>
-     */
     private boolean workspaceEnabled(RecordInput input) {
         try {
             Map<String, Object> runConfig = input.runConfig();
@@ -180,7 +126,6 @@ public class ContextFingerprintRecorder {
             return true;
         }
     }
-
     private void write(String runId, ObjectNode document) {
         try {
             UUID runUuid = UUID.fromString(runId);
@@ -193,5 +138,4 @@ public class ContextFingerprintRecorder {
                     runId, exception.getClass().getSimpleName());
         }
     }
-
 }

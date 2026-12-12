@@ -7,28 +7,17 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
-
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-/**
- * Internal service-Bearer read mouth for the Agent's resume claim ("is my run
- * still waiting, and was it answered while I was away?"). Frozen shape:
- * spec/session/user-channel.md §5.2 minimisation applies — the question prompt never
- * appears on this mouth; only the envelope (state + answer) crosses, and only inside
- * the CP↔Agent trust domain.
- */
 @RestController
 @RequestMapping("/internal/v1/chat/runs/{runId}/user-questions")
 public class UserQuestionInternalController {
-
     private final UserQuestionService service;
-
     public UserQuestionInternalController(UserQuestionService service) {
         this.service = service;
     }
-
     @GetMapping("/waiting")
     public ResponseEntity<?> waiting(@PathVariable String runId) {
         try {

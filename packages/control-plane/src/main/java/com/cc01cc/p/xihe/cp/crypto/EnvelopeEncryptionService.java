@@ -4,27 +4,21 @@ import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
 import java.util.Base64;
 import java.util.Map;
-
 import javax.crypto.Cipher;
 import javax.crypto.spec.GCMParameterSpec;
 import javax.crypto.spec.SecretKeySpec;
 
-/** AES-256-GCM envelope primitive for refresh-token ciphertext. */
 public final class EnvelopeEncryptionService {
-
     private static final String CIPHER = "AES/GCM/NoPadding";
     private static final int KEY_BYTES = 32;
     private static final int NONCE_BYTES = 12;
     private static final int TAG_BITS = 128;
     private static final String VERSION = "v1";
-
     private final Map<String, SecretKeySpec> keys;
     private final String currentVersion;
-
     public EnvelopeEncryptionService(byte[] masterKey) {
         this(Map.of("v1", masterKey), "v1");
     }
-
     public EnvelopeEncryptionService(Map<String, byte[]> masterKeys, String currentVersion) {
         if (masterKeys == null || masterKeys.isEmpty() || currentVersion == null
                 || !masterKeys.containsKey(currentVersion)) {
@@ -34,14 +28,12 @@ public final class EnvelopeEncryptionService {
                 Map.Entry::getKey, entry -> key(entry.getValue())));
         this.currentVersion = currentVersion;
     }
-
     private static SecretKeySpec key(byte[] masterKey) {
         if (masterKey == null || masterKey.length != KEY_BYTES) {
             throw new IllegalArgumentException("Envelope master key must be exactly 32 bytes");
         }
         return new SecretKeySpec(masterKey.clone(), "AES");
     }
-
     public String encrypt(String plaintext, String associatedData) {
         if (plaintext == null) {
             throw new IllegalArgumentException("plaintext must not be null");
@@ -58,16 +50,12 @@ public final class EnvelopeEncryptionService {
             throw new IllegalStateException("Unable to encrypt envelope", e);
         }
     }
-
     public String currentVersion() {
         return currentVersion;
     }
-
-    /** The registered key-ring versions (rotation status reporting). */
     public java.util.Set<String> keyVersions() {
         return keys.keySet();
     }
-
     public String decrypt(String envelope, String associatedData) {
         if (envelope == null) {
             throw new IllegalArgumentException("envelope must not be null");
@@ -89,15 +77,12 @@ public final class EnvelopeEncryptionService {
             throw new IllegalArgumentException("Unable to decrypt envelope", e);
         }
     }
-
     private static byte[] aad(String associatedData) {
         return (associatedData == null ? "" : associatedData).getBytes(StandardCharsets.UTF_8);
     }
-
     private static String encode(byte[] value) {
         return Base64.getUrlEncoder().withoutPadding().encodeToString(value);
     }
-
     private static byte[] decode(String value) {
         return Base64.getUrlDecoder().decode(value);
     }

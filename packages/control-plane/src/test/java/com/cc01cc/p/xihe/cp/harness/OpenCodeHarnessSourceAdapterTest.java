@@ -3,34 +3,28 @@ package com.cc01cc.p.xihe.cp.harness;
 import com.cc01cc.p.xihe.cp.harness.HarnessHistoryStore.AttachmentStatus;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
-
 import java.io.InputStream;
 import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.UUID;
-
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class OpenCodeHarnessSourceAdapterTest {
-
     @TempDir
     Path temp;
-
     @Test
     void readsUserAssistantToolAndMaterializesFiles() throws Exception {
         Path db = temp.resolve("opencode.db");
         createFixture(db);
         OpenCodeHarnessSourceAdapter adapter = new OpenCodeHarnessSourceAdapter(db);
-
         assertEquals(1, adapter.listSessions().size());
         assertEquals("OpenCode title", adapter.listSessions().getFirst().title());
         assertEquals(2, adapter.preview("ses_1").eventCount());
         assertEquals(1, adapter.preview("ses_1").attachmentCount());
-
         var payload = adapter.read("ses_1");
         assertEquals(3, payload.events().size());
         assertEquals("hello opencode", payload.events().get(0).contentText());
@@ -40,12 +34,10 @@ class OpenCodeHarnessSourceAdapterTest {
                 .noneMatch(event -> event.contentText().contains("injected")));
         assertEquals(AttachmentStatus.METADATA_ONLY,
                 payload.events().get(0).attachments().getFirst().status());
-
         var content = adapter.openAttachment(
                 payload.events().get(0).attachments().getFirst()).orElseThrow();
         assertArrayEquals(new byte[3], content.stream().readAllBytes());
     }
-
     @Test
     void importsAndMaterializesThroughTheService() throws Exception {
         Path db = temp.resolve("opencode.db");
@@ -63,10 +55,8 @@ class OpenCodeHarnessSourceAdapterTest {
                 },
                 materializer,
                 Clock.fixed(Instant.parse("2026-12-04T00:00:00Z"), ZoneOffset.UTC));
-
         HarnessImportService.ImportReport report =
                 service.run(owner.toString(), workspace, false);
-
         assertEquals(1, report.imported());
         assertEquals(3, report.eventCount());
         assertEquals(1, report.attachmentCount());
@@ -76,7 +66,6 @@ class OpenCodeHarnessSourceAdapterTest {
         assertEquals(materializer.fileId,
                 store.allAttachmentLinks().getFirst().fileId());
     }
-
     private static void createFixture(Path db) throws Exception {
         HarnessSqliteFixture.create(db,
                 "CREATE TABLE session_v2 (id TEXT PRIMARY KEY, title TEXT, directory TEXT,"
@@ -97,12 +86,10 @@ class OpenCodeHarnessSourceAdapterTest {
                 "INSERT INTO session_message VALUES ('msg_3','ses_1','synthetic',3,1004,1004,"
                         + "'{\"text\":\"injected\"}')");
     }
-
     private static final class RecordingMaterializer
             implements HarnessAttachmentMaterializer {
         private final UUID fileId = UUID.randomUUID();
         private byte[] bytes;
-
         @Override
         public UUID materialize(
                 UUID workspaceId,

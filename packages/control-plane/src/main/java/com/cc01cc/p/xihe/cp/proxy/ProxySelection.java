@@ -1,25 +1,15 @@
 package com.cc01cc.p.xihe.cp.proxy;
 
-/**
- * One frozen outbound proxy choice: {@code system}, {@code direct} or {@code proxy:<key>}.
- *
- * <p>{@code system} is the MVP default and {@code direct} the explicit bypass. The
- * {@code proxy:<key>} form is reserved storage for the registry; MVP surfaces do
- * not offer it. Parsing is strict because a typo must not degrade into a silent mode change.</p>
- */
 public record ProxySelection(Mode mode, String proxyKey) {
-
     public enum Mode {
         SYSTEM,
         DIRECT,
         REGISTRY
     }
-
     public static final String SYSTEM = "system";
     public static final String DIRECT = "direct";
     private static final String PREFIX = "proxy:";
     private static final int MAX_KEY_LENGTH = 64;
-
     public ProxySelection {
         if (mode == null) {
             throw new IllegalArgumentException("proxy selection mode is required");
@@ -31,20 +21,15 @@ public record ProxySelection(Mode mode, String proxyKey) {
             throw new IllegalArgumentException("proxy selection requires a proxy key");
         }
     }
-
     public static ProxySelection systemValue() {
         return new ProxySelection(Mode.SYSTEM, null);
     }
-
     public static ProxySelection directValue() {
         return new ProxySelection(Mode.DIRECT, null);
     }
-
     public static ProxySelection of(String proxyKey) {
         return new ProxySelection(Mode.REGISTRY, validateKey(proxyKey));
     }
-
-    /** Parses the persisted wire form. Blank is rejected; it is not a mode. */
     public static ProxySelection parse(String raw) {
         if (raw == null || raw.isBlank()) {
             throw new IllegalArgumentException("proxy selection is required");
@@ -62,8 +47,6 @@ public record ProxySelection(Mode mode, String proxyKey) {
         }
         return of(value.substring(PREFIX.length()));
     }
-
-    /** The persisted / API spelling. */
     public String wireValue() {
         return switch (mode) {
             case SYSTEM -> SYSTEM;
@@ -71,24 +54,18 @@ public record ProxySelection(Mode mode, String proxyKey) {
             case REGISTRY -> PREFIX + proxyKey;
         };
     }
-
     public boolean system() {
         return mode == Mode.SYSTEM;
     }
-
     public boolean direct() {
         return mode == Mode.DIRECT;
     }
-
     public boolean registry() {
         return mode == Mode.REGISTRY;
     }
-
-    /** The registry key a registry selection points at; {@code null} for system/direct. */
     public String referencedKey() {
         return proxyKey;
     }
-
     private static String validateKey(String proxyKey) {
         String key = proxyKey == null ? null : proxyKey.trim();
         if (key == null || key.isEmpty() || key.length() > MAX_KEY_LENGTH) {

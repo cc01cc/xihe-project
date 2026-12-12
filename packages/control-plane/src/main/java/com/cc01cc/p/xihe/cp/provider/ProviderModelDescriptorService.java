@@ -14,7 +14,6 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
-
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -30,16 +29,8 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.regex.Pattern;
 
-/**
- * CP-owned provider model catalog.
- *
- * <p>All of it happens in CP: resolve the caller's visible connections, apply the shared outbound URL
- * policy, decrypt a credential only for its bound origin, and return the same
- * {@code {providers, models, configRevision}} envelope the UI already consumes.</p>
- */
 @Service
 public class ProviderModelDescriptorService {
-
     private static final Logger logger =
             LoggerFactory.getLogger(ProviderModelDescriptorService.class);
     private static final int MAX_CATALOG_BYTES = 2 * 1024 * 1024;
@@ -67,7 +58,6 @@ public class ProviderModelDescriptorService {
     private final OutboundHttpExecutor httpExecutor;
     private final ProviderConnectionProfileService connectionProfiles;
     private final ProviderModelCatalogCache catalogCache;
-
     @Autowired
     public ProviderModelDescriptorService(
             ProviderConnectionService connectionService,
@@ -91,11 +81,9 @@ public class ProviderModelDescriptorService {
         this.connectionProfiles = connectionProfiles;
         this.catalogCache = catalogCache;
     }
-
     public Map<String, Object> scopedModelCatalog(String userId, String workspaceId) {
         return scopedModelCatalog(userId, workspaceId, false);
     }
-
     public Map<String, Object> scopedModelCatalog(
             String userId, String workspaceId, boolean refresh) {
         Map<String, Object> models = new LinkedHashMap<>();
@@ -104,7 +92,6 @@ public class ProviderModelDescriptorService {
             return catalog(models, providers, "");
         }
         String revision = configRevision(userId, workspaceId);
-
         Set<String> seen = new HashSet<>();
         for (ProviderConnection connection : connectionService.listVisibleEntities()) {
             if (connection.getId() == null
@@ -122,7 +109,6 @@ public class ProviderModelDescriptorService {
         }
         return catalog(models, providers, revision);
     }
-
     private static Map<String, Object> catalog(Map<String, Object> models,
                                                Map<String, Object> providers,
                                                String revision) {
@@ -132,7 +118,6 @@ public class ProviderModelDescriptorService {
         body.put("configRevision", revision);
         return body;
     }
-
     private CatalogEntry inspect(ProviderConnection connection, String userId,
                                  String workspaceId, String revision, boolean refresh) {
         Map<String, Object> provider = providerView(connection, revision);
@@ -159,7 +144,6 @@ public class ProviderModelDescriptorService {
             return failure(provider, connection, UNREACHABLE, REASON_UNREACHABLE);
         }
     }
-
     private CatalogEntry failure(Map<String, Object> provider, ProviderConnection connection,
                                  String status, String reason) {
         logger.warn("Provider model catalog rejected provider={} connectionId={} status={} reason={}",
@@ -170,7 +154,6 @@ public class ProviderModelDescriptorService {
         provider.put("verifiedAt", null);
         return new CatalogEntry(List.of(), provider);
     }
-
     private List<ProviderModelDescriptor> discover(
             ProviderConnection connection, String userId, String workspaceId, boolean refresh) {
         ModelDiscoveryProfile discovery =
@@ -207,7 +190,6 @@ public class ProviderModelDescriptorService {
             return manual;
         }
     }
-
     private String cacheFingerprint(
             ProviderConnection connection, String userId, String workspaceId) {
         return String.join("\u0000",
@@ -219,11 +201,9 @@ public class ProviderModelDescriptorService {
                 nullToEmpty(userId),
                 nullToEmpty(workspaceId));
     }
-
     private static String nullToEmpty(String value) {
         return value == null ? "" : value;
     }
-
     private Map<String, Object> providerView(ProviderConnection connection, String revision) {
         Map<String, Object> provider = new LinkedHashMap<>();
         provider.put("connectionId", connection.getId().toString());
@@ -244,7 +224,6 @@ public class ProviderModelDescriptorService {
         provider.put("configRevision", revision);
         return provider;
     }
-
     private String displayName(String providerId) {
         try {
             return catalogService.require(providerId).path("displayName").asText(providerId);
@@ -252,7 +231,6 @@ public class ProviderModelDescriptorService {
             return providerId;
         }
     }
-
     private List<ProviderModelDescriptor> readManualModels(ProviderConnection connection) {
         String raw = connection.getManualModels();
         if (raw == null || raw.isBlank()) {
@@ -270,7 +248,6 @@ public class ProviderModelDescriptorService {
             throw new CatalogRejected(REASON_CATALOG);
         }
     }
-
     private List<ProviderModelDescriptor> requireManualModels(ProviderConnection connection) {
         List<ProviderModelDescriptor> models = readManualModels(connection);
         if (models.isEmpty()) {
@@ -278,7 +255,6 @@ public class ProviderModelDescriptorService {
         }
         return models;
     }
-
     private List<ProviderModelDescriptor> fetchRemoteModels(
             ProviderConnection connection, String userId, String workspaceId) {
         String baseUrl = connection.getBaseUrl();
@@ -296,7 +272,6 @@ public class ProviderModelDescriptorService {
         OutboundTarget discoveryTarget = ProviderEndpointProfile.resolve(
                 outboundUrlPolicy, discoveryUrl, "modelDiscoveryUrl").target();
         URI discoveryUri = discoveryTarget.uri();
-
         boolean sameOrigin = outboundUrlPolicy.isSameOrigin(baseUri, discoveryUri);
         String apiKey = null;
         if (sameOrigin) {
@@ -347,7 +322,6 @@ public class ProviderModelDescriptorService {
             throw new CatalogRejected(REASON_UNREACHABLE);
         }
     }
-
     private String credential(ProviderConnection connection, String userId, String workspaceId) {
         if (connection.getCredentialId() == null) {
             if (catalogService.requiresCredential(connection.getProviderId())) {
@@ -360,7 +334,6 @@ public class ProviderModelDescriptorService {
         }
         return credentialAccess.decryptForUse(connection.getCredentialId(), userId, workspaceId);
     }
-
     private static byte[] readBounded(InputStream input) throws IOException {
         try (InputStream stream = input) {
             ByteArrayOutputStream output = new ByteArrayOutputStream();
@@ -375,7 +348,6 @@ public class ProviderModelDescriptorService {
             return output.toByteArray();
         }
     }
-
     private Map<String, Object> modelView(
             ProviderModelDescriptor descriptor, ProviderCapabilityProfile capability) {
         Map<String, Object> capabilities = new LinkedHashMap<>();
@@ -401,7 +373,6 @@ public class ProviderModelDescriptorService {
         model.put("capabilities", capabilities);
         return model;
     }
-
     private String configRevision(String userId, String workspaceId) {
         try {
             UUID user = UUID.fromString(userId);
@@ -415,15 +386,12 @@ public class ProviderModelDescriptorService {
             return "";
         }
     }
-
     private record CatalogEntry(
             List<ProviderModelDescriptor> models, Map<String, Object> provider) {
     }
-
     private static final class CatalogRejected extends RuntimeException {
         private final String status;
         private final String reason;
-
         private CatalogRejected(String reason) {
             super(reason);
             this.status = REASON_CREDENTIALS.equals(reason)
@@ -432,7 +400,6 @@ public class ProviderModelDescriptorService {
             this.reason = reason;
         }
     }
-
     private static final class CatalogInterrupted extends RuntimeException {
         private CatalogInterrupted(InterruptedException cause) {
             super(cause);

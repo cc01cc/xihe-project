@@ -18,13 +18,10 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/api/v1/sessions/{sessionId}/branches")
 public class SessionBranchController {
-
     private final SessionBranchActionService sessionBranchActionService;
-
     public SessionBranchController(SessionBranchActionService sessionBranchActionService) {
         this.sessionBranchActionService = sessionBranchActionService;
     }
-
     @GetMapping
     @PreAuthorize("isAuthenticated()")
     public ResponseEntity<?> list(@PathVariable String sessionId) {
@@ -40,7 +37,6 @@ public class SessionBranchController {
             return ProblemDetailsHandler.problemResponse(e.getStatus(), e.getCode(), e.getMessage());
         }
     }
-
     @PostMapping
     @PreAuthorize("isAuthenticated()")
     public ResponseEntity<?> create(@PathVariable String sessionId,
@@ -64,6 +60,5 @@ public class SessionBranchController {
             return ProblemDetailsHandler.problemResponse(e.getStatus(), e.getCode(), e.getMessage());
         }
     }
-
     public record CreateBranchRequest(String sourceBranchId, String anchorMessageId) {}
 }

@@ -1,41 +1,20 @@
 package com.cc01cc.p.xihe.cp.policy;
 
 import org.junit.jupiter.api.Test;
-
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * The <b>agent execution contract</b>, as a hard-coded table.
- *
- * <p>The two rules: exec leaves the agent default stack, and the agent presets are exactly three.
- * Both share one failure mode — a future edit quietly puts exec back into a role every agent
- * assertion below is therefore written in the direction of that accident — {@code
- * agentDefaultsCannotExecute} fails the moment {@code exec} reappears on either level of the
- * default path ({@code AGENT_USER} instance + {@code WS_EDITOR} workspace), which is exactly the
- * red run recorded in the evidence file.</p>
- *
- * <p>Why hard-coded instead of derived from the catalog: deriving the expectation from
- * {@code presetSeeds()} would compare the catalog with itself (the same reasoning as
- * {@code DefaultSetAtomMatrixTest}). The table is the reviewed contract; the migration side of the
- * same contract is {@code DefaultSetMigrationParityTest} (Flyway-only database).</p>
- */
 class AgentExecPresetAtomsTest {
-
-    /** The reviewed contract for every role that matters to an agent's execution story. */
     private static final Map<String, Set<String>> EXPECTED = expected();
-
     private static Map<String, Set<String>> expected() {
         Map<String, Set<String>> table = new LinkedHashMap<>();
-        // The default instance role — base set minus exec.
         table.put(SystemGrantPresetCatalog.AGENT_USER, Set.of(
                 ToolFaceRegistry.ACTION_READ,
                 ToolFaceRegistry.ACTION_WRITE,
@@ -43,22 +22,13 @@ class AgentExecPresetAtomsTest {
                 ToolFaceRegistry.ACTION_NETWORK,
                 ToolFaceRegistry.ACTION_PLUGIN_INVOKE,
                 ToolFaceRegistry.ACTION_TEAM_TASK_MANAGE,
-                // Proposal and calendar authoring join the agent registration set.
                 ToolFaceRegistry.ACTION_DECISION_PROPOSE,
                 ToolFaceRegistry.ACTION_CALENDAR_WRITE,
-                // The ordinary agent default keeps SPAWN_AGENT (delegate to another
-                // principal) but does not derive a second instance of itself. clone lives on
-                // AGENT_DELEGATOR only.
                 ToolFaceRegistry.ACTION_SPAWN_AGENT,
-                // An agent owns and manages its own automation subscriptions.
                 ToolFaceRegistry.ACTION_AUTOMATION_SELF_MANAGE,
-                // scratchpad owner-only atom joins the default agent surface.
                 ToolFaceRegistry.ACTION_SCRATCHPAD_SELF_MANAGE,
-                // Imported-history browse/read are ordinary agent defaults; the CP
-                // catalog still narrows rows by workspace and viewer principal.
                 ToolFaceRegistry.ACTION_HARNESS_HISTORY_SEARCH,
                 ToolFaceRegistry.ACTION_HARNESS_HISTORY_READ));
-        // The default workspace role — same removal, so the intersection cannot re-admit exec.
         table.put(SystemGrantPresetCatalog.WS_EDITOR, Set.of(
                 ToolFaceRegistry.ACTION_READ,
                 ToolFaceRegistry.ACTION_WRITE,
@@ -71,14 +41,11 @@ class AgentExecPresetAtomsTest {
                 ToolFaceRegistry.ACTION_MANAGE_WORKSPACE_MCP,
                 ToolFaceRegistry.ACTION_TEAM_TASK_MANAGE,
                 ToolFaceRegistry.ACTION_SESSION_PERMISSION_CONFIGURE,
-                // The collaboration write faces join the editor default stack.
                 ToolFaceRegistry.ACTION_ANNOUNCEMENT_PUBLISH,
                 ToolFaceRegistry.ACTION_WORKSPACE_TASK_MANAGE,
                 ToolFaceRegistry.ACTION_DECISION_PROPOSE,
                 ToolFaceRegistry.ACTION_CALENDAR_WRITE,
-                // A workspace editor may change the sessions it can already edit.
                 ToolFaceRegistry.ACTION_MANAGE_SESSION_CONFIG));
-        // The three presets.
         table.put(SystemGrantPresetCatalog.AGENT_READER, Set.of(
                 ToolFaceRegistry.ACTION_READ,
                 ToolFaceRegistry.ACTION_USE_WORKSPACE_RUNTIME));
@@ -89,25 +56,19 @@ class AgentExecPresetAtomsTest {
         table.put(SystemGrantPresetCatalog.WS_RUNNER, Set.of(
                 ToolFaceRegistry.ACTION_EXEC,
                 ToolFaceRegistry.ACTION_USE_WORKSPACE_RUNTIME));
-        // The code catalog emits canonical `action:` atoms; the reviewed table must match.
         table.replaceAll((role, atoms) -> atoms.stream()
                 .map(com.cc01cc.p.xihe.cp.policy.AtomNames::action)
                 .collect(java.util.stream.Collectors.toUnmodifiableSet()));
         return table;
     }
-
-    /** The preset roles that may carry exec — every other preset must not. */
     private static final Set<String> REVIEWED_EXEC_CARRIERS = Set.of(
             SystemGrantPresetCatalog.SUPER_ADMIN,
             SystemGrantPresetCatalog.ADMIN,
             SystemGrantPresetCatalog.USER,
             SystemGrantPresetCatalog.WS_OWNER,
             SystemGrantPresetCatalog.WS_RUNNER);
-
     @Test
     void agentDefaultsCannotExecute() {
-        // One assertion pair: the two levels of a fresh agent's principal path. A reviewer who
-        // re-adds exec to either role gets this red with the role named, not "some matrix mismatch".
         Set<String> instanceDefault = codeAtomsOf(SystemGrantPresetCatalog.AGENT_USER);
         Set<String> workspaceDefault = codeAtomsOf(SystemGrantPresetCatalog.WS_EDITOR);
         assertFalse(instanceDefault.contains(com.cc01cc.p.xihe.cp.policy.AtomNames.action(
@@ -120,7 +81,6 @@ class AgentExecPresetAtomsTest {
                 "DSD-1500 R2: the agent default WORKSPACE role (WS_EDITOR) must not carry exec — "
                         + "GrantIntersectionEvaluator.allows intersects every level, so one level "
                         + "holding exec is enough to keep the default stack executable");
-
         Set<String> union = new LinkedHashSet<>(instanceDefault);
         union.addAll(workspaceDefault);
         assertFalse(union.contains(com.cc01cc.p.xihe.cp.policy.AtomNames.action(
@@ -128,10 +88,8 @@ class AgentExecPresetAtomsTest {
                 "the default agent path (AGENT_USER ∪ WS_EDITOR, the task-116 invariant) must not "
                         + "contain exec; adding exec back to either role makes this test fail: " + union);
     }
-
     @Test
     void humansKeepTheirExecBecauseTheAgentSetIsASeparateList() {
-        // BASE_ATOMS stays as it is: USER/ADMIN/SUPER_ADMIN inherit it.
         for (String humanRole : List.of(SystemGrantPresetCatalog.USER,
                 SystemGrantPresetCatalog.ADMIN,
                 SystemGrantPresetCatalog.SUPER_ADMIN)) {
@@ -141,7 +99,6 @@ class AgentExecPresetAtomsTest {
                             + humanRole);
         }
     }
-
     @Test
     void onlyTheReviewedPresetsCarryExec() {
         Set<String> actual = new LinkedHashSet<>();
@@ -157,12 +114,6 @@ class AgentExecPresetAtomsTest {
                 "exec carriers must be exactly the reviewed set — a new role that carries exec, or a "
                         + "preset that silently gained it, fails here");
     }
-
-    /**
-     * The five `terminal_*` faces consume the existing {@code exec} atom.
-     * A PTY is not a new privilege and is never a silent downgrade to a
-     * one-shot command path.
-     */
     @Test
     void terminalFacesConsumeTheExistingExecAtom() {
         ToolFaceRegistry registry = new ToolFaceRegistry();
@@ -183,19 +134,16 @@ class AgentExecPresetAtomsTest {
                 registry.known("terminal_exec"),
                 "the terminal face must not be folded into a one-shot execute_command alias");
     }
-
     @Test
     void thePresetAtomsAreExactlyTheReviewedOnes() {
         for (Map.Entry<String, Set<String>> role : EXPECTED.entrySet()) {
             assertEquals(role.getValue(), codeAtomsOf(role.getKey()),
                     "preset atom set drifted from the reviewed contract: " + role.getKey());
-            // Every preset is meant to be bindable to an agent principal (workspace-domain atoms).
             assertTrue(PermissionAtomCatalog.canBindToAgentPrincipal(List.of(role.getValue()
                             .toArray(String[]::new))),
                     "a preset an agent cannot be bound to is not a preset: " + role.getKey());
         }
     }
-
     @Test
     void thePresetsHaveTheirOwnFixedIdsInTheV87Space() {
         assertEquals(UUID.fromString("00000000-0000-4000-8000-000000000009"),
@@ -209,8 +157,6 @@ class AgentExecPresetAtomsTest {
         assertEquals(SystemGrantPresetCatalog.presetSeeds().size(), ids.size(),
                 "role ids stay unique — V179 inserts by id, a duplicate would collide on (id)");
     }
-
-    /** The atoms a built-in role carries according to the code catalog (seed order preserved). */
     private static Set<String> codeAtomsOf(String roleName) {
         Set<String> atoms = new LinkedHashSet<>();
         SystemGrantPresetCatalog.presetSeeds().stream()

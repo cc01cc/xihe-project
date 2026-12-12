@@ -19,30 +19,18 @@ import org.springframework.web.socket.TextMessage;
 import org.springframework.web.socket.WebSocketSession;
 import org.springframework.web.socket.handler.TextWebSocketHandler;
 
-/**
- * XH Channel handler for Runtime connections.
- *
- * <p>Message flow: hello → welcome (+ optional resync_required), then app-level heartbeat
- * hello → welcome (+ optional resync_required), then app-level heartbeat
- * events. Transport ping/pong stays framework-managed; this handler never
- * conflates connection liveness with business readiness.</p>
- */
 @Component
 public class RuntimeChannelHandler extends TextWebSocketHandler {
-
     private static final Logger logger =
             LoggerFactory.getLogger(RuntimeChannelHandler.class);
-
     static final long PROTOCOL_VERSION = 1L;
     static final CloseStatus AUTH_REQUIRED = new CloseStatus(4401, "AUTH_REQUIRED");
     static final CloseStatus DEVICE_CONFLICT = new CloseStatus(4409, "DEVICE_CONFLICT");
     static final CloseStatus BAD_ENVELOPE = new CloseStatus(4400, "INVALID_ENVELOPE");
-
     private final ObjectMapper objectMapper;
     private final ChannelSessionRegistry registry;
     private final ChannelProperties properties;
     private final AtomicLong outboundSequence = new AtomicLong();
-
     public RuntimeChannelHandler(
             ObjectMapper objectMapper,
             ChannelSessionRegistry registry,
@@ -51,14 +39,11 @@ public class RuntimeChannelHandler extends TextWebSocketHandler {
         this.registry = registry;
         this.properties = properties;
     }
-
     @Override
     public void afterConnectionEstablished(@NonNull WebSocketSession session) {
-        // Registration completes on hello; nothing to do until then.
         logger.debug("[LIFECYCLE] service=cp event=channel_transport_open sessionId={}",
                 session.getId());
     }
-
     @Override
     protected void handleTextMessage(@NonNull WebSocketSession session,
                                      @NonNull TextMessage message) {
@@ -93,7 +78,6 @@ public class RuntimeChannelHandler extends TextWebSocketHandler {
             }
         }
     }
-
     private void handleHello(WebSocketSession session, JsonNode envelope) {
         String deviceId = envelope.path("deviceId").asText("");
         if (!isValidDeviceId(deviceId)) {
@@ -121,7 +105,6 @@ public class RuntimeChannelHandler extends TextWebSocketHandler {
                     "workspaceIds", drifted));
         }
     }
-
     private void handleEvent(WebSocketSession session, JsonNode envelope) {
         String eventName = envelope.path("payload").path("name").asText("");
         if (!"heartbeat".equals(eventName)) {
@@ -136,19 +119,16 @@ public class RuntimeChannelHandler extends TextWebSocketHandler {
             closeQuietly(session, DEVICE_CONFLICT);
         }
     }
-
     private void handleAck(WebSocketSession session, JsonNode envelope) {
         logger.debug(
                 "[LIFECYCLE] service=cp event=channel_heartbeat_stale sessionId={} reason=ack_received messageId={}",
                 session.getId(), envelope.path("correlationId").asText(""));
     }
-
     private void handleRuntimeReply(WebSocketSession session, JsonNode envelope) {
         logger.debug(
                 "[LIFECYCLE] service=cp event=channel_heartbeat_stale sessionId={} reason=runtime_reply type={}",
                 session.getId(), envelope.path("type").asText());
     }
-
     @Override
     public void afterConnectionClosed(@NonNull WebSocketSession session,
                                       @NonNull CloseStatus status) {
@@ -160,7 +140,6 @@ public class RuntimeChannelHandler extends TextWebSocketHandler {
                     removed.deviceId(), session.getId(), status);
         }
     }
-
     @Override
     public void handleTransportError(@NonNull WebSocketSession session,
                                      @NonNull Throwable exception) {
@@ -168,11 +147,7 @@ public class RuntimeChannelHandler extends TextWebSocketHandler {
                 session.getId(), exception.getMessage());
         closeQuietly(session, CloseStatus.SERVER_ERROR);
     }
-
-    /** Workspace ids whose DB spec differs from the runtime-reported summary. */
     List<String> diffWorkspaces(JsonNode workspaces) {
-        // v1: CP-side reconciliation queries the durable spec store on demand;
-        // the diff compares generation/specHash with the runtime summary.
         List<String> drifted = new ArrayList<>();
         if (workspaces == null || !workspaces.isArray()) {
             return drifted;
@@ -184,13 +159,9 @@ public class RuntimeChannelHandler extends TextWebSocketHandler {
             if (workspaceId.isEmpty() || generation <= 0 || specHash.isEmpty()) {
                 drifted.add(workspaceId);
             }
-            // Full spec-store comparison is delegated to resync: Runtime calls
-            // ensure_workspace_materialized per id, which performs the targeted
-            // ExecutionSpec lookup and reconcile, as the resync contract specifies.
         }
         return drifted;
     }
-
     private void send(WebSocketSession session, String type, String deviceId,
                       Map<String, Object> payload) {
         if (!session.isOpen()) {
@@ -214,7 +185,6 @@ public class RuntimeChannelHandler extends TextWebSocketHandler {
             closeQuietly(session, CloseStatus.SERVER_ERROR);
         }
     }
-
     private void closeQuietly(WebSocketSession session, CloseStatus status) {
         try {
             session.close(status);
@@ -223,25 +193,20 @@ public class RuntimeChannelHandler extends TextWebSocketHandler {
                     session.getId());
         }
     }
-
     static boolean isValidDeviceId(String deviceId) {
         if (deviceId == null || deviceId.length() != 36) {
             return false;
         }
         try {
-            // Same semantics as Runtime device.rs: is_valid_device_id (UUID v4 shape).
             java.util.UUID.fromString(deviceId);
             return true;
         } catch (IllegalArgumentException e) {
             return false;
         }
     }
-
-    /** Read-only view for tests and the stale-session sweeper. */
     public Map<String, ChannelSessionRegistry.ChannelSession> snapshot() {
         return new HashMap<>(registrySnapshot());
     }
-
     private Map<String, ChannelSessionRegistry.ChannelSession> registrySnapshot() {
         Map<String, ChannelSessionRegistry.ChannelSession> result = new HashMap<>();
         for (ChannelSessionRegistry.ChannelSession session : registryByDevice()) {
@@ -249,7 +214,6 @@ public class RuntimeChannelHandler extends TextWebSocketHandler {
         }
         return result;
     }
-
     private List<ChannelSessionRegistry.ChannelSession> registryByDevice() {
         List<ChannelSessionRegistry.ChannelSession> result = new ArrayList<>();
         for (String deviceId : knownDeviceIds()) {
@@ -260,13 +224,9 @@ public class RuntimeChannelHandler extends TextWebSocketHandler {
         }
         return result;
     }
-
     private List<String> knownDeviceIds() {
-        // Registry exposes per-device lookup; enumerate via reflection-free path.
         return registry.deviceIds();
     }
-
-    /** Heartbeat timeout in ms, from properties. */
     public long heartbeatTimeoutMs() {
         return properties.heartbeatTimeoutSeconds() * 1000L;
     }

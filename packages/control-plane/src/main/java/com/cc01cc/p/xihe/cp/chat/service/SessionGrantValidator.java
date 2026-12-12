@@ -7,29 +7,18 @@ import com.cc01cc.p.xihe.cp.principal.repository.AgentPrincipalRepository;
 import tools.jackson.databind.JsonNode;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
-
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 
-/**
- * The write/admission gate for a Session grant.
- *
- * <p>Every check answers "is this selection inside the layer above?". A failure is a dedicated
- * 403/409 — never a silent truncation, because a repaired grant would mean the UI showed one
- * selection while the Run used another.</p>
- */
 @Component
 public class SessionGrantValidator {
-
     private final SessionGrantPools pools;
     private final AgentPrincipalRepository principals;
-
     public SessionGrantValidator(SessionGrantPools pools, AgentPrincipalRepository principals) {
         this.pools = pools;
         this.principals = principals;
     }
-
     public void validate(Session session, SessionGrantService.Selection stored,
                          List<String> effectiveServers) {
         if (session.getWorkspaceId() == null || session.getWorkspaceId().isBlank()) {
@@ -44,7 +33,6 @@ public class SessionGrantValidator {
         UUID userId = SessionGrantJson.uuidOrNull(session.getUserId());
         UUID principalId = pools.sessionPrincipal(session);
         SessionGrantPools.ToolBaseline baseline = pools.toolBaseline(principalId);
-
         if (stored.mcpServers() != null) {
             Set<String> pool = Set.copyOf(pools.workspacePool(workspaceId));
             List<String> outside = stored.mcpServers().stream().filter(name -> !pool.contains(name)).toList();
@@ -92,8 +80,6 @@ public class SessionGrantValidator {
             }
         }
     }
-
-    /** {@code allowedModels = null} means unrestricted; an empty list means no model. */
     public void requireModelAllowed(String principalId, String provider, String model) {
         UUID id = SessionGrantJson.uuidOrNull(principalId);
         if (id == null || provider == null || model == null) {

@@ -6,7 +6,6 @@ import com.cc01cc.p.xihe.cp.auth.service.MultiuserUsageService;
 import com.cc01cc.p.xihe.cp.workspace.service.WorkspaceBackendPolicy;
 import com.cc01cc.p.xihe.cp.workspace.service.WorkspaceService;
 import com.cc01cc.p.xihe.cp.workspace.service.WorkspacelessDefaultRoster;
-
 import com.cc01cc.p.xihe.cp.chat.SessionProviderDefaults;
 import com.cc01cc.p.xihe.cp.chat.WorkspaceSessionDefaultRoster;
 import com.cc01cc.p.xihe.cp.config.CpApiException;
@@ -34,10 +33,8 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.HttpStatus;
 import org.springframework.test.util.ReflectionTestUtils;
-
 import java.util.UUID;
 import java.util.List;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.mockito.ArgumentMatchers.any;
@@ -48,21 +45,12 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/**
- * {@code SessionService.createAgentSession} 的默认绑定行为。
- *
- * <p>四个契约：①三件套全空 + 有默认 ⇒ 补齐 connection/model/template 且 revision 快照正确；
- * ②显式传值优先（不查默认、不被覆盖）；③解析不到默认 ⇒ 仍可创建未绑定会话；
- * ④显式 provider/model 但不给 connection ⇒ 仍可创建未绑定会话，连接留给目标 Agent 发送时解析。</p>
- */
 @ExtendWith(MockitoExtension.class)
 class SessionServiceProviderDefaultsTest {
-
     private static final String USER = "11111111-1111-4111-8111-111111111111";
     private static final String WORKSPACE = "22222222-2222-4222-8222-222222222222";
     private static final String PRINCIPAL = "33333333-3333-4333-8333-333333333333";
     private static final String TEMPLATE_ID = "55555555-5555-4555-8555-555555555555";
-
     @Mock private SessionRepository sessionRepository;
     @Mock private SessionForkRequestRepository forkRequestRepository;
     @Mock private SessionBranchRepository sessionBranchRepository;
@@ -86,18 +74,14 @@ class SessionServiceProviderDefaultsTest {
     @Mock private SessionProviderDefaults sessionProviderDefaults;
     @Mock private SessionConfigSnapshotService sessionConfigSnapshotService;
     @Mock private MultiuserUsageService multiuserUsage;
-
     @InjectMocks private SessionService sessionService;
-
     @org.junit.jupiter.api.BeforeEach
     void injectFieldDependencies() {
-        // SessionService 有两个 @Autowired 字段（模板服务与默认值解析器），构造器注入覆盖不到。
         ReflectionTestUtils.setField(sessionService, "apiRequestTemplates", apiRequestTemplates);
         ReflectionTestUtils.setField(sessionService, "sessionProviderDefaults", sessionProviderDefaults);
         ReflectionTestUtils.setField(sessionService, "sessionConfigSnapshotService",
                 sessionConfigSnapshotService);
     }
-
     private static ProviderConnection connection(String provider, long revision) {
         ProviderConnection connection = mock(ProviderConnection.class);
         when(connection.getProviderId()).thenReturn(provider);
@@ -105,13 +89,9 @@ class SessionServiceProviderDefaultsTest {
         when(connection.getId()).thenReturn(UUID.randomUUID());
         return connection;
     }
-
     private void stubCapAndSave() {
-        // A cap payload is not resolved (there is no per-Session column); the
-        // workspace-binding gate is requireActiveWorkspaceBinding, a void call on the mock.
         when(sessionRepository.save(any(Session.class))).thenAnswer(invocation -> invocation.getArgument(0));
     }
-
     private void stubTemplateSnapshot(ProviderConnection connection, String model) {
         ObjectNode snapshot = JsonNodeFactory.instance.objectNode();
         snapshot.put("layer", "instance");
@@ -120,7 +100,6 @@ class SessionServiceProviderDefaultsTest {
         when(apiRequestTemplates.resolve(any(), eq(model), any(), any(), any()))
                 .thenReturn(snapshot);
     }
-
     @Test
     void defaultsFillBindingAndTemplateSnapshot() {
         stubCapAndSave();
@@ -132,10 +111,8 @@ class SessionServiceProviderDefaultsTest {
         when(providerConnectionService.requireUsableForOwner(anyString(), anyString(), anyString()))
                 .thenReturn(bound);
         stubTemplateSnapshot(bound, "deepseek-flash");
-
         Session session = sessionService.createAgentSession(USER, WORKSPACE, "t",
                 null, null, null, PRINCIPAL);
-
         assertEquals(bound.getId().toString(), session.getProviderConnectionId(),
                 "落库的是连接行的规范化 id（不是请求里的任意字符串）");
         assertEquals(7L, session.getConnectionRevision(), "revision 快照必须与连接一致");
@@ -144,10 +121,8 @@ class SessionServiceProviderDefaultsTest {
         assertEquals("instance", session.getContextTemplateLayer());
         assertEquals(UUID.fromString(TEMPLATE_ID), session.getContextTemplateId());
         assertEquals(3, session.getContextTemplateVersion());
-        // The fail-closed workspace-binding gate stays explicit.
         verify(agentPrincipalService).requireActiveWorkspaceBinding(PRINCIPAL, WORKSPACE);
     }
-
     @Test
     void explicitValuesAreNeverOverridden() {
         stubCapAndSave();
@@ -156,25 +131,20 @@ class SessionServiceProviderDefaultsTest {
         when(providerConnectionService.requireUsableForOwner(anyString(), anyString(), anyString()))
                 .thenReturn(explicit);
         stubTemplateSnapshot(explicit, "gpt-5.1");
-
         Session session = sessionService.createAgentSession(USER, WORKSPACE, "t",
                 "openai", "gpt-5.1", "conn-explicit", PRINCIPAL);
-
         verify(sessionProviderDefaults, never()).resolveOrNull(any(), any(), any());
         assertEquals(explicit.getId().toString(), session.getProviderConnectionId());
         assertEquals(2L, session.getConnectionRevision());
         assertEquals("openai", session.getModelProvider());
         assertEquals("gpt-5.1", session.getModelName());
     }
-
     @Test
     void missingDefaultsCreatesAnUnboundSession() {
         stubCapAndSave();
         when(sessionProviderDefaults.resolveOrNull(USER, WORKSPACE, PRINCIPAL)).thenReturn(null);
-
         Session session = sessionService.createAgentSession(USER, WORKSPACE, "t",
                 null, null, null, PRINCIPAL);
-
         assertNull(session.getProviderConnectionId());
         assertNull(session.getConnectionRevision());
         assertNull(session.getModelProvider());
@@ -183,7 +153,6 @@ class SessionServiceProviderDefaultsTest {
         verify(apiRequestTemplates, never()).effectiveConnections(anyString(), anyString(), anyString());
         verify(sessionRepository).save(session);
     }
-
     @Test
     void noExplicitAgentCreatesUnboundSessionAndSeedsWorkspaceRoster() {
         stubCapAndSave();
@@ -194,15 +163,12 @@ class SessionServiceProviderDefaultsTest {
         verify(sessionProviderDefaults, never()).resolveOrNull(any(), any(), any());
         verify(sessionParticipantService).ensureDefaultToParticipant(session.getId(), null);
     }
-
     @Test
     void explicitProviderWithoutConnectionCreatesAnUnboundSession() {
         stubCapAndSave();
         when(providerConnectionService.listVisibleEntities()).thenReturn(List.of());
-
         Session session = sessionService.createAgentSession(USER, WORKSPACE, "t",
                 "deepseek", "deepseek-flash", null, PRINCIPAL);
-
         assertNull(session.getProviderConnectionId());
         assertNull(session.getModelProvider(),
                 "provider/model without a connection is a partial bundle; it is not a Session binding");
@@ -210,7 +176,6 @@ class SessionServiceProviderDefaultsTest {
         verify(apiRequestTemplates, never()).effectiveConnections(anyString(), anyString(), anyString());
         verify(sessionRepository).save(session);
     }
-
     @Test
     void unboundProviderPinsTheTemplateFromAnUnverifiedVisibleConnection() {
         stubCapAndSave();
@@ -224,27 +189,22 @@ class SessionServiceProviderDefaultsTest {
         when(notReady.getApiTypeVersion()).thenReturn(1);
         when(providerConnectionService.listVisibleEntities()).thenReturn(List.of(notReady));
         stubTemplateSnapshot(notReady, "deepseek-flash");
-
         Session session = sessionService.createAgentSession(USER, WORKSPACE, "t",
                 "deepseek", "deepseek-flash", null, PRINCIPAL);
-
         assertNull(session.getProviderConnectionId(),
                 "an UNVERIFIED connection is never written as a model binding");
         assertEquals("instance", session.getContextTemplateLayer());
         assertEquals(UUID.fromString(TEMPLATE_ID), session.getContextTemplateId());
         assertEquals(3, session.getContextTemplateVersion());
     }
-
     @Test
     void deferredDefaultConfigurationStillCreatesTheSession() {
         stubCapAndSave();
         when(sessionProviderDefaults.resolveOrNull(USER, WORKSPACE, PRINCIPAL))
                 .thenThrow(new CpApiException(HttpStatus.CONFLICT, "LLM_PROFILE_CONFLICT",
                         "No usable provider connection matches the profile"));
-
         Session session = sessionService.createAgentSession(USER, WORKSPACE, "t",
                 null, null, null, PRINCIPAL);
-
         assertNull(session.getProviderConnectionId());
         assertNull(session.getModelProvider());
         assertNull(session.getModelName());

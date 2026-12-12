@@ -6,42 +6,16 @@ import com.cc01cc.p.xihe.cp.principal.entity.AgentMemory;
 import com.cc01cc.p.xihe.cp.principal.service.AgentMemoryService;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-
 import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
-/**
- * The memory wire shapes and the {@code status} vocabulary for the subject-level endpoints
- * ({@link AgentPrincipalMemoryController}).
- *
- * <p>One definition keeps every read and write face on the same {@code archived}/{@code origin}
- * semantics.</p>
- *
- * <p>No workspace field: memory is subject-scoped, so a wire view that
- * carried {@code workspaceId} would claim a partition that no longer exists.</p>
- */
 public final class AgentMemoryWire {
-
-    /**
-     * The only legal POST keys. `slotKey`/`conflict` are optional; a body without them
-     * keeps content-only dedupe, so the two faces cannot drift.
-     */
     public static final Set<String> CREATE_KEYS =
             Set.of("content", "pinned", "slotKey", "conflict");
-
     private AgentMemoryWire() {}
-
-    /** One parsed POST body. Channel and provenance are still injected by the controller. */
     public record CreateBody(String content, boolean pinned, String slotKey, boolean conflict) {}
-
-    /**
-     * Parse the POST body once for the subject-level route. `conflict` without a slot
-     * is a 400: a conflict group only exists
-     * inside one slot, and silently ignoring the flag would report success for a write that
-     * cannot mean what the caller asked.
-     */
     public static CreateBody parseCreate(Map<String, Object> body) {
         if (body == null || !CREATE_KEYS.containsAll(body.keySet())) {
             throw invalid("Body must contain only content, pinned, slotKey, and conflict");
@@ -68,13 +42,11 @@ public final class AgentMemoryWire {
         }
         return new CreateBody(content, Boolean.TRUE.equals(body.get("pinned")), slotKey, conflict);
     }
-
     public static Map<String, Object> envelope(AgentMemory memory) {
         Map<String, Object> response = new LinkedHashMap<>();
         response.put("memory", toView(memory));
         return response;
     }
-
     public static Map<String, Object> toView(AgentMemory memory) {
         Map<String, Object> view = new LinkedHashMap<>();
         view.put("id", memory.getId().toString());
@@ -82,19 +54,11 @@ public final class AgentMemoryWire {
         view.put("pinned", memory.isPinned());
         view.put("createdAt", memory.getCreatedAt() == null ? null : memory.getCreatedAt().toString());
         view.put("updatedAt", memory.getUpdatedAt() == null ? null : memory.getUpdatedAt().toString());
-        // "deleted" is an archive. Both keys are always present so the UI does
-        // not have to guess from absence; a live row reports archived=false / deletedAt=null.
         view.put("archived", memory.getDeletedAt() != null);
         view.put("deletedAt", memory.getDeletedAt() == null ? null : memory.getDeletedAt().toString());
         view.put("content", memory.getContent());
         return view;
     }
-
-    /**
-     * Single-resource projection: the body is present only after the disclosure
-     * decision ran. A masked row keeps its identity/timestamps but carries no body and names the
-     * stable reason, so a restricted row cannot look like an empty memory or silently disappear.
-     */
     public static Map<String, Object> toDisclosureView(
             AgentMemory memory, OwnerContentDisclosure.Decision decision) {
         Map<String, Object> view = toView(memory);
@@ -105,13 +69,6 @@ public final class AgentMemoryWire {
         }
         return view;
     }
-
-    /**
-     * UI vocabulary for "where did this memory come from": the stored
-     * {@code origin} stays the durable channel list ({@code tool|ui|cli|passive.*}); the wire exposes
-     * the two buckets the UI can explain — {@code manual} (a person wrote it: {@code ui}/{@code cli})
-     * and {@code run} (an agent run produced it: {@code tool}/{@code passive.*}).
-     */
     static String originBucket(String origin) {
         if (origin == null) {
             return "run";
@@ -121,8 +78,6 @@ public final class AgentMemoryWire {
             default -> "run";
         };
     }
-
-    /** {@code status=active|retired|all} (default {@code active}); an unknown value is a 400, not a fallback. */
     public static AgentMemoryService.MemoryStatus status(String raw) {
         if (raw == null || raw.isBlank()) {
             return AgentMemoryService.MemoryStatus.ACTIVE;
@@ -135,11 +90,9 @@ public final class AgentMemoryWire {
                     "status must be one of active|retired|all");
         };
     }
-
     public static ResponseEntity<Map<String, Object>> invalidRequest(String detail) {
         return ProblemDetailsHandler.problemResponse(HttpStatus.BAD_REQUEST, "INVALID_REQUEST", detail);
     }
-
     private static CpApiException invalid(String detail) {
         return new CpApiException(HttpStatus.BAD_REQUEST, "INVALID_REQUEST", detail);
     }

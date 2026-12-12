@@ -9,17 +9,13 @@ import org.junit.jupiter.api.Test;
 import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
-
 import java.util.UUID;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class ProviderConnectionProfileMigrationPostgresTest {
-
     private static TestDatabaseProvider.DatabaseRef database;
     private static JdbcTemplate jdbc;
-
     @BeforeAll
     static void migrateBaselineAndSeedProfile() {
         database = TestDatabaseProvider.emptyDatabase("provider1833");
@@ -30,7 +26,6 @@ class ProviderConnectionProfileMigrationPostgresTest {
                 .migrate();
         jdbc = new JdbcTemplate(new DriverManagerDataSource(
                 database.jdbcUrl(), database.username(), database.password()));
-
         UUID connectionId = UUID.randomUUID();
         jdbc.update("""
                 INSERT INTO provider_connections
@@ -47,7 +42,6 @@ class ProviderConnectionProfileMigrationPostgresTest {
                 VALUES (?, 1, '{"endpoint":{"mode":"legacy"}}'::jsonb)
                 """, connectionId);
     }
-
     @Test
     void backfillsLegacyProfileAllowsAutoDiscoveryAndCascades() {
         assertEquals("legacy", jdbc.queryForObject("""
@@ -57,7 +51,6 @@ class ProviderConnectionProfileMigrationPostgresTest {
         assertEquals(1, jdbc.queryForObject("""
                 SELECT profile_version FROM provider_connection_profiles LIMIT 1
                 """, Integer.class));
-
         jdbc.update("""
                 UPDATE provider_connections
                    SET model_discovery = 'auto'
@@ -70,7 +63,6 @@ class ProviderConnectionProfileMigrationPostgresTest {
         assertThrows(DataAccessException.class, () -> jdbc.update("""
                 UPDATE provider_connection_profiles SET profile_json = '[]'::jsonb
                 """));
-
         UUID connectionId = jdbc.queryForObject("""
                 SELECT id FROM provider_connections WHERE connection_key = 'legacy'
                 """, UUID.class);
@@ -79,7 +71,6 @@ class ProviderConnectionProfileMigrationPostgresTest {
                 SELECT count(*) FROM provider_connection_profiles WHERE connection_id = ?
                 """, Integer.class, connectionId));
     }
-
     @Test
     void hibernateBootstrapsTheProfileEntityAgainstV244() {
         Configuration configuration = new Configuration();
@@ -93,7 +84,7 @@ class ProviderConnectionProfileMigrationPostgresTest {
                 "org.hibernate.dialect.PostgreSQLDialect");
         configuration.setProperty("hibernate.hbm2ddl.auto", "validate");
         try (SessionFactory ignored = configuration.buildSessionFactory()) {
-            // A successful startup proves SMALLINT profile_version maps to the entity.
+            // 建出 SessionFactory 即完成 schema 校验。
         }
     }
 }

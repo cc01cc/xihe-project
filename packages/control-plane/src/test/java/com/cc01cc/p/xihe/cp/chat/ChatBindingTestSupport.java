@@ -6,52 +6,30 @@ import com.cc01cc.p.xihe.cp.provider.repository.ProviderConnectionRepository;
 import com.cc01cc.p.xihe.cp.provider.service.ApiRequestTemplateService;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.node.JsonNodeFactory;
-
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
 import java.util.UUID;
 
-/**
- * Chat admission requires an explicit Session binding —
- * a visible chat connection at the pinned revision plus a complete template pin
- * triple (NULL pins or a missing connection return
- * {@code API_TYPE_REBIND_REQUIRED}). Fixtures that predate the API-native
- * runtime create raw Sessions without one, so they bind through this helper.
- */
 public final class ChatBindingTestSupport {
-
     private static final String FIXTURE_API_TYPE_ID = "openai-chat-completions";
     private static final int FIXTURE_API_TYPE_VERSION = 1;
     private static final String FIXTURE_MODEL_DISCOVERY = "remote-models";
-
     private ChatBindingTestSupport() {
     }
-
     private static com.cc01cc.p.xihe.cp.credentials.CredentialService credentialService;
-
     public static void setCredentialService(
             com.cc01cc.p.xihe.cp.credentials.CredentialService service) {
         credentialService = service;
     }
-
-    /**
-     * A READY chat connection whose non-manual discovery accepts any model, so
-     * fixtures do not have to register every model name they assert on.
-     */
     public static ProviderConnection ensureChatConnection(ProviderConnectionRepository connections,
                                                           String ownerType, String ownerId, String connectionKey) {
         return ensureChatConnection(connections, ownerType, ownerId, connectionKey, "custom-openai-compatible");
     }
-
     public static ProviderConnection ensureChatConnection(ProviderConnectionRepository connections,
                                                           String ownerType, String ownerId, String connectionKey,
                                                           String providerId) {
-        // Idempotent for the same business key (owner + provider +
-        // connectionKey). The unique index only covers the normalized label, so
-        // every distinct key needs a distinct label; a digest keeps the label
-        // bounded and free of case/whitespace normalization collisions.
         var existing = connections.findByOwnerTypeAndOwnerIdAndProviderIdAndConnectionKey(
                 ownerType, ownerId, providerId, connectionKey);
         if (existing.isPresent()) {
@@ -84,12 +62,6 @@ public final class ChatBindingTestSupport {
         }
         return connections.saveAndFlush(connection);
     }
-
-    /**
-     * Deterministic, bounded and normalization-safe fixture label. The
-     * unique index compares {@code lower(btrim(label))}, so the raw key cannot
-     * be embedded: keys that differ only by case or padding would still clash.
-     */
     private static String fixtureLabel(String connectionKey) {
         try {
             byte[] digest = MessageDigest.getInstance("SHA-256")
@@ -99,12 +71,6 @@ public final class ChatBindingTestSupport {
             throw new IllegalStateException("SHA-256 unavailable for fixture label", cause);
         }
     }
-
-    /**
-     * Reuse only when the stored row is the same shape this helper would create;
-     * a key collision with different semantics must fail loudly instead of
-     * silently handing a different connection to the caller.
-     */
     private static void requireFixtureShape(ProviderConnection connection) {
         boolean sameShape = FIXTURE_API_TYPE_ID.equals(connection.getApiTypeId())
                 && connection.getApiTypeVersion() == FIXTURE_API_TYPE_VERSION
@@ -116,18 +82,8 @@ public final class ChatBindingTestSupport {
                     "chat binding fixture key was reused with a different shape: " + connection.getId());
         }
     }
-
-    /**
-     * Pins the built-in template of the connection's API Type, mirroring what
-     * Session creation resolves when the caller makes no explicit choice. A
-     * fixture that left provider/model unset gets the chat defaults, since the
-     * admission path requires a model for the credential lease.
-     */
     public static void bind(Session session, ProviderConnection connection,
                             ApiRequestTemplateService templates) {
-        // sessions.config_snapshot is NOT NULL, and child derivation requires
-        // the frozen document shape ({values:{...}}) rather than an arbitrary JSON object.
-        // Fixtures that build a Session directly bypass SessionService; seed the same shape.
         if (session.getConfigSnapshot() == null) {
             var snapshot = JsonNodeFactory.instance.objectNode();
             snapshot.set("values", JsonNodeFactory.instance.objectNode());
@@ -146,16 +102,8 @@ public final class ChatBindingTestSupport {
         session.setContextTemplateId(UUID.fromString(ref.path("templateId").asText()));
         session.setContextTemplateVersion(ref.path("version").asInt());
     }
-
-    /**
-     * Convenience for per-test fixtures: creates a fresh USER-owned connection
-     * (key derived from the session id so owners can be reused across tests)
-     * and binds it.
-     */
     public static void bindNewChatConnection(Session session, ProviderConnectionRepository connections,
                                              ApiRequestTemplateService templates, String userId) {
-        // Full id: a truncated prefix could collide across sessions, and with
-        // same-key idempotency that would silently share one connection.
         String key = "chat-" + session.getId();
         bind(session, ensureChatConnection(connections, "USER", userId, key), templates);
     }

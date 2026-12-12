@@ -12,21 +12,16 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.transaction.support.TransactionTemplate;
-
 import javax.sql.DataSource;
 import java.util.Map;
 import java.util.UUID;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 
-/** Durable file-event ingress is Workspace-scoped and needs no Session. */
 class TriggerFileEventIngressIntegrationTest {
-
     private static JdbcTemplate jdbc;
     private static TransactionTemplate transaction;
     private static RuntimeWorkspaceEventIngressService ingress;
-
     @BeforeAll
     static void migrate() {
         TestDatabaseProvider.DatabaseRef database =
@@ -43,12 +38,10 @@ class TriggerFileEventIngressIntegrationTest {
         ingress = new RuntimeWorkspaceEventIngressService(
                 new TriggerEventPublisher(new TriggerEventStore(jdbc)));
     }
-
     @BeforeEach
     void cleanTriggerRows() {
         jdbc.execute("TRUNCATE trigger_events CASCADE");
     }
-
     @Test
     void duplicateSourceEventIdIsOneFactWithoutASession() {
         UUID workspaceId = UUID.randomUUID();
@@ -58,12 +51,10 @@ class TriggerFileEventIngressIntegrationTest {
         RuntimeWorkspaceEventIngressService.FileEvent event =
                 new RuntimeWorkspaceEventIngressService.FileEvent(
                         sourceEventId, "root-b", "src/main.ts", "modified");
-
         UUID first = transaction.execute(status -> ingress.registerFileChanged(
                 workspaceId.toString(), event));
         UUID second = transaction.execute(status -> ingress.registerFileChanged(
                 workspaceId.toString(), event));
-
         assertNotNull(first);
         assertEquals(first, second);
         assertEquals(1, jdbc.queryForObject(

@@ -11,7 +11,6 @@ import org.junit.jupiter.api.Test;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
-
 import java.nio.charset.StandardCharsets;
 import java.sql.Connection;
 import java.sql.DriverManager;
@@ -22,7 +21,6 @@ import java.sql.Statement;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -34,14 +32,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/**
- * True PostgreSQL + pgvector coverage for the CP RAG data plane.
- *
- * <p>The data source runs as a non-superuser, non-owner role so FORCE RLS is
- * exercised instead of bypassed by Testcontainers' administrator account.</p>
- */
 class RagDataPlanePostgresTest {
-
     private static final UUID USER = UUID.randomUUID();
     private static final UUID PROVIDER_CONNECTION = UUID.randomUUID();
     private static TestDatabaseProvider.DatabaseRef database;
@@ -51,7 +42,6 @@ class RagDataPlanePostgresTest {
     private static String appPassword;
     private static RagEmbeddingCredentialPort credentials;
     private static RagEmbeddingPort embeddings;
-
     @BeforeAll
     static void migrateAndBuildService() throws SQLException {
         database = TestDatabaseProvider.emptyDatabase("rag1728");
@@ -65,7 +55,6 @@ class RagDataPlanePostgresTest {
         adminJdbc.update("INSERT INTO users (id, email, password_hash, username)"
                         + " VALUES (?, ?, 'x', 'rag1728')",
                 USER, "rag1728@test.local");
-
         appRole = "rag_app_" + UUID.randomUUID().toString().replace("-", "").substring(0, 12);
         appPassword = "rag_test_" + UUID.randomUUID().toString().replace("-", "");
         try (Connection admin = DriverManager.getConnection(
@@ -78,7 +67,6 @@ class RagDataPlanePostgresTest {
                     + appRole + "\"");
             statement.execute("GRANT INSERT ON audit_logs TO \"" + appRole + "\"");
         }
-
         DriverManagerDataSource dataSource = new DriverManagerDataSource(
                 database.jdbcUrl(), appRole, appPassword);
         JdbcTemplate jdbc = new JdbcTemplate(dataSource);
@@ -88,7 +76,6 @@ class RagDataPlanePostgresTest {
         credentials = mock(RagEmbeddingCredentialPort.class);
         when(credentials.issueRagLease(any(), any(), any(), any(), any()))
                 .thenReturn("lease-" + UUID.randomUUID());
-
         when(credentials.issueRagLease(any(), any(), any(), isNull(), any()))
                 .thenReturn("run-lease");
         embeddings = mock(RagEmbeddingPort.class);
@@ -127,12 +114,10 @@ class RagDataPlanePostgresTest {
                 settings,
                 new ObjectMapper());
     }
-
     @Test
     void ingestSearchStatsDeleteRunThroughOneRestrictedRole() {
         UUID workspace = UUID.randomUUID();
         seedWorkspace(workspace);
-
         Map<String, Object> ingest = service.ingest(
                 USER,
                 workspace,
@@ -143,18 +128,15 @@ class RagDataPlanePostgresTest {
         String docId = String.valueOf(ingest.get("docId"));
         assertEquals("ok", ingest.get("status"));
         assertEquals(1, ingest.get("chunks"));
-
         Map<String, Object> stats = service.stats(USER, workspace);
         assertEquals(1, stats.get("totalDocuments"));
         assertEquals(docId, ((Map<?, ?>) ((List<?>) stats.get("documents")).getFirst()).get("id"));
-
         Map<String, Object> search = service.search(
                 USER, workspace, new RagDataService.SearchRequest("alpha", 5, 0.0));
         List<?> results = (List<?>) search.get("results");
         assertEquals(1, results.size());
         assertEquals(docId, ((Map<?, ?>) results.getFirst()).get("docId"));
         assertEquals(1.0, ((Number) ((Map<?, ?>) results.getFirst()).get("score")).doubleValue());
-
         UUID otherWorkspace = UUID.randomUUID();
         seedWorkspace(otherWorkspace);
         assertEquals(0, service.stats(USER, otherWorkspace).get("totalDocuments"));
@@ -164,7 +146,6 @@ class RagDataPlanePostgresTest {
         RagProblem missing = assertThrows(RagProblem.class,
                 () -> service.delete(USER, otherWorkspace, docId));
         assertEquals("RAG_DOCUMENT_NOT_FOUND", missing.getCode());
-
         assertEquals(Map.of("deleted", true), service.delete(USER, workspace, docId));
         assertEquals(0, service.stats(USER, workspace).get("totalDocuments"));
         List<String> actions = adminJdbc.queryForList(
@@ -181,19 +162,16 @@ class RagDataPlanePostgresTest {
         assertFalse(details.contains("alpha section"));
         assertFalse(details.contains("1.0,0.0"));
     }
-
     @Test
     void rlsFailsClosedWithoutWorkspaceAndRejectsCrossWorkspaceReads() throws SQLException {
         UUID workspace = UUID.randomUUID();
         UUID otherWorkspace = UUID.randomUUID();
         UUID doc = UUID.randomUUID();
-
         try (Connection connection = DriverManager.getConnection(
                 database.jdbcUrl(), appRole, appPassword)) {
             connection.setAutoCommit(false);
             assertThrows(SQLException.class, () -> insert(connection, workspace, doc));
             connection.rollback();
-
             try (PreparedStatement configure = connection.prepareStatement(
                     "SELECT set_config('app.workspace_id', ?, true)")) {
                 configure.setString(1, workspace.toString());
@@ -204,7 +182,6 @@ class RagDataPlanePostgresTest {
             assertEquals(0, countVisible(connection, otherWorkspace, doc));
             connection.rollback();
         }
-
         try (Connection connection = DriverManager.getConnection(
                 database.jdbcUrl(), appRole, appPassword);
              Statement metadata = connection.createStatement()) {
@@ -235,7 +212,6 @@ class RagDataPlanePostgresTest {
             }
         }
     }
-
     @Test
     void runSearchBindsLeaseToRunAndWorkspace() {
         UUID workspace = UUID.randomUUID();
@@ -246,16 +222,13 @@ class RagDataPlanePostgresTest {
                 isNull(), eq(run.toString()));
         verify(embeddings).embedForRun(any(), eq("run-lease"), eq(List.of("search")), eq(run.toString()));
     }
-
     private static void seedWorkspace(UUID workspace) {
         adminJdbc.update("INSERT INTO workspaces (id, name, host_path) VALUES (?, ?, ?)",
                 workspace, "rag-" + workspace, "H:/zeotmp/rag1728/" + workspace);
     }
-
     private static UUID uuid(String value) {
         return value == null ? null : UUID.fromString(value);
     }
-
     private static void insert(Connection connection, UUID workspace, UUID doc) throws SQLException {
         try (PreparedStatement insert = connection.prepareStatement(
                 "INSERT INTO document_chunks"
@@ -274,7 +247,6 @@ class RagDataPlanePostgresTest {
             insert.executeUpdate();
         }
     }
-
     private static int countVisible(Connection connection, UUID workspace, UUID doc)
             throws SQLException {
         try (PreparedStatement count = connection.prepareStatement(
@@ -287,7 +259,6 @@ class RagDataPlanePostgresTest {
             }
         }
     }
-
     private static RagEmbeddingProfile profile(UUID workspace) {
         return new RagEmbeddingProfile(
                 workspace,
@@ -306,13 +277,11 @@ class RagDataPlanePostgresTest {
                 "user",
                 "profile");
     }
-
     private static float[] vector() {
         float[] value = new float[768];
         value[0] = 1.0f;
         return value;
     }
-
     private static String vectorLiteral() {
         StringBuilder builder = new StringBuilder(768 * 2).append('[');
         for (int i = 0; i < 768; i++) {

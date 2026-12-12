@@ -8,13 +8,11 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
-
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 import java.util.List;
 import java.util.UUID;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -24,11 +22,9 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 class RagEmbeddingClientTest {
-
     private final ObjectMapper objectMapper = new ObjectMapper();
     private final LlmDispatcher dispatcher = mock(LlmDispatcher.class);
     private final RagEmbeddingClient client = new RagEmbeddingClient(objectMapper, dispatcher);
-
     @Test
     void dispatchesThroughCpWithThePinnedEmbeddingBodyAndReturnsVectors() throws Exception {
         when(dispatcher.embed(any(), any(), any())).thenAnswer(invocation -> {
@@ -38,9 +34,7 @@ class RagEmbeddingClientTest {
                             + "]}}").getBytes(StandardCharsets.UTF_8));
             return new LlmDispatchResult(200, false, 0, 1, LlmUsage.EMPTY);
         });
-
         List<float[]> vectors = client.embed(profile(), "lease-one", List.of("alpha", "beta"));
-
         assertEquals(2, vectors.size());
         assertEquals(768, vectors.get(0).length);
         ArgumentCaptor<LlmDispatchRequest> request =
@@ -50,7 +44,6 @@ class RagEmbeddingClientTest {
         assertEquals("dashscope-multimodal-embedding", request.getValue().apiTypeId());
         assertEquals(1, request.getValue().apiTypeVersion());
         assertEquals(3L, request.getValue().connectionRevision());
-
         JsonNode body = objectMapper.readTree(
                 Base64.getDecoder().decode(request.getValue().bodyBase64()));
         assertEquals("tongyi-embedding-vision-flash-2026-03-06",
@@ -58,7 +51,6 @@ class RagEmbeddingClientTest {
         assertEquals(2, body.path("input").path("contents").size());
         assertEquals(768, body.path("parameters").path("dimension").asInt());
     }
-
     @Test
     void providerFailureKeepsAStableSafeCodeAndNeverEchoesBody() throws Exception {
         when(dispatcher.embed(any(), any(), any())).thenAnswer(invocation -> {
@@ -66,15 +58,12 @@ class RagEmbeddingClientTest {
                     "{\"detail\":\"secret-value\"}".getBytes(StandardCharsets.UTF_8));
             return new LlmDispatchResult(503, false, 0, 1, LlmUsage.EMPTY);
         });
-
         RagProblem failure = assertThrows(RagProblem.class,
                 () -> client.embed(profile(), "lease-one", List.of("alpha")));
-
         assertEquals(502, failure.getStatus().value());
         assertEquals("EMBEDDING_PROVIDER_UNREACHABLE", failure.getCode());
         assertTrue(!failure.getMessage().contains("secret-value"));
     }
-
     @Test
     void vectorDimensionMismatchFailsClosed() throws Exception {
         when(dispatcher.embed(any(), any(), any())).thenAnswer(invocation -> {
@@ -83,13 +72,10 @@ class RagEmbeddingClientTest {
                             .getBytes(StandardCharsets.UTF_8));
             return new LlmDispatchResult(200, false, 0, 1, LlmUsage.EMPTY);
         });
-
         RagProblem failure = assertThrows(RagProblem.class,
                 () -> client.embed(profile(), "lease-one", List.of("alpha")));
-
         assertEquals("EMBEDDING_DIMENSION_MISMATCH", failure.getCode());
     }
-
     @Test
     void runEmbeddingPassesRunIdentityWithLease() throws Exception {
         when(dispatcher.embed(any(), any(), any())).thenAnswer(invocation -> {
@@ -104,7 +90,6 @@ class RagEmbeddingClientTest {
         assertEquals(run, request.getValue().runId());
         assertEquals("lease-one", request.getValue().lease());
     }
-
     private static String vectorJson() {
         StringBuilder vector = new StringBuilder("{\"type\":\"text\",\"embedding\":[");
         for (int i = 0; i < 768; i++) {
@@ -115,7 +100,6 @@ class RagEmbeddingClientTest {
         }
         return vector.append("]}").toString();
     }
-
     private static RagEmbeddingProfile profile() {
         UUID workspace = UUID.randomUUID();
         UUID user = UUID.randomUUID();

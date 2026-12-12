@@ -5,7 +5,6 @@ import com.cc01cc.p.xihe.cp.harness.HarnessHistoryStore.AttachmentStatus;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
-
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -16,58 +15,46 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-/** Read-only adapter for Pi's one-file-per-session JSONL history. */
 @Component
 public class PiHarnessSourceAdapter implements HarnessSourceAdapter {
-
     static final int MAX_FILES = 500;
     static final int MAX_LINES_PER_FILE = 200_000;
-
     private final Path root;
     private final ObjectMapper mapper;
     private final int maxFiles;
     private volatile Map<String, Path> filesBySession = Map.of();
-
     public PiHarnessSourceAdapter() {
         this(defaultRoot());
     }
-
     PiHarnessSourceAdapter(Path root) {
         this(root, MAX_FILES);
     }
-
     PiHarnessSourceAdapter(Path root, int maxFiles) {
         this.root = root == null ? null : root.toAbsolutePath().normalize();
         this.mapper = new ObjectMapper();
         this.maxFiles = Math.max(1, maxFiles);
     }
-
     @Override
     public String sourceKind() {
         return "pi";
     }
-
     @Override
     public String sourceId() {
         return "pi:" + HarnessFileTree.sha256(
                 root == null ? "" : root.toString()).substring(0, 16);
     }
-
     @Override
     public String label() {
         return "Pi";
     }
-
     @Override
     public boolean available() {
         return root != null && Files.isDirectory(root.resolve("sessions"));
     }
-
     @Override
     public String unavailableReason() {
         return "PI_SESSIONS_NOT_FOUND";
     }
-
     @Override
     public List<SessionDescriptor> listSessions() throws IOException {
         Map<String, Info> infos = new LinkedHashMap<>();
@@ -94,7 +81,6 @@ public class PiHarnessSourceAdapter implements HarnessSourceAdapter {
                         info.cwd()))
                 .toList();
     }
-
     @Override
     public SessionPreview preview(String sourceSessionId) throws IOException {
         Path file = file(sourceSessionId);
@@ -105,7 +91,6 @@ public class PiHarnessSourceAdapter implements HarnessSourceAdapter {
         });
         return new SessionPreview(sourceSessionId, counter.events, counter.attachments);
     }
-
     @Override
     public SessionPayload read(String sourceSessionId) throws IOException {
         Path file = file(sourceSessionId);
@@ -143,7 +128,6 @@ public class PiHarnessSourceAdapter implements HarnessSourceAdapter {
                         info.cwd()),
                 List.copyOf(events));
     }
-
     private Path file(String sourceSessionId) throws IOException {
         Path cached = filesBySession.get(sourceSessionId);
         if (cached != null) {
@@ -156,7 +140,6 @@ public class PiHarnessSourceAdapter implements HarnessSourceAdapter {
         }
         return found;
     }
-
     private List<Path> sessionFiles() throws IOException {
         Path sessions = root.resolve("sessions");
         if (!Files.isDirectory(sessions)) {
@@ -169,7 +152,6 @@ public class PiHarnessSourceAdapter implements HarnessSourceAdapter {
         files.sort(Comparator.comparing(Path::toString));
         return files;
     }
-
     private Info info(Path file) throws IOException {
         Info[] result = {null};
         HarnessJsonl.forEachLine(file, 256, line -> {
@@ -212,7 +194,6 @@ public class PiHarnessSourceAdapter implements HarnessSourceAdapter {
         });
         return result[0];
     }
-
     private void eachEvent(Path file, EventConsumer consumer) throws IOException {
         HarnessJsonl.forEachLine(file, MAX_LINES_PER_FILE, line -> {
             JsonNode node = parse(line);
@@ -231,7 +212,6 @@ public class PiHarnessSourceAdapter implements HarnessSourceAdapter {
             consumer.accept(node, message, role);
         });
     }
-
     private JsonNode parse(String line) {
         try {
             return mapper.readTree(line);
@@ -239,7 +219,6 @@ public class PiHarnessSourceAdapter implements HarnessSourceAdapter {
             return null;
         }
     }
-
     private static String textOf(JsonNode content) {
         if (content.isTextual()) {
             return HarnessJsonl.text(content.asText(""), 2_000_000);
@@ -258,7 +237,6 @@ public class PiHarnessSourceAdapter implements HarnessSourceAdapter {
         }
         return HarnessJsonl.text(text.toString(), 2_000_000);
     }
-
     private static List<SourceAttachment> attachments(JsonNode content) {
         if (!content.isArray()) {
             return List.of();
@@ -281,7 +259,6 @@ public class PiHarnessSourceAdapter implements HarnessSourceAdapter {
         }
         return List.copyOf(attachments);
     }
-
     private static int attachmentCount(JsonNode content) {
         if (!content.isArray()) {
             return 0;
@@ -295,7 +272,6 @@ public class PiHarnessSourceAdapter implements HarnessSourceAdapter {
         }
         return count;
     }
-
     private static Instant timestamp(JsonNode node) {
         Instant parsed = HarnessJsonl.instant(node.path("timestamp").asText(""));
         if (parsed != null) {
@@ -304,7 +280,6 @@ public class PiHarnessSourceAdapter implements HarnessSourceAdapter {
         long millis = node.path("message").path("timestamp").asLong(0);
         return millis > 0 ? Instant.ofEpochMilli(millis) : null;
     }
-
     private static Path defaultRoot() {
         String configured = System.getenv("PI_AGENT_DIR");
         if (configured == null || configured.isBlank()) {
@@ -314,7 +289,6 @@ public class PiHarnessSourceAdapter implements HarnessSourceAdapter {
                 ? Path.of(System.getProperty("user.home"), ".pi", "agent")
                 : Path.of(configured);
     }
-
     private record Info(
             String sessionId,
             String title,
@@ -323,12 +297,10 @@ public class PiHarnessSourceAdapter implements HarnessSourceAdapter {
             long updatedAt,
             Path file) {
     }
-
     private static final class Counter {
         private int events;
         private int attachments;
     }
-
     @FunctionalInterface
     private interface EventConsumer {
         void accept(JsonNode root, JsonNode message, String role) throws IOException;

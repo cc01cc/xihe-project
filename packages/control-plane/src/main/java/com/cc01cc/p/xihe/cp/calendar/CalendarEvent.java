@@ -10,34 +10,13 @@ import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
-
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
-/**
- * One calendar occurrence, either a planned event or an actual occurrence.
- *
- * <p>The three policy axes stay independent columns by design: availability answers "does this
- * block time", disturbance answers "how may this event interrupt", and agent questions answer
- * "may an Agent ask during this event". They are not a single availability string.</p>
- *
- * <p>An actual row is never inferred from a run, job, file event, or acceptance. Once an actual
- * exists, its {@code actualSource} records provenance rather than admission: a human-authored row
- * without a {@code linkedRunId} stays {@code human_confirmed}, a linked actual stays
- * {@code linked_run}, an Agent observation without a {@code linkedRunId} stays
- * {@code agent_reported}, and a CP-owned system fact stays {@code system_observed}. All four are
- * readable actuals; only {@code human_confirmed} carries
- * {@code confirmedByUserId}/{@code confirmedAt}, because only that source asserts human presence.</p>
- *
- * <p>This entity intentionally does not publish reminders or trigger automation. A stable
- * {@code occurrenceKey} is stable so reminder deduplication can cancel and re-arm the
- * previous occurrence when this row is rescheduled or cancelled.</p>
- */
 @Entity
 @Table(name = "calendar_events")
 public class CalendarEvent {
-
     public record ParticipantRef(String type, String id, String label) { }
     public record EventRef(String type, String id) { }
     public record EventInput(String view, String title, String description, Instant startsAt,
@@ -46,7 +25,6 @@ public class CalendarEvent {
             UUID scheduledTaskId, UUID linkedRunId, List<ParticipantRef> participants,
             List<EventRef> refs, String conclusion, boolean preparationEnabled,
             UUID calendarId, CalendarVisibility.Override visibilityOverride) { }
-
     public record EventView(UUID id, UUID workspaceId, UUID ownerUserId, String creatorType,
             UUID createdByUserId, UUID createdByAgentPrincipalId, String view, String status,
             String title, String description, Instant startsAt, Instant endsAt, String timezone,
@@ -61,159 +39,102 @@ public class CalendarEvent {
             String availability, boolean masked) { }
     public record BusyView(UUID workspaceId, Instant from, Instant to,
             List<BusyBlock> blocks) { }
-
     public static final String VIEW_SCHEDULE = "schedule";
     public static final String VIEW_ACTUAL = "actual";
-
     public static final String STATUS_PROPOSED = "proposed";
     public static final String STATUS_ACCEPTED = "accepted";
     public static final String STATUS_DECLINED = "declined";
     public static final String STATUS_CANCELLED = "cancelled";
     public static final String STATUS_CONFIRMED = "confirmed";
-
     public static final String AVAILABILITY_FREE = "free";
     public static final String AVAILABILITY_BUSY = "busy";
     public static final String AVAILABILITY_TENTATIVE = "tentative";
-
     public static final String DISTURBANCE_SILENT = "silent";
     public static final String DISTURBANCE_ASYNC = "async";
     public static final String DISTURBANCE_URGENT = "urgent";
     public static final String DISTURBANCE_LIVE = "live";
-
     public static final String AGENT_QUESTIONS_ALLOWED = "allowed";
     public static final String AGENT_QUESTIONS_ASYNC_ONLY = "async_only";
     public static final String AGENT_QUESTIONS_BLOCKED = "blocked";
-
-    /** Request-level spelling only; the stored truth is {@code visibility_override}. */
     public static final String VISIBILITY_PRIVATE = "private";
     public static final String VISIBILITY_WORKSPACE = "workspace";
-    /**
-     * A masked projection must not leak the real occurrence key. The placeholder is
-     * deliberately constant and carries no identifier, so it cannot be correlated back to a run
-     * or a recurring schedule; the wire type stays a string.
-     */
     public static final String MASKED_OCCURRENCE_KEY = "masked";
-
     public static final String CREATOR_HUMAN = "human";
     public static final String CREATOR_AGENT = "agent";
-
     public static final String ACTUAL_SOURCE_HUMAN_CONFIRMED = "human_confirmed";
     public static final String ACTUAL_SOURCE_AGENT_REPORTED = "agent_reported";
     public static final String ACTUAL_SOURCE_LINKED_RUN = "linked_run";
     public static final String ACTUAL_SOURCE_SYSTEM_OBSERVED = "system_observed";
-
     @Id
     @Column(name = "id", columnDefinition = "uuid")
     private UUID id;
-
-    /** Null is a personal calendar entry; a value only adds a workspace sharing/filter scope. */
     @Column(name = "workspace_id", columnDefinition = "uuid")
     private UUID workspaceId;
-
-    /** The identity-bearing calendar this occurrence belongs to. */
     @Column(name = "calendar_id", nullable = false, columnDefinition = "uuid")
     private UUID calendarId;
-
-    /** Calendar time belongs to a human, even when an Agent proposed the occurrence. */
     @Column(name = "owner_user_id", nullable = false, columnDefinition = "uuid")
     private UUID ownerUserId;
-
-    /**
-     * The user-data partition this occurrence belongs to. Null keeps the existing human or
-     * principal-partition row; a non-null value marks a row that an acting-user Agent wrote for
-     * that human.
-     */
     @Column(name = "subject_user_id", columnDefinition = "uuid")
     private UUID subjectUserId;
-
     @Column(name = "creator_type", nullable = false, length = 16)
     private String creatorType;
-
     @Column(name = "created_by_user_id", columnDefinition = "uuid")
     private UUID createdByUserId;
-
     @Column(name = "created_by_agent_principal_id", columnDefinition = "uuid")
     private UUID createdByAgentPrincipalId;
-
     @Column(name = "view_kind", nullable = false, length = 16)
     private String viewKind;
-
     @Column(nullable = false, length = 16)
     private String status;
-
     @Column(nullable = false, length = 200)
     private String title;
-
     @Column(columnDefinition = "TEXT")
     private String description;
-
     @Column(name = "starts_at", nullable = false)
     private Instant startsAt;
-
     @Column(name = "ends_at", nullable = false)
     private Instant endsAt;
-
     @Column(nullable = false, length = 64)
     private String timezone;
-
     @Column(nullable = false, length = 16)
     private String availability;
-
     @Column(nullable = false, length = 16)
     private String disturbance;
-
     @Column(name = "agent_question_policy", nullable = false, length = 16)
     private String agentQuestionPolicy;
-
-    /** Event-level visibility may only narrow the calendar default. */
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(name = "visibility_override", columnDefinition = "jsonb")
     private JsonNode visibilityOverride;
-
     @Column(name = "occurrence_key", nullable = false, length = 200)
     private String occurrenceKey;
-
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(nullable = false, columnDefinition = "jsonb")
     private JsonNode participants = JsonNodeFactory.instance.arrayNode();
-
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(nullable = false, columnDefinition = "jsonb")
     private JsonNode refs = JsonNodeFactory.instance.arrayNode();
-
     @Column(name = "scheduled_task_id", columnDefinition = "uuid")
     private UUID scheduledTaskId;
-
     @Column(name = "linked_run_id", columnDefinition = "uuid")
     private UUID linkedRunId;
-
     @Column(columnDefinition = "TEXT")
     private String conclusion;
-
     @Column(name = "actual_source", length = 24)
     private String actualSource;
-
     @Column(name = "confirmed_by_user_id", columnDefinition = "uuid")
     private UUID confirmedByUserId;
-
     @Column(name = "confirmed_at")
     private Instant confirmedAt;
-
     @Column(name = "preparation_enabled", nullable = false)
     private boolean preparationEnabled;
-
     @Column(nullable = false)
     private long revision;
-
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
-
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
-
     protected CalendarEvent() {
     }
-
     public static CalendarEvent create() {
         CalendarEvent row = new CalendarEvent();
         row.id = UUID.randomUUID();
@@ -222,7 +143,6 @@ public class CalendarEvent {
         row.updatedAt = now;
         return row;
     }
-
     @PrePersist
     protected void onCreate() {
         if (id == null) {
@@ -240,12 +160,10 @@ public class CalendarEvent {
         }
         updatedAt = now;
     }
-
     @PreUpdate
     protected void onUpdate() {
         updatedAt = Instant.now();
     }
-
     public UUID getId() { return id; }
     public void setId(UUID id) { this.id = id; }
     public UUID getWorkspaceId() { return workspaceId; }
@@ -324,8 +242,6 @@ public class CalendarEvent {
     public void setRevision(long revision) { this.revision = revision; }
     public Instant getCreatedAt() { return createdAt; }
     public Instant getUpdatedAt() { return updatedAt; }
-
-    /** The single field projection: every caller supplies exactly what the row may expose. */
     public EventView toView(String projectedTitle, String projectedDescription,
             List<ParticipantRef> projectedParticipants, List<EventRef> projectedRefs,
             UUID projectedScheduledTaskId, UUID projectedLinkedRunId,
@@ -344,12 +260,9 @@ public class CalendarEvent {
                 projectedConfirmedAt, projectedPreparationEnabled, revision, createdAt,
                 updatedAt, calendarId, masked, maskedReason, effectiveVisibility);
     }
-
-    /** Wire label only; the stored truth is {@code visibility_override}. Never stored. */
     private String visibilityLabel() {
         return visibilityOverride == null ? VISIBILITY_WORKSPACE : VISIBILITY_PRIVATE;
     }
-
     static String wireVisibility(JsonNode override) {
         return override == null ? VISIBILITY_WORKSPACE : VISIBILITY_PRIVATE;
     }

@@ -16,35 +16,19 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
-
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
-/**
- * Catalog and lifecycle routes for installed plugins.
- *
- * <p>The whole surface is behind {@code cp.plugin.enabled}; while the flag is off the controller bean
- * does not exist and these paths answer <b>404</b> (never 400), so a deployment with plugins off looks
- * exactly like a build without the feature.</p>
- *
- * <p>Thin by design (CP architecture gate): no repository access, every decision in
- * {@link PluginCatalogService}; errors travel as one RFC 9457 problem+json body. Authorization is
- * authentication-only at this layer; the catalog service records which actor performed each lifecycle
- * action.</p>
- */
 @RestController
 @RequestMapping("/api/v1/plugins")
 @ConditionalOnProperty(name = "cp.plugin.enabled", havingValue = "true")
 public class PluginController {
-
     private final PluginCatalogService service;
-
     public PluginController(PluginCatalogService service) {
         this.service = service;
     }
-
     @GetMapping
     @PreAuthorize("isAuthenticated()")
     public ResponseEntity<?> list(@RequestParam(required = false) String source,
@@ -58,7 +42,6 @@ public class PluginController {
             return problem(e);
         }
     }
-
     @GetMapping("/{pluginId}")
     @PreAuthorize("isAuthenticated()")
     public ResponseEntity<?> get(@PathVariable String pluginId) {
@@ -68,7 +51,6 @@ public class PluginController {
             return problem(e);
         }
     }
-
     @PostMapping("/install")
     @PreAuthorize("isAuthenticated()")
     public ResponseEntity<?> install(@RequestBody PackageRequest request) {
@@ -80,7 +62,6 @@ public class PluginController {
             return problem(e);
         }
     }
-
     @PostMapping("/{pluginId}/upgrade")
     @PreAuthorize("isAuthenticated()")
     public ResponseEntity<?> upgrade(@PathVariable String pluginId,
@@ -93,7 +74,6 @@ public class PluginController {
             return problem(e);
         }
     }
-
     @PostMapping("/{pluginId}/enable")
     @PreAuthorize("isAuthenticated()")
     public ResponseEntity<?> enable(@PathVariable String pluginId) {
@@ -104,7 +84,6 @@ public class PluginController {
             return problem(e);
         }
     }
-
     @PostMapping("/{pluginId}/disable")
     @PreAuthorize("isAuthenticated()")
     public ResponseEntity<?> disable(@PathVariable String pluginId) {
@@ -115,7 +94,6 @@ public class PluginController {
             return problem(e);
         }
     }
-
     @DeleteMapping("/{pluginId}")
     @PreAuthorize("isAuthenticated()")
     public ResponseEntity<?> uninstall(@PathVariable String pluginId) {
@@ -126,7 +104,6 @@ public class PluginController {
             return problem(e);
         }
     }
-
     private static String requireActor() {
         String actor = TenantContext.getUserId();
         if (actor == null || actor.isBlank()) {
@@ -135,11 +112,9 @@ public class PluginController {
         }
         return actor;
     }
-
     private static ResponseEntity<?> problem(CpApiException e) {
         return ProblemDetailsHandler.problemResponse(e.getStatus(), e.getCode(), e.getMessage());
     }
-
     private static PluginView view(Plugin plugin) {
         JsonNode manifest = plugin.getManifest();
         List<ActionView> actions = new ArrayList<>();
@@ -160,18 +135,12 @@ public class PluginController {
                 plugin.getSource(), plugin.getState(), manifest.path("manifestVersion").asText(),
                 actions, atoms, limitView, plugin.getCreatedAt(), plugin.getUpdatedAt());
     }
-
-    /** Wire view of {@code PluginView}; the jsonb manifest never surfaces. */
     public record PluginView(String pluginId, String version, String digest, String source,
             String state, String manifestVersion, List<ActionView> actions,
             List<String> requestedAtoms, LimitsView limits, Instant createdAt,
             Instant updatedAt) {}
-
     public record ActionView(String name, String title, String actionClass,
             String resourceType) {}
-
     public record LimitsView(int timeoutMs, int maxConcurrency) {}
-
-    /** {@code PluginInstallRequest}/{@code PluginUpgradeRequest}: packagePath only. */
     public record PackageRequest(String packagePath) {}
 }

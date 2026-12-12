@@ -12,7 +12,6 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
-
 import java.time.Instant;
 import java.util.Iterator;
 import java.util.Set;
@@ -20,23 +19,18 @@ import java.util.UUID;
 
 @RestController
 public class AgentUserDataConsentController {
-
     private static final Set<String> REQUEST_FIELDS =
             Set.of("resourceType", "resourceId", "expiresAt");
-
     private final AgentUserDataConsentService service;
-
     public AgentUserDataConsentController(AgentUserDataConsentService service) {
         this.service = service;
     }
-
     @PreAuthorize("isAuthenticated()")
     @GetMapping("/api/v1/agent-principals/{principalId}/user-data-consents")
     public ResponseEntity<AgentUserDataConsentService.ConsentList> list(
             @PathVariable UUID principalId) {
         return ResponseEntity.ok(service.list(callerId(), principalId));
     }
-
     @PreAuthorize("isAuthenticated()")
     @PutMapping("/api/v1/agent-principals/{principalId}/user-data-consents")
     public ResponseEntity<AgentUserDataConsentService.ConsentView> grant(
@@ -44,7 +38,6 @@ public class AgentUserDataConsentController {
             @RequestBody JsonNode body) {
         return ResponseEntity.ok(service.grant(callerId(), principalId, parseRequest(body)));
     }
-
     @PreAuthorize("isAuthenticated()")
     @DeleteMapping("/api/v1/agent-principals/{principalId}/user-data-consents/{consentId}")
     public ResponseEntity<Void> revoke(@PathVariable UUID principalId,
@@ -52,7 +45,6 @@ public class AgentUserDataConsentController {
         service.revoke(callerId(), principalId, consentId);
         return ResponseEntity.noContent().build();
     }
-
     private static UUID callerId() {
         if (AgentRunCaller.currentRequestIsAgentRun()) {
             throw new CpApiException(HttpStatus.FORBIDDEN, "HUMAN_CONSENT_REQUIRED",
@@ -65,7 +57,6 @@ public class AgentUserDataConsentController {
                     "Authentication required");
         }
     }
-
     private static AgentUserDataConsentService.ConsentRequest parseRequest(JsonNode body) {
         if (body == null || !body.isObject()) {
             throw invalidRequest();
@@ -91,7 +82,6 @@ public class AgentUserDataConsentController {
             throw invalidRequest();
         }
     }
-
     private static CpApiException invalidRequest() {
         return new CpApiException(HttpStatus.BAD_REQUEST, "INVALID_REQUEST",
                 "The request must contain only resourceType, resourceId and expiresAt");

@@ -16,31 +16,19 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-/**
- * Gives a verified chat connection one idempotent chance to become the default model.
- *
- * <p>This is a post-verify finalizer, not the provider verifier itself: it never probes the
- * provider and never changes connection status. It only fills empty configuration when the
- * answer is unambiguous. A missing profile is written only when the same provider has exactly
- * one enabled READY chat connection in the connection's own scope. Existing profiles are
- * deliberately treated as intent and never overwritten.</p>
- */
 @Service
 public class ProviderVerificationFinalizer {
-
     private static final Logger logger = LoggerFactory.getLogger(ProviderVerificationFinalizer.class);
     private static final String MODEL_CONFIG = "model-config";
     private static final String PROFILE = "profile";
     private static final String AGENT_CONFIG = "agent-config";
     private static final String DEFAULT_AGENT_KEY = "defaultAgentPrincipalId";
     private static final String FIRST_RUN_LEAD_NAME = "Lead";
-
     private final ProviderConnectionRepository connections;
     private final ApiInputTypeService apiTypes;
     private final ProviderCatalogService catalog;
@@ -50,7 +38,6 @@ public class ProviderVerificationFinalizer {
     private final AgentPrincipalRepository principals;
     private final AgentPrincipalService agentPrincipalService;
     private final ObjectMapper objectMapper;
-
     public ProviderVerificationFinalizer(
             ProviderConnectionRepository connections,
             ApiInputTypeService apiTypes,
@@ -71,11 +58,6 @@ public class ProviderVerificationFinalizer {
         this.agentPrincipalService = agentPrincipalService;
         this.objectMapper = objectMapper;
     }
-
-    /**
-     * The result is suitable for logs and tests. A repeated verify must be a stable no-op:
-     * {@code profileUpdated=false} and {@code agentsUpdated=0} once the finalizer's writes exist.
-     */
     public record Result(
             boolean profileUpdated,
             int agentsUpdated,
@@ -83,12 +65,10 @@ public class ProviderVerificationFinalizer {
             String profileLayer,
             String model,
             String reason) {
-
         static Result skipped(String reason) {
             return new Result(false, 0, false, null, null, reason);
         }
     }
-
     @Transactional
     public Result finalizeAfterVerify(ProviderConnection connection) {
         if (connection == null || !connection.isEnabled()
@@ -98,7 +78,6 @@ public class ProviderVerificationFinalizer {
         if (!isChat(connection)) {
             return Result.skipped("NOT_CHAT");
         }
-
         List<ProviderConnection> readyChat = connections
                 .findByOwnerTypeAndOwnerIdAndProviderId(
                         connection.getOwnerType(), connection.getOwnerId(), connection.getProviderId())
@@ -110,19 +89,16 @@ public class ProviderVerificationFinalizer {
         if (readyChat.size() != 1) {
             return Result.skipped("PROVIDER_CONNECTION_AMBIGUOUS");
         }
-
         Scope scope = profileScope(connection);
         if (scope == null) {
             return Result.skipped("PROFILE_LAYER_UNSUPPORTED");
         }
-
         String model = modelFor(connection);
         boolean profileUpdated = false;
         if (model != null && profileMissing(scope)) {
             writeProfile(scope, connection, model);
             profileUpdated = true;
         }
-
         int agentsUpdated = repairSeededAgentModels(connection.getProviderId());
         boolean defaultAgentUpdated = repairDefaultAgent(scope);
         if (profileUpdated || agentsUpdated > 0 || defaultAgentUpdated) {
@@ -134,7 +110,6 @@ public class ProviderVerificationFinalizer {
         return new Result(profileUpdated, agentsUpdated, defaultAgentUpdated,
                 scope.profileLayer(), model, null);
     }
-
     private boolean isChat(ProviderConnection connection) {
         try {
             return "chat".equals(apiTypes.operation(
@@ -143,7 +118,6 @@ public class ProviderVerificationFinalizer {
             return false;
         }
     }
-
     private Scope profileScope(ProviderConnection connection) {
         UUID workspaceId = uuidOrNull(TenantContext.getWorkspaceId());
         return switch (connection.getOwnerType()) {
@@ -151,9 +125,6 @@ public class ProviderVerificationFinalizer {
                 UUID userId = uuidOrNull(connection.getOwnerId());
                 yield userId == null ? null : new Scope("user", userId, null, userId, workspaceId);
             }
-            // model-config is intentionally not writable at the workspace layer. A workspace
-            // connection remains usable through explicit Session/Agent binding, but it has no
-            // profile layer this finalizer could honestly write.
             case ProviderConnection.OWNER_WORKSPACE -> null;
             case ProviderConnection.OWNER_INSTANCE -> {
                 UUID actor = uuidOrNull(TenantContext.getUserId());
@@ -162,20 +133,17 @@ public class ProviderVerificationFinalizer {
             default -> null;
         };
     }
-
     private boolean profileMissing(Scope scope) {
         try {
             return configService.effectiveLlmProfile(
                     scope.checkUserId(), scope.checkWorkspaceId()).profile() == null;
         } catch (RuntimeException invalidExistingProfile) {
-            // An existing malformed profile is still an existing instruction. Never replace it.
             logger.warn("provider verify finalizer left the existing profile untouched layer={} "
                             + "reason={}", scope.profileLayer(),
                     invalidExistingProfile.getClass().getSimpleName());
             return false;
         }
     }
-
     private void writeProfile(Scope scope, ProviderConnection connection, String model) {
         Map<String, String> profile = new LinkedHashMap<>();
         profile.put("providerId", connection.getProviderId());
@@ -190,7 +158,6 @@ public class ProviderVerificationFinalizer {
                     serializationFailure);
         }
     }
-
     private String modelFor(ProviderConnection connection) {
         String manual = firstManualModel(connection);
         if (manual != null) {
@@ -224,7 +191,6 @@ public class ProviderVerificationFinalizer {
             return null;
         }
     }
-
     private String firstManualModel(ProviderConnection connection) {
         String raw = connection.getManualModels();
         if (raw == null || raw.isBlank()) {
@@ -237,7 +203,6 @@ public class ProviderVerificationFinalizer {
             return null;
         }
     }
-
     private String firstModel(JsonNode node) {
         if (node == null || node.isNull() || node.isMissingNode()) {
             return null;
@@ -265,7 +230,6 @@ public class ProviderVerificationFinalizer {
         }
         return null;
     }
-
     private int repairSeededAgentModels(String providerId) {
         User owner = currentUser();
         if (owner == null) {
@@ -279,7 +243,6 @@ public class ProviderVerificationFinalizer {
             return 0;
         }
     }
-
     private boolean repairDefaultAgent(Scope scope) {
         UUID workspaceId = scope.checkWorkspaceId();
         UUID actor = scope.checkUserId();
@@ -309,7 +272,6 @@ public class ProviderVerificationFinalizer {
         }
         return false;
     }
-
     private User currentUser() {
         UUID actor = uuidOrNull(TenantContext.getUserId());
         if (actor == null) {
@@ -317,7 +279,6 @@ public class ProviderVerificationFinalizer {
         }
         return users.findById(actor).orElse(null);
     }
-
     private static UUID uuidOrNull(String value) {
         if (value == null || value.isBlank()) {
             return null;
@@ -328,7 +289,6 @@ public class ProviderVerificationFinalizer {
             return null;
         }
     }
-
     private record Scope(
             String profileLayer,
             UUID profileUserId,

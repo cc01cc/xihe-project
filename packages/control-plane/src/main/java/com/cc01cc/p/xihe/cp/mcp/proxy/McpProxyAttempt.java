@@ -3,9 +3,6 @@ package com.cc01cc.p.xihe.cp.mcp.proxy;
 import com.cc01cc.p.xihe.cp.mcp.proxy.McpProxyTypes.McpDispatch;
 import com.cc01cc.p.xihe.cp.mcp.proxy.McpProxyTypes.McpResult;
 import com.cc01cc.p.xihe.cp.mcp.proxy.McpProxyTypes.McpResultKind;
-
-
-
 import tools.jackson.databind.ObjectMapper;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -18,18 +15,14 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import com.cc01cc.p.xihe.cp.mcp.McpProxyController.AccessContext;
 
-/** 派发尝试账 —— lineage reservation、结果解析与 job state 落账。 */
 public class McpProxyAttempt {
-
     private static final Logger logger = LoggerFactory.getLogger(McpProxyAttempt.class);
-
     private final ObjectMapper objectMapper;
     private final McpInvocationService mcpInvocationService;
     private final LineageInvocationService lineageInvocationService;
     private final McpProxySupport support;
     private final McpProxyAuth auth;
     private McpProxyDispatch dispatch;
-
     public McpProxyAttempt(
             ObjectMapper objectMapper,
             McpInvocationService mcpInvocationService,
@@ -41,23 +34,17 @@ public class McpProxyAttempt {
         this.lineageInvocationService = lineageInvocationService;
         this.support = support;
         this.auth = auth;
-
     }
-
-    /** 段间协作者后注入（构造环不可解）。 */
     public void wire(McpProxyDispatch dispatch) {
         this.dispatch = dispatch;
     }
-
     public McpDispatch startMcpDispatch(String body, HttpHeaders headers, String sessionId, AccessContext access) {
         return startMcpDispatch(body, headers, sessionId, access, null);
     }
-
     public McpDispatch startMcpDispatch(String body, HttpHeaders headers, String sessionId, AccessContext access,
                                         LineageInvocationService.Reservation lineageReservation) {
         return startMcpDispatch(body, headers, sessionId, access, lineageReservation, false);
     }
-
     public McpDispatch startMcpDispatch(String body, HttpHeaders headers, String sessionId, AccessContext access,
                                         LineageInvocationService.Reservation lineageReservation,
                                         boolean projectTerminal) {
@@ -105,7 +92,6 @@ public class McpProxyAttempt {
         return new McpDispatch(toolName, toolCallId, invocationId, dispatchAttemptId,
                 lineageReservation, terminalProjection);
     }
-
     public void finishMcpDispatchAttempt(McpDispatch dispatch, int httpStatus,
                                           String errorCode, String responseBody) {
         if (dispatch == null) {
@@ -131,9 +117,6 @@ public class McpProxyAttempt {
         }
         projectTerminalResult(dispatch, httpStatus, errorCode, mcpResult, responseBody);
         if (dispatch.lineageReservation() != null) {
-            // Only a complete, parseable MCP success is a completed invocation.
-            // Tool/protocol errors, non-2xx, and transport-unknown responses may
-            // still follow a partial side effect, so they remain fail-closed.
             String lineageStatus = httpStatus >= 200 && httpStatus < 300
                     && errorCode == null && mcpResult != null && mcpResult.kind() == McpResultKind.COMPLETED
                     ? com.cc01cc.p.xihe.cp.principal.entity.AgentLineageInvocation.STATUS_COMPLETED
@@ -146,7 +129,6 @@ public class McpProxyAttempt {
             }
         }
     }
-
     public McpResult parseMcpResult(String responseBody) {
         if (responseBody == null || responseBody.isBlank()) {
             return null;
@@ -169,7 +151,6 @@ public class McpProxyAttempt {
             return null;
         }
     }
-
     private void projectTerminalResult(McpDispatch dispatch, int httpStatus, String errorCode,
                                        McpResult mcpResult, String responseBody) {
         if (dispatch == null || !dispatch.terminalProjection() || dispatch.invocationId() == null) {
@@ -200,7 +181,6 @@ public class McpProxyAttempt {
                     e.getClass().getName(), e);
         }
     }
-
     private static String terminalFailureReason(int httpStatus, String errorCode,
                                                 McpResult result) {
         if (errorCode != null && !errorCode.isBlank()) {
@@ -214,13 +194,10 @@ public class McpProxyAttempt {
         }
         return "TERMINAL_START_HTTP_" + httpStatus;
     }
-
     private static boolean terminalOutcomeUnknown(int httpStatus, String errorCode) {
         return httpStatus <= 0 || httpStatus >= 500
                 || (errorCode != null && errorCode.endsWith("_UNKNOWN"));
     }
-
-    /** CP-frozen scoped roots for the Runtime tool call, when present. */
     public String rootGrantsHeader(HttpHeaders headers) {
         if (headers == null) {
             return null;
@@ -229,12 +206,6 @@ public class McpProxyAttempt {
                 .rootGrantsHeaderForRun(headers.getFirst("X-Chat-Run-Id"))
                 .orElse(null);
     }
-
-    /**
-     * The incoming {@code x-xh-run-lease} header is the run Lease for an
-     * Agent-mediated MCP call. User JWTs have no {@code X-Chat-Run-Id}, so they
-     * return "" and are neither required to carry a Lease nor forwarded one.
-     */
     public String runLease(HttpHeaders headers) {
         String runId = headers == null ? null : headers.getFirst("X-Chat-Run-Id");
         if (runId == null || runId.isBlank()) {
@@ -247,8 +218,6 @@ public class McpProxyAttempt {
         String token = lease.trim();
         return RunLeaseCodec.looksLikeLease(token) ? token : null;
     }
-
-    /** Attach the run Lease to a Runtime request; false means it was required but absent. */
     public boolean attachRunLease(HttpHeaders headers, java.net.http.HttpRequest.Builder builder) {
         String lease = runLease(headers);
         if (lease == null) {
@@ -259,8 +228,6 @@ public class McpProxyAttempt {
         }
         return true;
     }
-
-    /** The Run's frozen working root for default-root tool calls. */
     public String workingRootHeader(HttpHeaders headers) {
         if (headers == null) {
             return null;
@@ -269,8 +236,6 @@ public class McpProxyAttempt {
                 .workingRootIdForRun(headers.getFirst("X-Chat-Run-Id"))
                 .orElse(null);
     }
-
-    /** CP narrows by this call's tool + target inside the frozen Run set. */
     public String rootGrantsHeaderForCall(HttpHeaders headers, String body) {
         if (headers == null) {
             return null;
@@ -296,7 +261,6 @@ public class McpProxyAttempt {
             return rootGrantsHeader(headers);
         }
     }
-
     public void attachPolicySummary(McpDispatch dispatch, String policySummary) {
         if (policySummary == null || policySummary.isBlank()) {
             return;
@@ -311,7 +275,6 @@ public class McpProxyAttempt {
                     dispatch.invocationId(), e.getClass().getName());
         }
     }
-
     public UUID startAgentDispatchAttempt(UUID invocationId, String requestId) {
         if (invocationId == null) {
             return null;
@@ -324,8 +287,6 @@ public class McpProxyAttempt {
             return null;
         }
     }
-
-    /** The durable invocation id keys the budget pool; a call without one gets a fresh id. */
     public UUID budgetOperationItemId(String body, HttpHeaders headers) {
         String toolCallId = support.canonicalToolCallId(headers, body);
         if (toolCallId != null) {
@@ -337,15 +298,12 @@ public class McpProxyAttempt {
         }
         return UUID.randomUUID();
     }
-
-    /** The leaf session for budget attribution: the authenticated application session wins. */
     public static String leafSession(String sessionId, AccessContext access) {
         if (access.applicationSessionId() != null && !access.applicationSessionId().isBlank()) {
             return access.applicationSessionId();
         }
         return sessionId;
     }
-
     public void settleRejectedLineageInvocation(UUID invocationId) {
         if (invocationId == null) {
             return;

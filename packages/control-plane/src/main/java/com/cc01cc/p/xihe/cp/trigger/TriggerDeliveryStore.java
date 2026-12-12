@@ -7,7 +7,6 @@ import com.cc01cc.p.xihe.cp.event.TriggerTypes;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.stereotype.Repository;
-
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Instant;
@@ -15,21 +14,15 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
-/** Subscription and delivery persistence; every ownership transfer is a conditional UPDATE. */
 @Repository
 public class TriggerDeliveryStore {
-
     public static final int MAX_ATTEMPTS = 8;
-
     private static final RowMapper<TriggerRecords.Subscription> SUBSCRIPTION_MAPPER =
             TriggerDeliveryStore::mapSubscription;
-
     private final JdbcTemplate jdbc;
-
     public TriggerDeliveryStore(JdbcTemplate jdbc) {
         this.jdbc = jdbc;
     }
-
     public void insertSubscription(TriggerRecords.Subscription subscription) {
         jdbc.update("""
                 INSERT INTO trigger_subscriptions (
@@ -45,12 +38,10 @@ public class TriggerDeliveryStore {
                 TriggerEventStore.timestamp(subscription.enabledSince()), subscription.revision(),
                 subscription.createdByPrincipalKind(), subscription.createdByPrincipalId());
     }
-
     public Optional<TriggerRecords.Subscription> findSubscription(UUID id) {
         return jdbc.query("SELECT * FROM trigger_subscriptions WHERE id = ?",
                 SUBSCRIPTION_MAPPER, id).stream().findFirst();
     }
-
     public List<TriggerRecords.Subscription> findEnabledFor(
             UUID workspaceId, TriggerTypes.EventType type, Instant occurredAt) {
         return jdbc.query("""
@@ -64,7 +55,6 @@ public class TriggerDeliveryStore {
                 """, SUBSCRIPTION_MAPPER, workspaceId, type.wireName(),
                 TriggerEventStore.timestamp(occurredAt));
     }
-
     public int setEnabled(UUID id, int expectedRevision, boolean enabled, Instant now) {
         return jdbc.update("""
                 UPDATE trigger_subscriptions
@@ -76,7 +66,6 @@ public class TriggerDeliveryStore {
                 """, enabled, enabled, TriggerEventStore.timestamp(now),
                 TriggerEventStore.timestamp(now), id, expectedRevision);
     }
-
     public int cancelPendingForSubscription(UUID subscriptionId, String reason) {
         return jdbc.update("""
                 UPDATE trigger_deliveries
@@ -84,12 +73,6 @@ public class TriggerDeliveryStore {
                 WHERE subscription_id = ? AND status = 'pending'
                 """, reason, subscriptionId);
     }
-
-    /**
-     * Disabling an Agent also cancels every queued automation it owns. A subscription is
-     * owned by one principal, so the status filter is the only narrowing needed — a lease already
-     * claimed is finished by its executor and must not be yanked out from under it.
-     */
     public int cancelPendingForAgentOwner(UUID agentPrincipalId, String reason) {
         return jdbc.update("""
                 UPDATE trigger_deliveries d
@@ -101,12 +84,6 @@ public class TriggerDeliveryStore {
                   AND d.status = 'pending'
                 """, reason, agentPrincipalId);
     }
-
-    /**
-     * A queued wake whose target participant belongs to the disabled Agent is also stale.
-     * The participant id is carried inside the subscription's {@code action_spec}; matching on the
-     * JSON key keeps the row shape stable and avoids a second wake table.
-     */
     public int cancelPendingWakeForAgent(UUID agentPrincipalId, String reason) {
         return jdbc.update("""
                 UPDATE trigger_deliveries d
@@ -124,7 +101,6 @@ public class TriggerDeliveryStore {
                   AND d.status = 'pending'
                 """, reason, agentPrincipalId, agentPrincipalId);
     }
-
     public int updateActionSpec(UUID subscriptionId, String actionSpecJson) {
         return jdbc.update("""
                 UPDATE trigger_subscriptions
@@ -132,7 +108,6 @@ public class TriggerDeliveryStore {
                 WHERE id = ?
                 """, actionSpecJson, subscriptionId);
     }
-
     public void insertDelivery(UUID eventId, TriggerRecords.Subscription subscription) {
         jdbc.update("""
                 INSERT INTO trigger_deliveries (
@@ -143,27 +118,14 @@ public class TriggerDeliveryStore {
                 """, UUID.randomUUID(), eventId, subscription.id(),
                 subscription.handlerKind().wireName(), subscription.actionKind().wireName());
     }
-
-    /**
-     * Claims due deliveries using the database clock for both eligibility and lease expiry.
-     * Keeping both decisions on the same clock avoids host/container clock skew.
-     */
     public List<TriggerRecords.DeliveryClaim> claimDue(
             String leaseOwner, long leaseMillis, int limit) {
         return claimDue(leaseOwner, leaseMillis, limit, "automation");
     }
-
-    /**
-     * The decision channel shares the same lease/CAS mechanics as automation, but the
-     * worker is a different bean graph ({@code decision} vs {@code automation}). Without a
-     * decision-aware claim the {@code decide_on_behalf} rows would never be consumed and stay
-     * {@code pending} forever.
-     */
     public List<TriggerRecords.DeliveryClaim> claimDecisionDue(
             String leaseOwner, long leaseMillis, int limit) {
         return claimDue(leaseOwner, leaseMillis, limit, "decision");
     }
-
     private List<TriggerRecords.DeliveryClaim> claimDue(
             String leaseOwner, long leaseMillis, int limit, String handlerKind) {
         return jdbc.query("""
@@ -199,7 +161,6 @@ public class TriggerDeliveryStore {
                 rs.getString("lease_owner")),
                 handlerKind, MAX_ATTEMPTS, limit, leaseOwner, leaseMillis);
     }
-
     public Optional<TriggerRecords.DeliveryContext> loadContext(UUID deliveryId) {
         List<TriggerRecords.DeliveryContext> rows = jdbc.query("""
                 SELECT
@@ -265,7 +226,6 @@ public class TriggerDeliveryStore {
                 TriggerEventStore.instant(rs, "d_lease_expires_at")), deliveryId);
         return rows.stream().findFirst();
     }
-
     public boolean markSucceeded(UUID id, String leaseOwner, String resultRef, Instant now) {
         return jdbc.update("""
                 UPDATE trigger_deliveries
@@ -275,7 +235,6 @@ public class TriggerDeliveryStore {
                 """, resultRef, TriggerEventStore.timestamp(now),
                 TriggerEventStore.timestamp(now), id, leaseOwner) == 1;
     }
-
     public boolean markRetry(UUID id, String leaseOwner, String error, Instant nextAttempt) {
         return jdbc.update("""
                 UPDATE trigger_deliveries
@@ -284,7 +243,6 @@ public class TriggerDeliveryStore {
                 WHERE id = ? AND status = 'leased' AND lease_owner = ?
                 """, truncate(error), TriggerEventStore.timestamp(nextAttempt), id, leaseOwner) == 1;
     }
-
     public boolean markDeadLetter(UUID id, String leaseOwner, String error, Instant now) {
         return jdbc.update("""
                 UPDATE trigger_deliveries
@@ -295,7 +253,6 @@ public class TriggerDeliveryStore {
                 TriggerEventStore.timestamp(now), TriggerEventStore.timestamp(now), id,
                 leaseOwner) == 1;
     }
-
     public boolean markCancelled(UUID id, String leaseOwner, String reason, Instant now) {
         return jdbc.update("""
                 UPDATE trigger_deliveries
@@ -305,7 +262,6 @@ public class TriggerDeliveryStore {
                 """, truncate(reason), TriggerEventStore.timestamp(now),
                 TriggerEventStore.timestamp(now), id, leaseOwner) == 1;
     }
-
     public boolean replayDeadLetter(UUID id, Instant now) {
         return jdbc.update("""
                 UPDATE trigger_deliveries
@@ -316,7 +272,6 @@ public class TriggerDeliveryStore {
                 WHERE id = ? AND status = 'dead_letter'
                 """, TriggerEventStore.timestamp(now), TriggerEventStore.timestamp(now), id) == 1;
     }
-
     public boolean cancelDelivery(UUID id, String reason, Instant now) {
         return jdbc.update("""
                 UPDATE trigger_deliveries
@@ -326,7 +281,6 @@ public class TriggerDeliveryStore {
                 """, truncate(reason), TriggerEventStore.timestamp(now),
                 TriggerEventStore.timestamp(now), id) == 1;
     }
-
     public List<TriggerRecords.DeliveryView> recentDeliveries(UUID workspaceId, int limit) {
         return jdbc.query("""
                 SELECT d.id, d.event_id, d.subscription_id, d.action_kind, d.status, d.attempts,
@@ -351,7 +305,6 @@ public class TriggerDeliveryStore {
                 TriggerEventStore.instant(rs, "lease_expires_at"),
                 rs.getString("result_ref")), workspaceId, limit);
     }
-
     public List<TriggerRecords.SubscriptionView> recentSubscriptions(UUID workspaceId, int limit) {
         return jdbc.query("""
                 SELECT id, workspace_id, owner_principal_kind, owner_principal_id, event_type,
@@ -376,7 +329,6 @@ public class TriggerDeliveryStore {
                     List.copyOf(keys));
         }, workspaceId, limit);
     }
-
     private static TriggerRecords.Subscription mapSubscription(ResultSet rs, int rowNum)
             throws SQLException {
         return new TriggerRecords.Subscription(
@@ -395,7 +347,6 @@ public class TriggerDeliveryStore {
                 rs.getString("created_by_principal_kind"),
                 rs.getObject("created_by_principal_id", UUID.class));
     }
-
     private static String truncate(String error) {
         if (error == null) {
             return null;

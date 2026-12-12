@@ -18,35 +18,21 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
-
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-/**
- * Workspace-scoped Job API.
- *
- * <p>Responses use domain {@code jobId} (`workspace_jobs.id`) as the only public
- * `runtimeJobId` is an internal Runtime backend handle.
- * Canonical job-output/cancel routes are
- * {@code GET/POST /api/v1/workspaces/{workspaceId}/jobs/{jobId}/…}.</p>
- *
- */
 @RestController
 public class WorkspaceJobController {
-
-    /** 续看分页缺省 64KiB / 上限 1MiB（与 Runtime JOB_CAP 一致）。 */
     private static final long DEFAULT_OUTPUT_LIMIT = 64 * 1024;
     private static final long MAX_OUTPUT_LIMIT = 1024 * 1024;
-
     private final JobStateService jobStateService;
     private final WorkspaceJobStartService workspaceJobStartService;
     private final WorkspaceJobCancellationService workspaceJobCancellationService;
     private final WorkspaceService workspaceService;
     private final WorkspaceBackendPolicy backendPolicy;
     private final RuntimeJobClient runtimeJobClient;
-
     public WorkspaceJobController(JobStateService jobStateService,
                                   WorkspaceJobStartService workspaceJobStartService,
                                   WorkspaceJobCancellationService workspaceJobCancellationService,
@@ -60,7 +46,6 @@ public class WorkspaceJobController {
         this.backendPolicy = backendPolicy;
         this.runtimeJobClient = runtimeJobClient;
     }
-
     @PreAuthorize("isAuthenticated()")
     @GetMapping("/api/v1/workspaces/{workspaceId}/jobs")
     public ResponseEntity<?> list(@PathVariable String workspaceId) {
@@ -76,7 +61,6 @@ public class WorkspaceJobController {
             return ProblemDetailsHandler.problemResponse(e.getStatus(), e.getCode(), e.getMessage());
         }
     }
-
     @PreAuthorize("isAuthenticated()")
     @PostMapping("/api/v1/workspaces/{workspaceId}/jobs")
     public ResponseEntity<?> start(@PathVariable String workspaceId,
@@ -91,12 +75,7 @@ public class WorkspaceJobController {
                     "IDEMPOTENCY_KEY_REQUIRED", "Idempotency-Key is required to start a Workspace job");
         }
         try {
-            // All four Job endpoints gate on Workspace access at
-            // this entry; start additionally resolves executionMode here and
-            // passes it down — the Job service never reads Workspace data.
             Workspace workspace = workspaceService.requireAccessibleWorkspace(workspaceId, userId);
-            // Starting a Job executes in the workspace backend; docker
-            // workspaces fail closed (503 BACKEND_DISABLED) while the backend is frozen.
             backendPolicy.requireOperationAllowed(workspace);
             WorkspaceJobStartService.StartOutcome outcome = workspaceJobStartService.startForWorkspace(
                     workspaceId, userId, request, idempotencyKey, workspace);
@@ -109,12 +88,6 @@ public class WorkspaceJobController {
                     e.getRequestId());
         }
     }
-
-    /**
-     * Read archived output for the canonical domain Job identity. Output source remains
-     * the Runtime container files;
-     * 归属按 domain jobId + workspace 双键校验。
-     */
     @PreAuthorize("isAuthenticated()")
     @GetMapping("/api/v1/workspaces/{workspaceId}/jobs/{jobId}/output")
     public ResponseEntity<?> jobOutput(
@@ -159,8 +132,6 @@ public class WorkspaceJobController {
                         result.statusCode());
             }
             if (!result.available()) {
-                // LOST = 容器销毁/job 失联（含 orphaned 收口）；
-                // EXPIRED = 正常终态但文件已被 TTL 清理。
                 boolean expired = archive.terminal() && !"orphaned".equals(archive.status());
                 return ProblemDetailsHandler.problemResponse(
                         HttpStatus.CONFLICT,
@@ -185,11 +156,6 @@ public class WorkspaceJobController {
             return ProblemDetailsHandler.problemResponse(e.getStatus(), e.getCode(), e.getMessage());
         }
     }
-
-    /**
-     * Cancel one durable Workspace Job by canonical {@code jobId}. Its state
-     * transition and history row are the sole durable cancellation record.
-     */
     @PreAuthorize("isAuthenticated()")
     @PostMapping("/api/v1/workspaces/{workspaceId}/jobs/{jobId}/cancel")
     public ResponseEntity<?> cancelJob(@PathVariable String workspaceId, @PathVariable String jobId) {
@@ -215,7 +181,6 @@ public class WorkspaceJobController {
             return ProblemDetailsHandler.problemResponse(e.getStatus(), e.getCode(), e.getMessage());
         }
     }
-
     private static Map<String, Object> cancelBody(UUID domainJobId, String status, boolean changed) {
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("jobId", domainJobId.toString());
@@ -223,7 +188,6 @@ public class WorkspaceJobController {
         body.put("changed", changed);
         return body;
     }
-
     private static ResponseEntity<Map<String, Object>> runtimeProblem(
             String code, String reason, String requestId, int statusCode) {
         HttpStatus status = HttpStatus.resolve(statusCode);
@@ -233,7 +197,6 @@ public class WorkspaceJobController {
         return ProblemDetailsHandler.problemResponse(status, code == null ? "UNMAPPED_ERROR" : code,
                 reason == null || reason.isBlank() ? "Runtime job request failed" : reason, requestId);
     }
-
     private static UUID parseJobId(String jobId) {
         if (jobId == null || jobId.isBlank()) {
             return null;

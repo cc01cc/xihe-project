@@ -25,26 +25,15 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import tools.jackson.databind.ObjectMapper;
-
 import java.util.List;
 import java.util.UUID;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * Explicit TO target binding.
- *
- * <p>Three states share one contract: the Session is created without a fake binding; an explicit
- * TO target resolves its OWN model; a target without a usable connection fails with that target's
- * name AFTER the user Message is durable, never as the session-level
- * {@code API_TYPE_REBIND_REQUIRED(partial_binding)} gate.</p>
- */
 class TargetBindingIntegrationTest extends AbstractIntegrationTest {
-
     @Autowired private SessionService sessionService;
     @Autowired private ChatSubmissionService submissionService;
     @Autowired private SessionParticipantService participants;
@@ -57,10 +46,8 @@ class TargetBindingIntegrationTest extends AbstractIntegrationTest {
     @Autowired private WorkspaceFixture workspaceFixture;
     @Autowired private ObjectMapper objectMapper;
     @Autowired private JdbcTemplate jdbcTemplate;
-
     private record Fixture(User user, Workspace workspace, AgentPrincipal principal,
                            ProviderConnection connection) {}
-
     private Fixture fixture(String prefix, boolean ready) {
         User user = users.save(new User(prefix + "-" + UUID.randomUUID() + "@test.com",
                 "hash", prefix));
@@ -86,19 +73,14 @@ class TargetBindingIntegrationTest extends AbstractIntegrationTest {
                 workspace.getId().toString(), objectMapper.createArrayNode()));
         return new Fixture(user, workspace, principal, connection);
     }
-
     @BeforeEach
     void tenantForCreation() {
-        // SessionService resolves the visible (not necessarily READY) connection through the
-        // request tenant, exactly as the HTTP creation path does.
         TenantContext.clear();
     }
-
     @AfterEach
     void clearTenant() {
         TenantContext.clear();
     }
-
     private Session createSession(Fixture fixture) {
         TenantContext.setUserId(fixture.user().getId().toString());
         TenantContext.setWorkspaceId(fixture.workspace().getId().toString());
@@ -106,7 +88,6 @@ class TargetBindingIntegrationTest extends AbstractIntegrationTest {
                 fixture.workspace().getId().toString(), "target binding", null, null, null,
                 fixture.principal().getId().toString());
     }
-
     private ChatSubmissionService.Submission submit(Fixture fixture, Session session) {
         String participantId = participants.participantIdForPrincipal(
                 session.getId(), fixture.principal().getId()).orElseThrow().toString();
@@ -119,20 +100,16 @@ class TargetBindingIntegrationTest extends AbstractIntegrationTest {
                 "lease-owner", UUID.randomUUID().toString(), "hello WorkerA", "[]", List.of(),
                 participantId, delivery);
     }
-
     @Test
     void unverifiedTargetKeepsTheMessageAndFailsByNameInsteadOfTheSessionGate() {
         Fixture fixture = fixture("target-unverified", false);
         Session session = createSession(fixture);
-
         assertNull(session.getProviderConnectionId(),
                 "an UNVERIFIED connection is not persisted as a model binding");
         assertNotNull(session.getContextTemplateId(),
                 "the request-template pin exists even while the connection is not ready");
-
         CpApiException refused = assertThrows(CpApiException.class,
                 () -> submit(fixture, session));
-
         assertEquals("PROVIDER_REQUIRED", refused.getCode());
         assertTrue(refused.getMessage().contains("WorkerA"),
                 "the refusal must name the TO target: " + refused.getMessage());
@@ -145,18 +122,14 @@ class TargetBindingIntegrationTest extends AbstractIntegrationTest {
                 String.class, session.getId().toString()),
                 "the failed Run carries the target-scoped code");
     }
-
     @Test
     void readyTargetPinsTheTemplateAndCreatesTheRun() {
         Fixture fixture = fixture("target-ready", true);
         Session session = createSession(fixture);
-
         assertNull(session.getProviderConnectionId(),
                 "the creation default is the target intent, never a Session-wide binding");
         assertNotNull(session.getContextTemplateId());
-
         ChatSubmissionService.Submission submission = submit(fixture, session);
-
         assertEquals(fixture.connection().getId().toString(),
                 submission.run().getProviderConnectionId());
         assertEquals("wire-model", submission.run().getModel());

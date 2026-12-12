@@ -8,12 +8,10 @@ import com.cc01cc.p.xihe.cp.policy.repository.GrantPresetBindingRepository;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 import org.springframework.http.HttpStatus;
-
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -23,7 +21,6 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 class RefVisibilityTest {
-
     private static final UUID WORKSPACE =
             UUID.fromString("11111111-1111-1111-1111-111111111111");
     private static final UUID ACTOR =
@@ -36,16 +33,13 @@ class RefVisibilityTest {
             UUID.fromString("55555555-5555-5555-5555-555555555555");
     private static final UUID PRINCIPAL =
             UUID.fromString("66666666-6666-6666-6666-666666666666");
-
     private final CollabRefReadModel readModel = Mockito.mock(CollabRefReadModel.class);
     private final AgentPrincipalRepository agents =
             Mockito.mock(AgentPrincipalRepository.class);
     private final GrantPresetBindingRepository bindings =
             Mockito.mock(GrantPresetBindingRepository.class);
-
     private final RefVisibility visibility = new RefVisibility(
             readModel, agents, bindings);
-
     @Test
     void onlyTheFourCollaborationEdgesAreAllowed() {
         assertTrue(visibility.allowsEdge("task", "decision"));
@@ -54,23 +48,19 @@ class RefVisibilityTest {
         assertFalse(visibility.allowsEdge("task", "announcement"));
         assertFalse(visibility.allowsEdge("calendar", "decision"));
     }
-
     @Test
     void missingAndForbiddenPrivateDecisionsBothResolveToEmpty() {
         when(readModel.findDecision(ACTOR, WORKSPACE, DECISION)).thenReturn(Optional.empty());
         when(readModel.findDecision(ACTOR, WORKSPACE, OTHER)).thenReturn(Optional.empty());
         RefVisibility.Actor actor =
                 new RefVisibility.Actor(ACTOR, RefVisibility.ActorKind.HUMAN, ACTOR);
-
         Optional<RefVisibility.Target> hidden = visibility.resolve(actor, WORKSPACE,
                 new RefVisibility.RefKey("decision", DECISION.toString()));
         Optional<RefVisibility.Target> absent = visibility.resolve(actor, WORKSPACE,
                 new RefVisibility.RefKey("decision", OTHER.toString()));
-
         assertTrue(hidden.isEmpty());
         assertTrue(absent.isEmpty());
     }
-
     @Test
     void visibleDecisionReturnsOnlyTheServerProjection() {
         when(readModel.findDecision(ACTOR, WORKSPACE, DECISION))
@@ -79,15 +69,12 @@ class RefVisibilityTest {
                         "effective", "workspace", null, List.of())));
         RefVisibility.Actor actor =
                 new RefVisibility.Actor(ACTOR, RefVisibility.ActorKind.HUMAN, ACTOR);
-
         RefVisibility.Target target = visibility.resolve(actor, WORKSPACE,
                 new RefVisibility.RefKey("decision", DECISION.toString())).orElseThrow();
-
         assertEquals("decision", target.type());
         assertEquals("Ship the workspace task record", target.title());
         assertEquals("effective", target.status());
     }
-
     @Test
     void anotherUsersPrivateCalendarIsHiddenButAcceptedTeamBusyIsMasked() {
         Instant start = Instant.parse("2026-12-01T09:00:00Z");
@@ -102,18 +89,15 @@ class RefVisibilityTest {
                 .thenReturn(Optional.of(privateEvent), Optional.of(teamEvent));
         RefVisibility.Actor actor =
                 new RefVisibility.Actor(ACTOR, RefVisibility.ActorKind.HUMAN, ACTOR);
-
         Optional<RefVisibility.Target> hidden = visibility.resolve(actor, WORKSPACE,
                 new RefVisibility.RefKey("calendar", EVENT.toString()));
         Optional<RefVisibility.Target> busy = visibility.resolve(actor, WORKSPACE,
                 new RefVisibility.RefKey("calendar", EVENT.toString()));
-
         assertTrue(hidden.isEmpty());
         assertTrue(busy.orElseThrow().masked());
         assertEquals("Busy", busy.orElseThrow().title());
         assertTrue(!busy.orElseThrow().title().contains("customer"));
     }
-
     @Test
     void agentMustBeBoundToTheTargetWorkspace() {
         AgentPrincipal principal = new AgentPrincipal();
@@ -123,13 +107,10 @@ class RefVisibilityTest {
         when(bindings.existsBySubjectTypeAndSubjectIdAndScopeTypeAndScopeId(
                 GrantPrincipalPathResolver.AGENT_PRINCIPAL, PRINCIPAL, "workspace", WORKSPACE))
                 .thenReturn(false);
-
         CpApiException failure = assertThrows(CpApiException.class,
                 () -> visibility.agent(PRINCIPAL, WORKSPACE));
-
         assertEquals(HttpStatus.FORBIDDEN, failure.getStatus());
         assertEquals("REF_ACTOR_UNBOUND", failure.getCode());
         verify(readModel, never()).requireWorkspaceAccess(WORKSPACE, ACTOR);
     }
-
 }

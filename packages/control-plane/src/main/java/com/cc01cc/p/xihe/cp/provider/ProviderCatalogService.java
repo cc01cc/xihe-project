@@ -9,7 +9,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.core.io.Resource;
 import org.springframework.stereotype.Service;
-
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
@@ -19,20 +18,15 @@ import java.util.stream.Collectors;
 
 @Service
 public class ProviderCatalogService {
-
     private static final Logger logger = LoggerFactory.getLogger(ProviderCatalogService.class);
-
     private final List<JsonNode> definitions;
     private final Set<String> providerIds;
     private final ObjectMapper objectMapper;
     private final ApiInputTypeService apiTypes;
-
     @Autowired
     public ProviderCatalogService(ObjectMapper objectMapper, ApiInputTypeService apiTypes) {
         this(objectMapper, apiTypes, new ClassPathResource("provider-catalog/providers.json"));
     }
-
-    /** Test-only seam; production wiring keeps the classpath catalog. */
     ProviderCatalogService(ObjectMapper objectMapper, ApiInputTypeService apiTypes, Resource catalogResource) {
         this.objectMapper = objectMapper;
         this.apiTypes = apiTypes;
@@ -53,7 +47,6 @@ public class ProviderCatalogService {
             throw new IllegalStateException("Provider catalog initialization failed", e);
         }
     }
-
     private void validate() {
         for (JsonNode definition : definitions) {
             String providerId = definition.path("id").asText();
@@ -106,9 +99,6 @@ public class ProviderCatalogService {
                     anyTools |= tools.asBoolean();
                     allTools &= tools.asBoolean();
                 }
-                // Per-API-Type vision capability. Missing = unsupported (fail-closed); the
-                // provider-level `supports.vision` is only a declaration and may stay true while the
-                // per-pair value is still unproven (verified=false), so equality is not enforced.
                 JsonNode vision = capability.get("vision");
                 if (vision == null || vision.isNull()) {
                     logger.warn("Provider capability.vision missing; treated as unsupported provider={} apiType={}@{}",
@@ -162,35 +152,26 @@ public class ProviderCatalogService {
             }
         }
     }
-
     public List<Map<String, Object>> list() {
         return definitions.stream()
                 .map(definition -> objectMapper.convertValue(
                         definition, new TypeReference<Map<String, Object>>() {}))
                 .toList();
     }
-
-    /**
-     * The catalog id set is the single source for provider acceptance in config
-     * validation; no inline whitelist duplicates it.
-     */
     public Set<String> providerIds() {
         return providerIds;
     }
-
     public JsonNode require(String providerId) {
         return definitions.stream()
                 .filter(definition -> providerId.equals(definition.path("id").asText()))
                 .findFirst()
                 .orElseThrow(() -> new IllegalArgumentException("Unsupported provider: " + providerId));
     }
-
     public String defaultBaseUrl(String providerId) {
         ApiTypeRef type = defaultApiType(providerId);
         JsonNode value = supportedPair(providerId, type.apiTypeId(), type.version()).get("defaultBaseUrl");
         return value == null || value.isNull() ? null : value.asText();
     }
-
     public JsonNode supportedPair(String providerId, String apiTypeId, int version) {
         JsonNode definition = require(providerId);
         for (JsonNode pair : definition.path("supportedApiTypes")) {
@@ -207,34 +188,20 @@ public class ProviderCatalogService {
         }
         throw new IllegalArgumentException("Unsupported provider API Type pair: " + providerId);
     }
-
-    /**
-     * The single capability decision source. Missing/explicit-null
-     * {@code capability.tools} is treated as unsupported at runtime.
-     */
     public boolean toolsSupported(String providerId, String apiTypeId, int version) {
         JsonNode tools = supportedPair(providerId, apiTypeId, version).path("capability").get("tools");
         return tools != null && tools.isBoolean() && tools.asBoolean();
     }
-
-    /**
-     * The single vision decision source, mirroring {@link #toolsSupported}.
-     * Missing/explicit-null {@code capability.vision} is treated as unsupported at
-     * runtime; provider-level {@code supports.vision} is a declaration only.
-     */
     public boolean visionSupported(String providerId, String apiTypeId, int version) {
         JsonNode vision = supportedPair(providerId, apiTypeId, version).path("capability").get("vision");
         return vision != null && vision.isBoolean() && vision.asBoolean();
     }
-
     public boolean requiresCredential(String providerId) {
         return require(providerId).path("credential").path("required").asBoolean(true);
     }
-
     public String adapter(String providerId) {
         return require(providerId).path("adapter").asText();
     }
-
     public ApiTypeRef defaultApiType(String providerId) {
         JsonNode value = require(providerId).path("defaultApiType");
         String apiTypeId = value.path("apiTypeId").asText();
@@ -242,6 +209,5 @@ public class ProviderCatalogService {
         apiTypes.require(apiTypeId, version);
         return new ApiTypeRef(apiTypeId, version, apiTypes.operation(apiTypeId, version));
     }
-
     public record ApiTypeRef(String apiTypeId, int version, String operation) {}
 }

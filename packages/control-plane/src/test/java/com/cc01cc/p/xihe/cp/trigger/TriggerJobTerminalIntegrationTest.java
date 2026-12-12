@@ -29,13 +29,11 @@ import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.JdbcTemplate;
-
 import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -45,9 +43,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/** A Workspace Job terminal fact fans out to the fixed automation Action. */
 class TriggerJobTerminalIntegrationTest extends AbstractReusableIntegrationTest {
-
     @Autowired private WorkspaceFixture workspaceFixture;
     @Autowired private JobStateService jobStateService;
     @Autowired private WorkspaceJobRepository workspaceJobs;
@@ -58,11 +54,9 @@ class TriggerJobTerminalIntegrationTest extends AbstractReusableIntegrationTest 
     @Autowired private TriggerFanoutService fanout;
     @Autowired private ObjectMapper objectMapper;
     @Autowired private JdbcTemplate jdbc;
-
     private String userId;
     private String workspaceId;
     private String sessionId;
-
     @BeforeEach
     void setUp() {
         String email = "job-terminal-" + UUID.randomUUID().toString().substring(0, 8)
@@ -75,19 +69,16 @@ class TriggerJobTerminalIntegrationTest extends AbstractReusableIntegrationTest 
         User user = userRepository.findByEmail(email).orElseThrow();
         userId = user.getId().toString();
         workspaceId = workspaceFixture.ensureOwnedWorkspace(user.getId()).getId().toString();
-
         Session session = new Session(workspaceId, userId, "Job Terminal Session");
         session.setId(UUID.randomUUID());
         session.setConfigSnapshot(objectMapper.createObjectNode());
         sessionId = sessionRepository.save(session).getId().toString();
     }
-
     @Test
     void jobTerminalFansOutToStartWorkspaceJobWithDeliveryIdempotency() throws Exception {
         UUID ownerId = UUID.fromString(userId);
         TriggerRecords.Subscription subscription = subscription(ownerId);
         deliveryStore.insertSubscription(subscription);
-
         WorkspaceJob row = startRunningJob();
         UUID rootEventId = UUID.randomUUID();
         UUID causationEventId = UUID.randomUUID();
@@ -99,7 +90,6 @@ class TriggerJobTerminalIntegrationTest extends AbstractReusableIntegrationTest 
         workspaceJobs.saveAndFlush(row);
         jobStateService.upsertByIdOrThrow(row.getId(), Map.of(
                 "status", "succeeded", "exitCode", 0));
-
         fanout.fanOutOnce();
         UUID eventId = jdbc.queryForObject(
                 "SELECT id FROM trigger_events WHERE event_key = ?",
@@ -116,7 +106,6 @@ class TriggerJobTerminalIntegrationTest extends AbstractReusableIntegrationTest 
         assertEquals(rootEventId, event.rootEventId());
         assertEquals(causationEventId, event.causationEventId());
         assertEquals(2, event.automationDepth());
-
         WorkspaceJobStartService jobs = mock(WorkspaceJobStartService.class);
         WorkspaceService workspaces = mock(WorkspaceService.class);
         WorkspaceBackendPolicy backendPolicy = mock(WorkspaceBackendPolicy.class);
@@ -133,14 +122,12 @@ class TriggerJobTerminalIntegrationTest extends AbstractReusableIntegrationTest 
         when(jobs.startForWorkspace(eq(workspaceId), eq(userId), any(), anyString(),
                 eq(workspace), any())).thenReturn(new WorkspaceJobStartService.StartOutcome(
                 Map.of("jobId", spawnedJob.toString()), false));
-
         TriggerStartWorkspaceJobAction action = new TriggerStartWorkspaceJobAction(
                 new WorkspaceJobTriggerActionAdapter(
                         jobs, workspaces, backendPolicy, grants), recipients);
         TriggerActionExecutor.ActionOutcome outcome = action.execute(
                 new TriggerRecords.DeliveryContext(
                         claim, event, claimedSubscription, Instant.now().plusSeconds(30)));
-
         assertEquals(TriggerActionExecutor.Outcome.SUCCEEDED, outcome.outcome());
         ArgumentCaptor<WorkspaceJobStartService.StartRequest> request =
                 ArgumentCaptor.forClass(WorkspaceJobStartService.StartRequest.class);
@@ -155,7 +142,6 @@ class TriggerJobTerminalIntegrationTest extends AbstractReusableIntegrationTest 
         assertEquals("automation:" + claim.id(), idempotencyKey.getValue());
         assertEquals(new TriggerRecords.Origin(rootEventId, eventId, 3), origin.getValue());
     }
-
     private TriggerRecords.Subscription subscription(UUID ownerId) {
         ObjectNode actionSpec = objectMapper.createObjectNode()
                 .put("command", "node")
@@ -177,7 +163,6 @@ class TriggerJobTerminalIntegrationTest extends AbstractReusableIntegrationTest 
                 "user",
                 ownerId);
     }
-
     private WorkspaceJob startRunningJob() throws Exception {
         String toolCallId = UUID.randomUUID().toString();
         String runtimeJobId = UUID.randomUUID().toString();
@@ -185,7 +170,6 @@ class TriggerJobTerminalIntegrationTest extends AbstractReusableIntegrationTest 
         result.put("content", List.of(Map.of("type", "text", "text", runtimeJobId)));
         result.put("isError", false);
         String response = objectMapper.writeValueAsString(Map.of("result", result));
-
         jobStateService.applyToolResult(
                 new JobStateService.ToolJobProvenance(
                         workspaceId, userId, sessionId, null, toolCallId),

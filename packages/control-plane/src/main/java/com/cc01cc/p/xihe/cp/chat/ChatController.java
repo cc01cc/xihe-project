@@ -33,16 +33,9 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RestController;
 
-/**
- * Chat HTTP surface. The run lifecycle, SSE relay, approval relay and read projections live in
- * {@code chat.run}; this class keeps the endpoint declarations, argument assembly and exception
- * mapping only.
- */
 @RestController
 public class ChatController implements SpawnJoinDispatcher {
-
     static final Logger logger = LoggerFactory.getLogger(ChatController.class);
-
     final HttpClient agentHttpClient;
     final ObjectMapper objectMapper;
     final SseEmitterManager sseManager;
@@ -66,17 +59,9 @@ public class ChatController implements SpawnJoinDispatcher {
     final ChatRunRagContextService ragContextService;
     final com.cc01cc.p.xihe.cp.context.service.MentionPathResolver mentionPathResolver;
     final ConfigService configService;
-    /**
-     * The one derivation point for a Run's tool face. Optional only because unit tests
-     * build this controller without Spring; production always has the grant service.
-     */
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     org.springframework.beans.factory.ObjectProvider<com.cc01cc.p.xihe.cp.chat.service.SessionGrantService>
             sessionGrantService;
-    /**
-     * Spawn-join resume reads the parent Run's latest safe checkpoint. Optional only
-     * because unit tests build this controller without Spring.
-     */
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     com.cc01cc.p.xihe.cp.checkpoint.AgentGraphCheckpointService agentGraphCheckpoints;
     final com.cc01cc.p.xihe.cp.mcp.McpRelayToolRecorder mcpRelayToolRecorder;
@@ -99,24 +84,18 @@ public class ChatController implements SpawnJoinDispatcher {
     final ChatActiveRunRegistry activeRunRegistry;
     final com.cc01cc.p.xihe.cp.policy.ResourceGovernor governor;
     com.cc01cc.p.xihe.cp.observability.CpBusinessMetrics businessMetrics;
-
     static final String SUPPRESSED_NO_RESPONDER = "suppressed_no_responder";
     static final java.time.Duration LEASE_TTL = java.time.Duration.ofMinutes(10);
     static final String INSTANCE_ID = UUID.randomUUID().toString();
     static final String FOLLOW_UP_QUEUE_RESERVATION_PREFIX = "follow-up-queue:";
-    /** Only domains the Agent run actually consumes from the frozen Session snapshot. */
     static final List<String> AGENT_RUN_OVERRIDE_DOMAINS =
             List.of("model-config", "agent-config");
-
     @Value("${cp.agent-url:http://localhost:12632/chat}")
     String agentUrl;
-
     @Value("${cp.agent-api-token:}")
     String agentApiToken;
-
     @org.springframework.beans.factory.annotation.Autowired
     com.cc01cc.p.xihe.cp.auth.AgentRunTokenService agentRunTokens;
-
     final ChatRunLifecycle lifecycle;
     final ChatFollowUpDispatch followUpDispatch;
     final ChatRunQueries queries;
@@ -126,7 +105,6 @@ public class ChatController implements SpawnJoinDispatcher {
     final ChatRunApproval approval;
     final ChatRunSupport support;
     final ChatRunDiagnostics diagnostics;
-
     public ChatController(
             ObjectMapper objectMapper, SseEmitterManager sseManager, ApprovalService approvalService,
             com.cc01cc.p.xihe.cp.context.service.ContextService contextService,
@@ -213,27 +191,22 @@ public class ChatController implements SpawnJoinDispatcher {
             }
         });
     }
-
-    /** Optional CP business metrics; the positional constructor is built by tests. */
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     public void setBusinessMetrics(com.cc01cc.p.xihe.cp.observability.CpBusinessMetrics metrics) {
         this.businessMetrics = metrics;
     }
-
     @PreAuthorize("isAuthenticated()")
     @GetMapping("/api/v1/sessions/{sessionId}/follow-ups")
     public ResponseEntity<FollowUpQueueSnapshot> getFollowUpQueue(@PathVariable String sessionId) {
         return ResponseEntity.ok(followUpQueueService.snapshot(
                 sessionId, TenantContext.getUserId(), TenantContext.getWorkspaceId()));
     }
-
     @PreAuthorize("isAuthenticated()")
     @DeleteMapping("/api/v1/sessions/{sessionId}/follow-ups/{itemId}")
     public ResponseEntity<FollowUpQueueSnapshot> withdrawFollowUp(
             @PathVariable String sessionId, @PathVariable UUID itemId) {
         return queries.withdrawFollowUp(sessionId, itemId);
     }
-
     @PreAuthorize("isAuthenticated()")
     @PostMapping("/api/v1/sessions/{sessionId}/follow-ups")
     public ResponseEntity<FollowUpQueueSnapshot> enqueueFollowUp(
@@ -246,13 +219,11 @@ public class ChatController implements SpawnJoinDispatcher {
         return ResponseEntity.status(result.replayed() ? HttpStatus.OK : HttpStatus.ACCEPTED)
                 .body(result.snapshot());
     }
-
     @PreAuthorize("isAuthenticated()")
     @PostMapping("/api/v1/sessions/{sessionId}/follow-ups/continue")
     public ResponseEntity<FollowUpQueueSnapshot> continueFollowUpQueue(@PathVariable String sessionId) {
         return queries.continueFollowUpQueue(sessionId);
     }
-
     @PreAuthorize("isAuthenticated()")
     @GetMapping(path = "/api/v1/events", produces = org.springframework.http.MediaType.TEXT_EVENT_STREAM_VALUE)
     public org.springframework.web.servlet.mvc.method.annotation.SseEmitter events(
@@ -263,7 +234,6 @@ public class ChatController implements SpawnJoinDispatcher {
             @RequestHeader(name = "X-Workspace-Id", required = false) String workspaceHeader) {
         return queries.events(sessionId, asParticipantId, connectionId, workspaceHeader);
     }
-
     @PreAuthorize("isAuthenticated()")
     @PostMapping("/api/v1/chat")
     public ResponseEntity<Map<String, Object>> chat(
@@ -272,19 +242,16 @@ public class ChatController implements SpawnJoinDispatcher {
             @RequestBody Map<String, Object> request) {
         return new ChatRunSubmission(this, idempotencyHeader, workspaceHeader, request).handle();
     }
-
     @PreAuthorize("isAuthenticated()")
     @GetMapping("/api/v1/chat/runs/{runId}")
     public ResponseEntity<Map<String, Object>> getRunStatus(@PathVariable String runId) {
         return queries.getRunStatus(runId);
     }
-
     @PreAuthorize("isAuthenticated()")
     @GetMapping("/api/v1/chat/runs/{runId}/attempts")
     public ResponseEntity<Map<String, Object>> getRunAttempts(@PathVariable String runId) {
         return queries.getRunAttempts(runId);
     }
-
     @PreAuthorize("isAuthenticated()")
     @GetMapping("/api/v1/chat/sessions/{sessionId}/runs")
     public ResponseEntity<Map<String, Object>> listSessionRuns(
@@ -293,19 +260,16 @@ public class ChatController implements SpawnJoinDispatcher {
             @org.springframework.web.bind.annotation.RequestParam(name = "size", defaultValue = "100") int size) {
         return queries.listSessionRuns(sessionId, page, size);
     }
-
     @PreAuthorize("isAuthenticated()")
     @GetMapping("/api/v1/chat/sessions/{sessionId}/dispatch-queue")
     public ResponseEntity<Map<String, Object>> getSessionDispatchQueue(@PathVariable String sessionId) {
         return queries.getSessionDispatchQueue(sessionId);
     }
-
     @PreAuthorize("isAuthenticated()")
     @GetMapping("/api/v1/chat/sessions/{sessionId}/monitor")
     public ResponseEntity<Map<String, Object>> getSessionMonitor(@PathVariable String sessionId) {
         return queries.getSessionMonitor(sessionId);
     }
-
     @PreAuthorize("isAuthenticated()")
     @PostMapping("/api/v1/chat/runs/{runId}/cancel")
     public ResponseEntity<Map<String, Object>> cancelRun(
@@ -313,13 +277,11 @@ public class ChatController implements SpawnJoinDispatcher {
             @RequestBody(required = false) Map<String, Object> request) {
         return queries.cancelRun(runId, request);
     }
-
     @GetMapping("/api/v1/health")
     public Map<String, Object> health() {
         return Map.of("status", "UP", "service", "xihe-control-plane",
                 "timestamp", System.currentTimeMillis());
     }
-
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
     void onSpawnRunDispatchRequested(SpawnRunDispatchRequestedEvent event) {
         DispatchOutcome outcome;
@@ -335,7 +297,6 @@ public class ChatController implements SpawnJoinDispatcher {
                     "SPAWN_DISPATCH_REFUSED", outcome.reason());
         }
     }
-
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
     void onContinuationRunDispatchRequested(ContinuationRunDispatchRequestedEvent event) {
         try {
@@ -347,7 +308,6 @@ public class ChatController implements SpawnJoinDispatcher {
                     event.sourceRunId(), event.continuationRunId(), e.getClass().getSimpleName(), e);
         }
     }
-
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
     void onScheduledRunDispatchRequested(ScheduledRunDispatchRequestedEvent event) {
         DispatchOutcome outcome;
@@ -363,30 +323,19 @@ public class ChatController implements SpawnJoinDispatcher {
                     "SCHEDULED_DISPATCH_REFUSED", outcome.reason());
         }
     }
-
-    /**
-     * The admitted Follow-up child must be dispatched after commit: the queue child is already
-     * durable, so only a post-commit listener can start it. Without this listener the child stays
-     * {@code accepted} and the queue stalls.
-     */
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
     void onFollowUpChildAdmitted(FollowUpChildAdmittedEvent event) {
         lifecycle.dispatchFollowUpChild(event);
     }
-
     boolean dispatchContinuationRun(ContinuationRunDispatchRequestedEvent event) {
         return lifecycle.dispatchContinuationRun(event);
     }
-
     public boolean dispatchSpawnRun(String runId) {
         return dispatchSpawnRunDetailed(runId).dispatched();
     }
-
     DispatchOutcome dispatchSpawnRunDetailed(String runId) {
         return lifecycle.dispatchSpawnRunDetailed(runId);
     }
-
-    /** Dispatch a parent Run parked by the spawn/join wakeup. */
     @Override
     public SpawnJoinDispatcher.Outcome dispatch(RunDispatchQueue.SpawnJoinResume payload) {
         DispatchOutcome outcome = spawnJoinDispatch.dispatch(payload);
@@ -394,62 +343,46 @@ public class ChatController implements SpawnJoinDispatcher {
                 ? SpawnJoinDispatcher.Outcome.ok()
                 : SpawnJoinDispatcher.Outcome.refused(outcome.reason());
     }
-
     public boolean dispatchScheduledRun(String runId) {
         return dispatchScheduledRunDetailed(runId).dispatched();
     }
-
     DispatchOutcome dispatchScheduledRunDetailed(String runId) {
         return lifecycle.dispatchScheduledRunDetailed(runId);
     }
-
     @org.springframework.context.event.EventListener
     void onFollowUpQueueWakeup(FollowUpQueueWakeupEvent event) {
         queries.onFollowUpQueueWakeup(event);
     }
-
     static String metricOutcome(String status) {
         return "succeeded".equals(status)
                 ? com.cc01cc.p.xihe.cp.observability.CpBusinessMetrics.OUTCOME_SUCCEEDED
                 : com.cc01cc.p.xihe.cp.observability.CpBusinessMetrics.OUTCOME_FAILED;
     }
-
     static void putParentRunId(Map<String, Object> agentRequest, String parentRunId) {
         ChatRunDiagnostics.putParentRunId(agentRequest, parentRunId);
     }
-
     void countRunStarted(String runId) {
         lifecycle.countRunStarted(runId);
     }
-
     void countRunRejected(String runId, String errorCode) {
         lifecycle.countRunRejected(runId, errorCode);
     }
-
     tools.jackson.databind.JsonNode leaseCapFor(com.cc01cc.p.xihe.cp.chat.service.SessionParticipantService.Responder responder, String workspaceId, String sessionId) {
         return lifecycle.leaseCapFor(responder, workspaceId, sessionId);
     }
-
-    /**
-     * One virtual thread per run. The factory stays here so the source gate
-     * {@code ChatControllerRunWorkerThreadTest} keeps observing the real construction site.
-     */
     Thread startRunWorker(ChatRunExecContext ctx) {
         return Thread.ofVirtual().name("xihe-chat-" + ctx.runId).unstarted(() -> execution.runWorker(ctx));
     }
-
     void dispatchRelayedEvent(String sessionId, String eventName, String payload, String runId,
                               String requestId, String userId, String workspaceId,
                               com.cc01cc.p.xihe.cp.mcp.McpRelayToolRecorder.RunState runState) {
         approval.dispatchRelayedEvent(sessionId, eventName, payload, runId, requestId, userId,
                 workspaceId, runState);
     }
-
     record DispatchOutcome(boolean dispatched, String reason) {
         static DispatchOutcome ok() {
             return new DispatchOutcome(true, "dispatched");
         }
-
         static DispatchOutcome refused(String reason) {
             return new DispatchOutcome(false, reason);
         }

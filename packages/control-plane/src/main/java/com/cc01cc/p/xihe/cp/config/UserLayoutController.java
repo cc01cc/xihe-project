@@ -9,26 +9,15 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
-
 import java.util.UUID;
 
-/**
- * The user's private layout preference surface.
- *
- * <p>There is no admin read door: another user (even an instance admin) cannot fetch someone
- * else's personal layout. The authenticated principal is the <b>only</b> user id this controller
- * passes to the service, and the workspace routes additionally require membership.</p>
- */
 @RestController
 @RequestMapping("/api/v1/user-layouts")
 public class UserLayoutController {
-
     private final UserLayoutService layouts;
-
     public UserLayoutController(UserLayoutService layouts) {
         this.layouts = layouts;
     }
-
     @GetMapping("/global")
     @PreAuthorize("isAuthenticated()")
     @PolicyChecked(atom = "action:read", resource = "user-layout:global")
@@ -39,7 +28,6 @@ public class UserLayoutController {
         }
         return ResponseEntity.ok(layouts.getGlobal(userId));
     }
-
     @PatchMapping("/global")
     @PreAuthorize("isAuthenticated()")
     @PolicyChecked(atom = "action:write", resource = "user-layout:global")
@@ -50,7 +38,6 @@ public class UserLayoutController {
         }
         return ResponseEntity.ok(layouts.patchGlobal(userId, patch));
     }
-
     @GetMapping("/workspaces/{workspaceId}")
     @PreAuthorize("isAuthenticated()")
     @PolicyChecked(atom = "action:read", resource = "user-layout:workspace")
@@ -61,7 +48,6 @@ public class UserLayoutController {
         }
         return ResponseEntity.ok(layouts.getWorkspace(userId, uuid(workspaceId, "workspaceId")));
     }
-
     @PatchMapping("/workspaces/{workspaceId}")
     @PreAuthorize("isAuthenticated()")
     @PolicyChecked(atom = "action:write", resource = "user-layout:workspace")
@@ -73,7 +59,6 @@ public class UserLayoutController {
         }
         return ResponseEntity.ok(layouts.patchWorkspace(userId, uuid(workspaceId, "workspaceId"), patch));
     }
-
     private static UUID currentUserId() {
         String value = TenantContext.getUserId();
         if (value == null || value.isBlank()) {
@@ -86,7 +71,6 @@ public class UserLayoutController {
                     "Authenticated user id is not a UUID");
         }
     }
-
     private static UUID uuid(String value, String field) {
         try {
             return UUID.fromString(value);

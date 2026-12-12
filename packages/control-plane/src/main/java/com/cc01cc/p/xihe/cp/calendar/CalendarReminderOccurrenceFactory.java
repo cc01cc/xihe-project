@@ -2,16 +2,12 @@ package com.cc01cc.p.xihe.cp.calendar;
 
 import com.cc01cc.p.xihe.cp.scheduled.CalendarReminderOccurrence;
 import tools.jackson.databind.JsonNode;
-
 import java.util.LinkedHashSet;
 import java.util.Set;
 
-/** The single calendar-side materializer for the scheduled reminder read DTO. */
 final class CalendarReminderOccurrenceFactory {
-
     private CalendarReminderOccurrenceFactory() {
     }
-
     static CalendarReminderOccurrence from(CalendarEvent event) {
         Set<String> participantIds = new LinkedHashSet<>();
         participantIds.add(reminderOwner(event).toString());
@@ -40,7 +36,6 @@ final class CalendarReminderOccurrenceFactory {
                 event.isPreparationEnabled(),
                 participantIds.stream().toList());
     }
-
     private static java.util.UUID reminderOwner(CalendarEvent event) {
         return event.getSubjectUserId() == null ? event.getOwnerUserId()
                 : event.getSubjectUserId();

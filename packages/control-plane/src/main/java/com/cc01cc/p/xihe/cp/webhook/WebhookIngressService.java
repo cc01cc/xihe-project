@@ -12,36 +12,21 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
 import java.time.Clock;
 import java.time.Instant;
 import java.time.format.DateTimeParseException;
 import java.util.UUID;
 
-/**
- * Public webhook ingress: authenticate, dedupe, and register one immutable fact.
- *
- * <p>This service deliberately has no domain-start dependency. It only looks up the endpoint,
- * verifies the signature, applies the request budget, and writes {@code webhook_receipts} +
- * {@code trigger_events} in one transaction. The automation delivery worker owns any fixed Action.
- */
 @Service
 public class WebhookIngressService {
-
     public static final int MAX_BODY_BYTES = 128 * 1024;
     private static final Logger LOG = LoggerFactory.getLogger(WebhookIngressService.class);
     private static final long MAX_TIMESTAMP_SKEW_SECONDS = 300L;
     static final int MAX_NONCE_LENGTH = 128;
-    // event_key is webhook.received:<subscription UUID>:<externalEventId> in trigger_events
-    // VARCHAR(200). The fixed parts are 17 + 36 + 1 = 54 characters, so the external id may be
-    // at most 146. The database receipt column is wider (200) on purpose: validation belongs here,
-    // where a bad header can still be refused before the insert.
     static final int MAX_EVENT_ID_LENGTH = 146;
     private static final int MAX_CONTENT_TYPE_LENGTH = 256;
-
     public record IngressResult(UUID eventId, UUID endpointId, boolean duplicate) {
     }
-
     private final WebhookEndpointRepository endpoints;
     private final WebhookReceiptRepository receipts;
     private final WebhookCrypto crypto;
@@ -50,7 +35,6 @@ public class WebhookIngressService {
     private final TriggerEventPublisher events;
     private final ObjectMapper objectMapper;
     private final Clock clock;
-
     @Autowired
     public WebhookIngressService(WebhookEndpointRepository endpoints,
                                  WebhookReceiptRepository receipts,
@@ -62,7 +46,6 @@ public class WebhookIngressService {
         this(endpoints, receipts, crypto, verifier, rateLimiter, events, objectMapper,
                 Clock.systemUTC());
     }
-
     public WebhookIngressService(WebhookEndpointRepository endpoints,
                                  WebhookReceiptRepository receipts,
                                  WebhookCrypto crypto,
@@ -80,7 +63,6 @@ public class WebhookIngressService {
         this.objectMapper = objectMapper;
         this.clock = clock;
     }
-
     @Transactional
     public IngressResult accept(UUID endpointId, String timestampHeader, String nonce,
                                 String eventId, String signature, String contentType,
@@ -107,16 +89,13 @@ public class WebhookIngressService {
             throw problem(HttpStatus.BAD_REQUEST, "INVALID_REQUEST",
                     "Content-Type is too long");
         }
-
         String secret = crypto.decrypt(endpointId.toString(), endpoint.secretCiphertext());
         if (!verifier.matches(secret, timestampHeader.trim(), safeNonce, rawBody, signature)) {
             throw problem(HttpStatus.UNAUTHORIZED, "WEBHOOK_SIGNATURE_INVALID",
                     "Webhook signature is invalid");
         }
-
         Instant receivedAt = clock.instant();
         String bodySha256 = WebhookCrypto.sha256Hex(rawBody);
-        // Log only identity and size: the external body is opaque and must not reach logs.
         LOG.info("[TRIGGER] event=webhook_received endpoint={} eventId={} bytes={}",
                 endpointId, safeEventId, rawBody.length);
         ObjectNode payload = objectMapper.createObjectNode()
@@ -165,7 +144,6 @@ public class WebhookIngressService {
         }
         return new IngressResult(event, endpointId, false);
     }
-
     private long requireTimestamp(String header) {
         if (header == null || header.isBlank()) {
             throw problem(HttpStatus.UNAUTHORIZED, "WEBHOOK_TIMESTAMP_INVALID",
@@ -190,7 +168,6 @@ public class WebhookIngressService {
         }
         return value;
     }
-
     private static String requireHeader(String value, String name, int maxLength) {
         if (value == null || value.isBlank() || value.length() > maxLength) {
             throw problem(HttpStatus.BAD_REQUEST, "INVALID_REQUEST",
@@ -198,7 +175,6 @@ public class WebhookIngressService {
         }
         return value;
     }
-
     private static CpApiException problem(HttpStatus status, String code, String detail) {
         return new CpApiException(status, code, detail);
     }

@@ -14,7 +14,6 @@ import tools.jackson.databind.ObjectMapper;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
@@ -24,31 +23,17 @@ import java.util.Base64;
 import java.util.Optional;
 import java.util.UUID;
 
-/**
- * The generic credential lease — issue (tier gate + status gate + expected_revision
- * snapshot + hash-only token), redeem (bindings + revision + single-use TTL in one
- * compare-and-set) and one-step delivery (decrypt under the credential AAD).
- *
- * <p>Authorization ({@code credential_use} evaluation) and approval stay on the
- * tool-call boundary; this service is the fail-closed delivery body. Every
- * mutation writes the credential_events rows (lease_issued / lease_redeemed, actor
- * {@code agent:<principalId>}) plus the AuditLogger stream — never a value.
- * Contract: {@code spec/security/credential-management.md} §4/§7.</p>
- */
 @Service
 public class CredentialLeaseService {
-
     static final Duration DEFAULT_TTL = Duration.ofMinutes(5);
     private static final String TOKEN_PREFIX = "cl_";
     private static final ObjectMapper JSON = new ObjectMapper();
-
     private final CredentialLeaseRepository credentialLeaseRepository;
     private final CredentialRepository credentialRepository;
     private final CredentialEventRepository credentialEventRepository;
     private final CredentialEnvelope credentialEnvelope;
     private final AuditLogger auditLogger;
     private final SecureRandom random = new SecureRandom();
-
     public CredentialLeaseService(CredentialLeaseRepository credentialLeaseRepository,
             CredentialRepository credentialRepository,
             CredentialEventRepository credentialEventRepository,
@@ -60,75 +45,40 @@ public class CredentialLeaseService {
         this.credentialEnvelope = credentialEnvelope;
         this.auditLogger = auditLogger;
     }
-
     public record IssuedLease(String token, UUID leaseId, Instant expiresAt, int expectedRevision) {}
-
     public record AcquiredCredential(String leaseId, Instant expiresAt, int revision, String plaintext) {}
-
-    /** A non-redeemed, run-bound credential variable token. */
     public record IssuedVariableToken(
             String token, UUID leaseId, Instant expiresAt, int expectedRevision) {}
-
-    /** The resolved secret material for one valid token. Never serialize this record. */
     public record ResolvedVariable(String credentialId, int revision, String secretValue) {}
-
-    /**
-     * One-step delivery: issue and delivery run inside one handler step,
-     * consistent with the spawn_agent precedent. Returns the plaintext to the tool
-     * result path, which filters it out of model history / UI projection / audit.
-     */
     @Transactional
     public AcquiredCredential acquire(String credentialId, String principalId, String sessionId,
             String runId, String workspaceId) {
         IssuedLease issued = issueLease(credentialId, principalId, sessionId, runId, workspaceId);
         redeemLease(issued.token(), principalId, sessionId, runId, workspaceId);
-
         Credential credential = requireCredential(credentialId);
         String plaintext = credentialEnvelope.decrypt(credential);
         return new AcquiredCredential(issued.leaseId().toString(), issued.expiresAt(),
                 issued.expectedRevision(), plaintext);
     }
-
-    /**
-     * Issue a lease for an active lease-tier credential: fail-closed tier/status
-     * gates, binding snapshot, expected_revision snapshot and a hash-only
-     * token. Writes the lease_issued audit event.
-     */
     @Transactional
     public IssuedLease issueLease(String credentialId, String principalId, String sessionId,
             String runId, String workspaceId) {
         Credential credential = requireLeasable(credentialId);
         String token = TOKEN_PREFIX + randomToken();
         CredentialLease lease = persistLease(credential, token, principalId, sessionId, runId, workspaceId);
-
         recordDeliveryEvent(credential, agentActor(principalId), CredentialEvent.TYPE_LEASE_ISSUED);
         return new IssuedLease(token, lease.getId(), lease.getExpiresAt(), lease.getExpectedRevision());
     }
-
-    /**
-     * Issues the token the model uses in ordinary tool arguments. Unlike the
-     * single-use delivery lease, this token remains reusable for the same run
-     * until its TTL expires; every use is still gated by the run binding and
-     * the exact {@code credential_use} decision at the MCP boundary.
-     */
     @Transactional
     public IssuedVariableToken issueVariableToken(String credentialId, String principalId,
             String sessionId, String runId, String workspaceId) {
         Credential credential = requireLeasable(credentialId);
         String token = CredentialTokenFormat.generate(random);
         CredentialLease lease = persistLease(credential, token, principalId, sessionId, runId, workspaceId);
-
         recordDeliveryEvent(credential, agentActor(principalId), CredentialEvent.TYPE_LEASE_ISSUED);
         return new IssuedVariableToken(token, lease.getId(), lease.getExpiresAt(),
                 lease.getExpectedRevision());
     }
-
-    /**
-     * Resolves a variable token for one tool call. This method never consumes
-     * the lease: the same token may be reused inside the same run. Expired,
-     * redeemed, cross-run, cross-session, cross-workspace, disabled and stale
-     * revision leases all fail closed and are indistinguishable to the caller.
-     */
     @Transactional(readOnly = true)
     public Optional<ResolvedVariable> resolveVariableToken(String token, String principalId,
             String sessionId, String runId, String workspaceId) {
@@ -161,7 +111,6 @@ public class CredentialLeaseService {
         return Optional.of(new ResolvedVariable(
                 credential.getId().toString(), credential.getRevision(), secretValue));
     }
-
     private Credential requireLeasable(String credentialId) {
         Credential credential = requireCredential(credentialId);
         if (!Credential.STATUS_ACTIVE.equals(credential.getStatus())) {
@@ -174,7 +123,6 @@ public class CredentialLeaseService {
         }
         return credential;
     }
-
     private CredentialLease persistLease(Credential credential, String token, String principalId,
             String sessionId, String runId, String workspaceId) {
         CredentialLease lease = new CredentialLease();
@@ -190,14 +138,6 @@ public class CredentialLeaseService {
         credentialLeaseRepository.save(lease);
         return lease;
     }
-
-    /**
-     * Redeem body for the single-use + TTL + binding + revision constraints:
-     * bindings must match the issuing context, the credential revision must still
-     * equal the issued snapshot, and consumption is one compare-and-set update —
-     * already-redeemed (409) and expired (410) leases fail closed. Writes the
-     * lease_redeemed audit event on success.
-     */
     @Transactional
     public void redeemLease(String leaseToken, String principalId, String sessionId,
             String runId, String workspaceId) {
@@ -212,8 +152,6 @@ public class CredentialLeaseService {
                     "Credential lease binding does not match the request context");
         }
         Credential credential = requireCredential(lease.getCredentialId());
-        // Wave review: redeem stays fail-closed on its own — a credential disabled
-        // after issue must not deliver (mirrors the issue-time status gate).
         if (!Credential.STATUS_ACTIVE.equals(credential.getStatus())) {
             throw new CpApiException(HttpStatus.FORBIDDEN, "CREDENTIAL_DISABLED",
                     "Only active credentials can be redeemed");
@@ -236,7 +174,6 @@ public class CredentialLeaseService {
         }
         recordDeliveryEvent(credential, agentActor(principalId), CredentialEvent.TYPE_LEASE_REDEEMED);
     }
-
     private Credential requireCredential(String credentialId) {
         UUID id;
         try {
@@ -249,7 +186,6 @@ public class CredentialLeaseService {
                 .orElseThrow(() -> new CpApiException(HttpStatus.NOT_FOUND, "CREDENTIAL_NOT_FOUND",
                         "Credential not found"));
     }
-
     private void recordDeliveryEvent(Credential credential, String actor, String eventType) {
         CredentialEvent event = new CredentialEvent();
         event.setId(UUID.randomUUID());
@@ -259,22 +195,18 @@ public class CredentialLeaseService {
         event.setOwnerType(credential.getOwnerType());
         event.setOwnerId(credential.getOwnerId());
         credentialEventRepository.save(event);
-
         auditLogger.recordCredentialEvent(actor, "credential_" + eventType,
                 credential.getId().toString(), credential.getOwnerType(), credential.getOwnerId(),
                 credential.getKind(), credential.getDeliveryTier(), credential.getFingerprint());
     }
-
     private static String agentActor(String principalId) {
         return "agent:" + principalId;
     }
-
     private String randomToken() {
         byte[] bytes = new byte[32];
         random.nextBytes(bytes);
         return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
     }
-
     private static String hash(String token) {
         try {
             byte[] digest = MessageDigest.getInstance("SHA-256")
@@ -284,7 +216,6 @@ public class CredentialLeaseService {
             throw new IllegalStateException("SHA-256 is unavailable", e);
         }
     }
-
     private static String tokenValue(String plaintext) {
         try {
             JsonNode payload = JSON.readTree(plaintext);

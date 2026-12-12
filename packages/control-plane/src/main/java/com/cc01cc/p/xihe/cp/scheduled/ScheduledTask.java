@@ -9,24 +9,12 @@ import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
-
 import java.time.Instant;
 import java.util.UUID;
 
-/**
- * user/agent 可见的定时触发器（delay_once + cron）。
- *
- * <p>This row is a <b>time source only</b>. A due scan claims it, writes one
- * {@code trigger_schedule_occurrences} row and one {@code schedule.due} event, then advances
- * {@code next_fire_at} (or completes the one-shot). Action retries and failures belong to
- * {@code trigger_deliveries}; {@code firing}/{@code missed} are read/disposition vocabulary only.
- * {@code timezone} is a creation-time snapshot, and {@code agentPrincipalId} records the creating
- * principal (non-null = agent-created, FK ON DELETE SET NULL).</p>
- */
 @Entity
 @Table(name = "scheduled_tasks")
 public class ScheduledTask {
-
     public static final String TRIGGER_DELAY_ONCE = "delay_once";
     public static final String TRIGGER_CRON = "cron";
     public static final String TARGET_SESSION_WAKEUP = "session_wakeup";
@@ -40,118 +28,65 @@ public class ScheduledTask {
     public static final String REASON_TARGET_GONE = "target_gone";
     public static final String REASON_DISPATCH_FAILED = "dispatch_failed";
     public static final String REASON_OVERDUE_GRACE = "overdue_grace";
-    // The wake-schedule projection vocabulary.
     public static final String TRIGGER_INTERVAL = "interval";
     public static final String TARGET_PARTICIPANT_WAKE = "participant_wake";
     public static final String TARGET_CALENDAR_REMINDER = "calendar_reminder";
     public static final String ORIGIN_USER = "user";
     public static final String ORIGIN_SYSTEM = "system";
-
     @Id
     @Column(name = "id", columnDefinition = "uuid")
     private UUID id;
-
     @Column(name = "workspace_id", nullable = false, columnDefinition = "uuid")
     private UUID workspaceId;
-
     @Column(name = "user_id", nullable = false, columnDefinition = "uuid")
     private UUID userId;
-
     @Column(name = "agent_principal_id", columnDefinition = "uuid")
     private UUID agentPrincipalId;
-
     @Column(name = "trigger_kind", nullable = false, length = 16)
     private String triggerKind;
-
     @Column(name = "origin", nullable = false, length = 16)
     private String origin = ORIGIN_USER;
-
     @Column(name = "cron_expr", length = 120)
     private String cronExpr;
-
     @Column(name = "interval_seconds")
     private Integer intervalSeconds;
-
     @Column(nullable = false, length = 64)
     private String timezone;
-
     @Column(name = "target_kind", nullable = false, length = 24)
     private String targetKind;
-
     @Column(name = "target_session_id", columnDefinition = "uuid")
     private UUID targetSessionId;
-
     @Column(columnDefinition = "TEXT")
     private String prompt;
-
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(name = "payload", columnDefinition = "jsonb")
     private JsonNode payload;
-
     @Column(nullable = false, length = 16)
     private String status = STATUS_SCHEDULED;
-
-    /**
-     * The time-source enable flag. Disabled rows are never discovered by the due scan;
-     * status is the read/disposition vocabulary; the scanner only consumes
-     * {@code status='scheduled' AND enabled=true}.
-     */
     @Column(nullable = false)
     private boolean enabled = true;
-
-    /**
-     * Nullable. A time-triggered row always carries a fire
-     * instant; an <b>event-triggered</b> row has none (the event decides when it fires), and a
-     * {@code NULL} here is the honest representation rather than a placeholder instant that would
-     * look schedulable. Two consequences are load-bearing, and both are pinned by tests rather than
-     * left to convention:
-     *
-     * <ul>
-     *   <li>Every scan predicate compares with {@code <} / {@code =} ({@code
-     *       ScheduledTaskRepository}), and SQL three-valued logic makes both UNKNOWN for a NULL
-     *       operand ⇒ null rows are never discovered, never claimed and never marked overdue. That
-     *       is "quietly never fires" for the claim path ({@code
-     *       ScheduledTaskRepository#claimToFiring}), not an error — so
-     *       {@code ScheduledTaskNullabilityTest} asserts the claim returns 0 rows instead of letting
-     *       an event-trigger scan discover it.</li>
-     *   <li>Quota counting is status-based ({@code countByWorkspaceIdAnd…StatusIn}), so null rows
-     *       still occupy an active slot — asserted by the same test class so a future rewrite to a
-     *       fire-time-based count cannot silently hand out extra rows.</li>
-     * </ul>
-     */
     @Column(name = "next_fire_at")
     private Instant nextFireAt;
-
     @Column(name = "expires_at")
     private Instant expiresAt;
-
     @Column(name = "missed_count", nullable = false)
     private int missedCount;
-
     @Column(name = "last_missed_at")
     private Instant lastMissedAt;
-
     @Column(name = "missed_reason", length = 64)
     private String missedReason;
-
     @Column(name = "last_run_id", columnDefinition = "uuid")
     private UUID lastRunId;
-
     @Column(name = "cancel_reason", length = 64)
     private String cancelReason;
-
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
-
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
-
     protected ScheduledTask() {}
-
     public static ScheduledTask create() {
         return new ScheduledTask();
     }
-
     @PrePersist
     protected void onCreate() {
         if (id == null) {
@@ -163,17 +98,14 @@ public class ScheduledTask {
         }
         updatedAt = now;
     }
-
     @PreUpdate
     protected void onUpdate() {
         updatedAt = Instant.now();
     }
-
     public Integer getIntervalSeconds() { return intervalSeconds; }
     public void setIntervalSeconds(Integer intervalSeconds) { this.intervalSeconds = intervalSeconds; }
     public String getOrigin() { return origin; }
     public void setOrigin(String origin) { this.origin = origin; }
-
     public UUID getId() { return id; }
     public void setId(UUID id) { this.id = id; }
     public UUID getWorkspaceId() { return workspaceId; }

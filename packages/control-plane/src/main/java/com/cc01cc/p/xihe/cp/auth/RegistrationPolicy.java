@@ -8,37 +8,14 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import com.cc01cc.p.xihe.cp.config.CpApiException;
 
-/**
- * The single point that decides whether public self-registration is open.
- * Contract: {@code spec/security/authentication.md}.
- *
- * <p>{@code XIHE_AUTH_REGISTRATION_POLICY} is a <b>bootstrap env</b> switch, not
- * a ConfigService key: there is no admin UI for it, and an invite model is not part
- * of this surface. Default {@code open} keeps already-deployed instances
- * working — a surprising 403 on the register endpoint would be worse than the
- * status quo.</p>
- *
- * <p>A fresh instance always has the seeded admin (see {@code DataSeeder}), so a closed policy
- * never strands an empty instance.</p>
- */
 @Service
 public class RegistrationPolicy {
-
     private static final Logger logger = LoggerFactory.getLogger(RegistrationPolicy.class);
-
     static final String POLICY_KEY = "XIHE_AUTH_REGISTRATION_POLICY";
-
     private final String rawPolicy;
-
     public RegistrationPolicy(@Value("${" + POLICY_KEY + ":}") String rawPolicy) {
         this.rawPolicy = rawPolicy;
     }
-
-    /**
-     * Fail-fast on an unrecognised value. A typo such as {@code "Closed"} or
-     * {@code "false"} must stop the process instead of silently falling back to
-     * {@code open} and exposing registration.
-     */
     @PostConstruct
     public void validate() {
         String normalized = normalize(rawPolicy);
@@ -51,28 +28,16 @@ public class RegistrationPolicy {
         }
         logger.info("Registration policy: {}", normalized);
     }
-
-    /** Default open: an absent value must behave like {@code XIHE_AUTH_REGISTRATION_POLICY=open}. */
     public boolean isOpen() {
         String normalized = normalize(rawPolicy);
-        // validate() already rejected invalid values at startup; treat a null here
-        // (only reachable if the bean is constructed outside a Spring context) as open.
         return normalized == null || "open".equals(normalized);
     }
-
-    /**
-     * Closed means: public registration is refused with a stable 403 code, and
-     * the only way to add an account is the ADMIN route {@code POST /api/v1/users}.
-     * The caller is responsible for placing this check <b>after</b> the IP
-     * throttle and before any user row is created.
-     */
     public void requireOpen() {
         if (!isOpen()) {
             throw new CpApiException(HttpStatus.FORBIDDEN, "REGISTRATION_CLOSED",
                     "Self-registration is disabled on this instance");
         }
     }
-
     private static String normalize(String value) {
         if (value == null || value.isBlank()) {
             return "open";

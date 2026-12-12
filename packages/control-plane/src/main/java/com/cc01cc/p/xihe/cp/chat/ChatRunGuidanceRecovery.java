@@ -8,26 +8,13 @@ import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 
-/**
- * One-shot startup sweep: guidance left pending on already-terminal
- * runs (a CP crash between run settlement and the same-transaction expire)
- * converges to terminal_expired. Runs after the Follow-up recovery listener.
- *
- * <p>The listener itself is non-transactional and fail-open. The
- * transaction belongs to {@link ChatRunGuidanceService#recoverPendingOnTerminalRuns()};
- * a failed sweep only warns, because startup must never be blocked by recovery.
- */
 @Component
 public class ChatRunGuidanceRecovery {
-
     private static final Logger logger = LoggerFactory.getLogger(ChatRunGuidanceRecovery.class);
-
     private final ChatRunGuidanceService service;
-
     public ChatRunGuidanceRecovery(ChatRunGuidanceService service) {
         this.service = service;
     }
-
     @Order(Ordered.LOWEST_PRECEDENCE)
     @EventListener(ApplicationReadyEvent.class)
     public void recoverGuidanceOnStartup(ApplicationReadyEvent event) {

@@ -6,30 +6,19 @@ import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.test.util.ReflectionTestUtils;
-
 import java.util.Map;
-
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
-/**
- * The {@code provider_request_fingerprint} relay branch keeps the
- * durable-before-forward contract: the recorder sees the parsed payload, and the SSE
- * forward still runs — a diagnostics write can never break a run. Any other event name must not
- * touch the recorder.
- */
 class ChatControllerProviderFingerprintRelayTest {
-
     private static final String RUN_ID = "11111111-1111-1111-1111-111111111111";
     private static final String SESSION_ID = "22222222-2222-2222-2222-222222222222";
-
     private SseEmitterManager sseEmitterManager;
     private ProviderRequestFingerprintRecorder recorder;
     private ChatController controller;
-
     @BeforeEach
     void setUp() {
         sseEmitterManager = Mockito.mock(SseEmitterManager.class);
@@ -78,27 +67,22 @@ class ChatControllerProviderFingerprintRelayTest {
                 recorder,
                 Mockito.mock(ChatRunDispatchQueueService.class));
     }
-
     private void relay(String eventName, String payload) {
         ReflectionTestUtils.invokeMethod(controller, "dispatchRelayedEvent", SESSION_ID, eventName,
                 payload, RUN_ID, "req-1", "user-1", "ws-1", null);
     }
-
     @Test
     void fingerprintEventIsRecordedBeforeTheForwardContinues() {
         relay(ProviderRequestFingerprintRecorder.EVENT_NAME,
                 "{\"document\":{\"algo\":\"sha256\"},\"request\":{\"model\":\"m\"}}");
-
         verify(recorder).recordFirstDispatch(
                 org.mockito.ArgumentMatchers.argThat(payload -> payload instanceof Map<?, ?> map
                         && map.get("document") instanceof Map<?, ?> document
                         && "sha256".equals(document.get("algo"))),
                 eq(RUN_ID));
-        // Durable-before-forward: the relay still fans the event out after the write attempt.
         verify(sseEmitterManager).send(eq(SESSION_ID),
                 eq(ProviderRequestFingerprintRecorder.EVENT_NAME), any(), any());
     }
-
     @Test
     void otherEventNamesNeverTouchTheRecorder() {
         relay("token", "{\"content\":\"hi\"}");

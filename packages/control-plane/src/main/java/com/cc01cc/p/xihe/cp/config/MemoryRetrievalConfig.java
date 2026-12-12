@@ -4,21 +4,11 @@ import com.cc01cc.p.xihe.cp.principal.service.MemoryRetrievalService;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-
 import java.time.Duration;
 import java.util.Map;
 
-/**
- * The only place the memory scoring constants are declared.
- *
- * <p>These are execution-policy constants, not tenant business configuration: a run must not
- * silently rank memory differently because a workspace happened to override a default. The values
- * are still deploy-time overridable ({@code cp.memory.*} / {@code XIHE_CP_MEMORY_*}), which keeps
- * the defaults in one readable place instead of scattered through services and tests.</p>
- */
 @Configuration
 public class MemoryRetrievalConfig {
-
     @Bean
     public MemoryRetrievalService memoryRetrievalService(
             @Value("${cp.memory.retrieval.relevance-weight:0.35}") float relevanceWeight,
@@ -33,7 +23,6 @@ public class MemoryRetrievalConfig {
                 relevanceWeight, importanceWeight, recencyWeight, confidenceWeight,
                 Duration.ofDays(halfLifeDays)));
     }
-
     @Bean
     public MemoryDecayPolicy memoryDecayPolicy(
             @Value("${cp.memory.decay.slow-half-life-days:180}") long slowDays,

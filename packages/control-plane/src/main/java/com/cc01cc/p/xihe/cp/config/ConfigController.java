@@ -18,7 +18,6 @@ import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
-
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -29,25 +28,17 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
-
 import com.cc01cc.p.xihe.cp.policy.RequesterAuthority;
 import com.cc01cc.p.xihe.cp.policy.ToolFaceRegistry;
 import com.cc01cc.p.xihe.cp.mcp.McpProxyCatalogService;
 import com.cc01cc.p.xihe.cp.context.service.ContextTemplateService;
 import com.cc01cc.p.xihe.cp.workspace.service.WorkspaceService;
 
-/**
- * Config management surface for the UI, plus the effective endpoint the execution modules read.
- * Layers are visible here only; Agent and Runtime consume the merged effective view.
- */
 @RestController
 public class ConfigController {
-
     @org.springframework.beans.factory.annotation.Autowired
     private com.cc01cc.p.xihe.cp.provider.service.ApiRequestTemplateService apiRequestTemplates;
-
     private static final Logger log = LoggerFactory.getLogger(ConfigController.class);
-
     private final ConfigService configService;
     private final WorkspaceService workspaceService;
     private final ObjectMapper objectMapper;
@@ -56,7 +47,6 @@ public class ConfigController {
     private final ContextTemplateService contextTemplateService;
     private final RequesterAuthority requesterAuthority;
     private final ConfigBundleService configBundleService;
-
     public ConfigController(ConfigService configService,
                             WorkspaceService workspaceService,
                             ObjectMapper objectMapper,
@@ -74,49 +64,20 @@ public class ConfigController {
         this.requesterAuthority = requesterAuthority;
         this.configBundleService = configBundleService;
     }
-
-    /** {@code agent-config} (instructions / workersDir) is not readable by non-admins. */
     private static final Set<String> ADMIN_ONLY_READ_DOMAINS = Set.of("agent-config");
-
-    /**
-     * The instance-layer read surface is the {@code READ_INSTANCE_CONTENT} atom, evaluated at
-     * instance scope.
-     */
     private boolean canReadInstanceContent() {
         return holdsInstanceAtom(ToolFaceRegistry.ACTION_READ_INSTANCE_CONTENT);
     }
-
-    /**
-     * Unmasked secret values are the {@code VIEW_SECRET_CONTENT} atom, evaluated at instance scope.
-     * Not holding it masks (never rejects), so a readable domain still answers 200 with the secret
-     * values masked rather than failing the whole read.
-     */
     private boolean canViewSecretContent() {
         return holdsInstanceAtom(ToolFaceRegistry.ACTION_VIEW_SECRET_CONTENT);
     }
-
     private boolean holdsInstanceAtom(String actionClass) {
         UUID subject = currentUserId();
         return subject != null && requesterAuthority.holdsActionAtom(subject, actionClass, null);
     }
-
-    /**
-     * The enumerated value domain of {@code config_audit.atom_source}. Each id names an atom-gated
-     * door that reaches {@code ConfigService#createAudit}; the DB CHECK mirrors this set, so a new
-     * door must land here and in the column's CHECK constraint in the same change.
-     */
     private static final String DOOR_I1 = "i1";
     private static final String DOOR_W1 = "w1";
     private static final String DOOR_H1 = "h1";
-
-    /**
-     * Does the caller hold {@code actionClass} <b>for this workspace</b>?
-     *
-     * <p>Callers must run {@code workspaceService.requireAccessibleWorkspace(wsId, userId)} FIRST:
-     * a non-member has to keep the 404 that hides whether the workspace exists, so a 403 here may
-     * only be reached by a member whose role lacks the atom (WS_VIEWER). Reversing the two would
-     * turn "not found" into "not allowed" and leak existence — the one ordering rule of this gate.
-     */
     private boolean holdsWorkspaceAtom(String gate, String actionClass, String wsId) {
         UUID subject = currentUserId();
         UUID workspaceId = parseUuid(wsId);
@@ -124,18 +85,12 @@ public class ConfigController {
                 && requesterAuthority.holdsActionAtom(subject, actionClass, workspaceId)) {
             return true;
         }
-        // The rejection side is WARN/JSONL only — never durable audit (spec/security/audit.md).
-        // The canonical deny line carries the atom but no door name, so the door is prepended on
-        // its own line: otherwise "which door was refused" is unanswerable from the logs. The
-        // allow side is untouched and stays in ConfigAuditWriter.
         requesterAuthority.logActionAtomDenied(actionClass, subject, workspaceId);
         log.warn("[POLICY] event=action_atom_denied_door door={} atom={} subject={} workspaceId={}",
                 gate, actionClass, subject == null ? "-" : subject,
                 workspaceId == null ? "-" : workspaceId);
         return false;
     }
-
-
     private String maskIfNotAdmin(String key, String value) {
         if (value == null || value.isEmpty() || canViewSecretContent()) {
             return value;
@@ -148,7 +103,6 @@ public class ConfigController {
         }
         return value;
     }
-
     private static UUID parseUuid(String value) {
         if (value == null || value.isBlank()) {
             return null;
@@ -159,14 +113,10 @@ public class ConfigController {
             throw new ConfigService.ConfigAccessException("Invalid identifier: " + value);
         }
     }
-
     private static UUID currentUserId() {
         return parseUuid(TenantContext.getUserId());
     }
-
     private static String currentWorkspaceId(String headerWorkspaceId, String queryWorkspaceId) {
-        // An explicit workspace id may only name the effective request workspace; it must not
-        // override the tenant context.
         String explicit = headerWorkspaceId != null && !headerWorkspaceId.isBlank()
                 ? headerWorkspaceId
                 : queryWorkspaceId;
@@ -174,11 +124,6 @@ public class ConfigController {
         String normalized = TenantContext.normalizeWorkspaceId(explicit);
         return normalized != null ? normalized : TenantContext.getWorkspaceId();
     }
-
-    /**
-     * The workspace-scoped config routes take their workspace from the path. The request header is
-     * not consulted, so a stale tab context cannot redirect the write.
-     */
     private String requireWorkspaceConfigPath(String pathWorkspaceId) {
         String wsId = TenantContext.normalizeWorkspaceId(pathWorkspaceId);
         if (wsId == null) {
@@ -191,8 +136,6 @@ public class ConfigController {
         workspaceService.requireAccessibleWorkspace(wsId, userId);
         return wsId;
     }
-
-    /** Returns a problem response when this member may not write this workspace's config. */
     private ResponseEntity<Map<String, Object>> requireWorkspaceConfigWriter(String wsId) {
         String role = TenantContext.getWorkspaceRole();
         if (role != null && WorkspaceWriteGuard.allows(role, WorkspaceWriteGuard.Requirement.READ)
@@ -207,11 +150,6 @@ public class ConfigController {
         }
         return null;
     }
-
-    // ------------------------------------------------------------------
-    // Read (UI)
-    // ------------------------------------------------------------------
-
     @PreAuthorize("isAuthenticated()")
     @GetMapping("/api/v1/config/{domain}")
     public ResponseEntity<Map<String, Object>> getConfig(
@@ -228,12 +166,6 @@ public class ConfigController {
         String wsId = currentWorkspaceId(headerWorkspaceId, queryWorkspaceId);
         return readConfigView(domain, layer, includeMeta, wsId);
     }
-
-    /**
-     * Workspace-scoped config read. The path workspace is authoritative; the request header is
-     * deliberately not consulted. {@code layer=workspace} reads this workspace's own row set, while
-     * an omitted layer (or {@code layer=merged}) reads the merged effective view for that workspace.
-     */
     @PreAuthorize("isAuthenticated()")
     @GetMapping("/api/v1/workspaces/{workspaceId}/config/{domain}")
     public ResponseEntity<Map<String, Object>> getWorkspaceConfig(
@@ -255,11 +187,6 @@ public class ConfigController {
         }
         return readConfigView(domain, effectiveLayer, includeMeta, wsId);
     }
-
-    /**
-     * Metadata for one workspace-scoped domain: the same per-key provenance shape as the layer
-     * metadata face, read from the same workspace row set as the domain GET above.
-     */
     @PreAuthorize("isAuthenticated()")
     @GetMapping("/api/v1/workspaces/{workspaceId}/config/{domain}/meta")
     public ResponseEntity<Map<String, Object>> getWorkspaceConfigMeta(
@@ -277,24 +204,17 @@ public class ConfigController {
         }
         return readConfigMeta(domain, ConfigLayerResolver.LAYER_WORKSPACE, wsId);
     }
-
     private ResponseEntity<Map<String, Object>> readConfigView(
             String domain, String layer, boolean includeMeta, String wsId) {
         if (!ConfigService.DOMAINS.contains(domain)) {
             return ProblemDetailsHandler.problemResponse(
                     HttpStatus.BAD_REQUEST, "INVALID_DOMAIN", "Unknown config domain");
         }
-        // context-templates is never merged: the generic face has no combined view for it, so a
-        // layer-less read is rejected instead of silently picking one layer.
         if ("context-templates".equals(domain) && layer == null) {
             return ProblemDetailsHandler.problemResponse(
                     HttpStatus.BAD_REQUEST, "INVALID_REQUEST", "Context templates require an explicit config layer");
         }
         if (!canReadInstanceContent()) {
-            // `model-config` is a regular domain, but its template keys must stay readable at the
-            // instance layer by non-admins (a published template has to be visible to the people
-            // who use it). The projection below admits exactly TEMPLATE_KEYS: profile,
-            // modelParams and the other instance-layer keys stay unreadable to non-admins.
             boolean instanceTemplateRead = "instance".equals(layer)
                     && ConfigService.MODEL_CONFIG_DOMAIN.equals(domain);
             if ("instance".equals(layer) && !ConfigService.isExplicitOnlyDomain(domain) && !instanceTemplateRead) {
@@ -328,7 +248,6 @@ public class ConfigController {
             workspaceService.requireAccessibleWorkspace(wsId, userId.toString());
             workspaceId = parseUuid(wsId);
         }
-
         Map<String, String> raw;
         try {
             raw = layer != null
@@ -354,7 +273,6 @@ public class ConfigController {
                 raw.keySet().retainAll(ConfigService.TEMPLATE_KEYS);
             }
         }
-
         Map<String, Object> shaped = new LinkedHashMap<>();
         boolean hideAll = !canReadInstanceContent() && ADMIN_ONLY_READ_DOMAINS.contains(domain);
         for (Map.Entry<String, String> e : raw.entrySet()) {
@@ -365,9 +283,6 @@ public class ConfigController {
             }
         }
         if (includeMeta) {
-            // Expose env-locked keys and their env-effective values so the UI can disable those
-            // fields instead of showing a value the env layer silently overrides. The env layer is
-            // global, so every layer tab renders the same lock state.
             Map<String, String> envOverridden = new LinkedHashMap<>();
             for (Map.Entry<String, String> e : configService.envOverridden(domain).entrySet()) {
                 if (!canReadInstanceContent() && (!ConfigService.isReadableByNonAdmin(domain)
@@ -384,7 +299,6 @@ public class ConfigController {
         }
         return ResponseEntity.ok(shaped);
     }
-
     private static Map<String, String> filterNonAdminEntries(String domain, Map<String, String> entries) {
         Map<String, String> filtered = new LinkedHashMap<>();
         if (!ConfigService.isReadableByNonAdmin(domain)) {
@@ -397,7 +311,6 @@ public class ConfigController {
         }
         return filtered;
     }
-
     @PreAuthorize("isAuthenticated()")
     @GetMapping("/api/v1/config/{domain}/meta")
     public ResponseEntity<Map<String, Object>> getConfigMeta(
@@ -414,7 +327,6 @@ public class ConfigController {
         return readConfigMeta(
                 domain, layer, currentWorkspaceId(headerWorkspaceId, queryWorkspaceId));
     }
-
     private ResponseEntity<Map<String, Object>> readConfigMeta(
             String domain, String layer, String wsId) {
         if (!ConfigService.UI_DOMAINS.contains(domain)) {
@@ -433,7 +345,6 @@ public class ConfigController {
             return ProblemDetailsHandler.problemResponse(
                     HttpStatus.FORBIDDEN, "FORBIDDEN", "Configuration layer is not readable");
         }
-
         UUID userId = currentUserId();
         UUID workspaceId = null;
         if ("user".equals(layer) && userId == null) {
@@ -450,7 +361,6 @@ public class ConfigController {
             workspaceService.requireAccessibleWorkspace(wsId, userId.toString());
             workspaceId = parseUuid(wsId);
         }
-
         List<ConfigService.ConfigKeyMeta> keys = configService.meta(layer, domain, userId, workspaceId);
         if (ConfigPolicy.AGENT_CONFIG_DOMAIN.equals(domain)) {
             keys = keys.stream()
@@ -463,7 +373,6 @@ public class ConfigController {
         body.put("keys", keys);
         return ResponseEntity.ok(body);
     }
-
     private Map<String, String> readLayer(String domain, String layer, UUID userId, UUID workspaceId) {
         if ("model-config".equals(domain)) {
             return apiRequestTemplates.readLayer(layer, userId, workspaceId);
@@ -489,11 +398,6 @@ public class ConfigController {
             default -> throw new ConfigService.ConfigAccessException("Unknown config layer: " + layer);
         };
     }
-
-    // ------------------------------------------------------------------
-    // Write (UI)
-    // ------------------------------------------------------------------
-
     @PreAuthorize("@requesterAuthority.holdsActionAtom('WRITE_INSTANCE_CONTENT')")
     @PutMapping("/api/v1/config/instance/{domain}")
     public ResponseEntity<Map<String, Object>> putInstanceConfig(
@@ -501,7 +405,6 @@ public class ConfigController {
             @RequestBody Map<String, String> body) {
         return writeLayer("instance", domain, body, "admin", null, null, DOOR_I1);
     }
-
     @PreAuthorize("@requesterAuthority.holdsActionAtom('WRITE_INSTANCE_CONTENT')")
     @DeleteMapping("/api/v1/config/instance/{domain}/{key}")
     public ResponseEntity<Map<String, Object>> deleteInstanceConfig(
@@ -531,13 +434,6 @@ public class ConfigController {
                     HttpStatus.BAD_REQUEST, "INVALID_REQUEST", e.getMessage());
         }
     }
-
-    /**
-     * Writes to the shared workspace-default layer carry the
-     * {@code MANAGE_WORKSPACE_DEFAULT_CONFIG} action atom — never a role-name check. Domains that
-     * are not writable at this layer fail closed with 400 {@code DOMAIN_NOT_WORKSPACE_WRITABLE}
-     * from the service layer.
-     */
     @PreAuthorize("@requesterAuthority.holdsActionAtom('MANAGE_WORKSPACE_DEFAULT_CONFIG')")
     @PutMapping("/api/v1/config/workspace-default/{domain}")
     public ResponseEntity<Map<String, Object>> putWorkspaceDefaultConfig(
@@ -545,19 +441,9 @@ public class ConfigController {
             @RequestBody Map<String, String> body) {
         return writeLayer("workspace-default", domain, body, "admin", null, null, DOOR_W1);
     }
-
-    /**
-     * The clear receipt returned by both config DELETE doors. {@code entries} is the number of
-     * top-level entries the removed row held — for {@code providerModelBindings} that is the number
-     * of connection bindings on THIS layer (a whole-key clear wipes every connection's binding, not
-     * just one), for {@code connectionDefaultTemplates} the number of per-connection defaults. It is
-     * additive to the documented {@code 200 Cleared} so a caller can state "this removes N" instead
-     * of quoting prose nobody sees.
-     */
     private Map<String, Object> cleared(String layer, String domain, String key) {
         return cleared(layer, domain, key, "admin", null, null);
     }
-
     private Map<String, Object> cleared(String layer, String domain, String key,
                                         String changedBy, UUID userId, UUID workspaceId) {
         ConfigService.ClearedKey cleared =
@@ -565,7 +451,6 @@ public class ConfigController {
         return Map.of("status", "ok",
                 "cleared", Map.of("key", cleared.key(), "entries", cleared.entries()));
     }
-
     @PreAuthorize("@requesterAuthority.holdsActionAtom('MANAGE_WORKSPACE_DEFAULT_CONFIG')")
     @DeleteMapping("/api/v1/config/workspace-default/{domain}/{key}")
     public ResponseEntity<Map<String, Object>> deleteWorkspaceDefaultConfig(
@@ -595,7 +480,6 @@ public class ConfigController {
                     HttpStatus.BAD_REQUEST, "INVALID_REQUEST", e.getMessage());
         }
     }
-
     @PreAuthorize("isAuthenticated()")
     @PutMapping("/api/v1/config/user/{domain}")
     public ResponseEntity<Map<String, Object>> putUserConfig(
@@ -607,7 +491,6 @@ public class ConfigController {
         }
         return writeLayer("user", domain, body, "user", userId, null, null);
     }
-
     @PreAuthorize("isAuthenticated()")
     @PutMapping("/api/v1/workspaces/{workspaceId}/config/{domain}")
     public ResponseEntity<Map<String, Object>> putWorkspaceConfig(
@@ -622,11 +505,8 @@ public class ConfigController {
         if (denied != null) {
             return denied;
         }
-        // The door id tags the config_audit row of the write it authorized; faces outside this
-        // class record their own audit rows instead.
         return writeLayer("workspace", domain, body, "user", null, parseUuid(wsId), DOOR_H1);
     }
-
     @PreAuthorize("isAuthenticated()")
     @DeleteMapping("/api/v1/workspaces/{workspaceId}/config/{domain}/{key}")
     public ResponseEntity<Map<String, Object>> deleteWorkspaceConfig(
@@ -667,24 +547,16 @@ public class ConfigController {
                     HttpStatus.BAD_REQUEST, "INVALID_REQUEST", e.getMessage());
         }
     }
-
-    /** The 200 body of a layer write: the unchanged {@code status} + {@code keys} pair. */
     private Map<String, Object> written(int keys) {
         Map<String, Object> response = new LinkedHashMap<>();
         response.put("status", "ok");
         response.put("keys", keys);
         return response;
     }
-
     private ResponseEntity<Map<String, Object>> writeLayer(
             String layer, String domain, Map<String, String> body, String changedBy,
         UUID userId, UUID workspaceId, String atomSource) {
         try {
-            // The layer-level domain guard must run BEFORE any domain-specific writer, or a
-            // non-writable layer answers a wrong verdict first. The model-config template keys stay
-            // writable at the workspace layer after the domain merge, but the test is **key**-level:
-            // the whole model-config domain does not become workspace-writable, or profile
-            // resolution would fall back to a lower layer for everything else.
             boolean templateOnlyWrite = ConfigService.allowsTemplateOnlyWrite(layer, domain, body == null ? Map.of() : body);
             if (!ConfigService.isLayerWritable(layer, domain) && !templateOnlyWrite) {
                 return ProblemDetailsHandler.problemResponse(
@@ -716,8 +588,6 @@ public class ConfigController {
                     "CONFIG_OWNERSHIP_VIOLATION",
                     "Provider credentials belong to provider_connections");
         } catch (ConfigService.ConfigAccessException e) {
-            // Keep the concrete reason visible on the wire: a bare FORBIDDEN would not say which
-            // rule refused the write.
             return ProblemDetailsHandler.problemResponse(
                     HttpStatus.FORBIDDEN, "FORBIDDEN",
                     "Configuration write is not allowed: " + e.getMessage());
@@ -729,11 +599,6 @@ public class ConfigController {
                     "Configuration update is invalid: " + e.getMessage());
         }
     }
-
-    // ------------------------------------------------------------------
-    // Management plane: JSONC import and export, instance layer only
-    // ------------------------------------------------------------------
-
     @PreAuthorize("@requesterAuthority.holdsActionAtom('WRITE_INSTANCE_CONTENT')")
     @PostMapping("/api/v1/config/import")
     public ResponseEntity<Map<String, Object>> importConfig(
@@ -768,10 +633,6 @@ public class ConfigController {
                     HttpStatus.BAD_REQUEST, "INVALID_REQUEST", "Configuration import is invalid");
         }
     }
-
-    // The export face is a management-plane read that can include secrets
-    // (READ_INSTANCE_CONTENT ∧ VIEW_SECRET_CONTENT); no single action atom expresses that
-    // composite, so the capability gate stays as it is rather than widening secrets to a read atom.
     @PreAuthorize("hasAuthority('cap:instance:admin')")
     @GetMapping("/api/v1/config/export")
     public ResponseEntity<?> exportConfig(
@@ -782,8 +643,6 @@ public class ConfigController {
                     HttpStatus.BAD_REQUEST, "INVALID_REQUEST", "Only the instance layer can be exported");
         }
         String jsonc = configService.exportJsonc("instance", null, null, includeSecrets);
-        // The export is audited (actor, time, whether secrets were included); the body is never
-        // logged and must not be cached by intermediaries.
         auditLogger.recordConfigExport(
             TenantContext.getUserId(), "instance", includeSecrets,
             configService.countProviderConnections());
@@ -792,31 +651,16 @@ public class ConfigController {
             .header("Cache-Control", "no-store")
             .body(jsonc);
     }
-
-    // ------------------------------------------------------------------
-    // Zip bundle transport. The two single-JSONC endpoints above keep their shape: this pair is
-    // additive and does not route through them.
-    // ------------------------------------------------------------------
-
-    /**
-     * Exports the instance layer as a zip bundle: {@code manifest.json} (formatVersion, createdAt,
-     * layer, per-file sha256/bytes) plus {@code config/instance.jsonc} carrying the bytes of
-     * {@link ConfigService#exportJsonc} verbatim.
-     */
     @PreAuthorize("hasAuthority('cap:instance:admin')")
     @GetMapping("/api/v1/config/bundle/export")
     public ResponseEntity<byte[]> exportConfigBundle(
             @RequestParam(value = "layer", defaultValue = "instance") String layer,
             @RequestParam(value = "includeSecrets", defaultValue = "true") boolean includeSecrets) {
         if (!"instance".equals(layer)) {
-            // A streaming return type (ResponseEntity<byte[]>) cannot carry a problem body, so this
-            // face fails the same way the service layer does: the handler renders the RFC 9457 body.
             throw new CpApiException(
                     HttpStatus.BAD_REQUEST, "INVALID_REQUEST", "Only the instance layer can be exported");
         }
         byte[] bundle = configBundleService.exportBundle(includeSecrets);
-        // Same audit face as the JSONC export: actor, time, whether secrets were included, body
-        // never logged.
         auditLogger.recordConfigExport(
             TenantContext.getUserId(), "instance", includeSecrets,
             configService.countProviderConnections());
@@ -826,12 +670,6 @@ public class ConfigController {
             .header("Cache-Control", "no-store")
             .body(bundle);
     }
-
-    /**
-     * Imports a zip bundle. Verification is complete before the first write (see
-     * {@link ConfigBundleService#importBundle}), so a rejected bundle changes nothing; the response
-     * shape matches the single-JSONC import exactly ({@code status/imported/skipped/warnings}).
-     */
     @PreAuthorize("@requesterAuthority.holdsActionAtom('WRITE_INSTANCE_CONTENT')")
     @PostMapping(path = "/api/v1/config/bundle/import", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<Map<String, Object>> importConfigBundle(
@@ -860,11 +698,6 @@ public class ConfigController {
             return ProblemDetailsHandler.problemResponse(e.getStatus(), e.getCode(), e.getMessage());
         }
     }
-
-    // ------------------------------------------------------------------
-    // Effective endpoint: what the execution modules read
-    // ------------------------------------------------------------------
-
     @GetMapping("/internal/v1/config/effective/{domain}")
     public ResponseEntity<Map<String, Object>> getEffectiveConfig(
             @PathVariable String domain,
@@ -874,27 +707,14 @@ public class ConfigController {
             return ProblemDetailsHandler.problemResponse(
                     HttpStatus.BAD_REQUEST, "INVALID_DOMAIN", "Unknown config domain");
         }
-        // Before merging the user layer, the pair (userId, workspaceId) must actually be a
-        // membership. The endpoint is internal-service authenticated, but that only proves "some
-        // service is calling" — without this check an internal caller could read another user's
-        // layer by pairing its id with any workspace.
-        // The check sits after the domain validation on purpose: an invalid domain stays a 400
-        // without paying for a membership query, and it only applies when BOTH parameters are
-        // present (instance-layer reads have no notion of membership; a missing workspaceId must
-        // not 403).
         if (queryUserId != null && !queryUserId.isBlank()
                 && queryWorkspaceId != null && !queryWorkspaceId.isBlank()) {
             try {
                 if (!workspaceService.isWorkspaceMember(queryWorkspaceId.trim(), queryUserId.trim())) {
-                    // Same code as the tenant interceptor's cross-workspace denial: no
-                    // new code, and it does not disclose whether the workspace or the
-                    // user exists.
                     return ProblemDetailsHandler.problemResponse(HttpStatus.FORBIDDEN,
                             "WORKSPACE_FORBIDDEN", "User is not a member of this workspace");
                 }
             } catch (IllegalArgumentException e) {
-                // Malformed UUID: defer to the existing config-context validation so
-                // the response stays 400 INVALID_REQUEST instead of a 500.
                 log.debug("Skipping D9 membership check on malformed id: {}", e.getMessage());
             }
         }
@@ -913,11 +733,6 @@ public class ConfigController {
         response.put("entries", effective.entries());
         return ResponseEntity.ok(response);
     }
-
-    // ------------------------------------------------------------------
-    // Runtime MCP execution carriers
-    // ------------------------------------------------------------------
-
     @GetMapping("/internal/v1/workspaces/{workspaceId}/stdio-servers")
     public ResponseEntity<Map<String, Object>> getInternalStdioServers(
             @PathVariable("workspaceId") String wsId) {
@@ -942,9 +757,7 @@ public class ConfigController {
                     HttpStatus.INTERNAL_SERVER_ERROR, "INVALID_MCP_CONFIG", "Persisted MCP configuration is invalid");
         }
     }
-
     private record StdioSnapshot(long generation, String hash, Map<String, JsonNode> servers) {}
-
     private StdioSnapshot stdioSnapshot(String wsId) throws Exception {
         Map<String, JsonNode> servers = new LinkedHashMap<>();
         long generation = 0L;
@@ -958,14 +771,9 @@ public class ConfigController {
         String hash = "sha256:" + sha256(objectMapper.writeValueAsString(servers));
         return new StdioSnapshot(generation, hash, servers);
     }
-
     private static String sha256(String value) throws NoSuchAlgorithmException {
         byte[] digest = MessageDigest.getInstance("SHA-256")
                 .digest(value.getBytes(StandardCharsets.UTF_8));
         return HexFormat.of().formatHex(digest);
     }
-
 }
-
-
-

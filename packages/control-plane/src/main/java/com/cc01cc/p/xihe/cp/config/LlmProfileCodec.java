@@ -5,64 +5,33 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
-
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
-
 import com.cc01cc.p.xihe.cp.config.entity.ConfigEntity;
 import com.cc01cc.p.xihe.cp.provider.entity.ProviderConnection;
 import com.cc01cc.p.xihe.cp.provider.ProviderConnectionService;
 import com.cc01cc.p.xihe.cp.config.repository.ConfigJpaRepository;
 
-/**
- * LLM profile parsing and whole-unit shape validation.
- *
- * <p>The codec owns the {@code providerId/connectionKey/model} wire unit; resolution against
- * provider connections and profile impact scans stay in this class as they are added.</p>
- */
 @Component
 public class LlmProfileCodec {
-
     @Autowired
     private ObjectMapper objectMapper;
-
     @Autowired
     private ProviderConnectionService providerConnectionService;
-
     @Autowired
     private ConfigJpaRepository repo;
-
-    /** One complete model-config default profile unit. */
     public record LlmProfile(String providerId, String connectionKey, String model) {}
-
-    /** Effective profile with the config layer it resolved from. */
     public record EffectiveLlmProfile(LlmProfile profile, String profileScope) {}
-
-    /** Effective profile resolved to a concrete ready connection. */
     public record ResolvedLlmProfile(String providerId, String connectionKey, String model,
                                      String providerConnectionId, String connectionOwnerType,
                                      String connectionOwnerId, long connectionRevision,
                                      String profileScope) {}
-
-    /** A profile row that points at the deleted connection, with its scope. */
     public record ProfileHit(String layer, UUID userId, UUID workspaceId) {}
-
-    /**
-     * Parse and validate one layer's `profile` value. Empty/absent means the
-     * layer inherits; anything present must be the complete three-field unit
-     * (no partial writes, no field merging).
-     */
     public LlmProfile parse(String raw) {
         return parseUnit(raw, "LLM profile");
     }
-
-    /**
-     * Shared whole-unit parser for the identical
-     * providerId/connectionKey/model shape used by `profile` and
-     * `imageProfile`.
-     */
     public LlmProfile parseUnit(String raw, String fieldName) {
         if (raw == null || raw.isBlank()) {
             return null;
@@ -88,21 +57,14 @@ public class LlmProfileCodec {
         }
         return new LlmProfile(providerId, connectionKey, model);
     }
-
     private CpApiException invalidProfileUnit(String fieldName) {
         return new CpApiException(org.springframework.http.HttpStatus.BAD_REQUEST,
                 "INVALID_REQUEST",
                 fieldName + " must be a complete providerId/connectionKey/model unit");
     }
-
     private CpApiException invalidLlmProfile() {
         return invalidProfileUnit("LLM profile");
     }
-
-    /**
-     * Effective whole-layer profile: workspace wins whole, else user, else
-     * instance; layers never merge fields and a blank row counts as absent.
-     */
     public EffectiveLlmProfile effective(UUID userId, UUID workspaceId) {
         ConfigLayerResolver.LayerHit<LlmProfile> hit = ConfigLayerResolver.firstConfigured(layer -> {
             if (ConfigLayerResolver.LAYER_WORKSPACE.equals(layer) && workspaceId == null) {
@@ -120,14 +82,6 @@ public class LlmProfileCodec {
         });
         return new EffectiveLlmProfile(hit.value(), hit.layer());
     }
-
-    /**
-     * Resolve the effective profile to a concrete usable connection in the
-     * profile's own layer: workspace -> workspace,
-     * user -> user, instance -> the consuming user's USER connection. A profile
-     * that cannot be resolved fails with LLM_PROFILE_CONFLICT instead of
-     * silently falling back to another owner.
-     */
     public ResolvedLlmProfile resolve(UUID userId, UUID workspaceId) {
         EffectiveLlmProfile effective = effective(userId, workspaceId);
         if (effective.profile() == null) {
@@ -146,12 +100,8 @@ public class LlmProfileCodec {
                 connection.getId().toString(), connection.getOwnerType(), connection.getOwnerId(),
                 connection.getRevision(), effective.profileScope());
     }
-
     private ProviderConnection strictResolveConnection(LlmProfile profile, String profileScope,
                                                        UUID userId, UUID workspaceId) {
-        // The connection belongs to the profile's layer (workspace profile -> WORKSPACE, user or
-        // instance profile -> consuming USER); INSTANCE is the last fallback. There is no
-        // cross-layer workspace<->user search.
         if (!"workspace".equals(profileScope) && !"workspace-default".equals(profileScope)
                 && !"user".equals(profileScope) && !"instance".equals(profileScope)) {
             return null;
@@ -161,14 +111,6 @@ public class LlmProfileCodec {
                 workspaceId == null ? null : workspaceId.toString(),
                 profile.providerId(), profile.connectionKey()).orElse(null);
     }
-
-    /**
-     * Delete-impact profile scan: rows in the instance, user
-     * and workspace layers whose {@code profile} unit points at this
-     * connection (providerId + connectionKey match, owner-correlated for the
-     * user/workspace layers — see {@link #profileOwnedByDeletedConnection}).
-     * Malformed rows are skipped. Read-only.
-     */
     public List<ProfileHit> profileImpact(String providerId, String connectionKey,
             String ownerType, UUID ownerId) {
         List<ProfileHit> hits = new ArrayList<>();
@@ -196,7 +138,6 @@ public class LlmProfileCodec {
                 }
             }
         }
-        // The shared default layer is global (same shape as the instance layer).
         for (ConfigEntity row : repo.findByLayerAndDomain("workspace-default", "model-config")) {
             if ("profile".equals(row.getConfigKey())
                     && targetsConnection(row.getConfigValue(), providerId, connectionKey)) {
@@ -205,7 +146,6 @@ public class LlmProfileCodec {
         }
         return hits;
     }
-
     boolean targetsConnection(String raw, String providerId, String connectionKey) {
         if (raw == null || raw.isBlank()) {
             return false;
@@ -214,25 +154,11 @@ public class LlmProfileCodec {
             LlmProfile profile = parse(raw);
             return profile.providerId().equals(providerId) && profile.connectionKey().equals(connectionKey);
         } catch (CpApiException malformed) {
-            // A malformed profile row is skipped: it neither counts as a
-            // hit nor blocks the delete; the row stays for its owner to fix.
             return false;
         }
     }
-
-    /**
-     * {@code connectionKey} is
-     * only unique per {@code (owner_type, owner_id, provider_id)} and a
-     * user/workspace profile resolves against its OWNER's own connection
-     * ({@code findReadyByKey} in the row owner's scope), so a same-key row of
-     * another user points at a different, surviving connection. Only the
-     * instance layer is global; user/workspace rows count as hits only when
-     * their owner scope matches the deleted connection's owner.
-     */
     private boolean profileOwnedByDeletedConnection(ProfileHit hit, String ownerType, UUID ownerId) {
         if ("instance".equals(hit.layer()) || "workspace-default".equals(hit.layer())) {
-            // The workspace-default layer is one deployment-wide row set, global
-            // in exactly the same sense as the instance layer.
             return true;
         }
         if ("user".equals(hit.layer())) {
@@ -240,7 +166,6 @@ public class LlmProfileCodec {
         }
         return "WORKSPACE".equalsIgnoreCase(ownerType) && ownerId != null && ownerId.equals(hit.workspaceId());
     }
-
     private Optional<ConfigEntity> findExisting(String layer, String domain, String key,
                                                 UUID userId, UUID workspaceId) {
         return switch (layer) {

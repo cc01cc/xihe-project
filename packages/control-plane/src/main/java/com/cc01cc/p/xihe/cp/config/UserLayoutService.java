@@ -8,23 +8,13 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.node.JsonNodeFactory;
-
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
-/**
- * Durable user layout preferences.
- *
- * <p>The row is a single source of truth for a user's widths, standalone session ordering,
- * pinned panel views and the one-time main-floor hint. It deliberately carries no open/active
- * tab state: that is per browser tab.</p>
- */
 @Service
 public class UserLayoutService {
-
-    /** One user preference row; {@code revision=0} means "the default layout, no row yet". */
     public record LayoutView(
             String scope,
             String workspaceId,
@@ -37,8 +27,6 @@ public class UserLayoutService {
             boolean mainFloorHintShown,
             int schemaVersion,
             long revision) {}
-
-    /** Only changed fields are non-null. {@code expectedRevision} is mandatory for a write. */
     public record LayoutPatch(
             Long expectedRevision,
             Integer navWidth,
@@ -48,22 +36,18 @@ public class UserLayoutService {
             List<String> sessionOrder,
             List<String> pinnedPanelViews,
             Boolean mainFloorHintShown) {}
-
     private final UserLayoutPreferenceRepository repository;
     private final WorkspaceService workspaces;
-
     public UserLayoutService(UserLayoutPreferenceRepository repository, WorkspaceService workspaces) {
         this.repository = repository;
         this.workspaces = workspaces;
     }
-
     @Transactional(readOnly = true)
     public LayoutView getGlobal(UUID userId) {
         return repository.findGlobal(userId)
                 .map(this::toView)
                 .orElseGet(() -> defaultView(UserLayoutPreference.SCOPE_GLOBAL, null));
     }
-
     @Transactional(readOnly = true)
     public LayoutView getWorkspace(UUID userId, UUID workspaceId) {
         requireAccessibleWorkspace(workspaceId, userId);
@@ -71,20 +55,17 @@ public class UserLayoutService {
                 .map(this::toView)
                 .orElseGet(() -> defaultView(UserLayoutPreference.SCOPE_WORKSPACE, workspaceId));
     }
-
     @Transactional
     public LayoutView patchGlobal(UUID userId, LayoutPatch patch) {
         UserLayoutPreference existing = repository.findGlobal(userId).orElse(null);
         return apply(existing, userId, UserLayoutPreference.SCOPE_GLOBAL, null, patch);
     }
-
     @Transactional
     public LayoutView patchWorkspace(UUID userId, UUID workspaceId, LayoutPatch patch) {
         requireAccessibleWorkspace(workspaceId, userId);
         UserLayoutPreference existing = repository.findWorkspace(userId, workspaceId).orElse(null);
         return apply(existing, userId, UserLayoutPreference.SCOPE_WORKSPACE, workspaceId, patch);
     }
-
     private LayoutView apply(UserLayoutPreference existing, UUID userId,
                              String scope, UUID workspaceId, LayoutPatch patch) {
         if (patch == null) {
@@ -100,7 +81,6 @@ public class UserLayoutService {
         if (patch.expectedRevision() != storedRevision) {
             throw conflict(storedRevision);
         }
-
         Integer navWidth = patch.navWidth() != null ? nonNegative(patch.navWidth(), "navWidth")
                 : exists ? existing.getNavWidth() : null;
         Integer treeWidth = patch.treeWidth() != null ? nonNegative(patch.treeWidth(), "treeWidth")
@@ -118,7 +98,6 @@ public class UserLayoutService {
                 : exists ? existing.getPinnedPanelViews() : JsonNodeFactory.instance.arrayNode();
         boolean hint = patch.mainFloorHintShown() != null
                 ? patch.mainFloorHintShown() : exists && existing.isMainFloorHintShown();
-
         if (!exists) {
             UserLayoutPreference row = UserLayoutPreference.create(userId, scope, workspaceId);
             row.setNavWidth(navWidth);
@@ -140,11 +119,9 @@ public class UserLayoutService {
         }
         return repository.findById(existing.getId()).map(this::toView).orElseThrow();
     }
-
     private void requireAccessibleWorkspace(UUID workspaceId, UUID userId) {
         workspaces.requireAccessibleWorkspace(workspaceId.toString(), userId.toString());
     }
-
     private static Integer nonNegative(Integer value, String field) {
         if (value < 0) {
             throw new CpApiException(HttpStatus.BAD_REQUEST, "INVALID_REQUEST",
@@ -152,7 +129,6 @@ public class UserLayoutService {
         }
         return value;
     }
-
     private static JsonNode toJsonArray(List<String> values, String field) {
         List<String> sanitized = new ArrayList<>();
         for (String value : values == null ? List.<String>of() : values) {
@@ -167,13 +143,11 @@ public class UserLayoutService {
         return JsonNodeFactory.instance.arrayNode().addAll(
                 sanitized.stream().map(JsonNodeFactory.instance::textNode).toList());
     }
-
     private static CpApiException conflict(long currentRevision) {
         return new CpApiException(HttpStatus.CONFLICT, "LAYOUT_REVISION_CONFLICT",
                 "Layout revision is stale; current revision is " + currentRevision)
                 .withExtra(java.util.Map.of("currentRevision", currentRevision));
     }
-
     private LayoutView toView(UserLayoutPreference row) {
         return new LayoutView(
                 row.getScopeKind(),
@@ -188,7 +162,6 @@ public class UserLayoutService {
                 row.getSchemaVersion(),
                 row.getRevision());
     }
-
     private static List<String> strings(JsonNode node) {
         if (node == null || !node.isArray()) {
             return List.of();
@@ -201,7 +174,6 @@ public class UserLayoutService {
         });
         return out;
     }
-
     private static LayoutView defaultView(String scope, UUID workspaceId) {
         return new LayoutView(scope, workspaceId == null ? null : workspaceId.toString(),
                 null, null, null, null, List.of(), List.of(), false,

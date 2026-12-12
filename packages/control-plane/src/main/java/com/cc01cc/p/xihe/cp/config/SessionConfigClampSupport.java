@@ -4,24 +4,13 @@ import com.cc01cc.p.xihe.cp.config.ConfigKeyRegistry.KeyDecl;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.node.ObjectNode;
-
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * Effective-bound clamping for one Session value.
- *
- * <p>Creation may keep the desired value and report {@code clamped=true}; edits answer a readable
- * rejection. This is the one place that knows how a min/max/enum/array bound becomes an effective
- * value, so the snapshot service never grows a second clamp implementation.</p>
- */
 final class SessionConfigClampSupport {
-
     private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
-
     private SessionConfigClampSupport() {}
-
     static Clamped clampTopLevel(KeyDecl declaration, ConfigEffectiveBounds bounds, String raw,
                                  String desired, String source, boolean creating,
                                  java.util.Map<String, ConfigEffectiveBounds> boundsByKey,
@@ -67,7 +56,6 @@ final class SessionConfigClampSupport {
             return clamped;
         }
     }
-
     static Clamped clamp(KeyDecl declaration, ConfigEffectiveBounds bounds, String raw,
                          String desired, String source, boolean creating) {
         if (raw == null || raw.isBlank()) {
@@ -120,7 +108,6 @@ final class SessionConfigClampSupport {
         }
         return new Clamped(raw, desired, source, false, null, null, bounds.revision());
     }
-
     private static Clamped outOfRange(KeyDecl declaration, String raw, String desired, String source,
                                       boolean creating, BigDecimal limit, String bound,
                                       ConfigEffectiveBounds bounds) {
@@ -130,7 +117,6 @@ final class SessionConfigClampSupport {
         }
         throw outOfRangeError(declaration, raw, source, limit, bound, bounds);
     }
-
     private static Clamped creationOrReject(KeyDecl declaration, String raw, String desired,
                                             String source, boolean creating, String reason,
                                             String revision) {
@@ -148,7 +134,6 @@ final class SessionConfigClampSupport {
         }
         return new Clamped(raw, desired, source, false, null, null, revision);
     }
-
     static CpApiException outOfRangeError(KeyDecl declaration, String raw, String source,
                                           BigDecimal limit, String bound,
                                           ConfigEffectiveBounds bounds) {
@@ -159,7 +144,6 @@ final class SessionConfigClampSupport {
                         + "; source layer=" + source + ", allowed range=" + range(bounds)
                         + ", boundsRevision=" + bounds.revision());
     }
-
     static String range(ConfigEffectiveBounds bounds) {
         List<String> parts = new ArrayList<>();
         if (bounds.min() != null) {
@@ -173,7 +157,6 @@ final class SessionConfigClampSupport {
         }
         return parts.isEmpty() ? "declared constraint" : String.join(", ", parts);
     }
-
     static void setPath(ObjectNode root, String path, String value) {
         int dot = path.indexOf('.');
         if (dot < 0) {
@@ -186,7 +169,6 @@ final class SessionConfigClampSupport {
         root.set(head, child);
         setPath(child, path.substring(dot + 1), value);
     }
-
     static JsonNode path(ObjectNode root, String path) {
         JsonNode node = root;
         for (String part : path.split("\\.")) {
@@ -197,7 +179,6 @@ final class SessionConfigClampSupport {
         }
         return node;
     }
-
     record Clamped(String value, String desired, String source, boolean clamped,
                    String clampedBy, String clampedFrom, String boundsRevision) {}
 }

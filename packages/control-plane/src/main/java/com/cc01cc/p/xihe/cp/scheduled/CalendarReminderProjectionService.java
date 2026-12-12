@@ -12,27 +12,17 @@ import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.UUID;
 
-/**
- * Calendar reminder configuration: one reminder offset points at one scheduled_tasks time source.
- *
- * <p>The calendar row stays the business authority. This service never copies it into a second
- * occurrence table: the due scanner writes the shared {@code trigger_schedule_occurrences} row and
- * the {@code calendar.event.starting_soon} fact.</p>
- */
 @Service
 public class CalendarReminderProjectionService implements CalendarReminderCommands {
-
     private static final Logger logger =
             LoggerFactory.getLogger(CalendarReminderProjectionService.class);
     private static final List<String> ACTIVE_SCHEDULE_STATUSES = List.of(
             ScheduledTask.STATUS_SCHEDULED, ScheduledTask.STATUS_FIRING);
-
     private final ScheduledTaskRepository scheduledTasks;
     private final TriggerAutomationPort automations;
     private final CalendarReminderRepository reminders;
@@ -40,7 +30,6 @@ public class CalendarReminderProjectionService implements CalendarReminderComman
     private final CalendarReminderOccurrenceLookup.AgentCreatedEvents agentCreatedEvents;
     private final AgentAvailabilityGuard agentAvailability;
     private final ObjectMapper objectMapper;
-
     public CalendarReminderProjectionService(
             ScheduledTaskRepository scheduledTasks,
             TriggerAutomationPort automations,
@@ -57,13 +46,10 @@ public class CalendarReminderProjectionService implements CalendarReminderComman
         this.agentAvailability = agentAvailability;
         this.objectMapper = objectMapper;
     }
-
-    /** Arms the product default. Additional offsets use the same projection, never a new table. */
     @Transactional
     public void arm(CalendarReminderOccurrence occurrence) {
         arm(occurrence, CalendarReminderKeys.DEFAULT_OFFSET_SEC);
     }
-
     @Transactional
     public void arm(UUID calendarEventId, int offsetSec) {
         CalendarReminderOccurrence occurrence = calendarOccurrences.find(calendarEventId)
@@ -71,7 +57,6 @@ public class CalendarReminderProjectionService implements CalendarReminderComman
                         "calendar event not found: " + calendarEventId));
         arm(occurrence, offsetSec);
     }
-
     @Transactional
     public void arm(CalendarReminderOccurrence occurrence, int offsetSec) {
         validateOffset(offsetSec);
@@ -79,9 +64,6 @@ public class CalendarReminderProjectionService implements CalendarReminderComman
             cancel(occurrence.id(), "calendar_not_active");
             return;
         }
-        // The creator Agent is disabled. A calendar event written before the disable can
-        // still be re-armed by a reschedule/accept path, so admission is enforced at the projection
-        // entry, not only in the lifecycle cleanup loop. Human events carry no creator and skip it.
         UUID creatorAgent = occurrence.createdByAgentPrincipalId();
         if (creatorAgent != null && !agentActive(creatorAgent)) {
             cancelUnpublished(occurrence.id(), "calendar_agent_disabled");
@@ -111,8 +93,6 @@ public class CalendarReminderProjectionService implements CalendarReminderComman
             syncExisting(occurrence, config, fireAt);
         }
     }
-
-    /** Cancels every reminder for the event; repeated calls are no-ops. */
     @Transactional
     public void cancel(UUID calendarEventId, String reason) {
         for (CalendarReminderRepository.ReminderConfig config :
@@ -120,18 +100,6 @@ public class CalendarReminderProjectionService implements CalendarReminderComman
             cancelOne(config, reason);
         }
     }
-
-    /**
-     * Disable-time cleanup stops future reminder delivery
-     * but must not rewrite an occurrence that already fired.
-     *
-     * <p>The existing {@link #cancel} is the <b>user event cancellation</b> path: it cancels every
-     * open occurrence, published included, because the business event itself no longer exists.
-     * Disable is an independent subject-lifecycle action with different visibility semantics — the
-     * Agent stops speaking, the event row stays. Reusing {@code cancel} would conflate these two and
-     * silently cancel an occurrence that already notified a human, so this method is deliberately
-     * separate and skips any reminder whose occurrence was published.</p>
-     */
     @Transactional
     public void cancelUnpublished(UUID calendarEventId, String reason) {
         for (CalendarReminderRepository.ReminderConfig config :
@@ -142,14 +110,6 @@ public class CalendarReminderProjectionService implements CalendarReminderComman
             cancelOne(config, reason);
         }
     }
-
-    /**
-     * Re-arms future reminders after a reschedule and cancels the old delivery/occurrence.
-     *
-     * <p>An already published reminder uses the exact frozen event key. Because event
-     * facts are immutable, that old occurrence cannot be mutated into a new fact; it is cancelled
-     * and the projection is stopped rather than reporting a false re-arm.</p>
-     */
     @Transactional
     public void reschedule(CalendarReminderOccurrence occurrence) {
         List<CalendarReminderRepository.ReminderConfig> configs =
@@ -188,7 +148,6 @@ public class CalendarReminderProjectionService implements CalendarReminderComman
             updateSubscriptionAction(occurrence, config);
         }
     }
-
     private void create(CalendarReminderOccurrence occurrence, int offsetSec, Instant fireAt) {
         UUID reminderId = UUID.randomUUID();
         ScheduledTask task = ScheduledTask.create();
@@ -202,7 +161,6 @@ public class CalendarReminderProjectionService implements CalendarReminderComman
         task.setEnabled(true);
         applySchedule(task, occurrence, reminderId, offsetSec, fireAt);
         ScheduledTask saved = scheduledTasks.saveAndFlush(task);
-
         UUID subscriptionId = createNotificationSubscription(occurrence, reminderId);
         reminders.insert(reminderId, occurrence.workspaceId(), occurrence.id(),
                 occurrence.occurrenceKey(), offsetSec, saved.getId(), subscriptionId,
@@ -211,7 +169,6 @@ public class CalendarReminderProjectionService implements CalendarReminderComman
                         + "scheduleId={}", occurrence.id(), occurrence.occurrenceKey(), offsetSec,
                 saved.getId());
     }
-
     private void syncExisting(CalendarReminderOccurrence occurrence,
                               CalendarReminderRepository.ReminderConfig config,
                               Instant fireAt) {
@@ -228,7 +185,6 @@ public class CalendarReminderProjectionService implements CalendarReminderComman
             updateSubscriptionAction(occurrence, config);
         });
     }
-
     private void cancelOne(CalendarReminderRepository.ReminderConfig config, String reason) {
         reminders.cancelOpenOccurrences(config.scheduledTaskId());
         automations.cancelPending(config.subscriptionId(), reason);
@@ -241,7 +197,6 @@ public class CalendarReminderProjectionService implements CalendarReminderComman
             }
         });
     }
-
     private void applySchedule(ScheduledTask task, CalendarReminderOccurrence occurrence,
                                UUID reminderId,
                                int offsetSec, Instant fireAt) {
@@ -249,7 +204,6 @@ public class CalendarReminderProjectionService implements CalendarReminderComman
         task.setNextFireAt(fireAt);
         task.setPayload(projectionPayload(occurrence, reminderId, offsetSec));
     }
-
     private UUID createNotificationSubscription(CalendarReminderOccurrence occurrence,
                                                 UUID reminderId) {
         ObjectNode filter = objectMapper.createObjectNode();
@@ -261,13 +215,11 @@ public class CalendarReminderProjectionService implements CalendarReminderComman
                 TriggerTypes.ActionKind.NOTIFY_HUMAN, action, "system",
                 occurrence.ownerUserId()));
     }
-
     private void updateSubscriptionAction(CalendarReminderOccurrence occurrence,
                                           CalendarReminderRepository.ReminderConfig config) {
         automations.replaceActionSpec(new TriggerAutomationPort.ActionSpecReplacement(
                 config.subscriptionId(), notificationAction(occurrence)));
     }
-
     private ObjectNode notificationAction(CalendarReminderOccurrence occurrence) {
         ObjectNode action = objectMapper.createObjectNode();
         action.put("selector", TriggerTypes.RecipientSelector.PARTICIPANTS.wireName());
@@ -275,7 +227,6 @@ public class CalendarReminderProjectionService implements CalendarReminderComman
         action.put("body", "Calendar event starts at " + normalizedStart(occurrence));
         return action;
     }
-
     private ObjectNode projectionPayload(CalendarReminderOccurrence occurrence, UUID reminderId,
                                          int offsetSec) {
         ObjectNode payload = objectMapper.createObjectNode();
@@ -289,19 +240,12 @@ public class CalendarReminderProjectionService implements CalendarReminderComman
         occurrence.humanParticipantIds().forEach(participantIds::add);
         return payload;
     }
-
     private static boolean reminderEligible(CalendarReminderOccurrence occurrence) {
         return occurrence.workspaceId() != null
                 && CalendarReminderOccurrence.VIEW_SCHEDULE.equals(occurrence.viewKind())
                 && CalendarReminderOccurrence.STATUS_ACCEPTED.equals(occurrence.status())
                 && occurrence.startsAt().isAfter(Instant.now());
     }
-
-    /**
-     * The single Agent admission predicate ({@code AgentAvailabilityGuard}) decides
-     * whether an Agent-created event may still be armed. The guard throws when the principal is
-     * disabled, which is exactly the reject path here; a missing principal is fail-closed too.
-     */
     private boolean agentActive(UUID agentPrincipalId) {
         try {
             agentAvailability.requireActive(agentPrincipalId);
@@ -310,22 +254,18 @@ public class CalendarReminderProjectionService implements CalendarReminderComman
             return false;
         }
     }
-
     private static Instant reminderAt(CalendarReminderOccurrence occurrence, int offsetSec) {
         return occurrence.startsAt().minusSeconds(offsetSec).truncatedTo(ChronoUnit.MICROS);
     }
-
     private static Instant normalizedStart(CalendarReminderOccurrence occurrence) {
         return occurrence.startsAt().truncatedTo(ChronoUnit.MICROS);
     }
-
     private static void validateOffset(int offsetSec) {
         if (offsetSec < 0 || offsetSec > CalendarReminderKeys.MAX_OFFSET_SEC) {
             throw new CpApiException(HttpStatus.BAD_REQUEST, "CALENDAR_INVALID_REMINDER_OFFSET",
                     "reminder offset is outside the supported range");
         }
     }
-
     private static String truncate(String value, int max) {
         return value.length() <= max ? value : value.substring(0, max);
     }

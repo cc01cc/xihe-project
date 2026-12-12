@@ -21,23 +21,13 @@ import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-
 import java.util.Map;
 import java.util.UUID;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * The Agent-template document keys are not accepted by the write face.
- *
- * <p>A caller that still sends {@code presets} or {@code templates} gets an explicit 410, and no
- * other key in the same body is written. Import drops those keys with a warning, and export
- * never re-emits them.</p>
- */
 class AgentTemplatesRemovalReportTest extends AbstractReusableIntegrationTest {
-
     @Autowired
     private UserRepository userRepository;
     @Autowired
@@ -46,9 +36,7 @@ class AgentTemplatesRemovalReportTest extends AbstractReusableIntegrationTest {
     private GrantDefaultService grantDefaultService;
     @Autowired
     private ObjectMapper objectMapper;
-
     private UUID userId;
-
     @AfterEach
     void cleanFixtures() {
         if (userId == null) {
@@ -58,26 +46,22 @@ class AgentTemplatesRemovalReportTest extends AbstractReusableIntegrationTest {
         userRepository.deleteById(userId);
         userId = null;
     }
-
     @Test
     void templateKeysOnTheGenericWriteFaceAreRetiredWith410() {
         String token = writerToken();
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(token);
-
         ResponseEntity<Map> templatesOnly = restClient.exchange(
                 url("/api/v1/config/user/agent-config"), HttpMethod.PUT,
                 new HttpEntity<>(Map.of("templates", "[]"), headers), Map.class);
         assertEquals(HttpStatus.GONE, templatesOnly.getStatusCode(), String.valueOf(templatesOnly.getBody()));
         assertEquals("AGENT_TEMPLATE_CONFIG_RETIRED", templatesOnly.getBody().get("code"));
         assertTrue(String.valueOf(templatesOnly.getBody()).contains("/api/v1/agent-templates"));
-
         ResponseEntity<Map> presetsOnly = restClient.exchange(
                 url("/api/v1/config/user/agent-config"), HttpMethod.PUT,
                 new HttpEntity<>(Map.of("presets", "[]"), headers), Map.class);
         assertEquals(HttpStatus.GONE, presetsOnly.getStatusCode(), String.valueOf(presetsOnly.getBody()));
         assertEquals("AGENT_TEMPLATE_CONFIG_RETIRED", presetsOnly.getBody().get("code"));
-
         ResponseEntity<Map> mixed = restClient.exchange(
                 url("/api/v1/config/user/agent-config"), HttpMethod.PUT,
                 new HttpEntity<>(Map.of("runMaxTurns", "25", "presets", "[]"), headers), Map.class);
@@ -85,13 +69,11 @@ class AgentTemplatesRemovalReportTest extends AbstractReusableIntegrationTest {
         assertEquals("UNKNOWN_CONFIG_KEY", mixed.getBody().get("code"),
                 "a mixed body must fail before any key is stored: " + mixed.getBody());
     }
-
     @Test
     void nonTemplateAgentConfigKeysStillWriteAndReadBack() {
         String token = writerToken();
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(token);
-
         ResponseEntity<Map> put = restClient.exchange(
                 url("/api/v1/config/user/agent-config"), HttpMethod.PUT,
                 new HttpEntity<>(Map.of("runMaxTurns", "25"), headers), Map.class);
@@ -100,7 +82,6 @@ class AgentTemplatesRemovalReportTest extends AbstractReusableIntegrationTest {
         assertEquals(1, put.getBody().get("keys"));
         assertFalse(put.getBody().containsKey("removedCount"));
         assertFalse(put.getBody().containsKey("removedIds"));
-
         ResponseEntity<Map> read = restClient.exchange(
                 url("/api/v1/config/agent-config?layer=user"), HttpMethod.GET,
                 new HttpEntity<>(headers), Map.class);
@@ -109,14 +90,12 @@ class AgentTemplatesRemovalReportTest extends AbstractReusableIntegrationTest {
         assertFalse(read.getBody().containsKey("presets"));
         assertFalse(read.getBody().containsKey("templates"));
     }
-
     @Test
     void importDropsRetiredTemplateKeysAndKeepsNonTemplateKeys() {
         String token = writerToken();
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(token);
         headers.setContentType(MediaType.APPLICATION_JSON);
-
         String jsonc = "{\"agent-config\":{\"runMaxTurns\":\"30\",\"presets\":\"[]\",\"templates\":\"[]\"}}";
         ResponseEntity<Map> imported = restClient.exchange(
                 url("/api/v1/config/import"), HttpMethod.POST,
@@ -126,7 +105,6 @@ class AgentTemplatesRemovalReportTest extends AbstractReusableIntegrationTest {
         assertEquals(2, imported.getBody().get("skipped"));
         assertTrue(String.valueOf(imported.getBody().get("warnings"))
                 .contains("retired Agent-template key"));
-
         ResponseEntity<Map> read = restClient.exchange(
                 url("/api/v1/config/agent-config?layer=instance"), HttpMethod.GET,
                 new HttpEntity<>(headers), Map.class);
@@ -135,7 +113,6 @@ class AgentTemplatesRemovalReportTest extends AbstractReusableIntegrationTest {
         assertFalse(read.getBody().containsKey("presets"));
         assertFalse(read.getBody().containsKey("templates"));
     }
-
     private String writerToken() {
         User user = userRepository.saveAndFlush(new User(
                 "task207-" + UUID.randomUUID() + "@test.com", "hash", "Template removal writer"));
@@ -147,7 +124,6 @@ class AgentTemplatesRemovalReportTest extends AbstractReusableIntegrationTest {
         return TestDataFactory.createGlobalToken(userId.toString(),
                 "task207-" + userId + "@test.com", "USER", 0);
     }
-
     private void addGrant(String actionClass) {
         AuthorizationGrant grant = new AuthorizationGrant();
         grant.setId(UUID.randomUUID());
@@ -165,5 +141,4 @@ class AgentTemplatesRemovalReportTest extends AbstractReusableIntegrationTest {
         grant.setPermissions(permissions);
         grantRepository.saveAndFlush(grant);
     }
-
 }

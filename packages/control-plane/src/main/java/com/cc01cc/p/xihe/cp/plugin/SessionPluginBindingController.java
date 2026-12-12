@@ -14,32 +14,17 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
-
 import java.util.List;
 import java.util.Map;
 
-/**
- * Session attach/detach routes.
- *
- * <p>Separate controller instead of hanging these off the session controller: the plugin feature is
- * conditional ({@code cp.plugin.enabled}), and a conditional bean that owns only its own sub-paths
- * keeps the session surface unaffected when the flag is off (routes answer 404).</p>
- *
- * <p>The workspace scope is the session's own workspace ({@code X-Workspace-Id} must match), and a
- * session or binding from another workspace answers 404/403 respectively — see
- * {@link PluginBindingService#attach}.</p>
- */
 @RestController
 @RequestMapping("/api/v1/sessions/{sessionId}/plugins")
 @ConditionalOnProperty(name = "cp.plugin.enabled", havingValue = "true")
 public class SessionPluginBindingController {
-
     private final PluginBindingService service;
-
     public SessionPluginBindingController(PluginBindingService service) {
         this.service = service;
     }
-
     @GetMapping
     @PreAuthorize("isAuthenticated()")
     public ResponseEntity<?> list(@PathVariable String sessionId) {
@@ -51,7 +36,6 @@ public class SessionPluginBindingController {
             return problem(e);
         }
     }
-
     @PostMapping
     @PreAuthorize("isAuthenticated()")
     public ResponseEntity<?> attach(@PathVariable String sessionId,
@@ -64,7 +48,6 @@ public class SessionPluginBindingController {
             return problem(e);
         }
     }
-
     @DeleteMapping("/{bindingId}")
     @PreAuthorize("isAuthenticated()")
     public ResponseEntity<?> detach(@PathVariable String sessionId,
@@ -76,7 +59,6 @@ public class SessionPluginBindingController {
             return problem(e);
         }
     }
-
     private static String requireActor() {
         String actor = TenantContext.getUserId();
         if (actor == null || actor.isBlank()) {
@@ -85,11 +67,8 @@ public class SessionPluginBindingController {
         }
         return actor;
     }
-
     private static ResponseEntity<?> problem(CpApiException e) {
         return ProblemDetailsHandler.problemResponse(e.getStatus(), e.getCode(), e.getMessage());
     }
-
-    /** Attach body: the binding to mount onto the session (snapshot is taken server-side). */
     public record AttachRequest(String bindingId) {}
 }

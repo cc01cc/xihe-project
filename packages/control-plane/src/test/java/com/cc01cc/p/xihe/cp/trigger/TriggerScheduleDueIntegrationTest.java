@@ -20,7 +20,6 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
-
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
@@ -30,7 +29,6 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.stream.StreamSupport;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
@@ -41,49 +39,32 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
 
-/**
- * * PostgreSQL lane for the schedule occurrence projection.
- *
- * <p>The H2 lane cannot prove the unique occurrence identity, JSONB filter matching or Flyway
- * backfill. This class keeps the scanner out of the way with a one-hour initial delay and exercises
- * the occurrence service directly.</p>
- */
 @TestPropertySource(properties = {
         "cp.scheduled.scan-initial-delay-ms=3600000",
         "cp.scheduled.scan-interval-ms=3600000"
 })
 class TriggerScheduleDueIntegrationTest extends AbstractIntegrationTest {
-
     private static final ObjectMapper JSON = new ObjectMapper();
-
     @Autowired
     private ScheduledTaskRepository scheduledTasks;
-
     @Autowired
     private TriggerScheduleOccurrenceRepository occurrences;
-
     @Autowired
     private TriggerScheduleOccurrenceService occurrenceService;
-
     @Autowired
     private WakeScheduleProjectionService wakeProjections;
-
     @Autowired
     private JdbcTemplate jdbc;
-
     @Autowired
     private PlatformTransactionManager transactionManager;
-
     @Test
     void dueWritesOneOccurrenceAndOneScheduleDueFactThenCompletesTheOneShot() {
         Fixture fixture = fixture();
         UUID taskId = saveTask(fixture, ScheduledTask.TRIGGER_DELAY_ONCE,
                 ScheduledTask.TARGET_SESSION_WAKEUP, Instant.now().minusSeconds(5), "brief", null);
         ScheduledTask persisted = scheduledTasks.findById(taskId).orElseThrow();
-
         TriggerScheduleOccurrenceService.FireOutcome outcome = occurrenceService.fireDue(
                 persisted, persisted.getNextFireAt(), Instant.now());
-
         assertEquals(TriggerScheduleOccurrenceService.FireOutcome.Status.FIRED, outcome.status());
         assertEquals(1, occurrences.findByScheduleId(taskId).size());
         String eventKey = jdbc.queryForObject(
@@ -105,7 +86,6 @@ class TriggerScheduleDueIntegrationTest extends AbstractIntegrationTest {
         assertEquals(ScheduledTask.STATUS_COMPLETED, completed.getStatus());
         assertFalse(completed.isEnabled());
     }
-
     @Test
     void sameInstantIsClaimedOnlyOnce() {
         Fixture fixture = fixture();
@@ -113,16 +93,13 @@ class TriggerScheduleDueIntegrationTest extends AbstractIntegrationTest {
                 ScheduledTask.TARGET_SESSION_WAKEUP, Instant.now().minusSeconds(5), "once", null);
         ScheduledTask persisted = scheduledTasks.findById(taskId).orElseThrow();
         Instant expected = persisted.getNextFireAt();
-
         assertEquals(TriggerScheduleOccurrenceService.FireOutcome.Status.FIRED,
                 occurrenceService.fireDue(persisted, expected, Instant.now()).status());
         assertEquals(TriggerScheduleOccurrenceService.FireOutcome.Status.SKIPPED,
                 occurrenceService.fireDue(persisted, expected, Instant.now()).status());
-
         assertEquals(1, occurrences.findByScheduleId(taskId).size());
         assertEquals(1, eventCount(taskId));
     }
-
     @Test
     void concurrentClaimsStillProduceOneOccurrence() throws Exception {
         Fixture fixture = fixture();
@@ -131,7 +108,6 @@ class TriggerScheduleDueIntegrationTest extends AbstractIntegrationTest {
                 commandPayload());
         ScheduledTask persisted = scheduledTasks.findById(taskId).orElseThrow();
         Instant expected = persisted.getNextFireAt();
-
         CountDownLatch start = new CountDownLatch(1);
         ExecutorService pool = Executors.newFixedThreadPool(2);
         try {
@@ -154,11 +130,9 @@ class TriggerScheduleDueIntegrationTest extends AbstractIntegrationTest {
         } finally {
             pool.shutdownNow();
         }
-
         assertEquals(1, occurrences.findByScheduleId(taskId).size());
         assertEquals(1, eventCount(taskId));
     }
-
     @Test
     void rescheduleAndCancelLeaveTheOldInstantWithoutAnOccurrence() {
         Fixture fixture = fixture();
@@ -169,11 +143,9 @@ class TriggerScheduleDueIntegrationTest extends AbstractIntegrationTest {
         Instant oldInstant = persisted.getNextFireAt();
         persisted.setNextFireAt(oldInstant.plusSeconds(300));
         scheduledTasks.saveAndFlush(persisted);
-
         assertEquals(TriggerScheduleOccurrenceService.FireOutcome.Status.SKIPPED,
                 occurrenceService.fireDue(persisted, oldInstant, Instant.now()).status());
         assertTrue(occurrences.findByScheduleId(taskId).isEmpty());
-
         UUID cancelledId = saveTask(fixture, ScheduledTask.TRIGGER_DELAY_ONCE,
                 ScheduledTask.TARGET_SESSION_WAKEUP, Instant.now().plusSeconds(60), "cancelled", null);
         ScheduledTask cancelled = scheduledTasks.findById(cancelledId).orElseThrow();
@@ -184,7 +156,6 @@ class TriggerScheduleDueIntegrationTest extends AbstractIntegrationTest {
                 occurrenceService.fireDue(cancelled, cancelled.getNextFireAt(), Instant.now()).status());
         assertTrue(occurrences.findByScheduleId(cancelledId).isEmpty());
     }
-
     @Test
     void rerunPublishesANewOccurrenceKey() {
         Fixture fixture = fixture();
@@ -196,14 +167,12 @@ class TriggerScheduleDueIntegrationTest extends AbstractIntegrationTest {
         scheduledTasks.saveAndFlush(task);
         Instant oldInstant = task.getNextFireAt();
         TransactionTemplate transaction = new TransactionTemplate(transactionManager);
-
         TriggerScheduleOccurrenceService.FireOutcome outcome = transaction.execute(status -> {
             assertEquals(1, scheduledTasks.claimForRerun(task.getId(),
                     List.of(ScheduledTask.STATUS_MISSED, ScheduledTask.STATUS_EXPIRED)));
             ScheduledTask firing = scheduledTasks.findById(task.getId()).orElseThrow();
             return occurrenceService.dispatchRerun(firing, "sched:test:" + task.getId());
         });
-
         assertNotNull(outcome);
         assertEquals(TriggerScheduleOccurrenceService.FireOutcome.Status.FIRED, outcome.status());
         assertNotEquals(TriggerScheduleOccurrenceRepository.occurrenceKey(taskId, oldInstant),
@@ -213,7 +182,6 @@ class TriggerScheduleDueIntegrationTest extends AbstractIntegrationTest {
         assertEquals(1, occurrences.findByScheduleId(taskId).size());
         assertEquals(1, eventCount(taskId));
     }
-
     @Test
     void reenabledWakeProjectionBecomesScannableAgain() {
         Fixture fixture = fixture();
@@ -227,17 +195,14 @@ class TriggerScheduleDueIntegrationTest extends AbstractIntegrationTest {
         Session session = new Session(fixture.workspaceId().toString(),
                 fixture.userId().toString(), "task-1712-wake");
         session.setId(fixture.sessionId());
-
         wakeProjections.syncParticipant(participant, session);
         ScheduledTask created = wakeProjection(participant);
         assertEquals(ScheduledTask.STATUS_SCHEDULED, created.getStatus());
         assertTrue(created.isEnabled());
-
         wakeProjections.cancelProjection(participant);
         ScheduledTask cancelled = wakeProjection(participant);
         assertEquals(ScheduledTask.STATUS_CANCELLED, cancelled.getStatus());
         assertFalse(cancelled.isEnabled());
-
         participant.setDisabledAt(null);
         wakeProjections.syncParticipant(participant, session);
         ScheduledTask restored = wakeProjection(participant);
@@ -246,7 +211,6 @@ class TriggerScheduleDueIntegrationTest extends AbstractIntegrationTest {
         assertNull(restored.getCancelReason());
         assertTrue(restored.getNextFireAt().isAfter(Instant.now()));
     }
-
     @Test
     void eventFailureRollsBackClaimOccurrenceAndAdvance() {
         Fixture fixture = fixture();
@@ -260,10 +224,8 @@ class TriggerScheduleDueIntegrationTest extends AbstractIntegrationTest {
         TriggerScheduleOccurrenceService manual = new TriggerScheduleOccurrenceService(
                 scheduledTasks, occurrences, failing, JSON);
         TransactionTemplate transaction = new TransactionTemplate(transactionManager);
-
         assertThrows(IllegalStateException.class, () -> transaction.executeWithoutResult(status ->
                 manual.fireDue(persisted, expected, Instant.now())));
-
         ScheduledTask unchanged = scheduledTasks.findById(taskId).orElseThrow();
         assertEquals(ScheduledTask.STATUS_SCHEDULED, unchanged.getStatus());
         assertTrue(unchanged.isEnabled());
@@ -271,7 +233,6 @@ class TriggerScheduleDueIntegrationTest extends AbstractIntegrationTest {
         assertTrue(occurrences.findByScheduleId(taskId).isEmpty());
         assertEquals(0, eventCount(taskId));
     }
-
     private Fixture fixture() {
         UUID userId = UUID.randomUUID();
         UUID workspaceId = UUID.randomUUID();
@@ -287,7 +248,6 @@ class TriggerScheduleDueIntegrationTest extends AbstractIntegrationTest {
                 sessionId, workspaceId, userId);
         return new Fixture(userId, workspaceId, sessionId);
     }
-
     private UUID saveTask(Fixture fixture, String triggerKind, String targetKind,
                           Instant nextFireAt, String prompt, ObjectNode payload) {
         UUID taskId = UUID.randomUUID();
@@ -307,14 +267,12 @@ class TriggerScheduleDueIntegrationTest extends AbstractIntegrationTest {
                 expires == null ? null : java.sql.Timestamp.from(expires));
         return taskId;
     }
-
     private int eventCount(UUID scheduleId) {
         Integer count = jdbc.queryForObject(
                 "SELECT COUNT(*) FROM trigger_events WHERE event_key LIKE ?",
                 Integer.class, "schedule.due:" + scheduleId + ":%");
         return count == null ? 0 : count;
     }
-
     private ScheduledTask wakeProjection(SessionParticipant participant) {
         return scheduledTasks.findByTargetKindAndOrigin(
                         ScheduledTask.TARGET_PARTICIPANT_WAKE, ScheduledTask.ORIGIN_SYSTEM).stream()
@@ -324,18 +282,15 @@ class TriggerScheduleDueIntegrationTest extends AbstractIntegrationTest {
                 .findFirst()
                 .orElseThrow();
     }
-
     private static ObjectNode commandPayload() {
         ObjectNode payload = JSON.createObjectNode();
         payload.put("command", "echo");
         payload.putArray("args").add("hello");
         return payload;
     }
-
     private static void assertSpec(String json, String field, String expected) {
         assertEquals(expected, read(json).path(field).asText());
     }
-
     private static void assertScheduleRef(String json, String expectedRef) {
         JsonNode filter = read(json);
         assertEquals(List.of(expectedRef),
@@ -343,7 +298,6 @@ class TriggerScheduleDueIntegrationTest extends AbstractIntegrationTest {
                         .map(JsonNode::asText).toList());
         assertFalse(filter.has("scheduleIds"), "task-1712 must reuse refs, not add scheduleIds");
     }
-
     private static JsonNode read(String json) {
         try {
             return JSON.readTree(json);
@@ -351,11 +305,9 @@ class TriggerScheduleDueIntegrationTest extends AbstractIntegrationTest {
             throw new IllegalStateException("invalid JSON in migration test", failure);
         }
     }
-
     private static UUID dashboardParticipantId() {
         return UUID.fromString("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa");
     }
-
     private static MigrationFixture migrationFixture(JdbcTemplate source) {
         UUID userId = UUID.randomUUID();
         UUID workspaceId = UUID.randomUUID();
@@ -372,10 +324,8 @@ class TriggerScheduleDueIntegrationTest extends AbstractIntegrationTest {
         return new MigrationFixture(userId, workspaceId, sessionId, UUID.randomUUID(),
                 UUID.randomUUID(), UUID.randomUUID());
     }
-
     private record Fixture(UUID userId, UUID workspaceId, UUID sessionId) {
     }
-
     private record MigrationFixture(UUID userId, UUID workspaceId, UUID sessionId,
                                     UUID sessionTaskId, UUID jobTaskId, UUID participantTaskId) {
     }

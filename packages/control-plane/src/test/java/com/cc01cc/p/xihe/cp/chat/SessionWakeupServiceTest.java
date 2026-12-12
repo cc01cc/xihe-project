@@ -18,10 +18,8 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Mockito;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
-
 import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -37,13 +35,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/**
- * session_wakeup 适配——target_gone（404 归并）、busy→follow-up
- * 既有入队路径、空闲会话创建 origin=scheduled 载体并触发 headless
- * 分派事件、enqueue 冲突原样传播。
- */
 class SessionWakeupServiceTest {
-
     private static final String SESSION_ID = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa";
     private static final String USER_ID = "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb";
     private static final String WORKSPACE_ID = "cccccccc-cccc-cccc-cccc-cccccccccccc";
@@ -53,7 +45,6 @@ class SessionWakeupServiceTest {
             java.util.UUID.fromString("ffffffff-ffff-ffff-ffff-ffffffffffff");
     private static final java.util.UUID PARTICIPANT_ID =
             java.util.UUID.fromString("11111111-1111-1111-1111-111111111111");
-
     private SessionService sessionService;
     private ChatRunRepository chatRunRepository;
     private SessionFollowUpItemRepository followUpItemRepository;
@@ -63,7 +54,6 @@ class SessionWakeupServiceTest {
     private ApplicationEventPublisher eventPublisher;
     private com.cc01cc.p.xihe.cp.chat.service.SessionParticipantService sessionParticipantService;
     private SessionWakeupService service;
-
     @BeforeEach
     void setUp() {
         sessionService = Mockito.mock(SessionService.class);
@@ -86,31 +76,25 @@ class SessionWakeupServiceTest {
                 java.util.UUID.fromString(SESSION_ID), PRINCIPAL_ID))
                 .thenReturn(java.util.Optional.of(PARTICIPANT_ID));
     }
-
     @AfterEach
     void clearTenant() {
         TenantContext.clear();
     }
-
     @Test
     void missing_session_maps_to_target_gone() {
         when(sessionService.requireCurrent(anyString(), anyString(), anyString()))
                 .thenThrow(new CpApiException(HttpStatus.NOT_FOUND, "SESSION_NOT_FOUND", "gone"));
-
         assertThrows(SessionWakeupService.TargetGoneException.class,
                 () -> service.wakeup(SESSION_ID, USER_ID, WORKSPACE_ID, "hi", "sched-wakeup-1"));
     }
-
     @Test
     void non_not_found_conflict_propagates_unchanged() {
         when(sessionService.requireCurrent(anyString(), anyString(), anyString()))
                 .thenThrow(new CpApiException(HttpStatus.CONFLICT, "SESSION_DELETING", "deleting"));
-
         CpApiException error = assertThrows(CpApiException.class,
                 () -> service.wakeup(SESSION_ID, USER_ID, WORKSPACE_ID, "hi", "sched-wakeup-1"));
         assertEquals("SESSION_DELETING", error.getCode());
     }
-
     @Test
     void free_session_creates_scheduled_run_and_requests_dispatch() {
         Session session = new Session(WORKSPACE_ID, USER_ID, "wakeup target");
@@ -128,10 +112,8 @@ class SessionWakeupServiceTest {
                     Message userMessage = new Message(SESSION_ID, MessageRole.USER, "hi");
                     return java.util.Optional.of(new ChatSubmissionService.Submission(scheduledRun, userMessage));
                 });
-
         SessionWakeupService.WakeupResult result =
                 service.wakeup(SESSION_ID, USER_ID, WORKSPACE_ID, "hi", "sched-wakeup-1");
-
         assertTrue(result.started());
         ArgumentCaptor<String> runIdCaptor = ArgumentCaptor.forClass(String.class);
         verify(chatSubmissionService).tryCreateScheduled(runIdCaptor.capture(), eq(SESSION_ID), eq(USER_ID),
@@ -146,11 +128,8 @@ class SessionWakeupServiceTest {
                 anyString(), any());
         assertNull(TenantContext.getUserId(), "idle start path must not leak tenant context");
     }
-
     @Test
     void free_session_cap_reached_defers_into_the_follow_up_queue() {
-        // A full per-Session run cap keeps the frozen "deferred = 顺延入队"
-        // semantics — the wake itself must never fail because the Session is busy.
         Session session = new Session(WORKSPACE_ID, USER_ID, "wakeup target");
         when(sessionService.requireCurrent(SESSION_ID, USER_ID, WORKSPACE_ID)).thenReturn(session);
         when(branchPathService.ensureRootBranchId(SESSION_ID)).thenReturn(BRANCH_ID);
@@ -158,18 +137,14 @@ class SessionWakeupServiceTest {
                 anyString(), anyString(), anyString(), any(), any(), any(), any(), any(), any(),
                 anyString(), anyString(), anyString(), any(), any(), any()))
                 .thenReturn(java.util.Optional.empty());
-
         SessionWakeupService.WakeupResult result =
                 service.wakeup(SESSION_ID, USER_ID, WORKSPACE_ID, "hi", "sched-wakeup-1");
-
         assertFalse(result.started());
         verify(followUpQueueService).enqueue(eq(SESSION_ID), eq(USER_ID), eq(WORKSPACE_ID),
                 eq("sched-wakeup-1"), any(FollowUpCreateRequest.class));
         verify(eventPublisher, never()).publishEvent(any(ScheduledRunDispatchRequestedEvent.class));
         assertNull(TenantContext.getUserId(), "tenant context must be cleared after enqueue");
     }
-
-    /** Only CHAT_IN_PROGRESS is turned into a value — real failures still propagate. */
     @Test
     void a_real_admission_failure_still_propagates_and_is_not_deferred() {
         Session session = new Session(WORKSPACE_ID, USER_ID, "wakeup target");
@@ -179,20 +154,14 @@ class SessionWakeupServiceTest {
                 anyString(), anyString(), anyString(), any(), any(), any(), any(), any(), any(),
                 anyString(), anyString(), anyString(), any(), any(), any()))
                 .thenThrow(new IllegalStateException("database is down"));
-
         IllegalStateException failure = assertThrows(IllegalStateException.class,
                 () -> service.wakeup(SESSION_ID, USER_ID, WORKSPACE_ID, "hi", "sched-wakeup-1"));
-
         assertEquals("database is down", failure.getMessage());
         verify(followUpQueueService, never()).enqueue(anyString(), anyString(), anyString(), anyString(),
                 any(FollowUpCreateRequest.class));
     }
-
     @Test
     void a_run_in_flight_no_longer_defers_the_wake() {
-        // No "busy" precheck calls existsBySessionIdAndStatusIn or defers
-        // every wake of a Session whose root run is still streaming: the cap is
-        // enforced inside admission, so the wake starts and never probes that read model.
         Session session = new Session(WORKSPACE_ID, USER_ID, "wakeup target");
         when(sessionService.requireCurrent(SESSION_ID, USER_ID, WORKSPACE_ID)).thenReturn(session);
         when(branchPathService.ensureRootBranchId(SESSION_ID)).thenReturn(BRANCH_ID);
@@ -208,30 +177,24 @@ class SessionWakeupServiceTest {
                     Message userMessage = new Message(SESSION_ID, MessageRole.USER, "wake up");
                     return java.util.Optional.of(new ChatSubmissionService.Submission(scheduledRun, userMessage));
                 });
-
         SessionWakeupService.WakeupResult result =
                 service.wakeup(SESSION_ID, USER_ID, WORKSPACE_ID, "wake up", "sched-wakeup-1");
-
         assertTrue(result.started());
         verify(chatRunRepository, never()).existsBySessionIdAndStatusIn(anyString(), anyCollection());
         verify(followUpQueueService, never()).enqueue(anyString(), anyString(), anyString(),
                 anyString(), any());
     }
-
     @Test
     void outstanding_queue_defers_through_follow_up_enqueue() {
         when(followUpItemRepository.countBySessionIdAndStatusIn(eq(SESSION_ID), anyCollection()))
                 .thenReturn(2L);
         when(branchPathService.ensureRootBranchId(SESSION_ID)).thenReturn(BRANCH_ID);
-
         SessionWakeupService.WakeupResult result =
                 service.wakeup(SESSION_ID, USER_ID, WORKSPACE_ID, "wake up", "sched-wakeup-1");
-
         assertFalse(result.started());
         verify(followUpQueueService).enqueue(eq(SESSION_ID), eq(USER_ID), eq(WORKSPACE_ID),
                 eq("sched-wakeup-1"), any(FollowUpCreateRequest.class));
     }
-
     @Test
     void enqueue_receives_task_identity_as_tenant_context_during_call() {
         when(followUpItemRepository.countBySessionIdAndStatusIn(eq(SESSION_ID), anyCollection()))
@@ -244,14 +207,11 @@ class SessionWakeupServiceTest {
             seenWorkspace.set(TenantContext.getWorkspaceId());
             return null;
         }).when(followUpQueueService).enqueue(anyString(), anyString(), anyString(), anyString(), any());
-
         service.wakeup(SESSION_ID, USER_ID, WORKSPACE_ID, "hi", "sched-wakeup-1");
-
         assertEquals(USER_ID, seenUser.get());
         assertEquals(WORKSPACE_ID, seenWorkspace.get());
         assertNull(TenantContext.getUserId());
     }
-
     @Test
     void enqueue_conflict_propagates_for_dispatcher_classification() {
         when(followUpItemRepository.countBySessionIdAndStatusIn(eq(SESSION_ID), anyCollection()))
@@ -259,7 +219,6 @@ class SessionWakeupServiceTest {
         when(branchPathService.ensureRootBranchId(SESSION_ID)).thenReturn(BRANCH_ID);
         when(followUpQueueService.enqueue(anyString(), anyString(), anyString(), anyString(), any()))
                 .thenThrow(new CpApiException(HttpStatus.CONFLICT, "FOLLOW_UP_QUEUE_FULL", "full"));
-
         CpApiException error = assertThrows(CpApiException.class,
                 () -> service.wakeup(SESSION_ID, USER_ID, WORKSPACE_ID, "hi", "sched-wakeup-1"));
         assertEquals("FOLLOW_UP_QUEUE_FULL", error.getCode());

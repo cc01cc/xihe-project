@@ -1,7 +1,6 @@
 package com.cc01cc.p.xihe.cp.files;
 
 import tools.jackson.databind.ObjectMapper;
-
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
@@ -17,17 +16,12 @@ import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 
-/** Restores a CP blob backup to explicitly mapped, instance-owned physical roots. */
 final class FileStorageRestoreService {
-
     private static final int BUFFER_SIZE = 64 * 1024;
-
     private final ObjectMapper objectMapper;
-
     FileStorageRestoreService(ObjectMapper objectMapper) {
         this.objectMapper = objectMapper;
     }
-
     FileStorageService.RestoreResult restore(
             Path backupDirectory, Map<String, FileStorageService.RestoreTarget> targets) {
         Path sourceRoot = prepareRestoreSource(backupDirectory);
@@ -42,7 +36,6 @@ final class FileStorageRestoreService {
         if (!manifestRootIds.equals(targets.keySet())) {
             throw invalid("Restore targets must map every manifest root exactly once");
         }
-
         List<PreparedTarget> prepared = prepareTargets(manifest, targets);
         rejectOverlappingRestorePaths(sourceRoot, prepared);
         int objectCount = 0;
@@ -77,7 +70,6 @@ final class FileStorageRestoreService {
         return new FileStorageService.RestoreResult(
                 manifest.roots().size(), objectCount, totalBytes);
     }
-
     private FileStorageBackupManifest.BackupManifest readManifest(Path backupRoot) {
         Path manifestPath = backupRoot.resolve(FileStorageBackupService.MANIFEST_FILE);
         requireRegularFile(manifestPath);
@@ -93,7 +85,6 @@ final class FileStorageRestoreService {
             throw ioFailure("Could not read the backup manifest", e);
         }
     }
-
     private static List<PreparedTarget> prepareTargets(
             FileStorageBackupManifest.BackupManifest manifest,
             Map<String, FileStorageService.RestoreTarget> targets) {
@@ -122,7 +113,6 @@ final class FileStorageRestoreService {
         }
         return prepared;
     }
-
     private static void rejectOverlappingRestorePaths(
             Path backupRoot, List<PreparedTarget> targets) {
         List<String> paths = new ArrayList<>();
@@ -141,7 +131,6 @@ final class FileStorageRestoreService {
             paths.add(path);
         }
     }
-
     private static void verifyStoredObject(
             BlobStore store, FileStorageBackupManifest.ObjectManifest object) {
         try (InputStream input = store.open(object.storageKey())) {
@@ -166,7 +155,6 @@ final class FileStorageRestoreService {
             throw ioFailure("Could not verify restored blob content", e);
         }
     }
-
     private static void requireStoredObject(
             StoredBlob stored, FileStorageBackupManifest.ObjectManifest object) {
         if (!stored.sha256().equals(object.sha256())
@@ -177,7 +165,6 @@ final class FileStorageRestoreService {
                     "Restored blob identity does not match the manifest");
         }
     }
-
     private static Path prepareRestoreSource(Path backupDirectory) {
         if (backupDirectory == null) {
             throw invalid("Backup directory is required");
@@ -193,7 +180,6 @@ final class FileStorageRestoreService {
             throw ioFailure("Could not resolve the backup directory", e);
         }
     }
-
     private static void requireRegularFile(Path path) {
         if (!Files.isRegularFile(path, LinkOption.NOFOLLOW_LINKS)
                 || Files.isSymbolicLink(path)) {
@@ -202,7 +188,6 @@ final class FileStorageRestoreService {
                     "Backup object is missing or is not a regular file");
         }
     }
-
     private static long fileSize(Path path) {
         try {
             return Files.size(path);
@@ -210,7 +195,6 @@ final class FileStorageRestoreService {
             throw ioFailure("Could not read a backup object size", e);
         }
     }
-
     private static StoredBlob put(BlobStore store, InputStream input, long maxBytes) {
         try {
             return store.put(input, maxBytes);
@@ -223,7 +207,6 @@ final class FileStorageRestoreService {
             throw e;
         }
     }
-
     private static void requireContained(Path candidate, Path base) {
         String child = normalized(candidate);
         String parent = normalized(base);
@@ -231,13 +214,11 @@ final class FileStorageRestoreService {
             throw invalid("Path escapes its configured directory");
         }
     }
-
     private static boolean overlaps(String first, String second) {
         return first.equals(second)
                 || first.startsWith(second + "/")
                 || second.startsWith(first + "/");
     }
-
     private static String normalized(Path path) {
         Path resolved = path.toAbsolutePath().normalize();
         try {
@@ -249,7 +230,6 @@ final class FileStorageRestoreService {
         }
         return resolved.toString().replace('\\', '/').toLowerCase(Locale.ROOT);
     }
-
     private static MessageDigest sha256() {
         try {
             return MessageDigest.getInstance("SHA-256");
@@ -257,16 +237,13 @@ final class FileStorageRestoreService {
             throw new IllegalStateException("SHA-256 is unavailable", e);
         }
     }
-
     private static FileStorageException invalid(String message) {
         return new FileStorageException(FileStorageException.Code.INVALID_REQUEST, message);
     }
-
     private static FileStorageException ioFailure(String message, Exception cause) {
         return new FileStorageException(
                 FileStorageException.Code.BLOB_CONTENT_LOST, message, cause);
     }
-
     private record PreparedTarget(String rootId, Path path, LocalBlobStore store) {
     }
 }

@@ -3,7 +3,6 @@ package com.cc01cc.p.xihe.cp.context.service;
 import com.cc01cc.p.xihe.cp.principal.service.AgentMemoryInjectionService;
 import com.cc01cc.p.xihe.cp.chat.service.SessionSkillSurfaceFilter;
 import com.cc01cc.p.xihe.cp.workspace.service.WorkspaceTreePathMatcher;
-
 import com.cc01cc.p.xihe.cp.chat.entity.Session;
 import com.cc01cc.p.xihe.cp.principal.entity.AgentPrincipal;
 import com.cc01cc.p.xihe.cp.auth.AgentActingUserContextResolver;
@@ -19,7 +18,6 @@ import tools.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
-
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -30,7 +28,6 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.regex.Pattern;
 
-/** Resolves bounded, path-only tree components from the admission-frozen template snapshot. */
 @Service
 public class ContextTemplateSourceService {
     private static final Logger logger = LoggerFactory.getLogger(ContextTemplateSourceService.class);
@@ -38,9 +35,7 @@ public class ContextTemplateSourceService {
     private static final int DEFAULT_MAX_DEPTH = 8;
     private static final int DEFAULT_MAX_ENTRIES = 2000;
     private static final List<String> DEFAULT_AGENTS_FILES = List.of("AGENTS.md");
-    /** The run's frozen template carries neither a memory nor a skill component. */
     public static final String DIAGNOSTIC_NO_COMPONENTS = "no_components";
-
     private final RuntimeContextSourceClient runtimeClient;
     private final PolicyEngine policyEngine;
     private final ObjectMapper objectMapper;
@@ -48,13 +43,8 @@ public class ContextTemplateSourceService {
     private final SkillCatalogSourceService skillCatalogSourceService;
     private final AgentActingUserContextResolver actingUserContextResolver;
     private final AgentPrincipalRepository agentPrincipalRepository;
-    /**
-     * The Session grant's Skill half. Optional so hand-built fixtures keep working; the production
-     * container always provides it.
-     */
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private SessionSkillSurfaceFilter skillGrantFilter;
-
     public ContextTemplateSourceService(RuntimeContextSourceClient runtimeClient,
                                         PolicyEngine policyEngine,
                                         ObjectMapper objectMapper,
@@ -70,16 +60,12 @@ public class ContextTemplateSourceService {
         this.actingUserContextResolver = actingUserContextResolver;
         this.agentPrincipalRepository = agentPrincipalRepository;
     }
-
     public Map<String, Object> resolve(RunContext run, Session session) {
         Map<String, Object> result = new LinkedHashMap<>();
         if (run == null) {
             return Map.of();
         }
         if (run.workspaceId() == null) {
-            // A workspace-less Run has no workspace_tree / agents_md_tree / agent_memory /
-            // skill_catalog source to resolve — all four are workspace-scoped, so they are absent
-            // on the pure-chat path.
             logger.info("[INJECTION] service=cp event=workspace_less_sources_skipped runId={}", run.runId());
             return Map.of();
         }
@@ -109,14 +95,12 @@ public class ContextTemplateSourceService {
                 continue;
             }
             if ("agent_memory".equals(type)) {
-                // The memory snapshot is read per run and never cached across runs.
                 Map<String, Object> memory = resolveMemory(component.path("config"), run, validBinding);
                 result.put(instanceId, memory);
                 logSkippedSource(run, AgentMemoryInjectionService.SOURCE, memory);
                 continue;
             }
             if ("skill_catalog".equals(type)) {
-                // The listing subset — a count bound here, the token budget in the Agent.
                 Map<String, Object> skills = resolveSkillCatalog(component.path("config"), run, validBinding);
                 result.put(instanceId, skills);
                 logSkippedSource(run, SkillCatalogSourceService.SOURCE, skills);
@@ -131,13 +115,6 @@ public class ContextTemplateSourceService {
         }
         return result;
     }
-
-    /**
-     * A skipped injection must never be silent. The component view already carries the
-     * machine-readable diagnostics ({@code missing_agent_principal} / {@code no_memories} /
-     * {@code budget_trimmed} / {@code skill_snapshot_absent} ...); this mirrors them into the log so
-     * an empty slot is distinguishable from a component that never ran.
-     */
     private void logSkippedSource(RunContext run, String source, Map<String, Object> view) {
         Object status = view.get("status");
         if (status == null || "ready".equals(status.toString())) {
@@ -148,14 +125,6 @@ public class ContextTemplateSourceService {
                         + " status={} diagnostics={}", run.runId(), source, status,
                 diagnostics == null ? List.of() : diagnostics);
     }
-
-    /**
-     * The memory component's per-run source document.
-     *
-     * <p>Reads exactly one {@code (principal, workspace)} pair — never a union, never a fallback to
-     * "any workspace of this principal" — and reports failure explicitly instead of injecting an empty
-     * block that would look like "this subject has no memory".</p>
-     */
     private Map<String, Object> resolveMemory(JsonNode config, RunContext run, boolean validBinding) {
         int maxEntries = bounded(config.path("maxEntries").asInt(AgentMemoryInjectionService.DEFAULT_MAX_ENTRIES),
                 AgentMemoryInjectionService.MAX_ENTRIES_UPPER, AgentMemoryInjectionService.DEFAULT_MAX_ENTRIES);
@@ -189,8 +158,6 @@ public class ContextTemplateSourceService {
         return agentMemoryInjectionService.snapshot(principalId, workspaceId, run.runId(),
                 actorUserId, actingForUserId, maxEntries, maxTokens);
     }
-
-    /** The acting-user context must describe this exact run, session, workspace, and user. */
     private UUID resolveActingUser(RunContext run, UUID principalId, UUID workspaceId) {
         AgentPrincipal principal = agentPrincipalRepository.findById(principalId).orElse(null);
         if (principal == null || !AgentPrincipal.DATA_PARTITION_ACTING_USER.equals(principal.getDataPartition())) {
@@ -210,8 +177,6 @@ public class ContextTemplateSourceService {
         }
         return context.actingForUserId();
     }
-
-    /** The Run's own user is the audit actor; an unparseable id is a failed run, not a wide audit. */
     private UUID parseRunAuditActor(RunContext run) {
         if (run.userId() == null || run.userId().isBlank()) {
             return null;
@@ -224,22 +189,6 @@ public class ContextTemplateSourceService {
         }
         return actor;
     }
-
-    /**
-     * The skills listing component's per-run source document.
-     *
-     * <p>A skill listing is subject-scoped, so the same {@code validBinding} guard the memory
-     * component uses applies: an invalid session/workspace binding must not resolve anyone's library.
-     * CP passes {@code maxSkills} (a count) and never a token number — the budget belongs to the
-     * Agent's budget pool.</p>
-     *
-     * <p><b>The Run's snapshot is the only read source.</b> When the Run was admitted with a captured
-     * listing, this method renders from {@code chat_runs.skills_snapshot} and never consults
-     * {@code skill_bindings} — so a binding added or removed after admission cannot change what this
-     * Run's model sees. Only a Run admitted without a captured listing ({@code {}} = "not captured")
-     * falls back to live resolution, and it says so in the view's diagnostics and in the log: such a
-     * Run must not silently look like "this was always the listing".</p>
-     */
     private Map<String, Object> resolveSkillCatalog(JsonNode config, RunContext run,
                                                     boolean validBinding) {
         if (!validBinding) {
@@ -269,9 +218,6 @@ public class ContextTemplateSourceService {
                             : skillGrantFilter.narrowSnapshot(run.skillsSnapshot(), allowed), request)
                     .toMap();
         }
-        // No captured snapshot: resolve live (an empty listing would make the capability set
-        // vanish), mark the view, log the reason — and never write the result back: a fabricated
-        // capture is worse than a missing one.
         Map<String, Object> fallback = skillGrantFilter == null || allowed == null
                 ? skillCatalogSourceService.resolve(request).toMap()
                 : skillGrantFilter.narrowView(skillCatalogSourceService.resolveListing(request),
@@ -280,9 +226,6 @@ public class ContextTemplateSourceService {
                 run.runId(), SkillCatalogSnapshotService.DIAG_ABSENT);
         return withDiagnostic(fallback, SkillCatalogSnapshotService.DIAG_ABSENT);
     }
-
-
-    /** Adds a diagnostic to a component view without mutating (or trusting) the producer's map. */
     private static Map<String, Object> withDiagnostic(Map<String, Object> view, String diagnostic) {
         List<String> diagnostics = new ArrayList<>();
         if (view.get("diagnostics") instanceof List<?> existing) {
@@ -299,7 +242,6 @@ public class ContextTemplateSourceService {
         marked.put("diagnostics", List.copyOf(diagnostics));
         return marked;
     }
-
     private Map<String, Object> resolveTree(JsonNode config, String type, RunContext run, Session session,
                                             boolean validBinding, int[] remainingRequests) {
         List<String> items = new ArrayList<>();
@@ -432,7 +374,6 @@ public class ContextTemplateSourceService {
         }
         return treeView(status, items, truncated, diagnostics);
     }
-
     private static Map<String, Object> treeView(String status, List<String> items, boolean truncated,
                                                 List<String> diagnostics) {
         Map<String, Object> view = new LinkedHashMap<>();
@@ -443,27 +384,12 @@ public class ContextTemplateSourceService {
         view.put("diagnostics", List.copyOf(diagnostics));
         return view;
     }
-
     private static int bounded(int value, int maximum, int fallback) {
         return value < 1 ? fallback : Math.min(value, maximum);
     }
-
-
-    /**
-     * Immutable run identifiers and frozen snapshots; consumers must treat the JsonNodes as read-only.
-     *
-     * @param runId the Run this resolution belongs to — carried for the fallback log line, so
-     *     "this Run had no snapshot" can be traced to the Run that rendered it
-     * @param skillsSnapshot the listing frozen at admission; {@code {}} means "not captured",
-     *     which is the only case that still resolves live
-     * @param agentPrincipalId the subject whose memory may be injected (null for runs without a bound
-     *     principal — the memory component then reports {@code missing_agent_principal} and injects
-     *     nothing rather than falling back to a wider scope)
-     */
     public record RunContext(String runId, String sessionId, String workspaceId, String userId,
                              JsonNode contextTemplateSnapshot, JsonNode skillsSnapshot,
                              String agentPrincipalId) {
     }
-
     private record Directory(String path, int depth) { }
 }

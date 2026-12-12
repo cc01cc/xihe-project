@@ -3,16 +3,7 @@ package com.cc01cc.p.xihe.cp.mcp.proxy;
 import java.util.List;
 import java.util.Map;
 
-/**
- * CP-owned MCP 工具的**冻结 wire 定义**。
- *
- * <p>这些是纯静态数据（无依赖/无状态/无副作用），从 {@code McpProxyController} 搬出以缩短后者；
- * wire 形态与措辞逐字节保持原样（{@code McpProxyControllerTest} 的 schema 快照按 keySet + 稳定措辞断言）。
- *
- * <p>常量的值取自 Controller 同名常量（逐字节相等）；此处保留本地副本以免 proxy 包反向依赖 controller 常量。
- */
 public final class ToolDefinitions {
-
     private static final String SPAWN_AGENT_TOOL = "spawn_agent";
     private static final String ACQUIRE_CREDENTIAL_TOOL = "acquire_credential";
     private static final String SKILL_READ_TOOL = "skill_read";
@@ -30,19 +21,11 @@ public final class ToolDefinitions {
     private static final String SCRATCHPAD_CLEAR_TOOL = "scratchpad_clear";
     private static final String SCRATCHPAD_READ_TOOL = "scratchpad_read";
     private static final String SCRATCHPAD_OVERVIEW_TOOL = "scratchpad_overview";
-
     private static final int GIT_LOG_MIN_LIMIT = 1;
     private static final int GIT_LOG_MAX_LIMIT = 200;
     private static final int GIT_LOG_DEFAULT_LIMIT = 20;
-
     private ToolDefinitions() {
     }
-
-    /**
-     * The description carries two stable phrases (frozen wording, mirrored by
-     * {@code McpProxyControllerTest}'s schema snapshot) so the consumer model learns that the
-     * delegation budget is enforced by CP and that a refused spawn must not be retried verbatim.
-     */
     public static Map<String, Object> spawnAgent() {
         return Map.of(
                 "name", SPAWN_AGENT_TOOL,
@@ -58,7 +41,6 @@ public final class ToolDefinitions {
                         "required", List.of("prompt"),
                         "additionalProperties", false));
     }
-
     public static Map<String, Object> acquireCredential() {
         return Map.of(
                 "name", ACQUIRE_CREDENTIAL_TOOL,
@@ -74,14 +56,6 @@ public final class ToolDefinitions {
                         "required", List.of("credentialId"),
                         "additionalProperties", false));
     }
-
-    /**
-     * Read one bound skill's body.
-     *
-     * <p>The listing injected at admission only carries name/description; the body is the full
-     * definition and is a different permission level — hence the tool checks that the caller is
-     * <b>bound</b> to the skill, not merely that it exists.</p>
-     */
     public static Map<String, Object> skillRead() {
         return Map.of(
                 "name", SKILL_READ_TOOL,
@@ -101,13 +75,6 @@ public final class ToolDefinitions {
                         "required", List.of("skill"),
                         "additionalProperties", false));
     }
-
-    /**
-     * Working-tree status of the workspace's own user repository.
-     *
-     * <p>Read-only and argument-free: the workspace is the call's context. A workspace directory
-     * that is not a git repository answers {@code isRepository=false} — a success, not an error.</p>
-     */
     public static Map<String, Object> gitStatus() {
         return Map.of(
                 "name", GIT_STATUS_TOOL,
@@ -119,14 +86,6 @@ public final class ToolDefinitions {
                         "properties", Map.of(),
                         "additionalProperties", false));
     }
-
-    /**
-     * Bounded patch of the uncommitted changes.
-     *
-     * <p>{@code paths} is the same explicit workspace-relative narrowing the Runtime read accepts;
-     * omitting it means the whole work tree. The Runtime caps the patch (256 KiB, UTF-8 boundary),
-     * so {@code truncated=true} must be read as "more diff exists", never as completeness.</p>
-     */
     public static Map<String, Object> gitDiff() {
         return Map.of(
                 "name", GIT_DIFF_TOOL,
@@ -142,14 +101,6 @@ public final class ToolDefinitions {
                                         + "the whole work tree.")),
                         "additionalProperties", false));
     }
-
-    /**
-     * Bounded commit log, newest first.
-     *
-     * <p>{@code limit} mirrors the Runtime window (1..=200, default 20) and is validated CP-side so
-     * an out-of-window value is a tool-result argument error rather than a Runtime round trip;
-     * {@code truncated=true} only means "more commits matched than {@code limit}".</p>
-     */
     public static Map<String, Object> gitLog() {
         return Map.of(
                 "name", GIT_LOG_TOOL,
@@ -173,12 +124,6 @@ public final class ToolDefinitions {
                                         "description", "Optional two-dot commit range, e.g. main..HEAD.")),
                         "additionalProperties", false));
     }
-
-    /**
-     * Create one task on this tree's shared board. The board is keyed by the tree
-     * root session (CP resolves it from the calling session) — the task is visible to every
-     * member session of the same team.
-     */
     public static Map<String, Object> teamTaskCreate() {
         return Map.of(
                 "name", TEAM_TASK_CREATE_TOOL,
@@ -203,8 +148,6 @@ public final class ToolDefinitions {
                         "required", List.of("subject"),
                         "additionalProperties", false));
     }
-
-    /** The whole board (tombstones included), in taskNo order. */
     public static Map<String, Object> teamTaskList() {
         return Map.of(
                 "name", TEAM_TASK_LIST_TOOL,
@@ -215,8 +158,6 @@ public final class ToolDefinitions {
                         "properties", Map.of(),
                         "additionalProperties", false));
     }
-
-    /** One board card by taskId. */
     public static Map<String, Object> teamTaskGet() {
         return Map.of(
                 "name", TEAM_TASK_GET_TOOL,
@@ -231,12 +172,6 @@ public final class ToolDefinitions {
                         "required", List.of("taskId"),
                         "additionalProperties", false));
     }
-
-    /**
-     * Lifecycle transitions. expectedRevision is mandatory: it is checked against
-     * the row's current revision and a mismatch answers 409 TEAM_TASK_CONFLICT, so re-read the row
-     * (team_task_get / team_task_list) before every mutation.
-     */
     public static Map<String, Object> teamTaskUpdate() {
         return Map.of(
                 "name", TEAM_TASK_UPDATE_TOOL,
@@ -282,7 +217,6 @@ public final class ToolDefinitions {
                         "required", List.of("taskId", "action", "expectedRevision"),
                         "additionalProperties", false));
     }
-
     public static Map<String, Object> scratchpadCreate() {
         return Map.of(
                 "name", SCRATCHPAD_CREATE_TOOL,
@@ -301,7 +235,6 @@ public final class ToolDefinitions {
                         "required", List.of("title", "operationKey"),
                         "additionalProperties", false));
     }
-
     public static Map<String, Object> scratchpadAppend() {
         return Map.of(
                 "name", SCRATCHPAD_APPEND_TOOL,
@@ -321,8 +254,6 @@ public final class ToolDefinitions {
                         "required", List.of("notebookId", "revision", "operationKey", "body"),
                         "additionalProperties", false));
     }
-
-    /** One container, many notebooks; every notebook verb names its notebook. */
     public static List<Map<String, Object>> scratchpadTools() {
         return List.of(
                 scratchpadCreate(),
@@ -333,7 +264,6 @@ public final class ToolDefinitions {
                 scratchpadRead(),
                 scratchpadOverview());
     }
-
     public static Map<String, Object> scratchpadImport() {
         return Map.of(
                 "name", SCRATCHPAD_IMPORT_TOOL,
@@ -351,7 +281,6 @@ public final class ToolDefinitions {
                         "required", List.of("notebookId", "revision", "operationKey", "fileId"),
                         "additionalProperties", false));
     }
-
     public static Map<String, Object> scratchpadReplaceRange() {
         return Map.of(
                 "name", SCRATCHPAD_REPLACE_RANGE_TOOL,
@@ -372,7 +301,6 @@ public final class ToolDefinitions {
                                 "startLine", "endLine", "body"),
                         "additionalProperties", false));
     }
-
     public static Map<String, Object> scratchpadClear() {
         return Map.of(
                 "name", SCRATCHPAD_CLEAR_TOOL,
@@ -389,7 +317,6 @@ public final class ToolDefinitions {
                         "required", List.of("notebookId", "revision", "operationKey"),
                         "additionalProperties", false));
     }
-
     public static Map<String, Object> scratchpadRead() {
         return Map.of(
                 "name", SCRATCHPAD_READ_TOOL,
@@ -422,7 +349,6 @@ public final class ToolDefinitions {
                         "required", List.of("notebookId"),
                         "additionalProperties", false));
     }
-
     public static Map<String, Object> scratchpadOverview() {
         return Map.of(
                 "name", SCRATCHPAD_OVERVIEW_TOOL,
@@ -433,19 +359,15 @@ public final class ToolDefinitions {
                         "properties", Map.of(),
                         "additionalProperties", false));
     }
-
     private static Map<String, Object> scratchpadTtlSchema() {
         return Map.of("type", "integer", "enum", List.of(3, 7, 14), "default", 7);
     }
-
     private static Map<String, Object> scratchpadNotebookIdSchema() {
         return Map.of(
                 "type", "string",
                 "format", "uuid",
                 "description", "Notebook id from scratchpad_overview or scratchpad_create.");
     }
-
-    /** The blockedBy / writeScopes argument shape: at most 50 entries of at most 512 chars each. */
     public static Map<String, Object> teamTaskScopeListSchema(String description) {
         return Map.of(
                 "type", "array",

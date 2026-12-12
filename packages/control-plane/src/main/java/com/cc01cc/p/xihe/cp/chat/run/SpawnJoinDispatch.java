@@ -6,20 +6,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-/**
- * Dispatch the original parent Run after its last child settles.
- *
- * <p>Deliberately not a continuation child: no new ChatRun, no append_user_turn, no new
- * checkpoint. The same {@code parentRunId} resumes from its latest safe checkpoint with
- * {@code childResults} as the side channel.</p>
- */
 final class SpawnJoinDispatch {
     private final ChatController c;
-
     SpawnJoinDispatch(ChatController c) {
         this.c = c;
     }
-
     ChatController.DispatchOutcome dispatch(RunDispatchQueue.SpawnJoinResume payload) {
         if (payload.childResults().isEmpty()) {
             return ChatController.DispatchOutcome.refused("child_results_missing");
@@ -88,13 +79,11 @@ final class SpawnJoinDispatch {
                     "handoff_failed:" + e.getClass().getSimpleName());
         }
     }
-
     private boolean acquireLease(String runId) {
         return c.chatRunLifecycleService.tryAcquireLease(
                 UUID.fromString(runId), ChatController.INSTANCE_ID,
                 Instant.now().plus(ChatController.LEASE_TTL), Instant.now()) > 0;
     }
-
     private void release(String sessionId, String runId) {
         c.chatRunLifecycleService.releaseLease(UUID.fromString(runId), ChatController.INSTANCE_ID);
         c.activeRunRegistry.release(sessionId, runId);

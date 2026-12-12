@@ -20,51 +20,21 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
-
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
-/**
- * The <b>subject-level</b> agent memory API: memory follows the agent
- * principal, not the workspace, so the canonical paths hang off {@code /agent-principals/{principalId}}
- * and the workspace travels as a <b>query parameter</b> that only authorizes the call.
- *
- * <p>Why the workspace is still required ({@code ?workspaceId=}): the authority atom
- * ({@code MEMORY_WRITE}) is evaluated <b>in a workspace</b> by {@link RequesterAuthority} — that is the
- * existing, tested authorization surface, and moving it would touch the role-binding lane. So the
- * parameter means "evaluate my grants in this workspace", never "which memory set" — the same agent in
- * two workspaces reads the very same rows, which is the point of subject scoping.</p>
- *
- * <p>Consequences enforced here:</p>
- * <ul>
- *   <li>{@code MEMORY_WRITE} is checked <b>before</b> the visibility lookup: a caller without it learns
- *       nothing about which principals exist (no existence oracle), and a caller with it still gets the
- *       same 404 as before for a principal that is not bound to the authorizing workspace.</li>
- *   <li>Channel and provenance are injected, never taken from the body: {@code origin=ui} and
- *       {@code sourceRef=<actor>} are the UI channel's frozen values, which is also what makes
- *       {@code pinned} legal (only {@code ui}/{@code cli} may pin).</li>
- *   <li>The response view has no workspace field ({@link AgentMemoryWire}): a row is not "owned" by the
- *       workspace that authorized the request.</li>
- * </ul>
- *
- * <p>This is the only agent-memory face.</p>
- */
 @RestController
 @RequestMapping("/api/v1/agent-principals/{principalId}/memories")
 public class AgentPrincipalMemoryController {
-
-    /** `additionalProperties: false` on the wire is enforced here: these are the only legal keys. */
     private static final Set<String> MEMORY_UPDATE_KEYS = Set.of("content", "pinned");
-
     private final AgentPrincipalService agentPrincipalService;
     private final AgentMemoryService agentMemoryService;
     private final AgentMemoryWriteAuthorizer memoryWriteAuthorizer;
     private final MemoryExportService memoryExportService;
     private final OwnerContentDisclosure ownerContentDisclosure;
-
     public AgentPrincipalMemoryController(AgentPrincipalService agentPrincipalService,
                                           AgentMemoryService agentMemoryService,
                                           AgentMemoryWriteAuthorizer memoryWriteAuthorizer,
@@ -76,7 +46,6 @@ public class AgentPrincipalMemoryController {
         this.memoryExportService = memoryExportService;
         this.ownerContentDisclosure = ownerContentDisclosure;
     }
-
     @PreAuthorize("isAuthenticated()")
     @GetMapping
     public ResponseEntity<?> list(@PathVariable("principalId") String principalId,
@@ -96,7 +65,6 @@ public class AgentPrincipalMemoryController {
             return ProblemDetailsHandler.problemResponse(e.getStatus(), e.getCode(), e.getMessage());
         }
     }
-
     @PreAuthorize("isAuthenticated()")
     @PostMapping
     public ResponseEntity<?> create(@PathVariable("principalId") String principalId,
@@ -117,7 +85,6 @@ public class AgentPrincipalMemoryController {
             return ProblemDetailsHandler.problemResponse(e.getStatus(), e.getCode(), e.getMessage());
         }
     }
-
     @PreAuthorize("isAuthenticated()")
     @PatchMapping("/{memoryId}")
     public ResponseEntity<?> update(@PathVariable("principalId") String principalId,
@@ -148,12 +115,6 @@ public class AgentPrincipalMemoryController {
             return ProblemDetailsHandler.problemResponse(e.getStatus(), e.getCode(), e.getMessage());
         }
     }
-
-    /**
-     * The single-memory body read. The path names the Agent whose partition authored
-     * the row; the data subject is loaded from the persisted row, never from the request. The
-     * body is returned only after {@link OwnerContentDisclosure} evaluates the four-tier policy.
-     */
     @PreAuthorize("isAuthenticated()")
     @GetMapping("/{memoryId}")
     public ResponseEntity<?> read(@PathVariable("principalId") String principalId,
@@ -175,16 +136,6 @@ public class AgentPrincipalMemoryController {
             return ProblemDetailsHandler.problemResponse(e.getStatus(), e.getCode(), e.getMessage());
         }
     }
-
-    /**
-     * Archive one assertion ("归档" — <b>not</b> a hard delete).
-     *
-     * <p>The row models this as a soft delete ({@code deleted_at}), so no new status value
-     * is invented: the row keeps its identity, its audit trail and its dedupe history, while injection
-     * and the default listing stop returning it and the dedupe key is freed. Reading it back is an
-     * explicit opt-in ({@code GET …?status=retired|all}), so "归档" stays recoverable and
-     * distinguishable from "never existed".</p>
-     */
     @PreAuthorize("isAuthenticated()")
     @DeleteMapping("/{memoryId}")
     public ResponseEntity<?> forget(@PathVariable("principalId") String principalId,
@@ -202,18 +153,6 @@ public class AgentPrincipalMemoryController {
             return ProblemDetailsHandler.problemResponse(e.getStatus(), e.getCode(), e.getMessage());
         }
     }
-
-    /**
-     * Exports the authenticated user's own memories ({@code user} + {@code agent_user}).
-     *
-     * <p>The path carries a principal id only because this controller is the existing memory face.
-     * That id is <b>not</b> the target: export is user-scoped, so a caller cannot ask for someone
-     * else's data by naming their principal. The wire and generated client are not frozen yet.</p>
-     *
-     * <p>No request body is accepted. A body that tries to name {@code userId}/{@code subjectUserId}
-     * is rejected rather than silently ignored, which makes the "target only from the authenticated
-     * subject" rule observable.</p>
-     */
     @PreAuthorize("isAuthenticated()")
     @GetMapping("/export")
     public ResponseEntity<?> exportOwn(@PathVariable("principalId") String principalId,
@@ -229,14 +168,6 @@ public class AgentPrincipalMemoryController {
             return ProblemDetailsHandler.problemResponse(e.getStatus(), e.getCode(), e.getMessage());
         }
     }
-
-    /**
-     * Delete one memory owned by the authenticated user.
-     *
-     * <p>Unlike the archive endpoint above, this route is <b>user</b>-owned: it is reachable for a
-     * {@code user}/{@code agent_user} row only, not for an Agent-private row. The principal path
-     * segment is still shape-checked for a stable 400, but it cannot select the target.</p>
-     */
     @PreAuthorize("isAuthenticated()")
     @DeleteMapping("/own/{memoryId}")
     public ResponseEntity<?> deleteOwn(@PathVariable("principalId") String principalId,
@@ -249,16 +180,9 @@ public class AgentPrincipalMemoryController {
             return ProblemDetailsHandler.problemResponse(e.getStatus(), e.getCode(), e.getMessage());
         }
     }
-
-    /**
-     * {@code MEMORY_WRITE} first (no existence oracle), then the workspace visibility gate the read
-     * face has always used (404 for a principal outside the authorizing workspace).
-     */
     private void requireMemoryWrite(UUID workspace, UUID principal) {
-        // MEMORY_WRITE (any subject) first, then MEMORY_WRITE_SELF + creator.
         memoryWriteAuthorizer.require(workspace, principal);
     }
-
     private void requireVisible(UUID workspace, UUID principal) {
         boolean visible = agentPrincipalService.listWorkspaceAgents(requireActor(), workspace).stream()
                 .anyMatch(view -> view.principalId().equals(principal));
@@ -267,7 +191,6 @@ public class AgentPrincipalMemoryController {
                     "Agent principal not found");
         }
     }
-
     private String requireActor() {
         String actor = TenantContext.getUserId();
         if (actor == null || actor.isBlank()) {
@@ -276,11 +199,9 @@ public class AgentPrincipalMemoryController {
         }
         return actor;
     }
-
     private UUID currentUserId() {
         return parseUuid(requireActor());
     }
-
     private UUID parseUuid(String value) {
         try {
             return UUID.fromString(value);

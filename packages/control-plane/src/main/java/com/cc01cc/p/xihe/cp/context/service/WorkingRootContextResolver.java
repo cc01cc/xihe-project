@@ -6,36 +6,21 @@ import com.cc01cc.p.xihe.cp.chat.repository.ChatRunRepository;
 import org.slf4j.MDC;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
-
 import java.util.Optional;
 import java.util.UUID;
 
-/**
- * Resolves the root identity frozen on the ChatRun that owns the current context entry.
- *
- * <p>The Run snapshot is the only source of a working root. This service deliberately has no
- * {@code roots[0]}, default-root or workspace-host-path fallback: a missing or inconsistent
- * snapshot fails closed before CP reads any root-scoped source.
- */
 @Service
 public class WorkingRootContextResolver {
-
     public static final String CODE_ROOT_ID_REQUIRED = "ROOT_ID_REQUIRED";
     public static final String CODE_ROOT_ID_INVALID = "ROOT_ID_INVALID";
     public static final String CODE_ROOT_NOT_DECLARED = "ROOT_NOT_DECLARED";
     public static final String CODE_WORKING_ROOT_SNAPSHOT_MISSING = "WORKING_ROOT_SNAPSHOT_MISSING";
     public static final String CODE_WORKING_ROOT_INVALID = "WORKING_ROOT_INVALID";
-
     private final ChatRunRepository runs;
-
     public WorkingRootContextResolver(ChatRunRepository runs) {
         this.runs = runs;
     }
-
-    /** One validated Run/root pair. {@code rootId} is the explicitly accessed declared root. */
     public record Binding(String runId, String rootId, String workingRootId, String source) { }
-
-    /** Resolve the Run id carried by the current worker MDC and its frozen working root. */
     public Binding currentRun(String sessionId, String workspaceId) {
         String runId = MDC.get("chatRunId");
         if (runId == null || runId.isBlank()) {
@@ -44,8 +29,6 @@ public class WorkingRootContextResolver {
         }
         return requireRunRoot(runId, sessionId, workspaceId, null);
     }
-
-    /** Resolve an active Run by id and validate its explicit or frozen working root. */
     public Binding requireRunRoot(String runId, String sessionId, String workspaceId,
                                   String requestedRootId) {
         ChatRun run = requireRun(runId, sessionId, workspaceId);
@@ -59,7 +42,6 @@ public class WorkingRootContextResolver {
             throw new CpApiException(HttpStatus.CONFLICT, CODE_WORKING_ROOT_INVALID,
                     "the chat run working-root snapshot is incomplete");
         }
-
         String rootId = requestedRootId == null || requestedRootId.isBlank()
                 ? workingRootId : requestedRootId.trim();
         if (rootId.contains("/") || rootId.contains("\\") || rootId.contains("..")) {
@@ -73,8 +55,6 @@ public class WorkingRootContextResolver {
         return new Binding(run.getId().toString(), rootId, workingRootId,
                 run.getWorkingRoot().getSource());
     }
-
-    /** Load and validate Run ownership without selecting a root. */
     public ChatRun requireRun(String runId, String sessionId, String workspaceId) {
         if (runId == null || runId.isBlank()) {
             throw new CpApiException(HttpStatus.BAD_REQUEST, CODE_ROOT_ID_REQUIRED,
@@ -101,7 +81,6 @@ public class WorkingRootContextResolver {
         }
         return run;
     }
-
     private static java.util.Set<String> rootIds(ChatRun run) {
         java.util.Set<String> roots = new java.util.LinkedHashSet<>();
         var snapshot = run.getPermissionSnapshot();
@@ -115,7 +94,6 @@ public class WorkingRootContextResolver {
         }
         return roots;
     }
-
     private static Optional<String> optionalUuid(UUID value) {
         return value == null ? Optional.empty() : Optional.of(value.toString());
     }

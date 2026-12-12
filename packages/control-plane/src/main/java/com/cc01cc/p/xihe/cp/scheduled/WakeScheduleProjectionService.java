@@ -9,45 +9,23 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 
-/**
- * The projection between {@code session_participants.wake_config} (the CONFIG
- * truth) and the {@code scheduled_tasks} system row (the DISPATCH truth scanned by
- * {@code ScheduledTaskScanService}).
- *
- * <p>Sync points: participant added with {@code wake_policy=SCHEDULE}, its policy
- * patched, or it is soft-disabled/removed — each rewrites or cancels the projection row.
- * The scanner is a time-source adapter: wake rows produce {@code schedule.due} occurrences and
- * the event subscription owns the wake action.</p>
- *
- * <p>Catch-up-once: {@link #nextFireAfter} always bases on the moment it is called;
- * a long outage therefore produces exactly one wake, never a make-up storm.</p>
- */
 @Service
 public class WakeScheduleProjectionService {
-
     private static final Logger logger = LoggerFactory.getLogger(WakeScheduleProjectionService.class);
-
-    /** Default when {@code wake_config.maxConcurrent} is absent. */
     public static final int DEFAULT_MAX_CONCURRENT = 4;
-    /** Sub-minute wake intervals are rejected (a 30s scan tick cannot honour them honestly). */
     public static final int MIN_INTERVAL_SECONDS = 60;
-
     private final ScheduledTaskRepository scheduledTaskRepository;
     private final ObjectMapper objectMapper;
-
     public WakeScheduleProjectionService(ScheduledTaskRepository scheduledTaskRepository,
                                          ObjectMapper objectMapper) {
         this.scheduledTaskRepository = scheduledTaskRepository;
         this.objectMapper = objectMapper;
     }
-
-    /** Creates or updates the projection row for a participant; cancels it when not SCHEDULE. */
     @Transactional
     public void syncParticipant(SessionParticipant participant, Session session) {
         List<ScheduledTask> projections = scheduledTaskRepository.findByTargetKindAndOrigin(
@@ -105,8 +83,6 @@ public class WakeScheduleProjectionService {
                 ((ObjectNode) row.getPayload()).remove("jitterSeconds");
             }
             if (intervalChanged || reactivated) {
-                // An interval change re-arms the next fire (catch-up-once: base =
-                // now, never prev+interval — a shortened period must not fire immediately).
                 row.setNextFireAt(nextFireAfter(interval, jitter, Instant.now()));
             }
             row.setStatus(ScheduledTask.STATUS_SCHEDULED);
@@ -115,8 +91,6 @@ public class WakeScheduleProjectionService {
             scheduledTaskRepository.save(row);
         }
     }
-
-    /** Soft-disable/remove: the projection must stop firing. */
     @Transactional
     public void cancelProjection(SessionParticipant participant) {
         scheduledTaskRepository.findByTargetKindAndOrigin(
@@ -129,7 +103,6 @@ public class WakeScheduleProjectionService {
                                 || ScheduledTask.STATUS_FIRING.equals(row.getStatus())))
                 .forEach(this::cancelRow);
     }
-
     private void cancelRow(ScheduledTask row) {
         row.setStatus(ScheduledTask.STATUS_CANCELLED);
         row.setEnabled(false);
@@ -138,14 +111,11 @@ public class WakeScheduleProjectionService {
         logger.info("[LIFECYCLE] service=cp event=wake_projection_cancelled taskId={} "
                 + "participantId={}", row.getId(), row.getPayload().path("participantId").asText());
     }
-
-    /** The participant's {@code wake_config}; absent means the defaults. */
     static JsonNode participantWakeConfig(SessionParticipant participant) {
         JsonNode config = participant.getWakeConfig();
         return config == null || config.isNull()
                 ? tools.jackson.databind.node.MissingNode.getInstance() : config;
     }
-    /** Base + interval + jitter, jitter defaulting to [0, interval*0.1). */
     public static Instant nextFireAfter(int intervalSeconds, Integer jitterSeconds, Instant base) {
         long jitterBound = jitterSeconds != null
                 ? Math.max(0, jitterSeconds)
@@ -153,7 +123,6 @@ public class WakeScheduleProjectionService {
         long jitter = jitterBound <= 0 ? 0 : ThreadLocalRandom.current().nextLong(jitterBound);
         return base.plusSeconds(intervalSeconds + jitter);
     }
-
     public static int maxConcurrentOrDefault(JsonNode config) {
         return config != null && config.hasNonNull("maxConcurrent")
                 ? Math.max(1, config.path("maxConcurrent").asInt(DEFAULT_MAX_CONCURRENT))

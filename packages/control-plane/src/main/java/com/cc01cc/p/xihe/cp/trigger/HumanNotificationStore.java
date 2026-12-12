@@ -10,31 +10,24 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
-
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
-/** Durable notify_human rows plus the narrow source-readability facts used by the resolver. */
 @Repository
 public class HumanNotificationStore {
-
     private static final Logger logger = LoggerFactory.getLogger(HumanNotificationStore.class);
-
     private final JdbcTemplate jdbc;
     private final UserChannelPort userChannel;
-
     public HumanNotificationStore(JdbcTemplate jdbc) {
         this(jdbc, null);
     }
-
     @Autowired
     public HumanNotificationStore(JdbcTemplate jdbc, UserChannelPort userChannel) {
         this.jdbc = jdbc;
         this.userChannel = userChannel;
     }
-
     public UUID insertOrGet(UUID workspaceId, UUID recipientUserId, UUID sourceEventId,
                             UUID deliveryId, String title, String body) {
         List<UUID> ids = jdbc.query("""
@@ -49,7 +42,6 @@ public class HumanNotificationStore {
                 title, body);
         return ids.getFirst();
     }
-
     public UUID insertSecurityAccess(UUID auditLogId, UUID recipientUserId,
                                      String notificationType, UUID actorUserId,
                                      UUID agentPrincipalId, String resourceType,
@@ -77,7 +69,6 @@ public class HumanNotificationStore {
                 WHERE audit_log_id = ? AND recipient_user_id = ?
                 """, UUID.class, auditLogId, recipientUserId);
     }
-
     private void publishAfterCommit(UUID recipientUserId, UUID notificationId) {
         if (userChannel == null) {
             return;
@@ -101,7 +92,6 @@ public class HumanNotificationStore {
         }
         push.run();
     }
-
     public List<SecurityAccessRow> securityAccessPage(
             UUID recipientUserId, boolean unreadOnly, SecurityAccessCursor cursor,
             int limit) {
@@ -140,7 +130,6 @@ public class HumanNotificationStore {
                 TriggerEventStore.instant(rs, "accessed_at"),
                 TriggerEventStore.instant(rs, "read_at")), args.toArray());
     }
-
     public int unreadSecurityAccessCount(UUID recipientUserId) {
         Integer count = jdbc.queryForObject("""
                 SELECT COUNT(*)
@@ -151,7 +140,6 @@ public class HumanNotificationStore {
                 """, Integer.class, recipientUserId);
         return count == null ? 0 : count;
     }
-
     public boolean markSecurityAccessRead(UUID notificationId, UUID recipientUserId) {
         return !jdbc.query("""
                 UPDATE human_notifications
@@ -163,7 +151,6 @@ public class HumanNotificationStore {
                 """, (rs, rowNum) -> rs.getObject("id", UUID.class),
                 notificationId, recipientUserId).isEmpty();
     }
-
     public record SecurityAccessRow(
             UUID id,
             String notificationType,
@@ -175,10 +162,8 @@ public class HumanNotificationStore {
             Instant accessedAt,
             Instant readAt) {
     }
-
     public record SecurityAccessCursor(Instant accessedAt, UUID id) {
     }
-
     public boolean activeUser(UUID userId) {
         Boolean exists = jdbc.queryForObject("""
                 SELECT EXISTS (
@@ -188,7 +173,6 @@ public class HumanNotificationStore {
                 """, Boolean.class, userId);
         return Boolean.TRUE.equals(exists);
     }
-
     public boolean activeAgent(UUID workspaceId, UUID principalId) {
         Boolean exists = jdbc.queryForObject("""
                 SELECT EXISTS (
@@ -200,7 +184,6 @@ public class HumanNotificationStore {
                 """, Boolean.class, workspaceId, principalId);
         return Boolean.TRUE.equals(exists);
     }
-
     public boolean workspaceMember(UUID workspaceId, UUID userId) {
         Boolean exists = jdbc.queryForObject("""
                 SELECT EXISTS (
@@ -214,7 +197,6 @@ public class HumanNotificationStore {
                 """, Boolean.class, userId, workspaceId);
         return Boolean.TRUE.equals(exists);
     }
-
     public boolean sessionReadableByUser(UUID sessionId, UUID userId) {
         Boolean exists = jdbc.queryForObject("""
                 SELECT EXISTS (
@@ -235,7 +217,6 @@ public class HumanNotificationStore {
                 """, Boolean.class, sessionId, userId, userId);
         return Boolean.TRUE.equals(exists);
     }
-
     public boolean sessionReadableByAgent(UUID sessionId, UUID principalId) {
         Boolean exists = jdbc.queryForObject("""
                 SELECT EXISTS (
@@ -248,7 +229,6 @@ public class HumanNotificationStore {
                 """, Boolean.class, sessionId, principalId);
         return Boolean.TRUE.equals(exists);
     }
-
     public List<UUID> humanSessionParticipants(UUID sessionId) {
         return jdbc.query("""
                 SELECT principal_id
@@ -259,18 +239,15 @@ public class HumanNotificationStore {
                 ORDER BY order_index
                 """, (rs, rowNum) -> rs.getObject("principal_id", UUID.class), sessionId);
     }
-
     public List<UUID> notificationsFor(UUID deliveryId) {
         return jdbc.query("""
                 SELECT id FROM human_notifications WHERE delivery_id = ? ORDER BY created_at
                 """, (rs, rowNum) -> rs.getObject("id", UUID.class), deliveryId);
     }
-
     public Instant createdAt(UUID notificationId) {
         return jdbc.queryForObject("SELECT created_at FROM human_notifications WHERE id = ?",
                 (rs, rowNum) -> TriggerEventStore.instant(rs, "created_at"), notificationId);
     }
-
     public List<TriggerRecords.HumanNotificationView> recent(UUID workspaceId, int limit) {
         return jdbc.query("""
                 SELECT id, recipient_user_id, delivery_id, title, created_at, read_at

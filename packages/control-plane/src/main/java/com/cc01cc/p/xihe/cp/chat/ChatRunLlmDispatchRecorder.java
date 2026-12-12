@@ -13,32 +13,17 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
 import java.security.MessageDigest;
 import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
-/**
- * Persists one record per actual outbound attempt.
- *
- * <ol>
- *   <li><b>audit</b> — one {@code chat_run_provider_requests} row at {@code tier=metadata} per attempt
- *       (retries included), carrying sha256 + status + timings + outcome. The table has no header
- *       column, so the provider key can never land in it.</li>
- *   <li><b>usage</b> — a {@code llm.usage} event only when the provider reported usage, tagged with
- *       the attempt number so retry-incurred billing stays visible.</li>
- * </ol>
- */
 @Service
 public class ChatRunLlmDispatchRecorder implements LlmDispatchRecorder {
-
     private static final Logger logger = LoggerFactory.getLogger(ChatRunLlmDispatchRecorder.class);
-
     private final ChatRunProviderRequestRepository providerRequests;
     private final EventStoreService eventStore;
     private final ObjectMapper mapper;
-
     public ChatRunLlmDispatchRecorder(ChatRunProviderRequestRepository providerRequests,
                                       EventStoreService eventStore,
                                       ObjectMapper mapper) {
@@ -46,7 +31,6 @@ public class ChatRunLlmDispatchRecorder implements LlmDispatchRecorder {
         this.eventStore = eventStore;
         this.mapper = mapper;
     }
-
     @Override
     @Transactional
     public void recordAttempt(LlmRunSnapshot run,
@@ -64,7 +48,6 @@ public class ChatRunLlmDispatchRecorder implements LlmDispatchRecorder {
                               String outcome) {
         int providerStep = providerRequests.findByRunIdOrderByProviderStepAsc(run.id()).size() + 1;
         String sha256 = sha256(payload);
-
         ObjectNode audit = mapper.createObjectNode();
         audit.put("source", "cp-passthrough");
         audit.put("authScheme", authSchemeToken);
@@ -75,7 +58,6 @@ public class ChatRunLlmDispatchRecorder implements LlmDispatchRecorder {
         putNullable(usageNode, "outputTokens", usage.outputTokens());
         putNullable(usageNode, "cacheReadInputTokens", usage.cacheReadInputTokens());
         putNullable(usageNode, "cacheWriteInputTokens", usage.cacheWriteInputTokens());
-
         providerRequests.insertStep(
                 run.id(),
                 providerStep,
@@ -110,7 +92,6 @@ public class ChatRunLlmDispatchRecorder implements LlmDispatchRecorder {
                 null,
                 null,
                 audit.toString());
-
         if (!usage.isEmpty()) {
             Map<String, Object> usagePayload = usagePayload(usage, "cp-passthrough", attempt);
             Map<String, Object> envelope = new LinkedHashMap<>();
@@ -119,19 +100,6 @@ public class ChatRunLlmDispatchRecorder implements LlmDispatchRecorder {
                     "llm.usage", envelope, run.id().toString());
         }
     }
-
-    /**
-     * Record one attempt made under a connection-scoped credential lease (judge / template probe).
-     * Such a call has no chat run, so it cannot write the run-keyed
-     * {@code chat_run_provider_requests} row. CP still self-scans usage:
-     *
-     * <ul>
-     *   <li><b>judge</b> carries a session — the same {@code llm.usage} event the run path emits, so
-     *       the scan lands in the session record;</li>
-     *   <li><b>probe</b> carries no session — there is no session row to attach to, so the scanned
-     *       usage is surfaced on the audit log (readable, never silently dropped).</li>
-     * </ul>
-     */
     @Override
     public void recordLeaseAttempt(LeaseIdentity identity,
                                    String apiTypeId,
@@ -172,7 +140,6 @@ public class ChatRunLlmDispatchRecorder implements LlmDispatchRecorder {
         eventStore.append(identity.sessionId(), identity.workspaceId(), identity.userId(),
                 "llm.usage", envelope, null);
     }
-
     private static Map<String, Object> usagePayload(LlmUsage usage, String source, int attempt) {
         Map<String, Object> usagePayload = new LinkedHashMap<>();
         putIfPresent(usagePayload, "inputTokens", usage.inputTokens());
@@ -184,7 +151,6 @@ public class ChatRunLlmDispatchRecorder implements LlmDispatchRecorder {
         usagePayload.put("attempt", attempt);
         return usagePayload;
     }
-
     private static void putNullable(ObjectNode node, String field, Long value) {
         if (value == null) {
             node.putNull(field);
@@ -192,13 +158,11 @@ public class ChatRunLlmDispatchRecorder implements LlmDispatchRecorder {
             node.put(field, value);
         }
     }
-
     private static void putIfPresent(Map<String, Object> target, String field, Long value) {
         if (value != null) {
             target.put(field, value);
         }
     }
-
     static String sha256(byte[] bytes) {
         try {
             byte[] digest = MessageDigest.getInstance("SHA-256").digest(bytes);

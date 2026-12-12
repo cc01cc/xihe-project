@@ -11,40 +11,21 @@ import com.cc01cc.p.xihe.cp.chat.repository.SessionRepository;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
-/**
- * The minimal conversation-thread seam.
- *
- * <p>The scope decisions are deliberate and narrow:</p>
- * <ul>
- *   <li>{@code user} scope is readable by its creator and nobody else (no workspace-wide widening);</li>
- *   <li>{@code agent} scope is readable by the agent principal's creator; the agent runtime identity itself
- *       remains on the internal face (full thread semantics are not implemented yet);</li>
- *   <li>{@code workspace} scope is accepted by the DB CHECK but every read/write fails closed with
- *       {@code THREAD_SCOPE_UNRESOLVED} — a capability-driven audience is not implemented.</li>
- * </ul>
- *
- * <p>Attach is owner-only ({@code THREAD_WRITE_FORBIDDEN} otherwise), idempotent for the same thread
- * (200, {@code changed=false}) and overwrites a previous thread without cascading anything.</p>
- */
 @Service
 public class ThreadAccessService {
-
     private static final Set<String> SCOPES = Set.of(
             ConversationThread.SCOPE_USER,
             ConversationThread.SCOPE_AGENT,
             ConversationThread.SCOPE_WORKSPACE);
-
     private final ConversationThreadRepository threads;
     private final SessionRepository sessions;
     private final AgentPrincipalRepository principals;
-
     public ThreadAccessService(ConversationThreadRepository threads,
                                SessionRepository sessions,
                                AgentPrincipalRepository principals) {
@@ -52,7 +33,6 @@ public class ThreadAccessService {
         this.sessions = sessions;
         this.principals = principals;
     }
-
     @Transactional
     public ConversationThread create(String actorUserId, String scopeType, UUID scopeId, String title) {
         UUID actor = parseActor(actorUserId);
@@ -79,7 +59,6 @@ public class ThreadAccessService {
         thread.setTitle(title);
         return threads.save(thread);
     }
-
     @Transactional(readOnly = true)
     public ConversationThread requireReadable(String actorUserId, UUID threadId) {
         ConversationThread thread = threads.findById(threadId)
@@ -101,11 +80,6 @@ public class ThreadAccessService {
         }
         return thread;
     }
-
-    /**
-     * Attach one session to a thread. The response carries {@code changed} so the wire can distinguish
-     * a first attach from the idempotent no-op (same thread twice is 200, never 409).
-     */
     @Transactional
     public AttachResult attach(String actorUserId, UUID threadId, UUID sessionId) {
         ConversationThread thread = requireReadable(actorUserId, threadId);
@@ -124,13 +98,6 @@ public class ThreadAccessService {
         }
         return new AttachResult(thread, sessionId, changed);
     }
-
-    /**
-     * The equivalent of the 0646 {@code requireWritable} name (deliberately not a
-     * missing capability — 0646 is already queued). Owner semantics are the SAME as {@code attach()}:
-     * only the thread's creator may write to it; everyone else gets {@code THREAD_WRITE_FORBIDDEN}.
-     * A non-readable thread stays 404/403 from {@link #requireReadable} so no oracle is added.
-     */
     @Transactional(readOnly = true)
     public ConversationThread assertWritable(UUID threadId, String principalId) {
         ConversationThread thread = requireReadable(principalId, threadId);
@@ -139,7 +106,6 @@ public class ThreadAccessService {
         }
         return thread;
     }
-
     @Transactional(readOnly = true)
     public Map<String, Object> view(ConversationThread thread) {
         Map<String, Object> body = new LinkedHashMap<>();
@@ -165,7 +131,6 @@ public class ThreadAccessService {
         body.put("sessions", rows);
         return body;
     }
-
     private void requireCreatedAgent(UUID actor, UUID agentPrincipalId) {
         AgentPrincipal principal = principals.findById(agentPrincipalId)
                 .orElseThrow(() -> invalid("scopeId does not name an agent principal"));
@@ -173,18 +138,15 @@ public class ThreadAccessService {
             throw forbidden("Only the creator of the agent principal can scope a thread to it");
         }
     }
-
     private boolean createdAgent(UUID actor, UUID agentPrincipalId) {
         return principals.findById(agentPrincipalId)
                 .map(principal -> AgentAvailabilityGuard.isActivelyUsable(principal)
                         && createdBy(actor, principal))
                 .orElse(false);
     }
-
     private static boolean createdBy(UUID actor, AgentPrincipal principal) {
         return actor.toString().equals(principal.getCreatedByUserId());
     }
-
     private static UUID parseActor(String actorUserId) {
         try {
             return UUID.fromString(actorUserId);
@@ -193,22 +155,17 @@ public class ThreadAccessService {
                     "Authenticated user is required");
         }
     }
-
     private static CpApiException invalid(String detail) {
         return new CpApiException(HttpStatus.BAD_REQUEST, "THREAD_SCOPE_INVALID", detail);
     }
-
     private static CpApiException notFound() {
         return new CpApiException(HttpStatus.NOT_FOUND, "THREAD_NOT_FOUND", "Conversation thread not found");
     }
-
     private static CpApiException forbidden(String detail) {
         return new CpApiException(HttpStatus.FORBIDDEN, "THREAD_WRITE_FORBIDDEN", detail);
     }
-
     private static CpApiException unresolved(String detail) {
         return new CpApiException(HttpStatus.FORBIDDEN, "THREAD_SCOPE_UNRESOLVED", detail);
     }
-
     public record AttachResult(ConversationThread thread, UUID sessionId, boolean changed) {}
 }

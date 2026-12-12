@@ -13,7 +13,6 @@ import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.node.ObjectNode;
-
 import javax.sql.DataSource;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
@@ -25,7 +24,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Stream;
-
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -33,10 +31,8 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class FileStorageBackupRestorePostgresTest {
-
     @TempDir
     static Path tempDir;
-
     private static JdbcTemplate jdbc;
     private static DataSource dataSource;
     private static Path defaultRoot;
@@ -46,7 +42,6 @@ class FileStorageBackupRestorePostgresTest {
     private static BlobStoreRegistry registry;
     private static FileStorageService storage;
     private static ObjectMapper objectMapper;
-
     @BeforeAll
     static void migrate() {
         TestDatabaseProvider.DatabaseRef database =
@@ -69,7 +64,6 @@ class FileStorageBackupRestorePostgresTest {
         objectMapper = new ObjectMapper();
         storage = serviceFor(registry);
     }
-
     @BeforeEach
     void clean() throws IOException {
         restoreRoots();
@@ -78,12 +72,10 @@ class FileStorageBackupRestorePostgresTest {
         jdbc.execute("TRUNCATE harness_attachment_links, session_draft_files,"
                 + " message_attachments, files, blob_objects CASCADE");
     }
-
     @AfterEach
     void restoreAfterTest() throws IOException {
         restoreRoots();
     }
-
     @Test
     void backup_maps_root_ids_to_relative_keys_and_restore_recovers_both_roots()
             throws Exception {
@@ -94,17 +86,14 @@ class FileStorageBackupRestorePostgresTest {
                 new ByteArrayInputStream(small), request(owner, "small.txt"), small.length);
         FileRecord largeFile = storage.store(
                 new ByteArrayInputStream(large), request(owner, "large.txt"), large.length);
-
         FileStorageService.FileContent smallContent =
                 storage.findContent(smallFile.id()).orElseThrow();
         FileStorageService.FileContent largeContent =
                 storage.findContent(largeFile.id()).orElseThrow();
         assertEquals(BlobStorageRoot.DEFAULT_ROOT_ID, smallContent.storageRootId());
         assertEquals("secondary", largeContent.storageRootId());
-
         Path backup = tempDir.resolve("backup-" + UUID.randomUUID());
         FileStorageService.BackupResult result = storage.backup(backup);
-
         assertEquals(2, result.rootCount());
         assertEquals(2, result.objectCount());
         assertEquals(small.length + large.length, result.bytes());
@@ -121,13 +110,11 @@ class FileStorageBackupRestorePostgresTest {
         String firstBackupKey = parsed.path("roots").get(0).path("objects")
                 .get(0).path("backupKey").asText();
         assertTrue(firstBackupKey.startsWith("roots/default/objects/"));
-
         String databaseKey = jdbc.queryForObject(
                 "SELECT storage_key FROM blob_objects WHERE id = ?",
                 String.class, smallFile.blobId());
         assertFalse(Path.of(databaseKey).isAbsolute());
         assertFalse(databaseKey.contains(defaultRoot.getFileName().toString()));
-
         Files.move(defaultRoot, movedDefaultRoot);
         Files.move(secondaryRoot, movedSecondaryRoot);
         Path restoredDefault = tempDir.resolve("restored-default");
@@ -137,7 +124,6 @@ class FileStorageBackupRestorePostgresTest {
                 Map.of(
                         "default", new FileStorageService.RestoreTarget(restoredDefault, 1024),
                         "secondary", new FileStorageService.RestoreTarget(restoredSecondary, 1024)));
-
         assertEquals(2, restoreResult.rootCount());
         assertEquals(2, restoreResult.objectCount());
         assertEquals(small.length + large.length, restoreResult.bytes());
@@ -147,7 +133,6 @@ class FileStorageBackupRestorePostgresTest {
                         "default", new FileStorageService.RestoreTarget(restoredDefault, 1024),
                         "secondary", new FileStorageService.RestoreTarget(restoredSecondary, 1024)));
         assertEquals(restoreResult, repeated);
-
         BlobStoreRegistry restoredRegistry = new BlobStoreRegistry(List.of(
                 BlobStorageRoot.defaultRoot(restoredDefault, 1024),
                 root("secondary", restoredSecondary, 1024, 50)));
@@ -159,20 +144,16 @@ class FileStorageBackupRestorePostgresTest {
             assertArrayEquals(large, input.readAllBytes());
         }
     }
-
     @Test
     void offline_root_fails_the_backup_closed() throws IOException {
         UUID owner = owner();
         storage.store(new ByteArrayInputStream(bytes("0123456789")),
                 request(owner, "offline.txt"), 10);
         Files.move(secondaryRoot, movedSecondaryRoot);
-
         FileStorageException failure = assertThrows(FileStorageException.class,
                 () -> storage.backup(tempDir.resolve("backup-offline-" + UUID.randomUUID())));
-
         assertEquals(FileStorageException.Code.BLOB_ROOT_UNAVAILABLE, failure.code());
     }
-
     @Test
     void restore_refuses_a_target_that_cannot_fit_the_manifest() throws IOException {
         UUID owner = owner();
@@ -180,18 +161,15 @@ class FileStorageBackupRestorePostgresTest {
                 request(owner, "quota.txt"), 10);
         Path backup = tempDir.resolve("backup-quota-" + UUID.randomUUID());
         storage.backup(backup);
-
         FileStorageException failure = assertThrows(FileStorageException.class,
                 () -> storage.restoreBackup(backup, Map.of(
                         "default", new FileStorageService.RestoreTarget(
                                 tempDir.resolve("quota-default"), 1024),
                         "secondary", new FileStorageService.RestoreTarget(
                                 tempDir.resolve("quota-secondary"), 5))));
-
         assertEquals(FileStorageException.Code.FILE_STORAGE_CAPACITY_EXCEEDED,
                 failure.code());
     }
-
     @Test
     void restore_rejects_absolute_or_traversing_keys_in_the_manifest() throws IOException {
         UUID owner = owner();
@@ -208,41 +186,34 @@ class FileStorageBackupRestorePostgresTest {
         Files.writeString(manifestPath,
                 objectMapper.writerWithDefaultPrettyPrinter().writeValueAsString(manifest),
                 StandardCharsets.UTF_8);
-
         FileStorageException failure = assertThrows(FileStorageException.class,
                 () -> storage.restoreBackup(backup, Map.of(
                         "default", new FileStorageService.RestoreTarget(
                                 tempDir.resolve("tampered-default"), 1024),
                         "secondary", new FileStorageService.RestoreTarget(
                                 tempDir.resolve("tampered-secondary"), 1024))));
-
         assertEquals(FileStorageException.Code.INVALID_REQUEST, failure.code());
     }
-
     private static FileStorageService serviceFor(BlobStoreRegistry stores) {
         return new FileStorageService(
                 stores, new FileStorageRouter(stores), jdbc,
                 new DataSourceTransactionManager(dataSource), objectMapper);
     }
-
     private static BlobStorageRoot root(
             String rootId, Path path, long quota, int priority) {
         return new BlobStorageRoot(rootId, "local", path, quota, priority, true);
     }
-
     private static void restoreRoots() throws IOException {
         restoreRoot(defaultRoot, movedDefaultRoot);
         restoreRoot(secondaryRoot, movedSecondaryRoot);
         ChatAttachmentTestData.ensureBlobRoot(defaultRoot);
         ChatAttachmentTestData.ensureBlobRoot(secondaryRoot);
     }
-
     private static void restoreRoot(Path root, Path moved) throws IOException {
         if (!Files.exists(root) && Files.exists(moved)) {
             Files.move(moved, root);
         }
     }
-
     private static void clearRoot(Path root) throws IOException {
         if (!Files.exists(root)) {
             return;
@@ -261,7 +232,6 @@ class FileStorageBackupRestorePostgresTest {
         }
         ChatAttachmentTestData.ensureBlobRoot(root);
     }
-
     private static UUID owner() {
         UUID id = UUID.randomUUID();
         jdbc.update("INSERT INTO users (id, email, password_hash, username, status)"
@@ -270,13 +240,11 @@ class FileStorageBackupRestorePostgresTest {
                 "b-" + id.toString().substring(0, 8));
         return id;
     }
-
     private static FileStorageService.NewFile request(UUID owner, String filename) {
         return new FileStorageService.NewFile(
                 owner, null, filename, "generated", "text/plain",
                 Map.of("source", "file-1818-backup"));
     }
-
     private static byte[] bytes(String value) {
         return value.getBytes(StandardCharsets.UTF_8);
     }

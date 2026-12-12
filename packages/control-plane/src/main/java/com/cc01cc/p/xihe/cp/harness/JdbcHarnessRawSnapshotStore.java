@@ -9,7 +9,6 @@ import org.springframework.jdbc.core.RowMapper;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
-
 import java.io.ByteArrayInputStream;
 import java.sql.Timestamp;
 import java.time.Instant;
@@ -18,17 +17,13 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
-/** PostgreSQL metadata + CP BlobStore bytes for harness raw snapshots. */
 @Service
 public class JdbcHarnessRawSnapshotStore implements HarnessRawSnapshotStore {
-
     private static final Logger logger =
             LoggerFactory.getLogger(JdbcHarnessRawSnapshotStore.class);
-
     private final JdbcTemplate jdbc;
     private final TransactionTemplate transactions;
     private final FileStorageService files;
-
     @Autowired
     public JdbcHarnessRawSnapshotStore(
             JdbcTemplate jdbc,
@@ -36,7 +31,6 @@ public class JdbcHarnessRawSnapshotStore implements HarnessRawSnapshotStore {
             FileStorageService files) {
         this(jdbc, new TransactionTemplate(transactionManager), files);
     }
-
     JdbcHarnessRawSnapshotStore(
             JdbcTemplate jdbc,
             TransactionTemplate transactions,
@@ -45,7 +39,6 @@ public class JdbcHarnessRawSnapshotStore implements HarnessRawSnapshotStore {
         this.transactions = transactions;
         this.files = files;
     }
-
     @Override
     public void save(SaveRequest request) {
         if (request == null || request.raw() == null) {
@@ -126,7 +119,6 @@ public class JdbcHarnessRawSnapshotStore implements HarnessRawSnapshotStore {
             return null;
         });
     }
-
     @Override
     public Optional<Snapshot> find(UUID workspaceId, String sourceSessionId) {
         return inWorkspace(workspaceId, ignored -> jdbc.query(
@@ -162,7 +154,6 @@ public class JdbcHarnessRawSnapshotStore implements HarnessRawSnapshotStore {
                         instant(rs, "created_at")),
                 workspaceId, sourceSessionId).stream().findFirst());
     }
-
     @Override
     public byte[] readBytes(UUID workspaceId, UUID storageFileId) {
         if (storageFileId == null) {
@@ -182,7 +173,6 @@ public class JdbcHarnessRawSnapshotStore implements HarnessRawSnapshotStore {
                     "HARNESS_RAW_MISSING", "raw snapshot blob cannot be read");
         }
     }
-
     @Override
     public List<Frame> frames(UUID workspaceId, UUID snapshotId) {
         if (snapshotId == null) {
@@ -200,7 +190,6 @@ public class JdbcHarnessRawSnapshotStore implements HarnessRawSnapshotStore {
                         rs.getInt("uncompressed_size"), rs.getInt("record_count")),
                 workspaceId, snapshotId));
     }
-
     @Override
     public void markReplayed(UUID workspaceId, String sourceSessionId, Instant at) {
         inWorkspace(workspaceId, ignored -> jdbc.update(
@@ -210,7 +199,6 @@ public class JdbcHarnessRawSnapshotStore implements HarnessRawSnapshotStore {
                         + " WHERE workspace_id = ? AND source_session_id = ?",
                 Timestamp.from(at), workspaceId, sourceSessionId));
     }
-
     @Override
     public Optional<Retention> retention(UUID workspaceId, String sourceSessionId) {
         return inWorkspace(workspaceId, ignored -> jdbc.query(
@@ -228,14 +216,12 @@ public class JdbcHarnessRawSnapshotStore implements HarnessRawSnapshotStore {
                         instant(rs, "purged_at")),
                 workspaceId, sourceSessionId).stream().findFirst());
     }
-
     @Override
     public List<UUID> workspacesForRetentionSweep() {
         return jdbc.queryForList(
                 "SELECT id FROM workspaces WHERE deleted_at IS NULL ORDER BY id",
                 UUID.class);
     }
-
     @Override
     public List<Retention> retainedDue(UUID workspaceId, Instant now, int limit) {
         if (limit <= 0) {
@@ -258,7 +244,6 @@ public class JdbcHarnessRawSnapshotStore implements HarnessRawSnapshotStore {
                         instant(rs, "purged_at")),
                 workspaceId, Timestamp.from(now), limit));
     }
-
     @Override
     public void markBlocked(UUID workspaceId, String sourceSessionId, Instant at) {
         inWorkspace(workspaceId, ignored -> jdbc.update(
@@ -268,7 +253,6 @@ public class JdbcHarnessRawSnapshotStore implements HarnessRawSnapshotStore {
                         + " AND deletion_state = 'retained'",
                 Timestamp.from(at), workspaceId, sourceSessionId));
     }
-
     @Override
     public boolean purge(UUID workspaceId, String sourceSessionId, Instant at) {
         Retention retention = transactions.execute(status -> {
@@ -308,7 +292,6 @@ public class JdbcHarnessRawSnapshotStore implements HarnessRawSnapshotStore {
         softDeleteBlob(retention.storageFileId(), retention.ownerUserId());
         return true;
     }
-
     private void softDeleteBlob(UUID fileId, UUID ownerUserId) {
         if (fileId == null) {
             return;
@@ -324,37 +307,31 @@ public class JdbcHarnessRawSnapshotStore implements HarnessRawSnapshotStore {
                     fileId, owner);
         }
     }
-
     private static String filename(String sourceSessionId) {
         String safe = sourceSessionId == null ? "session"
                 : sourceSessionId.replaceAll("[^A-Za-z0-9._-]", "_");
         String name = "harness-" + safe + "-raw.zstd";
         return name.length() <= 255 ? name : name.substring(0, 255);
     }
-
     private static Timestamp timestamp(Instant value) {
         return value == null ? null : Timestamp.from(value);
     }
-
     private static Instant instant(java.sql.ResultSet rs, String column)
             throws java.sql.SQLException {
         Timestamp value = rs.getTimestamp(column);
         return value == null ? null : value.toInstant();
     }
-
     private void setWorkspace(UUID workspaceId) {
         jdbc.queryForObject(
                 "SELECT set_config('app.workspace_id', ?, true)",
                 String.class, workspaceId.toString());
     }
-
     private <T> T inWorkspace(UUID workspaceId, JdbcWork<T> work) {
         return transactions.execute(status -> {
             setWorkspace(workspaceId);
             return work.run(jdbc);
         });
     }
-
     @FunctionalInterface
     private interface JdbcWork<T> {
         T run(JdbcTemplate jdbc);

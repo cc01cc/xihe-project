@@ -2,18 +2,14 @@ package com.cc01cc.p.xihe.cp.provider;
 
 import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
-
 import java.util.List;
 import java.util.Map;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class ProviderConnectionProfileCodecTest {
-
     private final ProviderConnectionProfileCodec codec =
             new ProviderConnectionProfileCodec(new ObjectMapper());
-
     @Test
     void roundTripsVersionedProfileWithExplicitLocalAllowlist() {
         var document = new ProviderConnectionProfileDocument(
@@ -25,12 +21,9 @@ class ProviderConnectionProfileCodecTest {
                         "probe:local", new ProviderConnectionProfileDocument.CapabilityOverrides(
                                 null, null, null)),
                 Map.of("X-Title", "Xihe"));
-
         var decoded = codec.decode(codec.encode(document));
-
         assertEquals(document, decoded);
     }
-
     @Test
     void decodesTheV244LegacyMarker() {
         var document = new ProviderConnectionProfileDocument(
@@ -42,10 +35,8 @@ class ProviderConnectionProfileCodecTest {
                         new ProviderConnectionProfileDocument.CapabilityOverrides(
                                 null, null, null)),
                 Map.of());
-
         assertEquals(document, codec.decode(codec.encode(document)));
     }
-
     @Test
     void rejectsUnsafeOrIncompleteProfiles() {
         assertThrows(IllegalArgumentException.class,

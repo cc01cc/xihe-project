@@ -21,7 +21,6 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
-
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -32,7 +31,6 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
-
 import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
 import static com.github.tomakehurst.wiremock.client.WireMock.post;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
@@ -41,39 +39,24 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * Real PostgreSQL and HTTP coverage for a concurrent workspace-create quota race.
- *
- * <p>The creation gate locks the owner {@code users} row before counting; two simultaneous
- * {@code POST /api/v1/workspaces} requests at a limit of one must therefore serialize into one
- * created workspace and one stable 409.</p>
- */
 class WorkspaceQuotaConcurrentHttpTest extends AbstractIntegrationTest {
-
     private static final WireMockServer RUNTIME =
             new WireMockServer(wireMockConfig().dynamicPort());
-
     static {
         RUNTIME.start();
     }
-
     @DynamicPropertySource
     static void runtimeUrl(DynamicPropertyRegistry registry) {
         registry.add("cp.mcp.runtime-url", () -> "http://localhost:" + RUNTIME.port());
     }
-
     @Autowired
     private JdbcTemplate jdbc;
-
     @Autowired
     private UserRepository users;
-
     @Autowired
     private JwtTokenProvider tokens;
-
     private UUID owner;
     private String token;
-
     @BeforeEach
     void fixture() throws Exception {
         RUNTIME.resetAll();
@@ -89,7 +72,6 @@ class WorkspaceQuotaConcurrentHttpTest extends AbstractIntegrationTest {
                         .withStatus(200)
                         .withHeader("Content-Type", "application/json")
                         .withBody("{\"status\":\"ok\"}")));
-
         clearQuota();
         String email = "workspace-quota-" + UUID.randomUUID() + "@test.com";
         ResponseEntity<AuthResponse> registration = restClient.postForEntity(
@@ -101,12 +83,10 @@ class WorkspaceQuotaConcurrentHttpTest extends AbstractIntegrationTest {
         owner = user.getId();
         token = tokens.createAccessToken(owner.toString(), email, 0);
     }
-
     @Test
     void concurrentCreatesDoNotExceedTheWorkspaceCap() throws Exception {
         setQuota(1);
         long baseline = ownedWorkspaceCount(owner);
-
         CountDownLatch ready = new CountDownLatch(2);
         CountDownLatch start = new CountDownLatch(1);
         ExecutorService pool = Executors.newFixedThreadPool(2);
@@ -115,15 +95,12 @@ class WorkspaceQuotaConcurrentHttpTest extends AbstractIntegrationTest {
                     () -> createAfterGate(ready, start, "race-a"));
             Future<ResponseEntity<Map>> second = pool.submit(
                     () -> createAfterGate(ready, start, "race-b"));
-
             assertTrue(ready.await(10, TimeUnit.SECONDS),
                     "both HTTP workspace-create workers should reach the start gate");
             start.countDown();
-
             ResponseEntity<Map> firstResponse = first.get(30, TimeUnit.SECONDS);
             ResponseEntity<Map> secondResponse = second.get(30, TimeUnit.SECONDS);
             List<ResponseEntity<Map>> responses = List.of(firstResponse, secondResponse);
-
             long created = responses.stream()
                     .filter(response -> response.getStatusCode() == HttpStatus.CREATED)
                     .count();
@@ -132,13 +109,11 @@ class WorkspaceQuotaConcurrentHttpTest extends AbstractIntegrationTest {
                     .count();
             assertEquals(1, created, "exactly one concurrent create should be accepted");
             assertEquals(1, refused, "the other concurrent create should be quota-refused");
-
             ResponseEntity<Map> accepted = responses.stream()
                     .filter(response -> response.getStatusCode() == HttpStatus.CREATED)
                     .findFirst().orElseThrow();
             assertNotNull(accepted.getBody());
             assertNotNull(accepted.getBody().get("id"));
-
             ResponseEntity<Map> rejected = responses.stream()
                     .filter(response -> response.getStatusCode() == HttpStatus.CONFLICT)
                     .findFirst().orElseThrow();
@@ -148,7 +123,6 @@ class WorkspaceQuotaConcurrentHttpTest extends AbstractIntegrationTest {
             assertEquals(HttpStatus.CONFLICT.value(), problem.get("status"));
             assertTrue(String.valueOf(problem.get("detail")).contains("maxWorkspacesPerUser"),
                     "the problem detail should name the workspace quota key");
-
             assertEquals(baseline + 1, ownedWorkspaceCount(owner),
                     "the refusal must not persist a second owner binding");
         } finally {
@@ -157,7 +131,6 @@ class WorkspaceQuotaConcurrentHttpTest extends AbstractIntegrationTest {
             clearQuota();
         }
     }
-
     private ResponseEntity<Map> createAfterGate(
             CountDownLatch ready, CountDownLatch start, String suffix)
             throws Exception {
@@ -178,7 +151,6 @@ class WorkspaceQuotaConcurrentHttpTest extends AbstractIntegrationTest {
         return restClient.exchange(url("/api/v1/workspaces"), HttpMethod.POST,
                 new HttpEntity<>(body, headers), Map.class);
     }
-
     private long ownedWorkspaceCount(UUID userId) {
         Long count = jdbc.queryForObject(
                 "SELECT count(DISTINCT b.scope_id) FROM grant_preset_bindings b"
@@ -191,7 +163,6 @@ class WorkspaceQuotaConcurrentHttpTest extends AbstractIntegrationTest {
                 Long.class, userId);
         return count == null ? 0 : count;
     }
-
     private void setQuota(long limit) {
         clearQuota();
         jdbc.update("INSERT INTO config (id, layer, domain, config_key, config_value,"
@@ -201,13 +172,11 @@ class WorkspaceQuotaConcurrentHttpTest extends AbstractIntegrationTest {
                 UUID.randomUUID(),
                 Long.toString(limit));
     }
-
     private void clearQuota() {
         jdbc.update("DELETE FROM config WHERE layer = 'instance'"
                 + " AND domain = 'multiuser-policy'"
                 + " AND config_key = 'maxWorkspacesPerUser'");
     }
-
     @AfterAll
     static void stopRuntime() {
         RUNTIME.stop();

@@ -4,21 +4,12 @@ import com.cc01cc.p.xihe.cp.AbstractReusableIntegrationTest;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
-
 import java.util.List;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * task-1914: V280 must move `agent-config` presets+templates into the two tables and remove the
- * retired document keys. This suite reads the real migrated PostgreSQL template, so it proves the
- * SQL itself rather than a test fixture.
- */
 class AgentTemplatesMigrationTest extends AbstractReusableIntegrationTest {
-
     @Autowired private JdbcTemplate jdbc;
-
     @Test
     void agentTemplateTablesExistWithTheExpectedShape() {
         assertEquals(2, count("""
@@ -39,7 +30,6 @@ class AgentTemplatesMigrationTest extends AbstractReusableIntegrationTest {
                  WHERE domain = 'agent-config' AND config_key IN ('presets', 'templates')
                 """), "the retired document keys must be removed, not duplicated");
     }
-
     @Test
     void systemGuardTemplatesLandInTheTable() {
         List<String> ids = jdbc.queryForList("""
@@ -58,7 +48,6 @@ class AgentTemplatesMigrationTest extends AbstractReusableIntegrationTest {
                  WHERE category IS NOT NULL AND template_kind IS NULL
                 """), "a system category without a kind would be an untyped guard");
     }
-
     @Test
     void templatePresetReferenceStaysWithinTheSameScope() {
         assertEquals(0, count("""
@@ -71,7 +60,6 @@ class AgentTemplatesMigrationTest extends AbstractReusableIntegrationTest {
                  )
                 """), "every template must resolve its preset in its own scope");
     }
-
     private int count(String sql) {
         Integer value = jdbc.queryForObject(sql, Integer.class);
         return value == null ? 0 : value;

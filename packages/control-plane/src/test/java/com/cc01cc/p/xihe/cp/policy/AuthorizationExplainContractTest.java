@@ -20,56 +20,25 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * {@code POST /api/v1/authorization/explain} against a real
- * Tomcat, a real tenant guard and a real grant table.
- *
- * <p>The six faces that this class pins:</p>
- *
- * <ol>
- *   <li>anonymous callers are refused (the route is not tenant-exempt, so it is never open);</li>
- *   <li>a holder of the atom gets {@code allowed=true} plus <b>its own</b> grant row cited -- the
- *       positive half, without which the denials below could not distinguish "correctly
- *       refused" from "always refused";</li>
- *   <li>a missing atom is answered with {@code allowed=false}, a level index and a reason token;</li>
- *   <li>another subject's grant never appears in the body -- the subject is the authenticated
- *       principal, not a request field, so there is nothing to point at another user;</li>
- *   <li>{@code sessionId} resolves through the same read face the session APIs use, so an
- *       unreadable/unknown session is {@code 404 SESSION_NOT_FOUND} (one code, no oracle);</li>
- *   <li>a caller with no role in the addressed workspace is stopped by the tenant guard with
- *       {@code 403 WORKSPACE_FORBIDDEN} before the controller runs.</li>
- * </ol>
- *
- * <p>Shape errors stay {@code 400 INVALID_REQUEST}, and a blank {@code resource} is normalised to
- * {@code *} by the controller (so it never reaches the kernel's {@code blank-resource} branch).</p>
- */
 class AuthorizationExplainContractTest extends AbstractReusableIntegrationTest {
-
     private static final String EXPLAIN = "/api/v1/authorization/explain";
-
     @Autowired
     private WorkspaceFixture workspaceFixture;
-
     @Autowired
     private ObjectMapper objectMapper;
-
     @Autowired
     private AuthorizationGrantRepository grantRepository;
-
     @Autowired
     private SessionRepository sessionRepository;
-
     @Test
     void anAnonymousCallerIsRefused() {
         ResponseEntity<String> response = restClient.exchange(baseUrl + EXPLAIN, HttpMethod.POST,
@@ -78,17 +47,13 @@ class AuthorizationExplainContractTest extends AbstractReusableIntegrationTest {
                         || response.getStatusCode() == HttpStatus.FORBIDDEN,
                 "explain must not be anonymous-accessible, got " + response.getStatusCode());
     }
-
-    /** The positive half: an atom the caller really holds is reported as allowed and cited. */
     @Test
     void theHolderOfAnAtomIsAllowedAndSeesTheRowThatAuthorizedIt() {
         AuthResponse caller = registerAuth("t125-holder@test.com");
         UUID userId = UUID.fromString(caller.getUser().getId());
         UUID grantId = grantInstanceAtom(userId, ToolFaceRegistry.ACTION_MANAGE_SCHEDULED_TASK);
-
         ResponseEntity<String> response = post(caller.getAccessToken(), EXPLAIN,
                 Map.of("actionClass", ToolFaceRegistry.ACTION_MANAGE_SCHEDULED_TASK), null);
-
         assertEquals(HttpStatus.OK, response.getStatusCode(), response.getBody());
         JsonNode body = parse(response.getBody());
         assertTrue(body.path("allowed").asBoolean(), response.getBody());
@@ -105,9 +70,6 @@ class AuthorizationExplainContractTest extends AbstractReusableIntegrationTest {
         assertEquals(1, matched.size(), response.getBody());
         assertEquals(grantId.toString(), matched.get(0).path("grantId").asText(),
                 "the referenced row must be the caller's own grant: " + response.getBody());
-        // The row that authorized is an IMPORT (`assigned`), not a live preset
-        // axis, and it cites no template (the helper row has no origin) — the explanation can
-        // never say "the preset authorized this".
         assertEquals(GrantSources.ASSIGNED, matched.get(0).path("grantSource").asText(),
                 response.getBody());
         assertTrue(matched.get(0).path("originPresetId").isNull(),
@@ -116,26 +78,14 @@ class AuthorizationExplainContractTest extends AbstractReusableIntegrationTest {
                         ToolFaceRegistry.ACTION_MANAGE_SCHEDULED_TASK),
                 matched.get(0).path("actionClass").asText(), response.getBody());
     }
-
-    /**
-     * The explain must not lie about the preset: an {@code assigned} row imported
-     * from a template cites that template as PROVENANCE, while the authority stays with the row.
-     *
-     * <p>The template id here is a random UUID with no {@code grant_presets} row behind it —
-     * exactly the orphan case the origin column deliberately leaves unchecked. If a preset row
-     * mattered for the decision, this request would deny; it does not, so citing the
-     * template provably cannot mean the template authorized anything.</p>
-     */
     @Test
     void anImportedRowCitesItsTemplateAsProvenanceAndNotAsAuthority() {
         AuthResponse caller = registerAuth("t933-import@test.com");
         UUID userId = UUID.fromString(caller.getUser().getId());
         UUID templateId = UUID.randomUUID();
         grantInstanceAtom(userId, ToolFaceRegistry.ACTION_MANAGE_SCHEDULED_TASK, templateId);
-
         ResponseEntity<String> response = post(caller.getAccessToken(), EXPLAIN,
                 Map.of("actionClass", ToolFaceRegistry.ACTION_MANAGE_SCHEDULED_TASK), null);
-
         assertEquals(HttpStatus.OK, response.getStatusCode(), response.getBody());
         JsonNode body = parse(response.getBody());
         assertTrue(body.path("allowed").asBoolean(),
@@ -149,18 +99,11 @@ class AuthorizationExplainContractTest extends AbstractReusableIntegrationTest {
                 "an assigned row cites the template its atom was imported from: "
                         + response.getBody());
     }
-
-    /** The negative half: nothing granted, and the answer still names the level and a reason. */
     @Test
     void aMissingAtomIsReportedWithItsLevelAndReason() {
         AuthResponse caller = registerAuth("t125-denied@test.com");
-
-        // The USER role that every registration materializes carries read/write/delete/exec/network at
-        // "*" (V87__dynamic_access_roles.sql:170-176); MANAGE_ROLES is SUPER_ADMIN/ADMIN only
-        // (the seed migration), so this caller has levels and still nothing that matches.
         ResponseEntity<String> response = post(caller.getAccessToken(), EXPLAIN,
                 Map.of("actionClass", ToolFaceRegistry.ACTION_MANAGE_ROLES), null);
-
         assertEquals(HttpStatus.OK, response.getStatusCode(),
                 "a refusal is a successful explanation, not an HTTP error: " + response.getBody());
         JsonNode body = parse(response.getBody());
@@ -179,8 +122,6 @@ class AuthorizationExplainContractTest extends AbstractReusableIntegrationTest {
         assertFalse(body.path("evaluatedLevels").get(0).path("matched").asBoolean(),
                 response.getBody());
     }
-
-    /** Two subjects, two rows: the explanation of one never cites the other. */
     @Test
     void anotherSubjectsGrantNeverAppearsInTheBody() {
         AuthResponse alice = registerAuth("t125-alice@test.com");
@@ -190,10 +131,8 @@ class AuthorizationExplainContractTest extends AbstractReusableIntegrationTest {
         UUID aliceGrant = grantInstanceAtom(aliceId, ToolFaceRegistry.ACTION_MANAGE_SCHEDULED_TASK);
         UUID bobGrant = grantInstanceAtom(bobId, ToolFaceRegistry.ACTION_MANAGE_SCHEDULED_TASK);
         assertNotEquals(aliceGrant, bobGrant);
-
         ResponseEntity<String> response = post(alice.getAccessToken(), EXPLAIN,
                 Map.of("actionClass", ToolFaceRegistry.ACTION_MANAGE_SCHEDULED_TASK), null);
-
         assertEquals(HttpStatus.OK, response.getStatusCode(), response.getBody());
         assertTrue(parse(response.getBody()).path("allowed").asBoolean(), response.getBody());
         assertTrue(response.getBody().contains(aliceGrant.toString()),
@@ -203,8 +142,6 @@ class AuthorizationExplainContractTest extends AbstractReusableIntegrationTest {
         assertFalse(response.getBody().contains(bobId.toString()),
                 "another subject's id must never be echoed: " + response.getBody());
     }
-
-    /** sessionId goes through requireReadable: unknown -> 404, readable -> 200 and same scope. */
     @Test
     void aSessionIdResolvesThroughTheSessionReadFace() {
         AuthResponse owner = registerAuth("t125-session@test.com");
@@ -213,60 +150,48 @@ class AuthorizationExplainContractTest extends AbstractReusableIntegrationTest {
         Session session = new Session(workspaceId.toString(), ownerId, "t125 explain session");
         session.setId(UUID.randomUUID());
         session = sessionRepository.save(session);
-
         ResponseEntity<String> unknown = post(owner.getAccessToken(), EXPLAIN,
                 Map.of("actionClass", ToolFaceRegistry.ACTION_READ,
                         "sessionId", UUID.randomUUID().toString()), workspaceId.toString());
         assertEquals(HttpStatus.NOT_FOUND, unknown.getStatusCode(), unknown.getBody());
         assertEquals("SESSION_NOT_FOUND", problemCode(unknown.getBody()));
-
         ResponseEntity<String> readable = post(owner.getAccessToken(), EXPLAIN,
                 Map.of("actionClass", ToolFaceRegistry.ACTION_READ,
                         "sessionId", session.getId().toString()), workspaceId.toString());
         assertEquals(HttpStatus.OK, readable.getStatusCode(), readable.getBody());
         JsonNode body = parse(readable.getBody());
         assertEquals(1, body.path("evaluatedLevels").size(), readable.getBody());
-
         ResponseEntity<String> malformed = post(owner.getAccessToken(), EXPLAIN,
                 Map.of("actionClass", ToolFaceRegistry.ACTION_READ, "sessionId", "not-a-uuid"),
                 workspaceId.toString());
         assertEquals(HttpStatus.BAD_REQUEST, malformed.getStatusCode(), malformed.getBody());
         assertEquals("INVALID_REQUEST", problemCode(malformed.getBody()));
     }
-
-    /** A stranger addressing someone else's workspace is stopped before the controller. */
     @Test
     void aCallerWithoutARoleInTheAddressedWorkspaceIsRefusedByTheTenantGuard() {
         AuthResponse owner = registerAuth("t125-owner@test.com");
         AuthResponse stranger = registerAuth("t125-stranger@test.com");
         UUID workspaceId = workspaceFixture
                 .createOwnedWorkspace("t125 stranger ws", owner.getUser().getId()).getId();
-
         ResponseEntity<String> response = post(stranger.getAccessToken(), EXPLAIN,
                 Map.of("actionClass", ToolFaceRegistry.ACTION_READ), workspaceId.toString());
-
         assertEquals(HttpStatus.FORBIDDEN, response.getStatusCode(), response.getBody());
         assertEquals("WORKSPACE_FORBIDDEN", problemCode(response.getBody()));
     }
-
-    /** Request-shape errors are 400 with the offending key named; a blank resource is normalised. */
     @Test
     void requestShapeErrorsStayInvalidRequest() {
         AuthResponse caller = registerAuth("t125-shape@test.com");
-
         ResponseEntity<String> missing = post(caller.getAccessToken(), EXPLAIN,
                 Map.of("resource", "a.md"), null);
         assertEquals(HttpStatus.BAD_REQUEST, missing.getStatusCode(), missing.getBody());
         assertEquals("INVALID_REQUEST", problemCode(missing.getBody()));
         assertTrue(missing.getBody().contains("actionClass is required"), missing.getBody());
-
         Map<String, Object> nonString = new LinkedHashMap<>();
         nonString.put("actionClass", ToolFaceRegistry.ACTION_READ);
         nonString.put("resource", 5);
         ResponseEntity<String> badResource = post(caller.getAccessToken(), EXPLAIN, nonString, null);
         assertEquals(HttpStatus.BAD_REQUEST, badResource.getStatusCode(), badResource.getBody());
         assertEquals("INVALID_REQUEST", problemCode(badResource.getBody()));
-
         ResponseEntity<String> blank = post(caller.getAccessToken(), EXPLAIN,
                 Map.of("actionClass", ToolFaceRegistry.ACTION_READ, "resource", "   "), null);
         assertEquals(HttpStatus.OK, blank.getStatusCode(), blank.getBody());
@@ -274,14 +199,9 @@ class AuthorizationExplainContractTest extends AbstractReusableIntegrationTest {
         assertTrue(miss.isNull() || !"blank-resource".equals(miss.path("reason").asText()),
                 "a blank resource is normalised to * before the kernel: " + blank.getBody());
     }
-
-    // ------------------------------------------------------------------ helpers
-
     private UUID grantInstanceAtom(UUID subjectId, String actionClass) {
         return grantInstanceAtom(subjectId, actionClass, null);
     }
-
-    /** {@code assigned} rows carry an optional template provenance (never a filter). */
     private UUID grantInstanceAtom(UUID subjectId, String actionClass, UUID originPresetId) {
         ArrayNode permissions = objectMapper.createArrayNode();
         ObjectNode atom = objectMapper.createObjectNode();
@@ -296,7 +216,6 @@ class AuthorizationExplainContractTest extends AbstractReusableIntegrationTest {
         grant.setPermissions(permissions);
         return grantRepository.save(grant).getId();
     }
-
     private AuthResponse registerAuth(String email) {
         ResponseEntity<AuthResponse> response = restClient.postForEntity(
                 baseUrl + "/api/v1/auth/register",
@@ -305,7 +224,6 @@ class AuthorizationExplainContractTest extends AbstractReusableIntegrationTest {
         assertNotNull(response.getBody());
         return response.getBody();
     }
-
     private JsonNode parse(String body) {
         try {
             return objectMapper.readTree(body);
@@ -313,13 +231,11 @@ class AuthorizationExplainContractTest extends AbstractReusableIntegrationTest {
             throw new AssertionError("unparseable body: " + body, unparseable);
         }
     }
-
     private ResponseEntity<String> post(String token, String path, Map<String, Object> body,
                                         String workspaceId) {
         return restClient.exchange(baseUrl + path, HttpMethod.POST,
                 new HttpEntity<>(body, jsonHeaders(token, workspaceId)), String.class);
     }
-
     private static HttpHeaders jsonHeaders(String token, String workspaceId) {
         HttpHeaders headers = new HttpHeaders();
         if (token != null) {
@@ -330,7 +246,6 @@ class AuthorizationExplainContractTest extends AbstractReusableIntegrationTest {
         }
         return headers;
     }
-
     private static String problemCode(String body) {
         if (body == null) {
             return null;

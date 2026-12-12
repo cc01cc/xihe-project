@@ -1,11 +1,8 @@
 package com.cc01cc.p.xihe.cp.policy;
 
 import org.springframework.jdbc.core.JdbcTemplate;
-
 import com.cc01cc.p.xihe.cp.support.TestWorkspaceCleanup;
-
 import com.cc01cc.p.xihe.cp.integration.WorkspaceFixture;
-
 import com.cc01cc.p.xihe.cp.AbstractReusableIntegrationTest;
 import com.cc01cc.p.xihe.cp.auth.AuthResponse;
 import com.cc01cc.p.xihe.cp.auth.AuthService;
@@ -32,28 +29,17 @@ import tools.jackson.databind.node.ObjectNode;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * Credential evaluation across the three snapshot layers —
- * {@code {credential_use, credential:<id>}} must be rejected when any one of the
- * principal grant, the Workspace binding cap or the Session snapshot lacks the atom,
- * and pass when all three carry it. Spawn child caps come from the active-binding
- * gate ({@code resolveCapFor}), never from a now-dropped Session identity column.
- */
 class CredentialThreeLayerAuthorizationTest extends AbstractReusableIntegrationTest {
-
     @Autowired
     private JdbcTemplate jdbcTemplate;
-
     @Autowired private GrantAuthorizationService grantAuthorizationService;
     @Autowired private AgentPrincipalService agentPrincipalService;
     @Autowired private SessionService sessionService;
@@ -67,12 +53,10 @@ class CredentialThreeLayerAuthorizationTest extends AbstractReusableIntegrationT
     @Autowired private WorkspaceRepository workspaceRepository;
     @Autowired private WorkspaceFixture workspaceFixture;
     @Autowired private ObjectMapper objectMapper;
-
     private String userId;
     private UUID workspaceId;
     private UUID principalId;
     private final List<UUID> sessionIds = new ArrayList<>();
-
     @AfterEach
     void cleanFixtures() {
         sessionIds.forEach(sessionRepository::deleteById);
@@ -100,7 +84,6 @@ class CredentialThreeLayerAuthorizationTest extends AbstractReusableIntegrationT
             userRepository.deleteById(userUuid);
         }
     }
-
     @Test
     void credentialRequestsRejectWhenAnyLayerLacksTheAtomAndPassWhenAllCarryIt() {
         String resource = "credential:" + UUID.randomUUID();
@@ -112,44 +95,35 @@ class CredentialThreeLayerAuthorizationTest extends AbstractReusableIntegrationT
                 List.of(resource), ToolShape.STRUCTURED, userId, workspaceId.toString(),
                 session.getId().toString(), responder.principalId().toString(),
                 responder.participantId().toString());
-
         assertFalse(grantAuthorizationService.allows(request),
                 "the Workspace binding cap layer must reject while the cap lacks the atom");
-
         agentPrincipalService.setWorkspaceCap(userId, workspaceId, principalId, credentialAtom);
         assertTrue(grantAuthorizationService.allows(request),
                 "principal grant ∩ binding cap ∩ Session snapshot all carry the atom");
-
         setSessionPermission(session, responder, objectMapper.createArrayNode());
         assertFalse(grantAuthorizationService.allows(request),
                 "the Session snapshot layer must reject while it lacks the atom");
-
         setSessionPermission(session, responder, credentialAtom);
         assertTrue(grantAuthorizationService.allows(request),
                 "all three layers carry the atom after the Session snapshot is widened");
-
         grantRepository.deleteAll(grantRepository.findBySubjectTypeAndSubjectId(
                 GrantPrincipalPathResolver.AGENT_PRINCIPAL, principalId));
         assertFalse(grantAuthorizationService.allows(request),
                 "the principal grant layer must reject while it lacks the atom");
     }
-
     @Test
     void spawnChildCapGateRejectsPrincipalWithoutAnActiveWorkspaceBinding() {
         String resource = "credential:" + UUID.randomUUID();
         ArrayNode credentialAtom = credentialAtom("credential_use", resource);
         registerWorkspacePrincipalAndSession(credentialAtom);
-
         AgentPrincipal unbound = agentPrincipalService.createPrincipal(userId, "unboundAgent",
                 null, snapshotOf("[{\"actionClass\":\"read\"}]"));
         CpApiException refused = assertThrows(CpApiException.class,
                 () -> agentPrincipalService.resolveCapFor(
                         unbound.getId().toString(), workspaceId.toString()));
-
         assertEquals(org.springframework.http.HttpStatus.FORBIDDEN, refused.getStatus(),
                 "spawn child cap must come from the D-49 active-binding gate, never a Session column");
     }
-
     private Session registerWorkspacePrincipalAndSession(ArrayNode sessionSnapshot) {
         String email = "cred-layer-" + UUID.randomUUID() + "@test.com";
         User user = authService.registerUser(
@@ -157,7 +131,6 @@ class CredentialThreeLayerAuthorizationTest extends AbstractReusableIntegrationT
         AuthResponse registered = authService.issueTokens(user, workspaceFixture.createOwnedWorkspace("Fixture Workspace", user.getId().toString()).getId().toString());
         userId = user.getId().toString();
         workspaceId = UUID.fromString(registered.getWorkspaceId());
-
         AuthorizationGrant manageGrant = new AuthorizationGrant();
         manageGrant.setId(UUID.randomUUID());
         manageGrant.setSubjectType("user");
@@ -165,25 +138,16 @@ class CredentialThreeLayerAuthorizationTest extends AbstractReusableIntegrationT
         manageGrant.setGranterType("user");
         manageGrant.setGranterId(user.getId());
         manageGrant.setSource("assigned");
-        // MANAGE_WORKSPACE_AGENTS for the cap write, plus credential_use@* so the
-        // operator ceiling of setWorkspaceCap covers the concrete test id.
         manageGrant.setPermissions(snapshotOf("""
                 [{"actionClass":"MANAGE_WORKSPACE_AGENTS"},
                  {"actionClass":"credential_use","resource":"credential:*"}]
                 """).get("permissions"));
         grantRepository.save(manageGrant);
-
         AgentPrincipal principal = agentPrincipalService.createPrincipal(userId, "credLayerAgent",
                 null, snapshotOf("[{\"actionClass\":\"read\"}]"));
         principalId = principal.getId();
         agentPrincipalService.setWorkspaceCap(userId, workspaceId, principalId,
                 objectMapper.createArrayNode());
-
-        // role 行是唯一权威源：求值只看 source='assigned' 的行；
-        // creation 物化的 role 行（默认实例角色，一原子一行）才是权威源，所以把 credential 原子
-        // 合进 role 行，而不是 agent_default 行。
-        // creation 不写快照行；把 credential 原子作为一条**新的**
-        // source='assigned' 行写入（role 行一原子一行，避免把两个原子塞进同一行触发 uq 约束）。
         AuthorizationGrant credentialRoleRow = new AuthorizationGrant();
         credentialRoleRow.setGranterType(GrantPrincipalPathResolver.USER);
         credentialRoleRow.setGranterId(UUID.fromString(userId));
@@ -193,19 +157,14 @@ class CredentialThreeLayerAuthorizationTest extends AbstractReusableIntegrationT
         credentialRoleRow.setReadState("read");
         credentialRoleRow.setPermissions(sessionSnapshot);
         grantRepository.saveAndFlush(credentialRoleRow);
-
         Session session = new Session(workspaceId.toString(), userId, "cred-layer-session");
         session.setId(UUID.randomUUID());
         session.setConfigSnapshot(objectMapper.createObjectNode());
         sessionRepository.saveAndFlush(session);
-        // Grant evaluation resolves the Session's agent path through the
-        // PRIMARY participant row; the dropped sessions.agent_principal_id column cannot
-        // stand in for it.
         bindPrimaryParticipant(session.getId().toString(), principalId.toString());
         sessionIds.add(session.getId());
         return session;
     }
-
     private void setSessionPermission(Session session, SessionParticipantService.Responder responder,
                                       ArrayNode permission) {
         sessionParticipantService.update(userId, workspaceId.toString(), session.getId().toString(),
@@ -213,7 +172,6 @@ class CredentialThreeLayerAuthorizationTest extends AbstractReusableIntegrationT
                 new SessionParticipantService.UpdateRequest(null, null, null, null, null, null,
                         true, toPermissionInputs(permission)));
     }
-
     private List<SessionParticipantService.PermissionAtomInput> toPermissionInputs(ArrayNode atoms) {
         List<SessionParticipantService.PermissionAtomInput> inputs = new ArrayList<>();
         for (JsonNode atom : atoms) {
@@ -222,7 +180,6 @@ class CredentialThreeLayerAuthorizationTest extends AbstractReusableIntegrationT
         }
         return inputs;
     }
-
     private ArrayNode credentialAtom(String actionClass, String resource) {
         ArrayNode atoms = objectMapper.createArrayNode();
         ObjectNode atom = objectMapper.createObjectNode();
@@ -231,7 +188,6 @@ class CredentialThreeLayerAuthorizationTest extends AbstractReusableIntegrationT
         atoms.add(atom);
         return atoms;
     }
-
     private ArrayNode atomsOf(String... actionClasses) {
         ArrayNode atoms = objectMapper.createArrayNode();
         for (String actionClass : actionClasses) {
@@ -241,7 +197,6 @@ class CredentialThreeLayerAuthorizationTest extends AbstractReusableIntegrationT
         }
         return atoms;
     }
-
     private JsonNode snapshotOf(String permissionsJson) {
         try {
             ObjectNode snapshot = objectMapper.createObjectNode();

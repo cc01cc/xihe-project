@@ -2,7 +2,6 @@ package com.cc01cc.p.xihe.cp.mcp.proxy;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-
 import static com.cc01cc.p.xihe.cp.mcp.proxy.McpProxyConstants.OUTBOUND_POLICY_HEADERS;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
@@ -13,20 +12,13 @@ import java.util.List;
 import java.util.Map;
 import com.cc01cc.p.xihe.cp.mcp.ToolNameRewriter;
 
-
-/** MCP 协议层纯函数（JSON-RPC 信封 / SSE 解包 / 协议版本协商）。 */
 public final class McpProxyProtocol {
-
     private final ObjectMapper objectMapper;
-
     private static final Logger logger =
             LoggerFactory.getLogger(McpProxyProtocol.class);
-
-
     public McpProxyProtocol(ObjectMapper objectMapper) {
         this.objectMapper = objectMapper;
     }
-
     public String jsonRpcEnvelope(int status, String requestBody, String upstreamBody) {
         if (status < 200 || status >= 300 || upstreamBody == null || upstreamBody.isBlank()) {
             return upstreamBody;
@@ -38,7 +30,6 @@ public final class McpProxyProtocol {
             }
             ObjectNode result = (ObjectNode) parsed;
             if (!result.has("resultType")) {
-                // Spec 2026-07-28: modern `Result.resultType` is required (servers MUST include it).
                 result.put("resultType", "complete");
             }
             ObjectNode envelope = objectMapper.createObjectNode();
@@ -51,7 +42,6 @@ public final class McpProxyProtocol {
             return upstreamBody;
         }
     }
-
     public String unwrapSseToJson(String body) {
         if (body == null || body.isBlank()) {
             return body;
@@ -100,7 +90,6 @@ public final class McpProxyProtocol {
                 }
                 case "event", "id", "retry" -> sawSseField = true;
                 default -> {
-                    // Unknown SSE fields are ignored by the EventSource processing model.
                 }
             }
         }
@@ -114,7 +103,6 @@ public final class McpProxyProtocol {
         }
         return candidate;
     }
-
     private String parseEventData(StringBuilder eventData, boolean eventHasData, String candidate) {
         if (!eventHasData) {
             return candidate;
@@ -133,7 +121,6 @@ public final class McpProxyProtocol {
         }
         return candidate;
     }
-
     public static void copyOutboundPolicyHeaders(HttpHeaders headers, HttpRequest.Builder builder) {
         for (String headerName : OUTBOUND_POLICY_HEADERS) {
             String value = headers.getFirst(headerName);
@@ -142,12 +129,6 @@ public final class McpProxyProtocol {
             }
         }
     }
-
-    /**
-     * Web_fetch targets are a CP-owned policy axis. The header is
-     * written only for that tool; every other tool gets no target list at all,
-     * so Runtime's environment fallback cannot make a non-web tool inherit it.
-     */
     public static void applyWebFetchTargetPolicy(
             HttpHeaders headers, String toolName, java.util.List<String> allowlist) {
         if (!"web_fetch".equals(toolName)) {
@@ -156,8 +137,6 @@ public final class McpProxyProtocol {
         headers.set("X-Xihe-Web-Fetch-Allowed-Hosts", webFetchTargetHeader(allowlist == null
                 ? "" : String.join(",", allowlist)));
     }
-
-    /** Empty instance configuration must be explicit on the wire, not an omitted header. */
     public static String webFetchTargetHeader(String raw) {
         if (raw == null || raw.isBlank()) {
             return "none";
@@ -169,7 +148,6 @@ public final class McpProxyProtocol {
                 .toList());
         return normalized.isEmpty() ? "none" : normalized;
     }
-
     public void copyDomainCorrelationHeaders(HttpHeaders headers, HttpRequest.Builder builder) {
         for (String headerName : List.of(
                 "X-Tool-Call-Id", "X-Mcp-Invocation-Id", "X-Job-Id",
@@ -180,14 +158,12 @@ public final class McpProxyProtocol {
             }
         }
     }
-
     public static String backendFromIssued(String issuedName) {
         if (issuedName == null) {
             return null;
         }
         return new ToolNameRewriter().removePrefix(issuedName)[1];
     }
-
     public String normalizeRuntimeBody(String body, String protocolVersion, String buildVersion) {
         try {
             JsonNode parsed = objectMapper.readTree(body);
@@ -198,7 +174,6 @@ public final class McpProxyProtocol {
             if ("initialize".equals(method) || "server/discover".equals(method)) {
                 return body;
             }
-
             ObjectNode params = request.get("params") instanceof ObjectNode existing
                 ? existing
                 : objectMapper.createObjectNode();
@@ -219,11 +194,9 @@ public final class McpProxyProtocol {
             return body;
         }
     }
-
     public JsonNode readJsonRpcId(String body) {
         return readJsonRpcId(objectMapper, body);
     }
-
     public static JsonNode readJsonRpcId(ObjectMapper mapper, String body) {
         try {
             JsonNode id = mapper.readTree(body).get("id");
@@ -235,7 +208,6 @@ public final class McpProxyProtocol {
         }
         return mapper.getNodeFactory().numberNode(1);
     }
-
     public String extractProtocolVersion(String body) {
         try {
             JsonNode root = objectMapper.readTree(body);
@@ -249,7 +221,6 @@ public final class McpProxyProtocol {
             return null;
         }
     }
-
     public String negotiatedProtocolVersion(String responseBody) {
         if (responseBody == null || responseBody.isBlank()) {
             return null;

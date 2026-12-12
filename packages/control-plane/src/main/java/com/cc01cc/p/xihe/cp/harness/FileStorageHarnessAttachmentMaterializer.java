@@ -2,21 +2,16 @@ package com.cc01cc.p.xihe.cp.harness;
 
 import com.cc01cc.p.xihe.cp.files.FileStorageService;
 import org.springframework.stereotype.Service;
-
 import java.io.InputStream;
 import java.util.Map;
 import java.util.UUID;
 
-/** Materializes imported bytes through the existing CP file/blob service. */
 @Service
 public class FileStorageHarnessAttachmentMaterializer implements HarnessAttachmentMaterializer {
-
     private final FileStorageService files;
-
     public FileStorageHarnessAttachmentMaterializer(FileStorageService files) {
         this.files = files;
     }
-
     @Override
     public UUID materialize(
             UUID workspaceId,
@@ -37,7 +32,6 @@ public class FileStorageHarnessAttachmentMaterializer implements HarnessAttachme
                 Math.max(1, sizeBytes))
                 .id();
     }
-
     @Override
     public void discard(UUID workspaceId, UUID ownerUserId, UUID fileId) {
         files.softDelete(fileId, ownerUserId);

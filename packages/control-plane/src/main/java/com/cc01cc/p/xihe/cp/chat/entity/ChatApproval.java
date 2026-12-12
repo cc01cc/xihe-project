@@ -1,7 +1,6 @@
 package com.cc01cc.p.xihe.cp.chat.entity;
 
 import com.cc01cc.p.xihe.cp.persistence.entity.UuidStringConverter;
-
 import jakarta.persistence.Column;
 import jakarta.persistence.Convert;
 import jakarta.persistence.Entity;
@@ -9,115 +8,74 @@ import jakarta.persistence.Id;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
-
 import java.time.Instant;
 import java.util.UUID;
 
 @Entity
 @Table(name = "approval_requests")
 public class ChatApproval {
-
     @Id
     @Column(name = "request_id", columnDefinition = "uuid")
     private UUID requestId;
-
     @Column(name = "run_id", nullable = false, length = 36)
     @Convert(converter = UuidStringConverter.class)
     private String runId;
-
     @Column(name = "session_id", nullable = false, length = 36)
     @Convert(converter = UuidStringConverter.class)
     private String sessionId;
-
     @Column(name = "user_id", nullable = false, length = 36)
     @Convert(converter = UuidStringConverter.class)
     private String userId;
-
     @Column(name = "workspace_id", nullable = false, length = 36)
     @Convert(converter = UuidStringConverter.class)
     private String workspaceId;
-
     @Column(nullable = false, length = 80)
     private String tool;
-
     @Column(nullable = false, length = 512)
     private String action;
-
     @Column(columnDefinition = "TEXT")
     private String details;
-
     @Column(nullable = false, length = 24)
     private String state;
-
     @Column
     private Boolean approved;
-
     @Column(name = "expires_at", nullable = false)
     private Instant expiresAt;
-
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
-
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
-
     @Column(name = "decided_at")
     private Instant decidedAt;
-
     @Column(name = "dispatch_error_code", length = 64)
     private String dispatchErrorCode;
-
     @Column(name = "grant_consumed_at")
     private Instant grantConsumedAt;
-
     @Column(name = "arguments_hash", length = 96)
     private String argumentsHash;
-
-    /** Wire name of the terminal decision; null when the row carries none. */
     @Column(name = "decision_kind", length = 32)
     private String decisionKind;
-
     @Column(name = "policy_summary", columnDefinition = "TEXT")
     private String policySummary;
-
     @Column(name = "mode_at_grant", length = 32)
     private String modeAtGrant;
-
-    /** Durable policy revision (monotonic counter, bumped by rule/face mutations); null = not recorded. */
     @Column(name = "policy_revision")
     private Long policyRevision;
-
-    /** workspace.generation captured by the atomic decision claim; null = not recorded. */
     @Column(name = "sandbox_generation")
     private Integer sandboxGeneration;
-
-    /** Granted reuse tier (once|session|saved); a null value is read as once. */
     @Column(name = "reuse_scope", length = 16)
     private String reuseScope;
-
-    /**
-     * Durable creation provenance — {@code cp_gate} (CP policy gate asked for
-     * approval) or {@code agent_relay} (model explicitly requested approval via
-     * {@code request_approval}); {@code null} = origin not recorded.
-     */
     @Column(name = "origin", length = 16)
     private String origin;
-
-    /** Provenance of a CP-gate-created approval row. */
     public static final String ORIGIN_CP_GATE = "cp_gate";
-
-    /** Provenance of an Agent-relayed (model-initiated) approval row. */
     public static final String ORIGIN_AGENT_RELAY = "agent_relay";
-
     public ChatApproval() {}
-
     public ChatApproval(String requestId, String runId, String sessionId, String userId,
                         String workspaceId, String tool, String action, String details,
                         String state, Instant expiresAt) {
         this(requestId, runId, sessionId, userId, workspaceId, tool, action, details,
                 state, expiresAt, null);
     }
-
     public ChatApproval(String requestId, String runId, String sessionId, String userId,
                         String workspaceId, String tool, String action, String details,
                         String state, Instant expiresAt,
@@ -134,19 +92,16 @@ public class ChatApproval {
         this.expiresAt = expiresAt;
         this.argumentsHash = argumentsHash;
     }
-
     @PrePersist
     protected void onCreate() {
         Instant now = Instant.now();
         createdAt = now;
         updatedAt = now;
     }
-
     @PreUpdate
     protected void onUpdate() {
         updatedAt = Instant.now();
     }
-
     public UUID getRequestId() { return requestId; }
     public String getRunId() { return runId; }
     public String getSessionId() { return sessionId; }
@@ -162,7 +117,6 @@ public class ChatApproval {
     public Instant getUpdatedAt() { return updatedAt; }
     public Instant getDecidedAt() { return decidedAt; }
     public String getDispatchErrorCode() { return dispatchErrorCode; }
-
     public void setState(String state) { this.state = state; }
     public void setApproved(Boolean approved) { this.approved = approved; }
     public void setDecisionKind(String decisionKind) { this.decisionKind = decisionKind; }
@@ -182,7 +136,6 @@ public class ChatApproval {
     public void setPolicyRevision(Long policyRevision) { this.policyRevision = policyRevision; }
     public void setSandboxGeneration(Integer sandboxGeneration) { this.sandboxGeneration = sandboxGeneration; }
     public void setReuseScope(String reuseScope) { this.reuseScope = reuseScope; }
-
     public String getOrigin() { return origin; }
     public void setOrigin(String origin) { this.origin = origin; }
 }

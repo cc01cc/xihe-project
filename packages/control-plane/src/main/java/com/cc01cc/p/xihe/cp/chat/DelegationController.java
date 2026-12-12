@@ -17,26 +17,19 @@ import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
-
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
 
-/**
- * Human delegation surface. The read view and the spawn route (POST …/delegation-spawn) share this
- * controller; a spawn that needs consent answers with an approval request until a grant is replayed.
- */
 @RestController
 @RequestMapping("/api/v1/sessions/{sessionId}")
 public class DelegationController {
-
     private final SessionService sessionService;
     private final DelegationBudgetService delegationBudgetService;
     private final ChatSubmissionService chatSubmissionService;
     private final AgentSpawnAuthorizationService spawnAuthorization;
     private final ChatRunReadService chatRunReadService;
     private final ApplicationEventPublisher eventPublisher;
-
     public DelegationController(SessionService sessionService,
                                 DelegationBudgetService delegationBudgetService,
                                 ChatSubmissionService chatSubmissionService,
@@ -50,12 +43,6 @@ public class DelegationController {
         this.chatRunReadService = chatRunReadService;
         this.eventPublisher = eventPublisher;
     }
-
-    /**
-     * Read-only delegation budget view. Resolved at the same evaluation point as the budget
-     * gate ({@link DelegationBudgetService#usageFor}); an unreadable stored policy fails
-     * closed with the gate's own 409 DELEGATION_POLICY_INVALID.
-     */
     @PreAuthorize("isAuthenticated()")
     @GetMapping("/delegation-usage")
     public ResponseEntity<?> usage(@PathVariable String sessionId) {
@@ -96,12 +83,6 @@ public class DelegationController {
         body.put("disabled", usage.disabled());
         return ResponseEntity.ok(body);
     }
-    /**
-     * Human delegation spawn. Capability first (SPAWN_AGENT evaluated as
-     * capability atoms through the existing spawn grant/policy gate — no role-name checks anywhere),
-     * then the budget gate inside the parent Session+Run locks, then creation. The ask answer travels
-     * as 202 + approvalRequestId; the client re-POSTs with the same Idempotency-Key after grant.
-     */
     @PreAuthorize("isAuthenticated()")
     @PostMapping("/delegation-spawn")
     public ResponseEntity<?> spawn(@PathVariable String sessionId,
@@ -132,7 +113,6 @@ public class DelegationController {
         if (task.length() > 4000) {
             return invalidRequest("task must be at most 4000 characters");
         }
-
         Session session;
         try {
             session = sessionService.requireCurrent(sessionId, userId, workspaceId);
@@ -143,16 +123,12 @@ public class DelegationController {
         if (parentRun == null) {
             return invalidRequest("The parent session has no run to delegate from");
         }
-
-        // T2: refuse disabled / count-exhausted roots BEFORE the ask gate parks an approval
-        // (a human must never be asked to approve a delegation that cannot be created).
         try {
             delegationBudgetService.requireUsableForDelegation(session);
         } catch (CpApiException refused) {
             return ProblemDetailsHandler.problemResponse(refused.getStatus(), refused.getCode(),
                     refused.getMessage());
         }
-
         String authorizationBody = chatSubmissionService.delegationAuthorizationBody(task);
         ChatSubmissionService.SpawnInvocation invocation = new ChatSubmissionService.SpawnInvocation(
                 parentRun.getId().toString(), idempotencyKey, session.getId().toString(), null,
@@ -171,14 +147,11 @@ public class DelegationController {
             pendingBody.put("retryHeader", AgentSpawnAuthorizationService.APPROVAL_GRANT_HEADER);
             return ResponseEntity.status(HttpStatus.ACCEPTED).body(pendingBody);
         }
-
         ChatSubmissionService.SpawnResult result;
         try {
             result = chatSubmissionService.createDelegation(parentRun.getId().toString(),
                     principalId.toString(), task, idempotencyKey, gate.authorization());
         } catch (com.cc01cc.p.xihe.cp.chat.spawn.AgentTargetRefusedException refused) {
-            // The durable row is written by the delegation coordinator after the
-            // transaction rolls back; this method only maps the carried refusal to the problem shape.
             return ProblemDetailsHandler.problemResponse(refused.getStatus(), refused.getCode(),
                     refused.getMessage());
         } catch (CpApiException e) {
@@ -192,7 +165,6 @@ public class DelegationController {
                     + "childRunId={} failureType={}", parentRun.getId(), result.runId(),
                     e.getClass().getSimpleName(), e);
         }
-
         Session childSession = sessionService.requireCurrent(result.sessionId(), userId, workspaceId);
         DelegationBudgetService.DelegationUsage usage = delegationBudgetService.usageFor(childSession);
         Map<String, Object> created = new LinkedHashMap<>();
@@ -204,7 +176,6 @@ public class DelegationController {
         return ResponseEntity.status(HttpStatus.CREATED).header("Location",
                 "/api/v1/sessions/" + result.sessionId()).body(created);
     }
-
     private Map<String, Object> toBudgetBody(DelegationBudgetService.DelegationUsage usage) {
         Map<String, Object> budget = new LinkedHashMap<>();
         budget.put("rootSessionId", usage.rootSessionId());
@@ -218,18 +189,15 @@ public class DelegationController {
         budget.put("disabled", usage.disabled());
         return budget;
     }
-
     private static String text(Object value, String field) {
         if (!(value instanceof String text) || text.isBlank()) {
             throw new CpApiException(HttpStatus.BAD_REQUEST, "INVALID_REQUEST", field + " is required");
         }
         return text;
     }
-
     private static ResponseEntity<?> invalidRequest(String detail) {
         return ProblemDetailsHandler.problemResponse(HttpStatus.BAD_REQUEST, "INVALID_REQUEST", detail);
     }
-
     private static final org.slf4j.Logger logger =
             org.slf4j.LoggerFactory.getLogger(DelegationController.class);
 }

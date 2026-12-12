@@ -1,7 +1,6 @@
 package com.cc01cc.p.xihe.cp.chat.service;
 
 import com.cc01cc.p.xihe.cp.principal.service.AgentPrincipalService;
-
 import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.principal.entity.AgentPrincipal;
 import com.cc01cc.p.xihe.cp.credentials.entity.Credential;
@@ -16,7 +15,6 @@ import com.cc01cc.p.xihe.cp.skill.SkillBindingRepository;
 import tools.jackson.databind.JsonNode;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
-
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -24,25 +22,15 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
-/**
- * The upper-layer pools and baselines the Session grant is intersected with.
- *
- * <p>Read-only on purpose: nothing here writes, and nothing here decides what a Run sees. The
- * Session grant service combines these answers; keeping them in one place is what prevents a
- * second copy of "what is the workspace pool" or "what did the template allow".</p>
- */
 @Component
 public class SessionGrantPools {
-
     private static final UUID NIL = new UUID(0L, 0L);
-
     private final WorkspaceMcpScopeService workspaceMcp;
     private final AgentPrincipalRepository principals;
     private final AgentPrincipalService principalService;
     private final SkillBindingRepository skillBindings;
     private final CredentialRepository credentials;
     private final SessionParticipantService participants;
-
     public SessionGrantPools(WorkspaceMcpScopeService workspaceMcp,
                              AgentPrincipalRepository principals,
                              AgentPrincipalService principalService,
@@ -56,8 +44,6 @@ public class SessionGrantPools {
         this.credentials = credentials;
         this.participants = participants;
     }
-
-    /** The workspace's effective MCP server names (the layer-2 pool). */
     public List<String> workspacePool(UUID workspaceId) {
         if (workspaceId == null) {
             return List.of();
@@ -67,12 +53,9 @@ public class SessionGrantPools {
                 .map(WorkspaceMcpScopeService.EffectiveServer::name)
                 .toList();
     }
-
-    /** The Agent template's tool baseline (layer 3), as an intersection constraint. */
     public record ToolBaseline(Set<String> servers, Set<String> tools,
                                boolean serverRestricted, boolean toolRestricted) {
     }
-
     public ToolBaseline toolBaseline(UUID principalId) {
         if (principalId == null) {
             return new ToolBaseline(Set.of(), Set.of(), false, false);
@@ -128,12 +111,9 @@ public class SessionGrantPools {
         }
         throw invalidBaseline("allowedTools must be an array, an object or null");
     }
-
     static CpApiException invalidBaseline(String detail) {
         return new CpApiException(HttpStatus.CONFLICT, "SESSION_GRANT_INVALID_BASELINE", detail);
     }
-
-    /** Every skill bound to this subject pair, deduped in the repository's frozen priority order. */
     public List<UUID> boundSkillIds(UUID principalId, UUID userId, UUID workspaceId) {
         if (workspaceId == null || (principalId == null && userId == null)) {
             return List.of();
@@ -145,8 +125,6 @@ public class SessionGrantPools {
         }
         return List.copyOf(ids);
     }
-
-    /** The bound set intersected with the Agent template's {@code allowedSkills}. */
     public List<UUID> skillsAfterTemplateBaseline(List<UUID> bound, UUID principalId, UUID userId,
                                                   UUID workspaceId) {
         JsonNode allowed = skillBaseline(principalId);
@@ -161,8 +139,6 @@ public class SessionGrantPools {
         }
         return kept;
     }
-
-    /** Credentials this subject may use, after the exact {@code credential_use} cap. */
     public List<UUID> usableCredentialIds(UUID principalId, String userId, UUID workspaceId) {
         List<Credential> candidates = new ArrayList<>();
         if (userId != null) {
@@ -192,8 +168,6 @@ public class SessionGrantPools {
         }
         return ids;
     }
-
-    /** The Session's default-TO Agent principal, or null when the responder is a human. */
     public UUID sessionPrincipal(Session session) {
         try {
             SessionParticipantService.Responder responder =
@@ -203,7 +177,6 @@ public class SessionGrantPools {
             return null;
         }
     }
-
     private JsonNode skillBaseline(UUID principalId) {
         if (principalId == null) {
             return null;
@@ -219,7 +192,6 @@ public class SessionGrantPools {
         }
         return raw;
     }
-
     private boolean skillAllowed(JsonNode allowed, UUID skillId, UUID principalId, UUID userId,
                                  UUID workspaceId) {
         for (JsonNode entry : allowed) {
@@ -238,7 +210,6 @@ public class SessionGrantPools {
         }
         return false;
     }
-
     private Optional<String> skillName(UUID skillId, UUID principalId, UUID userId, UUID workspaceId) {
         for (Object[] row : skillBindings.findResolvable(
                 principalId == null ? NIL : principalId, userId == null ? NIL : userId, workspaceId)) {

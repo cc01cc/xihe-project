@@ -3,15 +3,7 @@ package com.cc01cc.p.xihe.cp.context.summary;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
-/**
- * Shared summary section vocabulary and parser.
- *
- * <p>Both providers (rule and LLM) and {@code ContextService} (truncation
- * degradation) render the same headers, so the constants live here instead of
- * inside a provider.
- */
 public final class SummarySections {
-
     public static final String GOAL = "[Goal]";
     public static final String WORK = "[Work State]";
     public static final String NEXT = "[Next Move]";
@@ -19,11 +11,8 @@ public final class SummarySections {
     public static final String ERRORS = "[Errors]";
     public static final String RECENT = "[Recent]";
     public static final String CONSTRAINTS = "[Constraints]";
-
     private SummarySections() {
     }
-
-    /** Parse a sectioned summary into a map of section header → body. */
     public static Map<String, String> parse(String summary) {
         Map<String, String> sections = new LinkedHashMap<>();
         if (summary == null || summary.isBlank()) {
@@ -56,11 +45,6 @@ public final class SummarySections {
         }
         return sections;
     }
-
-    /**
-     * Drop one section (header + body) from a summary.
-     * Used to strip {@code [Constraints]} before the text reaches the LLM.
-     */
     public static String withoutSection(String summary, String section) {
         if (summary == null || summary.isBlank()) {
             return summary;

@@ -8,24 +8,19 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
-
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
-/** Executes one claimed delivery and finalizes its state in the same transaction as its effect. */
 @Service
 public class TriggerDeliveryActionService {
-
     private static final Logger logger =
             LoggerFactory.getLogger(TriggerDeliveryActionService.class);
-
     private final TriggerDeliveryStore deliveries;
     private final TriggerActionExecutor actions;
     private final TriggerNotificationHintPort hints;
     private final AuditLogger audit;
-
     public TriggerDeliveryActionService(TriggerDeliveryStore deliveries,
                                         TriggerActionExecutor actions,
                                         TriggerNotificationHintPort hints,
@@ -35,7 +30,6 @@ public class TriggerDeliveryActionService {
         this.hints = hints;
         this.audit = audit;
     }
-
     @Transactional
     public void executeClaimed(TriggerRecords.DeliveryClaim claim) {
         TriggerRecords.DeliveryContext context = deliveries.loadContext(claim.id())
@@ -58,8 +52,6 @@ public class TriggerDeliveryActionService {
         TriggerActionExecutor.ActionOutcome outcome = actions.execute(context);
         finalizeTerminal(claim, context, outcome);
     }
-
-    /** Called by the worker when the action/service throws before it could settle the row. */
     @Transactional
     public void recordFailure(TriggerRecords.DeliveryClaim claim, Throwable failure) {
         String code = failure == null ? "unknown_error" : failure.getClass().getSimpleName();
@@ -76,7 +68,6 @@ public class TriggerDeliveryActionService {
                     nextAttempt(now, claim.attempts()));
         }
     }
-
     private void finalizeTerminal(TriggerRecords.DeliveryClaim claim,
                                   TriggerRecords.DeliveryContext context,
                                   TriggerActionExecutor.ActionOutcome outcome) {
@@ -106,7 +97,6 @@ public class TriggerDeliveryActionService {
             }
         }
     }
-
     private void markDeadLetter(TriggerRecords.DeliveryClaim claim, UUID workspaceId,
                                 String code, String detail, Instant now) {
         if (!deliveries.markDeadLetter(claim.id(), claim.leaseOwner(), code + ": " + detail, now)) {
@@ -117,7 +107,6 @@ public class TriggerDeliveryActionService {
                 "trigger_delivery_dead_letter", "trigger",
                 claim.id().toString(), "code=" + code);
     }
-
     private void registerHints(List<TriggerRecords.NotificationHint> notificationHints) {
         if (notificationHints.isEmpty()) {
             return;
@@ -135,7 +124,6 @@ public class TriggerDeliveryActionService {
         }
         publishHints(safe);
     }
-
     private void publishHints(List<TriggerRecords.NotificationHint> notificationHints) {
         for (TriggerRecords.NotificationHint hint : notificationHints) {
             try {
@@ -147,13 +135,11 @@ public class TriggerDeliveryActionService {
             }
         }
     }
-
     private static String failure(TriggerActionExecutor.ActionOutcome outcome) {
         String code = outcome.failureCode() == null ? "action_failed" : outcome.failureCode();
         String detail = outcome.failureDetail() == null ? "" : outcome.failureDetail();
         return code + ": " + detail;
     }
-
     static Instant nextAttempt(Instant now, int attempts) {
         int exponent = Math.max(0, Math.min(8, attempts - 1));
         long seconds = Math.min(300L, 2L << exponent);

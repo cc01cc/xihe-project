@@ -8,7 +8,6 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
-
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -30,69 +29,29 @@ import java.util.zip.ZipException;
 import java.util.zip.ZipInputStream;
 import java.util.zip.ZipOutputStream;
 
-/**
- * Zip bundle transport for configuration: one archive carrying exactly two entries —
- * {@code manifest.json} and {@code config/instance.jsonc}.
- *
- * <p>The JSONC payload is <em>not</em> re-serialised here: {@link #exportBundle(boolean)} calls
- * {@link ConfigService#exportJsonc} and stores its existing bytes verbatim, and the manifest
- * records that byte length and sha256. The single-JSONC endpoints remain the light path for
- * payloads that do not need an envelope.
- *
- * <p>Import is verify-then-write: every structural check (entry names, symlink flag, entry count,
- * per-entry and total byte caps, manifest presence/version, file set equality, per-file sha256 and
- * byte length) runs before a single config row is touched, so a rejected bundle is a zero-write
- * no-op. The import itself goes through {@link ConfigService#importJsonc}, which keeps the same
- * write semantics: env-locked and admin-locked keys are skipped with warnings and provider
- * connections are never restored.
- *
- * <p>Only {@code java.util.zip} from the JDK — the transport adds no dependency.
- */
 @Service
 public class ConfigBundleService {
-
     private static final Logger log = LoggerFactory.getLogger(ConfigBundleService.class);
-
     public static final String MANIFEST_ENTRY = "manifest.json";
     public static final String CONFIG_ENTRY = "config/instance.jsonc";
-
-    /** Only bundle shape this slice can read; bump together with the manifest writer. */
     public static final int FORMAT_VERSION = 1;
     public static final String LAYER_INSTANCE = "instance";
-
-    /** Bounded bundle: this slice owns one payload file, so the caps are deliberately tight. */
     public static final int MAX_ENTRIES = 32;
-    /** Same 1 MiB semantic the single JSONC import already uses (ConfigController#importConfig). */
     public static final int MAX_ENTRY_BYTES = 1_048_576;
     public static final int MAX_TOTAL_BYTES = 4 * 1_048_576;
-    /**
-     * Compressed upload cap. Kept at 1 MiB because Spring Boot's multipart default is 1 MiB per
-     * part and this module does not configure {@code spring.servlet.multipart.*}; raising this
-     * constant alone would move the failure from a typed 413 to an untyped multipart 500.
-     */
     public static final int MAX_BUNDLE_BYTES = 1_048_576;
-
     private static final Pattern SHA256_HEX = Pattern.compile("^[0-9a-f]{64}$");
-
     private static final int ZIP_EOCD_SIG = 0x06054b50;
     private static final int ZIP_CENTRAL_SIG = 0x02014b50;
     private static final int ZIP_EOCD_MIN = 22;
     private static final int ZIP_EOCD_MAX_COMMENT = 0xFFFF;
     private static final int UNIX_MODE_SYMLINK = 0xA000;
-
     private final ConfigService configService;
     private final ObjectMapper objectMapper;
-
     public ConfigBundleService(ConfigService configService, ObjectMapper objectMapper) {
         this.configService = configService;
         this.objectMapper = objectMapper;
     }
-
-    // ------------------------------------------------------------------
-    // Export
-    // ------------------------------------------------------------------
-
-    /** Builds the bundle from the existing JSONC export product; never re-serialises config. */
     public byte[] exportBundle(boolean includeSecrets) {
         String jsonc = configService.exportJsonc(LAYER_INSTANCE, null, null, includeSecrets);
         byte[] jsoncBytes = jsonc.getBytes(StandardCharsets.UTF_8);
@@ -100,7 +59,6 @@ public class ConfigBundleService {
             throw new CpApiException(HttpStatus.PAYLOAD_TOO_LARGE, "BUNDLE_ENTRY_TOO_LARGE",
                     "Exported config payload exceeds " + MAX_ENTRY_BYTES + " bytes; export the domains one by one");
         }
-
         ObjectNode manifest = objectMapper.createObjectNode();
         manifest.put("formatVersion", FORMAT_VERSION);
         manifest.put("createdAt", Instant.now().toString());
@@ -112,7 +70,6 @@ public class ConfigBundleService {
         fileNode.put("path", CONFIG_ENTRY);
         fileNode.put("sha256", sha256Hex(jsoncBytes));
         fileNode.put("bytes", jsoncBytes.length);
-
         byte[] manifestBytes;
         try {
             manifestBytes = objectMapper.writerWithDefaultPrettyPrinter().writeValueAsBytes(manifest);
@@ -120,7 +77,6 @@ public class ConfigBundleService {
             throw new CpApiException(HttpStatus.INTERNAL_SERVER_ERROR, "BUNDLE_EXPORT_FAILED",
                     "Failed to serialise the bundle manifest", e);
         }
-
         ByteArrayOutputStream out = new ByteArrayOutputStream(jsoncBytes.length + manifestBytes.length + 512);
         try (ZipOutputStream zip = new ZipOutputStream(out, StandardCharsets.UTF_8)) {
             writeEntry(zip, MANIFEST_ENTRY, manifestBytes);
@@ -134,7 +90,6 @@ public class ConfigBundleService {
                 bundle.length, includeSecrets, jsoncBytes.length);
         return bundle;
     }
-
     private static void writeEntry(ZipOutputStream zip, String name, byte[] data) throws IOException {
         ZipEntry entry = new ZipEntry(name);
         entry.setTime(0L);
@@ -142,15 +97,6 @@ public class ConfigBundleService {
         zip.write(data);
         zip.closeEntry();
     }
-
-    // ------------------------------------------------------------------
-    // Import
-    // ------------------------------------------------------------------
-
-    /**
-     * Verifies the bundle end to end and only then hands the embedded JSONC to the existing
-     * importer. Any failure before that point leaves the config store untouched.
-     */
     public ConfigService.ImportReport importBundle(byte[] bundle, UUID actorId) {
         if (bundle == null || bundle.length == 0) {
             throw invalid("EMPTY_BUNDLE", "Bundle upload is empty");
@@ -159,22 +105,17 @@ public class ConfigBundleService {
             throw new CpApiException(HttpStatus.PAYLOAD_TOO_LARGE, "BUNDLE_TOO_LARGE",
                     "Bundle archive exceeds " + MAX_BUNDLE_BYTES + " bytes");
         }
-
         Map<String, Integer> unixModes = unixEntryModes(bundle);
         Map<String, byte[]> files = readEntries(bundle, unixModes);
         if (files.isEmpty()) {
-            // A payload that is not a readable zip yields no entries at all; saying "manifest
-            // missing" would hide a transport mistake behind a contract mistake.
             throw invalid("INVALID_BUNDLE", "Payload is not a readable zip archive");
         }
-
         byte[] manifestBytes = files.remove(MANIFEST_ENTRY);
         if (manifestBytes == null) {
             throw invalid("MISSING_MANIFEST",
                     "Bundle must contain " + MANIFEST_ENTRY + "; refusing to guess files by name");
         }
         List<ManifestFile> declared = parseManifest(manifestBytes);
-
         Set<String> declaredPaths = new LinkedHashSet<>();
         for (ManifestFile file : declared) {
             if (!declaredPaths.add(file.path())) {
@@ -205,7 +146,6 @@ public class ConfigBundleService {
                                 + ", actual sha256=" + actualSha + " bytes=" + data.length + ")");
             }
         }
-
         String jsonc = new String(files.get(CONFIG_ENTRY), StandardCharsets.UTF_8);
         try {
             ConfigService.ImportReport report = configService.importJsonc(
@@ -218,7 +158,6 @@ public class ConfigBundleService {
                     "Bundle config payload is not importable: " + e.getMessage(), e);
         }
     }
-
     private Map<String, byte[]> readEntries(byte[] bundle, Map<String, Integer> unixModes) {
         Map<String, byte[]> files = new LinkedHashMap<>();
         long total = 0;
@@ -255,7 +194,6 @@ public class ConfigBundleService {
         }
         return files;
     }
-
     private static byte[] readBounded(ZipInputStream zip, String name) throws IOException {
         ByteArrayOutputStream buffer = new ByteArrayOutputStream();
         byte[] chunk = new byte[8192];
@@ -269,8 +207,6 @@ public class ConfigBundleService {
         }
         return buffer.toByteArray();
     }
-
-    /** Rejects absolute names, Windows separators, {@code .}/{@code ..} segments and NUL bytes. */
     private static void validateEntryName(String name) {
         if (name == null || name.isBlank()) {
             throw invalid("INVALID_BUNDLE_ENTRY", "Bundle entry name is blank");
@@ -294,9 +230,7 @@ public class ConfigBundleService {
             }
         }
     }
-
     private record ManifestFile(String path, String sha256, long bytes) {}
-
     private List<ManifestFile> parseManifest(byte[] manifestBytes) {
         JsonNode root;
         try {
@@ -348,19 +282,10 @@ public class ConfigBundleService {
         }
         return files;
     }
-
-    // ------------------------------------------------------------------
-    // Zip robustness: java.util.zip never exposes the unix mode bits, so the
-    // central directory is read directly to find symlink entries.
-    // ------------------------------------------------------------------
-
-    /** Returns {@code name -> unix mode} for entries whose archive stored one. */
     private static Map<String, Integer> unixEntryModes(byte[] zip) {
         Map<String, Integer> modes = new LinkedHashMap<>();
         int eocd = findEocd(zip);
         if (eocd < 0) {
-            // A zip without an end-of-central-directory record is either empty or truncated; the
-            // stream reader below turns it into INVALID_BUNDLE, so there is nothing to reject here.
             return modes;
         }
         int total = u16(zip, eocd + 10);
@@ -386,7 +311,6 @@ public class ConfigBundleService {
         }
         return modes;
     }
-
     private static int findEocd(byte[] zip) {
         int start = Math.max(0, zip.length - ZIP_EOCD_MIN - ZIP_EOCD_MAX_COMMENT);
         for (int index = zip.length - ZIP_EOCD_MIN; index >= start; index--) {
@@ -396,7 +320,6 @@ public class ConfigBundleService {
         }
         return -1;
     }
-
     private static int i32(byte[] data, int offset) {
         if (offset < 0 || offset + 4 > data.length) {
             return Integer.MIN_VALUE;
@@ -404,7 +327,6 @@ public class ConfigBundleService {
         return (data[offset] & 0xFF) | ((data[offset + 1] & 0xFF) << 8)
                 | ((data[offset + 2] & 0xFF) << 16) | ((data[offset + 3] & 0xFF) << 24);
     }
-
     private static long u32(byte[] data, int offset) {
         if (offset < 0 || offset + 4 > data.length) {
             return -1L;
@@ -412,18 +334,12 @@ public class ConfigBundleService {
         return (data[offset] & 0xFFL) | ((data[offset + 1] & 0xFFL) << 8)
                 | ((data[offset + 2] & 0xFFL) << 16) | ((data[offset + 3] & 0xFFL) << 24);
     }
-
     private static int u16(byte[] data, int offset) {
         if (offset < 0 || offset + 2 > data.length) {
             return -1;
         }
         return (data[offset] & 0xFF) | ((data[offset + 1] & 0xFF) << 8);
     }
-
-    // ------------------------------------------------------------------
-    // Helpers
-    // ------------------------------------------------------------------
-
     static String sha256Hex(byte[] data) {
         try {
             MessageDigest digest = MessageDigest.getInstance("SHA-256");
@@ -432,7 +348,6 @@ public class ConfigBundleService {
             throw new IllegalStateException("SHA-256 is unavailable", e);
         }
     }
-
     private static CpApiException invalid(String code, String detail) {
         return new CpApiException(HttpStatus.BAD_REQUEST, code, detail);
     }

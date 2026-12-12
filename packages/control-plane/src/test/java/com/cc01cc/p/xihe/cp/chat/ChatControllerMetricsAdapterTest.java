@@ -5,22 +5,10 @@ import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.env.MockEnvironment;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
-/**
- * The CP-side adapter, not the metric, is where a wrong tag hides.
- *
- * <p>{@link ChatController} sees CP's own vocabulary — the durable run status ({@code succeeded},
- * {@code partial}, {@code ambiguous}, {@code failed}) and the stable error codes from
- * {@code DEV-004 §6.3}. The metric's tag set is fixed to {@code succeeded|failed|rejected},
- * so the mapping between the two has to be an assertion: silently passing {@code partial} through
- * would create a fourth series nobody planned, and mapping {@code ambiguous} to {@code succeeded}
- * would inflate the success count.
- */
 class ChatControllerMetricsAdapterTest {
-
     private final SimpleMeterRegistry registry = new SimpleMeterRegistry();
     private final ChatController controller = new ChatController(
             new tools.jackson.databind.ObjectMapper(),
@@ -63,27 +51,20 @@ class ChatControllerMetricsAdapterTest {
             org.mockito.Mockito.mock(com.cc01cc.p.xihe.cp.event.UserChannelPort.class),
             org.mockito.Mockito.mock(ProviderRequestFingerprintRecorder.class),
             org.mockito.Mockito.mock(ChatRunDispatchQueueService.class));
-
     @Test
     void durableStatusMapsOntoTheTwoAllowedOutcomeTags() {
         assertEquals(CpBusinessMetrics.OUTCOME_SUCCEEDED, ChatController.metricOutcome("succeeded"));
-        // Anything that is not a clean success is a failure: partial answers and ambiguous terminations
-        // must not inflate the success count (the card's tag set has no third run outcome).
         assertEquals(CpBusinessMetrics.OUTCOME_FAILED, ChatController.metricOutcome("partial"));
         assertEquals(CpBusinessMetrics.OUTCOME_FAILED, ChatController.metricOutcome("ambiguous"));
         assertEquals(CpBusinessMetrics.OUTCOME_FAILED, ChatController.metricOutcome("failed"));
         assertEquals(CpBusinessMetrics.OUTCOME_FAILED, ChatController.metricOutcome(null));
     }
-
     @Test
     void rejectedRunsNeverEnterTheDurationHistogram() {
-        // The public injection constructor: this test only cares about the adapter, and the build
-        // commit tag is whatever the classpath stamp says (asserted elsewhere).
         controller.setBusinessMetrics(new CpBusinessMetrics(
                 registry, new MockEnvironment()));
         controller.countRunStarted("run-1");
         controller.countRunRejected("run-1", "CHAT_IN_PROGRESS");
-
         Counter rejected = registry.get(CpBusinessMetrics.RUNS)
                 .tag("outcome", CpBusinessMetrics.OUTCOME_REJECTED).counter();
         assertEquals(1.0, rejected.count());

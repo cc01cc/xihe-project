@@ -1,7 +1,6 @@
 package com.cc01cc.p.xihe.cp.credentials.entity;
 
 import com.cc01cc.p.xihe.cp.persistence.entity.UuidStringConverter;
-
 import jakarta.persistence.Column;
 import jakarta.persistence.Convert;
 import jakarta.persistence.Entity;
@@ -9,116 +8,67 @@ import jakarta.persistence.Id;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
-
 import java.time.Instant;
 import java.util.UUID;
 
-/**
- * Credential manager object — metadata + one encrypted JSON payload
- * ({@code token} or {@code access/secret} pair), lifecycle fields
- * (status/revision/soft-delete) and the envelope key version.
- * The ciphertext binds {@code credentialId|ownerType|ownerId} via AAD;
- * neither ciphertext nor fingerprint ever carry the plaintext value.
- */
 @Entity
 @Table(name = "credentials")
 public class Credential {
-
     public static final String OWNER_USER = "USER";
     public static final String OWNER_WORKSPACE = "WORKSPACE";
-
-    /**
-     * The instance itself owns the credential and there is no owner
-     * subject — an INSTANCE row therefore carries {@code owner_id = NULL}. The pairing is enforced
-     * by the database ({@code ck_credentials_owner_pairing}), not by this constant.
-     */
     public static final String OWNER_INSTANCE = "INSTANCE";
-
     public static final String KIND_TOKEN = "token";
     public static final String KIND_KEY_PAIR = "key_pair";
-
     public static final String TIER_LEASE = "lease";
     public static final String TIER_REVEAL = "reveal";
-
     public static final String STATUS_ACTIVE = "active";
     public static final String STATUS_DISABLED = "disabled";
-
-    /** AAD version 1: rejected on decrypt; kept only so negative tests can build such rows. */
     public static final short AAD_VERSION_LEGACY = 1;
-    /** The only supported AAD format for credential rows. */
     public static final short AAD_VERSION_V2 = 2;
-
-    /** Fingerprint algorithm/key version stored per row. */
     public static final String FINGERPRINT_VERSION_SHA256 = "sha256";
     public static final String FINGERPRINT_VERSION_HMAC_SHA256_V1 = "hmac-sha256-v1";
-
     @Id
     @Column(length = 36, columnDefinition = "uuid")
     private UUID id;
-
     @Column(name = "owner_type", nullable = false, length = 16)
     private String ownerType;
-
-    /**
-     * NULL for {@link #OWNER_INSTANCE} rows, NOT NULL for USER/WORKSPACE rows. The pairing
-     * constraint keeps the column from becoming "optional everywhere" — the only rows that
-     * may omit it are the ones whose owner type says they have no owner subject.
-     */
     @Column(name = "owner_id", nullable = true, length = 36)
     @Convert(converter = UuidStringConverter.class)
     private String ownerId;
-
     @Column(nullable = false, length = 128)
     private String label;
-
     @Column(nullable = false, length = 16)
     private String kind;
-
     @Column(name = "delivery_tier", nullable = false, length = 16)
     private String deliveryTier;
-
     @Column(nullable = false, length = 16)
     private String status = STATUS_ACTIVE;
-
     @Column(nullable = false)
     private int revision = 1;
-
     @Column(name = "secret_ciphertext", nullable = false, columnDefinition = "TEXT")
     private String secretCiphertext;
-
     @Column(nullable = false, length = 64)
     private String fingerprint;
-
     @Column(name = "key_version", nullable = false, length = 16)
     private String keyVersion;
-
     @Column(name = "aad_version", nullable = false)
     private short aadVersion = AAD_VERSION_V2;
-
     @Column(name = "fingerprint_version", nullable = false, length = 32)
     private String fingerprintVersion = FINGERPRINT_VERSION_SHA256;
-
     @Column(name = "created_by", length = 36)
     @Convert(converter = UuidStringConverter.class)
     private String createdBy;
-
     @Column(name = "replaced_at")
     private Instant replacedAt;
-
     @Column(name = "rotated_at")
     private Instant rotatedAt;
-
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
-
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
-
     @Column(name = "deleted_at")
     private Instant deletedAt;
-
     public Credential() {}
-
     @PrePersist
     protected void onCreate() {
         Instant now = Instant.now();
@@ -131,12 +81,10 @@ public class Credential {
             status = STATUS_ACTIVE;
         }
     }
-
     @PreUpdate
     protected void onUpdate() {
         updatedAt = Instant.now();
     }
-
     public UUID getId() { return id; }
     public void setId(UUID id) { this.id = id; }
     public String getOwnerType() { return ownerType; }

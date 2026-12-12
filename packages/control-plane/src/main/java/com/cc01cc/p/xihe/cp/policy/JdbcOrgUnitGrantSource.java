@@ -7,7 +7,6 @@ import tools.jackson.databind.node.ObjectNode;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
-
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -15,51 +14,18 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-/**
- * The <b>real</b> {@link OrgUnitGrantSource} — reads
- * {@code org_units} + {@code org_unit_members} + {@code org_unit_preset_bindings}.
- *
- * <p>The port and every caller stay unchanged: {@code OrgUnitGrants.forPrincipal} asks for one
- * member's rows on every evaluation and still does not know whether they come from a database or a
- * fixture. This class only turns rows into the shape {@link OrgUnitGrantExpander} consumes, and
- * deliberately does <b>not</b> decide which roles count — that judgement lives in
- * {@link OrgUnitGovernancePolicy} and is applied by the expander, so a second copy cannot drift.</p>
- *
- * <p><b>Why the permission array is built here and not in the repository.</b> The array must be
- * byte-identical to what {@code PresetGrantMaterializer} would have written into {@code grants}:
- * capability atoms skipped, unknown atoms refused, resource omitted for the wildcard. Keeping that
- * rule at the policy edge (next to the expander that consumes it) means the rule has one
- * implementation in code and one in the materializer, both visible; putting it in the repository
- * would hide it behind a SQL projection that no test reads directly.</p>
- *
- * <p><b>No caching, ever</b> (restated by the port): rows are re-read on every call,
- * so moving a member between units changes authority on the next evaluation. There is no field on
- * this class except the two collaborators.</p>
- *
- * <p><b>What replaced the placeholder's WARN.</b> The construct-time
- * {@code event=org_unit_grant_source_pending} line existed to make "wired but fed nothing" loud.
- * Feeding it now makes the warning false, so it is gone; the wiring is observable the honest way —
- * a debug line at construction plus the integration tests that read real rows. Nothing logs on the
- * hot path: an authorization read must not write a log line per evaluation.</p>
- */
 @Component
 public class JdbcOrgUnitGrantSource implements OrgUnitGrantSource {
-
     private static final Logger logger = LoggerFactory.getLogger(JdbcOrgUnitGrantSource.class);
-
-    /** No membership, no units, no bindings — the port's legal "holds nothing" answer. */
     private static final OrgUnitGrantExpander.Rows EMPTY =
             new OrgUnitGrantExpander.Rows(List.of(), List.of(), List.of());
-
     private final OrgUnitGrantRowsRepository rows;
     private final ObjectMapper objectMapper;
-
     public JdbcOrgUnitGrantSource(OrgUnitGrantRowsRepository rows, ObjectMapper objectMapper) {
         this.rows = rows;
         this.objectMapper = objectMapper;
         logger.debug("[POLICY] event=org_unit_grant_source_wired table=org_unit_preset_bindings");
     }
-
     @Override
     public OrgUnitGrantExpander.Rows rowsFor(OrgUnitGrantExpander.MemberRef member) {
         if (member == null || member.memberKind() == null || member.memberId() == null) {
@@ -79,23 +45,9 @@ public class JdbcOrgUnitGrantSource implements OrgUnitGrantSource {
                         ownUnitId(chain)));
         return new OrgUnitGrantExpander.Rows(units, memberships, bindings(member));
     }
-
-    /**
-     * The member's own unit: the <b>deepest</b> row of the chain.
-     *
-     * <p>{@code org_unit_members} keys members by {@code (member_kind, member_id)}, so
-     * there is exactly one own unit and the chain is exactly its ancestors — "deepest" is that
-     * unit, not a tie-break between candidates. The repository orders the chain by
-     * {@code depth}, which is what makes the last element the answer.</p>
-     */
     private static UUID ownUnitId(List<OrgUnitGrantRowsRepository.UnitRow> chain) {
         return chain.get(chain.size() - 1).id();
     }
-
-    /**
-     * Groups the joined {@code (binding, role atom)} rows back into one row per binding, building
-     * the permission array with the materialiser's rules.
-     */
     private List<OrgUnitGrantExpander.RoleBindingRow> bindings(OrgUnitGrantExpander.MemberRef member) {
         List<OrgUnitGrantRowsRepository.BindingRow> joined =
                 rows.bindingsOnMemberChain(member.memberKind(), member.memberId());
@@ -110,7 +62,6 @@ public class JdbcOrgUnitGrantSource implements OrgUnitGrantSource {
         }
         return bindings;
     }
-
     private OrgUnitGrantExpander.RoleBindingRow toBinding(
             List<OrgUnitGrantRowsRepository.BindingRow> sameBinding) {
         OrgUnitGrantRowsRepository.BindingRow first = sameBinding.get(0);
@@ -118,14 +69,9 @@ public class JdbcOrgUnitGrantSource implements OrgUnitGrantSource {
         ArrayNode permissions = objectMapper.createArrayNode();
         for (OrgUnitGrantRowsRepository.BindingRow row : sameBinding) {
             if (row.actionClass() == null) {
-                // LEFT JOIN: the role has no grant_preset_atoms rows at all. An empty array (not
-                // "all atoms") is what the expander then drops as a non-governance role.
                 continue;
             }
             if (AtomNames.isCapabilityFamily(row.actionClass())) {
-                // Capability atoms are never action authority. A built-in
-                // governance preset such as SUPER_ADMIN carries them, so an org-unit binding of one
-                // must not feed them into the evaluator — same predicate as the materializer.
                 continue;
             }
             atoms.add(row.actionClass());
@@ -140,17 +86,6 @@ public class JdbcOrgUnitGrantSource implements OrgUnitGrantSource {
         return new OrgUnitGrantExpander.RoleBindingRow(first.orgUnitId(), first.roleId(),
                 first.roleName(), List.copyOf(atoms), permissions);
     }
-
-    /**
-     * The same projection {@code PresetGrantMaterializer.materializableAtom} applies to a
-     * {@code grant_preset_atoms} row, minus the credential special case (a credential atom can never
-     * pass {@link OrgUnitGovernancePolicy}, so the branch would be unreachable here — and an
-     * unreachable branch is a claim nobody tests).
-     *
-     * @return the resource to store, or {@code null} for the wildcard (omitted from the atom)
-     * @throws IllegalStateException when the catalog does not know the atom — fail closed rather
-     *                               than grant an atom the evaluator would silently drop
-     */
     private static String materializedResource(String actionClass, String resourcePattern) {
         if (!PermissionAtomCatalog.isActionAtom(actionClass)) {
             throw new IllegalStateException("Unknown permission atom in grant_preset_atoms: " + actionClass);

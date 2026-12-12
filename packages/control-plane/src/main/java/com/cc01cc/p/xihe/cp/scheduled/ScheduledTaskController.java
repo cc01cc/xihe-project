@@ -13,31 +13,14 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
-
 import java.util.Map;
 
-/**
- * Workspace-scoped scheduled-tasks 公开端点——Bearer + workspace 可达 +
- * RFC 9457 Problem Details（code/requestId），与 CP 既有 Job API 同构。
- *
- * <p>DELETE 只负责 scheduled→cancelled；missed/expired 的处置走
- * {@code /remove}（409 {@code SCHEDULED_TASK_STATE} 指引），OpenAPI 同批注明分工。</p>
- */
 @RestController
 public class ScheduledTaskController {
-
     private final ScheduledTaskApiService scheduledTaskApiService;
-
     public ScheduledTaskController(ScheduledTaskApiService scheduledTaskApiService) {
         this.scheduledTaskApiService = scheduledTaskApiService;
     }
-
-    /**
-     * The caller-wide automation list. Deliberately <b>not</b> the list above —
-     * that one answers "rows of this workspace", this one answers "rows of every workspace I belong
-     * to", so it takes no {@code workspaceId} and cannot reuse {@code ListPage} (whose shell carries a
-     * workspace and whose rows carry none).
-     */
     @PreAuthorize("isAuthenticated()")
     @GetMapping("/api/v1/scheduled-tasks")
     public ResponseEntity<?> listAggregated(
@@ -53,12 +36,6 @@ public class ScheduledTaskController {
             return problem(e);
         }
     }
-
-    /**
-     * The session-scoped automation face, shaped like
-     * {@code GET /api/v1/sessions/{sessionId}/team-tasks}. It answers both origins: a system wake
-     * projection targets a session and only shows up here.
-     */
     @PreAuthorize("isAuthenticated()")
     @GetMapping("/api/v1/sessions/{sessionId}/scheduled-tasks")
     public ResponseEntity<?> listBySession(@PathVariable String sessionId,
@@ -75,7 +52,6 @@ public class ScheduledTaskController {
             return problem(e);
         }
     }
-
     @PreAuthorize("isAuthenticated()")
     @GetMapping("/api/v1/workspaces/{workspaceId}/scheduled-tasks")
     public ResponseEntity<?> list(@PathVariable String workspaceId,
@@ -91,7 +67,6 @@ public class ScheduledTaskController {
             return problem(e);
         }
     }
-
     @PreAuthorize("isAuthenticated()")
     @PostMapping("/api/v1/workspaces/{workspaceId}/scheduled-tasks")
     public ResponseEntity<?> create(@PathVariable String workspaceId,
@@ -107,7 +82,6 @@ public class ScheduledTaskController {
             return problem(e);
         }
     }
-
     @PreAuthorize("isAuthenticated()")
     @GetMapping("/api/v1/workspaces/{workspaceId}/scheduled-tasks/{taskId}")
     public ResponseEntity<?> get(@PathVariable String workspaceId, @PathVariable String taskId) {
@@ -121,8 +95,6 @@ public class ScheduledTaskController {
             return problem(e);
         }
     }
-
-    /** scheduled→cancelled；missed/expired 用 POST /remove（409 指引）。 */
     @PreAuthorize("isAuthenticated()")
     @DeleteMapping("/api/v1/workspaces/{workspaceId}/scheduled-tasks/{taskId}")
     public ResponseEntity<?> delete(@PathVariable String workspaceId, @PathVariable String taskId,
@@ -139,7 +111,6 @@ public class ScheduledTaskController {
             return problem(e);
         }
     }
-
     @PreAuthorize("isAuthenticated()")
     @PostMapping("/api/v1/workspaces/{workspaceId}/scheduled-tasks/{taskId}/rerun")
     public ResponseEntity<?> rerun(@PathVariable String workspaceId, @PathVariable String taskId,
@@ -155,7 +126,6 @@ public class ScheduledTaskController {
             return problem(e);
         }
     }
-
     @PreAuthorize("isAuthenticated()")
     @PostMapping("/api/v1/workspaces/{workspaceId}/scheduled-tasks/{taskId}/remove")
     public ResponseEntity<?> remove(@PathVariable String workspaceId, @PathVariable String taskId,
@@ -172,7 +142,6 @@ public class ScheduledTaskController {
             return problem(e);
         }
     }
-
     @PreAuthorize("isAuthenticated()")
     @PostMapping("/api/v1/workspaces/{workspaceId}/scheduled-tasks/{taskId}/postpone")
     public ResponseEntity<?> postpone(@PathVariable String workspaceId, @PathVariable String taskId,
@@ -189,11 +158,9 @@ public class ScheduledTaskController {
             return problem(e);
         }
     }
-
     private static String agentPrincipalId(ScheduledTaskApiService.DisposeRequest request) {
         return request == null ? null : request.agentPrincipalId();
     }
-
     private static Map<String, Object> disposeBody(ScheduledTaskApiService.DisposeResult result) {
         return Map.of(
                 "taskId", result.taskId(),
@@ -201,7 +168,6 @@ public class ScheduledTaskController {
                 "changed", result.changed(),
                 "task", result.task());
     }
-
     private static ResponseEntity<?> problem(CpApiException e) {
         if (e.getRequestId() != null) {
             return ProblemDetailsHandler.problemResponse(

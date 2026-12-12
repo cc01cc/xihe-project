@@ -21,7 +21,6 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
-
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
@@ -30,7 +29,6 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
@@ -51,36 +49,16 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
-/**
- * The preset materializer.
- *
- * <p>The contract pins the shape the evaluation query relies on: importing a preset writes one
- * {@code source='assigned'} row per atom, carrying the {@code origin_preset_id} of the import group
- * that produced it, with the binding scope copied onto the row; capability atoms are filtered out
- * (design #23) and an atom that cannot live in the binding scope is rejected rather than dropped
- * (decision #12).</p>
- *
- * <p>Because a preset is now a READ-ONLY TEMPLATE, the identity of a reconciled row is
- * {@code (scope, atom, importGroup)}: a rewrite never removes a row another still-bound group
- * carries, and a NULL-origin row (manual work, or a row the backfill could not attribute) survives
- * every group rewrite. {@code GrantSources.PRESET} is neither written nor evaluated — the
- * preset axis must not be able to come back through a write.</p>
- */
 class PresetGrantMaterializerTest {
-
     private static final UUID USER_PRESET = UUID.randomUUID();
     private static final UUID WS_EDITOR_PRESET = UUID.randomUUID();
     private static final UUID ADMIN_PRESET = UUID.randomUUID();
     private static final UUID ACCOUNT_PRESET = UUID.randomUUID();
     private static final UUID EXTRA_PRESET = UUID.randomUUID();
-
     private static final UUID SUBJECT = UUID.randomUUID();
     private static final UUID ACTOR = UUID.randomUUID();
     private static final UUID WORKSPACE_A = UUID.randomUUID();
-
-    /** Per-preset atom sets; mutable so a case can model "the template's own set changed". */
     private final Map<UUID, List<String>> presetAtoms = new HashMap<>();
-
     private GrantPresetBindingRepository bindingRepository;
     private GrantPresetAtomRepository permissionRepository;
     private AuthorizationGrantRepository grantRepository;
@@ -89,7 +67,6 @@ class PresetGrantMaterializerTest {
     private AuthzContext authzContext;
     private AuditLogger auditLogger;
     private PresetGrantMaterializer materializer;
-
     @BeforeEach
     void setUp() {
         bindingRepository = mock(GrantPresetBindingRepository.class);
@@ -105,9 +82,7 @@ class PresetGrantMaterializerTest {
                 new GrantIntersectionEvaluator(), authzContext, auditLogger, new ObjectMapper());
         when(grantRepository.findBySubjectTypeAndSubjectIdAndSource(anyString(), any(), anyString()))
                 .thenReturn(List.of());
-        // Sync runs only for agent subjects; keep the default empty so user cases are unaffected.
         when(workspaceAgentRepository.findByIdPrincipalId(any())).thenReturn(List.of());
-        // The epoch bump reads the row FOR UPDATE; unstubbed it answers null and the bump NPEs.
         when(userRepository.findByIdForUpdate(any())).thenAnswer(invocation ->
                 Optional.of(userWith(invocation.getArgument(0))));
         presetAtoms.put(USER_PRESET, new ArrayList<>(List.of("read", "write", "delete", "exec", "network")));
@@ -115,34 +90,25 @@ class PresetGrantMaterializerTest {
         presetAtoms.put(EXTRA_PRESET, new ArrayList<>(List.of("read", "CREATE_TEMPLATE")));
         stubPresetAtoms();
     }
-
-    // ------------------------------------------------------------------ import
-
     @Test
     void importsOneAssignedRowPerAtomCarryingItsImportGroup() {
         GrantPresetBinding instance = instanceBinding(USER_PRESET);
         GrantPresetBinding workspace = workspaceBinding(WS_EDITOR_PRESET, WORKSPACE_A);
         bindingsOf(instance, workspace);
-
         PresetGrantMaterializer.Result result =
                 materializer.materializeSubject(SUBJECT_USER, SUBJECT, ACTOR, null);
-
         List<AuthorizationGrant> saved = savedRows();
         assertEquals(5 + 4, saved.size(),
                 "five USER atoms at instance scope plus four editor atoms at workspace scope");
         assertEquals(5 + 4, result.created());
         assertEquals(0, result.deleted());
         for (AuthorizationGrant row : saved) {
-            // An imported atom is an `assigned` row — never `preset`.
             assertEquals(GrantSources.ASSIGNED, row.getSource());
             assertNotNull(row.getOriginPresetId(), "an import always cites the preset it came from");
             assertEquals("read", row.getReadState());
             assertEquals(1, row.getPermissions().size(), "one atom per row (round-2 P1-2)");
             assertEquals(row.getScopeId() == null ? AccessScope.INSTANCE : AccessScope.WORKSPACE,
                     row.getScopeType());
-            // The origin id is the import group = the PRESET id (the column's own name, and what a
-            // display face can resolve). Two presets imported into one scope stay two rows because
-            // the unique key carries the origin.
             assertEquals(row.getScopeId() == null ? USER_PRESET : WS_EDITOR_PRESET,
                     row.getOriginPresetId(),
                     "each row cites the template its import group came from: "
@@ -154,7 +120,6 @@ class PresetGrantMaterializerTest {
         assertEquals(4, saved.stream().filter(row -> WORKSPACE_A.equals(row.getScopeId())).count());
         verify(authzContext).invalidate(SUBJECT);
     }
-
     @Test
     void anAdminShapedPresetMaterializesEveryActionAtomAndNoCapabilityAtom() {
         List<String> atoms = new ArrayList<>(PermissionAtomCatalog.actionAtoms());
@@ -162,9 +127,7 @@ class PresetGrantMaterializerTest {
         presetAtoms.put(ADMIN_PRESET, atoms);
         stubPresetAtoms();
         bindingsOf(instanceBinding(ADMIN_PRESET));
-
         materializer.materializeSubject(SUBJECT_USER, SUBJECT, ACTOR, null);
-
         List<AuthorizationGrant> saved = savedRows();
         assertEquals(PermissionAtomCatalog.actionAtoms().size(), saved.size(),
                 "every action atom materializes; the three capability atoms are resolved at "
@@ -180,24 +143,18 @@ class PresetGrantMaterializerTest {
                         .map(AtomNames::action).toList().containsAll(written),
                 "written atoms are canonical action atoms of the built-in vocabulary");
     }
-
-    // ------------------------------------------------------------------ reconcile
-
     @Test
     void anUnchangedImportWritesNothingAndAuditsNothing() {
         GrantPresetBinding binding = instanceBinding(USER_PRESET);
         bindingsOf(binding);
         List<AuthorizationGrant> existing = new ArrayList<>();
         for (String atom : List.of("read", "write", "delete", "exec", "network")) {
-            // Rows exactly as an import of USER_PRESET would have written them: origin = preset id.
             existing.add(existingRow(AccessScope.instance(), atom, USER_PRESET));
         }
         when(grantRepository.findBySubjectTypeAndSubjectIdAndSource(SUBJECT_USER, SUBJECT, "assigned"))
                 .thenReturn(existing);
-
         PresetGrantMaterializer.Result result =
                 materializer.materializeSubject(SUBJECT_USER, SUBJECT, ACTOR, null);
-
         assertEquals(0, result.created());
         assertEquals(0, result.deleted());
         assertFalse(result.changed(), "an idempotent re-import is not an authorization change");
@@ -205,12 +162,6 @@ class PresetGrantMaterializerTest {
         verify(grantRepository, never()).deleteAll(anyList());
         verifyNoInteractions(auditLogger);
     }
-
-    /**
-     * Per-group identity: the SAME atom under two import groups is two rows, and a
-     * rewrite only removes a row whose OWN group no longer carries it. {@code CREATE_TEMPLATE} is
-     * desired by EXTRA_PRESET (B2) and not by USER_PRESET (B1): B1's row goes, B2's row stays.
-     */
     @Test
     void aGroupRewriteRemovesOnlyItsOwnStaleRowAndNeverAnotherGroupsHolding() {
         GrantPresetBinding b1 = instanceBinding(USER_PRESET);
@@ -221,10 +172,8 @@ class PresetGrantMaterializerTest {
         AuthorizationGrant heldByOtherGroup = existingRow(AccessScope.instance(), "CREATE_TEMPLATE", EXTRA_PRESET);
         when(grantRepository.findBySubjectTypeAndSubjectIdAndSource(SUBJECT_USER, SUBJECT, "assigned"))
                 .thenReturn(List.of(unchanged, staleInOwnGroup, heldByOtherGroup));
-
         PresetGrantMaterializer.Result result =
                 materializer.materializeSubject(SUBJECT_USER, SUBJECT, ACTOR, null);
-
         List<AuthorizationGrant> deleted = deletedRows();
         assertEquals(List.of(staleInOwnGroup), deleted,
                 "only the row whose own import group dropped the atom is removed");
@@ -232,18 +181,11 @@ class PresetGrantMaterializerTest {
         assertFalse(deleted.contains(unchanged), "an unchanged atom keeps its existing row");
         assertFalse(deleted.contains(heldByOtherGroup),
                 "another still-bound group's row is not this group's stale row to delete");
-        // B1 re-creates write/delete/exec/network; B2 needs read + CREATE_TEMPLATE and holds neither.
         List<AuthorizationGrant> created = savedRows();
         assertEquals(5, created.size(), "read under the second group, plus the four USER atoms it alone carries");
         assertEquals(5, result.created());
         assertTrue(created.stream().allMatch(row -> GrantSources.ASSIGNED.equals(row.getSource())));
     }
-
-    /**
-     * An unattributed (NULL-origin) row is LOCAL work — a manual grant, or a
-     * row the backfill could not attribute to exactly one preset. No import group owns it, so no group
-     * rewrite may delete it; the subject keeps 「导入后每个主体可独立微调」.
-     */
     @Test
     void anUnattributedRowIsLocalWorkAndSurvivesEveryGroupRewrite() {
         bindingsOf(instanceBinding(USER_PRESET));
@@ -252,21 +194,16 @@ class PresetGrantMaterializerTest {
         assertNull(sameAtomLocally.getOriginPresetId(), "the fixture is an unattributed row");
         when(grantRepository.findBySubjectTypeAndSubjectIdAndSource(SUBJECT_USER, SUBJECT, "assigned"))
                 .thenReturn(List.of(sameAtomLocally, extraAtomLocally));
-
         PresetGrantMaterializer.Result result =
                 materializer.materializeSubject(SUBJECT_USER, SUBJECT, ACTOR, null);
-
         assertEquals(0, result.deleted(),
                 "deleting an unattributed row here would wipe manual work the moment a preset is re-imported");
         verify(grantRepository, never()).deleteAll(anyList());
-        // The five imported atoms are still written as their OWN rows: a NULL-origin row does not
-        // satisfy a group's desired atom (the unique key carries origin_preset_id for exactly this).
         assertEquals(5, result.created());
         for (AuthorizationGrant row : savedRows()) {
             assertNotNull(row.getOriginPresetId(), "an import always attributes its own group");
         }
     }
-
     @Test
     void losingEveryBindingRemovesTheImportedRows() {
         bindingsOf();
@@ -275,35 +212,22 @@ class PresetGrantMaterializerTest {
         AuthorizationGrant localWork = existingRow(AccessScope.workspace(WORKSPACE_A), "read", null);
         when(grantRepository.findBySubjectTypeAndSubjectIdAndSource(SUBJECT_USER, SUBJECT, "assigned"))
                 .thenReturn(List.of(orphanGroup, localWork));
-
         PresetGrantMaterializer.Result result =
                 materializer.materializeSubject(SUBJECT_USER, SUBJECT, ACTOR, null);
-
         assertEquals(0, result.created());
         assertEquals(1, result.deleted(), "unbinding revokes the template's rows, not the subject's own");
         verify(grantRepository).deleteAll(List.of(orphanGroup));
     }
-
     @Test
     void onlyTheAssignedSourceIsRead() {
         bindingsOf(instanceBinding(USER_PRESET));
-
         materializer.materializeSubject(SUBJECT_USER, SUBJECT, ACTOR, null);
-
         verify(grantRepository).findBySubjectTypeAndSubjectIdAndSource(SUBJECT_USER, SUBJECT, "assigned");
         verify(grantRepository, never()).findBySubjectTypeAndSubjectIdAndSource(anyString(), any(),
                 eq(GrantSources.PRESET));
         verify(grantRepository, never()).findBySubjectTypeAndSubjectIdAndSource(anyString(), any(),
                 eq(GrantSources.AGENT_DEFAULT));
     }
-
-    // ------------------------------------------------------------------ replay (重新对齐)
-
-    /**
-     * 反证③: an explicit governance replay restores the preset set WITHIN the holder's own
-     * import group — an atom the holder deleted comes back, a locally added atom inside that group
-     * is removed by the realign — and every row still says {@code assigned}, never {@code preset}.
-     */
     @Test
     void aGovernanceReplayRealignsTheImportGroupAndStaysAssigned() {
         GrantPresetBinding binding = instanceBinding(USER_PRESET);
@@ -317,9 +241,7 @@ class PresetGrantMaterializerTest {
         when(grantRepository.findBySubjectTypeAndSubjectIdAndSource(SUBJECT_USER, SUBJECT, "assigned"))
                 .thenReturn(List.of(keptRead, keptWrite, keptDelete, keptExec,
                         localAddition));
-
         int holders = materializer.replayPresetToAll(USER_PRESET, ACTOR, null);
-
         assertEquals(1, holders);
         assertEquals(1, deletedRows().size(), "the realign drops the atom the holder added locally");
         assertTrue(deletedRows().contains(localAddition));
@@ -334,18 +256,11 @@ class PresetGrantMaterializerTest {
             assertEquals(USER_PRESET, row.getOriginPresetId(), "the replay re-cites the template, not a binding row");
         }
     }
-
-    /**
-     * 治理面「与预设对比」: the compare face reads the preset through exactly the
-     * projection a replay writes, so a comparison can never display a set the replay would not
-     * produce. Without this parity the 「看见本地改了哪些」 answer would be a second, drifting truth.
-     */
     @Test
     void theCompareProjectionMatchesWhatAReplayWouldWrite() {
         GrantPresetBinding binding = instanceBinding(USER_PRESET);
         bindingsOf(binding);
         when(bindingRepository.findByRoleId(USER_PRESET)).thenReturn(List.of(binding));
-
         assertEquals(materializer.desiredByScopeAndOrigin(List.of(binding)),
                 materializer.desiredPresetSet(USER_PRESET),
                 "subject view and preset view are the same projection");
@@ -355,26 +270,16 @@ class PresetGrantMaterializerTest {
         assertTrue(instanceAtoms.values().stream().allMatch(groups -> groups.equals(java.util.Set.of(USER_PRESET))),
                 "every atom is attributed to the one import group that carried it");
     }
-
-    // ------------------------------------------------------------------ scope guard
-
-    /**
-     * Decision #12: an instance-only atom bound at workspace scope is rejected, not silently
-     * dropped — a partial materialization would look like a successful import.
-     */
     @Test
     void rejectsAnAtomThatCannotLiveInTheBindingScope() {
         presetAtoms.put(ACCOUNT_PRESET, new ArrayList<>(List.of(ToolFaceRegistry.ACTION_CREATE_ACCOUNT)));
         stubPresetAtoms();
         bindingsOf(workspaceBinding(ACCOUNT_PRESET, WORKSPACE_A));
-
         CpApiException failure = assertThrows(CpApiException.class,
                 () -> materializer.materializeSubject(SUBJECT_USER, SUBJECT, ACTOR, null));
-
         assertEquals("ROLE_SCOPE_MISMATCH", failure.getCode());
         verify(grantRepository, never()).saveAll(anyList());
     }
-
     @Test
     void requiresASubject() {
         assertThrows(IllegalArgumentException.class,
@@ -384,22 +289,12 @@ class PresetGrantMaterializerTest {
         assertThrows(IllegalArgumentException.class, () -> materializer.replayPresetToAll(null, ACTOR, null));
         assertThrows(IllegalArgumentException.class, () -> materializer.desiredPresetSet(null));
     }
-
-    // ------------------------------------------------------------------ epoch / cache
-
-    /**
-     * The per-subject epoch bumps take {@code SELECT … FOR UPDATE}
-     * locks in <b>sorted subject-id order</b>, not the order {@code findByRoleId} returned. Without
-     * the sort two concurrent preset edits over intersecting holder sets could form an ABBA cycle
-     * and PostgreSQL would abort one with {@code 40P01}.
-     */
     @Test
     void bumpsEpochsInSortedSubjectOrder() {
         UUID lowSubject = UUID.fromString("00000000-0000-4000-8000-000000000001");
         UUID highSubject = UUID.fromString("00000000-0000-4000-8000-000000000002");
         GrantPresetBinding lowBinding = binding(USER_PRESET, lowSubject, AccessScope.instance(), null);
         GrantPresetBinding highBinding = binding(USER_PRESET, highSubject, AccessScope.instance(), null);
-        // Deliberately "wrong" order: the higher id comes back from the role query first.
         when(bindingRepository.findByRoleId(USER_PRESET)).thenReturn(List.of(highBinding, lowBinding));
         when(bindingRepository.findBySubjectTypeAndSubjectId(SUBJECT_USER, lowSubject))
                 .thenReturn(List.of(lowBinding));
@@ -407,29 +302,18 @@ class PresetGrantMaterializerTest {
                 .thenReturn(List.of(highBinding));
         when(userRepository.findByIdForUpdate(any())).thenAnswer(invocation ->
                 Optional.of(userWith(invocation.getArgument(0))));
-
         materializer.materializePreset(USER_PRESET, ACTOR, null);
-
         InOrder ordered = inOrder(userRepository);
         ordered.verify(userRepository).findByIdForUpdate(lowSubject);
         ordered.verify(userRepository).findByIdForUpdate(highSubject);
     }
-
-    /**
-     * Invalidation happens <b>twice</b> — once inside the writing
-     * transaction (same-request readers such as {@code /me/permissions}) and once after the
-     * transaction completes (a concurrent reader may have re-filled the cache from the pre-commit
-     * state in between).
-     */
     @Test
     void invalidatesImmediatelyAndAgainAfterTheTransactionCompletes() {
         bindingsOf(instanceBinding(USER_PRESET));
-
         TransactionSynchronizationManager.initSynchronization();
         try {
             materializer.materializeSubject(SUBJECT_USER, SUBJECT, ACTOR, null);
             verify(authzContext, times(1)).invalidate(SUBJECT);
-
             TransactionSynchronizationManager.getSynchronizations()
                     .forEach(sync -> sync.afterCompletion(TransactionSynchronization.STATUS_COMMITTED));
             verify(authzContext, times(2)).invalidate(SUBJECT);
@@ -437,12 +321,7 @@ class PresetGrantMaterializerTest {
             TransactionSynchronizationManager.clearSynchronization();
         }
     }
-
-    // ---------------------------------------------------------------- helpers
-
     private static final String SUBJECT_USER = AuthzContext.SUBJECT_USER;
-
-    /** Re-stubs the whole preset atom vocabulary from {@link #presetAtoms}. */
     private void stubPresetAtoms() {
         List<GrantPresetAtom> rows = new ArrayList<>();
         for (Map.Entry<UUID, List<String>> preset : presetAtoms.entrySet()) {
@@ -452,18 +331,14 @@ class PresetGrantMaterializerTest {
         }
         when(permissionRepository.findByIdRoleIdIn(anyCollection())).thenReturn(rows);
     }
-
-    /** Presets store the canonical spelling; capability atoms already carry `cap:`. */
     private static String canonicalAtom(String atom) {
         return AtomNames.isCapabilityFamily(atom) ? atom : AtomNames.action(atom);
     }
-
     private static String resourceOf(String atom) {
         return ToolFaceRegistry.isCredentialActionClass(atom)
                 ? ToolFaceRegistry.CREDENTIAL_RESOURCE_WILDCARD
                 : PermissionAtomCatalog.WILDCARD;
     }
-
     private static GrantPresetBinding binding(UUID presetId, UUID subjectId, AccessScope scope,
                                               UUID granter) {
         GrantPresetBinding row = new GrantPresetBinding(presetId, SUBJECT_USER, subjectId,
@@ -471,21 +346,16 @@ class PresetGrantMaterializerTest {
         row.setId(UUID.randomUUID());
         return row;
     }
-
     private static GrantPresetBinding instanceBinding(UUID presetId) {
         return binding(presetId, SUBJECT, AccessScope.instance(), ACTOR);
     }
-
     private static GrantPresetBinding workspaceBinding(UUID presetId, UUID workspaceId) {
         return binding(presetId, SUBJECT, AccessScope.workspace(workspaceId), ACTOR);
     }
-
     private void bindingsOf(GrantPresetBinding... rows) {
         when(bindingRepository.findBySubjectTypeAndSubjectId(SUBJECT_USER, SUBJECT))
                 .thenReturn(List.of(rows));
     }
-
-    /** A persisted {@code assigned} row of this subject, with (or without) an import-group origin. */
     private static AuthorizationGrant existingRow(AccessScope scope, String atom, UUID originPresetId) {
         ObjectMapper mapper = new ObjectMapper();
         AuthorizationGrant row = new AuthorizationGrant();
@@ -507,13 +377,11 @@ class PresetGrantMaterializerTest {
         assertNull(row.getRoleName(), "role_name is reserved for config role display names");
         return row;
     }
-
     private static User userWith(UUID userId) {
         User user = new User("epoch-" + userId + "@test.local", "hash", "Epoch");
         user.setId(userId);
         return user;
     }
-
     @SuppressWarnings("unchecked")
     private List<AuthorizationGrant> savedRows() {
         ArgumentCaptor<Iterable<AuthorizationGrant>> captor = ArgumentCaptor.forClass(Iterable.class);
@@ -522,7 +390,6 @@ class PresetGrantMaterializerTest {
         captor.getAllValues().forEach(values -> values.forEach(rows::add));
         return rows;
     }
-
     @SuppressWarnings("unchecked")
     private List<AuthorizationGrant> deletedRows() {
         ArgumentCaptor<Iterable<AuthorizationGrant>> captor = ArgumentCaptor.forClass(Iterable.class);
@@ -531,9 +398,6 @@ class PresetGrantMaterializerTest {
         captor.getAllValues().forEach(values -> values.forEach(rows::add));
         return rows;
     }
-
-    // ------------------------------------------------- 副本2 同步
-
     @Test
     void recomputesBaselineBindingSnapshotAfterAgentGrantsChange() {
         UUID principal = UUID.randomUUID();
@@ -546,10 +410,8 @@ class PresetGrantMaterializerTest {
                 existingRow(AccessScope.workspace(ws), "write", null));
         when(grantRepository.findScopedGrants(eq(GrantPrincipalPathResolver.AGENT_PRINCIPAL),
                 eq(principal), anyList(), eq(ws))).thenReturn(assigned);
-
         materializer.materializeSubject(GrantPrincipalPathResolver.AGENT_PRINCIPAL, principal, ACTOR,
                 ws.toString());
-
         Set<GrantIntersectionEvaluator.PermissionAtom> expected =
                 new GrantIntersectionEvaluator().union(assigned);
         Set<GrantIntersectionEvaluator.PermissionAtom> actual =
@@ -558,7 +420,6 @@ class PresetGrantMaterializerTest {
         assertTrue(expected.size() >= 2);
         verify(workspaceAgentRepository, times(1)).save(baseline);
     }
-
     @Test
     void neverWidensExplicitBindingSnapshotOnAssignedChange() {
         UUID principal = UUID.randomUUID();
@@ -570,17 +431,14 @@ class PresetGrantMaterializerTest {
         when(grantRepository.findScopedGrants(eq(GrantPrincipalPathResolver.AGENT_PRINCIPAL),
                 eq(principal), anyList(), eq(ws)))
                 .thenReturn(List.of(existingRow(AccessScope.workspace(ws), "write", null)));
-
         materializer.materializeSubject(GrantPrincipalPathResolver.AGENT_PRINCIPAL, principal, ACTOR,
                 ws.toString());
-
         Set<GrantIntersectionEvaluator.PermissionAtom> actual =
                 new GrantIntersectionEvaluator().parse(explicit.getPermissionsSnapshot());
         assertEquals(new GrantIntersectionEvaluator().parse(explicitSnapshot), actual,
                 "explicit cap is an owner override and must not be recomputed");
         verify(workspaceAgentRepository, never()).save(explicit);
     }
-
     @Test
     void skipsWriteWhenBindingSnapshotAlreadyMatches() {
         UUID principal = UUID.randomUUID();
@@ -593,23 +451,18 @@ class PresetGrantMaterializerTest {
         when(workspaceAgentRepository.findByIdPrincipalId(principal)).thenReturn(List.of(baseline));
         when(grantRepository.findScopedGrants(eq(GrantPrincipalPathResolver.AGENT_PRINCIPAL),
                 eq(principal), anyList(), eq(ws))).thenReturn(assigned);
-
         materializer.materializeSubject(GrantPrincipalPathResolver.AGENT_PRINCIPAL, principal, ACTOR,
                 ws.toString());
-
         verify(workspaceAgentRepository, never()).save(baseline);
     }
-
     private static ArrayNode emptyPermissions() {
         return new ObjectMapper().createArrayNode();
     }
-
     private static ArrayNode permissions(String atom) {
         ArrayNode array = new ObjectMapper().createArrayNode();
         array.addObject().put("actionClass", canonicalAtom(atom));
         return array;
     }
-
     private static ArrayNode permissionsOf(Set<GrantIntersectionEvaluator.PermissionAtom> atoms) {
         ObjectMapper mapper = new ObjectMapper();
         ArrayNode array = mapper.createArrayNode();

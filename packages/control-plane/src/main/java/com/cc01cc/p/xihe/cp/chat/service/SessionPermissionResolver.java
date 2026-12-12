@@ -13,7 +13,6 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashSet;
@@ -22,30 +21,19 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
-/**
- * The one resolver for member base, workspace-default and session-permission atoms.
- *
- * <p>The default is an initialization template only. Effective runtime authorization remains
- * {@code base ∩ sessionPermission}; this class never participates in a live policy decision.</p>
- */
 @Service
 public class SessionPermissionResolver
         implements SessionParticipantService.WorkspaceDefaultPermissionSource {
-
     private static final Logger logger = LoggerFactory.getLogger(SessionPermissionResolver.class);
     private static final ObjectMapper MAPPER = new ObjectMapper();
     private static final GrantIntersectionEvaluator EVALUATOR = new GrantIntersectionEvaluator();
-
     private final ParticipantCapabilityService participantCapabilityService;
     private final WorkspaceMemberPermissionDefaultRepository defaults;
-
     public SessionPermissionResolver(ParticipantCapabilityService participantCapabilityService,
                                      WorkspaceMemberPermissionDefaultRepository defaults) {
         this.participantCapabilityService = participantCapabilityService;
         this.defaults = defaults;
     }
-
-    /** The member's live base permission. Unreadable input fails closed to an empty set. */
     @Transactional(readOnly = true)
     public Set<GrantIntersectionEvaluator.PermissionAtom> basePermission(
             String workspaceId, String principalKind, UUID principalId) {
@@ -65,8 +53,6 @@ public class SessionPermissionResolver
             return Set.of();
         }
     }
-
-    /** The configured workspace default, or empty when the member has no default row. */
     @Transactional(readOnly = true)
     public Optional<Set<GrantIntersectionEvaluator.PermissionAtom>> workspaceDefault(
             String workspaceId, String principalKind, UUID principalId) {
@@ -78,14 +64,6 @@ public class SessionPermissionResolver
                         UUID.fromString(workspaceId), principalKind, principalId);
         return row.map(value -> decode(value.getPermission()));
     }
-
-    /**
-     * The value stored as {@code session_permission} for a new participant.
-     *
-     * <p>No default row means {@code null}: the participant inherits the live base. A configured
-     * default is intersected with the current base and stored explicitly, including an empty
-     * array when the intersection is empty.</p>
-     */
     public String[] newSessionPermission(String workspaceId, String principalKind,
                                          UUID principalId) {
         Optional<Set<GrantIntersectionEvaluator.PermissionAtom>> configured =
@@ -97,7 +75,6 @@ public class SessionPermissionResolver
                 basePermission(workspaceId, principalKind, principalId);
         return encode(intersect(configured.get(), base));
     }
-
     public Set<GrantIntersectionEvaluator.PermissionAtom> intersect(
             Set<GrantIntersectionEvaluator.PermissionAtom> candidate,
             Set<GrantIntersectionEvaluator.PermissionAtom> base) {
@@ -112,7 +89,6 @@ public class SessionPermissionResolver
         }
         return Set.copyOf(result);
     }
-
     public boolean isSubset(Set<GrantIntersectionEvaluator.PermissionAtom> candidate,
                             Set<GrantIntersectionEvaluator.PermissionAtom> ceiling) {
         if (candidate == null || candidate.isEmpty()) {
@@ -126,7 +102,6 @@ public class SessionPermissionResolver
                         && ToolFaceRegistry.resourceCovers(atom.actionClass(),
                         grant.resource(), atom.resource())));
     }
-
     public List<String> exceedingAtoms(
             Set<GrantIntersectionEvaluator.PermissionAtom> candidate,
             Set<GrantIntersectionEvaluator.PermissionAtom> base) {
@@ -142,7 +117,6 @@ public class SessionPermissionResolver
         exceeding.sort(String::compareTo);
         return List.copyOf(exceeding);
     }
-
     public String[] encode(Set<GrantIntersectionEvaluator.PermissionAtom> permissions) {
         if (permissions == null) {
             return null;
@@ -153,7 +127,6 @@ public class SessionPermissionResolver
                 .map(SessionPermissionResolver::encodeAtom)
                 .toArray(String[]::new);
     }
-
     public Set<GrantIntersectionEvaluator.PermissionAtom> decode(String[] encoded) {
         if (encoded == null) {
             return Set.of();
@@ -173,7 +146,6 @@ public class SessionPermissionResolver
         }
         return Set.copyOf(atoms);
     }
-
     public List<SessionParticipantService.PermissionAtomView> views(
             Set<GrantIntersectionEvaluator.PermissionAtom> permissions) {
         return permissions.stream()
@@ -183,7 +155,6 @@ public class SessionPermissionResolver
                         atom.actionClass(), atom.resource()))
                 .toList();
     }
-
     @Override
     public JsonNode permissionsFor(String workspaceId, String principalKind, UUID principalId) {
         Optional<Set<GrantIntersectionEvaluator.PermissionAtom>> configured =
@@ -199,7 +170,6 @@ public class SessionPermissionResolver
         }
         return array;
     }
-
     private static String encodeAtom(GrantIntersectionEvaluator.PermissionAtom atom) {
         ObjectNode node = MAPPER.createObjectNode();
         node.put("actionClass", atom.actionClass());

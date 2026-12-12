@@ -8,9 +8,7 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.test.context.ActiveProfiles;
 import com.cc01cc.p.xihe.cp.AbstractH2Test;
-
 import java.util.Map;
-
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -20,14 +18,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 )
 @ActiveProfiles("h2")
 class ChatControllerNpeTest extends AbstractH2Test {
-
     @Test
     void chatAsync_catchBlockHandlesNullMessageWithoutNpe() {
         var headers = new HttpHeaders();
         headers.setContentType(MediaType.APPLICATION_JSON);
         var body = Map.of("sessionId", "npe-test", "content", "Hello");
         var request = new HttpEntity<>(body, headers);
-
         assertDoesNotThrow(() -> {
             ResponseEntity<Map> response = restClient.postForEntity(url("/api/v1/chat"), request, Map.class);
             assertTrue(

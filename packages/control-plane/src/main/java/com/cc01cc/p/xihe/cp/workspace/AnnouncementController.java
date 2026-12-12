@@ -19,28 +19,15 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
-
 import java.util.List;
 import java.util.UUID;
 
-/**
- * The announcements face. `GET /api/v1/announcements` is the global message-center
- * feed (the page has no workspace context), while publishing is workspace-scoped unless the
- * announcement is instance-visible. `system` is never a human publish target.
- *
- * <p>Authorization lives in {@link AnnouncementService}; the controller only maps the wire
- * request and the authenticated subject. Read responses never reveal an invisible row: the
- * repository answers it as not found.</p>
- */
 @RestController
 public class AnnouncementController {
-
     private final AnnouncementService service;
-
     public AnnouncementController(AnnouncementService service) {
         this.service = service;
     }
-
     @GetMapping("/api/v1/announcements")
     @PreAuthorize("isAuthenticated()")
     @PolicyChecked(atom = "action:read")
@@ -49,14 +36,12 @@ public class AnnouncementController {
             @RequestParam(value = "limit", required = false) Integer limit) {
         return service.list(actor(), channel, limit);
     }
-
     @GetMapping("/api/v1/announcements/subscriptions")
     @PreAuthorize("isAuthenticated()")
     @PolicyChecked(atom = "action:read")
     public List<SubscriptionView> subscriptions() {
         return service.subscriptions(actor());
     }
-
     @PutMapping("/api/v1/announcements/subscriptions/{channel}")
     @PreAuthorize("isAuthenticated()")
     @PolicyChecked(atom = "action:write")
@@ -64,14 +49,12 @@ public class AnnouncementController {
                                                @RequestBody SubscriptionRequest request) {
         return service.updateSubscription(actor(), channel, request == null ? null : request.subscription());
     }
-
     @GetMapping("/api/v1/announcements/{announcementId}")
     @PreAuthorize("isAuthenticated()")
     @PolicyChecked(atom = "action:read")
     public AnnouncementView get(@PathVariable UUID announcementId) {
         return service.get(actor(), announcementId);
     }
-
     @PostMapping("/api/v1/announcements/{announcementId}/read")
     @PreAuthorize("isAuthenticated()")
     @PolicyChecked(atom = "action:write")
@@ -79,7 +62,6 @@ public class AnnouncementController {
         service.markRead(actor(), announcementId);
         return ResponseEntity.noContent().build();
     }
-
     @PostMapping("/api/v1/workspaces/{workspaceId}/announcements")
     @PreAuthorize("isAuthenticated()")
     @PolicyChecked(atom = "action:WRITE_WORKSPACE_CONTENT")
@@ -87,11 +69,6 @@ public class AnnouncementController {
             @PathVariable UUID workspaceId, @RequestBody PublishRequest request) {
         return created(workspaceId, request);
     }
-
-    /**
-     * Instance-visible announcements are published without a workspace path. A body workspaceId is
-     * allowed only as an optional tag; `private` / `workspace` still require it.
-     */
     @PostMapping("/api/v1/announcements")
     @PreAuthorize("isAuthenticated()")
     @PolicyChecked(atom = "action:WRITE_INSTANCE_CONTENT")
@@ -102,7 +79,6 @@ public class AnnouncementController {
         }
         return created(null, request);
     }
-
     private ResponseEntity<AnnouncementView> created(UUID workspaceId, PublishRequest request) {
         if (request == null) {
             throw new CpApiException(HttpStatus.BAD_REQUEST, "INVALID_REQUEST",
@@ -116,7 +92,6 @@ public class AnnouncementController {
                 request.notifyMode(), request.mentions(), refs);
         return ResponseEntity.status(HttpStatus.CREATED).body(view);
     }
-
     private static UUID actor() {
         String userId = TenantContext.getUserId();
         if (userId == null || userId.isBlank()) {
@@ -130,16 +105,13 @@ public class AnnouncementController {
                     "Authentication required");
         }
     }
-
     public record PublishRequest(UUID workspaceId, String channel, String title, String body,
                                  String visibility,
                                  @JsonProperty("notify") String notifyMode, List<String> mentions,
                                  List<RefRequest> refs) {
     }
-
     public record RefRequest(String type, String id) {
     }
-
     public record SubscriptionRequest(String subscription) {
     }
 }

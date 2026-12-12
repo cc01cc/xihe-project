@@ -13,26 +13,19 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
-
 import java.util.LinkedHashMap;
 import java.util.Map;
 
-/**
- * Public read surface for context sources: summary metadata only, never a body.
- */
 @RestController
 @RequestMapping("/api/v1/context")
 public class ContextPublicController {
-
     private final ContextService contextService;
     private final ContextAccessService contextAccessService;
-
     public ContextPublicController(ContextService contextService,
                                    ContextAccessService contextAccessService) {
         this.contextService = contextService;
         this.contextAccessService = contextAccessService;
     }
-
     @PreAuthorize("isAuthenticated()")
     @GetMapping("/{sessionId}/sources")
     public ResponseEntity<?> sources(@PathVariable String sessionId) {
@@ -50,14 +43,12 @@ public class ContextPublicController {
             return ProblemDetailsHandler.problemResponse(
                     HttpStatus.FORBIDDEN, "FORBIDDEN", "Access denied");
         }
-
         ObjectNode snapshot = contextService.getSnapshot(sessionId, workspaceId, userId, null);
         tools.jackson.databind.JsonNode meta = snapshot.path("metadata");
         tools.jackson.databind.JsonNode sourcesNode = meta.path("context_sources");
         ObjectNode sources = sourcesNode.isObject() ? (ObjectNode) sourcesNode : null;
         tools.jackson.databind.JsonNode epochNode = snapshot.path("epoch");
         ObjectNode epoch = epochNode.isObject() ? (ObjectNode) epochNode : null;
-
         Map<String, Object> body = new LinkedHashMap<>();
         String status = sources != null ? sources.path("status").asText("") : "";
         String hash = sources != null
@@ -70,7 +61,6 @@ public class ContextPublicController {
             body.put("envBranch", epoch.path("env_branch").asText(""));
             body.put("envHead", epoch.path("env_head").asText(""));
         }
-        // Never include rendered body (#55).
         return ResponseEntity.ok()
                 .contentType(MediaType.APPLICATION_JSON)
                 .body(body);

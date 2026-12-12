@@ -8,15 +8,12 @@ import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
-
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
-/** Resolves a user-data partition only from a verified run and its persisted Session roster. */
 @Component
 public class AgentActingUserContextResolver {
-
     private static final String OWNER_AGENT_CONTEXT_SQL = """
             SELECT CAST(s.user_id AS UUID) AS acting_for_user_id
             FROM agent_run_tokens t
@@ -51,18 +48,10 @@ public class AgentActingUserContextResolver {
               AND t.expires_at > CURRENT_TIMESTAMP
               AND r.status NOT IN ('succeeded', 'partial', 'failed', 'cancelled', 'ambiguous')
             """;
-
     private final NamedParameterJdbcTemplate jdbc;
-
     public AgentActingUserContextResolver(NamedParameterJdbcTemplate jdbc) {
         this.jdbc = jdbc;
     }
-
-    /**
-     * Returns empty for principal/workspace partitions. For acting_user, the owner is derived
-     * from the verified run's Session owner ({@code sessions.user_id}) after confirming the same
-     * Agent is an enabled participant.
-     */
     @Transactional(readOnly = true)
     public Optional<ActingUserContext> resolveForPrincipal(UUID principalId) {
         if (principalId == null) {
@@ -79,14 +68,12 @@ public class AgentActingUserContextResolver {
         if (!AgentPrincipal.DATA_PARTITION_ACTING_USER.equals(partitions.getFirst())) {
             return Optional.empty();
         }
-
         RunTokenContext run = AgentRunTokenAuthentication.contextOf(
                 SecurityContextHolder.getContext().getAuthentication())
                 .orElseThrow(AgentActingUserContextResolver::missingRunContext);
         if (!principalId.equals(run.agentPrincipalId())) {
             throw missingRunContext();
         }
-
         MapSqlParameterSource runParameters = new MapSqlParameterSource()
                 .addValue("tokenId", run.tokenId())
                 .addValue("runId", run.runId())
@@ -100,16 +87,13 @@ public class AgentActingUserContextResolver {
         if (actingForUsers.size() != 1) {
             throw missingRunContext();
         }
-
         return Optional.of(new ActingUserContext(
                 actingForUsers.getFirst(), principalId, run.sessionId(), run.runId(), run.workspaceId()));
     }
-
     private static CpApiException missingRunContext() {
         return new CpApiException(HttpStatus.FORBIDDEN, "ACTING_USER_CONTEXT_REQUIRED",
                 "The Agent run does not carry a valid acting-user Session context");
     }
-
     public record ActingUserContext(UUID actingForUserId, UUID agentPrincipalId,
                                     UUID sessionId, UUID runId, UUID workspaceId) {
     }

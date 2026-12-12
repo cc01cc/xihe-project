@@ -11,29 +11,22 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.boot.security.autoconfigure.UserDetailsServiceAutoConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.ImportRuntimeHints;
-
 import org.springframework.scheduling.annotation.EnableScheduling;
 
 @SpringBootApplication(exclude = UserDetailsServiceAutoConfiguration.class)
 @EnableScheduling
 @ImportRuntimeHints(NativeAotRuntimeHints.class)
 public class CpApplication {
-
     private static final Logger logger = LoggerFactory.getLogger(CpApplication.class);
-
     public static void main(String[] args) {
-        // Env chain + CLI --set load before Spring starts.
         DotenvLoader.load(args);
-        // Reject dangerous factory defaults in prod (WARN in dev/test).
         SecurityDefaultsValidator.enforce();
         SpringApplication.run(CpApplication.class, args);
     }
-
     @Bean
     public ToolFaceRegistry toolFaceRegistry() {
         return new ToolFaceRegistry();
     }
-
     @Bean
     public ApplicationRunner logStartup(
             @Value("${server.port:12631}") String serverPort,

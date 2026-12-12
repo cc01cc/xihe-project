@@ -3,7 +3,6 @@ package com.cc01cc.p.xihe.cp.workspace.service;
 import com.cc01cc.p.xihe.cp.principal.service.AgentPrincipalService;
 import com.cc01cc.p.xihe.cp.chat.service.ParticipantCapabilityService;
 import com.cc01cc.p.xihe.cp.chat.service.SessionPermissionResolver;
-
 import com.cc01cc.p.xihe.cp.audit.AuditLogger;
 import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.workspace.entity.WorkspaceMemberPermissionDefault;
@@ -15,12 +14,10 @@ import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.node.ArrayNode;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
-
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -31,11 +28,9 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 class WorkspaceMemberPermissionServiceTest {
-
     private static final String WORKSPACE = UUID.randomUUID().toString();
     private static final UUID USER = UUID.randomUUID();
     private static final ObjectMapper JSON = new ObjectMapper();
-
     @Test
     void defaultMustBeSubsetOfBaseAndSubsetIsPersistedWithAudit() {
         WorkspaceMemberPermissionDefaultRepository repository =
@@ -54,11 +49,9 @@ class WorkspaceMemberPermissionServiceTest {
                 .thenReturn(Optional.of(WorkspaceRole.EDITOR));
         when(repository.findByWorkspaceIdAndPrincipalKindAndPrincipalId(
                 UUID.fromString(WORKSPACE), "HUMAN", USER)).thenReturn(Optional.empty());
-
         service.update(WORKSPACE, "HUMAN", USER.toString(),
                 List.of(new WorkspaceMemberPermissionService.PermissionAtomInput(
                         "action:read", "*")), USER.toString());
-
         ArgumentCaptor<WorkspaceMemberPermissionDefault> saved =
                 ArgumentCaptor.forClass(WorkspaceMemberPermissionDefault.class);
         verify(repository).save(saved.capture());
@@ -66,7 +59,6 @@ class WorkspaceMemberPermissionServiceTest {
         verify(audit).recordDurableChange(USER.toString(), WORKSPACE,
                 "workspace_member_permission_default_changed", "workspace_member",
                 "HUMAN:" + USER, "atoms=1");
-
         CpApiException refused = assertThrows(CpApiException.class,
                 () -> service.update(WORKSPACE, "HUMAN", USER.toString(),
                         List.of(new WorkspaceMemberPermissionService.PermissionAtomInput(
@@ -74,7 +66,6 @@ class WorkspaceMemberPermissionServiceTest {
         assertEquals("WORKSPACE_MEMBER_PERMISSION_EXCEEDS_BASE", refused.getCode());
         assertEquals(List.of("action:delete@*"), refused.getExtra().get("exceedingAtoms"));
     }
-
     @Test
     void newSessionPermissionIsTheIntersectionOrNullWhenNoDefaultExists() {
         WorkspaceMemberPermissionDefaultRepository repository =
@@ -83,10 +74,8 @@ class WorkspaceMemberPermissionServiceTest {
         SessionPermissionResolver resolver = new SessionPermissionResolver(capability, repository);
         when(capability.resolveParticipantCap(any(), any()))
                 .thenReturn(atoms("action:read@*"));
-
         assertNull(resolver.newSessionPermission(WORKSPACE, "HUMAN", USER),
                 "no default row means inherit the live base");
-
         WorkspaceMemberPermissionDefault row = new WorkspaceMemberPermissionDefault(
                 UUID.fromString(WORKSPACE), "HUMAN", USER,
                 resolver.encode(Set.of(
@@ -95,14 +84,12 @@ class WorkspaceMemberPermissionServiceTest {
                 USER);
         when(repository.findByWorkspaceIdAndPrincipalKindAndPrincipalId(
                 UUID.fromString(WORKSPACE), "HUMAN", USER)).thenReturn(Optional.of(row));
-
         String[] stored = resolver.newSessionPermission(WORKSPACE, "HUMAN", USER);
         Set<GrantIntersectionEvaluator.PermissionAtom> decoded = resolver.decode(stored);
         assertEquals(1, decoded.size(), "the live base narrows the default");
         assertTrue(decoded.contains(
                 new GrantIntersectionEvaluator.PermissionAtom("action:read", "*")));
     }
-
     @Test
     void viewKeepsTheStoredDefaultAndOnlyNarrowsTheResultingSessionPermission() {
         WorkspaceMemberPermissionDefaultRepository repository =
@@ -127,17 +114,14 @@ class WorkspaceMemberPermissionServiceTest {
                 USER);
         when(repository.findByWorkspaceIdAndPrincipalKindAndPrincipalId(
                 UUID.fromString(WORKSPACE), "HUMAN", USER)).thenReturn(Optional.of(row));
-
         WorkspaceMemberPermissionService.MemberPermissionView view =
                 service.get(WORKSPACE, "HUMAN", USER.toString(), USER.toString());
-
         assertEquals(2, view.workspaceDefault().size(),
                 "workspaceDefault is the stored value, even after the live base narrows");
         assertEquals(1, view.sessionPermission().size(),
                 "sessionPermission is the intersection a new session would receive");
         assertTrue(view.defaultConfigured());
     }
-
     private static ArrayNode atoms(String... values) {
         ArrayNode array = JSON.createArrayNode();
         for (String value : values) {

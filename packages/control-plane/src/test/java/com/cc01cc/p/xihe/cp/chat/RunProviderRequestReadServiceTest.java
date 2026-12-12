@@ -5,27 +5,18 @@ import com.cc01cc.p.xihe.cp.chat.entity.ChatRunProviderRequest;
 import com.cc01cc.p.xihe.cp.chat.repository.ChatRunProviderRequestRepository;
 import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
-
 import java.util.List;
 import java.util.UUID;
-
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-/**
- * Read side: every captured step reaches the envelope in provider order, so
- * attempts = steps count and retries = steps count - 1 without a second round trip.
- */
 class RunProviderRequestReadServiceTest {
-
     private static final UUID RUN = UUID.fromString("00000000-0000-4000-8000-000000000001");
-
     private final ChatRunProviderRequestRepository repository =
             mock(ChatRunProviderRequestRepository.class);
     private final ObjectMapper objectMapper = new ObjectMapper();
     private final RunProviderRequestReadService service = new RunProviderRequestReadService(repository);
-
     private ChatRunProviderRequest row(int step, String tier) {
         ChatRunProviderRequest row = new ChatRunProviderRequest();
         row.setRunId(RUN);
@@ -46,7 +37,6 @@ class RunProviderRequestReadServiceTest {
         row.setRequestBytes(652L);
         return row;
     }
-
     @Test
     void everyStepIsExposedInProviderOrder() {
         ChatRun run = mock(ChatRun.class);
@@ -54,26 +44,20 @@ class RunProviderRequestReadServiceTest {
         when(run.getSessionId()).thenReturn("session-1");
         when(repository.findByRunIdOrderByProviderStepAsc(RUN))
                 .thenReturn(List.of(row(1, "full"), row(2, "metadata")));
-
         ProviderRequestFingerprintReadService.View view = service.viewFor(run);
-
         assertThat(view.available()).isTrue();
         assertThat(view.steps()).hasSize(2);
         assertThat(view.steps().get(1).providerStep()).isEqualTo(2);
-        // The top-level request/document stays the first step's shape (v1 compatibility).
         assertThat(view.metadata().providerStep()).isEqualTo(1);
         assertThat(view.steps().get(1).audit().cacheReadInputTokens()).isNull();
     }
-
     @Test
     void noRowStaysNotCapturedAndCarriesNoSteps() {
         ChatRun run = mock(ChatRun.class);
         when(run.getId()).thenReturn(RUN);
         when(run.getSessionId()).thenReturn("session-1");
         when(repository.findByRunIdOrderByProviderStepAsc(RUN)).thenReturn(List.of());
-
         ProviderRequestFingerprintReadService.View view = service.viewFor(run);
-
         assertThat(view.available()).isFalse();
         assertThat(view.reason()).isEqualTo("not_captured");
         assertThat(view.steps()).isEmpty();

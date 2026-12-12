@@ -20,7 +20,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
-
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -30,15 +29,6 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
-/**
- * Announcements, per-user channel subscriptions, read receipts and the user-channel
- * hint fan-out.
- *
- * <p>The body is always read from this table. The SSE port receives identifiers only
- * ({@code announcementId + channelId + state}); it never receives title, body or counts, and it
- * makes no replay promise. Notification intent on the announcement and the reader's subscription
- * are independent predicates: both must allow an immediate hint.</p>
- */
 @Service
 public class AnnouncementService {
     private static final Logger logger = LoggerFactory.getLogger(AnnouncementService.class);
@@ -47,23 +37,19 @@ public class AnnouncementService {
             Announcement.CHANNEL_DISCUSSION,
             Announcement.CHANNEL_SYSTEM,
             Announcement.CHANNEL_INCIDENT);
-
     private static final Set<String> VISIBILITIES = Set.of(
             Announcement.VISIBILITY_PRIVATE,
             Announcement.VISIBILITY_WORKSPACE,
             Announcement.VISIBILITY_INSTANCE);
-
     private static final Set<String> NOTIFY_MODES = Set.of(
             Announcement.NOTIFY_NONE,
             Announcement.NOTIFY_DIGEST,
             Announcement.NOTIFY_IMMEDIATE);
-
     private static final Set<String> SUBSCRIPTIONS = Set.of("all", "mentions", "digest", "none");
     private static final Set<String> REF_TYPES = Set.of(
             "task", "session", "run", "calendar", "announcement", "commit", "file");
     private static final int MAX_LIMIT = 100;
     private static final int DEFAULT_LIMIT = 50;
-
     private final AnnouncementRepository repository;
     private final WorkspaceService workspaceService;
     private final RequesterAuthority requesterAuthority;
@@ -72,7 +58,6 @@ public class AnnouncementService {
     private final JdbcTemplate jdbc;
     private final NamedParameterJdbcTemplate namedJdbc;
     private final ObjectMapper objectMapper;
-
     public AnnouncementService(AnnouncementRepository repository,
                                WorkspaceService workspaceService,
                                RequesterAuthority requesterAuthority,
@@ -90,7 +75,6 @@ public class AnnouncementService {
         this.namedJdbc = namedJdbc;
         this.objectMapper = objectMapper;
     }
-
     public record RefView(String type, String id) {
     }
     public record AnnouncementView(UUID id, UUID workspaceId, String channel, String title,
@@ -99,10 +83,8 @@ public class AnnouncementService {
                                    String authorType, List<String> mentions, List<RefView> refs,
                                    Instant createdAt, boolean read) {
     }
-
     public record SubscriptionView(String channel, String subscription) {
     }
-
     @Transactional(readOnly = true)
     public List<AnnouncementView> list(UUID userId, String channel, Integer limit) {
         requireUser(userId);
@@ -117,14 +99,12 @@ public class AnnouncementService {
         Set<UUID> readIds = readIds(userId, rows.stream().map(Announcement::getId).toList());
         return rows.stream().map(row -> view(row, readIds.contains(row.getId()))).toList();
     }
-
     @Transactional(readOnly = true)
     public AnnouncementView get(UUID userId, UUID announcementId) {
         requireUser(userId);
         Announcement row = requireVisible(userId, announcementId);
         return view(row, readIds(userId, List.of(row.getId())).contains(row.getId()));
     }
-
     @Transactional
     public AnnouncementView publish(UUID actorId, String actorType, UUID workspaceId,
                                     String channel, String title, String body, String visibility,
@@ -154,7 +134,6 @@ public class AnnouncementService {
             workspaceService.requireAccessibleWorkspace(workspaceId.toString(), actorId.toString());
         }
         requirePublishAuthority(actorId, workspaceId, channel, visibility);
-
         Announcement row = new Announcement();
         row.setWorkspaceId(workspaceId);
         row.setChannel(channel);
@@ -167,12 +146,10 @@ public class AnnouncementService {
         row.setMentions(writeJson(normalizeMentions(mentions)));
         row.setRefs(writeJson(normalizeRefs(refs)));
         repository.save(row);
-
         Announcement saved = row;
         afterCommit(() -> fanOut(saved));
         return view(row, false);
     }
-
     @Transactional(readOnly = true)
     public List<SubscriptionView> subscriptions(UUID userId) {
         requireUser(userId);
@@ -190,7 +167,6 @@ public class AnnouncementService {
         }
         return rows;
     }
-
     @Transactional
     public SubscriptionView updateSubscription(UUID userId, String channel, String subscription) {
         requireUser(userId);
@@ -207,7 +183,6 @@ public class AnnouncementService {
                 """, userId, channel, subscription);
         return new SubscriptionView(channel, subscription);
     }
-
     @Transactional
     public void markRead(UUID userId, UUID announcementId) {
         requireUser(userId);
@@ -218,7 +193,6 @@ public class AnnouncementService {
                 ON CONFLICT (announcement_id, user_id) DO NOTHING
                 """, announcementId, userId);
     }
-
     private void requirePublishAuthority(UUID actorId, UUID workspaceId, String channel,
                                          String visibility) {
         if (Announcement.VISIBILITY_INSTANCE.equals(visibility)) {
@@ -242,7 +216,6 @@ public class AnnouncementService {
             }
         }
     }
-
     private void fanOut(Announcement row) {
         if (!Announcement.NOTIFY_IMMEDIATE.equals(row.getNotify())) {
             return;
@@ -269,7 +242,6 @@ public class AnnouncementService {
                     row.getId(), failure.getClass().getSimpleName());
         }
     }
-
     private List<UUID> recipients(Announcement row) {
         if (Announcement.VISIBILITY_PRIVATE.equals(row.getVisibility())) {
             LinkedHashSet<UUID> ids = new LinkedHashSet<>();
@@ -302,14 +274,12 @@ public class AnnouncementService {
                 """, (result, index) -> result.getObject("subject_id", UUID.class),
                 row.getWorkspaceId());
     }
-
     private String subscriptionOf(UUID userId, String channel) {
         List<String> values = jdbc.query(
                 "SELECT subscription FROM announcement_subscriptions WHERE user_id = ? AND channel = ?",
                 (result, index) -> result.getString("subscription"), userId, channel);
         return values.isEmpty() ? "mentions" : values.get(0);
     }
-
     private Set<UUID> readIds(UUID userId, List<UUID> announcementIds) {
         if (announcementIds.isEmpty()) {
             return Set.of();
@@ -324,20 +294,17 @@ public class AnnouncementService {
                 """, params, (result, index) -> result.getObject("announcement_id", UUID.class));
         return Set.copyOf(ids);
     }
-
     private Announcement requireVisible(UUID userId, UUID announcementId) {
         return repository.findVisibleById(announcementId, userId, userId.toString())
                 .orElseThrow(() -> new CpApiException(HttpStatus.NOT_FOUND,
                         "ANNOUNCEMENT_NOT_FOUND", "Announcement not found"));
     }
-
     private AnnouncementView view(Announcement row, boolean read) {
         return new AnnouncementView(row.getId(), row.getWorkspaceId(), row.getChannel(),
                 row.getTitle(), row.getBody(), row.getVisibility(), row.getNotify(),
                 row.getAuthorId(), row.getAuthorType(), parseStrings(row.getMentions()),
                 parseRefs(row.getRefs()), row.getCreatedAt(), read);
     }
-
     private List<String> normalizeMentions(List<String> mentions) {
         if (mentions == null || mentions.isEmpty()) {
             return List.of();
@@ -370,7 +337,6 @@ public class AnnouncementService {
         }
         return List.copyOf(normalized);
     }
-
     private List<RefView> normalizeRefs(List<RefView> refs) {
         if (refs == null || refs.isEmpty()) {
             return List.of();
@@ -387,7 +353,6 @@ public class AnnouncementService {
         }
         return List.copyOf(normalized.values());
     }
-
     private List<String> parseStrings(String json) {
         if (json == null || json.isBlank()) {
             return List.of();
@@ -398,7 +363,6 @@ public class AnnouncementService {
             throw dataInvalid(failure);
         }
     }
-
     private List<RefView> parseRefs(String json) {
         if (json == null || json.isBlank()) {
             return List.of();
@@ -409,7 +373,6 @@ public class AnnouncementService {
             throw dataInvalid(failure);
         }
     }
-
     private String writeJson(Object value) {
         try {
             return objectMapper.writeValueAsString(value);
@@ -417,7 +380,6 @@ public class AnnouncementService {
             throw new IllegalStateException("Cannot serialize announcement payload", failure);
         }
     }
-
     private UUID userIdFromMention(String mention) {
         if (mention == null || mention.startsWith("agent:")) {
             return null;
@@ -428,28 +390,24 @@ public class AnnouncementService {
             return null;
         }
     }
-
     private static void requireChannel(String channel) {
         if (channel == null || !CHANNELS.contains(channel)) {
             throw new CpApiException(HttpStatus.BAD_REQUEST, "INVALID_ANNOUNCEMENT_CHANNEL",
                     "channel must be broadcast|discussion|system|incident");
         }
     }
-
     private static void requireVisibility(String visibility) {
         if (visibility == null || !VISIBILITIES.contains(visibility)) {
             throw new CpApiException(HttpStatus.BAD_REQUEST, "INVALID_ANNOUNCEMENT_VISIBILITY",
                     "visibility must be private|workspace|instance");
         }
     }
-
     private static void requireNotify(String notify) {
         if (notify == null || !NOTIFY_MODES.contains(notify)) {
             throw new CpApiException(HttpStatus.BAD_REQUEST, "INVALID_ANNOUNCEMENT_NOTIFY",
                     "notify must be none|digest|immediate");
         }
     }
-
     private static void requireActorType(String actorType) {
         if (!Announcement.AUTHOR_HUMAN.equals(actorType)
                 && !Announcement.AUTHOR_AGENT.equals(actorType)) {
@@ -457,30 +415,25 @@ public class AnnouncementService {
                     "actorType must be human|agent");
         }
     }
-
     private static void requireUser(UUID userId) {
         if (userId == null) {
             throw new CpApiException(HttpStatus.UNAUTHORIZED, "UNAUTHENTICATED",
                     "Authentication required");
         }
     }
-
     private static CpApiException publishForbidden() {
         return new CpApiException(HttpStatus.FORBIDDEN, "ANNOUNCEMENT_PUBLISH_FORBIDDEN",
                 "This subject may not publish in this channel");
     }
-
     private static CpApiException dataInvalid(Exception failure) {
         logger.warn("[ANNOUNCEMENT] stored_payload_invalid reason={}",
                 failure.getClass().getSimpleName());
         return new CpApiException(HttpStatus.INTERNAL_SERVER_ERROR, "ANNOUNCEMENT_DATA_INVALID",
                 "Stored announcement payload is invalid");
     }
-
     private static String blankToNull(String value) {
         return value == null || value.isBlank() ? null : value.trim();
     }
-
     private static void afterCommit(Runnable action) {
         if (!TransactionSynchronizationManager.isSynchronizationActive()) {
             action.run();

@@ -6,23 +6,15 @@ import com.cc01cc.p.xihe.cp.workspace.service.WorkspaceExecutionSpecService;
 import com.cc01cc.p.xihe.cp.workspace.service.WorkspaceService;
 import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
-
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-/**
- * * The Runtime indexes {@code roots[0]}, so an empty {@code roots: []} panics there and surfaces
- * * as 503. V104 added the column without backfilling, so rows can still carry that empty shape.
- */
 class RuntimeExecutionSpecControllerTest {
-
     private static final String WORKSPACE_ID = "00000000-0000-0000-0000-0000000000a1";
-
     @Test
     void synthesizesPrimaryRootFromHostPathWhenRootsColumnIsNull() {
         WorkspaceExecutionSpecService executionSpecService = mock(WorkspaceExecutionSpecService.class);
@@ -31,17 +23,13 @@ class RuntimeExecutionSpecControllerTest {
                 new RuntimeExecutionSpecController(executionSpecService, workspaceService, new ObjectMapper());
         when(executionSpecService.findCurrentExecutionSpec(WORKSPACE_ID)).thenReturn(legacySpec(null));
         when(workspaceService.requireActiveWorkspace(WORKSPACE_ID)).thenReturn(workspace());
-
         RuntimeExecutionSpecController.WorkspaceExecutionSpecResponse response =
                 controller.getCurrentSpec(WORKSPACE_ID);
-
         assertEquals(
                 List.of(Map.of("rootId", WORKSPACE_ID, "hostPath", "C:/ws/legacy")),
                 response.roots());
         assertEquals("C:/ws/legacy", response.hostPath());
     }
-
-    /** An empty JSON array is the same "never backfilled" shape and must not be forwarded either. */
     @Test
     void synthesizesPrimaryRootWhenRootsArrayIsEmpty() {
         WorkspaceExecutionSpecService executionSpecService = mock(WorkspaceExecutionSpecService.class);
@@ -50,15 +38,12 @@ class RuntimeExecutionSpecControllerTest {
                 new RuntimeExecutionSpecController(executionSpecService, workspaceService, new ObjectMapper());
         when(executionSpecService.findCurrentExecutionSpec(WORKSPACE_ID)).thenReturn(legacySpec("[]"));
         when(workspaceService.requireActiveWorkspace(WORKSPACE_ID)).thenReturn(workspace());
-
         RuntimeExecutionSpecController.WorkspaceExecutionSpecResponse response =
                 controller.getCurrentSpec(WORKSPACE_ID);
-
         assertEquals(
                 List.of(Map.of("rootId", WORKSPACE_ID, "hostPath", "C:/ws/legacy")),
                 response.roots());
     }
-
     @Test
     void keepsDeclaredRootsVerbatimWhenPopulated() {
         WorkspaceExecutionSpecService executionSpecService = mock(WorkspaceExecutionSpecService.class);
@@ -68,21 +53,12 @@ class RuntimeExecutionSpecControllerTest {
         when(executionSpecService.findCurrentExecutionSpec(WORKSPACE_ID))
                 .thenReturn(legacySpec("[{\"rootId\":\"root-b\",\"hostPath\":\"D:/ws/root-b\"}]"));
         when(workspaceService.requireActiveWorkspace(WORKSPACE_ID)).thenReturn(workspace());
-
         RuntimeExecutionSpecController.WorkspaceExecutionSpecResponse response =
                 controller.getCurrentSpec(WORKSPACE_ID);
-
         assertEquals(
                 List.of(Map.of("rootId", "root-b", "hostPath", "D:/ws/root-b")),
                 response.roots());
     }
-
-    /**
-     * * The route is the Runtime's declared-root truth, and the stored/lexical form of a
-     * drive-root workspace is {@code c:}. The Runtime's path grammar reads that as drive-RELATIVE,
-     * * so it must leave here as {@code c:/}. Covered at the egress (not at spec write time) so every
-     * * persisted row gets the same reading.
-     */
     @Test
     void driveRootWorkspaceIsOutboundAsAnAbsoluteDriveRoot() {
         WorkspaceExecutionSpecService executionSpecService = mock(WorkspaceExecutionSpecService.class);
@@ -94,18 +70,14 @@ class RuntimeExecutionSpecControllerTest {
                 .thenReturn(legacySpec("[{\"rootId\":\"" + WORKSPACE_ID + "\",\"hostPath\":\"c:\"},"
                         + "{\"rootId\":\"root-b\",\"hostPath\":\"h:/ws/one\"}]"));
         when(workspaceService.requireActiveWorkspace(WORKSPACE_ID)).thenReturn(workspace("c:"));
-
         RuntimeExecutionSpecController.WorkspaceExecutionSpecResponse response =
                 controller.getCurrentSpec(WORKSPACE_ID);
-
         assertEquals(List.of(
                         Map.of("rootId", WORKSPACE_ID, "hostPath", "c:/"),
                         Map.of("rootId", "root-b", "hostPath", "h:/ws/one")),
                 response.roots(),
                 "drive root becomes c:/, every other root is passed through byte-for-byte");
     }
-
-    /** The same shape on the never-backfilled fallback, which synthesises root[0] from hostPath. */
     @Test
     void synthesizedPrimaryRootForADriveRootIsAbsolute() {
         WorkspaceExecutionSpecService executionSpecService = mock(WorkspaceExecutionSpecService.class);
@@ -115,14 +87,10 @@ class RuntimeExecutionSpecControllerTest {
                         new ObjectMapper());
         when(executionSpecService.findCurrentExecutionSpec(WORKSPACE_ID)).thenReturn(legacySpec(null));
         when(workspaceService.requireActiveWorkspace(WORKSPACE_ID)).thenReturn(workspace("c:"));
-
         RuntimeExecutionSpecController.WorkspaceExecutionSpecResponse response =
                 controller.getCurrentSpec(WORKSPACE_ID);
-
         assertEquals(List.of(Map.of("rootId", WORKSPACE_ID, "hostPath", "c:/")), response.roots());
     }
-
-    /** Control: a non-drive-root workspace is unaffected by the adapter. */
     @Test
     void nonDriveRootWorkspaceKeepsItsRootsUnchanged() {
         WorkspaceExecutionSpecService executionSpecService = mock(WorkspaceExecutionSpecService.class);
@@ -133,14 +101,11 @@ class RuntimeExecutionSpecControllerTest {
         when(executionSpecService.findCurrentExecutionSpec(WORKSPACE_ID)).thenReturn(legacySpec(null));
         when(workspaceService.requireActiveWorkspace(WORKSPACE_ID))
                 .thenReturn(workspace("h:/ws/one"));
-
         RuntimeExecutionSpecController.WorkspaceExecutionSpecResponse response =
                 controller.getCurrentSpec(WORKSPACE_ID);
-
         assertEquals(List.of(Map.of("rootId", WORKSPACE_ID, "hostPath", "h:/ws/one")),
                 response.roots());
     }
-
     private static WorkspaceExecutionSpec legacySpec(String rootsJson) {
         WorkspaceExecutionSpec spec = new WorkspaceExecutionSpec();
         spec.setWorkspaceId(WORKSPACE_ID);
@@ -152,11 +117,9 @@ class RuntimeExecutionSpecControllerTest {
         spec.setRoots(rootsJson);
         return spec;
     }
-
     private static Workspace workspace() {
         return workspace("C:/ws/legacy");
     }
-
     private static Workspace workspace(String hostPath) {
         Workspace workspace = new Workspace();
         workspace.setId(UUID.fromString(WORKSPACE_ID));

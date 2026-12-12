@@ -1,7 +1,6 @@
 package com.cc01cc.p.xihe.cp.runtime;
 
 import tools.jackson.databind.ObjectMapper;
-
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -18,15 +17,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.function.Predicate;
 
-/**
- * Chunked, restart-safe HTTP downloader shared by managed runtimes and MCP packages.
- *
- * <p>The partial file and sidecar live in a caller-owned cache directory. A completed payload is
- * atomically renamed and the sidecar is removed. Network failures keep the partial so a later
- * process can resume with {@code Range}/{@code If-Range}; unsafe or corrupt partials are discarded.</p>
- */
 public final class ResumableDownloader {
-
     static final String URI_INVALID = "DOWNLOAD_URI_INVALID";
     static final String REDIRECT_LIMIT = "DOWNLOAD_REDIRECT_LIMIT";
     static final String PATH_ESCAPE = "DOWNLOAD_PATH_ESCAPE";
@@ -35,7 +26,6 @@ public final class ResumableDownloader {
     static final String SIZE_MISMATCH = "DOWNLOAD_SIZE_MISMATCH";
     static final String DIGEST_MISMATCH = "DOWNLOAD_DIGEST_MISMATCH";
     static final String IO_ERROR = "DOWNLOAD_IO_ERROR";
-
     private static final int DEFAULT_ATTEMPTS = 3;
     private static final Duration DEFAULT_BACKOFF = Duration.ofMillis(500);
     private static final Duration MAX_BACKOFF = Duration.ofSeconds(5);
@@ -49,12 +39,10 @@ public final class ResumableDownloader {
     private final Duration maxBackoff;
     private final int maxRedirects;
     private final Sleeper sleeper;
-
     public ResumableDownloader(ObjectMapper json, HttpClient http) {
         this(json, http, DEFAULT_ATTEMPTS, DEFAULT_BACKOFF, MAX_BACKOFF,
                 DEFAULT_MAX_REDIRECTS, Thread::sleep);
     }
-
     ResumableDownloader(
             ObjectMapper json,
             HttpClient http,
@@ -71,7 +59,6 @@ public final class ResumableDownloader {
         this.maxRedirects = maxRedirects;
         this.sleeper = sleeper;
     }
-
     public Path download(ResumableDownloadRequest request, ProgressListener progress)
             throws IOException, InterruptedException {
         ResumableDownloadCache.Paths paths = ResumableDownloadCache.paths(request);
@@ -96,8 +83,6 @@ public final class ResumableDownloader {
                 }
                 pause(failure.retryAfter().orElse(backoff(attempt)));
             } catch (IOException failure) {
-                // A body that ends before the pinned size is a short read, not an unrecoverable
-                // transport error. Keep the partial so the next attempt resumes from it.
                 throw new ResumableDownloadException(SIZE_MISMATCH,
                         failure.getMessage(), true, false, failure);
             }
@@ -106,7 +91,6 @@ public final class ResumableDownloader {
                 ? new ResumableDownloadException(IO_ERROR, "Download did not run", false, false)
                 : last;
     }
-
     public DownloadState state(ResumableDownloadRequest request) {
         try {
             ResumableDownloadCache.Paths paths = ResumableDownloadCache.paths(request);
@@ -128,11 +112,9 @@ public final class ResumableDownloader {
             return new DownloadState(false, false, 0L, request.expectedBytes(), null, null);
         }
     }
-
     public void clear(ResumableDownloadRequest request) throws IOException {
         ResumableDownloadCache.clear(ResumableDownloadCache.paths(request));
     }
-
     private Path attemptOnce(
             ResumableDownloadRequest request,
             ResumableDownloadCache.Paths paths,
@@ -197,7 +179,6 @@ public final class ResumableDownloader {
             return paths.finalFile();
         }
     }
-
     private Path unsatisfied(
             ResumableDownloadRequest request,
             ResumableDownloadCache.Paths paths,
@@ -212,7 +193,6 @@ public final class ResumableDownloader {
         throw new ResumableDownloadException(RANGE_MISMATCH,
                 "Download answered 416 at offset " + offset, true, false);
     }
-
     private HttpResponse<InputStream> sendFollowingRedirects(
             ResumableDownloadRequest request,
             Map<String, String> headers) throws IOException, InterruptedException {
@@ -258,7 +238,6 @@ public final class ResumableDownloader {
         }
         throw redirectLimit();
     }
-
     private static URI validateUri(ResumableDownloadRequest request, URI uri) {
         String scheme = uri == null ? null : uri.getScheme();
         if (uri == null || uri.getHost() == null || uri.getHost().isBlank()
@@ -274,12 +253,10 @@ public final class ResumableDownloader {
         }
         return uri;
     }
-
     private static ResumableDownloadException redirectLimit() {
         return new ResumableDownloadException(REDIRECT_LIMIT,
                 "Download exceeded its redirect limit", false, false);
     }
-
     private long copy(
             ResumableDownloadRequest request,
             ResumableDownloadCache.Paths paths,
@@ -322,7 +299,6 @@ public final class ResumableDownloader {
         }
         return written;
     }
-
     private static Path finalizePartial(
             ResumableDownloadRequest request,
             ResumableDownloadCache.Paths paths,
@@ -336,7 +312,6 @@ public final class ResumableDownloader {
         ResumableDownloadCache.publish(paths);
         return paths.finalFile();
     }
-
     private static void verifyDigest(ResumableDownloadRequest request, Path file)
             throws IOException {
         if (request.expectedSha256() == null) {
@@ -349,7 +324,6 @@ public final class ResumableDownloader {
                     true, true);
         }
     }
-
     private static boolean compatible(
             ResumableDownloadCache.Sidecar sidecar,
             ResumableDownloadRequest request) {
@@ -359,26 +333,20 @@ public final class ResumableDownloader {
                     || sidecar.totalBytes() <= 0
                     || sidecar.totalBytes() == request.expectedBytes());
     }
-
     private Duration backoff(int attempt) {
         long multiplier = 1L << Math.min(attempt - 1, 16);
         Duration candidate = initialBackoff.multipliedBy(multiplier);
         return candidate.compareTo(maxBackoff) > 0 ? maxBackoff : candidate;
     }
-
     private void pause(Duration duration) throws InterruptedException {
         if (!duration.isZero() && !duration.isNegative()) {
             sleeper.sleep(duration);
         }
     }
-
-    /** Download progress callback; the total may be unknown until response headers arrive. */
     @FunctionalInterface
     public interface ProgressListener {
         void update(long downloadedBytes, long totalBytes);
     }
-
-    /** Current cache state, including whether a retained partial can be resumed. */
     public record DownloadState(
             boolean complete,
             boolean resumable,
@@ -386,10 +354,8 @@ public final class ResumableDownloader {
             long totalBytes,
             Instant lastAttemptAt,
             String etag) {}
-
     @FunctionalInterface
     interface Sleeper {
         void sleep(Duration duration) throws InterruptedException;
     }
-
 }

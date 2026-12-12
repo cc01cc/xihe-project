@@ -7,26 +7,20 @@ import com.cc01cc.p.xihe.cp.mcp.proxy.McpProxyTypes.RebuildOutcome;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpHeaders;
-
 import java.util.ArrayList;
 import java.util.Map;
 
-/** The single-flight rebuild of one workspace's tool mapping on a call miss. */
 public final class McpProxyMappingRebuilder {
-
     private static final Logger logger = LoggerFactory.getLogger(McpProxyMappingRebuilder.class);
-
     private final McpProxyCatalog catalog;
     private final McpToolTimeoutService toolTimeoutService;
     private final McpProxyController host;
-
     public McpProxyMappingRebuilder(McpProxyCatalog catalog, McpToolTimeoutService toolTimeoutService,
                                     McpProxyController host) {
         this.catalog = catalog;
         this.toolTimeoutService = toolTimeoutService;
         this.host = host;
     }
-
     public RebuildOutcome rebuild(String wsId, String toolName, HttpHeaders headers, String sessionId,
                                   McpProxyController.AccessContext access) {
         long startedMs = System.currentTimeMillis();
@@ -51,7 +45,6 @@ public final class McpProxyMappingRebuilder {
             return new RebuildOutcome(rebuiltHit, true, refresh.failure());
         }
     }
-
     public void log(String wsId, String toolName, boolean rebuilt, String outcome,
                     long startedMs, MappingRefresh refresh) {
         logger.info("[LIFECYCLE] service=cp event=tool_map_refresh wsId={} tool={} rebuilt={} outcome={}"

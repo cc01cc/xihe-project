@@ -15,7 +15,6 @@ import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -24,38 +23,17 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.function.Predicate;
 
-/**
- * The agent-principal <b>skill binding</b> surface.
- *
- * <p>It reuses the skill tables (there is exactly one binding store: {@code skill_bindings}
- * with {@code subject_type='agent_principal'}), but not {@code SkillBindingService}, because that
- * service authorizes through capability atoms ({@code instance:admin}/{@code workspace:admin}) while
- * this surface is gated by {@code MANAGE_AGENT_PRINCIPALS}/{@code MANAGE_WORKSPACE_AGENTS}.
- * Sharing the table while keeping the authorization doors separate is the point.</p>
- *
- * <p>The binding is dual-axis. The scope is still <b>server-derived</b>, never accepted
- * from the caller: a workspace authorization context writes {@code workspace(caller.workspaceId)},
- * and an absent context writes {@code instance}. A workspace-private definition is bindable only
- * inside its own workspace; any other workspace's private definition is indistinguishable from a
- * missing skill ({@code 404 SKILL_NOT_FOUND}, no existence leak). This surface never answers
- * {@code 400 SKILL_DEFINITION_OUT_OF_SCOPE}; the user-facing
- * {@code /api/v1/skill-bindings} surface still does.</p>
- */
 @Service
 public class AgentPrincipalSkillBindingService {
-
     private static final Logger logger = LoggerFactory.getLogger(AgentPrincipalSkillBindingService.class);
-
     static final String RESOURCE_TYPE = "skill_binding";
     static final String AUDIT_BIND = "agent_principal_skill_bind";
     static final String AUDIT_UNBIND = "agent_principal_skill_unbind";
-
     private final SkillBindingRepository bindings;
     private final SkillRepository skills;
     private final AgentPrincipalRepository principals;
     private final WorkspaceRepository workspaces;
     private final AuditLogger audit;
-
     public AgentPrincipalSkillBindingService(SkillBindingRepository bindings, SkillRepository skills,
                                              AgentPrincipalRepository principals,
                                              WorkspaceRepository workspaces, AuditLogger audit) {
@@ -65,14 +43,11 @@ public class AgentPrincipalSkillBindingService {
         this.workspaces = workspaces;
         this.audit = audit;
     }
-
-    /** One binding as the API shows it (UI needs source + size, never the skill body). */
     public record AgentSkillBindingView(UUID bindingId, UUID principalId, UUID skillId, String name,
                                         String description, String sourceType, String sourceName,
                                         String scopeType, UUID scopeId, String scopeName,
                                         int tokenEstimate, UUID createdByUserId, Instant createdAt) {
     }
-
     @Transactional(readOnly = true)
     public List<AgentSkillBindingView> list(UUID principalId) {
         List<SkillBinding> rows = bindings.findBySubjectTypeAndSubjectIdOrderByCreatedAtAsc(
@@ -93,15 +68,6 @@ public class AgentPrincipalSkillBindingService {
         }
         return views;
     }
-
-    /**
-     * Bind one skill definition to one agent principal at the server-derived scope.
-     *
-     * @param authWorkspaceId   the authorizing workspace context, or {@code null} for instance scope
-     * @param instanceTier      whether the caller holds the instance-tier management atom
-     * @param canManageWorkspace re-check of the workspace atom, so a direct service caller cannot
-     *                           write a workspace row by passing an arbitrary workspace id
-     */
     @Transactional
     public AgentSkillBindingView bind(UUID principalId, UUID skillId, UUID actorUserId,
                                       UUID authWorkspaceId, boolean instanceTier,
@@ -110,20 +76,9 @@ public class AgentPrincipalSkillBindingService {
         AccessScope scope = deriveScope(authWorkspaceId, instanceTier, canManageWorkspace);
         Skill skill = skills.findById(skillId).orElseThrow(
                 AgentPrincipalSkillBindingService::skillNotFound);
-        // The personal layer is never bindable here, on either axis, and the answer
-        // is the same 404 as a missing id (the skill-binding operations in
-        // spec/protocol/http/src/paths/agent.yaml). Explicit because a user-scope definition stores
-        // the owner in definition_scope_user_id and leaves definition_scope_id NULL: the workspace
-        // arm below is a "id != null && id != scope" test, so a user row would have slipped through
-        // it and been bound at instance scope (the fork with /api/v1/skill-bindings, which refuses
-        // the same row).
         if (Skill.DEFINITION_SCOPE_USER.equals(skill.getDefinitionScopeType())) {
             throw skillNotFound();
         }
-        // Fixed-order visibility + atom-source restriction: a private definition participates only
-        // in its own workspace. Anything else — including a workspace context absent — is a 404 so
-        // the caller cannot probe another workspace's skill library; answering 400 for a
-        // visible-but-forbidden row would leak its existence.
         if (skill.getDefinitionScopeId() != null
                 && !skill.getDefinitionScopeId().equals(scope.id())) {
             throw skillNotFound();
@@ -149,7 +104,6 @@ public class AgentPrincipalSkillBindingService {
                 principalId, skillId, scope.type(), scope.id(), actorUserId);
         return viewOf(saved, skill);
     }
-
     @Transactional
     public void unbind(UUID principalId, UUID bindingId, UUID actorUserId,
                        UUID authWorkspaceId, boolean instanceTier) {
@@ -171,28 +125,15 @@ public class AgentPrincipalSkillBindingService {
                         + "scopeType={} scopeId={} actor={}",
                 principalId, bindingId, row.getScopeType(), row.getScopeId(), actorUserId);
     }
-
-    /**
-     * Instance tier may delete any row. A workspace-tier caller may delete only a workspace row in
-     * the exact authorizing workspace; an instance row and another workspace's row are invisible.
-     */
     private static boolean mayDeleteAtRowScope(SkillBinding row, UUID authWorkspaceId,
                                                boolean instanceTier) {
         if (instanceTier) {
             return true;
         }
-        // A row outside the caller's scope answers 404, never 403: the filter drops it and the
-        // caller cannot tell, so a workspace-tier caller never learns another workspace's row exists.
         return SkillBinding.SCOPE_WORKSPACE.equals(row.getScopeType())
                 && row.getScopeId() != null
                 && row.getScopeId().equals(authWorkspaceId);
     }
-
-    /**
-     * The same gap-2 decision as the role surface: a workspace context means workspace scope,
-     * otherwise instance scope. The client never supplies a scope, so it cannot move a binding into
-     * a workspace it cannot manage.
-     */
     private AccessScope deriveScope(UUID authWorkspaceId, boolean instanceTier,
                                     Predicate<UUID> canManageWorkspace) {
         if (authWorkspaceId == null) {
@@ -208,11 +149,9 @@ public class AgentPrincipalSkillBindingService {
         }
         return AccessScope.workspace(authWorkspaceId);
     }
-
     private static String auditWorkspaceId(AccessScope scope) {
         return scope.id() == null ? null : scope.id().toString();
     }
-
     private void requirePrincipal(UUID principalId) {
         AgentPrincipal principal = principals.findById(principalId)
                 .orElseThrow(AgentPrincipalSkillBindingService::principalNotFound);
@@ -220,7 +159,6 @@ public class AgentPrincipalSkillBindingService {
             throw principalNotFound();
         }
     }
-
     private AgentSkillBindingView viewOf(SkillBinding row, Skill skill) {
         boolean workspaceDefinition = skill.getDefinitionScopeId() != null;
         String sourceName = workspaceDefinition
@@ -230,28 +168,19 @@ public class AgentPrincipalSkillBindingService {
                 && row.getScopeId() != null
                 ? workspaces.findById(row.getScopeId()).map(w -> w.getName()).orElse(null)
                 : null;
-        // The value is `instance` for "not a workspace-private definition",
-        // i.e. the shared instance library — same word as the contract enum
-        // (AgentPrincipalSkillBindingView.sourceType [workspace, instance]). A user-scope row never
-        // reaches this method: bind() refuses it above.
         return new AgentSkillBindingView(row.getId(), row.getSubjectId(), skill.getId(), skill.getName(),
                 skill.getDescription(), workspaceDefinition ? "workspace" : "instance", sourceName,
                 row.getScopeType(), row.getScopeId(), scopeName,
                 skill.getBodyTokensEst(), row.getCreatedByUserId(), row.getCreatedAt());
     }
-
     private static CpApiException skillNotFound() {
-        // The detail string is shared with /api/v1/skill-bindings on purpose (I-6): both faces must
-        // answer a personal definition, and a missing id, with the exact same body.
         return new CpApiException(HttpStatus.NOT_FOUND, "SKILL_NOT_FOUND",
                 com.cc01cc.p.xihe.cp.skill.SkillBindingService.SKILL_NOT_FOUND_DETAIL);
     }
-
     private static CpApiException principalNotFound() {
         return new CpApiException(HttpStatus.NOT_FOUND, "AGENT_PRINCIPAL_NOT_FOUND",
                 "Agent principal not found");
     }
-
     private static String auditDetail(UUID skillId, UUID bindingId, UUID principalId,
                                       String scopeType, UUID scopeId, String result) {
         return "{\"skillId\":\"" + skillId + "\",\"bindingId\":\"" + bindingId

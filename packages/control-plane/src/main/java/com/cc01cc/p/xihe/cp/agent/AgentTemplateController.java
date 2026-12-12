@@ -20,7 +20,6 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
-
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -30,14 +29,11 @@ import java.util.UUID;
 @RestController
 @RequestMapping("/api/v1/agent-templates")
 public class AgentTemplateController {
-
     private static final Set<String> LAYERS = Set.of("instance", "user", "workspace-default", "workspace");
-
     private final AgentTemplateService agentTemplateService;
     private final AgentTemplateCrudService templateCrud;
     private final AgentTemplateReadService templateRead;
     private final ObjectMapper objectMapper;
-
     public AgentTemplateController(AgentTemplateService agentTemplateService,
                                    AgentTemplateCrudService templateCrud,
                                    AgentTemplateReadService templateRead,
@@ -47,7 +43,6 @@ public class AgentTemplateController {
         this.templateRead = templateRead;
         this.objectMapper = objectMapper;
     }
-
     @PreAuthorize("isAuthenticated()")
     @GetMapping
     public ResponseEntity<?> list(@RequestParam(value = "layer", required = false) String layer,
@@ -90,11 +85,6 @@ public class AgentTemplateController {
             return ProblemDetailsHandler.problemResponse(e.getStatus(), e.getCode(), e.getMessage());
         }
     }
-
-    /**
-     * The read-only diff a caller must inspect before confirming a sync. The response
-     * carries no write side effect and names every protected field (permissions) explicitly.
-     */
     @PreAuthorize("isAuthenticated()")
     @GetMapping("/{templateId}/sync-diff")
     public ResponseEntity<?> syncDiff(@PathVariable String templateId,
@@ -114,8 +104,6 @@ public class AgentTemplateController {
                     e.getMessage());
         }
     }
-
-    /** The explicit confirmation write; the token comes from the preview response. */
     @PreAuthorize("isAuthenticated()")
     @PostMapping("/{templateId}/sync")
     public ResponseEntity<?> sync(@PathVariable String templateId,
@@ -146,11 +134,6 @@ public class AgentTemplateController {
                     e.getMessage());
         }
     }
-
-    /**
-     * Version history of one template. Reads only; the previous versions stay visible
-     * after {@code bump-version}, so a caller can compare what changed and when.
-     */
     @PreAuthorize("isAuthenticated()")
     @GetMapping("/{templateId}/versions")
     public ResponseEntity<?> versions(@PathVariable String templateId) {
@@ -167,8 +150,6 @@ public class AgentTemplateController {
             return ProblemDetailsHandler.problemResponse(HttpStatus.FORBIDDEN, "FORBIDDEN", e.getMessage());
         }
     }
-
-    /** Principals that reference this template (ids + count, no principal content). */
     @PreAuthorize("isAuthenticated()")
     @GetMapping("/{templateId}/references")
     public ResponseEntity<?> references(@PathVariable String templateId) {
@@ -185,7 +166,6 @@ public class AgentTemplateController {
             return ProblemDetailsHandler.problemResponse(HttpStatus.FORBIDDEN, "FORBIDDEN", e.getMessage());
         }
     }
-
     @PreAuthorize("isAuthenticated()")
     @GetMapping("/{templateId}")
     public ResponseEntity<?> get(@PathVariable String templateId) {
@@ -202,8 +182,6 @@ public class AgentTemplateController {
             return ProblemDetailsHandler.problemResponse(HttpStatus.FORBIDDEN, "FORBIDDEN", e.getMessage());
         }
     }
-
-    /** Creates one template row; the scope is authorised server-side. */
     @PreAuthorize("isAuthenticated()")
     @PostMapping
     public ResponseEntity<?> create(@RequestBody AgentTemplateCreateRequest request) {
@@ -221,8 +199,6 @@ public class AgentTemplateController {
             return ProblemDetailsHandler.problemResponse(HttpStatus.FORBIDDEN, "FORBIDDEN", e.getMessage());
         }
     }
-
-    /** Field-wise edit; scope and preset stay immutable. */
     @PreAuthorize("isAuthenticated()")
     @PatchMapping("/{templateId}")
     public ResponseEntity<?> update(@PathVariable String templateId,
@@ -241,8 +217,6 @@ public class AgentTemplateController {
             return ProblemDetailsHandler.problemResponse(HttpStatus.FORBIDDEN, "FORBIDDEN", e.getMessage());
         }
     }
-
-    /** New registered version; the previous active row is archived, not rewritten. */
     @PreAuthorize("isAuthenticated()")
     @PostMapping("/{templateId}/bump-version")
     public ResponseEntity<?> bumpVersion(@PathVariable String templateId) {
@@ -259,8 +233,6 @@ public class AgentTemplateController {
             return ProblemDetailsHandler.problemResponse(HttpStatus.FORBIDDEN, "FORBIDDEN", e.getMessage());
         }
     }
-
-    /** Archive is the terminal template action; no hard delete exists. */
     @PreAuthorize("isAuthenticated()")
     @PostMapping("/{templateId}/archive")
     public ResponseEntity<?> archive(@PathVariable String templateId) {
@@ -277,7 +249,6 @@ public class AgentTemplateController {
             return ProblemDetailsHandler.problemResponse(HttpStatus.FORBIDDEN, "FORBIDDEN", e.getMessage());
         }
     }
-
     private static UUID parseUuid(String value) {
         try {
             return UUID.fromString(value);

@@ -3,15 +3,11 @@ package com.cc01cc.p.xihe.cp.harness;
 import com.cc01cc.p.xihe.cp.harness.HarnessImportService.ImportIssue;
 import com.cc01cc.p.xihe.cp.harness.HarnessImportService.ImportReport;
 import com.cc01cc.p.xihe.cp.harness.HarnessImportService.SessionOutcome;
-
 import java.util.List;
 
-/** Keeps the importer's counters and report construction out of the orchestration method. */
 final class HarnessImportReports {
-
     private HarnessImportReports() {
     }
-
     static ImportReport report(
             boolean dryRun,
             String sourceKind,
@@ -24,7 +20,6 @@ final class HarnessImportReports {
                 tally.eventCount, tally.chunkCount, tally.attachmentCount,
                 List.copyOf(outcomes), List.copyOf(issues));
     }
-
     static final class Tally {
         int imported;
         int skipped;
@@ -32,10 +27,8 @@ final class HarnessImportReports {
         int eventCount;
         int chunkCount;
         int attachmentCount;
-
         Tally() {
         }
-
         Tally(
                 int imported, int skipped, int failed,
                 int eventCount, int chunkCount, int attachmentCount) {
@@ -46,13 +39,11 @@ final class HarnessImportReports {
             this.chunkCount = chunkCount;
             this.attachmentCount = attachmentCount;
         }
-
         void add(SessionOutcome outcome) {
             switch (outcome.status()) {
                 case IMPORTED -> imported++;
                 case SKIPPED, METADATA_ONLY -> skipped++;
                 case WOULD_IMPORT, WOULD_SKIP -> {
-                    // Dry-run outcomes are not counted as persisted imports.
                 }
                 case FAILED -> failed++;
             }

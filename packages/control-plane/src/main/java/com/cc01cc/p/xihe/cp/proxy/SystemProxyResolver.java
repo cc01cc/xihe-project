@@ -1,46 +1,30 @@
 package com.cc01cc.p.xihe.cp.proxy;
 
 import org.springframework.stereotype.Component;
-
 import java.net.URI;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
-/**
- * The single CP resolver for the host's static HTTP(S) proxy environment.
- *
- * <p>This class is the only place in CP that reads {@code HTTP_PROXY}, {@code HTTPS_PROXY} or
- * {@code NO_PROXY}. Every egress that supports the MVP mode passes through it; callers never
- * parse the environment themselves. Only an {@code http://} proxy endpoint is accepted: HTTPS
- * targets still use an HTTP CONNECT tunnel, which is what the environment variables describe.
- * Explicit proxy credentials are rejected instead of being silently dropped.</p>
- */
 @Component
 public class SystemProxyResolver {
-
     private final OutboundProxyMode mode;
     private final String httpsProxy;
     private final String httpProxy;
     private final List<String> noProxy;
     private final OutboundProxyException configError;
-
-    /** The resolved egress for one target. {@code host} is null when the request is direct. */
     public record Resolved(String source, String host, int port) {
         public boolean proxied() {
             return host != null;
         }
-
         public static Resolved direct(String source) {
             return new Resolved(source, null, 0);
         }
     }
-
     public SystemProxyResolver() {
         this(System.getenv());
     }
-
     SystemProxyResolver(Map<String, String> environment) {
         Map<String, String> env = environment == null ? Map.of() : environment;
         OutboundProxyMode parsedMode = OutboundProxyMode.SYSTEM;
@@ -57,21 +41,15 @@ public class SystemProxyResolver {
                 firstNonBlank(env.get("NO_PROXY"), env.get("no_proxy")));
         this.configError = modeError;
     }
-
-    /** Single environment-backed instance for callers that are not Spring beans. */
     public static SystemProxyResolver fromEnvironment() {
         return new SystemProxyResolver();
     }
-
-    /** Explicit map for tests and for callers that already captured a configuration snapshot. */
     public static SystemProxyResolver of(Map<String, String> environment) {
         return new SystemProxyResolver(environment);
     }
-
     public OutboundProxyMode mode() {
         return mode;
     }
-
     public Resolved resolve(URI target) throws OutboundProxyException {
         if (configError != null) {
             throw configError;
@@ -93,12 +71,9 @@ public class SystemProxyResolver {
         ProxyEndpoint endpoint = parseProxy(raw);
         return new Resolved("system", endpoint.host(), endpoint.port());
     }
-
-    /** Exposed for settings read models: does the host currently define a usable system proxy? */
     public boolean systemProxyConfigured() {
         return httpsProxy != null || httpProxy != null;
     }
-
     public String environmentSummary() {
         if (configError != null) {
             return configError.code();
@@ -118,9 +93,7 @@ public class SystemProxyResolver {
         }
         return String.join(",", values);
     }
-
     private record ProxyEndpoint(String host, int port) {}
-
     private static ProxyEndpoint parseProxy(String raw) throws OutboundProxyException {
         URI uri;
         try {
@@ -160,7 +133,6 @@ public class SystemProxyResolver {
         }
         return new ProxyEndpoint(host, port);
     }
-
     private boolean matchesNoProxy(String rawHost, int targetPort) {
         if (noProxy.isEmpty()) {
             return false;
@@ -214,14 +186,12 @@ public class SystemProxyResolver {
         }
         return false;
     }
-
     private static int effectivePort(URI target) {
         if (target.getPort() >= 0) {
             return target.getPort();
         }
         return "http".equalsIgnoreCase(target.getScheme()) ? 80 : 443;
     }
-
     private static boolean matchesIpv4Cidr(String host, String cidr) {
         int slash = cidr.indexOf('/');
         if (slash < 0) {
@@ -245,7 +215,6 @@ public class SystemProxyResolver {
         long mask = prefix == 0 ? 0L : (0xFFFFFFFFL << (32 - prefix)) & 0xFFFFFFFFL;
         return (hostValue & mask) == (networkValue & mask);
     }
-
     private static long ipv4Value(String raw) {
         String[] parts = raw.split("\\.", -1);
         if (parts.length != 4) {
@@ -261,7 +230,6 @@ public class SystemProxyResolver {
         }
         return value;
     }
-
     private static List<String> parseNoProxy(String raw) {
         if (raw == null || raw.isBlank()) {
             return List.of();
@@ -274,7 +242,6 @@ public class SystemProxyResolver {
         }
         return List.copyOf(entries);
     }
-
     private static String normalizeHost(String raw) {
         if (raw == null) {
             return "";
@@ -288,7 +255,6 @@ public class SystemProxyResolver {
         }
         return value;
     }
-
     private static String firstNonBlank(String... values) {
         for (String value : values) {
             if (value != null && !value.isBlank()) {

@@ -3,22 +3,11 @@ package com.cc01cc.p.xihe.cp.config;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
-
 import java.util.Map;
 
-/**
- * {@code softThresholdPct} must stay below {@code hardThresholdPct}.
- *
- * <p>The seven-column declaration table expresses per-key constraints only; a relation between two
- * keys cannot be written as {@code min}/{@code max}, so the rule is code — but it runs on the write
- * path (not just in docs). Checked in the shared {@code defaults} block and in every per-model
- * override ({@code models.<model>}), because that is where the pair is consumed.</p>
- */
 final class ConfigThresholdOrder {
-
     private ConfigThresholdOrder() {
     }
-
     static void validate(ObjectMapper objectMapper, Map<String, String> entries) {
         String defaultsRaw = entries.get("defaults");
         if (defaultsRaw != null && !defaultsRaw.isBlank()) {
@@ -37,7 +26,6 @@ final class ConfigThresholdOrder {
                     requireSoftBelowHard("model-config.models." + entry.getKey(), entry.getValue()));
         }
     }
-
     private static JsonNode read(ObjectMapper objectMapper, String raw, String owner) {
         try {
             return objectMapper.readTree(raw);
@@ -45,7 +33,6 @@ final class ConfigThresholdOrder {
             throw new IllegalArgumentException(owner + " must be valid JSON", invalid);
         }
     }
-
     private static void requireSoftBelowHard(String owner, JsonNode node) {
         if (!node.isObject()) {
             return;

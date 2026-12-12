@@ -9,40 +9,24 @@ import tools.jackson.databind.node.JsonNodeFactory;
 import tools.jackson.databind.node.ObjectNode;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
-
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
-/**
- * CP-side RAG retrieval for one Run.
- *
- * <p>The Agent never queries document storage. The control plane searches inside the
- * requested workspace, formats a bounded context block and freezes that text into the
- * Run request. The block carries its version, workspace, profile scope and match count
- * so the Agent can distinguish retrieval from instructions.</p>
- */
 @Component
 public class ChatRunRagContextService {
-
     static final String VERSION = "cp-rag-v1";
     static final int TOP_K = 5;
     static final double MIN_SCORE = 0.0;
     static final int MAX_QUERY_CHARS = 8_000;
     static final int MAX_CHUNK_CHARS = 2_000;
     static final int MAX_CONTEXT_CHARS = 12_000;
-
     private final RagRunSearchPort data;
     public ChatRunRagContextService(RagRunSearchPort data) {
         this.data = data;
     }
-
-    /**
-     * Returns empty only when the selected request template never uses the RAG slot.
-     * A requested slot always yields a context value, even when it is intentionally empty.
-     */
     public Optional<RagContext> retrieve(
             String runId, String userId, String workspaceId, String query, JsonNode contextTemplateSnapshot) {
         if (!RagRequestedContext.requested(contextTemplateSnapshot)) {
@@ -76,7 +60,6 @@ public class ChatRunRagContextService {
                     "The Run knowledge-base retrieval failed", error);
         }
     }
-
     private static boolean isProfileFailure(ProblemException error) {
         return switch (error.getCode()) {
             case "EMBEDDING_PROFILE_REQUIRED",
@@ -85,7 +68,6 @@ public class ChatRunRagContextService {
             default -> false;
         };
     }
-
     private RagContext render(String workspaceId, Object rowsValue) {
         if (!(rowsValue instanceof List<?> rows) || rows.isEmpty()) {
             return empty(workspaceId);
@@ -133,7 +115,6 @@ public class ChatRunRagContextService {
         }
         return new RagContext(VERSION, workspaceId, profile, "ready", included, text.toString());
     }
-
     private static RagContext empty(String workspaceId) {
         return new RagContext(
                 VERSION,
@@ -143,7 +124,6 @@ public class ChatRunRagContextService {
                 0,
                 "");
     }
-
     private static UUID uuidOrNull(String value) {
         if (value == null || value.isBlank()) {
             return null;
@@ -154,11 +134,9 @@ public class ChatRunRagContextService {
             return null;
         }
     }
-
     private static String string(Object value) {
         return value == null ? "" : String.valueOf(value);
     }
-
     public record RagContext(
             String version,
             String workspaceId,
@@ -166,8 +144,6 @@ public class ChatRunRagContextService {
             String state,
             int matches,
             String text) {
-
-        /** The durable run document: metadata plus the exact text sent to the Agent. */
         public ObjectNode toSnapshot() {
             ObjectNode snapshot = JsonNodeFactory.instance.objectNode();
             snapshot.put("version", version);
@@ -178,8 +154,6 @@ public class ChatRunRagContextService {
             snapshot.put("text", text);
             return snapshot;
         }
-
-        /** Rehydrate the frozen run document; empty when the document is absent. */
         public static RagContext fromSnapshot(JsonNode snapshot, String workspaceId) {
             if (snapshot == null || !snapshot.isObject()) {
                 return null;
@@ -192,7 +166,6 @@ public class ChatRunRagContextService {
                     snapshot.path("matches").asInt(0),
                     snapshot.path("text").asText(""));
         }
-
         public Map<String, Object> metadata() {
             Map<String, Object> result = new LinkedHashMap<>();
             result.put("version", version);

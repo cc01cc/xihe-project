@@ -7,10 +7,8 @@ import com.cc01cc.p.xihe.cp.policy.SessionConfigWriteGuard;
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
-
 import java.util.LinkedHashMap;
 import java.util.Map;
-
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -23,32 +21,13 @@ import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-/**
- * The session configuration snapshot's read/write face.
- *
- * <p>{@code GET} returns the frozen document exactly as {@code sessions.config_snapshot} holds it
- * ({@code values{key:{v,src,clamped,clampedFrom?}}} + {@code digest} + {@code capturedAt}). {@code
- * PATCH} applies the same declaration constraint path as creation and answers a readable 400
- * (key / source layer / allowed range / mode) when a value is out of range.</p>
- *
- * <p>The snapshot is <b>not</b> projected into {@code SessionViews}: the session list view keeps
- * its display-only whitelist, and the snapshot is read only through this endpoint. That is
- * deliberate (card requirement 5) — one write and one read face, no second shape.</p>
- *
- * <p>Authorization is one component ({@link SessionConfigWriteGuard}): read uses the session read
- * guard (owner or invited human), write accepts the owner or a member holding
- * {@code MANAGE_SESSION_CONFIG} in the addressed workspace. No service branches on a role name
- * here.</p>
- */
 @RestController
 @RequestMapping("/api/v1/sessions/{sessionId}/config")
 public class SessionConfigController {
-
     private final SessionService sessionService;
     private final SessionConfigWriteService writeService;
     private final SessionConfigWriteGuard writeGuard;
     private final ObjectMapper objectMapper;
-
     public SessionConfigController(SessionService sessionService,
                                    SessionConfigWriteService writeService,
                                    SessionConfigWriteGuard writeGuard,
@@ -58,8 +37,6 @@ public class SessionConfigController {
         this.writeGuard = writeGuard;
         this.objectMapper = objectMapper;
     }
-
-    /** The frozen snapshot, never a fresh resolve (DEV-017 §3). */
     @PreAuthorize("isAuthenticated()")
     @GetMapping
     public ResponseEntity<?> getConfig(@PathVariable String sessionId) {
@@ -75,12 +52,6 @@ public class SessionConfigController {
             return problem(e);
         }
     }
-
-    /**
-     * Applies a subset of keys. The body is {@code {"values": {"<domain>.<key>": <value>}}} — the
-     * same shape {@code GET} returns, so a client can round-trip a single entry. Container values
-     * may be sent as JSON objects/arrays; the service stores them as text (decision #24).
-     */
     @PreAuthorize("isAuthenticated()")
     @PatchMapping
     public ResponseEntity<?> patchConfig(@PathVariable String sessionId,
@@ -132,13 +103,6 @@ public class SessionConfigController {
             return problem(e);
         }
     }
-
-    /**
-     * Restore inheritance for one key. Deleting the Session desired row and
-     * re-rendering is the same write path as PATCH (one guard, one digest check, one
-     * re-snapshot); it is not a second surface with its own rule. Idempotent: a key without a
-     * desired row still answers the newly rendered document.
-     */
     @PreAuthorize("isAuthenticated()")
     @DeleteMapping("/{key}")
     public ResponseEntity<?> resetConfig(@PathVariable String sessionId,
@@ -166,16 +130,6 @@ public class SessionConfigController {
             return problem(e);
         }
     }
-
-    /**
-     * The snapshot is built and stored with Jackson 2 ({@code SessionConfigSnapshotService}), but the
-     * Boot 4 MVC converter is Jackson 3, which serializes an unknown Jackson 2 {@code JsonNode} as a
-     * POJO — the wire body then carries {@code nodeType}/{@code object}/{@code textual} and none of
-     * {@code values}/{@code digest}/{@code capturedAt}. The
-     * snapshot therefore leaves this class as a plain map, the same boundary conversion
-     * {@code WorkspaceProbeSupport#probeDirectAttachSnapshot} uses. A non-object document is data
-     * damage, not an empty configuration: it is named rather than answered as {@code {}}.
-     */
     private Map<String, Object> asPlainMap(JsonNode node) {
         if (node == null || !node.isObject()) {
             throw new CpApiException(HttpStatus.INTERNAL_SERVER_ERROR,
@@ -184,8 +138,6 @@ public class SessionConfigController {
         }
         return objectMapper.convertValue(node, new TypeReference<Map<String, Object>>() { });
     }
-
-    /** Scalars go through as text; containers are serialized so the declaration parser sees JSON. */
     private String textOf(Object value) {
         if (value == null) {
             return "";
@@ -195,15 +147,9 @@ public class SessionConfigController {
         }
         return String.valueOf(value);
     }
-
     private static ResponseEntity<Map<String, Object>> problem(CpApiException e) {
         return ProblemDetailsHandler.problemResponse(e.getStatus(), e.getCode(), e.getMessage());
     }
-
-    /**
-     * Accepts the body digest or the standard If-Match header (quoted ETag form is
-     * normalized). A missing precondition is a 400 rather than an implicit last-write-wins.
-     */
     private static String normalizedDigest(String raw) {
         if (raw == null) {
             return null;

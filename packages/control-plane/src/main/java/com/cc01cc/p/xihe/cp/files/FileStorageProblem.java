@@ -3,15 +3,11 @@ package com.cc01cc.p.xihe.cp.files;
 import com.cc01cc.p.xihe.cp.config.ProblemDetailsHandler;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-
 import java.util.Map;
 
-/** Maps stable file-storage failures onto HTTP problem responses. */
 final class FileStorageProblem {
-
     private FileStorageProblem() {
     }
-
     static ResponseEntity<Map<String, Object>> response(FileStorageException failure) {
         return switch (failure.code()) {
             case INVALID_REQUEST -> problem(HttpStatus.BAD_REQUEST, failure, "Invalid file request");
@@ -32,7 +28,6 @@ final class FileStorageProblem {
                             "File storage is unavailable");
         };
     }
-
     private static ResponseEntity<Map<String, Object>> problem(
             HttpStatus status, FileStorageException failure, String detail) {
         return ProblemDetailsHandler.problemResponse(

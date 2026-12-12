@@ -13,44 +13,25 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
-
 import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 
-/**
- * The Agent-side tool bridge reports its own search/call/refuse facts into the
- * existing operation record. The target tool execution still writes the ordinary
- * {@code mcp_invocation} row; this controller deliberately does not duplicate that success.
- *
- * <p>The caller is a per-run credential. The run in the path is the actor: session, workspace and
- * owner are read off the {@code chat_runs} row, never taken from the request body. An instance-wide
- * service token has no run context and is refused here, so one run cannot write another run's
- * events.</p>
- *
- * <p>The wire accepts summaries only. Query text, schemas, arguments and credentials never enter
- * this surface; {@link AuditLogger#sanitize} is still applied to the stored detail.</p>
- */
 @RestController
 @RequestMapping("/internal/v1/agent/tool-audit")
 public class ToolBridgeAuditController {
-
     private static final Logger logger = LoggerFactory.getLogger(ToolBridgeAuditController.class);
-
     private static final String RESOURCE_TYPE = "tool_bridge";
     private static final String ACTION_SEARCH = "tool_bridge_search";
     private static final String ACTION_CALL = "tool_bridge_call";
     private static final String ACTION_REFUSE = "tool_bridge_refuse";
-
     private final AuditLogger audit;
     private final ToolBridgeRunLookup chatRuns;
-
     public ToolBridgeAuditController(AuditLogger audit, ToolBridgeRunLookup chatRuns) {
         this.audit = audit;
         this.chatRuns = chatRuns;
     }
-
     @PostMapping
     @PolicyChecked(atom = "cap:internal_service")
     public ResponseEntity<?> record(
@@ -118,7 +99,6 @@ public class ToolBridgeAuditController {
                     HttpStatus.BAD_REQUEST, "INVALID_REQUEST", e.getMessage());
         }
     }
-
     static String detail(ToolBridgeRunLookup.RunAttribution run, UUID runId, ToolBridgeEvent body,
                          String result) {
         String queryHash = safe(body.queryHash(), 64, "queryHash");
@@ -162,16 +142,13 @@ public class ToolBridgeAuditController {
         }
         return detail.toString();
     }
-
     private static void append(StringBuilder detail, String key, String value) {
         detail.append(key).append('=').append(AuditLogger.escapeField(value)).append(';');
     }
-
     private static String normalizeEvent(String value) {
         String clean = value == null ? "" : value.trim().toLowerCase(Locale.ROOT);
         return clean.equals("tool_search") || clean.equals("tool_call") ? clean : null;
     }
-
     private static boolean isUuid(String value) {
         try {
             UUID.fromString(value);
@@ -180,13 +157,10 @@ public class ToolBridgeAuditController {
             return false;
         }
     }
-
     private static String normalizeResult(String value) {
         String clean = value == null ? "" : value.trim().toLowerCase(Locale.ROOT);
         return clean.equals("ok") || clean.equals("rejected") ? clean : null;
     }
-
-    /** Keep the audit detail a bounded, separator-safe token; never store user-controlled text. */
     private static String safe(String value, int max, String field) {
         if (value == null || value.isBlank()) {
             return null;
@@ -205,8 +179,6 @@ public class ToolBridgeAuditController {
         }
         return trimmed;
     }
-
-    /** The Agent's bounded event body; no free-form query or schema is accepted. */
     public record ToolBridgeEvent(
             String event,
             String result,

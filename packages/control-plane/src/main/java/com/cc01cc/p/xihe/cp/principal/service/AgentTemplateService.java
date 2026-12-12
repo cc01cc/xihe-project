@@ -34,7 +34,6 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -49,20 +48,11 @@ import java.util.UUID;
 
 @Service
 public class AgentTemplateService {
-
     private static final Logger logger = LoggerFactory.getLogger(AgentTemplateService.class);
-    /**
-     * The CP-owned default baseline for a principal created
-     * without a template. The Agent keeps no process-level {@code AGENT_INSTRUCTIONS}
-     * fallback, and the browser contract strips
-     * {@code systemPrompt} to prove fail-closed, so a default principal with no
-     * baseline would make every chat fail {@code BASELINE_UNAUTHORIZED}.
-     */
     private static final String DEFAULT_SYSTEM_PROMPT =
             "You are xihe Agent. Answer in Chinese by default. Use the provided tools whenever "
                     + "the user asks about workspace files, directories, or commands, then answer "
                     + "with the tool results.";
-
     private final AgentTemplateRepository templateRepository;
     private final AgentTemplatePresetRepository presetRepository;
     private final AgentTemplateCrudService templateCrud;
@@ -77,7 +67,6 @@ public class AgentTemplateService {
     private final RequesterAuthority requesterAuthority;
     private final AuditLogger audit;
     private final ApplicationEventPublisher events;
-
     public AgentTemplateService(AgentTemplateRepository templateRepository,
                                 AgentTemplatePresetRepository presetRepository,
                                 AgentTemplateCrudService templateCrud,
@@ -107,7 +96,6 @@ public class AgentTemplateService {
         this.audit = audit;
         this.events = events;
     }
-
     @Transactional(readOnly = true)
     public ResolvedTemplate resolveForCreation(String actorUserId, String workspaceId, String templateId) {
         UUID actorId = parseUuid(actorUserId, "INVALID_ACTOR");
@@ -120,20 +108,15 @@ public class AgentTemplateService {
             return new ResolvedTemplate("default", defaultSnapshot(actorId));
         }
         UUID templateUuid = parseUuid(templateId, "INVALID_TEMPLATE_ID");
-
         List<AgentTemplateScope> readableScopes = new ArrayList<>();
         if (workspaceUuid != null) {
             readableScopes.add(AgentTemplateScope.workspace(workspaceUuid));
         }
-        // The shared default layer is readable by every authenticated caller.
         readableScopes.add(AgentTemplateScope.workspaceDefault());
         readableScopes.add(AgentTemplateScope.user(actorId));
-        // The instance layer is a capability, not a role name: a SUPER_ADMIN holder satisfies
-        // instance:admin too (its role seed carries every capability atom).
         if (canReadInstanceContent(actorId)) {
             readableScopes.add(AgentTemplateScope.instance());
         }
-
         List<ResolvedTemplate> matches = new ArrayList<>();
         boolean archivedMatch = false;
         for (AgentTemplateScope scope : readableScopes) {
@@ -160,13 +143,6 @@ public class AgentTemplateService {
         }
         return matches.get(0);
     }
-
-    /**
-     * The raw {@code templates[]} entries of exactly one
-     * caller-readable config layer. Layer visibility reuses the resolveForCreation
-     * layer loading and permission semantics (instance = the instance-content atom, user = self,
-     * workspace = member); no merged-effective or cross-layer view is produced.
-     */
     @Transactional(readOnly = true)
     public TemplateListView listForCaller(String actorUserId, String layer, UUID workspaceId,
                                           boolean includeArchived) {
@@ -204,17 +180,9 @@ public class AgentTemplateService {
         for (AgentTemplate template : listTemplates(scope, includeArchived)) {
             rows.add(toListView(template, objectMapper));
         }
-        // The wire field is workspaceId, not a generic scope id: only the workspace layer
-        // has a workspace to report. A user-scoped read must not echo the user id there.
         UUID wireWorkspaceId = AgentTemplateScope.WORKSPACE.equals(scope.name()) ? scope.id() : null;
         return new TemplateListView(scope.name(), wireWorkspaceId, rows);
     }
-
-    /**
-     * A template-to-Agent sync starts with a read-only field diff. Nothing is written
-     * here; the returned token binds a later apply to exactly this template version and this
-     * Agent snapshot, so a confirmation cannot be replayed against a changed row.
-     */
     @Transactional(readOnly = true)
     public TemplateSyncDiff previewSync(String actorUserId, UUID templateId, UUID principalId) {
         UUID actorId = parseUuid(actorUserId, "INVALID_ACTOR");
@@ -224,13 +192,6 @@ public class AgentTemplateService {
         requirePrincipalManage(actorId, principal);
         return buildSyncDiff(actorId, template, principal);
     }
-
-    /**
-     * The explicit confirmation write. Permissions are never copied from the template:
-     * the Agent's frozen snapshot stays the authority, so this path cannot become a second grant
-     * source. Tool/skill/model fields are applied only when they stay inside the Agent's current
-     * ceiling.
-     */
     @Transactional
     public TemplateSyncResult applySync(String actorUserId, UUID templateId, UUID principalId,
                                         String confirmToken) {
@@ -251,7 +212,6 @@ public class AgentTemplateService {
             throw new CpApiException(HttpStatus.CONFLICT, "AGENT_TEMPLATE_SYNC_STALE",
                     "The template or Agent changed after the diff was shown; preview again");
         }
-
         AgentTemplate template = loadSyncTemplate(actorId, templateId);
         AgentPrincipal principal = loadSyncPrincipal(principalId);
         ObjectNode snapshot = snapshotOf(principal);
@@ -283,7 +243,6 @@ public class AgentTemplateService {
         return new TemplateSyncResult(template.getId(), principalId, template.getVersion(),
                 List.copyOf(applied), List.copyOf(preserved), Instant.now());
     }
-
     private AgentTemplate loadSyncTemplate(UUID actorId, UUID templateId) {
         AgentTemplate template = templateRepository.findById(templateId)
                 .orElseThrow(() -> new CpApiException(HttpStatus.NOT_FOUND,
@@ -300,7 +259,6 @@ public class AgentTemplateService {
         requireTemplateReadable(actorId, template);
         return template;
     }
-
     private AgentPrincipal loadSyncPrincipal(UUID principalId) {
         AgentPrincipal principal = agentPrincipalRepository.findById(principalId)
                 .orElseThrow(() -> new CpApiException(HttpStatus.NOT_FOUND,
@@ -316,13 +274,11 @@ public class AgentTemplateService {
         }
         return principal;
     }
-
     private void requireUser(UUID actorId) {
         userRepository.findById(actorId)
                 .orElseThrow(() -> new CpApiException(HttpStatus.NOT_FOUND,
                         "USER_NOT_FOUND", "User not found"));
     }
-
     private void requireTemplateReadable(UUID actorId, AgentTemplate template) {
         switch (template.getScope()) {
             case AgentTemplate.SCOPE_INSTANCE -> {
@@ -338,7 +294,6 @@ public class AgentTemplateService {
                 }
             }
             case AgentTemplate.SCOPE_WORKSPACE_DEFAULT -> {
-                // Shared deployment-wide asset: any authenticated caller can read it.
             }
             case AgentTemplate.SCOPE_WORKSPACE -> {
                 if (template.getScopeId() == null
@@ -351,7 +306,6 @@ public class AgentTemplateService {
                     "Unknown template scope");
         }
     }
-
     private void requirePrincipalManage(UUID actorId, AgentPrincipal principal) {
         if (requesterAuthority.holdsActionAtom(actorId,
                 ToolFaceRegistry.ACTION_MANAGE_AGENT_PRINCIPALS, null)) {
@@ -372,7 +326,6 @@ public class AgentTemplateService {
                 "Only its owner, a holder of MANAGE_AGENT_PRINCIPALS, or an administrator "
                         + "of a workspace that binds this Agent may sync it");
     }
-
     private TemplateSyncDiff buildSyncDiff(UUID actorId, AgentTemplate template,
                                            AgentPrincipal principal) {
         ObjectNode snapshot = snapshotOf(principal);
@@ -392,7 +345,6 @@ public class AgentTemplateService {
         }
         fields.add(field("systemPrompt", nodeOrNull(snapshot, "systemPrompt"),
                 textNode(template.getSystemPrompt()), true, ""));
-
         String provider = modelIntentText(template, "provider");
         String model = modelIntentText(template, "model");
         if (provider != null && model != null) {
@@ -425,7 +377,6 @@ public class AgentTemplateService {
                 preset.getPermissions(), false,
                 "The Agent snapshot permissions remain the authority; sync never rewrites them");
         fields.add(permissions);
-
         List<String> blocked = new ArrayList<>();
         if (permissions.changed() && !permissionsCovered(permissions.after(),
                 permissions.before())) {
@@ -452,7 +403,6 @@ public class AgentTemplateService {
                 blocked.isEmpty(), token, touchesPermissions, touchesTools, touchesSkills,
                 touchesModel, List.copyOf(blocked), List.copyOf(fields));
     }
-
     private void applySyncField(AgentPrincipal principal, ObjectNode snapshot,
                                 TemplateSyncField field, UUID actorId) {
         switch (field.field()) {
@@ -492,11 +442,9 @@ public class AgentTemplateService {
             case "allowedTools" -> setOrNull(snapshot, "allowedTools", field.after());
             case "allowedSkills" -> setOrNull(snapshot, "allowedSkills", field.after());
             default -> {
-                // Permissions are a protected field and are never applied here.
             }
         }
     }
-
     private void appendPersonaRevision(ObjectNode snapshot, String systemPrompt, UUID actorId) {
         JsonNode existing = snapshot.get("personaRevisions");
         if (existing == null || !existing.isArray()) {
@@ -510,7 +458,6 @@ public class AgentTemplateService {
         revision.put("createdBy", actorId.toString());
         snapshot.put("personaRevision", nextRevision);
     }
-
     private void recordSyncAudit(UUID actorId, AgentTemplate template, UUID principalId,
                                  List<String> applied, List<String> preserved) {
         ObjectNode detail = objectMapper.createObjectNode();
@@ -534,7 +481,6 @@ public class AgentTemplateService {
                     "agent_principal", principalId.toString(), detail.toString());
         }
     }
-
     private AgentTemplatePreset loadPreset(AgentTemplate template) {
         return (template.getScopeId() == null
                 ? presetRepository.findByScopeAndScopeIdIsNullAndPresetId(
@@ -545,13 +491,11 @@ public class AgentTemplateService {
                         "AGENT_TEMPLATE_CONFIG_INVALID",
                         "Template preset reference is missing from its scope"));
     }
-
     private ObjectNode snapshotOf(AgentPrincipal principal) {
         JsonNode snapshot = principal.getTemplateSnapshot();
         return snapshot != null && snapshot.isObject()
                 ? ((ObjectNode) snapshot).deepCopy() : objectMapper.createObjectNode();
     }
-
     private boolean permissionsCovered(JsonNode proposed, JsonNode ceiling) {
         Set<GrantIntersectionEvaluator.PermissionAtom> requested = evaluator.parse(
                 proposed != null && proposed.isArray() ? proposed : JsonNodeFactory.instance.arrayNode());
@@ -568,7 +512,6 @@ public class AgentTemplateService {
         }
         return true;
     }
-
     private static boolean modelAllowed(JsonNode allowedModels, String provider, String model) {
         if (allowedModels == null || allowedModels.isNull()) {
             return true;
@@ -584,7 +527,6 @@ public class AgentTemplateService {
         }
         return false;
     }
-
     private static boolean subset(JsonNode proposed, JsonNode ceiling) {
         if (proposed == null || proposed.isNull()) {
             return true;
@@ -609,7 +551,6 @@ public class AgentTemplateService {
         }
         return true;
     }
-
     private static String syncToken(AgentTemplate template, AgentPrincipal principal,
                                     List<TemplateSyncField> fields, List<String> blocked) {
         ObjectNode proof = JsonNodeFactory.instance.objectNode();
@@ -630,7 +571,6 @@ public class AgentTemplateService {
         blocked.forEach(blockedNode::add);
         return sha256Hex(proof);
     }
-
     private static String sha256Hex(JsonNode value) {
         try {
             byte[] digest = MessageDigest.getInstance("SHA-256")
@@ -640,7 +580,6 @@ public class AgentTemplateService {
             throw new IllegalStateException("SHA-256 is a required JVM algorithm", e);
         }
     }
-
     private static TemplateSyncField field(String name, JsonNode before, JsonNode after,
                                            boolean applies, String note) {
         JsonNode normalizedBefore = before == null ? JsonNodeFactory.instance.nullNode() : before;
@@ -648,11 +587,9 @@ public class AgentTemplateService {
         return new TemplateSyncField(name, normalizedBefore, normalizedAfter,
                 !Objects.equals(normalizedBefore, normalizedAfter), applies, note);
     }
-
     private static boolean changed(List<TemplateSyncField> fields, String name) {
         return fields.stream().anyMatch(field -> field.field().equals(name) && field.changed());
     }
-
     private static JsonNode nodeOrNull(JsonNode parent, String field) {
         if (parent == null || !parent.isObject()) {
             return JsonNodeFactory.instance.nullNode();
@@ -660,25 +597,20 @@ public class AgentTemplateService {
         JsonNode value = parent.get(field);
         return value == null ? JsonNodeFactory.instance.nullNode() : value;
     }
-
     private static String textOrNull(JsonNode node) {
         return node != null && node.isTextual() ? node.asText() : null;
     }
-
     private static String modelIntentText(AgentTemplate template, String field) {
         JsonNode intent = template.getModelIntent();
         return intent != null && intent.isObject() ? textOrNull(intent.get(field)) : null;
     }
-
     private static JsonNode textNode(String value) {
         return value == null ? JsonNodeFactory.instance.nullNode()
                 : JsonNodeFactory.instance.textNode(value);
     }
-
     private static JsonNode numberNode(int value) {
         return JsonNodeFactory.instance.numberNode(value);
     }
-
     private static void setOrNull(ObjectNode target, String field, JsonNode value) {
         if (value == null || value.isNull()) {
             target.putNull(field);
@@ -686,16 +618,10 @@ public class AgentTemplateService {
             target.set(field, value.deepCopy());
         }
     }
-
-    /**
-     * The instance template layer is gated by the
-     * {@code READ_INSTANCE_CONTENT} atom, evaluated at instance scope.
-     */
     private boolean canReadInstanceContent(UUID actorId) {
         return requesterAuthority.holdsActionAtom(actorId,
                 ToolFaceRegistry.ACTION_READ_INSTANCE_CONTENT, null);
     }
-
     private void requireReadableWorkspace(UUID actorId, UUID workspaceUuid) {
         if (workspaceUuid == null) {
             return;
@@ -708,7 +634,6 @@ public class AgentTemplateService {
                     "WORKSPACE_ACCESS_DENIED", "Workspace membership is required");
         }
     }
-
     private JsonNode defaultSnapshot(UUID creatorId) {
         Set<GrantIntersectionEvaluator.PermissionAtom> userPermissions = evaluator.union(
                 grantRepository.findBySubjectTypeAndSubjectId(GrantPrincipalPathResolver.USER, creatorId));
@@ -722,12 +647,6 @@ public class AgentTemplateService {
         withInitialPersona(snapshot, DEFAULT_SYSTEM_PROMPT, creatorId);
         return snapshot;
     }
-
-    /**
-     * The storage read for one scope. The repository is the only place that knows
-     * whether a scope is deployment-wide (null id) or user/workspace scoped; the service never
-     * builds a merged cross-scope query.
-     */
     private List<AgentTemplate> findTemplates(AgentTemplateScope scope, UUID templateId) {
         return scope.id() == null
                 ? templateRepository.findByScopeAndScopeIdIsNullAndId(scope.name(), templateId)
@@ -735,7 +654,6 @@ public class AgentTemplateService {
                 : templateRepository.findByScopeAndScopeIdAndId(scope.name(), scope.id(), templateId)
                         .map(List::of).orElse(List.of());
     }
-
     private List<AgentTemplate> listTemplates(AgentTemplateScope scope, boolean includeArchived) {
         String active = AgentTemplate.STATUS_ACTIVE;
         if (!includeArchived) {
@@ -749,8 +667,6 @@ public class AgentTemplateService {
                 ? templateRepository.findByScopeAndScopeIdIsNullOrderByCreatedAtAsc(scope.name())
                 : templateRepository.findByScopeAndScopeIdOrderByCreatedAtAsc(scope.name(), scope.id());
     }
-
-    /** The wire row keeps the historical templates[] shape (id/name/presetId/...) and adds the table fields. */
     static ObjectNode toListView(AgentTemplate template, ObjectMapper objectMapper) {
         ObjectNode row = objectMapper.createObjectNode();
         row.put("id", template.getId().toString());
@@ -794,8 +710,6 @@ public class AgentTemplateService {
         }
         return row;
     }
-
-    /** The frozen principal snapshot is derived from a table row, never from stored config JSON. */
     private JsonNode snapshotFromTemplate(AgentTemplate template, UUID creatorId) {
         AgentTemplatePreset preset = (template.getScopeId() == null
                 ? presetRepository.findByScopeAndScopeIdIsNullAndPresetId(template.getScope(), template.getPresetId())
@@ -829,10 +743,6 @@ public class AgentTemplateService {
                 snapshot.set("trigger_subscriptions", template.getTriggerSubscriptions().deepCopy());
             }
         }
-        // Hooks are part of the capability face, and the template is the
-        // declaration source of the preset guard's subscriptions. The snapshot must carry them:
-        // `AgentPrincipalService.createPrincipalFromTemplate` reads this node, and without the copy
-        // a guard created from the builtin template lands with `hooks = NULL`.
         JsonNode hooks = template.getHooks();
         if (hooks != null && !hooks.isNull()) {
             snapshot.set("hooks", hooks.deepCopy());
@@ -840,12 +750,6 @@ public class AgentTemplateService {
         withInitialPersona(snapshot, systemPrompt, creatorId);
         return snapshot;
     }
-
-    /**
-     * Persona history lives beside the frozen template snapshot. It is intentionally a
-     * JSON subtree, not a second table or an audit-only fact: every revision is readable and can be
-     * restored while {@code templateId} remains frozen.
-     */
     static void withInitialPersona(ObjectNode snapshot, String systemPrompt, UUID createdBy) {
         String personaId = UUID.randomUUID().toString();
         Instant now = Instant.now();
@@ -862,7 +766,6 @@ public class AgentTemplateService {
         first.put("createdAt", now.toString());
         first.put("createdBy", createdBy == null ? "" : createdBy.toString());
     }
-
     private ArrayNode toJson(Set<GrantIntersectionEvaluator.PermissionAtom> permissions) {
         ArrayNode result = objectMapper.createArrayNode();
         permissions.stream()
@@ -878,19 +781,16 @@ public class AgentTemplateService {
                 });
         return result;
     }
-
     private void copyTextIfPresent(JsonNode source, ObjectNode target, String field) {
         String value = text(source, field);
         if (value != null) {
             target.put(field, value);
         }
     }
-
     private String text(JsonNode node, String field) {
         JsonNode value = node.get(field);
         return value != null && value.isTextual() ? value.asText() : null;
     }
-
     private UUID parseUuid(String value, String errorCode) {
         try {
             return UUID.fromString(value);
@@ -898,7 +798,6 @@ public class AgentTemplateService {
             throw new CpApiException(HttpStatus.BAD_REQUEST, errorCode, "A valid template/user UUID is required", e);
         }
     }
-
     public record ResolvedTemplate(String sourceLayer, JsonNode snapshot) {}
     public record TemplateListView(String layer, UUID workspaceId, ArrayNode templates) {}
     public record TemplateSyncField(String field, JsonNode before, JsonNode after,
@@ -911,7 +810,4 @@ public class AgentTemplateService {
     public record TemplateSyncResult(UUID templateId, UUID principalId, int templateVersion,
                                      List<String> appliedFields, List<String> preservedFields,
                                      Instant appliedAt) {}
-
 }
-
-

@@ -12,20 +12,16 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
-
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
 
-/** Runtime-to-CP ingress for normalized Workspace events. */
 @RestController
 @RequestMapping("/internal/v1/runtime/workspaces")
 public class RuntimeWorkspaceEventController {
-
     private final WorkspaceService workspaceService;
     private final WorkspaceEventManager eventManager;
     private final RuntimeWorkspaceEventIngressService ingress;
-
     public RuntimeWorkspaceEventController(
             WorkspaceService workspaceService,
             WorkspaceEventManager eventManager,
@@ -34,7 +30,6 @@ public class RuntimeWorkspaceEventController {
         this.eventManager = eventManager;
         this.ingress = ingress;
     }
-
     @PostMapping("/{workspaceId}/events")
     public ResponseEntity<?> publish(
             @PathVariable String workspaceId,
@@ -72,7 +67,6 @@ public class RuntimeWorkspaceEventController {
                 "INVALID_REQUEST",
                 "Unsupported Workspace event kind");
     }
-
     private WorkspaceEvent publishSseHint(
             String workspaceId,
             PublishWorkspaceEventRequest request) {
@@ -86,7 +80,6 @@ public class RuntimeWorkspaceEventController {
                 request.reason(),
                 request.status());
     }
-
     private static ResponseEntity<?> accepted(
             String workspaceId,
             WorkspaceEvent event,
@@ -100,15 +93,6 @@ public class RuntimeWorkspaceEventController {
         }
         return ResponseEntity.accepted().body(body);
     }
-
-    /**
-     * {@code rootId} carries the Runtime's
-     * deepest-declared-root attribution of the relative {@code path}. Absent means
-     * the primary root, so a single-root sender keeps working.
-     *
-     * <p>{@code sourceEventId} is the Runtime's durable identity for a
-     * {@code file_changed} fact and must stay stable across every retry.</p>
-     */
     public record PublishWorkspaceEventRequest(
             String kind,
             String path,

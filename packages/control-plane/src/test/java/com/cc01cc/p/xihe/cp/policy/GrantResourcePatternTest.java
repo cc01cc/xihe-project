@@ -6,7 +6,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
-
 import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.workspace.entity.Workspace;
 import com.cc01cc.p.xihe.cp.workspace.repository.WorkspaceRepository;
@@ -15,25 +14,16 @@ import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-/**
- * The grant write face reads the {@link ResourceNamespaces} registry. The three refusals
- * that used to be implicit (anything not {@code fs:} simply fell through to the workspace-prefix
- * rule) now have distinct 400 reasons, and {@code phys:} is pinned as never-storable.
- */
 class GrantResourcePatternTest {
-
     private static final UUID WORKSPACE_ID = UUID.fromString("11111111-1111-4111-8111-111111111111");
-
     private final WorkspaceRepository workspaces = mock(WorkspaceRepository.class);
     private final RequesterAuthority requester = mock(RequesterAuthority.class);
     private final GrantResourcePattern patterns = new GrantResourcePattern(workspaces, requester);
-
     @BeforeEach
     void anExistingWorkspace() {
         when(workspaces.findByIdAndDeletedAtIsNull(any(UUID.class)))
                 .thenReturn(Optional.of(mock(Workspace.class)));
     }
-
     @Test
     void evaluatingPhysIsNeverStoredInAGrant() {
         CpApiException refusal = refused(atom("read"), "phys:/h/ws/src");
@@ -42,7 +32,6 @@ class GrantResourcePatternTest {
                 ResourceNamespaces.grantabilityOf("phys:/h/ws/src"),
                 "the registry classifies phys as evaluation-only, not grantable");
     }
-
     @Test
     void workspaceAndSessionAreVisibilityContextNotGrantResources() {
         assertTrue(refused(atom("read"), "workspace:" + WORKSPACE_ID).getMessage()
@@ -50,14 +39,12 @@ class GrantResourcePatternTest {
         assertTrue(refused(atom("read"), "session:" + UUID.randomUUID()).getMessage()
                 .contains("visibility context"));
     }
-
     @Test
     void anUnknownNamespaceFailsClosedAndSaysWhatIsRegistered() {
         CpApiException refusal = refused(atom("read"), "mystery:" + WORKSPACE_ID);
         assertTrue(refusal.getMessage().contains("unknown resource namespace"), refusal.getMessage());
         assertTrue(refusal.getMessage().contains("fs/phys/credential/skill"), refusal.getMessage());
     }
-
     @Test
     void theLegacyFsPrefixStillWorksAndIsCanonicalized() {
         String resolved = patterns.resolve(atom("read"), "fs:" + WORKSPACE_ID + "/src/app/");
@@ -65,7 +52,6 @@ class GrantResourcePatternTest {
         assertEquals("fs:" + WORKSPACE_ID, patterns.resolve(atom("read"), "fs:" + WORKSPACE_ID),
                 "the legacy single-segment fs: key is still accepted");
     }
-
     @Test
     void wildcardAndBlankKeepTheCanonicalResource() {
         assertEquals("*", patterns.resolve(atom("read"), null));
@@ -75,7 +61,6 @@ class GrantResourcePatternTest {
         assertEquals("credential:" + WORKSPACE_ID,
                 patterns.resolve(atom("credential_manage"), "credential:" + WORKSPACE_ID));
     }
-
     @Test
     void capabilityAtomsNeverCarryAResourceIncludingWorkspaceAdmin() {
         assertTrue(refused(atom("cap:workspace:admin"), "fs:" + WORKSPACE_ID + "/src").getMessage()
@@ -85,19 +70,16 @@ class GrantResourcePatternTest {
         assertEquals("*", patterns.resolve(atom("cap:workspace:admin"), null),
                 "an omitted resource still resolves to the canonical wildcard");
     }
-
     @Test
     void instanceOnlyAtomsCannotBeNarrowedByAWorkspacePath() {
         assertTrue(refused(atom("MANAGE_ROLES"), "fs:" + WORKSPACE_ID + "/src").getMessage()
                 .contains("instance-scoped"));
     }
-
     @Test
     void aCredentialPartialGlobIsNotPartOfTheNamespace() {
         assertTrue(refused(atom("credential_use"), "credential:ab*").getMessage()
                 .contains("credential:* or credential:<uuid>"));
     }
-
     @Test
     void approveNeverStoresAWildcardBecauseOneApprovalWouldCoverEveryResource() {
         assertEquals(ResourceNamespaces.REQUEST_RESOURCE, atom("approve").canonicalResource(),
@@ -112,14 +94,12 @@ class GrantResourcePatternTest {
                 patterns.resolve(atom("approve"), "fs:" + WORKSPACE_ID + "/runs/42"),
                 "a concrete request resource is the one storable approve pattern");
     }
-
     private CpApiException refused(PermissionAtomCatalog.Atom atom, String resource) {
         CpApiException failure = assertThrows(CpApiException.class,
                 () -> patterns.resolve(atom, resource));
         assertEquals(GrantResourcePattern.CODE_INVALID, failure.getCode(), failure.getMessage());
         return failure;
     }
-
     private static PermissionAtomCatalog.Atom atom(String name) {
         return PermissionAtomCatalog.atom(name);
     }

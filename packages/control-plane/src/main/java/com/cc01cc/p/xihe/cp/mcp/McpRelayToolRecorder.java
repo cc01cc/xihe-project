@@ -5,29 +5,17 @@ import tools.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
-
 import java.nio.charset.StandardCharsets;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
 
-/**
- * Records the SSE-relay half of the MCP execution domain.
- *
- * <p>It opens the {@code source=agent} invocation for a relayed {@code tool_call}, so an early
- * relay event wins the {@code (runId, toolCallId)} key before the MCP gate, and records the
- * {@code agent_tool} attempt in {@code mcp_attempts}. Every write is best-effort — a
- * bookkeeping failure is logged and never breaks the relay.</p>
- */
 @Component
 public class McpRelayToolRecorder {
-
     private static final Logger logger = LoggerFactory.getLogger(McpRelayToolRecorder.class);
-
     private final ChatRunRepository chatRunRepository;
     private final McpInvocationService mcpInvocationService;
     private final ObjectMapper objectMapper;
-
     public McpRelayToolRecorder(ChatRunRepository chatRunRepository,
                                 McpInvocationService mcpInvocationService,
                                 ObjectMapper objectMapper) {
@@ -35,22 +23,12 @@ public class McpRelayToolRecorder {
         this.mcpInvocationService = mcpInvocationService;
         this.objectMapper = objectMapper;
     }
-
-    /** One run's relay bookkeeping cursor: toolCallId → invocation / attempt ids. */
     public record RunState(Map<String, UUID> invocationsByToolCallId,
                            Map<String, UUID> attemptsByToolCallId) {
         public static RunState create() {
             return new RunState(new LinkedHashMap<>(), new LinkedHashMap<>());
         }
     }
-
-    /**
-     * @param eventName {@code tool_call} or {@code tool_result}
-     * @param payload   event payload (tool / arguments / result / toolCallId)
-     * @param runId     durable run correlation key
-     * @param requestId request id written onto the attempt row
-     * @param state     per-run cursor
-     */
     public void record(String eventName, Map<?, ?> payload, String runId,
                        String requestId, RunState state) {
         if (!"tool_call".equals(eventName) && !"tool_result".equals(eventName)) {
@@ -86,7 +64,6 @@ public class McpRelayToolRecorder {
                     runId, toolCallId, toolName, e.getClass().getName(), e);
         }
     }
-
     private void startAgentToolAttempt(UUID invocationId, String toolCallId, String requestId,
                                        RunState state) {
         if (state.attemptsByToolCallId().containsKey(toolCallId)) {
@@ -100,13 +77,11 @@ public class McpRelayToolRecorder {
                     toolCallId, e.getClass().getName(), e);
         }
     }
-
     private void finishToolResult(String toolCallId, Map<?, ?> payload, RunState state) {
         boolean failed = toolResultFailed(payload);
         UUID invocationId = state.invocationsByToolCallId().remove(toolCallId);
         UUID attemptId = state.attemptsByToolCallId().remove(toolCallId);
         if (invocationId == null || attemptId == null) {
-            // No cursor: the run's terminal reconciliation settles the row.
             logger.warn("[LIFECYCLE] service=cp event=mcp_tool_result_unmatched toolCallId={}", toolCallId);
             return;
         }
@@ -117,13 +92,6 @@ public class McpRelayToolRecorder {
                     toolCallId, e.getClass().getName(), e);
         }
     }
-
-    /**
-     * The Agent's authoritative {@code status} decides the attempt outcome. The
-     * {@code "Tool error: "} text prefix is only a fallback for an event without the field, so an
-     * older Agent and a newer CP keep the same accounting; deriving the outcome from a body that
-     * CP replaces with a placeholder is not allowed.
-     */
     static boolean toolResultFailed(Map<?, ?> payload) {
         Object status = payload.get("status");
         if (status != null) {
@@ -132,7 +100,6 @@ public class McpRelayToolRecorder {
         Object rawResult = payload.get("result");
         return rawResult != null && String.valueOf(rawResult).startsWith("Tool error:");
     }
-
     private UUID openInvocation(String runId, String toolCallId, String toolName,
                                 String requestId, String preview) {
         try {
@@ -144,7 +111,6 @@ public class McpRelayToolRecorder {
             return null;
         }
     }
-
     private boolean isRunCancellingOrCancelled(String runId) {
         if (runId == null || runId.isBlank()) {
             return false;
@@ -159,12 +125,10 @@ public class McpRelayToolRecorder {
             return false;
         }
     }
-
     private String stringValue(Map<?, ?> payload, String key) {
         Object value = payload.get(key);
         return value instanceof String s && !s.isBlank() ? s : null;
     }
-
     private String safeJsonPreview(Object value) {
         try {
             String json = objectMapper.writeValueAsString(value == null ? Map.of() : value);
@@ -177,14 +141,12 @@ public class McpRelayToolRecorder {
             return "null";
         }
     }
-
     private String canonicalToolCallId(String rawToolCallId, String runId, String toolName,
                                        Map<?, ?> payload) {
         if (rawToolCallId != null) {
             try {
                 return UUID.fromString(rawToolCallId).toString();
             } catch (IllegalArgumentException ignored) {
-                // Same derivation as the CP gate so relay and gate agree on the key.
                 return UUID.nameUUIDFromBytes(rawToolCallId.getBytes(StandardCharsets.UTF_8))
                         .toString();
             }

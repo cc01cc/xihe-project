@@ -4,26 +4,21 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
-
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
-/** PostgreSQL writer for the versioned harness projection domains. */
 @Service
 public class JdbcHarnessDomainStore implements HarnessDomainStore {
-
     private final JdbcTemplate jdbc;
     private final TransactionTemplate transactions;
-
     public JdbcHarnessDomainStore(
             JdbcTemplate jdbc, PlatformTransactionManager transactionManager) {
         this.jdbc = jdbc;
         this.transactions = new TransactionTemplate(transactionManager);
     }
-
     @Override
     public void apply(UUID workspaceId, UUID sourceRowId, HarnessDomainPayload payload) {
         if (workspaceId == null || payload == null) {
@@ -33,7 +28,6 @@ public class JdbcHarnessDomainStore implements HarnessDomainStore {
             applyDshV4(workspaceId, sourceRowId, domain);
         }
     }
-
     @Override
     public ProjectionStats stats(UUID workspaceId, String sourceSessionId) {
         return inWorkspace(workspaceId, () -> jdbc.queryForObject(
@@ -62,7 +56,6 @@ public class JdbcHarnessDomainStore implements HarnessDomainStore {
                 workspaceId, sourceSessionId, workspaceId, sourceSessionId,
                 workspaceId, sourceSessionId, workspaceId, sourceSessionId));
     }
-
     @Override
     public void deleteDshV4(UUID workspaceId, String sourceSessionId) {
         inWorkspace(workspaceId, () -> jdbc.update(
@@ -70,7 +63,6 @@ public class JdbcHarnessDomainStore implements HarnessDomainStore {
                         + " WHERE workspace_id = ? AND source_session_id = ?",
                 workspaceId, sourceSessionId));
     }
-
     private void applyDshV4(UUID workspaceId, UUID sourceRowId, DshV4Domain domain) {
         transactions.execute(status -> {
             setWorkspace(workspaceId);
@@ -86,7 +78,6 @@ public class JdbcHarnessDomainStore implements HarnessDomainStore {
             return null;
         });
     }
-
     private UUID upsertSession(
             UUID workspaceId, UUID sourceRowId, DshV4Domain domain) {
         DshV4Domain.Session session = domain.session();
@@ -123,7 +114,6 @@ public class JdbcHarnessDomainStore implements HarnessDomainStore {
                 emptyToNull(session.agentPreset()), session.completeness(),
                 emptyToNull(session.sourceHash()));
     }
-
     private void clearChildren(UUID workspaceId, UUID sessionRowId) {
         for (String table : List.of(
                 "harness_dsh_v4_session_edges",
@@ -137,7 +127,6 @@ public class JdbcHarnessDomainStore implements HarnessDomainStore {
                     workspaceId, sessionRowId);
         }
     }
-
     private void insertEdges(
             UUID workspaceId, UUID sessionRowId, List<DshV4Domain.Edge> edges) {
         for (DshV4Domain.Edge edge : edges) {
@@ -154,7 +143,6 @@ public class JdbcHarnessDomainStore implements HarnessDomainStore {
                     edge.sourceSeq());
         }
     }
-
     private void insertEvents(
             UUID workspaceId, UUID sessionRowId, List<DshV4Domain.Event> events) {
         List<Object[]> rows = new ArrayList<>(events.size());
@@ -174,7 +162,6 @@ public class JdbcHarnessDomainStore implements HarnessDomainStore {
                         + " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 rows);
     }
-
     private void insertTasks(
             UUID workspaceId, UUID sessionRowId, List<DshV4Domain.Task> tasks) {
         for (DshV4Domain.Task task : tasks) {
@@ -192,7 +179,6 @@ public class JdbcHarnessDomainStore implements HarnessDomainStore {
                     task.sourceSeqLast(), task.deleted());
         }
     }
-
     private void insertTodos(
             UUID workspaceId, UUID sessionRowId, List<DshV4Domain.Todo> todos) {
         for (DshV4Domain.Todo todo : todos) {
@@ -205,7 +191,6 @@ public class JdbcHarnessDomainStore implements HarnessDomainStore {
                     todo.position(), todo.content(), todo.status());
         }
     }
-
     private void insertSubagents(
             UUID workspaceId, UUID sessionRowId, List<DshV4Domain.Subagent> subagents) {
         for (DshV4Domain.Subagent subagent : subagents) {
@@ -220,7 +205,6 @@ public class JdbcHarnessDomainStore implements HarnessDomainStore {
                     subagent.sourceSeq(), subagent.payloadJson());
         }
     }
-
     private void insertAttachments(
             UUID workspaceId, UUID sessionRowId, List<DshV4Domain.Attachment> attachments) {
         for (DshV4Domain.Attachment attachment : attachments) {
@@ -236,7 +220,6 @@ public class JdbcHarnessDomainStore implements HarnessDomainStore {
                     attachment.sizeBytes(), attachment.status());
         }
     }
-
     private void crossCheckSubagents(UUID workspaceId) {
         jdbc.update(
                 "UPDATE harness_dsh_v4_subagents s"
@@ -247,29 +230,24 @@ public class JdbcHarnessDomainStore implements HarnessDomainStore {
                         + " WHERE s.workspace_id = ?",
                 workspaceId);
     }
-
     private void setWorkspace(UUID workspaceId) {
         jdbc.queryForObject(
                 "SELECT set_config('app.workspace_id', ?, true)",
                 String.class, workspaceId.toString());
     }
-
     private <T> T inWorkspace(UUID workspaceId, JdbcWork<T> work) {
         return transactions.execute(status -> {
             setWorkspace(workspaceId);
             return work.run();
         });
     }
-
     @FunctionalInterface
     private interface JdbcWork<T> {
         T run();
     }
-
     private static String emptyToNull(String value) {
         return value == null || value.isBlank() ? null : value;
     }
-
     private static Timestamp timestamp(Instant value) {
         return value == null ? null : Timestamp.from(value);
     }

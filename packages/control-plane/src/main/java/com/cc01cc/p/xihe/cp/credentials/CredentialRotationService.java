@@ -9,7 +9,6 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
-
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -19,44 +18,18 @@ import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.UUID;
 
-/**
- * Two-phase credential crypto migration job: key rotation, AAD v2 and fingerprint upgrade.
- *
- * <p>One {@link #rotateBatch(int)} call loops an id cursor until the scan is
- * exhausted: each active row whose key version, AAD version
- * or fingerprint version is not current is decrypted through
- * {@link CredentialEnvelope}, re-encrypted under the current key version with
- * AAD v2, re-fingerprinted with the keyed HMAC, and written back by
- * compare-and-set (read ciphertext + still active). Soft-deleted rows are never
- * scanned. A row that cannot be decrypted (corrupted ciphertext, unknown AAD
- * version) or loses the CAS race is logged with its id and crossed by the
- * cursor; there is no failure limit, so later rows are not blocked and the next
- * run retries the failed rows. Only the internal {@code POST
- * /internal/v1/credentials/rotation/runs} entry drives this job (not
- * {@code xihe credential rotate}, whose {@code pendingTotal} counts key
- * versions only).
- *
- * <p>The {@link RotationStatus}/{@link BatchResult} wire shapes are unchanged:
- * {@code pendingTotal}/{@code remaining} still report key-version backlog only;
- * migration backlog is logged as {@code pendingMigration} evidence.
- */
 @Service
 public class CredentialRotationService {
-
     private static final Logger log = LoggerFactory.getLogger(CredentialRotationService.class);
-
     public static final int DEFAULT_BATCH_SIZE = 50;
     private static final int MAX_BATCH_SIZE = 500;
     static final String ROTATION_ACTOR = "system";
-    /** Below every generated (version 4) UUID, so the first page starts at row 0. */
     private static final UUID CURSOR_START = new UUID(0L, 0L);
-
     private final CredentialRepository credentialRepository;
     private final EnvelopeEncryptionService credentialEncryption;
     private final CredentialEnvelope credentialEnvelope;
     private final CredentialFingerprint credentialFingerprint;
     private final AuditLogger auditLogger;
-
     public CredentialRotationService(CredentialRepository credentialRepository,
             @Qualifier("credentialEncryption") EnvelopeEncryptionService credentialEncryption,
             CredentialEnvelope credentialEnvelope,
@@ -68,8 +41,6 @@ public class CredentialRotationService {
         this.credentialFingerprint = credentialFingerprint;
         this.auditLogger = auditLogger;
     }
-
-    /** Ring/current view plus per-version row counts (retirement evidence). */
     public RotationStatus status() {
         String currentVersion = credentialEncryption.currentVersion();
         Map<String, Long> countsByVersion = new TreeMap<>();
@@ -82,24 +53,17 @@ public class CredentialRotationService {
         return new RotationStatus(currentVersion, List.copyOf(new TreeSet<>(credentialEncryption.keyVersions())),
                 countsByVersion, pendingByVersion, pendingTotal);
     }
-
-    /**
-     * Migrates every pending row in this run (id cursor, no failure limit).
-     * Failures/conflicts are crossed and reported, never retried in-run.
-     */
     public BatchResult rotateBatch(int requestedBatchSize) {
         int batchSize = requestedBatchSize <= 0
                 ? DEFAULT_BATCH_SIZE
                 : Math.min(requestedBatchSize, MAX_BATCH_SIZE);
         String currentVersion = credentialEncryption.currentVersion();
-
         int scanned = 0;
         int migrated = 0;
         int conflicts = 0;
         int failures = 0;
         List<UUID> unmigratable = new ArrayList<>();
         UUID cursor = CURSOR_START;
-
         while (true) {
             List<Credential> batch = credentialRepository.findMigrationBatchAfter(
                     cursor, currentVersion, PageRequest.of(0, batchSize));
@@ -139,7 +103,6 @@ public class CredentialRotationService {
                 break;
             }
         }
-
         long remaining = credentialRepository.countByKeyVersionNot(currentVersion);
         long pendingMigration = credentialRepository.countPendingMigration(currentVersion);
         log.info("[MIGRATION] run_complete scanned={} migrated={} conflicts={} failures={} "
@@ -150,14 +113,12 @@ public class CredentialRotationService {
                 currentVersion);
         return new BatchResult(scanned, migrated, conflicts, failures, remaining, currentVersion);
     }
-
     public record RotationStatus(
             String currentVersion,
             List<String> ringVersions,
             Map<String, Long> countsByVersion,
             Map<String, Long> pendingByVersion,
             long pendingTotal) {}
-
     public record BatchResult(
             int scanned,
             int migrated,

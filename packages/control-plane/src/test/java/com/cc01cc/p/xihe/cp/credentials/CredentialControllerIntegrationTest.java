@@ -1,11 +1,8 @@
 package com.cc01cc.p.xihe.cp.credentials;
 
 import org.springframework.jdbc.core.JdbcTemplate;
-
 import com.cc01cc.p.xihe.cp.support.TestWorkspaceCleanup;
-
 import com.cc01cc.p.xihe.cp.integration.WorkspaceFixture;
-
 import com.cc01cc.p.xihe.cp.AbstractReusableIntegrationTest;
 import com.cc01cc.p.xihe.cp.auth.AuthResponse;
 import com.cc01cc.p.xihe.cp.auth.RegisterRequest;
@@ -33,28 +30,18 @@ import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
-
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * The credential management API over
- * real HTTP — manage gates (wildcard for register, concrete id for operate),
- * sanitized responses, list with reference counts, delete with the reference
- * report, batch bindings all-or-nothing, precheck and 401/403/400 edges.
- */
 class CredentialControllerIntegrationTest extends AbstractReusableIntegrationTest {
-
     @Autowired
     private JdbcTemplate jdbcTemplate;
-
     @Autowired private UserRepository userRepository;
     @Autowired private WorkspaceRepository workspaceRepository;
     @Autowired private WorkspaceFixture workspaceFixture;
@@ -65,12 +52,10 @@ class CredentialControllerIntegrationTest extends AbstractReusableIntegrationTes
     @Autowired private WorkspaceAgentRepository workspaceAgentRepository;
     @Autowired private AgentPrincipalService agentPrincipalService;
     @Autowired private ObjectMapper objectMapper;
-
     private UUID userId;
     private String workspaceId;
     private String token;
     private final List<UUID> principalIds = new ArrayList<>();
-
     @AfterEach
     void cleanFixtures() {
         principalIds.forEach(principalId -> {
@@ -94,17 +79,14 @@ class CredentialControllerIntegrationTest extends AbstractReusableIntegrationTes
             userRepository.deleteById(userId);
         }
     }
-
     @Test
     void createRequiresTheManageWildcardAndPersistsSanitizedData() {
         register("read", "write", "delete", "exec", "network");
         String secret = "api-secret-create-0123456789";
-
         ResponseEntity<String> denied = post("/api/v1/credentials", Map.of(
                 "label", "denied-token", "kind", "token", "deliveryTier", "lease", "token", secret));
         assertEquals(HttpStatus.FORBIDDEN, denied.getStatusCode(),
                 "registering requires credential_manage@credential:*");
-
         grantUser("{\"actionClass\":\"credential_manage\",\"resource\":\"credential:*\"}");
         ResponseEntity<String> created = post("/api/v1/credentials", Map.of(
                 "label", "api-token", "kind", "token", "deliveryTier", "lease", "token", secret));
@@ -112,8 +94,6 @@ class CredentialControllerIntegrationTest extends AbstractReusableIntegrationTes
         assertTrue(created.getBody().contains("\"fingerprint\""));
         assertTrue(created.getBody().contains("\"ownerType\":\"USER\""));
         assertFalse(created.getBody().contains(secret), "the response must never carry the plaintext");
-        // 结构化断言：不按「全 body 搜 4 位末串」判——响应含 fingerprint（64 hex）与 id/ownerId（UUID），
-        // 随机十六进制偶然出现 "6789" 会让断言假红，与密钥是否泄漏无关。
         JsonNode view = parse(created.getBody());
         view.propertyNames().forEach(name -> {
             String lower = name.toLowerCase(java.util.Locale.ROOT);
@@ -125,13 +105,11 @@ class CredentialControllerIntegrationTest extends AbstractReusableIntegrationTes
             assertFalse(view.path(name).asText("").contains("6789"),
                     "the response must not carry the secret suffix in " + name);
         }
-
         String credentialId = field(created.getBody(), "id");
         var row = credentialRepository.findById(UUID.fromString(credentialId)).orElseThrow();
         assertTrue(row.getSecretCiphertext().startsWith("v1:"));
         assertFalse(row.getSecretCiphertext().contains(secret));
     }
-
     @Test
     void listReturnsOwnerScopedSummariesWithReferenceCounts() {
         register("read", "write", "delete", "exec", "network");
@@ -140,14 +118,12 @@ class CredentialControllerIntegrationTest extends AbstractReusableIntegrationTes
                 "deliveryTier", "lease", "token", "list-secret-1"));
         post("/api/v1/credentials", Map.of("label", "second", "kind", "token",
                 "deliveryTier", "lease", "token", "list-secret-2"));
-
         ResponseEntity<String> listed = get("/api/v1/credentials");
         assertEquals(HttpStatus.OK, listed.getStatusCode());
         assertTrue(listed.getBody().contains("\"count\":2"));
         assertTrue(listed.getBody().contains("\"referenceCount\":0"));
         assertFalse(listed.getBody().contains("list-secret-1"));
     }
-
     @Test
     void replaceDeleteAndReferencesFlow() {
         register("read", "write", "delete", "exec", "network");
@@ -156,13 +132,10 @@ class CredentialControllerIntegrationTest extends AbstractReusableIntegrationTes
                 "label", "flow-token", "kind", "token", "deliveryTier", "lease", "token", "flow-secret-1"));
         String credentialId = field(created.getBody(), "id");
         String resource = "credential:" + credentialId;
-
         ResponseEntity<String> replaced = post("/api/v1/credentials/" + credentialId + "/replace",
                 Map.of("token", "flow-secret-2"));
         assertEquals(HttpStatus.OK, replaced.getStatusCode(), replaced.getBody());
         assertTrue(replaced.getBody().contains("\"revision\":2"));
-
-        // Bind a workspace agent so the reference report has entries.
         grantUser("{\"actionClass\":\"MANAGE_WORKSPACE_AGENTS\"}");
         AgentPrincipal principal = agentPrincipalService.createPrincipal(userId.toString(),
                 "refAgent", null, snapshot("""
@@ -175,13 +148,11 @@ class CredentialControllerIntegrationTest extends AbstractReusableIntegrationTes
         ResponseEntity<String> bound = post("/api/v1/credentials/" + credentialId + "/bindings",
                 Map.of("workspaceId", workspaceId, "agentPrincipalIds", List.of(principal.getId().toString())));
         assertEquals(HttpStatus.OK, bound.getStatusCode(), bound.getBody());
-
         ResponseEntity<String> references = get("/api/v1/credentials/" + credentialId + "/references");
         assertEquals(HttpStatus.OK, references.getStatusCode());
         assertTrue(references.getBody().contains("workspace_cap"), references.getBody());
         assertTrue(references.getBody().contains("grant"), references.getBody());
         assertTrue(references.getBody().contains(resource));
-
         ResponseEntity<String> deleted = exchange(HttpMethod.DELETE, "/api/v1/credentials/" + credentialId, null);
         assertEquals(HttpStatus.OK, deleted.getStatusCode(), deleted.getBody());
         assertTrue(deleted.getBody().contains("\"deleted\":true"));
@@ -189,7 +160,6 @@ class CredentialControllerIntegrationTest extends AbstractReusableIntegrationTes
         assertTrue(credentialRepository.findById(UUID.fromString(credentialId)).orElseThrow()
                 .getDeletedAt() != null, "delete is a soft delete");
     }
-
     @Test
     void bindingsBatchIsAllOrNothing() {
         register("read", "write", "delete", "exec", "network");
@@ -198,7 +168,6 @@ class CredentialControllerIntegrationTest extends AbstractReusableIntegrationTes
         ResponseEntity<String> created = post("/api/v1/credentials", Map.of(
                 "label", "batch-token", "kind", "token", "deliveryTier", "lease", "token", "batch-secret"));
         String credentialId = field(created.getBody(), "id");
-
         grantUser("{\"actionClass\":\"MANAGE_WORKSPACE_AGENTS\"}");
         AgentPrincipal boundPrincipal = agentPrincipalService.createPrincipal(userId.toString(),
                 "boundAgent", null, snapshot("[{\"actionClass\":\"read\"}]"));
@@ -208,13 +177,11 @@ class CredentialControllerIntegrationTest extends AbstractReusableIntegrationTes
         AgentPrincipal unboundPrincipal = agentPrincipalService.createPrincipal(userId.toString(),
                 "unboundAgent", null, snapshot("[{\"actionClass\":\"read\"}]"));
         principalIds.add(unboundPrincipal.getId());
-
         ResponseEntity<String> failed = post("/api/v1/credentials/" + credentialId + "/bindings",
                 Map.of("workspaceId", workspaceId, "agentPrincipalIds",
                         List.of(boundPrincipal.getId().toString(), unboundPrincipal.getId().toString())));
         assertEquals(HttpStatus.NOT_FOUND, failed.getStatusCode(),
                 "the unbound principal must fail the batch");
-
         var boundCap = workspaceAgentRepository.findById(
                         new com.cc01cc.p.xihe.cp.workspace.entity.WorkspaceAgentId(
                                 boundPrincipal.getId(), UUID.fromString(workspaceId)))
@@ -222,12 +189,10 @@ class CredentialControllerIntegrationTest extends AbstractReusableIntegrationTes
         assertFalse(boundCap.toString().contains("credential:" + credentialId),
                 "the failed batch must not leave a partial binding (all-or-nothing)");
     }
-
     @Test
     void precheckListsUncoveredAtomsAndRequiresAuthentication() {
         ResponseEntity<String> anonymous = get("/api/v1/credentials");
         assertEquals(HttpStatus.UNAUTHORIZED, anonymous.getStatusCode());
-
         register("read", "write", "delete", "exec", "network");
         String resource = "credential:" + UUID.randomUUID();
         ResponseEntity<String> precheck = post("/api/v1/credentials/precheck", Map.of(
@@ -240,68 +205,55 @@ class CredentialControllerIntegrationTest extends AbstractReusableIntegrationTes
         assertFalse(precheck.getBody().contains("\"read@"),
                 "read is covered by the default USER set");
     }
-
     @Test
     void missingCredentialReturns404OnReplaceAndDelete() {
         register("read", "write", "delete", "exec", "network");
         grantUser("{\"actionClass\":\"credential_manage\",\"resource\":\"credential:*\"}");
         String missing = UUID.randomUUID().toString();
-
         ResponseEntity<String> replaced = post("/api/v1/credentials/" + missing + "/replace",
                 Map.of("token", "any-value"));
         assertEquals(HttpStatus.NOT_FOUND, replaced.getStatusCode(), replaced.getBody());
         assertTrue(replaced.getBody().contains("CREDENTIAL_NOT_FOUND"));
-
         ResponseEntity<String> deleted = exchange(HttpMethod.DELETE, "/api/v1/credentials/" + missing, null);
         assertEquals(HttpStatus.NOT_FOUND, deleted.getStatusCode(), deleted.getBody());
         assertTrue(deleted.getBody().contains("CREDENTIAL_NOT_FOUND"));
     }
-
     @Test
     void malformedUuidAndInvalidBodiesReturn400() {
         register("read", "write", "delete", "exec", "network");
         grantUser("{\"actionClass\":\"credential_manage\",\"resource\":\"credential:*\"}");
-
         ResponseEntity<String> malformed = exchange(HttpMethod.DELETE, "/api/v1/credentials/not-a-uuid", null);
         assertEquals(HttpStatus.BAD_REQUEST, malformed.getStatusCode());
-
         ResponseEntity<String> badReferences = get("/api/v1/credentials/not-a-uuid/references");
         assertEquals(HttpStatus.BAD_REQUEST, badReferences.getStatusCode());
-
         ResponseEntity<String> emptyBatch = post("/api/v1/credentials/" + UUID.randomUUID() + "/bindings",
                 Map.of("workspaceId", workspaceId, "agentPrincipalIds", List.of()));
         assertEquals(HttpStatus.BAD_REQUEST, emptyBatch.getStatusCode());
-
         ResponseEntity<String> noPermissions = post("/api/v1/credentials/precheck", Map.of());
         assertEquals(HttpStatus.BAD_REQUEST, noPermissions.getStatusCode());
-
         ResponseEntity<String> keyPair = post("/api/v1/credentials", Map.of(
                 "label", "pair", "kind", "key_pair", "deliveryTier", "reveal",
                 "accessKey", "only-half"));
         assertEquals(HttpStatus.BAD_REQUEST, keyPair.getStatusCode(),
                 "key_pair requires both accessKey and secretKey");
     }
-
     @Test
     void listRejectsForeignOwnerAndResponsesCarryNoStore() {
         register("read", "write", "delete", "exec", "network");
         grantUser("{\"actionClass\":\"credential_manage\",\"resource\":\"credential:*\"}");
         post("/api/v1/credentials", Map.of("label", "mine", "kind", "token",
                 "deliveryTier", "lease", "token", "mine-secret"));
-
         HttpHeaders plain = new HttpHeaders();
         plain.setBearerAuth(token);
         ResponseEntity<String> foreign = restClient.exchange(
                 baseUrl + "/api/v1/credentials?ownerType=USER&ownerId=" + UUID.randomUUID(),
                 HttpMethod.GET, new HttpEntity<>(plain), String.class);
         assertEquals(HttpStatus.FORBIDDEN, foreign.getStatusCode());
-
         ResponseEntity<String> own = get("/api/v1/credentials");
         assertEquals(HttpStatus.OK, own.getStatusCode());
         assertEquals("no-store", own.getHeaders().getFirst("Cache-Control"),
                 "0496 design §方案 6: successful responses are non-cacheable");
     }
-
     @Test
     void unbindHttpFlowRemovesTheBinding() throws Exception {
         register("read", "write", "delete", "exec", "network");
@@ -312,25 +264,21 @@ class CredentialControllerIntegrationTest extends AbstractReusableIntegrationTes
                 "label", "unbound-flow", "kind", "token", "deliveryTier", "lease",
                 "token", "unbind-secret"));
         String credentialId = field(created.getBody(), "id");
-
         AgentPrincipal principal = agentPrincipalService.createPrincipal(userId.toString(),
                 "unbindFlowAgent", null, snapshot("[{\"actionClass\":\"read\"}]"));
         principalIds.add(principal.getId());
         agentPrincipalService.setWorkspaceCap(userId.toString(), UUID.fromString(workspaceId),
                 principal.getId(), objectMapper.createArrayNode());
-
         ResponseEntity<String> bound = post("/api/v1/credentials/" + credentialId + "/bindings",
                 Map.of("workspaceId", workspaceId,
                         "agentPrincipalIds", List.of(principal.getId().toString())));
         assertEquals(HttpStatus.OK, bound.getStatusCode(), bound.getBody());
-
         ResponseEntity<String> unbound = exchange(HttpMethod.DELETE,
                 "/api/v1/credentials/" + credentialId + "/bindings",
                 Map.of("workspaceId", workspaceId,
                         "agentPrincipalIds", List.of(principal.getId().toString())));
         assertEquals(HttpStatus.OK, unbound.getStatusCode(), unbound.getBody());
         assertFalse(objectMapper.readTree(unbound.getBody()).get("bound").asBoolean());
-
         var cap = workspaceAgentRepository.findById(
                         new com.cc01cc.p.xihe.cp.workspace.entity.WorkspaceAgentId(
                                 principal.getId(), UUID.fromString(workspaceId)))
@@ -338,7 +286,6 @@ class CredentialControllerIntegrationTest extends AbstractReusableIntegrationTes
         assertFalse(cap.toString().contains("credential:" + credentialId),
                 "the HTTP unbind must remove the cap atom");
     }
-
     private void register(String... userActions) {
         String email = "cred-api-" + UUID.randomUUID() + "@test.com";
         ResponseEntity<AuthResponse> response = restClient.postForEntity(
@@ -350,12 +297,9 @@ class CredentialControllerIntegrationTest extends AbstractReusableIntegrationTes
         token = response.getBody().getAccessToken();
         User user = userRepository.findByEmail(email).orElseThrow();
         userId = user.getId();
-        // Register does not create a workspace; the fixture creates the caller's own.
         workspaceId = workspaceFixture.ensureOwnedWorkspace(user.getId(), "Credential controller workspace")
                 .getId().toString();
     }
-
-    /** V64: a subject owns a single direct grant row — successive grants merge into it. */
     private void grantUser(String atomJson) {
         AuthorizationGrant direct = grantRepository.findBySubjectTypeAndSubjectId("user", userId).stream()
                 .filter(grant -> "direct".equals(grant.getSource()))
@@ -380,14 +324,12 @@ class CredentialControllerIntegrationTest extends AbstractReusableIntegrationTes
         direct.setPermissions(merged);
         grantRepository.save(direct);
     }
-
     private JsonNode snapshot(String permissionsJson) {
         var snapshot = objectMapper.createObjectNode();
         snapshot.put("systemPrompt", "cred-api-agent");
         snapshot.set("permissions", parse(permissionsJson));
         return snapshot;
     }
-
     private JsonNode parse(String json) {
         try {
             return objectMapper.readTree(json);
@@ -395,15 +337,12 @@ class CredentialControllerIntegrationTest extends AbstractReusableIntegrationTes
             throw new AssertionError(e);
         }
     }
-
     private ResponseEntity<String> post(String path, Map<String, Object> body) {
         return exchange(HttpMethod.POST, path, body);
     }
-
     private ResponseEntity<String> get(String path) {
         return exchange(HttpMethod.GET, path, null);
     }
-
     private ResponseEntity<String> exchange(HttpMethod method, String path, Map<String, Object> body) {
         HttpHeaders headers = new HttpHeaders();
         if (token != null) {
@@ -413,7 +352,6 @@ class CredentialControllerIntegrationTest extends AbstractReusableIntegrationTes
         HttpEntity<?> entity = body == null ? new HttpEntity<>(headers) : new HttpEntity<>(body, headers);
         return restClient.exchange(baseUrl + path, method, entity, String.class);
     }
-
     private static String field(String json, String name) {
         try {
             return new ObjectMapper().readTree(json).get(name).asText();

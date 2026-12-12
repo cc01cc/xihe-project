@@ -5,14 +5,11 @@ import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.Test;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
-
 import javax.sql.DataSource;
 import java.util.UUID;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 class FileStorageRootMigrationPostgresTest {
-
     @Test
     void v245_backfills_old_rows_to_default_and_scopes_uniqueness_to_root_and_key() {
         TestDatabaseProvider.DatabaseRef database =
@@ -32,11 +29,9 @@ class FileStorageRootMigrationPostgresTest {
                         + " storage_format, status, created_at)"
                         + " VALUES (?, ?, 1, 'local', ?, 1, 'committed', NOW())",
                 UUID.randomUUID(), oldSha, oldKey);
-
         assertEquals(BlobStorageRoot.DEFAULT_ROOT_ID, jdbc.queryForObject(
                 "SELECT storage_root_id FROM blob_objects WHERE sha256 = ?",
                 String.class, oldSha));
-
         String secondSha = "b".repeat(64);
         jdbc.update("INSERT INTO blob_objects"
                         + " (id, sha256, size_bytes, storage_backend, storage_root_id,"
@@ -46,7 +41,6 @@ class FileStorageRootMigrationPostgresTest {
         assertEquals(2, jdbc.queryForObject(
                 "SELECT COUNT(*) FROM blob_objects WHERE storage_key = ?",
                 Integer.class, oldKey));
-
         String thirdSha = "c".repeat(64);
         String thirdKey = "cc/cc/" + thirdSha;
         jdbc.update("INSERT INTO blob_objects"

@@ -10,7 +10,6 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.annotation.Primary;
 import org.springframework.stereotype.Service;
-
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -19,23 +18,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-/**
- * LLM summarizer with rule fallback.
- *
- * <p>The shipped default is the deterministic rule summary: the quality/cost
- * gate measured a 35% timeout fallback rate and lost constraints on the
- * candidate model, so {@code summaryProvider=llm} is opt-in per model. Every
- * failure path (no credential, lease, timeout, upstream error, unusable output)
- * degrades to the rule implementation with a frozen {@code fallbackReason} —
- * never throws, never blocks a run. Input is bounded before the hop and
- * {@code [Constraints]} never reaches the LLM.
- */
 @Service
 @Primary
 public class LlmSummaryProvider implements SummaryProvider {
-
     private static final Logger logger = LoggerFactory.getLogger(LlmSummaryProvider.class);
-
     static final int DEFAULT_TIMEOUT_MS = 15_000;
     static final int MIN_TIMEOUT_MS = 1_000;
     static final int MAX_TIMEOUT_MS = 60_000;
@@ -44,9 +30,7 @@ public class LlmSummaryProvider implements SummaryProvider {
     static final int DEFAULT_PRUNE_WINDOW_CHARS = 80_000;
     static final int MIN_PRUNE_WINDOW_CHARS = 2_000;
     static final int MAX_PRUNE_WINDOW_CHARS = 2_000_000;
-    /** Short lease TTL outlives the summary timeout upper bound (60s). */
     static final Duration SUMMARY_LEASE_TTL = Duration.ofMinutes(2);
-
     private final ConfigService configService;
     private final SessionReadService sessionReadService;
     private final ProviderCredentialLeaseService credentialLeases;
@@ -54,7 +38,6 @@ public class LlmSummaryProvider implements SummaryProvider {
     private final ConstraintExtractor constraintExtractor;
     private final AgentSummarizeClient agentClient;
     private final ObjectMapper objectMapper;
-
     public LlmSummaryProvider(ConfigService configService,
                               SessionReadService sessionReadService,
                               ProviderCredentialLeaseService credentialLeases,
@@ -70,7 +53,6 @@ public class LlmSummaryProvider implements SummaryProvider {
         this.agentClient = agentClient;
         this.objectMapper = objectMapper;
     }
-
     @Override
     public SummaryResult summarize(SummaryRequest request) {
         long started = System.currentTimeMillis();
@@ -84,8 +66,6 @@ public class LlmSummaryProvider implements SummaryProvider {
                 return ruleFallback(request, started, "run_config_missing", null);
             }
         } else {
-            // No Run: manual compaction resolves the live routing config rather
-            // than reading a document frozen at admission.
             runConfig = resolveManualRunConfig(request);
         }
         SummarySettings settings;
@@ -118,13 +98,9 @@ public class LlmSummaryProvider implements SummaryProvider {
                     request.sessionId(), request.trigger(), e.getMessage());
             return ruleFallback(request, started, "lease_failed", null);
         }
-
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("sessionId", request.sessionId());
         payload.put("runId", request.runId());
-        // The Agent resolves its own run-scoped config snapshot from these
-        // identity keys; without them it must use code defaults, never the
-        // process workspace snapshot.
         if (request.workspaceId() != null && !request.workspaceId().isBlank()) {
             payload.put("workspaceId", request.workspaceId());
         }
@@ -142,7 +118,6 @@ public class LlmSummaryProvider implements SummaryProvider {
         if (prior != null && !prior.isBlank()) {
             payload.put("priorSummary", truncate(prior, Math.max(1, settings.inputBudgetChars() / 2)));
         }
-
         AgentSummarizeClient.Result result;
         try {
             result = agentClient.summarize(payload, settings.timeoutMs());
@@ -155,7 +130,6 @@ public class LlmSummaryProvider implements SummaryProvider {
                     request.sessionId(), request.trigger(), e.getMessage());
             return ruleFallback(request, started, "agent_error", null);
         }
-
         Map<String, Object> usage = normalizeUsage(result.usage(), settings.modelKey(),
                 System.currentTimeMillis() - started);
         if (!isUsable(result.summary())) {
@@ -176,19 +150,15 @@ public class LlmSummaryProvider implements SummaryProvider {
                 null,
                 usage);
     }
-
     private SummaryResult ruleDirect(SummaryRequest request, long started) {
         SummaryResult rule = ruleProvider.summarize(request);
         return new SummaryResult(rule.summary(), "rule", "", System.currentTimeMillis() - started, "estimated", null, null);
     }
-
     private SummaryResult ruleFallback(SummaryRequest request, long started, String reason, Map<String, Object> usage) {
         SummaryResult rule = ruleProvider.summarize(request);
         String source = usage == null ? "estimated" : String.valueOf(usage.getOrDefault("source", "fallback"));
         return new SummaryResult(rule.summary(), "rule", "", System.currentTimeMillis() - started, source, reason, usage);
     }
-
-    /** Append the code-extracted [Constraints] section; LLM output must not carry one. */
     private String withConstraints(SummaryRequest request, String llmSummary) {
         String cleaned = SummarySections.withoutSection(llmSummary, SummarySections.CONSTRAINTS);
         Map<String, String> prior = SummarySections.parse(request.previousSummary());
@@ -199,12 +169,6 @@ public class LlmSummaryProvider implements SummaryProvider {
         }
         return cleaned.isBlank() ? section : cleaned + "\n" + section;
     }
-
-    /**
-     * Bound the summarizer input: per-message cap plus newest-first accumulation
-     * within the prune-window budget, oldest messages dropped with an explicit
-     * marker.
-     */
     String buildInput(SummaryRequest request, int budget) {
         ArrayNode messages = (ArrayNode) request.context().get("messages");
         List<String> blocks = new ArrayList<>();
@@ -240,8 +204,6 @@ public class LlmSummaryProvider implements SummaryProvider {
         }
         return sb.toString().trim();
     }
-
-    /** Fill in the usage fields the Agent may omit; duration/model come from the CP side. */
     private Map<String, Object> normalizeUsage(Map<String, Object> raw, String modelKey, long durationMs) {
         if (raw == null || raw.isEmpty()) {
             return null;
@@ -258,19 +220,12 @@ public class LlmSummaryProvider implements SummaryProvider {
         usage.putIfAbsent("source", "fallback");
         return usage;
     }
-
     private boolean isUsable(String summary) {
         if (summary == null || summary.isBlank() || summary.length() > OUTPUT_MAX_CHARS) {
             return false;
         }
         return java.util.regex.Pattern.compile("(?m)^\\[").matcher(summary).find();
     }
-
-    /**
-     * Read only the routing fields through the Session domain's narrow view; the
-     * Session entity never enters the Context domain. A lookup failure degrades
-     * to {@code null}, which routes the caller to the rule fallback.
-     */
     private SessionReadService.SummaryRoutingView lookupRouting(String sessionId) {
         try {
             return sessionReadService.findSummaryRouting(UUID.fromString(sessionId)).orElse(null);
@@ -279,16 +234,12 @@ public class LlmSummaryProvider implements SummaryProvider {
             return null;
         }
     }
-
-    // No Run: manual compaction keeps the live routing path and projects it.
     private RunSummaryConfig resolveManualRunConfig(SummaryRequest request) {
         SessionReadService.SummaryRoutingView routing = lookupRouting(request.sessionId());
         Map<String, String> domain = resolveDomainSafely(
                 "model-config", uuidOrNull(request.userId()), uuidOrNull(request.workspaceId()));
         ConfigService.EffectiveLlmProfile llmProfile = resolveLlmProfileSafely(
                 uuidOrNull(request.userId()), uuidOrNull(request.workspaceId()));
-        // The default identity is the resolved profile unit (provider + model);
-        // the per-provider model keys are not consulted.
         String profileProvider = llmProfile.profile() == null
                 ? null : llmProfile.profile().providerId();
         String profileModel = llmProfile.profile() == null
@@ -320,24 +271,18 @@ public class LlmSummaryProvider implements SummaryProvider {
         String providerId = text(runConfig.provider());
         String baseModel = text(runConfig.model());
         JsonNode modelCfg = !isBlank(baseModel) ? models.path(baseModel) : objectMapper.createObjectNode();
-
-        // The gate rejected LLM-by-default, so the shipped default is the
-        // deterministic rule summary; an explicit "llm" re-enables the seam.
         String providerMode = pick(modelCfg, defaults, "summaryProvider", "rule");
         String modelOverride = pick(modelCfg, defaults, "summaryModel", null);
         String model = !isBlank(modelOverride) ? modelOverride : baseModel;
         int timeoutMs = clampTimeout(pickInt(modelCfg, defaults, "summaryTimeoutMs", DEFAULT_TIMEOUT_MS), baseModel);
         int budget = pickInt(modelCfg, defaults, "pruneWindowChars", DEFAULT_PRUNE_WINDOW_CHARS);
         budget = Math.max(MIN_PRUNE_WINDOW_CHARS, Math.min(MAX_PRUNE_WINDOW_CHARS, budget));
-
         String modelKey = "";
         if (!isBlank(model)) {
             modelKey = model.contains("/") || isBlank(providerId) ? model : providerId + "/" + model;
         }
         return new SummarySettings(providerMode, providerId, model, modelKey, timeoutMs, budget);
     }
-
-    /** Validate the frozen document before any setting is read from it. */
     private Map<String, String> modelConfigEntries(RunSummaryConfig runConfig) {
         JsonNode root = objectMapper.valueToTree(runConfig.payload());
         if (!root.isObject()) {
@@ -386,8 +331,6 @@ public class LlmSummaryProvider implements SummaryProvider {
         }
         return value;
     }
-
-    /** Never let a config lookup failure break the compaction path. */
     private Map<String, String> resolveDomainSafely(String domain, UUID userId, UUID workspaceId) {
         try {
             Map<String, String> entries = configService.resolveDomain(domain, userId, workspaceId);
@@ -398,8 +341,6 @@ public class LlmSummaryProvider implements SummaryProvider {
             return Map.of();
         }
     }
-
-    /** A profile parse or lookup failure degrades to the rule path. */
     private ConfigService.EffectiveLlmProfile resolveLlmProfileSafely(UUID userId, UUID workspaceId) {
         try {
             return configService.effectiveLlmProfile(userId, workspaceId);
@@ -409,7 +350,6 @@ public class LlmSummaryProvider implements SummaryProvider {
             return new ConfigService.EffectiveLlmProfile(null, null);
         }
     }
-
     private JsonNode parseObject(String raw) {
         if (raw == null || raw.isBlank()) {
             return objectMapper.createObjectNode();
@@ -422,7 +362,6 @@ public class LlmSummaryProvider implements SummaryProvider {
             return objectMapper.createObjectNode();
         }
     }
-
     private String pick(JsonNode modelCfg, JsonNode defaults, String key, String fallback) {
         JsonNode fromModel = modelCfg.path(key);
         if (fromModel.isTextual() && !fromModel.asText().isBlank()) {
@@ -434,7 +373,6 @@ public class LlmSummaryProvider implements SummaryProvider {
         }
         return fallback;
     }
-
     private int pickInt(JsonNode modelCfg, JsonNode defaults, String key, int fallback) {
         JsonNode fromModel = modelCfg.path(key);
         if (fromModel.isNumber()) {
@@ -453,26 +391,21 @@ public class LlmSummaryProvider implements SummaryProvider {
         }
         return fallback;
     }
-
     private static long number(Object value) {
         return value instanceof Number n ? n.longValue() : 0L;
     }
-
     private static String text(String value) {
         return value == null ? null : value.trim();
     }
-
     private static boolean isBlank(String value) {
         return value == null || value.isBlank();
     }
-
     private static String truncate(String value, int max) {
         if (value.length() <= max) {
             return value;
         }
         return value.substring(0, max) + "…[truncated " + (value.length() - max) + " chars]";
     }
-
     private static UUID uuidOrNull(String value) {
         if (isBlank(value)) {
             return null;
@@ -483,11 +416,9 @@ public class LlmSummaryProvider implements SummaryProvider {
             return null;
         }
     }
-
     record SummarySettings(String provider, String providerId, String model, String modelKey,
                            int timeoutMs, int inputBudgetChars) {
     }
-
     private static final class InvalidRunConfig extends RuntimeException {
         InvalidRunConfig(String message) {
             super(message);

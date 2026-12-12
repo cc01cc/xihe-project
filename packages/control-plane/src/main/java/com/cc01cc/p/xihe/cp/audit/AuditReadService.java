@@ -8,7 +8,6 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowCallbackHandler;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
@@ -23,83 +22,40 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
-/**
- * Read model for the audit query surface.
- *
- * <p>The list is a single paged SELECT against the {@code v_audit_entries} view (one
- * SQL page, no application-side merge); the detail is the VIEW
- * row for the entry (same ACL predicate as the list, so a foreign or missing id is
- * indistinguishable) plus that domain's append-only history timeline.</p>
- *
- * <p>ACL: the caller's user id is part of the WHERE clause — never a post-filter — so
- * a wrong-owner id returns the same 404 as an unknown id (no existence leak).</p>
- *
- * <p>The principal axis ({@code chat_runs.agent_principal_id}) is read here too, as a <b>pure read
- * model over existing columns</b>. It is scoped by user id first and principal second, so a shared
- * agent yields each caller only their own rows.</p>
- */
 @Service
 public class AuditReadService {
-
     static final Set<String> TYPES = Set.of(
             "chat_run", "workspace_job", "mcp_invocation", "approval", "tool_bridge");
-
     static final String TYPE_HINT = "chat_run|workspace_job|mcp_invocation|approval|tool_bridge";
-
     private static final Logger logger = LoggerFactory.getLogger(AuditReadService.class);
-
     private static final String COLUMNS = "type, entry_id, user_id, session_id, workspace_id, "
             + "run_id, status, summary, source, error_code, created_at, started_at, finished_at, "
             + "terminal_outcome, scope, cancel_reason, tool_call_id, approval_request_id, "
             + "idempotency_key, request_id, runtime_job_id, details";
-
     private final JdbcTemplate jdbcTemplate;
     private final AuditHistoryReader history;
-
     public AuditReadService(JdbcTemplate jdbcTemplate, AuditHistoryReader history) {
         this.jdbcTemplate = jdbcTemplate;
         this.history = history;
     }
-
-    /** One paged result of the VIEW; {@code totalPages} is 0 for an empty set. */
     public record AuditPage(List<AuditEntryRow> entries, int page, int size,
                             long totalElements, int totalPages) {}
-
-    /** Detail envelope: whitelisted entry + that domain's history timeline + attempts. */
     public record AuditDetail(Map<String, Object> entry,
                               List<Map<String, Object>> timeline,
                               List<Map<String, Object>> attempts) {}
-
-    /** One principal's window aggregate — runs from chat_runs, tools via run_id. */
     public record PrincipalAuditRow(UUID principalId, String principalName, String origin,
                                     long runCount, long toolCallCount,
                                     Map<String, Long> runOutcomes,
                                     Map<String, Long> toolOutcomes,
                                     Instant firstEventAt, Instant lastEventAt) {}
-
-    /** principalId is null for the list form. */
     public record PrincipalAuditSummary(UUID principalId, Instant from, Instant to,
                                         List<PrincipalAuditRow> principals) {}
-
     record ListFilter(String where, List<Object> params) {}
-
-    /**
-     * Owner-scoped list. {@code workspaceId} / {@code sessionId} are optional scope
-     * filters; {@code type} must be a known type tag and {@code status} is a free
-     * native-domain value (an unknown status simply yields an empty set).
-     *
-     * @param userId non-null owner id (user view only; the internal surface has no list)
-     */
     @Transactional(readOnly = true)
     public AuditPage list(String userId, String sessionId, UUID workspaceId,
                           String type, String status, int page, int size) {
         return list(userId, sessionId, workspaceId, null, type, status, page, size);
     }
-
-    /**
-     * The owner-scoped list plus the principal axis. The filter is a SQL predicate ANDed
-     * with {@code user_id = ?}, so it can never widen or bypass the owner scope.
-     */
     @Transactional(readOnly = true)
     public AuditPage list(String userId, String sessionId, UUID workspaceId, UUID principalId,
                           String type, String status, int page, int size) {
@@ -110,11 +66,9 @@ public class AuditReadService {
         ListFilter filter = listWhere(userId, sessionId, workspaceId, principalId, type, status);
         List<Object> params = filter.params();
         String where = filter.where();
-
         Long total = jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM v_audit_entries v" + where, Long.class, params.toArray());
         long totalElements = total == null ? 0L : total;
-
         List<Object> pageParams = new ArrayList<>(params);
         pageParams.add(size);
         pageParams.add((long) page * size);
@@ -122,13 +76,10 @@ public class AuditReadService {
                 "SELECT " + COLUMNS + " FROM v_audit_entries v" + where
                         + " ORDER BY created_at DESC, entry_id DESC LIMIT ? OFFSET ?",
                 AuditReadService::mapRow, pageParams.toArray());
-
         int totalPages = totalElements == 0L ? 0
                 : (int) Math.ceil((double) totalElements / (double) size);
         return new AuditPage(entries, page, size, totalElements, totalPages);
     }
-
-    /** WHERE builder — package-private so the test can assert the predicate text. */
     static ListFilter listWhere(String userId, String sessionId, UUID workspaceId,
                                 UUID principalId, String type, String status) {
         List<String> clauses = new ArrayList<>();
@@ -144,9 +95,6 @@ public class AuditReadService {
             params.add(workspaceId);
         }
         if (principalId != null) {
-            /* The view does not repeat agent_principal_id, so attribution is read through the run
-             * the entry belongs to. For a chat_run row run_id IS entry_id, so the predicate is
-             * idempotent there; for tool calls and approvals it is their run's responder. */
             clauses.add("EXISTS (SELECT 1 FROM chat_runs cr WHERE cr.id = v.run_id"
                     + " AND cr.agent_principal_id = ?)");
             params.add(principalId);
@@ -161,12 +109,6 @@ public class AuditReadService {
         }
         return new ListFilter(" WHERE " + String.join(" AND ", clauses), params);
     }
-
-    /**
-     * Per-principal aggregate over the caller's own runs. Three grouped SELECTs
-     * merged in memory; each carries {@code r.user_id = ?}, so the axis only narrows. Pure read.
-     * {@code from} is inclusive, {@code to} exclusive, {@code limit} clamps to 1..200.
-     */
     @Transactional(readOnly = true)
     public PrincipalAuditSummary principalSummary(String userId, UUID principalId,
                                                   Instant from, Instant to, int limit) {
@@ -176,7 +118,6 @@ public class AuditReadService {
         }
         int safeLimit = Math.max(1, Math.min(200, limit));
         Map<UUID, RowBuilder> rows = new LinkedHashMap<>();
-
         Clause runClause = clause(userId, principalId, "r.created_at", from, to);
         String runSql = "SELECT r.agent_principal_id AS principal_id, p.name AS principal_name,"
                 + " p.origin AS origin, COUNT(*) AS run_count, MIN(r.created_at) AS first_at,"
@@ -198,8 +139,6 @@ public class AuditReadService {
             row.firstEventAt = earlier(row.firstEventAt, instant(rs, "first_at"));
             row.lastEventAt = later(row.lastEventAt, instant(rs, "last_at"));
         }, runParams.toArray());
-
-        /* A NULL terminal_outcome is a real state (in_flight), named rather than dropped. */
         jdbcTemplate.query(
                 "SELECT r.agent_principal_id AS principal_id,"
                         + " COALESCE(r.terminal_outcome, 'in_flight') AS outcome, COUNT(*) AS n"
@@ -208,8 +147,6 @@ public class AuditReadService {
                                 RowBuilder::new)
                         .runOutcomes.merge(rs.getString("outcome"), rs.getLong("n"), Long::sum),
                 runClause.params().toArray());
-
-        /* Tool calls are attributed through their run; direct-user rows (run_id NULL) have none. */
         Clause toolClause = clause(userId, principalId, "m.created_at", from, to);
         jdbcTemplate.query(
                 "SELECT r.agent_principal_id AS principal_id, m.status AS status, COUNT(*) AS n,"
@@ -227,12 +164,10 @@ public class AuditReadService {
                     row.lastEventAt = later(row.lastEventAt, instant(rs, "last_at"));
                 },
                 toolClause.params().toArray());
-
         List<PrincipalAuditRow> out = new ArrayList<>(rows.size());
         for (RowBuilder row : rows.values()) {
             out.add(row.build());
         }
-        /* Tool-only rows can follow the SQL LIMIT, so the cap is re-applied on one order. */
         out.sort((left, right) -> {
             int byLast = compareDescNullsLast(left.lastEventAt(), right.lastEventAt());
             return byLast != 0 ? byLast : left.principalId().compareTo(right.principalId());
@@ -242,8 +177,6 @@ public class AuditReadService {
         }
         return new PrincipalAuditSummary(principalId, from, to, out);
     }
-
-    /** Single-principal read; no attributable activity ⇒ the same 403 as "missing". */
     @Transactional(readOnly = true)
     public PrincipalAuditSummary principalSummaryForCaller(String userId, UUID principalId,
                                                            Instant from, Instant to) {
@@ -254,10 +187,7 @@ public class AuditReadService {
         }
         return summary;
     }
-
-    /** The shared {@code user_id + principal + window} predicate of the two aggregate queries. */
     private record Clause(String where, List<Object> params) {}
-
     private static Clause clause(String userId, UUID principalId, String atColumn,
                                  Instant from, Instant to) {
         StringBuilder where = new StringBuilder(
@@ -267,7 +197,6 @@ public class AuditReadService {
         appendPrincipalWindow(where, params, principalId, atColumn, from, to);
         return new Clause(where.toString(), params);
     }
-
     private static void appendPrincipalWindow(StringBuilder where, List<Object> params,
                                               UUID principalId, String atColumn,
                                               Instant from, Instant to) {
@@ -284,25 +213,20 @@ public class AuditReadService {
             params.add(OffsetDateTime.ofInstant(to, ZoneOffset.UTC));
         }
     }
-
     private static Instant earlier(Instant current, Instant candidate) {
         return candidate == null ? current
                 : (current == null || candidate.isBefore(current) ? candidate : current);
     }
-
     private static Instant later(Instant current, Instant candidate) {
         return candidate == null ? current
                 : (current == null || candidate.isAfter(current) ? candidate : current);
     }
-
     private static int compareDescNullsLast(Instant left, Instant right) {
         if (left == null || right == null) {
             return left == null ? (right == null ? 0 : 1) : -1;
         }
         return right.compareTo(left);
     }
-
-    /** Mutable accumulator for one principal; converted to {@link PrincipalAuditRow} once at the end. */
     private static final class RowBuilder {
         private final UUID principalId;
         private String principalName;
@@ -313,11 +237,9 @@ public class AuditReadService {
         private final Map<String, Long> toolOutcomes = new LinkedHashMap<>();
         private Instant firstEventAt;
         private Instant lastEventAt;
-
         private RowBuilder(UUID principalId) {
             this.principalId = principalId;
         }
-
         private PrincipalAuditRow build() {
             return new PrincipalAuditRow(principalId, principalName, origin, runCount,
                     toolCallCount,
@@ -326,12 +248,6 @@ public class AuditReadService {
                     firstEventAt, lastEventAt);
         }
     }
-
-    /**
-     * One entry + its history timeline. {@code userId == null} selects the internal
-     * (service Bearer) projection; otherwise the row must belong to the caller or the
-     * call fails with the same 404 as an unknown id.
-     */
     @Transactional(readOnly = true)
     public AuditDetail detail(String type, UUID id, String userId) {
         requireType(type);
@@ -368,16 +284,12 @@ public class AuditReadService {
                 history.attachApproval(entry, id);
             }
             case "tool_bridge" -> {
-                // A bridge event has no MCP attempt/dispatch history. The row
-                // itself is the fact; the UI joins it to later calls by run/session.
             }
             default -> throw new CpApiException(HttpStatus.BAD_REQUEST, "INVALID_REQUEST",
                     "type must be one of " + TYPE_HINT);
         }
         return new AuditDetail(entry, timeline, attempts);
     }
-
-    /** Type tag validation shared by the detail routes. */
     public static void requireType(String type) {
         if (type == null || !TYPES.contains(type)) {
             logger.warn("Audit detail rejected: unknown type tag");
@@ -385,14 +297,10 @@ public class AuditReadService {
                     "type must be one of " + TYPE_HINT);
         }
     }
-
     private static CpApiException notFound() {
-        // Same code and message for "does not exist" and "not yours": a wrong-owner id
-        // must not confirm existence (spec/security/audit.md §2).
         return new CpApiException(HttpStatus.NOT_FOUND, "AUDIT_ENTRY_NOT_FOUND",
                 "Audit entry not found");
     }
-
     private static AuditEntryRow mapRow(ResultSet rs, int rowNum) throws SQLException {
         return new AuditEntryRow(
                 rs.getString("type"),
@@ -418,7 +326,6 @@ public class AuditReadService {
                 rs.getString("runtime_job_id"),
                 rs.getString("details"));
     }
-
     private static Instant instant(ResultSet rs, String column) throws SQLException {
         Timestamp value = rs.getTimestamp(column);
         return value == null ? null : value.toInstant();

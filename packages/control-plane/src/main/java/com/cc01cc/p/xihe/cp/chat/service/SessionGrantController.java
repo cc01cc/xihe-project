@@ -15,29 +15,18 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
-
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-/**
- * The Session grant face.
- *
- * <p>One read and one full-replacement write. The write carries the same digest-style precondition
- * as the Session config face ({@code If-Match} / {@code body.revision}), and the same authorization
- * component ({@code SessionConfigWriteGuard}) — no second rule, no second write path.</p>
- */
 @RestController
 @RequestMapping("/api/v1/sessions/{sessionId}/grant")
 public class SessionGrantController {
-
     private final SessionGrantService grants;
-
     public SessionGrantController(SessionGrantService grants) {
         this.grants = grants;
     }
-
     @PreAuthorize("isAuthenticated()")
     @PolicyChecked(atom = "action:read")
     @GetMapping
@@ -53,7 +42,6 @@ public class SessionGrantController {
             return problem(e);
         }
     }
-
     @PreAuthorize("isAuthenticated()")
     @PolicyChecked(atom = "action:MANAGE_SESSION_CONFIG")
     @PutMapping
@@ -77,12 +65,6 @@ public class SessionGrantController {
             return problem(e);
         }
     }
-
-    /**
-     * Full replacement: every key must be present and be an array or null. An absent key is a
-     * malformed request, not "keep the old value" — that ambiguity is exactly how a second write
-     * path starts.
-     */
     private static SessionGrantService.Selection selection(JsonNode body) {
         if (body == null || !body.isObject()) {
             throw new CpApiException(HttpStatus.BAD_REQUEST, "INVALID_REQUEST",
@@ -100,7 +82,6 @@ public class SessionGrantController {
                 uuids(body.get("skillIds"), "skillIds"),
                 uuids(body.get("credentialIds"), "credentialIds"));
     }
-
     private static List<String> strings(JsonNode node, String field) {
         if (node == null || node.isNull()) {
             return null;
@@ -119,7 +100,6 @@ public class SessionGrantController {
         }
         return List.copyOf(values);
     }
-
     private static List<UUID> uuids(JsonNode node, String field) {
         if (node == null || node.isNull()) {
             return null;
@@ -139,7 +119,6 @@ public class SessionGrantController {
         }
         return List.copyOf(values);
     }
-
     private static ResponseEntity<Map<String, Object>> problem(CpApiException e) {
         return ProblemDetailsHandler.problemResponse(e.getStatus(), e.getCode(), e.getMessage());
     }

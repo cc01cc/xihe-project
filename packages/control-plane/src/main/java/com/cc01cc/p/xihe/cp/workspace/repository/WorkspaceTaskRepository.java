@@ -6,30 +6,18 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
-
 import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
-/**
- * Workspace task reads and revision-guarded writes.
- *
- * <p>No read-modify-save mutation path is exposed: details and lifecycle changes both compare the
- * stored revision in the UPDATE itself, so a stale client view cannot overwrite a newer row.</p>
- */
 public interface WorkspaceTaskRepository extends JpaRepository<WorkspaceTask, UUID> {
-
     List<WorkspaceTask> findByWorkspaceIdOrderByTaskNoAsc(UUID workspaceId);
-
     List<WorkspaceTask> findByWorkspaceIdAndIdInOrderByTaskNoAsc(
             UUID workspaceId, Collection<UUID> ids);
-
     Optional<WorkspaceTask> findByIdAndWorkspaceId(UUID id, UUID workspaceId);
-
     long countByWorkspaceId(UUID workspaceId);
-
     @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query("UPDATE WorkspaceTask t SET "
             + "t.subject = :subject, "
@@ -56,7 +44,6 @@ public interface WorkspaceTaskRepository extends JpaRepository<WorkspaceTask, UU
                          @Param("ownerPrincipalId") UUID ownerPrincipalId,
                          @Param("ownerName") String ownerName,
                          @Param("now") Instant now);
-
     @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query("UPDATE WorkspaceTask t SET "
             + "t.status = :toStatus, "

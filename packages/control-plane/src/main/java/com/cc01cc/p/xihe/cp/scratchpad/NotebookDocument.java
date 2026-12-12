@@ -5,14 +5,9 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
-/**
- * Pure document operations for a single Markdown notebook.
- */
 final class NotebookDocument {
-
     private NotebookDocument() {
     }
-
     static List<String> lines(String body) {
         String text = body == null ? "" : body;
         if (text.isEmpty()) {
@@ -27,15 +22,12 @@ final class NotebookDocument {
         }
         return List.of(normalized.split("\n", -1));
     }
-
     static int lineCount(String body) {
         return lines(body).size();
     }
-
     static int nonEmptyLineCount(String body) {
         return (int) lines(body).stream().filter(line -> !line.isBlank()).count();
     }
-
     static int paragraphCount(String body) {
         int count = 0;
         boolean inParagraph = false;
@@ -49,16 +41,13 @@ final class NotebookDocument {
         }
         return count;
     }
-
     static int codePointCount(String body) {
         String text = body == null ? "" : body;
         return text.codePointCount(0, text.length());
     }
-
     static int utf8Bytes(String body) {
         return (body == null ? "" : body).getBytes(StandardCharsets.UTF_8).length;
     }
-
     static String append(String body, String chunk) {
         String current = body == null ? "" : normalizeNewlines(body);
         String addition = chunk == null ? "" : normalizeNewlines(chunk);
@@ -69,7 +58,6 @@ final class NotebookDocument {
         String suffix = addition.endsWith("\n") ? "" : "\n";
         return current + separator + addition + suffix;
     }
-
     static String replaceRange(String body, int startLine, int endLine, String replacement) {
         List<String> current = lines(body);
         if (current.isEmpty() && startLine == 1 && endLine == 0) {
@@ -85,7 +73,6 @@ final class NotebookDocument {
         next.addAll(current.subList(endLine, current.size()));
         return next.isEmpty() ? "" : String.join("\n", next) + "\n";
     }
-
     static LineSegment readLines(String body, int fromLine, int maxLines,
                                  int everyN, boolean skipEmpty) {
         List<String> all = lines(body);
@@ -121,7 +108,6 @@ final class NotebookDocument {
         return new LineSegment(text.toString(), firstLine, lastLine,
                 new Cursor(0, nextLine, 0));
     }
-
     static ParagraphSegment readParagraphs(String body, int fromParagraph, int maxParagraphs) {
         List<Paragraph> paragraphs = paragraphs(body);
         if (fromParagraph < 1 || fromParagraph > paragraphs.size() + 1) {
@@ -139,7 +125,6 @@ final class NotebookDocument {
         return new ParagraphSegment(text, fromParagraph, endIndex,
                 startLine, endLine, new Cursor(0, endLine + 1, endIndex + 1));
     }
-
     static SearchResult search(String body, String keyword, int fromLine, int limit) {
         List<String> all = lines(body);
         if (fromLine < 1 || fromLine > all.size() + 1) {
@@ -163,7 +148,6 @@ final class NotebookDocument {
         }
         return new SearchResult(List.copyOf(hits), nextLine);
     }
-
     static List<Paragraph> paragraphs(String body) {
         List<String> allLines = lines(body);
         List<Paragraph> result = new ArrayList<>();
@@ -193,12 +177,10 @@ final class NotebookDocument {
         }
         return List.copyOf(result);
     }
-
     static Stats stats(String body) {
         return new Stats(lineCount(body), nonEmptyLineCount(body), paragraphCount(body),
                 codePointCount(body), utf8Bytes(body));
     }
-
     private static String normalizedDocument(String body) {
         String normalized = normalizeNewlines(body == null ? "" : body);
         if (normalized.isEmpty() || normalized.endsWith("\n")) {
@@ -206,45 +188,34 @@ final class NotebookDocument {
         }
         return normalized + "\n";
     }
-
     private static String normalizeNewlines(String value) {
         return value.replace("\r\n", "\n").replace('\r', '\n');
     }
-
     record Cursor(long revision, int nextLine, int nextParagraph) {
     }
-
     record Stats(int lines, int nonEmptyLines, int paragraphs, int codePoints, int utf8Bytes) {
     }
-
     record LineSegment(String text, int startLine, int endLine, Cursor cursor) {
     }
-
     record Paragraph(String text, int startLine, int endLine) {
     }
-
     record ParagraphSegment(String text, int startParagraph, int endParagraph,
                             int startLine, int endLine, Cursor cursor) {
     }
-
     record LineHit(int line, String text) {
     }
-
     record SearchResult(List<LineHit> hits, int nextLine) {
     }
-
     static final class ScratchpadRangeException extends RuntimeException {
         private final int startLine;
         private final int endLine;
         private final int total;
-
         ScratchpadRangeException(int startLine, int endLine, int total) {
             super("Requested notebook range is outside the current document");
             this.startLine = startLine;
             this.endLine = endLine;
             this.total = total;
         }
-
         int startLine() { return startLine; }
         int endLine() { return endLine; }
         int total() { return total; }

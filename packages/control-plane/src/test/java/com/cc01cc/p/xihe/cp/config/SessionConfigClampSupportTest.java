@@ -2,17 +2,13 @@ package com.cc01cc.p.xihe.cp.config;
 
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.ObjectMapper;
-
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/** A creation-path cap is reported with desired, clampedBy and boundsRevision. */
 class SessionConfigClampSupportTest {
-
     @Test
     void integerCapReturnsTheCappedEffectiveValue() {
         ConfigKeyRegistry.KeyDecl declaration = new ConfigKeyRegistry.KeyDecl(

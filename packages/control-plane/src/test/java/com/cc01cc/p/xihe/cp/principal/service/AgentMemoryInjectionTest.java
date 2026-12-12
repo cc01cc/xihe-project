@@ -1,8 +1,6 @@
 package com.cc01cc.p.xihe.cp.principal.service;
 
-
 import com.cc01cc.p.xihe.cp.support.TestWorkspaceCleanup;
-
 import com.cc01cc.p.xihe.cp.support.TestAgentPrincipals;
 import com.cc01cc.p.xihe.cp.AbstractReusableIntegrationTest;
 import com.cc01cc.p.xihe.cp.principal.entity.AgentMemory;
@@ -19,25 +17,15 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
-
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * The per-run memory snapshot CP hands to the Agent's system slot.
- *
- * <p>Eight frozen cases: empty / candidate-only / pinned first / profile before fact / maxEntries /
- * maxTokens / same principal in another workspace / soft-deleted. The snapshot is asserted as plain
- * JSON (no Jackson-2 node reaches it).</p>
- */
 class AgentMemoryInjectionTest extends AbstractReusableIntegrationTest {
-
     @Autowired private AgentMemoryInjectionService injection;
     @Autowired private AgentMemoryRepository memories;
     @Autowired private AgentPrincipalRepository principalRepository;
@@ -47,12 +35,10 @@ class AgentMemoryInjectionTest extends AbstractReusableIntegrationTest {
     @Autowired private WorkspaceFixture workspaceFixture;
     @Autowired private ObjectMapper objectMapper;
     @Autowired private JdbcTemplate jdbcTemplate;
-
     private UUID userId;
     private UUID principalId;
     private UUID workspaceId;
     private UUID otherWorkspaceId;
-
     @AfterEach
     void cleanFixtures() {
         memories.deleteAll();
@@ -77,7 +63,6 @@ class AgentMemoryInjectionTest extends AbstractReusableIntegrationTest {
             userId = null;
         }
     }
-
     @Test
     void emptyMemoryInjectsNothing() {
         fixture();
@@ -88,23 +73,17 @@ class AgentMemoryInjectionTest extends AbstractReusableIntegrationTest {
         assertTrue(diagnostics(view).contains(AgentMemoryInjectionService.DIAGNOSTIC_NO_MEMORIES),
                 "PLAN-0678 T2.3: an empty injection must say `no_memories`, not stay silent");
     }
-
     @Test
     void viewIsSelfDescribingForTheAgentSlot() {
-        // The Agent fills ${xh.agent_memory} by matching this tag, exactly like
-        // ${xh.skill_catalog} matches SkillCatalogSourceService.SOURCE. Losing it would make the
-        // slot silently empty while CP thinks it handed memory over.
         fixture();
         assertEquals(AgentMemoryInjectionService.SOURCE,
                 injection.snapshot(principalId, workspaceId, 24, 4_000).get("source"));
         assertEquals(AgentMemoryInjectionService.SOURCE,
                 AgentMemoryInjectionService.unavailable(24, 4_000, "missing_agent_principal").get("source"));
     }
-
     @Test
     void candidateRowsAreNeverInjected() {
         fixture();
-        // A passive write may only land as a candidate (database CHECK); v1 must not inject it.
         saveMemory("candidate assertion", AgentMemory.ORIGIN_PASSIVE_SUMMARY,
                 AgentMemory.STATE_CANDIDATE, false, 1, null);
         Map<String, Object> view = injection.snapshot(principalId, workspaceId, 24, 4_000);
@@ -112,7 +91,6 @@ class AgentMemoryInjectionTest extends AbstractReusableIntegrationTest {
         assertTrue(entries(view).isEmpty(), "a candidate is not part of the injected memory");
         assertTrue(diagnostics(view).contains(AgentMemoryInjectionService.DIAGNOSTIC_NO_MEMORIES));
     }
-
     @Test
     void pinnedRowsComeFirst() {
         fixture();
@@ -121,8 +99,6 @@ class AgentMemoryInjectionTest extends AbstractReusableIntegrationTest {
         List<String> contents = contents(injection.snapshot(principalId, workspaceId, 24, 4_000));
         assertEquals(List.of("older pinned", "newer unpinned"), contents);
     }
-
-
     @Test
     void maxEntriesTruncatesAndReportsIt() {
         fixture();
@@ -137,13 +113,11 @@ class AgentMemoryInjectionTest extends AbstractReusableIntegrationTest {
         assertTrue(diagnostics(view).contains(AgentMemoryInjectionService.DIAGNOSTIC_BUDGET_TRIMMED),
                 "PLAN-0678 T2.3: trimming has a distinguishable `budget_trimmed` code");
     }
-
     @Test
     void maxTokensTruncatesAndReportsIt() {
         fixture();
         saveMemory("x".repeat(200), AgentMemory.ORIGIN_UI, AgentMemory.STATE_ACTIVE, false, 2, null);
         saveMemory("y".repeat(200), AgentMemory.ORIGIN_UI, AgentMemory.STATE_ACTIVE, false, 1, null);
-        // Each entry estimates ~100 tokens; a 150-token cap admits exactly one.
         Map<String, Object> view = injection.snapshot(principalId, workspaceId, 24, 150);
         assertEquals(AgentMemoryInjectionService.STATUS_TRUNCATED, view.get("status"));
         assertEquals(1, entries(view).size());
@@ -151,20 +125,16 @@ class AgentMemoryInjectionTest extends AbstractReusableIntegrationTest {
         assertTrue(diagnostics(view).contains(AgentMemoryInjectionService.DIAGNOSTIC_BUDGET_TRIMMED));
         assertTrue((Integer) view.get("usedTokens") <= 150);
     }
-
     @Test
     void anotherWorkspaceOfTheSamePrincipalIsInjectedToo() {
         fixture();
         saveMemoryIn("written while working in the other workspace", otherWorkspaceId, 1);
-        // Memory belongs to the agent subject, so the same row is
-        // injected no matter which workspace the caller is currently working in.
         Map<String, Object> view = injection.snapshot(principalId, workspaceId, 24, 4_000);
         assertEquals(AgentMemoryInjectionService.STATUS_READY, view.get("status"),
                 "an agent keeps one memory set across every workspace it is bound to");
         assertEquals(1, entries(view).size());
         assertEquals(1, entries(injection.snapshot(principalId, otherWorkspaceId, 24, 4_000)).size());
     }
-
     @Test
     void softDeletedRowsAreNotInjected() {
         fixture();
@@ -174,7 +144,6 @@ class AgentMemoryInjectionTest extends AbstractReusableIntegrationTest {
         assertEquals(AgentMemoryInjectionService.STATUS_EMPTY, view.get("status"));
         assertTrue(entries(view).isEmpty());
     }
-
     @Test
     void staleRowsAreNotInjected() {
         fixture();
@@ -184,7 +153,6 @@ class AgentMemoryInjectionTest extends AbstractReusableIntegrationTest {
         assertTrue(entries(view).isEmpty(), "a stale row is a lifecycle read failure, not injectable text");
         assertTrue(diagnostics(view).contains(AgentMemoryInjectionService.DIAGNOSTIC_NO_MEMORIES));
     }
-
     @Test
     void supersededRowsAreNotInjected() {
         fixture();
@@ -194,7 +162,6 @@ class AgentMemoryInjectionTest extends AbstractReusableIntegrationTest {
         assertEquals(AgentMemoryInjectionService.STATUS_EMPTY, view.get("status"));
         assertTrue(entries(view).isEmpty(), "superseded text must never reach the system slot");
     }
-
     @Test
     void invalidatedRowsAreNotInjectedAndNonInjectableActiveRowsAreAlsoExcluded() {
         fixture();
@@ -207,13 +174,11 @@ class AgentMemoryInjectionTest extends AbstractReusableIntegrationTest {
         AgentMemory active = rows.getFirst();
         active.setInjectable(false);
         memories.saveAndFlush(active);
-
         Map<String, Object> view = injection.snapshot(principalId, workspaceId, 24, 4_000);
         assertEquals(AgentMemoryInjectionService.STATUS_EMPTY, view.get("status"));
         assertTrue(entries(view).isEmpty(),
                 "the read face excludes invalidated rows and honors the injectable marker");
     }
-
     @Test
     void rowsOutsideTheirDeclaredWindowAreNotInjectedButStayStored() {
         fixture();
@@ -222,32 +187,23 @@ class AgentMemoryInjectionTest extends AbstractReusableIntegrationTest {
         saveMemoryWithWindow("not yet valid assertion", null, now.plus(1, ChronoUnit.HOURS), null);
         saveMemoryWithWindow("validity already ended assertion", null, null, now.minus(1, ChronoUnit.HOURS));
         saveMemoryWithWindow("currently valid assertion", null, null, now.plus(1, ChronoUnit.HOURS));
-
         Map<String, Object> view = injection.snapshot(principalId, workspaceId, 24, 4_000);
         assertEquals(List.of("currently valid assertion"), contents(view),
                 "expiry/valid_from/valid_to are one read predicate, not three caller-side checks");
         assertEquals(4, memories.count(),
                 "a row outside its window stays in the store; only the injection read excludes it");
     }
-
-    // ---------------------------------------------------------------------------------------
-    // fixtures / helpers
-    // ---------------------------------------------------------------------------------------
-
     @SuppressWarnings("unchecked")
     private static List<Map<String, Object>> entries(Map<String, Object> view) {
         return (List<Map<String, Object>>) view.get("entries");
     }
-
     @SuppressWarnings("unchecked")
     private static List<String> diagnostics(Map<String, Object> view) {
         return (List<String>) view.get("diagnostics");
     }
-
     private static List<String> contents(Map<String, Object> view) {
         return entries(view).stream().map(entry -> (String) entry.get("content")).toList();
     }
-
     private void fixture() {
         User user = userRepository.saveAndFlush(new User(
                 "memory-injection-" + UUID.randomUUID() + "@test.com", "hash", "Memory injection owner"));
@@ -257,7 +213,6 @@ class AgentMemoryInjectionTest extends AbstractReusableIntegrationTest {
         otherWorkspaceId = workspaceFixture.createOwnedWorkspace("Memory injection ws 2",
                 userId.toString()).getId();
     }
-
     private UUID savePrincipal(String name, UUID owner) {
         AgentPrincipal principal = TestAgentPrincipals.newUserAgentPrincipal(owner);
         principal.setName(name);
@@ -265,17 +220,14 @@ class AgentMemoryInjectionTest extends AbstractReusableIntegrationTest {
         principal.setTemplateSnapshot(objectMapper.createObjectNode());
         return principalRepository.saveAndFlush(principal).getId();
     }
-
     private void saveMemoryIn(String content, UUID workspace, int ageMinutes) {
         saveMemory(content, AgentMemory.ORIGIN_UI, AgentMemory.STATE_ACTIVE, false, ageMinutes, null,
                 workspace);
     }
-
     private void saveMemory(String content, String origin, String status, boolean pinned,
                             int ageMinutes, Instant deletedAt) {
         saveMemory(content, origin, status, pinned, ageMinutes, deletedAt, workspaceId);
     }
-
     private void saveMemory(String content, String origin, String status, boolean pinned,
                             int ageMinutes, Instant deletedAt, UUID workspace) {
         AgentMemory memory = new AgentMemory();
@@ -292,7 +244,6 @@ class AgentMemoryInjectionTest extends AbstractReusableIntegrationTest {
         memory.setDeletedAt(deletedAt);
         memories.saveAndFlush(memory);
     }
-
     private void saveMemoryWithWindow(String content, Instant expiresAt, Instant validFrom,
                                       Instant validTo) {
         AgentMemory memory = new AgentMemory();

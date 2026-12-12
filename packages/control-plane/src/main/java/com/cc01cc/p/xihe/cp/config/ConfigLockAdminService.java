@@ -4,7 +4,6 @@ import com.cc01cc.p.xihe.cp.audit.AuditLogger;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -12,38 +11,23 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
-/**
- * The admin-facing lock workflow.
- *
- * <p>Owns the single transaction that writes the enforced instance value and
- * the lock row together, the catalog the lock page renders, and the audit
- * trail. {@link ConfigService} stays the only authority on resolution and write
- * guards; this service never re-implements them.</p>
- */
 @Service
 public class ConfigLockAdminService {
-
-    /** One row of the lock page: catalog entry plus current lock state. */
     public record KeyView(String key, boolean lockable, String notLockableReason,
                           boolean locked, String reason, String mode, String updatedBy,
                           Instant updatedAt, long revision, boolean valuePresent) {}
-
     public record CatalogView(String domain, long revision, List<KeyView> keys) {}
-
     private static final String MODE_ENFORCE = "enforce_value";
     private static final int REASON_MAX = 200;
-
     private final ConfigService configService;
     private final ConfigLockService lockService;
     private final AuditLogger auditLogger;
-
     public ConfigLockAdminService(ConfigService configService, ConfigLockService lockService,
                                   AuditLogger auditLogger) {
         this.configService = configService;
         this.lockService = lockService;
         this.auditLogger = auditLogger;
     }
-
     @Transactional(readOnly = true)
     public CatalogView catalog(String domain) {
         if (domain == null || domain.isBlank()) {
@@ -80,12 +64,6 @@ public class ConfigLockAdminService {
         }
         return new CatalogView(domain, revision, keys);
     }
-
-    /**
-     * Locks a key: writes the enforced value to the instance layer and the lock
-     * row in one transaction. The value is mandatory (A2) — a lock without a
-     * value would silently degrade to the rejected write-guard semantics.
-     */
     @Transactional
     public KeyView lock(String domain, String key, String mode, String reason, String value,
                         Long expectedRevision, String actor) {
@@ -112,8 +90,6 @@ public class ConfigLockAdminService {
         return new KeyView(key, true, null, true, saved.reason(), saved.mode(),
                 saved.updatedBy(), saved.updatedAt(), saved.revision(), true);
     }
-
-    /** Unlocks a key; {@code clearValue} also removes the pinned instance value. */
     @Transactional
     public void unlock(String domain, String key, Long expectedRevision, boolean clearValue, String actor) {
         requireDomain(domain);
@@ -128,16 +104,12 @@ public class ConfigLockAdminService {
         }
         removed.ifPresent(lock -> audit("config_lock_cleared", lock, actor, lock.reason()));
     }
-
     private void audit(String action, ConfigLockService.LockView lock, String actor, String reason) {
-        // audit_logs.user_id is a UUID column: keep the raw actor in the detail
-        // (''admin'' for the local/admin fallback) and only bind a real id.
         auditLogger.recordInstanceDurableChange(actorId(actor), action, "config_lock",
                 lock.id().toString(),
                 "actor=" + actor + " domain=" + lock.domain() + " key=" + lock.key()
                         + " mode=" + lock.mode() + " reason=" + reason);
     }
-
     private static String actorId(String actor) {
         try {
             return actor == null ? null : java.util.UUID.fromString(actor).toString();
@@ -145,25 +117,21 @@ public class ConfigLockAdminService {
             return null;
         }
     }
-
     private static void requireDomain(String domain) {
         if (!ConfigService.UI_DOMAINS.contains(domain)) {
             throw new CpApiException(HttpStatus.BAD_REQUEST, "INVALID_DOMAIN",
                     "Config lock domain is not part of the settings UI: " + domain);
         }
     }
-
     private static void requireMode(String mode) {
         if (mode != null && !mode.isBlank() && !MODE_ENFORCE.equals(mode)) {
             throw new CpApiException(HttpStatus.BAD_REQUEST, "UNSUPPORTED_MODE",
                     "Only enforce_value locks are supported in v1");
         }
     }
-
     private static String modeOf(String mode) {
         return mode == null || mode.isBlank() ? MODE_ENFORCE : mode;
     }
-
     private static void requireRevision(long current, Long expected) {
         long expectedValue = expected == null ? 0L : expected;
         if (expectedValue != current) {
@@ -171,7 +139,6 @@ public class ConfigLockAdminService {
                     "Config lock changed since it was read; reload and retry");
         }
     }
-
     private static String cleanReason(String reason) {
         String cleaned = reason == null ? "" : reason.replaceAll("[\\p{Cntrl}]", " ").trim();
         if (cleaned.isEmpty()) {

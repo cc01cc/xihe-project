@@ -12,11 +12,9 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
-
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -25,13 +23,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
-/**
- * * Directed PostgreSQL lane: the four guard events, the closed ADVISE/DECIDE_ON_BEHALF matrix and
- * the decision seam. The migration runs on real PostgreSQL so the V272 CHECK constraints are
- * exercised, not only the Java switch.
- */
 class TriggerGuardCatalogTest {
-
     private static final ObjectMapper JSON = new ObjectMapper();
     private static final UUID WORKSPACE = UUID.randomUUID();
     private static final UUID HUMAN = UUID.randomUUID();
@@ -40,7 +32,6 @@ class TriggerGuardCatalogTest {
     private static final UUID RUN = UUID.randomUUID();
     private static final UUID PARTICIPANT = UUID.randomUUID();
     private static JdbcTemplate jdbc;
-
     @BeforeAll
     static void migrate() {
         TestDatabaseProvider.DatabaseRef database =
@@ -74,7 +65,6 @@ class TriggerGuardCatalogTest {
                         + " VALUES (?, ?, 'AGENT', ?, 'MEMBER', 10, 'ALL_MESSAGES', 'ALWAYS')",
                 PARTICIPANT, SESSION, AGENT);
     }
-
     @Test
     void guardEventCatalogCarriesSourceKindAndVisibility() {
         assertCatalog(TriggerTypes.EventType.USER_QUESTION_ASKED,
@@ -90,7 +80,6 @@ class TriggerGuardCatalogTest {
                 "skill.surface.assembled", TriggerTypes.SourceKind.SKILL_SURFACE,
                 TriggerTypes.Visibility.SESSION);
     }
-
     @Test
     void adviseAllowsOnlyTheFiveGuardTargetsAndDecideOnlyTwo() {
         List<TriggerTypes.EventType> advice = List.of(
@@ -117,7 +106,6 @@ class TriggerGuardCatalogTest {
                 TriggerTypes.ActionKind.DECIDE_ON_BEHALF,
                 TriggerTypes.EventType.SKILL_SURFACE_ASSEMBLED));
     }
-
     @Test
     void invalidActionEventPairsAreRefusedAtTheServiceAndDatabaseBoundaries() {
         assertThrows(IllegalArgumentException.class, () ->
@@ -157,7 +145,6 @@ class TriggerGuardCatalogTest {
                                   TRUE, 0, 'agent', ?)
                         """, UUID.randomUUID(), WORKSPACE, AGENT, AGENT));
     }
-
     @Test
     void missingDecisionExecutorSettlesAskWithoutCreatingRunsOrAutomation() {
         TriggerNotifyHumanAction notifyHuman = mock(TriggerNotifyHumanAction.class);
@@ -166,11 +153,9 @@ class TriggerGuardCatalogTest {
         TriggerStartWorkspaceJobAction startJob = mock(TriggerStartWorkspaceJobAction.class);
         TriggerActionRegistry registry = new TriggerActionRegistry(
                 notifyHuman, wake, startRun, startJob);
-
         TriggerActionExecutor.ActionOutcome outcome = registry.execute(context(
                 TriggerTypes.EventType.APPROVAL_REQUESTED,
                 TriggerTypes.ActionKind.DECIDE_ON_BEHALF, "decision-guard"));
-
         assertEquals(TriggerActionExecutor.Outcome.SUCCEEDED, outcome.outcome());
         assertEquals("decision:ask", outcome.resultRef());
         assertEquals(0, outcome.hints().size());
@@ -182,7 +167,6 @@ class TriggerGuardCatalogTest {
                 "SELECT COUNT(*) FROM trigger_deliveries WHERE action_kind = 'decide_on_behalf'",
                 Integer.class));
     }
-
     @Test
     void injectedDecisionExecutorReceivesTheContextAndNoAutomationActionRuns() {
         TriggerNotifyHumanAction notifyHuman = mock(TriggerNotifyHumanAction.class);
@@ -199,14 +183,11 @@ class TriggerGuardCatalogTest {
         TriggerActionRegistry registry = new TriggerActionRegistry(
                 notifyHuman, wake, startRun, startJob,
                 List.of(decisions));
-
         TriggerActionExecutor.ActionOutcome outcome = registry.execute(context);
-
         assertEquals("decision:decided", outcome.resultRef());
         verify(decisions).execute(context);
         verifyNoInteractions(notifyHuman, wake, startRun, startJob);
     }
-
     @Test
     void decideSubscriptionCannotBeCreatedAsOrdinaryAutomation() {
         TriggerDeliveryStore deliveries = new TriggerDeliveryStore(jdbc);
@@ -223,7 +204,6 @@ class TriggerGuardCatalogTest {
         assertEquals(400, refused.getStatus().value());
         assertEquals("INVALID_REQUEST", refused.getCode());
     }
-
     private static void assertCatalog(TriggerTypes.EventType eventType, String wireName,
                                       TriggerTypes.SourceKind sourceKind,
                                       TriggerTypes.Visibility visibility) {
@@ -232,11 +212,9 @@ class TriggerGuardCatalogTest {
         assertEquals(sourceKind, parsed.sourceKind());
         assertEquals(visibility, parsed.visibility());
     }
-
     private static ObjectNode adviseSpec(String kind) {
         return JSON.createObjectNode().put("advisorKind", kind);
     }
-
     private static TriggerRecords.DeliveryContext context(
             TriggerTypes.EventType eventType, TriggerTypes.ActionKind actionKind,
             String advisorKind) {

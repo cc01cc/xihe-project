@@ -10,7 +10,6 @@ import com.cc01cc.p.xihe.cp.chat.service.SessionService;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.DataInputStream;
@@ -26,24 +25,19 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
-/** Read-only, authorization-first projection across existing durable Run sources. */
 @Service
 public class RunTraceReadService {
-
     private static final int DEFAULT_LIMIT = 100;
     private static final int MAX_LIMIT = 200;
     private static final Set<String> CURSOR_SOURCES = Set.of(
             "chat_run", "context_event", "provider_attempt", "mcp_invocation", "runtime_job");
-
     private final SessionService sessionService;
     private final RunTraceSourceRepository sourceRepository;
-
     public RunTraceReadService(SessionService sessionService,
                                RunTraceSourceRepository sourceRepository) {
         this.sessionService = sessionService;
         this.sourceRepository = sourceRepository;
     }
-
     @Transactional(readOnly = true)
     public TraceResponse getTrace(UUID runId, String userId, String workspaceId,
                                   String cursorValue, String limitValue) {
@@ -53,7 +47,6 @@ public class RunTraceReadService {
         int limit = parseLimit(limitValue);
         CursorState cursorState = cursorValue == null ? null : decodeCursor(cursorValue, runId);
         Cursor cursor = cursorState == null ? null : cursorState.cursor();
-
         RunIdentity identity;
         try {
             identity = sourceRepository.readRunIdentity(runId).orElseThrow(() -> new CpApiException(
@@ -80,7 +73,6 @@ public class RunTraceReadService {
             }
             throw sourceUnavailable(e);
         }
-
         RunMetadata run;
         try {
             run = sourceRepository.readRunMetadata(runId).orElseThrow(() -> new CpApiException(
@@ -90,13 +82,11 @@ public class RunTraceReadService {
         } catch (RuntimeException e) {
             throw sourceUnavailable(e);
         }
-
         Instant asOf = cursorState == null ? Instant.now() : cursorState.asOf();
         List<TraceSource> sources = new ArrayList<>();
         List<TraceItem> items = new ArrayList<>();
         boolean partial = false;
         boolean unknown = false;
-
         TraceItem runItem = runItem(run, asOf);
         TraceProvenance provenance = provenance(run);
         sources.add(new TraceSource("chat_run", "complete"));
@@ -106,31 +96,26 @@ public class RunTraceReadService {
         if (runItem != null && !runItem.mappingKnown()) {
             partial = true;
         }
-
         SourceLoad context = loadSource("context_event", () ->
                 sourceRepository.readContextEvents(runId, asOf, cursor, limit + 1));
         sources.add(context.source());
         partial |= !"complete".equals(context.source().status());
         partial |= appendSourceItems(items, context.records(), run, "context_event");
-
         SourceLoad attempts = loadSource("provider_attempt", () ->
                 sourceRepository.readProviderAttempts(runId, asOf, cursor, limit + 1));
         sources.add(attempts.source());
         partial |= !"complete".equals(attempts.source().status());
         partial |= appendSourceItems(items, attempts.records(), run, "provider_attempt");
-
         SourceLoad invocations = loadSource("mcp_invocation", () ->
                 sourceRepository.readMcpInvocations(runId, asOf, cursor, limit + 1));
         sources.add(invocations.source());
         partial |= !"complete".equals(invocations.source().status());
         partial |= appendSourceItems(items, invocations.records(), run, "mcp_invocation");
-
         SourceLoad jobs = readRuntimeJobs(run, asOf, cursor, limit + 1);
         sources.add(jobs.source());
         partial |= "unavailable".equals(jobs.source().status());
         unknown |= "unknown".equals(jobs.source().status());
         partial |= appendSourceItems(items, jobs.records(), run, "runtime_job");
-
         items.sort(Comparator.comparing(TraceItem::occurredAt)
                 .thenComparing(item -> item.event().source())
                 .thenComparing(TraceItem::sourceRecordId));
@@ -146,7 +131,6 @@ public class RunTraceReadService {
         return new TraceResponse(runId.toString(), asOf.toString(), completeness,
                 provenance, List.copyOf(sources), events, nextCursor);
     }
-
     private static int parseLimit(String value) {
         if (value == null || value.isBlank()) {
             return DEFAULT_LIMIT;
@@ -162,7 +146,6 @@ public class RunTraceReadService {
                     "limit must be an integer between 1 and 200");
         }
     }
-
     private static CursorState decodeCursor(String encoded, UUID runId) {
         try {
             if (encoded.length() > 1024) {
@@ -191,7 +174,6 @@ public class RunTraceReadService {
                     "cursor is invalid or expired");
         }
     }
-
     private static String encodeCursor(UUID runId, Instant asOf, TraceItem item) {
         try {
             ByteArrayOutputStream bytes = new ByteArrayOutputStream(96);
@@ -211,7 +193,6 @@ public class RunTraceReadService {
             throw new IllegalStateException("Could not encode Run Trace cursor", e);
         }
     }
-
     private static int compareKey(TraceItem item, Cursor cursor) {
         int byTime = item.occurredAt().compareTo(cursor.occurredAt());
         if (byTime != 0) {
@@ -223,7 +204,6 @@ public class RunTraceReadService {
         }
         return item.sourceRecordId().compareTo(cursor.sourceRecordId());
     }
-
     private static TraceItem runItem(RunMetadata run, Instant asOf) {
         Instant terminalAt = run.terminalAt();
         if (terminalAt == null || terminalAt.isAfter(asOf)) {
@@ -245,7 +225,6 @@ public class RunTraceReadService {
         return new TraceItem(occurredAt, run.id().toString(), event,
                 !"unknown".equals(status));
     }
-
     private boolean appendSourceItems(List<TraceItem> items, List<SourceRecord> records,
                                       RunMetadata run, String expectedSource) {
         boolean partial = false;
@@ -291,7 +270,6 @@ public class RunTraceReadService {
         }
         return partial;
     }
-
     private static Map<String, String> references(SourceRecord record) {
         Map<String, String> references = new LinkedHashMap<>();
         switch (record.kind()) {
@@ -316,12 +294,10 @@ public class RunTraceReadService {
                 }
             }
             default -> {
-                // Unknown mappings carry no caller-controlled references.
             }
         }
         return Map.copyOf(references);
     }
-
     private static String normalizedStatus(String kind, String status) {
         if (status == null) {
             return null;
@@ -345,7 +321,6 @@ public class RunTraceReadService {
             default -> null;
         };
     }
-
     private static String safeIdentifier(String value) {
         if (value == null || value.isBlank() || value.length() > 128
                 || !value.matches("[A-Za-z0-9_.:/-]+")) {
@@ -353,7 +328,6 @@ public class RunTraceReadService {
         }
         return value;
     }
-
     private static SourceLoad loadSource(String source, RecordReader reader) {
         try {
             return new SourceLoad(new TraceSource(source, "complete"), reader.read());
@@ -361,7 +335,6 @@ public class RunTraceReadService {
             return new SourceLoad(new TraceSource(source, "unavailable"), List.of());
         }
     }
-
     private SourceLoad readRuntimeJobs(RunMetadata run, Instant asOf, Cursor cursor, int maxRows) {
         List<SourceRecord> records;
         try {
@@ -387,7 +360,6 @@ public class RunTraceReadService {
             return new SourceLoad(new TraceSource("runtime_job", "unavailable"), records);
         }
     }
-
     private static TraceProvenance provenance(RunMetadata run) {
         String providerConnectionId = safeUuid(run.providerConnectionId());
         Long connectionRevision = nonNegative(run.connectionRevision());
@@ -399,7 +371,6 @@ public class RunTraceReadService {
                 ? rawContextTemplateLayer : null;
         String contextTemplateId = safeUuid(run.contextTemplateId());
         Integer contextTemplateVersion = positiveInt(run.contextTemplateVersion());
-
         int present = (providerConnectionId == null ? 0 : 1)
                 + (connectionRevision == null ? 0 : 1)
                 + (apiTypeId == null ? 0 : 1)
@@ -412,7 +383,6 @@ public class RunTraceReadService {
                 apiTypeId, apiTypeVersion, contextTemplateLayer,
                 contextTemplateId, contextTemplateVersion);
     }
-
     private static String safeUuid(String value) {
         if (value == null) {
             return null;
@@ -423,7 +393,6 @@ public class RunTraceReadService {
             return null;
         }
     }
-
     private static Integer positiveInt(String value) {
         if (value == null || !value.matches("[0-9]{1,9}")) {
             return null;
@@ -435,42 +404,31 @@ public class RunTraceReadService {
             return null;
         }
     }
-
     private static Long nonNegative(Long value) {
         return value != null && value >= 0 ? value : null;
     }
-
     private static CpApiException sourceUnavailable(Throwable cause) {
         return new CpApiException(HttpStatus.SERVICE_UNAVAILABLE, "TRACE_SOURCE_UNAVAILABLE",
                 "Run Trace source is unavailable", cause);
     }
-
     @FunctionalInterface
     private interface RecordReader {
         List<SourceRecord> read();
     }
-
     private record SourceLoad(TraceSource source, List<SourceRecord> records) {}
-
     private record CursorState(Cursor cursor, Instant asOf) {}
-
     private record TraceItem(Instant occurredAt, String sourceRecordId,
                              TraceEvent event, boolean mappingKnown) {}
-
     public record TraceResponse(String runId, String asOf, String completeness,
                                 TraceProvenance provenance,
                                 List<TraceSource> sources, List<TraceEvent> events,
                                 String nextCursor) {}
-
     public record TraceProvenance(String status, String providerConnectionId,
                                   Long connectionRevision, String apiTypeId,
                                   Integer apiTypeVersion, String contextTemplateLayer,
                                   String contextTemplateId, Integer contextTemplateVersion) {}
-
     public record TraceSource(String source, String status) {}
-
     public record Usage(Long inputTokens, Long outputTokens, Long totalTokens) {}
-
     public record TraceEvent(String eventId, String occurredAt, String source, String kind,
                              String status, Long durationMs, String providerId, String modelId,
                              String errorCode, Usage usage, String toolName,

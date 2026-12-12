@@ -7,7 +7,6 @@ import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import org.springframework.http.HttpStatus;
-
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneId;
@@ -15,20 +14,12 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
-
 import static com.cc01cc.p.xihe.cp.calendar.CalendarApiErrors.badRequest;
 import static com.cc01cc.p.xihe.cp.calendar.CalendarApiErrors.dataInvalid;
 
-/**
- * Validated calendar inputs and projections, kept out of the orchestration service.
- *
- * <p>This helper owns only shape/value rules. Authorization, persistence and reminders stay in
- * {@link CalendarService}; no second source of calendar state is introduced here.</p>
- */
 public final class CalendarInputs {
     private CalendarInputs() {
     }
-
     static final Set<String> VIEWS = Set.of(CalendarEvent.VIEW_SCHEDULE,
             CalendarEvent.VIEW_ACTUAL);
     static final Set<String> AVAILABILITIES = Set.of(
@@ -52,9 +43,7 @@ public final class CalendarInputs {
             "commit", "file", "scheduled_task");
     private static final Set<String> PARTICIPANT_TYPES = Set.of("human", "agent");
     private static final Duration MAX_WINDOW = Duration.ofDays(366);
-
     record Window(Instant from, Instant to) { }
-
     static UUID requireUser(String userId) {
         if (userId == null || userId.isBlank()) {
             throw new CpApiException(HttpStatus.UNAUTHORIZED, "UNAUTHORIZED",
@@ -67,7 +56,6 @@ public final class CalendarInputs {
                     "Authentication required");
         }
     }
-
     static String requireEnum(String value, Set<String> allowed, String field) {
         if (value == null || !allowed.contains(value)) {
             throw badRequest("CALENDAR_INVALID_" + field.toUpperCase(),
@@ -75,7 +63,6 @@ public final class CalendarInputs {
         }
         return value;
     }
-
     static String requiredText(String value, int max, String field) {
         if (value == null || value.isBlank()) {
             throw badRequest("CALENDAR_INVALID_" + field.toUpperCase(), field + " is required");
@@ -87,7 +74,6 @@ public final class CalendarInputs {
         }
         return trimmed;
     }
-
     static String optionalText(String value, int max, String field) {
         if (value == null || value.isBlank()) {
             return null;
@@ -99,13 +85,11 @@ public final class CalendarInputs {
         }
         return trimmed;
     }
-
     static void requireTime(Instant startsAt, Instant endsAt) {
         if (startsAt == null || endsAt == null || !startsAt.isBefore(endsAt)) {
             throw badRequest("CALENDAR_INVALID_TIME", "startsAt must be before endsAt");
         }
     }
-
     static String timezone(String value) {
         String zone = value == null || value.isBlank() ? "UTC" : value.trim();
         try {
@@ -118,7 +102,6 @@ public final class CalendarInputs {
         }
         return zone;
     }
-
     static String occurrenceKey(String value, UUID id, String eventView) {
         if (value == null || value.isBlank()) {
             return eventView + ":" + id;
@@ -130,7 +113,6 @@ public final class CalendarInputs {
         }
         return normalized;
     }
-
     static Window window(String view, Instant from, Instant to) {
         Instant now = Instant.now();
         Instant effectiveTo = to != null ? to : CalendarEvent.VIEW_ACTUAL.equals(view)
@@ -145,7 +127,6 @@ public final class CalendarInputs {
         }
         return new Window(effectiveFrom, effectiveTo);
     }
-
     static List<ParticipantRef> normalizeParticipants(UUID owner,
                                                       List<ParticipantRef> input,
                                                       boolean includeOwner) {
@@ -171,7 +152,6 @@ public final class CalendarInputs {
         }
         return List.copyOf(rows.values());
     }
-
     static List<EventRef> normalizeRefs(List<EventRef> input) {
         if (input == null || input.isEmpty()) {
             return List.of();
@@ -190,7 +170,6 @@ public final class CalendarInputs {
         }
         return List.copyOf(rows.values());
     }
-
     private static void validateParticipantId(String type, String id) {
         String value = "agent".equals(type) && id.startsWith("agent:")
                 ? id.substring("agent:".length()) : id;
@@ -200,7 +179,6 @@ public final class CalendarInputs {
             throw badRequest("CALENDAR_INVALID_PARTICIPANT", "participant.id must be a UUID");
         }
     }
-
     static JsonNode writeJson(ObjectMapper objectMapper, Object value) {
         try {
             return objectMapper.valueToTree(value);
@@ -208,7 +186,6 @@ public final class CalendarInputs {
             throw dataInvalid(invalid);
         }
     }
-
     static <T> List<T> readList(ObjectMapper objectMapper, JsonNode node,
                                 TypeReference<List<T>> type) {
         if (node == null || node.isEmpty()) {
@@ -220,7 +197,6 @@ public final class CalendarInputs {
             throw dataInvalid(invalid);
         }
     }
-
     static String actualSource(String creatorType, UUID linkedRunId) {
         if (linkedRunId != null) {
             return CalendarEvent.ACTUAL_SOURCE_LINKED_RUN;
@@ -229,11 +205,9 @@ public final class CalendarInputs {
                 ? CalendarEvent.ACTUAL_SOURCE_AGENT_REPORTED
                 : CalendarEvent.ACTUAL_SOURCE_HUMAN_CONFIRMED;
     }
-
     static boolean isHumanConfirmed(String actualSource) {
         return CalendarEvent.ACTUAL_SOURCE_HUMAN_CONFIRMED.equals(actualSource);
     }
-
     static String requireStoredActualSource(String actualSource) {
         if (actualSource == null || ACTUAL_SOURCES.contains(actualSource)) {
             return actualSource;

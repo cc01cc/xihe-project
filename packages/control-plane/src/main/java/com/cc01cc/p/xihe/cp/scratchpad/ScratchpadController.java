@@ -17,25 +17,16 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
-
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
 
-/**
- * One private container, many independent notebooks.
- *
- * <p>The human owner is derived from the authenticated caller. Agents reach the same notebooks
- * through CP-owned MCP tools. No route accepts an owner or container id.</p>
- */
 @RestController
 @RequestMapping("/api/v1/scratchpad/notebooks")
 public class ScratchpadController {
-
     private final ScratchpadService scratchpadService;
     private final RequesterAuthority requesterAuthority;
     private final OwnerContentDisclosure ownerContentDisclosure;
-
     public ScratchpadController(ScratchpadService scratchpadService,
                                 RequesterAuthority requesterAuthority,
                                 OwnerContentDisclosure ownerContentDisclosure) {
@@ -43,7 +34,6 @@ public class ScratchpadController {
         this.requesterAuthority = requesterAuthority;
         this.ownerContentDisclosure = ownerContentDisclosure;
     }
-
     @PreAuthorize("isAuthenticated()")
     @GetMapping
     public ResponseEntity<?> list(
@@ -58,7 +48,6 @@ public class ScratchpadController {
             return problem(error);
         }
     }
-
     @PreAuthorize("isAuthenticated()")
     @PostMapping
     public ResponseEntity<?> create(@RequestBody(required = false) Map<String, Object> body) {
@@ -72,7 +61,6 @@ public class ScratchpadController {
             return problem(error);
         }
     }
-
     @PreAuthorize("isAuthenticated()")
     @GetMapping("/{notebookId}")
     public ResponseEntity<?> readOne(@PathVariable String notebookId) {
@@ -85,7 +73,6 @@ public class ScratchpadController {
             return problem(error);
         }
     }
-
     @PreAuthorize("isAuthenticated()")
     @PatchMapping("/{notebookId}")
     public ResponseEntity<?> save(@PathVariable String notebookId,
@@ -100,12 +87,6 @@ public class ScratchpadController {
             return problem(error);
         }
     }
-
-    /**
-     * Own reads page the requested notebook. When the notebook belongs to another user, the
-     * response is the same disclosure-gated export as before: masked decisions return metadata
-     * with no body; a non-Owner is refused before any body is read.
-     */
     @PreAuthorize("isAuthenticated()")
     @GetMapping("/{notebookId}/read")
     public ResponseEntity<?> read(
@@ -158,7 +139,6 @@ public class ScratchpadController {
             return problem(error);
         }
     }
-
     @PreAuthorize("isAuthenticated()")
     @PostMapping("/{notebookId}/append")
     public ResponseEntity<?> append(@PathVariable String notebookId,
@@ -173,7 +153,6 @@ public class ScratchpadController {
             return problem(error);
         }
     }
-
     @PreAuthorize("isAuthenticated()")
     @PostMapping("/{notebookId}/replace-range")
     public ResponseEntity<?> replaceRange(@PathVariable String notebookId,
@@ -189,7 +168,6 @@ public class ScratchpadController {
             return problem(error);
         }
     }
-
     @PreAuthorize("isAuthenticated()")
     @PostMapping("/{notebookId}/clear")
     public ResponseEntity<?> clear(@PathVariable String notebookId,
@@ -204,7 +182,6 @@ public class ScratchpadController {
             return problem(error);
         }
     }
-
     @PreAuthorize("isAuthenticated()")
     @PostMapping("/{notebookId}/archive")
     public ResponseEntity<?> archive(@PathVariable String notebookId,
@@ -219,7 +196,6 @@ public class ScratchpadController {
             return problem(error);
         }
     }
-
     @PreAuthorize("isAuthenticated()")
     @PostMapping("/{notebookId}/restore")
     public ResponseEntity<?> restore(@PathVariable String notebookId,
@@ -234,7 +210,6 @@ public class ScratchpadController {
             return problem(error);
         }
     }
-
     @PreAuthorize("isAuthenticated()")
     @PostMapping("/{notebookId}/import")
     public ResponseEntity<?> importFile(@PathVariable String notebookId,
@@ -251,7 +226,6 @@ public class ScratchpadController {
             return problem(error);
         }
     }
-
     @PreAuthorize("isAuthenticated()")
     @GetMapping("/{notebookId}/admin-read")
     public ResponseEntity<?> adminRead(
@@ -266,7 +240,6 @@ public class ScratchpadController {
             return problem(error);
         }
     }
-
     private static Map<String, Object> readRequest(
             String mode, Integer fromLine, Integer fromParagraph, Integer maxLines,
             Integer maxParagraphs, Integer everyN, String query, Long cursorRevision,
@@ -284,11 +257,9 @@ public class ScratchpadController {
         putIfPresent(request, "cursorParagraph", cursorParagraph);
         return request;
     }
-
     private void requireSelfManage() {
         requesterAuthority.requireActionAtom(ToolFaceRegistry.ACTION_SCRATCHPAD_SELF_MANAGE);
     }
-
     private UUID requireActor() {
         String actor = TenantContext.getUserId();
         if (actor == null || actor.isBlank()) {
@@ -297,7 +268,6 @@ public class ScratchpadController {
         }
         return parseUuid(actor);
     }
-
     private UUID requireWorkspaceContext() {
         String workspace = TenantContext.getWorkspaceId();
         if (workspace == null || workspace.isBlank()) {
@@ -306,7 +276,6 @@ public class ScratchpadController {
         }
         return parseUuid(workspace);
     }
-
     private UUID parseRequiredAgent(String value) {
         if (value == null || value.isBlank()) {
             throw new CpApiException(HttpStatus.BAD_REQUEST, "INVALID_REQUEST",
@@ -314,13 +283,11 @@ public class ScratchpadController {
         }
         return parseUuid(value);
     }
-
     private static void putIfPresent(Map<String, Object> target, String key, Object value) {
         if (value != null) {
             target.put(key, value);
         }
     }
-
     private UUID parseUuid(String value) {
         try {
             return UUID.fromString(value);
@@ -329,7 +296,6 @@ public class ScratchpadController {
                     "A valid UUID is required", error);
         }
     }
-
     private ResponseEntity<?> problem(CpApiException error) {
         return ProblemDetailsHandler.problemResponse(
                 error.getStatus(), error.getCode(), error.getMessage());

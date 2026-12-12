@@ -24,7 +24,6 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.testcontainers.DockerClientFactory;
-
 import javax.tools.JavaCompiler;
 import javax.tools.ToolProvider;
 import java.io.ByteArrayOutputStream;
@@ -54,7 +53,6 @@ import java.util.concurrent.TimeUnit;
 import java.util.jar.JarEntry;
 import java.util.jar.JarOutputStream;
 import java.util.jar.Manifest;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -71,16 +69,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-/**
- * * The typed manifest face over a real Spring MVC binding.
- *
- * <p>The launcher subprocess is mocked because its own read/write behaviour is covered by
- * {@code launcher-security-behavior.test.mjs}; this class pins the CP boundary: the instance id
- * never comes from the body, missing/stale expectations are 409, unknown fields are 400 with the
- * RFC 9457 shape, and a successful write records the before/after hashes without host paths.</p>
- */
 class InstanceManifestHttpTest {
-
     private static final String MANIFEST = "/api/v1/instance/manifest";
     private static final UUID ACTOR =
             UUID.fromString("11111111-1111-4111-8111-111111111111");
@@ -94,7 +83,6 @@ class InstanceManifestHttpTest {
     private static final HttpClient HTTP = HttpClient.newBuilder()
             .connectTimeout(Duration.ofSeconds(10))
             .build();
-
     private static ConfigurableApplicationContext realApp;
     private static String realBaseUrl;
     private static JdbcTemplate realJdbc;
@@ -105,13 +93,11 @@ class InstanceManifestHttpTest {
     private static Path instanceRoot;
     private static Path managerDb;
     private static Path runtimeCacheRoot;
-
     private final ObjectMapper objectMapper = new ObjectMapper();
     private final LauncherManifestCommand launcher = mock(LauncherManifestCommand.class);
     private final AuditLogger audit = mock(AuditLogger.class);
     private final RequesterAuthority authority = mock(RequesterAuthority.class);
     private MockMvc mvc;
-
     @BeforeEach
     void setUp() {
         TenantContext.setUserId(ACTOR.toString());
@@ -121,12 +107,10 @@ class InstanceManifestHttpTest {
                 .setControllerAdvice(new ProblemDetailsHandler(5_000))
                 .build();
     }
-
     @AfterEach
     void tearDown() {
         TenantContext.clear();
     }
-
     @Test
     void readRequiresReadAtomAndReturnsTheTypedViewWithAStrongEtag() throws Exception {
         when(authority.holdsActionAtom("READ_INSTANCE_CONTENT")).thenReturn(false);
@@ -135,7 +119,6 @@ class InstanceManifestHttpTest {
                 .andExpect(content().contentTypeCompatibleWith("application/problem+json"))
                 .andExpect(jsonPath("$.code").value("FORBIDDEN"));
         verify(launcher, org.mockito.Mockito.never()).read();
-
         when(authority.holdsActionAtom("READ_INSTANCE_CONTENT")).thenReturn(true);
         when(launcher.read()).thenReturn(view(4, BEFORE_SHA, "before"));
         mvc.perform(get(MANIFEST))
@@ -148,7 +131,6 @@ class InstanceManifestHttpTest {
                 .andExpect(jsonPath("$.storageRoots[0].rootId").value("default"))
                 .andExpect(jsonPath("$.dataRoot").value("G:/data/xihe"));
     }
-
     @Test
     void missingExpectationIsAConflictAndNeverWrites() throws Exception {
         when(authority.holdsActionAtom("WRITE_INSTANCE_CONTENT")).thenReturn(true);
@@ -160,14 +142,12 @@ class InstanceManifestHttpTest {
                 .andExpect(jsonPath("$.code").value("INSTANCE_MANIFEST_CONFLICT"));
         verify(launcher, org.mockito.Mockito.never()).write(any());
     }
-
     @Test
     void staleRevisionIsAConflictWithStableProblemBody() throws Exception {
         when(authority.holdsActionAtom("WRITE_INSTANCE_CONTENT")).thenReturn(true);
         when(launcher.read("3")).thenThrow(new com.cc01cc.p.xihe.cp.config.CpApiException(
                 HttpStatus.CONFLICT, "INSTANCE_MANIFEST_CONFLICT",
                 "The instance manifest changed since the supplied revision/sha256"));
-
         mvc.perform(patch(MANIFEST)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"expectedRevision\":3,\"description\":\"new description\"}"))
@@ -178,13 +158,11 @@ class InstanceManifestHttpTest {
                 .andExpect(jsonPath("$.requestId").isNotEmpty());
         verify(launcher, org.mockito.Mockito.never()).write(any());
     }
-
     @Test
     void validWriteUsesTheExpectationAndRecordsHashesWithoutHostPath() throws Exception {
         when(authority.holdsActionAtom("WRITE_INSTANCE_CONTENT")).thenReturn(true);
         when(launcher.read("sha256:" + BEFORE_SHA)).thenReturn(view(4, BEFORE_SHA, "before"));
         when(launcher.write(any())).thenReturn(view(5, AFTER_SHA, "after"));
-
         mvc.perform(patch(MANIFEST)
                         .header("If-Match", "\"" + BEFORE_SHA + "\"")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -196,7 +174,6 @@ class InstanceManifestHttpTest {
                 .andExpect(header().string("ETag", "\"" + AFTER_SHA + "\""))
                 .andExpect(jsonPath("$.revision").value(5))
                 .andExpect(jsonPath("$.sha256").value(AFTER_SHA));
-
         ArgumentCaptor<LauncherManifestCommand.WriteRequest> request =
                 ArgumentCaptor.forClass(LauncherManifestCommand.WriteRequest.class);
         verify(launcher).write(request.capture());
@@ -205,7 +182,6 @@ class InstanceManifestHttpTest {
         assertEquals("ops", request.getValue().purpose());
         assertEquals(List.of("team=infra"), request.getValue().labelsAdd());
         assertTrue(request.getValue().storageRootAdds().isEmpty());
-
         ArgumentCaptor<String> detail = ArgumentCaptor.forClass(String.class);
         verify(audit).recordInstanceDurableChange(eq(ACTOR.toString()),
                 eq("instance_manifest_write"), eq("instance_manifest"),
@@ -217,7 +193,6 @@ class InstanceManifestHttpTest {
         assertFalse(detail.getValue().contains("C:\\"),
                 "the audit detail must never carry a host path");
     }
-
     @Test
     void unknownTopLevelFieldIsInvalidRequest() throws Exception {
         when(authority.holdsActionAtom("WRITE_INSTANCE_CONTENT")).thenReturn(true);
@@ -233,7 +208,6 @@ class InstanceManifestHttpTest {
         verify(launcher, org.mockito.Mockito.never()).read(anyString());
         verify(launcher, org.mockito.Mockito.never()).write(any());
     }
-
     @Test
     void writeWithoutWriteAtomIsForbidden() throws Exception {
         when(authority.holdsActionAtom("WRITE_INSTANCE_CONTENT")).thenReturn(false);
@@ -246,7 +220,6 @@ class InstanceManifestHttpTest {
         verify(launcher, org.mockito.Mockito.never()).read(anyString());
         verify(launcher, org.mockito.Mockito.never()).write(any());
     }
-
     @Test
     void launcherUnavailableIsServiceUnavailable() throws Exception {
         when(authority.holdsActionAtom("READ_INSTANCE_CONTENT")).thenReturn(true);
@@ -258,18 +231,15 @@ class InstanceManifestHttpTest {
                 .andExpect(content().contentTypeCompatibleWith("application/problem+json"))
                 .andExpect(jsonPath("$.code").value("INSTANCE_MANIFEST_UNAVAILABLE"));
     }
-
     @Test
     void realHttpRejectsAnonymousAndNonAdminThenAllowsInstanceAdmin() throws Exception {
         resetRealFixture();
         assertEquals(401, http("GET", MANIFEST, null, null, null).status());
         assertEquals(401, http("PATCH", MANIFEST, null, "{\"description\":\"x\"}", null).status());
-
         Identity user = register("nonadmin");
         assertEquals(403, http("GET", MANIFEST, user.token(), null, null).status());
         assertEquals(403, http("PATCH", MANIFEST, user.token(),
                 "{\"description\":\"x\"}", null).status());
-
         Identity admin = admin("read-admin");
         HttpResult read = http("GET", MANIFEST, admin.token(), null, null);
         assertEquals(200, read.status(), read.body());
@@ -282,7 +252,6 @@ class InstanceManifestHttpTest {
         assertFalse(lower.contains("runtime health"));
         assertFalse(lower.contains("actualport"));
     }
-
     @Test
     void realHttpLegalWriteRoundTripsAuditHashesAndBackup() throws Exception {
         resetRealFixture();
@@ -294,7 +263,6 @@ class InstanceManifestHttpTest {
         String beforeSha = before.path("sha256").asText();
         byte[] beforeBytes = Files.readAllBytes(instanceRoot.resolve("instance.json"));
         String extraPath = portable(fixtureRun.resolve("extra-" + UUID.randomUUID()));
-
         Map<String, Object> patch = new LinkedHashMap<>();
         patch.put("expectedRevision", revision);
         patch.put("expectedSha256", beforeSha);
@@ -319,7 +287,6 @@ class InstanceManifestHttpTest {
         assertTrue(Files.isRegularFile(instanceRoot.resolve("instance.json.bak")));
         org.junit.jupiter.api.Assertions.assertArrayEquals(
                 beforeBytes, Files.readAllBytes(instanceRoot.resolve("instance.json.bak")));
-
         Map<String, Object> audit = realJdbc.queryForMap(
                 "SELECT user_id, resource_type, resource_id, details FROM audit_logs"
                         + " WHERE action = ? ORDER BY created_at DESC LIMIT 1",
@@ -338,7 +305,6 @@ class InstanceManifestHttpTest {
         assertFalse(details.contains("C:\\"));
         assertFalse(details.contains("G:\\"));
     }
-
     @Test
     void realHttpStorageRootPathNoteBodyAndRootRemovalUseTheNarrowedContract() throws Exception {
         resetRealFixture();
@@ -354,7 +320,6 @@ class InstanceManifestHttpTest {
         assertEquals(200, added.status(), added.body());
         JsonNode withNote = JSON.readTree(added.body());
         JsonNode note = withNote.path("notes").get(0);
-
         String secondPath = portable(fixtureRun.resolve("second-" + UUID.randomUUID()));
         Map<String, Object> edit = new LinkedHashMap<>();
         edit.put("expectedRevision", withNote.path("revision").asLong());
@@ -368,7 +333,6 @@ class InstanceManifestHttpTest {
         assertEquals("edited body", afterEdit.path("notes").get(0).path("text").asText());
         assertEquals(note.path("author").asText(), afterEdit.path("notes").get(0).path("author").asText());
         assertEquals(note.path("createdAt").asText(), afterEdit.path("notes").get(0).path("createdAt").asText());
-
         Map<String, Object> remove = new LinkedHashMap<>();
         remove.put("expectedRevision", afterEdit.path("revision").asLong());
         remove.put("expectedSha256", afterEdit.path("sha256").asText());
@@ -380,21 +344,18 @@ class InstanceManifestHttpTest {
         assertEquals("default", afterRemove.path("storageRoots").get(0).path("rootId").asText());
         assertEquals("edited body", afterRemove.path("notes").get(0).path("text").asText());
     }
-
     @Test
     void realHttpMissingAndStaleExpectationsConflictWithoutWriting() throws Exception {
         resetRealFixture();
         Identity admin = admin("conflict-admin");
         JsonNode current = readManifest(admin);
         byte[] bytes = Files.readAllBytes(instanceRoot.resolve("instance.json"));
-
         HttpResult missing = http("PATCH", MANIFEST, admin.token(),
                 "{\"description\":\"missing expectation\"}", null);
         assertEquals(409, missing.status(), missing.body());
         assertEquals("INSTANCE_MANIFEST_CONFLICT", JSON.readTree(missing.body()).path("code").asText());
         org.junit.jupiter.api.Assertions.assertArrayEquals(
                 bytes, Files.readAllBytes(instanceRoot.resolve("instance.json")));
-
         Map<String, Object> stale = new LinkedHashMap<>();
         stale.put("expectedRevision", current.path("revision").asLong() + 1);
         stale.put("description", "stale revision");
@@ -403,7 +364,6 @@ class InstanceManifestHttpTest {
         assertEquals(409, staleRevision.status(), staleRevision.body());
         org.junit.jupiter.api.Assertions.assertArrayEquals(
                 bytes, Files.readAllBytes(instanceRoot.resolve("instance.json")));
-
         HttpResult staleSha = http("PATCH", MANIFEST, admin.token(),
                 "{\"description\":\"stale sha\"}", "\"" + "0".repeat(64) + "\"");
         assertEquals(409, staleSha.status(), staleSha.body());
@@ -411,7 +371,6 @@ class InstanceManifestHttpTest {
                 bytes, Files.readAllBytes(instanceRoot.resolve("instance.json")));
         assertFalse(Files.exists(instanceRoot.resolve("instance.json.bak")));
     }
-
     @Test
     void realHttpUnknownTopLevelFieldIsInvalidRequest() throws Exception {
         resetRealFixture();
@@ -428,21 +387,18 @@ class InstanceManifestHttpTest {
         org.junit.jupiter.api.Assertions.assertArrayEquals(
                 bytes, Files.readAllBytes(instanceRoot.resolve("instance.json")));
     }
-
     @Test
     void realHttpOverlappingAndJunctionRootsAreRejectedWithoutWriting() throws Exception {
         resetRealFixture();
         Identity admin = admin("root-admin");
         JsonNode current = readManifest(admin);
         byte[] bytes = Files.readAllBytes(instanceRoot.resolve("instance.json"));
-
         String overlapPath = portable(instanceRoot.resolve("data").resolve("blobs").resolve("nested"));
         HttpResult overlap = patchRoot(admin, current, "nested", overlapPath);
         assertEquals(400, overlap.status(), overlap.body());
         assertEquals("INVALID_REQUEST", JSON.readTree(overlap.body()).path("code").asText());
         org.junit.jupiter.api.Assertions.assertArrayEquals(
                 bytes, Files.readAllBytes(instanceRoot.resolve("instance.json")));
-
         Path junction = fixtureRun.resolve("junction-install");
         createJunction(junction, installDir);
         try {
@@ -455,7 +411,6 @@ class InstanceManifestHttpTest {
         }
         assertFalse(Files.exists(instanceRoot.resolve("instance.json.bak")));
     }
-
     @Test
     void realHttpMissingLauncherJarIsServiceUnavailable() throws Exception {
         resetRealFixture();
@@ -472,7 +427,6 @@ class InstanceManifestHttpTest {
             Files.move(hidden, launcherJar, StandardCopyOption.REPLACE_EXISTING);
         }
     }
-
     @Test
     void realHttpConcurrentWritesKeepOneWinnerOneConflictAndOneValidManifest() throws Exception {
         resetRealFixture();
@@ -481,7 +435,6 @@ class InstanceManifestHttpTest {
         long revision = current.path("revision").asLong();
         String sha = current.path("sha256").asText();
         byte[] before = Files.readAllBytes(instanceRoot.resolve("instance.json"));
-
         CountDownLatch ready = new CountDownLatch(2);
         CountDownLatch go = new CountDownLatch(1);
         ExecutorService pool = Executors.newFixedThreadPool(2);
@@ -506,7 +459,6 @@ class InstanceManifestHttpTest {
         } finally {
             pool.shutdownNow();
         }
-
         JsonNode finalView = readManifest(admin);
         assertEquals(revision + 1, finalView.path("revision").asLong());
         String writer = finalView.path("labels").path("writer").asText();
@@ -516,7 +468,6 @@ class InstanceManifestHttpTest {
         org.junit.jupiter.api.Assertions.assertArrayEquals(
                 before, Files.readAllBytes(instanceRoot.resolve("instance.json.bak")));
     }
-
     @AfterAll
     static void stopRealStack() {
         if (realApp != null) {
@@ -524,7 +475,6 @@ class InstanceManifestHttpTest {
             realApp = null;
         }
     }
-
     private static void resetRealFixture() throws Exception {
         ensureRealStack();
         Files.createDirectories(instanceRoot.resolve("data").resolve("blobs"));
@@ -536,7 +486,6 @@ class InstanceManifestHttpTest {
         }
         realJdbc.update("DELETE FROM audit_logs WHERE action = ?", "instance_manifest_write");
     }
-
     private static synchronized void ensureRealStack() throws Exception {
         if (realApp != null) {
             return;
@@ -558,7 +507,6 @@ class InstanceManifestHttpTest {
         Files.createDirectories(runtimeCacheRoot);
         buildLauncherJar(fixtureRun.resolve("launcher-classes"));
         writeInitialManifest();
-
         TestDatabaseProvider.DatabaseRef database =
                 TestDatabaseProvider.migratedDatabase("instanceManifest2031");
         List<String> arguments = new ArrayList<>(List.of(
@@ -581,7 +529,6 @@ class InstanceManifestHttpTest {
         realJdbc = realApp.getBean(JdbcTemplate.class);
         realAuthz = realApp.getBean(AuthzContext.class);
     }
-
     private static void buildLauncherJar(Path classes) throws Exception {
         Path source = Path.of("..", "pkg", "launcher", "src", "com", "cc01cc", "xihe", "pkg")
                 .toAbsolutePath().normalize();
@@ -600,7 +547,6 @@ class InstanceManifestHttpTest {
         arguments.addAll(sources);
         int result = compiler.run(null, null, diagnostics, arguments.toArray(String[]::new));
         assertEquals(0, result, diagnostics.toString(StandardCharsets.UTF_8));
-
         Manifest manifest = new Manifest();
         manifest.getMainAttributes().put(java.util.jar.Attributes.Name.MANIFEST_VERSION, "1.0");
         manifest.getMainAttributes().put(java.util.jar.Attributes.Name.MAIN_CLASS,
@@ -616,7 +562,6 @@ class InstanceManifestHttpTest {
             }
         }
     }
-
     private static void writeInitialManifest() throws Exception {
         Map<String, Object> root = new LinkedHashMap<>();
         root.put("schemaVersion", 1);
@@ -641,13 +586,11 @@ class InstanceManifestHttpTest {
         Files.writeString(instanceRoot.resolve("instance.json"),
                 JSON.writeValueAsString(root) + "\n", StandardCharsets.UTF_8);
     }
-
     private static JsonNode readManifest(Identity admin) throws Exception {
         HttpResult read = http("GET", MANIFEST, admin.token(), null, null);
         assertEquals(200, read.status(), read.body());
         return JSON.readTree(read.body());
     }
-
     private static HttpResult concurrentPatch(
             Identity admin, long revision, String sha, String writer) throws Exception {
         Map<String, Object> body = new LinkedHashMap<>();
@@ -656,7 +599,6 @@ class InstanceManifestHttpTest {
         body.put("labels", Map.of("writer", writer));
         return http("PATCH", MANIFEST, admin.token(), JSON.writeValueAsString(body), null);
     }
-
     private static HttpResult patchRoot(
             Identity admin, JsonNode current, String rootId, String path) throws Exception {
         Map<String, Object> body = new LinkedHashMap<>();
@@ -665,7 +607,6 @@ class InstanceManifestHttpTest {
         body.put("storageRoots", List.of(storageRoot(rootId, path)));
         return http("PATCH", MANIFEST, admin.token(), JSON.writeValueAsString(body), null);
     }
-
     private static Map<String, Object> storageRoot(String rootId, String path) {
         Map<String, Object> root = new LinkedHashMap<>();
         root.put("rootId", rootId);
@@ -676,7 +617,6 @@ class InstanceManifestHttpTest {
         root.put("enabled", true);
         return root;
     }
-
     private static String storageRootPath(JsonNode view, String rootId) {
         for (JsonNode root : view.path("storageRoots")) {
             if (rootId.equals(root.path("rootId").asText())) {
@@ -685,7 +625,6 @@ class InstanceManifestHttpTest {
         }
         return null;
     }
-
     private static Identity register(String prefix) throws Exception {
         String email = prefix + "-" + UUID.randomUUID() + "@test.com";
         HttpResult response = http("POST", "/api/v1/auth/register", null,
@@ -698,7 +637,6 @@ class InstanceManifestHttpTest {
         return new Identity(body.path("accessToken").asText(),
                 UUID.fromString(body.path("user").path("id").asText()));
     }
-
     private static Identity admin(String prefix) throws Exception {
         Identity identity = register(prefix);
         String permissions = "[{\"actionClass\":\"READ_INSTANCE_CONTENT\",\"resource\":\"*\"},"
@@ -710,7 +648,6 @@ class InstanceManifestHttpTest {
         realAuthz.invalidateAll();
         return identity;
     }
-
     private static HttpResult http(
             String method, String path, String token, String body, String ifMatch) throws Exception {
         HttpRequest.Builder builder = HttpRequest.newBuilder(URI.create(realBaseUrl + path))
@@ -734,23 +671,19 @@ class InstanceManifestHttpTest {
         return new HttpResult(response.statusCode(), response.body(),
                 response.headers().firstValue("ETag").orElse(null));
     }
-
     private static String sha256(Path file) throws Exception {
         MessageDigest digest = MessageDigest.getInstance("SHA-256");
         return HexFormat.of().formatHex(digest.digest(Files.readAllBytes(file)));
     }
-
     private static String portable(Path path) {
         return path.toAbsolutePath().normalize().toString().replace('\\', '/');
     }
-
     private static void createJunction(Path link, Path target) throws Exception {
         Process process = new ProcessBuilder("cmd.exe", "/c", "mklink", "/J",
                 link.toString(), target.toString()).redirectErrorStream(true).start();
         String output = new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
         assertEquals(0, process.waitFor(), output);
     }
-
     private static void removeJunction(Path link) throws Exception {
         if (Files.exists(link)) {
             Process process = new ProcessBuilder("cmd.exe", "/c", "rmdir", link.toString())
@@ -758,13 +691,10 @@ class InstanceManifestHttpTest {
             process.waitFor();
         }
     }
-
     private record Identity(String token, UUID userId) {
     }
-
     private record HttpResult(int status, String body, String etag) {
     }
-
     private static InstanceManifestWire.View view(long revision, String sha, String description) {
         return new InstanceManifestWire.View(
                 1, INSTANCE, "ops", description, "G:/data/xihe",

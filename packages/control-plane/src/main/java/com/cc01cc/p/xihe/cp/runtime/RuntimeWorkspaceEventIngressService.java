@@ -9,33 +9,20 @@ import tools.jackson.databind.node.ObjectNode;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
 import java.time.Instant;
 import java.util.Arrays;
 import java.util.Set;
 import java.util.UUID;
 
-/**
- * Registers one Runtime source event as the durable trigger fact before any Workspace SSE hint
- * is published.
- */
 @Service
 public class RuntimeWorkspaceEventIngressService {
-
     private static final ObjectMapper JSON = new ObjectMapper();
     private static final Set<String> CHANGE_TYPES =
             Set.of("created", "modified", "deleted");
-
     private final TriggerEventPublisher triggerEvents;
-
     public RuntimeWorkspaceEventIngressService(TriggerEventPublisher triggerEvents) {
         this.triggerEvents = triggerEvents;
     }
-
-    /**
-     * The transaction boundary that must also own the Runtime ingress fact. The caller publishes
-     * the UI SSE hint only after this method returns and the transaction has committed.
-     */
     @Transactional
     public UUID registerFileChanged(String workspaceId, FileEvent event) {
         UUID workspaceUuid = requireUuid(workspaceId, "workspaceId");
@@ -43,13 +30,11 @@ public class RuntimeWorkspaceEventIngressService {
         String path = requireRelativePath(event.path());
         String rootId = requireRootId(event.rootId());
         String changeType = requireChangeType(event.changeType());
-
         ObjectNode payload = JSON.createObjectNode();
         payload.put("sourceEventId", sourceEventId.toString());
         payload.put("rootId", rootId);
         payload.put("path", path);
         payload.put("changeType", changeType);
-
         return triggerEvents.publish(new TriggerRecords.EventDraft(
                 TriggerTypes.EventType.WORKSPACE_FILE_CHANGED.wireName()
                         + ":" + sourceEventId,
@@ -70,7 +55,6 @@ public class RuntimeWorkspaceEventIngressService {
                 null,
                 0));
     }
-
     private static UUID requireUuid(String value, String field) {
         if (value == null || value.isBlank()) {
             throw invalid(field + " is required");
@@ -81,7 +65,6 @@ public class RuntimeWorkspaceEventIngressService {
             throw invalid(field + " must be a UUID");
         }
     }
-
     private static String requireRelativePath(String value) {
         if (value == null || value.isBlank()
                 || value.startsWith("/")
@@ -95,7 +78,6 @@ public class RuntimeWorkspaceEventIngressService {
         }
         return value;
     }
-
     private static String requireRootId(String value) {
         if (value == null || value.isBlank()) {
             throw new CpApiException(
@@ -111,18 +93,15 @@ public class RuntimeWorkspaceEventIngressService {
         }
         return value;
     }
-
     private static String requireChangeType(String value) {
         if (value == null || !CHANGE_TYPES.contains(value)) {
             throw invalid("changeType must be created, modified or deleted");
         }
         return value;
     }
-
     private static CpApiException invalid(String detail) {
         return new CpApiException(HttpStatus.BAD_REQUEST, "INVALID_REQUEST", detail);
     }
-
     public record FileEvent(
             String sourceEventId,
             String rootId,

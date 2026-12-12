@@ -1,11 +1,9 @@
 package com.cc01cc.p.xihe.cp.policy;
 
 import com.cc01cc.p.xihe.cp.support.TestWorkspaceCleanup;
-
 import com.cc01cc.p.xihe.cp.support.TestAgentPrincipals;
 import com.cc01cc.p.xihe.cp.integration.TestDataFactory;
 import com.cc01cc.p.xihe.cp.integration.WorkspaceFixture;
-
 import com.cc01cc.p.xihe.cp.AbstractReusableIntegrationTest;
 import com.cc01cc.p.xihe.cp.auth.AgentRunTokenAuthentication;
 import com.cc01cc.p.xihe.cp.auth.AgentRunTokenService;
@@ -42,88 +40,61 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.core.context.SecurityContextHolder;
-
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class GrantAuthorizationServiceIntegrationTest extends AbstractReusableIntegrationTest {
-
     @Autowired
     private GrantAuthorizationService grantAuthorizationService;
-
-    /** B 类夹具单一来源：生产注册路径就是 ensureUserDefault。 */
     @Autowired
     private GrantDefaultService grantDefaultService;
-
     @Autowired
     private PolicyEngine policyEngine;
-
     @Autowired
     private AgentPrincipalRepository agentPrincipalRepository;
-
     @Autowired
     private AuthorizationGrantRepository grantRepository;
-
     @Autowired
     private WorkspaceAgentRepository workspaceAgentRepository;
-
     @Autowired
     private ChatRunRepository chatRunRepository;
-
     @Autowired
     private SessionRepository sessionRepository;
-
     @Autowired
     private WorkspaceRepository workspaceRepository;
-
     @Autowired
     private WorkspaceFixture workspaceFixture;
-
     @Autowired
     private UserRepository userRepository;
-
     @Autowired
     private ObjectMapper objectMapper;
-
     @Autowired
     private AgentPrincipalService agentPrincipalService;
-
     @Autowired
     private AgentTemplateService agentTemplateService;
-
     @Autowired
     private AgentTemplateRepository agentTemplateRepository;
-
     @Autowired
     private AgentTemplatePresetRepository agentTemplatePresetRepository;
-
     @Autowired
     private com.cc01cc.p.xihe.cp.policy.repository.GrantPresetRepository accessRoleRepository;
-
     @Autowired
     private com.cc01cc.p.xihe.cp.policy.repository.GrantPresetBindingRepository bindingRepository;
-
     @Autowired
     private PresetGrantMaterializer materializer;
-
     @Autowired
     private AuthzContext authzContext;
-
     @Autowired
     private JdbcTemplate jdbcTemplate;
-
     @Autowired
     private AgentRunTokenService agentRunTokens;
-
     private String userId;
-    /** 共用前置里的读会话 id（{@link #seedPrefixFixture()} 填）。 */
     private String prefixSessionId;
     private UUID workspaceId;
     private UUID unjoinedWorkspaceId;
@@ -136,7 +107,6 @@ class GrantAuthorizationServiceIntegrationTest extends AbstractReusableIntegrati
     private final List<WorkspaceAgentId> workspaceAgentIds = new ArrayList<>();
     private final List<UUID> templateIds = new ArrayList<>();
     private final List<UUID> presetIds = new ArrayList<>();
-
     @AfterEach
     void cleanFixtures() {
         SecurityContextHolder.clearContext();
@@ -176,7 +146,6 @@ class GrantAuthorizationServiceIntegrationTest extends AbstractReusableIntegrati
             userRepository.deleteById(actingOwnerBId);
         }
     }
-
     @Test
     void actingUserGrantsNarrowAgentPermissionsForTheVerifiedSessionOwner() {
         User ownerA = userRepository.saveAndFlush(new User(
@@ -186,7 +155,6 @@ class GrantAuthorizationServiceIntegrationTest extends AbstractReusableIntegrati
                 "Acting-user grant workspace", userId);
         workspaceId = workspace.getId();
         workspaceFixture.bindWorkspaceRole(workspaceId.toString(), userId, WorkspaceRole.OWNER);
-
         User ownerB = userRepository.saveAndFlush(new User(
                 "acting-b-" + UUID.randomUUID() + "@test.local", "hash", "Acting B"));
         actingOwnerBId = ownerB.getId();
@@ -196,7 +164,6 @@ class GrantAuthorizationServiceIntegrationTest extends AbstractReusableIntegrati
         grantRepository.deleteAll(grantRepository.findBySubjectTypeAndSubjectId("user", ownerB.getId()));
         addGrant("user", ownerA.getId(), GrantSources.ASSIGNED, null, null, atoms("write"));
         addGrant("user", ownerB.getId(), GrantSources.ASSIGNED, null, null, atoms("read"));
-
         AgentPrincipal principal = TestAgentPrincipals.newUserAgentPrincipal(ownerA.getId());
         principal.setName("Acting-user Agent");
         principal.setCreatedByUserId(userId);
@@ -206,7 +173,6 @@ class GrantAuthorizationServiceIntegrationTest extends AbstractReusableIntegrati
         bindPrincipal(workspaceId, atoms("write"));
         addGrant(GrantPrincipalPathResolver.AGENT_PRINCIPAL, principalId,
                 GrantSources.ASSIGNED, null, null, atoms("write"));
-
         Session sessionA = saveAgentSession(workspaceId, userId, "Acting A", atoms("write"));
         Session sessionB = saveAgentSession(workspaceId, actingOwnerBId.toString(),
                 "Acting B", atoms("write"));
@@ -218,14 +184,12 @@ class GrantAuthorizationServiceIntegrationTest extends AbstractReusableIntegrati
         AgentRunTokenService.IssuedToken tokenB = agentRunTokens.issue(
                 runB.getId(), sessionB.getId(), workspaceId, principalId,
                 AgentRunTokenService.ISSUER_DISPATCH);
-
         SecurityContextHolder.getContext().setAuthentication(
                 AgentRunTokenAuthentication.of(tokenA.context()));
         assertTrue(grantAuthorizationService.allows(
                 request(workspaceId, userId, sessionA, "write", "src/main.java"),
                 runA.getId().toString()),
                 "the Agent's grants intersect with owner A's write grant");
-
         SecurityContextHolder.getContext().setAuthentication(
                 AgentRunTokenAuthentication.of(tokenB.context()));
         assertFalse(grantAuthorizationService.allows(
@@ -236,7 +200,6 @@ class GrantAuthorizationServiceIntegrationTest extends AbstractReusableIntegrati
                 request(workspaceId, actingOwnerBId.toString(), sessionB, "write", "src/main.java"),
                 runA.getId().toString()),
                 "a request carrying run B's owner and Session cannot claim run A");
-
         SecurityContextHolder.getContext().setAuthentication(
                 AgentRunTokenAuthentication.of(tokenA.context()));
         assertFalse(grantAuthorizationService.allows(
@@ -244,7 +207,6 @@ class GrantAuthorizationServiceIntegrationTest extends AbstractReusableIntegrati
                 runB.getId().toString()),
                 "run A's verified token cannot authorize a request carrying owner B and Session B");
     }
-
     @Test
     void stablePrincipalCapsAndWorkspaceBindingControlAgentActions() throws Exception {
         User user = userRepository.save(new User("grant-path-" + UUID.randomUUID() + "@test.com",
@@ -253,14 +215,12 @@ class GrantAuthorizationServiceIntegrationTest extends AbstractReusableIntegrati
         Workspace workspace = workspaceFixture.createOwnedWorkspace("Grant path test", userId);
         workspaceId = workspace.getId();
         workspaceFixture.bindWorkspaceRole(workspaceId.toString(), userId, WorkspaceRole.OWNER);
-
         AgentPrincipal principal = TestAgentPrincipals.newUserAgentPrincipal(UUID.fromString(userId));
         principal.setName("Grant path test agent");
         principal.setCreatedByUserId(userId);
         principal.setTemplateSnapshot(objectMapper.createObjectNode());
         principalId = agentPrincipalRepository.saveAndFlush(principal).getId();
         bindPrincipal(workspaceId, atoms("read"));
-
         Session rootSession = saveAgentSession(workspaceId, userId, "Root agent", atoms("read", "write"));
         Session unboundSession = new Session(workspaceId.toString(), userId, "Unbound agent session");
         unboundSession.setId(UUID.randomUUID());
@@ -272,13 +232,11 @@ class GrantAuthorizationServiceIntegrationTest extends AbstractReusableIntegrati
         assertFalse(grantAuthorizationService.allows(request(workspaceId, userId,
                         unboundSession, "read", "src/main.java")),
                 "principal-null Sessions cannot enter the Agent authorization path");
-
         String writeBody = "{\"params\":{\"arguments\":{\"path\":\"src/main.java\"}}}";
         parentRunId = UUID.randomUUID();
         ChatRun parentRun = chatRunRepository.saveAndFlush(new ChatRun(
                 parentRunId.toString(), rootSession.getId().toString(), userId, workspaceId.toString(),
                 "root-run", "root-hash", "provider", "model", "workspace", "running"));
-
         addGrant("user", UUID.fromString(userId), "assigned", null, null, atoms("read", "write"));
         UUID agentDefaultGrantId = addGrant(GrantPrincipalPathResolver.AGENT_PRINCIPAL,
                 principalId, "assigned", null, null, atoms("read", "write"));
@@ -303,7 +261,6 @@ class GrantAuthorizationServiceIntegrationTest extends AbstractReusableIntegrati
                 "{\"params\":{\"arguments\":{\"patches\":[{\"path\":\"../outside.java\"}]}}}",
                 rootSession.getId().toString(), userId, workspaceId.toString(), true),
                 "structured patch paths cannot escape the workspace");
-
         setBindingCap(workspaceId, atoms("read", "write"));
         assertTrue(grantAuthorizationService.allows(request(workspaceId, userId, rootSession,
                         "write", "src/main.java")),
@@ -337,7 +294,6 @@ class GrantAuthorizationServiceIntegrationTest extends AbstractReusableIntegrati
                         rootSession, "write", "docs/private.txt")),
                 "Workspace cap resource patterns constrain concrete tool targets");
         setBindingCap(workspaceId, atoms("read", "write"));
-
         Workspace unjoinedWorkspace = workspaceRepository.save(
                 TestDataFactory.directAttachWorkspace("Unjoined grant path test"));
         unjoinedWorkspaceId = unjoinedWorkspace.getId();
@@ -372,33 +328,27 @@ class GrantAuthorizationServiceIntegrationTest extends AbstractReusableIntegrati
         assertFalse(grantAuthorizationService.allows(request(unjoinedWorkspaceId, userId,
                         unboundWorkspaceSession, "write", "src/main.java")),
                 "removing Workspace binding denies the next Agent action");
-
         UUID malformedGrantId = addGrant("user", UUID.fromString(userId), "assigned",
                 "admin", UUID.randomUUID(), atoms("unknown-action"));
         assertFalse(policyEngine.allowsByGrant(PolicyContext.EMPTY, "write_file", writeBody,
                 rootSession.getId().toString(), userId, workspaceId.toString(), true),
                 "a malformed or out-of-vocabulary grant fails closed");
         grantRepository.deleteById(malformedGrantId);
-
         setBindingCap(workspaceId, atoms("read"));
         Session spawnSession = saveDerivedSession(workspaceId, userId, rootSession, parentRun,
                 Session.KIND_SPAWN, atoms("write"));
         PolicyRequest spawnWrite = request(workspaceId, userId, spawnSession, "write", "src/main.java");
-
         boolean inFlightDecision = grantAuthorizationService.allows(spawnWrite);
         assertFalse(inFlightDecision, "the live ancestor binding cap constrains its spawned child");
         setBindingCap(workspaceId, atoms("read", "write"));
-
         Session forkSession = saveDerivedSession(workspaceId, userId, rootSession, parentRun,
                 Session.KIND_FORK, atoms("write"));
         assertTrue(grantAuthorizationService.allows(
                 request(workspaceId, userId, forkSession, "write", "src/main.java")),
                 "a fork points to its source but does not inherit the source agent grant path");
-
         assertFalse(inFlightDecision, "a committed capability change does not revise an already returned decision");
         assertTrue(grantAuthorizationService.allows(spawnWrite),
                 "the next tool-boundary evaluation must re-read the live ancestor binding cap");
-
         rootSession.setKind(Session.KIND_SPAWN);
         rootSession.setSpawnedFromSessionId(rootSession.getId());
         rootSession.setSpawnedFromRunId(parentRun.getId());
@@ -408,7 +358,6 @@ class GrantAuthorizationServiceIntegrationTest extends AbstractReusableIntegrati
                 request(workspaceId, userId, rootSession, "write", "src/main.java")),
                 "cyclic or inconsistent principal paths fail closed");
     }
-
     @Test
     void spawnAncestorChainsAndWorkspaceMembershipStayIndependentPerSubject() {
         User user = userRepository.save(new User("grant-chain-" + UUID.randomUUID() + "@test.com",
@@ -417,7 +366,6 @@ class GrantAuthorizationServiceIntegrationTest extends AbstractReusableIntegrati
         Workspace workspace = workspaceFixture.createOwnedWorkspace("Grant chain test", userId);
         workspaceId = workspace.getId();
         workspaceFixture.bindWorkspaceRole(workspaceId.toString(), userId, WorkspaceRole.OWNER);
-
         AgentPrincipal principal = TestAgentPrincipals.newUserAgentPrincipal(UUID.fromString(userId));
         principal.setName("Grant chain agent");
         principal.setCreatedByUserId(userId);
@@ -427,18 +375,15 @@ class GrantAuthorizationServiceIntegrationTest extends AbstractReusableIntegrati
                 atoms("read", "write"));
         addGrant("user", UUID.fromString(userId), "assigned", null, null, atoms("read", "write"));
         bindPrincipal(workspaceId, atoms("read", "write"));
-
         Session memberSession = saveAgentSession(workspaceId, userId, "Member agent", atoms("read", "write"));
         PolicyRequest agentWrite = request(workspaceId, userId, memberSession, "write", "src/main.java");
         assertTrue(grantAuthorizationService.allows(agentWrite));
-
         workspaceFixture.unbindWorkspaceRole(workspaceId, UUID.fromString(userId));
         assertTrue(grantAuthorizationService.allows(agentWrite),
                 "Agent actions follow the WorkspaceAgent binding, not human WorkspaceUser membership");
         assertFalse(grantAuthorizationService.allowsUserOnly(agentWrite),
                 "revoking human membership denies the user-only path immediately");
         workspaceFixture.bindWorkspaceRole(workspaceId.toString(), userId, WorkspaceRole.OWNER);
-
         WorkspaceAgentId bindingId = new WorkspaceAgentId(principalId, workspaceId);
         workspaceAgentRepository.deleteById(bindingId);
         workspaceAgentIds.remove(bindingId);
@@ -447,7 +392,6 @@ class GrantAuthorizationServiceIntegrationTest extends AbstractReusableIntegrati
         assertTrue(grantAuthorizationService.allowsUserOnly(agentWrite),
                 "human membership keeps the user-only path independent of the Agent binding");
         bindPrincipal(workspaceId, atoms("read", "write"));
-
         parentRunId = UUID.randomUUID();
         ChatRun parentRun = chatRunRepository.saveAndFlush(new ChatRun(
                 parentRunId.toString(), memberSession.getId().toString(), userId, workspaceId.toString(),
@@ -461,7 +405,6 @@ class GrantAuthorizationServiceIntegrationTest extends AbstractReusableIntegrati
         chatRunIds.add(spawnRunId);
         Session grandChild = saveDerivedSession(workspaceId, userId, spawnChild, spawnRun,
                 Session.KIND_SPAWN, atoms("read", "write"));
-
         assertTrue(grantAuthorizationService.allows(
                         request(workspaceId, userId, grandChild, "write", "src/main.java")),
                 "every ancestor Session cap permits the action through the full spawn chain");
@@ -469,32 +412,24 @@ class GrantAuthorizationServiceIntegrationTest extends AbstractReusableIntegrati
         assertFalse(grantAuthorizationService.allows(
                         request(workspaceId, userId, grandChild, "read", "src/main.java")),
                 "task-1373: a narrowed ancestor binding cap denies an action the root would allow");
-
         setBindingCap(workspaceId, atoms("read"));
         assertFalse(grantAuthorizationService.allows(
                         request(workspaceId, userId, grandChild, "write", "src/main.java")),
                 "a live ancestor binding cap re-denies the next tool-boundary evaluation");
     }
-
     @Test
     void principalLifecycleAndWorkspaceCapsAreAuditedWithoutChangingGlobalGrants() {
         User user = userRepository.saveAndFlush(new User("principal-lifecycle-" + UUID.randomUUID() + "@test.com",
                 "hash", "Principal lifecycle test"));
         userId = user.getId().toString();
-        // B 类根因：该账号随后 createPrincipal，默认 AGENT_USER 原子必须由调用者自身持有；
-        // 走生产同一路径 ensureUserDefault，不手写原子名。
         grantDefaultService.ensureUserDefault(user);
         Workspace workspace = workspaceFixture.createOwnedWorkspace("Principal lifecycle", userId);
         workspaceId = workspace.getId();
         workspaceFixture.bindWorkspaceRole(workspaceId.toString(), userId, WorkspaceRole.OWNER);
-        // read@*/write@* 已由 ensureUserDefault 的 USER 角色物化（uq_grants_role_atom 唯一约束），无需再手插。
         addGrant("user", UUID.fromString(userId), "assigned", null, null,
                 atoms("MANAGE_WORKSPACE_AGENTS"));
-        // `requireDisableAuthority` 只认 owner 或 MANAGE_AGENT_PRINCIPALS；tier 移除后
-        // workspace 作用域 principal 的 ownerUserId 为 null，所以"授权路径可用"必须由这个原子证明。
         addGrant("user", UUID.fromString(userId), "assigned", null, null,
                 atoms("MANAGE_AGENT_PRINCIPALS"));
-
         ObjectNode snapshot = objectMapper.createObjectNode();
         snapshot.put("templateId", "template-code");
         snapshot.put("templateName", "Code");
@@ -504,13 +439,6 @@ class GrantAuthorizationServiceIntegrationTest extends AbstractReusableIntegrati
         AgentPrincipal principal = agentPrincipalService.createPrincipal(
                 userId, "ScopedAgent", "template-code", snapshot);
         principalId = principal.getId();
-
-        // role 行是唯一权威源：creation 不写 template 快照行，权限只来自绑定角色。
-        // 于是"creation intersects template capabilities with creator grants"不是规则；新规则：
-        // 每个原子一行，集合 = 绑定角色原子集。
-        // B 类：agent principal 的默认 instance 角色是
-        // **AGENT_USER**（其种子即基础集），不是 USER。
-        // 期望集合从角色目录单一来源派生，不写字面量。
         java.util.Set<String> expectedPresetAtoms =
                 PresetAtomExpectations.declaredAtoms(SystemGrantPresetCatalog.AGENT_USER);
         java.util.Set<String> grantedAtoms = new java.util.LinkedHashSet<>();
@@ -532,7 +460,6 @@ class GrantAuthorizationServiceIntegrationTest extends AbstractReusableIntegrati
                 "principal audit records permission facts, not template prompt contents");
         assertFalse(workspaceAgentRepository.existsById(new WorkspaceAgentId(principalId, workspaceId)),
                 "creating a principal must not implicitly bind it to a Workspace");
-
         WorkspaceAgent binding = agentPrincipalService.setWorkspaceCap(
                 userId, workspaceId, principalId, atoms("read"));
         workspaceAgentIds.add(binding.getId());
@@ -543,7 +470,6 @@ class GrantAuthorizationServiceIntegrationTest extends AbstractReusableIntegrati
         assertEquals(1, jdbcTemplate.queryForObject("SELECT count(*) FROM audit_logs "
                 + "WHERE action = 'workspace_agent_bound' AND workspace_id = ? AND resource_id = ?",
                 Integer.class, workspaceId, principalId.toString()));
-
         agentPrincipalService.setWorkspaceCap(userId, workspaceId, principalId, atoms("read"));
         assertEquals(0, jdbcTemplate.queryForObject("SELECT count(*) FROM audit_logs "
                 + "WHERE action = 'workspace_agent_cap_updated' AND workspace_id = ? AND resource_id = ?",
@@ -552,10 +478,6 @@ class GrantAuthorizationServiceIntegrationTest extends AbstractReusableIntegrati
         agentPrincipalService.setWorkspaceCap(userId, workspaceId, principalId, atoms("read", "write"));
         assertTrue(grantAuthorizationService.allows(request(workspaceId, userId,
                         session, "write", "src/main.java")));
-        // 旧断言读 `.getFirst()` 的 template 行；快照写删除后，这里改为"role 行集合不变"的规则断言。
-        // 注意：setWorkspaceCap 会经 ensureWorkspaceRoleBinding 物化 **workspace-scope** 角色行
-        // （WS_EDITOR 的 atom 子集），所以"global principal grants"必须只比 instance-scope 行；
-        // 把 workspace 行算进来会把"cap 变更顺带物化 workspace 角色"误判为"改了全局授权"。
         java.util.Set<String> roleAtomsAfterCap = new java.util.LinkedHashSet<>();
         grantRepository.findBySubjectTypeAndSubjectId(
                         GrantPrincipalPathResolver.AGENT_PRINCIPAL, principalId).stream()
@@ -568,19 +490,12 @@ class GrantAuthorizationServiceIntegrationTest extends AbstractReusableIntegrati
         assertEquals(1, jdbcTemplate.queryForObject("SELECT count(*) FROM audit_logs "
                 + "WHERE action = 'workspace_agent_cap_updated' AND workspace_id = ? AND resource_id = ?",
                 Integer.class, workspaceId, principalId.toString()));
-
-        // B 类：夹具走 ensureUserDefault，调用者已持有完整 instance USER 默认集（含 network@*），
-        // 因此 "network" 不“超出调用者持有”。样本改用 MEMORY_WRITE_SELF：调用者作为 human USER
-        // 持有它，而 agent principal（AGENT_USER = 基础集）明确**不**持有 —— "cap 不得超出被绑定
-        // principal 的授权"的原意不变。
-        // 授权"的原意不变。
         assertThrows(CpApiException.class, () -> agentPrincipalService.setWorkspaceCap(
                 userId, workspaceId, principalId, atoms("MEMORY_WRITE_SELF")),
                 "binding caps cannot exceed the principal or operator's current grants");
         assertTrue(grantAuthorizationService.allows(request(workspaceId, userId,
                         session, "write", "src/main.java")),
                 "a rejected cap update must leave the prior binding unchanged");
-
         assertTrue(agentPrincipalService.unbindWorkspace(userId, workspaceId, principalId));
         assertTrue(sessionRepository.findById(session.getId()).isPresent(),
                 "Workspace unbind must preserve historical Session rows");
@@ -591,9 +506,6 @@ class GrantAuthorizationServiceIntegrationTest extends AbstractReusableIntegrati
         assertEquals(1, jdbcTemplate.queryForObject("SELECT count(*) FROM audit_logs "
                 + "WHERE action = 'workspace_agent_unbound' AND workspace_id = ? AND resource_id = ?",
                 Integer.class, workspaceId, principalId.toString()));
-
-        // This fixture grants the instance-scoped management atom. That authority is sufficient
-        // without workspace context; do not reintroduce an unconditional context refusal.
         assertTrue(agentPrincipalService.disablePrincipal(userId, principalId));
         AgentPrincipal disabled = agentPrincipalRepository.findById(principalId).orElseThrow();
         assertTrue(disabled.getDisabledAt() != null);
@@ -601,19 +513,15 @@ class GrantAuthorizationServiceIntegrationTest extends AbstractReusableIntegrati
                 + "WHERE action = 'agent_principal_disabled' AND user_id = ? AND resource_id = ?",
                 Integer.class, UUID.fromString(userId), principalId.toString()));
     }
-
     @Test
     void agentTemplateResolverUsesAuthorizedRawLayersAndFreezesTheResolvedSnapshot() throws Exception {
         User user = userRepository.saveAndFlush(new User("template-scope-" + UUID.randomUUID() + "@test.com",
                 "hash", "Template scope test"));
         userId = user.getId().toString();
-        // B 类根因：同上 —— createPrincipal 需要调用者持有 instance USER 默认集。
         grantDefaultService.ensureUserDefault(user);
         Workspace workspace = workspaceFixture.createOwnedWorkspace("Template scope workspace", userId);
         workspaceId = workspace.getId();
         workspaceFixture.bindWorkspaceRole(workspaceId.toString(), userId, WorkspaceRole.OWNER);
-        // read@*/write@* 由 ensureUserDefault 物化（uq_grants_role_atom），此测试不手插。
-
         UUID userRoleId = UUID.randomUUID();
         UUID workspaceRoleId = UUID.randomUUID();
         UUID instanceRoleId = UUID.randomUUID();
@@ -635,7 +543,6 @@ class GrantAuthorizationServiceIntegrationTest extends AbstractReusableIntegrati
         createTableTemplate(
                 instanceTemplateId, AgentTemplate.SCOPE_INSTANCE, null,
                 "Instance template", instanceRoleId, "instance prompt");
-
         AgentTemplateService.ResolvedTemplate userTemplate = agentTemplateService.resolveForCreation(
                 userId, workspaceId.toString(), userTemplateId.toString());
         assertEquals("user", userTemplate.sourceLayer());
@@ -653,16 +560,9 @@ class GrantAuthorizationServiceIntegrationTest extends AbstractReusableIntegrati
         AgentTemplateService.ResolvedTemplate defaultTemplate = agentTemplateService.resolveForCreation(
                 userId, workspaceId.toString(), null);
         assertEquals("default", defaultTemplate.sourceLayer());
-        // The default snapshot is the caller's materialized atom set. The fixture user
-        // holds the WS_OWNER binding, so the default carries the owner rings (the workspace
-        // usage atoms are materialized; only capability atoms are not).
-        // WS_OWNER carries the N5–N9 atoms — compare as a SET derived from the
-        // catalog, not as an ordered literal, so the next widening does not re-break this assertion.
         java.util.Set<String> defaultAtoms = new java.util.LinkedHashSet<>();
         defaultTemplate.snapshot().path("permissions")
                 .forEach(atom -> defaultAtoms.add(atom.path("actionClass").asText()));
-        // B 类：夹具走生产注册路径（ensureUserDefault），调用者同时持有 instance USER
-        // 默认集与 WS_OWNER 工作区环，default 快照就是两者的并集。期望从目录派生（不写字面量）。
         java.util.Set<String> expectedDefaultAtoms = new java.util.LinkedHashSet<>(
                 PresetAtomExpectations.materializedAtoms(SystemGrantPresetCatalog.USER));
         expectedDefaultAtoms.addAll(
@@ -670,7 +570,6 @@ class GrantAuthorizationServiceIntegrationTest extends AbstractReusableIntegrati
         assertEquals(expectedDefaultAtoms, defaultAtoms,
                 "no selected template preserves the bare-default grant behavior (catalog-derived set: "
                         + "instance USER ∪ workspace WS_OWNER)");
-
         AgentPrincipal principal = agentPrincipalService.createPrincipal(
                 userId, "TemplateBoundPrincipal", userTemplateId.toString(), userTemplate.snapshot());
         principalId = principal.getId();
@@ -683,7 +582,6 @@ class GrantAuthorizationServiceIntegrationTest extends AbstractReusableIntegrati
         assertEquals("user prompt v1", agentPrincipalRepository.findById(principalId).orElseThrow()
                         .getTemplateSnapshot().path("systemPrompt").asText(),
                 "existing principal snapshots must not follow later template table changes");
-
         AgentTemplatePreset updatedUserPreset = agentTemplatePresetRepository.findById(userPresetRowId)
                 .orElseThrow();
         updatedUserPreset.setName("Updated user role");
@@ -696,7 +594,6 @@ class GrantAuthorizationServiceIntegrationTest extends AbstractReusableIntegrati
         assertEquals("User role", agentPrincipalRepository.findById(principalId).orElseThrow()
                         .getTemplateSnapshot().path("presetName").asText(),
                 "existing principal role snapshots must not follow later preset table changes");
-
         updatedUserTemplate.setPresetId(workspaceRoleId);
         agentTemplateRepository.saveAndFlush(updatedUserTemplate);
         assertThrows(CpApiException.class, () -> agentTemplateService.resolveForCreation(
@@ -704,27 +601,17 @@ class GrantAuthorizationServiceIntegrationTest extends AbstractReusableIntegrati
                 "template preset references must resolve within the template's own scope");
         updatedUserTemplate.setPresetId(userRoleId);
         agentTemplateRepository.saveAndFlush(updatedUserTemplate);
-
-        // The instance template layer is readable with cap:instance:admin, which a
-        // binding provides (no users.role column authorizes anything).
         grantInstanceAdmin(UUID.fromString(userId));
         AgentTemplateService.ResolvedTemplate instanceTemplate = agentTemplateService.resolveForCreation(
                 userId, null, instanceTemplateId.toString());
         assertEquals("instance", instanceTemplate.sourceLayer());
     }
-
-    /**
-     * 请求侧的相对工具路径换算成与授予行<b>同一个</b> {@code fs:<wsId>/<rel>}
-     * 声明键 ⇒ 「授予某个路径前缀」真正按路径生效（正 1/正 2），换不出的形态保持原串、由求交与
-     * 硬门双拒（反 1）。
-     */
     @Test
     void grantedPathPrefixesGovernRelativeToolPaths() {
         seedPrefixFixture();
         String sessionId = prefixSessionId;
         setBindingCap(workspaceId, atomWithResource(ToolFaceRegistry.ACTION_READ,
                 "fs:" + workspaceId + "/src"));
-
         assertTrue(readFileAllowed("src/app.ts", sessionId),
                 "正 1：授予 fs:<ws>/src 覆盖 src 下的相对路径");
         assertFalse(readFileAllowed("docs/b.md", sessionId),
@@ -736,12 +623,6 @@ class GrantAuthorizationServiceIntegrationTest extends AbstractReusableIntegrati
         assertFalse(readFileAllowed("C:\\outside\\secret", sessionId),
                 "绝对宿主路径不参与相对换算，也不被相对前缀覆盖");
     }
-
-    /**
-     * 反 2：授予侧停在老形态（相对模式串）时请求侧已是声明键 ⇒ 不可比 ⇒ <b>拒绝</b>。
-     * 这是收紧的一处语义（相对模式串不覆盖文件工具路径），因此配一条通配对照证明拒绝来自
-     * 授予形态而不是「读工具被整体拒」。
-     */
     @Test
     void relativeGrantPatternsNoLongerMatchDeclarationKeyRequests() {
         seedPrefixFixture();
@@ -749,17 +630,10 @@ class GrantAuthorizationServiceIntegrationTest extends AbstractReusableIntegrati
         setBindingCap(workspaceId, atomWithResource(ToolFaceRegistry.ACTION_READ, "src/*"));
         assertFalse(readFileAllowed("src/app.ts", sessionId),
                 "反 2：相对模式串授予不覆盖声明键请求（fail-closed）");
-
         setBindingCap(workspaceId, atoms(ToolFaceRegistry.ACTION_READ, ToolFaceRegistry.ACTION_EXEC));
         assertTrue(readFileAllowed("src/app.ts", sessionId),
                 "对照：通配 cap 仍走原匹配器 —— 上面那条拒绝来自授予形态");
     }
-
-    /**
-     * 边界：声明键换算<b>只</b>对 workspace 文件工具做。{@code execute_command} 的
-     * {@code command} 是解释器输入，不是路径，把它拼进 {@code fs:} 命名空间会放宽授权 ⇒ 不换算，
-     * 于是声明键授予覆盖不到它（fail-closed），通配授予照旧放行。
-     */
     @Test
     void nonFileToolsAreNeverRewrittenIntoTheFileNamespace() {
         seedPrefixFixture();
@@ -770,41 +644,24 @@ class GrantAuthorizationServiceIntegrationTest extends AbstractReusableIntegrati
         assertFalse(policyEngine.allowsByGrant(PolicyContext.EMPTY, "execute_command", commandBody,
                         sessionId, userId, workspaceId.toString(), false),
                 "解释器输入不做声明键换算 ⇒ 路径前缀授予覆盖不到命令");
-
         setBindingCap(workspaceId, atoms(ToolFaceRegistry.ACTION_READ, ToolFaceRegistry.ACTION_EXEC));
         assertTrue(policyEngine.allowsByGrant(PolicyContext.EMPTY, "execute_command", commandBody,
                         sessionId, userId, workspaceId.toString(), false),
                 "对照：通配执行原子照旧放行同一请求");
     }
-
-    /**
-     * The instance template layer is gated by the
-     * {@code cap:instance:admin} capability, which comes from a role binding — no
-     * {@code users.role} column no longer authorizes anything.
-     */
     private void grantInstanceAdmin(UUID userId) {
         GrantPreset adminRole = accessRoleRepository.findByName(SystemGrantPresetCatalog.ADMIN)
                 .orElseThrow();
-        // One instance tier per subject: replace the registration USER binding before materializing,
-        // otherwise the union of two tiers re-materializes atoms that already exist.
         bindingRepository.deleteAll(bindingRepository.findBySubjectTypeAndSubjectIdAndScopeType(
                 "user", userId, AccessScope.INSTANCE));
         bindingRepository.flush();
         bindingRepository.save(new GrantPresetBinding(adminRole.getId(), "user", userId,
                 AccessScope.INSTANCE, null, userId));
-        // B 类：必须**物化** ADMIN 的行动作原子（N2 READ_INSTANCE_CONTENT 等）。
-        // 旧注释说"夹具已手写同原子行、capability 从绑定解析"——但 cap:instance:admin 是 capability，
-        // 而实例层模板读取判定的是**行动作原子** `READ_INSTANCE_CONTENT`（AgentTemplateService:249 →
-        // requesterAuthority.holdsActionAtom），它只认 grants 行；夹具只手写过 read/write，于是判定为
-        // 不可读 → "No readable Agent template matches the selected ID"。物化是生产同一路径。
         materializer.materializeSubject("user", userId, userId, null);
         bindingRepository.flush();
         authzContext.invalidate(userId);
-        // B 类：本测试在换绑定**之前**已经求值过 capability（第 571 行的默认模板解析），
-        // 单主体 invalidate 不一定覆盖动作原子缓存 ⇒ 全量失效，否则实例层读取仍拿旧结果。
         authzContext.invalidateAll();
     }
-
     private UUID createTablePreset(String scope, UUID scopeId, UUID presetId, String name,
                                    String... actionClasses) {
         AgentTemplatePreset preset = new AgentTemplatePreset();
@@ -817,7 +674,6 @@ class GrantAuthorizationServiceIntegrationTest extends AbstractReusableIntegrati
         presetIds.add(rowId);
         return rowId;
     }
-
     private UUID createTableTemplate(UUID templateId, String scope, UUID scopeId, String name,
                                      UUID presetId, String systemPrompt) {
         AgentTemplate template = new AgentTemplate();
@@ -836,7 +692,6 @@ class GrantAuthorizationServiceIntegrationTest extends AbstractReusableIntegrati
         templateIds.add(rowId);
         return rowId;
     }
-
     private Session saveAgentSession(UUID wsId, String ownerId, String title, ArrayNode cap) {
         Session session = new Session(wsId.toString(), ownerId, title);
         session.setId(UUID.randomUUID());
@@ -848,7 +703,6 @@ class GrantAuthorizationServiceIntegrationTest extends AbstractReusableIntegrati
         sessionIds.add(saved.getId());
         return saved;
     }
-
     private ChatRun saveActingRun(Session session, UUID actingUserId) {
         UUID runId = UUID.randomUUID();
         ChatRun run = new ChatRun(runId.toString(), session.getId().toString(),
@@ -859,7 +713,6 @@ class GrantAuthorizationServiceIntegrationTest extends AbstractReusableIntegrati
         chatRunIds.add(saved.getId());
         return saved;
     }
-
     private Session saveDerivedSession(UUID wsId, String ownerId, Session parent, ChatRun parentRun,
                                        String kind, ArrayNode cap) {
         Session session = new Session(wsId.toString(), ownerId, kind + " agent");
@@ -876,29 +729,17 @@ class GrantAuthorizationServiceIntegrationTest extends AbstractReusableIntegrati
         sessionIds.add(saved.getId());
         return saved;
     }
-
     private void bindPrincipal(UUID workspace, ArrayNode cap) {
         WorkspaceAgent binding = workspaceAgentRepository.saveAndFlush(
                 new WorkspaceAgent(principalId.toString(), workspace.toString(), cap));
         workspaceAgentIds.add(binding.getId());
     }
-
     private void setBindingCap(UUID workspace, ArrayNode cap) {
         WorkspaceAgent binding = workspaceAgentRepository.findById(
                 new WorkspaceAgentId(principalId, workspace)).orElseThrow();
         binding.setPermissionsSnapshot(cap);
         workspaceAgentRepository.saveAndFlush(binding);
     }
-
-    /**
-     * 三个声明键用例的公共前置。OWNER 用户 + 直连工作区 + 稳定 Agent principal
-     * （其 Workspace binding cap 就是本组用例收窄的那一层，见 {@code setBindingCap}）。
-     *
-     * <p>三层参与方路径都是通配：用户侧 OWNER 角色 + 显式 grant、会话 cap、binding cap；因此下面
-     * 每条用例只把 <b>binding cap</b> 换成 {@code fs:} 声明键 —— 求交后路径前缀才真正生效，
-     * 与 {@code stablePrincipalCapsAndWorkspaceBindingControlAgentActions} 收窄 {@code src/*} 的
-     * 做法同源。</p>
-     */
     private void seedPrefixFixture() {
         User user = userRepository.save(new User("grant-prefix-" + UUID.randomUUID() + "@test.com",
                 "hash", "Grant prefix test"));
@@ -917,15 +758,12 @@ class GrantAuthorizationServiceIntegrationTest extends AbstractReusableIntegrati
         prefixSessionId = saveAgentSession(workspaceId, userId, "Prefix agent",
                 atoms(ToolFaceRegistry.ACTION_READ, ToolFaceRegistry.ACTION_EXEC)).getId().toString();
     }
-
-    /** 读工具请求（相对路径形态），走 Agent 路径（三层求交，含 binding cap 层）。 */
     private boolean readFileAllowed(String path, String sessionId) {
         String body = "{\"params\":{\"arguments\":{\"path\":\"" + path.replace("\\", "\\\\")
                 + "\"}}}";
         return policyEngine.allowsByGrant(PolicyContext.EMPTY, "read_file", body, sessionId, userId,
                 workspaceId.toString(), false);
     }
-
     private UUID addGrant(String subjectType, UUID subjectId, String source,
                           String granterType, UUID granterId, ArrayNode permissions) {
         AuthorizationGrant grant = new AuthorizationGrant();
@@ -940,7 +778,6 @@ class GrantAuthorizationServiceIntegrationTest extends AbstractReusableIntegrati
         grantIds.add(savedId);
         return savedId;
     }
-
     private ArrayNode atoms(String... actionClasses) {
         ArrayNode permissions = objectMapper.createArrayNode();
         for (String actionClass : actionClasses) {
@@ -950,7 +787,6 @@ class GrantAuthorizationServiceIntegrationTest extends AbstractReusableIntegrati
         }
         return permissions;
     }
-
     private ArrayNode atomWithResource(String actionClass, String resource) {
         ArrayNode permissions = objectMapper.createArrayNode();
         ObjectNode atom = objectMapper.createObjectNode();
@@ -959,7 +795,6 @@ class GrantAuthorizationServiceIntegrationTest extends AbstractReusableIntegrati
         permissions.add(atom);
         return permissions;
     }
-
     private static PolicyRequest request(UUID wsId, String ownerId, Session session,
                                          String actionClass, String resource) {
         return new PolicyRequest("write_file", List.of(actionClass), List.of(resource), ToolShape.STRUCTURED,

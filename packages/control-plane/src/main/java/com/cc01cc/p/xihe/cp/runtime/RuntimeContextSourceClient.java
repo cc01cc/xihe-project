@@ -9,75 +9,40 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.HttpStatusCodeException;
 import org.springframework.web.client.RestClient;
-
 import java.util.Map;
 import java.util.List;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 
-/** Fetches a workspace's AGENTS.md from the Runtime so CP no longer reads the host filesystem. */
 @Component
 public class RuntimeContextSourceClient {
-
     private static final Logger logger = LoggerFactory.getLogger(RuntimeContextSourceClient.class);
-
-    /**
-     * Three-state source read.
-     *
-     * <ul>
-     *   <li>{@link SourceReadKind#CONTENT} — HTTP 200 with file content (an empty
-     *       string is a legal empty file, {@code l1_status=ok});</li>
-     *   <li>{@link SourceReadKind#ABSENT} — HTTP 200 {@code found:false}, the
-     *       absence fact ({@code l1_status=missing}, legal, never an error);</li>
-     *   <li>{@link SourceReadKind#ERROR} — transport failure ({@code httpStatus == null})
-     *       or an HTTP/parse failure. Per the frozen wire table: transport or 5xx map to
-     *       {@code unavailable}, 4xx (and malformed 200 bodies) map to {@code failed}.</li>
-     * </ul>
-     */
     public enum SourceReadKind { CONTENT, ABSENT, ERROR }
-
     public record SourceRead(SourceReadKind kind, String content, Integer httpStatus) {
         public static SourceRead content(String value) {
             return new SourceRead(SourceReadKind.CONTENT, value, null);
         }
-
         public static SourceRead absent() {
             return new SourceRead(SourceReadKind.ABSENT, "", null);
         }
-
         public static SourceRead error(Integer status) {
             return new SourceRead(SourceReadKind.ERROR, "", status);
         }
-
-        /** Wire→status mapping for the two failure branches. */
         public String failureStatus() {
             return (httpStatus == null || httpStatus >= 500) ? "unavailable" : "failed";
         }
     }
-
     public record DirectoryEntry(String name, String path, boolean directory, boolean symlink) { }
-
     public record DirectoryRead(List<DirectoryEntry> entries, String status, Integer httpStatus) {
         public DirectoryRead {
             entries = List.copyOf(entries == null ? List.of() : entries);
         }
     }
-
-    /**
-     * Bounded retry — at most ONE immediate retry, only for
-     * transport failures and 5xx (4xx never retried). No backoff sleep: the CP
-     * package rule forbids new {@code Thread.sleep}/fixed waits, so the retry is
-     * immediate and logged.
-     */
     private static final int MAX_ATTEMPTS = 2;
-
-    /** Frozen single-file source path for the workspace-root AGENTS.md. */
     static final String AGENTS_FILE_PATH = "AGENTS.md";
-
     private final RestClient restClient;
     private final String runtimeUrl;
     private final String serviceToken;
-
     public RuntimeContextSourceClient(RestClient restClient,
                                       @Value("${cp.mcp.runtime-url:http://localhost:12633}") String runtimeUrl,
                                       @Value("${cp.runtime-inbound-token:}") String serviceToken) {
@@ -85,29 +50,12 @@ public class RuntimeContextSourceClient {
         this.runtimeUrl = runtimeUrl;
         this.serviceToken = serviceToken;
     }
-
-    /** Read the working-root AGENTS.md from one explicit declared root. */
     public SourceRead readAgents(String workspaceId, String rootId) {
         return readFile(workspaceId, rootId, AGENTS_FILE_PATH);
     }
-
-    /**
-     * Generalized bounded workspace-relative text read.
-     *
-     * <p>Same three-state wire contract and retry policy as {@link #readAgents}
-     * (it is the same Runtime route, only the path is parameterized). The nested
-     * AGENTS.md resolver calls it once per ancestor candidate, so callers must
-     * pass an already validated workspace-relative path (no absolute paths, no
-     * {@code ..} segment, no drive letter).
-     */
-    /**
-     * Root-scoped bounded read. The Runtime route requires {@code rootId}; an absent
-     * identifier fails closed in CP before any workspace-scoped fallback can occur.
-     */
     public SourceRead readFile(String workspaceId, String rootId, String relativePath) {
         return readFileInternal(workspaceId, rootId, relativePath, null);
     }
-
     private SourceRead readFileInternal(String workspaceId, String rootId, String relativePath,
                                         Integer maxBytes) {
         String path = relativePath == null || relativePath.isBlank() ? AGENTS_FILE_PATH : relativePath;
@@ -150,14 +98,11 @@ public class RuntimeContextSourceClient {
                     return SourceRead.absent();
                 }
                 if (content != null) {
-                    // 200 with content: found=true (new Runtime) or the found key
-                    // absent (mixed deployment) — both are a legal read (content ⇒ ok).
                     return SourceRead.content(content.toString());
                 }
                 if (Boolean.TRUE.equals(found)) {
                     return SourceRead.content("");
                 }
-                // 200 body without found/content keys: malformed contract.
                 return SourceRead.error(200);
             } catch (HttpStatusCodeException httpError) {
                 int code = httpError.getStatusCode().value();
@@ -178,11 +123,8 @@ public class RuntimeContextSourceClient {
                 return SourceRead.error(null);
             }
         }
-        // Unreachable: the loop always returns on the final attempt.
         return SourceRead.error(null);
     }
-
-    /** Reads one directory from the existing Runtime route; malformed responses fail closed. */
     public DirectoryRead listDirectory(String workspaceId, String relativePath) {
         for (int attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
             try {
@@ -240,8 +182,6 @@ public class RuntimeContextSourceClient {
         }
         return new DirectoryRead(List.of(), "unavailable", null);
     }
-
-    /** List one directory inside an explicit declared root. */
     public DirectoryRead listDirectory(String workspaceId, String rootId, String relativePath) {
         if (rootId == null || rootId.isBlank()) {
             return new DirectoryRead(List.of(), "failed", 400);
@@ -306,8 +246,6 @@ public class RuntimeContextSourceClient {
         }
         return new DirectoryRead(List.of(), "unavailable", null);
     }
-
-    /** Branch + short HEAD for L1b; empty when non-git or unreachable. Same bounded retry as {@link #readAgents}. */
     public java.util.Optional<Map<String, Object>> readGitFacts(String workspaceId) {
         for (int attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
             try {
@@ -346,16 +284,6 @@ public class RuntimeContextSourceClient {
         }
         return java.util.Optional.empty();
     }
-
-    /**
-     * Root-scoped environment/Git facts.
-     *
-     * <p>The existing {@code git-facts} route is workspace-scoped and must not be relabelled as a
-     * different root. This method derives the Git facts from the explicit root's own files through
-     * the already root-aware read route; platform/shell remain unknown unless Runtime exposes them
-     * independently. Missing/unreadable files return an empty optional so CP can fail closed to
-     * {@code unavailable}.
-     */
     public java.util.Optional<Map<String, Object>> readGitFacts(String workspaceId, String rootId) {
         SourceRead headRead = readFileInternal(workspaceId, rootId, ".git/HEAD", 4_096);
         if (headRead.kind() == SourceReadKind.ERROR) {
@@ -375,7 +303,6 @@ public class RuntimeContextSourceClient {
             facts.put("head", "");
             return java.util.Optional.of(facts);
         }
-
         String head = headRead.content() == null ? "" : headRead.content().strip();
         String branch = "";
         String commit = "";
@@ -395,13 +322,11 @@ public class RuntimeContextSourceClient {
         facts.put("head", shortHead(commit));
         return java.util.Optional.of(facts);
     }
-
     private String readRef(String workspaceId, String rootId, String ref) {
         SourceRead read = readFileInternal(workspaceId, rootId, ".git/" + ref, 4_096);
         return read.kind() == SourceReadKind.CONTENT && read.content() != null
                 ? read.content().strip() : "";
     }
-
     private String readPackedRef(String workspaceId, String rootId, String ref) {
         SourceRead read = readFileInternal(workspaceId, rootId, ".git/packed-refs", 65_536);
         if (read.kind() != SourceReadKind.CONTENT || read.content() == null) {
@@ -419,7 +344,6 @@ public class RuntimeContextSourceClient {
         }
         return "";
     }
-
     private static String shortHead(String commit) {
         String normalized = commit == null ? "" : commit.strip();
         return normalized.length() <= 12 ? normalized : normalized.substring(0, 12);

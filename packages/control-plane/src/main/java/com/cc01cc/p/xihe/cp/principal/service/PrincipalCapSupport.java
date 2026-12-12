@@ -1,6 +1,5 @@
 package com.cc01cc.p.xihe.cp.principal.service;
 
-
 import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.principal.entity.AgentPrincipal;
 import com.cc01cc.p.xihe.cp.policy.entity.GrantPreset;
@@ -24,31 +23,18 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
-/**
- * Capability evaluation and cap provenance, split out of {@link AgentPrincipalService}.
- *
- * <p>Repositories, transaction boundaries and error codes stay owned by
- * the core service; this class reaches them through {@code s}.</p>
- */
 public class PrincipalCapSupport {
     private final AgentPrincipalService s;
-
     public PrincipalCapSupport(AgentPrincipalService s) {
         this.s = s;
     }
-
     public JsonNode resolveCapFor(UUID principalId, UUID workspaceId) {
-        // The cap value has a single computation point — evaluateCap. The public
-        // live-cap read face (resolveCapWithSourceFor) delegates to the same evaluation, so the wire
-        // cap and the internal consumers can never diverge. Nothing is cached: every call recomputes.
         return toJson(evaluateCap(principalId, workspaceId).effective());
     }
-
     public JsonNode resolveCapFor(String principalIdValue, String workspaceIdValue) {
         return resolveCapFor(s.lifecycle.parseUuid(principalIdValue, "INVALID_AGENT_PRINCIPAL"),
                 s.lifecycle.parseUuid(workspaceIdValue, "INVALID_WORKSPACE"));
     }
-
     AgentPrincipalService.CapEvaluation evaluateCap(UUID principalId, UUID workspaceId) {
         AgentPrincipalService.ActiveWorkspaceBinding binding = s.binding.requireActiveWorkspaceBinding(principalId, workspaceId);
         AgentPrincipal principal = binding.principal();
@@ -58,7 +44,6 @@ public class PrincipalCapSupport {
         List<UUID> bindingGrantIds;
         Map<String, String> bindingGrantSources;
         if (binding.workspaceAgent() == null) {
-            // Access granted by a workspace role binding, no binding row involved.
             List<AuthorizationGrant> roleGrantRows = s.grantRepository.findScopedGrants(
                     GrantPrincipalPathResolver.AGENT_PRINCIPAL, principal.getId(),
                     GrantSources.EVALUATION_SOURCES, workspaceId);
@@ -76,15 +61,11 @@ public class PrincipalCapSupport {
         }
         Set<GrantIntersectionEvaluator.PermissionAtom> effective =
                 s.retainCovered(bindingPermissions, principalEval.atoms());
-        // ONE label map for the whole provenance face, keyed by grant id and covering the
-        // union of both id lists (the contract shape). Merging here — not in the caller — keeps the
-        // "single computation point" property: the wire can never label an id it did not return.
         Map<String, String> grantSources = new LinkedHashMap<>(principalEval.grantSources());
         grantSources.putAll(bindingGrantSources);
         return new AgentPrincipalService.CapEvaluation(effective, bindingSource, principalEval.grantIds(), bindingGrantIds,
                 grantSources, binding);
     }
-
     static List<UUID> grantIds(List<AuthorizationGrant> rows,
                                        java.util.Collection<AuthorizationGrant> expanded) {
         List<UUID> ids = new java.util.ArrayList<>();
@@ -100,25 +81,19 @@ public class PrincipalCapSupport {
         }
         return ids.stream().distinct().toList();
     }
-
     static void putGrantSource(Map<String, String> labels, AuthorizationGrant grant) {
         if (grant.getId() == null) {
             return;
         }
-        // putIfAbsent: the same row can appear in both lists (rows ∪ expansion); first label wins and
-        // the key set stays exactly one label per id.
         labels.putIfAbsent(grant.getId().toString(), GrantSources.provenanceSource(grant.getSource()));
     }
-
     public AgentPrincipalService.DefaultModel defaultModel(UUID principalId, UUID workspaceId) {
         AgentPrincipal principal = s.binding.requireActiveWorkspaceBinding(principalId, workspaceId).principal();
         return new AgentPrincipalService.DefaultModel(principal.getDefaultModelProvider(), principal.getDefaultModelName());
     }
-
     public JsonNode resolveSessionCap(String principalIdValue, String workspaceIdValue) {
         return resolveCapFor(principalIdValue, workspaceIdValue);
     }
-
     public AgentPrincipalService.EffectiveCapResult resolveCapWithSourceFor(String actorIdValue, String principalIdValue,
                                                       String workspaceIdValue) {
         UUID actorId = s.lifecycle.parseUuid(actorIdValue, "INVALID_ACTOR");
@@ -132,13 +107,10 @@ public class PrincipalCapSupport {
                 eval.grantSources(), eval.binding().workspaceAgent() != null,
                 !AgentAvailabilityGuard.isActivelyUsable(principal));
     }
-
     Set<GrantIntersectionEvaluator.PermissionAtom> principalEffectiveAtoms(UUID principalId,
                                                                                   UUID workspaceId) {
-        // Thin delegate — the computation (and its grant provenance) lives in one place.
         return principalEffectiveAtomsWithProvenance(principalId, workspaceId).atoms();
     }
-
     public AgentPrincipalService.AtomEvaluation principalEffectiveAtomsWithProvenance(UUID principalId, UUID workspaceId) {
         List<AuthorizationGrant> roleRows = s.grantRepository.findScopedGrants(
                 GrantPrincipalPathResolver.AGENT_PRINCIPAL, principalId,
@@ -148,9 +120,6 @@ public class PrincipalCapSupport {
         AgentPrincipal principal = s.agentPrincipalRepository.findById(principalId).orElse(null);
         boolean templateGrantsEnabled = templateGrantsEnabled(principal);
         if (!roleRows.isEmpty()) {
-            // The one explicit exception to the TEMPLATE-source filter below: a
-            // SYSTEM_PRESET guard whose own hooks declaration is enabled consumes its template
-            // default_grants alongside its role rows. Ordinary agents never enter this branch.
             List<AuthorizationGrant> evaluatedRows = roleRows;
             if (templateGrantsEnabled) {
                 List<AuthorizationGrant> templateRows = s.grantRepository.findScopedGrants(
@@ -176,15 +145,12 @@ public class PrincipalCapSupport {
         return new AgentPrincipalService.AtomEvaluation(s.evaluator.union(s.orgUnitGrants.merge(evaluationRows, expanded)),
                 grantIds(evaluationRows, expanded), s.grantSources(evaluationRows, expanded));
     }
-
     private static boolean templateGrantsEnabled(AgentPrincipal principal) {
         return isSystemPreset(principal) && HookAdvisorRegistry.hasEnabledGuard(principal.getHooks());
     }
-
     private static boolean isSystemPreset(AgentPrincipal principal) {
         return principal != null && AgentPrincipal.ORIGIN_SYSTEM_PRESET.equals(principal.getOrigin());
     }
-
     Set<GrantIntersectionEvaluator.PermissionAtom> roleBaselineAtoms(UUID principalId,
                                                                             UUID workspaceId) {
         Set<GrantIntersectionEvaluator.PermissionAtom> baseline = new LinkedHashSet<>(
@@ -204,7 +170,6 @@ public class PrincipalCapSupport {
         }
         return Set.copyOf(baseline);
     }
-
     List<UUID> workspaceRoleIds(UUID principalId, UUID workspaceId) {
         return s.roleBindingRepository
                 .findBySubjectTypeAndScopeTypeAndScopeId(GrantPrincipalPathResolver.AGENT_PRINCIPAL,
@@ -214,7 +179,6 @@ public class PrincipalCapSupport {
                 .map(GrantPresetBinding::getRoleId)
                 .toList();
     }
-
     public Set<GrantIntersectionEvaluator.PermissionAtom> parsePermissions(JsonNode permissions) {
         try {
             return s.evaluator.parse(permissions);
@@ -223,26 +187,22 @@ public class PrincipalCapSupport {
                     "Permission atoms are invalid", e);
         }
     }
-
     boolean isSubset(Set<GrantIntersectionEvaluator.PermissionAtom> candidate,
                              Set<GrantIntersectionEvaluator.PermissionAtom> ceiling) {
         return candidate.stream().allMatch(atom -> isCoveredBy(atom, ceiling));
     }
-
     List<String> exceeding(Set<GrantIntersectionEvaluator.PermissionAtom> cap,
                                    Set<GrantIntersectionEvaluator.PermissionAtom> ceiling) {
         return cap.stream().filter(atom -> !isCoveredBy(atom, ceiling))
                 .map(atom -> atom.actionClass() + "@" + atom.resource())
                 .distinct().sorted().toList();
     }
-
     public boolean isCoveredBy(GrantIntersectionEvaluator.PermissionAtom candidate,
                                 Set<GrantIntersectionEvaluator.PermissionAtom> ceiling) {
         return ceiling.stream().anyMatch(atom -> atom.actionClass().equals(candidate.actionClass())
                 && ToolFaceRegistry.resourceCovers(candidate.actionClass(), atom.resource(),
                         candidate.resource()));
     }
-
     List<String> uncoveredCredentialAtoms(
             Set<GrantIntersectionEvaluator.PermissionAtom> candidate,
             Set<GrantIntersectionEvaluator.PermissionAtom> ceiling) {
@@ -254,7 +214,6 @@ public class PrincipalCapSupport {
                 .sorted()
                 .toList();
     }
-
     public ArrayNode toJson(Set<GrantIntersectionEvaluator.PermissionAtom> permissions) {
         ArrayNode result = s.objectMapper.createArrayNode();
         permissions.stream()

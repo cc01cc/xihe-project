@@ -20,30 +20,20 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
-
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-/**
- * The global calendar read/write face plus the masked workspace busy projection.
- *
- * <p>Calendar is a global module ({@code /calendar}); {@code workspaceId} is an optional body or
- * query filter, never a second calendar route. The page itself is wired by Lead, not here.</p>
- */
 @RestController
 @RequestMapping("/api/v1")
 public class CalendarController {
-
     private final CalendarService calendar;
     private final CalendarOwnerReadService ownerRead;
-
     public CalendarController(CalendarService calendar, CalendarOwnerReadService ownerRead) {
         this.calendar = calendar;
         this.ownerRead = ownerRead;
     }
-
     @GetMapping("/calendar/events")
     @PreAuthorize("isAuthenticated()")
     @PolicyChecked(atom = "action:read", resource = "calendar:event")
@@ -59,12 +49,6 @@ public class CalendarController {
         }
         return Map.of("events", calendar.listMine(actor(), workspaceId, view, from, to));
     }
-
-    /**
-     * The single-event body face. A list/range request never returns another
-     * subject's body; this endpoint is where the four-tier disclosure decision and its one
-     * audit/notice are applied.
-     */
     @GetMapping("/calendar/events/{eventId}")
     @PreAuthorize("isAuthenticated()")
     @PolicyChecked(atom = "action:read", resource = "calendar:event")
@@ -73,8 +57,6 @@ public class CalendarController {
             @RequestParam(value = "reason", required = false) String reason) {
         return ownerRead.readOne(actor(), eventId, reason);
     }
-
-    /** Explicit break-glass read: one calendar, one required reason, one audit row. */
     @GetMapping("/calendar/calendars/{calendarId}/break-glass")
     @PreAuthorize("isAuthenticated()")
     @PolicyChecked(atom = "action:read", resource = "calendar:event")
@@ -87,7 +69,6 @@ public class CalendarController {
         return Map.of("events", calendar.breakGlassRead(actor(), calendarId, view, from, to,
                 reason));
     }
-
     @GetMapping("/calendar/calendars")
     @PreAuthorize("isAuthenticated()")
     @PolicyChecked(atom = "action:read", resource = "calendar:calendar")
@@ -95,7 +76,6 @@ public class CalendarController {
             @RequestParam(value = "reason", required = false) String reason) {
         return Map.of("calendars", calendar.listCalendars(actor(), reason));
     }
-
     @GetMapping("/calendar/calendars/{calendarId}/events")
     @PreAuthorize("isAuthenticated()")
     @PolicyChecked(atom = "action:read", resource = "calendar:event")
@@ -112,7 +92,6 @@ public class CalendarController {
         return Map.of("events", calendar.listSubscribed(actor(), List.of(calendarId), view,
                 from, to));
     }
-
     @PostMapping("/calendar/calendars")
     @PreAuthorize("isAuthenticated()")
     @PolicyChecked(atom = "action:WRITE_WORKSPACE_CONTENT", resource = "calendar:calendar")
@@ -138,7 +117,6 @@ public class CalendarController {
                 request.ownerPrincipalKind(), request.workspaceId(), request.name(),
                 request.timezone(), defaults));
     }
-
     @PatchMapping("/calendar/calendars/{calendarId}")
     @PreAuthorize("isAuthenticated()")
     @PolicyChecked(atom = "action:WRITE_WORKSPACE_CONTENT", resource = "calendar:calendar")
@@ -151,7 +129,6 @@ public class CalendarController {
         return calendar.updateCalendar(UUID.fromString(actor()), calendarId, request.name(),
                 request.timezone(), request.visibility());
     }
-
     @PostMapping("/calendar/events")
     @PreAuthorize("isAuthenticated()")
     @PolicyChecked(atom = "action:WRITE_WORKSPACE_CONTENT", resource = "calendar:event")
@@ -161,7 +138,6 @@ public class CalendarController {
                 request == null ? null : request.workspaceId(), input);
         return ResponseEntity.status(HttpStatus.CREATED).body(created);
     }
-
     @PatchMapping("/calendar/events/{eventId}")
     @PreAuthorize("isAuthenticated()")
     @PolicyChecked(atom = "action:WRITE_WORKSPACE_CONTENT", resource = "calendar:event")
@@ -185,7 +161,6 @@ public class CalendarController {
                     "action must be accept, decline, cancel, or reschedule");
         };
     }
-
     @GetMapping("/workspaces/{workspaceId}/calendar/availability")
     @PreAuthorize("isAuthenticated()")
     @PolicyChecked(atom = "action:read", resource = "calendar:busy")
@@ -195,7 +170,6 @@ public class CalendarController {
             @RequestParam(value = "to", required = false) Instant to) {
         return calendar.teamBusy(actor(), workspaceId, from, to);
     }
-
     private static String actor() {
         String userId = TenantContext.getUserId();
         if (userId == null || userId.isBlank()) {
@@ -204,19 +178,16 @@ public class CalendarController {
         }
         return userId;
     }
-
     public record ParticipantPayload(String type, String id, String label) {
         ParticipantRef toRef() {
             return new ParticipantRef(type, id, label);
         }
     }
-
     public record RefPayload(String type, String id) {
         EventRef toRef() {
             return new EventRef(type, id);
         }
     }
-
     public record CreateRequest(
             UUID workspaceId,
             UUID calendarId,
@@ -238,7 +209,6 @@ public class CalendarController {
             List<RefPayload> refs,
             String conclusion,
             boolean preparationEnabled) {
-
         EventInput input() {
             return new EventInput(view, title, description, startsAt, endsAt, timezone,
                     availability, disturbance, agentQuestionPolicy, visibility, occurrenceKey,
@@ -249,16 +219,13 @@ public class CalendarController {
                     conclusion, preparationEnabled, calendarId, visibilityOverride);
         }
     }
-
     public record PatchRequest(String action, Long expectedRevision, Instant startsAt,
                                Instant endsAt, String timezone) {
     }
-
     public record CalendarRequest(String ownerPrincipalKind, UUID ownerPrincipalId,
                                   UUID workspaceId, String name, String timezone,
                                   CalendarVisibility.Settings visibility) {
     }
-
     public record CalendarPatchRequest(String name, String timezone,
                                        CalendarVisibility.Settings visibility) {
     }

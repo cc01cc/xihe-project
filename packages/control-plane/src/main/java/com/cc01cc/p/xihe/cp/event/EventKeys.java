@@ -2,15 +2,7 @@ package com.cc01cc.p.xihe.cp.event;
 
 import java.util.Objects;
 
-/**
- * Single event-key entry for the control plane.
- *
- * <p>Keys are wire or log facts. Business code should reference these constants instead of
- * repeating string literals. The root checker reads the {@code EventKey.of(...)} declarations
- * and validates owner/kind, duplicate keys, cross-module ownership and alias retirement.</p>
- */
 public final class EventKeys {
-
     public static final EventKey TOKEN = EventKey.of("token", "chat", "sse");
     public static final EventKey DONE = EventKey.of("done", "chat", "sse");
     public static final EventKey ERROR = EventKey.of("error", "chat", "sse");
@@ -44,7 +36,6 @@ public final class EventKeys {
     public static final EventKey STATUS = EventKey.of("status", "chat", "sse");
     public static final EventKey TOOL_CALL = EventKey.of("tool_call", "chat", "sse");
     public static final EventKey TOOL_RESULT = EventKey.of("tool_result", "chat", "sse");
-
     public static final EventKey PARTICIPANT_NOTIFIED =
             EventKey.of("participant_notified", "notifications", "user_sse");
     public static final EventKey USER_QUESTION =
@@ -53,7 +44,6 @@ public final class EventKeys {
             EventKey.of("announcement_changed", "notifications", "user_sse");
     public static final EventKey SECURITY_NOTICE_CREATED =
             EventKey.of("security_notice_created", "notifications", "user_sse");
-
     public static final EventKey SNAPSHOT_REQUIRED =
             EventKey.of("snapshot_required", "workspace", "workspace_event");
     public static final EventKey SCHEDULED_TASKS_CHANGED =
@@ -66,20 +56,11 @@ public final class EventKeys {
             EventKey.of("file_changed", "workspace", "workspace_event");
     public static final EventKey WORKSPACE_EVENT_ERROR =
             EventKey.of("workspace_event_error", "workspace", "workspace_event");
-
-    /**
-     * The canonical log key for a messages read that must be paged.
-     *
-     */
     public static final EventKey MESSAGES_PAGE_REQUIRED =
             EventKey.of("messages_page_required", "messages", "log");
-
     private EventKeys() {
     }
-
-    /** One declared event key with its ownership and surface kind. */
     public record EventKey(String key, String owner, String kind) {
-
         public EventKey {
             Objects.requireNonNull(key, "key");
             Objects.requireNonNull(owner, "owner");
@@ -88,7 +69,6 @@ public final class EventKeys {
                 throw new IllegalArgumentException("event key, owner and kind must be non-blank");
             }
         }
-
         public static EventKey of(String key, String owner, String kind) {
             return new EventKey(key, owner, kind);
         }

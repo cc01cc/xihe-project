@@ -2,25 +2,17 @@ package com.cc01cc.p.xihe.cp.chat;
 
 import tools.jackson.databind.node.ObjectNode;
 import org.junit.jupiter.api.Test;
-
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * Read envelope + two-run diff, pure logic (no DB). Absence is
- * named, cross-session diffs are rejected, and every diff class has a case.
- */
 class ContextFingerprintReadServiceTest {
-
     private static final String SESSION = "session-1";
-
     private static ObjectNode document(Object history) {
         Map<String, Object> layers = new LinkedHashMap<>();
         layers.put("template", Map.of("templateId", "tpl-1", "version", 2));
@@ -32,12 +24,10 @@ class ContextFingerprintReadServiceTest {
         layers.put("config", Map.of("instructions", "i"));
         return ContextFingerprintCalculator.calculate(layers, Map.of("content", "c"), 1);
     }
-
     private static ContextFingerprintReadService.View view(String runId, ObjectNode stored) {
         return ContextFingerprintReadService.view(runId, SESSION, stored,
                 ContextFingerprintReadService.DispatchState.DISPATCHED);
     }
-
     @Test
     void storedDocumentIsAvailableAndNullColumnIsNamed() {
         ObjectNode stored = document(List.of("a"));
@@ -45,22 +35,18 @@ class ContextFingerprintReadServiceTest {
         assertTrue(present.available());
         assertNull(present.reason());
         assertEquals(stored, present.fingerprint());
-
         ContextFingerprintReadService.View noDispatch = ContextFingerprintReadService.view(
                 "run-2", SESSION, null, ContextFingerprintReadService.DispatchState.NOT_DISPATCHED);
         assertFalse(noDispatch.available());
         assertEquals("not_dispatched", noDispatch.reason());
-
         ContextFingerprintReadService.View legacy = ContextFingerprintReadService.view(
                 "run-3", SESSION, null, ContextFingerprintReadService.DispatchState.DISPATCHED);
         assertFalse(legacy.available());
         assertEquals("pre_plan", legacy.reason());
-
         ContextFingerprintReadService.View unknown = ContextFingerprintReadService.view(
                 "run-4", SESSION, null, ContextFingerprintReadService.DispatchState.UNKNOWN);
         assertEquals("pre_plan", unknown.reason());
     }
-
     @Test
     void unchangedWhenBothDocumentsAreIdentical() {
         ObjectNode same = document(List.of("a", "b"));
@@ -73,7 +59,6 @@ class ContextFingerprintReadServiceTest {
                 "tools is the only layer CP cannot see; it stays unavailable, never 'unchanged'");
         assertEquals("tools", diff.path("summary").path("unavailableLayers").get(0).asText());
     }
-
     @Test
     void changedSameShapeWhenContentChangesButCountAndBytesStayEqual() {
         ObjectNode left = document(List.of("aaaa"));
@@ -88,7 +73,6 @@ class ContextFingerprintReadServiceTest {
         assertEquals(0, history.path("bytesDelta").asInt());
         assertEquals("history", diff.path("summary").path("changedLayers").get(0).asText());
     }
-
     @Test
     void grewAndShrankUseTheRightDirection() {
         ObjectNode small = document(List.of("a"));
@@ -100,7 +84,6 @@ class ContextFingerprintReadServiceTest {
         assertEquals("changed(grew)", grew);
         assertEquals("changed(shrank)", shrank);
     }
-
     @Test
     void addedAndRemovedWhenALayerExistsOnlyOnOneSide() {
         ObjectNode full = document(List.of("a"));
@@ -113,7 +96,6 @@ class ContextFingerprintReadServiceTest {
                 view("run-1", full), view("run-2", withoutHistory));
         assertEquals("removed", removed.path("layers").path("history").path("status").asText());
     }
-
     @Test
     void unavailableIsNeverDowngradedToUnchanged() {
         ObjectNode ok = document(List.of("a"));
@@ -122,14 +104,12 @@ class ContextFingerprintReadServiceTest {
         assertEquals("unavailable", diff.path("status").asText());
         assertEquals("against", diff.path("sides").get(0).path("side").asText());
         assertEquals("disabled", diff.path("sides").get(0).path("status").asText());
-
         ContextFingerprintReadService.View legacy = ContextFingerprintReadService.view(
                 "run-3", SESSION, null, ContextFingerprintReadService.DispatchState.DISPATCHED);
         ObjectNode legacyDiff = ContextFingerprintReadService.diff(legacy, view("run-4", ok));
         assertEquals("unavailable", legacyDiff.path("status").asText());
         assertEquals("pre_plan", legacyDiff.path("sides").get(0).path("reason").asText());
     }
-
     @Test
     void layerLevelUnavailableKeepsItsReason() {
         Map<String, Object> layers = new LinkedHashMap<>();
@@ -143,7 +123,6 @@ class ContextFingerprintReadServiceTest {
         assertTrue(diff.path("summary").path("unavailableLayers").toString().contains("\"tools\""),
                 "tools must be listed as unavailable, not folded into unchanged");
     }
-
     @Test
     void crossSessionDiffIsRejected() {
         ContextFingerprintReadService.View left = ContextFingerprintReadService.view(
@@ -154,7 +133,6 @@ class ContextFingerprintReadServiceTest {
                 () -> ContextFingerprintReadService.diff(left, right));
         assertTrue(error.getMessage().contains("DIFF_SESSION_MISMATCH"));
     }
-
     @Test
     void dispatchAttemptIsReportedOnBothSides() {
         ObjectNode doc = document(List.of("a"));
@@ -162,7 +140,6 @@ class ContextFingerprintReadServiceTest {
         assertEquals(1, diff.path("dispatchAttempt").path("against").asInt());
         assertEquals(1, diff.path("dispatchAttempt").path("current").asInt());
     }
-
     @Test
     void blankRunIdOrSessionIdIsRejected() {
         assertThrows(IllegalArgumentException.class, () -> ContextFingerprintReadService.view(

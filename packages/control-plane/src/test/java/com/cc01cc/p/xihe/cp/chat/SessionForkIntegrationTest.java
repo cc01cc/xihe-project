@@ -2,7 +2,6 @@ package com.cc01cc.p.xihe.cp.chat;
 
 import com.cc01cc.p.xihe.cp.support.TestAgentPrincipals;
 import com.cc01cc.p.xihe.cp.integration.WorkspaceFixture;
-
 import com.cc01cc.p.xihe.cp.AbstractIntegrationTest;
 import com.cc01cc.p.xihe.cp.auth.AuthResponse;
 import com.cc01cc.p.xihe.cp.auth.RegisterRequest;
@@ -59,7 +58,6 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.web.client.HttpServerErrorException;
 import org.awaitility.Awaitility;
-
 import java.io.IOException;
 import java.nio.file.FileVisitResult;
 import java.nio.file.Files;
@@ -77,7 +75,6 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
-
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -93,15 +90,12 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
 class SessionForkIntegrationTest extends AbstractIntegrationTest {
-
     private static final Path BLOB_ROOT = Paths.get(
             System.getProperty("java.io.tmpdir"), "xihe-session-fork-it-" + UUID.randomUUID());
-
     @DynamicPropertySource
     static void registerAttachmentRoot(DynamicPropertyRegistry registry) {
         registry.add("XIHE_FILES_BASE_PATH", () -> BLOB_ROOT.toString());
     }
-
     @Autowired private ObjectMapper objectMapper;
     @Autowired private UserRepository userRepository;
     @Autowired private WorkspaceRepository workspaceRepository;
@@ -111,7 +105,6 @@ class SessionForkIntegrationTest extends AbstractIntegrationTest {
     @Autowired private WorkspaceAgentRepository workspaceAgentRepository;
     @Autowired private SessionRepository sessionRepository;
     @Autowired private SessionParticipantRepository sessionParticipantRepository;
-
     @Autowired
     private com.cc01cc.p.xihe.cp.provider.repository.ProviderConnectionRepository providerConnectionRepository;
     @Autowired private SessionService sessionService;
@@ -130,12 +123,10 @@ class SessionForkIntegrationTest extends AbstractIntegrationTest {
     @MockitoSpyBean private ChatRunCancellationService cancellationSpy;
     @MockitoSpyBean
     private ChatAttachmentService attachmentSpy;
-
     private String userId;
     private String workspaceId;
     private String authToken;
     private UUID principalId;
-
     @BeforeEach
     void registerUserAndWorkspace() throws Exception {
         String email = "session-fork-" + UUID.randomUUID().toString().substring(0, 8) + "@test.com";
@@ -146,7 +137,6 @@ class SessionForkIntegrationTest extends AbstractIntegrationTest {
                 AuthResponse.class);
         assertEquals(HttpStatus.CREATED, registered.getStatusCode());
         authToken = registered.getBody().getAccessToken();
-
         User user = userRepository.findByEmail(email).orElseThrow();
         userId = user.getId().toString();
         workspaceId = workspaceFixture.ensureOwnedWorkspace(user.getId()).getId().toString();
@@ -155,7 +145,6 @@ class SessionForkIntegrationTest extends AbstractIntegrationTest {
         }
         principalId = createBoundPrincipal();
     }
-
     @AfterAll
     static void cleanupTemporaryAttachmentRoot() throws IOException {
         if (!Files.exists(BLOB_ROOT)) {
@@ -167,7 +156,6 @@ class SessionForkIntegrationTest extends AbstractIntegrationTest {
                 Files.delete(file);
                 return FileVisitResult.CONTINUE;
             }
-
             @Override
             public FileVisitResult postVisitDirectory(Path directory, IOException error) throws IOException {
                 if (error != null) {
@@ -178,13 +166,11 @@ class SessionForkIntegrationTest extends AbstractIntegrationTest {
             }
         });
     }
-
     @Test
     void forkEndpointCopiesIndependentRowsReplaysAndSurvivesParentDeletion() throws Exception {
         byte[] bytes = "fork attachment bytes".getBytes(java.nio.charset.StandardCharsets.UTF_8);
         Source source = createSource(bytes, false);
         reduceWorkspaceCapToReadOnly();
-
         ResponseEntity<Map> created = postFork(source, "fork-key-success", source.anchorMessageId());
         assertEquals(HttpStatus.CREATED, created.getStatusCode());
         String childId = (String) created.getBody().get("id");
@@ -194,17 +180,13 @@ class SessionForkIntegrationTest extends AbstractIntegrationTest {
         assertEquals(source.session().getId().toString(), created.getBody().get("spawnedFromSessionId"));
         assertEquals(source.runId(), created.getBody().get("spawnedFromRunId"));
         assertNotNull(created.getBody().get("spawnedAt"));
-
         Session child = sessionRepository.findById(UUID.fromString(childId)).orElseThrow();
         assertEquals(Session.KIND_FORK, child.getKind());
         assertEquals(principalId,
                 sessionParticipantRepository.defaultToPrincipalId(child.getId()).orElse(null),
                 "PLAN-0689 A7: the fork child's identity is its PRIMARY participant");
-        // There is no per-Session cap column — a fork's cap is resolved live from its own
-        // principal + binding, so there is no frozen copy to compare here.
         assertEquals(source.session().getId(), child.getSpawnedFromSessionId());
         assertEquals(UUID.fromString(source.runId()), child.getSpawnedFromRunId());
-
         List<Message> childMessages = messageRepository.findBySessionIdOrderByCreatedAtAsc(childId);
         assertEquals(2, childMessages.size());
         assertTrue(childMessages.stream().anyMatch(message -> "parent prompt".equals(message.getContent())));
@@ -216,7 +198,6 @@ class SessionForkIntegrationTest extends AbstractIntegrationTest {
         assertEquals("call-fork-1", objectMapper.readTree(childAssistant.getToolCalls())
                         .path("calls").get(0).path("id").asText(),
                 "PLAN-0572: the tool-call snapshot is copied with the message");
-
         String childPromptId = childMessages.stream()
                 .filter(message -> "parent prompt".equals(message.getContent()))
                 .findFirst().orElseThrow().getId().toString();
@@ -228,7 +209,6 @@ class SessionForkIntegrationTest extends AbstractIntegrationTest {
         try (var content = fileStorageService.open(childFile.content())) {
             assertArrayEquals(bytes, content.readAllBytes());
         }
-
         var forkEvent = eventStoreService.read(childId, 0L, branchPathService.rootVisibility(childId)).stream()
                 .filter(event -> "session.forked".equals(event.getEventType())).findFirst().orElseThrow();
         assertNull(forkEvent.getBranchId());
@@ -242,7 +222,6 @@ class SessionForkIntegrationTest extends AbstractIntegrationTest {
         assertFalse(seed.has("summary"));
         assertFalse(seed.has("summaryHash"));
         assertFalse(seed.path("contextEpoch").asText().isBlank());
-
         ResponseEntity<Map> replay = postFork(source, "fork-key-success", source.anchorMessageId());
         assertEquals(HttpStatus.OK, replay.getStatusCode());
         assertEquals(childId, replay.getBody().get("id"));
@@ -251,11 +230,9 @@ class SessionForkIntegrationTest extends AbstractIntegrationTest {
         assertEquals(UUID.fromString(childId), forkRequestRepository
                 .findBySourceSessionIdAndIdempotencyKey(source.session().getId(), "fork-key-success")
                 .orElseThrow().getChildSessionId());
-
         ResponseEntity<Map> conflict = postFork(source, "fork-key-success", UUID.randomUUID().toString());
         assertEquals(HttpStatus.CONFLICT, conflict.getStatusCode());
         assertEquals("IDEMPOTENCY_KEY_CONFLICT", conflict.getBody().get("code"));
-
         ResponseEntity<List<Map<String, Object>>> messages = getChildMessages(childId);
         assertEquals(2, messages.getBody().size());
         for (Map<String, Object> message : messages.getBody()) {
@@ -267,7 +244,6 @@ class SessionForkIntegrationTest extends AbstractIntegrationTest {
         assertEquals(1, messages.getBody().stream()
                 .filter(message -> message.containsKey("toolCalls"))
                 .count(), "PLAN-0572: forked history still projects the copied snapshot");
-
         sessionService.delete(source.session().getId().toString(), userId, workspaceId);
         assertTrue(sessionRepository.findById(source.session().getId()).isEmpty());
         Session survivingChild = sessionRepository.findById(UUID.fromString(childId)).orElseThrow();
@@ -279,7 +255,6 @@ class SessionForkIntegrationTest extends AbstractIntegrationTest {
         }
         assertEquals(List.of(UUID.fromString(childId)), sessionIds(
                 principalPathResolver.resolveAgent(userId, workspaceId, childId)));
-
         ResponseEntity<Map> replayAfterParentDelete = postFork(
                 source, "fork-key-success", source.anchorMessageId());
         assertEquals(HttpStatus.OK, replayAfterParentDelete.getStatusCode());
@@ -292,7 +267,6 @@ class SessionForkIntegrationTest extends AbstractIntegrationTest {
                         + " join messages m on m.id = ma.message_id where m.session_id = ?",
                 UUID.fromString(childId)));
     }
-
     @Test
     void forkRejectsMissingOrNullBranchAndAnchorFieldsAsInvalidRequest() {
         String sourceSessionId = UUID.randomUUID().toString();
@@ -300,7 +274,6 @@ class SessionForkIntegrationTest extends AbstractIntegrationTest {
                 Map.of("anchorMessageId", UUID.randomUUID().toString()));
         assertEquals(HttpStatus.BAD_REQUEST, missingBranch.getStatusCode());
         assertEquals("INVALID_REQUEST", missingBranch.getBody().get("code"));
-
         Map<String, Object> nullAnchorBody = new java.util.HashMap<>();
         nullAnchorBody.put("sourceBranchId", UUID.randomUUID().toString());
         nullAnchorBody.put("anchorMessageId", null);
@@ -308,7 +281,6 @@ class SessionForkIntegrationTest extends AbstractIntegrationTest {
         assertEquals(HttpStatus.BAD_REQUEST, nullAnchor.getStatusCode());
         assertEquals("INVALID_REQUEST", nullAnchor.getBody().get("code"));
     }
-
     @Test
     void forkAcceptsVisibleAncestorAnchorOnSelectedDescendantPath() throws Exception {
         Source source = createSource("ancestor path bytes".getBytes(java.nio.charset.StandardCharsets.UTF_8), false);
@@ -323,7 +295,6 @@ class SessionForkIntegrationTest extends AbstractIntegrationTest {
         descendant.setIdempotencyKey("seed-descendant-branch");
         descendant.setRequestHash("a".repeat(64));
         sessionBranchRepository.saveAndFlush(descendant);
-
         ResponseEntity<Map> result = postForkBody(source.session().getId().toString(), "ancestor-anchor",
                 Map.of("sourceBranchId", descendantBranchId.toString(),
                         "anchorMessageId", source.anchorMessageId()));
@@ -331,7 +302,6 @@ class SessionForkIntegrationTest extends AbstractIntegrationTest {
         String childId = (String) result.getBody().get("id");
         assertEquals(2, messageRepository.findBySessionIdOrderByCreatedAtAsc(childId).size());
     }
-
     @Test
     void forkFromTerminalAnchorSucceedsWhileUnrelatedRunIsActiveAndExcludesLaterEvents() throws Exception {
         Source source = createSource("active run cutoff bytes".getBytes(java.nio.charset.StandardCharsets.UTF_8), false);
@@ -339,7 +309,6 @@ class SessionForkIntegrationTest extends AbstractIntegrationTest {
                 userId, workspaceId, "active-after-anchor", "b".repeat(64), "openai", "gpt-test", "none", "running");
         activeRun.setBranchId(source.branchId());
         activeRun = chatRunRepository.saveAndFlush(activeRun);
-
         Message laterPrompt = new Message(source.session().getId().toString(), MessageRole.USER, "future active prompt");
         laterPrompt.setRunId(activeRun.getId().toString());
         laterPrompt.setBranchId(source.branchId());
@@ -349,13 +318,11 @@ class SessionForkIntegrationTest extends AbstractIntegrationTest {
         eventStoreService.append(source.session().getId().toString(), workspaceId, userId,
                 "prompt.admitted", Map.of("message", Map.of("role", "human", "content", "future active prompt")),
                 activeRun.getId().toString(), source.branchId());
-
         ResponseEntity<Map> response = postFork(source, "fork-with-unrelated-active-run", source.anchorMessageId());
         assertEquals(HttpStatus.CREATED, response.getStatusCode());
         String childId = (String) response.getBody().get("id");
         assertEquals("running", chatRunRepository.findById(activeRun.getId()).orElseThrow().getStatus());
         assertFalse(chatRunRepository.existsBySessionId(childId), "fork must not copy ChatRun rows");
-
         List<Message> childMessages = messageRepository.findBySessionIdOrderByCreatedAtAsc(childId);
         assertEquals(2, childMessages.size());
         assertTrue(childMessages.stream().noneMatch(message -> "future active prompt".equals(message.getContent())));
@@ -366,7 +333,6 @@ class SessionForkIntegrationTest extends AbstractIntegrationTest {
         assertTrue(seedMessages.findValuesAsString("content").stream()
                 .noneMatch(content -> "future active prompt".equals(content)));
     }
-
     @Test
     void directAttachmentDeleteWaitsForForkCopyAndChildBytesRemainIndependent() throws Exception {
         byte[] bytes = "direct delete race bytes".getBytes(java.nio.charset.StandardCharsets.UTF_8);
@@ -382,7 +348,6 @@ class SessionForkIntegrationTest extends AbstractIntegrationTest {
         }).when(attachmentSpy).copyForFork(ArgumentMatchers.any(UUID.class), ArgumentMatchers.anyString(),
                 ArgumentMatchers.anyString(), ArgumentMatchers.anyString(), ArgumentMatchers.anyString(),
                 ArgumentMatchers.anyString(), ArgumentMatchers.anyString());
-
         ExecutorService executor = Executors.newFixedThreadPool(2);
         Future<ResponseEntity<Map>> forkFuture = executor.submit(
                 () -> postFork(source, "fork-before-direct-delete", source.anchorMessageId()));
@@ -395,13 +360,11 @@ class SessionForkIntegrationTest extends AbstractIntegrationTest {
                                             + "AND state = 'active' AND wait_event_type = 'Lock' "
                                             + "AND query ILIKE '%files%'", Integer.class) > 0,
                             "direct attachment delete must wait on the File row locked by fork"));
-
             releaseCopy.countDown();
             ResponseEntity<Map> forked = forkFuture.get(10, TimeUnit.SECONDS);
             ResponseEntity<Map> deleted = deleteFuture.get(10, TimeUnit.SECONDS);
             assertEquals(HttpStatus.CREATED, forked.getStatusCode());
             assertEquals(HttpStatus.OK, deleted.getStatusCode());
-
             String childId = (String) forked.getBody().get("id");
             assertTrue(fileBindingService.findChatAttachment(source.file().fileId()).isEmpty());
             String childPromptId = messageRepository
@@ -419,13 +382,11 @@ class SessionForkIntegrationTest extends AbstractIntegrationTest {
             executor.shutdownNow();
         }
     }
-
     @Test
     void directAttachmentDeleteBeforeForkRejectsChangedSourceWithoutPublishingChild() throws Exception {
         Source source = createSource("delete-first bytes".getBytes(java.nio.charset.StandardCharsets.UTF_8), false);
         ResponseEntity<Map> deleted = deleteAttachment(source);
         assertEquals(HttpStatus.OK, deleted.getStatusCode());
-
         ResponseEntity<Map> fork = postFork(source, "fork-after-direct-delete", source.anchorMessageId());
         assertEquals(HttpStatus.CONFLICT, fork.getStatusCode());
         assertEquals("FORK_SOURCE_ATTACHMENT_CHANGED", fork.getBody().get("code"));
@@ -439,7 +400,6 @@ class SessionForkIntegrationTest extends AbstractIntegrationTest {
                         + " join messages m on m.id = ma.message_id where m.session_id = ?",
                 request.getChildSessionId()));
     }
-
     @Test
     void branchRoutesListCreateReplayAndUseV43AnchorOwnerAsParent() throws Exception {
         Source source = createSource("branch route bytes".getBytes(java.nio.charset.StandardCharsets.UTF_8), false);
@@ -449,38 +409,32 @@ class SessionForkIntegrationTest extends AbstractIntegrationTest {
         assertEquals(1, initialItems.size());
         assertEquals(source.branchId(), initialItems.get(0).get("branchId"));
         assertNull(initialItems.get(0).get("parentBranchId"));
-
         ResponseEntity<Map> created = postBranch(source, "branch-key-one",
                 source.branchId(), source.anchorMessageId());
         assertEquals(HttpStatus.CREATED, created.getStatusCode());
         String firstBranchId = (String) created.getBody().get("branchId");
         assertEquals(source.branchId(), created.getBody().get("parentBranchId"));
         assertEquals(source.anchorMessageId(), created.getBody().get("forkPointMessageId"));
-
         ResponseEntity<Map> replay = postBranch(source, "branch-key-one",
                 source.branchId(), source.anchorMessageId());
         assertEquals(HttpStatus.CREATED, replay.getStatusCode());
         assertEquals(created.getBody(), replay.getBody());
-
         ResponseEntity<Map> conflict = postBranch(source, "branch-key-one",
                 source.branchId(), UUID.randomUUID().toString());
         assertEquals(HttpStatus.CONFLICT, conflict.getStatusCode());
         assertEquals("IDEMPOTENCY_KEY_CONFLICT", conflict.getBody().get("code"));
-
         ResponseEntity<Map> descendant = postBranch(source, "branch-key-two",
                 firstBranchId, source.anchorMessageId());
         assertEquals(HttpStatus.CREATED, descendant.getStatusCode());
         assertEquals(source.branchId(), descendant.getBody().get("parentBranchId"),
                 "V43 stores the branch that owns the visible anchor as the child parent");
         assertNotEquals(firstBranchId, descendant.getBody().get("parentBranchId"));
-
         ResponseEntity<Map> finalList = getBranches(source.session().getId().toString());
         List<Map<String, Object>> finalItems = (List<Map<String, Object>>) finalList.getBody().get("items");
         assertEquals(3, finalItems.size());
         assertTrue(finalItems.stream().anyMatch(item -> firstBranchId.equals(item.get("branchId"))));
         assertTrue(finalItems.stream().anyMatch(item -> descendant.getBody().get("branchId").equals(item.get("branchId"))));
     }
-
     @Test
     void branchScopedMessageReadUsesVisiblePathCutoff() throws Exception {
         Source source = createSource("branch messages bytes".getBytes(java.nio.charset.StandardCharsets.UTF_8), false);
@@ -490,18 +444,15 @@ class SessionForkIntegrationTest extends AbstractIntegrationTest {
                 userMessage.getId().toString());
         assertEquals(HttpStatus.CREATED, branch.getStatusCode());
         String branchId = (String) branch.getBody().get("branchId");
-
         ResponseEntity<List<Map<String, Object>>> visible = getMessages(
                 source.session().getId().toString(), branchId);
         assertEquals(HttpStatus.OK, visible.getStatusCode());
         assertEquals(1, visible.getBody().size());
         assertEquals("parent prompt", visible.getBody().get(0).get("content"));
-
         ResponseEntity<Map> missingSelector = getMessagesWithoutBranch(source.session().getId().toString());
         assertEquals(HttpStatus.BAD_REQUEST, missingSelector.getStatusCode());
         assertEquals("INVALID_REQUEST", missingSelector.getBody().get("code"));
     }
-
     @Test
     void branchCreateReturnsBranchLockWhileSessionHasActiveRun() throws Exception {
         Source source = createSource("branch lock bytes".getBytes(java.nio.charset.StandardCharsets.UTF_8), false);
@@ -509,7 +460,6 @@ class SessionForkIntegrationTest extends AbstractIntegrationTest {
                 userId, workspaceId, "active-branch-lock", "a".repeat(64), "provider", "model", "none", "running");
         active.setBranchId(source.branchId());
         chatRunRepository.saveAndFlush(active);
-
         ResponseEntity<Map> response = postBranch(source, "branch-key-active",
                 source.branchId(), source.anchorMessageId());
         assertEquals(HttpStatus.CONFLICT, response.getStatusCode());
@@ -517,21 +467,18 @@ class SessionForkIntegrationTest extends AbstractIntegrationTest {
         assertEquals(1, sessionBranchRepository.findBySessionIdOrderByCreatedAtAscIdAsc(
                 source.session().getId().toString()).size());
     }
-
     @Test
     void publicCompactRequiresAndPersistsTheSelectedBranch() throws Exception {
         Source source = createSource("manual compact branch bytes".getBytes(java.nio.charset.StandardCharsets.UTF_8), false);
         ResponseEntity<Map> missingBranch = postCompact(source.session().getId().toString(), Map.of());
         assertEquals(HttpStatus.BAD_REQUEST, missingBranch.getStatusCode());
         assertEquals("INVALID_REQUEST", missingBranch.getBody().get("code"));
-
         ResponseEntity<Map> compacted = postCompact(source.session().getId().toString(),
                 Map.of("branchId", source.branchId()));
         assertEquals(HttpStatus.OK, compacted.getStatusCode());
         assertEquals("compaction.manual_applied", compacted.getBody().get("eventType"));
         assertTrue(compacted.getBody().containsKey("createdAt"));
         assertFalse(compacted.getBody().containsKey("created_at"));
-
         var branchVisibility = branchPathService.resolveVisibility(
                 source.session().getId().toString(), source.branchId());
         var manualEvent = eventStoreService.read(source.session().getId().toString(), 0L, branchVisibility).stream()
@@ -540,7 +487,6 @@ class SessionForkIntegrationTest extends AbstractIntegrationTest {
         assertEquals(source.branchId(), manualEvent.getBranchId());
         assertNull(manualEvent.getCorrelationId());
     }
-
     @Test
     void copyingRequestRejectsSameKeyReplayAndSessionDeleteBeforeSideEffects() throws Exception {
         Source source = createSource("copying gate bytes".getBytes(java.nio.charset.StandardCharsets.UTF_8), false);
@@ -555,23 +501,19 @@ class SessionForkIntegrationTest extends AbstractIntegrationTest {
         }).when(attachmentSpy).copyForFork(ArgumentMatchers.any(UUID.class), ArgumentMatchers.anyString(),
                 ArgumentMatchers.anyString(), ArgumentMatchers.anyString(), ArgumentMatchers.anyString(),
                 ArgumentMatchers.anyString(), ArgumentMatchers.anyString());
-
         ExecutorService executor = Executors.newSingleThreadExecutor();
         Future<ResponseEntity<Map>> forkFuture = executor.submit(
                 () -> postFork(source, "fork-key-copying", source.anchorMessageId()));
         try {
             assertTrue(copyEntered.await(10, TimeUnit.SECONDS), "fork did not reach the copy barrier");
-
             ResponseEntity<Map> duplicate = postFork(source, "fork-key-copying", source.anchorMessageId());
             assertEquals(HttpStatus.CONFLICT, duplicate.getStatusCode());
             assertEquals("IDEMPOTENCY_REQUEST_IN_PROGRESS", duplicate.getBody().get("code"));
-
             ResponseEntity<Map> deletion = deleteSession(source.session().getId().toString());
             assertEquals(HttpStatus.CONFLICT, deletion.getStatusCode());
             assertEquals("FORK_REQUEST_IN_PROGRESS", deletion.getBody().get("code"));
             verify(cancellationSpy, never()).cancelInFlightForSession(
                     source.session().getId().toString(), userId, workspaceId, "session_deleted");
-
             releaseCopy.countDown();
             ResponseEntity<Map> completed = forkFuture.get(10, TimeUnit.SECONDS);
             assertEquals(HttpStatus.CREATED, completed.getStatusCode());
@@ -580,31 +522,20 @@ class SessionForkIntegrationTest extends AbstractIntegrationTest {
             executor.shutdownNow();
         }
     }
-
     @Test
     void deleteIntentBarrierRejectsForkClaimAndResumedDeleteCompletes() throws Exception {
         Source source = createSource("delete intent bytes".getBytes(java.nio.charset.StandardCharsets.UTF_8), false);
         String sessionId = source.session().getId().toString();
-
-        // First DELETE segment commits the durable intent inside the short lock
-        // (SessionController calls beginDeleteIntent before lock-free side effects).
         sessionService.beginDeleteIntent(sessionId, userId, workspaceId);
         assertNotNull(sessionRepository.findById(source.session().getId()).orElseThrow().getDeleteRequestedAt());
-
-        // A fork claim landing in the delete window is rejected before any claim row exists.
         ResponseEntity<Map> forked = postFork(source, "fork-key-deleting", source.anchorMessageId());
         assertEquals(HttpStatus.CONFLICT, forked.getStatusCode());
         assertEquals("SESSION_DELETING", forked.getBody().get("code"));
         assertTrue(forkRequestRepository
                 .findBySourceSessionIdAndIdempotencyKey(source.session().getId(), "fork-key-deleting").isEmpty());
-
-        // The mutation guard surfaces the same barrier.
         CpApiException mutation = assertThrows(CpApiException.class,
                 () -> sessionService.lockCurrentForMutation(sessionId, userId, workspaceId));
         assertEquals("SESSION_DELETING", mutation.getCode());
-
-        // A retried DELETE resumes from the recorded intent (re-entrant, no undo path)
-        // and finishes; the marker disappears together with the row.
         ResponseEntity<Map> deletion = deleteSession(sessionId);
         assertEquals(HttpStatus.NO_CONTENT, deletion.getStatusCode());
         assertTrue(sessionRepository.findById(source.session().getId()).isEmpty());
@@ -615,12 +546,10 @@ class SessionForkIntegrationTest extends AbstractIntegrationTest {
                 "select count(*) from messages where session_id = ?", Integer.class, source.session().getId());
         assertEquals(0, messages);
     }
-
     @Test
     void forkWithoutIdempotencyKeyIsRejected() throws Exception {
         Source source = createSource("missing idempotency key bytes"
                 .getBytes(java.nio.charset.StandardCharsets.UTF_8), false);
-
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(authToken);
         headers.setContentType(MediaType.APPLICATION_JSON);
@@ -630,7 +559,6 @@ class SessionForkIntegrationTest extends AbstractIntegrationTest {
         ResponseEntity<Map> response = restClient.exchange(
                 url("/api/v1/sessions/" + source.session().getId() + "/fork"),
                 HttpMethod.POST, new HttpEntity<>(body, headers), Map.class);
-
         assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
         assertEquals("IDEMPOTENCY_KEY_REQUIRED", response.getBody().get("code"));
         assertEquals(0, jdbcTemplate.queryForObject(
@@ -638,17 +566,14 @@ class SessionForkIntegrationTest extends AbstractIntegrationTest {
                 Integer.class, source.session().getId()),
                 "a rejected fork must not reserve a request row");
     }
-
     @Test
     void sameAnchorDifferentKeysCreateDistinctChildren() throws Exception {
         Source source = createSource("distinct idempotency keys bytes"
                 .getBytes(java.nio.charset.StandardCharsets.UTF_8), false);
-
         ResponseEntity<Map> first = postFork(source, "fork-key-distinct-one", source.anchorMessageId());
         ResponseEntity<Map> second = postFork(source, "fork-key-distinct-two", source.anchorMessageId());
         assertEquals(HttpStatus.CREATED, first.getStatusCode());
         assertEquals(HttpStatus.CREATED, second.getStatusCode());
-
         String firstChild = (String) first.getBody().get("id");
         String secondChild = (String) second.getBody().get("id");
         assertNotNull(firstChild);
@@ -662,7 +587,6 @@ class SessionForkIntegrationTest extends AbstractIntegrationTest {
                 "select count(*) from sessions where kind = ? and spawned_from_session_id = ?",
                 Integer.class, Session.KIND_FORK, source.session().getId()));
     }
-
     @Test
     void forkWithoutAgentPrincipalIsRejected() throws Exception {
         com.cc01cc.p.xihe.cp.provider.entity.ProviderConnection openaiConnection = ChatBindingTestSupport.ensureChatConnection(
@@ -673,7 +597,6 @@ class SessionForkIntegrationTest extends AbstractIntegrationTest {
                 "a principal-less Session has no PRIMARY participant to fork from");
         String sessionId = principalless.getId().toString();
         String branchId = branchPathService.ensureRootBranchId(sessionId);
-
         String runId = UUID.randomUUID().toString();
         ChatRun run = new ChatRun(runId, sessionId, userId, workspaceId,
                 "no-principal-" + runId, "a".repeat(64), "openai", "gpt-test", "none", "succeeded");
@@ -681,7 +604,6 @@ class SessionForkIntegrationTest extends AbstractIntegrationTest {
         run.setTerminalAt(Instant.now());
         run.setTerminalOutcome("success");
         run = chatRunRepository.saveAndFlush(run);
-
         Message userMessage = new Message(sessionId, MessageRole.USER, "principal-less prompt");
         userMessage.setRunId(runId);
         userMessage.setBranchId(branchId);
@@ -693,7 +615,6 @@ class SessionForkIntegrationTest extends AbstractIntegrationTest {
         run.setUserMessageId(userMessage.getId().toString());
         run.setAssistantMessageId(assistantMessage.getId().toString());
         chatRunRepository.saveAndFlush(run);
-
         ResponseEntity<Map> response = postForkBody(sessionId, "fork-key-no-principal",
                 Map.of("sourceBranchId", branchId,
                         "anchorMessageId", assistantMessage.getId().toString()));
@@ -702,12 +623,10 @@ class SessionForkIntegrationTest extends AbstractIntegrationTest {
         assertTrue(forkRequestRepository
                 .findBySourceSessionIdAndIdempotencyKey(principalless.getId(), "fork-key-no-principal").isEmpty());
     }
-
     @Test
     void forkByNonOwnerReturnsNotFound() throws Exception {
         Source source = createSource("non-owner fork bytes"
                 .getBytes(java.nio.charset.StandardCharsets.UTF_8), false);
-
         String otherEmail = "session-fork-other-" + UUID.randomUUID().toString().substring(0, 8) + "@test.com";
         ResponseEntity<AuthResponse> registered = restClient.postForEntity(
                 url("/api/v1/auth/register"),
@@ -716,10 +635,8 @@ class SessionForkIntegrationTest extends AbstractIntegrationTest {
                 AuthResponse.class);
         assertEquals(HttpStatus.CREATED, registered.getStatusCode());
         String otherToken = registered.getBody().getAccessToken();
-        // A workspace context is required before the ownership 404 under test.
         workspaceFixture.ensureOwnedWorkspace(
                 UUID.fromString(registered.getBody().getUser().getId()), "Fork non-owner workspace");
-
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(otherToken);
         headers.setContentType(MediaType.APPLICATION_JSON);
@@ -730,25 +647,21 @@ class SessionForkIntegrationTest extends AbstractIntegrationTest {
         ResponseEntity<Map> response = restClient.exchange(
                 url("/api/v1/sessions/" + source.session().getId() + "/fork"),
                 HttpMethod.POST, new HttpEntity<>(body, headers), Map.class);
-
         assertEquals(HttpStatus.NOT_FOUND, response.getStatusCode());
         assertEquals("SESSION_NOT_FOUND", response.getBody().get("code"));
         assertEquals(0, jdbcTemplate.queryForObject(
                 "select count(*) from session_fork_requests where source_session_id = ?",
                 Integer.class, source.session().getId()));
     }
-
     @Test
     void siblingPathAnchorIsRejected() throws Exception {
         Source source = createSource("sibling path anchor bytes"
                 .getBytes(java.nio.charset.StandardCharsets.UTF_8), false);
         String sessionId = source.session().getId().toString();
-
         ResponseEntity<Map> branch = postBranch(source, "branch-sibling-anchor",
                 source.branchId(), source.anchorMessageId());
         assertEquals(HttpStatus.CREATED, branch.getStatusCode());
         String branchId = (String) branch.getBody().get("branchId");
-
         String branchRunId = UUID.randomUUID().toString();
         ChatRun branchRun = new ChatRun(branchRunId, sessionId, userId, workspaceId,
                 "sibling-anchor-" + branchRunId, "c".repeat(64), "openai", "gpt-test", "none", "succeeded");
@@ -765,7 +678,6 @@ class SessionForkIntegrationTest extends AbstractIntegrationTest {
         eventStoreService.append(sessionId, workspaceId, userId, "prompt.admitted",
                 Map.of("message", Map.of("role", "human", "content", "branch-only prompt")),
                 branchRunId, branchId);
-
         ResponseEntity<Map> response = postFork(source, "fork-key-sibling-anchor",
                 siblingMessage.getId().toString());
         assertEquals(HttpStatus.CONFLICT, response.getStatusCode());
@@ -775,17 +687,14 @@ class SessionForkIntegrationTest extends AbstractIntegrationTest {
                 "select count(*) from session_fork_requests where source_session_id = ?",
                 Integer.class, source.session().getId()));
     }
-
     @Test
     void sessionWideDeleteBeforeForkFailsWithoutChild() throws Exception {
         Source source = createSource("session wide delete bytes"
                 .getBytes(java.nio.charset.StandardCharsets.UTF_8), false);
         UUID sourceId = source.session().getId();
-
         ResponseEntity<Map> deletion = deleteSession(sourceId.toString());
         assertEquals(HttpStatus.NO_CONTENT, deletion.getStatusCode());
         assertTrue(sessionRepository.findById(sourceId).isEmpty());
-
         ResponseEntity<Map> fork = postFork(source, "fork-after-session-delete", source.anchorMessageId());
         assertEquals(HttpStatus.NOT_FOUND, fork.getStatusCode());
         assertEquals("SESSION_NOT_FOUND", fork.getBody().get("code"));
@@ -797,7 +706,6 @@ class SessionForkIntegrationTest extends AbstractIntegrationTest {
                 Integer.class, Session.KIND_FORK, sourceId),
                 "a fully deleted source must not publish any fork child");
     }
-
     @Test
     void branchCreationAndMessageDoNotRewriteRootPathRows() throws Exception {
         Source source = createSource("root path immutability bytes"
@@ -805,33 +713,27 @@ class SessionForkIntegrationTest extends AbstractIntegrationTest {
         String sessionId = source.session().getId().toString();
         List<Map<String, Object>> before = rootPathSnapshot(sessionId, source.branchId());
         assertEquals(2, before.size());
-
         ResponseEntity<Map> branch = postBranch(source, "branch-root-immutability",
                 source.branchId(), source.anchorMessageId());
         assertEquals(HttpStatus.CREATED, branch.getStatusCode());
         String branchId = (String) branch.getBody().get("branchId");
-
         Message branchOnly = new Message(sessionId, MessageRole.USER, "branch-only message");
         branchOnly.setBranchId(branchId);
         messageRepository.saveAndFlush(branchOnly);
-
         List<Map<String, Object>> after = rootPathSnapshot(sessionId, source.branchId());
         assertEquals(before, after,
                 "branch creation and a branch-scoped Message must not rewrite root path rows");
-
         ResponseEntity<List<Map<String, Object>>> rootMessages = getMessages(sessionId, source.branchId());
         assertEquals(HttpStatus.OK, rootMessages.getStatusCode());
         assertEquals(2, rootMessages.getBody().size());
         assertTrue(rootMessages.getBody().stream()
                 .noneMatch(message -> "branch-only message".equals(message.get("content"))));
-
         ResponseEntity<List<Map<String, Object>>> branchMessages = getMessages(sessionId, branchId);
         assertEquals(HttpStatus.OK, branchMessages.getStatusCode());
         assertEquals(3, branchMessages.getBody().size());
         assertTrue(branchMessages.getBody().stream()
                 .anyMatch(message -> "branch-only message".equals(message.get("content"))));
     }
-
     @Test
     void forkKeepsSourceRowCountsUnchanged() throws Exception {
         Source source = createSource("row count bytes"
@@ -840,32 +742,26 @@ class SessionForkIntegrationTest extends AbstractIntegrationTest {
         String toolCallId = UUID.randomUUID().toString();
         SpawnTestSupport.seedAgentInvocation(mcpInvocationRepository, sourceId.toString(), source.runId(),
                 workspaceId, userId, toolCallId, "read_file", "{}");
-
         int sourceMessages = countRows("select count(*) from messages where session_id = ?", sourceId);
         int sourceRuns = countRows("select count(*) from chat_runs where session_id = ?", sourceId);
         int sourceInvocations = countRows("select count(*) from mcp_invocations where session_id = ?", sourceId);
         assertEquals(2, sourceMessages);
         assertEquals(1, sourceRuns);
-
         ResponseEntity<Map> forked = postFork(source, "fork-key-row-counts", source.anchorMessageId());
         assertEquals(HttpStatus.CREATED, forked.getStatusCode());
         UUID childId = UUID.fromString((String) forked.getBody().get("id"));
-
         assertEquals(sourceMessages, countRows("select count(*) from messages where session_id = ?", sourceId));
         assertEquals(sourceRuns, countRows("select count(*) from chat_runs where session_id = ?", sourceId));
         assertEquals(sourceInvocations, countRows("select count(*) from mcp_invocations where session_id = ?", sourceId));
-
         assertEquals(0, countRows("select count(*) from chat_runs where session_id = ?", childId));
         assertEquals(0, countRows("select count(*) from mcp_invocations where session_id = ?", childId),
                 "the fork child inherits no MCP invocation history");
     }
-
     @Test
     void failedCleanupStaysHiddenAndSameKeyRetryReusesReservedChildId() throws Exception {
         byte[] bytes = "retry attachment bytes".getBytes(java.nio.charset.StandardCharsets.UTF_8);
         Source source = createSource(bytes, true);
         String key = "fork-key-retry";
-
         doThrow(new IOException("injected cleanup failure"))
                 .when(attachmentSpy).deleteForkNamespaceStrict(ArgumentMatchers.anyString());
         HttpServerErrorException.ServiceUnavailable pending = assertThrows(
@@ -874,7 +770,6 @@ class SessionForkIntegrationTest extends AbstractIntegrationTest {
         JsonNode problem = objectMapper.readTree(pending.getResponseBodyAsString());
         assertEquals("FORK_CLEANUP_PENDING", problem.path("code").asText());
         assertFalse(problem.has("childSessionId"));
-
         SessionForkRequest request = forkRequestRepository
                 .findBySourceSessionIdAndIdempotencyKey(source.session().getId(), key).orElseThrow();
         UUID reservedChildId = request.getChildSessionId();
@@ -882,13 +777,11 @@ class SessionForkIntegrationTest extends AbstractIntegrationTest {
         assertTrue(sessionRepository.findById(reservedChildId).isEmpty());
         assertEquals("active", fileStorageService.find(source.file().fileId())
                 .orElseThrow().status(), "the injected failure leaves the source retryable");
-
         doCallRealMethod().when(attachmentSpy).deleteForkNamespaceStrict(ArgumentMatchers.anyString());
         jdbcTemplate.update(
                 "UPDATE blob_objects SET size_bytes = ? WHERE id ="
                         + " (SELECT blob_id FROM files WHERE id = ?)",
                 bytes.length, source.file().fileId());
-
         ResponseEntity<Map> retried = postFork(source, key, source.anchorMessageId());
         assertEquals(HttpStatus.CREATED, retried.getStatusCode());
         assertEquals(reservedChildId.toString(), retried.getBody().get("id"));
@@ -899,7 +792,6 @@ class SessionForkIntegrationTest extends AbstractIntegrationTest {
                         + " join messages m on m.id = ma.message_id where m.session_id = ?",
                 reservedChildId));
     }
-
     private String sourceToolCalls() {
         return """
                 {"version":1,"truncated":false,"total":1,"calls":[
@@ -908,7 +800,6 @@ class SessionForkIntegrationTest extends AbstractIntegrationTest {
                    "result":"placeholder","truncated":false}]}
                 """;
     }
-
     private Source createSource(byte[] bytes, boolean corruptFileSize) throws Exception {
         com.cc01cc.p.xihe.cp.provider.entity.ProviderConnection chatConnection = ChatBindingTestSupport.ensureChatConnection(
                 providerConnectionRepository, "USER", userId, "fork-" + UUID.randomUUID().toString().substring(0, 8), "openai");
@@ -922,7 +813,6 @@ class SessionForkIntegrationTest extends AbstractIntegrationTest {
         run.setTerminalAt(Instant.now());
         run.setTerminalOutcome("success");
         run = chatRunRepository.saveAndFlush(run);
-
         Message userMessage = new Message(source.getId().toString(), MessageRole.USER, "parent prompt");
         userMessage.setRunId(runId);
         userMessage.setBranchId(branchId);
@@ -935,7 +825,6 @@ class SessionForkIntegrationTest extends AbstractIntegrationTest {
         run.setUserMessageId(userMessage.getId().toString());
         run.setAssistantMessageId(assistantMessage.getId().toString());
         chatRunRepository.saveAndFlush(run);
-
         eventStoreService.append(source.getId().toString(), workspaceId, userId,
                 "prompt.admitted", Map.of("message", Map.of("role", "human", "content", "parent prompt")),
                 runId, branchId);
@@ -946,7 +835,6 @@ class SessionForkIntegrationTest extends AbstractIntegrationTest {
                 createSourceFile(source, userMessage, bytes, corruptFileSize);
         return new Source(source, branchId, runId, assistantMessage.getId().toString(), sourceFile, bytes);
     }
-
     private UUID createBoundPrincipal() throws Exception {
         AgentPrincipal principal = TestAgentPrincipals.newUserAgentPrincipal(UUID.fromString(userId));
         principal.setName("Session fork principal");
@@ -955,7 +843,6 @@ class SessionForkIntegrationTest extends AbstractIntegrationTest {
         snapshot.set("permissions", objectMapper.createArrayNode());
         principal.setTemplateSnapshot(snapshot);
         principal = agentPrincipalRepository.saveAndFlush(principal);
-
         AuthorizationGrant grant = new AuthorizationGrant();
         grant.setGranterType("user");
         grant.setGranterId(UUID.fromString(userId));
@@ -971,7 +858,6 @@ class SessionForkIntegrationTest extends AbstractIntegrationTest {
         workspaceAgentRepository.saveAndFlush(new WorkspaceAgent(principal.getId().toString(), workspaceId, cap));
         return principal.getId();
     }
-
     private FileStorageService.ChatAttachment createSourceFile(
             Session session, Message message, byte[] bytes, boolean corruptSize)
             throws IOException {
@@ -996,12 +882,10 @@ class SessionForkIntegrationTest extends AbstractIntegrationTest {
         messageRepository.saveAndFlush(message);
         return source;
     }
-
     private ResponseEntity<Map> postFork(Source source, String idempotencyKey, String anchorMessageId) {
         return postForkBody(source.session().getId().toString(), idempotencyKey,
                 Map.of("sourceBranchId", source.branchId(), "anchorMessageId", anchorMessageId));
     }
-
     private ResponseEntity<Map> postForkBody(String sessionId, String idempotencyKey, Object body) {
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(authToken);
@@ -1010,14 +894,12 @@ class SessionForkIntegrationTest extends AbstractIntegrationTest {
         return restClient.exchange(url("/api/v1/sessions/" + sessionId + "/fork"),
                 HttpMethod.POST, new HttpEntity<>(body, headers), Map.class);
     }
-
     private ResponseEntity<Map> getBranches(String sessionId) {
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(authToken);
         return restClient.exchange(url("/api/v1/sessions/" + sessionId + "/branches"),
                 HttpMethod.GET, new HttpEntity<>(headers), Map.class);
     }
-
     private ResponseEntity<Map> postBranch(Source source, String key, String sourceBranchId,
                                            String anchorMessageId) {
         HttpHeaders headers = new HttpHeaders();
@@ -1030,7 +912,6 @@ class SessionForkIntegrationTest extends AbstractIntegrationTest {
         return restClient.exchange(url("/api/v1/sessions/" + source.session().getId() + "/branches"),
                 HttpMethod.POST, new HttpEntity<>(body, headers), Map.class);
     }
-
     private ResponseEntity<Map> postCompact(String sessionId, Map<String, Object> body) {
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(authToken);
@@ -1038,32 +919,27 @@ class SessionForkIntegrationTest extends AbstractIntegrationTest {
         return restClient.exchange(url("/api/v1/sessions/" + sessionId + "/compact"),
                 HttpMethod.POST, new HttpEntity<>(body, headers), Map.class);
     }
-
     private ResponseEntity<List<Map<String, Object>>> getChildMessages(String childSessionId) {
         return getMessages(childSessionId, branchPathService.ensureRootBranchId(childSessionId));
     }
-
     private ResponseEntity<List<Map<String, Object>>> getMessages(String sessionId, String branchId) {
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(authToken);
         return restClient.exchange(url("/api/v1/sessions/" + sessionId + "/messages?branchId=" + branchId),
                 HttpMethod.GET, new HttpEntity<>(headers), new ParameterizedTypeReference<>() { });
     }
-
     private ResponseEntity<Map> getMessagesWithoutBranch(String sessionId) {
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(authToken);
         return restClient.exchange(url("/api/v1/sessions/" + sessionId + "/messages"),
                 HttpMethod.GET, new HttpEntity<>(headers), Map.class);
     }
-
     private ResponseEntity<Map> deleteSession(String sessionId) {
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(authToken);
         return restClient.exchange(url("/api/v1/sessions/" + sessionId), HttpMethod.DELETE,
                 new HttpEntity<>(headers), Map.class);
     }
-
     private ResponseEntity<Map> deleteAttachment(Source source) {
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(authToken);
@@ -1071,30 +947,24 @@ class SessionForkIntegrationTest extends AbstractIntegrationTest {
                         + "/attachments/" + source.file().fileId()),
                 HttpMethod.DELETE, new HttpEntity<>(headers), Map.class);
     }
-
     private int countRows(String sql, Object sessionId) {
         return jdbcTemplate.queryForObject(sql, Integer.class, sessionId);
     }
-
-    /** messages has no {@code sequence} column: order the snapshot by created_at + id. */
     private List<Map<String, Object>> rootPathSnapshot(String sessionId, String branchId) {
         return jdbcTemplate.queryForList(
                 "select id, content, created_at, run_id, role, branch_id from messages "
                         + "where session_id = ? and branch_id = ? order by created_at, id",
                 UUID.fromString(sessionId), UUID.fromString(branchId));
     }
-
     private void reduceWorkspaceCapToReadOnly() throws Exception {
         var readOnly = objectMapper.readTree("[{\"actionClass\":\"action:read\"}]");
         workspaceAgentRepository.saveAndFlush(new WorkspaceAgent(principalId.toString(), workspaceId, readOnly));
     }
-
     private static List<UUID> sessionIds(GrantPrincipalPathResolver.AgentPath path) {
         return path.sessionPath().stream()
                 .map(com.cc01cc.p.xihe.cp.chat.service.SessionReadService.SessionPathView::id)
                 .toList();
     }
-
     private record Source(Session session, String branchId, String runId, String anchorMessageId,
                          FileStorageService.ChatAttachment file, byte[] bytes) { }
 }

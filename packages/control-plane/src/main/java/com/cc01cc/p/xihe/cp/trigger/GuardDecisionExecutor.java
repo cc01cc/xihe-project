@@ -5,41 +5,21 @@ import tools.jackson.databind.JsonNode;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
-
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
-/**
- * The real {@link TriggerDecisionExecutor} behind the
- * {@code decide_on_behalf} action.
- *
- * <p>It is the only path that can turn the seam from "always ask" into a delegated
- * decision. It reads the server-derived ask, delegates evaluation to the chat-side guard
- * through {@link DecisionGuardPort} (dependency inversion, so the two slices stay acyclic),
- * applies only an ALLOW/DENY the guard actually produced, and writes the decision record after the
- * outcome is durable. Every other outcome — a missing/expired lease, an unparseable spec, a
- * deferral, a refused domain command, or any exception — settles as {@code decision:ask}: the
- * human stays answerable and no run/automation is created.</p>
- */
 @Component
 public class GuardDecisionExecutor implements TriggerDecisionExecutor {
-
     private static final Logger logger = LoggerFactory.getLogger(GuardDecisionExecutor.class);
-
-    /** Result ref used when the guard abstains; the 1911 registry uses the same vocabulary. */
     static final String ASK = "decision:ask";
-    /** Result ref prefix for a delegated decision. */
     static final String DECIDED = "decision:decided:";
-
     private final DecisionRecordStore decisionStore;
     private final DecisionGuardPort guard;
-
     public GuardDecisionExecutor(DecisionRecordStore decisionStore, DecisionGuardPort guard) {
         this.decisionStore = decisionStore;
         this.guard = guard == null ? DecisionGuardPort.unavailable() : guard;
     }
-
     @Override
     public TriggerActionExecutor.ActionOutcome execute(TriggerRecords.DeliveryContext context) {
         if (context == null || context.subscription() == null || context.event() == null) {
@@ -70,11 +50,6 @@ public class GuardDecisionExecutor implements TriggerDecisionExecutor {
             return ask();
         }
     }
-
-    /**
-     * An exception during evaluation/applying must still leave a decision-record trace: the user has a
-     * right to see that the guard abstained, and a record write failure stays a log warning.
-     */
     private void recordFailClosed(DecisionGuardAsk request, String failureType) {
         try {
             decisionStore.append(request.guardPrincipalId(), request.representedUserId(),
@@ -88,7 +63,6 @@ public class GuardDecisionExecutor implements TriggerDecisionExecutor {
                     request.subjectId(), recordFailed.getClass().getName());
         }
     }
-
     private TriggerActionExecutor.ActionOutcome decide(DecisionGuardAsk request) {
         DecisionGuardRecord.Decision decision = guard.evaluate(request);
         if (decision == null || decision.outcome() == DecisionGuardRecord.Outcome.DEFER) {
@@ -103,7 +77,6 @@ public class GuardDecisionExecutor implements TriggerDecisionExecutor {
                     request.subjectId(), abstention.reason());
             return ask();
         }
-
         boolean applied;
         try {
             applied = guard.apply(request, decision.outcome());
@@ -114,8 +87,6 @@ public class GuardDecisionExecutor implements TriggerDecisionExecutor {
             applied = false;
         }
         if (!applied) {
-            // The domain refused (stale/expired/not found). Do NOT record an ALLOW that never
-            // took effect; record the abstention and leave the human answerable.
             decisionStore.append(request.guardPrincipalId(), request.representedUserId(),
                     request.subjectKind(), request.subjectId(),
                     DecisionGuardRecord.Decision.defer(request.representedUserId().toString(),
@@ -123,7 +94,6 @@ public class GuardDecisionExecutor implements TriggerDecisionExecutor {
                             "deferred: command_not_applied"));
             return ask();
         }
-
         decisionStore.append(request.guardPrincipalId(), request.representedUserId(),
                 request.subjectKind(), request.subjectId(), decision);
         logger.info("[LIFECYCLE] service=cp event=guard_decision_recorded subjectKind={}"
@@ -132,12 +102,6 @@ public class GuardDecisionExecutor implements TriggerDecisionExecutor {
         return TriggerActionExecutor.ActionOutcome.succeeded(
                 DECIDED + request.subjectKind().wireName() + ":" + request.subjectId(), List.of());
     }
-
-    /**
-     * Reads the server-derived ask from the event payload and the subscription spec. Only
-     * identity facts the producing side owns are read; a client-supplied "acting user" is never
-     * trusted.
-     */
     static DecisionGuardAsk parse(TriggerRecords.DeliveryContext context) {
         JsonNode payload = context.event().payload();
         if (payload == null || !payload.isObject()) {
@@ -169,8 +133,6 @@ public class GuardDecisionExecutor implements TriggerDecisionExecutor {
         if (guardPrincipal == null) {
             return null;
         }
-        // A user-question approval is always a low-risk write of the answer; an approval keeps
-        // its own class. The guard decides relevance; this only describes the subject.
         String actionClass = subjectKind == DecisionGuardRecord.SubjectKind.APPROVAL
                 ? payload.path("actionClass").asText("")
                 : "write";
@@ -187,11 +149,9 @@ public class GuardDecisionExecutor implements TriggerDecisionExecutor {
                 context.subscription().eventType(),
                 payload.path("answerBody").asText(""));
     }
-
     private static TriggerActionExecutor.ActionOutcome ask() {
         return TriggerActionExecutor.ActionOutcome.succeeded(ASK, List.of());
     }
-
     private static UUID deliveryId(TriggerRecords.DeliveryContext context) {
         return context != null && context.claim() != null ? context.claim().id() : null;
     }

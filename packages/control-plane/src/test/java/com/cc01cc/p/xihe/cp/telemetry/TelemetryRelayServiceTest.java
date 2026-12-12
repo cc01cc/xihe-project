@@ -6,7 +6,6 @@ import tools.jackson.databind.ObjectMapper;
 import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
-
 import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
@@ -17,7 +16,6 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -26,16 +24,13 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 class TelemetryRelayServiceTest {
-
     private static final String CANARY = "SECRET-CANARY-VALUE";
     private static final String DEPLOYMENT_ID = "deployment-test-0000000000000000";
-
     private HttpServer server;
     private final AtomicInteger requestCount = new AtomicInteger();
     private final AtomicReference<String> authHeader = new AtomicReference<>();
     private final AtomicReference<String> capturedBody = new AtomicReference<>();
     private final CountDownLatch latch = new CountDownLatch(1);
-
     @AfterEach
     void tearDown() {
         if (server != null) {
@@ -43,7 +38,6 @@ class TelemetryRelayServiceTest {
             server = null;
         }
     }
-
     private String startFakeTlm(int status) throws IOException {
         server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         server.createContext("/api/v1/telemetry/events", exchange -> {
@@ -57,7 +51,6 @@ class TelemetryRelayServiceTest {
         server.start();
         return "http://127.0.0.1:" + server.getAddress().getPort();
     }
-
     private TelemetryRelayService service(String url, String token, String gate) {
         ConfigService configService = mock(ConfigService.class);
         when(configService.resolve(TelemetryRelayService.GATE_DOMAIN, TelemetryRelayService.GATE_KEY, null, null))
@@ -65,7 +58,6 @@ class TelemetryRelayServiceTest {
         DeploymentIdProvider deploymentIdProvider = new DeploymentIdProvider(DEPLOYMENT_ID, "logs");
         return new TelemetryRelayService(configService, new ObjectMapper(), deploymentIdProvider, url, token);
     }
-
     private static TelemetryEntry structured(String eventId, String type, long timestamp) {
         TelemetryEntry entry = new TelemetryEntry();
         entry.setEventId(eventId);
@@ -84,7 +76,6 @@ class TelemetryRelayServiceTest {
         entry.setData(Map.of("blob", CANARY));
         return entry;
     }
-
     @Test
     void gate_false_sends_nothing() throws Exception {
         String url = startFakeTlm(202);
@@ -95,7 +86,6 @@ class TelemetryRelayServiceTest {
         assertEquals(0, requestCount.get());
         service.shutdown();
     }
-
     @Test
     void missing_deployment_config_disables_relay() throws Exception {
         String url = startFakeTlm(202);
@@ -106,7 +96,6 @@ class TelemetryRelayServiceTest {
         assertEquals(0, requestCount.get());
         service.shutdown();
     }
-
     @Test
     void enabled_relays_only_structured_metadata_with_bearer_token() throws Exception {
         String url = startFakeTlm(202);
@@ -118,7 +107,6 @@ class TelemetryRelayServiceTest {
         service.forward("22222222-2222-4222-8222-222222222222", List.of(
                 structured("11111111-1111-4111-8111-111111111111", "ui.unhandled_error", 1700000000000L),
                 legacy));
-
         assertTrue(latch.await(3, TimeUnit.SECONDS));
         assertEquals(1, requestCount.get());
         assertEquals("Bearer token-abc", authHeader.get());
@@ -148,7 +136,6 @@ class TelemetryRelayServiceTest {
         assertFalse(fields.has("appVersion"), "retired appVersion must not be relayed");
         service.shutdown();
     }
-
     @Test
     void relay_rejection_does_not_throw_and_drops_central_copy() throws Exception {
         String url = startFakeTlm(500);

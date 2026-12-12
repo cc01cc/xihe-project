@@ -14,7 +14,6 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.OffsetDateTime;
@@ -27,10 +26,8 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
-/** CP-owned persistence surface for the Agent's LangGraph BaseCheckpointSaver adapter. */
 @Service
 public class AgentGraphCheckpointService {
-
     private static final int MAX_CHECKPOINT_BYTES = 4 * 1024 * 1024;
     private static final int MAX_WRITE_BYTES = 1024 * 1024;
     private static final int MAX_PENDING_WRITES_BYTES = 1024 * 1024;
@@ -39,20 +36,15 @@ public class AgentGraphCheckpointService {
     private static final int MAX_LIST_RESPONSE_BYTES = 16 * 1024 * 1024;
     private static final Set<String> SAFE_METADATA_SOURCES = Set.of("input", "loop", "update", "fork");
     private static final TypeReference<Map<String, Object>> METADATA_TYPE = new TypeReference<>() {};
-
     private final JdbcTemplate jdbc;
     private final SessionRepository sessions;
     private final ObjectMapper objectMapper;
     private final BranchPathService branchPathService;
     private final ContextService contextService;
-
     @Value("${XIHE_E2E_CHECKPOINT_PROBE:0}")
     private String checkpointProbeFlag = "0";
-
-    /** Delay advertised to the saver when its write arrives before the checkpoint PUT. */
     @Value("${cp.checkpoint.write-visibility-retry-after-ms:250}")
     private long checkpointWriteVisibilityRetryAfterMs = 250;
-
     public AgentGraphCheckpointService(
             JdbcTemplate jdbc,
             SessionRepository sessions,
@@ -65,7 +57,6 @@ public class AgentGraphCheckpointService {
         this.branchPathService = branchPathService;
         this.contextService = contextService;
     }
-
     @Transactional
     public LineageView createLineage(LineageRequest request) {
         UUID sessionId = uuid(request.sessionId(), "sessionId");
@@ -95,12 +86,10 @@ public class AgentGraphCheckpointService {
         }
         requireBranch(sessionId, branchId);
         String producerVersion = identifier(request.producerVersion(), "producerVersion", 64);
-
         LineageView existing = findLineage(sessionId, userId, workspaceId, branchId, sourceRunId, probeId);
         if (existing != null) {
             return existing;
         }
-
         UUID lineageId = UUID.randomUUID();
         UUID threadId = UUID.randomUUID();
         int inserted = jdbc.update("""
@@ -125,15 +114,12 @@ public class AgentGraphCheckpointService {
         if (createdAt == null) {
             throw lineageNotFound(CheckpointBranch.LINEAGE_ROW_UNREADABLE);
         }
-        // The source Run is a logical reference: lineage retention follows Session retention,
-        // so deleting one Run must not delete graph state still owned by the Session.
         return new LineageView(
                 lineageId.toString(), threadId.toString(), session.getId().toString(),
                 sourceRunId == null ? null : sourceRunId.toString(),
                 probeId == null ? null : probeId.toString(), branchId.toString(),
                 userId.toString(), workspaceId.toString(), 1, createdAt.toString(), producerVersion);
     }
-
     private LineageView findLineage(
             UUID sessionId, UUID userId, UUID workspaceId, UUID branchId, UUID sourceRunId, UUID probeId) {
         String identityPredicate = sourceRunId != null ? "source_run_id = ?" : "probe_id = ?";
@@ -168,7 +154,6 @@ public class AgentGraphCheckpointService {
         }
         return lineages.isEmpty() ? null : lineages.getFirst();
     }
-
     @Transactional(readOnly = true)
     public LineageView getLineage(String threadIdValue, LineageLookupRequest request) {
         Scope scope = requireScope(
@@ -205,12 +190,6 @@ public class AgentGraphCheckpointService {
                 scope.userId().toString(), scope.workspaceId().toString(), scope.schemaVersion(),
                 scope.createdAt(), scope.producerVersion());
     }
-
-    /**
-     * Return only the CP-verified latest graph checkpoint metadata for a source
-     * Run. The caller must hold its Session/ChatRun lock and compare the returned
-     * cursor with {@code currentVisibleBranchHead} before accepting continuation.
-     */
     @Transactional(readOnly = true)
     public ContinuationCheckpointView findLatestSafeCheckpointForSourceRun(
             String sourceRunIdValue, OwnerRequest owner) {
@@ -219,7 +198,6 @@ public class AgentGraphCheckpointService {
         UUID userId = uuid(owner.userId(), "userId");
         UUID workspaceId = uuid(owner.workspaceId(), "workspaceId");
         requireSession(sessionId, userId, workspaceId);
-
         List<UUID> runBranches = jdbc.query(
                 "SELECT branch_id FROM chat_runs WHERE id = ? AND session_id = ? AND user_id = ? AND workspace_id = ?",
                 (rs, rowNum) -> rs.getObject("branch_id", UUID.class),
@@ -228,7 +206,6 @@ public class AgentGraphCheckpointService {
             throw targetNotFound(CheckpointBranch.SOURCE_RUN_UNAVAILABLE);
         }
         UUID expectedBranchId = runBranches.getFirst();
-
         List<Scope> lineages = jdbc.query("""
                 SELECT lineage_id, thread_id, session_id, user_id, workspace_id, branch_id, source_run_id,
                        probe_id, schema_version, created_at, producer_version
@@ -249,7 +226,6 @@ public class AgentGraphCheckpointService {
             throw scopeMismatch(CheckpointBranch.LINEAGE_BRANCH_OR_PROBE_DIFFERS);
         }
         requireBranch(sessionId, scope.branchId());
-
         List<CheckpointRow> rows = jdbc.query("""
                 SELECT c.lineage_id, c.thread_id, c.checkpoint_ns, c.checkpoint_id,
                        c.parent_checkpoint_id, c.payload_type, c.checkpoint_blob,
@@ -267,9 +243,6 @@ public class AgentGraphCheckpointService {
         Map<String, Object> metadata = parseMetadata(checkpoint.metadataJson());
         Long eventSequence = exactLong(metadata.get("eventSequence"));
         if (eventSequence == null || eventSequence < 0) {
-            // The row EXISTS here -- only its cursor is unreadable. Wording must
-            // not read like "nothing was stored", or callers will treat an undecidable checkpoint as an
-            // absent one and start a fresh branch instead of repairing the producer.
             throw targetNotFound(CheckpointBranch.CHECKPOINT_CURSOR_UNDECIDABLE,
                     "Checkpoint row exists but carries no decidable eventSequence cursor");
         }
@@ -285,7 +258,6 @@ public class AgentGraphCheckpointService {
                 scope.workspaceId().toString(), scope.branchId().toString(), scope.schemaVersion(),
                 scope.producerVersion(), currentVisibleBranchHead);
     }
-
     @Transactional
     public void putCheckpoint(String threadIdValue, PutCheckpointRequest request) {
         Scope scope = requireScope(threadIdValue, request.sessionId(), request.userId(), request.workspaceId());
@@ -345,10 +317,6 @@ public class AgentGraphCheckpointService {
                      WHERE lineage_id = ? AND thread_id = ? AND checkpoint_ns = ? AND checkpoint_id = ?
                     """, CHECKPOINT_ROW, scope.lineageId(), scope.threadId(), checkpointNs, checkpointId);
             if (existing.isEmpty()) {
-                // Only a proven conflict may answer 409: the upsert says the saver key was taken, yet
-                // the scoped read-back finds no row -- so CP cannot claim the key is bound to
-                // *different data*. Answering 409 here would assert a comparison that never happened.
-                // The status stays 404; the distinguishability comes from the code + branch.
                 throw targetNotFound(CheckpointBranch.CONFLICTED_CHECKPOINT_ROW_MISSING);
             }
             CheckpointRow row = existing.getFirst();
@@ -362,7 +330,6 @@ public class AgentGraphCheckpointService {
             }
         }
     }
-
     @Transactional(readOnly = true)
     public CheckpointView getCheckpoint(
             String threadIdValue,
@@ -380,7 +347,6 @@ public class AgentGraphCheckpointService {
                 """, CHECKPOINT_ROW, scope.lineageId(), scope.threadId(), checkpointNs, checkpointId);
         return rows.isEmpty() ? null : view(rows.getFirst(), scope);
     }
-
     @Transactional(readOnly = true)
     public List<CheckpointView> listCheckpoints(
             String threadIdValue,
@@ -415,7 +381,6 @@ public class AgentGraphCheckpointService {
         }
         return result;
     }
-
     @Transactional
     public void putWrites(String threadIdValue, PutWritesRequest request) {
         Scope scope = requireScope(threadIdValue, request.sessionId(), request.userId(), request.workspaceId());
@@ -497,8 +462,6 @@ public class AgentGraphCheckpointService {
                         rs.getString("payload_type"), rs.getBytes("value_blob")),
                         scope.lineageId(), scope.threadId(), checkpointNs, checkpointId, taskId, writeIndex);
                 if (conflictedRows.isEmpty()) {
-                    // 404 family on purpose, same reasoning as the checkpoint conflict re-read above:
-                    // the writes FK is what the Agent's retry loop waits for. See evidence README.
                     throw targetNotFound(CheckpointBranch.PENDING_WRITE_ROW_MISSING_AFTER_CONFLICT);
                 }
                 ExistingWrite row = conflictedRows.getFirst();
@@ -512,14 +475,12 @@ public class AgentGraphCheckpointService {
             }
         }
     }
-
     @Transactional
     public void deleteThread(String threadIdValue, OwnerRequest owner) {
         Scope scope = requireScope(threadIdValue, owner.sessionId(), owner.userId(), owner.workspaceId());
         jdbc.update("DELETE FROM agent_graph_checkpoint_lineages WHERE lineage_id = ? AND thread_id = ?",
                 scope.lineageId(), scope.threadId());
     }
-
     private CheckpointView view(CheckpointRow row, Scope scope) {
         List<WriteView> writes = jdbc.query("""
                 SELECT task_id, channel, payload_type, value_blob, write_index
@@ -538,7 +499,6 @@ public class AgentGraphCheckpointService {
                 scope.workspaceId().toString(), scope.schemaVersion(), row.createdAt(), scope.producerVersion(),
                 parseMetadata(row.metadataJson()), writes);
     }
-
     private int serializedSize(Object value) {
         try {
             return objectMapper.writeValueAsBytes(value).length;
@@ -547,7 +507,6 @@ public class AgentGraphCheckpointService {
                     "CHECKPOINT_STORAGE_UNAVAILABLE", "Checkpoint response is unavailable");
         }
     }
-
     List<CheckpointRow> listRows(
             Scope scope, String checkpointNs, String beforeCheckpointId, int limit,
             String filterSource, Integer filterStep) {
@@ -560,9 +519,6 @@ public class AgentGraphCheckpointService {
                 """);
         List<Object> args = new ArrayList<>(List.of(scope.lineageId(), scope.threadId(), checkpointNs));
         if (beforeCheckpointId != null) {
-            // Checkpoint ids are opaque saver keys. Resolve the cursor row and
-            // page by the persisted chronological order instead of assuming
-            // that the id's lexical order is time order.
             sql.append("""
                      AND (c.created_at, c.checkpoint_id) < (
                          SELECT cursor.created_at, cursor.checkpoint_id
@@ -587,7 +543,6 @@ public class AgentGraphCheckpointService {
         args.add(limit);
         return jdbc.query(sql.toString(), CHECKPOINT_ROW, args.toArray());
     }
-
     private Scope requireScope(String threadValue, String sessionValue, String userValue, String workspaceValue) {
         UUID threadId = uuid(threadValue, "threadId");
         UUID sessionId = uuid(sessionValue, "sessionId");
@@ -615,7 +570,6 @@ public class AgentGraphCheckpointService {
         requireBranch(sessionId, scope.branchId());
         return scope;
     }
-
     private void requireBranch(UUID sessionId, UUID branchId) {
         Integer matchingBranches = jdbc.queryForObject(
                 "SELECT count(*) FROM session_branches WHERE session_id = ? AND id = ?",
@@ -624,20 +578,17 @@ public class AgentGraphCheckpointService {
             throw targetNotFound(CheckpointBranch.BRANCH_MISSING_FOR_SESSION);
         }
     }
-
     private void requireCheckpointProbeEnabled() {
         String flag = checkpointProbeFlag == null ? "" : checkpointProbeFlag.trim();
         if (!"1".equals(flag) && !"true".equalsIgnoreCase(flag)) {
             throw invalid("probeId is only accepted by the isolated checkpoint probe");
         }
     }
-
     private Session requireSession(UUID sessionId, UUID userId, UUID workspaceId) {
         return sessions.findByIdAndUserIdAndWorkspaceIdAndArchivedFalse(
                         sessionId, userId.toString(), workspaceId.toString())
                 .orElseThrow(() -> scopeMismatch(CheckpointBranch.SESSION_OWNER_TRIPLE_UNMATCHED));
     }
-
     static Map<String, Object> normalizeMetadata(Map<String, Object> input) {
         if (input == null || input.isEmpty()) {
             return Map.of();
@@ -663,7 +614,6 @@ public class AgentGraphCheckpointService {
         }
         return safe;
     }
-
     private static Long exactLong(Object value) {
         if (!(value instanceof Number number)) {
             return null;
@@ -671,7 +621,6 @@ public class AgentGraphCheckpointService {
         long converted = number.longValue();
         return number.doubleValue() == converted ? converted : null;
     }
-
     private Map<String, Object> parseMetadata(String json) {
         try {
             return normalizeMetadata(objectMapper.readValue(json, METADATA_TYPE));
@@ -680,7 +629,6 @@ public class AgentGraphCheckpointService {
                     "CHECKPOINT_STORAGE_UNAVAILABLE", "Checkpoint metadata is unavailable");
         }
     }
-
     private String json(Map<String, Object> value) {
         try {
             return objectMapper.writeValueAsString(value);
@@ -688,15 +636,12 @@ public class AgentGraphCheckpointService {
             throw invalid("metadata is invalid");
         }
     }
-
     private static byte[] decodePayload(String payloadType, String value, int maximumBytes) {
         if (value == null || value.length() > ((maximumBytes + 2L) / 3L) * 4L) {
             throw invalid("checkpoint payload is invalid");
         }
         try {
             byte[] decoded = Base64.getDecoder().decode(value);
-            // LangGraph's JsonPlusSerializer encodes None as ("null", b"") — an empty
-            // payload — so an empty blob is valid only for the "null" type.
             if (decoded.length > maximumBytes || (decoded.length == 0 && !"null".equals(payloadType))) {
                 throw invalid("checkpoint payload is invalid");
             }
@@ -705,25 +650,21 @@ public class AgentGraphCheckpointService {
             throw invalid("checkpoint payload is invalid");
         }
     }
-
     static String checkpointNamespace(String value) {
         if (value == null || value.isEmpty()) {
             return "";
         }
         return identifier(value, "checkpointNs", 256);
     }
-
     private static String identifier(String value, String field, int maxLength) {
         if (value == null || value.isBlank() || value.length() > maxLength || value.indexOf('\0') >= 0) {
             throw invalid(field + " is invalid");
         }
         return value;
     }
-
     private static String optionalIdentifier(String value, String field, int maxLength) {
         return value == null || value.isBlank() ? null : identifier(value, field, maxLength);
     }
-
     private static UUID uuid(String value, String field) {
         try {
             return UUID.fromString(identifier(value, field, 36));
@@ -731,58 +672,30 @@ public class AgentGraphCheckpointService {
             throw invalid(field + " must be a UUID");
         }
     }
-
     private static UUID optionalUuid(String value, String field) {
         return value == null || value.isBlank() ? null : uuid(value, field);
     }
-
     private static CpApiException invalid(String detail) {
         return new CpApiException(HttpStatus.BAD_REQUEST, "INVALID_CHECKPOINT_REQUEST", detail);
     }
-
-    /**
-     * One rejection predicate, one code, one branch. Fifteen sites used to share
-     * {@code 404 CHECKPOINT_LINEAGE_NOT_FOUND} + one sentence, so an incident could not be located
-     * from the error code (window 2: run {@code 7bac51bf}, {@code user_questions} 0 rows, one 404).
-     * The status of every branch is unchanged: each 404 stays 404 and each 409 stays 409, because the
-     * Agent retries exactly the 404 family (see the evidence README).
-     */
     private static CpApiException problem(
             HttpStatus status, String code, String detail, CheckpointBranch branch) {
         return new CpApiException(status, code, detail).withExtra(Map.of("branch", branch.name()));
     }
-
-    /** No lineage row is bound to the thread/owner/source-run the caller named. */
     private static CpApiException lineageNotFound(CheckpointBranch branch) {
         return problem(HttpStatus.NOT_FOUND, "CHECKPOINT_LINEAGE_NOT_FOUND",
                 "Checkpoint lineage is unavailable", branch);
     }
-
-    /** A row was found, but the caller's owner/scope claim does not match what it is bound to. */
     private static CpApiException scopeMismatch(CheckpointBranch branch) {
         return problem(HttpStatus.NOT_FOUND, "CHECKPOINT_SCOPE_MISMATCH",
                 "Checkpoint scope does not match the requested owner", branch);
     }
-
-    /** The run / checkpoint / branch object the caller referenced is unavailable. */
     private static CpApiException targetNotFound(CheckpointBranch branch) {
         return targetNotFound(branch, "Checkpoint target is unavailable");
     }
-
-    /**
-     * Same as {@link #targetNotFound(CheckpointBranch)} with a branch-specific sentence, used where
-     * "absent" and "present but undecidable" must not read alike.
-     */
     private static CpApiException targetNotFound(CheckpointBranch branch, String detail) {
         return problem(HttpStatus.NOT_FOUND, "CHECKPOINT_TARGET_NOT_FOUND", detail, branch);
     }
-
-    /**
-     * The saver emits {@code put} and {@code put_writes} as independent requests, so a write can
-     * arrive before its checkpoint PUT. Do not poll or block the request thread: tell the caller that
-     * the write is retryable after replaying the checkpoint PUT, and keep the 404 family the saver
-     * already retries. A checkpoint that never lands therefore remains fail-closed.
-     */
     private CpApiException checkpointNotVisible() {
         long retryAfterMs = Math.max(1, checkpointWriteVisibilityRetryAfterMs);
         return new CpApiException(
@@ -794,20 +707,14 @@ public class AgentGraphCheckpointService {
                         "retryable", true,
                         "retryAfterMs", retryAfterMs));
     }
-
-    /** An already-stored key carries different data (or an identity cannot be resolved uniquely). */
     private static CpApiException conflict(String detail, CheckpointBranch branch) {
         return problem(HttpStatus.CONFLICT, "CHECKPOINT_KEY_CONFLICT", detail, branch);
     }
-
-    /** A pending-write key is bound to different data; only ever raised after reading that row. */
     private static CpApiException writeConflict(CheckpointBranch branch) {
         return problem(HttpStatus.CONFLICT, "CHECKPOINT_WRITE_CONFLICT",
                 "Pending write key is already bound to different data", branch);
     }
-
     private static final RowMapper<CheckpointRow> CHECKPOINT_ROW = AgentGraphCheckpointService::mapCheckpoint;
-
     private static CheckpointRow mapCheckpoint(ResultSet rs, int rowNum) throws SQLException {
         return new CheckpointRow(
                 rs.getObject("lineage_id", UUID.class), rs.getObject("thread_id", UUID.class),
@@ -816,12 +723,6 @@ public class AgentGraphCheckpointService {
                 rs.getBytes("checkpoint_blob"), rs.getString("metadata_json"),
                 rs.getObject("created_at", OffsetDateTime.class).toString());
     }
-
-    /**
-     * Which predicate rejected the request. Carried in the RFC 9457 body as {@code branch}
-     * ({@code CpApiException#getExtra()} is published by {@code ProblemDetailsHandler}); the wire value
-     * is this constant name, so a log line pins the branch without reading the source.
-     */
     enum CheckpointBranch {
         SOURCE_RUN_UNAVAILABLE,
         LINEAGE_ROW_UNREADABLE,
@@ -844,53 +745,40 @@ public class AgentGraphCheckpointService {
         CHECKPOINT_KEY_BOUND_TO_OTHER_DATA,
         PENDING_WRITE_KEY_BOUND_TO_OTHER_DATA
     }
-
     public record OwnerRequest(String sessionId, String userId, String workspaceId) {}
-
     public record LineageLookupRequest(
             String sessionId, String userId, String workspaceId, String sourceRunId, String probeId) {}
-
     public record LineageRequest(
             String sessionId, String userId, String workspaceId, String sourceRunId,
             String probeId, String producerVersion) {}
-
     public record LineageView(
             String lineageId, String threadId, String sessionId, String sourceRunId, String probeId, String branchId,
             String userId, String workspaceId, int schemaVersion, String createdAt, String producerVersion) {}
-
     public record ContinuationCheckpointView(
             String lineageId, String threadId, String checkpointId, long eventSequence,
             String sessionId, String userId, String workspaceId, String branchId,
             int schemaVersion, String producerVersion, long currentVisibleBranchHead) {}
-
     public record PutCheckpointRequest(
             String sessionId, String userId, String workspaceId, String checkpointNs,
             String checkpointId, String parentCheckpointId, String payloadType,
             String payloadBase64, Map<String, Object> metadata) {}
-
     public record PutWritesRequest(
             String sessionId, String userId, String workspaceId, String checkpointNs,
             String checkpointId, String taskId, String taskPath, List<WriteValue> writes) {}
-
     public record WriteValue(String channel, String payloadType, String payloadBase64, Integer writeIndex) {}
-
     public record WriteView(String taskId, String channel, String payloadType, String payloadBase64, int writeIndex) {}
-
     public record CheckpointView(
             String threadId, String checkpointNs, String checkpointId, String parentCheckpointId,
             String payloadType, String payloadBase64, String lineageId, String sourceRunId,
             String sessionId, String branchId, String userId, String workspaceId, int schemaVersion,
             String createdAt, String producerVersion, Map<String, Object> metadata,
             List<WriteView> pendingWrites) {}
-
     record Scope(
             UUID lineageId, UUID threadId, UUID sessionId, UUID userId, UUID workspaceId,
             UUID branchId, UUID sourceRunId, UUID probeId,
             int schemaVersion, String createdAt, String producerVersion) {}
-
     record CheckpointRow(
             UUID lineageId, UUID threadId, String checkpointNs, String checkpointId,
             String parentCheckpointId, String payloadType, byte[] blob, String metadataJson, String createdAt) {}
-
     private record ExistingWrite(String taskPath, String channel, String payloadType, byte[] blob) {}
 }

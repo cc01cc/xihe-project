@@ -23,15 +23,12 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.core.context.SecurityContextHolder;
-
 import java.util.UUID;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class AgentActingUserContextResolverPgTest extends AbstractReusableIntegrationTest {
-
     @Autowired private UserRepository users;
     @Autowired private WorkspaceFixture workspaceFixture;
     @Autowired private AgentPrincipalRepository principals;
@@ -43,7 +40,6 @@ class AgentActingUserContextResolverPgTest extends AbstractReusableIntegrationTe
     @Autowired private AuditLogger auditLogger;
     @Autowired private JdbcTemplate jdbc;
     @Autowired private ObjectMapper objectMapper;
-
     private User ownerA;
     private User ownerB;
     private Workspace workspace;
@@ -54,7 +50,6 @@ class AgentActingUserContextResolverPgTest extends AbstractReusableIntegrationTe
     private AgentRunTokenService.IssuedToken tokenB;
     private AgentPrincipal otherActingAgent;
     private String auditResourceId;
-
     @BeforeEach
     void createRunContexts() {
         ownerA = createUser("acting-owner-a");
@@ -62,7 +57,6 @@ class AgentActingUserContextResolverPgTest extends AbstractReusableIntegrationTe
         workspace = workspaceFixture.createOwnedWorkspace(
                 "Acting-user context workspace", ownerA.getId().toString());
         workspaceFixture.bindWorkspaceRole(workspace.getId(), ownerB.getId(), WorkspaceRole.VIEWER);
-
         actingAgent = createAgent("acting-agent", ownerA.getId());
         otherActingAgent = createAgent("other-acting-agent", ownerA.getId());
         sessionA = createSession(ownerA);
@@ -70,7 +64,6 @@ class AgentActingUserContextResolverPgTest extends AbstractReusableIntegrationTe
         tokenA = createRunToken(sessionA, ownerA, actingAgent);
         tokenB = createRunToken(sessionB, ownerB, actingAgent);
     }
-
     @AfterEach
     void clearAuthentication() {
         SecurityContextHolder.clearContext();
@@ -79,29 +72,24 @@ class AgentActingUserContextResolverPgTest extends AbstractReusableIntegrationTe
                     "acting_user_audit_test", auditResourceId);
         }
     }
-
     @Test
     void actingUserComesFromTheOwnerOfTheTokenBoundSession() {
         authenticate(tokenA);
         assertEquals(ownerA.getId(),
                 resolver.resolveForPrincipal(actingAgent.getId()).orElseThrow().actingForUserId());
-
         authenticate(tokenB);
         assertEquals(ownerB.getId(),
                 resolver.resolveForPrincipal(actingAgent.getId()).orElseThrow().actingForUserId());
     }
-
     @Test
     void durableAuditUsesTheVerifiedSessionOwnerIdentity() {
         authenticate(tokenA);
         UUID actingUserId = resolver.resolveForPrincipal(actingAgent.getId())
                 .orElseThrow().actingForUserId();
         auditResourceId = UUID.randomUUID().toString();
-
         auditLogger.recordDurableChange(actingUserId.toString(), workspace.getId().toString(),
                 "acting_user_audit_test", "agent_memory", auditResourceId,
                 "result=allowed", actingUserId);
-
         UUID actorId = jdbc.queryForObject(
                 "SELECT CAST(user_id AS UUID) FROM audit_logs WHERE action = ? AND resource_id = ?",
                 UUID.class, "acting_user_audit_test", auditResourceId);
@@ -111,26 +99,20 @@ class AgentActingUserContextResolverPgTest extends AbstractReusableIntegrationTe
         assertEquals(ownerA.getId(), actorId);
         assertEquals(ownerA.getId(), recordedActingUserId);
     }
-
     @Test
     void actingPrincipalMustMatchTheVerifiedRunPrincipal() {
         authenticate(tokenA);
         CpApiException denied = assertThrows(CpApiException.class,
                 () -> resolver.resolveForPrincipal(otherActingAgent.getId()));
-
         assertEquals("ACTING_USER_CONTEXT_REQUIRED", denied.getCode());
     }
-
     @Test
     void actingUserDoesNotFallBackToAnUnauthenticatedOrCallerSuppliedIdentity() {
         SecurityContextHolder.clearContext();
-
         CpApiException denied = assertThrows(CpApiException.class,
                 () -> resolver.resolveForPrincipal(actingAgent.getId()));
-
         assertEquals("ACTING_USER_CONTEXT_REQUIRED", denied.getCode());
     }
-
     @Test
     void tokenContextMustStillMatchItsPersistedSessionAndRun() {
         RunTokenContext verified = tokenA.context();
@@ -139,13 +121,10 @@ class AgentActingUserContextResolverPgTest extends AbstractReusableIntegrationTe
                 verified.workspaceId(), verified.agentPrincipalId());
         SecurityContextHolder.getContext().setAuthentication(
                 AgentRunTokenAuthentication.of(mismatched));
-
         CpApiException denied = assertThrows(CpApiException.class,
                 () -> resolver.resolveForPrincipal(actingAgent.getId()));
-
         assertEquals("ACTING_USER_CONTEXT_REQUIRED", denied.getCode());
     }
-
     @Test
     void principalPartitionKeepsTheExistingNonActingPath() {
         AgentPrincipal principalPartition = new AgentPrincipal();
@@ -156,15 +135,12 @@ class AgentActingUserContextResolverPgTest extends AbstractReusableIntegrationTe
         principalPartition.setDataPartition(AgentPrincipal.DATA_PARTITION_PRINCIPAL);
         principalPartition = principals.saveAndFlush(principalPartition);
         SecurityContextHolder.clearContext();
-
         assertFalse(resolver.resolveForPrincipal(principalPartition.getId()).isPresent());
     }
-
     private User createUser(String prefix) {
         return users.saveAndFlush(new User(
                 prefix + "-" + UUID.randomUUID() + "@test.local", "hash", prefix));
     }
-
     private AgentPrincipal createAgent(String name, UUID ownerId) {
         AgentPrincipal principal = new AgentPrincipal();
         principal.setName(name);
@@ -174,7 +150,6 @@ class AgentActingUserContextResolverPgTest extends AbstractReusableIntegrationTe
         principal.setDataPartition(AgentPrincipal.DATA_PARTITION_ACTING_USER);
         return principals.saveAndFlush(principal);
     }
-
     private Session createSession(User owner) {
         Session session = new Session(
                 workspace.getId().toString(), owner.getId().toString(), "Acting-user context");
@@ -189,7 +164,6 @@ class AgentActingUserContextResolverPgTest extends AbstractReusableIntegrationTe
         participants.saveAndFlush(agentRow);
         return session;
     }
-
     private AgentRunTokenService.IssuedToken createRunToken(
             Session session, User owner, AgentPrincipal principal) {
         UUID runId = UUID.randomUUID();
@@ -201,7 +175,6 @@ class AgentActingUserContextResolverPgTest extends AbstractReusableIntegrationTe
         return runTokens.issue(runId, session.getId(), workspace.getId(),
                 principal.getId(), AgentRunTokenService.ISSUER_DISPATCH);
     }
-
     private static void authenticate(AgentRunTokenService.IssuedToken token) {
         SecurityContextHolder.getContext().setAuthentication(
                 AgentRunTokenAuthentication.of(token.context()));

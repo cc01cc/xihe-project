@@ -6,39 +6,24 @@ import com.cc01cc.p.xihe.cp.trigger.DecisionGuardRecord;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
-
 import java.util.UUID;
 
-/**
- * The chat-side implementation of {@link DecisionGuardPort}.
- *
- * <p>It evaluates through {@link DecisionGuardAnswerer} (the one policy, no second approval
- * chain) and applies an ALLOW/DENY through the existing domain commands:
- * {@code ApprovalService.decide} for approvals and {@link UserQuestionService#answerOnBehalf} for
- * user questions. Each command keeps its own identity and audit semantics; this bridge
- * supplies only the server-derived represented user.</p>
- */
 @Component
 public class DecisionGuardBridge implements DecisionGuardPort {
-
     private static final Logger logger = LoggerFactory.getLogger(DecisionGuardBridge.class);
-
     private final DecisionGuardAnswerer answerer;
     private final ApprovalService approvalService;
     private final UserQuestionService userQuestionService;
-
     public DecisionGuardBridge(DecisionGuardAnswerer answerer, ApprovalService approvalService,
                                UserQuestionService userQuestionService) {
         this.answerer = answerer;
         this.approvalService = approvalService;
         this.userQuestionService = userQuestionService;
     }
-
     @Override
     public DecisionGuardRecord.Decision evaluate(DecisionGuardAsk ask) {
         return answerer.evaluate(ask);
     }
-
     @Override
     public boolean apply(DecisionGuardAsk ask, DecisionGuardRecord.Outcome outcome) {
         if (ask == null || outcome == null || outcome == DecisionGuardRecord.Outcome.DEFER) {
@@ -50,7 +35,6 @@ public class DecisionGuardBridge implements DecisionGuardPort {
         }
         return applyQuestion(ask, represented, outcome);
     }
-
     private boolean applyApproval(DecisionGuardAsk ask, String represented,
                                   DecisionGuardRecord.Outcome outcome) {
         if (ask.workspaceId() == null) {
@@ -58,8 +42,6 @@ public class DecisionGuardBridge implements DecisionGuardPort {
         }
         try {
             UUID requestId = UUID.fromString(ask.subjectId());
-            // The approval row's own user is the represented user; ApprovalService.decide
-            // enforces exactly that, so a cross-user request can never be applied here.
             approvalService.decide(requestId.toString(), represented,
                     ask.workspaceId().toString(), ApprovalDecision.fromApproved(
                     outcome == DecisionGuardRecord.Outcome.ALLOW));
@@ -70,7 +52,6 @@ public class DecisionGuardBridge implements DecisionGuardPort {
             return false;
         }
     }
-
     private boolean applyQuestion(DecisionGuardAsk ask, String represented,
                                   DecisionGuardRecord.Outcome outcome) {
         if (ask.workspaceId() == null) {
@@ -79,7 +60,6 @@ public class DecisionGuardBridge implements DecisionGuardPort {
         try {
             UUID questionId = UUID.fromString(ask.subjectId());
             if (outcome == DecisionGuardRecord.Outcome.DENY) {
-                // A deny is not an answer body; the question stays answerable by the human.
                 return false;
             }
             userQuestionService.answerOnBehalf(questionId, ask.guardPrincipalId().toString(),

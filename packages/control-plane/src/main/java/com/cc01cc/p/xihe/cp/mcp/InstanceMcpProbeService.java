@@ -3,7 +3,6 @@ package com.cc01cc.p.xihe.cp.mcp;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import org.springframework.stereotype.Service;
-
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -13,46 +12,24 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.Locale;
 
-/**
- * Connectivity probe for one instance MCP entry.
- *
- * <p>These three outcomes are the only ones emitted:</p>
- * <ul>
- *   <li>{@code unreachable} — DNS/TLS/connect/timeout failure, a non-auth error status, or a body
- *       that is not a JSON-RPC response;</li>
- *   <li>{@code credential_required} — the server answers 401/403 (with or without a bound
- *       credential; a bound token that is rejected is still "needs credentials");</li>
- *   <li>{@code ready} — a 2xx JSON-RPC response (a JSON-RPC {@code error} still proves the endpoint
- *       speaks MCP, so it counts as reachable).</li>
- * </ul>
- *
- * <p>The probe sends a single {@code initialize} request, never a tool call, so it has no side
- * effect on the server. The response body is never logged or echoed; only the derived state, the
- * HTTP status and a short reason leave this class.</p>
- */
 @Service
 public class InstanceMcpProbeService {
-
     public static final String READY = "ready";
     public static final String CREDENTIAL_REQUIRED = "credential_required";
     public static final String UNREACHABLE = "unreachable";
-
     private static final String INITIALIZE_BODY = "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\","
             + "\"params\":{\"protocolVersion\":\"2025-06-18\",\"capabilities\":{},"
             + "\"clientInfo\":{\"name\":\"xihe-cp-probe\",\"version\":\"1\"}}}";
     private static final int MAX_DETAIL_LENGTH = 200;
-
     private final InstanceMcpRegistryService registry;
     private final ObjectMapper json = new ObjectMapper();
     private final HttpClient http = HttpClient.newBuilder()
             .connectTimeout(Duration.ofSeconds(5))
             .followRedirects(HttpClient.Redirect.NEVER)
             .build();
-
     public InstanceMcpProbeService(InstanceMcpRegistryService registry) {
         this.registry = registry;
     }
-
     public ProbeOutcome probe(InstanceMcpServer row) {
         if (InstanceMcpServer.TRANSPORT_STDIO.equals(row.getTransport())) {
             return new ProbeOutcome(UNREACHABLE, null,
@@ -90,7 +67,6 @@ public class InstanceMcpProbeService {
             return new ProbeOutcome(UNREACHABLE, null, reason(transportFailure));
         }
     }
-
     private ProbeOutcome interpret(int status, String body) {
         if (status == 401 || status == 403) {
             return new ProbeOutcome(CREDENTIAL_REQUIRED, status, "server rejected the request as unauthenticated");
@@ -108,12 +84,9 @@ public class InstanceMcpProbeService {
                 return new ProbeOutcome(READY, status, null);
             }
         } catch (Exception notJson) {
-            // Fall through to the protocol-mismatch outcome.
         }
         return new ProbeOutcome(UNREACHABLE, status, "response is not a JSON-RPC message");
     }
-
-    /** MCP streamable HTTP may answer with SSE; the last {@code data:} line carries the message. */
     private static String unwrapSse(String body) {
         if (body == null) {
             return null;
@@ -134,16 +107,12 @@ public class InstanceMcpProbeService {
         }
         return data.length() == 0 ? null : data.toString();
     }
-
-    /** Exception class only: messages may echo the URL (including query values) into the wire. */
     private static String reason(Exception failure) {
         String detail = "transport failure: " + failure.getClass().getSimpleName();
         return detail.length() > MAX_DETAIL_LENGTH ? detail.substring(0, MAX_DETAIL_LENGTH) : detail;
     }
-
     public record ProbeOutcome(String result, Integer status, String detail) {
     }
-
     public record ProbeView(String name, String result, Integer status, String detail, Instant checkedAt) {
     }
 }

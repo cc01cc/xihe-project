@@ -11,38 +11,22 @@ import tools.jackson.databind.ObjectMapper;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
 import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-/**
- * Credential lifecycle — create, replace-secret (id preserved, revision +1),
- * soft delete and the existsForOwner dangling-check seam consumed by the policy layer.
- *
- * <p>The whole secret payload is serialized to one JSON document and encrypted
- * as a single envelope through {@link CredentialEnvelope}. Writes use AAD v2
- * ({@code v2|id|ownerType|ownerId|kind|revision|keyVersion}) and the keyed HMAC
- * fingerprint. Every mutation writes a credential_events row (never a value)
- * plus the AuditLogger stream. Deletion is soft; the reference report is
- * assembled from grant data on top of {@link #delete}.
- * Contract: {@code spec/security/credential-management.md} §2/§4.
- */
 @Service
 public class CredentialService {
-
     private static final ObjectMapper MAPPER = new ObjectMapper();
     private static final int LABEL_MAX_LENGTH = 128;
-
     private final CredentialRepository credentialRepository;
     private final CredentialEventRepository credentialEventRepository;
     private final EnvelopeEncryptionService credentialEncryption;
     private final CredentialEnvelope credentialEnvelope;
     private final CredentialFingerprint credentialFingerprint;
     private final AuditLogger auditLogger;
-
     public CredentialService(CredentialRepository credentialRepository,
             CredentialEventRepository credentialEventRepository,
             @Qualifier("credentialEncryption") EnvelopeEncryptionService credentialEncryption,
@@ -56,21 +40,16 @@ public class CredentialService {
         this.credentialFingerprint = credentialFingerprint;
         this.auditLogger = auditLogger;
     }
-
-    /** Secret forms: one token or an access/secret pair. */
     public record SecretPayload(String token, String accessKey, String secretKey) {
         public static SecretPayload ofToken(String token) {
             return new SecretPayload(token, null, null);
         }
-
         public static SecretPayload ofKeyPair(String accessKey, String secretKey) {
             return new SecretPayload(null, accessKey, secretKey);
         }
     }
-
     public record CreateRequest(String ownerType, String ownerId, String label, String kind,
             String deliveryTier, SecretPayload secret) {}
-
     @Transactional
     public Credential create(CreateRequest request, String actorUserId) {
         if (request == null) {
@@ -82,7 +61,6 @@ public class CredentialService {
         String kind = requireKind(request.kind());
         String deliveryTier = requireTier(request.deliveryTier());
         SecretPayload secret = requireSecret(kind, request.secret());
-
         UUID credentialId = UUID.randomUUID();
         Credential credential = new Credential();
         credential.setId(credentialId);
@@ -91,8 +69,6 @@ public class CredentialService {
         credential.setLabel(label);
         credential.setKind(kind);
         credential.setDeliveryTier(deliveryTier);
-        // AAD uses the values written by this operation — the
-        // first revision and the current key version are set before encryption.
         credential.setRevision(1);
         credential.setKeyVersion(credentialEncryption.currentVersion());
         credential.setSecretCiphertext(credentialEnvelope.encryptV2(credential,
@@ -101,21 +77,13 @@ public class CredentialService {
         credential.setFingerprintVersion(Credential.FINGERPRINT_VERSION_HMAC_SHA256_V1);
         credential.setCreatedBy(normalizeActorUserId(actorUserId));
         credentialRepository.save(credential);
-
         recordEvent(credential, CredentialEvent.TYPE_CREATED, actorUserId);
         return credential;
     }
-
-    /** Replaces the secret value in place: same credential id, revision +1. */
     @Transactional
     public Credential replaceSecret(UUID credentialId, SecretPayload secret, String actorUserId) {
         Credential credential = requireActive(credentialId);
         SecretPayload checked = requireSecret(credential.getKind(), secret);
-
-        // Freeze the AAD inputs on the post-write values —
-        // revision+1 and the current key version. The managed entity is not
-        // mutated before the CAS (Hibernate would flush the bump and defeat the
-        // revision fence), so encryption takes the explicit written values.
         int expectedRevision = credential.getRevision();
         String keyVersion = credentialEncryption.currentVersion();
         String ciphertext = credentialEnvelope.encryptV2(credential.getId().toString(),
@@ -123,17 +91,12 @@ public class CredentialService {
                 expectedRevision + 1, keyVersion, toPlaintextJson(credential.getKind(), checked));
         String fingerprint = fingerprint(credential.getKind(), checked);
         Instant now = Instant.now();
-
-        // Conditional writes: never clobber a concurrent soft delete
-        // (deletedAt fence) or another replace (revision fence), and only touch
-        // replace-owned columns so concurrent rotation writes survive.
         int updated = credentialRepository.replaceSecretIfRevisionMatches(credentialId,
                 expectedRevision, ciphertext, fingerprint, keyVersion,
                 Credential.AAD_VERSION_V2, Credential.FINGERPRINT_VERSION_HMAC_SHA256_V1, now);
         if (updated == 0) {
             throw new CredentialConcurrentModificationException(credentialId);
         }
-
         credential.setSecretCiphertext(ciphertext);
         credential.setFingerprint(fingerprint);
         credential.setRevision(expectedRevision + 1);
@@ -142,18 +105,9 @@ public class CredentialService {
         credential.setFingerprintVersion(Credential.FINGERPRINT_VERSION_HMAC_SHA256_V1);
         credential.setReplacedAt(now);
         credential.setUpdatedAt(now);
-
         recordEvent(credential, CredentialEvent.TYPE_REPLACED, actorUserId);
         return credential;
     }
-
-    /**
-     * Soft-deletes the credential. The reference report is a policy-layer
-     * concern (grant reverse lookup); this seam only marks the row and records
-     * the event. Conditional write: only fills deleted_at on a still-active row
-     * and never rewrites the business snapshot, so a stale entity can neither
-     * revive a delete nor roll back a rotation.
-     */
     @Transactional
     public Credential delete(UUID credentialId, String actorUserId) {
         Credential credential = requireActive(credentialId);
@@ -164,18 +118,9 @@ public class CredentialService {
         }
         credential.setDeletedAt(now);
         credential.setUpdatedAt(now);
-
         recordEvent(credential, CredentialEvent.TYPE_DELETED, actorUserId);
         return credential;
     }
-
-    /**
-     * Active rows for one owner (management-API list); newest first.
-     *
-     * <p>An INSTANCE owner has no id, so the query must switch to
-     * {@code owner_id IS NULL} — passing null into the two-argument derived query would match
-     * nothing and turn "instance admin sees the instance credentials" into a silent empty list.
-     */
     @Transactional(readOnly = true)
     public List<Credential> listForOwner(String ownerType, String ownerId) {
         if (Credential.OWNER_INSTANCE.equalsIgnoreCase(safeTrim(ownerType))) {
@@ -186,20 +131,11 @@ public class CredentialService {
         return credentialRepository.findByOwnerTypeAndOwnerIdAndDeletedAtIsNullOrderByCreatedAtDesc(
                 ownerType, ownerId);
     }
-
-    /**
-     * Dangling-check contract for the policy layer (frozen in the spec
-     * draft): true only when the credential exists, is not soft-deleted and
-     * belongs to the given owner. Malformed input returns false — callers map
-     * a false result to their own validation error.
-     */
     public boolean existsForOwner(String ownerType, String ownerId, String credentialId) {
         UUID id = parseUuid(credentialId);
         if (id == null || ownerType == null) {
             return false;
         }
-        // An INSTANCE owner has no id, so "belongs to this owner" means "owner_id is null"
-        // rather than "the id matches". A non-INSTANCE owner still requires an id.
         boolean instance = Credential.OWNER_INSTANCE.equalsIgnoreCase(safeTrim(ownerType));
         if (!instance && ownerId == null) {
             return false;
@@ -211,7 +147,6 @@ public class CredentialService {
                                 : ownerId.equalsIgnoreCase(credential.getOwnerId())))
                 .orElse(false);
     }
-
     private Credential requireActive(UUID credentialId) {
         if (credentialId == null) {
             throw new CredentialNotFoundException(null);
@@ -219,7 +154,6 @@ public class CredentialService {
         return credentialRepository.findByIdAndDeletedAtIsNull(credentialId)
                 .orElseThrow(() -> new CredentialNotFoundException(credentialId));
     }
-
     private static String toPlaintextJson(String kind, SecretPayload secret) {
         Map<String, String> payload = new LinkedHashMap<>();
         if (Credential.KIND_TOKEN.equals(kind)) {
@@ -234,12 +168,9 @@ public class CredentialService {
             throw new IllegalStateException("Unable to serialize credential payload", e);
         }
     }
-
-    /** Keyed display/dedup fingerprint; derived from the raw secret value only. */
     private String fingerprint(String kind, SecretPayload secret) {
         return credentialFingerprint.fingerprint(CredentialSecretCodec.canonical(kind, secret));
     }
-
     private void recordEvent(Credential credential, String eventType, String actorUserId) {
         String actor = actorUserId == null || actorUserId.isBlank()
                 ? CredentialEvent.ACTOR_SYSTEM
@@ -252,12 +183,10 @@ public class CredentialService {
         event.setOwnerType(credential.getOwnerType());
         event.setOwnerId(credential.getOwnerId());
         credentialEventRepository.save(event);
-
         auditLogger.recordCredentialEvent(actor, "credential_" + eventType,
                 credential.getId().toString(), credential.getOwnerType(), credential.getOwnerId(),
                 credential.getKind(), credential.getDeliveryTier(), credential.getFingerprint());
     }
-
     private static String requireOwnerType(String ownerType) {
         if (Credential.OWNER_USER.equalsIgnoreCase(safeTrim(ownerType))) {
             return Credential.OWNER_USER;
@@ -265,19 +194,11 @@ public class CredentialService {
         if (Credential.OWNER_WORKSPACE.equalsIgnoreCase(safeTrim(ownerType))) {
             return Credential.OWNER_WORKSPACE;
         }
-        // INSTANCE is the third owner type. Whether the caller may create one is an
-        // authorization question (CredentialAdminService), not a vocabulary question.
         if (Credential.OWNER_INSTANCE.equalsIgnoreCase(safeTrim(ownerType))) {
             return Credential.OWNER_INSTANCE;
         }
         throw new IllegalArgumentException("ownerType must be USER, WORKSPACE or INSTANCE");
     }
-
-    /**
-     * The owner id is required for USER/WORKSPACE and <b>must be absent</b> for
-     * INSTANCE. Rejecting a supplied id instead of silently dropping it keeps a caller from
-     * believing it scoped the row to a subject that the stored row does not carry.
-     */
     private static String requireOwnerIdForType(String ownerType, String ownerId) {
         if (Credential.OWNER_INSTANCE.equals(ownerType)) {
             if (ownerId != null && !ownerId.isBlank()) {
@@ -287,7 +208,6 @@ public class CredentialService {
         }
         return requireUuid(ownerId, "ownerId");
     }
-
     private static String requireUuid(String value, String field) {
         UUID parsed = parseUuid(value);
         if (parsed == null) {
@@ -295,7 +215,6 @@ public class CredentialService {
         }
         return parsed.toString();
     }
-
     private static UUID parseUuid(String value) {
         if (value == null || value.isBlank()) {
             return null;
@@ -306,7 +225,6 @@ public class CredentialService {
             return null;
         }
     }
-
     private static String requireLabel(String label) {
         String trimmed = safeTrim(label);
         if (trimmed.isEmpty()) {
@@ -317,7 +235,6 @@ public class CredentialService {
         }
         return trimmed;
     }
-
     private static String requireKind(String kind) {
         if (Credential.KIND_TOKEN.equalsIgnoreCase(safeTrim(kind))) {
             return Credential.KIND_TOKEN;
@@ -327,7 +244,6 @@ public class CredentialService {
         }
         throw new IllegalArgumentException("kind must be token or key_pair");
     }
-
     private static String requireTier(String deliveryTier) {
         if (Credential.TIER_LEASE.equalsIgnoreCase(safeTrim(deliveryTier))) {
             return Credential.TIER_LEASE;
@@ -341,7 +257,6 @@ public class CredentialService {
         }
         throw new IllegalArgumentException("deliveryTier must be lease or reveal");
     }
-
     private static SecretPayload requireSecret(String kind, SecretPayload secret) {
         if (secret == null) {
             throw new IllegalArgumentException("secret is required");
@@ -358,12 +273,10 @@ public class CredentialService {
         }
         return secret;
     }
-
     private static String normalizeActorUserId(String actorUserId) {
         UUID actor = parseUuid(actorUserId);
         return actor == null ? null : actor.toString();
     }
-
     private static String safeTrim(String value) {
         return value == null ? "" : value.trim();
     }

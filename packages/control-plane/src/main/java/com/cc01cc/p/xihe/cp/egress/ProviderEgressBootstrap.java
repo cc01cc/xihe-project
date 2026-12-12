@@ -9,29 +9,17 @@ import org.springframework.boot.ApplicationRunner;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
-
 import java.util.LinkedHashMap;
 import java.util.Map;
 
-/**
- * Deployment-lane seed for provider egress that must be set before a connection is created.
- *
- * <p>The product path stays instance config. This runner only lets an isolated E2E stack opt into
- * loopback / private fixture endpoints without inventing an egress env variable: when the
- * explicitly non-production switch is present, it writes the same instance keys as an administrator
- * would. The switch is off by default and is not part of the general egress contract.</p>
- */
 @Component
 @Order(Ordered.HIGHEST_PRECEDENCE + 10)
 public class ProviderEgressBootstrap implements ApplicationRunner {
-
     private static final Logger log = LoggerFactory.getLogger(ProviderEgressBootstrap.class);
-
     private final ConfigService configService;
     private final boolean loopback;
     private final boolean privateNetwork;
     private final String extraOrigins;
-
     public ProviderEgressBootstrap(
             ConfigService configService,
             @Value("${cp.egress.fixture-seed.enabled:false}") boolean enabled,
@@ -43,7 +31,6 @@ public class ProviderEgressBootstrap implements ApplicationRunner {
         this.privateNetwork = enabled && privateNetwork;
         this.extraOrigins = enabled ? extraOrigins : "";
     }
-
     @Override
     public void run(ApplicationArguments args) {
         if (!loopback && !privateNetwork && (extraOrigins == null || extraOrigins.isBlank())) {
@@ -75,7 +62,6 @@ public class ProviderEgressBootstrap implements ApplicationRunner {
                 "egress-fixture-seed", null, null);
         log.info("[EGRESS] fixture seed wrote provider-egress keys={}", entries.keySet());
     }
-
     private static String mergeOrigins(String current, String extra) {
         StringBuilder merged = new StringBuilder(current == null ? "" : current.trim());
         for (String origin : extra.split(",")) {

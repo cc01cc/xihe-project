@@ -11,7 +11,6 @@ import com.cc01cc.p.xihe.cp.workspace.service.DecisionService;
 import com.cc01cc.p.xihe.cp.workspace.service.WorkspaceService;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
-
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -23,7 +22,6 @@ public class CollabRefReadModelAdapter implements CollabRefReadModel {
     private final CalendarEventRepository calendars;
     private final AnnouncementService announcements;
     private final DecisionService decisions;
-
     public CollabRefReadModelAdapter(WorkspaceService workspaces, WorkspaceTaskRepository tasks,
                                     CalendarEventRepository calendars,
                                     AnnouncementService announcements, DecisionService decisions) {
@@ -33,19 +31,16 @@ public class CollabRefReadModelAdapter implements CollabRefReadModel {
         this.announcements = announcements;
         this.decisions = decisions;
     }
-
     @Override
     public void requireWorkspaceAccess(UUID workspaceId, UUID userId) {
         workspaces.requireAccessibleWorkspace(workspaceId.toString(), userId.toString());
     }
-
     @Override
     public Optional<Task> findTask(UUID workspaceId, UUID taskId) {
         return tasks.findByIdAndWorkspaceId(taskId, workspaceId)
                 .map(row -> new Task(row.getId(), row.getTaskNo(), row.getSubject(),
                         row.getOwnerName(), row.getStatus()));
     }
-
     @Override
     public Optional<Calendar> findCalendar(UUID eventId) {
         return calendars.findById(eventId).map(row -> new Calendar(row.getId(),
@@ -57,15 +52,12 @@ public class CollabRefReadModelAdapter implements CollabRefReadModel {
                         && CalendarEvent.STATUS_ACCEPTED.equals(row.getStatus())
                         && !CalendarEvent.AVAILABILITY_FREE.equals(row.getAvailability())));
     }
-
-    /** Compatibility spelling for refs: only the explicit override can make a row "workspace". */
     private static String visibilitySpelling(CalendarEvent row) {
         if (row.getVisibilityOverride() == null) {
             return CalendarEvent.VISIBILITY_WORKSPACE;
         }
         return CalendarEvent.VISIBILITY_PRIVATE;
     }
-
     @Override
     public Optional<Announcement> findAnnouncement(UUID userId, UUID announcementId) {
         try {
@@ -79,7 +71,6 @@ public class CollabRefReadModelAdapter implements CollabRefReadModel {
             throw failure;
         }
     }
-
     @Override
     public Optional<Decision> findDecision(UUID userId, UUID workspaceId, UUID decisionId) {
         try {
@@ -92,7 +83,6 @@ public class CollabRefReadModelAdapter implements CollabRefReadModel {
             throw failure;
         }
     }
-
     @Override
     public List<Decision> findEffectiveDecisions(UUID userId, UUID workspaceId) {
         return decisions.list(userId, workspaceId, null).stream()
@@ -100,7 +90,6 @@ public class CollabRefReadModelAdapter implements CollabRefReadModel {
                 .map(CollabRefReadModelAdapter::toDecision)
                 .toList();
     }
-
     private static Decision toDecision(DecisionService.DecisionView row) {
         return new Decision(row.id(), row.title(), row.summary(), row.projectKey(),
                 row.status(), row.visibility(), row.decidedAt(),

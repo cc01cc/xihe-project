@@ -4,23 +4,18 @@ import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.runtime.RuntimeJobClient;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
-
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
 
-/** Owns Runtime cancellation decisions and their canonical durable Job transition. */
 @Service
 public class WorkspaceJobCancellationService {
-
     private final JobStateService jobStateService;
     private final RuntimeJobClient runtimeJobClient;
-
     public WorkspaceJobCancellationService(JobStateService jobStateService, RuntimeJobClient runtimeJobClient) {
         this.jobStateService = jobStateService;
         this.runtimeJobClient = runtimeJobClient;
     }
-
     public CancelOutcome cancel(UUID domainJobId, String workspaceId) {
         JobStateService.JobArchive archive = jobStateService.findOwned(domainJobId, workspaceId)
                 .orElseThrow(() -> new CpApiException(HttpStatus.NOT_FOUND, "JOB_ARCHIVE_NOT_FOUND",
@@ -28,7 +23,6 @@ public class WorkspaceJobCancellationService {
         if (archive.terminal()) {
             return new CancelOutcome(archive.status(), false);
         }
-
         RuntimeJobClient.JobCancelResult result = runtimeJobClient.cancelJob(
                 archive.workspaceId(), archive.jobId());
         if (!result.reachable()) {
@@ -61,7 +55,6 @@ public class WorkspaceJobCancellationService {
         jobStateService.upsertByIdOrThrow(domainJobId, incoming);
         return new CancelOutcome("cancelled", true);
     }
-
     public record CancelOutcome(String status, boolean changed) {
     }
 }

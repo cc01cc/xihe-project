@@ -10,62 +10,25 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
-
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
-/**
- * The session plugin catalog <b>frozen at Run admission</b>.
- *
- * <p><b>Why a frozen document and not a live read.</b> Attach/detach takes effect on the next turn:
- * the set a Run was admitted with is the set its tool face keeps, even if a binding is attached or
- * detached while it is in flight. A live read of {@code session_plugin_bindings} cannot answer that
- * question — a row is revived by a re-attach, so the current row state does not remember which run
- * saw which older set. The admission-time copy is therefore captured in the same transaction as the
- * Run row ({@code chat_runs.plugin_snapshot}) and never rewritten afterwards.</p>
- *
- * <p><b>Document shape</b> (JSONB, internal — this is a column, not a wire contract):</p>
- * <pre>
- * {}                                                  // not captured (feature off)
- * {"catalogVersion":0,"items":[],"capturedAt":"…",
- *  "snapshotSource":"admission"}                      // captured: admitted with no plugins
- * {"catalogVersion":2,"snapshotSource":"admission",  // captured: two attached bindings
- *  "capturedAt":"…",
- *  "items":[{"bindingId":"…","pluginId":"…","version":"1.0.0","digest":"…",
- *            "state":"enabled","revision":1}, …]}
- * </pre>
- *
- * <p>{@code catalogVersion} is copied from the same per-session high-water mark
- * ({@code max(revision)}) the attach/detach API reports, so a Run's frozen catalog is comparable with
- * the live one without a second counter. Marker {@code snapshotSource} distinguishes a fresh capture
- * ({@code admission}) from a continuation child inheriting its parent's document ({@code inherited}:
- * "a binding added while the parent ran must not appear here").</p>
- *
- * <p><b>Ownership boundary.</b> This class only answers "what was this Run admitted with"; it does
- * <b>not</b> filter tools. Filtering {@code /api/v1/mcp} {@code tools/list} by the frozen document
- * consumes {@link PluginRunSnapshot#contains(String, String, String)}.</p>
- */
 @Service
 public class PluginRunCatalogSnapshotService {
-
     private static final Logger log = LoggerFactory.getLogger(PluginRunCatalogSnapshotService.class);
-
     private static final ObjectMapper MAPPER = new ObjectMapper();
-
     private static final String KEY_CATALOG_VERSION = "catalogVersion";
     private static final String KEY_ITEMS = "items";
     private static final String KEY_CAPTURED_AT = "capturedAt";
     private static final String KEY_SNAPSHOT_SOURCE = "snapshotSource";
     private static final String SOURCE_ADMISSION = "admission";
     private static final String SOURCE_INHERITED = "inherited";
-
     private final SessionPluginBindingRepository attachments;
     private final ChatRunRepository runs;
     private final boolean enabled;
-
     public PluginRunCatalogSnapshotService(SessionPluginBindingRepository attachments,
             ChatRunRepository runs,
             @Value("${cp.plugin.enabled:false}") boolean enabled) {
@@ -73,18 +36,6 @@ public class PluginRunCatalogSnapshotService {
         this.runs = runs;
         this.enabled = enabled;
     }
-
-    /**
-     * Capture the session's attached plugin catalog for a Run being admitted.
-     *
-     * <p>Called from {@code ChatSubmissionService#persist} inside the admission transaction, so the
-     * document and the Run row commit (or roll back) together. A capture failure must never block a
-     * Run (a Run is not a plugin feature): it is logged and answered as {@code {}} — "not captured",
-     * the same value the feature-off default carries — so the failure cannot masquerade as "this run
-     * has no plugins" ({@code {"catalogVersion":0,"items":[]}}).</p>
-     *
-     * @param sessionId the Session the Run belongs to; {@code null} answers {@code {}}
-     */
     public JsonNode capture(UUID sessionId) {
         if (!enabled || sessionId == null) {
             return MAPPER.createObjectNode();
@@ -100,8 +51,6 @@ public class PluginRunCatalogSnapshotService {
             for (SessionPluginBinding attachment : active) {
                 JsonNode frozen = attachment.getSnapshot();
                 if (frozen == null || !frozen.isObject()) {
-                    // A row without a snapshot cannot name a plugin version; skipping it keeps the
-                    // document honest instead of inventing fields.
                     continue;
                 }
                 ObjectNode item = items.addObject();
@@ -119,18 +68,9 @@ public class PluginRunCatalogSnapshotService {
             return MAPPER.createObjectNode();
         }
     }
-
-    /** The frozen document a Run was admitted with, parsed; empty for {@code {}} / malformed rows. */
     public Optional<PluginRunSnapshot> snapshotOf(ChatRun run) {
         return run == null ? Optional.empty() : parse(run.getPluginSnapshot());
     }
-
-    /**
-     * Read-side entry point for the tool-listing filter: the frozen catalog of the Run named by
-     * {@code X-Chat-Run-Id}, without trusting the caller's Session.
-     *
-     * @param runId the Run id as it arrives on the wire; a malformed id answers empty (not 500)
-     */
     public Optional<PluginRunSnapshot> snapshotForRun(String runId) {
         if (runId == null || runId.isBlank()) {
             return Optional.empty();
@@ -143,14 +83,6 @@ public class PluginRunCatalogSnapshotService {
         }
         return runs.findById(id).flatMap(this::snapshotOf);
     }
-
-    /**
-     * Continuation-child inheritance: a child that continues a Run must see the parent's plugin
-     * catalog verbatim, so a binding attached while the parent ran does not appear mid-conversation.
-     * The marker is rewritten so the document stays self-describing, while
-     * {@code catalogVersion}/{@code items} are inherited unchanged. An uncaptured parent
-     * ({@code {}}) stays uncaptured.
-     */
     public static JsonNode inherited(JsonNode source) {
         if (source == null || source.isEmpty()) {
             return MAPPER.createObjectNode();
@@ -161,14 +93,12 @@ public class PluginRunCatalogSnapshotService {
         }
         return copy;
     }
-
     private Optional<PluginRunSnapshot> parse(JsonNode document) {
         if (document == null || document.isEmpty() || !document.has(KEY_ITEMS)) {
             return Optional.empty();
         }
         JsonNode itemNodes = document.get(KEY_ITEMS);
         if (!itemNodes.isArray()) {
-            // Fail-closed: a document we cannot read is "not captured", never "no plugins".
             return Optional.empty();
         }
         List<Item> items = new ArrayList<>();
@@ -194,23 +124,10 @@ public class PluginRunCatalogSnapshotService {
         return Optional.of(new PluginRunSnapshot(document.path(KEY_CATALOG_VERSION).asInt(0),
                 List.copyOf(items)));
     }
-
-    /**
-     * One frozen attachment: the binding identity plus the catalog sequence value it was admitted
-     * at. Enough to filter a merged {@code tools/list} by provenance without reading the plugin
-     * registry per call.
-     */
     public record Item(UUID bindingId, String pluginId, String version, String digest,
             String state, int revision) {
     }
-
-    /**
-     * The Run's frozen plugin catalog. {@code catalogVersion} is the session catalog sequence value
-     * at admission (0 when the run was admitted with no attachments).
-     */
     public record PluginRunSnapshot(int catalogVersion, List<Item> items) {
-
-        /** Does this frozen catalog license this plugin tool provenance? */
         public boolean contains(String pluginId, String version, String digest) {
             for (Item item : items) {
                 if (item.pluginId().equals(pluginId) && item.version().equals(version)

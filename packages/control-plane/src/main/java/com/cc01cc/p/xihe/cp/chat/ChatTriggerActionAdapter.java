@@ -17,15 +17,12 @@ import com.cc01cc.p.xihe.cp.chat.service.WakeDispatchService;
 import com.cc01cc.p.xihe.cp.trigger.TriggerActionPortResult;
 import com.cc01cc.p.xihe.cp.trigger.TriggerAgentActionPort;
 import org.springframework.stereotype.Component;
-
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
-/** Chat-owned implementation of the trigger admission ports. */
 @Component
 public class ChatTriggerActionAdapter implements TriggerAgentActionPort {
-
     private final SessionWakeupService sessionWakeup;
     private final WakeDispatchService wakeDispatch;
     private final SessionParticipantRepository participants;
@@ -33,7 +30,6 @@ public class ChatTriggerActionAdapter implements TriggerAgentActionPort {
     private final SessionReadAccess sessionAccess;
     private final GrantAuthorizationService grants;
     private final ChatRunRepository chatRuns;
-
     public ChatTriggerActionAdapter(SessionWakeupService sessionWakeup,
                                     WakeDispatchService wakeDispatch,
                                     SessionParticipantRepository participants,
@@ -49,14 +45,12 @@ public class ChatTriggerActionAdapter implements TriggerAgentActionPort {
         this.grants = grants;
         this.chatRuns = chatRuns;
     }
-
     @Override
     public Optional<SessionView> findSession(UUID sessionId) {
         return sessionReads.findById(sessionId)
                 .map(session -> new SessionView(session.id(), session.userId(),
                         session.workspaceId()));
     }
-
     @Override
     public TriggerActionPortResult startRun(StartRunRequest request) {
         SessionView session = request.session();
@@ -85,7 +79,6 @@ public class ChatTriggerActionAdapter implements TriggerAgentActionPort {
             return mapRefused(refused);
         }
     }
-
     @Override
     public TriggerActionPortResult wake(WakeRequest request) {
         UUID participantId = request.participantId();
@@ -151,19 +144,16 @@ public class ChatTriggerActionAdapter implements TriggerAgentActionPort {
             return mapRefused(refused);
         }
     }
-
     private TriggerActionPortResult ownerCanRun(StartRunRequest request) {
         return checkOwner(request.ownerPrincipalKind(), request.ownerPrincipalId(),
                 request.event().workspaceId(), toPath(request.session()),
                 "trigger.start_agent_run");
     }
-
     private TriggerActionPortResult ownerCanWake(WakeRequest request,
                                                  SessionReadService.SessionPathView session) {
         return checkOwner(request.ownerPrincipalKind(), request.ownerPrincipalId(),
                 request.event().workspaceId(), session, "trigger.wake_agent");
     }
-
     private TriggerActionPortResult checkOwner(String ownerKind, UUID ownerId,
                                                UUID workspaceId,
                                                SessionReadService.SessionPathView session,
@@ -187,17 +177,14 @@ public class ChatTriggerActionAdapter implements TriggerAgentActionPort {
             return mapRefused(refused);
         }
     }
-
     private static SessionReadService.SessionPathView toPath(SessionView session) {
         return new SessionReadService.SessionPathView(session.id(), session.userId(),
                 session.workspaceId(), null, null, null, null, null);
     }
-
     private static TriggerActionPortResult forbidden() {
         return TriggerActionPortResult.deadLetter(
                 "forbidden", "subscription owner no longer holds the required action");
     }
-
     private static TriggerActionPortResult mapRefused(CpApiException refused) {
         int status = refused.getStatus().value();
         if (status == 404) {
@@ -208,7 +195,6 @@ public class ChatTriggerActionAdapter implements TriggerAgentActionPort {
         }
         return TriggerActionPortResult.deadLetter(refused.getCode(), refused.getMessage());
     }
-
     private static String runTriggerSource(TriggerTypes.EventType eventType) {
         return switch (eventType) {
             case SCHEDULE_DUE -> "schedule";

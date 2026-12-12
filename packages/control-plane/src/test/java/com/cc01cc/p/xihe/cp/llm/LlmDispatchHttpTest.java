@@ -33,7 +33,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.TestPropertySource;
-
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.InetSocketAddress;
@@ -48,28 +47,19 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * * Integration: the passthrough endpoint must relay the rendered body <b>byte-for-byte</b>,
- * attach the registry-declared credential header in memory, scan usage on the CP side into a
- * {@code llm.usage} event, and never let a header reach the audit row.
- */
 @TestPropertySource(properties = "cp.egress.allow-loopback=true")
 class LlmDispatchHttpTest extends AbstractIntegrationTest {
-
     private static HttpServer provider;
     private static final AtomicReference<String> RECEIVED_SHA = new AtomicReference<>();
     private static final AtomicReference<String> RECEIVED_AUTH = new AtomicReference<>();
     private static final AtomicReference<byte[]> RECEIVED_BODY = new AtomicReference<>();
-
     private final ObjectMapper json = new ObjectMapper();
     private final HttpClient http = HttpClient.newHttpClient();
-
     @Autowired private UserRepository users;
     @Autowired private SessionRepository sessions;
     @Autowired private ChatRunRepository chatRuns;
@@ -81,14 +71,11 @@ class LlmDispatchHttpTest extends AbstractIntegrationTest {
     @Autowired private RunConfigFreeze runConfigFreeze;
     @Autowired private ProxyRegistryRepository proxyRegistry;
     @Autowired private JdbcTemplate jdbc;
-
     @Autowired
     private com.cc01cc.p.xihe.cp.auth.AgentRunTokenService runTokens;
-
     private String userId;
     private String workspaceId;
     private String runId;
-
     @org.junit.jupiter.api.BeforeAll
     static void startProvider() throws Exception {
         provider = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
@@ -103,7 +90,6 @@ class LlmDispatchHttpTest extends AbstractIntegrationTest {
                 out.write("data: {\"choices\":[{\"delta\":{\"content\":\"hel\"}}]}\n\n"
                         .getBytes(StandardCharsets.UTF_8));
                 out.flush();
-                // Delay the tail so a buffering relay would deliver the first chunk late.
                 try {
                     Thread.sleep(300);
                 } catch (InterruptedException interrupted) {
@@ -119,14 +105,12 @@ class LlmDispatchHttpTest extends AbstractIntegrationTest {
         });
         provider.start();
     }
-
     @AfterAll
     static void stopProvider() {
         if (provider != null) {
             provider.stop(0);
         }
     }
-
     @BeforeEach
     void setUp() {
         RECEIVED_SHA.set(null);
@@ -142,7 +126,6 @@ class LlmDispatchHttpTest extends AbstractIntegrationTest {
         Workspace workspace = workspaceFixture.ensureOwnedWorkspace(UUID.fromString(userId));
         workspaceId = workspace.getId().toString();
         workspaceFixture.bindWorkspaceRole(workspaceId, userId, WorkspaceRole.OWNER);
-
         ProviderConnection connection = new ProviderConnection();
         connection.setId(UUID.randomUUID());
         connection.setOwnerType(ProviderConnection.OWNER_USER);
@@ -165,14 +148,12 @@ class LlmDispatchHttpTest extends AbstractIntegrationTest {
                         CredentialService.SecretPayload.ofToken("fixture-token")),
                 userId).getId());
         ProviderConnection saved = connections.saveAndFlush(connection);
-
         Session session = new Session(workspaceId, userId, "LlmDispatchSession");
         session.setConfigSnapshot(new tools.jackson.databind.ObjectMapper().createObjectNode());
         String sessionId = UUID.randomUUID().toString();
         session.setId(UUID.fromString(sessionId));
         sessions.saveAndFlush(session);
         String branchId = branchPathService.ensureRootBranchId(sessionId);
-
         ChatRun run = new ChatRun();
         run.setId(UUID.randomUUID());
         run.setSessionId(sessionId);
@@ -190,26 +171,22 @@ class LlmDispatchHttpTest extends AbstractIntegrationTest {
         runId = persistedRun.getId().toString();
         runConfigFreeze.freezeProxy(persistedRun, persistedRun.getProviderConnectionId());
     }
-
     @org.junit.jupiter.api.AfterEach
     void restoreProviderPolicy() {
         jdbc.update("UPDATE proxy_instance_policy SET default_selection = 'direct',"
                 + " approved_proxy_keys = '{}', allow_direct = TRUE, revision = revision + 1"
                 + " WHERE exit_kind = 'provider_connection'");
     }
-
     @Test
     void relaysBytesUnchangedScansUsageAndKeepsHeadersOutOfAudit() throws Exception {
         byte[] payload = ("{\"model\":\"wire-model\",\"stream\":true,"
                 + "\"messages\":[{\"role\":\"user\",\"content\":\"hi\"}]}")
                 .getBytes(StandardCharsets.UTF_8);
         String expectedSha = sha256(payload);
-
         long start = System.nanoTime();
         HttpResponse<InputStream> response = http.send(dispatchRequest(payload, 1L),
                 HttpResponse.BodyHandlers.ofInputStream());
         assertEquals(200, response.statusCode());
-
         long firstByteMs = -1;
         StringBuilder received = new StringBuilder();
         byte[] buffer = new byte[4096];
@@ -222,18 +199,12 @@ class LlmDispatchHttpTest extends AbstractIntegrationTest {
                 received.append(new String(buffer, 0, read, StandardCharsets.UTF_8));
             }
         }
-
-        // no buffering: the provider holds the tail 300 ms, so the first chunk must arrive well before that
         assertTrue(firstByteMs >= 0 && firstByteMs < 250,
                 "first byte took " + firstByteMs + " ms (a buffering relay would exceed 300)");
         assertTrue(received.toString().contains("hel"), "first delta not relayed");
         assertTrue(received.toString().contains("lo"), "tail delta not relayed");
-
-        // body read-only: provider saw exactly the rendered bytes
         assertEquals(expectedSha, RECEIVED_SHA.get(), "CP altered the request body");
         assertEquals("Bearer fixture-token", RECEIVED_AUTH.get(), "authScheme header not applied");
-
-        // audit row: request sha matches, tier metadata, and no header material anywhere
         Map<String, Object> auditRow = jdbc.queryForMap(
                 "select tier, request_sha256, provider_audit::text as audit "
                         + "from chat_run_provider_requests where run_id = ?",
@@ -245,8 +216,6 @@ class LlmDispatchHttpTest extends AbstractIntegrationTest {
         assertFalse(audit.contains("authorization"), "header name leaked into audit");
         assertFalse(audit.contains("x-api-key"), "header name leaked into audit");
         assertFalse(audit.contains("api-key"), "header name leaked into audit");
-
-        // CP self-scanned usage persisted as an llm.usage event
         String usageJson = jdbc.queryForObject(
                 "select payload::text from context_events "
                         + "where event_type = 'llm.usage' and correlation_id = ?",
@@ -257,20 +226,17 @@ class LlmDispatchHttpTest extends AbstractIntegrationTest {
         assertEquals(2, usage.path("cacheReadInputTokens").asInt());
         assertEquals("cp-passthrough", usage.path("source").asText());
     }
-
     @Test
     void injectingAnyFieldWouldBreakTheShaGate() throws Exception {
         byte[] rendered = ("{\"model\":\"wire-model\",\"stream\":true,"
                 + "\"messages\":[{\"role\":\"user\",\"content\":\"hi\"}]}")
                 .getBytes(StandardCharsets.UTF_8);
-        // Simulate a proxy that rewrites the body (adds a field, or re-serializes it).
         byte[] injected = ("{\"model\":\"wire-model\",\"stream\":true,\"user\":\"injected\","
                 + "\"messages\":[{\"role\":\"user\",\"content\":\"hi\"}]}")
                 .getBytes(StandardCharsets.UTF_8);
         assertNotEquals(sha256(rendered), sha256(injected),
                 "a rewritten body must produce a different sha256 so the passthrough gate fails");
     }
-
     @Test
     void staleConnectionRevisionIsRejectedAndWritesNoAudit() throws Exception {
         byte[] payload = "{\"model\":\"wire-model\",\"stream\":true}".getBytes(StandardCharsets.UTF_8);
@@ -283,7 +249,6 @@ class LlmDispatchHttpTest extends AbstractIntegrationTest {
                 Integer.class, UUID.fromString(runId));
         assertEquals(0, rows, "a rejected dispatch must not write an audit row");
     }
-
     @Test
     void dispatchUsesTheAdmissionFrozenSelectionAfterTheDefaultChanges() throws Exception {
         String key = "frozen-" + UUID.randomUUID();
@@ -296,7 +261,6 @@ class LlmDispatchHttpTest extends AbstractIntegrationTest {
         entry.setPort(9);
         entry.setExitKind(ProxyExitKind.PROVIDER_CONNECTION.wireName());
         proxyRegistry.saveAndFlush(entry);
-
         proxyPolicies.writeInstancePolicy(userId, ProxyExitKind.PROVIDER_CONNECTION,
                 new ProxyPolicyService.InstancePolicyWrite(
                         "proxy:" + key, List.of(key), true));
@@ -305,7 +269,6 @@ class LlmDispatchHttpTest extends AbstractIntegrationTest {
                         + " AND exit_kind = 'provider_connection'",
                 String.class, UUID.fromString(runId));
         assertEquals("system", frozen);
-
         byte[] payload = ("{\"model\":\"wire-model\",\"stream\":true,"
                 + "\"messages\":[{\"role\":\"user\",\"content\":\"frozen\"}]}")
                 .getBytes(StandardCharsets.UTF_8);
@@ -316,7 +279,6 @@ class LlmDispatchHttpTest extends AbstractIntegrationTest {
             body.transferTo(OutputStream.nullOutputStream());
         }
     }
-
     @Test
     void continuationFreezeCopiesTheParentAfterRegistryAndDefaultChange() {
         ChatRun parent = chatRuns.findById(UUID.fromString(runId)).orElseThrow();
@@ -328,7 +290,6 @@ class LlmDispatchHttpTest extends AbstractIntegrationTest {
         child.setProviderConnectionId(parent.getProviderConnectionId());
         child.setConnectionRevision(parent.getConnectionRevision());
         ChatRun savedChild = chatRuns.saveAndFlush(child);
-
         String key = "continuation-" + UUID.randomUUID();
         ProxyRegistryEntry entry = new ProxyRegistryEntry();
         entry.setId(UUID.randomUUID());
@@ -343,10 +304,8 @@ class LlmDispatchHttpTest extends AbstractIntegrationTest {
         proxyPolicies.writeInstancePolicy(userId, ProxyExitKind.PROVIDER_CONNECTION,
                 new ProxyPolicyService.InstancePolicyWrite(
                         "proxy:" + key, List.of(key), true));
-
         proxyPolicies.inheritRunFreeze(userId, savedChild.getId(), parent.getId(),
                 UUID.fromString(workspaceId), ProxyExitKind.PROVIDER_CONNECTION);
-
         Map<String, Object> parentFreeze = jdbc.queryForMap(
                 "select selection, registry_revision from proxy_run_freeze"
                         + " where run_id = ? and exit_kind = 'provider_connection'",
@@ -359,7 +318,6 @@ class LlmDispatchHttpTest extends AbstractIntegrationTest {
         assertEquals(parentFreeze.get("selection"), childFreeze.get("selection"));
         assertEquals(parentFreeze.get("registry_revision"), childFreeze.get("registry_revision"));
     }
-
     private HttpRequest dispatchRequest(byte[] payload, long revision) throws Exception {
         String body = json.writeValueAsString(Map.of(
                 "runId", runId,
@@ -373,15 +331,12 @@ class LlmDispatchHttpTest extends AbstractIntegrationTest {
                 .POST(HttpRequest.BodyPublishers.ofString(body))
                 .build();
     }
-
-    /** {@code /internal/v1/llm/dispatch} is run-scoped: it accepts a Lease, not a static bearer. */
     private String leaseForRun() {
         ChatRun run = chatRuns.findById(UUID.fromString(runId)).orElseThrow();
         return runTokens.issue(run.getId(), UUID.fromString(run.getSessionId()),
                 UUID.fromString(run.getWorkspaceId()), run.getAgentPrincipalId(),
                 com.cc01cc.p.xihe.cp.auth.AgentRunTokenService.ISSUER_DISPATCH).token();
     }
-
     static String sha256(byte[] bytes) {
         try {
             byte[] digest = MessageDigest.getInstance("SHA-256").digest(bytes);

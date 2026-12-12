@@ -34,9 +34,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
-
 import jakarta.persistence.EntityManager;
-
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -51,9 +49,7 @@ import java.util.UUID;
 
 @Service
 public class SessionForkService {
-
     private static final Logger logger = LoggerFactory.getLogger(SessionForkService.class);
-
     private final TransactionTemplate newTransaction;
     private final SessionRepository sessions;
     private final SessionForkRequestRepository forkRequests;
@@ -69,7 +65,6 @@ public class SessionForkService {
     private final DbLockTimeout dbLockTimeout;
     private final ObjectMapper objectMapper;
     private final EntityManager entityManager;
-
     public SessionForkService(PlatformTransactionManager transactionManager,
                               SessionRepository sessions,
                               SessionForkRequestRepository forkRequests,
@@ -102,7 +97,6 @@ public class SessionForkService {
         this.objectMapper = objectMapper;
         this.entityManager = entityManager;
     }
-
     public ForkResult fork(String sourceSessionId, String userId, String workspaceId,
                            String sourceBranchId, String anchorMessageId, String idempotencyKey) {
         String normalizedKey = normalizeIdempotencyKey(idempotencyKey);
@@ -110,7 +104,6 @@ public class SessionForkService {
         UUID branchUuid = parseUuid(sourceBranchId, "sourceBranchId");
         UUID anchorUuid = parseUuid(anchorMessageId, "anchorMessageId");
         String requestHash = requestHash(sourceUuid, branchUuid, anchorUuid);
-
         SessionForkRequest prior = forkRequests.findBySourceSessionIdAndIdempotencyKey(
                 sourceUuid, normalizedKey).orElse(null);
         if (prior != null && SessionForkRequest.COMPLETED.equals(prior.getState())) {
@@ -120,7 +113,6 @@ public class SessionForkService {
             }
             return replay;
         }
-
         sessionService.requireCurrent(sourceUuid.toString(), userId, workspaceId);
         if (prior != null) {
             if (!requestHash.equals(prior.getRequestHash())) {
@@ -137,7 +129,6 @@ public class SessionForkService {
                 throw cleanupPending();
             }
         }
-
         RequestClaim claim;
         try {
             claim = newTransaction.execute(status -> reserveRequest(
@@ -149,7 +140,6 @@ public class SessionForkService {
         if (claim == null) {
             throw new IllegalStateException("Fork request reservation returned no result");
         }
-
         if (claim.kind() == ClaimKind.REPLAY) {
             return replayChild(claim.childSessionId(), userId, workspaceId);
         }
@@ -176,7 +166,6 @@ public class SessionForkService {
                 throw idempotencyInProgress();
             }
         }
-
         RequestClaim publishClaim = claim;
         try {
             Session child = newTransaction.execute(status -> {
@@ -197,23 +186,11 @@ public class SessionForkService {
         } catch (ForkPublishFailure e) {
             return failAndRecover(publishClaim, e.original(), userId, workspaceId);
         } catch (CannotAcquireLockException e) {
-            // The transaction itself could not be started/committed. Cleanup is
-            // safe because the request-row body either never started or rolled back.
             return failAndRecover(publishClaim, e, userId, workspaceId);
         } catch (RuntimeException e) {
             return failAndRecover(publishClaim, e, userId, workspaceId);
         }
     }
-
-    /**
-     * Materialise a spawn {@code contextMode=fork} child. The spawn row is already
-     * created as a normal {@code kind=spawn} session, so this method deliberately does not create a
-     * second Session or a {@code session_fork_requests} row. It copies the visible message prefix
-     * (and attachments) into the child root branch and writes the same {@code session.forked}
-     * summary seed the Agent already understands, keeping UI history and Agent context consistent.
-     *
-     * @return the number of source messages copied into the child
-     */
     public int seedSpawnFork(Session source, Session child, String anchorMessageId,
                              String userId, String workspaceId) {
         if (!workspaceId.equals(source.getWorkspaceId())
@@ -240,7 +217,6 @@ public class SessionForkService {
         List<Message> sourceMessages = visibleSourceMessages(claim, source);
         String childRootBranchId = branchPathService.ensureRootBranchId(child.getId().toString());
         copyMessages(claim, source, child, childRootBranchId, sourceMessages);
-
         ObjectNode seed = contextService.buildForkSeed(
                 source.getId().toString(), anchor.branchId(), anchor.cursor());
         seed.put("contextEpoch", UUID.randomUUID().toString());
@@ -255,12 +231,6 @@ public class SessionForkService {
                 child.getId(), source.getId(), sourceMessages.size());
         return sourceMessages.size();
     }
-
-    /**
-     * The normal branch anchor resolver deliberately requires a terminal Run. A spawn fork is cut
-     * from the parent while that Run is still active, so resolve the same visibility/cursor data
-     * from the already-admitted prompt event instead of weakening {@code /fork}'s terminal gate.
-     */
     private BranchPathService.AnchorResolution spawnForkAnchor(Session source, String anchorMessageId) {
         Message anchor = messages.findById(UUID.fromString(anchorMessageId))
                 .orElseThrow(() -> new CpApiException(HttpStatus.NOT_FOUND,
@@ -297,7 +267,6 @@ public class SessionForkService {
         return new BranchPathService.AnchorResolution(anchor.getBranchId(), anchor.getId().toString(),
                 anchor.getRunId(), anchorEvent.getSequence());
     }
-
     private RequestClaim reserveRequest(UUID sourceSessionId, String userId, String workspaceId,
                                         UUID sourceBranchId, UUID anchorMessageId,
                                         String idempotencyKey, String requestHash) {
@@ -308,22 +277,15 @@ public class SessionForkService {
         if (source.isArchived() || !userId.equals(source.getUserId()) || !workspaceId.equals(source.getWorkspaceId())) {
             throw new CpApiException(HttpStatus.NOT_FOUND, "SESSION_NOT_FOUND", "Session not found");
         }
-        // The durable delete intent is set under this same row
-        // lock before any deletion side effect, so a claim landing after DELETE's
-        // precheck is rejected here instead of racing the final delete transaction.
         if (source.getDeleteRequestedAt() != null) {
             throw new CpApiException(HttpStatus.CONFLICT, "SESSION_DELETING",
                     "Session is being deleted");
         }
-        // The fork needs the source conversation's default responder —
-        // its default-TO participant — not the Session column (which no longer holds a responder).
-        // responder query; an empty default TO keeps the same fail-closed 409 below.
         UUID sourcePrimaryPrincipalId = sessionParticipantService.responderPrincipalIdFor(source.getId(), null);
         if (sourcePrimaryPrincipalId == null) {
             throw new CpApiException(HttpStatus.CONFLICT, "SESSION_PRINCIPAL_REQUIRED",
                     "A fork requires a stable AgentPrincipal on the source Session");
         }
-
         var existing = forkRequests.findBySourceSessionIdAndIdempotencyKeyForUpdate(
                 sourceSessionId, idempotencyKey).orElse(null);
         if (existing != null) {
@@ -350,7 +312,6 @@ public class SessionForkService {
             return RequestClaim.copy(existing.getChildSessionId(), sourceSessionId, userId, workspaceId,
                     sourceBranchId, anchor, requestHash);
         }
-
         BranchPathService.AnchorResolution anchor = resolveAnchor(
                 sourceSessionId, workspaceId, sourceBranchId, anchorMessageId);
         UUID childSessionId = UUID.randomUUID();
@@ -360,7 +321,6 @@ public class SessionForkService {
         return RequestClaim.copy(childSessionId, sourceSessionId, userId, workspaceId,
                 sourceBranchId, anchor, requestHash);
     }
-
     private BranchPathService.AnchorResolution resolveAnchor(UUID sourceSessionId, String workspaceId,
                                                              UUID sourceBranchId, UUID anchorMessageId) {
         BranchPathService.BranchVisibility visibility = branchPathService.resolveVisibility(
@@ -373,7 +333,6 @@ public class SessionForkService {
         }
         return anchor;
     }
-
     private Session publishChild(RequestClaim claim) {
         dbLockTimeout.apply();
         SessionForkRequest request;
@@ -393,7 +352,6 @@ public class SessionForkService {
         if (!claim.requestHash().equals(request.getRequestHash())) {
             throw idempotencyConflict();
         }
-
         Session source = sessions.findById(claim.sourceSessionId())
                 .filter(candidate -> !candidate.isArchived()
                         && claim.userId().equals(candidate.getUserId())
@@ -407,12 +365,10 @@ public class SessionForkService {
             throw new CpApiException(HttpStatus.CONFLICT, "BRANCH_ANCHOR_UNAVAILABLE",
                     "The source anchor changed while the fork was being prepared");
         }
-
         List<Message> sourceMessages = visibleSourceMessages(claim, source);
         ObjectNode seed = contextService.buildForkSeed(
                 claim.sourceSessionId().toString(), claim.sourceBranchId(), claim.anchorCursor());
         seed.put("contextEpoch", UUID.randomUUID().toString());
-
         Session child = sessionService.createForkSession(
                 claim.sourceSessionId().toString(), claim.childSessionId(), claim.anchorRunId(),
                 claim.userId(), claim.workspaceId());
@@ -420,7 +376,6 @@ public class SessionForkService {
         String childSessionId = child.getId().toString();
         String childRootBranchId = branchPathService.ensureRootBranchId(childSessionId);
         copyMessages(claim, source, child, childRootBranchId, sourceMessages);
-
         ObjectNode payload = objectMapper.createObjectNode();
         payload.put("source_session_id", claim.sourceSessionId().toString());
         payload.put("anchor_message_id", claim.anchorMessageId());
@@ -434,7 +389,6 @@ public class SessionForkService {
                 childSessionId, claim.sourceSessionId(), sourceMessages.size());
         return child;
     }
-
     private void copyMessages(RequestClaim claim, Session source, Session child,
                               String childRootBranchId, List<Message> sourceMessages) {
         Map<UUID, List<FileStorageService.ChatAttachment>> sourceFilesByMessage = new HashMap<>();
@@ -454,18 +408,14 @@ public class SessionForkService {
                     sourceMessage.getContent());
             childMessage.setRunId(sourceMessage.getRunId());
             childMessage.setBranchId(childRootBranchId);
-            // The tool-call snapshot travels with its message.
             childMessage.setToolCalls(sourceMessage.getToolCalls());
-            // Reasoning travels with the message too.
             childMessage.setReasoning(sourceMessage.getReasoning());
-            // Attribution is deliberately not copied.
             childMessage = messages.saveAndFlush(childMessage);
             childMessage.setAttachments(copyAttachments(sourceMessage, childMessage, claim,
                     sourceFilesByMessage.getOrDefault(sourceMessage.getId(), List.of())));
             messages.save(childMessage);
         }
     }
-
     private List<Message> visibleSourceMessages(RequestClaim claim, Session source) {
         BranchPathService.BranchVisibility visibility = branchPathService.resolveVisibility(
                 claim.sourceSessionId().toString(), claim.sourceBranchId());
@@ -499,7 +449,6 @@ public class SessionForkService {
             }
             messageIdBySequence.put(event.getSequence(), UUID.fromString(messageId));
         }
-
         Map<UUID, Message> messagesById = new HashMap<>();
         for (Message message : messages.findBySessionIdOrderByCreatedAtAsc(claim.sourceSessionId().toString())) {
             messagesById.put(message.getId(), message);
@@ -523,8 +472,6 @@ public class SessionForkService {
                     messageRun = null;
                 }
                 if (messageRun == null || !claim.sourceSessionId().toString().equals(messageRun.getSessionId())) {
-                    // A fork child stores its copied prefix in the root branch. The Run IDs on those
-                    // SQL Message rows are lineage only and may be SET NULL when the source is deleted.
                     visible.add(message);
                 }
             }
@@ -551,7 +498,6 @@ public class SessionForkService {
         }
         return visible;
     }
-
     private boolean hasChildSeed(List<ContextEvent> events) {
         for (ContextEvent event : events) {
             if (!"session.forked".equals(event.getEventType())) {
@@ -568,7 +514,6 @@ public class SessionForkService {
         }
         return false;
     }
-
     private String copyAttachments(Message sourceMessage, Message childMessage, RequestClaim claim,
                                    List<FileStorageService.ChatAttachment> sourceFiles) {
         if (sourceFiles.isEmpty()) {
@@ -587,7 +532,6 @@ public class SessionForkService {
             }
             return sourceMessage.getAttachments();
         }
-
         List<AttachmentInfo> childAttachments = new ArrayList<>();
         for (FileStorageService.ChatAttachment sourceFile : sourceFiles) {
             FileStorageService.ChatAttachment childFile = attachmentService.copyForFork(
@@ -608,7 +552,6 @@ public class SessionForkService {
             throw new IllegalStateException("Failed to serialize copied fork attachments", e);
         }
     }
-
     private boolean retryCleanup(UUID childSessionId) {
         try {
             return recoveryService.retryCleanup(childSessionId);
@@ -616,7 +559,6 @@ public class SessionForkService {
             return false;
         }
     }
-
     private boolean cleanupAfterFailure(UUID childSessionId, RuntimeException failure) {
         boolean cleaned = retryCleanup(childSessionId);
         SessionForkRequest request = forkRequests.findById(childSessionId).orElse(null);
@@ -629,7 +571,6 @@ public class SessionForkService {
         }
         return cleaned;
     }
-
     private ForkResult failAndRecover(RequestClaim claim, RuntimeException failure,
                                       String userId, String workspaceId) {
         boolean cleaned;
@@ -660,12 +601,10 @@ public class SessionForkService {
         throw new CpApiException(HttpStatus.INTERNAL_SERVER_ERROR, "INTERNAL_ERROR",
                 "Fork failed; retry with the same Idempotency-Key");
     }
-
     private ForkResult replayChild(UUID childSessionId, String userId, String workspaceId) {
         Session child = sessionService.requireCurrent(childSessionId.toString(), userId, workspaceId);
         return new ForkResult(child, true);
     }
-
     private static String normalizeIdempotencyKey(String key) {
         if (key == null || key.isBlank()) {
             throw new CpApiException(HttpStatus.BAD_REQUEST, "IDEMPOTENCY_KEY_REQUIRED",
@@ -678,7 +617,6 @@ public class SessionForkService {
         }
         return normalized;
     }
-
     private static UUID parseUuid(String value, String field) {
         try {
             return UUID.fromString(value);
@@ -686,7 +624,6 @@ public class SessionForkService {
             throw new CpApiException(HttpStatus.BAD_REQUEST, "INVALID_REQUEST", field + " must be a UUID", e);
         }
     }
-
     private static String requestHash(UUID sourceSessionId, UUID sourceBranchId, UUID anchorMessageId) {
         String canonical = sourceSessionId + "\u0000" + sourceBranchId + "\u0000" + anchorMessageId;
         try {
@@ -696,43 +633,35 @@ public class SessionForkService {
             throw new IllegalStateException("SHA-256 is unavailable", e);
         }
     }
-
     private static CpApiException idempotencyConflict() {
         return new CpApiException(HttpStatus.CONFLICT, "IDEMPOTENCY_KEY_CONFLICT",
                 "Idempotency-Key was already used with a different fork request");
     }
-
     private static CpApiException idempotencyInProgress() {
         return new CpApiException(HttpStatus.CONFLICT, "IDEMPOTENCY_REQUEST_IN_PROGRESS",
                 "A fork request with this key is still in progress; retry with the same key");
     }
-
     private static CpApiException forkInProgress() {
         return new CpApiException(HttpStatus.CONFLICT, "FORK_REQUEST_IN_PROGRESS",
                 "The source Session is being changed; retry the fork request");
     }
-
     private static CpApiException cleanupPending() {
         return new CpApiException(HttpStatus.SERVICE_UNAVAILABLE, "FORK_CLEANUP_PENDING",
                 "Fork cleanup is pending; retry with the same Idempotency-Key");
     }
-
     private static String safeDetail(RuntimeException failure) {
         if (failure instanceof CpApiException apiException) {
             return apiException.getMessage();
         }
         return "Fork failed; retry with the same Idempotency-Key";
     }
-
     public record ForkResult(Session session, boolean replayed) { }
-
     private enum ClaimKind {
         COPY,
         REPLAY,
         IN_PROGRESS,
         CLEANUP_PENDING
     }
-
     private record RequestClaim(ClaimKind kind, UUID childSessionId, UUID sourceSessionId,
                                 String userId, String workspaceId, String sourceBranchId,
                                 String anchorMessageId, String anchorRunId, long anchorCursor,
@@ -744,37 +673,30 @@ public class SessionForkService {
             return new RequestClaim(ClaimKind.COPY, childSessionId, sourceSessionId, userId, workspaceId,
                     sourceBranchId.toString(), anchor.messageId(), anchor.runId(), anchor.cursor(), requestHash);
         }
-
         private static RequestClaim replay(UUID childSessionId) {
             return new RequestClaim(ClaimKind.REPLAY, childSessionId, null, null, null,
                     null, null, null, 0L, null);
         }
-
         private static RequestClaim inProgress(UUID childSessionId) {
             return new RequestClaim(ClaimKind.IN_PROGRESS, childSessionId, null, null, null,
                     null, null, null, 0L, null);
         }
-
         private static RequestClaim cleanupPending(UUID childSessionId) {
             return new RequestClaim(ClaimKind.CLEANUP_PENDING, childSessionId, null, null, null,
                     null, null, null, 0L, null);
         }
     }
-
     private static final class RequestRowBusyException extends RuntimeException {
         private RequestRowBusyException(Throwable cause) {
             super(cause);
         }
     }
-
     private static final class ForkPublishFailure extends RuntimeException {
         private final RuntimeException original;
-
         private ForkPublishFailure(RuntimeException original) {
             super(original);
             this.original = original;
         }
-
         private RuntimeException original() {
             return original;
         }

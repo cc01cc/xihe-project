@@ -1,8 +1,6 @@
 package com.cc01cc.p.xihe.cp.oauth;
 
-
 import com.cc01cc.p.xihe.cp.integration.WorkspaceFixture;
-
 import java.io.IOException;
 import java.io.OutputStream;
 import java.net.InetSocketAddress;
@@ -21,7 +19,6 @@ import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
-
 import com.cc01cc.p.xihe.cp.crypto.EnvelopeEncryptionService;
 import com.cc01cc.p.xihe.cp.mcp.entity.McpServer;
 import com.cc01cc.p.xihe.cp.oauth.entity.OAuthCredential;
@@ -46,62 +43,42 @@ import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * * Broker integration scenarios on H2 (no row-lock timing semantics here — those live in the
- * * PostgreSQL suite), plus the HTTP error mapping of the internal broker endpoint and log
- * * redaction.
- */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @ActiveProfiles("h2")
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 class OAuthBrokerIntegrationTest {
-
     @Autowired
     private WorkspaceFixture workspaceFixture;
-
     private static final String SCOPE = "mcp:tools";
-
     @LocalServerPort
     private int port;
-
     @Autowired
     private OAuthCredentialService service;
-
     @Autowired
     private OAuthCredentialRepository credentialRepository;
-
     @Autowired
     private WorkspaceRepository workspaceRepository;
-
     @Autowired
     private UserRepository userRepository;
-
     @Autowired
     private McpServerRepository mcpServerRepository;
-
     @Autowired
     private EnvelopeEncryptionService encryption;
-
     @Autowired
     private PlatformTransactionManager transactionManager;
-
     @Autowired
     private ObjectMapper objectMapper;
-
     @Value("${cp.runtime-service-token:}")
     private String runtimeServiceToken;
-
     private ProviderStub provider;
     private String userId;
     private String workspaceId;
     private String serverId;
-
     @BeforeEach
     void setUp() throws Exception {
         provider = new ProviderStub();
@@ -116,7 +93,6 @@ class OAuthBrokerIntegrationTest {
         server.setEnabled(true);
         mcpServerRepository.save(server);
     }
-
     @AfterEach
     void tearDown() {
         if (provider != null) {
@@ -124,7 +100,6 @@ class OAuthBrokerIntegrationTest {
             provider = null;
         }
     }
-
     private void credential(String refreshToken, String scope, String status, String tokenEndpoint) {
         OAuthCredential credential = new OAuthCredential();
         credential.setUserId(userId);
@@ -140,15 +115,12 @@ class OAuthBrokerIntegrationTest {
         credential.setStatus(status);
         credentialRepository.save(credential);
     }
-
     private void credential() {
         credential("refresh-1", SCOPE, "AUTHORIZED", provider.tokenEndpoint());
     }
-
     private OAuthCredentialService.AccessGrant token() {
         return service.issueAccessToken(userId, workspaceId, serverId, SCOPE);
     }
-
     private RawResponse postTokenHttp(Map<String, String> body) throws Exception {
         java.net.http.HttpRequest request = java.net.http.HttpRequest.newBuilder(
                         java.net.URI.create("http://localhost:" + port + "/internal/v1/oauth/token"))
@@ -160,12 +132,7 @@ class OAuthBrokerIntegrationTest {
                 java.net.http.HttpClient.newHttpClient().send(request, java.net.http.HttpResponse.BodyHandlers.ofString());
         return new RawResponse(response.statusCode(), response.body());
     }
-
-    /** TestRestClient discards problem bodies on 401, so the raw client is used. */
     private record RawResponse(int status, String body) {}
-
-    // ---------------------------------------------------------------- scenarios
-
     @Test
     void s2SecondCallIsServedFromCacheWithoutProviderRoundTrip() {
         credential();
@@ -173,45 +140,36 @@ class OAuthBrokerIntegrationTest {
         assertEquals("access-1", token().accessToken());
         assertEquals(1, provider.refreshRequests.get());
     }
-
     @Test
     void s5RevokeInvalidatesCacheAndNextCallRequiresReauth() {
         credential();
         assertEquals("access-1", token().accessToken());
-
         assertTrue(service.revoke(userId, workspaceId, serverId));
-
         OAuthBrokerException failure = assertThrows(OAuthBrokerException.class, this::token);
         assertEquals(OAuthBrokerException.Kind.REAUTH_REQUIRED, failure.kind());
         assertThrows(OAuthBrokerException.class, this::token);
         assertEquals(1, provider.refreshRequests.get(), "revoked credential must never call the provider again");
     }
-
     @Test
     void s5RefreshInFlightThenRevokeLeavesTheCredentialRevoked() throws Exception {
         credential();
         provider.blockFirstRefresh = true;
-
         ExecutorService pool = Executors.newFixedThreadPool(2, namedFactory("oauth-broker"));
         try {
             Future<OAuthCredentialService.AccessGrant> refresh = pool.submit(this::token);
             assertTrue(provider.firstRefreshStarted.await(5, TimeUnit.SECONDS));
-
             Future<Boolean> revoke = pool.submit(() -> service.revoke(userId, workspaceId, serverId));
             provider.releaseFirstRefresh.countDown();
-
             assertEquals("access-1", refresh.get(10, TimeUnit.SECONDS).accessToken());
             assertTrue(revoke.get(10, TimeUnit.SECONDS));
         } finally {
             pool.shutdownNow();
         }
-
         assertEquals(1, provider.refreshRequests.get());
         OAuthBrokerException failure = assertThrows(OAuthBrokerException.class, this::token);
         assertEquals(OAuthBrokerException.Kind.REAUTH_REQUIRED, failure.kind());
         assertEquals(1, provider.refreshRequests.get(), "cache must not be resurrected after revoke");
     }
-
     @Test
     void s5RevokeCommittedWhileRefreshWaitsOnTheLockIsNotResurrected() throws Exception {
         credential();
@@ -223,7 +181,6 @@ class OAuthBrokerIntegrationTest {
         try {
             Future<OAuthBrokerException> refresh = pool.submit(() -> assertThrows(
                     OAuthBrokerException.class, this::token));
-            // The refresh thread must be blocked on the row lock while the revoke commits.
             assertThrows(java.util.concurrent.TimeoutException.class,
                     () -> refresh.get(250, TimeUnit.MILLISECONDS));
             holder.close();
@@ -235,19 +192,16 @@ class OAuthBrokerIntegrationTest {
         }
         assertEquals(0, provider.refreshRequests.get(), "refresh must re-read REVOKED under the lock");
     }
-
     @Test
     void s7MissingCredentialAndScopeMismatchAreReauthWithoutProviderCalls() {
         OAuthBrokerException missing = assertThrows(OAuthBrokerException.class,
                 () -> service.issueAccessToken(userId, workspaceId, serverId, SCOPE));
         assertEquals(OAuthBrokerException.Kind.REAUTH_REQUIRED, missing.kind());
-
         credential();
         OAuthBrokerException mismatch = assertThrows(OAuthBrokerException.class,
                 () -> service.issueAccessToken(userId, workspaceId, serverId, "other:scope"));
         assertEquals(OAuthBrokerException.Kind.REAUTH_REQUIRED, mismatch.kind());
         assertEquals(0, provider.refreshRequests.get());
-
         OAuthCredential row = credentialRepository
                 .findByUserIdAndWorkspaceIdAndServerId(userId, workspaceId, serverId).orElseThrow();
         row.setStatus("REVOKED");
@@ -256,7 +210,6 @@ class OAuthBrokerIntegrationTest {
         assertEquals(OAuthBrokerException.Kind.REAUTH_REQUIRED, revoked.kind());
         assertEquals(0, provider.refreshRequests.get());
     }
-
     @Test
     void s6ProviderServerErrorAndConnectionFailureAreUnavailable() {
         provider.refreshFailureStatus = 500;
@@ -268,7 +221,6 @@ class OAuthBrokerIntegrationTest {
                 + serverError.getMessage());
         assertFalse(serverError.getMessage().contains("server_error"),
                 "provider error body must not leak into the broker message");
-
         OAuthCredential row = credentialRepository.findByUserIdAndWorkspaceIdAndServerId(userId, workspaceId, serverId)
                 .orElseThrow();
         row.setTokenEndpoint("http://127.0.0.1:" + closedPort() + "/token");
@@ -277,7 +229,6 @@ class OAuthBrokerIntegrationTest {
                 () -> service.issueAccessToken(userId, workspaceId, serverId, SCOPE));
         assertEquals(OAuthBrokerException.Kind.TOKEN_UNAVAILABLE, unreachable.kind());
     }
-
     @Test
     void s7ProviderInvalidGrantIsReauth() {
         provider.refreshFailureStatus = 400;
@@ -286,9 +237,6 @@ class OAuthBrokerIntegrationTest {
         OAuthBrokerException failure = assertThrows(OAuthBrokerException.class, this::token);
         assertEquals(OAuthBrokerException.Kind.REAUTH_REQUIRED, failure.kind());
     }
-
-    // ------------------------------------------------------------- HTTP mapping
-
     @Test
     void httpMissingCredentialMapsTo401ReauthRequired() throws Exception {
         RawResponse response = postTokenHttp(Map.of(
@@ -297,7 +245,6 @@ class OAuthBrokerIntegrationTest {
         assertTrue(response.body().contains("OAUTH_REAUTH_REQUIRED"),
                 "problem code must be explicit: " + response.body());
     }
-
     @Test
     void httpProviderFailureMapsTo503Unavailable() throws Exception {
         provider.refreshFailureStatus = 500;
@@ -308,7 +255,6 @@ class OAuthBrokerIntegrationTest {
         assertTrue(response.body().contains("OAUTH_TOKEN_UNAVAILABLE"),
                 "problem code must be explicit: " + response.body());
     }
-
     @Test
     void httpInvalidRequestMapsTo400AndAnonymousCallIsRejected() throws Exception {
         RawResponse invalid = postTokenHttp(Map.of(
@@ -316,8 +262,6 @@ class OAuthBrokerIntegrationTest {
         assertEquals(400, invalid.status());
         assertTrue(invalid.body().contains("INVALID_REQUEST"),
                 "problem code must be explicit: " + invalid.body());
-
-        // Spring Security guards /internal/v1/** before the controller's 403 branch.
         java.net.http.HttpRequest anonymous = java.net.http.HttpRequest.newBuilder(
                         java.net.URI.create("http://localhost:" + port + "/internal/v1/oauth/token"))
                 .header("Content-Type", "application/json")
@@ -328,9 +272,6 @@ class OAuthBrokerIntegrationTest {
                 java.net.http.HttpClient.newHttpClient().send(anonymous, java.net.http.HttpResponse.BodyHandlers.ofString());
         assertEquals(401, response.statusCode());
     }
-
-    // ------------------------------------------------------------------ RFC 7009
-
     @Test
     void s8LogsNeverContainTokenMaterial() {
         credential();
@@ -344,7 +285,6 @@ class OAuthBrokerIntegrationTest {
                     .findByUserIdAndWorkspaceIdAndServerId(userId, workspaceId, serverId).orElseThrow();
             rotatedRefresh = encryption.decrypt(stored.getRefreshTokenCiphertext(),
                     userId + ":" + workspaceId + ":" + serverId);
-
             String failingServerId = UUID.randomUUID().toString();
             McpServer failingServer = new McpServer(workspaceId, "failing-server", "https://broker.example/mcp");
             failingServer.setId(UUID.fromString(failingServerId));
@@ -363,7 +303,6 @@ class OAuthBrokerIntegrationTest {
             failing.setEncryptionKeyVersion(encryption.currentVersion());
             failing.setStatus("AUTHORIZED");
             credentialRepository.save(failing);
-
             provider.refreshFailureStatus = 400;
             provider.failureBody = "{\"error\":\"invalid_grant\"}";
             assertThrows(OAuthBrokerException.class,
@@ -372,7 +311,6 @@ class OAuthBrokerIntegrationTest {
         } finally {
             detachAppender(appender);
         }
-
         String logs = appender.list.stream()
                 .map(ILoggingEvent::getFormattedMessage)
                 .reduce("", (a, b) -> a + "\n" + b);
@@ -385,7 +323,6 @@ class OAuthBrokerIntegrationTest {
         assertFalse(logs.contains("refresh-failing"), "provider refresh token must never be logged");
         assertFalse(logs.contains(rotatedRefresh), "rotated refresh token must never be logged");
     }
-
     @Test
     void revokeNotifiesTheProviderThroughRfc7009Discovery() {
         credential();
@@ -393,7 +330,6 @@ class OAuthBrokerIntegrationTest {
         assertEquals(1, provider.revokeRequests.get(), "best-effort RFC 7009 call must be attempted");
         assertEquals("refresh-1", provider.revokedTokens.get(0));
     }
-
     @Test
     void revokeWithoutProviderMetadataStaysLocal() {
         provider.serveMetadata = false;
@@ -403,9 +339,6 @@ class OAuthBrokerIntegrationTest {
         assertEquals(1, provider.metadataRequests.get(), "discovery must have been attempted");
         assertThrows(OAuthBrokerException.class, this::token);
     }
-
-    // ------------------------------------------------------------------ helpers
-
     private static int closedPort() {
         try (ServerSocket socket = new ServerSocket(0)) {
             return socket.getLocalPort();
@@ -413,7 +346,6 @@ class OAuthBrokerIntegrationTest {
             throw new IllegalStateException("unable to allocate a closed port", e);
         }
     }
-
     private static ListAppender<ILoggingEvent> attachAppender(Class<?>... loggers) {
         ListAppender<ILoggingEvent> appender = new ListAppender<>();
         appender.start();
@@ -423,7 +355,6 @@ class OAuthBrokerIntegrationTest {
         }
         return appender;
     }
-
     private static void detachAppender(ListAppender<ILoggingEvent> appender) {
         for (Class<?> loggerClass : List.of(OAuthTokenBroker.class, OAuthCredentialService.class,
                 OAuthRevocationClient.class)) {
@@ -431,7 +362,6 @@ class OAuthBrokerIntegrationTest {
                     .detachAppender(appender);
         }
     }
-
     private LockHolder holdLock(Consumer<OAuthCredential> mutation) throws InterruptedException {
         return new LockHolder(transactionManager, () -> credentialRepository
                 .findForUpdate(userId, workspaceId, serverId)
@@ -440,13 +370,11 @@ class OAuthBrokerIntegrationTest {
                     credentialRepository.save(credential);
                 }));
     }
-
     private static final class LockHolder implements AutoCloseable {
         private final ExecutorService executor = Executors.newSingleThreadExecutor(namedFactory("oauth-broker"));
         private final CountDownLatch held = new CountDownLatch(1);
         private final CountDownLatch release = new CountDownLatch(1);
         private final Future<?> future;
-
         private LockHolder(PlatformTransactionManager transactionManager, Runnable acquire)
                 throws InterruptedException {
             this.future = executor.submit(() -> new TransactionTemplate(transactionManager).execute(status -> {
@@ -463,7 +391,6 @@ class OAuthBrokerIntegrationTest {
                 throw new IllegalStateException("lock holder did not acquire the row lock in time");
             }
         }
-
         @Override
         public void close() {
             release.countDown();
@@ -476,12 +403,6 @@ class OAuthBrokerIntegrationTest {
             }
         }
     }
-
-    /**
-     * In-process OAuth provider stub: rotating refresh tokens, configurable
-     * failure status, blocking first refresh, RFC 8414/OpenID metadata and a
-     * RFC 7009 revocation endpoint.
-     */
     private final class ProviderStub implements AutoCloseable {
         private final HttpServer server;
         private final ExecutorService pool = Executors.newFixedThreadPool(4, namedFactory("oauth-broker"));
@@ -499,7 +420,6 @@ class OAuthBrokerIntegrationTest {
         private volatile boolean serveMetadata = true;
         private String currentRefresh = "refresh-1";
         private final Object rotationLock = new Object();
-
         private ProviderStub() throws IOException {
             server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
             server.setExecutor(pool);
@@ -557,17 +477,14 @@ class OAuthBrokerIntegrationTest {
             });
             server.start();
         }
-
         private String tokenEndpoint() {
             return "http://127.0.0.1:" + server.getAddress().getPort() + "/token";
         }
-
         @Override
         public void close() {
             server.stop(0);
             pool.shutdownNow();
         }
-
         private void respond(HttpExchange exchange, int status, String body) throws IOException {
             byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
             exchange.getResponseHeaders().add("Content-Type", "application/json");
@@ -576,7 +493,6 @@ class OAuthBrokerIntegrationTest {
                 out.write(bytes);
             }
         }
-
         private String param(String body, String name) {
             for (String pair : body.split("&")) {
                 String[] parts = pair.split("=", 2);
@@ -588,8 +504,6 @@ class OAuthBrokerIntegrationTest {
             return null;
         }
     }
-
-    /** 命名线程工厂 —— 死锁/超时现场能认出是哪个用例的哪处提交（替代 `pool-N-thread-M`）。 */
     private static java.util.concurrent.ThreadFactory namedFactory(final String purpose) {
         final java.util.concurrent.atomic.AtomicInteger seq = new java.util.concurrent.atomic.AtomicInteger();
         return runnable -> {

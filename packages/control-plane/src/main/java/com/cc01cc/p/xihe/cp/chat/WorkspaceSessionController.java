@@ -15,33 +15,19 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
-
 import java.util.UUID;
-/**
- * The explicit, <em>path-addressed</em> session
- * creation surface. Unlike {@code POST /api/v1/sessions} it never depends on
- * "what the tab happened to have selected", which is what made the UI path
- * unusable for multi-workspace members.
- *
- * <p>Conflicts and ambiguity are owned by {@link SessionCreationService}; this
- * controller only maps HTTP to that single decision point.
- */
 @RestController
 @RequestMapping("/api/v1/workspaces/{workspaceId}/sessions")
 public class WorkspaceSessionController {
-
     private final SessionCreationService sessionCreationService;
     private final SessionParticipantService sessionParticipantService;
-
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private SessionService sessionService;
-
     public WorkspaceSessionController(SessionCreationService sessionCreationService,
                                       SessionParticipantService sessionParticipantService) {
         this.sessionCreationService = sessionCreationService;
         this.sessionParticipantService = sessionParticipantService;
     }
-
     @PostMapping
     @PreAuthorize("isAuthenticated()")
     public ResponseEntity<?> create(@PathVariable String workspaceId,
@@ -50,8 +36,6 @@ public class WorkspaceSessionController {
         try {
             Session session = sessionCreationService.create(TenantContext.getUserId(), workspaceId, workspaceHeader,
                     SessionRequests.paramsFrom(request));
-            // The created view's agentPrincipalId is the default-TO participant row
-            // (null when the Session has none — display class, no exception, no column fallback).
             UUID primaryPrincipalId = sessionParticipantService.defaultToPrincipalIdFor(session.getId()).orElse(null);
             var effective = sessionService == null ? null
                     : sessionService.effectiveWorkingRoot(session).orElse(null);
@@ -64,4 +48,3 @@ public class WorkspaceSessionController {
         }
     }
 }
-

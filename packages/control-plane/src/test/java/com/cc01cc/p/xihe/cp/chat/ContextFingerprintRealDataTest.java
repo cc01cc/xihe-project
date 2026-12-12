@@ -3,31 +3,18 @@ package com.cc01cc.p.xihe.cp.chat;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
-
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.TimeUnit;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * Real-data determinism.
- *
- * <p>The fixture is a sanitized copy of a real {@code context_projections.payload} row. PostgreSQL
- * rewrites {@code jsonb} object keys (length-then-byte order), so this input carries key orders that
- * a hand-built fixture would never reproduce. Two <b>independent JVMs</b> must produce byte-identical
- * fingerprints from it — that is the check that catches "canonicalization only works inside one
- * process/JVM version" regressions.
- */
 class ContextFingerprintRealDataTest {
-
     private static final ObjectMapper MAPPER = new ObjectMapper();
-
     @Test
     void realProjectionHashesIdenticallyInTwoIndependentJvms() throws Exception {
         Path fixture = fixturePath();
@@ -38,7 +25,6 @@ class ContextFingerprintRealDataTest {
         assertEquals(first, second, "two independent JVMs must compute the same fingerprint");
         assertEquals(inProcess, first, "child JVM output must agree with the in-process calculation");
     }
-
     @Test
     void fixtureKeepsRealProjectionShapeAndStaysSanitized() throws Exception {
         JsonNode payload = MAPPER.readTree(fixturePath().toFile());
@@ -51,8 +37,6 @@ class ContextFingerprintRealDataTest {
                 "context_sources must keep its real fields");
         assertFalse(payload.toString().contains("hello"), "fixture content must be sanitized");
     }
-
-    /** Same computation the child JVM runs, so the two processes can be compared line by line. */
     private static String inProcessOutput(JsonNode payload) {
         JsonNode messages = payload.path("messages");
         Map<String, Object> layers = new LinkedHashMap<>();
@@ -66,7 +50,6 @@ class ContextFingerprintRealDataTest {
                 "layers=" + ContextFingerprintCalculator.calculate(layers, payload, 1)
                         .path("layers").path("history").path("hash").asText());
     }
-
     private static String runChildJvm(Path fixture) throws Exception {
         boolean windows = System.getProperty("os.name", "").toLowerCase(java.util.Locale.ROOT).contains("win");
         Path java = Path.of(System.getProperty("java.home"), "bin", windows ? "java.exe" : "java");
@@ -85,17 +68,11 @@ class ContextFingerprintRealDataTest {
         }
         assertTrue(finished, "child JVM timed out; classpath=" + classpath);
         assertEquals(0, process.exitValue(), "child JVM failed: " + output);
-        // The JVM prints launcher banner lines such as
-        //   Picked up JAVA_TOOL_OPTIONS: -Xmx4g
-        // on stderr; this harness merges stderr into stdout, so an L2 run that sets
-        // JAVA_TOOL_OPTIONS (the standard 4 GiB heap cap) would otherwise look like a
-        // fingerprint mismatch. The banner is launcher noise, not calculator output.
         return output.lines()
                 .filter(line -> !line.startsWith("Picked up "))
                 .reduce((left, right) -> left + "\n" + right)
                 .orElse("");
     }
-
     private static Path fixturePath() throws Exception {
         return Path.of(Objects.requireNonNull(
                 ContextFingerprintRealDataTest.class.getResource("/context-fingerprint/real-projection.json"),

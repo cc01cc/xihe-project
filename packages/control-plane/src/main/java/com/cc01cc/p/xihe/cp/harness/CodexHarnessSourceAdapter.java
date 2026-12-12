@@ -5,7 +5,6 @@ import com.cc01cc.p.xihe.cp.harness.HarnessHistoryStore.AttachmentStatus;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
-
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -16,65 +15,48 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-/**
- * Read-only adapter for Codex Desktop rollout JSONL files.
- *
- * <p>The adapter groups rollout files by thread-level {@code session_id}; the
- * file-level {@code id} is deliberately never used as the session identity.</p>
- */
 @Component
 public class CodexHarnessSourceAdapter implements HarnessSourceAdapter {
-
     static final int MAX_FILES = 500;
     static final int MAX_LINES_PER_FILE = 200_000;
-
     private final Path root;
     private final ObjectMapper mapper;
     private final int maxFiles;
     private volatile Map<String, List<Path>> filesBySession = Map.of();
-
     public CodexHarnessSourceAdapter() {
         this(defaultRoot());
     }
-
     CodexHarnessSourceAdapter(Path root) {
         this(root, MAX_FILES);
     }
-
     CodexHarnessSourceAdapter(Path root, int maxFiles) {
         this.root = root == null ? null : root.toAbsolutePath().normalize();
         this.mapper = new ObjectMapper();
         this.maxFiles = Math.max(1, maxFiles);
     }
-
     @Override
     public String sourceKind() {
         return "codex";
     }
-
     @Override
     public String sourceId() {
         return "codex:" + HarnessFileTree.sha256(
                 root == null ? "" : root.toString()).substring(0, 16);
     }
-
     @Override
     public String label() {
         return "Codex Desktop";
     }
-
     @Override
     public boolean available() {
         return root != null
                 && (Files.isDirectory(root.resolve("sessions"))
                 || Files.isDirectory(root.resolve("archived_sessions")));
     }
-
     @Override
     public String unavailableReason() {
         return "CODEX_SESSIONS_NOT_FOUND";
     }
-
     @Override
     public List<SessionDescriptor> listSessions() throws IOException {
         Map<String, MutableSession> grouped = new LinkedHashMap<>();
@@ -102,7 +84,6 @@ public class CodexHarnessSourceAdapter implements HarnessSourceAdapter {
                         titles.getOrDefault(session.header.sessionId(), "")))
                 .toList();
     }
-
     @Override
     public SessionPreview preview(String sourceSessionId) throws IOException {
         List<Path> files = files(sourceSessionId);
@@ -119,7 +100,6 @@ public class CodexHarnessSourceAdapter implements HarnessSourceAdapter {
         }
         return new SessionPreview(sourceSessionId, events, attachments);
     }
-
     @Override
     public SessionPayload read(String sourceSessionId) throws IOException {
         List<Path> files = files(sourceSessionId);
@@ -163,7 +143,6 @@ public class CodexHarnessSourceAdapter implements HarnessSourceAdapter {
                         header.cwd()),
                 List.copyOf(events));
     }
-
     private List<Path> files(String sourceSessionId) throws IOException {
         Map<String, List<Path>> snapshot = filesBySession;
         List<Path> cached = snapshot.get(sourceSessionId);
@@ -173,7 +152,6 @@ public class CodexHarnessSourceAdapter implements HarnessSourceAdapter {
         listSessions();
         return filesBySession.getOrDefault(sourceSessionId, List.of());
     }
-
     private List<Path> sessionFiles() throws IOException {
         List<Path> files = new ArrayList<>();
         for (String directory : List.of("sessions", "archived_sessions")) {
@@ -191,7 +169,6 @@ public class CodexHarnessSourceAdapter implements HarnessSourceAdapter {
         files.sort(Comparator.comparing(Path::toString));
         return List.copyOf(files);
     }
-
     private Header header(Path file) throws IOException {
         Header[] result = {null};
         HarnessJsonl.forEachLine(file, 64, line -> {
@@ -211,7 +188,6 @@ public class CodexHarnessSourceAdapter implements HarnessSourceAdapter {
         });
         return result[0];
     }
-
     private Map<String, String> sessionTitles() {
         Path index = root.resolve("session_index.jsonl");
         if (!Files.isRegularFile(index)) {
@@ -232,7 +208,6 @@ public class CodexHarnessSourceAdapter implements HarnessSourceAdapter {
         }
         return titles;
     }
-
     private void eachMessage(Path file, MessageConsumer consumer) throws IOException {
         HarnessJsonl.forEachLine(file, MAX_LINES_PER_FILE, line -> {
             JsonNode node = parse(line);
@@ -250,7 +225,6 @@ public class CodexHarnessSourceAdapter implements HarnessSourceAdapter {
             consumer.accept(node, payload);
         });
     }
-
     private JsonNode parse(String line) {
         try {
             return mapper.readTree(line);
@@ -258,7 +232,6 @@ public class CodexHarnessSourceAdapter implements HarnessSourceAdapter {
             return null;
         }
     }
-
     private static String textOf(JsonNode content) {
         if (!content.isArray()) {
             return "";
@@ -277,7 +250,6 @@ public class CodexHarnessSourceAdapter implements HarnessSourceAdapter {
         }
         return HarnessJsonl.text(text.toString(), 2_000_000);
     }
-
     private static List<SourceAttachment> attachments(JsonNode content) {
         List<SourceAttachment> attachments = new ArrayList<>();
         if (!content.isArray()) {
@@ -304,7 +276,6 @@ public class CodexHarnessSourceAdapter implements HarnessSourceAdapter {
         }
         return List.copyOf(attachments);
     }
-
     private static int attachmentCount(JsonNode content) {
         if (!content.isArray()) {
             return 0;
@@ -319,28 +290,23 @@ public class CodexHarnessSourceAdapter implements HarnessSourceAdapter {
         }
         return count;
     }
-
     private static String textId(JsonNode payload) {
         String id = payload.path("id").asText("");
         return id;
     }
-
     private static String role(String role) {
         return "assistant".equals(role) ? "assistant" : "user";
     }
-
     private static Instant timestamp(JsonNode node) {
         Instant parsed = HarnessJsonl.instant(node.path("timestamp").asText(""));
         return parsed == null
                 ? HarnessJsonl.instant(node.path("payload").path("timestamp").asText(""))
                 : parsed;
     }
-
     private static Instant lastModifiedInstant(List<Path> files) throws IOException {
         long value = lastModified(files);
         return value == 0 ? null : Instant.ofEpochMilli(value);
     }
-
     private static long lastModified(List<Path> files) throws IOException {
         long value = 0;
         for (Path file : files) {
@@ -348,27 +314,22 @@ public class CodexHarnessSourceAdapter implements HarnessSourceAdapter {
         }
         return value;
     }
-
     private static Path defaultRoot() {
         String configured = System.getenv("CODEX_HOME");
         return configured == null || configured.isBlank()
                 ? Path.of(System.getProperty("user.home"), ".codex")
                 : Path.of(configured);
     }
-
     private record Header(String sessionId, String cwd, Instant startedAt) {
     }
-
     private static final class MutableSession {
         private final Header header;
         private final List<Path> files = new ArrayList<>();
         private Instant endedAt;
-
         private MutableSession(Header header) {
             this.header = header;
             this.endedAt = header.startedAt();
         }
-
         private void add(Path file, Header next) throws IOException {
             files.add(file);
             Instant modified = Instant.ofEpochMilli(
@@ -378,11 +339,9 @@ public class CodexHarnessSourceAdapter implements HarnessSourceAdapter {
                 endedAt = later(endedAt, next.startedAt());
             }
         }
-
         private List<Path> files() {
             return List.copyOf(files);
         }
-
         private SessionDescriptor descriptor(Path sourceRoot, String title) {
             try {
                 return new SessionDescriptor(
@@ -398,7 +357,6 @@ public class CodexHarnessSourceAdapter implements HarnessSourceAdapter {
                         "Codex session metadata is unavailable", error);
             }
         }
-
         private static Instant later(Instant left, Instant right) {
             if (left == null) {
                 return right;
@@ -406,12 +364,10 @@ public class CodexHarnessSourceAdapter implements HarnessSourceAdapter {
             return right == null || left.isAfter(right) ? left : right;
         }
     }
-
     private static final class Counter {
         private int events;
         private int attachments;
     }
-
     @FunctionalInterface
     private interface MessageConsumer {
         void accept(JsonNode root, JsonNode payload) throws IOException;

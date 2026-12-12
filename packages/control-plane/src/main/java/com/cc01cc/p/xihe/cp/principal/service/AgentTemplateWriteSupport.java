@@ -6,14 +6,10 @@ import com.cc01cc.p.xihe.cp.principal.entity.AgentTemplate;
 import com.cc01cc.p.xihe.cp.policy.ToolFaceRegistry;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.node.ObjectNode;
-
 import java.util.UUID;
 
-/** Row copy and audit helpers kept out of the already-large CRUD service. */
 final class AgentTemplateWriteSupport {
-
     private AgentTemplateWriteSupport() {}
-
     static AgentTemplate copy(AgentTemplate source, UUID actorId, String createdFrom) {
         AgentTemplate copy = new AgentTemplate();
         copy.setScope(source.getScope());
@@ -42,7 +38,6 @@ final class AgentTemplateWriteSupport {
         copy.setSourcePrincipalId(source.getSourcePrincipalId());
         return copy;
     }
-
     static void recordAudit(AuditLogger audit, ObjectMapper objectMapper, UUID actorId,
                             String action, AgentTemplateScope scope, AgentTemplate row,
                             UUID previousTemplateId, Long referencedByCount) {

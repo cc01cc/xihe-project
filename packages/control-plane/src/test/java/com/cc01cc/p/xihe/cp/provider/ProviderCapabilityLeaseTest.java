@@ -9,12 +9,10 @@ import com.cc01cc.p.xihe.cp.provider.service.ApiRequestTemplateService;
 import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;
-
 import java.time.Instant;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.anyInt;
@@ -23,7 +21,6 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 class ProviderCapabilityLeaseTest {
-
     @Test
     void redeemUsesEffectiveCapabilityAndCarriesTransportHeaders() {
         var repository = mock(ProviderCredentialLeaseRepository.class);
@@ -39,7 +36,6 @@ class ProviderCapabilityLeaseTest {
                 mock(ProviderConnectionModelLimitRepository.class),
                 new com.cc01cc.p.xihe.cp.policy.ResourceGovernor(), profiles);
         ReflectionTestUtils.setField(service, "requestTemplates", templates);
-
         var connection = new ProviderConnection();
         connection.setId(UUID.randomUUID());
         connection.setProviderId("custom-openai-compatible");
@@ -50,7 +46,6 @@ class ProviderCapabilityLeaseTest {
         connection.setRevision(3L);
         connection.setEnabled(true);
         connection.setStatus(ProviderConnection.STATUS_READY);
-
         var lease = new ProviderCredentialLease();
         lease.setRunId("run");
         lease.setProviderConnectionId(connection.getId().toString());
@@ -70,11 +65,9 @@ class ProviderCapabilityLeaseTest {
                 true, true, true, true, false,
                 "provider-catalog:custom-openai-compatible:openai-chat-completions@1;manual-probe"));
         when(profiles.transportHeaders(connection)).thenReturn(Map.of("X-Title", "Xihe"));
-
         var grant = service.redeem(new ProviderCredentialLeaseService.RedeemRequest(
                 "lease", "run", connection.getId().toString(),
                 connection.getProviderId(), "magpie/openai/gpt-5", 3));
-
         assertTrue(grant.toolsSupported());
         assertTrue(grant.visionSupported());
         assertEquals(Map.of("X-Title", "Xihe"), grant.transportHeaders());

@@ -1,12 +1,10 @@
 package com.cc01cc.p.xihe.cp.rag;
 
-
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.ObjectMapper;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
-
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -14,15 +12,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-/**
- * CP-owned RAG data operations.
- *
- * <p>Ingest and search use the Agent only for embeddings. The document,
- * partition, vector and audit rows never leave CP's PostgreSQL transaction.</p>
- */
 @Service
 public class RagDataService implements RagRunSearchPort {
-
     private static final int MAX_FILE_BYTES = 16 * 1024 * 1024;
     private static final int MAX_CHUNK_SIZE = 8_000;
     private static final int MAX_CHUNKS = 2_000;
@@ -31,12 +22,10 @@ public class RagDataService implements RagRunSearchPort {
     private static final int DEFAULT_TOP_K = 5;
     private static final int MAX_TOP_K = 50;
     private static final int MAX_DOCUMENTS = 500;
-
     static final String AUDIT_INGEST = "rag.ingest";
     static final String AUDIT_SEARCH = "rag.search";
     static final String AUDIT_STATS = "rag.stats";
     static final String AUDIT_DELETE = "rag.delete";
-
     private static final String PARTITION_WHERE =
             "workspace_id = ?"
                     + " AND connection_owner_type = ?"
@@ -46,7 +35,6 @@ public class RagDataService implements RagRunSearchPort {
                     + " AND api_type_version = ?"
                     + " AND model_id = ?"
                     + " AND dimension = ?";
-
     private final RagEmbeddingProfilePort profiles;
     private final RagEmbeddingCredentialPort credentials;
     private final RagEmbeddingPort embeddings;
@@ -54,7 +42,6 @@ public class RagDataService implements RagRunSearchPort {
     private final RagAudit audit;
     private final RagSettingsPort settings;
     private final ObjectMapper objectMapper;
-
     public RagDataService(
             RagEmbeddingProfilePort profiles,
             RagEmbeddingCredentialPort credentials,
@@ -71,10 +58,8 @@ public class RagDataService implements RagRunSearchPort {
         this.settings = settings;
         this.objectMapper = objectMapper;
     }
-
     public record SearchRequest(String query, Integer topK, Double minScore) {
     }
-
     public Map<String, Object> ingest(UUID userId, UUID workspaceId, String filename,
                                       byte[] content, Integer chunkSize, Integer chunkOverlap) {
         requireWorkspace(workspaceId);
@@ -131,11 +116,9 @@ public class RagDataService implements RagRunSearchPort {
             throw e;
         }
     }
-
     public Map<String, Object> search(UUID userId, UUID workspaceId, SearchRequest request) {
         return searchInternal(null, userId, workspaceId, request);
     }
-
     @Override
     public Map<String, Object> searchForRun(UUID runId, UUID userId, UUID workspaceId,
                                             String query, int topK, double minScore) {
@@ -144,7 +127,6 @@ public class RagDataService implements RagRunSearchPort {
         }
         return searchInternal(runId, userId, workspaceId, new SearchRequest(query, topK, minScore));
     }
-
     private Map<String, Object> searchInternal(UUID runId, UUID userId, UUID workspaceId, SearchRequest request) {
         requireWorkspace(workspaceId);
         if (request == null || request.query() == null || request.query().isBlank()) {
@@ -183,7 +165,6 @@ public class RagDataService implements RagRunSearchPort {
             throw e;
         }
     }
-
     public Map<String, Object> stats(UUID userId, UUID workspaceId) {
         requireWorkspace(workspaceId);
         try {
@@ -218,7 +199,6 @@ public class RagDataService implements RagRunSearchPort {
             throw e;
         }
     }
-
     public Map<String, Object> delete(UUID userId, UUID workspaceId, String rawDocId) {
         requireWorkspace(workspaceId);
         UUID docId = parseDocId(rawDocId);
@@ -246,12 +226,10 @@ public class RagDataService implements RagRunSearchPort {
         }
         return Map.of("deleted", true);
     }
-
     private List<float[]> embedAll(RagEmbeddingProfile profile,
                                    UUID userId, UUID workspaceId, List<String> texts) {
         return embedAll(profile, userId, workspaceId, texts, null);
     }
-
     private List<float[]> embedAll(RagEmbeddingProfile profile,
                                    UUID userId, UUID workspaceId, List<String> texts, UUID runId) {
         List<float[]> vectors = new ArrayList<>(texts.size());
@@ -284,7 +262,6 @@ public class RagDataService implements RagRunSearchPort {
         }
         return List.copyOf(vectors);
     }
-
     private void insertChunks(JdbcTemplate jdbc, RagEmbeddingProfile profile,
                               UUID docId, String filename, List<RagChunker.Chunk> chunks,
                               List<float[]> vectors) {
@@ -323,7 +300,6 @@ public class RagDataService implements RagRunSearchPort {
                         + " VALUES (?, ?, CAST(? AS vector), CAST(? AS jsonb), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 rows);
     }
-
     private List<Map<String, Object>> searchRows(JdbcTemplate jdbc,
                                                  RagEmbeddingProfile profile,
                                                  String vector, int topK, double minScore) {
@@ -362,7 +338,6 @@ public class RagDataService implements RagRunSearchPort {
                 args);
         return List.copyOf(output);
     }
-
     private Object[] partitionArgs(RagEmbeddingProfile profile) {
         return new Object[] {
                 profile.workspaceId(),
@@ -375,7 +350,6 @@ public class RagDataService implements RagRunSearchPort {
                 profile.dimension()
         };
     }
-
     private Map<String, Object> metadata(String raw) {
         try {
             return raw == null || raw.isBlank()
@@ -385,7 +359,6 @@ public class RagDataService implements RagRunSearchPort {
             throw new IllegalStateException("Stored RAG metadata is not valid JSON", e);
         }
     }
-
     private String json(Object value) {
         try {
             return objectMapper.writeValueAsString(value);
@@ -393,7 +366,6 @@ public class RagDataService implements RagRunSearchPort {
             throw new IllegalStateException("Could not serialize RAG metadata", e);
         }
     }
-
     private int settingInt(UUID userId, UUID workspaceId, String key, int fallback) {
         String raw = settings.resolve("rag", key, userId, workspaceId);
         try {
@@ -402,7 +374,6 @@ public class RagDataService implements RagRunSearchPort {
             return fallback;
         }
     }
-
     private double settingDouble(UUID userId, UUID workspaceId, String key, double fallback) {
         String raw = settings.resolve("rag", key, userId, workspaceId);
         try {
@@ -411,7 +382,6 @@ public class RagDataService implements RagRunSearchPort {
             return fallback;
         }
     }
-
     private static UUID parseDocId(String rawDocId) {
         try {
             return UUID.fromString(rawDocId);
@@ -420,20 +390,17 @@ public class RagDataService implements RagRunSearchPort {
                     "Document not found");
         }
     }
-
     private static void requireWorkspace(UUID workspaceId) {
         if (workspaceId == null) {
             throw new RagProblem(HttpStatus.CONFLICT, "WORKSPACE_CONTEXT_REQUIRED", "Workspace context is required");
         }
     }
-
     private static Object[] append(Object[] values, Object extra) {
         Object[] output = new Object[values.length + 1];
         System.arraycopy(values, 0, output, 0, values.length);
         output[values.length] = extra;
         return output;
     }
-
     private static String vectorLiteral(float[] vector) {
         StringBuilder literal = new StringBuilder(vector.length * 8).append('[');
         for (int i = 0; i < vector.length; i++) {
@@ -444,7 +411,6 @@ public class RagDataService implements RagRunSearchPort {
         }
         return literal.append(']').toString();
     }
-
     private static double round4(double value) {
         return Math.round(value * 10_000.0) / 10_000.0;
     }

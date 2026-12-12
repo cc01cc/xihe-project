@@ -5,82 +5,35 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.regex.Pattern;
 
-/**
- * L0 hard guard: code-built protections that no mode or rule may override
- *
- * <p>Each check declares whether it can be enforced <em>here</em> (gate side) or only by the
- * sandbox. Gate-side checks reject dispatch; sandbox-side checks are recorded so the caller can
- * surface them, but the real enforcement lives in the execution layer.</p>
- */
 public class HardGuard {
-
-/** Guard kinds, mirroring the spec's guard vocabulary. */
     public enum Kind {
-        /** Path outside the workspace — gate can refuse dispatch. */
         PATH_ESCAPE(true),
-        /** Sandbox escape / privilege escalation — enforced by the sandbox. */
         SANDBOX_ESCAPE(false),
-        /** Credential exfiltration — sniffing can be done here, blocking is sandbox-side. */
         CREDENTIAL_EXFILTRATION(true),
-        /** Approval object no longer matches the request (TOCTOU). */
         OBJECT_MISMATCH(true),
-        /** Irreversible deletion of critical paths — refused at the gate. */
         CRITICAL_PATH_DELETION(true);
-
         private final boolean enforceableHere;
-
         Kind(boolean enforceableHere) {
             this.enforceableHere = enforceableHere;
         }
-
         public boolean enforceableHere() {
             return enforceableHere;
         }
     }
-
     public record HardDeny(Kind kind, String reason) {}
-
-    /**
-     * Critical path segments whose irreversible deletion is never allowed, regardless of mode.
-     * Deliberately code-built and non-configurable.
-     *
-     * <p>Compared segment by segment after normalisation, not as a
-     * substring that carries a leading separator. The old {@code "/.git"} form could only match a
-     * path whose text contained {@code "/.git"} -- so a workspace-relative root-level
-     * {@code .git/...} (or bare {@code .git}) never matched, although those are exactly the paths
-     * this floor exists to protect. Absolute paths are refused before this point by
-     * {@link #checkWorkspaceResources}. Segment equality also keeps {@code .gitignore} and
-     * {@code .gitkeep} out without a special case.
-     *
-     * <p>{@code .xihe-data} is a third protected directory. It has no
-     * reference in this repository today, so the entry is defence in depth, not a live path.
-     */
     private static final Set<String> CRITICAL_SEGMENTS = Set.of(".git", ".xihe-shadow", ".xihe-data");
-
-    /**
-     * Credential-like patterns precise enough to avoid flagging ordinary words (e.g. {@code task-notes}
-     * or {@code risk-analysis}). Only used to flag; blocking is the sandbox's job.
-     */
     private static final List<Pattern> CREDENTIAL_PATTERNS = List.of(
             Pattern.compile("-----BEGIN"),
             Pattern.compile("AKIA[0-9A-Z]{16}"),
             Pattern.compile("ghp_[A-Za-z0-9]{36}"),
             Pattern.compile("sk-[A-Za-z0-9_-]{20,}"));
-
     private static final Set<String> WORKSPACE_FILE_TOOLS = Set.of(
             "read_file", "read_file_range", "list_directory", "glob", "grep", "get_file_info",
             "watch_directory", "extract_pdf_text", "write_file", "edit_file", "delete_file",
             "delete_directory", "move_file", "copy_file", "mkdir", "apply_patch");
-
-    /**
-     * The same workspace-file-tool list, so the request-side declaration-key conversion
-     * cannot drift from the guard that enforces relative resources.
-     */
     static Set<String> workspaceFileTools() {
         return WORKSPACE_FILE_TOOLS;
     }
-
-    /** Rejects explicit file resources that are not relative to the selected workspace root. */
     public Optional<HardDeny> checkWorkspaceResources(String toolName, List<String> resources) {
         if (PolicyResourceExtractor.hasInvalidResource(resources)) {
             return Optional.of(new HardDeny(Kind.PATH_ESCAPE, "resource scope could not be safely extracted"));
@@ -95,9 +48,6 @@ public class HardGuard {
                 }
                 continue;
             }
-            // `mcp:`/`credential:`/`skill:` are identities, not paths. Treating
-            // `mcp:server` as a file resource would either reject it as an absolute path or run
-            // `..`/segment checks that have no meaning on a server id.
             if (!ResourceNamespaces.isPathResource(resource)) {
                 continue;
             }
@@ -113,21 +63,16 @@ public class HardGuard {
         }
         return Optional.empty();
     }
-
     public Optional<HardDeny> check(PolicyRequest request) {
         if (request == null) {
             return Optional.of(new HardDeny(Kind.OBJECT_MISMATCH, "empty request"));
         }
-        // Critical-path protection applies to deletions only: reading .git/.gitignore must not be denied
         boolean deletion = request.actionClasses().contains(ToolFaceRegistry.ACTION_DELETE);
         for (String resource : request.resources()) {
             if (resource == null || resource.isBlank()) {
                 continue;
             }
             String normalized = resource.replace('\\', '/').toLowerCase();
-            // The path-shaped checks below only apply to file
-            // namespaces. `mcp:` is not a drive letter or a path prefix; a server id that happens
-            // to contain `..` or `.git` must not be refused as a path escape / critical deletion.
             boolean pathShaped = ResourceNamespaces.isPathResource(resource);
             if (pathShaped && normalized.contains("..") && normalized.contains("/")) {
                 return Optional.of(new HardDeny(Kind.PATH_ESCAPE, "resource escapes workspace: " + resource));

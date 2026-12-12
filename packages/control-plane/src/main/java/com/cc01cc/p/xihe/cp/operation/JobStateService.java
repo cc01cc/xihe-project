@@ -17,7 +17,6 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
-
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -29,46 +28,20 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
-/**
- * Workspace Job durable 状态机（存储为 `workspace_jobs`）。
- *
- *
- * <p>与 append-only 的操作记录扩展不同，job 状态是**可变事实**：同一 job 行按
- * 「状态机前进」规则 upsert（running → 终态一次性，终态不可回退/异终态覆盖），
- * 并发写者之间用行锁串行化，撞唯一索引后重试一次。状态每次前进都同步 `status`
- * 查询列与 {@code workspace_job_history}。</p>
- *
- * <p>All reads and writes use the canonical `workspace_jobs.id` or `tool_call_id`; there is
- * no operation-record or extension fallback.</p>
- *
- * <p>字段与状态机口径以 job 存储契约为准；
- * 30 天扫描窗是有意的保留取舍，不承诺全量回溯。</p>
- *
- */
 @Service
 public class JobStateService {
-
     private static final Logger logger = LoggerFactory.getLogger(JobStateService.class);
-
     public static final int SCHEMA_VERSION = 1;
-    /** Final fresh-baseline scope vocabulary. */
     public static final String SCOPE_RUN = "run";
     public static final String SCOPE_SESSION = "session";
     public static final String SCOPE_WORKSPACE = "workspace";
     private static final Set<String> SCOPES = Set.of(SCOPE_RUN, SCOPE_SESSION, SCOPE_WORKSPACE);
-
     public static final String STATUS_PENDING = "pending";
     public static final String STATUS_RUNNING = "running";
-    /**
-     * 新增 `interrupted` 终态用于 Runtime 重启/启动未确认收口；
-     * `succeeded/timeout/orphaned` 词汇保持不变（归一化另行处理）。
-     */
     public static final String STATUS_INTERRUPTED = "interrupted";
     private static final Set<String> ACTIVE = Set.of(STATUS_PENDING, STATUS_RUNNING);
     private static final Set<String> TERMINAL =
             Set.of("succeeded", "cancelled", "timeout", "orphaned", STATUS_INTERRUPTED);
-
-    /** `cancelReason` 冻结词汇（执行契约的 scope 收口一节）。 */
     public static final String REASON_USER_CANCEL = "user_cancel";
     public static final String REASON_SCOPE_RUN_END = "scope_run_end";
     public static final String REASON_SCOPE_SESSION_STOP = "scope_session_stop";
@@ -76,26 +49,21 @@ public class JobStateService {
     public static final String REASON_RUNTIME_RESTART = "runtime_restart";
     public static final String REASON_DESTROY_ORPHAN = "destroy_orphan";
     public static final String REASON_JOB_MISSING = "job_missing";
-
     private static final String TOOL_START = "start_background_process";
     private static final String TOOL_GET = "get_background_process";
     private static final String TOOL_CANCEL = "cancel_background_process";
     private static final Set<String> JOB_TOOLS = Set.of(TOOL_START, TOOL_GET, TOOL_CANCEL);
-
     private static final Set<String> SOURCES = Set.of("ui", "agent", "runtime", "system", "mcp");
-
     private static final List<String> MERGE_KEYS =
             List.of("jobId", "workspaceId", "scope", "status", "startedAt", "exitCode", "timeoutSecs",
                     "cancelReason", "endedAt", "backendKind", "executionMode", "source", "actorType",
                     "createdAt", "cleanupStatus", "errorCode", "runtimeBootId", "sessionId", "runId");
-
     private final WorkspaceJobRepository jobs;
     private final WorkspaceJobHistoryWriter historyWriter;
     private final DbLockTimeout dbLockTimeout;
     private final ObjectMapper objectMapper;
     private final ApplicationContext applicationContext;
     private final TriggerEventPublisher triggerEvents;
-
     public JobStateService(WorkspaceJobRepository jobs,
                            WorkspaceJobHistoryWriter historyWriter,
                            DbLockTimeout dbLockTimeout,
@@ -109,24 +77,11 @@ public class JobStateService {
         this.applicationContext = applicationContext;
         this.triggerEvents = triggerEvents;
     }
-
     private JobStateService self() {
         return applicationContext.getBean(JobStateService.class);
     }
-
-    // ── 来源① ②：MCP 工具结果拦截（McpProxyController 调用） ────────────────
-
-    /**
-     * MCP tool-call identity and its Workspace/ChatRun ownership from CP dispatch.
-     */
     public record ToolJobProvenance(String workspaceId, String userId,
                                     String sessionId, String runId, String toolCallId) { }
-
-    /**
-     * 从一次成功的 MCP tools/call 响应里提取 job 事实并 upsert 档案。
-     * best-effort：任何解析/落库失败只记日志，绝不影响工具派发本身。
-     */
-    /** Apply a tool result using the domain provenance from CP dispatch. */
     public void applyToolResult(ToolJobProvenance provenance, String toolName, String responseBody) {
         if (provenance == null || provenance.workspaceId() == null || toolName == null
                 || responseBody == null || !JOB_TOOLS.contains(toolName)) {
@@ -158,7 +113,6 @@ public class JobStateService {
                     provenance.toolCallId(), toolName, e.getMessage());
         }
     }
-
     private void onStartResult(ToolJobProvenance provenance, String text) {
         String jobId = text == null ? "" : text.trim();
         if (jobId.length() >= 2 && jobId.startsWith("\"") && jobId.endsWith("\"")) {
@@ -177,7 +131,6 @@ public class JobStateService {
         putIfPresent(incoming, "toolCallId", provenance.toolCallId());
         upsertWithProvenance(provenance, incoming);
     }
-
     private void onGetResult(ToolJobProvenance provenance, String text) {
         try {
             JsonNode job = objectMapper.readTree(text);
@@ -189,7 +142,6 @@ public class JobStateService {
                     provenance.toolCallId(), e.getMessage());
         }
     }
-
     private void onCancelResult(ToolJobProvenance provenance, String text) {
         String status = text == null ? "" : text.trim().replace("\"", "");
         if (!"cancelled".equals(status)) {
@@ -201,29 +153,22 @@ public class JobStateService {
         incoming.put("cancelReason", "user_cancel");
         upsertWithProvenance(provenance, incoming);
     }
-
-    // ── 来源③：Runtime 状态（对账兜底 / 端点读） ─────────────────────────────
-
-    /** Sync Runtime JobInfo under the canonical Workspace Job ID. */
     public void syncJobInfoById(UUID workspaceJobId, String workspaceId, JsonNode job) {
         if (workspaceJobId == null || job == null || !job.isObject()) {
             return;
         }
         upsertById(workspaceJobId, mapJobInfo(job, workspaceId));
     }
-
     private static void putIfPresent(Map<String, Object> target, String key, String value) {
         if (value != null && !value.isBlank()) {
             target.put(key, value);
         }
     }
-
     private static void putIfPresent(ObjectNode target, String key, String value) {
         if (value != null && !value.isBlank()) {
             target.put(key, value);
         }
     }
-
     private Map<String, Object> mapJobInfo(JsonNode job, String workspaceId) {
         Map<String, Object> incoming = new LinkedHashMap<>();
         String runtimeStatus = job.path("status").asText("");
@@ -252,12 +197,6 @@ public class JobStateService {
         }
         return incoming;
     }
-
-    /**
-     * Runtime 状态 → 档案状态：
-     * running/succeeded/cancelled/timeout 同名映射；failed（进程死亡且无终态记录）
-     * 收敛为 orphaned（不留悬空 running）；unknown 不落状态（无法判断，保持现值）。
-     */
     private String mapRuntimeStatus(String runtimeStatus) {
         return switch (runtimeStatus) {
             case "running" -> "running";
@@ -268,13 +207,6 @@ public class JobStateService {
             default -> null;
         };
     }
-
-    // ── upsert（状态机前进 + 行锁 + 唯一索引兜底） ──────────────────────────
-
-    /**
-     * Provenance upsert: resolve by canonical tool-call ID or materialize a new
-     * Workspace Job from the dispatch identity.
-     */
     public void upsertWithProvenance(ToolJobProvenance provenance, Map<String, Object> incoming) {
         if (provenance == null || incoming == null || incoming.isEmpty()) {
             return;
@@ -295,7 +227,6 @@ public class JobStateService {
                     provenance.toolCallId(), e.getMessage());
         }
     }
-
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void upsertWithProvenanceInNewTx(ToolJobProvenance provenance,
                                             Map<String, Object> incoming) {
@@ -311,11 +242,6 @@ public class JobStateService {
         }
         applyIncoming(row, incoming);
     }
-
-    /**
-     * 同一状态机，按 domain jobId 写入（start 派发回填 / 新路由取消分支）。
-     * 终态写入自动走严格路径，避免 best-effort 掩盖 job.terminal 发布失败。
-     */
     public void upsertById(UUID workspaceJobId, Map<String, Object> incoming) {
         if (workspaceJobId == null || incoming == null || incoming.isEmpty()) {
             return;
@@ -335,15 +261,12 @@ public class JobStateService {
                     workspaceJobId, e);
         }
     }
-
-    /** Uses the same canonical writer, but lets a request caller report durable transition failure. */
     public void upsertByIdOrThrow(UUID workspaceJobId, Map<String, Object> incoming) {
         if (workspaceJobId == null || incoming == null || incoming.isEmpty()) {
             throw new IllegalArgumentException("workspaceJobId and incoming state are required");
         }
         self().upsertByIdInNewTx(workspaceJobId, incoming);
     }
-
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void upsertByIdInNewTx(UUID workspaceJobId, Map<String, Object> incoming) {
         dbLockTimeout.apply();
@@ -352,11 +275,6 @@ public class JobStateService {
                         "workspace_jobs row not found: " + workspaceJobId));
         applyIncoming(row, incoming);
     }
-
-    /**
-     * 创建 domain Job 行 + 初始 state + history {@code start}。
-     * 无事务注解——由 {@code WorkspaceJobStartService} 的 REQUIRES_NEW 事务调用。
-     */
     public WorkspaceJob createJob(WorkspaceJob row, Map<String, Object> initialState) {
         Map<String, Object> payload = initialPayload(initialState, row);
         row.setState(writeJson(payload));
@@ -367,8 +285,6 @@ public class JobStateService {
                 row.getId(), row.getStatus());
         return row;
     }
-
-    /** Materialize a Workspace Job from its CP dispatch provenance. */
     private void createFromProvenance(ToolJobProvenance provenance, Map<String, Object> incoming) {
         String workspaceId = str(incoming.get("workspaceId"));
         if (workspaceId == null || workspaceId.isBlank()) {
@@ -389,7 +305,6 @@ public class JobStateService {
         if (source == null || source.isBlank()) {
             source = "mcp";
         }
-
         WorkspaceJob row = new WorkspaceJob();
         row.setId(UUID.randomUUID());
         row.setWorkspaceId(firstUuid(workspaceId, null));
@@ -403,7 +318,6 @@ public class JobStateService {
         row.setToolCallId(firstUuid(provenance.toolCallId(), null));
         row.setSource(normalizeSource(source));
         row.setScope(normalizeScope(incoming.get("scope")));
-
         Map<String, Object> payload = initialPayload(incoming, row);
         row.setState(writeJson(payload));
         syncColumns(row, payload);
@@ -412,8 +326,6 @@ public class JobStateService {
         logger.info("[LIFECYCLE] service=cp event=job_state_created jobId={} toolCallId={} runId={} status={}",
                 payload.get("jobId"), row.getToolCallId(), row.getRunId(), row.getStatus());
     }
-
-    /** 状态前进 + 落库 + history（调用方必须已持有行锁）。 */
     private void applyIncoming(WorkspaceJob row, Map<String, Object> incoming) {
         Map<String, Object> current = readJson(row.getState());
         current.putIfAbsent("scope", SCOPE_SESSION);
@@ -442,7 +354,6 @@ public class JobStateService {
         logger.info("[LIFECYCLE] service=cp event=job_state_updated jobId={} runtimeJobId={} status={}",
                 row.getId(), row.getRuntimeJobId(), after);
     }
-
     private void publishJobTerminal(WorkspaceJob row, Map<String, Object> state, String status) {
         Instant endedAt = row.getEndedAt();
         if (endedAt == null) {
@@ -467,7 +378,6 @@ public class JobStateService {
         putIfPresent(payload, "cancelReason", row.getCancelReason());
         putIfPresent(payload, "errorCode", row.getErrorCode());
         TriggerRecords.Origin origin = TriggerRecords.Origin.fromJson(row.getTriggerContext());
-
         triggerEvents.publish(new TriggerRecords.EventDraft(
                 "job.terminal:" + jobId,
                 TriggerTypes.EventType.JOB_TERMINAL,
@@ -487,7 +397,6 @@ public class JobStateService {
                 origin.rootEventId(),
                 origin.automationDepth()));
     }
-
     private void appendHistory(WorkspaceJob row, String fromStatus, String toStatus, String eventType) {
         if (eventType == null || toStatus == null) {
             return;
@@ -495,11 +404,6 @@ public class JobStateService {
         historyWriter.append(row.getId(), eventType, fromStatus, toStatus,
                 row.getCancelReason(), row.getErrorCode(), null);
     }
-
-    /**
-     * 状态前进规则：running → 任意终态；终态只允许同态重复写（补 exitCode/endedAt）；
-     * 终态不得回退为 running，也不得改写成另一终态。返回 null = 丢弃该写入。
-     */
     private Map<String, Object> mergeForward(Map<String, Object> current, Map<String, Object> incoming) {
         String currentStatus = str(current.get("status"));
         String nextStatus = incoming.containsKey("status") ? str(incoming.get("status")) : null;
@@ -521,16 +425,11 @@ public class JobStateService {
         }
         return merged;
     }
-
     private void sealTerminal(Map<String, Object> payload) {
         if (TERMINAL.contains(str(payload.get("status"))) && payload.get("endedAt") == null) {
             payload.put("endedAt", Instant.now().toString());
         }
     }
-
-    // ── 读路径（端点/对账/list） ────────────────────────────────────────────
-
-    /** Read a Job archive by canonical domain jobId. */
     @Transactional(readOnly = true)
     public Optional<JobArchive> findByJobId(UUID workspaceJobId) {
         if (workspaceJobId == null) {
@@ -538,11 +437,6 @@ public class JobStateService {
         }
         return jobs.findById(workspaceJobId).map(this::toArchive);
     }
-
-    /**
-     * 新路由归属读：domain jobId + workspace 归属必须同时命中（否则空，
-     * 调用方折叠为 404，不泄露跨 Workspace 存在性）。
-     */
     @Transactional(readOnly = true)
     public Optional<JobArchive> findOwned(UUID workspaceJobId, String workspaceId) {
         if (workspaceJobId == null || workspaceId == null || workspaceId.isBlank()) {
@@ -554,12 +448,6 @@ public class JobStateService {
         }
         return Optional.of(toArchive(row));
     }
-
-    /**
-     * 对账候选：窗口内创建的 running 行（`created_at` btree 收窄）。
-     * 扫描窗取舍记录见 evidence/m0-baseline.md：extension 全表扫的 30 天固定窗
-     * 由调用方窗口（JobReconciliationService 默认 168h）+ 行级索引取代。
-     */
     @Transactional(readOnly = true)
     public List<JobStateRef> findRunningSince(Instant createdAfter) {
         List<JobStateRef> refs = new ArrayList<>();
@@ -571,15 +459,6 @@ public class JobStateService {
         }
         return refs;
     }
-
-    /**
-     * Returns whether a durable background job still owns this Workspace.
-     *
-     * <p>`(workspace_id, …)` 是索引等值探针，所以这里不设 created_at 窗口：
-     * 超过 30 天仍 active 的 Job 同样计入删除/切换保护，
-     * 数据完整性优先于扫描成本。</p>
-     *
-     */
     @Transactional(readOnly = true)
     public boolean hasRunningForWorkspace(String workspaceId) {
         if (workspaceId == null || workspaceId.isBlank()) {
@@ -588,8 +467,6 @@ public class JobStateService {
         UUID id = parseUuid(workspaceId);
         return id != null && jobs.existsByWorkspaceIdAndStatusIn(id, ACTIVE);
     }
-
-    /** 单个 workspace 的 non-terminal Job 计数（409 WORKSPACE_BUSY 的判据）。 */
     @Transactional(readOnly = true)
     public int activeJobCount(String workspaceId) {
         UUID id = parseUuid(workspaceId);
@@ -598,14 +475,6 @@ public class JobStateService {
         }
         return jobs.findByWorkspaceIdAndStatusInOrderByCreatedAtAsc(id, ACTIVE).size();
     }
-
-    /**
-     * workspace 销毁时把仍 active 的档案落 orphaned（决策 #4/P1-2）。
-     *
-     * @param aliveJobIds Runtime 在 destroying 窗口内枚举到的存活 job；null = 枚举失败
-     *                    （fail-closed：该 workspace 全部 active 档案都落 orphaned）
-     * @return 实际落 orphaned 的档案数
-     */
     public int markOrphanedForWorkspace(String workspaceId, Set<String> aliveJobIds) {
         if (workspaceId == null) {
             return 0;
@@ -632,31 +501,21 @@ public class JobStateService {
         }
         return marked;
     }
-
-    /**
-     * Reconciliation identity is the Workspace Job ID; `jobId` is the Runtime handle.
-     */
     public record JobStateRef(UUID workspaceJobId, String jobId, String workspaceId) { }
-
     public record JobArchive(String jobId, String workspaceId, String scope,
                              String status, String startedAt, Integer exitCode, Long timeoutSecs,
                              String cancelReason, String endedAt,
                              String backendKind, String executionMode, String source, String actorType,
                              String createdAt, String cleanupStatus, String errorCode,
                              String runtimeBootId, String sessionId, String runId) {
-
         public boolean terminal() {
             return TERMINAL.contains(status);
         }
-
         public boolean active() {
             return status != null && ACTIVE.contains(status);
         }
     }
-
-    /** Active Job archive plus its canonical domain write key. */
     public record ActiveJob(UUID workspaceJobId, JobArchive archive) { }
-
     JobArchive toArchive(WorkspaceJob row) {
         Map<String, Object> payload = readJson(row.getState());
         return new JobArchive(
@@ -678,11 +537,6 @@ public class JobStateService {
                 row.getSessionId() == null ? null : row.getSessionId().toString(),
                 row.getRunId() == null ? null : row.getRunId().toString());
     }
-
-    /**
-     * 该 Workspace 下仍 active（pending/running）的行。
-     * 由调用方决定收口动作（scope 收口 / Workspace destroy / 对账）。
-     */
     @Transactional(readOnly = true)
     public List<ActiveJob> findActiveForWorkspace(String workspaceId) {
         if (workspaceId == null || workspaceId.isBlank()) {
@@ -698,11 +552,6 @@ public class JobStateService {
         }
         return active;
     }
-
-    /**
-     * 按 scope + 边界键过滤 active Job：
-     * {@code run} 用 runId、{@code session} 用 sessionId、{@code workspace} 用 workspaceId。
-     */
     @Transactional(readOnly = true)
     public List<ActiveJob> findActiveForScope(String scope, String boundaryKey) {
         String normalized = normalizeScope(scope);
@@ -724,11 +573,6 @@ public class JobStateService {
         }
         return active;
     }
-
-    /**
-     * Runtime 重启对账：把记录过旧 {@code runtimeBootId} 的 active Job 落
-     * {@code interrupted}（不重放）。返回实际收口数。
-     */
     public int markInterruptedForRuntimeRestart(String workspaceId, String currentBootId) {
         if (workspaceId == null || currentBootId == null || currentBootId.isBlank()) {
             return 0;
@@ -747,7 +591,6 @@ public class JobStateService {
             if (job.workspaceJobId() == null) {
                 continue;
             }
-            // The Workspace Job domain ID is the durable write key.
             upsertByIdOrThrow(job.workspaceJobId(), incoming);
             marked++;
         }
@@ -757,10 +600,6 @@ public class JobStateService {
         }
         return marked;
     }
-
-    // ── Wire 投影 / 幂等 / Message jobSummary ──────────────────
-
-    /** Workspace Job list（按创建时间倒序）。 */
     @Transactional(readOnly = true)
     public List<Map<String, Object>> listView(String workspaceId) {
         if (workspaceId == null || workspaceId.isBlank()) {
@@ -776,7 +615,6 @@ public class JobStateService {
         }
         return result;
     }
-
     @Transactional(readOnly = true)
     public Optional<Map<String, Object>> wireViewById(UUID workspaceJobId) {
         if (workspaceJobId == null) {
@@ -784,12 +622,6 @@ public class JobStateService {
         }
         return jobs.findById(workspaceJobId).map(this::wireView);
     }
-
-    /**
-     * `jobId` = domain 身份（`workspace_jobs.id`），
-     * `runtimeJobId` = Runtime backend handle（原 wire `jobId` 的值，供输出目录
-     * 操作/诊断使用）。
-     */
     public Map<String, Object> wireView(WorkspaceJob row) {
         Map<String, Object> payload = readJson(row.getState());
         Map<String, Object> view = new LinkedHashMap<>();
@@ -817,8 +649,6 @@ public class JobStateService {
         view.put("errorCode", row.getErrorCode());
         return view;
     }
-
-    /** 幂等重读（V36 语义迁入）：session 绑定走 (user, session, key)，session-less 走 (user, workspace, key)。 */
     @Transactional(readOnly = true)
     public Optional<WorkspaceJob> findForReplay(String userId, String workspaceId,
                                                 String sessionId, String idempotencyKey) {
@@ -839,8 +669,6 @@ public class JobStateService {
         }
         return jobs.findByUserIdAndSessionIdAndIdempotencyKey(user, session, idempotencyKey);
     }
-
-    /** Message jobSummary 源（run → domain 行，按创建时间升序）。 */
     @Transactional(readOnly = true)
     public List<WorkspaceJob> listByRun(String runId) {
         if (runId == null || runId.isBlank()) {
@@ -852,9 +680,6 @@ public class JobStateService {
         }
         return jobs.findByRunIdOrderByCreatedAtAsc(id);
     }
-
-    // ── 小工具 ─────────────────────────────────────────────────────────────
-
     private Map<String, Object> initialPayload(Map<String, Object> incoming, WorkspaceJob row) {
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("jobId", incoming.get("jobId"));
@@ -882,8 +707,6 @@ public class JobStateService {
         sealTerminal(payload);
         return payload;
     }
-
-    /** state 查询列镜像：status / scope / cancel_reason / error_code / 时间 / runtime handle。 */
     private static void syncColumns(WorkspaceJob row, Map<String, Object> state) {
         String status = str(state.get("status"));
         if (status != null) {
@@ -896,7 +719,6 @@ public class JobStateService {
         row.setStartedAt(instantOrNull(str(state.get("startedAt"))));
         row.setEndedAt(instantOrNull(str(state.get("endedAt"))));
     }
-
     private static String historyEvent(String status) {
         if (status == null) {
             return null;
@@ -910,7 +732,6 @@ public class JobStateService {
             default -> null;
         };
     }
-
     private static String normalizeSource(String source) {
         if (source == null || source.isBlank()) {
             return "system";
@@ -918,7 +739,6 @@ public class JobStateService {
         String normalized = source.trim().toLowerCase(Locale.ROOT);
         return SOURCES.contains(normalized) ? normalized : "system";
     }
-
     private Map<String, Object> readJson(String json) {
         if (json == null || json.isBlank()) {
             return new LinkedHashMap<>();
@@ -930,7 +750,6 @@ public class JobStateService {
             return new LinkedHashMap<>();
         }
     }
-
     private String writeJson(Map<String, Object> payload) {
         try {
             return objectMapper.writeValueAsString(payload);
@@ -938,21 +757,17 @@ public class JobStateService {
             throw new IllegalStateException("workspace_jobs state serialization failed", e);
         }
     }
-
     private static String normalizeScope(Object value) {
         String scope = value == null ? SCOPE_SESSION : String.valueOf(value);
         return SCOPES.contains(scope) ? scope : SCOPE_SESSION;
     }
-
     private static String str(Object value) {
         return value == null ? null : String.valueOf(value);
     }
-
     private static UUID firstUuid(String preferred, String fallback) {
         UUID value = parseUuid(preferred);
         return value != null ? value : parseUuid(fallback);
     }
-
     private static UUID parseUuid(String value) {
         if (value == null || value.isBlank()) {
             return null;
@@ -963,7 +778,6 @@ public class JobStateService {
             return null;
         }
     }
-
     private static Instant instantOrNull(String value) {
         if (value == null || value.isBlank()) {
             return null;
@@ -974,12 +788,9 @@ public class JobStateService {
             return null;
         }
     }
-
     static boolean isTerminal(String status) {
         return TERMINAL.contains(Objects.toString(status, ""));
     }
-
-    /** messages DTO 回填 jobSummary 时的工具名过滤。 */
     public static boolean isJobTool(String toolName) {
         return toolName != null && JOB_TOOLS.contains(toolName);
     }

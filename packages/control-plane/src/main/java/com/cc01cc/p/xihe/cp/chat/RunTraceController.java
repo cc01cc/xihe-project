@@ -10,19 +10,14 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
-
 import java.util.UUID;
 
-/** Read-only Run Trace endpoint; authorization and projection live in the service. */
 @RestController
 public class RunTraceController {
-
     private final RunTraceReadService runTraceReadService;
-
     public RunTraceController(RunTraceReadService runTraceReadService) {
         this.runTraceReadService = runTraceReadService;
     }
-
     @PreAuthorize("isAuthenticated()")
     @GetMapping("/api/v1/chat/runs/{runId}/trace")
     public ResponseEntity<?> getTrace(@PathVariable String runId,

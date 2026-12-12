@@ -13,28 +13,15 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
-
 import java.util.Map;
 import java.util.UUID;
 
-/**
- * The read and revert face of applied guard-surface narrowings.
- *
- * <p>Read routes are workspace-scoped (the same {@code requireAccessibleWorkspace} rule every
- * other workspace read uses). Revert is an explicit product action with the same workspace access
- * gate; the durable audit row records the actor and the reason. The route is listed in
- * {@code RouteContractParityTest.KNOWN_GAPS} until it is merged into the
- * OpenAPI contract, the same pattern as every other route added in this release.</p>
- */
 @RestController
 public class GuardSurfaceApplyController {
-
     private final GuardSurfaceApplyService applies;
-
     public GuardSurfaceApplyController(GuardSurfaceApplyService applies) {
         this.applies = applies;
     }
-
     @GetMapping("/api/v1/workspaces/{workspaceId}/guards/applications")
     @PreAuthorize("isAuthenticated()")
     @PolicyChecked(atom = "action:AGENT_GOVERNANCE_READ")
@@ -57,7 +44,6 @@ public class GuardSurfaceApplyController {
             return problem(error);
         }
     }
-
     @PostMapping("/api/v1/workspaces/{workspaceId}/guards/applications/{id}/revert")
     @PreAuthorize("isAuthenticated()")
     @PolicyChecked(atom = "action:AGENT_CONFIGURE")
@@ -75,7 +61,6 @@ public class GuardSurfaceApplyController {
             return problem(error);
         }
     }
-
     private static UUID caller() {
         String userId = TenantContext.getUserId();
         if (userId == null || userId.isBlank()) {
@@ -84,7 +69,6 @@ public class GuardSurfaceApplyController {
         }
         return uuid(userId, "userId");
     }
-
     private static UUID uuid(String value, String field) {
         try {
             return UUID.fromString(value);
@@ -93,7 +77,6 @@ public class GuardSurfaceApplyController {
                     field + " must be a UUID");
         }
     }
-
     private static ResponseEntity<Map<String, Object>> problem(CpApiException error) {
         return error.getRequestId() == null
                 ? ProblemDetailsHandler.problemResponse(error.getStatus(), error.getCode(),

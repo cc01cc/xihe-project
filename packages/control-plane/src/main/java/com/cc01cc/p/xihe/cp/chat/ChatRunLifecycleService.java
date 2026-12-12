@@ -5,38 +5,26 @@ import tools.jackson.databind.JsonNode;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
-
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
-/** Owns conditional non-terminal Run transitions and persisted lease operations. */
 @Service
 public class ChatRunLifecycleService {
-
     private static final Logger logger = LoggerFactory.getLogger(ChatRunLifecycleService.class);
-
     private final ChatRunRepository chatRunRepository;
     private final ChatRunTerminalService chatRunTerminalService;
-
     public ChatRunLifecycleService(ChatRunRepository chatRunRepository,
                                    ChatRunTerminalService chatRunTerminalService) {
         this.chatRunRepository = chatRunRepository;
         this.chatRunTerminalService = chatRunTerminalService;
     }
-
     public boolean transition(String runId, List<String> expectedStatuses, String status,
                               String outcome, String errorCode, String errorDetail,
                               int tokenCount, int assistantChars, Object usagePayload) {
         return transition(runId, expectedStatuses, status, outcome, errorCode, errorDetail,
                 tokenCount, assistantChars, usagePayload, null, null);
     }
-
-    /**
-     * {@code budgetDimension} carries the exhausted run-budget
-     * dimension into the terminal write (history payload + error detail);
-     * all other callers pass {@code null} through the 9-arg overload.
-     */
     public boolean transition(String runId, List<String> expectedStatuses, String status,
                               String outcome, String errorCode, String errorDetail,
                               int tokenCount, int assistantChars, Object usagePayload,
@@ -44,12 +32,6 @@ public class ChatRunLifecycleService {
         return transition(runId, expectedStatuses, status, outcome, errorCode, errorDetail,
                 tokenCount, assistantChars, usagePayload, budgetDimension, null);
     }
-
-    /**
-     * {@code contextTruncation} is the Agent's inbound truncation marker,
-     * parsed from the same terminal {@code done} payload CP relays to the UI; it is persisted into
-     * {@code chat_runs.context_truncation} by the terminal owner. Non-relay terminal paths pass null.
-     */
     public boolean transition(String runId, List<String> expectedStatuses, String status,
                               String outcome, String errorCode, String errorDetail,
                               int tokenCount, int assistantChars, Object usagePayload,
@@ -79,12 +61,10 @@ public class ChatRunLifecycleService {
         }
         return true;
     }
-
     public int tryAcquireLease(UUID runId, String instanceId, Instant expiresAt, Instant now) {
         return chatRunRepository.tryAcquireLease(
                 runId, instanceId, expiresAt, now, ChatRunRepository.ACTIVE_LEASE_STATUSES);
     }
-
     public int releaseLease(UUID runId, String instanceId) {
         return chatRunRepository.releaseLease(runId, instanceId);
     }

@@ -7,7 +7,6 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.JsonNodeFactory;
 import org.springframework.http.HttpStatus;
-
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -18,17 +17,13 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
-/** Pure validation, dependency, and projection rules for {@link WorkspaceTaskService}. */
 final class WorkspaceTaskSupport {
-
     static final int SUBJECT_MAX = 200;
     static final int TEXT_MAX = 16384;
     static final int OWNER_NAME_MAX = 128;
     static final int REF_MAX = 32;
     static final int BLOCKED_BY_MAX = 50;
-
     private WorkspaceTaskSupport() {}
-
     static void applyInput(UUID workspaceId, WorkspaceTask row, WorkspaceTaskService.TaskInput input,
                            List<WorkspaceTask> all, UUID selfId) {
         if (input == null) {
@@ -59,7 +54,6 @@ final class WorkspaceTaskSupport {
         row.setOwnerPrincipalId(ownerId);
         row.setOwnerName(ownerName);
     }
-
     static List<WorkspaceTaskService.TaskView> views(List<WorkspaceTask> rows,
                                                       List<WorkspaceTask> all,
                                                       List<TaskExecutionLink> linkRows) {
@@ -69,7 +63,6 @@ final class WorkspaceTaskSupport {
         }
         return views(rows, all, byTask);
     }
-
     static List<WorkspaceTaskService.TaskView> views(
             List<WorkspaceTask> rows, List<WorkspaceTask> all,
             Map<UUID, List<TaskExecutionLink>> linksByTask) {
@@ -77,7 +70,6 @@ final class WorkspaceTaskSupport {
                 .map(row -> view(row, all, linksByTask.getOrDefault(row.getId(), List.of())))
                 .toList();
     }
-
     static WorkspaceTaskService.TaskView view(WorkspaceTask row, List<WorkspaceTask> all,
                                                List<TaskExecutionLink> executionLinks) {
         return new WorkspaceTaskService.TaskView(
@@ -102,7 +94,6 @@ final class WorkspaceTaskSupport {
                 row.getUpdatedAt(),
                 executionLinks.stream().map(WorkspaceTaskSupport::executionView).toList());
     }
-
     static WorkspaceTaskService.CompletionFact completionFact(WorkspaceTask row) {
         return new WorkspaceTaskService.CompletionFact(
                 "workspace_task.completed",
@@ -115,26 +106,22 @@ final class WorkspaceTaskSupport {
                 row.getOwnerPrincipalId() == null ? null : row.getOwnerPrincipalId().toString(),
                 refs(row));
     }
-
     static void requireRevision(WorkspaceTask row, long expectedRevision) {
         if (row.getRevision() != expectedRevision) {
             throw conflict("expectedRevision does not match the current revision");
         }
     }
-
     static void requireStatus(WorkspaceTask row, String status, String action) {
         if (!status.equals(row.getStatus())) {
             throw conflict("only " + status + " tasks may " + action);
         }
     }
-
     static void requireMutable(WorkspaceTask row, String action) {
         if (!WorkspaceTask.STATUS_PENDING.equals(row.getStatus())
                 && !WorkspaceTask.STATUS_IN_PROGRESS.equals(row.getStatus())) {
             throw conflict("completed or deleted tasks may not " + action);
         }
     }
-
     static UUID parseOptionalUuid(String raw, String field) {
         if (raw == null || raw.isBlank()) {
             return null;
@@ -145,7 +132,6 @@ final class WorkspaceTaskSupport {
             throw badRequest(field + " must be a UUID");
         }
     }
-
     static String requireText(String raw, int max, String field) {
         String value = trimToNull(raw);
         if (value == null) {
@@ -156,19 +142,15 @@ final class WorkspaceTaskSupport {
         }
         return value;
     }
-
     static CpApiException badRequest(String detail) {
         return new CpApiException(HttpStatus.BAD_REQUEST, "INVALID_REQUEST", detail);
     }
-
     static CpApiException notFound(String detail) {
         return new CpApiException(HttpStatus.NOT_FOUND, "WORKSPACE_TASK_NOT_FOUND", detail);
     }
-
     static CpApiException conflict(String detail) {
         return new CpApiException(HttpStatus.CONFLICT, "WORKSPACE_TASK_CONFLICT", detail);
     }
-
     private static WorkspaceTaskService.ExecutionView executionView(TaskExecutionLink link) {
         return new WorkspaceTaskService.ExecutionView(
                 link.getId().toString(),
@@ -179,7 +161,6 @@ final class WorkspaceTaskSupport {
                 link.getRetiredAt(),
                 link.getCreatedAt());
     }
-
     static boolean blocked(WorkspaceTask row, List<WorkspaceTask> all) {
         if (!WorkspaceTask.STATUS_PENDING.equals(row.getStatus())) {
             return false;
@@ -203,7 +184,6 @@ final class WorkspaceTaskSupport {
         }
         return false;
     }
-
     private static List<String> normalizeBlockedBy(List<String> raw, UUID selfId) {
         if (raw == null || raw.isEmpty()) {
             return List.of();
@@ -224,7 +204,6 @@ final class WorkspaceTaskSupport {
         }
         return List.copyOf(unique);
     }
-
     private static void validateDependencies(UUID workspaceId, List<String> blockedBy,
                                              List<WorkspaceTask> all, UUID selfId) {
         if (blockedBy.isEmpty()) {
@@ -264,19 +243,16 @@ final class WorkspaceTaskSupport {
             pending.addAll(edges.getOrDefault(current, Set.of()));
         }
     }
-
     private static Set<UUID> dependencyIds(WorkspaceTask task) {
         Set<UUID> ids = new HashSet<>();
         for (String raw : blockedBy(task)) {
             try {
                 ids.add(UUID.fromString(raw));
             } catch (IllegalArgumentException ignored) {
-                // Malformed stored ids remain blockers in blocked(); cycle walking uses typed ids.
             }
         }
         return ids;
     }
-
     private static List<String> blockedBy(WorkspaceTask task) {
         List<String> values = new ArrayList<>();
         JsonNode node = task.getBlockedBy();
@@ -289,7 +265,6 @@ final class WorkspaceTaskSupport {
         }
         return values;
     }
-
     private static List<WorkspaceTaskService.TaskRef> refs(WorkspaceTask task) {
         List<WorkspaceTaskService.TaskRef> values = new ArrayList<>();
         JsonNode node = task.getRefs();
@@ -304,7 +279,6 @@ final class WorkspaceTaskSupport {
         }
         return values;
     }
-
     private static List<WorkspaceTaskService.TaskRef> normalizeRefs(
             List<WorkspaceTaskService.TaskRef> raw) {
         if (raw == null || raw.isEmpty()) {
@@ -324,13 +298,11 @@ final class WorkspaceTaskSupport {
         }
         return List.copyOf(values);
     }
-
     private static JsonNode jsonArray(List<String> values) {
         ArrayNode array = JsonNodeFactory.instance.arrayNode();
         values.forEach(array::add);
         return array;
     }
-
     private static JsonNode refsJson(List<WorkspaceTaskService.TaskRef> refs) {
         ArrayNode array = JsonNodeFactory.instance.arrayNode();
         for (WorkspaceTaskService.TaskRef ref : refs) {
@@ -341,7 +313,6 @@ final class WorkspaceTaskSupport {
         }
         return array;
     }
-
     private static String optionalText(String raw, int max, String field) {
         String value = trimToNull(raw);
         if (value != null && value.length() > max) {
@@ -349,7 +320,6 @@ final class WorkspaceTaskSupport {
         }
         return value;
     }
-
     private static String trimToNull(String raw) {
         if (raw == null) {
             return null;

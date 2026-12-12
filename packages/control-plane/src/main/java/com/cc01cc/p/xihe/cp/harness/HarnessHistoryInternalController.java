@@ -14,30 +14,17 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
-
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
 
-/**
- * Run-scoped Agent read face for imported harness history.
- *
- * <p>The run row is the actor: workspace and owner come from CP, never from a
- * tool argument. Search is metadata-only ({@code contextEligible=false}); the
- * explicit read returns body text and writes a durable audit row before the
- * model receives it. Search requires {@code harness_history.search}; read requires
- * {@code harness_history.read}, both at the run's workspace scope. The
- * private/workspace-shared visibility rule still applies on top.</p>
- */
 @RestController
 @RequestMapping("/internal/v1/harness/runs/{runId}/history")
 public class HarnessHistoryInternalController {
-
     private final ChatRunReadService runs;
     private final HarnessHistoryCatalogService catalog;
     private final RequesterAuthority requesterAuthority;
     private final AuditLogger audit;
-
     public HarnessHistoryInternalController(
             ChatRunReadService runs,
             HarnessHistoryCatalogService catalog,
@@ -48,7 +35,6 @@ public class HarnessHistoryInternalController {
         this.requesterAuthority = requesterAuthority;
         this.audit = audit;
     }
-
     @GetMapping("/search")
     @PolicyChecked(atom = "action:harness_history.search")
     public HarnessHistoryController.SearchResponse search(
@@ -68,7 +54,6 @@ public class HarnessHistoryInternalController {
                 actor.ownerPrincipalId());
         return new HarnessHistoryController.SearchResponse(false, false, hits);
     }
-
     @GetMapping("/sessions/{sessionId}")
     @PolicyChecked(atom = "action:harness_history.read")
     public InternalReadResponse read(
@@ -95,7 +80,6 @@ public class HarnessHistoryInternalController {
                         + " events=" + detail.events().size());
         return new InternalReadResponse(true, true, detail);
     }
-
     private RunActor actor(String runId, String requiredAtom) {
         UUID id = uuid(runId, "runId");
         ChatRun run = runs.findRun(id);
@@ -133,7 +117,6 @@ public class HarnessHistoryInternalController {
         }
         return new RunActor(workspaceId, owner);
     }
-
     private static UUID uuid(String value, String field) {
         try {
             return UUID.fromString(value);
@@ -143,10 +126,8 @@ public class HarnessHistoryInternalController {
                     field + " must be a UUID", error);
         }
     }
-
     private record RunActor(UUID workspaceId, String ownerPrincipalId) {
     }
-
     public record InternalReadResponse(
             boolean contextEligible,
             boolean isInjected,

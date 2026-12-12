@@ -18,11 +18,9 @@ import com.cc01cc.p.xihe.cp.credentials.repository.CredentialRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.ObjectMapper;
-
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -34,12 +32,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/**
- * * The managed Node download is instance-scoped. This suite pins the approved
- * null-context rule: no workspace/session lookup, and a missing instance policy preserves direct.
- */
 class NodeDownloadProxyResolverTest {
-
     private ProxyInstancePolicyRepository instancePolicies;
     private ProxyRegistryRepository registry;
     private CredentialRepository credentials;
@@ -47,7 +40,6 @@ class NodeDownloadProxyResolverTest {
     private CredentialEnvelope envelope;
     private AuditLogger audit;
     private NodeDownloadProxyResolver resolver;
-
     @BeforeEach
     void setUp() {
         instancePolicies = mock(ProxyInstancePolicyRepository.class);
@@ -63,7 +55,6 @@ class NodeDownloadProxyResolverTest {
         resolver = new NodeDownloadProxyResolver(policies, registry, registryService, credentials, envelope,
                 new ObjectMapper(), audit, SystemProxyResolver.of(java.util.Map.of()));
     }
-
     private ProxyInstancePolicy policy(String defaultSelection, boolean allowDirect,
                                        List<String> approved) {
         ProxyInstancePolicy row = new ProxyInstancePolicy();
@@ -73,7 +64,6 @@ class NodeDownloadProxyResolverTest {
         row.setApprovedProxyKeys(approved);
         return row;
     }
-
     private ProxyRegistryEntry entry(String key, String protocol, String host, int port) {
         ProxyRegistryEntry row = new ProxyRegistryEntry();
         row.setProxyKey(key);
@@ -84,42 +74,33 @@ class NodeDownloadProxyResolverTest {
         row.setEnabled(true);
         return row;
     }
-
     @Test
     void missingInstancePolicyIsSystemAndNeverQueriesWorkspaceOrSession() {
         when(instancePolicies.findAll()).thenReturn(List.of());
-
         NodeDownloadProxyResolver.Decision decision = resolver.resolve();
-
         assertEquals(NodeDownloadProxyResolver.SOURCE_ENVIRONMENT, decision.source());
         assertTrue(decision.system());
         assertFalse(decision.direct());
         assertNull(decision.proxyKey());
         verify(registry, never()).findByProxyKey(any());
     }
-
     @Test
     void instanceDirectPolicyIsReportedAsInstanceSource() {
         when(instancePolicies.findAll()).thenReturn(
                 List.of(policy("direct", true, List.of())));
-
         NodeDownloadProxyResolver.Decision decision = resolver.resolve();
-
         assertEquals(NodeDownloadProxyResolver.SOURCE_INSTANCE, decision.source());
         assertEquals("direct", decision.selection());
         assertTrue(decision.direct());
     }
-
     @Test
     void instanceProxyPolicyReadsTheRegistryWithoutACredentialValue() {
         when(instancePolicies.findAll()).thenReturn(
                 List.of(policy("proxy:corp-out", false, List.of("corp-out"))));
         when(registry.findByProxyKey("corp-out"))
                 .thenReturn(Optional.of(entry("corp-out", "http", "proxy.corp.test", 8080)));
-
         NodeDownloadProxyResolver.Decision decision = resolver.resolve();
         NodeDownloadProxyResolver.View view = resolver.view();
-
         assertEquals(NodeDownloadProxyResolver.SOURCE_INSTANCE, decision.source());
         assertEquals("corp-out", decision.proxyKey());
         assertEquals("proxy.corp.test:8080", decision.endpoint());
@@ -127,22 +108,18 @@ class NodeDownloadProxyResolverTest {
         assertNull(view.credentialId());
         assertNull(view.configError());
     }
-
     @Test
     void aBrokenInstanceSelectionFailsClosedButTheSettingsViewShowsWhy() {
         when(instancePolicies.findAll()).thenReturn(
                 List.of(policy("proxy:missing", false, List.of("missing"))));
         when(registry.findByProxyKey("missing")).thenReturn(Optional.empty());
-
         assertEquals(NodeDownloadProxyResolver.NODE_PROXY_CONFIG_INVALID,
                 assertThrows(com.cc01cc.p.xihe.cp.config.CpApiException.class,
                         () -> resolver.resolve()).getCode());
-
         NodeDownloadProxyResolver.View view = resolver.view();
         assertTrue(view.configError().startsWith(
                 NodeDownloadProxyResolver.NODE_PROXY_CONFIG_INVALID + ":"));
     }
-
     @Test
     void credentialIsDecryptedOnlyForTheDownloadDecisionAndNeverExposedInTheView() {
         UUID credentialId = UUID.randomUUID();
@@ -157,17 +134,14 @@ class NodeDownloadProxyResolverTest {
                 .thenReturn(Optional.of(credential));
         when(envelope.decrypt(credential)).thenReturn(
                 "{\"accessKey\":\"proxy-user\",\"secretKey\":\"proxy-secret\"}");
-
         NodeDownloadProxyResolver.Decision decision = resolver.resolve();
         NodeDownloadProxyResolver.View view = resolver.view();
-
         assertEquals("proxy-user", decision.username());
         assertEquals("proxy-secret", decision.password());
         assertEquals(credentialId.toString(), view.credentialId());
         assertEquals("proxy.corp.test", view.host());
         assertEquals("proxy:corp-out", view.selection());
     }
-
     @Test
     void aTokenCredentialCannotBeSmuggledInAsAnonymousProxyAuthentication() {
         UUID credentialId = UUID.randomUUID();
@@ -182,9 +156,7 @@ class NodeDownloadProxyResolverTest {
         when(credentials.findByIdAndDeletedAtIsNull(credentialId))
                 .thenReturn(Optional.of(credential));
         when(envelope.decrypt(credential)).thenReturn("{\"token\":\"bearer-style\"}");
-
         NodeDownloadProxyResolver.Decision decision = resolver.resolve();
-
         assertNull(decision.username());
         assertNull(decision.password());
     }

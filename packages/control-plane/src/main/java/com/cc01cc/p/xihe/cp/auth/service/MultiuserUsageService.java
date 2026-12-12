@@ -11,49 +11,31 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
-
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
 import java.util.function.Supplier;
 
-/**
- * MULTIUSER-001: authoritative multiuser usage reads and the guard used by hard quotas.
- *
- * <p>The numbers come straight from the tables that already own them — users, workspace
- * {@code WS_OWNER}/{@code WS_EDITOR}/{@code WS_VIEWER} bindings, sessions, files+blob_objects and
- * harness attachment links. There is no {@code principal_usage} record: a second truth would be the
- * next place where a delete or a failed upload leaves a wrong number behind.</p>
- *
- * <p>Defaults are {@code 0 = unlimited}. ConfigService resolves the instance domain; every read is
- * an observable value, and only hard quotas (value > 0) refuse. The refusal path locks the target
- * users row first, so two concurrent creates cannot both pass the same count.</p>
- */
 @Service
 public class MultiuserUsageService {
-
     public static final String DOMAIN = "multiuser-policy";
     public static final String MAX_USERS = "maxUsers";
     public static final String MAX_WORKSPACES = "maxWorkspacesPerUser";
     public static final String MAX_ACTIVE_SESSIONS = "maxActiveSessionsPerUser";
     public static final String MAX_BLOB_BYTES = "maxBlobBytesPerUser";
     public static final String MAX_HARNESS_BYTES = "maxHarnessImportBytesPerUser";
-    /** Every usage value is a direct aggregate of the owning tables, never a cached record. */
     public static final String SOURCE = "authoritative";
-
     private final ConfigService config;
     private final UserRepository users;
     private final InstanceOwnerRepository owners;
     private final JdbcTemplate jdbc;
     private final TransactionTemplate transactions;
-
     @org.springframework.beans.factory.annotation.Autowired
     public MultiuserUsageService(ConfigService config, UserRepository users,
                                  InstanceOwnerRepository owners, JdbcTemplate jdbc,
                                  PlatformTransactionManager transactionManager) {
         this(config, users, owners, jdbc, new TransactionTemplate(transactionManager));
     }
-
     MultiuserUsageService(ConfigService config, UserRepository users,
                           InstanceOwnerRepository owners, JdbcTemplate jdbc,
                           TransactionTemplate transactions) {
@@ -63,24 +45,14 @@ public class MultiuserUsageService {
         this.jdbc = jdbc;
         this.transactions = transactions;
     }
-
-    /**
-     * One principal's usage plus the configured limits. Only authoritative counters are returned;
-     * a caller never has to combine a snapshot with a cached one.
-     */
     public record Usage(UUID principalId, long workspaces, long activeSessions, long blobBytes,
                         long harnessImportBytes, String source, Limits limits) {
     }
-
-    /** The policy values as configured; {@code 0} means unlimited. */
     public record Limits(long maxUsers, long maxWorkspacesPerUser, long maxActiveSessionsPerUser,
                          long maxBlobBytesPerUser, long maxHarnessImportBytesPerUser) {
     }
-
-    /** Instance-level overview for {@code GET /api/v1/instance/user-usage}. */
     public record InstanceUsage(long users, String source, Limits limits) {
     }
-
     @Transactional(readOnly = true)
     public Limits limits() {
         return new Limits(
@@ -90,14 +62,12 @@ public class MultiuserUsageService {
                 longValue(MAX_BLOB_BYTES),
                 longValue(MAX_HARNESS_BYTES));
     }
-
     @Transactional(readOnly = true)
     public InstanceUsage instanceUsage() {
         long activeUsers = countRows(
                 "SELECT count(*) FROM users WHERE deleted_at IS NULL AND status = 'ACTIVE'");
         return new InstanceUsage(activeUsers, SOURCE, limits());
     }
-
     @Transactional(readOnly = true)
     public Usage usageFor(UUID principalId) {
         if (principalId == null) {
@@ -120,19 +90,12 @@ public class MultiuserUsageService {
         long harnessBytes = harnessImportBytes(principalId);
         return new Usage(principalId, workspaces, sessions, blobBytes, harnessBytes, SOURCE, limits());
     }
-
-    /**
-     * Hard gate for the account-create doors. {@code 0} (or no row) means unlimited; otherwise
-     * the active-user count is checked against the configured cap.
-     */
     @Transactional
     public void requireUserCreateAllowed() {
         Limits limits = limits();
         if (limits.maxUsers() <= 0) {
             return;
         }
-        // The instance-owner singleton is the same instance mutex the lifecycle writer takes.
-        // It makes the count-then-create sequence serialize even when no target user row exists.
         owners.lockSingleton();
         long current = countRows(
                 "SELECT count(*) FROM users WHERE deleted_at IS NULL AND status = 'ACTIVE'");
@@ -140,12 +103,6 @@ public class MultiuserUsageService {
             throw quotaExceeded("maxUsers", current, limits.maxUsers());
         }
     }
-
-    /**
-     * Hard gate for a workspace create by one owner. Callers already hold the workspace row lock
-     * where relevant; this additionally locks the owner row so two concurrent creates cannot
-     * both observe {@code current == limit - 1}.
-     */
     public void requireWorkspaceCreateAllowed(UUID ownerUserId) {
         Limits limits = limits();
         if (limits.maxWorkspacesPerUser() <= 0) {
@@ -168,11 +125,6 @@ public class MultiuserUsageService {
             }
         });
     }
-
-    /**
-     * Hard gate for session creation. The session owner row is locked first; the count is
-     * {@code archived = false}, the same active-session definition the member and read faces use.
-     */
     public void requireSessionCreateAllowed(UUID ownerUserId) {
         Limits limits = limits();
         if (limits.maxActiveSessionsPerUser() <= 0) {
@@ -189,21 +141,9 @@ public class MultiuserUsageService {
             }
         });
     }
-
-    /**
-     * Hard gate for an attachment upload. The size is the declared/committed byte count; the
-     * owner row is locked first so concurrent uploads serialize through the same lock the
-     * lifecycle writer uses.
-     */
     public void requireBlobBytesAllowed(UUID ownerUserId, long additionalBytes) {
         withBlobBytesAllowed(ownerUserId, additionalBytes, () -> null);
     }
-
-    /**
-     * The attachment path must run the insert inside this callback. The user-row lock is then
-     * held until the surrounding transaction commits, so a check made here cannot be overtaken by
-     * a concurrent upload that inserts before this transaction ends.
-     */
     public <T> T withBlobBytesAllowed(UUID ownerUserId, long additionalBytes, Supplier<T> action) {
         Limits limits = limits();
         if (limits.maxBlobBytesPerUser() <= 0) {
@@ -217,7 +157,6 @@ public class MultiuserUsageService {
             return action.get();
         });
     }
-
     public void requireHarnessImportBytesAllowed(UUID ownerUserId, long additionalBytes) {
         Limits limits = limits();
         if (limits.maxHarnessImportBytesPerUser() <= 0) {
@@ -234,7 +173,6 @@ public class MultiuserUsageService {
             }
         });
     }
-
     private long blobBytes(UUID ownerUserId) {
         return countRows(
                 "SELECT coalesce(sum(b.size_bytes), 0) FROM files f"
@@ -242,7 +180,6 @@ public class MultiuserUsageService {
                         + " WHERE f.owner_user_id = ? AND f.status = 'active'",
                 ownerUserId);
     }
-
     private static void requireWithinLimit(String metric, long current, long additionalBytes,
                                            long limit) {
         long requested = Math.max(0, additionalBytes);
@@ -250,7 +187,6 @@ public class MultiuserUsageService {
             throw quotaExceeded(metric, current, limit);
         }
     }
-
     private void requireInTransaction(Runnable check) {
         if (org.springframework.transaction.support.TransactionSynchronizationManager
                 .isActualTransactionActive()) {
@@ -259,7 +195,6 @@ public class MultiuserUsageService {
         }
         transactions.executeWithoutResult(status -> check.run());
     }
-
     private void lockUser(UUID userId) {
         User user = users.findByIdForUpdate(userId).orElseThrow(() -> new CpApiException(
                 HttpStatus.NOT_FOUND, "USER_NOT_FOUND", "User not found"));
@@ -268,7 +203,6 @@ public class MultiuserUsageService {
                     "A disabled or deleted account cannot consume resources");
         }
     }
-
     private long longValue(String key) {
         String raw = config.resolve(DOMAIN, key, null, null);
         if (raw == null || raw.isBlank()) {
@@ -280,7 +214,6 @@ public class MultiuserUsageService {
             return 0;
         }
     }
-
     private long harnessImportBytes(UUID ownerUserId) {
         return countRows(
                 "SELECT coalesce(sum(l.size_bytes), 0) FROM harness_attachment_links l"
@@ -289,12 +222,10 @@ public class MultiuserUsageService {
                         + " WHERE s.owner_user_id = ? AND l.status = 'materialized'",
                 ownerUserId);
     }
-
     private long countRows(String sql, Object... args) {
         Long value = jdbc.queryForObject(sql, Long.class, args);
         return value == null ? 0 : value;
     }
-
     private static CpApiException quotaExceeded(String metric, long used, long limit) {
         Map<String, Object> extra = new LinkedHashMap<>();
         extra.put("metric", metric);

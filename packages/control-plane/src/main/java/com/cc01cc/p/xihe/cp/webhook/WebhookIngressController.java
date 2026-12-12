@@ -13,31 +13,20 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
-
 import java.util.Map;
 import java.util.UUID;
 
-/**
- * Public machine ingress. Authentication is the endpoint's HMAC secret, never a user JWT.
- *
- * <p>The whole body is read as bytes so signature verification covers exactly what the sender
- * signed. A {@code Content-Length} larger than 128 KiB is refused before the converter runs;
- * chunked bodies are also checked after conversion, so both paths answer 413.</p>
- */
 @RestController
 @RequestMapping("/api/v1/webhooks")
 public class WebhookIngressController {
-
     private final WebhookIngressService ingress;
     private final int maxBodyBytes;
-
     public WebhookIngressController(
             WebhookIngressService ingress,
             @Value("${cp.trigger.webhook-max-body-bytes:131072}") int maxBodyBytes) {
         this.ingress = ingress;
         this.maxBodyBytes = maxBodyBytes;
     }
-
     @PostMapping("/{endpointId}")
     public ResponseEntity<?> receive(
             @PathVariable String endpointId,
@@ -72,7 +61,6 @@ public class WebhookIngressController {
             return problem(error);
         }
     }
-
     private static UUID uuid(String value) {
         try {
             return UUID.fromString(value);
@@ -81,12 +69,6 @@ public class WebhookIngressController {
                     "Webhook endpoint not found");
         }
     }
-
-    /**
-     * The header annotation and {@code HttpServletRequest} disagree for a body sent without a
-     * Content-Type ({@code null} vs {@code application/octet-stream}), so the raw request is
-     * authoritative. The wire contract stores the exact declared type when one exists.
-     */
     private static String canonicalContentType(String sent, String fallback) {
         if (sent != null && !sent.isBlank()) {
             return sent;
@@ -95,7 +77,6 @@ public class WebhookIngressController {
                 ? "application/octet-stream"
                 : fallback;
     }
-
     private static ResponseEntity<Map<String, Object>> problem(CpApiException error) {
         return ProblemDetailsHandler.problemResponse(error.getStatus(), error.getCode(),
                 error.getMessage());

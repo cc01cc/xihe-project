@@ -8,30 +8,20 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
-
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
-/** Fail-closed durable and response projection for tool result bodies. */
 public final class ContextEventPayloadSafety {
     public static final String UNSAFE_TOOL_RESULT_PLACEHOLDER =
             "Tool result withheld from durable history because no checkpoint-safe output schema is registered.";
     public static final String CREDENTIAL_RESULT_PLACEHOLDER =
             "<credential variable token; five minute TTL>";
-
-    /**
-     * The Agent marks an intentional, redacted, bounded presentation projection
-     * with this field. Only a marked object may replace the withheld-result
-     * placeholder — arbitrary strings and unmarked objects stay withheld, so no
-     * tool can smuggle raw output past the durable sanitizer.
-     */
     public static final String TOOL_RESULT_PRESENTATION_MARKER = "xiheToolResultPresentation";
     public static final int TOOL_RESULT_PRESENTATION_VERSION = 1;
     public static final int TOOL_RESULT_PREVIEW_CHARS = 4096;
     private static final String TOOL_RESULT_TRUNCATION_TEMPLATE =
             "\n[truncated: first %d of %d chars]";
-    /** The CP-owned tool whose result carries a skill body. */
     public static final String SKILL_READ_TOOL = "skill_read";
     public static final String SCRATCHPAD_RESULT_PLACEHOLDER =
             "Scratchpad note content withheld from durable history.";
@@ -41,27 +31,12 @@ public final class ContextEventPayloadSafety {
             "scratchpad_create", "scratchpad_append", "scratchpad_import",
             "scratchpad_replace_range",
             "scratchpad_clear", "scratchpad_read", "scratchpad_overview");
-    /** The whole Scratchpad family fails closed by prefix, so a new {@code scratchpad_*} tool is covered. */
     static boolean isScratchpadTool(String name) {
         return SCRATCHPAD_TOOLS.contains(name) || name.startsWith("scratchpad_");
     }
-    /**
-     * How much of a withheld skill body may appear as a durable preview.
-     *
-     * <p>The artifact side produces the {@code head}/{@code tail} previews and the
-     * {@code artifact_ref}/{@code size_bytes}/{@code truncated} metadata; this class only decides
-     * what survives. 256 characters is this tool's own bound, sized so the durable record still
-     * answers "what was read, how big, and did it look sane" while staying a record rather than a
-     * second copy of workspace-private content.</p>
-     */
     public static final int SKILL_BODY_PREVIEW_CHARS = 256;
     private static final Set<String> TOOL_STATUSES = Set.of(
             "completed", "failed", "interrupted", "expired", "denied", "timeout", "cancelled", "unknown", "pending");
-    /**
-     * The only refusal-code shape durable history and the read projection may keep. Shape-only — the
-     * value vocabulary belongs to CP ({@code DelegationRefused*}, {@code McpProxyController} error
-     * codes), so adding a code never needs a change here. A value that does not match is dropped.
-     */
     public static final java.util.regex.Pattern REFUSAL_CODE_PATTERN =
             java.util.regex.Pattern.compile("^[A-Z][A-Z0-9_]{0,63}$");
     private ContextEventPayloadSafety() {
@@ -87,12 +62,6 @@ public final class ContextEventPayloadSafety {
             default -> source.deepCopy();
         };
     }
-
-    /**
-     * A tool declaration is durable history, but its arguments are model input and may carry
-     * Scratchpad bodies. Keep the pairing fields and replace only the argument object; every other
-     * tool keeps its bounded arguments unchanged.
-     */
     private static ObjectNode sanitizeToolCalled(ObjectNode source, ObjectMapper mapper) {
         ObjectNode safe = mapper.createObjectNode();
         copy(source, safe, "schemaVersion", "toolCallId", "toolName", "runId", "call_id", "tool_name");
@@ -105,7 +74,6 @@ public final class ContextEventPayloadSafety {
         }
         return safe;
     }
-
     private static ObjectNode sanitizeToolResult(ObjectNode source, ObjectMapper mapper) {
         ObjectNode safe = mapper.createObjectNode();
         copy(source, safe, "schemaVersion", "toolCallId", "toolName", "runId", "call_id", "tool_name");
@@ -113,9 +81,6 @@ public final class ContextEventPayloadSafety {
         if (TOOL_STATUSES.contains(status)) {
             safe.put("status", status);
         }
-        // Refusal metadata is shape-checked and kept — it is an enum-shaped code,
-        // not body content, so it does not open a result path. Placed before the
-        // skill_read branch on purpose: a refused skill_read must keep its code too.
         String refusalCode = source.path("refusalCode").asText("");
         if (REFUSAL_CODE_PATTERN.matcher(refusalCode).matches()) {
             safe.put("refusalCode", refusalCode);
@@ -127,9 +92,6 @@ public final class ContextEventPayloadSafety {
                     source.path("workspaceId").asText(null), mapper);
         }
         if (SKILL_READ_TOOL.equals(name)) {
-            // A skill body is workspace-private content and can be hundreds of kilobytes, and the
-            // event table is a long-lived asset. Keep hash + length + bounded preview; the body
-            // itself never enters durable history.
             safe.set("result", skillBodyMetadata(
                     SkillBodyDigest.from(source.get("result"), SKILL_BODY_PREVIEW_CHARS), mapper));
             return safe;
@@ -145,11 +107,6 @@ public final class ContextEventPayloadSafety {
         safe.set("result", presentation(source.get("result"), mapper));
         return safe;
     }
-
-    /**
-     * Keep an Agent-marked presentation projection, bound it again on this side, and leave every
-     * other shape at the withheld placeholder.
-     */
     private static JsonNode presentation(JsonNode raw, ObjectMapper mapper) {
         if (raw == null
                 || !raw.isObject()
@@ -177,7 +134,6 @@ public final class ContextEventPayloadSafety {
         }
         return projected;
     }
-
     private static String boundPreview(String text) {
         int total = text.length();
         int shown = total;
@@ -191,27 +147,17 @@ public final class ContextEventPayloadSafety {
         }
         String marker = String.format(TOOL_RESULT_TRUNCATION_TEMPLATE, shown, total);
         int cut = Math.min(Math.max(0, TOOL_RESULT_PREVIEW_CHARS - marker.length()), text.length());
-        // Never cut a surrogate pair in half: the half pair is not a preview of anything.
         if (cut > 0 && cut < text.length() && Character.isLowSurrogate(text.charAt(cut)) && Character.isHighSurrogate(text.charAt(cut - 1))) {
             cut--;
         }
         return text.substring(0, cut) + marker;
     }
-
-    /**
-     * The same ceiling for tool-role messages, where {@code content} is a string.
-     *
-     * <p>Both the assistant-response and the fork-seed paths route tool-role messages through
-     * {@link #sanitizeMessage}; one helper keeps the three call sites from drifting into three
-     * different notions of "how much of a body may survive".</p>
-     */
     private static String skillBodyContent(JsonNode rawContent) {
         SkillBodyDigest digest = SkillBodyDigest.from(rawContent, SKILL_BODY_PREVIEW_CHARS);
         return "[skill_read] body withheld from durable history; contentHash=" + digest.contentHash()
                 + " sizeBytes=" + digest.sizeBytes()
                 + " preview=" + digest.preview();
     }
-
     private static ObjectNode skillBodyMetadata(SkillBodyDigest digest, ObjectMapper mapper) {
         ObjectNode metadata = mapper.createObjectNode();
         metadata.put("contentHash", digest.contentHash());
@@ -220,7 +166,6 @@ public final class ContextEventPayloadSafety {
         metadata.put("truncated", digest.truncated());
         return metadata;
     }
-
     private static ObjectNode sanitizePrune(ObjectNode source, ObjectMapper mapper) {
         ObjectNode safe = mapper.createObjectNode();
         if (source.path("pruned_count").canConvertToInt() && source.path("pruned_count").asInt() >= 0) {
@@ -255,15 +200,12 @@ public final class ContextEventPayloadSafety {
                 if (Set.of("duplicate", "oversized", "window").contains(reason)) {
                     clean.put("reason", reason);
                 }
-                // Durable tombstones retain only occurrence metadata. Their
-                // head/tail fields are previews of the withheld tool output.
                 tombstones.add(clean);
             }
         }
         safe.set("tombstones", tombstones);
         return safe;
     }
-
     private static ObjectNode sanitizeFork(ObjectNode source, ObjectMapper mapper) {
         ObjectNode safe = mapper.createObjectNode();
         copy(source, safe, "source_session_id", "anchor_message_id", "at_sequence");
@@ -286,7 +228,6 @@ public final class ContextEventPayloadSafety {
         safe.set("summary_seed", cleanSeed);
         return safe;
     }
-
     private static ObjectNode sanitizeAssistantResponse(ObjectNode source, ObjectMapper mapper) {
         ObjectNode safe = source.deepCopy();
         JsonNode rawMessage = source.get("message");
@@ -297,8 +238,6 @@ public final class ContextEventPayloadSafety {
                     source.path("apiTypeId").asText(""), source.get("nativeRecords"), mapper));
         } else if ("tool".equals(source.path("role").asText(""))) {
             String name = source.path("tool_name").asText("");
-            // The durable copy of a skill body keeps the same bounded metadata as
-            // the tool.result path — never the body itself.
             if (SKILL_READ_TOOL.equals(name)) {
                 safe.put("content", skillBodyContent(source.get("content")));
             } else if (isScratchpadTool(name)) {
@@ -311,13 +250,10 @@ public final class ContextEventPayloadSafety {
         }
         return safe;
     }
-
     private static ObjectNode sanitizeMessage(ObjectNode source, ObjectMapper mapper) {
         ObjectNode safe = source.deepCopy();
         if ("tool".equals(source.path("role").asText(""))) {
             String name = source.path("tool_name").asText("");
-            // Same bound as above for a tool-role message reached through the
-            // fork-seed or message path.
             if (SKILL_READ_TOOL.equals(name)) {
                 safe.put("content", skillBodyContent(source.get("content")));
             } else if (isScratchpadTool(name)) {
@@ -334,7 +270,6 @@ public final class ContextEventPayloadSafety {
         }
         return safe;
     }
-
     private static ArrayNode sanitizeNativeRecords(String apiTypeId, JsonNode source, ObjectMapper mapper) {
         ArrayNode safe = mapper.createArrayNode();
         if (!ApiTypeShapes.isNativeChat(apiTypeId) || source == null || !source.isArray()) {
@@ -392,7 +327,6 @@ public final class ContextEventPayloadSafety {
         }
         return safe;
     }
-
     private static Set<String> credentialCallIds(String apiTypeId, JsonNode records) {
         Set<String> ids = new HashSet<>();
         String shape = ApiTypeShapes.of(apiTypeId);
@@ -426,7 +360,6 @@ public final class ContextEventPayloadSafety {
         }
         return ids;
     }
-
     private static void copy(ObjectNode source, ObjectNode target, String... names) {
         for (String name : names) {
             if (source.has(name)) {
@@ -434,7 +367,6 @@ public final class ContextEventPayloadSafety {
             }
         }
     }
-
     private static void removeToolPreviewMetadata(ObjectNode message) {
         for (String field : List.of("artifact_ref", "artifact_status", "size_bytes", "error_code", "truncated")) {
             message.remove(field);

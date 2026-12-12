@@ -18,41 +18,17 @@ import tools.jackson.databind.node.ObjectNode;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
 import java.util.Comparator;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 
-/**
- * The Policy-owned direct-grant write path for credential bindings. Binding an
- * existing Agent principal to credentials adds {@code credential_use@credential:<id>}
- * to both the principal's direct grant and the Workspace cap in one transaction
- * (all-or-nothing), under the credential_manage@credential:&lt;id&gt; action gate,
- * the operator ceiling (only the newly added atoms must be covered by the actor)
- * and the reference-existence check. Unbinding removes the same atoms.
- *
- * <p>Scope: the binding updates the live principal grant and Workspace cap. A session holds no
- * permission snapshot of its own, so an existing session follows the live cap too — the next tool
- * call sees the change without re-authenticating.</p>
- *
- * <p>This write path accepts only exact {@code credential:<uuid>} resources; a
- * wildcard, a partial glob or a non-credential resource is refused with
- * {@code 400 INVALID_CREDENTIAL_RESOURCE}. The exact atom is what an agent principal may hold;
- * {@code credential:*} remains a human/admin ceiling and never authorizes an agent use.</p>
- */
 @Service
 public class CredentialBindingService {
-
-    // The credential binding owns its own grant source: `direct` is not part of the evaluation
-    // union, so a row written under `direct` never authorizes a credential use. Writer and reader
-    // therefore share `credential_binding`, and its unique key keeps one row per subject so an
-    // unbind cannot leave the atom behind in a second row.
     private static final String SOURCE_CREDENTIAL_BINDING = GrantSources.CREDENTIAL_BINDING;
     private static final String ACTION_BINDING_ADDED = "credential_binding_added";
     private static final String ACTION_BINDING_REMOVED = "credential_binding_removed";
-
     private final AuthorizationGrantRepository grantRepository;
     private final WorkspaceAgentRepository workspaceAgentRepository;
     private final GrantIntersectionEvaluator evaluator;
@@ -62,9 +38,7 @@ public class CredentialBindingService {
     private final AuthService authService;
     private final WorkspaceService workspaceService;
     private final CredentialRepository credentialRepository;
-    /** The ownership gate every credential face shares. */
     private final CredentialOwnerGate ownerGate;
-
     public CredentialBindingService(AuthorizationGrantRepository grantRepository,
             WorkspaceAgentRepository workspaceAgentRepository,
             GrantIntersectionEvaluator evaluator,
@@ -86,15 +60,12 @@ public class CredentialBindingService {
         this.credentialRepository = credentialRepository;
         this.ownerGate = ownerGate;
     }
-
-    /** Adds credential_use atoms for the given credentials to the principal grant and the cap. */
     @Transactional
     public void bindCredentialAtoms(String actorUserId, UUID workspaceId, UUID principalId,
             List<String> credentialResources) {
         BindingPlan plan = plan(actorUserId, workspaceId, principalId, credentialResources, true);
         Set<GrantIntersectionEvaluator.PermissionAtom> useAtoms = useAtoms(plan.resources());
         requireOperatorCeiling(plan.actorPermissions(), useAtoms);
-
         Set<GrantIntersectionEvaluator.PermissionAtom> principalNew = union(plan.principalPermissions(), useAtoms);
         Set<GrantIntersectionEvaluator.PermissionAtom> capNew = union(plan.cap(), useAtoms);
         for (GrantIntersectionEvaluator.PermissionAtom atom : capNew) {
@@ -103,27 +74,16 @@ public class CredentialBindingService {
                         "Workspace cap would exceed the principal permissions");
             }
         }
-
         mergePrincipalCredentialBindingGrant(plan.principalId(), plan.actorId(), useAtoms, Set.of());
         writeCap(plan.binding(), capNew);
         recordBinding(plan.actorId(), plan.workspaceId(), plan.principalId(), plan.resources(),
                 ACTION_BINDING_ADDED);
     }
-
-    /**
-     * Removes the credential_use atoms added by {@link #bindCredentialAtoms}.
-     *
-     * <p>Round-4 fix: unbinding skips the reference-existence check on purpose — I4
-     * fences the creation of new references, while removal must stay possible for a
-     * soft-deleted credential (otherwise the dangling atoms the delete report surfaces
-     * could never be cleaned through the API).</p>
-     */
     @Transactional
     public void unbindCredentialAtoms(String actorUserId, UUID workspaceId, UUID principalId,
             List<String> credentialResources) {
         BindingPlan plan = plan(actorUserId, workspaceId, principalId, credentialResources, false);
         Set<GrantIntersectionEvaluator.PermissionAtom> useAtoms = useAtoms(plan.resources());
-
         mergePrincipalCredentialBindingGrant(plan.principalId(), plan.actorId(), Set.of(), useAtoms);
         Set<GrantIntersectionEvaluator.PermissionAtom> capNew = new LinkedHashSet<>(plan.cap());
         capNew.removeAll(useAtoms);
@@ -131,8 +91,6 @@ public class CredentialBindingService {
         recordBinding(plan.actorId(), plan.workspaceId(), plan.principalId(), plan.resources(),
                 ACTION_BINDING_REMOVED);
     }
-
-    /** Batch bind across principals — all-or-nothing in a single transaction. */
     @Transactional
     public void bindToPrincipals(String actorUserId, UUID workspaceId, List<UUID> principalIds,
             List<String> credentialResources) {
@@ -143,8 +101,6 @@ public class CredentialBindingService {
             bindCredentialAtoms(actorUserId, workspaceId, principalId, credentialResources);
         }
     }
-
-    /** Batch unbind across principals — all-or-nothing in a single transaction. */
     @Transactional
     public void unbindFromPrincipals(String actorUserId, UUID workspaceId, List<UUID> principalIds,
             List<String> credentialResources) {
@@ -155,7 +111,6 @@ public class CredentialBindingService {
             unbindCredentialAtoms(actorUserId, workspaceId, principalId, credentialResources);
         }
     }
-
     private BindingPlan plan(String actorUserId, UUID workspaceId, UUID principalId,
             List<String> credentialResources, boolean requireCredentialExists) {
         UUID actorId = parseUuid(actorUserId);
@@ -166,9 +121,6 @@ public class CredentialBindingService {
             throw new CpApiException(HttpStatus.BAD_REQUEST, "INVALID_REQUEST",
                     "workspaceId and principalId are required");
         }
-        // bindings 与 setWorkspaceCap 对齐的前置条件——
-        // 目标 workspace 必须存在且活跃，且操作者必须是其成员（否则持有 manage@<id>
-        // 的调用者知道他人 workspaceId 即可跨 workspace 写绑定）。
         workspaceService.requireActiveWorkspace(workspaceId.toString());
         if (!workspaceService.isWorkspaceMember(workspaceId.toString(), actorId.toString())) {
             throw new CpApiException(HttpStatus.FORBIDDEN, "FORBIDDEN",
@@ -179,10 +131,6 @@ public class CredentialBindingService {
             requireCredentialManage(actorId, resource);
             if (requireCredentialExists) {
                 Credential credential = requireCredentialRow(resource);
-                // The atom above says "may I manage this class of row"; the ownership
-                // gate says "does this row belong to you". Both must pass, and the gate keeps no
-                // admin bypass, so holding credential_manage@credential:<id> never reveals whose
-                // row it is through a different refusal reason.
                 ownerGate.requireVisible(actorId, credential);
                 requireCredentialExists(actorId, workspaceId, credential);
             }
@@ -201,7 +149,6 @@ public class CredentialBindingService {
         return new BindingPlan(actorId, workspaceId, principalId, resources, binding,
                 principalPermissions, actorPermissions, cap);
     }
-
     private static List<String> normalizeResources(List<String> credentialResources) {
         if (credentialResources == null || credentialResources.isEmpty()) {
             throw new CpApiException(HttpStatus.BAD_REQUEST, "INVALID_REQUEST",
@@ -217,7 +164,6 @@ public class CredentialBindingService {
         }
         return List.copyOf(normalized);
     }
-
     private void requireCredentialManage(UUID actorId, String resource) {
         PolicyRequest request = new PolicyRequest("credential_binding",
                 List.of(ToolFaceRegistry.ACTION_CREDENTIAL_MANAGE), List.of(resource),
@@ -228,11 +174,6 @@ public class CredentialBindingService {
                     "credential_manage permission is required for " + resource);
         }
     }
-
-    /**
-     * The referenced credential must still exist for the operator or for the workspace the binding
-     * lives in.
-     */
     private void requireCredentialExists(UUID actorId, UUID workspaceId, Credential credential) {
         String credentialId = credential.getId().toString();
         boolean exists = credentialService.existsForOwner("USER", actorId.toString(), credentialId)
@@ -242,12 +183,6 @@ public class CredentialBindingService {
                     "Credential does not exist for the operator or workspace: credential:" + credentialId);
         }
     }
-
-    /**
-     * Loads the row named by {@code credential:<uuid>}. A row that is gone answers 422
-     * {@code CREDENTIAL_NOT_FOUND} — absence is not an ownership question; only a row that exists and
-     * belongs to somebody else is answered by the ownership gate with 403.
-     */
     private Credential requireCredentialRow(String resource) {
         String credentialId = resource.substring(ToolFaceRegistry.CREDENTIAL_RESOURCE_PREFIX.length());
         UUID id;
@@ -261,8 +196,6 @@ public class CredentialBindingService {
                 .orElseThrow(() -> new CpApiException(HttpStatus.UNPROCESSABLE_ENTITY, "CREDENTIAL_NOT_FOUND",
                         "Credential does not exist for the operator or workspace: credential:" + credentialId));
     }
-
-    /** 0494 #12: only the newly added atoms must be covered by the operator. */
     private static void requireOperatorCeiling(Set<GrantIntersectionEvaluator.PermissionAtom> actorPermissions,
             Set<GrantIntersectionEvaluator.PermissionAtom> newAtoms) {
         for (GrantIntersectionEvaluator.PermissionAtom atom : newAtoms) {
@@ -272,7 +205,6 @@ public class CredentialBindingService {
             }
         }
     }
-
     private void mergePrincipalCredentialBindingGrant(UUID principalId, UUID actorId,
             Set<GrantIntersectionEvaluator.PermissionAtom> additions,
             Set<GrantIntersectionEvaluator.PermissionAtom> removals) {
@@ -287,7 +219,6 @@ public class CredentialBindingService {
         Set<GrantIntersectionEvaluator.PermissionAtom> merged = new LinkedHashSet<>(current);
         merged.addAll(additions);
         merged.removeAll(removals);
-
         if (merged.isEmpty()) {
             if (bindingGrant != null) {
                 grantRepository.delete(bindingGrant);
@@ -309,19 +240,14 @@ public class CredentialBindingService {
         try {
             grantRepository.saveAndFlush(bindingGrant);
         } catch (org.springframework.dao.DataIntegrityViolationException e) {
-            // The unique key caught a concurrent first-time bind. Fail loud with an idempotent retry
-            // path instead of leaving two rows behind (a duplicate would make findFirst
-            // non-deterministic and an unbind could leave the atom in the other row).
             throw new CpApiException(HttpStatus.CONFLICT, "DIRECT_GRANT_CONFLICT",
                     "The credential binding grant changed concurrently; retry the binding", e);
         }
     }
-
     private void writeCap(WorkspaceAgent binding, Set<GrantIntersectionEvaluator.PermissionAtom> cap) {
         binding.setPermissionsSnapshot(toJson(cap));
         workspaceAgentRepository.saveAndFlush(binding);
     }
-
     private void recordBinding(UUID actorId, UUID workspaceId, UUID principalId,
             List<String> resources, String action) {
         ObjectNode detail = objectMapper.createObjectNode();
@@ -333,7 +259,6 @@ public class CredentialBindingService {
         auditLogger.recordDurableChange(actorId.toString(), workspaceId.toString(),
                 action, "agent_principal", principalId.toString(), detail.toString());
     }
-
     private ArrayNode toJson(Set<GrantIntersectionEvaluator.PermissionAtom> permissions) {
         ArrayNode result = objectMapper.createArrayNode();
         permissions.stream()
@@ -349,7 +274,6 @@ public class CredentialBindingService {
                 });
         return result;
     }
-
     private static Set<GrantIntersectionEvaluator.PermissionAtom> useAtoms(List<String> resources) {
         Set<GrantIntersectionEvaluator.PermissionAtom> atoms = new LinkedHashSet<>();
         for (String resource : resources) {
@@ -358,7 +282,6 @@ public class CredentialBindingService {
         }
         return atoms;
     }
-
     private static Set<GrantIntersectionEvaluator.PermissionAtom> union(
             Set<GrantIntersectionEvaluator.PermissionAtom> base,
             Set<GrantIntersectionEvaluator.PermissionAtom> extra) {
@@ -366,14 +289,12 @@ public class CredentialBindingService {
         merged.addAll(extra);
         return merged;
     }
-
     private static boolean coveredBy(GrantIntersectionEvaluator.PermissionAtom candidate,
             Set<GrantIntersectionEvaluator.PermissionAtom> ceiling) {
         return ceiling.stream().anyMatch(atom -> atom.actionClass().equals(candidate.actionClass())
                 && ToolFaceRegistry.resourceCovers(candidate.actionClass(), atom.resource(),
                         candidate.resource()));
     }
-
     private static UUID parseUuid(String value) {
         if (value == null || value.isBlank()) {
             throw new CpApiException(HttpStatus.BAD_REQUEST, "INVALID_ACTOR", "A valid UUID is required");
@@ -384,7 +305,6 @@ public class CredentialBindingService {
             throw new CpApiException(HttpStatus.BAD_REQUEST, "INVALID_ACTOR", "A valid UUID is required", e);
         }
     }
-
     private record BindingPlan(
             UUID actorId,
             UUID workspaceId,
@@ -395,4 +315,3 @@ public class CredentialBindingService {
             Set<GrantIntersectionEvaluator.PermissionAtom> actorPermissions,
             Set<GrantIntersectionEvaluator.PermissionAtom> cap) {}
 }
-

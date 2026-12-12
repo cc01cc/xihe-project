@@ -6,31 +6,23 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
-
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/** Real importer, PostgreSQL quota reads, and CP file/blob storage for a large attachment. */
 class HarnessImportQuotaPostgresTest extends AbstractIntegrationTest {
-
     private static final long LARGE_ATTACHMENT_BYTES = 2L * 1024 * 1024;
-
     @Autowired
     private JdbcTemplate jdbc;
-
     @Autowired
     private MultiuserUsageService usage;
-
     @Autowired
     private FileStorageHarnessAttachmentMaterializer materializer;
-
     @Test
     void largeHarnessAttachmentIsRefusedBeforeFileMaterialization(@TempDir Path tempDir)
             throws Exception {
@@ -51,7 +43,6 @@ class HarnessImportQuotaPostgresTest extends AbstractIntegrationTest {
                         + " VALUES (?, 'instance', 'multiuser-policy',"
                         + " 'maxHarnessImportBytesPerUser', '1024', 'test', now(), now())",
                 UUID.randomUUID());
-
         Path largeFile = tempDir.resolve("large-attachment.bin");
         Files.write(largeFile, new byte[(int) LARGE_ATTACHMENT_BYTES]);
         HarnessSourceAdapter adapter = largeAttachmentAdapter(sourceId, largeFile);
@@ -65,9 +56,7 @@ class HarnessImportQuotaPostgresTest extends AbstractIntegrationTest {
                 (principal, bytes) -> usage.requireHarnessImportBytesAllowed(
                         UUID.fromString(principal), bytes),
                 java.time.Clock.systemUTC());
-
         HarnessImportService.ImportReport report = importer.run(owner.toString(), workspace, false);
-
         assertEquals(1, report.imported());
         assertEquals(1, report.issues().stream()
                 .filter(issue -> "ATTACHMENT_QUOTA_EXCEEDED".equals(issue.code())).count());
@@ -78,7 +67,6 @@ class HarnessImportQuotaPostgresTest extends AbstractIntegrationTest {
         assertEquals(0L, usage.usageFor(owner).harnessImportBytes());
         assertTrue(Files.exists(largeFile));
     }
-
     private static HarnessSourceAdapter largeAttachmentAdapter(String sourceId, Path file) {
         return new HarnessSourceAdapter() {
             private final SessionDescriptor descriptor = new SessionDescriptor(
@@ -88,39 +76,32 @@ class HarnessImportQuotaPostgresTest extends AbstractIntegrationTest {
                     HarnessHistoryStore.AttachmentSourceKind.FILE_PATH,
                     file.toString(), file.getFileName().toString(), "application/octet-stream",
                     LARGE_ATTACHMENT_BYTES, HarnessHistoryStore.AttachmentStatus.METADATA_ONLY, null);
-
             @Override
             public String sourceKind() {
                 return "quota-fixture";
             }
-
             @Override
             public String sourceId() {
                 return sourceId;
             }
-
             @Override
             public String label() {
                 return "Quota fixture";
             }
-
             @Override
             public List<SessionDescriptor> listSessions() {
                 return List.of(descriptor);
             }
-
             @Override
             public SessionPreview preview(String sourceSessionId) {
                 return new SessionPreview(sourceSessionId, 1, 1);
             }
-
             @Override
             public SessionPayload read(String sourceSessionId) {
                 return new SessionPayload(descriptor, List.of(new SourceEvent(
                         "large-event", 1, "user", "message", "large payload", null,
                         Instant.EPOCH, "large-event-hash", List.of(attachment))));
             }
-
             @Override
             public Optional<AttachmentContent> openAttachment(SourceAttachment requested)
                     throws java.io.IOException {

@@ -12,7 +12,6 @@ import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
-
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.OutputStream;
@@ -26,7 +25,6 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -41,16 +39,7 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/**
- * * The embedding passthrough at the dispatcher boundary, with a local fake provider.
- *
- * <p>Plain JUnit + Mockito and <b>no Spring context</b>, deliberately: {@code
- * ContextReuseBucketingTest} requires every new per-class integration class to be registered in
- * * {@code test/resources/context-reuse/per-class-whitelist.tsv}, and a Spring-free test adds no
- * * entry there.</p>
- */
 class LlmEmbedDispatchTest {
-
     private static final ObjectMapper MAPPER = new ObjectMapper();
     private static final long CONNECTION_REVISION = 5L;
     private static final String EMBED_BODY =
@@ -59,20 +48,17 @@ class LlmEmbedDispatchTest {
             "{\"object\":\"list\",\"model\":\"text-embedding-3-small\","
                     + "\"data\":[{\"object\":\"embedding\",\"index\":0,\"embedding\":[0.1,0.2,0.3]}],"
                     + "\"usage\":{\"prompt_tokens\":7}}";
-
     private HttpServer provider;
     private final AtomicReference<byte[]> seenBytes = new AtomicReference<>();
     private final AtomicReference<String> seenAuth = new AtomicReference<>();
     private final AtomicReference<String> seenHostPath = new AtomicReference<>();
     private Consumer<HttpExchange> handler;
-
     @AfterEach
     void stopProvider() {
         if (provider != null) {
             provider.stop(0);
         }
     }
-
     private String startProvider(int status) throws IOException {
         provider = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         provider.createContext("/v1/embeddings", exchange -> {
@@ -94,18 +80,11 @@ class LlmEmbedDispatchTest {
         provider.start();
         return "http://127.0.0.1:" + provider.getAddress().getPort() + "/v1";
     }
-
     private record Harness(LlmDispatcher dispatcher, LlmDispatchRecorder recorder,
                            LlmDispatchRequest request) {}
-
-    /**
-     * @param connectionApiTypeId the apiType the run's bound connection actually carries; the
-     *     request may name a different one, which the dispatcher must reject.
-     */
     private Harness harness(String baseUrl, Map<String, Object> definition,
                             String requestApiTypeId, String connectionApiTypeId) {
         LlmRunSnapshot run = runSnapshot(UUID.randomUUID());
-
         ProviderConnection connection = new ProviderConnection();
         connection.setId(UUID.fromString(run.providerConnectionId()));
         connection.setOwnerType(ProviderConnection.OWNER_USER);
@@ -120,7 +99,6 @@ class LlmEmbedDispatchTest {
         connection.setStatus(ProviderConnection.STATUS_READY);
         connection.setRevision(CONNECTION_REVISION);
         connection.setCredentialId(UUID.randomUUID());
-
         LlmRunSnapshotPort runs = mock(LlmRunSnapshotPort.class);
         when(runs.findById(run.id())).thenReturn(Optional.of(run));
         ProviderConnectionService connections = mock(ProviderConnectionService.class);
@@ -143,7 +121,6 @@ class LlmEmbedDispatchTest {
                 Base64.getEncoder().encodeToString(payload), null);
         return new Harness(dispatcher, recorder, request);
     }
-
     private static LlmRunSnapshot runSnapshot(UUID runId) {
         return new LlmRunSnapshot(
                 runId,
@@ -153,7 +130,6 @@ class LlmEmbedDispatchTest {
                 UUID.randomUUID().toString(),
                 CONNECTION_REVISION);
     }
-
     private static Map<String, Object> embeddingType() {
         return Map.of(
                 "operation", "embedding",
@@ -162,7 +138,6 @@ class LlmEmbedDispatchTest {
                 "requiredBaseSuffix", "/v1",
                 "authScheme", "bearer");
     }
-
     private static Map<String, Object> chatType() {
         return Map.of(
                 "operation", "chat",
@@ -171,29 +146,22 @@ class LlmEmbedDispatchTest {
                 "requiredBaseSuffix", "/v1",
                 "authScheme", "bearer");
     }
-
     @Test
     void embedForwardsExactBytesAndScansPromptTokensAsInputOnly() throws Exception {
         handler = exchange -> { };
         Harness harness = harness(startProvider(200), embeddingType(),
                 "openai-embeddings", "openai-embeddings");
         ByteArrayOutputStream out = new ByteArrayOutputStream();
-
         LlmDispatchResult result = harness.dispatcher().embed(harness.request(), status -> { }, out);
-
         assertEquals(200, result.httpStatus());
-        // body read-only: the provider saw exactly the bytes the caller rendered
         assertEquals(sha256(EMBED_BODY.getBytes(StandardCharsets.UTF_8)), sha256(seenBytes.get()),
                 "CP must not re-serialize or inject a field");
         assertEquals("/v1/embeddings", seenHostPath.get());
         assertEquals("Bearer fixture-token", seenAuth.get(),
                 "credential header must come from the registry scheme, resolved in CP");
-        // the relayed body is byte-identical to the provider's body
         assertEquals(EMBED_RESPONSE, out.toString(StandardCharsets.UTF_8));
-        // an embedding call reports only the input side; output stays null rather than 0
         assertEquals(7L, result.usage().inputTokens());
         assertNull(result.usage().outputTokens());
-
         ArgumentCaptor<byte[]> sent = ArgumentCaptor.forClass(byte[].class);
         ArgumentCaptor<String> outcome = ArgumentCaptor.forClass(String.class);
         verify(harness.recorder(), times(1)).recordAttempt(any(), anyString(), anyInt(), any(),
@@ -202,7 +170,6 @@ class LlmEmbedDispatchTest {
         assertEquals(List.of("streamed"), outcome.getAllValues());
         assertEquals(sha256(EMBED_BODY.getBytes(StandardCharsets.UTF_8)), sha256(sent.getAllValues().get(0)));
     }
-
     @Test
     void dashscopePathDoesNotDuplicateTheConnectionBasePrefix() throws Exception {
         provider = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
@@ -226,13 +193,10 @@ class LlmEmbedDispatchTest {
                 "authScheme", "bearer");
         Harness harness = harness(baseUrl, dashscopeType,
                 "dashscope-multimodal-embedding", "dashscope-multimodal-embedding");
-
         harness.dispatcher().embed(harness.request(), status -> { }, new ByteArrayOutputStream());
-
         assertEquals("/api/v1/services/embeddings/multimodal-embedding/multimodal-embedding",
                 seenHostPath.get());
     }
-
     @Test
     void embedEndpointRefusesAChatApiType() {
         Harness harness = harness("http://127.0.0.1:1/v1", chatType(),
@@ -241,7 +205,6 @@ class LlmEmbedDispatchTest {
                 harness.dispatcher().embed(harness.request(), status -> { }, new ByteArrayOutputStream()));
         assertEquals("API_TYPE_OPERATION_MISMATCH", rejected.code());
     }
-
     @Test
     void chatDispatchRefusesAnEmbeddingApiType() {
         Harness harness = harness("http://127.0.0.1:1/v1", embeddingType(),
@@ -250,11 +213,8 @@ class LlmEmbedDispatchTest {
                 harness.dispatcher().dispatch(harness.request(), status -> { }, new ByteArrayOutputStream()));
         assertEquals("API_TYPE_OPERATION_MISMATCH", rejected.code());
     }
-
     @Test
     void embedRefusesAConnectionBoundToADifferentApiType() throws Exception {
-        // The run's connection carries the chat type while the request names the embedding type:
-        // the binding check must fire before the operation check ever matters.
         handler = exchange -> { };
         Harness harness = harness(startProvider(200), embeddingType(),
                 "openai-embeddings", "openai-chat-completions");
@@ -262,7 +222,6 @@ class LlmEmbedDispatchTest {
                 harness.dispatcher().embed(harness.request(), status -> { }, new ByteArrayOutputStream()));
         assertEquals("API_TYPE_MISMATCH", rejected.code());
     }
-
     @Test
     void embedRejectsStreamTrueInsteadOfRelayingAPartialBody() throws Exception {
         handler = exchange -> { };
@@ -273,17 +232,10 @@ class LlmEmbedDispatchTest {
         LlmDispatchRequest request = new LlmDispatchRequest(harness.request().runId(),
                 "openai-embeddings", 1, CONNECTION_REVISION,
                 Base64.getEncoder().encodeToString(streaming), null);
-
         LlmDispatchException rejected = assertThrows(LlmDispatchException.class, () ->
                 harness.dispatcher().embed(request, status -> { }, new ByteArrayOutputStream()));
         assertEquals("LLM_EMBED_STREAM_UNSUPPORTED", rejected.code());
     }
-
-    /**
-     * The carrier is a closed record: a caller cannot smuggle a key or a base URL into the dispatch.
-     * Jackson binds {@code LlmDispatchRequest} by component names only, so an extra top-level
-     * {@code apiKey} / {@code baseUrl} in the JSON body has nowhere to land.
-     */
     @Test
     void theRequestCarrierHasNoCredentialOrBaseUrlField() {
         List<String> components = java.util.Arrays.stream(LlmDispatchRequest.class.getRecordComponents())
@@ -295,7 +247,6 @@ class LlmEmbedDispatchTest {
                         || name.toLowerCase().contains("url")),
                 "CP must not accept a caller-supplied secret or endpoint: " + components);
     }
-
     private static String sha256(byte[] bytes) {
         try {
             byte[] digest = MessageDigest.getInstance("SHA-256").digest(bytes);

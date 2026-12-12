@@ -13,33 +13,20 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
-
 import java.util.List;
 import java.util.Map;
 
-/** Internal service-Bearer API for CP-owned LangGraph checkpoint data. */
 @RestController
 @RequestMapping("/internal/v1/agent/checkpoints")
 public class AgentGraphCheckpointController {
-
     private final AgentGraphCheckpointService service;
-
-    /**
-     * The Problem Details body this face answers with must carry the rejection branch
-     * ({@code CpApiException#getExtra()}). The three-argument {@code problemResponse} overload drops
-     * {@code extra}, so every handler here routes through the overload that publishes it; without it
-     * the split codes would be distinguishable in the log but not on the wire, so the distinction
-     * would not reach the caller.
-     */
     private static ResponseEntity<Map<String, Object>> problem(CpApiException e) {
         return ProblemDetailsHandler.problemResponse(
                 e.getStatus(), e.getCode(), e.getMessage(), e.getExtra());
     }
-
     public AgentGraphCheckpointController(AgentGraphCheckpointService service) {
         this.service = service;
     }
-
     @PostMapping("/lineages")
     public ResponseEntity<?> createLineage(@RequestBody AgentGraphCheckpointService.LineageRequest request) {
         try {
@@ -48,7 +35,6 @@ public class AgentGraphCheckpointController {
             return problem(e);
         }
     }
-
     @GetMapping("/lineages/{threadId}")
     public ResponseEntity<?> getLineage(
             @PathVariable String threadId,
@@ -65,7 +51,6 @@ public class AgentGraphCheckpointController {
             return problem(e);
         }
     }
-
     @PutMapping("/{threadId}/checkpoints")
     public ResponseEntity<?> putCheckpoint(
             @PathVariable String threadId,
@@ -77,7 +62,6 @@ public class AgentGraphCheckpointController {
             return problem(e);
         }
     }
-
     @GetMapping("/{threadId}/checkpoints/{checkpointId}")
     public ResponseEntity<?> getCheckpoint(
             @PathVariable String threadId,
@@ -99,7 +83,6 @@ public class AgentGraphCheckpointController {
             return problem(e);
         }
     }
-
     @GetMapping("/{threadId}/checkpoints")
     public ResponseEntity<?> listCheckpoints(
             @PathVariable String threadId,
@@ -120,7 +103,6 @@ public class AgentGraphCheckpointController {
             return problem(e);
         }
     }
-
     @PostMapping("/{threadId}/writes")
     public ResponseEntity<?> putWrites(
             @PathVariable String threadId,
@@ -141,7 +123,6 @@ public class AgentGraphCheckpointController {
             return problem(e);
         }
     }
-
     @DeleteMapping("/{threadId}")
     public ResponseEntity<?> deleteThread(
             @PathVariable String threadId,

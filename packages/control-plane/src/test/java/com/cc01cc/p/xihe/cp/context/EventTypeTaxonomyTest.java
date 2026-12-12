@@ -2,14 +2,9 @@ package com.cc01cc.p.xihe.cp.context;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-
 import org.junit.jupiter.api.Test;
 
-/**
- * The event-type taxonomy: registration drives the append fail-closed gate.
- */
 class EventTypeTaxonomyTest {
-
     @Test
     void registersEveryFrozenSessionGlobalType() {
         for (String type : new String[] {
@@ -20,7 +15,6 @@ class EventTypeTaxonomyTest {
             assertFalse(EventTypeTaxonomy.isRunScoped(type), type + " must not be run-scoped");
         }
     }
-
     @Test
     void registersEveryFrozenRunScopedTypeIncludingRuledStateCleared() {
         for (String type : new String[] {
@@ -33,7 +27,6 @@ class EventTypeTaxonomyTest {
             assertFalse(EventTypeTaxonomy.isSessionGlobal(type), type + " must not be global");
         }
     }
-
     @Test
     void registersRunScopedFamiliesByPrefix() {
         assertTrue(EventTypeTaxonomy.isRunScoped("taskplan.created"));
@@ -41,17 +34,14 @@ class EventTypeTaxonomyTest {
         assertTrue(EventTypeTaxonomy.isRunScoped("question.asked"));
         assertTrue(EventTypeTaxonomy.isRegistered("question.answered"));
     }
-
     @Test
     void registersBranchTargetedManualCompaction() {
-        // Third category: no Run, correlation NULL, CP-validated explicit branch.
         assertTrue(EventTypeTaxonomy.isBranchTargeted("compaction.manual_applied"));
         assertTrue(EventTypeTaxonomy.isRegistered("compaction.manual_applied"));
         assertFalse(EventTypeTaxonomy.isRunScoped("compaction.manual_applied"));
         assertFalse(EventTypeTaxonomy.isSessionGlobal("compaction.manual_applied"));
         assertFalse(EventTypeTaxonomy.isBranchTargeted("compaction.applied"));
     }
-
     @Test
     void rejectsUnregisteredAndBlankTypes() {
         assertFalse(EventTypeTaxonomy.isRegistered("legacy.test"));

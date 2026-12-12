@@ -15,7 +15,6 @@ import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -25,11 +24,6 @@ import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 
-/**
- * Product decision records. A new row is always proposed; only a human workspace
- * administrator may make it effective or void it. `superseded` is derived from an effective
- * row's `replaces[]`; the replaced row is never modified.
- */
 @Service
 public class DecisionService {
     private static final Logger logger = LoggerFactory.getLogger(DecisionService.class);
@@ -43,7 +37,6 @@ public class DecisionService {
     private final GrantPresetBindingRepository bindingRepository;
     private final AuthzContext authzContext;
     private final ObjectMapper objectMapper;
-
     public DecisionService(CollabDecisionRepository repository,
                            WorkspaceService workspaceService,
                            GrantPresetBindingRepository bindingRepository,
@@ -55,7 +48,6 @@ public class DecisionService {
         this.authzContext = authzContext;
         this.objectMapper = objectMapper;
     }
-
     public record RefView(String type, String id) {
     }
     public record DecisionView(UUID id, UUID workspaceId, String projectKey, String title,
@@ -125,7 +117,6 @@ public class DecisionService {
         List<RefView> refs = normalizeRefs(command.refs());
         List<String> evidence = normalizeTextList(command.evidence(), "evidence");
         List<String> options = normalizeTextList(command.optionsConsidered(), "optionsConsidered");
-
         CollabDecision row = new CollabDecision();
         row.setWorkspaceId(workspaceId);
         row.setProjectKey(projectKey);
@@ -221,7 +212,6 @@ public class DecisionService {
                 .map(row -> view(row, replacedIds, now))
                 .sorted(Comparator.comparing(view -> view.id().toString()))
                 .toList();
-
         ObjectNode root = objectMapper.createObjectNode();
         root.put("schema", 1);
         root.put("workspaceId", workspaceId.toString());

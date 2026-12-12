@@ -4,27 +4,14 @@ import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.context.service.ContextTemplateService;
 import org.springframework.http.HttpStatus;
 
-/**
- * The session-creation request mapping shared by
- * {@link SessionController} and {@link WorkspaceSessionController}.
- *
- * <p>It used to live on {@code SessionController}, which made the path-addressed controller depend on
- * another controller just to parse a body. Parsing is a conversion, not a reception duty, so it lives
- * here; both controllers call it. Deliberately a plain class, not a service (decision #1: two pure
- * functions do not justify a bean).</p>
- */
 public final class SessionRequests {
-
     private SessionRequests() {
     }
-
     public record CreateSessionRequest(String title, String modelProvider, String modelName,
                                        String providerConnectionId, String agentPrincipalId,
                                        String workspaceId, String contextTemplateLayer,
                                        String contextTemplateId, Integer contextTemplateVersion,
                                        String workingRootId) {}
-
-    /** Shared request mapping for both creation surfaces. */
     public static SessionCreationService.Params paramsFrom(CreateSessionRequest request) {
         if (request == null) {
             return new SessionCreationService.Params(null, null, null, null, null, null, null);
@@ -33,7 +20,6 @@ public final class SessionRequests {
                 request.providerConnectionId(), request.agentPrincipalId(), templateSelection(request),
                 request.workingRootId());
     }
-
     private static ContextTemplateService.TemplateSelection templateSelection(CreateSessionRequest request) {
         if (request == null) {
             return null;

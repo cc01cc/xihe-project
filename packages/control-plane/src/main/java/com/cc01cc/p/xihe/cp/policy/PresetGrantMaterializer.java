@@ -21,7 +21,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
-
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
@@ -34,77 +33,17 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
-/**
- * Materializes 「主体 × 作用域」 preset bindings into {@code grants(source='assigned')} rows carrying
- * {@code origin_preset_id}. This is what replaced the hard-coded default permission sets.
- *
- * <p>A preset is a <b>read-only template</b>: a binding imports the preset's atoms once and every
- * subject may then fine-tune independently; editing a preset never rewrites its holders here (an
- * automatic {@code materializeSubject} pass on every preset edit is exactly what
- * 「改预设内容 ⇒ 已导入主体权限不变」 forbids, and {@code PresetAsTemplateTest} pins it). The result
- * is written as one {@code grants} row per atom carrying the same {@code scope_type/scope_id} as
- * the binding plus the {@code origin_preset_id} it came from. Evaluation therefore stays a one-hop
- * read ({@code AuthorizationGrantRepository#findScopedGrants}).</p>
- *
- * <p>Invariants enforced here:</p>
- *
- * <ul>
- *   <li><b>Capability atoms are never materialized</b>: they are filtered out and
- *       resolved at authentication time by {@link AuthzContext}.</li>
- *   <li><b>Scope compatibility is validated, not dropped</b>: an atom whose
- *       {@code scope_class} does not fit the binding scope fails with
- *       {@code 400 ROLE_SCOPE_MISMATCH}; a corrupt row can never be silently ignored.</li>
- *   <li><b>Atom shape is validated</b> through
- *       {@link GrantIntersectionEvaluator.PermissionAtom}, so an unknown action class or a
- *       non-canonical credential resource fails closed instead of poisoning every evaluation.</li>
- *   <li><b>One row per atom</b>, guarded by {@code uq_grants_role_atom}, whose predicate reads
- *       {@code source='assigned'}.</li>
- *   <li><b>Reconciliation is per import group</b>: a row is only deleted when its own
- *       {@code origin_preset_id} group is still bound and no longer carries the atom. A row with a
- *       {@code NULL} origin (manual work the importer cannot attribute) is local work and is never
- *       removed by a group rewrite — that is what keeps 「导入后每个主体可独立微调」 true: a later
- *       binding change cannot resurrect an atom the subject deleted, and cannot wipe one it added.</li>
- *   <li>Only {@code source='assigned'} rows of this subject are reconciled — {@code spawn},
- *       {@code template}, {@code credential_binding} and the frozen {@code agent_default} snapshot
- *       are owner-written and never touched. {@code source='preset'} is not writable at all: the
- *       CHECK constraint no longer accepts the value.</li>
- * </ul>
- *
- * <p>Single transaction: the binding write, the materialization and the caller's
- * {@code users.token_version} bump commit or roll back together. Row locks are the caller's
- * responsibility ({@code AuthUserLockService} for a user subject); the unique index is the last
- * line of defence against a concurrent duplicate.</p>
- */
 @Service
 public class PresetGrantMaterializer {
-
     private static final Logger logger = LoggerFactory.getLogger(PresetGrantMaterializer.class);
-
-    /**
-     * New writes carry {@link GrantSources#ASSIGNED}. The {@code preset} value
-     * ({@link GrantSources#PRESET}) survives in the provenance vocabulary only: nothing writes it,
-     * and the materializer exports the write value here.
-     */
     public static final String SOURCE_ASSIGNED = GrantSources.ASSIGNED;
-
     private static final String READ_STATE_READ = "read";
-
-    /**
-     * Sentinel key for the {@code NULL} origin group. {@code Map.entry} rejects null, and a group
-     * key may never collide with a real binding id — a random id generated once per
-     * load cannot equal a persisted UUID (collision probability ~0, and a collision would)
-     * only merge two import groups for one reconcile pass, never widen an authority).
-     */
     private static final UUID UNATTRIBUTED_ORIGIN = new UUID(0L, -1L);
-
-    /** Counts of one reconciliation run; a no-op run returns all zeros and writes no audit row. */
     public record Result(int created, int deleted, int scopes) {
-
         public boolean changed() {
             return created > 0 || deleted > 0;
         }
     }
-
     private final GrantPresetBindingRepository bindingRepository;
     private final GrantPresetAtomRepository permissionRepository;
     private final GrantPresetRepository presetRepository;
@@ -115,7 +54,6 @@ public class PresetGrantMaterializer {
     private final AuthzContext authzContext;
     private final AuditLogger auditLogger;
     private final ObjectMapper objectMapper;
-
     public PresetGrantMaterializer(GrantPresetBindingRepository bindingRepository,
                                  GrantPresetAtomRepository permissionRepository,
                                  GrantPresetRepository presetRepository,
@@ -137,12 +75,6 @@ public class PresetGrantMaterializer {
         this.auditLogger = auditLogger;
         this.objectMapper = objectMapper;
     }
-
-    /**
-     * <b>Import hook</b>: applies every preset bound to the subject — once per preset, each carrying
-     * its {@code origin_preset_id} — and reconciles only those import groups. Editing a preset later
-     * does NOT come back through here; {@link #materializePreset} is the explicit replay face.
-     */
     @Transactional
     public Result materializeSubject(String subjectType, UUID subjectId, UUID actorUserId,
                                      String auditWorkspaceId) {
@@ -151,7 +83,6 @@ public class PresetGrantMaterializer {
         }
         List<GrantPresetBinding> bindings = bindingRepository
                 .findBySubjectTypeAndSubjectId(subjectType, subjectId);
-
         Result result = reconcile(subjectType, subjectId,
                 desiredByScopeAndOrigin(bindings), actorUserId, auditWorkspaceId);
         syncBaselineBindingSnapshots(subjectType, subjectId);
@@ -160,22 +91,6 @@ public class PresetGrantMaterializer {
         }
         return result;
     }
-
-    /**
-     * The import-group desired set of one subject — {@code (scope, atom) -> the set of import-group
-     * ids that imported it}. Extracted from {@link #materializeSubject} so the 「与预设对比」 face
-     * reads exactly the set a replay would write, without touching the write path (pair it with
-     * {@link #desiredPresetSet}, which answers the same shape for the preset). An empty scope key is
-     * dropped: a scope with no desired atom has nothing to display against.
-     *
-     * <p>The import group is the <b>preset id</b>, not the {@code grant_preset_bindings} row id.
-     * {@code uq_role_bindings} allows one binding per (role, subject, scope), so a preset id
-     * is already a unique group key per scope, and the two views then coincide. Choosing it is what
-     * makes {@code grants.origin_preset_id} mean what its name says: a display face can resolve the
-     * cited template, and an unbind/rebind of the same preset keeps attributing the same row
-     * instead of stranding it as unattributed local work (which would be a revoke the product
-     * silently never performs).</p>
-     */
     public Map<AccessScope, Map<GrantIntersectionEvaluator.PermissionAtom, Set<UUID>>>
             desiredByScopeAndOrigin(List<GrantPresetBinding> bindings) {
         Set<UUID> roleIds = new LinkedHashSet<>();
@@ -189,13 +104,6 @@ public class PresetGrantMaterializer {
         }
         return desiredOf(roleIds, grouped);
     }
-
-    /**
-     * The preset's OWN desired set (治理面「与预设对比」) — {@code (scope, atom) ->
-     * the import-group (preset) ids that would import it}. Reading the preset's atoms through exactly the same
-     * {@link #materializableAtom} projection a replay uses, so a compare never displays a set the
-     * replay would not write. An orphaned scope key (a binding whose row is gone) is dropped.
-     */
     public Map<AccessScope, Map<GrantIntersectionEvaluator.PermissionAtom, Set<UUID>>>
             desiredPresetSet(UUID presetId) {
         if (presetId == null) {
@@ -211,14 +119,6 @@ public class PresetGrantMaterializer {
         }
         return desiredOf(roleIds, grouped);
     }
-
-    /**
-     * Replay one preset onto EVERY subject bound to it, in one governance transaction (治理面
-     * 「批量重放」). This is the explicit face that replaces an automatic hook: a preset EDIT never
-     * calls it (「改预设内容 ⇒ 已导入主体权限不变」); only an operator does.
-     * Each holder realigns within its OWN import groups (the per-holder
-     * {@link #materializeSubject} pass behind {@link #materializePreset}).
-     */
     @Transactional
     public int replayPresetToAll(UUID presetId, UUID actorUserId, String auditWorkspaceId) {
         if (presetId == null) {
@@ -226,13 +126,6 @@ public class PresetGrantMaterializer {
         }
         return materializePreset(presetId, actorUserId, auditWorkspaceId);
     }
-
-    /**
-     * The shared projection core: role ids + the {@code scope -> (roleId -> binding ids)} view
-     * of an import set, projected through {@link #materializableAtom} exactly like the write
-     * path. Both {@link #desiredByScopeAndOrigin} and {@link #desiredPresetSet} run through it
-     * so a compare can never disagree with a replay.
-     */
     private Map<AccessScope, Map<GrantIntersectionEvaluator.PermissionAtom, Set<UUID>>>
             desiredOf(Set<UUID> roleIds, Map<AccessScope, Map<UUID, Set<UUID>>> grouped) {
         Map<UUID, List<GrantPresetAtom>> permissionsByRole = new HashMap<>();
@@ -242,10 +135,6 @@ public class PresetGrantMaterializer {
                         .add(permission);
             }
         }
-
-        // (atom, originGroupId) — the import group is part of the identity: the same atom imported
-        // from two presets stays two rows (per-group reconcile key) so one group's rewrite
-        // never deletes another group's local fine-tune.
         Map<AccessScope, Map<GrantIntersectionEvaluator.PermissionAtom, Set<UUID>>> desired =
                 new LinkedHashMap<>();
         for (Map.Entry<AccessScope, Map<UUID, Set<UUID>>> entry : grouped.entrySet()) {
@@ -271,17 +160,6 @@ public class PresetGrantMaterializer {
         }
         return desired;
     }
-
-    /**
-     * Reconcile a subject whose <b>binding rows</b> changed outside a role edit — the owner transfer
-     * rewrites the two instance-tier bindings and must also move the epoch, exactly like a tier
-     * change does (「角色/绑定变更 → 同事务重算 + token_version+1」).
-     *
-     * <p>{@link #materializeSubject} deliberately does not bump (a plain re-materialization is not
-     * an authorization change); the transfer is, so it asks for both in one call and always
-     * materializes first, then bumps, all inside the caller's transaction so a rollback leaves the
-     * epoch alone.</p>
-     */
     @Transactional
     public Result materializeSubjectWithEpochBump(String subjectType, UUID subjectId,
                                                   UUID actorUserId, String auditWorkspaceId) {
@@ -291,16 +169,6 @@ public class PresetGrantMaterializer {
         }
         return result;
     }
-
-    /**
-     * Governance realign: materialize and bump the epoch <b>only when</b> the set
-     * actually changed.
-     *
-     * <p>{@link #materializeSubjectWithEpochBump} always bumps because its caller (an owner
-     * transfer) is an authorization change by definition. A governance replay is different: a
-     * subject already in sync must stay logged in, so a no-op realign writes no rows, logs no
-     * audit line and leaves {@code users.token_version} alone.</p>
-     */
     @Transactional
     public Result materializeSubjectAndBumpIfChanged(String subjectType, UUID subjectId,
                                                      UUID actorUserId, String auditWorkspaceId) {
@@ -310,19 +178,6 @@ public class PresetGrantMaterializer {
         }
         return result;
     }
-
-    /**
-     * Replays one preset onto every subject bound to it — an <b>explicit governance act</b>
-     * (the 「重新对齐」 face), not an edit hook.
-     *
-     * <p>A preset edit does not rewrite its holders automatically. Replaying is a deliberate act: it
-     * brings every holder back to the preset's current set <b>within each holder's own import
-     * groups</b> (the {@code materializeSubject} pass) — locally added atoms survive, atoms the
-     * holder deleted come back, and every
-     * touched <b>user</b> subject gets a {@code users.token_version} bump because a replay IS
-     * an authorization change. The bump happens only when the subject's set actually changed, so a
-     * no-op replay does not log anybody out.</p>
-     */
     @Transactional
     public int materializePreset(UUID roleId, UUID actorUserId, String auditWorkspaceId) {
         if (roleId == null) {
@@ -346,28 +201,6 @@ public class PresetGrantMaterializer {
         bumpUserEpochs(changedUserSubjects);
         return materialized;
     }
-
-    /**
-     * Bumps the epoch of every affected user in one
-     * <b>globally ordered</b> pass.
-     *
-     * <p>Bumping inside the binding loop took {@code SELECT … FOR UPDATE} locks in
-     * {@code findByRoleId}'s return order, so two concurrent role edits over intersecting holder
-     * sets ({@code RA={A,B}}, {@code RB={B,A}}) could form an ABBA cycle — PostgreSQL then aborts
-     * one of them with {@code 40P01} and nothing maps that to a retryable error. Sorting by
-     * {@link UUID#compareTo} (a total order that every process computes identically: signed
-     * most-significant-long first) gives all materializer transactions the same lock order, which
-     * removes the cycle. Any future multi-row {@code users} lock MUST use this same comparator.</p>
-     *
-     * <p><b>Why not one bulk {@code UPDATE users … WHERE id IN (:ids)}:</b> it is safe today
-     * ({@code User} carries no {@code @Version}), but it would (a) bypass {@code
-     * User#bumpTokenVersion}, the single place that encodes the epoch contract, and silently
-     * desynchronize an optimistic-lock column if one is added later; (b) drop the per-user
-     * {@code preset_materialization_epoch_bump} log line (the only trace of a bump — bumps are not
-     * written to {@code audit_logs}); and (c) still leave us iterating the id set for the per-subject
-     * capability-cache invalidation, so the round-trip saving is the only gain. Sorted row locks keep
-     * the entity semantics and give a provable order instead.</p>
-     */
     private void bumpUserEpochs(Collection<UUID> subjectIds) {
         if (subjectIds == null || subjectIds.isEmpty()) {
             return;
@@ -378,11 +211,6 @@ public class PresetGrantMaterializer {
             bumpUserEpoch(subjectId);
         }
     }
-
-    /**
-     * I4: the epoch bump that makes an already-issued access token stop working on its next request.
-     * Joins the caller's transaction (the binding/role write), so a rollback leaves the epoch alone.
-     */
     private void bumpUserEpoch(UUID subjectId) {
         userRepository.findByIdForUpdate(subjectId).ifPresent(user -> {
             user.bumpTokenVersion();
@@ -391,27 +219,6 @@ public class PresetGrantMaterializer {
                     subjectId, user.getTokenVersion());
         });
     }
-
-    /**
-     * Invalidate the capability cache <b>twice</b>, for two different reasons.
-     *
-     * <ol>
-     *   <li><b>Immediately</b> — a same-transaction reader must not see the pre-change snapshot.
-     *       Nothing reads capabilities inside the write transaction today, but a read face that did
-     *       ({@code GET /api/v1/me/permissions}, the effective-capability echo of
-     *       {@code PUT /api/v1/bindings}) would otherwise answer from the cache filled before the
-     *       write.</li>
-     *   <li><b>After the transaction completes</b> — a concurrent request can still re-fill the cache
-     *       from the pre-commit state between the immediate invalidation and the commit; without the
-     *       second invalidation that entry survives for the whole TTL
-     *       ({@code cp.capability-cache-ttl-ms}, 30s), the opposite of the 「不超过一次 lookup」
-     *       contract in {@link AuthzContext}. {@code afterCompletion} also covers rollback, where
-     *       clearing is harmless and a mid-transaction fill must not be trusted.</li>
-     * </ol>
-     *
-     * <p>The TTL is untouched: entries are still filled lazily on read and still expire, so a missed
-     * invalidation degrades to the documented 30s bound instead of becoming permanent.</p>
-     */
     private void invalidateNowAndAfterCompletion(UUID subjectId) {
         authzContext.invalidate(subjectId);
         if (!TransactionSynchronizationManager.isSynchronizationActive()) {
@@ -424,8 +231,6 @@ public class PresetGrantMaterializer {
             }
         });
     }
-
-    /** Drops every {@code source='assigned'} row of a subject (subject deletion / binding wipe). */
     @Transactional
     public int clearSubject(String subjectType, UUID subjectId) {
         List<AuthorizationGrant> existing = grantRepository
@@ -439,41 +244,23 @@ public class PresetGrantMaterializer {
         }
         return existing.size();
     }
-
-    /**
-     * Reconciles per <b>import group</b>: the identity of a reconciled row is
-     * {@code (scope, atom, originGroupId)}. A row only leaves the table when its own group is
-     * still bound and no longer carries the atom — an ungrouped {@code NULL}-origin row (manual work
-     * the importer cannot attribute) is local work and survives every group rewrite, and one group's
-     * rewrite can never delete another group's fine-tune. That is the
-     * 「导入后每个主体可独立微调」 contract at the row level.
-     */
     private Result reconcile(String subjectType, UUID subjectId,
                              Map<AccessScope,
                                  Map<GrantIntersectionEvaluator.PermissionAtom,
                                     Set<UUID>>> desired,
                              UUID actorUserId, String auditWorkspaceId) {
-        // (scope, atom, originGroupId) -> row
         Map<AccessScope, Map<Map.Entry<GrantIntersectionEvaluator.PermissionAtom, UUID>,
                 AuthorizationGrant>> existing = new HashMap<>();
         List<AuthorizationGrant> malformed = new ArrayList<>();
         for (AuthorizationGrant grant : grantRepository.findBySubjectTypeAndSubjectIdAndSource(
                 subjectType, subjectId, SOURCE_ASSIGNED)) {
             AccessScope scope = grantScope(grant);
-            // A capability-family row in `grants` cannot match a desired action atom; it
-            // is dropped (and the row rewritten), never allowed to fail the whole reconciliation.
             Set<GrantIntersectionEvaluator.PermissionAtom> atoms =
                     evaluator.parseStored(grant.getPermissions());
             if (atoms.size() != 1) {
-                // A materialized row carries exactly one atom; anything else cannot be matched
-                // against the desired set, so it is dropped and rewritten.
                 malformed.add(grant);
                 continue;
             }
-            // An unattributed row (origin NULL) is pinned to the NULL group, which no desired set
-            // ever contains: it is local work and survives while its atom IS desired elsewhere (a
-            // re-import under the same origin would otherwise duplicate the uq_grants_role_atom
-            // key).
             Map.Entry<GrantIntersectionEvaluator.PermissionAtom, UUID> key = Map.entry(
                     atoms.iterator().next(),
                     grant.getOriginPresetId() == null ? UNATTRIBUTED_ORIGIN
@@ -481,7 +268,6 @@ public class PresetGrantMaterializer {
             existing.computeIfAbsent(scope, ignored -> new HashMap<>())
                     .put(key, grant);
         }
-
         List<AuthorizationGrant> toDelete = new ArrayList<>(malformed);
         List<AuthorizationGrant> toCreate = new ArrayList<>();
         Set<AccessScope> scopes = new LinkedHashSet<>();
@@ -495,12 +281,6 @@ public class PresetGrantMaterializer {
             for (Map.Entry<Map.Entry<GrantIntersectionEvaluator.PermissionAtom, UUID>,
                     AuthorizationGrant> row
                     : current.entrySet()) {
-                // A NULL-origin row (manual work) is LOCAL work — no import group ever owns it, so
-                // no group rewrite may delete it.
-                // The map key holds the UNATTRIBUTED_ORIGIN sentinel, never a literal null, so
-                // the guard MUST compare against the sentinel: a `!= null` test is always true and
-                // would let one group's rewrite wipe a manual grant (breaking 「导入后每个主体可
-                // 独立微调」 and re-adding it on the next import).
                 if (!UNATTRIBUTED_ORIGIN.equals(row.getKey().getValue())
                         && !wanted.getOrDefault(row.getKey().getKey(), Set.of())
                                 .contains(row.getKey().getValue())) {
@@ -509,12 +289,6 @@ public class PresetGrantMaterializer {
             }
             for (Map.Entry<GrantIntersectionEvaluator.PermissionAtom, Set<UUID>> entry
                     : wanted.entrySet()) {
-                // uq_grants_role_atom carries origin_preset_id in its key, so the same atom under a
-                // SECOND import group is a DISTINCT row, not a 23505 — the create pass keys on the
-                // exact (atom, group) pair and nothing else. An
-                // atom another group holds therefore never blocks restoring this group's copy
-                // (「重新对齐恢复预设集合」), and one group's rewrite can never have deleted
-                // that other group's fine-tune (the delete pass above keeps it).
                 for (UUID originGroupId : entry.getValue()) {
                     if (current.containsKey(Map.entry(entry.getKey(), originGroupId))) {
                         continue;
@@ -524,20 +298,11 @@ public class PresetGrantMaterializer {
                 }
             }
         }
-
         if (!toDelete.isEmpty()) {
             grantRepository.deleteAll(toDelete);
-            // The unique key (uq_grants_role_atom) can collide when a malformed multi-atom row for
-            // the same (subject, scope, actionClass) is deleted and rewritten in the same flush —
-            // Hibernate orders the INSERT before the DELETE and the constraint answers 23505. Flushing
-            // the deletions first lets the repair path actually repair: the rewrite is then a plain
-            // insert.
             grantRepository.flush();
         }
         if (!toCreate.isEmpty()) {
-            // AtomSource.roleName is the audit's "which template granted this" label. `assigned` rows
-            // are imports of a preset, so they carry the preset name even though later edits no
-            // longer rewrite the row. One lookup per distinct origin group.
             Set<UUID> originIds = new LinkedHashSet<>();
             for (AuthorizationGrant grant : toCreate) {
                 if (grant.getOriginPresetId() != null) {
@@ -568,12 +333,6 @@ public class PresetGrantMaterializer {
         }
         return result;
     }
-
-    /**
-     * Converts one {@code grant_preset_atoms} row into an atom that may be stored in
-     * {@code grants.permissions}, or {@code null} when the atom must not be materialized
-     * (capability atoms).
-     */
     private GrantIntersectionEvaluator.PermissionAtom materializableAtom(
             GrantPresetAtom permission, AccessScope scope) {
         String actionClass = permission.actionClass();
@@ -590,10 +349,8 @@ public class PresetGrantMaterializer {
                 : (resourcePattern == null || PermissionAtomCatalog.WILDCARD.equals(resourcePattern)
                         ? null
                         : resourcePattern);
-        // Validates the vocabulary and the canonical credential resource shape (fail-closed).
         return new GrantIntersectionEvaluator.PermissionAtom(actionClass, resource);
     }
-
     private AuthorizationGrant newGrant(String subjectType, UUID subjectId, AccessScope scope,
                                         GrantIntersectionEvaluator.PermissionAtom atom,
                                         UUID originPresetId, UUID actorUserId) {
@@ -613,7 +370,6 @@ public class PresetGrantMaterializer {
         grant.setPermissions(atomArray(atom));
         return grant;
     }
-
     private ArrayNode atomArray(GrantIntersectionEvaluator.PermissionAtom atom) {
         ArrayNode permissions = objectMapper.createArrayNode();
         ObjectNode node = objectMapper.createObjectNode();
@@ -624,24 +380,6 @@ public class PresetGrantMaterializer {
         permissions.add(node);
         return permissions;
     }
-
-    /**
-     * Keep {@code workspace_agents.permissions_snapshot}
-     * (副本2 — the binding cap the authorization path ANDs in) co-equal with the current
-     * {@code source='assigned'} grant set, inside the SAME transaction that rewrote the grants.
-     *
-     * <p>Only {@code cap_source='baseline'} bindings are recomputed: an {@code explicit} cap is the
-     * owner's manual ceiling and is never widened or narrowed here. The recomputed set is
-     * {@code union(assigned + credential_binding)} scoped to the binding's workspace — exactly
-     * {@code AgentPrincipalService#roleBaselineAtoms} for a subject that holds a role binding, which
-     * a surviving baseline binding always does (revoking the role binding deletes the
-     * {@code workspace_agents} row in the same transaction). Idempotent: an unchanged atom set
-     * writes nothing, so the input-side cap writers never see audit churn.</p>
-     *
-     * <p>{@code liveSessionTokens} is not touched here (it is a live counter). There is no per-session
-     * cap copy at all: a session's ceiling follows the default-TO participant's current binding cap —
-     * deliberate behaviour, pinned by the authorization tests rather than by a stored snapshot.</p>
-     */
     private void syncBaselineBindingSnapshots(String subjectType, UUID subjectId) {
         if (!GrantPrincipalPathResolver.AGENT_PRINCIPAL.equals(subjectType)) {
             return;
@@ -663,8 +401,6 @@ public class PresetGrantMaterializer {
             workspaceAgentRepository.save(binding);
         }
     }
-
-    /** Same JSON shape as {@code AgentPrincipalService#toJson}: sorted, {@code "*"} resource omitted. */
     private ArrayNode toPermissionsJson(Set<GrantIntersectionEvaluator.PermissionAtom> atoms) {
         ArrayNode result = objectMapper.createArrayNode();
         atoms.stream()
@@ -680,7 +416,6 @@ public class PresetGrantMaterializer {
                 });
         return result;
     }
-
     private static AccessScope bindingScope(GrantPresetBinding binding) {
         if (AccessScope.INSTANCE.equals(binding.getScopeType())) {
             return AccessScope.instance();
@@ -690,7 +425,6 @@ public class PresetGrantMaterializer {
         }
         throw new IllegalStateException("grant_preset_bindings row has an invalid scope: " + binding.getId());
     }
-
     private static AccessScope grantScope(AuthorizationGrant grant) {
         if (AccessScope.INSTANCE.equals(grant.getScopeType())) {
             return AccessScope.instance();
@@ -700,19 +434,9 @@ public class PresetGrantMaterializer {
         }
         throw new IllegalStateException("grants row has an invalid scope: " + grant.getId());
     }
-
-    /**
-     * Package-private read of the binding-scope projection so the governance compare
-     * face cannot drift from the write path (one implementation, one answer).
-     */
     static AccessScope scopeOfBinding(GrantPresetBinding binding) {
         return bindingScope(binding);
     }
-
-    /**
-     * Package-private read of the grant-scope projection, for the same reason as
-     * {@link #scopeOfBinding}.
-     */
     static AccessScope scopeOfGrant(AuthorizationGrant grant) {
         return grantScope(grant);
     }

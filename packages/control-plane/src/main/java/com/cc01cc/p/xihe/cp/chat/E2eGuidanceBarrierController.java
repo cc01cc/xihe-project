@@ -12,34 +12,19 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
-
 import java.util.Map;
 import java.util.UUID;
 
-/**
- * Control surface for {@link E2eGuidanceBarrier}.
- *
- * <p>Registered only under the {@code e2e} profile, so the routes do not exist outside it.
- * Sitting under {@code /internal/v1/**} means
- * {@code SecurityConfig} already restricts every call to the
- * {@code cap:internal_service} capability, which only the runner-issued service token can
- * obtain — a normal user JWT is rejected by the security chain before reaching
- * this class.
- */
 @RestController
 @Profile("e2e")
 @RequestMapping("/internal/v1/e2e/guidance-barrier")
 public class E2eGuidanceBarrierController {
-
     private final E2eGuidanceBarrier barrier;
-
     public E2eGuidanceBarrierController(E2eGuidanceBarrier barrier) {
         this.barrier = barrier;
     }
-
     public record ArmRequest(String e2eRunId, Long holdMs) {
     }
-
     @PostMapping("/{runId}/arm")
     public ResponseEntity<?> arm(@PathVariable String runId, @RequestBody(required = false) ArmRequest request) {
         try {
@@ -55,7 +40,6 @@ public class E2eGuidanceBarrierController {
             return ProblemDetailsHandler.problemResponse(e.getStatus(), e.getCode(), e.getMessage());
         }
     }
-
     @GetMapping("/{runId}")
     public ResponseEntity<?> status(@PathVariable String runId,
                                     @RequestParam(value = "e2eRunId", required = false) String e2eRunId) {
@@ -65,7 +49,6 @@ public class E2eGuidanceBarrierController {
             return ProblemDetailsHandler.problemResponse(e.getStatus(), e.getCode(), e.getMessage());
         }
     }
-
     @PostMapping("/{runId}/release")
     public ResponseEntity<?> release(@PathVariable String runId,
                                      @RequestParam(value = "e2eRunId", required = false) String e2eRunId) {
@@ -80,7 +63,6 @@ public class E2eGuidanceBarrierController {
             return ProblemDetailsHandler.problemResponse(e.getStatus(), e.getCode(), e.getMessage());
         }
     }
-
     private static UUID parseRunId(String value) {
         try {
             return UUID.fromString(value);

@@ -1,59 +1,31 @@
 package com.cc01cc.p.xihe.cp.policy;
 
 import org.junit.jupiter.api.Test;
-
 import java.util.LinkedHashSet;
 import java.util.Set;
 import java.util.TreeSet;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * The agent-principal forbidden atom set is a <b>pinned contract</b>.
- *
- * <p>Why the expectation is <b>derived</b> instead of a hard-coded list: two plans are developing
- * <p>Why the expectation is <b>derived</b> instead of a hard-coded list: the vocabulary grows, and
- * a parallel change to the atom count or the forbidden set would make a literal list fail for no
- * product reason.
- * read through different doors:</p>
- * <ul>
- *   <li>every atom whose {@code scope_class} is {@code instance}, except {@code credential_use}
- *       (an agent may hold that one exact credential resource);</li>
- *   <li>every capability atom (an agent is a grantee, never an administrator);</li>
- *   <li>the two workspace-administration atoms an agent may be managed <em>by</em>, never
- *       <em>with</em>.</li>
- * </ul>
- *
- * <p>Equality (not "contains") keeps both directions honest: dropping one forbidden atom, or
- * forgetting a newly invented instance-only/capability atom, turns red with a printed diff. The
- * three structural atoms are asserted separately so no refactor can quietly remove them.</p>
- */
 class PermissionAtomCatalogAgentPrincipalForbiddenAtomsTest {
-
-    /** Structural atoms: forgetting one of these is a security regression, not a vocabulary change. */
     private static final Set<String> STRUCTURAL = new TreeSet<>(Set.of(
             "action:MANAGE_AGENT_PRINCIPALS",
             "action:MANAGE_WORKSPACE_AGENTS",
             "action:MANAGE_WORKSPACE_MEMBERS"));
-
     @Test
     void forbiddenSetMatchesTheDerivedDefinition() {
         Set<String> derived = derivedForbiddenSet();
         Set<String> actual = new TreeSet<>(PermissionAtomCatalog.agentPrincipalForbiddenAtoms());
-
         Set<String> missing = new TreeSet<>(derived);
         missing.removeAll(actual);
         Set<String> unexpected = new TreeSet<>(actual);
         unexpected.removeAll(derived);
-
         assertEquals(derived, actual,
                 "agent principal forbidden atoms drifted from their derivation "
                         + "(instance-only atoms + capability atoms + workspace-administration atoms). "
                         + "removed(derived has, code lost)=" + missing
                         + " added(code has, derivation lacks)=" + unexpected);
     }
-
     @Test
     void structuralAtomsAreAlwaysForbidden() {
         Set<String> forbidden = PermissionAtomCatalog.agentPrincipalForbiddenAtoms();
@@ -61,7 +33,6 @@ class PermissionAtomCatalogAgentPrincipalForbiddenAtomsTest {
                 "these atoms must stay forbidden regardless of any vocabulary refactor: "
                         + STRUCTURAL + " missing=" + missingFrom(forbidden, STRUCTURAL));
     }
-
     @Test
     void everyCapabilityAndInstanceOnlyAtomIsForbidden() {
         Set<String> forbidden = PermissionAtomCatalog.agentPrincipalForbiddenAtoms();
@@ -80,13 +51,6 @@ class PermissionAtomCatalogAgentPrincipalForbiddenAtomsTest {
                     "an instance-only atom must never be grantable to an agent principal: " + instanceOnly);
         }
     }
-
-    /**
-     * The capability is deliberately narrowed, not removed. An agent may hold
-     * {@code credential_use}; it must still be refused {@code credential_reveal} and
-     * {@code credential_manage}, and the wildcard confinement is enforced by
-     * {@link CredentialUseCap}.
-     */
     @Test
     void credentialUseIsBindableButRevealAndManageStayForbidden() {
         String use = AtomNames.action(ToolFaceRegistry.ACTION_CREDENTIAL_USE);
@@ -97,7 +61,6 @@ class PermissionAtomCatalogAgentPrincipalForbiddenAtomsTest {
         assertTrue(PermissionAtomCatalog.canBindToAgentPrincipal(
                         java.util.List.of(ToolFaceRegistry.ACTION_CREDENTIAL_USE)),
                 "a role carrying credential_use is bindable; the exact-resource rule is separate");
-
         for (String forbiddenAtom : java.util.List.of(
                 ToolFaceRegistry.ACTION_CREDENTIAL_REVEAL,
                 ToolFaceRegistry.ACTION_CREDENTIAL_MANAGE)) {
@@ -108,7 +71,6 @@ class PermissionAtomCatalogAgentPrincipalForbiddenAtomsTest {
                     "a role carrying " + forbiddenAtom + " must not be bindable to an agent");
         }
     }
-
     @Test
     void canBindToAgentPrincipalUsesThePinnedSet() {
         assertTrue(PermissionAtomCatalog.canBindToAgentPrincipal(Set.of("read", "write", "exec")));
@@ -119,12 +81,6 @@ class PermissionAtomCatalogAgentPrincipalForbiddenAtomsTest {
                 PermissionAtomCatalog.firstForbiddenAgentPrincipalAtom(
                         new LinkedHashSet<>(java.util.List.of("read", "MANAGE_WORKSPACE_AGENTS", "MANAGE_ROLES"))));
     }
-
-    /**
-     * The bare capability spelling must resolve to the same atom as the
-     * canonical one, and both must be agent-forbidden. Without the resolution the forbidden lookup
-     * answers "bindable" for {@code workspace:admin} — a silent widening, not a 400.
-     */
     @Test
     void bareAndCanonicalCapabilityNamesResolveToTheSameForbiddenAtom() {
         for (String bare : java.util.List.of("instance:super", "instance:admin", "workspace:admin")) {
@@ -142,15 +98,6 @@ class PermissionAtomCatalogAgentPrincipalForbiddenAtomsTest {
                     "a role holding the canonical " + canonical + " must not bind to an agent principal");
         }
     }
-
-    /**
-     * The rule re-derived from the per-atom metadata flag only (never from
-     * {@code agentPrincipalForbiddenAtoms()}), so a change in the aggregate method is visible instead
-     * of being compared with itself. Adding/removing an atom from the forbidden set is therefore a
-     * one-line metadata edit whose effect this test sees automatically (the rule is derived from
-     * the flag, never from a hand-written predicate — a predicate is what goes stale when the
-     * set changes).
-     */
     private static Set<String> derivedForbiddenSet() {
         Set<String> derived = new TreeSet<>();
         for (String name : PermissionAtomCatalog.allAtomNames()) {
@@ -160,7 +107,6 @@ class PermissionAtomCatalogAgentPrincipalForbiddenAtomsTest {
         }
         return derived;
     }
-
     private static Set<String> missingFrom(Set<String> actual, Set<String> expected) {
         Set<String> missing = new TreeSet<>(expected);
         missing.removeAll(actual);

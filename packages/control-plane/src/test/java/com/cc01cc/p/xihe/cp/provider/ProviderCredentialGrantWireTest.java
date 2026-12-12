@@ -2,14 +2,11 @@ package com.cc01cc.p.xihe.cp.provider;
 
 import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
-
 import java.util.List;
-
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ProviderCredentialGrantWireTest {
-
     @Test
     void grantSerializesCamelCaseToolsSupported() throws Exception {
         var grant = new ProviderCredentialLeaseService.CredentialGrant(
@@ -19,11 +16,8 @@ class ProviderCredentialGrantWireTest {
         assertTrue(json.contains("\"toolsSupported\":true"));
         assertFalse(json.contains("tools_supported"));
     }
-
     @Test
     void grantSerializesCamelCaseVisionSupported() throws Exception {
-        // PLAN-0605: the Agent vision gate reads this lease field, so the wire name is a
-        // cross-service contract and must stay camelCase.
         var grant = new ProviderCredentialLeaseService.CredentialGrant(
                 "dashscope-qwen", "dashscope", "qwen3.8-omni-flash",
                 "https://dashscope.aliyuncs.com/compatible-mode/v1", null, 1L, "manual",

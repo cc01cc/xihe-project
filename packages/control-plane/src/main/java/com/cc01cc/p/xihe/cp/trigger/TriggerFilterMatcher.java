@@ -3,16 +3,12 @@ package com.cc01cc.p.xihe.cp.trigger;
 import com.cc01cc.p.xihe.cp.event.TriggerRecords;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.node.ObjectNode;
-
 import java.util.HashSet;
 import java.util.Set;
 
-/** Applies only the closed filter keys. The matcher never evaluates user-provided expressions. */
 public final class TriggerFilterMatcher {
-
     private TriggerFilterMatcher() {
     }
-
     public static boolean matches(TriggerRecords.Subscription subscription,
                                   TriggerRecords.EventFact event) {
         ObjectNode filter = subscription.filter();
@@ -79,7 +75,6 @@ public final class TriggerFilterMatcher {
         }
         return true;
     }
-
     private static boolean containsValue(JsonNode values, JsonNode candidate) {
         if (!candidate.isTextual()) {
             return false;
@@ -92,7 +87,6 @@ public final class TriggerFilterMatcher {
         }
         return false;
     }
-
     private static boolean containsValue(JsonNode values, String candidate) {
         for (JsonNode allowed : values) {
             if (allowed.asText().equals(candidate)) {

@@ -5,54 +5,30 @@ import com.cc01cc.p.xihe.cp.principal.service.AgentPrincipalService;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import org.springframework.http.HttpStatus;
-
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
-/**
- * The wire-body gate for the ordinary principal write face. There is one create surface; a builtin
- * system preset is selected by template and authorized by the manager atom, not by a second route or
- * a request-side management field.
- */
 public final class AgentPrincipalWireBody {
-
-    /** {@code AgentOwnerTransferInput.additionalProperties:false} key set. */
     private static final Set<String> OWNER_TRANSFER_KEYS = Set.of("newOwnerUserId");
-
-    /** {@code AgentPrincipalCreateRequest.additionalProperties:false} key set. */
     private static final Set<String> CREATE_KEYS = Set.of(
             "name", "templateId", "defaultModelProvider", "defaultModelName", "allowedModels",
             "hooks", "presetIds");
-
-    /**
-     * {@code AgentPrincipalUpdateRequest.additionalProperties:false} key set.
-     *
-     * <p>The model-intent triple joins the documents here.</p>
-     */
     private static final Set<String> DOCUMENT_KEYS = Set.of("hooks", "contextPolicy", "delegationPolicy",
             "defaultModelProvider", "defaultModelName", "allowedModels",
-            // The persona becomes writable after creation.
             "systemPrompt",
-            // Target-side consent is a governance boolean, not one of the documents.
             "acceptsDelegation");
-
     private static final String CREATE_SHAPE_DETAIL = "Body must contain name plus optional templateId, "
             + "defaultModelProvider, defaultModelName, allowedModels, hooks and presetIds only";
-
     private static final String DOCUMENT_SHAPE_DETAIL =
             "Body must contain hooks, contextPolicy, delegationPolicy (object or null) and/or "
                     + "defaultModelProvider, defaultModelName (string or null), allowedModels (array or null), "
                     + "systemPrompt (string or null), acceptsDelegation (boolean or null)";
-
     private AgentPrincipalWireBody() {}
-
-    /** The create body after shape validation; {@code name} is the only required member. */
     public record CreateBody(String name, String templateId, String defaultModelProvider,
             String defaultModelName, JsonNode allowedModels, JsonNode hooks, List<UUID> presetIds) {}
-
     public static CreateBody parseCreate(Map<String, Object> body, ObjectMapper objectMapper) {
         if (body == null || body.isEmpty()
                 || !body.containsKey("name")
@@ -79,16 +55,12 @@ public final class AgentPrincipalWireBody {
                 throw invalidRequest("allowedModels must be an array of {provider, model}");
             }
         }
-        // Shape validation of the documents themselves lives in the service (single write-side gate);
-        // here only the wire value is tree-ified.
         JsonNode hooks = body.get("hooks") == null ? null : objectMapper.valueToTree(body.get("hooks"));
         return new CreateBody(name, templateId, defaultModelProvider, defaultModelName, allowedModels,
                 hooks, presetIds);
     }
-
     public static AgentPrincipalService.PrincipalSettingsPatch parseDocuments(Map<String, Object> body,
             ObjectMapper objectMapper) {
-        // A boolean field must not accept "false" (string) and silently become absent.
         boolean invalidDelegationConsent = body != null
                 && body.containsKey("acceptsDelegation") && body.get("acceptsDelegation") != null
                 && !(body.get("acceptsDelegation") instanceof Boolean);
@@ -105,9 +77,6 @@ public final class AgentPrincipalWireBody {
         if (invalidDelegationConsent) {
             throw invalidRequest(DOCUMENT_SHAPE_DETAIL);
         }
-        // Same split as create — the wire edge only tree-ifies, the model-intent rule
-        // (both-or-neither on the merged pair, allow-list shape) stays in the service's single
-        // normalizeModelIntent so there is no second copy of the rule.
         JsonNode allowedModels = null;
         if (body.get("allowedModels") != null) {
             try {
@@ -130,19 +99,11 @@ public final class AgentPrincipalWireBody {
                 body.containsKey("defaultModelName"),
                 allowedModels,
                 body.containsKey("allowedModels"),
-                // Shape only here; the bounded length and the preset-guard refusal live in
-                // the service's single write-side gate.
                 body.get("systemPrompt") instanceof String systemPrompt ? systemPrompt : null,
                 body.containsKey("systemPrompt"),
                 body.get("acceptsDelegation") instanceof Boolean acceptsDelegation
                         ? acceptsDelegation : null);
     }
-
-    /**
-     * The owner-transfer body is exactly {@code {newOwnerUserId}} — an extra key is a
-     * 400 at the wire edge, before any authorization or lookup, so a malformed caller cannot learn
-     * whether the target principal exists.
-     */
     public static UUID parseOwnerTransfer(Map<String, Object> body) {
         if (body == null || body.size() != 1 || !body.containsKey("newOwnerUserId")
                 || !(body.get("newOwnerUserId") instanceof String ownerId) || ownerId.isBlank()) {
@@ -154,8 +115,6 @@ public final class AgentPrincipalWireBody {
             throw invalidRequest("newOwnerUserId must be a UUID");
         }
     }
-
-    /** {@code presetIds} is a plain array of uuids; anything else is a 400 at the wire edge. */
     private static List<UUID> parsePresetIds(Object raw) {
         List<UUID> presetIds = new ArrayList<>();
         if (raw == null) {
@@ -176,7 +135,6 @@ public final class AgentPrincipalWireBody {
         }
         return presetIds;
     }
-
     private static CpApiException invalidRequest(String detail) {
         return new CpApiException(HttpStatus.BAD_REQUEST, "INVALID_REQUEST", detail);
     }

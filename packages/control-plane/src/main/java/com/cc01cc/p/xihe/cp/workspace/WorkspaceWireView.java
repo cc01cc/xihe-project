@@ -7,17 +7,13 @@ import com.cc01cc.p.xihe.cp.policy.AtomNames;
 import com.cc01cc.p.xihe.cp.policy.PathKey;
 import com.cc01cc.p.xihe.cp.policy.ToolFaceRegistry;
 import com.cc01cc.p.xihe.cp.workspace.service.WorkspaceEnvPolicy;
-
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-/** Workspace wire projection (kept out of the controller so its routing surface stays bounded). */
 final class WorkspaceWireView {
-
     private WorkspaceWireView() {
     }
-
     static Map<String, Object> toMap(Workspace workspace, String ownerId, String userId,
             boolean canSeeHostPaths, String workspaceRole, List<WorkspaceRoot> roots,
             WorkspaceEnvPolicy envPolicy, boolean includeRuntimeEnvValues) {
@@ -43,7 +39,6 @@ final class WorkspaceWireView {
         view.put("updatedAt", workspace.getUpdatedAt() == null ? null : workspace.getUpdatedAt().toString());
         return view;
     }
-
     static Map<String, Object> rootToMap(Workspace workspace, WorkspaceRoot root,
             boolean canSeePaths) {
         Map<String, Object> view = new LinkedHashMap<>();
@@ -56,7 +51,6 @@ final class WorkspaceWireView {
         view.put("path", canSeePaths ? workspaceRelativeRootPath(workspace, root) : null);
         return view;
     }
-
     private static String workspaceRelativeRootPath(Workspace workspace, WorkspaceRoot root) {
         String base = workspace.getHostPath();
         String candidate = root.getHostPath();

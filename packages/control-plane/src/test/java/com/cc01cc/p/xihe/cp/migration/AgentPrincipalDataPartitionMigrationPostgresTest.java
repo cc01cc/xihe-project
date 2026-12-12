@@ -7,17 +7,13 @@ import org.junit.jupiter.api.Test;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
-
 import java.util.UUID;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class AgentPrincipalDataPartitionMigrationPostgresTest {
-
     private static TestDatabaseProvider.DatabaseRef database;
     private static JdbcTemplate jdbc;
-
     @BeforeAll
     static void migrate() {
         database = TestDatabaseProvider.emptyDatabase("agentpartition263");
@@ -29,7 +25,6 @@ class AgentPrincipalDataPartitionMigrationPostgresTest {
         jdbc = new JdbcTemplate(new DriverManagerDataSource(
                 database.jdbcUrl(), database.username(), database.password()));
     }
-
     @Test
     void existingPrincipalsReceiveSafeDefaultsAndInvalidValuesAreRejected() {
         UUID userId = UUID.randomUUID();
@@ -42,7 +37,6 @@ class AgentPrincipalDataPartitionMigrationPostgresTest {
                         + " (id, name, created_by_user_id, agent_owner_user_id, created_at)"
                         + " VALUES (?, ?, ?, ?, now())",
                 principalId, "partition-agent", userId, userId);
-
         assertEquals("principal", jdbc.queryForObject(
                 "SELECT data_partition FROM agent_principals WHERE id = ?",
                 String.class, principalId));

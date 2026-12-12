@@ -11,22 +11,13 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-/**
- * Internal byte channel used by the Agent to render image content parts.
- *
- * <p>Service-authenticated (`/internal/v1/**`), run-bound, and never cached: the
- * response carries the stored bytes only, no metadata beyond content type/length.
- */
 @RestController
 @RequestMapping("/internal/v1/attachments")
 public class InternalAttachmentContentController {
-
     private final AttachmentContentService service;
-
     public InternalAttachmentContentController(AttachmentContentService service) {
         this.service = service;
     }
-
     @GetMapping("/{attachmentId}/content")
     public ResponseEntity<?> content(
             @PathVariable String attachmentId,
@@ -45,6 +36,4 @@ public class InternalAttachmentContentController {
             return FileStorageProblem.response(e);
         }
     }
-
 }
-

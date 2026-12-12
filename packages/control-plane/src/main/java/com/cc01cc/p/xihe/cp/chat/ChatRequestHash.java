@@ -1,7 +1,6 @@
 package com.cc01cc.p.xihe.cp.chat;
 
 import tools.jackson.databind.ObjectMapper;
-
 import java.security.MessageDigest;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
@@ -10,37 +9,24 @@ import java.util.Map;
 import java.util.TreeMap;
 
 final class ChatRequestHash {
-
     private ChatRequestHash() {}
-
     static String calculate(ObjectMapper objectMapper, String content, String provider, String model,
                             String toolMode, List<String> attachmentIds,
                             Map<String, Integer> toolTimeouts) {
         return calculate(objectMapper, content, provider, model, toolMode, attachmentIds, toolTimeouts, null);
     }
-
     static String calculate(ObjectMapper objectMapper, String content, String provider, String model,
                             String toolMode, List<String> attachmentIds,
                             Map<String, Integer> toolTimeouts, String agentPrincipalId) {
         return calculate(objectMapper, content, provider, model, toolMode, attachmentIds,
                 toolTimeouts, agentPrincipalId, null);
     }
-
     static String calculate(ObjectMapper objectMapper, String content, String provider, String model,
                             String toolMode, List<String> attachmentIds,
                             Map<String, Integer> toolTimeouts, String agentPrincipalId, String branchId) {
         return calculate(objectMapper, content, provider, model, toolMode, attachmentIds,
                 toolTimeouts, agentPrincipalId, branchId, null);
     }
-
-    /**
-     * The {@code toParticipantIds} set is part of the idempotency identity — it changes the
-     * <b>material outcome</b> (how many runs, who answers).
-     *
-     * <p>Canonical form: {@code toParticipantIds} is sorted + de-duplicated (the selection order of
-     * a set must not fork the identity); blank/null entries are ignored. {@code cc} stays OUT of the
-     * hash: it is notify-only, it never decides who answers, so it must not fork the identity.</p>
-     */
     static String calculate(ObjectMapper objectMapper, String content, String provider, String model,
                             String toolMode, List<String> attachmentIds,
                             Map<String, Integer> toolTimeouts, String agentPrincipalId, String branchId,
@@ -71,8 +57,6 @@ final class ChatRequestHash {
             throw new IllegalArgumentException("Unable to calculate request hash", e);
         }
     }
-
-    /** Sorted, de-duplicated, blank-filtered canonical form of the TO target set. */
     static List<String> canonicalToTargets(List<String> toParticipantIds) {
         if (toParticipantIds == null || toParticipantIds.isEmpty()) {
             return List.of();

@@ -20,29 +20,21 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
-
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.time.Instant;
 
-/**
- * The bounded subscription management face. The service, not this controller, owns the
- * self/manage atom distinction because one route serves both owner scopes.
- */
 @RestController
 @RequestMapping("/api/v1/workspaces/{workspaceId}/automation/subscriptions")
 public class TriggerSubscriptionController {
-
     private final TriggerSubscriptionService subscriptions;
     private final ObjectMapper objectMapper;
-
     public TriggerSubscriptionController(TriggerSubscriptionService subscriptions,
                                          ObjectMapper objectMapper) {
         this.subscriptions = subscriptions;
         this.objectMapper = objectMapper;
     }
-
     @GetMapping
     @PreAuthorize("isAuthenticated()")
     @PolicyChecked(atom = "action:AUTOMATION_SELF_MANAGE")
@@ -56,7 +48,6 @@ public class TriggerSubscriptionController {
             return problem(error);
         }
     }
-
     @PostMapping
     @PreAuthorize("isAuthenticated()")
     @PolicyChecked(atom = "action:AUTOMATION_SELF_MANAGE")
@@ -80,7 +71,6 @@ public class TriggerSubscriptionController {
                     invalid.getMessage()));
         }
     }
-
     @PatchMapping("/{id}")
     @PreAuthorize("isAuthenticated()")
     @PolicyChecked(atom = "action:AUTOMATION_SELF_MANAGE")
@@ -106,7 +96,6 @@ public class TriggerSubscriptionController {
                     invalid.getMessage()));
         }
     }
-
     @DeleteMapping("/{id}")
     @PreAuthorize("isAuthenticated()")
     @PolicyChecked(atom = "action:AUTOMATION_SELF_MANAGE")
@@ -120,7 +109,6 @@ public class TriggerSubscriptionController {
             return problem(error);
         }
     }
-
     private UUID caller() {
         String userId = TenantContext.getUserId();
         if (userId == null || userId.isBlank()) {
@@ -129,7 +117,6 @@ public class TriggerSubscriptionController {
         }
         return uuid(userId, "userId");
     }
-
     private SubscriptionResponse response(TriggerSubscriptionService.SubscriptionView view) {
         return new SubscriptionResponse(view.id(), view.workspaceId(),
                 view.ownerPrincipalKind(), view.ownerPrincipalId(), view.eventType(),
@@ -137,17 +124,14 @@ public class TriggerSubscriptionController {
                 jsonMap(view.actionSpec()), view.enabled(), view.enabledSince(), view.revision(),
                 view.createdByPrincipalKind(), view.createdByPrincipalId());
     }
-
     private ObjectNode tree(Map<String, Object> value) {
         return value == null ? null : objectMapper.valueToTree(value);
     }
-
     private Map<String, Object> jsonMap(ObjectNode node) {
         return node == null
                 ? Map.of()
                 : objectMapper.convertValue(node, new TypeReference<Map<String, Object>>() { });
     }
-
     private static TriggerTypes.EventType eventType(String value) {
         if (value == null || value.isBlank()) {
             throw new CpApiException(HttpStatus.BAD_REQUEST, "INVALID_REQUEST",
@@ -160,11 +144,9 @@ public class TriggerSubscriptionController {
                     invalid.getMessage());
         }
     }
-
     private static TriggerTypes.EventType optionalEventType(String value) {
         return value == null || value.isBlank() ? null : eventType(value);
     }
-
     private static TriggerTypes.ActionKind actionKind(String value) {
         if (value == null || value.isBlank()) {
             throw new CpApiException(HttpStatus.BAD_REQUEST, "INVALID_REQUEST",
@@ -177,11 +159,9 @@ public class TriggerSubscriptionController {
                     invalid.getMessage());
         }
     }
-
     private static TriggerTypes.ActionKind optionalActionKind(String value) {
         return value == null || value.isBlank() ? null : actionKind(value);
     }
-
     private static UUID uuid(String value, String field) {
         try {
             return UUID.fromString(value);
@@ -190,7 +170,6 @@ public class TriggerSubscriptionController {
                     field + " must be a UUID");
         }
     }
-
     private static ResponseEntity<Map<String, Object>> problem(CpApiException error) {
         return error.getRequestId() == null
                 ? ProblemDetailsHandler.problemResponse(error.getStatus(), error.getCode(),
@@ -198,7 +177,6 @@ public class TriggerSubscriptionController {
                 : ProblemDetailsHandler.problemResponse(error.getStatus(), error.getCode(),
                 error.getMessage(), error.getRequestId());
     }
-
     public record CreateRequest(
             String ownerPrincipalKind,
             UUID ownerPrincipalId,
@@ -207,7 +185,6 @@ public class TriggerSubscriptionController {
             String actionKind,
             Map<String, Object> actionSpec) {
     }
-
     public record UpdateRequest(
             String ownerPrincipalKind,
             UUID ownerPrincipalId,
@@ -218,7 +195,6 @@ public class TriggerSubscriptionController {
             Boolean enabled,
             Integer expectedRevision) {
     }
-
     public record SubscriptionResponse(
             UUID id,
             UUID workspaceId,

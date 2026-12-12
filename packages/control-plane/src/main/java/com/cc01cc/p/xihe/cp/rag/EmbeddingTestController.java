@@ -11,27 +11,19 @@ import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
-
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-/**
- * Embedding test action. The public body must stay empty —
- * owner/profile/credential/model values come only from the authenticated
- * request context and the saved effective profile.
- */
 @RestController
 @RequestMapping("/api/v1/config/embedding")
 public class EmbeddingTestController {
-
     private final RagRequestContextPort context;
     private final RagWorkspaceAccessPort workspaces;
     private final RagEmbeddingProfilePort ragProfiles;
     private final RagEmbeddingCredentialPort credentials;
     private final RagEmbeddingPort embeddings;
-
     public EmbeddingTestController(
             RagRequestContextPort context,
             RagWorkspaceAccessPort workspaces,
@@ -44,7 +36,6 @@ public class EmbeddingTestController {
         this.credentials = credentials;
         this.embeddings = embeddings;
     }
-
     @PreAuthorize("isAuthenticated()")
     @GetMapping("/effective")
     public ResponseEntity<Map<String, Object>> effective(
@@ -65,7 +56,6 @@ public class EmbeddingTestController {
                         : context.workspaceId();
         requireWorkspaceAccess(wsValue, userIdValue);
         UUID workspaceId = wsValue == null || wsValue.isBlank() ? null : UUID.fromString(wsValue);
-
         Map<String, Object> response = new LinkedHashMap<>();
         Map<String, Object> contract = new LinkedHashMap<>();
         contract.put("modelId", ragProfiles.fixedModel());
@@ -92,7 +82,6 @@ public class EmbeddingTestController {
         }
         return ResponseEntity.ok(response);
     }
-
     @PreAuthorize("isAuthenticated()")
     @PostMapping("/test")
     public ResponseEntity<Map<String, Object>> test(
@@ -114,13 +103,11 @@ public class EmbeddingTestController {
                 : context.workspaceId();
         requireWorkspaceAccess(wsValue, userIdValue);
         UUID workspaceId = wsValue == null || wsValue.isBlank() ? null : UUID.fromString(wsValue);
-
         UUID workspace = workspaceId;
         RagEmbeddingProfile profile = ragProfiles.resolveForRag(userId, workspace);
         String requestId = UUID.randomUUID().toString();
         String lease = credentials.issueRagLease(profile, userIdValue,
                 workspace == null ? null : workspace.toString(), null, null);
-
         try {
             embeddings.embed(profile, lease, List.of("xihe embedding test"));
             Map<String, Object> safe = new LinkedHashMap<>();
@@ -136,7 +123,6 @@ public class EmbeddingTestController {
                     "Embedding provider is unreachable", e);
         }
     }
-
     private void requireWorkspaceAccess(String wsValue, String userIdValue) {
         if (wsValue != null && !wsValue.isBlank()) {
             workspaces.requireAccessible(wsValue, userIdValue);

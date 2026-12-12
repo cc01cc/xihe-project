@@ -13,7 +13,6 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -22,9 +21,7 @@ import java.util.Optional;
 
 @Service
 public class ContextService {
-
     private static final Logger logger = LoggerFactory.getLogger(ContextService.class);
-
     private final EventStoreService eventStoreService;
     private final ContextProjectionService projectionService;
     private final ObjectMapper objectMapper;
@@ -34,7 +31,6 @@ public class ContextService {
     private final ConstraintExtractor constraintExtractor;
     private final com.cc01cc.p.xihe.cp.chat.service.BranchPathService branchPathService;
     private final com.cc01cc.p.xihe.cp.principal.service.AgentMemoryPassiveWriter passiveMemoryWriter;
-
     public ContextService(EventStoreService eventStoreService,
                           ContextProjectionService projectionService,
                           ObjectMapper objectMapper,
@@ -54,18 +50,6 @@ public class ContextService {
         this.branchPathService = branchPathService;
         this.passiveMemoryWriter = passiveMemoryWriter;
     }
-
-    /**
-     * One resolved branch scope shared by every compaction / usage / circuit read
-     * and write of a call.
-     *
-     * <p>Selector precedence: an explicit CP-validated {@code branchId}
-     * (409 {@code BRANCH_RUN_MISMATCH} when it disagrees with {@code runId});
-     * else the durable branch derived from {@code runId} (fail-closed on
-     * unknown/cross-Session runs); else the Session root, which is the bootstrap
-     * path for a caller without any selector — never the result of a failed
-     * lookup.
-     */
     private String resolveScopeBranch(String sessionId, String runId, String branchId) {
         boolean explicit = branchId != null && !branchId.isBlank();
         boolean hasRun = runId != null && !runId.isBlank();
@@ -79,64 +63,43 @@ public class ContextService {
             return derived;
         }
         if (explicit) {
-            // Fail-closed validation of a caller-supplied branch (404 codes).
             branchPathService.resolveVisibility(sessionId, branchId);
             return branchId;
         }
         return branchPathService.ensureRootBranchId(sessionId);
     }
-
-    /** Resolved branch scope carried through one compaction/gate call. */
     private record BranchScope(String branchId, String runId,
                                com.cc01cc.p.xihe.cp.chat.service.BranchPathService.BranchVisibility visibility) {
     }
-
     private BranchScope resolveScope(String sessionId, String runId, String branchId) {
         String scopeBranch = resolveScopeBranch(sessionId, runId, branchId);
         return new BranchScope(scopeBranch, runId, branchPathService.resolveVisibility(sessionId, scopeBranch));
     }
-
     @Transactional
     public ContextEvent appendEvent(String sessionId, String workspaceId, String userId,
                                     String eventType, Object payload) {
         return appendEvent(sessionId, workspaceId, userId, eventType, payload, null);
     }
-
-    /** Pass-through for the internal {@code correlation_id}. */
     @Transactional
     public ContextEvent appendEvent(String sessionId, String workspaceId, String userId,
             String eventType, Object payload, String correlationId) {
         return appendEvent(sessionId, workspaceId, userId, eventType, payload, correlationId, null);
     }
-
-    /** Pass-through for the caller-stable {@code event_id}. */
     @Transactional
     public ContextEvent appendEvent(String sessionId, String workspaceId, String userId,
             String eventType, Object payload, String correlationId, String eventId) {
         return eventStoreService.append(sessionId, workspaceId, userId, eventType, payload,
                 correlationId, null, eventId);
     }
-
     @Transactional
     public List<ContextEvent> appendBatch(String sessionId, String workspaceId, String userId,
                                           List<EventStoreService.EventPayload> payloads) {
         return eventStoreService.appendBatch(sessionId, workspaceId, userId, payloads);
     }
-
-    // Snapshot/replay upsert the durable projection cache row (per-branch key), so
-    // their transaction is write-capable: a readOnly hint can silently skip the
-    // INSERT on PostgreSQL.
     @Transactional
     public ObjectNode getSnapshot(String sessionId, String workspaceId, String userId, Long afterSequence) {
         return getSnapshot(sessionId, workspaceId, userId, afterSequence, null, null);
     }
-
-    /**
-     * Internal snapshot with a CP-validated branch selector.
-     * {@code branchId} and {@code runId} may both be supplied and must then
-     * agree; invalid/foreign selectors fail closed (404/409) instead of
-     * silently falling back to the Session root.
-     */
     @Transactional
     public ObjectNode getSnapshot(String sessionId, String workspaceId, String userId, Long afterSequence,
                                   String branchId, String runId) {
@@ -144,12 +107,6 @@ public class ContextService {
         String scopeBranch = resolveScopeBranch(sessionId, runId, branchId);
         return projectionService.projectAndSave(sessionId, workspaceId, userId, effectiveAfter, scopeBranch);
     }
-
-    /**
-     * The snapshot body. When the stored projection is already at the event-log head the body is the
-     * stored payload itself — no event replay and no re-serialization of a multi-megabyte JSON tree.
-     * Every other state (missing/behind) goes through the incremental-or-full build.
-     */
     @Transactional
     public String getSnapshotJson(String sessionId, String workspaceId, String userId, Long afterSequence,
                                   String branchId, String runId) {
@@ -164,12 +121,6 @@ public class ContextService {
         return projectionService.projectAndSave(sessionId, workspaceId, userId, effectiveAfter, scopeBranch)
                 .toString();
     }
-
-    /**
-     * Build the normalized child history from one selected source branch, bounded
-     * by the terminal anchor cursor. Parent identifiers and the source cursor are
-     * intentionally not part of this seed.
-     */
     @Transactional(readOnly = true)
     public ObjectNode buildForkSeed(String sessionId, String branchId, long anchorCursor) {
         BranchScope scope = resolveScope(sessionId, null, branchId);
@@ -179,7 +130,6 @@ public class ContextService {
                     org.springframework.http.HttpStatus.CONFLICT, "BRANCH_ANCHOR_UNAVAILABLE",
                     "The selected anchor cursor is outside the visible branch path");
         }
-
         ObjectNode source = projectionService.projectUpTo(sessionId, anchorCursor, scope.visibility());
         JsonNode sourceMessages = source.path("messages");
         if (!sourceMessages.isArray()) {
@@ -193,18 +143,12 @@ public class ContextService {
                     || !sourceMessage.path("content").isTextual()) {
                 throw new IllegalStateException("Branch projection contains an invalid message");
             }
-            // Whole-object copy: carry every projection field (tool_calls /
-            // tool_call_id / tool_name / status / truncated / artifact_ref /
-            // size_bytes / error_code / degraded / legacy_normalized / pruned)
-            // into the seed. No whitelist; the role/content validation above stays
-            // fail-closed.
             ObjectNode message = objectMapper.createObjectNode();
             for (String field : sourceMessage.propertyNames()) {
                 message.set(field, sourceMessage.get(field));
             }
             messages.add(message);
         }
-
         ObjectNode seed = objectMapper.createObjectNode();
         seed.set("messages", messages);
         JsonNode summary = latestCompaction(sessionId, scope.visibility(), anchorCursor);
@@ -217,12 +161,10 @@ public class ContextService {
         }
         return seed;
     }
-
     @Transactional(readOnly = true)
     public List<ContextEvent> readEvents(String sessionId, Long afterSequence) {
         return eventStoreService.read(sessionId, afterSequence);
     }
-
     @Transactional
     public Map<String, Object> replay(String sessionId, String workspaceId, String userId, Long afterSequence) {
         long effectiveAfter = afterSequence != null ? afterSequence : 0L;
@@ -230,23 +172,15 @@ public class ContextService {
         List<ContextEvent> events = eventStoreService.read(sessionId, effectiveAfter);
         return Map.of("snapshot", snapshot, "events", events);
     }
-
     @Transactional(readOnly = true)
     public Long getLatestSequence(String sessionId) {
         return eventStoreService.getLatestSequence(sessionId);
     }
-
-    /**
-     * One Context-owned cleanup entry for the Session deletion path —
-     * projections first, then events, matching the foreign-key order. Joins the
-     * caller's transaction; adds no rollback/compensation semantics.
-     */
     @Transactional
     public void deleteSessionData(String sessionId) {
         projectionService.deleteSessionProjection(sessionId);
         eventStoreService.deleteSessionEvents(sessionId);
     }
-
     @Transactional
     public Long fork(String sourceSessionId, Long atSequence, String newSessionId,
                      String workspaceId, String userId) {
@@ -258,86 +192,46 @@ public class ContextService {
         ));
         return eventStoreService.getLatestSequence(newSessionId);
     }
-
-    // Messages inside the recent window stay verbatim in the projection and are
-    // excluded from summarization.
     static final int KEEP_RECENT_MESSAGES = 10;
-
-    // Compaction is intentionally NOT @Transactional — the summary hop may spend
-    // up to summaryTimeoutMs (60s max) on an external HTTP call, which must never
-    // hold a DB transaction or connection (the 0346 lock timeout is 5s). Projection
-    // reads and event appends keep their own short transactions inside the
-    // collaborators.
     public ContextEvent compact(String sessionId, String workspaceId, String userId, Long upToSequence) {
         return compact(sessionId, workspaceId, userId, upToSequence, "auto", null);
     }
-
     public ContextEvent compact(String sessionId, String workspaceId, String userId, Long upToSequence,
                                 String trigger) {
         return compact(sessionId, workspaceId, userId, upToSequence, trigger, null);
     }
-
-    /**
-     * Overflow-forced compaction. Bypasses the auto-compact cooldown gate and
-     * tags the event with trigger=overflow so the next shouldAutoCompact call
-     * clears the cooldown window.
-     */
     public ContextEvent compactForOverflow(String sessionId, String workspaceId, String userId) {
         return compactForOverflow(sessionId, workspaceId, userId, null);
     }
-
     public ContextEvent compactForOverflow(String sessionId, String workspaceId, String userId, String runId) {
         return compactForOverflow(sessionId, workspaceId, userId, runId, null);
     }
-
     public ContextEvent compactForOverflow(String sessionId, String workspaceId, String userId, String runId,
                                            SummaryProvider.RunSummaryConfig runConfig) {
         logger.info("[LIFECYCLE] service=cp event=context_overflow_compaction sessionId={}", sessionId);
-        // Overflow bypasses the recovery-band circuit and the cooldown gate.
-        // Shrink failure still records the attempt; preflight decides the retry.
         return compact(sessionId, workspaceId, userId, null, "overflow", runId, null, runConfig);
     }
-
     public ContextEvent compact(String sessionId, String workspaceId, String userId, Long upToSequence,
                                 String trigger, String runId) {
         return compact(sessionId, workspaceId, userId, upToSequence, trigger, runId, null, null);
     }
-
-    /**
-     * The whole compaction flow — projection input, prior summary cursor, recovery
-     * band and the events it writes — runs on ONE resolved branch path: auto and
-     * overflow derive it from the triggering Run, manual compaction from the
-     * CP-validated {@code branchId}.
-     */
     public ContextEvent compact(String sessionId, String workspaceId, String userId, Long upToSequence,
                                 String trigger, String runId, String branchId) {
         return compact(sessionId, workspaceId, userId, upToSequence, trigger, runId, branchId, null);
     }
-
     public ContextEvent compact(String sessionId, String workspaceId, String userId, Long upToSequence,
                                 String trigger, String runId, String branchId,
                                 SummaryProvider.RunSummaryConfig runConfig) {
         BranchScope scope = resolveScope(sessionId, runId, branchId);
-        // The cursor is clamped to this branch path's latest visible sequence —
-        // sibling Run events never enter the compacted prefix nor the cooldown
-        // math that reuses this cursor.
         long branchLatest = latestVisibleSequence(sessionId, scope);
         long effectiveUpTo = upToSequence != null ? Math.min(upToSequence, branchLatest) : branchLatest;
         String effectiveTrigger = trigger == null || trigger.isBlank() ? "auto" : trigger;
-
-        // Resume from the previous compaction cursor instead of re-summarizing
-        // from sequence 0 — the prior summary is merged with the increment, never
-        // recomputed.
         tools.jackson.databind.JsonNode previous = latestCompaction(sessionId, scope.visibility());
         long previousCursor = previous != null && previous.has("up_to_sequence")
                 ? previous.get("up_to_sequence").asLong() : 0L;
         String previousSummary = previous != null && previous.has("summary")
                 ? previous.get("summary").asText() : null;
-
         ObjectNode context = projectionService.projectUpTo(sessionId, effectiveUpTo, scope.visibility());
-
-        // Statistical observation fields around the provider hop; summary text
-        // remains in the existing `summary` field only.
         long beforeTokens = estimateInputTokens(context);
         SummaryProvider.SummaryResult result = summaryProvider.summarize(new SummaryProvider.SummaryRequest(
                 sessionId, workspaceId, userId, context, previousSummary, previousCursor, effectiveTrigger, runId,
@@ -349,12 +243,6 @@ public class ContextService {
         String source = result.source();
         String fallbackReason = result.fallbackReason();
         Map<String, Object> usage = result.usage();
-
-        // Shrink validation: a summary that does not shrink its source is
-        // abandoned — never write back a bloated summary.
-        // Degradation: truncation-only summary (keep-recent, no prior carry), then
-        // report provider=rule with fallbackReason=shrink_failed; the LLM usage
-        // stays because the cost was incurred.
         if (!passesShrinkValidation(context, previousSummary, summary)) {
             logger.warn("[LIFECYCLE] service=cp event=compaction_shrink_failed sessionId={} trigger={} summaryChars={} priorChars={}",
                     sessionId, effectiveTrigger, summary.length(),
@@ -365,16 +253,9 @@ public class ContextService {
             model = "";
             fallbackReason = "shrink_failed";
         }
-
         long afterTokens = estimateAfterCompaction(context, summary);
-
-        // Compute summary hash for integrity verification
         String summaryHash = computeSha256(summary);
-
-        // Determine context epoch (new epoch after compaction)
         String newEpochId = java.util.UUID.randomUUID().toString();
-
-        // Keep task plan items that are not completed (resume-friendly)
         java.util.List<String> keptItemIds = new java.util.ArrayList<>();
         tools.jackson.databind.JsonNode taskPlan = context.get("metadata").get("task_plan");
         if (taskPlan != null && taskPlan.has("items")) {
@@ -385,7 +266,6 @@ public class ContextService {
                 }
             }
         }
-
         int keptRecent = countRecentWindow(context);
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("up_to_sequence", effectiveUpTo);
@@ -406,42 +286,19 @@ public class ContextService {
             payload.put("fallbackReason", fallbackReason);
         }
         if (usage != null) {
-            // Cost mapping happens here, inside the event that carries the usage:
-            // one pricing implementation and one set of usage field names. The
-            // pricing key is the usage model, which survives a shrink_failed
-            // degradation that blanks the event-level model field.
             String usageModel = usage.get("model") instanceof String s && !s.isBlank() ? s : model;
             payload.put("usage", usageCostMapper.withCost(usageModel, usage, sessionId));
         }
-        // The TRIGGER decides the type: manual compaction has no Run, so it writes
-        // the branch-targeted type (correlation NULL + CP-validated explicit
-        // branch); auto/overflow keep `compaction.applied` as a pure ChatRun-scoped
-        // type that always carries correlation. Classifying by trigger (not by "is
-        // a Run active") keeps one type = one rule even when a user compacts while
-        // a run is streaming.
         String appliedType = "manual".equals(effectiveTrigger)
                 ? "compaction.manual_applied"
                 : "compaction.applied";
         ContextEvent applied = eventStoreService.append(
                 sessionId, workspaceId, userId, appliedType, payload,
                 scope.runId(), scope.branchId());
-
-        // Recovery band: residual must fall below recoveryBand × window, else
-        // pause auto compaction (event only, no table).
         applyRecoveryBand(sessionId, workspaceId, userId, context, effectiveTrigger, scope);
         writePassiveMemory(sessionId, workspaceId, effectiveTrigger, effectiveUpTo, summary);
         return applied;
     }
-
-    /**
-     * Attach the passive memory producer to the compaction that just landed.
-     *
-     * <p>The summary above is the artifact this reuses — no second summarisation call is made. The write
-     * itself is candidate-only and idempotent (see {@code AgentMemoryPassiveWriter}); this call site only
-     * guarantees the last rule: <b>a passive write can never fail a compaction</b>. The writer already
-     * swallows its own failures, so this catch is the belt for a programming error inside it —
-     * compaction returns its event either way, exactly like the injection path's "missing ≠ failed".</p>
-     */
     private void writePassiveMemory(String sessionId, String workspaceId, String trigger, long cursor,
                                     String summary) {
         try {
@@ -454,11 +311,6 @@ public class ContextService {
                     trigger, passiveFailure.getClass().getSimpleName());
         }
     }
-
-    /**
-     * Post-compaction estimate = new summary + keep-recent window + L1, using the
-     * same chars/4 estimator as beforeTokens.
-     */
     private long estimateAfterCompaction(ObjectNode context, String summary) {
         int chars = summary == null ? 0 : summary.length();
         ArrayNode messages = (ArrayNode) context.get("messages");
@@ -475,12 +327,6 @@ public class ContextService {
         }
         return Math.max(1, chars / 4);
     }
-
-    /**
-     * The new summary must be strictly smaller than the pre-window source it
-     * replaces (prior summary + non-recent messages). A first compaction (no
-     * prior) always passes — there is nothing to bloat.
-     */
     private boolean passesShrinkValidation(ObjectNode context, String previousSummary, String summary) {
         if (previousSummary == null || previousSummary.isBlank()) {
             return true;
@@ -495,17 +341,12 @@ public class ContextService {
         for (int i = 0; i < recentStart; i++) {
             sourceChars += historyChars(messages.get(i));
         }
-        // Allow a small slack so near-parity (noise) is not treated as failure.
         return summary.length() < sourceChars || summary.length() <= previousSummary.length();
     }
-
-    /** Degradation path when shrink validation fails: keep-recent plus constraints. */
     private String buildTruncationOnlySummary(String sessionId, ObjectNode context, String previousSummary) {
         ArrayNode messages = (ArrayNode) context.get("messages");
         StringBuilder sb = new StringBuilder();
         sb.append(SummarySections.GOAL).append(" (compacted by truncation)\n");
-        // [Constraints] must survive the truncation degradation — same code
-        // extractor as both providers, with prior constraints carried forward.
         Map<String, String> prior = SummarySections.parse(previousSummary);
         String constraints = constraintExtractor.renderSection(
                 sessionId, messages, prior.get(SummarySections.CONSTRAINTS));
@@ -531,17 +372,12 @@ public class ContextService {
         }
         return sb.toString();
     }
-
     private void recordIneffectiveCompaction(String sessionId, String workspaceId, String userId,
                                              BranchScope scope) {
-        // The consecutive-ineffective counter is auxiliary; the recovery band is
-        // the primary circuit. This event is the observability trail.
         eventStoreService.append(sessionId, workspaceId, userId, "context.compaction_ineffective", Map.of(
                 "reason", "shrink_validation_failed"
         ), scope.runId(), scope.branchId());
     }
-
-    /** Open the auto-compact circuit when residual stays high. */
     private void applyRecoveryBand(String sessionId, String workspaceId, String userId,
                                    ObjectNode context, String trigger, BranchScope scope) {
         long residual = estimateInputTokens(context);
@@ -559,27 +395,11 @@ public class ContextService {
                 "bandLimit", bandLimit,
                 "trigger", trigger == null ? "auto" : trigger
         ), scope.runId(), scope.branchId());
-        // Surface the circuit to the session UI through the narrow notice port;
-        // the notice impl owns the wire payload and never throws, so this call
-        // carries no try/catch.
         compactionNotice.sendCompactionNotice(sessionId, "open", "recovery_band");
     }
-
-    /**
-     * Preflight after an overflow compaction: estimate the post-compaction input
-     * size. Returns false when the estimate (plus safety margin) still exceeds the
-     * soft threshold — the retry would almost certainly overflow again, so fail
-     * fast instead of burning a call.
-     *
-     * @param configuredMaxInputTokens optional model window from model-config; when
-     *                                 null, falls back to the last usage-reported
-     *                                 window, then a conservative default
-     */
     public boolean preflightRetryAfterOverflow(String sessionId, Long configuredMaxInputTokens) {
         return preflightRetryAfterOverflow(sessionId, configuredMaxInputTokens, null);
     }
-
-    /** Preflight estimates the SAME branch path the run compacts. */
     public boolean preflightRetryAfterOverflow(String sessionId, Long configuredMaxInputTokens, String runId) {
         BranchScope scope = resolveScope(sessionId, runId, null);
         ObjectNode context = projectionService.projectUpTo(
@@ -589,20 +409,16 @@ public class ContextService {
         }
         long estimate = estimateInputTokens(context);
         long threshold = resolveWindowTokens(sessionId, scope, configuredMaxInputTokens);
-        // Safety margin 10%: rule-based summarization has no LLM guarantee.
         long limit = (long) (threshold * SOFT_THRESHOLD_PCT * 1.10);
         boolean canRetry = estimate < limit;
         logger.info("[LIFECYCLE] service=cp event=context_overflow_preflight sessionId={} branchId={} estimate={} threshold={} limit={} canRetry={}",
                 sessionId, scope.branchId(), estimate, threshold, limit, canRetry);
         return canRetry;
     }
-
-    /** Rough chars/4 estimate over a message: native records or content text. */
     private static int historyChars(JsonNode message) {
         return message.has("nativeRecords") ? message.path("nativeRecords").toString().length()
                 : message.path("content").asText("").length();
     }
-
     private long estimateInputTokens(ObjectNode context) {
         int chars = 0;
         tools.jackson.databind.JsonNode messages = context.get("messages");
@@ -623,13 +439,6 @@ public class ContextService {
         }
         return Math.max(1, chars / 4);
     }
-
-    /**
-     * Window resolution priority: configured maxInputTokens, then the last
-     * usage-reported windowTokens, then a conservative code default. The usage
-     * lookup is branch-scoped, so a sibling Run's window never sets this branch's
-     * threshold.
-     */
     private long resolveWindowTokens(String sessionId, BranchScope scope, Long configuredMaxInputTokens) {
         if (configuredMaxInputTokens != null && configuredMaxInputTokens > 0) {
             return configuredMaxInputTokens;
@@ -642,20 +451,11 @@ public class ContextService {
                 return window;
             }
         }
-        // Last resort only (no config, no usage). Conservative: underestimates
-        // large-window models so compaction fires earlier rather than overflowing.
         return 128_000L;
     }
-
-    /**
-     * Latest compaction payload visible on {@code branchId}'s path: sibling
-     * summaries never feed this branch's cursor.
-     */
     public tools.jackson.databind.JsonNode latestCompaction(String sessionId, String branchId) {
         return latestCompaction(sessionId, branchId, null);
     }
-
-    /** The last summary visible at or before an anchor cursor. */
     public tools.jackson.databind.JsonNode latestCompaction(
             String sessionId, String branchId, Long upToSequence) {
         BranchScope scope = resolveScope(sessionId, null, branchId);
@@ -664,12 +464,10 @@ public class ContextService {
                 : Math.min(upToSequence, latestVisibleSequence(sessionId, scope));
         return latestCompaction(sessionId, scope.visibility(), upperBound);
     }
-
     private tools.jackson.databind.JsonNode latestCompaction(
             String sessionId, com.cc01cc.p.xihe.cp.chat.service.BranchPathService.BranchVisibility visibility) {
         return latestCompaction(sessionId, visibility, Long.MAX_VALUE);
     }
-
     private tools.jackson.databind.JsonNode latestCompaction(
             String sessionId,
             com.cc01cc.p.xihe.cp.chat.service.BranchPathService.BranchVisibility visibility,
@@ -700,7 +498,6 @@ public class ContextService {
                         normalized.put("summary", summary);
                         normalized.put("summaryHash", seed.path("summaryHash").asText(""));
                         normalized.put("contextEpoch", seed.path("contextEpoch").asText(""));
-                        // A seed has no source cursor; the persisted child event sequence is authoritative.
                         normalized.put("up_to_sequence", e.getSequence());
                         return normalized;
                     }
@@ -713,8 +510,6 @@ public class ContextService {
         }
         return null;
     }
-
-    /** Messages inside the keep-recent window (mirrors the projection tail). */
     private int countRecentWindow(ObjectNode context) {
         tools.jackson.databind.JsonNode messages = context.get("messages");
         if (messages == null || !messages.isArray()) {
@@ -722,60 +517,34 @@ public class ContextService {
         }
         return Math.min(KEEP_RECENT_MESSAGES, messages.size());
     }
-
-    /**
-     * Max sequence visible on this branch path (0 when empty). Session/global
-     * events are always visible, so this sits between the global cursor and the
-     * branch's own cursor and never counts siblings.
-     */
     private long latestVisibleSequence(String sessionId, BranchScope scope) {
         List<ContextEvent> events = eventStoreService.read(sessionId, 0L, scope.visibility());
         return events.isEmpty() ? 0L : events.get(events.size() - 1).getSequence();
     }
-
-    /** Exact visible EventStore cursor for one CP-validated Session branch. */
     @Transactional(readOnly = true)
     public long latestVisibleSequence(String sessionId, String branchId) {
         BranchScope scope = resolveScope(sessionId, null, branchId);
         return latestVisibleSequence(sessionId, scope);
     }
-
-    // The pre-run compaction gate. Soft threshold (default 70% of the model
-    // window) triggers a compaction before the run; the hysteresis parameters keep
-    // a full session from oscillating between compress and grow every turn.
     static final double SOFT_THRESHOLD_PCT = 0.70;
     static final int MIN_MESSAGES_TO_COMPACTION = 12;
     static final int COMPACTION_COOLDOWN_EVENTS = 10;
     static final int MAX_CONSECUTIVE_INEFFECTIVE = 3;
-    /** Recovery band: residual must fall below this fraction of the window after
-     *  compaction, else auto-compact is paused. */
     static final double RECOVERY_BAND = 0.8;
-    /** Significant growth (× soft threshold) that closes an open circuit. */
     static final double CIRCUIT_RECOVERY_GROWTH = 1.0;
-
-    /** Latest llm_usage payload for the session's runs, or null (root path). */
     public tools.jackson.databind.JsonNode latestUsage(String sessionId) {
         return latestUsage(sessionId, branchPathService.rootVisibility(sessionId));
     }
-
-    /**
-     * Latest {@code llm.usage} visible on {@code branchId}'s path — a sibling
-     * Run's usage never drives this branch's compaction threshold.
-     */
     public tools.jackson.databind.JsonNode latestUsage(String sessionId, String branchId) {
         BranchScope scope = resolveScope(sessionId, null, branchId);
         return latestUsage(sessionId, scope.visibility());
     }
-
     private tools.jackson.databind.JsonNode latestUsage(
             String sessionId, com.cc01cc.p.xihe.cp.chat.service.BranchPathService.BranchVisibility visibility) {
         List<com.cc01cc.p.xihe.cp.context.entity.ContextEvent> events =
                 eventStoreService.read(sessionId, 0L, visibility);
         for (int i = events.size() - 1; i >= 0; i--) {
             com.cc01cc.p.xihe.cp.context.entity.ContextEvent e = events.get(i);
-            // The relay bridges the agent's usage SSE event into the context
-            // event store as llm.usage (mirrored from the operation extension)
-            // so compaction gating stays single-source (context_events).
             if ("llm.usage".equals(e.getEventType())) {
                 try {
                     return objectMapper.readTree(e.getPayload());
@@ -787,34 +556,19 @@ public class ContextService {
         }
         return null;
     }
-
     public boolean shouldAutoCompact(String sessionId) {
         return shouldAutoCompact(sessionId, (String) null);
     }
-
-    /**
-     * The pre-run gate evaluates ONE branch path — cooldown cursor, usage signal,
-     * circuit and projection all come from the Run's branch (a null runId reads
-     * the Session root).
-     */
     public boolean shouldAutoCompact(String sessionId, String runId) {
         BranchScope scope = resolveScope(sessionId, runId, null);
         return shouldAutoCompact(sessionId, scope);
     }
-
     private boolean shouldAutoCompact(String sessionId, BranchScope scope) {
-        // projectUpTo (inclusive of the latest event) is the correct read here:
-        // project(afterSequence) takes an exclusive lower bound, so passing the
-        // latest sequence would yield an EMPTY projection.
         ObjectNode context = projectionService.projectUpTo(
                 sessionId, eventStoreService.getLatestSequence(sessionId), scope.visibility());
         if (context == null) {
             return false;
         }
-
-        // Recovery-band circuit. An open circuit pauses AUTO compaction only;
-        // overflow force-compact bypasses this gate entirely. The recovery
-        // criterion is significant growth past the soft threshold.
         if (isCompactionCircuitOpen(sessionId, scope)) {
             if (hasSignificantGrowth(sessionId, scope, context)) {
                 closeCompactionCircuit(sessionId, context, scope);
@@ -824,12 +578,6 @@ public class ContextService {
                 return false;
             }
         }
-
-        // Hysteresis: cooldown — a compaction must be followed by at least
-        // COMPACTION_COOLDOWN_EVENTS new events before the next one. Overflow
-        // compaction clears the cooldown gate so the next normal turn can still
-        // auto-compact. Both sides of the cooldown math are branch-scoped: sibling
-        // Run events must not age out this branch's cooldown.
         tools.jackson.databind.JsonNode previous = latestCompaction(sessionId, scope.visibility());
         if (previous != null && previous.has("up_to_sequence")) {
             String previousTrigger = previous.path("trigger").asText("auto");
@@ -840,13 +588,8 @@ public class ContextService {
                 }
             }
         }
-
         tools.jackson.databind.JsonNode messages = context.get("messages");
         int messageCount = messages != null && messages.isArray() ? messages.size() : 0;
-
-        // Primary signal: the provider or estimated token count of the last run
-        // (real when available, estimated otherwise). The window size comes from
-        // the compaction contextPolicy when present.
         tools.jackson.databind.JsonNode usage = latestUsage(sessionId, scope.visibility());
         if (usage != null) {
             long inputTokens = usage.path("usage").path("inputTokens").asLong(
@@ -857,40 +600,25 @@ public class ContextService {
                 return true;
             }
         }
-
-        // Fallback signals when there is no usable token data: message count and
-        // tool-call volume remain the deterministic backstop. They also gate the
-        // token signal below a minimum volume so a single giant paste cannot
-        // thrash the gate.
         if (messageCount >= MIN_MESSAGES_TO_COMPACTION && messageCount > 50) {
             return true;
         }
-
         tools.jackson.databind.JsonNode meta = context.get("metadata");
         if (meta != null && meta.has("token_count") && meta.get("token_count").asInt(0) > 100000) {
             return true;
         }
-
         if (meta != null && meta.has("tool_calls")) {
             tools.jackson.databind.JsonNode toolCalls = meta.get("tool_calls");
             if (toolCalls.isArray() && toolCalls.size() > 20) {
                 return true;
             }
         }
-
         return false;
     }
-
-    /**
-     * Latest non-closed compaction circuit visible on {@code branchId}'s path, or
-     * null — a sibling branch's open circuit never pauses this branch's auto
-     * compaction.
-     */
     public tools.jackson.databind.JsonNode latestOpenCircuit(String sessionId, String branchId) {
         BranchScope scope = resolveScope(sessionId, null, branchId);
         return latestOpenCircuit(sessionId, scope);
     }
-
     private tools.jackson.databind.JsonNode latestOpenCircuit(String sessionId, BranchScope scope) {
         List<ContextEvent> events = eventStoreService.read(sessionId, 0L, scope.visibility());
         for (int i = events.size() - 1; i >= 0; i--) {
@@ -910,13 +638,9 @@ public class ContextService {
         }
         return null;
     }
-
     private boolean isCompactionCircuitOpen(String sessionId, BranchScope scope) {
         return latestOpenCircuit(sessionId, scope) != null;
     }
-
-    /** Recovery criterion: growth past the residual recorded when the circuit
-     *  opened — not merely re-crossing soft. */
     private boolean hasSignificantGrowth(String sessionId, BranchScope scope, ObjectNode context) {
         var open = latestOpenCircuit(sessionId, scope);
         if (open == null) {
@@ -924,10 +648,8 @@ public class ContextService {
         }
         long residualAtOpen = open.path("residualTokens").asLong(0);
         long current = estimateInputTokens(context);
-        // Significant = current estimate grew meaningfully past the failed residual.
         return residualAtOpen > 0 && current >= (long) (residualAtOpen * 1.15);
     }
-
     private void closeCompactionCircuit(String sessionId, ObjectNode context, BranchScope scope) {
         eventStoreService.append(sessionId,
                 context.path("workspace_id").asText(""),
@@ -936,10 +658,8 @@ public class ContextService {
                         "state", "closed",
                         "reason", "significant_growth"
                 ), scope.runId(), scope.branchId());
-        // Wire payload and failure handling live in the notice implementation.
         compactionNotice.sendCompactionNotice(sessionId, "closed", "significant_growth");
     }
-
     private String computeSha256(String data) {
         try {
             java.security.MessageDigest digest = java.security.MessageDigest.getInstance("SHA-256");
@@ -953,5 +673,4 @@ public class ContextService {
             return "hash_error";
         }
     }
-
 }

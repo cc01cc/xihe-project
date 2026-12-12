@@ -11,37 +11,24 @@ import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.util.UUID;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * PLAN-0622 M1.5 (A6 blocker): the resource-limit configuration must round-trip over HTTP.
- *
- * <p>Before this test the entity carried the four columns and the governor read them, but nothing
- * parsed the PATCH body and nothing projected them on read — so a caller could never configure a
- * limit and the governor always saw {@code UNLIMITED}. These assertions are the write-side producer
- * the governor depends on.</p>
- */
 class ProviderConnectionLimitsHttpTest extends AbstractReusableIntegrationTest {
-
     @Autowired private com.cc01cc.p.xihe.cp.provider.repository.ProviderConnectionRepository connections;
     @Autowired private WorkspaceFixture workspaceFixture;
     @Autowired private ObjectMapper json;
-
     private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
     private String token;
     private String connectionId;
-
     @BeforeEach
     void seedConnection() {
         var response = restClient.postForEntity(url("/api/v1/auth/register"),
@@ -52,7 +39,6 @@ class ProviderConnectionLimitsHttpTest extends AbstractReusableIntegrationTest {
         token = response.getBody().getAccessToken();
         String userId = response.getBody().getUser().getId();
         workspaceFixture.createOwnedWorkspace("Limits ws", userId);
-
         ProviderConnection connection = new ProviderConnection();
         connection.setId(UUID.randomUUID());
         connection.setOwnerType(ProviderConnection.OWNER_USER);
@@ -65,14 +51,12 @@ class ProviderConnectionLimitsHttpTest extends AbstractReusableIntegrationTest {
         connection.setStatus(ProviderConnection.STATUS_READY);
         connectionId = connections.saveAndFlush(connection).getId().toString();
     }
-
     @Test
     void patchedLimitsArePersistedAndProjectedBack() throws Exception {
         Reply patched = send("PATCH", connectionPath(),
                 """
                 {"maxInflight":1,"maxQueue":2,"windowTokenBudget":100000,"windowSeconds":60}""");
         assertEquals(200, patched.status(), patched.body().toString());
-
         JsonNode view = read();
         assertEquals(1, view.path("maxInflight").asInt());
         assertEquals(2, view.path("maxQueue").asInt());
@@ -80,7 +64,6 @@ class ProviderConnectionLimitsHttpTest extends AbstractReusableIntegrationTest {
         assertEquals(60, view.path("windowSeconds").asInt());
         assertTrue(view.path("modelLimits").isArray(), view.toString());
     }
-
     @Test
     void modelLimitsReplaceWholesaleAndCanBeCleared() throws Exception {
         assertEquals(200, send("PATCH", connectionPath(),
@@ -91,19 +74,14 @@ class ProviderConnectionLimitsHttpTest extends AbstractReusableIntegrationTest {
         JsonNode withRows = read().path("modelLimits");
         assertEquals(2, withRows.size(), withRows.toString());
         assertEquals(3, withRows.get(0).path("maxInflight").asInt());
-
-        // full replacement: a new list must not merge with the previous rows
         assertEquals(200, send("PATCH", connectionPath(),
                 """
                 {"modelLimits":[{"provider":"openai","model":"gpt-4o"}]}""").status());
         assertEquals(1, read().path("modelLimits").size());
-
-        // `[]` clears every row
         assertEquals(200, send("PATCH", connectionPath(), """
                 {"modelLimits":[]}""").status());
         assertEquals(0, read().path("modelLimits").size());
     }
-
     @Test
     void omittingModelLimitsLeavesTheRowsUntouched() throws Exception {
         assertEquals(200, send("PATCH", connectionPath(),
@@ -112,12 +90,10 @@ class ProviderConnectionLimitsHttpTest extends AbstractReusableIntegrationTest {
         assertEquals(200, send("PATCH", connectionPath(),
                 """
                 {"label":"Limits connection renamed"}""").status());
-
         JsonNode view = read();
         assertEquals("Limits connection renamed", view.path("label").asText());
         assertEquals(1, view.path("modelLimits").size(), "an unrelated PATCH must not clear the rows");
     }
-
     @Test
     void anIllegalLimitIsRejectedWith400() throws Exception {
         Reply rejected = send("PATCH", connectionPath(), """
@@ -125,20 +101,15 @@ class ProviderConnectionLimitsHttpTest extends AbstractReusableIntegrationTest {
         assertEquals(400, rejected.status(), rejected.body().toString());
         assertFalse(rejected.body().path("code").isMissingNode(), "a stable problem code is required");
     }
-
     @Test
     void aMalformedModelLimitEntryIsRejectedWith400() throws Exception {
         assertEquals(400, send("PATCH", connectionPath(), """
                 {"modelLimits":[{"provider":"openai"}]}""").status());
     }
-
     private String connectionPath() {
         return "/api/v1/provider-connections/" + connectionId;
     }
-
     private JsonNode read() throws Exception {
-        // The single-connection GET does not exist; the list is the read surface (and the one the
-        // UI/CLI actually consume), so the projection is asserted through it.
         Reply reply = send("GET", "/api/v1/provider-connections", null);
         assertEquals(200, reply.status(), reply.body().toString());
         for (JsonNode item : reply.body().path("connections")) {
@@ -148,7 +119,6 @@ class ProviderConnectionLimitsHttpTest extends AbstractReusableIntegrationTest {
         }
         throw new AssertionError("connection not listed: " + connectionId + " in " + reply.body());
     }
-
     private Reply send(String method, String path, String body) throws Exception {
         HttpRequest request = HttpRequest.newBuilder(URI.create(url(path)))
                 .header("Authorization", "Bearer " + token)
@@ -159,7 +129,6 @@ class ProviderConnectionLimitsHttpTest extends AbstractReusableIntegrationTest {
         HttpResponse<String> response = http.send(request, HttpResponse.BodyHandlers.ofString());
         return new Reply(response.statusCode(), json.readTree(response.body()));
     }
-
     private record Reply(int status, JsonNode body) {
     }
 }

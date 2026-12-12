@@ -9,21 +9,13 @@ import org.slf4j.LoggerFactory;
 import java.util.List;
 
 final class ContextProjectionPruneSupport {
-
     private static final Logger logger = LoggerFactory.getLogger(ContextProjectionPruneSupport.class);
     private final ObjectMapper objectMapper;
     private final ContextProjectionToolMasker toolMasker;
-
     ContextProjectionPruneSupport(ObjectMapper objectMapper, ContextProjectionToolMasker toolMasker) {
         this.objectMapper = objectMapper;
         this.toolMasker = toolMasker;
     }
-
-    /**
-     * Apply prune tombstones in place. Matching tool messages are replaced with
-     * the placeholder so replay or a changed window constant cannot resurrect the
-     * original content. Tombstones target sequence/call-id occurrence pairs.
-     */
     void applyPrune(ObjectNode context, ObjectNode payload, ContextProjectionToolMasker.ReplayState replay) {
         if (!payload.has("tombstones") || !payload.get("tombstones").isArray()) {
             return;
@@ -43,8 +35,6 @@ final class ContextProjectionPruneSupport {
         if (preciseTargets.isEmpty()) {
             return;
         }
-        // A precise target inside a run's replaced set makes that run's
-        // native carrier irreversibly pruned: the run must never resurrect later.
         for (var entry : replay.runMessages.entrySet()) {
             if (entry.getValue().stream()
                     .anyMatch(node -> matchesPrecise(node, preciseTargets, replay))) {
@@ -71,13 +61,11 @@ final class ContextProjectionPruneSupport {
                 continue;
             }
             if (!"tool".equals(node.path("role").asText(""))) {
-                // Precise targeting may name a non-tool fact.
                 messages.remove(i--);
                 replaced++;
                 continue;
             }
             String content = node.path("content").asText("");
-            // Already a placeholder — leave it.
             if (content.isBlank() || content.startsWith("[old tool result")) {
                 continue;
             }
@@ -90,17 +78,11 @@ final class ContextProjectionPruneSupport {
                     replaced, preciseTargets.size());
         }
     }
-
-    /**
-     * Sequence identifies an occurrence; an optional call id must agree. Only a
-     * target without a sequence falls back to the call id.
-     */
     static boolean matchesPrecise(JsonNode node, java.util.List<JsonNode> targets, ContextProjectionToolMasker.ReplayState replay) {
         return matchesOccurrence(node, targets)
                 || replay.carrierOccurrences.getOrDefault(node, List.of()).stream()
                 .anyMatch(occurrence -> matchesOccurrence(occurrence, targets));
     }
-
     static boolean matchesOccurrence(JsonNode node, java.util.List<JsonNode> targets) {
         long sequence = node.path("sequence").asLong(0L);
         String callId = node.path("tool_call_id").asText("");
@@ -117,11 +99,6 @@ final class ContextProjectionPruneSupport {
         }
         return false;
     }
-
-    /**
-     * Numbers round-trip as IntNode when they fit: writing the smallest node
-     * type keeps live projections equal to re-projected (stored) ones.
-     */
     static void putSequence(ObjectNode message, long sequence) {
         if (sequence <= Integer.MAX_VALUE) {
             message.put("sequence", (int) sequence);
@@ -129,7 +106,6 @@ final class ContextProjectionPruneSupport {
             message.put("sequence", sequence);
         }
     }
-
     static String sha256Hex(String data) {
         try {
             java.security.MessageDigest digest = java.security.MessageDigest.getInstance("SHA-256");
@@ -143,26 +119,12 @@ final class ContextProjectionPruneSupport {
             return "";
         }
     }
-
-    /**
-     * Compaction writes SUM only. The summary lives in
-     * {@code epoch.system_messages} + {@code summary_hash}; {@code messages} is
-     * truncated to the keep-recent tail and never receives the summary (writing
-     * it in both places would risk the pair fuse, duplicate injection and order
-     * drift). L1 and sources are preserved.
-     */
     void applyCompaction(ObjectNode context, ObjectNode payload) {
         if (payload.has("summary")) {
             ArrayNode messages = (ArrayNode) context.get("messages");
             if (messages != null) {
                 int size = messages.size();
                 int keepFrom = Math.max(0, size - ContextService.KEEP_RECENT_MESSAGES);
-                // Pair-preserving fuse, same rule as the Agent's
-                // _align_truncation_start: the keep-recent window must never begin
-                // on a tool result whose declaration was cut — walk the cut point
-                // back over leading tool results so declaration and results stay
-                // in the window together. Walk-back may push the kept count past
-                // KEEP_RECENT_MESSAGES by the declaration side.
                 while (keepFrom > 0 && ContextProjectionToolMasker.isToolResult(messages.get(keepFrom))) {
                     keepFrom--;
                 }
@@ -173,7 +135,6 @@ final class ContextProjectionPruneSupport {
                 context.set("messages", kept);
             }
         }
-        // Compaction writes SUM only and must not wipe L1 (source_hash / l1_*).
         ObjectNode epoch = (ObjectNode) context.get("epoch");
         if (epoch == null) {
             epoch = objectMapper.createObjectNode();
@@ -200,5 +161,4 @@ final class ContextProjectionPruneSupport {
         systemMessages.add("Conversation summary of compacted history:");
         systemMessages.add(payload.path("summary").asText(""));
     }
-
 }

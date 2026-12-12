@@ -10,7 +10,6 @@ import tools.jackson.databind.node.ObjectNode;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -22,26 +21,13 @@ import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.UUID;
 
-/**
- * The Session configuration snapshot (DEV-017).
- *
- * <p>{@code sessions.config_snapshot} keeps the effective value, the desired value, the source
- * layer, the clamp reason and the effective-bounds revision. Desired Session values are also
- * written to {@code session_config_overrides}, so tightening then loosening an instance bound can
- * restore the original intent without rewriting user/workspace rows.</p>
- *
- * <p>Only declared {@code session_surface} keys enter the document. Instance-only guardrails stay
- * readable and are never accepted as a Session write.</p>
- */
 @Service
 public class SessionConfigSnapshotService {
-
     private final ConfigKeyRegistry registry;
     private final ConfigService configService;
     private final ConfigLayerBoundsService boundsService;
     private final SessionConfigOverrideRepository overrides;
     private final ObjectMapper objectMapper;
-
     public SessionConfigSnapshotService(ConfigKeyRegistry registry, ConfigService configService,
                                         ConfigLayerBoundsService boundsService,
                                         SessionConfigOverrideRepository overrides,
@@ -52,13 +38,9 @@ public class SessionConfigSnapshotService {
         this.overrides = overrides;
         this.objectMapper = objectMapper;
     }
-
-    /** Builds the effective snapshot for a new session; no Session desired rows exist yet. */
     public JsonNode compute(String userId, String workspaceId) {
         return compute(userId, workspaceId, null);
     }
-
-    /** Builds the effective snapshot, applying the requested Session desired values. */
     public JsonNode compute(String userId, String workspaceId, UUID sessionId) {
         if (registry.all().isEmpty()) {
             throw new IllegalStateException(
@@ -128,15 +110,6 @@ public class SessionConfigSnapshotService {
         root.set("values", values);
         return root;
     }
-
-    /**
-     * Snapshot-only read: the caller must return this document, not a fresh resolve.
-     *
-     * <p>A stored document may predate the Session-surface narrowing (V296 strips it
-     * once, but a database restored from an older backup may not have run it). The read face is
-     * the last place a removed key must not reappear; the filter is shape-only and keeps the
-     * stored digest as the optimistic-lock token.</p>
-     */
     public JsonNode read(JsonNode snapshot) {
         if (snapshot == null || !snapshot.isObject()) {
             return snapshot;
@@ -147,7 +120,6 @@ public class SessionConfigSnapshotService {
         removeNonSurfaceKeys(root, "effectiveBounds");
         return root;
     }
-
     private void removeNonSurfaceKeys(ObjectNode root, String section) {
         JsonNode node = root.get(section);
         if (!(node instanceof ObjectNode object)) {
@@ -161,7 +133,6 @@ public class SessionConfigSnapshotService {
         });
         stale.forEach(object::remove);
     }
-
     private boolean isSessionSurfaceKey(String key) {
         int dot = key == null ? -1 : key.indexOf('.');
         if (dot <= 0) {
@@ -169,11 +140,6 @@ public class SessionConfigSnapshotService {
         }
         return registry.sessionSurface(key.substring(0, dot), key.substring(dot + 1));
     }
-
-    /**
-     * Subagent snapshot: the parent's frozen document, never re-merged from the upper layers;
-     * a fork calls {@link #inheritVerbatim} instead.
-     */
     public JsonNode deriveForChild(JsonNode parentSnapshot, UUID parentSessionId) {
         requireFrozen(parentSnapshot, parentSessionId);
         ObjectNode root = (ObjectNode) parentSnapshot.deepCopy();
@@ -198,15 +164,10 @@ public class SessionConfigSnapshotService {
         root.put("inheritedFrom", parentSessionId == null ? "" : parentSessionId.toString());
         return root;
     }
-
-    /**
-     * A fork keeps the source document byte-for-byte: same owner, same history, branched.
-     */
     public JsonNode inheritVerbatim(JsonNode parentSnapshot, UUID parentSessionId) {
         requireFrozen(parentSnapshot, parentSessionId);
         return parentSnapshot.deepCopy();
     }
-
     private static void requireFrozen(JsonNode parentSnapshot, UUID parentSessionId) {
         if (parentSnapshot == null || !parentSnapshot.isObject() || parentSnapshot.get("values") == null) {
             throw new IllegalStateException(
@@ -214,11 +175,6 @@ public class SessionConfigSnapshotService {
                             + " inherit one and must not re-resolve the upper layers");
         }
     }
-
-    /**
-     * Session-scoped edits: persist the desired row, then re-render with the current effective
-     * bounds. Every out-of-range edit answers a readable 400; nothing is silently clamped.
-     */
     @Transactional
     public JsonNode update(UUID sessionId, Map<String, String> changes,
                            String actorId, UUID userId, UUID workspaceId) {
@@ -228,7 +184,6 @@ public class SessionConfigSnapshotService {
         return compute(userId == null ? null : userId.toString(),
                 workspaceId == null ? null : workspaceId.toString(), sessionId);
     }
-
     private void validateAndStoreDesired(UUID sessionId, Map<String, String> changes,
                                          String actorId, UUID userId, UUID workspaceId) {
         for (Map.Entry<String, String> change : changes.entrySet()) {
@@ -257,7 +212,6 @@ public class SessionConfigSnapshotService {
             overrides.save(row);
         }
     }
-
     private void declareSessionKey(String key) {
         int dot = key == null ? -1 : key.indexOf('.');
         if (dot < 0) {
@@ -270,7 +224,6 @@ public class SessionConfigSnapshotService {
             throw unknownKey(key);
         }
     }
-
     private KeyDecl declarationOf(String key) {
         int dot = key.indexOf('.');
         KeyDecl declaration = registry.declaration(
@@ -280,8 +233,6 @@ public class SessionConfigSnapshotService {
         }
         return declaration;
     }
-
-    /** Remove one desired row, then re-render so the inherited value returns. */
     @Transactional
     public JsonNode reset(UUID sessionId, String key, String actorId, UUID userId, UUID workspaceId) {
         declareSessionKey(key);
@@ -294,7 +245,6 @@ public class SessionConfigSnapshotService {
         return compute(userId == null ? null : userId.toString(),
                 workspaceId == null ? null : workspaceId.toString(), sessionId);
     }
-
     private Map<String, String> desiredValues(UUID sessionId) {
         Map<String, String> desired = new LinkedHashMap<>();
         for (SessionConfigOverrideEntity row : overrides.findBySessionIdOrderByConfigKeyAsc(sessionId)) {
@@ -302,11 +252,9 @@ public class SessionConfigSnapshotService {
         }
         return desired;
     }
-
     private Map<String, String> mergedDomain(String domain, UUID user, UUID workspace) {
         return configService.resolveDomain(domain, user, workspace);
     }
-
     private Map<String, Map<String, String>> layerEntries(String domain, UUID user, UUID workspace) {
         Map<String, Map<String, String>> layers = new LinkedHashMap<>();
         for (String layer : ConfigLayerResolver.DB_LAYERS_HIGH_TO_LOW) {
@@ -314,7 +262,6 @@ public class SessionConfigSnapshotService {
         }
         return layers;
     }
-
     private static String sourceLayer(String key, Map<String, Map<String, String>> layers) {
         for (String layer : ConfigLayerResolver.DB_LAYERS_HIGH_TO_LOW) {
             String value = layers.getOrDefault(layer, Map.of()).get(key);
@@ -324,11 +271,9 @@ public class SessionConfigSnapshotService {
         }
         return null;
     }
-
     private String defaultFor(String domain, String topLevel) {
         return registry.defaults(domain).get(topLevel);
     }
-
     private static Map<String, ConfigEffectiveBounds> configBoundsByDeclaredKey(
             String domain, Map<String, ConfigEffectiveBounds> bounds) {
         Map<String, ConfigEffectiveBounds> declared = new LinkedHashMap<>();
@@ -336,7 +281,6 @@ public class SessionConfigSnapshotService {
                 declared.put(domain + "." + topLevel, effective));
         return declared;
     }
-
     private List<String> domains() {
         Set<String> domains = new LinkedHashSet<>();
         registry.all().stream()
@@ -344,7 +288,6 @@ public class SessionConfigSnapshotService {
                 .forEach(row -> domains.add(row.domain()));
         return new ArrayList<>(domains);
     }
-
     private ObjectNode valueNode(SessionConfigClampSupport.Clamped clamped) {
         ObjectNode node = objectMapper.createObjectNode();
         node.put("v", clamped.value());
@@ -360,7 +303,6 @@ public class SessionConfigSnapshotService {
         }
         return node;
     }
-
     private ObjectNode boundsNode(ConfigEffectiveBounds bounds, boolean overridable) {
         ObjectNode node = objectMapper.createObjectNode();
         if (bounds.min() != null) {
@@ -388,25 +330,21 @@ public class SessionConfigSnapshotService {
         bounds.sources().forEach(sources::add);
         return node;
     }
-
     private ObjectNode stringNode(Map<String, String> values) {
         ObjectNode node = objectMapper.createObjectNode();
         values.forEach(node::put);
         return node;
     }
-
     private static String digest(Map<String, String> values) {
         StringBuilder canonical = new StringBuilder();
         values.forEach((key, value) -> canonical.append(key).append('\0')
                 .append(value).append('\0'));
         return ConfigSnapshotDigest.sha256(canonical.toString());
     }
-
     private static CpApiException unknownKey(String key) {
         return new CpApiException(HttpStatus.BAD_REQUEST, "SESSION_CONFIG_UNKNOWN_KEY",
                 "Unknown config key: " + key);
     }
-
     private static UUID uuidOrNull(String raw) {
         if (raw == null || raw.isBlank()) {
             return null;

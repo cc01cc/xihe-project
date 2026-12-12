@@ -10,13 +10,11 @@ import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 import org.junit.jupiter.api.Test;
-
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -28,33 +26,19 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/**
- * The compare classifier is the read-side projection of the reconciliation kernel.
- *
- * <p>Every case below is stated in the kernel's own vocabulary — {@code (scope, atom,
- * originPresetId)} rows, {@code source='assigned'}, NULL origin = local work — so a regression in
- * the classifier shows up as a wrong bucket instead of a silently "still 200" endpoint.</p>
- */
 class PresetGovernanceServiceTest {
-
     private static final String SUBJECT_TYPE = GrantPrincipalPathResolver.USER;
     private static final UUID SUBJECT_ID = UUID.randomUUID();
     private static final UUID PRESET_A = UUID.randomUUID();
     private static final UUID PRESET_B = UUID.randomUUID();
-
     private final ObjectMapper mapper = new ObjectMapper();
     private final GrantIntersectionEvaluator evaluator = new GrantIntersectionEvaluator();
-
-    // ── classifier ──────────────────────────────────────────────────────────
-
     @Test
     void aLocallyDeletedImportAtomIsMissingAndRealignWouldRestoreIt() {
         Map<AccessScope, Map<GrantIntersectionEvaluator.PermissionAtom, Set<UUID>>> desired =
                 desired(Map.of(read(), Set.of(PRESET_A)));
-
         PresetGovernanceViews.CompareView view = PresetGovernanceService.classifyDiff(
                 evaluator, SUBJECT_TYPE, SUBJECT_ID, desired, List.of());
-
         assertEquals(1, view.scopes().size());
         PresetGovernanceViews.ScopeDiffView scope = view.scopes().get(0);
         assertEquals(1, scope.missing().size(), "the deleted import row is the difference");
@@ -67,14 +51,11 @@ class PresetGovernanceServiceTest {
         assertTrue(view.summary().changed(), "a realign would create a row");
         assertEquals(1, view.summary().missing());
     }
-
     @Test
     void aLocallyAddedAtomIsLocalWorkAndNeverAnExtra() {
-        // No bindings at all: the only row is a NULL-origin (manual) grant.
         PresetGovernanceViews.CompareView view = PresetGovernanceService.classifyDiff(
                 evaluator, SUBJECT_TYPE, SUBJECT_ID, Map.of(),
                 List.of(grant(read(), null, AccessScope.instance())));
-
         PresetGovernanceViews.ScopeDiffView scope = view.scopes().get(0);
         assertEquals(1, scope.localAdded().size(), "a NULL-origin row is local work");
         assertTrue(scope.extra().isEmpty(),
@@ -82,16 +63,13 @@ class PresetGovernanceServiceTest {
         assertTrue(scope.missing().isEmpty());
         assertFalse(view.summary().changed(), "a realign would be a no-op");
     }
-
     @Test
     void anInSyncScopeReportsNothing() {
         Map<AccessScope, Map<GrantIntersectionEvaluator.PermissionAtom, Set<UUID>>> desired =
                 desired(Map.of(read(), Set.of(PRESET_A)));
-
         PresetGovernanceViews.CompareView view = PresetGovernanceService.classifyDiff(
                 evaluator, SUBJECT_TYPE, SUBJECT_ID, desired,
                 List.of(grant(read(), PRESET_A, AccessScope.instance())));
-
         PresetGovernanceViews.ScopeDiffView scope = view.scopes().get(0);
         assertTrue(scope.inSync());
         assertTrue(scope.missing().isEmpty());
@@ -100,18 +78,13 @@ class PresetGovernanceServiceTest {
         assertTrue(scope.overridden().isEmpty());
         assertFalse(view.summary().changed());
     }
-
     @Test
     void theSameAtomUnderTwoGroupsIsTwoRowsAndOnlyTheMissingGroupIsReported() {
-        // uq_grants_role_atom keys on (subject, scope, atom, origin_preset_id): the second
-        // group is a DISTINCT row, not a duplicate — so group B is missing while group A is fine.
         Map<AccessScope, Map<GrantIntersectionEvaluator.PermissionAtom, Set<UUID>>> desired =
                 desired(Map.of(read(), Set.of(PRESET_A, PRESET_B)));
-
         PresetGovernanceViews.CompareView view = PresetGovernanceService.classifyDiff(
                 evaluator, SUBJECT_TYPE, SUBJECT_ID, desired,
                 List.of(grant(read(), PRESET_A, AccessScope.instance())));
-
         PresetGovernanceViews.ScopeDiffView scope = view.scopes().get(0);
         assertEquals(1, scope.missing().size());
         assertEquals(List.of(PRESET_B), scope.missing().get(0).originPresetIds(),
@@ -119,16 +92,13 @@ class PresetGovernanceServiceTest {
         assertTrue(scope.extra().isEmpty(), "group A's row is still desired");
         assertTrue(view.summary().changed());
     }
-
     @Test
     void aLocalRowShadowingAMissingImportAtomIsReportedAsOverridden() {
         Map<AccessScope, Map<GrantIntersectionEvaluator.PermissionAtom, Set<UUID>>> desired =
                 desired(Map.of(read(), Set.of(PRESET_A)));
-
         PresetGovernanceViews.CompareView view = PresetGovernanceService.classifyDiff(
                 evaluator, SUBJECT_TYPE, SUBJECT_ID, desired,
                 List.of(grant(read(), null, AccessScope.instance())));
-
         PresetGovernanceViews.ScopeDiffView scope = view.scopes().get(0);
         assertEquals(1, scope.missing().size());
         assertEquals(1, scope.localAdded().size());
@@ -137,21 +107,17 @@ class PresetGovernanceServiceTest {
         assertEquals(read().actionClass(), scope.overridden().get(0).actionClass());
         assertEquals(1, view.summary().overridden());
     }
-
     @Test
     void aMalformedRowIsReportedAsAnExtraBecauseRealignRepairsIt() {
-        // Two atoms in one row cannot be matched against the desired set; reconcile deletes it.
         PresetGovernanceViews.CompareView view = PresetGovernanceService.classifyDiff(
                 evaluator, SUBJECT_TYPE, SUBJECT_ID, Map.of(),
                 List.of(grantMulti()));
-
         PresetGovernanceViews.ScopeDiffView scope = view.scopes().get(0);
         assertEquals(1, scope.extra().size());
         assertNull(scope.extra().get(0).originPresetId(),
                 "a malformed row is not attributed to a group");
         assertTrue(view.summary().changed(), "realign would delete and rewrite it");
     }
-
     @Test
     void aWorkspaceScopedRowAndItsInstanceRowAreListedInTheirOwnScopes() {
         UUID workspaceId = UUID.randomUUID();
@@ -159,10 +125,8 @@ class PresetGovernanceServiceTest {
                 new LinkedHashMap<>();
         desired.put(AccessScope.instance(), Map.of(read(), Set.of(PRESET_A)));
         desired.put(AccessScope.workspace(workspaceId), Map.of(write(), Set.of(PRESET_A)));
-
         PresetGovernanceViews.CompareView view = PresetGovernanceService.classifyDiff(
                 evaluator, SUBJECT_TYPE, SUBJECT_ID, desired, List.of());
-
         assertEquals(2, view.scopes().size());
         assertEquals(AccessScope.INSTANCE, view.scopes().get(0).scopeType(),
                 "instance scope sorts first");
@@ -170,18 +134,13 @@ class PresetGovernanceServiceTest {
         assertEquals(1, view.scopes().get(0).missing().size());
         assertEquals(1, view.scopes().get(1).missing().size());
     }
-
-    // ── service wiring ──────────────────────────────────────────────────────
-
     @Test
     void realignDelegatesToTheKernelAndReportsTheAssignedSource() {
         Fixture fixture = new Fixture();
         when(fixture.materializer.materializeSubjectAndBumpIfChanged(SUBJECT_TYPE, SUBJECT_ID,
                 null, null)).thenReturn(new PresetGrantMaterializer.Result(2, 1, 3));
-
         PresetGovernanceViews.RealignView view =
                 fixture.service.realign(SUBJECT_TYPE, SUBJECT_ID, null, null);
-
         assertEquals(2, view.created());
         assertEquals(1, view.deleted());
         assertTrue(view.changed());
@@ -193,21 +152,17 @@ class PresetGovernanceServiceTest {
         verify(fixture.materializer, never())
                 .materializeSubjectWithEpochBump(any(), any(), any(), any());
     }
-
     @Test
     void aNoOpRealignIsReportedAsUnchanged() {
         Fixture fixture = new Fixture();
         when(fixture.materializer.materializeSubjectAndBumpIfChanged(SUBJECT_TYPE, SUBJECT_ID,
                 null, null)).thenReturn(new PresetGrantMaterializer.Result(0, 0, 1));
-
         PresetGovernanceViews.RealignView view =
                 fixture.service.realign(SUBJECT_TYPE, SUBJECT_ID, null, null);
-
         assertFalse(view.changed());
         assertEquals(0, view.created());
         assertEquals(0, view.deleted());
     }
-
     @Test
     void realignAuthoritySweepsEveryTouchedWorkspaceFromBindingsAndRows() {
         Fixture fixture = new Fixture();
@@ -218,15 +173,12 @@ class PresetGovernanceServiceTest {
         when(fixture.grants.findBySubjectTypeAndSubjectIdAndSource(SUBJECT_TYPE, SUBJECT_ID,
                 PresetGrantMaterializer.SOURCE_ASSIGNED))
                 .thenReturn(List.of(grant(read(), PRESET_A, AccessScope.workspace(fromStaleRow))));
-
         fixture.service.requireRealignAuthority(SUBJECT_TYPE, SUBJECT_ID);
-
         verify(fixture.requester).requireManageRoles();
         verify(fixture.requester).requireWorkspaceBindingAuthority(fromBinding);
         verify(fixture.requester).requireWorkspaceBindingAuthority(fromStaleRow);
         verify(fixture.requester, times(2)).requireWorkspaceBindingAuthority(any());
     }
-
     @Test
     void compareFeedsTheSubjectsBindingsToTheKernelAndReadsAssignedRowsOnly() {
         Fixture fixture = new Fixture();
@@ -237,10 +189,8 @@ class PresetGovernanceServiceTest {
         when(fixture.materializer.desiredByScopeAndOrigin(any())).thenReturn(desired);
         when(fixture.grants.findBySubjectTypeAndSubjectIdAndSource(SUBJECT_TYPE, SUBJECT_ID,
                 PresetGrantMaterializer.SOURCE_ASSIGNED)).thenReturn(List.of());
-
         PresetGovernanceViews.CompareView view = fixture.service.compare(
                 SUBJECT_TYPE, SUBJECT_ID, null);
-
         assertEquals(SUBJECT_TYPE, view.subjectType());
         assertEquals(SUBJECT_ID, view.subjectId());
         assertEquals(1, view.summary().missing());
@@ -248,7 +198,6 @@ class PresetGovernanceServiceTest {
         verify(fixture.grants).findBySubjectTypeAndSubjectIdAndSource(SUBJECT_TYPE, SUBJECT_ID,
                 PresetGrantMaterializer.SOURCE_ASSIGNED);
     }
-
     @Test
     void comparingOnePresetFiltersTheBindingsToThatGroup() {
         Fixture fixture = new Fixture();
@@ -259,18 +208,13 @@ class PresetGovernanceServiceTest {
         when(fixture.materializer.desiredByScopeAndOrigin(any())).thenReturn(Map.of());
         when(fixture.grants.findBySubjectTypeAndSubjectIdAndSource(any(), any(), any()))
                 .thenReturn(List.of());
-
         fixture.service.compare(SUBJECT_TYPE, SUBJECT_ID, PRESET_A);
-
         org.mockito.ArgumentCaptor<List<GrantPresetBinding>> captor =
                 org.mockito.ArgumentCaptor.forClass(List.class);
         verify(fixture.materializer).desiredByScopeAndOrigin(captor.capture());
         assertEquals(1, captor.getValue().size());
         assertEquals(PRESET_A, captor.getValue().get(0).getRoleId());
     }
-
-    // ── fixtures ────────────────────────────────────────────────────────────
-
     private static final class Fixture {
         final GrantPresetBindingRepository bindings = mock(GrantPresetBindingRepository.class);
         final AuthorizationGrantRepository grants = mock(AuthorizationGrantRepository.class);
@@ -283,15 +227,12 @@ class PresetGovernanceServiceTest {
                 users, agents, evaluator, materializer, requester);
         final UUID roleId = PRESET_A;
     }
-
     private static GrantIntersectionEvaluator.PermissionAtom read() {
         return new GrantIntersectionEvaluator.PermissionAtom(ToolFaceRegistry.ACTION_READ, null);
     }
-
     private static GrantIntersectionEvaluator.PermissionAtom write() {
         return new GrantIntersectionEvaluator.PermissionAtom(ToolFaceRegistry.ACTION_WRITE, null);
     }
-
     private static Map<AccessScope, Map<GrantIntersectionEvaluator.PermissionAtom, Set<UUID>>>
             desired(Map<GrantIntersectionEvaluator.PermissionAtom, Set<UUID>> instanceAtoms) {
         Map<AccessScope, Map<GrantIntersectionEvaluator.PermissionAtom, Set<UUID>>> map =
@@ -299,12 +240,10 @@ class PresetGovernanceServiceTest {
         map.put(AccessScope.instance(), instanceAtoms);
         return map;
     }
-
     private static GrantPresetBinding binding(UUID presetId, AccessScope scope) {
         return new GrantPresetBinding(presetId, SUBJECT_TYPE, SUBJECT_ID, scope.type(),
                 scope.id(), null);
     }
-
     private AuthorizationGrant grant(GrantIntersectionEvaluator.PermissionAtom atom, UUID origin,
                                      AccessScope scope) {
         AuthorizationGrant grant = new AuthorizationGrant();
@@ -318,7 +257,6 @@ class PresetGovernanceServiceTest {
         grant.setPermissions(atomArray(atom));
         return grant;
     }
-
     private AuthorizationGrant grantMulti() {
         AuthorizationGrant grant = new AuthorizationGrant();
         grant.setId(UUID.randomUUID());
@@ -332,13 +270,11 @@ class PresetGovernanceServiceTest {
         grant.setPermissions(permissions);
         return grant;
     }
-
     private ArrayNode atomArray(GrantIntersectionEvaluator.PermissionAtom atom) {
         ArrayNode permissions = mapper.createArrayNode();
         permissions.add(atomNode(atom));
         return permissions;
     }
-
     private ObjectNode atomNode(GrantIntersectionEvaluator.PermissionAtom atom) {
         ObjectNode node = mapper.createObjectNode();
         node.put("actionClass", atom.actionClass());

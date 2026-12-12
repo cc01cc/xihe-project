@@ -4,7 +4,6 @@ import java.net.URI;
 import java.nio.file.Path;
 import java.util.Locale;
 
-/** One pinned Node release selected for the current host architecture. */
 record NodeRelease(
         String version,
         String platform,
@@ -14,7 +13,6 @@ record NodeRelease(
         String sourceDisplay,
         String archiveSha256,
         long archiveBytes) {
-
     static NodeRelease resolve(
             String versionRaw,
             String mirrorBaseRaw,
@@ -58,7 +56,6 @@ record NodeRelease(
         return new NodeRelease(version, platform, archiveName, source, "official",
                 source.toString(), expectedSha.toLowerCase(Locale.ROOT), bytes);
     }
-
     static String currentPlatform() {
         String os = System.getProperty("os.name", "").toLowerCase(Locale.ROOT);
         if (!os.contains("windows")) {
@@ -73,7 +70,6 @@ record NodeRelease(
         }
         throw new IllegalStateException("unsupported Windows architecture: " + arch);
     }
-
     String executableName() {
         return platform.startsWith("win-") ? "node.exe" : "node";
     }

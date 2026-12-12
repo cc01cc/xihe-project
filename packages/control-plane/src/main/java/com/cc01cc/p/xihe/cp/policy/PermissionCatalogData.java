@@ -4,27 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 
-/**
- * Immutable vocabulary and preset declarations shared by the policy catalogs.
- *
- * <p>The ordering of every list is part of the persisted catalog contract. Preset construction is
- * nested behind a lazy holder so vocabularies can be read while {@link PermissionAtomCatalog} is
- * still initializing without creating a static-initialization cycle.</p>
- */
 final class PermissionCatalogData {
-
-    /**
-     * The single "agent principal may never hold this atom" set: instance administration,
-     * credential reveal/manage, account/template/role/principal management, capabilities and
-     * workspace management. Workspace-domain atoms such as runtime use and policy management stay
-     * outside it.
-     *
-     * <p>{@code credential_use} is deliberately absent: an agent principal may
-     * hold it, but only as an exact {@code credential:<uuid>} atom. The exact-resource rule is
-     * enforced where the cap is consumed ({@link CredentialUseCap}) and where the binding is
-     * written ({@link CredentialBindingService#normalizeResources}); a wildcard grant remains a
-     * human ceiling and never authorizes an agent use.</p>
-     */
     static final Set<String> AGENT_FORBIDDEN_ATOMS = Set.of(
             ToolFaceRegistry.ACTION_READ_INSTANCE_CONTENT,
             ToolFaceRegistry.ACTION_WRITE_INSTANCE_CONTENT,
@@ -62,8 +42,6 @@ final class PermissionCatalogData {
             ToolFaceRegistry.ACTION_MANAGE_ORG_UNITS,
             ToolFaceRegistry.ACTION_MANAGE_ORG_UNIT_MEMBERS,
             ToolFaceRegistry.ACTION_READ_ORG_UNIT_MEMBERS);
-
-    /** Persisted vocabulary order; append new atoms instead of reordering existing entries. */
     static final List<String> ACTION_ATOM_NAMES = List.of(
             ToolFaceRegistry.ACTION_READ,
             ToolFaceRegistry.ACTION_WRITE,
@@ -129,16 +107,10 @@ final class PermissionCatalogData {
             ToolFaceRegistry.ACTION_SCRATCHPAD_ADMIN_READ,
             ToolFaceRegistry.ACTION_HARNESS_HISTORY_SEARCH,
             ToolFaceRegistry.ACTION_HARNESS_HISTORY_READ);
-
     static final List<String> CAPABILITY_ATOM_NAMES = List.of(
             PermissionAtomCatalog.CAP_INSTANCE_SUPER,
             PermissionAtomCatalog.CAP_INSTANCE_ADMIN,
             PermissionAtomCatalog.CAP_WORKSPACE_ADMIN);
-
-    /**
-     * Decision #27 instance-only atoms. The org-unit governance atoms are intentionally absent until
-     * the write side decides their scope; changing that by guessing would make them unbindable.
-     */
     static final Set<String> INSTANCE_ONLY_ATOMS = Set.of(
             ToolFaceRegistry.ACTION_CREDENTIAL_USE,
             ToolFaceRegistry.ACTION_CREDENTIAL_REVEAL,
@@ -167,31 +139,18 @@ final class PermissionCatalogData {
             ToolFaceRegistry.ACTION_SCRATCHPAD_ADMIN_READ,
             PermissionAtomCatalog.CAP_INSTANCE_SUPER,
             PermissionAtomCatalog.CAP_INSTANCE_ADMIN);
-
     private PermissionCatalogData() {
     }
-
     static List<SystemGrantPresetCatalog.PresetSeed> presetSeeds() {
         return Presets.SEEDS;
     }
-
     static List<SystemGrantPresetCatalog.AtomRef> mcpCeilingAtoms() {
         return Presets.MCP_CEILING_ATOMS;
     }
-
-    /**
-     * The atoms an ordinary agent holds by baseline but a human preset never carries.
-     * The owner-subset rule must skip these, otherwise no human owner could ever raise
-     * an inherited workspace cap for an agent.
-     */
     static List<SystemGrantPresetCatalog.AtomRef> agentBaseAtoms() {
         return Presets.AGENT_BASE_ATOMS;
     }
-
-    /** Preset construction is lazy; it may call back into the initialized runtime catalog. */
     private static final class Presets {
-
-        /** Gateway calls need the action atom and the corresponding {@code mcp:*} ceiling row. */
         private static final List<String> MCP_GATEWAY_ACTIONS = List.of(
                 ToolFaceRegistry.ACTION_READ,
                 ToolFaceRegistry.ACTION_WRITE,
@@ -199,10 +158,8 @@ final class PermissionCatalogData {
                 ToolFaceRegistry.ACTION_EXEC,
                 ToolFaceRegistry.ACTION_NETWORK,
                 ToolFaceRegistry.ACTION_PLUGIN_INVOKE);
-
         private static final List<SystemGrantPresetCatalog.AtomRef> MCP_CEILING_ATOMS =
                 mcpCeiling(MCP_GATEWAY_ACTIONS);
-
         private static final List<SystemGrantPresetCatalog.AtomRef> WS_OWNER_MCP_CEILING =
                 mcpCeiling(List.of(
                         ToolFaceRegistry.ACTION_READ,
@@ -210,18 +167,13 @@ final class PermissionCatalogData {
                         ToolFaceRegistry.ACTION_DELETE,
                         ToolFaceRegistry.ACTION_EXEC,
                         ToolFaceRegistry.ACTION_PLUGIN_INVOKE));
-
         private static final List<SystemGrantPresetCatalog.AtomRef> CREDENTIAL_ATOMS = List.of(
                 wildcard(ToolFaceRegistry.ACTION_CREDENTIAL_USE),
                 wildcard(ToolFaceRegistry.ACTION_CREDENTIAL_REVEAL),
                 wildcard(ToolFaceRegistry.ACTION_CREDENTIAL_MANAGE));
-
-        /** Shared by ADMIN, WS_OWNER and WS_EDITOR; WS_VIEWER deliberately does not carry it. */
         private static final List<SystemGrantPresetCatalog.AtomRef> SESSION_WRITE_ATOMS = List.of(
                 wildcard(ToolFaceRegistry.ACTION_SESSION_PERMISSION_CONFIGURE),
                 wildcard(ToolFaceRegistry.ACTION_MANAGE_SESSION_CONFIG));
-
-        /** Human registration base: builtin plugin invocation plus the collaboration faces. */
         private static final List<SystemGrantPresetCatalog.AtomRef> BASE_ATOMS = List.of(
                 wildcard(ToolFaceRegistry.ACTION_READ),
                 wildcard(ToolFaceRegistry.ACTION_WRITE),
@@ -234,20 +186,13 @@ final class PermissionCatalogData {
                 wildcard(ToolFaceRegistry.ACTION_TEAM_TASK_MANAGE),
                 wildcard(ToolFaceRegistry.ACTION_AUTOMATION_SELF_MANAGE),
                 wildcard(ToolFaceRegistry.ACTION_SCRATCHPAD_SELF_MANAGE),
-                // Browsing imported history is a workspace-filtered read face, so it
-                // belongs to the ordinary account/agent default rather than a separate grant.
                 wildcard(ToolFaceRegistry.ACTION_HARNESS_HISTORY_SEARCH),
                 wildcard(ToolFaceRegistry.ACTION_HARNESS_HISTORY_READ));
-
-        /** Agent default: the human base minus exec; execution is an explicit WS_RUNNER grant. */
         private static final List<SystemGrantPresetCatalog.AtomRef> AGENT_BASE_ATOMS = List.of(
                 wildcard(ToolFaceRegistry.ACTION_READ),
                 wildcard(ToolFaceRegistry.ACTION_WRITE),
                 wildcard(ToolFaceRegistry.ACTION_DELETE),
                 wildcard(ToolFaceRegistry.ACTION_NETWORK),
-                // The ordinary agent may delegate to ANOTHER agent, but may not
-                // derive a second instance of itself; that self-derivation atom stays on the
-                // The AGENT_DELEGATOR preset only.
                 wildcard(ToolFaceRegistry.ACTION_SPAWN_AGENT),
                 wildcard(ToolFaceRegistry.ACTION_PLUGIN_INVOKE),
                 wildcard(ToolFaceRegistry.ACTION_TEAM_TASK_MANAGE),
@@ -255,19 +200,14 @@ final class PermissionCatalogData {
                 wildcard(ToolFaceRegistry.ACTION_CALENDAR_WRITE),
                 wildcard(ToolFaceRegistry.ACTION_AUTOMATION_SELF_MANAGE),
                 wildcard(ToolFaceRegistry.ACTION_SCRATCHPAD_SELF_MANAGE),
-                // Search/read are split atoms, but both are ordinary agent read faces;
-                // the CP catalog still applies workspace + owner visibility before returning rows.
                 wildcard(ToolFaceRegistry.ACTION_HARNESS_HISTORY_SEARCH),
                 wildcard(ToolFaceRegistry.ACTION_HARNESS_HISTORY_READ));
-
-        /** Registration defaults; ADMIN and SUPER_ADMIN inherit these through their seed concat. */
         private static final List<SystemGrantPresetCatalog.AtomRef> USER_DEFAULT_ATOMS = concat(
                 BASE_ATOMS,
                 List.of(
                         wildcard(ToolFaceRegistry.ACTION_CREATE_OWN_AGENT),
                         wildcard(ToolFaceRegistry.ACTION_MEMORY_WRITE_SELF),
                         wildcard(ToolFaceRegistry.ACTION_MANAGE_PERSONAL_SKILLS)));
-
         private static final List<SystemGrantPresetCatalog.PresetSeed> SEEDS = List.of(
                 new SystemGrantPresetCatalog.PresetSeed(
                         SystemGrantPresetCatalog.SUPER_ADMIN_ID,
@@ -299,7 +239,6 @@ final class PermissionCatalogData {
                                         wildcard(ToolFaceRegistry.ACTION_AGENT_CONFIGURE),
                                         wildcard(ToolFaceRegistry.ACTION_AGENT_LIFECYCLE_MANAGE),
                                         wildcard(ToolFaceRegistry.ACTION_AGENT_OWNER_BREAK_GLASS),
-                                        // transfer is SUPER_ADMIN-only; ADMIN never receives it.
                                         wildcard(ToolFaceRegistry.ACTION_MANAGE_WORKSPACE_MEMBERS),
                                         wildcard(ToolFaceRegistry.ACTION_READ_INSTANCE_CONTENT),
                                         wildcard(ToolFaceRegistry.ACTION_WRITE_INSTANCE_CONTENT),
@@ -448,7 +387,6 @@ final class PermissionCatalogData {
                                 wildcard(OrgUnitGovernancePolicy.ATOM_MANAGE_ORG_UNITS),
                                 wildcard(OrgUnitGovernancePolicy.ATOM_MANAGE_ORG_UNIT_MEMBERS),
                                 wildcard(OrgUnitGovernancePolicy.ATOM_READ_ORG_UNIT_MEMBERS))));
-
         private static List<SystemGrantPresetCatalog.AtomRef> superAdminAtoms() {
             List<SystemGrantPresetCatalog.AtomRef> atoms = new ArrayList<>();
             PermissionAtomCatalog.actionAtoms().forEach(name -> atoms.add(wildcard(name)));
@@ -456,18 +394,15 @@ final class PermissionCatalogData {
             atoms.addAll(MCP_CEILING_ATOMS);
             return List.copyOf(atoms);
         }
-
         private static List<SystemGrantPresetCatalog.AtomRef> mcpCeiling(List<String> actions) {
             return actions.stream()
                     .map(action -> new SystemGrantPresetCatalog.AtomRef(
                             AtomNames.action(action), ResourceNamespaces.MCP_WILDCARD))
                     .toList();
         }
-
         private static SystemGrantPresetCatalog.AtomRef wildcard(String actionClass) {
             return SystemGrantPresetCatalog.AtomRef.wildcard(actionClass);
         }
-
         @SafeVarargs
         private static List<SystemGrantPresetCatalog.AtomRef> concat(
                 List<SystemGrantPresetCatalog.AtomRef>... parts) {
@@ -477,7 +412,6 @@ final class PermissionCatalogData {
             }
             return List.copyOf(merged);
         }
-
         private Presets() {
         }
     }

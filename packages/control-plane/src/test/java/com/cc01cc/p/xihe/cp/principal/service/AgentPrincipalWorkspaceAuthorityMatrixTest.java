@@ -1,7 +1,6 @@
 package com.cc01cc.p.xihe.cp.principal.service;
 
 import com.cc01cc.p.xihe.cp.support.TestWorkspaceCleanup;
-
 import com.cc01cc.p.xihe.cp.support.TestAgentPrincipals;
 import com.cc01cc.p.xihe.cp.AbstractReusableIntegrationTest;
 import com.cc01cc.p.xihe.cp.policy.entity.GrantPreset;
@@ -39,28 +38,12 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.jdbc.core.JdbcTemplate;
 import com.cc01cc.p.xihe.cp.support.TestRestClient;
-
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-/**
- * Who may change a <b>workspace-bound</b> agent principal — the 2×3 authority matrix, plus the two
- * refutations that prove each cell rides a real gate.
- *
- * <p>Ratified semantics: the instance atom ({@code MANAGE_AGENT_PRINCIPALS}) is an <b>override
- * channel</b>, the <b>creator</b> ({@code created_by_user_id}) authorizes its own creation, and an
- * actor holding
- * {@code MANAGE_WORKSPACE_AGENTS} <b>in a workspace that binds the principal</b> may manage it,
- * exactly like {@code setWorkspaceCap} / {@code unbindWorkspace}. A stranger with none of the four
- * channels is still refused (the paired negative is row ④ of the matrix).</p>
- *
- * <p>Gate order: context {@code 409} → existence {@code 404} → authority {@code 403}.</p>
- */
 class AgentPrincipalWorkspaceAuthorityMatrixTest extends AbstractReusableIntegrationTest {
-
     @Autowired private UserRepository userRepository;
     @Autowired private WorkspaceRepository workspaceRepository;
     @Autowired private WorkspaceFixture workspaceFixture;
@@ -75,11 +58,9 @@ class AgentPrincipalWorkspaceAuthorityMatrixTest extends AbstractReusableIntegra
     @Autowired private AuthzContext authzContext;
     @Autowired private ObjectMapper objectMapper;
     @Autowired private JdbcTemplate jdbcTemplate;
-
     private final TestRestClient patchClient = patchCapableClient();
     private final List<UUID> seededRoleIds = new java.util.ArrayList<>();
     private final List<UUID> seededUserIds = new java.util.ArrayList<>();
-
     private UUID workspaceId;
     private String workspaceOwnerUserId;
     private UUID creatorUserId;
@@ -87,20 +68,17 @@ class AgentPrincipalWorkspaceAuthorityMatrixTest extends AbstractReusableIntegra
     private UUID instanceAdminUserId;
     private UUID strangerUserId;
     private final List<UUID> principalIds = new java.util.ArrayList<>();
-
     private static TestRestClient patchCapableClient() {
         TestRestClient client = new TestRestClient(new JdkClientHttpRequestFactory());
         client.setErrorHandler(new org.springframework.web.client.DefaultResponseErrorHandler() {
             @Override
             public boolean hasError(org.springframework.http.client.ClientHttpResponse response)
                     throws java.io.IOException {
-                // 4xx is data here (the matrix asserts codes); only 5xx is a test failure.
                 return response.getStatusCode().is5xxServerError();
             }
         });
         return client;
     }
-
     @AfterEach
     void cleanFixtures() {
         for (UUID principalId : principalIds) {
@@ -130,32 +108,21 @@ class AgentPrincipalWorkspaceAuthorityMatrixTest extends AbstractReusableIntegra
         }
         authzContext.invalidateAll();
     }
-
-    // ------------------------------------------------------------------ the matrix
-
     @Test
     void matrixCreatorOwnsCreatedPrincipalAlongsideWorkspaceAndInstanceAdmins() {
         fixture();
-
-        // ① creator: created_by = creator, bound to the workspace.
         assertCell(identity(creatorUserId), Operation.DISABLE, HttpStatus.NO_CONTENT, null,
                 "① creator may disable its own creation (D-1816 creator channel)");
         assertCell(identity(creatorUserId), Operation.PATCH, HttpStatus.OK, null,
                 "① creator may PATCH its own creation (D-1816 creator channel)");
-
-        // ② workspace admin: MANAGE_WORKSPACE_AGENTS in the workspace that binds the principal.
         assertCell(identity(workspaceAdminUserId), Operation.DISABLE, HttpStatus.NO_CONTENT, null,
                 "② workspace admin may disable a principal its workspace binds (D-206 addition)");
         assertCell(identity(workspaceAdminUserId), Operation.PATCH, HttpStatus.OK, null,
                 "② workspace admin may PATCH the same row (same authority family)");
-
-        // ③ instance admin: MANAGE_AGENT_PRINCIPALS (override channel, unchanged).
         assertCell(identity(instanceAdminUserId), Operation.DISABLE, HttpStatus.NO_CONTENT, null,
                 "③ instance admin keeps the cross-workspace override channel");
         assertCell(identity(instanceAdminUserId), Operation.PATCH, HttpStatus.OK, null,
                 "③ instance admin keeps PATCH through the override channel");
-
-        // ④ stranger: holds none of the four channels and is not the creator.
         assertCell(identity(strangerUserId), Operation.DISABLE, HttpStatus.FORBIDDEN,
                 "AGENT_LIFECYCLE_FORBIDDEN",
                 "④ a stranger must stay refused (D-1816 pairs the creator channel with no relaxation)");
@@ -163,9 +130,6 @@ class AgentPrincipalWorkspaceAuthorityMatrixTest extends AbstractReusableIntegra
                 "AGENT_PRINCIPAL_MANAGE_FORBIDDEN",
                 "④ stranger PATCH must stay refused too");
     }
-
-    // ------------------------------------------------------------------ refutations
-
     @Test
     void revokingTheWorkspaceAtomFlipsTheWorkspaceAdminCellTo403() {
         fixture();
@@ -173,14 +137,12 @@ class AgentPrincipalWorkspaceAuthorityMatrixTest extends AbstractReusableIntegra
                 ToolFaceConstants.MANAGE_WORKSPACE_AGENTS, workspaceId.toString());
         assertCell(identity(workspaceAdminUserId), Operation.DISABLE, HttpStatus.NO_CONTENT, null,
                 "control: with the atom the workspace admin passes");
-
         revoke(seeded.bindingId(), seeded.roleId(), workspaceAdminUserId);
         assertCell(identity(workspaceAdminUserId), Operation.DISABLE, HttpStatus.FORBIDDEN,
                 "AGENT_LIFECYCLE_FORBIDDEN",
                 "refutation: without MANAGE_WORKSPACE_AGENTS the workspace cell must go red — "
                         + "otherwise the gate is 'anyone may pass', not a real door");
     }
-
     @Test
     void revokingTheInstanceAtomFlipsTheInstanceAdminCellTo403() {
         fixture();
@@ -188,32 +150,23 @@ class AgentPrincipalWorkspaceAuthorityMatrixTest extends AbstractReusableIntegra
                 ToolFaceConstants.MANAGE_AGENT_PRINCIPALS, "*");
         assertCell(identity(instanceAdminUserId), Operation.DISABLE, HttpStatus.NO_CONTENT, null,
                 "control: with the atom the instance admin passes");
-
         revoke(seeded.bindingId(), seeded.roleId(), instanceAdminUserId);
         assertCell(identity(instanceAdminUserId), Operation.DISABLE, HttpStatus.FORBIDDEN,
                 "AGENT_LIFECYCLE_FORBIDDEN",
                 "refutation: without MANAGE_AGENT_PRINCIPALS the override channel must close");
     }
-
-    // ------------------------------------------------------------------ request plumbing
-
     private enum Operation { DISABLE, PATCH }
-
     private HttpResponse identity(UUID actorUserId) {
         return new HttpResponse(actorUserId);
     }
-
     private record HttpResponse(UUID actorUserId) {
     }
-
     private void assertCell(HttpResponse actor, Operation operation, HttpStatus expected,
                             String expectedCode, String why) {
         UUID principalId = seedWorkspaceBoundPrincipal();
         ResponseEntity<Map> response = operation == Operation.DISABLE
                 ? call(actor, HttpMethod.POST, "/api/v1/agent-principals/" + principalId + "/disable", null)
                 : call(actor, HttpMethod.PATCH, "/api/v1/agent-principals/" + principalId,
-                        // Memory policy document (a hooks PATCH needs a non-empty
-                        // advisors array, which is not what this matrix is about).
                         Map.of("contextPolicy", Map.of("memory", Map.of("enabled", true))));
         assertEquals(expected, response.getStatusCode(), why + " — body=" + response.getBody());
         if (expectedCode != null) {
@@ -221,20 +174,15 @@ class AgentPrincipalWorkspaceAuthorityMatrixTest extends AbstractReusableIntegra
         }
         principalIds.add(principalId);
     }
-
     private ResponseEntity<Map> call(HttpResponse actor, HttpMethod method, String path, Object body) {
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(TestDataFactory.createGlobalToken(
                 actor.actorUserId().toString(),
                 userRepository.findById(actor.actorUserId()).orElseThrow().getEmail(), "USER", 0));
         headers.setContentType(MediaType.APPLICATION_JSON);
-        // The write face requires an explicit workspace context; authority is evaluated
-        // against the workspaces that bind the principal, not against this header alone.
         headers.set("X-Workspace-Id", workspaceId.toString());
         return patchClient.exchange(url(path), method, new HttpEntity<>(body, headers), Map.class);
     }
-
-    /** A principal created by ① and bound to the workspace. */
     private UUID seedWorkspaceBoundPrincipal() {
         AgentPrincipal principal = TestAgentPrincipals.newUserAgentPrincipal(creatorUserId);
         principal.setName("matrixAgent" + UUID.randomUUID().toString().substring(0, 8));
@@ -246,9 +194,6 @@ class AgentPrincipalWorkspaceAuthorityMatrixTest extends AbstractReusableIntegra
                 principal.getId().toString(), workspaceId.toString(), objectMapper.createArrayNode()));
         return principal.getId();
     }
-
-    // ------------------------------------------------------------------ fixtures
-
     private void fixture() {
         User owner = newUser("matrix-ws-owner");
         workspaceOwnerUserId = owner.getId().toString();
@@ -256,27 +201,20 @@ class AgentPrincipalWorkspaceAuthorityMatrixTest extends AbstractReusableIntegra
         Workspace workspace = workspaceFixture.createOwnedWorkspace("Authority matrix ws",
                 workspaceOwnerUserId);
         workspaceId = workspace.getId();
-
         creatorUserId = newMember("matrix-creator");
         workspaceAdminUserId = newMember("matrix-ws-admin");
         instanceAdminUserId = newMember("matrix-instance-admin");
-        // ④ paired negative: a plain member with no management atom and no creator relation.
         strangerUserId = newMember("matrix-stranger");
-
-        // ② workspace admin: MANAGE_WORKSPACE_AGENTS scoped to this workspace.
         seedManagementAtom(workspaceAdminUserId, AccessScope.WORKSPACE, workspaceId,
                 ToolFaceConstants.MANAGE_WORKSPACE_AGENTS, workspaceId.toString());
-        // ③ instance admin: MANAGE_AGENT_PRINCIPALS at instance scope (override channel).
         seedManagementAtom(instanceAdminUserId, AccessScope.INSTANCE, null,
                 ToolFaceConstants.MANAGE_AGENT_PRINCIPALS, "*");
     }
-
     private UUID newMember(String prefix) {
         User user = newUser(prefix);
         workspaceFixture.bindWorkspaceRole(workspaceId, user.getId(), WorkspaceRole.MEMBER);
         return user.getId();
     }
-
     private User newUser(String prefix) {
         User user = userRepository.saveAndFlush(new User(prefix + "-" + UUID.randomUUID() + "@test.com",
                 "hash", "Matrix " + prefix));
@@ -284,16 +222,8 @@ class AgentPrincipalWorkspaceAuthorityMatrixTest extends AbstractReusableIntegra
         grantDefaultService.ensureUserDefault(user);
         return user;
     }
-
-    /**
-     * Seeds a test-only role carrying exactly one atom, binds it (workspace or instance scope) and
-     * materializes it, mirroring the production path. Returns the binding id so a refutation can
-     * revoke it.
-     */
-    /** A seeded test-only role + binding, so a refutation can revoke exactly that grant. */
     private record Seeded(UUID roleId, UUID bindingId) {
     }
-
     private Seeded seedManagementAtom(UUID userId, String scopeType, UUID scopeId, String atom,
                                       String resource) {
         UUID roleId = UUID.randomUUID();
@@ -309,7 +239,6 @@ class AgentPrincipalWorkspaceAuthorityMatrixTest extends AbstractReusableIntegra
         authzContext.invalidateAll();
         return new Seeded(roleId, binding.getId());
     }
-
     private void revoke(UUID bindingId, UUID roleId, UUID userId) {
         jdbcTemplate.update("DELETE FROM grant_preset_atoms WHERE role_id = ?", roleId);
         jdbcTemplate.update("DELETE FROM grant_preset_bindings WHERE id = ?", bindingId);
@@ -317,8 +246,6 @@ class AgentPrincipalWorkspaceAuthorityMatrixTest extends AbstractReusableIntegra
                 userId);
         authzContext.invalidateAll();
     }
-
-    /** Local copy of the two atom names so the test reads as a matrix (no magic strings inline). */
     private static final class ToolFaceConstants {
         static final String MANAGE_WORKSPACE_AGENTS =
                 com.cc01cc.p.xihe.cp.policy.ToolFaceRegistry.ACTION_MANAGE_WORKSPACE_AGENTS;

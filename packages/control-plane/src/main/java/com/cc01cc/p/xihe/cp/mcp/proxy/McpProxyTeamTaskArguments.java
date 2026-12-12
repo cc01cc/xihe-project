@@ -6,16 +6,12 @@ import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import org.springframework.http.HttpStatus;
-
 import static com.cc01cc.p.xihe.cp.mcp.proxy.McpProxyConstants.TEAM_TASK_GET_TOOL;
 import static com.cc01cc.p.xihe.cp.mcp.proxy.McpProxyConstants.TEAM_TASK_UPDATE_TOOL;
 
-/** Parses and shape-checks the four CP-owned team_task arguments before dispatch. */
 final class McpProxyTeamTaskArguments {
-
     private McpProxyTeamTaskArguments() {
     }
-
     static TeamTaskToolArguments parse(ObjectMapper mapper, String body, String toolName) {
         try {
             JsonNode args = mapper.readTree(body).path("params").path("arguments");

@@ -6,23 +6,11 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
-/**
- * Adapter/format support matrix for external harness history.
- *
- * <p>Four version axes stay separate: harness kind, source format family and
- * version, adapter version, and normalized projection schema version. The
- * registry is derived from the installed adapters instead of a second static
- * product list, so an adapter cannot silently claim a version it did not
- * declare.</p>
- */
 public final class HarnessFormatRegistry {
-
     private final Map<String, AdapterFormat> formats;
-
     private HarnessFormatRegistry(Map<String, AdapterFormat> formats) {
         this.formats = Map.copyOf(formats);
     }
-
     public static HarnessFormatRegistry of(List<HarnessSourceAdapter> adapters) {
         Map<String, AdapterFormat> formats = new LinkedHashMap<>();
         for (HarnessSourceAdapter adapter : adapters) {
@@ -35,13 +23,11 @@ public final class HarnessFormatRegistry {
         }
         return new HarnessFormatRegistry(formats);
     }
-
     public List<AdapterFormat> matrix() {
         return formats.values().stream()
                 .sorted((left, right) -> left.harnessKind().compareTo(right.harnessKind()))
                 .toList();
     }
-
     public Resolution resolve(Detection detection) {
         if (detection == null) {
             return Resolution.unsupported("", "", null,
@@ -89,29 +75,24 @@ public final class HarnessFormatRegistry {
                 null,
                 detection.evidence());
     }
-
     private static String normalize(String value) {
         return value == null ? "" : value.trim().toLowerCase(Locale.ROOT);
     }
-
     public enum Confidence {
         HIGH,
         LOW,
         UNVERIFIED
     }
-
     public enum Status {
         SUPPORTED,
         UNVERIFIED,
         UNSUPPORTED
     }
-
     public enum Completeness {
         FULL,
         PARTIAL,
         METADATA_ONLY
     }
-
     public record AdapterFormat(
             String harnessKind,
             String family,
@@ -121,7 +102,6 @@ public final class HarnessFormatRegistry {
             String projectionDomain,
             Set<Integer> supportedVersions,
             Set<String> capabilities) {
-
         public AdapterFormat {
             if (harnessKind == null || harnessKind.isBlank()) {
                 throw new IllegalArgumentException("harnessKind is required");
@@ -146,26 +126,22 @@ public final class HarnessFormatRegistry {
             capabilities = capabilities == null ? Set.of() : Set.copyOf(capabilities);
         }
     }
-
     public record Detection(
             String harnessKind,
             String formatFamily,
             int formatVersion,
             Confidence confidence,
             String evidence) {
-
         public Detection {
             confidence = confidence == null ? Confidence.UNVERIFIED : confidence;
             evidence = evidence == null ? "" : evidence;
         }
-
         public static Detection unverified(
                 String harnessKind, String formatFamily, int formatVersion, String evidence) {
             return new Detection(harnessKind, formatFamily, formatVersion,
                     Confidence.UNVERIFIED, evidence);
         }
     }
-
     public record Resolution(
             Status status,
             String harnessKind,
@@ -177,7 +153,6 @@ public final class HarnessFormatRegistry {
             Completeness completeness,
             String errorCode,
             String evidence) {
-
         static Resolution unsupported(
                 String harnessKind,
                 String formatFamily,

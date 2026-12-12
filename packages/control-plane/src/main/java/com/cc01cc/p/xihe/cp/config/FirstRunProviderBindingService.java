@@ -12,23 +12,13 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/**
- * Binds the seeded Agent subjects to the provider the first-run wizard just verified.
- *
- * <p>The owner lookup stays here rather than in {@code FirstRunContentSeeder}: the seeder owns seed
- * rows, while this face owns the one authenticated first-run write. The act is deliberately narrow
- * (seeded subject names + catalog-declared model intent), so it cannot patch an unrelated Agent.</p>
- */
 @Service
 public class FirstRunProviderBindingService {
-
     private static final Logger logger = LoggerFactory.getLogger(FirstRunProviderBindingService.class);
-
     private final InstanceOwnershipService ownership;
     private final UserRepository users;
     private final ProviderCatalogService providerCatalog;
     private final FirstRunContentSeeder seeder;
-
     public FirstRunProviderBindingService(InstanceOwnershipService ownership,
                                           UserRepository users,
                                           ProviderCatalogService providerCatalog,
@@ -38,7 +28,6 @@ public class FirstRunProviderBindingService {
         this.providerCatalog = providerCatalog;
         this.seeder = seeder;
     }
-
     @Transactional
     public int bindSeededAgents(String actorUserId, String providerId) {
         if (providerId == null || providerId.isBlank()) {
@@ -60,12 +49,6 @@ public class FirstRunProviderBindingService {
                 normalizedProviderId, actorUserId, updated);
         return updated;
     }
-
-    /**
-     * The packaged lane has an instance-owner pointer before the wizard starts. The onboarding lane
-     * may not have claimed ownership yet, so its first committed account is the same seed owner the
-     * content trigger used; requiring both would leave the normal two-step install deadlocked.
-     */
     private User firstRunOwner(String actorUserId) {
         var ownerId = ownership.current().ownerUserId();
         if (ownerId != null) {

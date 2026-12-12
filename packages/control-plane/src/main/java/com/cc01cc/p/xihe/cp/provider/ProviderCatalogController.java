@@ -5,19 +5,15 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
-
 import java.util.Map;
 
 @RestController
 @RequestMapping("/api/v1/provider-catalog")
 public class ProviderCatalogController {
-
     private final ProviderCatalogService catalog;
-
     public ProviderCatalogController(ProviderCatalogService catalog) {
         this.catalog = catalog;
     }
-
     @PreAuthorize("isAuthenticated()")
     @GetMapping
     public ResponseEntity<?> list() {
@@ -26,4 +22,3 @@ public class ProviderCatalogController {
                 "providers", catalog.list()));
     }
 }
-

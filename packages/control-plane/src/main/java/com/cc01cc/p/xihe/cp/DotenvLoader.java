@@ -14,19 +14,7 @@ import java.util.regex.Pattern;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-/**
- * Module-local env chain loader.
- *
- * <p>Single-authority loader for the Control Plane: CLI {@code --set} &gt; process env snapshot &gt;
- * file chain ({@code .env} → {@code .env.$XIHE_ENV} → {@code .env.local}) &gt; code default.
- * {@code scripts/run-with-log.sh} no longer sources env files.
- *
- * <p>Values land in {@link System#setProperty(String, String)} so Spring's Environment resolves
- * them (same channel the previous two-level loader used). Already-set OS env and system properties
- * win over file values; CLI overrides win over everything and are logged masked.
- */
 public final class DotenvLoader {
-
     private static final Logger logger = LoggerFactory.getLogger(DotenvLoader.class);
     private static final int MAX_DEPTH = 5;
     private static final String BOOTSTRAP_ENV_KEY = "XIHE_ENV";
@@ -36,7 +24,6 @@ public final class DotenvLoader {
             List.of(".env", ".env.dev", ".env.test", ".env.prod", ".env.example");
     private static final Pattern INTERPOLATION =
             Pattern.compile("\\$\\{([A-Za-z_][A-Za-z0-9_]*)(?::-([^}]*))?\\}");
-    /** §1.5: undefined interpolation escalates from WARN to ERROR for fail-fast keys. */
     private static final Set<String> CRITICAL_KEYS = Set.of(
             "XIHE_CP_JWT_SECRET",
             "XIHE_RUNTIME_INBOUND_TOKEN",
@@ -46,9 +33,7 @@ public final class DotenvLoader {
             "XIHE_CP_PROVIDER_CREDENTIALS_KEY",
             "XIHE_CP_CREDENTIALS_KEY",
             "XIHE_CP_CREDENTIALS_KEY_RING");
-
     private DotenvLoader() {}
-
     public static void load(String[] args) {
         Map<String, String> overrides = parseCliOverrides(args);
         if ("0".equals(bootstrapValue(LOAD_DOTENV_KEY))) {
@@ -60,7 +45,6 @@ public final class DotenvLoader {
             applyCliOverrides(overrides);
             return;
         }
-
         String envName = overrides.getOrDefault(
                 BOOTSTRAP_ENV_KEY,
                 bootstrapValue(BOOTSTRAP_ENV_KEY) == null ? "dev" : bootstrapValue(BOOTSTRAP_ENV_KEY));
@@ -73,7 +57,6 @@ public final class DotenvLoader {
                         root.resolve(".env"),
                         root.resolve(".env." + envName),
                         root.resolve(".env.local"));
-
         Map<String, String> lookup = new HashMap<>(snapshot);
         boolean loadedAny = false;
         for (Path file : files) {
@@ -84,7 +67,6 @@ public final class DotenvLoader {
             Map<String, String> entries = parseFile(file, lookup);
             for (Map.Entry<String, String> entry : entries.entrySet()) {
                 String key = entry.getKey();
-                // §1.2 step 4: later file wins inside the chain, but never over the snapshot.
                 if (snapshot.get(key) == null && !propertySnapshot.contains(key)) {
                     System.setProperty(key, entry.getValue());
                     logger.debug("Env loaded: {}=*** (source={})", key, file.getFileName());
@@ -97,8 +79,6 @@ public final class DotenvLoader {
         }
         applyCliOverrides(overrides);
     }
-
-    /** Parse {@code --set KEY=VALUE} / {@code --set=KEY=VALUE} pairs (values may contain '='). */
     static Map<String, String> parseCliOverrides(String[] args) {
         Map<String, String> overrides = new LinkedHashMap<>();
         int index = 0;
@@ -125,8 +105,6 @@ public final class DotenvLoader {
         }
         return overrides;
     }
-
-    /** Resolve {@code ${VAR}} / {@code ${VAR:-default}}; undefined without default → WARN + empty. */
     static String interpolate(String value, Map<String, String> lookup) {
         Matcher matcher = INTERPOLATION.matcher(value);
         StringBuilder builder = new StringBuilder();
@@ -150,7 +128,6 @@ public final class DotenvLoader {
         matcher.appendTail(builder);
         return builder.toString();
     }
-
     static Path findProjectRoot() {
         Path cwd = Paths.get(System.getProperty("user.dir")).toAbsolutePath().normalize();
         for (int i = 0; i < MAX_DEPTH; i++) {
@@ -168,7 +145,6 @@ public final class DotenvLoader {
         }
         return null;
     }
-
     private static Map<String, String> parseFile(Path file, Map<String, String> lookup) {
         Dotenv dotenv = Dotenv.configure()
                 .directory(file.getParent().toString())
@@ -180,7 +156,6 @@ public final class DotenvLoader {
         }
         return entries;
     }
-
     private static void applyCliOverrides(Map<String, String> overrides) {
         for (String key : overrides.keySet()) {
             logger.info("CLI override: {}=***", key);
@@ -189,13 +164,10 @@ public final class DotenvLoader {
             System.setProperty(entry.getKey(), entry.getValue());
         }
     }
-
     private static Path resolveEnvFile(Path root, String value) {
         Path candidate = Paths.get(value);
         return candidate.isAbsolute() ? candidate : root.resolve(candidate);
     }
-
-    /** Bootstrap variables read from CLI/system env, with a system-property fallback for tests. */
     private static String bootstrapValue(String key) {
         String envValue = System.getenv(key);
         return envValue != null ? envValue : System.getProperty(key);

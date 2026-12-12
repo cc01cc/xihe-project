@@ -8,7 +8,6 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.stereotype.Component;
-
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -19,20 +18,11 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
-/**
- * The starter skill set is content, not Java string literals. Each body lives under
- * {@code src/main/resources/skills/}; the database row keeps its source path, trust, version and
- * conservative token estimate so the existing Agent injection budget remains the only truncation
- * authority.
- */
 @Component
 public class FirstRunSkillSeeder {
-
     private static final Logger logger = LoggerFactory.getLogger(FirstRunSkillSeeder.class);
     private static final int SEED_BODY_TOKEN_BUDGET = 2_000;
-
     public record StarterSkill(String name, String description, String resource) {}
-
     public static final List<StarterSkill> STARTER_SKILLS = List.of(
             new StarterSkill("create-skill",
                     "Turn a repeated workflow into a reusable, versioned Skill.",
@@ -43,18 +33,15 @@ public class FirstRunSkillSeeder {
             new StarterSkill("code-review",
                     "Review a change against its contract, root cause and same-source consumers.",
                     "skills/code-review.md"));
-
     private final SkillRepository skills;
     private final SkillBindingRepository bindings;
     private final AgentPrincipalRepository principals;
-
     public FirstRunSkillSeeder(SkillRepository skills, SkillBindingRepository bindings,
                                AgentPrincipalRepository principals) {
         this.skills = skills;
         this.bindings = bindings;
         this.principals = principals;
     }
-
     public Result seed(User admin) {
         Optional<AgentPrincipal> lead = findLead(admin.getId().toString());
         if (lead.isEmpty()) {
@@ -86,12 +73,6 @@ public class FirstRunSkillSeeder {
                 STARTER_SKILLS.size(), existing, warnings.size());
         return new Result(STARTER_SKILLS.size(), created, existing, List.copyOf(warnings));
     }
-
-    /**
-     * DB truth for the starter set: every declared definition exists at instance scope and is
-     * bound to the seeded Lead. The seed journal is not allowed to answer this question — a
-     * database reset leaves the journal behind and used to make the whole seed a no-op.
-     */
     public boolean starterSetPresent(String creatorUserId) {
         Optional<AgentPrincipal> lead = findLead(creatorUserId);
         if (lead.isEmpty()) {
@@ -110,13 +91,11 @@ public class FirstRunSkillSeeder {
         }
         return true;
     }
-
     private Optional<AgentPrincipal> findLead(String creatorUserId) {
         return principals.findByCreatedByUserId(creatorUserId).stream()
                 .filter(principal -> "Lead".equals(principal.getName()))
                 .findFirst();
     }
-
     private Skill seedDefinition(User admin, StarterSkill starter, List<String> warnings)
             throws IOException {
         Optional<Skill> existing = skills.findQualified(starter.name(),
@@ -152,7 +131,6 @@ public class FirstRunSkillSeeder {
                 starter.name(), tokens, starter.resource());
         return skills.saveAndFlush(skill);
     }
-
     private boolean bindLead(User admin, AgentPrincipal lead, Skill skill) {
         if (bindings.countExact(skill.getId(), SkillBinding.SUBJECT_AGENT_PRINCIPAL,
                 lead.getId(), SkillBinding.SCOPE_INSTANCE, null) > 0) {
@@ -170,7 +148,6 @@ public class FirstRunSkillSeeder {
         logger.info("seed-skills: bound skill={} to Lead principalId={}", skill.getName(), lead.getId());
         return true;
     }
-
     private static String sha256(String value) {
         try {
             return HexFormat.of().formatHex(
@@ -179,7 +156,6 @@ public class FirstRunSkillSeeder {
             throw new IllegalStateException("SHA-256 is required by the Skill storage contract", impossible);
         }
     }
-
     public record Result(int definitions, int bindingsCreated, int bindingsExisting,
                          List<String> warnings) {}
 }

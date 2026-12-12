@@ -2,7 +2,6 @@ package com.cc01cc.p.xihe.cp.chat;
 
 import com.cc01cc.p.xihe.cp.support.TestAgentPrincipals;
 import com.cc01cc.p.xihe.cp.integration.WorkspaceFixture;
-
 import com.cc01cc.p.xihe.cp.AbstractIntegrationTest;
 import com.cc01cc.p.xihe.cp.auth.AuthResponse;
 import com.cc01cc.p.xihe.cp.auth.RegisterRequest;
@@ -42,12 +41,10 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.web.client.HttpServerErrorException;
-
 import java.io.IOException;
 import java.time.Instant;
 import java.util.Map;
 import java.util.UUID;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -56,7 +53,6 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class SessionForkFailureInjectionIntegrationTest extends AbstractIntegrationTest {
-
     @Autowired private ObjectMapper objectMapper;
     @Autowired private UserRepository userRepository;
     @Autowired private WorkspaceRepository workspaceRepository;
@@ -65,7 +61,6 @@ class SessionForkFailureInjectionIntegrationTest extends AbstractIntegrationTest
     @Autowired private AuthorizationGrantRepository authorizationGrantRepository;
     @Autowired private WorkspaceAgentRepository workspaceAgentRepository;
     @Autowired private SessionRepository sessionRepository;
-
     @Autowired
     private com.cc01cc.p.xihe.cp.provider.repository.ProviderConnectionRepository providerConnectionRepository;
     @Autowired private SessionService sessionService;
@@ -75,12 +70,10 @@ class SessionForkFailureInjectionIntegrationTest extends AbstractIntegrationTest
     @Autowired private JdbcTemplate jdbcTemplate;
     @Autowired private BranchPathService branchPathService;
     @Autowired private EventStoreService eventStoreService;
-
     private String userId;
     private String workspaceId;
     private String authToken;
     private UUID principalId;
-
     @BeforeEach
     void registerUserAndWorkspace() throws Exception {
         String email = "session-fork-fail-" + UUID.randomUUID().toString().substring(0, 8) + "@test.com";
@@ -91,7 +84,6 @@ class SessionForkFailureInjectionIntegrationTest extends AbstractIntegrationTest
                 AuthResponse.class);
         assertEquals(HttpStatus.CREATED, registered.getStatusCode());
         authToken = registered.getBody().getAccessToken();
-
         User user = userRepository.findByEmail(email).orElseThrow();
         userId = user.getId().toString();
         workspaceId = workspaceFixture.ensureOwnedWorkspace(user.getId()).getId().toString();
@@ -100,7 +92,6 @@ class SessionForkFailureInjectionIntegrationTest extends AbstractIntegrationTest
         }
         principalId = createBoundPrincipal();
     }
-
     @Test
     void requestRowInsertFailureLeavesNoReservationAndRetryAfterDropSucceeds() throws Exception {
         Source source = createSource("request row insert failure prompt");
@@ -109,12 +100,10 @@ class SessionForkFailureInjectionIntegrationTest extends AbstractIntegrationTest
         String table = "session_fork_requests";
         try {
             installTrigger(trigger, table, "NEW.idempotency_key = '" + key + "'");
-
             HttpServerErrorException.InternalServerError failure = assertThrows(
                     HttpServerErrorException.InternalServerError.class,
                     () -> postFork(source, key, source.anchorMessageId()));
             assertProblemCode(failure, "INTERNAL_ERROR");
-
             assertFalse(forkRequestRepository.findBySourceSessionIdAndIdempotencyKey(
                             source.session().getId(), key).isPresent(),
                     "a rejected request-row insert must roll back its reservation");
@@ -125,7 +114,6 @@ class SessionForkFailureInjectionIntegrationTest extends AbstractIntegrationTest
         } finally {
             dropTrigger(trigger, table);
         }
-
         ResponseEntity<Map> retried = postFork(source, key, source.anchorMessageId());
         assertEquals(HttpStatus.CREATED, retried.getStatusCode());
         assertNotNull(retried.getBody().get("id"));
@@ -134,7 +122,6 @@ class SessionForkFailureInjectionIntegrationTest extends AbstractIntegrationTest
         assertEquals(SessionForkRequest.COMPLETED, request.getState());
         assertEquals(1, forkChildCount(source));
     }
-
     @Test
     void childSessionInsertFailureHidesChildAndSameKeyRetryReusesReservedId() throws Exception {
         Source source = createSource("child session insert failure prompt");
@@ -145,12 +132,10 @@ class SessionForkFailureInjectionIntegrationTest extends AbstractIntegrationTest
         try {
             installTrigger(trigger, table, "NEW.kind = 'fork' "
                     + "AND NEW.spawned_from_session_id = '" + source.session().getId() + "'");
-
             HttpServerErrorException.InternalServerError failure = assertThrows(
                     HttpServerErrorException.InternalServerError.class,
                     () -> postFork(source, key, source.anchorMessageId()));
             assertProblemCode(failure, "INTERNAL_ERROR");
-
             SessionForkRequest request = forkRequestRepository
                     .findBySourceSessionIdAndIdempotencyKey(source.session().getId(), key).orElseThrow();
             reservedChildId = request.getChildSessionId();
@@ -163,7 +148,6 @@ class SessionForkFailureInjectionIntegrationTest extends AbstractIntegrationTest
         } finally {
             dropTrigger(trigger, table);
         }
-
         ResponseEntity<Map> retried = postFork(source, key, source.anchorMessageId());
         assertEquals(HttpStatus.CREATED, retried.getStatusCode());
         assertEquals(reservedChildId.toString(), retried.getBody().get("id"),
@@ -172,7 +156,6 @@ class SessionForkFailureInjectionIntegrationTest extends AbstractIntegrationTest
                 forkRequestRepository.findById(reservedChildId).orElseThrow().getState());
         assertEquals(1, forkChildCount(source));
     }
-
     @Test
     void grantTripwireDoesNotFireBecauseForkPublishesNoAgentGrantRow() throws Exception {
         Source source = createSource("grant tripwire prompt");
@@ -181,7 +164,6 @@ class SessionForkFailureInjectionIntegrationTest extends AbstractIntegrationTest
         String table = "grants";
         try {
             installTrigger(trigger, table, "NEW.subject_type = 'agent'");
-
             ResponseEntity<Map> response = postFork(source, key, source.anchorMessageId());
             assertEquals(HttpStatus.CREATED, response.getStatusCode());
             String childId = (String) response.getBody().get("id");
@@ -200,7 +182,6 @@ class SessionForkFailureInjectionIntegrationTest extends AbstractIntegrationTest
             dropTrigger(trigger, table);
         }
     }
-
     @Test
     void childMessageInsertFailureRollsBackPublishAndLeavesRetryableRequest() throws Exception {
         String marker = "fork-fail-message-" + UUID.randomUUID();
@@ -210,12 +191,10 @@ class SessionForkFailureInjectionIntegrationTest extends AbstractIntegrationTest
         String table = "messages";
         try {
             installTrigger(trigger, table, "NEW.content = '" + marker + "'");
-
             HttpServerErrorException.InternalServerError failure = assertThrows(
                     HttpServerErrorException.InternalServerError.class,
                     () -> postFork(source, key, source.anchorMessageId()));
             assertProblemCode(failure, "INTERNAL_ERROR");
-
             SessionForkRequest request = forkRequestRepository
                     .findBySourceSessionIdAndIdempotencyKey(source.session().getId(), key).orElseThrow();
             assertEquals(SessionForkRequest.RETRYABLE, request.getState());
@@ -226,7 +205,6 @@ class SessionForkFailureInjectionIntegrationTest extends AbstractIntegrationTest
             dropTrigger(trigger, table);
         }
     }
-
     @Test
     void seedEventInsertFailureRollsBackPublishAndLeavesRetryableRequest() throws Exception {
         Source source = createSource("seed event insert failure prompt");
@@ -235,12 +213,10 @@ class SessionForkFailureInjectionIntegrationTest extends AbstractIntegrationTest
         String table = "context_events";
         try {
             installTrigger(trigger, table, "NEW.event_type = 'session.forked'");
-
             HttpServerErrorException.InternalServerError failure = assertThrows(
                     HttpServerErrorException.InternalServerError.class,
                     () -> postFork(source, key, source.anchorMessageId()));
             assertProblemCode(failure, "INTERNAL_ERROR");
-
             SessionForkRequest request = forkRequestRepository
                     .findBySourceSessionIdAndIdempotencyKey(source.session().getId(), key).orElseThrow();
             assertEquals(SessionForkRequest.RETRYABLE, request.getState());
@@ -251,7 +227,6 @@ class SessionForkFailureInjectionIntegrationTest extends AbstractIntegrationTest
             dropTrigger(trigger, table);
         }
     }
-
     private void installTrigger(String triggerName, String table, String whenClause) {
         jdbcTemplate.execute("CREATE OR REPLACE FUNCTION " + triggerName + "() RETURNS trigger "
                 + "LANGUAGE plpgsql AS $$ BEGIN "
@@ -260,7 +235,6 @@ class SessionForkFailureInjectionIntegrationTest extends AbstractIntegrationTest
         jdbcTemplate.execute("CREATE TRIGGER " + triggerName + " BEFORE INSERT ON " + table
                 + " FOR EACH ROW WHEN (" + whenClause + ") EXECUTE FUNCTION " + triggerName + "()");
     }
-
     private void dropTrigger(String triggerName, String table) {
         try {
             jdbcTemplate.execute("DROP TRIGGER IF EXISTS " + triggerName + " ON " + table);
@@ -270,20 +244,17 @@ class SessionForkFailureInjectionIntegrationTest extends AbstractIntegrationTest
                     .warn("session fork failure trigger cleanup failed: {}", e.getMessage(), e);
         }
     }
-
     private void assertProblemCode(HttpServerErrorException failure, String expectedCode) throws IOException {
         JsonNode problem = objectMapper.readTree(failure.getResponseBodyAsString());
         assertEquals(expectedCode, problem.path("code").asText());
         assertFalse(problem.has("childSessionId"),
                 "a rejected fork must not disclose its reserved child Session id");
     }
-
     private int forkChildCount(Source source) {
         return jdbcTemplate.queryForObject(
                 "select count(*) from sessions where kind = ? and spawned_from_session_id = ?",
                 Integer.class, Session.KIND_FORK, source.session().getId());
     }
-
     private Source createSource(String promptContent) throws Exception {
         com.cc01cc.p.xihe.cp.provider.entity.ProviderConnection chatConnection = ChatBindingTestSupport.ensureChatConnection(
                 providerConnectionRepository, "USER", userId, "fork-failure-" + UUID.randomUUID().toString().substring(0, 8), "openai");
@@ -297,7 +268,6 @@ class SessionForkFailureInjectionIntegrationTest extends AbstractIntegrationTest
         run.setTerminalAt(Instant.now());
         run.setTerminalOutcome("success");
         run = chatRunRepository.saveAndFlush(run);
-
         Message userMessage = new Message(source.getId().toString(), MessageRole.USER, promptContent);
         userMessage.setRunId(runId);
         userMessage.setBranchId(branchId);
@@ -309,7 +279,6 @@ class SessionForkFailureInjectionIntegrationTest extends AbstractIntegrationTest
         run.setUserMessageId(userMessage.getId().toString());
         run.setAssistantMessageId(assistantMessage.getId().toString());
         chatRunRepository.saveAndFlush(run);
-
         eventStoreService.append(source.getId().toString(), workspaceId, userId,
                 "prompt.admitted", Map.of("message", Map.of("role", "human", "content", promptContent)),
                 runId, branchId);
@@ -318,7 +287,6 @@ class SessionForkFailureInjectionIntegrationTest extends AbstractIntegrationTest
                 runId, branchId);
         return new Source(source, branchId, assistantMessage.getId().toString());
     }
-
     private UUID createBoundPrincipal() throws Exception {
         AgentPrincipal principal = TestAgentPrincipals.newUserAgentPrincipal(UUID.fromString(userId));
         principal.setName("Session fork failure principal");
@@ -327,7 +295,6 @@ class SessionForkFailureInjectionIntegrationTest extends AbstractIntegrationTest
         snapshot.set("permissions", objectMapper.createArrayNode());
         principal.setTemplateSnapshot(snapshot);
         principal = agentPrincipalRepository.saveAndFlush(principal);
-
         AuthorizationGrant grant = new AuthorizationGrant();
         grant.setGranterType("user");
         grant.setGranterId(UUID.fromString(userId));
@@ -341,7 +308,6 @@ class SessionForkFailureInjectionIntegrationTest extends AbstractIntegrationTest
         workspaceAgentRepository.saveAndFlush(new WorkspaceAgent(principal.getId().toString(), workspaceId, cap));
         return principal.getId();
     }
-
     private ResponseEntity<Map> postFork(Source source, String idempotencyKey, String anchorMessageId) {
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(authToken);
@@ -353,6 +319,5 @@ class SessionForkFailureInjectionIntegrationTest extends AbstractIntegrationTest
         return restClient.exchange(url("/api/v1/sessions/" + source.session().getId() + "/fork"),
                 HttpMethod.POST, new HttpEntity<>(body, headers), Map.class);
     }
-
     private record Source(Session session, String branchId, String anchorMessageId) { }
 }

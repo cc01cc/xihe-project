@@ -14,30 +14,18 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
-
 import java.util.Map;
 
-/**
- * The session-level isolation switch.
- *
- * <p>Read uses the same session read predicate as the config face (owner or invited readable
- * human); write reuses {@link SessionConfigWriteGuard} so the owner / {@code
- * MANAGE_SESSION_CONFIG} rule is not duplicated. The switch changes only the <b>next</b> Run:
- * existing {@code chat_runs.permission_snapshot} rows are never touched.</p>
- */
 @RestController
 @RequestMapping("/api/v1/sessions/{sessionId}/isolation")
 public class SessionIsolationController {
-
     private final SessionService sessionService;
     private final SessionConfigWriteGuard writeGuard;
-
     public SessionIsolationController(SessionService sessionService,
                                       SessionConfigWriteGuard writeGuard) {
         this.sessionService = sessionService;
         this.writeGuard = writeGuard;
     }
-
     @PreAuthorize("isAuthenticated()")
     @GetMapping
     public ResponseEntity<?> get(@PathVariable String sessionId) {
@@ -53,7 +41,6 @@ public class SessionIsolationController {
             return problem(e);
         }
     }
-
     @PreAuthorize("isAuthenticated()")
     @PatchMapping
     public ResponseEntity<?> patch(@PathVariable String sessionId,
@@ -82,14 +69,12 @@ public class SessionIsolationController {
             return problem(e);
         }
     }
-
     private static Map<String, Object> view(Session session) {
         return Map.of(
                 "sessionId", session.getId().toString(),
                 "isolation", session.getIsolationMode() == null
                         ? Session.ISOLATION_WORKSPACE : session.getIsolationMode());
     }
-
     private static ResponseEntity<Map<String, Object>> problem(CpApiException e) {
         return ProblemDetailsHandler.problemResponse(e.getStatus(), e.getCode(), e.getMessage());
     }

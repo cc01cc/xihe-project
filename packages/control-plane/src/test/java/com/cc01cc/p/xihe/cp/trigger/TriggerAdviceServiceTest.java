@@ -27,12 +27,10 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.transaction.support.TransactionTemplate;
-
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -40,9 +38,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-/** PostgreSQL lane for durable approval advice: transaction, timeout, replay and crash recovery. */
 class TriggerAdviceServiceTest {
-
     private static final ObjectMapper MAPPER = new ObjectMapper();
     private static TestDatabaseProvider.DatabaseRef database;
     private static JdbcTemplate jdbc;
@@ -51,7 +47,6 @@ class TriggerAdviceServiceTest {
     private static TriggerEventPublisher publisher;
     private static TriggerDeliveryStore deliveries;
     private static TriggerFanoutService fanout;
-
     @BeforeAll
     static void migrate() {
         database = TestDatabaseProvider.emptyDatabase("trigger1709");
@@ -70,13 +65,11 @@ class TriggerAdviceServiceTest {
         deliveries = new TriggerDeliveryStore(jdbc);
         fanout = new TriggerFanoutService(events, deliveries, manager, 100);
     }
-
     @BeforeEach
     void clean() {
         jdbc.execute("TRUNCATE human_notifications, trigger_deliveries, "
                 + "trigger_subscriptions, trigger_events CASCADE");
     }
-
     @Test
     void eventAndDurableAdviceProduceOnePatchWithoutCreatingExecutionObjects() throws Exception {
         Fixture fixture = fixture();
@@ -85,10 +78,8 @@ class TriggerAdviceServiceTest {
         assertEquals(1, fanout.fanOutOnce());
         TriggerAdviceService service = service(List.of(new FixedAdvisor(
                 "context-guard", HookVerdict.allow("safe path"))), 500L);
-
         assertEquals(1, service.runOnce());
         assertEquals(0, service.runOnce());
-
         TriggerRecords.DeliveryView delivery = delivery(fixture);
         assertEquals(TriggerTypes.DeliveryStatus.SUCCEEDED, delivery.status());
         assertEquals(1, delivery.attempts());
@@ -100,7 +91,6 @@ class TriggerAdviceServiceTest {
         assertEquals(1, count("sessions", fixture.workspaceId()));
         assertEquals(0, count("workspace_jobs", fixture.workspaceId()));
     }
-
     @Test
     void duplicateAdviceDeliveryDoesNotAppendASecondPatch() throws Exception {
         Fixture fixture = fixture();
@@ -109,7 +99,6 @@ class TriggerAdviceServiceTest {
         fanout.fanOutOnce();
         TriggerAdviceService service = service(List.of(new FixedAdvisor(
                 "context-guard", HookVerdict.allow("safe path"))), 500L);
-
         assertEquals(1, service.runOnce());
         jdbc.update("""
                 UPDATE trigger_deliveries
@@ -118,14 +107,12 @@ class TriggerAdviceServiceTest {
                     lease_owner = NULL, lease_expires_at = NULL, finished_at = NULL
                 """);
         assertEquals(1, service.runOnce());
-
         TriggerRecords.DeliveryView delivery = delivery(fixture);
         assertEquals(1, delivery.attempts());
         assertEquals("advice:presented:context-guard", delivery.resultRef());
         assertEquals(1, MAPPER.readTree(summary(fixture))
                 .path("hooks").path("advisors").size());
     }
-
     @Test
     void timeoutSettlesAsAskExactlyOnceAndNeverRetries() throws Exception {
         Fixture fixture = fixture();
@@ -133,17 +120,14 @@ class TriggerAdviceServiceTest {
         publish(fixture);
         fanout.fanOutOnce();
         TriggerAdviceService service = service(List.of(new SlowAdvisor()), 100L);
-
         assertEquals(1, service.runOnce());
         assertEquals(0, service.runOnce());
-
         TriggerRecords.DeliveryView delivery = delivery(fixture);
         assertEquals(TriggerTypes.DeliveryStatus.SUCCEEDED, delivery.status());
         assertEquals(1, delivery.attempts());
         assertEquals("advice:ask:timeout", delivery.resultRef());
         assertTrue(MAPPER.readTree(summary(fixture)).path("hooks").isMissingNode());
     }
-
     @Test
     void exceptionSettlesAsAskExactlyOnceAndNeverRetries() throws Exception {
         Fixture fixture = fixture();
@@ -151,17 +135,14 @@ class TriggerAdviceServiceTest {
         publish(fixture);
         fanout.fanOutOnce();
         TriggerAdviceService service = service(List.of(new FailingAdvisor()), 500L);
-
         assertEquals(1, service.runOnce());
         assertEquals(0, service.runOnce());
-
         TriggerRecords.DeliveryView delivery = delivery(fixture);
         assertEquals(TriggerTypes.DeliveryStatus.SUCCEEDED, delivery.status());
         assertEquals(1, delivery.attempts());
         assertEquals("advice:ask:context-guard", delivery.resultRef());
         assertTrue(MAPPER.readTree(summary(fixture)).path("hooks").isMissingNode());
     }
-
     @Test
     void expiredLeaseRecoversAsAskAndDoesNotRetry() throws Exception {
         Fixture fixture = fixture();
@@ -175,16 +156,13 @@ class TriggerAdviceServiceTest {
                 """);
         TriggerAdviceService service = service(List.of(
                 new FixedAdvisor("context-guard", HookVerdict.deny("must not run"))), 500L);
-
         assertEquals(0, service.runOnce());
-
         TriggerRecords.DeliveryView delivery = delivery(fixture);
         assertEquals(TriggerTypes.DeliveryStatus.SUCCEEDED, delivery.status());
         assertEquals(1, delivery.attempts());
         assertEquals("advice:ask:lease_expired", delivery.resultRef());
         assertTrue(MAPPER.readTree(summary(fixture)).path("hooks").isMissingNode());
     }
-
     @Test
     void approvalAndEventInsertRollBackTogether() {
         Fixture fixture = fixture();
@@ -200,7 +178,6 @@ class TriggerAdviceServiceTest {
                 "SELECT COUNT(*) FROM trigger_events WHERE source_id = ?",
                 Integer.class, requestId.toString()));
     }
-
     @Test
     void hookProjectionMaterializesOneAdviceAndDisablesItWhenRemoved() throws Exception {
         Fixture fixture = fixture();
@@ -217,11 +194,9 @@ class TriggerAdviceServiceTest {
         PrincipalSettingsSupport.AdviceProjection projection =
                 new PrincipalSettingsSupport.AdviceProjection(
                         jdbc, principals, bindings, deliveries, MAPPER);
-
         projection.reconcile(fixture.principalId());
         projection.reconcile(fixture.principalId());
         assertEquals(1, adviceSubscriptions(fixture.principalId()));
-
         jdbc.update("""
                 UPDATE trigger_subscriptions
                 SET enabled_since = CURRENT_TIMESTAMP - INTERVAL '1 second'
@@ -231,7 +206,6 @@ class TriggerAdviceServiceTest {
         assertEquals(1, fanout.fanOutOnce());
         principal.setHooks(null);
         projection.reconcile(fixture.principalId());
-
         assertEquals(1, adviceSubscriptions(fixture.principalId()));
         assertEquals(1, jdbc.queryForObject("""
                 SELECT COUNT(*)
@@ -246,7 +220,6 @@ class TriggerAdviceServiceTest {
                 )
                 """, String.class, fixture.principalId()));
     }
-
     @Test
     void aDisabledAdviceSubscriptionProducesNoDeliveryAndRunsNoAdvisor() throws Exception {
         Fixture fixture = fixture();
@@ -261,7 +234,6 @@ class TriggerAdviceServiceTest {
                 WHERE id = ?
                 """, subscriptionId);
         publish(fixture);
-
         assertEquals(1, fanout.fanOutOnce(), "the event itself is still durable");
         assertEquals(0, jdbc.queryForObject("""
                 SELECT COUNT(*) FROM trigger_deliveries
@@ -274,12 +246,8 @@ class TriggerAdviceServiceTest {
         assertEquals(0, service.runOnce(), "there is no delivery to lease");
         assertEquals(0, evaluations[0], "the advisor must not be invoked for a disabled subscription");
     }
-
     @Test
     void migrationRewritesTheSeededGuardTemplateWire() {
-        // V271 removes the retired entry from the surviving instance document. A database that
-        // migrated only through V267 has no instance template document at all (absence and removal
-        // are both "the retired template is not projected").
         List<String> templates = jdbc.queryForList("""
                 SELECT config_value
                 FROM config
@@ -292,7 +260,6 @@ class TriggerAdviceServiceTest {
             assertFalse(document.contains("\"approval.ask\""), document);
         }
     }
-
     private static TriggerAdviceService service(List<HookAdvisor> advisors, long timeoutMillis) {
         DataSourceTransactionManager manager = new DataSourceTransactionManager(
                 new DriverManagerDataSource(database.jdbcUrl(), database.username(),
@@ -302,7 +269,6 @@ class TriggerAdviceServiceTest {
                         new HookAdvisorRegistry(advisors)),
                 manager, timeoutMillis, 20);
     }
-
     private static void subscribe(Fixture fixture, String kind) {
         ObjectNode actionSpec = MAPPER.createObjectNode().put("advisorKind", kind);
         deliveries.insertSubscription(new TriggerRecords.Subscription(
@@ -312,12 +278,10 @@ class TriggerAdviceServiceTest {
                 actionSpec, true, Instant.now().minusSeconds(1), 0,
                 "agent", fixture.principalId()));
     }
-
     private static void publish(Fixture fixture) {
         transaction.executeWithoutResult(status -> publisher.publish(event(fixture,
                 fixture.requestId(), fixture.workspaceId())));
     }
-
     private static TriggerRecords.EventDraft event(Fixture fixture, UUID requestId,
                                                    UUID workspaceId) {
         ObjectNode payload = MAPPER.createObjectNode()
@@ -335,7 +299,6 @@ class TriggerAdviceServiceTest {
                 "approval", requestId.toString(), null, TriggerTypes.Visibility.SESSION,
                 Instant.now(), payload, fixture.runId().toString(), null, null, 0);
     }
-
     private static Fixture fixture() {
         UUID userId = UUID.randomUUID();
         UUID workspaceId = UUID.randomUUID();
@@ -383,7 +346,6 @@ class TriggerAdviceServiceTest {
         insertApproval(fixture, requestId);
         return fixture;
     }
-
     private static void insertApproval(Fixture fixture, UUID requestId) {
         jdbc.update("""
                 INSERT INTO approval_requests (
@@ -395,13 +357,11 @@ class TriggerAdviceServiceTest {
                         Instant.now().plusSeconds(300)),
                 "{\"effect\":\"ask\",\"actionClass\":\"write\"}");
     }
-
     private static String summary(Fixture fixture) {
         return jdbc.queryForObject(
                 "SELECT policy_summary FROM approval_requests WHERE request_id = ?",
                 String.class, fixture.requestId());
     }
-
     private static TriggerRecords.DeliveryView delivery(Fixture fixture) {
         return jdbc.queryForObject("""
                         SELECT d.id, d.event_id, d.subscription_id, d.action_kind, d.status,
@@ -426,12 +386,10 @@ class TriggerAdviceServiceTest {
                                 : rs.getTimestamp("lease_expires_at").toInstant(),
                         rs.getString("result_ref")), fixture.workspaceId());
     }
-
     private static int count(String table, UUID workspaceId) {
         return jdbc.queryForObject("SELECT COUNT(*) FROM " + table
                 + " WHERE workspace_id = ?", Integer.class, workspaceId);
     }
-
     private static int adviceSubscriptions(UUID principalId) {
         return jdbc.queryForObject("""
                 SELECT COUNT(*)
@@ -442,22 +400,18 @@ class TriggerAdviceServiceTest {
                   AND action_kind = 'advise'
                 """, Integer.class, principalId);
     }
-
     private static String shortId(UUID value) {
         return value.toString().substring(0, 8);
     }
-
     private record Fixture(UUID userId, UUID workspaceId, UUID principalId, UUID sessionId,
                            UUID branchId, UUID runId, UUID requestId) {
     }
-
     private record FixedAdvisor(String kind, HookVerdict verdict) implements HookAdvisor {
         @Override
         public HookVerdict advise(HookInvocation invocation) {
             return verdict;
         }
     }
-
     private record CountingAdvisor(String kind, int[] calls) implements HookAdvisor {
         @Override
         public HookVerdict advise(HookInvocation invocation) {
@@ -465,13 +419,11 @@ class TriggerAdviceServiceTest {
             return HookVerdict.allow("should never run");
         }
     }
-
     private static final class SlowAdvisor implements HookAdvisor {
         @Override
         public String kind() {
             return "context-guard";
         }
-
         @Override
         public HookVerdict advise(HookInvocation invocation) {
             try {
@@ -483,13 +435,11 @@ class TriggerAdviceServiceTest {
             return HookVerdict.allow("late");
         }
     }
-
     private static final class FailingAdvisor implements HookAdvisor {
         @Override
         public String kind() {
             return "context-guard";
         }
-
         @Override
         public HookVerdict advise(HookInvocation invocation) {
             throw new IllegalStateException("advisor boom");

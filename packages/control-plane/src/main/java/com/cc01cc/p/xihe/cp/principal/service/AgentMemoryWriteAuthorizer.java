@@ -8,37 +8,13 @@ import com.cc01cc.p.xihe.cp.policy.ToolFaceRegistry;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
-
 import java.util.UUID;
 
-/**
- * The one gate for writing agent memory.
- *
- * <p>Two atoms, with a fixed <b>negative priority</b>:</p>
- * <ol>
- *   <li>{@code MEMORY_WRITE} = "write <b>any</b> subject" (SUPER_ADMIN + workspace administrators).
- *       It is checked <b>first</b> and needs no creator lookup — a subject that may write anything
- *       does not need the self atom.</li>
- *   <li>{@code MEMORY_WRITE_SELF} = "write a principal the actor created" (default for
- *       USER/ADMIN/WS_*). The atom answers "may this actor write its own subjects"; the creator
- *       relation itself comes from persisted principal rows
- *       ({@link AgentPrincipalService#isCreatedBy(UUID, UUID)}), never from a role name.</li>
- * </ol>
- *
- * <p>The workspace visibility gate (the read face's 404) still runs after the atom decision, so a
- * caller without either atom learns nothing about which principals exist.</p>
- *
- * <p>When the self atom is what authorized the call, a durable audit row
- * {@code authorization_atom_hit} records the atom and the grant source(s) that carried it
- * (role/direct/…), which is the "atom → grant provenance" trail.</p>
- */
 @Component
 public class AgentMemoryWriteAuthorizer {
-
     private final RequesterAuthority requesterAuthority;
     private final AgentPrincipalService agentPrincipalService;
     private final AuditLogger auditLogger;
-
     public AgentMemoryWriteAuthorizer(RequesterAuthority requesterAuthority,
                                       AgentPrincipalService agentPrincipalService,
                                       AuditLogger auditLogger) {
@@ -46,7 +22,6 @@ public class AgentMemoryWriteAuthorizer {
         this.agentPrincipalService = agentPrincipalService;
         this.auditLogger = auditLogger;
     }
-
     @Transactional
     public void require(UUID workspace, UUID principal) {
         String actor = TenantContext.getUserId();
@@ -76,7 +51,6 @@ public class AgentMemoryWriteAuthorizer {
                     "Agent principal not found");
         }
     }
-
     private void auditSelfHit(UUID workspace, UUID principal, UUID subject) {
         String sources = String.join(",",
                 requesterAuthority.atomSources(subject, ToolFaceRegistry.ACTION_MEMORY_WRITE_SELF,

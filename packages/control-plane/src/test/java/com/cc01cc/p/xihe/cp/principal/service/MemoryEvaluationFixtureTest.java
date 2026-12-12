@@ -1,8 +1,6 @@
 package com.cc01cc.p.xihe.cp.principal.service;
 
-
 import com.cc01cc.p.xihe.cp.support.TestWorkspaceCleanup;
-
 import com.cc01cc.p.xihe.cp.AbstractReusableIntegrationTest;
 import com.cc01cc.p.xihe.cp.principal.entity.AgentMemory;
 import com.cc01cc.p.xihe.cp.principal.entity.AgentPrincipal;
@@ -31,27 +29,16 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * Replay the JSON memory fixtures against the real memory services and a disposable PG.
- *
- * <p>The fixture is the input; this runner only maps the bounded JSON vocabulary onto the existing
- * {@code memories}/{@code memory_refs} fields. Cases marked {@code match} assert what the current
- * product does. Cases marked {@code observed-gap} assert that a named design requirement is still
- * missing, so a fixture cannot make unfinished work look done. No case calls a real model.</p>
- */
 class MemoryEvaluationFixtureTest extends AbstractReusableIntegrationTest {
-
     private static final ObjectMapper MAPPER = new ObjectMapper();
     private static final Path FIXTURE_DIR = locateFixtureDir();
     private static final String UUID_NAMESPACE = "6a2b7a9e-1f39-4c5d-8a10-2c487ccce220";
-
     @Autowired private AgentMemoryService memoryService;
     @Autowired private AgentMemoryInjectionService injection;
     @Autowired private AgentMemoryRepository memories;
@@ -62,14 +49,12 @@ class MemoryEvaluationFixtureTest extends AbstractReusableIntegrationTest {
     @Autowired private AuthorizationGrantRepository grantRepository;
     @Autowired private WorkspaceFixture workspaceFixture;
     @Autowired private JdbcTemplate jdbcTemplate;
-
     private final Map<String, UUID> principals = new LinkedHashMap<>();
     private final Map<String, String> aliasContents = new LinkedHashMap<>();
     private final List<UUID> createdPrincipalIds = new ArrayList<>();
     private UUID aliceUserId;
     private UUID bobUserId;
     private UUID workspaceId;
-
     @AfterEach
     void cleanFixtures() {
         jdbcTemplate.update("DELETE FROM audit_logs WHERE resource_type = 'agent_memory'");
@@ -105,13 +90,11 @@ class MemoryEvaluationFixtureTest extends AbstractReusableIntegrationTest {
             bobUserId = null;
         }
     }
-
     @Test
     void fixtureContractAndCoverageAreConsistent() throws Exception {
         JsonNode manifest = fixture("manifest.json");
         JsonNode cases = fixture("evaluation-cases.json");
         assertEquals(manifest.path("version").asInt(), cases.path("version").asInt());
-
         Set<String> required = new LinkedHashSet<>();
         manifest.path("requiredCoverage").forEach(node -> required.add(node.asText()));
         Set<String> seenIds = new LinkedHashSet<>();
@@ -148,7 +131,6 @@ class MemoryEvaluationFixtureTest extends AbstractReusableIntegrationTest {
         assertEquals(manifest.path("knownGaps").size(), gapCases,
                 "each manifest gap must have its replay case");
     }
-
     @Test
     void everyFixtureCaseReplaysAgainstTheCurrentContract() throws Exception {
         fixture();
@@ -208,11 +190,6 @@ class MemoryEvaluationFixtureTest extends AbstractReusableIntegrationTest {
         assertEquals(total, matched + gaps);
         assertEquals(manifest.path("knownGaps").size(), gaps);
     }
-
-    // ---------------------------------------------------------------------------------------
-    // extraction
-    // ---------------------------------------------------------------------------------------
-
     private void extractionCase(JsonNode testCase) {
         jdbcTemplate.update("DELETE FROM memory_refs");
         memories.deleteAll();
@@ -235,7 +212,6 @@ class MemoryEvaluationFixtureTest extends AbstractReusableIntegrationTest {
         assertEquals(Integer.toString(3), Integer.toString(
                 testCase.path("input").withArray("turns").size() - 1),
                 "fixture must keep the discarded turn index aligned to the transcript");
-
         List<AgentMemory> stored = new ArrayList<>();
         for (JsonNode expected : testCase.path("expect").withArray("memories")) {
             String owner = text(expected, "owner");
@@ -262,7 +238,6 @@ class MemoryEvaluationFixtureTest extends AbstractReusableIntegrationTest {
             stored.add(row);
         }
         assertEquals(stored.size(), extracted.size(), "extractor and expectation count");
-
         for (AgentMemory memory : stored) {
             assertTrue(injection.snapshot(memory.getPrincipalId(), workspaceId, 24, 4000)
                     .get("entries") instanceof List<?> entries
@@ -270,7 +245,6 @@ class MemoryEvaluationFixtureTest extends AbstractReusableIntegrationTest {
                             && memory.getContent().equals(map.get("content"))),
                     "an extracted active memory must be injectable: " + memory.getId());
         }
-
         AgentMemory noRefCandidate = memoryService.remember(new AgentMemoryService.MemoryWrite(
                 owner("aliceAgent"), workspaceId, "Tool statement without provenance",
                 AgentMemory.ORIGIN_TOOL, "fixture:no-ref", false, aliceUserId.toString(), List.of()));
@@ -279,11 +253,6 @@ class MemoryEvaluationFixtureTest extends AbstractReusableIntegrationTest {
         assertEquals(0, memoryRefs.countByMemoryId(noRefCandidate.getId()),
                 "a no-ref candidate must not invent a memory_refs row");
     }
-
-    // ---------------------------------------------------------------------------------------
-    // update / supersede
-    // ---------------------------------------------------------------------------------------
-
     private void updateCase(JsonNode testCase) {
         jdbcTemplate.update("DELETE FROM memory_refs");
         memories.deleteAll();
@@ -301,7 +270,6 @@ class MemoryEvaluationFixtureTest extends AbstractReusableIntegrationTest {
                 owner(owner), workspaceId, text(testCase.path("next"), "content"),
                 AgentMemory.ORIGIN_UI, text(testCase, "sourceRef"), false,
                 userFor(owner).toString(), List.of(), slotKey, false)).getId();
-
         JsonNode expect = testCase.path("expect");
         assertEquals(contentMap(expect.path("activeContent")),
                 activeContentRows(principalUuid(owner)), caseLabel(testCase) + " activeContents");
@@ -318,11 +286,6 @@ class MemoryEvaluationFixtureTest extends AbstractReusableIntegrationTest {
         assertEquals(AgentMemory.STATE_SUPERSEDED, priorRow.getLifecycleState());
         assertEquals(AgentMemory.STATE_ACTIVE, nextRow.getLifecycleState());
     }
-
-    // ---------------------------------------------------------------------------------------
-    // isolation
-    // ---------------------------------------------------------------------------------------
-
     private void isolationCase(JsonNode testCase) {
         Map<String, UUID> seeded = seedAliases(testCase.path("seeds"));
         String evalOwner = text(testCase.path("evaluation"), "owner");
@@ -336,11 +299,6 @@ class MemoryEvaluationFixtureTest extends AbstractReusableIntegrationTest {
                 caseLabel(testCase) + " visible");
         assertEquals(2, memories.count(), "both owner partitions exist in the same table");
     }
-
-    // ---------------------------------------------------------------------------------------
-    // delete
-    // ---------------------------------------------------------------------------------------
-
     private void deleteCase(JsonNode testCase) {
         Map<String, UUID> seeded = seedAliases(testCase.path("seeds"));
         for (JsonNode action : testCase.withArray("actions")) {
@@ -362,11 +320,6 @@ class MemoryEvaluationFixtureTest extends AbstractReusableIntegrationTest {
         assertEquals(1, memories.count(), "soft delete keeps the durable row");
         assertEquals(0, memoryRefs.count(), "this fixture seeds no refs");
     }
-
-    // ---------------------------------------------------------------------------------------
-    // invalidation
-    // ---------------------------------------------------------------------------------------
-
     private void invalidationCase(JsonNode testCase) {
         Map<String, UUID> seeded = seedAliases(testCase.path("seeds"));
         JsonNode expect = testCase.path("expect");
@@ -396,11 +349,6 @@ class MemoryEvaluationFixtureTest extends AbstractReusableIntegrationTest {
                             .getLifecycleState());
         }
     }
-
-    // ---------------------------------------------------------------------------------------
-    // expiry
-    // ---------------------------------------------------------------------------------------
-
     private void expiryCase(JsonNode testCase) {
         Map<String, UUID> seeded = seedAliases(testCase.path("seeds"));
         String evalOwner = text(testCase.path("evaluation"), "owner");
@@ -419,11 +367,6 @@ class MemoryEvaluationFixtureTest extends AbstractReusableIntegrationTest {
         assertEquals(2, memories.count(),
                 "the expired row is excluded from injection, not removed from the store");
     }
-
-    // ---------------------------------------------------------------------------------------
-    // dedupe
-    // ---------------------------------------------------------------------------------------
-
     private void dedupeCase(JsonNode testCase) {
         String owner = text(testCase, "owner");
         String content = text(testCase, "content");
@@ -455,11 +398,6 @@ class MemoryEvaluationFixtureTest extends AbstractReusableIntegrationTest {
             jdbcTemplate.update("DELETE FROM memory_refs");
         }
     }
-
-    // ---------------------------------------------------------------------------------------
-    // conflict
-    // ---------------------------------------------------------------------------------------
-
     private void conflictCase(JsonNode testCase) {
         Map<String, UUID> seeded = seedAliases(testCase.path("seeds"));
         String groupKey = text(testCase, "conflictGroup");
@@ -480,11 +418,6 @@ class MemoryEvaluationFixtureTest extends AbstractReusableIntegrationTest {
                 Set.copyOf(entryContents(view)),
                 caseLabel(testCase) + " retains both conflicted facts");
     }
-
-    // ---------------------------------------------------------------------------------------
-    // sensitive
-    // ---------------------------------------------------------------------------------------
-
     private void sensitiveCase(JsonNode testCase) {
         Map<String, UUID> seeded = seedAliases(testCase.path("seeds"));
         String evalOwner = text(testCase.path("evaluation"), "owner");
@@ -508,11 +441,6 @@ class MemoryEvaluationFixtureTest extends AbstractReusableIntegrationTest {
                 "SELECT count(*) FROM memories WHERE memory_kind = 'credential' AND injectable = false",
                 Integer.class), "the sensitive row is stored and the read gate is what hides it");
     }
-
-    // ---------------------------------------------------------------------------------------
-    // budget
-    // ---------------------------------------------------------------------------------------
-
     private void budgetCase(JsonNode testCase) {
         Map<String, UUID> seeded = seedAliases(testCase.path("seeds"));
         String evalOwner = text(testCase.path("evaluation"), "owner");
@@ -535,11 +463,6 @@ class MemoryEvaluationFixtureTest extends AbstractReusableIntegrationTest {
                 .path("maxTokens").asInt());
         assertEquals(seeded.size(), memories.count());
     }
-
-    // ---------------------------------------------------------------------------------------
-    // fixture helpers
-    // ---------------------------------------------------------------------------------------
-
     private void fixture() {
         jdbcTemplate.update("DELETE FROM memory_refs");
         memories.deleteAll();
@@ -553,7 +476,6 @@ class MemoryEvaluationFixtureTest extends AbstractReusableIntegrationTest {
         registerPrincipal("aliceAgent", aliceUserId, "Alice eval agent");
         registerPrincipal("bobAgent", bobUserId, "Bob eval agent");
     }
-
     private void registerPrincipal(String alias, UUID owner, String name) {
         AgentPrincipal principal = new AgentPrincipal();
         principal.setAgentOwnerUserId(owner);
@@ -564,7 +486,6 @@ class MemoryEvaluationFixtureTest extends AbstractReusableIntegrationTest {
         principals.put(alias, principal.getId());
         createdPrincipalIds.add(principal.getId());
     }
-
     private Map<String, UUID> seedAliases(JsonNode seeds) {
         jdbcTemplate.update("DELETE FROM memory_refs");
         memories.deleteAll();
@@ -616,21 +537,18 @@ class MemoryEvaluationFixtureTest extends AbstractReusableIntegrationTest {
         }
         return seeded;
     }
-
     private List<MemoryWriteService.Ref> refsFrom(JsonNode seed) {
         List<MemoryWriteService.Ref> refs = new ArrayList<>();
         seed.path("refs").forEach(ref -> refs.add(MemoryWriteService.Ref.of(
                 text(ref, "kind"), text(ref, "id"), workspaceId, null, null)));
         return refs;
     }
-
     private AgentMemoryService.MemoryOwner owner(String alias) {
         if ("aliceAgent".equals(alias) || "bobAgent".equals(alias)) {
             return AgentMemoryService.MemoryOwner.agent(principalUuid(alias));
         }
         throw new IllegalArgumentException("Unknown fixture owner: " + alias);
     }
-
     private UUID userFor(String ownerAlias) {
         if ("aliceAgent".equals(ownerAlias)) {
             return aliceUserId;
@@ -640,19 +558,16 @@ class MemoryEvaluationFixtureTest extends AbstractReusableIntegrationTest {
         }
         throw new IllegalArgumentException("Unknown fixture owner: " + ownerAlias);
     }
-
     private UUID principalUuid(String alias) {
         UUID id = principals.get(alias);
         assertNotNull(id, "fixture principal is not registered: " + alias);
         return id;
     }
-
     private String ownerAliasOf(JsonNode testCase) {
         JsonNode seeds = testCase.path("seeds");
         assertTrue(seeds.size() > 0, caseLabel(testCase) + " must seed at least one owner");
         return text(seeds.get(0), "owner");
     }
-
     private UUID writeContent(String ownerAlias, String content, String tag) {
         String normalized = AgentMemoryNormalizer.normalize(content);
         String hash = AgentMemoryNormalizer.sha256Hex(normalized);
@@ -666,7 +581,6 @@ class MemoryEvaluationFixtureTest extends AbstractReusableIntegrationTest {
         row.setLifecycleState(AgentMemory.STATE_ACTIVE);
         return memories.saveAndFlush(row).getId();
     }
-
     private void applyTransition(UUID memoryId, String transition) {
         switch (transition) {
             case "soft-delete" -> memoryService.forget(principalUuid("aliceAgent"), workspaceId,
@@ -683,7 +597,6 @@ class MemoryEvaluationFixtureTest extends AbstractReusableIntegrationTest {
             default -> throw new IllegalStateException("Unknown fixture transition: " + transition);
         }
     }
-
     private void assertRow(JsonNode expected, AgentMemory row) {
         assertEquals(text(expected, "state"), row.getLifecycleState(), caseLabel(expected));
         assertEquals(text(expected, "origin"), row.getOrigin());
@@ -691,7 +604,6 @@ class MemoryEvaluationFixtureTest extends AbstractReusableIntegrationTest {
         assertEquals(memoryRefs.countByMemoryId(row.getId()),
                 expected.path("refs").size(), caseLabel(expected) + " refs");
     }
-
     private List<String> entryContents(Map<String, Object> view) {
         assertTrue(view.get("entries") instanceof List<?>);
         List<String> contents = new ArrayList<>();
@@ -701,19 +613,16 @@ class MemoryEvaluationFixtureTest extends AbstractReusableIntegrationTest {
         }
         return contents;
     }
-
     private List<String> activeContents(UUID principalId) {
         return memoryService.activeMemories(principalId).stream()
                 .map(AgentMemory::getContent).toList();
     }
-
     private List<String> activeContentRows(UUID principalId) {
         return memoryService.activeMemories(principalId).stream()
                 .map(AgentMemory::getContent)
                 .sorted()
                 .toList();
     }
-
     private List<String> supersededContentRows(UUID principalId) {
         return memories.findByOwnerKindAndPrincipalIdAndLifecycleStateOrderByPinnedDescUpdatedAtDesc(
                         AgentMemory.OWNER_KIND_AGENT, principalId, AgentMemory.STATE_SUPERSEDED)
@@ -723,11 +632,9 @@ class MemoryEvaluationFixtureTest extends AbstractReusableIntegrationTest {
                 .sorted()
                 .toList();
     }
-
     private List<String> contentMap(JsonNode node) {
         return stringList(node).stream().sorted().toList();
     }
-
     private List<String> contentsForAliases(JsonNode aliases) {
         List<String> contents = new ArrayList<>();
         for (String alias : expectedAliases(aliases)) {
@@ -737,24 +644,20 @@ class MemoryEvaluationFixtureTest extends AbstractReusableIntegrationTest {
         }
         return contents;
     }
-
     private List<String> expectedAliases(JsonNode aliases) {
         List<String> values = new ArrayList<>();
         aliases.forEach(node -> values.add(node.asText()));
         return values;
     }
-
     private UUID aliasId(Map<String, UUID> seeded, JsonNode node, String field) {
         String alias = text(node, field);
         UUID id = seeded.get(alias);
         assertNotNull(id, "fixture alias is not seeded: " + alias);
         return id;
     }
-
     private JsonNode fixture(String name) throws Exception {
         return MAPPER.readTree(Files.readString(FIXTURE_DIR.resolve(name)));
     }
-
     private static Path locateFixtureDir() {
         List<Path> candidates = List.of(
                 Path.of("../../spec/fixtures/memory"),
@@ -767,31 +670,25 @@ class MemoryEvaluationFixtureTest extends AbstractReusableIntegrationTest {
         }
         throw new IllegalStateException("Cannot locate memory fixtures; checked " + candidates);
     }
-
     private static String text(JsonNode node, String field) {
         JsonNode value = node.path(field);
         return value.isTextual() ? value.asText() : null;
     }
-
     private static String caseLabel(JsonNode node) {
         return node.hasNonNull("id") ? text(node, "id") : text(node, "alias");
     }
-
     private static String testCaseId(JsonNode testCase) {
         return text(testCase, "id");
     }
-
     private static List<String> stringList(JsonNode array) {
         List<String> values = new ArrayList<>();
         array.forEach(node -> values.add(node.asText()));
         return values;
     }
-
     private static UUID uuid(String name) {
         return UUID.nameUUIDFromBytes((UUID_NAMESPACE + ":" + name)
                 .getBytes(StandardCharsets.UTF_8));
     }
-
     private static void assertKnownFields(JsonNode node, Set<String> allowed) {
         node.propertyNames().forEach(name -> assertTrue(allowed.contains(name),
                 "Unknown fixture field: " + name));

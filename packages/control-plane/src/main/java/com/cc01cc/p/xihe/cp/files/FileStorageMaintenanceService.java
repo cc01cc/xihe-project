@@ -4,7 +4,6 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.support.TransactionTemplate;
-
 import java.io.IOException;
 import java.io.InputStream;
 import java.sql.Timestamp;
@@ -17,18 +16,14 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
-/** Maintenance operations spanning physical roots and file metadata. */
 final class FileStorageMaintenanceService {
-
     private static final int GC_BATCH_SIZE = 100;
     private static final Logger logger =
             LoggerFactory.getLogger(FileStorageMaintenanceService.class);
-
     private final BlobStoreRegistry blobStores;
     private final FileStorageRouter storageRouter;
     private final JdbcTemplate jdbc;
     private final TransactionTemplate transactions;
-
     FileStorageMaintenanceService(
             BlobStoreRegistry blobStores,
             FileStorageRouter storageRouter,
@@ -39,7 +34,6 @@ final class FileStorageMaintenanceService {
         this.jdbc = jdbc;
         this.transactions = transactions;
     }
-
     FileStorageService.GcResult collectGarbage(Instant orphanedBefore) {
         if (orphanedBefore == null) {
             throw new IllegalArgumentException("GC cutoff is required");
@@ -120,7 +114,6 @@ final class FileStorageMaintenanceService {
         }
         return new FileStorageService.GcResult(marked, sweptObjects, sweptStaging);
     }
-
     void migrateBlob(UUID blobId, String targetRootId) {
         if (blobId == null || targetRootId == null || targetRootId.isBlank()) {
             throw new FileStorageException(FileStorageException.Code.INVALID_REQUEST,
@@ -165,7 +158,6 @@ final class FileStorageMaintenanceService {
             logger.warn("Blob migration left old content for orphan sweep id={}", blobId);
         }
     }
-
     void removeStorageRoot(String rootId) {
         if (BlobStorageRoot.DEFAULT_ROOT_ID.equals(rootId)) {
             throw new FileStorageException(
@@ -199,7 +191,6 @@ final class FileStorageMaintenanceService {
         }
         blobStores.removeRoot(rootId);
     }
-
     private void deleteMarkedObject(GcCandidate candidate) {
         try {
             storageRouter.requireRead(candidate.storageRootId())
@@ -210,7 +201,6 @@ final class FileStorageMaintenanceService {
                     candidate.id(), e.getClass().getSimpleName());
         }
     }
-
     private StoredBlob put(InputStream input, BlobStore store, long maxBytes) {
         try {
             return store.put(input, maxBytes);
@@ -223,7 +213,6 @@ final class FileStorageMaintenanceService {
             throw e;
         }
     }
-
     private MigrationRow loadMigrationRow(UUID blobId) {
         List<MigrationRow> rows = jdbc.query(
                 "SELECT sha256, size_bytes, storage_root_id, storage_key, status"
@@ -246,7 +235,6 @@ final class FileStorageMaintenanceService {
         }
         return row;
     }
-
     private Map<String, Set<String>> liveKeysByRoot() {
         Map<String, Set<String>> result = new HashMap<>();
         jdbc.query("SELECT storage_root_id, storage_key FROM blob_objects"
@@ -257,14 +245,12 @@ final class FileStorageMaintenanceService {
                 });
         return result;
     }
-
     private record GcCandidate(
             UUID id,
             String storageBackend,
             String storageRootId,
             String storageKey) {
     }
-
     private record MigrationRow(
             String sha256,
             long sizeBytes,

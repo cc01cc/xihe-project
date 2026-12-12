@@ -12,41 +12,19 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
-
 import java.time.Instant;
 import java.time.format.DateTimeParseException;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
-/**
- * The instance operation record read surface.
- *
- * <pre>
- * GET /api/v1/audit/instance?action&amp;resourceType&amp;from&amp;to&amp;page&amp;size
- * </pre>
- *
- * <p>This is deliberately a separate route from {@code /api/v1/audit/entries}: the latter stays the
- * session/MCP four-domain view ({@code v_audit_entries}) with its owner-scoped behavior unchanged.
- * This route reads only explicitly instance-scoped {@code audit_logs} plus {@code config_audit} at
- * instance layer.</p>
- *
- * <p>Visibility is the capability atom {@code cap:instance:admin}, evaluated as an authority —
- * never a role-name branch and never {@code hasRole}. A caller without it is refused before any
- * query runs, with the same 403 for an empty or non-empty record (the record is instance-wide, so
- * there is no per-row existence to leak).</p>
- */
 @RestController
 @RequestMapping("/api/v1/audit/instance")
 public class AuditInstanceController {
-
     private static final Logger logger = LoggerFactory.getLogger(AuditInstanceController.class);
-
     private final AuditInstanceReadService auditInstanceReadService;
-
     public AuditInstanceController(AuditInstanceReadService auditInstanceReadService) {
         this.auditInstanceReadService = auditInstanceReadService;
     }
-
     @PreAuthorize("hasAuthority('cap:instance:admin')")
     @PolicyChecked(atom = "cap:instance:admin")
     @GetMapping
@@ -79,12 +57,9 @@ public class AuditInstanceController {
                     HttpStatus.BAD_REQUEST, "INVALID_REQUEST", e.getMessage());
         }
     }
-
     private static String blankToNull(String value) {
         return value == null || value.isBlank() ? null : value;
     }
-
-    /** ISO-8601 instant query parameter; absent means "no bound" on that side of the window. */
     private static Instant instant(String value, String name) {
         if (blankToNull(value) == null) {
             return null;

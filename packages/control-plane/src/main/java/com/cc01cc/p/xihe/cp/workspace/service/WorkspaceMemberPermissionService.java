@@ -3,7 +3,6 @@ package com.cc01cc.p.xihe.cp.workspace.service;
 import com.cc01cc.p.xihe.cp.principal.service.AgentPrincipalService;
 import com.cc01cc.p.xihe.cp.chat.service.SessionParticipantService;
 import com.cc01cc.p.xihe.cp.chat.service.SessionPermissionResolver;
-
 import com.cc01cc.p.xihe.cp.audit.AuditLogger;
 import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.chat.entity.SessionParticipant;
@@ -14,29 +13,20 @@ import com.cc01cc.p.xihe.cp.workspace.repository.WorkspaceMemberPermissionDefaul
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
-/**
- * Workspace-member permission defaults.
- *
- * <p>The stored row is the member's <b>new-session default</b>, never a live runtime ceiling.
- * Existing SessionParticipant rows are not rewritten when this value changes.</p>
- */
 @Service
 public class WorkspaceMemberPermissionService {
-
     private final WorkspaceMemberService memberService;
     private final WorkspaceMembershipService memberships;
     private final AgentPrincipalService agentPrincipalService;
     private final SessionPermissionResolver resolver;
     private final WorkspaceMemberPermissionDefaultRepository defaults;
     private final AuditLogger auditLogger;
-
     public WorkspaceMemberPermissionService(WorkspaceMemberService memberService,
                                             WorkspaceMembershipService memberships,
                                             AgentPrincipalService agentPrincipalService,
@@ -50,7 +40,6 @@ public class WorkspaceMemberPermissionService {
         this.defaults = defaults;
         this.auditLogger = auditLogger;
     }
-
     @Transactional(readOnly = true)
     public MemberPermissionView get(String workspaceId, String principalKind, String principalId,
                                     String callerUserId) {
@@ -58,7 +47,6 @@ public class WorkspaceMemberPermissionService {
         Target target = requireTargetMember(workspaceId, principalKind, principalId);
         return view(workspaceId, target);
     }
-
     @Transactional
     public MemberPermissionView update(String workspaceId, String principalKind,
                                        String principalId, List<PermissionAtomInput> requested,
@@ -76,7 +64,6 @@ public class WorkspaceMemberPermissionService {
                     "workspaceDefault cannot exceed the member's base permission")
                     .withExtra(java.util.Map.of("exceedingAtoms", exceeding));
         }
-
         WorkspaceMemberPermissionDefault row = defaults
                 .findByWorkspaceIdAndPrincipalKindAndPrincipalId(
                         workspaceUuid, target.kind(), target.id())
@@ -91,7 +78,6 @@ public class WorkspaceMemberPermissionService {
                 target.kind() + ":" + target.id(), "atoms=" + atoms.size());
         return view(workspaceId, target);
     }
-
     @Transactional
     public void clear(String workspaceId, String principalKind, String principalId,
                       String callerUserId) {
@@ -104,7 +90,6 @@ public class WorkspaceMemberPermissionService {
                 "workspace_member_permission_default_cleared", "workspace_member",
                 target.kind() + ":" + target.id(), "atoms=0");
     }
-
     private MemberPermissionView view(String workspaceId, Target target) {
         Set<GrantIntersectionEvaluator.PermissionAtom> base =
                 resolver.basePermission(workspaceId, target.kind(), target.id());
@@ -118,7 +103,6 @@ public class WorkspaceMemberPermissionService {
                 resolver.views(preview),
                 configured.isPresent());
     }
-
     private Target requireTargetMember(String workspaceId, String principalKind,
                                        String principalId) {
         String kind = normalizeKind(principalKind);
@@ -136,7 +120,6 @@ public class WorkspaceMemberPermissionService {
             throw memberNotFound();
         }
     }
-
     private static Set<GrantIntersectionEvaluator.PermissionAtom> parseAtoms(
             List<PermissionAtomInput> requested) {
         if (requested == null) {
@@ -159,7 +142,6 @@ public class WorkspaceMemberPermissionService {
         }
         return Set.copyOf(atoms);
     }
-
     private static String normalizeKind(String principalKind) {
         if (principalKind == null) {
             throw invalidPermissions();
@@ -171,7 +153,6 @@ public class WorkspaceMemberPermissionService {
         }
         return kind;
     }
-
     private static UUID parseUuid(String value, String code) {
         try {
             return UUID.fromString(value);
@@ -179,7 +160,6 @@ public class WorkspaceMemberPermissionService {
             throw new CpApiException(HttpStatus.NOT_FOUND, code, "Member not found");
         }
     }
-
     private static UUID parseUuidOrNull(String value) {
         try {
             return value == null ? null : UUID.fromString(value);
@@ -187,21 +167,17 @@ public class WorkspaceMemberPermissionService {
             return null;
         }
     }
-
     private static CpApiException memberNotFound() {
         return new CpApiException(HttpStatus.NOT_FOUND, "MEMBER_NOT_FOUND",
                 "Member not found");
     }
-
     private static CpApiException invalidPermissions() {
         return new CpApiException(HttpStatus.BAD_REQUEST,
                 "WORKSPACE_MEMBER_PERMISSION_INVALID",
                 "permission must be an array of {actionClass, resource} atoms");
     }
-
     public record PermissionAtomInput(String actionClass, String resource) {
     }
-
     public record MemberPermissionView(String workspaceId, String principalKind,
                                        UUID principalId,
                                        List<SessionParticipantService.PermissionAtomView>
@@ -212,7 +188,6 @@ public class WorkspaceMemberPermissionService {
                                                sessionPermission,
                                        boolean defaultConfigured) {
     }
-
     private record Target(String kind, UUID id) {
     }
 }

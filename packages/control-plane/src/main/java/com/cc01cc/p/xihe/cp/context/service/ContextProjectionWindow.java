@@ -7,10 +7,8 @@ import tools.jackson.databind.node.ObjectNode;
 import java.nio.charset.StandardCharsets;
 
 final class ContextProjectionWindow {
-
     private ContextProjectionWindow() {
     }
-
     static ObjectNode applyWindow(ObjectNode context, ObjectMapper mapper,
                                          int maxMessages, long maxBytes) {
         JsonNode node = context.get("messages");
@@ -23,7 +21,6 @@ final class ContextProjectionWindow {
         JsonNode previousRange = previousWindow == null ? null : previousWindow.get("droppedRange");
         Long previousFrom = sequenceOrNull(previousRange, "fromSequence");
         Long previousTo = sequenceOrNull(previousRange, "toSequence");
-
         long[] suffixBytes = new long[size + 1];
         for (int i = size - 1; i >= 0; i--) {
             suffixBytes[i] = utf8Length(messages.get(i).toString())
@@ -36,8 +33,6 @@ final class ContextProjectionWindow {
                 boundaries.add(i);
             }
         }
-        // Largest suffix of whole turns within budget; the last turn is kept even when alone it
-        // exceeds the budget (a turn / tool pair is never split).
         int start = boundaries.get(boundaries.size() - 1);
         for (int boundary : boundaries) {
             int kept = size - boundary;
@@ -85,12 +80,10 @@ final class ContextProjectionWindow {
         context.set("window", window);
         return context;
     }
-
     static boolean hasCurrentWindow(ObjectNode context) {
         JsonNode window = context.get("window");
         return window != null && window.isObject() && window.path("version").asInt(-1) == ContextProjectionService.WINDOW_VERSION;
     }
-
     static Long sequenceOrNull(JsonNode node, String field) {
         if (node == null || !node.isObject()) {
             return null;
@@ -98,7 +91,6 @@ final class ContextProjectionWindow {
         JsonNode value = node.get(field);
         return value != null && value.isNumber() ? value.asLong() : null;
     }
-
     static Long sequenceOf(JsonNode message) {
         if (message == null || !message.isObject()) {
             return null;
@@ -106,11 +98,9 @@ final class ContextProjectionWindow {
         JsonNode sequence = message.get("sequence");
         return sequence != null && sequence.isNumber() ? sequence.asLong() : null;
     }
-
     static long utf8Length(String value) {
         return value.getBytes(StandardCharsets.UTF_8).length;
     }
-
     static boolean containsNativeRecords(JsonNode messages) {
         for (JsonNode message : messages) {
             if (message.has("nativeRecords")) {

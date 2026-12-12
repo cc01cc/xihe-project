@@ -12,7 +12,6 @@ import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 import org.springframework.web.util.UriUtils;
-
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
@@ -24,47 +23,12 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
-/**
- * Serve the built UI from the CP so "double click the installed app"
- * reaches the SPA on the same origin the API lives on.
- *
- * <p><b>Default off.</b> The whole filter is a pass-through unless {@code cp.ui.static-root}
- * (env {@code XIHE_UI_STATIC_ROOT}) names a directory. The dev/host lanes and every existing
- * test keep using the Vite dev server proxy, so nothing about them changes.</p>
- *
- * <p><b>Never swallows the API.</b> Requests under the machine-facing prefixes (see
- * {@link #API_PREFIXES}) return to the original chain untouched — a 404 stays a 404, an
- * authenticated route stays authenticated. Only paths that no controller owns can reach the SPA
- * fallback, and even then only when the last segment carries no file extension: a missing
- * {@code /assets/app.js} is a 404, not an {@code index.html} served as JavaScript.</p>
- *
- * <p><b>Why a filter instead of a resource handler or a catch-all controller.</b> The SPA shell
- * has to be readable <i>before</i> login (the UI renders the login form), while
- * {@code SecurityConfig} ends with {@code anyRequest().authenticated()}. A catch-all
- * {@code @RequestMapping} would also outrank actuator's own handler mapping; a resource handler
- * would still be subject to the security chain. Sitting in front of the chain keeps those two
- * contracts unchanged and confines the change to the "static root is configured" case.</p>
- *
- * <p><b>Traversal.</b> The request path is percent-decoded once, backslashes and NUL are rejected
- * outright, every {@code ..} segment fails, and the final path must still be inside the
- * canonical static root (symlinks resolved) — a request can never read outside the install
- * directory.</p>
- */
 @Component
 @Order(Ordered.HIGHEST_PRECEDENCE + 100)
 public class UiStaticServingFilter extends OncePerRequestFilter {
-
     private static final Logger log = LoggerFactory.getLogger(UiStaticServingFilter.class);
-
-    /**
-     * Paths owned by the API, actuator, springdoc or the error dispatch. These are handed back to
-     * the original chain verbatim. `/swagger-ui.html` and `/v3/api-docs.yaml` are listed separately
-     * because the segment boundary check below would otherwise not match the suffixed form
-     * (the same reason SecurityConfig needs the explicit `.yaml` permit).
-     */
     private static final List<String> API_PREFIXES = List.of(
             "/api", "/internal", "/actuator", "/v3/api-docs", "/v3/api-docs.yaml", "/swagger-ui.html", "/swagger-ui", "/error");
-
     private static final Map<String, String> CONTENT_TYPES = Map.ofEntries(
             Map.entry("html", "text/html; charset=utf-8"),
             Map.entry("js", "text/javascript; charset=utf-8"),
@@ -84,16 +48,10 @@ public class UiStaticServingFilter extends OncePerRequestFilter {
             Map.entry("ttf", "font/ttf"),
             Map.entry("wasm", "application/wasm"),
             Map.entry("txt", "text/plain; charset=utf-8"));
-
     private static final String INDEX_FILE = "index.html";
-
     private final boolean enabled;
-
-    /** Canonical static root, or {@code null} when disabled. */
     private final Path root;
-
     private final Path indexPath;
-
     public UiStaticServingFilter(@Value("${cp.ui.static-root:}") String staticRoot) {
         this.enabled = staticRoot != null && !staticRoot.isBlank();
         if (!this.enabled) {
@@ -105,8 +63,6 @@ public class UiStaticServingFilter extends OncePerRequestFilter {
         Path configured = Paths.get(staticRoot.trim()).toAbsolutePath().normalize();
         Path canonical = canonicalize(configured);
         if (canonical == null || !Files.isDirectory(canonical)) {
-            // Configured but unusable: stay inert rather than half-enabled. The launcher's `ui`
-            // phase then fails with a hint instead of the CP answering 404 to every route.
             this.root = null;
             this.indexPath = null;
             log.warn("ui-static: static root is not a directory: {} — filter stays inert (API only)", configured);
@@ -120,16 +76,12 @@ public class UiStaticServingFilter extends OncePerRequestFilter {
             log.info("ui-static: serving {} from {} (SPA fallback on, API prefixes bypass)", INDEX_FILE, this.root);
         }
     }
-
-    /** Exposed for tests/tooling: is the filter doing anything at all? */
     public boolean isEnabled() {
         return enabled && root != null;
     }
-
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response,
                                     FilterChain filterChain) throws ServletException, IOException {
-        // Not configured (the default) or not a read: behave exactly like before this filter existed.
         if (!isEnabled() || !isReadMethod(request.getMethod())) {
             filterChain.doFilter(request, response);
             return;
@@ -141,8 +93,6 @@ public class UiStaticServingFilter extends OncePerRequestFilter {
         }
         Path target = resolveWithinRoot(path);
         if (target == null) {
-            // Traversal (or an undecodable path): refuse without ever touching the file system
-            // outside the root, and never answer with index.html.
             log.warn("ui-static: rejected path outside the static root: {}", path);
             response.sendError(HttpServletResponse.SC_BAD_REQUEST, "invalid path");
             return;
@@ -152,8 +102,6 @@ public class UiStaticServingFilter extends OncePerRequestFilter {
             return;
         }
         if (hasExtension(path)) {
-            // A missing asset must be a 404; answering index.html would surface as a MIME/parse
-            // error in the browser and hide the real problem.
             response.setStatus(HttpServletResponse.SC_NOT_FOUND);
             return;
         }
@@ -164,12 +112,9 @@ public class UiStaticServingFilter extends OncePerRequestFilter {
         }
         serveFile(request, response, index);
     }
-
     private static boolean isReadMethod(String method) {
         return "GET".equals(method) || "HEAD".equals(method);
     }
-
-    /** Request path with the context path removed; {@code null} means "do not touch this request". */
     private static String requestPath(HttpServletRequest request) {
         String uri = request.getRequestURI();
         if (uri == null) {
@@ -181,7 +126,6 @@ public class UiStaticServingFilter extends OncePerRequestFilter {
         }
         return uri.isEmpty() ? "/" : uri;
     }
-
     private static boolean isApiPath(String path) {
         for (String prefix : API_PREFIXES) {
             if (path.equals(prefix) || path.startsWith(prefix + "/")) {
@@ -190,12 +134,6 @@ public class UiStaticServingFilter extends OncePerRequestFilter {
         }
         return false;
     }
-
-    /**
-     * Resolve a decoded request path under the root. Returns {@code null} for anything that could
-     * escape it: undecodable percent sequences, backslashes (Windows separators), NUL bytes, a
-     * {@code ..} segment, or a resolution that no longer starts with the root.
-     */
     private Path resolveWithinRoot(String path) {
         String decoded;
         try {
@@ -222,8 +160,6 @@ public class UiStaticServingFilter extends OncePerRequestFilter {
             return null;
         }
     }
-
-    /** Second gate: a symlink (or a junction) inside the tree must not point outside it. */
     private boolean isInsideRoot(Path target) {
         try {
             return target.toRealPath().startsWith(root);
@@ -232,15 +168,12 @@ public class UiStaticServingFilter extends OncePerRequestFilter {
             return false;
         }
     }
-
     private void serveFile(HttpServletRequest request, HttpServletResponse response, Path file)
             throws IOException {
         long length = Files.size(file);
         response.setStatus(HttpServletResponse.SC_OK);
         response.setContentType(contentType(file));
         response.setContentLengthLong(length);
-        // Hashed bundles never change under the same URL; the shell must never be cached, or an
-        // upgrade would keep serving the old asset names.
         boolean index = file.getFileName().toString().equals(INDEX_FILE);
         response.setHeader("Cache-Control", index ? "no-store" : "public, max-age=31536000, immutable");
         response.setHeader("X-Content-Type-Options", "nosniff");
@@ -251,7 +184,6 @@ public class UiStaticServingFilter extends OncePerRequestFilter {
             in.transferTo(response.getOutputStream());
         }
     }
-
     private static String contentType(Path file) {
         String name = file.getFileName().toString();
         int dot = name.lastIndexOf('.');
@@ -271,14 +203,12 @@ public class UiStaticServingFilter extends OncePerRequestFilter {
         }
         return "application/octet-stream";
     }
-
     private static boolean hasExtension(String path) {
         int slash = path.lastIndexOf('/');
         String last = slash >= 0 ? path.substring(slash + 1) : path;
         int dot = last.lastIndexOf('.');
         return dot > 0 && dot < last.length() - 1;
     }
-
     private static Path canonicalize(Path path) {
         try {
             return Files.exists(path) ? path.toRealPath() : path;

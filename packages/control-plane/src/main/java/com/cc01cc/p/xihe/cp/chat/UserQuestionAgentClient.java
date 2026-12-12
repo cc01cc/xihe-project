@@ -5,7 +5,6 @@ import tools.jackson.databind.ObjectMapper;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
-
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -15,32 +14,14 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
 
-/**
- * Delivers one answered question back to the waiting Agent.
- *
- * <p>Mirrors {@link ApprovalAgentClient}: same bearer header ({@code cp.agent-api-token}), same
- * {@code /internal/v1/agent/...} namespace, same short explicit timeouts, same fail-closed error
- * disposition. The Agent route it targets is
- * {@code POST /internal/v1/agent/user-question/respond} — the question counterpart of
- * {@code api/approval.py} (its 200 + {@code already_delivered} replay answer is what makes a
- * retried delivery idempotent).</p>
- *
- * <p><b>Only a 2xx counts as delivered.</b> Every other outcome — a 4xx/5xx from the Agent, a
- * timeout, a connection failure — is one {@code AGENT_QUESTION_DELIVERY_FAILED} failure, because the
- * caller's rule is "the answer is durable only if the waiting run actually received it": a failed
- * callback must leave the row pending, never fabricate {@code answered}. The
- * exception never carries the answer body: only the upstream status code.</p>
- */
 @Component
 public class UserQuestionAgentClient {
-
     private final HttpClient httpClient = HttpClient.newBuilder()
             .connectTimeout(Duration.ofSeconds(5))
             .build();
     private final ObjectMapper objectMapper;
     private final String agentBaseUrl;
     private final String agentApiToken;
-
     public UserQuestionAgentClient(
             ObjectMapper objectMapper,
             @Value("${cp.agent-base-url:http://localhost:12632}") String agentBaseUrl,
@@ -49,13 +30,6 @@ public class UserQuestionAgentClient {
         this.agentBaseUrl = agentBaseUrl.replaceAll("/+$", "");
         this.agentApiToken = agentApiToken;
     }
-
-    /**
-     * Hands the answer to the Agent's blocked {@code ask_user} wait.
-     *
-     * @throws CpApiException {@code 502 AGENT_QUESTION_DELIVERY_FAILED} when the Agent did not accept
-     *         it — the caller must then roll the state advance back (the question stays pending).
-     */
     public void respond(String questionId, String sessionId, String runId, String answer) {
         requireUuid(questionId, "questionId");
         requireUuid(sessionId, "sessionId");
@@ -70,7 +44,6 @@ public class UserQuestionAgentClient {
         body.put("answer", answer);
         post("/internal/v1/agent/user-question/respond", body);
     }
-
     private void post(String path, Map<String, Object> body) {
         try {
             HttpRequest request = HttpRequest.newBuilder(URI.create(agentBaseUrl + path))
@@ -82,8 +55,6 @@ public class UserQuestionAgentClient {
                     .build();
             HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
             if (response.statusCode() < 200 || response.statusCode() >= 300) {
-                // Status code only: the answer body must never reach a log, an audit row or a
-                // problem detail (spec/session/user-channel.md §5.2).
                 throw new CpApiException(HttpStatus.BAD_GATEWAY, "AGENT_QUESTION_DELIVERY_FAILED",
                         "Agent did not accept the answer (status " + response.statusCode() + ")");
             }
@@ -94,7 +65,6 @@ public class UserQuestionAgentClient {
                     "Agent user-question service is unavailable", e);
         }
     }
-
     private static void requireUuid(String value, String field) {
         try {
             UUID.fromString(value);

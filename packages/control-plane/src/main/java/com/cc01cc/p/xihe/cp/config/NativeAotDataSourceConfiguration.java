@@ -7,16 +7,9 @@ import org.springframework.context.annotation.Primary;
 import org.springframework.context.annotation.Profile;
 import org.springframework.core.env.Environment;
 
-/**
- * Explicit PostgreSQL datasource for the opt-in native-aot build and host lane.
- * This prevents an embedded H2 dependency from becoming the fallback when the
- * datasource URL cannot be bound by AOT. If the explicit URL is absent, only a
- * run-scoped PostgreSQL port is accepted; the daily default port is never used.
- */
 @Configuration(proxyBeanMethods = false)
 @Profile("native-aot")
 public class NativeAotDataSourceConfiguration {
-
     @Bean
     @Primary
     HikariDataSource nativeAotDataSource(Environment environment) {
@@ -29,7 +22,6 @@ public class NativeAotDataSourceConfiguration {
             }
             jdbcUrl = "jdbc:postgresql://127.0.0.1:" + runScopedPort + "/xihe";
         }
-
         HikariDataSource dataSource = new HikariDataSource();
         dataSource.setPoolName("cp-native-aot");
         dataSource.setJdbcUrl(jdbcUrl);

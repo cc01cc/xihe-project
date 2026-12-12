@@ -7,7 +7,6 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
-
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -19,22 +18,17 @@ import java.util.function.Consumer;
 
 @Component
 public class HealthMonitor {
-
     private static final Logger logger = LoggerFactory.getLogger(HealthMonitor.class);
-
     private final HttpClient httpClient;
     private final CircuitBreaker agentBreaker;
     private final CircuitBreaker runtimeBreaker;
     private final Map<String, ServiceHealth> healthCache = new ConcurrentHashMap<>();
     private final ObjectMapper objectMapper;
     private Consumer<String> onServiceRecovered = null;
-
     @Value("${cp.agent-url:http://localhost:12632/internal/v1/agent/chat}")
     private String agentUrl;
-
     @Value("${cp.runtime-url:http://localhost:12633/internal/v1/runtime/workspaces/default/mcp}")
     private String runtimeUrl;
-
     public HealthMonitor() {
         this.httpClient = HttpClient.newBuilder()
             .connectTimeout(Duration.ofSeconds(3))
@@ -43,34 +37,27 @@ public class HealthMonitor {
         this.agentBreaker = new CircuitBreaker("agent", 3, Duration.ofSeconds(30));
         this.runtimeBreaker = new CircuitBreaker("runtime", 3, Duration.ofSeconds(30));
     }
-
     @Scheduled(fixedDelay = 10000, initialDelay = 5000)
     public void pollHealth() {
         pollService("agent", agentUrl.replaceAll("/internal/v1/agent/chat$", "") + "/internal/v1/agent/health", agentBreaker);
         pollService("runtime", runtimeUrl.replaceAll("/internal/v1/runtime/workspaces/.*", "") + "/ready", runtimeBreaker);
     }
-
     private void pollService(String serviceName, String healthUrl, CircuitBreaker breaker) {
         ServiceHealth prev = healthCache.getOrDefault(serviceName, new ServiceHealth("unknown", 0, 0));
         String previousStatus = prev.status();
         HealthProbe probe = checkEndpoint(healthUrl);
         boolean alive = probe.alive();
         long responseMs = probe.responseMs();
-
         if (alive) {
             breaker.recordSuccess();
         } else {
             breaker.recordFailure();
         }
-
         String currentStatus = alive ? "up" : "down";
         int consecutiveFailures = breaker.failureCount();
-
         String llmReady = alive ? probe.llmReady() : prev.llmReady();
         String configRevision = alive ? probe.configRevision() : prev.configRevision();
         String verifiedAt = alive ? probe.verifiedAt() : prev.verifiedAt();
-        // Identity must not survive a failed probe: an unreachable module has no
-        // known current version, unlike readiness which stays last-known.
         String version = alive ? probe.version() : null;
         String commit = alive ? probe.commit() : null;
         String framework = alive ? probe.framework() : null;
@@ -87,7 +74,6 @@ public class HealthMonitor {
             framework
         );
         healthCache.put(serviceName, current);
-
         if (!previousStatus.equals(currentStatus)) {
             logger.info("[LIFECYCLE] service=cp event={}HealthChange from={} to={} liveness={} llmReady={} consecutiveFailures={}",
                 capitalize(serviceName), previousStatus, currentStatus, current.liveness(), current.llmReady(), consecutiveFailures);
@@ -96,7 +82,6 @@ public class HealthMonitor {
             }
         }
     }
-
     private HealthProbe checkEndpoint(String url) {
         long start = System.nanoTime();
         try {
@@ -117,7 +102,6 @@ public class HealthMonitor {
             return new HealthProbe(false, responseMs, "down", "unknown", "", null, null, null, null);
         }
     }
-
     private HealthProbe parseProbe(String body, long responseMs) {
         try {
             JsonNode root = objectMapper.readTree(body);
@@ -138,51 +122,39 @@ public class HealthMonitor {
             return new HealthProbe(true, responseMs, "up", "unknown", "", null, null, null, null);
         }
     }
-
     private String text(JsonNode node, String field, String fallback) {
         if (node == null || !node.hasNonNull(field)) {
             return fallback;
         }
         return node.get(field).asText(fallback);
     }
-
     public ServiceHealth getAgentHealth() {
         return healthCache.getOrDefault("agent", new ServiceHealth("unknown", 0, 0));
     }
-
     public ServiceHealth getRuntimeHealth() {
         return healthCache.getOrDefault("runtime", new ServiceHealth("unknown", 0, 0));
     }
-
     public String getAgentLlmReady() {
         return getAgentHealth().llmReady();
     }
-
     public boolean isAgentLlmReady() {
         return "ready".equals(getAgentLlmReady());
     }
-
-    /** Reports whether the agent is reachable right now (the same snapshot the submit path reads). */
     public boolean isAgentUp() {
         return "up".equals(getAgentHealth().status());
     }
-
     public CircuitBreaker getAgentBreaker() {
         return agentBreaker;
     }
-
     public CircuitBreaker getRuntimeBreaker() {
         return runtimeBreaker;
     }
-
     public void setOnServiceRecovered(Consumer<String> callback) {
         this.onServiceRecovered = callback;
     }
-
     private String capitalize(String s) {
         return s.substring(0, 1).toUpperCase() + s.substring(1);
     }
-
     private record HealthProbe(
         boolean alive,
         long responseMs,
@@ -194,7 +166,6 @@ public class HealthMonitor {
         String commit,
         String framework
     ) {}
-
     public record ServiceHealth(
         String status,
         int consecutiveFailures,

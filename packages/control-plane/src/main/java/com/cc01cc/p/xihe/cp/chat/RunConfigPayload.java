@@ -4,22 +4,11 @@ import com.cc01cc.p.xihe.cp.config.ConfigKeyRegistry;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.node.JsonNodeFactory;
 import tools.jackson.databind.node.ObjectNode;
-
 import java.util.LinkedHashMap;
 import java.util.Map;
 
-/**
- * Projects the Run's frozen Session configuration onto the Agent wire shape.
- *
- * <p>This is a shape adapter, not a resolver: the input is already the effective document frozen
- * at admission ({@code values.<domain>.<key>.v}). It never merges layers, never re-clamps, and
- * never reads live configuration.</p>
- */
 final class RunConfigPayload {
-
     private RunConfigPayload() {}
-
-    /** Only the domains the Agent run actually consumes. */
     static Map<String, Object> project(JsonNode snapshot) {
         Map<String, Object> payload = new LinkedHashMap<>();
         ObjectNode values = JsonNodeFactory.instance.objectNode();

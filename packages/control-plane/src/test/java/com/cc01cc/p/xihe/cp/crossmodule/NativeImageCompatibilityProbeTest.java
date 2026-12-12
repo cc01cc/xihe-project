@@ -21,7 +21,6 @@ import org.springframework.aot.hint.TypeReference;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.ImportRuntimeHints;
-
 import java.awt.image.BufferedImage;
 import java.awt.image.ColorModel;
 import java.awt.image.DataBuffer;
@@ -33,39 +32,30 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @SpringBootTest(classes = NativeImageCompatibilityProbeTest.ProbeConfiguration.class)
 class NativeImageCompatibilityProbeTest {
-
     private final ObjectMapper objectMapper = new ObjectMapper();
-
     private final JwtTokenProvider jwtTokenProvider = new JwtTokenProvider(
             "native-image-probe-jwt-secret-for-tests", 900, 3600);
-
     @TempDir
     Path tempDir;
-
     @Configuration(proxyBeanMethods = false)
     @ImportRuntimeHints({NativeAotRuntimeHints.class, TestContextRuntimeHints.class})
     static class ProbeConfiguration {
     }
-
     static class TestContextRuntimeHints implements RuntimeHintsRegistrar {
-
         @Override
         public void registerHints(RuntimeHints hints, ClassLoader classLoader) {
             hints.reflection().registerType(
                     TypeReference.of("org.springframework.test.context.web.WebAppConfiguration"),
                     MemberCategory.INVOKE_PUBLIC_METHODS);
-            // The tracing agent observed these JNI members while running the PDFBox probe.
             registerAwtJniHints(hints);
         }
     }
-
     private static void registerAwtJniHints(RuntimeHints hints) {
         registerJniType(hints, BufferedImage.class, type -> type
                 .withField("colorModel")
@@ -123,17 +113,14 @@ class NativeImageCompatibilityProbeTest {
                 .withField("scanlineStride")
                 .withField("type"));
     }
-
     private static void registerJniType(
             RuntimeHints hints, Class<?> type, Consumer<TypeHint.Builder> customizer) {
         hints.jni().registerType(TypeReference.of(type), customizer);
     }
-
     @Test
     void configSchemaResourcesAreLoadedAndValidateBothOutcomes() throws IOException {
         ConfigDomainSchema configDomainSchema = new ConfigDomainSchema(objectMapper);
         configDomainSchema.init();
-
         assertTrue(configDomainSchema.hasSchema("logging"));
         assertTrue(configDomainSchema.validate(
                 "logging", objectMapper.readTree("{\"logLevel\":\"INFO\"}"))
@@ -142,24 +129,19 @@ class NativeImageCompatibilityProbeTest {
                 "logging", objectMapper.readTree("{\"unknownKey\":\"value\"}"))
                 .isEmpty());
     }
-
     @Test
     void authResponseSerializesAccessTokenProperty() throws IOException {
         AuthResponse response = new AuthResponse("probe-access-token", "probe-refresh-token", 900);
         JsonNode json = objectMapper.readTree(objectMapper.writeValueAsBytes(response));
-
         assertEquals("probe-access-token", json.path("accessToken").asText());
         assertEquals("Bearer", json.path("tokenType").asText());
     }
-
     @Test
     void jwtAccessTokenRoundTrips() {
         String token = jwtTokenProvider.createAccessToken("native-probe-user", "probe@example.invalid", 0);
-
         assertTrue(jwtTokenProvider.validateToken(token));
         assertEquals("native-probe-user", jwtTokenProvider.getUserIdFromToken(token));
     }
-
     @Test
     void pdfBoxSplitsDocumentAndEmitsValidPdfChunk() throws Exception {
         Path input = tempDir.resolve("native-image-probe.pdf");
@@ -167,7 +149,6 @@ class NativeImageCompatibilityProbeTest {
             document.addPage(new PDPage());
             document.save(input.toFile());
         }
-
         List<String> writtenPaths = new ArrayList<>();
         List<byte[]> writtenBytes = new ArrayList<>();
         PdfSplitService service = new PdfSplitService(new PdfSplitService.FileProxy() {
@@ -179,7 +160,6 @@ class NativeImageCompatibilityProbeTest {
                 writtenBytes.add(bytes.clone());
                 return true;
             }
-
             @Override
             public void deleteAll(String workspaceId, String rootId, List<String> paths) {
                 assertEquals("probe-workspace", workspaceId);
@@ -187,10 +167,8 @@ class NativeImageCompatibilityProbeTest {
                 assertTrue(paths.isEmpty());
             }
         });
-
         List<String> chunks = service.splitPdf(
                 input, "native-image-probe.pdf", "probe-workspace", "probe-root");
-
         assertEquals(List.of("native-image-probe.p1-1.pdf"), chunks);
         assertEquals(chunks, writtenPaths);
         assertEquals(1, writtenBytes.size());

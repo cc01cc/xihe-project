@@ -9,7 +9,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
-
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -22,23 +21,10 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.LongSupplier;
 
-/**
- * One-shot probe of a saved API request template.
- *
- * <p>CP owns authorisation, the credential lease and the rate limit; the provider call is
- * delegated to the Agent because CP has no template renderer and adding one here would create a
- * second parser for the same contract.</p>
- *
- * <p>No run is created: the lease is minted with a null session and run, the Agent writes no
- * Event Sourcing events and no {@code chat_run} row appears.</p>
- */
 @Service
 public class TemplateProbeService {
-
-    /** One probe per connection per 10s; the panel disables the button for the same window. */
     static final Duration MIN_INTERVAL = Duration.ofSeconds(10);
     private static final Duration AGENT_TIMEOUT = Duration.ofSeconds(40);
-
     private final ProviderConnectionService connections;
     private final ProviderCredentialLeaseService leases;
     private final ObjectMapper objectMapper;
@@ -47,7 +33,6 @@ public class TemplateProbeService {
     private final String agentApiToken;
     private final LongSupplier nanoClock;
     private final ConcurrentHashMap<String, Long> lastProbeNanos = new ConcurrentHashMap<>();
-
     @Autowired
     public TemplateProbeService(
             ProviderConnectionService connections,
@@ -57,7 +42,6 @@ public class TemplateProbeService {
             @Value("${cp.agent-api-token:}") String agentApiToken) {
         this(connections, leases, objectMapper, agentBaseUrl, agentApiToken, System::nanoTime);
     }
-
     TemplateProbeService(
             ProviderConnectionService connections,
             ProviderCredentialLeaseService leases,
@@ -73,11 +57,6 @@ public class TemplateProbeService {
         this.nanoClock = nanoClock;
         this.httpClient = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
     }
-
-    /**
-     * Records an attempt for {@code connectionId} when the previous one is older than
-     * {@link #MIN_INTERVAL}; package-private so the interval is testable without sleeping.
-     */
     boolean tryAcquire(String connectionId, long nowNanos) {
         AtomicBoolean allowed = new AtomicBoolean(false);
         lastProbeNanos.compute(connectionId, (key, previous) -> {
@@ -89,7 +68,6 @@ public class TemplateProbeService {
         });
         return allowed.get();
     }
-
     public Map<String, Object> probe(
             String connectionId, String apiTypeId, int apiTypeVersion, String bodySource, String model) {
         String userId = TenantContext.getUserId();

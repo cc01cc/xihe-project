@@ -13,7 +13,6 @@ import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
-
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -24,55 +23,21 @@ import java.util.Set;
 import java.util.TreeSet;
 import java.util.UUID;
 
-/**
- * The sub-agent's frozen configuration boundary.
- *
- * <p>At spawn the child gets one {@code session_allowed_config} row per key, inside the same
- * transaction that creates the child Session. The row holds the narrowed constraint:
- * {@code declared constraint ∧ parent allowed}, with per-key min/max, enum and allowlist
- * intersected and budget ceilings reduced to what the parent has left. Nothing is re-resolved
- * later: a parent edit after spawn cannot rewrite the child's rows.</p>
- *
- * <p>The key set is not "whatever the parent had". It is exactly the declared keys whose
- * {@code layers} include a layer a session may write (anything except {@code instance}). A row
- * for a key outside that set, or a missing row inside it, is a write error and refuses the
- * spawn rather than leaving a silently incomplete boundary.</p>
- *
- * <p>Only the configuration boundary lives here. Permissions are not copied into this table
- * the child keeps the existing fail-closed binding gate and its own per-run
- * permission snapshot.</p>
- */
 @Service
 public class SessionAllowedConfigService {
-
     private static final Logger logger = LoggerFactory.getLogger(SessionAllowedConfigService.class);
     private static final String TABLE = "session_allowed_config";
     private static final String BUDGET_KEY = "agent-config.runMaxTokens";
-
     private final ConfigKeyRegistry registry;
     private final JdbcTemplate jdbc;
     private final ObjectMapper objectMapper;
-
     public SessionAllowedConfigService(ConfigKeyRegistry registry, JdbcTemplate jdbc,
                                       ObjectMapper objectMapper) {
         this.registry = registry;
         this.jdbc = jdbc;
         this.objectMapper = objectMapper;
     }
-
-    /** One frozen boundary row, as stored and as read back. */
     public record AllowedRow(String key, ObjectNode constraint, String sourceLayer) {}
-
-    /**
-     * Computes and writes the child's rows. Must run inside the spawn transaction, after the
-     * child Session row exists (the FK is {@code ON DELETE CASCADE} on {@code sessions}).
-     *
-     * <p>Input is the parent Session (for a spawn parent its own rows) plus the parent's frozen
-     * snapshot (root value provenance) and the parent Run (remaining budget). No upper layer is
-     * re-read, so the result is reproducible from the parent's frozen state alone.</p>
-     *
-     * @return the rows written, in key order
-     */
     public List<AllowedRow> freezeForChild(UUID childSessionId, ParentSnapshot parent,
                                            JsonNode parentSnapshot) {
         List<AllowedRow> parentRows = "spawn".equals(parent.kind())
@@ -80,7 +45,6 @@ public class SessionAllowedConfigService {
                 : List.of();
         Map<String, AllowedRow> parentByKey = new java.util.LinkedHashMap<>();
         parentRows.forEach(row -> parentByKey.put(row.key(), row));
-
         Instant snapshotAt = Instant.now();
         List<AllowedRow> computed = new ArrayList<>();
         for (String key : expectedChildWritableKeys()) {
@@ -96,7 +60,6 @@ public class SessionAllowedConfigService {
             computed.add(new AllowedRow(key, constraint, sourceLayer));
         }
         assertExactKeySet(computed);
-
         jdbc.batchUpdate("INSERT INTO " + TABLE
                         + " (session_id, key, constraint_json, source_layer, snapshot_at)"
                         + " VALUES (?, ?, ?::jsonb, ?, ?)",
@@ -107,12 +70,8 @@ public class SessionAllowedConfigService {
                 + " parentSessionId={} keys={}", childSessionId, parent.sessionId(), computed.size());
         return computed;
     }
-
-    /** The only parent facts this service may see; entities stay in the chat slice. */
     public record ParentSnapshot(UUID sessionId, String kind, Integer runBudgetConsumed) {
     }
-
-    /** Reads back one session's frozen boundary; empty for a root session (no narrowing applies). */
     public List<AllowedRow> rowsFor(UUID sessionId) {
         return jdbc.query("SELECT key, constraint_json::text, source_layer FROM " + TABLE
                         + " WHERE session_id = ? ORDER BY key",
@@ -120,12 +79,6 @@ public class SessionAllowedConfigService {
                         readObject(rs.getString(2)), rs.getString(3)),
                 sessionId);
     }
-
-    /**
-     * The exact key set a child session must carry: every declared key with at least one
-     * non-{@code instance} layer. Instance-only keys are nobody's to change inside a session,
-     * so they are not part of the boundary.
-     */
     public Set<String> expectedChildWritableKeys() {
         Set<String> keys = new TreeSet<>();
         for (KeyDecl row : registry.all()) {
@@ -135,14 +88,6 @@ public class SessionAllowedConfigService {
         }
         return keys;
     }
-
-    /**
-     * Validates one configuration change against the child's frozen rows. A child that carries no
-     * rows at all fails closed: "no rows" is not "no restriction", it is a missing boundary row
-     * and must never fall back to the declaration-only path. A child outside its boundary is
-     * refused with the key, the source layer and the stored {@code constraint_json}, so the
-     * refusal is attributable rather than a bare 400.
-     */
     public void requireWithinAllowed(UUID sessionId, Map<String, String> changes) {
         List<AllowedRow> rows = rowsFor(sessionId);
         if (rows.isEmpty()) {
@@ -168,7 +113,6 @@ public class SessionAllowedConfigService {
             }
         }
     }
-
     private void assertExactKeySet(List<AllowedRow> rows) {
         Set<String> expected = expectedChildWritableKeys();
         Set<String> actual = new LinkedHashSet<>();
@@ -182,7 +126,6 @@ public class SessionAllowedConfigService {
                     + " child-writable keys; missing=" + missing + " extra=" + extra);
         }
     }
-
     private ObjectNode merge(KeyDecl declaration, AllowedRow parentRow) {
         Constraint declared = declaration.constraint();
         ObjectNode node = objectMapper.createObjectNode();
@@ -210,7 +153,6 @@ public class SessionAllowedConfigService {
         if (parentRow == null) {
             return node;
         }
-        // min tightens upward, max tightens downward; enum/allowlist intersect.
         BigDecimal parentMin = decimal(parentRow.constraint().get("min"));
         BigDecimal declaredMin = declared.min();
         if (parentMin != null && (declaredMin == null || parentMin.compareTo(declaredMin) > 0)) {
@@ -225,7 +167,6 @@ public class SessionAllowedConfigService {
         intersect(node, "allowlist", parentRow.constraint().get("allowlist"));
         return node;
     }
-
     private void applyRemainingBudget(ObjectNode constraint, String key, JsonNode parentSnapshot,
                                       Integer parentBudgetConsumed) {
         if (!BUDGET_KEY.equals(key) || parentSnapshot == null || parentBudgetConsumed == null) {
@@ -250,7 +191,6 @@ public class SessionAllowedConfigService {
             constraint.put("max", remaining.stripTrailingZeros().toPlainString());
         }
     }
-
     private String sourceLayer(KeyDecl declaration, AllowedRow parentRow, JsonNode parentSnapshot) {
         if (parentRow != null) {
             return parentRow.sourceLayer();
@@ -260,7 +200,6 @@ public class SessionAllowedConfigService {
                 .path(topLevel).path("src").asText("");
         return source.isBlank() ? "instance" : source;
     }
-
     private boolean within(ObjectNode constraint, String raw) {
         String value = raw == null ? "" : raw;
         BigDecimal numeric = decimal(constraint.get("min") != null || constraint.get("max") != null
@@ -294,7 +233,6 @@ public class SessionAllowedConfigService {
         }
         return true;
     }
-
     private static List<String> arrayItems(String raw) {
         List<String> items = new ArrayList<>();
         String trimmed = raw.trim();
@@ -314,7 +252,6 @@ public class SessionAllowedConfigService {
         }
         return items;
     }
-
     private static boolean containsText(JsonNode array, String value) {
         for (JsonNode item : array) {
             if (item.asText().equals(value)) {
@@ -323,7 +260,6 @@ public class SessionAllowedConfigService {
         }
         return false;
     }
-
     private static BigDecimal decimal(JsonNode node) {
         if (node == null || node.isNull()) {
             return null;
@@ -334,11 +270,9 @@ public class SessionAllowedConfigService {
             return null;
         }
     }
-
     private static JsonNode textNode(String value) {
         return new tools.jackson.databind.node.StringNode(value);
     }
-
     private void intersect(ObjectNode target, String field, JsonNode parentValues) {
         JsonNode declared = target.get(field);
         if (parentValues == null || !parentValues.isArray() || parentValues.isEmpty()) {
@@ -356,13 +290,11 @@ public class SessionAllowedConfigService {
         }
         target.set(field, intersection);
     }
-
     private ArrayNode array(List<String> values) {
         ArrayNode node = objectMapper.createArrayNode();
         values.forEach(node::add);
         return node;
     }
-
     private ObjectNode readObject(String text) {
         try {
             JsonNode node = objectMapper.readTree(text);
@@ -371,7 +303,6 @@ public class SessionAllowedConfigService {
             throw new IllegalStateException("session_allowed_config.constraint_json is not JSON", malformed);
         }
     }
-
     private String topLevelOf(String key) {
         int dot = key.indexOf('.');
         if (dot < 0) {
@@ -388,7 +319,6 @@ public class SessionAllowedConfigService {
         }
         return best;
     }
-
     private static CpApiException outsideAllowed(String key, String sourceLayer,
                                                  String constraintJson, String reason) {
         return new CpApiException(HttpStatus.BAD_REQUEST, "SESSION_CONFIG_OUTSIDE_ALLOWED",

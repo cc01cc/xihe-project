@@ -5,7 +5,6 @@ import com.cc01cc.p.xihe.cp.harness.HarnessHistoryStore.HarnessEvent;
 import com.cc01cc.p.xihe.cp.harness.HarnessHistoryStore.HarnessEventChunk;
 import com.cc01cc.p.xihe.cp.harness.HarnessHistoryStore.HarnessSession;
 import org.springframework.stereotype.Service;
-
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -14,32 +13,20 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
-/**
- * Minimal owner-aware read seam for imported history.
- *
- * <p>Private rows are visible only to their importer. A workspace-shared row
- * is visible to the workspace; sharing itself is a separate explicit action.
- * The UI and Agent tool faces are intentionally left to HARNESS-003.</p>
- */
 @Service
 public class HarnessHistoryReader {
-
     public static final int MAX_SEARCH_SESSIONS = 500;
     public static final int MAX_SEARCH_EVENTS_PER_SESSION = 2_000;
     public static final int MAX_SEARCH_RESULTS = 100;
-
     private final HarnessHistoryStore store;
-
     public HarnessHistoryReader(HarnessHistoryStore store) {
         this.store = store;
     }
-
     public List<HarnessSession> listSessions(UUID workspaceId, String viewerPrincipalId) {
         return store.listSessions(workspaceId).stream()
                 .filter(session -> HarnessHistoryAccess.visibleTo(session, viewerPrincipalId))
                 .toList();
     }
-
     public Optional<SessionDetail> read(
             UUID workspaceId, UUID sessionId, String viewerPrincipalId) {
         Optional<HarnessSession> session = store.findSession(workspaceId, sessionId);
@@ -56,12 +43,6 @@ public class HarnessHistoryReader {
                 .toList();
         return Optional.of(new SessionDetail(session.get(), details));
     }
-
-    /**
-     * Owner-aware metadata search. The result never contains event body text; it only reports
-     * whether the query matched session metadata or how many events matched. Callers must perform
-     * an explicit {@link #read(UUID, UUID, String)} to obtain content.
-     */
     public List<SessionSearchHit> search(
             UUID workspaceId, String viewerPrincipalId, String query) {
         String needle = normalize(query);
@@ -94,7 +75,6 @@ public class HarnessHistoryReader {
         }
         return List.copyOf(hits);
     }
-
     private static SessionSearchHit hit(
             HarnessSession session,
             HarnessHistoryStore.SourceIdentity identity,
@@ -108,13 +88,11 @@ public class HarnessHistoryReader {
                 eventBodyMatched,
                 matchedEventCount);
     }
-
     private static boolean matchesMetadata(HarnessSession session, String needle) {
         String haystack = normalize(session.title() + " " + session.cwdLabel() + " "
                 + session.sourceSessionId());
         return haystack.contains(needle);
     }
-
     private int matchingEvents(UUID workspaceId, UUID sessionId, String needle) {
         int matches = 0;
         List<HarnessEvent> events = store.listEvents(workspaceId, sessionId);
@@ -129,16 +107,13 @@ public class HarnessHistoryReader {
         }
         return matches;
     }
-
     private static String normalize(String value) {
         return value == null ? "" : value.strip().toLowerCase(Locale.ROOT);
     }
-
     public record SessionDetail(
             HarnessSession session,
             List<EventDetail> events) {
     }
-
     public record SessionSearchHit(
             HarnessSession session,
             String sourceKind,
@@ -147,7 +122,6 @@ public class HarnessHistoryReader {
             boolean eventBodyMatched,
             int matchedEventCount) {
     }
-
     public record EventDetail(
             HarnessEvent event,
             List<HarnessEventChunk> chunks,

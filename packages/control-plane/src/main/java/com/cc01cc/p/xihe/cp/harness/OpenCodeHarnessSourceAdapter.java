@@ -5,7 +5,6 @@ import com.cc01cc.p.xihe.cp.harness.HarnessHistoryStore.AttachmentStatus;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
-
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -23,47 +22,32 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
-/**
- * Read-only adapter for OpenCode's single SQLite store.
- *
- * <p>User text comes from {@code session_message.data.text}; assistant text
- * and tool calls are expanded from {@code data.content}. Synthetic/idle
- * injection rows are never projected into imported history.</p>
- */
 @Component
 public class OpenCodeHarnessSourceAdapter implements HarnessSourceAdapter {
-
     static final int MAX_EVENTS = 20_000;
     static final int MAX_PART_TEXT = 16_000_000;
-
     private final Path dbPath;
     private final Path root;
     private final ObjectMapper mapper = new ObjectMapper();
-
     public OpenCodeHarnessSourceAdapter() {
         this(defaultDbPath());
     }
-
     OpenCodeHarnessSourceAdapter(Path dbPath) {
         this.dbPath = dbPath == null ? null : dbPath.toAbsolutePath().normalize();
         this.root = this.dbPath == null ? null : this.dbPath.getParent();
     }
-
     @Override
     public String sourceKind() {
         return "opencode";
     }
-
     @Override
     public String sourceId() {
         return "opencode:" + sha256(dbPath == null ? "" : dbPath.toString()).substring(0, 16);
     }
-
     @Override
     public String label() {
         return "OpenCode";
     }
-
     @Override
     public boolean available() {
         return HarnessSqlite.available()
@@ -71,13 +55,11 @@ public class OpenCodeHarnessSourceAdapter implements HarnessSourceAdapter {
                 && Files.isRegularFile(dbPath, LinkOption.NOFOLLOW_LINKS)
                 && !Files.isSymbolicLink(dbPath);
     }
-
     @Override
     public String unavailableReason() {
         return HarnessSqlite.available() ? "OPENCODE_DB_NOT_FOUND"
                 : HarnessSqlite.unavailableReason();
     }
-
     @Override
     public List<SessionDescriptor> listSessions() throws IOException {
         try (HarnessSqlite.Database database = HarnessSqlite.openReadOnly(dbPath)) {
@@ -105,7 +87,6 @@ public class OpenCodeHarnessSourceAdapter implements HarnessSourceAdapter {
             return List.copyOf(sessions);
         }
     }
-
     @Override
     public SessionPreview preview(String sourceSessionId) throws IOException {
         try (HarnessSqlite.Database database = HarnessSqlite.openReadOnly(dbPath)) {
@@ -125,7 +106,6 @@ public class OpenCodeHarnessSourceAdapter implements HarnessSourceAdapter {
                     (int) number(attachments.isEmpty() ? Map.of() : attachments.getFirst(), "n"));
         }
     }
-
     @Override
     public SessionPayload read(String sourceSessionId) throws IOException {
         try (HarnessSqlite.Database database = HarnessSqlite.openReadOnly(dbPath)) {
@@ -206,7 +186,6 @@ public class OpenCodeHarnessSourceAdapter implements HarnessSourceAdapter {
                     List.copyOf(events));
         }
     }
-
     @Override
     public Optional<AttachmentContent> openAttachment(SourceAttachment attachment)
             throws IOException {
@@ -249,7 +228,6 @@ public class OpenCodeHarnessSourceAdapter implements HarnessSourceAdapter {
                     bytes.length));
         }
     }
-
     private List<SourceAttachment> attachments(JsonNode files, String messageId) {
         if (files == null || !files.isArray()) {
             return List.of();
@@ -284,7 +262,6 @@ public class OpenCodeHarnessSourceAdapter implements HarnessSourceAdapter {
         }
         return List.copyOf(attachments);
     }
-
     private static byte[] decode(JsonNode file) throws IOException {
         String data = file.path("data").asText("");
         String url = file.path("url").asText("");
@@ -311,7 +288,6 @@ public class OpenCodeHarnessSourceAdapter implements HarnessSourceAdapter {
             throw new IOException("Attachment base64 is invalid", error);
         }
     }
-
     private String sourceHash() throws IOException {
         List<Path> files = new ArrayList<>();
         files.add(dbPath);
@@ -324,7 +300,6 @@ public class OpenCodeHarnessSourceAdapter implements HarnessSourceAdapter {
         files.sort(Comparator.comparing(Path::toString));
         return HarnessFileTree.metadataHash(root, files);
     }
-
     private JsonNode parse(String value) {
         if (value == null || value.isBlank()) {
             return null;
@@ -335,7 +310,6 @@ public class OpenCodeHarnessSourceAdapter implements HarnessSourceAdapter {
             return null;
         }
     }
-
     private static SourceEvent event(
             String id,
             long sequence,
@@ -349,7 +323,6 @@ public class OpenCodeHarnessSourceAdapter implements HarnessSourceAdapter {
                 id, sequence, role, eventType, content, toolName,
                 occurredAt, sha256(content), List.copyOf(attachments));
     }
-
     private static void append(StringBuilder target, String value) {
         if (value == null || value.isBlank()) {
             return;
@@ -359,34 +332,27 @@ public class OpenCodeHarnessSourceAdapter implements HarnessSourceAdapter {
         }
         target.append(value);
     }
-
     private static String clip(String value) {
         return HarnessJsonl.text(value, 2_000_000);
     }
-
     private static Instant instant(long epochMillis) {
         return epochMillis <= 0 ? null : Instant.ofEpochMilli(epochMillis);
     }
-
     private static long number(JsonNode node, String key, long fallback) {
         long value = node.path(key).asLong(0);
         return value <= 0 ? fallback : value;
     }
-
     private static long number(Map<String, Object> row, String key) {
         Object value = row.get(key);
         return value instanceof Number number ? number.longValue() : 0;
     }
-
     private static String text(Map<String, Object> row, String key) {
         Object value = row.get(key);
         return value == null ? "" : String.valueOf(value);
     }
-
     private static String firstNonBlank(String first, String second) {
         return first == null || first.isBlank() ? second : first;
     }
-
     private static Path defaultDbPath() {
         String explicit = System.getenv("OPENCODE_DB");
         if (explicit != null && !explicit.isBlank()) {
@@ -399,7 +365,6 @@ public class OpenCodeHarnessSourceAdapter implements HarnessSourceAdapter {
         return Path.of(System.getProperty("user.home"), ".local", "share",
                 "opencode", "opencode.db");
     }
-
     private static String sha256(String value) {
         try {
             byte[] digest = MessageDigest.getInstance("SHA-256")

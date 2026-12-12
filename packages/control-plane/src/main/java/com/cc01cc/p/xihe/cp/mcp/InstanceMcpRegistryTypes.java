@@ -3,12 +3,8 @@ package com.cc01cc.p.xihe.cp.mcp;
 import java.time.Instant;
 import java.util.List;
 
-/** Wire types shared by the registry, installer and controllers. */
 public final class InstanceMcpRegistryTypes {
-
     private InstanceMcpRegistryTypes() {}
-
-    /** Wire row. {@code url} is the database {@code endpoint} column, matching the MCP config wire. */
     public record InstanceMcpServerView(
             String id,
             String name,
@@ -28,12 +24,6 @@ public final class InstanceMcpRegistryTypes {
             Instant createdAt,
             Instant updatedAt) {
     }
-
-    /**
-     * The create/replace input. Absent keys keep the stored value on update; a blank
-     * {@code credentialId} clears the binding; an empty {@code toolAllowlist} clears the allowlist
-     * (= every tool).
-     */
     public record UpsertRequest(
             String name,
             String transport,
@@ -49,11 +39,6 @@ public final class InstanceMcpRegistryTypes {
             String packageVersion,
             String packageDigest,
             String catalogId) {
-
-        /**
-         * A remote transport must not carry stdio-only keys at all. Returning the
-         * offending names lets the client point at the field instead of a generic sentence.
-         */
         public List<String> stdioOnlyFields() {
             List<String> found = new java.util.ArrayList<>();
             if (command != null) {

@@ -3,37 +3,20 @@ package com.cc01cc.p.xihe.cp.provider;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
-
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import java.util.TreeSet;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * PLAN-0632 Gate G-0: the Control Plane half of the {@code ${xh.*}} slot contract.
- *
- * <p>Both sides read {@code spec/fixtures/xh-variables.json}; this test pins the CP classification
- * ({@link ApiRequestValidator} SCALARS vs the positional tools/history/rag slots) and replays every
- * fixture case through the real publish validator. The Agent mirror is
- * {@code packages/agent/tests/unit/test_xh_variable_contract.py}.
- *
- * <p>The failure mode this prevents: adding a slot on one side only. A CP-only slot would pass
- * publish validation and then fail at render time ({@code UNKNOWN_VARIABLE}), which is exactly the
- * "authorable but unusable template" trap G-0 exists to close.
- */
 class ApiRequestXhVariableFixtureTest {
     private static final String FIXTURE = "xh-variables.json";
-
     private final ObjectMapper json = new ObjectMapper();
     private final ApiRequestValidator validator = new ApiRequestValidator(new ApiInputTypeService(json));
-
-    /** Walks up from the working directory so the test works from the module dir or the repo root. */
     private static Path fixturePath() {
         Path here = Path.of("").toAbsolutePath();
         for (Path cursor = here; cursor != null; cursor = cursor.getParent()) {
@@ -45,11 +28,9 @@ class ApiRequestXhVariableFixtureTest {
         throw new AssertionError(FIXTURE + " not found above " + here
                 + "; the CP and Agent contract tests must share spec/fixtures/" + FIXTURE);
     }
-
     private static JsonNode contract() throws Exception {
         return new ObjectMapper().readTree(Files.readString(fixturePath()));
     }
-
     @Test
     void scalarSlotsMirrorTheSharedFixture() throws Exception {
         Set<String> expected = new TreeSet<>();
@@ -68,7 +49,6 @@ class ApiRequestXhVariableFixtureTest {
         assertTrue(expected.containsAll(List.of("skill_catalog", "agent_memory")),
                 "G-0's two slots must be authorable/publishable in a template");
     }
-
     @Test
     void fixtureCasesMatchPublishValidation() throws Exception {
         List<String> failures = new ArrayList<>();
@@ -93,7 +73,6 @@ class ApiRequestXhVariableFixtureTest {
         }
         assertTrue(failures.isEmpty(), "fixture/validator drift: " + failures);
     }
-
     @Test
     void undeclaredSlotIsRejectedNotIgnored() {
         String source = "{\"model\":\"${xh.model}\",\"messages\":[{\"role\":\"user\","
@@ -104,7 +83,6 @@ class ApiRequestXhVariableFixtureTest {
                         .anyMatch(diagnostic -> diagnostic.code().equals("INVALID_VARIABLE_POSITION")),
                 "an undeclared variable must fail loudly, never be accepted as an empty slot");
     }
-
     @Test
     void newSlotsAreRejectedInsideTheToolsArray() {
         String source = "{\"model\":\"${xh.model}\",\"messages\":[{\"role\":\"user\",\"content\":\"x\"}],"

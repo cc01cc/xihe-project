@@ -1,7 +1,6 @@
 package com.cc01cc.p.xihe.cp.context;
 
 import com.cc01cc.p.xihe.cp.integration.WorkspaceFixture;
-
 import com.cc01cc.p.xihe.cp.AbstractIntegrationTest;
 import com.cc01cc.p.xihe.cp.auth.AgentRunTokenService;
 import com.cc01cc.p.xihe.cp.auth.AuthResponse;
@@ -35,7 +34,6 @@ import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.JdbcTemplate;
-
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -49,30 +47,15 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * PostgreSQL concurrency matrix for the branch data plane.
- *
- * <p>Every scenario runs real threads against the real PostgreSQL container
- * synchronized by {@link CyclicBarrier} and bounded {@code Future.get}
- * timeouts — no {@code Thread.sleep}, no fixed waits. Assertions cover:
- * unique contiguous Session sequence (no lost/duplicated rows), exactly one
- * root branch under concurrent first binding, a single three-key projection
- * row under concurrent snapshot upserts, and stable cursor reads while
- * writers append. No scenario may surface an unexpected (5xx-class) failure.
- */
 class BranchConcurrencyIntegrationTest extends AbstractIntegrationTest {
-
     @Autowired
     private WorkspaceFixture workspaceFixture;
-
     private static final int THREADS = 6;
     private static final long TASK_TIMEOUT_SECONDS = 60;
-
     @Autowired
     private BranchPathService branchPathService;
     @Autowired
@@ -99,10 +82,8 @@ class BranchConcurrencyIntegrationTest extends AbstractIntegrationTest {
     private ObjectMapper objectMapper;
     @Autowired
     private AgentRunTokenService runTokens;
-
     private String userId;
     private String workspaceId;
-
     @BeforeEach
     void setUpUser() {
         String email = "branch-cc-" + UUID.randomUUID().toString().substring(0, 8) + "@test.com";
@@ -111,22 +92,14 @@ class BranchConcurrencyIntegrationTest extends AbstractIntegrationTest {
                 baseUrl + "/api/v1/auth/register", register, AuthResponse.class);
         assertTrue(regResponse.getStatusCode().is2xxSuccessful(),
                 "registration must succeed, got " + regResponse.getStatusCode());
-
         User user = userRepository.findByEmail(email).orElseThrow();
         userId = user.getId().toString();
         workspaceId = workspaceFixture.ensureOwnedWorkspace(UUID.fromString(userId)).getId().toString();
     }
-
-    // ------------------------------------------------------------------
-    // Concurrent appends: correlation derivation and the sequence lock
-    // ------------------------------------------------------------------
-
     @Test
     void concurrentAppendsSerializeSequenceAndDeriveBranches() throws Exception {
         String sessionId = newSession("cc-append");
         String rootId = rootBranchId(sessionId);
-
-        // Anchor + two sibling branches so appends derive across three branches.
         ChatRun anchorRun = newChatRun(sessionId, rootId, "succeeded");
         Message anchorMessage = newMessage(sessionId, MessageRole.USER, anchorRun.getId().toString());
         long cursor = eventStoreService.append(sessionId, workspaceId, userId, "prompt.admitted",
@@ -134,14 +107,12 @@ class BranchConcurrencyIntegrationTest extends AbstractIntegrationTest {
                 anchorRun.getId().toString()).getSequence();
         String branchA = newChildBranch(sessionId, rootId, anchorMessage, anchorRun, cursor, "cc-a");
         String branchB = newChildBranch(sessionId, rootId, anchorMessage, anchorRun, cursor, "cc-b");
-
         String runRootId = newChatRun(sessionId, rootId, "running").getId().toString();
         String runAId = newChatRun(sessionId, branchA, "running").getId().toString();
         String runBId = newChatRun(sessionId, branchB, "running").getId().toString();
         List<String> runIds = List.of(runRootId, runAId, runBId);
         Map<String, String> expectedBranch = Map.of(
                 runRootId, rootId, runAId, branchA, runBId, branchB);
-
         int appendsPerThread = 3;
         AtomicInteger cursorIndex = new AtomicInteger();
         runConcurrently(THREADS, () -> {
@@ -152,7 +123,6 @@ class BranchConcurrencyIntegrationTest extends AbstractIntegrationTest {
             }
             return null;
         });
-
         int expectedRows = 1 + THREADS * appendsPerThread; // + the anchor prompt.admitted
         List<Long> sequences = jdbcTemplate.queryForList(
                 "select sequence from context_events where session_id = ?::uuid order by sequence",
@@ -164,7 +134,6 @@ class BranchConcurrencyIntegrationTest extends AbstractIntegrationTest {
             assertEquals(i + 1L, (long) sequences.get(i),
                     "sequence must remain contiguous — no lost row, no gap");
         }
-
         for (Map.Entry<String, String> entry : expectedBranch.entrySet()) {
             List<String> branches = jdbcTemplate.queryForList(
                     "select distinct branch_id::text from context_events "
@@ -174,19 +143,12 @@ class BranchConcurrencyIntegrationTest extends AbstractIntegrationTest {
                     "correlation_id=" + entry.getKey() + " must derive exactly its durable Run branch");
         }
     }
-
-    // ------------------------------------------------------------------
-    // Concurrent first root binding
-    // ------------------------------------------------------------------
-
     @Test
     void concurrentEnsureRootBranchConvergesOnExactlyOneRoot() throws Exception {
         String sessionId = newSession("cc-root");
         deleteRootBranch(sessionId);
-
         List<String> roots = runConcurrently(THREADS,
                 () -> branchPathService.ensureRootBranchId(sessionId));
-
         Set<String> distinct = new HashSet<>(roots);
         assertEquals(1, distinct.size(), "all concurrent callers must resolve the same root id");
         assertEquals(1, countRoots(sessionId), "exactly one root row may exist after the race");
@@ -194,18 +156,15 @@ class BranchConcurrencyIntegrationTest extends AbstractIntegrationTest {
         assertEquals(rootId, branchPathService.resolvePath(sessionId, rootId),
                 "the surviving root must still resolve to itself");
     }
-
     @Test
     void concurrentFirstMessageBindingConvergesOnSingleRootWithoutError() throws Exception {
         String sessionId = newSession("cc-bind");
         deleteRootBranch(sessionId);
-
         List<Message> saved = runConcurrently(THREADS, () -> {
             Message message = new Message(sessionId, MessageRole.USER,
                     "cc-binding-" + UUID.randomUUID());
             return messageRepository.save(message);
         });
-
         String rootId = rootBranchId(sessionId);
         assertEquals(1, countRoots(sessionId), "concurrent lazy binding must create one root only");
         for (Message message : saved) {
@@ -217,11 +176,6 @@ class BranchConcurrencyIntegrationTest extends AbstractIntegrationTest {
                 Long.class, sessionId, rootId);
         assertEquals((long) THREADS, bound, "all bound rows must persist with the single root branch");
     }
-
-    // ------------------------------------------------------------------
-    // Concurrent three-key projection upsert over HTTP, never a 5xx
-    // ------------------------------------------------------------------
-
     @Test
     void concurrentSnapshotRequestsShareOneProjectionRowWithoutServerError() throws Exception {
         String sessionId = newSession("cc-projection");
@@ -231,7 +185,6 @@ class BranchConcurrencyIntegrationTest extends AbstractIntegrationTest {
                 null, rootId);
         long eventsBefore = eventCount(sessionId);
         String lease = leaseFor(sessionId);
-
         List<String> bodies = runConcurrently(THREADS, () -> {
             ResponseEntity<String> response = exchange(
                     "/internal/v1/context/" + sessionId + "/snapshot?branchId=" + rootId, lease);
@@ -239,13 +192,11 @@ class BranchConcurrencyIntegrationTest extends AbstractIntegrationTest {
                     "concurrent snapshot reads must not surface a server error");
             return response.getBody();
         });
-
         Long rows = jdbcTemplate.queryForObject(
                 "select count(*) from context_projections where session_id = ?::uuid",
                 Long.class, sessionId);
         assertEquals(1L, rows, "the three-key upsert must converge on a single durable row");
         assertEquals(eventsBefore, eventCount(sessionId), "projection upserts must not write Event rows");
-
         for (String body : bodies) {
             assertNotNull(body, "every concurrent snapshot must return a payload");
             JsonNode payload = objectMapper.readTree(body);
@@ -260,23 +211,16 @@ class BranchConcurrencyIntegrationTest extends AbstractIntegrationTest {
         assertTrue(projection.get().getPayload().contains("cc-projection-prompt"),
                 "the stored payload must not be overwritten by an empty concurrent write");
     }
-
-    // ------------------------------------------------------------------
-    // Concurrent cursor reads while writers append
-    // ------------------------------------------------------------------
-
     @Test
     void concurrentCursorAndSequenceReadsStayStableWhileWritersAppend() throws Exception {
         String sessionId = newSession("cc-cursor");
         String rootId = rootBranchId(sessionId);
-
         ChatRun anchorRun = newChatRun(sessionId, rootId, "succeeded");
         Message anchorMessage = newMessage(sessionId, MessageRole.USER, anchorRun.getId().toString());
         long cursor = eventStoreService.append(sessionId, workspaceId, userId, "prompt.admitted",
                 Map.of("message", Map.of("role", "human", "content", "cursor-anchor")),
                 anchorRun.getId().toString()).getSequence();
         ChatRun activeRun = newChatRun(sessionId, rootId, "running");
-
         int writers = 4;
         int readers = 3;
         int appendsPerWriter = 4;
@@ -313,7 +257,6 @@ class BranchConcurrencyIntegrationTest extends AbstractIntegrationTest {
                         assertNotNull(latest, "cursor reads must answer while writers append");
                         assertTrue(latest >= previous, "sequence cursor reads must never move backwards");
                         previous = latest;
-
                         BranchPathService.AnchorResolution anchor = branchPathService.resolveAnchor(
                                 sessionId, workspaceId, anchorMessage.getId().toString());
                         assertEquals(cursor, anchor.cursor(),
@@ -328,15 +271,9 @@ class BranchConcurrencyIntegrationTest extends AbstractIntegrationTest {
         } finally {
             pool.shutdownNow();
         }
-
         assertEquals(1 + writers * appendsPerWriter, eventCount(sessionId),
                 "every concurrent writer row must persist exactly once");
     }
-
-    // ------------------------------------------------------------------
-    // helpers
-    // ------------------------------------------------------------------
-
     private <T> List<T> runConcurrently(int threads, Callable<T> task) throws Exception {
         ExecutorService pool = Executors.newFixedThreadPool(threads);
         try {
@@ -357,13 +294,11 @@ class BranchConcurrencyIntegrationTest extends AbstractIntegrationTest {
             pool.shutdownNow();
         }
     }
-
     private String newSession(String title) {
         Session session = new Session(workspaceId, userId, title);
         session.setId(UUID.randomUUID());
         return sessionRepository.save(session).getId().toString();
     }
-
     private String rootBranchId(String sessionId) {
         String rootId = sessionBranchRepository.findBySessionIdAndParentBranchIdIsNull(sessionId)
                 .map(branch -> branch.getId().toString())
@@ -371,14 +306,12 @@ class BranchConcurrencyIntegrationTest extends AbstractIntegrationTest {
         assertNotNull(rootId, "every Session must expose exactly one root branch");
         return rootId;
     }
-
     private void deleteRootBranch(String sessionId) {
         jdbcTemplate.update(
                 "delete from session_branches where session_id = ?::uuid and parent_branch_id is null",
                 sessionId);
         assertEquals(0, countRoots(sessionId), "fixture must start without any root row");
     }
-
     private long countRoots(String sessionId) {
         Long count = jdbcTemplate.queryForObject(
                 "select count(*) from session_branches "
@@ -386,7 +319,6 @@ class BranchConcurrencyIntegrationTest extends AbstractIntegrationTest {
                 Long.class, sessionId);
         return count == null ? 0L : count;
     }
-
     private ChatRun newChatRun(String sessionId, String branchId, String status) {
         ChatRun run = new ChatRun(UUID.randomUUID().toString(), sessionId, userId, workspaceId,
                 "branch-cc-" + UUID.randomUUID(), "a".repeat(64), "test-provider", "test-model",
@@ -394,13 +326,11 @@ class BranchConcurrencyIntegrationTest extends AbstractIntegrationTest {
         run.setBranchId(branchId);
         return chatRunRepository.save(run);
     }
-
     private Message newMessage(String sessionId, MessageRole role, String runId) {
         Message message = new Message(sessionId, role, "content-" + UUID.randomUUID());
         message.setRunId(runId);
         return messageRepository.save(message);
     }
-
     private String newChildBranch(String sessionId, String parentBranchId,
                                    Message anchorMessage, ChatRun anchorRun,
                                    long forkPointSequence, String idempotencyKey) {
@@ -413,19 +343,16 @@ class BranchConcurrencyIntegrationTest extends AbstractIntegrationTest {
         branch.setRequestHash("hash-" + idempotencyKey);
         return sessionBranchRepository.save(branch).getId().toString();
     }
-
     private String leaseFor(String sessionId) {
         ChatRun run = RunLeaseFixture.ensureRun(chatRunRepository, sessionRepository,
                 sessionParticipantService, sessionId, userId, workspaceId);
         return RunLeaseFixture.issue(runTokens, run);
     }
-
     private ResponseEntity<String> exchange(String path, String lease) {
         HttpHeaders headers = new HttpHeaders();
         headers.setAll(RunLeaseFixture.headers(lease));
         return restClient.exchange(url(path), HttpMethod.GET, new HttpEntity<>(headers), String.class);
     }
-
     private long eventCount(String sessionId) {
         Long count = jdbcTemplate.queryForObject(
                 "select count(*) from context_events where session_id = ?::uuid",

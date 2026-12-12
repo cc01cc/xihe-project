@@ -10,35 +10,23 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
-
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * * Directed PostgreSQL lane: V274 schema, the profile/decision-record stores and the executor/answerer
- * matrix against real PostgreSQL.
- *
- * <p>The migration is applied on a real database so the V274 CHECK constraints and the
- * {@code basis_refs} JSON column are exercised; the executor is driven with hand-built
- * {@link TriggerRecords.DeliveryContext} rows whose facts are server-derived.</p>
- */
 class DecisionGuardPostgresTest {
-
     private static final UUID WORKSPACE = UUID.randomUUID();
     private static final UUID USER = UUID.randomUUID();
     private static final UUID OTHER_USER = UUID.randomUUID();
     private static final UUID GUARD = UUID.randomUUID();
     private static JdbcTemplate jdbc;
-
     @BeforeAll
     static void migrate() {
         TestDatabaseProvider.DatabaseRef database =
@@ -61,7 +49,6 @@ class DecisionGuardPostgresTest {
                         + " VALUES (?, 'decision-guard', ?, ?, NULL)",
                 GUARD, USER, USER);
     }
-
     @Test
     void schemaCarriesBothTablesAndTheClosedOutcomeVocabulary() {
         assertEquals(2, jdbc.queryForObject("""
@@ -83,7 +70,6 @@ class DecisionGuardPostgresTest {
                         ) VALUES (?, ?, 'workspace', 0.9, TRUE)
                         """, USER, GUARD));
     }
-
     @Test
     void profileStoreUpsertsAndOnlyEnabledProfilesCount() {
         DecisionGuardProfileStore profiles = new DecisionGuardProfileStore(jdbc);
@@ -93,12 +79,10 @@ class DecisionGuardPostgresTest {
         jdbc.update("INSERT INTO agent_principals ("
                         + "id, name, created_by_user_id, agent_owner_user_id, hooks)"
                         + " VALUES (?, 'guard-2', ?, ?, NULL)", guard, owner, owner);
-
         DecisionGuardProfileStore.ProfileRow disabled = profiles.upsert(owner, guard, "personal",
                 "{}", new BigDecimal("0.90"), "read,write", null, false);
         assertEquals(false, disabled.enabled());
         assertEquals(null, profiles.enabledProfileFor(guard, owner));
-
         DecisionGuardProfileStore.ProfileRow enabled = profiles.upsert(owner, guard, "personal",
                 "{}", new BigDecimal("0.95"), "read,write", "grant-1", true);
         assertEquals(true, enabled.enabled());
@@ -106,7 +90,6 @@ class DecisionGuardPostgresTest {
         assertEquals("read,write", enabled.delegateActionClasses());
         assertNotNull(profiles.enabledProfileFor(guard, owner));
     }
-
     @Test
     void grantReaderOnlyReturnsTheUsersOwnEnabledDecisionSubscription() {
         DecisionGuardGrantReader grants = new DecisionGuardGrantReader(jdbc);
@@ -118,7 +101,6 @@ class DecisionGuardPostgresTest {
                         + " VALUES (?, 'guard-3', ?, ?, NULL)", guard, caller, caller);
         UUID enabled = insertSubscription(caller, guard, true);
         profileWithGrant(caller, guard, enabled.toString());
-
         assertTrue(grants.grantFor(guard, TriggerTypes.EventType.APPROVAL_REQUESTED, WORKSPACE,
                 caller).isPresent());
         assertEquals(enabled.toString(),
@@ -128,25 +110,21 @@ class DecisionGuardPostgresTest {
                 caller).isPresent(), "a different event is a different grant");
         assertFalse(grants.grantFor(guard, TriggerTypes.EventType.APPROVAL_REQUESTED, WORKSPACE,
                 OTHER_USER).isPresent(), "another user has no grant");
-
         jdbc.update("UPDATE trigger_subscriptions SET enabled = FALSE WHERE id = ?", enabled);
         assertFalse(grants.grantFor(guard, TriggerTypes.EventType.APPROVAL_REQUESTED, WORKSPACE,
                 caller).isPresent(), "a disabled subscription is no grant");
-
         jdbc.update("UPDATE trigger_subscriptions SET enabled = TRUE WHERE id = ?", enabled);
         jdbc.update("UPDATE decision_guard_profiles SET enabled = FALSE WHERE owner_user_id = ?"
                 + " AND principal_id = ?", caller, guard);
         assertFalse(grants.grantFor(guard, TriggerTypes.EventType.APPROVAL_REQUESTED, WORKSPACE,
                 caller).isPresent(), "a disabled profile is no grant");
     }
-
     @Test
     void decisionRecordAppendsEveryOutcomeWithItsBasisAndRejectsOverLongValues() {
         DecisionRecordStore store = new DecisionRecordStore(jdbc);
         UUID principal = UUID.randomUUID();
         UUID represented = UUID.randomUUID();
         seedUser(represented);
-
         DecisionGuardRecord.Decision allow = DecisionGuardRecord.Decision.allow(
                 represented.toString(), 0.9, List.of("grant:user", "policy:v1"), "ok");
         DecisionRecordStore.DecisionRecordRow row = store.append(principal, represented,
@@ -156,7 +134,6 @@ class DecisionGuardPostgresTest {
         assertEquals(List.of("grant:user", "policy:v1"), row.basisRefs());
         assertEquals(true, row.reversible());
         assertEquals(0.9, row.confidenceValue());
-
         store.append(principal, represented, DecisionGuardRecord.SubjectKind.APPROVAL, "req-1",
                 DecisionGuardRecord.Decision.defer(represented.toString(), 0.2, List.of(), "no"));
         assertEquals(2, store.forSubject(DecisionGuardRecord.SubjectKind.APPROVAL, "req-1").size());
@@ -168,12 +145,10 @@ class DecisionGuardPostgresTest {
                         ) VALUES (?, ?, 'approval', ?, 'allow', 1.5, TRUE, '[]'::jsonb, 'r')
                         """, principal, represented, "req-2"));
     }
-
     @Test
     void executorDefersWithoutGrantAndNeverCallsTheCommand() {
         AtomicInteger calls = new AtomicInteger();
         GuardDecisionExecutor executor = executor(port(calls, true));
-
         TriggerActionExecutor.ActionOutcome outcome = executor.execute(context(
                 TriggerTypes.EventType.APPROVAL_REQUESTED, USER, "approve", "delete",
                 "req-2", USER, USER, GUARD));
@@ -181,7 +156,6 @@ class DecisionGuardPostgresTest {
         assertTrue(outcome.resultRef().startsWith("decision:ask"));
         assertEquals(0, calls.get(), "no grant must never invoke the domain command");
     }
-
     @Test
     void executorRecordsAGrantedLowRiskAllowAndInvokesTheCommand() {
         UUID caller = UUID.randomUUID();
@@ -198,10 +172,8 @@ class DecisionGuardPostgresTest {
                 "fixture precondition: the grant must resolve before the executor runs");
         assertNotNull(new DecisionGuardProfileStore(jdbc).enabledProfileFor(guard, caller),
                 "fixture precondition: the profile must be enabled");
-
         AtomicInteger calls = new AtomicInteger();
         GuardDecisionExecutor executor = executor(port(calls, true));
-
         TriggerActionExecutor.ActionOutcome outcome = executor.execute(context(
                 TriggerTypes.EventType.APPROVAL_REQUESTED, caller, "approve", "write",
                 "req-3", caller, caller, guard));
@@ -215,7 +187,6 @@ class DecisionGuardPostgresTest {
         assertTrue(rows.getFirst().basisRefs().stream()
                 .anyMatch(ref -> ref.startsWith("grant:decide_on_behalf:user:")));
     }
-
     @Test
     void aFailingDomainCommandFallsBackToAskAndRecordsADeferral() {
         UUID caller = UUID.randomUUID();
@@ -226,10 +197,8 @@ class DecisionGuardPostgresTest {
                         + " VALUES (?, 'guard-5', ?, ?, NULL)", guard, caller, caller);
         UUID grant = insertSubscription(caller, guard, true);
         profileWithGrant(caller, guard, grant.toString());
-
         AtomicInteger calls = new AtomicInteger();
         GuardDecisionExecutor executor = executor(port(calls, false));
-
         TriggerActionExecutor.ActionOutcome outcome = executor.execute(context(
                 TriggerTypes.EventType.APPROVAL_REQUESTED, caller, "approve", "write",
                 "req-4", caller, caller, guard));
@@ -241,7 +210,6 @@ class DecisionGuardPostgresTest {
         assertEquals("defer", rows.getFirst().outcome());
         assertTrue(rows.getFirst().reason().contains("command_not_applied"));
     }
-
     @Test
     void anExpiredLeaseSettlesAsAskBeforeAnyLookup() {
         AtomicInteger calls = new AtomicInteger();
@@ -257,7 +225,6 @@ class DecisionGuardPostgresTest {
         assertEquals("decision:ask", executor.execute(expired).resultRef());
         assertEquals(0, calls.get());
     }
-
     @Test
     void aCrossUserOrOutOfScopeAskDefersAndNeverApplies() {
         UUID caller = UUID.randomUUID();
@@ -269,8 +236,6 @@ class DecisionGuardPostgresTest {
         UUID grant = insertSubscription(caller, guard, true);
         profileWithGrant(caller, guard, grant.toString());
         AtomicInteger calls = new AtomicInteger();
-
-        // The subject user is somebody else even though the represented user is the owner.
         executor(port(calls, true)).execute(context(
                 TriggerTypes.EventType.APPROVAL_REQUESTED, caller, "approve", "write",
                 "req-6", OTHER_USER, OTHER_USER, guard));
@@ -278,8 +243,6 @@ class DecisionGuardPostgresTest {
         assertEquals("defer", new DecisionRecordStore(jdbc)
                 .forSubject(DecisionGuardRecord.SubjectKind.APPROVAL, "req-6")
                 .getFirst().outcome());
-
-        // Out of scope: exec is not in the user's delegated read/write set.
         executor(port(calls, true)).execute(context(
                 TriggerTypes.EventType.APPROVAL_REQUESTED, caller, "approve", "exec",
                 "req-7", caller, caller, guard));
@@ -288,7 +251,6 @@ class DecisionGuardPostgresTest {
                 .forSubject(DecisionGuardRecord.SubjectKind.APPROVAL, "req-7")
                 .getFirst().reason().contains("out_of_scope"));
     }
-
     @Test
     void aThrownEvaluationStillRecordsADeferralAndSettlesAsAsk() {
         AtomicInteger calls = new AtomicInteger();
@@ -297,7 +259,6 @@ class DecisionGuardPostgresTest {
             public DecisionGuardRecord.Decision evaluate(DecisionGuardAsk ask) {
                 throw new IllegalStateException("boom");
             }
-
             @Override
             public boolean apply(DecisionGuardAsk ask, DecisionGuardRecord.Outcome outcome) {
                 calls.incrementAndGet();
@@ -312,28 +273,21 @@ class DecisionGuardPostgresTest {
                 .forSubject(DecisionGuardRecord.SubjectKind.APPROVAL, "req-8")
                 .getFirst().outcome());
     }
-
     private static GuardDecisionExecutor executor(DecisionGuardPort guard) {
         return new GuardDecisionExecutor(new DecisionRecordStore(jdbc), guard);
     }
-
     private static void seedUser(UUID id) {
         jdbc.update("INSERT INTO users (id, email, password_hash, username, status)"
                         + " VALUES (?, ?, 'x', ?, 'ACTIVE')",
                 id, id + "@example.test", shortName(id));
     }
-
-    /** {@code users.username} is varchar(32); a UUID is 36 characters. */
     private static String shortName(UUID id) {
         return "u" + id.toString().substring(0, 24);
     }
-
     private static void profileWithGrant(UUID owner, UUID guard, String grantRef) {
         new DecisionGuardProfileStore(jdbc).upsert(owner, guard, "personal", "{}",
                 new BigDecimal("0.95"), "read,write", grantRef, true);
     }
-
-    /** The user-owned decision subscription; {@code guard} creators the row (created_by). */
     private static UUID insertSubscription(UUID owner, UUID guard, boolean enabled) {
         UUID id = UUID.randomUUID();
         jdbc.update("""
@@ -347,12 +301,6 @@ class DecisionGuardPostgresTest {
                 """, id, WORKSPACE, owner, enabled, guard);
         return id;
     }
-
-    /**
-     * A real-stores port with a counting fake {@code apply}: it exercises the executor's
-     * orchestration and the actual grant/profile/decision-record SQL, while keeping the chat-side
-     * command out of this slice.
-     */
     private static DecisionGuardPort port(AtomicInteger calls, boolean applyResult) {
         DecisionGuardGrantReader grants = new DecisionGuardGrantReader(jdbc);
         DecisionGuardProfileStore profiles = new DecisionGuardProfileStore(jdbc);
@@ -381,7 +329,6 @@ class DecisionGuardPostgresTest {
                                 : profile.allowedActionClasses().stream().toList(),
                         java.util.List.of(), basis)).decision();
             }
-
             @Override
             public boolean apply(DecisionGuardAsk ask, DecisionGuardRecord.Outcome outcome) {
                 calls.incrementAndGet();
@@ -389,7 +336,6 @@ class DecisionGuardPostgresTest {
             }
         };
     }
-
     private static TriggerRecords.DeliveryContext context(TriggerTypes.EventType eventType,
                                                            UUID onBehalf, String outcome,
                                                            String actionClass, String subjectId,

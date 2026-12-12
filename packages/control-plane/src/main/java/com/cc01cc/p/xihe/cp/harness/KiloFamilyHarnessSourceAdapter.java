@@ -4,7 +4,6 @@ import com.cc01cc.p.xihe.cp.harness.HarnessHistoryStore.AttachmentSourceKind;
 import com.cc01cc.p.xihe.cp.harness.HarnessHistoryStore.AttachmentStatus;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
-
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -22,26 +21,16 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
-/**
- * Shared read-only adapter for the Kilo-family SQLite stores (Kilo, MiMo).
- *
- * <p>The transcript is {@code session -> message -> part}; only text, tool
- * calls and file references are projected. Synthetic/ignored text is excluded
- * so AGENTS.md and skill-catalog injections never become imported history.</p>
- */
 abstract class KiloFamilyHarnessSourceAdapter implements HarnessSourceAdapter {
-
     static final int MAX_FILES = 2_000;
     static final int MAX_EVENTS = 20_000;
     static final int MAX_PART_TEXT = 16_000_000;
-
     private final Path dbPath;
     private final Path root;
     private final String sourceKind;
     private final String label;
     private final String missingReason;
     private final ObjectMapper mapper = new ObjectMapper();
-
     KiloFamilyHarnessSourceAdapter(
             Path dbPath, String sourceKind, String label, String missingReason) {
         this.dbPath = dbPath == null ? null : dbPath.toAbsolutePath().normalize();
@@ -50,7 +39,6 @@ abstract class KiloFamilyHarnessSourceAdapter implements HarnessSourceAdapter {
         this.label = label;
         this.missingReason = missingReason;
     }
-
     static Path defaultDbPath(String environment, String relativePath) {
         String configured = System.getenv(environment);
         if (configured != null && !configured.isBlank()) {
@@ -59,23 +47,19 @@ abstract class KiloFamilyHarnessSourceAdapter implements HarnessSourceAdapter {
         return Path.of(System.getProperty("user.home"), ".local", "share")
                 .resolve(relativePath);
     }
-
     @Override
     public String sourceKind() {
         return sourceKind;
     }
-
     @Override
     public String sourceId() {
         return sourceKind + ":" + sha256(dbPath == null ? "" : dbPath.toString())
                 .substring(0, 16);
     }
-
     @Override
     public String label() {
         return label;
     }
-
     @Override
     public boolean available() {
         return HarnessSqlite.available()
@@ -83,7 +67,6 @@ abstract class KiloFamilyHarnessSourceAdapter implements HarnessSourceAdapter {
                 && Files.isRegularFile(dbPath, LinkOption.NOFOLLOW_LINKS)
                 && !Files.isSymbolicLink(dbPath);
     }
-
     @Override
     public String unavailableReason() {
         if (!HarnessSqlite.available()) {
@@ -91,7 +74,6 @@ abstract class KiloFamilyHarnessSourceAdapter implements HarnessSourceAdapter {
         }
         return missingReason;
     }
-
     @Override
     public List<SessionDescriptor> listSessions() throws IOException {
         try (HarnessSqlite.Database database = HarnessSqlite.openReadOnly(dbPath)) {
@@ -120,7 +102,6 @@ abstract class KiloFamilyHarnessSourceAdapter implements HarnessSourceAdapter {
             return List.copyOf(sessions);
         }
     }
-
     @Override
     public SessionPreview preview(String sourceSessionId) throws IOException {
         try (HarnessSqlite.Database database = HarnessSqlite.openReadOnly(dbPath)) {
@@ -143,7 +124,6 @@ abstract class KiloFamilyHarnessSourceAdapter implements HarnessSourceAdapter {
                     (int) number(attachments.isEmpty() ? Map.of() : attachments.getFirst(), "n"));
         }
     }
-
     @Override
     public SessionPayload read(String sourceSessionId) throws IOException {
         try (HarnessSqlite.Database database = HarnessSqlite.openReadOnly(dbPath)) {
@@ -215,7 +195,6 @@ abstract class KiloFamilyHarnessSourceAdapter implements HarnessSourceAdapter {
                     List.copyOf(events));
         }
     }
-
     @Override
     public Optional<AttachmentContent> openAttachment(SourceAttachment attachment)
             throws IOException {
@@ -246,7 +225,6 @@ abstract class KiloFamilyHarnessSourceAdapter implements HarnessSourceAdapter {
                     decoded.bytes().length));
         }
     }
-
     private SourceAttachment attachment(JsonNode part, String partId) {
         String url = part.path("url").asText("");
         AttachmentSourceKind kind = url.startsWith("data:")
@@ -271,7 +249,6 @@ abstract class KiloFamilyHarnessSourceAdapter implements HarnessSourceAdapter {
                 AttachmentStatus.METADATA_ONLY,
                 null);
     }
-
     private String sourceHash() throws IOException {
         List<Path> files = new ArrayList<>();
         files.add(dbPath);
@@ -284,7 +261,6 @@ abstract class KiloFamilyHarnessSourceAdapter implements HarnessSourceAdapter {
         files.sort(Comparator.comparing(Path::toString));
         return HarnessFileTree.metadataHash(root, files);
     }
-
     private JsonNode parse(String value) {
         if (value == null || value.isBlank()) {
             return null;
@@ -295,7 +271,6 @@ abstract class KiloFamilyHarnessSourceAdapter implements HarnessSourceAdapter {
             return null;
         }
     }
-
     private static SourceEvent event(
             String id,
             long sequence,
@@ -309,37 +284,29 @@ abstract class KiloFamilyHarnessSourceAdapter implements HarnessSourceAdapter {
                 id, sequence, role, eventType, content, toolName,
                 occurredAt, sha256(content), List.copyOf(attachments));
     }
-
     private static String clip(String value) {
         return HarnessJsonl.text(value, 2_000_000);
     }
-
     private static String role(String value) {
         return value == null || value.isBlank() ? "user" : value;
     }
-
     private static Instant instant(long epochMillis) {
         return epochMillis <= 0 ? null : Instant.ofEpochMilli(epochMillis);
     }
-
     private static Instant epoch(Map<String, Object> row, String key) {
         return instant(number(row, key));
     }
-
     private static long number(Map<String, Object> row, String key) {
         Object value = row.get(key);
         return value instanceof Number number ? number.longValue() : 0;
     }
-
     private static String text(Map<String, Object> row, String key) {
         Object value = row.get(key);
         return value == null ? "" : String.valueOf(value);
     }
-
     private static String firstNonBlank(String first, String second) {
         return first == null || first.isBlank() ? second : first;
     }
-
     private static DataUrl decodeDataUrl(String value) throws IOException {
         int comma = value.indexOf(',');
         if (comma < 0 || !value.substring(0, comma).contains(";base64")) {
@@ -360,7 +327,6 @@ abstract class KiloFamilyHarnessSourceAdapter implements HarnessSourceAdapter {
             throw new IOException("Attachment base64 is invalid", error);
         }
     }
-
     private static String sha256(String value) {
         try {
             byte[] digest = MessageDigest.getInstance("SHA-256")
@@ -370,7 +336,6 @@ abstract class KiloFamilyHarnessSourceAdapter implements HarnessSourceAdapter {
             throw new IllegalStateException("SHA-256 is unavailable", error);
         }
     }
-
     private record DataUrl(byte[] bytes, String mimeType) {
     }
 }

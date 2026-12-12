@@ -19,7 +19,6 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.TestPropertySource;
-
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
@@ -28,54 +27,23 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * The first-run content seed must land on the <b>real first-install path</b> — an
- * empty instance whose first account is created by the onboarding
- * {@code POST /api/v1/auth/register} — and not only through {@code DataSeeder}'s seeded-admin branch.
- *
- * <p>Why this is the decisive reading: the context runs with the <b>shipped defaults</b>
- * ({@code cp.bootstrap.seed-admin=false}) and the content gate at {@code auto}, so {@code DataSeeder}
- * returns before its content line ({@code DataSeeder:133-139}). {@code admin@xihe.local} must be
- * absent, and the only thing that can have written the workspace/connection/subject rows is the
- * trigger bound to the real register request ({@link FirstRunContentSeedRequestFilter} ->
- * {@link FirstRunContentSeedTrigger}).</p>
- *
- * <p>The first account claims {@code instance_owner} and receives SUPER_ADMIN <b>before</b> the
- * first-run content trigger runs. The seeder's owner gate therefore passes and the declared
- * instance-layer default set must be created; every row stays credential-less and {@code UNVERIFIED}
- * and is never claimed as a verified provider.</p>
- *
- * <p>The three readings are in one method, in order: the full first install,
- * the second login/registration inserting nothing, and the three subjects landing on the catalog
- * default {@code deepseek/deepseek-flash} instead of the retired "待绑定" reading.</p>
- */
 @TestPropertySource(properties = {
         "cp.bootstrap.seed-admin=false",
         "cp.bootstrap.seed-content=auto"
 })
 class FirstRunContentSeedOnboardingIntegrationTest extends AbstractIntegrationTest {
-
     static {
-        // This class owns the "empty instance" premise. A reusable class may have installed
-        // a JVM-level snapshotSource (startup seeds) earlier in the same fork; ignore it for this class
-        // so the database is cloned from the Flyway-only template instead of the seeded snapshot.
         TestDatabaseProvider.beginTemplateOnlyIsolation();
     }
-
-    /** The runtime the direct-attach probe talks to; answers {@code available:true}. */
     private static final FirstRunSeedProbeStub PROBE =
             FirstRunSeedProbeStub.reportingAvailability(true, "windows-mxc");
-
-    /** An absolute, disposable workspace root: never the operator's real data directory. */
     private static final Path WORKSPACE_ROOT = tempRoot();
-
     private static Path tempRoot() {
         try {
             return Files.createTempDirectory("xihe-onboarding-seed-");
@@ -83,13 +51,11 @@ class FirstRunContentSeedOnboardingIntegrationTest extends AbstractIntegrationTe
             throw new UncheckedIOException("cannot create the seed workspace root", failure);
         }
     }
-
     @DynamicPropertySource
     static void runtimeProbe(DynamicPropertyRegistry registry) {
         registry.add("cp.mcp.runtime-url", PROBE::baseUrl);
         registry.add("cp.bootstrap.seed-workspace-root", () -> WORKSPACE_ROOT.toString());
     }
-
     @AfterAll
     static void stopProbe() {
         try {
@@ -98,7 +64,6 @@ class FirstRunContentSeedOnboardingIntegrationTest extends AbstractIntegrationTe
             TestDatabaseProvider.endTemplateOnlyIsolation();
         }
     }
-
     @Autowired
     private UserRepository users;
     @Autowired
@@ -113,10 +78,8 @@ class FirstRunContentSeedOnboardingIntegrationTest extends AbstractIntegrationTe
     private JdbcTemplate jdbc;
     @Autowired
     private ProviderCatalogService providerCatalog;
-
     @Test
     void onboardingRegistrationSeedsTheContentGroupOnceInTheShippedDefault() {
-        // ── baseline: the product default really is "no account, no content" ──────────────────────
         assertEquals(0, count("users"), "cp.bootstrap.seed-admin=false must start with zero accounts");
         assertTrue(users.findByEmail("admin@xihe.local").isEmpty(),
                 "the convenience admin must not exist: otherwise this lane is the seed-admin branch");
@@ -124,24 +87,18 @@ class FirstRunContentSeedOnboardingIntegrationTest extends AbstractIntegrationTe
         assertEquals(0, count("provider_connections"), "no provider connection before the first run");
         assertEquals(0, count("agent_principals"), "no subject before the first run");
         dumpReadings("baseline");
-
-        // ── the real product path: the onboarding UI's register call ─────────────────────────────
         ResponseEntity<String> registered = restClient.postForEntity(url("/api/v1/auth/register"),
                 Map.of("email", "first-admin@xihe.test", "password", "first-run-pass-1A",
                         "name", "First Admin"),
                 String.class);
         assertEquals(HttpStatus.CREATED, registered.getStatusCode(),
                 "the onboarding registration itself must succeed; got: " + registered.getBody());
-
-        // The trigger runs after the response on the server thread; wait on the database reading.
         awaitSeeded();
-
         User first = users.findByEmail("first-admin@xihe.test")
                 .orElseThrow(() -> new AssertionError("the onboarding account must be persisted"));
         assertEquals(1, count("users"), "exactly the onboarding account; the seeded admin never ran");
         assertTrue(users.findByEmail("admin@xihe.local").isEmpty(),
                 "DataSeeder's seed-admin branch is off on this lane, so it cannot be the writer");
-
         assertEquals(1, count("workspaces"), "the first-install path seeds the default workspace");
         Workspace workspace = workspaces
                 .findByCreateIdempotencyKeyAndDeletedAtIsNull(FirstRunContentSeeder.WORKSPACE_IDEMPOTENCY_KEY)
@@ -152,11 +109,6 @@ class FirstRunContentSeedOnboardingIntegrationTest extends AbstractIntegrationTe
                         + " AND b.scope_type = 'workspace' AND b.scope_id = ?::uuid AND r.name = 'WS_OWNER'",
                 Integer.class, first.getId().toString(), workspace.getId().toString()),
                 "the onboarding account owns the workspace it got by default");
-
-        // The first account claims instance_owner + SUPER_ADMIN on registration, so by the time
-        // the content trigger runs the owner gate passes. The expected count
-        // is the seeder's declared default set, not a literal; every row must remain credential-less /
-        // UNVERIFIED (no forged READY), and each provider must resolve in the catalog.
         assertEquals(FirstRunContentSeeder.SEED_CONNECTIONS.size(), count("provider_connections"),
                 "the first account is the instance owner, so the declared instance default set is created");
         assertFalse(seeder.lastRunWarnings().stream().anyMatch(w -> w.contains("no owner yet")),
@@ -179,7 +131,6 @@ class FirstRunContentSeedOnboardingIntegrationTest extends AbstractIntegrationTe
             assertTrue(providerCatalog.providerIds().contains((String) seededConnection.get("provider_id")),
                     "every seeded provider must exist in the catalog, got: " + seededConnection.get("provider_id"));
         }
-
         List<AgentPrincipal> subjects = agentPrincipals.findByCreatedByUserId(first.getId().toString())
                 .stream()
                 .filter(subject -> AgentPrincipal.ORIGIN_USER.equals(subject.getOrigin()))
@@ -189,8 +140,6 @@ class FirstRunContentSeedOnboardingIntegrationTest extends AbstractIntegrationTe
                 "the three first-run subjects are created by the onboarding account");
         for (AgentPrincipal subject : subjects) {
             assertEquals(first.getId().toString(), subject.getCreatedByUserId());
-            // The shipped catalog declares DeepSeek's defaultModel, so the
-            // onboarding lane must land on the same truth as the seeded-admin lane.
             assertEquals("deepseek", subject.getDefaultModelProvider(),
                     "the first seeded provider is DeepSeek");
             assertEquals("deepseek-flash", subject.getDefaultModelName(),
@@ -202,8 +151,6 @@ class FirstRunContentSeedOnboardingIntegrationTest extends AbstractIntegrationTe
         assertEquals(8, count("org_unit_members"),
                 "the onboarding owner, three subjects and four guards are placed in the V181/V275 tree");
         dumpReadings("after-onboarding-register");
-
-        // ── reading 2: a second product call inserts nothing ─────────────────────────────────────
         ResponseEntity<String> login = restClient.postForEntity(url("/api/v1/auth/login"),
                 Map.of("identifier", "first-admin@xihe.test", "password", "first-run-pass-1A"),
                 String.class);
@@ -213,7 +160,6 @@ class FirstRunContentSeedOnboardingIntegrationTest extends AbstractIntegrationTe
                 Map.of("email", "second-user@xihe.test", "password", "second-pass-1A", "name", "Second"),
                 String.class);
         assertEquals(HttpStatus.CREATED, secondRegistration.getStatusCode());
-
         assertEquals(2, count("users"), "the second account exists");
         assertEquals(1, count("workspaces"), "a second account/login seeds no second workspace");
         assertEquals(3, countWhere("agent_principals", "origin = 'USER'"),
@@ -242,8 +188,6 @@ class FirstRunContentSeedOnboardingIntegrationTest extends AbstractIntegrationTe
         assertFalse(trigger.retryPending(), "the first attempt succeeded, so no retry is owed");
         dumpReadings("after-second-account");
     }
-
-    /** Poll the database — the trigger runs after the response is already on the wire. */
     private void awaitSeeded() {
         long deadline = System.nanoTime() + 30_000_000_000L;
         while (System.nanoTime() < deadline) {
@@ -262,27 +206,22 @@ class FirstRunContentSeedOnboardingIntegrationTest extends AbstractIntegrationTe
                 + " agent_principals=" + countWhere("agent_principals", "origin = 'USER'")
                 + " warnings=" + seeder.lastRunWarnings());
     }
-
     private int count(String table) {
         Integer rows = jdbc.queryForObject("SELECT count(*) FROM " + table, Integer.class);
         assertNotNull(rows, "count(*) must never be null for " + table);
         return rows;
     }
-
     private int countWhere(String table, String predicate) {
         Integer rows = jdbc.queryForObject(
                 "SELECT count(*) FROM " + table + " WHERE " + predicate, Integer.class);
         assertNotNull(rows, "count(*) must never be null for " + table);
         return rows;
     }
-
-    /** The declared first-run default set, not a literal provider-name array. */
     private static Set<String> seedProviderIds() {
         return FirstRunContentSeeder.SEED_CONNECTIONS.stream()
                 .map(FirstRunContentSeeder.SeedConnection::providerId)
                 .collect(Collectors.toSet());
     }
-
     private void dumpReadings(String stage) {
         System.out.println("[seed-readings] stage=" + stage
                 + " users=" + count("users")

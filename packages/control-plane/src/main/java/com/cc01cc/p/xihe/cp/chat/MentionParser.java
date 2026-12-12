@@ -5,70 +5,23 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
-/**
- * Resolves the mention tokens a user's message carries into the
- * session's participant roster.
- *
- * <p>The wire format is fixed by the UI (the parser's established consumer):
- * {@code @displayName } — a bare display name with a trailing space, inserted by
- * {@code InputArea.insertMention} ({@code packages/ui/.../InputArea.vue}). Parsing rules:</p>
- *
- * <ul>
- *   <li><b>Resolve once, at submission</b>, against the current roster — a later rename can
- *       never re-interpret history;</li>
- *   <li><b>Greedy longest match</b>: names may contain spaces, so the longest roster name that
- *       prefixes the token (followed by whitespace or end of text) wins — "John" vs
- *       "John Doe" both present resolves to "John Doe". <b>A spaced name cannot be created</b>: every
- *       name surface (username / agent subject name / displayName) forbids spaces, so the greedy
- *       path exists only for mentions inside older messages; it stays fail-closed (a tie or a miss
- *       leaves the token literal);</li>
- *   <li>{@code @all} is a reserved token (case-insensitive); a participant may not carry the
- *       display name "all" (application-layer validation in SessionParticipantService);</li>
- *   <li><b>Ambiguity and misses fail closed</b>: a token matching zero or multiple enabled
- *       participants stays literal text and is reported in {@code unresolvedTokens} — the
- *       caller audits it, the parser never guesses;</li>
- *   <li><b>Markdown code is not speech</b>: an {@code @} inside a fenced code block or
- *       an inline code span is neither a mention nor an unresolved token. Agent replies paste
- *       code such as {@code @click="toTop"}; those tokens must not show up as "未识别" chips, and
- *       — because this same parse call is the wake-chain entry point — a pasted sample that
- *       happens to spell a real display name must not wake that participant. The known gaps are
- *       listed in {@code spec/session/chat-session.md}: 4-space indented code blocks, HTML
- *       {@code <code>/<pre>} and table-cell spans are not masked, and an unclosed fence runs to
- *       the end of the content (CommonMark's reading).</li>
- * </ul>
- */
 public final class MentionParser {
-
-    /** One enabled-or-not roster row, already displayName-resolved (AGENT=principal name, HUMAN=user name). */
     public record RosterEntry(UUID participantId, String principalKind, String displayName,
                               String role, String respondPolicy, Instant disabledAt) {
-
         public boolean enabled() {
             return disabledAt == null;
         }
     }
-
-    /** A resolved single mention. */
     public record Mention(UUID participantId, String displayName) {}
-
-    /** The parse outcome: @all flag, resolved mentions, tokens that stayed literal. */
     public record ParseResult(boolean all, List<Mention> mentions, List<String> unresolvedTokens) {
-
         public static ParseResult empty() {
             return new ParseResult(false, List.of(), List.of());
         }
     }
-
     private MentionParser() {}
-
     public static boolean isReservedDisplayName(String displayName) {
         return displayName != null && "all".equalsIgnoreCase(displayName.trim());
     }
-
-    /**
-     * Scans {@code content} for {@code @} tokens and resolves them against the roster.
-     * Disabled participants are invisible: a disabled member cannot be woken.
-     */
     public static ParseResult parse(String content, List<RosterEntry> roster) {
         if (content == null || content.isBlank() || roster == null || roster.isEmpty()) {
             return ParseResult.empty();
@@ -84,14 +37,12 @@ public final class MentionParser {
                 break;
             }
             if (code[at]) {
-                // Markdown code is not speech: a pasted @click / @example is not a mention.
                 index = at + 1;
                 continue;
             }
             int tokenStart = at + 1;
             if (tokenStart < content.length() && !isTokenBoundary(content.charAt(tokenStart - 2 < 0
                     ? 0 : tokenStart - 1)) && at > 0 && !isTokenBoundary(content.charAt(at - 1))) {
-                // '@' glued to the previous word (e.g. an email address) is not a mention.
                 index = tokenStart;
                 continue;
             }
@@ -108,9 +59,6 @@ public final class MentionParser {
                 index = end;
             } else {
                 mentions.add(new Mention(match.participantId(), match.displayName()));
-                // The UI wire format is `@displayName ` (trailing space). Consume that
-                // separator: otherwise the next scan starts on the space, tokenEnd() returns
-                // the empty span at `from`, and the parser reports a phantom unresolved "@".
                 index = tokenStart + match.displayName().length();
                 if (index < content.length() && isTokenBoundary(content.charAt(index))) {
                     index += 1;
@@ -119,12 +67,6 @@ public final class MentionParser {
         }
         return new ParseResult(all, List.copyOf(mentions), List.copyOf(unresolved));
     }
-
-    /**
-     * Longest enabled-roster display name that prefixes the text at {@code from} with a
-     * boundary after it. Ties are ambiguity: two enabled participants sharing the longest
-     * matching name fail closed (returns {@code null}).
-     */
     private static RosterEntry longestMatch(String content, int from, List<RosterEntry> roster) {
         int bestLength = 0;
         int matchesAtBest = 0;
@@ -147,15 +89,12 @@ public final class MentionParser {
         }
         return matchesAtBest == 1 ? best : null;
     }
-
     private static boolean boundaryAt(String content, int index) {
         return index >= content.length() || isTokenBoundary(content.charAt(index));
     }
-
     private static boolean isTokenBoundary(char c) {
         return Character.isWhitespace(c) || c == '\n' || c == '\r' || c == '\t';
     }
-
     private static int tokenEnd(String content, int from) {
         int end = from;
         while (end < content.length() && !isTokenBoundary(content.charAt(end))) {
@@ -163,15 +102,6 @@ public final class MentionParser {
         }
         return end;
     }
-
-    // ── markdown code masking (an '@' in code is neither a mention nor a wake target) ──
-
-    /**
-     * Marks every character that belongs to markdown code. Two passes: fenced code blocks first
-     * (they win over inline spans, as in CommonMark's block-level precedence), then backtick code
-     * spans inside the remaining prose. Not covered — and not claimed: 4-space indented blocks,
-     * HTML {@code <code>/<pre>}, table-cell spans.
-     */
     private static boolean[] codeMask(String content) {
         boolean[] code = new boolean[content.length()];
         List<int[]> fences = fenceRegions(content);
@@ -188,8 +118,6 @@ public final class MentionParser {
         maskInlineCodeSpans(content, proseStart, content.length(), code);
         return code;
     }
-
-    /** Half-open {@code [start, end)} ranges of fenced code blocks, fences included. */
     private static List<int[]> fenceRegions(String content) {
         List<int[]> regions = new ArrayList<>();
         int cursor = 0;
@@ -220,8 +148,6 @@ public final class MentionParser {
         }
         return regions;
     }
-
-    /** The opening run length ({@code >= 3}) when this line opens a fence, else {@code 0}. */
     private static int fenceOpeningLength(String content, int from, int lineEnd) {
         char marker = content.charAt(from);
         if (marker != '`' && marker != '~') {
@@ -233,12 +159,10 @@ public final class MentionParser {
         }
         if (marker == '`' && content.indexOf('`', from + run) >= 0
                 && content.indexOf('`', from + run) < lineEnd) {
-            // A backtick fence's info string may not contain backticks (CommonMark).
             return 0;
         }
         return run;
     }
-
     private static boolean isClosingFence(String content, int lineStart, int lineEnd,
                                           char marker, int opening) {
         int markerStart = skipIndent(content, lineStart, lineEnd);
@@ -253,8 +177,6 @@ public final class MentionParser {
         }
         return true;
     }
-
-    /** Masks backtick code spans inside {@code [from, to)}; an unmatched run stays literal text. */
     private static void maskInlineCodeSpans(String content, int from, int to, boolean[] code) {
         int index = from;
         while (index < to) {
@@ -275,8 +197,6 @@ public final class MentionParser {
             index = end;
         }
     }
-
-    /** Start of the next backtick run whose length is exactly {@code length}, or {@code -1}. */
     private static int closingBacktickRun(String content, int from, int to, int length) {
         int index = from;
         while (index < to) {
@@ -292,13 +212,10 @@ public final class MentionParser {
         }
         return -1;
     }
-
     private static int lineEndOf(String content, int lineStart) {
         int newline = content.indexOf('\n', lineStart);
         return newline < 0 ? content.length() : newline;
     }
-
-    /** First non-space index when the leading indent is at most three spaces, else {@code -1}. */
     private static int skipIndent(String content, int from, int to) {
         int index = from;
         while (index < to && content.charAt(index) == ' ') {
@@ -306,7 +223,6 @@ public final class MentionParser {
         }
         return index - from <= 3 ? index : -1;
     }
-
     private static int runLength(String content, int from, int to, char marker) {
         int index = from;
         while (index < to && content.charAt(index) == marker) {

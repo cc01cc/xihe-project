@@ -16,7 +16,6 @@ import tools.jackson.databind.ObjectMapper;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
@@ -33,12 +32,6 @@ public class ProviderCredentialLeaseService {
     @org.springframework.beans.factory.annotation.Autowired
     private com.cc01cc.p.xihe.cp.provider.service.ApiRequestTemplateService requestTemplates;
     private static final Duration DEFAULT_TTL = Duration.ofMinutes(5);
-    /**
-     * Catalog discovery leases carry the wildcard instead of a concrete model:
-     * the models proxy enumerates a connection's catalog (manual models are
-     * returned by the Agent from the redeemed grant), so the dispatch-time
-     * model registration check does not apply.
-     */
     private static final String CATALOG_WILDCARD = "*";
     private final ProviderCredentialLeaseRepository repository;
     private final ProviderConnectionRepository connectionRepository;
@@ -51,7 +44,6 @@ public class ProviderCredentialLeaseService {
     private final ResourceGovernor governor;
     private final ProviderConnectionProfileService connectionProfiles;
     private final SecureRandom random = new SecureRandom();
-
     @org.springframework.beans.factory.annotation.Autowired
     public ProviderCredentialLeaseService(
             ProviderCredentialLeaseRepository repository,
@@ -75,7 +67,6 @@ public class ProviderCredentialLeaseService {
         this.governor = governor;
         this.connectionProfiles = connectionProfiles;
     }
-    /** Test seam retained for callers that do not exercise connection profile overrides. */
     public ProviderCredentialLeaseService(
             ProviderCredentialLeaseRepository repository,
             ProviderConnectionRepository connectionRepository,
@@ -113,11 +104,6 @@ public class ProviderCredentialLeaseService {
         return issue(userId, workspaceId, sessionId, runId, providerConnectionId,
                 providerId, model, expectedRevision, DEFAULT_TTL);
     }
-    /**
-     * Callers with a shorter window (e.g. the summary hop, bounded by summaryTimeoutMs ≤ 60s) pass an
-     * explicit TTL. The lease row keeps its existing bindings (session/run/connection/provider/model);
-     * no purpose column is added.
-     */
     @Transactional
     public IssuedLease issue(
             String userId,
@@ -132,16 +118,6 @@ public class ProviderCredentialLeaseService {
         return issue(userId, workspaceId, sessionId, runId, providerConnectionId, providerId, model,
                 expectedRevision, ttl, null, null);
     }
-    /**
-     * The agent-principal overload: the <b>only</b> signature that takes a principal. Every other
-     * overload reaches this one with a null principal, which routes to the unchanged base gate.
-     *
-     * <p>{@code agentCap} is the principal's frozen permission cap (the Session snapshot resolved
-     * through {@code AgentPrincipalService.resolveCapFor}); it only answers whether the principal
-     * carries an exact {@code credential_use@credential:<id>} for this credential — a wildcard is
-     * fail-closed. The visibility conjunction is enforced in {@code ProviderCredentialAccess}, not
-     * here.</p>
-     */
     @Transactional
     public IssuedLease issue(
             String userId,
@@ -158,13 +134,6 @@ public class ProviderCredentialLeaseService {
         return issue(userId, workspaceId, sessionId, runId, providerConnectionId, providerId, model,
                 expectedRevision, ttl, agentPrincipalId, agentCap, null);
     }
-    /**
-     * The admission-carrying overload. {@code admission} non-null means the chat admission path
-     * already borrowed this run's governor slots on the request thread (so the refusal is an HTTP 429
-     * before the 202); the slots are therefore <b>not</b> acquired a second time here — double
-     * counting would halve every configured limit. A null or non-matching admission acquires the
-     * slots here, in the worker thread, like every non-admission caller.
-     */
     @Transactional
     public IssuedLease issue(
             String userId,
@@ -186,24 +155,12 @@ public class ProviderCredentialLeaseService {
         }
         connectionService.requireUsableForOwner(providerConnectionId, userId, workspaceId);
         if (connection.getCredentialId() == null) {
-            // Credential-less providers (a local ollama endpoint, for example) create their
-            // connection without a credential: ProviderConnectionService.create enforces one only
-            // when the catalog declares `credential.required` (ProviderCatalogService
-            // .requiresCredential). The lease token is still minted below — it is what the runtime
-            // redeems — but there is no credential row to authorize; the connection gate above
-            // already covered ownership, visibility and READY state.
-
-            // A required-credential provider whose link is null is a broken data invariant, not a
-            // credential-less provider. Refuse it as an invalid connection instead of letting
-            // CredentialNotFoundException escape as an unhandled 500.
             if (catalog.requiresCredential(connection.getProviderId())) {
                 throw new CpApiException(HttpStatus.BAD_REQUEST, "PROVIDER_CONNECTION_INVALID",
                         "Provider connection has no credential but provider '"
                                 + connection.getProviderId() + "' requires one");
             }
         } else if (ProviderConnection.OWNER_INSTANCE.equals(connection.getOwnerType())) {
-            // The admin-owned credential backing an INSTANCE connection is leasable by any consumer
-            // bound to that connection; shape-only check, no ownership borrow.
             credentialAccess.requireUsableForSharedConnection(connection.getCredentialId());
         } else if (agentPrincipalId == null || agentPrincipalId.isBlank()) {
             credentialAccess.requireUsable(connection.getCredentialId(), userId, workspaceId);
@@ -213,10 +170,6 @@ public class ProviderCredentialLeaseService {
             credentialAccess.requireUsableForAgentPrincipal(connection.getCredentialId(), userId, workspaceId,
                     agentPrincipalId, CredentialUseCap.grants(agentCap, credentialId));
         }
-        // The connection's API Type operation governs lease validation, not the presence of a runId:
-        // chat admission keeps its explicit chat gate, and both a Run-bound embedding lease and an
-        // operation-scoped lease without a run validate against the connection's actual operation
-        // without a purpose column. Model applicability stays operation-aware.
         String operation = apiTypes.operation(connection.getApiTypeId(), connection.getApiTypeVersion());
         if ("chat".equals(operation) && !CATALOG_WILDCARD.equals(model)) {
             requestTemplates.requireModel(connection, model);
@@ -228,14 +181,6 @@ public class ProviderCredentialLeaseService {
             throw com.cc01cc.p.xihe.cp.provider.service.ApiRequestTemplateService.conflict(
                     "STALE_PROVIDER_CONNECTION", "Provider connection revision is stale");
         }
-        // Admission happens **before** anything is persisted — a refused request must not leave a
-        // lease row behind. The slot TTL is the credential lease's own lifetime, so a lost terminal
-        // callback degrades to "the limit heals when the lease expires" instead of a permanently
-        // exhausted ceiling.
-
-        // When admission already borrowed the slots (request thread, so the caller saw a 429 before
-        // the 202) this block is skipped — acquiring again would double count and silently halve the
-        // configured ceiling.
         LimitSpec connectionLimits = limitsOf(connection);
         Duration slotTtl = ttl == null ? DEFAULT_TTL : ttl;
         if (admission == null || !admission.covers(connection.getId().toString(), providerId, model)) {
@@ -256,29 +201,18 @@ public class ProviderCredentialLeaseService {
         lease.setModel(model);
         lease.setExpiresAt(Instant.now().plus(ttl == null ? DEFAULT_TTL : ttl));
         repository.save(lease);
-        // Explicit secret-free consumption audit for instance connections.
         connectionService.recordConsumptionAudit(connection, userId, workspaceId);
         return new IssuedLease(token, lease.getExpiresAt());
     }
-    /**
-     * The slots one chat admission borrowed, indexed by the controller under the run id.
-     * {@link #covers} answers "these slots are for exactly this connection/provider/model", which
-     * keeps a stale admission (Session re-bound between admission and persist) from muting the ceiling
-     * of a different key.
-     */
     public record Admission(String connectionId, String providerId, String model,
                             List<ResourceGovernor.Lease> leases) {
-
         private static final Admission NONE = new Admission(null, null, null, List.of());
-
         public static Admission none() {
             return NONE;
         }
-
         public boolean isEmpty() {
             return leases == null || leases.isEmpty();
         }
-
         public boolean covers(String connection, String provider, String wantedModel) {
             return !isEmpty()
                     && java.util.Objects.equals(connectionId, connection)
@@ -286,17 +220,6 @@ public class ProviderCredentialLeaseService {
                     && java.util.Objects.equals(model, wantedModel);
         }
     }
-
-    /**
-     * Borrow this run's governor slots on the request thread, <b>before</b> any row is written, so an
-     * over-limit {@code POST /chat} is refused with {@code 429 RESOURCE_EXHAUSTED} instead of
-     * {@code 202} followed by an asynchronous failure.
-     *
-     * <p>Returns {@link Admission#none()} when the run would not borrow a slot at all (unbound
-     * Session, unknown connection, provider mismatch): the caller then dispatches exactly as before
-     * and the worker-thread {@code issue()} owns the acquire, so no behaviour changes on that path.
-     * Persists nothing: a refused request must not leave a row behind.</p>
-     */
     public Admission admit(String providerConnectionId, String providerId, String model, Duration ttl) {
         if (providerConnectionId == null || providerId == null || model == null) {
             return Admission.none();
@@ -320,19 +243,15 @@ public class ProviderCredentialLeaseService {
                     ResourceKey.model(connection.getId().toString(), providerId, model),
                     modelLimits(connection.getId(), providerId, model, connectionLimits), slotTtl));
         } catch (RuntimeException refusal) {
-            // A model-slot refusal must not leak the connection slot it was paired with.
             governor.release(leases.get(0));
             throw refusal;
         }
         return new Admission(connection.getId().toString(), providerId, model, List.copyOf(leases));
     }
-
-    /** The connection-level ceiling; model rows inherit every dimension they leave null. */
     private LimitSpec limitsOf(ProviderConnection connection) {
         return new LimitSpec(connection.getMaxInflight(), connection.getMaxQueue(),
                 connection.getWindowTokenBudget(), connection.getWindowSeconds());
     }
-
     @Transactional
     public CredentialGrant redeem(RedeemRequest request) {
         ProviderConnection connection = requestTemplates.lockConnection(request.providerConnectionId());
@@ -342,8 +261,6 @@ public class ProviderCredentialLeaseService {
         if (lease.getExpiresAt().isBefore(now) || lease.getRevokedAt() != null || lease.getRedeemedAt() != null) {
             throw new IllegalArgumentException("Provider credential lease is no longer valid");
         }
-        // A lease issued for catalog discovery carries no chat run (run_id NULL), so the run
-        // binding is only enforced when the lease actually belongs to a run.
         if ((lease.getRunId() != null && !lease.getRunId().equals(request.runId()))
                 || !lease.getProviderConnectionId().equals(request.providerConnectionId())
                 || !lease.getProviderId().equals(request.providerId())
@@ -381,8 +298,6 @@ public class ProviderCredentialLeaseService {
                 ? capability.tools()
                 : catalog.toolsSupported(connection.getProviderId(), connection.getApiTypeId(),
                         connection.getApiTypeVersion());
-        // Per-API-Type vision capability travels with the lease so the Agent gate can fail closed
-        // before any transport attempt.
         boolean visionSupported = capability != null
                 ? capability.vision()
                 : catalog.visionSupported(connection.getProviderId(), connection.getApiTypeId(),
@@ -396,11 +311,6 @@ public class ProviderCredentialLeaseService {
                 connection.getApiTypeVersion(), operation, toolsSupported, visionSupported,
                 transportHeaders);
     }
-
-    /**
-     * Model-level overrides inherit the connection level for every omitted dimension
-     * ({@code null} = inherit). Without a matching row the connection limits apply.
-     */
     private LimitSpec modelLimits(UUID connectionId, String providerId, String model, LimitSpec connectionLimits) {
         return modelLimitRepository.findByConnectionId(connectionId).stream()
                 .filter(row -> providerId.equals(row.getProvider()) && model.equals(row.getModel()))
@@ -414,13 +324,11 @@ public class ProviderCredentialLeaseService {
                                 ? connectionLimits.windowSeconds() : row.getWindowSeconds()))
                 .orElse(connectionLimits);
     }
-
     private String randomToken() {
         byte[] bytes = new byte[32];
         random.nextBytes(bytes);
         return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
     }
-
     private String hash(String token) {
         try {
             byte[] digest = MessageDigest.getInstance("SHA-256")
@@ -430,9 +338,7 @@ public class ProviderCredentialLeaseService {
             throw new IllegalStateException("SHA-256 is unavailable", e);
         }
     }
-
     public record IssuedLease(String token, Instant expiresAt) {}
-
     public record RedeemRequest(
             String lease,
             String runId,
@@ -440,7 +346,6 @@ public class ProviderCredentialLeaseService {
             String providerId,
             String model,
             long connectionRevision) {}
-
     public record CredentialGrant(
             String provider,
             String routeProvider,
@@ -457,11 +362,9 @@ public class ProviderCredentialLeaseService {
             boolean toolsSupported,
             boolean visionSupported,
             Map<String, String> transportHeaders) {
-
         public CredentialGrant {
             transportHeaders = transportHeaders == null ? Map.of() : Map.copyOf(transportHeaders);
         }
-
         public CredentialGrant(
                 String provider,
                 String routeProvider,
@@ -482,7 +385,6 @@ public class ProviderCredentialLeaseService {
                     operation, toolsSupported, visionSupported, Map.of());
         }
     }
-
     private List<String> parseManualModels(String raw) {
         if (raw == null || raw.isBlank()) {
             return List.of();

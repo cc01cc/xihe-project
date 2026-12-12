@@ -8,28 +8,17 @@ import tools.jackson.databind.ObjectMapper;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
 import java.net.URI;
 import java.util.Map;
 import java.util.UUID;
 
-/**
- * Resolves a dispatch request's identity and wire context (run path, lease path).
- *
- * <p>The transport slice owns only the request shape and the outbound contract. Provider binding,
- * credential redemption and apiType lookup are supplied by {@link LlmDispatchBindingPort}; this
- * class never loads provider entities or repositories.</p>
- */
 @Service
 public class LlmDispatchResolver {
-
     private static final String OPERATION_EMBEDDING = "embedding";
-
     private final LlmRunSnapshotPort runs;
     private final LlmDispatchBindingPort bindings;
     private final ObjectMapper mapper;
     private final OutboundUrlPolicy outboundUrlPolicy;
-
     public LlmDispatchResolver(LlmRunSnapshotPort runs,
                                LlmDispatchBindingPort bindings,
                                ObjectMapper mapper,
@@ -39,8 +28,6 @@ public class LlmDispatchResolver {
         this.mapper = mapper;
         this.outboundUrlPolicy = outboundUrlPolicy;
     }
-
-    /** Embedding may carry both a run and its independently issued provider lease. */
     @Transactional
     public AttemptContext resolve(LlmDispatchRequest request, String expectedOperation) {
         boolean hasRun = request != null && !isBlank(request.runId());
@@ -64,7 +51,6 @@ public class LlmDispatchResolver {
         }
         return resolveRun(request, expectedOperation);
     }
-
     private AttemptContext resolveRun(LlmDispatchRequest request, String expectedOperation) {
         LlmRunSnapshot run = findRun(request.runId());
         if (isBlank(run.providerConnectionId())) {
@@ -75,7 +61,6 @@ public class LlmDispatchResolver {
                 bindings.resolveRun(request, run, expectedOperation);
         return buildContext(run, null, binding, request, expectedOperation);
     }
-
     private LlmRunSnapshot findRun(String runId) {
         try {
             return runs.findById(UUID.fromString(runId))
@@ -86,7 +71,6 @@ public class LlmDispatchResolver {
                     "runId is not a UUID");
         }
     }
-
     private AttemptContext resolveLease(LlmDispatchRequest request, String expectedOperation, LlmRunSnapshot run) {
         LlmDispatchBindingPort.LeaseBinding lease = bindings.resolveLease(request, expectedOperation, run);
         if (!request.apiTypeId().equals(lease.apiTypeId())
@@ -99,7 +83,6 @@ public class LlmDispatchResolver {
                 binding.userId(), binding.workspaceId(), binding.sessionId());
         return buildContext(run, identity, binding, request, expectedOperation);
     }
-
     private AttemptContext buildContext(LlmRunSnapshot run,
                                         LeaseIdentity leaseIdentity,
                                         LlmDispatchBindingPort.Binding binding,
@@ -150,26 +133,22 @@ public class LlmDispatchResolver {
                 scheme.headers(binding.apiKey()), scheme.token(),
                 binding.transportHeaders(), binding.proxySelection());
     }
-
     private static String endpointPath(String path, String requiredSuffix) {
         if (!requiredSuffix.isBlank() && path.startsWith(requiredSuffix + "/")) {
             return path.substring(requiredSuffix.length());
         }
         return path;
     }
-
     private String readString(byte[] payload, String field) {
         JsonNode node = parseQuietly(payload);
         JsonNode value = node == null ? null : node.get(field);
         return value != null && value.isTextual() ? value.asText() : null;
     }
-
     private boolean readBoolean(byte[] payload, String field) {
         JsonNode node = parseQuietly(payload);
         JsonNode value = node == null ? null : node.get(field);
         return value != null && value.isBoolean() && value.asBoolean();
     }
-
     private JsonNode parseQuietly(byte[] payload) {
         try {
             return mapper.readTree(payload);
@@ -177,11 +156,9 @@ public class LlmDispatchResolver {
             return null;
         }
     }
-
     private static boolean isBlank(String value) {
         return value == null || value.isBlank();
     }
-
     record AttemptContext(
             LlmRunSnapshot run,
             LeaseIdentity leaseIdentity,
@@ -196,6 +173,5 @@ public class LlmDispatchResolver {
             String schemeToken,
             Map<String, String> transportHeaders,
             ProxySelection proxySelection) {}
-
     public record LeaseIdentity(String userId, String workspaceId, String sessionId) {}
 }

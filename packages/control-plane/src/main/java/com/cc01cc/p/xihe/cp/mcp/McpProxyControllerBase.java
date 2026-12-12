@@ -16,23 +16,9 @@ import com.cc01cc.p.xihe.cp.timeout.ToolTimeoutPolicy;
 import tools.jackson.databind.ObjectMapper;
 import org.springframework.core.env.Environment;
 
-/**
- * {@link McpProxyController} 的委派基类。
- *
- * <p>本类只做一件事：把调用转给 {@code proxy/} 下的分段实现（catalog / invoke /
- * dispatch / attempt / transport / approval / support / auth / protocol）。
- * 放在父类而非 Controller 里，是为了让 Controller 只剩 REST 端点与装配。
- * {@code ReflectionTestUtils.invokeMethod} 沿父类查找，故测试仍能命中；
- * 三个 {@code getDeclaredMethod} 锚点（extractToolName / extractMethod /
- * spawnAgentToolDefinition）必须留在 Controller 本身。</p>
- */
 public abstract class McpProxyControllerBase {
-
-    /** 子类提供的只读钩子（父类的委派方法要用到）。 */
     protected abstract String buildVersionOf();
-
     public abstract long forwardTimeoutS();
-
     protected McpProxySupport support;
     protected McpProxyAuth auth;
     protected McpProxyProtocol protocol;
@@ -52,8 +38,6 @@ public abstract class McpProxyControllerBase {
     protected McpInvocationService mcpInvocationService;
     protected LineageInvocationService lineageInvocationService;
     protected Environment environment;
-
-    /** 由子类构造末尾调用一次，绑定分段实现。 */
     protected void bind(McpProxySupport support, McpProxyAuth auth, McpProxyProtocol protocol,
             McpProxyCatalog catalog, McpProxyInvoke invoke, McpProxyDispatch dispatch,
             McpProxyAttempt attempt, McpProxyTransport transport, McpProxyApproval approval,

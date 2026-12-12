@@ -1,7 +1,6 @@
 package com.cc01cc.p.xihe.cp.support;
 
 import org.junit.jupiter.api.Test;
-
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStream;
@@ -19,56 +18,18 @@ import java.util.TreeMap;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * Static guard over the AbstractIntegrationTest family: every class belongs to exactly one bucket,
- * reusable (AbstractReusableIntegrationTest, one shared context) or per-class (a whitelist row in
- * context-reuse/per-class-whitelist.tsv, keeping its own base class and context key).
- *
- * <p>(R1) A reusable class must not carry a per-class marker: the context-key annotations
- * (@DynamicPropertySource, @TestPropertySource, @ActiveProfiles, @DirtiesContext, mockito bean
- * override) admit no escape hatch, and @BeforeAll/@AfterAll/@Nested/@Async are exempt only with a
- * `// context-reuse-ok: <reason>` marker, printed one by one (budget 10). (R2/R3) The whitelist and
- *
- * the reusable bucket are mutually exclusive and exhaustive over the family; each whitelist verdict
- * code must equal the source-derived code, and every listed class must exist (a stale row is red).
- *
- * <p><b>R4 (context-key annotation ratchet)</b>: the nine annotation families that change the
- * TestContext cache key ({@code @DirtiesContext} / {@code @DynamicPropertySource} /
- * {@code @TestPropertySource} / {@code @MockitoBean} / {@code @MockitoSpyBean} / {@code @Import} /
- * {@code @TestConfiguration} / {@code @SpringBootTest}) must be registered line by line in
- * {@code context-reuse/context-cache-key-annotations.tsv}. The baseline is recomputed by
- * {@code node scripts/check-context-cache-key-annotations.mjs --write}, never copied by hand; the
- * guard rescans with the same rule and compares both ways: a new unregistered annotation is red with
- * annotation+file, a stale baseline row is red, and the reasonCode is a function of the annotation
- */
 class ContextReuseBucketingTest {
-
-    /** 可选标记豁免预算（沿用源扫描门禁：只许收紧）。 */
     static final int EXEMPTION_BUDGET = 10;
-
     static final String EXEMPTION_MARKER = "context-reuse-ok:";
-
     static final Path TEST_SOURCES = Path.of("src/test/java");
-
     static final String WHITELIST_RESOURCE = "/context-reuse/per-class-whitelist.tsv";
-
-    /** 全测试树 context cache-key 注解基线（生成脚本产出，禁止手抄）。 */
     static final String CONTEXT_KEY_RESOURCE = "/context-reuse/context-cache-key-annotations.tsv";
-
-    /**
-     * 会改 Spring TestContext cache key 的 9 类注解 → 推导 reasonCode。
-     *
-     * <p>reasonCode 是**注解类别**的函数（不是人工理由）：这样基线行既不能编造解释，也不需要第二套
-     * 判定逻辑；九类之外出现的新注解类型必须先改这里（并用脚本重算基线），等于每次扩面都要过一道卡。</p>
-     */
     static final Map<String, String> CONTEXT_KEY_ANNOTATIONS = new LinkedHashMap<>();
-
     static {
         CONTEXT_KEY_ANNOTATIONS.put("@SpringBootTest", "suite-context");
         CONTEXT_KEY_ANNOTATIONS.put("@DirtiesContext", "isolation");
@@ -80,26 +41,13 @@ class ContextReuseBucketingTest {
         CONTEXT_KEY_ANNOTATIONS.put("@Import", "fixture-config");
         CONTEXT_KEY_ANNOTATIONS.put("@TestConfiguration", "fixture-config");
     }
-
     static final String BASE_PACKAGE = "com.cc01cc.p.xihe.cp.";
-
     static final String REUSABLE_BASE = "AbstractReusableIntegrationTest";
-
     static final String PER_CLASS_BASE = "AbstractIntegrationTest";
-
-    /**
-     * 基类判定正则：只在 {@link #stripComments(String)} 之后匹配，注释里的同形短语不参与分桶。
-     *
-     * <p>为什么单独抽常量：{@link #baseOf(String)} 与回归测试都要用它；抽出来后「剥注释口径」是单点，
-     * 改回 {@code matcher(source)} 会让 {@code commentMentioningOtherBaseDoesNotFlipBucketing} 当场红。</p>
-     */
     static final Pattern EXTENDS_PATTERN =
             Pattern.compile("extends\\s+(" + PER_CLASS_BASE + "|" + REUSABLE_BASE + ")\\b");
-
-    /** 判定码枚举（与 TSV 表头同源）。 */
     record Marker(String code, Pattern pattern, boolean strict) {
     }
-
     private static final List<Marker> MARKERS = List.of(
             strict("dynamic-property-source", "^\\s*@(?:[A-Za-z_][A-Za-z0-9_.]*\\.)?DynamicPropertySource\\b"),
             strict("test-property-source", "^\\s*@(?:[A-Za-z_][A-Za-z0-9_.]*\\.)?TestPropertySource\\b"),
@@ -115,10 +63,7 @@ class ContextReuseBucketingTest {
             optional("nested", "^\\s*@Nested\\b"),
             optional("test-listeners", "^\\s*@(?:TestExecutionListeners|RecordApplicationEvents|Sql\\()"),
             optional("test-constructor", "^\\s*@TestConstructor\\b"));
-
-    /** 手动判定码：只允许「提交/派发 async chat run」这一类。 */
     static final String MANUAL_CHAT_RUN_DISPATCH = "chat-run-dispatch";
-
     static final Set<String> ASYNC_CHAT_RUN_CLASSES = Set.of(
             BASE_PACKAGE + "chat.SessionPrimaryParticipantTest",
             BASE_PACKAGE + "principal.service.AgentPrincipalVisibilityContractTest",
@@ -137,22 +82,15 @@ class ContextReuseBucketingTest {
             BASE_PACKAGE + "chat.SpawnLifecycleTest",
             BASE_PACKAGE + "mcp.McpInvocationIntegrationTest",
             BASE_PACKAGE + "migration.StateEnumConformanceTest");
-
-    /** Boot 4 bean override 注解改名表（@SpyBean -> @MockitoSpyBean、@MockBean -> @MockitoBean；@MockitoBean 无旧名）。 */
     static final Map<String, String> BOOT4_BEAN_OVERRIDE_RENAMES = Map.of(
             "@SpyBean", "@MockitoSpyBean",
             "@MockBean", "@MockitoBean");
-
     private static Marker strict(String code, String regex) {
         return new Marker(code, Pattern.compile(regex, Pattern.MULTILINE), true);
     }
-
     private static Marker optional(String code, String regex) {
         return new Marker(code, Pattern.compile(regex, Pattern.MULTILINE), false);
     }
-
-    // ------------------------------------------------------------------ R1
-
     @Test
     void reusableClassesCarryNoPerClassMarkers() throws IOException {
         List<ScannedClass> classes = scan();
@@ -187,9 +125,6 @@ class ContextReuseBucketingTest {
         System.out.println("[context-reuse] reusable 桶可选标记豁免（" + exemptions.size() + "）：");
         exemptions.forEach(exemption -> System.out.println("  " + exemption));
     }
-
-    // ------------------------------------------------------------ R2 / R3
-
     @Test
     void whitelistAndReusableBucketPartitionEveryIntegrationBaseClass() throws IOException {
         Map<String, WhitelistEntry> whitelist = loadWhitelist();
@@ -230,17 +165,9 @@ class ContextReuseBucketingTest {
                 problems.add("白名单条目对应类不存在（stale）：" + fqcn);
             }
         }
-        // 计数写进消息里会随常量一起过期，改由实读拼接。
         assertEquals(List.of(), problems, "白名单/复用桶必须互斥且穷尽 " + classes.size() + " 类：" + problems);
-        // The constants below are read from the guard, never derived from set sizes: a class that changes
-        // buckets must first be registered in the whitelist (unregistered ⇒ red), and the numbers then
-        // follow the real scan.
-        // This file mentions "extends AbstractIntegrationTest" only in a comment on purpose: the base
-        // classifier strips comments before matching, so the mention must not flip this class into the
-        // per-class bucket. Changing baseOf() back to matcher(source) turns that into a red here.
         assertEquals(159, whitelist.size(), "per-class 白名单 = 159（HEAD 全树实读）");
         assertEquals(159, perClass, "per-class 类数必须等于白名单条目数（实读 159）");
-        // The reusable count follows the same rule: read it from the guard after the bucket change.
         assertEquals(118, reusable, "reusable 桶 = 118（实读：277 类 - 159 per-class）");
         assertEquals(277, classes.size(), "277 = 159 per-class + 118 reusable（HEAD 实读）");
         Map<String, Integer> counts = new TreeMap<>();
@@ -252,9 +179,6 @@ class ContextReuseBucketingTest {
         System.out.println("[context-reuse] per-class=" + perClass + " reusable=" + reusable
                 + " total=" + classes.size() + "；判定码计数=" + counts);
     }
-
-    // --------------------------------------------------- Boot 4 rename table
-
     @Test
     void boot4BeanOverrideRenameTableIsEnforced() throws IOException {
         System.out.println("[context-reuse] Boot 4 bean override 改名表：");
@@ -274,30 +198,17 @@ class ContextReuseBucketingTest {
         }
         assertEquals(List.of(), stale, "测试源码仍用 Boot 3 旧注解名：" + stale);
     }
-
-    // -------------------------------------------------------------- scanner
-
     record ScannedClass(String fqcn, String relative, String base, Set<String> derived, Set<String> manual, String source) {
     }
-
     record WhitelistEntry(Set<String> codes, String note) {
     }
-
     static Set<String> manualCodes() {
         return Set.of(MANUAL_CHAT_RUN_DISPATCH);
     }
-
-    /**
-     * 基类判定：{@link #stripComments(String)} 之后再取首处「extends &lt;基类&gt;」。
-     *
-     * <p>抽成纯函数有两个目的：①scan() 与回归测试共用同一口径（单点，改回原始文本必红）；
-     * ②测试可以对合成输入断言，不必在共享树里造临时 {@code .java} 夹具。</p>
-     */
     static String baseOf(String source) {
         Matcher matcher = EXTENDS_PATTERN.matcher(stripComments(source));
         return matcher.find() ? matcher.group(1) : null;
     }
-
     private static List<ScannedClass> scan() throws IOException {
         assertTrue(Files.isDirectory(TEST_SOURCES), "守卫必须在 packages/control-plane 目录下运行（src/test/java 缺失）");
         List<ScannedClass> classes = new ArrayList<>();
@@ -315,7 +226,6 @@ class ContextReuseBucketingTest {
         }
         return classes;
     }
-
     static Set<String> derive(String source) {
         Set<String> codes = new LinkedHashSet<>();
         String stripped = stripComments(source);
@@ -329,12 +239,9 @@ class ContextReuseBucketingTest {
         }
         return codes;
     }
-
     private static Set<String> manual(String fqcn) {
         return ASYNC_CHAT_RUN_CLASSES.contains(fqcn) ? Set.of(MANUAL_CHAT_RUN_DISPATCH) : Set.of();
     }
-
-    /** 类自己的 @SpringBootTest 若参数与基类逐字相同则不算变体（同 key 可共享）。 */
     private static boolean bootTestVariant(String source) {
         String base = "@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)";
         String normalizedBase = base.replaceAll("\\s+", " ").trim();
@@ -356,8 +263,6 @@ class ContextReuseBucketingTest {
         }
         return false;
     }
-
-    /** 去掉块注释与行注释（判定码推导口径：注释里提到的标记不算证据）。 */
     static String stripComments(String source) {
         String withoutBlocks = source.replaceAll("/\\*[\\s\\S]*?\\*/", "");
         StringBuilder builder = new StringBuilder();
@@ -367,7 +272,6 @@ class ContextReuseBucketingTest {
         }
         return builder.toString();
     }
-
     private static int indexOfLineComment(String line) {
         boolean inString = false;
         for (int index = 0; index + 1 < line.length(); index++) {
@@ -381,7 +285,6 @@ class ContextReuseBucketingTest {
         }
         return -1;
     }
-
     private static int firstMatchLine(ScannedClass candidate, Marker marker) {
         String[] lines = stripComments(candidate.source()).split("\\n", -1);
         for (int index = 0; index < lines.length; index++) {
@@ -391,8 +294,6 @@ class ContextReuseBucketingTest {
         }
         return 0;
     }
-
-    /** 可选标记逃生口：标记行或前一行带 // context-reuse-ok: <理由>；返回值=理由（无=null）。 */
     private static String exemptionReason(ScannedClass candidate, int lineNumber) {
         String[] lines = candidate.source().split("\\n", -1);
         for (int probe = Math.max(0, lineNumber - 1); probe <= Math.min(lineNumber, lines.length - 1); probe++) {
@@ -405,7 +306,6 @@ class ContextReuseBucketingTest {
         }
         return null;
     }
-
     private static Map<String, WhitelistEntry> loadWhitelist() throws IOException {
         try (InputStream stream = ContextReuseBucketingTest.class.getResourceAsStream(WHITELIST_RESOURCE)) {
             assertNotNull(stream, "缺少白名单资源 " + WHITELIST_RESOURCE);
@@ -426,8 +326,6 @@ class ContextReuseBucketingTest {
             return entries;
         }
     }
-
-    /** 防止「判定码枚举」表头与 TSV 实际使用脱节：TSV 只允许出现枚举内的码。 */
     @Test
     void whitelistUsesOnlyKnownCodes() throws IOException {
         Set<String> known = new LinkedHashSet<>(manualCodes());
@@ -444,17 +342,6 @@ class ContextReuseBucketingTest {
         assertFalse(known.isEmpty(), "判定码枚举不能为空");
         assertEquals(List.of(), unknown, "白名单出现枚举外的判定码：" + unknown);
     }
-
-    // --------------------------------------- 注释不参与分桶的回归自证
-
-    /**
-     * 回归自证：注释里出现「extends &lt;另一基类&gt;」不得翻转分桶。
-     *
-     * <p>输入刻意做成踩过的形态——注释先声明 reusable，真实声明是 per-class。三条断言各管一件事：
-     * ①原始文本匹配确实会翻到 reusable（证明这个输入真有翻转能力，不是空断言）；
-     * ②{@link #baseOf(String)}（scan() 的同一口径）只认真实声明；
-     * ③守卫文件自身不被注释里的字样计入（本卡红线：不许整类豁免守卫自身，只能证明它本来就不该被计入）。</p>
-     */
     @Test
     void commentMentioningOtherBaseDoesNotFlipBucketing() throws IOException {
         String sample = "// 维护提示：本类应 " + "extends " + REUSABLE_BASE + "（注释措辞，回归锚点）\n"
@@ -466,23 +353,10 @@ class ContextReuseBucketingTest {
         assertTrue(scan().stream().noneMatch(candidate -> candidate.fqcn().endsWith(".support.ContextReuseBucketingTest")),
                 "守卫文件自身不得被注释里的 extends 字样计入");
     }
-
-    // ------------------------------------------------- R4 (context-key ratchet)
-
     record ContextKeyRow(String annotation, String relative, String reason) {
     }
-
-    /** 基线解析结果：rows = 已登记行；problems = 列数/词汇/文件存在/重复/行序问题（自洽性用）。 */
     record ContextKeyBaseline(Map<String, ContextKeyRow> rows, List<String> problems) {
     }
-
-    /**
-     * R4：全测试树里会改 TestContext cache key 的 9 类注解必须登记在基线 TSV 里。
-     *
-     * <p>双向比对：新增未登记 ⇒ 红（打印 annotation+file，照卡面要求）；基线残留行 ⇒ 红（防腐化，
-     * 基线只能随源码一起缩）；reasonCode 漂移 ⇒ 红（必须由注解类别推导）。重算基线：
-     * {@code node scripts/check-context-cache-key-annotations.mjs --write}。</p>
-     */
     @Test
     void contextCacheKeyAnnotationsAreRegisteredInBaseline() throws IOException {
         ContextKeyBaseline baseline = loadContextKeyBaseline();
@@ -516,8 +390,6 @@ class ContextReuseBucketingTest {
         System.out.println("[context-reuse] context-key R4：rows=" + current.size()
                 + " baseline=" + baseline.rows().size() + "；注解计数=" + counts);
     }
-
-    /** R4 自洽性：基线表本身必须能读（3 列 / 9 类词汇 / 推导 reasonCode / 文件存在 / 无重复 / 行序稳定）。 */
     @Test
     void contextCacheKeyBaselineIsSelfConsistent() throws IOException {
         ContextKeyBaseline baseline = loadContextKeyBaseline();
@@ -528,7 +400,6 @@ class ContextReuseBucketingTest {
         System.out.println("[context-reuse] context-key 基线自洽（" + baseline.rows().size()
                 + " 行，reasonCode 词汇=" + new LinkedHashSet<>(CONTEXT_KEY_ANNOTATIONS.values()) + "）");
     }
-
     private static Map<String, ContextKeyRow> scanContextKeyAnnotations() throws IOException {
         assertTrue(Files.isDirectory(TEST_SOURCES),
                 "守卫必须在 packages/control-plane 目录下运行（src/test/java 缺失）");
@@ -549,7 +420,6 @@ class ContextReuseBucketingTest {
         }
         return rows;
     }
-
     private static ContextKeyBaseline loadContextKeyBaseline() throws IOException {
         try (InputStream stream = ContextReuseBucketingTest.class.getResourceAsStream(CONTEXT_KEY_RESOURCE)) {
             assertNotNull(stream, "缺少 context-key 基线资源 " + CONTEXT_KEY_RESOURCE);

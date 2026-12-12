@@ -9,19 +9,15 @@ import com.cc01cc.p.xihe.cp.workspace.repository.WorkspaceAgentRepository;
 import com.cc01cc.p.xihe.cp.chat.service.SessionParticipantService;
 import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
-
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-/** A Run records every member's sessionPermission at admission. */
 class RunConfigFreezeSessionPermissionTest {
-
     @Test
     void permissionSnapshotCarriesEveryMembersSessionPermission() throws Exception {
         UUID sessionId = UUID.randomUUID();
@@ -30,7 +26,6 @@ class RunConfigFreezeSessionPermissionTest {
         String sessionOwnerId = UUID.randomUUID().toString();
         Session session = new Session(workspaceId, sessionOwnerId, "frozen");
         session.setId(sessionId);
-
         SessionParticipant inherited = new SessionParticipant(sessionId, "HUMAN",
                 UUID.randomUUID(), "MEMBER", 1, "MENTION", "WHEN_MENTIONED");
         SessionParticipant narrowed = new SessionParticipant(sessionId, "AGENT",
@@ -38,14 +33,12 @@ class RunConfigFreezeSessionPermissionTest {
         narrowed.setSessionPermission(new String[] {
                 "{\"actionClass\":\"action:read\",\"resource\":\"*\"}"
         });
-
         SessionParticipantRepository participants = mock(SessionParticipantRepository.class);
         when(participants.findBySessionIdOrderByOrderIndexAsc(sessionId))
                 .thenReturn(List.of(inherited, narrowed));
         GrantPrincipalPathResolver paths = mock(GrantPrincipalPathResolver.class);
         when(paths.resolveAgent(userId, workspaceId, sessionId.toString())).thenReturn(
                 new GrantPrincipalPathResolver.AgentPath(narrowed.getPrincipalId(), List.of()));
-
         com.cc01cc.p.xihe.cp.workspace.service.WorkspacePermissionRootsService roots =
                 mock(com.cc01cc.p.xihe.cp.workspace.service.WorkspacePermissionRootsService.class);
         AtomicReference<com.cc01cc.p.xihe.cp.workspace.service.WorkspacePermissionRootsService.Subject>
@@ -69,11 +62,9 @@ class RunConfigFreezeSessionPermissionTest {
                 new ObjectMapper());
         ChatRun run = new ChatRun(UUID.randomUUID().toString(), sessionId.toString(), userId,
                 workspaceId, "idem", "hash", "provider", "model", "none", "accepted");
-
         freeze.freeze(run, session, "provider", "model", null, null, true,
                 new SessionParticipantService.Responder(
                         narrowed.getId(), "AGENT", narrowed.getPrincipalId()));
-
         var members = run.getPermissionSnapshot().path("members");
         assertEquals(2, members.size());
         assertTrue(members.get(0).path("sessionPermission").isNull());

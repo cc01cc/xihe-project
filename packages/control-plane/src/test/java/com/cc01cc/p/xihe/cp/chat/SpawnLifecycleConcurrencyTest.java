@@ -35,7 +35,6 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
-
 import java.time.Duration;
 import java.util.List;
 import java.util.UUID;
@@ -45,76 +44,49 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * Concurrent last-child join on real PostgreSQL.
- *
- * <p>Two controlled interleavings must both produce one singleton parent wake. The test listener
- * runs before production wake handling but only parks the after-commit publishing thread; it never
- * takes product locks or changes the Session-then-Run ordering.</p>
- */
 @Import(SpawnLifecycleConcurrencyTest.ListenerProbeConfig.class)
 class SpawnLifecycleConcurrencyTest extends AbstractIntegrationTest {
-
     private static final String SPAWN_TOOL = ChatSubmissionService.SPAWN_TOOL_NAME;
     private static final long JOIN_TIMEOUT_SECONDS = 20;
-
     @Autowired
     private ChatSubmissionService submissionService;
-
     @Autowired
     private ChatRunTerminalService chatRunTerminalService;
-
     @Autowired
     private ChatRunRepository chatRunRepository;
-
     @Autowired
     private SessionRepository sessionRepository;
-
     @Autowired
     private ProviderConnectionRepository providerConnectionRepository;
-
     @Autowired
     private com.cc01cc.p.xihe.cp.provider.service.ApiRequestTemplateService apiRequestTemplates;
-
     @Autowired
     private WorkspaceRepository workspaceRepository;
-
     @Autowired
     private WorkspaceFixture workspaceFixture;
-
     @Autowired
     private UserRepository userRepository;
-
     @Autowired
     private AgentPrincipalRepository agentPrincipalRepository;
-
     @Autowired
     private WorkspaceAgentRepository workspaceAgentRepository;
-
     @Autowired
     private AuthorizationGrantRepository grantRepository;
-
     @Autowired
     private ObjectMapper objectMapper;
-
     @Autowired
     private JdbcTemplate jdbcTemplate;
-
     @Autowired
     private McpInvocationRepository mcpInvocationRepository;
-
     @Autowired
     private TerminalListenerProbe listenerProbe;
-
     private String userId;
     private String workspaceId;
     private UUID principalId;
     private final List<String> fixtureRunIds = new java.util.ArrayList<>();
-
     @AfterEach
     void cleanFixtures() {
         listenerProbe.disarm();
@@ -141,7 +113,6 @@ class SpawnLifecycleConcurrencyTest extends AbstractIntegrationTest {
         workspaceId = null;
         principalId = null;
     }
-
     private void deleteWorkspaceSessions() {
         try {
             Awaitility.await().atMost(Duration.ofSeconds(15)).pollInterval(Duration.ofMillis(100))
@@ -158,7 +129,6 @@ class SpawnLifecycleConcurrencyTest extends AbstractIntegrationTest {
                     "workspace session cleanup did not converge under capture/lock contention", e);
         }
     }
-
     @Test
     void firstChildListenerSeesSecondStillWaitingAndOnlyTheLastListenerWakes() throws Exception {
         ParentWithChildren fixture = createFanOut("interleaving-one");
@@ -170,7 +140,6 @@ class SpawnLifecycleConcurrencyTest extends AbstractIntegrationTest {
                         () -> terminalize(fixture.firstChildId()));
                 assertTrue(listenerProbe.awaitFirstChild(JOIN_TIMEOUT_SECONDS, TimeUnit.SECONDS),
                         "the first child listener must enter the controlled barrier");
-
                 CountDownLatch secondCommitted = new CountDownLatch(1);
                 Future<ChatRunTerminalService.TerminalResult> second = executor.submit(() -> {
                     ChatRunTerminalService.TerminalResult result = terminalize(fixture.secondChildId());
@@ -193,7 +162,6 @@ class SpawnLifecycleConcurrencyTest extends AbstractIntegrationTest {
             assertSingleWake(fixture, 1);
         }
     }
-
     @Test
     void bothChildListenersReleasedTogetherCommitExactlyOneParentWake() throws Exception {
         ParentWithChildren fixture = createFanOut("interleaving-two");
@@ -221,7 +189,6 @@ class SpawnLifecycleConcurrencyTest extends AbstractIntegrationTest {
             assertSingleWake(fixture, 1);
         }
     }
-
     private void assertSingleWake(ParentWithChildren fixture, int expectedWakes) {
         ChatRun parent = chatRunRepository.findById(UUID.fromString(fixture.parentRunId())).orElseThrow();
         assertEquals("queued", parent.getStatus(),
@@ -230,7 +197,6 @@ class SpawnLifecycleConcurrencyTest extends AbstractIntegrationTest {
                 "the single wake must clear the scalar child anchor");
         assertEquals(null, parent.getAwaitingChildToolCallId(),
                 "the single wake must clear the scalar tool-call anchor");
-
         assertEquals(2, jdbcTemplate.queryForObject(
                 "SELECT count(*) FROM chat_run_child_joins WHERE parent_run_id = ? AND state = 'joined'",
                 Integer.class, UUID.fromString(fixture.parentRunId())),
@@ -246,7 +212,6 @@ class SpawnLifecycleConcurrencyTest extends AbstractIntegrationTest {
         assertEquals(expectedWakes, listenerProbe.parentWakeEvents(),
                 "exactly one queued parent wake event may be published");
     }
-
     private ParentWithChildren createFanOut(String label) {
         ensureWorkspace();
         Session parentSession = newParentSession("Spawn join concurrency " + label);
@@ -254,13 +219,11 @@ class SpawnLifecycleConcurrencyTest extends AbstractIntegrationTest {
                 apiRequestTemplates, userId);
         sessionRepository.saveAndFlush(parentSession);
         bindPrimaryParticipant(parentSession.getId().toString(), principalId.toString());
-
         String parentRunId = saveRun(parentSession, "running");
         String firstCallId = UUID.randomUUID().toString();
         SpawnTestSupport.seedAgentInvocation(mcpInvocationRepository, parentSession.getId().toString(),
                 parentRunId, workspaceId, userId, firstCallId, SPAWN_TOOL, "{\"prompt\":\"join child one\"}");
         ChatSubmissionService.SpawnResult first = spawnDirect(parentRunId, firstCallId);
-
         String secondCallId = UUID.randomUUID().toString();
         SpawnTestSupport.seedAgentInvocation(mcpInvocationRepository, parentSession.getId().toString(),
                 parentRunId, workspaceId, userId, secondCallId, SPAWN_TOOL, "{\"prompt\":\"join child two\"}");
@@ -270,21 +233,17 @@ class SpawnLifecycleConcurrencyTest extends AbstractIntegrationTest {
                 parentRunId, secondCallId, new ChatSubmissionService.SpawnAuthorization(
                         secondInvocation.authorizationBody(), null, null));
         fixtureRunIds.add(second.runId());
-
         ChatRun parentAfterSpawn = chatRunRepository.findById(UUID.fromString(parentRunId)).orElseThrow();
         assertEquals(RunWakeupService.AWAITING_CHILD_STATUS, parentAfterSpawn.getStatus(),
                 "the fan-out must leave the parent suspended");
-
         return new ParentWithChildren(parentSession.getId().toString(), parentRunId,
                 first.runId(), second.runId());
     }
-
     private ChatRunTerminalService.TerminalResult terminalize(String childRunId) {
         return chatRunTerminalService.terminalize(new ChatRunTerminalService.TerminalRequest(
                 childRunId, List.of("accepted"), "succeeded", "success", null, null, 0, 0,
                 ChatRunTerminalService.TerminalSource.STREAM, null));
     }
-
     private Session newParentSession(String title) {
         Session session = new Session(workspaceId, userId, title);
         session.setId(UUID.randomUUID());
@@ -293,7 +252,6 @@ class SpawnLifecycleConcurrencyTest extends AbstractIntegrationTest {
         session.setConfigSnapshot(snapshot);
         return session;
     }
-
     private ChatSubmissionService.SpawnResult spawnDirect(String parentRunId, String toolCallId) {
         ChatSubmissionService.SpawnInvocation invocation =
                 submissionService.prepareSpawnInvocation(parentRunId, toolCallId);
@@ -303,7 +261,6 @@ class SpawnLifecycleConcurrencyTest extends AbstractIntegrationTest {
         fixtureRunIds.add(created.runId());
         return created;
     }
-
     private String saveRun(Session session, String status) {
         String runId = UUID.randomUUID().toString();
         chatRunRepository.saveAndFlush(new ChatRun(
@@ -315,7 +272,6 @@ class SpawnLifecycleConcurrencyTest extends AbstractIntegrationTest {
         fixtureRunIds.add(runId);
         return runId;
     }
-
     private void ensureWorkspace() {
         if (userId != null) {
             return;
@@ -338,7 +294,6 @@ class SpawnLifecycleConcurrencyTest extends AbstractIntegrationTest {
         workspaceAgentRepository.saveAndFlush(
                 new WorkspaceAgent(principalId.toString(), workspaceId, capNode()));
     }
-
     private ArrayNode capNode() {
         ArrayNode cap = objectMapper.createArrayNode();
         ObjectNode atom = objectMapper.createObjectNode();
@@ -346,11 +301,9 @@ class SpawnLifecycleConcurrencyTest extends AbstractIntegrationTest {
         cap.add(atom);
         return cap;
     }
-
     private record ParentWithChildren(String parentSessionId, String parentRunId, String firstChildId,
                                       String secondChildId) {
     }
-
     @TestConfiguration
     static class ListenerProbeConfig {
         @Bean
@@ -359,7 +312,6 @@ class SpawnLifecycleConcurrencyTest extends AbstractIntegrationTest {
             return new TerminalListenerProbe();
         }
     }
-
     @Order(Ordered.HIGHEST_PRECEDENCE)
     static final class TerminalListenerProbe {
         private final CountDownLatch firstListenerEntered = new CountDownLatch(1);
@@ -368,52 +320,41 @@ class SpawnLifecycleConcurrencyTest extends AbstractIntegrationTest {
         private final CountDownLatch secondRelease = new CountDownLatch(1);
         private final AtomicInteger parentWakeEvents = new AtomicInteger();
         private final AtomicInteger enteredChildEvents = new AtomicInteger();
-
         private volatile boolean armed;
         private volatile String firstChildId;
         private volatile String secondChildId;
         private volatile String parentRunId;
         private volatile boolean blockSecond;
-
         void armOne(String firstChild, String secondChild, String parent) {
             resetState(firstChild, secondChild, parent, false);
         }
-
         void armBoth(String firstChild, String secondChild, String parent) {
             resetState(firstChild, secondChild, parent, true);
         }
-
         Armed armed() {
             return new Armed(this);
         }
-
         void disarm() {
             armed = false;
             firstRelease.countDown();
             secondRelease.countDown();
         }
-
         void releaseFirstChild() {
             firstRelease.countDown();
         }
-
         void releaseBothChildren() {
             firstRelease.countDown();
             secondRelease.countDown();
         }
-
         boolean awaitFirstChild(long timeout, TimeUnit unit) throws InterruptedException {
             return firstListenerEntered.await(timeout, unit);
         }
-
         boolean awaitSecondChild(long timeout, TimeUnit unit) throws InterruptedException {
             return secondListenerEntered.await(timeout, unit);
         }
-
         int parentWakeEvents() {
             return parentWakeEvents.get();
         }
-
         private synchronized void resetState(String firstChild, String secondChild, String parent,
                                              boolean blockSecondChild) {
             firstChildId = firstChild;
@@ -425,7 +366,6 @@ class SpawnLifecycleConcurrencyTest extends AbstractIntegrationTest {
             armed = true;
             firstRelease.countDown();
         }
-
         @EventListener
         public void onApplicationEvent(ChatRunTerminalizedEvent event) {
             if (!armed) {
@@ -449,7 +389,6 @@ class SpawnLifecycleConcurrencyTest extends AbstractIntegrationTest {
                 throw new IllegalStateException("unexpected extra terminal listener call");
             }
         }
-
         private static void await(CountDownLatch latch) {
             try {
                 if (!latch.await(JOIN_TIMEOUT_SECONDS, TimeUnit.SECONDS)) {
@@ -460,14 +399,11 @@ class SpawnLifecycleConcurrencyTest extends AbstractIntegrationTest {
                 throw new IllegalStateException("listener barrier interrupted", interrupted);
             }
         }
-
         static final class Armed implements AutoCloseable {
             private final TerminalListenerProbe probe;
-
             private Armed(TerminalListenerProbe probe) {
                 this.probe = probe;
             }
-
             @Override
             public void close() {
                 probe.disarm();

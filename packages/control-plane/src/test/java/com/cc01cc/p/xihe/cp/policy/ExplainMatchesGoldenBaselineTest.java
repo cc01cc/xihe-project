@@ -4,7 +4,6 @@ import com.cc01cc.p.xihe.cp.config.CpApiException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
-
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -12,40 +11,18 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * Acceptance ②: the explanation agrees with the golden decision table, row by row.
- *
- * <p>The baseline is {@code authz-golden-baseline.json} (59 rows). This test does
- * not restate any verdict — every expectation is read from the baseline — and it does not restate the
- * evaluation either: the intersection rows verdict through
- * {@link GrantIntersectionEvaluator#explain}, which is the kernel
- * {@link GrantIntersectionEvaluator#allows} also runs. For each of those rows the test additionally
- * asserts {@code explain(...).allowed() == allows(...)} on the very same inputs, so a future fork of
- * the kernel would fail here instead of silently explaining a decision nobody made.</p>
- *
- * <p>Three gates, three shapes (same split as {@code AuthzGoldenBaselineTest}, kept deliberately —
- * this is the same matrix, read through the other face): {@code intersection} rows run the kernel;
- * {@code scope} rows are binding-time scope compatibility ({@code PermissionAtomCatalog}), which no
- * request decision can answer; {@code capability} rows are atoms outside the action vocabulary, and
- * there explain must refuse them (<i>unknown-action-class</i>) exactly as the decision path does.</p>
- */
 class ExplainMatchesGoldenBaselineTest {
-
     private static final String BASELINE_RELATIVE =
             "src/test/java/com/cc01cc/p/xihe/cp/policy/authz-golden-baseline.json";
-
     private final ObjectMapper objectMapper = new ObjectMapper();
-
     @Test
     void everyIntersectionRowExplainsTheSameVerdictAsItDecides() throws Exception {
         JsonNode root = baseline();
         GrantIntersectionEvaluator evaluator = evaluatorWithScopes(root);
-
         List<String> failures = new ArrayList<>();
         int explained = 0;
         int explainedAllowed = 0;
@@ -59,11 +36,7 @@ class ExplainMatchesGoldenBaselineTest {
             PolicyRequest request = policyRequest(row);
             List<Set<GrantIntersectionEvaluator.PermissionAtom>> path = principalPath(row, evaluator);
             List<GrantIntersectionEvaluator.PrincipalLevel> levels = labelledLevels(row, evaluator);
-            // The token rows are part of the decision input. Both faces must see the very
-            // same live-token list, otherwise a session-temporary grant would explain a decision the
-            // kernel never made with it.
             List<GrantIntersectionEvaluator.GrantAtom> tokens = liveTokenAtoms(row, java.time.Instant.now());
-
             boolean decided = evaluator.allows(request, path, tokens);
             GrantIntersectionEvaluator.GrantExplanation explanation =
                     evaluator.explain(request, levels, tokens);
@@ -90,8 +63,6 @@ class ExplainMatchesGoldenBaselineTest {
                 if (explanation.matchedGrantRefs().isEmpty()) {
                     failures.add(id + " —— 已放行却没有可引用的命中行");
                 }
-                // A pair a live token covered must be attributed to that token, never to a
-                // level that does not hold the atom.
                 if (!tokens.isEmpty() && explanation.matchedGrantRefs().stream()
                         .noneMatch(ref -> GrantIntersectionEvaluator.SESSION_TOKEN_LABEL
                                 .equals(ref.levelLabel()))) {
@@ -108,13 +79,11 @@ class ExplainMatchesGoldenBaselineTest {
                 }
             }
         }
-
         assertEquals(61, explained, "intersection 行数必须与基线一致（gate=intersection）");
         assertEquals(33, explainedAllowed, "intersection 行的放行数必须与基线一致（71 行 36 放行 - scope 门 3 行）");
         assertTrue(failures.isEmpty(), "以下基线行 explain 与裁决不一致（" + failures.size() + " 行）:\n"
                 + String.join("\n", failures));
     }
-
     @Test
     void everyScopeRowKeepsItsBindingTimeVerdict() throws Exception {
         JsonNode root = baseline();
@@ -142,7 +111,6 @@ class ExplainMatchesGoldenBaselineTest {
         assertEquals(6, checked, "scope 行数必须与基线一致");
         assertTrue(failures.isEmpty(), "scope 门与基线不一致:\n" + String.join("\n", failures));
     }
-
     @Test
     void everyCapabilityRowIsRefusedByTheExplanationKernelToo() throws Exception {
         JsonNode root = baseline();
@@ -170,7 +138,6 @@ class ExplainMatchesGoldenBaselineTest {
                     ToolShape.OPAQUE, "user-1", null, null, null, null);
             GrantIntersectionEvaluator.GrantExplanation explanation = evaluator.explain(request, List.of(
                     new GrantIntersectionEvaluator.PrincipalLevel("user-grants", List.of(
-                            // A non-import source carries no origin template
                             new GrantIntersectionEvaluator.GrantAtom("read", "*", "grant-1",
                                     "role", null)))));
             if (explanation.allowed()) {
@@ -185,7 +152,6 @@ class ExplainMatchesGoldenBaselineTest {
         assertEquals(4, checked, "capability 行数必须与基线一致");
         assertTrue(failures.isEmpty(), "capability 面 explain 与基线不一致:\n" + String.join("\n", failures));
     }
-
     @Test
     void theBaselineStillHasTheExpectedSeventyOneRows() throws Exception {
         JsonNode rows = baseline().withArray("rows");
@@ -204,7 +170,6 @@ class ExplainMatchesGoldenBaselineTest {
         assertEquals(61, intersection, "intersection 行数");
         assertEquals(33, allow, "intersection 行的放行行数");
     }
-
     private List<GrantIntersectionEvaluator.PrincipalLevel> labelledLevels(JsonNode row,
                                                                           GrantIntersectionEvaluator evaluator) {
         List<GrantIntersectionEvaluator.PrincipalLevel> levels = new ArrayList<>();
@@ -214,7 +179,6 @@ class ExplainMatchesGoldenBaselineTest {
         }
         return levels;
     }
-
     private List<Set<GrantIntersectionEvaluator.PermissionAtom>> principalPath(JsonNode row,
                                                                              GrantIntersectionEvaluator evaluator) {
         List<Set<GrantIntersectionEvaluator.PermissionAtom>> path = new ArrayList<>();
@@ -223,12 +187,6 @@ class ExplainMatchesGoldenBaselineTest {
         }
         return path;
     }
-
-    /**
-     * Same construction as {@code AuthzGoldenBaselineTest}: tokens become real
-     * {@link SessionTemporaryGrant} rows and liveness is decided by {@code liveAt(now)}, so this face
-     * cannot drift from the decision face.
-     */
     private List<GrantIntersectionEvaluator.GrantAtom> liveTokenAtoms(JsonNode row, java.time.Instant now) {
         JsonNode tokens = row.get("tokens");
         if (tokens == null || !tokens.isArray() || tokens.isEmpty()) {
@@ -261,7 +219,6 @@ class ExplainMatchesGoldenBaselineTest {
         }
         return atoms;
     }
-
     private PolicyRequest policyRequest(JsonNode row) {
         JsonNode request = row.get("request");
         assertNotNull(request, "intersection 行必须有 request: " + row.path("id").asText());
@@ -274,7 +231,6 @@ class ExplainMatchesGoldenBaselineTest {
                 "workspace-1",
                 "session-1", null, null);
     }
-
     private GrantIntersectionEvaluator evaluatorWithScopes(JsonNode root) {
         Map<String, ResourceIdentity.RootScope> scopes = new LinkedHashMap<>();
         root.path("scopes").properties().forEach(entry -> scopes.put(entry.getKey(),
@@ -285,11 +241,9 @@ class ExplainMatchesGoldenBaselineTest {
         evaluator.useScopeResolver(scopes::get);
         return evaluator;
     }
-
     private JsonNode baseline() throws Exception {
         return objectMapper.readTree(Files.readString(locateBaseline()));
     }
-
     private static Path locateBaseline() {
         Path fromModule = Path.of(BASELINE_RELATIVE);
         if (Files.isRegularFile(fromModule)) {
@@ -302,7 +256,6 @@ class ExplainMatchesGoldenBaselineTest {
         throw new IllegalStateException("找不到 golden 基线文件，已查 " + fromModule.toAbsolutePath()
                 + " 与 " + fromRepoRoot.toAbsolutePath());
     }
-
     private static List<String> strings(JsonNode array) {
         assertNotNull(array, "基线里的字符串数组不得为空指针");
         List<String> values = new ArrayList<>();

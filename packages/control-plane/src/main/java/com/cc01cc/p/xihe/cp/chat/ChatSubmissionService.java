@@ -25,27 +25,17 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
-
 import java.util.List;
 import java.util.Optional;
 import java.util.ArrayList;
 import java.util.UUID;
 
-/**
- * Atomic Chat submission boundary for ChatRun and user Message.
- * Agent dispatch starts only after this transaction has committed.
- */
 @Service
 public class ChatSubmissionService {
-
     public static final String SPAWN_TOOL_NAME = "spawn_agent";
-
-    // The spawn/delegation cluster lives in chat/spawn; the five public
-    // entry points below forward to it so callers keep the same signatures.
     private final SpawnSubmissionCoordinator spawnCoordinator;
     private final DelegationSubmissionCoordinator delegationCoordinator;
     private static final Logger logger = LoggerFactory.getLogger(ChatSubmissionService.class);
-
     private final ChatRunRepository chatRunRepository;
     private final InboxRepository inboxRepository;
     private final MessageRepository messageRepository;
@@ -54,32 +44,17 @@ public class ChatSubmissionService {
     private final ObjectMapper objectMapper;
     private final com.cc01cc.p.xihe.cp.chat.service.SessionParticipantService sessionParticipantService;
     private final EventStoreService eventStoreService;
-    // The attachment->Message link write is owned
-    // by Files (ChatAttachmentService); this service holds no file persistence directly.
     private final com.cc01cc.p.xihe.cp.files.ChatAttachmentService chatAttachmentService;
     private final ObjectProvider<WakeChainService> wakeChainService;
     private final ToolCallSnapshotService toolCallSnapshotService;
-    // The skills listing frozen in the same admission transaction.
     private final com.cc01cc.p.xihe.cp.skill.SkillCatalogSnapshotService skillCatalogSnapshots;
-    // The Session's bounded-concurrency admission gate (replaces single-flight).
     private final SessionRunConcurrencyGate runConcurrencyGate;
-    // The session plugin catalog frozen in the SAME admission transaction.
     private final com.cc01cc.p.xihe.cp.plugin.PluginRunCatalogSnapshotService pluginCatalogSnapshots;
-    // Runtime model resolution for an unbound Session.
     private final ChatModelResolutionService modelResolution;
-    // The admission primitives that persist() and preflight() share — row lock,
-    // ownership/archive/principal gates, idempotency + slot recheck. One owner, so the write path
-    // can move without reaching back into the class it left.
     private final com.cc01cc.p.xihe.cp.chat.submit.SubmissionAdmission admission;
-    // The admission WRITE path (persist + its four private helpers) lives in {@code chat.persist};
-    // this class keeps only the public Submission record it returns.
     private final com.cc01cc.p.xihe.cp.chat.persist.SubmissionPersistence persistence;
-    // Rule-based session naming (no model call) at first user message.
     private final SessionTitleDeriver sessionTitleDeriver;
-    // The three-transaction trace (refusal gates → user Message → admission, each REQUIRES_NEW)
-    // lives in chat/submit; it owns its own TransactionTemplate.
     private final com.cc01cc.p.xihe.cp.chat.submit.SubmissionTrace trace;
-
     public ChatSubmissionService(ChatRunRepository chatRunRepository,
                                  InboxRepository inboxRepository,
                                  MessageRepository messageRepository,
@@ -111,10 +86,6 @@ public class ChatSubmissionService {
         this.sessionParticipantService = sessionParticipantService;
         this.eventStoreService = eventStoreService;
         this.chatAttachmentService = chatAttachmentService;
-        // An @Lazy injection point would force a runtime CGLIB proxy whose
-        // CGLIB$FACTORY_DATA static field is not reflection-reachable (MissingReflection
-        // RegistrationError at context init). ObjectProvider breaks the same construction
-        // cycle without any proxy: the bean resolves on first use, from the context.
         this.wakeChainService = wakeChainService;
         this.toolCallSnapshotService = toolCallSnapshotService;
         this.skillCatalogSnapshots = skillCatalogSnapshots;
@@ -128,7 +99,6 @@ public class ChatSubmissionService {
         this.spawnCoordinator = spawnCoordinator;
         this.delegationCoordinator = delegationCoordinator;
     }
-
     public Submission create(String runId, String sessionId, String userId, String workspaceId,
                              String branchId, String idempotencyKey, String requestHash, String provider,
                              String model, String toolMode, String providerConnectionId,
@@ -138,7 +108,6 @@ public class ChatSubmissionService {
                 provider, model, toolMode, providerConnectionId, connectionRevision,
                 leaseOwner, requestId, content, attachmentsJson, attachmentIds, null);
     }
-
     public Submission create(String runId, String sessionId, String userId, String workspaceId,
             String branchId, String idempotencyKey, String requestHash,
             String provider, String model, String toolMode, String providerConnectionId,
@@ -149,28 +118,14 @@ public class ChatSubmissionService {
                 requestHash, provider, model, toolMode, providerConnectionId, connectionRevision,
                 leaseOwner, requestId, content, attachmentsJson, attachmentIds, responderParticipantId, null);
     }
-
-    /**
-     * Pre-submit readiness uses the same effective resolution chain as durable admission.
-     * {@code null} means no Session binding, no default-TO Agent intent and no workspace/user/instance
-     * profile exists; malformed or ambiguous configuration still throws its existing problem.
-     */
     public ChatModelResolutionService.Resolution resolveEffectiveModelOrNull(
             Session session, String primaryAgentPrincipalId) {
         return modelResolution.resolveOrNull(session, primaryAgentPrincipalId);
     }
-
-    /** One TO target's own model connection, independent of the other targets. */
     public ChatModelResolutionService.Resolution resolveTargetModelOrNull(
             Session session, String agentPrincipalId) {
         return modelResolution.resolveForTarget(session, agentPrincipalId);
     }
-
-    /**
-     * Same submission, plus the durable delivery audience (TO / CC
-     * participant ids as JSON) written onto the user Message. {@code deliveryJson == null} keeps the
-     * shape without a delivery record for every non-composer caller.
-     */
     public Submission create(String runId, String sessionId, String userId, String workspaceId,
             String branchId, String idempotencyKey, String requestHash,
             String provider, String model, String toolMode, String providerConnectionId,
@@ -178,19 +133,12 @@ public class ChatSubmissionService {
             String content, String attachmentsJson, List<String> attachmentIds,
             String responderParticipantId, String deliveryJson) {
         if (TransactionSynchronizationManager.isActualTransactionActive()) {
-            // Callers that already own a transaction (the integration suite's rollback contract,
-            // and any future in-process caller) keep the pre-R65 "one transaction" semantics:
-            // the Run, the Message and the Inbox claim all roll back together with their caller.
-            // The independent trace only applies to the request-thread path, which has no outer
-            // transaction to belong to.
             List<UUID> agentPrincipalIds = agentPrincipalIdsForDelivery(sessionId, deliveryJson);
             boolean humanOnlyDelivery = hasHumanOnlyDeliveryAudience(sessionId, deliveryJson);
             if (agentPrincipalIds.isEmpty() && responderParticipantId != null
                     && !responderParticipantId.isBlank()) {
                 agentPrincipalIds = responderPrincipalIds(sessionId, responderParticipantId);
             }
-            // Lock order: Session row first, then the principal rows lifecycle disables,
-            // then the ChatRun insert (persistPublic re-enters the same Session lock).
             admission.bindOrValidateAgentSession(sessionId, userId, workspaceId);
             trace.lockAndRejectDisabledPrincipals(agentPrincipalIds);
             Submission submission = persistPublic(ChatRun.ORIGIN_USER_SUBMISSION, runId, sessionId, userId,
@@ -201,25 +149,9 @@ public class ChatSubmissionService {
                     null, null);
             return clearHumanOnlyAgentStamp(submission, responderParticipantId, humanOnlyDelivery);
         }
-        // Three independent transactions, in a fixed order.
-        // 1. preflight — every refusal gate (owner/principal/binding, delete, follow-up queue,
-        //    run cap, branch) runs in its own transaction so a refused submission still writes
-        //    nothing. The existing row-lock is released before step 2, which is what lets step 2
-        //    inserting the Message in a *different* transaction (an FK check cannot wait on a lock
-        //    held by an unfinished admission).
-        // 2. trace — the user Message lands and commits on its own, before any model resolution
-        //    or Run insert: a refused admission must not erase the user's message.
-        // 3. admission — the existing atomic ChatRun + Message-link transaction. A downstream
-        //    failure (e.g. LLM_NOT_CONFIGURED from ChatModelResolutionService) rolls this back,
-        //    but step 2 is already committed; the failure then gets its own terminal Run row so
-        //    the conversation can say what happened after a reload.
-        // The durable delivery audience decides which Agent principals this send can
-        // invoke. A human-only TO and a plain message both resolve to an empty set; an explicit
-        // TO/as that names Agents resolves to the same principals the roster gate authorized.
         List<UUID> audiencePrincipals = agentPrincipalIdsForDelivery(sessionId, deliveryJson);
         if (audiencePrincipals.isEmpty() && responderParticipantId != null
                 && !responderParticipantId.isBlank()) {
-            // The TO-owned responder is also the Agent principal this send may invoke.
             audiencePrincipals = responderPrincipalIds(sessionId, responderParticipantId);
         }
         final List<UUID> agentPrincipalIds = List.copyOf(audiencePrincipals);
@@ -230,15 +162,8 @@ public class ChatSubmissionService {
         Message userMessage = trace.inNewTransaction(() ->
                 trace.persistUserMessage(sessionId, userId, workspaceId, preflight.branchId(),
                         content, attachmentsJson, attachmentIds, Message.VISIBILITY_USER, deliveryJson));
-
         try {
             return trace.inNewTransaction(() -> {
-                // Preflight ran in its own transaction, so a disable that
-                // committed in between must be refused here too — otherwise the Run row lands
-                // after the durable disable and only the next read discovers the mismatch.
-                // this read takes the same principal row lock as
-                // AgentLifecycleService.disable(), after the Session row lock and before the Run
-                // insert, so the two windows close in one order rather than racing.
                 admission.bindOrValidateAgentSession(sessionId, userId, workspaceId);
                 trace.lockAndRejectDisabledPrincipals(agentPrincipalIds);
                 Submission submission = persistPublic(ChatRun.ORIGIN_USER_SUBMISSION, runId, sessionId, userId,
@@ -256,17 +181,6 @@ public class ChatSubmissionService {
             throw failure;
         }
     }
-
-    /**
-     * Record who answered. The TO-owned responder wins (already authorized by the
-     * controller); otherwise the default-TO participant answers; a Session with neither keeps NULL —
-     * the "never invent a responder" rule.
-     *
-     * <p>`chat_runs.agent_principal_id` carries a FK to agent_principals, so only an AGENT
-     * responder can be recorded here. Persist stamps the admission responder resolved from the same
-     * participant id the Run freezes with; this method only clears that stamp for a human-only
-     * audience. It must not re-resolve or replace the principal after freeze.</p>
-     */
     private Submission clearHumanOnlyAgentStamp(Submission submission, String responderParticipantId,
                                                 boolean humanOnlyDelivery) {
         if (humanOnlyDelivery && (responderParticipantId == null || responderParticipantId.isBlank())) {
@@ -275,16 +189,6 @@ public class ChatSubmissionService {
         }
         return submission;
     }
-
-    /**
-     * The Agent principals named by the Message's durable delivery audience.
-     *
-     * <p>The delivery JSON is written from the same TO/as values the controller authorized, so this
-     * is a projection of the request rather than a second roster decision. A HUMAN participant id
-     * resolves to a HUMAN responder and is ignored; an unreadable payload is ignored too (the
-     * existing roster gates already ran), so this gate can only add a refusal for an Agent that the
-     * caller actually named.</p>
-     */
     private List<UUID> agentPrincipalIdsForDelivery(String sessionId, String deliveryJson) {
         if (sessionId == null || sessionId.isBlank()
                 || deliveryJson == null || deliveryJson.isBlank()) {
@@ -318,7 +222,6 @@ public class ChatSubmissionService {
             return List.of();
         }
     }
-
     private List<UUID> responderPrincipalIds(String sessionId, String responderParticipantId) {
         SessionParticipantService.Responder explicit = sessionParticipantService.responderFor(
                 UUID.fromString(sessionId), responderParticipantId);
@@ -328,7 +231,6 @@ public class ChatSubmissionService {
                 ? List.of(explicit.principalId())
                 : List.of();
     }
-
     private boolean hasHumanOnlyDeliveryAudience(String sessionId, String deliveryJson) {
         if (sessionId == null || sessionId.isBlank()
                 || deliveryJson == null || deliveryJson.isBlank()) {
@@ -360,14 +262,6 @@ public class ChatSubmissionService {
             return false;
         }
     }
-
-    /**
-     * 没有 TO/CC 的发送只落消息，不建 run。
-     *
-     * <p>复用失败重试同一条 {@link SubmissionTrace#persistUserMessage} 路径：消息单独提交，
-     * {@code run_id} 保持 NULL；admission 的拒绝门槛（会话归属、删除中、待处理队列、并发槽、
-     * 分支合法）仍在写入前执行，所以被拒的发送依旧零落库。</p>
-     */
     @Transactional
     public Message createMessageOnly(String sessionId, String userId, String workspaceId,
                                      String branchId, String idempotencyKey, String requestHash,
@@ -380,8 +274,6 @@ public class ChatSubmissionService {
                 sessionId, userId, workspaceId, preflight.branchId(), content, attachmentsJson,
                 attachmentIds, Message.VISIBILITY_USER, deliveryJson));
     }
-
-    /** Creates a queue child atomically without treating its own outstanding item as a normal Chat conflict. */
     @Transactional
     public Submission createFollowUp(String runId, String sessionId, String userId, String workspaceId,
                                     String branchId, String idempotencyKey, String requestHash, String provider,
@@ -395,14 +287,6 @@ public class ChatSubmissionService {
                 responderParticipantId, true, Message.VISIBILITY_USER, null,
                 null, null);
     }
-
-    /**
-     * Durable ChatRun carrier for an idle-session scheduled
-     * wakeup — same atomic ChatRun + user Message persist as a user submission
-     * (status=accepted), provenance origin=scheduled, hung on the existing
-     * target Session (never a spawn child). Lease/registry handoff is owned by
-     * the dispatch caller, mirroring the spawn Run (leaseOwner stays null here).
-     */
     @Transactional
     public Submission createScheduled(String runId, String sessionId, String userId, String workspaceId,
                                       String branchId, String idempotencyKey, String requestHash, String provider,
@@ -414,12 +298,6 @@ public class ChatSubmissionService {
                 provider, model, toolMode, providerConnectionId, connectionRevision, leaseOwner, requestId,
                 content, attachmentsJson, attachmentIds, responderParticipantId, Message.VISIBILITY_USER);
     }
-
-    /**
-     * The wake path persists its instruction with
-     * {@link Message#VISIBILITY_INTERNAL}, so the prompt reaches the model without ever rendering
-     * as a user turn in the conversation.
-     */
     @Transactional
     public Submission createScheduled(String runId, String sessionId, String userId, String workspaceId,
                                       String branchId, String idempotencyKey, String requestHash, String provider,
@@ -433,8 +311,6 @@ public class ChatSubmissionService {
                 responderParticipantId, messageVisibility,
                 null);
     }
-
-    /** Persist automation provenance in the same transaction as the scheduled run. */
     @Transactional
     public Submission createScheduled(String runId, String sessionId, String userId, String workspaceId,
                                       String branchId, String idempotencyKey, String requestHash, String provider,
@@ -454,26 +330,6 @@ public class ChatSubmissionService {
         }
         return submission;
     }
-
-    /**
-     * The wake path must treat "the Session is at its run cap" as a
-     * <b>value</b>, not as an exception escaping this transactional boundary.
-     *
-     * <p>Why the exception is poisonous: {@code createScheduled} is {@code REQUIRED}, so it joins the
-     * caller's transaction. A {@code 409 CHAT_IN_PROGRESS} thrown inside it crosses a transactional
-     * proxy, Spring marks that <b>shared</b> transaction rollback-only, and the caller's later commit
-     * fails with {@code UnexpectedRollbackException} — the deferred follow-up enqueue and the wake
-     * audit were rolled back with it — the wake neither ran nor left a "deferred" fact.</p>
-     *
-     * <p>Why catching here is safe: {@code persist} runs the admission gate
-     * ({@code rejectConcurrentSubmission}) <b>before</b> it writes the Run or the user Message, and the
-     * wake path's Session already has a principal (so {@code bindOrValidateAgentSession} only takes the
-     * row lock, it does not bind). A caught refusal therefore leaves the transaction equivalent to
-     * "never attempted"; the row lock is released at commit/rollback as usual.</p>
-     *
-     * <p>Only {@code CHAT_IN_PROGRESS} is converted to an empty result — every other failure (DB,
-     * permission, principal mismatch) still throws, so real errors are never swallowed.</p>
-     */
     @Transactional
     public Optional<Submission> tryCreateScheduled(String runId, String sessionId, String userId, String workspaceId,
                                                    String branchId, String idempotencyKey, String requestHash,
@@ -488,8 +344,6 @@ public class ChatSubmissionService {
                 responderParticipantId, messageVisibility,
                 null);
     }
-
-    /** The scheduled-run carrier and its automation provenance share one transaction. */
     @Transactional
     public Optional<Submission> tryCreateScheduled(String runId, String sessionId, String userId,
                                                    String workspaceId, String branchId,
@@ -502,8 +356,6 @@ public class ChatSubmissionService {
                                                    String messageVisibility,
                                                    ObjectNode triggerContext) {
         try {
-            // Self-invocation on purpose: the annotation is already active on this method, and going
-            // through the proxy again would just re-enter the same (REQUIRED) transaction.
             return Optional.of(createScheduled(runId, sessionId, userId, workspaceId, branchId,
                     idempotencyKey, requestHash, provider, model, toolMode, providerConnectionId,
                     connectionRevision, leaseOwner, requestId, content, attachmentsJson, attachmentIds,
@@ -517,30 +369,12 @@ public class ChatSubmissionService {
             return Optional.empty();
         }
     }
-
-    /**
-     * This is the ONE assistant write point: durable actor attribution is resolved once per
-     * Message. A second write site would re-derive {@code messages.participant_id} and the branch
-     * stamp on its own, which is exactly the drift this point exists to prevent. What varies
-     * between call reasons is therefore expressed as ONE concept here — the
-     * {@link AssistantWriteKind} — not as a parallel method.
-     */
     public enum AssistantWriteKind {
-        /** The model's own reply: it owns the Run's {@code assistant_message_id} pointer, carries
-         *  the tool-call snapshot, and may open a wake chain from mentions in the text. */
         MODEL_RESPONSE(true, true, true),
-        /** An agent-initiated handoff line (POST /internal/v1/chat/runs/{runId}/to). It renders in
-         *  the session under the CALLING Run — that is what "告知" means on screen — but it must not
-         *  take over {@code assistant_message_id} (the real answer stays the Run's reply, and a
-         *  pointer that moves makes the reply invisible to trace readers), must not copy the Run's
-         *  tool-call snapshot onto a second message, and must not re-open the mention chain, because
-         *  its audience is dispatched explicitly by the caller. */
         AGENT_HANDOFF(false, false, false);
-
         private final boolean stampsRunPointer;
         private final boolean carriesToolCalls;
         private final boolean triggersWakeChain;
-
         AssistantWriteKind(boolean stampsRunPointer, boolean carriesToolCalls,
                            boolean triggersWakeChain) {
             this.stampsRunPointer = stampsRunPointer;
@@ -548,43 +382,13 @@ public class ChatSubmissionService {
             this.triggersWakeChain = triggersWakeChain;
         }
     }
-
-    /**
-     * Persists an assistant response and links it to its Run in the existing order.
-     *
-     * <p>The Message carries a bounded snapshot of this Run's
-     * tool calls; a terminal tool-only turn (blank assistant text) is persisted
-     * when the snapshot is non-empty. Returns {@code null} when there is nothing
-     * renderable to persist.</p>
-     *
-     * <p>This is the single assistant-write point, so it also stamps the
-     * durable actor attribution ({@code messages.participant_id}) — one resolution per Message, no
-     * per-dispatch-site duplication.</p>
-     *
-     * <p>The same point writes the Run's reasoning text. A reasoning-only turn
-     * (a model that thought without emitting final text) is persisted too — the null-check below
-     * treats reasoning as renderable content in its own right, while {@code assistantChars} on the
-     * Run keeps counting text only (reasoning is not part of the assistant reply length).</p>
-     */
     public String persistAssistantResponse(String sessionId, String runId, String assistantContent,
                                            String reasoningContent) {
         return persistAssistantResponse(sessionId, runId, assistantContent, reasoningContent,
                 AssistantWriteKind.MODEL_RESPONSE);
     }
-
-    /**
-     * The single assistant write point with the write reason named.
-     *
-     * <p>The two behaviours a handoff must NOT inherit are asserted by tests in both directions
-     * ({@code ChatSubmissionServiceHandoffWriteTest}): with {@link AssistantWriteKind#AGENT_HANDOFF}
-     * the Run's {@code assistant_message_id} keeps pointing at the model reply, and
-     * {@code WakeChainService.onAssistantContent} is not entered — the audience of a handoff is
-     * dispatched by {@code WakeFanOutService}, and a second chain would have to be refused as a
-     * duplicate hop instead of simply not existing.</p>
-     */
     public String persistAssistantResponse(String sessionId, String runId, String assistantContent,
                                            String reasoningContent, AssistantWriteKind kind) {
-        // Preserve the existing repository commit boundaries by keeping this method non-transactional.
         String toolCalls = kind.carriesToolCalls ? toolCallSnapshotService.snapshotJson(sessionId, runId) : null;
         String content = assistantContent == null ? "" : assistantContent;
         String reasoning = reasoningContent == null || reasoningContent.isBlank() ? null : reasoningContent;
@@ -606,44 +410,12 @@ public class ChatSubmissionService {
             });
         }
         if (kind.triggersWakeChain) {
-            // Agent 产出里的提及开链（深度/环检查在 WakeChainService）。
-            // ObjectProvider on the constructor (was @Lazy — see the assignment comment):
-            // WakeChainService → WakeDispatchService →
-            // SessionWakeupService → this service is a cycle; the proxy breaks it.
-            // The chain also returns the tokens it could not resolve. The Message just
-            // written above is the only place a human can actually SEE that a name missed — the
-            // durable wake_dispatch row (auditUnresolvedMention) is invisible in the session, which
-            // is exactly the gap this projection closes. Parse stays single-source in the chain.
             List<String> unresolvedMentions = wakeChainService.getObject()
                     .onAssistantContent(sessionId, runId, content);
             patchUnresolvedDelivery(assistantMessage, unresolvedMentions);
         }
         return assistantMessage.getId().toString();
     }
-
-    /**
-     * 把 roster 解析不掉的原文 token 挂到**产生它的那条消息**的既有投递投影上。
-     *
-     * <p>为什么是既有概念：{@code messages.delivery}（jsonb）本就是这条消息的
-     * 受众记录，读面 {@code MessageReadService.putDelivery} 已对任何消息投影它，UI 的投递行
-     * （{@code deliveryView.resolveDelivery}）也已对任何一行渲染「发送→/抄送→」。新增键
-     * {@code unresolved} 只是把「没送出去」放进同一格，不引入新角色、新事件名、新表、新 wire。</p>
-     *
-     * <p>被否决的形态：{@code SYSTEM} 消息（公开契约 {@code SessionMessage.role} 只有
-     * {@code [USER, ASSISTANT]}）、新 SSE 事件名、{@code message.errorCode}（那是 Run 级失败语义，
-     * 而这条 Run 是 {@code succeeded}，拿它标未送达等于谎报健康）、{@code user_question}、
-     * {@code user_channel_hint}。</p>
-     *
-     * <p>与 {@code WakeChainService} 的「原文 token 不进 durable 事件」并不冲突：那条规则防的是把
-     * 模型输出写进会被喂回上下文的事件流；这里写的是消息自身的元数据，而同一段原文本来就已经在
-     * <p>UI 必须按纯文本渲染（它不是 id，不参与花名册匹配）。</p>
-     *
-     * <p>同一个方法服务**两条路径**，所以它是 public——
-     * ① agent 路径由 {@link #persistAssistantResponse} 在写完 assistant 行后调用（投影在
-     * 说那句话的那条消息上）；② 人路径由 {@code ChatController} 在解析完 composer 正文后
-     * 对**刚提交的 user 行**调用。两条路径共用一份投影代码是刻意的：出现第二份实现就等于
-     * 允许两边对「什么算未送达」各说各话，而那正是这张卡要消灭的分歧。</p>
-     */
     public void patchUnresolvedDelivery(Message message, List<String> unresolvedTokens) {
         if (message == null || unresolvedTokens == null || unresolvedTokens.isEmpty()) {
             return;
@@ -654,8 +426,6 @@ public class ChatSubmissionService {
             try {
                 delivery = (ObjectNode) objectMapper.readTree(existing);
             } catch (JacksonException malformed) {
-                // Same fail-soft rule as the read projection: a broken payload is replaced, never
-                // propagated — and it is never silent.
                 logger.warn("[LIFECYCLE] service=cp event=message_delivery_projection_failed messageId={} "
                                 + "errorType={}", message.getId(),
                         malformed.getClass().getSimpleName());
@@ -667,17 +437,6 @@ public class ChatSubmissionService {
         message.setDelivery(delivery.toString());
         messageRepository.save(message);
     }
-
-    /**
-     * The responder participant for this Run, resolved once at the single
-     * assistant-write point so every dispatch path gets the same answer.
-     *
-     * <p>The chain is single-source — ① {@code chat_runs.agent_principal_id}, the responder recorded
-     * at admission; ② nothing ⇒ {@code null}. There is no session-level fallback: every persisted Run
-     * stamps its own responder at admission, so a Run without one genuinely has no responder. Never
-     * guess a default responder here — the attribution feeds a user-visible badge, and a wrong actor
-     * is worse than an absent one.</p>
-     */
     private UUID resolveResponderParticipantId(String sessionId, ChatRun run) {
         UUID principalId = run == null ? null : run.getAgentPrincipalId();
         if (principalId == null) {
@@ -689,7 +448,6 @@ public class ChatSubmissionService {
                         principalId)
                 .orElse(null);
     }
-
     public Optional<SubmissionReplay> findSubmissionReplay(String userId, String sessionId,
                                                             String idempotencyKey, String requestHash) {
         ChatRun existingRun = chatRunRepository
@@ -711,19 +469,10 @@ public class ChatSubmissionService {
                 existingRun.getConnectionRevision(), existingRun.getUserMessageId(),
                 existingRun.getTerminalOutcome(), existingRun.getErrorCode()));
     }
-
     public void persistRunStatus(ChatRun run, String status) {
-        // Keep the status save at the same repository transaction boundary as the Controller path.
         run.setStatus(status);
         chatRunRepository.save(run);
     }
-
-    /**
-     * The admission write path lives in {@code chat.persist}; this class keeps only its public
-     * result type. Wrapping here (rather than changing every caller) is what
-     * keeps {@code ChatSubmissionService.Submission} resolvable by qualified name for
-     * {@code McpProxyController} and the tests.
-     */
     private Submission persistPublic(String origin, String runId, String sessionId, String userId,
                                      String workspaceId, String requestedBranchId, String idempotencyKey,
                                      String requestHash, String provider, String model, String toolMode,
@@ -739,77 +488,54 @@ public class ChatSubmissionService {
                         connectionRevision, leaseOwner, requestId, content, attachmentsJson,
                         attachmentIds, responderParticipantId, followUpAdmission, messageVisibility, deliveryJson,
                         preResolvedBranchId, preexistingUserMessage);
-        // Derived runs with a NULL principal stay readable.
         RunPrincipalStampDiagnostics.logIfDerivedNull(logger, persisted.run());
         return new Submission(persisted.run(), persisted.userMessage());
     }
-
-    // ---------------------------------------------------------------------
-    // spawn / delegation entry points forward to chat/spawn.
-    // The records stay here because McpProxyController and the tests resolve them
-    // by qualified name (ChatSubmissionService.SpawnResult etc.).
-    // ---------------------------------------------------------------------
-
     @Transactional(readOnly = true)
     public SpawnInvocation prepareSpawnInvocation(String parentRunId, String toolCallId) {
         return spawnCoordinator.prepareSpawnInvocation(parentRunId, toolCallId);
     }
-
     public void validateSpawnMcpArguments(SpawnInvocation invocation, String mcpBody) {
         spawnCoordinator.validateSpawnMcpArguments(invocation, mcpBody);
     }
-
     @Transactional
     public SpawnResult createSpawnFromParent(String parentRunId, String toolCallId,
                                             SpawnAuthorization authorization) {
         return spawnCoordinator.createSpawnFromParent(parentRunId, toolCallId, authorization);
     }
-
     public String delegationAuthorizationBody(String task) {
         return delegationCoordinator.delegationAuthorizationBody(task);
     }
-
-    /* The delegation coordinator owns the transaction boundary so the refusal audit
-       can be written outside the rolled-back business transaction. */
     public SpawnResult createDelegation(String parentRunId, String agentPrincipalId, String task,
                                         String idempotencyKey, SpawnAuthorization authorization) {
         return delegationCoordinator.createDelegation(parentRunId, agentPrincipalId, task,
                 idempotencyKey, authorization);
     }
-
-    /** The ChatRun row is the only durable root of a submission. */
     public record Submission(ChatRun run, Message userMessage) {}
-
     public record SubmissionReplay(String status, String origin, String sessionId, UUID runId,
                                    String providerConnectionId, Long connectionRevision,
                                    String messageId, String terminalOutcome, String errorCode) {}
-
     public record SpawnResult(String sessionId, String runId, String principalId, String workspaceId) {}
-
     public record SpawnInvocation(String parentRunId, String toolCallId, String parentSessionId,
                                   UUID mcpInvocationId, String userId,
                                   String workspaceId, String principalId, String authorizationBody,
                                   String targetAgentPrincipalId) {
-        /** Self-spawn shape: no explicit target. */
         public SpawnInvocation(String parentRunId, String toolCallId, String parentSessionId,
                                UUID mcpInvocationId, String userId, String workspaceId,
                                String principalId, String authorizationBody) {
             this(parentRunId, toolCallId, parentSessionId, mcpInvocationId, userId, workspaceId,
                     principalId, authorizationBody, null);
         }
-
         @Override
         public String toString() {
             return "SpawnInvocation[parentRunId=" + parentRunId + ", toolCallId=" + toolCallId
                     + ", mcpInvocationId=" + mcpInvocationId + "]";
         }
     }
-
     public record SpawnAuthorization(String authorizationBody, String approvalGrantId, String policySummary) {
         @Override
         public String toString() {
             return "SpawnAuthorization[approvalGrantId=" + approvalGrantId + "]";
         }
     }
-
 }

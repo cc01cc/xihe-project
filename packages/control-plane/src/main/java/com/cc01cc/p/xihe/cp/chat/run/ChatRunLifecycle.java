@@ -15,38 +15,32 @@ import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
 import org.springframework.http.HttpStatus;
 
-/** Split out of ChatController; reaches the controller through {@code c}. */
 class ChatRunLifecycle {
     private final ChatController c;
     ChatRunLifecycle(ChatController c) {
         this.c = c;
     }
-
     void countRunStarted(String runId) {
         if (c.businessMetrics != null) {
             c.businessMetrics.runStarted(runId);
         }
     }
-
     void countRunFinished(String runId, String outcome, String errorCode) {
         if (c.businessMetrics != null) {
             c.businessMetrics.runFinished(runId, outcome, errorCode);
         }
     }
-
     void countRunRejected(String runId, String errorCode) {
         if (c.businessMetrics != null) {
             c.businessMetrics.runRejected(runId, errorCode);
         }
     }
-
     boolean transitionRun(String runId, List<String> expectedStatuses, String status,
                                   String outcome, String errorCode, String errorDetail,
                                   int tokenCount, int assistantChars) {
         return c.chatRunLifecycleService.transition(runId, expectedStatuses, status, outcome,
                 errorCode, errorDetail, tokenCount, assistantChars, null);
     }
-
     boolean transitionRun(String runId, List<String> expectedStatuses, String status,
                                   String outcome, String errorCode, String errorDetail,
                                   int tokenCount, int assistantChars, Object usagePayload,
@@ -54,7 +48,6 @@ class ChatRunLifecycle {
         return c.chatRunLifecycleService.transition(runId, expectedStatuses, status, outcome,
                 errorCode, errorDetail, tokenCount, assistantChars, usagePayload, budgetDimension);
     }
-
     boolean transitionRun(String runId, List<String> expectedStatuses, String status,
                                   String outcome, String errorCode, String errorDetail,
                                   int tokenCount, int assistantChars, Object usagePayload,
@@ -63,11 +56,9 @@ class ChatRunLifecycle {
                 errorCode, errorDetail, tokenCount, assistantChars, usagePayload, budgetDimension,
                 contextTruncation);
     }
-
     boolean acquireRun(String sessionId, String runId) {
         return c.activeRunRegistry.claim(sessionId, runId);
     }
-
     boolean acquireLeaseForExistingRun(String runId) {
         return c.chatRunLifecycleService.tryAcquireLease(
                 UUID.fromString(runId),
@@ -75,12 +66,10 @@ class ChatRunLifecycle {
                 Instant.now().plus(ChatController.LEASE_TTL),
                 Instant.now()) > 0;
     }
-
     void releaseRun(String sessionId, String runId, String reason) {
         boolean dbReleased = c.chatRunLifecycleService.releaseLease(UUID.fromString(runId), instanceId()) > 0;
         boolean memoryReleased = c.activeRunRegistry.release(sessionId, runId);
         c.eventPublisher.publishEvent(new FollowUpQueueWakeupEvent(sessionId));
-        // 唤醒会话删除路径的 release 等待位（终态投递在此之后已完成）。
         c.chatRunCancellationService.onRunReleased(runId);
         if (dbReleased || memoryReleased) {
             ChatController.logger.info("[LIFECYCLE] service=cp event=chat_run_lease_released sessionId={} runId={} reason={} dbReleased={} memoryReleased={}",
@@ -90,15 +79,12 @@ class ChatRunLifecycle {
                     sessionId, runId, reason);
         }
     }
-
     String instanceId() {
         return currentInstanceId();
     }
-
     static String currentInstanceId() {
         return ChatController.INSTANCE_ID;
     }
-
     boolean dispatchContinuationRun(ContinuationRunDispatchRequestedEvent event) {
         ChatRunReadService.ContinuationDispatchRun run = c.chatRunReadService
                 .findContinuationDispatchRun(event.continuationRunId()).orElse(null);
@@ -112,7 +98,6 @@ class ChatRunLifecycle {
         if ((!appendsMessage && !resumesPending) || appendsMessage != (run.userMessageId() != null)) {
             throw new IllegalStateException("Continuation Run mode and user Message provenance do not match");
         }
-
         Session session;
         try {
             session = c.sessionService.requireCurrent(run.sessionId(), run.userId(), run.workspaceId());
@@ -128,7 +113,6 @@ class ChatRunLifecycle {
                     || !run.sessionId().equals(userMessage.sessionId()))) {
             throw new IllegalStateException("Committed continuation Run is missing its Session or user Message");
         }
-
         String sessionId = run.sessionId();
         if (!c.activeRunRegistry.claim(sessionId, run.id())) {
             return false;
@@ -149,7 +133,6 @@ class ChatRunLifecycle {
             throw e;
         }
     }
-
     ChatController.DispatchOutcome dispatchSpawnRunDetailed(String runId) {
         ChatRunReadService.DispatchRun run = c.chatRunReadService.findDispatchRun(runId).orElse(null);
         if (run == null) {
@@ -181,7 +164,6 @@ class ChatRunLifecycle {
         if (!Session.KIND_SPAWN.equals(session.getKind())) {
             return ChatController.DispatchOutcome.refused("child_session_kind:" + session.getKind());
         }
-
         String sessionId = run.sessionId();
         if (!c.activeRunRegistry.claim(sessionId, runId)) {
             return ChatController.DispatchOutcome.refused("already_claimed");
@@ -199,7 +181,6 @@ class ChatRunLifecycle {
             return ChatController.DispatchOutcome.refused("handoff_failed:" + e.getClass().getSimpleName());
         }
     }
-
     ChatController.DispatchOutcome dispatchScheduledRunDetailed(String runId) {
         ChatRunReadService.DispatchRun run = c.chatRunReadService.findDispatchRun(runId).orElse(null);
         if (run == null) {
@@ -228,7 +209,6 @@ class ChatRunLifecycle {
                 || !run.workspaceId().equals(session.getWorkspaceId())) {
             return ChatController.DispatchOutcome.refused("user_message_mismatch");
         }
-
         String sessionId = run.sessionId();
         if (!c.activeRunRegistry.claim(sessionId, runId)) {
             return ChatController.DispatchOutcome.refused("already_claimed");
@@ -246,11 +226,9 @@ class ChatRunLifecycle {
             return ChatController.DispatchOutcome.refused("handoff_failed:" + e.getClass().getSimpleName());
         }
     }
-
     void dispatchFollowUpChild(FollowUpChildAdmittedEvent event) {
         c.followUpDispatch.dispatch(event);
     }
-
     void terminalizeRefusedDispatch(String sessionId, String runId, String errorCode, String reason) {
         boolean failed = c.chatRunLifecycleService.transition(runId, List.of("accepted"), "failed",
                 "dispatch_refused", errorCode, reason, 0, 0, null);
@@ -266,11 +244,9 @@ class ChatRunLifecycle {
             c.activeRunRegistry.release(registrySessionId, runId);
         }
     }
-
     String runStatus(String runId) {
         return c.chatRunReadService.statusOrNull(runId);
     }
-
     void sendRunErrorAndDone(String sessionId, String requestId, String runId,
                                      String errorCode, String detail, String outcome,
                                      AtomicBoolean terminalSent) {
@@ -288,8 +264,6 @@ class ChatRunLifecycle {
                     runId, errorCode);
             return;
         }
-        // The detail key is OMITTED (never null) when CP has no localized copy; the UI
-        // renders humanizeErrorCode(code) instead of an English fallback sentence.
         Map<String, Object> errorEvent = new java.util.LinkedHashMap<>();
         errorEvent.put("code", errorCode);
         errorEvent.put("requestId", requestId);
@@ -309,11 +283,9 @@ class ChatRunLifecycle {
                 "outcome", outcome,
                 "synthetic", true), participantIdFor(runId));
     }
-
     String participantIdFor(String runId) {
         return runId == null ? null : c.runParticipants.get(runId);
     }
-
     JsonNode leaseCapFor(SessionParticipantService.Responder responder, String workspaceId,
                          String sessionId) {
         if (responder == null || responder.principalId() == null) {
@@ -321,16 +293,10 @@ class ChatRunLifecycle {
                     "Chat run has no Agent principal to bound the credential lease");
         }
         if (workspaceId == null) {
-            // Pure-chat has no tool face, so the credential lease cap is an
-            // explicit EMPTY array (zero capability) — never null, which the lease contract reads as
-            // "uncapped". This is a DIFFERENT object from the authorization snapshot: the snapshot
-            // stays null ("not applicable"), the lease cap is [] ("zero grants").
             return c.objectMapper.createArrayNode();
         }
         UUID workspaceUuid = UUID.fromString(workspaceId);
         JsonNode responderCap = c.participantCapabilityService.resolveParticipantCap(responder, workspaceUuid);
-        // The lease cap follows the Session's first default-TO Agent. With no default
-        // target the Session has no answering authority, so the cap stays empty (fail closed).
         UUID defaultToPrincipalId = c.sessionParticipantService
                 .defaultToPrincipalIdFor(UUID.fromString(sessionId)).orElse(null);
         if (defaultToPrincipalId == null) {
@@ -339,8 +305,6 @@ class ChatRunLifecycle {
         if (defaultToPrincipalId.equals(responder.principalId())) {
             return responderCap;
         }
-        // responderFor(sessionId, null) is the first default-TO Agent, so its principalKind is the
-        // real one — a HUMAN responder must go through the projection branch, not the AGENT cap.
         SessionParticipantService.Responder defaultTo = c.sessionParticipantService
                 .responderFor(UUID.fromString(sessionId), null);
         if (defaultTo == null || defaultTo.principalId() == null
@@ -350,7 +314,6 @@ class ChatRunLifecycle {
         JsonNode defaultToCap = c.participantCapabilityService.resolveParticipantCap(defaultTo, workspaceUuid);
         return c.participantCapabilityService.intersectCapWithCeiling(responderCap, defaultToCap);
     }
-
     boolean tryOverflowRecovery(String sessionId, String workspaceId, String userId,
                                         String requestId, String runId, String model,
                                         AtomicBoolean terminalSent,
@@ -359,8 +322,6 @@ class ChatRunLifecycle {
             WindowConfig window = resolveMaxInputTokens(userId, workspaceId, model);
             Long maxInputTokens = window.configured() ? window.tokens() : null;
             c.contextService.compactForOverflow(sessionId, workspaceId, userId, runId, summaryConfig);
-            // Overflow_retry is run-scoped — the
-            // durable correlation lets CP derive its branch on append.
             c.contextService.appendEvent(sessionId, workspaceId, userId, "context.overflow_retry", Map.of(
                     "runId", runId == null ? "" : runId,
                     "requestId", requestId == null ? "" : requestId,
@@ -372,10 +333,6 @@ class ChatRunLifecycle {
                     "message", "上下文超限，已压缩并重试一次"));
             ChatController.logger.info("[LIFECYCLE] service=cp event=chat_overflow_recovery sessionId={} runId={} maxInputTokens={}",
                     sessionId, runId, maxInputTokens);
-            // ContextService.preflightRetryAfterOverflow documents null as "no operator-configured
-            // window": prefer the window the provider reported for this session, then its own
-            // conservative last resort. The configured flag makes that choice explicit instead of
-            // relying on a null that could equally have meant "lookup failed".
             return c.contextService.preflightRetryAfterOverflow(sessionId, maxInputTokens, runId);
         } catch (Exception e) {
             ChatController.logger.error("[LIFECYCLE] service=cp event=chat_overflow_recovery_failed sessionId={} runId={}",
@@ -383,27 +340,14 @@ class ChatRunLifecycle {
             return false;
         }
     }
-
-    /** {@code configured=false} means the operator never set a window; see {@link #tryOverflowRecovery}. */
     record WindowConfig(boolean configured, Long tokens) {
         static WindowConfig unconfigured() {
             return new WindowConfig(false, null);
         }
-
         static WindowConfig of(long tokens) {
             return new WindowConfig(true, tokens);
         }
     }
-
-    /**
-     * Resolves the <b>operator-configured</b> model window only.
-     *
-     * <p>{@code resolveConfigured} deliberately excludes the declared {@code config_keys.default}
-     * (128000 for {@code model-config.defaults.maxInputTokens}). Falling back to that default here
-     * would always answer 128000 and shadow the window the provider actually reported for a
-     * 1M-token model — the regression a read-face default would reintroduce. Absence is therefore
-     * returned as an explicit {@code configured=false}, never as an ambiguous null.</p>
-     */
     WindowConfig resolveMaxInputTokens(String userId, String workspaceId, String model) {
         try {
             UUID user = c.diagnostics.uuidOrNull(userId);
@@ -431,14 +375,9 @@ class ChatRunLifecycle {
         }
         return WindowConfig.unconfigured();
     }
-
-
     boolean deliverQueuedRequest(RequestQueue.QueuedRequest req) {
         String requestId = c.diagnostics.nonBlankOrGenerated(req.requestId());
         String runId = c.diagnostics.nonBlankOrGenerated(req.runId());
-        // This run was parked by this process, so the local claim it still holds is a
-        // handoff, not a duplicate dispatch. resumeHandedOff() takes back only parked runs; a run
-        // that is genuinely ACTIVE still answers false here.
         if (!c.activeRunRegistry.resumeHandedOff(req.sessionId(), runId)
                 || !acquireLeaseForExistingRun(runId)) {
             ChatController.logger.warn("[LIFECYCLE] service=cp event=chat_sse_rejected requestId={} sessionId={} runId={} errorCode=CHAT_IN_PROGRESS",
@@ -453,16 +392,13 @@ class ChatRunLifecycle {
                 req.userId(), req.workspaceId(), requestId, runId, null, null, null);
         return true;
     }
-
     void markQueuedRequestUnavailable(RequestQueue.QueuedRequest req) {
         markQueuedRequestFailed(req, c.diagnostics.nonBlankOrGenerated(req.requestId()), "AGENT_UNAVAILABLE",
                 "Queued chat request could not be delivered");
     }
-
     void drainQueuedRequests() {
         c.requestQueue.drain(this::deliverQueuedRequest, this::markQueuedRequestUnavailable);
     }
-
     void markQueuedRequestFailed(RequestQueue.QueuedRequest request, String requestId,
                                          String errorCode, String detail) {
         String runId = request.runId();
@@ -473,7 +409,6 @@ class ChatRunLifecycle {
         sendRunErrorAndDone(
                 request.sessionId(), requestId, runId, errorCode, detail, "error", new AtomicBoolean(false));
     }
-
     void recordContextFingerprint(String runId, String sessionId, String userId, String workspaceId,
                                           ChatRunReadService.ExecutionRun persistedRun, String content,
                                           Map<String, Object> componentSources, String agentInstructions,

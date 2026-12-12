@@ -14,27 +14,17 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
-
 import java.util.List;
 
-/**
- * One member's new-session permission default.
- *
- * <p>This is a workspace-management face, not a runtime authorization endpoint. The service
- * validates that the configured atoms are a subset of the member's live base.</p>
- */
 @RestController
 @RequestMapping("/api/v1/workspaces/{workspaceId}/members/{principalKind}/{principalId}"
         + "/permission-default")
 public class WorkspaceMemberPermissionController {
-
     private final WorkspaceMemberPermissionService permissionService;
-
     public WorkspaceMemberPermissionController(
             WorkspaceMemberPermissionService permissionService) {
         this.permissionService = permissionService;
     }
-
     @GetMapping
     @PreAuthorize("isAuthenticated()")
     public WorkspaceMemberPermissionService.MemberPermissionView get(
@@ -44,7 +34,6 @@ public class WorkspaceMemberPermissionController {
         return permissionService.get(workspaceId, principalKind, principalId,
                 TenantContext.getUserId());
     }
-
     @PutMapping
     @PreAuthorize("isAuthenticated()")
     public WorkspaceMemberPermissionService.MemberPermissionView update(
@@ -59,7 +48,6 @@ public class WorkspaceMemberPermissionController {
                         .toList(),
                 TenantContext.getUserId());
     }
-
     @DeleteMapping
     @PreAuthorize("isAuthenticated()")
     public ResponseEntity<Void> clear(
@@ -70,10 +58,8 @@ public class WorkspaceMemberPermissionController {
                 TenantContext.getUserId());
         return ResponseEntity.status(HttpStatus.NO_CONTENT).build();
     }
-
     public record UpdateRequest(@NotNull List<AtomInput> atoms) {
     }
-
     public record AtomInput(String actionClass, String resource) {
     }
 }

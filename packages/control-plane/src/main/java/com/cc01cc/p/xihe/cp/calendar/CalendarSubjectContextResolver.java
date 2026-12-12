@@ -3,29 +3,18 @@ package com.cc01cc.p.xihe.cp.calendar;
 import com.cc01cc.p.xihe.cp.config.CpApiException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
-
 import java.util.Optional;
 import java.util.UUID;
 
-/**
- * Derives the calendar subject only from a verified acting-user Run token.
- *
- * <p>A human request, a principal-partition Agent, or a workspace-partition Agent has no subject
- * partition. An acting-user Agent must present a verified run and the Session OWNER is the
- * subject; a missing or mismatched context is a 403, and no request body can supply it.</p>
- */
 @Component
 public class CalendarSubjectContextResolver {
-
     private final CalendarActingUserLookup actingUsers;
     private final org.springframework.jdbc.core.JdbcTemplate jdbc;
-
     public CalendarSubjectContextResolver(CalendarActingUserLookup actingUsers,
                                           org.springframework.jdbc.core.JdbcTemplate jdbc) {
         this.actingUsers = actingUsers;
         this.jdbc = jdbc;
     }
-
     public Optional<UUID> resolve(UUID agentPrincipalId) {
         if (agentPrincipalId == null) {
             return Optional.empty();
@@ -38,7 +27,6 @@ public class CalendarSubjectContextResolver {
                     throw forbidden();
                 });
     }
-
     public boolean isActingUserPartition(UUID agentPrincipalId) {
         if (agentPrincipalId == null) {
             return false;
@@ -50,7 +38,6 @@ public class CalendarSubjectContextResolver {
                 .anyMatch(com.cc01cc.p.xihe.cp.principal.entity.AgentPrincipal.DATA_PARTITION_ACTING_USER
                         ::equals);
     }
-
     private static CpApiException forbidden() {
         return new CpApiException(HttpStatus.FORBIDDEN, "CALENDAR_SUBJECT_CONTEXT_REQUIRED",
                 "An acting-user Agent calendar write requires a verified acting-user context");

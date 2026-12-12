@@ -3,18 +3,14 @@ package com.cc01cc.p.xihe.cp.files;
 import java.util.Comparator;
 import java.util.List;
 
-/** Chooses a physical local root for one logical file write. */
 public final class FileStorageRouter {
-
     private final BlobStoreRegistry registry;
-
     public FileStorageRouter(BlobStoreRegistry registry) {
         if (registry == null) {
             throw new IllegalArgumentException("Blob store registry is required");
         }
         this.registry = registry;
     }
-
     public BlobStore selectForWrite(long requiredBytes) {
         if (requiredBytes < 0) {
             throw new IllegalArgumentException("Required blob capacity cannot be negative");
@@ -32,7 +28,6 @@ public final class FileStorageRouter {
                 FileStorageException.Code.FILE_STORAGE_CAPACITY_EXCEEDED,
                 "No blob storage root has enough capacity");
     }
-
     public BlobStore requireTarget(String rootId, long requiredBytes) {
         BlobStorageRoot root = registry.root(rootId)
                 .orElseThrow(() -> new FileStorageException(
@@ -50,24 +45,19 @@ public final class FileStorageRouter {
         }
         return registry.requireAvailableStore(rootId);
     }
-
     public BlobStore requireRead(String rootId) {
         return registry.requireAvailableStore(rootId);
     }
-
     public boolean isAvailable(String rootId) {
         return registry.isAvailable(rootId);
     }
-
     public List<String> availableRootIds() {
         return registry.availableRootIds();
     }
-
     private boolean capacityFits(String rootId, long requiredBytes) {
         return registry.isAvailable(rootId)
                 && registry.remainingCapacityBytes(rootId) >= requiredBytes;
     }
-
     private static Comparator<BlobStorageRoot> writeOrder() {
         return Comparator
                 .comparing((BlobStorageRoot root) ->

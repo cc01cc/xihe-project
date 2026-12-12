@@ -23,35 +23,26 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.JdbcTemplate;
-
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 
-/**
- * * Notebook owner reads use the same persisted resource fact and four-tier decision as
- * memory/calendar. The existing self-read endpoints stay untouched and never select another user.
- */
 class ScratchpadOwnerReadGateHttpTest extends AbstractReusableIntegrationTest {
-
     @Autowired private UserRepository users;
     @Autowired private AgentPrincipalRepository principals;
     @Autowired private WorkspaceRepository workspaces;
     @Autowired private WorkspaceFixture workspaceFixture;
     @Autowired private AgentUserDataConsentService consentService;
     @Autowired private JdbcTemplate jdbc;
-
     private UUID ownerId;
     private UUID targetA;
     private UUID targetB;
     private UUID agentId;
     private UUID workspaceId;
     private String ownerToken;
-
     @BeforeEach
     void fixture() {
         ownerId = insertUser("notebook-read-owner");
@@ -60,7 +51,6 @@ class ScratchpadOwnerReadGateHttpTest extends AbstractReusableIntegrationTest {
         Workspace workspace = workspaceFixture.createOwnedWorkspace(
                 "notebook-read-workspace", ownerId.toString());
         workspaceId = workspace.getId();
-
         AgentPrincipal agent = TestAgentPrincipals.newUserAgentPrincipal(ownerId);
         agent.setName("notebook-read-agent-" + UUID.randomUUID().toString().substring(0, 8));
         agent.setCreatedByUserId(ownerId.toString());
@@ -71,7 +61,6 @@ class ScratchpadOwnerReadGateHttpTest extends AbstractReusableIntegrationTest {
         ownerToken = TestDataFactory.createWorkspaceToken(ownerId.toString(),
                 "notebook-read@test.local", "USER", workspaceId.toString(), 0);
     }
-
     @AfterEach
     void clean() {
         if (agentId != null) {
@@ -101,27 +90,21 @@ class ScratchpadOwnerReadGateHttpTest extends AbstractReusableIntegrationTest {
         }
         users.deleteById(ownerId);
     }
-
     @Test
     void consentedNotebookReturnsBodyOnceWithAuditAndNotice() {
         UUID notebookId = notebook(targetA, "A notebook private body");
         consent(targetA, notebookId);
-
         ResponseEntity<Map> response = get(notebookId);
-
         assertEquals(HttpStatus.OK, response.getStatusCode(), String.valueOf(response.getBody()));
         assertEquals("A notebook private body", response.getBody().get("bodyMarkdown"));
         assertEquals(false, response.getBody().get("masked"));
         assertEquals(1, ownerReadAudits());
         assertEquals(1, ownerNotices(targetA, notebookId));
     }
-
     @Test
     void missingConsentReturnsMaskedMetadataAndNoBodyOrEvidence() {
         UUID notebookId = notebook(targetA, "must not leave the server");
-
         ResponseEntity<Map> response = get(notebookId);
-
         assertEquals(HttpStatus.OK, response.getStatusCode(), String.valueOf(response.getBody()));
         assertEquals("", response.getBody().get("bodyMarkdown"));
         assertEquals(true, response.getBody().get("masked"));
@@ -134,17 +117,14 @@ class ScratchpadOwnerReadGateHttpTest extends AbstractReusableIntegrationTest {
         assertEquals(0, ownerReadAudits());
         assertEquals(0, ownerNotices(targetA, notebookId));
     }
-
     @Test
     void consentForANotebookCannotReadAnotherUsersNotebook() {
         UUID aOne = notebook(targetA, "A one body");
         UUID bOne = notebook(targetB, "B secret body");
         consent(targetA, aOne);
-
         ResponseEntity<Map> allowed = get(aOne);
         assertEquals(HttpStatus.OK, allowed.getStatusCode());
         assertEquals("A one body", allowed.getBody().get("bodyMarkdown"));
-
         ResponseEntity<Map> otherUser = get(bOne);
         assertEquals(HttpStatus.OK, otherUser.getStatusCode());
         assertEquals(true, otherUser.getBody().get("masked"));
@@ -153,13 +133,11 @@ class ScratchpadOwnerReadGateHttpTest extends AbstractReusableIntegrationTest {
         assertEquals(1, ownerNotices(targetA, aOne));
         assertEquals(0, ownerNotices(targetB, bOne));
     }
-
     private UUID insertUser(String label) {
         String unique = UUID.randomUUID().toString().substring(0, 8);
         return users.saveAndFlush(new User(label + "-" + unique + "@test.local",
                 "hash", label)).getId();
     }
-
     private UUID notebook(UUID owner, String body) {
         UUID containerId = container(owner);
         UUID notebookId = UUID.randomUUID();
@@ -171,7 +149,6 @@ class ScratchpadOwnerReadGateHttpTest extends AbstractReusableIntegrationTest {
                 """, notebookId, containerId, body);
         return notebookId;
     }
-
     private UUID container(UUID owner) {
         List<UUID> existing = jdbc.query("""
                 SELECT id FROM scratchpad_containers
@@ -189,7 +166,6 @@ class ScratchpadOwnerReadGateHttpTest extends AbstractReusableIntegrationTest {
                 """, containerId, owner);
         return containerId;
     }
-
     private void deleteContainer(UUID owner) {
         jdbc.update("""
                 DELETE FROM scratchpad_notebooks
@@ -205,12 +181,10 @@ class ScratchpadOwnerReadGateHttpTest extends AbstractReusableIntegrationTest {
                   AND owner_principal_id = CAST(? AS UUID)
                 """, owner);
     }
-
     private void consent(UUID target, UUID notebookId) {
         consentService.grant(target, agentId, new AgentUserDataConsentService.ConsentRequest(
                 "scratchpad_notebook", notebookId.toString(), Instant.now().plusSeconds(3600)));
     }
-
     private ResponseEntity<Map> get(UUID notebookId) {
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(ownerToken);
@@ -219,7 +193,6 @@ class ScratchpadOwnerReadGateHttpTest extends AbstractReusableIntegrationTest {
                         + notebookId + "/read?agentPrincipalId=" + agentId),
                 HttpMethod.GET, new HttpEntity<>(headers), Map.class);
     }
-
     private int ownerReadAudits() {
         Integer count = jdbc.queryForObject("""
                 SELECT count(*) FROM audit_logs
@@ -227,7 +200,6 @@ class ScratchpadOwnerReadGateHttpTest extends AbstractReusableIntegrationTest {
                 """, Integer.class, ownerId);
         return count == null ? 0 : count;
     }
-
     private int ownerNotices(UUID recipient, UUID notebookId) {
         Integer count = jdbc.queryForObject("""
                 SELECT count(*) FROM human_notifications

@@ -7,18 +7,14 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
-
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-/** The `tools/list` result envelope, kept out of the catalogue's discovery logic. */
 final class ToolCatalogResponse {
-
     private ToolCatalogResponse() {
     }
-
     static ResponseEntity<String> build(
             String body, List<Map<String, Object>> allTools, MappingRefresh refresh,
             SessionToolFaceFilter.Applied face, String sessionId,

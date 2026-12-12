@@ -8,71 +8,23 @@ import com.cc01cc.p.xihe.cp.policy.repository.OrgUnitReadRepository;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 
-/**
- * Who may see which org-unit nodes and members.
- *
- * <p>The two gates and their <b>order</b> are the whole content of this class:</p>
- *
- * <ol>
- *   <li><b>Scope</b> — resolved first, and it is what answers `404`. A caller with no membership row
- *       and no instance-scope `READ_ORG_UNIT_MEMBERS` is told the unit does not exist, for any unit
- *       id, existing or not. That is not politeness: a 403 there would confirm existence to a
- *       non-member, which is exactly the leak this ordering forbids.</li>
- *   <li><b>Atom</b> — only then `READ_ORG_UNIT_MEMBERS`. A member without it is refused with 403;
- *       had the atom gate run first (as a `@PreAuthorize` would), every non-member would get 403
- *       too and the 404 above could never be produced.</li>
- * </ol>
- *
- * <p>Two visibility shapes fall out: a <b>member</b> sees the subtree of its own unit
- * (`path <@ own.path`); an <b>instance-level reader</b> (atom, no membership) sees the whole tree.
- * The second shape is not a back door — the instance admin holds the atoms at instance scope, and
- * there is no other way to hold `READ_ORG_UNIT_MEMBERS` without a membership row.</p>
- *
- * <p>No caching: every call re-reads the membership row, so a move changes what a caller sees on
- * the next request. A memoized scope here would be the exact bug this ordering exists to
- * prevent.</p>
- */
 @Service
 public class OrgUnitReadService {
-
-    /** The read atom for the tree. A separate "read the tree" atom would be a second vocabulary
-     *  entry for the same visibility, and a tree node carries no member detail to justify it. */
     public static final String READ_ATOM = ToolFaceRegistry.ACTION_READ_ORG_UNIT_MEMBERS;
-
     private final OrgUnitReadRepository units;
     private final OrgUnitAccess access;
-
     public OrgUnitReadService(OrgUnitReadRepository units, OrgUnitAccess access) {
         this.units = units;
         this.access = access;
     }
-
-    /**
-     * Tree top, lazy-loaded children, or a name search inside the caller's visible subtree.
-     *
-     * <p>Two overloads rather than one three-argument method: the locale-less form is what the
-     * existing call sites use (and is not a lesser API — {@code null} locale resolves to the default
-     * exactly as an omitted header does), so adding the parameter must not turn every reader into
-     * an editor. The pair is deliberately adjacent so a future change to one is visible in the
-     * other's diff.</p>
-     */
     @Transactional(readOnly = true)
     public OrgUnitWireView.NodeList list(String parentIdValue, String q) {
         return list(parentIdValue, q, null);
     }
-
-    /**
-     * The same read face with an explicit locale for the seeded unit names (DSD-1520 D3c).
-     *
-     * <p>Only {@code name} is localized; ids, depth, hasChildren and the gate order are untouched.
-     * A unit with no {@code name_key} (every user-created and user-renamed unit) renders its stored
-     * name in every locale, so this parameter cannot change what a user named themselves.</p>
-     */
     @Transactional(readOnly = true)
     public OrgUnitWireView.NodeList list(String parentIdValue, String q, String locale) {
         OrgUnitAccess.Scope scope = access.resolve(READ_ATOM);
@@ -92,8 +44,6 @@ public class OrgUnitReadService {
         scope.requireWithin(parent.path());
         return new OrgUnitWireView.NodeList(nodes(units.findChildren(parentId), scope, locale));
     }
-
-    /** Members of one unit, or of its whole subtree when `includeDescendants` is true. */
     @Transactional(readOnly = true)
     public OrgUnitWireView.MemberList members(String unitIdValue, boolean includeDescendants) {
         OrgUnitAccess.Scope scope = access.resolve(READ_ATOM);
@@ -112,7 +62,6 @@ public class OrgUnitReadService {
                 .toList();
         return new OrgUnitWireView.MemberList(members);
     }
-
     private List<OrgUnitWireView.Node> nodes(List<OrgUnitReadRepository.UnitRow> rows,
                                             OrgUnitAccess.Scope scope, String locale) {
         if (rows.isEmpty()) {
@@ -126,5 +75,4 @@ public class OrgUnitReadService {
                         row.parentId(), row.depth(), parents.contains(row.id()), row.kind()))
                 .toList();
     }
-
 }

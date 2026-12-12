@@ -1,7 +1,5 @@
 package com.cc01cc.p.xihe.cp.workspace.entity;
 
-import com.cc01cc.p.xihe.cp.chat.entity.TeamTask;
-
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.node.JsonNodeFactory;
 import jakarta.persistence.Column;
@@ -12,89 +10,58 @@ import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
-
 import java.time.Instant;
 import java.util.UUID;
 
-/**
- * A workspace-level authoritative task.
- *
- * <p>This entity is deliberately separate from {@link TeamTask}. TeamTask remains the session-tree
- * advisory board; this row is the durable workspace task record. Its lifecycle is CAS-guarded by
- * {@code revision}; {@code blocked} is derived from unfinished {@code blockedBy} rows and is never
- * persisted as a fourth status.</p>
- */
 @Entity
 @Table(name = "workspace_tasks")
 public class WorkspaceTask {
-
     public static final String STATUS_PENDING = "pending";
     public static final String STATUS_IN_PROGRESS = "in_progress";
     public static final String STATUS_COMPLETED = "completed";
     public static final String STATUS_DELETED = "deleted";
-
     public static final String OWNER_KIND_HUMAN = "human";
     public static final String OWNER_KIND_AGENT = "agent";
-
     @Id
     @Column(name = "id", columnDefinition = "uuid")
     private UUID id;
-
     @Column(name = "workspace_id", nullable = false, columnDefinition = "uuid")
     private UUID workspaceId;
-
     @Column(name = "task_no", nullable = false)
     private long taskNo;
-
     @Column(nullable = false, length = 200)
     private String subject;
-
     @Column(columnDefinition = "TEXT")
     private String description;
-
     @Column(name = "acceptance_criteria", columnDefinition = "TEXT")
     private String acceptanceCriteria;
-
     @Column(nullable = false, length = 16)
     private String status = STATUS_PENDING;
-
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(name = "blocked_by", nullable = false, columnDefinition = "jsonb")
     private JsonNode blockedBy = JsonNodeFactory.instance.arrayNode();
-
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(nullable = false, columnDefinition = "jsonb")
     private JsonNode refs = JsonNodeFactory.instance.arrayNode();
-
     @Column(name = "owner_kind", length = 16)
     private String ownerKind;
-
     @Column(name = "owner_principal_id", columnDefinition = "uuid")
     private UUID ownerPrincipalId;
-
     @Column(name = "owner_name", length = 128)
     private String ownerName;
-
     @Column(name = "created_by_user_id", nullable = false, columnDefinition = "uuid")
     private UUID createdByUserId;
-
     @Column(name = "completed_by_user_id", columnDefinition = "uuid")
     private UUID completedByUserId;
-
     @Column(name = "completed_at")
     private Instant completedAt;
-
     @Column(nullable = false)
     private long revision;
-
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
-
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
-
     protected WorkspaceTask() {}
-
     public static WorkspaceTask create() {
         WorkspaceTask row = new WorkspaceTask();
         row.id = UUID.randomUUID();
@@ -103,7 +70,6 @@ public class WorkspaceTask {
         row.updatedAt = now;
         return row;
     }
-
     @PrePersist
     protected void onCreate() {
         if (id == null) {
@@ -121,12 +87,10 @@ public class WorkspaceTask {
         }
         updatedAt = now;
     }
-
     @PreUpdate
     protected void onUpdate() {
         updatedAt = Instant.now();
     }
-
     public UUID getId() { return id; }
     public void setId(UUID id) { this.id = id; }
     public UUID getWorkspaceId() { return workspaceId; }

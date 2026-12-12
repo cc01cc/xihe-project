@@ -5,19 +5,15 @@ import java.util.List;
 import java.util.Set;
 import java.util.regex.Pattern;
 
-/** Validated, host-path-free manifest shared by the CP blob backup and restore paths. */
 final class FileStorageBackupManifest {
-
     static final int FORMAT_VERSION = 1;
     static final Pattern SHA256 = Pattern.compile("^[0-9a-f]{64}$");
     static final Pattern STORAGE_KEY =
             Pattern.compile("^[0-9a-f]{2}/[0-9a-f]{2}/[0-9a-f]{64}$");
     static final Pattern ROOT_ID =
             Pattern.compile("^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$");
-
     private FileStorageBackupManifest() {
     }
-
     static void validate(BackupManifest manifest) {
         if (manifest == null || manifest.formatVersion() != FORMAT_VERSION
                 || manifest.roots() == null || manifest.roots().isEmpty()) {
@@ -49,7 +45,6 @@ final class FileStorageBackupManifest {
             }
         }
     }
-
     static long requiredBytes(RootManifest root) {
         long total = 0;
         for (ObjectManifest object : root.objects()) {
@@ -61,27 +56,21 @@ final class FileStorageBackupManifest {
         }
         return total;
     }
-
     static String rootDirectory(String rootId) {
         return "roots/" + rootId;
     }
-
     static String keyFor(String sha256) {
         return sha256.substring(0, 2) + "/" + sha256.substring(2, 4) + "/" + sha256;
     }
-
     private static FileStorageException invalid(String message) {
         return new FileStorageException(FileStorageException.Code.INVALID_REQUEST, message);
     }
-
     record BackupManifest(
             int formatVersion, String createdAt, List<RootManifest> roots) {
     }
-
     record RootManifest(
             String rootId, String directory, List<ObjectManifest> objects) {
     }
-
     record ObjectManifest(
             String storageKey, String backupKey, long sizeBytes, String sha256) {
     }

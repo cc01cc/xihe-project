@@ -4,28 +4,17 @@ import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.principal.entity.AgentPrincipal;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
-
 import java.util.UUID;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.when;
 
-/**
- * A preset guard's cap is fixed at the input side — the WRITE
- * side refuses. resolveCapFor stays the single entry, untouched (no parse-side special case).
- *
- * <p>Dependency graphs come from {@link AgentPrincipalTestSupport} — the four-layer mock stack
- * lives in one place instead of being hand-built gate by gate.</p>
- */
 class AgentPrincipalPresetGuardTest {
-
     @Test
     void presetGuardCapCannotBeRewrittenThroughABinding() {
         AgentPrincipalTestSupport.Env env = AgentPrincipalTestSupport.workspaceManager();
         AgentPrincipal guard = AgentPrincipalTestSupport.presetGuard(UUID.randomUUID());
         when(env.availabilityGuard().requireActive(guard.getId())).thenReturn(guard);
-
         CpApiException refused = assertThrows(CpApiException.class, () -> env.service().setWorkspaceCap(
                 UUID.randomUUID().toString(), UUID.randomUUID(), guard.getId(),
                 new tools.jackson.databind.ObjectMapper().createArrayNode()));
@@ -33,15 +22,11 @@ class AgentPrincipalPresetGuardTest {
         assertEquals(HttpStatus.FORBIDDEN, refused.getStatus(),
                 "the refusal is a write-side gate, not a parse-side special case");
     }
-
     @Test
     void userPrincipalCapStaysWritable() {
         AgentPrincipalTestSupport.Env env = AgentPrincipalTestSupport.workspaceManager();
         AgentPrincipal userPrincipal = AgentPrincipalTestSupport.activeUserPrincipal(UUID.randomUUID());
         when(env.availabilityGuard().requireActive(userPrincipal.getId())).thenReturn(userPrincipal);
-
-        // The guard check must not fire for user principals; the path proceeds past requireMutableCap
-        // and fails later on binding validation — proving the refusal is preset-only.
         RuntimeException laterFailure = assertThrows(RuntimeException.class, () -> env.service()
                 .setWorkspaceCap(UUID.randomUUID().toString(), UUID.randomUUID(),
                         userPrincipal.getId(),

@@ -7,11 +7,9 @@ import org.mockito.ArgumentCaptor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.TestingAuthenticationToken;
-
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -22,23 +20,13 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/**
- * The bridge's own audit write path.
- *
- * <p>The controller must never let a caller name another run's session. A run token is checked
- * against the ChatRun row; the instance-wide service token is accepted only with the run header
- * and still reads session/workspace/owner from the row. Details stay bounded tokens.</p>
- */
 class ToolBridgeAuditControllerTest {
-
     private final AuditLogger audit = mock(AuditLogger.class);
     private final ToolBridgeRunLookup chatRuns = mock(ToolBridgeRunLookup.class);
     private final ToolBridgeAuditController controller = new ToolBridgeAuditController(audit, chatRuns);
-
     private static ToolBridgeRunLookup.RunAttribution run(UUID sessionId, UUID workspaceId, UUID userId) {
         return new ToolBridgeRunLookup.RunAttribution(sessionId.toString(), userId.toString(), workspaceId.toString());
     }
-
     @Test
     void runTokenWritesOneBoundedSearchRow() {
         UUID runId = UUID.randomUUID();
@@ -54,7 +42,6 @@ class ToolBridgeAuditControllerTest {
                 org.mockito.ArgumentMatchers.eq(sessionId.toString()),
                 org.mockito.ArgumentMatchers.anyString()))
                 .thenReturn(UUID.randomUUID());
-
         AgentRunTokenAuthentication auth = AgentRunTokenAuthentication.of(
                 new RunTokenContext(UUID.randomUUID(), runId, sessionId, workspaceId, null));
         when(chatRuns.extractRunContext(auth)).thenReturn(
@@ -63,7 +50,6 @@ class ToolBridgeAuditControllerTest {
                 new ToolBridgeAuditController.ToolBridgeEvent(
                         "tool_search", "ok", null, null, null, null,
                         "abc123", 12, 2, 40, null));
-
         assertEquals(HttpStatus.OK, response.getStatusCode());
         ArgumentCaptor<String> detail = ArgumentCaptor.forClass(String.class);
         verify(audit).recordDurableChange(any(), any(), any(), any(), any(), detail.capture());
@@ -71,7 +57,6 @@ class ToolBridgeAuditControllerTest {
         assertTrue(detail.getValue().contains("queryHash=abc123"));
         assertFalse(detail.getValue().contains("query="));
     }
-
     @Test
     void declaredSessionMustBelongToTheRun() {
         UUID runId = UUID.randomUUID();
@@ -80,18 +65,15 @@ class ToolBridgeAuditControllerTest {
         UUID userId = UUID.randomUUID();
         when(chatRuns.findRunAttribution(runId)).thenReturn(Optional.of(
                 run(sessionId, workspaceId, userId)));
-
         ResponseEntity<?> response = controller.record(
                 new TestingAuthenticationToken("internal-service", null, "cap:internal_service"),
                 runId.toString(), UUID.randomUUID().toString(),
                 new ToolBridgeAuditController.ToolBridgeEvent(
                         "tool_call", "ok", "vendor_lookup", "mcp:vendor", "high",
                         "f".repeat(32), null, null, null, null, null));
-
         assertEquals(HttpStatus.FORBIDDEN, response.getStatusCode());
         verify(audit, never()).recordDurableChange(any(), any(), any(), any(), any(), any());
     }
-
     @Test
     void rejectionCarriesReasonAndNoParameters() {
         UUID runId = UUID.randomUUID();
@@ -108,7 +90,6 @@ class ToolBridgeAuditControllerTest {
                 org.mockito.ArgumentMatchers.eq(sessionId.toString()),
                 org.mockito.ArgumentMatchers.anyString()))
                 .thenReturn(auditId);
-
         ResponseEntity<?> response = controller.record(
                 new TestingAuthenticationToken("internal-service", null, "cap:internal_service"),
                 runId.toString(), null,
@@ -116,7 +97,6 @@ class ToolBridgeAuditControllerTest {
                         "tool_call", "rejected", "vendor_lookup", "mcp:vendor", "high",
                         "f".repeat(32), null, null, null, null,
                         "schema changed; search again"));
-
         assertEquals(HttpStatus.OK, response.getStatusCode());
         assertNotNull(((Map<?, ?>) response.getBody()).get("id"));
         ArgumentCaptor<String> detail = ArgumentCaptor.forClass(String.class);
@@ -124,7 +104,6 @@ class ToolBridgeAuditControllerTest {
         assertTrue(detail.getValue().contains("reason=schema changed"));
         assertTrue(detail.getValue().contains("schemaFingerprint="));
     }
-
     @Test
     void missingRunIsRefused() {
         ResponseEntity<?> response = controller.record(

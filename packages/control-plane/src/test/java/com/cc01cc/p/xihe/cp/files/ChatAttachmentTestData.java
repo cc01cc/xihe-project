@@ -2,7 +2,6 @@ package com.cc01cc.p.xihe.cp.files;
 
 import com.cc01cc.p.xihe.cp.chat.entity.Session;
 import tools.jackson.databind.node.JsonNodeFactory;
-
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -12,12 +11,9 @@ import java.util.Map;
 import java.util.UUID;
 
 public final class ChatAttachmentTestData {
-
     private static final long MAX_BYTES = 1024 * 1024;
-
     private ChatAttachmentTestData() {
     }
-
     public static Session sessionWithConfigSnapshot(
             String workspaceId, String userId, UUID sessionId, String title) {
         Session session = new Session(workspaceId, userId, title);
@@ -27,7 +23,6 @@ public final class ChatAttachmentTestData {
         session.setConfigSnapshot(snapshot);
         return session;
     }
-
     public static void ensureBlobRoot(Path root) {
         try {
             Files.createDirectories(root.resolve("staging"));
@@ -38,7 +33,6 @@ public final class ChatAttachmentTestData {
             throw new IllegalStateException("Could not prepare the test blob root", e);
         }
     }
-
     public static FileStorageService.ChatAttachment draft(
             FileStorageService storage,
             FileBindingService bindings,
@@ -56,7 +50,6 @@ public final class ChatAttachmentTestData {
                 MAX_BYTES);
         return bindings.findChatAttachment(record.id()).orElseThrow();
     }
-
     public static FileStorageService.ChatAttachment textDraft(
             FileStorageService storage,
             FileBindingService bindings,

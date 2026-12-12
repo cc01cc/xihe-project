@@ -16,12 +16,9 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-/** CP-owned 工具的参数解析与结果封装（纯函数，无状态）。 */
 public final class McpProxyArgs {
-
     private McpProxyArgs() {
     }
-
     public static String optionalText(JsonNode args, String key, String toolName) {
         JsonNode node = args.path(key);
         if (node.isMissingNode() || node.isNull()) {
@@ -33,7 +30,6 @@ public final class McpProxyArgs {
         }
         return node.textValue();
     }
-
     public static Long requiredRevision(JsonNode args, String toolName) {
         JsonNode node = args.path("expectedRevision");
         if (node.isMissingNode() || node.isNull()) {
@@ -49,7 +45,6 @@ public final class McpProxyArgs {
         }
         return node.longValue();
     }
-
     public static List<String> optionalStringList(JsonNode args, String key, String toolName) {
         JsonNode node = args.path(key);
         if (node.isMissingNode() || node.isNull()) {
@@ -69,7 +64,6 @@ public final class McpProxyArgs {
         }
         return values;
     }
-
     public static Map<String, Object> gitStatusOutput(
             RuntimeCheckpointClient.GitStatusResult result) {
         List<Map<String, Object>> entries = new ArrayList<>();
@@ -84,7 +78,6 @@ public final class McpProxyArgs {
         output.put("entries", entries);
         return output;
     }
-
     public static Map<String, Object> gitDiffOutput(RuntimeCheckpointClient.GitDiffResult result) {
         Map<String, Object> output = new LinkedHashMap<>();
         output.put("isRepository", result.isRepository());
@@ -93,7 +86,6 @@ public final class McpProxyArgs {
         output.put("patchBytes", result.patchBytes());
         return output;
     }
-
     public static Map<String, Object> gitLogOutput(RuntimeCheckpointClient.GitLogResult result) {
         List<Map<String, Object>> entries = new ArrayList<>();
         for (RuntimeCheckpointClient.GitLogEntry entry : result.entries()) {
@@ -111,7 +103,6 @@ public final class McpProxyArgs {
         output.put("truncated", result.truncated());
         return output;
     }
-
     public static List<String> extractGitPaths(JsonNode arguments) {
         JsonNode paths = arguments.path("paths");
         if (paths.isMissingNode() || paths.isNull()) {
@@ -129,7 +120,6 @@ public final class McpProxyArgs {
         }
         return List.copyOf(values);
     }
-
     public static int extractGitLimit(JsonNode arguments) {
         JsonNode limit = arguments.path("limit");
         if (limit.isMissingNode() || limit.isNull()) {
@@ -146,7 +136,6 @@ public final class McpProxyArgs {
         }
         return value;
     }
-
     public static String extractGitRange(JsonNode arguments) {
         JsonNode range = arguments.path("range");
         if (range.isMissingNode() || range.isNull()) {
@@ -157,17 +146,14 @@ public final class McpProxyArgs {
         }
         return range.textValue();
     }
-
     public static CpApiException gitInvalidArguments(String detail, Throwable cause) {
         return new CpApiException(HttpStatus.BAD_REQUEST, "INVALID_ARGUMENTS", detail, cause);
     }
-
     public static CpApiException invalidSkillArgument() {
         return new CpApiException(HttpStatus.BAD_REQUEST, SkillReadService.INVALID_ARGUMENTS,
                 "skill_read requires the skill's uuid — use the skillId shown for this run's "
                         + "skill listing; qualified names and bare names are not accepted");
     }
-
     public static String cpToolResult(ObjectMapper mapper, String requestBody, Map<String, Object> output,
                                String errorCode) {
         ObjectNode response = mapper.createObjectNode();
@@ -179,10 +165,6 @@ public final class McpProxyArgs {
         text.put("type", "text");
         if (errorCode != null) {
             result.put("isError", true);
-            // The model-visible text stays byte-identical ("Tool error: CODE"), and the
-            // *structured* code rides beside it so the Agent can classify a refusal without parsing
-            // text. Same `structuredContent.code` shape the skill_read envelope uses; `detail` and
-            // `status` are deliberately not added here — CP internals stay off the wire.
             result.putObject("structuredContent").put("code", errorCode);
             text.put("text", "Tool error: " + errorCode);
             return response.toString();

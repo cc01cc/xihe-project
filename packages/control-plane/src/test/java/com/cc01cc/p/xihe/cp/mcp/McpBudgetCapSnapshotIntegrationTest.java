@@ -30,22 +30,13 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
-
 import java.util.UUID;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * The budget-caps snapshot face over real HTTP. The instance layer has no scopeId
- * (there is no row id to send), while workspace/session/run keep the UUID address. Every case
- * pins status and code, so a random failure cannot masquerade as the contract rule.
- */
 class McpBudgetCapSnapshotIntegrationTest extends AbstractReusableIntegrationTest {
-
     private static final String SNAPSHOT = "/api/v1/instance/mcp/budget-caps/snapshot";
     private static final String CAPS = "/api/v1/instance/mcp/budget-caps";
-
     @Autowired private UserRepository userRepository;
     @Autowired private WorkspaceRepository workspaceRepository;
     @Autowired private SessionRepository sessionRepository;
@@ -55,14 +46,12 @@ class McpBudgetCapSnapshotIntegrationTest extends AbstractReusableIntegrationTes
     @Autowired private WorkspaceFixture workspaceFixture;
     @Autowired private AuthzContext authzContext;
     @Autowired private ObjectMapper objectMapper;
-
     @Test
     void instanceSnapshotIsReachableWithoutScopeIdAndReturnsEffectiveUsedRemaining()
             throws Exception {
         Actor admin = admin("instance");
         String server = seedServer(admin, "task-1866-instance");
         putInstanceCap(admin.token(), server, 10L, 2_000L);
-
         ResponseEntity<String> snapshot = exchange(admin.token(), HttpMethod.GET,
                 SNAPSHOT + "?scopeKind=instance&serverName=" + server, null);
         assertEquals(HttpStatus.OK, snapshot.getStatusCode(), snapshot.getBody());
@@ -76,14 +65,12 @@ class McpBudgetCapSnapshotIntegrationTest extends AbstractReusableIntegrationTes
         assertEquals(10L, layer.path("calls").path("remaining").asLong());
         assertEquals("instance", layer.path("calls").path("sourceLayer").asText());
         assertEquals(2_000L, layer.path("bytes").path("effective").asLong());
-
         ResponseEntity<String> withScope = exchange(admin.token(), HttpMethod.GET,
                 SNAPSHOT + "?scopeKind=instance&serverName=" + server
                         + "&scopeId=" + UUID.randomUUID(), null);
         assertEquals(HttpStatus.BAD_REQUEST, withScope.getStatusCode(), withScope.getBody());
         assertEquals("INVALID_REQUEST", problemCode(withScope));
     }
-
     @Test
     void workspaceAndSessionSnapshotsKeepTheirUuidAddress() throws Exception {
         Actor owner = user("owner");
@@ -93,7 +80,6 @@ class McpBudgetCapSnapshotIntegrationTest extends AbstractReusableIntegrationTes
         String server = seedServer(admin, "task-1866-workspace");
         putInstanceCap(admin.token(), server, 10L, 2_000L);
         putWorkspaceCap(owner.token(), workspace.getId(), server, 7L, 1_000L);
-
         ResponseEntity<String> workspaceSnapshot = exchange(owner.token(), HttpMethod.GET,
                 SNAPSHOT + "?scopeKind=workspace&scopeId=" + workspace.getId()
                         + "&serverName=" + server, null);
@@ -103,14 +89,12 @@ class McpBudgetCapSnapshotIntegrationTest extends AbstractReusableIntegrationTes
         JsonNode workspaceLayer = workspaceBody.path("layers").get(1);
         assertEquals("workspace", workspaceLayer.path("kind").asText());
         assertEquals(7L, workspaceLayer.path("calls").path("effective").asLong());
-
         Session session = new Session(workspace.getId().toString(), owner.id().toString(),
                 "task-1866 session");
         session.setId(UUID.randomUUID());
         session.setConfigSnapshot(objectMapper.createObjectNode());
         sessionRepository.saveAndFlush(session);
         putSessionCap(owner.token(), session.getId(), server, 3L, 400L);
-
         ResponseEntity<String> sessionSnapshot = exchange(owner.token(), HttpMethod.GET,
                 SNAPSHOT + "?scopeKind=session&scopeId=" + session.getId()
                         + "&serverName=" + server, null);
@@ -121,7 +105,6 @@ class McpBudgetCapSnapshotIntegrationTest extends AbstractReusableIntegrationTes
         assertEquals("session", sessionLayer.path("kind").asText());
         assertEquals(3L, sessionLayer.path("calls").path("effective").asLong());
         assertEquals(400L, sessionLayer.path("bytes").path("effective").asLong());
-
         UUID runId = UUID.randomUUID();
         chatRunRepository.saveAndFlush(new ChatRun(runId.toString(), session.getId().toString(),
                 owner.id().toString(), workspace.getId().toString(), "task-1866-run", "hash",
@@ -133,13 +116,11 @@ class McpBudgetCapSnapshotIntegrationTest extends AbstractReusableIntegrationTes
         assertEquals(4, runBody.path("layers").size(), runBody.toString());
         assertEquals("run", runBody.path("layers").get(3).path("kind").asText());
         assertEquals(3L, runBody.path("layers").get(3).path("calls").path("effective").asLong());
-
         ResponseEntity<String> runWrite = exchange(owner.token(), HttpMethod.PUT, CAPS,
                 capBody("run", runId, server, 1L, 100L));
         assertEquals(HttpStatus.FORBIDDEN, runWrite.getStatusCode(), runWrite.getBody());
         assertEquals("MCP_BUDGET_RUN_LAYER_READ_ONLY", problemCode(runWrite));
     }
-
     @Test
     void childCapAboveParentIsRefusedAndAdminGateIsEnforced() throws Exception {
         Actor admin = admin("gate");
@@ -148,24 +129,20 @@ class McpBudgetCapSnapshotIntegrationTest extends AbstractReusableIntegrationTes
                 owner.id().toString());
         String server = seedServer(admin, "task-1866-parent");
         putInstanceCap(admin.token(), server, 5L, 500L);
-
         ResponseEntity<String> nonAdminInstance = exchange(owner.token(), HttpMethod.GET,
                 SNAPSHOT + "?scopeKind=instance&serverName=" + server, null);
         assertEquals(HttpStatus.FORBIDDEN, nonAdminInstance.getStatusCode(),
                 nonAdminInstance.getBody());
         assertEquals("FORBIDDEN", problemCode(nonAdminInstance));
-
         ResponseEntity<String> above = exchange(owner.token(), HttpMethod.PUT, CAPS,
                 capBody("workspace", workspace.getId(), server, 6L, 500L));
         assertEquals(HttpStatus.CONFLICT, above.getStatusCode(), above.getBody());
         assertEquals("MCP_BUDGET_CAP_ABOVE_PARENT", problemCode(above));
-
         ResponseEntity<String> tokens = exchange(admin.token(), HttpMethod.PUT, CAPS,
                 capBodyWithTokens("instance", null, server, 5L, 1_000L));
         assertEquals(HttpStatus.BAD_REQUEST, tokens.getStatusCode(), tokens.getBody());
         assertEquals("MCP_BUDGET_TOKENS_UNSUPPORTED", problemCode(tokens));
     }
-
     private String seedServer(Actor admin, String prefix) {
         String name = prefix + "-" + UUID.randomUUID();
         java.util.Map<String, Object> body = new java.util.LinkedHashMap<>();
@@ -177,27 +154,23 @@ class McpBudgetCapSnapshotIntegrationTest extends AbstractReusableIntegrationTes
         assertEquals(HttpStatus.CREATED, response.getStatusCode(), response.getBody());
         return name;
     }
-
     private void putInstanceCap(String token, String server, Long maxCalls, Long maxBytes) {
         ResponseEntity<String> response = exchange(token, HttpMethod.PUT, CAPS,
                 capBody("instance", null, server, maxCalls, maxBytes));
         assertEquals(HttpStatus.OK, response.getStatusCode(), response.getBody());
     }
-
     private void putWorkspaceCap(String token, UUID workspaceId, String server, Long maxCalls,
                                  Long maxBytes) {
         ResponseEntity<String> response = exchange(token, HttpMethod.PUT, CAPS,
                 capBody("workspace", workspaceId, server, maxCalls, maxBytes));
         assertEquals(HttpStatus.OK, response.getStatusCode(), response.getBody());
     }
-
     private void putSessionCap(String token, UUID sessionId, String server, Long maxCalls,
                                Long maxBytes) {
         ResponseEntity<String> response = exchange(token, HttpMethod.PUT, CAPS,
                 capBody("session", sessionId, server, maxCalls, maxBytes));
         assertEquals(HttpStatus.OK, response.getStatusCode(), response.getBody());
     }
-
     private java.util.Map<String, Object> capBody(String kind, UUID scopeId, String server,
                                                   Long maxCalls, Long maxBytes) {
         java.util.Map<String, Object> body = new java.util.LinkedHashMap<>();
@@ -216,7 +189,6 @@ class McpBudgetCapSnapshotIntegrationTest extends AbstractReusableIntegrationTes
         }
         return body;
     }
-
     private java.util.Map<String, Object> capBodyWithTokens(String kind, UUID scopeId,
                                                             String server, Long maxCalls,
                                                             Long maxBytes) {
@@ -224,7 +196,6 @@ class McpBudgetCapSnapshotIntegrationTest extends AbstractReusableIntegrationTes
         body.put("maxTokens", 1L);
         return body;
     }
-
     private Actor admin(String label) throws Exception {
         Actor actor = user("admin-" + label);
         GrantPreset adminRole = roleRepository.findByName(SystemGrantPresetCatalog.ADMIN)
@@ -236,7 +207,6 @@ class McpBudgetCapSnapshotIntegrationTest extends AbstractReusableIntegrationTes
         assertTrue(authzContext.isInstanceAdmin(actor.id()), "fixture must hold instance:admin");
         return actor;
     }
-
     private Actor user(String label) throws Exception {
         String email = "task-1866-" + label + "-" + UUID.randomUUID() + "@test.com";
         ResponseEntity<AuthResponse> response = restClient.postForEntity(
@@ -248,7 +218,6 @@ class McpBudgetCapSnapshotIntegrationTest extends AbstractReusableIntegrationTes
         User user = userRepository.findByEmail(email).orElseThrow();
         return new Actor(user.getId(), response.getBody().getAccessToken());
     }
-
     private ResponseEntity<String> exchange(String token, HttpMethod method, String path,
                                             java.util.Map<String, Object> body) {
         HttpHeaders headers = new HttpHeaders();
@@ -260,7 +229,6 @@ class McpBudgetCapSnapshotIntegrationTest extends AbstractReusableIntegrationTes
                 ? new HttpEntity<>(headers) : new HttpEntity<>(body, headers);
         return restClient.exchange(baseUrl + path, method, entity, String.class);
     }
-
     private JsonNode parse(String json) {
         try {
             return objectMapper.readTree(json);
@@ -268,7 +236,6 @@ class McpBudgetCapSnapshotIntegrationTest extends AbstractReusableIntegrationTes
             throw new AssertionError(cause);
         }
     }
-
     private static String problemCode(ResponseEntity<String> response) {
         try {
             return new ObjectMapper().readTree(response.getBody()).path("code").asText("");
@@ -276,7 +243,6 @@ class McpBudgetCapSnapshotIntegrationTest extends AbstractReusableIntegrationTes
             throw new AssertionError(cause);
         }
     }
-
     private record Actor(UUID id, String token) {
     }
 }

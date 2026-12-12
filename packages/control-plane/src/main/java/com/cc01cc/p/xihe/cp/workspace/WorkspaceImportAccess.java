@@ -9,16 +9,13 @@ import org.springframework.stereotype.Service;
 public class WorkspaceImportAccess {
     private final WorkspaceService workspaces;
     private final WorkspaceBackendPolicy backendPolicy;
-
     public WorkspaceImportAccess(WorkspaceService workspaces, WorkspaceBackendPolicy backendPolicy) {
         this.workspaces = workspaces;
         this.backendPolicy = backendPolicy;
     }
-
     public void requireReadable(String workspaceId, String userId) {
         workspaces.requireAccessibleWorkspace(workspaceId, userId);
     }
-
     public void requireWritable(String workspaceId, String userId) {
         Workspace workspace = workspaces.requireAccessibleWorkspace(workspaceId, userId);
         backendPolicy.requireOperationAllowed(workspace);

@@ -2,7 +2,6 @@ package com.cc01cc.p.xihe.cp.oauth;
 
 import java.util.Map;
 import org.springframework.security.access.prepost.PreAuthorize;
-
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
@@ -19,25 +18,19 @@ import com.cc01cc.p.xihe.cp.workspace.service.WorkspaceService;
 
 @RestController
 public class OAuthController {
-
     private static final Logger logger = LoggerFactory.getLogger(OAuthController.class);
-
     private final OAuthCredentialService service;
     private final WorkspaceService workspaceService;
-
     public OAuthController(OAuthCredentialService service, WorkspaceService workspaceService) {
         this.service = service;
         this.workspaceService = workspaceService;
     }
-
     @PreAuthorize("isAuthenticated()")
     @PostMapping("/api/v1/oauth/sessions")
     public ResponseEntity<?> start(Authentication authentication, @RequestBody StartRequest request) {
         try {
             String userId = requireAuthentication(authentication);
             String workspaceId = required(request.workspaceId(), "workspaceId");
-            // Workspace access is an orchestration-entry gate;
-            // the credential service never reads Workspace data.
             workspaceService.requireOwnerOrMemberAccess(workspaceId, userId);
             OAuthCredentialService.AuthorizationStart start = service.start(new OAuthCredentialService.StartRequest(
                     userId,
@@ -59,7 +52,6 @@ public class OAuthController {
             return ProblemDetailsHandler.problemResponse(HttpStatus.BAD_REQUEST, "INVALID_REQUEST", "OAuth session request is invalid");
         }
     }
-
     @GetMapping("/api/v1/oauth/callback")
     public ResponseEntity<?> callback(@RequestParam String state, @RequestParam String code) {
         try {
@@ -70,14 +62,12 @@ public class OAuthController {
             return ProblemDetailsHandler.problemResponse(HttpStatus.BAD_REQUEST, "INVALID_REQUEST", "OAuth callback is invalid");
         }
     }
-
     @PreAuthorize("isAuthenticated()")
     @PostMapping("/api/v1/oauth/revoke")
     public ResponseEntity<?> revoke(Authentication authentication, @RequestBody BindingRequest request) {
         try {
             String userId = requireAuthentication(authentication);
             String workspaceId = required(request.workspaceId(), "workspaceId");
-            // Same entry-level gate as start/token.
             workspaceService.requireOwnerOrMemberAccess(workspaceId, userId);
             boolean revoked = service.revoke(userId, workspaceId, required(request.serverId(), "serverId"));
             if (!revoked) {
@@ -89,7 +79,6 @@ public class OAuthController {
             return ProblemDetailsHandler.problemResponse(HttpStatus.BAD_REQUEST, "INVALID_REQUEST", "OAuth revoke request is invalid");
         }
     }
-
     @PostMapping("/internal/v1/oauth/token")
     public ResponseEntity<?> token(Authentication authentication, @RequestBody BindingRequest request) {
         if (authentication == null || !authentication.isAuthenticated()
@@ -97,19 +86,12 @@ public class OAuthController {
                         CapabilityAuthorities.CAP_RUNTIME_INFRA)) {
             return ProblemDetailsHandler.problemResponse(HttpStatus.FORBIDDEN, "FORBIDDEN", "Internal service authorization required");
         }
-        // Caller-side parameter problems are 400 (defensive branch, not a
-        // cross-layer promise; Runtime maps its own 400s into the unavailable tier).
         if (isBlank(request.userId()) || isBlank(request.workspaceId())
                 || isBlank(request.serverId()) || isBlank(request.scope())) {
             return ProblemDetailsHandler.problemResponse(
                     HttpStatus.BAD_REQUEST, "INVALID_REQUEST", "OAuth token request is invalid");
         }
         try {
-            // The internal refresh entry verifies workspace access up front, so a
-            // member removed mid-TTL fails here instead of being served a cached
-            // token. IllegalArgumentException maps to the same 401
-            // OAUTH_REAUTH_REQUIRED the wrapped broker failure produces. That keeps the
-            // error identical whether the access check or the broker rejected the call.
             workspaceService.requireOwnerOrMemberAccess(request.workspaceId(), request.userId());
             OAuthCredentialService.AccessGrant grant = service.issueAccessToken(
                     request.userId(), request.workspaceId(), request.serverId(), request.scope());
@@ -133,7 +115,6 @@ public class OAuthController {
                     HttpStatus.UNAUTHORIZED, "OAUTH_REAUTH_REQUIRED", "OAuth reauthorization is required");
         }
     }
-
     private static String requireAuthentication(Authentication authentication) {
         if (authentication == null || !authentication.isAuthenticated()
                 || authentication.getName() == null || authentication.getName().isBlank()) {
@@ -141,21 +122,17 @@ public class OAuthController {
         }
         return authentication.getName();
     }
-
     private static String required(String value, String name) {
         if (value == null || value.isBlank()) {
             throw new IllegalArgumentException(name + " must not be blank");
         }
         return value;
     }
-
     private static boolean isBlank(String value) {
         return value == null || value.isBlank();
     }
-
     public record StartRequest(String workspaceId, String serverId, String remoteEndpoint, String clientId,
                                String authorizationEndpoint, String tokenEndpoint,
                                String redirectUri, String scope) {}
-
     public record BindingRequest(String userId, String workspaceId, String serverId, String scope) {}
 }

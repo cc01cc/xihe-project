@@ -1,7 +1,6 @@
 package com.cc01cc.p.xihe.cp.policy.guard;
 
 import static org.assertj.core.api.Assertions.assertThat;
-
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -15,37 +14,14 @@ import java.util.stream.Stream;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-/**
- * A Spring bean with two or more constructors and no {@code @Autowired} makes Spring fall
- * back to a no-argument constructor; the bean cannot be created and every {@code @SpringBootTest}
- * context dies. A four-argument controller constructor plus a three-argument test seam is enough
- * to trigger it; the repository documents the rule in
- * {@code chat/UserQuestionService}: "The {@code @Autowired} is required because the clock seam below
- * adds a second constructor". A rule that only lives in comments gets missed — so it is scanned
- * here.
- *
- * <p>Scope: {@code src/main/java/**}{@code /controller/*.java} and
- * {@code .../service/*.java}. For each file, constructors are counted on comment-stripped source;
- * a file with {@code >= 2} constructors and no {@code @Autowired} fails unless whitelisted.</p>
- *
- * <p>Falsifiability: {@link #scannerFlagsTwoConstructorsWithoutAutowired()} feeds synthetic
- * sources — a two-constructor class without the annotation must be flagged, the same class with
- * {@code @Autowired} must not, and a single-constructor class must not — so a scanner that matches
- * nothing cannot pass this class. A live counterproof (a temporary offending class in the real
- * tree) is part of the review record, not of this repository.</p>
- */
 class ConstructorAutowireGuardTest {
-
     private static final Path MAIN_JAVA = Path.of("src", "main", "java");
-    /** Packages that hold @RestController types under the capability-slice layout. */
     private static final Set<String> CONTROLLER_DIRS = Set.of(
             "controller", "workspace", "agent", "instance", "runtime", "credentials", "checkpoint");
-
     @Test
     @DisplayName("no bean under controller/ or service/ has >=2 constructors without @Autowired")
     void scannedBeansHaveNoUnlistedAmbiguousConstructor() throws IOException {
         ScanResult scan = scan();
-
         assertThat(scan.controllerSources())
                 .as("scanned controller/service sources (a zero-file scan would be a false green)")
                 .isGreaterThan(0);
@@ -55,7 +31,6 @@ class ConstructorAutowireGuardTest {
         assertThat(scan.serviceSources())
                 .as("service/ sources must be present so the scan cannot silently skip the bug class")
                 .isGreaterThan(0);
-
         List<String> unlisted = new ArrayList<>();
         for (String violation : scan.violations()) {
             String fileName = violation.substring(violation.indexOf('/') + 1, violation.indexOf(" ctors="));
@@ -67,7 +42,6 @@ class ConstructorAutowireGuardTest {
                 .as("two or more constructors and no @Autowired — Spring would look for a no-arg "
                         + "constructor and fail the whole context (add @Autowired or delete the seam)")
                 .isEmpty();
-
         List<String> stale = new ArrayList<>();
         for (ConstructorAutowireWhitelist.Entry entry : ConstructorAutowireWhitelist.ENTRIES) {
             boolean reproduces = scan.scannedFileNames().contains(entry.file());
@@ -79,7 +53,6 @@ class ConstructorAutowireGuardTest {
                 .as("whitelist must be pruned when the offending shape disappears (only-shrink)")
                 .isEmpty();
     }
-
     @Test
     @DisplayName("whitelist entries carry reason + owner + reviewDate and never owner=task-868")
     void whitelistEntriesAreWitnessed() {
@@ -102,7 +75,6 @@ class ConstructorAutowireGuardTest {
         }
         assertThat(problems).as("whitelist entry contract").isEmpty();
     }
-
     @Test
     @DisplayName("scanner is falsifiable: flags 2 constructors without @Autowired, not the @Autowired twin")
     void scannerFlagsTwoConstructorsWithoutAutowired() {
@@ -115,7 +87,6 @@ class ConstructorAutowireGuardTest {
         assertThat(violates(twoConstructors, "Sample"))
                 .as("two constructors and no @Autowired must be flagged")
                 .isTrue();
-
         String annotated = """
                 class Sample {
                     @org.springframework.beans.factory.annotation.Autowired
@@ -126,7 +97,6 @@ class ConstructorAutowireGuardTest {
         assertThat(violates(annotated, "Sample"))
                 .as("one @Autowired constructor makes the choice explicit")
                 .isFalse();
-
         String single = """
                 class Sample {
                     Sample(String a) { }
@@ -135,7 +105,6 @@ class ConstructorAutowireGuardTest {
         assertThat(violates(single, "Sample"))
                 .as("a single constructor needs no annotation")
                 .isFalse();
-
         String commentOnly = """
                 class Sample {
                     // Sample(String a) { }
@@ -146,14 +115,9 @@ class ConstructorAutowireGuardTest {
                 .as("a constructor mentioned only in a comment is not a declaration")
                 .isEqualTo(1);
     }
-
-    // ------------------------------------------------------------------ helpers
-
-    /** Counts of scanned sources plus one {@code scope/file ctors=n} line per violation. */
     private record ScanResult(int controllerSources, int serviceSources,
                               List<String> violations, Set<String> scannedFileNames) {
     }
-
     private static ScanResult scan() throws IOException {
         assertThat(Files.isDirectory(MAIN_JAVA))
                 .as("main source root missing: %s", MAIN_JAVA.toAbsolutePath())
@@ -187,12 +151,6 @@ class ConstructorAutowireGuardTest {
         }
         return new ScanResult(controllerSources, serviceSources, violations, scannedFileNames);
     }
-
-    /**
-     * Controllers do not all live in a directory named {@code controller}; under the
-     * capability-slice layout they are @RestController types in workspace/agent/instance/runtime/
-     * credentials/checkpoint. Service scope is unchanged (direct child of {@code service}).
-     */
     private static String scopeOf(Path path, String text) {
         Path parent = path.getParent();
         if (parent == null || parent.getFileName() == null) {
@@ -204,20 +162,16 @@ class ConstructorAutowireGuardTest {
         }
         return CONTROLLER_DIRS.contains(dir) && text.contains("@RestController") ? "controller" : null;
     }
-
     private static boolean whitelisted(String fileName) {
         return ConstructorAutowireWhitelist.ENTRIES.stream()
                 .anyMatch(entry -> fileName.equals(entry.file()));
     }
-
     private static String read(Path path) throws IOException {
         return Files.readString(path, StandardCharsets.UTF_8);
     }
-
     private static boolean violates(String source, String simpleName) {
         return constructorCount(source, simpleName) >= 2 && !hasAutowired(source);
     }
-
     static int constructorCount(String source, String simpleName) {
         String text = L1ControllerSourceScanGuardTest.stripComments(source);
         Matcher matcher = Pattern.compile("\\b" + Pattern.quote(simpleName) + "\\s*\\(").matcher(text);
@@ -231,17 +185,14 @@ class ConstructorAutowireGuardTest {
         }
         return count;
     }
-
     static boolean hasAutowired(String source) {
         return L1ControllerSourceScanGuardTest.stripComments(source).matches("(?s).*\\bAutowired\\b.*");
     }
-
     private static String simpleName(String fileName) {
         return fileName.endsWith(".java")
                 ? fileName.substring(0, fileName.length() - ".java".length())
                 : fileName;
     }
-
     private static boolean isBlank(String value) {
         return value == null || value.isBlank();
     }

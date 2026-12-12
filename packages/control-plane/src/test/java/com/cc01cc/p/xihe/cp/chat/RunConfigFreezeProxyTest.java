@@ -12,19 +12,15 @@ import com.cc01cc.p.xihe.cp.workspace.service.WorkspacePermissionRootsService;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;
 import tools.jackson.databind.ObjectMapper;
-
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
-
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/** A continuation Run inherits its parent's frozen proxy instead of resolving again. */
 class RunConfigFreezeProxyTest {
-
     @Test
     void continuationCopiesTheParentFreezeInsteadOfReResolvingTheConnection() {
         ChatRunRepository runs = mock(ChatRunRepository.class);
@@ -40,7 +36,6 @@ class RunConfigFreezeProxyTest {
         ReflectionTestUtils.setField(freeze, "chatRuns", runs);
         ReflectionTestUtils.setField(freeze, "proxyPolicies", proxyPolicies);
         ReflectionTestUtils.setField(freeze, "sessionGrants", continuationGrants);
-
         UUID parentRunId = UUID.randomUUID();
         UUID childRunId = UUID.randomUUID();
         String userId = UUID.randomUUID().toString();
@@ -56,10 +51,8 @@ class RunConfigFreezeProxyTest {
                 UUID.fromString(workspaceId), ProxyExitKind.PROVIDER_CONNECTION))
                 .thenReturn(new ProxyPolicyService.FreezeView(childRunId.toString(),
                         "provider_connection", "direct", 7L, null));
-
         freeze.freezeContinuationProxy(new ContinuationRunDispatchRequestedEvent(
                 parentRunId.toString(), childRunId.toString(), List.of()));
-
         verify(proxyPolicies).inheritRunFreeze(userId, childRunId, parentRunId,
                 UUID.fromString(workspaceId), ProxyExitKind.PROVIDER_CONNECTION);
         verify(continuationGrants).inheritForRun(

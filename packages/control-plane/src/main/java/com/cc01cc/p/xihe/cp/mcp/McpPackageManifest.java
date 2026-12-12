@@ -3,17 +3,10 @@ package com.cc01cc.p.xihe.cp.mcp;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
-
 import java.util.List;
 import java.util.Locale;
 import java.util.regex.Pattern;
 
-/**
- * The {@code mcp-manifest.json} at the root of an installable MCP package.
- *
- * <p>The manifest deliberately has no env map. stdio MCP v1 rejects env, so seeing an
- * {@code env} key anywhere in the manifest is an install error, not a silently ignored field.</p>
- */
 @JsonIgnoreProperties(ignoreUnknown = true)
 public record McpPackageManifest(
         String id,
@@ -26,7 +19,6 @@ public record McpPackageManifest(
         List<String> toolAllowlist,
         String homepage,
         String license) {
-
     public static final String FILE_NAME = "mcp-manifest.json";
     public static final String ERROR_CODE = "MCP_PACKAGE_MANIFEST_INVALID";
     private static final ObjectMapper JSON = new ObjectMapper();
@@ -36,13 +28,10 @@ public record McpPackageManifest(
     private static final int MAX_ARG_LENGTH = 1024;
     private static final int MAX_ARGS = 128;
     private static final int MAX_TOOL_NAME_LENGTH = 128;
-
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record Server(String command, List<String> args, String cwd) {}
-
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record Runtime(String kind, String minVersion) {}
-
     public static McpPackageManifest parse(byte[] bytes) {
         if (bytes == null || bytes.length == 0) {
             throw invalid("manifest is empty");
@@ -68,7 +57,6 @@ public record McpPackageManifest(
         manifest.validate();
         return manifest;
     }
-
     public void validate() {
         if (id == null || !PACKAGE_ID.matcher(id).matches()) {
             throw invalid("id must match [a-z0-9][a-z0-9._-]{1,127}");
@@ -125,26 +113,21 @@ public record McpPackageManifest(
             }
         }
     }
-
     public String displayName() {
         return name == null || name.isBlank() ? id : name.trim();
     }
-
     public List<String> argv() {
         return server == null || server.args() == null ? List.of() : List.copyOf(server.args());
     }
-
     public String workingDirectory() {
         return server == null || server.cwd() == null || server.cwd().isBlank()
                 ? "." : server.cwd().trim();
     }
-
     private static void requireSingleLine(String field, String value) {
         if (value.indexOf('\0') >= 0 || value.indexOf('\n') >= 0 || value.indexOf('\r') >= 0) {
             throw invalid(field + " must be a single line without NUL characters");
         }
     }
-
     static com.cc01cc.p.xihe.cp.config.CpApiException invalid(String detail) {
         return new com.cc01cc.p.xihe.cp.config.CpApiException(
                 org.springframework.http.HttpStatus.UNPROCESSABLE_ENTITY, ERROR_CODE, detail);

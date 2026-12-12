@@ -1,19 +1,12 @@
 package com.cc01cc.p.xihe.cp.config;
 
 import org.junit.jupiter.api.Test;
-
 import java.util.ArrayList;
 import java.util.List;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
-/**
- * The shared layer order is one list; every consumer (domain
- * resolution, llm profile, embedding profile, context-template defaults) walks it.
- */
 class ConfigLayerResolverTest {
-
     @Test
     void dbOrderHighToLow_isWorkspaceDefaultBetweenWorkspaceAndUser() {
         assertEquals(List.of("workspace", "workspace-default", "user", "instance"),
@@ -21,7 +14,6 @@ class ConfigLayerResolverTest {
         assertEquals(List.of("instance", "user", "workspace-default", "workspace"),
                 ConfigLayerResolver.DB_LAYERS_LOW_TO_HIGH);
     }
-
     @Test
     void firstConfigured_stopsAtFirstNonNullLayer() {
         List<String> visited = new ArrayList<>();
@@ -31,10 +23,8 @@ class ConfigLayerResolverTest {
         });
         assertEquals("workspace-default", hit.layer());
         assertEquals("found", hit.value());
-        // user/instance below the hit must never be read.
         assertEquals(List.of("workspace", "workspace-default"), visited);
     }
-
     @Test
     void firstConfigured_allAbsent_reportsNullLayer() {
         ConfigLayerResolver.LayerHit<String> hit =

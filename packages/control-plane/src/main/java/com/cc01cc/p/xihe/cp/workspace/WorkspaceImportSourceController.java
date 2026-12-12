@@ -11,21 +11,16 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
-
 import java.util.Map;
 
 @RestController
 @RequestMapping("/api/v1/workspaces")
 public class WorkspaceImportSourceController {
-
     private final WorkspaceImportSourceService importSourceService;
-
     @Autowired
     public WorkspaceImportSourceController(WorkspaceImportSourceService importSourceService) {
         this.importSourceService = importSourceService;
     }
-
-    /** Create one host directory before a workspace exists. */
     @PostMapping("/import-sources")
     @PreAuthorize("@requesterAuthority.holdsActionAtom('WRITE_INSTANCE_CONTENT')")
     @PolicyChecked(atom = "action:WRITE_INSTANCE_CONTENT")

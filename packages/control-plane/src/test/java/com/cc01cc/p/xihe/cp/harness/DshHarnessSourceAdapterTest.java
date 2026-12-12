@@ -2,23 +2,19 @@ package com.cc01cc.p.xihe.cp.harness;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
-
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class DshHarnessSourceAdapterTest {
-
     @TempDir
     Path temp;
-
     @Test
     void readsMultiFrameSessionAndFiltersInjectedContext() throws Throwable {
         Path session = temp.resolve("sessions/--H-test--/abc-123");
@@ -48,7 +44,6 @@ class DshHarnessSourceAdapterTest {
         Files.writeString(projection,
                 "{\"record\":{\"rows\":{\"title\":{\"val\":\"DSH title\"}}}}",
                 StandardCharsets.UTF_8);
-
         DshHarnessSourceAdapter adapter = new DshHarnessSourceAdapter(temp);
         var sessions = adapter.listSessions();
         assertEquals(1, sessions.size());
@@ -56,7 +51,6 @@ class DshHarnessSourceAdapterTest {
         assertEquals("DSH title", sessions.getFirst().title());
         assertEquals("H:/work", sessions.getFirst().cwdLabel());
         assertEquals(4, adapter.preview("abc-123").eventCount());
-
         var payload = adapter.read("abc-123");
         assertEquals(4, payload.events().size());
         assertEquals("hello dsh", payload.events().get(0).contentText());
@@ -66,7 +60,6 @@ class DshHarnessSourceAdapterTest {
         assertFalse(payload.events().stream()
                 .anyMatch(event -> event.contentText().contains("SECRET AGENTS")));
     }
-
     @Test
     void importsThroughTheService() throws Throwable {
         Path session = temp.resolve("sessions/--H-test--/abc-123");
@@ -91,41 +84,32 @@ class DshHarnessSourceAdapterTest {
                 event -> {
                 },
                 Clock.fixed(Instant.parse("2026-12-04T00:00:00Z"), ZoneOffset.UTC));
-
         HarnessImportService.ImportReport report = service.run("owner", false);
-
         assertEquals(1, report.imported());
         assertEquals(2, report.eventCount());
         assertEquals("abc-123", store.onlySession().sourceSessionId());
     }
-
     @Test
     void detectsFormatFromSessionHeaderVersion() throws Throwable {
         Path session = temp.resolve("sessions/--H-test--/abc-123");
         HarnessZstdFixture.write(session.resolve("session.v4.jsonl.zstd"),
                 "{\"type\":\"session\",\"version\":4,\"id\":\"abc-123\"}");
-
         HarnessFormatRegistry.Detection detection =
                 new DshHarnessSourceAdapter(temp).detectFormat("abc-123");
-
         assertEquals("dsh.session", detection.formatFamily());
         assertEquals(4, detection.formatVersion());
         assertEquals(HarnessFormatRegistry.Confidence.HIGH, detection.confidence());
         assertTrue(detection.evidence().contains("session.header.version=4"));
     }
-
     @Test
     void missingHeaderVersionIsUnverified() throws Throwable {
         Path session = temp.resolve("sessions/--H-test--/abc-123");
         HarnessZstdFixture.write(session.resolve("session.v4.jsonl.zstd"),
                 "{\"type\":\"session\",\"id\":\"abc-123\"}");
-
         HarnessFormatRegistry.Detection detection =
                 new DshHarnessSourceAdapter(temp).detectFormat("abc-123");
-
         assertEquals(HarnessFormatRegistry.Confidence.UNVERIFIED, detection.confidence());
     }
-
     @Test
     void unknownMajorVersionWritesNoProjection() throws Throwable {
         Path session = temp.resolve("sessions/--H-test--/abc-123");
@@ -143,9 +127,7 @@ class DshHarnessSourceAdapterTest {
                 event -> {
                 },
                 Clock.fixed(Instant.parse("2026-12-04T00:00:00Z"), ZoneOffset.UTC));
-
         HarnessImportService.ImportReport report = service.run("owner", false);
-
         assertEquals(1, report.failed());
         assertEquals("HARNESS_FORMAT_UNSUPPORTED", report.outcomes().getFirst().errorCode());
         assertEquals(0, store.sessionCount());

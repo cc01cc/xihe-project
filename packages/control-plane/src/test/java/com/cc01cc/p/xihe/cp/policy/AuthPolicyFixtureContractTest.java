@@ -6,7 +6,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
-
 import com.cc01cc.p.xihe.cp.auth.AuthService;
 import com.cc01cc.p.xihe.cp.auth.CapabilityProjectionService;
 import com.cc01cc.p.xihe.cp.config.AccessTokenAuthenticator;
@@ -47,28 +46,18 @@ import org.junit.jupiter.api.Test;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
-/**
- * Cross-language auth/policy fixture contract.
- *
- * <p>The JSON under {@code spec/fixtures/auth-policy/} is the input; this class runs it through
- * the production Java components. The Node verifier {@code verify.mjs} reads the same files and
- * checks the language-neutral reading rules, so both sides fail on a contract drift.</p>
- */
 class AuthPolicyFixtureContractTest {
-
     private static final ObjectMapper MAPPER = new ObjectMapper();
     private static final Path FIXTURE_DIR = locateFixtureDir();
     private static final UUID DEFAULT_USER_ID =
             UUID.fromString("11111111-1111-4111-8111-111111111111");
     private static final long FIXED_EPOCH_SECOND = 1796169600L;
-
     @Test
     void jwtVectorsMatchProductionSemantics() throws Exception {
         JsonNode root = read("jwt-vectors.json");
         JsonNode keys = root.path("testKeys");
         String accessSecret = keys.path("access_hmac_sha256").asText();
         JwtTokenProvider provider = new JwtTokenProvider(accessSecret, 900, 604800);
-
         for (JsonNode testCase : root.withArray("cases")) {
             boolean actual = "refresh".equals(testCase.path("kind").asText())
                     ? evaluateRefresh(testCase, provider, keys)
@@ -77,12 +66,10 @@ class AuthPolicyFixtureContractTest {
                     testCase.path("id").asText());
         }
     }
-
     @Test
     void bcryptVectorsMatchProductionSemantics() throws Exception {
         JsonNode root = read("bcrypt-vectors.json");
         BCryptPasswordEncoder encoder = new BCryptPasswordEncoder();
-
         for (JsonNode vector : root.withArray("vectors")) {
             String id = vector.path("id").asText();
             String operation = vector.path("operation").asText();
@@ -108,12 +95,10 @@ class AuthPolicyFixtureContractTest {
             }
         }
     }
-
     @Test
     void atomVectorsMatchProductionSemantics() throws Exception {
         JsonNode root = read("atom-decisions.json");
         GrantIntersectionEvaluator evaluator = evaluatorWithScopes(root);
-
         for (JsonNode testCase : root.withArray("cases")) {
             String gate = testCase.path("gate").asText();
             String actual = switch (gate) {
@@ -128,14 +113,12 @@ class AuthPolicyFixtureContractTest {
             assertEquals(testCase.path("expect").asText(), actual, testCase.path("id").asText());
         }
     }
-
     @Test
     void manifestCoversEveryRequiredCategory() throws Exception {
         JsonNode manifest = read("manifest.json");
         JsonNode jwtRoot = read("jwt-vectors.json");
         JsonNode bcryptRoot = read("bcrypt-vectors.json");
         JsonNode atomRoot = read("atom-decisions.json");
-
         assertEquals(manifest.path("version").asInt(), jwtRoot.path("version").asInt());
         assertEquals(manifest.path("version").asInt(), bcryptRoot.path("version").asInt());
         assertEquals(manifest.path("version").asInt(), atomRoot.path("version").asInt());
@@ -146,7 +129,6 @@ class AuthPolicyFixtureContractTest {
         assertCoverage("atoms", atomRoot.withArray("cases"),
                 manifest.path("requiredCoverage").withArray("atoms"));
     }
-
     private static boolean evaluateAccess(JsonNode testCase, JwtTokenProvider provider,
             JsonNode keys) {
         boolean fixed = "fixed".equals(testCase.path("timeMode").asText());
@@ -164,7 +146,6 @@ class AuthPolicyFixtureContractTest {
         }
         return new AccessTokenAuthenticator(provider, repository).authenticate(token).isPresent();
     }
-
     private static boolean evaluateRefresh(JsonNode testCase, JwtTokenProvider provider,
             JsonNode keys) {
         String token = buildToken(testCase, keys, Instant.now());
@@ -187,7 +168,6 @@ class AuthPolicyFixtureContractTest {
             return false;
         }
     }
-
     private static String buildToken(JsonNode testCase, JsonNode keys, Instant base) {
         if (testCase.has("tokenLiteral")) {
             return testCase.path("tokenLiteral").asText();
@@ -214,7 +194,6 @@ class AuthPolicyFixtureContractTest {
         if (claims.has("expOffsetSeconds")) {
             builder.expiration(Date.from(base.plusSeconds(claims.path("expOffsetSeconds").asLong())));
         }
-
         String signingKey = testCase.path("signingKey").asText(
                 "refresh".equals(testCase.path("kind").asText())
                         ? "refresh_hmac_sha256" : "access_hmac_sha256");
@@ -229,7 +208,6 @@ class AuthPolicyFixtureContractTest {
         SecretKey key = Keys.hmacShaKeyFor(secret.getBytes(StandardCharsets.UTF_8));
         return builder.signWith(key).compact();
     }
-
     private static void copyClaim(JsonNode claims, JwtBuilder builder, String name,
             String wireName) {
         if (!claims.has(name)) {
@@ -242,7 +220,6 @@ class AuthPolicyFixtureContractTest {
             builder.claim(wireName, value.asText());
         }
     }
-
     private static boolean parsesAt(String token, SecretKey key, Instant now) {
         try {
             Jwts.parser().verifyWith(key).clock(() -> Date.from(now)).build()
@@ -252,7 +229,6 @@ class AuthPolicyFixtureContractTest {
             return false;
         }
     }
-
     private static User userFor(JsonNode testCase) {
         JsonNode fixture = testCase.path("user");
         String subject = testCase.path("claims").path("sub").asText();
@@ -269,7 +245,6 @@ class AuthPolicyFixtureContractTest {
         }
         return user;
     }
-
     private static boolean isUuid(String value) {
         try {
             UUID.fromString(value);
@@ -278,12 +253,10 @@ class AuthPolicyFixtureContractTest {
             return false;
         }
     }
-
     private static SecretKey accessKey(JsonNode keys) {
         return Keys.hmacShaKeyFor(
                 keys.path("access_hmac_sha256").asText().getBytes(StandardCharsets.UTF_8));
     }
-
     private static GrantIntersectionEvaluator evaluatorWithScopes(JsonNode root) {
         Map<String, ResourceIdentity.RootScope> scopes = new LinkedHashMap<>();
         root.path("scopes").properties().forEach(entry -> scopes.put(entry.getKey(),
@@ -295,7 +268,6 @@ class AuthPolicyFixtureContractTest {
         evaluator.useScopeResolver(scopes::get);
         return evaluator;
     }
-
     private static boolean evaluateAtoms(JsonNode testCase,
             GrantIntersectionEvaluator evaluator) {
         List<Set<GrantIntersectionEvaluator.PermissionAtom>> path = new ArrayList<>();
@@ -311,7 +283,6 @@ class AuthPolicyFixtureContractTest {
                 "fixture-user", "fixture-workspace", "fixture-session", null, null);
         return evaluator.allows(policyRequest, path);
     }
-
     private static boolean evaluateScope(JsonNode testCase) {
         try {
             PermissionAtomCatalog.requireScopeCompatible(testCase.path("atom").asText(),
@@ -323,7 +294,6 @@ class AuthPolicyFixtureContractTest {
             return false;
         }
     }
-
     private static boolean evaluateCapability(JsonNode testCase) {
         try {
             new GrantIntersectionEvaluator.PermissionAtom(testCase.path("atom").asText(),
@@ -333,7 +303,6 @@ class AuthPolicyFixtureContractTest {
             return false;
         }
     }
-
     private static boolean evaluateParse(JsonNode testCase,
             GrantIntersectionEvaluator evaluator) {
         try {
@@ -343,7 +312,6 @@ class AuthPolicyFixtureContractTest {
             return false;
         }
     }
-
     private static boolean evaluateGrantWrite(JsonNode testCase) {
         String resource = testCase.path("resource").asText();
         return switch (testCase.path("check").asText()) {
@@ -353,7 +321,6 @@ class AuthPolicyFixtureContractTest {
             default -> throw new IllegalStateException("Unknown grant-write check");
         };
     }
-
     private static String evaluateCanonical(JsonNode testCase) throws Exception {
         String canonical = canonicalJson(testCase.path("input"));
         assertEquals(testCase.path("canonicalJson").asText(), canonical,
@@ -362,12 +329,10 @@ class AuthPolicyFixtureContractTest {
                 testCase.path("id").asText() + " sha256");
         return "match";
     }
-
     private static String canonicalJson(JsonNode input) throws Exception {
         List<JsonNode> levels = new ArrayList<>();
         input.withArray("levels").forEach(levels::add);
         levels.sort(Comparator.comparing(level -> level.path("name").asText()));
-
         ObjectNode root = MAPPER.createObjectNode();
         ArrayNode levelsOut = root.putArray("levels");
         for (JsonNode level : levels) {
@@ -386,7 +351,6 @@ class AuthPolicyFixtureContractTest {
             }
             levelOut.put("name", level.path("name").asText());
         }
-
         ObjectNode request = root.putObject("request");
         ArrayNode actionsOut = request.putArray("actionClasses");
         TreeSet<String> actions = new TreeSet<>();
@@ -403,25 +367,21 @@ class AuthPolicyFixtureContractTest {
         request.put("shape", input.path("request").path("shape").asText());
         return MAPPER.writeValueAsString(root);
     }
-
     private static String canonicalAction(String value) {
         if (value.startsWith("action:") || value.startsWith("cap:")) {
             return value;
         }
         return "action:" + value;
     }
-
     private static String canonicalResource(JsonNode value) {
         String text = value == null || value.isMissingNode() || value.isNull()
                 ? "" : value.asText();
         return text.trim().isEmpty() ? "*" : text.trim();
     }
-
     private static String sha256(String value) throws Exception {
         MessageDigest digest = MessageDigest.getInstance("SHA-256");
         return HexFormat.of().formatHex(digest.digest(value.getBytes(StandardCharsets.UTF_8)));
     }
-
     private static void assertCoverage(String name, JsonNode cases, JsonNode required) {
         Set<String> categories = new LinkedHashSet<>();
         for (JsonNode testCase : cases) {
@@ -432,7 +392,6 @@ class AuthPolicyFixtureContractTest {
                     name + " is missing required category: " + category.asText());
         }
     }
-
     private static List<String> strings(JsonNode array) {
         List<String> values = new ArrayList<>();
         if (array != null) {
@@ -440,11 +399,9 @@ class AuthPolicyFixtureContractTest {
         }
         return values;
     }
-
     private static JsonNode read(String name) throws Exception {
         return MAPPER.readTree(Files.readString(FIXTURE_DIR.resolve(name)));
     }
-
     private static Path locateFixtureDir() {
         List<Path> candidates = List.of(
                 Path.of("../../spec/fixtures/auth-policy"),

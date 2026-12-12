@@ -13,7 +13,6 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
-
 import java.util.List;
 import java.util.Map;
 
@@ -22,12 +21,10 @@ import java.util.Map;
 public class WorkspaceImportController {
     private final WorkspaceImportService service;
     private final ObjectMapper objectMapper;
-
     public WorkspaceImportController(WorkspaceImportService service, ObjectMapper objectMapper) {
         this.service = service;
         this.objectMapper = objectMapper;
     }
-
     @PostMapping("/workspaces/{workspaceId}/imports")
     @PreAuthorize("isAuthenticated()")
     public ResponseEntity<?> create(@PathVariable String workspaceId, @RequestBody Map<String, Object> body) {
@@ -39,7 +36,6 @@ public class WorkspaceImportController {
                 (String) body.get("idempotencyKey"));
         return ResponseEntity.status(HttpStatus.ACCEPTED).body(view(record));
     }
-
     private String excludeRules(Object value) {
         try {
             return objectMapper.writeValueAsString(value == null ? List.of() : value);
@@ -48,13 +44,11 @@ public class WorkspaceImportController {
                     HttpStatus.BAD_REQUEST, "IMPORT_EXCLUDE_RULES_INVALID", "excludeRules must be JSON-compatible");
         }
     }
-
     @GetMapping("/workspace-imports/{importId}")
     @PreAuthorize("isAuthenticated()")
     public ResponseEntity<?> get(@PathVariable String importId) {
         return ResponseEntity.ok(view(service.get(importId, requireUserId())));
     }
-
     @GetMapping("/workspaces/import-sources")
     @PreAuthorize("isAuthenticated()")
     public ResponseEntity<?> listSources(@RequestParam String path) {
@@ -63,19 +57,16 @@ public class WorkspaceImportController {
                 .orElseGet(() -> ResponseEntity.status(HttpStatus.BAD_GATEWAY)
                         .body(Map.of("code", "RUNTIME_SOURCE_UNAVAILABLE")));
     }
-
     @PostMapping("/workspace-imports/{importId}/cancel")
     @PreAuthorize("isAuthenticated()")
     public ResponseEntity<?> cancel(@PathVariable String importId) {
         return ResponseEntity.ok(view(service.cancel(importId, requireUserId())));
     }
-
     @GetMapping("/workspaces/{workspaceId}/imports")
     @PreAuthorize("isAuthenticated()")
     public ResponseEntity<?> list(@PathVariable String workspaceId) {
         return ResponseEntity.ok(service.list(workspaceId, requireUserId()).stream().map(this::view).toList());
     }
-
     private String requireUserId() {
         String userId = TenantContext.getUserId();
         if (userId == null) {
@@ -84,7 +75,6 @@ public class WorkspaceImportController {
         }
         return userId;
     }
-
     private Map<String, Object> view(WorkspaceImport record) {
         return Map.ofEntries(
                 Map.entry("importId", record.getId().toString()),

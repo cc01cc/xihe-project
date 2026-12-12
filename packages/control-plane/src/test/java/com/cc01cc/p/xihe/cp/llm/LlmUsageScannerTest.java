@@ -2,21 +2,13 @@ package com.cc01cc.p.xihe.cp.llm;
 
 import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
-
 import java.nio.charset.StandardCharsets;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * * CP's self-scan must map all three provider families (and cache counters) onto the same
- * four normalized names the Agent reports, with "absent" distinct from "zero".
- */
 class LlmUsageScannerTest {
-
     private final ObjectMapper mapper = new ObjectMapper();
-
     private LlmUsage scan(String shape, String usageJson) {
         try {
             return LlmUsageScanner.fromUsageNode(shape, mapper.readTree(usageJson));
@@ -24,7 +16,6 @@ class LlmUsageScannerTest {
             throw new IllegalStateException(e);
         }
     }
-
     @Test
     void chatCompletionsMapsPromptCompletionAndCached() {
         LlmUsage usage = scan("chat-completions",
@@ -35,7 +26,6 @@ class LlmUsageScannerTest {
         assertEquals(7L, usage.cacheReadInputTokens());
         assertNull(usage.cacheWriteInputTokens());
     }
-
     @Test
     void anthropicMapsCacheReadAndWrite() {
         LlmUsage usage = scan("anthropic-messages",
@@ -46,7 +36,6 @@ class LlmUsageScannerTest {
         assertEquals(30L, usage.cacheReadInputTokens());
         assertEquals(5L, usage.cacheWriteInputTokens());
     }
-
     @Test
     void responsesMapsInputOutputAndCached() {
         LlmUsage usage = scan("responses",
@@ -56,7 +45,6 @@ class LlmUsageScannerTest {
         assertEquals(8L, usage.outputTokens());
         assertEquals(16L, usage.cacheReadInputTokens());
     }
-
     @Test
     void dashscopeMapsInputOutput() {
         LlmUsage usage = scan("dashscope-multimodal-embedding",
@@ -65,16 +53,11 @@ class LlmUsageScannerTest {
         assertEquals(0L, usage.outputTokens());
         assertTrue(usage.cacheReadInputTokens() == null);
     }
-
     @Test
     void absentCountersStayNullNotZero() {
         LlmUsage usage = scan("chat-completions", "{}");
         assertTrue(usage.isEmpty());
     }
-
-    // The embedding family reports the input side under two different names and never
-    // produces an output side. A zero outputTokens would be read downstream as "model generated 0
-    // tokens", so it must stay null.
     @Test
     void openaiEmbeddingsMapsPromptTokensAndKeepsOutputNull() {
         LlmUsage usage = scan("openai-embeddings", "{\"prompt_tokens\":7}");
@@ -82,7 +65,6 @@ class LlmUsageScannerTest {
         assertTrue(usage.outputTokens() == null, "an embedding has no completion side");
         assertEquals(7L, usage.totalTokens());
     }
-
     @Test
     void openaiEmbeddingsFallsBackToInputTokensAndCacheNames() {
         LlmUsage usage = scan("openai-embeddings",
@@ -91,14 +73,12 @@ class LlmUsageScannerTest {
         assertEquals(4L, usage.cacheReadInputTokens());
         assertTrue(usage.outputTokens() == null);
     }
-
     @Test
     void openaiEmbeddingsWithoutUsageStaysEmpty() {
         LlmUsage usage = scan("openai-embeddings", "{}");
         assertTrue(usage.isEmpty());
         assertTrue(usage.totalTokens() == null);
     }
-
     @Test
     void streamScannerReadsUsageFromDataLinesOnly() {
         LlmUsageScanner.StreamScanner scanner = new LlmUsageScanner.StreamScanner("chat-completions", mapper);
@@ -110,7 +90,6 @@ class LlmUsageScannerTest {
         assertEquals(5L, scanner.latest().inputTokens());
         assertEquals(6L, scanner.latest().outputTokens());
     }
-
     @Test
     void streamScannerSurvivesChunksSplitMidLine() {
         LlmUsageScanner.StreamScanner scanner = new LlmUsageScanner.StreamScanner("anthropic-messages", mapper);
@@ -120,7 +99,6 @@ class LlmUsageScannerTest {
         assertEquals(3L, scanner.latest().inputTokens());
         assertEquals(4L, scanner.latest().outputTokens());
     }
-
     @Test
     void streamScannerDecodesEveryUtf8ByteBoundary() {
         String text = "data: {\"note\":\"中🙂é\",\"usage\":"
@@ -144,7 +122,6 @@ class LlmUsageScannerTest {
             assertEquals(22L, scanner.latest().outputTokens(), "split at byte " + split);
         }
     }
-
     @Test
     void utf8DecoderPreservesMultibyteCharactersAcrossEveryByteBoundary() {
         String text = "ASCII|中|🙂|é|终";
@@ -156,7 +133,6 @@ class LlmUsageScannerTest {
             assertEquals(text, first + second + decoder.finish(), "split at byte " + split);
         }
     }
-
     @Test
     void streamScannerDecodesOneByteChunks() {
         String text = "data: {\"note\":\"中🙂é\",\"usage\":"
@@ -170,7 +146,6 @@ class LlmUsageScannerTest {
         assertEquals(31L, scanner.latest().inputTokens());
         assertEquals(41L, scanner.latest().outputTokens());
     }
-
     private void feed(LlmUsageScanner.StreamScanner scanner, String text) {
         byte[] bytes = text.getBytes(StandardCharsets.UTF_8);
         scanner.feed(bytes, 0, bytes.length);

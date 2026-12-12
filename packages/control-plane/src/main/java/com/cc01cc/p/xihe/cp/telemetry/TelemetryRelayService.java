@@ -8,7 +8,6 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
-
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -27,25 +26,15 @@ import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
 
-/**
- * Best-effort server-to-server relay of approved structured telemetry events to
- * the shared TLM ingest service. Disabled by default: it requires
- * the instance {@code logging.centralTelemetryEnabled} gate plus the deployment
- * XIHE_TLM_URL/XIHE_TLM_INGEST_TOKEN. Failures never block the local sink, and
- * free text ({@code message}/{@code data}) is never forwarded.
- */
 @Service
 public class TelemetryRelayService {
-
     private static final Logger log = LoggerFactory.getLogger(TelemetryRelayService.class);
-
     static final String GATE_DOMAIN = "logging";
     static final String GATE_KEY = "centralTelemetryEnabled";
     static final int QUEUE_CAPACITY = 256;
     private static final Duration CONNECT_TIMEOUT = Duration.ofSeconds(3);
     private static final Duration REQUEST_TIMEOUT = Duration.ofSeconds(5);
     private static final long WARN_THROTTLE_MS = 300_000;
-
     private final ConfigService configService;
     private final ObjectMapper objectMapper;
     private final String tlmUrl;
@@ -55,7 +44,6 @@ public class TelemetryRelayService {
     private final ThreadPoolExecutor executor;
     private final AtomicLong dropped = new AtomicLong();
     private final AtomicLong lastWarnAt = new AtomicLong();
-
     public TelemetryRelayService(ConfigService configService,
                                  ObjectMapper objectMapper,
                                  DeploymentIdProvider deploymentIdProvider,
@@ -79,11 +67,6 @@ public class TelemetryRelayService {
                     warnThrottled("telemetry relay queue is full; dropping central copies");
                 });
     }
-
-    /**
-     * Queues only entries with an explicit {@code eventId} and {@code eventType};
-     * free-text entries stay local. Never throws and never blocks the caller.
-     */
     public void forward(String batchId, List<TelemetryEntry> entries) {
         if (entries == null || entries.isEmpty() || !isEnabled()) {
             return;
@@ -148,7 +131,6 @@ public class TelemetryRelayService {
         }
         executor.execute(() -> post(payload));
     }
-
     boolean isEnabled() {
         if (tlmUrl.isEmpty() || tlmToken.isEmpty()) {
             warnThrottled("telemetry relay disabled: XIHE_TLM_URL/XIHE_TLM_INGEST_TOKEN not configured");
@@ -156,11 +138,9 @@ public class TelemetryRelayService {
         }
         return "true".equalsIgnoreCase(configService.resolve(GATE_DOMAIN, GATE_KEY, null, null));
     }
-
     long droppedCount() {
         return dropped.get();
     }
-
     private void post(String payload) {
         String endpoint = tlmUrl.endsWith("/")
                 ? tlmUrl + "api/v1/telemetry/events"
@@ -184,7 +164,6 @@ public class TelemetryRelayService {
             warnThrottled("telemetry relay unreachable: " + e.getClass().getSimpleName());
         }
     }
-
     private void warnThrottled(String message) {
         long now = System.currentTimeMillis();
         long last = lastWarnAt.get();
@@ -192,7 +171,6 @@ public class TelemetryRelayService {
             log.warn(message);
         }
     }
-
     @PreDestroy
     public void shutdown() {
         executor.shutdownNow();

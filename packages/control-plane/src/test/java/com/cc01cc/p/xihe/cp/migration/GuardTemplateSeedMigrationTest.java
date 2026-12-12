@@ -5,19 +5,13 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
-
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * task-1924 directed lane: verifies the four unique system guard templates in the baseline seed.
- */
 class GuardTemplateSeedMigrationTest {
-
     private static final List<String> TEMPLATE_IDS = List.of(
             "00000000-0000-4000-8000-0000000000c1",
             "00000000-0000-4000-8000-0000000000c2",
@@ -28,9 +22,7 @@ class GuardTemplateSeedMigrationTest {
             "00000000-0000-4000-8000-0000000000b2",
             "00000000-0000-4000-8000-0000000000b3",
             "00000000-0000-4000-8000-0000000000b4");
-
     private static JdbcTemplate jdbc;
-
     @BeforeAll
     static void migrate() throws Exception {
         TestDatabaseProvider.DatabaseRef database =
@@ -39,7 +31,6 @@ class GuardTemplateSeedMigrationTest {
         jdbc = new JdbcTemplate(new DriverManagerDataSource(
                 database.jdbcUrl(), database.username(), database.password()));
     }
-
     @Test
     void fourUniqueSystemTemplatesCarryKindGrantsHooksAndSubscriptions() {
         assertEquals(4, count("templates", TEMPLATE_IDS));
@@ -55,7 +46,6 @@ class GuardTemplateSeedMigrationTest {
                     "[{\"actionKind\":\"advise\"}]"), "advice handler projection");
         }
     }
-
     @Test
     void subscriptionsAreDeclarationsNotDurableRowsAndNoPrincipalIsCreated() {
         assertEquals(0, Integer.valueOf(jdbc.queryForObject(
@@ -66,7 +56,6 @@ class GuardTemplateSeedMigrationTest {
                 "SELECT COUNT(*) FROM agent_principals WHERE template_id IN (?,?,?,?)",
                 Integer.class, TEMPLATE_IDS.toArray())));
     }
-
     @Test
     void retiredGuardSeedDoesNotResurrect() {
         assertEquals(0, Integer.valueOf(jdbc.queryForObject(
@@ -80,7 +69,6 @@ class GuardTemplateSeedMigrationTest {
                         + " AND action_spec ->> 'advisorKind' = 'guard'",
                 Integer.class)));
     }
-
     @Test
     void fourDecisionAdvicePairsAreTheDeclaredProjection() {
         Map<String, List<String>> expected = new LinkedHashMap<>();
@@ -100,7 +88,6 @@ class GuardTemplateSeedMigrationTest {
             }
         }
     }
-
     private static Map<String, Object> template(String id) {
         return jdbc.queryForMap("""
                 SELECT name, category, template_kind, enabled, default_grants, trigger_subscriptions
@@ -108,7 +95,6 @@ class GuardTemplateSeedMigrationTest {
                 WHERE id::text = ?
                 """, id);
     }
-
     private static int count(String key, List<String> ids) {
         String sql = "presets".equals(key)
                 ? "SELECT COUNT(*) FROM agent_template_presets WHERE preset_id::text = ANY(?)"
@@ -116,11 +102,6 @@ class GuardTemplateSeedMigrationTest {
         Integer value = jdbc.queryForObject(sql, Integer.class, new Object[] { ids.toArray(new String[0]) });
         return value == null ? 0 : value;
     }
-
-    /**
-     * PostgreSQL jsonb text output spacing is not part of the contract, so containment is
-     * asserted in SQL where the jsonb type (not the printed string) decides equality.
-     */
     private static boolean jsonbContains(String id, String field, String expected) {
         String column = switch (field) {
             case "default_grants", "trigger_subscriptions" -> field;
@@ -134,7 +115,6 @@ class GuardTemplateSeedMigrationTest {
                 """.formatted(column), Boolean.class, id, expected);
         return Boolean.TRUE.equals(hit);
     }
-
     private static org.flywaydb.core.Flyway flyway(
             TestDatabaseProvider.DatabaseRef database, String target) {
         org.flywaydb.core.api.configuration.FluentConfiguration configuration =

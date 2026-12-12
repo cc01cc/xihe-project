@@ -6,38 +6,24 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
-
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
-/**
- * Minimal raw snapshot retention/cleanup policy.
- *
- * <p>Raw is the only rebuild source. Cleanup therefore refuses to remove a
- * snapshot whose normalized projection is absent, and respects
- * {@code retain_until} unless the caller explicitly forces a purge.</p>
- */
 @Service
 public class HarnessRawRetentionService {
-
     private static final Logger logger =
             LoggerFactory.getLogger(HarnessRawRetentionService.class);
     private static final String SYSTEM_ACTOR = "system:harness-raw-retention";
-
     private final HarnessRawSnapshotStore rawSnapshots;
     private final HarnessDomainStore domains;
     private final AuditLogger audit;
-
     @Value("${cp.harness.raw.retention-sweep-enabled:true}")
     private boolean sweepEnabled = true;
-
     @Value("${cp.harness.raw.retention-sweep-batch:50}")
     private int sweepBatch = 50;
-
     @Value("${cp.harness.raw.retention-sweep-max-batches:20}")
     private int sweepMaxBatches = 20;
-
     public HarnessRawRetentionService(
             HarnessRawSnapshotStore rawSnapshots,
             HarnessDomainStore domains,
@@ -46,7 +32,6 @@ public class HarnessRawRetentionService {
         this.domains = domains;
         this.audit = audit;
     }
-
     public CleanupResult cleanup(
             UUID workspaceId, String sourceSessionId, String actor, boolean force, Instant now) {
         HarnessRawSnapshotStore.Retention retention = rawSnapshots
@@ -74,12 +59,6 @@ public class HarnessRawRetentionService {
                 workspaceId.toString(), actor);
         return new CleanupResult(sourceSessionId, purged, retention.retainUntil());
     }
-
-    /**
-     * Conservative periodic sweep: only snapshots whose retention window has
-     * ended are considered, and any snapshot whose projection is missing is
-     * marked blocked instead of being deleted.
-     */
     @Scheduled(
             fixedDelayString = "${cp.harness.raw.retention-sweep-interval-ms:21600000}",
             initialDelayString = "${cp.harness.raw.retention-sweep-initial-delay-ms:600000}")
@@ -89,7 +68,6 @@ public class HarnessRawRetentionService {
         }
         sweep(Instant.now());
     }
-
     public SweepResult sweep(Instant now) {
         int purged = 0;
         int blocked = 0;
@@ -152,13 +130,11 @@ public class HarnessRawRetentionService {
         }
         return new SweepResult(purged, blocked, failed);
     }
-
     public record CleanupResult(
             String sourceSessionId,
             boolean purged,
             Instant retainedUntil) {
     }
-
     public record SweepResult(int purged, int blocked, int failed) {
     }
 }

@@ -11,13 +11,10 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
-
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
-
 import com.cc01cc.p.xihe.cp.audit.AuditLogger;
-
 import static com.cc01cc.p.xihe.cp.calendar.CalendarApiErrors.badRequest;
 import static com.cc01cc.p.xihe.cp.calendar.CalendarApiErrors.forbidden;
 import static com.cc01cc.p.xihe.cp.calendar.CalendarInputs.readList;
@@ -26,16 +23,8 @@ import static com.cc01cc.p.xihe.cp.calendar.CalendarInputs.requireStoredActualSo
 import static com.cc01cc.p.xihe.cp.calendar.CalendarInputs.requiredText;
 import static com.cc01cc.p.xihe.cp.calendar.CalendarInputs.timezone;
 
-/**
- * Calendar identity helpers that keep {@link CalendarService} within its file budget.
- *
- * <p>These helpers own the default-calendar resolution and the read-side projection only. They
- * do not write event state and do not duplicate authorization: every projection asks
- * {@link CalendarAccess} for the decision.</p>
- */
 @Component
 public class CalendarIdentitySupport {
-
     private final CalendarRepository calendars;
     private final CalendarAgentLookup principals;
     private final CalendarAccess access;
@@ -44,7 +33,6 @@ public class CalendarIdentitySupport {
     private final ObjectMapper objectMapper;
     private final CalendarOwnerDisclosure ownerDisclosure;
     private final CalendarDisplayNameDirectory displayNames;
-
     @Autowired
     public CalendarIdentitySupport(CalendarRepository calendars, CalendarAgentLookup principals,
                                    CalendarAccess access, CalendarWorkspaceAccess workspaces,
@@ -60,8 +48,6 @@ public class CalendarIdentitySupport {
         this.ownerDisclosure = ownerDisclosure;
         this.displayNames = displayNames;
     }
-
-    /** Test seam: name lookup is optional so existing unit fixtures keep their constructor. */
     CalendarIdentitySupport(CalendarRepository calendars, CalendarAgentLookup principals,
                             CalendarAccess access, CalendarWorkspaceAccess workspaces,
                             CalendarAudit calendarAudit, ObjectMapper objectMapper,
@@ -69,7 +55,6 @@ public class CalendarIdentitySupport {
         this(calendars, principals, access, workspaces, calendarAudit, objectMapper,
                 ownerDisclosure, null);
     }
-
     public CalendarSubject resolveHumanCreate(UUID actor, EventInput input, UUID workspaceId) {
         if (input == null) {
             throw badRequest("INVALID_REQUEST", "request body is required");
@@ -86,7 +71,6 @@ public class CalendarIdentitySupport {
         }
         return calendar;
     }
-
     public CalendarSubject resolveAgentCreate(UUID agentPrincipalId, EventInput input) {
         CalendarSubject calendar = input != null && input.calendarId() != null
                 ? calendars.findById(input.calendarId())
@@ -99,29 +83,20 @@ public class CalendarIdentitySupport {
         }
         return calendar;
     }
-
     public CalendarSubject ensureHumanDefault(UUID userId) {
         return calendars.findFirstByOwnerPrincipalKindAndOwnerPrincipalIdAndDefaultCalendarTrue(
                         CalendarSubject.OWNER_HUMAN, userId)
                 .orElseGet(() -> saveDefault(CalendarSubject.OWNER_HUMAN, userId));
     }
-
     public CalendarSubject ensureAgentDefault(UUID agentPrincipalId) {
         return calendars.findFirstByOwnerPrincipalKindAndOwnerPrincipalIdAndDefaultCalendarTrue(
                         CalendarSubject.OWNER_AGENT, agentPrincipalId)
                 .orElseGet(() -> saveDefault(CalendarSubject.OWNER_AGENT, agentPrincipalId));
     }
-
-    /** Called inside the same account/principal creation transaction; idempotent by default index. */
     public CalendarSubject ensurePrincipalDefault(String ownerKind, UUID ownerPrincipalId) {
         return CalendarSubject.OWNER_AGENT.equals(ownerKind)
                 ? ensureAgentDefault(ownerPrincipalId) : ensureHumanDefault(ownerPrincipalId);
     }
-
-    /**
-     * The event's time owner stays the calendar's human owner. A member writing through
-     * {@code writeEvents=true} must not turn the row into their own calendar row.
-     */
     public UUID ownerUserIdOf(CalendarSubject calendar, UUID fallback) {
         if (CalendarSubject.OWNER_HUMAN.equals(calendar.getOwnerPrincipalKind())) {
             return calendar.getOwnerPrincipalId();
@@ -130,7 +105,6 @@ public class CalendarIdentitySupport {
                 .map(CalendarAgentLookup.AgentRef::ownerUserId)
                 .orElse(fallback);
     }
-
     public UUID mergeWorkspace(UUID requested, CalendarSubject calendar) {
         if (calendar.getWorkspaceId() == null) {
             return requested;
@@ -141,8 +115,6 @@ public class CalendarIdentitySupport {
         }
         return calendar.getWorkspaceId();
     }
-
-    /** Creating a human or Agent calendar always gives it the caller's workspace sharing scope. */
     public UUID defaultWorkspaceScope(UUID ownerPrincipalId) {
         return calendars.findByOwnerPrincipalKindAndOwnerPrincipalId(
                         CalendarSubject.OWNER_HUMAN, ownerPrincipalId).stream()
@@ -150,7 +122,6 @@ public class CalendarIdentitySupport {
                 .map(CalendarSubject::getWorkspaceId)
                 .orElse(null);
     }
-
     @Transactional
     public CalendarSubject.CalendarView createCalendar(UUID actorId, UUID ownerPrincipalId,
                                                        String ownerKind, UUID workspaceId,
@@ -192,7 +163,6 @@ public class CalendarIdentitySupport {
                 decision.canManage(), decision.canCancel(),
                 CalendarVisibility.fromJson(objectMapper, row.getVisibilityDefault()));
     }
-
     @Transactional
     public CalendarSubject.CalendarView updateCalendar(UUID actorId, UUID calendarId,
                                                       String name, String timezoneValue,
@@ -223,11 +193,6 @@ public class CalendarIdentitySupport {
                 fresh.canCancel(),
                 CalendarVisibility.fromJson(objectMapper, row.getVisibilityDefault()));
     }
-
-    /**
-     * A busy block is readable only when the caller can see the event's time on its own
-     * calendar. Owner-only calendars therefore contribute no block to workspace members.
-     */
     public boolean busyVisible(UUID actor, CalendarEvent row) {
         CalendarSubject calendar = calendars.findById(row.getCalendarId()).orElse(null);
         if (calendar == null) {
@@ -246,23 +211,15 @@ public class CalendarIdentitySupport {
             throw denied;
         }
     }
-
-    /** The subject partition that owns this occurrence's body. */
     public static UUID partitionUserId(CalendarEvent row) {
         return row.getSubjectUserId() == null ? row.getOwnerUserId() : row.getSubjectUserId();
     }
-
-    /** True when the actor may change this occurrence without a second gate. */
     public static boolean ownsPartition(UUID actor, CalendarEvent row) {
         return row.getSubjectUserId() == null && row.getOwnerUserId().equals(actor);
     }
-
-    /** A subject row belongs only to its subject; no owner or calendar manager may act on it. */
     public static boolean subjectPartitionOwned(UUID actor, CalendarEvent row) {
         return row.getSubjectUserId() == null || row.getSubjectUserId().equals(actor);
     }
-
-    /** One durable calendar-event audit row; the optional subject is the acting user. */
     public static void recordEventAudit(AuditLogger audit, UUID actor, CalendarEvent row,
                                         String action) {
         String workspaceId = row.getWorkspaceId() == null ? null
@@ -272,8 +229,6 @@ public class CalendarIdentitySupport {
         audit.recordDurableChange(actor.toString(), workspaceId, action,
                 "calendar_event", row.getId().toString(), detail, row.getSubjectUserId());
     }
-
-    /** Applies calendar write/cancel management when the row is not in the actor's partition. */
     public CalendarEvent requireManagement(UUID actor, CalendarEvent row, boolean cancellation) {
         CalendarSubject calendar = calendars.findById(row.getCalendarId())
                 .orElseThrow(() -> new CpApiException(HttpStatus.INTERNAL_SERVER_ERROR,
@@ -286,7 +241,6 @@ public class CalendarIdentitySupport {
         }
         return row;
     }
-
     public EventView project(UUID actor, CalendarEvent row, String reason) {
         requireStoredActualSource(row.getActualSource());
         CalendarSubject calendar = calendars.findById(row.getCalendarId())
@@ -304,13 +258,6 @@ public class CalendarIdentitySupport {
         }
         return visibleView(row, decision);
     }
-
-    /**
-     * Single-resource read: metadata visibility is checked first, then the body goes
-     * through the disclosure port, which writes exactly one audit row and one notice before the
-     * supplier runs. This is the only calendar path that may cross another subject partition with
-     * the four-tier policy; list projection above stays metadata-only.
-     */
     public EventView projectSingle(UUID actor, CalendarEvent row, String reason) {
         requireStoredActualSource(row.getActualSource());
         CalendarSubject calendar = calendars.findById(row.getCalendarId())
@@ -351,7 +298,6 @@ public class CalendarIdentitySupport {
                 ? maskedView(row, decision, "subject_partition_masked")
                 : read.content();
     }
-
     private EventView visibleView(CalendarEvent row, CalendarAccess.Decision decision) {
         CalendarVisibility.Projection projection = CalendarVisibility.project(
                 decision.effective(), decision.owner() || decision.breakGlass());
@@ -376,20 +322,12 @@ public class CalendarIdentitySupport {
                 projection.masked(), projection.masked() ? "visibility_masked" : null,
                 decision.effective());
     }
-
     private EventView maskedView(CalendarEvent row, CalendarAccess.Decision decision,
                                  String maskedReason) {
         return row.toView(
                 null, null, List.of(), List.of(), null, null, null, false, null, null,
                 true, maskedReason, decision.effective());
     }
-
-    /**
-     * A row parked in another human's subject partition is never "owner visible"
-     * just because the viewer owns the Agent. The row stays listed (a calendar is not supposed to
-     * silently shrink), but its body is metadata unless the Agent's four-tier policy lets this
-     * Owner read it. The subject itself and any non-Owner/other member do not see the row at all.
-     */
     private ProjectionAccess subjectMetadataProjection(UUID actor, CalendarEvent row,
                                                        CalendarAccess.Decision decision) {
         UUID subject = row.getSubjectUserId();
@@ -397,10 +335,6 @@ public class CalendarIdentitySupport {
             return ProjectionAccess.visible();
         }
         if (decision.breakGlass()) {
-            // Break-glass is a different, already-audited door: CalendarAccess writes one
-            // `calendar_owner_break_glass_read` row before it returns, and the caller is an
-            // instance administrator rather than the Agent Owner, so it cannot - and must not -
-            // pass the Owner consent guard. One audited read, one disclosure.
             return ProjectionAccess.visible();
         }
         if (!decision.owner()) {
@@ -422,27 +356,17 @@ public class CalendarIdentitySupport {
         }
         return ProjectionAccess.masked("subject_partition_masked");
     }
-
     private record ProjectionAccess(boolean masked, boolean hidden, String reason) {
-
         static ProjectionAccess visible() {
             return new ProjectionAccess(false, false, null);
         }
-
         static ProjectionAccess masked(String maskedReason) {
             return new ProjectionAccess(true, false, maskedReason);
         }
-
         static ProjectionAccess hiddenSubject() {
             return new ProjectionAccess(false, true, null);
         }
     }
-
-    /**
-     * The visible calendar list. Owners, workspace members and organization audiences all come
-     * through the same {@link CalendarAccess#resolveListed} gate, so a calendar without a
-     * matching audience is simply absent rather than returned with an empty projection.
-     */
     @Transactional(readOnly = true)
     public List<CalendarSubject.CalendarView> listCalendars(UUID actor) {
         List<CalendarSubject> rows = calendars.findByStatusOrderByCreatedAtAsc(
@@ -462,7 +386,6 @@ public class CalendarIdentitySupport {
         }
         return visible;
     }
-
     private CalendarSubject saveDefault(String ownerKind, UUID ownerId) {
         CalendarSubject row = CalendarSubject.create();
         row.setOwnerPrincipalKind(ownerKind);
@@ -478,5 +401,4 @@ public class CalendarIdentitySupport {
         row.setDefaultCalendar(true);
         return calendars.saveAndFlush(row);
     }
-
 }

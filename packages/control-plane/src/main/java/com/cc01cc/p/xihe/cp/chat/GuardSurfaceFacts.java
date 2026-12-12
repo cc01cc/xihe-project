@@ -15,47 +15,17 @@ import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
-
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
-/**
- * Turns the three assembled surfaces of one run into guard facts.
- *
- * <p>The chat pipeline publishes {@link SurfacesAssembled} at the one point where every layer
- * exists (after the outbound payload is complete, before the first provider POST). This listener
- * turns it into CP-observable facts only:</p>
- *
- * <ul>
- *   <li><b>context</b> — the configured window (operator {@code maxInputTokens}, else the CP's
- *       conservative default), the CP's own chars/4 estimate of the projected history, whether a
- *       compaction is already applied, and the resolved context source list.</li>
- *   <li><b>tool</b> — the run's {@code toolMode}, the CP-owned built-in tool face, the participant
- *       cap (the declared allow-list) and this run's tool-call history.</li>
- *   <li><b>skill</b> — the admission-frozen skills listing and the run's skill hit records.</li>
- * </ul>
- *
- * <p>Failures are logged and that fact is skipped; the run continues. Publishing is gated inside
- * the publisher on an enabled advice subscription, so an installation without guards writes
- * nothing.</p>
- */
 @Component
 public class GuardSurfaceFacts {
-
     private static final Logger logger = LoggerFactory.getLogger(GuardSurfaceFacts.class);
-
-    /** The fallback window when the operator configured none (same value as ContextService). */
     static final long DEFAULT_WINDOW_TOKENS = 128_000L;
     private static final int MAX_SUMMARY = 800;
     private static final int MAX_LIST = 200;
-
-    /**
-     * The assembled surfaces of one run, as the chat pipeline resolves them. It carries no trigger
-     * types, so a Spring application event keeps every controller/test fixture constructor
-     * unchanged while still having exactly one producer.
-     */
     public record SurfacesAssembled(
             String sessionId,
             String workspaceId,
@@ -67,14 +37,12 @@ public class GuardSurfaceFacts {
             String toolMode,
             java.util.Map<String, Object> componentSources) {
     }
-
     private final TriggerAssembledFactPublisher publisher;
     private final ContextService context;
     private final ToolDescriptorService tools;
     private final AgentPrincipalService principals;
     private final ConfigService config;
     private final ObjectMapper mapper;
-
     public GuardSurfaceFacts(TriggerAssembledFactPublisher publisher, ContextService context,
                              ToolDescriptorService tools,
                              AgentPrincipalService principals,
@@ -86,7 +54,6 @@ public class GuardSurfaceFacts {
         this.config = config;
         this.mapper = mapper;
     }
-
     @EventListener
     public void on(SurfacesAssembled event) {
         if (event == null || event.workspaceId() == null || event.runId() == null
@@ -109,7 +76,6 @@ public class GuardSurfaceFacts {
             log("skill", event, failure);
         }
     }
-
     TriggerAssembledPayload.Fact contextFact(SurfacesAssembled ctx) {
         long limit = windowTokens(ctx);
         long used = estimateInputTokens(ctx);
@@ -130,7 +96,6 @@ public class GuardSurfaceFacts {
                 compressed, sources, "none", "", List.of(), List.of(), List.of(),
                 List.of(), List.of(), refs);
     }
-
     TriggerAssembledPayload.Fact toolFact(SurfacesAssembled ctx) {
         String mode = ctx.toolMode() == null || ctx.toolMode().isBlank() ? "none" : ctx.toolMode();
         List<String> available = new ArrayList<>();
@@ -159,7 +124,6 @@ public class GuardSurfaceFacts {
                 List.of(), mode, summary(ctx.content()), available, allowed, List.of(),
                 List.of(), List.of(), List.of("run:" + ctx.runId()));
     }
-
     TriggerAssembledPayload.Fact skillFact(SurfacesAssembled ctx) {
         JsonNode snapshot = ctx.persistedRun() == null || ctx.persistedRun().context() == null
                 ? null : ctx.persistedRun().context().skillsSnapshot();
@@ -173,12 +137,6 @@ public class GuardSurfaceFacts {
                 List.of(), "none", summary(ctx.content()), List.of(), List.of(), List.of(),
                 bound, List.of(), List.of("run:" + ctx.runId()));
     }
-
-    /**
-     * The participant cap resolved from the same Responder the lease used. A run without a
-     * Responder, or an unreadable cap, answers {@code null} — which reads as "no declared
-     * allow-list", i.e. the advisor must ask, never assume.
-     */
     private JsonNode capAtoms(SurfacesAssembled ctx) {
         if (ctx.persistedRun() == null || ctx.workspaceId() == null
                 || ctx.agentPrincipalId() == null) {
@@ -193,7 +151,6 @@ public class GuardSurfaceFacts {
             return null;
         }
     }
-
     private long windowTokens(SurfacesAssembled ctx) {
         String model = ctx.persistedRun() == null ? null : ctx.persistedRun().model();
         try {
@@ -216,8 +173,6 @@ public class GuardSurfaceFacts {
         }
         return DEFAULT_WINDOW_TOKENS;
     }
-
-    /** The CP's own chars/4 estimate — the same estimator the compaction path uses. */
     private long estimateInputTokens(SurfacesAssembled ctx) {
         try {
             JsonNode snapshot = context.getSnapshot(ctx.sessionId(), ctx.workspaceId(),
@@ -231,7 +186,6 @@ public class GuardSurfaceFacts {
         }
         return 0L;
     }
-
     private JsonNode latestCompaction(SurfacesAssembled ctx) {
         if (ctx.persistedRun() == null || ctx.persistedRun().branchId() == null) {
             return null;
@@ -242,7 +196,6 @@ public class GuardSurfaceFacts {
             return null;
         }
     }
-
     private TriggerAssembledPayload.Fact fact(SurfacesAssembled ctx, TriggerTypes.EventType type,
                                               int used, int limit, boolean compressed,
                                               List<String> sources, String toolMode,
@@ -260,11 +213,9 @@ public class GuardSurfaceFacts {
                 used, limit, compressed, sources, toolMode, taskSummary, available, allowed,
                 history, bound, hits, refs, Instant.now());
     }
-
     private void publish(TriggerAssembledPayload.Fact fact) {
         publisher.publish(fact);
     }
-
     private static String summary(String content) {
         if (content == null || content.isBlank()) {
             return "";
@@ -272,7 +223,6 @@ public class GuardSurfaceFacts {
         String value = content.strip();
         return value.length() <= MAX_SUMMARY ? value : value.substring(0, MAX_SUMMARY);
     }
-
     private static UUID parseUuid(String value) {
         try {
             return value == null || value.isBlank() ? null : UUID.fromString(value);
@@ -280,7 +230,6 @@ public class GuardSurfaceFacts {
             return null;
         }
     }
-
     private static void log(String surface, SurfacesAssembled ctx, RuntimeException failure) {
         logger.warn("[LIFECYCLE] service=cp event=guard_{}_fact_failed runId={} failureType={}",
                 surface, ctx.runId(), failure.getClass().getSimpleName());

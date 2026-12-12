@@ -5,16 +5,13 @@ import com.cc01cc.p.xihe.cp.egress.OutboundHttpResponse;
 import com.cc01cc.p.xihe.cp.egress.OutboundUrlPolicy;
 import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.Test;
-
 import java.net.InetSocketAddress;
 import java.time.Duration;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 class ProviderOutboundRedirectTest {
-
     @Test
     void redirectIsReturnedAsAStatusAndNeverFollowed() throws Exception {
         AtomicInteger redirectedRequests = new AtomicInteger();
@@ -38,7 +35,6 @@ class ProviderOutboundRedirectTest {
             ProviderEndpointProfile profile = ProviderEndpointProfile.resolve(
                     policy, "http://127.0.0.1:" + server.getAddress().getPort() + "/models",
                     "endpoint");
-
             OutboundHttpResponse response = new OutboundHttpExecutor().execute(
                     profile.target(), "GET", Map.of(), null,
                     Duration.ofSeconds(2), Duration.ofSeconds(2));

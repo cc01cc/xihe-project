@@ -16,7 +16,6 @@ import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
-
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -31,63 +30,23 @@ import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Function;
 import java.util.function.Supplier;
 
-/**
- * The one-time disclosure of the first-run administrator
- * credential, and its in-place rewrite.
- *
- * <p><b>Carrier is the launcher's owner-only credential file.</b> The packaged launcher already
- * persists the generated administrator password in its protected secrets directory so a machine
- * agent can log in; this service reads that delivery surface instead of minting a second secret.
- * The process-memory branch remains for host/development launches that do not install the file.</p>
- *
- * <p><b>Three paths must be told apart</b> (the same split {@link DataSeeder} documents):</p>
- * <ul>
- *   <li><b>A</b> {@code cp.bootstrap.seed-admin=false} (product default): no seeded account, so this
- *       face answers 403 — the first account is created by {@code /onboarding} with a password the
- *       user just chose, and there is nothing to disclose;</li>
- *   <li><b>B</b> seeded + no {@code XIHE_DEV_ADMIN_PASSWORD}: the value was generated for this boot
- *       and is returned exactly once;</li>
- *   <li><b>C</b> seeded + configured password: an operator secret. The response carries
- *       {@code state=operator-provided} and {@code secret=null}; the value is never echoed.
- *       Rotation goes through the existing admin reset face.</li>
- * </ul>
- *
- * <p><b>Why the hash is checked.</b> {@code DataSeeder} generates a value even when the row already
- * exists, and in that case the generated value was never written to the row. Comparing
- * {@code passwordEncoder.matches(generated, storedHash)} is the decisive test for "this boot's value
- * is the live credential": it needs no extra bookkeeping and it fails closed on the restart case.
- * The check is a bcrypt comparison of two in-process strings; nothing about either value is logged.</p>
- *
- * <p><b>Single-shot per boot.</b> The phase latch is per process: OPEN → DISCLOSED (first successful
- * disclosure) or → REWRITTEN. A second disclosure answers 410
- * {@code FIRST_RUN_ACCOUNT_ALREADY_DISCLOSED} and a second rewrite answers 409
- * {@code FIRST_RUN_ACCOUNT_ALREADY_REWRITTEN}; both are checked before any row is read, so the
- * "already initialized" marker cannot be turned into an existence oracle.</p>
- */
 @Component
 public class FirstRunAccountService {
-
     private static final Logger log = LoggerFactory.getLogger(FirstRunAccountService.class);
-
     static final String SEEDED_ADMIN_EMAIL = "admin@xihe.local";
     static final String STATE_GENERATED = "generated-secret";
     static final String STATE_OPERATOR = "operator-provided";
     public static final String CODE_NOT_AVAILABLE = "FIRST_RUN_ACCOUNT_NOT_AVAILABLE";
     static final String CODE_ALREADY_DISCLOSED = "FIRST_RUN_ACCOUNT_ALREADY_DISCLOSED";
     static final String CODE_ALREADY_REWRITTEN = "FIRST_RUN_ACCOUNT_ALREADY_REWRITTEN";
-
     private static final String PASSWORD_ENV_KEY = "XIHE_DEV_ADMIN_PASSWORD";
-    /** Same bounds as registration ({@code RegisterRequest.password}: {@code @Size(min = 8, max = 128)}). */
     private static final int PASSWORD_MIN = 8;
     private static final int PASSWORD_MAX = 128;
-
     private enum Phase { OPEN, DISCLOSED, ACKNOWLEDGED, REWRITTEN }
-
     static final String ADMIN_CREDENTIALS_FILE = "admin-credentials.json";
     static final String FIRST_RUN_PENDING_FILE = "first-run.pending";
     static final String FIRST_RUN_ACKNOWLEDGED_FILE = "first-run.acknowledged";
     private static final ObjectMapper JSON = new ObjectMapper();
-
     record LauncherCredentials(
             int version,
             String email,
@@ -96,7 +55,6 @@ public class FirstRunAccountService {
             String loginUrl,
             String generatedAt) {
     }
-
     private final UserRepository users;
     private final PasswordEncoder passwordEncoder;
     private final boolean seedAdmin;
@@ -104,22 +62,9 @@ public class FirstRunAccountService {
     private final Supplier<String> property;
     private final Path credentialsDir;
     private final CalendarIdentitySupport calendarIdentity;
-    /**
-     * Rewrite closes the first-run window and signs the rewritten administrator in. The issuer is a
-     * seam so assembly tests can observe the response shape without constructing the whole auth
-     * graph; the Spring path is {@link #issueLoginSession} over the same {@link AuthService} and
-     * {@link WorkspaceService} that {@code /auth/login} uses.
-     */
     private final Function<User, Map<String, Object>> loginSession;
     private final AtomicReference<Phase> phase = new AtomicReference<>(Phase.OPEN);
     private final Instant issuedAt = Instant.now();
-
-    /**
-     * Spring's entry point. The {@code @Autowired} is required because the env/property seam below adds
-     * a second constructor: with more than one candidate, Spring falls back to "no-arg or explicit
-     * annotation" and a class with two plain constructors fails to instantiate. Same shape as
-     * {@code LoginAttemptService}.
-     */
     @Autowired
     public FirstRunAccountService(UserRepository users, PasswordEncoder passwordEncoder,
                                   @Value("${cp.bootstrap.seed-admin:false}") boolean seedAdmin,
@@ -131,26 +76,21 @@ public class FirstRunAccountService {
                 credentialsDir(FirstRunLocalAccess::envValue), calendarIdentity,
                 user -> issueLoginSession(authService, workspaceService, user));
     }
-
-    /** Test seam: the two suppliers are the same pair {@link DataSeeder#isPasswordConfigured} consumes. */
     FirstRunAccountService(UserRepository users, PasswordEncoder passwordEncoder, boolean seedAdmin,
                            Function<String, String> env, Supplier<String> property) {
         this(users, passwordEncoder, seedAdmin, env, property, credentialsDir(env));
     }
-
     FirstRunAccountService(UserRepository users, PasswordEncoder passwordEncoder, boolean seedAdmin,
                            Function<String, String> env, Supplier<String> property,
                            Path credentialsDir) {
         this(users, passwordEncoder, seedAdmin, env, property, credentialsDir, null);
     }
-
     FirstRunAccountService(UserRepository users, PasswordEncoder passwordEncoder, boolean seedAdmin,
                            Function<String, String> env, Supplier<String> property,
                            Path credentialsDir, CalendarIdentitySupport calendarIdentity) {
         this(users, passwordEncoder, seedAdmin, env, property, credentialsDir, calendarIdentity,
                 null);
     }
-
     FirstRunAccountService(UserRepository users, PasswordEncoder passwordEncoder, boolean seedAdmin,
                            Function<String, String> env, Supplier<String> property,
                            Path credentialsDir, CalendarIdentitySupport calendarIdentity,
@@ -164,11 +104,6 @@ public class FirstRunAccountService {
         this.calendarIdentity = calendarIdentity;
         this.loginSession = loginSession;
     }
-
-    /**
-     * The launcher sets {@code XIHE_WORKSPACE_HOST_ROOT=<data>/workspaces}. Both processes can
-     * therefore derive {@code <data-root>/secrets} without adding an environment variable.
-     */
     static Path credentialsDir(Function<String, String> env) {
         String hostRoot = env.apply("XIHE_WORKSPACE_HOST_ROOT");
         if (hostRoot != null && !hostRoot.isBlank()) {
@@ -186,7 +121,6 @@ public class FirstRunAccountService {
         }
         return null;
     }
-
     static Optional<LauncherCredentials> readLauncherCredentials(Path dir) {
         if (dir == null) {
             return Optional.empty();
@@ -202,11 +136,6 @@ public class FirstRunAccountService {
             return Optional.empty();
         }
     }
-
-    /**
-     * First call returns the payload; every later call answers 410 with no secret. Synchronized so two
-     * concurrent requests cannot both observe {@code OPEN} and both get a 200 (the loser answers 410).
-     */
     @Transactional(readOnly = true)
     public synchronized Map<String, Object> disclose() {
         if (phase.get() != Phase.OPEN) {
@@ -238,8 +167,6 @@ public class FirstRunAccountService {
         } else {
             String generated = DataSeeder.seededAdminPassword();
             if (!passwordEncoder.matches(generated, admin.getPasswordHash())) {
-                // A restart (or a manual reset) already moved the stored credential away from this
-                // boot's generated value. Printing it would be a false credential.
                 throw notAvailable("this boot's generated password is not the stored credential;"
                         + " recover the account with `mise run reset-admin`");
             }
@@ -255,8 +182,6 @@ public class FirstRunAccountService {
                 admin.getId(), body.get("state"));
         return body;
     }
-
-    /** Whether the packaged first-run page is still waiting for the user to confirm the credential. */
     public boolean pending() {
         if (!seedAdmin || credentialsDir == null) {
             return false;
@@ -275,11 +200,6 @@ public class FirstRunAccountService {
             return false;
         }
     }
-
-    /**
-     * Ends the first-run disclosure window without changing the password. The credential file stays
-     * in place for local automation; a separate acknowledged marker records the user's decision.
-     */
     @Transactional(readOnly = true)
     public synchronized boolean acknowledge() {
         if (credentialsDir == null) {
@@ -305,13 +225,6 @@ public class FirstRunAccountService {
         phase.set(Phase.ACKNOWLEDGED);
         return true;
     }
-
-    /**
-     * Rewrites the seeded account in place. The old password stops working because only the hash is
-     * replaced, and both token epochs are bumped in the same transaction — the same dual-revocation
-     * primitive {@code UserAdminService.resetPassword} uses, so a token minted for the disclosed
-     * credential dies on its next request instead of living out its TTL.
-     */
     @Transactional
     public synchronized Map<String, Object> rewrite(String username, String rawPassword) {
         if (phase.get() == Phase.REWRITTEN) {
@@ -352,8 +265,6 @@ public class FirstRunAccountService {
         body.put("account", account);
         body.put("secretRevoked", true);
         if (loginSession != null) {
-            // Same token pair + user projection as POST /auth/login. Never log the values: the
-            // response is the only carrier, and the caller receives it over the loopback face.
             body.putAll(loginSession.apply(saved));
         }
         updateLauncherCredentials(saved.getUsername(), rawPassword);
@@ -362,12 +273,6 @@ public class FirstRunAccountService {
         log.info("[LIFECYCLE] service=cp event=first_run_account_rewritten target={}", saved.getId());
         return body;
     }
-
-    /**
-     * The sign-in response carries the account's first active workspace. Sharing this
-     * exact resolver with {@code /auth/login} is what makes the rewrite response structurally
-     * identical rather than merely similar.
-     */
     static Map<String, Object> issueLoginSession(AuthService authService,
                                                  WorkspaceService workspaceService,
                                                  User user) {
@@ -385,11 +290,6 @@ public class FirstRunAccountService {
         session.put("workspaceId", tokens.getWorkspaceId());
         return session;
     }
-
-    /**
-     * The single-user-count gate: disclosure is only meaningful while the seeded admin is
-     * the instance's only account. A second account means the first run is over.
-     */
     private User requireSingleSeededAccount() {
         if (!seedAdmin) {
             throw notAvailable("cp.bootstrap.seed-admin is off; the first account is created through"
@@ -417,7 +317,6 @@ public class FirstRunAccountService {
                 .filter(User::isUsable)
                 .orElseThrow(() -> notAvailable("the seeded admin account is absent or not usable"));
     }
-
     private void updateLauncherCredentials(String username, String password) {
         if (credentialsDir == null) {
             return;
@@ -441,7 +340,6 @@ public class FirstRunAccountService {
                     "The first-run credential file could not be updated");
         }
     }
-
     private void acknowledgeMarker() {
         if (credentialsDir == null) {
             return;
@@ -457,11 +355,9 @@ public class FirstRunAccountService {
             log.warn("first-run: could not record acknowledgement marker {}", pending);
         }
     }
-
     private static CpApiException notAvailable(String detail) {
         return new CpApiException(HttpStatus.FORBIDDEN, CODE_NOT_AVAILABLE, detail);
     }
-
     private static CpApiException alreadyDisclosed() {
         return new CpApiException(HttpStatus.GONE, CODE_ALREADY_DISCLOSED,
                 "The first-run credential was already disclosed for this boot; it is never repeated");

@@ -7,23 +7,15 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
-
 import java.util.Map;
 
-/**
- * One authenticated call after the wizard's provider verification. The UI never lists or
- * writes Agent principals itself; the service owns the owner check and the seeded-subject filter.
- */
 @RestController
 @RequestMapping("/api/v1/bootstrap/first-run-provider")
 public class FirstRunProviderBindingController {
-
     private final FirstRunProviderBindingService service;
-
     public FirstRunProviderBindingController(FirstRunProviderBindingService service) {
         this.service = service;
     }
-
     @PostMapping("/bind-agents")
     @PreAuthorize("isAuthenticated()")
     public ResponseEntity<?> bindAgents(@RequestBody(required = false) Map<String, Object> body) {

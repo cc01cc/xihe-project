@@ -15,27 +15,22 @@ import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
-/** Split out of ChatController; reaches the controller through {@code c}. */
 class ChatRunQueries {
     private final ChatController c;
-
     ChatRunQueries(ChatController c) {
         this.c = c;
     }
-
     public ResponseEntity<FollowUpQueueSnapshot> withdrawFollowUp(
             @PathVariable String sessionId, @PathVariable UUID itemId) {
         return ResponseEntity.ok(c.followUpQueueService.withdraw(
                 sessionId, TenantContext.getUserId(), TenantContext.getWorkspaceId(), itemId));
     }
-
     public ResponseEntity<FollowUpQueueSnapshot> continueFollowUpQueue(@PathVariable String sessionId) {
         FollowUpQueueService.ContinueResult result = c.followUpQueueService.continueQueue(
                 sessionId, TenantContext.getUserId(), TenantContext.getWorkspaceId());
         return ResponseEntity.status(result.changed() ? HttpStatus.ACCEPTED : HttpStatus.OK)
                 .body(result.snapshot());
     }
-
     public SseEmitter events(@RequestParam(name = "sessionId") String sessionId,
                              @RequestParam(name = "asParticipantId", required = false) String asParticipantId,
                              @RequestHeader(name = "X-XH-SSE-Connection-Id", required = false)
@@ -50,13 +45,7 @@ class ChatRunQueries {
         if (userId == null) {
             throw CpApiException.workspaceContextRequired();
         }
-        // A request WITHOUT the header is the workspace-less intent; it must resolve an
-        // owner-only, workspace-less Session (a workspace Session answers 400 WORKSPACE_
-        // CONTEXT_REQUIRED instead of being adopted by the interceptor/token fallback). Requests
-        // WITH the header keep the byte-identical workspace path.
         if (workspaceHeader == null) {
-            // Header-less: the ROW decides. A NULL workspace is the pure-chat scope; a
-            // workspace Session keeps its workspace from the token claim, never the interceptor.
             Session rowProbe = c.sessionService.requireOwnedSession(sessionId, userId);
             if (rowProbe.getWorkspaceId() == null) {
                 workspaceId = null;
@@ -69,20 +58,13 @@ class ChatRunQueries {
         } else {
             c.sessionService.requireCurrent(sessionId, userId, workspaceId);
         }
-        // A declared participant view must be one the caller is authorised to act for — the
-        // same gate as chat --as; undeclared = observer (full stream).
         String declaredView = asParticipantId == null || asParticipantId.isBlank() ? null : asParticipantId;
         if (declaredView != null) {
-            // A workspace-less session supports a declared participant view too.
-            // The gate is the participant gate, not a workspace context — it answers 403
-            // PARTICIPANT_CAP_DENIED on its own when the caller may not speak as that row.
             c.sessionParticipantService.authorizeAsParticipant(userId, workspaceId, sessionId, declaredView);
         }
         SseEmitter emitter = c.sseManager.createEmitter(sessionId, declaredView, connectionId);
         c.sseManager.send(sessionId, "connected", Map.of("sessionId", sessionId, "type", "connected"));
         if (workspaceId != null) {
-            // Approvals are workspace-scoped (approval_requests.workspace_id NOT NULL); a pure-chat
-            // session can never own one, so the replay is skipped rather than passed a null tenant.
             for (Map<String, Object> approval : c.approvalService.replayPending(sessionId, userId, workspaceId)) {
                 c.sseManager.send(sessionId, "approval_request", approval);
             }
@@ -91,7 +73,6 @@ class ChatRunQueries {
                 c.diagnostics.currentRequestId(), sessionId, workspaceId, c.sseManager.connectionGeneration(sessionId));
         return emitter;
     }
-
     public ResponseEntity<Map<String, Object>> getRunStatus(@PathVariable String runId) {
         String userId = TenantContext.getUserId();
         String workspaceId = TenantContext.getWorkspaceId();
@@ -110,7 +91,6 @@ class ChatRunQueries {
             return ProblemDetailsHandler.problemResponse(e.getStatus(), e.getCode(), e.getMessage());
         }
     }
-
     public ResponseEntity<Map<String, Object>> getRunAttempts(@PathVariable String runId) {
         String userId = TenantContext.getUserId();
         String workspaceId = TenantContext.getWorkspaceId();
@@ -129,7 +109,6 @@ class ChatRunQueries {
             return ProblemDetailsHandler.problemResponse(e.getStatus(), e.getCode(), e.getMessage());
         }
     }
-
     public ResponseEntity<Map<String, Object>> listSessionRuns(
             @PathVariable String sessionId,
             @RequestParam(name = "page", defaultValue = "0") int page,
@@ -139,16 +118,12 @@ class ChatRunQueries {
         if (userId == null || workspaceId == null) {
             return ProblemDetailsHandler.workspaceContextRequired();
         }
-        // The run list is read-only metadata (runId/status/origin/terminal outcome/error
-        // code/timestamps/waiting links). The messages read surface already exposes the same run
-        // fields to an invited participant; there is no owner-only content here.
         Session session = c.sessionService.requireReadable(sessionId, userId, workspaceId);
         int safePage = Math.max(page, 0);
         int safeSize = Math.min(Math.max(size, 1), 200);
         return ResponseEntity.ok(c.chatRunReadService.listSessionRuns(
                 session.getId().toString(), safePage, safeSize));
     }
-
     public ResponseEntity<Map<String, Object>> getSessionDispatchQueue(@PathVariable String sessionId) {
         String userId = TenantContext.getUserId();
         String workspaceId = TenantContext.getWorkspaceId();
@@ -157,10 +132,8 @@ class ChatRunQueries {
         }
         Session session = c.sessionService.requireReadable(sessionId, userId, workspaceId);
         List<Map<String, Object>> entries = c.dispatchQueueService.queueView(session.getId().toString());
-        // 队列为空也返回 200 + 空数组：调用方据此把「排队中」标记撤掉，而不是靠 404 推断。
         return ResponseEntity.ok(Map.of("queue", entries, "sessionId", session.getId().toString()));
     }
-
     public ResponseEntity<Map<String, Object>> getSessionMonitor(@PathVariable String sessionId) {
         String userId = TenantContext.getUserId();
         String workspaceId = TenantContext.getWorkspaceId();
@@ -174,7 +147,6 @@ class ChatRunQueries {
             return ProblemDetailsHandler.problemResponse(e.getStatus(), e.getCode(), e.getMessage());
         }
     }
-
     public ResponseEntity<Map<String, Object>> cancelRun(
             @PathVariable String runId,
             @RequestBody(required = false) Map<String, Object> request) {
@@ -183,10 +155,7 @@ class ChatRunQueries {
         if (userId == null || workspaceId == null) {
             return ProblemDetailsHandler.workspaceContextRequired();
         }
-
         String reason = request != null ? (String) request.getOrDefault("reason", "user_requested") : "user_requested";
-        // 序列化认领（条件更新，与 spawn 的 parent Run 行锁同一行）
-        // → 认领获胜者收口根 run → 沿 kind=spawn 停止传播 + 有界等待。
         ChatRunCancellationService.CancelClaim claim;
         try {
             claim = c.chatRunCancellationService.cancelForCurrentOwner(runId, userId, workspaceId, reason);
@@ -203,8 +172,6 @@ class ChatRunQueries {
                     ProblemDetailsHandler.problemResponse(HttpStatus.NOT_FOUND, "RUN_NOT_FOUND", "Chat run not found");
         };
     }
-
-
     void onFollowUpQueueWakeup(FollowUpQueueWakeupEvent event) {
         String queueReservationKey = ChatController.FOLLOW_UP_QUEUE_RESERVATION_PREFIX + event.sessionId();
         String reservationId = UUID.randomUUID().toString();

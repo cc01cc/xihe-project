@@ -22,7 +22,6 @@ import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
-
 import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -30,32 +29,13 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
-/**
- * Write paths for the MCP execution domain
- * ({@code mcp_invocations} / {@code mcp_attempts} / {@code mcp_dispatch_history}).
- *
- * <p>Every write runs in its own {@code REQUIRES_NEW} transaction bounded by
- * {@link DbLockTimeout}, so an execution-domain bookkeeping failure can never
- * poison or widen the dispatch transaction: the Agent gate fails closed when
- * no invocation could be opened, while the direct-user path is best-effort by
- * design: creation failure is logged as a known gap and never blocks the mutation.</p>
- *
- * <p>Nothing here persists a prompt, unbounded arguments or any secret; the
- * preview column keeps the bounded-prefix rule in {@link PreviewLimits} and history
- * payloads carry ids/flags only.</p>
- */
 @Service
 public class McpInvocationService {
-
     private static final Logger logger = LoggerFactory.getLogger(McpInvocationService.class);
-
     private static final List<String> TERMINAL_STATUSES = List.of(
             McpInvocation.STATUS_COMPLETED, McpInvocation.STATUS_FAILED,
             McpInvocation.STATUS_UNKNOWN, McpInvocation.STATUS_CANCELLED);
-
-    /** Verdict the MCP proxy already derived from a 2xx response body. */
     public enum McpDispatchVerdict { COMPLETED, TOOL_ERROR, PROTOCOL_ERROR, UNDECIDABLE }
-
     private final McpInvocationRepository invocations;
     private final McpAttemptRepository attempts;
     private final McpDispatchHistoryRepository history;
@@ -64,14 +44,7 @@ public class McpInvocationService {
     private final McpBudgetChargeService budgetChargeService;
     private final TerminalSandboxRegistry terminalSandboxes;
     private final RunRootGrants runRootGrants;
-    /**
-     * 并发 relay/gate 对同一 (run, toolCallId) 双写时，唯一约束违规会把
-     * 事务标记为 aborted / rollback-only。因此在**独立新事务**里执行插入尝试，并在另一个
-     * 新事务里回读赢家；绝不在被污染的事务中继续（否则报 25P02 或提交时 UnexpectedRollback）。
-     */
     private final TransactionTemplate newTransaction;
-
-    /** Overload for callers that do not manage MCP budget (tests, read-only projections). */
     public McpInvocationService(McpInvocationRepository invocations,
                                 McpAttemptRepository attempts,
                                 McpDispatchHistoryRepository history,
@@ -81,7 +54,6 @@ public class McpInvocationService {
         this(invocations, attempts, history, chatRuns, dbLockTimeout, null, null, null,
                 transactionManager);
     }
-
     @org.springframework.beans.factory.annotation.Autowired
     public McpInvocationService(McpInvocationRepository invocations,
                                 McpAttemptRepository attempts,
@@ -103,21 +75,12 @@ public class McpInvocationService {
         this.newTransaction = new TransactionTemplate(transactionManager);
         this.newTransaction.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
     }
-
-    /**
-     * Bounded spawn provenance view: the fields the
-     * Chat spawn gate validates — no {@link McpInvocation} Entity leaves MCP.
-     */
     public record SpawnInvocationView(UUID id, String runId, String source, String toolName,
                                       String toolCallId, String argumentsPreview) {}
-
-    /** Read-only admission query: does this Session own any invocation row? */
     @Transactional(readOnly = true)
     public boolean hasInvocationForSession(String sessionId) {
         return invocations.existsBySessionId(sessionId);
     }
-
-    /** Durable {@code source=agent} spawn tool call of this parent run. */
     @Transactional(readOnly = true)
     public Optional<SpawnInvocationView> findSpawnInvocation(String parentRunId, String toolCallId) {
         return invocations
@@ -127,21 +90,12 @@ public class McpInvocationService {
                         invocation.getToolName(), invocation.getToolCallId(),
                         invocation.getArgumentsPreview()));
     }
-
-    /** The same tool call under any parent run (cross-parent spawn detection). */
     @Transactional(readOnly = true)
     public boolean existsAgentInvocation(String toolCallId) {
         return invocations.findBySourceAndToolCallId(McpInvocation.SOURCE_AGENT, toolCallId).isPresent();
     }
-
-    /**
-     * Bounded authorization view: the correlation and
-     * status fields the policy path validates — no Entity leaves MCP.
-     */
     public record InvocationContextView(String status, String sessionId, String userId,
                                         String workspaceId, String runId, String toolName) {}
-
-    /** Read-only lookup of an {@code source=agent} invocation governing a tool call. */
     @Transactional(readOnly = true)
     public Optional<InvocationContextView> findAgentInvocationContext(String runId, String toolCallId) {
         return invocations
@@ -150,23 +104,13 @@ public class McpInvocationService {
                         invocation.getStatus(), invocation.getSessionId(), invocation.getUserId(),
                         invocation.getWorkspaceId(), invocation.getRunId(), invocation.getToolName()));
     }
-
-    /**
-     * Session-scoped history cleanup for the Session
-     * deletion path. Required propagation joins the caller's transaction; leaf
-     * dispatch history → attempts → invocations preserves the restrictive
-     * FK order. Never REQUIRES_NEW: a rollback must roll the delete back too.
-     */
     @Transactional
     public void deleteSessionHistories(String sessionId) {
         history.deleteBySessionId(sessionId);
         attempts.deleteBySessionId(sessionId);
         invocations.deleteBySessionId(sessionId);
     }
-
     private record InvocationScope(String runId, String sessionId, String workspaceId, String userId) {}
-
-    /** Returns only the provenance projection needed to label a Run's Workspace Jobs. */
     public Map<String, String> toolNamesByCallForRun(String runId) {
         Map<String, String> toolNamesByCall = new LinkedHashMap<>();
         for (McpInvocation invocation : invocations.findByRunIdOrderByCreatedAtAsc(runId)) {
@@ -178,20 +122,6 @@ public class McpInvocationService {
         }
         return Map.copyOf(toolNamesByCall);
     }
-
-    /**
-     * Gate path: create (or idempotently return) the {@code source=agent}
-     * invocation for this {@code (runId, toolCallId)}.
-     *
-     * <p>Returns {@code empty} when the run context is unusable (missing/invalid
-     * ids, ChatRun row absent) or when the write failed — the caller's invocation
-     * context gate then rejects the dispatch. There is no owner fallback.</p>
-     *
-     * <p>本方法不是单个事务：并发 relay/gate 对同一 {@code (run, toolCallId)} 双写时，唯一约束违规
-     * 会把事务标记为 aborted / rollback-only；若仍在事务内"正常返回"，提交时会抛
-     * {@code UnexpectedRollbackException}（500），在异常事务内回读也会报 25P02。插入尝试自成
-     * 一个新事务（失败即干净回滚），竞态回读在另一个新事务里进行。</p>
-     */
     public Optional<UUID> openAgentInvocation(String runId, String toolCallId, String toolName,
                                               String requestId, String argumentsPreview) {
         InvocationScope scope = agentScope(runId).orElse(null);
@@ -216,7 +146,6 @@ public class McpInvocationService {
                         McpInvocation.SOURCE_AGENT, requestId, argumentsPreview).getId());
             });
         } catch (RuntimeException openFailure) {
-            // 插入事务已干净回滚，回读赢家不复用被污染的事务；回读失败按类契约 fail-closed。
             Optional<UUID> winner = findAgentInvocationId(scope.runId(), canonicalToolCallId);
             if (winner.isPresent()) {
                 return winner;
@@ -226,18 +155,11 @@ public class McpInvocationService {
             return Optional.empty();
         }
     }
-
     private Optional<UUID> findAgentInvocationId(String runId, String canonicalToolCallId) {
         return invocations
                 .findByRunIdAndToolCallIdAndSource(runId, canonicalToolCallId, McpInvocation.SOURCE_AGENT)
                 .map(McpInvocation::getId);
     }
-
-    /**
-     * Direct-user path: create the {@code source=direct_user} invocation best-effort. Never
-     * throws; a failure is
-     * logged as the documented known gap and the mutation proceeds untouched.
-     */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public Optional<UUID> openDirectUserInvocation(String sessionId, String workspaceId, String userId,
                                                    String toolCallId, String toolName,
@@ -258,7 +180,6 @@ public class McpInvocationService {
             return Optional.empty();
         }
     }
-
     private McpInvocation create(String runId, String sessionId, String workspaceId, String userId,
                                  String toolCallId, String toolName, String source,
                                  String requestId, String argumentsPreview) {
@@ -281,7 +202,6 @@ public class McpInvocationService {
                 invocation.getId(), source, runId, toolCallId);
         return invocation;
     }
-
     private Optional<InvocationScope> agentScope(String runId) {
         Optional<UUID> runUuid = canonicalUuid(runId);
         if (runUuid.isEmpty()) {
@@ -296,25 +216,14 @@ public class McpInvocationService {
         return Optional.of(new InvocationScope(row.getId().toString(), row.getSessionId(),
                 row.getWorkspaceId(), row.getUserId()));
     }
-
-    /**
-     * Dispatch: start a {@code cp_forward} attempt on the invocation.
-     * Empty when the invocation does not exist (nothing to account for).
-     */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public Optional<UUID> startDispatchAttempt(UUID invocationId, String requestId) {
         return startAttemptFor(invocationId, McpAttempt.STAGE_CP_FORWARD, "cp", requestId);
     }
-
-    /**
-     * SSE relay: the {@code agent_tool} attempt lands in {@code mcp_attempts} beside the
-     * still-live attempt row.
-     */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public Optional<UUID> startAgentToolAttempt(UUID invocationId, String requestId) {
         return startAttemptFor(invocationId, McpAttempt.STAGE_AGENT_TOOL, "agent", requestId);
     }
-
     private Optional<UUID> startAttemptFor(UUID invocationId, String stage, String module,
                                            String requestId) {
         if (invocationId == null) {
@@ -340,7 +249,6 @@ public class McpInvocationService {
                             canonicalRequestId).map(McpAttempt::getId);
         }
     }
-
     private McpAttempt startAttempt(UUID invocationId, String stage, String module, String requestId) {
         McpAttempt attempt = new McpAttempt();
         attempt.setId(UUID.randomUUID());
@@ -358,13 +266,6 @@ public class McpInvocationService {
                 invocationId, attempt.getId(), stage, attempt.getRetryNo());
         return attempt;
     }
-
-    /**
-     * Dispatch settlement. A {@code *_UNKNOWN} transport failure finishes as {@code unknown}
-     * and flips the invocation to {@code unknown} (left for the late-termination report); a
-     * decidable result settles the invocation only from {@code active}, with the same
-     * {@code ambiguous} semantics.
-     */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void finishDispatchAttempt(UUID invocationId, UUID attemptId, int httpStatus,
                                       String errorCode, McpDispatchVerdict verdict) {
@@ -403,12 +304,6 @@ public class McpInvocationService {
             settle(invocationId, McpInvocation.STATUS_COMPLETED, null);
         }
     }
-
-    /**
-     * Write the pending projection before the first Runtime
-     * byte. This is deliberately separate from dispatch-attempt bookkeeping so
-     * a failure here aborts the tool call instead of opening an untracked PTY.
-     */
     public void beginTerminalSandbox(UUID invocationId) {
         TerminalSandboxRegistry registry = requireTerminalRegistry();
         McpInvocation invocation = invocations.findById(invocationId)
@@ -418,21 +313,18 @@ public class McpInvocationService {
         registry.begin(new TerminalSandboxRegistry.BeginContext(invocation.getId(), invocation.getRunId(),
                 invocation.getWorkspaceId(), invocation.getUserId(), invocation.getSessionId()));
     }
-
     public void activateTerminalSandbox(UUID invocationId, String responseBody) {
         TerminalSandboxRegistry registry = terminalRegistryOrNull();
         if (registry != null) {
             registry.activate(invocationId, responseBody);
         }
     }
-
     public void failTerminalSandbox(UUID invocationId, String reason, boolean unknown) {
         TerminalSandboxRegistry registry = terminalRegistryOrNull();
         if (registry != null) {
             registry.fail(invocationId, reason, unknown);
         }
     }
-
     public void closeTerminalSandbox(UUID invocationId, String responseBody) {
         TerminalSandboxRegistry registry = terminalRegistryOrNull();
         if (registry == null || invocationId == null) {
@@ -447,7 +339,6 @@ public class McpInvocationService {
             registry.closeByRun(runId, responseBody);
         }
     }
-
     private TerminalSandboxRegistry requireTerminalRegistry() {
         if (terminalSandboxes == null) {
             throw new CpApiException(HttpStatus.SERVICE_UNAVAILABLE,
@@ -456,26 +347,12 @@ public class McpInvocationService {
         }
         return terminalSandboxes;
     }
-
-    /**
-     * Terminal result projection must not alter the tool outcome. Finish paths
-     * therefore use a no-op fallback when a test/read-only constructor omitted
-     * the registry; pending creation above is the fail-closed exception.
-     */
     private TerminalSandboxRegistry terminalRegistryOrNull() {
         return terminalSandboxes;
     }
-
-    /** The CP-frozen scoped root set for the MCP call, if any. */
     public Optional<String> rootGrantsHeaderForRun(String runId) {
         return runRootGrants == null ? Optional.empty() : runRootGrants.headerForRun(runId);
     }
-
-    /**
-     * The Run's frozen working root, sent as a trusted Runtime
-     * header so a tool call without an explicit {@code rootId} resolves to the
-     * Run's default root instead of a first/primary fallback.
-     */
     public Optional<String> workingRootIdForRun(String runId) {
         Optional<UUID> runUuid = canonicalUuid(runId);
         if (runUuid.isEmpty()) {
@@ -487,8 +364,6 @@ public class McpInvocationService {
                 .filter(java.util.Objects::nonNull)
                 .map(UUID::toString);
     }
-
-    /** The per-call subset of the CP-frozen roots for this tool call. */
     public Optional<String> rootGrantsHeaderForCall(String runId, String toolName,
                                                     tools.jackson.databind.JsonNode arguments) {
         if (runRootGrants == null) {
@@ -496,11 +371,6 @@ public class McpInvocationService {
         }
         return runRootGrants.headerForCall(runId, toolName, arguments);
     }
-
-    /**
-     * Relay settlement: the Agent-side tool result settles the
-     * {@code agent_tool} attempt and the invocation while it is still active.
-     */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void finishAgentToolAttempt(UUID invocationId, UUID attemptId, boolean failed) {
         if (attemptId == null) {
@@ -522,8 +392,6 @@ public class McpInvocationService {
         settle(invocationId, failed ? McpInvocation.STATUS_FAILED : McpInvocation.STATUS_COMPLETED,
                 failed ? "TOOL_FAILED" : null);
     }
-
-    /** Moves an {@code active} invocation to a terminal/unknown state; idempotent. */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void settle(UUID invocationId, String status, String errorCode) {
         if (invocationId == null || !TERMINAL_STATUSES.contains(status)) {
@@ -543,14 +411,6 @@ public class McpInvocationService {
         logger.info("[LIFECYCLE] service=cp event=mcp_invocation_settled invocationId={} status={}",
                 invocationId, status);
     }
-
-    /**
-     * A run that reaches a terminal state
-     * reconciles every {@code source=agent} invocation of that run that is still
-     * {@code active} (gate-created, relay lost or tool result never relayed).
-     * Called after the terminal commit; idempotent and bounded by the run's own
-     * invocation rows.
-     */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public int settleStrandedForRun(String runId, String status, String errorCode) {
         if (runId == null || runId.isBlank() || !TERMINAL_STATUSES.contains(status)) {
@@ -573,12 +433,6 @@ public class McpInvocationService {
         }
         return settled;
     }
-
-    /**
-     * Late termination: append-only history, then
-     * {@code unknown → late_confirmed} when Runtime confirms the termination.
-     * An already-settled invocation is never rewritten.
-     */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void recordLateTermination(UUID invocationId, UUID attemptId, boolean confirmed) {
         dbLockTimeout.apply();
@@ -602,16 +456,12 @@ public class McpInvocationService {
         appendHistory(invocationId, target != null ? target.getId() : null,
                 McpDispatchHistory.EVENT_ATTEMPT_LATE_CONFIRMED, fromStatus, toStatus,
                 "runtime", "{\"confirmed\":" + confirmed + "}");
-        // A confirmed termination is the moment an unknown-outcome reservation may be
-        // refunded — never release before the underlying call is confirmed stopped.
         if (budgetChargeService != null) {
             budgetChargeService.releaseOnConfirmedTermination(invocationId, confirmed);
         }
         logger.info("[LIFECYCLE] service=cp event=mcp_late_termination invocationId={} attemptId={} confirmed={} fromStatus={}",
                 invocationId, target != null ? target.getId() : null, confirmed, fromStatus);
     }
-
-    /** Attach the verdict snapshot after applying the same bounded-payload defenses. */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void attachPolicySummary(UUID invocationId, String policySummaryJson) {
         if (invocationId == null || policySummaryJson == null || policySummaryJson.isBlank()) {
@@ -631,8 +481,6 @@ public class McpInvocationService {
         invocation.setPolicySummary(policySummaryJson);
         invocations.save(invocation);
     }
-
-    /** Read helper for the MCP proxy (outbound {@code X-Mcp-Invocation-Id}). */
     public Optional<UUID> findAgentInvocation(String runId, String toolCallId) {
         Optional<UUID> runUuid = canonicalUuid(runId);
         Optional<UUID> toolCallUuid = canonicalUuid(toolCallId);
@@ -643,11 +491,9 @@ public class McpInvocationService {
                 toolCallUuid.get().toString(), McpInvocation.SOURCE_AGENT)
                 .map(McpInvocation::getId);
     }
-
     public List<McpDispatchHistory> historyFor(UUID invocationId) {
         return history.findByInvocationIdOrderBySequenceAsc(invocationId);
     }
-
     private void appendHistory(UUID invocationId, UUID attemptId, String eventType,
                                String fromStatus, String toStatus, String actorType, String payload) {
         try {
@@ -667,7 +513,6 @@ public class McpInvocationService {
                     invocationId, eventType, e.getClass().getName(), e);
         }
     }
-
     private static Optional<UUID> canonicalUuid(String raw) {
         String canonical = canonicalUuidString(raw);
         if (canonical == null) {
@@ -675,8 +520,6 @@ public class McpInvocationService {
         }
         return Optional.of(UUID.fromString(canonical));
     }
-
-    /** Canonical UUID string for a correlation key; {@code null} when unusable. */
     private static String canonicalUuidString(String raw) {
         if (raw == null || raw.isBlank()) {
             return null;
@@ -687,7 +530,6 @@ public class McpInvocationService {
             return null;
         }
     }
-
     private static String boundedPreview(String raw) {
         if (raw == null) {
             return null;

@@ -2,31 +2,18 @@ package com.cc01cc.p.xihe.cp.proxy;
 
 import java.util.Locale;
 
-/**
- * The transport a registry entry speaks.
- *
- * <p>{@code socks5} is the only SOCKS variant admitted. {@code socks5h} is rejected on purpose:
- * it delegates DNS resolution to the proxy, which would bypass the local resolve-then-validate
- * pinning that Provider egress keeps. Adding a variant requires a new constant
- * plus the pinning review that goes with it.</p>
- */
 public enum ProxyProtocol {
-
     HTTP("http"),
     HTTPS("https"),
     CONNECT("connect"),
     SOCKS5("socks5");
-
     private final String wireName;
-
     ProxyProtocol(String wireName) {
         this.wireName = wireName;
     }
-
     public String wireName() {
         return wireName;
     }
-
     public static ProxyProtocol parse(String raw) {
         if (raw == null || raw.isBlank()) {
             throw new IllegalArgumentException("proxy protocol is required");
@@ -43,8 +30,6 @@ public enum ProxyProtocol {
         }
         throw new IllegalArgumentException("unknown proxy protocol: " + raw);
     }
-
-    /** Whether the proxy can carry a CONNECT tunnel. Plain {@code http} proxies are not assumed to. */
     public boolean supportsTunnel() {
         return this == HTTPS || this == CONNECT || this == SOCKS5;
     }

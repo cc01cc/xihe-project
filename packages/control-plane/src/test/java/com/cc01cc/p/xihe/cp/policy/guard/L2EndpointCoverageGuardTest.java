@@ -1,7 +1,6 @@
 package com.cc01cc.p.xihe.cp.policy.guard;
 
 import static org.assertj.core.api.Assertions.assertThat;
-
 import com.cc01cc.p.xihe.cp.config.PolicyChecked;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -24,45 +23,11 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestMethod;
 import org.springframework.web.bind.annotation.RestController;
 
-/**
- * Every implemented route must declare the atom it enforces
- * ({@code @PolicyChecked(atom=…)}) or be an intentionally public route (health / login callbacks).
- *
- * <p>Route enumeration uses <b>Spring's own annotation model</b>
- * ({@link ClassPathScanningCandidateComponentProvider} + {@code AnnotatedElementUtils} merged
- * {@link RequestMapping}), i.e. the same composed annotations Spring builds handler mappings from —
- * not a hand-rolled source regex. That keeps the gate runnable without starting the application
- * context (see the blocker below) while still seeing every annotation-registered controller.</p>
- *
- * <p><b>Blocker (migration residue):</b> {@code WorkspaceController} has two
- * constructors with no {@code @Autowired}, so the real application context fails with
- * {@code No default constructor found}. The live-mapping twin of this gate
- * ({@code RequestMappingHandlerMapping}, the {@code RouteContractParityTest} style) is ready to be
- * switched on the moment that one-line product fix lands; until then it cannot be green and is not
- * claimed.</p>
- *
- * <p><b>Honest state:</b> the migrated endpoints carry the annotation (14 sites); the
- * remaining ~370 routes are migrated product-side (the per-module annotation wave), not
- * by this gate. The gate therefore runs in <b>only-shrink baseline</b> mode: a route outside the
- * baseline that lacks {@code @PolicyChecked} fails immediately (the real "new endpoint without a
- * gate" case), and a baseline entry that no longer reproduces fails too. Coverage reaching 100% is
- * the exit criterion of that migration, tracked in the baseline header — not something this test can
- * fake by lowering its own bar.</p>
- *
- * <p>Falsifiability: {@link #handlerMappingIsPopulatedAndAnnotatedRoutesExist()} asserts the mapping
- * is non-trivial and that at least one handler carries the annotation, so an empty scan (a green
- * that proved nothing) cannot pass.</p>
- */
 class L2EndpointCoverageGuardTest {
-
     private static final Path BASELINE = Path.of("src", "test", "java", "com", "cc01cc", "p",
             "xihe", "cp", "policy", "guard", "l2-unannotated-routes.txt");
-
-    /** Framework endpoints: registered by the servlet container / springdoc, never a product API. */
     private static final Set<String> FRAMEWORK_PREFIXES = Set.of(
             "/error", "/swagger-ui", "/v3/api-docs");
-
-    /** Intentionally public product routes (no user principal to check an atom for). */
     private static final Set<String> PUBLIC_ROUTES = Set.of(
             "GET /api/v1/health",
             "GET /api/v1/health/live",
@@ -71,40 +36,26 @@ class L2EndpointCoverageGuardTest {
             "POST /api/v1/auth/register",
             "POST /api/v1/auth/login",
             "POST /api/v1/auth/refresh");
-    /*
-     * POST /api/v1/webhooks/{endpointId} is intentionally not a user principal route;
-     * its gate is the endpoint HMAC secret, so there is no atom to evaluate. It is handled by a
-     * separate public declaration below rather than widening this set to every method.
-     */
-
     private static final String BASE_PACKAGE = "com.cc01cc.p.xihe.cp";
-
     @Test
     @DisplayName("route universe is populated and at least one route declares @PolicyChecked")
     void routeUniverseIsPopulatedAndAnnotatedRoutesExist() {
         Set<String> routes = routes().keySet();
         assertThat(routes.size())
                 .as("enumerated route count (a zero/tiny scan is a false green)")
-                // 2026-11-23 measured 294 annotation-registered operations (the live mapping adds
-                // springdoc/framework entries on top). A collapse below this means the scan broke.
                 .isGreaterThan(250);
         assertThat(annotatedRoutes(routes()))
                 .as("at least the endpoints migrated by task-859 must declare their atom")
                 .isNotEmpty();
     }
-
     @Test
     @DisplayName("no new route may be added without @PolicyChecked or a public-route declaration")
     void everyRouteIsAnnotatedOrBaselineListed() throws IOException {
         List<String> unannotated = unannotatedRoutes(routes());
-        // Printed on purpose: the baseline is maintained by copying these lines (with owner /
-        // reviewDate / reason) and must shrink as the annotation wave lands.
         unannotated.forEach(route -> System.out.println("[L2-BASELINE] " + route));
-
         List<String> problems = coverageProblems(unannotated, readBaseline());
         assertThat(problems).as("route coverage gate").isEmpty();
     }
-
     @Test
     @DisplayName("the coverage gate is falsifiable: a new unannotated route and a stale entry both fail")
     void coverageGateIsFalsifiable() {
@@ -117,7 +68,6 @@ class L2EndpointCoverageGuardTest {
                 .anyMatch(problem -> problem.contains("newly-added-without-a-gate"))
                 .anyMatch(problem -> problem.contains("already-annotated"));
     }
-
     @Test
     @DisplayName("baseline entries carry owner + reviewDate + reason, and never owner=task-859")
     void baselineIsWitnessedAnd859Free() throws IOException {
@@ -136,15 +86,10 @@ class L2EndpointCoverageGuardTest {
         }
         assertThat(problems).as("baseline entry contract").isEmpty();
     }
-
-    // ------------------------------------------------------------------ helpers
-
     private record RouteHandler(boolean annotated) {
     }
-
     private record BaselineEntry(String owner, String reviewDate, String reason) {
     }
-
     private Map<String, RouteHandler> routes() {
         Map<String, RouteHandler> routes = new LinkedHashMap<>();
         for (Class<?> controller : controllerClasses()) {
@@ -178,7 +123,6 @@ class L2EndpointCoverageGuardTest {
         }
         return routes;
     }
-
     private static List<Class<?>> controllerClasses() {
         ClassPathScanningCandidateComponentProvider scanner =
                 new ClassPathScanningCandidateComponentProvider(false);
@@ -187,8 +131,6 @@ class L2EndpointCoverageGuardTest {
         for (BeanDefinition candidate : scanner.findCandidateComponents(BASE_PACKAGE)) {
             try {
                 Class<?> type = Class.forName(candidate.getBeanClassName());
-                // Test-classpath fixtures (e.g. architectureprobe) are not product routes; a gate
-                // that counted them would either fail on test code or mask a real controller.
                 if (!isTestClasspath(type)) {
                     controllers.add(type);
                 }
@@ -202,13 +144,11 @@ class L2EndpointCoverageGuardTest {
                 .isNotEmpty();
         return controllers;
     }
-
     private static boolean isTestClasspath(Class<?> type) {
         var source = type.getProtectionDomain().getCodeSource();
         return source != null && source.getLocation() != null
                 && source.getLocation().toString().contains("test-classes");
     }
-
     private static String[] pathsOf(RequestMapping mapping) {
         if (mapping == null) {
             return new String[] {""};
@@ -216,7 +156,6 @@ class L2EndpointCoverageGuardTest {
         String[] paths = mapping.path().length > 0 ? mapping.path() : mapping.value();
         return paths.length > 0 ? paths : new String[] {""};
     }
-
     private static String combine(String typePath, String methodPath) {
         String left = typePath == null ? "" : typePath.trim();
         String right = methodPath == null ? "" : methodPath.trim();
@@ -224,7 +163,6 @@ class L2EndpointCoverageGuardTest {
                 + (right.startsWith("/") || right.isEmpty() ? right : "/" + right);
         return joined.isEmpty() ? "/" : joined.replaceAll("/{2,}", "/");
     }
-
     private static Set<String> annotatedRoutes(Map<String, RouteHandler> routes) {
         Set<String> annotated = new LinkedHashSet<>();
         routes.forEach((route, handler) -> {
@@ -234,7 +172,6 @@ class L2EndpointCoverageGuardTest {
         });
         return annotated;
     }
-
     private static List<String> unannotatedRoutes(Map<String, RouteHandler> routes) {
         List<String> unannotated = new ArrayList<>();
         for (Map.Entry<String, RouteHandler> route : routes.entrySet()) {
@@ -244,12 +181,6 @@ class L2EndpointCoverageGuardTest {
         }
         return unannotated;
     }
-
-    /**
-     * The gate itself, split out so {@link #coverageGateIsFalsifiable()} can prove it reports both
-     * directions: a new unannotated route (unexpected) and a baseline entry that no longer
-     * reproduces (stale).
-     */
     private static List<String> coverageProblems(List<String> unannotated,
                                                  Map<String, BaselineEntry> baseline) {
         List<String> problems = new ArrayList<>();
@@ -261,7 +192,6 @@ class L2EndpointCoverageGuardTest {
                 .forEach(route -> problems.add("stale baseline entry (annotated or removed): " + route));
         return problems;
     }
-
     private static boolean isExempt(String route) {
         String path = route.substring(route.indexOf(' ') + 1);
         if (route.startsWith("POST /api/v1/webhooks/")) {
@@ -274,7 +204,6 @@ class L2EndpointCoverageGuardTest {
         }
         return PUBLIC_ROUTES.contains(route);
     }
-
     private static Map<String, BaselineEntry> readBaseline() throws IOException {
         assertThat(Files.exists(BASELINE))
                 .as("L2 baseline missing: %s", BASELINE.toAbsolutePath())

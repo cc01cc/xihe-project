@@ -1,7 +1,6 @@
 package com.cc01cc.p.xihe.cp.chat.service;
 
 import com.cc01cc.p.xihe.cp.workspace.service.WorkspaceService;
-
 import com.cc01cc.p.xihe.cp.principal.service.AgentAvailabilityGuard;
 import com.cc01cc.p.xihe.cp.audit.AuditLogger;
 import com.cc01cc.p.xihe.cp.config.CpApiException;
@@ -27,7 +26,6 @@ import com.cc01cc.p.xihe.cp.auth.repository.UserRepository;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
 import java.time.Instant;
 import java.util.Collection;
 import java.util.LinkedHashMap;
@@ -40,32 +38,12 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.Comparator;
 
-/**
- * Session participants — CRUD, invariants and the two authorization paths.
- *
- * <p>The two paths are deliberately different:</p>
- * <ul>
- *   <li><b>manage</b> (add / change / remove a member) — the session owner, or whoever holds
- *       {@code MANAGE_WORKSPACE_AGENTS} in the session's workspace. An administrator may therefore
- *       <i>add people</i> to a conversation they do not own.</li>
- *   <li><b>send as</b> ({@code asParticipantId}) — only as a participant the caller is authorized
- *       to act for: themselves (HUMAN), or an agent principal in a session they own. Holding
- *       {@code MANAGE_WORKSPACE_AGENTS} never grants "speak on someone else's behalf"; that is
- *       speaking for someone else ({@code PARTICIPANT_CAP_DENIED}).</li>
- * </ul>
- *
- * <p>A roster row is a member or guard. The answering default is the separate 0..N
- * default-TO set; there is no privileged single role.</p>
- */
 @Service
 public class SessionParticipantService {
-
-    /** Capability keys exposed to the UI (click-time disable/prompt). */
     public static final String CAP_VIEW = "view";
     public static final String CAP_MANAGE = "manage";
     public static final String CAP_MENTION = "mention";
     public static final String CAP_SPEAK_AS = "speakAs";
-
     private static final Set<String> KINDS = Set.of(SessionParticipant.KIND_HUMAN,
             SessionParticipant.KIND_AGENT);
     private static final Set<String> ROLES = Set.of(SessionParticipant.ROLE_MEMBER,
@@ -75,7 +53,6 @@ public class SessionParticipantService {
     private static final Set<String> RESPONDS = Set.of(SessionParticipant.RESPOND_ALWAYS,
             SessionParticipant.RESPOND_WHEN_MENTIONED, SessionParticipant.RESPOND_JUDGE,
             SessionParticipant.RESPOND_MUTED);
-
     private final SessionParticipantRepository participantRepository;
     private final SessionParticipantCursorRepository cursorRepository;
     private final SessionRepository sessionRepository;
@@ -83,39 +60,20 @@ public class SessionParticipantService {
     private final UserRepository userRepository;
     private final WorkspaceService workspaceService;
     private final GrantAuthorizationService grantAuthorizationService;
-    /** The single visibility primitive (also used by SessionService). */
     private final SessionReadAccess sessionReadAccess;
-    /** Emits the canonical {@code action_atom_denied} deny stream. */
     private final RequesterAuthority requesterAuthority;
-    /**
-     * The existing HUMAN/AGENT cap resolver. It is the only source of {@code base};
-     * this service never recreates role/preset-to-atom mapping.
-     */
     private final ParticipantCapabilityService participantCapabilityService;
-    /** Absent means sessionPermission inherits the member's live base. */
     private final WorkspaceDefaultPermissionSource workspaceDefaultPermissionSource;
-    /** Permission edits and the explicit workspace-default reset are audited. */
     private final AuditLogger auditLogger;
     private final com.cc01cc.p.xihe.cp.scheduled.WakeScheduleProjectionService wakeScheduleProjectionService;
-    /** Session max sequence (clamp) + the derived unread aggregate. */
     private final EventStoreRepository eventStoreRepository;
-
     private static final org.slf4j.Logger logger =
             org.slf4j.LoggerFactory.getLogger(SessionParticipantService.class);
     private static final String EVENT_WAKE_DISPATCH = "wake_dispatch";
     private static final tools.jackson.databind.ObjectReader PAYLOAD_READER =
             new tools.jackson.databind.ObjectMapper().reader();
     private static final ObjectMapper PERMISSION_MAPPER = new ObjectMapper();
-
-    /** True when the unread aggregate may run as native PostgreSQL JSONB SQL. */
     private final boolean sqlUnreadAggregation;
-
-    /**
-     * Spring wires this constructor; {@code dataSource} decides whether the
-     * roster may aggregate unread mentions in PostgreSQL. On the H2 unit lane the answer is
-     * {@code false} and the Java fallback keeps running — the two paths must produce identical
-     * counts, and the PostgreSQL path has its own integration test.
-     */
     @org.springframework.beans.factory.annotation.Autowired
     public SessionParticipantService(SessionParticipantRepository participantRepository,
                                      SessionParticipantCursorRepository cursorRepository,
@@ -141,8 +99,6 @@ public class SessionParticipantService {
                         ? null : workspaceDefaultPermissionSource.getIfAvailable(),
                 auditLogger);
     }
-
-    /** H2 constructor: no {@code DataSource} ⇒ the Java aggregation path. */
     public SessionParticipantService(SessionParticipantRepository participantRepository,
                                      SessionParticipantCursorRepository cursorRepository,
                                      SessionRepository sessionRepository,
@@ -158,8 +114,6 @@ public class SessionParticipantService {
                 userRepository, workspaceService, grantAuthorizationService, wakeScheduleProjectionService,
                 eventStoreRepository, false, sessionReadAccess, requesterAuthority, null, null, null);
     }
-
-    /** Package-private seam for focused policy tests; production uses the Spring constructor. */
     SessionParticipantService(SessionParticipantRepository participantRepository,
                               SessionParticipantCursorRepository cursorRepository,
                               SessionRepository sessionRepository,
@@ -179,8 +133,6 @@ public class SessionParticipantService {
                 requesterAuthority, participantCapabilityService, workspaceDefaultPermissionSource,
                 null);
     }
-
-    /** Package-private seam with audit wiring for focused tests. */
     SessionParticipantService(SessionParticipantRepository participantRepository,
                               SessionParticipantCursorRepository cursorRepository,
                               SessionRepository sessionRepository,
@@ -200,7 +152,6 @@ public class SessionParticipantService {
                 eventStoreRepository, false, sessionReadAccess, requesterAuthority,
                 participantCapabilityService, workspaceDefaultPermissionSource, auditLogger);
     }
-
     private SessionParticipantService(SessionParticipantRepository participantRepository,
                                       SessionParticipantCursorRepository cursorRepository,
                                       SessionRepository sessionRepository,
@@ -230,7 +181,6 @@ public class SessionParticipantService {
         this.workspaceDefaultPermissionSource = workspaceDefaultPermissionSource;
         this.auditLogger = auditLogger;
     }
-
     private static boolean isPostgres(javax.sql.DataSource dataSource) {
         if (dataSource == null) {
             return false;
@@ -239,20 +189,14 @@ public class SessionParticipantService {
             String product = connection.getMetaData().getDatabaseProductName();
             return product != null && product.toLowerCase(java.util.Locale.ROOT).contains("postgresql");
         } catch (java.sql.SQLException unreadable) {
-            // A read-only optimisation must never fail the roster: fall back to the Java path.
             logger.warn("[LIFECYCLE] service=cp event=unread_aggregation_probe_failed reason={}",
                     unreadable.getClass().getSimpleName());
             return false;
         }
     }
-
-    /** Test/diagnostic seam: is the roster aggregating unread mentions in PostgreSQL right now? */
     boolean usesSqlUnreadAggregation() {
         return sqlUnreadAggregation;
     }
-
-    // ------------------------------------------------------------------ read
-
     @Transactional(readOnly = true)
     public ListView list(String actorId, String workspaceId, String sessionId) {
         Session session = requireVisibleSession(actorId, workspaceId, sessionId);
@@ -265,7 +209,6 @@ public class SessionParticipantService {
         }
         Map<UUID, String> humanNames = humanDisplayNames(rows);
         Map<UUID, AgentPrincipal> agents = agentPrincipals(rows);
-        // Unread is DERIVED once for the whole roster (one query + Java aggregation).
         Map<UUID, Integer> unread = derivedMentionCounts(session.getId(), cursorThresholds(cursors));
         List<ParticipantView> views = new ArrayList<>(rows.size());
         for (SessionParticipant row : rows) {
@@ -273,41 +216,18 @@ public class SessionParticipantService {
                     isSelfOwned(row, actorId, session, agents),
                     unread.getOrDefault(row.getId(), 0), workspaceId));
         }
-        // The three capability keys the UI gates its buttons on (never "click then 403").
         Map<String, Boolean> capabilities = new LinkedHashMap<>();
         capabilities.put(CAP_VIEW, true);
         capabilities.put(CAP_MANAGE, canManage(actorId, workspaceId, session));
         capabilities.put(CAP_MENTION, true);
-        // Single truth: the block is true exactly when some row is selfOwned. Owning the
-        // conversation does not by itself grant speak-as: the write path also requires a live agent
-        // principal for AGENT rows, so the block must not advertise what the click would refuse.
         capabilities.put(CAP_SPEAK_AS, views.stream().anyMatch(ParticipantView::selfOwned));
         return new ListView(views, capabilities);
     }
-
-    // ------------------------------------------------------------------ write
-
-    /**
-     * Advance ONE human participant's read pointer — the only write the pointer
-     * ever gets from a client.
-     *
-     * <p>Semantics frozen in `spec/session/user-channel.md` §2: <b>advance-only</b>
-     * ({@code max(现值, 请求值)}), clamped to the session's current max sequence, and
-     * <b>self-only</b> (HUMAN row whose {@code principal_id} is the caller). A candidate who is not
-     * the row's own human gets {@code 403 CURSOR_SELF_ONLY}; the pointer never regresses and no
-     * counter is written (unread is derived, §3).</p>
-     */
     @Transactional
     public CursorView advanceCursor(String actorId, String workspaceId, String sessionId,
                                     String participantId, Long requestedSeq) {
         UUID sessionUuid = parseUuid(sessionId, "SESSION_NOT_FOUND");
         UUID participantUuid = parseUuid(participantId, "PARTICIPANT_NOT_FOUND");
-        // The read cursor is session-scoped. A workspace-less (independent)
-        // session has no workspace id to compare, so the old equality made its cursor unreachable
-        // entirely. The workspace equality stays for workspace sessions (byte-identical); an
-        // independent session is authorized through the single visibility primitive instead
-        // (owner, or an enabled HUMAN participant) — the self-only check below still decides who
-        // may advance the pointer.
         Session session = sessionRepository.findById(sessionUuid)
                 .filter(found -> found.getWorkspaceId() == null
                         ? true
@@ -341,19 +261,15 @@ public class SessionParticipantService {
                 .getOrDefault(participantUuid, 0);
         return new CursorView(saved.getLastReadEventSeq(), unread, saved.getUpdatedAt());
     }
-
     @Transactional
     public ParticipantView add(String actorId, String workspaceId, String sessionId, AddRequest request) {
         Session session = requireVisibleSession(actorId, workspaceId, sessionId);
         requireManage(actorId, workspaceId, session);
-
         String kind = requireKind(request.principalKind());
         UUID principalId = parseUuid(request.principalId(), "PARTICIPANT_INVALID_PRINCIPAL");
         if (SessionParticipant.KIND_HUMAN.equals(kind)
                 && session.getUserId() != null
                 && session.getUserId().equals(principalId.toString())) {
-            // The owner is derived from sessions.user_id; persisting a HUMAN row would
-            // make the owner look like an ordinary TO/CC member.
             throw new CpApiException(HttpStatus.CONFLICT, "PARTICIPANT_ALREADY_EXISTS",
                     "The Session owner is derived from the Session row and is not a participant");
         }
@@ -374,7 +290,6 @@ public class SessionParticipantService {
                 ? SessionParticipant.defaultRespondPolicy(role)
                 : requireRespond(request.respondPolicy());
         int orderIndex = participantRepository.maxOrderIndex(session.getId()) + 10;
-
         SessionParticipant toSave = new SessionParticipant(
                 session.getId(), kind, principalId, role, orderIndex, wake, respond);
         toSave.setWakeConfig(wakeConfig);
@@ -389,27 +304,14 @@ public class SessionParticipantService {
                     session, kind, principalId, base));
         }
         SessionParticipant saved = participantRepository.save(toSave);
-        // Every participant gets a cursor; history counts as read (same rule as the backfill).
         cursorRepository.save(new SessionParticipantCursor(saved.getId(),
                 lastEventSequence(session.getId())));
-        // 参与者加入后立即同步 SCHEDULE 投影（同一事务；非 SCHEDULE 为 no-op）。
         wakeScheduleProjectionService.syncParticipant(saved, session);
         return toView(saved, null, humanDisplayName(saved),
                 isSelfOwned(saved, actorId, session, agentPrincipals(List.of(saved))), 0,
                 workspaceId);
     }
-
-    /** Participants are spaced by 10; the first row of an empty Session sits at 10. */
     private static final int ORDER_STEP = 10;
-
-    /**
-     * Adds (or promotes) an Agent participant as a default TO target. This is the
-     * session-creation counterpart of a composer selection: no role is invented, and an existing
-     * member merely gains the {@code to} delivery flag.
-     *
-     * <p>Idempotent and safe for a principal-null Session (returns early). Runs in the caller's
-     * transaction so the roster row, the cursor and the Session row commit together.</p>
-     */
     @Transactional
     public void ensureDefaultToParticipant(UUID sessionId, String agentPrincipalId) {
         if (sessionId == null || agentPrincipalId == null || agentPrincipalId.isBlank()) {
@@ -430,9 +332,6 @@ public class SessionParticipantService {
             return;
         }
         Session session = sessionRepository.findById(sessionId).orElse(null);
-        // The roster snapshot may already have written a first row at 10 before this default-TO
-        // insert runs. A fixed 10 therefore collides with uq_session_participants_order and turns
-        // session creation into a 500; append after the current max instead.
         int orderIndex = participantRepository.maxOrderIndex(sessionId) + ORDER_STEP;
         SessionParticipant row = new SessionParticipant(
                 sessionId, SessionParticipant.KIND_AGENT,
@@ -444,7 +343,6 @@ public class SessionParticipantService {
                 principalId, resolveBasePermissions(SessionParticipant.KIND_AGENT, principalId,
                         session == null ? null : session.getWorkspaceId())));
         SessionParticipant saved = participantRepository.save(row);
-        // A new default-TO Agent reads from the beginning.
         cursorRepository.save(new SessionParticipantCursor(saved.getId(), 0L));
     }
     @Transactional
@@ -455,7 +353,6 @@ public class SessionParticipantService {
         SessionParticipant row = participantRepository
                 .findByIdAndSessionId(parseUuid(participantId, "PARTICIPANT_NOT_FOUND"), session.getId())
                 .orElseThrow(SessionParticipantService::participantNotFound);
-
         if (request.role() != null && !request.role().isBlank()) {
             String role = requireRole(request.role());
             row.setRole(role);
@@ -467,7 +364,6 @@ public class SessionParticipantService {
             row.setRespondPolicy(requireRespond(request.respondPolicy()));
         }
         if (request.deliveryDefaults() != null) {
-            // Empty list is the explicit "clear" value; omitted (null) leaves the row untouched.
             row.setDeliveryDefaults(
                     SessionParticipantDeliveryDefaults.normalize(request.deliveryDefaults()));
         }
@@ -481,11 +377,9 @@ public class SessionParticipantService {
         }
         if (request.wakePolicy() != null && !request.wakePolicy().isBlank()) {
             String wake = requireWake(request.wakePolicy());
-            // D24/CLI 语义：非 SCHEDULE ⇒ config 显式清空，绝不残留旧调度参数。
             row.setWakePolicy(wake);
             row.setWakeConfig(requireValidWakeConfig(wake, request.wakeConfig()));
         } else if (request.wakeConfig() != null) {
-            // 策略未动、只改 config：按现有策略重新校验并落库（投影联动随 syncParticipant 发生）。
             row.setWakeConfig(requireValidWakeConfig(row.getWakePolicy(), request.wakeConfig()));
         }
         if (request.disabled() != null) {
@@ -498,7 +392,6 @@ public class SessionParticipantService {
                     saved.getId().toString(),
                     "mode=" + (saved.getSessionPermission() == null ? "inherit" : "explicit"));
         }
-        // 策略/配置/禁用或角色变更后同步投影；syncParticipant 自身幂等（非 SCHEDULE 即取消）。
         wakeScheduleProjectionService.syncParticipant(saved, session);
         SessionParticipantCursor savedCursor = cursorRepository.findById(saved.getId()).orElse(null);
         long savedThreshold = savedCursor == null || savedCursor.getLastReadEventSeq() == null
@@ -508,7 +401,6 @@ public class SessionParticipantService {
                 derivedMentionCounts(saved.getSessionId(), Map.of(saved.getId(), savedThreshold))
                         .getOrDefault(saved.getId(), 0), workspaceId);
     }
-
     @Transactional
     public void remove(String actorId, String workspaceId, String sessionId, String participantId) {
         Session session = requireVisibleSession(actorId, workspaceId, sessionId);
@@ -516,40 +408,17 @@ public class SessionParticipantService {
         SessionParticipant row = participantRepository
                 .findByIdAndSessionId(parseUuid(participantId, "PARTICIPANT_NOT_FOUND"), session.getId())
                 .orElseThrow(SessionParticipantService::participantNotFound);
-        // "Remove" is a soft disable. The row (and its cursor) stay so the UI can keep the
-        // line with a "disabled" badge and the audit trail keeps "this person was in the
-        // conversation". Hard deletion would silently drop the cursor history.
         if (row.getDisabledAt() == null) {
             row.setDisabledAt(Instant.now());
             participantRepository.save(row);
         }
         wakeScheduleProjectionService.cancelProjection(row);
-        // Idempotent: a second DELETE on an already-disabled row is a no-op 204, never a 500.
     }
-
-    // ------------------------------------------------------- speak-as authorization
-
-    /**
-     * The principal this run answers as. An explicit participant wins (the caller
-     * was already authorized by {@code authorizeAsParticipant}); otherwise the first enabled Agent
-     * in the Session's default TO set answers. A Session whose default TO set is empty has no
-     * responder — null is the correct answer, never a role fallback.
-     */
     @Transactional(readOnly = true)
     public UUID responderPrincipalIdFor(UUID sessionId, String responderParticipantId) {
         Responder responder = responderFor(sessionId, responderParticipantId);
         return responder == null ? null : responder.principalId();
     }
-
-    /**
-     * The responder as a <b>single value object</b>.
-     *
-     * <p>Same resolution as {@link #responderPrincipalIdFor} (an explicit participant wins,
-     * otherwise the first default-TO Agent; a session without either keeps {@code null}), but it also carries the
-     * {@code principalKind}. Callers must derive <b>both</b> the run attribution
-     * ({@code chat_runs.agent_principal_id}) and the run's capability from this one object — never
-     * re-resolve either side on its own, otherwise "A's cap" can end up driving "B's" message.</p>
-     */
     @Transactional(readOnly = true)
     public Responder responderFor(UUID sessionId, String responderParticipantId) {
         if (sessionId == null) {
@@ -566,11 +435,6 @@ public class SessionParticipantService {
         return row == null ? null : new Responder(row.getId(), row.getPrincipalKind(),
                 row.getPrincipalId());
     }
-
-    /**
-     * The Session's default TO set as responder values. Empty means "no default target"
-     * (a legal state); disabled rows and non-Agent rows are excluded at the source.
-     */
     @Transactional(readOnly = true)
     public List<Responder> defaultToResponders(UUID sessionId) {
         if (sessionId == null) {
@@ -580,7 +444,6 @@ public class SessionParticipantService {
                 .map(row -> new Responder(row.getId(), row.getPrincipalKind(), row.getPrincipalId()))
                 .toList();
     }
-
     private List<SessionParticipant> defaultToParticipants(UUID sessionId) {
         return participantRepository.findBySessionIdOrderByOrderIndexAsc(sessionId).stream()
                 .filter(row -> SessionParticipant.KIND_AGENT.equals(row.getPrincipalKind()))
@@ -588,8 +451,6 @@ public class SessionParticipantService {
                 .filter(SessionParticipant::hasDefaultTo)
                 .toList();
     }
-
-    /** The default TO set as participant ids, in roster order. */
     @Transactional(readOnly = true)
     public List<UUID> defaultToParticipantIds(UUID sessionId) {
         if (sessionId == null) {
@@ -597,12 +458,6 @@ public class SessionParticipantService {
         }
         return defaultToParticipants(sessionId).stream().map(SessionParticipant::getId).toList();
     }
-
-    /**
-     * Persists the effective TO selection as the Session's next-turn default. Only an
-     * enabled AGENT can carry the flag; a HUMAN TO target is a one-turn notification. {@code null}
-     * is a no-op so a caller that never resolved a selection cannot erase the stored one.
-     */
     @Transactional
     public void replaceDefaultTo(UUID sessionId, Collection<UUID> requested) {
         if (sessionId == null || requested == null) {
@@ -621,16 +476,7 @@ public class SessionParticipantService {
             }
         }
     }
-
-    /** The responder triple: participant, its kind, and the principal that actually answers. */
     public record Responder(UUID participantId, String principalKind, UUID principalId) {}
-
-    /**
-     * The participant row for a (session, principal) pair — used by the single
-     * assistant-write point to stamp durable message attribution. Empty when the pair has no row, so
-     * the caller persists NULL instead of guessing a participant (an attribution that is wrong is
-     * worse than an absent one).
-     */
     @Transactional(readOnly = true)
     public Optional<UUID> participantIdForPrincipal(UUID sessionId, UUID principalId) {
         if (sessionId == null || principalId == null) {
@@ -639,45 +485,19 @@ public class SessionParticipantService {
         return participantRepository.findFirstBySessionIdAndPrincipalId(sessionId, principalId)
                 .map(SessionParticipant::getId);
     }
-
-    /**
-     * First default-TO Agent principal lookup, kept at the service layer so controllers
-     * never inject a JPA repository (CpArchitectureTest's CONTROLLER_TO_REPOSITORY rule).
-     */
     @Transactional(readOnly = true)
     public Optional<UUID> defaultToPrincipalIdFor(UUID sessionId) {
         return participantRepository.defaultToPrincipalId(sessionId);
     }
-
-    /** Batched default-TO projection for list views — one query for the page. */
     @Transactional(readOnly = true)
     public Map<UUID, UUID> defaultToPrincipalIdsFor(Collection<UUID> sessionIds) {
         return participantRepository.defaultToPrincipalIds(sessionIds);
     }
-
-/**
-     * Authorization for {@code POST /api/v1/chat} with {@code asParticipantId}.
-     *
-     * <p>Adds nothing to the run yet — writing {@code chat_runs.agent_principal_id} belongs to the
-     * run-stamping path; this
-     * method is the gate that must stay in front of it.</p>
-     */
     @Transactional(readOnly = true)
     public SessionParticipant authorizeAsParticipant(String actorId, String workspaceId,
                                                      String sessionId, String asParticipantId) {
         return authorizeAsParticipantInTransaction(actorId, workspaceId, sessionId, asParticipantId);
     }
-
-    /**
-     * The wake path needs the same speak-as judgment as a <b>value</b>, not as
-     * an exception. The catch sits INSIDE this transactional method, so a refusal can never mark the
-     * caller's shared transaction rollback-only — that propagation is exactly what made
-     * {@code WakeDispatchService.fire()} fail at commit time with
-     * {@code UnexpectedRollbackException} and silently swallow the whole wake round.
-     *
-     * <p>One implementation: every check lives in {@link #authorizeAsParticipantInTransaction} and is
-     * shared with {@link #authorizeAsParticipant}; only the failure shape differs (value vs throw).</p>
-     */
     @Transactional(readOnly = true)
     public SpeakDecision judgeSpeakAs(String actorId, String workspaceId, String sessionId,
                                       String asParticipantId) {
@@ -688,43 +508,14 @@ public class SessionParticipantService {
             return SpeakDecision.refused(denied.getCode());
         }
     }
-
-    /** The wake path's refusal as a value; {@code code} is the same code the throwing path carries. */
     public record SpeakDecision(boolean allowed, String code) {
         static SpeakDecision permit() {
             return new SpeakDecision(true, null);
         }
-
         static SpeakDecision refused(String code) {
             return new SpeakDecision(false, code);
         }
     }
-
-    /**
-     * Gate every explicit TO target ({@code toParticipantIds}) through the <b>same</b>
-     * speak-as judgment as {@code asParticipantId} — a fan-out selector must not become an
-     * authorization bypass.
-     *
-     * <p>Two questions are separated here, and this method must not conflate them:</p>
-     * <ul>
-     *   <li><b>speak-as</b> — "may the caller act AS this participant?" stays in
-     *       {@link #authorizeAsParticipant}, including the impersonation refusal for another human
-     *       ({@code PARTICIPANT_CAP_DENIED}). That is the {@code asParticipantId} question and it does
-     *       not change.</li>
-     *   <li><b>deliverability</b> — "may the caller hand this participant a notification?" is what a
-     *       TO target actually asks. Its conditions are the ones CC observers have always used
-     *       (roster membership + enabled): the target must be visible to the caller, must belong to
-     *       THIS session, and must not be disabled. A human target is thereby legal, and an AGENT
-     *       target no longer needs the caller to own it — the same rule CC already applies.</li>
-     * </ul>
-     *
-     * <p>An AGENT-only whitelist would be <b>unreachable for the case it claims to block</b>: a human
-     * target other than the caller dies earlier in the speak-as gate with
-     * {@code 403 PARTICIPANT_CAP_DENIED}, so removing the whitelist alone would open only
-     * "TO yourself". The guard has to be a delivery check, not a disappearance.</p>
-     *
-     * @return authorized rows in the caller's selection order (first-seen, already de-duplicated)
-     */
     @Transactional(readOnly = true)
     public List<SessionParticipant> authorizeToTargets(String actorId, String workspaceId,
                                                        String sessionId, List<UUID> targetParticipantIds) {
@@ -738,13 +529,6 @@ public class SessionParticipantService {
         }
         return authorized;
     }
-
-    /**
-     * The TO target gate — <b>delivery</b> permission, deliberately NOT speak-as. A caller
-     * who may read this Session may notify any of its enabled participants (that is exactly what CC
-     * has always done); whether the caller could impersonate the target is a different question and
-     * is answered only for {@code asParticipantId}.
-     */
     private SessionParticipant authorizeDeliverableInTransaction(String actorId, String workspaceId,
                                                                  String sessionId, String targetId) {
         Session session = requireVisibleSession(actorId, workspaceId, sessionId);
@@ -757,7 +541,6 @@ public class SessionParticipantService {
         }
         return row;
     }
-
     private SessionParticipant authorizeAsParticipantInTransaction(String actorId, String workspaceId,
                                                                    String sessionId,
                                                                    String asParticipantId) {
@@ -772,13 +555,10 @@ public class SessionParticipantService {
         UUID actorUuid = parseUuid(actorId, "PARTICIPANT_CAP_DENIED");
         if (SessionParticipant.KIND_HUMAN.equals(row.getPrincipalKind())) {
             if (!actorUuid.equals(row.getPrincipalId())) {
-                // Speaking as another human is impersonation, not delegation.
                 throw capDenied();
             }
             return row;
         }
-        // AGENT: the caller must own the conversation; a workspace administrator who merely added
-        // the member may not speak for it.
         if (!actorId.equals(session.getUserId())) {
             throw capDenied();
         }
@@ -790,12 +570,7 @@ public class SessionParticipantService {
         }
         return row;
     }
-
-    // ------------------------------------------------------------------ helpers
-
     private Session requireVisibleSession(String actorId, String workspaceId, String sessionId) {
-        // Same SessionReadAccess decision as the read faces; the roster face
-        // keeps its shipped 403 SESSION_ACCESS_DENIED shape (error shape is frozen per face).
         SessionReadAccess.Resolved resolved = sessionReadAccess.resolve(actorId, workspaceId, sessionId);
         if (!resolved.access().rosterAllowed()) {
             throw new CpApiException(HttpStatus.FORBIDDEN, "SESSION_ACCESS_DENIED",
@@ -803,12 +578,6 @@ public class SessionParticipantService {
         }
         return resolved.session();
     }
-
-    /**
-     * "All" is the reserved @all token; no participant may claim it as a display name.
-     * the HUMAN check reads the display source (username), so a user whose
-     * username is "all" can never bypass the reserved @all token via a stale name field.
-     */
     private void requireDisplayNameNotReserved(String kind, UUID principalId) {
         String displayName = null;
         if (SessionParticipant.KIND_AGENT.equals(kind)) {
@@ -823,13 +592,6 @@ public class SessionParticipantService {
                     "The display name 'all' is reserved for @all");
         }
     }
-
-    /**
-     * The display name of a participant row's principal — AGENT →
-     * {@code agent_principals.name}, HUMAN → the user's display name. Same sources as the roster
-     * view, so a wake prompt that names its addressee can never disagree with what the roster
-     * shows. Null when the principal row is gone (such a wake is refused earlier anyway).
-     */
     public String displayNameOf(SessionParticipant row) {
         if (row == null || row.getPrincipalId() == null) {
             return null;
@@ -841,20 +603,14 @@ public class SessionParticipantService {
         return userRepository.findById(row.getPrincipalId())
                 .map(SessionParticipantService::displayNameOf).orElse(null);
     }
-
     private void requireManage(String actorId, String workspaceId, Session session) {
         if (!canManage(actorId, workspaceId, session)) {
-            // The participant-face denial joins the canonical
-            // action_atom_denied stream; the face atom is MANAGE_WORKSPACE_AGENTS, and a subject
-            // denied here holds it from no source (B4: atom layer only, never audit_logs).
             requesterAuthority.logActionAtomDenied(ToolFaceRegistry.ACTION_MANAGE_WORKSPACE_AGENTS,
                     uuidOrNull(actorId), uuidOrNull(workspaceId));
             throw new CpApiException(HttpStatus.FORBIDDEN, "PARTICIPANT_MANAGE_FORBIDDEN",
                     "Managing participants requires the session owner or MANAGE_WORKSPACE_AGENTS");
         }
     }
-
-    /** uuid or {@code null} (logged as {@code -} in the deny stream); never throws. */
     private static UUID uuidOrNull(String value) {
         if (value == null || value.isBlank()) {
             return null;
@@ -865,8 +621,6 @@ public class SessionParticipantService {
             return null;
         }
     }
-
-    /** AGENT participants of a page, fetched once — displayName, source and selfOwned all read it. */
     private Map<UUID, AgentPrincipal> agentPrincipals(List<SessionParticipant> rows) {
         List<UUID> agentIds = rows.stream()
                 .filter(row -> SessionParticipant.KIND_AGENT.equals(row.getPrincipalKind()))
@@ -883,17 +637,6 @@ public class SessionParticipantService {
         }
         return byId;
     }
-
-    /**
-     * Can the caller send <b>as this row</b>? One predicate, two projections — the per-row
-     * {@code selfOwned} flag and the block-level {@code speakAs} (true when any row is selfOwned), so
-     * the two can never disagree.
-     *
-     * <p>Mirrors {@link #authorizeAsParticipant} exactly; that method stays the authority and this one
-     * only predicts it: speaking is the conversation owner's right (a workspace administrator is
-     * never allowed), a HUMAN may speak as themselves, and an AGENT may be spoken for by the
-     * conversation owner when that agent is an active organization member.</p>
-     */
     private boolean isSelfOwned(SessionParticipant row, String actorId, Session session,
                                 Map<UUID, AgentPrincipal> agents) {
         if (actorId == null || session == null || !actorId.equals(session.getUserId())
@@ -910,12 +653,9 @@ public class SessionParticipantService {
         }
         return true;
     }
-
     private boolean canManage(String actorId, String workspaceId, Session session) {
-        // One implementation (SessionReadAccess), no duplicate manager predicate.
         return sessionReadAccess.canManage(actorId, workspaceId, session);
     }
-
     private void requirePrincipalExists(String kind, UUID principalId) {
         if (SessionParticipant.KIND_HUMAN.equals(kind)) {
             if (!userRepository.existsById(principalId)) {
@@ -930,41 +670,17 @@ public class SessionParticipantService {
                     "A disabled agent principal cannot join a session");
         }
     }
-
-    /**
-     * The session's current max {@code context_events.sequence} — 0 for a session with no events.
-     *
-     * <p>This is the clamp ceiling for the read cursor. It also keeps the rule
-     * ("a participant reads from the moment it joined") true on the runtime creation path, not only
-     * where the data was backfilled.</p>
-     */
     private long lastEventSequence(UUID sessionId) {
         return eventStoreRepository.findTopBySessionIdOrderBySequenceDesc(sessionId.toString())
                 .map(event -> event.getSequence() == null ? 0L : event.getSequence())
                 .orElse(0L);
     }
-
-    /**
-     * {@code participantId → unread mention count} for one session.
-     *
-     * <p>Unread is a <b>derived</b> value: notify rows whose {@code sequence} is past that
-     * participant's pointer. It is deliberately not a stored counter
-     * (`spec/session/user-channel.md` §3).</p>
-     *
-     * <p><b>Dialect-neutral on purpose:</b> the events are fetched with a plain derived query and
-     * the {@code payload} JSON is interpreted in Java, because {@code payload->>'outcome'} is
-     * PostgreSQL-only syntax that H2 ({@code MODE=PostgreSQL}) rejects with {@code SQL 42000}. The
-     * rule: <em>any new native SQL needs a test that really executes it on the test database's
-     * dialect</em> — a mocked repository cannot prove it.</p>
-     */
     private Map<UUID, Integer> derivedMentionCounts(UUID sessionId,
                                                     Map<UUID, Long> cursorSeqByParticipant) {
         if (cursorSeqByParticipant == null || cursorSeqByParticipant.isEmpty()) {
             return Map.of();
         }
         if (sqlUnreadAggregation) {
-            // Aggregate in PostgreSQL. The response is a handful of
-            // (participantId, count) rows instead of every wake event of the session in Java.
             Map<UUID, Integer> aggregated = new LinkedHashMap<>();
             for (Object[] row : eventStoreRepository
                     .countUnreadMentionsByParticipant(sessionId.toString())) {
@@ -978,12 +694,6 @@ public class SessionParticipantService {
         }
         return derivedMentionCountsInJava(sessionId, cursorSeqByParticipant);
     }
-
-    /**
-     * Java fallback for the derived aggregate — kept for the H2 unit lane and as the parity
-     * reference for the PostgreSQL query. It loads every wake event of the session, so it must not be
-     * the production path for long sessions (a 20k-event session costs ~74 MB of heap).
-     */
     private Map<UUID, Integer> derivedMentionCountsInJava(UUID sessionId,
                                                          Map<UUID, Long> cursorSeqByParticipant) {
         List<ContextEvent> events = eventStoreRepository
@@ -1008,11 +718,6 @@ public class SessionParticipantService {
         }
         return counts;
     }
-
-    /**
-     * The {@code participantId} of a {@code wake_dispatch} row whose outcome is {@code notify}, or
-     * {@code null} for every other row (other outcomes are not unread mentions).
-     */
     private static String notifyTargetParticipant(String payloadJson) {
         if (payloadJson == null || payloadJson.isBlank()) {
             return null;
@@ -1025,20 +730,17 @@ public class SessionParticipantService {
             String participantId = payload.path("participantId").asText(null);
             return participantId == null || participantId.isBlank() ? null : participantId;
         } catch (tools.jackson.core.JacksonException malformed) {
-            // A payload we cannot parse cannot be attributed to a participant — log it, never guess.
             logger.warn("[LIFECYCLE] service=cp event=wake_dispatch_payload_unparsable reason={}",
                     malformed.getClass().getSimpleName());
             return null;
         }
     }
-
     private static Map<UUID, Long> cursorThresholds(Map<UUID, SessionParticipantCursor> cursors) {
         Map<UUID, Long> thresholds = new LinkedHashMap<>();
         cursors.forEach((participantId, cursor) -> thresholds.put(participantId,
                 cursor.getLastReadEventSeq() == null ? 0L : cursor.getLastReadEventSeq()));
         return thresholds;
     }
-
     private ParticipantView toView(SessionParticipant row, SessionParticipantCursor cursor,
                                      String humanDisplayName, boolean selfOwned, int unreadMentions,
                                      String workspaceId) {
@@ -1060,8 +762,6 @@ public class SessionParticipantService {
                 row.getRole(), row.getOrderIndex(), row.getWakePolicy(), row.getRespondPolicy(),
                 SessionParticipantDeliveryDefaults.viewOf(row.getDeliveryDefaults()),
                 row.getCreatedAt(), row.getDisabledAt(),
-                // displayName: AGENT → agent_principals.name; HUMAN → the user display name (a group chat
-                // must never show a raw UUID as "who said this"). null only when it cannot be resolved.
                 principal == null ? humanDisplayName : principal.getName(),
                 principal == null ? null : principal.getDefaultModelProvider(),
                 principal == null ? null : principal.getDefaultModelName(),
@@ -1070,11 +770,6 @@ public class SessionParticipantService {
                 permissionViews(base), session == null ? null : permissionViews(session),
                 permissionViews(effective));
     }
-
-    /**
-     * HUMAN rows: resolve the name in one batch so a long participant list does not do N+1 lookups.
-     * Only HUMAN rows are looked up; AGENT display names come from agent_principals.
-     */
     private Map<UUID, String> humanDisplayNames(List<SessionParticipant> rows) {
         List<UUID> humanIds = rows.stream()
                 .filter(row -> SessionParticipant.KIND_HUMAN.equals(row.getPrincipalKind()))
@@ -1094,7 +789,6 @@ public class SessionParticipantService {
         }
         return names;
     }
-
     private String humanDisplayName(SessionParticipant row) {
         if (!SessionParticipant.KIND_HUMAN.equals(row.getPrincipalKind()) || row.getPrincipalId() == null) {
             return null;
@@ -1103,12 +797,6 @@ public class SessionParticipantService {
                 .map(SessionParticipantService::displayNameOf)
                 .orElse(null);
     }
-
-    /**
-     * A human participant is shown by {@code username} — the v29 NameFormat
-     * identity (users.username is NOT NULL and unique). Returning null here means "the
-     * user record is gone", which the UI renders as an unknown-user placeholder rather than a UUID.
-     */
     static String displayNameOf(User user) {
         if (user == null) {
             return null;
@@ -1116,12 +804,9 @@ public class SessionParticipantService {
         String username = user.getUsername();
         return username != null && !username.isBlank() ? username : null;
     }
-
-    /** An agent participant is an organization member, not a personal resource. */
     private static String sourceOf(AgentPrincipal principal) {
         return "organization";
     }
-
     private static String requireKind(String value) {
         if (value == null || !KINDS.contains(value)) {
             throw new CpApiException(HttpStatus.BAD_REQUEST, "PARTICIPANT_INVALID_KIND",
@@ -1129,7 +814,6 @@ public class SessionParticipantService {
         }
         return value;
     }
-
     private static String requireRole(String value) {
         if (!ROLES.contains(value)) {
             throw new CpApiException(HttpStatus.BAD_REQUEST, "PARTICIPANT_INVALID_ROLE",
@@ -1137,12 +821,6 @@ public class SessionParticipantService {
         }
         return value;
     }
-
-    /**
-     * SCHEDULE 必须带合法 wake_config——intervalSeconds 必填
-     * 且 ≥60（对齐 30s tick 与 CHECK 约束）；jitterSeconds/maxConcurrent 可选。
-     * 非 SCHEDULE ⇒ config 必须为 null（显式清除语义，与 CLI 一致）；传了就是 400。
-     */
     static tools.jackson.databind.JsonNode requireValidWakeConfig(
             String wakePolicy, java.util.Map<String, Object> wakeConfig) {
         boolean schedule = SessionParticipant.WAKE_SCHEDULE.equals(wakePolicy);
@@ -1175,7 +853,6 @@ public class SessionParticipantService {
         }
         return new tools.jackson.databind.ObjectMapper().valueToTree(wakeConfig);
     }
-
     private static String requireWake(String value) {
         if (!WAKES.contains(value)) {
             throw new CpApiException(HttpStatus.BAD_REQUEST, "PARTICIPANT_INVALID_WAKE_POLICY",
@@ -1183,7 +860,6 @@ public class SessionParticipantService {
         }
         return value;
     }
-
     private static String requireRespond(String value) {
         if (!RESPONDS.contains(value)) {
             throw new CpApiException(HttpStatus.BAD_REQUEST, "PARTICIPANT_INVALID_RESPOND_POLICY",
@@ -1191,13 +867,6 @@ public class SessionParticipantService {
         }
         return value;
     }
-
-    // ------------------------------------------------------- permission projection
-
-    /**
-     * The live base cap of the participant's principal. This delegates to the existing
-     * HUMAN/AGENT resolver; it deliberately does not translate a role name into atoms here.
-     */
     private Set<GrantIntersectionEvaluator.PermissionAtom> resolveBasePermissions(
             String principalKind, UUID principalId, String workspaceId) {
         if (participantCapabilityService == null || principalId == null
@@ -1211,15 +880,11 @@ public class SessionParticipantService {
             return cap == null || !cap.isArray()
                     ? Set.of() : new GrantIntersectionEvaluator().parse(cap);
         } catch (RuntimeException unreadable) {
-            // Permission reads fail closed. The roster itself remains readable; the UI can say
-            // that the base is unavailable instead of rendering a guessed permission set.
             logger.warn("[POLICY] event=session_participant_base_unavailable participantId={}"
                             + " reason={}", principalId, unreadable.getClass().getSimpleName());
             return Set.of();
         }
     }
-
-    /** A missing workspace default means the new row inherits the member's live base. */
     private String[] defaultSessionPermission(Session session, String principalKind,
                                               UUID principalId,
                                               Set<GrantIntersectionEvaluator.PermissionAtom> base) {
@@ -1244,7 +909,6 @@ public class SessionParticipantService {
             return null;
         }
     }
-
     private Set<GrantIntersectionEvaluator.PermissionAtom> validateSessionPermission(
             List<PermissionAtomInput> requested,
             Set<GrantIntersectionEvaluator.PermissionAtom> base) {
@@ -1280,7 +944,6 @@ public class SessionParticipantService {
         }
         return atoms;
     }
-
     private static Set<GrantIntersectionEvaluator.PermissionAtom> intersectWithBase(
             Set<GrantIntersectionEvaluator.PermissionAtom> candidate,
             Set<GrantIntersectionEvaluator.PermissionAtom> base) {
@@ -1296,7 +959,6 @@ public class SessionParticipantService {
         }
         return Set.copyOf(intersection);
     }
-
     private static boolean isCoveredBy(GrantIntersectionEvaluator.PermissionAtom candidate,
                                        Set<GrantIntersectionEvaluator.PermissionAtom> base) {
         return base.stream().anyMatch(atom ->
@@ -1304,7 +966,6 @@ public class SessionParticipantService {
                         && ToolFaceRegistry.resourceCovers(candidate.actionClass(),
                         atom.resource(), candidate.resource()));
     }
-
     private static String[] encodePermissions(
             Set<GrantIntersectionEvaluator.PermissionAtom> permissions) {
         List<String> encoded = permissions.stream()
@@ -1323,7 +984,6 @@ public class SessionParticipantService {
                 .toList();
         return encoded.toArray(String[]::new);
     }
-
     private static Set<GrantIntersectionEvaluator.PermissionAtom> decodePermissions(
             String[] encoded) {
         if (encoded == null) {
@@ -1342,7 +1002,6 @@ public class SessionParticipantService {
                 atoms.add(new GrantIntersectionEvaluator.PermissionAtom(action.asText(),
                         resource == null ? "*" : resource.asText()));
             } catch (RuntimeException invalidAtom) {
-                // Stored data is untrusted. A malformed row grants nothing rather than widening.
                 logger.warn("[POLICY] event=session_participant_permission_unreadable reason={}",
                         invalidAtom.getClass().getSimpleName());
                 return Set.of();
@@ -1350,7 +1009,6 @@ public class SessionParticipantService {
         }
         return Set.copyOf(atoms);
     }
-
     private static List<PermissionAtomView> permissionViews(
             Set<GrantIntersectionEvaluator.PermissionAtom> permissions) {
         return permissions.stream()
@@ -1359,16 +1017,9 @@ public class SessionParticipantService {
                 .map(atom -> new PermissionAtomView(atom.actionClass(), atom.resource()))
                 .toList();
     }
-
     private static String atomLabel(GrantIntersectionEvaluator.PermissionAtom atom) {
         return atom.actionClass() + "@" + atom.resource();
     }
-
-    /**
-     * Runtime ceiling for one responder. {@code null} means the row inherits base and therefore
-     * contributes no extra level; an explicit empty set denies every tool permission in the
-     * session. A missing/invalid participant is an authorization failure, not an inherit.
-     */
     @Transactional(readOnly = true)
     public Set<GrantIntersectionEvaluator.PermissionAtom> sessionPermissionCeiling(
             String sessionId, String participantId) {
@@ -1379,7 +1030,6 @@ public class SessionParticipantService {
                 .orElseThrow(() -> new IllegalArgumentException("Responder participant not found"));
         return row.getSessionPermission() == null ? null : decodePermissions(row.getSessionPermission());
     }
-
     private static UUID parseUuid(String value, String code) {
         try {
             return UUID.fromString(value);
@@ -1387,24 +1037,18 @@ public class SessionParticipantService {
             throw new CpApiException(HttpStatus.BAD_REQUEST, code, "A valid UUID is required");
         }
     }
-
     private static CpApiException participantNotFound() {
         return new CpApiException(HttpStatus.NOT_FOUND, "PARTICIPANT_NOT_FOUND",
                 "Session participant not found");
     }
-
     private static CpApiException principalNotFound() {
         return new CpApiException(HttpStatus.NOT_FOUND, "PARTICIPANT_PRINCIPAL_NOT_FOUND",
                 "The referenced principal does not exist");
     }
-
     private static CpApiException capDenied() {
         return new CpApiException(HttpStatus.FORBIDDEN, "PARTICIPANT_CAP_DENIED",
                 "You may only send as a participant you are authorized for");
     }
-
-    // ------------------------------------------------------------------ views
-
     public record AddRequest(String principalKind, String principalId, String role,
                              String wakePolicy, String respondPolicy,
                              java.util.Map<String, Object> wakeConfig,
@@ -1419,7 +1063,6 @@ public class SessionParticipantService {
                     deliveryDefaults, false, null);
         }
     }
-
     public record UpdateRequest(String role, String wakePolicy, String respondPolicy,
                                 Boolean disabled,
                                 java.util.Map<String, Object> wakeConfig,
@@ -1434,9 +1077,7 @@ public class SessionParticipantService {
                     false, null);
         }
     }
-
     public record CursorView(Long lastReadEventSeq, Integer mentionCount, Instant updatedAt) {}
-
     public record ParticipantView(UUID participantId, String principalKind, UUID principalId,
                                   String role, Integer orderIndex, String wakePolicy,
                                   String respondPolicy, List<String> deliveryDefaults,
@@ -1448,7 +1089,6 @@ public class SessionParticipantService {
                                   List<PermissionAtomView> basePermission,
                                   List<PermissionAtomView> sessionPermission,
                                   List<PermissionAtomView> effectivePermission) {
-        /** Test/host constructor: absent permission fields mean "not projected". */
         public ParticipantView(UUID participantId, String principalKind, UUID principalId,
                                String role, Integer orderIndex, String wakePolicy,
                                String respondPolicy, List<String> deliveryDefaults,
@@ -1463,17 +1103,9 @@ public class SessionParticipantService {
                     readCursor, List.of(), null, List.of());
         }
     }
-
     public record ListView(List<ParticipantView> participants, Map<String, Boolean> capabilities) {}
-
     public record PermissionAtomInput(String actionClass, String resource) {}
-
     public record PermissionAtomView(String actionClass, String resource) {}
-
-    /**
-     * Permission-default seam. Implementations return the workspace default atom array or null when the
-     * workspace has no configured default.
-     */
     @FunctionalInterface
     public interface WorkspaceDefaultPermissionSource {
         JsonNode permissionsFor(String workspaceId, String principalKind, UUID principalId);

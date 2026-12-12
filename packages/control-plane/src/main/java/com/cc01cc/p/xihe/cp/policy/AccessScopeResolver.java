@@ -3,46 +3,18 @@ package com.cc01cc.p.xihe.cp.policy;
 import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.config.TenantContext;
 import com.cc01cc.p.xihe.cp.workspace.repository.WorkspaceRepository;
-
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
-
 import java.util.UUID;
 
-/**
- * Resolves the request scope for grant evaluation and binding writes.
- *
- * <p><b>Trusted inputs only</b> — a request parameter never decides scope:</p>
- *
- * <ul>
- *   <li>the effective workspace that {@code TenantContextInterceptor} already resolved and
- *       member-validated for this request ({@code TenantContext#getWorkspaceId()});</li>
- *   <li>a workspace id taken from the <em>route or the resource row</em>, which is accepted only
- *       after an independent membership check — a caller cannot widen its own scope by putting a
- *       foreign workspace id in the path, a query parameter or a header.</li>
- * </ul>
- *
- * <p>The membership check admits the administrator fallback
- * {@link AuthzContext#canWorkspaceAdmin(UUID, UUID)}. Without it this resolver and its call sites
- * disagree about instance administrators: an {@code instance:admin} holder administers every
- * workspace by capability but would be rejected here before its atoms get evaluated. The fallback
- * grants nothing by itself — the caller still has to pass the atom evaluation that follows.</p>
- *
- * <p>A client-supplied {@code scope}/{@code scopeId} value is never used as a source; if it
- * contradicts the resolved scope the request is rejected ({@code 400 INVALID_SCOPE}) instead of
- * silently honouring one side.</p>
- */
 @Component
 public class AccessScopeResolver {
-
     private static final Logger logger = LoggerFactory.getLogger(AccessScopeResolver.class);
-
     private final WorkspaceRepository workspaceRepository;
     private final WorkspaceMembershipService memberships;
     private final AuthzContext authzContext;
-
     public AccessScopeResolver(WorkspaceRepository workspaceRepository,
                                WorkspaceMembershipService memberships,
                                AuthzContext authzContext) {
@@ -50,8 +22,6 @@ public class AccessScopeResolver {
         this.memberships = memberships;
         this.authzContext = authzContext;
     }
-
-    /** The scope of the current request: the tenant-resolved workspace, else instance. */
     public AccessScope resolveRequestScope() {
         String workspaceId = TenantContext.getWorkspaceId();
         if (workspaceId == null || workspaceId.isBlank()) {
@@ -59,25 +29,13 @@ public class AccessScopeResolver {
         }
         return AccessScope.workspace(parseWorkspaceId(workspaceId));
     }
-
-    /**
-     * Scope of a route path segment ({@code /api/v1/workspaces/{workspaceId}/...}). The id is
-     * never trusted as a scope by itself: the caller must be a member of that workspace.
-     */
     public AccessScope resolveRouteScope(String routeWorkspaceId) {
         return resolveMemberWorkspaceScope(routeWorkspaceId, "route");
     }
-
-    /**
-     * Scope of the workspace that owns the resource being addressed (session owner workspace,
-     * workspace agent binding, ...). Same rule as {@link #resolveRouteScope(String)}.
-     */
     public AccessScope resolveResourceScope(String ownerWorkspaceId) {
         return resolveMemberWorkspaceScope(ownerWorkspaceId, "resource");
     }
-
     private AccessScope resolveMemberWorkspaceScope(String rawWorkspaceId, String origin) {
-        // Malformed ids surface as 400 INVALID_WORKSPACE_ID from the shared tenant helper.
         String normalized = TenantContext.normalizeWorkspaceId(rawWorkspaceId);
         if (normalized == null) {
             return resolveRequestScope();
@@ -97,9 +55,6 @@ public class AccessScopeResolver {
         }
         boolean active = workspaceRepository.findByIdAndDeletedAtIsNull(workspaceId).isPresent();
         boolean member = memberships.isMember(workspaceId, userUuid);
-        // An instance administrator is not a member of the workspaces it
-        // administers, so the membership gate alone would contradict decision #15. The atom
-        // evaluation that follows this resolver still decides whether the action is allowed.
         boolean workspaceAdmin = !member && authzContext.canWorkspaceAdmin(userUuid, workspaceId);
         if (!active || !(member || workspaceAdmin)) {
             logger.warn("[POLICY] event=scope_resolution_denied origin={} reason=not_member", origin);
@@ -108,12 +63,6 @@ public class AccessScopeResolver {
         }
         return AccessScope.workspace(workspaceId);
     }
-
-    /**
-     * Rejects a client-supplied scope that contradicts the resolved one. Absent values are fine
-     * (they are simply not a source). This is the "do not trust request parameters" gate for the
-     * binding API, which denormalizes {@code scope} for readability only.
-     */
     public void requireClientScopeConsistent(AccessScope resolved, String requestedScopeType,
                                              String requestedScopeId) {
         if (requestedScopeType == null || requestedScopeType.isBlank()) {
@@ -136,7 +85,6 @@ public class AccessScopeResolver {
                     "The requested scope does not match the resolved request scope");
         }
     }
-
     private static UUID parseWorkspaceId(String workspaceId) {
         try {
             return UUID.fromString(workspaceId);
@@ -146,4 +94,3 @@ public class AccessScopeResolver {
         }
     }
 }
-

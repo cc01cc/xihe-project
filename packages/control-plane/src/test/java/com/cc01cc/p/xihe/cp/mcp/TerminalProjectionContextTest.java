@@ -13,7 +13,6 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Import;
 import org.springframework.data.jpa.repository.config.EnableJpaRepositories;
 import org.springframework.test.context.ActiveProfiles;
-
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 
@@ -40,7 +39,6 @@ class TerminalProjectionContextTest {
     private TerminalSandboxRepository repository;
     @Autowired
     private EntityManagerFactory entityManagerFactory;
-
     @Test
     void contextDiscoversProjectionRepositoryAndEntity() {
         assertSame(registry, projection);

@@ -17,12 +17,9 @@ import java.util.HexFormat;
 import java.util.List;
 import java.util.function.Predicate;
 
-/** Read-only, symlink-safe traversal helpers for harness source trees. */
 final class HarnessFileTree {
-
     private HarnessFileTree() {
     }
-
     static Path realRoot(Path configured) throws IOException {
         if (configured == null) {
             throw new IOException("Harness source root is not configured");
@@ -34,7 +31,6 @@ final class HarnessFileTree {
         }
         return absolute.toRealPath();
     }
-
     static List<Path> files(Path root, Predicate<Path> filter, int maxFiles)
             throws IOException {
         Path realRoot = realRoot(root);
@@ -54,7 +50,6 @@ final class HarnessFileTree {
                         }
                         return FileVisitResult.CONTINUE;
                     }
-
                     @Override
                     public FileVisitResult visitFile(
                             Path file, BasicFileAttributes attributes) throws IOException {
@@ -76,7 +71,6 @@ final class HarnessFileTree {
                 });
         return List.copyOf(files);
     }
-
     static Path contained(Path root, String relative) throws IOException {
         if (relative == null || relative.isBlank()) {
             throw new IOException("Source path is empty");
@@ -95,7 +89,6 @@ final class HarnessFileTree {
         }
         return real;
     }
-
     static String metadataHash(Path root, List<Path> files) {
         Path realRoot;
         try {
@@ -120,7 +113,6 @@ final class HarnessFileTree {
         }
         return sha256(value.toString());
     }
-
     static String sha256(String value) {
         try {
             byte[] digest = MessageDigest.getInstance("SHA-256")

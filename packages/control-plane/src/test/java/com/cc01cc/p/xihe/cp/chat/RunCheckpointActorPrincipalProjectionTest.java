@@ -25,23 +25,15 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
-
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * The public checkpoint slice projection exposes the run's
- * actor principal (chat_runs.agent_principal_id) as a
- * nullable field — a row without a stamp keeps null, no migration needed.
- */
 class RunCheckpointActorPrincipalProjectionTest extends AbstractH2Test {
-
     @Autowired
     private UserRepository userRepository;
     @Autowired
@@ -54,17 +46,14 @@ class RunCheckpointActorPrincipalProjectionTest extends AbstractH2Test {
     private RunCheckpointRepository checkpointRepository;
     @Autowired
     private JwtTokenProvider jwtTokenProvider;
-
     @DynamicPropertySource
     static void configureProperties(DynamicPropertyRegistry registry) {
         registry.add("cp.mcp.runtime-url", () -> "http://127.0.0.1:9");
     }
-
     private String authToken;
     private String userId;
     private String workspaceId;
     private String sessionId;
-
     @BeforeEach
     void setUpFixtures() {
         String email = "cp-actor-" + UUID.randomUUID().toString().substring(0, 8) + "@test.com";
@@ -78,13 +67,11 @@ class RunCheckpointActorPrincipalProjectionTest extends AbstractH2Test {
         Workspace workspace = workspaceFixture.createOwnedWorkspace("cp-actor-workspace", userId);
         workspaceId = workspace.getId().toString();
         authToken = jwtTokenProvider.createAccessToken(userId, email, "USER", workspaceId, 0);
-
         sessionId = UUID.randomUUID().toString();
         Session session = new Session(workspaceId, userId, "Actor Session");
         session.setId(UUID.fromString(sessionId));
         sessionRepository.save(session);
     }
-
     private String seedRun(UUID agentPrincipalId) {
         String runId = UUID.randomUUID().toString();
         ChatRun run = new ChatRun(runId, sessionId, userId, workspaceId,
@@ -94,7 +81,6 @@ class RunCheckpointActorPrincipalProjectionTest extends AbstractH2Test {
         chatRunRepository.save(run);
         return runId;
     }
-
     private void seedCheckpoint(String sliceRef, String sourceRunId) {
         RunCheckpoint row = new RunCheckpoint();
         row.setId(UUID.randomUUID());
@@ -110,35 +96,28 @@ class RunCheckpointActorPrincipalProjectionTest extends AbstractH2Test {
         row.setUpdatedAt(Instant.now());
         checkpointRepository.save(row);
     }
-
     private ResponseEntity<List> listCheckpoints() {
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(authToken);
         return restClient.exchange(url("/api/v1/workspaces/" + workspaceId + "/checkpoints"),
                 HttpMethod.GET, new HttpEntity<>(headers), List.class);
     }
-
     @Test
     void listProjectsActorPrincipalIdFromChatRun() {
         UUID principalId = UUID.randomUUID();
         String runId = seedRun(principalId);
         seedCheckpoint("refs/xihe/slices/1757980000000-actor", runId);
-
         ResponseEntity<List> response = listCheckpoints();
-
         assertEquals(HttpStatus.OK, response.getStatusCode());
         Map<?, ?> view = (Map<?, ?>) response.getBody().get(0);
         assertEquals(principalId.toString(), view.get("actorPrincipalId"));
         assertEquals(runId, view.get("sourceRunId"));
     }
-
     @Test
     void listLeavesActorPrincipalIdNullForLegacyRuns() {
         String runId = seedRun(null);
         seedCheckpoint("refs/xihe/slices/1757980000001-legacy", runId);
-
         ResponseEntity<List> response = listCheckpoints();
-
         assertEquals(HttpStatus.OK, response.getStatusCode());
         Map<?, ?> view = (Map<?, ?>) response.getBody().get(0);
         assertTrue(view.containsKey("actorPrincipalId"));

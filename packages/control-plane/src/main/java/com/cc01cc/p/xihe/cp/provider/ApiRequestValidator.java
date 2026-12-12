@@ -5,7 +5,6 @@ import tools.jackson.core.StreamReadFeature;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import org.springframework.stereotype.Service;
-
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
@@ -14,35 +13,18 @@ import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-/** Independent, non-mutating publish/pre-dispatch validation. */
 @Service
 public class ApiRequestValidator {
-    /**
-     * Scalar slots usable anywhere except the tools array. This set mirrors the Agent registry
-     * ({@code xihe_agent.llm.api_request.VARIABLES}) and the shared contract fixture
-     * {@code spec/fixtures/xh-variables.json}; both sides test against that fixture, so adding a slot
-     * on one side only fails a suite instead of silently diverging.
-     *
-     * {@code skill_catalog} and {@code agent_memory} are declared as contract slots even though a
-     * given run may have nothing to inject: the Agent then supplies an empty string, and a *missing*
-     * value still fails at render time. Declaring them here is what lets a template be authored and
-     * published at all.
-     */
-    // Package-private so ApiRequestXhVariableFixtureTest can assert set equality against the shared
-    // fixture; a CP-only slot must fail a test, not silently become authorable-but-unrenderable.
     static final Set<String> SCALARS = Set.of(
             "user_input", "agent_instructions", "skill_catalog", "agent_memory", "model");
     private final ObjectMapper strict = new ObjectMapper(JsonFactory.builder()
             .enable(StreamReadFeature.STRICT_DUPLICATE_DETECTION).build());
     private final ApiInputTypeService types;
-
     public ApiRequestValidator(ApiInputTypeService types) {
         this.types = types;
     }
-
     public record Diagnostic(String code, String path, String message) { }
     public record Result(boolean valid, List<Diagnostic> diagnostics) { }
-
     public Result validate(String type, int version, String source) {
         List<Diagnostic> errors = new ArrayList<>();
         if (!types.contains(type, version)) {
@@ -58,14 +40,8 @@ public class ApiRequestValidator {
                     "Template validation does not support API operation: " + operation)));
         };
     }
-
     private Result validateChat(String type, int version, String source) {
         List<Diagnostic> errors = new ArrayList<>();
-        // The conversation container comes from the API Type declaration (requestShape), never from a
-        // type-name guess: a hard-coded id pair choosing between top-level "messages" and "input"
-        // would accept a shape the declaration did not name and reject the declared one.
-        // An undeclarable shape is a hard contract failure, NOT a fallback to "messages" -- a second
-        // accepted shape would be the forbidden relaxation in another spelling.
         String declaredContainer;
         try {
             declaredContainer = conversationContainer(
@@ -105,7 +81,6 @@ public class ApiRequestValidator {
         }
         return new Result(errors.isEmpty(), List.copyOf(errors));
     }
-
     private Result validateEmbedding(String source) {
         try {
             JsonNode body = strict.readTree(source == null ? "" : source);
@@ -119,7 +94,6 @@ public class ApiRequestValidator {
                     "INVALID_JSON", "$", "Invalid JSON or duplicate object key")));
         }
     }
-
     private void walk(JsonNode root, JsonNode value, String path, String input, String shape,
                       List<Diagnostic> errors) {
         if (value.isObject()) {
@@ -164,15 +138,6 @@ public class ApiRequestValidator {
             errors.add(new Diagnostic("RUNTIME_FIELD_CONFLICT", path, "Literal tools are forbidden"));
         }
     }
-
-    /**
-     * The declared conversation container of a chat API Type, derived from its {@code requestShape} --
-     * the dotted path whose last segment carries the message array ({@code messages} /
-     * {@code contents}), or a bare {@code input} when the declaration addresses the array itself.
-     * {@code null} means the declaration cannot drive validation: the caller must fail with
-     * {@code API_TYPE_CONTRACT_INVALID}, never fall back to a guessed container, because accepting two
-     * shapes is exactly the forbidden relaxation.
-     */
     static String conversationContainer(String requestShape) {
         String inputFallback = null;
         for (String raw : requestShape.split(",")) {
@@ -190,11 +155,6 @@ public class ApiRequestValidator {
         }
         return inputFallback;
     }
-
-    /**
-     * Follows a declared dotted path. Any non-object step or missing key yields the {@link #MISSING}
-     * sentinel, so an absent container reads as "not an array" instead of throwing.
-     */
     private static JsonNode nodeAt(JsonNode body, String path) {
         JsonNode node = body;
         for (String segment : path.split("\\.")) {
@@ -205,17 +165,11 @@ public class ApiRequestValidator {
         }
         return node == null ? MISSING : node;
     }
-
-    /** Indexes into the array a declared path names; out of range yields {@link #MISSING}. */
     private static JsonNode itemAt(JsonNode body, String path, int index) {
         JsonNode array = nodeAt(body, path);
         return array.isArray() && index < array.size() ? array.get(index) : MISSING;
     }
-
-    /** Shared non-array sentinel so a missing container is "invalid shape", never a null dereference. */
     private static final JsonNode MISSING = tools.jackson.databind.node.MissingNode.getInstance();
-
-    /** Left-to-right scanner mirrored by Agent tokenize; never activates nested foreign literals. */
     private List<String> variableTokens(String value, String path, List<Diagnostic> errors) {
         List<String> tokens = new ArrayList<>();
         int cursor = 0;
@@ -240,8 +194,6 @@ public class ApiRequestValidator {
         }
         return tokens;
     }
-
-    /** Uses the same escaped-token consumption as publish validation. */
     public boolean usesRagContext(JsonNode snapshot) {
         if (snapshot == null || snapshot.isNull()) {
             return false;
@@ -253,7 +205,6 @@ public class ApiRequestValidator {
             throw new IllegalArgumentException("Invalid admission template JSON", e);
         }
     }
-
     private boolean containsRag(JsonNode node) {
         if (node == null) {
             return false;
@@ -276,14 +227,6 @@ public class ApiRequestValidator {
         }
         return false;
     }
-
-    /**
-     * The RAG slot is located inside the DECLARED conversation container ({@code input}, the
-     * requestShape path) instead of a hard-coded {@code input}/{@code messages} prefix, so a nested
-     * declaration such as {@code input.messages} is reachable and an out-of-declaration literal key
-     * can no longer impersonate a content path. The per-type role rules are deliberately unchanged: a
-     * shape that never accepted RAG matches neither branch below and still rejects it.
-     */
     private boolean ragPosition(JsonNode root, String path, String shape, String input) {
         String prefix = "\\$\\." + Pattern.quote(input);
         if (ApiTypeShapes.RESPONSES.equals(shape)) {

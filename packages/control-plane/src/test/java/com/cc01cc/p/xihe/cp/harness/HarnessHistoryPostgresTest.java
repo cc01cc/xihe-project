@@ -12,7 +12,6 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.testcontainers.DockerClientFactory;
-
 import javax.sql.DataSource;
 import java.nio.file.Path;
 import java.sql.Connection;
@@ -26,19 +25,13 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.UUID;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 
-/**
- * V243/JDBC contract tests. The class is skipped only when Docker is not
- * available; a running PostgreSQL with a migration failure is a real failure.
- */
 class HarnessHistoryPostgresTest {
-
     private static TestDatabaseProvider.DatabaseRef database;
     private static JdbcTemplate adminJdbc;
     private static JdbcHarnessHistoryStore store;
@@ -47,14 +40,11 @@ class HarnessHistoryPostgresTest {
     private static InMemoryHarnessRawSnapshotStore rawSnapshots;
     private static String appRole;
     private static String appPassword;
-
     private UUID workspace;
     private UUID owner;
     private UUID otherWorkspace;
-
     @TempDir
     Path temp;
-
     @BeforeAll
     static void migrateAndCreateAppRole() throws SQLException {
         Assumptions.assumeTrue(
@@ -68,7 +58,6 @@ class HarnessHistoryPostgresTest {
                 .migrate();
         adminJdbc = new JdbcTemplate(new DriverManagerDataSource(
                 database.jdbcUrl(), database.username(), database.password()));
-
         appRole = "harness_app_" + UUID.randomUUID().toString().replace("-", "").substring(0, 10);
         appPassword = "harness_test_" + UUID.randomUUID().toString().replace("-", "");
         try (Connection connection = DriverManager.getConnection(
@@ -88,7 +77,6 @@ class HarnessHistoryPostgresTest {
                     + " harness_raw_snapshots, harness_raw_frames TO \"" + appRole + "\"");
             statement.execute("GRANT SELECT ON TABLE files, blob_objects TO \"" + appRole + "\"");
         }
-
         DataSource appDataSource = new DriverManagerDataSource(
                 database.jdbcUrl(), appRole, appPassword);
         store = new JdbcHarnessHistoryStore(
@@ -102,7 +90,6 @@ class HarnessHistoryPostgresTest {
                 new DataSourceTransactionManager(appDataSource));
         rawSnapshots = new InMemoryHarnessRawSnapshotStore();
     }
-
     @BeforeEach
     void seedWorkspaceAndCleanHistory() {
         adminJdbc.execute("TRUNCATE harness_raw_frames, harness_raw_snapshots,"
@@ -125,18 +112,15 @@ class HarnessHistoryPostgresTest {
         adminJdbc.update("INSERT INTO workspaces (id, name) VALUES (?, ?)",
                 otherWorkspace, "harness-other-" + otherWorkspace);
     }
-
     @Test
     void importsFiveTablesAndRepeatsAreSkipped() {
         seedMaterializedFile(workspace);
         HarnessImportFixture fixture = HarnessImportFixture.standard();
         HarnessImportService service = service(fixture);
-
         HarnessImportService.ImportReport first =
                 service.run(owner.toString(), workspace, false);
         HarnessImportService.ImportReport second =
                 service.run(owner.toString(), workspace, false);
-
         assertEquals(1, first.imported());
         assertEquals(1, first.failed());
         assertEquals(1, second.skipped());
@@ -152,34 +136,28 @@ class HarnessHistoryPostgresTest {
         assertNotNull(adminJdbc.queryForObject(
                 "SELECT last_import_at FROM harness_sources", java.sql.Timestamp.class));
     }
-
     @Test
     void unchangedEventsAreRetainedWhenLaterSourceAddsOne() {
         seedMaterializedFile(workspace);
         HarnessImportFixture fixture = HarnessImportFixture.single();
         HarnessImportService service = service(fixture);
-
         service.run(owner.toString(), workspace, false);
         fixture.appendEvent("s1", new HarnessSourceAdapter.SourceEvent(
                 "e2", 2, "assistant", "message", "second event", null,
                 Instant.EPOCH.plusSeconds(2), "hash-e2", List.of()));
-
         HarnessImportService.ImportReport report =
                 service.run(owner.toString(), workspace, false);
-
         assertEquals(1, report.imported());
         assertEquals(2, count("harness_events"));
         assertEquals(2, adminJdbc.queryForObject(
                 "SELECT COUNT(*) FROM harness_events WHERE source_event_id IN ('e1','e2')",
                 Integer.class));
     }
-
     @Test
     void rlsHidesRowsFromAnotherWorkspace() throws SQLException {
         seedMaterializedFile(workspace);
         HarnessImportService service = service(HarnessImportFixture.standard());
         service.run(owner.toString(), workspace, false);
-
         try (Connection connection = DriverManager.getConnection(
                 database.jdbcUrl(), appRole, appPassword)) {
             connection.setAutoCommit(false);
@@ -194,47 +172,38 @@ class HarnessHistoryPostgresTest {
             connection.rollback();
         }
     }
-
     @Test
     void materializedFileMustBelongToTheCurrentWorkspace() {
         seedMaterializedFile(otherWorkspace);
         HarnessImportService.ImportReport report = service(HarnessImportFixture.standard())
                 .run(owner.toString(), workspace, false);
-
         assertEquals(1, report.failed());
         assertEquals(1, count("harness_sessions"));
         assertEquals(1, rejectedArtifactLinks());
     }
-
     @Test
     void materializedFileMustBeActive() {
         seedMaterializedFile(workspace);
         adminJdbc.update("UPDATE files SET status = 'deleted', deleted_at = NOW() WHERE id = ?",
                 HarnessImportFixture.MATERIALIZED_FILE_ID);
-
         HarnessImportService.ImportReport report = service(HarnessImportFixture.standard())
                 .run(owner.toString(), workspace, false);
-
         assertEquals(1, report.failed());
         assertEquals(1, count("harness_sessions"));
         assertEquals(1, rejectedArtifactLinks());
     }
-
     @Test
     void materializedFileMustHaveCommittedBlob() {
         seedMaterializedFile(workspace);
         adminJdbc.update("UPDATE blob_objects b SET status = 'missing'"
                         + " FROM files f WHERE f.blob_id = b.id AND f.id = ?",
                 HarnessImportFixture.MATERIALIZED_FILE_ID);
-
         HarnessImportService.ImportReport report = service(HarnessImportFixture.standard())
                 .run(owner.toString(), workspace, false);
-
         assertEquals(1, report.failed());
         assertEquals(1, count("harness_sessions"));
         assertEquals(1, rejectedArtifactLinks());
     }
-
     @Test
     void forceRlsIsEnabledOnAllHarnessTables() {
         for (String table : List.of(
@@ -255,7 +224,6 @@ class HarnessHistoryPostgresTest {
             assertTrue(Boolean.TRUE.equals(forced), table + " must force RLS");
         }
     }
-
     @Test
     void rlsRejectsCrossWorkspaceInsert() throws SQLException {
         try (Connection connection = DriverManager.getConnection(
@@ -274,13 +242,11 @@ class HarnessHistoryPostgresTest {
             connection.rollback();
         }
     }
-
     @Test
     void recordsImportJobDetectionAndFormatDomain() {
         seedMaterializedFile(workspace);
         HarnessImportService.ImportReport report =
                 service(HarnessImportFixture.standard()).run(owner.toString(), workspace, false);
-
         assertEquals(1, report.imported());
         assertEquals(1, report.failed());
         assertEquals(1, count("harness_imports"));
@@ -297,7 +263,6 @@ class HarnessHistoryPostgresTest {
         assertEquals("harness_fixture_v1", adminJdbc.queryForObject(
                 "SELECT projection_domain FROM harness_sessions", String.class));
     }
-
     @Test
     void writesDshV4DomainTreeTasksTodosAndCatalogCrosscheck() throws Throwable {
         Path root = temp.resolve("sessions/--H-test--/root");
@@ -318,10 +283,8 @@ class HarnessHistoryPostgresTest {
                 "{\"type\":\"session\",\"version\":4,\"id\":\"child\","
                         + "\"parentSession\":\"root\",\"origin\":\"subagent\","
                         + "\"delegationDepth\":1,\"createdAt\":2000}");
-
         HarnessImportService.ImportReport report =
                 service(new DshHarnessSourceAdapter(temp)).run(owner.toString(), workspace, false);
-
         assertEquals(2, report.imported());
         assertEquals(2, count("harness_dsh_v4_sessions"));
         assertEquals(1, count("harness_dsh_v4_session_edges"));
@@ -337,7 +300,6 @@ class HarnessHistoryPostgresTest {
         assertEquals(0, count("workspace_tasks"));
         assertEquals(0, count("team_tasks"));
     }
-
     @Test
     void replayRebuildsDeletedProjectionAndMissingRawFails() throws Throwable {
         Path root = temp.resolve("sessions/--H-test--/replay-root");
@@ -362,10 +324,8 @@ class HarnessHistoryPostgresTest {
         assertEquals(2, before.frameCount());
         assertTrue(before.byteSize() > 0);
         assertEquals(7, before.eventCount());
-
         domainStore.deleteDshV4(workspace, "replay-root");
         assertEquals(0, domainStore.stats(workspace, "replay-root").events());
-
         HarnessReplayService replay = new HarnessReplayService(
                 rawSnapshots, domainStore, mock(AuditLogger.class));
         HarnessReplayService.ReplayResult result =
@@ -378,13 +338,11 @@ class HarnessHistoryPostgresTest {
         assertEquals(0, count("sessions"));
         assertEquals(0, count("workspace_tasks"));
         assertEquals(0, count("team_tasks"));
-
         rawSnapshots.remove(workspace, "replay-root");
         HarnessReplayException missing = assertThrows(HarnessReplayException.class,
                 () -> replay.replay(workspace, "replay-root", owner.toString()));
         assertEquals("HARNESS_RAW_MISSING", missing.code());
     }
-
     private HarnessImportService service(HarnessSourceAdapter adapter) {
         return new HarnessImportService(
                 store,
@@ -401,7 +359,6 @@ class HarnessHistoryPostgresTest {
                 domainStore,
                 rawSnapshots);
     }
-
     private void seedMaterializedFile(UUID fileWorkspace) {
         String sha = (UUID.randomUUID().toString() + UUID.randomUUID())
                 .replace("-", "");
@@ -420,12 +377,10 @@ class HarnessHistoryPostgresTest {
                         + " VALUES (?, ?, ?, ?, 'artifact.bin', 'harness_attachment', 'active')",
                 HarnessImportFixture.MATERIALIZED_FILE_ID, blobId, owner, fileWorkspace);
     }
-
     private int count(String table) {
         Integer value = adminJdbc.queryForObject("SELECT COUNT(*) FROM " + table, Integer.class);
         return value == null ? 0 : value;
     }
-
     private int rejectedArtifactLinks() {
         Integer value = adminJdbc.queryForObject(
                 "SELECT COUNT(*) FROM harness_attachment_links"
@@ -434,7 +389,6 @@ class HarnessHistoryPostgresTest {
                 Integer.class);
         return value == null ? 0 : value;
     }
-
     private static void setWorkspace(Connection connection, UUID workspaceId)
             throws SQLException {
         try (PreparedStatement statement = connection.prepareStatement(
@@ -443,7 +397,6 @@ class HarnessHistoryPostgresTest {
             statement.execute();
         }
     }
-
     private static int countAsApp(Connection connection, String table) throws SQLException {
         try (Statement statement = connection.createStatement();
              ResultSet result = statement.executeQuery("SELECT COUNT(*) FROM " + table)) {

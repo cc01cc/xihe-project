@@ -4,20 +4,12 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
-
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
-/**
- * Owner-scoped calendar reads and revision-guarded lifecycle writes.
- *
- * <p>The workspace busy projection is a separate query from the owner read. It selects only
- * accepted schedule occurrences and never returns title, description, participants, or refs.</p>
- */
 public interface CalendarEventRepository extends JpaRepository<CalendarEvent, UUID> {
-
     @Query("""
             SELECT e FROM CalendarEvent e
             WHERE e.viewKind = :viewKind
@@ -33,7 +25,6 @@ public interface CalendarEventRepository extends JpaRepository<CalendarEvent, UU
             @Param("viewKind") String viewKind,
             @Param("toExclusive") Instant toExclusive,
             @Param("fromExclusive") Instant fromExclusive);
-
     @Query("""
             SELECT e FROM CalendarEvent e
             WHERE e.workspaceId = :workspaceId
@@ -51,7 +42,6 @@ public interface CalendarEventRepository extends JpaRepository<CalendarEvent, UU
             @Param("viewKind") String viewKind,
             @Param("toExclusive") Instant toExclusive,
             @Param("fromExclusive") Instant fromExclusive);
-
     @Query("""
             SELECT e FROM CalendarEvent e
             WHERE e.calendarId = :calendarId
@@ -65,7 +55,6 @@ public interface CalendarEventRepository extends JpaRepository<CalendarEvent, UU
             @Param("viewKind") String viewKind,
             @Param("toExclusive") Instant toExclusive,
             @Param("fromExclusive") Instant fromExclusive);
-
     @Query("""
             SELECT e FROM CalendarEvent e
             WHERE e.calendarId IN :calendarIds
@@ -79,11 +68,9 @@ public interface CalendarEventRepository extends JpaRepository<CalendarEvent, UU
             @Param("viewKind") String viewKind,
             @Param("toExclusive") Instant toExclusive,
             @Param("fromExclusive") Instant fromExclusive);
-
     List<CalendarEvent> findByWorkspaceIdAndViewKindAndStatusAndStartsAtLessThanAndEndsAtGreaterThanOrderByStartsAtAsc(
             UUID workspaceId, String viewKind, String status,
             Instant toExclusive, Instant fromExclusive);
-
     @Query("""
             SELECT e FROM CalendarEvent e
             WHERE e.id = :id
@@ -94,7 +81,6 @@ public interface CalendarEventRepository extends JpaRepository<CalendarEvent, UU
     Optional<CalendarEvent> findVisibleToUserById(
             @Param("id") UUID id,
             @Param("subjectUserId") UUID subjectUserId);
-
     @Query("""
             SELECT CASE WHEN count(e) > 0 THEN true ELSE false END
             FROM CalendarEvent e
@@ -106,12 +92,6 @@ public interface CalendarEventRepository extends JpaRepository<CalendarEvent, UU
             @Param("calendarId") UUID calendarId,
             @Param("partitionUserId") UUID partitionUserId,
             @Param("occurrenceKey") String occurrenceKey);
-
-    /**
-     * Agent lifecycle disable needs the Agent-created events that can still carry a
-     * live reminder. Read-only and additive; it selects ids only, so the calendar business row
-     * (visibility, participants, partition) is never copied into the reminder domain.
-     */
     @Query("""
             SELECT e.id FROM CalendarEvent e
             WHERE e.createdByAgentPrincipalId = :agentPrincipalId
@@ -122,7 +102,6 @@ public interface CalendarEventRepository extends JpaRepository<CalendarEvent, UU
     List<UUID> findLiveIdsByCreatedByAgentPrincipalId(
             @Param("agentPrincipalId") UUID agentPrincipalId,
             @Param("now") Instant now);
-
     @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query("UPDATE CalendarEvent e SET "
             + "e.status = :toStatus, "
@@ -139,7 +118,6 @@ public interface CalendarEventRepository extends JpaRepository<CalendarEvent, UU
                   @Param("fromStatus") String fromStatus,
                   @Param("toStatus") String toStatus,
                   @Param("now") Instant now);
-
     @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query("UPDATE CalendarEvent e SET "
             + "e.startsAt = :startsAt, "

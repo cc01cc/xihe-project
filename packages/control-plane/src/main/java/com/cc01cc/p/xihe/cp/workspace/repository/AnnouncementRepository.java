@@ -4,19 +4,11 @@ import com.cc01cc.p.xihe.cp.workspace.entity.Announcement;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
-
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
-/**
- * Visibility is evaluated in one SQL predicate so the global search cannot drift from
- * the single-announcement read. A private row is visible to its author or a mentioned user; a
- * workspace row requires a {@code user} binding on that workspace; an instance row is visible to
- * every authenticated subject. Non-visible rows are indistinguishable from missing rows.
- */
 public interface AnnouncementRepository extends JpaRepository<Announcement, UUID> {
-
     @Query(value = """
             SELECT a.*
             FROM announcements a
@@ -41,7 +33,6 @@ public interface AnnouncementRepository extends JpaRepository<Announcement, UUID
                                      @Param("userIdText") String userIdText,
                                      @Param("channel") String channel,
                                      @Param("limit") int limit);
-
     @Query(value = """
             SELECT a.*
             FROM announcements a

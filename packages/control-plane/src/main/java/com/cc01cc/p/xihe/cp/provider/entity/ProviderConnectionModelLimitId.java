@@ -1,21 +1,16 @@
 package com.cc01cc.p.xihe.cp.provider.entity;
 
-/** Composite id of {@link ProviderConnectionModelLimit}. */
 public class ProviderConnectionModelLimitId implements java.io.Serializable {
-
     private java.util.UUID connectionId;
     private String provider;
     private String model;
-
     public ProviderConnectionModelLimitId() {
     }
-
     public ProviderConnectionModelLimitId(java.util.UUID connectionId, String provider, String model) {
         this.connectionId = connectionId;
         this.provider = provider;
         this.model = model;
     }
-
     @Override
     public boolean equals(Object other) {
         if (this == other) {
@@ -28,7 +23,6 @@ public class ProviderConnectionModelLimitId implements java.io.Serializable {
                 && java.util.Objects.equals(provider, candidate.provider)
                 && java.util.Objects.equals(model, candidate.model);
     }
-
     @Override
     public int hashCode() {
         return java.util.Objects.hash(connectionId, provider, model);

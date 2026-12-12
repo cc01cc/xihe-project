@@ -24,28 +24,15 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
-
 import java.time.Instant;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
 import java.util.function.Supplier;
 
-/**
- * The three-transaction submission trace.
- *
- * <p>One send spans three independent transactions (refusal gates → user Message → admission) so
- * a refused or rolling-back admission can never take the user's words with it. The members here
- * implement that contract together, and none of them is used by any other path.</p>
- *
- * <p>Order, REQUIRES_NEW boundaries, codes/wording and the "failure trace never replaces the
- * original error" rule are part of the contract.</p>
- */
 @Component
 public class SubmissionTrace {
-
     private static final Logger logger = LoggerFactory.getLogger(SubmissionTrace.class);
-
     private final SessionRepository sessionRepository;
     private final ChatRunRepository chatRunRepository;
     private final MessageRepository messageRepository;
@@ -53,13 +40,11 @@ public class SubmissionTrace {
     private final BranchPathService branchPathService;
     private final ChatAttachmentService chatAttachmentService;
     private final SessionTitleDeriver sessionTitleDeriver;
-    /** A template/revision conflict is a refusal and must precede the Message write. */
     private final com.cc01cc.p.xihe.cp.provider.service.ApiRequestTemplateService apiRequestTemplates;
     private final SubmissionAdmission admission;
     private final SessionParticipantService sessionParticipantService;
     private final AgentPrincipalRepository agentPrincipalRepository;
     private final TransactionTemplate traceTransaction;
-
     public SubmissionTrace(SessionRepository sessionRepository,
                            ChatRunRepository chatRunRepository,
                            MessageRepository messageRepository,
@@ -86,48 +71,21 @@ public class SubmissionTrace {
         this.traceTransaction = new TransactionTemplate(transactionManager);
         this.traceTransaction.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
     }
-
-    /** What the preflight transaction proved before the Message may be written. */
     public record Preflight(String branchId) {}
-
     public <T> T inNewTransaction(Supplier<T> work) {
         return traceTransaction.execute(status -> work.get());
     }
-
-    /**
-     * All *refusal* gates, in their own transaction.
-     *
-     * <p>This deliberately runs before the independent Message transaction. A refused send (wrong
-     * owner, missing/disabled principal, deleting Session, undrained follow-up queue, run cap,
-     * invalid branch) must still write nothing — that contract is pinned by existing tests. The gate
-     * is repeated inside admission so a race between the two transactions
-     * still cannot create a Run.</p>
-     */
     public Preflight preflight(String sessionId, String userId, String workspaceId,
                                String requestedBranchId, boolean followUpAdmission,
                                String idempotencyKey) {
         return preflight(sessionId, userId, workspaceId, requestedBranchId, followUpAdmission,
                 idempotencyKey, List.of());
     }
-
-    /**
-     * The same refusal gates, plus the AGENT-responder availability
-     * check for a Run-bearing submission. {@code agentPrincipalIds} is the responder set the caller
-     * resolved from the durable delivery audience (explicit TO/as), not a re-read of the roster.
-     *
-     * <p>An empty set is a message-only or explicit-empty-TO send: "no TO ⇒ no Agent is invoked" is
-     * a legal product path, so a disabled Agent must not turn a plain message into a
-     * refusal. The read here is deliberately unlocked; the admission recheck below takes the same
-     * principal row lock lifecycle uses.</p>
-     */
     public Preflight preflight(String sessionId, String userId, String workspaceId,
                                String requestedBranchId, boolean followUpAdmission,
                                String idempotencyKey, List<UUID> agentPrincipalIds) {
         Session session = admission.bindOrValidateAgentSession(sessionId, userId, workspaceId);
         rejectDisabledPrincipals(agentPrincipalIds, false);
-        // A template/revision conflict is a refusal only when this submission creates a Run.
-        // A message-only send (empty TO / human-only notification) never reaches a model, so a
-        // missing or partial template binding must not block persisting the user Message.
         if (!agentPrincipalIds.isEmpty()) {
             apiRequestTemplates.admissionSnapshot(session);
         }
@@ -146,37 +104,12 @@ public class SubmissionTrace {
         }
         return new Preflight(branchPathService.resolveVisibility(sessionId, requestedBranchId).currentBranchId());
     }
-
-    /**
-     * The submission-time fail-closed gate for an AGENT responder.
-     *
-     * <p>A disabled Agent stays listed in {@code session_participants} until enable restores it, so a
-     * real {@code POST /api/v1/chat} could otherwise persist a Run before anyone noticed it was
-     * disabled. The existing roster checks already refuse an explicit TO/as target whose roster row
-     * is disabled; this gate also checks every AGENT responder principal's lifecycle state and
-     * answers the stable {@code AGENT_PRINCIPAL_DISABLED} code that {@link AgentAvailabilityGuard}
-     * owns, so a refusal can be told apart from a missing recipient.</p>
-     *
-     * <p>Only AGENT responders are refused: a send with no AGENT responder (an ordinary message or a
-     * HUMAN-only TO) never reaches this method. Preflight uses the unlocked read (a refusal writes
-     * nothing); admission calls {@link #lockAndRejectDisabledPrincipals(List)} so the lifecycle
-     * disable's {@code findByIdForUpdate} cannot commit between the recheck and the ChatRun insert.</p>
-     */
     public void rejectDisabledPrincipals(List<UUID> principalIds) {
         rejectDisabledPrincipals(principalIds, false);
     }
-
-    /**
-     * The admission-time recheck. The caller must already hold the Session row lock and
-     * must insert the ChatRun in this same transaction. {@code AgentLifecycleService.disable()} writes
-     * the same principal row with {@code findByIdForUpdate}, so a disable that commits before this
-     * read is refused, and one that arrives after blocks until the Run insert commits (it then
-     * cancels the newly-visible run in its post-commit cleanup).
-     */
     public void lockAndRejectDisabledPrincipals(List<UUID> principalIds) {
         rejectDisabledPrincipals(principalIds, true);
     }
-
     private void rejectDisabledPrincipals(List<UUID> principalIds, boolean locked) {
         if (principalIds == null || principalIds.isEmpty()) {
             return;
@@ -198,12 +131,6 @@ public class SubmissionTrace {
             }
         }
     }
-
-    /**
-     * The user Message commits on its own, before model resolution or the Run
-     * insert. A retry of the immediately preceding failed user Message reuses that row instead of
-     * inserting a second copy — "retry" must not duplicate the user's words.
-     */
     public Message persistUserMessage(String sessionId, String userId, String workspaceId,
                                       String branchId, String content, String attachmentsJson,
                                       List<String> attachmentIds, String messageVisibility,
@@ -231,11 +158,7 @@ public class SubmissionTrace {
         userMessage.setBranchId(branchId);
         userMessage.setAttachments(attachmentsJson);
         userMessage.setDelivery(deliveryJson);
-        // No run_id yet: the Message is durable even if the Run never becomes admissible. The
-        // successful admission (or the failed trace) links it below.
         messageRepository.save(userMessage);
-        // The Files binding reads messages through JdbcTemplate; flush this JPA insert first so
-        // the same transaction's attachment binding sees the row it is about to reference.
         messageRepository.flush();
         if (Message.VISIBILITY_USER.equals(effectiveVisibility)) {
             sessionTitleDeriver.applyToFirstMessage(session, content);
@@ -243,11 +166,6 @@ public class SubmissionTrace {
         chatAttachmentService.linkToMessage(attachmentIds, userMessage.getId().toString());
         return userMessage;
     }
-
-    /**
-     * The newest visible user Message on this branch, when its Run failed. Same content /
-     * attachments / delivery ⇒ this send is the retry of that failed send, not a new turn.
-     */
     private Message findFailedRetryTarget(String sessionId, String branchId, String content,
                                           String attachmentsJson, String deliveryJson) {
         List<Message> newest = messageRepository.findLatestPage(
@@ -276,13 +194,6 @@ public class SubmissionTrace {
         }
         return null;
     }
-
-    /**
-     * The admission transaction rolled back. Record the failure as its own
-     * terminal Run linked to the already-committed user Message, so the conversation still answers
-     * "who sent what, and why it failed" after a reload. A failure here must never replace the
-     * original error the caller is about to receive.
-     */
     public void recordFailedSubmission(String runId, String sessionId, String userId, String workspaceId,
                                        String branchId, String idempotencyKey, String requestHash,
                                        String provider, String model, String toolMode,
@@ -315,7 +226,6 @@ public class SubmissionTrace {
                     sessionId, runId, userMessageId, traceFailure.getClass().getSimpleName());
         }
     }
-
     private static String failureCode(RuntimeException failure) {
         if (failure instanceof CpApiException api && api.getCode() != null && !api.getCode().isBlank()) {
             return api.getCode();
@@ -325,7 +235,6 @@ public class SubmissionTrace {
         }
         return "CHAT_SUBMISSION_FAILED";
     }
-
     private static String failureDetail(RuntimeException failure) {
         String detail = failure.getMessage();
         if (detail == null || detail.isBlank()) {

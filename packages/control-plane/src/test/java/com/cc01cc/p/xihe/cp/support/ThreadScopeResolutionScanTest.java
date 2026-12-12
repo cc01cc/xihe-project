@@ -1,7 +1,6 @@
 package com.cc01cc.p.xihe.cp.support;
 
 import org.junit.jupiter.api.Test;
-
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -9,17 +8,10 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Stream;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * Static gate: the thread seam decides visibility by scope ownership, never by role name,
- * instance-admin special-casing or capability string matching (the @PreAuthorize("isAuthenticated()")
- * gate is the only auth touch). Anything that reintroduces a privileged special case turns this red.
- */
 class ThreadScopeResolutionScanTest {
-
     private static final List<String> FORBIDDEN = List.of(
             "isInstanceAdmin",
             "ROLE_",
@@ -28,7 +20,6 @@ class ThreadScopeResolutionScanTest {
             "\"OWNER\"",
             "\"ADMIN\"",
             "workspace_role");
-
     @Test
     void threadResolutionReadsScopeOwnershipOnly() throws IOException {
         Path root = Path.of("src/main/java/com/cc01cc/p/xihe/cp");

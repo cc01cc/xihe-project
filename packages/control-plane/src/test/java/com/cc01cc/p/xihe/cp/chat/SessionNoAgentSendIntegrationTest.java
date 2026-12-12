@@ -25,22 +25,16 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
-
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * 反证（真 DB）：没有 TO 的会话发消息只落消息、不建 run；后加入的代理从游标 0 读到全部历史。
- */
 class SessionNoAgentSendIntegrationTest extends AbstractH2Test {
-
     @Autowired private UserRepository userRepository;
     @Autowired private SessionRepository sessionRepository;
     @Autowired private ChatRunRepository chatRunRepository;
@@ -50,12 +44,10 @@ class SessionNoAgentSendIntegrationTest extends AbstractH2Test {
     @Autowired private BranchPathService branchPathService;
     @Autowired private JwtTokenProvider jwtTokenProvider;
     @Autowired private SessionParticipantService sessionParticipantService;
-
     private String token;
     private String userId;
     private String sessionId;
     private String branchId;
-
     @BeforeEach
     void fixture() {
         String email = "no-agent-" + UUID.randomUUID().toString().substring(0, 8) + "@test.com";
@@ -64,7 +56,6 @@ class SessionNoAgentSendIntegrationTest extends AbstractH2Test {
         User user = userRepository.findByEmail(email).orElseThrow();
         userId = user.getId().toString();
         token = jwtTokenProvider.createAccessToken(userId, email, "USER", null, 0);
-
         Session session = new Session(null, userId, "No Agent Session");
         sessionId = UUID.randomUUID().toString();
         session.setId(UUID.fromString(sessionId));
@@ -73,11 +64,9 @@ class SessionNoAgentSendIntegrationTest extends AbstractH2Test {
         sessionRepository.save(session);
         branchId = branchPathService.ensureRootBranchId(sessionId);
     }
-
     @Test
     void messageWithoutAnyAgentPersistsMessageAndCreatesNoRun() {
         ResponseEntity<Map> response = send("hello without an agent");
-
         assertEquals(202, response.getStatusCode().value(), String.valueOf(response.getBody()));
         assertNotNull(response.getBody());
         assertEquals("message_only", response.getBody().get("status"));
@@ -87,7 +76,6 @@ class SessionNoAgentSendIntegrationTest extends AbstractH2Test {
                 sessionId, PageRequest.of(0, 10));
         assertTrue(runs.isEmpty(), "no TO must leave chat_runs at 0 rows, found " + runs.size());
     }
-
     @Test
     void lateJoiningAgentReadsAllHistoryFromCursorZero() {
         assertEquals(202, send("one").getStatusCode().value());
@@ -96,10 +84,8 @@ class SessionNoAgentSendIntegrationTest extends AbstractH2Test {
         assertEquals(3, messageRepository.countBySessionId(sessionId));
         assertTrue(chatRunRepository.findBySessionIdOrderByCreatedAtDescIdDesc(
                 sessionId, PageRequest.of(0, 10)).isEmpty());
-
         sessionParticipantService.ensureDefaultToParticipant(
                 UUID.fromString(sessionId), UUID.randomUUID().toString());
-
         List<SessionParticipantService.ParticipantView> participants =
                 sessionParticipantService.list(userId, null, sessionId).participants();
         assertEquals(1, participants.size());
@@ -111,7 +97,6 @@ class SessionNoAgentSendIntegrationTest extends AbstractH2Test {
         assertEquals(3, messageRepository.countBySessionId(sessionId),
                 "the late-joining agent's window starts at cursor 0, so all 3 messages remain readable");
     }
-
     private ResponseEntity<Map> send(String content) {
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(token);

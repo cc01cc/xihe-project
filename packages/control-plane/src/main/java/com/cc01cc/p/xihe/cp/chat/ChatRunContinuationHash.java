@@ -1,16 +1,13 @@
 package com.cc01cc.p.xihe.cp.chat;
 
 import tools.jackson.databind.ObjectMapper;
-
 import java.security.MessageDigest;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
-/** Canonical identity for a continuation request, including its tenant and branch scope. */
 final class ChatRunContinuationHash {
     private ChatRunContinuationHash() {}
-
     static String calculate(ObjectMapper mapper, String userId, String workspaceId, String sessionId,
                             String sourceRunId, ChatRunContinuationRequest request, String branchId) {
         try {

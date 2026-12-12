@@ -18,26 +18,13 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.annotation.DirtiesContext;
 import com.cc01cc.p.xihe.cp.support.TestRestClient;
-
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Map;
 import java.util.UUID;
-
 import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * End-to-end Runtime → CP context chain, asserted against live dependencies.
- *
- * <p>Runs against the LIVE Runtime (facts + files routes) and the LIVE dev CP
- * (workspace registration + execution-spec), while the refresh/projection code
- * under test is this Spring context on an isolated H2 database.
- *
- * <p>Gated by JUnit assumptions: when either live dependency is unreachable this
- * reports SKIPPED (never a silent pass); the captured chain evidence is persisted
- * to the evidence directory so the reading is judged from artifacts.
- */
 @SpringBootTest(
         webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
         properties = {
@@ -47,25 +34,18 @@ import static org.assertj.core.api.Assertions.assertThat;
 @ActiveProfiles("h2")
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 class ContextSourceLiveChainTest extends AbstractH2Test {
-
     private static final String RUNTIME_URL = "http://localhost:12645";
     private static final String DEV_CP_URL = "http://localhost:12631";
     private static final String SERVICE_TOKEN = "dev-token-not-secure";
-
     @Autowired
     private ContextSourceRefreshService refreshService;
-
     @Autowired
     private ContextProjectionService projectionService;
-
     @Autowired
     private ContextService contextService;
-
     @Autowired
     private ObjectMapper objectMapper;
-
     private final TestRestClient runtimeClient = new TestRestClient();
-
     private boolean reachable(String probeUrl) {
         try {
             return new TestRestClient().getForEntity(probeUrl, String.class)
@@ -74,7 +54,6 @@ class ContextSourceLiveChainTest extends AbstractH2Test {
             return false;
         }
     }
-
     private String registerWorkspace() {
         TestRestClient cp = new TestRestClient();
         Map<String, String> body = Map.of(
@@ -84,19 +63,12 @@ class ContextSourceLiveChainTest extends AbstractH2Test {
         ResponseEntity<Map> response = cp.postForEntity(
                 DEV_CP_URL + "/api/v1/auth/register", body, Map.class);
         assertThat(response.getStatusCode().is2xxSuccessful()).isTrue();
-        // Registration does not create a workspace; the live lane creates one explicitly.
         Object registered = response.getBody().get("workspaceId");
         String workspaceId = registered instanceof String value
                 ? value : createWorkspace(String.valueOf(response.getBody().get("accessToken")));
         assertThat(workspaceId).isNotBlank();
         return workspaceId;
     }
-
-    /**
-     * The CP under test does not create a workspace on register, so the live lane creates one
-     * explicitly (local-mode-style direct_attach under a temp dir). Fails closed with the response
-     * body when the live CP refuses — never a silent skip of the chain below.
-     */
     private String createWorkspace(String token) {
         try {
             HttpHeaders headers = new HttpHeaders();
@@ -117,7 +89,6 @@ class ContextSourceLiveChainTest extends AbstractH2Test {
             throw new AssertionError("cannot create the live-chain workspace directory", e);
         }
     }
-
     private void writeFile(String workspaceId, String path, String content) {
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(MediaType.APPLICATION_OCTET_STREAM);
@@ -128,7 +99,6 @@ class ContextSourceLiveChainTest extends AbstractH2Test {
                 new HttpEntity<>(content.getBytes(StandardCharsets.UTF_8), headers),
                 String.class);
     }
-
     private String gitFactsRaw(String workspaceId) {
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(SERVICE_TOKEN);
@@ -139,58 +109,44 @@ class ContextSourceLiveChainTest extends AbstractH2Test {
                 String.class);
         return response.getBody();
     }
-
     private ObjectNode projectEpoch(String sessionId) {
         ObjectNode context = projectionService.project(sessionId, 0L);
         return (ObjectNode) context.get("epoch");
     }
-
     private void dumpEvidence(String fileName, Object payload) throws Exception {
         String dir = System.getProperty("xihe.evidence.dir", "target");
         Path out = Path.of(dir, fileName);
         Files.createDirectories(out.getParent());
         Files.writeString(out, objectMapper.writerWithDefaultPrettyPrinter().writeValueAsString(payload));
     }
-
     @Test
     void liveRuntimeRefreshProjectsRealEnvAndSourceStates() throws Exception {
         Assumptions.assumeTrue(reachable(RUNTIME_URL + "/ready"),
                 "LIVE Runtime not reachable at " + RUNTIME_URL + " — live-chain evidence run aborted (reported as skipped)");
         Assumptions.assumeTrue(reachable(DEV_CP_URL + "/actuator/health"),
                 "LIVE dev CP not reachable at " + DEV_CP_URL + " — workspace registration unavailable");
-
-        // --- Leg 1: workspace with AGENTS.md → CONTENT/ok + real facts ----
         String wsOk = registerWorkspace();
         writeFile(wsOk, "AGENTS.md", "# live chain rules\nUse Runtime facts only.");
         String factsRaw = gitFactsRaw(wsOk);
         assertThat(factsRaw).contains("\"cwd\"").contains("\"observedAt\"")
                 .contains("\"platform\"").contains("\"shell\"");
-
         String sessionOk = UUID.randomUUID().toString();
         String userOk = UUID.randomUUID().toString();
         contextService.appendEvent(sessionOk, wsOk, userOk, "session.created", Map.of(
                 "workspace_id", wsOk, "user_id", userOk,
                 "epoch_id", "epoch-live-1", "source_hash", "h0",
                 "system_messages", java.util.List.of("You are xihe")));
-
         String statusOk = refreshService.refresh(sessionOk, wsOk, userOk);
         ObjectNode epochOk = projectEpoch(sessionOk);
-
         assertThat(statusOk).isIn("created", "updated");
         assertThat(epochOk.get("l1_status").asText()).isEqualTo("ok");
         assertThat(epochOk.get("l1_rendered").asText()).contains("live chain rules");
-        // Real facts (docker mode value-source table). The fresh
-        // workspace is intentionally NOT a git repo → the frozen enum value
-        // not_repository is the correct live reading (repo-ok is covered by
-        // the hermetic stubFacts(true) test).
         assertThat(epochOk.get("env_status").asText()).isEqualTo("not_repository");
         assertThat(epochOk.get("env_cwd").asText()).isEqualTo("/workspace");
         assertThat(epochOk.get("env_platform").asText()).isEqualTo("linux");
         assertThat(epochOk.get("env_shell").asText()).isEqualTo("xihe-shell");
         assertThat(epochOk.get("env_observed_at").asText()).isNotBlank();
         assertThat(epochOk.get("env_is_repository").asBoolean()).isFalse();
-
-        // --- Leg 2: workspace without AGENTS.md → ABSENT/missing ----------
         String wsMissing = registerWorkspace();
         String sessionMissing = UUID.randomUUID().toString();
         String userMissing = UUID.randomUUID().toString();
@@ -198,15 +154,11 @@ class ContextSourceLiveChainTest extends AbstractH2Test {
                 "workspace_id", wsMissing, "user_id", userMissing,
                 "epoch_id", "epoch-live-2", "source_hash", "h0",
                 "system_messages", java.util.List.of("You are xihe")));
-
         String statusMissing = refreshService.refresh(sessionMissing, wsMissing, userMissing);
         ObjectNode epochMissing = projectEpoch(sessionMissing);
-
         assertThat(statusMissing).isEqualTo("missing");
         assertThat(epochMissing.get("l1_status").asText()).isEqualTo("missing");
         assertThat(epochMissing.get("l1_rendered").asText()).isEmpty();
-
-        // --- Persist workspace-scoped evidence -----------------------------
         ObjectNode evidence = objectMapper.createObjectNode();
         evidence.put("capturedAt", java.time.Instant.now().toString());
         evidence.put("workspaceIdOk", wsOk);

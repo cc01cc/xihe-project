@@ -9,7 +9,6 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
-
 import java.util.List;
 import java.util.UUID;
 
@@ -18,19 +17,16 @@ import java.util.UUID;
 public class McpBudgetCapController {
     private final McpBudgetCapService service;
     private final McpBudgetRecordService budgetRecords;
-
     public McpBudgetCapController(McpBudgetCapService service, McpBudgetRecordService budgetRecords) {
         this.service = service;
         this.budgetRecords = budgetRecords;
     }
-
     @GetMapping
     @PreAuthorize("isAuthenticated()")
     public List<McpBudgetCapService.CapView> list(@RequestParam String scopeKind,
                                                   @RequestParam(required = false) UUID scopeId) {
         return service.list(scopeKind, scopeId);
     }
-
     @PutMapping
     @PreAuthorize("isAuthenticated()")
     public McpBudgetCapService.CapView put(@RequestBody(required = false) CapRequest request) {
@@ -39,12 +35,6 @@ public class McpBudgetCapController {
         }
         return service.put(request);
     }
-
-    /**
-     * Read-only snapshot for one scope and server. The scope resolver reuses the
-     * dispatch provenance path; the budget service joins the same counters, so effective/used/remaining
-     * cannot disagree with reservation.
-     */
     @GetMapping("/snapshot")
     @PreAuthorize("isAuthenticated()")
     public McpBudgetTypes.Snapshot snapshot(@RequestParam String scopeKind,
@@ -56,7 +46,6 @@ public class McpBudgetCapController {
         }
         return budgetRecords.detailedSnapshot(scope.workspaceId(), serverName, scope.runId(), scope.path());
     }
-
     public record CapRequest(String scopeKind, UUID scopeId, String serverName,
                              Long maxCalls, Long maxTokens, Long maxBytes, Integer softPct,
                              String period, Integer depthLimit, Integer runFanoutLimit) {

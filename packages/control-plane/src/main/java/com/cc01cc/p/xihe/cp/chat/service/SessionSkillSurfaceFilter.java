@@ -6,36 +6,22 @@ import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.JsonNodeFactory;
 import tools.jackson.databind.node.ObjectNode;
 import org.springframework.stereotype.Component;
-
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
-/**
- * The Skill half of the Session grant, applied to what the model is shown.
- *
- * <p>The frozen listing stays the read source; this is a pure filter over it, so no
- * binding is re-resolved here and a mid-Run change cannot appear. When no grant narrows Skills the
- * filter is a no-op.</p>
- */
 @Component
 public class SessionSkillSurfaceFilter {
-
     public static final String DIAG_SESSION_GRANT_NARROWED = "session_grant_narrowed";
-
     private final SessionGrantService grants;
-
     public SessionSkillSurfaceFilter(SessionGrantService grants) {
         this.grants = grants;
     }
-
-    /** The allowed ids for this Run, or {@code null} when no grant row narrows the listing. */
     public Set<UUID> allowed(String runId, String sessionId) {
         return grants.allowedSkillIds(runId, sessionId).orElse(null);
     }
-
     public JsonNode narrowSnapshot(JsonNode snapshot, Set<UUID> allowed) {
         if (allowed == null || !(snapshot instanceof ObjectNode object)) {
             return snapshot;
@@ -57,7 +43,6 @@ public class SessionSkillSurfaceFilter {
         }
         return copy;
     }
-
     public Map<String, Object> narrowView(SkillCatalogSourceService.Listing listing,
                                           Set<UUID> allowed) {
         if (allowed == null) {

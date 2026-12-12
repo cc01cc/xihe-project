@@ -14,21 +14,16 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
-
 import java.util.UUID;
 
-/** Clone and save-as-template are Agent-adjacent entry points, not template CRUD. */
 @RestController
 public class AgentCloneController {
-
     private final AgentCloneService clones;
     private final ObjectMapper objectMapper;
-
     public AgentCloneController(AgentCloneService clones, ObjectMapper objectMapper) {
         this.clones = clones;
         this.objectMapper = objectMapper;
     }
-
     @PreAuthorize("isAuthenticated()")
     @PostMapping("/api/v1/agent-principals/{principalId}/clone")
     public ResponseEntity<?> clone(@PathVariable String principalId,
@@ -55,7 +50,6 @@ public class AgentCloneController {
                     "INVALID_REQUEST", "A valid principal UUID is required");
         }
     }
-
     @PreAuthorize("isAuthenticated()")
     @PostMapping("/api/v1/agent-principals/{principalId}/save-as-template")
     public ResponseEntity<?> saveAsTemplate(@PathVariable String principalId,

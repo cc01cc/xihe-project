@@ -9,22 +9,17 @@ import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 import org.springframework.data.domain.Pageable;
 import tools.jackson.databind.ObjectMapper;
-
 import java.util.List;
 import java.util.Map;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
 
-/** The nested-run read face exposes the durable parent link. */
 class ChatRunReadServiceParentRunTest {
-
     private static final String SESSION = "11111111-1111-1111-1111-111111111111";
     private static final String PARENT = "22222222-2222-2222-2222-222222222222";
-
     @Test
     void listSessionRunsProjectsParentRunId() {
         ChatRunRepository runs = Mockito.mock(ChatRunRepository.class);
@@ -44,9 +39,7 @@ class ChatRunReadServiceParentRunTest {
                 Mockito.mock(MessageRepository.class),
                 Mockito.mock(ConfigService.class),
                 new ObjectMapper());
-
         Map<String, Object> body = service.listSessionRuns(SESSION, 0, 100);
-
         @SuppressWarnings("unchecked")
         List<Map<String, Object>> items = (List<Map<String, Object>>) body.get("runs");
         assertEquals(PARENT, items.get(0).get("parentRunId"));

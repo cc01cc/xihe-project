@@ -1,13 +1,7 @@
 package com.cc01cc.p.xihe.cp.auth;
 
-/**
- * Keeps auth log/audit fields free of raw emails and client-supplied separators.
- * Also used for the admin-create audit row in {@code service/UserAdminService}.
- */
 public final class AuthLog {
-
     private AuthLog() {}
-
     public static String maskEmail(String email) {
         if (email == null || email.isBlank()) {
             return "unknown";
@@ -18,7 +12,6 @@ public final class AuthLog {
         }
         return email.substring(0, 1) + "***" + email.substring(at);
     }
-
     static String safeRequestId(String requestId) {
         if (requestId == null) {
             return "unknown";

@@ -5,19 +5,11 @@ import org.springframework.http.server.PathContainer;
 import org.springframework.stereotype.Component;
 import org.springframework.web.util.pattern.PathPattern;
 import org.springframework.web.util.pattern.PathPatternParser;
-
 import java.util.List;
 import java.util.Locale;
 
-/**
- * The complete Runtime infrastructure callback surface.
- *
- * <p>Path and method must both match. Any other CP endpoint is outside the
- * Runtime service credential's authority.</p>
- */
 @Component
 public class RuntimeInfraEndpointMatcher {
-
     public static final String EXECUTION_SPEC =
             "/internal/v1/runtime/workspaces/*/execution-spec";
     public static final String STDIO_SERVERS =
@@ -29,13 +21,9 @@ public class RuntimeInfraEndpointMatcher {
     public static final String WORKSPACE_EVENTS =
             "/internal/v1/runtime/workspaces/*/events";
     public static final String CHANNEL = "/internal/v1/channel";
-    /** E2E harness barrier: service-token only, and only when the e2e profile exists. */
     public static final String E2E_GUIDANCE_BARRIER = "/internal/v1/e2e/guidance-barrier/**";
-
     private record Rule(HttpMethod method, PathPattern pattern) {}
-
     private static final List<Rule> RULES = patternRules();
-
     private static List<Rule> patternRules() {
         PathPatternParser parser = PathPatternParser.defaultInstance;
         return List.of(
@@ -49,7 +37,6 @@ public class RuntimeInfraEndpointMatcher {
                 new Rule(HttpMethod.GET, parser.parse(E2E_GUIDANCE_BARRIER)),
                 new Rule(HttpMethod.POST, parser.parse(E2E_GUIDANCE_BARRIER)));
     }
-
     public boolean matches(String method, String path) {
         if (method == null || path == null) {
             return false;

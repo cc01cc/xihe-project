@@ -21,25 +21,14 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-
 import java.util.UUID;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * The instance template read path must remain
- * readable and must not list the guard template/preset pair (...a2/...a1).
- *
- * <p>Both entries are absent from the instance document. The exact ids are asserted absent so
- * the retirement cannot be mistaken for a "template still exists, just unused" state.</p>
- */
 class GuardTemplateReadPathIntegrationTest extends AbstractReusableIntegrationTest {
-
     private static final String GUARD_ROLE_ID = "00000000-0000-4000-8000-0000000000a1";
     private static final String GUARD_TEMPLATE_ID = "00000000-0000-4000-8000-0000000000a2";
-
     @Autowired
     private UserRepository userRepository;
     @Autowired
@@ -50,9 +39,7 @@ class GuardTemplateReadPathIntegrationTest extends AbstractReusableIntegrationTe
     private AuthorizationGrantRepository grantRepository;
     @Autowired
     private PresetGrantMaterializer materializer;
-
     private UUID adminUserId;
-
     @AfterEach
     void cleanFixtures() {
         if (adminUserId != null) {
@@ -63,7 +50,6 @@ class GuardTemplateReadPathIntegrationTest extends AbstractReusableIntegrationTe
             userRepository.deleteById(adminUserId);
         }
     }
-
     @Test
     void guardTemplateIsGoneAndTheInstanceLayerStaysReadable() {
         User admin = userRepository.saveAndFlush(new User(
@@ -76,13 +62,11 @@ class GuardTemplateReadPathIntegrationTest extends AbstractReusableIntegrationTe
         bindingRepository.save(new GrantPresetBinding(adminRole.getId(), "user", adminUserId,
                 AccessScope.INSTANCE, null, adminUserId));
         materializer.materializeSubject("user", adminUserId, adminUserId, null);
-
         String adminGlobal = TestDataFactory.createGlobalToken(
                 adminUserId.toString(), admin.getEmail(), "ADMIN", 0);
         ResponseEntity<String> response = restClient.exchange(
                 url("/api/v1/agent-templates?layer=instance"), HttpMethod.GET,
                 new HttpEntity<>(bearerHeaders(adminGlobal)), String.class);
-
         assertEquals(HttpStatus.OK, response.getStatusCode(),
                 "Gap E regression guard: mis-keyed seed made every instance read 409 "
                         + "AGENT_TEMPLATE_CONFIG_INVALID");
@@ -92,7 +76,6 @@ class GuardTemplateReadPathIntegrationTest extends AbstractReusableIntegrationTe
         assertFalse(response.getBody().contains(GUARD_ROLE_ID),
                 "V271 removes the retired approval-guard preset");
     }
-
     private HttpHeaders bearerHeaders(String token) {
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(token);

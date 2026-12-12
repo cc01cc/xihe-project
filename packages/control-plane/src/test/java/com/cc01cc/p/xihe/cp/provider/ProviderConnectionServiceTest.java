@@ -10,12 +10,10 @@ import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.node.ObjectNode;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
-
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
@@ -31,12 +29,10 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 class ProviderConnectionServiceTest extends ProviderConnectionServiceTestSupport {
-
     @Test
     void createEncryptsApiKeyAndBindsUserScope() {
         TenantContext.setUserId("user-1");
         TenantContext.setWorkspaceId("workspace-1");
-
         ObjectNode definition = new ObjectMapper().createObjectNode();
         definition.put("id", "deepseek");
         definition.put("defaultBaseUrl", "https://api.deepseek.com/v1");
@@ -50,11 +46,9 @@ class ProviderConnectionServiceTest extends ProviderConnectionServiceTestSupport
                 "USER", "user-1", "deepseek", "default")).thenReturn(Optional.empty());
         when(repository.saveAndFlush(any(ProviderConnection.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
-
         ProviderConnection connection = service.create(new ProviderConnectionService.ConnectionInput(
                 "deepseek", "Personal DeepSeek", "USER", "sk-test-key", null, null, List.of(), null,
                 "default"));
-
         assertEquals("USER", connection.getOwnerType());
         assertEquals("user-1", connection.getOwnerId());
         assertEquals("default", connection.getConnectionKey());
@@ -64,7 +58,6 @@ class ProviderConnectionServiceTest extends ProviderConnectionServiceTestSupport
         assertNotNull(connection.getCredentialId());
         verify(credentialService).create(any(), anyString());
     }
-
     @Test
     void modelDescriptorUseCasePreservesDistinctConnectionsForSameProvider() {
         ProviderConnectionService visibleConnections = mock(ProviderConnectionService.class);
@@ -83,7 +76,6 @@ class ProviderConnectionServiceTest extends ProviderConnectionServiceTestSupport
                 com.cc01cc.p.xihe.cp.config.ConfigService.MODEL_CONFIG_DOMAIN, null, null))
                 .thenReturn(new com.cc01cc.p.xihe.cp.config.ConfigService.EffectiveConfig(
                         "model-config", "rev-1", "test", Map.of()));
-
         UUID connectionId = UUID.randomUUID();
         ProviderConnection active = mock(ProviderConnection.class);
         when(active.isEnabled()).thenReturn(true);
@@ -97,7 +89,6 @@ class ProviderConnectionServiceTest extends ProviderConnectionServiceTestSupport
         when(active.getRevision()).thenReturn(7L);
         when(active.getModelDiscovery()).thenReturn("manual");
         when(active.getManualModels()).thenReturn("[\"deepseek-chat\",\"deepseek-reasoner\"]");
-
         UUID secondConnectionId = UUID.randomUUID();
         ProviderConnection secondConnection = mock(ProviderConnection.class);
         when(secondConnection.isEnabled()).thenReturn(true);
@@ -111,20 +102,16 @@ class ProviderConnectionServiceTest extends ProviderConnectionServiceTestSupport
         when(secondConnection.getRevision()).thenReturn(4L);
         when(secondConnection.getModelDiscovery()).thenReturn("manual");
         when(secondConnection.getManualModels()).thenReturn("[\"deepseek-chat\"]");
-
         ProviderConnection disabled = mock(ProviderConnection.class);
         when(disabled.isEnabled()).thenReturn(false);
         when(disabled.getProviderId()).thenReturn("disabled-provider");
-
         when(visibleConnections.listVisibleEntities()).thenReturn(List.of(active, secondConnection, disabled));
         ObjectNode definition = new ObjectMapper().createObjectNode();
         definition.put("id", "deepseek");
         definition.put("displayName", "DeepSeek");
         when(providerCatalog.require("deepseek")).thenReturn(definition);
-
         Map<String, Object> result =
                 descriptorService.scopedModelCatalog("user-1", "workspace-1");
-
         @SuppressWarnings("unchecked")
         Map<String, Map<String, Object>> providers =
                 (Map<String, Map<String, Object>>) result.get("providers");
@@ -143,20 +130,16 @@ class ProviderConnectionServiceTest extends ProviderConnectionServiceTestSupport
         assertEquals("secondary",
                 providers.get(secondConnectionId.toString()).get("connectionKey"));
     }
-
     @Test
     void createRejectsInvalidConnectionKey() {
         TenantContext.setUserId("user-1");
-
         ProviderConnectionService.KeyInvalidException error = assertThrows(
                 ProviderConnectionService.KeyInvalidException.class,
                 () -> service.create(new ProviderConnectionService.ConnectionInput(
                         "deepseek", "Invalid Key", "USER", "sk-test-key", null, null, List.of(), null,
                         "Invalid_Key")));
-
         assertTrue(error.getMessage().contains("lowercase slug"));
     }
-
     @Test
     void createRejectsDuplicateConnectionKeyInSameScope() {
         TenantContext.setUserId("user-1");
@@ -172,16 +155,13 @@ class ProviderConnectionServiceTest extends ProviderConnectionServiceTestSupport
         when(repository.findByOwnerTypeAndOwnerIdAndProviderIdAndConnectionKey(
                 "USER", "user-1", "deepseek", "default"))
                 .thenReturn(Optional.of(new ProviderConnection()));
-
         ProviderConnectionService.KeyConflictException error = assertThrows(
                 ProviderConnectionService.KeyConflictException.class,
                 () -> service.create(new ProviderConnectionService.ConnectionInput(
                         "deepseek", "Duplicate", "USER", "sk-test-key", null, null, List.of(), null,
                         "default")));
-
         assertTrue(error.getMessage().contains("already exists"));
     }
-
     @Test
     void createRejectsDuplicateLabelIgnoringCaseAndWhitespace() {
         TenantContext.setUserId("user-1");
@@ -189,21 +169,17 @@ class ProviderConnectionServiceTest extends ProviderConnectionServiceTestSupport
         when(repository.findByOwnerTypeAndOwnerIdAndProviderId(
                 "USER", "user-1", "deepseek"))
                 .thenReturn(List.of(connection("user-1", "deepseek", "Primary account")));
-
         ProviderConnectionService.LabelConflictException error = assertThrows(
                 ProviderConnectionService.LabelConflictException.class,
                 () -> service.create(new ProviderConnectionService.ConnectionInput(
                         "deepseek", "  primary ACCOUNT ", "USER", "sk-test-key", null, null,
                         List.of(), null, "second")));
-
         assertTrue(error.getMessage().contains("already exists"));
     }
-
     @Test
     void createRejectsBlankAndOverlongLabels() {
         TenantContext.setUserId("user-1");
         stubCatalogForCreate();
-
         assertThrows(ProviderConnectionService.LabelInvalidException.class,
                 () -> service.create(new ProviderConnectionService.ConnectionInput(
                         "deepseek", "   ", "USER", "sk-test-key", null, null, List.of(), null,
@@ -213,21 +189,17 @@ class ProviderConnectionServiceTest extends ProviderConnectionServiceTestSupport
                         "deepseek", "x".repeat(41), "USER", "sk-test-key", null, null,
                         List.of(), null, "long")));
     }
-
     @Test
     void createTrimsSurroundingWhitespaceFromLabel() {
         TenantContext.setUserId("user-1");
         stubCatalogForCreate();
         when(repository.saveAndFlush(any(ProviderConnection.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
-
         ProviderConnection created = service.create(new ProviderConnectionService.ConnectionInput(
                 "deepseek", "  Trimmed  ", "USER", "sk-test-key", null, null, List.of(), null,
                 "trimmed"));
-
         assertEquals("Trimmed", created.getLabel());
     }
-
     @Test
     void updateAllowsCaseOnlyChangeToOwnLabel() {
         TenantContext.setUserId("user-1");
@@ -237,14 +209,11 @@ class ProviderConnectionServiceTest extends ProviderConnectionServiceTestSupport
                 "USER", "user-1", "deepseek")).thenReturn(List.of(connection));
         when(repository.save(any(ProviderConnection.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
-
         ProviderConnection updated = service.update(connection.getId().toString(),
                 new ProviderConnectionService.ConnectionInput(
                         "deepseek", " PRIMARY ", null, null, null, null, null, null, null));
-
         assertEquals("PRIMARY", updated.getLabel());
     }
-
     @Test
     void updateRejectsSiblingLabel() {
         TenantContext.setUserId("user-1");
@@ -253,13 +222,11 @@ class ProviderConnectionServiceTest extends ProviderConnectionServiceTestSupport
         when(repository.findById(target.getId())).thenReturn(Optional.of(target));
         when(repository.findByOwnerTypeAndOwnerIdAndProviderId(
                 "USER", "user-1", "deepseek")).thenReturn(List.of(target, sibling));
-
         assertThrows(ProviderConnectionService.LabelConflictException.class,
                 () -> service.update(target.getId().toString(),
                         new ProviderConnectionService.ConnectionInput(
                                 "deepseek", " sibling ", null, null, null, null, null, null, null)));
     }
-
     @Test
     void updateTrimsSurroundingWhitespaceFromLabel() {
         TenantContext.setUserId("user-1");
@@ -269,37 +236,30 @@ class ProviderConnectionServiceTest extends ProviderConnectionServiceTestSupport
                 "USER", "user-1", "deepseek")).thenReturn(List.of(connection));
         when(repository.save(any(ProviderConnection.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
-
         ProviderConnection updated = service.update(connection.getId().toString(),
                 new ProviderConnectionService.ConnectionInput(
                         "deepseek", "  Renamed  ", null, null, null, null, null, null, null));
-
         assertEquals("Renamed", updated.getLabel());
     }
-
     @Test
     void createAcceptsFortyCodePoints() {
         TenantContext.setUserId("user-1");
         stubCatalogForCreate();
         when(repository.saveAndFlush(any(ProviderConnection.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
-
         ProviderConnection cjk = service.create(new ProviderConnectionService.ConnectionInput(
                 "deepseek", "字".repeat(40), "USER", "sk-test-key", null, null, List.of(), null,
                 "forty-cjk"));
         ProviderConnection emoji = service.create(new ProviderConnectionService.ConnectionInput(
                 "deepseek", "😀".repeat(40), "USER", "sk-test-key", null, null, List.of(), null,
                 "forty-emoji"));
-
         assertEquals("字".repeat(40), cjk.getLabel());
         assertEquals(40, emoji.getLabel().codePointCount(0, emoji.getLabel().length()));
     }
-
     @Test
     void createRejectsControlCharacters() {
         TenantContext.setUserId("user-1");
         stubCatalogForCreate();
-
         java.util.List<String> labels = List.of(
                 "line\nbreak", "tab\tname", "del\u007f", "line\u2028break");
         for (int i = 0; i < labels.size(); i++) {
@@ -311,7 +271,6 @@ class ProviderConnectionServiceTest extends ProviderConnectionServiceTestSupport
                             key)));
         }
     }
-
     @Test
     void updateRejectsConnectionKeyRename() {
         TenantContext.setUserId("user-1");
@@ -327,16 +286,13 @@ class ProviderConnectionServiceTest extends ProviderConnectionServiceTestSupport
         connection.setEnabled(true);
         connection.setStatus(ProviderConnection.STATUS_READY);
         when(repository.findById(connection.getId())).thenReturn(Optional.of(connection));
-
         ProviderConnectionService.KeyImmutableException error = assertThrows(
                 ProviderConnectionService.KeyImmutableException.class,
                 () -> service.update(connection.getId().toString(),
                         new ProviderConnectionService.ConnectionInput(
                                 "deepseek", null, null, null, null, null, null, null, "renamed")));
-
         assertTrue(error.getMessage().contains("cannot be changed"));
     }
-
     @Test
     void ordinaryViewDoesNotDeriveCredentialSuffix() {
         ProviderConnection connection = new ProviderConnection();
@@ -351,16 +307,13 @@ class ProviderConnectionServiceTest extends ProviderConnectionServiceTestSupport
         java.util.UUID credentialId = java.util.UUID.randomUUID();
         connection.setCredentialId(credentialId);
         when(credentialAccess.isUsable(credentialId)).thenReturn(true);
-
         ProviderConnectionService.ProviderConnectionView view = service.view(connection);
-
         assertTrue(view.hasKey());
         assertNull(view.maskedKey());
         assertEquals("default", view.connectionKey());
         assertEquals("openai-chat-completions", view.apiTypeId());
         assertEquals("chat", view.operation());
     }
-
     @Test
     void createRejectsBaseUrlsMissingApiTypePathPrefix() {
         TenantContext.setUserId("user-1");
@@ -373,46 +326,33 @@ class ProviderConnectionServiceTest extends ProviderConnectionServiceTestSupport
         when(catalog.defaultApiType("deepseek")).thenReturn(
                 new ProviderCatalogService.ApiTypeRef("openai-chat-completions", 1, "chat"));
         when(catalog.supportedPair("deepseek", "openai-chat-completions", 1)).thenReturn(definition);
-
         IllegalArgumentException error = assertThrows(IllegalArgumentException.class,
                 () -> service.create(new ProviderConnectionService.ConnectionInput(
                         "deepseek", "No Prefix", "USER", "sk-test-key",
                         "https://gateway.example.com", null, List.of(), null, "default")));
-
         assertTrue(error.getMessage().contains("Invalid provider Base URL"));
         assertTrue(error.getCause().getMessage().contains("/v1"));
     }
-
-    // ------------------------------------------------------------------
-    // PLAN-0307 T2.20 (decisions #34/#35/#37): scope permission matrix
-    // ------------------------------------------------------------------
-
     @Test
     void createRejectsSystemScope() {
         TenantContext.setUserId("user-1");
-
         IllegalArgumentException error = assertThrows(IllegalArgumentException.class, () ->
                 service.create(new ProviderConnectionService.ConnectionInput(
                         "deepseek", "System DeepSeek", "SYSTEM", "sk-test-key", null, null, List.of(), null,
                         "default")));
-
         assertEquals("Unsupported provider connection scope", error.getMessage());
     }
-
     @Test
     void createRejectsWorkspaceScopeAsViewer() {
         TenantContext.setUserId("user-1");
         TenantContext.setWorkspaceId("workspace-1");
         TenantContext.setWorkspaceRole("VIEWER");
-
         IllegalArgumentException error = assertThrows(IllegalArgumentException.class, () ->
                 service.create(new ProviderConnectionService.ConnectionInput(
                         "deepseek", "Workspace DeepSeek", "WORKSPACE", "sk-test-key", null, null, List.of(), null,
                         "default")));
-
         assertEquals("Workspace editor permission is required", error.getMessage());
     }
-
     @Test
     void createAllowsWorkspaceScopeForOwnerAndBindsWorkspace() {
         TenantContext.setUserId("user-1");
@@ -431,15 +371,12 @@ class ProviderConnectionServiceTest extends ProviderConnectionServiceTestSupport
                 "WORKSPACE", "workspace-1", "deepseek", "default")).thenReturn(Optional.empty());
         when(repository.saveAndFlush(any(ProviderConnection.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
-
         ProviderConnection connection = service.create(new ProviderConnectionService.ConnectionInput(
                 "deepseek", "Workspace DeepSeek", "WORKSPACE", "sk-test-key", null, null, List.of(), null,
                 "default"));
-
         assertEquals("WORKSPACE", connection.getOwnerType());
         assertEquals("workspace-1", connection.getOwnerId());
     }
-
     @Test
     void updateRejectsWorkspaceOriginChangeWithoutManagementCapability() {
         TenantContext.setUserId("user-1");
@@ -450,22 +387,17 @@ class ProviderConnectionServiceTest extends ProviderConnectionServiceTestSupport
         shared.setOwnerId("workspace-1");
         shared.setBaseUrl("https://api.deepseek.com/v1");
         when(repository.findById(shared.getId())).thenReturn(Optional.of(shared));
-
         CpApiException error = assertThrows(
                 CpApiException.class,
                 () -> service.update(shared.getId().toString(),
                         new ProviderConnectionService.ConnectionInput(
                                 null, null, null, null, "https://evil.example/v1",
                                 null, null, null, null)));
-
         assertEquals("FORBIDDEN", error.getCode());
         assertTrue(error.getMessage().contains("shared provider origin"));
     }
-
     @Test
     void updateRefreshesCredentialReferenceWhenCredentialChanges() {
-        // PLAN-0553 #10: a new key creates a new credential and rebinds the
-        // connection; the connection never stores ciphertext itself.
         TenantContext.setUserId("user-1");
         ProviderConnection connection = new ProviderConnection();
         connection.setId(java.util.UUID.randomUUID());
@@ -484,17 +416,14 @@ class ProviderConnectionServiceTest extends ProviderConnectionServiceTestSupport
         when(repository.findById(connection.getId())).thenReturn(Optional.of(connection));
         when(repository.save(any(ProviderConnection.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
-
         ProviderConnection updated = service.update(connection.getId().toString(),
                 new ProviderConnectionService.ConnectionInput(
                         "deepseek", null, null, "sk-new-key", null, null, null, null, null));
-
         assertNotEquals(oldCredentialId, updated.getCredentialId());
         assertNotNull(updated.getCredentialId());
         assertEquals(8L, updated.getRevision());
         assertEquals(ProviderConnection.STATUS_VERIFYING, updated.getStatus());
     }
-
     @Test
     void createAndResetConsumeSupportedPairOverrides() {
         TenantContext.setUserId("user-1");
@@ -510,7 +439,6 @@ class ProviderConnectionServiceTest extends ProviderConnectionServiceTestSupport
                 connectionProfiles, proxyPolicies);
         when(repository.saveAndFlush(any(ProviderConnection.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
-
         ProviderConnection created = pairService.create(new ProviderConnectionService.ConnectionInput(
                 "deepseek", "Pair", "USER", "test-key", null, null, List.of("pair-model"), null, "default"));
         assertEquals("https://pair.example/v1", created.getBaseUrl());
@@ -523,7 +451,6 @@ class ProviderConnectionServiceTest extends ProviderConnectionServiceTestSupport
                         null, null, null, null, "", null, null, null, null));
         assertEquals("https://pair.example/v1", reset.getBaseUrl());
     }
-
     @Test
     void ordinaryReadAndLabelEditPreserveModelSettings() {
         TenantContext.setUserId("user-1");
@@ -540,7 +467,6 @@ class ProviderConnectionServiceTest extends ProviderConnectionServiceTestSupport
         when(repository.findById(connection.getId())).thenReturn(Optional.of(connection));
         when(repository.save(any(ProviderConnection.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
-
         var view = service.view(connection);
         assertEquals("manual", view.modelDiscovery());
         assertEquals(List.of("model-a", "model-b"), view.manualModels());
@@ -553,12 +479,6 @@ class ProviderConnectionServiceTest extends ProviderConnectionServiceTestSupport
         connection.setManualModels("invalid-json");
         assertThrows(IllegalStateException.class, () -> service.view(connection));
     }
-
-    // ------------------------------------------------------------------
-    // D-922 / task-152: INSTANCE scope (admin-only write surface, instance
-    // owner id, audit source, no secret echo)
-    // ------------------------------------------------------------------
-
     private void stubCatalogForInstanceCreate() {
         ObjectNode definition = new ObjectMapper().createObjectNode();
         definition.put("id", "deepseek");
@@ -573,7 +493,6 @@ class ProviderConnectionServiceTest extends ProviderConnectionServiceTestSupport
                 "INSTANCE", TestInstanceIdentity.OWNER_ID, "deepseek", "shared"))
                 .thenReturn(Optional.empty());
     }
-
     private static ProviderConnection instanceConnection() {
         ProviderConnection connection = new ProviderConnection();
         connection.setId(UUID.randomUUID());
@@ -588,32 +507,26 @@ class ProviderConnectionServiceTest extends ProviderConnectionServiceTestSupport
         connection.setRevision(1L);
         return connection;
     }
-
     @Test
     void createInstanceWithoutCapabilityReturns403() {
         TenantContext.setUserId("user-1");
         stubCatalogForInstanceCreate();
-
         CpApiException denied = assertThrows(CpApiException.class, () -> service.create(
                 new ProviderConnectionService.ConnectionInput(
                         "deepseek", "Shared DeepSeek", "INSTANCE", "sk-shared", null, null,
                         List.of(), null, "shared")));
-
         assertEquals(403, denied.getStatus().value());
         assertEquals("FORBIDDEN", denied.getCode());
     }
-
     @Test
     void createInstanceStoresInstanceOwnerAndAuditsAdminActor() {
         TenantContext.setUserId("admin-1");
         when(requesterAuthority.holdsCapabilityAtom(PermissionAtomCatalog.CAP_INSTANCE_ADMIN))
                 .thenReturn(true);
         stubCatalogForInstanceCreate();
-
         ProviderConnection created = service.create(new ProviderConnectionService.ConnectionInput(
                 "deepseek", "Shared DeepSeek", "INSTANCE", "sk-shared", null, null,
                 List.of(), null, "shared"));
-
         assertEquals(ProviderConnection.OWNER_INSTANCE, created.getOwnerType());
         assertEquals(TestInstanceIdentity.OWNER_ID, created.getOwnerId());
         ArgumentCaptor<ProviderConnectionAudit> audit =
@@ -624,17 +537,13 @@ class ProviderConnectionServiceTest extends ProviderConnectionServiceTestSupport
         assertEquals("admin-1", audit.getValue().getChangedBy());
         assertEquals("CREATED", audit.getValue().getAction());
     }
-
     @Test
     void listVisibleHidesInstanceRowsFromNonAdmin() {
         TenantContext.setUserId("user-1");
         when(repository.findByOwnerTypeAndOwnerId("USER", "user-1")).thenReturn(List.of());
-
         List<ProviderConnection> visible = service.listVisibleEntities();
-
         assertTrue(visible.isEmpty());
     }
-
     @Test
     void listVisibleIncludesInstanceRowsForAdmin() {
         TenantContext.setUserId("admin-1");
@@ -644,20 +553,16 @@ class ProviderConnectionServiceTest extends ProviderConnectionServiceTestSupport
         when(repository.findByOwnerTypeAndOwnerId(
                 ProviderConnection.OWNER_INSTANCE, TestInstanceIdentity.OWNER_ID))
                 .thenReturn(List.of(instanceConnection()));
-
         List<ProviderConnection> visible = service.listVisibleEntities();
-
         assertEquals(1, visible.size());
         assertEquals(ProviderConnection.OWNER_INSTANCE, visible.get(0).getOwnerType());
     }
-
     @Test
     void updateInstanceRowWithoutCapabilityReturns403() {
         TenantContext.setUserId("user-1");
         ProviderConnection instance = instanceConnection();
         instance.setBaseUrl("https://api.deepseek.com/v1");
         when(repository.findById(instance.getId())).thenReturn(Optional.of(instance));
-
         CpApiException denied = assertThrows(CpApiException.class, () -> service.update(
                 instance.getId().toString(),
                 new ProviderConnectionService.ConnectionInput(
@@ -665,28 +570,20 @@ class ProviderConnectionServiceTest extends ProviderConnectionServiceTestSupport
         assertEquals(403, denied.getStatus().value());
         assertEquals("FORBIDDEN", denied.getCode());
     }
-
     @Test
     void viewNeverEchoesCredentialSecret() {
         ProviderConnection instance = instanceConnection();
         instance.setCredentialId(UUID.randomUUID());
         when(credentialAccess.isUsable(any())).thenReturn(true);
-
         var view = service.view(instance);
-
         assertTrue(view.hasKey());
         assertNull(view.maskedKey());
         assertNotNull(view.credentialId());
     }
-
-    // D-922 F2: consumption audit must be explicit, secret-free, and instance-only.
-
     @Test
     void recordConsumptionAuditWritesExplicitConsumerAndSourceForInstance() {
         ProviderConnection instance = instanceConnection();
-
         service.recordConsumptionAudit(instance, "user-1", "workspace-1");
-
         ArgumentCaptor<ProviderConnectionAudit> audit =
                 ArgumentCaptor.forClass(ProviderConnectionAudit.class);
         verify(auditRepository).save(audit.capture());
@@ -698,29 +595,20 @@ class ProviderConnectionServiceTest extends ProviderConnectionServiceTestSupport
         assertEquals(instance.getId().toString(), audit.getValue().getProviderConnectionId());
         assertNull(audit.getValue().getCredentialLast4());
     }
-
     @Test
     void recordConsumptionAuditKeepsNonInstanceConnectionsManagementOnly() {
         ProviderConnection userOwned = new ProviderConnection();
         userOwned.setId(UUID.randomUUID());
         userOwned.setOwnerType(ProviderConnection.OWNER_USER);
         userOwned.setOwnerId("user-1");
-
         service.recordConsumptionAudit(userOwned, "user-1", "workspace-1");
-
         verify(auditRepository, never()).save(any());
     }
-
-    // ------------------------------------------------------------------
-    // task-146 (DSD-1512): bind a connection to an existing credential
-    // ------------------------------------------------------------------
-
     private ProviderConnectionService.ConnectionInput credentialLinkInput(String apiKey, String credentialId) {
         return new ProviderConnectionService.ConnectionInput(
                 "deepseek", "Linked", "USER", apiKey, null, null, List.of(), null,
                 "linked", credentialId, null, null, null, null, null);
     }
-
     @Test
     void createLinksExistingCredentialThroughUsableCheck() {
         TenantContext.setUserId("user-1");
@@ -729,16 +617,12 @@ class ProviderConnectionServiceTest extends ProviderConnectionServiceTestSupport
         when(repository.findByOwnerTypeAndOwnerIdAndProviderIdAndConnectionKey(
                 "USER", "user-1", "deepseek", "linked")).thenReturn(Optional.empty());
         UUID credentialId = UUID.randomUUID();
-
         ProviderConnection connection = service.create(credentialLinkInput(null, credentialId.toString()));
-
         assertEquals(credentialId, connection.getCredentialId());
         assertEquals(ProviderConnection.STATUS_VERIFYING, connection.getStatus());
         verify(credentialAccess).requireUsable(credentialId, "user-1", "workspace-1");
-        // Binding an existing credential must not quick-create a second one.
         verify(credentialService, never()).create(any(), anyString());
     }
-
     @Test
     void updateBindsExistingCredentialThroughUsableCheck() {
         TenantContext.setUserId("user-1");
@@ -747,28 +631,22 @@ class ProviderConnectionServiceTest extends ProviderConnectionServiceTestSupport
         connection.setCredentialId(UUID.randomUUID());
         when(repository.findById(connection.getId())).thenReturn(Optional.of(connection));
         UUID credentialId = UUID.randomUUID();
-
         ProviderConnection saved = service.update(connection.getId().toString(),
                 new ProviderConnectionService.ConnectionInput(
                         null, null, null, null, null, null, null, null, null,
                         credentialId.toString(), null, null, null, null, null));
-
         assertEquals(credentialId, saved.getCredentialId());
         verify(credentialAccess).requireUsable(credentialId, "user-1", "workspace-1");
         verify(credentialService, never()).create(any(), anyString());
     }
-
     @Test
     void createRejectsApiKeyTogetherWithCredentialId() {
         TenantContext.setUserId("user-1");
         TenantContext.setWorkspaceId("workspace-1");
         stubCatalogForCreate();
-
         IllegalArgumentException error = assertThrows(IllegalArgumentException.class,
                 () -> service.create(credentialLinkInput("sk-test-key", UUID.randomUUID().toString())));
-
         assertEquals("apiKey and credentialId are mutually exclusive", error.getMessage());
         verify(credentialService, never()).create(any(), anyString());
     }
-
 }

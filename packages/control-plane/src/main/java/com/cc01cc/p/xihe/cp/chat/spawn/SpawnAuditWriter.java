@@ -11,30 +11,14 @@ import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.node.ObjectNode;
 
-/**
- * The one writer of the spawn audit rows (success and refusal).
- *
- * <p>Both shapes carry the same five context fields — {@code targetSessionId}, {@code contextMode},
- * {@code contextRefs}, {@code snapshotId}, {@code injectedAmount} — so an operator can answer
- * "was this a reuse and what did it inject" from the audit stream alone. The prompt body never
- * appears here.</p>
- */
 @Component
 public class SpawnAuditWriter {
-
     private final ObjectMapper objectMapper;
     private final AuditLogger auditLogger;
-    /**
-     * Refusal rows must survive the rolled-back spawn transaction: {@code createSpawnFromParent}
-     * writes the refusal and then throws, so a same-transaction row would disappear. Success rows
-     * still use the caller's transaction and are rolled back with the spawn they describe.
-     */
     private final TransactionTemplate refusalAuditTransaction;
-
     public SpawnAuditWriter(ObjectMapper objectMapper, AuditLogger auditLogger) {
         this(objectMapper, auditLogger, null);
     }
-
     @Autowired
     public SpawnAuditWriter(ObjectMapper objectMapper, AuditLogger auditLogger,
                             PlatformTransactionManager transactionManager) {
@@ -47,8 +31,6 @@ public class SpawnAuditWriter {
                     TransactionDefinition.PROPAGATION_REQUIRES_NEW);
         }
     }
-
-    /** Refusal audit; written inside the caller's transaction (or after it for budget refusals). */
     public void refused(ChatRun parentRun, SpawnAgents.SpawnArguments arguments, String reason) {
         ObjectNode detail = contextDetail(parentRun, arguments, 0);
         detail.put("reason", reason);
@@ -58,13 +40,10 @@ public class SpawnAuditWriter {
         }
         refusalAuditTransaction.executeWithoutResult(status -> writeRefused(parentRun, detail));
     }
-
     private void writeRefused(ChatRun parentRun, ObjectNode detail) {
         auditLogger.recordDurableChange(parentRun.getUserId(), parentRun.getWorkspaceId(),
                 "agent_spawn_refused", "chat_run", parentRun.getId().toString(), detail.toString());
     }
-
-    /** Success audit for a freshly created child or a reused target Session. */
     public void created(ChatRun parentRun, Session parentSession, Session childSession, ChatRun childRun,
                         String childAgentPrincipalId, SpawnAgents.SpawnArguments arguments,
                         String approvalGrantId, int injectedAmount) {
@@ -81,7 +60,6 @@ public class SpawnAuditWriter {
         auditLogger.recordDurableChange(parentRun.getUserId(), parentRun.getWorkspaceId(),
                 "agent_spawn_created", "chat_session", childSession.getId().toString(), detail.toString());
     }
-
     private ObjectNode contextDetail(ChatRun parentRun, SpawnAgents.SpawnArguments arguments,
                                      int injectedAmount) {
         ObjectNode detail = objectMapper.createObjectNode();
@@ -104,5 +82,4 @@ public class SpawnAuditWriter {
         detail.put("injectedAmount", injectedAmount);
         return detail;
     }
-
 }

@@ -11,30 +11,20 @@ import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
-
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.when;
 
-/**
- * A wake instruction is persisted as the Run's user Message so the model sees
- * it, but it is not a user turn. {@link Message#VISIBILITY_INTERNAL} keeps it out of the
- * single public read entry ({@code listVisibleMessages}) while dispatch still reads its content.
- */
 class MessageReadServiceVisibilityTest {
-
     private static final String SESSION_ID = "11111111-1111-1111-1111-111111111111";
     private static final String WORKSPACE_ID = "22222222-2222-2222-2222-222222222222";
     private static final String BRANCH_ID = "33333333-3333-3333-3333-333333333333";
     private static final String RUN_ID = "44444444-4444-4444-4444-444444444444";
-
     private MessageRepository messageRepository;
     private MessageReadService service;
-
     @BeforeEach
     void setUp() {
         messageRepository = Mockito.mock(MessageRepository.class);
@@ -47,7 +37,6 @@ class MessageReadServiceVisibilityTest {
                 new ObjectMapper(),
                 com.cc01cc.p.xihe.cp.chat.SessionReadMemoryGuard.disabled());
     }
-
     private static Message message(MessageRole role, String content, String visibility) {
         Message message = new Message(SESSION_ID, role, content);
         message.setId(UUID.randomUUID());
@@ -56,7 +45,6 @@ class MessageReadServiceVisibilityTest {
         message.setVisibility(visibility);
         return message;
     }
-
     @Test
     void internal_wake_instruction_is_hidden_from_the_conversation_list() {
         Message userTurn = message(MessageRole.USER, "please answer", Message.VISIBILITY_USER);
@@ -65,23 +53,14 @@ class MessageReadServiceVisibilityTest {
                 Message.VISIBILITY_INTERNAL);
         when(messageRepository.findBySessionIdOrderByCreatedAtAsc(SESSION_ID))
                 .thenReturn(List.of(userTurn, wake));
-
         BranchPathService.BranchVisibility visibility =
                 new BranchPathService.BranchVisibility(BRANCH_ID, Map.of());
-
         List<Map<String, Object>> listed =
                 service.listVisibleMessages(SESSION_ID, WORKSPACE_ID, BRANCH_ID, visibility);
-
         assertEquals(1, listed.size());
         assertEquals("please answer", listed.get(0).get("content"));
         assertTrue(listed.stream().noneMatch(row -> String.valueOf(row.get("content")).contains("mention wake")));
     }
-
-    /**
-     * The reasoning field projects onto the public message view and is
-     * omitted (not null) when the Message carries no reasoning — the same "absent ⇒ no thinking
-     * block" contract the UI already has for toolCalls.
-     */
     @Test
     void reasoning_projects_only_when_present() {
         Message withReasoning = message(MessageRole.ASSISTANT, "answer", Message.VISIBILITY_USER);
@@ -89,24 +68,15 @@ class MessageReadServiceVisibilityTest {
         Message withoutReasoning = message(MessageRole.ASSISTANT, "older answer", Message.VISIBILITY_USER);
         when(messageRepository.findBySessionIdOrderByCreatedAtAsc(SESSION_ID))
                 .thenReturn(List.of(withReasoning, withoutReasoning));
-
         BranchPathService.BranchVisibility visibility =
                 new BranchPathService.BranchVisibility(BRANCH_ID, Map.of());
-
         List<Map<String, Object>> listed =
                 service.listVisibleMessages(SESSION_ID, WORKSPACE_ID, BRANCH_ID, visibility);
-
         assertEquals(2, listed.size());
         assertEquals("thinking about the answer", listed.get(0).get("reasoning"));
         assertTrue(!listed.get(1).containsKey("reasoning"),
                 "pre-V150 rows must omit reasoning instead of sending null");
     }
-
-    /**
-     * The durable snapshot stores a bounded preview string, so the read side exposes
-     * {@code resultTruncated} instead of forcing every client to sniff the marker, and normalizes
-     * a CP JSON bound marker into the same readable text.
-     */
     @Test
     void tool_result_truncation_is_exposed_and_legacy_marker_is_normalized() {
         Message current = message(MessageRole.ASSISTANT, "answer", Message.VISIBILITY_USER);
@@ -120,13 +90,10 @@ class MessageReadServiceVisibilityTest {
                 """);
         when(messageRepository.findBySessionIdOrderByCreatedAtAsc(SESSION_ID))
                 .thenReturn(List.of(current));
-
         BranchPathService.BranchVisibility visibility =
                 new BranchPathService.BranchVisibility(BRANCH_ID, Map.of());
-
         List<Map<String, Object>> listed =
                 service.listVisibleMessages(SESSION_ID, WORKSPACE_ID, BRANCH_ID, visibility);
-
         assertEquals(1, listed.size());
         @SuppressWarnings("unchecked")
         List<Map<String, Object>> calls = (List<Map<String, Object>>) listed.get(0).get("toolCalls");
@@ -136,7 +103,6 @@ class MessageReadServiceVisibilityTest {
         assertEquals("head\n[truncated: first 4 of 5000 chars]", calls.get(1).get("result"));
         assertEquals(5000, calls.get(1).get("resultBytes"));
     }
-
     @Test
     void tool_calls_revalidate_entity_refs_and_keep_numeric_refs() {
         Message current = message(MessageRole.ASSISTANT, "answer", Message.VISIBILITY_USER);
@@ -153,13 +119,10 @@ class MessageReadServiceVisibilityTest {
                 """);
         when(messageRepository.findBySessionIdOrderByCreatedAtAsc(SESSION_ID))
                 .thenReturn(List.of(current));
-
         BranchPathService.BranchVisibility visibility =
                 new BranchPathService.BranchVisibility(BRANCH_ID, Map.of());
-
         List<Map<String, Object>> listed =
                 service.listVisibleMessages(SESSION_ID, WORKSPACE_ID, BRANCH_ID, visibility);
-
         @SuppressWarnings("unchecked")
         List<Map<String, Object>> calls = (List<Map<String, Object>>) listed.get(0).get("toolCalls");
         @SuppressWarnings("unchecked")

@@ -1,10 +1,8 @@
 package com.cc01cc.p.xihe.cp.context;
 
 import com.cc01cc.p.xihe.cp.integration.WorkspaceFixture;
-
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
@@ -44,17 +42,13 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 
-/** Real CP/PG wire and the unmodified Python EventStore consumer. */
 class ContextEventReadContractIntegrationTest extends AbstractIntegrationTest {
-
     @Autowired
     private WorkspaceFixture workspaceFixture;
-
     private static final String SERVICE_TOKEN = UUID.randomUUID() + "-" + UUID.randomUUID();
     private static final String MARKER = "syntheticSensitiveMarker0470";
     private static final Set<String> EVENT_KEYS = Set.of("aggregate_id", "sequence", "type",
             "payload", "created_at", "correlation_id", "causation_id");
-
     @Autowired
     private SessionRepository sessionRepository;
     @Autowired
@@ -75,18 +69,15 @@ class ContextEventReadContractIntegrationTest extends AbstractIntegrationTest {
     private com.cc01cc.p.xihe.cp.auth.AgentRunTokenService runTokens;
     @TempDir
     private Path tempDir;
-
     private String userId;
     private String workspaceId;
     private String sessionId;
     private String userToken;
     private String serviceLease;
-
     @DynamicPropertySource
     static void serviceToken(DynamicPropertyRegistry registry) {
         registry.add("cp.agent-api-token", () -> SERVICE_TOKEN);
     }
-
     @BeforeEach
     void registerAndCreateSession() throws Exception {
         assertThat(request("GET", "/api/v1/health", null, null).statusCode()).isEqualTo(200);
@@ -97,7 +88,6 @@ class ContextEventReadContractIntegrationTest extends AbstractIntegrationTest {
         assertThat(registration.getBody()).isNotNull();
         userToken = registration.getBody().getAccessToken();
         userId = userRepository.findByEmail(email).orElseThrow().getId().toString();
-        // Register does not create a workspace; the fixture creates the caller's own.
         workspaceId = workspaceFixture.ensureOwnedWorkspace(UUID.fromString(userId)).getId().toString();
         var session = new Session(workspaceId, userId, "Context read contract");
         session.setId(UUID.randomUUID());
@@ -107,7 +97,6 @@ class ContextEventReadContractIntegrationTest extends AbstractIntegrationTest {
                 sessionId, userId, workspaceId);
         serviceLease = com.cc01cc.p.xihe.cp.support.RunLeaseFixture.issue(runTokens, run);
     }
-
     @Test
     void actualPythonAppendAndReadMatchesPersistedFields() throws Exception {
         assertThat(json(request("GET", eventsPath(), SERVICE_TOKEN, null)).isEmpty()).isTrue();
@@ -119,7 +108,6 @@ class ContextEventReadContractIntegrationTest extends AbstractIntegrationTest {
         assertThat(wire.get(0).path("payload").path("large").asText())
                 .isEqualTo("123456789012345678901234567890");
     }
-
     @Test
     void readOrderFilterAndReplayPreserveSnapshotWire() throws Exception {
         var emptyReplay = json(request("POST", replayPath(), SERVICE_TOKEN, "{}"));
@@ -134,10 +122,6 @@ class ContextEventReadContractIntegrationTest extends AbstractIntegrationTest {
         assertThat(filtered.size()).isEqualTo(1);
         assertEvent(filtered.get(0), 2L);
         var expectedSnapshot = projectionService.projectAndSave(sessionId, workspaceId, userId, 0L);
-        // The replay snapshot travels as the projected JSON object itself. The
-        // Boot 4 Jackson 3 converter bean-serializes a Jackson 2 JsonNode into
-        // isInt/nodeType/pojo/... metadata, which makes the replay projection
-        // unrecoverable for the real Python client.
         var snapshotWire = objectMapper.readTree(expectedSnapshot.toString());
         var replay = json(request("POST", replayPath(), SERVICE_TOKEN, "{}"));
         assertThat(replay.path("events")).isEqualTo(all);
@@ -146,7 +130,6 @@ class ContextEventReadContractIntegrationTest extends AbstractIntegrationTest {
         assertThat(replay.path("snapshot").path("latest_sequence").asLong()).isEqualTo(2L);
         assertThat(keys(replay)).containsExactlyInAnyOrder("snapshot", "events");
     }
-
     @Test
     void nonObjectFailsWholeResponseAfterReplayProjectionCommits() throws Exception {
         eventStoreService.append(sessionId, workspaceId, userId, "epoch.started", Map.of("epoch_id", "committed"));
@@ -189,44 +172,34 @@ class ContextEventReadContractIntegrationTest extends AbstractIntegrationTest {
             appender.stop();
         }
     }
-
     @Test
     void originalProjectionFailureKeepsExistingCommittedRow() throws Exception {
         eventStoreService.append(sessionId, workspaceId, userId, "epoch.started", Map.of("epoch_id", "baseline"));
         assertThat(request("POST", replayPath(), SERVICE_TOKEN, "{}").statusCode()).isEqualTo(200);
         var before = projectionRow();
-        // Object JSON passes the response mapper, but the existing projector rejects this fork seed.
         eventStoreService.append(sessionId, workspaceId, userId, "session.forked", Map.of("summary_seed", Map.of()));
         assertThat(request("GET", eventsPath(), SERVICE_TOKEN, null).statusCode()).isEqualTo(200);
         assertProblem(request("POST", replayPath(), SERVICE_TOKEN, "{}"), 400, "INVALID_REQUEST");
         assertThat(projectionRow()).isEqualTo(before);
     }
-
     @Test
     void authenticationAndUnknownSessionKeepExistingFilterBoundary() throws Exception {
         assertProblem(request("GET", eventsPath(), null, null), 401, "AUTHORIZATION_REQUIRED");
         String wrongToken = UUID.randomUUID().toString();
         assertProblem(request("GET", eventsPath(), wrongToken, null), 401, "AUTHORIZATION_REQUIRED");
-        // The transport authenticates a Lease, not a bearer. A synthetic well-formed Lease that
-        // is not in agent_run_tokens must be answered 401 by CP before the controller.
         probe("expectedautherror", forgedLease(), 401);
         assertProblem(request("GET", eventsPath(), userToken, null), 403, "FORBIDDEN");
-        // A user JWT is not a run credential: the transport refuses it on this business surface
-        // before the controller. There is no scope comparison to make with a non-Lease credential.
         var other = restClient.postForEntity(url("/api/v1/auth/register"),
                 new RegisterRequest("other-" + UUID.randomUUID() + "@test.com", TestDataFactory.PASSWORD, "Other"),
                 AuthResponse.class);
         assertTrue(other.getStatusCode().is2xxSuccessful(), "second registration failed");
         assertThat(other.getBody()).isNotNull();
         assertProblem(request("GET", eventsPath(), other.getBody().getAccessToken(), null), 403, "FORBIDDEN");
-        // A Lease that covers this run does not cover another Session: refused at the filter.
-        // The transport writer carries only status/code, not requestId, so assert only its boundary.
         var foreignSession = request("GET", "/internal/v1/context/" + UUID.randomUUID() + "/events",
                 SERVICE_TOKEN, null);
         assertThat(foreignSession.statusCode()).isEqualTo(403);
         assertThat(json(foreignSession).path("code").asText()).isEqualTo("RUN_LEASE_SCOPE_DENIED");
     }
-
     private void assertEvent(JsonNode event, long sequence) throws Exception {
         assertThat(keys(event)).containsExactlyInAnyOrderElementsOf(EVENT_KEYS);
         assertThat(event.path("aggregate_id").asText()).isEqualTo(sessionId);
@@ -239,18 +212,15 @@ class ContextEventReadContractIntegrationTest extends AbstractIntegrationTest {
         assertThat(Instant.parse(event.path("created_at").asText())).isEqualTo(stored.getCreatedAt());
         assertThat(event.path("payload")).isEqualTo(objectMapper.readTree(stored.getPayload()));
     }
-
     private List<String> keys(JsonNode node) {
         List<String> result = new ArrayList<>();
         node.propertyNames().forEach(result::add);
         return result;
     }
-
     private Map<String, Object> projectionRow() {
         return jdbcTemplate.queryForMap("select id, latest_sequence, payload::text as payload "
                 + "from context_projections where session_id = ?::uuid", sessionId);
     }
-
     private void assertProblem(HttpResponse<String> response, int status, String code) throws Exception {
         assertThat(response.statusCode()).isEqualTo(status);
         assertThat(response.headers().firstValue("Content-Type").orElse("")).startsWith("application/problem+json");
@@ -264,11 +234,9 @@ class ContextEventReadContractIntegrationTest extends AbstractIntegrationTest {
             assertThat(problem.path("detail").asText()).isEqualTo("Context event response could not be constructed");
         }
     }
-
     private JsonNode json(HttpResponse<String> response) throws Exception {
         return objectMapper.readTree(response.body());
     }
-
     private HttpResponse<String> request(String method, String path, String token, String body) throws Exception {
         var builder = HttpRequest.newBuilder(URI.create(url(path))).timeout(Duration.ofSeconds(20))
                 .header("Accept", "application/json");
@@ -286,7 +254,6 @@ class ContextEventReadContractIntegrationTest extends AbstractIntegrationTest {
             return client.send(builder.build(), HttpResponse.BodyHandlers.ofString());
         }
     }
-
     private JsonNode probe(String mode, String token, int expectedStatus) throws Exception {
         Path agentRoot = Path.of("..").resolve("agent").toAbsolutePath().normalize();
         String python = System.getProperty("xihe.context.python");
@@ -345,21 +312,12 @@ class ContextEventReadContractIntegrationTest extends AbstractIntegrationTest {
             }
         }
     }
-
     private String eventsPath() {
         return "/internal/v1/context/" + sessionId + "/events";
     }
-
-
     private String replayPath() {
         return "/internal/v1/context/" + sessionId + "/replay";
     }
-
-    /**
-     * A structurally valid Lease whose signature no row backs (the 401 negative case).
-     * The Agent-side parse checks shape, not signature, so a malformed envelope would be
-     * rejected locally and never exercise the CP transport that this case is about.
-     */
     private String forgedLease() {
         String payload = java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(
                 ("{\"v\":1,\"jti\":\"00000000-0000-0000-0000-000000000001\","

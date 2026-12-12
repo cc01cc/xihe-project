@@ -19,45 +19,18 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
-
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-/**
- * The instance credential surface — {@code GET/POST /api/v1/instance/credentials},
- * surface — {@code GET/POST /api/v1/instance/credentials},
- * {@code GET/DELETE /api/v1/instance/credentials/{id}},
- * {@code POST /api/v1/instance/credentials/{id}/reveal}.
- *
- * <p>The four contract constraints this class implements verbatim:</p>
- * <ol>
- *   <li>{@code cap:instance:admin} on every path (the atom layer underneath is unchanged:
- *       {@code credential_manage@credential:*} for register, {@code credential_manage@credential:<id>}
- * on delete and {@code credential_reveal@credential:<id>} for reveal);</li>
- *   <li>a row that is not INSTANCE-owned is answered <b>404 {@code CREDENTIAL_NOT_FOUND}</b>, the
- *       identical answer a missing row gives (no cross-owner existence oracle);</li>
- *   <li>create rejects {@code ownerType}/{@code ownerId} with 400 {@code INVALID_REQUEST} — an
- *       instance row has no owner id to address;</li>
- *   <li>reveal has no owner intersection to apply, so its gate is the atom plus the instance-admin
- *       capability, with step-up / 5-failures-in-15-minutes / no-store / audit unchanged.</li>
- * </ol>
- *
- * <p>No REST surface for anything else lives here: there is deliberately no promote/import
- * operation (a user or workspace credential can never become an instance one).</p>
- */
 @RestController
 @RequestMapping("/api/v1/instance/credentials")
 public class InstanceCredentialController {
-
     private final InstanceCredentialService instanceCredentials;
-
     public InstanceCredentialController(InstanceCredentialService instanceCredentials) {
         this.instanceCredentials = instanceCredentials;
     }
-
-    /** Contract constraint 1 — list is gated by the capability atom only. */
     @PreAuthorize("@requesterAuthority.holdsCapabilityAtom('instance:admin')")
     @GetMapping
     public ResponseEntity<?> list() {
@@ -75,8 +48,6 @@ public class InstanceCredentialController {
             return problem(e);
         }
     }
-
-    /** Contract constraints 1 + 3: cap + credential_manage@credential:*, and no owner coordinates. */
     @PreAuthorize("@requesterAuthority.holdsCapabilityAtom('instance:admin')")
     @PostMapping
     public ResponseEntity<?> create(@RequestBody InstanceCredentialService.CreateInstanceCredentialRequest request) {
@@ -93,8 +64,6 @@ public class InstanceCredentialController {
             return badRequest(e);
         }
     }
-
-    /** Contract constraints 1 + 2: cap only, and a non-INSTANCE row is indistinguishable from missing. */
     @PreAuthorize("@requesterAuthority.holdsCapabilityAtom('instance:admin')")
     @GetMapping("/{id}")
     public ResponseEntity<?> get(@PathVariable("id") String id) {
@@ -115,8 +84,6 @@ public class InstanceCredentialController {
             return problem(e);
         }
     }
-
-    /** Contract constraints 1 + 2: cap + credential_manage@credential:&lt;id&gt;, non-INSTANCE ⇒ 404. */
     @PreAuthorize("@requesterAuthority.holdsCapabilityAtom('instance:admin')")
     @DeleteMapping("/{id}")
     public ResponseEntity<?> delete(@PathVariable("id") String id) {
@@ -144,11 +111,6 @@ public class InstanceCredentialController {
                     "CREDENTIAL_NOT_FOUND", e.getMessage());
         }
     }
-
-    /**
-     * Contract constraints 1 + 2 + 4: cap + credential_reveal@credential:&lt;id&gt; (instance scope) +
-     * the unchanged step-up/throttle/audit shape; the plaintext is carried once and never cacheable.
-     */
     @PreAuthorize("@requesterAuthority.holdsCapabilityAtom('instance:admin')")
     @PostMapping("/{id}/reveal")
     public ResponseEntity<?> reveal(@PathVariable("id") String id,
@@ -176,32 +138,25 @@ public class InstanceCredentialController {
             return problem(e);
         }
     }
-
     private static String requireActor() {
         String actorUserId = TenantContext.getUserId();
         return actorUserId == null || actorUserId.isBlank() ? null : actorUserId;
     }
-
-    /** Every successful credential response is non-cacheable (contract: reveal carries a plaintext). */
     private static <T> ResponseEntity<T> noStore(ResponseEntity<T> response) {
         return ResponseEntity.status(response.getStatusCode())
                 .headers(response.getHeaders())
                 .header("Cache-Control", "no-store")
                 .body(response.getBody());
     }
-
     private static ResponseEntity<?> unauthorized() {
         return ProblemDetailsHandler.problemResponse(HttpStatus.UNAUTHORIZED,
                 "AUTHORIZATION_REQUIRED", "Authentication required");
     }
-
     private static ResponseEntity<?> problem(CpApiException e) {
         return ProblemDetailsHandler.problemResponse(e.getStatus(), e.getCode(), e.getMessage());
     }
-
     private static ResponseEntity<?> badRequest(IllegalArgumentException e) {
         return ProblemDetailsHandler.problemResponse(HttpStatus.BAD_REQUEST, "INVALID_REQUEST", e.getMessage());
     }
-
     public record RevealRequest(String password) {}
 }

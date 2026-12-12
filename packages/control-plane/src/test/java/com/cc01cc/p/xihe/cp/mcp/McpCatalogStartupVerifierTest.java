@@ -5,10 +5,8 @@ import com.cc01cc.p.xihe.cp.workspace.service.WorkspaceService;
 import tools.jackson.databind.ObjectMapper;
 import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.Test;
-
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -48,7 +46,6 @@ class McpCatalogStartupVerifierTest {
             server.stop(0);
         }
     }
-
     @Test
     void verifiesShadowToolsAndStopsSession() throws Exception {
         HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
@@ -70,7 +67,6 @@ class McpCatalogStartupVerifierTest {
             server.stop(0);
         }
     }
-
     @Test
     void rejectsEmptyToolList() throws Exception {
         HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
@@ -92,7 +88,6 @@ class McpCatalogStartupVerifierTest {
             server.stop(0);
         }
     }
-
     @Test
     void reportsHttpStatusWhenRuntimeReturnsANonJsonStartupError() throws Exception {
         HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);

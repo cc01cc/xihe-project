@@ -2,27 +2,17 @@ package com.cc01cc.p.xihe.cp.harness;
 
 import com.cc01cc.p.xihe.cp.audit.AuditLogger;
 import org.springframework.stereotype.Service;
-
 import java.time.Instant;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.List;
 import java.util.UUID;
 
-/**
- * Rebuilds one DSH v4 projection from the CP-owned original zstd snapshot.
- *
- * <p>The source directory is never read. A missing snapshot, a byte-hash
- * mismatch, a recorded projection-hash mismatch or a count divergence fails
- * closed before any projection row is replaced.</p>
- */
 @Service
 public class HarnessReplayService {
-
     private final HarnessRawSnapshotStore rawSnapshots;
     private final HarnessDomainStore domains;
     private final AuditLogger audit;
-
     public HarnessReplayService(
             HarnessRawSnapshotStore rawSnapshots,
             HarnessDomainStore domains,
@@ -31,7 +21,6 @@ public class HarnessReplayService {
         this.domains = domains;
         this.audit = audit;
     }
-
     public ReplayResult replay(UUID workspaceId, String sourceSessionId, String actor) {
         HarnessRawSnapshotStore.Snapshot snapshot = rawSnapshots
                 .find(workspaceId, sourceSessionId)
@@ -83,19 +72,11 @@ public class HarnessReplayService {
                 projectionHash, expected.sessions(), expected.edges(), expected.events(),
                 expected.tasks(), expected.todos(), expected.subagents(), snapshot.frameCount());
     }
-
     private static HarnessDomainStore.ProjectionStats expected(DshV4Domain domain) {
         return new HarnessDomainStore.ProjectionStats(
                 1, domain.edges().size(), domain.events().size(),
                 domain.tasks().size(), domain.todos().size(), domain.subagents().size());
     }
-
-    /**
-     * Re-derives every compressed frame boundary from the stored bytes and
-     * compares it with the metadata recorded at import time. A missing frame
-     * row, a truncated frame, or a single-frame mismatch stops the replay
-     * before the existing projection is touched.
-     */
     private void verifyFrames(
             String sourceSessionId,
             HarnessRawSnapshotStore.Snapshot snapshot,
@@ -149,7 +130,6 @@ public class HarnessReplayService {
                     + " bytes but snapshot has " + bytes.length, sourceSessionId);
         }
     }
-
     private static int recordCount(byte[] uncompressed) {
         String text = new String(uncompressed, StandardCharsets.UTF_8);
         return (int) Arrays.stream(text.split("\n", -1))
@@ -157,7 +137,6 @@ public class HarnessReplayService {
                 .filter(line -> !line.isBlank())
                 .count();
     }
-
     private static boolean sameCounts(
             HarnessDomainStore.ProjectionStats left,
             HarnessDomainStore.ProjectionStats right) {
@@ -168,18 +147,15 @@ public class HarnessReplayService {
                 && left.todos() == right.todos()
                 && left.subagents() == right.subagents();
     }
-
     private static HarnessReplayException missing(String sourceSessionId) {
         return new HarnessReplayException(
                 "HARNESS_RAW_MISSING",
                 "no raw snapshot for session " + sourceSessionId);
     }
-
     private static HarnessReplayException failed(String detail, String sourceSessionId) {
         return new HarnessReplayException(
                 "HARNESS_REPLAY_MISMATCH", detail + " (session " + sourceSessionId + ")");
     }
-
     public record ReplayResult(
             String sourceSessionId,
             String formatFamily,

@@ -16,12 +16,10 @@ import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
-
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -29,9 +27,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-/** The responder's member permission is an additional ceiling, never a widening. */
 class GrantAuthorizationServiceSessionPermissionTest {
-
     private static final String USER_ID = "11111111-1111-4111-8111-111111111111";
     private static final String WORKSPACE_ID = "22222222-2222-4222-8222-222222222222";
     private static final String SESSION_ID = "33333333-3333-4333-8333-333333333333";
@@ -39,13 +35,11 @@ class GrantAuthorizationServiceSessionPermissionTest {
     private static final String PARTICIPANT_ID = "55555555-5555-4555-8555-555555555555";
     private static final String RUN_ID = "66666666-6666-4666-8666-666666666666";
     private static final ObjectMapper JSON = new ObjectMapper();
-
     private SessionParticipantService participants;
     private ChatRunRepository runs;
     private AuthorizationGrantRepository grants;
     private GrantAuthorizationService service;
     private PolicyRequest request;
-
     @BeforeEach
     void setUp() {
         AgentPrincipalRepository principals = mock(AgentPrincipalRepository.class);
@@ -56,12 +50,10 @@ class GrantAuthorizationServiceSessionPermissionTest {
         GrantPrincipalPathResolver paths = mock(GrantPrincipalPathResolver.class);
         SessionTemporaryGrantStore temporaryGrants = mock(SessionTemporaryGrantStore.class);
         participants = mock(SessionParticipantService.class);
-
         AgentPrincipal principal = mock(AgentPrincipal.class);
         when(principal.getId()).thenReturn(UUID.fromString(PRINCIPAL_ID));
         when(principal.getDisabledAt()).thenReturn(null);
         when(principals.findById(UUID.fromString(PRINCIPAL_ID))).thenReturn(Optional.of(principal));
-
         WorkspaceAgent binding = mock(WorkspaceAgent.class);
         var atoms = JSON.createArrayNode();
         var read = atoms.addObject();
@@ -69,7 +61,6 @@ class GrantAuthorizationServiceSessionPermissionTest {
         read.put("resource", "*");
         when(binding.getPermissionsSnapshot()).thenReturn(atoms);
         when(bindings.findById(any())).thenReturn(Optional.of(binding));
-
         AuthorizationGrant readGrant = mock(AuthorizationGrant.class);
         when(readGrant.getPermissions()).thenReturn(atoms);
         when(grants.findScopedGrants(any(), any(), any(), any())).thenReturn(List.of(readGrant));
@@ -82,7 +73,6 @@ class GrantAuthorizationServiceSessionPermissionTest {
         when(participants.responderFor(eq(UUID.fromString(SESSION_ID)), eq(null))).thenReturn(
                 new SessionParticipantService.Responder(
                         UUID.fromString(PARTICIPANT_ID), "AGENT", UUID.fromString(PRINCIPAL_ID)));
-
         service = new GrantAuthorizationService(
                 grants, runs, principals, bindings, paths, new GrantIntersectionEvaluator(), workspaces,
                 mock(WorkspaceMembershipService.class), temporaryGrants, participants,
@@ -91,61 +81,48 @@ class GrantAuthorizationServiceSessionPermissionTest {
                 ToolShape.STRUCTURED, USER_ID, WORKSPACE_ID, SESSION_ID, PRINCIPAL_ID,
                 PARTICIPANT_ID);
     }
-
     @Test
     void inheritingMemberPermissionLeavesTheLiveBaseDecisionIntact() {
         when(participants.sessionPermissionCeiling(SESSION_ID, PARTICIPANT_ID)).thenReturn(null);
-
         assertTrue(service.allows(request));
     }
-
     @Test
     void explicitMemberPermissionMustAlsoHoldTheRequestedAtom() {
         when(participants.sessionPermissionCeiling(SESSION_ID, PARTICIPANT_ID))
                 .thenReturn(Set.of());
         assertFalse(service.allows(request));
-
         when(participants.sessionPermissionCeiling(SESSION_ID, PARTICIPANT_ID))
                 .thenReturn(Set.of(new GrantIntersectionEvaluator.PermissionAtom("action:read", "*")));
         assertTrue(service.allows(request));
     }
-
     @Test
     void runSnapshotBeatsLivePermissionForTheSameRun() throws Exception {
         when(participants.sessionPermissionCeiling(SESSION_ID, PARTICIPANT_ID))
                 .thenReturn(Set.of(new GrantIntersectionEvaluator.PermissionAtom("action:read", "*")));
         freezeMember(PRINCIPAL_ID, PARTICIPANT_ID, "[]");
-
         assertFalse(service.allows(request, RUN_ID));
     }
-
     @Test
     void runSnapshotAppliesWhenOnlyTheResponderPrincipalIsKnown() throws Exception {
         freezeMember(PRINCIPAL_ID, PARTICIPANT_ID, "[]");
         PolicyRequest mcpStyle = new PolicyRequest("read_file", List.of("read"),
                 List.of("workspace:one"), ToolShape.STRUCTURED, USER_ID, WORKSPACE_ID, SESSION_ID,
                 PRINCIPAL_ID, null);
-
         assertFalse(service.allows(mcpStyle, RUN_ID));
     }
-
     @Test
     void runSnapshotNullInheritsBaseInsteadOfLiveNarrowing() throws Exception {
         when(participants.sessionPermissionCeiling(SESSION_ID, PARTICIPANT_ID)).thenReturn(Set.of());
         freezeMember(PRINCIPAL_ID, PARTICIPANT_ID, null);
-
         assertTrue(service.allows(request, RUN_ID));
     }
-
     @Test
     void revokedBaseStillDeniesEvenWhenRunSnapshotPermits() throws Exception {
         when(grants.findScopedGrants(any(), any(), any(), any())).thenReturn(List.of());
         freezeMember(PRINCIPAL_ID, PARTICIPANT_ID,
                 "[{\"actionClass\":\"action:read\",\"resource\":\"*\"}]");
-
         assertFalse(service.allows(request, RUN_ID));
     }
-
     private void freezeMember(String principalId, String participantId, String permissionJson)
             throws Exception {
         ChatRun run = mock(ChatRun.class);

@@ -17,44 +17,19 @@ import tools.jackson.core.JacksonException;
 import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
-
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-/**
- * The skill definition library.
- *
- * <p>Thin by design: this class resolves HTTP shape and delegates. It holds no repository
- * ({@code CpArchitectureTest.controllersDoNotDependOnRepositories}) and no authorization logic of its
- * own — {@link SkillAccessGuard} answers "who is calling", {@link SkillLibraryService} answers "may
- * they", so <b>a controller can never assert a right it has not resolved</b>.</p>
- *
- * <p>Response types are scalar projections ({@link SkillView}): the entity's {@code attachments} node
- * is converted to typed records and never reaches the wire.</p>
- *
- * <p><b>Import binds the body strictly:</b> the request is read as a tree first and converted with a
- * mapper that has {@code FAIL_ON_UNKNOWN_PROPERTIES} on, so the {@code additionalProperties: false}
- * of {@code SkillImportRequest}, {@code SkillDefinitionScope} and {@code SkillImportItem} is actually
- * enforced. Without it, the schema's promise "no userId member exists, so no request can address
- * another user's library" would be unimplemented: an extra member is not merely ignored, it is
- * {@code 400 INVALID_REQUEST} with zero rows written.</p>
- */
 @RestController
 @RequestMapping("/api/v1/skills")
 public class SkillController {
-
     private final SkillLibraryService library;
     private final SkillImportService importService;
     private final SkillAccessGuard guard;
-    /**
-     * A copy of the wire mapper (Jackson 3 — the same one Boot serialises HTTP with) that refuses
-     * unknown members. Derived once at construction, never per request.
-     */
     private final ObjectMapper strictImportMapper;
-
     public SkillController(SkillLibraryService library, SkillImportService importService,
                            SkillAccessGuard guard, ObjectMapper wireMapper) {
         this.library = library;
@@ -64,7 +39,6 @@ public class SkillController {
                 .enable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
                 .build();
     }
-
     @PreAuthorize("isAuthenticated()")
     @PostMapping("/import")
     public ResponseEntity<?> importSkills(@RequestBody JsonNode body) {
@@ -86,13 +60,6 @@ public class SkillController {
             return ProblemDetailsHandler.problemResponse(e.getStatus(), e.getCode(), e.getMessage());
         }
     }
-
-    /**
-     * The personal layer accepts no {@code trusted} member at all: the definition is always stored
-     * {@code trusted=false}, and a request that carries the member — even {@code false} — is refused
-     * as a whole ({@code openapi.yaml} {@code SkillDefinitionScope.type} description). Runs before the
-     * service so the refusal writes zero rows.
-     */
     private static void refusePersonalTrusted(SkillImportRequest request,
                                               SkillImportService.DefinitionScope scope) {
         if (!Skill.DEFINITION_SCOPE_USER.equals(scope.type())) {
@@ -106,7 +73,6 @@ public class SkillController {
             }
         }
     }
-
     private SkillImportRequest bindImportRequest(JsonNode body) {
         try {
             return strictImportMapper.treeToValue(body, SkillImportRequest.class);
@@ -115,7 +81,6 @@ public class SkillController {
                     "request body does not match the import shape", shapeError);
         }
     }
-
     @PreAuthorize("isAuthenticated()")
     @GetMapping
     public ResponseEntity<?> list(@RequestParam(required = false) String definitionScope,
@@ -131,7 +96,6 @@ public class SkillController {
             return ProblemDetailsHandler.problemResponse(e.getStatus(), e.getCode(), e.getMessage());
         }
     }
-
     @PreAuthorize("isAuthenticated()")
     @GetMapping("/{skillId}")
     public ResponseEntity<?> get(@PathVariable String skillId,
@@ -143,7 +107,6 @@ public class SkillController {
             return ProblemDetailsHandler.problemResponse(e.getStatus(), e.getCode(), e.getMessage());
         }
     }
-
     @PreAuthorize("isAuthenticated()")
     @DeleteMapping("/{skillId}")
     public ResponseEntity<?> delete(@PathVariable String skillId) {
@@ -154,7 +117,6 @@ public class SkillController {
             return ProblemDetailsHandler.problemResponse(e.getStatus(), e.getCode(), e.getMessage());
         }
     }
-
     @PreAuthorize("isAuthenticated()")
     @GetMapping("/{skillId}/bindings")
     public ResponseEntity<?> listBindings(@PathVariable String skillId) {
@@ -167,7 +129,6 @@ public class SkillController {
             return ProblemDetailsHandler.problemResponse(e.getStatus(), e.getCode(), e.getMessage());
         }
     }
-
     private Map<String, Object> importResponse(SkillImportService.ImportResult result) {
         List<Map<String, Object>> results = new ArrayList<>();
         for (SkillImportService.Outcome outcome : result.results()) {
@@ -195,14 +156,12 @@ public class SkillController {
         summaryView.put("unchanged", summary.unchanged());
         summaryView.put("rejected", summary.rejected());
         summaryView.put("oversize", summary.oversize());
-
         Map<String, Object> response = new LinkedHashMap<>();
         response.put("results", results);
         response.put("rejected", rejected);
         response.put("summary", summaryView);
         return response;
     }
-
     private static UUID parseUuid(String value) {
         try {
             return UUID.fromString(value);

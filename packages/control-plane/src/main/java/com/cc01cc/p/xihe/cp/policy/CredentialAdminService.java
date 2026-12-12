@@ -19,7 +19,6 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -28,25 +27,10 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
-/**
- * The management-API orchestration layer —
- * list/replace/delete/references/precheck over the credential domain plus the
- * credential_manage authorization gates. Registering a new credential requires the
- * wide {@code credential_manage@credential:*} ceiling; replacing/deleting a concrete
- * credential requires {@code credential_manage@credential:<id>}. Reads are not uniform and
- * must not be made uniform by accident: the list face answers ownership visibility only, while
- * the two per-credential read faces (references, events) require the atom gate <b>and</b> the
- * ownership gate — see {@link CredentialOwnerGate}.
- * Responses never carry ciphertext or suffixes.
- */
 @Service
 public class CredentialAdminService {
-
     private static final Logger log = LoggerFactory.getLogger(CredentialAdminService.class);
-
-    /** Read-face bound: newest-first, at most 500 events per request. */
     static final int MAX_EVENT_LIMIT = 500;
-
     private final CredentialService credentialService;
     private final GrantIntersectionEvaluator evaluator;
     private final AuthorizationGrantRepository grantRepository;
@@ -55,10 +39,7 @@ public class CredentialAdminService {
     private final CredentialRepository credentialRepository;
     private final CredentialEventRepository credentialEventRepository;
     private final ProviderConnectionRepository providerConnectionRepository;
-
-    /** Owner visibility shared by every credential read face. */
     private final CredentialOwnerGate ownerGate;
-
     public CredentialAdminService(CredentialService credentialService,
             GrantIntersectionEvaluator evaluator,
             AuthorizationGrantRepository grantRepository,
@@ -78,18 +59,13 @@ public class CredentialAdminService {
         this.providerConnectionRepository = providerConnectionRepository;
         this.ownerGate = ownerGate;
     }
-
     public record CredentialSummary(String id, String label, String kind, String deliveryTier,
             String ownerType, String ownerId, String status, String fingerprint, int revision,
             int referenceCount, String createdAt, String replacedAt) {}
-
     public record ReferenceEntry(String source, String subjectType, String subjectId, String actionClass,
             String resource) {}
-
     public record DeleteReport(String id, List<ReferenceEntry> references) {}
-
     public record CredentialEventView(String id, String eventType, String actor, String createdAt) {}
-
     @Transactional(readOnly = true)
     public List<CredentialSummary> list(String actorUserId, String ownerType, String ownerId) {
         UUID actorId = requireUser(actorUserId);
@@ -107,7 +83,6 @@ public class CredentialAdminService {
                         credential.getReplacedAt() == null ? null : credential.getReplacedAt().toString()))
                 .toList();
     }
-
     @Transactional
     public Credential create(String actorUserId, String ownerType, String ownerId, String label,
             String kind, String deliveryTier, CredentialService.SecretPayload secret) {
@@ -123,7 +98,6 @@ public class CredentialAdminService {
         return credentialService.create(new CredentialService.CreateRequest(
                 normalizedType, normalizedOwner, label, kind, deliveryTier, secret), actorId.toString());
     }
-
     @Transactional
     public Credential replace(String actorUserId, UUID credentialId, CredentialService.SecretPayload secret) {
         UUID actorId = requireUser(actorUserId);
@@ -131,7 +105,6 @@ public class CredentialAdminService {
         ownerGate.requireVisible(actorId, requireCredentialRow(credentialId));
         return credentialService.replaceSecret(credentialId, secret, actorId.toString());
     }
-
     @Transactional
     public DeleteReport delete(String actorUserId, UUID credentialId) {
         UUID actorId = requireUser(actorUserId);
@@ -146,29 +119,17 @@ public class CredentialAdminService {
         Credential deleted = credentialService.delete(credentialId, actorId.toString());
         return new DeleteReport(deleted.getId().toString(), references);
     }
-
-    /**
-     * Management-API references view: both gates. The ownership gate answers
-     * first, so a caller that may not even see the row learns nothing about who holds atoms on it;
-     * the management atom is then required on top.
-     */
     @Transactional(readOnly = true)
     public List<ReferenceEntry> referencesForActor(String actorUserId, UUID credentialId) {
         UUID actorId = requireUser(actorUserId);
         requireManageAndOwnerVisible(actorId, requireCredentialRow(credentialId));
         return references(credentialId);
     }
-
-    /**
-     * The credentials audit-trail read surface: owner-visible events, newest first, never a value or
-     * suffix.
-     */
     @Transactional(readOnly = true)
     public List<CredentialEventView> eventsForActor(String actorUserId, UUID credentialId, int limit) {
         UUID actorId = requireUser(actorUserId);
         Credential credential = requireCredentialRow(credentialId);
         requireManageAndOwnerVisible(actorId, credential);
-        // Wave review: bound the read face 0498 consumes — newest events, 1..MAX_EVENT_LIMIT.
         int bounded = Math.max(1, Math.min(limit, MAX_EVENT_LIMIT));
         return credentialEventRepository
                 .findByCredentialIdOrderByCreatedAtDesc(credentialId.toString(),
@@ -178,7 +139,6 @@ public class CredentialAdminService {
                         event.getCreatedAt() == null ? null : event.getCreatedAt().toString()))
                 .toList();
     }
-
     @Transactional(readOnly = true)
     public List<ReferenceEntry> references(UUID credentialId) {
         String target = "credential:" + credentialId;
@@ -209,8 +169,6 @@ public class CredentialAdminService {
         }
         return entries;
     }
-
-    /** Read-only pre-check for the role editor (0498): candidate atoms not covered by the caller. */
     @Transactional(readOnly = true)
     public List<String> precheck(String actorUserId, JsonNode permissions) {
         UUID actorId = requireUser(actorUserId);
@@ -234,7 +192,6 @@ public class CredentialAdminService {
         }
         return uncovered;
     }
-
     private Map<String, Integer> referenceCounts() {
         Map<String, Integer> counts = new HashMap<>();
         for (AuthorizationGrant grant : grantRepository.findAll()) {
@@ -256,8 +213,6 @@ public class CredentialAdminService {
         }
         return counts;
     }
-
-    /** Defensive parse: a malformed historical row must not break the reference report. */
     private Set<GrantIntersectionEvaluator.PermissionAtom> parseOrSkip(JsonNode permissions) {
         try {
             return evaluator.parse(permissions);
@@ -267,7 +222,6 @@ public class CredentialAdminService {
             return Set.of();
         }
     }
-
     private void requireManageWildcard(UUID actorId) {
         Set<GrantIntersectionEvaluator.PermissionAtom> actorPermissions = evaluator.union(
                 grantRepository.findBySubjectTypeAndSubjectId(GrantPrincipalPathResolver.USER, actorId));
@@ -278,7 +232,6 @@ public class CredentialAdminService {
                     "credential_manage@credential:* is required to register credentials");
         }
     }
-
     private void requireManageConcrete(UUID actorId, UUID credentialId) {
         String resource = "credential:" + credentialId;
         PolicyRequest request = new PolicyRequest("credential_admin",
@@ -290,31 +243,24 @@ public class CredentialAdminService {
                     "credential_manage@" + resource + " is required");
         }
     }
-
-    /** The ownership gate lives in one place, {@link CredentialOwnerGate}. */
     private void requireOwnerVisible(UUID actorId, String ownerType, String ownerId) {
         ownerGate.requireVisible(actorId, ownerType, ownerId);
     }
-
-    /** Both gates, ownership first — shared by the two per-credential read faces. */
     private void requireManageAndOwnerVisible(UUID actorId, Credential credential) {
         ownerGate.requireVisible(actorId, credential);
         requireManageConcrete(actorId, credential.getId());
     }
-
     private Credential requireCredentialRow(UUID credentialId) {
         return credentialRepository.findByIdAndDeletedAtIsNull(credentialId)
                 .orElseThrow(() -> new CpApiException(HttpStatus.NOT_FOUND, "CREDENTIAL_NOT_FOUND",
                         "Credential not found"));
     }
-
     private static boolean coveredBy(GrantIntersectionEvaluator.PermissionAtom candidate,
             Set<GrantIntersectionEvaluator.PermissionAtom> ceiling) {
         return ceiling.stream().anyMatch(atom -> atom.actionClass().equals(candidate.actionClass())
                 && ToolFaceRegistry.resourceCovers(candidate.actionClass(), atom.resource(),
                         candidate.resource()));
     }
-
     private UUID requireUser(String actorUserId) {
         if (actorUserId == null || actorUserId.isBlank()) {
             throw new CpApiException(HttpStatus.UNAUTHORIZED, "AUTHORIZATION_REQUIRED", "Authentication required");
@@ -330,7 +276,6 @@ public class CredentialAdminService {
         }
         return actorId;
     }
-
     private static String normalizeOwnerType(String ownerType) {
         String normalized = ownerType == null || ownerType.isBlank()
                 ? "USER"
@@ -342,12 +287,6 @@ public class CredentialAdminService {
         }
         return normalized;
     }
-
-    /**
-     * INSTANCE has no owner id — the stored row carries NULL. A supplied id is
-     * rejected rather than ignored: silently dropping it would let a caller believe the row is
-     * scoped to a subject it does not have.
-     */
     private static String normalizeOwnerId(String ownerType, String ownerId, UUID actorId) {
         if (Credential.OWNER_INSTANCE.equals(ownerType)) {
             if (ownerId != null && !ownerId.isBlank()) {

@@ -20,23 +20,19 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
-
 import java.util.List;
 import java.util.Map;
 
 @RestController
     @RequestMapping("/internal/v1/context")
 public class ContextController {
-
     private static final Logger logger = LoggerFactory.getLogger(ContextController.class);
-
     private final ContextService contextService;
     private final ContextSourceRefreshService sourceRefreshService;
     private final ContextAccessService accessService;
     private final ContextEventResponseMapper responseMapper;
     private final NestedAgentsMdResolver nestedAgentsMdResolver;
     private final WorkingRootContextResolver workingRoots;
-
     public ContextController(ContextService contextService,
                              ContextSourceRefreshService sourceRefreshService,
                              ContextAccessService accessService,
@@ -50,7 +46,6 @@ public class ContextController {
         this.nestedAgentsMdResolver = nestedAgentsMdResolver;
         this.workingRoots = workingRoots;
     }
-
     @PreAuthorize("hasAuthority('cap:internal_service')")
     @PostMapping("/{sessionId}/events")
     public ResponseEntity<?> appendEvent(
@@ -72,7 +67,6 @@ public class ContextController {
                 "created_at", event.getCreatedAt().toString()
         ));
     }
-
     @PreAuthorize("hasAuthority('cap:internal_service')")
     @PostMapping("/{sessionId}/events/batch")
     public ResponseEntity<?> appendBatch(
@@ -95,11 +89,6 @@ public class ContextController {
         List<String> eventIds = saved.stream().map(e -> e.getId().toString()).toList();
         return ResponseEntity.ok(Map.of("sequences", sequences, "event_ids", eventIds));
     }
-
-    /**
-     * The request body never chooses the branch; CP derives it from a durable
-     * {@code correlation_id} run binding.
-     */
     private void rejectBranchOverride(Map<String, Object> body) {
         if (body.containsKey("branch_id")) {
             throw new com.cc01cc.p.xihe.cp.config.CpApiException(
@@ -107,7 +96,6 @@ public class ContextController {
                     "branch_id is derived by CP and cannot be supplied by the caller");
         }
     }
-
     private String correlationIdOf(Map<String, Object> body) {
         Object correlationId = body.get("correlation_id");
         if (correlationId == null) {
@@ -116,8 +104,6 @@ public class ContextController {
         String value = String.valueOf(correlationId).trim();
         return value.isEmpty() || "null".equals(value) ? null : value;
     }
-
-    /** Caller-stable {@code event_id}, so a retry reuses the stored event instead of appending. */
     private String eventIdOf(Map<String, Object> body) {
         Object eventId = body.get("event_id");
         if (eventId == null) {
@@ -126,15 +112,6 @@ public class ContextController {
         String value = String.valueOf(eventId).trim();
         return value.isEmpty() || "null".equals(value) ? null : value;
     }
-
-
-    /**
-     * The snapshot selector is either a CP-validated {@code branchId} or a
-     * {@code runId} whose durable branch resolves it — when both are supplied
-     * they must agree (409). Invalid or foreign selectors fail closed (404/409)
-     * and never fall back to the Session root. Omitting both reads the Session
-     * root.
-     */
     @PreAuthorize("hasAuthority('cap:internal_service')")
     @GetMapping("/{sessionId}/snapshot")
     public ResponseEntity<?> getSnapshot(
@@ -145,20 +122,13 @@ public class ContextController {
         if (!verifyAccess(sessionId)) {
             return forbidden();
         }
-        // Returns the already-stored payload when the projection is at the
-        // event-log head, otherwise the incremental-or-full build; both are the
-        // JSON body.
         String snapshot = contextService.getSnapshotJson(
                 sessionId, resolveWorkspaceId(sessionId), resolveUserId(sessionId), afterSequence,
                 branchId, runId);
-        // Jackson tree types are serialized as bean metadata by the Spring Boot 4
-        // converter. Return the JSON payload explicitly so the Agent receives the
-        // projected context object.
         return ResponseEntity.ok()
                 .contentType(MediaType.APPLICATION_JSON)
                 .body(snapshot);
     }
-
     @PreAuthorize("hasAuthority('cap:internal_service')")
     @PostMapping("/{sessionId}/refresh-sources")
     public ResponseEntity<?> refreshSources(
@@ -177,19 +147,6 @@ public class ContextController {
                 "sourceKey", "AGENTS.md",
                 "rootId", binding.rootId()));
     }
-
-    /**
-     * Resolve the ancestor {@code AGENTS.md} chain for one touched path.
-     *
-     * <p>This is the single internal (Agent-only) route for nested AGENTS.md; no public
-     * surface is added and no body content is ever exposed to the browser. The response is
-     * path + content only — rendering, dedupe and the injection budget stay on the Agent
-     * side ({@code context/nested_injection.py}, {@code context/injection_budget.py}).
-     *
-     * <p>Body: {@code {"path": "<workspace-relative touched path>", "tool": "<tool name>"}}.
-     * {@code tool=list_directory} means the path is the directory itself; any other tool
-     * treats it as a file and the chain starts at its parent directory.
-     */
     @PreAuthorize("hasAuthority('cap:internal_service')")
     @PostMapping("/{sessionId}/agents-md/resolve")
     public ResponseEntity<?> resolveNestedAgentsMd(
@@ -227,7 +184,6 @@ public class ContextController {
                 "entries", entries,
                 "diagnostics", resolution.diagnostics()));
     }
-
     @PreAuthorize("hasAuthority('cap:internal_service')")
     @GetMapping("/{sessionId}/events")
     public ResponseEntity<?> readEvents(
@@ -240,7 +196,6 @@ public class ContextController {
         var response = responseMapper.events(events);
         return ResponseEntity.ok(response);
     }
-
     @PreAuthorize("hasAuthority('cap:internal_service')")
     @GetMapping("/{sessionId}/events/latest")
     public ResponseEntity<?> latestSequence(@PathVariable String sessionId) {
@@ -250,7 +205,6 @@ public class ContextController {
         Long sequence = contextService.getLatestSequence(sessionId);
         return ResponseEntity.ok(Map.of("sequence", sequence));
     }
-
     @PreAuthorize("hasAuthority('cap:internal_service')")
     @PostMapping("/{sessionId}/replay")
     public ResponseEntity<?> replay(
@@ -262,21 +216,11 @@ public class ContextController {
         Long afterSequence = Long.valueOf(body.getOrDefault("afterSequence", "0").toString());
         var result = contextService.replay(
                 sessionId, resolveWorkspaceId(sessionId), resolveUserId(sessionId), afterSequence);
-        // The service transaction completes before response mapping begins.
-        // Jackson tree types are serialized as bean metadata by the Spring Boot 4
-        // converter, so the payload is returned explicitly - same guard as the
-        // snapshot endpoint.
         var response = responseMapper.replay(result);
         return ResponseEntity.ok()
                 .contentType(MediaType.APPLICATION_JSON)
                 .body(response.toString());
     }
-
-    /**
-     * Manual compaction accepts the CP-validated {@code branchId} — the whole
-     * flow (input projection, prior summary, recovery band, written events)
-     * stays on that branch path.
-     */
     @PreAuthorize("hasAuthority('cap:internal_service')")
     @PostMapping("/{sessionId}/compact")
     public ResponseEntity<?> compact(
@@ -302,7 +246,6 @@ public class ContextController {
                 "created_at", event.getCreatedAt().toString()
         ));
     }
-
     @PreAuthorize("hasAuthority('cap:internal_service')")
     @PostMapping("/{sourceSessionId}/fork")
     public ResponseEntity<?> fork(
@@ -317,19 +260,15 @@ public class ContextController {
                 sourceSessionId, atSequence, newSessionId, resolveWorkspaceId(sourceSessionId), resolveUserId(sourceSessionId));
         return ResponseEntity.ok(Map.of("sequence", latestSequence));
     }
-
     private boolean verifyAccess(String sessionId) {
         return accessService.verifyAccess(sessionId);
     }
-
     private String resolveUserId(String sessionId) {
         return accessService.resolveUserId(sessionId);
     }
-
     private String resolveWorkspaceId(String sessionId) {
         return accessService.resolveWorkspaceId(sessionId);
     }
-
     private ResponseEntity<?> forbidden() {
         return ProblemDetailsHandler.problemResponse(HttpStatus.FORBIDDEN, "FORBIDDEN", "Access denied");
     }

@@ -10,19 +10,14 @@ import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
 import java.util.UUID;
 
-/** Owns the Session-serialized message deletion transaction. */
 @Service
 public class MessageDeletionService {
-
     private static final Logger logger = LoggerFactory.getLogger(MessageDeletionService.class);
-
     private final MessageRepository messageRepository;
     private final ChatAttachmentService chatAttachmentService;
     private final SessionService sessionService;
-
     public MessageDeletionService(MessageRepository messageRepository,
                                   ChatAttachmentService chatAttachmentService,
                                   SessionService sessionService) {
@@ -30,7 +25,6 @@ public class MessageDeletionService {
         this.chatAttachmentService = chatAttachmentService;
         this.sessionService = sessionService;
     }
-
     @Transactional
     public String delete(String sessionId, String messageId, String userId, String workspaceId) {
         sessionService.lockCurrentForMutation(sessionId, userId, workspaceId);

@@ -14,24 +14,14 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-/**
- * Curated MCP catalog and one-click add.
- *
- * <p>Read and write are instance-admin only for the same reason as the registry: the catalog is a
- * curated outbound surface and adding an entry creates a registry row that every workspace
- * inherits.</p>
- */
 @RestController
 @RequestMapping("/api/v1/instance/mcp/catalog")
 @PolicyChecked(atom = "cap:instance:admin")
 public class McpCatalogController {
-
     private final McpCatalogService catalog;
-
     public McpCatalogController(McpCatalogService catalog) {
         this.catalog = catalog;
     }
-
     @PreAuthorize("@requesterAuthority.holdsCapabilityAtom('instance:admin')")
     @GetMapping
     public ResponseEntity<?> list() {
@@ -44,7 +34,6 @@ public class McpCatalogController {
             return problem(e);
         }
     }
-
     @PreAuthorize("@requesterAuthority.holdsCapabilityAtom('instance:admin')")
     @PostMapping("/{catalogId}/add")
     public ResponseEntity<?> add(@PathVariable("catalogId") String catalogId,
@@ -60,17 +49,14 @@ public class McpCatalogController {
             return problem(e);
         }
     }
-
     private static String requireActor() {
         String actorUserId = TenantContext.getUserId();
         return actorUserId == null || actorUserId.isBlank() ? null : actorUserId;
     }
-
     private static ResponseEntity<?> unauthorized() {
         return ProblemDetailsHandler.problemResponse(HttpStatus.UNAUTHORIZED,
                 "AUTHORIZATION_REQUIRED", "Authentication required");
     }
-
     private static ResponseEntity<?> problem(CpApiException e) {
         return ProblemDetailsHandler.problemResponse(e.getStatus(), e.getCode(), e.getMessage());
     }

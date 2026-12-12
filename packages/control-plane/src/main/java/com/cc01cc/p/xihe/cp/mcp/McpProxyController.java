@@ -51,92 +51,20 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
 
-
-
 @RestController
 public class McpProxyController extends McpProxyControllerRules {
-
     private static final Logger logger = LoggerFactory.getLogger(McpProxyController.class);
     private final McpToolTimeoutService toolTimeoutService;
-    /** Run-snapshot licence filter for plugin tools in {@code tools/list}. */
     private final com.cc01cc.p.xihe.cp.plugin.PluginToolCatalogFilter pluginToolCatalogFilter;
-    /** CP-owned credential delivery tool（face=credential_use）。 */
-    /** Read one bound skill's body — the third CP-owned tool (face=read). */
-    /**
-     * The three read-only Git tools (face=read, shape=STRUCTURED). They are CP-owned
-     * because CP does the calling, not because CP does git work: the Runtime endpoints behind them
-     * live on `/internal/v1`, so the model cannot reach them directly. `git_status` deliberately
-     * reuses the same client call as the public workspace read — there is no second implementation
-     * of "is this a repository, what is dirty".
-     */
-    /** Runtime's own bound for `git_log`; the CP rejects out-of-window arguments before calling. */
-    /** The four CP-owned team-task board tools (face=TEAM_TASK_MANAGE, STRUCTURED). */
-    /**
-     * The tools a USER token may call directly on a workspace (the file panel surface).
-     *
-     * <p>`get_file_info` belongs here for the same reason `read_file` does: it is a read-only
-     * metadata probe, and it is read-only on both other axes — {@link #VIEWER_READ_ONLY_TOOLS}
-     * below admits it, and the runtime gateway (`GATEWAY_PUBLIC_TOOLS`) carries it. All three
-     * lists must agree, or a UI metadata read comes back 403 "Tool execution is not permitted"
-     * while `list_directory` on the same token and envelope returns 200.</p>
-     *
-     * <p>Scope is deliberately one tool. `glob`, `grep`, `watch_directory` and
-     * `extract_pdf_text` are read-only as well and are NOT added: `glob`/`grep` can walk a whole
-     * workspace tree, `watch_directory` holds a long-lived subscription, and each needs its own
-     * security adjudication rather than riding along with a metadata probe. The frozen set
-     * below is asserted exactly by `McpProxyTest`, so any future addition fails a test and has
-     * to be argued for explicitly instead of slipping in.</p>
-     */
     private static final Set<String> USER_WORKSPACE_FILE_TOOLS = Set.of(
             "list_directory", "read_file", "read_file_range", "get_file_info", "write_file",
             "delete_file", "move_file", "copy_file", "mkdir");
-    /** An invocation without a ChatRun is a direct-user MCP call. */
-
-    /**
-     * CP 自己发起的目录探测体（`populateSystemTools` 与未命中重建共用）。
-     * 未命中重建发生在 `tools/call` 上下文里，必须显式换成 `tools/list` 才能拉目录。
-     */
-    /** Post-gate approval lifetime: the durable row expires after five minutes. */
-    /**
-     * Answerer rejection: implementation-defined JSON-RPC error code (never {@code -32003}).
-     * The Agent's gate classifier keys on {@code APPROVAL_REQUIRED}, so this denial follows the
-     * normal fail-closed tool-error path instead of registering a waiter.
-     */
-    /** Frozen diagnostic vocabulary for dependency failures, including the remote-MCP split
-     *  reasons. This set is the single definition of the vocabulary; unknown values from a newer
-     *  Runtime pass through unchanged (see {@link #reasonFromRuntimeCode}). */
-    /** Safe wire code of an immediate answerer rejection (Agent audit/log correlation). */
-    /**
-     * 逻辑 MCP 的协议版本与语义固定为无会话世代——
-     * 不透传调用方声明的版本（Agent 侧 SDK 目前只能声明 2025-11-25，会导致
-     * Runtime 走有会话/可恢复路径并开启事件重放）。
-     */
-    /** 只由 CP 写入的出站策略头。 */
     private static final List<String> OUTBOUND_POLICY_HEADERS = List.of(
             "X-Xihe-Tool-Timeout-S", "X-Xihe-Tool-Timeout-Origin", "X-Xihe-Tool-Output-Limit",
             "X-Xihe-Web-Fetch-Allowed-Hosts");
-    /** Job 工具集（结果需同步到 job_state 档案）。 */
-    /**
-     * Job 时限注入面 =
-     * 仅 {@code start_background_process}（job 工具面）每次覆写；其他工具完全不碰 body
-     * （{@code execute_command}/{@code web_fetch} 共享 {@code timeout} 键会被注入改写语义，
-     * remote MCP {@code additionalProperties:false} 可能拒收注入键）。
-     */
-    /** Job 运行时限配置域与键（命名冻结）。 */
-    /**
-     * 代码默认（须与 {@code ConfigService.CODE_DEFAULTS} 的 job-policy 条目保持一致）：
-     * 默认 3600s；上限 0 = 未设上限（不钳制）。
-     */
-
     private final HttpClient httpClient;
-
-    // Forward-hop timeout, decoupled from the agent-side tool
-    // execution timeout (semantically different layers: CP waiting on the
-    // upstream vs the tool actually running). Env-configurable so cold
-    // proxies can be given room without a recompile.
     @org.springframework.beans.factory.annotation.Value("${xihe.mcp.forward-timeout-s:30}")
     private long forwardTimeoutSeconds;
-
     private final RequestRewriter rewriter;
     private final PolicyEngine policy;
     private final AuditLogger audit;
@@ -147,68 +75,27 @@ public class McpProxyController extends McpProxyControllerRules {
     private final ConfigService configService;
     private final ToolTimeoutPolicy toolTimeoutPolicy;
     private final org.springframework.core.env.Environment environment;
-    /** 横切支撑（问题响应 / 等待与时限 / 调用 id 归一 / 预览）与入站鉴权。 */
-    // 父类字段：support
-    // 父类字段：auth
-    // 父类字段：protocol
-
-    // 父类字段：invoke
-
-    // 父类字段：approval
-
-    // 父类字段：dispatch
-
-    // 父类字段：catalog
-
-    // 父类字段：attempt
-
-    // 父类字段：transport
     private final Map<String, AtomicLong> toolGenerations = new ConcurrentHashMap<>();
-    /**
-     * Per-workspace 重建监视器（`ConcurrentHashMap` 取 key + `synchronized`
-     * + 双检，对齐 {@code WorkspaceEventManager} 的按 key 加锁惯例；不新建通用 single-flight 类）。
-     */
     private final Map<String, Object> refreshMonitors = new ConcurrentHashMap<>();
-
-    /**
-     * VIEWER may call read-only tools (file tree, previews) but not
-     * mutating tools. Keep this list aligned with the runtime read-only set.
-     */
-
     @Value("${cp.mcp.runtime-url:http://localhost:12633}")
     private String runtimeBaseUrl;
     private com.cc01cc.p.xihe.cp.egress.OutboundUrlPolicy outboundUrlPolicy;
-
     @Value("${cp.runtime-inbound-token:}")
     private String runtimeInboundToken;
-
     private final WorkspaceService workspaceService;
     private final SessionService sessionService;
-    /** Run-scoped reads take this run's own principal stamp. */
     private final com.cc01cc.p.xihe.cp.chat.ChatRunStatusReadService chatRunStatusReadService;
     private final JobStateService jobStateService;
     private final AgentSpawnExecutionService agentSpawnExecutionService;
-    /**
-     * Pre-approval delegation budget precheck. Used only where an approval request is
-     * about to be created (see the ASK branch); the authoritative locked check stays in
-     * {@code ChatSubmissionService.createSpawnFromParent}.
-     */
     private final com.cc01cc.p.xihe.cp.chat.DelegationBudgetService delegationBudgetService;
     private final McpInvocationService mcpInvocationService;
     private final LineageInvocationService lineageInvocationService;
     private final CredentialLeaseService credentialLeaseService;
     private final com.cc01cc.p.xihe.cp.skill.SkillReadService skillReadService;
-    /** The Runtime read client the three CP-owned Git tools dispatch through. */
     private final RuntimeCheckpointClient runtimeCheckpointClient;
-    /** The team-task board the four CP-owned team_task_* tools dispatch through. */
     private final com.cc01cc.p.xihe.cp.chat.TeamTaskService teamTaskService;
     private final com.cc01cc.p.xihe.cp.scratchpad.ScratchpadService scratchpadService;
     private final BuildVersion buildVersion;
-
-    /**
-     * Test/caller overload without the budget bean; the inert charger keeps hand-built
-     * controllers compiling while production uses the annotated constructor below.
-     */
     public McpProxyController(
             RequestRewriter rewriter,
             PolicyEngine policy,
@@ -243,7 +130,6 @@ public class McpProxyController extends McpProxyControllerRules {
                 skillReadService, buildVersion, delegationBudgetService, chatRunStatusReadService,
                 runtimeCheckpointClient, teamTaskService, scratchpadService, pluginToolCatalogFilter);
     }
-
     @org.springframework.beans.factory.annotation.Autowired
     public McpProxyController(
             RequestRewriter rewriter,
@@ -275,7 +161,6 @@ public class McpProxyController extends McpProxyControllerRules {
             com.cc01cc.p.xihe.cp.plugin.PluginToolCatalogFilter pluginToolCatalogFilter) {
         this.httpClient = HttpClient.newBuilder()
                 .connectTimeout(Duration.ofSeconds(10))
-                // CP -> Runtime is an internal hop and must never inherit a host proxy.
                 .proxy(java.net.ProxySelector.of(null))
                 .build();
         this.rewriter = rewriter;
@@ -338,27 +223,12 @@ public class McpProxyController extends McpProxyControllerRules {
         this.catalog = new McpProxyCatalog(toolTimeoutService, pluginToolCatalogFilter, policy, audit, objectMapper, catalogService, this.support, this.auth, this);
         this.attempt = new McpProxyAttempt(objectMapper, mcpInvocationService, lineageInvocationService, this.support, this.auth);
         this.transport = new McpProxyTransport(httpClient, audit, objectMapper, catalogService, jobStateService, buildVersion, this.support, this.auth, this);
-        // 段间协作者在全部构造完成后统一注入（构造环不可解）
         bind(this.support, this.auth, this.protocol, this.catalog, this.invoke, this.dispatch,
                 this.attempt, this.transport, this.approval, audit, policy, objectMapper,
                 catalogService, toolTimeoutService, toolTimeoutPolicy, agentSpawnExecutionService,
                 mcpInvocationService, lineageInvocationService, environment);
         wireSegments();
     }
-
-    /**
-     * 把段与段之间的协作者真正接上。
-     *
-     * <p>{@code bind(...)} 只填了本类持有的字段，**没有**调用各段的 {@code wire(...)}；
-     * 于是 {@code McpProxyInvoke.catalog} / {@code McpProxyApproval.transport} 等引用一直是 null，
-     * 第一次 {@code tools/call} 就在 {@code McpProxyInvoke:165} 抛
-     * {@code NullPointerException: ... because "this.catalog" is null}，对外表现为
-     * {@code POST /api/v1/mcp} 500、{@code /api/v1/approvals/pending} 502。
-     *
-     * <p>顺序按依赖方向固定：transport → catalog → attempt → dispatch → approval → invoke。
-     * 这些是纯 setter，顺序本身不会失败；固定它只是为了让「谁先依赖谁」在代码里可读，
-     * 并让后加入的段有一个明确的插入点。
-     */
     private void wireSegments() {
         transport.wire(attempt);
         transport.wire(catalog);
@@ -374,22 +244,12 @@ public class McpProxyController extends McpProxyControllerRules {
         invoke.wire(dispatch);
         invoke.wire(approval);
     }
-
-    /**
-     * The credential-variable service is optional for hand-built
-     * unit fixtures, but Spring always provides it in production.
-     */
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     public void setCredentialTokenSubstitutionService(CredentialTokenSubstitutionService service) {
         if (invoke != null) {
             invoke.wireCredentialTokenSubstitution(service);
         }
     }
-
-    /**
-     * The Session grant gate is optional for hand-built fixtures. In production Spring
-     * supplies it and every segment that can see or call a tool receives the same instance.
-     */
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     public void setSessionToolGrantGate(SessionToolGrantGate gate) {
         if (gate == null) {
@@ -402,8 +262,6 @@ public class McpProxyController extends McpProxyControllerRules {
             dispatch.wire(gate);
         }
     }
-
-    /** The tool descriptor's runtime half (enabled + effectiveValues). */
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     public void setToolRuntimeSettings(com.cc01cc.p.xihe.cp.mcp.ToolRuntimeSettings settings) {
         if (settings == null) {
@@ -416,58 +274,42 @@ public class McpProxyController extends McpProxyControllerRules {
             dispatch.wire(settings);
         }
     }
-
-    /** 拆分后的 proxy 段只读访问器 —— 这些状态必须只有一个来源（本类）。 */
     @Override
     protected String buildVersionOf() {
         return buildVersion == null ? "unknown" : buildVersion.versionOrUnknown();
     }
-
     @Override
     public long forwardTimeoutS() {
         return forwardTimeoutSeconds;
     }
-
     public String runtimeBaseUrl() {
         return runtimeBaseUrl;
     }
-
     public String runtimeInboundToken() {
         return runtimeInboundToken;
     }
-
     public java.util.List<String> webFetchAllowedHosts() {
         return outboundUrlPolicy == null ? List.of() : outboundUrlPolicy.webFetchAllowedHosts();
     }
-
-    /** The single configured policy source; absent in hand-built fixtures = fail closed. */
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     public void setOutboundUrlPolicy(
             com.cc01cc.p.xihe.cp.egress.OutboundUrlPolicy outboundUrlPolicy) {
         this.outboundUrlPolicy = outboundUrlPolicy;
     }
-
     public Map<String, AtomicLong> toolGenerations() {
         return toolGenerations;
     }
-
     public Map<String, Object> refreshMonitors() {
         return refreshMonitors;
     }
-
     public static Set<String> userWorkspaceFileTools() {
         return USER_WORKSPACE_FILE_TOOLS;
     }
-
     @PreAuthorize("isAuthenticated()")
     @PostMapping("/api/v1/mcp")
     public ResponseEntity<String> proxy(
             @RequestBody String body,
             @RequestHeader HttpHeaders headers) {
-
-        // `-S`/`-Origin` 两个出站头只由 CP 设置——
-        // 入站一律先剥离上游同名头（含伪造值），随后仅 handleToolsCall 按预算重新写入。
-        // 入站 per-call 头不在此剥离：它是合法的调用方请求，由 handleToolsCall 校验后采纳。
         headers = stripOutboundPolicyHeaders(headers);
         String method = extractMethod(body);
         AuthorizationResult authorization = authorize(headers, body);
@@ -477,7 +319,6 @@ public class McpProxyController extends McpProxyControllerRules {
         AccessContext access = authorization.context();
         String sessionId = access.auditSessionId();
         String wsId = access.workspaceId();
-
         if ("initialize".equals(method)) {
             return handleInitialize(wsId, body, headers, sessionId, access);
         }
@@ -489,12 +330,6 @@ public class McpProxyController extends McpProxyControllerRules {
         }
         return forwardToRuntime(wsId, null, body, headers, sessionId, access);
     }
-
-    /**
-     * 逻辑 MCP 按**无会话**语义服务。
-     * 服务端主动推送（GET SSE）在本代理上不存在——直接拒绝，不转发 Runtime。
-     * 客户端若期待该通道，会得到明确的 405 而不是被挂住的空流。
-     */
     @PreAuthorize("isAuthenticated()")
     @GetMapping("/api/v1/mcp")
     public ResponseEntity<String> stream(@RequestHeader HttpHeaders headers) {
@@ -507,8 +342,6 @@ public class McpProxyController extends McpProxyControllerRules {
         return problem(HttpStatus.METHOD_NOT_ALLOWED, "MCP_STREAM_NOT_SUPPORTED",
                 "The logical MCP endpoint is stateless and does not serve a server-initiated stream");
     }
-
-    /** 无会话 ⇒ 没有可终止的协议会话，DELETE 同样明确拒绝。 */
     @PreAuthorize("isAuthenticated()")
     @DeleteMapping("/api/v1/mcp")
     public ResponseEntity<String> disconnect(@RequestHeader HttpHeaders headers) {
@@ -521,14 +354,6 @@ public class McpProxyController extends McpProxyControllerRules {
         return problem(HttpStatus.METHOD_NOT_ALLOWED, "MCP_SESSION_NOT_SUPPORTED",
                 "The logical MCP endpoint is stateless; there is no protocol session to terminate");
     }
-
-    /**
-     * 单个 stdio server 的 `tools/list` 合并。
-     *
-     * <p>非 2xx 时**移除该 serverId 的全部已有映射**（否则 `tools/call` 仍可能路由到
-     * 不可用 server），warn 记录 wsId/serverId/status；按 server 独立处理，部分失败
-     * 不得影响其他 server 的映射或工具合并（调用侧宁可「未知工具」，不误路由）。
-     */
     public void mergeStdioServerTools(String wsId, String serverId, ResponseEntity<String> stdioResp,
                                Map<String, String> mapping, List<Map<String, Object>> allTools,
                                Set<String> seenNames) {
@@ -577,11 +402,9 @@ public class McpProxyController extends McpProxyControllerRules {
             }
         }
     }
-
     static Map<String, Object> spawnAgentToolDefinition() {
         return McpProxyCatalog.spawnAgentToolDefinition();
     }
-
     ResponseEntity<String> dispatchCpOwnedSpawn(
             String body,
             HttpHeaders headers,
@@ -593,7 +416,6 @@ public class McpProxyController extends McpProxyControllerRules {
             LineageInvocationService.Reservation lineageReservation) {
         return dispatch.dispatchCpOwnedSpawn(body, headers, sessionId, access, invocation, approvalGrantId, policySummary, lineageReservation);
     }
-
     ResponseEntity<String> dispatchCpOwnedTeamTask(
             String body,
             HttpHeaders headers,
@@ -606,9 +428,6 @@ public class McpProxyController extends McpProxyControllerRules {
             LineageInvocationService.Reservation lineageReservation) {
         return dispatch.dispatchCpOwnedTeamTask(body, headers, sessionId, access, wsId, toolName, arguments, policySummary, lineageReservation);
     }
-
-    /** The extracted and type-checked arguments of one team_task_* call (null = absent). */
-
     ResponseEntity<String> dispatchCpOwnedAcquire(
             String body,
             HttpHeaders headers,
@@ -618,7 +437,6 @@ public class McpProxyController extends McpProxyControllerRules {
             LineageInvocationService.Reservation lineageReservation) {
         return dispatch.dispatchCpOwnedAcquire(body, headers, sessionId, access, policySummary, lineageReservation);
     }
-
     ResponseEntity<String> dispatchCpOwnedSkillRead(
             String body,
             HttpHeaders headers,
@@ -629,7 +447,6 @@ public class McpProxyController extends McpProxyControllerRules {
             String skillId) {
         return dispatch.dispatchCpOwnedSkillRead(body, headers, sessionId, access, policySummary, lineageReservation, skillId);
     }
-
     ResponseEntity<String> dispatchCpOwnedGit(
             String body,
             HttpHeaders headers,
@@ -642,19 +459,7 @@ public class McpProxyController extends McpProxyControllerRules {
             LineageInvocationService.Reservation lineageReservation) {
         return dispatch.dispatchCpOwnedGit(body, headers, sessionId, access, wsId, toolName, arguments, policySummary, lineageReservation);
     }
-
-    /**
-     * 一次 tools/call 转发的等待署名。
-     *
-     * @param seconds  本跳生效等待秒数
-     * @param source   {@code env}（本跳 ENV 显式，压制派生值）| {@code cp}（用派生值 B+2）
-     * @param valueOrigin 预算的性质（per-call | config）
-     * @param overriddenValue 本跳被忽略的值（ENV 生效时 = 派生值；per-call 压制 ENV 时 = ENV 值）
-     */
-
-    /** Job 时限配置解析结果 + 各键四级来源（env/workspace/user/instance/default）。 */
-
-    /** 剥离上游传入的 CP 出站策略头（信任边界；只保留 CP 写入的值）。 */    public static HttpHeaders stripOutboundPolicyHeaders(HttpHeaders headers) {
+    public static HttpHeaders stripOutboundPolicyHeaders(HttpHeaders headers) {
         boolean present = OUTBOUND_POLICY_HEADERS.stream()
                 .anyMatch(name -> headers.getFirst(name) != null);
         if (!present) {
@@ -665,7 +470,6 @@ public class McpProxyController extends McpProxyControllerRules {
         OUTBOUND_POLICY_HEADERS.forEach(sanitized::remove);
         return sanitized;
     }
-
     ResponseEntity<String> forwardToRuntime(
             String wsId,
             String serverId,
@@ -678,18 +482,6 @@ public class McpProxyController extends McpProxyControllerRules {
             LineageInvocationService.Reservation lineageReservation) {
         return transport.forwardToRuntime(wsId, serverId, body, headers, sessionId, access, forwardWait, policySummary, lineageReservation);
     }
-
-    // Three-tier MCP dispatch settlement:
-    //   HTTP 2xx + MCP result.isError=false → completed
-    //   HTTP 2xx + MCP result.isError=true  → failed (detail=mcp_is_error)
-    //   unparseable body / non-2xx / transport error → undecidable or failed attempt.
-
-    /**
-     * Dispatch tracking is owned by the MCP execution domain.
-     * {@code invocationId}/{@code dispatchAttemptId} are null when the invocation
-     * or attempt could not be recorded; there is no operation-record fallback.
-     */
-
     ResponseEntity<String> forwardRemoteToRuntime(
             String wsId,
             McpProxyCatalogService.RemoteServerView server,
@@ -701,7 +493,6 @@ public class McpProxyController extends McpProxyControllerRules {
             String policySummary) {
         return transport.forwardRemoteToRuntime(wsId, server, body, headers, sessionId, access, forwardWait, policySummary);
     }
-
     ResponseEntity<String> forwardRemoteToRuntime(
             String wsId,
             McpProxyCatalogService.RemoteServerView server,
@@ -714,48 +505,25 @@ public class McpProxyController extends McpProxyControllerRules {
             LineageInvocationService.Reservation lineageReservation) {
         return transport.forwardRemoteToRuntime(wsId, server, body, headers, sessionId, access, forwardWait, policySummary, lineageReservation);
     }
-
     @SuppressWarnings("unchecked")
-
     String extractMethod(String body) {
         return auth.extractMethod(body);
     }
-
     String extractToolName(String body) {
         return auth.extractToolName(body);
     }
-
-    /**
-     * Forward-hop wait: the seconds budget plus where each number came from.
-     *
-     * <p>Stays in this class (not {@code proxy/McpProxyTypes}) because {@code McpProxyTest}
-     * names the type as {@code McpProxyController.ForwardWait} — a compile-time reference, so
-     * moving it would break the test build even though the accessors are what the test uses.</p>
-     */
     public record ForwardWait(
             long seconds, String source, String valueOrigin, Long overriddenValue,
             String toolName, String toolCallId, String runId) {
-
         public ForwardWait withIdentity(String toolName, String toolCallId, String runId) {
             return new ForwardWait(seconds, source, valueOrigin, overriddenValue, toolName, toolCallId, runId);
         }
     }
-
-    /**
-     * 调用上下文：一次 MCP 请求的身份事实（工作区 / 用户 / 应用会话 / 是否内部服务）。
-     *
-     * <p>Stays in this class (not {@code proxy/McpProxyTypes}) because eight test classes reach
-     * it by binary name, {@code Class.forName("...McpProxyController$AccessContext")}. Moving the
-     * record keeps {@code javac} green (the lookup is a string) and only fails at run time, so this
-     * binary-name reference pins the type here.</p>
-     */
     public record AccessContext(
             String workspaceId, String userId, String applicationSessionId,
             boolean internalService) {
-
         public String auditSessionId() {
             return applicationSessionId == null ? "mcp-init" : applicationSessionId;
         }
     }
-
 }

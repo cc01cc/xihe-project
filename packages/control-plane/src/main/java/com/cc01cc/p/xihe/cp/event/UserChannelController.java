@@ -13,26 +13,14 @@ import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
-/**
- * {@code GET /api/v1/user-events} is the **user-level** SSE channel.
- *
- * <p>Contract ({@code spec/session/user-channel.md} §4): authenticated by the user's Bearer token
- * only — **no {@code X-Workspace-Id} is required** (the channel is per user and survives workspace
- * switching). The first frame is {@code connected} with {@code serverTime}; there is no replay. The
- * event names are the closed public set {@code connected} / {@code participant_notified} /
- * {@code user_question} — intentionally independent of the internal {@code wake_*} names.</p>
- */
 @RestController
 public class UserChannelController {
-
     private final UserChannelSseManager channel;
     private final AccessTokenAuthenticator tokenAuthenticator;
-
     public UserChannelController(UserChannelSseManager channel, AccessTokenAuthenticator tokenAuthenticator) {
         this.channel = channel;
         this.tokenAuthenticator = tokenAuthenticator;
     }
-
     @GetMapping(path = "/api/v1/user-events", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     @PreAuthorize("isAuthenticated()")
     public ResponseEntity<?> subscribe(@RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false)

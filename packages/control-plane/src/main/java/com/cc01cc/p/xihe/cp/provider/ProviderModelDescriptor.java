@@ -1,14 +1,9 @@
 package com.cc01cc.p.xihe.cp.provider;
 
 import tools.jackson.databind.JsonNode;
-
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * Normalized model metadata retained from provider discovery. Unknown fields
- * stay absent; callers must not infer capabilities from a model name.
- */
 public record ProviderModelDescriptor(
         String id,
         String displayName,
@@ -16,7 +11,6 @@ public record ProviderModelDescriptor(
         Long maxOutputTokens,
         Boolean reasoning,
         List<String> modalities) {
-
     public ProviderModelDescriptor {
         if (id == null || id.isBlank()) {
             throw new IllegalArgumentException("model id is required");
@@ -24,11 +18,9 @@ public record ProviderModelDescriptor(
         displayName = displayName == null || displayName.isBlank() ? id : displayName;
         modalities = modalities == null ? List.of() : List.copyOf(modalities);
     }
-
     public static ProviderModelDescriptor manual(String id) {
         return new ProviderModelDescriptor(id, id, null, null, null, List.of());
     }
-
     public static ProviderModelDescriptor remote(JsonNode item) {
         String id = text(item, "id");
         if (id == null) {
@@ -54,7 +46,6 @@ public record ProviderModelDescriptor(
                 reasoning,
                 modalities(item));
     }
-
     private static List<String> modalities(JsonNode item) {
         JsonNode values = item.get("modalities");
         if (values == null || !values.isArray()) {
@@ -74,7 +65,6 @@ public record ProviderModelDescriptor(
         }
         return modalities;
     }
-
     private static String firstText(JsonNode node, String... fields) {
         for (String field : fields) {
             String value = text(node, field);
@@ -84,13 +74,11 @@ public record ProviderModelDescriptor(
         }
         return null;
     }
-
     private static String text(JsonNode node, String field) {
         JsonNode value = node.get(field);
         return value != null && value.isTextual() && !value.asText().isBlank()
                 ? value.asText() : null;
     }
-
     private static Long firstLong(JsonNode node, String... fields) {
         for (String field : fields) {
             JsonNode value = node.get(field);
@@ -100,7 +88,6 @@ public record ProviderModelDescriptor(
         }
         return null;
     }
-
     private static Boolean firstBoolean(JsonNode node, String... fields) {
         for (String field : fields) {
             JsonNode value = node.get(field);

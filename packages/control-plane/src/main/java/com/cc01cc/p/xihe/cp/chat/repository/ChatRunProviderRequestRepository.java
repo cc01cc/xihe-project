@@ -6,24 +6,13 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
-
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
-/**
- * Per-(run, provider step) records.
- *
- * <p>{@code insertStep} is the only writer. It is idempotent on the natural key
- * {@code (run_id, provider_step)} - an SSE replay of the same step re-writes nothing, and a
- * re-dispatched step lands as its own row instead of silently overwriting step 1.</p>
- */
 public interface ChatRunProviderRequestRepository
         extends JpaRepository<ChatRunProviderRequest, ChatRunProviderRequestId> {
-
-    /** Every captured step of one run, in provider order (a retry is rows[1..], count - 1). */
     List<ChatRunProviderRequest> findByRunIdOrderByProviderStepAsc(UUID runId);
-
     @Modifying
     @Query(value = """
             INSERT INTO chat_run_provider_requests (

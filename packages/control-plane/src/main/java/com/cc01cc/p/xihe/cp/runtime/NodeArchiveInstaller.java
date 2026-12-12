@@ -5,7 +5,6 @@ import tools.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
-
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -28,38 +27,23 @@ import java.util.stream.Stream;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 
-/**
- * Download and atomic archive handling for the pinned Node release.
- *
- * <p>Network failures keep the partial archive for a ranged retry. All verification and extraction
- * work happens in a per-install staging directory; the caller publishes the validated payload.</p>
- */
 final class NodeArchiveInstaller {
-
     private static final Logger log = LoggerFactory.getLogger(NodeArchiveInstaller.class);
     private static final int MAX_ENTRIES = 20_000;
     private static final long MAX_ENTRY_BYTES = 128L * 1024 * 1024;
     private static final long MAX_UNCOMPRESSED_BYTES = 512L * 1024 * 1024;
     private static final String INSTALL_MARKER = "install.json";
-
     private final NodeRelease release;
     private final ObjectMapper json;
     private final HttpClient http;
-
     NodeArchiveInstaller(NodeRelease release, ObjectMapper json, HttpClient http) {
         this.release = release;
         this.json = json;
         this.http = http;
     }
-
     NodeArchiveInstaller(NodeRelease release, ObjectMapper json) {
         this(release, json, HttpClient.newHttpClient());
     }
-
-    /**
-     * Downloads the pinned archive into a stable cache entry, so an interrupted install keeps a
-     * resumable {@code .partial} across process restarts instead of a random staging directory.
-     */
     Path downloadResumable(Path cacheDirectory, HttpClient http, ProgressListener progress)
             throws IOException, InterruptedException {
         Files.createDirectories(cacheDirectory);
@@ -89,29 +73,24 @@ final class NodeArchiveInstaller {
                     "Node runtime download failed: " + failure.code(), failure);
         }
     }
-
     ResumableDownloadRequest downloadRequest(Path cacheDirectory) {
         String key = cacheKey();
         return new ResumableDownloadRequest(release.sourceUri(), cacheDirectory,
                 key + ".partial", key + ".zip", release.archiveBytes(),
                 release.archiveBytes(), release.archiveSha256(), Duration.ofMinutes(10), null);
     }
-
     ResumableDownloader.DownloadState downloadState(Path cacheDirectory) {
         return new ResumableDownloader(json, NodeHttpSupport.newHttpClient())
                 .state(downloadRequest(cacheDirectory));
     }
-
     void clearCachedDownload(Path cacheDirectory) throws IOException {
         new ResumableDownloader(json, NodeHttpSupport.newHttpClient())
                 .clear(downloadRequest(cacheDirectory));
     }
-
     private String cacheKey() {
         return release.version() + "-" + release.platform() + "-"
                 + release.archiveSha256().substring(0, 12).toLowerCase(java.util.Locale.ROOT);
     }
-
     Path extractValidated(Path archive, Path staging) throws IOException {
         String actualDigest = sha256(archive);
         if (!release.archiveSha256().equalsIgnoreCase(actualDigest)) {
@@ -135,7 +114,6 @@ final class NodeArchiveInstaller {
         }
         return payload;
     }
-
     String probeVersion(Path executable) {
         Process process = null;
         try {
@@ -174,7 +152,6 @@ final class NodeArchiveInstaller {
                     "Managed Node could not be executed.", error);
         }
     }
-
     void writeMarker(Path installDir) throws IOException {
         Path executable = installDir.resolve(release.executableName());
         Map<String, Object> marker = new LinkedHashMap<>();
@@ -190,7 +167,6 @@ final class NodeArchiveInstaller {
         Files.writeString(installDir.resolve(INSTALL_MARKER),
                 json.writeValueAsString(marker), StandardCharsets.UTF_8);
     }
-
     InstallMarker readMarker(Path installDir) {
         Path marker = installDir.resolve(INSTALL_MARKER);
         if (!Files.isRegularFile(marker)) {
@@ -206,7 +182,6 @@ final class NodeArchiveInstaller {
             return null;
         }
     }
-
     private Path copyLocal(ResumableDownloadRequest request, ProgressListener progress)
             throws IOException {
         Path local = Path.of(release.sourceUri()).toAbsolutePath().normalize();
@@ -238,7 +213,6 @@ final class NodeArchiveInstaller {
         progress.update(ManagedRuntimeService.STATE_DOWNLOADING, size, release.archiveBytes());
         return paths.finalFile();
     }
-
     private void extractZip(Path archive, Path targetRoot) throws IOException {
         Files.createDirectories(targetRoot);
         Set<String> seen = new LinkedHashSet<>();
@@ -283,7 +257,6 @@ final class NodeArchiveInstaller {
             throw invalidArchive("Node archive is empty.");
         }
     }
-
     private Path distributionRoot(Path extracted) throws IOException {
         try (Stream<Path> children = Files.list(extracted)) {
             List<Path> rows = children.toList();
@@ -295,7 +268,6 @@ final class NodeArchiveInstaller {
         }
         return extracted;
     }
-
     private static String normalizeZipName(String raw) {
         String name = raw == null ? "" : raw.replace('\\', '/');
         if (name.isBlank() || name.startsWith("/") || name.matches("^[A-Za-z]:.*")
@@ -309,7 +281,6 @@ final class NodeArchiveInstaller {
         }
         return name;
     }
-
     private static Path safeTarget(Path root, String name) {
         Path target = root.resolve(name).normalize();
         if (!target.startsWith(root)) {
@@ -317,7 +288,6 @@ final class NodeArchiveInstaller {
         }
         return target;
     }
-
     private static long copyBounded(InputStream input, OutputStream output, long limit)
             throws IOException {
         long total = 0L;
@@ -335,24 +305,20 @@ final class NodeArchiveInstaller {
         }
         return total;
     }
-
     private static void copyEnv(Map<String, String> target, String key) {
         String value = System.getenv(key);
         if (value != null && !value.isBlank()) {
             target.put(key, value);
         }
     }
-
     private static String readString(Map<?, ?> body, String key) {
         Object value = body.get(key);
         return value == null ? "" : String.valueOf(value);
     }
-
     private static CpApiException invalidArchive(String detail) {
         return new CpApiException(HttpStatus.BAD_GATEWAY,
                 NodeRuntimeManager.NODE_RUNTIME_ARCHIVE_INVALID, detail);
     }
-
     private static String sha256(Path path) throws IOException {
         try {
             MessageDigest digest = MessageDigest.getInstance("SHA-256");
@@ -370,11 +336,9 @@ final class NodeArchiveInstaller {
             throw new IllegalStateException("SHA-256 unavailable", error);
         }
     }
-
     @FunctionalInterface
     interface ProgressListener {
         void update(String state, long downloadedBytes, long totalBytes);
     }
-
     record InstallMarker(String version, String platform, String archiveSha256) {}
 }

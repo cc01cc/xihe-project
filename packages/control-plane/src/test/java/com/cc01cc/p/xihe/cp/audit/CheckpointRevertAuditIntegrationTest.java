@@ -13,12 +13,10 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
-
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -27,37 +25,22 @@ import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.when;
 
-/**
- * 回滚**产品写点**（{@code RunCheckpointService#recordRevert}）真的往 audit_logs 写一行，
- * 且能按 result 值筛出来、行内有 actor / checkpointId / 时间。
- *
- * <p><b>证明边界</b>：本用例证明「代码路径被执行且落库」，
- * <b>不</b>证明「真 Runtime 真回滚后也写一行」—— 后者需要真栈，属于集成验收。</p>
- */
 class CheckpointRevertAuditIntegrationTest extends AbstractIntegrationTest {
-
     private static final String SLICE_REF = "slice-548";
-
     @MockitoBean
     private RuntimeCheckpointClient runtime;
-
     @Autowired
     private RunCheckpointService service;
-
     @Autowired
     private RunCheckpointRepository checkpoints;
-
     @Autowired
     private WorkspaceFixture workspaceFixture;
-
     @Autowired
     private JdbcTemplate jdbc;
-
     @AfterEach
     void clearTenant() {
         TenantContext.clear();
     }
-
     @Test
     void revertWritesOneAuditRowQueryableByResult() {
         UUID userId = UUID.randomUUID();
@@ -65,11 +48,7 @@ class CheckpointRevertAuditIntegrationTest extends AbstractIntegrationTest {
                 userId, userId + "@task548.test", "x", "task548-" + userId.toString().substring(0, 8));
         Workspace workspace = workspaceFixture.ensureOwnedWorkspace(userId);
         String workspaceId = workspace.getId().toString();
-        // run_checkpoints.root_id 非空 ⇒ 需要一条真根（回滚门也要按根判）。
-        // ensureOwnedWorkspace already materializes the default root at position 0;
-        // a second row with the same host path violates uq_workspace_roots_active_path.
         UUID rootId = workspace.getDefaultWorkingRootId();
-
         RunCheckpoint row = new RunCheckpoint();
         row.setId(UUID.randomUUID());
         row.setSourceRunId(UUID.randomUUID().toString());
@@ -84,8 +63,6 @@ class CheckpointRevertAuditIntegrationTest extends AbstractIntegrationTest {
         row.setCreatedAt(Instant.now());
         row.setUpdatedAt(Instant.now());
         checkpoints.save(row);
-
-        // 有根的 slice 走带 revertRoot 的重载（5 参版本是根内默认路径），两个都钉住。
         RuntimeCheckpointClient.RevertResult ok = new RuntimeCheckpointClient.RevertResult(
                 RuntimeCheckpointClient.Outcome.OK, SLICE_REF,
                 new RuntimeCheckpointClient.ExecuteCounts(2, 1, 0),
@@ -93,29 +70,22 @@ class CheckpointRevertAuditIntegrationTest extends AbstractIntegrationTest {
                 5L, List.of(), List.of(), Map.of(), null);
         when(runtime.revert(anyString(), anyString(), anyString(), any(), anyBoolean(), any()))
                 .thenReturn(ok);
-
         TenantContext.setUserId(userId.toString());
         service.revert(workspaceId, SLICE_REF, List.of(), false, List.of());
-
         String where = " WHERE action = '" + CheckpointRevertAudit.ACTION + "' AND resource_id = '"
                 + row.getId() + "'";
         Integer rows = jdbc.queryForObject("SELECT count(*) FROM audit_logs" + where, Integer.class);
         assertEquals(1, rows, "一次回滚恰好一条审计，不是 0 条也不重复");
-
         String details = jdbc.queryForObject("SELECT details FROM audit_logs" + where, String.class);
         assertNotNull(details);
         assertTrue(details.startsWith("result=rolled_back"), "result 前缀可筛：" + details);
         assertTrue(details.contains("restored=2") && details.contains("deleted=1"),
                 "结果计数要能回答「回滚结果」：" + details);
-
-        // 谁 / 何时 / 哪个 checkpoint
         String actor = jdbc.queryForObject("SELECT user_id::text FROM audit_logs" + where, String.class);
         assertEquals(userId.toString(), actor, "谁发起的回滚");
         assertEquals(0, jdbc.queryForObject(
                 "SELECT count(*) FROM audit_logs" + where + " AND created_at IS NULL", Integer.class),
                 "何时由 created_at 给出");
-
-        // 按 result 值筛：这才是判据要的「能按可逆操作结果筛出来」
         Integer filterable = jdbc.queryForObject("SELECT count(*) FROM audit_logs WHERE action = '"
                 + CheckpointRevertAudit.ACTION + "' AND details LIKE 'result=rolled_back%'", Integer.class);
         assertTrue(filterable >= 1, "按 result=rolled_back 必须筛得到这一行");

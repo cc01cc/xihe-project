@@ -10,30 +10,12 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RestController;
 
-/**
- * {@code POST /api/v1/sessions/{childSessionId}/steers} — the Lead's mid-run
- * 指挥插话.
- *
- * <p>The wire is the plan's §2.3 shape verbatim: required {@code Idempotency-Key} (1..128),
- * {@code {text, expectedRevision?}}, {@code 202} on enqueue and {@code 200} on an idempotent replay,
- * the body being the EXISTING {@link FollowUpQueueSnapshot} (whose item view now carries
- * {@code sourceKind}/{@code fromSessionId}). No new SSE, no new queue: the steer is an ordinary
- * follow-up item on the child, tagged with its source (see {@link SteerService}).</p>
- *
- * <p>Kept as its own controller rather than appended to {@code ChatController}: that class already
- * owns the follow-up/session faces and a large constructor, and a new surface should not force
- * every existing construction site to change. Route registration is all the route-parity gate
- * needs, and the class is a plain {@code @RestController} under the same security config.</p>
- */
 @RestController
 public class SteerController {
-
     private final SteerService steers;
-
     public SteerController(SteerService steers) {
         this.steers = steers;
     }
-
     @PreAuthorize("isAuthenticated()")
     @PostMapping("/api/v1/sessions/{childSessionId}/steers")
     public ResponseEntity<FollowUpQueueSnapshot> steer(

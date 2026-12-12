@@ -1,6 +1,5 @@
 package com.cc01cc.p.xihe.cp.config.service;
 
-
 import com.cc01cc.p.xihe.cp.chat.repository.SessionRepository;
 import com.cc01cc.p.xihe.cp.chat.repository.MessageRepository;
 import com.cc01cc.p.xihe.cp.policy.GrantDefaultService;
@@ -22,20 +21,17 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 class ImportServiceTest {
-
     private final SessionRepository sessionRepo = mock(SessionRepository.class);
     private final MessageRepository messageRepo = mock(MessageRepository.class);
     private final GrantDefaultService grantDefaultService = mock(GrantDefaultService.class);
     private final ObjectMapper objectMapper = new ObjectMapper();
     private final PlatformTransactionManager transactionManager = mock(PlatformTransactionManager.class);
     private final ImportService service = createService();
-
     private ImportService createService() {
         when(transactionManager.getTransaction(any())).thenReturn(mock(TransactionStatus.class));
         return new ImportService(sessionRepo, messageRepo, objectMapper, transactionManager,
                 mock(com.cc01cc.p.xihe.cp.config.SessionConfigSnapshotService.class));
     }
-
     @Test
     void importChats_parsesValidJson() {
         String json = """
@@ -50,7 +46,6 @@ class ImportServiceTest {
         verifyNoInteractions(grantDefaultService);
         verify(sessionRepo).save(argThat(session -> "workspace-1".equals(session.getWorkspaceId())));
     }
-
     @Test
     void importChats_skipsDuplicateSession() {
         String json = """
@@ -61,7 +56,6 @@ class ImportServiceTest {
         assertEquals(0, result.getImported());
         assertEquals(1, result.getSkipped());
     }
-
     @Test
     void importChats_missingChatsArray_returnsError() {
         String json = "{}";
@@ -69,14 +63,12 @@ class ImportServiceTest {
         assertEquals(0, result.getImported());
         assertNotNull(result.getLastError());
     }
-
     @Test
     void importChats_invalidJson_returnsError() {
         ImportService.ImportResult result = service.importChats("not json", "user-1", "workspace-1");
         assertEquals(0, result.getImported());
         assertNotNull(result.getLastError());
     }
-
     @Test
     void importChats_parsesMessages() {
         String json = """
@@ -90,7 +82,6 @@ class ImportServiceTest {
         assertEquals(1, result.getImported());
         verify(messageRepo, times(2)).save(any());
     }
-
     @Test
     void importChats_commitsEachChatAndRollsBackOnlyTheFailedChat() {
         String json = """
@@ -103,9 +94,7 @@ class ImportServiceTest {
                 """;
         when(sessionRepo.existsById(any())).thenReturn(false);
         when(sessionRepo.save(any(Session.class))).thenAnswer(invocation -> invocation.getArgument(0));
-
         ImportService.ImportResult result = service.importChats(json, "user-1", "workspace-1");
-
         assertEquals(1, result.getImported());
         assertEquals(0, result.getSkipped());
         assertTrue(result.getLastError().contains("99999999-9999-9999-9999-999999999992"));

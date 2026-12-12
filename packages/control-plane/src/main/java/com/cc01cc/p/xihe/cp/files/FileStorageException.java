@@ -1,8 +1,6 @@
 package com.cc01cc.p.xihe.cp.files;
 
-/** Stable failures for CP file metadata operations. */
 public final class FileStorageException extends RuntimeException {
-
     public enum Code {
         INVALID_REQUEST,
         BLOB_BACKEND_UNSUPPORTED,
@@ -15,19 +13,15 @@ public final class FileStorageException extends RuntimeException {
         STORAGE_ROOT_CONFIG_INVALID,
         FILE_NOT_FOUND
     }
-
     private final Code code;
-
     public FileStorageException(Code code, String message) {
         super(message);
         this.code = code;
     }
-
     public FileStorageException(Code code, String message, Throwable cause) {
         super(message, cause);
         this.code = code;
     }
-
     public Code code() {
         return code;
     }

@@ -2,22 +2,18 @@ package com.cc01cc.p.xihe.cp.harness;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
-
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class PiHarnessSourceAdapterTest {
-
     @TempDir
     Path temp;
-
     @Test
     void excludesSystemPromptAndReadsUserAssistantAndToolResult() throws Exception {
         Path dir = temp.resolve("sessions/--H--zeogit-one--");
@@ -29,16 +25,13 @@ class PiHarnessSourceAdapterTest {
                 {"type":"message","timestamp":"2026-12-04T00:00:03Z","message":{"role":"assistant","content":[{"type":"text","text":"world"},{"type":"toolCall","id":"call-1","name":"read"}]}}
                 {"type":"message","timestamp":"2026-12-04T00:00:04Z","message":{"role":"toolResult","toolName":"read","content":"ok"}}
                 """, StandardCharsets.UTF_8);
-
         PiHarnessSourceAdapter adapter = new PiHarnessSourceAdapter(temp);
         var descriptors = adapter.listSessions();
-
         assertEquals(1, descriptors.size());
         assertEquals("thread-pi", descriptors.getFirst().sourceSessionId());
         assertEquals("hello pi", descriptors.getFirst().title());
         assertEquals(3, adapter.preview("thread-pi").eventCount());
         assertEquals(0, adapter.preview("thread-pi").attachmentCount());
-
         var payload = adapter.read("thread-pi");
         assertEquals(3, payload.events().size());
         assertEquals("user", payload.events().get(0).role());
@@ -47,7 +40,6 @@ class PiHarnessSourceAdapterTest {
         assertTrue(payload.events().stream()
                 .noneMatch(event -> event.contentText().contains("secret context")));
     }
-
     @Test
     void importsTheRealAdapterThroughTheService() throws Exception {
         Path dir = temp.resolve("sessions/--H--zeogit-one--");
@@ -66,9 +58,7 @@ class PiHarnessSourceAdapterTest {
                 event -> {
                 },
                 Clock.fixed(Instant.parse("2026-12-04T00:00:00Z"), ZoneOffset.UTC));
-
         HarnessImportService.ImportReport report = service.run("owner", false);
-
         assertEquals(1, report.imported());
         assertEquals(2, report.eventCount());
         assertEquals(1, report.attachmentCount());

@@ -14,21 +14,16 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-
 import java.util.Map;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 class RuntimeExecutionSpecIntegrationTest extends AbstractReusableIntegrationTest {
-
     @Autowired
     private WorkspaceExecutionSpecService executionSpecService;
-
     @Autowired
     private WorkspaceFixture workspaceFixture;
-
     @Test
     void runtimeHeartbeatRequiresBearerAndIsAccepted() {
         ResponseEntity<Map> unauthorized = restClient.postForEntity(
@@ -36,7 +31,6 @@ class RuntimeExecutionSpecIntegrationTest extends AbstractReusableIntegrationTes
                 Map.of("deviceId", "device-test", "status", "ready"),
                 Map.class);
         assertEquals(HttpStatus.UNAUTHORIZED, unauthorized.getStatusCode());
-
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth("test-runtime-service-token");
         ResponseEntity<Map> response = restClient.exchange(
@@ -44,36 +38,28 @@ class RuntimeExecutionSpecIntegrationTest extends AbstractReusableIntegrationTes
                 HttpMethod.POST,
                 new HttpEntity<>(Map.of("deviceId", "device-test", "status", "ready"), headers),
                 Map.class);
-
         assertEquals(HttpStatus.OK, response.getStatusCode());
         assertEquals("accepted", response.getBody().get("status"));
     }
-
     @Test
     void targetedExecutionSpecRequiresBearerAndReturnsSpec() {
-        // Targeted endpoint must reject missing bearer.
         ResponseEntity<Map> unauthorized = restClient.getForEntity(
                 url("/internal/v1/runtime/workspaces/unknown/execution-spec"), Map.class);
         assertEquals(HttpStatus.UNAUTHORIZED, unauthorized.getStatusCode());
-
         String email = "execspec-" + System.currentTimeMillis() + "@test.com";
         ResponseEntity<AuthResponse> registration = restClient.postForEntity(
                 url("/api/v1/auth/register"),
                 new RegisterRequest(email, TestDataFactory.PASSWORD, "ExecutionSpec Test"),
                 AuthResponse.class);
-        // Registration does not create a workspace, so the fixture creates the caller's own before an
-        // execution spec can exist for it.
         String workspaceId = workspaceFixture.ensureOwnedWorkspace(
                 java.util.UUID.fromString(registration.getBody().getUser().getId()),
                 "Execution spec workspace").getId().toString();
         assertNotNull(workspaceId);
-
         executionSpecService.createExecutionSpec(
                 workspaceId,
                 "{\"image\":\"xihe/workspace:latest\",\"profile\":\"strict\"}",
                 "test-actor",
                 "test-update");
-
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth("test-runtime-service-token");
         ResponseEntity<Map<String, Object>> response = restClient.exchange(
@@ -81,7 +67,6 @@ class RuntimeExecutionSpecIntegrationTest extends AbstractReusableIntegrationTes
                 HttpMethod.GET,
                 new HttpEntity<>(headers),
                 new ParameterizedTypeReference<Map<String, Object>>() { });
-
         assertEquals(HttpStatus.OK, response.getStatusCode());
         Map<String, Object> spec = response.getBody();
         assertNotNull(spec);
@@ -90,7 +75,6 @@ class RuntimeExecutionSpecIntegrationTest extends AbstractReusableIntegrationTes
         assertNotEquals("", spec.get("sandboxSpecHash"));
         assertEquals("strict", ((Map<?, ?>) spec.get("sandboxSpec")).get("profile"));
     }
-
     @Test
     void targetedExecutionSpecReturns404ForUnknownWorkspace() {
         HttpHeaders headers = new HttpHeaders();

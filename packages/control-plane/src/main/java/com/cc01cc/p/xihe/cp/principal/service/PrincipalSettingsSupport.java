@@ -1,6 +1,5 @@
 package com.cc01cc.p.xihe.cp.principal.service;
 
-
 import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.principal.entity.AgentPrincipal;
 import com.cc01cc.p.xihe.cp.workspace.entity.WorkspaceAgent;
@@ -25,50 +24,31 @@ import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 
-/**
- * The settings write face (hooks, policies, model intent, persona, consent) and the
- * mutability gates for system presets, split out of {@link AgentPrincipalService}.
- *
- * <p>Repositories, transaction boundaries and error codes stay owned by
- * the core service; this class reaches them through {@code s}.</p>
- */
 public class PrincipalSettingsSupport {
     private final AgentPrincipalService s;
-
     PrincipalSettingsSupport(AgentPrincipalService s) {
         this.s = s;
     }
-
     public JsonNode updatePrincipalHooks(String actorUserId, UUID principalId, JsonNode hooks) {
         return applyPrincipalSettings(actorUserId, principalId,
                 new AgentPrincipalService.PrincipalSettingsPatch(hooks, true, null, false, null, false)).hooks();
     }
-
     public AgentPrincipalService.PrincipalSettings applyPrincipalSettings(String actorUserId, UUID principalId,
                                                     AgentPrincipalService.PrincipalSettingsPatch patch) {
         return applySettings(actorUserId, principalId, patch);
     }
-
     AgentPrincipalService.PrincipalSettings applySettings(String actorUserId, UUID principalId,
                                             AgentPrincipalService.PrincipalSettingsPatch patch) {
         UUID actorId = s.lifecycle.parseUuid(actorUserId, "INVALID_ACTOR");
         s.lifecycle.requireUser(actorId);
-        // Validate before the lookup: a malformed document must never need a row to be rejected
-        // (the contract AgentPrincipalHooksServiceTest asserts). Body shape is a 400 regardless of
-        // context, so this stays ahead of the scope-aware 409.
         JsonNode checkedHooks = patch.hooksPresent()
                 ? HookAdvisorRegistry.validateSubscriptions(patch.hooks()) : null;
         JsonNode checkedPolicy = patch.contextPolicyPresent()
                 ? ContextPolicyValidator.validate(patch.contextPolicy()) : null;
         JsonNode checkedDelegation = patch.delegationPolicyPresent()
                 ? DelegationPolicyValidator.validate(patch.delegationPolicy()) : null;
-        // The persona is a plain string (or an explicit null clear); the wire edge
-        // already refused non-strings, and a bounded length keeps an unbounded blob off the jsonb.
         String checkedSystemPrompt = patch.systemPromptPresent()
                 ? normalizeSystemPrompt(patch.systemPrompt()) : null;
-        // The allow-list shape is a body-shape rule, so it is validated here (before the
-        // lookup) exactly like the documents. The both-or-neither rule needs the STORED halves, so it
-        // runs after the lookup on the merged pair — one rule function, no second copy.
         boolean modelIntentPresent = patch.defaultModelProviderPresent()
                 || patch.defaultModelNamePresent() || patch.allowedModelsPresent();
         JsonNode checkedAllowedModels = patch.allowedModelsPresent()
@@ -105,10 +85,6 @@ public class PrincipalSettingsSupport {
             principal.setDelegationPolicy(checkedDelegation);
         }
         if (modelIntentPresent) {
-            // Merge-then-validate: a present key replaces, an absent key keeps the stored half, an
-            // explicit null clears. Only the pair rule is re-checked here (the allow-list was already
-            // shape-checked above), so "change just the model name" is legal while clearing one half
-            // alone is the same 400 INVALID_AGENT_PRINCIPAL create answers.
             String mergedProvider = patch.defaultModelProviderPresent()
                     ? patch.defaultModelProvider() : principal.getDefaultModelProvider();
             String mergedModel = patch.defaultModelNamePresent()
@@ -127,8 +103,6 @@ public class PrincipalSettingsSupport {
             }
         }
         if (patch.systemPromptPresent()) {
-            // Only ONE snapshot key changes; every other key (templateId, permissions, hooks…)
-            // survives byte-for-byte because the document is copied, not rebuilt.
             principal.setTemplateSnapshot(
                     snapshotWithSystemPrompt(principal.getTemplateSnapshot(), checkedSystemPrompt));
         }
@@ -170,8 +144,6 @@ public class PrincipalSettingsSupport {
         }
         if (patch.systemPromptPresent()) {
             ObjectNode detail = s.objectMapper.createObjectNode();
-            // Audit carries the size and a hash, never the body: the persona may hold sensitive
-            // operator copy and the audit log is a different read surface.
             detail.put("systemPromptLength",
                     checkedSystemPrompt == null ? 0 : checkedSystemPrompt.length());
             detail.put("systemPromptSha256", sha256Of(checkedSystemPrompt));
@@ -193,11 +165,9 @@ public class PrincipalSettingsSupport {
                 s.lifecycle.optionalText(principal.getTemplateSnapshot(), "systemPrompt"),
                 principal.isAcceptsDelegation());
     }
-
     static String blankToNull(String value) {
         return value == null || value.isBlank() ? null : value;
     }
-
     static String normalizeSystemPrompt(String value) {
         if (value == null || value.isBlank()) {
             return null;
@@ -208,7 +178,6 @@ public class PrincipalSettingsSupport {
         }
         return value;
     }
-
     ObjectNode snapshotWithSystemPrompt(JsonNode snapshot, String systemPrompt) {
         ObjectNode updated = snapshot != null && snapshot.isObject()
                 ? ((ObjectNode) snapshot).deepCopy() : s.objectMapper.createObjectNode();
@@ -219,14 +188,12 @@ public class PrincipalSettingsSupport {
         }
         return updated;
     }
-
     void requireMutableSystemPrompt(AgentPrincipal principal) {
         if (AgentPrincipal.ORIGIN_SYSTEM_PRESET.equals(principal.getOrigin())) {
             throw new CpApiException(HttpStatus.FORBIDDEN, "GUARD_SYSTEM_PROMPT_IMMUTABLE",
                     "A preset guard's persona is fixed; it comes from the template, not the API");
         }
     }
-
     static String sha256Of(String value) {
         if (value == null) {
             return null;
@@ -244,14 +211,12 @@ public class PrincipalSettingsSupport {
             throw new IllegalStateException("SHA-256 is a required JVM algorithm", e);
         }
     }
-
     void requireMutableHooks(AgentPrincipal principal) {
         if (AgentPrincipal.ORIGIN_SYSTEM_PRESET.equals(principal.getOrigin())) {
             throw new CpApiException(HttpStatus.FORBIDDEN, "GUARD_HOOKS_IMMUTABLE",
                     "A preset guard's hook subscriptions are fixed; they come from the template, not the API");
         }
     }
-
     void requireMutableContextPolicy(AgentPrincipal principal) {
         if (AgentPrincipal.ORIGIN_SYSTEM_PRESET.equals(principal.getOrigin())) {
             throw new CpApiException(HttpStatus.FORBIDDEN, "GUARD_CONTEXT_POLICY_IMMUTABLE",
@@ -259,7 +224,6 @@ public class PrincipalSettingsSupport {
                             + "so its context policy is not a user setting");
         }
     }
-
     void requireMutableDelegationPolicy(AgentPrincipal principal) {
         if (AgentPrincipal.ORIGIN_SYSTEM_PRESET.equals(principal.getOrigin())) {
             throw new CpApiException(HttpStatus.FORBIDDEN, "GUARD_DELEGATION_POLICY_IMMUTABLE",
@@ -267,20 +231,17 @@ public class PrincipalSettingsSupport {
                             + "so its delegation policy is not a user setting");
         }
     }
-
     public JsonNode readDelegationPolicy(String principalIdValue) {
         return s.agentPrincipalRepository.findById(s.lifecycle.parseUuid(principalIdValue, "INVALID_AGENT_PRINCIPAL"))
                 .map(AgentPrincipal::getDelegationPolicy)
                 .orElseThrow(() -> new CpApiException(HttpStatus.NOT_FOUND,
                         "AGENT_PRINCIPAL_NOT_FOUND", "Agent principal not found"));
     }
-
     public String readPrincipalName(String principalIdValue) {
         return s.agentPrincipalRepository.findById(s.lifecycle.parseUuid(principalIdValue, "INVALID_AGENT_PRINCIPAL"))
                 .map(AgentPrincipal::getName)
                 .orElse(null);
     }
-
     void requireMutableModelIntent(AgentPrincipal principal) {
         if (AgentPrincipal.ORIGIN_SYSTEM_PRESET.equals(principal.getOrigin())) {
             throw new CpApiException(HttpStatus.FORBIDDEN, "GUARD_MODEL_INTENT_IMMUTABLE",
@@ -288,32 +249,25 @@ public class PrincipalSettingsSupport {
                             + "so its judge model is not a user setting");
         }
     }
-
-    /** Preset guards are system assets; their target-side consent is not user-editable. */
     void requireMutableDelegationConsent(AgentPrincipal principal) {
         if (AgentPrincipal.ORIGIN_SYSTEM_PRESET.equals(principal.getOrigin())) {
             throw new CpApiException(HttpStatus.FORBIDDEN, "GUARD_DELEGATION_CONSENT_IMMUTABLE",
                     "A preset guard's target-side consent is fixed; a guard is a system asset");
         }
     }
-
     void requireMutableCap(AgentPrincipal principal) {
         if (com.cc01cc.p.xihe.cp.principal.entity.AgentPrincipal.ORIGIN_SYSTEM_PRESET.equals(principal.getOrigin())) {
             throw new CpApiException(org.springframework.http.HttpStatus.FORBIDDEN, "GUARD_CAP_IMMUTABLE",
                     "A preset guard's capability is fixed; it cannot be narrowed or widened through a binding");
         }
     }
-
-    /** Idempotent projection from hook declarations to durable advice subscriptions. */
     @Component
     public static class AdviceProjection {
-
         private final JdbcTemplate jdbc;
         private final AgentPrincipalRepository principals;
         private final WorkspaceAgentRepository bindings;
         private final TriggerDeliveryStore deliveries;
         private final ObjectMapper mapper;
-
         public AdviceProjection(JdbcTemplate jdbc, AgentPrincipalRepository principals,
                                 WorkspaceAgentRepository bindings,
                                 TriggerDeliveryStore deliveries, ObjectMapper mapper) {
@@ -323,13 +277,10 @@ public class PrincipalSettingsSupport {
             this.deliveries = deliveries;
             this.mapper = mapper;
         }
-
         @EventListener
         public void on(AgentPrincipalService.AdviceProjectionRequested event) {
             reconcile(event.principalId());
         }
-
-        /** Visible for migration repair and targeted tests. */
         public void reconcile(UUID principalId) {
             AgentPrincipal principal = principals.findById(principalId).orElse(null);
             Set<UUID> workspaces = new HashSet<>();
@@ -364,9 +315,6 @@ public class PrincipalSettingsSupport {
                                 .containsKey(row.eventType());
                 if (desired) {
                     found.add(key);
-                    // The declaration's own `enabled` decides. An absent flag assembles the guard
-                    // event disabled, so the operator has to set `enabled: true` on the advisor
-                    // entry before the guard fires.
                     boolean enabled = eventsByKind.getOrDefault(row.advisorKind(), java.util.Map.of())
                             .getOrDefault(row.eventType(), Boolean.FALSE);
                     if (enabled != row.enabled()) {
@@ -409,7 +357,6 @@ public class PrincipalSettingsSupport {
                 }
             }
         }
-
         private void insert(UUID workspaceId, UUID principalId, String kind, String eventType,
                             boolean enabled) {
             ObjectNode actionSpec = mapper.createObjectNode();
@@ -427,7 +374,6 @@ public class PrincipalSettingsSupport {
                     """, UUID.randomUUID(), workspaceId, principalId, eventType,
                     actionSpec.toString(), enabled, principalId);
         }
-
         private static java.util.Map<String, java.util.Map<String, Boolean>> advisorEvents(
                 JsonNode hooks) {
             if (hooks == null || !hooks.isObject()) {
@@ -454,7 +400,6 @@ public class PrincipalSettingsSupport {
             }
             return java.util.Map.copyOf(byKind);
         }
-
         private record ExistingAdvice(UUID id, UUID workspaceId, String eventType, boolean enabled,
                                       String advisorKind) {
         }

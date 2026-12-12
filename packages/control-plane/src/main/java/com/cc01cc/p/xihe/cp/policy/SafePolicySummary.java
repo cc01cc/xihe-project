@@ -10,45 +10,20 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
-/**
- * Safe policy verdict snapshot stored with an MCP invocation or spawn approval:
- * "why is this call allowed or blocked" without persisting raw inputs.
- *
- * <p>The stored shape is exactly {@link #POLICY_KEYS} — camelCase keys, lower-case enum words,
- * nullable {@code matchedRule} / {@code mode} / {@code allowedBy}. It never carries arguments,
- * MCP or rewritten bodies, or free-form exception text; the descriptor fields come from the
- * {@link PolicyVerdict} and the tool face resolved for the same evaluation.</p>
- *
- * <p>Write and read paths share the exact parser and key allowlist.</p>
- */
 public final class SafePolicySummary {
-
-    /** The exact safe key set; any extra key makes a stored snapshot unreadable. */
     public static final Set<String> POLICY_KEYS = Set.of(
             "effect", "sourceLayer", "matchedRule", "reason", "mode", "allowedBy",
             "actionClass", "shape", "reused");
-
     private static final Set<String> EFFECTS = Set.of("allow", "ask", "deny");
     private static final Set<String> SOURCE_LAYERS = Set.of(
             "builtin", "instance", "user", "workspace-default", "workspace", "session", "per_call");
     private static final Set<String> SHAPES = Set.of("structured", "interpreter", "opaque");
     private static final ObjectMapper MAPPER = new ObjectMapper();
-
     private SafePolicySummary() {}
-
-    /**
-     * Builds the persisted JSON snapshot from a final policy verdict. Returns empty
-     * on an incomplete descriptor and never throws, so a missing snapshot cannot block dispatch.
-     */
     public static Optional<String> buildSnapshot(PolicyVerdict verdict, ToolFaceRegistry.Face face,
                                                  PolicyContext context) {
         return buildSnapshot(verdict, face, context, null);
     }
-
-    /**
-     * Same snapshot with the reuse annotation: {@code true} when the dispatch reused an exact
-     * session grant, {@code null} when reuse is not applicable (never fabricated).
-     */
     public static Optional<String> buildSnapshot(PolicyVerdict verdict, ToolFaceRegistry.Face face,
                                                  PolicyContext context, Boolean reused) {
         if (verdict == null || verdict.effect() == null || verdict.sourceLayer() == null
@@ -73,11 +48,6 @@ public final class SafePolicySummary {
             return Optional.empty();
         }
     }
-
-    /**
-     * Parses a stored snapshot into the exact safe policy projection.
-     * Absent and malformed snapshots are omitted, never guessed.
-     */
     public static Optional<Map<String, Object>> parse(String serialized) {
         if (serialized == null || serialized.isBlank()) {
             return Optional.empty();
@@ -93,7 +63,6 @@ public final class SafePolicySummary {
             if (!keys.equals(POLICY_KEYS)) {
                 return Optional.empty();
             }
-
             String effect = requiredLowerCase(root, "effect", EFFECTS);
             String sourceLayer = requiredLowerCase(root, "sourceLayer", SOURCE_LAYERS);
             String reason = requiredText(root, "reason");
@@ -107,7 +76,6 @@ public final class SafePolicySummary {
                     || shape == null) {
                 return Optional.empty();
             }
-
             Map<String, Object> summary = new LinkedHashMap<>();
             summary.put("effect", effect);
             summary.put("sourceLayer", sourceLayer);
@@ -123,7 +91,6 @@ public final class SafePolicySummary {
             return Optional.empty();
         }
     }
-
     private static String effectiveMode(PolicyContext context, PolicyVerdict verdict) {
         String mode = context == null ? null : context.mode();
         if (mode == null || mode.isBlank()) {
@@ -135,22 +102,18 @@ public final class SafePolicySummary {
         return mode == null || mode.isBlank()
                 ? LayeredPolicyResolver.MODE_MANUAL : mode.toLowerCase(Locale.ROOT);
     }
-
     private static String lowercaseOrNull(String value) {
         return value == null || value.isBlank() ? null : value.toLowerCase(Locale.ROOT);
     }
-
     private static Set<String> keysOf(JsonNode root) {
         Set<String> keys = new HashSet<>();
         root.propertyNames().forEach(keys::add);
         return keys;
     }
-
     private static String requiredText(JsonNode root, String key) {
         JsonNode value = root.get(key);
         return value != null && value.isTextual() && !value.asText().isBlank() ? value.asText() : null;
     }
-
     private static String requiredLowerCase(JsonNode root, String key, Set<String> allowed) {
         String value = requiredText(root, key);
         if (value == null || !value.equals(value.toLowerCase(Locale.ROOT))
@@ -159,7 +122,6 @@ public final class SafePolicySummary {
         }
         return value;
     }
-
     private static String optionalText(JsonNode root, String key) {
         JsonNode value = root.get(key);
         if (value == null || value.isNull()) {
@@ -170,7 +132,6 @@ public final class SafePolicySummary {
         }
         return value.asText();
     }
-
     private static String optionalLowerCase(JsonNode root, String key) {
         String value = optionalText(root, key);
         if (value != null && !value.equals(value.toLowerCase(Locale.ROOT))) {
@@ -178,8 +139,6 @@ public final class SafePolicySummary {
         }
         return value;
     }
-
-    /** `reused` is nullable; any non-boolean value makes the snapshot unreadable. */
     private static Boolean optionalBoolean(JsonNode root, String key) {
         JsonNode value = root.get(key);
         if (value == null || value.isNull()) {

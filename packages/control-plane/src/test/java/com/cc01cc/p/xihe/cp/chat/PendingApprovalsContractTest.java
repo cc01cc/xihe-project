@@ -3,38 +3,27 @@ package com.cc01cc.p.xihe.cp.chat;
 import org.junit.jupiter.api.Test;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
-
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * Route ↔ OpenAPI contract for the cross-session pending indicator
- * and the extended decision body. The route annotation is pinned here and the documented path
- * must stay in lockstep (a new endpoint ships with its OpenAPI entry).
- */
 class PendingApprovalsContractTest {
-
     @Test
     void controllerRouteMatchesTheDocumentedPath() throws NoSuchMethodException {
         RequestMapping mapping = PendingApprovalsController.class.getAnnotation(RequestMapping.class);
         assertNotNull(mapping);
         assertEquals(List.of("/api/v1/approvals"), List.of(mapping.value()));
-
         GetMapping pending = PendingApprovalsController.class.getMethod("pending").getAnnotation(GetMapping.class);
         assertNotNull(pending);
         assertEquals(List.of("/pending"), List.of(pending.value()));
     }
-
     @Test
     void openApiDocumentsPendingIndicatorAndDecisionKinds() throws IOException {
         String yaml = Files.readString(openApiPath());
-
         assertTrue(yaml.contains("/api/v1/approvals/pending:"),
                 "pending indicator path must be documented");
         assertTrue(yaml.contains("operationId: listPendingApprovals"));
@@ -47,8 +36,6 @@ class PendingApprovalsContractTest {
         assertTrue(yaml.contains("feedback"), "rejection feedback must be documented");
         assertTrue(yaml.contains("AgentApprovalDecisionRequest"));
     }
-
-    /** Resolves spec/protocol/http/openapi.yaml from the module working directory (surefire = module basedir). */
     private static Path openApiPath() {
         Path moduleRelative = Path.of("..", "..", "spec", "protocol", "http", "openapi.yaml");
         if (Files.exists(moduleRelative)) {

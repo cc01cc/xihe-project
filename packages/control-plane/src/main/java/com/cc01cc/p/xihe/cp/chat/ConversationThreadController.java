@@ -14,29 +14,17 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
-
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
 
-/**
- * Minimal conversation-thread face ({@code spec/session/conversation-thread.md}).
- *
- * <p>Routes: {@code POST /api/v1/conversation-threads} (create), {@code GET .../{id}} (read),
- * {@code POST .../{id}/sessions} (attach one session). The Session creation path itself is deliberately
- * untouched: {@code SessionCreateRequest} carries no thread, and existing sessions stay valid with
- * {@code conversation_thread_id = NULL}).</p>
- */
 @RestController
 @RequestMapping("/api/v1/conversation-threads")
 public class ConversationThreadController {
-
     private final ThreadAccessService threadAccessService;
-
     public ConversationThreadController(ThreadAccessService threadAccessService) {
         this.threadAccessService = threadAccessService;
     }
-
     @PreAuthorize("isAuthenticated()")
     @PostMapping
     public ResponseEntity<?> create(@RequestBody(required = false) Map<String, Object> body) {
@@ -51,7 +39,6 @@ public class ConversationThreadController {
             return problem(e);
         }
     }
-
     @PreAuthorize("isAuthenticated()")
     @GetMapping("/{threadId}")
     public ResponseEntity<?> read(@PathVariable String threadId) {
@@ -63,7 +50,6 @@ public class ConversationThreadController {
             return problem(e);
         }
     }
-
     @PreAuthorize("isAuthenticated()")
     @PostMapping("/{threadId}/sessions")
     public ResponseEntity<?> attach(@PathVariable String threadId,
@@ -81,7 +67,6 @@ public class ConversationThreadController {
             return problem(e);
         }
     }
-
     private String requireActor() {
         String userId = TenantContext.getUserId();
         if (userId == null || userId.isBlank()) {
@@ -90,7 +75,6 @@ public class ConversationThreadController {
         }
         return userId;
     }
-
     private static String text(Map<String, Object> body, String key) {
         if (body == null) {
             return null;
@@ -98,7 +82,6 @@ public class ConversationThreadController {
         Object value = body.get(key);
         return value instanceof String string && !string.isBlank() ? string : null;
     }
-
     private static UUID uuid(String value) {
         if (value == null) {
             throw new CpApiException(HttpStatus.BAD_REQUEST, "THREAD_SCOPE_INVALID",
@@ -111,7 +94,6 @@ public class ConversationThreadController {
                     "Malformed UUID value");
         }
     }
-
     private static ResponseEntity<?> problem(CpApiException e) {
         return ProblemDetailsHandler.problemResponse(e.getStatus(), e.getCode(), e.getMessage());
     }

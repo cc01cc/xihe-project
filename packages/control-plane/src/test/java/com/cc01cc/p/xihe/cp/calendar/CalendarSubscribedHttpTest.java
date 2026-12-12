@@ -17,41 +17,27 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.JdbcTemplate;
-
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 
-/**
- * * Break-glass is a separate face from ordinary subscription reads.
- *
- * <p>{@code GET /calendar/events?calendarIds=} never accepts a {@code reason}; a reason on the
- * per-calendar route is a real break-glass read, scoped to one calendar, audited exactly once.
- * The tests read the {@code audit_logs} row back from the migrated PostgreSQL schema, so a
- * missing or duplicated audit row fails the case.</p>
- */
 class CalendarSubscribedHttpTest extends AbstractReusableIntegrationTest {
-
     private static final Instant FROM = Instant.now().minus(2, ChronoUnit.DAYS);
     private static final Instant TO = Instant.now().plus(7, ChronoUnit.DAYS);
-
     @Autowired private UserRepository users;
     @Autowired private WorkspaceFixture workspaceFixture;
     @Autowired private JdbcTemplate jdbc;
     @Autowired private AuthzContext authzContext;
-
     private UUID ownerId;
     private UUID adminId;
     private String ownerToken;
     private String adminToken;
     private Workspace workspace;
-
     @BeforeEach
     void fixture() {
         ownerId = insertUser("sub-owner");
@@ -68,22 +54,18 @@ class CalendarSubscribedHttpTest extends AbstractReusableIntegrationTest {
         authzContext.invalidateAll();
         workspace = workspaceFixture.createOwnedWorkspace("Subscribed calendar", ownerId.toString());
     }
-
     @Test
     void ordinarySubscriptionReadHasNoBreakGlassAudit() {
         UUID calendarId = createCalendar("plain-subscribe");
         createSchedule(calendarId, "plain-subscribe-event");
         int before = breakGlassRows(adminId);
-
         ResponseEntity<Map> response = exchange(HttpMethod.GET,
                 "/api/v1/calendar/events?view=schedule&calendarIds=" + calendarId,
                 null, adminToken);
         assertEquals(HttpStatus.OK, response.getStatusCode(), String.valueOf(response.getBody()));
-
         assertEquals(before, breakGlassRows(adminId),
                 "the ordinary calendarIds route must not write a break-glass audit row");
     }
-
     @Test
     void reasonOnTheEventsRouteIsNotAcceptedAsBreakGlass() {
         UUID calendarId = createCalendar("reason-on-events");
@@ -92,7 +74,6 @@ class CalendarSubscribedHttpTest extends AbstractReusableIntegrationTest {
         String outsiderToken = TestDataFactory.createGlobalToken(outsiderOfCalendar.toString(),
                 "sub-outsider@test.local", "USER", 0);
         int before = breakGlassRowsForActor(outsiderOfCalendar);
-
         ResponseEntity<Map> response = exchange(HttpMethod.GET,
                 "/api/v1/calendar/events?view=schedule&calendarIds=" + calendarId
                         + "&reason=because-I-said-so",
@@ -103,13 +84,11 @@ class CalendarSubscribedHttpTest extends AbstractReusableIntegrationTest {
         assertEquals(before, breakGlassRowsForActor(outsiderOfCalendar),
                 "the subscription route must not audit a break-glass read");
     }
-
     @Test
     void perCalendarBreakGlassRequiresAReason() {
         UUID calendarId = createCalendar("break-glass-no-reason");
         createSchedule(calendarId, "break-glass-no-reason-event");
         int before = breakGlassRows(adminId);
-
         ResponseEntity<Map> response = exchange(HttpMethod.GET,
                 "/api/v1/calendar/calendars/" + calendarId + "/break-glass?view=schedule",
                 null, adminToken);
@@ -118,13 +97,6 @@ class CalendarSubscribedHttpTest extends AbstractReusableIntegrationTest {
         assertEquals(before, breakGlassRows(adminId),
                 "a rejected break-glass read must not leave an audit row");
     }
-
-    /**
-     * * The positive break-glass read must answer 200 and write exactly one audit row.
-     * must answer 200 and write exactly one audit row. In particular, a successful read cannot be
-     * a 500 from "cannot execute INSERT in a read-only transaction"; the transaction boundary is
-     * part of the contract, not an implementation detail.
-     */
     @Test
     void perCalendarBreakGlassReadsOneCalendarAndWritesOneAuditRow() {
         UUID calendarA = createCalendar("break-glass-a");
@@ -132,7 +104,6 @@ class CalendarSubscribedHttpTest extends AbstractReusableIntegrationTest {
         createSchedule(calendarA, "break-glass-a-event");
         createSchedule(calendarB, "break-glass-b-event");
         int before = breakGlassRows(adminId);
-
         ResponseEntity<Map> response = exchange(HttpMethod.GET,
                 "/api/v1/calendar/calendars/" + calendarA + "/break-glass?view=schedule"
                         + "&from=" + FROM + "&to=" + TO + "&reason=incident-4711",
@@ -154,7 +125,6 @@ class CalendarSubscribedHttpTest extends AbstractReusableIntegrationTest {
         assertEquals(true, detail.contains("reason=incident-4711"), detail);
         assertEquals(true, detail.contains("ownerKind=human"), detail);
     }
-
     @Test
     void aNonAdminCannotBreakGlassEvenWithAReason() {
         UUID calendarId = createCalendar("break-glass-non-admin");
@@ -163,7 +133,6 @@ class CalendarSubscribedHttpTest extends AbstractReusableIntegrationTest {
         String plainToken = TestDataFactory.createGlobalToken(plainUserId.toString(),
                 "sub-plain@test.local", "USER", 0);
         int before = breakGlassRowsForActor(plainUserId);
-
         ResponseEntity<Map> response = exchange(HttpMethod.GET,
                 "/api/v1/calendar/calendars/" + calendarId + "/break-glass?view=schedule"
                         + "&reason=trying-it-on",
@@ -173,12 +142,10 @@ class CalendarSubscribedHttpTest extends AbstractReusableIntegrationTest {
         assertEquals(before, breakGlassRowsForActor(plainUserId),
                 "a denied break-glass attempt must not be audited as a successful read");
     }
-
     @Test
     void breakGlassReadOfAnUnknownCalendarIs404AndWritesNoAudit() {
         UUID missing = UUID.randomUUID();
         int before = breakGlassRows(adminId);
-
         ResponseEntity<Map> response = exchange(HttpMethod.GET,
                 "/api/v1/calendar/calendars/" + missing + "/break-glass?view=schedule"
                         + "&reason=probe",
@@ -187,7 +154,6 @@ class CalendarSubscribedHttpTest extends AbstractReusableIntegrationTest {
         assertEquals("CALENDAR_NOT_FOUND", response.getBody().get("code"));
         assertEquals(before, breakGlassRows(adminId));
     }
-
     @Test
     void anUnauthorizedCalendarIsAbsentRatherThanEmptyForTheCaller() {
         UUID calendarId = createCalendar("subscribed-private");
@@ -195,7 +161,6 @@ class CalendarSubscribedHttpTest extends AbstractReusableIntegrationTest {
         UUID strangerId = insertUser("sub-stranger");
         String strangerToken = TestDataFactory.createGlobalToken(strangerId.toString(),
                 "sub-stranger@test.local", "USER", 0);
-
         ResponseEntity<Map> response = exchange(HttpMethod.GET,
                 "/api/v1/calendar/events?view=schedule&calendarIds=" + calendarId,
                 null, strangerToken);
@@ -203,13 +168,11 @@ class CalendarSubscribedHttpTest extends AbstractReusableIntegrationTest {
         assertEquals(List.of(), response.getBody().get("events"),
                 "an unauthorized calendar ID is omitted; unknown IDs are still 404");
     }
-
     private UUID insertUser(String label) {
         User user = users.saveAndFlush(new User(
                 label + "-" + UUID.randomUUID() + "@test.local", "hash", label));
         return user.getId();
     }
-
     private UUID createCalendar(String name) {
         ResponseEntity<Map> created = exchange(HttpMethod.POST, "/api/v1/calendar/calendars",
                 Map.of("ownerPrincipalKind", "human",
@@ -230,7 +193,6 @@ class CalendarSubscribedHttpTest extends AbstractReusableIntegrationTest {
         assertEquals(HttpStatus.CREATED, created.getStatusCode(), String.valueOf(created.getBody()));
         return UUID.fromString((String) created.getBody().get("id"));
     }
-
     private UUID createSchedule(UUID calendarId, String title) {
         Map<String, Object> body = new HashMap<>();
         body.put("calendarId", calendarId.toString());
@@ -252,11 +214,9 @@ class CalendarSubscribedHttpTest extends AbstractReusableIntegrationTest {
         assertEquals(HttpStatus.CREATED, created.getStatusCode(), String.valueOf(created.getBody()));
         return UUID.fromString((String) created.getBody().get("id"));
     }
-
     private int breakGlassRows(UUID actor) {
         return breakGlassRowsForActor(actor);
     }
-
     private int breakGlassRowsForActor(UUID actor) {
         Integer count = jdbc.queryForObject(
                 "SELECT count(*) FROM audit_logs WHERE action = 'calendar_owner_break_glass_read'"
@@ -264,7 +224,6 @@ class CalendarSubscribedHttpTest extends AbstractReusableIntegrationTest {
                 Integer.class, actor);
         return count == null ? 0 : count;
     }
-
     private ResponseEntity<Map> exchange(HttpMethod method, String path, Object body,
                                         String bearer) {
         HttpHeaders headers = new HttpHeaders();
@@ -276,8 +235,6 @@ class CalendarSubscribedHttpTest extends AbstractReusableIntegrationTest {
         client.setFailOnServerErrorsOnly();
         return client.exchange(url(path), method, new HttpEntity<>(body, headers), Map.class);
     }
-
-    /** Reads a 5xx body without throwing, so a defect probe can name the real status. */
     private ResponseEntity<Map> exchangeTolerant(HttpMethod method, String path, Object body,
                                                 String bearer) {
         HttpHeaders headers = new HttpHeaders();

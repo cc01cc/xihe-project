@@ -27,86 +27,50 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.TestPropertySource;
-
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * PLAN-0691 T1.6b on real PostgreSQL + real admission: the session plugin catalog frozen when a Run
- * is admitted, plus the V143 column itself.
- *
- * <p><b>Why this class exists next to {@code PluginRunCatalogSnapshotTest}.</b> The H2 lane proves
- * the Java lifecycle only (it builds the schema from JPA entities and does not run Flyway —
- * {@code application-h2.properties}, DEV-022). This class runs the real Flyway chain on PostgreSQL
- * 17 through {@link AbstractIntegrationTest}'s per-class cloned template DB, so it is the only place
- * this card can claim: (a) V143 applied, (b) {@code chat_runs.plugin_snapshot} exists as
- * {@code jsonb NOT NULL DEFAULT '{}'}, (c) the real {@code ChatSubmissionService} admission writes
- * the frozen document, and (d) a later attach does not move it while the next Run sees the change.</p>
- *
- * <p><b>T2.1 boundary.</b> No {@code tools/list} filtering is asserted here — that is T2.1's card.
- * What is asserted is the precondition it will consume: {@code catalogVersion} copied from the same
- * high-water mark the attach API reports, plus {@code snapshotForRun}/{@code contains} answering the
- * frozen provenance triple.</p>
- */
 @TestPropertySource(properties = {
         "cp.plugin.enabled=true",
         "cp.plugin.advisory-lock=false"
 })
 class PluginRunSnapshotAdmissionTest extends AbstractIntegrationTest {
-
     private static final ObjectMapper MAPPER = new ObjectMapper();
     private static final String VERSION = "1.0.0";
-
     @Autowired
     private UserRepository users;
-
     @Autowired
     private WorkspaceFixture workspaceFixture;
-
     @Autowired
     private SessionRepository sessions;
-
     @Autowired
     private AgentPrincipalRepository agentPrincipals;
-
     @Autowired
     private WorkspaceAgentRepository workspaceAgents;
-
     @Autowired
     private ProviderConnectionRepository providerConnections;
-
     @Autowired
     private ApiRequestTemplateService apiRequestTemplates;
-
     @Autowired
     private BranchPathService branchPathService;
-
     @Autowired
     private ChatSubmissionService submissionService;
-
     @Autowired
     private ChatRunRepository runs;
-
     @Autowired
     private PluginRepository plugins;
-
     @Autowired
     private PluginBindingRepository bindings;
-
     @Autowired
     private SessionPluginBindingRepository attachments;
-
     @Autowired
     private PluginRunCatalogSnapshotService snapshots;
-
     @Autowired
     private JdbcTemplate jdbcTemplate;
-
     @Test
     void admissionFreezesTheSessionCatalogIntoTheRunRow() {
         Fixture fixture = fixture();
@@ -114,9 +78,7 @@ class PluginRunSnapshotAdmissionTest extends AbstractIntegrationTest {
         String bindingB = attach(fixture, fixture.pluginB(), 2);
         assertEquals(2, attachments.maxRevision(fixture.sessionId()),
                 "the fixture's catalog high-water mark is what the attach API would report");
-
         String runId = submit(fixture);
-
         ChatRun run = runs.findById(UUID.fromString(runId)).orElseThrow();
         JsonNode frozen = run.getPluginSnapshot();
         assertEquals(2, frozen.path("catalogVersion").asInt(),
@@ -127,7 +89,6 @@ class PluginRunSnapshotAdmissionTest extends AbstractIntegrationTest {
         assertEquals(List.of(bindingA, bindingB),
                 List.of(frozen.path("items").get(0).path("bindingId").asText(),
                         frozen.path("items").get(1).path("bindingId").asText()));
-
         String rawJson = jdbcTemplate.queryForObject(
                 "SELECT plugin_snapshot::text FROM chat_runs WHERE id = CAST(? AS UUID)",
                 String.class, runId);
@@ -137,7 +98,6 @@ class PluginRunSnapshotAdmissionTest extends AbstractIntegrationTest {
                         + " in the JPA entity");
         assertTrue(stored.toString().contains(bindingA), "the column carries binding A");
         assertTrue(stored.toString().contains(bindingB), "the column carries binding B");
-
         PluginRunCatalogSnapshotService.PluginRunSnapshot snapshot =
                 snapshots.snapshotForRun(runId).orElseThrow();
         assertEquals(2, snapshot.catalogVersion());
@@ -147,16 +107,13 @@ class PluginRunSnapshotAdmissionTest extends AbstractIntegrationTest {
         assertFalse(snapshot.contains(fixture.pluginC(), VERSION, digest(fixture.pluginC())),
                 "and does not license a binding that was never attached");
     }
-
     @Test
     void anAttachAfterAdmissionLeavesTheInFlightRunUntouchedAndTheNextRunSeesIt() {
         Fixture fixture = fixture();
         attach(fixture, fixture.pluginA(), 1);
         String firstRunId = submit(fixture);
         assertEquals(1, snapshots.snapshotForRun(firstRunId).orElseThrow().items().size());
-
         String bindingC = attach(fixture, fixture.pluginC(), 2);
-
         ChatRun reread = runs.findById(UUID.fromString(firstRunId)).orElseThrow();
         assertEquals(1, reread.getPluginSnapshot().path("catalogVersion").asInt(),
                 "D-62: an attach while this Run is in flight must not move its frozen catalog");
@@ -164,7 +121,6 @@ class PluginRunSnapshotAdmissionTest extends AbstractIntegrationTest {
         assertFalse(snapshots.snapshotForRun(firstRunId).orElseThrow()
                 .contains(fixture.pluginC(), VERSION, digest(fixture.pluginC())),
                 "the newly attached binding is not part of the in-flight Run's tool face");
-
         String secondRunId = submit(fixture);
         PluginRunCatalogSnapshotService.PluginRunSnapshot second =
                 snapshots.snapshotForRun(secondRunId).orElseThrow();
@@ -173,7 +129,6 @@ class PluginRunSnapshotAdmissionTest extends AbstractIntegrationTest {
         assertEquals(bindingC, second.items().get(1).bindingId().toString(),
                 "and its frozen item is the binding attached during the previous Run");
     }
-
     @Test
     void theMigrationAddedTheNotCapturedDefaultAndKeptItJsonb() {
         Map<String, Object> column = jdbcTemplate.queryForMap(
@@ -186,45 +141,34 @@ class PluginRunSnapshotAdmissionTest extends AbstractIntegrationTest {
                 "the shipped default is {} (not captured), so legacy rows need no backfill: "
                         + column.get("column_default"));
     }
-
-    // ------------------------------------------------------------------ fixtures
-
     private static final class Fixture {
         private final String userId;
         private final UUID workspaceId;
         private final UUID sessionId;
-
         private Fixture(String userId, UUID workspaceId, UUID sessionId) {
             this.userId = userId;
             this.workspaceId = workspaceId;
             this.sessionId = sessionId;
         }
-
         String userId() {
             return userId;
         }
-
         UUID workspaceId() {
             return workspaceId;
         }
-
         UUID sessionId() {
             return sessionId;
         }
-
         String pluginA() {
             return "official.a-" + sessionId.toString().substring(0, 6);
         }
-
         String pluginB() {
             return "official.b-" + sessionId.toString().substring(0, 6);
         }
-
         String pluginC() {
             return "official.c-" + sessionId.toString().substring(0, 6);
         }
     }
-
     private Fixture fixture() {
         User user = users.save(new User("plugin-admission-" + UUID.randomUUID() + "@test.com",
                 "hash", "Plugin Admission"));
@@ -241,7 +185,6 @@ class PluginRunSnapshotAdmissionTest extends AbstractIntegrationTest {
         AgentPrincipal savedPrincipal = agentPrincipals.saveAndFlush(principal);
         workspaceAgents.saveAndFlush(new WorkspaceAgent(savedPrincipal.getId().toString(),
                 workspace.getId().toString(), MAPPER.createArrayNode()));
-
         Session session = new Session(workspace.getId().toString(), user.getId().toString(),
                 "Plugin snapshot session");
         session.setId(UUID.randomUUID());
@@ -249,14 +192,12 @@ class PluginRunSnapshotAdmissionTest extends AbstractIntegrationTest {
                 apiRequestTemplates, user.getId().toString());
         Session savedSession = sessions.saveAndFlush(session);
         bindPrimaryParticipant(savedSession.getId().toString(), savedPrincipal.getId().toString());
-
         Fixture fixture = new Fixture(user.getId().toString(), workspace.getId(), savedSession.getId());
         seedPlugin(fixture.pluginA());
         seedPlugin(fixture.pluginB());
         seedPlugin(fixture.pluginC());
         return fixture;
     }
-
     private void seedPlugin(String pluginId) {
         ObjectNode manifest = MAPPER.createObjectNode();
         manifest.put("manifestVersion", "1");
@@ -270,7 +211,6 @@ class PluginRunSnapshotAdmissionTest extends AbstractIntegrationTest {
         plugin.setState(Plugin.STATE_ENABLED);
         plugins.saveAndFlush(plugin);
     }
-
     private String attach(Fixture fixture, String pluginId, int revision) {
         Plugin plugin = plugins.findAll().stream()
                 .filter(row -> pluginId.equals(row.getId()))
@@ -289,7 +229,6 @@ class PluginRunSnapshotAdmissionTest extends AbstractIntegrationTest {
                 snapshot, revision));
         return binding.getId().toString();
     }
-
     private String submit(Fixture fixture) {
         String sessionId = fixture.sessionId().toString();
         String branchId = branchPathService.ensureRootBranchId(sessionId);
@@ -300,11 +239,9 @@ class PluginRunSnapshotAdmissionTest extends AbstractIntegrationTest {
                 UUID.randomUUID().toString(), "plugin snapshot admission", "[]", List.of());
         return runId;
     }
-
     private static String digest(String pluginId) {
         return "sha256:" + pluginId;
     }
-
     private static JsonNode readTree(String raw) {
         try {
             return MAPPER.readTree(raw);

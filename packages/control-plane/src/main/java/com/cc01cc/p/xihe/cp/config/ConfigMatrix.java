@@ -6,16 +6,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-/**
- * DEV-003: classifies config declarations by their inheritance semantics.
- *
- * <p>The declaration table remains the only source of layer membership. This class adds a
- * fail-fast consistency check around that data: a top-level unit cannot split its layers or
- * session flags across nested rows, a guardrail cannot be session-overridable, and an
- * overridable value must have at least one inherited layer.</p>
- */
 final class ConfigMatrix {
-
     enum KeyClass {
         GUARDRAIL,
         SESSION_ONLY,
@@ -23,9 +14,7 @@ final class ConfigMatrix {
         COLLECTION,
         SCALAR
     }
-
     private ConfigMatrix() {}
-
     static KeyClass classify(ConfigKeyRegistry.KeyDecl row, Set<String> layers) {
         if (layers.equals(Set.of("instance"))) {
             return KeyClass.GUARDRAIL;
@@ -41,14 +30,12 @@ final class ConfigMatrix {
         }
         return KeyClass.SCALAR;
     }
-
     private static boolean isWholeUnit(ConfigKeyRegistry.KeyDecl row) {
         return row.explicitOnly()
                 || "json".equals(row.type())
                 || ConfigPolicy.TEMPLATE_KEYS.contains(row.topLevelKey())
                 || "context-templates".equals(row.domain());
     }
-
     static List<String> validate(List<ConfigKeyRegistry.KeyDecl> rows) {
         List<String> problems = new ArrayList<>();
         Map<String, Set<String>> layersByUnit = new LinkedHashMap<>();

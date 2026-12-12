@@ -2,7 +2,6 @@ package com.cc01cc.p.xihe.cp.harness;
 
 import com.github.luben.zstd.Zstd;
 import com.github.luben.zstd.ZstdInputStream;
-
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -13,22 +12,12 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * Bounded multi-frame zstd reader for DeepSeek Harness session logs.
- *
- * <p>DSH appends one independent zstd frame per event batch. zstd-jni ships
- * its own Windows/Linux natives in the application jar, so this class never
- * probes host libraries or assumes that Git for Windows is installed.</p>
- */
 final class HarnessZstd {
-
     private static final int PREFIX_BYTES = 64 * 1024;
     private static final int RETRY_BYTES = 4 * 1024 * 1024;
     private static final int BUFFER_BYTES = 8 * 1024;
-
     private HarnessZstd() {
     }
-
     static boolean available() {
         try {
             Zstd.defaultCompressionLevel();
@@ -37,11 +26,9 @@ final class HarnessZstd {
             return false;
         }
     }
-
     static String unavailableReason() {
         return "ZSTD_LIBRARY_UNAVAILABLE";
     }
-
     static byte[] decompressAll(Path path, long maxCompressedBytes, long maxOutputBytes)
             throws IOException {
         requireSource(path);
@@ -51,7 +38,6 @@ final class HarnessZstd {
         }
         return decompress(Files.readAllBytes(path), maxOutputBytes, false);
     }
-
     static byte[] decompressFirstFrame(Path path, long maxOutputBytes) throws IOException {
         requireSource(path);
         long size = Files.size(path);
@@ -71,8 +57,6 @@ final class HarnessZstd {
         throw failure == null
                 ? new IOException("ZSTD_FRAME_UNAVAILABLE") : failure;
     }
-
-    /** Decompresses every concatenated frame and keeps frame boundaries. */
     static List<byte[]> decompressFrames(
             Path path, long maxCompressedBytes, long maxOutputBytes) throws IOException {
         requireAvailable();
@@ -97,12 +81,9 @@ final class HarnessZstd {
         }
         return List.copyOf(frames);
     }
-
     static byte[] decompressBytes(byte[] input, long maxOutputBytes) throws IOException {
         return decompress(input, maxOutputBytes, false);
     }
-
-    /** Returns compressed frame ranges and their decompressed payloads. */
     static List<Frame> frames(byte[] input, long maxOutputBytes) throws IOException {
         requireAvailable();
         List<Frame> frames = new ArrayList<>();
@@ -123,10 +104,8 @@ final class HarnessZstd {
         }
         return List.copyOf(frames);
     }
-
     record Frame(int frameNo, int byteOffset, byte[] compressed, byte[] uncompressed) {
     }
-
     private static byte[] decompress(byte[] input, long maxOutputBytes, boolean firstFrameOnly)
             throws IOException {
         requireAvailable();
@@ -141,8 +120,6 @@ final class HarnessZstd {
             if (bytes.size() + frame.length > maxOutputBytes) {
                 throw new IOException("ZSTD_OUTPUT_LIMIT");
             }
-            // DSH frames are concatenated JSONL batches. A frame can end
-            // without a newline, so preserve the record boundary explicitly.
             if (bytes.size() > 0) {
                 bytes.write('\n');
             }
@@ -154,7 +131,6 @@ final class HarnessZstd {
         }
         return bytes.toByteArray();
     }
-
     private static byte[] decompressFrame(
             byte[] input, int offset, int frameSize, long maxOutputBytes) throws IOException {
         try (InputStream source = new ByteArrayInputStream(input, offset, frameSize);
@@ -183,7 +159,6 @@ final class HarnessZstd {
             throw new IOException("ZSTD_DECOMPRESS_FAILED", error);
         }
     }
-
     private static int frameSize(byte[] input, int offset) throws IOException {
         try {
             long size = Zstd.findFrameCompressedSize(input, offset);
@@ -198,24 +173,20 @@ final class HarnessZstd {
             throw new IOException("ZSTD_FRAME_SIZE_FAILED", error);
         }
     }
-
     private static byte[] readPrefix(Path path, int limit) throws IOException {
         try (InputStream input = Files.newInputStream(path, LinkOption.NOFOLLOW_LINKS)) {
             return input.readNBytes(limit);
         }
     }
-
     private static void requireSource(Path path) throws IOException {
         if (path == null || Files.isSymbolicLink(path)
                 || !Files.isRegularFile(path, LinkOption.NOFOLLOW_LINKS)) {
             throw new IOException("ZSTD source is not a regular file");
         }
     }
-
     private static void requireAvailable() throws IOException {
         if (!available()) {
             throw new IOException(unavailableReason());
         }
     }
-
 }

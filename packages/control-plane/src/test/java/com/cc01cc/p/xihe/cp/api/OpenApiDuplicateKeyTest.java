@@ -9,7 +9,6 @@ import org.yaml.snakeyaml.nodes.Node;
 import org.yaml.snakeyaml.nodes.NodeTuple;
 import org.yaml.snakeyaml.nodes.ScalarNode;
 import org.yaml.snakeyaml.nodes.SequenceNode;
-
 import java.io.IOException;
 import java.io.Reader;
 import java.nio.charset.StandardCharsets;
@@ -19,62 +18,20 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * task-246: {@code spec/protocol/http/openapi.yaml} must not contain duplicate mapping keys.
- *
- * <p>Why this exists: {@code mise run check:openapi} (BL-162) reuses <b>oxfmt</b> as its YAML
- * syntax parser (BL-451), and oxfmt accepts duplicate keys — so two duplicated keys lived in the
- * contract undetected until redocly refused to parse it and a {@code yaml.compose()} sweep found
- * them (2026-11-10). YAML semantics are <b>last key wins</b>, so a duplicate silently deletes the
- * earlier block; in {@code ChatRunSkillsSnapshotTier} that produced a schema whose {@code required}
- * + {@code additionalProperties: false} contradicted the surviving {@code properties}.</p>
- *
- * <p>Where it runs: this is a plain JUnit test in the existing {@code test:cp} wave — it needs no
- * Spring context, no Maven plugin, no new dependency (SnakeYAML already ships with Spring Boot and
- * is already used by {@link RouteContractParityTest} to read the same file). Cost is one extra
- * compose of a 1.3 MB file.</p>
- *
- * <p>Why not {@code check:openapi}: that gate is plain Node and the repo declares <b>no</b> YAML
- * parser for it (oxfmt only checks syntax). Wiring it there would either add an npm dependency or
- * bind a Node gate to the agent Python venv — both rejected in the card's option analysis.</p>
- *
- * <p><b>Baseline semantics (only-shrinks):</b> the two duplicates known at the time of writing were
- * frozen in {@link #KNOWN_DUPLICATES}; both are now fixed (task-236), so that list is empty and may
- * only ever shrink further. The assertion is {@code findings ⊆ baseline}: a <b>new</b> duplicate
- * fails immediately; a baseline entry that no longer reproduces is reported as stale so it gets
- * deleted (deleting is safe: the file then has fewer duplicates, never more).</p>
- */
 class OpenApiDuplicateKeyTest {
-
-    /**
-     * BL-320's sibling pattern: frozen, delete-on-fix, never grow.
-     *
-     * <p><b>Baseline is empty and must stay empty.</b> The two entries frozen when this test landed
-     * — `paths./api/v1/chat.post.responses.503` and
-     * `components.schemas.ChatRunSkillsSnapshotTier.properties`, both measured 2026-11-10 with this
-     * detector — were deleted from `openapi.yaml` by task-236, so the same merge removed them here:
-     * that is the shrink this baseline exists for. The gate is unchanged: a <b>new</b> duplicate
-     * still fails on the `unexpected` side, and an entry added back here fails on the `stale` side
-     * as soon as it stops reproducing.</p>
-     */
     private static final List<String> KNOWN_DUPLICATES = List.of();
-
     private static final Path CONTRACT = Path.of("..", "..", "spec", "protocol", "http", "openapi.yaml");
-
     @Test
     void contractHasNoUnknownDuplicateKeys() throws IOException {
         List<Finding> findings = scan(Files.readString(CONTRACT, StandardCharsets.UTF_8));
-
         System.out.println("[task-246] duplicate-key findings=" + findings.size());
         for (Finding f : findings) {
             System.out.println("[task-246]   " + f.path + " at " + f.line + ":" + f.column
                     + " (first occurrence line " + f.firstLine + ")");
         }
-
         List<String> unexpected = findings.stream()
                 .map(f -> f.path)
                 .filter(p -> !KNOWN_DUPLICATES.contains(p))
@@ -83,7 +40,6 @@ class OpenApiDuplicateKeyTest {
                 () -> "spec/protocol/http/openapi.yaml has duplicate mapping keys (YAML keeps the LAST one, so the "
                         + "earlier block is silently dropped). Fix the contract; do not grow the baseline:\n  "
                         + String.join("\n  ", unexpected));
-
         List<String> stale = KNOWN_DUPLICATES.stream()
                 .filter(k -> findings.stream().noneMatch(f -> f.path.equals(k)))
                 .toList();
@@ -91,8 +47,6 @@ class OpenApiDuplicateKeyTest {
                 () -> "KNOWN_DUPLICATES entries no longer reproduce — delete them from the baseline "
                         + "(this list only shrinks):\n  " + String.join("\n  ", stale));
     }
-
-    /** Negative fixture: the exact shape that shipped twice (two '503' response keys). */
     @Test
     void detectsDuplicateKeyAndReportsLine(@TempDir Path tmp) throws IOException {
         String yaml = String.join("\n",
@@ -111,8 +65,6 @@ class OpenApiDuplicateKeyTest {
         assertEquals(7, f.line, "duplicate must report the line of the SECOND occurrence");
         assertEquals(6, f.firstLine, "and we keep the first occurrence line for the operator");
     }
-
-    /** Negative fixture: a duplicated key inside a sequence element is reached too. */
     @Test
     void detectsDuplicateInsideSequence(@TempDir Path tmp) throws IOException {
         String yaml = String.join("\n",
@@ -128,8 +80,6 @@ class OpenApiDuplicateKeyTest {
         assertEquals(List.of("components.schemas.S.properties"),
                 findings.stream().map(f -> f.path).toList());
     }
-
-    /** Positive fixture: a clean document yields nothing (guards against a detector that always fires). */
     @Test
     void cleanDocumentHasNoFindings() {
         String yaml = String.join("\n",
@@ -142,11 +92,7 @@ class OpenApiDuplicateKeyTest {
                 "");
         assertEquals(List.of(), scan(yaml));
     }
-
-    // ------------------------------------------------------------------ detector
-
     record Finding(String path, int line, int column, int firstLine) {}
-
     private static List<Finding> scan(String text) {
         List<Finding> out = new ArrayList<>();
         Node root;
@@ -158,7 +104,6 @@ class OpenApiDuplicateKeyTest {
         walk(root, "", out);
         return out;
     }
-
     private static void walk(Node node, String path, List<Finding> out) {
         if (node instanceof MappingNode mapping) {
             Map<String, Node> seen = new HashMap<>();

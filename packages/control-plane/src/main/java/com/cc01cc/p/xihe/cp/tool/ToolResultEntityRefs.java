@@ -8,31 +8,12 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-/**
- * Canonical CP-side projection for tool-result {@code entityRefs}.
- *
- * <p>This is a read-only normalization helper. It understands the current
- * CP-owned wire shapes (team task, spawn/session, decision, calendar) and an
- * explicit {@code entityRefs} array. It never mutates the source map and never
- * rewrites the pre-existing {@code refs} field, which remains owned by each
- * tool's own result schema.</p>
- */
 public final class ToolResultEntityRefs {
-
     public static final String KEY = "entityRefs";
     public static final int MAX_REFS = 20;
     private static final int MAX_DEPTH = 5;
-
     private ToolResultEntityRefs() {
     }
-
-    /**
-     * Return normalized, de-duplicated refs from one CP-owned tool output.
-     *
-     * @param toolName          CP tool name, used only to disambiguate a generic {@code id}
-     * @param output            structured tool result (map or list)
-     * @param workspaceContext  ambient workspace fallback, may be {@code null}
-     */
     public static List<ToolEntityRef> extract(
             String toolName, Object output, String workspaceContext) {
         if (output == null) {
@@ -44,13 +25,6 @@ public final class ToolResultEntityRefs {
                 refs, seen, 0);
         return List.copyOf(refs);
     }
-
-    /**
-     * Normalize an already-shaped {@code entityRefs} array only.
-     *
-     * <p>This is the persistence/read-side variant: it deliberately does not infer
-     * refs from unrelated fields in the surrounding tool result.</p>
-     */
     public static List<ToolEntityRef> normalizeExplicit(Object value, String workspaceContext) {
         if (!(value instanceof List<?>)) {
             return List.of();
@@ -59,17 +33,9 @@ public final class ToolResultEntityRefs {
         collectExplicit(value, safeContext(workspaceContext), refs);
         return List.copyOf(refs);
     }
-
-    /** Serialize normalized refs for a JSON response or durable payload. */
     public static List<Map<String, Object>> toWire(List<ToolEntityRef> refs) {
         return refs.stream().map(ToolEntityRef::toWire).toList();
     }
-
-    /**
-     * Copy a CP-owned structured output and append {@code entityRefs} when at
-     * least one safe, known entity was found. No refs means the original map is
-     * returned unchanged.
-     */
     public static Map<String, Object> enrich(
             String toolName, Map<String, Object> output, String workspaceContext) {
         if (output == null || output.isEmpty()) {
@@ -87,7 +53,6 @@ public final class ToolResultEntityRefs {
         enriched.put(KEY, refs.stream().map(ToolEntityRef::toWire).toList());
         return enriched;
     }
-
     private static void collect(
             Object value,
             String contextKind,
@@ -111,7 +76,6 @@ public final class ToolResultEntityRefs {
         Map<?, ?> map = rawMap;
         String workspaceId = firstSafeId(map, workspaceContext, "workspaceId", "workspace_id");
         collectExplicit(map.get(KEY), workspaceId, refs);
-
         if (contextKind != null) {
             addContextRef(contextKind, map, workspaceId, refs);
         } else {
@@ -137,7 +101,6 @@ public final class ToolResultEntityRefs {
             }
         }
     }
-
     private static void collectNested(
             Map<?, ?> map,
             String key,
@@ -152,7 +115,6 @@ public final class ToolResultEntityRefs {
             collect(nested, kind, toolKind, workspaceContext, refs, seen, depth + 1);
         }
     }
-
     private static void addContextRef(
             String kind, Map<?, ?> map, String workspaceId, List<ToolEntityRef> refs) {
         Object id = ToolEntityRef.CALENDAR.equals(kind)
@@ -161,7 +123,6 @@ public final class ToolResultEntityRefs {
         Object label = first(map, "label", "title", "subject", "name");
         ToolEntityRef.of(kind, id, workspaceId, label).ifPresent(ref -> add(ref, refs));
     }
-
     private static void addDirectRefs(
             Map<?, ?> map, String workspaceId, List<ToolEntityRef> refs) {
         addAlias(map, "taskId", ToolEntityRef.TASK, workspaceId, "subject", refs);
@@ -172,7 +133,6 @@ public final class ToolResultEntityRefs {
         addAlias(map, "teamRootSessionId", ToolEntityRef.SESSION, workspaceId, "title", refs);
         addAlias(map, "runId", ToolEntityRef.RUN, workspaceId, "title", refs);
     }
-
     private static void addAlias(
             Map<?, ?> map,
             String idKey,
@@ -183,7 +143,6 @@ public final class ToolResultEntityRefs {
         ToolEntityRef.of(kind, map.get(idKey), workspaceId, map.get(labelKey))
                 .ifPresent(ref -> add(ref, refs));
     }
-
     private static void collectExplicit(
             Object value, String workspaceContext, List<ToolEntityRef> refs) {
         if (!(value instanceof List<?> list)) {
@@ -201,7 +160,6 @@ public final class ToolResultEntityRefs {
                     .ifPresent(ref -> add(ref, refs));
         }
     }
-
     private static void add(ToolEntityRef ref, List<ToolEntityRef> refs) {
         if (refs.size() >= MAX_REFS) {
             return;
@@ -215,7 +173,6 @@ public final class ToolResultEntityRefs {
         }
         refs.add(ref);
     }
-
     private static String firstSafeId(
             Map<?, ?> map, String fallback, String... keys) {
         for (String key : keys) {
@@ -226,11 +183,9 @@ public final class ToolResultEntityRefs {
         }
         return safeContext(fallback);
     }
-
     private static String safeContext(String value) {
         return ToolEntityRef.safeId(value);
     }
-
     private static Object first(Map<?, ?> map, String... keys) {
         for (String key : keys) {
             Object value = map.get(key);
@@ -240,11 +195,9 @@ public final class ToolResultEntityRefs {
         }
         return null;
     }
-
     private static String text(Object value) {
         return value == null ? null : value.toString();
     }
-
     private static String toolKind(String toolName) {
         String name = toolName == null ? "" : toolName.toLowerCase(java.util.Locale.ROOT);
         if (name.contains("team_task") || name.startsWith("task_")) {

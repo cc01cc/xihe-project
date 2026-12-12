@@ -10,33 +10,16 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
-
 import java.util.UUID;
 
-/**
- * Service-Bearer audit read surface.
- *
- * <pre>
- * GET /internal/v1/audit/entries/{type}/{id}
- * </pre>
- *
- * <p>Authenticated by the connection-scoped Agent service credential. The projection is
- * {@link AuditViews#toInternalEntry} (user tier + identity/correlation keys) and
- * still never carries prompt content, credentials or raw arguments — the internal
- * tier widens references, not data.</p>
- */
 @RestController
 @RequestMapping("/internal/v1/audit/entries")
 public class InternalAuditController {
-
     private static final Logger logger = LoggerFactory.getLogger(InternalAuditController.class);
-
     private final AuditReadService auditReadService;
-
     public InternalAuditController(AuditReadService auditReadService) {
         this.auditReadService = auditReadService;
     }
-
     @GetMapping("/{type}/{id}")
     public ResponseEntity<?> detail(@PathVariable String type, @PathVariable String id) {
         try {
@@ -52,7 +35,6 @@ public class InternalAuditController {
                     HttpStatus.BAD_REQUEST, "INVALID_REQUEST", "id must be a UUID");
         }
     }
-
     private static UUID entryId(String id) {
         try {
             return UUID.fromString(id);

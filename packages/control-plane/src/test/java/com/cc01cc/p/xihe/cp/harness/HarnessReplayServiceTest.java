@@ -3,7 +3,6 @@ package com.cc01cc.p.xihe.cp.harness;
 import com.cc01cc.p.xihe.cp.audit.AuditLogger;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
-
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.charset.StandardCharsets;
@@ -11,7 +10,6 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.UUID;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -22,10 +20,8 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 
 class HarnessReplayServiceTest {
-
     @TempDir
     Path temp;
-
     @Test
     void replaysFromRawBytesAndReportsCounts() throws Throwable {
         Fixture fixture = fixture();
@@ -33,10 +29,8 @@ class HarnessReplayServiceTest {
         AuditLogger audit = mock(AuditLogger.class);
         HarnessReplayService service = new HarnessReplayService(
                 fixture.rawStore(), domains, audit);
-
         HarnessReplayService.ReplayResult result =
                 service.replay(fixture.workspace(), "root", "actor");
-
         assertEquals("root", result.sourceSessionId());
         assertEquals(fixture.domain().events().size(), result.events());
         assertEquals(fixture.domain().tasks().size(), result.tasks());
@@ -47,20 +41,16 @@ class HarnessReplayServiceTest {
         verify(audit).record(isNull(), eq("harness.replay"),
                 eq("harness.replay.snapshot"), anyString(), anyString(), eq("actor"));
     }
-
     @Test
     void missingRawFailsClosed() throws Throwable {
         Fixture fixture = fixture();
         fixture.rawStore().remove(fixture.workspace(), "root");
         HarnessReplayService service = new HarnessReplayService(
                 fixture.rawStore(), new RecordingDomainStore(), mock(AuditLogger.class));
-
         HarnessReplayException error = assertThrows(HarnessReplayException.class,
                 () -> service.replay(fixture.workspace(), "root", "actor"));
-
         assertEquals("HARNESS_RAW_MISSING", error.code());
     }
-
     @Test
     void tamperedRawBytesFailClosed() throws Throwable {
         Fixture fixture = fixture();
@@ -71,13 +61,10 @@ class HarnessReplayServiceTest {
                 Files.readAllBytes(other.resolve("session.v4.jsonl.zstd")));
         HarnessReplayService service = new HarnessReplayService(
                 fixture.rawStore(), new RecordingDomainStore(), mock(AuditLogger.class));
-
         HarnessReplayException error = assertThrows(HarnessReplayException.class,
                 () -> service.replay(fixture.workspace(), "root", "actor"));
-
         assertEquals("HARNESS_REPLAY_MISMATCH", error.code());
     }
-
     @Test
     void existingCountDivergenceFailsBeforeWriting() throws Throwable {
         Fixture fixture = fixture();
@@ -85,14 +72,11 @@ class HarnessReplayServiceTest {
         domains.current = new HarnessDomainStore.ProjectionStats(1, 0, 1, 0, 0, 0);
         HarnessReplayService service = new HarnessReplayService(
                 fixture.rawStore(), domains, mock(AuditLogger.class));
-
         HarnessReplayException error = assertThrows(HarnessReplayException.class,
                 () -> service.replay(fixture.workspace(), "root", "actor"));
-
         assertEquals("HARNESS_REPLAY_MISMATCH", error.code());
         assertEquals(0, domains.applied);
     }
-
     @Test
     void missingFrameMetadataFailsBeforeWriting() throws Throwable {
         Fixture fixture = fixture();
@@ -100,15 +84,12 @@ class HarnessReplayServiceTest {
         RecordingDomainStore domains = new RecordingDomainStore();
         HarnessReplayService service = new HarnessReplayService(
                 fixture.rawStore(), domains, mock(AuditLogger.class));
-
         HarnessReplayException error = assertThrows(HarnessReplayException.class,
                 () -> service.replay(fixture.workspace(), "root", "actor"));
-
         assertEquals("HARNESS_REPLAY_MISMATCH", error.code());
         assertTrue(error.getMessage().contains("frame count mismatch"));
         assertEquals(0, domains.applied);
     }
-
     @Test
     void tamperedFrameHashFailsBeforeWriting() throws Throwable {
         Fixture fixture = fixture();
@@ -124,15 +105,12 @@ class HarnessReplayServiceTest {
         RecordingDomainStore domains = new RecordingDomainStore();
         HarnessReplayService service = new HarnessReplayService(
                 fixture.rawStore(), domains, mock(AuditLogger.class));
-
         HarnessReplayException error = assertThrows(HarnessReplayException.class,
                 () -> service.replay(fixture.workspace(), "root", "actor"));
-
         assertEquals("HARNESS_REPLAY_MISMATCH", error.code());
         assertTrue(error.getMessage().contains("compressed hash mismatch"));
         assertEquals(0, domains.applied);
     }
-
     private Fixture fixture() throws Throwable {
         UUID workspace = UUID.randomUUID();
         Path file = temp.resolve("raw/session.v4.jsonl.zstd");
@@ -169,14 +147,12 @@ class HarnessReplayServiceTest {
                 domain.todos().size(), domain.subagents().size(), hash));
         return new Fixture(workspace, rawStore, domain, hash);
     }
-
     private record Fixture(
             UUID workspace,
             InMemoryHarnessRawSnapshotStore rawStore,
             DshV4Domain domain,
             String hash) {
     }
-
     private static int recordCount(HarnessZstd.Frame frame) {
         return (int) Arrays.stream(new String(frame.uncompressed(), StandardCharsets.UTF_8)
                         .split("\n", -1))
@@ -184,21 +160,17 @@ class HarnessReplayServiceTest {
                 .filter(line -> !line.isBlank())
                 .count();
     }
-
     private static final class RecordingDomainStore implements HarnessDomainStore {
         private int applied;
         private ProjectionStats current = new ProjectionStats(0, 0, 0, 0, 0, 0);
-
         @Override
         public void apply(UUID workspaceId, UUID sourceRowId, HarnessDomainPayload payload) {
             applied++;
         }
-
         @Override
         public ProjectionStats stats(UUID workspaceId, String sourceSessionId) {
             return current;
         }
-
         @Override
         public void deleteDshV4(UUID workspaceId, String sourceSessionId) {
         }

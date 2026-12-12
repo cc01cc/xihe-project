@@ -19,7 +19,6 @@ import com.sun.net.httpserver.HttpsServer;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
-
 import javax.net.ssl.KeyManagerFactory;
 import javax.net.ssl.SSLContext;
 import javax.net.ssl.TrustManagerFactory;
@@ -47,7 +46,6 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -56,15 +54,12 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 class ProviderProxyTransportTest {
-
     private static final String PASSWORD = "changeit";
     private static final AtomicInteger SERVER_HITS = new AtomicInteger();
-
     private static Path keyStorePath;
     private static HttpsServer server;
     private static SSLContext clientContext;
     private static int port;
-
     @BeforeAll
     static void startTlsServer() throws Exception {
         keyStorePath = Files.createTempDirectory("provider-proxy-egress-").resolve("test.p12");
@@ -89,14 +84,12 @@ class ProviderProxyTransportTest {
         server.start();
         port = server.getAddress().getPort();
     }
-
     @AfterAll
     static void stopTlsServer() {
         if (server != null) {
             server.stop(0);
         }
     }
-
     @Test
     void directSelectionKeepsPinnedTransportAndDoesNotConsultProxyResolver() throws Exception {
         AtomicBoolean resolverCalled = new AtomicBoolean();
@@ -106,13 +99,11 @@ class ProviderProxyTransportTest {
                     resolverCalled.set(true);
                     return ProxyRoute.directValue();
                 });
-
         assertTrue(get(executor, target("pinned.invalid"), ProxySelection.directValue())
                 .contains("\"data\""));
         assertFalse(resolverCalled.get());
         assertTrue(executor.pinnedSocketCreations() > 0);
     }
-
     @Test
     void connectProxyReceivesValidatedIpAndTlsVerifiesOriginalHost() throws Exception {
         try (HttpProxy proxy = new HttpProxy(false, null)) {
@@ -120,7 +111,6 @@ class ProviderProxyTransportTest {
                     clientContext.getSocketFactory(),
                     selection -> new ProxyRoute("corp", "127.0.0.1", proxy.port(),
                             ProxyProtocol.CONNECT, List.of(), new ProxyCredentials("alice", "secret")));
-
             assertTrue(get(executor, target("pinned.invalid"), ProxySelection.of("corp"))
                     .contains("\"data\""));
             assertEquals("CONNECT 127.0.0.1:" + port + " HTTP/1.1", proxy.requestLine);
@@ -128,7 +118,6 @@ class ProviderProxyTransportTest {
             assertEquals(basic("alice", "secret"), proxy.proxyAuthorization);
         }
     }
-
     @Test
     void connectProxyStillRejectsTlsForAnotherHost() throws Exception {
         try (HttpProxy proxy = new HttpProxy(false, null)) {
@@ -136,14 +125,12 @@ class ProviderProxyTransportTest {
                     clientContext.getSocketFactory(),
                     selection -> new ProxyRoute("corp", "127.0.0.1", proxy.port(),
                             ProxyProtocol.CONNECT, List.of(), null));
-
             assertThrows(IOException.class, () -> executor.execute(
                     target("wrong.invalid"), ProxySelection.of("corp"), "GET", Map.of(), null,
                     Duration.ofSeconds(3), Duration.ofSeconds(3)));
             assertEquals("CONNECT 127.0.0.1:" + port + " HTTP/1.1", proxy.requestLine);
         }
     }
-
     @Test
     void proxyAuthFailureHasDedicatedCodeAndRedactsCredential() throws Exception {
         try (HttpProxy proxy = new HttpProxy(true, basic("other", "value"))) {
@@ -152,7 +139,6 @@ class ProviderProxyTransportTest {
                     selection -> new ProxyRoute("corp", "127.0.0.1", proxy.port(),
                             ProxyProtocol.CONNECT, List.of(),
                             new ProxyCredentials("alice", "super-secret")));
-
             ProviderProxyException failure = assertThrows(
                     ProviderProxyException.class,
                     () -> executor.execute(target("pinned.invalid"), ProxySelection.of("corp"),
@@ -164,7 +150,6 @@ class ProviderProxyTransportTest {
             assertEquals(basic("alice", "super-secret"), proxy.proxyAuthorization);
         }
     }
-
     @Test
     void socks5ReceivesValidatedIpWithoutHostname() throws Exception {
         try (Socks5Proxy proxy = new Socks5Proxy()) {
@@ -172,7 +157,6 @@ class ProviderProxyTransportTest {
                     clientContext.getSocketFactory(),
                     selection -> new ProxyRoute("corp", "127.0.0.1", proxy.port(),
                             ProxyProtocol.SOCKS5, List.of(), null));
-
             assertTrue(get(executor, target("pinned.invalid"), ProxySelection.of("corp"))
                     .contains("\"data\""));
             assertEquals(1, proxy.addressType);
@@ -180,7 +164,6 @@ class ProviderProxyTransportTest {
             assertEquals(port, proxy.connectedPort);
         }
     }
-
     @Test
     void proxyConnectFailureHasDedicatedCode() throws Exception {
         int closedPort;
@@ -191,14 +174,12 @@ class ProviderProxyTransportTest {
                 clientContext.getSocketFactory(),
                 selection -> new ProxyRoute("down", "127.0.0.1", closedPort,
                         ProxyProtocol.CONNECT, List.of(), null));
-
         ProviderProxyException failure = assertThrows(
                 ProviderProxyException.class,
                 () -> executor.execute(target("pinned.invalid"), ProxySelection.of("down"),
                         "GET", Map.of(), null, Duration.ofMillis(500), Duration.ofMillis(500)));
         assertEquals(ProviderProxyException.PROVIDER_PROXY_CONNECT_FAILED, failure.errorCode());
     }
-
     @Test
     void noProxyMatchFallsBackToDirectPinnedTransport() throws Exception {
         try (HttpProxy proxy = new HttpProxy(false, null)) {
@@ -206,12 +187,10 @@ class ProviderProxyTransportTest {
                     clientContext.getSocketFactory(),
                     selection -> new ProxyRoute("corp", "127.0.0.1", proxy.port(),
                             ProxyProtocol.CONNECT, List.of("pinned.invalid"), null));
-
             get(executor, target("pinned.invalid"), ProxySelection.of("corp"));
             assertEquals(0, proxy.connections.get());
         }
     }
-
     @Test
     void unknownAndNonTunnelProxySelectionsAreRejected() {
         ProxyRegistryService registry = mock(ProxyRegistryService.class);
@@ -224,7 +203,6 @@ class ProviderProxyTransportTest {
                 () -> OutboundHttpExecutor.resolveRegistryProxy(
                         ProxySelection.of("missing"), registry, envelope, credentials));
         assertEquals(ProviderProxyException.PROVIDER_PROXY_NOT_ALLOWED, missing.errorCode());
-
         ProxyRegistryEntry entry = entry("plain", "http", null);
         when(registry.requireEnabled("plain", ProxyExitKind.PROVIDER_CONNECTION))
                 .thenReturn(entry);
@@ -235,7 +213,6 @@ class ProviderProxyTransportTest {
         assertEquals(ProviderProxyException.PROVIDER_PROXY_PROTOCOL_UNSUPPORTED,
                 unsupported.errorCode());
     }
-
     @Test
     void registryCredentialReferenceIsResolvedByCredentialManager() throws Exception {
         ProxyRegistryService registry = mock(ProxyRegistryService.class);
@@ -252,15 +229,12 @@ class ProviderProxyTransportTest {
                 .thenReturn(Optional.of(credential));
         when(envelope.decrypt(credential))
                 .thenReturn("{\"accessKey\":\"alice\",\"secretKey\":\"s3cret\"}");
-
         ProxyRoute resolved = OutboundHttpExecutor.resolveRegistryProxy(
                 ProxySelection.of("corp"), registry, envelope, credentials);
-
         assertEquals("alice", resolved.credentials().username());
         assertEquals("s3cret", resolved.credentials().password());
         assertFalse(resolved.credentials().toString().contains("s3cret"));
     }
-
     @Test
     void frozenSelectionSurvivesRegistryDefaultChange() throws Exception {
         AtomicReference<String> observedSelection = new AtomicReference<>();
@@ -275,19 +249,16 @@ class ProviderProxyTransportTest {
                         return new ProxyRoute("first", "127.0.0.1", proxy.port(),
                                 ProxyProtocol.CONNECT, List.of(), null);
                     });
-
             get(executor, target("pinned.invalid"), frozen);
             ProxySelection changedDefault = ProxyPolicyResolver.freeze(ProxyPolicyResolver.resolve(
                     ProxyLayerPolicy.instance(ProxySelection.of("second"), true,
                             List.of("first", "second")), null, null, true));
             get(executor, target("pinned.invalid"), frozen);
-
             assertEquals("proxy:first", observedSelection.get());
             assertEquals("proxy:first", frozen.wireValue());
             assertEquals("proxy:second", changedDefault.wireValue());
         }
     }
-
     private static ProxyRegistryEntry entry(
             String key, String protocol, UUID credentialId) {
         ProxyRegistryEntry entry = new ProxyRegistryEntry();
@@ -299,7 +270,6 @@ class ProviderProxyTransportTest {
         entry.setCredentialId(credentialId);
         return entry;
     }
-
     private static String get(
             OutboundHttpExecutor executor, OutboundTarget target, ProxySelection selection)
             throws Exception {
@@ -310,17 +280,14 @@ class ProviderProxyTransportTest {
             return new String(response.body().readAllBytes(), StandardCharsets.UTF_8);
         }
     }
-
     private static OutboundTarget target(String host) throws Exception {
         return new OutboundTarget(URI.create("https://" + host + ":" + port + "/models"),
                 host, port, List.of(InetAddress.getByName("127.0.0.1")), false);
     }
-
     private static String basic(String username, String password) {
         return "Basic " + Base64.getEncoder().encodeToString(
                 (username + ":" + password).getBytes(StandardCharsets.UTF_8));
     }
-
     private static void respond(HttpExchange exchange, int status, String body) throws IOException {
         byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
         exchange.sendResponseHeaders(status, bytes.length);
@@ -328,7 +295,6 @@ class ProviderProxyTransportTest {
             out.write(bytes);
         }
     }
-
     private static void generateCertificate(Path path) throws Exception {
         Path keytool = Path.of(System.getProperty("java.home"), "bin",
                 System.getProperty("os.name", "").toLowerCase().contains("win")
@@ -344,7 +310,6 @@ class ProviderProxyTransportTest {
         String output = new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
         assertTrue(process.waitFor() == 0, "keytool failed: " + output);
     }
-
     private static KeyStore loadKeyStore() throws Exception {
         KeyStore keyStore = KeyStore.getInstance("PKCS12");
         try (InputStream input = Files.newInputStream(keyStorePath)) {
@@ -352,22 +317,18 @@ class ProviderProxyTransportTest {
         }
         return keyStore;
     }
-
     private abstract static class TcpProxy implements AutoCloseable {
         protected final ServerSocket server;
         private final ExecutorService workers = Executors.newVirtualThreadPerTaskExecutor();
         private volatile boolean closed;
         protected final AtomicInteger connections = new AtomicInteger();
-
         TcpProxy() throws IOException {
             server = new ServerSocket(0, 50, InetAddress.getLoopbackAddress());
             Thread.ofVirtual().name("provider-proxy-accept").start(this::acceptLoop);
         }
-
         int port() {
             return server.getLocalPort();
         }
-
         private void acceptLoop() {
             while (!closed) {
                 try {
@@ -380,9 +341,7 @@ class ProviderProxyTransportTest {
                 }
             }
         }
-
         protected abstract void handle(Socket socket);
-
         @Override
         public void close() throws IOException {
             closed = true;
@@ -390,18 +349,15 @@ class ProviderProxyTransportTest {
             workers.shutdownNow();
         }
     }
-
     private static final class HttpProxy extends TcpProxy {
         private final boolean requireAuth;
         private final String expectedAuthorization;
         private volatile String requestLine = "";
         private volatile String proxyAuthorization;
-
         HttpProxy(boolean requireAuth, String expectedAuthorization) throws IOException {
             this.requireAuth = requireAuth;
             this.expectedAuthorization = expectedAuthorization;
         }
-
         @Override
         protected void handle(Socket socket) {
             connections.incrementAndGet();
@@ -432,14 +388,12 @@ class ProviderProxyTransportTest {
             }
         }
     }
-
     private static final class Socks5Proxy extends TcpProxy {
         private volatile int addressType = -1;
         private volatile String connectedAddress;
         private volatile int connectedPort;
         Socks5Proxy() throws IOException {
         }
-
         @Override
         protected void handle(Socket socket) {
             connections.incrementAndGet();
@@ -470,7 +424,6 @@ class ProviderProxyTransportTest {
             }
         }
     }
-
     private static String readHead(InputStream input) throws IOException {
         byte[] bytes = new byte[8192];
         int count = 0;
@@ -487,7 +440,6 @@ class ProviderProxyTransportTest {
         }
         return new String(bytes, 0, count, StandardCharsets.ISO_8859_1);
     }
-
     private static String header(String[] lines, String name) {
         for (int index = 1; index < lines.length; index++) {
             int colon = lines[index].indexOf(':');
@@ -498,7 +450,6 @@ class ProviderProxyTransportTest {
         }
         return null;
     }
-
     private static InetSocketAddress parseAuthority(String authority) {
         int colon = authority.lastIndexOf(':');
         String host = authority.substring(0, colon);
@@ -507,20 +458,17 @@ class ProviderProxyTransportTest {
         }
         return new InetSocketAddress(host, Integer.parseInt(authority.substring(colon + 1)));
     }
-
     private static void writeHead(OutputStream output, String status) throws IOException {
         output.write(("HTTP/1.1 " + status + "\r\nConnection: close\r\n\r\n")
                 .getBytes(StandardCharsets.ISO_8859_1));
         output.flush();
     }
-
     private static void relay(Socket client, Socket upstream) throws InterruptedException {
         Thread request = Thread.ofVirtual().start(() -> copy(client, upstream));
         Thread response = Thread.ofVirtual().start(() -> copy(upstream, client));
         request.join();
         response.join();
     }
-
     private static void copy(Socket source, Socket destination) {
         try {
             InputStream input = source.getInputStream();
@@ -532,7 +480,6 @@ class ProviderProxyTransportTest {
                 output.flush();
             }
         } catch (IOException closed) {
-            // The opposite half closing is the normal end of this bidirectional relay.
         }
     }
 }

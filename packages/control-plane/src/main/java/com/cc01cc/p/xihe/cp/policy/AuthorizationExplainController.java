@@ -12,43 +12,22 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
-
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-/**
- * The read-only "why is this allowed or denied?" endpoint.
- *
- * <p>{@code POST /api/v1/authorization/explain} answers one question about <b>the caller themselves</b>:
- * given an action class and a resource, would my grants authorize it, and if not, at which level and
- * against which atom? The subject is never a parameter — it is {@link TenantContext#getUserId()} — so
- * the endpoint cannot be aimed at another principal, and the response can only ever cite grant rows
- * the caller already holds.</p>
- *
- * <p><b>It is not a second decision engine.</b> The verdict comes from
- * {@link RequesterAuthority#explainForUser} which is also what
- * {@link RequesterAuthority#allowsForUser} returns its boolean from, and both run the same
- * {@link GrantIntersectionEvaluator} kernel that authorizes real calls (one path, one
- * copy of the judgement). Nothing here writes, caches or persists: evaluation keeps no side
- * cache, so a refusal cannot be explained differently from the original decision, and the response
- * body is not copied into the audit record.</p>
- */
 @RestController
 @RequestMapping("/api/v1/authorization")
 public class AuthorizationExplainController {
-
     private final RequesterAuthority requesterAuthority;
     private final SessionService sessionService;
-
     public AuthorizationExplainController(RequesterAuthority requesterAuthority,
                                           SessionService sessionService) {
         this.requesterAuthority = requesterAuthority;
         this.sessionService = sessionService;
     }
-
     @PreAuthorize("isAuthenticated()")
     @PostMapping("/explain")
     public ResponseEntity<?> explain(@RequestBody Map<String, Object> body) {
@@ -62,8 +41,6 @@ public class AuthorizationExplainController {
             String sessionId = optionalText(body, "sessionId");
             String workspaceId = TenantContext.getWorkspaceId();
             if (sessionId != null) {
-                // The tenant guard already proved the caller may address this workspace; requiring
-                // the session to be readable keeps the scope honest for workspaceless callers too.
                 Session session = sessionService.requireReadable(sessionId, userId, workspaceId);
                 workspaceId = session.getWorkspaceId();
             }
@@ -86,13 +63,6 @@ public class AuthorizationExplainController {
                     e.getMessage());
         }
     }
-
-    /**
-     * The wire shape. {@code missingAtom} is the deepest miss (null when allowed); {@code missingLevels}
-     * keeps every miss so a caller can see that several levels are missing at once. Row identities are
-     * the caller's own grants — nothing about another subject can reach this map, because nothing about
-     * another subject is read.
-     */
     private static Map<String, Object> render(GrantIntersectionEvaluator.GrantExplanation explanation) {
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("allowed", explanation.allowed());
@@ -112,11 +82,6 @@ public class AuthorizationExplainController {
             row.put("resource", match.resource());
             row.put("grantId", match.grantId());
             row.put("grantSource", match.grantSource());
-            // An `assigned` row cites the read-only template its atom derives
-            // from — provenance for display and compare/realign ONLY. The preset did
-            // not authorize this atom (the row does); a preset content change never moves this
-            // field (the row keeps the origin id), so the explanation cannot claim otherwise.
-            // Every other source keeps it null.
             row.put("originPresetId", match.originPresetId());
             matchedGrantRefs.add(row);
         }
@@ -133,7 +98,6 @@ public class AuthorizationExplainController {
         body.put("evaluatedLevels", evaluatedLevels);
         return body;
     }
-
     private static Map<String, Object> miss(GrantIntersectionEvaluator.MissingLevel miss) {
         if (miss == null) {
             return null;
@@ -146,7 +110,6 @@ public class AuthorizationExplainController {
         row.put("reason", miss.reason());
         return row;
     }
-
     private static String requireText(Map<String, Object> body, String key) {
         String value = optionalText(body, key);
         if (value == null) {
@@ -154,7 +117,6 @@ public class AuthorizationExplainController {
         }
         return value;
     }
-
     private static String optionalText(Map<String, Object> body, String key) {
         Object value = body == null ? null : body.get(key);
         if (value == null) {
@@ -165,7 +127,6 @@ public class AuthorizationExplainController {
         }
         return text.isBlank() ? null : text.trim();
     }
-
     private static ResponseEntity<?> problem(CpApiException e) {
         return ProblemDetailsHandler.problemResponse(e.getStatus(), e.getCode(), e.getMessage());
     }

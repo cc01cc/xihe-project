@@ -1,6 +1,5 @@
 package com.cc01cc.p.xihe.cp.provider.service;
 
-
 import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.provider.entity.ProviderConnection;
 import com.cc01cc.p.xihe.cp.chat.entity.Session;
@@ -11,41 +10,27 @@ import com.cc01cc.p.xihe.cp.support.TestInstanceIdentity;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
-
 import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
-
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowableOfType;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-/**
- * task-965: the template domain covers every API Type operation, not just {@code chat}.
- *
- * <p>The invariant is deliberately derived from the registry rather than hard-coded to "5 types":
- * adding an API Type (e.g. the next embedding/rerank entry) must fail this test until it gets an
- * built-in seed too. The second half pins the boundary the card cares about: "may exist / may be
- * copied" does <b>not</b> mean "may be used by a Session" — {@code requireChat} still rejects non-chat
- * connections with {@code API_TYPE_OPERATION_MISMATCH}.</p>
- */
 class ApiRequestTemplateDomainCoverageTest {
-
     private final ObjectMapper json = new ObjectMapper();
     private final ApiInputTypeService types = new ApiInputTypeService(json);
     private final ProviderConnectionRepository connections = mock(ProviderConnectionRepository.class);
     private final ApiRequestTemplateService service = new ApiRequestTemplateService(null, null, connections,
             null, json, types, null, null, null, mock(RequesterAuthority.class),
             TestInstanceIdentity.mock());
-
     private static String typeKey(JsonNode node) {
         return node.path("apiTypeId").asText() + "@" + node.path("apiTypeVersion").asInt();
     }
-
     @Test
     void builtinsCoverEveryApiTypeEntryAndOperation() {
         Set<String> catalog = types.list().stream()
@@ -57,7 +42,6 @@ class ApiRequestTemplateDomainCoverageTest {
         assertThat(seeded)
                 .as("every API Type (chat and non-chat) must ship a built-in template")
                 .isEqualTo(catalog);
-
         Set<String> catalogOperations = new HashSet<>();
         for (String key : catalog) {
             String[] parts = key.split("@");
@@ -68,7 +52,6 @@ class ApiRequestTemplateDomainCoverageTest {
                 .collect(Collectors.toSet());
         assertThat(seededOperations).isEqualTo(catalogOperations);
     }
-
     @Test
     void everyApiTypeShipsExactlyTwoReadableBuiltinRevisions() {
         for (String key : types.list().stream()
@@ -86,7 +69,6 @@ class ApiRequestTemplateDomainCoverageTest {
             });
         }
     }
-
     @Test
     void embeddingSeedCarriesTheEmbeddingWireShapeAndNotChatMessages() {
         List<JsonNode> embeddingSeeds = service.builtins().stream()
@@ -100,7 +82,6 @@ class ApiRequestTemplateDomainCoverageTest {
             assertThat(node.path("name").asText()).startsWith("DashScope Multimodal Embedding");
         });
     }
-
     @Test
     void embeddingTemplateStillCannotEnterAChatSession() {
         ProviderConnection embedding = new ProviderConnection();
@@ -115,12 +96,10 @@ class ApiRequestTemplateDomainCoverageTest {
         embedding.setStatus(ProviderConnection.STATUS_READY);
         embedding.setRevision(1L);
         when(connections.findById(embedding.getId())).thenReturn(Optional.of(embedding));
-
         JsonNode embeddingPin = service.builtins().stream()
                 .filter(node -> node.path("apiTypeId").asText().equals("dashscope-multimodal-embedding"))
                 .filter(node -> node.path("version").asInt() == 2)
                 .findFirst().orElseThrow();
-
         Session session = new Session();
         session.setUserId(UUID.randomUUID().toString());
         session.setWorkspaceId(UUID.randomUUID().toString());
@@ -131,7 +110,6 @@ class ApiRequestTemplateDomainCoverageTest {
         session.setModelName("tongyi-embedding-vision-flash-2026-03-06");
         session.setProviderConnectionId(embedding.getId().toString());
         session.setConnectionRevision(1L);
-
         CpApiException rejected = catchThrowableOfType(() -> service.admissionSnapshot(session),
                 CpApiException.class);
         assertThat(rejected).isNotNull();

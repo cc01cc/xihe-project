@@ -2,12 +2,10 @@ package com.cc01cc.p.xihe.cp.mcp;
 
 import com.cc01cc.p.xihe.cp.config.CpApiException;
 import org.junit.jupiter.api.Test;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class McpBudgetInstancePayloadTest {
-
     @Test
     void maxTokensIsRejectedWithReadableCode() {
         McpBudgetCapController.CapRequest request = new McpBudgetCapController.CapRequest(
@@ -17,7 +15,6 @@ class McpBudgetInstancePayloadTest {
         assertEquals("MCP_BUDGET_TOKENS_UNSUPPORTED", error.getCode());
         assertEquals("MCP tool calls expose no token usage", prefix(error.getMessage()));
     }
-
     @Test
     void instanceScopeIdMustBeOmittedAndDepthMustStayPositive() {
         McpBudgetCapController.CapRequest withScope = new McpBudgetCapController.CapRequest(
@@ -32,7 +29,6 @@ class McpBudgetInstancePayloadTest {
                 assertThrows(CpApiException.class,
                         () -> McpBudgetCapService.validateInstanceRequest(zeroDepth)).getCode());
     }
-
     @Test
     void runLayerIsReadOnlyAndNeverGetsACapWriter() {
         McpBudgetCapController.CapRequest run = new McpBudgetCapController.CapRequest(
@@ -42,7 +38,6 @@ class McpBudgetInstancePayloadTest {
                 assertThrows(CpApiException.class,
                         () -> McpBudgetCapService.validateWriteScope(run)).getCode());
     }
-
     @Test
     void parentCeilingAcceptsATighteningChildAndRejectsAWideningOne() {
         McpBudgetCapResolver resolver = org.mockito.Mockito.mock(McpBudgetCapResolver.class);
@@ -59,7 +54,6 @@ class McpBudgetInstancePayloadTest {
         assertEquals("MCP_BUDGET_CAP_ABOVE_PARENT", over.getCode());
         assertEquals(org.springframework.http.HttpStatus.CONFLICT, over.getStatus());
     }
-
     private static String prefix(String detail) {
         return detail.substring(0, "MCP tool calls expose no token usage".length());
     }

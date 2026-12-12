@@ -8,30 +8,13 @@ import com.cc01cc.p.xihe.cp.policy.ToolFaceRegistry;
 import com.cc01cc.p.xihe.cp.principal.repository.AgentPrincipalRepository;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
-
 import java.util.UUID;
 
-/**
- * The single authorization entry point for the agent-principal binding surfaces
- * (roles + skills).
- *
- * <p>Exactly two tiers, no bypass: {@code MANAGE_AGENT_PRINCIPALS} (instance tier) or
- * {@code MANAGE_WORKSPACE_AGENTS} evaluated in a workspace. The optional {@code workspaceId} is an
- * <b>authorization context only</b> (the same pattern as the memory face); a binding's storage key
- * comes from its own {@code scopeType}/{@code scopeId}, never from this parameter.</p>
- *
- * <p>Everything that both controllers must agree on lives here — the tier evaluation, the
- * "actor != subject" rule, the instance-tier visibility rule and the workspace visibility lookup —
- * so a future tweak cannot land on one surface only. {@code BindingController} (user bindings)
- * is deliberately not routed through this class: it keeps its own user-only contract.</p>
- */
 @Component
 public class AgentPrincipalBindingAuthority {
-
     private final RequesterAuthority requesterAuthority;
     private final AgentPrincipalService agentPrincipalService;
     private final AgentPrincipalRepository agentPrincipalRepository;
-
     public AgentPrincipalBindingAuthority(RequesterAuthority requesterAuthority,
                                           AgentPrincipalService agentPrincipalService,
                                           AgentPrincipalRepository agentPrincipalRepository) {
@@ -39,15 +22,12 @@ public class AgentPrincipalBindingAuthority {
         this.agentPrincipalService = agentPrincipalService;
         this.agentPrincipalRepository = agentPrincipalRepository;
     }
-
-    /** The resolved caller, after the two-tier atom gate and the visibility check. */
     public record Caller(String actorUserId, UUID actorUuid, UUID principalId, UUID workspaceId,
                          boolean instanceTier) {
         public String auditWorkspaceId() {
             return workspaceId == null ? null : workspaceId.toString();
         }
     }
-
     public Caller require(String principalIdValue, String workspaceIdValue) {
         String actor = TenantContext.getUserId();
         if (actor == null || actor.isBlank()) {
@@ -72,14 +52,6 @@ public class AgentPrincipalBindingAuthority {
         requireVisible(actor, principal, workspace, instanceTier);
         return new Caller(actor, actorUuid, principal, workspace, instanceTier);
     }
-
-    /**
-     * The authorizing workspace may arrive as {@code X-Workspace-Id} (preferred, resolved by
-     * {@link com.cc01cc.p.xihe.cp.config.TenantContextInterceptor}) or as the {@code ?workspaceId}
-     * query parameter. Header wins; a conflicting pair is a client error (400), never a silent
-     * pick — the two values name different authorization scopes, so choosing one could broaden
-     * authority.
-     */
     private static UUID resolveAuthorizingWorkspace(String workspaceIdValue) {
         String header = "header".equals(TenantContext.getWorkspaceSource())
                 ? TenantContext.getWorkspaceId() : null;
@@ -91,13 +63,10 @@ public class AgentPrincipalBindingAuthority {
         String effective = header != null ? header : query;
         return effective == null ? null : parseUuid(effective, "A valid workspaceId is required");
     }
-
     public boolean canManageWorkspace(UUID actorUuid, UUID workspaceId) {
         return requesterAuthority.holdsActionAtom(actorUuid,
                 ToolFaceRegistry.ACTION_MANAGE_WORKSPACE_AGENTS, workspaceId);
     }
-
-    /** Instance tier: the principal must exist and be enabled. Workspace tier: it must be visible. */
     private void requireVisible(String actor, UUID principal, UUID workspace, boolean instanceTier) {
         if (workspace == null) {
             if (!instanceTier) {
@@ -109,43 +78,18 @@ public class AgentPrincipalBindingAuthority {
         }
         boolean visible = agentPrincipalService.listWorkspaceAgents(actor, workspace).stream()
                 .anyMatch(view -> principal.equals(view.principalId()))
-                // 创建者首绑权：放宽的是**可见性**，不是**管理权**；原子门在前。
-                // 新建主体没有工作区绑定，若严格按绑定判可见会形成死锁。这里只用
-                // createdByUserId 比较：不写行、不授角色、不跨 scope 求值。
                 || isCreator(principal, actor);
         if (!visible) {
             throw new CpApiException(HttpStatus.NOT_FOUND, "AGENT_PRINCIPAL_NOT_FOUND",
                     NOT_VISIBLE_DETAIL);
         }
     }
-
-    /**
-     * The visibility 404 must say two things the operator actually needs, and must not
-     * say a third one that is wrong.
-     *
-     * <ol>
-     *   <li>"It may exist" — the principal can be real and still not be visible to this caller,
-     *       because visibility is produced by a workspace binding (or by being its creator);</li>
-     *   <li>"Here is the way forward" — the supported first-bind entry is the PUT below (which
-     *       additionally demands workspace membership, see AgentPrincipalService#setWorkspaceCap),
-     *       or the principal's creator can do it;</li>
-     *   <li><b>not</b> "permission denied" — authority failures are a separate 403 emitted earlier
-     *       in {@link #require}, so reading this 404 as "no rights" sends the caller down the wrong
-     *       path (a missing binding is the common cause, which is why the creator rule exists).</li>
-     * </ol>
-     *
-     * <p>The three 404 causes (absent / disabled / not-yet-visible) still share one code on
-     * purpose; only the wording distinguishes "you cannot see it" from "it is gone" as far as we
-     * honestly can.</p>
-     */
     private static final String NOT_VISIBLE_DETAIL =
             "Agent principal is not visible to you in this workspace - it may exist without being "
                     + "bound here. Bind it first with PUT /api/v1/workspaces/{workspaceId}/agents/"
                     + "{principalId} (that path also requires workspace membership), or ask the "
                     + "principal's creator to bind it. Missing, disabled and not-yet-visible share "
                     + "this 404 on purpose; authority failures are reported separately as 403.";
-
-    /** The creator may see (and therefore first-bind) the principal it created. */
     private boolean isCreator(UUID principalId, String actor) {
         if (actor == null || actor.isBlank()) {
             return false;
@@ -155,8 +99,6 @@ public class AgentPrincipalBindingAuthority {
                 && principal.getCreatedByUserId() != null
                 && principal.getCreatedByUserId().equals(actor);
     }
-
-    /** Shared 404 shape: missing and disabled are indistinguishable on purpose. */
     public AgentPrincipal requireActivePrincipal(UUID principalId) {
         AgentPrincipal principal = agentPrincipalRepository.findById(principalId)
                 .orElseThrow(AgentPrincipalBindingAuthority::principalNotFound);
@@ -165,7 +107,6 @@ public class AgentPrincipalBindingAuthority {
         }
         return principal;
     }
-
     public static UUID parseUuid(Object raw, String message) {
         if (!(raw instanceof String value) || value.isBlank()) {
             throw new CpApiException(HttpStatus.BAD_REQUEST, "INVALID_REQUEST", message);
@@ -176,12 +117,10 @@ public class AgentPrincipalBindingAuthority {
             throw new CpApiException(HttpStatus.BAD_REQUEST, "INVALID_REQUEST", message, e);
         }
     }
-
     private static CpApiException principalNotFound() {
         return new CpApiException(HttpStatus.NOT_FOUND, "AGENT_PRINCIPAL_NOT_FOUND",
                 "Agent principal not found");
     }
-
     private static boolean isBlank(String value) {
         return value == null || value.isBlank();
     }

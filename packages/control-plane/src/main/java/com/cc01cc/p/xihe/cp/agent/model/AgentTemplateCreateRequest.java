@@ -1,13 +1,8 @@
 package com.cc01cc.p.xihe.cp.agent.model;
 
 import tools.jackson.databind.JsonNode;
-
 import java.util.UUID;
 
-/**
- * One template definition as supplied by a caller. {@code scope}/{@code scopeId} are
- * checked against the authenticated actor by the service, never trusted from the body alone.
- */
 public record AgentTemplateCreateRequest(
         String scope,
         UUID scopeId,

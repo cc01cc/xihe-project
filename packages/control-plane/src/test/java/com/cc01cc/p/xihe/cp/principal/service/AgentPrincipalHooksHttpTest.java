@@ -1,8 +1,6 @@
 package com.cc01cc.p.xihe.cp.principal.service;
 
-
 import com.cc01cc.p.xihe.cp.support.TestWorkspaceCleanup;
-
 import com.cc01cc.p.xihe.cp.AbstractReusableIntegrationTest;
 import com.cc01cc.p.xihe.cp.principal.entity.AgentTemplate;
 import com.cc01cc.p.xihe.cp.principal.entity.AgentTemplatePreset;
@@ -45,34 +43,20 @@ import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.web.client.DefaultResponseErrorHandler;
 import com.cc01cc.p.xihe.cp.support.TestRestClient;
-
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * The hook-subscription document has to survive the HTTP boundary as the
- * {@code {advisors:[{kind,on}]}} object the UI reads.
- *
- * <p>Why this class exists (the lesson of this batch): {@code GuardTemplatePropagationTest} mocks
- * {@code AgentTemplateService} and hands the service a snapshot that already contains {@code hooks},
- * so it could never see that the projection (or the create response) mangled the document. Every
- * assertion here goes through {@code restClient} against the running CP and, where the walkthrough
- * asserted a database value, reads the row back.</p>
- */
 class AgentPrincipalHooksHttpTest extends AbstractReusableIntegrationTest {
-
     private static final String HOOKS_JSON =
             "{\"advisors\":[{\"kind\":\"guard\",\"on\":[\"approval.requested\"]}]}";
-
     @Autowired private UserRepository userRepository;
     @Autowired private AgentPrincipalRepository principalRepository;
     @Autowired private WorkspaceAgentRepository bindingRepository;
@@ -89,7 +73,6 @@ class AgentPrincipalHooksHttpTest extends AbstractReusableIntegrationTest {
     @Autowired private AgentTemplatePresetRepository agentTemplatePresetRepository;
     @Autowired private ObjectMapper objectMapper;
     @Autowired private JdbcTemplate jdbcTemplate;
-
     private TestRestClient patchClient;
     private UUID adminUserId;
     private UUID strangerUserId;
@@ -98,20 +81,16 @@ class AgentPrincipalHooksHttpTest extends AbstractReusableIntegrationTest {
     private final List<UUID> principalIds = new ArrayList<>();
     private final List<UUID> templateIds = new ArrayList<>();
     private final List<UUID> presetIds = new ArrayList<>();
-
     @BeforeEach
     void initPatchClient() {
-        // PATCH is not supported by HttpURLConnection (the shared TestRestClient's default factory).
         patchClient = new TestRestClient(new JdkClientHttpRequestFactory());
         patchClient.setErrorHandler(new DefaultResponseErrorHandler() {
             @Override
             public boolean hasError(ClientHttpResponse response) {
-                // Every non-2xx is an assertion input here, never an exception.
                 return false;
             }
         });
     }
-
     @AfterEach
     void cleanFixtures() {
         for (UUID principalId : principalIds) {
@@ -143,7 +122,6 @@ class AgentPrincipalHooksHttpTest extends AbstractReusableIntegrationTest {
         deleteUser(strangerUserId);
         strangerUserId = null;
     }
-
     private void deleteUser(UUID userId) {
         if (userId == null) {
             return;
@@ -154,11 +132,6 @@ class AgentPrincipalHooksHttpTest extends AbstractReusableIntegrationTest {
                 roleBindingRepository.findBySubjectTypeAndSubjectId("user", userId));
         userRepository.deleteById(userId);
     }
-
-    // ---------------------------------------------------------------------------------------
-    // Gap I: GET /api/v1/workspaces/{workspaceId}/agents
-    // ---------------------------------------------------------------------------------------
-
     @Test
     void workspaceAgentListProjectsHooksAsTheAdvisorsObject() {
         fixture();
@@ -166,9 +139,7 @@ class AgentPrincipalHooksHttpTest extends AbstractReusableIntegrationTest {
         UUID plain = createPrincipal("PlainAgent", null);
         bindToWorkspace(hooked);
         bindToWorkspace(plain);
-
         List<Map<String, Object>> agents = listAgents();
-
         Object hooks = hooksOf(agents, hooked);
         assertInstanceOf(Map.class, hooks,
                 "Gap I: hooks must stay the {advisors:[…]} object — the permissions-array projection "
@@ -180,11 +151,6 @@ class AgentPrincipalHooksHttpTest extends AbstractReusableIntegrationTest {
         assertEquals(List.of("approval.requested"), ((Map<?, ?>) advisors.get(0)).get("on"));
         assertNull(hooksOf(agents, plain), "no subscriptions must project as null, never as []");
     }
-
-    // ---------------------------------------------------------------------------------------
-    // Gap J: the create/list responses must carry plain JSON documents, not Jackson bean metadata
-    // ---------------------------------------------------------------------------------------
-
     @Test
     void createResponseCarriesHooksAndAllowedModelsAsDocuments() {
         fixture();
@@ -192,10 +158,8 @@ class AgentPrincipalHooksHttpTest extends AbstractReusableIntegrationTest {
         body.put("name", "ExplicitHooksAgent");
         body.put("hooks", plainJson(HOOKS_JSON));
         body.put("allowedModels", List.of(Map.of("provider", "openai", "model", "gpt-4.1")));
-
         ResponseEntity<Map> response = exchange(HttpMethod.POST, "/api/v1/agent-principals",
                 workspaceToken(), body);
-
         assertEquals(HttpStatus.CREATED, response.getStatusCode(), String.valueOf(response.getBody()));
         Map<String, Object> created = response.getBody();
         assertNotNull(created);
@@ -208,15 +172,12 @@ class AgentPrincipalHooksHttpTest extends AbstractReusableIntegrationTest {
                 "Gap J sibling: allowedModels is a Jackson-2 node too and must not be bean metadata");
         principalIds.add(UUID.fromString(String.valueOf(created.get("principalId"))));
     }
-
     @Test
     void principalListCarriesHooksAsADocument() {
         fixture();
         UUID hooked = createPrincipal("ListedHooksAgent", HOOKS_JSON);
-
         ResponseEntity<Map> response = exchange(HttpMethod.GET,
                 "/api/v1/agent-principals", globalToken(), null);
-
         assertEquals(HttpStatus.OK, response.getStatusCode(), String.valueOf(response.getBody()));
         List<Map<String, Object>> principals =
                 (List<Map<String, Object>>) response.getBody().get("principals");
@@ -230,73 +191,43 @@ class AgentPrincipalHooksHttpTest extends AbstractReusableIntegrationTest {
                         "on", List.of("approval.requested")))), row.get("hooks"),
                 "the scoped list is the same projection and had the same defect: " + row);
     }
-
-    // ---------------------------------------------------------------------------------------
-    // Gap H: the template's subscriptions must reach the principal, through the REAL resolver
-    // ---------------------------------------------------------------------------------------
-
-    /**
-     * The walkthrough's chain, without any mock: a template table row declares {@code hooks} →
-     * {@link AgentTemplateService#resolveForCreation} (the production resolver) must carry them into
-     * the snapshot → the created principal must land them in
-     * {@code agent_principals.hooks}.
-     *
-     * <p>Boundary, stated on purpose so nobody later reads it as a missing migration: this fixes the
-     * fix applies to the create path only. A {@code SYSTEM_PRESET} row written earlier keeps
-     * {@code hooks = NULL}; no backfill is written because XH has no deployment surface and the
-     * only affected rows are local stack artefacts of the walkthrough.</p>
-     */
     @Test
     void templateHooksReachTheDatabaseThroughTheRealResolver() {
         fixture();
         UUID roleId = UUID.randomUUID();
         UUID templateId = UUID.randomUUID();
         seedUserTemplate(templateId, roleId, "guard", "Frozen guard", HOOKS_JSON);
-
         AgentTemplateService.ResolvedTemplate resolved = agentTemplateService.resolveForCreation(
                 adminUserId.toString(), null, templateId.toString());
         assertEquals("user", resolved.sourceLayer());
         assertEquals(readJson(HOOKS_JSON), resolved.snapshot().path("hooks"),
                 "Gap H: the real resolver dropped the template's hooks — the snapshot is what the "
                         + "create path reads its default subscription from");
-
         UUID created = createPrincipal("TemplateHookedAgent", null, templateId.toString());
-
         JsonNode stored = principalRepository.findById(created).orElseThrow().getHooks();
         assertNotNull(stored, "Gap H: a guard created from a template with hooks must not land NULL");
         assertEquals(readJson(HOOKS_JSON), stored);
     }
-
     @Test
     void templateWithoutHooksLeavesThePrincipalWithoutSubscriptions() {
         fixture();
         UUID roleId = UUID.randomUUID();
         UUID templateId = UUID.randomUUID();
         seedUserTemplate(templateId, roleId, "plain", "Plain template", null);
-
         AgentTemplateService.ResolvedTemplate resolved = agentTemplateService.resolveForCreation(
                 adminUserId.toString(), null, templateId.toString());
         assertTrue(resolved.snapshot().path("hooks").isMissingNode(),
                 "no declaration ⇒ no hooks node at all (the create path reads absent as 'none')");
-
         UUID created = createPrincipal("PlainAgent", null, templateId.toString());
-
         assertNull(principalRepository.findById(created).orElseThrow().getHooks(),
                 "a template without hooks must still create a principal without subscriptions");
     }
-
-    // ---------------------------------------------------------------------------------------
-    // Gap K: PATCH /api/v1/agent-principals/{principalId} — body is exactly {hooks}
-    // ---------------------------------------------------------------------------------------
-
     @Test
     void patchReplacesSubscriptionsAndWritesTheAuditTrail() {
         fixture();
         UUID principalId = createPrincipal("MutableAgent", null);
-
         ResponseEntity<Map> response = patch(principalId, hooksBody(plainJson(HOOKS_JSON)),
                 globalToken());
-
         assertEquals(HttpStatus.OK, response.getStatusCode(), String.valueOf(response.getBody()));
         assertEquals(principalId.toString(), response.getBody().get("principalId"));
         assertNoJacksonBeanMetadata(response.getBody());
@@ -310,14 +241,11 @@ class AgentPrincipalHooksHttpTest extends AbstractReusableIntegrationTest {
                         + "AND CAST(resource_id AS VARCHAR) = ?",
                 Integer.class, principalId.toString()), "the mutation is durable-audited");
     }
-
     @Test
     void patchClearsSubscriptionsWithNull() {
         fixture();
         UUID principalId = createPrincipal("ClearableAgent", HOOKS_JSON);
-
         ResponseEntity<Map> response = patch(principalId, hooksBody(null), globalToken());
-
         assertEquals(HttpStatus.OK, response.getStatusCode(), String.valueOf(response.getBody()));
         assertTrue(response.getBody().containsKey("hooks"), String.valueOf(response.getBody()));
         assertNull(response.getBody().get("hooks"), "null = every subscription cleared");
@@ -327,20 +255,11 @@ class AgentPrincipalHooksHttpTest extends AbstractReusableIntegrationTest {
                         + "AND CAST(resource_id AS VARCHAR) = ?",
                 Integer.class, principalId.toString()));
     }
-
-    /**
-     * A preset guard's subscriptions come from the template, so the API refuses with its own
-     * code. The row is seeded through the production write path (origin + preset_id are what
-     * {@code createPrincipalFromTemplate} writes for the builtin template); only the HTTP client is
-     * the boundary under test.
-     */
     @Test
     void patchRefusesPresetGuardsWithTheirOwnCode() {
         fixture();
         UUID guardId = seedPresetGuard("PresetGuard");
-
         ResponseEntity<Map> response = patch(guardId, hooksBody(plainJson(HOOKS_JSON)), globalToken());
-
         assertEquals(HttpStatus.FORBIDDEN, response.getStatusCode(), String.valueOf(response.getBody()));
         assertEquals("GUARD_HOOKS_IMMUTABLE", response.getBody().get("code"),
                 "the refusal keeps its own code, distinct from GUARD_CAP_IMMUTABLE");
@@ -351,15 +270,12 @@ class AgentPrincipalHooksHttpTest extends AbstractReusableIntegrationTest {
                         + "AND CAST(resource_id AS VARCHAR) = ?",
                 Integer.class, guardId.toString()), "a refused write must not be audited as applied");
     }
-
     @Test
     void patchRequiresTheTierAuthority() {
         fixture();
         UUID principalId = createPrincipal("OwnerOnlyAgent", HOOKS_JSON);
-
         ResponseEntity<Map> response = patch(principalId, hooksBody(plainJson(HOOKS_JSON)),
                 tokenOf(strangerUserId));
-
         assertEquals(HttpStatus.FORBIDDEN, response.getStatusCode(), String.valueOf(response.getBody()));
         assertEquals("AGENT_PRINCIPAL_MANAGE_FORBIDDEN", response.getBody().get("code"),
                 "a stranger cannot manage another creator's organization member");
@@ -367,33 +283,22 @@ class AgentPrincipalHooksHttpTest extends AbstractReusableIntegrationTest {
                 principalRepository.findById(principalId).orElseThrow().getHooks(),
                 "a stranger must not rewrite somebody else's subscriptions");
     }
-
     @Test
     void patchRejectsUnknownKeysAndUnknownActionClasses() {
         fixture();
         UUID principalId = createPrincipal("BodyShapeAgent", HOOKS_JSON);
-
         Map<String, Object> extraKey = hooksBody(plainJson(HOOKS_JSON));
         extraKey.put("name", "renamed");
         assertBadRequest(principalId, extraKey, "additionalProperties:false — no key outside hooks/contextPolicy is accepted");
-
         assertBadRequest(principalId, new LinkedHashMap<>(), "an empty body is not a hooks document");
-
         assertBadRequest(principalId, hooksBody(plainJson(
                         "{\"advisors\":[{\"kind\":\"guard\",\"on\":[\"approval.deny\"]}]}")),
                 "an action class outside the frozen whitelist (D25-12) must answer 400, not store a "
                         + "subscription that can never fire");
-
         assertEquals(readJson(HOOKS_JSON),
                 principalRepository.findById(principalId).orElseThrow().getHooks(),
                 "none of the rejected bodies may change the stored document");
     }
-
-    /**
-     * A template may declare the four guard events. Their durable projection must
-     * start disabled (opt-in only); the historical approval fact keeps its auto-enable so existing
-     * approval-guard traffic does not regress.
-     */
     @Test
     void guardEventSubscriptionsAreProjectedDisabledWhileApprovalStaysEnabled() {
         fixture();
@@ -404,7 +309,6 @@ class AgentPrincipalHooksHttpTest extends AbstractReusableIntegrationTest {
                 + "{\"kind\":\"skill-guard\",\"on\":[\"skill.surface.assembled\"]}]}";
         UUID principalId = createPrincipal("FourGuardEventsAgent", hooks);
         bindToWorkspace(principalId);
-
         List<Map<String, Object>> rows = jdbcTemplate.queryForList("""
                 SELECT event_type, enabled
                 FROM trigger_subscriptions
@@ -424,12 +328,6 @@ class AgentPrincipalHooksHttpTest extends AbstractReusableIntegrationTest {
             }
         }
     }
-
-    /**
-     * The opt-in is the declaration's own {@code enabled}, not a second API. Setting
-     * it on the assembled guard entry must flip the durable row; clearing it must cancel pending
-     * deliveries without touching the approval fact.
-     */
     @Test
     void anExplicitEnabledFlagTurnsAGuardSubscriptionOnAndOffWithoutATestRoute() {
         fixture();
@@ -437,20 +335,16 @@ class AgentPrincipalHooksHttpTest extends AbstractReusableIntegrationTest {
                 + "\"enabled\":true}]}";
         UUID principalId = createPrincipal("ToolGuardOptedIn", on);
         bindToWorkspace(principalId);
-
         assertEquals("true", subscriptionEnabled(principalId, "tool.surface.assembled"),
                 "an explicit enabled:true must survive the projection");
-
         Map<String, Object> body = hooksBody(plainJson(
                 "{\"advisors\":[{\"kind\":\"tool-guard\","
                         + "\"on\":[\"tool.surface.assembled\"],\"enabled\":false}]}"));
         ResponseEntity<Map> response = patch(principalId, body, globalToken());
         assertEquals(HttpStatus.OK, response.getStatusCode(), String.valueOf(response.getBody()));
-
         assertEquals("false", subscriptionEnabled(principalId, "tool.surface.assembled"),
                 "turning the declaration off must disable the durable row");
     }
-
     private String subscriptionEnabled(UUID principalId, String eventType) {
         return String.valueOf(jdbcTemplate.queryForMap("""
                 SELECT enabled
@@ -459,17 +353,10 @@ class AgentPrincipalHooksHttpTest extends AbstractReusableIntegrationTest {
                   AND event_type = ?
                 """, principalId, eventType).get("enabled"));
     }
-
-    // ---------------------------------------------------------------------------------------
-    // fixtures / helpers
-    // ---------------------------------------------------------------------------------------
-
     private void fixture() {
         User admin = userRepository.saveAndFlush(new User(
                 "hooks-http-" + UUID.randomUUID() + "@test.com", "hash", "Hooks HTTP admin"));
         adminUserId = admin.getId();
-        // A plain account (USER tier) that also holds instance,admin — exactly the
-        // matrix the walkthrough used (admin can read the instance template layer and create).
         grantDefaultService.ensureUserDefault(admin);
         GrantPreset adminRole = accessRoleRepository.findByName("ADMIN")
                 .orElseThrow(() -> new IllegalStateException("ADMIN role missing (V87)"));
@@ -477,23 +364,18 @@ class AgentPrincipalHooksHttpTest extends AbstractReusableIntegrationTest {
                 "user", adminUserId, AccessScope.INSTANCE, null, adminUserId));
         seededRoleBindingIds.add(binding.getId());
         materializer.materializeSubject("user", adminUserId, adminUserId, null);
-        // The list is workspace-scoped: the caller must be a member of an active workspace.
         Workspace workspace = workspaceFixture.createOwnedWorkspace("Hooks ws", adminUserId.toString());
         workspaceId = workspace.getId();
         User stranger = userRepository.saveAndFlush(new User(
                 "hooks-http-stranger-" + UUID.randomUUID() + "@test.com", "hash", "Hooks HTTP stranger"));
         strangerUserId = stranger.getId();
         grantDefaultService.ensureUserDefault(stranger);
-        // The stranger must be a workspace member to be "valid context without management rights" ⇒ 403.
         workspaceFixture.bindWorkspaceRole(workspaceId, strangerUserId,
                 com.cc01cc.p.xihe.cp.workspace.entity.WorkspaceRole.MEMBER);
     }
-
     private UUID createPrincipal(String name, String hooksJson) {
         return createPrincipal(name, hooksJson, null);
     }
-
-    /** Seeds the exact provenance a builtin-template create writes (the provenance CHECK pair guards it). */
     private UUID seedPresetGuard(String name) {
         ObjectNode snapshot = objectMapper.createObjectNode();
         snapshot.putNull("templateId");
@@ -508,35 +390,25 @@ class AgentPrincipalHooksHttpTest extends AbstractReusableIntegrationTest {
         principalIds.add(guard.getId());
         return guard.getId();
     }
-
-    /** The frozen body shape: exactly one key, {@code hooks}, which may be null (clear). */
     private Map<String, Object> hooksBody(Object hooks) {
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("hooks", hooks);
         return body;
     }
-
     private ResponseEntity<Map> patch(UUID principalId, Map<String, Object> body, String token) {
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(token);
         headers.setContentType(MediaType.APPLICATION_JSON);
-        // PATCH needs an HTTP client that supports the method; the shared TestRestClient uses
-        // HttpURLConnection, which does not.
-        // Keep an explicit workspace context; authority is still evaluated against the workspaces
-        // that bind the principal, not against this header alone.
         headers.set("X-Workspace-Id", workspaceId.toString());
         return patchClient.exchange(url("/api/v1/agent-principals/" + principalId),
                 HttpMethod.PATCH, new HttpEntity<>(body, headers), Map.class);
     }
-
     private void assertBadRequest(UUID principalId, Map<String, Object> body, String why) {
         ResponseEntity<Map> response = patch(principalId, body, globalToken());
         assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode(),
                 why + " — " + response.getBody());
         assertEquals("INVALID_REQUEST", response.getBody().get("code"), why);
     }
-
-    /** The table-only fixture that replaced the retired agent-config presets/templates arrays. */
     private void seedUserTemplate(UUID templateId, UUID presetId, String presetName,
                                   String templateName, String hooksJson) {
         AgentTemplatePreset preset = new AgentTemplatePreset();
@@ -546,7 +418,6 @@ class AgentPrincipalHooksHttpTest extends AbstractReusableIntegrationTest {
         preset.setName(presetName);
         preset.setPermissions(readJson("[{\"actionClass\":\"read\",\"resource\":\"*\"}]"));
         presetIds.add(agentTemplatePresetRepository.saveAndFlush(preset).getId());
-
         AgentTemplate template = new AgentTemplate();
         template.setId(templateId);
         template.setScope(AgentTemplate.SCOPE_USER);
@@ -562,14 +433,6 @@ class AgentPrincipalHooksHttpTest extends AbstractReusableIntegrationTest {
         }
         templateIds.add(agentTemplateRepository.saveAndFlush(template).getId());
     }
-
-    /**
-     * {@code templateId == null} keeps the create path on the default (template-less) snapshot.
-     *
-     * <p>The hooks fixture is a plain {@code Map}/{@code List} on purpose: the test's own client
-     * serialises with Jackson 3, so a Jackson-2 {@link JsonNode} would be sent as bean metadata —
-     * the very defect Gap J asserts on the server side.</p>
-     */
     private UUID createPrincipal(String name, String hooksJson, String templateId) {
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("name", name);
@@ -579,7 +442,6 @@ class AgentPrincipalHooksHttpTest extends AbstractReusableIntegrationTest {
         if (hooksJson != null) {
             body.put("hooks", plainJson(hooksJson));
         }
-        // No tier field: creation runs the workspace-authorized path.
         ResponseEntity<Map> response = exchange(HttpMethod.POST, "/api/v1/agent-principals",
                 workspaceToken(), body);
         assertEquals(HttpStatus.CREATED, response.getStatusCode(), String.valueOf(response.getBody()));
@@ -587,15 +449,12 @@ class AgentPrincipalHooksHttpTest extends AbstractReusableIntegrationTest {
         principalIds.add(principalId);
         return principalId;
     }
-
-    /** The list contains only subjects bound here ∪ subjects holding a role binding here. */
     private void bindToWorkspace(UUID principalId) {
         ResponseEntity<Map> response = exchange(HttpMethod.PUT,
                 "/api/v1/workspaces/" + workspaceId + "/agents/" + principalId,
                 workspaceToken(), Map.of("permissions", List.of()));
         assertEquals(HttpStatus.OK, response.getStatusCode(), String.valueOf(response.getBody()));
     }
-
     private List<Map<String, Object>> listAgents() {
         ResponseEntity<Map> response = exchange(HttpMethod.GET,
                 "/api/v1/workspaces/" + workspaceId + "/agents", workspaceToken(), null);
@@ -604,7 +463,6 @@ class AgentPrincipalHooksHttpTest extends AbstractReusableIntegrationTest {
         assertNotNull(agents, "the frozen {agents:[...]} envelope: " + response.getBody());
         return agents;
     }
-
     private Object hooksOf(List<Map<String, Object>> agents, UUID principalId) {
         Map<String, Object> row = agents.stream()
                 .filter(item -> principalId.toString().equals(String.valueOf(item.get("principalId"))))
@@ -613,7 +471,6 @@ class AgentPrincipalHooksHttpTest extends AbstractReusableIntegrationTest {
         assertTrue(row.containsKey("hooks"), "every row carries the hooks key: " + row);
         return row.get("hooks");
     }
-
     private JsonNode readJson(String json) {
         try {
             return objectMapper.readTree(json);
@@ -621,12 +478,6 @@ class AgentPrincipalHooksHttpTest extends AbstractReusableIntegrationTest {
             throw new IllegalStateException("fixture JSON is invalid: " + json, e);
         }
     }
-
-    /**
-     * Negative assertion for Gap J: a Jackson-2 node that reached the response would serialise as its
-     * bean properties ({@code array}, {@code containerNode}, {@code nodeType}, {@code missingNode}…),
-     * so any of those keys anywhere in the body means the document never made it onto the wire.
-     */
     private void assertNoJacksonBeanMetadata(Object value) {
         if (value instanceof Map<?, ?> map) {
             for (String forbidden : List.of("nodeType", "containerNode", "missingNode", "valueNode")) {
@@ -638,29 +489,22 @@ class AgentPrincipalHooksHttpTest extends AbstractReusableIntegrationTest {
             list.forEach(this::assertNoJacksonBeanMetadata);
         }
     }
-
-    /** A Jackson-2 tree lowered to plain Java so the Jackson-3 wire converter sends the document. */
     private Object plainJson(String json) {
         return objectMapper.convertValue(readJson(json), Object.class);
     }
-
     private String globalToken() {
         return tokenOf(adminUserId);
     }
-
     private String workspaceToken() {
         return TestDataFactory.createWorkspaceToken(adminUserId.toString(), emailOf(adminUserId), "USER",
                 workspaceId.toString(), 0);
     }
-
     private String tokenOf(UUID userId) {
         return TestDataFactory.createGlobalToken(userId.toString(), emailOf(userId), "USER", 0);
     }
-
     private String emailOf(UUID userId) {
         return userRepository.findById(userId).orElseThrow().getEmail();
     }
-
     private ResponseEntity<Map> exchange(HttpMethod method, String path, String token, Object body) {
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(token);

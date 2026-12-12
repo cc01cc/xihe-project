@@ -2,22 +2,18 @@ package com.cc01cc.p.xihe.cp.harness;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
-
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class CodexHarnessSourceAdapterTest {
-
     @TempDir
     Path temp;
-
     @Test
     void groupsRolloutsByThreadAndReadsMessagesWithoutFileLevelIds() throws Exception {
         Path dir = temp.resolve("sessions/2026/12/04");
@@ -42,10 +38,8 @@ class CodexHarnessSourceAdapterTest {
         Files.writeString(temp.resolve("session_index.jsonl"), """
                 {"id":"thread-1","thread_name":"Thread title","updated_at":"2026-12-04T00:01:02Z"}
                 """, StandardCharsets.UTF_8);
-
         CodexHarnessSourceAdapter adapter = new CodexHarnessSourceAdapter(temp);
         var descriptors = adapter.listSessions();
-
         assertEquals(1, descriptors.size());
         assertEquals("Thread title", descriptors.getFirst().title());
         assertEquals("thread-1", descriptors.getFirst().sourceSessionId());
@@ -53,7 +47,6 @@ class CodexHarnessSourceAdapterTest {
         assertEquals(64, descriptors.getFirst().sourceHash().length());
         assertEquals(2, adapter.preview("thread-1").eventCount());
         assertEquals(1, adapter.preview("thread-1").attachmentCount());
-
         var payload = adapter.read("thread-1");
         assertEquals(2, payload.events().size());
         assertEquals("hello", payload.events().getFirst().contentText());
@@ -63,7 +56,6 @@ class CodexHarnessSourceAdapterTest {
                 payload.events().getFirst().attachments().getFirst().status());
         assertTrue(payload.events().get(1).sourceEventId().isBlank());
     }
-
     @Test
     void importsTheRealAdapterThroughTheService() throws Exception {
         Path dir = temp.resolve("sessions/2026/12/04");
@@ -81,9 +73,7 @@ class CodexHarnessSourceAdapterTest {
                 event -> {
                 },
                 Clock.fixed(Instant.parse("2026-12-04T00:00:00Z"), ZoneOffset.UTC));
-
         HarnessImportService.ImportReport report = service.run("owner", false);
-
         assertEquals(1, report.imported());
         assertEquals(1, report.eventCount());
         assertEquals("thread-1", store.onlySession().sourceSessionId());

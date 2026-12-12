@@ -1,39 +1,24 @@
 package com.cc01cc.p.xihe.cp.principal.service;
 
-
 import com.cc01cc.p.xihe.cp.principal.entity.AgentMemory;
 import org.junit.jupiter.api.Test;
-
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * The system slot carries a bounded summary, and the wire keys stay
- * compatible with the Agent renderer.
- *
- * <p>{@code packages/agent/src/xihe_agent/context/agent_memory.py} reads {@code content} and
- * derives its idempotent budget-pool key from that string's hash. Renaming the field or widening it
- * back to the raw body would either break the renderer or silently spend the whole memory budget
- * on one stored row.</p>
- */
 class AgentMemoryInjectionEntryTest {
-
     @Test
     void oversizedContentIsAClearlyMarkedSummary() {
         String raw = "detail ".repeat(200);
-
         Map<String, Object> entry = AgentMemoryInjectionService.entry(
                 memory(raw), AgentMemoryInjectionService.summarize(raw),
                 AgentMemoryInjectionService.estimateTokens(
                         AgentMemoryInjectionService.summarize(raw).content()),
                 List.of());
-
         assertEquals(AgentMemoryInjectionService.MAX_INJECTED_CONTENT_CHARS,
                 ((String) entry.get("content")).length());
         assertTrue(((String) entry.get("content")).endsWith("…"));
@@ -43,13 +28,11 @@ class AgentMemoryInjectionEntryTest {
         assertFalse(((String) entry.get("content")).contains(raw),
                 "the raw body must not reach the slot");
     }
-
     @Test
     void shortContentKeepsTheExactBodyAndTheContentKeyName() {
         Map<String, Object> entry = AgentMemoryInjectionService.entry(
                 memory("short assertion"), AgentMemoryInjectionService.summarize("short assertion"),
                 AgentMemoryInjectionService.estimateTokens("short assertion"), List.of());
-
         assertEquals("short assertion", entry.get("content"));
         assertEquals(false, entry.get("contentTruncated"));
         assertEquals(15, entry.get("contentLength"));
@@ -58,21 +41,17 @@ class AgentMemoryInjectionEntryTest {
                 List.copyOf(entry.keySet()),
                 "field order is part of the snapshot's observable shape");
     }
-
     @Test
     void refsStayMetadataOnly() {
         Map<String, Object> ref = Map.of("refKind", "file", "refId", "docs/release.md");
         String content = "with provenance";
-
         Map<String, Object> entry = AgentMemoryInjectionService.entry(
                 memory(content), AgentMemoryInjectionService.summarize(content),
                 AgentMemoryInjectionService.estimateTokens(content), List.of(ref));
-
         assertEquals(List.of(ref), entry.get("refs"));
         assertTrue(entry.get("refs") instanceof List<?>,
                 "refs stay a metadata list, never a locator or excerpt string");
     }
-
     private static AgentMemory memory(String content) {
         AgentMemory memory = new AgentMemory();
         memory.setId(UUID.randomUUID());

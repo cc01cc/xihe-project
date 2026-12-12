@@ -3,19 +3,15 @@ package com.cc01cc.p.xihe.cp.trigger;
 import com.cc01cc.p.xihe.cp.event.TriggerRecords;
 import org.springframework.stereotype.Component;
 
-/** The fixed start_agent_run action; admission stays in the consumer-owned port. */
 @Component
 public class TriggerStartAgentRunAction implements TriggerActionExecutor {
-
     private final TriggerAgentActionPort agentActions;
     private final TriggerRecipientResolver recipients;
-
     public TriggerStartAgentRunAction(TriggerAgentActionPort agentActions,
                                       TriggerRecipientResolver recipients) {
         this.agentActions = agentActions;
         this.recipients = recipients;
     }
-
     @Override
     public ActionOutcome execute(TriggerRecords.DeliveryContext context) {
         TriggerActionSpec.StartAgentRun spec;
@@ -24,7 +20,6 @@ public class TriggerStartAgentRunAction implements TriggerActionExecutor {
         } catch (IllegalArgumentException invalid) {
             return deadLetter("invalid_action_spec", invalid.getMessage());
         }
-
         TriggerAgentActionPort.SessionView session = agentActions.findSession(spec.sessionId())
                 .orElse(null);
         if (session == null) {
@@ -37,7 +32,6 @@ public class TriggerStartAgentRunAction implements TriggerActionExecutor {
         if (!recipients.ownerCanRead(context)) {
             return deadLetter("forbidden", "subscription owner can no longer read the event");
         }
-
         TriggerActionPortResult result = agentActions.startRun(
                 new TriggerAgentActionPort.StartRunRequest(
                         context.subscription().ownerPrincipalKind(),
@@ -45,7 +39,6 @@ public class TriggerStartAgentRunAction implements TriggerActionExecutor {
                         spec.prompt(), "automation:" + context.claim().id()));
         return outcome(result);
     }
-
     private static ActionOutcome outcome(TriggerActionPortResult result) {
         return switch (result.status()) {
             case SUCCEEDED -> ActionOutcome.succeeded(result.resultRef(), java.util.List.of());
@@ -54,7 +47,6 @@ public class TriggerStartAgentRunAction implements TriggerActionExecutor {
             case DEAD_LETTER -> deadLetter(result.code(), result.detail());
         };
     }
-
     private static ActionOutcome deadLetter(String code, String detail) {
         return ActionOutcome.deadLetter(code, detail);
     }

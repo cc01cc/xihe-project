@@ -8,7 +8,6 @@ import com.cc01cc.p.xihe.cp.workspace.service.WorkspaceMemberService;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 import org.springframework.http.HttpStatus;
-
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -17,21 +16,12 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
-/**
- * The migration-window write freeze.
- *
- * <p>Default off (daily development and the normal suites are unaffected); when on, member and
- * role writes answer 503 {@code MIGRATION_IN_PROGRESS} before touching the grant facts, so the
- * schema copy cannot race an online membership write.</p>
- */
 class MaintenanceWriteFreezeTest {
-
     private static MaintenanceWriteFreeze freeze(String raw) {
         MaintenanceWriteFreeze freeze = new MaintenanceWriteFreeze(raw);
         freeze.validate();
         return freeze;
     }
-
     @Test
     void defaultIsOffAndWritesPass() {
         assertTrue(!freeze(null).isFrozen());
@@ -39,7 +29,6 @@ class MaintenanceWriteFreezeTest {
         assertTrue(!freeze("false").isFrozen());
         assertDoesNotThrow(() -> freeze(null).requireWritable("workspace member add"));
     }
-
     @Test
     void trueFreezesWritesWith503MigrationInProgress() {
         CpApiException error = assertThrows(CpApiException.class,
@@ -48,13 +37,11 @@ class MaintenanceWriteFreezeTest {
         assertEquals("MIGRATION_IN_PROGRESS", error.getCode());
         assertTrue(error.getMessage().contains("V88"));
     }
-
     @Test
     void invalidValueFailsFastAtStartup() {
         IllegalStateException error = assertThrows(IllegalStateException.class, () -> freeze("yes"));
         assertTrue(error.getMessage().contains(MaintenanceWriteFreeze.KEY));
     }
-
     @Test
     void memberWritesAreRefusedBeforeAnyRepositoryMutation() {
         WorkspaceRepository workspaces = Mockito.mock(WorkspaceRepository.class);
@@ -64,14 +51,12 @@ class MaintenanceWriteFreezeTest {
                 Mockito.mock(AuditLogger.class), freeze("true"),
                 Mockito.mock(RequesterAuthority.class),
                 Mockito.mock(com.cc01cc.p.xihe.cp.auth.CapabilityProjectionService.class));
-
         CpApiException error = assertThrows(CpApiException.class,
                 () -> service.addMember("ws-1", "alice", "EDITOR", "caller-1"));
         assertEquals("MIGRATION_IN_PROGRESS", error.getCode());
         verify(memberships, never()).assign(any(), any(), any(), any());
         verify(workspaces, never()).findByIdForUpdate(any());
     }
-
     @Test
     void memberWritesProceedWhenTheWindowIsClosed() {
         WorkspaceRepository workspaces = Mockito.mock(WorkspaceRepository.class);
@@ -81,13 +66,8 @@ class MaintenanceWriteFreezeTest {
                 Mockito.mock(AuditLogger.class), freeze("false"),
                 Mockito.mock(RequesterAuthority.class),
                 Mockito.mock(com.cc01cc.p.xihe.cp.auth.CapabilityProjectionService.class));
-
-        // Passes the freeze and lands in the ordinary authorization path, which rejects the
-        // unknown workspace (not a MIGRATION_IN_PROGRESS error).
         CpApiException error = assertThrows(CpApiException.class,
                 () -> service.addMember("ws-1", "alice", "EDITOR", "caller-1"));
         assertTrue(!"MIGRATION_IN_PROGRESS".equals(error.getCode()));
     }
 }
-
-

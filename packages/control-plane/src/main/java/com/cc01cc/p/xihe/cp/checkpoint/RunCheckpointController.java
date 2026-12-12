@@ -19,32 +19,21 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
-
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-/**
- * Workspace-scoped checkpoint slice API. Revert is a user-facing operation and
- * is addressed only by a workspace plus an explicit slice ref.
- */
 @RestController
 public class RunCheckpointController {
-
     private static final Logger logger = LoggerFactory.getLogger(RunCheckpointController.class);
-
     private final RunCheckpointService checkpoints;
     private final WorkspaceService workspaces;
-
     public RunCheckpointController(RunCheckpointService checkpoints,
                                    WorkspaceService workspaces) {
         this.checkpoints = checkpoints;
         this.workspaces = workspaces;
     }
-
-    // ── Workspace-scoped checkpoint slices ───────────────────────────────────
-
     @PreAuthorize("isAuthenticated()")
     @GetMapping("/api/v1/workspaces/{workspaceId}/checkpoints")
     public ResponseEntity<?> list(@PathVariable String workspaceId) {
@@ -54,7 +43,6 @@ public class RunCheckpointController {
         }
         return ResponseEntity.ok(checkpoints.list(workspaceId));
     }
-
     @PreAuthorize("isAuthenticated()")
     @PostMapping("/api/v1/workspaces/{workspaceId}/checkpoints/revert/preview")
     public ResponseEntity<?> previewRevert(@PathVariable String workspaceId,
@@ -77,14 +65,12 @@ public class RunCheckpointController {
         body.put("counts", preview.counts());
         body.put("entries", preview.entries());
         body.put("truncated", preview.truncated());
-        // Cross-root impact block on the preview face.
         body.put("nestedRepoAffected", preview.nestedRepoAffected());
         body.put("opaqueNestedRepos", outcome.details().getOrDefault("opaqueNestedRepos", List.of()));
         body.put("descendantsAffected",
                 outcome.details().getOrDefault("descendantsAffected", List.of()));
         return ResponseEntity.ok(body);
     }
-
     @PreAuthorize("isAuthenticated()")
     @PostMapping("/api/v1/workspaces/{workspaceId}/checkpoints/revert")
     public ResponseEntity<?> revert(
@@ -94,7 +80,6 @@ public class RunCheckpointController {
         if (denied != null) {
             return denied;
         }
-        // The execute route also carries `force` / `acknowledgeNestedRepos`.
         String sliceRef = requiredSliceRef(request, true, "force", "acknowledgeNestedRepos");
         if (sliceRef == null) {
             return invalidRequest("sliceRef is required");
@@ -107,8 +92,6 @@ public class RunCheckpointController {
         if (rawAcknowledgements instanceof List<?> values && values.size() != acknowledgeTypeChanges.size()) {
             return invalidRequest("acknowledgeTypeChanges must contain only non-empty strings");
         }
-        // Force overrides the dirty-nested-repo gate; every
-        // head-drifted repo must be listed in acknowledgeNestedRepos.
         boolean force = Boolean.TRUE.equals(request == null ? null : request.get("force"));
         List<String> acknowledgeNestedRepos = List.of();
         Object rawNested = request == null ? null : request.get("acknowledgeNestedRepos");
@@ -130,7 +113,6 @@ public class RunCheckpointController {
         body.put("entries", result.entries());
         body.put("durationMs", result.durationMs());
         body.put("suspects", result.suspects());
-        // Cross-root impact of this revert.
         body.put("nestedRepoAffected", result.nestedRepoAffected());
         body.put("descendantsAffected",
                 outcome.details().getOrDefault("descendantsAffected", List.of()));
@@ -141,7 +123,6 @@ public class RunCheckpointController {
                 result.counts().failed());
         return ResponseEntity.ok(body);
     }
-
     @PreAuthorize("isAuthenticated()")
     @GetMapping("/api/v1/workspaces/{workspaceId}/checkpoints/blob")
     public ResponseEntity<?> checkpointFile(
@@ -160,9 +141,6 @@ public class RunCheckpointController {
                 .contentType(MediaType.parseMediaType("text/plain; charset=utf-8"))
                 .body(outcome.content());
     }
-
-    // ── Workspace-scoped git status, retention and sweep ─────────────────────
-
     @PreAuthorize("isAuthenticated()")
     @GetMapping("/api/v1/workspaces/{workspaceId}/git-status")
     public ResponseEntity<?> workspaceGitStatus(@PathVariable String workspaceId) {
@@ -179,7 +157,6 @@ public class RunCheckpointController {
         body.put("entries", outcome.entries());
         return ResponseEntity.ok(body);
     }
-
     @PreAuthorize("isAuthenticated()")
     @GetMapping("/api/v1/workspaces/{workspaceId}/checkpoints/retention")
     public ResponseEntity<?> retention(@PathVariable String workspaceId) {
@@ -196,7 +173,6 @@ public class RunCheckpointController {
         body.put("currentRefs", view.currentRefs());
         return ResponseEntity.ok(body);
     }
-
     @PreAuthorize("isAuthenticated()")
     @PostMapping("/api/v1/workspaces/{workspaceId}/checkpoints/gc")
     public ResponseEntity<?> gc(@PathVariable String workspaceId) {
@@ -210,7 +186,6 @@ public class RunCheckpointController {
         }
         return ResponseEntity.ok(Map.of("counts", outcome.counts()));
     }
-
     @PreAuthorize("isAuthenticated()")
     @PostMapping("/api/v1/workspaces/{workspaceId}/checkpoints/cleanup")
     public ResponseEntity<?> cleanup(@PathVariable String workspaceId,
@@ -230,10 +205,6 @@ public class RunCheckpointController {
         body.put("removed", outcome.removed());
         return ResponseEntity.ok(body);
     }
-
-    // ── Shared helpers ──────────────────────────────────────────────────────
-
-    /** Workspace ownership gate; the error response is non-null when blocked. */
     private ResponseEntity<?> requireWorkspaceAccess(String workspaceId) {
         String userId = TenantContext.getUserId();
         if (userId == null) {
@@ -252,12 +223,10 @@ public class RunCheckpointController {
                     HttpStatus.NOT_FOUND, "WORKSPACE_NOT_FOUND", "Workspace not found");
         }
     }
-
     private ResponseEntity<Map<String, Object>> invalidRequest(String detail) {
         return ProblemDetailsHandler.problemResponse(HttpStatus.BAD_REQUEST,
                 "CHECKPOINT_INVALID_REQUEST", detail);
     }
-
     private static String requiredSliceRef(Map<String, Object> request, boolean allowAcknowledgements,
                                            String... extraAllowedKeys) {
         java.util.Set<String> allowed = java.util.Set.of("sliceRef", "acknowledgeTypeChanges");
@@ -271,7 +240,6 @@ public class RunCheckpointController {
         Object raw = request.get("sliceRef");
         return raw instanceof String value && !value.isBlank() ? value : null;
     }
-
     private ResponseEntity<Map<String, Object>> gateResponse(Gate gate, String reason,
                                                              Map<String, Object> details) {
         return switch (gate) {
@@ -317,7 +285,6 @@ public class RunCheckpointController {
                     "INTERNAL_ERROR", "Unexpected checkpoint gate");
         };
     }
-
     private static List<String> stringList(Object raw) {
         if (!(raw instanceof List<?> list)) {
             return List.of();

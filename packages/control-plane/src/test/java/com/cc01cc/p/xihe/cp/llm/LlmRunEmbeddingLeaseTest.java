@@ -11,13 +11,11 @@ import com.cc01cc.p.xihe.cp.provider.repository.ProviderCredentialLeaseRepositor
 import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
-
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
@@ -35,7 +33,6 @@ class LlmRunEmbeddingLeaseTest {
     private final ProviderCredentialLeaseService leases = mock(ProviderCredentialLeaseService.class);
     private final LlmDispatchResolver resolver;
     private final LlmDispatchRequest request;
-
     LlmRunEmbeddingLeaseTest() {
         lease.setRunId(runId.toString());
         lease.setUserId(user);
@@ -71,7 +68,6 @@ class LlmRunEmbeddingLeaseTest {
                 Base64.getEncoder().encodeToString("{\"model\":\"model\"}".getBytes(StandardCharsets.UTF_8)),
                 "fixture-lease");
     }
-
     @Test
     void matchingRunUsesExistingRedeemGate() {
         assertEquals(runId, resolver.resolve(request, "embedding").run().id());
@@ -80,7 +76,6 @@ class LlmRunEmbeddingLeaseTest {
         verify(leases).redeem(captured.capture());
         assertEquals(runId.toString(), captured.getValue().runId());
     }
-
     @Test
     void unboundLeaseIsRejectedBeforeRedemption() {
         lease.setRunId(null);
@@ -88,7 +83,6 @@ class LlmRunEmbeddingLeaseTest {
                 assertThrows(LlmDispatchException.class, () -> resolver.resolve(request, "embedding")).code());
         verify(leases, never()).redeem(any());
     }
-
     @Test
     void differentRunIsRejectedBeforeRedemption() {
         lease.setRunId(UUID.randomUUID().toString());
@@ -96,7 +90,6 @@ class LlmRunEmbeddingLeaseTest {
                 assertThrows(LlmDispatchException.class, () -> resolver.resolve(request, "embedding")).code());
         verify(leases, never()).redeem(any());
     }
-
     @Test
     void differentWorkspaceIsRejectedBeforeRedemption() {
         lease.setWorkspaceId(UUID.randomUUID().toString());
@@ -104,7 +97,6 @@ class LlmRunEmbeddingLeaseTest {
                 assertThrows(LlmDispatchException.class, () -> resolver.resolve(request, "embedding")).code());
         verify(leases, never()).redeem(any());
     }
-
     @Test
     void expiredLeaseIsRejectedByExistingRedeemGate() {
         when(leases.redeem(any())).thenThrow(new IllegalArgumentException("expired"));

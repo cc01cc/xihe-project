@@ -13,7 +13,6 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
-
 import java.sql.SQLException;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -27,27 +26,9 @@ import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 
-/**
- * Executes durable {@code advice} deliveries for the five guard input events.
- *
- * <p>The automation worker deliberately ignores this handler kind. An advice delivery has exactly
- * one bounded attempt: success, timeout, exception and an empty/ask result all settle durably,
- * and only a presented allow/deny patches the approval summary. No retry, ChatRun, Session or
- * Workspace Job is created here.</p>
- *
- * <p>Three assembled-surface facts are also advised ({@code run.context.assembled},
- * {@code tool.surface.assembled}, {@code skill.surface.assembled}). Their advice is evaluated from
- * the event payload itself, and a presented allow may <b>apply</b> a narrowing when the guard holds
- * a central-group configure grant: the before/after pair is persisted once in
- * {@code guard_surface_applications} (revertible, unique per delivery) and the delivery settles as
- * {@code advice:apply:<surface>}. Anything else — ask, deny, no grant, a widening recommendation or
- * an exception — settles as advice only and leaves the run untouched.</p>
- */
 @Component
 public class TriggerAdviceService {
-
     private static final Logger logger = LoggerFactory.getLogger(TriggerAdviceService.class);
-
     private final JdbcTemplate jdbc;
     private final TriggerDeliveryStore deliveries;
     private final TriggerAdvicePort advice;
@@ -55,11 +36,9 @@ public class TriggerAdviceService {
     private final TransactionTemplate transaction;
     private final long timeoutMillis;
     private final int batchSize;
-    /** H2 is the Java-lifecycle lane: the delivery claim SQL is PostgreSQL-only. */
     private final boolean h2;
     private final String leaseOwner = "advice-" + UUID.randomUUID();
     private final ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor();
-
     @Autowired
     public TriggerAdviceService(
             JdbcTemplate jdbc,
@@ -80,11 +59,6 @@ public class TriggerAdviceService {
         this.timeoutMillis = Math.max(1L, timeoutMillis);
         this.batchSize = Math.max(1, batchSize);
     }
-
-    /**
-     * Approval-only fixture form (tests construct it directly). The assembled path
-     * is present but has no guard side wired, so every assembled delivery settles as advice.
-     */
     public TriggerAdviceService(JdbcTemplate jdbc, TriggerDeliveryStore deliveries,
                                 TriggerAdvicePort advice,
                                 PlatformTransactionManager transactionManager,
@@ -92,14 +66,9 @@ public class TriggerAdviceService {
         this(jdbc, deliveries, advice, GuardApplyPort.unavailable(), null, transactionManager,
                 timeoutMillis, batchSize);
     }
-
     @Scheduled(fixedDelayString = "${cp.trigger.advice-interval-ms:250}",
             initialDelayString = "${cp.trigger.advice-initial-delay-ms:1000}")
     public void sweep() {
-        // V224's lease claim uses FOR UPDATE SKIP LOCKED / UPDATE ... FROM ... RETURNING, which H2
-        // does not parse. The H2 lane has no production advice deliveries to drain; keep the
-        // schedule quiet instead of logging a repeating BadSqlGrammarException that can surface as
-        // an unrelated 500 on the MCP path.
         if (h2) {
             return;
         }
@@ -110,15 +79,12 @@ public class TriggerAdviceService {
                     failure.getClass().getSimpleName(), failure);
         }
     }
-
-    /** Visible for targeted tests and the future admin drain entry. */
     public int runOnce() {
         recoverExpiredLeases();
         List<UUID> claimed = claimDue();
         if (claimed.isEmpty()) {
             return 0;
         }
-
         List<Future<String>> futures = new ArrayList<>(claimed.size());
         for (UUID deliveryId : claimed) {
             futures.add(executor.submit(() -> execute(deliveryId)));
@@ -153,7 +119,6 @@ public class TriggerAdviceService {
         }
         return completed;
     }
-
     private void recoverExpiredLeases() {
         jdbc.update("""
                 UPDATE trigger_deliveries
@@ -169,7 +134,6 @@ public class TriggerAdviceService {
                   AND lease_expires_at < CURRENT_TIMESTAMP
                 """);
     }
-
     private List<UUID> claimDue() {
         return jdbc.query("""
                 WITH picked AS (
@@ -198,7 +162,6 @@ public class TriggerAdviceService {
                 """, (rs, rowNum) -> rs.getObject("id", UUID.class),
                 batchSize, leaseOwner, timeoutMillis);
     }
-
     private String execute(UUID deliveryId) {
         Optional<TriggerRecords.DeliveryContext> loaded = deliveries.loadContext(deliveryId);
         if (loaded.isEmpty()) {
@@ -272,11 +235,6 @@ public class TriggerAdviceService {
         }
         return applyAdvice(deliveryId, requestId, advisorKind, evaluation);
     }
-
-    /**
-     * Patches the approval summary with presented verdicts. Kept separate from the
-     * assembled path because only an approval row has a {@code policy_summary} to merge into.
-     */
     private String applyAdvice(UUID deliveryId, String requestId, String advisorKind,
                                TriggerAdvicePort.AdviceEvaluation evaluation) {
         String result = transaction.execute(status -> {
@@ -320,7 +278,6 @@ public class TriggerAdviceService {
         });
         return result;
     }
-
     private boolean leaseStillOwned(UUID deliveryId) {
         return !jdbc.query("""
                         SELECT 1
@@ -332,7 +289,6 @@ public class TriggerAdviceService {
                         FOR UPDATE
                         """, (rs, rowNum) -> Boolean.TRUE, deliveryId, leaseOwner).isEmpty();
     }
-
     private boolean principalActive(UUID principalId) {
         return !jdbc.query("""
                         SELECT 1
@@ -340,7 +296,6 @@ public class TriggerAdviceService {
                         WHERE id = ? AND disabled_at IS NULL
                         """, (rs, rowNum) -> Boolean.TRUE, principalId).isEmpty();
     }
-
     private boolean workspaceBound(UUID principalId, UUID workspaceId) {
         return !jdbc.query("""
                         SELECT 1
@@ -348,7 +303,6 @@ public class TriggerAdviceService {
                         WHERE principal_id = ? AND workspace_id = ?
                         """, (rs, rowNum) -> Boolean.TRUE, principalId, workspaceId).isEmpty();
     }
-
     private Optional<UUID> participant(String sessionId, UUID principalId) {
         try {
             return jdbc.query("""
@@ -364,7 +318,6 @@ public class TriggerAdviceService {
             return Optional.empty();
         }
     }
-
     private void finishAsk(UUID deliveryId, String resultRef, String detail) {
         jdbc.update("""
                 UPDATE trigger_deliveries
@@ -380,18 +333,15 @@ public class TriggerAdviceService {
                   AND lease_owner = ?
                 """, resultRef, truncate(detail), deliveryId, leaseOwner);
     }
-
     private void finishCancelled(UUID deliveryId, String reason) {
         deliveries.markCancelled(deliveryId, leaseOwner, reason, Instant.now());
     }
-
     private static String truncate(String value) {
         if (value == null || value.length() <= 1000) {
             return value;
         }
         return value.substring(0, 1000);
     }
-
     private static boolean isH2(JdbcTemplate jdbc) {
         try (var connection = jdbc.getDataSource().getConnection()) {
             return "H2".equalsIgnoreCase(connection.getMetaData().getDatabaseProductName());
@@ -399,13 +349,10 @@ public class TriggerAdviceService {
             return false;
         }
     }
-
     private record ApprovalState(String state, String policySummary) {
     }
-
     @PreDestroy
     void close() {
         executor.shutdownNow();
     }
-
 }

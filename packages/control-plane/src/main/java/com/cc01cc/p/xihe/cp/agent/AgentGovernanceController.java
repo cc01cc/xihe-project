@@ -11,19 +11,15 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
-
 import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/v1/agent-principals/{principalId}")
 public class AgentGovernanceController {
-
     private final AgentGovernanceService governance;
-
     public AgentGovernanceController(AgentGovernanceService governance) {
         this.governance = governance;
     }
-
     @PreAuthorize("isAuthenticated()")
     @GetMapping("/governance")
     public ResponseEntity<?> get(@PathVariable String principalId,
@@ -36,7 +32,6 @@ public class AgentGovernanceController {
                     exception.getCode(), exception.getMessage());
         }
     }
-
     private static UUID actorId() {
         String userId = TenantContext.getUserId();
         if (userId == null || userId.isBlank()) {
@@ -48,7 +43,6 @@ public class AgentGovernanceController {
             return null;
         }
     }
-
     private static UUID parseUuid(String value) {
         try {
             return UUID.fromString(value);

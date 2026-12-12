@@ -10,11 +10,9 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 import org.springframework.context.ApplicationEventPublisher;
-
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
-
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -29,13 +27,11 @@ class ChatControllerContinuationDispatchTest {
     private static final String SESSION_ID = "22222222-2222-2222-2222-222222222222";
     private static final String USER_ID = "33333333-3333-3333-3333-333333333333";
     private static final String WORKSPACE_ID = "44444444-4444-4444-4444-444444444444";
-
     private ChatRunReadService chatRunReadService;
     private ChatActiveRunRegistry activeRunRegistry;
     private ChatRunLifecycleService chatRunLifecycleService;
     private SessionService sessionService;
     private ChatController controller;
-
     @BeforeEach
     void setUp() {
         chatRunReadService = Mockito.mock(ChatRunReadService.class);
@@ -87,7 +83,6 @@ class ChatControllerContinuationDispatchTest {
                 Mockito.mock(ProviderRequestFingerprintRecorder.class),
                 Mockito.mock(ChatRunDispatchQueueService.class));
     }
-
     @Test
     void duplicateContinuationEventCannotAcquireAnotherSessionDispatchSlot() {
         ChatRunReadService.ContinuationDescriptor checkpoint = new ChatRunReadService.ContinuationDescriptor(
@@ -101,14 +96,11 @@ class ChatControllerContinuationDispatchTest {
         when(sessionService.requireCurrent(SESSION_ID, USER_ID, WORKSPACE_ID))
                 .thenReturn(new Session(WORKSPACE_ID, USER_ID, "target"));
         when(activeRunRegistry.claim(SESSION_ID, RUN_ID)).thenReturn(false);
-
         assertFalse(controller.dispatchContinuationRun(
                 new ContinuationRunDispatchRequestedEvent(SOURCE_RUN_ID, RUN_ID, List.of("tool-call"))));
-
         verify(chatRunLifecycleService, never()).tryAcquireLease(
                 eq(UUID.fromString(RUN_ID)), anyString(), any(java.time.Instant.class), any(java.time.Instant.class));
     }
-
     @Test
     void runningContinuationIsNeverRedispatchedFromAnIdempotentEvent() {
         ChatRunReadService.ContinuationDescriptor checkpoint = new ChatRunReadService.ContinuationDescriptor(
@@ -118,10 +110,8 @@ class ChatControllerContinuationDispatchTest {
         when(chatRunReadService.findContinuationDispatchRun(RUN_ID)).thenReturn(Optional.of(
                 new ChatRunReadService.ContinuationDispatchRun(RUN_ID, SESSION_ID, USER_ID, WORKSPACE_ID,
                         ChatRun.ORIGIN_USER_SUBMISSION, "running", null, "provider", "model", "workspace", checkpoint)));
-
         assertFalse(controller.dispatchContinuationRun(
                 new ContinuationRunDispatchRequestedEvent(SOURCE_RUN_ID, RUN_ID, List.of("tool-call"))));
-
         verify(sessionService, never()).requireCurrent(anyString(), anyString(), anyString());
         verify(activeRunRegistry, never()).claim(anyString(), anyString());
     }

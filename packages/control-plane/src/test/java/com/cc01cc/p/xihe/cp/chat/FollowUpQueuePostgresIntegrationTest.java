@@ -2,7 +2,6 @@ package com.cc01cc.p.xihe.cp.chat;
 
 import com.cc01cc.p.xihe.cp.support.TestAgentPrincipals;
 import com.cc01cc.p.xihe.cp.integration.WorkspaceFixture;
-
 import com.cc01cc.p.xihe.cp.AbstractIntegrationTest;
 import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.config.TenantContext;
@@ -42,7 +41,6 @@ import org.springframework.context.PayloadApplicationEvent;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
-
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -55,7 +53,6 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
@@ -64,76 +61,50 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-// @Order(1) keeps the Agent circuit breaker cold for the pre-dispatch failure
-// test: its child one dispatch must take the slow first-failure path so the
-// immediately-following second admission deterministically finds the
-// single-flight reservation still held.
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
 class FollowUpQueuePostgresIntegrationTest extends AbstractIntegrationTest {
-
     @Autowired
     private FollowUpQueueService queueService;
-
     @Autowired
     private UserRepository userRepository;
-
     @Autowired
     private WorkspaceRepository workspaceRepository;
-
     @Autowired
     private SessionRepository sessionRepository;
-
     @Autowired
     private com.cc01cc.p.xihe.cp.chat.repository.SessionParticipantRepository sessionParticipantRepository;
-
     @Autowired
     private com.cc01cc.p.xihe.cp.provider.repository.ProviderConnectionRepository providerConnectionRepository;
-
     @Autowired
     private com.cc01cc.p.xihe.cp.provider.service.ApiRequestTemplateService apiRequestTemplates;
-
     @Autowired
     private ChatRunRepository chatRunRepository;
-
     @Autowired
     private SessionFollowUpItemRepository followUpItemRepository;
-
     @Autowired
     private MessageRepository messageRepository;
-
     @Autowired
     private AgentPrincipalRepository agentPrincipalRepository;
-
     @Autowired
     private WorkspaceAgentRepository workspaceAgentRepository;
-
     @Autowired
     private WorkspaceFixture workspaceFixture;
-
     @Autowired
     private ChatSubmissionService chatSubmissionService;
-
     @Autowired
     private ObjectMapper objectMapper;
-
     @Autowired
     private BranchPathService branchPathService;
-
     @Autowired
     private PlatformTransactionManager transactionManager;
-
     @Autowired
     private JdbcTemplate jdbcTemplate;
-
     @Autowired
     private ConfigurableApplicationContext applicationContext;
-
     @Autowired
     private FileStorageService fileStorageService;
-
     @Autowired
     private FileBindingService fileBindingService;
-
     @Test
     void concurrentEnqueuesSerializeSequenceAndCapacity() throws Exception {
         Fixture fixture = fixture();
@@ -165,7 +136,6 @@ class FollowUpQueuePostgresIntegrationTest extends AbstractIntegrationTest {
             }
             assertTrue(ready.await(10, TimeUnit.SECONDS), "all enqueue workers should reach the start gate");
             start.countDown();
-
             int accepted = 0;
             int full = 0;
             for (Future<FollowUpQueueService.EnqueueResult> future : futures) {
@@ -181,7 +151,6 @@ class FollowUpQueuePostgresIntegrationTest extends AbstractIntegrationTest {
                     }
                 }
             }
-
             assertEquals(5, accepted);
             assertEquals(1, full);
             List<com.cc01cc.p.xihe.cp.chat.entity.SessionFollowUpItem> rows = followUpItemRepository
@@ -195,7 +164,6 @@ class FollowUpQueuePostgresIntegrationTest extends AbstractIntegrationTest {
             executor.shutdownNow();
         }
     }
-
     @Test
     void terminalQueueSettlementRollsBackWithTheParentRunTransaction() {
         Fixture fixture = fixture();
@@ -210,7 +178,6 @@ class FollowUpQueuePostgresIntegrationTest extends AbstractIntegrationTest {
         } finally {
             TenantContext.clear();
         }
-
         String runId = parentRunId;
         TransactionTemplate transaction = new TransactionTemplate(transactionManager);
         assertThrows(RollbackProbe.class, () -> transaction.executeWithoutResult(status -> {
@@ -221,13 +188,11 @@ class FollowUpQueuePostgresIntegrationTest extends AbstractIntegrationTest {
             queueService.settleTerminal(fixture.sessionId(), runId, "succeeded");
             throw new RollbackProbe();
         }));
-
         assertEquals("running", chatRunRepository.findById(UUID.fromString(parentRunId)).orElseThrow().getStatus());
         var item = followUpItemRepository.findBySessionIdAndIdempotencyKey(
                 fixture.sessionId(), "terminal-rollback").orElseThrow();
         assertEquals("queued", item.getStatus());
     }
-
     @Test
     void childAdmissionRollbackRemovesChatRunAndMessageAndKeepsQueueItemQueued() {
         Fixture fixture = boundFixture();
@@ -236,16 +201,13 @@ class FollowUpQueuePostgresIntegrationTest extends AbstractIntegrationTest {
         withTenant(fixture, () -> queueService.enqueue(fixture.sessionId(), fixture.userId(), fixture.workspaceId(),
                 "atomic-child-admission", new FollowUpCreateRequest(
                         "follow-up after parent", List.of(), branchId, null, null, null)));
-
         ChatRun parent = chatRunRepository.findById(UUID.fromString(parentRunId)).orElseThrow();
         parent.setStatus("succeeded");
         chatRunRepository.saveAndFlush(parent);
-
         var queued = followUpItemRepository.findBySessionIdAndIdempotencyKey(
                 fixture.sessionId(), "atomic-child-admission").orElseThrow();
         String childRunId = UUID.randomUUID().toString();
         AtomicReference<UUID> childMessageId = new AtomicReference<>();
-
         assertThrows(RollbackProbe.class, () -> queueService.admitHead(fixture.sessionId(), context -> {
             Session session = context.session();
             var item = context.item();
@@ -257,16 +219,13 @@ class FollowUpQueuePostgresIntegrationTest extends AbstractIntegrationTest {
                     "follow-up-test-lease", UUID.randomUUID().toString(), item.getContent(), "[]",
                     context.attachments().fileIds(), null);
             childMessageId.set(created.userMessage().getId());
-
             assertTrue(chatRunRepository.findById(UUID.fromString(childRunId)).isPresent());
             assertTrue(messageRepository.findById(childMessageId.get()).isPresent());
             throw new RollbackProbe();
         }));
-
         assertTrue(childMessageId.get() != null, "the real child admission callback must write a Message first");
         assertTrue(chatRunRepository.findById(UUID.fromString(childRunId)).isEmpty());
         assertTrue(messageRepository.findById(childMessageId.get()).isEmpty());
-
         var afterRollback = followUpItemRepository.findBySessionIdAndIdempotencyKey(
                 fixture.sessionId(), "atomic-child-admission").orElseThrow();
         assertEquals(queued.getId(), afterRollback.getId());
@@ -276,7 +235,6 @@ class FollowUpQueuePostgresIntegrationTest extends AbstractIntegrationTest {
         assertNull(afterRollback.getChildMessageId());
         assertNull(afterRollback.getAdmittedAt());
     }
-
     @Test
     void ordinaryChatSubmissionIsRejectedWhileFollowUpIsOutstanding() {
         Fixture fixture = boundFixture();
@@ -287,18 +245,15 @@ class FollowUpQueuePostgresIntegrationTest extends AbstractIntegrationTest {
                 fixture.sessionId(), fixture.userId(), fixture.workspaceId(), queueKey,
                 new FollowUpCreateRequest("queued before normal Chat", List.of(), branchId,
                         null, null, null)));
-
         ChatRun parent = chatRunRepository.findById(UUID.fromString(parentRunId)).orElseThrow();
         parent.setStatus("succeeded");
         chatRunRepository.saveAndFlush(parent);
-
         String rejectedRunId = UUID.randomUUID().toString();
         CpApiException error = assertThrows(CpApiException.class, () -> chatSubmissionService.create(
                 rejectedRunId, fixture.sessionId(), fixture.userId(), fixture.workspaceId(), branchId,
                 "normal-chat-idem", "normal-chat-hash",
                 "test-provider", "test-model", "none", null, null, "normal-chat-lease",
                 UUID.randomUUID().toString(), "ordinary message", "[]", List.of()));
-
         assertEquals("FOLLOW_UP_QUEUE_NOT_EMPTY", error.getCode());
         assertTrue(chatRunRepository.findById(UUID.fromString(rejectedRunId)).isEmpty());
         assertTrue(messageRepository.findBySessionIdOrderByCreatedAtAsc(fixture.sessionId()).isEmpty());
@@ -307,7 +262,6 @@ class FollowUpQueuePostgresIntegrationTest extends AbstractIntegrationTest {
         assertEquals("queued", queued.getStatus());
         assertEquals("queued before normal Chat", queued.getContent());
     }
-
     @Test
     void withdrawWinsWhenItHoldsTheSessionLockBeforeAdmission() throws Exception {
         RaceFixture race = raceFixture("withdraw-first");
@@ -338,7 +292,6 @@ class FollowUpQueuePostgresIntegrationTest extends AbstractIntegrationTest {
             awaitSessionLockWait();
             releaseWithdraw.countDown();
             holder.get(10, TimeUnit.SECONDS);
-
             FollowUpQueueService.AdmissionResult result = admission.get(20, TimeUnit.SECONDS);
             assertFalse(result.admitted(), "an item withdrawn before claim must not be admitted");
             var row = followUpItemRepository.findById(race.itemId()).orElseThrow();
@@ -353,7 +306,6 @@ class FollowUpQueuePostgresIntegrationTest extends AbstractIntegrationTest {
             executor.shutdownNow();
         }
     }
-
     @Test
     void admissionWinsWhenItHoldsTheSessionLockBeforeWithdraw() throws Exception {
         RaceFixture race = raceFixture("admission-first");
@@ -384,15 +336,11 @@ class FollowUpQueuePostgresIntegrationTest extends AbstractIntegrationTest {
             });
             awaitSessionLockWait();
             releaseAdmission.countDown();
-
             FollowUpQueueService.AdmissionResult winner = admission.get(20, TimeUnit.SECONDS);
             CpApiException conflict = withdrawal.get(20, TimeUnit.SECONDS);
             assertTrue(winner.admitted());
             assertNotNull(conflict, "withdraw must not succeed once the item is admitted");
             assertEquals("FOLLOW_UP_ALREADY_ADMITTED", conflict.getCode());
-            // The admitted child's async dispatch always fails in CP tests, settling the
-            // item to its deterministic terminal `completed`; assert that instead of
-            // racing the transient `admitted` window.
             Awaitility.await().atMost(Duration.ofSeconds(10)).untilAsserted(() ->
                     assertEquals(SessionFollowUpItem.STATUS_COMPLETED,
                             followUpItemRepository.findById(race.itemId()).orElseThrow().getStatus()));
@@ -406,7 +354,6 @@ class FollowUpQueuePostgresIntegrationTest extends AbstractIntegrationTest {
             executor.shutdownNow();
         }
     }
-
     @Test
     void startupRecoveryPausesAdmittedItemWithMissingChildAndItsTail() {
         Fixture fixture = fixture();
@@ -420,11 +367,9 @@ class FollowUpQueuePostgresIntegrationTest extends AbstractIntegrationTest {
                     "restart-missing-child-2", new FollowUpCreateRequest(
                             "second restart item", List.of(), branchId, null, null, null));
         });
-
         ChatRun parent = chatRunRepository.findById(UUID.fromString(parentRunId)).orElseThrow();
         parent.setStatus("succeeded");
         chatRunRepository.saveAndFlush(parent);
-
         var head = followUpItemRepository.findBySessionIdAndIdempotencyKey(
                 fixture.sessionId(), "restart-missing-child-1").orElseThrow();
         ChatRun child = chatRunRepository.saveAndFlush(new ChatRun(
@@ -435,17 +380,13 @@ class FollowUpQueuePostgresIntegrationTest extends AbstractIntegrationTest {
         head.setChildRunId(child.getId());
         head.setAdmittedAt(Instant.now());
         followUpItemRepository.saveAndFlush(head);
-
         chatRunRepository.delete(child);
         chatRunRepository.flush();
-
         var missing = followUpItemRepository.findBySessionIdAndIdempotencyKey(
                 fixture.sessionId(), "restart-missing-child-1").orElseThrow();
         assertEquals(SessionFollowUpItem.STATUS_ADMITTED, missing.getStatus());
         assertNull(missing.getChildRunId());
-
         List<String> firstRunWakes = recoverAndCaptureWakes();
-
         List<SessionFollowUpItem> paused = followUpItemRepository
                 .findBySessionIdAndStatusInOrderByQueueSequenceAsc(
                         fixture.sessionId(), SessionFollowUpItemRepository.OUTSTANDING_STATUSES);
@@ -458,7 +399,6 @@ class FollowUpQueuePostgresIntegrationTest extends AbstractIntegrationTest {
         assertEquals(SessionFollowUpItem.PAUSE_CHILD_MISSING, paused.get(1).getPauseReason());
         assertNull(paused.get(1).getChildRunId());
         assertFalse(firstRunWakes.contains(fixture.sessionId()));
-
         List<String> secondRunWakes = recoverAndCaptureWakes();
         List<SessionFollowUpItem> afterSecond = followUpItemRepository
                 .findBySessionIdAndStatusInOrderByQueueSequenceAsc(
@@ -469,7 +409,6 @@ class FollowUpQueuePostgresIntegrationTest extends AbstractIntegrationTest {
                         && SessionFollowUpItem.PAUSE_CHILD_MISSING.equals(item.getPauseReason())));
         assertFalse(secondRunWakes.contains(fixture.sessionId()));
     }
-
     @Test
     void startupRecoveryPublishesWakeupForQueuedHeadSession() {
         Fixture fixture = fixture();
@@ -478,9 +417,7 @@ class FollowUpQueuePostgresIntegrationTest extends AbstractIntegrationTest {
         withTenant(fixture, () -> queueService.enqueue(fixture.sessionId(), fixture.userId(),
                 fixture.workspaceId(), "restart-wakeup-1", new FollowUpCreateRequest(
                         "queued across restart", List.of(), branchId, null, null, null)));
-
         List<String> woken = recoverAndCaptureWakes();
-
         assertTrue(woken.contains(fixture.sessionId()),
                 "startup recovery must wake a session whose queue head is still queued");
         var row = followUpItemRepository.findBySessionIdAndIdempotencyKey(
@@ -489,7 +426,6 @@ class FollowUpQueuePostgresIntegrationTest extends AbstractIntegrationTest {
         assertNull(row.getChildRunId());
         assertNull(row.getAdmittedAt());
     }
-
     @Test
     void foreignUserAndTenantMismatchCannotTouchAnotherSessionQueue() {
         Fixture owner = fixture();
@@ -501,7 +437,6 @@ class FollowUpQueuePostgresIntegrationTest extends AbstractIntegrationTest {
                         "owner only", List.of(), branchId, null, null, null)));
         UUID ownedItem = followUpItemRepository.findBySessionIdAndIdempotencyKey(owner.sessionId(), "isolation-item")
                 .orElseThrow().getId();
-
         withTenant(intruder, () -> {
             CpApiException enqueueError = assertThrows(CpApiException.class, () -> queueService.enqueue(
                     owner.sessionId(), intruder.userId(), intruder.workspaceId(), "intruder-enqueue",
@@ -511,7 +446,6 @@ class FollowUpQueuePostgresIntegrationTest extends AbstractIntegrationTest {
                     owner.sessionId(), intruder.userId(), intruder.workspaceId(), ownedItem));
             assertEquals("SESSION_NOT_FOUND", withdrawError.getCode());
         });
-
         TenantContext.setUserId(owner.userId());
         TenantContext.setWorkspaceId(owner.workspaceId());
         try {
@@ -522,7 +456,6 @@ class FollowUpQueuePostgresIntegrationTest extends AbstractIntegrationTest {
         } finally {
             TenantContext.clear();
         }
-
         var ownerRows = followUpItemRepository.findBySessionIdAndStatusInOrderByQueueSequenceAsc(
                 owner.sessionId(), SessionFollowUpItemRepository.OUTSTANDING_STATUSES);
         assertEquals(1, ownerRows.size());
@@ -530,7 +463,6 @@ class FollowUpQueuePostgresIntegrationTest extends AbstractIntegrationTest {
         assertTrue(followUpItemRepository.findBySessionIdAndStatusInOrderByQueueSequenceAsc(
                 intruder.sessionId(), SessionFollowUpItemRepository.OUTSTANDING_STATUSES).isEmpty());
     }
-
     @Test
     void sessionDeleteIntentRejectsQueueAndNormalChatMutations() {
         Fixture fixture = boundFixture();
@@ -541,11 +473,9 @@ class FollowUpQueuePostgresIntegrationTest extends AbstractIntegrationTest {
                         "queued before delete intent", List.of(), branchId, null, null, null)));
         UUID itemId = followUpItemRepository.findBySessionIdAndIdempotencyKey(fixture.sessionId(), "deleting-item")
                 .orElseThrow().getId();
-
         Session session = sessionRepository.findById(UUID.fromString(fixture.sessionId())).orElseThrow();
         session.setDeleteRequestedAt(Instant.now());
         sessionRepository.saveAndFlush(session);
-
         withTenant(fixture, () -> {
             CpApiException enqueueError = assertThrows(CpApiException.class, () -> queueService.enqueue(
                     fixture.sessionId(), fixture.userId(), fixture.workspaceId(), "during-delete",
@@ -555,7 +485,6 @@ class FollowUpQueuePostgresIntegrationTest extends AbstractIntegrationTest {
                     fixture.sessionId(), fixture.userId(), fixture.workspaceId(), itemId));
             assertEquals("SESSION_DELETING", withdrawError.getCode());
         });
-
         String rejectedRunId = UUID.randomUUID().toString();
         CpApiException chatError = assertThrows(CpApiException.class, () -> chatSubmissionService.create(
                 rejectedRunId, fixture.sessionId(), fixture.userId(), fixture.workspaceId(), branchId,
@@ -563,7 +492,6 @@ class FollowUpQueuePostgresIntegrationTest extends AbstractIntegrationTest {
                 "test-provider", "test-model", "none", null, null, "deleting-lease",
                 UUID.randomUUID().toString(), "blocked message", "[]", List.of()));
         assertEquals("SESSION_DELETING", chatError.getCode());
-
         assertTrue(chatRunRepository.findById(UUID.fromString(rejectedRunId)).isEmpty());
         assertTrue(messageRepository.findBySessionIdOrderByCreatedAtAsc(fixture.sessionId()).isEmpty());
         var rows = followUpItemRepository.findBySessionIdAndStatusInOrderByQueueSequenceAsc(
@@ -571,7 +499,6 @@ class FollowUpQueuePostgresIntegrationTest extends AbstractIntegrationTest {
         assertEquals(1, rows.size());
         assertEquals(SessionFollowUpItem.STATUS_QUEUED, rows.get(0).getStatus());
     }
-
     @Test
     void fifoAdmitsSingleChildAndAdvancesNextAfterChildSucceeded() throws Exception {
         Fixture fixture = boundFixture();
@@ -585,11 +512,9 @@ class FollowUpQueuePostgresIntegrationTest extends AbstractIntegrationTest {
                     "fifo-second", new FollowUpCreateRequest(
                             "second follow-up", List.of(), branchId, null, null, null));
         });
-
         ChatRun parent = chatRunRepository.findById(UUID.fromString(parentRunId)).orElseThrow();
         parent.setStatus("failed");
         chatRunRepository.saveAndFlush(parent);
-
         List<String> woken = new ArrayList<>();
         try (AutoCloseable wakeCapture = captureWakesInto(woken)) {
             UUID childOneId = UUID.randomUUID();
@@ -602,38 +527,24 @@ class FollowUpQueuePostgresIntegrationTest extends AbstractIntegrationTest {
             assertEquals("first follow-up",
                     messageRepository.findById(admitted.getChildMessageId()).orElseThrow().getContent());
             assertNull(admitted.getContent());
-
             var blockedAttempt = queueService.admitHead(fixture.sessionId(),
                     context -> childAdmission(fixture, UUID.randomUUID(), context));
             assertFalse(blockedAttempt.admitted());
             assertEquals(2, runsFor(fixture));
-
             ChatRun childOne = chatRunRepository.findById(childOneId).orElseThrow();
             childOne.setStatus("succeeded");
             childOne.setLeaseOwner(null);
             childOne.setLeaseExpiresAt(null);
             chatRunRepository.saveAndFlush(childOne);
             queueService.settleTerminal(fixture.sessionId(), childOneId.toString(), "succeeded");
-
             var settled = followUpItemRepository.findBySessionIdAndStatusInOrderByQueueSequenceAsc(
                     fixture.sessionId(), SessionFollowUpItemRepository.OUTSTANDING_STATUSES);
             assertEquals(1, settled.size());
             assertEquals("second follow-up", settled.get(0).getContent());
-
-            // Contract: releaseRun frees the local single-flight slot and only then
-            // publishes the queue wake. Child one's async dispatch failure publishes it;
-            // the wake listener may already have admitted the tail, so follow with one
-            // explicit idempotent admission attempt once the reservation is provably free.
             Awaitility.await().atMost(Duration.ofSeconds(10))
                     .until(() -> woken.contains(fixture.sessionId()));
             queueService.admitHead(fixture.sessionId(),
                     context -> childAdmission(fixture, UUID.randomUUID(), context));
-
-            // The tail's dispatch runs asynchronously and always fails in CP tests
-            // (no reachable Agent), so its child Run converges terminal and the item
-            // settles to `completed`. Assert that deterministic end state instead of
-            // racing the transient `admitted` window (full-suite load reproduced the
-            // race: expected <admitted> but was <completed>).
             Awaitility.await().atMost(Duration.ofSeconds(10)).untilAsserted(() -> {
                 var next = followUpItemRepository.findBySessionIdAndIdempotencyKey(
                         fixture.sessionId(), "fifo-second").orElseThrow();
@@ -646,14 +557,12 @@ class FollowUpQueuePostgresIntegrationTest extends AbstractIntegrationTest {
             assertEquals("second follow-up",
                     messageRepository.findById(next.getChildMessageId()).orElseThrow().getContent());
             assertEquals(3, runsFor(fixture));
-
             var done = followUpItemRepository.findBySessionIdAndIdempotencyKey(
                     fixture.sessionId(), "fifo-first").orElseThrow();
             assertEquals(SessionFollowUpItem.STATUS_COMPLETED, done.getStatus());
             assertNotNull(done.getCompletedAt());
         }
     }
-
     @Test
     void capacityCountsQueuedAdmittedAndPausedAndReleasesOnWithdrawAndCompletion() {
         Fixture fixture = boundFixture();
@@ -672,7 +581,6 @@ class FollowUpQueuePostgresIntegrationTest extends AbstractIntegrationTest {
         assertEquals("FOLLOW_UP_QUEUE_FULL", fullError.getCode());
         assertEquals(5, snapshotAs(fixture).outstandingCount());
         assertEquals("queued", snapshotAs(fixture).queueState());
-
         ChatRun parent = chatRunRepository.findById(UUID.fromString(parentRunId)).orElseThrow();
         parent.setStatus("failed");
         chatRunRepository.saveAndFlush(parent);
@@ -680,7 +588,6 @@ class FollowUpQueuePostgresIntegrationTest extends AbstractIntegrationTest {
         assertTrue(queueService.admitHead(fixture.sessionId(),
                 context -> childAdmission(fixture, childOneId, context)).admitted());
         assertEquals(5, snapshotAs(fixture).outstandingCount());
-
         ChatRun childOne = chatRunRepository.findById(childOneId).orElseThrow();
         childOne.setStatus("succeeded");
         chatRunRepository.saveAndFlush(childOne);
@@ -695,7 +602,6 @@ class FollowUpQueuePostgresIntegrationTest extends AbstractIntegrationTest {
                         "cap-7", new FollowUpCreateRequest(
                                 "capacity 7", List.of(), branchId, null, null, null))));
         assertEquals("FOLLOW_UP_QUEUE_FULL", fullAgain.getCode());
-
         String pausedRunId = activeRun(fixture);
         ChatRun pausedRun = chatRunRepository.findById(UUID.fromString(pausedRunId)).orElseThrow();
         pausedRun.setStatus("cancelled");
@@ -703,7 +609,6 @@ class FollowUpQueuePostgresIntegrationTest extends AbstractIntegrationTest {
         queueService.settleTerminal(fixture.sessionId(), pausedRunId, "cancelled");
         assertEquals(5, snapshotAs(fixture).outstandingCount());
         assertEquals("paused", snapshotAs(fixture).queueState());
-
         UUID withdrawable = followUpItemRepository.findBySessionIdAndIdempotencyKey(
                 fixture.sessionId(), "cap-3").orElseThrow().getId();
         withTenant(fixture, () -> queueService.withdraw(
@@ -714,7 +619,6 @@ class FollowUpQueuePostgresIntegrationTest extends AbstractIntegrationTest {
                         "capacity 7", List.of(), branchId, null, null, null)));
         assertEquals(5, snapshotAs(fixture).outstandingCount());
     }
-
     @Test
     void ambiguousChildTerminalizePausesQueueAndContinueOnlyAdvancesTail() throws Exception {
         Fixture fixture = boundFixture();
@@ -731,20 +635,17 @@ class FollowUpQueuePostgresIntegrationTest extends AbstractIntegrationTest {
         ChatRun parent = chatRunRepository.findById(UUID.fromString(parentRunId)).orElseThrow();
         parent.setStatus("failed");
         chatRunRepository.saveAndFlush(parent);
-
         List<String> woken = new ArrayList<>();
         try (AutoCloseable wakeCapture = captureWakesInto(woken)) {
             UUID childOneId = UUID.randomUUID();
             assertTrue(queueService.admitHead(fixture.sessionId(),
                     context -> childAdmission(fixture, childOneId, context)).admitted());
-
             ChatRun childOne = chatRunRepository.findById(childOneId).orElseThrow();
             childOne.setStatus("ambiguous");
             childOne.setLeaseOwner(null);
             childOne.setLeaseExpiresAt(null);
             chatRunRepository.saveAndFlush(childOne);
             queueService.settleTerminal(fixture.sessionId(), childOneId.toString(), "ambiguous");
-
             assertEquals("ambiguous", chatRunRepository.findById(childOneId).orElseThrow().getStatus());
             var paused = followUpItemRepository.findBySessionIdAndStatusInOrderByQueueSequenceAsc(
                     fixture.sessionId(), SessionFollowUpItemRepository.OUTSTANDING_STATUSES);
@@ -754,13 +655,8 @@ class FollowUpQueuePostgresIntegrationTest extends AbstractIntegrationTest {
                 assertEquals(SessionFollowUpItem.PAUSE_CHILD_AMBIGUOUS, item.getPauseReason());
                 assertEquals(childOneId, item.getPauseRunId());
             }
-
-            // Wait for child one's dispatch reservation to be released (its async
-            // failure publishes the wake only after freeing the single-flight slot);
-            // otherwise the Continue wake cannot admit the tail.
             Awaitility.await().atMost(Duration.ofSeconds(10))
                     .until(() -> woken.contains(fixture.sessionId()));
-
             TenantContext.setUserId(fixture.userId());
             TenantContext.setWorkspaceId(fixture.workspaceId());
             try {
@@ -772,11 +668,8 @@ class FollowUpQueuePostgresIntegrationTest extends AbstractIntegrationTest {
                     fixture.sessionId(), "ambiguous-first").orElseThrow();
             assertEquals(SessionFollowUpItem.STATUS_COMPLETED, consumed.getStatus());
             assertEquals(childOneId, consumed.getChildRunId());
-
             queueService.admitHead(fixture.sessionId(),
                     context -> childAdmission(fixture, UUID.randomUUID(), context));
-            // Deterministic end state: the tail child's async dispatch always fails in
-            // CP tests, settling this item to `completed`; do not race `admitted`.
             Awaitility.await().atMost(Duration.ofSeconds(10)).untilAsserted(() -> {
                 var tail = followUpItemRepository.findBySessionIdAndIdempotencyKey(
                         fixture.sessionId(), "ambiguous-second").orElseThrow();
@@ -790,7 +683,6 @@ class FollowUpQueuePostgresIntegrationTest extends AbstractIntegrationTest {
                     .filter(message -> "first follow-up".equals(message.getContent())).count());
         }
     }
-
     @Test
     void staleAttachmentOwnershipFailsClosedAndPausesQueue() {
         Fixture fixture = boundFixture();
@@ -799,7 +691,6 @@ class FollowUpQueuePostgresIntegrationTest extends AbstractIntegrationTest {
                 fileStorageService, fileBindingService,
                 UUID.fromString(fixture.userId()), UUID.fromString(fixture.workspaceId()),
                 UUID.fromString(fixture.sessionId()), "stale.txt");
-
         String parentRunId = activeRun(fixture);
         String branchId = branchPathService.ensureRootBranchId(fixture.sessionId());
         withTenant(fixture, () -> queueService.enqueue(fixture.sessionId(), fixture.userId(),
@@ -809,10 +700,8 @@ class FollowUpQueuePostgresIntegrationTest extends AbstractIntegrationTest {
         ChatRun parent = chatRunRepository.findById(UUID.fromString(parentRunId)).orElseThrow();
         parent.setStatus("failed");
         chatRunRepository.saveAndFlush(parent);
-
         jdbcTemplate.update("UPDATE files SET owner_user_id = ? WHERE id = ?",
                 otherOwner.getId(), savedFile.fileId());
-
         UUID rejectedChildId = UUID.randomUUID();
         var result = queueService.admitHead(fixture.sessionId(),
                 context -> childAdmission(fixture, rejectedChildId, context));
@@ -826,7 +715,6 @@ class FollowUpQueuePostgresIntegrationTest extends AbstractIntegrationTest {
         assertEquals(1, runsFor(fixture));
         assertTrue(messageRepository.findBySessionIdOrderByCreatedAtAsc(fixture.sessionId()).isEmpty());
     }
-
     @Test
     void sessionDeletionCascadesQueueItemsRunsAndMessages() {
         Fixture fixture = boundFixture();
@@ -841,18 +729,15 @@ class FollowUpQueuePostgresIntegrationTest extends AbstractIntegrationTest {
                             "second to delete", List.of(), branchId, null, null, null));
         });
         assertTrue(runsFor(fixture) > 0);
-
         Session session = sessionRepository.findById(UUID.fromString(fixture.sessionId())).orElseThrow();
         sessionRepository.delete(session);
         sessionRepository.flush();
-
         assertTrue(sessionRepository.findById(UUID.fromString(fixture.sessionId())).isEmpty());
         assertTrue(followUpItemRepository.findBySessionIdAndStatusInOrderByQueueSequenceAsc(
                 fixture.sessionId(), SessionFollowUpItemRepository.OUTSTANDING_STATUSES).isEmpty());
         assertEquals(0, runsFor(fixture));
         assertTrue(messageRepository.findBySessionIdOrderByCreatedAtAsc(fixture.sessionId()).isEmpty());
     }
-
     @Test
     @Order(1)
     void preDispatchFailureTerminalizesChildAmbiguouslyAndPausesQueue() {
@@ -870,7 +755,6 @@ class FollowUpQueuePostgresIntegrationTest extends AbstractIntegrationTest {
         ChatRun parent = chatRunRepository.findById(UUID.fromString(parentRunId)).orElseThrow();
         parent.setStatus("failed");
         chatRunRepository.saveAndFlush(parent);
-
         UUID childOneId = UUID.randomUUID();
         assertTrue(queueService.admitHead(fixture.sessionId(),
                 context -> childAdmission(fixture, childOneId, context)).admitted());
@@ -880,12 +764,6 @@ class FollowUpQueuePostgresIntegrationTest extends AbstractIntegrationTest {
         childOne.setLeaseExpiresAt(null);
         chatRunRepository.saveAndFlush(childOne);
         queueService.settleTerminal(fixture.sessionId(), childOneId.toString(), "succeeded");
-
-        // No trigger says "the Session still has an in-flight run, so the child
-        // cannot own the dispatch slot": a Session may run several Runs, so
-        // the tail is dispatched instead of being failed. The contract under test:
-        // "child commit 后、Agent dispatch 前失败 ⇒ 收敛 ambiguous、queue 暂停、不重放"; it is
-        // driven by an unreadable attachment reference, which fails BEFORE dispatch starts.
         UUID childTwoId = UUID.randomUUID();
         var second = queueService.admitHead(fixture.sessionId(), context -> {
             FollowUpQueueService.ChildAdmission admission = childAdmission(fixture, childTwoId, context);
@@ -896,9 +774,6 @@ class FollowUpQueuePostgresIntegrationTest extends AbstractIntegrationTest {
             return admission;
         });
         assertTrue(second.admitted());
-
-        // The child dispatch runs after the admission transaction commits, so wait for the
-        // deterministic terminal rather than racing the accepted window.
         Awaitility.await().atMost(Duration.ofSeconds(10)).untilAsserted(() -> {
             ChatRun childTwo = chatRunRepository.findById(childTwoId).orElseThrow();
             assertEquals("ambiguous", childTwo.getStatus());
@@ -915,7 +790,6 @@ class FollowUpQueuePostgresIntegrationTest extends AbstractIntegrationTest {
                 fixture.sessionId(), "failure-first").orElseThrow();
         assertEquals(SessionFollowUpItem.STATUS_COMPLETED, consumed.getStatus());
     }
-
     @Test
     void stalePrincipalBindingAdmitsANullPrincipalChildThatFailsAtDispatch() {
         Fixture fixture = boundFixture();
@@ -928,20 +802,12 @@ class FollowUpQueuePostgresIntegrationTest extends AbstractIntegrationTest {
         ChatRun parent = chatRunRepository.findById(UUID.fromString(parentRunId)).orElseThrow();
         parent.setStatus("failed");
         chatRunRepository.saveAndFlush(parent);
-
-        // The conversation identity is the PRIMARY participant row; revoking the
-        // binding means removing that row, not clearing a Session column.
         sessionParticipantRepository
                 .findBySessionIdOrderByOrderIndexAsc(UUID.fromString(fixture.sessionId()))
                 .forEach(sessionParticipantRepository::delete);
-
         UUID childId = UUID.randomUUID();
-        // There is no send-time no-agent refusal: an unbound Session may
-        // still submit. The child is admitted with a NULL principal and then fails at dispatch,
-        // which is the fail-closed boundary (no agent ever runs).
         assertTrue(queueService.admitHead(
                 fixture.sessionId(), context -> childAdmission(fixture, childId, context)).admitted());
-
         assertEquals(2, runsFor(fixture));
         Awaitility.await().atMost(Duration.ofSeconds(10)).untilAsserted(() -> {
             ChatRun child = chatRunRepository.findById(childId).orElseThrow();
@@ -955,7 +821,6 @@ class FollowUpQueuePostgresIntegrationTest extends AbstractIntegrationTest {
         });
         assertEquals(1, messageRepository.findBySessionIdOrderByCreatedAtAsc(fixture.sessionId()).size());
     }
-
     @Test
     void cancelledParentPausesFifoAndContinueRollbackKeepsItPaused() {
         Fixture fixture = fixture();
@@ -969,7 +834,6 @@ class FollowUpQueuePostgresIntegrationTest extends AbstractIntegrationTest {
                     "cancelled-tail-2", new FollowUpCreateRequest(
                             "second follow-up", List.of(), branchId, null, null, null));
         });
-
         TransactionTemplate transaction = new TransactionTemplate(transactionManager);
         transaction.executeWithoutResult(status -> {
             sessionRepository.findByIdForUpdate(UUID.fromString(fixture.sessionId())).orElseThrow();
@@ -978,7 +842,6 @@ class FollowUpQueuePostgresIntegrationTest extends AbstractIntegrationTest {
             chatRunRepository.saveAndFlush(parent);
             queueService.settleTerminal(fixture.sessionId(), parentRunId, "cancelled");
         });
-
         List<com.cc01cc.p.xihe.cp.chat.entity.SessionFollowUpItem> paused = followUpItemRepository
                 .findBySessionIdAndStatusInOrderByQueueSequenceAsc(
                         fixture.sessionId(), SessionFollowUpItemRepository.OUTSTANDING_STATUSES);
@@ -986,20 +849,17 @@ class FollowUpQueuePostgresIntegrationTest extends AbstractIntegrationTest {
         assertTrue(paused.stream().allMatch((item) -> "paused".equals(item.getStatus())));
         assertTrue(paused.stream().allMatch((item) -> "parent_cancelled".equals(item.getPauseReason())));
         assertTrue(paused.stream().allMatch((item) -> parentRunId.equals(item.getPauseRunId().toString())));
-
         withTenant(fixture, () -> assertThrows(RollbackProbe.class,
                 () -> transaction.executeWithoutResult(status -> {
                     queueService.continueQueue(fixture.sessionId(), fixture.userId(), fixture.workspaceId());
                     throw new RollbackProbe();
                 })));
-
         List<com.cc01cc.p.xihe.cp.chat.entity.SessionFollowUpItem> afterRollback = followUpItemRepository
                 .findBySessionIdAndStatusInOrderByQueueSequenceAsc(
                         fixture.sessionId(), SessionFollowUpItemRepository.OUTSTANDING_STATUSES);
         assertEquals(2, afterRollback.size());
         assertTrue(afterRollback.stream().allMatch((item) -> "paused".equals(item.getStatus())));
     }
-
     private Fixture fixture() {
         User user = userRepository.saveAndFlush(new User("follow-up-" + UUID.randomUUID() + "@test.com", "hash", "Follow-up test"));
         String userId = user.getId().toString();
@@ -1011,13 +871,11 @@ class FollowUpQueuePostgresIntegrationTest extends AbstractIntegrationTest {
         Session persisted = sessionRepository.saveAndFlush(session);
         return new Fixture(userId, workspaceId, persisted.getId().toString());
     }
-
     private Fixture boundFixture() {
         User user = userRepository.saveAndFlush(new User("follow-up-bound-" + UUID.randomUUID() + "@test.com", "hash", "Follow-up test"));
         String userId = user.getId().toString();
         Workspace workspace = workspaceFixture.createOwnedWorkspace("Follow-up " + UUID.randomUUID(), userId);
         String workspaceId = workspace.getId().toString();
-
         AgentPrincipal principal = TestAgentPrincipals.newUserAgentPrincipal(UUID.fromString(userId));
         principal.setName("Follow-up admission principal");
         principal.setCreatedByUserId(userId);
@@ -1028,7 +886,6 @@ class FollowUpQueuePostgresIntegrationTest extends AbstractIntegrationTest {
         workspaceAgentRepository.saveAndFlush(new WorkspaceAgent(
                 principal.getId().toString(), workspaceId, objectMapper.createArrayNode()));
         workspaceFixture.bindWorkspaceRole(workspaceId, userId, WorkspaceRole.OWNER);
-
         Session session = new Session(workspaceId, userId, "Follow-up session");
         session.setId(UUID.randomUUID());
         ChatBindingTestSupport.bindNewChatConnection(session, providerConnectionRepository, apiRequestTemplates, userId);
@@ -1036,7 +893,6 @@ class FollowUpQueuePostgresIntegrationTest extends AbstractIntegrationTest {
         bindPrimaryParticipant(persisted.getId().toString(), principal.getId().toString());
         return new Fixture(userId, workspaceId, persisted.getId().toString());
     }
-
     private String activeRun(Fixture fixture) {
         String runId = UUID.randomUUID().toString();
         chatRunRepository.saveAndFlush(new ChatRun(runId, fixture.sessionId(), fixture.userId(),
@@ -1044,7 +900,6 @@ class FollowUpQueuePostgresIntegrationTest extends AbstractIntegrationTest {
                 "test-provider", "test-model", "none", "running"));
         return runId;
     }
-
     private static void withTenant(Fixture fixture, Runnable action) {
         TenantContext.setUserId(fixture.userId());
         TenantContext.setWorkspaceId(fixture.workspaceId());
@@ -1054,7 +909,6 @@ class FollowUpQueuePostgresIntegrationTest extends AbstractIntegrationTest {
             TenantContext.clear();
         }
     }
-
     private RaceFixture raceFixture(String suffix) {
         Fixture fixture = boundFixture();
         String parentRunId = activeRun(fixture);
@@ -1070,7 +924,6 @@ class FollowUpQueuePostgresIntegrationTest extends AbstractIntegrationTest {
                 .orElseThrow();
         return new RaceFixture(fixture, row.getId(), UUID.randomUUID());
     }
-
     private FollowUpQueueService.ChildAdmission childAdmission(Fixture fixture, UUID childRunId,
                                                                FollowUpQueueService.AdmissionContext context) {
         Session session = context.session();
@@ -1085,7 +938,6 @@ class FollowUpQueuePostgresIntegrationTest extends AbstractIntegrationTest {
         return new FollowUpQueueService.ChildAdmission(
                 created.run().getId(), created.userMessage().getId());
     }
-
     private void awaitSessionLockWait() {
         Awaitility.await().atMost(Duration.ofSeconds(3)).pollInterval(Duration.ofMillis(25))
                 .untilAsserted(() -> assertTrue(jdbcTemplate.queryForObject(
@@ -1095,7 +947,6 @@ class FollowUpQueuePostgresIntegrationTest extends AbstractIntegrationTest {
                         Integer.class) > 0,
                         "the contender must be blocked on the Session row lock"));
     }
-
     private AutoCloseable captureWakesInto(List<String> woken) {
         ApplicationListener<ApplicationEvent> listener = event -> {
             if (event instanceof PayloadApplicationEvent<?> payload
@@ -1106,7 +957,6 @@ class FollowUpQueuePostgresIntegrationTest extends AbstractIntegrationTest {
         applicationContext.addApplicationListener(listener);
         return () -> applicationContext.removeApplicationListener(listener);
     }
-
     private List<String> recoverAndCaptureWakes() {
         List<String> woken = new ArrayList<>();
         try (AutoCloseable wakeCapture = captureWakesInto(woken)) {
@@ -1117,7 +967,6 @@ class FollowUpQueuePostgresIntegrationTest extends AbstractIntegrationTest {
         }
         return woken;
     }
-
     private FollowUpQueueSnapshot snapshotAs(Fixture fixture) {
         TenantContext.setUserId(fixture.userId());
         TenantContext.setWorkspaceId(fixture.workspaceId());
@@ -1127,13 +976,11 @@ class FollowUpQueuePostgresIntegrationTest extends AbstractIntegrationTest {
             TenantContext.clear();
         }
     }
-
     private long runsFor(Fixture fixture) {
         return chatRunRepository.findAll().stream()
                 .filter(run -> fixture.sessionId().equals(run.getSessionId()))
                 .count();
     }
-
     private static void awaitLatch(CountDownLatch latch, String label) {
         try {
             if (!latch.await(10, TimeUnit.SECONDS)) {
@@ -1144,10 +991,7 @@ class FollowUpQueuePostgresIntegrationTest extends AbstractIntegrationTest {
             throw new IllegalStateException(label + " was interrupted", interrupted);
         }
     }
-
     private record Fixture(String userId, String workspaceId, String sessionId) {}
-
     private record RaceFixture(Fixture fixture, UUID itemId, UUID childRunId) {}
-
     private static final class RollbackProbe extends RuntimeException {}
 }

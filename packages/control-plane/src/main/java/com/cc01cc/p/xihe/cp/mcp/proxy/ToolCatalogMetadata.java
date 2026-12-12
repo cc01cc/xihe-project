@@ -2,28 +2,13 @@ package com.cc01cc.p.xihe.cp.mcp.proxy;
 
 import com.cc01cc.p.xihe.cp.policy.ToolFaceRegistry;
 import tools.jackson.databind.ObjectMapper;
-
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-/**
- * The single CP-owned catalog metadata for every MCP tool.
- *
- * <p>The metadata rides on the ordinary MCP {@code _meta} field, under one namespace, so no
- * parallel tool list is introduced: {@code tools/list} remains the only catalog. The Agent reads
- * the same field to decide which schemas enter the first provider request and which stay behind
- * {@code tool_search}/{@code tool_call}.</p>
- *
- * <p>Eager is deliberately small: the core file/exec faces plus the two CP faces that unlock other
- * capabilities. Everything else is deferred. A namespace or a name in {@link #ALWAYS_LOAD_NAMES}
- * is an explicit exception (for example image/video tools whose names the model sees in a task
- * before any search could name them).</p>
- */
 public final class ToolCatalogMetadata {
-
     public static final String META_NAMESPACE = "xihe/catalog";
     public static final String LOADING_EAGER = "eager";
     public static final String LOADING_DEFERRED = "deferred";
@@ -31,8 +16,6 @@ public final class ToolCatalogMetadata {
     public static final String RISK_MEDIUM = "medium";
     public static final String RISK_HIGH = "high";
     public static final String RISK_CRITICAL = "critical";
-
-    /** Schema bytes and token estimate for the declared provider face. */
     public record Reading(int total, int eager, int deferred, int alwaysLoad,
                           long allTokens, long declaredTokens) {
         public Map<String, Object> diagnostic() {
@@ -47,19 +30,14 @@ public final class ToolCatalogMetadata {
             return out;
         }
     }
-
     private static final Set<String> EAGER_NAMES = Set.of(
             "read_file", "read_file_range", "write_file", "edit_file", "apply_patch",
             "execute_command", "list_directory", "glob", "grep", "get_file_info",
             "skill_read", "spawn_agent", "acquire_credential");
-
-    /** Name families whose whole namespace is explicit-load; a media task names these up front. */
     private static final Set<String> ALWAYS_LOAD_NAMESPACES = Set.of(
             "media", "image", "video", "mcp:media", "mcp:image", "mcp:video");
-
     private static final Set<String> ALWAYS_LOAD_NAMES = Set.of(
             "browser_take_screenshot", "extract_pdf_text");
-
     private static final Map<String, String> ZH_NAMES = Map.ofEntries(
             Map.entry("read_file", "读取文件"),
             Map.entry("read_file_range", "分段读取文件"),
@@ -93,7 +71,6 @@ public final class ToolCatalogMetadata {
             Map.entry("scratchpad_clear", "清空草稿"),
             Map.entry("scratchpad_read", "读取草稿"),
             Map.entry("scratchpad_overview", "草稿概览"));
-
     private static final Map<String, String> ZH_DESCRIPTIONS = Map.ofEntries(
             Map.entry("read_file", "读取工作区文件内容。"),
             Map.entry("read_file_range", "读取工作区文件的一段内容。"),
@@ -123,12 +100,9 @@ public final class ToolCatalogMetadata {
             Map.entry("scratchpad_clear", "清空笔记本正文。"),
             Map.entry("scratchpad_read", "分段读取笔记本。"),
             Map.entry("scratchpad_overview", "列出草稿容器中的笔记本。"));
-
     private static final ToolFaceRegistry FACES = new ToolFaceRegistry();
-
     private ToolCatalogMetadata() {
     }
-
     public static String namespaceFor(String serverId) {
         if (McpProxyConstants.CP_MCP_SERVER_ID.equals(serverId)) {
             return "cp";
@@ -138,29 +112,19 @@ public final class ToolCatalogMetadata {
         }
         return "mcp:" + serverId;
     }
-
-    /**
-     * One user-facing action label for an approval card. Known tools reuse the same
-     * Chinese catalog name that {@link #catalog} publishes; an unknown tool gets a stable
-     * "执行工具 {name}" fallback instead of the internal wire name standing alone. No second
-     * name table is introduced here.
-     */
     public static String actionLabel(String name) {
         if (name == null || name.isBlank()) {
             return "执行工具";
         }
         return ZH_NAMES.getOrDefault(name, "执行工具 " + name);
     }
-
     public static boolean alwaysLoad(String name, String namespace) {
         return ALWAYS_LOAD_NAMES.contains(name) || ALWAYS_LOAD_NAMESPACES.contains(namespace);
     }
-
     public static String loading(String name, String namespace) {
         return alwaysLoad(name, namespace) || EAGER_NAMES.contains(name)
                 ? LOADING_EAGER : LOADING_DEFERRED;
     }
-
     public static String risk(String name) {
         try {
             String action = FACES.faceOf(name).actionClass();
@@ -177,15 +141,11 @@ public final class ToolCatalogMetadata {
                     || ToolFaceRegistry.ACTION_NETWORK.equals(action)) {
                 return RISK_HIGH;
             }
-            // E.g. an explicitly classified custom face: higher bucket is still the safe one.
             return RISK_HIGH;
         } catch (RuntimeException unknownFace) {
-            // Unknown is not low: it is an unclassified face, and the higher bucket is the safe one.
             return RISK_HIGH;
         }
     }
-
-    /** A copy of the tool with the CP metadata attached under the protocol `_meta` field. */
     @SuppressWarnings("unchecked")
     public static Map<String, Object> enrich(Map<String, Object> tool, String serverId) {
         Object rawName = tool.get("name");
@@ -206,27 +166,18 @@ public final class ToolCatalogMetadata {
         copy.put("_meta", meta);
         return copy;
     }
-
-    /**
-     * The same catalog metadata that {@link #enrich} publishes under {@code _meta}, without the
-     * MCP envelope. The descriptor resource view consumes this helper so built-in tools and MCP
-     * tools cannot drift into two separate namespace/load/risk tables.
-     */
     public static Map<String, Object> catalog(String name, String serverId, String description) {
         String namespace = namespaceFor(serverId);
         boolean alwaysLoadFlag = alwaysLoad(name, namespace);
         String loading = alwaysLoadFlag || EAGER_NAMES.contains(name)
                 ? LOADING_EAGER : LOADING_DEFERRED;
         String englishDescription = description == null ? "" : description;
-
         Map<String, Object> displayName = new LinkedHashMap<>();
         displayName.put("en", name);
         displayName.put("zh", ZH_NAMES.getOrDefault(name, name));
-
         Map<String, Object> descriptions = new LinkedHashMap<>();
         descriptions.put("en", englishDescription);
         descriptions.put("zh", ZH_DESCRIPTIONS.getOrDefault(name, englishDescription));
-
         Map<String, Object> catalog = new LinkedHashMap<>();
         catalog.put("namespace", namespace);
         catalog.put("loading", loading);
@@ -236,7 +187,6 @@ public final class ToolCatalogMetadata {
         catalog.put("description", descriptions);
         return catalog;
     }
-
     @SuppressWarnings("unchecked")
     public static Map<String, Object> metadataOf(Map<String, Object> tool) {
         Object meta = tool.get("_meta");
@@ -246,12 +196,9 @@ public final class ToolCatalogMetadata {
         Object catalog = outer.get(META_NAMESPACE);
         return catalog instanceof Map<?, ?> map ? (Map<String, Object>) map : Map.of();
     }
-
     public static boolean isDeferred(Map<String, Object> tool) {
         return LOADING_DEFERRED.equals(String.valueOf(metadataOf(tool).get("loading")));
     }
-
-    /** Enrich every tool with the server id its issued name maps to. */
     public static List<Map<String, Object>> enrichAll(
             List<Map<String, Object>> tools, Map<String, String> mapping) {
         List<Map<String, Object>> enriched = new ArrayList<>(tools.size());
@@ -262,8 +209,6 @@ public final class ToolCatalogMetadata {
         }
         return enriched;
     }
-
-    /** Reading over the full catalog and over only the schemas the first provider request declares. */
     public static Reading measure(List<Map<String, Object>> tools, ObjectMapper json) {
         int eager = 0;
         int deferred = 0;
@@ -286,8 +231,6 @@ public final class ToolCatalogMetadata {
         }
         return new Reading(tools.size(), eager, deferred, alwaysLoad, allTokens, declaredTokens);
     }
-
-    /** The tools whose full schema a first provider request may declare. */
     public static List<Map<String, Object>> declaredOnly(List<Map<String, Object>> tools) {
         List<Map<String, Object>> declared = new ArrayList<>(tools.size());
         for (Map<String, Object> tool : tools) {
@@ -297,7 +240,6 @@ public final class ToolCatalogMetadata {
         }
         return declared;
     }
-
     private static long tokens(Map<String, Object> tool, ObjectMapper json) {
         try {
             return Math.max(1L, json.writeValueAsString(tool).length() / 4L);

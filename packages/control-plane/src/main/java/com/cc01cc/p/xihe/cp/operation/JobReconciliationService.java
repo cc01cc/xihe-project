@@ -6,28 +6,18 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
-
 import java.time.Duration;
 import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-/**
- * 周期对账：档案中 status=running 的 job——
- * 逐个走 Runtime {@code get_background_process}（只查档案内 jobId，不扫全容器），
- * 把 Agent 永远不会再查询的终态回填进档案；job 在容器里消失（容器重建/TTL异常）
- * 且不可达判空失败时收敛为 orphaned，不留悬空 running。
- */
 @Component
 public class JobReconciliationService {
-
     private static final Logger logger = LoggerFactory.getLogger(JobReconciliationService.class);
-
     private final JobStateService jobStateService;
     private final RuntimeJobClient runtimeJobClient;
     private final Duration window;
-
     public JobReconciliationService(
             JobStateService jobStateService,
             RuntimeJobClient runtimeJobClient,
@@ -36,7 +26,6 @@ public class JobReconciliationService {
         this.runtimeJobClient = runtimeJobClient;
         this.window = Duration.ofHours(windowHours);
     }
-
     @Scheduled(fixedDelayString = "${cp.job.reconcile-interval-ms:300000}",
             initialDelayString = "${cp.job.reconcile-initial-delay-ms:120000}")
     public void reconcileRunningJobs() {
@@ -45,9 +34,6 @@ public class JobReconciliationService {
         if (candidates.isEmpty()) {
             return;
         }
-        // Runtime 重启判据 = bootId 变化。
-        // 进程重启后旧 handle 一律失效：记录过旧 bootId 的 active Job 落
-        // interrupted（cancelReason=runtime_restart），不自动重放。
         int interrupted = 0;
         String currentBootId = runtimeJobClient.runtimeBootId();
         if (currentBootId != null) {
@@ -64,7 +50,6 @@ public class JobReconciliationService {
         int orphaned = 0;
         int unreachable = 0;
         for (JobStateService.JobStateRef ref : candidates) {
-            // 写入键 = domain jobId；chat MCP 行的 itemId 为 null 也不跳过。
             if (ref.workspaceJobId() == null || ref.jobId() == null) {
                 continue;
             }

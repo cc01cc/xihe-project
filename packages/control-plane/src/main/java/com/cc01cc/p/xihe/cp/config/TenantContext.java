@@ -1,79 +1,56 @@
 package com.cc01cc.p.xihe.cp.config;
 
 import org.springframework.http.HttpStatus;
-
 import java.util.Set;
 import java.util.UUID;
 
 public final class TenantContext {
-
     private static final ThreadLocal<String> currentUserId = new ThreadLocal<>();
     private static final ThreadLocal<String> currentWorkspaceId = new ThreadLocal<>();
     private static final ThreadLocal<String> currentWorkspacePath = new ThreadLocal<>();
     private static final ThreadLocal<Set<String>> CURRENT_CAPABILITIES = new ThreadLocal<>();
     private static final ThreadLocal<String> currentWorkspaceRole = new ThreadLocal<>();
     private static final ThreadLocal<String> currentWorkspaceSource = new ThreadLocal<>();
-
     public static void setUserId(String userId) {
         currentUserId.set(userId);
     }
-
     public static String getUserId() {
         return currentUserId.get();
     }
-
-    /**
-     * The request's capability projection of the subject's role bindings
-     * ({@code cap:instance:super} / {@code cap:instance:admin}). Decisions read this — or, for
-     * workspace-scoped questions, {@code AuthzContext.canWorkspaceAdmin(wsId)}. The role string
-     * below is a display/guard carrier only.
-     */
     public static void setCapabilities(Set<String> capabilities) {
         CURRENT_CAPABILITIES.set(capabilities == null ? Set.of() : Set.copyOf(capabilities));
     }
-
     public static Set<String> getCapabilities() {
         Set<String> capabilities = CURRENT_CAPABILITIES.get();
         return capabilities == null ? Set.of() : capabilities;
     }
-
     public static boolean hasCapability(String capability) {
         return capability != null && getCapabilities().contains(capability);
     }
-
     public static void setWorkspaceId(String workspaceId) {
         currentWorkspaceId.set(workspaceId);
     }
-
     public static String getWorkspaceId() {
         return currentWorkspaceId.get();
     }
-
     public static void setWorkspacePath(String path) {
         currentWorkspacePath.set(path);
     }
-
     public static String getWorkspacePath() {
         return currentWorkspacePath.get();
     }
-
     public static void setWorkspaceRole(String role) {
         currentWorkspaceRole.set(role);
     }
-
     public static String getWorkspaceRole() {
         return currentWorkspaceRole.get();
     }
-
-    /** How the workspace was resolved (header|claim|default); null when unset. */
     public static void setWorkspaceSource(String source) {
         currentWorkspaceSource.set(source);
     }
-
     public static String getWorkspaceSource() {
         return currentWorkspaceSource.get();
     }
-
     public static void clear() {
         currentUserId.remove();
         currentWorkspaceId.remove();
@@ -82,12 +59,6 @@ public final class TenantContext {
         currentWorkspaceRole.remove();
         currentWorkspaceSource.remove();
     }
-
-    /**
-     * Normalize an explicit workspace id from a header/query value.
-     * Blank means "not provided"; malformed values are a client error, never a
-     * 500 from {@link UUID#fromString(String)}.
-     */
     public static String normalizeWorkspaceId(String value) {
         if (value == null || value.isBlank()) {
             return null;
@@ -99,11 +70,6 @@ public final class TenantContext {
                     "X-Workspace-Id must be a UUID");
         }
     }
-
-    /**
-     * Reject explicit workspace ids that do not match the effective
-     * request context instead of letting a query/header silently override it.
-     */
     public static void requireWorkspaceMatches(String value) {
         if (value == null || value.isBlank()) {
             return;
@@ -112,8 +78,6 @@ public final class TenantContext {
         try {
             normalized = UUID.fromString(value.trim()).toString();
         } catch (IllegalArgumentException e) {
-            // Leave the malformed-id answer to the caller so it keeps its own
-            // error shape (INVALID_REQUEST vs INVALID_WORKSPACE_ID for the tenant header).
             return;
         }
         if (!normalized.equalsIgnoreCase(currentWorkspaceId.get())) {
@@ -121,7 +85,5 @@ public final class TenantContext {
                     "Workspace access denied");
         }
     }
-
     private TenantContext() {}
 }
-

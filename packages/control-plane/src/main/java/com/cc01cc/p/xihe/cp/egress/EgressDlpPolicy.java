@@ -3,43 +3,22 @@ package com.cc01cc.p.xihe.cp.egress;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
-
 import java.net.URI;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 
-/**
- * DLP policy for credential-bearing outbound tool calls.
- *
- * <p>The policy is a side-channel decision, not a second URL allowlist:
- * {@link OutboundUrlPolicy} remains the structural network gate. Observe and
- * warn never block. Enforce blocks only when a credential is used against an
- * unbound host or a host bound to a different credential.</p>
- */
 @Component
 public class EgressDlpPolicy {
-
     public enum Mode { OBSERVE, WARN, ENFORCE }
-
     public enum Scope { PROVIDER, CONNECTION, TOOL, TARGET }
-
     public enum Outcome { OBSERVED, WARNED, ENFORCED }
-
     public record Binding(String scope, String key, Mode mode) {}
-
-    /**
-     * Read-only binding facts. Implementations must return only host names
-     * already persisted on provider connections; they must never resolve DNS
-     * or widen the network allowlist.
-     */
     public interface BindingResolver {
         Optional<BindingFacts> find(String credentialId);
-
         BindingResolver EMPTY = credentialId -> Optional.empty();
     }
-
     public record BindingFacts(String credentialId, String boundHost) {
         public BindingFacts {
             if (credentialId == null || credentialId.isBlank()) {
@@ -47,7 +26,6 @@ public class EgressDlpPolicy {
             }
         }
     }
-
     public record Decision(
             Outcome outcome,
             Mode mode,
@@ -55,31 +33,25 @@ public class EgressDlpPolicy {
             String reason,
             String targetHost,
             boolean credentialTargetBound) {
-
         public boolean blocked() {
             return outcome == Outcome.ENFORCED;
         }
     }
-
     private final Mode defaultMode;
     private final List<Binding> bindings;
-
     @Autowired
     public EgressDlpPolicy(
             @Value("${cp.egress.dlp.mode:observe}") String mode,
             @Value("${cp.egress.dlp.bindings:}") String bindings) {
         this(parseMode(mode), parseBindings(bindings));
     }
-
     public EgressDlpPolicy(Mode defaultMode, List<Binding> bindings) {
         this.defaultMode = defaultMode == null ? Mode.OBSERVE : defaultMode;
         this.bindings = List.copyOf(bindings == null ? List.of() : bindings);
     }
-
     public static EgressDlpPolicy observeByDefault() {
         return new EgressDlpPolicy(Mode.OBSERVE, List.of());
     }
-
     public Decision evaluate(String host, BindingFacts facts, String credentialId, String toolName) {
         String targetHost = normalizeHost(host);
         String boundHost = facts == null ? null : facts.boundHost();
@@ -88,7 +60,6 @@ public class EgressDlpPolicy {
         boolean credentialMatches = facts != null
                 && credentialId != null
                 && credentialId.equals(facts.credentialId());
-
         String reason;
         if (targetHost.isBlank()) {
             reason = "target_host_unresolved";
@@ -103,7 +74,6 @@ public class EgressDlpPolicy {
         } else {
             reason = "credential_target_bound";
         }
-
         Mode mode = resolveMode(toolName, targetHost);
         boolean violation = !targetHost.isBlank()
                 && (facts == null || !targetBound || !credentialMatches);
@@ -117,7 +87,6 @@ public class EgressDlpPolicy {
         return new Decision(outcome, mode, resolveScope(toolName, targetHost),
                 reason, targetHost, targetBound && credentialMatches);
     }
-
     private Mode resolveMode(String toolName, String targetHost) {
         for (Binding binding : bindings) {
             if (matches(binding, toolName, targetHost)) {
@@ -126,7 +95,6 @@ public class EgressDlpPolicy {
         }
         return defaultMode;
     }
-
     private Scope resolveScope(String toolName, String targetHost) {
         for (Binding binding : bindings) {
             if (matches(binding, toolName, targetHost)) {
@@ -135,7 +103,6 @@ public class EgressDlpPolicy {
         }
         return targetHost == null || targetHost.isBlank() ? Scope.TOOL : Scope.TARGET;
     }
-
     private static boolean matches(Binding binding, String toolName, String targetHost) {
         if (binding == null || binding.key() == null || binding.key().isBlank()) {
             return false;
@@ -149,7 +116,6 @@ public class EgressDlpPolicy {
             default -> true;
         };
     }
-
     private static Mode parseMode(String raw) {
         if (raw == null || raw.isBlank()) {
             return Mode.OBSERVE;
@@ -161,7 +127,6 @@ public class EgressDlpPolicy {
                     "cp.egress.dlp.mode must be observe, warn or enforce", invalid);
         }
     }
-
     private static List<Binding> parseBindings(String raw) {
         List<Binding> parsed = new ArrayList<>();
         if (raw == null || raw.isBlank()) {
@@ -189,7 +154,6 @@ public class EgressDlpPolicy {
         }
         return parsed;
     }
-
     static String normalizeHost(String host) {
         if (host == null) {
             return "";
@@ -200,7 +164,6 @@ public class EgressDlpPolicy {
         }
         return value;
     }
-
     public static String hostFromUrl(String url) {
         if (url == null || url.isBlank()) {
             return "";

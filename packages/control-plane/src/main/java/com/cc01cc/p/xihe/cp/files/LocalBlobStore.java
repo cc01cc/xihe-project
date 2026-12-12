@@ -23,21 +23,11 @@ import java.util.Set;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
-/**
- * Local content-addressed blob store.
- *
- * <p>A write is staged in the same filesystem, fsynced, and atomically moved
- * to {@code objects/ab/cd/<sha256>}. The database is written by the caller
- * after this method returns; a failed database transaction can therefore
- * leave only a GC-eligible object, never a row pointing at missing bytes.</p>
- */
 public final class LocalBlobStore implements BlobStore {
-
     private static final int BUFFER_SIZE = 64 * 1024;
     private static final Pattern SHA256 = Pattern.compile("^[0-9a-f]{64}$");
     private static final Pattern STORAGE_KEY =
             Pattern.compile("^[0-9a-f]{2}/[0-9a-f]{2}/[0-9a-f]{64}$");
-
     private final Path root;
     private final Path staging;
     private final Path objects;
@@ -45,19 +35,15 @@ public final class LocalBlobStore implements BlobStore {
     private final Path quarantine;
     private final long totalQuotaBytes;
     private final String rootId;
-
     public LocalBlobStore(Path basePath) {
         this(BlobStorageRoot.DEFAULT_ROOT_ID, basePath, Long.MAX_VALUE);
     }
-
     public LocalBlobStore(Path basePath, long totalQuotaBytes) {
         this(BlobStorageRoot.DEFAULT_ROOT_ID, basePath, totalQuotaBytes);
     }
-
     public LocalBlobStore(String rootId, Path basePath, long totalQuotaBytes) {
         this(rootId, basePath, totalQuotaBytes, true);
     }
-
     public LocalBlobStore(
             String rootId, Path basePath, long totalQuotaBytes, boolean createRoot) {
         if (basePath == null) {
@@ -77,18 +63,15 @@ public final class LocalBlobStore implements BlobStore {
         this.quarantine = prepareChild(root, "quarantine");
         this.totalQuotaBytes = totalQuotaBytes;
     }
-
     @Override
     public String rootId() {
         return rootId;
     }
-
     @Override
     public boolean available() {
         return Files.isDirectory(root, LinkOption.NOFOLLOW_LINKS)
                 && !Files.isSymbolicLink(root);
     }
-
     @Override
     public long remainingCapacityBytes() {
         if (!available()) {
@@ -106,7 +89,6 @@ public final class LocalBlobStore implements BlobStore {
             return 0;
         }
     }
-
     @Override
     public StoredBlob put(InputStream input, long maxBytes) {
         if (input == null) {
@@ -138,7 +120,6 @@ public final class LocalBlobStore implements BlobStore {
             deleteQuietly(staged);
         }
     }
-
     @Override
     public Optional<BlobStat> stat(String storageKey) {
         Path path = objectPath(storageKey);
@@ -154,7 +135,6 @@ public final class LocalBlobStore implements BlobStore {
                     "Could not read blob metadata", e);
         }
     }
-
     @Override
     public InputStream open(String storageKey) throws IOException {
         Path path = objectPath(storageKey);
@@ -165,7 +145,6 @@ public final class LocalBlobStore implements BlobStore {
         requireRegularFile(path);
         return Files.newInputStream(path, LinkOption.NOFOLLOW_LINKS);
     }
-
     @Override
     public byte[] readRange(String storageKey, long offset, int length) throws IOException {
         if (offset < 0 || length < 0) {
@@ -196,7 +175,6 @@ public final class LocalBlobStore implements BlobStore {
         }
         return result;
     }
-
     @Override
     public boolean delete(String storageKey) throws IOException {
         Path path = objectPath(storageKey);
@@ -210,7 +188,6 @@ public final class LocalBlobStore implements BlobStore {
         Files.delete(path);
         return true;
     }
-
     @Override
     public List<String> listObjectKeys() {
         try (Stream<Path> paths = Files.walk(objects)) {
@@ -224,7 +201,6 @@ public final class LocalBlobStore implements BlobStore {
                     "Could not enumerate blob objects", e);
         }
     }
-
     @Override
     public int sweepOrphans(Set<String> referencedKeys, Instant modifiedBefore) throws IOException {
         if (modifiedBefore == null) {
@@ -242,7 +218,6 @@ public final class LocalBlobStore implements BlobStore {
         }
         return removed;
     }
-
     @Override
     public int sweepStaging(Instant modifiedBefore) throws IOException {
         if (modifiedBefore == null) {
@@ -262,7 +237,6 @@ public final class LocalBlobStore implements BlobStore {
         }
         return removed;
     }
-
     private DigestResult writeStaged(InputStream input, Path staged, long maxBytes)
             throws IOException {
         MessageDigest digest = sha256();
@@ -290,7 +264,6 @@ public final class LocalBlobStore implements BlobStore {
         }
         return new DigestResult(HexFormat.of().formatHex(digest.digest()), total);
     }
-
     private void moveIntoPlace(Path staged, Path target, long expectedSize) throws IOException {
         try {
             Files.move(staged, target, StandardCopyOption.ATOMIC_MOVE);
@@ -303,7 +276,6 @@ public final class LocalBlobStore implements BlobStore {
         }
         verifyObject(target, expectedSize);
     }
-
     private void ensureQuota(long additionalBytes) {
         long used = usedBytes();
         if (used > totalQuotaBytes - additionalBytes) {
@@ -311,7 +283,6 @@ public final class LocalBlobStore implements BlobStore {
                     "Blob storage quota would be exceeded");
         }
     }
-
     private long usedBytes() {
         try (Stream<Path> paths = Files.walk(objects)) {
             return paths.filter(path -> Files.isRegularFile(path, LinkOption.NOFOLLOW_LINKS))
@@ -322,7 +293,6 @@ public final class LocalBlobStore implements BlobStore {
                     "Could not measure blob storage usage", e);
         }
     }
-
     private long fileSize(Path path) {
         try {
             return Files.size(path);
@@ -331,7 +301,6 @@ public final class LocalBlobStore implements BlobStore {
                     "Could not measure a blob object", e);
         }
     }
-
     private Path createStagingFile() {
         try {
             return Files.createTempFile(staging, "blob-", ".part");
@@ -340,7 +309,6 @@ public final class LocalBlobStore implements BlobStore {
                     "Could not create a staging blob", e);
         }
     }
-
     private void ensureObjectParent(Path target) throws IOException {
         Path parent = target.getParent();
         if (Files.exists(parent, LinkOption.NOFOLLOW_LINKS)) {
@@ -354,7 +322,6 @@ public final class LocalBlobStore implements BlobStore {
         }
         requireContained(parent.toRealPath(), objects);
     }
-
     private void verifyObject(Path path, long expectedSize) throws IOException {
         requireRegularFile(path);
         if (Files.size(path) != expectedSize) {
@@ -362,14 +329,12 @@ public final class LocalBlobStore implements BlobStore {
                     "Blob object size does not match its digest");
         }
     }
-
     private static void requireRegularFile(Path path) throws IOException {
         if (Files.isSymbolicLink(path) || !Files.isRegularFile(path, LinkOption.NOFOLLOW_LINKS)) {
             throw new BlobStoreException(BlobStoreException.Code.CORRUPT,
                     "Blob object is not a regular file");
         }
     }
-
     private Path objectPath(String storageKey) {
         if (storageKey == null || !STORAGE_KEY.matcher(storageKey).matches()) {
             throw new BlobStoreException(BlobStoreException.Code.INVALID_KEY,
@@ -380,7 +345,6 @@ public final class LocalBlobStore implements BlobStore {
         requireNoLinkedSegments(path);
         return path;
     }
-
     private void requireNoLinkedSegments(Path path) {
         Path relative = objects.relativize(path);
         Path current = objects;
@@ -402,14 +366,12 @@ public final class LocalBlobStore implements BlobStore {
             }
         }
     }
-
     private static String keyFor(String sha256) {
         if (sha256 == null || !SHA256.matcher(sha256).matches()) {
             throw new IllegalArgumentException("SHA-256 digest is invalid");
         }
         return sha256.substring(0, 2) + "/" + sha256.substring(2, 4) + "/" + sha256;
     }
-
     private static MessageDigest sha256() {
         try {
             return MessageDigest.getInstance("SHA-256");
@@ -417,12 +379,10 @@ public final class LocalBlobStore implements BlobStore {
             throw new IllegalStateException("SHA-256 is unavailable", e);
         }
     }
-
     private static boolean olderThan(Path path, Instant cutoff) throws IOException {
         return Files.getLastModifiedTime(path, LinkOption.NOFOLLOW_LINKS)
                 .toInstant().isBefore(cutoff);
     }
-
     private static void requireContained(Path candidate, Path base) {
         String child = candidate.toAbsolutePath().normalize().toString()
                 .replace('\\', '/').toLowerCase(java.util.Locale.ROOT);
@@ -433,7 +393,6 @@ public final class LocalBlobStore implements BlobStore {
                     "Blob path escapes its configured root");
         }
     }
-
     private static Path prepareDirectory(Path raw, boolean createRoot) {
         Path absolute = raw.toAbsolutePath().normalize();
         try {
@@ -455,7 +414,6 @@ public final class LocalBlobStore implements BlobStore {
                     "Could not prepare the blob root", e);
         }
     }
-
     private static Path prepareChild(Path root, String name) {
         Path child = root.resolve(name).normalize();
         try {
@@ -473,17 +431,14 @@ public final class LocalBlobStore implements BlobStore {
                     "Could not prepare a blob child directory", e);
         }
     }
-
     private static void deleteQuietly(Path path) {
         try {
             if (path != null) {
                 Files.deleteIfExists(path);
             }
         } catch (IOException ignored) {
-            // A failed cleanup is a staging orphan; the staging GC owns it.
         }
     }
-
     private record DigestResult(String sha256, long size) {
     }
 }

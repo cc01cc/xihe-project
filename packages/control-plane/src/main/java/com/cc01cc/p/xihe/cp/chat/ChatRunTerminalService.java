@@ -30,7 +30,6 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
-
 import java.time.Instant;
 import java.util.Collection;
 import java.util.HashMap;
@@ -39,50 +38,33 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-/**
- * The only CP owner that commits a ChatRun terminal state.
- *
- * <p>The ChatRun row is the single root: the terminal transition, its
- * {@code chat_run_history} row, the spawn waiting-link settlement, the Inbox
- * notice and (when the relay supplied it) the {@code llm.usage} ContextEvent all
- * commit in one transaction.</p>
- */
 @Service
 public class ChatRunTerminalService {
     private static final Logger logger = LoggerFactory.getLogger(ChatRunTerminalService.class);
     private static final String TERMINAL_APPLICATION_NAME_PREFIX = "xihe-terminal-";
-    /** Payload-only serializer for the safe terminal history facts. */
     private static final ObjectMapper SHARED_OBJECT_MAPPER = new ObjectMapper();
-
-    /** Who owned the terminal write; also selects the history event type. */
     public enum TerminalSource {
         STREAM(ChatRunHistory.EVENT_TERMINAL, ChatRunHistory.SOURCE_STREAM),
         CANCELLATION(ChatRunHistory.EVENT_CANCEL, ChatRunHistory.SOURCE_CANCELLATION),
         RECONCILIATION(ChatRunHistory.EVENT_RECOVERY, ChatRunHistory.SOURCE_RECONCILIATION);
-
         private final String eventType;
         private final String source;
-
         TerminalSource(String eventType, String source) {
             this.eventType = eventType;
             this.source = source;
         }
-
         public String eventType() {
             return eventType;
         }
-
         public String source() {
             return source;
         }
     }
-
     public enum Outcome {
         COMMITTED,
         NOT_FOUND,
         LOST
     }
-
     public record TerminalRequest(
             String runId,
             Collection<String> expectedStatuses,
@@ -93,29 +75,12 @@ public class ChatRunTerminalService {
             int tokenCount,
             int assistantChars,
             TerminalSource source,
-            /** Relay in-memory usage payload (cost-enriched) or {@code null}. */
             Object usagePayload,
-            /**
-             * Exhausted run-budget dimension (turns/elapsed_seconds/tokens)
-             * when the run converged via {@code RUN_BUDGET_EXHAUSTED}; recorded in the
-             * durable history payload, {@code null} for every other terminal path.
-             */
             String budgetDimension,
-            /**
-             * The Agent's inbound truncation marker, parsed from the same
-             * {@code done} payload that is relayed to the UI; persisted verbatim into
-             * {@code chat_runs.context_truncation}. {@code null} = nothing was dropped (never {}).
-             */
             JsonNode contextTruncation) {
         public TerminalRequest {
             expectedStatuses = expectedStatuses == null ? List.of() : List.copyOf(expectedStatuses);
         }
-
-        /**
-         * Convenience for every non-budget terminal path (recovery, reconciliation,
-         * cancellation, follow-up dispatch): the canonical constructor keeps
-         * {@code budgetDimension}/{@code contextTruncation} last and this overload supplies null.
-         */
         public TerminalRequest(String runId, Collection<String> expectedStatuses, String status,
                                String terminalOutcome, String errorCode, String errorDetail,
                                int tokenCount, int assistantChars, TerminalSource source,
@@ -123,11 +88,6 @@ public class ChatRunTerminalService {
             this(runId, expectedStatuses, status, terminalOutcome, errorCode, errorDetail,
                     tokenCount, assistantChars, source, usagePayload, null, null);
         }
-
-        /**
-         * Budget-aware convenience for the non-relay terminal paths (cancellation / reconciliation /
-         * recovery): they never carry an inbound truncation marker, so it stays null.
-         */
         public TerminalRequest(String runId, Collection<String> expectedStatuses, String status,
                                String terminalOutcome, String errorCode, String errorDetail,
                                int tokenCount, int assistantChars, TerminalSource source,
@@ -136,13 +96,11 @@ public class ChatRunTerminalService {
                     tokenCount, assistantChars, source, usagePayload, budgetDimension, null);
         }
     }
-
     public record TerminalResult(Outcome outcome, String currentStatus) {
         public boolean committed() {
             return outcome == Outcome.COMMITTED;
         }
     }
-
     private record ParentLink(
             UUID sessionId,
             UUID runId,
@@ -150,18 +108,12 @@ public class ChatRunTerminalService {
             boolean missing,
             boolean alreadyTerminal,
             String currentStatus) {}
-
     private final DbLockTimeout dbLockTimeout;
     private final String datasourceUrl;
     private final EntityManager entityManager;
     private final ChatRunRepository chatRuns;
     private final SessionRepository sessions;
     private final ApprovalService approvalService;
-    /**
-     * A terminal run must never leave a question waiting. The settle runs inside the winner's
-     * terminal transaction — the same ordering rule as {@link ApprovalService}'s terminal expiry —
-     * so a rolled-back termination rolls the settle back too.
-     */
     private final UserQuestionService userQuestionService;
     private final ChatRunHistoryWriter historyWriter;
     private final EventStoreService eventStoreService;
@@ -176,14 +128,8 @@ public class ChatRunTerminalService {
     private final com.cc01cc.p.xihe.cp.policy.ResourceGovernor governor;
     private final TriggerEventPublisher triggerEvents;
     private final org.springframework.context.ApplicationEventPublisher eventPublisher; private final com.cc01cc.p.xihe.cp.auth.AgentRunTokenService agentRunTokens;
-
-    /**
-     * Optional so the large historical constructor surface in tests stays valid.
-     * Production always supplies it; without it the terminal write is unchanged.
-     */
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private SpawnChildJoinProjection childJoins;
-
     public ChatRunTerminalService(
             DbLockTimeout dbLockTimeout,
             @Value("${spring.datasource.url:}") String datasourceUrl,
@@ -204,9 +150,6 @@ public class ChatRunTerminalService {
             ChatRunTransportService transportAttempts,
             com.cc01cc.p.xihe.cp.policy.ResourceGovernor governor,
             TriggerEventPublisher triggerEvents,
-            // The terminal choke point also signals run termination to the wake
-            // fan-out (`ChatRunTerminalizedEvent`); until now nothing published it, so every awaiter
-            // sat until its timeout and starved later rounds on the per-session executor.
             @org.springframework.beans.factory.annotation.Autowired(required = false)
             org.springframework.context.ApplicationEventPublisher eventPublisher, com.cc01cc.p.xihe.cp.auth.AgentRunTokenService agentRunTokens) {
         this.dbLockTimeout = dbLockTimeout;
@@ -230,7 +173,6 @@ public class ChatRunTerminalService {
         this.triggerEvents = triggerEvents;
         this.eventPublisher = eventPublisher; this.agentRunTokens = agentRunTokens;
     }
-
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public TerminalResult terminalize(TerminalRequest request) {
         dbLockTimeout.apply();
@@ -251,7 +193,6 @@ public class ChatRunTerminalService {
                     runId, sessionId);
             return new TerminalResult(Outcome.NOT_FOUND, null);
         }
-
         ParentLink parentLink = lockParentLink(sessionLocator, runId);
         if (parentLink != null && parentLink.alreadyTerminal()) {
             return new TerminalResult(Outcome.LOST, parentLink.currentStatus());
@@ -278,7 +219,6 @@ public class ChatRunTerminalService {
         if (!request.expectedStatuses().contains(run.getStatus())) {
             return new TerminalResult(Outcome.LOST, run.getStatus());
         }
-
         String fromStatus = run.getStatus();
         Instant terminalAt = Instant.now();
         int changed = chatRuns.terminalTransition(runId, request.expectedStatuses(), request.status(),
@@ -288,34 +228,15 @@ public class ChatRunTerminalService {
             return new TerminalResult(Outcome.LOST, run.getStatus());
         }
         entityManager.refresh(run); agentRunTokens.revokeForRun(runId);
-        // The child summary/error/state belongs to the SAME terminal transaction as
-        // the ChatRun transition. A lost after-commit event can no longer erase a child result.
         if (childJoins != null) {
             childJoins.settleTerminal(runId.toString(), run.getAssistantMessageId(),
                     request.status(), request.errorCode());
         }
         publishChatRunTerminal(run, session, terminalAt);
-
-        // Persist the inbound truncation marker that CP already relayed to
-        // the UI. It is the SAME parsed done payload, not a re-read/re-derivation;
-        // `run` is managed here, so the dirty field is flushed with the terminal transaction. NULL
-        // stays NULL when the run did not truncate — never write an empty object or all-zero stats.
         run.setContextTruncation(request.contextTruncation());
-
-        // The chat admission path borrows governor slots on the request thread; the
-        // terminal owner that wins this write releases them, whichever path produced the terminal
-        // state (stream end, cancellation, reconciliation, restart recovery).
         releaseGovernorSlotsOnCommit(request.runId());
-
         approvalService.expirePendingForTerminalRun(runId.toString(), request.status());
-        // The question counterpart — same transaction, same terminal winner. A run
-        // that ends (or is cancelled) must not leave a question that can never be answered; the
-        // settle itself is pending-only and idempotent, so a replay changes nothing.
         userQuestionService.cancelPendingForTerminalRun(runId, request.status());
-
-        // The budget-charged amount rides in the SAME usage envelope as the
-        // real counts. `run` is managed here, so the dirty field flushes with the terminal
-        // transaction. Absent key => leave NULL (unknown), never 0.
         run.setBudgetConsumed(budgetConsumedFrom(request.usagePayload()));
         historyWriter.append(request.source().eventType(), request.source().source(), "system",
                 runId, sessionId, fromStatus, request.status(), request.terminalOutcome(),
@@ -323,9 +244,6 @@ public class ChatRunTerminalService {
         writeUsageEvent(run, request.usagePayload());
         if (parentLink != null && !parentLink.missing()) {
             settleWaitingLink(run);
-            // Inbox business key is the last lock/write of this
-            // transaction (design #45); an Inbox failure rolls back ChatRun
-            // terminal status, terminal_at, waiting link and history.
             upsertChildTerminalInbox(parentLink.sessionId(), sessionId, runId, inboxState(request));
             publishDerivedStateAfterCommit(parentLink.sessionId(), sessionId, runId,
                     inboxState(request), run.getTerminalAt());
@@ -333,26 +251,15 @@ public class ChatRunTerminalService {
             logger.warn("[LIFECYCLE] service=cp event=derived_parent_missing runId={} parentSessionId={} parentRunId={}",
                     runId, parentLink.sessionId(), parentLink.runId());
         }
-
         followUpQueueService.settleTerminal(sessionId.toString(), runId.toString(), request.status());
-        // Guidance pending → terminal_expired inside the same terminal
-        // transaction (spec §2 invariant), mirroring the Follow-up settle.
         chatRunGuidanceService.settleTerminal(runId);
         requestCheckpointAfterCommit(runId.toString());
-        // The run-scope Job收口 trigger is
-        // now owned by the Chat terminal path. Both are best-effort after commit (Runtime is remote).
         requestRunScopeClosureAfterCommit(runId.toString());
         settleStrandedInvocationsAfterCommit(runId.toString(), request);
         reconcileTransportAttemptsAfterCommit(runId.toString(), terminalAt);
         publishRunTerminalizedAfterCommit(sessionId, runId, request.status(), request.terminalOutcome());
         return new TerminalResult(Outcome.COMMITTED, request.status());
     }
-
-    /**
-     * The run-terminated signal every waiter listens for. Publishing here (the
-     * single terminal choke point) is what makes "wait for the woken run" terminate at all; a
-     * consumer that missed the event (registered late) still reconciles from the row state.
-     */
     private void publishRunTerminalizedAfterCommit(UUID sessionId, UUID runId, String status,
                                                    String terminalOutcome) {
         if (eventPublisher == null) {
@@ -381,17 +288,9 @@ public class ChatRunTerminalService {
             publish.run();
         }
     }
-
-    /**
-     * The durable {@code chat.run.terminal} fact shares the terminal CAS
-     * transaction, so a crash after commit leaves a recoverable event and a failed insert rolls the
-     * status back. The in-process {@link ChatRunTerminalizedEvent} remains a separate observer hint.
-     */
     private void publishChatRunTerminal(ChatRun run, Session session, Instant terminalAt) {
         String workspaceId = run.getWorkspaceId();
         if (workspaceId == null || workspaceId.isBlank()) {
-            // trigger_events is workspace-scoped; a workspace-less (pure-chat) run has no tenant
-            // boundary to publish into, so it keeps today's terminal behaviour without an event.
             logger.debug("[LIFECYCLE] service=cp event=chat_run_terminal_event_skipped runId={} "
                     + "reason=workspace_missing", run.getId());
             return;
@@ -427,13 +326,6 @@ public class ChatRunTerminalService {
                 origin.rootEventId(),
                 origin.automationDepth()));
     }
-
-    /**
-     * The event carries the structural parent when one exists: a wake run's durable wake edge
-     * ({@code chat_runs.parent_run_id}) or the spawn round that owns this run
-     * ({@code chat_runs.waiting_on_run_id}). A reused child Session keeps its creation lineage in
-     * {@code sessions.spawned_from_run_id}, but each later run is spawned by a different round.
-     */
     private static String parentRunId(ChatRun run, Session session) {
         String direct = run.getParentRunId();
         if (direct != null && !direct.isBlank()) {
@@ -449,30 +341,12 @@ public class ChatRunTerminalService {
         }
         return null;
     }
-
-    /**
-     * The waiting link is read from the child run row itself.
-     * Lock order: parent Session → child Session → parent Run → child Run — every
-     * Session row before every chat_runs row, tree-wide. Inverting it deadlocks with SQLSTATE 40P01:
-     * the wake path (WakeDispatchService locks the parent Run, then the child Session row through
-     * the event-sequence lock) and this path would otherwise take the same rows in opposite order.
-     *
-     * <p>A non-terminal spawn child MUST carry the link: {@code
-     * createSpawnFromParent} writes it in the same transaction as the run, so a
-     * missing link is an invariant breach (the terminal transaction rolls back
-     * rather than silently skipping the parent settle and the derived Inbox
-     * notice). The link is never backfilled, which is why this is enforced as a hard invariant
-     * rather than a fallback read.</p>
-     */
     private ParentLink lockParentLink(Session childSessionLocator, UUID childRunId) {
         if (!Session.KIND_SPAWN.equals(childSessionLocator.getKind())) {
             return null;
         }
         ChatRun childLocator = chatRuns.findById(childRunId).orElse(null);
         if (childLocator != null && !ChatRun.ORIGIN_SPAWN.equals(childLocator.getOrigin())) {
-            // A spawn Session is reusable: only the spawn-origin run owns a join edge to the
-            // round that started it. Later user/scheduled/wake runs are ordinary runs in that
-            // Session and must terminate independently.
             return null;
         }
         UUID creationParentSessionId = childSessionLocator.getSpawnedFromSessionId();
@@ -480,13 +354,11 @@ public class ChatRunTerminalService {
         if (creationParentSessionId == null || creationParentRunId == null) {
             throw terminalInvariant("Spawn child is missing parent provenance", childRunId);
         }
-
         if (childLocator == null) {
             return new ParentLink(creationParentSessionId, creationParentRunId, null, true, false, null);
         }
         String childStatus = chatRuns.findStatusById(childRunId).orElse(null);
         if (isTerminalStatus(childStatus)) {
-            // Already settled (replay/duplicate settle) — LOST, not an invariant breach.
             return new ParentLink(creationParentSessionId, creationParentRunId, null, false, true, childStatus);
         }
         UUID waitingOnRunId = parseWaiting(childLocator.getWaitingOnRunId());
@@ -494,32 +366,17 @@ public class ChatRunTerminalService {
         if (waitingOnRunId == null || waitingToolCallId == null) {
             throw terminalInvariant("Spawn child is missing its waiting link", childRunId);
         }
-
-        // A reused child opens a new run in the SAME Session, so its creation
-        // provenance keeps naming the round that created the Session while this run's waiting
-        // link names the round that spawned it. The waiting link is the join edge for this run;
-        // requiring it to equal spawned_from_run_id made every second round unterminalizable.
         UUID parentRunId = waitingOnRunId;
         ChatRun parentLocator = chatRuns.findById(parentRunId).orElse(null);
         UUID parentSessionId = parentLocator == null
                 ? creationParentSessionId
                 : UUID.fromString(parentLocator.getSessionId());
-
         Session parentSession = sessions.findByIdForUpdate(parentSessionId).orElse(null);
         if (parentSession == null) {
             return new ParentLink(parentSessionId, parentRunId, waitingToolCallId, true, false, null);
         }
         entityManager.refresh(parentSession);
-
-        // Every Session row is locked BEFORE any chat_runs row, tree-wide.
-        // The child Session lock used to be taken by terminalize() only *after* this method had
-        // already locked the parent Run, and the wake path (WakeDispatchService) asks for the child
-        // Session row after taking the parent Run — two opposite orders on the same pair of rows,
-        // which deadlocked the spawn path with SQLSTATE 40P01. A replay (already-terminal child)
-        // returned above, so this never adds a lock to the LOST fast path; terminalize() re-locks
-        // the same row afterwards and simply finds it held.
         sessions.findByIdForUpdate(childSessionLocator.getId());
-
         ChatRun parentRun = chatRuns.findByIdForUpdate(parentRunId).orElse(null);
         if (parentRun == null) {
             return new ParentLink(parentSessionId, parentRunId, waitingToolCallId, true, false, null);
@@ -532,13 +389,8 @@ public class ChatRunTerminalService {
                 || !parentSession.getWorkspaceId().equals(childSessionLocator.getWorkspaceId())) {
             throw terminalInvariant("Live spawn parent ownership/provenance does not match", childRunId);
         }
-        // The spawn_agent binding is proven when the spawn transaction writes the
-        // link (ChatSubmissionService validates the invocation before writing),
-        // so terminal only re-checks domain provenance.
         return new ParentLink(parentSessionId, parentRunId, waitingToolCallId, false, false, null);
     }
-
-    /** Clears the child run waiting link inside the terminal transaction. */
     private void settleWaitingLink(ChatRun run) {
         if (run.getWaitingOnRunId() == null && run.getWaitingToolCallId() == null) {
             return;
@@ -548,12 +400,6 @@ public class ChatRunTerminalService {
         chatRuns.save(run);
         logger.debug("[LIFECYCLE] service=cp event=run_waiting_link_settled runId={}", run.getId());
     }
-
-    /**
-     * The durable history payload carries the exhausted budget
-     * dimension (safe machine-readable value only); every other terminal path
-     * keeps {@code null} so the payload contract stays unchanged.
-     */
     private static String budgetHistoryPayload(String budgetDimension) {
         if (budgetDimension == null || budgetDimension.isBlank()) {
             return null;
@@ -562,13 +408,6 @@ public class ChatRunTerminalService {
         payload.put("budgetDimension", budgetDimension);
         return payload.toString();
     }
-
-    /**
-     * The terminal transition writes the {@code llm.usage}
-     * ContextEvent from the relay's in-memory usage payload — the same input the
-     * retired {@code llm_usage} extension used. No usage data (recovery /
-     * CP_RESTARTED / cancel without a relay) writes no event.
-     */
     private static Integer budgetConsumedFrom(Object usagePayload) {
         if (!(usagePayload instanceof Map<?, ?> envelope)) {
             return null;
@@ -589,7 +428,6 @@ public class ChatRunTerminalService {
         }
         return null;
     }
-
     private void writeUsageEvent(ChatRun run, Object usagePayload) {
         if (!(usagePayload instanceof Map<?, ?> envelope) || envelope.isEmpty()) {
             return;
@@ -607,16 +445,6 @@ public class ChatRunTerminalService {
                 usage.get("totalTokens"), usage.get("budgetConsumed"), usage.get("budgetAccounting"),
                 usage.get("cost"), usage.get("costSource"));
     }
-
-    /**
-     * Gate-created invocations whose relay was lost stay {@code active}; the terminal transition is
-     * their reconciliation point.
-     *
-     * <p>Run 中止于 {@code ambiguous}（如
-     * {@code CP_RESTARTED}）时，搁置副作用的"是否发生"未知，必须收敛为
-     * {@link McpInvocation#STATUS_UNKNOWN} 而非 {@code failed}——把"未知"记成"失败"会
-     * 破坏 fail-closed 设计赖以区分的语义（spec 矩阵要求 transport-unknown 为 ambiguous）。</p>
-     */
     private void settleStrandedInvocationsAfterCommit(String runId, TerminalRequest request) {
         String targetStatus;
         if ("cancelled".equals(request.status())) {
@@ -643,14 +471,6 @@ public class ChatRunTerminalService {
             }
         });
     }
-
-    /**
-     * Release the governor slots a chat admission borrowed for this run.
-     *
-     * <p>Registered after commit so a rolled-back transition never frees a slot that is still in
-     * use. {@code releaseRun} is idempotent, so a cancellation callback racing the stream terminal
-     * cannot drive the outstanding count negative.</p>
-     */
     private void releaseGovernorSlotsOnCommit(String runId) {
         try {
             TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
@@ -664,8 +484,6 @@ public class ChatRunTerminalService {
                     runId, error.getMessage());
         }
     }
-
-    /** One notice per (parent Session, child_terminal, child run), same transaction. */
     private void upsertChildTerminalInbox(UUID parentSessionId, UUID childSessionId, UUID childRunId,
                                           String state) {
         String payload = "{\"sessionId\":\"" + childSessionId + "\",\"runId\":\"" + childRunId
@@ -674,8 +492,6 @@ public class ChatRunTerminalService {
         logger.debug("[LIFECYCLE] service=cp event=derived_inbox_upserted runId={} parentSessionId={} state={}",
                 childRunId, parentSessionId, state);
     }
-
-    /** payload_pointer.state is the terminalOutcome wire enum {success,error,partial,ambiguous,cancelled}. */
     private static String inboxState(TerminalRequest request) {
         if (request.terminalOutcome() != null) {
             return request.terminalOutcome();
@@ -690,8 +506,6 @@ public class ChatRunTerminalService {
                     "Unsupported terminal status for Inbox payload: " + request.status());
         };
     }
-
-    /** SSE is only a post-commit refresh hint; the Inbox row remains authoritative. */
     private void publishDerivedStateAfterCommit(UUID parentSessionId, UUID childSessionId, UUID childRunId,
                                                 String state, Instant terminalAt) {
         TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
@@ -703,10 +517,8 @@ public class ChatRunTerminalService {
                 payload.put("state", state);
                 payload.put("at", terminalAt.toString());
                 try {
-                    // The parent page owns the derived-state view; the payload identifies the child run.
                     boolean delivered = sseEmitters.send(parentSessionId.toString(),
                             EventKeys.DERIVED_STATE_CHANGED.key(), payload);
-                    // 把「发出→收到→处理」三段对得上的发送日志（与 spawn hint 那条对齐）。
                     logger.info("[LIFECYCLE] service=cp event=derived_state_terminal_hint parentSessionId={} "
                                     + "childRunId={} delivered={}", parentSessionId, childRunId, delivered);
                 } catch (RuntimeException error) {
@@ -716,7 +528,6 @@ public class ChatRunTerminalService {
             }
         });
     }
-
     private void requestCheckpointAfterCommit(String runId) {
         TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
             @Override
@@ -730,7 +541,6 @@ public class ChatRunTerminalService {
             }
         });
     }
-
     private void requestRunScopeClosureAfterCommit(String runId) {
         TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
             @Override
@@ -744,7 +554,6 @@ public class ChatRunTerminalService {
             }
         });
     }
-
     private void reconcileTransportAttemptsAfterCommit(String runId, Instant terminalAt) {
         TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
             @Override
@@ -764,13 +573,10 @@ public class ChatRunTerminalService {
             }
         });
     }
-
     private CpApiException terminalInvariant(String detail, UUID runId) {
         logger.error("[LIFECYCLE] service=cp event=terminal_invariant_failed runId={} detail={}", runId, detail);
         return new CpApiException(HttpStatus.CONFLICT, "RUN_TERMINAL_INVARIANT_VIOLATION", detail);
     }
-
-    /** Unparsable waiting-link values are treated exactly like a missing link. */
     private static UUID parseWaiting(String raw) {
         if (raw == null || raw.isBlank()) {
             return null;
@@ -781,7 +587,6 @@ public class ChatRunTerminalService {
             return null;
         }
     }
-
     static boolean isTerminalStatus(String status) {
         return List.of("succeeded", "partial", "failed", "cancelled", "ambiguous").contains(status);
     }

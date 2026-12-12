@@ -13,12 +13,10 @@ import tools.jackson.databind.ObjectMapper;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.UUID;
-
 import static com.cc01cc.p.xihe.cp.calendar.CalendarApiErrors.badRequest;
 import static com.cc01cc.p.xihe.cp.calendar.CalendarApiErrors.conflict;
 import static com.cc01cc.p.xihe.cp.calendar.CalendarApiErrors.forbidden;
@@ -35,13 +33,6 @@ import static com.cc01cc.p.xihe.cp.calendar.CalendarInputs.timezone;
 import static com.cc01cc.p.xihe.cp.calendar.CalendarInputs.window;
 import static com.cc01cc.p.xihe.cp.calendar.CalendarInputs.writeJson;
 
-/**
- * Occurrence orchestration over identity-bearing calendars.
- *
- * <p>An event's owner_user_id remains the human whose time is being written; the calendar_id
- * supplies the identity used for visibility. Event-level visibility may only narrow the calendar
- * default. Reads are projected by {@link CalendarAccess}; writes remain owner-only.</p>
- */
 @Service
 public class CalendarService {
     private final CalendarEventRepository events;
@@ -57,7 +48,6 @@ public class CalendarService {
     private final AuditLogger audit;
     private final CalendarReminderCommands reminders;
     private final ScheduledTaskReferenceLookup scheduledTaskReferences;
-
     public CalendarService(CalendarEventRepository events,
                            CalendarRepository calendars,
                            CalendarWorkspaceAccess workspaceAccess,
@@ -82,12 +72,10 @@ public class CalendarService {
         this.reminders = reminders;
         this.scheduledTaskReferences = scheduledTaskReferences;
     }
-
     @Transactional(readOnly = true)
     public List<CalendarSubject.CalendarView> listCalendars(String userId, String reason) {
         return identity.listCalendars(requireUser(userId));
     }
-
     @Transactional
     public CalendarSubject.CalendarView createCalendar(UUID actorId, UUID ownerPrincipalId,
                                                       String ownerKind, UUID workspaceId,
@@ -96,14 +84,12 @@ public class CalendarService {
         return identity.createCalendar(actorId, ownerPrincipalId, ownerKind, workspaceId, name,
                 timezoneValue, defaults);
     }
-
     @Transactional
     public CalendarSubject.CalendarView updateCalendar(UUID actorId, UUID calendarId,
                                                       String name, String timezoneValue,
                                                       CalendarVisibility.Settings defaults) {
         return identity.updateCalendar(actorId, calendarId, name, timezoneValue, defaults);
     }
-
     @Transactional(readOnly = true)
     public List<EventView> listMine(String userId, UUID workspaceId, String view,
                                     Instant from, Instant to) {
@@ -122,11 +108,6 @@ public class CalendarService {
                 .filter(java.util.Objects::nonNull)
                 .toList();
     }
-
-    /**
-     * Subscription read: the caller names calendars, not owners. An unauthorized calendar is
-     * simply absent from the result; a malformed or unknown id is still a 404.
-     */
     @Transactional(readOnly = true)
     public List<EventView> listSubscribed(String userId, List<UUID> calendarIds, String view,
                                           Instant from, Instant to) {
@@ -157,12 +138,6 @@ public class CalendarService {
                 .filter(java.util.Objects::nonNull)
                 .toList();
     }
-
-    /**
-     * One calendar per request: the reason is required, the instance administrator must be in the
-     * target calendar's audience, and the break-glass audit row is written once. A reason can never
-     * fan out across several calendar ids.
-     */
     @Transactional
     public List<EventView> breakGlassRead(String userId, UUID calendarId, String view,
                                           Instant from, Instant to, String reason) {
@@ -183,7 +158,6 @@ public class CalendarService {
                 .filter(java.util.Objects::nonNull)
                 .toList();
     }
-
     @Transactional
     public EventView createHuman(String userId, UUID workspaceId, EventInput input) {
         UUID owner = requireUser(userId);
@@ -208,7 +182,6 @@ public class CalendarService {
         recordAudit(owner, row, "calendar_event_create");
         return identity.project(owner, row, null);
     }
-
     @Transactional
     public EventView proposeForAgent(UUID agentPrincipalId, UUID requestedAgentOwnerUserId,
                                      UUID workspaceId, EventInput input) {
@@ -251,7 +224,6 @@ public class CalendarService {
         recordAudit(owner, row, "calendar_event_agent_proposal");
         return identity.project(owner, row, null);
     }
-
     @Transactional
     public EventView cancel(String userId, UUID eventId, long expectedRevision) {
         UUID actor = requireUser(userId);
@@ -266,7 +238,6 @@ public class CalendarService {
         reminders.cancel(eventId, "calendar_event_cancelled");
         return cancelled;
     }
-
     @Transactional
     public EventView reschedule(String userId, UUID eventId, long expectedRevision,
                                 Instant startsAt, Instant endsAt, String timezone) {
@@ -289,7 +260,6 @@ public class CalendarService {
         recordAudit(actor, fresh, "calendar_event_reschedule");
         return identity.project(actor, fresh, null);
     }
-
     @Transactional(readOnly = true)
     public BusyView teamBusy(String userId, UUID workspaceId, Instant from, Instant to) {
         UUID actor = requireUser(userId);
@@ -311,7 +281,6 @@ public class CalendarService {
                 .toList();
         return new BusyView(workspaceId, window.from(), window.to(), blocks);
     }
-
     @Transactional
     public EventView respond(String userId, UUID eventId, long expectedRevision,
                              String toStatus) {
@@ -331,7 +300,6 @@ public class CalendarService {
         }
         return responded;
     }
-
     private EventView casStatus(UUID actor, long expectedRevision, CalendarEvent row,
                                 String fromStatus, String toStatus, String action) {
         if (events.casStatus(row.getId(), actor, expectedRevision,
@@ -342,7 +310,6 @@ public class CalendarService {
         recordAudit(actor, fresh, action);
         return identity.project(actor, fresh, null);
     }
-
     private CalendarEvent baseRow(UUID owner, UUID workspaceId, EventInput input,
                                   CalendarSubject calendar, String creatorType,
                                   UUID createdByUserId, UUID createdByAgentPrincipalId,
@@ -422,7 +389,6 @@ public class CalendarService {
         row.setPreparationEnabled(input.preparationEnabled());
         return row;
     }
-
     private void saveNew(CalendarEvent row) {
         if (events.existsByCalendarPartition(row.getCalendarId(),
                 CalendarIdentitySupport.partitionUserId(row), row.getOccurrenceKey())) {
@@ -430,7 +396,6 @@ public class CalendarService {
         }
         events.save(row);
     }
-
     private UUID validateLinkedRun(UUID actor, UUID subjectUserId, UUID workspaceId,
                                    UUID linkedRunId) {
         if (linkedRunId == null) {
@@ -448,18 +413,14 @@ public class CalendarService {
         }
         return linkedRunId;
     }
-
     private static CalendarReminderOccurrence reminderOccurrence(CalendarEvent row) {
         return CalendarReminderOccurrenceFactory.from(row);
     }
-
     private CalendarEvent loadVisible(UUID actor, UUID eventId) {
         return events.findVisibleToUserById(eventId, actor)
                 .orElseThrow(() -> new CpApiException(HttpStatus.NOT_FOUND,
                         "CALENDAR_EVENT_NOT_FOUND", "Calendar event not found"));
     }
-
-    /** An event the caller may change; members still need write/cancel on the calendar. */
     private CalendarEvent loadActionable(UUID actor, UUID eventId, boolean cancellation) {
         CalendarEvent row = events.findById(eventId)
                 .orElseThrow(() -> new CpApiException(HttpStatus.NOT_FOUND,
@@ -472,22 +433,17 @@ public class CalendarService {
         }
         return identity.requireManagement(actor, row, cancellation);
     }
-
     private void requireWorkspace(UUID userId, UUID workspaceId) {
         workspaceAccess.requireAccessible(workspaceId, userId);
     }
-
-    /** Member writes keep the calendar's time owner; a human calendar is already the writer. */
     private UUID calendarOwner(CalendarSubject calendar, UUID fallback) {
         return identity.ownerUserIdOf(calendar, fallback);
     }
-
     private static void requireSchedule(CalendarEvent row, String action) {
         if (!CalendarEvent.VIEW_SCHEDULE.equals(row.getViewKind())) {
             throw conflict("Calendar actuals cannot " + action);
         }
     }
-
     private void recordAudit(UUID actor, CalendarEvent row, String action) {
         CalendarIdentitySupport.recordEventAudit(audit, actor, row, action);
     }

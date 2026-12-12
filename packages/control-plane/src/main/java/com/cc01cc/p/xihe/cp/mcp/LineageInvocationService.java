@@ -18,7 +18,6 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
-
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -31,17 +30,8 @@ import java.util.Map;
 import java.util.TreeMap;
 import java.util.UUID;
 
-/**
- * Cross-Run mutation identity and replay barrier for checkpoint lineages.
- *
- * <p>The CP reserves before dispatch and commits that reservation independently
- * of the external call. A repeated call can therefore never infer "not run"
- * from a missing Workspace Job projection or from a restarted Agent. This invocation record
- * contains no raw MCP arguments or result bodies.</p>
- */
 @Service
 public class LineageInvocationService {
-
     public static final int MAX_ORIGINATING_TOOL_CALL_ID_LENGTH = 128;
     public static final int MAX_COMPLETED_TOOL_CALL_IDS = 8_192;
     public static final int MAX_LINEAGE_RUN_IDS = 8_192;
@@ -50,13 +40,11 @@ public class LineageInvocationService {
     private static final ObjectMapper STRICT_JSON = new ObjectMapper(JsonFactory.builder()
             .enable(StreamReadFeature.STRICT_DUPLICATE_DETECTION)
             .build());
-
     private final AgentLineageInvocationRepository invocations;
     private final JdbcTemplate jdbc;
     private final ObjectMapper objectMapper;
     private final DbLockTimeout dbLockTimeout;
     private final ToolFaceRegistry toolFaces;
-
     public LineageInvocationService(AgentLineageInvocationRepository invocations,
                                     JdbcTemplate jdbc,
                                     ObjectMapper objectMapper,
@@ -68,28 +56,16 @@ public class LineageInvocationService {
         this.dbLockTimeout = dbLockTimeout;
         this.toolFaces = toolFaces;
     }
-
     public enum DecisionKind { NOT_LINEAGED, RESERVED, REPLAY_BLOCKED, IDENTITY_CONFLICT }
-
     public record Reservation(UUID id, UUID lineageId, String originatingToolCallId,
                               UUID mcpInvocationId, UUID runLocalToolCallId) {}
-
-    /** A blocked/conflict decision is returned so the transaction can commit its audit counter first. */
     public record ReservationDecision(DecisionKind kind, Reservation reservation) {}
-
-    /** Minimal projection consumed by Agent checkpoint preflight. */
     public record ContinuationAdmission(List<String> completedToolCallIds, List<String> lineageRunIds) {
         public ContinuationAdmission {
             completedToolCallIds = List.copyOf(completedToolCallIds);
             lineageRunIds = List.copyOf(lineageRunIds);
         }
     }
-
-    /**
-     * Atomically reserve one mutation identity before its external dispatch.
-     * The originating ID is a provider/LangGraph opaque ID, distinct from the
-     * CP/Runtime UUID correlation ID.
-     */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public ReservationDecision reserve(String runId, String runLocalToolCallId,
                                        UUID mcpInvocationId, String originatingToolCallId,
@@ -99,7 +75,6 @@ public class LineageInvocationService {
         if (run == null) {
             return new ReservationDecision(DecisionKind.NOT_LINEAGED, null);
         }
-
         String originId = validateOriginatingToolCallId(originatingToolCallId);
         UUID runUuid = parseUuid(runId);
         UUID runLocalId = parseUuid(runLocalToolCallId);
@@ -118,7 +93,6 @@ public class LineageInvocationService {
             throw reconciliation("Mutation invocation does not match its CP identity");
         }
         String argumentsHash = canonicalArgumentsHash(requestBody, toolName);
-
         AgentLineageInvocation existing = invocations
                 .findByIdentityForUpdate(run.lineageId(), originId).orElse(null);
         if (existing != null) {
@@ -130,9 +104,6 @@ public class LineageInvocationService {
                 invocations.saveAndFlush(existing);
                 return new ReservationDecision(DecisionKind.IDENTITY_CONFLICT, null);
             }
-            // Even a completed dispatch has no reusable result body in this record.
-            // Agent may reuse only a matching schema-safe ToolMessage from the
-            // checkpoint; if it re-enters this dispatch path, reconciliation is required.
             return new ReservationDecision(DecisionKind.REPLAY_BLOCKED, null);
         }
         Integer priorBindings;
@@ -149,7 +120,6 @@ public class LineageInvocationService {
         if (!McpInvocation.STATUS_ACTIVE.equals(mcpBinding.status())) {
             throw reconciliation("Mutation MCP invocation is not active");
         }
-
         UUID reservationId = UUID.randomUUID();
         int inserted;
         try {
@@ -162,12 +132,9 @@ public class LineageInvocationService {
                     """, reservationId, run.lineageId(), originId, runUuid, runLocalId,
                     mcpInvocationId, toolName, argumentsHash);
         } catch (DataAccessException e) {
-            // An unavailable reservation store must never degrade to dispatch.
             throw reconciliation("Mutation reservation is unavailable", e);
         }
         if (inserted != 1) {
-            // A concurrent transaction reserved the key after our initial lookup.
-            // Do not wait-and-reuse its result: it may still be in flight.
             AgentLineageInvocation winner = invocations
                     .findByIdentityForUpdate(run.lineageId(), originId).orElse(null);
             if (winner != null && (!winner.getToolName().equals(toolName)
@@ -183,11 +150,6 @@ public class LineageInvocationService {
         return new ReservationDecision(DecisionKind.RESERVED,
                 new Reservation(reservationId, run.lineageId(), originId, mcpInvocationId, runLocalId));
     }
-
-    /**
-     * Settle only the reservation that this CP request created. A lost result
-     * leaves the durable row pending, which prevents any automatic replay.
-     */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void settle(Reservation reservation, String status) {
         if (reservation == null) {
@@ -210,12 +172,6 @@ public class LineageInvocationService {
         row.setStatus(status);
         invocations.saveAndFlush(row);
     }
-
-    /**
-     * Authoritative CP-side side-effect admission check for a source Run.
-     * Returns completed originating IDs only; the Agent must still verify a
-     * matching schema-safe ToolMessage in the selected graph checkpoint.
-     */
     @Transactional(readOnly = true)
     public ContinuationAdmission requireContinuationEligible(String sourceRunId, String lineageIdValue) {
         UUID sourceRun = parseUuid(sourceRunId);
@@ -289,10 +245,6 @@ public class LineageInvocationService {
                 McpAttempt.STAGE_CP_FORWARD, lineageId, lineageId);
         java.util.Set<UUID> matchedRecordIds = new java.util.HashSet<>();
         for (McpInvocationProjection mcp : mcpRows) {
-            // SSE relay 记账半会为"计划中"的 tool call 先建
-            // source=agent invocation，此时 MCP gate 尚未运行。未进入 CP 派发
-            // 尝试（无 cp_forward attempt）的行没有产生任何外部副作用——无论其状态是 active /
-            // unknown / failed，都不得按"未决 lineage mutation"阻塞续跑。
             if (!mcp.dispatched()) {
                 continue;
             }
@@ -329,7 +281,6 @@ public class LineageInvocationService {
         }
         return new ContinuationAdmission(completed, lineageRunIds);
     }
-
     private RunLineage findRunLineage(String runId) {
         UUID runUuid = parseUuid(runId);
         if (runUuid == null) {
@@ -376,7 +327,6 @@ public class LineageInvocationService {
         }
         return run.withLineageId(lineageId);
     }
-
     private boolean runBelongsToLineage(UUID sourceRun, UUID lineageId) {
         Integer matches = jdbc.queryForObject("""
                 SELECT count(*) FROM chat_runs cr
@@ -387,7 +337,6 @@ public class LineageInvocationService {
                 """, Integer.class, sourceRun, lineageId, lineageId);
         return matches != null && matches == 1;
     }
-
     private McpReservationBinding findMcpReservationBinding(UUID invocationId) {
         try {
             List<McpReservationBinding> rows = jdbc.query("""
@@ -403,7 +352,6 @@ public class LineageInvocationService {
             throw reconciliation("Mutation MCP invocation binding is unavailable", e);
         }
     }
-
     static String validateOriginatingToolCallId(String value) {
         if (value == null || value.isBlank() || value.length() > MAX_ORIGINATING_TOOL_CALL_ID_LENGTH
                 || value.indexOf('\0') >= 0 || value.chars().anyMatch(Character::isISOControl)) {
@@ -411,7 +359,6 @@ public class LineageInvocationService {
         }
         return value;
     }
-
     static String canonicalArgumentsHash(String requestBody, String expectedToolName) {
         try {
             JsonNode root = STRICT_JSON.readTree(requestBody);
@@ -436,7 +383,6 @@ public class LineageInvocationService {
                     "MCP tool call arguments are invalid", e);
         }
     }
-
     private static String canonicalJson(JsonNode value) throws JacksonException {
         if (value.isObject()) {
             Map<String, JsonNode> sorted = new TreeMap<>();
@@ -469,7 +415,6 @@ public class LineageInvocationService {
         }
         throw new IllegalArgumentException("MCP tool arguments are invalid");
     }
-
     private static UUID parseUuid(String value) {
         if (value == null || value.isBlank()) {
             return null;
@@ -480,15 +425,12 @@ public class LineageInvocationService {
             return null;
         }
     }
-
     private static CpApiException reconciliation(String detail) {
         return new CpApiException(HttpStatus.CONFLICT, RECONCILIATION_REQUIRED, detail);
     }
-
     private static CpApiException reconciliation(String detail, Throwable cause) {
         return new CpApiException(HttpStatus.CONFLICT, RECONCILIATION_REQUIRED, detail, cause);
     }
-
     private record RunLineage(UUID sessionId, UUID userId, UUID workspaceId, UUID branchId,
                               UUID continuationLineageId, UUID continuationSourceRunId,
                               UUID sourceLineageId, UUID lineageId) {
@@ -498,20 +440,16 @@ public class LineageInvocationService {
             this(sessionId, userId, workspaceId, branchId, continuationLineageId,
                     continuationSourceRunId, sourceLineageId, null);
         }
-
         private RunLineage withLineageId(UUID resolvedLineageId) {
             return new RunLineage(sessionId, userId, workspaceId, branchId,
                     continuationLineageId, continuationSourceRunId, sourceLineageId,
                     resolvedLineageId);
         }
     }
-
     private record McpReservationBinding(UUID runId, UUID toolCallId, String toolName,
                                          String source, String status) {}
-
     private record McpInvocationProjection(UUID id, UUID runId, UUID toolCallId, String toolName,
                                            String source, String status, boolean dispatched) {}
-
     static boolean ownerTupleMatches(ContinuationRunBinding binding) {
         return binding != null
                 && binding.runSessionId() != null && binding.lineageSessionId() != null
@@ -523,7 +461,6 @@ public class LineageInvocationService {
                 && binding.runWorkspaceId().equals(binding.lineageWorkspaceId())
                 && binding.runBranchId().equals(binding.lineageBranchId());
     }
-
     record ContinuationRunBinding(
             UUID runId, UUID runSessionId, UUID runUserId, UUID runWorkspaceId, UUID runBranchId,
             UUID lineageSessionId, UUID lineageUserId, UUID lineageWorkspaceId, UUID lineageBranchId) {}

@@ -9,10 +9,8 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.HttpStatus;
-
 import java.util.Map;
 import java.util.UUID;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -23,18 +21,8 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/**
- * 建会话不带 {@code agentPrincipalId} 时的默认智能体解析链。
- *
- * <p>契约：env &gt; 管理员锁 &gt; workspace &gt; workspace-default &gt; user &gt;
- * instance；每个候选都要过
- * {@link AgentPrincipalService#isSessionAgentUsable} 复验，不可用则 WARN 跳过继续往下找；
- * 全链为空才 400 {@code INVALID_REQUEST}，且文案要给出可操作出口（不再是一句裸的
- * "agentPrincipalId is required"）。workspaceless 会话跳过三层工作区来源。</p>
- */
 @ExtendWith(MockitoExtension.class)
 class SessionAgentDefaultsTest {
-
     private static final String USER = "11111111-1111-4111-8111-111111111111";
     private static final String WORKSPACE = "22222222-2222-4222-8222-222222222222";
     private static final String AGENT_ENV = "33333333-3333-4333-8333-333333333333";
@@ -44,49 +32,35 @@ class SessionAgentDefaultsTest {
     private static final String AGENT_USER_ROW = "88888888-8888-4888-8888-888888888888";
     private static final String AGENT_INSTANCE = "99999999-9999-4999-8999-999999999999";
     private static final String AGENT_DISABLED = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
-
     private static final UUID WORKSPACE_UUID = UUID.fromString(WORKSPACE);
     private static final UUID USER_UUID = UUID.fromString(USER);
-
     private static final String DOMAIN = SessionAgentDefaults.DOMAIN;
     private static final String KEY = SessionAgentDefaults.KEY;
-
     @Mock
     private ConfigService configService;
-
     @Mock
     private AgentPrincipalService agentPrincipalService;
-
     @InjectMocks
     private SessionAgentDefaults defaults;
-
     @Test
     void envOverrideWinsOverEveryDatabaseLayer() {
         when(configService.envOverridden(DOMAIN)).thenReturn(Map.of(KEY, AGENT_ENV));
         when(agentPrincipalService.isSessionAgentUsable(WORKSPACE_UUID, UUID.fromString(AGENT_ENV)))
                 .thenReturn(true);
-
         assertEquals(AGENT_ENV, defaults.resolve(USER, WORKSPACE),
                 "env 覆盖优先，且命中后不再往下试");
         verify(agentPrincipalService, times(1)).isSessionAgentUsable(any(), any());
     }
-
     @Test
     void administratorLockEndsTheChain() {
         when(configService.isAdminLocked(DOMAIN, KEY)).thenReturn(true);
         when(configService.instanceValue(DOMAIN, KEY)).thenReturn(AGENT_LOCKED);
         when(agentPrincipalService.isSessionAgentUsable(WORKSPACE_UUID, UUID.fromString(AGENT_LOCKED)))
                 .thenReturn(true);
-
         assertEquals(AGENT_LOCKED, defaults.resolve(USER, WORKSPACE),
                 "锁定的 instance 值止链，与 ConfigService.resolve 同构");
         verify(configService, never()).layerEntries(any(), any(), any(), any());
     }
-
-    // A workspace does not nominate a default agent: there is no workspace_agents.is_default
-    // flag and no PUT .../default face, so the chain starts at the workspace config
-    // layer — the two tests below pin that order.
-
     @Test
     void fallsBackToWorkspaceDefaultRowWhenWorkspaceRowMissing() {
         when(configService.layerEntries("workspace", DOMAIN, null, WORKSPACE_UUID)).thenReturn(Map.of());
@@ -94,10 +68,8 @@ class SessionAgentDefaultsTest {
                 .thenReturn(Map.of(KEY, AGENT_WORKSPACE_DEFAULT_ROW));
         when(agentPrincipalService.isSessionAgentUsable(
                 WORKSPACE_UUID, UUID.fromString(AGENT_WORKSPACE_DEFAULT_ROW))).thenReturn(true);
-
         assertEquals(AGENT_WORKSPACE_DEFAULT_ROW, defaults.resolve(USER, WORKSPACE));
     }
-
     @Test
     void malformedUuidIsSkippedWithWarnAndChainContinues() {
         when(configService.envOverridden(DOMAIN)).thenReturn(Map.of(KEY, "not-a-uuid"));
@@ -105,11 +77,9 @@ class SessionAgentDefaultsTest {
                 .thenReturn(true);
         when(configService.layerEntries("workspace", DOMAIN, null, WORKSPACE_UUID))
                 .thenReturn(Map.of(KEY, AGENT_WORKSPACE_ROW));
-
         assertEquals(AGENT_WORKSPACE_ROW, defaults.resolve(USER, WORKSPACE),
                 "配错格式是配置问题，不该让建会话直接失败");
     }
-
     @Test
     void unusablePrincipalIsSkippedAndChainContinues() {
         when(configService.envOverridden(DOMAIN)).thenReturn(Map.of(KEY, AGENT_DISABLED));
@@ -118,43 +88,34 @@ class SessionAgentDefaultsTest {
         when(agentPrincipalService.isSessionAgentUsable(WORKSPACE_UUID, UUID.fromString(AGENT_INSTANCE)))
                 .thenReturn(true);
         when(configService.instanceValue(DOMAIN, KEY)).thenReturn(AGENT_INSTANCE);
-
         assertEquals(AGENT_INSTANCE, defaults.resolve(USER, WORKSPACE),
                 "禁用/未绑定的默认当未命中，继续往下层；不能因此挡住建会话");
     }
-
     @Test
     void workspacelessSessionSkipsEveryWorkspaceScopedSource() {
         when(configService.layerEntries("user", DOMAIN, USER_UUID, null))
                 .thenReturn(Map.of(KEY, AGENT_USER_ROW));
         when(agentPrincipalService.isSessionAgentUsable(null, UUID.fromString(AGENT_USER_ROW)))
                 .thenReturn(true);
-
         assertEquals(AGENT_USER_ROW, defaults.resolve(USER, null));
         verify(configService, never()).layerEntries(eq("workspace"), any(), any(), any());
         verify(configService, never()).layerEntries(eq("workspace-default"), any(), any(), any());
     }
-
     @Test
     void emptyChainFailsWithActionableInvalidRequest() {
         CpApiException failure = assertThrows(CpApiException.class,
                 () -> defaults.resolve(null, null));
-
         assertEquals(HttpStatus.BAD_REQUEST, failure.getStatus());
         assertEquals("INVALID_REQUEST", failure.getCode());
         assertTrue(failure.getMessage().contains("no usable default agent"),
                 () -> "文案要点明没有可用的默认智能体：" + failure.getMessage());
-        // There is no PUT .../default product face, so the actionable
-        // exit the text must name is the config key, not an endpoint.
         assertTrue(failure.getMessage().contains("agent-config.defaultAgentPrincipalId"),
                 () -> "文案要给出可操作出口：" + failure.getMessage());
     }
-
     @Test
     void malformedCallerIdIsBadRequest() {
         CpApiException failure = assertThrows(CpApiException.class,
                 () -> defaults.resolve("not-a-uuid", null));
-
         assertEquals(HttpStatus.BAD_REQUEST, failure.getStatus());
         assertEquals("Malformed id: not-a-uuid", failure.getMessage());
     }

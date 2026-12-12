@@ -6,35 +6,19 @@ import com.cc01cc.p.xihe.cp.principal.entity.MemoryRef;
 import com.cc01cc.p.xihe.cp.principal.repository.MemoryRefRepository;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
-
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 
-/**
- * The structured provenance refs of one memory write.
- *
- * <p>Ref validation is server-side: the caller cannot supply an unbounded locator, an arbitrary
- * {@code ref_kind}, or an excerpt hash without its locator. Writing is idempotent on the same
- * coordinates, so a retried explicit write or a durable dedupe hit cannot grow duplicate refs.</p>
- */
 @Service
 public class MemoryRefWriter {
-
     private final MemoryRefRepository refs;
-
     public MemoryRefWriter(MemoryRefRepository refs) {
         this.refs = refs;
     }
-
     public long count(AgentMemory memory) {
         return refs.countByMemoryId(memory.getId());
     }
-
-    /**
-     * Validates the bounded ref vocabulary. A {@code null} list means "no refs"; each ref is
-     * re-checked against the same constants the database uses.
-     */
     public List<MemoryWriteService.Ref> validate(List<MemoryWriteService.Ref> requested) {
         if (requested == null) {
             return List.of();
@@ -60,11 +44,6 @@ public class MemoryRefWriter {
         }
         return List.copyOf(validated);
     }
-
-    /**
-     * Writes the refs that this memory does not carry yet. The same coordinates are a no-op, so a
-     * repeated explicit write stays idempotent.
-     */
     public void writeIfAbsent(AgentMemory memory, List<MemoryWriteService.Ref> requested) {
         if (requested.isEmpty()) {
             return;
@@ -87,7 +66,6 @@ public class MemoryRefWriter {
             existing.add(refs.saveAndFlush(row));
         }
     }
-
     private static boolean sameRef(MemoryRef row, MemoryWriteService.Ref ref) {
         return Objects.equals(row.getRefKind(), ref.refKind())
                 && Objects.equals(row.getRefId(), ref.refId())
@@ -97,7 +75,6 @@ public class MemoryRefWriter {
                 && Objects.equals(row.getLocator(), ref.locator())
                 && Objects.equals(row.getExcerptHash(), ref.excerptHash());
     }
-
     private static String requireExcerptHash(String value) {
         if (value == null) {
             return null;
@@ -108,14 +85,12 @@ public class MemoryRefWriter {
         }
         return value;
     }
-
     private static String requireBounded(String label, String value, int maxLength) {
         if (value == null || value.isBlank() || value.length() > maxLength) {
             throw invalid(label + " must be 1.." + maxLength + " characters");
         }
         return value;
     }
-
     private static String optionalBounded(String label, String value, int maxLength) {
         if (value == null) {
             return null;
@@ -125,7 +100,6 @@ public class MemoryRefWriter {
         }
         return value;
     }
-
     private static CpApiException invalid(String detail) {
         return new CpApiException(HttpStatus.BAD_REQUEST, "INVALID_REQUEST", detail);
     }

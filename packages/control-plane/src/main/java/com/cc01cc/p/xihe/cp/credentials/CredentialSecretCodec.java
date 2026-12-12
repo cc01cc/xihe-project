@@ -5,29 +5,15 @@ import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
-/**
- * The single canonical-string implementation used
- * by create/replace ({@link CredentialService.SecretPayload}) and by rotation
- * (the decrypted JSON payload), so one credential can never have two fingerprints.
- *
- * <p>Canonical form: {@code token} for {@code kind=token}; {@code accessKey +
- * "\n" + secretKey} for {@code kind=key_pair}.
- */
 public final class CredentialSecretCodec {
-
     private static final ObjectMapper MAPPER = new ObjectMapper();
-
     private CredentialSecretCodec() {}
-
-    /** create/replace entry point. */
     public static String canonical(String kind, CredentialService.SecretPayload secret) {
         if (secret == null) {
             throw new IllegalArgumentException("secret is required");
         }
         return canonical(kind, secret.token(), secret.accessKey(), secret.secretKey());
     }
-
-    /** rotation entry point: the decrypted JSON plaintext. */
     public static String canonical(String kind, String jsonPlaintext) {
         if (jsonPlaintext == null) {
             throw new IllegalArgumentException("credential plaintext is required");
@@ -43,7 +29,6 @@ public final class CredentialSecretCodec {
         }
         return canonical(kind, text(payload, "token"), text(payload, "accessKey"), text(payload, "secretKey"));
     }
-
     private static String canonical(String kind, String token, String accessKey, String secretKey) {
         if (Credential.KIND_TOKEN.equals(kind)) {
             if (token == null) {
@@ -56,7 +41,6 @@ public final class CredentialSecretCodec {
         }
         return accessKey + "\n" + secretKey;
     }
-
     private static String text(JsonNode payload, String field) {
         JsonNode value = payload.get(field);
         return value == null || value.isNull() ? null : value.asText();

@@ -5,7 +5,6 @@ import com.cc01cc.p.xihe.cp.config.CpApiException;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
-
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.FileAlreadyExistsException;
@@ -15,41 +14,21 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Predicate;
 
-/**
- * Enumerates the host roots the workspace import wizard may start from.
- *
- * <p>Only real, readable roots are returned: {@link File#listRoots()} already skips
- * unmounted/nonexistent drive letters, and the readability probe drops roots the CP process
- * cannot traverse. No directory content is exposed here — the per-directory read stays on
- * the Runtime-backed {@code /workspaces/import-sources} face.</p>
- */
 @Service
 public class WorkspaceImportSourceService {
     private static final String RESERVED_WINDOWS_NAME =
             "(?i)^(?:CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(?:\\..*)?$";
-
     private final AuditLogger audit;
-
     @Autowired
     public WorkspaceImportSourceService(AuditLogger audit) {
         this.audit = audit;
     }
-
     WorkspaceImportSourceService() {
         this(null);
     }
-
     public List<ImportSourceRoot> listRoots() {
         return filterRoots(File.listRoots(), WorkspaceImportSourceService::isUsableRoot);
     }
-
-    /**
-     * Creates one directory below an already readable host parent.
-     *
-     * <p>The source picker runs before a workspace exists, so this cannot reuse the
-     * workspace-scoped Runtime mkdir. Validation stays deliberately narrow: one path segment,
-     * no traversal, no nested drive, no reserved Windows name and no silent overwrite.</p>
-     */
     public String createDirectory(String actorUserId, String parentPath, String name) {
         String rawParent = parentPath == null ? "" : parentPath.trim();
         String safeName = name == null ? "" : name.trim();
@@ -67,7 +46,6 @@ public class WorkspaceImportSourceService {
             throw problem(HttpStatus.BAD_REQUEST, "DIRECTORY_NAME_INVALID",
                     "name must be one non-reserved directory segment");
         }
-
         Path parent;
         try {
             parent = Path.of(rawParent).toRealPath();
@@ -78,7 +56,6 @@ public class WorkspaceImportSourceService {
             throw problem(HttpStatus.BAD_REQUEST, "SOURCE_PATH_INVALID",
                     "parentPath must be a readable and writable directory");
         }
-
         Path target = parent.resolve(safeName).normalize();
         if (!parent.equals(target.getParent())) {
             throw problem(HttpStatus.BAD_REQUEST, "DIRECTORY_NAME_INVALID", "name must not escape parentPath");
@@ -99,11 +76,9 @@ public class WorkspaceImportSourceService {
         }
         return target.toString();
     }
-
     private static boolean isAbsolutePath(String value) {
         return value.matches("^[A-Za-z]:[\\\\/].*") || value.startsWith("/") || value.startsWith("\\\\");
     }
-
     private static boolean validDirectoryName(String name) {
         return !name.isEmpty()
                 && !name.equals(".")
@@ -114,15 +89,9 @@ public class WorkspaceImportSourceService {
                 && !name.matches(RESERVED_WINDOWS_NAME)
                 && !name.matches(".*[\\u0000-\\u001f].*");
     }
-
     private static CpApiException problem(HttpStatus status, String code, String message) {
         return new CpApiException(status, code, message);
     }
-
-    /**
-     * Seam used by {@code WorkspaceImportSourceServiceTest} to feed a fabricated
-     * nonexistent drive letter and assert it never reaches the API response.
-     */
     static List<ImportSourceRoot> filterRoots(File[] candidates, Predicate<Path> usable) {
         List<ImportSourceRoot> roots = new ArrayList<>();
         if (candidates == null) {
@@ -141,11 +110,9 @@ public class WorkspaceImportSourceService {
         }
         return roots;
     }
-
     private static boolean isUsableRoot(Path path) {
         return Files.isDirectory(path) && Files.isReadable(path);
     }
-
     static String labelFor(String path) {
         String trimmed = path;
         while (trimmed.length() > 1 && (trimmed.endsWith("\\") || trimmed.endsWith("/"))) {
@@ -153,12 +120,9 @@ public class WorkspaceImportSourceService {
         }
         return trimmed.isEmpty() ? "/" : trimmed;
     }
-
     static String kindFor(String path) {
         return path.matches("^[A-Za-z]:[\\\\/]?$") ? "drive" : "root";
     }
-
-    /** One selectable root: {@code path} is what Runtime reads, {@code label} is what the UI shows. */
     public record ImportSourceRoot(String path, String label, String kind) {
     }
 }

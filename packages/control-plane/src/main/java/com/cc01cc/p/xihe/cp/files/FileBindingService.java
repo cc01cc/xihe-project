@@ -3,7 +3,6 @@ package com.cc01cc.p.xihe.cp.files;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -14,19 +13,15 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
-/** Typed bindings for CP-owned files. Physical bytes and file rows stay in FileStorageService. */
 @Service
 @Transactional
 public class FileBindingService {
-
     private final FileStorageService storage;
     private final JdbcTemplate jdbc;
-
     public FileBindingService(FileStorageService storage, JdbcTemplate jdbc) {
         this.storage = storage;
         this.jdbc = jdbc;
     }
-
     public Optional<FileStorageService.ChatAttachment> findChatAttachment(UUID fileId) {
         FileStorageService.FileContent content = storage.findContent(fileId).orElse(null);
         if (content == null) {
@@ -54,7 +49,6 @@ public class FileBindingService {
         return drafts.stream().findFirst()
                 .map(binding -> new FileStorageService.ChatAttachment(content, binding));
     }
-
     public List<FileStorageService.ChatAttachment> findMessageAttachments(UUID messageId) {
         if (messageId == null) {
             return List.of();
@@ -85,7 +79,6 @@ public class FileBindingService {
         }
         return List.copyOf(result);
     }
-
     public List<FileStorageService.ChatAttachment> lockMessageAttachments(
             Collection<UUID> messageIds) {
         if (messageIds == null || messageIds.isEmpty()) {
@@ -109,14 +102,12 @@ public class FileBindingService {
         }
         return List.copyOf(result);
     }
-
     public void bindMessage(UUID messageId, UUID fileId, int position) {
         jdbc.update(
                 "INSERT INTO message_attachments (message_id, file_id, position)"
                         + " VALUES (?, ?, ?)",
                 messageId, fileId, position);
     }
-
     public void deleteDraftBindings(Collection<UUID> fileIds) {
         if (fileIds == null || fileIds.isEmpty()) {
             return;
@@ -127,14 +118,12 @@ public class FileBindingService {
         jdbc.update("DELETE FROM session_draft_files WHERE file_id IN ("
                 + placeholders + ")", ids.toArray());
     }
-
     public Optional<UUID> draftSessionId(UUID fileId) {
         return jdbc.queryForList(
                         "SELECT session_id FROM session_draft_files WHERE file_id = ?",
                         UUID.class, fileId)
                 .stream().findFirst();
     }
-
     public Optional<FileStorageService.AttachmentBinding> messageBinding(UUID fileId) {
         return jdbc.query(
                         "SELECT m.session_id, ma.message_id, ma.position"
@@ -148,29 +137,24 @@ public class FileBindingService {
                         fileId)
                 .stream().findFirst();
     }
-
     public Optional<UUID> messageSessionId(UUID messageId) {
         return jdbc.queryForList(
                         "SELECT session_id FROM messages WHERE id = ?",
                         UUID.class, messageId)
                 .stream().findFirst();
     }
-
     public void clearMessageBindings(UUID messageId) {
         jdbc.update("DELETE FROM message_attachments WHERE message_id = ?", messageId);
     }
-
     public List<UUID> messageAttachmentFileIds(UUID messageId) {
         return jdbc.queryForList(
                 "SELECT file_id FROM message_attachments WHERE message_id = ? ORDER BY position",
                 UUID.class, messageId);
     }
-
     public void deleteBindingsForFile(UUID fileId) {
         jdbc.update("DELETE FROM session_draft_files WHERE file_id = ?", fileId);
         jdbc.update("DELETE FROM message_attachments WHERE file_id = ?", fileId);
     }
-
     public void retireIfUnbound(UUID fileId) {
         jdbc.update(
                 "UPDATE files SET status = 'deleted', deleted_at = NOW()"
@@ -181,7 +165,6 @@ public class FileBindingService {
                         + "   WHERE sd.file_id = ?)",
                 fileId, fileId, fileId);
     }
-
     public List<UUID> deleteSessionAttachmentRows(UUID sessionId) {
         List<UUID> fileIds = jdbc.queryForList(
                 "SELECT file_id FROM session_draft_files WHERE session_id = ?"
@@ -197,11 +180,9 @@ public class FileBindingService {
                 sessionId);
         return List.copyOf(fileIds);
     }
-
     public void softDeleteIfUnbound(UUID fileId) {
         retireIfUnbound(fileId);
     }
-
     public int retireStaleDrafts(Instant cutoff) {
         List<UUID> fileIds = jdbc.queryForList(
                 "SELECT file_id FROM session_draft_files WHERE created_at < ?",

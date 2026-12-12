@@ -1,75 +1,57 @@
 package com.cc01cc.p.xihe.cp.provider.entity;
 
 import com.cc01cc.p.xihe.cp.persistence.entity.UuidStringConverter;
-
 import jakarta.persistence.Column;
 import jakarta.persistence.Convert;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
-
 import java.time.Instant;
 import java.util.UUID;
 
 @Entity
 @Table(name = "provider_credential_leases")
 public class ProviderCredentialLease {
-
     @Id
     @Column(length = 36, columnDefinition = "uuid")
     private UUID id;
-
     @Column(name = "lease_hash", nullable = false, unique = true, length = 128)
     private String leaseHash;
-
     @Column(name = "provider_connection_id", nullable = false, length = 36)
     @Convert(converter = UuidStringConverter.class)
     private String providerConnectionId;
-
     @Column(name = "user_id", nullable = false, length = 36)
     @Convert(converter = UuidStringConverter.class)
     private String userId;
-
     @Column(name = "workspace_id", length = 36)
     @Convert(converter = UuidStringConverter.class)
     private String workspaceId;
-
     @Column(name = "session_id", length = 36)
     @Convert(converter = UuidStringConverter.class)
     private String sessionId;
-
     @Column(name = "run_id", length = 36)
     @Convert(converter = UuidStringConverter.class)
     private String runId;
-
     @Column(name = "provider_id", nullable = false, length = 128)
     private String providerId;
-
     @Column(nullable = false, length = 255)
     private String model;
-
     @Column(name = "expires_at", nullable = false)
     private Instant expiresAt;
-
     @Column(name = "redeemed_at")
     private Instant redeemedAt;
-
     @Column(name = "revoked_at")
     private Instant revokedAt;
-
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
-
     public ProviderCredentialLease() {}
-
     @PrePersist
     protected void onCreate() {
         if (createdAt == null) {
             createdAt = Instant.now();
         }
     }
-
     public UUID getId() { return id; }
     public void setId(UUID id) { this.id = id; }
     public String getLeaseHash() { return leaseHash; }

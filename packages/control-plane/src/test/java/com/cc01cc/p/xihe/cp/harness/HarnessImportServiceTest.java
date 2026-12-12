@@ -6,7 +6,6 @@ import com.cc01cc.p.xihe.cp.harness.HarnessHistoryStore.HarnessEvent;
 import com.cc01cc.p.xihe.cp.harness.HarnessHistoryStore.HarnessSession;
 import com.cc01cc.p.xihe.cp.harness.HarnessHistoryStore.Visibility;
 import org.junit.jupiter.api.Test;
-
 import java.io.InputStream;
 import java.time.Clock;
 import java.time.Instant;
@@ -15,7 +14,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -24,9 +22,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class HarnessImportServiceTest {
-
     private static final String OWNER = "owner-1819";
-
     @Test
     void dryRunListsAndPreviewsWithoutWriting() {
         HarnessImportFixture fixture = HarnessImportFixture.standard();
@@ -35,9 +31,7 @@ class HarnessImportServiceTest {
         List<HarnessImportHooks.AuditEvent> audit = new ArrayList<>();
         AtomicInteger authorized = new AtomicInteger();
         HarnessImportService service = service(fixture, store, audit, authorized);
-
         HarnessImportService.ImportReport report = service.run(OWNER, true);
-
         assertTrue(report.dryRun());
         assertEquals(2, report.listed());
         assertEquals(0, report.imported());
@@ -50,7 +44,6 @@ class HarnessImportServiceTest {
         assertEquals(0, store.eventCount());
         assertEquals(2, audit.size());
     }
-
     @Test
     void importIsolatesOneFailedSessionAndKeepsPrivateDefaults() {
         HarnessImportFixture fixture = HarnessImportFixture.standard();
@@ -58,9 +51,7 @@ class HarnessImportServiceTest {
         store.registerUsableFile(HarnessImportFixture.MATERIALIZED_FILE_ID);
         List<HarnessImportHooks.AuditEvent> audit = new ArrayList<>();
         HarnessImportService service = service(fixture, store, audit, new AtomicInteger());
-
         HarnessImportService.ImportReport report = service.run(OWNER, false);
-
         assertEquals(2, report.listed());
         assertEquals(1, report.imported());
         assertEquals(1, report.failed());
@@ -80,26 +71,21 @@ class HarnessImportServiceTest {
         assertEquals("s1", session.sourceSessionId());
         assertEquals(2, audit.size());
     }
-
     @Test
     void sameSourceHashIsSkippedAndChangedHashReimports() {
         HarnessImportFixture fixture = HarnessImportFixture.single();
         InMemoryHarnessHistoryStore store = new InMemoryHarnessHistoryStore();
         HarnessImportService service = service(
                 fixture, store, new ArrayList<>(), new AtomicInteger());
-
         assertEquals(1, service.run(OWNER, false).imported());
         assertEquals(1, store.eventCount());
         assertEquals(1, store.chunkCount());
-
         HarnessImportService.ImportReport skipped = service.run(OWNER, false);
         assertEquals(1, skipped.skipped());
         assertEquals(0, skipped.eventCount());
         assertEquals(1, store.eventCount());
-
         fixture.setHashAndCursor("s1", "hash-v2", "cursor-2");
         HarnessImportService.ImportReport changed = service.run(OWNER, false);
-
         assertEquals(1, changed.imported());
         assertEquals(0, changed.failed());
         HarnessSession session = store.onlySession();
@@ -107,7 +93,6 @@ class HarnessImportServiceTest {
         assertEquals("cursor-2", session.cursor());
         assertEquals(1, store.eventCount());
     }
-
     @Test
     void attachmentStatusesReuseFilesWithoutCopyingBytes() {
         HarnessImportFixture fixture = HarnessImportFixture.standard();
@@ -115,9 +100,7 @@ class HarnessImportServiceTest {
         store.registerUsableFile(HarnessImportFixture.MATERIALIZED_FILE_ID);
         HarnessImportService service = service(
                 fixture, store, new ArrayList<>(), new AtomicInteger());
-
         service.run(OWNER, false);
-
         List<HarnessAttachmentLink> links = store.allAttachmentLinks();
         assertEquals(4, links.size());
         assertEquals(1, links.stream()
@@ -138,7 +121,6 @@ class HarnessImportServiceTest {
                 .filter(link -> link.status() != AttachmentStatus.MATERIALIZED)
                 .allMatch(link -> link.fileId() == null));
     }
-
     @Test
     void blankSourceEventIdUsesSequenceAndContentHash() {
         HarnessImportFixture fixture = HarnessImportFixture.standard();
@@ -146,9 +128,7 @@ class HarnessImportServiceTest {
         store.registerUsableFile(HarnessImportFixture.MATERIALIZED_FILE_ID);
         HarnessImportService service = service(
                 fixture, store, new ArrayList<>(), new AtomicInteger());
-
         service.run(OWNER, false);
-
         HarnessEvent fallback = store.listEvents(null, store.onlySession().id()).stream()
                 .filter(event -> event.sequence() == 3)
                 .findFirst()
@@ -157,7 +137,6 @@ class HarnessImportServiceTest {
         assertFalse(fallback.sourceEventId().isBlank());
         assertEquals(64, fallback.contentHash().length());
     }
-
     @Test
     void chunkingDoesNotSplitSurrogatePairs() {
         HarnessImportFixture fixture = HarnessImportFixture.single();
@@ -166,9 +145,7 @@ class HarnessImportServiceTest {
         InMemoryHarnessHistoryStore store = new InMemoryHarnessHistoryStore();
         HarnessImportService service = service(
                 fixture, store, new ArrayList<>(), new AtomicInteger());
-
         service.run(OWNER, false);
-
         List<String> stored = store.listChunks(
                         null, store.listEvents(null, store.onlySession().id()).get(0).id())
                 .stream().map(HarnessImportServiceTest::chunkText)
@@ -176,16 +153,13 @@ class HarnessImportServiceTest {
         assertEquals(content, String.join("", stored));
         assertTrue(stored.stream().noneMatch(HarnessImportServiceTest::endsWithHighSurrogate));
     }
-
     @Test
     void chunkHelperKeepsTheExistingSplitContract() {
         String content = "a".repeat(HarnessImportService.CHUNK_CHARS - 1) + "😀b";
         List<String> chunks = HarnessEventChunks.split(content);
-
         assertEquals(content, String.join("", chunks));
         assertTrue(chunks.stream().noneMatch(HarnessImportServiceTest::endsWithHighSurrogate));
     }
-
     @Test
     void reportHelperTalliesOutcomesAndCopiesLists() {
         List<HarnessImportService.SessionOutcome> outcomes = new ArrayList<>(List.of(
@@ -197,12 +171,10 @@ class HarnessImportServiceTest {
         tally.add(outcomes.get(0));
         tally.add(outcomes.get(1));
         List<HarnessImportService.ImportIssue> issues = new ArrayList<>();
-
         HarnessImportService.ImportReport report = HarnessImportReports.report(
                 false, "fixture", 2, tally, outcomes, issues);
         outcomes.clear();
         issues.add(new HarnessImportService.ImportIssue("s1", "e1", "X", "after-report"));
-
         assertEquals(2, report.listed());
         assertEquals(1, report.imported());
         assertEquals(1, report.skipped());
@@ -212,16 +184,13 @@ class HarnessImportServiceTest {
         assertEquals(2, report.outcomes().size());
         assertTrue(report.issues().isEmpty());
     }
-
     @Test
     void materializedAttachmentIsRejectedWithoutBlockingTheSession() {
         HarnessImportFixture fixture = HarnessImportFixture.standard();
         InMemoryHarnessHistoryStore store = new InMemoryHarnessHistoryStore();
         HarnessImportService service = service(
                 fixture, store, new ArrayList<>(), new AtomicInteger());
-
         HarnessImportService.ImportReport report = service.run(OWNER, false);
-
         assertEquals(1, report.failed());
         assertEquals(1, store.sessionCount());
         assertTrue(store.allAttachmentLinks().stream()
@@ -230,7 +199,6 @@ class HarnessImportServiceTest {
         assertTrue(report.issues().stream()
                 .anyMatch(issue -> "ATTACHMENT_FILE_REJECTED".equals(issue.code())));
     }
-
     @Test
     void changedEventReplacesStaleChunks() {
         HarnessImportFixture fixture = HarnessImportFixture.single();
@@ -238,40 +206,32 @@ class HarnessImportServiceTest {
         InMemoryHarnessHistoryStore store = new InMemoryHarnessHistoryStore();
         HarnessImportService service = service(
                 fixture, store, new ArrayList<>(), new AtomicInteger());
-
         service.run(OWNER, false);
         assertEquals(3, store.chunkCount());
-
         fixture.setEventContent("s1", "e1", "x", "hash-short");
         fixture.setHashAndCursor("s1", "hash-v2", "cursor-2");
         service.run(OWNER, false);
-
         assertEquals(1, store.chunkCount());
         assertEquals(1, store.eventCount());
     }
-
     @Test
     void sameHashImportsNewEventsWithoutDroppingExistingOnes() {
         HarnessImportFixture fixture = HarnessImportFixture.single();
         InMemoryHarnessHistoryStore store = new InMemoryHarnessHistoryStore();
         HarnessImportService service = service(
                 fixture, store, new ArrayList<>(), new AtomicInteger());
-
         assertEquals(1, service.run(OWNER, false).imported());
         assertEquals(1, store.eventCount());
-
         fixture.appendEvent("s1", new HarnessSourceAdapter.SourceEvent(
                 "e2", 2, "assistant", "message", "second event", null,
                 Instant.EPOCH.plusSeconds(2), "hash-e2", List.of()));
         HarnessImportService.ImportReport report = service.run(OWNER, false);
-
         assertEquals(1, report.imported());
         assertEquals(1, report.eventCount());
         assertEquals(2, store.eventCount());
         assertTrue(store.listEvents(null, store.onlySession().id()).stream()
                 .anyMatch(event -> "e1".equals(event.sourceEventId())));
     }
-
     @Test
     void failedEventCanBeRetriedWithoutDuplicatingSuccessfulEvents() {
         HarnessImportFixture fixture = HarnessImportFixture.single();
@@ -281,25 +241,21 @@ class HarnessImportServiceTest {
         InMemoryHarnessHistoryStore store = new InMemoryHarnessHistoryStore();
         HarnessImportService service = service(
                 fixture, store, new ArrayList<>(), new AtomicInteger());
-
         HarnessImportService.ImportReport first = service.run(OWNER, false);
         assertEquals(1, first.imported());
         assertEquals(1, first.eventCount());
         assertEquals(1, store.eventCount());
-
         fixture.removeEvent("s1", "bad");
         fixture.appendEvent("s1", new HarnessSourceAdapter.SourceEvent(
                 "e2", 2, "assistant", "message", "recovered event", null,
                 Instant.EPOCH.plusSeconds(2), "hash-e2", List.of()));
         HarnessImportService.ImportReport retried = service.run(OWNER, false);
-
         assertEquals(1, retried.imported());
         assertEquals(1, retried.eventCount());
         assertEquals(2, store.eventCount());
         assertTrue(store.listEvents(null, store.onlySession().id()).stream()
                 .anyMatch(event -> "e2".equals(event.sourceEventId())));
     }
-
     @Test
     void oversizedEventBodyIsStoredOutsidePostgresWithABoundedPreview() {
         HarnessImportFixture fixture = HarnessImportFixture.single();
@@ -316,10 +272,8 @@ class HarnessImportServiceTest {
                 },
                 materializer,
                 Clock.fixed(Instant.parse("2026-12-04T00:00:00Z"), ZoneOffset.UTC));
-
         HarnessImportService.ImportReport report =
                 service.run(UUID.randomUUID().toString(), false);
-
         assertEquals(1, report.imported());
         HarnessEvent event = store.listEvents(null, store.onlySession().id()).getFirst();
         assertEquals(materializer.fileId, event.rawFileId());
@@ -327,7 +281,6 @@ class HarnessImportServiceTest {
         assertTrue(event.contentText().length() < content.length());
         assertEquals(content.length(), materializer.bytesRead);
     }
-
     @Test
     void changedRawEventBodyReplacesOldFileAfterBatchSuccess() {
         HarnessImportFixture fixture = HarnessImportFixture.single();
@@ -345,18 +298,15 @@ class HarnessImportServiceTest {
                 materializer,
                 Clock.fixed(Instant.parse("2026-12-04T00:00:00Z"), ZoneOffset.UTC));
         String owner = UUID.randomUUID().toString();
-
         assertEquals(1, service.run(owner, false).imported());
         UUID firstRaw = store.listEvents(null, store.onlySession().id()).getFirst().rawFileId();
         fixture.setEventContent("s1", "e1",
                 "b".repeat(HarnessEventBodyStore.INLINE_EVENT_CHARS + 20), "hash-second");
         assertEquals(1, service.run(owner, false).imported());
-
         HarnessEvent event = store.listEvents(null, store.onlySession().id()).getFirst();
         assertNotEquals(firstRaw, event.rawFileId());
         assertEquals(List.of(firstRaw), materializer.discarded);
     }
-
     @Test
     void changedRawEventBodyThatFitsInlineClearsTheRawPointer() {
         HarnessImportFixture fixture = HarnessImportFixture.single();
@@ -374,18 +324,15 @@ class HarnessImportServiceTest {
                 materializer,
                 Clock.fixed(Instant.parse("2026-12-04T00:00:00Z"), ZoneOffset.UTC));
         String owner = UUID.randomUUID().toString();
-
         assertEquals(1, service.run(owner, false).imported());
         UUID firstRaw = store.listEvents(null, store.onlySession().id()).getFirst().rawFileId();
         fixture.setEventContent("s1", "e1", "short", "hash-short");
         assertEquals(1, service.run(owner, false).imported());
-
         HarnessEvent event = store.listEvents(null, store.onlySession().id()).getFirst();
         assertNull(event.rawFileId());
         assertEquals("short", event.contentText());
         assertEquals(firstRaw, materializer.discarded.getFirst());
     }
-
     @Test
     void importedRowsAreReadableAndAuditOnlyCarriesMetadata() {
         HarnessImportFixture fixture = HarnessImportFixture.single();
@@ -393,9 +340,7 @@ class HarnessImportServiceTest {
         List<HarnessImportHooks.AuditEvent> audit = new ArrayList<>();
         HarnessImportService service = service(
                 fixture, store, audit, new AtomicInteger());
-
         service.run(OWNER, false);
-
         HarnessSession session = store.onlySession();
         List<HarnessEvent> events = store.listEvents(null, session.id());
         assertEquals(1, events.size());
@@ -405,7 +350,6 @@ class HarnessImportServiceTest {
         assertEquals(OWNER, audit.get(0).ownerPrincipalId());
         assertFalse(audit.get(0).toString().contains("single event"));
     }
-
     @Test
     void oneMalformedEventDoesNotBlockTheRestOfTheSession() {
         HarnessImportFixture fixture = HarnessImportFixture.single();
@@ -415,16 +359,13 @@ class HarnessImportServiceTest {
         InMemoryHarnessHistoryStore store = new InMemoryHarnessHistoryStore();
         HarnessImportService service = service(
                 fixture, store, new ArrayList<>(), new AtomicInteger());
-
         HarnessImportService.ImportReport report = service.run(OWNER, false);
-
         assertEquals(1, report.imported());
         assertEquals(1, report.eventCount());
         assertEquals(1, store.eventCount());
         assertTrue(report.issues().stream()
                 .anyMatch(issue -> "EVENT_INVALID".equals(issue.code())));
     }
-
     private static HarnessImportService service(
             HarnessSourceAdapter adapter,
             HarnessHistoryStore store,
@@ -437,19 +378,15 @@ class HarnessImportServiceTest {
                 audit::add,
                 Clock.fixed(Instant.parse("2026-12-04T00:00:00Z"), ZoneOffset.UTC));
     }
-
     private static String chunkText(HarnessHistoryStore.HarnessEventChunk chunk) {
         return chunk.text();
     }
-
     private static boolean endsWithHighSurrogate(String value) {
         return !value.isEmpty() && Character.isHighSurrogate(value.charAt(value.length() - 1));
     }
-
     private static final class RecordingMaterializer implements HarnessAttachmentMaterializer {
         private final UUID fileId = UUID.randomUUID();
         private int bytesRead;
-
         @Override
         public UUID materialize(
                 UUID workspaceId,
@@ -466,10 +403,8 @@ class HarnessImportServiceTest {
             return fileId;
         }
     }
-
     private static final class RotatingMaterializer implements HarnessAttachmentMaterializer {
         private final List<UUID> discarded = new ArrayList<>();
-
         @Override
         public UUID materialize(
                 UUID workspaceId,
@@ -480,7 +415,6 @@ class HarnessImportServiceTest {
                 InputStream content) {
             return UUID.randomUUID();
         }
-
         @Override
         public void discard(UUID workspaceId, UUID ownerUserId, UUID fileId) {
             discarded.add(fileId);

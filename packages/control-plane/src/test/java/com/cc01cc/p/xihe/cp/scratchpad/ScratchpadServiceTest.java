@@ -23,14 +23,12 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.JdbcTemplate;
-
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -44,17 +42,12 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/**
- * * List/read/disclosure shape for one container with independent notebooks.
- */
 class ScratchpadServiceTest extends AbstractReusableIntegrationTest {
-
     private static final UUID OWNER_A = UUID.fromString("11111111-1111-1111-1111-111111111111");
     private static final UUID OWNER_B = UUID.fromString("22222222-2222-2222-2222-222222222222");
     private static final UUID CONTAINER_ID = UUID.fromString("33333333-3333-3333-3333-333333333333");
     private static final UUID NOTEBOOK_ID = UUID.fromString("44444444-4444-4444-4444-444444444444");
     private static final String BODY = "line one\nline two\n";
-
     private ScratchpadContainerRepository unitContainers;
     private ScratchpadNotebookRepository unitNotebooks;
     private JdbcTemplate unitJdbc;
@@ -62,7 +55,6 @@ class ScratchpadServiceTest extends AbstractReusableIntegrationTest {
     private HumanNotificationStore unitNotifications;
     private AgentActingUserContextResolver unitActingUsers;
     private ScratchpadService unitService;
-
     @BeforeEach
     void setUpUnit() {
         unitContainers = mock(ScratchpadContainerRepository.class);
@@ -75,7 +67,6 @@ class ScratchpadServiceTest extends AbstractReusableIntegrationTest {
                 mock(ScratchpadWriteService.class), unitJdbc, unitAudit,
                 unitNotifications, unitActingUsers);
     }
-
     @Test
     void listReturnsIndependentNotebooksAndAnEmptyContainerBeforeFirstCreate() {
         ScratchpadContainer container = container(OWNER_A);
@@ -85,28 +76,22 @@ class ScratchpadServiceTest extends AbstractReusableIntegrationTest {
                 CONTAINER_ID)).thenReturn(List.of(
                         notebook(OWNER_A, NOTEBOOK_ID, "first", 2, "body one\n"),
                         notebook(OWNER_A, UUID.randomUUID(), "second", 4, "body two\n")));
-
         Map<String, Object> result = unitService.list(
                 ScratchpadService.OWNER_USER, OWNER_A, false);
-
         assertEquals(CONTAINER_ID, result.get("containerId"));
         assertEquals(2, ((List<?>) result.get("notebooks")).size());
         assertEquals("first", ((Map<?, ?>) ((List<?>) result.get("notebooks")).getFirst())
                 .get("title"));
     }
-
     @Test
     void emptyListDoesNotInventANotebookId() {
         when(unitContainers.findByOwner(ScratchpadService.OWNER_USER, OWNER_A))
                 .thenReturn(Optional.empty());
-
         Map<String, Object> result = unitService.list(
                 ScratchpadService.OWNER_USER, OWNER_A, false);
-
         assertEquals(null, result.get("containerId"));
         assertEquals(0, ((List<?>) result.get("notebooks")).size());
     }
-
     @Test
     void readUsesTheRequestedNotebookRevision() {
         ScratchpadContainer container = container(OWNER_A);
@@ -115,15 +100,12 @@ class ScratchpadServiceTest extends AbstractReusableIntegrationTest {
                 .thenReturn(Optional.of(container));
         when(unitNotebooks.findByIdAndContainerId(NOTEBOOK_ID, CONTAINER_ID))
                 .thenReturn(Optional.of(notebook));
-
         Map<String, Object> result = unitService.read(
                 ScratchpadService.OWNER_USER, OWNER_A, NOTEBOOK_ID, Map.of("mode", "lines"));
-
         assertEquals("selected", result.get("title"));
         assertEquals(7L, result.get("revision"));
         assertEquals("1\tline one\n2\tline two", result.get("text"));
     }
-
     @Test
     void archivedNotebookIsNotReadable() {
         ScratchpadContainer container = container(OWNER_A);
@@ -133,13 +115,10 @@ class ScratchpadServiceTest extends AbstractReusableIntegrationTest {
                 .thenReturn(Optional.of(container));
         when(unitNotebooks.findByIdAndContainerId(NOTEBOOK_ID, CONTAINER_ID))
                 .thenReturn(Optional.of(archived));
-
         CpApiException error = assertThrows(CpApiException.class, () -> unitService.read(
                 ScratchpadService.OWNER_USER, OWNER_A, NOTEBOOK_ID, Map.of("mode", "lines")));
-
         assertEquals("SCRATCHPAD_NOTEBOOK_NOT_FOUND", error.getCode());
     }
-
     @Test
     void agentOverviewListsNotebooksWithoutABody() {
         UUID agentId = UUID.randomUUID();
@@ -152,15 +131,12 @@ class ScratchpadServiceTest extends AbstractReusableIntegrationTest {
         when(unitNotebooks.findByContainerIdAndArchivedAtIsNullOrderByUpdatedAtDesc(
                 CONTAINER_ID)).thenReturn(List.of(
                         notebook(OWNER_A, NOTEBOOK_ID, "agent-visible", 1, BODY)));
-
         Map<String, Object> result = unitService.runAgentTool(
                 "scratchpad_overview", agentId, UUID.randomUUID(), Map.of());
-
         assertFalse(result.toString().contains(BODY));
         assertEquals(NOTEBOOK_ID,
                 ((Map<?, ?>) ((List<?>) result.get("notebooks")).getFirst()).get("id"));
     }
-
     @Test
     void adminReadAuditsAndNotifiesTheContainerOwner() {
         ScratchpadNotebook notebook = notebook(OWNER_B, NOTEBOOK_ID, "owner text", 3, BODY);
@@ -171,10 +147,8 @@ class ScratchpadServiceTest extends AbstractReusableIntegrationTest {
                 OWNER_A.toString(), null, "scratchpad_admin_read",
                 "scratchpad_notebook", NOTEBOOK_ID.toString(), "reason=incident review"))
                 .thenReturn(NOTEBOOK_ID);
-
         Map<String, Object> result = unitService.adminRead(
                 NOTEBOOK_ID, "incident review", OWNER_A.toString());
-
         assertEquals(BODY, result.get("bodyMarkdown"));
         verify(unitNotifications).insertSecurityAccess(
                 eq(NOTEBOOK_ID), eq(OWNER_B), eq("instance_admin_access"), eq(OWNER_A), isNull(),
@@ -186,18 +160,15 @@ class ScratchpadServiceTest extends AbstractReusableIntegrationTest {
                 contains("reason=incident review"));
         assertFalse(result.toString().contains("scratchpad_admin_read"));
     }
-
     @Test
     void adminReadRequiresAReasonBeforeAnyRead() {
         CpApiException invalid = assertThrows(CpApiException.class,
                 () -> unitService.adminRead(NOTEBOOK_ID, " ", OWNER_A.toString()));
-
         assertEquals("INVALID_REQUEST", invalid.getCode());
         verify(unitNotebooks, never()).findById(any());
         verify(unitAudit, never()).recordDurableChange(
                 anyString(), any(), anyString(), anyString(), anyString(), anyString());
     }
-
     private static ScratchpadContainer container(UUID owner) {
         ScratchpadContainer container = new ScratchpadContainer();
         container.setId(CONTAINER_ID);
@@ -206,7 +177,6 @@ class ScratchpadServiceTest extends AbstractReusableIntegrationTest {
         container.setHomeScope(ScratchpadService.HOME_SCOPE_INSTANCE);
         return container;
     }
-
     private static ScratchpadNotebook notebook(
             UUID owner, UUID id, String title, long revision, String body) {
         ScratchpadNotebook notebook = new ScratchpadNotebook();
@@ -219,17 +189,13 @@ class ScratchpadServiceTest extends AbstractReusableIntegrationTest {
         notebook.setExpiresAt(Instant.now().plus(1, ChronoUnit.DAYS));
         return notebook;
     }
-
     private static final String NOTE_BODY = "owner-notebook-body-2205";
     private static final String NOTE_SECRET = "owner-notebook-secret-2205";
-
     @Autowired private JdbcTemplate integrationJdbc;
     @Autowired private JwtTokenProvider jwtTokenProvider;
-
     private UUID ownerId;
     private String ownerToken;
     private String adminToken;
-
     @BeforeEach
     void adminReadActors() {
         AuthResponse owner = register("scratchpad-owner");
@@ -237,7 +203,6 @@ class ScratchpadServiceTest extends AbstractReusableIntegrationTest {
         ownerToken = token(owner);
         adminToken = seededAdminToken();
     }
-
     @Test
     void adminReadHttpReturnsBodyButOwnerNoticeCarriesNoSecret() {
         UUID containerId = UUID.randomUUID();
@@ -253,15 +218,12 @@ class ScratchpadServiceTest extends AbstractReusableIntegrationTest {
                     ttl_days, expires_at
                 ) VALUES (?, ?, 'owner notebook', ?, 0, 7, now() + interval '7 days')
                 """, notebookId, containerId, NOTE_BODY + " " + NOTE_SECRET);
-
         ResponseEntity<Map> read = exchange(HttpMethod.GET,
                 "/api/v1/scratchpad/notebooks/" + notebookId
                         + "/admin-read?reason=incident+review",
                 null, adminToken, Map.class);
-
         assertEquals(HttpStatus.OK, read.getStatusCode());
         assertEquals(NOTE_BODY + " " + NOTE_SECRET, read.getBody().get("bodyMarkdown"));
-
         Map<?, ?> ownerPage = getJson("/api/v1/user-notifications/security-access", ownerToken);
         List<?> ownerItems = (List<?>) ownerPage.get("items");
         assertEquals(1, ownerItems.size());
@@ -271,7 +233,6 @@ class ScratchpadServiceTest extends AbstractReusableIntegrationTest {
         assertFalse(ownerPage.toString().contains(NOTE_BODY));
         assertFalse(ownerPage.toString().contains(NOTE_SECRET));
     }
-
     private String seededAdminToken() {
         var admin = integrationJdbc.queryForMap(
                 "SELECT id, email, token_version FROM users WHERE email = 'admin@xihe.local'");
@@ -279,7 +240,6 @@ class ScratchpadServiceTest extends AbstractReusableIntegrationTest {
                 String.valueOf(admin.get("id")), String.valueOf(admin.get("email")),
                 ((Number) admin.get("token_version")).intValue());
     }
-
     private AuthResponse register(String label) {
         String email = "scratchpad-" + UUID.randomUUID().toString().substring(0, 8) + "@test.com";
         ResponseEntity<AuthResponse> response = restClient.postForEntity(
@@ -288,18 +248,15 @@ class ScratchpadServiceTest extends AbstractReusableIntegrationTest {
         assertEquals(HttpStatus.CREATED, response.getStatusCode());
         return response.getBody();
     }
-
     private String token(AuthResponse user) {
         return jwtTokenProvider.createAccessToken(user.getUser().getId(),
                 user.getUser().getEmail(), 0);
     }
-
     private Map<?, ?> getJson(String path, String token) {
         ResponseEntity<Map> response = exchange(HttpMethod.GET, path, null, token, Map.class);
         assertEquals(HttpStatus.OK, response.getStatusCode());
         return response.getBody();
     }
-
     private <T> ResponseEntity<T> exchange(HttpMethod method, String path, Object body,
                                            String token, Class<T> responseType) {
         HttpHeaders headers = new HttpHeaders();

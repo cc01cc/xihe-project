@@ -6,15 +6,10 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-/**
- * Streaming response returned by {@link OutboundHttpExecutor}. Closing the body
- * closes the underlying URL connection.
- */
 public record OutboundHttpResponse(
         int statusCode,
         Map<String, List<String>> headers,
         InputStream body) implements AutoCloseable {
-
     public OutboundHttpResponse {
         Map<String, List<String>> sanitized = new LinkedHashMap<>();
         if (headers != null) {
@@ -29,7 +24,6 @@ public record OutboundHttpResponse(
             throw new IllegalArgumentException("response body is required");
         }
     }
-
     public String firstHeader(String name) {
         if (name == null) {
             return null;
@@ -42,7 +36,6 @@ public record OutboundHttpResponse(
         }
         return null;
     }
-
     @Override
     public void close() throws IOException {
         body.close();

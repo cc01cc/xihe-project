@@ -14,30 +14,19 @@ import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.Set;
 import java.util.UUID;
 
-/**
- * File-event subscription validation layered on the automation CRUD.
- *
- * <p>The generic management face still serves every event type. A file subscription is only
- * accepted here when it has a non-empty Workspace-relative path scope, a closed change-type set,
- * one of the three file-safe actions and an explicit action payload.</p>
- */
 @Service
 @Primary
 public class TriggerFileSubscriptionService extends TriggerSubscriptionService {
-
     private static final Set<String> FILE_CHANGE_TYPES =
             Set.of("created", "modified", "deleted");
     private static final Set<String> FILE_FILTER_KEYS =
             Set.of("pathPrefixes", "changeTypes");
-
     private final TriggerDeliveryStore deliveries;
-
     @Autowired
     public TriggerFileSubscriptionService(TriggerDeliveryStore deliveries,
                                           TriggerEventStore events,
@@ -47,7 +36,6 @@ public class TriggerFileSubscriptionService extends TriggerSubscriptionService {
         super(deliveries, events, audit, authority, jdbc);
         this.deliveries = deliveries;
     }
-
     @Override
     @Transactional
     public SubscriptionView createForCaller(
@@ -65,7 +53,6 @@ public class TriggerFileSubscriptionService extends TriggerSubscriptionService {
         return super.createForCaller(workspaceId, callerId, ownerPrincipalKind, ownerPrincipalId,
                 eventType, filter, actionKind, actionSpec);
     }
-
     @Override
     @Transactional
     public SubscriptionView updateForCaller(
@@ -102,7 +89,6 @@ public class TriggerFileSubscriptionService extends TriggerSubscriptionService {
                 ownerPrincipalId, eventType, filter, actionKind, actionSpec, enabled,
                 expectedRevision);
     }
-
     @Override
     @Transactional
     public TriggerRecords.Subscription create(
@@ -122,8 +108,6 @@ public class TriggerFileSubscriptionService extends TriggerSubscriptionService {
         return super.create(workspaceId, ownerPrincipalKind, ownerPrincipalId, eventType, filter,
                 handlerKind, actionKind, actionSpec, createdByPrincipalKind, createdByPrincipalId);
     }
-
-    /** File-specific create entry; the event type cannot be supplied by the caller. */
     @Transactional
     public SubscriptionView createFileForCaller(
             UUID workspaceId,
@@ -136,8 +120,6 @@ public class TriggerFileSubscriptionService extends TriggerSubscriptionService {
         return createForCaller(workspaceId, callerId, ownerPrincipalKind, ownerPrincipalId,
                 TriggerTypes.EventType.WORKSPACE_FILE_CHANGED, filter, actionKind, actionSpec);
     }
-
-    /** File-specific update entry; the subscription must already be a file subscription. */
     @Transactional
     public SubscriptionView updateFileForCaller(
             UUID workspaceId,
@@ -172,11 +154,6 @@ public class TriggerFileSubscriptionService extends TriggerSubscriptionService {
                 ownerPrincipalId, TriggerTypes.EventType.WORKSPACE_FILE_CHANGED, filter,
                 actionKind, actionSpec, enabled, expectedRevision);
     }
-
-    /**
-     * Validates the file-only contract without writing. Public so the management face and tests
-     * can share one rule set.
-     */
     public static void validateFileSubscription(
             TriggerTypes.EventType eventType,
             ObjectNode filter,
@@ -203,7 +180,6 @@ public class TriggerFileSubscriptionService extends TriggerSubscriptionService {
         validateChangeTypes(filter.get("changeTypes"));
         validateAction(actionKind, actionSpec);
     }
-
     private static void validatePathPrefixes(JsonNode value) {
         if (value == null || !value.isArray() || value.size() == 0) {
             throw invalid("filter.pathPrefixes must be a non-empty array");
@@ -223,7 +199,6 @@ public class TriggerFileSubscriptionService extends TriggerSubscriptionService {
             }
         }
     }
-
     private static void validateChangeTypes(JsonNode value) {
         if (value == null || !value.isArray() || value.size() == 0) {
             throw invalid("filter.changeTypes must be a non-empty array");
@@ -235,7 +210,6 @@ public class TriggerFileSubscriptionService extends TriggerSubscriptionService {
             }
         }
     }
-
     private static void validateAction(TriggerTypes.ActionKind actionKind,
                                        ObjectNode actionSpec) {
         if (actionKind == null) {
@@ -249,11 +223,9 @@ public class TriggerFileSubscriptionService extends TriggerSubscriptionService {
                     + "notify_human, start_agent_run or start_workspace_job");
         }
     }
-
     private static Set<String> fieldNames(ObjectNode object) {
         return new HashSet<>(object.propertyNames());
     }
-
     private static IllegalArgumentException invalid(String message) {
         return new IllegalArgumentException("TRIGGER_INVALID: " + message);
     }

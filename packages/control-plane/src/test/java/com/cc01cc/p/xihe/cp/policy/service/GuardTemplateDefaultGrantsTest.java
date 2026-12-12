@@ -1,7 +1,6 @@
 package com.cc01cc.p.xihe.cp.policy.service;
 
 import com.cc01cc.p.xihe.cp.principal.service.AgentPrincipalService;
-
 import com.cc01cc.p.xihe.cp.AbstractIntegrationTest;
 import com.cc01cc.p.xihe.cp.principal.entity.AgentPrincipal;
 import com.cc01cc.p.xihe.cp.policy.entity.AuthorizationGrant;
@@ -28,28 +27,14 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.util.AopTestUtils;
-
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * A guard template's {@code default_grants} are materialized into the one evaluation store.
- * Those {@code source='template'} rows are consumed only for a {@code SYSTEM_PRESET} guard
- * whose own hooks document explicitly enables a guard advisor. The narrow branch remains
- * unchanged for ordinary Agents, and an explicitly disabled guard is excluded from both the narrow
- * branch and the no-role fallback.
- *
- * <p>A template with an empty declaration writes no row at all. The positive case also pins the
- * durable materialization audit to the template id and exact atoms, while evaluation provenance
- * names the consumed row as {@code template}.</p>
- */
 class GuardTemplateDefaultGrantsTest extends AbstractIntegrationTest {
-
     @Autowired private AgentPrincipalService principals;
     @Autowired private AgentPrincipalRepository principalRows;
     @Autowired private AuthorizationGrantRepository grants;
@@ -60,11 +45,9 @@ class GuardTemplateDefaultGrantsTest extends AbstractIntegrationTest {
     @Autowired private PresetGrantMaterializer materializer;
     @Autowired private ObjectMapper mapper;
     @Autowired private JdbcTemplate jdbc;
-
     private final List<UUID> created = new ArrayList<>();
     private final List<UUID> owners = new ArrayList<>();
     private final List<UUID> fixtureRoles = new ArrayList<>();
-
     @AfterEach
     void clean() {
         for (UUID principalId : created) {
@@ -88,7 +71,6 @@ class GuardTemplateDefaultGrantsTest extends AbstractIntegrationTest {
         }
         fixtureRoles.clear();
     }
-
     @Test
     void aSystemGuardMaterializesDefaultGrantsAndTheFallbackArmEvaluatesThem() throws Exception {
         User owner = owner();
@@ -99,7 +81,6 @@ class GuardTemplateDefaultGrantsTest extends AbstractIntegrationTest {
                         """), null, null, null, null, AgentPrincipal.ORIGIN_SYSTEM_PRESET,
                 templateId.toString(), null, "MANAGE_WORKSPACE_AGENTS");
         created.add(principal.getId());
-
         List<?> rows = grants.findBySubjectTypeAndSubjectIdAndSource(
                 GrantPrincipalPathResolver.AGENT_PRINCIPAL, principal.getId(),
                 GrantSources.TEMPLATE);
@@ -116,7 +97,6 @@ class GuardTemplateDefaultGrantsTest extends AbstractIntegrationTest {
                 """, Integer.class, principal.getId()),
                 "the ordinary AGENT_USER binding still exists (its narrow-branch rule is untouched)");
     }
-
     @Test
     void anEmptyDeclarationWritesNoTemplateRow() throws Exception {
         User owner = owner();
@@ -126,7 +106,6 @@ class GuardTemplateDefaultGrantsTest extends AbstractIntegrationTest {
                 null, null, null, null, AgentPrincipal.ORIGIN_SYSTEM_PRESET,
                 templateId.toString(), null, "MANAGE_WORKSPACE_AGENTS");
         created.add(principal.getId());
-
         assertEquals(0, grants.findBySubjectTypeAndSubjectIdAndSource(
                 GrantPrincipalPathResolver.AGENT_PRINCIPAL, principal.getId(),
                 GrantSources.TEMPLATE).size(),
@@ -138,7 +117,6 @@ class GuardTemplateDefaultGrantsTest extends AbstractIntegrationTest {
                 """, Integer.class, principal.getId().toString()),
                 "a no-op materialization writes no audit row");
     }
-
     @Test
     void anOrdinaryPrincipalKeepsTheRoleBindingAndItsTemplateRowsStayInert() throws Exception {
         User owner = owner();
@@ -149,7 +127,6 @@ class GuardTemplateDefaultGrantsTest extends AbstractIntegrationTest {
                         """), null, null, null, null, null, null, null,
                 "MANAGE_WORKSPACE_AGENTS");
         created.add(principal.getId());
-
         assertEquals(1, grants.findBySubjectTypeAndSubjectIdAndSource(
                 GrantPrincipalPathResolver.AGENT_PRINCIPAL, principal.getId(),
                 GrantSources.TEMPLATE).size(),
@@ -161,17 +138,14 @@ class GuardTemplateDefaultGrantsTest extends AbstractIntegrationTest {
                 """, Integer.class, principal.getId()) > 0,
                 "an ordinary agent still gets its AGENT_USER role binding");
     }
-
     @Test
     void anEnabledSystemGuardConsumesTemplateDefaultGrantsAlongsideRoleRows() throws Exception {
         User owner = owner();
         AgentPrincipal principal = guard(owner, "enabledGuard",
                 "{\"advisors\":[{\"kind\":\"decision-guard\","
                         + "\"on\":[\"user.question.asked\"],\"enabled\":true}]}");
-
         AgentPrincipalService.AtomEvaluation evaluation = evaluate(principal);
         AuthorizationGrant templateRow = templateRow(principal);
-
         assertTrue(hasAtom(evaluation, ToolFaceRegistry.ACTION_MANAGE_SCHEDULED_TASK),
                 "an enabled SYSTEM_PRESET guard must consume its template default_grants");
         assertTrue(evaluation.grantIds().contains(templateRow.getId()),
@@ -181,7 +155,6 @@ class GuardTemplateDefaultGrantsTest extends AbstractIntegrationTest {
                 "the provenance label must name the template source");
         assertEquals(principal.getTemplateId(), templateRow.getTemplateName(),
                 "the grant row carries the template id that produced it");
-
         JsonNode audit = materializationAudit(principal);
         assertEquals(principal.getTemplateId(), audit.path("templateId").asText());
         assertEquals(GrantSources.TEMPLATE, audit.path("source").asText());
@@ -189,7 +162,6 @@ class GuardTemplateDefaultGrantsTest extends AbstractIntegrationTest {
                         .contains(ToolFaceRegistry.ACTION_MANAGE_SCHEDULED_TASK),
                 "the durable audit records the materialized atoms: " + audit);
     }
-
     @Test
     void aDisabledSystemGuardDoesNotConsumeTemplateDefaultGrants() throws Exception {
         User owner = owner();
@@ -197,15 +169,12 @@ class GuardTemplateDefaultGrantsTest extends AbstractIntegrationTest {
                 "{\"advisors\":[{\"kind\":\"decision-guard\","
                         + "\"on\":[\"user.question.asked\"],\"enabled\":false}]}");
         AuthorizationGrant templateRow = templateRow(principal);
-
         AgentPrincipalService.AtomEvaluation evaluation = evaluate(principal);
-
         assertFalse(hasAtom(evaluation, ToolFaceRegistry.ACTION_MANAGE_SCHEDULED_TASK),
                 "enabled=false must not authorize the template declaration");
         assertFalse(evaluation.grantIds().contains(templateRow.getId()),
                 "a disabled guard's template row must stay out of provenance");
     }
-
     @Test
     void aDisabledSystemGuardWithoutRoleRowsStillDoesNotConsumeTemplateGrants() throws Exception {
         User owner = owner();
@@ -214,15 +183,12 @@ class GuardTemplateDefaultGrantsTest extends AbstractIntegrationTest {
                         + "\"on\":[\"user.question.asked\"],\"enabled\":false}]}");
         AuthorizationGrant templateRow = templateRow(principal);
         removeNarrowRows(principal);
-
         AgentPrincipalService.AtomEvaluation evaluation = evaluate(principal);
-
         assertFalse(hasAtom(evaluation, ToolFaceRegistry.ACTION_MANAGE_SCHEDULED_TASK),
                 "the no-role fallback must not bypass enabled=false");
         assertFalse(evaluation.grantIds().contains(templateRow.getId()),
                 "the remaining template row is still outside a disabled guard's evaluation");
     }
-
     @Test
     void anOrdinaryAgentDoesNotConsumeTemplateDefaultGrantsThroughEnabledHooks() throws Exception {
         User owner = owner();
@@ -235,15 +201,12 @@ class GuardTemplateDefaultGrantsTest extends AbstractIntegrationTest {
                 null, null, null, "MANAGE_WORKSPACE_AGENTS");
         created.add(principal.getId());
         AuthorizationGrant templateRow = templateRow(principal);
-
         AgentPrincipalService.AtomEvaluation evaluation = evaluate(principal);
-
         assertFalse(hasAtom(evaluation, ToolFaceRegistry.ACTION_MANAGE_SCHEDULED_TASK),
                 "enabled hooks alone must not turn an ordinary Agent's template row into a grant");
         assertFalse(evaluation.grantIds().contains(templateRow.getId()),
                 "the ordinary Agent keeps the narrow role-row evaluation");
     }
-
     private AgentPrincipal guard(User owner, String name, String hooksJson) throws Exception {
         UUID templateId = UUID.randomUUID();
         AgentPrincipal principal = principals.createPrincipal(owner.getId().toString(), name,
@@ -253,13 +216,11 @@ class GuardTemplateDefaultGrantsTest extends AbstractIntegrationTest {
         created.add(principal.getId());
         return principal;
     }
-
     private AgentPrincipalService.AtomEvaluation evaluate(AgentPrincipal principal) {
         AgentPrincipalService target = AopTestUtils.getTargetObject(principals);
         return target.cap.principalEffectiveAtomsWithProvenance(
                 principal.getId(), UUID.randomUUID());
     }
-
     private AuthorizationGrant templateRow(AgentPrincipal principal) {
         List<AuthorizationGrant> rows = grants.findBySubjectTypeAndSubjectIdAndSource(
                 GrantPrincipalPathResolver.AGENT_PRINCIPAL, principal.getId(),
@@ -267,7 +228,6 @@ class GuardTemplateDefaultGrantsTest extends AbstractIntegrationTest {
         assertEquals(1, rows.size(), "fixture: one template row");
         return rows.get(0);
     }
-
     private void removeNarrowRows(AgentPrincipal principal) {
         List<AuthorizationGrant> narrowRows = grants.findBySubjectTypeAndSubjectId(
                         GrantPrincipalPathResolver.AGENT_PRINCIPAL, principal.getId())
@@ -279,7 +239,6 @@ class GuardTemplateDefaultGrantsTest extends AbstractIntegrationTest {
         grants.flush();
         assertTrue(narrowRows.size() > 0, "fixture: role rows existed before removal");
     }
-
     private JsonNode materializationAudit(AgentPrincipal principal) throws Exception {
         String details = jdbc.queryForObject("""
                 SELECT details FROM audit_logs
@@ -289,17 +248,14 @@ class GuardTemplateDefaultGrantsTest extends AbstractIntegrationTest {
                 """, String.class, principal.getId().toString());
         return mapper.readTree(details);
     }
-
     private static boolean hasAtom(AgentPrincipalService.AtomEvaluation evaluation, String actionClass) {
         return evaluation.atoms().stream()
                 .anyMatch(atom -> actionClass.equals(atom.actionClass())
                         || ("action:" + actionClass).equals(atom.actionClass()));
     }
-
     private static String defaultGrants() {
         return "[{\"actionClass\":\"" + ToolFaceRegistry.ACTION_MANAGE_SCHEDULED_TASK + "\"}]";
     }
-
     private User owner() {
         User owner = users.saveAndFlush(new User(
                 "guard-defaults-" + UUID.randomUUID() + "@test.com", "hash", "Guard defaults"));
@@ -318,7 +274,6 @@ class GuardTemplateDefaultGrantsTest extends AbstractIntegrationTest {
         materializer.materializeSubject("user", owner.getId(), owner.getId(), null);
         return owner;
     }
-
     private ObjectNode snapshot(UUID templateId, String defaultGrantsJson) throws Exception {
         ObjectNode snapshot = mapper.createObjectNode();
         snapshot.put("templateId", templateId.toString());

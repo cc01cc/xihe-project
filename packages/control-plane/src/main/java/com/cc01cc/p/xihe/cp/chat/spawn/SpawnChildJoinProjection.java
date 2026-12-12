@@ -4,33 +4,19 @@ import com.cc01cc.p.xihe.cp.chat.entity.ChatRun;
 import com.cc01cc.p.xihe.cp.chat.repository.ChatRunRepository;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
-
 import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
-/**
- * The durable projection of every child run in one spawn fan-out.
- *
- * <p>The existing {@code awaiting_child_* } columns remain the single-child compatibility
- * anchor. This projection answers the multi-child question the anchor cannot: is any child
- * still live, and which parent owns a terminal child event? It deliberately has no count
- * limit — {@code delegation_policy.maxCount} is the only fan-out budget.</p>
- */
 @Component
 public class SpawnChildJoinProjection {
-
     private static final List<String> TERMINAL_STATUSES = ChatRunRepository.TERMINAL_STATUSES;
-
     private final JdbcTemplate jdbcTemplate;
-
     public SpawnChildJoinProjection(JdbcTemplate jdbcTemplate) {
         this.jdbcTemplate = jdbcTemplate;
     }
-
-    /** Called in the same transaction that inserts the child ChatRun. */
     public void register(ChatRun parent, ChatRun child, String toolCallId) {
         jdbcTemplate.update("INSERT INTO chat_run_child_joins "
                         + "(workspace_id, parent_run_id, child_run_id, tool_call_id, state) "
@@ -40,8 +26,6 @@ public class SpawnChildJoinProjection {
                 child.getId(),
                 UUID.fromString(toolCallId));
     }
-
-    /** Parent for a child terminal event, including children that were not the scalar anchor. */
     public Optional<UUID> parentForChild(String childRunId) {
         if (childRunId == null || childRunId.isBlank()) {
             return Optional.empty();
@@ -52,8 +36,6 @@ public class SpawnChildJoinProjection {
                 UUID.fromString(childRunId));
         return rows.stream().findFirst();
     }
-
-    /** Parent for a tool-call wakeup when the child run id is not available. */
     public Optional<UUID> parentForToolCall(String toolCallId) {
         if (toolCallId == null || toolCallId.isBlank()) {
             return Optional.empty();
@@ -64,11 +46,6 @@ public class SpawnChildJoinProjection {
                 UUID.fromString(toolCallId));
         return rows.stream().findFirst();
     }
-
-    /**
-     * True while at least one child row is still non-terminal. The status join is deliberate:
-     * an event can be lost, so a projected "waiting" row must not keep a finished child alive.
-     */
     public boolean hasLiveChildren(UUID parentRunId) {
         Integer count = jdbcTemplate.queryForObject("SELECT count(*) "
                         + "FROM chat_run_child_joins j JOIN chat_runs r ON r.id = j.child_run_id "
@@ -78,33 +55,22 @@ public class SpawnChildJoinProjection {
                 TERMINAL_STATUSES.get(2), TERMINAL_STATUSES.get(3), TERMINAL_STATUSES.get(4));
         return count != null && count > 0;
     }
-
-    /** Whether this parent was created after the projection existed. */
     public boolean hasProjection(UUID parentRunId) {
         Integer count = jdbcTemplate.queryForObject(
                 "SELECT count(*) FROM chat_run_child_joins WHERE parent_run_id = ?",
                 Integer.class, parentRunId);
         return count != null && count > 0;
     }
-
-    /** Idempotent terminal projection; a repeated child event changes nothing. */
     public int settle(String childRunId, String terminalStatus) {
         if (childRunId == null || childRunId.isBlank()) {
             return 0;
         }
-        // This compatibility entry never overwrites the summary written by the
-        // terminal transaction. Rows already settled by settleTerminal are a strict no-op.
         return jdbcTemplate.update("UPDATE chat_run_child_joins "
                         + "SET state = 'joined', terminal_status = ?, "
                         + "child_terminal_state = COALESCE(child_terminal_state, ?), joined_at = now() "
                         + "WHERE child_run_id = ? AND state = 'waiting'",
                 terminalStatus, terminalStatus, UUID.fromString(childRunId));
     }
-
-    /**
-     * Same-transaction child terminal projection. The caller is the single terminal
-     * choke point, so the sanitized summary and the joined state commit or roll back together.
-     */
     public int settleTerminal(String childRunId, String assistantMessageId,
                               String terminalState, String errorCode) {
         if (childRunId == null || childRunId.isBlank()) {
@@ -122,16 +88,6 @@ public class SpawnChildJoinProjection {
                 terminalState, terminalState, summary.text(), normalizedErrorCode,
                 summary.truncated(), child);
     }
-
-    /**
-     * One stable childResults list for the parent wakeup.
-     *
-     * <p>Every join row is included even when its projection still says {@code waiting}: an event
-     * can be lost, but the child row itself is the terminal truth. A child that is not terminal,
-     * a missing identity field, an unknown spawn toolCallId or a duplicate child run fails closed.
-     * A row missing the join columns falls back to {@code terminal_status}/{@code child status} and
-     * an empty summary.</p>
-     */
     public List<SpawnJoinChildResult> childResultsForParent(UUID parentRunId) {
         if (parentRunId == null) {
             throw new SpawnJoinChildResult.SpawnJoinValidationException("parent run id is missing");
@@ -173,7 +129,6 @@ public class SpawnChildJoinProjection {
                 .toList();
         return SpawnJoinChildResult.validateForParent(results, knownToolCallIds);
     }
-
     private String assistantContent(UUID childRunId, String assistantMessageId) {
         if (assistantMessageId != null && !assistantMessageId.isBlank()) {
             try {
@@ -185,7 +140,6 @@ public class SpawnChildJoinProjection {
                     return content.getFirst();
                 }
             } catch (IllegalArgumentException invalidMessageId) {
-                // Fall through to the run-scoped read: the pointer is not trusted input.
             }
         }
         List<String> content = jdbcTemplate.query(
@@ -195,16 +149,6 @@ public class SpawnChildJoinProjection {
                 childRunId);
         return content.isEmpty() ? null : content.getFirst();
     }
-
-    /**
-     * Atomically claim the single parent wake after the last child has settled.
-     *
-     * <p>The listener transactions for two terminal children can both observe "no live child"
-     * before either commits. This UPDATE is the decision point: PostgreSQL serialises the parent
-     * row update, and the second transaction's {@code status = 'awaiting_child'} predicate is
-     * re-evaluated after the lock is released. A caller must publish the queued event only when
-     * this returns {@code 1}; it must never use an earlier read as the publication permission.</p>
-     */
     public boolean claimLastChildWake(UUID parentRunId) {
         if (parentRunId == null) {
             return false;
@@ -221,7 +165,6 @@ public class SpawnChildJoinProjection {
                 TERMINAL_STATUSES.get(2), TERMINAL_STATUSES.get(3), TERMINAL_STATUSES.get(4));
         return updated == 1;
     }
-
     private record ChildJoinRow(String toolCallId, String childSessionId, String childRunId,
                                 String childTerminalState, String terminalStatus, String childStatus,
                                 String summary, String errorCode, boolean truncated) {

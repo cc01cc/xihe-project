@@ -3,23 +3,11 @@ package com.cc01cc.p.xihe.cp.policy;
 import java.util.Locale;
 import java.util.Set;
 
-/**
- * Pure reuse rules for the grant core: which reuse tiers a tool shape may receive, and the
- * mode precedence that invalidates grants across mode switches (the decision table,
- * #20/#27/#29). No persistence, no Spring, no chat-package dependency.
- */
 public final class ReusePolicy {
-
-    /** Grant tiers that may outlive one exact invocation. */
     public enum Tier { ONCE, SESSION, SAVED }
-
-    /** Strictest-first mode precedence: a grant survives only into equally or less strict modes. */
     private static final int RANK_MANUAL = 1;
     private static final int RANK_AUTO = 0;
-
     private ReusePolicy() {}
-
-    /** Maps a decision kind wire name to its reuse tier; reject/reject_always are not tiers. */
     public static Tier tierOf(String decisionKind) {
         if (decisionKind == null) {
             return null;
@@ -31,11 +19,6 @@ public final class ReusePolicy {
             default -> null;
         };
     }
-
-    /**
-     * Allowed decision tiers by face shape: structured → once/session/saved;
-     * structured+delete → once; interpreter → once/session; opaque/unclassified → once.
-     */
     public static Set<Tier> allowedTiers(ToolShape shape, String actionClass) {
         if (actionClass != null && PolicyLayer.UNCLASSIFIED_ACTION.equals(actionClass)) {
             return Set.of(Tier.ONCE);
@@ -51,13 +34,9 @@ public final class ReusePolicy {
             case OPAQUE -> Set.of(Tier.ONCE);
         };
     }
-
-    /** Null tiers (reject/reject_always) are never gated; opaque and unknown shapes fail closed. */
     public static boolean allows(Tier tier, ToolShape shape, String actionClass) {
         return tier == null || allowedTiers(shape, actionClass).contains(tier);
     }
-
-    /** Mode rank; null/unknown modes rank as manual so a missing mode never loosens a check. */
     public static int modeRank(String mode) {
         if (mode == null || mode.isBlank()) {
             return RANK_MANUAL;
@@ -68,8 +47,6 @@ public final class ReusePolicy {
             default -> RANK_MANUAL;
         };
     }
-
-    /** Canonical hashes always carry the SHA-256 prefix before they enter rows or session grants. */
     public static String normalizeArgumentsHash(String raw) {
         if (raw == null || raw.isBlank()) {
             return null;

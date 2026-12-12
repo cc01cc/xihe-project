@@ -12,7 +12,6 @@ import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
-
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -31,7 +30,6 @@ import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -45,12 +43,7 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/**
- * * The three-condition retry gate, exercised at the dispatcher boundary with a local fake
- * * provider. Plain JUnit + Mockito (no Spring context) so the class adds no test-context footprint.
- */
 class LlmDispatchRetryTest {
-
     private static final ObjectMapper MAPPER = new ObjectMapper();
     private static final long CONNECTION_REVISION = 5L;
     private static final String DELTA =
@@ -59,19 +52,16 @@ class LlmDispatchRetryTest {
             "data: {\"choices\":[{\"delta\":{\"content\":\"lo\"}}],"
                     + "\"usage\":{\"prompt_tokens\":5,\"completion_tokens\":6}}\n\n"
                     + "data: [DONE]\n\n";
-
     private final AtomicInteger hits = new AtomicInteger();
     private final List<String> seenSha = new CopyOnWriteArrayList<>();
     private volatile Consumer<HttpExchange> handler;
     private HttpServer provider;
-
     @AfterEach
     void stopProvider() {
         if (provider != null) {
             provider.stop(0);
         }
     }
-
     private String startProvider() throws IOException {
         provider = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         provider.createContext("/v1/chat/completions", exchange -> {
@@ -86,14 +76,10 @@ class LlmDispatchRetryTest {
         provider.start();
         return "http://127.0.0.1:" + provider.getAddress().getPort() + "/v1";
     }
-
-    /** Dispatcher + its mock recorder + the run it will resolve. */
     private record Harness(LlmDispatcher dispatcher, LlmDispatchRecorder recorder,
                            LlmDispatchRequest request) {}
-
     private Harness harness(String baseUrl, LlmRetrySettings settings) {
         LlmRunSnapshot run = runSnapshot(UUID.randomUUID());
-
         ProviderConnection connection = new ProviderConnection();
         connection.setId(UUID.fromString(run.providerConnectionId()));
         connection.setOwnerType(ProviderConnection.OWNER_USER);
@@ -108,7 +94,6 @@ class LlmDispatchRetryTest {
         connection.setStatus(ProviderConnection.STATUS_READY);
         connection.setRevision(CONNECTION_REVISION);
         connection.setCredentialId(UUID.randomUUID());
-
         LlmRunSnapshotPort runs = mock(LlmRunSnapshotPort.class);
         when(runs.findById(run.id())).thenReturn(Optional.of(run));
         ProviderConnectionService connections = mock(ProviderConnectionService.class);
@@ -135,7 +120,6 @@ class LlmDispatchRetryTest {
                 Base64.getEncoder().encodeToString(payload), null);
         return new Harness(dispatcher, recorder, request);
     }
-
     private static LlmRunSnapshot runSnapshot(UUID runId) {
         return new LlmRunSnapshot(
                 runId,
@@ -145,10 +129,8 @@ class LlmDispatchRetryTest {
                 UUID.randomUUID().toString(),
                 CONNECTION_REVISION);
     }
-
     private record Captured(int attempts, List<Integer> attemptNumbers, List<String> outcomes,
                             List<byte[]> payloads) {}
-
     private static Captured capture(LlmDispatchRecorder recorder, int expected) {
         ArgumentCaptor<Integer> attempt = ArgumentCaptor.forClass(Integer.class);
         ArgumentCaptor<String> outcome = ArgumentCaptor.forClass(String.class);
@@ -159,7 +141,6 @@ class LlmDispatchRetryTest {
         return new Captured(expected, attempt.getAllValues(), outcome.getAllValues(),
                 payload.getAllValues());
     }
-
     @Test
     void retriesOn429BeforeGenerationAndResendsIdenticalBytes() throws Exception {
         handler = exchange -> {
@@ -177,7 +158,6 @@ class LlmDispatchRetryTest {
         List<Integer> statuses = new ArrayList<>();
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         LlmDispatchResult result = harness.dispatcher().dispatch(harness.request(), statuses::add, out);
-
         assertEquals(200, result.httpStatus());
         assertEquals(200, statuses.get(0));
         assertTrue(out.toString(StandardCharsets.UTF_8).contains("hel"));
@@ -189,18 +169,14 @@ class LlmDispatchRetryTest {
                 "retry must resend the identical bytes");
         assertEquals(seenSha.get(0), seenSha.get(1), "provider saw the same bytes twice");
     }
-
     @Test
     void rejectsPrivateProviderAtDispatch() {
         Harness harness = harness("https://10.0.0.1/v1", settings(3, 5000, 50, 200));
-
         LlmDispatchException error = assertThrows(
                 LlmDispatchException.class,
                 () -> harness.dispatcher().dispatch(harness.request(), ignored -> { }, new ByteArrayOutputStream()));
-
         assertEquals("PROVIDER_BASE_URL_INVALID", error.code());
     }
-
     @Test
     void retriesOn5xxBeforeGeneration() throws Exception {
         handler = exchange -> {
@@ -221,7 +197,6 @@ class LlmDispatchRetryTest {
         assertEquals(2, hits.get());
         assertEquals(List.of("http_503", "streamed"), capture(harness.recorder(), 2).outcomes());
     }
-
     @Test
     void neverRetriesAfterTheFirstByte() throws Exception {
         AtomicInteger rawHits = new AtomicInteger();
@@ -240,17 +215,6 @@ class LlmDispatchRetryTest {
             assertTrue(out.size() > 0, "the first delta reached the client before the abort");
         }
     }
-
-    /**
-     * The leak the three-condition gate exists to close: the request bytes left us and the provider
-     * accepted the connection, but no response header ever arrived (it died mid-generation). The
-     * client cannot tell "never dispatched" from "already billed", so we must not replay.
-     *
-     * * <p>The classifier keys on what the socket did, not on "send() threw IOException": a dead port
-     * * surfaces as {@code ConnectException} and is a connect failure, while an accepted connection that
-     * * dies before a header is a {@code stream_aborted} outcome: a retry would repeat work the provider
-     * * may already have billed.</p>
-     */
     @Test
     void neverRetriesOnceTheRequestWasWrittenEvenWithoutAResponseHeader() throws Exception {
         AtomicInteger rawHits = new AtomicInteger();
@@ -270,7 +234,6 @@ class LlmDispatchRetryTest {
             assertEquals(0, out.size(), "nothing was relayed, yet we still must not retry");
         }
     }
-
     @Test
     void retriesConnectionFailuresBeforeAnyToken() throws Exception {
         int deadPort;
@@ -287,7 +250,6 @@ class LlmDispatchRetryTest {
         assertEquals(List.of(1, 2, 3), captured.attemptNumbers());
         assertTrue(elapsedMs >= 120, "expected 50ms then 100ms backoff, got " + elapsedMs + "ms");
     }
-
     @Test
     void zeroBudgetCollapsesToSingleAttemptAndRelaysTheProviderError() throws Exception {
         handler = exchange -> {
@@ -307,20 +269,16 @@ class LlmDispatchRetryTest {
         assertEquals(1, hits.get(), "budget=0 must not retry");
         assertEquals(List.of("http_429"), capture(harness.recorder(), 1).outcomes());
     }
-
     private static LlmRetrySettings settings(int maxAttempts, long budgetMs, long initial, long max) {
         return new LlmRetrySettings(maxAttempts, budgetMs, initial, max, 2.0).normalized();
     }
-
     private static byte[] payload() {
         return ("{\"model\":\"wire-model\",\"stream\":true,"
                 + "\"messages\":[{\"role\":\"user\",\"content\":\"hi\"}]}")
                 .getBytes(StandardCharsets.UTF_8);
     }
-
     private static final String OK_STREAM =
             "data: {\"choices\":[{\"delta\":{\"content\":\"hel\"}}]}\n\n";
-
     private static void sse(HttpExchange exchange, String... chunks) throws IOException {
         exchange.getResponseHeaders().add("Content-Type", "text/event-stream");
         exchange.sendResponseHeaders(200, 0);
@@ -331,7 +289,6 @@ class LlmDispatchRetryTest {
             }
         }
     }
-
     private static void jsonError(HttpExchange exchange, int status, String body, String retryAfter)
             throws IOException {
         exchange.getResponseHeaders().add("Content-Type", "application/json");
@@ -344,15 +301,6 @@ class LlmDispatchRetryTest {
             out.write(bytes);
         }
     }
-
-    /**
-     * Consume the request head <i>and</i> its body, so we know the provider really received the whole
-     * call.
-     *
-     * <p>Draining the body is not cosmetic: closing a socket that still has received-but-unread data
-     * makes Windows send RST instead of FIN, which would throw away the response bytes we are trying
-     * * to prove were relayed.</p>
-     */
     private static void readRequest(Socket socket) throws IOException {
         InputStream in = socket.getInputStream();
         ByteArrayOutputStream head = new ByteArrayOutputStream();
@@ -368,11 +316,8 @@ class LlmDispatchRetryTest {
         }
         int declared = contentLength(head.toString(StandardCharsets.ISO_8859_1));
         assertTrue(declared > 0, "a POST must declare a body, got " + declared);
-        // Read exactly the declared body. Reading to EOF would block: the client stays connected
-        // waiting for our response.
         in.readNBytes(declared);
     }
-
     private static int contentLength(String head) {
         for (String line : head.split("\r\n")) {
             int colon = line.indexOf(':');
@@ -382,16 +327,6 @@ class LlmDispatchRetryTest {
         }
         return -1;
     }
-
-    /**
-     * Promise 1000 bytes, send the head plus one delta, then close gracefully (FIN, not RST).
-     *
-     * <p>FIN keeps the write ordering guarantee: the bytes already handed to the kernel reach the
-     * client before the EOF, so {@code send()} returns a 200 with a body and the reader fails
-     * <i>inside</i> the relay loop. RST instead discards those buffered bytes — measured 7 of 8
-     * times the client never saw a header at all, which made this test flaky and, worse, put it on
-     * the connect-failure branch it is supposed to exclude.</p>
-     */
     private static void serveHalfStream(ServerSocket server, AtomicInteger counter) {
         try (Socket socket = server.accept()) {
             counter.incrementAndGet();
@@ -403,17 +338,8 @@ class LlmDispatchRetryTest {
             out.write(OK_STREAM.getBytes(StandardCharsets.UTF_8));
             out.flush();
         } catch (IOException ignored) {
-            // the truncated stream is the point
         }
     }
-
-    /**
-     * Accept the connection, read the request, then RST without answering.
-     *
-     * <p>Nothing was sent, so the client gets an IOException from {@code send()} — but the request
-     * * had already reached the provider. This is the shape that must be classified as a stream abort,
-     * * never as {@code connect_failed} that may be retried.</p>
-     */
     private static void serveSilentDeath(ServerSocket server, AtomicInteger counter) {
         try (Socket socket = server.accept()) {
             counter.incrementAndGet();
@@ -421,10 +347,8 @@ class LlmDispatchRetryTest {
             socket.getOutputStream().flush();
             socket.setSoLinger(true, 0);
         } catch (IOException ignored) {
-            // the abort is the point
         }
     }
-
     private static String sha256(byte[] bytes) {
         try {
             byte[] digest = MessageDigest.getInstance("SHA-256").digest(bytes);

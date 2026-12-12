@@ -6,14 +6,6 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 
-/**
- * The intersection of the declaration constraint and every applicable layer bound.
- *
- * <p>Only narrowing is representable: min takes the larger value, max takes the smaller value,
- * enums/allowlists intersect, and a pattern must be identical everywhere (two different regexes
- * cannot be composed safely). {@code boundsRevision} is the content hash, so a value change bumps
- * it without a global counter and without rewriting any user/workspace row.</p>
- */
 public record ConfigEffectiveBounds(
         String key,
         BigDecimal min,
@@ -24,22 +16,14 @@ public record ConfigEffectiveBounds(
         String mode,
         String revision,
         List<String> sources) {
-
     public ConfigEffectiveBounds {
         enumValues = enumValues == null ? null : Set.copyOf(enumValues);
         allowlist = allowlist == null ? null : Set.copyOf(allowlist);
         sources = sources == null ? List.of() : List.copyOf(sources);
     }
-
-    /** A declaration with no layer bounds; still has a stable revision. */
     public static ConfigEffectiveBounds declaredOnly(ConfigKeyRegistry.KeyDecl declaration) {
         return intersect(declaration, List.of());
     }
-
-    /**
-     * Intersects the declaration with the applicable layer rows. The rows must already be filtered
-     * to the addressed scope; the source label is {@code layer} or {@code layer:scope}.
-     */
     public static ConfigEffectiveBounds intersect(
             ConfigKeyRegistry.KeyDecl declaration,
             List<LayerBound> bounds) {
@@ -102,13 +86,11 @@ public record ConfigEffectiveBounds(
         return new ConfigEffectiveBounds(declaration.key(), min, max, enumValues, allowlist,
                 pattern, mode, revision(min, max, enumValues, allowlist, pattern, mode), sources);
     }
-
     private static Set<String> intersectSets(Set<String> current, List<String> incoming) {
         Set<String> next = new LinkedHashSet<>(current);
         next.retainAll(incoming);
         return next;
     }
-
     private static String revision(BigDecimal min, BigDecimal max, Set<String> enumValues,
                                    Set<String> allowlist, String pattern, String mode) {
         StringBuilder canonical = new StringBuilder();
@@ -120,14 +102,11 @@ public record ConfigEffectiveBounds(
                 .append("\nmode=").append(mode);
         return ConfigSnapshotDigest.sha256(canonical.toString());
     }
-
     private static String sorted(Set<String> values) {
         List<String> copy = new ArrayList<>(values);
         copy.sort(String::compareTo);
         return String.join("\u0000", copy);
     }
-
-    /** One layer's narrowing bound, before the intersection. */
     public record LayerBound(String layer, String scopeId, BigDecimal min, BigDecimal max,
                              List<String> enumValues, List<String> allowlist,
                              String pattern, String mode) {

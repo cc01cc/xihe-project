@@ -11,25 +11,19 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
-
 import java.util.UUID;
 
-/** Replays one imported harness session from its CP-owned raw snapshot. */
 @RestController
 @RequestMapping("/api/v1/harness/sessions/{sourceSessionId}/replay")
 public class HarnessReplayController {
-
     private static final String REPLAY_ATOM = ToolFaceRegistry.ACTION_WRITE_WORKSPACE_CONTENT;
-
     private final HarnessReplayService replay;
     private final RequesterAuthority requesterAuthority;
-
     public HarnessReplayController(
             HarnessReplayService replay, RequesterAuthority requesterAuthority) {
         this.replay = replay;
         this.requesterAuthority = requesterAuthority;
     }
-
     @PostMapping
     @PreAuthorize("isAuthenticated()")
     @PolicyChecked(atom = "action:WRITE_WORKSPACE_CONTENT")
@@ -45,7 +39,6 @@ public class HarnessReplayController {
                     HttpStatus.CONFLICT, error.code(), error.getMessage());
         }
     }
-
     private static UUID workspaceId() {
         String value = TenantContext.getWorkspaceId();
         if (value == null || value.isBlank()) {
@@ -59,7 +52,6 @@ public class HarnessReplayController {
                     "INVALID_WORKSPACE_ID", "Workspace context must be a UUID", error);
         }
     }
-
     private static String actor() {
         String value = TenantContext.getUserId();
         if (value == null || value.isBlank()) {

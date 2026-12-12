@@ -12,44 +12,20 @@ import tools.jackson.databind.node.ObjectNode;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
-
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
-/**
- * Pure multi-advisor merge for the generic advice channel.
- *
- * <p>The trigger advice channel selects the durable subscription and supplies the registered
- * advisors. This service only evaluates them and merges their presented verdicts; it never scans
- * principal hooks, writes advice asynchronously, approves, rejects or dispatches a tool.</p>
- *
- * <p>An approval-backed adapter supplies the event shape while these merge rules stay event-neutral:
- * the same presented allow/deny rows and the same idempotent deny priority are reused as the
- * advice catalog grows.</p>
- */
 @Service
 public class AdviceMergeService {
-
     private static final Logger logger = LoggerFactory.getLogger(AdviceMergeService.class);
     static final int HOOKS_SECTION_VERSION = 1;
-
     private final ObjectMapper objectMapper;
-
     public AdviceMergeService(ObjectMapper objectMapper) {
         this.objectMapper = objectMapper;
     }
-
-    /** One advisor outcome. Timeouts and advisor failures are normalized to {@code ask}. */
     public record Advice(String kind, HookVerdict verdict) {
     }
-
-    /**
-     * Evaluates exactly the advisors selected by the durable advice subscription.
-     *
-     * <p>This method is synchronous and side-effect free. The caller owns the two-second deadline
-     * and the durable delivery settlement.</p>
-     */
     public List<Advice> advise(ChatApproval approval, UUID participantId, UUID workspaceId,
                                List<HookAdvisor> advisors) {
         if (advisors == null || advisors.isEmpty()) {
@@ -64,17 +40,6 @@ public class AdviceMergeService {
                 workspaceId);
         return advisors.stream().map(advisor -> adviseOne(approval, advisor, invocation)).toList();
     }
-
-    /**
-     * Evaluates the same advisors for an <b>assembled-surface</b> fact.
-     *
-     * <p>The approval form above is one event shape; the assembled guards are another. Both go
-     * through this one evaluation seam and the same fail-closed normalisation (null/failure ⇒
-     * {@code ask}), so a new advice catalog entry cannot accidentally get a second, more lenient
-     * error policy. The merge target differs: an assembled fact has no approval row, so its
-     * presentation is settled on the delivery and (when applied) recorded in the durable apply
-     * table instead of {@code policy_summary}.</p>
-     */
     public List<Advice> advise(String actionClass, JsonNode payload, UUID sessionId, UUID runId,
                                UUID participantId, UUID workspaceId, List<HookAdvisor> advisors) {
         if (advisors == null || advisors.isEmpty()) {
@@ -86,7 +51,6 @@ public class AdviceMergeService {
                 .map(advisor -> adviseOne(invocation, advisor, runId))
                 .toList();
     }
-
     private Advice adviseOne(ChatApproval approval, HookAdvisor advisor, HookInvocation invocation) {
         try {
             HookVerdict verdict = advisor.advise(invocation);
@@ -101,7 +65,6 @@ public class AdviceMergeService {
                     "advisor failed: " + failure.getClass().getSimpleName()));
         }
     }
-
     private Advice adviseOne(HookInvocation invocation, HookAdvisor advisor, UUID runId) {
         try {
             HookVerdict verdict = advisor.advise(invocation);
@@ -117,15 +80,6 @@ public class AdviceMergeService {
                     "advisor failed: " + failure.getClass().getSimpleName()));
         }
     }
-
-    /**
-     * Merges non-ask verdicts into the versioned hooks section with idempotent deny priority.
-     *
-     * <p>One kind has at most one presented entry. A stored deny is never replaced; a new deny
-     * replaces a stored allow. Repeated delivery of the same allow cannot append a second row.</p>
-     *
-     * @return the updated JSON, or the original value when nothing changed
-     */
     public String mergePolicySummary(String existingSummary, List<Advice> advice, Instant at) {
         if (advice == null || advice.stream().noneMatch(this::isPresented)) {
             return existingSummary;
@@ -166,12 +120,10 @@ public class AdviceMergeService {
             return existingSummary;
         }
     }
-
     private boolean isPresented(Advice advice) {
         return advice != null && advice.verdict() != null
                 && !HookVerdict.ASK.equals(advice.verdict().decision());
     }
-
     private static JsonNode find(ArrayNode entries, String kind) {
         for (JsonNode entry : entries) {
             if (kind.equals(entry.path("kind").asText())) {
@@ -180,7 +132,6 @@ public class AdviceMergeService {
         }
         return null;
     }
-
     private ObjectNode invocationPayload(ChatApproval approval) {
         ObjectNode payload = objectMapper.createObjectNode();
         payload.put("requestId", approval.getRequestId().toString());

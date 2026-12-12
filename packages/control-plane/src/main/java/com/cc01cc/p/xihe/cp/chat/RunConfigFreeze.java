@@ -31,7 +31,6 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
-
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.charset.StandardCharsets;
@@ -39,25 +38,10 @@ import java.security.MessageDigest;
 import java.util.HexFormat;
 import java.util.UUID;
 
-/**
- * DEV-017 §4: freezes the four facts a Run is admitted with.
- *
- * <p>The admission snapshot must cover the Session's configuration, not only the template and the
- * connection: otherwise a configuration edit that lands while a Run is in flight silently changes
- * what that Run does. This component writes the remaining three columns and the fingerprint, so
- * the binding gate compares against what was frozen instead of re-reading the live Session.</p>
- *
- * <p>Everything here is a <b>copy of data that already exists</b>: the Session document produced by
- * {@code SessionConfigSnapshotService}, the per-hop binding atoms that the policy layer already
- * evaluates, and the four model columns that admission validated. No second resolution engine is
- * introduced — a Run snapshot and its Session snapshot stay comparable key by key.</p>
- */
 @Component
 public class RunConfigFreeze {
-
     private static final Logger logger = LoggerFactory.getLogger(RunConfigFreeze.class);
     private static final String FINGERPRINT_PREFIX = "sha256:";
-
     private final WorkspaceAgentRepository workspaceAgents;
     private final SessionParticipantRepository sessionParticipants;
     private final GrantPrincipalPathResolver principalPaths;
@@ -79,7 +63,6 @@ public class RunConfigFreeze {
     private WorkingRootService workingRoots;
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private SessionGrantContinuationService sessionGrants;
-
     public RunConfigFreeze(WorkspaceAgentRepository workspaceAgents,
                            SessionParticipantRepository sessionParticipants,
                            GrantPrincipalPathResolver principalPaths,
@@ -91,12 +74,6 @@ public class RunConfigFreeze {
         this.permissionRoots = permissionRoots;
         this.objectMapper = objectMapper;
     }
-
-    /**
-     * Writes all four frozen facts onto the Run row. Called inside the admission
-     * transaction, before
-     * the insert, exactly like the existing template/skills/plugin captures.
-     */
     public void freeze(ChatRun run, Session session, String provider, String model,
                        String providerConnectionId, Long connectionRevision, boolean bound,
                        SessionParticipantService.Responder responder) {
@@ -109,13 +86,6 @@ public class RunConfigFreeze {
         PinnedSnapshotBinder.bind(run, providerConnections, providerConnectionId, connectionRevision);
         assertFrozenAgrees(run, providerConnectionId, connectionRevision);
     }
-
-    /**
-     * Copy the Provider connection choice and resolve the three-layer policy into the
-     * Run's immutable {@code provider_connection} freeze row. The freeze row has a FK to
-     * {@code chat_runs}, so this must run after the ChatRun insert but still inside the admission
-     * transaction, so a failed freeze rolls the Run back instead of admitting an unfrozen Run.
-     */
     public void freezeProxy(ChatRun run, String providerConnectionId) {
         if (providerConnectionId == null || providerConnectionId.isBlank()) {
             return;
@@ -134,13 +104,6 @@ public class RunConfigFreeze {
                 run.getUserId(), runId, uuidOrNull(run.getWorkspaceId()), sessionId,
                 connectionSelection);
     }
-
-    /**
-     * Continuation children are admitted directly by their own service rather than through
-     * SubmissionPersistence. That service publishes this event before commit, after the child row
-     * is durable in the same transaction, so the Run gets its own freeze before AFTER_COMMIT
-     * dispatch can observe it.
-     */
     @org.springframework.transaction.event.TransactionalEventListener(
             phase = org.springframework.transaction.event.TransactionPhase.BEFORE_COMMIT)
     public void freezeContinuationProxy(ContinuationRunDispatchRequestedEvent event) {
@@ -175,13 +138,6 @@ public class RunConfigFreeze {
         proxyPolicies.inheritRunFreeze(child.getUserId(), runId, sourceRunId,
                 uuidOrNull(child.getWorkspaceId()), ProxyExitKind.PROVIDER_CONNECTION);
     }
-
-    /**
-     * A Session snapshot is reused only while its recorded bounds map still equals the
-     * bounds this instance would resolve now. A changed bound is the one thing that makes the
-     * stored effective value stale; an ordinary value edit already rewrites the Session snapshot
-     * through SessionConfigWriteService, so it is not re-resolved here.
-     */
     JsonNode admissionSnapshot(Session session) {
         JsonNode frozen = session.getConfigSnapshot();
         if (sessionSnapshots == null || boundsService == null || registry == null
@@ -193,7 +149,6 @@ public class RunConfigFreeze {
         session.setConfigSnapshot(refreshed);
         return refreshed;
     }
-
     private boolean boundsStale(JsonNode snapshot, String userId, String workspaceId) {
         if (snapshot == null || !snapshot.isObject() || !snapshot.path("bounds").isObject()) {
             return true;
@@ -211,7 +166,6 @@ public class RunConfigFreeze {
         }
         return false;
     }
-
     private static UUID uuidOrNull(String value) {
         if (value == null || value.isBlank()) {
             return null;
@@ -222,17 +176,6 @@ public class RunConfigFreeze {
             return null;
         }
     }
-
-    /**
-     * Requirement 4: the two frozen documents and the fingerprint must describe the same binding.
-     *
-     * <p>{@code contextTemplateSnapshot} is the document admission produced; the fingerprint is
-     * derived from the four columns admission settled. If they disagree, admission and persistence
-     * resolved different bindings — a drift that would make "API_TYPE_REBIND_REQUIRED reads the
-     * snapshot" untrustworthy. A mismatch is recorded on the run's own log line and left visible in
-     * the fingerprint column rather than silently overwritten; the Run is already admitted and a
-     * freeze failure must not become a "cannot start a run" outage.</p>
-     */
     private void assertFrozenAgrees(ChatRun run, String providerConnectionId,
                                     Long connectionRevision) {
         JsonNode template = run.getContextTemplateSnapshot();
@@ -256,14 +199,6 @@ public class RunConfigFreeze {
                     connectionRevision);
         }
     }
-
-    /**
-     * A continuation child continues the Run it continues: all four facts are
-     * inherited verbatim, so
-     * a binding or configuration change that landed while the parent ran cannot appear mid-chain.
-     * Same rule the existing {@code contextTemplateSnapshot}/{@code skillsSnapshot}
-     * inheritance states.
-     */
     public static void inherit(ChatRun child, ChatRun source) {
         child.setConfigSnapshot(source.getConfigSnapshot());
         child.setPermissionSnapshot(source.getPermissionSnapshot());
@@ -271,12 +206,6 @@ public class RunConfigFreeze {
         child.setModelBindingFingerprint(source.getModelBindingFingerprint());
         inheritWorkingRoot(child, source);
     }
-
-    /**
-     * A continuation copies the parent's working-root snapshot verbatim. A parent
-     * without a snapshot or whose root path disappeared fails closed; it never re-resolves the
-     * Workspace default or Session override.
-     */
     private static void inheritWorkingRoot(ChatRun child, ChatRun source) {
         if (source.getWorkingRoot().getRootId() == null
                 || source.getWorkingRoot().getHostPath() == null
@@ -301,17 +230,6 @@ public class RunConfigFreeze {
         child.getWorkingRoot().setSource(WorkingRootService.SOURCE_CONTINUATION);
         child.getWorkingRoot().setResolvedAt(java.time.Instant.now());
     }
-
-    /**
-     * The binding fingerprint: the four columns admission already validated, hashed in a
-     * fixed order.
-     *
-     * <p>{@code API_TYPE_REBIND_REQUIRED} compares a live binding against this value instead of
-     * re-deriving the decision from (mutated) Session columns. The connection id and revision
-     * are in
-     * the hash because a revision bump is exactly the drift that code exists to catch; provider and
-     * model are in it because they can be re-pointed on the same connection.</p>
-     */
     public static String fingerprint(String provider, String model, String providerConnectionId,
                                      Long connectionRevision) {
         String canonical = String.join("\u0000",
@@ -327,19 +245,6 @@ public class RunConfigFreeze {
             throw new IllegalStateException("SHA-256 is unavailable", unavailable);
         }
     }
-
-    /**
-     * The permission path at admission: the leaf's own grants are deliberately NOT copied (they are
-     * the decision side's job and would double the document), only the binding atoms each hop
-     * holds,
-     * which are the ceilings a later revoke must not lift for an in-flight Run.
-     *
-     * <p>An unresolvable path is recorded as
-     * {@code {"status":"unavailable","reason":...}} rather than
-     * thrown: the Run itself has already passed admission, and a freeze failure must not become a
-     * "cannot start a run" outage. The marker keeps the failure visible instead of silently storing
-     * an empty document that reads like "no permissions".</p>
-     */
     private JsonNode permissionPath(ChatRun run, Session session, boolean unbound,
                                     SessionParticipantService.Responder responder) {
         ObjectNode root = objectMapper.createObjectNode();
@@ -381,12 +286,6 @@ public class RunConfigFreeze {
         }
         return root;
     }
-
-    /**
-     * The root + access result is part of the same admission snapshot. It is written
-     * beside the permission path (not nested under it) so the two failure markers stay independent:
-     * a broken principal path must not erase the roots the Run was admitted with, and vice versa.
-     */
     private void freezeFileRoots(ObjectNode root, ChatRun run, Session session,
                                  RunPrincipal principal) {
         try {
@@ -410,18 +309,10 @@ public class RunConfigFreeze {
                     session.getId(), session.getWorkspaceId(), unavailable.getMessage());
         }
     }
-
-    /**
-     * Resolve the Run's working root once and write it beside the frozen permission roots. The
-     * membership check consumes the just-written snapshot, so the two facts cannot disagree.
-     */
     private void freezeWorkingRoot(ChatRun run, Session session) {
         if (workingRoots == null) {
             return;
         }
-        // A Run resolves and freezes a working root at admission. A workspace-less
-        // Session has no root namespace, so this must fail closed with WORKING_ROOT_REQUIRED
-        // rather than persisting a Run whose working-root projection is silently empty.
         WorkingRootService.Resolved resolved = workingRoots.resolveForRun(session);
         workingRoots.requireInPermissionSnapshot(resolved, run.getPermissionSnapshot());
         run.getWorkingRoot().setRootId(resolved.rootId());
@@ -435,23 +326,11 @@ public class RunConfigFreeze {
             working.put("resolvedAt", resolved.resolvedAt().toString());
         }
     }
-
-    /**
-     * The subject this Run actually answers as. The caller passed the responder identity already,
-     * so this is a bounded read of the same roster — never a second identity resolution.
-     */
     private RunPrincipal runPrincipal(SessionParticipantService.Responder responder) {
         return responder == null || responder.principalId() == null ? null
                 : new RunPrincipal(responder.principalKind(), responder.principalId());
     }
-
     private record RunPrincipal(String kind, UUID principalId) {}
-
-    /**
-     * Freeze every member's explicit sessionPermission. A missing member section would make an
-     * in-flight Run look as if no narrowing had ever been configured, so this capture is outside
-     * the grant-path try/catch: a broken ancestor path must not erase the member snapshot.
-     */
     private void freezeMembers(ObjectNode root, Session session) {
         var members = objectMapper.createArrayNode();
         for (SessionParticipant member : sessionParticipants
@@ -483,7 +362,6 @@ public class RunConfigFreeze {
         }
         root.set("members", members);
     }
-
     private static String nullToEmpty(String value) {
         return value == null ? "" : value;
     }

@@ -16,51 +16,23 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-/**
- * The instance-ownership surface.
- *
- *
- * <pre>
- * GET /api/v1/instance/owner   authenticated: who owns the instance, and am I it
- * PUT /api/v1/instance/owner   current owner + password: hand the pointer over
- * </pre>
- *
- * <p>The GET response deliberately carries <b>no</b> account identifiers
- * ({@code username}/{@code email}/{@code name}): {@code /api/v1/users*} is
- * ADMIN-only, so exposing the owner's handle to every authenticated
- * USER would be an account-enumeration side channel.
- * {@code isCurrentUser} is the only thing the non-admin UI needs.
- */
 @RestController
 @RequestMapping("/api/v1/instance")
 public class InstanceOwnerController {
-
-    /** Wire view; {@code null} fields mean "the instance has no owner yet". */
     public record OwnerView(String ownerUserId, String assignedAt, boolean isCurrentUser) {}
-
-    /**
-     * Transfer body: target account plus the caller's password (re-authentication).
-     * {@code reason} is optional on the wire and required only on the emergency
-     * face (unowned instance or an unusable owner pointer); the normal owner-to-owner transfer
-     * ignores it.
-     */
     public record TransferRequest(String targetUserId, String password, String reason) {}
-
     private final InstanceOwnershipService ownership;
     private final ClientIpResolver clientIpResolver;
-
     public InstanceOwnerController(InstanceOwnershipService ownership,
                                    ClientIpResolver clientIpResolver) {
         this.ownership = ownership;
         this.clientIpResolver = clientIpResolver;
     }
-
     @PreAuthorize("isAuthenticated()")
     @GetMapping("/owner")
     public ResponseEntity<OwnerView> get() {
         return ResponseEntity.ok(view(ownership.current(), callerId()));
     }
-
     @PutMapping("/owner")
     public ResponseEntity<OwnerView> transfer(@RequestBody(required = false) TransferRequest request,
                                               HttpServletRequest httpRequest) {
@@ -84,15 +56,12 @@ public class InstanceOwnerController {
                 request.reason());
         return ResponseEntity.ok(view(state, callerId()));
     }
-
     private static OwnerView view(InstanceOwnershipService.OwnerState state, String callerId) {
         return new OwnerView(
                 state.ownerUserId() == null ? null : state.ownerUserId().toString(),
                 state.assignedAt() == null ? null : state.assignedAt().toString(),
                 state.belongsTo(callerId));
     }
-
-    /** The JWT filter already authenticated this request; TenantContext carries the user id. */
     static String callerId() {
         String userId = TenantContext.getUserId();
         if (userId == null || userId.isBlank()) {
@@ -101,12 +70,9 @@ public class InstanceOwnerController {
         }
         return userId;
     }
-
     private static boolean isBlank(String value) {
         return value == null || value.isBlank();
     }
-
-    /** Exposed for the contract test: {@code assignedAt} is ISO-8601 text on the wire. */
     static String isoOrNull(Instant instant) {
         return instant == null ? null : instant.toString();
     }

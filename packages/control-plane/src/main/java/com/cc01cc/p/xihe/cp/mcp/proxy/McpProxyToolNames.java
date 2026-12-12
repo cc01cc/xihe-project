@@ -5,11 +5,8 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.node.ObjectNode;
 
-/** Prefix translation for instance-managed stdio MCP tools. */
 final class McpProxyToolNames {
-
     private McpProxyToolNames() {}
-
     static String backendName(
             McpProxyCatalogService.StdioServerView server, String issuedName) {
         String prefix = server == null ? null : server.toolPrefix();
@@ -20,7 +17,6 @@ final class McpProxyToolNames {
         String backend = issuedName.substring(prefix.length());
         return backend.isBlank() ? issuedName : backend;
     }
-
     static String rewriteStdioToolName(
             ObjectMapper json, McpProxyCatalogService.StdioServerView server, String body) {
         if (server == null || server.toolPrefix() == null || body == null) {

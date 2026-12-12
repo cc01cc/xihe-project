@@ -6,27 +6,20 @@ import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.transaction.annotation.Transactional;
-
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
 public interface McpAttemptRepository extends JpaRepository<McpAttempt, UUID> {
-
     List<McpAttempt> findByInvocationIdOrderByStartedAtAsc(UUID invocationId);
-
     Optional<McpAttempt> findByInvocationIdAndStageAndRequestId(
             UUID invocationId, String stage, String requestId);
-
     @Query("select coalesce(max(a.retryNo), -1) from McpAttempt a "
             + "where a.invocationId = :invocationId and a.stage = :stage")
     int findMaxRetryNo(@Param("invocationId") UUID invocationId, @Param("stage") String stage);
-
-    /** The unknown dispatch a late-termination report can settle. */
     Optional<McpAttempt> findFirstByInvocationIdAndStatusOrderByStartedAtDesc(
             UUID invocationId, String status);
-
     @Modifying
     @Transactional
     @Query("update McpAttempt a set a.status = :status, a.httpStatus = :httpStatus, "
@@ -41,8 +34,6 @@ public interface McpAttemptRepository extends JpaRepository<McpAttempt, UUID> {
             @Param("durationMs") Long durationMs,
             @Param("finishedAt") Instant finishedAt,
             @Param("updatedAt") Instant updatedAt);
-
-    /** unknown → late_confirmed, only from the unknown state. */
     @Modifying
     @Transactional
     @Query("update McpAttempt a set a.status = 'late_confirmed', a.finishedAt = :finishedAt, "
@@ -50,7 +41,6 @@ public interface McpAttemptRepository extends JpaRepository<McpAttempt, UUID> {
     int confirmLate(@Param("id") UUID id,
             @Param("finishedAt") Instant finishedAt,
             @Param("updatedAt") Instant updatedAt);
-
     @Modifying
     @Transactional
     @Query("delete from McpAttempt a where a.invocationId in "

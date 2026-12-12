@@ -1,16 +1,12 @@
 package com.cc01cc.p.xihe.cp.chat;
 
 import org.junit.jupiter.api.Test;
-
 import java.util.List;
 import java.util.Map;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/** The spawn-join side channel must survive the continuation envelope. */
 class ChatRunAgentContinuationTest {
-
     @Test
     void childResultsAreAttachedToResumePendingAndKeepTheOriginalRunIdentity() {
         String parentRun = "11111111-1111-1111-1111-111111111111";
@@ -31,9 +27,7 @@ class ChatRunAgentContinuationTest {
                 "88888888-8888-8888-8888-888888888888", "", "provider", "model",
                 "workspace", Map.of(), List.of(), "user-1", "ws-1", parentRun, parentRun,
                 null, null, continuation);
-
         Map<String, Object> envelope = ChatRunAgentContinuation.build(ctx);
-
         assertEquals(ChatRunContinuationRequest.RESUME_PENDING, envelope.get("mode"));
         assertEquals(parentRun, envelope.get("sourceRunId"));
         assertEquals(parentRun, envelope.get("continuationRunId"));

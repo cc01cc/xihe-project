@@ -10,19 +10,15 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
-
 import java.util.Map;
 
 @RestController
 @RequestMapping("/api/v1/chat/approvals")
 public class ApprovalController {
-
     private final ApprovalService approvalService;
-
     public ApprovalController(ApprovalService approvalService) {
         this.approvalService = approvalService;
     }
-
     @PreAuthorize("isAuthenticated()")
     @PostMapping("/{requestId}/decision")
     public ResponseEntity<?> decide(@PathVariable String requestId, @RequestBody Map<String, Object> body) {
@@ -37,8 +33,6 @@ public class ApprovalController {
             return ProblemDetailsHandler.problemResponse(e.getStatus(), e.getCode(), e.getMessage());
         }
     }
-
-    /** Parses the single structured decision shape. Unknown fields and shapes fail closed. */
     static ApprovalDecision parseDecision(Map<String, Object> body) {
         if (body == null) {
             throw new com.cc01cc.p.xihe.cp.config.CpApiException(
@@ -66,7 +60,6 @@ public class ApprovalController {
         return ApprovalDecision.of(kind, asText(body.get("feedback")), asText(body.get("layer")),
                 actionClass, resource);
     }
-
     private static String ruleText(Map<?, ?> rule, String key) {
         if (!rule.containsKey(key)) {
             return null;
@@ -77,12 +70,10 @@ public class ApprovalController {
         }
         return text;
     }
-
     private static com.cc01cc.p.xihe.cp.config.CpApiException invalid(String detail) {
         return new com.cc01cc.p.xihe.cp.config.CpApiException(
                 HttpStatus.BAD_REQUEST, "INVALID_REQUEST", detail);
     }
-
     private static String asText(Object value) {
         return value == null ? null : String.valueOf(value);
     }

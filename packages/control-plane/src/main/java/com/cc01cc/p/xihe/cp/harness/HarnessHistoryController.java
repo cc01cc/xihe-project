@@ -12,26 +12,21 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
-
 import java.time.Instant;
 import java.time.format.DateTimeParseException;
 import java.util.UUID;
 
-/** Human read face for imported harness history. */
 @RestController
 @RequestMapping("/api/v1/harness/history")
 public class HarnessHistoryController {
-
     private final HarnessHistoryCatalogService catalog;
     private final RequesterAuthority requesterAuthority;
-
     public HarnessHistoryController(
             HarnessHistoryCatalogService catalog,
             RequesterAuthority requesterAuthority) {
         this.catalog = catalog;
         this.requesterAuthority = requesterAuthority;
     }
-
     @GetMapping
     @PreAuthorize("isAuthenticated()")
     @PolicyChecked(atom = "action:harness_history.search")
@@ -51,7 +46,6 @@ public class HarnessHistoryController {
                         sourceKind, project, instant(from, "from"), instant(to, "to"),
                         role, q, limit));
     }
-
     @GetMapping("/sessions/{sessionId}")
     @PreAuthorize("isAuthenticated()")
     @PolicyChecked(atom = "action:harness_history.read")
@@ -66,7 +60,6 @@ public class HarnessHistoryController {
                         "HARNESS_SESSION_NOT_FOUND",
                         "Imported harness session not found"));
     }
-
     @GetMapping("/search")
     @PreAuthorize("isAuthenticated()")
     @PolicyChecked(atom = "action:harness_history.search")
@@ -84,7 +77,6 @@ public class HarnessHistoryController {
                 false,
                 catalog.search(workspaceId(), actor(), q, sourceKind, limit));
     }
-
     @GetMapping("/detections")
     @PreAuthorize("isAuthenticated()")
     @PolicyChecked(atom = "action:harness_history.search")
@@ -94,11 +86,9 @@ public class HarnessHistoryController {
         requireAtom(ToolFaceRegistry.ACTION_HARNESS_HISTORY_SEARCH);
         return catalog.detections(workspaceId(), actor(), sourceKind, limit);
     }
-
     private void requireAtom(String atom) {
         requesterAuthority.requireActionAtom(atom);
     }
-
     private static UUID workspaceId() {
         String value = TenantContext.getWorkspaceId();
         if (value == null || value.isBlank()) {
@@ -107,7 +97,6 @@ public class HarnessHistoryController {
         }
         return uuid(value, "workspaceId");
     }
-
     private static String actor() {
         String value = TenantContext.getUserId();
         if (value == null || value.isBlank()) {
@@ -116,7 +105,6 @@ public class HarnessHistoryController {
         }
         return value;
     }
-
     private static UUID uuid(String value, String field) {
         try {
             return UUID.fromString(value);
@@ -126,7 +114,6 @@ public class HarnessHistoryController {
                     field + " must be a UUID", error);
         }
     }
-
     private static Instant instant(String value, String field) {
         if (value == null || value.isBlank()) {
             return null;
@@ -139,7 +126,6 @@ public class HarnessHistoryController {
                     field + " must be an ISO-8601 instant", error);
         }
     }
-
     public record SearchResponse(
             boolean contextEligible,
             boolean isInjected,

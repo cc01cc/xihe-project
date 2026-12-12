@@ -32,55 +32,28 @@ import org.springframework.core.env.Environment;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
-
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * The first-run <b>content</b> seed on a real PostgreSQL database — one default
- * workspace, the declared instance-layer connection set, three Agent subjects and their org-unit
- * placement — plus the idempotency reading: the second start inserts nothing.
- *
- * <p>The connection assertions are derived from
- * {@link FirstRunContentSeeder#SEED_CONNECTIONS} (the product's declared first-run default set) and
- * cross-checked against the provider catalog, never written as a literal provider-name array; the
- * single-Ollama default is pinned as an <b>absence</b> instead.</p>
- *
- * <p>The class builds {@link FirstRunContentSeeder} by hand instead of flipping
- * {@code cp.bootstrap.seed-content} for the context: the gate is a constructor argument, so a hand-built
- * instance can run {@code true} (exercise every write), then {@code true} again (exercise every
- * idempotency key), then {@code auto} (exercise the emptiness gate) inside one test method — no test
- * method ordering, no per-method database reset.</p>
- *
- * <p>Counts are read with {@code count(*)} on the five tables the seed writes, and the applied Flyway
- * head is read from {@code flyway_schema_history} both times: "second start inserts nothing" has to be
- * a database reading, not a log line.</p>
- */
 class FirstRunContentSeedIntegrationTest extends AbstractIntegrationTest {
-
-    /** The runtime the seed probes; it answers {@code available:true} for a {@code windows-mxc} attach. */
     private static final FirstRunSeedProbeStub PROBE = FirstRunSeedProbeStub.reportingAvailability(true, "windows-mxc");
-
     @DynamicPropertySource
     static void runtimeProbeUrl(DynamicPropertyRegistry registry) {
         registry.add("cp.mcp.runtime-url", PROBE::baseUrl);
     }
-
     @AfterAll
     static void stopProbe() {
         PROBE.stop();
     }
-
     @Autowired
     private UserRepository users;
     @Autowired
@@ -109,10 +82,8 @@ class FirstRunContentSeedIntegrationTest extends AbstractIntegrationTest {
     private Environment environment;
     @Autowired
     private ProviderCatalogService providerCatalog;
-    /** The seeder writes the instance default agent set through the real config face. */
     @Autowired
     private com.cc01cc.p.xihe.cp.config.ConfigService configService;
-    /** The instance exec grant writes one binding row and materializes it in transaction. */
     @Autowired
     private GrantPresetBindingRepository presetBindings;
     @Autowired
@@ -125,45 +96,29 @@ class FirstRunContentSeedIntegrationTest extends AbstractIntegrationTest {
     private JdbcTemplate jdbc;
     @Autowired
     private SessionService sessions;
-
-    /** The workspace root the seed must create; a plain absolute path, never the operator's data dir. */
     @TempDir
     Path workspaceRoot;
-
     @Test
     void aFirstStartSeedsEverythingAndASecondStartInsertsNothing() {
         User admin = users.findByEmail("admin@xihe.local")
                 .orElseThrow(() -> new AssertionError("the seeded admin must exist: this lane runs"
                         + " cp.bootstrap.seed-admin=true"));
         String adminId = admin.getId().toString();
-
-        // The emptiness gate is only honest if the instance really is empty for the three groups the
-        // seeder owns; the org tree itself is a migration fact and the admin already sits in its root.
         assertEquals(0, count("workspaces"), "the seeded admin branch must not pre-create a workspace");
         assertEquals(0, count("provider_connections"), "no provider connection before the content seed");
         assertEquals(0, count("agent_principals"), "no agent subject before the content seed");
-        // The migration tree has four organization roots; the content seed still owns zero
-        // org units, so this remains the baseline the emptiness gate compares against.
         assertEquals(4, count("org_units"), "V181 + V275 leave exactly the four-unit tree");
         assertEquals(1, count("org_unit_members"), "only the seeded admin is placed before the content seed");
-        // The schema is three baseline migrations, and the org tree is part of the V2 seed, so
-        // "the baseline has been applied" is the honest precondition; pinning an exact version
-        // would go stale on every future baseline regeneration.
         assertTrue(appliedMigrationHead() >= 1,
                 "the baseline schema+seed must already be applied in this lane (head="
                         + appliedMigrationHead() + ")");
         int roleBindingsBefore = count("grant_preset_bindings");
         dumpReadings("baseline-before-content-seed");
-
         int headBeforeContentSeed = appliedMigrationHead();
         FirstRunContentSeeder first = seeder(FirstRunContentSeeder.MODE_TRUE);
         first.seed(admin);
         assertEquals(List.of(), first.lastRunWarnings(), "a first start on a healthy instance warns about nothing");
-
         assertEquals(1, count("workspaces"), "exactly one default workspace");
-        // The expected set comes from the seeder's declared default set, so a default-set
-        // adjustment does not redden this class (hard-coded "1 connection / ollama" literals
-        // would).
         assertEquals(FirstRunContentSeeder.SEED_CONNECTIONS.size(), count("provider_connections"),
                 "the first run creates exactly the declared instance-layer default set");
         assertEquals(seedProviderIds(), instanceProviderIds(),
@@ -179,9 +134,6 @@ class FirstRunContentSeedIntegrationTest extends AbstractIntegrationTest {
         assertEquals(3, countWhere("agent_principals", "origin = 'USER'"), "Lead + WorkerA + WorkerB");
         assertEquals(4, countWhere("agent_principals", "origin = 'SYSTEM_PRESET'"),
                 "one principal per guard template");
-        // A fresh install grants instance-scope WS_RUNNER (exec reach) to the Lead only.
-        // This is the DB reading behind "the default surface stays minimal" — Workers must
-        // not be executable by default, and the row must be deletable (is_seed=false).
         assertEquals(1, jdbc.queryForObject("SELECT count(*) FROM grant_preset_bindings b"
                 + " JOIN grant_presets r ON r.id = b.role_id"
                 + " WHERE b.subject_type = 'agent_principal' AND b.scope_type = 'instance'"
@@ -203,7 +155,6 @@ class FirstRunContentSeedIntegrationTest extends AbstractIntegrationTest {
                 "the admin, three subjects and four guards are all placed");
         assertEquals(headBeforeContentSeed, appliedMigrationHead(),
                 "the content seed writes rows, never migrations");
-
         Workspace workspace = workspaces
                 .findByCreateIdempotencyKeyAndDeletedAtIsNull(FirstRunContentSeeder.WORKSPACE_IDEMPOTENCY_KEY)
                 .orElseThrow(() -> new AssertionError("the default workspace must carry the seed key"));
@@ -218,9 +169,6 @@ class FirstRunContentSeedIntegrationTest extends AbstractIntegrationTest {
                 + " AND b.scope_type = 'workspace' AND b.scope_id = ?::uuid AND r.name = 'WS_OWNER'",
                 Integer.class, adminId, workspace.getId().toString()),
                 "the seeded admin owns the seeded workspace");
-
-        // Every declared entry must land with catalog-derived fields — a row may not name a
-        // provider, base URL, or API type pair the catalog does not declare.
         for (FirstRunContentSeeder.SeedConnection spec : FirstRunContentSeeder.SEED_CONNECTIONS) {
             ProviderConnection connection = providerConnections
                     .findByOwnerTypeAndOwnerIdAndProviderIdAndConnectionKey(ProviderConnection.OWNER_INSTANCE,
@@ -244,7 +192,6 @@ class FirstRunContentSeedIntegrationTest extends AbstractIntegrationTest {
                             .path("modelDiscovery").asText("remote-models"), connection.getModelDiscovery(),
                     "model discovery is catalog-derived, never a seed literal");
         }
-
         List<AgentPrincipal> subjects = agentPrincipals.findByCreatedByUserId(adminId).stream()
                 .filter(subject -> AgentPrincipal.ORIGIN_USER.equals(subject.getOrigin()))
                 .toList();
@@ -257,15 +204,11 @@ class FirstRunContentSeedIntegrationTest extends AbstractIntegrationTest {
                 .filter(subject -> AgentPrincipal.ORIGIN_SYSTEM_PRESET.equals(subject.getOrigin()))
                 .collect(Collectors.toMap(AgentPrincipal::getName, subject -> subject));
         for (AgentPrincipal subject : subjects) {
-            // The DeepSeek catalog entry declares its machine-readable default, so the
-            // first-run subjects must land with that provider/model pair instead of staying 待绑定.
             assertEquals("deepseek", subject.getDefaultModelProvider(),
                     "the first seeded provider is DeepSeek");
             assertEquals("deepseek-flash", subject.getDefaultModelName(),
                     "the catalog defaultModel is the first-run model id");
         }
-        // Keep the expectation tied to the catalog rather than to a literal provider list: the first
-        // connection is the provider whose defaultModel the three subjects inherit.
         String intentProvider = FirstRunContentSeeder.SEED_CONNECTIONS.get(0).providerId();
         assertEquals("deepseek-flash",
                 FirstRunSeedModelIntent.resolve(intentProvider, providerCatalog.require(intentProvider)).model(),
@@ -295,10 +238,6 @@ class FirstRunContentSeedIntegrationTest extends AbstractIntegrationTest {
                             .orElseThrow(() -> new AssertionError(
                                     guardName + " must sit in the central unit")));
         }
-
-        // The default agent SET is materialized onto the seeded workspace through the ordinary
-        // create path — never written by the seed itself — so a fresh install answers with the
-        // bound agents the first time a session is created there.
         assertEquals(7, count("workspace_agents"),
                 "the seeded workspace carries Lead, both workers and the four guards");
         assertEquals(4, jdbc.queryForObject(
@@ -345,8 +284,6 @@ class FirstRunContentSeedIntegrationTest extends AbstractIntegrationTest {
                 "the seeded default Agent points at Lead, independently of defaultParticipants");
         assertFreshSessionGuardDefaults(adminId, workspace, seededDefaultSet);
         dumpReadings("after-first-start");
-
-        // Second start: every write is keyed, so the reading must be identical row-for-row.
         FirstRunContentSeeder second = seeder(FirstRunContentSeeder.MODE_TRUE);
         second.seed(admin);
         assertEquals(List.of(), second.lastRunWarnings(), "a second start warns about nothing either");
@@ -364,8 +301,6 @@ class FirstRunContentSeedIntegrationTest extends AbstractIntegrationTest {
         assertEquals(headBeforeContentSeed, appliedMigrationHead(),
                 "second start applies no migration");
         dumpReadings("after-second-start");
-
-        // And the product default (auto) is a no-op on an instance that already has content.
         FirstRunContentSeeder auto = seeder(FirstRunContentSeeder.MODE_AUTO);
         auto.seed(admin);
         assertEquals(1, count("workspaces"), "auto must not touch a non-empty instance");
@@ -376,14 +311,7 @@ class FirstRunContentSeedIntegrationTest extends AbstractIntegrationTest {
         assertEquals(4, countWhere("agent_principals", "origin = 'SYSTEM_PRESET'"),
                 "auto must not touch a non-empty instance");
         assertEquals(8, count("org_unit_members"), "auto must not touch a non-empty instance");
-
-        // Losing the placement half must be repairable without re-creating a subject,
-        // re-granting a preset, or appending a second persona revision.
         assertPlacementRecovery(admin, byName, roleBindingsAfterFirst);
-
-        // place() is an upsert, so an unconditional call would silently undo an operator's
-        // move. Move Lead to the execution group behind the seeder's back, force the seed again, and the
-        // row must still be where the operator put it.
         UUID leadId = byName.get("Lead").getId();
         jdbc.update("UPDATE org_unit_members SET org_unit_id = ? WHERE member_kind = ? AND member_id = ?",
                 FirstRunContentSeeder.EXECUTION_UNIT_ID, FirstRunContentSeeder.AGENT_MEMBER_KIND, leadId);
@@ -394,9 +322,6 @@ class FirstRunContentSeedIntegrationTest extends AbstractIntegrationTest {
                 "a re-run must not move a placed subject back: place() is an upsert, so the guard is the"
                         + " findUnitOf(...).isPresent() check, not the INSERT's own semantics");
         assertEquals(8, count("org_unit_members"), "no extra placement row appeared");
-
-        // Reverse proof on the seed path: changing the instance default AFTER the seeded
-        // workspace exists must leave its local rows untouched (materialization is forward-only).
         configService.putLayer("instance", "agent-config",
                 Map.of("defaultParticipants", "[{\"principalKind\":\"AGENT\",\"principalId\":\""
                         + byName.get("WorkerA").getId() + "\"}]"), "admin", null, null);
@@ -411,12 +336,6 @@ class FirstRunContentSeedIntegrationTest extends AbstractIntegrationTest {
                         workspace.getId().toString()),
                 "the seven original bindings are still the only ones");
     }
-
-    /**
-     * Drop the three seeded org-unit memberships, then re-run the seed with a fresh status
-     * root (so {@code MODE_TRUE} re-runs every group). The repair must restore only the missing
-     * memberships and leave every create-keyed row exactly as it was.
-     */
     private void assertFreshSessionGuardDefaults(String adminId, Workspace workspace,
                                                  String configuredRoster) {
         Map<String, AgentPrincipal> principals = agentPrincipals.findByCreatedByUserId(adminId).stream()
@@ -435,7 +354,6 @@ class FirstRunContentSeedIntegrationTest extends AbstractIntegrationTest {
                     "the default TO participant keeps the R3 respond-always contract");
             assertEquals("WHEN_MENTIONED", firstPolicies.get("WorkerA"));
             assertEquals("WHEN_MENTIONED", firstPolicies.get("WorkerB"));
-
             StringBuilder explicit = new StringBuilder("[");
             boolean firstEntry = true;
             for (String name : List.of("Lead", "WorkerA", "WorkerB", "DecisionGuard",
@@ -447,8 +365,6 @@ class FirstRunContentSeedIntegrationTest extends AbstractIntegrationTest {
                 explicit.append("{\"principalKind\":\"AGENT\",\"principalId\":\"")
                         .append(principals.get(name).getId()).append("\",\"role\":\"")
                         .append(name.endsWith("Guard") ? "GUARD" : "MEMBER").append('"');
-                // The explicit block replaces the seeded `deliveryDefaults:["to"]`, so Lead's default
-                // TO has to be spelled out here or it falls back to the role default (WHEN_MENTIONED).
                 if ("DecisionGuard".equals(name)) {
                     explicit.append(",\"respondPolicy\":\"WHEN_MENTIONED\"");
                 } else if ("Lead".equals(name)) {
@@ -460,7 +376,6 @@ class FirstRunContentSeedIntegrationTest extends AbstractIntegrationTest {
             assertNotNull(configuredRoster, "the seeded roster must exist before it is overridden");
             configService.putLayer("instance", "agent-config",
                     Map.of("defaultParticipants", explicit.toString()), "admin", null, null);
-
             var second = sessions.createAgentSession(adminId, workspace.getId().toString(),
                     "guard explicit", null, null, null, null, null, null);
             Map<String, String> secondPolicies = participantPolicies(second.getId());
@@ -473,7 +388,6 @@ class FirstRunContentSeedIntegrationTest extends AbstractIntegrationTest {
             TenantContext.clear();
         }
     }
-
     private Map<String, String> participantPolicies(UUID sessionId) {
         List<Map<String, Object>> rows = jdbc.queryForList(
                 "SELECT p.name, sp.role, sp.respond_policy FROM session_participants sp"
@@ -490,7 +404,6 @@ class FirstRunContentSeedIntegrationTest extends AbstractIntegrationTest {
         }
         return policies;
     }
-
     private void assertPlacementRecovery(User admin, Map<String, AgentPrincipal> byName,
                                          int roleBindingsAfterFirst) {
         jdbc.update("DELETE FROM org_unit_members WHERE member_kind = ?",
@@ -502,7 +415,6 @@ class FirstRunContentSeedIntegrationTest extends AbstractIntegrationTest {
                         + " FROM agent_principals WHERE origin = 'USER'", Integer.class);
         assertEquals(3, personaRevisionsBeforeRecovery,
                 "each seeded subject starts with exactly one persona revision");
-
         FirstRunContentSeeder recovery = seeder(FirstRunContentSeeder.MODE_TRUE,
                 workspaceRoot.resolve("recovery"));
         recovery.seed(admin);
@@ -538,12 +450,6 @@ class FirstRunContentSeedIntegrationTest extends AbstractIntegrationTest {
                         + " FROM agent_principals WHERE origin = 'USER'", Integer.class),
                 "placement repair must not append a persona revision");
     }
-
-    /**
-     * The four guard principals are created from the shipped template/preset pairs, and the
-     * seed neither enables a decision profile nor injects them into a session. As default workspace
-     * members they may project their declared subscriptions; that is not a default TO.
-     */
     private void assertGuardSeeds(String adminId) {
         List<Map<String, Object>> guards = jdbc.queryForList(
                 "SELECT id, name, template_id, preset_id, origin, created_by_user_id"
@@ -577,13 +483,6 @@ class FirstRunContentSeedIntegrationTest extends AbstractIntegrationTest {
                 Integer.class, AgentPrincipal.ORIGIN_SYSTEM_PRESET),
                 "the seed never injects the guard into a session");
     }
-
-    /**
-     * Prints the table counts and the applied migration head, so the evidence file can quote a
-     * reading that came from the run instead of restating the assertions. {@code version} in
-     * {@code flyway_schema_history} is TEXT, hence the {@code ::int} cast: a textual maximum would
-     * answer {@code 99} for a chain that reached {@code 181}.
-     */
     private void dumpReadings(String stage) {
         System.out.println("[seed-readings] stage=" + stage
                 + " workspaces=" + count("workspaces")
@@ -599,12 +498,9 @@ class FirstRunContentSeedIntegrationTest extends AbstractIntegrationTest {
                 + " grant_preset_bindings=" + count("grant_preset_bindings")
                 + " flyway_max_version=" + appliedMigrationHead());
     }
-
-    /** Hand-built seeder: the gate and the root are constructor arguments, so the test owns them. */
     private FirstRunContentSeeder seeder(String mode) {
         return seeder(mode, workspaceRoot);
     }
-
     private FirstRunContentSeeder seeder(String mode, Path root) {
         return new FirstRunContentSeeder(workspaceService, workspaces, providerConnectionService,
                 providerConnections, agentPrincipalService, agentTemplateService, agentPrincipals,
@@ -614,33 +510,25 @@ class FirstRunContentSeedIntegrationTest extends AbstractIntegrationTest {
                 root.toString(), providerCatalog, configService,
                 presetBindings, presets, grantMaterializer, audit, null);
     }
-
     private int count(String table) {
         Integer rows = jdbc.queryForObject("SELECT count(*) FROM " + table, Integer.class);
         assertNotNull(rows, "count(*) must never be null for " + table);
         return rows;
     }
-
-    /** The declared first-run default set, not a literal provider-name array. */
     private static Set<String> seedProviderIds() {
         return FirstRunContentSeeder.SEED_CONNECTIONS.stream()
                 .map(FirstRunContentSeeder.SeedConnection::providerId)
                 .collect(Collectors.toSet());
     }
-
-    /** Every instance-layer connection currently in the database, in the same key space as the seed set. */
     private Set<String> instanceProviderIds() {
         return jdbc.queryForList("SELECT provider_id FROM provider_connections WHERE owner_type = ?",
                 String.class, ProviderConnection.OWNER_INSTANCE).stream().collect(Collectors.toSet());
     }
-
     private int countWhere(String table, String predicate) {
         Integer rows = jdbc.queryForObject("SELECT count(*) FROM " + table + " WHERE " + predicate, Integer.class);
         assertNotNull(rows, "count(*) must never be null for " + table);
         return rows;
     }
-
-    /** Flyway head as an integer: the version column is text, so text ordering would read 99 > 181. */
     private int appliedMigrationHead() {
         Integer head = jdbc.queryForObject("SELECT coalesce(max(version::int), 0) FROM flyway_schema_history"
                 + " WHERE success AND version ~ '^[0-9]+$'", Integer.class);

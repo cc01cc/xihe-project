@@ -6,7 +6,6 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestClient;
 import com.cc01cc.p.xihe.cp.support.TestRestClient;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.content;
@@ -37,7 +36,6 @@ class RuntimeContextSourceClientDirectoryTest {
         assertEquals(200, result.httpStatus());
         server.verify();
     }
-
     @Test
     void fourHundredAndMalformedBodiesFailClosedWithoutRetry() {
         TestRestClient rest = new TestRestClient();
@@ -50,7 +48,6 @@ class RuntimeContextSourceClientDirectoryTest {
         assertEquals("failed", denied.status());
         assertEquals(403, denied.httpStatus());
         server.verify();
-
         TestRestClient malformedRest = new TestRestClient();
         RestClient.Builder malformedBuilder = malformedRest.restClientBuilder();
         MockRestServiceServer malformedServer = MockRestServiceServer.bindTo(malformedBuilder).build();

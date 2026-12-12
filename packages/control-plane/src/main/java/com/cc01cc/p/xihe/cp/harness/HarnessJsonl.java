@@ -10,19 +10,14 @@ import java.nio.file.Path;
 import java.time.Instant;
 import java.time.format.DateTimeParseException;
 
-/** Bounded line reader shared by file-backed harness adapters. */
 final class HarnessJsonl {
-
     private static final long DEFAULT_SCAN_BUDGET_MILLIS = 30_000;
-
     private HarnessJsonl() {
     }
-
     static void forEachLine(Path file, int maxLines, LineConsumer consumer)
             throws IOException {
         forEachLine(file, maxLines, DEFAULT_SCAN_BUDGET_MILLIS, consumer);
     }
-
     static void forEachLine(
             Path file, int maxLines, long budgetMillis, LineConsumer consumer)
             throws IOException {
@@ -49,7 +44,6 @@ final class HarnessJsonl {
             }
         }
     }
-
     static Instant instant(String value) {
         if (value == null || value.isBlank()) {
             return null;
@@ -60,7 +54,6 @@ final class HarnessJsonl {
             return null;
         }
     }
-
     static String text(String value, int maxChars) {
         if (value == null) {
             return "";
@@ -69,7 +62,6 @@ final class HarnessJsonl {
         return normalized.length() <= maxChars
                 ? normalized : normalized.substring(0, maxChars);
     }
-
     @FunctionalInterface
     interface LineConsumer {
         void accept(String line) throws IOException;

@@ -11,31 +11,23 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.UUID;
 
-/**
- * Calendar-specific due publication. It consumes the shared occurrence table and writes the
- * one frozen {@code calendar.event.starting_soon} fact for a reminder projection.
- */
 @Service
 public class CalendarReminderDueService {
-
     private static final Logger logger =
             LoggerFactory.getLogger(CalendarReminderDueService.class);
     private static final List<String> CLAIMED_STATUSES = List.of(
             ScheduledTask.STATUS_SCHEDULED, ScheduledTask.STATUS_FIRING);
-
     private final ScheduledTaskRepository scheduledTasks;
     private final CalendarReminderRepository reminders;
     private final CalendarReminderOccurrenceLookup calendarOccurrences;
     private final TriggerScheduleOccurrenceRepository occurrences;
     private final TriggerEventPublisher events;
     private final ObjectMapper objectMapper;
-
     public CalendarReminderDueService(
             ScheduledTaskRepository scheduledTasks,
             CalendarReminderRepository reminders,
@@ -50,7 +42,6 @@ public class CalendarReminderDueService {
         this.events = events;
         this.objectMapper = objectMapper;
     }
-
     @Transactional
     public FireOutcome fireDue(ScheduledTask task, Instant expectedNextFire, Instant now) {
         int claimed = scheduledTasks.claimDueByNextFireAt(task.getId(), expectedNextFire);
@@ -66,7 +57,6 @@ public class CalendarReminderDueService {
                     "calendar_reminder_stale");
             return FireOutcome.skipped();
         }
-
         Instant scheduledFor = expectedNextFire.truncatedTo(ChronoUnit.MICROS);
         String projectionKey =
                 CalendarReminderKeys.projectionOccurrenceKey(config.id(), scheduledFor);
@@ -88,7 +78,6 @@ public class CalendarReminderDueService {
                 occurrence.occurrenceKey(), config.offsetSec());
         return FireOutcome.fired(eventId, occurrenceId, projectionKey);
     }
-
     private boolean stillCurrent(CalendarReminderOccurrence occurrence,
                                  CalendarReminderRepository.ReminderConfig config,
                                  ScheduledTask task) {
@@ -105,7 +94,6 @@ public class CalendarReminderDueService {
                 && startsAt.toString().equals(payloadStartsAt)
                 && occurrence.occurrenceKey().equals(config.occurrenceKey());
     }
-
     private TriggerRecords.EventDraft startingSoon(
             CalendarReminderOccurrence occurrence,
             CalendarReminderRepository.ReminderConfig config,
@@ -124,7 +112,6 @@ public class CalendarReminderDueService {
         refs.add(CalendarReminderKeys.calendarRef(occurrence.id()));
         refs.add(CalendarReminderKeys.projectionRef(config.id()));
         refs.add("calendar-occurrence:" + occurrence.occurrenceKey());
-
         String eventKey = CalendarReminderKeys.eventKey(
                 occurrence.occurrenceKey(), config.offsetSec());
         return new TriggerRecords.EventDraft(
@@ -146,21 +133,17 @@ public class CalendarReminderDueService {
                 null,
                 0);
     }
-
     public record FireOutcome(Status status, UUID eventId, UUID occurrenceId,
                               String projectionOccurrenceKey) {
-
         public enum Status {
             FIRED,
             SKIPPED
         }
-
         public static FireOutcome fired(UUID eventId, UUID occurrenceId,
                                         String projectionOccurrenceKey) {
             return new FireOutcome(Status.FIRED, eventId, occurrenceId,
                     projectionOccurrenceKey);
         }
-
         public static FireOutcome skipped() {
             return new FireOutcome(Status.SKIPPED, null, null, null);
         }

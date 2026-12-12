@@ -10,7 +10,6 @@ import com.cc01cc.p.xihe.cp.integration.WorkspaceFixture;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-
 import java.io.BufferedReader;
 import java.io.InputStreamReader;
 import java.net.HttpURLConnection;
@@ -20,51 +19,38 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * SSE distribution — every event carries {@code participantId}, a declared
- * {@code asParticipantId} view receives only its producer's events plus producer-less system
- * events (filter by producer, not visibility), and the undeclared observer view receives
- * everything (existing consumers keep working).
- */
 class SseParticipantDispatchTest extends AbstractIntegrationTest {
-
     @Autowired private SseEmitterManager sseManager;
     @Autowired private WorkspaceFixture workspaceFixture;
     @Autowired private com.cc01cc.p.xihe.cp.chat.repository.SessionRepository sessions;
     @Autowired private com.cc01cc.p.xihe.cp.chat.repository.SessionParticipantRepository participantRows;
     @Autowired private com.cc01cc.p.xihe.cp.principal.repository.AgentPrincipalRepository principals;
-
     private String token;
     private String ownerId;
     private String workspaceId;
     private UUID sessionId;
     private String humanParticipantId;
     private String agentParticipantId;
-
     @BeforeEach
     void fixture() {
         AuthResponse owner = register("p623-sse-owner");
         token = owner.getAccessToken();
         ownerId = owner.getUser().getId();
         workspaceId = workspaceFixture.createOwnedWorkspace("P623 sse ws", ownerId).getId().toString();
-
         AgentPrincipal principal = TestAgentPrincipals.newUserAgentPrincipal(UUID.fromString(ownerId));
         principal.setName("P623 sse agent");
         principal.setCreatedByUserId(ownerId);
         principal = principals.saveAndFlush(principal);
-
         Session session = new Session();
         session.setId(UUID.randomUUID());
         session.setWorkspaceId(workspaceId);
         session.setUserId(ownerId);
         session.setTitle("P623 sse session");
         sessionId = sessions.saveAndFlush(session).getId();
-
         SessionParticipant agentRow = row("MEMBER", "AGENT", principal.getId(), 10);
         agentRow.setDeliveryDefaults(new String[] {SessionParticipant.DELIVERY_TO});
         participantRows.saveAndFlush(agentRow);
@@ -72,7 +58,6 @@ class SseParticipantDispatchTest extends AbstractIntegrationTest {
         agentParticipantId = participantRows.findBySessionIdOrderByOrderIndexAsc(sessionId).stream()
                 .filter(SessionParticipant::hasDefaultTo).findFirst().orElseThrow().getId().toString();
     }
-
     private SessionParticipant row(String role, String kind, UUID principalId, int order) {
         SessionParticipant participant = new SessionParticipant();
         participant.setSessionId(sessionId);
@@ -84,7 +69,6 @@ class SseParticipantDispatchTest extends AbstractIntegrationTest {
         participant.setRespondPolicy("WHEN_MENTIONED");
         return participant;
     }
-
     private List<String> collect(String url) throws Exception {
         HttpURLConnection connection = (HttpURLConnection) URI.create(url).toURL().openConnection();
         connection.setRequestProperty("Authorization", "Bearer " + token);
@@ -102,20 +86,16 @@ class SseParticipantDispatchTest extends AbstractIntegrationTest {
                     }
                 }
             } catch (Exception ignored) {
-                // stream closed by the test
             }
         });
-        // Wait until the subscribe handshake produced its system `connected` event.
         waitUntil(dataLines, payload -> payload.contains("\"type\":\"connected\""), 10_000);
         return dataLines;
     }
-
     private void emitRunScoped() {
         sseManager.send(sessionId.toString(), "usage", Map.of("runId", "r1", "type", "usage"), humanParticipantId);
         sseManager.send(sessionId.toString(), "usage", Map.of("runId", "r2", "type", "usage"), agentParticipantId);
         sseManager.send(sessionId.toString(), "error", Map.of("runId", "r1", "type", "error"), null);
     }
-
     private static void waitUntil(List<String> lines, java.util.function.Predicate<String> condition, long timeoutMs)
             throws InterruptedException {
         long deadline = System.currentTimeMillis() + timeoutMs;
@@ -126,14 +106,12 @@ class SseParticipantDispatchTest extends AbstractIntegrationTest {
             Thread.sleep(50);
         }
     }
-
     @Test
     void declaredViewReceivesOwnAndSystemEventsOnly() throws Exception {
         List<String> lines = collect(baseUrl + "/api/v1/events?sessionId=" + sessionId
                 + "&asParticipantId=" + humanParticipantId);
         emitRunScoped();
         waitUntil(lines, payload -> payload.contains("participantId\":null"), 10_000);
-
         assertTrue(lines.stream().anyMatch(p -> p.contains("\"runId\":\"r1\"")
                 && p.contains("\"participantId\":\"" + humanParticipantId + "\"")));
         assertTrue(lines.stream().anyMatch(p -> p.contains("participantId\":null")),
@@ -145,13 +123,11 @@ class SseParticipantDispatchTest extends AbstractIntegrationTest {
                         && !p.contains("participantId")),
                 "every event payload carries the participantId field");
     }
-
     @Test
     void undeclaredObserverReceivesEverythingWithParticipantIdPresent() throws Exception {
         List<String> lines = collect(baseUrl + "/api/v1/events?sessionId=" + sessionId);
         emitRunScoped();
         waitUntil(lines, p -> p.contains("\"runId\":\"r2\""), 10_000);
-
         assertTrue(lines.stream().anyMatch(p -> p.contains("\"runId\":\"r1\"")
                 && p.contains("\"participantId\":\"" + humanParticipantId + "\"")));
         assertTrue(lines.stream().anyMatch(p -> p.contains("\"runId\":\"r2\"")
@@ -163,26 +139,17 @@ class SseParticipantDispatchTest extends AbstractIntegrationTest {
         assertTrue(lines.stream().filter(p -> p.contains("\"type\":\"connected\"")).allMatch(p -> p.contains("participantId")),
                 "even the connected event exposes the participantId field");
     }
-
-    /**
-     * Owner observer and a declared participant view are two independent connections.
-     * A second subscribe must not replace the first (single session key); both stay
-     * alive and receive their own view.
-     */
     @Test
     void ownerAndDeclaredParticipantConnectionsCoexist() throws Exception {
         List<String> observer = collect(baseUrl + "/api/v1/events?sessionId=" + sessionId
                 + "&connectionId=owner-tab");
         List<String> declared = collect(baseUrl + "/api/v1/events?sessionId=" + sessionId
                 + "&asParticipantId=" + humanParticipantId + "&connectionId=participant-tab");
-
         assertEquals(2, sseManager.activeConnectionCount(sessionId.toString()),
                 "second subscribe must not kick the first one");
-
         emitRunScoped();
         waitUntil(observer, p -> p.contains("\"runId\":\"r2\""), 10_000);
         waitUntil(declared, p -> p.contains("\"runId\":\"r1\""), 10_000);
-
         assertTrue(observer.stream().anyMatch(p -> p.contains("\"runId\":\"r1\"")
                 && p.contains("\"participantId\":\"" + humanParticipantId + "\"")));
         assertTrue(observer.stream().anyMatch(p -> p.contains("\"runId\":\"r2\"")
@@ -194,7 +161,6 @@ class SseParticipantDispatchTest extends AbstractIntegrationTest {
                         && p.contains("\"participantId\":\"" + agentParticipantId + "\"")),
                 "declared view must not receive another participant's output");
     }
-
     private AuthResponse register(String label) {
         var response = restClient.postForEntity(baseUrl + "/api/v1/auth/register",
                 new com.cc01cc.p.xihe.cp.auth.RegisterRequest(label.toLowerCase(java.util.Locale.ROOT)

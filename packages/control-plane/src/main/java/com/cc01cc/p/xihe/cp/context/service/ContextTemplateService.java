@@ -1,6 +1,5 @@
 package com.cc01cc.p.xihe.cp.context.service;
 
-
 import com.cc01cc.p.xihe.cp.config.ConfigDomainSchema;
 import com.cc01cc.p.xihe.cp.config.ConfigLayerResolver;
 import com.cc01cc.p.xihe.cp.config.ConfigService;
@@ -13,7 +12,6 @@ import tools.jackson.databind.node.ObjectNode;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -24,39 +22,24 @@ import java.util.UUID;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-/** Resolves immutable, layer-scoped Context Template revisions. */
 @Service
 public class ContextTemplateService {
-
     public static final String DOMAIN = "context-templates";
     public static final UUID BUILTIN_TEMPLATE_ID = UUID.fromString("00000000-0000-4000-8000-000000000001");
     private static final UUID BUILTIN_PROMPT_COMPONENT = UUID.fromString("00000000-0000-4000-8000-000000000011");
     private static final UUID BUILTIN_HISTORY_COMPONENT = UUID.fromString("00000000-0000-4000-8000-000000000012");
-    /**
-     * The built-in context template carries the memory component by default. Without it the component
-     * manifest has no {@code agent_memory} entry, so CP never resolves a memory source and the
-     * Agent's {@code ${xh.agent_memory}} slot stays empty even when the principal is correct.
-     */
     private static final UUID BUILTIN_MEMORY_COMPONENT = UUID.fromString("00000000-0000-4000-8000-000000000013");
-    /**
-     * The same rule for skills: without a {@code skill_catalog} entry the built-in manifest leaves
-     * {@code ${xh.skill_catalog}} empty on a fresh install even though the component implementation is
-     * complete.
-     */
     private static final UUID BUILTIN_SKILLS_COMPONENT = UUID.fromString("00000000-0000-4000-8000-000000000014");
     private static final Pattern COMPONENT_MARKER = Pattern.compile("\\{\\{component:([0-9a-fA-F-]{36})}}");
-
     private final ConfigService configService;
     private final ConfigDomainSchema schema;
     private final ObjectMapper objectMapper;
-
     public ContextTemplateService(ConfigService configService, ConfigDomainSchema schema,
                                   ObjectMapper objectMapper) {
         this.configService = configService;
         this.schema = schema;
         this.objectMapper = objectMapper;
     }
-
     public Map<String, String> readLayer(String layer, UUID userId, UUID workspaceId) {
         requireLayer(layer);
         Map<String, String> stored = configService.layerEntries(layer, DOMAIN, userId, workspaceId);
@@ -65,7 +48,6 @@ public class ContextTemplateService {
         }
         return normalizedEntries(stored);
     }
-
     @Transactional
     public void putLayer(String layer, Map<String, String> entries, String changedBy,
                          UUID userId, UUID workspaceId) {
@@ -78,19 +60,14 @@ public class ContextTemplateService {
         ObjectNode current = parseEntries(stored);
         normalize(proposed);
         normalize(current);
-
         List<String> schemaErrors = schema.validate(DOMAIN, proposed);
         if (!schemaErrors.isEmpty()) {
             throw invalid("Invalid context template configuration: " + String.join("; ", schemaErrors));
         }
         validateLayerShape(layer, proposed);
-        // Append-only conflict must be reported before per-set structural checks:
-        // a dropped historical revision is a 409 immutability violation, not a
-        // fresh invalid proposal.
         validateAppendOnly(current.path("templates"), proposed.path("templates"));
         validateTemplateSet(proposed);
         validateReferences(layer, proposed);
-
         Map<String, String> serialized = new LinkedHashMap<>();
         serialized.put("templates", writeJson(proposed.path("templates")));
         for (String key : List.of("defaultTemplate", "userDefault", "providerModelDefaults")) {
@@ -102,7 +79,6 @@ public class ContextTemplateService {
         }
         configService.putLayer(layer, DOMAIN, serialized, changedBy, userId, workspaceId);
     }
-
     public TemplateBinding binding(String layer, String templateId, int version, String source,
                                    UUID userId, UUID workspaceId) {
         requireLayer(layer);
@@ -113,8 +89,6 @@ public class ContextTemplateService {
         ObjectNode template = findTemplateOrNull(layer, templateUuid.toString(), version, userId, workspaceId);
         if (template == null && "instance".equals(layer)
                 && BUILTIN_TEMPLATE_ID.equals(templateUuid) && version == 1) {
-            // Built-in default remains resolvable even after an instance-layer
-            // write replaces the stored instance template set.
             template = builtinTemplate();
         }
         if (template == null) {
@@ -129,20 +103,7 @@ public class ContextTemplateService {
         snapshot.set("template", template);
         return new TemplateBinding(layer, templateUuid.toString(), version, snapshot);
     }
-
-    /**
-     * The context-template revision that supplies the <b>component manifest</b> for a run's admission
-     * snapshot.
-     *
-     * <p>Resolution order is fixed and deterministic — {@code workspace → user → instance → built-in} —
-     * because the API request template (which supplies {@code bodySource}) and the context template
-     * (which supplies {@code components}) are two different domains with different refs. A broken
-     * layer (ref points at a missing revision) fails the admission instead of silently falling back:
-     * a silent empty manifest would leave the memory component invisible.</p>
-     */
     public TemplateBinding defaultBinding(UUID userId, UUID workspaceId) {
-        // The hop order comes from ConfigLayerResolver, the same list the
-        // llm/embedding profile chains walk (workspace > workspace-default > user > instance).
         for (String layer : ConfigLayerResolver.DB_LAYERS_HIGH_TO_LOW) {
             if (ConfigLayerResolver.LAYER_WORKSPACE.equals(layer) && workspaceId == null) {
                 continue;
@@ -160,7 +121,6 @@ public class ContextTemplateService {
         }
         return binding("instance", BUILTIN_TEMPLATE_ID.toString(), 1, "builtin-default", userId, workspaceId);
     }
-
     private ObjectNode findTemplateOrNull(String layer, String templateId, int version,
                                           UUID userId, UUID workspaceId) {
         Map<String, String> entries = readLayer(layer, userId, workspaceId);
@@ -173,7 +133,6 @@ public class ContextTemplateService {
         }
         return null;
     }
-
     private void validateReferences(String layer, ObjectNode config) {
         if (config.has("userDefault")) {
             JsonNode ref = config.path("userDefault");
@@ -205,7 +164,6 @@ public class ContextTemplateService {
             }
         }
     }
-
     private void requireRefIn(ObjectNode config, JsonNode ref) {
         String id = ref.path("templateId").asText();
         int version = ref.path("version").asInt();
@@ -221,10 +179,7 @@ public class ContextTemplateService {
             throw invalid("A template default must reference an immutable revision in the same layer");
         }
     }
-
     private void validateLayerShape(String layer, ObjectNode config) {
-        // The shared workspace-default layer is workspace-shaped: it may hold
-        // templates but cannot define defaults.
         if (("workspace".equals(layer) || "workspace-default".equals(layer))
                 && (config.has("defaultTemplate") || config.has("userDefault")
                 || (config.path("providerModelDefaults").isArray()
@@ -239,7 +194,6 @@ public class ContextTemplateService {
             throw invalid("Instance templates may define only defaultTemplate");
         }
     }
-
     private void validateTemplateSet(ObjectNode config) {
         Map<String, JsonNode> versions = new HashMap<>();
         Map<String, Integer> latest = new HashMap<>();
@@ -269,7 +223,6 @@ public class ContextTemplateService {
             }
         }
     }
-
     private void validateAppendOnly(JsonNode currentTemplates, JsonNode proposedTemplates) {
         Map<String, JsonNode> oldRevisions = revisions(currentTemplates);
         Map<String, Integer> oldLatest = latestVersions(currentTemplates);
@@ -289,7 +242,6 @@ public class ContextTemplateService {
             }
         }
     }
-
     private Map<String, JsonNode> revisions(JsonNode templates) {
         Map<String, JsonNode> result = new HashMap<>();
         if (templates.isArray()) {
@@ -300,7 +252,6 @@ public class ContextTemplateService {
         }
         return result;
     }
-
     private Map<String, Integer> latestVersions(JsonNode templates) {
         Map<String, Integer> result = new HashMap<>();
         if (templates.isArray()) {
@@ -311,7 +262,6 @@ public class ContextTemplateService {
         }
         return result;
     }
-
     private void validateMarkers(String document, Set<String> componentIds) {
         Matcher matcher = COMPONENT_MARKER.matcher(document);
         while (matcher.find()) {
@@ -323,7 +273,6 @@ public class ContextTemplateService {
             throw invalid("Component marker must use {{component:<instanceId>}} syntax");
         }
     }
-
     private ObjectNode parseEntries(Map<String, String> entries) {
         ObjectNode root = objectMapper.createObjectNode();
         if (entries == null) {
@@ -338,19 +287,16 @@ public class ContextTemplateService {
         });
         return root;
     }
-
     private void normalize(ObjectNode root) {
         if (!root.has("templates")) {
             root.set("templates", objectMapper.createArrayNode());
         }
     }
-
     private Map<String, String> normalizedEntries(Map<String, String> entries) {
         Map<String, String> result = new LinkedHashMap<>(entries);
         result.putIfAbsent("templates", "[]");
         return result;
     }
-
     private Map<String, String> builtinEntries() {
         try {
             ObjectNode ref = objectMapper.createObjectNode().put("layer", "instance")
@@ -362,7 +308,6 @@ public class ContextTemplateService {
             throw new IllegalStateException("Unable to serialize built-in context template", e);
         }
     }
-
     private ObjectNode builtinTemplate() {
         try {
             ObjectNode template = objectMapper.createObjectNode();
@@ -380,18 +325,11 @@ public class ContextTemplateService {
             prompt.put("enabled", true);
             prompt.set("config", objectMapper.createObjectNode().put("source", "system")
                     .put("includeAgentPrompt", true));
-            // Memory is part of the built-in manifest (defaults mirror
-            // AgentMemoryInjectionService.DEFAULT_MAX_ENTRIES / DEFAULT_MAX_TOKENS).
             ObjectNode memory = components.addObject();
             memory.put("instanceId", BUILTIN_MEMORY_COMPONENT.toString());
             memory.put("type", "agent_memory");
             memory.put("enabled", true);
             memory.set("config", objectMapper.createObjectNode().put("maxEntries", 24).put("maxTokens", 4000));
-            // Skills listing joins the built-in manifest. The config keys are the ones
-            // SkillCatalogSourceService.requestFrom reads (maxSkills/includeDescriptions/sort) —
-            // CP owns the count bound, the Agent owns the token budget. maxSkills MUST be the
-            // frozen default (40): adding the component must not change the value an omitted
-            // component falls back to ("no component means the frozen defaults", not a new number).
             ObjectNode skills = components.addObject();
             skills.put("instanceId", BUILTIN_SKILLS_COMPONENT.toString());
             skills.put("type", "skill_catalog");
@@ -410,7 +348,6 @@ public class ContextTemplateService {
             throw new IllegalStateException("Unable to build built-in context template", e);
         }
     }
-
     private String writeJson(JsonNode value) {
         try {
             return objectMapper.writeValueAsString(value);
@@ -418,17 +355,14 @@ public class ContextTemplateService {
             throw new IllegalStateException("Unable to serialize context template config", e);
         }
     }
-
     private static void requireLayer(String layer) {
         if (!ConfigLayerResolver.DB_LAYERS_LOW_TO_HIGH.contains(layer)) {
             throw invalid("layer must be one of instance, user, workspace-default, workspace");
         }
     }
-
     private static boolean same(String left, String right) {
         return right != null && left.equalsIgnoreCase(right.trim());
     }
-
     private static UUID uuid(String value, String field) {
         try {
             return UUID.fromString(value);
@@ -436,12 +370,9 @@ public class ContextTemplateService {
             throw invalid(field + " must be a UUID");
         }
     }
-
     private static CpApiException invalid(String detail) {
         return new CpApiException(HttpStatus.BAD_REQUEST, "INVALID_CONTEXT_TEMPLATE", detail);
     }
-
     public record TemplateSelection(String layer, String templateId, int version) {}
-
     public record TemplateBinding(String layer, String templateId, int version, ObjectNode snapshot) {}
 }

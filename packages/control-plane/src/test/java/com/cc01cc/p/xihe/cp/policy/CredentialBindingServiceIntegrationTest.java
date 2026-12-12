@@ -1,12 +1,9 @@
 package com.cc01cc.p.xihe.cp.policy;
 
 import org.springframework.jdbc.core.JdbcTemplate;
-
 import com.cc01cc.p.xihe.cp.support.TestWorkspaceCleanup;
 import com.cc01cc.p.xihe.cp.chat.ChatBindingTestSupport;
-
 import com.cc01cc.p.xihe.cp.integration.WorkspaceFixture;
-
 import com.cc01cc.p.xihe.cp.AbstractReusableIntegrationTest;
 import com.cc01cc.p.xihe.cp.auth.AuthResponse;
 import com.cc01cc.p.xihe.cp.auth.AuthService;
@@ -37,28 +34,17 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
-
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * The credential binding service, end to end:
- * the credential-binding path — use atoms land on the principal credential_binding row and
- * the Workspace cap in one transaction under the credential_manage gate, the
- * operator ceiling and the existence check; unbind removes them; bindings apply to
- * new sessions only (existing snapshots stay frozen).
- */
 class CredentialBindingServiceIntegrationTest extends AbstractReusableIntegrationTest {
-
     @Autowired
     private JdbcTemplate jdbcTemplate;
-
     @Autowired private CredentialBindingService credentialBindingService;
     @Autowired private CredentialService credentialService;
     @Autowired private AgentPrincipalService agentPrincipalService;
@@ -76,14 +62,12 @@ class CredentialBindingServiceIntegrationTest extends AbstractReusableIntegratio
     @Autowired private WorkspaceFixture workspaceFixture;
     @Autowired private WorkspaceAgentRepository workspaceAgentRepository;
     @Autowired private ObjectMapper objectMapper;
-
     private UUID creatorId;
     private String workspaceId;
     private final List<UUID> principalIds = new ArrayList<>();
     private final List<UUID> otherUserIds = new ArrayList<>();
     private final List<UUID> credentialIds = new ArrayList<>();
     private final List<UUID> sessionIds = new ArrayList<>();
-
     @AfterEach
     void cleanFixtures() {
         sessionIds.forEach(sessionRepository::deleteById);
@@ -115,14 +99,11 @@ class CredentialBindingServiceIntegrationTest extends AbstractReusableIntegratio
         }
         otherUserIds.clear();
     }
-
     @Test
     void bindAddsUseAtomToPrincipalGrantAndCapWithAudit() {
         Fixture fixture = fixture("credential:*", "credential:*", true);
-
         credentialBindingService.bindCredentialAtoms(creatorId.toString(), fixture.workspaceId,
                 fixture.principalId, List.of(fixture.credentialResource));
-
         assertTrue(principalCredentialBindingContains(fixture.principalId, fixture.credentialResource),
                 "the principal credential_binding row must carry credential_use@<id>");
         assertTrue(capContains(fixture.workspaceId, fixture.principalId, fixture.credentialResource),
@@ -133,21 +114,17 @@ class CredentialBindingServiceIntegrationTest extends AbstractReusableIntegratio
         assertTrue(CredentialUseCap.grants(liveCap(fixture), credentialId),
                 "the exact binding must produce an agent cap that authorizes that credential");
     }
-
     @Test
     void bindRejectsWildcardCredentialResource() {
         Fixture fixture = fixture("credential:*", "credential:*", true);
-
         CpApiException error = assertThrows(CpApiException.class, () ->
                 credentialBindingService.bindCredentialAtoms(creatorId.toString(), fixture.workspaceId,
                         fixture.principalId, List.of("credential:*")));
-
         assertEquals(HttpStatus.BAD_REQUEST, error.getStatus());
         assertEquals("INVALID_CREDENTIAL_RESOURCE", error.getCode());
         assertFalse(principalCredentialBindingContains(fixture.principalId, "credential:*"),
                 "a refused wildcard must not be written to the principal grant");
     }
-
     @Test
     void bindRejectsAnotherUsersCredential() {
         Fixture fixture = fixture("credential:*", "credential:*", true);
@@ -161,58 +138,43 @@ class CredentialBindingServiceIntegrationTest extends AbstractReusableIntegratio
                 other.getId().toString());
         credentialIds.add(foreign.getId());
         String foreignResource = "credential:" + foreign.getId();
-
         CpApiException error = assertThrows(CpApiException.class, () ->
                 credentialBindingService.bindCredentialAtoms(creatorId.toString(), fixture.workspaceId,
                         fixture.principalId, List.of(foreignResource)));
-
         assertEquals(HttpStatus.FORBIDDEN, error.getStatus());
         assertEquals("FORBIDDEN", error.getCode());
         assertFalse(principalCredentialBindingContains(fixture.principalId, foreignResource),
                 "a cross-owner binding must not write anything");
     }
-
     @Test
     void bindRejectsWhenOperatorLacksManageForTheCredential() {
-        // REFACTOR-GUARD(null-workspace): this denial comes from
-        // CredentialBindingService#requireCredentialManage, which evaluates a PolicyRequest with a
-        // null workspace through evaluator.allows(...) directly (no UUID parsing) and throws 403
-        // FORBIDDEN. ASSERT THE EXACT STATUS — if that method is ever refactored onto
-        // GrantAuthorizationService#allowsUserOnly, the null workspace reaches UUID.fromString and
-        // the call becomes a 500. (rg 'REFACTOR-GUARD' finds every such guard.)
         Fixture fixture = fixture("credential:" + UUID.randomUUID(), "credential:*", true);
         Credential second = createCredential("second");
         String secondResource = "credential:" + second.getId();
-
         CpApiException error = assertThrows(CpApiException.class, () ->
                 credentialBindingService.bindCredentialAtoms(creatorId.toString(), fixture.workspaceId,
                         fixture.principalId, List.of(secondResource)));
         assertEquals(HttpStatus.FORBIDDEN, error.getStatus());
     }
-
     @Test
     void bindRejectsWhenOperatorDoesNotHoldTheNewUseAtom() {
         Fixture fixture = fixture("credential:*", "credential:" + UUID.randomUUID(), true);
         Credential second = createCredential("second");
         String secondResource = "credential:" + second.getId();
-
         CpApiException error = assertThrows(CpApiException.class, () ->
                 credentialBindingService.bindCredentialAtoms(creatorId.toString(), fixture.workspaceId,
                         fixture.principalId, List.of(secondResource)));
         assertEquals(HttpStatus.FORBIDDEN, error.getStatus());
         assertEquals("CREDENTIAL_ATOMS_NOT_OWNED_BY_OPERATOR", error.getCode());
     }
-
     @Test
     void bindRejectsMissingCredentialAndMissingBinding() {
         Fixture fixture = fixture("credential:*", "credential:*", true);
-
         CpApiException missingCredential = assertThrows(CpApiException.class, () ->
                 credentialBindingService.bindCredentialAtoms(creatorId.toString(), fixture.workspaceId,
                         fixture.principalId, List.of("credential:" + UUID.randomUUID())));
         assertEquals(HttpStatus.UNPROCESSABLE_ENTITY, missingCredential.getStatus());
         assertEquals("CREDENTIAL_NOT_FOUND", missingCredential.getCode());
-
         AgentPrincipal unbound = agentPrincipalService.createPrincipal(
                 creatorId.toString(), "unboundAgent", null, snapshot("[{\"actionClass\":\"read\"}]"));
         principalIds.add(unbound.getId());
@@ -222,50 +184,39 @@ class CredentialBindingServiceIntegrationTest extends AbstractReusableIntegratio
         assertEquals(HttpStatus.NOT_FOUND, missingBinding.getStatus());
         assertEquals("AGENT_BINDING_NOT_FOUND", missingBinding.getCode());
     }
-
     @Test
     void bindIsAllOrNothingWhenOneResourceFailsValidation() {
         Fixture fixture = fixture("credential:*", "credential:*", true);
         Credential second = createCredential("second");
         String secondResource = "credential:" + second.getId();
-
-        // second credential has no manage grant for a different operator scope:
-        // revoke by replacing the creator's manage grant with an exact one
         grantRepository.deleteAll(grantRepository.findBySubjectTypeAndSubjectId(
                 GrantPrincipalPathResolver.USER, creatorId));
         grantCreator("[{\"actionClass\":\"MANAGE_WORKSPACE_AGENTS\"},"
                 + "{\"actionClass\":\"credential_manage\",\"resource\":\"" + fixture.credentialResource + "\"},"
                 + "{\"actionClass\":\"credential_use\",\"resource\":\"credential:*\"}]");
-
         assertThrows(CpApiException.class, () -> credentialBindingService.bindCredentialAtoms(
                 creatorId.toString(), fixture.workspaceId, fixture.principalId,
                 List.of(fixture.credentialResource, secondResource)));
-
         assertFalse(principalCredentialBindingContains(fixture.principalId, fixture.credentialResource),
                 "a failed batch must not write any atom (all-or-nothing)");
         assertFalse(capContains(fixture.workspaceId, fixture.principalId, fixture.credentialResource));
     }
-
     @Test
     void unbindRemovesUseAtomFromPrincipalGrantAndCapWithAudit() {
         Fixture fixture = fixture("credential:*", "credential:*", true);
         credentialBindingService.bindCredentialAtoms(creatorId.toString(), fixture.workspaceId,
                 fixture.principalId, List.of(fixture.credentialResource));
-
         credentialBindingService.unbindCredentialAtoms(creatorId.toString(), fixture.workspaceId,
                 fixture.principalId, List.of(fixture.credentialResource));
-
         assertFalse(principalCredentialBindingContains(fixture.principalId, fixture.credentialResource),
                 "unbind removes the atom from the principal credential_binding row");
         assertFalse(capContains(fixture.workspaceId, fixture.principalId, fixture.credentialResource),
                 "unbind removes the atom from the cap");
         assertTrue(auditContains("credential_binding_removed"));
     }
-
     @Test
     void bindingAppliesImmediatelyToExistingAndNewSessions() {
         Fixture fixture = fixture("credential:*", "credential:*", true);
-        // 裸会话被禁止 —— 这两个 createAgentSession 必须带显式 provider 绑定。
         var chatConnection = ChatBindingTestSupport.ensureChatConnection(providerConnections, "USER",
                 creatorId.toString(), "cb-int-" + UUID.randomUUID().toString().substring(0, 8));
         Session before = sessionService.createAgentSession(creatorId.toString(), workspaceId,
@@ -274,30 +225,22 @@ class CredentialBindingServiceIntegrationTest extends AbstractReusableIntegratio
         sessionIds.add(before.getId());
         assertFalse(snapshotContains(liveCap(fixture), fixture.credentialResource),
                 "a session created before the binding must not carry the atom");
-
         credentialBindingService.bindCredentialAtoms(creatorId.toString(), fixture.workspaceId,
                 fixture.principalId, List.of(fixture.credentialResource));
-
         Session after = sessionService.createAgentSession(creatorId.toString(), workspaceId,
                 "after-binding", chatConnection.getProviderId(), "gpt-test",
                 chatConnection.getId().toString(), fixture.principalId.toString());
         sessionIds.add(after.getId());
         assertTrue(snapshotContains(liveCap(fixture), fixture.credentialResource),
                 "a new session picks up the binding (0494 #13)");
-
         Session reloaded = sessionRepository.findById(before.getId()).orElseThrow();
-        // sessions.agent_permissions_snapshot is gone ⇒ there is no frozen copy left,
-        // so an existing session follows the live cap too. Recorded behaviour change, not a silent one.
         assertEquals(before.getId(), reloaded.getId());
         assertTrue(snapshotContains(liveCap(fixture), fixture.credentialResource),
                 "with the session snapshot column dropped, an existing session follows the live cap");
     }
-
-    /** The session's authorization input is its principal's live cap. */
     private JsonNode liveCap(Fixture fixture) {
         return agentPrincipalService.resolveCapFor(fixture.principalId, fixture.workspaceId);
     }
-
     @Test
     void unbindRemovesDanglingAtomsAfterTheCredentialIsDeleted() {
         Fixture fixture = fixture("credential:*", "credential:*", true);
@@ -306,23 +249,17 @@ class CredentialBindingServiceIntegrationTest extends AbstractReusableIntegratio
         UUID credentialId = UUID.fromString(
                 fixture.credentialResource.substring("credential:".length()));
         credentialService.delete(credentialId, creatorId.toString());
-
-        // Round-4: I4 fences the creation of new references only — removal must stay
-        // possible so the delete report's dangling atoms can be cleaned through the API.
         credentialBindingService.unbindCredentialAtoms(creatorId.toString(), fixture.workspaceId,
                 fixture.principalId, List.of(fixture.credentialResource));
-
         assertFalse(principalCredentialBindingContains(fixture.principalId, fixture.credentialResource),
                 "unbind must clean a dangling atom after the credential is soft-deleted");
         assertFalse(capContains(fixture.workspaceId, fixture.principalId, fixture.credentialResource));
     }
-
     @Test
     void duplicateCredentialBindingRowIsRejectedByThePartialUniqueIndex() {
         Fixture fixture = fixture("credential:*", "credential:*", true);
         credentialBindingService.bindCredentialAtoms(creatorId.toString(), fixture.workspaceId,
                 fixture.principalId, List.of(fixture.credentialResource));
-
         AuthorizationGrant duplicate = new AuthorizationGrant();
         duplicate.setId(UUID.randomUUID());
         duplicate.setSubjectType(GrantPrincipalPathResolver.AGENT_PRINCIPAL);
@@ -332,12 +269,10 @@ class CredentialBindingServiceIntegrationTest extends AbstractReusableIntegratio
         duplicate.setSource("credential_binding");
         duplicate.setPermissions(permissions(
                 "[{\"actionClass\":\"credential_use\",\"resource\":\"" + fixture.credentialResource + "\"}]"));
-
         assertThrows(org.springframework.dao.DataIntegrityViolationException.class,
                 () -> grantRepository.saveAndFlush(duplicate),
                 "V87 successor of V65: a second credential_binding row per subject must be rejected");
     }
-
     @Test
     void batchUnbindIsAllOrNothing() {
         Fixture fixture = fixture("credential:*", "credential:*", true);
@@ -346,40 +281,31 @@ class CredentialBindingServiceIntegrationTest extends AbstractReusableIntegratio
         AgentPrincipal unboundPeer = agentPrincipalService.createPrincipal(creatorId.toString(),
                 "unboundPeer", null, snapshot("[{\"actionClass\":\"read\"}]"));
         principalIds.add(unboundPeer.getId());
-
         assertThrows(com.cc01cc.p.xihe.cp.config.CpApiException.class,
                 () -> credentialBindingService.unbindFromPrincipals(creatorId.toString(),
                         fixture.workspaceId,
                         List.of(fixture.principalId, unboundPeer.getId()),
                         List.of(fixture.credentialResource)),
                 "the unbound peer must fail the batch");
-
         assertTrue(principalCredentialBindingContains(fixture.principalId, fixture.credentialResource),
                 "the failed batch must roll back the first unbind (all-or-nothing)");
         assertTrue(capContains(fixture.workspaceId, fixture.principalId, fixture.credentialResource));
     }
-
     @Test
     void bindingRequiresWorkspaceMembership() {
         Fixture fixture = fixture("credential:*", "credential:*", true);
-        // Temporarily remove the operator from the target workspace (B1 裁定 2026-10-13:
-        // bindings align with setWorkspaceCap's membership precondition).
         workspaceFixture.unbindWorkspace(fixture.workspaceId);
-
         com.cc01cc.p.xihe.cp.config.CpApiException error = assertThrows(
                 com.cc01cc.p.xihe.cp.config.CpApiException.class,
                 () -> credentialBindingService.bindCredentialAtoms(creatorId.toString(),
                         fixture.workspaceId, fixture.principalId,
                         List.of(fixture.credentialResource)));
-
         assertEquals(org.springframework.http.HttpStatus.FORBIDDEN, error.getStatus());
         assertTrue(error.getMessage().contains("membership"));
         assertFalse(principalCredentialBindingContains(fixture.principalId, fixture.credentialResource),
                 "the rejected bind must not write anything");
     }
-
     private record Fixture(UUID workspaceId, UUID principalId, String credentialResource) {}
-
     private Fixture fixture(String manageResource, String useResource, boolean withCapBinding) {
         registerCreator();
         grantCreator("[{\"actionClass\":\"MANAGE_WORKSPACE_AGENTS\"},"
@@ -396,7 +322,6 @@ class CredentialBindingServiceIntegrationTest extends AbstractReusableIntegratio
         Credential credential = createCredential("primary");
         return new Fixture(workspaceUuid, principal.getId(), "credential:" + credential.getId());
     }
-
     private Credential createCredential(String label) {
         Credential credential = credentialService.create(new CredentialService.CreateRequest(
                 "USER", creatorId.toString(), label, "token", "lease",
@@ -405,7 +330,6 @@ class CredentialBindingServiceIntegrationTest extends AbstractReusableIntegratio
         credentialIds.add(credential.getId());
         return credential;
     }
-
     private void registerCreator() {
         User user = authService.registerUser(new RegisterRequest(
                 "cred-binding-" + UUID.randomUUID() + "@test.com",
@@ -414,13 +338,6 @@ class CredentialBindingServiceIntegrationTest extends AbstractReusableIntegratio
         creatorId = user.getId();
         workspaceId = registered.getWorkspaceId();
     }
-
-    /**
-     * User grants are materialized {@code source='assigned'} rows and a materialized row
-     * carries exactly one atom. The fixture therefore seeds one row per atom (idempotently) — a
-     * multi-atom row would be treated as malformed and rewritten by the materializer, which collides
-     * with {@code uq_grants_role_atom} when the delete and the insert land in one flush.
-     */
     private void grantCreator(String permissionsJson) {
         JsonNode newAtoms = permissions(permissionsJson);
         for (JsonNode atom : newAtoms) {
@@ -448,26 +365,22 @@ class CredentialBindingServiceIntegrationTest extends AbstractReusableIntegratio
             grantRepository.save(roleGrant);
         }
     }
-
     private boolean principalCredentialBindingContains(UUID principalId, String resource) {
         return grantRepository.findBySubjectTypeAndSubjectId(
                         GrantPrincipalPathResolver.AGENT_PRINCIPAL, principalId).stream()
                 .filter(grant -> GrantSources.CREDENTIAL_BINDING.equals(grant.getSource()))
                 .anyMatch(grant -> snapshotContains(grant.getPermissions(), resource));
     }
-
     private boolean capContains(UUID workspaceUuid, UUID principalId, String resource) {
         return workspaceAgentRepository.findById(
                         new com.cc01cc.p.xihe.cp.workspace.entity.WorkspaceAgentId(principalId, workspaceUuid))
                 .map(binding -> snapshotContains(binding.getPermissionsSnapshot(), resource))
                 .orElse(false);
     }
-
     private boolean auditContains(String action) {
         return auditLogRepository.findByUserIdOrderByCreatedAtDesc(creatorId.toString()).stream()
                 .anyMatch(row -> action.equals(row.getAction()));
     }
-
     private static boolean snapshotContains(JsonNode permissions, String resource) {
         for (JsonNode atom : permissions) {
             if (com.cc01cc.p.xihe.cp.policy.AtomNames.action("credential_use")
@@ -479,14 +392,12 @@ class CredentialBindingServiceIntegrationTest extends AbstractReusableIntegratio
         }
         return false;
     }
-
     private JsonNode snapshot(String permissionsJson) {
         ObjectNode snapshot = objectMapper.createObjectNode();
         snapshot.put("systemPrompt", "binding-agent-prompt");
         snapshot.set("permissions", permissions(permissionsJson));
         return snapshot;
     }
-
     private JsonNode permissions(String permissionsJson) {
         try {
             return objectMapper.readTree(permissionsJson);

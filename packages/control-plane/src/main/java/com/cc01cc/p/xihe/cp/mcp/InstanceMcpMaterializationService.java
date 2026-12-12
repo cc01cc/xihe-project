@@ -15,7 +15,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
-
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.ArrayList;
@@ -29,19 +28,9 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
-/**
- * Projects the instance registry into the workspace execution carriers.
- *
- * <p>The proxy and runtime still read {@code mcp_stdio_servers} / {@code mcp_remote_servers};
- * this service is the only writer of the rows it owns. The instance registry remains the single
- * registration source, and every read refreshes the projection when the instance catalog or the
- * workspace close-list changed. A hash row avoids a write on every steady-state tools/list.</p>
- */
 @Service
 public class InstanceMcpMaterializationService {
-
     private static final Logger logger = LoggerFactory.getLogger(InstanceMcpMaterializationService.class);
-
     private final InstanceMcpServerRepository servers;
     private final WorkspaceMcpDisabledRepository disabled;
     private final McpStdioServerRepository stdioServers;
@@ -49,7 +38,6 @@ public class InstanceMcpMaterializationService {
     private final NamedParameterJdbcTemplate jdbc;
     private final TransactionTemplate transactions;
     private final ObjectMapper json;
-
     public InstanceMcpMaterializationService(
             InstanceMcpServerRepository servers,
             WorkspaceMcpDisabledRepository disabled,
@@ -67,8 +55,6 @@ public class InstanceMcpMaterializationService {
         this.transactions.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
         this.json = json;
     }
-
-    /** Called by the proxy read faces before they enumerate workspace servers. */
     public void synchronize(String workspaceId) {
         UUID workspace = workspaceId(workspaceId);
         if (workspace == null) {
@@ -85,19 +71,13 @@ public class InstanceMcpMaterializationService {
             }
             transactions.executeWithoutResult(status -> apply(workspace, rows, closed, hash));
         } catch (DataAccessException e) {
-            // The H2 Java-lifecycle lane does not run Flyway and may not have the projection
-            // tables. PostgreSQL is the only schema evidence lane; keep the existing execution
-            // carriers readable instead of breaking tools/list.
             logger.warn("MCP materialization skipped for workspace {}: {}",
                     workspaceId, e.getClass().getSimpleName());
         }
     }
-
-    /** The registry row behind one projected stdio server; used by the CP tool-face gate. */
     public Optional<InstanceMcpServer> instanceServer(String serverName) {
         return serverName == null ? Optional.empty() : servers.findByName(serverName);
     }
-
     private void apply(UUID workspace, List<InstanceMcpServer> rows, Set<String> closed, String hash) {
         Map<UUID, Mapping> mappings = mappings(workspace);
         Map<UUID, InstanceMcpServer> byId = new HashMap<>();
@@ -127,7 +107,6 @@ public class InstanceMcpMaterializationService {
                 .addValue("workspace", workspace)
                 .addValue("hash", hash));
     }
-
     private void projectStdio(UUID workspace, InstanceMcpServer row, boolean closed) {
         if (row.getCommand() == null || row.getCommand().isBlank()) {
             logger.warn("Instance MCP server {} is stdio without a command; skipping projection",
@@ -147,7 +126,6 @@ public class InstanceMcpMaterializationService {
         stdioServers.save(projected);
         upsertMapping(workspace, row, InstanceMcpServer.TRANSPORT_STDIO, projected.getId());
     }
-
     private void projectRemote(UUID workspace, InstanceMcpServer row, boolean closed) {
         if (row.getEndpoint() == null || row.getEndpoint().isBlank()) {
             logger.warn("Instance MCP server {} is remote without an endpoint; skipping projection",
@@ -163,7 +141,6 @@ public class InstanceMcpMaterializationService {
         remoteServers.save(projected);
         upsertMapping(workspace, row, row.getTransport(), projected.getId());
     }
-
     private void deleteProjectedRow(UUID workspace, Mapping mapping) {
         try {
             if (InstanceMcpServer.TRANSPORT_STDIO.equals(mapping.transport())) {
@@ -182,7 +159,6 @@ public class InstanceMcpMaterializationService {
                 .addValue("workspace", workspace)
                 .addValue("instance", mapping.instanceId()));
     }
-
     private void upsertMapping(UUID workspace, InstanceMcpServer row, String transport, UUID rowId) {
         jdbc.update("""
                 INSERT INTO mcp_workspace_materializations
@@ -198,7 +174,6 @@ public class InstanceMcpMaterializationService {
                 .addValue("name", row.getName())
                 .addValue("row", rowId));
     }
-
     private Map<UUID, Mapping> mappings(UUID workspace) {
         List<Mapping> rows = jdbc.query("""
                 SELECT instance_id, transport, row_id
@@ -215,14 +190,12 @@ public class InstanceMcpMaterializationService {
         }
         return result;
     }
-
     private long mappingCount(UUID workspace) {
         Long count = jdbc.queryForObject("""
                 SELECT count(*) FROM mcp_workspace_materializations WHERE workspace_id = :workspace
                 """, new MapSqlParameterSource("workspace", workspace), Long.class);
         return count == null ? 0L : count;
     }
-
     private long projectionRowsPresent(UUID workspace) {
         Long count = jdbc.queryForObject("""
                 SELECT count(*)
@@ -244,7 +217,6 @@ public class InstanceMcpMaterializationService {
                 """, new MapSqlParameterSource("workspace", workspace), Long.class);
         return count == null ? 0L : count;
     }
-
     private Optional<String> stateHash(UUID workspace) {
         List<String> rows = jdbc.query("""
                 SELECT catalog_hash FROM mcp_workspace_materialization_state
@@ -253,7 +225,6 @@ public class InstanceMcpMaterializationService {
                 (rs, index) -> rs.getString("catalog_hash"));
         return rows.isEmpty() ? Optional.empty() : Optional.of(rows.get(0));
     }
-
     private Set<String> closedNames(UUID workspace) {
         Set<String> names = new LinkedHashSet<>();
         for (WorkspaceMcpDisabled row : disabled.findByWorkspaceIdOrderByServerNameAsc(workspace)) {
@@ -261,7 +232,6 @@ public class InstanceMcpMaterializationService {
         }
         return names;
     }
-
     private static String catalogHash(List<InstanceMcpServer> rows, Set<String> closed) {
         List<InstanceMcpServer> ordered = new ArrayList<>(rows);
         ordered.sort(Comparator.comparing(InstanceMcpServer::getName));
@@ -286,7 +256,6 @@ public class InstanceMcpMaterializationService {
         closed.stream().sorted().forEach(name -> canonical.append(name).append('\u0002'));
         return sha256(canonical.toString());
     }
-
     private static String sha256(String value) {
         try {
             MessageDigest digest = MessageDigest.getInstance("SHA-256");
@@ -295,7 +264,6 @@ public class InstanceMcpMaterializationService {
             throw new IllegalStateException("SHA-256 is unavailable", e);
         }
     }
-
     private static UUID workspaceId(String raw) {
         if (raw == null || raw.isBlank()) {
             return null;
@@ -306,6 +274,5 @@ public class InstanceMcpMaterializationService {
             return null;
         }
     }
-
     private record Mapping(UUID instanceId, String transport, UUID rowId) {}
 }

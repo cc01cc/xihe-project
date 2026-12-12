@@ -35,21 +35,14 @@ import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.node.ObjectNode;
-
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 
-/**
- * Template row CRUD, split out of {@link AgentTemplateService} so the read/snapshot
- * service stays bounded. The write gates live here, in one place; the read
- * path delegates only for snapshot construction.
- */
 @Service
 public class AgentTemplateCrudService {
-
     private static final Logger logger = LoggerFactory.getLogger(AgentTemplateCrudService.class);
     private final AgentTemplateRepository templates;
     private final AgentTemplatePresetRepository presets;
@@ -64,7 +57,6 @@ public class AgentTemplateCrudService {
     private final CredentialService credentials;
     private final RequesterAuthority requesterAuthority;
     private final AgentTemplateRules rules;
-
     public AgentTemplateCrudService(AgentTemplateRepository templates,
                                     AgentTemplatePresetRepository presets,
                                     AgentPrincipalRepository principals,
@@ -92,7 +84,6 @@ public class AgentTemplateCrudService {
         this.requesterAuthority = requesterAuthority;
         this.rules = rules;
     }
-
     @Transactional(readOnly = true)
     public AgentTemplateView getForCaller(String actorUserId, UUID templateId) {
         UUID actorId = parseUuid(actorUserId, "INVALID_ACTOR");
@@ -115,7 +106,6 @@ public class AgentTemplateCrudService {
         }
         throw new CpApiException(HttpStatus.NOT_FOUND, "AGENT_TEMPLATE_NOT_FOUND", "Agent template not found");
     }
-
     @Transactional
     public AgentTemplateView create(String actorUserId, AgentTemplateCreateRequest request) {
         UUID actorId = parseUuid(actorUserId, "INVALID_ACTOR");
@@ -162,7 +152,6 @@ public class AgentTemplateCrudService {
                 "agent_template_created", scope, saved, null, null);
         return AgentTemplateView.from(saved);
     }
-
     @Transactional
     public AgentTemplateView update(String actorUserId, UUID templateId, AgentTemplateUpdateRequest request) {
         UUID actorId = parseUuid(actorUserId, "INVALID_ACTOR");
@@ -230,7 +219,6 @@ public class AgentTemplateCrudService {
                 "agent_template_versioned", scope, saved, row.getId(), null);
         return AgentTemplateView.from(saved);
     }
-
     @Transactional
     public AgentTemplateView bumpVersion(String actorUserId, UUID templateId) {
         UUID actorId = parseUuid(actorUserId, "INVALID_ACTOR");
@@ -245,7 +233,6 @@ public class AgentTemplateCrudService {
                 "agent_template_versioned", scope, saved, current.getId(), null);
         return AgentTemplateView.from(saved);
     }
-
     @Transactional
     public AgentTemplateView archive(String actorUserId, UUID templateId) {
         UUID actorId = parseUuid(actorUserId, "INVALID_ACTOR");
@@ -254,9 +241,6 @@ public class AgentTemplateCrudService {
         if (AgentTemplate.STATUS_ARCHIVED.equals(row.getStatus())) {
             return AgentTemplateView.from(row);
         }
-        // Archiving a template that live principals still reference is allowed — their
-        // frozen snapshot keeps working — but the count goes into the audit row so "why did this
-        // disappear from the picker while N agents still run it" is answerable later.
         long referencedBy = principals.findByTemplateId(templateId.toString()).size();
         row.setStatus(AgentTemplate.STATUS_ARCHIVED);
         AgentTemplate saved = templates.saveAndFlush(row);
@@ -264,11 +248,6 @@ public class AgentTemplateCrudService {
                 "agent_template_archived", scope, saved, null, referencedBy);
         return AgentTemplateView.from(saved);
     }
-
-    /**
-     * {@code save-as-template}: only the configuration fields leave the principal. Memory,
-     * calendar, notebook, token, run, session, audit and credentials are deliberately not read.
-     */
     @Transactional
     public AgentTemplateView saveAsTemplate(String actorUserId, UUID principalId,
                                             AgentSaveAsTemplateRequest request) {
@@ -334,11 +313,9 @@ public class AgentTemplateCrudService {
                 "agent_template_saved_from_principal", scope, saved, null, null);
         return AgentTemplateView.from(saved);
     }
-
     private AgentTemplate loadWritable(String actorUserId, UUID templateId) {
         return loadWritable(actorUserId, templateId, false);
     }
-
     private AgentTemplate loadWritable(String actorUserId, UUID templateId, boolean allowArchived) {
         UUID actorId = parseUuid(actorUserId, "INVALID_ACTOR");
         AgentTemplate row = templates.findByIdForUpdate(templateId)
@@ -356,12 +333,10 @@ public class AgentTemplateCrudService {
         }
         return row;
     }
-
     private User loadActor(UUID actorId) {
         return users.findById(actorId)
                 .orElseThrow(() -> new ConfigService.ConfigAccessException("Template writer is unavailable"));
     }
-
     private void requireScopeWrite(User actor, AgentTemplateScope scope) {
         UUID actorId = actor.getId();
         String resource = "*";
@@ -396,7 +371,6 @@ public class AgentTemplateCrudService {
         }
         requireAction(actorId, scope.id(), ToolFaceRegistry.ACTION_CREATE_TEMPLATE, resource);
     }
-
     private void requireAction(UUID actorId, UUID workspaceId, String atom, String resource) {
         try {
             Set<GrantIntersectionEvaluator.PermissionAtom> permissions = evaluator.union(
@@ -415,17 +389,14 @@ public class AgentTemplateCrudService {
             throw new ConfigService.ConfigAccessException("Template write grant could not be verified");
         }
     }
-
     private boolean canReadInstanceContent(UUID actorId) {
         return requesterAuthority.holdsActionAtom(actorId,
                 ToolFaceRegistry.ACTION_READ_INSTANCE_CONTENT, null);
     }
-
     private boolean canWriteInstanceContent(UUID actorId) {
         return requesterAuthority.holdsActionAtom(actorId,
                 ToolFaceRegistry.ACTION_WRITE_INSTANCE_CONTENT, null);
     }
-
     private void requireWorkspace(UUID actorId, UUID workspaceId) {
         workspaces.findByIdAndDeletedAtIsNull(workspaceId)
                 .orElseThrow(() -> new CpApiException(HttpStatus.NOT_FOUND,
@@ -435,7 +406,6 @@ public class AgentTemplateCrudService {
                     "WORKSPACE_ACCESS_DENIED", "Workspace membership is required");
         }
     }
-
     private void requirePresetInScope(AgentTemplateScope scope, UUID presetId) {
         if (scope.id() == null) {
             if (presets.findByScopeAndScopeIdIsNullAndPresetId(scope.name(), presetId).isEmpty()) {
@@ -445,18 +415,10 @@ public class AgentTemplateCrudService {
             throw missingPreset();
         }
     }
-
     private static CpApiException missingPreset() {
         return new CpApiException(HttpStatus.CONFLICT, "AGENT_TEMPLATE_CONFIG_INVALID",
                 "Template preset reference is missing from its scope");
     }
-
-
-
-
-
-
-
     private List<AgentTemplate> findTemplates(AgentTemplateScope scope, UUID templateId) {
         return scope.id() == null
                 ? templates.findByScopeAndScopeIdIsNullAndId(scope.name(), templateId)
@@ -464,7 +426,6 @@ public class AgentTemplateCrudService {
                 : templates.findByScopeAndScopeIdAndId(scope.name(), scope.id(), templateId)
                         .map(List::of).orElse(List.of());
     }
-
     private static UUID parseUuid(String value, String errorCode) {
         try {
             return UUID.fromString(value);

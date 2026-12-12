@@ -5,28 +5,15 @@ import com.cc01cc.p.xihe.cp.chat.repository.ApprovalHistoryRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
-
 import java.util.UUID;
 
-/**
- * Sole writer of {@code approval_history}.
- *
- * <p>Runs inside the caller's transaction so a history row commits or rolls back
- * with the {@code approval_requests} transition it describes. Every caller has
- * already inserted or updated the approval row first, and that row lock is what
- * serializes {@code max(sequence)+1} allocation for one request.</p>
- */
 @Service
 public class ApprovalHistoryWriter {
-
     private static final Logger logger = LoggerFactory.getLogger(ApprovalHistoryWriter.class);
-
     private final ApprovalHistoryRepository history;
-
     public ApprovalHistoryWriter(ApprovalHistoryRepository history) {
         this.history = history;
     }
-
     public void append(UUID requestId, UUID runId, UUID sessionId, String eventType,
                        String fromState, String toState, Boolean approved,
                        String decisionKind, String actorType, String payload) {

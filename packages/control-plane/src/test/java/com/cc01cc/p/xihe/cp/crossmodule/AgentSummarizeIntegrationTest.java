@@ -15,48 +15,33 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
-
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-
 import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
 import static com.github.tomakehurst.wiremock.client.WireMock.post;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
 import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * PLAN-0354 V3/V4: real CP → Agent summarize hop against WireMock plus the
- * compaction.applied observation fields and the pricing mapping (Q5-A).
- */
 class AgentSummarizeIntegrationTest extends AbstractWireMockTest {
-
     private static final String WORKSPACE_ID = "aaaaaaaa-0000-0000-0000-000000000010";
     private static final String USER_ID = "bbbbbbbb-0000-0000-0000-000000000001";
-
     @DynamicPropertySource
     static void agentProps(DynamicPropertyRegistry registry) {
         registry.add("cp.agent-base-url", () -> "http://localhost:" + wireMock.port());
     }
-
     @Autowired
     private ContextService contextService;
-
     @Autowired
     private EventStoreService eventStoreService;
-
     @Autowired
     private SessionRepository sessionRepository;
-
     @Autowired
     private ProviderConnectionRepository providerConnectionRepository;
-
     @Autowired
     private ConfigService configService;
-
     @Autowired
     private com.cc01cc.p.xihe.cp.credentials.CredentialService credentialService;
-
     @BeforeEach
     void setUp() {
         wireMock.resetAll();
@@ -67,7 +52,6 @@ class AgentSummarizeIntegrationTest extends AbstractWireMockTest {
                 "defaults", "{\"summaryProvider\":\"llm\",\"summaryTimeoutMs\":15000,\"pruneWindowChars\":80000}"),
                 "test", null, null);
     }
-
     @Test
     void llmSummaryIsUsedAndCostedOnCompactionEvent() {
         String sessionId = createBoundSession("cccccccc-0000-0000-0000-000000000001");
@@ -78,9 +62,7 @@ class AgentSummarizeIntegrationTest extends AbstractWireMockTest {
                         .withBody("{\"summary\":\"[Goal] ship PLAN-0354\\n[Work State] Active: T1\","
                                 + "\"usage\":{\"inputTokens\":100,\"outputTokens\":20,\"totalTokens\":120,"
                                 + "\"source\":\"real\"}}")));
-
         ContextEvent applied = contextService.compact(sessionId, WORKSPACE_ID, USER_ID, null, "manual", null);
-
         JsonNode payload = read(applied);
         assertThat(payload.path("provider").asText()).isEqualTo("llm");
         assertThat(payload.path("model").asText()).isEqualTo("deepseek/m1");
@@ -93,18 +75,14 @@ class AgentSummarizeIntegrationTest extends AbstractWireMockTest {
         assertThat(usage.path("totalTokens").asLong()).isEqualTo(120);
         assertThat(usage.path("costSource").asText()).isEqualTo("price_table");
         assertThat(usage.path("cost").decimalValue()).isPositive();
-        // Statistical fields only: no credential material in the event.
         assertThat(applied.getPayload()).doesNotContain("pl_");
     }
-
     @Test
     void agentFailureFallsBackToRuleAndStillAppliesCompaction() {
         String sessionId = createBoundSession("cccccccc-0000-0000-0000-000000000002");
         appendConversation(sessionId);
         wireMock.stubFor(post(urlEqualTo("/internal/v1/agent/summarize")).willReturn(aResponse().withStatus(500)));
-
         ContextEvent applied = contextService.compact(sessionId, WORKSPACE_ID, USER_ID, null, "manual", null);
-
         JsonNode payload = read(applied);
         assertThat(payload.path("provider").asText()).isEqualTo("rule");
         assertThat(payload.path("fallbackReason").asText()).isEqualTo("agent_error");
@@ -112,7 +90,6 @@ class AgentSummarizeIntegrationTest extends AbstractWireMockTest {
         assertThat(payload.path("summary").asText()).isNotBlank();
         assertThat(payload.path("up_to_sequence").asLong()).isPositive();
     }
-
     @Test
     void summarizeTimeoutFallsBackToRule() {
         String sessionId = createBoundSession("cccccccc-0000-0000-0000-000000000003");
@@ -125,14 +102,11 @@ class AgentSummarizeIntegrationTest extends AbstractWireMockTest {
                         .withFixedDelay(1500)
                         .withHeader("Content-Type", "application/json")
                         .withBody("{\"summary\":\"[Goal] late\",\"usage\":{}}")));
-
         ContextEvent applied = contextService.compact(sessionId, WORKSPACE_ID, USER_ID, null, "manual", null);
-
         JsonNode payload = read(applied);
         assertThat(payload.path("provider").asText()).isEqualTo("rule");
         assertThat(payload.path("fallbackReason").asText()).isEqualTo("timeout");
     }
-
     private JsonNode read(ContextEvent event) {
         try {
             return objectMapper.readTree(event.getPayload());
@@ -140,7 +114,6 @@ class AgentSummarizeIntegrationTest extends AbstractWireMockTest {
             throw new IllegalStateException(e);
         }
     }
-
     private String createBoundSession(String sessionId) {
         ProviderConnection connection = providerConnectionRepository
                 .findByOwnerTypeAndOwnerIdAndProviderId(
@@ -171,7 +144,6 @@ class AgentSummarizeIntegrationTest extends AbstractWireMockTest {
                     created.setCredentialId(credential.getId());
                     return providerConnectionRepository.save(created);
                 });
-
         Session session = new Session(WORKSPACE_ID, USER_ID, "summary test");
         session.setId(UUID.fromString(sessionId));
         session.setModelProvider("deepseek");
@@ -181,7 +153,6 @@ class AgentSummarizeIntegrationTest extends AbstractWireMockTest {
         sessionRepository.save(session);
         return sessionId;
     }
-
     private void appendConversation(String sessionId) {
         eventStoreService.append(sessionId, WORKSPACE_ID, USER_ID, "session.created", Map.of(
                 "workspace_id", WORKSPACE_ID,

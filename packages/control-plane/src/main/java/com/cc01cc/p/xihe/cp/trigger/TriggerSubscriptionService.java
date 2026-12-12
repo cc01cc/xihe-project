@@ -12,17 +12,14 @@ import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
-/** Management operations for subscriptions and deliveries; callers provide their own auth gate. */
 @Service
 public class TriggerSubscriptionService {
-
     public record SubscriptionView(
             UUID id,
             UUID workspaceId,
@@ -38,7 +35,6 @@ public class TriggerSubscriptionService {
             int revision,
             String createdByPrincipalKind,
             UUID createdByPrincipalId) {
-
         static SubscriptionView of(TriggerRecords.Subscription row) {
             return new SubscriptionView(row.id(), row.workspaceId(), row.ownerPrincipalKind(),
                     row.ownerPrincipalId(), row.eventType().wireName(),
@@ -48,13 +44,11 @@ public class TriggerSubscriptionService {
                     row.createdByPrincipalKind(), row.createdByPrincipalId());
         }
     }
-
     private final TriggerDeliveryStore deliveries;
     private final TriggerEventStore events;
     private final AuditLogger audit;
     private final TriggerSubscriptionAuthorityPort authority;
     private final JdbcTemplate jdbc;
-
     @Autowired
     public TriggerSubscriptionService(TriggerDeliveryStore deliveries, TriggerEventStore events,
                                       AuditLogger audit,
@@ -66,13 +60,10 @@ public class TriggerSubscriptionService {
         this.authority = authority;
         this.jdbc = jdbc;
     }
-
-    /** Retained for the P0 notification-only fixture and service-level tests. */
     TriggerSubscriptionService(TriggerDeliveryStore deliveries, TriggerEventStore events,
                                AuditLogger audit) {
         this(deliveries, events, audit, null, null);
     }
-
     @Transactional
     public SubscriptionView createForCaller(
             UUID workspaceId,
@@ -92,7 +83,6 @@ public class TriggerSubscriptionService {
                 actionKind, actionSpec, "user", callerId);
         return SubscriptionView.of(row);
     }
-
     @Transactional(readOnly = true)
     public List<SubscriptionView> listForCaller(UUID workspaceId, UUID callerId) {
         requireWorkspace(workspaceId, callerId);
@@ -125,7 +115,6 @@ public class TriggerSubscriptionService {
         return jdbc.query(sql, (rs, rowNum) -> SubscriptionView.of(mapSubscription(rs)), args)
                 .stream().toList();
     }
-
     @Transactional
     public SubscriptionView updateForCaller(
             UUID workspaceId,
@@ -147,7 +136,6 @@ public class TriggerSubscriptionService {
                     "Trigger subscription not found");
         }
         requireAutomationSubscription(existing);
-
         String ownerKind = ownerPrincipalKind == null
                 ? existing.ownerPrincipalKind() : normalizeOwnerKind(ownerPrincipalKind);
         UUID ownerId = ownerPrincipalId == null ? existing.ownerPrincipalId() : ownerPrincipalId;
@@ -160,13 +148,11 @@ public class TriggerSubscriptionService {
         ObjectNode chosenSpec = actionSpec == null
                 ? existing.actionSpec() : actionSpec;
         boolean chosenEnabled = enabled == null ? existing.enabled() : enabled;
-
         requireOwnerAuthority(workspaceId, callerId, ownerKind, ownerId);
         if (!ownerKind.equals(existing.ownerPrincipalKind())
                 || !ownerId.equals(existing.ownerPrincipalId())) {
             requireManage(workspaceId, callerId);
         }
-
         TriggerRecords.Subscription validated = TriggerValidation.requireValidSubscription(
                 workspaceId, ownerKind, ownerId, chosenEvent, chosenFilter,
                 TriggerTypes.requiredHandler(chosenAction), chosenAction, chosenSpec,
@@ -205,7 +191,6 @@ public class TriggerSubscriptionService {
                         + " action=" + chosenAction.wireName() + " enabled=" + chosenEnabled);
         return SubscriptionView.of(updated);
     }
-
     @Transactional
     public SubscriptionView disableForCaller(UUID workspaceId, UUID id, UUID callerId,
                                              int expectedRevision) {
@@ -222,7 +207,6 @@ public class TriggerSubscriptionService {
         TriggerRecords.Subscription updated = setEnabled(id, expectedRevision, false, callerId);
         return SubscriptionView.of(updated);
     }
-
     @Transactional
     public TriggerRecords.Subscription create(
             UUID workspaceId,
@@ -250,7 +234,6 @@ public class TriggerSubscriptionService {
                         + " action=" + actionKind.wireName());
         return row;
     }
-
     @Transactional
     public TriggerRecords.Subscription setEnabled(UUID id, int expectedRevision, boolean enabled,
                                                   UUID actorId) {
@@ -268,7 +251,6 @@ public class TriggerSubscriptionService {
                 existing.workspaceId(), actorId, id, "revision=" + updated.revision());
         return updated;
     }
-
     @Transactional
     public boolean cancelDelivery(UUID deliveryId, UUID actorId) {
         Optional<TriggerRecords.DeliveryContext> context = deliveries.loadContext(deliveryId);
@@ -282,7 +264,6 @@ public class TriggerSubscriptionService {
         }
         return changed;
     }
-
     @Transactional
     public boolean replayDeadLetter(UUID deliveryId, UUID actorId) {
         Optional<TriggerRecords.DeliveryContext> context = deliveries.loadContext(deliveryId);
@@ -296,7 +277,6 @@ public class TriggerSubscriptionService {
         }
         return changed;
     }
-
     private void requireOwnerAuthority(UUID workspaceId, UUID callerId, String ownerKind,
                                        UUID ownerId) {
         requireWorkspace(workspaceId, callerId);
@@ -315,20 +295,17 @@ public class TriggerSubscriptionService {
                     "Agent principal is not active in this workspace");
         }
     }
-
     private void requireWorkspace(UUID workspaceId, UUID callerId) {
         if (authority == null) {
             return;
         }
         authority.requireWorkspace(workspaceId, callerId);
     }
-
     private void requireManage(UUID workspaceId, UUID callerId) {
         if (authority == null || !authority.canManage(callerId, workspaceId)) {
             throw forbidden("AUTOMATION_MANAGE is required to change the owner");
         }
     }
-
     private static void requireAutomationAction(TriggerTypes.ActionKind actionKind) {
         if (actionKind == null || actionKind == TriggerTypes.ActionKind.ADVISE
                 || actionKind == TriggerTypes.ActionKind.DECIDE_ON_BEHALF) {
@@ -337,14 +314,12 @@ public class TriggerSubscriptionService {
                             + "not created as automation");
         }
     }
-
     private static void requireAutomationSubscription(TriggerRecords.Subscription row) {
         if (row.handlerKind() != TriggerTypes.HandlerKind.AUTOMATION) {
             throw new CpApiException(HttpStatus.NOT_FOUND, "TRIGGER_SUBSCRIPTION_NOT_FOUND",
                     "Trigger subscription not found");
         }
     }
-
     private static String normalizeOwnerKind(String ownerPrincipalKind) {
         String kind = ownerPrincipalKind == null || ownerPrincipalKind.isBlank()
                 ? "user" : ownerPrincipalKind.trim();
@@ -354,18 +329,15 @@ public class TriggerSubscriptionService {
         }
         return kind;
     }
-
     private static CpApiException forbidden(String detail) {
         return new CpApiException(HttpStatus.FORBIDDEN, "FORBIDDEN", detail);
     }
-
     private void audit(String action, UUID workspaceId, UUID actorId, UUID resourceId,
                        String detail) {
         audit.recordDurableChange(actorId == null ? null : actorId.toString(),
                 workspaceId == null ? null : workspaceId.toString(), action,
                 "trigger", resourceId.toString(), detail);
     }
-
     private static TriggerRecords.Subscription mapSubscription(java.sql.ResultSet rs)
             throws java.sql.SQLException {
         return new TriggerRecords.Subscription(

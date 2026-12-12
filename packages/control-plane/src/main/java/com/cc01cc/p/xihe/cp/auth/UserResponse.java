@@ -1,32 +1,21 @@
 package com.cc01cc.p.xihe.cp.auth;
 
 import com.cc01cc.p.xihe.cp.auth.entity.User;
-
 import java.time.Instant;
 
-/**
- * The user object of {@code /auth/me} and the auth responses carries a {@link CapabilitiesView};
- * no role string is exposed anywhere on the wire.
- */
 public class UserResponse {
-
     private String id;
     private String email;
-    /** Stable handle for the admin surface and future UI. */
     private String username;
     private String name;
     private String avatar;
     private CapabilitiesView capabilities;
-    /** ACTIVE|DISABLED, so clients can react without an extra call. */
     private String status;
     private Instant createdAt;
-
     public UserResponse() {}
-
     public static UserResponse from(User user) {
         return from(user, CapabilitiesView.NONE);
     }
-
     public static UserResponse from(User user, CapabilitiesView capabilities) {
         UserResponse resp = new UserResponse();
         resp.id = user.getId().toString();
@@ -39,28 +28,20 @@ public class UserResponse {
         resp.createdAt = user.getCreatedAt();
         return resp;
     }
-
     public String getId() { return id; }
     public void setId(String id) { this.id = id; }
-
     public String getEmail() { return email; }
     public void setEmail(String email) { this.email = email; }
-
     public String getUsername() { return username; }
     public void setUsername(String username) { this.username = username; }
-
     public String getName() { return name; }
     public void setName(String name) { this.name = name; }
-
     public String getAvatar() { return avatar; }
     public void setAvatar(String avatar) { this.avatar = avatar; }
-
     public CapabilitiesView getCapabilities() { return capabilities; }
     public void setCapabilities(CapabilitiesView capabilities) { this.capabilities = capabilities; }
-
     public String getStatus() { return status; }
     public void setStatus(String status) { this.status = status; }
-
     public Instant getCreatedAt() { return createdAt; }
     public void setCreatedAt(Instant createdAt) { this.createdAt = createdAt; }
 }

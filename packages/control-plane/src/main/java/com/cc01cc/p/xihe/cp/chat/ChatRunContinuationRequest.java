@@ -3,15 +3,12 @@ package com.cc01cc.p.xihe.cp.chat;
 import com.cc01cc.p.xihe.cp.config.CpApiException;
 import org.springframework.http.HttpStatus;
 import tools.jackson.databind.JsonNode;
-
 import java.util.Iterator;
 import java.util.Set;
 
-/** Strict body parser for the two frozen ChatRun continuation modes. */
 record ChatRunContinuationRequest(String mode, String content) {
     static final String RESUME_PENDING = "resume_pending";
     static final String APPEND_USER_TURN = "append_user_turn";
-
     static ChatRunContinuationRequest parse(JsonNode body) {
         if (body == null || !body.isObject()) {
             throw invalid("Request body must be an object");
@@ -40,7 +37,6 @@ record ChatRunContinuationRequest(String mode, String content) {
         }
         throw invalid("mode must be resume_pending or append_user_turn");
     }
-
     static String requireIdempotencyKey(String value) {
         String key = value == null ? "" : value.trim();
         if (key.isEmpty() || key.length() > 128 || key.indexOf('\r') >= 0 || key.indexOf('\n') >= 0) {
@@ -48,7 +44,6 @@ record ChatRunContinuationRequest(String mode, String content) {
         }
         return key;
     }
-
     private static void requireExactFields(JsonNode object, Set<String> expected) {
         int count = 0;
         Iterator<String> names = object.propertyNames().iterator();
@@ -63,7 +58,6 @@ record ChatRunContinuationRequest(String mode, String content) {
             throw invalid("Request is missing a required field");
         }
     }
-
     private static CpApiException invalid(String detail) {
         return new CpApiException(HttpStatus.BAD_REQUEST, "INVALID_REQUEST", detail);
     }

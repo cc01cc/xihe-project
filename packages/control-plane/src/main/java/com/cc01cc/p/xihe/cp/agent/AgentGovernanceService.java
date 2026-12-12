@@ -21,7 +21,6 @@ import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Service;
-
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -31,12 +30,9 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
-/** Application logic for the privacy-safe Agent governance summary. */
 @Service
 public class AgentGovernanceService {
-
     private static final int RUN_LIMIT = 100;
-
     private final AgentPrincipalRepository principals;
     private final WorkspaceAgentRepository bindings;
     private final PrincipalSessionReadService principalSessions;
@@ -47,7 +43,6 @@ public class AgentGovernanceService {
     private final RequesterAuthority requesterAuthority;
     private final NamedParameterJdbcTemplate jdbc;
     private final AuditLogger audit;
-
     public AgentGovernanceService(AgentPrincipalRepository principals,
                                   WorkspaceAgentRepository bindings,
                                   PrincipalSessionReadService principalSessions,
@@ -69,7 +64,6 @@ public class AgentGovernanceService {
         this.jdbc = jdbc;
         this.audit = audit;
     }
-
     public AgentGovernanceWireView.Governance read(UUID actorId, UUID workspaceId,
                                                    UUID principalId) {
         requireAuthenticated(actorId);
@@ -104,7 +98,6 @@ public class AgentGovernanceService {
         }
         WorkspaceAgent binding = bindings.findById(new WorkspaceAgentId(
                 principalId.toString(), workspaceId.toString())).orElse(null);
-
         List<UUID> readableSessionIds = participation.sessions().stream()
                 .filter(PrincipalSessionReadService.Row::readable)
                 .map(PrincipalSessionReadService.Row::id)
@@ -116,7 +109,6 @@ public class AgentGovernanceService {
                 : spawnSessions.read(actorId.toString(), workspaceId, principalId,
                         AgentSpawnSessionReadService.DEPTH_ALL, false,
                         AgentSpawnSessionReadService.MAX_LIMIT).counts();
-
         List<AgentGovernanceWireView.DecisionSummary> decisions = readDecisions(principalId);
         AgentGovernanceWireView.Governance result = new AgentGovernanceWireView.Governance(
                 principal.getId(), principal.getName(), principal.getAgentOwnerUserId(),
@@ -139,12 +131,6 @@ public class AgentGovernanceService {
                         + ";decisions=" + decisions.size());
         return result;
     }
-
-    /**
-     * Governance readers may see the aggregate roster, but the ordinary session-read service
-     * deliberately requires workspace roster authority. Keep that gate unchanged and apply the
-     * existing per-session content guard before projecting any title or Run summaries.
-     */
     private PrincipalSessionReadService.Response readParticipation(
             UUID actorId, UUID workspaceId, UUID principalId) {
         Map<UUID, String> roleBySession = new LinkedHashMap<>();
@@ -192,7 +178,6 @@ public class AgentGovernanceService {
         return new PrincipalSessionReadService.Response(workspaceId, principalId, false, counts,
                 rows, cohort.size() > pageSize, PrincipalSessionReadService.MAX_LIMIT);
     }
-
     private AgentSpawnSessionReadService.Counts readDelegatedCounts(
             UUID workspaceId, UUID principalId) {
         Set<UUID> candidates = participants.findByPrincipalKindAndPrincipalIdAndRole(
@@ -219,7 +204,6 @@ public class AgentGovernanceService {
         }).count();
         return new AgentSpawnSessionReadService.Counts(cohort.size(), direct);
     }
-
     private boolean canReadSession(UUID actorId, UUID workspaceId, UUID sessionId) {
         try {
             sessionReadAccess.requireReadable(actorId.toString(), workspaceId.toString(),
@@ -233,7 +217,6 @@ public class AgentGovernanceService {
             throw denied;
         }
     }
-
     private List<AgentGovernanceWireView.RunSummary> readRunSummaries(
             UUID principalId, List<UUID> readableSessionIds) {
         if (readableSessionIds.isEmpty()) {
@@ -263,12 +246,6 @@ public class AgentGovernanceService {
                 row.getString("parent_run_id"),
                 row.getString("error_code")));
     }
-
-    /**
-     * The delegated-decision record for this Agent, newest first. This is a governance
-     * read: every caller who reached {@link #read} already passed the same owner/atom gate, and
-     * the record stores audit-level identifiers only (no ask body, no prompt, no tool payload).
-     */
     private List<AgentGovernanceWireView.DecisionSummary> readDecisions(UUID principalId) {
         MapSqlParameterSource parameters = new MapSqlParameterSource()
                 .addValue("principalId", principalId);
@@ -294,8 +271,6 @@ public class AgentGovernanceService {
                 row.getString("reason"),
                 row.getTimestamp("created_at").toInstant()));
     }
-
-    /** The record stores a JSON string array; a malformed value is an outage, not an empty page. */
     private static List<String> basisRefs(String json) {
         if (json == null || json.isBlank()) {
             return List.of();
@@ -305,14 +280,12 @@ public class AgentGovernanceService {
         node.forEach(item -> refs.add(item.asText()));
         return List.copyOf(refs);
     }
-
     private static void requireAuthenticated(UUID actorId) {
         if (actorId == null) {
             throw new CpApiException(HttpStatus.UNAUTHORIZED, "AUTHORIZATION_REQUIRED",
                     "Authenticated user is required");
         }
     }
-
     private static CpApiException notFound(String code, String message) {
         return new CpApiException(HttpStatus.NOT_FOUND, code, message);
     }

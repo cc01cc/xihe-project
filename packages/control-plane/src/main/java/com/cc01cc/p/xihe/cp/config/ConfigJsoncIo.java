@@ -10,7 +10,6 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.stereotype.Component;
-
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
@@ -22,62 +21,36 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
-
 import com.cc01cc.p.xihe.cp.config.entity.ConfigEntity;
 import com.cc01cc.p.xihe.cp.provider.ProviderConnectionService;
 
-/**
- * JSONC import and export for config rows.
- *
- * <p>The write path and row reads are passed in as callbacks so this class never depends on
- * {@link ConfigService}; transaction boundaries stay on the public service wrappers.</p>
- */
 @Component
 public class ConfigJsoncIo {
-
     private static final Logger log =
             LoggerFactory.getLogger("com.cc01cc.p.xihe.cp.config.ConfigService");
-    /**
-     * The retired Agent-template document keys. The independent
-     * {@code agent_templates}/{@code agent_template_presets} tables are the only template store, so
-     * an import must never resurrect the document write face.
-     */
     static final Set<String> RETIRED_AGENT_TEMPLATE_KEYS = Set.of("presets", "templates");
-
-    /** Callers that need to explain a skipped key use the same names. */
     public static boolean isRetiredAgentTemplateKey(String domain, String key) {
         return ConfigPolicy.AGENT_CONFIG_DOMAIN.equals(domain)
                 && RETIRED_AGENT_TEMPLATE_KEYS.contains(key);
     }
-
     @Autowired
     private ObjectMapper objectMapper;
-
     @Autowired
     private ProviderConnectionService providerConnectionService;
-
     @Autowired
     private EnvOverlayRegistry envOverlay;
-
     @Autowired
     private ConfigLockService configLocks;
-
-    /** The config service's transactional layer writer. */
     @FunctionalInterface
     public interface LayerWriter {
         void putLayer(String layer, String domain, Map<String, String> entries,
                       String changedBy, UUID userId, UUID workspaceId);
     }
-
-    /** The config service's raw layer read used by export. */
     @FunctionalInterface
     public interface LayerRows {
         List<ConfigEntity> rowsForLayer(String layer, String domain, UUID userId, UUID workspaceId);
     }
-
-    /** The outcome of one import. Credentials are never restored, so they never count as imported. */
     public record ImportReport(int imported, int skipped, List<String> warnings) {}
-
     public void importJsoncFromClasspath(String classpath, String layer, UUID userId, UUID workspaceId,
                                          LayerWriter writer) {
         try {
@@ -98,7 +71,6 @@ public class ConfigJsoncIo {
             log.error("Failed to import JSONC from {}: {}", classpath, e.getMessage(), e);
         }
     }
-
     public ImportReport importJsonc(String jsoncContent, String layer, UUID userId, UUID workspaceId,
                                     String changedBy, LayerWriter writer) {
         String stripped = stripJsoncComments(jsoncContent);
@@ -109,7 +81,6 @@ public class ConfigJsoncIo {
             throw new IllegalArgumentException("Invalid JSONC content: " + e.getMessage(), e);
         }
     }
-
     public Optional<Map<String, String>> importDomainEntries(String jsoncContent, String domain) {
         String stripped = stripJsoncComments(jsoncContent);
         try {
@@ -126,7 +97,6 @@ public class ConfigJsoncIo {
             throw new IllegalArgumentException("Invalid JSONC content: " + e.getMessage(), e);
         }
     }
-
     private ImportReport importJsoncNode(JsonNode root, String layer, UUID userId, UUID workspaceId,
                                          String changedBy, LayerWriter writer) {
         int imported = 0;
@@ -138,8 +108,6 @@ public class ConfigJsoncIo {
             String domain = entry.getKey();
             JsonNode domainNode = entry.getValue();
             if ("provider-connections".equals(domain)) {
-                // Never restore credentials on import — owner/workspace ids are not portable
-                // across instances, so a restore would bind secrets to the wrong owner.
                 if (domainNode.isArray() && !domainNode.isEmpty()) {
                     skipped += domainNode.size();
                     warnings.add("provider-connections: " + domainNode.size()
@@ -172,7 +140,6 @@ public class ConfigJsoncIo {
                     skipped += removed;
                     warnings.add(domain + ": " + removed + " env-locked key(s) skipped");
                 }
-                // An admin lock is not bypassed by import either.
                 Set<String> adminLocked = adminLockedKeys(domain);
                 if (!adminLocked.isEmpty()) {
                     int lockedBefore = entries.size();
@@ -191,20 +158,15 @@ public class ConfigJsoncIo {
         }
         return new ImportReport(imported, skipped, warnings);
     }
-
     private Set<String> adminLockedKeys(String domain) {
-        // No config-schemas read on the config write/import path: a domain has lockable keys
-        // exactly when the declaration table says so.
         boolean applicable = ConfigPolicy.isAdminLockApplicable(domain);
         return applicable ? configLocks.lockReasons(domain).keySet() : Set.of();
     }
-
     private static Map<String, String> configEntries(JsonNode domainNode) {
         Map<String, String> entries = new LinkedHashMap<>();
         Iterator<Map.Entry<String, JsonNode>> fields = domainNode.properties().iterator();
         while (fields.hasNext()) {
             Map.Entry<String, JsonNode> field = fields.next();
-            // Nested values round-trip as JSON text, not as empty scalars.
             JsonNode valueNode = field.getValue();
             String value = valueNode.isNull()
                 ? ""
@@ -213,12 +175,6 @@ public class ConfigJsoncIo {
         }
         return entries;
     }
-
-    /**
-     * The export carries config KV (never key columns) plus provider connection metadata.
-     * {@code includeSecrets=false} additionally drops plaintext credentials; ciphertext and key
-     * version are never exported either way.
-     */
     public String exportJsonc(String layer, UUID userId, UUID workspaceId, boolean includeSecrets,
                               LayerRows rows) {
         List<ConfigEntity> configs = new ArrayList<>();
@@ -277,7 +233,6 @@ public class ConfigJsoncIo {
             throw new RuntimeException("Failed to serialize export", e);
         }
     }
-
     static String stripJsoncComments(String jsonc) {
         String[] lines = jsonc.split("\n", -1);
         StringBuilder sb = new StringBuilder(jsonc.length());

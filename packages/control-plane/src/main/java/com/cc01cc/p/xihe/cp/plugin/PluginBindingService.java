@@ -23,7 +23,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
-
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
@@ -33,56 +32,18 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
-/**
- * Binding CRUD, authorization summary and the session attach/detach lifecycle.
- *
- * <p>Three properties define the surface:</p>
- * <ul>
- *   <li><b>Atoms.</b> {@code plugin_binding_grants} materializes one grant row per binding, the
- *       grant intersection is computed from it, and {@code effectiveAtoms} is reported as
- *       {@code granted ∩ requested}.</li>
- *   <li><b>Catalog version.</b> Attach reports the per-session revision counter, which is monotonic;
- *       the {@code catalogVersion} the API returns is its high-water mark.</li>
- *   <li><b>Authorization is mandatory on writes.</b> Every write path calls
- *       {@link #requireBindAtom(String, String)} as its first statement, so a missing
- *       {@code PLUGIN_BIND} answers {@code 403 PLUGIN_GRANT_DENIED} before a single row or audit
- *       entry exists. The read paths stay authentication-only — read visibility is the same
- *       workspace-scoped disclosure rule as the rest of the surface, not an atom.</li>
- * </ul>
- *
- * <p>Error order is deliberate and mirrors {@code SkillBindingService}: authorization → existence →
- * workspace ownership (403 before disclosure) → shape. A foreign binding answers {@code 403
- * PLUGIN_GRANT_DENIED}, a missing one {@code 404 PLUGIN_NOT_FOUND}. Authorization comes first on
- * purpose: an actor that does not hold {@code PLUGIN_BIND} must not be able to use the endpoint's
- * error vocabulary (409/422/404) as an oracle, and — the reason this is testable — a denial must
- * leave the transaction with nothing to roll back
- * ({@code PluginBindingAuthorizationGateTest}).</p>
- */
 @Service
 public class PluginBindingService {
-
     private static final Logger log = LoggerFactory.getLogger(PluginBindingService.class);
-
     private static final String ACTION_CREATE = "plugin.binding.create";
     private static final String ACTION_UPDATE = "plugin.binding.update";
     private static final String ACTION_DELETE = "plugin.binding.delete";
     private static final String ACTION_ATTACH = "plugin.binding.attach";
     private static final String ACTION_DETACH = "plugin.binding.detach";
-
-    /**
-     * The coarse cause carried by the kind-only {@code plugin_binding} SSE event.
-     *
-     * <p>Diagnostic text only — consumers must not branch on it (the event's contract is "the
-     * attached set moved, re-read it").</p>
-     */
     private static final String EVENT_REASON_ATTACH = "attach";
     private static final String EVENT_REASON_DETACH = "detach";
-
-    /** The only atom a builtin binding gets by default. */
     private static final String ATOM_INVOKE = "plugin:invoke";
-
     private static final ObjectMapper MAPPER = new ObjectMapper();
-
     private final PluginBindingRepository bindings;
     private final SessionPluginBindingRepository attachments;
     private final PluginRepository plugins;
@@ -92,7 +53,6 @@ public class PluginBindingService {
     private final PluginBindingGrantWriter grantWriter;
     private final PluginIndexDdlExecutor indexDdl;
     private final WorkspaceEventManager events;
-
     public PluginBindingService(PluginBindingRepository bindings,
             SessionPluginBindingRepository attachments, PluginRepository plugins,
             SessionRepository sessions, AuditLogger auditLogger,
@@ -108,33 +68,6 @@ public class PluginBindingService {
         this.indexDdl = indexDdl;
         this.events = events;
     }
-
-    // ------------------------------------------------------------------ authorization gate
-
-    /**
-     * The atom gate. <b>Called as the first statement of every write path</b>
-     * (create / update / delete / attach / detach) so the decision belongs to the pre-effect phase.
-     *
-     * <p>Two different things are observable, and only one of them is about ordering. The <b>row
-     * counts</b> ({@code plugin_bindings}, {@code session_plugin_bindings}, the session revision
-     * high-water, {@code audit_logs}) are the outcome the card asks for — rejection ⇒ zero rows
-     * written — but the transaction would produce that outcome even from a late gate. The <b>error
-     * the client gets</b> is the ordering proof: a denied {@code create} of an already-bound plugin
-     * must answer 403, not 409, and a denied create of an unknown plugin must answer 403, not 404, so
-     * a gate that ran after the conflict/existence checks is detectable from the wire.
-     * {@code PluginBindingAuthorizationGateTest} asserts both, and it was mutation-checked: moving
-     * this call below the conflict check turns the class red.</p>
-     *
-     * <p>The atom is {@code PLUGIN_BIND} for all five verbs: binding CRUD, enable/disable and session
-     * attach/detach all sit under {@code plugin:bind}, and the role mapping narrows <i>who holds it</i>
-     * (SUPER_ADMIN + ADMIN, not {@code WS_OWNER}) without re-mapping the verbs. An agent principal
-     * cannot reach this path with the atom at all ({@code AGENT_FORBIDDEN_ATOMS}).</p>
-     *
-     * @param workspaceId the {@code X-Workspace-Id} scope, parsed first (no I/O) so the scoped grant
-     *                    read can happen before anything else
-     * @param actorUserId the authenticated subject
-     * @return the workspace id, for the caller to reuse instead of re-parsing
-     */
     private UUID requireBindAtom(String workspaceId, String actorUserId) {
         UUID workspace = requireWorkspace(workspaceId);
         String required = PluginBindingAuthorization
@@ -152,17 +85,6 @@ public class PluginBindingService {
                 actorUserId, workspace, required, decision.matchedSource());
         return workspace;
     }
-
-    /**
-     * The actor's grant holds, projected into the policy kernel's {@link GrantRow} shape.
-     *
-     * <p>Read through the same scoped query the evaluation kernel uses
-     * ({@link AuthorizationGrantRepository#findScopedGrants}: instance rows always, workspace rows
-     * only for this workspace) and filtered to {@link GrantSources#EVALUATION_SOURCES} by the kernel,
-     * so a retired {@code default}/{@code direct} row stays inert. {@code bindingId} is null: a row
-     * materialized from a role or a frozen default snapshot is not attributable to one binding, and
-     * the decision's {@code matchedSource} is the answer the spec asks for.</p>
-     */
     private List<GrantRow> grantRows(UUID subjectId, UUID workspace) {
         List<GrantRow> held = new ArrayList<>();
         for (AuthorizationGrant grant : grants.findScopedGrants(AuthzContext.SUBJECT_USER,
@@ -180,8 +102,6 @@ public class PluginBindingService {
         }
         return held;
     }
-
-    /** The request subject, or a denial — an anonymous actor holds no atoms by definition. */
     private static UUID subject(String actorUserId) {
         if (actorUserId == null || actorUserId.isBlank()) {
             throw new CpApiException(HttpStatus.FORBIDDEN,
@@ -196,9 +116,6 @@ public class PluginBindingService {
                     "the request subject is not a user id: " + actorUserId);
         }
     }
-
-    // ------------------------------------------------------------------ binding CRUD
-
     @Transactional(readOnly = true)
     public List<PluginBinding> list(String workspaceId, String state) {
         UUID workspace = requireWorkspace(workspaceId);
@@ -208,12 +125,10 @@ public class PluginBindingService {
         return bindings.findByWorkspaceIdAndStateOrderByCreatedAtAsc(workspace,
                 normalizeState(state));
     }
-
     @Transactional(readOnly = true)
     public PluginBinding get(String workspaceId, String bindingId) {
         return require(workspaceId, bindingId);
     }
-
     @Transactional
     public PluginBinding create(String workspaceId, String pluginId, List<String> grantedAtoms,
             String actorUserId) {
@@ -231,23 +146,14 @@ public class PluginBindingService {
         List<String> requested = declaredAtoms(plugin);
         Grant grant = resolveGrant(Plugin.SOURCE_BUILTIN.equals(plugin.getSource()), requested,
                 grantedAtoms);
-        // A binding of a plugin that is not itself enabled cannot be usable yet; it starts pending
-        // and the PATCH that enables it re-checks the plugin (see update()).
         PluginBindingState initial = Plugin.STATE_ENABLED.equals(plugin.getState())
                 ? PluginBindingState.ENABLED
                 : PluginBindingState.PENDING;
         PluginBinding binding = new PluginBinding(workspace, plugin, initial,
                 atomsNode(grant.atoms()), grant.source());
         bindings.save(binding);
-        // The binding carries its own PLUGIN_BIND hold, issued to its creator in this same
-        // transaction (create ⇒ issue). The row is what makes `plugin_binding` a real grant source
-        // instead of a documented one; see PluginBindingGrantWriter.
         grantWriter.materialize(AuthzContext.SUBJECT_USER, subject(actorUserId), workspace,
                 binding.getId());
-        // The binding is the unit that owns plugin_records (the record indexes are partial on
-        // binding_id, and the index record is keyed by binding_id), so declared index DDL runs here —
-        // in the binding transaction — and a DDL failure fails the binding instead of leaving a half
-        // install. Uninstall cleanup is the mirrored drop in delete().
         List<String> indexes = indexDdl.applyForBinding(binding.getId(),
                 PluginIndexDeclaration.from(plugin.getManifest()), actorUserId,
                 workspace.toString());
@@ -259,14 +165,12 @@ public class PluginBindingService {
                 plugin.getId(), workspace, initial.wire());
         return binding;
     }
-
     @Transactional
     public PluginBinding update(String workspaceId, String bindingId, String state,
             List<String> grantedAtoms, String actorUserId) {
         UUID workspace = requireBindAtom(workspaceId, actorUserId);
         PluginBinding binding = require(workspace, bindingId);
         boolean changed = false;
-
         if (grantedAtoms != null) {
             Plugin version = plugins.findVersion(binding.getPluginId(), binding.getDigest())
                     .orElseThrow(() -> notFound("plugin " + binding.getPluginId()
@@ -290,27 +194,19 @@ public class PluginBindingService {
                     "provide state and/or grantedAtoms");
         }
         bindings.save(binding);
-        // The binding row is the source of truth for the atom set, so the grant follows it
-        // (update ⇒ replace in place). No new grantee: an update must not move authority.
         grantWriter.refresh(binding.getWorkspaceId(), binding.getId(),
                 AuthzContext.SUBJECT_USER, subject(actorUserId));
         audit(ACTION_UPDATE, actorUserId, binding.getWorkspaceId(), binding,
                 "state=" + binding.state().wire() + " atoms=" + binding.grantedAtomList());
         return binding;
     }
-
     @Transactional
     public void delete(String workspaceId, String bindingId, String actorUserId) {
         UUID workspace = requireBindAtom(workspaceId, actorUserId);
         PluginBinding binding = require(workspace, bindingId);
         long attached = attachments.countByBindingId(binding.getId());
-        // Drop the binding's declared indexes in the same transaction. The index records stay (they
-        // are permanent), which is what lets a retried delete/reconcile sweep them again via
-        // DROP INDEX IF EXISTS without needing a second source of truth.
         int indexesDropped = indexDdl.dropForBinding(binding.getId());
         bindings.delete(binding);
-        // Delete ⇒ revoke, in the same transaction, so the authority cannot outlive the binding it
-        // was derived from. A rollback restores both together.
         int revoked = grantWriter.revoke(binding.getId());
         audit(ACTION_DELETE, actorUserId, binding.getWorkspaceId(), binding,
                 "plugin=" + binding.getPluginId() + " sessions_detached=" + attached
@@ -318,7 +214,6 @@ public class PluginBindingService {
         log.info("plugin binding deleted id={} plugin={} attached_sessions={} grants_revoked={}",
                 binding.getId(), binding.getPluginId(), attached, revoked);
     }
-
     @Transactional(readOnly = true)
     public AuthorizationSummary authorization(String workspaceId, String bindingId) {
         PluginBinding binding = require(workspaceId, bindingId);
@@ -328,8 +223,6 @@ public class PluginBindingService {
         List<AtomSource> sources = new ArrayList<>();
         for (String atom : requested) {
             boolean isGranted = granted.contains(atom);
-            // An effective atom is granted-and-requested; today the granted set is the authority, so
-            // it simply echoes its grant source.
             if (isGranted) {
                 effective.add(atom);
                 sources.add(new AtomSource(atom, binding.grantSource()));
@@ -337,12 +230,6 @@ public class PluginBindingService {
         }
         return new AuthorizationSummary(binding.getId(), requested, granted, effective, sources);
     }
-
-    /**
-     * The registry-side projection the wire view needs: the plugin's {@code builtin|third-party}
-     * label plus the requested/effective atom sets. Kept in the service so the controller never
-     * touches {@link PluginRepository} (CP architecture gate).
-     */
     @Transactional(readOnly = true)
     public Detail detail(PluginBinding binding) {
         List<String> requested = requestedAtoms(binding);
@@ -353,20 +240,11 @@ public class PluginBindingService {
                 .orElse(null);
         return new Detail(source, requested, effective);
     }
-
-    // ------------------------------------------------------------------ session attach/detach
-
     @Transactional(readOnly = true)
     public List<SessionPluginBinding> listSession(String workspaceId, String sessionId) {
         Session session = requireSession(workspaceId, sessionId);
         return attachments.findBySessionIdAndDetachedAtIsNullOrderByAttachedAtAsc(session.getId());
     }
-
-    /**
-     * Route 14 ({@code GET /api/v1/sessions/{sessionId}/plugins}): the attached set projected as
-     * scalars. The snapshot node never leaves the service — a Jackson-2 node on the wire would be
-     * serialised as a bean by Jackson 3.
-     */
     @Transactional(readOnly = true)
     public List<SessionView> listSessionViews(String workspaceId, String sessionId) {
         List<SessionView> views = new ArrayList<>();
@@ -381,7 +259,6 @@ public class PluginBindingService {
         }
         return views;
     }
-
     @Transactional
     public AttachResult attach(String workspaceId, String sessionId, String bindingId,
             String actorUserId) {
@@ -394,16 +271,12 @@ public class PluginBindingService {
                     "binding " + binding.getId() + " is " + state.wire()
                             + "; enable it before attaching it to a session");
         }
-
         Optional<SessionPluginBinding> existing =
                 attachments.findBySessionIdAndBindingId(session.getId(), binding.getId());
         SessionPluginBinding attachment;
         boolean created = false;
         boolean catalogChanged;
         if (existing.isPresent() && existing.get().isActive()) {
-            // Idempotent re-attach: the frozen snapshot of the running turn does not move, so no
-            // revision bump is spent on a repeated call — and, for the same reason, no catalog-change
-            // event is published (the session's catalogVersion did not move).
             attachment = existing.get();
             catalogChanged = false;
         } else if (existing.isPresent()) {
@@ -429,16 +302,6 @@ public class PluginBindingService {
         }
         return new AttachResult(binding.getId(), attachment.getRevision(), catalogVersion, true);
     }
-
-    /**
-     * Route 15: detach a binding from one session.
-     *
-     * <p>Attach and detach issue <b>no</b> grant rows, and that is deliberate: authority here is
-     * workspace-scoped and belongs to the binding, not to a session, so there is nothing
-     * session-shaped to revoke — and revoking the workspace-scoped hold on a detach would strip the
-     * creator's management rights for the whole workspace because one session was detached. The
-     * revocation unit is the binding ({@link #delete}), not the attachment.</p>
-     */
     @Transactional
     public void detach(String workspaceId, String sessionId, String bindingId,
             String actorUserId) {
@@ -448,8 +311,6 @@ public class PluginBindingService {
         Optional<SessionPluginBinding> existing =
                 attachments.findBySessionIdAndBindingId(session.getId(), binding.getId());
         if (existing.isEmpty() || !existing.get().isActive()) {
-            // Idempotent: detaching something already detached is a no-op, not a 404 — the caller's
-            // intent ("this binding is not attached") already holds.
             return;
         }
         SessionPluginBinding attachment = existing.get();
@@ -463,34 +324,9 @@ public class PluginBindingService {
                 binding.getId(), session.getId(), attachment.getRevision(), catalogVersion);
         publishCatalogChanged(binding.getWorkspaceId(), EVENT_REASON_DETACH);
     }
-
-    /**
-     * The next value of the session's catalog sequence: one past the highest revision ever handed out
-     * for this session.
-     *
-     * <p>Read from the table rather than counted in memory: the high-water mark <b>is</b> the
-     * {@code catalogVersion} the API reports, so assigning a fresh row the same value twice would make
-     * {@code max(revision)} stand still while the attached set changed. A per-row
-     * {@code revision + 1} is also wrong for detach, because another attachment may already hold a
-     * higher value.</p>
-     */
     private int nextCatalogRevision(Session session) {
         return attachments.maxRevision(session.getId()) + 1;
     }
-
-    /**
-     * Announce one session-catalog change on the workspace's SSE stream.
-     *
-     * <p><b>Commit first, push second.</b> The attach/detach methods are transactional, so publishing
-     * inline would let a rolled-back write announce a catalog that never moved (and a client would
-     * then re-read a set that does not include the announced change). The registration runs after
-     * commit, mirroring the workspace lifecycle's "commit then notify" ordering; when no transaction
-     * is active (a direct service call in a test) the publish happens immediately.</p>
-     *
-     * <p>The event is kind-only ({@code plugin_binding}) and announces the <i>session</i> change on
-     * the workspace stream; it deliberately carries no {@code revision}/{@code catalogVersion} in the
-     * envelope.</p>
-     */
     private void publishCatalogChanged(UUID workspaceId, String reason) {
         Runnable publish = () -> events.publishPluginBindingChanged(workspaceId.toString(), reason);
         if (TransactionSynchronizationManager.isSynchronizationActive()) {
@@ -504,15 +340,6 @@ public class PluginBindingService {
             publish.run();
         }
     }
-
-    // ------------------------------------------------------------------ grant resolution
-
-    /**
-     * A builtin plugin's binding defaults to the workspace
-     * default set ({@code plugin:invoke}); a third-party binding must be granted explicitly. Either
-     * way the granted set is bounded by the manifest's {@code requestedAtoms} — a plugin can never be
-     * granted an atom it did not ask for.
-     */
     private static Grant resolveGrant(boolean builtin, List<String> requested,
             List<String> requestedGrant) {
         List<String> atoms;
@@ -540,17 +367,14 @@ public class PluginBindingService {
         }
         return new Grant(atoms, source);
     }
-
     private static List<String> declaredAtoms(Plugin plugin) {
         return atoms(plugin.getManifest());
     }
-
     private List<String> requestedAtoms(PluginBinding binding) {
         return plugins.findVersion(binding.getPluginId(), binding.getDigest())
                 .map(PluginBindingService::declaredAtoms)
                 .orElseGet(binding::grantedAtomList);
     }
-
     private static List<String> atoms(JsonNode manifest) {
         List<String> atoms = new ArrayList<>();
         JsonNode declared = manifest == null ? null : manifest.path("requestedAtoms");
@@ -559,13 +383,11 @@ public class PluginBindingService {
         }
         return List.copyOf(atoms);
     }
-
     private static JsonNode atomsNode(List<String> atoms) {
         ArrayNode node = MAPPER.createArrayNode();
         atoms.forEach(node::add);
         return node;
     }
-
     private JsonNode snapshot(PluginBinding binding) {
         ObjectNode node = MAPPER.createObjectNode();
         node.put("bindingId", binding.getId().toString());
@@ -575,7 +397,6 @@ public class PluginBindingService {
         node.put("state", binding.state().wire());
         return node;
     }
-
     private void requirePluginEnabled(PluginBinding binding) {
         Plugin plugin = plugins.findVersion(binding.getPluginId(), binding.getDigest())
                 .orElseThrow(() -> notFound("plugin " + binding.getPluginId()
@@ -586,13 +407,9 @@ public class PluginBindingService {
                             + "; enable the plugin before enabling its binding");
         }
     }
-
-    // ------------------------------------------------------------------ lookups and errors
-
     private PluginBinding require(String workspaceId, String bindingId) {
         return require(requireWorkspace(workspaceId), bindingId);
     }
-
     private PluginBinding require(UUID workspace, String bindingId) {
         UUID id = parseUuid(bindingId, "binding");
         Optional<PluginBinding> found = bindings.findById(id);
@@ -601,29 +418,24 @@ public class PluginBindingService {
         }
         PluginBinding binding = found.get();
         if (!binding.getWorkspaceId().equals(workspace)) {
-            // Cross-workspace answers 403 before existence is disclosed (§4 PLUGIN_GRANT_DENIED).
             throw new CpApiException(HttpStatus.FORBIDDEN, "PLUGIN_GRANT_DENIED",
                     "binding " + bindingId + " belongs to another workspace");
         }
         return binding;
     }
-
     private Session requireSession(String workspaceId, String sessionId) {
         return requireSession(requireWorkspace(workspaceId), sessionId);
     }
-
     private Session requireSession(UUID workspace, String sessionId) {
         UUID id = parseUuid(sessionId, "session");
         Session session = sessions.findById(id)
                 .orElseThrow(() -> notFound("session " + sessionId + " does not exist"));
         if (session.getWorkspaceId() == null
                 || !session.getWorkspaceId().equalsIgnoreCase(workspace.toString())) {
-            // Same rule as the binding: a session in another workspace must not be an oracle.
             throw notFound("session " + sessionId + " does not exist");
         }
         return session;
     }
-
     private static UUID requireWorkspace(String workspaceId) {
         if (workspaceId == null || workspaceId.isBlank()) {
             throw new CpApiException(HttpStatus.FORBIDDEN, "PLUGIN_GRANT_DENIED",
@@ -631,7 +443,6 @@ public class PluginBindingService {
         }
         return parseUuid(workspaceId, "workspace");
     }
-
     private static UUID parseUuid(String value, String kind) {
         try {
             return UUID.fromString(value.trim());
@@ -639,44 +450,29 @@ public class PluginBindingService {
             throw notFound(kind + " " + value + " does not exist");
         }
     }
-
     private static String normalizeState(String state) {
         return state.trim().toLowerCase(Locale.ROOT);
     }
-
     private void audit(String action, String actorUserId, UUID workspaceId, PluginBinding binding,
             String detail) {
         auditLogger.recordDurableChange(actorUserId,
                 workspaceId == null ? null : workspaceId.toString(), action, "plugin_binding",
                 binding.getId().toString(), detail);
     }
-
     private static CpApiException notFound(String detail) {
         return new CpApiException(HttpStatus.NOT_FOUND, "PLUGIN_NOT_FOUND", detail);
     }
-
     private static CpApiException invalid(String detail) {
         return new CpApiException(HttpStatus.UNPROCESSABLE_ENTITY,
                 PluginManifestValidator.ERROR_CODE, detail);
     }
-
     private record Grant(List<String> atoms, String source) {}
-
-    /** {@code PluginAuthorizationSummary}. */
     public record AuthorizationSummary(UUID bindingId, List<String> requestedAtoms,
             List<String> grantedAtoms, List<String> effectiveAtoms, List<AtomSource> sources) {}
-
-    /** Registry projection for the binding view ({@code PluginBindingView}). */
     public record Detail(String source, List<String> requestedAtoms, List<String> effectiveAtoms) {}
-
-    /** One {@code {atom, source}} entry; {@code source} uses the frozen source vocabulary. */
     public record AtomSource(String atom, String source) {}
-
-    /** {@code PluginAttachResult}. */
     public record AttachResult(UUID bindingId, int revision, int catalogVersion,
             boolean effectiveNextTurn) {}
-
-    /** {@code SessionPluginView}, projected from the frozen snapshot. */
     public record SessionView(UUID bindingId, String pluginId, String version, String digest,
             String state, int revision, Instant attachedAt) {}
 }

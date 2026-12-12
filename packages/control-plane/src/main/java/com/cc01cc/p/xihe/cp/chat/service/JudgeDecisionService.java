@@ -7,57 +7,24 @@ import tools.jackson.databind.ObjectMapper;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
-
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
-/**
- * Judge decision execution — the assemble-free core of the judge branch.
- *
- * <p>This service has <b>no trigger</b>: the wake executor calls it when
- * {@code respond_policy=JUDGE}. The governor (MODEL admission plus separate metering) wraps the
- * call site, not this class — admission happens before a run exists.</p>
- *
- * <p>Rules baked in here:</p>
- * <ul>
- *   <li><b>Throttle</b>: one judge per {@code (participant, wakeRound)}. Failures are not
- *       retried inside the round — fail-closed means retrying cannot change "do not speak", it only
- *       doubles latency and cost. The dedupe set is in-memory and bounded; durable round scoping
- *       belongs to the trigger lifecycle if a second CP node ever needs it.</li>
- *   <li><b>Fail-closed</b>: every path — success, failure, timeout, throttle — writes exactly
- *       one {@code judge_decisions} row, and a non-success outcome always reports
- *       {@code speak=false} with the reason in {@code error}.</li>
- *   <li><b>Verdict raw</b>: the success row stores the judge output untouched; only the
- *       metered facts (tokens, latency) are lifted into columns.</li>
- *   <li><b>Strict verdict</b>: empty text, non-JSON text, a JSON
- *       value that is not an object, or a missing/non-boolean {@code speak} is a
- *       {@code failed} row ("did not answer") — never guessed and never silently read as
- *       {@code speak=false}. {@link #parseVerdict} keeps its text fallback for lenient callers.</li>
- * </ul>
- */
 @Service
 public class JudgeDecisionService {
-
-    /** Fail-closed verdict placeholder for rows where no judge output exists (keeps verdict NOT NULL). */
     private static final JsonNode NO_SPEAK = new ObjectMapper().createObjectNode().put("speak", false);
-
-    /** Strict-verdict reason codes (spec §5: {@code error} carries a short code, never the body). */
     static final String ERROR_VERDICT_EMPTY = "verdict_empty";
     static final String ERROR_VERDICT_NOT_JSON = "verdict_not_json";
     static final String ERROR_VERDICT_NOT_OBJECT = "verdict_not_object";
     static final String ERROR_VERDICT_MISSING_SPEAK = "verdict_missing_speak";
     static final String ERROR_VERDICT_SPEAK_NOT_BOOLEAN = "verdict_speak_not_boolean";
-
-    /** Dedupe: (participant, wakeRound) once. Bounded; durable round scoping belongs to the trigger. */
     private static final int DEDUPE_CAPACITY = 100_000;
     private final Set<String> judgedRounds = ConcurrentHashMap.newKeySet();
-
     private final JudgeModelClient judgeModelClient;
     private final JudgeDecisionRepository judgeDecisionRepository;
     private final ObjectMapper objectMapper;
-
     public JudgeDecisionService(JudgeModelClient judgeModelClient,
                                 JudgeDecisionRepository judgeDecisionRepository,
                                 ObjectMapper objectMapper) {
@@ -65,22 +32,6 @@ public class JudgeDecisionService {
         this.judgeDecisionRepository = judgeDecisionRepository;
         this.objectMapper = objectMapper;
     }
-
-    /**
-     * Runs one judge decision and always audits it.
-     *
-     * <p>The audit row lives in its own transaction. Joining the caller's wake
-     * transaction let a failed insert mark that shared transaction rollback-only while
-     * {@code fire()} still returned {@code judged_no}; the outer commit then threw
-     * {@link org.springframework.transaction.UnexpectedRollbackException} and dropped the whole
-     * round. A separate transaction makes the durable judge result and the wake outcome agree:
-     * a failed judge row rolls back only here, and the caller records the refusal it actually
-     * observed.</p>
-     *
-     * @return the outcome; {@code speak()} is true only when the judge returned a verdict — the
-     *     verdict body itself ({@code verdictJson}) is what the caller inspects; this service never
-     *     interprets it.
-     */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public JudgeOutcome decide(JudgeInput input) {
         String dedupeKey = input.participantId() + ":" + input.wakeRoundId();
@@ -90,8 +41,6 @@ public class JudgeDecisionService {
                     null, null, null, null);
         }
         if (judgedRounds.size() > DEDUPE_CAPACITY) {
-            // Bounded memory: rounds are short-lived identifiers; a crude reset beats an OOM.
-            // Durable round scoping would replace this if multi-node CP ever needs it.
             judgedRounds.clear();
         }
         try {
@@ -100,7 +49,6 @@ public class JudgeDecisionService {
                             input.prompt(), input.sessionId(), input.runId()));
             String invalidReason = invalidVerdictReason(verdict.verdictText());
             if (invalidReason != null) {
-                // spec §1/§2: an unusable verdict is a failed decision, not "the judge said no".
                 return audit(input, JudgeDecision.OUTCOME_FAILED, invalidReason, null,
                         verdict.promptTokens(), verdict.completionTokens(), verdict.latencyMs());
             }
@@ -112,7 +60,6 @@ public class JudgeDecisionService {
             return audit(input, outcome, e.getMessage(), null, null, null, null);
         }
     }
-
     private JudgeOutcome audit(JudgeInput input, String outcome, String error, JsonNode verdict,
                                Long promptTokens, Long completionTokens, Long latencyMs) {
         JudgeDecision row = new JudgeDecision(input.sessionId(), input.runId(), input.participantId(),
@@ -126,15 +73,6 @@ public class JudgeDecisionService {
                 Optional.ofNullable(verdict).map(JsonNode::toString).orElse(null),
                 outcome, error);
     }
-
-    /**
-     * Strict verdict contract: the judge must answer with a JSON
-     * object carrying a boolean {@code speak}. Anything else is a failed decision, so the row says
-     * "the judge did not answer" instead of silently turning into {@code speak=false}.
-     *
-     * @return the short reason code to store in {@code error}, or {@code null} when the verdict is
-     *     usable
-     */
     private String invalidVerdictReason(String verdictText) {
         if (verdictText == null || verdictText.isBlank()) {
             return ERROR_VERDICT_EMPTY;
@@ -157,8 +95,6 @@ public class JudgeDecisionService {
         }
         return null;
     }
-
-    /** The judge's raw text when it is JSON, otherwise wrapped as a JSON string (never dropped). */
     private JsonNode parseVerdict(String verdictText) {
         try {
             return objectMapper.readTree(verdictText);
@@ -166,12 +102,8 @@ public class JudgeDecisionService {
             return objectMapper.getNodeFactory().textNode(verdictText);
         }
     }
-
-    /** Assembled by the CP wiring: window facts + model identity + prompt. */
     public record JudgeInput(UUID sessionId, UUID runId, UUID participantId, String wakeRoundId,
                              String triggerSource, String inputWindow, String dutyDescription,
                              String modelProvider, String modelName, String prompt) {}
-
-    /** What the caller consumes: did the judge answer, and with what. */
     public record JudgeOutcome(boolean answered, String verdictJson, String outcome, String error) {}
 }

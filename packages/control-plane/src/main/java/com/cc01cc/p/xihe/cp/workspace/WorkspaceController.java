@@ -30,7 +30,6 @@ import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
-
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -38,21 +37,14 @@ import java.util.UUID;
 @RestController
 @RequestMapping("/api/v1/workspaces")
 public class WorkspaceController {
-
     private final WorkspaceService workspaceService;
     private final WorkspaceBackendPolicy backendPolicy;
     private final WorkspaceNestedReposService nestedReposService;
     private final RequesterAuthority requesterAuthority;
     private final WorkspaceImportSourceService importSourceService;
     private final WorkspaceEnvPolicy envPolicy;
-
-    /**
-     * Optional so constructor-based tests need not build it; production
-     * wiring always provides it. A missing bean degrades to 503, never to a fake "managed" state.
-     */
     @Autowired(required = false)
     private MxcManagedInstallService mxcManagedInstallService;
-
     @Autowired
     public WorkspaceController(WorkspaceService workspaceService, WorkspaceBackendPolicy backendPolicy,
                                WorkspaceNestedReposService nestedReposService,
@@ -66,7 +58,6 @@ public class WorkspaceController {
         this.importSourceService = importSourceService;
         this.envPolicy = envPolicy;
     }
-
     WorkspaceController(WorkspaceService workspaceService, WorkspaceBackendPolicy backendPolicy,
             WorkspaceNestedReposService nestedReposService,
             RequesterAuthority requesterAuthority,
@@ -74,7 +65,6 @@ public class WorkspaceController {
         this(workspaceService, backendPolicy, nestedReposService, requesterAuthority,
                 importSourceService, new WorkspaceEnvPolicy());
     }
-
     private MxcManagedInstallService mxcInstaller() {
         if (mxcManagedInstallService == null) {
             throw new CpApiException(HttpStatus.SERVICE_UNAVAILABLE, "MXC_INSTALL_UNAVAILABLE",
@@ -82,8 +72,6 @@ public class WorkspaceController {
         }
         return mxcManagedInstallService;
     }
-
-    /** Install state for the execution-mode selector (managed|system|missing + version/size). */
     @GetMapping("/mxc-install")
     @PreAuthorize("isAuthenticated()")
     @PolicyChecked(atom = "action:read")
@@ -94,12 +82,6 @@ public class WorkspaceController {
             return ProblemDetailsHandler.problemResponse(error.getStatus(), error.getCode(), error.getMessage());
         }
     }
-
-    /**
-     * One-click managed install. Instance-owner write face; the archive is
-     * checksum-pinned, extracted only from {@code x64/**}, and lands atomically under the
-     * product-owned directory. A failure never blocks workspace creation (host mode remains).
-     */
     @PostMapping("/mxc-install")
     @PreAuthorize("@requesterAuthority.holdsActionAtom('WRITE_INSTANCE_CONTENT')")
     @PolicyChecked(atom = "action:WRITE_INSTANCE_CONTENT")
@@ -110,8 +92,6 @@ public class WorkspaceController {
             return ProblemDetailsHandler.problemResponse(error.getStatus(), error.getCode(), error.getMessage());
         }
     }
-
-    /** Instance-owner override to an already installed executable (file-based, no DB channel). */
     @org.springframework.web.bind.annotation.PutMapping("/mxc-install/override")
     @PreAuthorize("@requesterAuthority.holdsActionAtom('WRITE_INSTANCE_CONTENT')")
     @PolicyChecked(atom = "action:WRITE_INSTANCE_CONTENT")
@@ -122,7 +102,6 @@ public class WorkspaceController {
             return ProblemDetailsHandler.problemResponse(error.getStatus(), error.getCode(), error.getMessage());
         }
     }
-
     @DeleteMapping("/mxc-install/override")
     @PreAuthorize("@requesterAuthority.holdsActionAtom('WRITE_INSTANCE_CONTENT')")
     @PolicyChecked(atom = "action:WRITE_INSTANCE_CONTENT")
@@ -133,13 +112,6 @@ public class WorkspaceController {
             return ProblemDetailsHandler.problemResponse(error.getStatus(), error.getCode(), error.getMessage());
         }
     }
-
-    /**
-     * Host roots for the workspace import wizard. It exposes root names only
-     * (Windows drive letters / POSIX root), never directory contents; per-directory reads
-     * stay on the Runtime-backed {@code /workspaces/import-sources} face. Reuses the
-     * existing workspace read atom instead of inventing a new permission.
-     */
     @GetMapping("/import-source-roots")
     @PreAuthorize("isAuthenticated()")
     @PolicyChecked(atom = "action:read")
@@ -151,7 +123,6 @@ public class WorkspaceController {
         }
         return ResponseEntity.ok(importSourceService.listRoots());
     }
-
     @GetMapping("/current")
     @PreAuthorize("isAuthenticated()")
     @PolicyChecked(atom = "action:read")
@@ -169,7 +140,6 @@ public class WorkspaceController {
                 .orElseGet(() -> ProblemDetailsHandler.problemResponse(
                         HttpStatus.NOT_FOUND, "WORKSPACE_NOT_FOUND", "Workspace not found"));
     }
-
     @GetMapping
     @PreAuthorize("isAuthenticated()")
     @PolicyChecked(atom = "action:read")
@@ -184,7 +154,6 @@ public class WorkspaceController {
                         userId, canSeeHostPaths(workspace), roleFor(workspace, userId),
                         workspaceService.listRoots(workspace.getId().toString()), envPolicy, false)).toList());
     }
-
     @GetMapping("/{workspaceId}")
     @PreAuthorize("isAuthenticated()")
     @PolicyChecked(atom = "action:read")
@@ -199,16 +168,9 @@ public class WorkspaceController {
             return ProblemDetailsHandler.problemResponse(e.getStatus(), e.getCode(), e.getMessage());
         }
     }
-
     ResponseEntity<?> get(String workspaceId) {
         return get(workspaceId, false);
     }
-
-    /**
-     * Nested-repository discovery read face (TTL-cached CP-side;
-     * contract F2). Unknown/inaccessible workspace → the same 404/403 problem as
-     * {@link #get}, decided before the Runtime is touched.
-     */
     @GetMapping("/{workspaceId}/nested-repos")
     @PreAuthorize("isAuthenticated()")
     @PolicyChecked(atom = "action:read")
@@ -220,7 +182,6 @@ public class WorkspaceController {
             return ProblemDetailsHandler.problemResponse(e.getStatus(), e.getCode(), e.getMessage());
         }
     }
-
     @PostMapping
     @PreAuthorize("isAuthenticated()")
     @PolicyChecked(atom = "action:WRITE_WORKSPACE_CONTENT")
@@ -233,9 +194,6 @@ public class WorkspaceController {
                     HttpStatus.UNAUTHORIZED, "AUTHORIZATION_REQUIRED", "Authentication required");
         }
         try {
-            // The frozen docker backend is refused at creation time with a
-            // stable 409 before any row/spec is written. A blank storageMode would take the
-            // implicit default (managed_import → docker), so it is gated too.
             String requestedStorageMode = request == null ? null : request.storageMode();
             if (requestedStorageMode == null || requestedStorageMode.isBlank()) {
                 return ProblemDetailsHandler.problemResponse(HttpStatus.BAD_REQUEST, "INVALID_REQUEST",
@@ -255,7 +213,6 @@ public class WorkspaceController {
             List<Map<String, String>> roots = request == null ? null : request.roots();
             String defaultRootPath = request == null ? null : request.defaultRootPath();
             String executionMode = request == null ? null : request.executionMode();
-            // The ack rule lives in WorkspaceBackendPolicy (next to the other backend gates).
             WorkspaceBackendPolicy.requireNoIsolationAck(executionMode,
                     request != null && request.isNoIsolationAcknowledged());
             Workspace workspace = defaultRootPath == null
@@ -267,10 +224,6 @@ public class WorkspaceController {
                             name, description, userId, profile, image,
                             storageMode, hostPath, roots, defaultRootPath, executionMode,
                             idempotencyKey, request == null ? null : request.runtimeEnv());
-            // toView already returns a ResponseEntity. Nesting it as the body
-            // serializes `{body, headers, statusCode}` and hides workspace.id
-            // from the UI response.
-            // The creator is the owner through the WS_OWNER binding written by the service.
         return ResponseEntity.status(HttpStatus.CREATED).body(toMap(workspace,
                 workspaceService.ownerIdOf(workspace.getId()), userId, canSeeHostPaths(workspace),
                 "OWNER",
@@ -279,7 +232,6 @@ public class WorkspaceController {
             return ProblemDetailsHandler.problemResponse(e.getStatus(), e.getCode(), e.getMessage());
         }
     }
-
     @PatchMapping("/{workspaceId}")
     @PreAuthorize("isAuthenticated()")
     @PolicyChecked(atom = "action:WRITE_WORKSPACE_CONTENT")
@@ -302,7 +254,6 @@ public class WorkspaceController {
             return ProblemDetailsHandler.problemResponse(e.getStatus(), e.getCode(), e.getMessage());
         }
     }
-
     @DeleteMapping("/{workspaceId}")
     @PreAuthorize("isAuthenticated()")
     @PolicyChecked(atom = "action:delete")
@@ -315,9 +266,6 @@ public class WorkspaceController {
             return ProblemDetailsHandler.problemResponse(e.getStatus(), e.getCode(), e.getMessage());
         }
     }
-
-    // ---------------------------------------------------------------- root CRUD
-
     @PostMapping("/{workspaceId}/roots")
     @PreAuthorize("isAuthenticated()")
     @PolicyChecked(atom = "action:WRITE_WORKSPACE_CONTENT")
@@ -337,7 +285,6 @@ public class WorkspaceController {
             return ProblemDetailsHandler.problemResponse(e.getStatus(), e.getCode(), e.getMessage());
         }
     }
-
     @PatchMapping("/{workspaceId}/roots/{rootId}")
     @PreAuthorize("isAuthenticated()")
     @PolicyChecked(atom = "action:WRITE_WORKSPACE_CONTENT")
@@ -357,7 +304,6 @@ public class WorkspaceController {
             return ProblemDetailsHandler.problemResponse(e.getStatus(), e.getCode(), e.getMessage());
         }
     }
-
     @DeleteMapping("/{workspaceId}/roots/{rootId}")
     @PreAuthorize("isAuthenticated()")
     @PolicyChecked(atom = "action:WRITE_WORKSPACE_CONTENT")
@@ -372,14 +318,6 @@ public class WorkspaceController {
             return ProblemDetailsHandler.problemResponse(e.getStatus(), e.getCode(), e.getMessage());
         }
     }
-
-    /**
-     * Host-path visibility is an <b>atom + resource</b> decision, never
-     * {@code userId.equals(ownerId)}. The atom is {@code action:MANAGE_WORKSPACE_RUNTIME}
-     * (the workspace's runtime root is what a host path describes) and the resource is that
-     * workspace's {@code fs:<id>} tree. Default seeds keep the same population: instance
-     * ADMIN and workspace WS_OWNER hold it; WS_EDITOR/WS_VIEWER do not.
-     */
     private boolean canSeeHostPaths(Workspace workspace) {
         if (requesterAuthority == null) {
             return false;
@@ -398,14 +336,11 @@ public class WorkspaceController {
                     workspaceId,
                     null, null, null), UUID.fromString(workspaceId));
         } catch (IllegalArgumentException e) {
-            // A non-UUID subject/workspace has no grant scope; fail closed instead of widening.
             return false;
         }
     }
-
     public record RootCreateRequest(String path, String alias, String access) {}
     public record RootPatchRequest(String alias, Integer position, String access) {}
-
     private ResponseEntity<Map<String, Object>> toView(Workspace workspace, String userId,
             boolean includeRuntimeEnvValues) {
         return ResponseEntity.ok(toMap(workspace, workspaceService.ownerIdOf(workspace.getId()),
@@ -413,27 +348,15 @@ public class WorkspaceController {
                 workspaceService.listRoots(workspace.getId().toString()), envPolicy,
                 includeRuntimeEnvValues));
     }
-
     private String roleFor(Workspace workspace, String userId) {
         return workspaceService.resolveWorkspaceRole(workspace.getId().toString(), userId);
     }
-
-    /**
-     * {@code canSeeHostPaths} is supplied by the caller after an atom + resource decision
-     * ({@link #canSeeHostPaths(Workspace)}); {@code ownerId} stays in the signature for the view's
-     * {@code ownerId} field and is no longer a visibility input.
-     */
     static Map<String, Object> toMap(Workspace workspace, String ownerId, String userId,
             boolean canSeeHostPaths, String workspaceRole, java.util.List<WorkspaceRoot> roots,
             WorkspaceEnvPolicy envPolicy, boolean includeRuntimeEnvValues) {
         return WorkspaceWireView.toMap(workspace, ownerId, userId, canSeeHostPaths, workspaceRole,
                 roots, envPolicy, includeRuntimeEnvValues);
     }
-
-    // Host-path visibility is the MANAGE_WORKSPACE_RUNTIME atom on the workspace fs: resource,
-    // which the default seeds populate with exactly the same population as the old
-    // "instance admin or workspace owner" rule.
-
     public record CreateWorkspaceRequest(
             String name,
             String description,
@@ -446,12 +369,9 @@ public class WorkspaceController {
             Boolean acknowledgeNoIsolation,
             WorkspaceEnvDeclaration runtimeEnv,
             String defaultRootPath) {
-        /** Absent means false. Name differs from the component: a record cannot override
-         *  an accessor with a different return type ({@code Boolean} vs {@code boolean}). */
         public boolean isNoIsolationAcknowledged() {
             return Boolean.TRUE.equals(acknowledgeNoIsolation);
         }
-
     }
     public record UpdateWorkspaceRequest(String name, String description,
             WorkspaceEnvDeclaration runtimeEnv, String defaultWorkingRootId) {

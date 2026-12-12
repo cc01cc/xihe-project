@@ -8,52 +8,28 @@ import org.slf4j.LoggerFactory;
 import org.springframework.context.annotation.Primary;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
-
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
-/**
- * Loads persisted tool faces and the approval-policy inputs for one request. Policy rules are not
- * loaded: {@code policy_rules} rows store approval decisions, not adjudication inputs.
- *
- * <p>Face order is instance → workspace; workspace faces override instance faces for the same
- * tool.</p>
- *
- * <p><b>Cache</b>: tool faces are cached per {@code (userId|workspaceId)} key together
- * with the per-process {@link PolicyVersion}; writers bump the version to invalidate. The session
- * approval mode and ask list are always read fresh, so they are never cached with the face
- * snapshot.</p>
- *
- * <p><b>Fail-closed</b>: any load failure is logged and yields {@link PolicyContext#failedClosed()}
- * (every builtin action class on the ask list), never allow; failures are never cached.</p>
- */
 @Component
 @Primary
 public class DbPolicyContextProvider implements PolicyContextProvider {
-
     private static final Logger log = LoggerFactory.getLogger(DbPolicyContextProvider.class);
-
     private static final String SCOPE_INSTANCE = "instance";
     private static final String SCOPE_WORKSPACE = "workspace";
-
-    /** Workspace-level approval mode lives in its own config domain. */
     static final String APPROVAL_POLICY_DOMAIN = "approval-policy";
     static final String APPROVAL_MODE_KEY = "mode";
-    /** The approval-policy ask list lives in the same domain. */
     static final String APPROVAL_ASK_KEY = "askActionClasses";
-
     private static final tools.jackson.databind.ObjectMapper ASK_MAPPER =
             new tools.jackson.databind.ObjectMapper();
-
     private final ToolFaceRepository faceRepository;
     private final SessionApprovalMode sessionApprovalMode;
     private final PolicyVersion policyVersion;
     private final ConfigService configService;
     private final Map<String, CachedContext> cache = new ConcurrentHashMap<>();
-
     public DbPolicyContextProvider(ToolFaceRepository faceRepository,
                                    SessionApprovalMode sessionApprovalMode,
                                    PolicyVersion policyVersion, ConfigService configService) {
@@ -62,15 +38,12 @@ public class DbPolicyContextProvider implements PolicyContextProvider {
         this.policyVersion = policyVersion;
         this.configService = configService;
     }
-
-    /** DB-only snapshot of tool faces; mode sources and the ask list stay fresh. */
     private record CachedContext(long version,
                                  Map<String, ToolFaceRegistry.Face> faces) {
         CachedContext {
             faces = Map.copyOf(faces);
         }
     }
-
     @Override
     @Transactional(readOnly = true)
     public PolicyContext load(String userId, String workspaceId, String sessionId) {
@@ -82,12 +55,9 @@ public class DbPolicyContextProvider implements PolicyContextProvider {
                 cached = loadDbContext(workspaceId, version);
                 cache.put(cacheKey, cached);
             }
-
             String sessionMode = sessionApprovalMode.modeOf(sessionId).orElse(null);
             ApprovalConfig config = approvalConfig(userId, workspaceId);
             String inheritedMode = config == null ? null : config.mode();
-
-            // Strictest-wins: an explicit session mode may only tighten the configured layer.
             String mode;
             PolicyLayer modeLayer;
             if (sessionMode != null
@@ -101,12 +71,9 @@ public class DbPolicyContextProvider implements PolicyContextProvider {
                 mode = null;
                 modeLayer = null;
             }
-
-            // Ask list: config value > code default; never session-overridden.
             List<String> ask = config == null ? null : config.askActionClasses();
             PolicyLayer askLayer = config == null || config.askActionClasses() == null
                     ? PolicyLayer.BUILTIN : config.layer();
-
             return new PolicyContext(cached.faces(), mode, modeLayer, sessionMode, ask, askLayer);
         } catch (RuntimeException e) {
             log.error("[POLICY] failed to load policy context, failing closed userId={} workspaceId={} sessionId={}",
@@ -115,19 +82,14 @@ public class DbPolicyContextProvider implements PolicyContextProvider {
             return PolicyContext.failedClosed(sessionMode);
         }
     }
-
-    /** Principal-scoped overload; the permission tier is not part of the context. */
     @Override
     @Transactional(readOnly = true)
     public PolicyContext load(String userId, String workspaceId, String sessionId, String principalId) {
         return load(userId, workspaceId, sessionId);
     }
-
-    /** The stricter of two modes; unknown values rank below both known modes. */
     private static String strictestMode(String a, String b) {
         return modeRank(a) >= modeRank(b) ? a : b;
     }
-
     private static int modeRank(String mode) {
         if (LayeredPolicyResolver.MODE_MANUAL.equalsIgnoreCase(mode)) {
             return 1;
@@ -137,7 +99,6 @@ public class DbPolicyContextProvider implements PolicyContextProvider {
         }
         return -1;
     }
-
     private ApprovalConfig approvalConfig(String userId, String workspaceId) {
         if (workspaceId == null || workspaceId.isBlank()) {
             return null;
@@ -171,8 +132,6 @@ public class DbPolicyContextProvider implements PolicyContextProvider {
             return null;
         }
     }
-
-    /** Parses {@code askActionClasses} JSON text; malformed values log and fall back to the default. */
     private List<String> parseAskClasses(String raw) {
         try {
             tools.jackson.databind.JsonNode node =
@@ -195,30 +154,24 @@ public class DbPolicyContextProvider implements PolicyContextProvider {
             }
             return List.copyOf(values);
         } catch (Exception e) {
-            // The raw value may be arbitrary config text; log only the failure type.
             log.warn("[POLICY] ignoring malformed {}.{} failureType={} (fail-closed to default ask list)",
                     APPROVAL_POLICY_DOMAIN, APPROVAL_ASK_KEY, e.getClass().getSimpleName());
             return null;
         }
     }
-
     private static PolicyLayer layerOfSource(String source) {
         if (source == null) {
             return null;
         }
         return switch (source) {
             case "workspace" -> PolicyLayer.WORKSPACE;
-            // The shared default layer reports its own layer between user and workspace.
             case "workspace-default" -> PolicyLayer.WORKSPACE_DEFAULT;
             case "user" -> PolicyLayer.USER;
             case "instance", "env" -> PolicyLayer.INSTANCE;
             default -> null;
         };
     }
-
-    /** Config-resolved approval inputs; {@code null} fields mean "not configured". */
     private record ApprovalConfig(String mode, List<String> askActionClasses, PolicyLayer layer) {}
-
     private static java.util.UUID parseUuid(String value) {
         if (value == null || value.isBlank()) {
             return null;
@@ -229,15 +182,12 @@ public class DbPolicyContextProvider implements PolicyContextProvider {
             return null;
         }
     }
-
     private CachedContext loadDbContext(String workspaceId, long version) {
         return new CachedContext(version, loadFaces(workspaceId));
     }
-
     private static String cacheKey(String userId, String workspaceId) {
         return (userId == null ? "" : userId) + "|" + (workspaceId == null ? "" : workspaceId);
     }
-
     private Map<String, ToolFaceRegistry.Face> loadFaces(String workspaceId) {
         Map<String, ToolFaceRegistry.Face> faces = new HashMap<>();
         faceRepository.findByScopeAndOwnerIdIsNullOrderByCreatedAtAscIdAsc(SCOPE_INSTANCE)
@@ -248,11 +198,9 @@ public class DbPolicyContextProvider implements PolicyContextProvider {
         }
         return faces;
     }
-
     private static ToolFaceRegistry.Face toFace(ToolFaceEntity entity) {
         return new ToolFaceRegistry.Face(entity.getActionClass(), toShape(entity.getShape()));
     }
-
     private static ToolShape toShape(String value) {
         return ToolShape.valueOf(value.toUpperCase());
     }

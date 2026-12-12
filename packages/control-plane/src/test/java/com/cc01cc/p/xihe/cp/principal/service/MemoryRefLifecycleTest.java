@@ -1,8 +1,6 @@
 package com.cc01cc.p.xihe.cp.principal.service;
 
-
 import com.cc01cc.p.xihe.cp.support.TestWorkspaceCleanup;
-
 import com.cc01cc.p.xihe.cp.AbstractReusableIntegrationTest;
 import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.principal.entity.AgentMemory;
@@ -27,11 +25,9 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
-
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -39,17 +35,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * On a real PostgreSQL: a source resource disappearing must invalidate the memories that
- * referenced it, keep both the memory and its ref rows, and never inject the invalidated text.
- *
- * <p>The three coordinate modes are exercised separately because they use different columns:
- * {@code (ref_kind, ref_id)} for immutable resource names, {@code session_id} and {@code run_id} for
- * foreign-key coordinates. The tests seed real Session/ChatRun rows so the {@code memory_refs} foreign
- * keys are exercised, rather than inserting orphan UUIDs that an ordinary database would reject.</p>
- */
 class MemoryRefLifecycleTest extends AbstractReusableIntegrationTest {
-
     @Autowired private AgentMemoryService memoryService;
     @Autowired private AgentMemoryInjectionService injection;
     @Autowired private AgentMemoryRepository memories;
@@ -63,13 +49,11 @@ class MemoryRefLifecycleTest extends AbstractReusableIntegrationTest {
     @Autowired private WorkspaceFixture workspaceFixture;
     @Autowired private ObjectMapper objectMapper;
     @Autowired private JdbcTemplate jdbcTemplate;
-
     private UUID userId;
     private UUID principalId;
     private UUID workspaceId;
     private UUID sessionId;
     private UUID runId;
-
     @AfterEach
     void cleanFixtures() {
         jdbcTemplate.update("DELETE FROM audit_logs WHERE resource_type = 'agent_memory'");
@@ -102,7 +86,6 @@ class MemoryRefLifecycleTest extends AbstractReusableIntegrationTest {
             userId = null;
         }
     }
-
     @Test
     void deletingAFileRefInvalidatesItsMemoryAndStopsInjection() {
         fixture();
@@ -112,11 +95,9 @@ class MemoryRefLifecycleTest extends AbstractReusableIntegrationTest {
                         null, null)));
         assertTrue(containsContent(injection.snapshot(principalId, workspaceId, 24, 4_000),
                 memory.getContent()));
-
         int changed = memoryService.invalidateReferencedMemories(
                 AgentMemoryService.RefInvalidation.forRef(MemoryRef.REF_KIND_FILE,
                         "docs/release.md").withReason("file_deleted"), workspaceId, userId.toString());
-
         assertEquals(1, changed);
         assertInvalidAndStillReadable(memory.getId());
         Map<String, Object> view = injection.snapshot(principalId, workspaceId, 24, 4_000);
@@ -125,7 +106,6 @@ class MemoryRefLifecycleTest extends AbstractReusableIntegrationTest {
         assertEquals(1, memoryRefs.countByMemoryId(memory.getId()),
                 "the ref row is the surviving evidence, not a row to delete");
     }
-
     @Test
     void deletingASessionRefUsesTheColumnPredicateAndLeavesAnotherSessionIntact() {
         fixture();
@@ -138,11 +118,9 @@ class MemoryRefLifecycleTest extends AbstractReusableIntegrationTest {
                 "The other session taught a different rule", "user-2",
                 MemoryWriteService.Ref.of(MemoryRef.REF_KIND_SESSION, "other-session", workspaceId,
                         otherSession, null)));
-
         int changed = memoryService.invalidateReferencedMemories(
                 AgentMemoryService.RefInvalidation.forSession(sessionId), workspaceId,
                 userId.toString());
-
         assertEquals(1, changed);
         assertInvalidAndStillReadable(fromThisSession.getId());
         assertEquals(AgentMemory.STATE_ACTIVE,
@@ -150,7 +128,6 @@ class MemoryRefLifecycleTest extends AbstractReusableIntegrationTest {
                 "only the deleted session's refs may be invalidated");
         sessionRepository.deleteById(otherSession);
     }
-
     @Test
     void deletingARunRefUsesTheRunColumnPredicate() {
         fixture();
@@ -158,16 +135,13 @@ class MemoryRefLifecycleTest extends AbstractReusableIntegrationTest {
                 "The run produced a releasable build", "user-1",
                 MemoryWriteService.Ref.of(MemoryRef.REF_KIND_RUN, "the-run", workspaceId, null,
                         runId)));
-
         int changed = memoryService.invalidateReferencedMemories(
                 AgentMemoryService.RefInvalidation.forRun(runId).withReason("run_purged"),
                 workspaceId, userId.toString());
-
         assertEquals(1, changed);
         assertInvalidAndStillReadable(memory.getId());
         assertEquals("run_purged", auditDetail(memory.getId()).get("reason"));
     }
-
     @Test
     void aSoftDeletedMemoryIsNotCountedOrRewrittenByRefInvalidation() {
         fixture();
@@ -175,11 +149,9 @@ class MemoryRefLifecycleTest extends AbstractReusableIntegrationTest {
                 "Forget this later", "user-1",
                 MemoryWriteService.Ref.of(MemoryRef.REF_KIND_OTHER, "doc-a", null, null, null)));
         memoryService.forget(principalId, workspaceId, memory.getId(), userId.toString());
-
         int changed = memoryService.invalidateReferencedMemories(
                 AgentMemoryService.RefInvalidation.forRef(MemoryRef.REF_KIND_OTHER, "doc-a"),
                 workspaceId, userId.toString());
-
         assertEquals(0, changed);
         AgentMemory row = memories.findById(memory.getId()).orElseThrow();
         assertNotNull(row.getDeletedAt());
@@ -187,7 +159,6 @@ class MemoryRefLifecycleTest extends AbstractReusableIntegrationTest {
                 "the archive is already terminal; invalidation must not rewrite it");
         assertEquals(0, auditCount(AgentMemoryService.AUDIT_INVALIDATED));
     }
-
     @Test
     void invalidationIsIdempotentAndRejectsMixedCoordinates() {
         fixture();
@@ -195,7 +166,6 @@ class MemoryRefLifecycleTest extends AbstractReusableIntegrationTest {
                 "Single source", "user-1",
                 MemoryWriteService.Ref.of(MemoryRef.REF_KIND_OTHER, "source-1", null, null,
                         null)));
-
         assertEquals(1, memoryService.invalidateReferencedMemories(
                 AgentMemoryService.RefInvalidation.forRef(MemoryRef.REF_KIND_OTHER, "source-1"),
                 workspaceId, userId.toString()));
@@ -205,14 +175,12 @@ class MemoryRefLifecycleTest extends AbstractReusableIntegrationTest {
         assertEquals(AgentMemory.STATE_INVALIDATED,
                 memories.findById(memory.getId()).orElseThrow().getLifecycleState());
         assertEquals(1, auditCount(AgentMemoryService.AUDIT_INVALIDATED));
-
         CpApiException mixed = assertThrows(CpApiException.class,
                 () -> memoryService.invalidateReferencedMemories(
                         new AgentMemoryService.RefInvalidation(MemoryRef.REF_KIND_OTHER, "source-1",
                                 sessionId, null, null), workspaceId, userId.toString()));
         assertEquals("INVALID_REQUEST", mixed.getCode());
     }
-
     @Test
     void theSameContentCanBeRewrittenAfterTheReferencedSourceDisappears() {
         fixture();
@@ -223,12 +191,10 @@ class MemoryRefLifecycleTest extends AbstractReusableIntegrationTest {
         memoryService.invalidateReferencedMemories(
                 AgentMemoryService.RefInvalidation.forRef(MemoryRef.REF_KIND_FILE,
                         "docs/release.md"), workspaceId, userId.toString());
-
         AgentMemory replacement = memoryService.remember(write(
                 "Use the release checklist", "cmd-2",
                 MemoryWriteService.Ref.of(MemoryRef.REF_KIND_FILE, "docs/release-v2.md", null,
                         null, null)));
-
         assertFalse(replacement.getId().equals(old.getId()));
         assertEquals(2, memories.count());
         assertEquals(AgentMemory.STATE_INVALIDATED,
@@ -237,7 +203,6 @@ class MemoryRefLifecycleTest extends AbstractReusableIntegrationTest {
         assertEquals(List.of(replacement.getId()), memoryService.activeMemories(principalId)
                 .stream().map(AgentMemory::getId).toList());
     }
-
     @Test
     void invalidatingOneRefMarksItsMemoryInvalidatedAndKeepsTheWholeRow() {
         fixture();
@@ -250,12 +215,10 @@ class MemoryRefLifecycleTest extends AbstractReusableIntegrationTest {
                 "Deploys happen on Fridays", "user-2",
                 MemoryWriteService.Ref.of(MemoryRef.REF_KIND_OTHER, "unrelated", null, null,
                         null)));
-
         int changed = memoryService.invalidateReferencedMemories(
                 AgentMemoryService.RefInvalidation.forRef(MemoryRef.REF_KIND_FILE,
                         "docs/release.md").withReason("file_deleted"),
                 workspaceId, userId.toString());
-
         assertEquals(1, changed);
         AgentMemory invalidated = memories.findById(referenced.getId()).orElseThrow();
         assertEquals(AgentMemory.STATE_INVALIDATED, invalidated.getLifecycleState(),
@@ -272,7 +235,6 @@ class MemoryRefLifecycleTest extends AbstractReusableIntegrationTest {
         assertTrue(memoryService.activeMemories(principalId).stream()
                 .noneMatch(row -> row.getId().equals(referenced.getId())));
     }
-
     @Test
     void invalidatingASessionCoordinatesByColumnAndIsIdempotent() {
         fixture();
@@ -283,7 +245,6 @@ class MemoryRefLifecycleTest extends AbstractReusableIntegrationTest {
                 "Session B note", "user-2",
                 MemoryWriteService.Ref.of(MemoryRef.REF_KIND_SESSION, "b", null,
                         createSession("Second source"), null)));
-
         int changed = memoryService.invalidateReferencedMemories(
                 AgentMemoryService.RefInvalidation.forSession(sessionId), workspaceId,
                 userId.toString());
@@ -292,14 +253,12 @@ class MemoryRefLifecycleTest extends AbstractReusableIntegrationTest {
                 memories.findById(first.getId()).orElseThrow().getLifecycleState());
         assertEquals(AgentMemory.STATE_ACTIVE,
                 memories.findById(second.getId()).orElseThrow().getLifecycleState());
-
         assertEquals(0, memoryService.invalidateReferencedMemories(
                         AgentMemoryService.RefInvalidation.forSession(sessionId), workspaceId,
                         userId.toString()),
                 "a repeated disappearance must not append a second invalidation audit");
         assertEquals(1, auditCount(AgentMemoryService.AUDIT_INVALIDATED));
     }
-
     @Test
     void invalidationRejectsAmbiguousOrIncompleteCoordinates() {
         fixture();
@@ -308,20 +267,17 @@ class MemoryRefLifecycleTest extends AbstractReusableIntegrationTest {
                         new AgentMemoryService.RefInvalidation(MemoryRef.REF_KIND_FILE, "f",
                                 UUID.randomUUID(), null, null), workspaceId, userId.toString()));
         assertEquals("INVALID_REQUEST", ambiguous.getCode());
-
         CpApiException empty = assertThrows(CpApiException.class,
                 () -> memoryService.invalidateReferencedMemories(
                         new AgentMemoryService.RefInvalidation(null, null, null, null, null),
                         workspaceId, userId.toString()));
         assertEquals("INVALID_REQUEST", empty.getCode());
-
         CpApiException badKind = assertThrows(CpApiException.class,
                 () -> memoryService.invalidateReferencedMemories(
                         AgentMemoryService.RefInvalidation.forRef("profile", "x"), workspaceId,
                         userId.toString()));
         assertEquals("INVALID_REQUEST", badKind.getCode());
     }
-
     @Test
     void anExplicitOwnerKeepsAnotherPrincipalsSameNamedRefOutOfTheInvalidation() {
         fixture();
@@ -335,11 +291,9 @@ class MemoryRefLifecycleTest extends AbstractReusableIntegrationTest {
                 "Their source note", AgentMemory.ORIGIN_UI, "user-2", false, userId.toString(),
                 List.of(MemoryWriteService.Ref.of(MemoryRef.REF_KIND_FILE, "shared-name", null,
                         null, null))));
-
         int changed = memoryService.invalidateReferencedMemories(
                 AgentMemoryService.RefInvalidation.forRef(MemoryRef.REF_KIND_FILE, "shared-name"),
                 AgentMemoryService.MemoryOwner.agent(principalId), workspaceId, userId.toString());
-
         assertEquals(1, changed);
         assertEquals(AgentMemory.STATE_INVALIDATED,
                 memories.findById(mine.getId()).orElseThrow().getLifecycleState());
@@ -348,7 +302,6 @@ class MemoryRefLifecycleTest extends AbstractReusableIntegrationTest {
                 "same ref coordinates across principals are not one authorization scope");
         principalRepository.deleteById(otherPrincipal);
     }
-
     @Test
     void anUnknownOwnerKindIsRejectedInsteadOfMatchingEverything() {
         fixture();
@@ -365,7 +318,6 @@ class MemoryRefLifecycleTest extends AbstractReusableIntegrationTest {
         assertEquals(AgentMemory.STATE_ACTIVE,
                 memories.findById(memory.getId()).orElseThrow().getLifecycleState());
     }
-
     @Test
     void deletingARefRowInvalidatesTheMemoryAtTheDatabaseBoundary() {
         fixture();
@@ -376,10 +328,8 @@ class MemoryRefLifecycleTest extends AbstractReusableIntegrationTest {
                         "docs/raw-delete.md", null, null, null))));
         UUID refRowId = memoryRefs.findByMemoryIdOrderByCreatedAtAsc(memory.getId())
                 .getFirst().getId();
-
         int deleted = jdbcTemplate.update("DELETE FROM memory_refs WHERE id = CAST(? AS UUID)",
                 refRowId.toString());
-
         assertEquals(1, deleted);
         AgentMemory row = memories.findById(memory.getId()).orElseThrow();
         assertEquals(AgentMemory.STATE_INVALIDATED, row.getLifecycleState(),
@@ -392,7 +342,6 @@ class MemoryRefLifecycleTest extends AbstractReusableIntegrationTest {
         assertEquals(0, memoryRefs.countByMemoryId(memory.getId()),
                 "the ref row is the deleted resource; its absence must not delete the memory");
     }
-
     @Test
     void deletingASessionInvalidatesItsMemoryAtTheDatabaseBoundary() {
         fixture();
@@ -401,9 +350,7 @@ class MemoryRefLifecycleTest extends AbstractReusableIntegrationTest {
                 "Session boundary note", "user-1",
                 MemoryWriteService.Ref.of(MemoryRef.REF_KIND_SESSION, "boundary-session", null,
                         sourceSession, null)));
-
         sessionRepository.deleteById(sourceSession);
-
         AgentMemory row = memories.findById(memory.getId()).orElseThrow();
         assertEquals(AgentMemory.STATE_INVALIDATED, row.getLifecycleState(),
                 "V267's session FK is ON DELETE SET NULL; the session trigger must invalidate first");
@@ -412,7 +359,6 @@ class MemoryRefLifecycleTest extends AbstractReusableIntegrationTest {
         assertEquals(1, memoryRefs.countByMemoryId(memory.getId()),
                 "the ref row survives the FK action as evidence of the source");
     }
-
     @Test
     void deletingARunInvalidatesItsMemoryAtTheDatabaseBoundary() {
         fixture();
@@ -420,21 +366,14 @@ class MemoryRefLifecycleTest extends AbstractReusableIntegrationTest {
                 "Run boundary note", "user-1",
                 MemoryWriteService.Ref.of(MemoryRef.REF_KIND_RUN, "boundary-run", null, null,
                         runId)));
-
         chatRunRepository.deleteById(runId);
         runId = null;
-
         AgentMemory row = memories.findById(memory.getId()).orElseThrow();
         assertEquals(AgentMemory.STATE_INVALIDATED, row.getLifecycleState(),
                 "V267's run FK is ON DELETE SET NULL; the run trigger must invalidate first");
         assertFalse(containsContent(injection.snapshot(principalId, workspaceId, 24, 4_000),
                 memory.getContent()));
     }
-
-    // ---------------------------------------------------------------------------------------
-    // fixtures / helpers
-    // ---------------------------------------------------------------------------------------
-
     private AgentMemoryService.MemoryWrite write(String content, String sourceRef,
                                                  MemoryWriteService.Ref ref) {
         return new AgentMemoryService.MemoryWrite(
@@ -442,7 +381,6 @@ class MemoryRefLifecycleTest extends AbstractReusableIntegrationTest {
                         null), workspaceId, content, AgentMemory.ORIGIN_TOOL, sourceRef, false,
                 userId.toString(), List.of(ref));
     }
-
     private void assertInvalidAndStillReadable(UUID memoryId) {
         AgentMemory row = memories.findById(memoryId).orElseThrow();
         assertEquals(AgentMemory.STATE_INVALIDATED, row.getLifecycleState());
@@ -450,7 +388,6 @@ class MemoryRefLifecycleTest extends AbstractReusableIntegrationTest {
         assertFalse(row.isPinned());
         assertEquals(1, auditCount(AgentMemoryService.AUDIT_INVALIDATED));
     }
-
     private Map<String, Object> auditDetail(UUID memoryId) {
         String json = jdbcTemplate.queryForObject(
                 "SELECT details FROM audit_logs WHERE action = ? AND CAST(resource_id AS VARCHAR) = ?",
@@ -461,19 +398,16 @@ class MemoryRefLifecycleTest extends AbstractReusableIntegrationTest {
             throw new IllegalStateException("cannot read the invalidation audit detail", cause);
         }
     }
-
     private int auditCount(String action) {
         return jdbcTemplate.queryForObject(
                 "SELECT count(*) FROM audit_logs WHERE action = ?", Integer.class, action);
     }
-
     @SuppressWarnings("unchecked")
     private static boolean containsContent(Map<String, Object> view, String content) {
         List<Map<String, Object>> entries = (List<Map<String, Object>>) view.get("entries");
         return entries != null && entries.stream()
                 .anyMatch(entry -> content.equals(entry.get("content")));
     }
-
     private void fixture() {
         User user = userRepository.saveAndFlush(new User(
                 "memory-ref-life-" + UUID.randomUUID() + "@test.com", "hash",
@@ -485,24 +419,18 @@ class MemoryRefLifecycleTest extends AbstractReusableIntegrationTest {
         sessionId = createSession("Source session");
         runId = createRun(sessionId);
     }
-
     private UUID createSession(String title) {
         Session session = new Session(workspaceId.toString(), userId.toString(), title);
         session.setId(UUID.randomUUID());
-        // This fixture Session is only a memory_refs foreign-key target, not a config-depth subject.
-        // Build the minimal legal snapshot locally so the test does not depend on another lane's
-        // un-merged test helper; the column only requires a non-null JSON object here.
         session.setConfigSnapshot(JsonNodeFactory.instance.objectNode());
         return sessionRepository.saveAndFlush(session).getId();
     }
-
     private UUID createRun(UUID session) {
         ChatRun run = new ChatRun(UUID.randomUUID().toString(), session.toString(),
                 userId.toString(), workspaceId.toString(), "idem-" + UUID.randomUUID(),
                 "hash", "openai", "gpt-test", "none", "succeeded");
         return chatRunRepository.saveAndFlush(run).getId();
     }
-
     private UUID savePrincipal(String name, UUID owner) {
         AgentPrincipal principal = TestAgentPrincipals.newUserAgentPrincipal(owner);
         principal.setName(name);

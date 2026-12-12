@@ -3,14 +3,10 @@ package com.cc01cc.p.xihe.cp.event;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.node.ObjectNode;
 
-/** Closed-set validation for immutable event drafts. */
 public final class TriggerEventValidation {
-
     private static final int MAX_KEY = 200;
-
     private TriggerEventValidation() {
     }
-
     public static TriggerRecords.EventDraft requireValid(TriggerRecords.EventDraft draft) {
         requireText(draft.eventKey(), "eventKey", MAX_KEY);
         requireValue(draft.type(), "type");
@@ -39,7 +35,6 @@ public final class TriggerEventValidation {
         requirePayloadShape(draft.type(), draft.payload());
         return draft;
     }
-
     private static void requirePayloadShape(TriggerTypes.EventType type, ObjectNode payload) {
         switch (type) {
             case APPROVAL_REQUESTED -> requireFields(payload, "requestId", "runId", "sessionId",
@@ -93,13 +88,11 @@ public final class TriggerEventValidation {
             }
         }
     }
-
     private static void requireArray(ObjectNode payload, String field) {
         if (!payload.path(field).isArray()) {
             throw invalid("event payload " + field + " must be an array");
         }
     }
-
     private static void requireFields(ObjectNode payload, String... names) {
         if (payload == null || !payload.isObject()) {
             throw invalid("event payload must be an object");
@@ -112,19 +105,16 @@ public final class TriggerEventValidation {
             }
         }
     }
-
     private static void requireText(String value, String name, int maxLength) {
         if (value == null || value.isBlank() || value.length() > maxLength) {
             throw invalid(name + " must be non-blank and at most " + maxLength + " characters");
         }
     }
-
     private static void requireValue(Object value, String name) {
         if (value == null) {
             throw invalid(name + " is required");
         }
     }
-
     private static IllegalArgumentException invalid(String message) {
         return new IllegalArgumentException("TRIGGER_INVALID: " + message);
     }

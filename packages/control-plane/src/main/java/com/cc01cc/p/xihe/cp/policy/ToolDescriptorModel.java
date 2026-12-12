@@ -4,7 +4,6 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
-
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
@@ -13,27 +12,12 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-/**
- * Pure descriptor/three-layer resolution.
- *
- * <p>No Spring, repository, policy authorization or MCP dependency lives here. The service
- * supplies the stored rows and validates the caller's scope; this model answers only:</p>
- *
- * <pre>sessionValue ?? workspaceDefault ?? instanceDefault</pre>
- *
- * <p>Workspace values may narrow but never widen the instance hard bounds. Session values may
- * only set a concrete value inside the effective workspace/instance bounds. A violation is a
- * 4xx, never a silent truncation.</p>
- */
 public final class ToolDescriptorModel {
-
     public static final String LAYER_INSTANCE = ToolDescriptorRegistry.LEVEL_INSTANCE;
     public static final String LAYER_WORKSPACE = ToolDescriptorRegistry.LEVEL_WORKSPACE;
     public static final String LAYER_SESSION = ToolDescriptorRegistry.LEVEL_SESSION;
-
     private ToolDescriptorModel() {
     }
-
     public record DescriptorView(
             String id,
             String displayName,
@@ -47,41 +31,33 @@ public final class ToolDescriptorModel {
             boolean enabled,
             long revision) {
     }
-
     public record Bound(Long min, Long max, List<String> allowed,
                         boolean workspaceConfigurable, boolean sessionConfigurable, String unit) {
     }
-
     public record LayerState(
             String layer,
             Map<String, Object> values,
             Map<String, Bound> bounds,
             long revision) {
     }
-
     public record EffectiveValue(String toolId, String parameter, Object value,
                                  String sourceLayer, String valueSource) {
     }
-
     public record ResolvedTool(
             DescriptorView descriptor,
             Map<String, EffectiveValue> effectiveValues,
             List<LayerState> layers) {
     }
-
     public static class ValidationException extends IllegalArgumentException {
         private final String code;
-
         public ValidationException(String code, String message) {
             super(message);
             this.code = code;
         }
-
         public String code() {
             return code;
         }
     }
-
     public static DescriptorView descriptor(ToolDescriptorEntity entity, ObjectMapper json) {
         return new DescriptorView(
                 entity.getId(), entity.getDisplayName(), entity.getDescription(), entity.getSource(),
@@ -91,7 +67,6 @@ public final class ToolDescriptorModel {
                 splitLevels(entity.getConfigurableLevels()),
                 entity.getCapabilityAtom(), entity.isEnabled(), entity.getRevision());
     }
-
     public static LayerState layer(String layer, String valuesJson, String boundsJson,
                                    long revision, ObjectMapper json) {
         return new LayerState(layer,
@@ -99,14 +74,6 @@ public final class ToolDescriptorModel {
                 boundsJson == null ? Map.of() : bounds(tree(json, boundsJson, "bounds")),
                 revision);
     }
-
-    /**
-     * Compute the effective values and the layer each came from.
-     *
-     * @param instance instance-layer state (required)
-     * @param workspace workspace-layer state (nullable)
-     * @param session session-layer state (nullable)
-     */
     public static ResolvedTool resolve(DescriptorView descriptor, LayerState instance,
                                        LayerState workspace, LayerState session,
                                        ObjectMapper json) {
@@ -134,7 +101,6 @@ public final class ToolDescriptorModel {
         if (session != null) {
             layers.add(session);
         }
-
         Map<String, Bound> instanceBounds = effectiveInstance == null ? Map.of() : effectiveInstance.bounds();
         Map<String, Bound> workspaceBounds = workspace == null ? Map.of() : workspace.bounds();
         Map<String, Bound> effectiveBounds = new LinkedHashMap<>();
@@ -154,8 +120,6 @@ public final class ToolDescriptorModel {
         if (workspace != null) {
             validateValues(workspace.values(), effectiveBounds, descriptor.parameterSchema(),
                     LAYER_WORKSPACE, "workspaceDefault");
-            // A workspace may touch only declared workspace-configurable parameters and must not
-            // invent a bound for an undeclared parameter.
             for (String parameter : workspace.values().keySet()) {
                 Bound hard = effectiveBounds.get(parameter);
                 if (hard == null || !hard.workspaceConfigurable()) {
@@ -175,7 +139,6 @@ public final class ToolDescriptorModel {
                 }
             }
         }
-
         Map<String, EffectiveValue> effective = new LinkedHashMap<>();
         Set<String> parameterNames = new LinkedHashSet<>();
         descriptor.instanceDefaults().keySet().stream().sorted().forEach(parameterNames::add);
@@ -214,11 +177,9 @@ public final class ToolDescriptorModel {
         }
         return new ResolvedTool(descriptor, effective, layers);
     }
-
     private static Object layerValue(Map<String, Object> values, String parameter) {
         return values.get(parameter);
     }
-
     private static Bound narrow(Bound hard, Bound requested, String layer) {
         long min = hard.min() == null ? Long.MIN_VALUE : hard.min();
         long max = hard.max() == null ? Long.MAX_VALUE : hard.max();
@@ -259,7 +220,6 @@ public final class ToolDescriptorModel {
                 layer.equals(LAYER_INSTANCE) ? requested.sessionConfigurable() : hard.sessionConfigurable(),
                 requested.unit() == null ? hard.unit() : requested.unit());
     }
-
     private static void validateValues(Map<String, Object> values, Map<String, Bound> bounds,
                                       JsonNode schema, String layer, String field) {
         if (values == null || values.isEmpty()) {
@@ -299,7 +259,6 @@ public final class ToolDescriptorModel {
             }
         }
     }
-
     private static JsonNode tree(ObjectMapper json, String raw, String field) {
         if (raw == null || raw.isBlank()) {
             return json.createObjectNode();
@@ -314,14 +273,12 @@ public final class ToolDescriptorModel {
             throw new ValidationException("TOOL_DESCRIPTOR_INVALID", field + " is not valid JSON");
         }
     }
-
     private static Map<String, Object> objectMap(JsonNode node) {
         Map<String, Object> values = new LinkedHashMap<>();
         node.properties().forEach(entry ->
                 values.put(entry.getKey(), jsonValue(entry.getValue())));
         return values;
     }
-
     private static Object jsonValue(JsonNode node) {
         if (node == null || node.isNull()) {
             return null;
@@ -340,17 +297,12 @@ public final class ToolDescriptorModel {
         }
         return node.toString();
     }
-
-    /** Public for the service — the parsers stay in this one model. */
     public static Map<String, Object> values(JsonNode node) {
         return node == null || node.isNull() ? Map.of() : objectMap(node);
     }
-
-    /** Public for the service — the parsers stay in this one model. */
     public static Map<String, Bound> bounds(JsonNode node) {
         return node == null || node.isNull() ? Map.of() : boundsFrom(node);
     }
-
     private static Map<String, Bound> boundsFrom(JsonNode node) {
         Map<String, Bound> bounds = new LinkedHashMap<>();
         node.properties().forEach(entry -> {
@@ -365,7 +317,6 @@ public final class ToolDescriptorModel {
         });
         return bounds;
     }
-
     private static List<String> stringList(JsonNode node) {
         if (node == null || !node.isArray()) {
             return List.of();
@@ -375,7 +326,6 @@ public final class ToolDescriptorModel {
         values.sort(Comparator.naturalOrder());
         return List.copyOf(values);
     }
-
     private static List<String> splitLevels(String raw) {
         if (raw == null || raw.isBlank()) {
             return List.of();
@@ -385,12 +335,9 @@ public final class ToolDescriptorModel {
                 .filter(value -> !value.isEmpty())
                 .toList();
     }
-
     public static String encodeValues(Map<String, Object> values, ObjectMapper json) {
         return canonical(values, json);
     }
-
-    /** Canonical JSON for layer bounds; the wire/storage shape is a map of ToolBound objects. */
     public static String encodeBounds(Map<String, Bound> bounds, ObjectMapper json) {
         ObjectNode node = json.createObjectNode();
         if (bounds != null) {
@@ -404,7 +351,6 @@ public final class ToolDescriptorModel {
             throw new ValidationException("TOOL_SETTING_INVALID", "bounds cannot be encoded");
         }
     }
-
     private static ObjectNode boundNode(Bound bound, ObjectMapper json) {
         ObjectNode node = json.createObjectNode();
         if (bound.min() != null) {
@@ -422,7 +368,6 @@ public final class ToolDescriptorModel {
         }
         return node;
     }
-
     private static String canonical(Map<String, Object> values, ObjectMapper json) {
         ObjectNode node = json.createObjectNode();
         if (values != null) {

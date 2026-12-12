@@ -6,48 +6,22 @@ import com.cc01cc.p.xihe.cp.principal.repository.MemoryRefRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
-
 import java.util.Locale;
 import java.util.UUID;
 
-/**
- * The per-user memory injection opt-out.
- *
- * <p>The setting is stored in the existing {@code user-preference} config domain, at the user
- * layer. No table is invented and no consent row is reinterpreted: the consent table grants
- * per-resource body reads, while this switch is the data subject's own blanket decision about
- * automatic injection.</p>
- *
- * <p>Fail-closed read: an unreadable config chain (or a caller without a user id) is treated as
- * "opted out" for the user partitions. Agent-private memory is unaffected.</p>
- */
 @Service
 public class MemoryInjectionPrivacyService {
-
     private static final Logger logger = LoggerFactory.getLogger(MemoryInjectionPrivacyService.class);
-
     public static final String DOMAIN = "user-preference";
     public static final String KEY = "memoryInjectionOptOut";
-
-    /** Textual values, because the config store is a flat string map at every layer. */
     public static final String OPT_OUT_ON = "true";
     public static final String OPT_OUT_OFF = "false";
-
     private final ConfigService configService;
     private final MemoryRefRepository refs;
-
     public MemoryInjectionPrivacyService(ConfigService configService, MemoryRefRepository refs) {
         this.configService = configService;
         this.refs = refs;
     }
-
-    /**
-     * Is automatic injection of this user's {@code user}/{@code agent_user} memory switched off?
-     *
-     * <p>A missing value is not an opt-out: injection stays on, and the user partition is
-     * additionally gated by a verified acting-user context, which keeps this switch from being the
-     * only boundary. Only an explicit {@code true} switches the user partitions off.</p>
-     */
     public boolean optedOut(UUID userId) {
         if (userId == null) {
             return true;
@@ -61,13 +35,9 @@ public class MemoryInjectionPrivacyService {
             return true;
         }
     }
-
-    /** Agent-private memory is never governed by the user's opt-out. */
     public boolean allowsAgentPrivate() {
         return true;
     }
-
-    /** Sensitive kinds need an explicit per-row injectable marker. */
     public static boolean isSensitiveKind(AgentMemory memory) {
         if (memory == null) {
             return true;
@@ -78,13 +48,6 @@ public class MemoryInjectionPrivacyService {
                 || AgentMemory.MEMORY_KIND_IDENTITY.equals(kind)
                 || AgentMemory.MEMORY_KIND_PRIVATE_NOTE.equals(kind);
     }
-
-    /**
-     * Rows are admitted only when the row itself says {@code injectable=true}. A sensitive row
-     * additionally needs at least one provenance ref: the kind alone is not consent to inject it.
-     * The repository predicate already applies {@code injectable=true}; keeping the check here as
-     * well makes the rule visible to callers that read rows through another path.
-     */
     public boolean mayInject(AgentMemory memory) {
         if (memory == null || !memory.isInjectable()) {
             return false;

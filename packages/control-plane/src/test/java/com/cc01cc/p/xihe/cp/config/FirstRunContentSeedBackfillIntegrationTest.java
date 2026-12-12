@@ -28,49 +28,26 @@ import org.springframework.core.env.Environment;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
-
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * Degradation path: a runtime that answers the direct-attach capability probe with
- * {@code available:false} must not cost the rest of the seed, and the missing workspace must be filled
- * in later without duplicating anything.
- *
- * <p>The attached behaviour change in test form. {@code preflightDirectAttach} returns
- * normally when the runtime is reachable but cannot serve the requested attach, and
- * {@link WorkspaceService#createWorkspace} would turn that same answer into a 503 — inside
- * {@code DataSeeder}'s transaction a 503 raised mid-run marks it rollback-only and the whole boot dies of
- * {@code UnexpectedRollbackException}. So the seed reads the answer first, warns, and creates no
- * workspace: the other three groups still land, and the boot still succeeds.</p>
- *
- * <p>The single test method flips the stub's answer and runs the seeder a second time, which is also the
- * only honest way to show "backfill" is not "duplicate": the workspace appears, the counts that were
- * already right stay put.</p>
- */
 class FirstRunContentSeedBackfillIntegrationTest extends AbstractIntegrationTest {
-
-    /** Answers {@code available:false}; the test flips it mid-run once the runtime "starts". */
     private static final FirstRunSeedProbeStub PROBE =
             FirstRunSeedProbeStub.reportingAvailability(false, "windows-mxc");
-
     @DynamicPropertySource
     static void runtimeProbeUrl(DynamicPropertyRegistry registry) {
         registry.add("cp.mcp.runtime-url", PROBE::baseUrl);
     }
-
     @AfterAll
     static void stopProbe() {
         PROBE.stop();
     }
-
     @Autowired
     private UserRepository users;
     @Autowired
@@ -99,10 +76,8 @@ class FirstRunContentSeedBackfillIntegrationTest extends AbstractIntegrationTest
     private Environment environment;
     @Autowired
     private ProviderCatalogService providerCatalog;
-    /** The seeder writes the instance default agent set through the real config face. */
     @Autowired
     private ConfigService configService;
-    /** The instance exec grant writes one binding row and materializes it in transaction. */
     @Autowired
     private GrantPresetBindingRepository presetBindings;
     @Autowired
@@ -113,24 +88,17 @@ class FirstRunContentSeedBackfillIntegrationTest extends AbstractIntegrationTest
     private AuditLogger audit;
     @Autowired
     private JdbcTemplate jdbc;
-
     @TempDir
     Path workspaceRoot;
-
     @Test
     void anUnavailableRuntimeSkipsOnlyTheWorkspaceAndTheNextStartBackfillsIt() {
         User admin = users.findByEmail("admin@xihe.local")
                 .orElseThrow(() -> new AssertionError("the seeded admin must exist: this lane runs"
                         + " cp.bootstrap.seed-admin=true"));
         assertEquals(0, count("workspaces"), "the instance starts without a workspace");
-
         FirstRunContentSeeder degraded = seeder(FirstRunContentSeeder.MODE_TRUE);
-        // The reading that matters most: this call does not throw. A caught failure after a write would
-        // have marked DataSeeder's transaction rollback-only, and the boot would fail later, elsewhere.
         degraded.seed(admin);
-
         assertEquals(0, count("workspaces"), "available=false must leave no workspace row behind");
-        // The expected count is the seeder's declared default set, never a literal.
         assertEquals(FirstRunContentSeeder.SEED_CONNECTIONS.size(), count("provider_connections"),
                 "the declared connections do not depend on the workspace");
         assertEquals(seedProviderIds(), instanceProviderIds(),
@@ -168,14 +136,10 @@ class FirstRunContentSeedBackfillIntegrationTest extends AbstractIntegrationTest
                 "Runtime unavailable leaves only the workspace group pending");
         assertEquals("complete", groupState(degraded, FirstRunContentSeeder.GROUP_CONNECTIONS),
                 "the connection group completed before the workspace probe");
-
-        // The runtime comes up: the same CP-side seeder instance is retried from the next
-        // bootstrap-status request. No restart and no second seeder instance are involved.
         PROBE.answerAvailable(true);
         degraded.seed(admin);
         assertEquals(List.of(), degraded.lastRunWarnings(), "nothing is left to warn about");
         assertTrue(!degraded.needsRetry(), "all groups are terminal after the backfill");
-
         assertEquals(1, count("workspaces"), "the same seeder backfills the one missing group");
         assertEquals(FirstRunContentSeeder.SEED_CONNECTIONS.size(), count("provider_connections"),
                 "backfill does not duplicate the connections");
@@ -192,7 +156,6 @@ class FirstRunContentSeedBackfillIntegrationTest extends AbstractIntegrationTest
                 FirstRunContentSeeder.WORKSPACE_IDEMPOTENCY_KEY).isPresent(),
                 "the backfilled workspace carries the seed idempotency key");
     }
-
     private FirstRunContentSeeder seeder(String mode) {
         return new FirstRunContentSeeder(workspaceService, workspaces, providerConnectionService,
                 providerConnections, agentPrincipalService, agentTemplateService, agentPrincipals,
@@ -202,32 +165,26 @@ class FirstRunContentSeedBackfillIntegrationTest extends AbstractIntegrationTest
                 workspaceRoot.toString(), providerCatalog, configService,
                 presetBindings, presets, grantMaterializer, audit, null);
     }
-
     private int count(String table) {
         Integer rows = jdbc.queryForObject("SELECT count(*) FROM " + table, Integer.class);
         assertNotNull(rows, "count(*) must never be null for " + table);
         return rows;
     }
-
     private int countWhere(String table, String predicate) {
         Integer rows = jdbc.queryForObject(
                 "SELECT count(*) FROM " + table + " WHERE " + predicate, Integer.class);
         assertNotNull(rows, "count(*) must never be null for " + table);
         return rows;
     }
-
-    /** The declared first-run default set, not a literal provider-name array. */
     private static Set<String> seedProviderIds() {
         return FirstRunContentSeeder.SEED_CONNECTIONS.stream()
                 .map(FirstRunContentSeeder.SeedConnection::providerId)
                 .collect(Collectors.toSet());
     }
-
     private Set<String> instanceProviderIds() {
         return jdbc.queryForList("SELECT provider_id FROM provider_connections WHERE owner_type = ?",
                 String.class, "INSTANCE").stream().collect(Collectors.toSet());
     }
-
     @SuppressWarnings("unchecked")
     private static String groupState(FirstRunContentSeeder seeder, String group) {
         Map<String, Object> groups = (Map<String, Object>) seeder.statusSnapshot().get("groups");

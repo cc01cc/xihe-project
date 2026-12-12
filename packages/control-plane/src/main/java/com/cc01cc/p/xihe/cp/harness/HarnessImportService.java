@@ -4,7 +4,6 @@ import com.cc01cc.p.xihe.cp.harness.HarnessFormatRegistry.Completeness;
 import com.cc01cc.p.xihe.cp.harness.HarnessFormatRegistry.Detection;
 import com.cc01cc.p.xihe.cp.harness.HarnessFormatRegistry.Resolution;
 import com.cc01cc.p.xihe.cp.harness.HarnessSourceAdapter.SessionDescriptor;
-
 import java.io.IOException;
 import java.time.Clock;
 import java.util.ArrayList;
@@ -12,15 +11,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
 
-/**
- * Minimal, storage-neutral harness history importer.
- *
- * <p>One source adapter is read-only. The importer persists only through the
- * {@link HarnessHistoryStore} boundary; a JDBC implementation can later wrap
- * each session in one transaction without changing the protocol.</p>
- */
 public final class HarnessImportService {
-
     public static final int CHUNK_CHARS = 2_000;
     public static final int MAX_EVENTS_PER_SESSION = 20_000;
     public static final int MAX_EVENT_CHARS = 2_000_000;
@@ -39,7 +30,6 @@ public final class HarnessImportService {
     private final HarnessRawSnapshotStore rawSnapshots;
     private final Clock clock;
     private final long runBudgetMillis;
-
     public HarnessImportService(
             HarnessHistoryStore store,
             HarnessSourceAdapter adapter,
@@ -47,7 +37,6 @@ public final class HarnessImportService {
             HarnessImportHooks.AuditSink audit) {
         this(store, adapter, authorizer, audit, null, null, Clock.systemUTC());
     }
-
     public HarnessImportService(
             HarnessHistoryStore store,
             HarnessSourceAdapter adapter,
@@ -56,7 +45,6 @@ public final class HarnessImportService {
             Clock clock) {
         this(store, adapter, authorizer, audit, null, null, clock);
     }
-
     public HarnessImportService(
             HarnessHistoryStore store,
             HarnessSourceAdapter adapter,
@@ -66,7 +54,6 @@ public final class HarnessImportService {
             Clock clock) {
         this(store, adapter, authorizer, audit, materializer, null, clock);
     }
-
     public HarnessImportService(
             HarnessHistoryStore store,
             HarnessSourceAdapter adapter,
@@ -78,7 +65,6 @@ public final class HarnessImportService {
         this(store, adapter, authorizer, audit, materializer, attachmentQuota, clock,
                 DEFAULT_RUN_BUDGET_MILLIS);
     }
-
     public HarnessImportService(
             HarnessHistoryStore store,
             HarnessSourceAdapter adapter,
@@ -91,7 +77,6 @@ public final class HarnessImportService {
         this(store, adapter, authorizer, audit, materializer, attachmentQuota,
                 clock, runBudgetMillis, null, null, null);
     }
-
     public HarnessImportService(
             HarnessHistoryStore store,
             HarnessSourceAdapter adapter,
@@ -105,7 +90,6 @@ public final class HarnessImportService {
         this(store, adapter, authorizer, audit, materializer, attachmentQuota,
                 clock, runBudgetMillis, ingress, null, null);
     }
-
     public HarnessImportService(
             HarnessHistoryStore store,
             HarnessSourceAdapter adapter,
@@ -120,7 +104,6 @@ public final class HarnessImportService {
         this(store, adapter, authorizer, audit, materializer, attachmentQuota,
                 clock, runBudgetMillis, ingress, domainStore, null);
     }
-
     public HarnessImportService(
             HarnessHistoryStore store,
             HarnessSourceAdapter adapter,
@@ -146,18 +129,15 @@ public final class HarnessImportService {
         this.clock = Objects.requireNonNull(clock, "clock");
         this.runBudgetMillis = Math.max(1, runBudgetMillis);
     }
-
     public ImportReport run(String ownerPrincipalId, boolean dryRun) {
         return run(ownerPrincipalId, null, dryRun);
     }
-
     public ImportReport run(String ownerPrincipalId, UUID workspaceId, boolean dryRun) {
         requireText(ownerPrincipalId, "ownerPrincipalId");
         String sourceKind = requireText(adapter.sourceKind(), "sourceKind");
         String sourceId = requireText(adapter.sourceId(), "sourceId");
         authorizer.requireImport(ownerPrincipalId, sourceKind);
         UUID importId = startIngress(ownerPrincipalId, workspaceId, sourceKind, sourceId, dryRun);
-
         List<SessionDescriptor> descriptors;
         try {
             descriptors = List.copyOf(adapter.listSessions());
@@ -176,7 +156,6 @@ public final class HarnessImportService {
             finishIngress(workspaceId, importId, 0, 0, 0, 1, "SOURCE_LIST_FAILED");
             return failedReport;
         }
-
         List<ImportIssue> issues = new ArrayList<>();
         if (descriptors.size() > MAX_SESSIONS_PER_RUN) {
             descriptors = descriptors.subList(0, MAX_SESSIONS_PER_RUN);
@@ -188,7 +167,6 @@ public final class HarnessImportService {
                 : store.ensureSource(workspaceId, new HarnessHistoryStore.NewSource(
                         sourceKind, sourceId, adapter.label(), ownerPrincipalId),
                         declaredSourceFormat());
-
         HarnessImportReports.Tally tally = new HarnessImportReports.Tally();
         List<SessionOutcome> outcomes = new ArrayList<>();
         long deadline = System.nanoTime() + runBudgetMillis * 1_000_000L;
@@ -261,7 +239,6 @@ public final class HarnessImportService {
         return HarnessImportReports.report(
                 dryRun, sourceKind, descriptors.size(), tally, outcomes, issues);
     }
-
     private UUID startIngress(
             String ownerPrincipalId,
             UUID workspaceId,
@@ -275,7 +252,6 @@ public final class HarnessImportService {
                 workspaceId, sourceKind, sourceId, ownerPrincipalId, false,
                 adapter.format()));
     }
-
     private void finishIngress(
             UUID workspaceId,
             UUID importId,
@@ -291,7 +267,6 @@ public final class HarnessImportService {
                 failed > 0 ? "completed_with_failures" : "completed",
                 listed, imported, skipped, failed, errorCode));
     }
-
     private void recordItem(
             UUID workspaceId,
             UUID importId,
@@ -320,7 +295,6 @@ public final class HarnessImportService {
                 outcome.errorCode(),
                 outcome.errorDetail()));
     }
-
     private void updateSourceDetection(
             UUID workspaceId,
             HarnessHistoryStore.HarnessSource source,
@@ -331,7 +305,6 @@ public final class HarnessImportService {
         }
         ingress.updateSourceDetection(workspaceId, source.id(), detection, resolution);
     }
-
     private Detection detect(String sourceSessionId) {
         try {
             Detection detection = adapter.detectFormat(sourceSessionId);
@@ -345,25 +318,21 @@ public final class HarnessImportService {
                     "detection failed: " + error.getClass().getSimpleName());
         }
     }
-
     private HarnessHistoryStore.SourceFormat declaredSourceFormat() {
         HarnessFormatRegistry.AdapterFormat format = adapter.format();
         return new HarnessHistoryStore.SourceFormat(
                 format.family(), format.version(), format.adapterVersion(),
                 "high", "adapter-declared");
     }
-
     private static SessionStatus statusFor(SessionOutcome outcome) {
         return outcome.status();
     }
-
     private void auditFailed(
             String ownerPrincipalId, String sourceKind, String sessionId, String code) {
         audit.record(new HarnessImportHooks.AuditEvent(
                 "harness.import.session", ownerPrincipalId, sourceKind,
                 sessionId, "FAILED", 0, 0, 0, code));
     }
-
     private SessionOutcome runSession(
             String ownerPrincipalId,
             UUID workspaceId,
@@ -381,7 +350,6 @@ public final class HarnessImportService {
                 .run(ownerPrincipalId, workspaceId, sourceKind, source, descriptor,
                         dryRun, issues, deadline, detection, resolution);
     }
-
     private HarnessImportHooks.AuditEvent auditEvent(
             String ownerPrincipalId,
             String sourceKind,
@@ -399,33 +367,27 @@ public final class HarnessImportService {
                 result.attachmentCount(),
                 result.errorCode());
     }
-
     private static ImportIssue issue(
             String sourceSessionId, String sourceEventId, String code, String detail) {
         return new ImportIssue(sourceSessionId, sourceEventId, code, detail);
     }
-
     private static String requireText(String value, String field) {
         if (blank(value)) {
             throw new IllegalArgumentException(field + " is required");
         }
         return value;
     }
-
     private static boolean blank(String value) {
         return value == null || value.isBlank();
     }
-
     private static String safe(String value) {
         return value == null ? "" : value;
     }
-
     private static String detail(Exception error) {
         String message = error.getMessage();
         return message == null || message.isBlank()
                 ? error.getClass().getSimpleName() : message;
     }
-
     public record SessionOutcome(
             String sourceSessionId,
             SessionStatus status,
@@ -435,14 +397,12 @@ public final class HarnessImportService {
             String errorCode,
             String errorDetail) {
     }
-
     public record ImportIssue(
             String sourceSessionId,
             String sourceEventId,
             String code,
             String detail) {
     }
-
     public record ImportReport(
             boolean dryRun,
             String sourceKind,
@@ -456,7 +416,6 @@ public final class HarnessImportService {
             List<SessionOutcome> outcomes,
             List<ImportIssue> issues) {
     }
-
     public enum SessionStatus {
         IMPORTED,
         WOULD_IMPORT,

@@ -6,7 +6,6 @@ import java.time.Duration;
 import java.util.Locale;
 import java.util.function.Predicate;
 
-/** One restart-safe download target and its integrity bounds. */
 public record ResumableDownloadRequest(
         URI source,
         Path cacheDirectory,
@@ -17,7 +16,6 @@ public record ResumableDownloadRequest(
         String expectedSha256,
         Duration timeout,
         Predicate<URI> uriValidator) {
-
     public ResumableDownloadRequest {
         expectedSha256 = expectedSha256 == null || expectedSha256.isBlank()
                 ? null : expectedSha256.trim().toLowerCase(Locale.ROOT);

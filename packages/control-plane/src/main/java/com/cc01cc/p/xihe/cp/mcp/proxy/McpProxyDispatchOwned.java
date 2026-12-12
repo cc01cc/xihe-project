@@ -13,15 +13,11 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 
-/** CP-owned 派发分流、spawn 上下文预备与 lineage 预留。 */
 public final class McpProxyDispatchOwned {
-
     private final McpProxyInvoke invoke;
-
     public McpProxyDispatchOwned(McpProxyInvoke invoke) {
         this.invoke = invoke;
     }
-
     public ChatSubmissionService.SpawnInvocation prepareSpawn(String wsId, String body, String toolName,
             String serverId, HttpHeaders headers, String sessionId, AccessContext access) {
         if (!McpProxyConstants.CP_MCP_SERVER_ID.equals(serverId) || !McpProxyConstants.SPAWN_AGENT_TOOL.equals(toolName)) {
@@ -35,8 +31,6 @@ public final class McpProxyDispatchOwned {
             throw e;
         }
     }
-
-    /** The pre-approval target gate, answered as the same coded tool-error envelope. */
     public void requireTargetConsentBeforeApproval(ChatSubmissionService.SpawnInvocation spawnInvocation) {
         invoke.agentSpawnExecutionService.requireTargetAcceptsBeforeApproval(spawnInvocation);
     }
@@ -49,22 +43,13 @@ public final class McpProxyDispatchOwned {
         boolean cpOwnedSkillRead = McpProxyConstants.CP_MCP_SERVER_ID.equals(serverId) && McpProxyConstants.SKILL_READ_TOOL.equals(toolName);
         boolean cpOwnedGit = McpProxyConstants.CP_MCP_SERVER_ID.equals(serverId) && McpProxyConstants.CP_OWNED_GIT_TOOLS.contains(toolName);
         if (cpOwnedAcquire) {
-            // Gates above already ran the credential_use evaluation
-            // (allow/ask on the extracted credential:<id> resource) and opened the
-            // durable invocation — the handler now issues and delivers the lease.
             return invoke.dispatch.dispatchCpOwnedAcquire(body, headers, sessionId, access, policySummary, lineageReservation);
         }
-
         if (cpOwnedSpawn) {
             return invoke.dispatch.dispatchCpOwnedSpawn(body, headers, sessionId, access, spawnInvocation,
                     deferredApprovalGrantId, policySummary, lineageReservation);
         }
-
         if (cpOwnedSkillRead) {
-            // Validate the address form here, not inside the dispatch
-            // handler. An invalid form must not open a dispatch attempt or touch the Run/service —
-            // otherwise "qualified name" would still enter the dispatch path and be distinguishable
-            // from the handler's own rejections.
             String skillId;
             try {
                 skillId = invoke.dispatch.extractSkillArgument(body);
@@ -72,17 +57,10 @@ public final class McpProxyDispatchOwned {
                 invoke.audit.record(sessionId, McpProxyConstants.SKILL_READ_TOOL, "tool_error", e.getCode());
                 return invoke.dispatch.mcpJsonResponse(invoke.dispatch.cpSkillReadErrorResult(body, e));
             }
-            // The gates above already evaluated the `read` face (and skipped the
-            // lineage reservation, which only applies to mutations) — the handler now resolves the
-            // Run's frozen listing and returns current content.
             return invoke.dispatch.dispatchCpOwnedSkillRead(body, headers, sessionId, access, policySummary,
                     lineageReservation, skillId);
         }
-
         if (cpOwnedGit) {
-            // Argument validation happens here, before the dispatch attempt is
-            // opened — an out-of-window `limit` or a non-string path must not look like a Runtime
-            // failure, and must not touch the Runtime at all.
             GitToolArguments gitArguments;
             try {
                 gitArguments = invoke.dispatch.extractGitToolArguments(body, toolName);
@@ -93,13 +71,9 @@ public final class McpProxyDispatchOwned {
             return invoke.dispatch.dispatchCpOwnedGit(body, headers, sessionId, access, wsId, toolName,
                     gitArguments, policySummary, lineageReservation);
         }
-
         boolean cpOwnedTeamTask = McpProxyConstants.CP_MCP_SERVER_ID.equals(serverId)
                 && McpProxyConstants.CP_OWNED_TEAM_TASK_TOOLS.contains(toolName);
         if (cpOwnedTeamTask) {
-            // Argument validation happens here, before the dispatch attempt is
-            // opened — a missing taskId / action / expectedRevision or a wrong-typed argument
-            // must read as a CP argument refusal (INVALID_ARGUMENTS), never as a board failure.
             TeamTaskToolArguments teamTaskArguments;
             try {
                 teamTaskArguments = invoke.dispatch.extractTeamTaskArguments(body, toolName);
@@ -110,7 +84,6 @@ public final class McpProxyDispatchOwned {
             return invoke.dispatch.dispatchCpOwnedTeamTask(body, headers, sessionId, access, wsId, toolName,
                     teamTaskArguments, policySummary, lineageReservation);
         }
-
         boolean cpOwnedScratchpad = McpProxyConstants.CP_MCP_SERVER_ID.equals(serverId)
                 && McpProxyConstants.CP_OWNED_SCRATCHPAD_TOOLS.contains(toolName);
         if (cpOwnedScratchpad) {
@@ -123,7 +96,6 @@ public final class McpProxyDispatchOwned {
                 return invoke.dispatch.cpToolErrorResponse(body, error.getCode());
             }
         }
-
         return null;
     }
     public LineageInvocationService.Reservation reserveLineage(

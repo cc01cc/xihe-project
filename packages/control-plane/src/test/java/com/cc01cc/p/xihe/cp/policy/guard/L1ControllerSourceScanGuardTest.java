@@ -1,7 +1,6 @@
 package com.cc01cc.p.xihe.cp.policy.guard;
 
 import static org.assertj.core.api.Assertions.assertThat;
-
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -15,30 +14,9 @@ import java.util.stream.Stream;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-/**
- * The HTTP layer must not decide authorization by identity or role name.
- *
- * <p>Scans {@code controller/*.java} for the forbidden spellings ({@code userId.equals(},
- * {@code ownerId.equals(}, {@code "ADMIN"}, {@code "SUPER_ADMIN"}, {@code "WS_OWNER"},
- * {@code WorkspaceRole.}, {@code isAdmin()}, {@code isInstanceAdmin()}). Comments and string
- * literals are lexed properly: a comment that names a forbidden spelling is not a hit, while a
- * forbidden token inside a string literal <b>is</b> (it is still a role-name judgement).</p>
- *
- * <p><b>Whitelist is data, not code</b>: {@link L1ScanWhitelist},
- * every entry carrying {@code reason + owner + reviewDate}. The gate is <b>only-shrink</b>: an entry
- * that no longer reproduces fails (delete it), and an entry whose actual count dropped must be
- * tightened — otherwise "allowed" would silently become a permanent hole. No entry may carry
- * the gate's own owner: the migration leaves zero residues.</p>
- *
- * <p>Falsifiability: {@link #scannerDetectsCodeAndIgnoresComments()} feeds a synthetic
- * snippet with one real hit and one comment-only mention, so a scanner that silently matches nothing
- * cannot pass this class.</p>
- */
 class L1ControllerSourceScanGuardTest {
-
     private static final Path CP_DIR =
             Path.of("src", "main", "java", "com", "cc01cc", "p", "xihe", "cp");
-    /** Controller packages under the capability-slice layout. */
     private static final Set<String> CONTROLLER_DIRS = Set.of(
             "controller", "workspace", "agent", "instance", "runtime", "credentials", "checkpoint");
     private static final List<String> FORBIDDEN = List.of(
@@ -50,13 +28,11 @@ class L1ControllerSourceScanGuardTest {
             "WorkspaceRole.",
             "isAdmin()",
             "isInstanceAdmin()");
-
     @Test
     @DisplayName("no forbidden role/owner judgement outside the only-shrink whitelist")
     void controllerSourcesHaveNoUnlistedRoleOrOwnerJudgement() throws IOException {
         Map<String, Integer> allowed = allowedCounts();
         Map<String, Integer> actual = scanControllers();
-
         List<String> unlisted = new ArrayList<>();
         actual.forEach((key, count) -> {
             int budget = allowed.getOrDefault(key, 0);
@@ -67,7 +43,6 @@ class L1ControllerSourceScanGuardTest {
         assertThat(unlisted)
                 .as("forbidden role/owner judgement outside the task-837 whitelist")
                 .isEmpty();
-
         List<String> stale = new ArrayList<>();
         allowed.forEach((key, budget) -> {
             int count = actual.getOrDefault(key, 0);
@@ -79,7 +54,6 @@ class L1ControllerSourceScanGuardTest {
                 .as("whitelist must be tightened or pruned when a residue disappears (only-shrink)")
                 .isEmpty();
     }
-
     @Test
     @DisplayName("whitelist entries carry reason + owner + reviewDate and never owner=task-859")
     void whitelistEntriesAreWitnessedAnd859Free() throws IOException {
@@ -102,7 +76,6 @@ class L1ControllerSourceScanGuardTest {
         }
         assertThat(problems).as("whitelist entry contract").isEmpty();
     }
-
     @Test
     @DisplayName("scanner is falsifiable: detects code hits and ignores comment-only mentions")
     void scannerDetectsCodeAndIgnoresComments() {
@@ -122,9 +95,6 @@ class L1ControllerSourceScanGuardTest {
                 .as("a comment-only mention must not be a hit")
                 .isZero();
     }
-
-    // ------------------------------------------------------------------ helpers
-
     private static Map<String, Integer> allowedCounts() {
         Map<String, Integer> allowed = new LinkedHashMap<>();
         for (L1ScanWhitelist.Entry entry : L1ScanWhitelist.ENTRIES) {
@@ -132,11 +102,9 @@ class L1ControllerSourceScanGuardTest {
         }
         return allowed;
     }
-
     private static boolean isBlank(String value) {
         return value == null || value.isBlank();
     }
-
     private static Map<String, Integer> scanControllers() throws IOException {
         assertThat(Files.isDirectory(CP_DIR))
                 .as("cp source directory missing: %s", CP_DIR.toAbsolutePath())
@@ -163,7 +131,6 @@ class L1ControllerSourceScanGuardTest {
         }
         return counts;
     }
-
     private static boolean isControllerSource(Path path) {
         Path parent = path.getParent();
         if (parent == null || parent.getFileName() == null
@@ -176,15 +143,12 @@ class L1ControllerSourceScanGuardTest {
             throw new IllegalStateException(ex);
         }
     }
-
     private static String key(String file, String pattern) {
         return file + "::" + pattern;
     }
-
     private static int countInStrippedComments(String source, String pattern) {
         return countOccurrences(stripComments(source), pattern);
     }
-
     private static int countOccurrences(String text, String pattern) {
         int count = 0;
         int index = text.indexOf(pattern);
@@ -194,12 +158,6 @@ class L1ControllerSourceScanGuardTest {
         }
         return count;
     }
-
-    /**
-     * Removes {@code //} and {@code /* *}{@code /} comments while keeping newlines, and leaves string
-     * and char literals intact (a forbidden role name inside a literal is still a role-name
-     * judgement, so it must be counted).
-     */
     static String stripComments(String source) {
         StringBuilder out = new StringBuilder(source.length());
         boolean inLineComment = false;
@@ -261,5 +219,4 @@ class L1ControllerSourceScanGuardTest {
         }
         return out.toString();
     }
-
 }

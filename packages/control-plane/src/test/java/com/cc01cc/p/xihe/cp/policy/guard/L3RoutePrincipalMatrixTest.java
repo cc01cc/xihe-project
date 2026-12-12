@@ -21,7 +21,6 @@ import org.springframework.web.bind.annotation.RequestMethod;
 import org.springframework.web.method.HandlerMethod;
 import org.springframework.web.servlet.mvc.method.RequestMappingInfo;
 import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
-
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -39,43 +38,11 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.UUID;
-
 import static org.assertj.core.api.Assertions.assertThat;
 
-/**
- * The route × six-principal matrix on <b>real PostgreSQL</b>.
- *
- * <p>Two gates live here, and they answer different questions:</p>
- *
- * <ol>
- *   <li><b>Universe invariants</b> over the live {@link RequestMappingHandlerMapping}: no route may
- *       answer anonymous with anything but 401 (public routes are an explicit literal list, so a
- *       route that becomes public by accident fails), and no GET may answer any principal with a
- *       5xx. The route set is derived at runtime, so a newly added route is covered the moment it
- *       exists — it cannot be "forgotten" out of the matrix.</li>
- *   <li><b>Exact (status, code) matrix</b> for the sensitive workspace/instance/session routes,
- *       driven with fixture ids so "exists but not allowed" is exercised instead of only random-id
- *       404s. This is where 403 and 404 must not be mixed: a non-existent resource answers 404, an
- *       existing one the principal may not touch answers 403.</li>
- * </ol>
- *
- * <p>Where the product <b>does</b> mix them today, the deviation is not silently accepted: it must
- * be listed in {@code l3-known-gaps.txt}, one line per (route, principal) with owner + reviewDate +
- * reason, and the entry fails the moment it stops reproducing (only-shrink, the same discipline as
- * the L2 baseline). The gap file is what makes this matrix honest before the HTTP migration
- * finishes; it is not a place to add new gaps.</p>
- *
- * <p>Excluded from the sweep, each for a stated reason: framework surfaces ({@code /v3/api-docs},
- * swagger, actuator), streaming/long-poll faces (they hold the socket), and multipart upload
- * contracts (an empty JSON body can only prove "not validated", not a principal decision). The
- * exclusions are prefix rules printed in the failure message, not a growing per-route allowlist.</p>
- */
 class L3RoutePrincipalMatrixTest extends AbstractReusableIntegrationTest {
-
     private static final Path GAPS = Path.of("src", "test", "java", "com", "cc01cc", "p", "xihe",
             "cp", "policy", "guard", "l3-known-gaps.txt");
-
-    /** Intentionally anonymous product routes; each is here for a named reason. */
     private static final Map<String, String> PUBLIC_NON_401 = Map.ofEntries(
             Map.entry("GET /api/v1/health", "liveness/readiness"),
             Map.entry("GET /api/v1/auth/bootstrap-status", "pre-login bootstrap probe"),
@@ -92,37 +59,24 @@ class L3RoutePrincipalMatrixTest extends AbstractReusableIntegrationTest {
                     "first-run acknowledgement (local-only gate; 403 while unavailable)"),
             Map.entry("POST /api/v1/bootstrap/first-run-account/rewrite",
                     "first-run disclosure (local-only gate)"));
-
-    /**
-     * GET routes whose 503 is a <b>dependency</b> answer (no provider/model configured in this
-     * lane), not an authorization answer. Literal and reasoned on purpose.
-     */
     private static final Set<String> DEPENDENCY_503 = Set.of(
             "GET /api/v1/models",
             "GET /api/v1/instance/manifest");
-
     @Autowired
     @Qualifier("requestMappingHandlerMapping")
     private RequestMappingHandlerMapping handlerMapping;
-
     @Autowired
     private WorkspaceFixture workspaceFixture;
-
     @Autowired
     private JdbcTemplate jdbc;
-
     @Autowired
     private ObjectMapper objectMapper;
-
     @Autowired
     private AuthzContext authzContext;
-
     @Autowired
     private PresetGrantMaterializer presetGrantMaterializer;
-
     private final HttpClient http = HttpClient.newBuilder()
             .connectTimeout(Duration.ofSeconds(5)).build();
-
     @Test
     @DisplayName("every live route: anonymous is 401 (public list literal), GET never 5xx")
     void universeInvariants() throws Exception {
@@ -131,7 +85,6 @@ class L3RoutePrincipalMatrixTest extends AbstractReusableIntegrationTest {
         assertThat(routes.size())
                 .as("live route universe (a tiny/zero scan is a false green)")
                 .isGreaterThan(250);
-
         List<String> problems = new ArrayList<>();
         List<String> unexpectedPublic = new ArrayList<>();
         for (String route : routes) {
@@ -150,13 +103,11 @@ class L3RoutePrincipalMatrixTest extends AbstractReusableIntegrationTest {
                 .as("routes that answer anonymous with something other than 401 "
                         + "(add to PUBLIC_NON_401 only with a reason)")
                 .isEmpty();
-
         for (Map.Entry<String, String> publicRoute : PUBLIC_NON_401.entrySet()) {
             if (!routes.contains(publicRoute.getKey())) {
                 problems.add("public-route declaration is stale (route gone): " + publicRoute.getKey());
             }
         }
-
         for (String route : routes) {
             if (!route.startsWith("GET ")) {
                 continue;
@@ -173,7 +124,6 @@ class L3RoutePrincipalMatrixTest extends AbstractReusableIntegrationTest {
         }
         assertThat(problems).as("universe invariants").isEmpty();
     }
-
     @Test
     @DisplayName("sensitive routes: exact status + code per principal, 403/404 never mixed")
     void sensitiveRouteMatrix() throws Exception {
@@ -184,7 +134,6 @@ class L3RoutePrincipalMatrixTest extends AbstractReusableIntegrationTest {
         Set<String> usedGaps = new LinkedHashSet<>();
         List<String> readings = new ArrayList<>();
         readings.add("method,path,principal,header,status,code,verdict");
-
         for (Case testCase : cases(fixture)) {
             String route = testCase.method() + " " + normalize(testCase.template(), fixture);
             if (!existsIn(routes, testCase.method(), route)) {
@@ -232,25 +181,18 @@ class L3RoutePrincipalMatrixTest extends AbstractReusableIntegrationTest {
         Files.write(matrixDir.resolve("l3-matrix-final.csv"), readings, StandardCharsets.UTF_8);
         assertThat(problems).as("sensitive route matrix").isEmpty();
     }
-
-    // ------------------------------------------------------------------ cases
-
     private record Expectation(int status, String code) {
     }
-
     private record Case(String method, String template, String header,
                         Map<String, Expectation> expected) {
     }
-
     private static final String ANY = null;
     private static final String WS_HEADER = "ws";
-
     private List<Case> cases(Fixture fixture) {
         String ws = fixture.workspaceId();
         String missing = fixture.missingId();
         List<Case> cases = new ArrayList<>();
         Map<String, Expectation> m;
-
         m = new LinkedHashMap<>();
         m.put("anonymous", new Expectation(401, "AUTHORIZATION_REQUIRED"));
         m.put("nonMember", new Expectation(403, "WORKSPACE_FORBIDDEN"));
@@ -258,14 +200,12 @@ class L3RoutePrincipalMatrixTest extends AbstractReusableIntegrationTest {
         m.put("editor", new Expectation(200, ""));
         m.put("owner", new Expectation(200, ""));
         cases.add(new Case("GET", "/api/v1/workspaces/" + ws, ANY, m));
-
         m = new LinkedHashMap<>();
         m.put("anonymous", new Expectation(401, "AUTHORIZATION_REQUIRED"));
         for (String principal : List.of("nonMember", "viewer", "editor", "owner")) {
             m.put(principal, new Expectation(404, "WORKSPACE_NOT_FOUND"));
         }
         cases.add(new Case("GET", "/api/v1/workspaces/" + missing, ANY, m));
-
         m = new LinkedHashMap<>();
         m.put("anonymous", new Expectation(401, "AUTHORIZATION_REQUIRED"));
         m.put("nonMember", new Expectation(403, "WORKSPACE_FORBIDDEN"));
@@ -273,7 +213,6 @@ class L3RoutePrincipalMatrixTest extends AbstractReusableIntegrationTest {
         m.put("editor", new Expectation(200, ""));
         m.put("owner", new Expectation(200, ""));
         cases.add(new Case("GET", "/api/v1/workspaces/" + ws + "/members", ANY, m));
-
         m = new LinkedHashMap<>();
         m.put("anonymous", new Expectation(401, "AUTHORIZATION_REQUIRED"));
         m.put("nonMember", new Expectation(403, "WORKSPACE_FORBIDDEN"));
@@ -281,14 +220,12 @@ class L3RoutePrincipalMatrixTest extends AbstractReusableIntegrationTest {
         m.put("editor", new Expectation(403, "WORKSPACE_FORBIDDEN"));
         m.put("owner", new Expectation(200, ""));
         cases.add(new Case("PATCH", "/api/v1/workspaces/" + ws, ANY, m));
-
         m = new LinkedHashMap<>();
         m.put("anonymous", new Expectation(401, "AUTHORIZATION_REQUIRED"));
         for (String principal : List.of("nonMember", "viewer", "editor", "owner")) {
             m.put(principal, new Expectation(404, "WORKSPACE_NOT_FOUND"));
         }
         cases.add(new Case("PATCH", "/api/v1/workspaces/" + missing, ANY, m));
-
         m = new LinkedHashMap<>();
         m.put("anonymous", new Expectation(401, "AUTHORIZATION_REQUIRED"));
         m.put("nonMember", new Expectation(403, "WORKSPACE_FORBIDDEN"));
@@ -296,7 +233,6 @@ class L3RoutePrincipalMatrixTest extends AbstractReusableIntegrationTest {
         m.put("editor", new Expectation(400, "IMPORT_SOURCE_REQUIRED"));
         m.put("owner", new Expectation(400, "IMPORT_SOURCE_REQUIRED"));
         cases.add(new Case("POST", "/api/v1/workspaces/" + ws + "/imports", ANY, m));
-
         m = new LinkedHashMap<>();
         m.put("anonymous", new Expectation(401, "AUTHORIZATION_REQUIRED"));
         m.put("nonMember", new Expectation(409, "WORKSPACE_CONTEXT_REQUIRED"));
@@ -304,14 +240,12 @@ class L3RoutePrincipalMatrixTest extends AbstractReusableIntegrationTest {
         m.put("editor", new Expectation(200, ""));
         m.put("owner", new Expectation(200, ""));
         cases.add(new Case("GET", "/api/v1/sessions", ANY, m));
-
         m = new LinkedHashMap<>();
         m.put("anonymous", new Expectation(401, "AUTHORIZATION_REQUIRED"));
         for (String principal : List.of("nonMember", "viewer", "editor", "owner")) {
             m.put(principal, new Expectation(404, "SESSION_NOT_FOUND"));
         }
         cases.add(new Case("GET", "/api/v1/sessions/" + missing, ANY, m));
-
         m = new LinkedHashMap<>();
         m.put("anonymous", new Expectation(401, "AUTHORIZATION_REQUIRED"));
         m.put("nonMember", new Expectation(403, "WORKSPACE_ACCESS_DENIED"));
@@ -319,7 +253,6 @@ class L3RoutePrincipalMatrixTest extends AbstractReusableIntegrationTest {
         m.put("editor", new Expectation(200, ""));
         m.put("owner", new Expectation(200, ""));
         cases.add(new Case("GET", "/api/v1/workspaces/" + ws + "/agents", ANY, m));
-
         for (String route : List.of("/api/v1/instance/identity", "/api/v1/instance/credentials")) {
             m = new LinkedHashMap<>();
             m.put("anonymous", new Expectation(401, "AUTHORIZATION_REQUIRED"));
@@ -329,7 +262,6 @@ class L3RoutePrincipalMatrixTest extends AbstractReusableIntegrationTest {
             m.put("instanceAdmin", new Expectation(200, ""));
             cases.add(new Case("GET", route, ANY, m));
         }
-
         m = new LinkedHashMap<>();
         m.put("anonymous", new Expectation(401, "AUTHORIZATION_REQUIRED"));
         for (String principal : List.of("nonMember", "viewer", "editor", "owner", "instanceAdmin")) {
@@ -338,23 +270,17 @@ class L3RoutePrincipalMatrixTest extends AbstractReusableIntegrationTest {
         cases.add(new Case("GET", "/api/v1/me/permissions", ANY, m));
         return cases;
     }
-
-    /** A 403 on an API the caller can see is the workspace write gate, not the tenant gate. */
     private static boolean matches(Expectation expected, int status, String code) {
         if (status != expected.status()) {
             return false;
         }
         return expected.code().isEmpty() || expected.code().equals(code);
     }
-
-    // ------------------------------------------------------------------ fixture
-
     private record Fixture(Map<String, String> tokens, String workspaceId, String missingId) {
         String token(String principal) {
             return "anonymous".equals(principal) ? null : tokens.get(principal);
         }
     }
-
     private Fixture fixture() throws Exception {
         String suffix = UUID.randomUUID().toString().substring(0, 8);
         AuthResponse owner = register("l3-owner-" + suffix);
@@ -362,7 +288,6 @@ class L3RoutePrincipalMatrixTest extends AbstractReusableIntegrationTest {
         AuthResponse editor = register("l3-editor-" + suffix);
         AuthResponse nonMember = register("l3-stranger-" + suffix);
         AuthResponse admin = register("l3-admin-" + suffix);
-
         Workspace workspace = workspaceFixture.ensureOwnedWorkspace(
                 UUID.fromString(owner.getUser().getId()), "L3 matrix workspace");
         String workspaceId = workspace.getId().toString();
@@ -370,7 +295,6 @@ class L3RoutePrincipalMatrixTest extends AbstractReusableIntegrationTest {
         workspaceFixture.bindWorkspaceRole(workspaceId, editor.getUser().getId(), WorkspaceRole.EDITOR);
         bindSuperAdmin(UUID.fromString(admin.getUser().getId()));
         authzContext.invalidateAll();
-
         Map<String, String> tokens = new LinkedHashMap<>();
         tokens.put("nonMember", nonMember.getAccessToken());
         tokens.put("viewer", viewer.getAccessToken());
@@ -379,19 +303,12 @@ class L3RoutePrincipalMatrixTest extends AbstractReusableIntegrationTest {
         tokens.put("instanceAdmin", admin.getAccessToken());
         return new Fixture(tokens, workspaceId, UUID.randomUUID().toString());
     }
-
-    /**
-     * The fixture's instance admin gets the real seeded preset binding and the real materializer
-     * runs on it — capability atoms come from the binding projection, action atoms from the
-     * {@code source='assigned'} rows. Hand-inserted atoms would prove a path the product never takes.
-     */
     private void bindSuperAdmin(UUID subjectId) {
         jdbc.update("INSERT INTO grant_preset_bindings (id, role_id, subject_type, subject_id, scope_type)"
                 + " SELECT gen_random_uuid(), id, 'user', CAST(? AS UUID), 'instance'"
                 + " FROM grant_presets WHERE name = 'SUPER_ADMIN' ON CONFLICT DO NOTHING", subjectId);
         presetGrantMaterializer.materializeSubject("user", subjectId, null, null);
     }
-
     private AuthResponse register(String prefix) throws Exception {
         String body = objectMapper.writeValueAsString(Map.of(
                 "email", prefix + "@test.com",
@@ -403,9 +320,6 @@ class L3RoutePrincipalMatrixTest extends AbstractReusableIntegrationTest {
                 new HttpEntity<>(body, headers), String.class);
         return objectMapper.readValue(response, AuthResponse.class);
     }
-
-    // ------------------------------------------------------------------ routes
-
     private Set<String> liveRoutes() {
         Set<String> routes = new TreeSet<>();
         for (Map.Entry<RequestMappingInfo, HandlerMethod> entry
@@ -429,7 +343,6 @@ class L3RoutePrincipalMatrixTest extends AbstractReusableIntegrationTest {
         }
         return routes;
     }
-
     private static boolean excluded(String pattern) {
         String lower = pattern.toLowerCase(Locale.ROOT);
         return lower.startsWith("/v3/") || lower.startsWith("/swagger")
@@ -438,7 +351,6 @@ class L3RoutePrincipalMatrixTest extends AbstractReusableIntegrationTest {
                 || lower.contains("events") || lower.contains("download") || lower.contains("export")
                 || lower.contains("upload") || lower.contains("attachments");
     }
-
     private int call(String route, Fixture fixture, String principal, String header)
             throws Exception {
         int space = route.indexOf(' ');
@@ -465,9 +377,7 @@ class L3RoutePrincipalMatrixTest extends AbstractReusableIntegrationTest {
         lastBody = response.body();
         return response.statusCode();
     }
-
     private String lastBody = "";
-
     private String codeOf(String lastBody) {
         if (lastBody == null || lastBody.isBlank()) {
             return "";
@@ -479,8 +389,6 @@ class L3RoutePrincipalMatrixTest extends AbstractReusableIntegrationTest {
             return "";
         }
     }
-
-    /** Replaces a whole {@code {...}} segment (including nested regex braces) with a UUID. */
     private static String concretize(String template) {
         StringBuilder out = new StringBuilder();
         int index = 0;
@@ -514,8 +422,6 @@ class L3RoutePrincipalMatrixTest extends AbstractReusableIntegrationTest {
         }
         return out.toString();
     }
-
-    /** True when the live universe has a route of this method whose shape matches the concrete path. */
     private static boolean existsIn(Set<String> routes, String method, String concrete) {
         String wantedMethod = method;
         String shape = shapeOf(concrete.substring(concrete.indexOf(' ') + 1));
@@ -530,21 +436,15 @@ class L3RoutePrincipalMatrixTest extends AbstractReusableIntegrationTest {
         }
         return false;
     }
-
     private static String shapeOf(String path) {
         return path.replaceAll("\\{[^/]*}", "{}")
                 .replaceAll("/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}",
                         "/{}");
     }
-
-    /** Stable matrix key: fixture ids become the placeholder names used in the gap file. */
     private static String normalize(String template, Fixture fixture) {
         return template.replace(fixture.workspaceId(), "{workspaceId}")
                 .replace(fixture.missingId(), "{id}");
     }
-
-    // ------------------------------------------------------------------ gaps
-
     private Map<String, String> readGaps() throws Exception {
         assertThat(Files.exists(GAPS))
                 .as("L3 gap baseline missing: %s", GAPS.toAbsolutePath())

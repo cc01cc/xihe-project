@@ -10,7 +10,6 @@ import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
-
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -21,30 +20,9 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 
-/**
- * DEV-017: the single declaration table for every config key.
- *
- * <p>Rows are read from the {@code config_keys} table at startup. The seven columns are exactly
- * {@code key / type / default / constraint / layers / lockable / explicit_only}; no alias column
- * and no compatibility column exists. {@link ConfigPolicy} and {@link ConfigService} delegate their
- * static tables here, so defaults, layer sets, lockability, explicit-only and whole-row-clear rules
- * have one source.</p>
- *
- * <p>The declaration is also the only <em>validator</em> for {@code type} and {@code constraint}:
- * the write path never reads {@code config-schemas/*.json}. Those JSON files stay in the tree as the
- * UI codegen + structure/example source (the settings UI reads them through
- * {@code gen-config-schema.mjs}); they are not a second validator.</p>
- *
- * <p>The static accessor exists because the read/write gates are static today. The instance is
- * installed in the constructor, so {@link #current()} works for any bean that is constructed after
- * this one; the row load is lazy (first data access) and is also forced eagerly by
- * {@link #run(ApplicationArguments)} so a malformed table still aborts startup. Ordered so the eager
- * load happens before other runners.</p>
- */
 @Component
 @Order(Ordered.HIGHEST_PRECEDENCE)
 public class ConfigKeyRegistry implements ApplicationRunner {
-
     private static final Logger log = LoggerFactory.getLogger(ConfigKeyRegistry.class);
     private static final Set<String> TYPES = Set.of(
             "string", "int", "number", "bool", "enum", "json", "array", "secret-ref");
@@ -52,32 +30,22 @@ public class ConfigKeyRegistry implements ApplicationRunner {
             "instance", "user", "workspace", "workspace-default");
     private static final Map<String, String> DECLARED_ONLY_KEYS = Map.of(
             "mcp.toolAllowlist", "MCP tool allowlist is declared before the MCP config domain exists");
-
     private static volatile ConfigKeyRegistry current;
-
     private final JdbcTemplate jdbc;
     private final ObjectMapper objectMapper;
     private final ConfigKeyValueValidator valueValidator;
-
     private Map<String, KeyDecl> byKey = Map.of();
     private Map<String, List<KeyDecl>> byDomain = Map.of();
     private Map<String, Map<String, String>> defaultsByDomain = Map.of();
     private volatile boolean loaded;
-
     public ConfigKeyRegistry(JdbcTemplate jdbc, ObjectMapper objectMapper) {
         this.jdbc = jdbc;
         this.objectMapper = objectMapper;
         this.valueValidator = new ConfigKeyValueValidator(this, objectMapper);
-        // Usable right after construction: installing the instance here rather than from the runner
-        // keeps bean-init calls from observing a null registry.
         current = this;
     }
-
-    /** One constraint value. Absent members stay null; they are omitted from the wire shape. */
     public record Constraint(BigDecimal min, BigDecimal max, List<String> enumValues, String pattern,
                              List<String> allowlist, String locked, String mode, String unit) {}
-
-    /** One {@code config_keys} row. */
     public record KeyDecl(String key, String topLevelKey, String type, JsonNode defaultValue, Constraint constraint,
                           Set<String> layers, boolean lockable, boolean explicitOnly,
                           boolean sessionSurface, boolean sessionOverridable) {
@@ -86,17 +54,10 @@ public class ConfigKeyRegistry implements ApplicationRunner {
             return dot < 0 ? key : key.substring(0, dot);
         }
     }
-
-    /**
-     * Runs after Flyway has migrated the datasource, before the application reports ready. A
-     * validation failure aborts startup and prints every offending key.
-     */
     @Override
     public void run(ApplicationArguments args) {
         load();
     }
-
-    /** Idempotent: the runner forces it eagerly, data access falls back to it lazily. */
     public synchronized void load() {
         if (loaded) {
             return;
@@ -117,9 +78,6 @@ public class ConfigKeyRegistry implements ApplicationRunner {
                             .toArray(String[]::new);
                     String domain = key.substring(0, key.indexOf('.'));
                     String leaf = key.substring(domain.length() + 1);
-                    // Resolved after the full row set is known (see installTopLevelKeys): the
-                    // longest declared prefix is the top-level key, which keeps dotted real keys
-                    // such as user-preference.layout.global distinct from nested model-config.defaults.*.
                     String topLevel = leaf;
                     return new KeyDecl(key, topLevel, type,
                             defaultText == null ? null
@@ -137,7 +95,6 @@ public class ConfigKeyRegistry implements ApplicationRunner {
             throw new IllegalStateException("config_keys validation failed:\n- "
                     + String.join("\n- ", constraintProblems));
         }
-
         Map<String, KeyDecl> keyed = new LinkedHashMap<>();
         Map<String, List<KeyDecl>> grouped = new LinkedHashMap<>();
         for (KeyDecl row : rows) {
@@ -147,7 +104,6 @@ public class ConfigKeyRegistry implements ApplicationRunner {
         Map<String, Map<String, String>> defaults = new LinkedHashMap<>();
         grouped.forEach((domain, declarations) -> defaults.put(domain,
                 ConfigKeySchemaSupport.assembleDefaults(domain, declarations, objectMapper)));
-
         this.byKey = Map.copyOf(keyed);
         Map<String, List<KeyDecl>> immutable = new LinkedHashMap<>();
         grouped.forEach((domain, declarations) -> immutable.put(domain, List.copyOf(declarations)));
@@ -156,7 +112,6 @@ public class ConfigKeyRegistry implements ApplicationRunner {
         this.loaded = true;
         log.info("Loaded {} config key declarations across {} domains", rows.size(), grouped.size());
     }
-
     public static ConfigKeyRegistry current() {
         ConfigKeyRegistry registry = current;
         if (registry == null) {
@@ -165,51 +120,39 @@ public class ConfigKeyRegistry implements ApplicationRunner {
         }
         return registry;
     }
-
-    /** Reads the declaration table on first use, so callers never observe an unloaded registry. */
     private ConfigKeyRegistry loaded() {
         if (!loaded) {
             load();
         }
         return this;
     }
-
     public KeyDecl declaration(String domain, String topLevelKey) {
         loaded();
         return byKey.get(domain + "." + topLevelKey);
     }
-
     public List<KeyDecl> rows(String domain) {
         loaded();
         return byDomain.getOrDefault(domain, List.of());
     }
-
     public List<KeyDecl> all() {
         loaded();
         return List.copyOf(byKey.values());
     }
-
     public boolean isDeclared(String domain, String topLevelKey) {
         return declaration(domain, topLevelKey) != null;
     }
-
-    /** Top-level keys of one domain (the lock-page candidate set). */
     public Set<String> topLevelKeys(String domain) {
         Set<String> keys = new TreeSet<>();
         rows(domain).forEach(row -> keys.add(row.topLevelKey()));
         return keys;
     }
-
-    /** Defaults for one domain, rendered as the string values the config table stores. */
     public Map<String, String> defaults(String domain) {
         loaded();
         return defaultsByDomain.getOrDefault(domain, Map.of());
     }
-
     public String defaultFor(String domain, String topLevelKey) {
         return defaults(domain).get(topLevelKey);
     }
-
     public Map<String, String> mergeDefaults(String domain, Map<String, String> resolved) {
         if (resolved == null) {
             return null;
@@ -218,8 +161,6 @@ public class ConfigKeyRegistry implements ApplicationRunner {
         applyDefaults(domain, merged);
         return merged;
     }
-
-    /** Blank rows mean "cleared", so they do not pin a key away from its declared default. */
     public void applyDefaults(String domain, Map<String, String> merged) {
         defaults(domain).forEach((key, value) -> {
             String current = merged.get(key);
@@ -228,8 +169,6 @@ public class ConfigKeyRegistry implements ApplicationRunner {
             }
         });
     }
-
-    /** Layer union for one top-level key (nested declarations contribute to their parent). */
     public Set<String> layers(String domain, String topLevelKey) {
         Set<String> layers = new LinkedHashSet<>();
         for (KeyDecl row : rows(domain)) {
@@ -239,15 +178,9 @@ public class ConfigKeyRegistry implements ApplicationRunner {
         }
         return layers;
     }
-
     public boolean keyWritable(String layer, String domain, String topLevelKey) {
         return layers(domain, topLevelKey).contains(layer);
     }
-
-    /**
-     * Domain-level layer gate. Model-config template keys are a key-level exception, so they are
-     * excluded here: the domain only counts as writable when a non-template key allows the layer.
-     */
     public boolean domainWritable(String layer, String domain) {
         for (KeyDecl row : rows(domain)) {
             if (ConfigPolicy.MODEL_CONFIG_DOMAIN.equals(domain)
@@ -260,19 +193,13 @@ public class ConfigKeyRegistry implements ApplicationRunner {
         }
         return false;
     }
-
-    /** Read gate: unlike the write gate, a template-only layer is readable. */
     public boolean domainReadable(String layer, String domain) {
         return rows(domain).stream().anyMatch(row -> row.layers().contains(layer));
     }
-
     public boolean canWrite(String layer, String domain, Map<String, String> entries) {
         if (!LAYERS.contains(layer)) {
             return false;
         }
-        // An empty body is a whole-unit clear, so it must satisfy the domain-level gate;
-        // treating "no keys" as "every key is writable" would open whole-unit clears on layers
-        // that only hold a key-level exception (workspace-default / model-config / templates).
         if (entries == null || entries.isEmpty()) {
             return domainWritable(layer, domain);
         }
@@ -283,12 +210,10 @@ public class ConfigKeyRegistry implements ApplicationRunner {
         }
         return true;
     }
-
     public boolean isInstanceOnlyKey(String domain, String topLevelKey) {
         Set<String> layers = layers(domain, topLevelKey);
         return !layers.isEmpty() && layers.equals(Set.of("instance"));
     }
-
     public Set<String> instanceOnlyKeys(String domain) {
         Set<String> keys = new TreeSet<>();
         topLevelKeys(domain).forEach(key -> {
@@ -298,59 +223,45 @@ public class ConfigKeyRegistry implements ApplicationRunner {
         });
         return keys;
     }
-
     public boolean isInstanceOnlyDomain(String domain) {
         Set<String> keys = topLevelKeys(domain);
         return !keys.isEmpty() && keys.stream().allMatch(key -> isInstanceOnlyKey(domain, key));
     }
-
     public boolean isExplicitOnlyKey(String domain, String topLevelKey) {
         KeyDecl row = declaration(domain, topLevelKey);
         return row != null && row.explicitOnly();
     }
-
     public boolean isExplicitOnlyDomain(String domain) {
         Set<String> keys = topLevelKeys(domain);
         return !keys.isEmpty() && keys.stream().allMatch(key -> isExplicitOnlyKey(domain, key));
     }
-
     public boolean isReadableByNonAdmin(String domain) {
         return rows(domain).stream().anyMatch(row -> row.layers().contains("user")
                 || row.layers().contains("workspace")
                 || row.layers().contains("workspace-default"));
     }
-
     public boolean isAdminLockApplicable(String domain) {
         return rows(domain).stream().anyMatch(KeyDecl::lockable);
     }
-
     public boolean hasNonInstanceLayer(String domain, String topLevelKey) {
         return layers(domain, topLevelKey).stream().anyMatch(layer -> !"instance".equals(layer));
     }
-
     public boolean isScalar(String domain, String topLevelKey) {
         KeyDecl row = declaration(domain, topLevelKey);
         return row != null && !"json".equals(row.type()) && !"array".equals(row.type());
     }
-
     public boolean lockable(String domain, String topLevelKey) {
         KeyDecl row = declaration(domain, topLevelKey);
         return row != null && row.lockable();
     }
-
-    /** Does this top-level key belong in the Session configuration document? */
     public boolean sessionSurface(String domain, String topLevelKey) {
         KeyDecl row = declaration(domain, topLevelKey);
         return row != null && row.sessionSurface();
     }
-
-    /** May a Session keep its own desired value for this top-level key? */
     public boolean sessionOverridable(String domain, String topLevelKey) {
         KeyDecl row = declaration(domain, topLevelKey);
         return row != null && row.sessionOverridable();
     }
-
-    /** The declaration's inheritance class, derived only from the declaration row. */
     ConfigMatrix.KeyClass matrixClass(String domain, String topLevelKey) {
         KeyDecl row = declaration(domain, topLevelKey);
         if (row == null) {
@@ -358,8 +269,6 @@ public class ConfigKeyRegistry implements ApplicationRunner {
         }
         return ConfigMatrix.classify(row, layers(domain, topLevelKey));
     }
-
-    /** {@code constraint.locked=clear} means a whole-row clear is forbidden. */
     public String blockedClearReason(String domain, String topLevelKey) {
         for (KeyDecl row : rows(domain)) {
             if (row.topLevelKey().equals(topLevelKey) && row.constraint().locked() != null) {
@@ -368,12 +277,9 @@ public class ConfigKeyRegistry implements ApplicationRunner {
         }
         return null;
     }
-
-    /** Single-source value validation; see {@link ConfigKeyValueValidator}. */
     public List<String> validateEntries(String domain, Map<String, String> entries) {
         return valueValidator.validateEntries(domain, entries);
     }
-
     private void validate(List<KeyDecl> rows, List<String> constraintProblems) {
         if (rows.isEmpty()) {
             throw new IllegalStateException("config_keys is empty; DEV-017 §2 declaration table is required");
@@ -412,14 +318,10 @@ public class ConfigKeyRegistry implements ApplicationRunner {
                 problems.add(required + ": required declaration has no default");
             }
         }
-        // Matrix consistency is appended by load(), after every row has a resolved top-level key.
     }
-
-    /** Member-type validation lives in {@link ConfigKeyValueValidator#parse}. */
     private Constraint parseConstraint(String text, String key, List<String> problems) {
         return valueValidator.parse(text, key, problems);
     }
-
     private Map<String, String> assembleDefaults(String domain, List<KeyDecl> declarations) {
         return ConfigKeySchemaSupport.assembleDefaults(domain, declarations, objectMapper);
     }

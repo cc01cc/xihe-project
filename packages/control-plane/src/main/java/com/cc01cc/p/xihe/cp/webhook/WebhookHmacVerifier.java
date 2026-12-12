@@ -1,19 +1,15 @@
 package com.cc01cc.p.xihe.cp.webhook;
 
 import org.springframework.stereotype.Component;
-
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
 import java.security.MessageDigest;
 
-/** Constant-time HMAC check over the exact raw bytes; no body re-serialization is involved. */
 @Component
 public class WebhookHmacVerifier {
-
     private static final String ALGORITHM = "HmacSHA256";
-
     public boolean matches(String secret, String timestamp, String nonce, byte[] rawBody,
                            String signatureHex) {
         if (secret == null || secret.isBlank() || signatureHex == null

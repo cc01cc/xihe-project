@@ -26,7 +26,6 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.transaction.support.TransactionTemplate;
-
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 import javax.sql.DataSource;
@@ -38,7 +37,6 @@ import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.UUID;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -48,24 +46,16 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-/**
- * * The webhook lane on real PostgreSQL. The HTTP status matrix lives in the MockMvc
- * controller test; this class proves the durable side — one receipt/event pair, exact-subscription
- * fan-out, and no domain start on the request thread.
- */
 class TriggerWebhookIntegrationTest {
-
     private static final ObjectMapper JSON = new ObjectMapper();
     private static final byte[] KEY = new byte[32];
     private static final Instant BASE_INSTANT = Instant.parse("2026-12-01T00:00:00Z");
     private static final MutableClock CLOCK = new MutableClock();
-
     static {
         for (int index = 0; index < KEY.length; index++) {
             KEY[index] = (byte) (index + 1);
         }
     }
-
     private static JdbcTemplate jdbc;
     private static TransactionTemplate transaction;
     private static TriggerEventStore eventStore;
@@ -75,31 +65,24 @@ class TriggerWebhookIntegrationTest {
     private static WebhookIngressService ingress;
     private static WebhookCrypto crypto;
     private static TriggerFanoutService fanout;
-
     private static final class MutableClock extends Clock {
-
         private Instant instant = BASE_INSTANT;
-
         @Override
         public ZoneId getZone() {
             return ZoneOffset.UTC;
         }
-
         @Override
         public Clock withZone(ZoneId zone) {
             return this;
         }
-
         @Override
         public Instant instant() {
             return instant;
         }
-
         void set(Instant value) {
             instant = value;
         }
     }
-
     @BeforeAll
     static void migrate() {
         TestDatabaseProvider.DatabaseRef database =
@@ -134,14 +117,12 @@ class TriggerWebhookIntegrationTest {
         fanout = new TriggerFanoutService(eventStore, deliveryStore, manager, 100,
                 new WebhookFanoutScope(endpointRows));
     }
-
     @BeforeEach
     void clean() {
         CLOCK.set(BASE_INSTANT);
         jdbc.execute("TRUNCATE webhook_receipts, webhook_endpoints, human_notifications, "
                 + "trigger_deliveries, trigger_subscriptions, trigger_events CASCADE");
     }
-
     @Test
     void endpointAndIngressWriteOneReceiptAndOneEventInTheCallerTransaction() throws Exception {
         Fixture fixture = fixture();
@@ -153,25 +134,21 @@ class TriggerWebhookIntegrationTest {
         String timestamp = Long.toString(CLOCK.instant().getEpochSecond());
         String nonce = "n-1";
         String eventId = "evt-1";
-
         WebhookIngressService.IngressResult result = ingress.accept(
                 created.endpoint().id(), timestamp, nonce, eventId,
                 sign(created.secret(), timestamp, nonce, body), "application/json",
                 body.getBytes(StandardCharsets.UTF_8));
-
         assertFalse(result.duplicate());
         assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM webhook_receipts", Integer.class));
         assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM trigger_events", Integer.class));
         assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM trigger_deliveries", Integer.class));
         assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM chat_runs", Integer.class));
         assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM workspace_jobs", Integer.class));
-
         String key = jdbc.queryForObject("SELECT event_key FROM trigger_events", String.class);
         assertEquals("webhook.received:" + created.endpoint().subscriptionId() + ":" + eventId, key);
         assertEquals(0, jdbc.queryForObject(
                 "SELECT COUNT(*) FROM trigger_events WHERE actor_kind <> 'system'", Integer.class));
     }
-
     @Test
     void duplicateEventIdIsIdempotentEvenWithAFreshNonce() throws Exception {
         Fixture fixture = fixture();
@@ -179,7 +156,6 @@ class TriggerWebhookIntegrationTest {
         String body = "{}";
         String timestamp = Long.toString(CLOCK.instant().getEpochSecond());
         String eventId = "evt-duplicate";
-
         UUID first = ingress.accept(created.endpoint().id(), timestamp, "nonce-a", eventId,
                 sign(created.secret(), timestamp, "nonce-a", body), "application/json",
                 body.getBytes(StandardCharsets.UTF_8)).eventId();
@@ -187,24 +163,20 @@ class TriggerWebhookIntegrationTest {
                 created.endpoint().id(), timestamp, "nonce-b", eventId,
                 sign(created.secret(), timestamp, "nonce-b", body), "application/json",
                 body.getBytes(StandardCharsets.UTF_8));
-
         assertEquals(first, second.eventId());
         assertTrue(second.duplicate());
         assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM trigger_events", Integer.class));
         assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM webhook_receipts", Integer.class));
     }
-
     @Test
     void replayNonceIsRejectedBeforeTheEventWrite() throws Exception {
         Fixture fixture = fixture();
         WebhookEndpointService.CreatedEndpointView created = endpoint(fixture);
         String body = "{}";
         String timestamp = Long.toString(CLOCK.instant().getEpochSecond());
-
         ingress.accept(created.endpoint().id(), timestamp, "same-nonce", "evt-1",
                 sign(created.secret(), timestamp, "same-nonce", body), "application/json",
                 body.getBytes(StandardCharsets.UTF_8));
-
         var replay = assertThrows(com.cc01cc.p.xihe.cp.config.CpApiException.class,
                 () -> ingress.accept(created.endpoint().id(), timestamp, "same-nonce", "evt-2",
                         sign(created.secret(), timestamp, "same-nonce", body), "application/json",
@@ -212,7 +184,6 @@ class TriggerWebhookIntegrationTest {
         assertEquals(409, replay.getStatus().value());
         assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM trigger_events", Integer.class));
     }
-
     @Test
     void timestampOutsideTheWindowIsRejectedBeforeAnyWrite() throws Exception {
         Fixture fixture = fixture();
@@ -220,7 +191,6 @@ class TriggerWebhookIntegrationTest {
         String body = "{}";
         String staleTimestamp = Long.toString(
                 CLOCK.instant().minusSeconds(301).getEpochSecond());
-
         var stale = assertThrows(com.cc01cc.p.xihe.cp.config.CpApiException.class,
                 () -> ingress.accept(created.endpoint().id(), staleTimestamp, "n-stale", "evt-stale",
                         sign(created.secret(), staleTimestamp, "n-stale", body), "application/json",
@@ -229,14 +199,12 @@ class TriggerWebhookIntegrationTest {
         assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM trigger_events", Integer.class));
         assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM webhook_receipts", Integer.class));
     }
-
     @Test
     void badSignatureIsRejectedBeforeAnyWrite() throws Exception {
         Fixture fixture = fixture();
         WebhookEndpointService.CreatedEndpointView created = endpoint(fixture);
         String timestamp = Long.toString(CLOCK.instant().getEpochSecond());
         String body = "{}";
-
         var rejected = assertThrows(com.cc01cc.p.xihe.cp.config.CpApiException.class,
                 () -> ingress.accept(created.endpoint().id(), timestamp, "n-bad", "evt-bad",
                         "00", "application/json", body.getBytes(StandardCharsets.UTF_8)));
@@ -244,14 +212,12 @@ class TriggerWebhookIntegrationTest {
         assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM trigger_events", Integer.class));
         assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM webhook_receipts", Integer.class));
     }
-
     @Test
     void workspaceBudgetIsSharedByEveryEndpointInThatWorkspace() throws Exception {
         Fixture first = fixture();
         WebhookEndpointService.CreatedEndpointView endpoint = endpoint(first);
         String body = "{}";
         String timestamp = Long.toString(CLOCK.instant().getEpochSecond());
-
         for (int index = 0; index < 60; index++) {
             ingress.accept(endpoint.endpoint().id(), timestamp, "n-" + index, "evt-" + index,
                     sign(endpoint.secret(), timestamp, "n-" + index, body), "application/json",
@@ -261,19 +227,16 @@ class TriggerWebhookIntegrationTest {
                 () -> ingress.accept(endpoint.endpoint().id(), timestamp, "n-over", "evt-over",
                         sign(endpoint.secret(), timestamp, "n-over", body), "application/json",
                         body.getBytes(StandardCharsets.UTF_8)));
-
         assertEquals(429, limited.getStatus().value());
         assertEquals(60, jdbc.queryForObject("SELECT COUNT(*) FROM trigger_events", Integer.class));
         assertEquals(60, jdbc.queryForObject("SELECT COUNT(*) FROM webhook_receipts", Integer.class));
     }
-
     @Test
     void oversizedBodyIsRejectedBeforeTheFactsAreWritten() throws Exception {
         Fixture fixture = fixture();
         WebhookEndpointService.CreatedEndpointView created = endpoint(fixture);
         String timestamp = Long.toString(CLOCK.instant().getEpochSecond());
         byte[] oversized = new byte[WebhookIngressService.MAX_BODY_BYTES + 1];
-
         var refused = assertThrows(com.cc01cc.p.xihe.cp.config.CpApiException.class,
                 () -> ingress.accept(created.endpoint().id(), timestamp, "n-big", "evt-big",
                         sign(created.secret(), timestamp, "n-big", ""), "application/json",
@@ -282,7 +245,6 @@ class TriggerWebhookIntegrationTest {
         assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM trigger_events", Integer.class));
         assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM webhook_receipts", Integer.class));
     }
-
     @Test
     void fanoutTargetsOnlyTheOwningSubscription() throws Exception {
         Fixture only = fixture();
@@ -291,14 +253,12 @@ class TriggerWebhookIntegrationTest {
         CLOCK.set(Instant.now());
         String body = "{}";
         String timestamp = Long.toString(CLOCK.instant().getEpochSecond());
-
         ingress.accept(a.endpoint().id(), timestamp, "a-1", "evt-a",
                 sign(a.secret(), timestamp, "a-1", body), "application/json",
                 body.getBytes(StandardCharsets.UTF_8));
         ingress.accept(b.endpoint().id(), timestamp, "b-1", "evt-b",
                 sign(b.secret(), timestamp, "b-1", body), "application/json",
                 body.getBytes(StandardCharsets.UTF_8));
-
         assertEquals(2, fanout.fanOutOnce());
         assertEquals(2, jdbc.queryForObject("""
                 SELECT COUNT(*) FROM trigger_deliveries d
@@ -339,7 +299,6 @@ class TriggerWebhookIntegrationTest {
                   AND e.source_id = 'evt-a'
                 """, UUID.class));
     }
-
     @Test
     void wakeAgentAndAdviseAreRefusedForWebhookSubscriptions() {
         Fixture fixture = fixture();
@@ -361,7 +320,6 @@ class TriggerWebhookIntegrationTest {
         assertTrue(TriggerTypes.actionAllowed(TriggerTypes.ActionKind.START_WORKSPACE_JOB,
                 TriggerTypes.EventType.WEBHOOK_RECEIVED));
     }
-
     @Test
     void externalEventIdAboveTheFixedEventKeyBudgetIsRefusedBeforeAnyWrite() throws Exception {
         Fixture fixture = fixture();
@@ -376,7 +334,6 @@ class TriggerWebhookIntegrationTest {
         assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM trigger_events", Integer.class));
         assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM webhook_receipts", Integer.class));
     }
-
     @Test
     void endpointSecretIsStoredOnlyAsCiphertextAndOneEndpointPerSubscription() {
         Fixture fixture = fixture();
@@ -396,13 +353,11 @@ class TriggerWebhookIntegrationTest {
         assertFalse(second.endpoint().subscriptionId()
                 .equals(created.endpoint().subscriptionId()));
     }
-
     private static WebhookEndpointService.CreatedEndpointView endpoint(Fixture fixture) {
         return endpoints.create(fixture.workspaceId(), fixture.userId(),
                 TriggerTypes.ActionKind.NOTIFY_HUMAN,
                 objectNode("selector", "self", "title", "External alert"));
     }
-
     private static String sign(String secret, String timestamp, String nonce, String body)
             throws Exception {
         Mac mac = Mac.getInstance("HmacSHA256");
@@ -415,7 +370,6 @@ class TriggerWebhookIntegrationTest {
         }
         return hex.toString();
     }
-
     private static ObjectNode objectNode(String... keyValues) {
         ObjectNode node = JSON.createObjectNode();
         for (int index = 0; index < keyValues.length; index += 2) {
@@ -423,7 +377,6 @@ class TriggerWebhookIntegrationTest {
         }
         return node;
     }
-
     private static Fixture fixture() {
         UUID userId = UUID.randomUUID();
         UUID workspaceId = UUID.randomUUID();
@@ -442,7 +395,6 @@ class TriggerWebhookIntegrationTest {
                         """, userId, workspaceId);
         return new Fixture(workspaceId, userId);
     }
-
     private record Fixture(UUID workspaceId, UUID userId) {
     }
 }

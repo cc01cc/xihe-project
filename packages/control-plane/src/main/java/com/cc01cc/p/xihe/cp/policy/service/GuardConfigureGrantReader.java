@@ -8,78 +8,38 @@ import com.cc01cc.p.xihe.cp.policy.repository.OrgUnitKind;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import tools.jackson.databind.JsonNode;
-
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 
-/**
- * Answers whether a guard holds an explicit {@code configure} grant scoped to
- * {@code org_unit:<中枢组>}, and whether the central group exists on its org path.
- *
- * <p><b>Where the grant is read from, and why not from the org-unit expander.</b> The rule is
- * "只有显式 grant 到 {@code org_unit:<中枢组>} 的 {@code configure} 类 atom 才允许 apply".
- * {@code OrgUnitGovernancePolicy} deliberately restricts org-unit role bindings to
- * three governance atoms, and the central group must not become a "超级部门"
- * (no automatic management authority). So a configure atom cannot arrive through an org-unit
- * role binding; it must be an <b>explicit grant row</b> whose subject is the guard principal and
- * whose permission resource names the central unit. This reader therefore reads the same grant
- * rows the authorization path evaluates ({@link GrantSources#EVALUATION_SOURCES}) and applies the
- * two conditions itself:</p>
- *
- * <ol>
- *   <li>the guard principal is an active member of the central group (or a unit below it on the
- *       same chain), i.e. the scope predicate {@code org_unit:<中枢组>} names;</li>
- *   <li>a granted permission is a configure-family atom whose resource pattern covers
- *       {@code org_unit:<centralGroupId>}.</li>
- * </ol>
- *
- * <p>A configure grant at workspace or instance scope (wildcard {@code *}) is deliberately
- * <b>not</b> accepted: the grant must be scoped to the central group, and treating a broader grant
- * as satisfying it would silently widen the apply surface.</p>
- */
-
 @Service
 public class GuardConfigureGrantReader {
-
-    /** The atoms treated as a "configure 类 atom". */
     public static final Set<String> CONFIGURE_ATOMS = Set.of(
             ToolFaceRegistry.ACTION_AGENT_CONFIGURE,
             ToolFaceRegistry.ACTION_AGENT_OWNER_CONFIGURE,
             ToolFaceRegistry.ACTION_SESSION_PERMISSION_CONFIGURE,
             ToolFaceRegistry.ACTION_MANAGE_WORKSPACE_POLICY);
-
-    /** The resource namespace used for the central group ({@code org_unit:<id>}). */
     public static final String ORG_UNIT_RESOURCE_PREFIX = "org_unit:";
-
     static final String MEMBER_AGENT_PRINCIPAL = "agent_principal";
     private static final int MAX_REFS = 8;
-
-    /** One guard's central-group facts. Empty sets mean "no grant", never "unknown, assume". */
     public record Snapshot(
             boolean centralMember,
             UUID centralGroupId,
             Set<String> centralConfigureAtoms,
             List<String> grantRefs) {
-
         public boolean configureGranted() {
             return centralMember && !centralConfigureAtoms.isEmpty();
         }
     }
-
     static final Snapshot NONE = new Snapshot(false, null, Set.of(), List.of());
-
     private final JdbcTemplate jdbc;
     private final OrgUnitGrantRowsRepository rows;
-
     public GuardConfigureGrantReader(JdbcTemplate jdbc, OrgUnitGrantRowsRepository rows) {
         this.jdbc = jdbc;
         this.rows = rows;
     }
-
-    /** Reads the guard's central-group membership and its explicit configure grant. Never caches. */
     public Snapshot snapshot(UUID guardPrincipalId) {
         if (guardPrincipalId == null) {
             return NONE;
@@ -111,18 +71,11 @@ public class GuardConfigureGrantReader {
                 }
             }
         } catch (RuntimeException unreadable) {
-            // Fail closed: an unreadable grant store is "no grant", never "granted".
             return NONE;
         }
         return new Snapshot(true, centralId, Set.copyOf(atoms),
                 refs.stream().distinct().limit(MAX_REFS).toList());
     }
-
-    /**
-     * The central unit on the guard's own org path. A guard is a member of one unit
-     * ({@code org_unit_members} primary key), so this is the stored {@code kind} of that unit or of
-     * an ancestor — {@code central} only, exactly the classification this class uses.
-     */
     private UUID centralGroupOnChain(UUID guardPrincipalId) {
         List<OrgUnitGrantRowsRepository.UnitRow> chain =
                 rows.memberUnitChain(MEMBER_AGENT_PRINCIPAL, guardPrincipalId);
@@ -135,16 +88,10 @@ public class GuardConfigureGrantReader {
                     return unit.id();
                 }
             } catch (RuntimeException unknownKind) {
-                // A stored value outside the closed set cannot make the guard central.
             }
         }
         return null;
     }
-
-    /**
-     * The guard's own grant rows under the evaluation source set. These are the rows an
-     * authorization decision already reads; this reader adds no second grant store.
-     */
     private List<com.cc01cc.p.xihe.cp.policy.entity.AuthorizationGrant> grantsOf(UUID principalId) {
         return jdbc.query("""
                 SELECT id, granter_type, granter_id, subject_type, subject_id, permissions::text
@@ -172,26 +119,10 @@ public class GuardConfigureGrantReader {
             return grant;
         }, principalId, String.join(",", GrantSources.EVALUATION_SOURCES));
     }
-
-    /**
-     * Does a stored resource pattern cover the central-group resource?
-     *
-     * <p>STRICT on purpose: only the exact {@code org_unit:<centralId>} spelling counts. The
-     * wildcard {@code *} covers it in the evaluator, but the rule requires the grant to be scoped
-     * to the central group; accepting {@code *} here would let an instance-wide configure grant
-     * satisfy a central-group rule.</p>
-     */
-
     static boolean resourceCovers(String grantedResource, String required) {
         return grantedResource != null && required != null
                 && grantedResource.strip().equals(required);
     }
-
-    /**
-     * {@code grants.permissions} is a JSON <b>array</b> ({@code [{actionClass, resource?}]}), not
-     * an object. Parsing it with the object-only helper failed closed into "no grant" the first
-     * time this reader ran; the array parser here is the shape the column actually stores.
-     */
     private static JsonNode permissions(String json) {
         try {
             if (json == null || json.isBlank()) {
@@ -206,7 +137,6 @@ public class GuardConfigureGrantReader {
             throw new IllegalArgumentException("grants.permissions is invalid", invalid);
         }
     }
-
     private static final tools.jackson.databind.ObjectMapper PERMISSION_MAPPER =
             new tools.jackson.databind.ObjectMapper();
 }

@@ -9,31 +9,18 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-/** Split out of ChatController; reaches the controller through {@code c}. */
 class ChatRunSupport {
     private final ChatController c;
-
     ChatRunSupport(ChatController c) {
         this.c = c;
     }
-
     static boolean isSelfParticipant(SessionParticipant row, String userId) {
         return row != null && isSelfPrincipal(row.getPrincipalId(), userId);
     }
-
     static boolean isSelfPrincipal(java.util.UUID principalId, String userId) {
         return principalId != null && userId != null
                 && userId.equalsIgnoreCase(principalId.toString());
     }
-
-    /**
-     * Does this Session have an eligible <b>agent</b> recipient? The roster always holds the
-     * human owner, so "any participant" is the wrong question — answer 400
-     * {@code NO_RECIPIENT} only when no enabled AGENT participant can answer,
-     * before {@code admissionSnapshot} / model resolution, so an agent-less session is never
-     * reported as a binding failure. A roster read failure is fail-open: a DB fault must not be
-     * re-labelled as "no recipient".
-     */
     boolean hasAgentRecipient(String userId, String workspaceId, String sessionId) {
         try {
             return c.sessionParticipantService.list(userId, workspaceId, sessionId)
@@ -47,7 +34,6 @@ class ChatRunSupport {
             return true;
         }
     }
-
     boolean hasHumanOnlyTargetSelection(String sessionId, List<UUID> targetParticipantIds) {
         if (targetParticipantIds == null || targetParticipantIds.isEmpty()) {
             return false;
@@ -66,13 +52,6 @@ class ChatRunSupport {
         }
         return true;
     }
-
-    /**
-     * A Run's answering identity is exactly its TO target. No {@code respond_policy} scan and no
-     * single-role fallback exists — a Session's default TO set is the only non-explicit source
-     * of multiple responders, and it is resolved by
-     * {@code SessionDefaultToService} before this point.
-     */
     List<SessionParticipantService.Responder> respondersFor(String sessionId,
                                                            String responderParticipantId) {
         if (responderParticipantId == null || responderParticipantId.isBlank()) {
@@ -83,7 +62,6 @@ class ChatRunSupport {
                         responderParticipantId);
         return explicit == null ? List.of() : List.of(explicit);
     }
-
     List<MentionParser.RosterEntry> mentionRoster(String userId, String workspaceId,
                                                           String sessionId) {
         try {
@@ -91,8 +69,6 @@ class ChatRunSupport {
             for (com.cc01cc.p.xihe.cp.chat.service.SessionParticipantService.ParticipantView view
                     : c.sessionParticipantService.list(userId, workspaceId, sessionId).participants()) {
                 if (isSelfPrincipal(view.principalId(), userId)) {
-                    // Observable, not silent: the cc path can only report "not_in_roster" for this id,
-                    // so the reason it was dropped has to be stated where it is dropped.
                     ChatController.logger.info("[LIFECYCLE] service=cp event=mention_roster_self_excluded requestId={} "
                                     + "sessionId={} participantId={}", requestIdOrNull(), sessionId,
                             view.participantId());
@@ -103,21 +79,15 @@ class ChatRunSupport {
             }
             return entries;
         } catch (RuntimeException noRoster) {
-            // A roster failure must be VISIBLE — silently returning an empty roster degrades a
-            // DB/permission fault into "@mention suppression quietly stopped working" with no alert.
-            // The dispatch still proceeds (chat must not die because the roster is unreadable), but the
-            // warn line is greppable: event=mention_roster_unavailable.
             ChatController.logger.warn("[LIFECYCLE] service=cp event=mention_roster_unavailable sessionId={} "
                             + "requestId={} reason={}", sessionId, requestIdOrNull(),
                     noRoster.getClass().getSimpleName());
             return List.of();
         }
     }
-
     static String requestIdOrNull() {
         return org.slf4j.MDC.get(com.cc01cc.p.xihe.cp.logging.RequestIdFilter.MDC_KEY);
     }
-
     void attachPathMentions(Map<String, Object> agentRequest, String sessionId,
                                     String userId, String workspaceId, String content) {
         if (content == null || !content.contains("@")) {
@@ -127,7 +97,6 @@ class ChatRunSupport {
         com.cc01cc.p.xihe.cp.context.service.MentionPathResolver.Resolution resolution =
                 c.mentionPathResolver.resolve(sessionId, userId, workspaceId, content,
                         token -> !MentionParser.parse("@" + token, roster).mentions().isEmpty());
-        // Defensive: unit tests build this controller with a bare mock (resolve → null).
         if (resolution == null || resolution.entries().isEmpty()) {
             return;
         }
@@ -143,12 +112,10 @@ class ChatRunSupport {
         }
         agentRequest.put("pathMentions", payload);
     }
-
     List<com.cc01cc.p.xihe.cp.files.dto.AttachmentInfo> resolveAdmittedAttachments(String attachmentsJson)
             throws java.io.IOException {
         return c.chatAttachmentService.resolveAdmittedMessageAttachments(attachmentsJson);
     }
-
     List<String> extractAttachmentIds(Map<String, Object> request) {
         Object raw = request.get("attachments");
         if (raw == null) {
@@ -162,14 +129,12 @@ class ChatRunSupport {
         }
         return List.of();
     }
-
     String requestHash(String content, String provider, String model,
                                String toolMode, List<String> attachmentIds,
                                Map<String, Integer> toolTimeouts, String agentPrincipalId, String branchId) {
         return ChatRequestHash.calculate(c.objectMapper, content, provider, model,
                 toolMode, attachmentIds, toolTimeouts, agentPrincipalId, branchId);
     }
-
     String requestHash(String content, String provider, String model,
                                String toolMode, List<String> attachmentIds,
                                Map<String, Integer> toolTimeouts, String agentPrincipalId, String branchId,
@@ -178,7 +143,6 @@ class ChatRunSupport {
                 toolMode, attachmentIds, toolTimeouts, agentPrincipalId, branchId,
                 toParticipantIds);
     }
-
     static Map<String, String> targetEntry(WakeFanOutService.TargetedFailure target) {
         Map<String, String> entry = new LinkedHashMap<>(4);
         entry.put("participantId", target.participantId());
@@ -188,7 +152,6 @@ class ChatRunSupport {
         }
         return entry;
     }
-
     static SessionParticipant firstAgentTarget(List<SessionParticipant> targets) {
         for (SessionParticipant row : targets) {
             if (SessionParticipant.KIND_AGENT.equals(row.getPrincipalKind())) {
@@ -197,7 +160,6 @@ class ChatRunSupport {
         }
         return null;
     }
-
     void putTargetBuckets(Map<String, Object> body, WakeFanOutService.TargetedWake targeted,
                                   List<String> runIds, int requestedTargets, String sessionId,
                                   String runId) {
@@ -214,14 +176,6 @@ class ChatRunSupport {
                     .forEach(suppressed -> suppressedTargets.add(targetEntry(suppressed)));
         }
         body.put("runIds", runIds);
-
-        // FIVE explicit buckets, one
-        // invariant — runIds + failed + deferred + notified + suppressed = requested targets.
-        // Deferred = queued (a follow-up item waits for a slot); notified = a HUMAN target
-        // whose delivery IS the notification (outcome=notify, no run); suppressed = the
-        // target was deliberately not woken (muted config / judge declined / policy refused)
-        // with nothing gone wrong; failed = a real dispatch error. None is ever silent, and
-        // only failed logs at ERROR.
         if (!deferredTargets.isEmpty()) {
             body.put("deferredTargets", deferredTargets);
             ChatController.logger.info("[LIFECYCLE] service=cp event=to_fanout_deferred sessionId={} runId={} "
@@ -238,8 +192,6 @@ class ChatRunSupport {
                     notifiedTargets.size(), suppressedTargets.size());
         }
         if (!suppressedTargets.isEmpty()) {
-            // INFO, not ERROR — a muted / judge-declined / policy-refused target is
-            // not a malfunction. The detail token says which of the three it was.
             body.put("suppressedTargets", suppressedTargets);
             ChatController.logger.info("[LIFECYCLE] service=cp event=to_fanout_suppressed sessionId={} "
                             + "runId={} targets={} dispatched={} deferred={} failed={} "
@@ -265,7 +217,6 @@ class ChatRunSupport {
                     notifiedTargets.size(), suppressedTargets.size());
         }
     }
-
     static Map<String, Object> runAcceptedBody(ChatRun run, String status, String sessionId,
                                                        java.util.UUID messageId, String runId, String reason) {
         Map<String, Object> body = new LinkedHashMap<>();
@@ -281,7 +232,6 @@ class ChatRunSupport {
                 ? null : run.getAgentPrincipalId().toString());
         return body;
     }
-
     Map<String, Object> runResponse(ChatSubmissionService.SubmissionReplay run) {
         Map<String, Object> response = new LinkedHashMap<>();
         response.put("status", run.status());

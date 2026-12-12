@@ -1,7 +1,6 @@
 package com.cc01cc.p.xihe.cp.oauth;
 
 import com.cc01cc.p.xihe.cp.integration.WorkspaceFixture;
-
 import java.io.IOException;
 import java.io.OutputStream;
 import java.net.InetSocketAddress;
@@ -17,7 +16,6 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
-
 import com.cc01cc.p.xihe.cp.AbstractIntegrationTest;
 import com.cc01cc.p.xihe.cp.auth.AuthResponse;
 import com.cc01cc.p.xihe.cp.auth.RegisterRequest;
@@ -48,58 +46,39 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.client.HttpServerErrorException;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * * PostgreSQL suite: rotation under forced lock contention (real {@code SELECT ... FOR UPDATE}
- * * serialization; H2 cannot express the lock semantics) and the lock wait timeout surfacing as
- * * 503 {@code OPERATION_LOCK_TIMEOUT} at the HTTP edge.
- */
 class OAuthBrokerLockTimeoutIntegrationTest extends AbstractIntegrationTest {
-
     @Autowired
     private WorkspaceFixture workspaceFixture;
-
     private static final String SCOPE = "mcp:tools";
-
     @DynamicPropertySource
     static void lockTimeout(DynamicPropertyRegistry registry) {
         registry.add("cp.lock-timeout-ms", () -> "1000");
     }
-
     @Autowired
     private OAuthCredentialService service;
-
     @Autowired
     private OAuthCredentialRepository credentialRepository;
-
     @Autowired
     private McpServerRepository mcpServerRepository;
-
     @Autowired
     private WorkspaceRepository workspaceRepository;
-
     @Autowired
     private UserRepository userRepository;
-
     @Autowired
     private EnvelopeEncryptionService encryption;
-
     @Autowired
     private PlatformTransactionManager transactionManager;
-
     @Value("${cp.runtime-service-token:}")
     private String runtimeServiceToken;
-
     private ProviderStub provider;
     private String userId;
     private String workspaceId;
     private String serverId;
-
     @BeforeEach
     void setUp() throws Exception {
         String email = "oauth-broker-" + UUID.randomUUID().toString().substring(0, 8) + "@test.com";
@@ -111,7 +90,6 @@ class OAuthBrokerLockTimeoutIntegrationTest extends AbstractIntegrationTest {
         User user = userRepository.findByEmail(email).orElseThrow();
         userId = user.getId().toString();
         workspaceId = workspaceFixture.ensureOwnedWorkspace(user.getId()).getId().toString();
-
         provider = new ProviderStub();
         serverId = UUID.randomUUID().toString();
         McpServer server = new McpServer(workspaceId, "pg-broker-server", "https://broker.example/mcp");
@@ -119,7 +97,6 @@ class OAuthBrokerLockTimeoutIntegrationTest extends AbstractIntegrationTest {
         server.setEnabled(true);
         mcpServerRepository.save(server);
     }
-
     @AfterEach
     void tearDown() {
         if (provider != null) {
@@ -127,7 +104,6 @@ class OAuthBrokerLockTimeoutIntegrationTest extends AbstractIntegrationTest {
             provider = null;
         }
     }
-
     private void credential(String refreshToken) {
         OAuthCredential credential = new OAuthCredential();
         credential.setUserId(userId);
@@ -143,11 +119,9 @@ class OAuthBrokerLockTimeoutIntegrationTest extends AbstractIntegrationTest {
         credential.setStatus("AUTHORIZED");
         credentialRepository.save(credential);
     }
-
     @Test
     void s4TwoRefreshesUnderContentionSerializeOnTheCredentialRow() throws Exception {
         credential("refresh-1");
-
         LockHolder holder = holdLock();
         ExecutorService pool = Executors.newFixedThreadPool(2);
         Future<OAuthCredentialService.RefreshResult> first;
@@ -165,11 +139,9 @@ class OAuthBrokerLockTimeoutIntegrationTest extends AbstractIntegrationTest {
         } finally {
             holder.close();
         }
-
         OAuthCredentialService.RefreshResult firstResult = first.get(20, TimeUnit.SECONDS);
         OAuthCredentialService.RefreshResult secondResult = second.get(20, TimeUnit.SECONDS);
         pool.shutdownNow();
-
         assertEquals(2, provider.refreshRequests.get(), "both refreshes must reach the provider");
         assertEquals(0, provider.invalidGrantResponses.get(),
                 "the row lock must prevent two refreshes from consuming the same refresh token");
@@ -179,7 +151,6 @@ class OAuthBrokerLockTimeoutIntegrationTest extends AbstractIntegrationTest {
         assertEquals("refresh-1", provider.presentedTokens.get(0));
         assertEquals(provider.issuedTokens.get(0), provider.presentedTokens.get(1),
                 "the second refresh must present what the first one returned (serial rotation chain)");
-
         OAuthCredential stored = credentialRepository
                 .findByUserIdAndWorkspaceIdAndServerId(userId, workspaceId, serverId).orElseThrow();
         String storedRefresh = encryption.decrypt(stored.getRefreshTokenCiphertext(),
@@ -187,7 +158,6 @@ class OAuthBrokerLockTimeoutIntegrationTest extends AbstractIntegrationTest {
         assertEquals(provider.issuedTokens.get(1), storedRefresh,
                 "ciphertext must hold the last valid rotation");
     }
-
     @Test
     void lockWaitTimeoutSurfacesAs503OperationLockTimeoutAndRecovers() throws Exception {
         credential("refresh-1");
@@ -196,7 +166,6 @@ class OAuthBrokerLockTimeoutIntegrationTest extends AbstractIntegrationTest {
         headers.setBearerAuth(runtimeServiceToken);
         Map<String, String> body = Map.of(
                 "userId", userId, "workspaceId", workspaceId, "serverId", serverId, "scope", SCOPE);
-
         try (LockHolder ignored = holdLock()) {
             long start = System.nanoTime();
             HttpServerErrorException error = assertThrows(HttpServerErrorException.class, () ->
@@ -209,26 +178,22 @@ class OAuthBrokerLockTimeoutIntegrationTest extends AbstractIntegrationTest {
             assertTrue(elapsedMs >= 500, "lock timeout must be applied (elapsed=" + elapsedMs + "ms)");
             assertTrue(elapsedMs < 5_000, "wait must be bounded (elapsed=" + elapsedMs + "ms)");
         }
-
         ResponseEntity<Map> ok = restClient.exchange(baseUrl + "/internal/v1/oauth/token", HttpMethod.POST,
                 new HttpEntity<>(body, headers), Map.class);
         assertEquals(HttpStatus.OK, ok.getStatusCode(), "retry after lock release must succeed");
         assertEquals(1, provider.refreshRequests.get());
     }
-
     private LockHolder holdLock() throws InterruptedException {
         return new LockHolder(transactionManager,
                 () -> credentialRepository.findForUpdate(userId, workspaceId, serverId)
                         .orElseThrow(() -> new IllegalStateException("credential row missing")));
     }
-
     private static final class LockHolder implements AutoCloseable {
         private final ExecutorService executor = Executors.newSingleThreadExecutor();
         private final CountDownLatch held = new CountDownLatch(1);
         private final CountDownLatch release = new CountDownLatch(1);
         private final Future<?> future;
         private boolean closed;
-
         private LockHolder(PlatformTransactionManager transactionManager, Runnable acquire)
                 throws InterruptedException {
             this.future = executor.submit(() -> new TransactionTemplate(transactionManager).execute(status -> {
@@ -245,7 +210,6 @@ class OAuthBrokerLockTimeoutIntegrationTest extends AbstractIntegrationTest {
                 throw new IllegalStateException("lock holder did not acquire the row lock in time");
             }
         }
-
         @Override
         public void close() {
             if (closed) {
@@ -262,8 +226,6 @@ class OAuthBrokerLockTimeoutIntegrationTest extends AbstractIntegrationTest {
             }
         }
     }
-
-    /** Rotating provider stub; re-using a consumed refresh token yields invalid_grant. */
     private static final class ProviderStub implements AutoCloseable {
         private final HttpServer server;
         private final ExecutorService pool = Executors.newFixedThreadPool(2);
@@ -272,7 +234,6 @@ class OAuthBrokerLockTimeoutIntegrationTest extends AbstractIntegrationTest {
         private final List<String> presentedTokens = new CopyOnWriteArrayList<>();
         private final List<String> issuedTokens = new CopyOnWriteArrayList<>();
         private volatile String currentRefresh = "refresh-1";
-
         private ProviderStub() throws IOException {
             server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
             server.setExecutor(pool);
@@ -299,17 +260,14 @@ class OAuthBrokerLockTimeoutIntegrationTest extends AbstractIntegrationTest {
             });
             server.start();
         }
-
         private String tokenEndpoint() {
             return "http://127.0.0.1:" + server.getAddress().getPort() + "/token";
         }
-
         @Override
         public void close() {
             server.stop(0);
             pool.shutdownNow();
         }
-
         private static void respond(HttpExchange exchange, int status, String body) throws IOException {
             byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
             exchange.getResponseHeaders().add("Content-Type", "application/json");
@@ -318,7 +276,6 @@ class OAuthBrokerLockTimeoutIntegrationTest extends AbstractIntegrationTest {
                 out.write(bytes);
             }
         }
-
         private static String param(String body, String name) {
             for (String pair : body.split("&")) {
                 String[] parts = pair.split("=", 2);

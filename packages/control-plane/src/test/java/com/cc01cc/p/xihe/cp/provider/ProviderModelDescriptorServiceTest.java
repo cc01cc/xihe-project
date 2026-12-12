@@ -7,7 +7,6 @@ import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.node.ObjectNode;
 import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.Test;
-
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
@@ -15,7 +14,6 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicInteger;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.mockito.ArgumentMatchers.any;
@@ -25,10 +23,8 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 class ProviderModelDescriptorServiceTest {
-
     private static final UUID USER = UUID.randomUUID();
     private static final UUID WORKSPACE = UUID.randomUUID();
-
     @Test
     void crossOriginDiscoveryDoesNotCarryCredential() throws Exception {
         List<String> authorization = new CopyOnWriteArrayList<>();
@@ -49,10 +45,8 @@ class ProviderModelDescriptorServiceTest {
             when(harness.credentials.decryptForUse(
                     connection.getCredentialId(), USER.toString(), WORKSPACE.toString()))
                     .thenReturn("sk-secret");
-
             Map<String, Object> result = harness.service.scopedModelCatalog(
                     USER.toString(), WORKSPACE.toString());
-
             Map<?, ?> provider = (Map<?, ?>) ((Map<?, ?>) result.get("providers"))
                     .get(connection.getId().toString());
             assertEquals("ready", provider.get("status"));
@@ -63,7 +57,6 @@ class ProviderModelDescriptorServiceTest {
             server.stop(0);
         }
     }
-
     @Test
     void sameOriginDiscoveryCarriesCredential() throws Exception {
         List<String> authorization = new CopyOnWriteArrayList<>();
@@ -85,16 +78,13 @@ class ProviderModelDescriptorServiceTest {
             when(harness.credentials.decryptForUse(
                     connection.getCredentialId(), USER.toString(), WORKSPACE.toString()))
                     .thenReturn("sk-secret");
-
             harness.service.scopedModelCatalog(USER.toString(), WORKSPACE.toString());
-
             assertEquals(List.of("Bearer sk-secret"), authorization);
             assertEquals(List.of("Xihe"), titles);
         } finally {
             server.stop(0);
         }
     }
-
     @Test
     void remoteDiscoveryPreservesModelMetadata() throws Exception {
         HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
@@ -116,10 +106,8 @@ class ProviderModelDescriptorServiceTest {
             when(harness.credentials.decryptForUse(
                     connection.getCredentialId(), USER.toString(), WORKSPACE.toString()))
                     .thenReturn("sk-secret");
-
             Map<String, Object> result = harness.service.scopedModelCatalog(
                     USER.toString(), WORKSPACE.toString());
-
             Map<?, ?> provider = (Map<?, ?>) ((Map<?, ?>) result.get("providers"))
                     .get(connection.getId().toString());
             Map<?, ?> model = (Map<?, ?>) ((List<?>) provider.get("models")).getFirst();
@@ -133,7 +121,6 @@ class ProviderModelDescriptorServiceTest {
             server.stop(0);
         }
     }
-
     @Test
     void autoDiscoveryFallsBackToManualModels() throws Exception {
         HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
@@ -150,10 +137,8 @@ class ProviderModelDescriptorServiceTest {
             connection.setCredentialId(null);
             Harness harness = harness(connection, true);
             when(harness.catalog.requiresCredential("deepseek")).thenReturn(false);
-
             Map<String, Object> result = harness.service.scopedModelCatalog(
                     USER.toString(), WORKSPACE.toString());
-
             Map<?, ?> provider = (Map<?, ?>) ((Map<?, ?>) result.get("providers"))
                     .get(connection.getId().toString());
             assertEquals("ready", provider.get("status"));
@@ -163,7 +148,6 @@ class ProviderModelDescriptorServiceTest {
             server.stop(0);
         }
     }
-
     @Test
     void catalogCacheIsReusedAndExplicitRefreshBypassesIt() throws Exception {
         AtomicInteger requests = new AtomicInteger();
@@ -183,34 +167,28 @@ class ProviderModelDescriptorServiceTest {
             when(harness.credentials.decryptForUse(
                     connection.getCredentialId(), USER.toString(), WORKSPACE.toString()))
                     .thenReturn("sk-secret");
-
             harness.service.scopedModelCatalog(USER.toString(), WORKSPACE.toString());
             harness.service.scopedModelCatalog(USER.toString(), WORKSPACE.toString());
             assertEquals(1, requests.get());
-
             harness.service.scopedModelCatalog(USER.toString(), WORKSPACE.toString(), true);
             assertEquals(2, requests.get());
         } finally {
             server.stop(0);
         }
     }
-
     @Test
     void privateBaseUrlIsRejectedBeforeProviderEgress() {
         ProviderConnection connection = connection("https://10.0.0.1/v1", null);
         connection.setCredentialId(null);
         Harness harness = harness(connection, false);
         when(harness.catalog.requiresCredential("deepseek")).thenReturn(false);
-
         Map<String, Object> result = harness.service.scopedModelCatalog(
                 USER.toString(), WORKSPACE.toString());
-
         Map<?, ?> provider = (Map<?, ?>) ((Map<?, ?>) result.get("providers"))
                 .get(connection.getId().toString());
         assertEquals("unreachable", provider.get("status"));
         assertEquals("LLM_PROVIDER_UNREACHABLE", provider.get("reasonCode"));
     }
-
     private static Harness harness(ProviderConnection connection, boolean allowLoopback) {
         ProviderConnectionService connections = mock(ProviderConnectionService.class);
         ProviderCredentialAccess credentials = mock(ProviderCredentialAccess.class);
@@ -239,7 +217,6 @@ class ProviderModelDescriptorServiceTest {
                 new ProviderModelCatalogCache());
         return new Harness(service, credentials, catalog);
     }
-
     private static ProviderConnection connection(String baseUrl, String discoveryUrl) {
         ProviderConnection connection = new ProviderConnection();
         connection.setId(UUID.randomUUID());
@@ -259,7 +236,6 @@ class ProviderModelDescriptorServiceTest {
         connection.setRevision(1L);
         return connection;
     }
-
     private record Harness(ProviderModelDescriptorService service,
                            ProviderCredentialAccess credentials,
                            ProviderCatalogService catalog) {

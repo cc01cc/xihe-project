@@ -15,31 +15,20 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
-
 import java.util.UUID;
 import java.util.Set;
 
-/**
- * The read/write face of the instance manifest: {@code GET/PATCH /api/v1/instance/manifest}.
- *
- * <p>The endpoint is instance-scoped: the actor must already be authenticated; read requires
- * {@code READ_INSTANCE_CONTENT}, write requires {@code WRITE_INSTANCE_CONTENT}. The request
- * body never carries an instance id, so a tab cannot redirect the edit at another instance.</p>
- */
 @RestController
 public class InstanceManifestController {
-
     private final InstanceManifestService service;
     private final RequesterAuthority authority;
     private final ObjectMapper objectMapper;
-
     public InstanceManifestController(InstanceManifestService service, RequesterAuthority authority,
                                       ObjectMapper objectMapper) {
         this.service = service;
         this.authority = authority;
         this.objectMapper = objectMapper;
     }
-
     @PreAuthorize("isAuthenticated()")
     @GetMapping("/api/v1/instance/manifest")
     public ResponseEntity<?> read() {
@@ -57,7 +46,6 @@ public class InstanceManifestController {
                     error.getStatus(), error.getCode(), error.getMessage());
         }
     }
-
     @PreAuthorize("isAuthenticated()")
     @PatchMapping("/api/v1/instance/manifest")
     public ResponseEntity<?> patch(
@@ -83,7 +71,6 @@ public class InstanceManifestController {
                     error.getStatus(), error.getCode(), error.getMessage());
         }
     }
-
     private InstanceManifestWire.Patch parsePatch(String raw) {
         JsonNode root;
         try {
@@ -111,11 +98,9 @@ public class InstanceManifestController {
         }
         return objectMapper.treeToValue(root, InstanceManifestWire.Patch.class);
     }
-
     private static String etag(InstanceManifestWire.View view) {
         return '"' + view.sha256() + '"';
     }
-
     private static UUID currentUserId() {
         String raw = TenantContext.getUserId();
         if (raw == null || raw.isBlank()) {

@@ -3,7 +3,6 @@ package com.cc01cc.p.xihe.cp.egress;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
-
 import java.net.InetAddress;
 import java.net.URI;
 import java.net.UnknownHostException;
@@ -12,27 +11,12 @@ import java.util.Locale;
 import java.util.Objects;
 import java.util.function.Supplier;
 
-/**
- * Shared structural policy for CP-originated provider and discovery requests.
- *
- * <p>The policy deliberately separates URL shape, host allowlisting and DNS address classification.
- * Callers may allow an unresolvable host while saving a connection, but the HTTP path must use
- * {@code allowUnresolvable=false} so a transient DNS failure is not mistaken for a trusted public
- * endpoint.</p>
- */
 @Component
 public class OutboundUrlPolicy {
-
     @FunctionalInterface
     interface AddressResolver {
         List<InetAddress> resolve(String host) throws UnknownHostException;
     }
-
-    /**
-     * One immutable evaluation of provider egress configuration. Every policy call obtains a current
-     * snapshot (DB-backed instance config or the fixed test rules) so a config write applies to the
-     * next request, not the next JVM.
-     */
     public record EgressRules(
             List<EgressEndpointRules.EndpointRule> allowedEndpoints,
             boolean allowLoopback,
@@ -43,10 +27,8 @@ public class OutboundUrlPolicy {
             webFetchAllowedHosts = List.copyOf(webFetchAllowedHosts);
         }
     }
-
     private final Supplier<EgressRules> rulesSource;
     private final AddressResolver addressResolver;
-
     @Autowired
     public OutboundUrlPolicy(
             @Value("${cp.egress.web-fetch-allowed-hosts:}") String webFetchAllowedHosts,
@@ -55,76 +37,49 @@ public class OutboundUrlPolicy {
         this(new ProviderEgressConfigReader(configService)::current,
                 OutboundUrlPolicy::resolveByName, EgressEndpointRules.parseHosts(webFetchAllowedHosts));
     }
-
     OutboundUrlPolicy(String allowedHosts, boolean allowLoopback,
             String webFetchAllowedHosts, AddressResolver addressResolver) {
         this(allowedHosts, allowLoopback, false, webFetchAllowedHosts, addressResolver);
     }
-
     OutboundUrlPolicy(String allowedHosts, boolean allowLoopback, boolean allowPrivate,
             String webFetchAllowedHosts, AddressResolver addressResolver) {
         this(() -> fixedRules(allowedHosts, allowLoopback, allowPrivate, webFetchAllowedHosts),
                 addressResolver);
     }
-
     public OutboundUrlPolicy(String allowedHosts, boolean allowLoopback) {
         this(allowedHosts, allowLoopback, false, "", OutboundUrlPolicy::resolveByName);
     }
-
     public OutboundUrlPolicy(
             String allowedHosts, boolean allowLoopback, String webFetchAllowedHosts) {
         this(allowedHosts, allowLoopback, false, webFetchAllowedHosts,
                 OutboundUrlPolicy::resolveByName);
     }
-
     public OutboundUrlPolicy(String allowedHosts, boolean allowLoopback, boolean allowPrivate) {
         this(allowedHosts, allowLoopback, allowPrivate, "", OutboundUrlPolicy::resolveByName);
     }
-
     private OutboundUrlPolicy(Supplier<EgressRules> rulesSource, AddressResolver addressResolver,
             List<String> webFetchAllowedHosts) {
         this.rulesSource = Objects.requireNonNull(rulesSource, "rulesSource");
         this.addressResolver = Objects.requireNonNull(addressResolver, "addressResolver");
         Objects.requireNonNull(webFetchAllowedHosts, "webFetchAllowedHosts");
     }
-
-    /** Test seam: construct an instance whose rules are read on every call. */
     OutboundUrlPolicy(Supplier<EgressRules> rulesSource, AddressResolver addressResolver) {
         this(rulesSource, addressResolver, List.of());
     }
-
     private static EgressRules fixedRules(String allowedHosts, boolean allowLoopback,
             boolean allowPrivate, String webFetchAllowedHosts) {
         return new EgressRules(OutboundUrlPolicy.parseEndpointRulesForConfig(allowedHosts),
                 allowLoopback, allowPrivate, EgressEndpointRules.parseHosts(webFetchAllowedHosts));
     }
-
     private EgressRules rules() {
         return rulesSource.get();
     }
-
-    /**
-     * Validate an outbound URL before it is persisted or used.
-     *
-     * @param allowUnresolvable true while saving a connection whose DNS may not be available in the
-     *                          editing environment
-     */
     public URI requireSafe(String value, String field, boolean allowUnresolvable) {
         return resolve(value, field, allowUnresolvable).uri();
     }
-
-    /**
-     * Resolve a URL for an actual outbound connection and freeze every address the policy accepted.
-     * The transport must connect to one of these addresses without resolving the host again.
-     */
     public OutboundTarget resolveForConnection(String value, String field) {
         return resolveForEndpoint(value, field).target();
     }
-
-    /**
-     * Resolve and classify a provider endpoint. The returned address list is frozen by the policy;
-     * the transport must not resolve the host again.
-     */
     public EndpointResolution resolveForEndpoint(String value, String field) {
         Resolved resolved = resolve(value, field, false);
         if (resolved.addresses().isEmpty()) {
@@ -137,16 +92,9 @@ public class OutboundUrlPolicy {
                 resolved.endpointClass() == EndpointClass.LOOPBACK);
         return new EndpointResolution(target, resolved.endpointClass());
     }
-
-    /**
-     * web_fetch target policy. This is deliberately separate from the provider egress allowlist: an
-     * operator approving an LLM inference origin must not implicitly approve arbitrary public content
-     * fetching, and vice versa. An empty list is valid, but callers must fail closed.
-     */
     public List<String> webFetchAllowedHosts() {
         return rules().webFetchAllowedHosts();
     }
-
     private Resolved resolve(String value, String field, boolean allowUnresolvable) {
         EgressRules current = rules();
         URI uri;
@@ -155,7 +103,6 @@ public class OutboundUrlPolicy {
         } catch (IllegalArgumentException invalid) {
             throw new IllegalArgumentException(field + " must be a valid URL", invalid);
         }
-
         String scheme = uri.getScheme() == null ? "" : uri.getScheme().toLowerCase(Locale.ROOT);
         String host = EgressEndpointRules.normalizeHost(uri.getHost());
         if (host.isBlank()) {
@@ -189,7 +136,6 @@ public class OutboundUrlPolicy {
             }
             return new Resolved(uri, addresses, EndpointClass.LOOPBACK);
         }
-
         List<InetAddress> addresses = lookup(host, field, allowUnresolvable);
         for (InetAddress address : addresses) {
             if (isBlockedAddress(address, current)) {
@@ -204,7 +150,6 @@ public class OutboundUrlPolicy {
                 ? EndpointClass.PRIVATE : EndpointClass.PUBLIC;
         return new Resolved(uri, addresses, endpointClass);
     }
-
     private List<InetAddress> lookup(String host, String field, boolean allowUnresolvable) {
         try {
             return List.copyOf(addressResolver.resolve(host));
@@ -215,27 +160,21 @@ public class OutboundUrlPolicy {
             return List.of();
         }
     }
-
     private static List<InetAddress> resolveByName(String host) throws UnknownHostException {
         return List.of(InetAddress.getAllByName(host));
     }
-
     public boolean isSameOrigin(URI first, URI second) {
         return Objects.equals(origin(first), origin(second));
     }
-
     public boolean isCrossOrigin(URI first, URI second) {
         return !isSameOrigin(first, second);
     }
-
     static List<EgressEndpointRules.EndpointRule> parseEndpointRulesForConfig(String raw) {
         return EgressEndpointRules.parse(raw);
     }
-
     static EgressEndpointRules.EndpointRule parseEndpointRuleForConfig(String entry) {
         return EgressEndpointRules.parseEntry(entry);
     }
-
     private static boolean isHostAllowed(String host, URI uri, EgressRules current) {
         for (EgressEndpointRules.EndpointRule rule : current.allowedEndpoints()) {
             if (rule.matches(uri, host, EgressEndpointRules.effectivePort(uri))) {
@@ -244,7 +183,6 @@ public class OutboundUrlPolicy {
         }
         return false;
     }
-
     private static String origin(URI uri) {
         if (uri == null || uri.getScheme() == null || uri.getHost() == null) {
             return null;
@@ -254,18 +192,15 @@ public class OutboundUrlPolicy {
         int port = EgressEndpointRules.effectivePort(uri);
         return scheme + "://" + host + ":" + port;
     }
-
     private static boolean isLoopbackHost(String host) {
         return "localhost".equals(host)
                 || "::1".equals(host)
                 || "0:0:0:0:0:0:0:1".equals(host)
                 || host.matches("127\\.(?:\\d{1,3}\\.){2}\\d{1,3}");
     }
-
     private static boolean isBlockedAddress(InetAddress address, EgressRules current) {
         return isAlwaysBlockedAddress(address) || (isPrivateAddress(address) && !current.allowPrivate());
     }
-
     private static boolean isAlwaysBlockedAddress(InetAddress address) {
         if (address.isAnyLocalAddress() || address.isLoopbackAddress()
                 || address.isLinkLocalAddress() || address.isMulticastAddress()) {
@@ -281,7 +216,6 @@ public class OutboundUrlPolicy {
         }
         return false;
     }
-
     private static boolean isPrivateAddress(InetAddress address) {
         if (address.isSiteLocalAddress()) {
             return true;
@@ -299,7 +233,6 @@ public class OutboundUrlPolicy {
         }
         return false;
     }
-
     private static byte[] mappedIpv4(byte[] bytes) {
         for (int i = 0; i < 10; i++) {
             if (bytes[i] != 0) {
@@ -311,7 +244,6 @@ public class OutboundUrlPolicy {
         }
         return null;
     }
-
     private static boolean isAlwaysBlockedIpv4(byte[] bytes) {
         int first = bytes[0] & 0xff;
         int second = bytes[1] & 0xff;
@@ -324,13 +256,10 @@ public class OutboundUrlPolicy {
                 || (first == 198 && (second == 18 || second == 19))
                 || first >= 224;
     }
-
-    /** AWS IPv6 IMDS lives in an otherwise private ULA range and stays blocked. */
     private static boolean isAlwaysBlockedIpv6(byte[] bytes) {
         return (bytes[0] & 0xff) == 0xfd && (bytes[1] & 0xff) == 0x00
                 && (bytes[2] & 0xff) == 0x0e && (bytes[3] & 0xff) == 0xc2;
     }
-
     private static boolean isPrivateIpv4(byte[] bytes) {
         int first = bytes[0] & 0xff;
         int second = bytes[1] & 0xff;
@@ -338,13 +267,11 @@ public class OutboundUrlPolicy {
                 || (first == 172 && second >= 16 && second <= 31)
                 || (first == 192 && second == 168);
     }
-
     public enum EndpointClass {
         PUBLIC,
         LOOPBACK,
         PRIVATE
     }
-
     public record EndpointResolution(OutboundTarget target, EndpointClass endpointClass) {
         public EndpointResolution {
             if (target == null || endpointClass == null) {
@@ -352,7 +279,6 @@ public class OutboundUrlPolicy {
             }
         }
     }
-
     private record Resolved(URI uri, List<InetAddress> addresses, EndpointClass endpointClass) {
     }
 }

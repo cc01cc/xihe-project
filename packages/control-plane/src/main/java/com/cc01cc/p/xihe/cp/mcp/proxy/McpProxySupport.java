@@ -29,38 +29,21 @@ import com.cc01cc.p.xihe.cp.mcp.proxy.McpProxyTypes.JobTimeoutConfig;
 import com.cc01cc.p.xihe.cp.timeout.ToolTimeoutPolicy;
 import com.cc01cc.p.xihe.cp.util.CredentialTokenFormat;
 
-/**
- * Problem Details 响应、转发等待与 job 时限解析、调用 id 归一、
- * 参数预览与依赖失败词汇。
- *
- * <p>这些方法被 discover / invoke / dispatch / transport 各段共同调用，因此单独成类，
- * 避免每段各抄一份。Controller 侧只留同名薄委托，反射钉子（getDeclaredMethod / invokeMethod）
- * 仍落 {@code McpProxyController} 上。</p>
- *
- * <p>logger 用 {@code McpProxyController.class} 取名：{@code JobTimeoutClampTest} 把 logback
- * appender 挂在那个 logger 上取 job_timeout_clamp 事件。</p>
- */
 public class McpProxySupport {
-
     private static final Logger logger = LoggerFactory.getLogger(McpProxyController.class);
-
-    /** 依赖失败词汇（未知值透传，见 reasonFromRuntimeCode）。 */
     private static final Set<String> DEPENDENCY_REASONS = Set.of(
             "unreachable", "timeout", "auth_failed", "upstream_error",
             "protocol_not_acceptable", "not_found", "dns_failed", "connect_refused",
             "tls_failed", "invalid_response", "transport_failed");
-
     private static final String JOB_POLICY_DOMAIN = "job-policy";
     private static final String JOB_DEFAULT_TIMEOUT_KEY = "defaultTimeoutSecs";
     private static final String JOB_MAX_TIMEOUT_KEY = "maxTimeoutSecs";
     private static final long JOB_CODE_DEFAULT_TIMEOUT_SECS = 3600L;
     private static final long JOB_CODE_MAX_TIMEOUT_SECS = 0L;
-
     private final ObjectMapper objectMapper;
     private final ConfigService configService;
     private final ToolTimeoutPolicy toolTimeoutPolicy;
     private final Environment environment;
-
     public McpProxySupport(ObjectMapper objectMapper, ConfigService configService,
             ToolTimeoutPolicy toolTimeoutPolicy, Environment environment) {
         this.objectMapper = objectMapper;
@@ -68,7 +51,6 @@ public class McpProxySupport {
         this.toolTimeoutPolicy = toolTimeoutPolicy;
         this.environment = environment;
     }
-
     public DependencyFailure dependencyFailureFromResponse(ResponseEntity<String> response) {
         if (response.getStatusCode() == HttpStatus.SERVICE_UNAVAILABLE && response.getBody() != null) {
             try {
@@ -84,7 +66,6 @@ public class McpProxySupport {
         }
         return classifyUpstreamStatus("runtime", response.getStatusCode().value());
     }
-
     public static DependencyFailure classifyUpstreamStatus(String dependency, int status) {
         if (status == 401 || status == 403) {
             return dependencyFailure(dependency, "auth_failed", false, status);
@@ -94,16 +75,13 @@ public class McpProxySupport {
         }
         return dependencyFailure(dependency, "upstream_error", status >= 500, status);
     }
-
     public static DependencyFailure classifyTransportFailure(String dependency, Exception error) {
         boolean timeout = error instanceof HttpTimeoutException;
         return dependencyFailure(dependency, timeout ? "timeout" : "unreachable", true);
     }
-
     public static DependencyFailure dependencyFailure(String dependency, String reason, boolean retryable) {
         return dependencyFailure(dependency, reason, retryable, null);
     }
-
     public static DependencyFailure dependencyFailure(
             String dependency, String reason, boolean retryable, Integer upstreamStatus) {
         boolean runtime = "runtime".equals(dependency);
@@ -116,7 +94,6 @@ public class McpProxySupport {
                 null,
                 upstreamStatus);
     }
-
     public static String reasonFromRuntimeCode(String code) {
         if (code == null || code.isBlank()) {
             return null;
@@ -127,7 +104,6 @@ public class McpProxySupport {
         }
         return normalized.toLowerCase(java.util.Locale.ROOT);
     }
-
     public String runtimeProblemCode(String body) {
         try {
             JsonNode node = objectMapper.readTree(body);
@@ -137,7 +113,6 @@ public class McpProxySupport {
             return null;
         }
     }
-
     public Integer runtimeProblemUpstreamStatus(String body, int fallbackStatus) {
         try {
             JsonNode node = objectMapper.readTree(body);
@@ -145,11 +120,9 @@ public class McpProxySupport {
                 return node.get("upstreamStatus").asInt();
             }
         } catch (Exception e) {
-            // unparseable body: keep the status-based fallback
         }
         return fallbackStatus;
     }
-
     public static boolean retryableForReason(String reason, Integer upstreamStatus) {
         return switch (reason) {
             case "timeout", "unreachable", "dns_failed", "connect_refused", "tls_failed",
@@ -158,16 +131,13 @@ public class McpProxySupport {
             default -> false;
         };
     }
-
     public static String idOrDash(String value) {
         return value == null || value.isBlank() ? "-" : value;
     }
-
     public boolean forwardEnvExplicit() {
         return environment != null
                 && environment.containsProperty("xihe.mcp.forward-timeout-s");
     }
-
     public ForwardWait forwardWaitFor(ToolTimeoutPolicy.ToolWaits waits, Long perCallSeconds,
             long forwardTimeoutS) {
         boolean perCall = perCallSeconds != null && perCallSeconds > 0;
@@ -182,7 +152,6 @@ public class McpProxySupport {
         }
         return new ForwardWait(waits.cpSeconds(), "cp", waits.origin(), null, null, null, null);
     }
-
     public Long resolveConfigOutputLimit(String wsId, String userId) {
         try {
             String raw = configService.resolve(
@@ -196,7 +165,6 @@ public class McpProxySupport {
             return null;
         }
     }
-
     public JobTimeoutConfig resolveJobTimeoutConfig(String wsId, String userId) {
         UUID user = uuidOrNull(userId);
         UUID ws = uuidOrNull(wsId);
@@ -219,7 +187,6 @@ public class McpProxySupport {
                 jobTimeoutOrigin(JOB_DEFAULT_TIMEOUT_KEY, user, ws),
                 jobTimeoutOrigin(JOB_MAX_TIMEOUT_KEY, user, ws));
     }
-
     public long parseJobTimeoutSeconds(String raw, long fallback, String key) {
         if (raw == null || raw.isBlank()) {
             return fallback;
@@ -238,7 +205,6 @@ public class McpProxySupport {
             return fallback;
         }
     }
-
     public String jobTimeoutOrigin(String key, UUID userId, UUID ws) {
         try {
             if (configService.envOverriddenKeys(JOB_POLICY_DOMAIN).contains(key)) {
@@ -263,7 +229,6 @@ public class McpProxySupport {
         }
         return "default";
     }
-
     public static long computeJobTimeoutValue(Long paramSecs, long defaultSecs, long maxSecs) {
         if (paramSecs == null || paramSecs < 0) {
             return maxSecs > 0 ? Math.min(defaultSecs, maxSecs) : defaultSecs;
@@ -273,7 +238,6 @@ public class McpProxySupport {
         }
         return maxSecs > 0 ? Math.min(paramSecs, maxSecs) : paramSecs;
     }
-
     public Long extractJobTimeoutParam(String body) {
         try {
             JsonNode args = objectMapper.readTree(body).path("params").path("arguments");
@@ -297,7 +261,6 @@ public class McpProxySupport {
             return null;
         }
     }
-
     public String writeJobTimeoutArgument(String payload, long value) {
         try {
             JsonNode parsed = objectMapper.readTree(payload);
@@ -323,7 +286,6 @@ public class McpProxySupport {
             return payload;
         }
     }
-
     public static UUID uuidOrNull(String value) {
         if (value == null || value.isBlank()) {
             return null;
@@ -334,14 +296,12 @@ public class McpProxySupport {
             return null;
         }
     }
-
     public String safePreview(String body) {
         String preview = CredentialTokenFormat.redact(body == null ? "" : body);
         return preview.length() <= PreviewLimits.ARGUMENTS_PREVIEW_CHARS
                 ? preview
                 : preview.substring(0, PreviewLimits.ARGUMENTS_PREVIEW_CHARS);
     }
-
     public static String toolArgumentsPreview(String body, ObjectMapper mapper) {
         JsonNode arguments = readToolArguments(body, mapper);
         if (arguments != null && arguments.isObject()) {
@@ -355,7 +315,6 @@ public class McpProxySupport {
                 ? preview
                 : preview.substring(0, PreviewLimits.ARGUMENTS_PREVIEW_CHARS);
     }
-
     public static JsonNode readToolArguments(String body, ObjectMapper mapper) {
         if (body == null || body.isBlank()) {
             return null;
@@ -368,7 +327,6 @@ public class McpProxySupport {
             return null;
         }
     }
-
     public String canonicalToolCallId(String raw, String body) {
         if (raw == null || raw.isBlank()) {
             return UUID.nameUUIDFromBytes(body.getBytes(StandardCharsets.UTF_8)).toString();
@@ -379,7 +337,6 @@ public class McpProxySupport {
             return UUID.nameUUIDFromBytes(raw.getBytes(StandardCharsets.UTF_8)).toString();
         }
     }
-
     public String canonicalToolCallIdFromHeader(HttpHeaders headers) {
         String raw = headers.getFirst("X-Tool-Call-Id");
         if (raw == null || raw.isBlank()) {
@@ -387,17 +344,14 @@ public class McpProxySupport {
         }
         return canonicalToolCallId(raw.trim(), (String) null);
     }
-
     public String canonicalToolCallId(HttpHeaders headers, String body) {
         String fromHeader = canonicalToolCallIdFromHeader(headers);
         return fromHeader != null ? fromHeader
                 : UUID.nameUUIDFromBytes(body.getBytes(StandardCharsets.UTF_8)).toString();
     }
-
     public ResponseEntity<String> problem(HttpStatus status, String code, String detail) {
         return problem(status, code, detail, Map.of());
     }
-
     public ResponseEntity<String> dependencyProblem(DependencyFailure failure) {
         Map<String, Object> extra = new LinkedHashMap<>();
         extra.put("dependency", failure.dependency());
@@ -405,7 +359,6 @@ public class McpProxySupport {
         extra.put("retryable", failure.retryable());
         return problem(failure.status(), failure.code(), failure.detail(), extra);
     }
-
     public ResponseEntity<String> problem(
             HttpStatus status, String code, String detail, Map<String, Object> extra) {
         String requestId = MDC.get(RequestIdFilter.MDC_KEY);

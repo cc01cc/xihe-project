@@ -15,36 +15,22 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
-
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-/**
- * Guidance surface for the run's owning user (frozen wire:
- * spec/session/chat-run-operation.md §Run Guidance). No SSE events by ruling:
- * clients refetch this snapshot after submit and on run terminal events.
- */
 @RestController
 @RequestMapping("/api/v1/chat/runs/{runId}/guidance")
 public class ChatRunGuidanceController {
-
     private final ChatRunGuidanceService service;
-    /**
-     * Only present under the {@code e2e} profile, so dev and prod
-     * resolve {@code null} and the production path is unchanged.
-     */
     private final ObjectProvider<E2eGuidanceBarrier> e2eBarrier;
-
     public ChatRunGuidanceController(ChatRunGuidanceService service,
                                      ObjectProvider<E2eGuidanceBarrier> e2eBarrier) {
         this.service = service;
         this.e2eBarrier = e2eBarrier;
     }
-
     public record GuidanceCreateRequest(String content) {
     }
-
     @PreAuthorize("isAuthenticated()")
     @PostMapping
     public ResponseEntity<?> submit(
@@ -74,7 +60,6 @@ public class ChatRunGuidanceController {
             return ProblemDetailsHandler.problemResponse(e.getStatus(), e.getCode(), e.getMessage());
         }
     }
-
     @PreAuthorize("isAuthenticated()")
     @GetMapping
     public ResponseEntity<?> snapshot(@PathVariable String runId) {
@@ -88,12 +73,6 @@ public class ChatRunGuidanceController {
             return ProblemDetailsHandler.problemResponse(e.getStatus(), e.getCode(), e.getMessage());
         }
     }
-
-    /**
-     * Returns the run id for the barrier lookup, or {@code null} when it is not a
-     * UUID. A non-UUID path value must fall through to the production path so the
-     * existing validation owns the response.
-     */
     private static UUID parseBarrierRunId(String value) {
         try {
             return UUID.fromString(value);
@@ -101,7 +80,6 @@ public class ChatRunGuidanceController {
             return null;
         }
     }
-
     static Map<String, Object> toItem(ChatRunGuidance record) {
         var item = new java.util.LinkedHashMap<String, Object>();
         item.put("id", record.getId().toString());

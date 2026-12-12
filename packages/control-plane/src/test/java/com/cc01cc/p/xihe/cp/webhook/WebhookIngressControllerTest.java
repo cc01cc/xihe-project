@@ -8,9 +8,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
-
 import java.util.UUID;
-
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.isNull;
@@ -24,12 +22,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 class WebhookIngressControllerTest {
-
     private static final UUID ENDPOINT = UUID.randomUUID();
-
     private WebhookIngressService ingress;
     private MockMvc mockMvc;
-
     @BeforeEach
     void setUp() {
         ingress = mock(WebhookIngressService.class);
@@ -38,14 +33,12 @@ class WebhookIngressControllerTest {
                 .setControllerAdvice(new ProblemDetailsHandler(5000))
                 .build();
     }
-
     @Test
     void acceptedRequestReturns202WithTheDurableEventId() throws Exception {
         UUID eventId = UUID.randomUUID();
         when(ingress.accept(any(), anyString(), anyString(), anyString(), anyString(), any(),
                 any())).thenReturn(new WebhookIngressService.IngressResult(
                 eventId, ENDPOINT, false));
-
         mockMvc.perform(post("/api/v1/webhooks/" + ENDPOINT)
                         .contentType(MediaType.APPLICATION_JSON)
                         .header("X-XH-Webhook-Timestamp", "1764547200")
@@ -58,7 +51,6 @@ class WebhookIngressControllerTest {
                 .andExpect(jsonPath("$.duplicate").value(false))
                 .andExpect(jsonPath("$.endpointId").value(ENDPOINT.toString()));
     }
-
     @Test
     void bodyAbove128KiBIsRefusedBeforeTheService() throws Exception {
         mockMvc.perform(post("/api/v1/webhooks/" + ENDPOINT)
@@ -70,20 +62,17 @@ class WebhookIngressControllerTest {
         verify(ingress, never()).accept(any(), anyString(), anyString(), anyString(),
                 anyString(), any(), any());
     }
-
     @Test
     void signatureFailureKeepsTheUnauthorizedProblemShape() throws Exception {
         when(ingress.accept(any(), (String) isNull(), (String) isNull(), (String) isNull(),
                 (String) isNull(), any(), any())).thenThrow(new CpApiException(
                 HttpStatus.UNAUTHORIZED,
                 "WEBHOOK_SIGNATURE_INVALID", "Webhook signature is invalid"));
-
         mockMvc.perform(post("/api/v1/webhooks/" + ENDPOINT))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value("WEBHOOK_SIGNATURE_INVALID"))
                 .andExpect(header().exists("X-Request-Id"));
     }
-
     @Test
     void unknownEndpointIs404RatherThanInvalidUuid() throws Exception {
         mockMvc.perform(post("/api/v1/webhooks/not-a-uuid"))

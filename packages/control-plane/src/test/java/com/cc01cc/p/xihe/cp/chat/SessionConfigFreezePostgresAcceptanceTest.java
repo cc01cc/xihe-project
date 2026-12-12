@@ -23,59 +23,38 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import tools.jackson.databind.JsonNode;
-
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Instant;
 import java.util.UUID;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * The Session bounded value, the frozen Run copy and the continuation child on one
- * real PostgreSQL database.
- *
- * <p>The existing clamp tests use mocks. This acceptance fixture proves the persisted path:
- * instance max 500000 ∩ workspace max 800000 clamps a stored Session desired value of
- * 1000000; raising the layers restores 800000, then 1000000; the HTTP write face keeps its
- * 400/409 contracts; and a Run/continuation keeps the value frozen at its admission point.</p>
- */
 class SessionConfigFreezePostgresAcceptanceTest extends AbstractIntegrationTest {
-
     private static final String KEY = "agent-config.runMaxTokens";
     private static final HttpClient HTTP = HttpClient.newHttpClient();
-
     @Autowired
     private UserRepository users;
-
     @Autowired
     private WorkspaceFixture workspaceFixture;
-
     @Autowired
     private SessionRepository sessions;
-
     @Autowired
     private ChatRunRepository runs;
-
     @Autowired
     private ConfigLayerBoundsRepository bounds;
-
     @Autowired
     private SessionConfigOverrideRepository overrides;
-
     @Autowired
     private WorkspaceRootRepository workspaceRoots;
-
     @Autowired
     private SessionConfigSnapshotService snapshots;
     @Autowired
     private ConfigKeyRegistry registry;
-
     private User user;
     private Workspace workspace;
     private Session session;
@@ -83,7 +62,6 @@ class SessionConfigFreezePostgresAcceptanceTest extends AbstractIntegrationTest 
     private ConfigLayerBoundsEntity workspaceBound;
     private WorkspaceRoot workspaceRoot;
     private String token;
-
     @BeforeEach
     void createBoundedSession() {
         user = users.saveAndFlush(new User(
@@ -92,12 +70,9 @@ class SessionConfigFreezePostgresAcceptanceTest extends AbstractIntegrationTest 
                 "task-1882 config freeze", user.getId().toString());
         instanceBound = upsertBound("instance", "-", 500_000);
         workspaceBound = upsertBound("workspace", workspace.getId().toString(), 800_000);
-        // createOwnedWorkspace already materializes the default root (position 0,
-        // same host path). Inserting a second one violates uq_workspace_roots_active_path.
         workspaceRoot = workspaceRoots.findById(workspace.getDefaultWorkingRootId())
                 .orElseThrow(() -> new IllegalStateException(
                         "fixture workspace has no default working root"));
-
         session = new Session(workspace.getId().toString(), user.getId().toString(),
                 "task-1882 config freeze");
         session.setId(UUID.randomUUID());
@@ -107,20 +82,17 @@ class SessionConfigFreezePostgresAcceptanceTest extends AbstractIntegrationTest 
         token = TestDataFactory.createWorkspaceToken(
                 user.getId().toString(), user.getEmail(), "USER", workspace.getId().toString(), 0);
     }
-
     @Test
     void boundsClampTheStoredDesiredValueAndTheRunKeepsItsAdmissionCopy() {
         assertEquals(409, patchConfig(session.getId().toString(), "stale-digest", "1000000"));
         assertEquals(400, patchConfig(session.getId().toString(),
                 session.getConfigSnapshot().path("digest").asText(), "1000000"));
-
         SessionConfigOverrideEntity desired = new SessionConfigOverrideEntity();
         desired.setSessionId(session.getId());
         desired.setConfigKey(KEY);
         desired.setValue("1000000");
         desired.setUpdatedBy(user.getId().toString());
         overrides.saveAndFlush(desired);
-
         JsonNode clamped = snapshots.compute(
                 user.getId().toString(), workspace.getId().toString(), session.getId());
         assertValue(clamped, "500000", "1000000", true, "500000");
@@ -129,7 +101,6 @@ class SessionConfigFreezePostgresAcceptanceTest extends AbstractIntegrationTest 
         assertTrue(clamped.path("values").path(KEY).path("bounds").path("sources").toString()
                 .contains("workspace:" + workspace.getId()));
         persistSessionSnapshot(clamped);
-
         ChatRun parent = new ChatRun(UUID.randomUUID().toString(), session.getId().toString(),
                 user.getId().toString(), workspace.getId().toString(),
                 "task-1882-parent-" + UUID.randomUUID(), "a".repeat(64),
@@ -140,20 +111,17 @@ class SessionConfigFreezePostgresAcceptanceTest extends AbstractIntegrationTest 
         parent.getWorkingRoot().setSource(WorkingRootService.SOURCE_WORKSPACE_DEFAULT);
         parent.getWorkingRoot().setResolvedAt(Instant.now());
         parent = runs.saveAndFlush(parent);
-
         instanceBound.setMaxValue(new java.math.BigDecimal("900000"));
         bounds.saveAndFlush(instanceBound);
         JsonNode relaxedByInstance = snapshots.compute(
                 user.getId().toString(), workspace.getId().toString(), session.getId());
         assertValue(relaxedByInstance, "800000", "1000000", true, "800000");
         persistSessionSnapshot(relaxedByInstance);
-
         ChatRun frozenParent = runs.findById(parent.getId()).orElseThrow();
         assertEquals("500000", frozenParent.getConfigSnapshot()
                 .path("values").path(KEY).path("v").asText());
         assertEquals("1000000", frozenParent.getConfigSnapshot()
                 .path("values").path(KEY).path("desired").asText());
-
         bounds.delete(workspaceBound);
         bounds.flush();
         instanceBound.setMaxValue(new java.math.BigDecimal("1500000"));
@@ -162,7 +130,6 @@ class SessionConfigFreezePostgresAcceptanceTest extends AbstractIntegrationTest 
                 user.getId().toString(), workspace.getId().toString(), session.getId());
         assertValue(restored, "1000000", "1000000", false, "1500000");
         persistSessionSnapshot(restored);
-
         ChatRun child = new ChatRun(UUID.randomUUID().toString(), session.getId().toString(),
                 user.getId().toString(), workspace.getId().toString(),
                 "task-1882-child-" + UUID.randomUUID(), "b".repeat(64),
@@ -177,7 +144,6 @@ class SessionConfigFreezePostgresAcceptanceTest extends AbstractIntegrationTest 
         assertEquals("1000000", reloadedChild.getConfigSnapshot()
                 .path("values").path(KEY).path("desired").asText());
     }
-
     @Test
     void removedCreationAndApprovalKeysAreNeitherSessionSurfaceNorWritable() {
         for (String key : java.util.List.of(
@@ -201,7 +167,6 @@ class SessionConfigFreezePostgresAcceptanceTest extends AbstractIntegrationTest 
             assertFalse(registry.sessionOverridable(key.substring(0, dot), key.substring(dot + 1)),
                     key + " must not be Session-overridable");
         }
-
         JsonNode snapshot = snapshots.compute(
                 user.getId().toString(), workspace.getId().toString(), session.getId());
         for (String key : java.util.List.of(
@@ -215,12 +180,10 @@ class SessionConfigFreezePostgresAcceptanceTest extends AbstractIntegrationTest 
             assertFalse(snapshot.path("values").has(key),
                     key + " must not be written to the Session snapshot");
         }
-
         assertEquals(400, patchValue(session.getId().toString(),
                 session.getConfigSnapshot().path("digest").asText(),
                 "approval-policy.mode", "auto"));
     }
-
     private ConfigLayerBoundsEntity upsertBound(String layer, String scopeId, long max) {
         ConfigLayerBoundsEntity entity = bounds
                 .findByLayerAndScopeIdAndConfigKey(layer, scopeId, KEY)
@@ -234,14 +197,12 @@ class SessionConfigFreezePostgresAcceptanceTest extends AbstractIntegrationTest 
         entity.setUpdatedBy("task-1882");
         return bounds.saveAndFlush(entity);
     }
-
     private void persistSessionSnapshot(JsonNode snapshot) {
         session.setConfigSnapshot(snapshot);
         sessions.saveAndFlush(session);
         JsonNode persisted = sessions.findById(session.getId()).orElseThrow().getConfigSnapshot();
         assertEquals(snapshot.path("digest").asText(), persisted.path("digest").asText());
     }
-
     private void assertValue(JsonNode snapshot, String value, String desired, boolean clamped,
                              String max) {
         JsonNode entry = snapshot.path("values").path(KEY);
@@ -252,11 +213,9 @@ class SessionConfigFreezePostgresAcceptanceTest extends AbstractIntegrationTest 
         assertEquals(0, entry.path("bounds").path("max").decimalValue()
                 .compareTo(new java.math.BigDecimal(max)));
     }
-
     private int patchConfig(String sessionId, String digest, String value) {
         return patchValue(sessionId, digest, KEY, value);
     }
-
     private int patchValue(String sessionId, String digest, String key, String value) {
         String body = "{\"values\":{\"" + key + "\":\"" + value + "\"},\"digest\":\""
                 + digest + "\"}";

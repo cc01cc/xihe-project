@@ -4,44 +4,23 @@ import com.cc01cc.p.xihe.cp.provider.service.ApiRequestTemplateService;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
-
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * task-1078: the declaration-vs-generator seam for API request bodies.
- *
- * <p>{@code api-input-types.json} declares {@code requestShape} for every API Type, and the Agent
- * renderer validates the body against that declaration, but nothing compared the declaration to the
- * built-in template the Control Plane actually seeds. That seam once let a chat type ship a
- * top-level {@code messages} container while its declaration (and the Agent) said
- * {@code input.messages}: the CP publish validator only ever asked CP, and CP's own validator agreed
- * with CP's own generator (task-1070 FIND-1).
- *
- * <p>This gate derives its expectation from the classpath registry (never a hard-coded type list),
- * asserts the declared conversation container is the one the generator emits, and reports how many
- * declarations it actually scanned. An empty scan is a failure, not a pass.
- */
 class ApiRequestTemplateShapeContractTest {
-
-    /** Declared top-level keys that carry structure, so their absence is a shape drift. */
     private static final Set<String> DECLARED_CONTAINER_KEYS = Set.of("messages", "input", "tools", "contents");
-
     private final ObjectMapper json = new ObjectMapper();
     private final ApiInputTypeService types = new ApiInputTypeService(json);
     private final ApiRequestTemplateService service = new ApiRequestTemplateService(
             null, null, null, null, json, types, null, null, null, null, null);
-
     private record Scan(int checked, List<String> violations) { }
-
     @Test
     void everyChatBuiltinEmitsItsDeclaredConversationContainer() throws Exception {
         Scan scan = scan(service.builtins());
@@ -52,7 +31,6 @@ class ApiRequestTemplateShapeContractTest {
         System.out.println("[shape-contract] scanned=" + scan.checked()
                 + " chat built-ins across " + types.list().size() + " API Type entries");
     }
-
     @Test
     void responsesSeedsUseTheDeclaredInputContainerInBothRevisions() throws Exception {
         List<JsonNode> seeds = service.builtins().stream()
@@ -66,7 +44,6 @@ class ApiRequestTemplateShapeContractTest {
             assertFalse(json.readTree(body).has("messages"), label + " must not carry a top-level messages key");
         }
     }
-
     @Test
     void legacyTopLevelMessagesShapeIsRejectedAndNamesTheType() throws Exception {
         JsonNode seed = service.builtins().stream()
@@ -78,7 +55,6 @@ class ApiRequestTemplateShapeContractTest {
         assertTrue(input.isArray(), "fixture must start from the declared shape");
         ((tools.jackson.databind.node.ObjectNode) body).remove("input");
         ((tools.jackson.databind.node.ObjectNode) body).set("messages", input);
-
         JsonNode revertedSeed = seed.deepCopy();
         ((tools.jackson.databind.node.ObjectNode) revertedSeed).put("bodySource", json.writeValueAsString(body));
         List<JsonNode> reverted = List.of(revertedSeed);
@@ -89,7 +65,6 @@ class ApiRequestTemplateShapeContractTest {
         assertTrue(joined.contains("openai-responses"), "the violation must name the offending API Type");
         assertTrue(joined.contains("input"), "the violation must name the declared container");
     }
-
     @Test
     void emptyScanIsAFailureNotAPass() {
         Scan scan;
@@ -102,7 +77,6 @@ class ApiRequestTemplateShapeContractTest {
         assertThrows(AssertionError.class, () -> requireScanned(scan),
                 "scanned=0 must exit red, otherwise a deleted/renamed registry reads as green");
     }
-
     private static void requireScanned(Scan scan) {
         if (scan.checked() == 0) {
             throw new AssertionError("scanned=0: no chat built-in templates were checked");
@@ -111,7 +85,6 @@ class ApiRequestTemplateShapeContractTest {
             throw new AssertionError(String.join("\n", scan.violations()));
         }
     }
-
     private Scan scan(List<JsonNode> builtins) throws Exception {
         int checked = 0;
         List<String> violations = new ArrayList<>();
@@ -165,7 +138,6 @@ class ApiRequestTemplateShapeContractTest {
         System.out.println("[shape-contract] scanned=" + checked + " declarations=" + declarations);
         return new Scan(checked, List.copyOf(violations));
     }
-
     private static List<String> declaredPaths(String requestShape) {
         List<String> paths = new ArrayList<>();
         for (String raw : requestShape.split(",")) {
@@ -176,8 +148,6 @@ class ApiRequestTemplateShapeContractTest {
         }
         return paths;
     }
-
-    /** The declared path that carries the conversation/content array, e.g. {@code input.messages}. */
     private static String conversationContainer(String requestShape) {
         String inputFallback = null;
         for (String path : declaredPaths(requestShape)) {
@@ -191,7 +161,6 @@ class ApiRequestTemplateShapeContractTest {
         }
         return inputFallback;
     }
-
     private static JsonNode resolve(JsonNode body, String path) {
         JsonNode node = body;
         for (String segment : path.split("\\.")) {
@@ -202,7 +171,6 @@ class ApiRequestTemplateShapeContractTest {
         }
         return node;
     }
-
     private static List<String> fieldNames(JsonNode body) {
         List<String> names = new ArrayList<>();
         body.propertyNames().forEach(names::add);

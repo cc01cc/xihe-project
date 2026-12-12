@@ -6,21 +6,16 @@ import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 import org.springframework.http.HttpStatus;
-
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
-/** The small JSON/identifier helpers shared by the Session grant service and controller. */
 final class SessionGrantJson {
-
     private SessionGrantJson() {
     }
-
     static ObjectNode object(ObjectMapper json) {
         return json.createObjectNode();
     }
-
     static ArrayNode array(ObjectMapper json, List<?> values) {
         ArrayNode array = json.createArrayNode();
         if (values != null) {
@@ -32,7 +27,6 @@ final class SessionGrantJson {
         }
         return array;
     }
-
     static void putArrayOrNull(ObjectMapper json, ObjectNode node, String field, List<?> values) {
         if (values == null) {
             node.putNull(field);
@@ -40,7 +34,6 @@ final class SessionGrantJson {
             node.set(field, array(json, values));
         }
     }
-
     static List<String> strings(JsonNode node) {
         if (node == null || node.isNull() || !node.isArray()) {
             return null;
@@ -53,7 +46,6 @@ final class SessionGrantJson {
         });
         return values;
     }
-
     static List<UUID> uuids(JsonNode node) {
         if (node == null || node.isNull() || !node.isArray()) {
             return null;
@@ -67,7 +59,6 @@ final class SessionGrantJson {
         });
         return values;
     }
-
     static List<String> texts(JsonNode node) {
         List<String> values = new ArrayList<>();
         if (node != null && node.isArray()) {
@@ -79,7 +70,6 @@ final class SessionGrantJson {
         }
         return values;
     }
-
     static long parseRevision(String raw) {
         String value = raw == null ? "" : raw.trim();
         if (value.startsWith("W/")) {
@@ -95,7 +85,6 @@ final class SessionGrantJson {
                     "If-Match must be the grant revision");
         }
     }
-
     static UUID requireUuid(String value, String field) {
         UUID id = uuidOrNull(value);
         if (id == null) {
@@ -104,7 +93,6 @@ final class SessionGrantJson {
         }
         return id;
     }
-
     static UUID uuidOrNull(String value) {
         if (value == null || value.isBlank()) {
             return null;

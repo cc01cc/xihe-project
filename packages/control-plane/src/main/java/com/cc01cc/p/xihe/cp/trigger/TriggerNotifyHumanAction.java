@@ -3,26 +3,19 @@ package com.cc01cc.p.xihe.cp.trigger;
 import com.cc01cc.p.xihe.cp.event.TriggerRecords;
 import com.cc01cc.p.xihe.cp.event.TriggerTypes;
 import org.springframework.stereotype.Component;
-
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
-/**
- * P0 action: durable human notification only. It does not create a run, job or second inbox row.
- */
 @Component
 public class TriggerNotifyHumanAction {
-
     private final HumanNotificationStore notifications;
     private final TriggerRecipientResolver recipients;
-
     public TriggerNotifyHumanAction(HumanNotificationStore notifications,
                                     TriggerRecipientResolver recipients) {
         this.notifications = notifications;
         this.recipients = recipients;
     }
-
     public TriggerActionExecutor.ActionOutcome execute(
             TriggerRecords.DeliveryContext context) {
         if (context.subscription().actionKind() != TriggerTypes.ActionKind.NOTIFY_HUMAN) {

@@ -1,6 +1,5 @@
 package com.cc01cc.p.xihe.cp.principal.service;
 
-
 import com.cc01cc.p.xihe.cp.auth.NameFormat;
 import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.config.TenantContext;
@@ -21,18 +20,10 @@ import java.util.LinkedHashSet;
 import java.util.Set;
 import java.util.UUID;
 
-/**
- * The principal creation write path (owner resolution, capability intersection, role
- * binding), split out of {@link AgentPrincipalService}.
- *
- * <p>Repositories, transaction boundaries and error codes stay owned by
- * the core service; this class reaches them through {@code s}.</p>
- */
 class PrincipalCreationSupport {
     private final AgentPrincipalService s;
     private final AgentOwnerResolver ownerResolver;
     private final CalendarIdentitySupport calendars;
-
     PrincipalCreationSupport(AgentPrincipalService s, AgentOwnerResolver ownerResolver,
                              CalendarIdentitySupport calendars) {
         this.s = s;
@@ -41,7 +32,6 @@ class PrincipalCreationSupport {
         this.calendars = java.util.Objects.requireNonNull(calendars,
                 "CalendarIdentitySupport is required");
     }
-
     public AgentPrincipal createPrincipalFromTemplate(String actorUserId, String name, String templateId,
                                                       String defaultModelProvider,
                                                       String defaultModelName, JsonNode allowedModels, JsonNode hooks,
@@ -52,14 +42,7 @@ class PrincipalCreationSupport {
         AgentTemplateService.ResolvedTemplate resolved = s.agentTemplateService.resolveForCreation(
                 actorUserId, null, templateId);
         String resolvedTemplateId = s.lifecycle.optionalText(resolved.snapshot(), "templateId");
-        // The template's own hooks document is the DEFAULT subscription, but a row is not a preset
-        // guard just because it resolved to the builtin template id: no such template is in the
-        // catalog, so such a branch could only resurrect SYSTEM_PRESET provenance for a template
-        // nobody can subscribe to. Origin and preset id come from the caller; the system templates
-        // seed their own provenance.
         UUID workspaceContext = currentWorkspaceContext();
-        // The gate reports the atom it authorized with, so the durable audit
-        // names the real source instead of a hard-coded workspace-administration action.
         String authorizationAction = requireCreationAction(actorId, workspaceContext);
         JsonNode templateHooks = resolved.snapshot().path("hooks");
         JsonNode effectiveHooks = hooks != null ? hooks
@@ -69,13 +52,11 @@ class PrincipalCreationSupport {
                 origin == null || origin.isBlank() ? AgentPrincipal.ORIGIN_USER : origin,
                 presetId, roleIds, authorizationAction);
     }
-
     public AgentPrincipal createPrincipal(String actorUserId, String name, String templateId,
                                           JsonNode templateSnapshot) {
         return createPrincipal(actorUserId, name, templateId, templateSnapshot, null, null, null,
                 null, AgentPrincipal.ORIGIN_USER, null, null);
     }
-
     public AgentPrincipal createPrincipal(String actorUserId, String name, String templateId,
                                           JsonNode templateSnapshot,
                                           String defaultModelProvider, String defaultModelName,
@@ -85,7 +66,6 @@ class PrincipalCreationSupport {
                 defaultModelName, allowedModels, hooks, origin, presetId, roleIds,
                 ToolFaceRegistry.ACTION_MANAGE_WORKSPACE_AGENTS);
     }
-
     public AgentPrincipal createPrincipal(String actorUserId, String name, String templateId,
                                           JsonNode templateSnapshot,
                                           String defaultModelProvider, String defaultModelName,
@@ -96,11 +76,6 @@ class PrincipalCreationSupport {
                 defaultModelName, allowedModels, hooks, origin, presetId, roleIds, authorizationAction,
                 null, null);
     }
-
-    /**
-     * Clone provenance is carried as two nullable ids. They are written in the same
-     * insert as the principal so a clone can never appear without the chain it came from.
-     */
     public AgentPrincipal createPrincipal(String actorUserId, String name, String templateId,
                                           JsonNode templateSnapshot,
                                           String defaultModelProvider, String defaultModelName,
@@ -108,8 +83,6 @@ class PrincipalCreationSupport {
                                           String origin, String presetId, List<UUID> roleIds,
                                           String authorizationAction,
                                           UUID clonedFromPrincipalId, UUID cloneRootPrincipalId) {
-        // 锁序：instance mutex 是第一把锁（GrantPresetAdmin/BindingAdmin 同协议），之后才
-        // ①锁角色行（validateGrantableRoles，稳定序）②写主体/绑定/用户。
         s.binding.lockInstanceMutex();
         JsonNode checkedHooks = HookAdvisorRegistry.validateSubscriptions(hooks);
         UUID actorId = s.lifecycle.parseUuid(actorUserId, "INVALID_ACTOR");
@@ -121,20 +94,16 @@ class PrincipalCreationSupport {
             throw new CpApiException(HttpStatus.BAD_REQUEST, "INVALID_AGENT_PRINCIPAL",
                     "A name and server-resolved template snapshot are required");
         }
-        // 用户 2026-11-03 裁定：主体名只允许 字母/汉字/数字 且不得数字开头、不得含空格与符号。
         NameFormat.require(name, "name");
         if (!java.util.Objects.equals(templateId, s.lifecycle.optionalText(templateSnapshot, "templateId"))) {
             throw new CpApiException(HttpStatus.BAD_REQUEST, "INVALID_TEMPLATE_SNAPSHOT",
                     "Template ID does not match the frozen snapshot");
         }
         JsonNode modelIntent = normalizeModelIntent(defaultModelProvider, defaultModelName, allowedModels);
-
         Set<GrantIntersectionEvaluator.PermissionAtom> templatePermissions =
                 s.cap.parsePermissions(templateSnapshot.get("permissions"));
         Set<GrantIntersectionEvaluator.PermissionAtom> creatorPermissions = s.evaluator.union(
                 s.grantRepository.findBySubjectTypeAndSubjectId(GrantPrincipalPathResolver.USER, actorId));
-        // Credential atoms are reported explicitly instead of being
-        // silently narrowed (422 lists the uncovered ids); other atoms keep narrowing.
         List<String> uncoveredCredentialAtoms =
                 s.cap.uncoveredCredentialAtoms(templatePermissions, creatorPermissions);
         if (!uncoveredCredentialAtoms.isEmpty()) {
@@ -142,19 +111,10 @@ class PrincipalCreationSupport {
                     "Credential atoms are not covered by the creator's permissions: "
                             + String.join(", ", uncoveredCredentialAtoms));
         }
-        // This template intersection is computed for the create-time check and is NOT persisted:
-        // role rows are the single grant authority. Template/agent_default rows already in the
-        // database are still evaluated as a fallback only while the subject has no source='assigned'
-        // row. New capability goes through role atoms; the reverse contract is pinned by
-        // AgentPrincipalCredentialBoundaryTest#templateOnlyAtomsAreNeverMaterializedForANewPrincipal.
         Set<GrantIntersectionEvaluator.PermissionAtom> effectivePermissions =
                 s.retainCovered(templatePermissions, creatorPermissions);
         ArrayNode grantPermissions = s.cap.toJson(effectivePermissions);
-
-        // The one-time grant check for exactly the roles the caller asked for.
-        // It runs before any row is written, so a refusal leaves no half-created principal.
         s.binding.validateGrantableRoles(actorId, roleIds);
-
         AgentPrincipal principal = new AgentPrincipal();
         principal.setName(name.trim());
         principal.setTemplateId(templateId);
@@ -166,10 +126,7 @@ class PrincipalCreationSupport {
         principal.setDefaultModelProvider(defaultModelProvider);
         principal.setDefaultModelName(defaultModelName);
         principal.setAllowedModels(modelIntent);
-        // The runtime subscription surface; templates stay the declaration source.
         principal.setHooks(checkedHooks);
-        // Origin and preset id make the row a preset guard (SYSTEM_PRESET + preset_id);
-        // everything else stays a USER principal.
         principal.setOrigin(origin == null || origin.isBlank() ? AgentPrincipal.ORIGIN_USER : origin);
         principal.setPresetId(presetId);
         boolean systemPreset = AgentPrincipal.ORIGIN_SYSTEM_PRESET.equals(principal.getOrigin());
@@ -181,23 +138,8 @@ class PrincipalCreationSupport {
         calendars.ensurePrincipalDefault("agent", savedPrincipal.getId());
         materializeTemplateDefaultGrants(savedPrincipal, actorId);
         s.requestAdviceProjection(savedPrincipal.getId());
-
-        // A principal's permissions come from bound roles only — there is no frozen ceiling:
-        // "the creator's rights at creation time" is exactly the creator coupling this design
-        // removes. No snapshot grant is written at creation; template/agent_default rows already in
-        // the database are still evaluated as a fallback while a subject has no `source='assigned'`
-        // rows yet.
-        // Accepted risk, on purpose: if the creator is demoted later, roles they granted keep working.
-        // That is the point — a role is an independent object; to revoke, edit the role
-        // or unbind it. Do not "fix" this by re-checking the creator later: that would reintroduce
-        // the creator coupling. The one-time authority check happened above (the action atom that
-        // authorized this create), and it is the only creator-scoped check.
         s.binding.bindInstanceRoles(savedPrincipal.getId(), actorId, roleIds);
-
         ObjectNode detail = s.objectMapper.createObjectNode();
-        // The audit names the atom that actually authorized this create.
-        // Hard-coding the workspace action would record a user-level create as an administrator
-        // action — a security-relevant misattribution, not a wording problem.
         detail.put("authorizationAction", authorizationAction == null || authorizationAction.isBlank()
                 ? ToolFaceRegistry.ACTION_MANAGE_WORKSPACE_AGENTS : authorizationAction);
         if (templateId != null) {
@@ -208,7 +150,6 @@ class PrincipalCreationSupport {
                 "agent_principal_created", "agent_principal", savedPrincipal.getId().toString(), detail.toString());
         return savedPrincipal;
     }
-
     String requireCreationAction(UUID actorId, UUID workspaceContext) {
         if (workspaceContext == null) {
             s.lifecycle.requireUserAction(actorId, ToolFaceRegistry.ACTION_CREATE_OWN_AGENT, "*", null);
@@ -218,21 +159,6 @@ class PrincipalCreationSupport {
                 workspaceContext.toString(), workspaceContext);
         return ToolFaceRegistry.ACTION_MANAGE_WORKSPACE_AGENTS;
     }
-
-    /**
-     * A system guard template declares its capability in {@code default_grants}. The
-     * declaration must reach the one evaluation store, or the field is dead metadata. It is
-     * materialized as ordinary {@code source='template'} rows — an existing evaluation source, so
-     * no second policy path is introduced.
-     *
-     * <p>Scope is instance-level: {@code findScopedGrants} always reads instance rows for any
-     * workspace request, so one row is visible to every workspace this guard is later bound to
-     * without a second write. The write is idempotent per atom and replaces only rows this path
-     * owns ({@code source='template'}); assigned/credential/spawn rows are never touched.</p>
-     *
-     * <p>Fail closed on an invalid atom: a malformed seed must refuse the create, never silently
-     * produce a guard without its declared capability.</p>
-     */
     private void materializeTemplateDefaultGrants(AgentPrincipal principal, UUID actorId) {
         JsonNode snapshot = principal.getTemplateSnapshot();
         JsonNode declared = snapshot == null ? null : snapshot.get("default_grants");
@@ -245,7 +171,6 @@ class PrincipalCreationSupport {
         }
         UUID principalId = principal.getId();
         String templateId = s.lifecycle.optionalText(snapshot, "templateId");
-
         List<AuthorizationGrant> existing = s.grantRepository
                 .findBySubjectTypeAndSubjectIdAndSource(
                         GrantPrincipalPathResolver.AGENT_PRINCIPAL, principalId, GrantSources.TEMPLATE);
@@ -254,8 +179,6 @@ class PrincipalCreationSupport {
         for (AuthorizationGrant row : existing) {
             String key = scopeKey(row) + "\u0000" + atomKey(row);
             if (!current.add(key)) {
-                // duplicate rows of the same atom are not a state the writer produced; keep the
-                // first, refuse to silently delete a row another writer owns.
                 continue;
             }
             if (!"instance".equals(row.getScopeType()) || row.getScopeId() != null) {
@@ -277,7 +200,6 @@ class PrincipalCreationSupport {
             s.grantRepository.deleteAll(stale);
             s.grantRepository.flush();
         }
-
         int created = 0;
         for (GrantIntersectionEvaluator.PermissionAtom atom : atoms) {
             String key = "instance\u0000\u0000" + atom.actionClass() + "\u0000" + atom.resource();
@@ -312,11 +234,9 @@ class PrincipalCreationSupport {
                     principalId.toString(), detail.toString());
         }
     }
-
     private static String scopeKey(AuthorizationGrant row) {
         return row.getScopeType() + "\u0000" + (row.getScopeId() == null ? "" : row.getScopeId());
     }
-
     private static String atomKey(AuthorizationGrant row) {
         JsonNode permissions = row.getPermissions();
         if (permissions == null || !permissions.isArray() || permissions.isEmpty()) {
@@ -326,7 +246,6 @@ class PrincipalCreationSupport {
         String resource = atom.path("resource").isTextual() ? atom.path("resource").asText() : "*";
         return atom.path("actionClass").asText("") + "\u0000" + resource;
     }
-
     UUID currentWorkspaceContext() {
         String workspaceId = TenantContext.getWorkspaceId();
         if (workspaceId == null || workspaceId.isBlank()) {
@@ -338,11 +257,9 @@ class PrincipalCreationSupport {
         }
         return s.lifecycle.parseUuid(workspaceId, "INVALID_WORKSPACE_CONTEXT");
     }
-
     private UUID resolveAgentOwner(UUID actorId) {
         return ownerResolver.resolveForCreation(actorId, currentWorkspaceContext());
     }
-
     JsonNode normalizeModelIntent(String provider, String model, JsonNode allowedModels) {
         String normalizedProvider = provider == null || provider.isBlank() ? null : provider.trim();
         String normalizedModel = model == null || model.isBlank() ? null : model.trim();
@@ -372,7 +289,6 @@ class PrincipalCreationSupport {
         }
         return normalized.isEmpty() ? null : normalized;
     }
-
     public String resolveSystemInstructionsForRun(String principalId) {
         UUID id = s.lifecycle.parseUuid(principalId, "INVALID_AGENT_PRINCIPAL");
         AgentPrincipal principal = s.agentPrincipalRepository.findById(id)

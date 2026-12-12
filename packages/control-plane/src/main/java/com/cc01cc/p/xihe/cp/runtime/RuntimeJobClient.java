@@ -8,7 +8,6 @@ import org.slf4j.LoggerFactory;
 import org.slf4j.MDC;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
-
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -19,17 +18,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-/**
- * CP → Runtime 的内部 job 读/取消通道
- * （{@code /internal/v1/runtime/workspaces/{ws}/jobs/...}）。
- *
- * <p>与 MCP 工具面分离：字节游标分页协议与对账轮询不暴露给 Agent。
- * 语义约定：job 不存在时 Runtime 返回 404（状态）或 200 + {@code available=false}
- * （输出），CP 再结合档案状态给出 {@code JOB_OUTPUT_LOST}/{@code JOB_OUTPUT_EXPIRED}。
- */
 @Component
 public class RuntimeJobClient {
-
     private static final Logger logger = LoggerFactory.getLogger(RuntimeJobClient.class);
     private static final Duration CALL_TIMEOUT = Duration.ofSeconds(10);
     private static final Set<String> CANONICAL_ERROR_CODES = Set.of(
@@ -44,77 +34,54 @@ public class RuntimeJobClient {
             "SYMLINK_ESCAPE", "TIMEOUT", "CANCELLED", "EXEC_FAILED", "UNSUPPORTED_PLATFORM",
             "RUNTIME_CAPABILITY_ERROR", "RUNTIME_CAPABILITY_UNPARSABLE",
             "CONTAINER_JOBS_SERVED_BY_DOCKER");
-
     private final HttpClient httpClient = HttpClient.newBuilder()
             .connectTimeout(Duration.ofSeconds(3))
             .build();
     private final ObjectMapper objectMapper = new ObjectMapper();
     private final String runtimeUrl;
     private final String serviceToken;
-
     public RuntimeJobClient(
             @Value("${cp.mcp.runtime-url:http://localhost:12633}") String runtimeUrl,
             @Value("${cp.runtime-inbound-token:}") String serviceToken) {
         this.runtimeUrl = runtimeUrl;
         this.serviceToken = serviceToken;
     }
-
-    /** found=false：Runtime 明确没有该 job（404）；unreachable=true：调用失败。 */
     public record JobStatusResult(boolean found, boolean unreachable, JsonNode job,
                                   String errorCode, String reason, String requestId, int statusCode) {
-
         public JobStatusResult(boolean found, boolean unreachable, JsonNode job) {
             this(found, unreachable, job, null, null, null, 0);
         }
-
         static JobStatusResult notFound() {
             return new JobStatusResult(false, false, null, "JOB_NOT_FOUND", null, null, 404);
         }
-
         static JobStatusResult unreachableResult() {
             return new JobStatusResult(false, true, null);
         }
     }
-
-    /** available=false：job 或输出文件缺失（由调用方决定 LOST/EXPIRED）；unreachable=true：调用失败。 */
     public record JobOutputResult(boolean available, boolean unreachable, JsonNode chunk,
                                   String errorCode, String reason, String requestId, int statusCode) {
-
         public JobOutputResult(boolean available, boolean unreachable, JsonNode chunk) {
             this(available, unreachable, chunk, null, null, null, 0);
         }
-
         static JobOutputResult unavailable() {
             return new JobOutputResult(false, false, null, "JOB_OUTPUT_LOST", null, null, 404);
         }
-
         static JobOutputResult unreachableResult() {
             return new JobOutputResult(false, true, null);
         }
     }
-
-    /**
-     * reachable=false：调用失败（不可达/超时/响应不可解析）；非 2xx 的 Runtime
-     * Problem Details 保持 reachable=true，交由 CP 映射；
-     * found=false：Runtime 明确没有该 job（404 `JOB_NOT_FOUND`）；
-     * status：`cancelled` 或 `failed`（终止未确认，由 CP 折叠 502）。
-     */
     public record JobCancelResult(boolean reachable, boolean found, String status,
                                   String errorCode, String reason, String requestId, int statusCode) {
-
         public JobCancelResult(boolean reachable, boolean found, String status) {
             this(reachable, found, status, null, null, null, 0);
         }
-
         static JobCancelResult unreachableResult() {
             return new JobCancelResult(false, false, null);
         }
-
         static JobCancelResult notFound() {
             return new JobCancelResult(true, false, null, "JOB_NOT_FOUND", null, null, 404);
         }
     }
-
     public JobStatusResult jobStatus(String workspaceId, String jobId) {
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("jobId", jobId);
@@ -133,7 +100,6 @@ public class RuntimeJobClient {
         JsonNode job = readTree(response.body());
         return job == null ? JobStatusResult.unreachableResult() : new JobStatusResult(true, false, job);
     }
-
     public JobOutputResult jobOutput(String workspaceId, String jobId, String stream,
                                      Long offset, Long limit) {
         Map<String, Object> body = new LinkedHashMap<>();
@@ -162,11 +128,6 @@ public class RuntimeJobClient {
         }
         return new JobOutputResult(true, false, chunk);
     }
-
-    /**
-     * 取消单个 job（Runtime internal `jobs/cancel`，复用四阶段终止）。
-     * 找不到 job → notFound（由 CP 决定落 orphaned，不臆造已取消）。
-     */
     public JobCancelResult cancelJob(String workspaceId, String jobId) {
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("jobId", jobId);
@@ -191,36 +152,23 @@ public class RuntimeJobClient {
         }
         return new JobCancelResult(true, true, status);
     }
-
-    /**
-     * 启动一个 durable Job（Runtime internal `jobs/start`）。
-     *
-     * <p>`launched=true` 表示 Runtime 返回 2xx 且带 jobId；`backendPending=true`
-     * 表示 backend 无 launcher（direct-attach，Runtime 501 `JOB_BACKEND_LAUNCH_PENDING`），
-     * 由 CP 折叠为 501，不 fallback 到其它 backend。
-     */
     public record JobStartResult(boolean reachable, boolean launched, boolean backendPending,
                                  String runtimeJobId, String errorCode, String reason, String requestId,
                                  int statusCode) {
-
         public JobStartResult(boolean reachable, boolean launched, boolean backendPending,
                               String jobId, String errorCode) {
             this(reachable, launched, backendPending, jobId, errorCode, null, null, 0);
         }
-
         static JobStartResult unreachableResult() {
             return new JobStartResult(false, false, false, null, null);
         }
     }
-
     public JobStartResult startJob(String workspaceId, String jobId, String command,
                                    List<String> args, String cwd, Long timeoutSecs,
                                    Map<String, String> env, List<String> envAllowlist) {
         return startJob(workspaceId, jobId, command, args, cwd, timeoutSecs, env, envAllowlist,
                 null);
     }
-
-    /** Pass the CP-frozen scoped root set for this run. */
     public JobStartResult startJob(String workspaceId, String jobId, String command,
                                    List<String> args, String cwd, Long timeoutSecs,
                                    Map<String, String> env, List<String> envAllowlist,
@@ -228,8 +176,6 @@ public class RuntimeJobClient {
         return startJob(workspaceId, jobId, command, args, cwd, timeoutSecs, env,
                 envAllowlist, rootGrants, null);
     }
-
-    /** A Run-scoped job must name the frozen working root. */
     public JobStartResult startJob(String workspaceId, String jobId, String command,
                                    List<String> args, String cwd, Long timeoutSecs,
                                    Map<String, String> env, List<String> envAllowlist,
@@ -285,35 +231,22 @@ public class RuntimeJobClient {
         }
         return new JobStartResult(true, true, false, runtimeJobId, null);
     }
-
-    /**
-     * Runtime `jobs/capabilities` 的三态结果。
-     *
-     * <p>`reachable=false` 表示 Runtime 不可达/超时；`containerJobs=true` 表示
-     * Runtime 明确回答「容器 Job 由 Docker 路径服务」（501）。两种情况下
-     * `capability` 为 null，由调用方折叠成显式 unavailable，而不是猜测可用性。
-     */
     public record JobCapabilityResult(boolean reachable, boolean containerJobs, JsonNode capability,
                                       String problemCode, String reason, String requestId, int statusCode) {
-
         public JobCapabilityResult(boolean reachable, boolean containerJobs, JsonNode capability,
                                    String problemCode) {
             this(reachable, containerJobs, capability, problemCode, null, null, 0);
         }
-
         static JobCapabilityResult unreachableResult() {
             return new JobCapabilityResult(false, false, null, null);
         }
-
         static JobCapabilityResult containerJobsResult() {
             return new JobCapabilityResult(true, true, null, null);
         }
-
         public static JobCapabilityResult problemResult(String problemCode) {
             return new JobCapabilityResult(true, false, null, problemCode);
         }
     }
-
     public JobCapabilityResult jobCapabilities(String workspaceId) {
         HttpResponse<String> response = post(workspaceId, "/jobs/capabilities", Map.of());
         if (response == null) {
@@ -325,8 +258,6 @@ public class RuntimeJobClient {
         if (response.statusCode() / 100 != 2) {
             logger.warn("[LIFECYCLE] service=cp event=runtime_job_capabilities_http_error workspaceId={} status={}",
                     workspaceId, response.statusCode());
-            // A Runtime that answers with an error is reachable: surface its code
-            // instead of pretending the transport failed.
             RuntimeProblem problem = parseProblem(response);
             return new JobCapabilityResult(true, false, null, problem.code(), problem.reason(),
                     problem.requestId(), problem.statusCode());
@@ -337,12 +268,6 @@ public class RuntimeJobClient {
         }
         return new JobCapabilityResult(true, false, node, null);
     }
-
-    /**
-     * Runtime 进程 bootId（每次启动重新生成）。
-     * 经 internal diagnostics 通道读取（`/health` 的 body 契约保持 `OK` 不变）。
-     * 读不到（不可达/字段缺失）返回 null，调用方按「未知」处理而不误判重启。
-     */
     public String runtimeBootId() {
         HttpResponse<String> response = get("/internal/v1/runtime/diagnostics");
         if (response == null || response.statusCode() / 100 != 2) {
@@ -355,7 +280,6 @@ public class RuntimeJobClient {
         String bootId = node.path("bootId").asText(null);
         return bootId == null || bootId.isBlank() ? null : bootId;
     }
-
     private HttpResponse<String> get(String path) {
         String url = runtimeUrl + path;
         try {
@@ -372,7 +296,6 @@ public class RuntimeJobClient {
             return null;
         }
     }
-
     private HttpResponse<String> post(String workspaceId, String suffix, Map<String, Object> body) {
         if (workspaceId == null || workspaceId.isBlank()) {
             return null;
@@ -395,7 +318,6 @@ public class RuntimeJobClient {
             return null;
         }
     }
-
     private JsonNode readTree(String body) {
         try {
             return objectMapper.readTree(body);
@@ -404,12 +326,10 @@ public class RuntimeJobClient {
             return null;
         }
     }
-
     private static String requestId() {
         String requestId = MDC.get(RequestIdFilter.MDC_KEY);
         return requestId == null || requestId.isBlank() ? "" : requestId;
     }
-
     private RuntimeProblem parseProblem(HttpResponse<String> response) {
         JsonNode node = readTree(response.body());
         String rawCode = node == null ? null : node.path("code").asText(null);
@@ -427,7 +347,6 @@ public class RuntimeJobClient {
         return new RuntimeProblem(code, reason == null || reason.isBlank()
                 ? "Runtime rejected the job request" : reason, requestId, statusCode);
     }
-
     private static String firstText(JsonNode node, String... names) {
         if (node == null) {
             return null;
@@ -440,7 +359,6 @@ public class RuntimeJobClient {
         }
         return null;
     }
-
     private static String canonicalCode(String rawCode) {
         if (rawCode == null || rawCode.isBlank()) {
             return "UNMAPPED_ERROR";
@@ -448,19 +366,15 @@ public class RuntimeJobClient {
         String code = rawCode.trim().toUpperCase(java.util.Locale.ROOT);
         return CANONICAL_ERROR_CODES.contains(code) ? code : "UNMAPPED_ERROR";
     }
-
     private record RuntimeProblem(String code, String reason, String requestId, int statusCode) { }
-
     private static JobStatusResult statusProblem(RuntimeProblem problem) {
         return new JobStatusResult(false, false, null, problem.code(), problem.reason(),
                 problem.requestId(), problem.statusCode());
     }
-
     private static JobOutputResult outputProblem(RuntimeProblem problem) {
         return new JobOutputResult(false, false, null, problem.code(), problem.reason(),
                 problem.requestId(), problem.statusCode());
     }
-
     private static JobCancelResult cancelProblem(RuntimeProblem problem) {
         return new JobCancelResult(true, false, null, problem.code(), problem.reason(),
                 problem.requestId(), problem.statusCode());

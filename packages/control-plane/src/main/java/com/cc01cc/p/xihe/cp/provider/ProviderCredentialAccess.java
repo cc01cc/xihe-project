@@ -14,27 +14,18 @@ import tools.jackson.databind.ObjectMapper;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
-/**
- * The only provider-side gateway to credential plaintext. Provider connections store an
- * owner-neutral credential id; every use is gated by credential kind/tier/status and by the
- * credential-domain RBAC ({@code credential_use@credential:<id>} or owner match).
- */
 @Service
 public class ProviderCredentialAccess {
-
     private static final org.slf4j.Logger logger = org.slf4j.LoggerFactory.getLogger(ProviderCredentialAccess.class);
-
     private final CredentialRepository credentials;
     private final CredentialEnvelope credentialEnvelope;
     private final GrantAuthorizationService grants;
     private final ObjectMapper objectMapper;
     private final AuditLogger audit;
-
     public ProviderCredentialAccess(
             CredentialRepository credentials,
             CredentialEnvelope credentialEnvelope,
@@ -47,8 +38,6 @@ public class ProviderCredentialAccess {
         this.objectMapper = objectMapper;
         this.audit = audit;
     }
-
-    /** Link/verify/use gate: active token credential, lease tier, owner or credential_use. */
     @Transactional(readOnly = true)
     public Credential requireUsable(UUID credentialId, String userId, String workspaceId) {
         Credential credential = requireUsableShape(credentialId);
@@ -59,22 +48,6 @@ public class ProviderCredentialAccess {
         }
         return credential;
     }
-
-    /**
-     * The agent-principal arm.
-     *
-     * <p><b>Conjunction, never disjunction.</b> The three base arms are the primary authority and
-     * are evaluated first, unchanged. The principal's own {@code credential_use} grant only adds the
-     * case those arms do not cover, and it is vetoed when the credential must not be borrowed:
-     * another account's USER credential, or a WORKSPACE credential of a different workspace. A
-     * principal grant therefore can never spend someone else's key, and it can never widen what
-     * {@code canUse} already decided.</p>
-     *
-     * <p>Every credential in the current model is USER- or WORKSPACE-owned, so this arm is
-     * structurally redundant with the base arms for today's data; it becomes the deciding authority
-     * the moment an instance-level owner type is introduced, which is exactly why the veto lives
-     * here and not only at the binding site. Only ids are logged.</p>
-     */
     @Transactional(readOnly = true)
     public Credential requireUsableForAgentPrincipal(UUID credentialId, String userId, String workspaceId,
                                                      String agentPrincipalId, boolean agentPrincipalGrantedUse) {
@@ -98,12 +71,6 @@ public class ProviderCredentialAccess {
         throw new CpApiException(HttpStatus.FORBIDDEN, "CREDENTIAL_USE_DENIED",
                 "The current principal cannot use this credential");
     }
-
-    /**
-     * Denial-to-JSONL audit. The durable audit rule ({@code spec/security/audit.md}) keeps 403
-     * denials out of {@code audit_logs}, so this goes to the AUDIT stream only; ids and a closed
-     * reason vocabulary are recorded, never plaintext.
-     */
     private void auditDenied(String agentPrincipalId, Credential credential, String userId,
                              String workspaceId, String reason) {
         String actor = agentPrincipalId == null || agentPrincipalId.isBlank()
@@ -115,8 +82,6 @@ public class ProviderCredentialAccess {
                         + " reason=" + reason,
                 workspaceId, actor);
     }
-
-    /** Never borrow another account's personal key, nor another workspace's shared key. */
     private boolean borrowingRefused(Credential credential, String userId, String workspaceId) {
         if (Credential.OWNER_USER.equals(credential.getOwnerType())) {
             return userId == null || !userId.equalsIgnoreCase(credential.getOwnerId());
@@ -126,29 +91,17 @@ public class ProviderCredentialAccess {
         }
         return false;
     }
-
-    /** Verify/use path: authorize the actor, then decrypt the token. */
     @Transactional(readOnly = true)
     public String decryptForUse(UUID credentialId, String userId, String workspaceId) {
         return decryptToken(requireUsable(credentialId, userId, workspaceId));
     }
-
-    /** Export/delivery path: caller has already passed the export/lease gate. */
     @Transactional(readOnly = true)
     public String decryptForDelivery(UUID credentialId) {
         return decryptToken(requireUsableShape(credentialId));
     }
-
-    /**
-     * An INSTANCE connection leases the credential owned by an instance administrator. The consumer
-     * already passed the connection gate (it may not own the credential), so only the lease-tier
-     * shape is validated here — never the consumer's ownership.
-     */
     public void requireUsableForSharedConnection(UUID credentialId) {
         requireUsableShape(credentialId);
     }
-
-    /** Connection view/audit helper; never returns a secret. */
     public boolean isUsable(UUID credentialId) {
         if (credentialId == null) {
             return false;
@@ -157,14 +110,12 @@ public class ProviderCredentialAccess {
                 .filter(this::hasUsableShape)
                 .isPresent();
     }
-
     public Optional<Credential> findUsable(UUID credentialId) {
         if (credentialId == null) {
             return Optional.empty();
         }
         return credentials.findByIdAndDeletedAtIsNull(credentialId).filter(this::hasUsableShape);
     }
-
     private Credential requireUsableShape(UUID credentialId) {
         Credential credential = credentialId == null ? null
                 : credentials.findByIdAndDeletedAtIsNull(credentialId).orElse(null);
@@ -177,13 +128,11 @@ public class ProviderCredentialAccess {
         }
         return credential;
     }
-
     private boolean hasUsableShape(Credential credential) {
         return Credential.KIND_TOKEN.equals(credential.getKind())
                 && Credential.TIER_LEASE.equals(credential.getDeliveryTier())
                 && Credential.STATUS_ACTIVE.equals(credential.getStatus());
     }
-
     private boolean canUse(Credential credential, String userId, String workspaceId) {
         if (userId != null && Credential.OWNER_USER.equals(credential.getOwnerType())
                 && userId.equalsIgnoreCase(credential.getOwnerId())) {
@@ -203,7 +152,6 @@ public class ProviderCredentialAccess {
                 ToolShape.STRUCTURED,
                 userId, workspaceId, null, null, null));
     }
-
     private String decryptToken(Credential credential) {
         String plaintext = credentialEnvelope.decrypt(credential);
         try {

@@ -1,63 +1,45 @@
 package com.cc01cc.p.xihe.cp.chat.service;
 
-
 import com.cc01cc.p.xihe.cp.chat.entity.Session;
 import com.cc01cc.p.xihe.cp.chat.repository.SessionParticipantRepository;
 import com.cc01cc.p.xihe.cp.chat.repository.SessionRepository;
 import org.junit.jupiter.api.Test;
-
 import java.util.Optional;
 import java.util.UUID;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-/**
- * The authorization path view's identity comes from the Session's PRIMARY
- * participant row. No {@code sessions.agent_principal_id} column is read here (it is
- * not part of the schema), so a Session without a PRIMARY row must render {@code null} instead of
- * silently falling back to a stale value.
- */
 class SessionReadServiceTest {
-
     private static final UUID SESSION_ID = UUID.randomUUID();
     private static final UUID PRIMARY_ID = UUID.randomUUID();
-
     @Test
     void pathViewIdentityIsThePrimaryParticipantNotTheSessionColumn() {
         SessionRepository sessions = mock(SessionRepository.class);
         SessionParticipantRepository participants = mock(SessionParticipantRepository.class);
         when(sessions.findById(SESSION_ID)).thenReturn(Optional.of(session()));
         when(participants.defaultToPrincipalId(SESSION_ID)).thenReturn(Optional.of(PRIMARY_ID));
-
         SessionReadService.SessionPathView view = new SessionReadService(sessions, participants)
                 .findById(SESSION_ID)
                 .orElseThrow();
-
         assertEquals(PRIMARY_ID.toString(), view.agentPrincipalId(),
                 "path identity must be the PRIMARY participant principal");
         assertEquals("user-1", view.userId());
         assertEquals(Session.KIND_SPAWN, view.kind());
     }
-
     @Test
     void missingPrimaryRendersNullInsteadOfFallingBackToTheColumn() {
         SessionRepository sessions = mock(SessionRepository.class);
         SessionParticipantRepository participants = mock(SessionParticipantRepository.class);
-        // A stored principal in that column must be ignored, not used as a fallback.
         when(sessions.findById(SESSION_ID)).thenReturn(Optional.of(session()));
         when(participants.defaultToPrincipalId(SESSION_ID)).thenReturn(Optional.empty());
-
         SessionReadService.SessionPathView view = new SessionReadService(sessions, participants)
                 .findById(SESSION_ID)
                 .orElseThrow();
-
         assertNull(view.agentPrincipalId(),
                 "missing PRIMARY must be null, never sessions.agent_principal_id");
     }
-
     private static Session session() {
         Session session = new Session();
         session.setId(SESSION_ID);

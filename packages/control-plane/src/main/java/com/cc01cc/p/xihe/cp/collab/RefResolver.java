@@ -18,7 +18,6 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
-
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -27,30 +26,14 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-/**
- * One server-side read model for collaboration refs.
- *
- * <p>Incoming refs are resolved one target at a time by {@link RefVisibility}. The response omits
- * both missing targets and targets the caller may not read; it never returns an "exists but
- * forbidden" distinction. Every entry is a structured entity ref ({@code type}, {@code id},
- * {@code workspaceId}); the web client owns all URL construction, so the CP never emits front-end
- * routes. Reverse links are found from the four authoritative tables with one bounded query, then
- * every source is resolved through the same visibility gate.</p>
- *
- * <p>The class does not publish trigger events. Automation is owned by the
- * Event -> Subscription -> Handler -> Action contract.</p>
- */
 @Service
 public class RefResolver {
-
     private static final int MAX_REFS = 100;
     private static final int MAX_BACKLINKS = 50;
-
     private final RefVisibility visibility;
     private final CollabRefReadModel readModel;
     private final NamedParameterJdbcTemplate jdbc;
     private final ObjectMapper objectMapper;
-
     public RefResolver(RefVisibility visibility,
                        CollabRefReadModel readModel,
                        NamedParameterJdbcTemplate jdbc,
@@ -60,28 +43,19 @@ public class RefResolver {
         this.jdbc = jdbc;
         this.objectMapper = objectMapper;
     }
-
     public record ResolveRequest(List<RefVisibility.RefKey> refs, Boolean includeBacklinks) {
     }
-
-    /**
-     * A backlink carries data only. UI routes are derived in the web client, so the CP stays
-     * independent of any front-end path naming.
-     */
     public record Backlink(String type, String id, UUID workspaceId, String title) {
     }
-
     public record ResolvedRef(String type, String id, UUID workspaceId, String title, String subtitle,
                               String status, String visibility, boolean masked,
                               List<Backlink> backlinks) {
     }
-
     public record DecisionContext(UUID id, UUID workspaceId, String title, String summary,
                                   String projectKey,
                                   String status, String visibility, Instant decidedAt,
                                   List<ResolvedRef> links) {
     }
-
     @Transactional(readOnly = true)
     public List<ResolvedRef> resolveForHuman(UUID userId, UUID workspaceId,
                                              List<RefVisibility.RefKey> refs,
@@ -89,8 +63,6 @@ public class RefResolver {
         return resolveForActor(visibility.human(userId, workspaceId), workspaceId,
                 refs, includeBacklinks);
     }
-
-    /** Internal Agent read path; callers must supply the bound principal, never a guessed owner. */
     @Transactional(readOnly = true)
     public List<ResolvedRef> resolveForAgent(UUID principalId, UUID workspaceId,
                                              List<RefVisibility.RefKey> refs,
@@ -98,21 +70,17 @@ public class RefResolver {
         return resolveForActor(visibility.agent(principalId, workspaceId), workspaceId,
                 refs, includeBacklinks);
     }
-
     @Transactional(readOnly = true)
     public List<DecisionContext> decisionContextForHuman(UUID userId, UUID workspaceId,
                                                          String projectKey) {
         return decisionContext(visibility.human(userId, workspaceId), workspaceId, projectKey);
     }
-
-    /** Agent context is limited to effective decisions visible through the owner's human read. */
     @Transactional(readOnly = true)
     public List<DecisionContext> decisionContextForAgent(UUID principalId, UUID workspaceId,
                                                          String projectKey) {
         return decisionContext(visibility.agent(principalId, workspaceId), workspaceId,
                 projectKey);
     }
-
     private List<ResolvedRef> resolveForActor(RefVisibility.Actor actor, UUID workspaceId,
                                               List<RefVisibility.RefKey> refs,
                                               boolean includeBacklinks) {
@@ -128,7 +96,6 @@ public class RefResolver {
         }
         return List.copyOf(resolved);
     }
-
     private List<DecisionContext> decisionContext(RefVisibility.Actor actor, UUID workspaceId,
                                                   String projectKey) {
         String project = projectKey == null || projectKey.isBlank() ? null : projectKey.trim();
@@ -136,7 +103,6 @@ public class RefResolver {
                 readModel.findEffectiveDecisions(actor.workspaceUserId(), workspaceId).stream()
                 .filter(row -> project == null || project.equals(row.projectKey()))
                 .toList();
-
         LinkedHashSet<RefVisibility.RefKey> refs = new LinkedHashSet<>();
         for (CollabRefReadModel.Decision row : rows) {
             for (CollabRefReadModel.DecisionRef ref : row.refs()) {
@@ -150,7 +116,6 @@ public class RefResolver {
                 new ArrayList<>(refs), false)) {
             resolved.put(key(ref.type(), ref.id()), ref);
         }
-
         List<DecisionContext> context = new ArrayList<>();
         for (CollabRefReadModel.Decision row : rows) {
             List<ResolvedRef> links = row.refs().stream()
@@ -162,7 +127,6 @@ public class RefResolver {
         }
         return List.copyOf(context);
     }
-
     private List<Backlink> backlinks(RefVisibility.Actor actor, UUID workspaceId,
                                      RefVisibility.Target target) {
         String typed = refJson("type", target.type(), target.id().toString());
@@ -215,7 +179,6 @@ public class RefResolver {
         }
         return List.copyOf(links);
     }
-
     private List<RefVisibility.RefKey> normalize(List<RefVisibility.RefKey> refs) {
         if (refs == null || refs.isEmpty()) {
             return List.of();
@@ -248,34 +211,27 @@ public class RefResolver {
         }
         return List.copyOf(normalized);
     }
-
     private ResolvedRef toResolved(UUID workspaceId, RefVisibility.Target target,
                                    List<Backlink> backlinks) {
         return new ResolvedRef(target.type(), target.id().toString(), workspaceId, target.title(),
                 target.subtitle(), target.status(), target.visibility(), target.masked(),
                 backlinks);
     }
-
     private String refJson(String typeKey, String type, String id) {
         ArrayNode array = objectMapper.createArrayNode();
         array.addObject().put(typeKey, type).put("id", id);
         return array.toString();
     }
-
     private static String key(String type, String id) {
         return type + ":" + id;
     }
-
     @RestController
     @RequestMapping("/api/v1/workspaces/{workspaceId}/refs")
     public static class RefController {
-
         private final RefResolver resolver;
-
         public RefController(RefResolver resolver) {
             this.resolver = resolver;
         }
-
         @PostMapping("/resolve")
         @PreAuthorize("isAuthenticated()")
         @PolicyChecked(atom = "action:read")
@@ -288,7 +244,6 @@ public class RefResolver {
             return resolver.resolveForHuman(actor(), workspaceId, request.refs(),
                     Boolean.TRUE.equals(request.includeBacklinks()));
         }
-
         @GetMapping("/decision-context")
         @PreAuthorize("isAuthenticated()")
         @PolicyChecked(atom = "action:read")
@@ -297,7 +252,6 @@ public class RefResolver {
                 @RequestParam(value = "projectKey", required = false) String projectKey) {
             return resolver.decisionContextForHuman(actor(), workspaceId, projectKey);
         }
-
         private static UUID actor() {
             String userId = TenantContext.getUserId();
             if (userId == null || userId.isBlank()) {

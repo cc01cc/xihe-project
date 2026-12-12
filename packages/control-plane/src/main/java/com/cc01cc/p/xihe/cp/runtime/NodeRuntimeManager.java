@@ -9,7 +9,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
-
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -23,24 +22,12 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.locks.ReentrantLock;
 
-/**
- * Portable Node LTS installed on demand under the XH data directory.
- *
- * <p>The package ships no Node runtime. This manager pins one official LTS archive per host
- * architecture, downloads only after an explicit admin action, verifies the pinned SHA-256, and
- * atomically publishes a directory under the instance data directory
- * ({@code XIHE_DATA_DIR/node/<version>}). It never writes PATH or the registry, and never invokes
- * an installer. A failed download, checksum, extraction or version probe leaves the previous
- * installation untouched and removes all staging residue.</p>
- */
 @Service
 public class NodeRuntimeManager implements ManagedRuntimeService {
-
     private static final Logger log = LoggerFactory.getLogger(NodeRuntimeManager.class);
     private static final String STAGING_DIR = ".staging";
     private static final String DOWNLOAD_CACHE_DIR = ".downloads";
     private static final String AUDIT_RESOURCE = "managed_runtime";
-
     public static final String NODE_RUNTIME_MISSING = "NODE_RUNTIME_MISSING";
     public static final String NODE_RUNTIME_INSTALL_BUSY = "NODE_RUNTIME_INSTALL_BUSY";
     public static final String NODE_RUNTIME_DOWNLOAD_FAILED = "NODE_RUNTIME_DOWNLOAD_FAILED";
@@ -50,7 +37,6 @@ public class NodeRuntimeManager implements ManagedRuntimeService {
     public static final String NODE_RUNTIME_UNINSTALL_FAILED = "NODE_RUNTIME_UNINSTALL_FAILED";
     public static final String NODE_RUNTIME_COMMAND_UNSUPPORTED =
             "NODE_RUNTIME_COMMAND_UNSUPPORTED";
-
     private final Path root;
     private final NodeRelease release;
     private final AuditLogger audit;
@@ -58,7 +44,6 @@ public class NodeRuntimeManager implements ManagedRuntimeService {
     private final NodeDownloadProxyResolver proxies;
     private final ReentrantLock installLock = new ReentrantLock();
     private volatile OperationProgress progress;
-
     @Autowired
     public NodeRuntimeManager(
             @Value("${cp.mcp.node.root:}") String rootRaw,
@@ -84,11 +69,9 @@ public class NodeRuntimeManager implements ManagedRuntimeService {
                 json,
                 proxies);
     }
-
     NodeRuntimeManager(Path root, NodeRelease release, AuditLogger audit, ObjectMapper json) {
         this(root, release, audit, json, null);
     }
-
     private NodeRuntimeManager(
             Path root,
             NodeRelease release,
@@ -101,12 +84,10 @@ public class NodeRuntimeManager implements ManagedRuntimeService {
         this.proxies = proxies;
         this.archiveInstaller = new NodeArchiveInstaller(release, json);
     }
-
     @Override
     public String kind() {
         return "node";
     }
-
     @Override
     public RuntimeStatus status() {
         Path installDir = installDir();
@@ -157,7 +138,6 @@ public class NodeRuntimeManager implements ManagedRuntimeService {
         return status(STATE_INSTALLED, installDir, executable, release.archiveBytes(),
                 probed, null, null);
     }
-
     @Override
     public RuntimeStatus install(String actorUserId) {
         if (!installLock.tryLock()) {
@@ -253,7 +233,6 @@ public class NodeRuntimeManager implements ManagedRuntimeService {
             installLock.unlock();
         }
     }
-
     @Override
     public RuntimeStatus uninstall(String actorUserId) {
         if (!installLock.tryLock()) {
@@ -288,7 +267,6 @@ public class NodeRuntimeManager implements ManagedRuntimeService {
             installLock.unlock();
         }
     }
-
     @Override
     public ResolvedCommand resolve(String command, List<String> arguments) {
         RuntimeStatus current = status();
@@ -310,12 +288,6 @@ public class NodeRuntimeManager implements ManagedRuntimeService {
                     "Node-managed MCP packages must use node, npx or npm, not " + command + ".");
         };
     }
-
-    /**
-     * Environment for a local plugin runner. The PATH starts with the managed runtime and contains
-     * only the operating-system directories needed by child scripts; it never inherits a system
-     * Node installation.
-     */
     @Override
     public Map<String, String> environment() {
         RuntimeStatus current = status();
@@ -339,7 +311,6 @@ public class NodeRuntimeManager implements ManagedRuntimeService {
         env.put("NPM_CONFIG_UPDATE_NOTIFIER", "false");
         return Map.copyOf(env);
     }
-
     private RuntimeStatus status(
             String state,
             Path installDir,
@@ -372,7 +343,6 @@ public class NodeRuntimeManager implements ManagedRuntimeService {
                 download.lastAttemptAt(),
                 Instant.now());
     }
-
     private ResumableDownloader.DownloadState downloadState() {
         try {
             return archiveInstaller.downloadState(downloadCache());
@@ -381,7 +351,6 @@ public class NodeRuntimeManager implements ManagedRuntimeService {
                     false, false, 0L, release.archiveBytes(), null, null);
         }
     }
-
     private void restoreFailedInstall(
             Path backup, boolean backupCreated, boolean payloadMoved, boolean published) {
         Path target = installDir();
@@ -399,7 +368,6 @@ public class NodeRuntimeManager implements ManagedRuntimeService {
             log.error("Managed Node rollback failed; previous install may need manual repair");
         }
     }
-
     private static long currentDownloaded(Path archive) {
         if (archive == null) {
             return 0L;
@@ -410,26 +378,21 @@ public class NodeRuntimeManager implements ManagedRuntimeService {
             return 0L;
         }
     }
-
     private Path installDir() {
         return root.resolve(release.version()).normalize();
     }
-
     private Path downloadCache() {
         return root.resolve(DOWNLOAD_CACHE_DIR).normalize();
     }
-
     private Path npmCli(String name) {
         return installDir().resolve("node_modules").resolve("npm").resolve("bin").resolve(name);
     }
-
     private static List<String> withPrefix(Path prefix, List<String> args) {
         List<String> all = new ArrayList<>(args.size() + 1);
         all.add(prefix.toString());
         all.addAll(args);
         return List.copyOf(all);
     }
-
     private static String commandName(String command) {
         if (command == null || command.isBlank()) {
             return "";
@@ -442,13 +405,11 @@ public class NodeRuntimeManager implements ManagedRuntimeService {
         }
         return normalized;
     }
-
     private static void addIfPresent(List<String> path, String value) {
         if (value != null && !value.isBlank() && !path.contains(value)) {
             path.add(value);
         }
     }
-
     private static String child(String base, String... parts) {
         if (base == null || base.isBlank()) {
             return null;
@@ -459,7 +420,6 @@ public class NodeRuntimeManager implements ManagedRuntimeService {
         }
         return result.toString();
     }
-
     private static Path resolveRoot(String raw) {
         if (raw != null && !raw.isBlank()) {
             return Path.of(raw.trim());
@@ -473,7 +433,6 @@ public class NodeRuntimeManager implements ManagedRuntimeService {
                 .orElseGet(() -> System.getProperty("user.home", "."));
         return Path.of(base, "Xihe", "instances", "default", "data", "node");
     }
-
     private record OperationProgress(
             String state,
             long downloadedBytes,

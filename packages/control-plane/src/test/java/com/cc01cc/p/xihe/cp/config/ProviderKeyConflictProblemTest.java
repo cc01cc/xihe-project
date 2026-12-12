@@ -5,14 +5,12 @@ import org.hibernate.exception.ConstraintViolationException;
 import org.junit.jupiter.api.Test;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 class ProviderKeyConflictProblemTest {
     private final ProblemDetailsHandler handler = new ProblemDetailsHandler(5000);
-
     @Test
     void exactProviderKeyConstraintMapsToStableConflict() {
         HttpServletRequest request = mock(HttpServletRequest.class);
@@ -23,7 +21,6 @@ class ProviderKeyConflictProblemTest {
         assertEquals(HttpStatus.CONFLICT, response.getStatusCode());
         assertEquals("PROVIDER_CONNECTION_KEY_CONFLICT", response.getBody().get("code"));
     }
-
     @Test
     void unrelatedIntegrityFailureIsNotReportedAsDuplicateKey() {
         HttpServletRequest request = mock(HttpServletRequest.class);

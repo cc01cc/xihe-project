@@ -9,7 +9,6 @@ import com.cc01cc.p.xihe.cp.chat.repository.SessionBranchRepository;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.time.Instant;
@@ -19,15 +18,12 @@ import java.util.UUID;
 
 @Service
 public class SessionBranchActionService {
-
     private final SessionService sessionService;
     private final SessionBranchRepository sessionBranchRepository;
     private final ChatRunRepository chatRunRepository;
     private final BranchPathService branchPathService;
     private final DbLockTimeout dbLockTimeout;
-    /** Branch list is a read face; same primitive as session/messages reads. */
     private final SessionReadAccess sessionReadAccess;
-
     public SessionBranchActionService(SessionService sessionService,
                                       SessionBranchRepository sessionBranchRepository,
                                       ChatRunRepository chatRunRepository,
@@ -41,12 +37,9 @@ public class SessionBranchActionService {
         this.dbLockTimeout = dbLockTimeout;
         this.sessionReadAccess = sessionReadAccess;
     }
-
     @Transactional(readOnly = true)
     public BranchList list(String sessionId, String userId, String workspaceId) {
         String canonicalSessionId = parseSessionId(sessionId).toString();
-        // Invited HUMAN participants legitimately read branches (UI needs the branch path
-        // before it can load messages). Write/branch-creation paths below stay owner-only.
         sessionReadAccess.requireReadable(userId, workspaceId, canonicalSessionId);
         List<BranchView> items = sessionBranchRepository
                 .findBySessionIdOrderByCreatedAtAscIdAsc(canonicalSessionId).stream()
@@ -54,7 +47,6 @@ public class SessionBranchActionService {
                 .toList();
         return new BranchList(canonicalSessionId, items);
     }
-
     @Transactional
     public BranchCreated create(String sessionId, String userId, String workspaceId,
                                 String idempotencyKey, String sourceBranchId, String anchorMessageId) {
@@ -64,11 +56,9 @@ public class SessionBranchActionService {
         String canonicalAnchorMessageId = parseUuid(
                 anchorMessageId, "INVALID_REQUEST", "anchorMessageId must be a UUID").toString();
         String normalizedKey = normalizeIdempotencyKey(idempotencyKey);
-
         dbLockTimeout.apply();
         branchPathService.lockSessionRow(canonicalSessionId);
         sessionService.requireCurrent(canonicalSessionId, userId, workspaceId);
-
         String requestHash = requestHash(canonicalSourceBranchId, canonicalAnchorMessageId);
         SessionBranch existing = sessionBranchRepository
                 .findBySessionIdAndIdempotencyKey(canonicalSessionId, normalizedKey)
@@ -80,13 +70,11 @@ public class SessionBranchActionService {
             }
             return toCreated(existing);
         }
-
         if (chatRunRepository.existsBySessionIdAndStatusIn(
                 canonicalSessionId, ChatRunCancellationService.NON_TERMINAL_STATUSES)) {
             throw new CpApiException(HttpStatus.CONFLICT, "BRANCH_LOCK",
                     "Branch mutation is unavailable while a ChatRun is active");
         }
-
         BranchPathService.BranchVisibility visibility = branchPathService.resolveVisibility(
                 canonicalSessionId, canonicalSourceBranchId);
         BranchPathService.AnchorResolution anchor = branchPathService.resolveAnchor(
@@ -95,8 +83,6 @@ public class SessionBranchActionService {
             throw new CpApiException(HttpStatus.CONFLICT, "BRANCH_ANCHOR_INVALID",
                     "The anchor message is not visible on the selected source branch path");
         }
-
-        // Each branch row is anchored to the branch that owns its anchor Message/Run.
         SessionBranch branch = new SessionBranch(UUID.randomUUID(), canonicalSessionId);
         branch.setParentBranchId(anchor.branchId());
         branch.setForkPointMessageId(anchor.messageId());
@@ -106,7 +92,6 @@ public class SessionBranchActionService {
         branch.setRequestHash(requestHash);
         return toCreated(sessionBranchRepository.saveAndFlush(branch));
     }
-
     private static String normalizeIdempotencyKey(String value) {
         if (value == null || value.isBlank()) {
             throw new CpApiException(HttpStatus.BAD_REQUEST, "IDEMPOTENCY_KEY_REQUIRED",
@@ -119,7 +104,6 @@ public class SessionBranchActionService {
         }
         return key;
     }
-
     private static UUID parseUuid(String value, String code, String detail) {
         if (value == null || value.isBlank()) {
             throw new CpApiException(HttpStatus.BAD_REQUEST, "INVALID_REQUEST", detail);
@@ -130,7 +114,6 @@ public class SessionBranchActionService {
             throw new CpApiException(HttpStatus.BAD_REQUEST, code, detail);
         }
     }
-
     private static UUID parseSessionId(String value) {
         if (value == null || value.isBlank()) {
             throw new CpApiException(HttpStatus.NOT_FOUND, "SESSION_NOT_FOUND", "Session not found");
@@ -141,7 +124,6 @@ public class SessionBranchActionService {
             throw new CpApiException(HttpStatus.NOT_FOUND, "SESSION_NOT_FOUND", "Session not found");
         }
     }
-
     private static String requestHash(String sourceBranchId, String anchorMessageId) {
         try {
             String normalized = "branch-create-v1\n" + sourceBranchId + "\n" + anchorMessageId;
@@ -151,21 +133,16 @@ public class SessionBranchActionService {
             throw new IllegalStateException("Unable to hash branch request", e);
         }
     }
-
     private static BranchView toView(SessionBranch branch) {
         return new BranchView(branch.getId().toString(), branch.getParentBranchId(),
                 branch.getForkPointMessageId(), branch.getForkPointRunId(), branch.getCreatedAt());
     }
-
     private static BranchCreated toCreated(SessionBranch branch) {
         return new BranchCreated(branch.getId().toString(), branch.getParentBranchId(),
                 branch.getForkPointMessageId());
     }
-
     public record BranchList(String sessionId, List<BranchView> items) {}
-
     public record BranchView(String branchId, String parentBranchId, String forkPointMessageId,
                              String forkPointRunId, Instant createdAt) {}
-
     public record BranchCreated(String branchId, String parentBranchId, String forkPointMessageId) {}
 }

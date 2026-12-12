@@ -1,8 +1,6 @@
 package com.cc01cc.p.xihe.cp.principal.service;
 
-
 import com.cc01cc.p.xihe.cp.support.TestWorkspaceCleanup;
-
 import com.cc01cc.p.xihe.cp.support.TestAgentPrincipals;
 import com.cc01cc.p.xihe.cp.AbstractReusableIntegrationTest;
 import com.cc01cc.p.xihe.cp.config.CpApiException;
@@ -24,11 +22,9 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataAccessException;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
-
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -36,18 +32,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * The memory service contract on a real PostgreSQL.
- *
- * <p>The rules exercised here are the ones that would silently rot if only reviewed: dedupe keeps one
- * row and the <b>original</b> provenance (a hit refreshes {@code updated_at} only), soft
- * delete frees the dedupe key, isolation is by the owner tuple, a tool write without refs is a candidate
- * while one with refs may be active, refs are bounded and written in the same transaction, and the v1
- * write surface refuses passive origins / oversized or blank content. Audit assertions double as the
- * "no raw memory content in durable audit" check.</p>
- */
 class AgentMemoryServiceTest extends AbstractReusableIntegrationTest {
-
     @Autowired private AgentMemoryService memoryService;
     @Autowired private AgentMemoryRepository memories;
     @Autowired private MemoryRefRepository memoryRefs;
@@ -58,12 +43,10 @@ class AgentMemoryServiceTest extends AbstractReusableIntegrationTest {
     @Autowired private WorkspaceFixture workspaceFixture;
     @Autowired private ObjectMapper objectMapper;
     @Autowired private JdbcTemplate jdbcTemplate;
-
     private UUID userId;
     private UUID principalId;
     private UUID workspaceId;
     private UUID otherWorkspaceId;
-
     @AfterEach
     void cleanFixtures() {
         jdbcTemplate.update("DELETE FROM audit_logs WHERE resource_type = 'agent_memory'");
@@ -92,17 +75,14 @@ class AgentMemoryServiceTest extends AbstractReusableIntegrationTest {
             userId = null;
         }
     }
-
     @Test
     void aDedupeHitRefreshesUpdatedAtButKeepsTheOriginalProvenance() {
         fixture();
         AgentMemory first = memoryService.remember(write("  Likes concise answers  ",
                 AgentMemory.ORIGIN_TOOL, "run-1", false,
                 List.of(ref(MemoryRef.REF_KIND_RUN, "run-1"))));
-
         AgentMemory second = memoryService.remember(write("Likes concise   answers",
                 AgentMemory.ORIGIN_UI, "user-1", false));
-
         assertEquals(first.getId(), second.getId(), "the same assertion must not create a second row");
         assertEquals(1, memories.count());
         assertEquals("Likes concise answers", second.getContent(), "the stored form is normalized");
@@ -114,51 +94,39 @@ class AgentMemoryServiceTest extends AbstractReusableIntegrationTest {
         assertEquals(1, auditCount(AgentMemoryService.AUDIT_CREATED));
         assertEquals(1, auditCount(AgentMemoryService.AUDIT_DEDUPE_HIT));
     }
-
     @Test
     void forgetIsASoftDeleteThatFreesTheDedupeKey() {
         fixture();
         AgentMemory stored = memoryService.remember(write("Deploys happen on Fridays",
                 AgentMemory.ORIGIN_CLI, "cmd-1", false));
-
         memoryService.forget(principalId, workspaceId, stored.getId(), userId.toString());
-
         assertTrue(memories.findById(stored.getId()).orElseThrow().getDeletedAt() != null);
         assertTrue(memoryService.activeMemories(principalId).isEmpty(),
                 "a forgotten assertion is no longer injected");
         assertEquals(1, auditCount(AgentMemoryService.AUDIT_DELETED));
-
         AgentMemory rewritten = memoryService.remember(write("Deploys happen on Fridays",
                 AgentMemory.ORIGIN_CLI, "cmd-2", false));
         assertFalse(rewritten.getId().equals(stored.getId()),
                 "after a soft delete the same content may be remembered again as a live row");
         assertEquals(2, memories.count());
     }
-
     @Test
     void oneMemorySetIsSharedAcrossWorkspacesOfTheSamePrincipal() {
         fixture();
         AgentMemory first = memoryService.remember(
                 write("Deploys happen on Fridays", AgentMemory.ORIGIN_UI, "user-1", false));
-
-        // The workspace authorizes a write; it does not partition one.
-        // The very same sentence written from another workspace is a dedupe hit, not a second row.
         AgentMemory fromOtherWorkspace = memoryService.remember(new AgentMemoryService.MemoryWrite(
                 principalId, otherWorkspaceId, "Deploys happen on Fridays",
                 AgentMemory.ORIGIN_UI, "user-1", false, userId.toString()));
-
         assertEquals(1, memories.count(), "one assertion, one row, regardless of workspace");
         assertEquals(first.getId(), fromOtherWorkspace.getId());
         assertEquals(1, memoryService.activeMemories(principalId).size());
-
-        // And a different sentence written from the other workspace is visible from this one.
         memoryService.remember(new AgentMemoryService.MemoryWrite(
                 principalId, otherWorkspaceId, "Never bake on release day",
                 AgentMemory.ORIGIN_UI, "user-1", false, userId.toString()));
         assertEquals(List.of("Deploys happen on Fridays", "Never bake on release day").size(),
                 memoryService.activeMemories(principalId).size());
     }
-
     @Test
     void onlyTheUiAndCliChannelsMayPinAndPinnedRowsComeFirst() {
         fixture();
@@ -166,16 +134,13 @@ class AgentMemoryServiceTest extends AbstractReusableIntegrationTest {
                 write("Pinned by tool?", AgentMemory.ORIGIN_TOOL, "run-1", true)));
         assertEquals(HttpStatus.BAD_REQUEST, toolPin.getStatus());
         assertTrue(toolPin.getMessage().contains("ui or cli"));
-
         memoryService.remember(write("Older but pinned", AgentMemory.ORIGIN_UI, "user-1", true));
         memoryService.remember(write("Newer but not pinned", AgentMemory.ORIGIN_UI, "user-1", false));
-
         List<AgentMemory> injected = memoryService.activeMemories(principalId);
         assertEquals(2, injected.size());
         assertTrue(injected.getFirst().isPinned(), "injection order is pinned first");
         assertEquals(AgentMemory.ORIGIN_UI, injected.getFirst().getPinnedBy());
     }
-
     @Test
     void v1RefusesPassiveOriginsAndKeepsTheContentBound() {
         fixture();
@@ -183,29 +148,20 @@ class AgentMemoryServiceTest extends AbstractReusableIntegrationTest {
                 write("Candidate text", AgentMemory.ORIGIN_PASSIVE_SUMMARY, "run-1", false)));
         assertEquals(HttpStatus.BAD_REQUEST, passive.getStatus());
         assertTrue(passive.getMessage().contains("passive memory writes are not available in v1"));
-
         CpApiException blank = assertThrows(CpApiException.class, () -> memoryService.remember(
                 write("   \u200B  ", AgentMemory.ORIGIN_UI, "user-1", false)));
         assertEquals("INVALID_REQUEST", blank.getCode());
-
         CpApiException tooLong = assertThrows(CpApiException.class, () -> memoryService.remember(
                 write("x".repeat(AgentMemory.MAX_CONTENT_LENGTH + 1),
                         AgentMemory.ORIGIN_UI, "user-1", false)));
         assertEquals("MEMORY_CONTENT_TOO_LONG", tooLong.getCode());
-
-
         assertEquals(0, memories.count(), "no rejected write may reach the table");
     }
-
     @Test
     void aForeignPrincipalMemoryIdIsIndistinguishableFromAMissingOne() {
         fixture();
         AgentMemory stored = memoryService.remember(write("Scoped row",
                 AgentMemory.ORIGIN_UI, "user-1", false));
-
-        // The subject is the boundary, so "foreign" means another principal — a
-        // cross-workspace call of the same principal is legal (see the sharing test above) and must
-        // not be turned into a 404, otherwise the boundary would be invisible on the wire.
         UUID foreignPrincipal = savePrincipal("Foreign principal", userId);
         CpApiException error = assertThrows(CpApiException.class, () -> memoryService.forget(
                 foreignPrincipal, workspaceId, stored.getId(), userId.toString()));
@@ -213,24 +169,18 @@ class AgentMemoryServiceTest extends AbstractReusableIntegrationTest {
         assertEquals("MEMORY_NOT_FOUND", error.getCode());
         assertNull(memories.findById(stored.getId()).orElseThrow().getDeletedAt(),
                 "a foreign principal's id must not delete anything");
-
         memoryService.forget(principalId, otherWorkspaceId, stored.getId(), userId.toString());
         assertNotNull(memories.findById(stored.getId()).orElseThrow().getDeletedAt(),
                 "the same principal may archive from any authorizing workspace");
-
-        // The second principal exists only for this test; the shared fixture cleanup deletes users and
-        // would trip fk_agent_principals_created_by_user if the row were left behind.
         principalRepository.deleteById(foreignPrincipal);
         principalRepository.flush();
     }
-
     @Test
     void auditKeepsTheHashAndProvenanceButNeverTheRawContent() {
         fixture();
         String secret = "the user's private sentence";
         AgentMemory stored = memoryService.remember(write(secret,
                 AgentMemory.ORIGIN_TOOL, "run-42", false));
-
         List<String> details = jdbcTemplate.queryForList(
                 "SELECT details FROM audit_logs WHERE action = ? AND CAST(resource_id AS VARCHAR) = ?",
                 String.class, AgentMemoryService.AUDIT_CREATED, stored.getId().toString());
@@ -240,18 +190,11 @@ class AgentMemoryServiceTest extends AbstractReusableIntegrationTest {
         assertTrue(detail.contains("run-42"), "the provenance reference is recorded");
         assertFalse(detail.contains(secret), "raw memory content must never enter durable audit");
     }
-
-    // ---------------------------------------------------------------------------------------
-    // The passive path can only produce candidates
-    // ---------------------------------------------------------------------------------------
-
     @Test
     void aPassiveWriteLandsAsACandidateThatIsNeverInjected() {
         fixture();
-
         Optional<AgentMemory> written = memoryService.rememberPassive(passive("Deploys happen on Fridays", AgentMemory.ORIGIN_PASSIVE_SUMMARY,
                 "passive.summary:sess-1:7"));
-
         assertTrue(written.isPresent(), "a clean passive write must land");
         AgentMemory candidate = written.get();
         assertEquals(AgentMemory.STATE_CANDIDATE, candidate.getLifecycleState(),
@@ -265,12 +208,9 @@ class AgentMemoryServiceTest extends AbstractReusableIntegrationTest {
         assertEquals(1, auditCount(AgentMemoryService.AUDIT_CREATED));
         assertEquals(0, auditCount(AgentMemoryService.AUDIT_DEDUPE_HIT));
     }
-
     @Test
     void theDatabaseItselfRefusesAPassiveRowThatIsNotACandidate() {
         fixture();
-        // Proof that "passive ⇒ candidate" is a database invariant, not service discipline: this insert
-        // bypasses the service entirely and must be rejected by the database CHECK pair.
         assertThrows(org.springframework.dao.DataAccessException.class, () -> jdbcTemplate.update(
                 "INSERT INTO memories (owner_kind, principal_id, content, content_sha256,"
                         + " origin, source_ref, lifecycle_state) VALUES ('agent', CAST(? AS UUID),"
@@ -278,7 +218,6 @@ class AgentMemoryServiceTest extends AbstractReusableIntegrationTest {
                 principalId.toString(), "0".repeat(64)));
         assertEquals(0, memories.count(), "the rejected row must not be there");
     }
-
     @Test
     void anExplicitWritePromotesTheCandidateAndOnlyThenDoesItCount() {
         fixture();
@@ -286,10 +225,8 @@ class AgentMemoryServiceTest extends AbstractReusableIntegrationTest {
                 AgentMemory.ORIGIN_PASSIVE_SUMMARY, "passive.summary:sess-2:9"));
         assertTrue(memoryService.activeMemories(principalId).isEmpty(),
                 "before promotion the assertion is invisible");
-
         AgentMemory promoted = memoryService.remember(
                 write("Prefers concise answers", AgentMemory.ORIGIN_UI, "user-9", false));
-
         assertEquals(AgentMemory.STATE_ACTIVE, promoted.getLifecycleState(),
                 "only an explicit channel write promotes a candidate");
         assertEquals(AgentMemory.ORIGIN_UI, promoted.getOrigin(),
@@ -300,23 +237,19 @@ class AgentMemoryServiceTest extends AbstractReusableIntegrationTest {
                 .stream().map(AgentMemory::getId).toList());
         assertEquals(1, auditCount(AgentMemoryService.AUDIT_PROMOTED));
     }
-
     @Test
     void aPassiveWriteNeverTouchesAnActiveRow() {
         fixture();
         AgentMemory active = memoryService.remember(
                 write("Already in effect", AgentMemory.ORIGIN_UI, "user-1", false));
         var updatedAtBefore = memories.findById(active.getId()).orElseThrow().getUpdatedAt();
-
         Optional<AgentMemory> passiveHit = memoryService.rememberPassive(passive("Already in effect", AgentMemory.ORIGIN_PASSIVE_JUDGE, "passive.judge:sess-3:1"));
-
         assertTrue(passiveHit.isEmpty(),
                 "a passive write of an already-active assertion is a no-op, not an update");
         assertEquals(1, memories.count());
         assertEquals(updatedAtBefore, memories.findById(active.getId()).orElseThrow().getUpdatedAt(),
                 "a passive path must not reorder injection by refreshing an active row's updated_at");
     }
-
     @Test
     void thePassiveEntryRefusesExplicitOrigins() {
         fixture();
@@ -327,22 +260,15 @@ class AgentMemoryServiceTest extends AbstractReusableIntegrationTest {
                 "the two entry points may not be mixed: " + explicit.getMessage());
         assertEquals(0, memories.count());
     }
-
-    // ---------------------------------------------------------------------------------------
-    // The in-place edit (PATCH) and the archive read face
-    // ---------------------------------------------------------------------------------------
-
     @Test
     void anEditRehashesInPlaceAndKeepsTheIdentity() {
         fixture();
         AgentMemory stored = memoryService.remember(write("Prefers short answers",
                 AgentMemory.ORIGIN_UI, "user-1", false));
         String originalHash = stored.getContentSha256();
-
         AgentMemory edited = memoryService.update(new AgentMemoryService.MemoryUpdate(
                 principalId, workspaceId, stored.getId(), "Prefers  very short   answers", true,
                 userId.toString()));
-
         assertEquals(stored.getId(), edited.getId(), "an edit is not a second row");
         assertEquals(1, memories.count());
         assertEquals("Prefers very short answers", edited.getContent(), "the stored form is normalized");
@@ -355,14 +281,12 @@ class AgentMemoryServiceTest extends AbstractReusableIntegrationTest {
                 "an edit keeps the original channel: provenance records where it came from");
         assertEquals(1, auditCount(AgentMemoryService.AUDIT_UPDATED));
     }
-
     @Test
     void anEditCannotSilentlyBecomeADuplicateAndCannotTouchACandidate() {
         fixture();
         memoryService.remember(write("first assertion", AgentMemory.ORIGIN_UI, "user-1", false));
         AgentMemory second = memoryService.remember(
                 write("second assertion", AgentMemory.ORIGIN_UI, "user-1", false));
-
         CpApiException duplicate = assertThrows(CpApiException.class, () -> memoryService.update(
                 new AgentMemoryService.MemoryUpdate(principalId, workspaceId, second.getId(),
                         "first assertion", null, userId.toString())));
@@ -370,7 +294,6 @@ class AgentMemoryServiceTest extends AbstractReusableIntegrationTest {
         assertEquals("MEMORY_DUPLICATE", duplicate.getCode());
         assertEquals("second assertion", memories.findById(second.getId()).orElseThrow().getContent(),
                 "a refused edit must not change the row");
-
         AgentMemory candidate = memoryService.rememberPassive(passive("candidate assertion",
                 AgentMemory.ORIGIN_PASSIVE_SUMMARY, "passive.summary:sess-1:1")).orElseThrow();
         CpApiException invisible = assertThrows(CpApiException.class, () -> memoryService.update(
@@ -379,13 +302,11 @@ class AgentMemoryServiceTest extends AbstractReusableIntegrationTest {
         assertEquals(HttpStatus.NOT_FOUND, invisible.getStatus(),
                 "a candidate is invisible: by id it looks exactly like a missing row");
         assertEquals("MEMORY_NOT_FOUND", invisible.getCode());
-
         CpApiException nothingToDo = assertThrows(CpApiException.class, () -> memoryService.update(
                 new AgentMemoryService.MemoryUpdate(principalId, workspaceId, second.getId(), null, null,
                         userId.toString())));
         assertEquals("INVALID_REQUEST", nothingToDo.getCode());
     }
-
     @Test
     void theStatusFilterSeparatesInEffectFromArchived() {
         fixture();
@@ -393,7 +314,6 @@ class AgentMemoryServiceTest extends AbstractReusableIntegrationTest {
         AgentMemory archived = memoryService.remember(
                 write("archived one", AgentMemory.ORIGIN_UI, "user-1", false));
         memoryService.forget(principalId, workspaceId, archived.getId(), userId.toString());
-
         assertEquals(List.of(live.getId()), memoryService
                 .listMemories(principalId, AgentMemoryService.MemoryStatus.ACTIVE)
                 .stream().map(AgentMemory::getId).toList());
@@ -407,25 +327,18 @@ class AgentMemoryServiceTest extends AbstractReusableIntegrationTest {
                         .noneMatch(row -> row.getId().equals(archived.getId())),
                 "injection keeps using the live-only finder");
     }
-
-    // ---------------------------------------------------------------------------------------
-    // structured refs and the tool provenance rule
-    // ---------------------------------------------------------------------------------------
-
     @Test
     void toolWriteWithoutRefsLandsAsCandidateAndWithRefsBecomesActive() {
         fixture();
         AgentMemory candidate = memoryService.remember(
                 write("Tool assertion without provenance", AgentMemory.ORIGIN_TOOL, "run-1", false,
                         List.of()));
-
         assertEquals(AgentMemory.STATE_CANDIDATE, candidate.getLifecycleState(),
                 "D-2009: a tool write without a ref must not become injectable");
         assertTrue(memoryService.activeMemories(principalId).isEmpty(),
                 "the candidate stays out of injection");
         assertEquals(0, memoryRefs.countByMemoryId(candidate.getId()),
                 "a candidate without refs has no provenance rows to invent");
-
         AgentMemory active = memoryService.remember(
                 write("Tool assertion with verified provenance", AgentMemory.ORIGIN_TOOL, "run-2",
                         false, List.of(ref("run", "run-2"))));
@@ -435,7 +348,6 @@ class AgentMemoryServiceTest extends AbstractReusableIntegrationTest {
         assertTrue(memoryService.activeMemories(principalId).stream()
                 .anyMatch(row -> row.getId().equals(active.getId())));
     }
-
     @Test
     void refsAreServerSideAndTheirVocabularyAndBoundsAreEnforced() {
         fixture();
@@ -445,27 +357,23 @@ class AgentMemoryServiceTest extends AbstractReusableIntegrationTest {
                             List.of(ref(kind, "resource-" + kind))));
             assertEquals(1, memoryRefs.countByMemoryId(stored.getId()), kind);
         }
-
         CpApiException badKind = assertThrows(CpApiException.class, () -> memoryService.remember(
                 write("Bad kind", AgentMemory.ORIGIN_UI, "user-1", false,
                         List.of(new MemoryWriteService.Ref("profile", "x", null, null, null, null,
                                 null)))));
         assertEquals("INVALID_REQUEST", badKind.getCode());
         assertTrue(badKind.getMessage().contains("memory ref kind"));
-
         CpApiException blankId = assertThrows(CpApiException.class, () -> memoryService.remember(
                 write("Blank ref id", AgentMemory.ORIGIN_UI, "user-1", false,
                         List.of(new MemoryWriteService.Ref(MemoryRef.REF_KIND_FILE, " ", null,
                                 null, null, null, null)))));
         assertTrue(blankId.getMessage().contains("memory ref id"));
-
         CpApiException longLocator = assertThrows(CpApiException.class, () -> memoryService.remember(
                 write("Long locator", AgentMemory.ORIGIN_UI, "user-1", false,
                         List.of(new MemoryWriteService.Ref(MemoryRef.REF_KIND_FILE, "f",
                                 null, null, null, "x".repeat(MemoryRef.MAX_LOCATOR_LENGTH + 1),
                                 null)))));
         assertTrue(longLocator.getMessage().contains("locator"));
-
         CpApiException badHash = assertThrows(CpApiException.class, () -> memoryService.remember(
                 write("Bad hash", AgentMemory.ORIGIN_UI, "user-1", false,
                         List.of(new MemoryWriteService.Ref(MemoryRef.REF_KIND_FILE, "f",
@@ -474,7 +382,6 @@ class AgentMemoryServiceTest extends AbstractReusableIntegrationTest {
         assertEquals(MemoryRef.REF_KINDS.size(), memories.count(),
                 "only the valid vocabulary rows may reach the table");
     }
-
     @Test
     void excerptHashRequiresItsLocatorAndThePairLandsTogether() {
         fixture();
@@ -483,7 +390,6 @@ class AgentMemoryServiceTest extends AbstractReusableIntegrationTest {
                         List.of(new MemoryWriteService.Ref(MemoryRef.REF_KIND_FILE, "f",
                                 null, null, null, null, "a".repeat(64))))));
         assertTrue(missingLocator.getMessage().contains("locator"));
-
         AgentMemory stored = memoryService.remember(
                 write("Hash with locator", AgentMemory.ORIGIN_UI, "user-1", false,
                         List.of(new MemoryWriteService.Ref(MemoryRef.REF_KIND_FILE, "f",
@@ -493,7 +399,6 @@ class AgentMemoryServiceTest extends AbstractReusableIntegrationTest {
         assertEquals("b".repeat(64), row.getExcerptHash());
         assertEquals(1, memoryRefs.countByMemoryId(stored.getId()));
     }
-
     @Test
     void aRefConstraintFailureRollsTheMemoryBackInsteadOfLeavingAHalfRow() {
         fixture();
@@ -505,7 +410,6 @@ class AgentMemoryServiceTest extends AbstractReusableIntegrationTest {
         assertEquals(0, memories.count(), "ref validation failure must not leave a memory row");
         assertEquals(0, memoryRefs.count(), "and it must not leave a ref row either");
     }
-
     @Test
     void repeatedRefsAreIdempotentWithinOneMemory() {
         fixture();
@@ -515,7 +419,6 @@ class AgentMemoryServiceTest extends AbstractReusableIntegrationTest {
                                 ref(MemoryRef.REF_KIND_FILE, "file-a"))));
         assertEquals(1, memoryRefs.countByMemoryId(first.getId()),
                 "identical coordinates collapse to one durable provenance row");
-
         AgentMemory second = memoryService.remember(
                 write("Same ref twice", AgentMemory.ORIGIN_UI, "user-1", false,
                         List.of(ref(MemoryRef.REF_KIND_FILE, "file-a"))));
@@ -523,7 +426,6 @@ class AgentMemoryServiceTest extends AbstractReusableIntegrationTest {
         assertEquals(1, memoryRefs.countByMemoryId(first.getId()),
                 "a dedupe hit must not append the same provenance again");
     }
-
     @Test
     void theOwnerShapeIsDerivedAndCrossOwnerHighlightsAreIsolated() {
         fixture();
@@ -536,19 +438,16 @@ class AgentMemoryServiceTest extends AbstractReusableIntegrationTest {
         AgentMemory agentUserRow = memoryService.remember(agentUserWrite(
                 new AgentMemoryService.MemoryOwner(AgentMemory.OWNER_KIND_AGENT_USER, null,
                         principalId, userId), "User-owned row"));
-
         assertEquals(3, memories.count(), "the three owner shapes do not share a dedupe key");
         assertEquals(AgentMemory.OWNER_KIND_AGENT, agentRow.getOwnerKind());
         assertEquals(AgentMemory.OWNER_KIND_USER, userRow.getOwnerKind());
         assertEquals(AgentMemory.OWNER_KIND_AGENT_USER, agentUserRow.getOwnerKind());
-
         CpApiException mismatched = assertThrows(CpApiException.class, () -> memoryService.remember(
                 agentUserWrite(new AgentMemoryService.MemoryOwner(AgentMemory.OWNER_KIND_USER,
                         null, principalId, userId), "Mismatched owner")));
         assertEquals("INVALID_REQUEST", mismatched.getCode());
         assertTrue(mismatched.getMessage().contains("owner coordinates"));
     }
-
     @Test
     void passiveReplayIsIdempotentAndKeepsCandidateOnly() {
         fixture();
@@ -560,7 +459,6 @@ class AgentMemoryServiceTest extends AbstractReusableIntegrationTest {
                 "Passive candidate", AgentMemory.ORIGIN_PASSIVE_SUMMARY,
                 "passive.summary:sess-6:1", List.of(ref(MemoryRef.REF_KIND_SESSION,
                         "sess-6"))));
-
         assertTrue(first.isPresent());
         assertTrue(second.isPresent());
         assertEquals(first.get().getId(), second.get().getId());
@@ -569,7 +467,6 @@ class AgentMemoryServiceTest extends AbstractReusableIntegrationTest {
         assertEquals(1, memoryRefs.countByMemoryId(first.get().getId()));
         assertTrue(memoryService.activeMemories(principalId).isEmpty());
     }
-
     @Test
     void invalidatedAndSupersededRowsAreNotReusedByALaterWrite() {
         fixture();
@@ -578,7 +475,6 @@ class AgentMemoryServiceTest extends AbstractReusableIntegrationTest {
                         List.of(ref(MemoryRef.REF_KIND_OTHER, "first-source"))));
         jdbcTemplate.update("UPDATE memories SET lifecycle_state = 'invalidated' WHERE id = CAST(? AS UUID)",
                 first.getId().toString());
-
         AgentMemory second = memoryService.remember(
                 write("Terminal state row", AgentMemory.ORIGIN_UI, "user-2", false,
                         List.of(ref(MemoryRef.REF_KIND_OTHER, "second-source"))));
@@ -592,7 +488,6 @@ class AgentMemoryServiceTest extends AbstractReusableIntegrationTest {
         assertEquals(AgentMemory.STATE_ACTIVE, second.getLifecycleState());
         assertEquals(AgentMemory.ORIGIN_UI, second.getOrigin());
         assertEquals("user-2", second.getSourceRef());
-
         AgentMemory superseded = memoryService.remember(
                 write("Superseded row", AgentMemory.ORIGIN_UI, "user-3", false));
         jdbcTemplate.update("UPDATE memories SET lifecycle_state = 'superseded' WHERE id = CAST(? AS UUID)",
@@ -603,7 +498,6 @@ class AgentMemoryServiceTest extends AbstractReusableIntegrationTest {
         assertFalse(replacement.getId().equals(superseded.getId()));
         assertEquals("user-4", replacement.getSourceRef());
     }
-
     @Test
     void anEditMayTakeContentWhoseOnlyOtherRowIsInvalidated() {
         fixture();
@@ -613,7 +507,6 @@ class AgentMemoryServiceTest extends AbstractReusableIntegrationTest {
                 failed.getId().toString());
         AgentMemory target = memoryService.remember(
                 write("current sentence", AgentMemory.ORIGIN_UI, "user-2", false));
-
         AgentMemory edited = memoryService.update(new AgentMemoryService.MemoryUpdate(
                 principalId, workspaceId, target.getId(), "formerly occupied sentence", null,
                 userId.toString()));
@@ -623,7 +516,6 @@ class AgentMemoryServiceTest extends AbstractReusableIntegrationTest {
         assertEquals(AgentMemory.STATE_INVALIDATED,
                 memories.findById(failed.getId()).orElseThrow().getLifecycleState());
     }
-
     @Test
     void userAndAgentUserWritesRequireTheirExactOwnerTupleAndUseTheirOwnKeys() {
         fixture();
@@ -633,7 +525,6 @@ class AgentMemoryServiceTest extends AbstractReusableIntegrationTest {
                 write("Shared sentence", AgentMemory.ORIGIN_UI, "user-1", false));
         AgentMemory agentUserRow = memoryService.remember(agentUserWrite(
                 AgentMemoryService.MemoryOwner.agentUser(principalId, userId), "Shared sentence"));
-
         assertEquals(3, memories.count(),
                 "the same sentence in three owner shapes is three rows, not one shared key");
         assertEquals(AgentMemory.OWNER_KIND_USER, userRow.getOwnerKind());
@@ -647,23 +538,16 @@ class AgentMemoryServiceTest extends AbstractReusableIntegrationTest {
         assertNull(agentUserRow.getUserId());
         assertEquals(principalId, agentUserRow.getPrincipalId());
         assertEquals(userId, agentUserRow.getSubjectUserId());
-
         assertThrows(CpApiException.class, () -> memoryService.remember(
                 new AgentMemoryService.MemoryWrite(
                         new AgentMemoryService.MemoryOwner(AgentMemory.OWNER_KIND_AGENT_USER, null,
                                 principalId, null), workspaceId, "x", AgentMemory.ORIGIN_UI,
                         "user-1", false, userId.toString(), List.of())));
     }
-
-    // ---------------------------------------------------------------------------------------
-    // fixtures / helpers
-    // ---------------------------------------------------------------------------------------
-
     private AgentMemoryService.PassiveWrite passive(String content, String origin,
                                                     String sourceRef) {
         return passive(content, origin, sourceRef, List.of());
     }
-
     private AgentMemoryService.PassiveWrite passive(String content, String origin,
                                                     String sourceRef,
                                                     List<MemoryWriteService.Ref> refs) {
@@ -671,12 +555,10 @@ class AgentMemoryServiceTest extends AbstractReusableIntegrationTest {
                 new AgentMemoryService.MemoryOwner(AgentMemory.OWNER_KIND_AGENT, null, principalId,
                         null), workspaceId, content, origin, sourceRef, userId.toString(), refs);
     }
-
     private AgentMemoryService.MemoryWrite write(String content, String origin,
                                                  String sourceRef, boolean pinned) {
         return write(content, origin, sourceRef, pinned, List.of());
     }
-
     private AgentMemoryService.MemoryWrite write(String content, String origin,
                                                  String sourceRef, boolean pinned,
                                                  List<MemoryWriteService.Ref> refs) {
@@ -685,17 +567,14 @@ class AgentMemoryServiceTest extends AbstractReusableIntegrationTest {
                         null), workspaceId, content, origin, sourceRef, pinned, userId.toString(),
                 refs);
     }
-
     private AgentMemoryService.MemoryWrite agentUserWrite(
             AgentMemoryService.MemoryOwner owner, String content) {
         return new AgentMemoryService.MemoryWrite(owner, workspaceId, content, AgentMemory.ORIGIN_UI,
                 "user-1", false, userId.toString(), List.of());
     }
-
     private static MemoryWriteService.Ref ref(String kind, String refId) {
         return MemoryWriteService.Ref.of(kind, refId, null, null, null);
     }
-
     private void fixture() {
         User user = userRepository.saveAndFlush(new User(
                 "memory-service-" + UUID.randomUUID() + "@test.com", "hash", "Memory service owner"));
@@ -704,7 +583,6 @@ class AgentMemoryServiceTest extends AbstractReusableIntegrationTest {
         workspaceId = workspaceFixture.createOwnedWorkspace("Memory service ws", userId.toString()).getId();
         otherWorkspaceId = workspaceFixture.createOwnedWorkspace("Memory other ws", userId.toString()).getId();
     }
-
     private UUID savePrincipal(String name, UUID owner) {
         AgentPrincipal principal = TestAgentPrincipals.newUserAgentPrincipal(owner);
         principal.setName(name);
@@ -712,7 +590,6 @@ class AgentMemoryServiceTest extends AbstractReusableIntegrationTest {
         principal.setTemplateSnapshot(objectMapper.createObjectNode());
         return principalRepository.saveAndFlush(principal).getId();
     }
-
     private int auditCount(String action) {
         return jdbcTemplate.queryForObject(
                 "SELECT count(*) FROM audit_logs WHERE action = ?", Integer.class, action);

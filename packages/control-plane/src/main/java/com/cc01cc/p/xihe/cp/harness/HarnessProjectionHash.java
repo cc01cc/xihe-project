@@ -6,12 +6,9 @@ import java.security.NoSuchAlgorithmException;
 import java.util.Comparator;
 import java.util.HexFormat;
 
-/** Deterministic hash over the normalized DSH v4 projection. */
 final class HarnessProjectionHash {
-
     private HarnessProjectionHash() {
     }
-
     static String dshV4(DshV4Domain domain) {
         StringBuilder canonical = new StringBuilder();
         DshV4Domain.Session session = domain.session();
@@ -63,7 +60,6 @@ final class HarnessProjectionHash {
                         .append(subagent.sourceSeq()).append('\n'));
         return sha256(canonical.toString().getBytes(StandardCharsets.UTF_8));
     }
-
     static String sha256(byte[] bytes) {
         try {
             return HexFormat.of().formatHex(
@@ -72,7 +68,6 @@ final class HarnessProjectionHash {
             throw new IllegalStateException("SHA-256 is unavailable", error);
         }
     }
-
     private static String nullSafe(String value) {
         return value == null ? "" : value;
     }

@@ -15,35 +15,19 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
-
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-/**
- * The Agent-facing inter-session message wire.
- *
- * <p>The run in the path is the actor. A run-scoped token must not be able to name a different
- * run; an instance-wide service token remains accepted because this is the existing CP↔Agent
- * trust domain. The target is always a Session id in the body/read path, and the service
- * enforces same workspace, same owner and same root session tree.</p>
- *
- * <p>{@code context_eligible} is false for every row. A separate explicit inject call records the
- * consuming run; merely listing rows never mutates the message.</p>
- */
 @RestController
 @RequestMapping("/internal/v1/chat/runs/{runId}/inter-session-messages")
 public class InterSessionMessageInternalController {
-
     private final InterSessionMessageService service;
-
     public InterSessionMessageInternalController(InterSessionMessageService service) {
         this.service = service;
     }
-
     public record SendRequest(String targetSessionId, String body) {
     }
-
     @PreAuthorize("hasAuthority('cap:internal_service')")
     @PostMapping
     public ResponseEntity<?> send(@PathVariable String runId,
@@ -57,7 +41,6 @@ public class InterSessionMessageInternalController {
                 request.targetSessionId(), request.body());
         return ResponseEntity.status(HttpStatus.CREATED).body(view(row));
     }
-
     @PreAuthorize("hasAuthority('cap:internal_service')")
     @GetMapping
     public ResponseEntity<?> list(@PathVariable String runId,
@@ -70,7 +53,6 @@ public class InterSessionMessageInternalController {
         body.put("items", items);
         return ResponseEntity.ok(body);
     }
-
     @PreAuthorize("hasAuthority('cap:internal_service')")
     @PostMapping("/{messageId}/inject")
     public ResponseEntity<?> inject(@PathVariable String runId, @PathVariable String messageId) {
@@ -82,7 +64,6 @@ public class InterSessionMessageInternalController {
         body.put("injected", injected);
         return ResponseEntity.ok(body);
     }
-
     private static Map<String, Object> view(InterSessionMessageService.MessageRow row) {
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("messageId", row.id().toString());
@@ -103,7 +84,6 @@ public class InterSessionMessageInternalController {
         }
         return body;
     }
-
     private static void requireRunScope(String runId) {
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
         RunTokenContext context = AgentRunTokenAuthentication.contextOf(authentication).orElse(null);

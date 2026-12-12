@@ -15,7 +15,6 @@ import static com.cc01cc.p.xihe.cp.mcp.proxy.McpProxyConstants.TEAM_TASK_GET_TOO
 import static com.cc01cc.p.xihe.cp.mcp.proxy.McpProxyConstants.TEAM_TASK_UPDATE_TOOL;
 import static com.cc01cc.p.xihe.cp.mcp.proxy.McpProxyConstants.GIT_LOG_DEFAULT_LIMIT;
 import static com.cc01cc.p.xihe.cp.mcp.proxy.McpProxyConstants.STATELESS_PROTOCOL_VERSION;
-
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.node.ObjectNode;
@@ -41,7 +40,6 @@ import org.slf4j.LoggerFactory;
 import com.cc01cc.p.xihe.cp.mcp.McpProxyController.AccessContext;
 import com.cc01cc.p.xihe.cp.scratchpad.ScratchpadService;
 
-/** CP-owned 工具派发与结果封装（spawn / team_task / credential / skill / git）。 */
 public class McpProxyDispatch {
     private static final Logger logger = LoggerFactory.getLogger(McpProxyDispatch.class);
     private final AuditLogger audit;
@@ -58,7 +56,6 @@ public class McpProxyDispatch {
     private McpProxyAttempt attempt;
     private com.cc01cc.p.xihe.cp.mcp.SessionToolGrantGate sessionGrantGate;
     private com.cc01cc.p.xihe.cp.mcp.ToolRuntimeSettings toolRuntimeSettings;
-
     public McpProxyDispatch(
             AuditLogger audit,
             ObjectMapper objectMapper,
@@ -80,32 +77,19 @@ public class McpProxyDispatch {
         this.teamTaskService = teamTaskService;
         this.scratchpadService = scratchpadService;
         this.support = support;
-
     }
-
-    /** 段间协作者后注入（构造环不可解）。 */
     public void wire(McpProxyTransport transport) {
         this.transport = transport;
     }
-    /** 段间协作者后注入（构造环不可解）。 */
     public void wire(McpProxyAttempt attempt) {
         this.attempt = attempt;
     }
-
-    /** Optional for hand-built fixtures; Spring wires the real gate in production. */
     public void wire(com.cc01cc.p.xihe.cp.mcp.SessionToolGrantGate gate) {
         this.sessionGrantGate = gate;
     }
-
-    /** Descriptor enabled/effectiveValues are runtime facts, not UI-only state. */
     public void wire(com.cc01cc.p.xihe.cp.mcp.ToolRuntimeSettings settings) {
         this.toolRuntimeSettings = settings;
     }
-
-    /**
-     * Refuses a tool the Session's frozen grant does not contain. Returns {@code null}
-     * when the call is allowed, otherwise the coded tool-result envelope the model already knows.
-     */
     public com.cc01cc.p.xihe.cp.mcp.ToolCallGate.Decision preDispatchGate(
             String wsId, String body, String toolName, String serverId, HttpHeaders headers,
             String sessionId, String userId) {
@@ -121,7 +105,6 @@ public class McpProxyDispatch {
         }
         return decision;
     }
-
     public ResponseEntity<String> dispatchCpOwnedSpawn(
             String body, HttpHeaders headers, String sessionId, AccessContext access,
             ChatSubmissionService.SpawnInvocation invocation, String approvalGrantId, String policySummary,
@@ -153,15 +136,12 @@ public class McpProxyDispatch {
             responseBody = McpProxyArgs.cpToolResult(objectMapper, body, null, ToolRefusalCodes.SPAWN_EXECUTION_FAILED);
             audit.record(sessionId, SPAWN_AGENT_TOOL, "tool_error", ToolRefusalCodes.SPAWN_EXECUTION_FAILED);
         }
-
         attempt.finishMcpDispatchAttempt(dispatch, 200, null, responseBody);
         return mcpJsonResponse(responseBody);
     }
-
     public ResponseEntity<String> cpToolErrorResponse(String body, String code) {
         return mcpJsonResponse(McpProxyArgs.cpToolResult(objectMapper, body, null, code));
     }
-
     public ResponseEntity<String> dispatchCpOwnedTeamTask(
             String body, HttpHeaders headers, String sessionId, AccessContext access, String wsId,
             String toolName, TeamTaskToolArguments arguments, String policySummary,
@@ -170,8 +150,6 @@ public class McpProxyDispatch {
         attempt.attachPolicySummary(dispatch, policySummary);
         String responseBody;
         try {
-            // The caller session is established by the generic internal-service gate above
-            // (agent_session_required); it is reused here as the board identity, never re-checked.
             String callerSessionId = access.applicationSessionId();
             String userId = access.userId();
             Map<String, Object> output;
@@ -209,7 +187,6 @@ public class McpProxyDispatch {
         attempt.finishMcpDispatchAttempt(dispatch, 200, null, responseBody);
         return mcpJsonResponse(responseBody);
     }
-
     public ResponseEntity<String> dispatchCpOwnedScratchpad(
             String body, HttpHeaders headers, String sessionId, AccessContext access, String workspaceId,
             String toolName, Map<String, Object> arguments, String policySummary,
@@ -251,11 +228,9 @@ public class McpProxyDispatch {
         attempt.finishMcpDispatchAttempt(dispatch, 200, null, responseBody);
         return mcpJsonResponse(responseBody);
     }
-
     public TeamTaskToolArguments extractTeamTaskArguments(String body, String toolName) {
         return McpProxyTeamTaskArguments.parse(objectMapper, body, toolName);
     }
-
     public ResponseEntity<String> dispatchCpOwnedAcquire(
             String body, HttpHeaders headers, String sessionId, AccessContext access, String policySummary,
             LineageInvocationService.Reservation lineageReservation) {
@@ -275,8 +250,6 @@ public class McpProxyDispatch {
                 throw new CpApiException(HttpStatus.FORBIDDEN, "CREDENTIAL_GRANT_OUT_OF_BOUNDS",
                         "This credential is outside the Session's frozen grant");
             }
-            // A credential lease belongs to the run's own
-            // principal. A run without a stamp is refused — never fall back to the Session column.
             String principalId = chatRunStatusReadService.agentPrincipalIdByRunId(runId)
                     .map(UUID::toString)
                     .orElseThrow(() -> new CpApiException(HttpStatus.FORBIDDEN, "FORBIDDEN",
@@ -287,7 +260,6 @@ public class McpProxyDispatch {
                     "token", issued.token(),
                     "expiresAt", issued.expiresAt().toString(),
                     "leaseId", issued.leaseId()), null);
-            // Identifiers only — never the value.
             audit.record(sessionId, ACQUIRE_CREDENTIAL_TOOL, "allow",
                     "credentialId=" + credentialId + " leaseId=" + issued.leaseId());
         } catch (CpApiException e) {
@@ -302,11 +274,9 @@ public class McpProxyDispatch {
         attempt.finishMcpDispatchAttempt(dispatch, 200, null, responseBody);
         return mcpJsonResponse(responseBody);
     }
-
     public String extractCredentialIdArgument(String body) {
         return McpProxyCredentialArgs.extract(objectMapper, body);
     }
-
     public ResponseEntity<String> dispatchCpOwnedSkillRead(
             String body, HttpHeaders headers, String sessionId, AccessContext access, String policySummary,
             LineageInvocationService.Reservation lineageReservation, String skillId) {
@@ -319,9 +289,6 @@ public class McpProxyDispatch {
                 throw new CpApiException(HttpStatus.BAD_REQUEST, "RUN_CONTEXT_REQUIRED",
                         "skill_read requires a chat run context");
             }
-            // Capture is run-based: ChatSubmissionService stamps the run, so this read must be the
-            // run's stamp too. A run without a stamp is refused rather than borrowing the Session's
-            // default-TO row.
             String principalId = chatRunStatusReadService.agentPrincipalIdByRunId(runId)
                     .map(UUID::toString)
                     .orElseThrow(() -> new CpApiException(HttpStatus.FORBIDDEN, "FORBIDDEN",
@@ -329,8 +296,6 @@ public class McpProxyDispatch {
             if (sessionGrantGate != null
                     && !sessionGrantGate.allowsSkill(
                             sessionGrantGate.limits(runId, sessionId), skillId)) {
-                // Same indistinguishable absence contract as SkillReadService: a skill outside the
-                // Session's grant is simply not an entry of this Run's capability set.
                 throw new CpApiException(HttpStatus.NOT_FOUND, SkillReadService.SKILL_NOT_FOUND,
                         SkillReadService.SKILL_NOT_FOUND_DETAIL);
             }
@@ -339,7 +304,6 @@ public class McpProxyDispatch {
                             UUID.fromString(runId), access.applicationSessionId(),
                             support.uuidOrNull(principalId), skillId));
             responseBody = McpProxyArgs.cpToolResult(objectMapper, body, read.toMap(), null);
-            // Identifiers and a version only — the body never enters the audit stream.
             audit.record(sessionId, SKILL_READ_TOOL, "allow",
                     "skillId=" + read.skillId() + " version=" + read.version()
                             + " snapshotAbsent=" + read.snapshotAbsent());
@@ -357,7 +321,6 @@ public class McpProxyDispatch {
         attempt.finishMcpDispatchAttempt(dispatch, 200, null, responseBody);
         return mcpJsonResponse(responseBody);
     }
-
     public ResponseEntity<String> dispatchCpOwnedGit(
             String body, HttpHeaders headers, String sessionId, AccessContext access, String wsId,
             String toolName, GitToolArguments arguments, String policySummary,
@@ -401,7 +364,6 @@ public class McpProxyDispatch {
         String responseBody;
         if (outcome == RuntimeCheckpointClient.Outcome.OK) {
             responseBody = McpProxyArgs.cpToolResult(objectMapper, body, output, null);
-            // Shape facts only — the patch body and commit subjects never enter the audit stream.
             audit.record(sessionId, toolName, "allow", "isRepository=" + output.get("isRepository")
                     + " truncated=" + output.getOrDefault("truncated", false));
         } else {
@@ -413,7 +375,6 @@ public class McpProxyDispatch {
         attempt.finishMcpDispatchAttempt(dispatch, 200, null, responseBody);
         return mcpJsonResponse(responseBody);
     }
-
     public String cpGitToolErrorResult(String requestBody, String code, String reason) {
         ObjectNode response = objectMapper.createObjectNode();
         response.put("jsonrpc", "2.0");
@@ -431,7 +392,6 @@ public class McpProxyDispatch {
         text.put("text", "Tool error: " + reason);
         return response.toString();
     }
-
     public GitToolArguments extractGitToolArguments(String body, String toolName) {
         JsonNode arguments;
         try {
@@ -451,8 +411,6 @@ public class McpProxyDispatch {
         }
         return new GitToolArguments(paths, McpProxyArgs.extractGitLimit(arguments), McpProxyArgs.extractGitRange(arguments));
     }
-
-
     public String extractSkillArgument(String body) {
         try {
             JsonNode root = objectMapper.readTree(body);
@@ -467,8 +425,6 @@ public class McpProxyDispatch {
                     "Tool arguments must be valid JSON", e);
         }
     }
-
-
     public String cpSkillReadErrorResult(String requestBody, CpApiException failure) {
         ObjectNode response = objectMapper.createObjectNode();
         response.put("jsonrpc", "2.0");
@@ -485,12 +441,10 @@ public class McpProxyDispatch {
         text.put("text", failure.getMessage());
         return response.toString();
     }
-
     public ResponseEntity<String> mcpJsonResponse(String body) {
         return ResponseEntity.ok()
                 .contentType(MediaType.APPLICATION_JSON)
                 .header("MCP-Protocol-Version", STATELESS_PROTOCOL_VERSION)
                 .body(body);
     }
-
 }

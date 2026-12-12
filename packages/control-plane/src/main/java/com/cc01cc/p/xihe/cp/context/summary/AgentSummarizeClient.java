@@ -5,7 +5,6 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
-
 import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -16,51 +15,31 @@ import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.Map;
 
-/**
- * CP to Agent summarize hop. The Agent is the only LLM holder; this client
- * carries the CP-issued short lease and an explicit request timeout.
- *
- * <p>Transport failures are surfaced as {@link AgentSummarizeException} with a
- * coarse reason so the caller can map them onto the frozen {@code
- * fallbackReason} enum (timeout | agent_error). Request/response bodies are
- * never logged.
- */
 @Component
 public class AgentSummarizeClient {
-
     private final HttpClient httpClient = HttpClient.newBuilder()
             .connectTimeout(Duration.ofSeconds(2))
             .build();
     private final ObjectMapper objectMapper;
-
     @Value("${cp.agent-base-url:http://localhost:12632}")
     private String agentBaseUrl;
-
     @Value("${cp.agent-api-token:}")
     private String agentApiToken;
-
     public AgentSummarizeClient(ObjectMapper objectMapper) {
         this.objectMapper = objectMapper;
     }
-
-    /** 200 response payload: the sectioned summary plus 0343-shaped usage. */
     public record Result(String summary, Map<String, Object> usage) {
     }
-
-    /** reason = "timeout" | "agent_error" (spec §5 enum). */
     public static class AgentSummarizeException extends RuntimeException {
         private final String reason;
-
         public AgentSummarizeException(String reason, String message) {
             super(message);
             this.reason = reason;
         }
-
         public String reason() {
             return reason;
         }
     }
-
     public Result summarize(Map<String, Object> payload, long timeoutMs) {
         String url = stripTrailingSlash(agentBaseUrl) + "/internal/v1/agent/summarize";
         HttpRequest httpRequest;
@@ -102,7 +81,6 @@ public class AgentSummarizeClient {
             throw new AgentSummarizeException("agent_error", "summarize response was not parseable");
         }
     }
-
     private static String stripTrailingSlash(String value) {
         String v = value == null ? "" : value.trim();
         while (v.endsWith("/")) {

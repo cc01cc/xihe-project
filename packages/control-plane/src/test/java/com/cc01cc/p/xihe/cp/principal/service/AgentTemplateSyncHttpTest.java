@@ -1,7 +1,6 @@
 package com.cc01cc.p.xihe.cp.principal.service;
 
 import com.cc01cc.p.xihe.cp.chat.service.SessionService;
-
 import com.cc01cc.p.xihe.cp.AbstractReusableIntegrationTest;
 import com.cc01cc.p.xihe.cp.principal.entity.AgentPrincipal;
 import com.cc01cc.p.xihe.cp.principal.entity.AgentTemplate;
@@ -37,25 +36,16 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.jdbc.core.JdbcTemplate;
-
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * The explicit template-to-Agent sync contract against the real tables and HTTP stack.
- *
- * <p>The diff is read-only; apply requires the preview token; permissions are never copied from
- * the template; tool/skill/model widening is refused; a running ChatRun keeps its frozen snapshot.
- */
 class AgentTemplateSyncHttpTest extends AbstractReusableIntegrationTest {
-
     @Autowired private UserRepository users;
     @Autowired private GrantDefaultService grantDefaults;
     @Autowired private AuthorizationGrantRepository grants;
@@ -69,7 +59,6 @@ class AgentTemplateSyncHttpTest extends AbstractReusableIntegrationTest {
     @Autowired private SessionService sessionService;
     @Autowired private ObjectMapper mapper;
     @Autowired private JdbcTemplate jdbc;
-
     private UUID ownerId;
     private UUID workspaceId;
     private UUID presetId;
@@ -77,7 +66,6 @@ class AgentTemplateSyncHttpTest extends AbstractReusableIntegrationTest {
     private String ownerToken;
     private final List<UUID> sessionIds = new ArrayList<>();
     private final List<UUID> runIds = new ArrayList<>();
-
     @BeforeEach
     void fixture() throws Exception {
         restClient.setRequestFactory(new JdkClientHttpRequestFactory());
@@ -89,7 +77,6 @@ class AgentTemplateSyncHttpTest extends AbstractReusableIntegrationTest {
         addGrant(ToolFaceRegistry.ACTION_CREATE_OWN_AGENT, "*");
         ownerToken = TestDataFactory.createGlobalToken(ownerId.toString(),
                 "tpl-sync-" + UUID.randomUUID() + "@test.com", "USER", 0);
-
         Workspace workspace = workspaceFixture.createOwnedWorkspace(
                 "tpl-sync-ws-" + UUID.randomUUID(), ownerId.toString());
         workspaceId = workspace.getId();
@@ -100,7 +87,6 @@ class AgentTemplateSyncHttpTest extends AbstractReusableIntegrationTest {
         templateId = UUID.randomUUID();
         saveTemplate(templateId, "sync-template", "prompt-v1");
     }
-
     @AfterEach
     void cleanup() {
         runIds.forEach(id -> chatRuns.findById(id).ifPresent(chatRuns::delete));
@@ -123,7 +109,6 @@ class AgentTemplateSyncHttpTest extends AbstractReusableIntegrationTest {
         }
         users.deleteById(ownerId);
     }
-
     @Test
     void previewIsReadOnlyAndApplyNeedsThePreviewToken() throws Exception {
         AgentPrincipal agent = createAgent("SyncAgent", templateId);
@@ -131,7 +116,6 @@ class AgentTemplateSyncHttpTest extends AbstractReusableIntegrationTest {
         JsonNode runSnapshot = run.getContextTemplateSnapshot().deepCopy();
         int grantRows = grants.findBySubjectTypeAndSubjectId(
                 "agent_principal", agent.getId()).size();
-
         ResponseEntity<Map> edited = patchTemplate(templateId, Map.of(
                 "systemPrompt", "prompt-v2",
                 "description", "v2",
@@ -139,7 +123,6 @@ class AgentTemplateSyncHttpTest extends AbstractReusableIntegrationTest {
         assertEquals(HttpStatus.OK, edited.getStatusCode(), String.valueOf(edited.getBody()));
         UUID nextTemplateId = UUID.fromString((String) edited.getBody().get("id"));
         assertNotEquals(templateId, nextTemplateId);
-
         ResponseEntity<Map> preview = syncDiff(nextTemplateId, agent.getId());
         assertEquals(HttpStatus.OK, preview.getStatusCode(), String.valueOf(preview.getBody()));
         assertEquals(Boolean.TRUE, preview.getBody().get("canApply"), String.valueOf(preview.getBody()));
@@ -150,19 +133,15 @@ class AgentTemplateSyncHttpTest extends AbstractReusableIntegrationTest {
                 "systemPrompt".equals(field.get("field"))
                         && "prompt-v1".equals(String.valueOf(field.get("before")))
                         && "prompt-v2".equals(String.valueOf(field.get("after")))));
-
         AgentPrincipal unchanged = principals.findById(agent.getId()).orElseThrow();
         assertEquals("prompt-v1", unchanged.getTemplateSnapshot().path("systemPrompt").asText());
         assertEquals(templateId.toString(), unchanged.getTemplateId());
-
         ResponseEntity<Map> noToken = postSync(nextTemplateId, agent.getId(), null);
         assertEquals(HttpStatus.BAD_REQUEST, noToken.getStatusCode(), String.valueOf(noToken.getBody()));
         assertEquals("AGENT_TEMPLATE_SYNC_CONFIRMATION_REQUIRED", noToken.getBody().get("code"));
-
         ResponseEntity<Map> applied = postSync(nextTemplateId, agent.getId(), token);
         assertEquals(HttpStatus.OK, applied.getStatusCode(), String.valueOf(applied.getBody()));
         assertTrue(((List<?>) applied.getBody().get("appliedFields")).contains("systemPrompt"));
-
         AgentPrincipal updated = principals.findById(agent.getId()).orElseThrow();
         assertEquals("prompt-v2", updated.getTemplateSnapshot().path("systemPrompt").asText());
         assertEquals(2, updated.getTemplateSnapshot().path("version").asInt());
@@ -175,7 +154,6 @@ class AgentTemplateSyncHttpTest extends AbstractReusableIntegrationTest {
                 "agent_principal", agent.getId()).size(),
                 "sync must never materialize a new grant row");
     }
-
     @Test
     void syncRefusesTemplatePermissionsOutsideTheAgentSnapshot() throws Exception {
         AgentPrincipal agent = createAgent("RestrictedAgent", templateId);
@@ -185,7 +163,6 @@ class AgentTemplateSyncHttpTest extends AbstractReusableIntegrationTest {
                 mapper.readTree("[{\"actionClass\":\"read\",\"resource\":\"*\"}]"));
         row.setTemplateSnapshot(snapshot);
         principals.saveAndFlush(row);
-
         ResponseEntity<Map> preview = syncDiff(templateId, agent.getId());
         assertEquals(Boolean.FALSE, preview.getBody().get("canApply"), String.valueOf(preview.getBody()));
         assertEquals(List.of("permissions"), preview.getBody().get("blockedFields"));
@@ -196,7 +173,6 @@ class AgentTemplateSyncHttpTest extends AbstractReusableIntegrationTest {
         assertEquals("read", principals.findById(agent.getId()).orElseThrow()
                 .getTemplateSnapshot().path("permissions").get(0).path("actionClass").asText());
     }
-
     @Test
     void syncRefusesAllowedToolWidening() throws Exception {
         AgentPrincipal agent = createAgent("ToolAgent", templateId);
@@ -205,12 +181,10 @@ class AgentTemplateSyncHttpTest extends AbstractReusableIntegrationTest {
         snapshot.set("allowedTools", mapper.readTree("[\"file:read\"]"));
         row.setTemplateSnapshot(snapshot);
         principals.saveAndFlush(row);
-
         ResponseEntity<Map> edited = patchTemplate(templateId, Map.of(
                 "allowedTools", List.of("workspace:*")));
         assertEquals(HttpStatus.OK, edited.getStatusCode(), String.valueOf(edited.getBody()));
         UUID nextTemplateId = UUID.fromString((String) edited.getBody().get("id"));
-
         ResponseEntity<Map> preview = syncDiff(nextTemplateId, agent.getId());
         assertEquals(Boolean.FALSE, preview.getBody().get("canApply"), String.valueOf(preview.getBody()));
         assertTrue(((List<?>) preview.getBody().get("blockedFields")).contains("allowedTools"));
@@ -220,7 +194,6 @@ class AgentTemplateSyncHttpTest extends AbstractReusableIntegrationTest {
         assertEquals("file:read", principals.findById(agent.getId()).orElseThrow()
                 .getTemplateSnapshot().path("allowedTools").get(0).asText());
     }
-
     @Test
     void archivedTemplateIsNotSyncable() throws Exception {
         AgentPrincipal agent = createAgent("ArchivedSyncAgent", templateId);
@@ -232,7 +205,6 @@ class AgentTemplateSyncHttpTest extends AbstractReusableIntegrationTest {
         assertEquals(HttpStatus.CONFLICT, preview.getStatusCode(), String.valueOf(preview.getBody()));
         assertEquals("AGENT_TEMPLATE_ARCHIVED", preview.getBody().get("code"));
     }
-
     private AgentPrincipal createAgent(String name, UUID templateRowId) throws Exception {
         ResponseEntity<Map> created = restClient.exchange(
                 url("/api/v1/agent-principals"), HttpMethod.POST,
@@ -243,7 +215,6 @@ class AgentTemplateSyncHttpTest extends AbstractReusableIntegrationTest {
         UUID principalId = UUID.fromString((String) created.getBody().get("principalId"));
         return principals.findById(principalId).orElseThrow();
     }
-
     private ChatRun runningRun(AgentPrincipal agent) throws Exception {
         Session session = sessionService.create(ownerId.toString(), workspaceId.toString(),
                 "sync-run-" + UUID.randomUUID(), null, null);
@@ -259,21 +230,18 @@ class AgentTemplateSyncHttpTest extends AbstractReusableIntegrationTest {
         runIds.add(saved.getId());
         return saved;
     }
-
     private ResponseEntity<Map> patchTemplate(UUID templateRowId, Map<String, Object> body)
             throws Exception {
         return restClient.exchange(
                 url("/api/v1/agent-templates/" + templateRowId), HttpMethod.PATCH,
                 new HttpEntity<>(mapper.writeValueAsString(body), bearer(ownerToken)), Map.class);
     }
-
     private ResponseEntity<Map> syncDiff(UUID templateRowId, UUID principalId) {
         return restClient.exchange(
                 url("/api/v1/agent-templates/" + templateRowId + "/sync-diff?principalId="
                         + principalId), HttpMethod.GET,
                 new HttpEntity<>(bearer(ownerToken)), Map.class);
     }
-
     private ResponseEntity<Map> postSync(UUID templateRowId, UUID principalId, String token)
             throws Exception {
         Map<String, Object> body = token == null
@@ -283,11 +251,9 @@ class AgentTemplateSyncHttpTest extends AbstractReusableIntegrationTest {
                 url("/api/v1/agent-templates/" + templateRowId + "/sync"), HttpMethod.POST,
                 new HttpEntity<>(mapper.writeValueAsString(body), bearer(ownerToken)), Map.class);
     }
-
     private List<Map<?, ?>> fields(ResponseEntity<Map> response) {
         return (List<Map<?, ?>>) response.getBody().get("fields");
     }
-
     private void savePreset(UUID id, String permissionsJson) throws Exception {
         AgentTemplatePreset preset = new AgentTemplatePreset();
         preset.setScope(AgentTemplate.SCOPE_USER);
@@ -297,7 +263,6 @@ class AgentTemplateSyncHttpTest extends AbstractReusableIntegrationTest {
         preset.setPermissions(mapper.readTree(permissionsJson));
         presets.saveAndFlush(preset);
     }
-
     private void saveTemplate(UUID id, String name, String prompt)
             throws Exception {
         AgentTemplate template = new AgentTemplate();
@@ -315,7 +280,6 @@ class AgentTemplateSyncHttpTest extends AbstractReusableIntegrationTest {
         template.setStatus(AgentTemplate.STATUS_ACTIVE);
         templates.saveAndFlush(template);
     }
-
     private void addGrant(String actionClass, String resource) throws Exception {
         var grant = new com.cc01cc.p.xihe.cp.policy.entity.AuthorizationGrant();
         grant.setId(UUID.randomUUID());
@@ -329,7 +293,6 @@ class AgentTemplateSyncHttpTest extends AbstractReusableIntegrationTest {
                 "[{\"actionClass\":\"" + actionClass + "\",\"resource\":\"" + resource + "\"}]"));
         grants.saveAndFlush(grant);
     }
-
     private HttpHeaders bearer(String token) {
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(token);

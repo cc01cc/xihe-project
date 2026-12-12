@@ -3,7 +3,6 @@ package com.cc01cc.p.xihe.cp.audit;
 import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
-
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.Locale;
@@ -11,23 +10,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
-/**
- * Safe policy snapshot parser owned by the audit read facility.
- *
- * <p>The column is written by two paths: the MCP invocation path
- * ({@code SafePolicySummary}, with {@code allowedBy}/{@code reused}) and the
- * approval-creation path ({@code ApprovalPolicySummary}, with
- * {@code principalId}). The audit view accepts exactly those two key sets and
- * projects the same lower-case, nullable shape; any extra key
- * makes the snapshot unreadable and therefore omitted.</p>
- *
- * <p>The parser is deliberately local: importing either writer would put the
- * facility back on the chat/mcp/policy slices, which the audit facility must
- * not depend on. The accepted key sets are frozen here as data, not as a second
- * evaluator — both writers' own parsers remain the write-side authority.</p>
- */
 final class AuditPolicySummary {
-
     private static final Set<String> MCP_KEYS = Set.of(
             "effect", "sourceLayer", "matchedRule", "reason", "mode", "allowedBy",
             "actionClass", "shape", "reused");
@@ -39,7 +22,6 @@ final class AuditPolicySummary {
             "builtin", "instance", "user", "workspace-default", "workspace", "session", "per_call");
     private static final Set<String> SHAPES = Set.of("structured", "interpreter", "opaque");
     private static final ObjectMapper MAPPER = new ObjectMapper();
-
     static Optional<Map<String, Object>> parse(String serialized) {
         if (serialized == null || serialized.isBlank()) {
             return Optional.empty();
@@ -57,7 +39,6 @@ final class AuditPolicySummary {
             if (!mcp && !approval) {
                 return Optional.empty();
             }
-
             String effect = requiredLowerCase(root, "effect", EFFECTS);
             String sourceLayer = requiredLowerCase(root, "sourceLayer", SOURCE_LAYERS);
             String reason = requiredText(root, "reason");
@@ -67,7 +48,6 @@ final class AuditPolicySummary {
                     || actionClass == null || shape == null) {
                 return Optional.empty();
             }
-
             Map<String, Object> summary = new LinkedHashMap<>();
             summary.put("effect", effect);
             summary.put("sourceLayer", sourceLayer);
@@ -80,8 +60,6 @@ final class AuditPolicySummary {
                 summary.put("allowedBy", optionalLowerCase(root, "allowedBy"));
                 summary.put("reused", optionalBoolean(root, "reused"));
             } else {
-                // The approval projection carries both keys explicitly; both are null because
-                // the concept is not applicable to a creation-time snapshot.
                 summary.put("allowedBy", null);
                 summary.put("reused", null);
             }
@@ -90,18 +68,15 @@ final class AuditPolicySummary {
             return Optional.empty();
         }
     }
-
     private static Set<String> keysOf(JsonNode root) {
         Set<String> keys = new HashSet<>();
         root.propertyNames().forEach(keys::add);
         return keys;
     }
-
     private static String requiredText(JsonNode root, String key) {
         JsonNode value = root.get(key);
         return value != null && value.isTextual() && !value.asText().isBlank() ? value.asText() : null;
     }
-
     private static String requiredLowerCase(JsonNode root, String key, Set<String> allowed) {
         String value = requiredText(root, key);
         if (value == null || !value.equals(value.toLowerCase(Locale.ROOT))
@@ -110,7 +85,6 @@ final class AuditPolicySummary {
         }
         return value;
     }
-
     private static String optionalText(JsonNode root, String key) {
         JsonNode value = root.get(key);
         if (value == null || value.isNull()) {
@@ -121,7 +95,6 @@ final class AuditPolicySummary {
         }
         return value.asText();
     }
-
     private static String optionalLowerCase(JsonNode root, String key) {
         String value = optionalText(root, key);
         if (value != null && !value.equals(value.toLowerCase(Locale.ROOT))) {
@@ -129,7 +102,6 @@ final class AuditPolicySummary {
         }
         return value;
     }
-
     private static Boolean optionalBoolean(JsonNode root, String key) {
         JsonNode value = root.get(key);
         if (value == null || value.isNull()) {
@@ -140,7 +112,6 @@ final class AuditPolicySummary {
         }
         return value.asBoolean();
     }
-
     private AuditPolicySummary() {
     }
 }

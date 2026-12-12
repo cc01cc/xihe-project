@@ -14,7 +14,6 @@ import tools.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
-
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
@@ -25,19 +24,10 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Stream;
 
-/** Read-side message listing and response projection. */
 @Service
 public class MessageReadService {
-
     private static final Logger logger = LoggerFactory.getLogger(MessageReadService.class);
-
-    /**
-     * Hard ceiling for the <b>full-read</b> path ({@code GET /messages} without
-     * {@code limit}/{@code before}). Kept equal to the export cap on purpose — both guards are
-     * "count before reading", so they must not drift into two different numbers.
-     */
     public static final int MAX_FULL_READ_MESSAGES = SessionExportService.MAX_MESSAGES;
-
     private final MessageRepository messageRepository;
     private final ChatRunRepository chatRunRepository;
     private final McpInvocationService mcpInvocationService;
@@ -45,7 +35,6 @@ public class MessageReadService {
     private final BranchPathService branchPathService;
     private final ObjectMapper objectMapper;
     private final SessionReadMemoryGuard memoryGuard;
-
     public MessageReadService(MessageRepository messageRepository,
                               ChatRunRepository chatRunRepository,
                               McpInvocationService mcpInvocationService,
@@ -61,28 +50,17 @@ public class MessageReadService {
         this.objectMapper = objectMapper;
         this.memoryGuard = memoryGuard;
     }
-
     public List<Map<String, Object>> listVisibleMessages(String sessionId, String workspaceId,
                                                           String rootBranchId,
                                                           BranchPathService.BranchVisibility visibility) {
         return listVisibleMessages(sessionId, workspaceId, rootBranchId, visibility, "messages.list");
     }
-
-    /**
-     * Same as {@link #listVisibleMessages(String, String, String, BranchPathService.BranchVisibility)}
-     * with an explicit read-path label for the heap watermark (T2b.4). Callers that materialise a whole
-     * conversation (messages list, export) pass their own label so the diagnostic line says which read
-     * path grew.
-     */
     public List<Map<String, Object>> listVisibleMessages(String sessionId, String workspaceId,
                                                           String rootBranchId,
                                                           BranchPathService.BranchVisibility visibility,
                                                           String endpointLabel) {
         List<Map<String, Object>> result = new ArrayList<>();
         for (Message message : messageRepository.findBySessionIdOrderByCreatedAtAsc(sessionId)) {
-            // Internal Messages (wake instructions) are model input only — they
-            // never render in the conversation. The filter lives here, in the single public read
-            // entry, so no caller can forget it; dispatch reads the content via findDispatchMessage.
             if (!Message.VISIBILITY_USER.equals(message.getVisibility())) {
                 continue;
             }
@@ -90,30 +68,12 @@ public class MessageReadService {
                 result.add(toMessageDto(message));
             }
         }
-        // One WARN line when this read path materialises a large conversation.
-        // Estimate only — never log content (privacy) — and stay silent unless the deployment turned
-        // the guard on and the estimate crosses its threshold.
         memoryGuard.observe(endpointLabel, result.size(), estimateResponseBytes(result));
         return result;
     }
-
-    /**
-     * The export read path never materialises the session. Returns a lazy,
-     * cursor-backed stream of raw messages (same order as
-     * {@link #listVisibleMessages}) that must be consumed inside a read-only transaction and closed.
-     * Visibility/anchor predicates stay exactly where they are ({@link #visibleMessageIterator}), so
-     * the streaming export cannot drift from {@code GET /messages} semantics.
-     */
     public Stream<Message> streamSessionMessages(String sessionId) {
         return messageRepository.streamBySessionIdOrderByCreatedAtAsc(sessionId);
     }
-
-    /**
-     * Lazy projection of {@link #streamSessionMessages} into the public DTO shape, applying the
-     * exact same visibility filter and DTO projection as {@link #listVisibleMessages} (single source
-     * of truth: {@link #isVisibleOnPath} + {@link #toMessageDto}). The memory watermark is emitted
-     * once when the iterator is exhausted.
-     */
     public Iterator<Map<String, Object>> visibleMessageIterator(Iterator<Message> messages,
                                                                  String sessionId, String workspaceId,
                                                                  String rootBranchId,
@@ -124,7 +84,6 @@ public class MessageReadService {
             private boolean exhausted;
             private int visibleCount;
             private long estimatedBytes;
-
             private void advance() {
                 if (exhausted) {
                     return;
@@ -147,7 +106,6 @@ public class MessageReadService {
                 exhausted = true;
                 memoryGuard.observe(endpointLabel, visibleCount, estimatedBytes);
             }
-
             @Override
             public boolean hasNext() {
                 if (next == null) {
@@ -155,7 +113,6 @@ public class MessageReadService {
                 }
                 return next != null;
             }
-
             @Override
             public Map<String, Object> next() {
                 if (next == null) {
@@ -170,11 +127,6 @@ public class MessageReadService {
             }
         };
     }
-
-    /**
-     * Footprint estimate for the watermark: UTF-16 content (2 bytes/char) plus a fixed per-row
-     * overhead for the DTO map/keys. Deliberately coarse — it only decides "worth a WARN line".
-     */
     static long estimateResponseBytes(List<Map<String, Object>> messages) {
         long estimated = 0L;
         for (Map<String, Object> message : messages) {
@@ -185,30 +137,12 @@ public class MessageReadService {
         }
         return estimated;
     }
-
-    /** Hard upper bound of {@code ?limit=}; larger values are truncated (never rejected). */
     public static final int MAX_PAGE_LIMIT = 200;
-
-    /** One page plus the pagination envelope fields. */
     public record MessagePage(List<Map<String, Object>> messages, int limit, boolean truncated,
                               String nextCursor) {
     }
-
     private record MessageCursor(java.time.Instant createdAt, UUID id) {
     }
-
-    /**
-     * Cursor pagination.
-     *
-     * <p>Returns the newest {@code limit} visible messages of the branch path (ascending), or the
-     * page strictly older than {@code beforeCursor}. The cursor is opaque and encodes the composite
-     * {@code (createdAt, id)} boundary of the oldest returned row; a single timestamp key would
-     * skip/duplicate rows whenever several messages share the same millisecond.</p>
-     *
-     * <p>Visibility is a Java predicate (branch-path anchors), so rows are scanned newest-first in
-     * bounded batches and filtered before counting towards {@code limit}: memory stays bounded by
-     * the scanned window plus {@code limit}, never by the whole session.</p>
-     */
     public MessagePage listVisibleMessagesPage(String sessionId, String workspaceId,
                                                String rootBranchId,
                                                BranchPathService.BranchVisibility visibility,
@@ -250,19 +184,16 @@ public class MessageReadService {
         for (Message message : window) {
             messages.add(toMessageDto(message));
         }
-        // Boundary for the next (older) page: the OLDEST row of the returned window.
         String nextCursor = truncated && !window.isEmpty()
                 ? encodeCursor(window.get(0).getCreatedAt(), window.get(0).getId())
                 : null;
         return new MessagePage(messages, effectiveLimit, truncated, nextCursor);
     }
-
     static String encodeCursor(java.time.Instant createdAt, UUID id) {
         String raw = createdAt.toString() + "|" + id;
         return java.util.Base64.getUrlEncoder().withoutPadding()
                 .encodeToString(raw.getBytes(java.nio.charset.StandardCharsets.UTF_8));
     }
-
     private static MessageCursor decodeCursor(String cursor) {
         try {
             String raw = new String(java.util.Base64.getUrlDecoder().decode(cursor),
@@ -275,21 +206,13 @@ public class MessageReadService {
                     "INVALID_CURSOR", "before must be an opaque cursor returned by this endpoint");
         }
     }
-
     Optional<DispatchMessage> findDispatchMessage(String messageId) {        return messageRepository.findById(UUID.fromString(messageId))
                 .map(message -> new DispatchMessage(
                         message.getSessionId(), message.getRunId(), message.getContent(), message.getAttachments()));
     }
-
-    /**
-     * Cheap session-wide message count for the export precheck. Counts **all** rows (every
-     * branch and visibility) because the cap guards CP memory before any message is materialised;
-     * the export is refused rather than silently truncated. Uses {@code idx_messages_session_id}.
-     */
     public long countSessionMessages(String sessionId) {
         return messageRepository.countBySessionId(sessionId);
     }
-
     private boolean isVisibleOnPath(Message message, String sessionId, String workspaceId,
                                     String rootBranchId,
                                     BranchPathService.BranchVisibility visibility) {
@@ -319,7 +242,6 @@ public class MessageReadService {
             throw e;
         }
     }
-
     private Map<String, Object> toMessageDto(Message message) {
         Map<String, Object> dto = new LinkedHashMap<>();
         dto.put("id", message.getId());
@@ -327,21 +249,14 @@ public class MessageReadService {
         dto.put("role", message.getRole().name());
         dto.put("content", message.getContent());
         dto.put("createdAt", message.getCreatedAt());
-        // Durable actor attribution — the participant id the UI resolves
-        // against the roster. Omitted (not null) for rows without attribution and for user messages, so
-        // clients keep the single "no attribution ⇒ no badge" path (D4) instead of an "unknown" state.
         if (message.getParticipantId() != null) {
             dto.put("participantId", message.getParticipantId());
         }
         putToolCalls(dto, message);
         putDelivery(dto, message);
-        // Reasoning is a plain string, so this is a plain projection — omitted
-        // (not null) for rows that carry none, the same "absent ⇒ no thinking block" contract as toolCalls.
         putReasoning(dto, message);
         if (message.getRunId() != null) {
             ChatRun run = chatRunRepository.findById(java.util.UUID.fromString(message.getRunId())).orElse(null);
-            // Forked Message rows may keep the parent Run id as nullable lineage.
-            // Only the Run owned by this Message's Session is safe for the public view.
             if (run != null && message.getSessionId().equals(run.getSessionId())) {
                 dto.put("runId", run.getId());
                 dto.put("runStatus", run.getStatus());
@@ -349,7 +264,6 @@ public class MessageReadService {
                 dto.put("errorCode", run.getErrorCode());
                 dto.put("errorDetail", run.getErrorDetail());
                 dto.put("partial", "partial".equals(run.getStatus()));
-                // Parent-run job summaries are not projected onto a fork child.
                 dto.put("jobSummary", jobSummariesForRun(message.getRunId()));
             }
         }
@@ -367,11 +281,6 @@ public class MessageReadService {
         }
         return dto;
     }
-
-    /**
-     * Expose the durable TO / CC audience. Same fail-soft rule as tool calls —
-     * a malformed payload must never break the message listing (the field is simply omitted).
-     */
     private void putDelivery(Map<String, Object> dto, Message message) {
         String deliveryJson = message.getDelivery();
         if (deliveryJson == null || deliveryJson.isBlank()) {
@@ -386,11 +295,6 @@ public class MessageReadService {
                             + "errorType={}", message.getId(), e.getClass().getSimpleName());
         }
     }
-    /**
-     * Expose the durable reasoning text of an assistant Message. Plain string,
-     * no parsing and no size gate — the Agent already bounded it by the model's own output, and the
-     * same text was relayed live over SSE. Omitted for Messages that carry no reasoning.
-     */
     private void putReasoning(Map<String, Object> dto, Message message) {
         String reasoning = message.getReasoning();
         if (reasoning == null || reasoning.isBlank()) {
@@ -398,8 +302,6 @@ public class MessageReadService {
         }
         dto.put("reasoning", reasoning);
     }
-
-    /** Expose the Message's bounded snapshot; parse failures never break the listing. */
     private void putToolCalls(Map<String, Object> dto, Message message) {
         String snapshotJson = message.getToolCalls();
         if (snapshotJson == null || snapshotJson.isBlank()) {
@@ -413,9 +315,6 @@ public class MessageReadService {
             }
             List<Map<String, Object>> projected = objectMapper.convertValue(
                     calls, new TypeReference<List<Map<String, Object>>>() { });
-            // The durable snapshot stores the bounded preview as text, so the truncation
-            // fact travels as an explicit marker. Expose it as a flag instead of making every
-            // client re-parse a marker, and normalize the older CP JSON marker into readable text.
             for (Map<String, Object> call : projected) {
                 putSafeEntityRefs(call);
                 Object result = call.get("result");
@@ -446,7 +345,6 @@ public class MessageReadService {
                     message.getId(), e.getClass().getSimpleName(), e);
         }
     }
-
     private static void putSafeEntityRefs(Map<String, Object> call) {
         Object raw = call.remove(ToolResultEntityRefs.KEY);
         if (raw == null) {
@@ -461,15 +359,8 @@ public class MessageReadService {
                 call.put(ToolResultEntityRefs.KEY, safe);
             }
         } catch (ClassCastException ignored) {
-            // Fail closed: malformed navigation metadata is dropped with the projection.
         }
     }
-
-    /**
-     * Rebuild a readable preview from the CP truncation marker
-     * ({@code {"__xihe_truncated__":true,"__chars__":N,"__prefix__":"..."}}). Returns {@code null}
-     * for anything that does not parse, so the caller keeps the original text untouched.
-     */
     private Map<String, Object> readTruncationMarker(String text) {
         try {
             var node = objectMapper.readTree(text);
@@ -488,8 +379,6 @@ public class MessageReadService {
             return null;
         }
     }
-
-    /** Failures remain visible in logs while the message listing remains available without job cards. */
     private List<Map<String, Object>> jobSummariesForRun(String runId) {
         List<Map<String, Object>> summaries = new ArrayList<>();
         try {
@@ -516,7 +405,6 @@ public class MessageReadService {
         logger.info("[LIFECYCLE] service=cp event=job_summary_loaded runId={} count={}", runId, summaries.size());
         return summaries;
     }
-
     record DispatchMessage(String sessionId, String runId, String content, String attachments) {
     }
 }

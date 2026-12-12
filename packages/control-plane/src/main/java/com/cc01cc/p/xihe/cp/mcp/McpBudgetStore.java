@@ -4,7 +4,6 @@ import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
-
 import javax.sql.DataSource;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -16,16 +15,8 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
-/**
- * The SQL surface of the MCP budget pool.
- *
- * <p>The conditional UPDATE is the concurrency primitive: the cap test and the increment happen
- * in one statement, so a zero row count means "this layer is at its cap" and the caller rolls the
- * whole transaction back. Counter rows are a projection of {@code mcp_budget_entries}.</p>
- */
 @Repository
 public class McpBudgetStore {
-
     private static final RowMapper<McpBudgetTypes.InstanceLimit> INSTANCE_LIMIT_MAPPER =
             (rs, rowNum) -> new McpBudgetTypes.InstanceLimit(
                     rs.getString("server_name"),
@@ -35,34 +26,24 @@ public class McpBudgetStore {
                     nullableInt(rs, "soft_pct"),
                     rs.getInt("depth_limit"),
                     rs.getInt("run_fanout_limit"));
-
     private static final RowMapper<CapRow> CAP_MAPPER = (rs, rowNum) ->
             new CapRow(
                     nullableLong(rs, "max_calls"),
                     nullableLong(rs, "max_tokens"),
                     nullableLong(rs, "max_bytes"),
                     rs.getInt("soft_pct"));
-
     private static final String ENSURE_COUNTER = """
             INSERT INTO mcp_budget_counters
                 (scope_kind, scope_id, server_name, window_start)
             VALUES (:kind, CAST(:scopeId AS UUID), :server, :window)
             ON CONFLICT (scope_kind, scope_id, server_name, window_start) DO NOTHING
             """;
-
-    /**
-     * H2 has no {@code ON CONFLICT}; the same insert-if-absent is a {@code MERGE} keyed on the
-     * counter's primary key. PostgreSQL remains the only concurrency boundary the product relies
-     * on (same split as {@code TriggerEventStore}); this branch keeps the Java-lifecycle lane able
-     * to drive a user file-tool call.
-     */
     private static final String ENSURE_COUNTER_H2 = """
             MERGE INTO mcp_budget_counters
                 (scope_kind, scope_id, server_name, window_start)
             KEY (scope_kind, scope_id, server_name, window_start)
             VALUES (:kind, CAST(:scopeId AS UUID), :server, :window)
             """;
-
     private static final String RESERVE_LAYER = """
             UPDATE mcp_budget_counters
                SET reserved_calls = reserved_calls + :calls,
@@ -79,7 +60,6 @@ public class McpBudgetStore {
                AND (CAST(:capBytes AS BIGINT) IS NULL
                     OR reserved_bytes + settled_bytes + :bytes <= :capBytes)
             """;
-
     private static final String SETTLE_LAYER = """
             UPDATE mcp_budget_counters
                SET reserved_calls = GREATEST(reserved_calls - :estCalls, 0),
@@ -93,7 +73,6 @@ public class McpBudgetStore {
                AND server_name = :server
                AND window_start = :window
             """;
-
     private static final String RELEASE_LAYER = """
             UPDATE mcp_budget_counters
                SET reserved_calls = GREATEST(reserved_calls - :estCalls, 0),
@@ -104,7 +83,6 @@ public class McpBudgetStore {
                AND server_name = :server
                AND window_start = :window
             """;
-
     private static final String READ_LAYER = """
             SELECT reserved_calls + settled_calls AS used_calls,
                    reserved_tokens + settled_tokens AS used_tokens,
@@ -115,7 +93,6 @@ public class McpBudgetStore {
                AND server_name = :server
                AND window_start = :window
             """;
-
     private static final String INSERT_ENTRY = """
             INSERT INTO mcp_budget_entries
                 (id, operation_item_id, phase, workspace_id, server_name, principal_id, run_id,
@@ -125,10 +102,8 @@ public class McpBudgetStore {
                  CAST(:principal AS UUID), CAST(:run AS UUID), CAST(:session AS UUID),
                  :path, :calls, :tokens, :bytes, :outcome, :capLevel, :createdAt)
             """;
-
     private static final String INSERT_REJECTED = INSERT_ENTRY
             + " ON CONFLICT (operation_item_id, phase) DO NOTHING\n";
-
     private static final String UPSERT_INSTANCE_LIMIT = """
             INSERT INTO mcp_budget_instance_limits
                 (server_name, period, max_calls, max_tokens, max_bytes, depth_limit,
@@ -141,7 +116,6 @@ public class McpBudgetStore {
                   depth_limit = EXCLUDED.depth_limit,
                   run_fanout_limit = EXCLUDED.run_fanout_limit
             """;
-
     private static final String UPSERT_INSTANCE_LIMIT_H2 = """
             MERGE INTO mcp_budget_instance_limits
                 (server_name, period, max_calls, max_tokens, max_bytes, depth_limit,
@@ -149,15 +123,12 @@ public class McpBudgetStore {
             KEY (server_name, period)
             VALUES (:server, :period, :calls, NULL, :bytes, :depth, :fanout)
             """;
-
     private final NamedParameterJdbcTemplate jdbc;
     private final boolean h2;
-
     public McpBudgetStore(DataSource dataSource) {
         this.jdbc = new NamedParameterJdbcTemplate(dataSource);
         this.h2 = isH2(dataSource);
     }
-
     private static boolean isH2(DataSource dataSource) {
         try (var connection = dataSource.getConnection()) {
             return "H2".equalsIgnoreCase(connection.getMetaData().getDatabaseProductName());
@@ -165,7 +136,6 @@ public class McpBudgetStore {
             return false;
         }
     }
-
     public List<McpBudgetTypes.InstanceLimit> findInstanceLimits(String serverName) {
         return jdbc.query("""
                 SELECT server_name, period, max_calls, max_tokens, max_bytes,
@@ -180,8 +150,6 @@ public class McpBudgetStore {
                 """, new MapSqlParameterSource("server", serverName)
                 .addValue("scopeId", instanceScopeId(serverName)), INSTANCE_LIMIT_MAPPER);
     }
-
-    /** Upsert the instance hard bounds (calls/bytes/period/depth/fanout). */
     public void upsertInstanceLimit(String serverName, String period, Long maxCalls,
                                     Long maxBytes, int depthLimit, int runFanoutLimit) {
         jdbc.update(h2 ? UPSERT_INSTANCE_LIMIT_H2 : UPSERT_INSTANCE_LIMIT,
@@ -192,7 +160,6 @@ public class McpBudgetStore {
                 .addValue("depth", depthLimit)
                 .addValue("fanout", runFanoutLimit));
     }
-
     public Optional<CapRow> findCap(String kind, UUID scopeId, String serverName) {
         List<CapRow> rows = jdbc.query("""
                 SELECT max_calls, max_tokens, max_bytes, soft_pct
@@ -203,12 +170,10 @@ public class McpBudgetStore {
                 """, scopeParams(kind, scopeId, serverName), CAP_MAPPER);
         return rows.isEmpty() ? Optional.empty() : Optional.of(rows.get(0));
     }
-
     public void ensureCounter(McpBudgetTypes.Layer layer, String serverName, Instant windowStart) {
         jdbc.update(h2 ? ENSURE_COUNTER_H2 : ENSURE_COUNTER,
                 counterParams(layer, serverName, windowStart));
     }
-
     public boolean reserveLayer(McpBudgetTypes.Layer layer, String serverName, Instant windowStart,
                                 McpBudgetTypes.Estimate estimate) {
         MapSqlParameterSource params = counterParams(layer, serverName, windowStart)
@@ -220,7 +185,6 @@ public class McpBudgetStore {
                 .addValue("capBytes", layer.capBytes(), Types.BIGINT);
         return jdbc.update(RESERVE_LAYER, params) == 1;
     }
-
     public void settleLayer(McpBudgetTypes.Layer layer, String serverName, Instant windowStart,
                             McpBudgetTypes.Estimate estimate, McpBudgetTypes.Estimate actual) {
         MapSqlParameterSource params = counterParams(layer, serverName, windowStart)
@@ -232,7 +196,6 @@ public class McpBudgetStore {
                 .addValue("actualBytes", actual.bytes());
         jdbc.update(SETTLE_LAYER, params);
     }
-
     public void releaseLayer(McpBudgetTypes.Layer layer, String serverName, Instant windowStart,
                              McpBudgetTypes.Estimate estimate) {
         MapSqlParameterSource params = counterParams(layer, serverName, windowStart)
@@ -241,7 +204,6 @@ public class McpBudgetStore {
                 .addValue("estBytes", estimate.bytes());
         jdbc.update(RELEASE_LAYER, params);
     }
-
     public McpBudgetTypes.Reading readLayer(McpBudgetTypes.Layer layer, String serverName,
                                             Instant windowStart) {
         List<McpBudgetTypes.Reading> rows = jdbc.query(READ_LAYER,
@@ -256,7 +218,6 @@ public class McpBudgetStore {
         return new McpBudgetTypes.Reading(layer.kind(), layer.scopeId(), layer.capCalls(),
                 layer.capTokens(), layer.capBytes(), 0L, 0L, 0L);
     }
-
     public UUID insertReserved(UUID entryId, UUID operationItemId, UUID workspaceId,
                                String serverName, UUID principalId, UUID runId, UUID sessionId,
                                String sessionPath, McpBudgetTypes.Estimate estimate,
@@ -266,7 +227,6 @@ public class McpBudgetStore {
                 sessionId, sessionPath, estimate, null, null, createdAt));
         return entryId;
     }
-
     public void insertSettled(McpBudgetTypes.Reservation reservation,
                               McpBudgetTypes.Estimate actual, String outcome, Instant createdAt) {
         jdbc.update(INSERT_ENTRY, entryParams(UUID.randomUUID(), reservation.operationItemId(),
@@ -274,7 +234,6 @@ public class McpBudgetStore {
                 reservation.principalId(), reservation.runId(), reservation.sessionId(),
                 reservation.sessionPath(), actual, outcome, null, createdAt));
     }
-
     public void insertReleased(McpBudgetTypes.Reservation reservation,
                                McpBudgetTypes.Estimate estimate, String outcome, Instant createdAt) {
         jdbc.update(INSERT_ENTRY, entryParams(UUID.randomUUID(), reservation.operationItemId(),
@@ -282,7 +241,6 @@ public class McpBudgetStore {
                 reservation.principalId(), reservation.runId(), reservation.sessionId(),
                 reservation.sessionPath(), estimate, outcome, null, createdAt));
     }
-
     public boolean insertRejected(UUID operationItemId, UUID workspaceId, String serverName,
                                UUID principalId, UUID runId, UUID sessionId, String sessionPath,
                                String capLevel, Instant createdAt) {
@@ -291,7 +249,6 @@ public class McpBudgetStore {
                 sessionId, sessionPath, new McpBudgetTypes.Estimate(0L, 0L, 0L), "rejected",
                 capLevel, createdAt)) == 1;
     }
-
     public String existingAuditWorkspace(UUID workspaceId) {
         if (workspaceId == null) {
             return null;
@@ -300,7 +257,6 @@ public class McpBudgetStore {
                 new MapSqlParameterSource("id", workspaceId), Boolean.class);
         return Boolean.TRUE.equals(exists) ? workspaceId.toString() : null;
     }
-
     public String existingAuditUser(UUID principalId) {
         if (principalId == null) {
             return null;
@@ -309,7 +265,6 @@ public class McpBudgetStore {
                 new MapSqlParameterSource("id", principalId), Boolean.class);
         return Boolean.TRUE.equals(exists) ? principalId.toString() : null;
     }
-
     public Optional<McpBudgetTypes.Reservation> findReservation(UUID operationItemId) {
         List<McpBudgetTypes.Reservation> rows = jdbc.query("""
                 SELECT id, operation_item_id, workspace_id, server_name, principal_id, run_id,
@@ -332,13 +287,6 @@ public class McpBudgetStore {
                         rs.getTimestamp("created_at").toInstant()));
         return rows.isEmpty() ? Optional.empty() : Optional.of(rows.get(0));
     }
-
-    /**
-     * At most one soft-threshold audit row per window, server and
-     * threshold. The audit row is keyed by the window start in {@code resource_id} and carries
-     * the numeric threshold in its detail, so the caller can test "already emitted" with one
-     * indexed action lookup and never needs a second read table.
-     */
     public List<String> softThresholdAuditDetails(String workspaceId, Instant windowStart) {
         return jdbc.query("""
                 SELECT details FROM audit_logs
@@ -350,13 +298,6 @@ public class McpBudgetStore {
                 .addValue("window", windowStart.toString()),
                 (rs, rowNum) -> rs.getString("details"));
     }
-
-    /**
-     * Serializes "check then insert" for one workspace window inside the caller's
-     * transaction, so two concurrent settlements cannot both believe no soft row exists. The
-     * two-key form takes {@code int4} arguments, so the UUID halves are narrowed (collision
-     * means serialization, never a lost row) and the window epoch seconds are folded in.
-     */
     public void lockSoftThreshold(String workspaceId, Instant windowStart) {
         UUID workspace = UUID.fromString(workspaceId);
         int key1 = (int) workspace.getMostSignificantBits();
@@ -366,7 +307,6 @@ public class McpBudgetStore {
                 (org.springframework.jdbc.core.RowCallbackHandler) rs -> {
                 });
     }
-
     public boolean hasPhase(UUID operationItemId, String phase) {
         Long count = jdbc.queryForObject("""
                 SELECT count(*) FROM mcp_budget_entries
@@ -375,14 +315,12 @@ public class McpBudgetStore {
                 .addValue("phase", phase), Long.class);
         return count != null && count > 0;
     }
-
     private static MapSqlParameterSource scopeParams(String kind, UUID scopeId, String serverName) {
         return new MapSqlParameterSource()
                 .addValue("kind", kind)
                 .addValue("scopeId", scopeId.toString())
                 .addValue("server", serverName);
     }
-
     private static MapSqlParameterSource counterParams(McpBudgetTypes.Layer layer,
                                                        String serverName, Instant windowStart) {
         return new MapSqlParameterSource()
@@ -391,7 +329,6 @@ public class McpBudgetStore {
                 .addValue("server", serverName)
                 .addValue("window", OffsetDateTime.ofInstant(windowStart, ZoneOffset.UTC));
     }
-
     private static MapSqlParameterSource entryParams(UUID id, UUID operationItemId, String phase,
                                                      UUID workspaceId, String serverName,
                                                      UUID principalId, UUID runId, UUID sessionId,
@@ -415,27 +352,21 @@ public class McpBudgetStore {
                 .addValue("capLevel", capLevel)
                 .addValue("createdAt", OffsetDateTime.ofInstant(createdAt, ZoneOffset.UTC));
     }
-
     private static Long nullableLong(ResultSet rs, String column) throws SQLException {
         long value = rs.getLong(column);
         return rs.wasNull() ? null : value;
     }
-
     private static Integer nullableInt(ResultSet rs, String column) throws SQLException {
         int value = rs.getInt(column);
         return rs.wasNull() ? null : value;
     }
-
     private static UUID instanceScopeId(String serverName) {
         return McpBudgetCapResolver.instanceScopeId(serverName);
     }
-
     private static UUID nullableUuid(ResultSet rs, String column) throws SQLException {
         Object value = rs.getObject(column);
         return value == null ? null : (UUID) value;
     }
-
-    /** One scope's stored cap row; null columns inherit the parent effective cap. */
     public record CapRow(Long maxCalls, Long maxTokens, Long maxBytes, int softPct) {
     }
 }

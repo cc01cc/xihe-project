@@ -1,17 +1,13 @@
 package com.cc01cc.p.xihe.cp.harness;
 
 import com.cc01cc.p.xihe.cp.harness.HarnessHistoryStore.HarnessEventChunk;
-
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
-/** Splits bounded event text and materializes chunk rows without splitting surrogates. */
 final class HarnessEventChunks {
-
     private HarnessEventChunks() {
     }
-
     static List<HarnessEventChunk> rows(UUID eventId, String content) {
         List<String> chunks = split(content);
         List<HarnessEventChunk> rows = new ArrayList<>();
@@ -21,7 +17,6 @@ final class HarnessEventChunks {
         }
         return List.copyOf(rows);
     }
-
     static List<String> split(String content) {
         if (content == null || content.isEmpty()) {
             return List.of();

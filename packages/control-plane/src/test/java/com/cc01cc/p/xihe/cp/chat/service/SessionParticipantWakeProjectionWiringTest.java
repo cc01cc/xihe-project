@@ -1,7 +1,6 @@
 package com.cc01cc.p.xihe.cp.chat.service;
 
 import com.cc01cc.p.xihe.cp.workspace.service.WorkspaceService;
-
 import com.cc01cc.p.xihe.cp.context.repository.EventStoreRepository;
 import com.cc01cc.p.xihe.cp.chat.entity.Session;
 import com.cc01cc.p.xihe.cp.chat.entity.SessionParticipant;
@@ -21,14 +20,12 @@ import com.cc01cc.p.xihe.cp.scheduled.WakeScheduleProjectionService;
 import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-
 import java.util.List;
 import java.util.ArrayList;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -41,25 +38,11 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/**
- * The participant -> SCHEDULE projection wiring.
- *
- * <p>The risk is structural: {@code WakeScheduleProjectionService.syncParticipant} with zero
- * callers, so a participant configured with {@code wakePolicy=SCHEDULE} never produced a
- * {@code scheduled_tasks} projection row. These tests pin three things:</p>
- * <ol>
- *   <li>call sites (add / update(role|policy|config|disabled) / remove) invoke the projection service;</li>
- *   <li>the real projection service writes/updates/cancels the dispatch row from participant state;</li>
- *   <li>repeated sync is idempotent (exactly one row per participant; interval changes update the same row).</li>
- * </ol>
- */
 class SessionParticipantWakeProjectionWiringTest {
-
     private static final String WORKSPACE = UUID.randomUUID().toString();
     private static final String OWNER = UUID.randomUUID().toString();
     private static final UUID SESSION_ID = UUID.randomUUID();
     private static final UUID HUMAN_ID = UUID.randomUUID();
-
     private SessionParticipantRepository participants;
     private SessionParticipantCursorRepository cursors;
     private SessionRepository sessions;
@@ -67,7 +50,6 @@ class SessionParticipantWakeProjectionWiringTest {
     private WorkspaceService workspaces;
     private Session session;
     private final AtomicReference<SessionParticipant> saved = new AtomicReference<>();
-
     @BeforeEach
     void setUp() {
         participants = mock(SessionParticipantRepository.class);
@@ -91,7 +73,6 @@ class SessionParticipantWakeProjectionWiringTest {
             return row;
         });
     }
-
     private SessionParticipantService serviceWith(WakeScheduleProjectionService projection) {
         GrantAuthorizationService grants = mock(GrantAuthorizationService.class);
         SessionReadAccess access = new SessionReadAccess(sessions, participants, workspaces, grants);
@@ -102,32 +83,26 @@ class SessionParticipantWakeProjectionWiringTest {
                         mock(GrantIntersectionEvaluator.class), mock(AuthzContext.class),
                         com.cc01cc.p.xihe.cp.policy.OrgUnitGrantsTestFixture.withoutRows()));
     }
-
     private SessionParticipantService.AddRequest scheduleAdd() {
         return new SessionParticipantService.AddRequest("HUMAN", HUMAN_ID.toString(), "MEMBER",
                 "SCHEDULE", "WHEN_MENTIONED",
                 Map.of("intervalSeconds", 120, "jitterSeconds", 5, "maxConcurrent", 2), null);
     }
-
     @Test
     void addUpdateAndRemoveInvokeProjectionService() {
         WakeScheduleProjectionService projection = mock(WakeScheduleProjectionService.class);
         SessionParticipantService subject = serviceWith(projection);
-
         subject.add(OWNER, WORKSPACE, SESSION_ID.toString(), scheduleAdd());
         SessionParticipant row = saved.get();
         assertNotNull(row.getId());
         verify(projection).syncParticipant(row, session);
-
         when(participants.findByIdAndSessionId(any(), eq(SESSION_ID))).thenReturn(Optional.of(row));
         subject.update(OWNER, WORKSPACE, SESSION_ID.toString(), row.getId().toString(),
                 new SessionParticipantService.UpdateRequest("GUARD", null, null, null, null, null));
         verify(projection, times(2)).syncParticipant(row, session);
-
         subject.remove(OWNER, WORKSPACE, SESSION_ID.toString(), row.getId().toString());
         verify(projection).cancelProjection(row);
     }
-
     @Test
     void projectionRefreshesAndIsIdempotent() {
         ScheduledTaskRepository tasks = mock(ScheduledTaskRepository.class);
@@ -144,7 +119,6 @@ class SessionParticipantWakeProjectionWiringTest {
         WakeScheduleProjectionService projection =
                 new WakeScheduleProjectionService(tasks, new ObjectMapper());
         SessionParticipantService subject = serviceWith(projection);
-
         subject.add(OWNER, WORKSPACE, SESSION_ID.toString(), scheduleAdd());
         SessionParticipant row = saved.get();
         assertEquals(1, rows.size(), "SCHEDULE 参与者必须恰好生成一行投影");
@@ -157,9 +131,7 @@ class SessionParticipantWakeProjectionWiringTest {
         assertEquals(row.getId().toString(), task.getPayload().path("participantId").asText());
         assertEquals(5, task.getPayload().path("jitterSeconds").asInt());
         assertEquals(2, task.getPayload().path("maxConcurrent").asInt());
-
         when(participants.findByIdAndSessionId(any(), eq(SESSION_ID))).thenReturn(Optional.of(row));
-        // same config twice -> same row (idempotent)
         subject.update(OWNER, WORKSPACE, SESSION_ID.toString(), row.getId().toString(),
                 new SessionParticipantService.UpdateRequest(null, null, null, null,
                         Map.of("intervalSeconds", 120, "jitterSeconds", 5, "maxConcurrent", 2), null));
@@ -168,13 +140,11 @@ class SessionParticipantWakeProjectionWiringTest {
                         Map.of("intervalSeconds", 180), null));
         assertEquals(1, rows.size(), "update 不得新增第二行投影");
         assertEquals(180, rows.get(0).getIntervalSeconds(), "config 变更必须刷新投影");
-
         subject.update(OWNER, WORKSPACE, SESSION_ID.toString(), row.getId().toString(),
                 new SessionParticipantService.UpdateRequest(null, null, null, true, null, null));
         assertEquals(ScheduledTask.STATUS_CANCELLED, rows.get(0).getStatus(),
                 "disabled 后投影必须停止 firing");
     }
-
     @Test
     void nonScheduleAddDoesNotCreateProjection() {
         ScheduledTaskRepository tasks = mock(ScheduledTaskRepository.class);

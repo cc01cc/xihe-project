@@ -2,25 +2,16 @@ package com.cc01cc.p.xihe.cp.chat;
 
 import tools.jackson.databind.node.ObjectNode;
 import org.junit.jupiter.api.Test;
-
 import java.util.List;
 import java.util.Map;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * The stored document is a closed set of four states and every "nothing here" case
- * carries an explicit reason. The rule this test enforces: <b>a reader can never mistake "off" for
- * "failed", or either for "empty context"</b> (a missing parameter must be explicit).
- */
 class ContextFingerprintDocumentStatesTest {
-
     private static final Map<String, Object> LAYERS = Map.of("history", List.of("%s"));
-
     @Test
     void okStateCarriesEnabledTrueStatusAlgoAndData() {
         ObjectNode document = ContextFingerprintCalculator.calculate(LAYERS, Map.of("content", "c"), 1);
@@ -31,7 +22,6 @@ class ContextFingerprintDocumentStatesTest {
         assertTrue(document.path("layers").has("history"));
         assertTrue(document.path("outbound").has("hash"));
     }
-
     @Test
     void disabledStateIsEnabledFalseWithAClosedReasonAndNoData() {
         ObjectNode document = ContextFingerprintCalculator.disabled();
@@ -42,7 +32,6 @@ class ContextFingerprintDocumentStatesTest {
         assertFalse(document.has("outbound"));
         assertThrows(IllegalArgumentException.class, () -> ContextFingerprintCalculator.disabled(" "));
     }
-
     @Test
     void errorStateStaysEnabledTrueSoItCannotBeConfusedWithDisabled() {
         ObjectNode document = ContextFingerprintCalculator.error("HASH_FAILED");
@@ -55,12 +44,10 @@ class ContextFingerprintDocumentStatesTest {
                 document.path("status").asText());
         assertThrows(IllegalArgumentException.class, () -> ContextFingerprintCalculator.error(""));
     }
-
     @Test
     void notDispatchedIsReadSideOnlyAndNeverAStoredStatus() {
         ObjectNode synthetic = ContextFingerprintCalculator.notDispatched();
         assertEquals("not_dispatched", synthetic.path("status").asText());
-        // Two-level model: stored documents are exactly ok/disabled/error.
         java.util.Set<String> storable = java.util.Set.of(
                 ContextFingerprintCalculator.STATUS_OK,
                 ContextFingerprintCalculator.STATUS_DISABLED,
@@ -71,7 +58,6 @@ class ContextFingerprintDocumentStatesTest {
         assertEquals("disabled", ContextFingerprintCalculator.disabled().path("status").asText());
         assertEquals("error", ContextFingerprintCalculator.error("X").path("status").asText());
     }
-
     @Test
     void theFourStateNamesAreDistinctAndOnlyDisabledTurnsEnabledOff() {
         assertEquals(4, java.util.Set.of(

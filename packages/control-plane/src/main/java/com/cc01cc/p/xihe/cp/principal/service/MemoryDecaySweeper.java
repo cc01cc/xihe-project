@@ -10,7 +10,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -19,34 +18,15 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-/**
- * Periodic TTL/decay sweeper. Expired unpinned rows become {@code STATE_STALE}; nothing is
- * physically deleted.
- *
- * <p>The content dedupe key deliberately keeps {@code STATE_STALE} (it is the transient state
- * a later write may revive); only {@code STATE_INVALIDATED}/{@code STATE_SUPERSEDED} release the key.
- * This sweeper therefore never claims "the content is free again" and never touches pinned rows: a pin
- * means the operator wants it visible, so a declared TTL on a pinned row is ignored until the pin
- * is removed.</p>
- *
- * <p>Idempotency: only rows whose current state is a live, non-pinned state are transitioned. A row
- * that is already {@code stale} is not selected again, so a repeated sweep writes neither a second
- * transition nor a second audit row. The audit detail carries ids/counts and the prior state, never
- * raw memory content.</p>
- */
 @Service
 public class MemoryDecaySweeper {
-
     public static final String AUDIT_STALE = "memory_stale";
-
     private static final List<String> LIVE_STATES = List.of(
             AgentMemory.STATE_ACTIVE, AgentMemory.STATE_CANDIDATE);
-
     private final AgentMemoryRepository memories;
     private final AuditLogger auditLogger;
     private final ObjectMapper objectMapper;
     private final MemoryDecayPolicy policy;
-
     @Autowired
     public MemoryDecaySweeper(AgentMemoryRepository memories, AuditLogger auditLogger,
                               ObjectMapper objectMapper, MemoryDecayPolicy policy) {
@@ -55,8 +35,6 @@ public class MemoryDecaySweeper {
         this.objectMapper = objectMapper;
         this.policy = policy;
     }
-
-    /** One sweep; safe to call from a scheduler, an operator command, or a test. */
     @Transactional
     public int sweepExpired(String actorId, UUID authzWorkspaceId) {
         Instant now = Instant.now();
@@ -82,11 +60,6 @@ public class MemoryDecaySweeper {
         }
         return expired.size();
     }
-
-    /**
-     * Scheduled entry point. The interval key is a deploy-time scheduler setting, not a memory
-     * ranking parameter; the memory ranking constants live in {@code cp.memory.*} instead.
-     */
     @Scheduled(fixedDelayString = "${cp.memory.decay-sweep-interval-ms:3600000}",
             initialDelayString = "${cp.memory.decay-sweep-initial-delay-ms:60000}")
     public void scheduledSweep() {
@@ -95,8 +68,6 @@ public class MemoryDecaySweeper {
             auditSchedulerRun(changed);
         }
     }
-
-    /** Whether a live row has passed its declared expiry or decay threshold. */
     public static boolean isExpired(AgentMemory memory, Instant now, MemoryDecayPolicy policy) {
         if (memory.getExpiresAt() != null && !memory.getExpiresAt().isAfter(now)) {
             return true;
@@ -110,7 +81,6 @@ public class MemoryDecaySweeper {
         }
         return Duration.between(memory.getUpdatedAt(), now).compareTo(halfLife) >= 0;
     }
-
     private void audit(AgentMemory memory, String previousState, String actorId,
                        UUID authzWorkspaceId) {
         ObjectNode detail = objectMapper.createObjectNode();
@@ -121,11 +91,7 @@ public class MemoryDecaySweeper {
         auditLogger.recordDurableChange(actorId, authzWorkspaceId.toString(), AUDIT_STALE,
                 AgentMemoryService.RESOURCE_TYPE, memory.getId().toString(), detail.toString());
     }
-
     private void auditSchedulerRun(int changed) {
-        // A scheduler has no caller workspace or user actor. It must not invent either: the row
-        // transitions are visible through the normal memory read face and the scheduler log carries
-        // the count, so a fake audit actor is worse than an honest absence.
         org.slf4j.LoggerFactory.getLogger(MemoryDecaySweeper.class)
                 .info("memory decay sweep marked {} rows stale", changed);
     }

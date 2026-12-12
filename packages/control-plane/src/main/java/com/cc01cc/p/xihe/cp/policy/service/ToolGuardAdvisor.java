@@ -7,30 +7,18 @@ import tools.jackson.databind.JsonNode;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
-
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 
-/**
- * Tool-surface advice. Never narrows, installs or invokes a tool.
- *
- * <p>A workspace surface that exposes tools outside the declared allow-list recommends
- * {@code narrow}; a repeated call history recommends {@code reorder}; an empty surface remains
- * {@code retain}. Invalid facts and foreign events answer {@code ask}.</p>
- */
 @Service
 public class ToolGuardAdvisor implements HookAdvisor {
-
     public static final String KIND = "tool-guard";
-
     private static final Logger logger = LoggerFactory.getLogger(ToolGuardAdvisor.class);
-
     @Override
     public String kind() {
         return KIND;
     }
-
     @Override
     public HookVerdict advise(HookInvocation invocation) {
         if (invocation == null
@@ -59,13 +47,10 @@ public class ToolGuardAdvisor implements HookAdvisor {
             return HookVerdict.ask("tool guard input is invalid");
         }
     }
-
-    /** Parsed tool fact. {@code toolMode} is the closed run vocabulary. */
     record ToolFact(String runId, String sessionId, String toolMode, String taskSummary,
                     List<String> availableTools, List<String> callHistory,
                     List<String> allowedTools, List<String> refs) {
     }
-
     static ToolFact parseTool(JsonNode payload) {
         String runId = ContextGuardAdvisor.text(payload, "runId", 100);
         String sessionId = ContextGuardAdvisor.text(payload, "sessionId", 100);

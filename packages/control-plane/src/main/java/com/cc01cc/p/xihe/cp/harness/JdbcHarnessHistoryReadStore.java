@@ -7,7 +7,6 @@ import org.springframework.jdbc.core.RowMapper;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
-
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
@@ -16,19 +15,15 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
-/** Read-model queries that sit beside the importer's five-store write boundary. */
 @Service
 public class JdbcHarnessHistoryReadStore {
-
     private final JdbcTemplate jdbc;
     private final TransactionTemplate transactions;
-
     public JdbcHarnessHistoryReadStore(
             JdbcTemplate jdbc, PlatformTransactionManager transactionManager) {
         this.jdbc = jdbc;
         this.transactions = new TransactionTemplate(transactionManager);
     }
-
     public Optional<SessionMetadata> sessionMetadata(UUID workspaceId, UUID sessionId) {
         requireWorkspace(workspaceId);
         if (sessionId == null) {
@@ -69,7 +64,6 @@ public class JdbcHarnessHistoryReadStore {
                         instant(rs, "last_imported_at")),
                 workspaceId, sessionId).stream().findFirst());
     }
-
     public List<SourceMetadata> listSources(UUID workspaceId) {
         requireWorkspace(workspaceId);
         return inWorkspace(workspaceId, ignored -> jdbc.query(
@@ -96,23 +90,19 @@ public class JdbcHarnessHistoryReadStore {
                         instant(rs, "last_import_at")),
                 workspaceId));
     }
-
     private static Integer integer(ResultSet rs, String column) throws SQLException {
         Number value = (Number) rs.getObject(column);
         return value == null ? null : value.intValue();
     }
-
     private static Instant instant(ResultSet rs, String column) throws SQLException {
         Timestamp value = rs.getTimestamp(column);
         return value == null ? null : value.toInstant();
     }
-
     private static void requireWorkspace(UUID workspaceId) {
         if (workspaceId == null) {
             throw new IllegalArgumentException("workspaceId is required");
         }
     }
-
     private <T> T inWorkspace(UUID workspaceId, JdbcWork<T> work) {
         return transactions.execute(status -> {
             jdbc.queryForObject(
@@ -122,7 +112,6 @@ public class JdbcHarnessHistoryReadStore {
             return work.run(jdbc);
         });
     }
-
     @FunctionalInterface
     private interface JdbcWork<T> {
         T run(JdbcTemplate jdbc);

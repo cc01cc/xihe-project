@@ -6,7 +6,6 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
-
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
@@ -18,31 +17,18 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
-/**
- * Read-only view over the DSH {@code session.v4} projection domain.
- *
- * <p>The projection is optional: a source session may exist only in the
- * generic five-table slice. In that case this reader returns empty and the
- * caller must say the DSH detail is unavailable instead of inventing a tree.
- * Event rows are already normalized projection rows; raw replay stays in
- * {@link HarnessReplayService}.</p>
- */
 @Service
 public class DshV4HistoryReader {
-
     private static final int MAX_EVENT_REFS = 500;
     private static final int MAX_SUMMARY_CHARS = 600;
-
     private final JdbcTemplate jdbc;
     private final TransactionTemplate transactions;
     private static final ObjectMapper MAPPER = new ObjectMapper();
-
     public DshV4HistoryReader(
             JdbcTemplate jdbc, PlatformTransactionManager transactionManager) {
         this.jdbc = jdbc;
         this.transactions = new TransactionTemplate(transactionManager);
     }
-
     public Optional<DshDetail> read(UUID workspaceId, UUID harnessSessionId) {
         requireWorkspace(workspaceId);
         if (harnessSessionId == null) {
@@ -149,7 +135,6 @@ public class DshV4HistoryReader {
                     diffs(row.sourceSessionId(), eventRefs)));
         });
     }
-
     private List<EventRef> eventRefs(UUID workspaceId, UUID sessionId) {
         return jdbc.query(
                 "SELECT source_seq, event_type, tool_name, occurred_at, content_text,"
@@ -171,7 +156,6 @@ public class DshV4HistoryReader {
                         rs.getBoolean("payload_truncated")),
                 workspaceId, sessionId, MAX_EVENT_REFS);
     }
-
     private static List<ApprovalPair> approvals(List<EventRef> events) {
         Map<String, EventRef> asked = new LinkedHashMap<>();
         Map<String, EventRef> decided = new LinkedHashMap<>();
@@ -204,7 +188,6 @@ public class DshV4HistoryReader {
         pairs.addAll(unpaired);
         return List.copyOf(pairs);
     }
-
     private static List<JobPair> jobs(List<EventRef> events) {
         Map<String, EventRef> registered = new LinkedHashMap<>();
         Map<String, EventRef> settled = new LinkedHashMap<>();
@@ -235,7 +218,6 @@ public class DshV4HistoryReader {
         pairs.addAll(unpaired);
         return List.copyOf(pairs);
     }
-
     private static List<DiffRef> diffs(String sourceSessionId, List<EventRef> events) {
         List<DiffRef> diffs = new ArrayList<>();
         for (EventRef event : events) {
@@ -254,7 +236,6 @@ public class DshV4HistoryReader {
         }
         return List.copyOf(diffs);
     }
-
     private static String eventKey(String dataJson, String... candidates) {
         if (dataJson == null || dataJson.isBlank()) {
             return "";
@@ -268,11 +249,9 @@ public class DshV4HistoryReader {
                 }
             }
         } catch (RuntimeException ignored) {
-            // An unparseable projection row is shown as unpaired, never guessed.
         }
         return "";
     }
-
     private static boolean looksLikeDiff(String dataJson) {
         if (dataJson == null) {
             return false;
@@ -281,7 +260,6 @@ public class DshV4HistoryReader {
         return lower.contains("\"diff") || lower.contains("\"files\"")
                 || lower.contains("\"paths\"");
     }
-
     private static String preview(String value) {
         if (value == null) {
             return "";
@@ -289,7 +267,6 @@ public class DshV4HistoryReader {
         return value.length() <= MAX_SUMMARY_CHARS
                 ? value : value.substring(0, MAX_SUMMARY_CHARS);
     }
-
     private static SessionRow session(ResultSet rs) throws SQLException {
         return new SessionRow(
                 rs.getObject("id", UUID.class),
@@ -307,18 +284,15 @@ public class DshV4HistoryReader {
                 rs.getString("agent_preset"),
                 rs.getString("completeness"));
     }
-
     private static Instant instant(ResultSet rs, String column) throws SQLException {
         Timestamp value = rs.getTimestamp(column);
         return value == null ? null : value.toInstant();
     }
-
     private static void requireWorkspace(UUID workspaceId) {
         if (workspaceId == null) {
             throw new IllegalArgumentException("workspaceId is required");
         }
     }
-
     private <T> T inWorkspace(UUID workspaceId, JdbcWork<T> work) {
         return transactions.execute(status -> {
             jdbc.queryForObject(
@@ -328,12 +302,10 @@ public class DshV4HistoryReader {
             return work.run(jdbc);
         });
     }
-
     @FunctionalInterface
     private interface JdbcWork<T> {
         T run(JdbcTemplate jdbc);
     }
-
     private record SessionRow(
             UUID id,
             String sourceSessionId,
@@ -350,7 +322,6 @@ public class DshV4HistoryReader {
             String agentPreset,
             String completeness) {
     }
-
     public record DshDetail(
             String sourceSessionId,
             String parentSessionId,
@@ -373,7 +344,6 @@ public class DshV4HistoryReader {
             List<JobPair> jobs,
             List<DiffRef> diffs) {
     }
-
     public record Edge(
             String parentSessionId,
             String childSessionId,
@@ -381,7 +351,6 @@ public class DshV4HistoryReader {
             int depth,
             long sourceSeq) {
     }
-
     public record Task(
             String teamId,
             String taskId,
@@ -397,14 +366,12 @@ public class DshV4HistoryReader {
             long sourceSeqLast,
             boolean deleted) {
     }
-
     public record Todo(
             long snapshotSeq,
             int position,
             String content,
             String status) {
     }
-
     public record Subagent(
             String childSessionId,
             String kind,
@@ -413,7 +380,6 @@ public class DshV4HistoryReader {
             boolean edgeMatched,
             long sourceSeq) {
     }
-
     public record EventRef(
             long sourceSeq,
             String eventType,
@@ -423,21 +389,18 @@ public class DshV4HistoryReader {
             String dataJson,
             boolean payloadTruncated) {
     }
-
     public record ApprovalPair(
             String approvalId,
             EventRef asked,
             EventRef decided,
             boolean paired) {
     }
-
     public record JobPair(
             String jobId,
             EventRef registered,
             EventRef settled,
             boolean paired) {
     }
-
     public record DiffRef(
             String ref,
             long sourceSeq,

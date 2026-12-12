@@ -7,25 +7,20 @@ import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
-
 import com.cc01cc.p.xihe.cp.AbstractH2Test;
 import com.cc01cc.p.xihe.cp.integration.TestDataFactory;
-
 import java.util.Map;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 class SecurityConfigTest extends AbstractH2Test {
-
     @Test
     void healthEndpointIsPublic() {
         ResponseEntity<Map> response = restClient.getForEntity(
                 baseUrl + "/api/v1/health", Map.class);
         assertEquals(200, response.getStatusCode().value());
     }
-
     @Test
     void registerEndpointIsPublic() {
         ResponseEntity<Map> response = restClient.postForEntity(
@@ -34,70 +29,58 @@ class SecurityConfigTest extends AbstractH2Test {
                 Map.class);
         assertEquals(HttpStatus.CREATED.value(), response.getStatusCode().value());
     }
-
     @Test
     void protectedEndpointRejectsNoAuth() {
         ResponseEntity<Map> response = restClient.postForEntity(
                 baseUrl + "/api/v1/chat", Map.of(), Map.class);
         assertEquals(HttpStatus.UNAUTHORIZED.value(), response.getStatusCode().value());
     }
-
     @Test
     void protectedMcpEndpointRejectsNoAuth() {
         ResponseEntity<Map> response = restClient.postForEntity(
                 baseUrl + "/api/v1/mcp", Map.of(), Map.class);
         assertEquals(HttpStatus.UNAUTHORIZED.value(), response.getStatusCode().value());
     }
-
     @Test
     void authenticatedRequestToProtectedEndpointSucceeds() {
         String token = registerAndGetToken("auth-endpoint-test@test.com");
-
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(token);
         headers.setContentType(MediaType.APPLICATION_JSON);
         HttpEntity<Map<String, Object>> entity = new HttpEntity<>(Map.of("sessionId", "default"), headers);
-
         ResponseEntity<Map> response = restClient.exchange(
                 baseUrl + "/api/v1/chat", HttpMethod.POST, entity, Map.class);
         assertNotEquals(HttpStatus.UNAUTHORIZED.value(), response.getStatusCode().value());
     }
-
     @Test
     void chatEndpointRejectsNoAuth() {
         ResponseEntity<Map> response = restClient.postForEntity(
                 baseUrl + "/api/v1/chat", Map.of(), Map.class);
         assertEquals(HttpStatus.UNAUTHORIZED.value(), response.getStatusCode().value());
     }
-
     @Test
     void chatEndpointWithAuthSucceeds() {
         String token = registerAndGetToken("chat-auth-test@test.com");
-
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(token);
         headers.setContentType(MediaType.APPLICATION_JSON);
         HttpEntity<Map<String, Object>> entity = new HttpEntity<>(Map.of("sessionId", "default"), headers);
-
         ResponseEntity<Map> response = restClient.exchange(
                 baseUrl + "/api/v1/chat", HttpMethod.POST, entity, Map.class);
         assertNotEquals(HttpStatus.UNAUTHORIZED.value(), response.getStatusCode().value());
     }
-
     @Test
     void eventsEndpointRejectsNoAuth() {
         ResponseEntity<Map> response = restClient.getForEntity(
                 baseUrl + "/api/v1/events", Map.class);
         assertEquals(HttpStatus.UNAUTHORIZED.value(), response.getStatusCode().value());
     }
-
     @Test
     void healthWithAnyRoleSucceeds() {
         ResponseEntity<Map> response = restClient.getForEntity(
                 baseUrl + "/api/v1/health", Map.class);
         assertEquals(200, response.getStatusCode().value());
     }
-
     private String registerAndGetToken(String email) {
         ResponseEntity<Map> regResponse = restClient.postForEntity(
                 baseUrl + "/api/v1/auth/register",

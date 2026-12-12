@@ -23,24 +23,17 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.JdbcTemplate;
-
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 
-/**
- * * Calendar owner reads distinguish range metadata from one-event body disclosure.
- */
 class CalendarOwnerReadGateHttpTest extends AbstractReusableIntegrationTest {
-
     private static final Instant FROM = Instant.now().minus(1, ChronoUnit.DAYS);
     private static final Instant TO = Instant.now().plus(2, ChronoUnit.DAYS);
-
     @Autowired private UserRepository users;
     @Autowired private AgentPrincipalRepository principals;
     @Autowired private WorkspaceRepository workspaces;
@@ -49,7 +42,6 @@ class CalendarOwnerReadGateHttpTest extends AbstractReusableIntegrationTest {
     @Autowired private CalendarRepository calendars;
     @Autowired private AgentUserDataConsentService consentService;
     @Autowired private JdbcTemplate jdbc;
-
     private UUID ownerId;
     private UUID targetA;
     private UUID targetB;
@@ -57,7 +49,6 @@ class CalendarOwnerReadGateHttpTest extends AbstractReusableIntegrationTest {
     private UUID workspaceId;
     private UUID calendarId;
     private String ownerToken;
-
     @BeforeEach
     void fixture() {
         ownerId = insertUser("calendar-read-owner");
@@ -66,7 +57,6 @@ class CalendarOwnerReadGateHttpTest extends AbstractReusableIntegrationTest {
         Workspace workspace = workspaceFixture.createOwnedWorkspace(
                 "calendar-read-workspace", ownerId.toString());
         workspaceId = workspace.getId();
-
         AgentPrincipal agent = TestAgentPrincipals.newUserAgentPrincipal(ownerId);
         agent.setName("calendar-read-agent-" + UUID.randomUUID().toString().substring(0, 8));
         agent.setCreatedByUserId(ownerId.toString());
@@ -78,7 +68,6 @@ class CalendarOwnerReadGateHttpTest extends AbstractReusableIntegrationTest {
                 "calendar-read@test.local", "USER", workspaceId.toString(), 0);
         calendarId = createAgentCalendar();
     }
-
     @AfterEach
     void clean() {
         if (calendarId != null) {
@@ -106,14 +95,11 @@ class CalendarOwnerReadGateHttpTest extends AbstractReusableIntegrationTest {
         }
         users.deleteById(ownerId);
     }
-
     @Test
     void singleEventWithConsentReturnsBodyOnceWithAuditAndNotice() {
         CalendarEvent event = event(targetA, "A private plan", "private body");
         consent(targetA, event.getId());
-
         ResponseEntity<Map> response = get("/api/v1/calendar/events/" + event.getId());
-
         assertEquals(HttpStatus.OK, response.getStatusCode(), String.valueOf(response.getBody()));
         assertEquals("A private plan", response.getBody().get("title"));
         assertEquals("private body", response.getBody().get("description"));
@@ -121,13 +107,10 @@ class CalendarOwnerReadGateHttpTest extends AbstractReusableIntegrationTest {
         assertEquals(1, ownerReadAudits());
         assertEquals(1, ownerNotices(targetA, event.getId()));
     }
-
     @Test
     void singleEventWithoutConsentReturnsMaskedMetadataAndNoEvidence() {
         CalendarEvent event = event(targetA, "masked title", "masked body");
-
         ResponseEntity<Map> response = get("/api/v1/calendar/events/" + event.getId());
-
         assertEquals(HttpStatus.OK, response.getStatusCode(), String.valueOf(response.getBody()));
         assertEquals(true, response.getBody().get("masked"));
         assertEquals("owner_content_with_consent", response.getBody().get("maskedReason"));
@@ -135,23 +118,19 @@ class CalendarOwnerReadGateHttpTest extends AbstractReusableIntegrationTest {
         assertEquals(0, ownerReadAudits());
         assertEquals(0, ownerNotices(targetA, event.getId()));
     }
-
     @Test
     void consentForATargetCannotReadBTargetOrAnotherEvent() {
         CalendarEvent aOne = event(targetA, "A one", "A one body");
         CalendarEvent aTwo = event(targetA, "A two", "A two body");
         CalendarEvent b = event(targetB, "B secret", "B secret body");
         consent(targetA, aOne.getId());
-
         ResponseEntity<Map> allowed = get("/api/v1/calendar/events/" + aOne.getId());
         assertEquals(HttpStatus.OK, allowed.getStatusCode());
         assertEquals("A one body", allowed.getBody().get("description"));
-
         ResponseEntity<Map> otherResource = get("/api/v1/calendar/events/" + aTwo.getId());
         assertEquals(HttpStatus.OK, otherResource.getStatusCode());
         assertEquals(true, otherResource.getBody().get("masked"));
         assertFalse(otherResource.getBody().toString().contains("A two body"));
-
         ResponseEntity<Map> otherUser = get("/api/v1/calendar/events/" + b.getId());
         assertEquals(HttpStatus.OK, otherUser.getStatusCode());
         assertEquals(true, otherUser.getBody().get("masked"));
@@ -160,14 +139,11 @@ class CalendarOwnerReadGateHttpTest extends AbstractReusableIntegrationTest {
         assertEquals(1, ownerNotices(targetA, aOne.getId()));
         assertEquals(0, ownerNotices(targetB, b.getId()));
     }
-
     @Test
     void rangeReadMasksOtherSubjectsAndWritesNoEvidence() {
         event(targetA, "list title", "list body");
-
         ResponseEntity<Map> response = get("/api/v1/calendar/events?view=schedule&calendarIds="
                 + calendarId + "&from=" + FROM + "&to=" + TO);
-
         assertEquals(HttpStatus.OK, response.getStatusCode(), String.valueOf(response.getBody()));
         List<Map<String, Object>> rows =
                 (List<Map<String, Object>>) response.getBody().get("events");
@@ -178,7 +154,6 @@ class CalendarOwnerReadGateHttpTest extends AbstractReusableIntegrationTest {
         assertEquals(0, ownerNotices(targetA, UUID.fromString(String.valueOf(
                 rows.getFirst().get("id")))));
     }
-
     private UUID createAgentCalendar() {
         ResponseEntity<Map> created = exchange(HttpMethod.POST, "/api/v1/calendar/calendars",
                 Map.of("ownerPrincipalKind", "agent",
@@ -198,7 +173,6 @@ class CalendarOwnerReadGateHttpTest extends AbstractReusableIntegrationTest {
         assertEquals(HttpStatus.CREATED, created.getStatusCode(), String.valueOf(created.getBody()));
         return UUID.fromString(String.valueOf(created.getBody().get("id")));
     }
-
     private CalendarEvent event(UUID subject, String title, String description) {
         Instant startsAt = Instant.now().plus(10, ChronoUnit.MINUTES);
         CalendarEvent event = CalendarEvent.create();
@@ -221,29 +195,24 @@ class CalendarOwnerReadGateHttpTest extends AbstractReusableIntegrationTest {
         event.setOccurrenceKey("owner-read-" + UUID.randomUUID());
         return events.saveAndFlush(event);
     }
-
     private void consent(UUID subject, UUID eventId) {
         consentService.grant(subject, agentId, new AgentUserDataConsentService.ConsentRequest(
                 "calendar_event", eventId.toString(), Instant.now().plusSeconds(3600)));
     }
-
     private UUID insertUser(String label) {
         String unique = UUID.randomUUID().toString().substring(0, 8);
         return users.saveAndFlush(new User(label + "-" + unique + "@test.local",
                 "hash", label)).getId();
     }
-
     private ResponseEntity<Map> get(String path) {
         return exchange(HttpMethod.GET, path, null);
     }
-
     private ResponseEntity<Map> exchange(HttpMethod method, String path, Object body) {
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(ownerToken);
         headers.setContentType(MediaType.APPLICATION_JSON);
         return restClient.exchange(url(path), method, new HttpEntity<>(body, headers), Map.class);
     }
-
     private int ownerReadAudits() {
         Integer count = jdbc.queryForObject("""
                 SELECT count(*) FROM audit_logs
@@ -251,7 +220,6 @@ class CalendarOwnerReadGateHttpTest extends AbstractReusableIntegrationTest {
                 """, Integer.class, ownerId);
         return count == null ? 0 : count;
     }
-
     private int ownerNotices(UUID recipient, UUID eventId) {
         Integer count = jdbc.queryForObject("""
                 SELECT count(*) FROM human_notifications

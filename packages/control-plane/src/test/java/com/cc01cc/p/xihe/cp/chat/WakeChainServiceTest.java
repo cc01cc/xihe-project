@@ -13,7 +13,6 @@ import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
-
 import java.time.Instant;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -22,7 +21,6 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -35,18 +33,9 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/**
- * Wake-chain depth (default 3), cycle and the two durable
- * readings on the walked chain. The runs live in an in-memory map — the service walks them through
- * {@link DelegationChainWalker} exactly as it does against PostgreSQL, so these are the same
- * assertions the integration tests prove on the real edges.
- */
 class WakeChainServiceTest {
-
     private static final String SESSION_ID = UUID.randomUUID().toString();
     private static final UUID SESSION_UUID = UUID.fromString(SESSION_ID);
-    // chat_runs.agent_principal_id is a UUID column, so the run stamp fixture must
-    // be a real UUID string — a readable placeholder cannot be mirrored onto the Run any more.
     private static final String ROOT_PRINCIPAL = "00000000-0000-0000-0000-0000000000a1";
     private static final UUID B = UUID.randomUUID();
     private static final UUID C = UUID.randomUUID();
@@ -54,9 +43,7 @@ class WakeChainServiceTest {
     private static final UUID RUN_B = UUID.randomUUID();
     private static final UUID RUN_C = UUID.randomUUID();
     private static final UUID RUN_D = UUID.randomUUID();
-
     private String maxDepth = "3";
-
     private SessionRepository sessions;
     private SessionParticipantService participantService;
     private SessionParticipantRepository participantRepository;
@@ -66,12 +53,9 @@ class WakeChainServiceTest {
     private ChatRunRepository chatRuns;
     private DelegationBudgetService budget;
     private WakeChainService chain;
-
     private final Map<UUID, ChatRun> runById = new HashMap<>();
     private final Map<UUID, Session> sessionById = new HashMap<>();
-    /** participantId → principalId, mirroring what participantService.list reports. */
     private final Map<UUID, UUID> principalOf = new HashMap<>();
-
     @BeforeEach
     void setUp() {
         sessions = mock(SessionRepository.class);
@@ -87,7 +71,6 @@ class WakeChainServiceTest {
         when(budget.maxSpawnDepth(any(), any(), any())).thenReturn(3);
         chain = new WakeChainService(sessions, participantService, dispatch, eventStore,
                 config, new ObjectMapper(), chatRuns, budget, participantRepository);
-
         Session session = mock(Session.class);
         when(session.getUserId()).thenReturn("owner-1");
         when(session.getWorkspaceId()).thenReturn("ws-1");
@@ -103,26 +86,15 @@ class WakeChainServiceTest {
         when(participantService.list(any(), any(), any())).thenReturn(rosterOf(
                 entry(B, "Bee"), entry(C, "Cee"), entry(D, "Dee")));
     }
-
-    // ------------------------------------------------------------------ fixtures
-
-    /**
-     * A user-rooted run in the main session. The walk over it is a single-node path, so a mention
-     * from it opens a depth-1 link — the "parent == null" branch.
-     */
     private String rootRun() {
         UUID id = UUID.randomUUID();
         ChatRun run = new ChatRun(id.toString(), SESSION_ID, "owner-1", "ws-1",
                 "idem-" + id, "hash-" + id, null, null, "none", "succeeded");
         run.setOrigin(ChatRun.ORIGIN_USER_SUBMISSION);
-        // The walker does not fall back to a Session column, so a root run
-        // without its own stamp would fail closed with root_principal_missing before any depth
-        // rule is evaluated. Fixtures must stamp the run, as production dispatch now does.
         run.setAgentPrincipalId(UUID.fromString(ROOT_PRINCIPAL));
         runById.put(id, run);
         return id.toString();
     }
-
     private ChatRun chainRun(UUID runId, UUID sessionId, String parentRunId, UUID responderPrincipal) {
         ChatRun run = new ChatRun(runId.toString(), sessionId.toString(), "owner-1", "ws-1",
                 "idem-" + runId, "hash-" + runId, null, null, "none", "running");
@@ -132,12 +104,6 @@ class WakeChainServiceTest {
         runById.put(runId, run);
         return run;
     }
-
-    /**
-     * The dispatch stub mirrors what {@code SessionWakeupService.wakeupAs} durably does: the woken
-     * run gets the responder principal stamped on {@code chat_runs.agent_principal_id} and the
-     * parent on {@code parent_run_id} — the walk's raw material.
-     */
     private void stubChainRuns() {
         Map<UUID, UUID> runByParticipant = new HashMap<>(Map.of(B, RUN_B, C, RUN_C, D, RUN_D));
         when(dispatch.fire(any(), eq("chain"), anyString(), any(), anyString()))
@@ -145,7 +111,6 @@ class WakeChainServiceTest {
                     UUID participant = invocation.getArgument(0);
                     UUID runId = runByParticipant.get(participant);
                     if (runId == null) {
-                        // A human recipient: no run is ever created, yet the chain must not choke.
                         return new WakeDispatchService.WakeFireResult(true, null, "submitted");
                     }
                     chainRun(runId, invocation.getArgument(3), invocation.getArgument(4),
@@ -153,7 +118,6 @@ class WakeChainServiceTest {
                     return new WakeDispatchService.WakeFireResult(true, runId, "submitted");
                 });
     }
-
     private SessionParticipantService.ParticipantView entry(UUID id, String name) {
         UUID principal = UUID.randomUUID();
         principalOf.put(id, principal);
@@ -161,15 +125,11 @@ class WakeChainServiceTest {
                 "MEMBER", 10, "MENTION", "ALWAYS", null, Instant.now(), null, name, null, null,
                 null, false, null, null);
     }
-
     private static SessionParticipantService.ListView rosterOf(
             SessionParticipantService.ParticipantView... entries) {
         return new SessionParticipantService.ListView(List.of(entries),
                 java.util.Map.of("view", true));
     }
-
-    // ------------------------------------------------------------------ chain progression
-
     @Test
     void chainProgressesDepthOneTwoThree() {
         stubChainRuns();
@@ -183,7 +143,6 @@ class WakeChainServiceTest {
         chain.onAssistantContent(SESSION_ID, RUN_C.toString(), "@Dee 收尾");
         verify(dispatch).fire(eq(D), eq("chain"), anyString(), eq(SESSION_UUID), anyString());
     }
-
     @Test
     void depthLimitRefusesTheNextLinkWithAudit() {
         maxDepth = "2";
@@ -191,13 +150,11 @@ class WakeChainServiceTest {
         String root = rootRun();
         chain.onAssistantContent(SESSION_ID, root, "@Bee");
         chain.onAssistantContent(SESSION_ID, RUN_B.toString(), "@Cee");
-        // depth would be 3 > 2 → refused, D never fired.
         chain.onAssistantContent(SESSION_ID, RUN_C.toString(), "@Dee");
         verify(dispatch, never()).fire(eq(D), eq("chain"), anyString(),
                 eq(SESSION_UUID), anyString());
         assertRefusedAudit("depth_exceeded");
     }
-
     @Test
     void cycleIsRefusedOnTheSamePath() {
         stubChainRuns();
@@ -209,7 +166,6 @@ class WakeChainServiceTest {
                 eq(SESSION_UUID), anyString());
         assertRefusedAudit("cycle");
     }
-
     @Test
     void separateRootsDoNotShareAwakenedSets() {
         stubChainRuns();
@@ -218,13 +174,6 @@ class WakeChainServiceTest {
         verify(dispatch, times(2)).fire(eq(B), eq("chain"), anyString(),
                 eq(SESSION_UUID), anyString());
     }
-
-    /**
-     * Diamond (path-scoped cycle detection): A→B→D and A→C→D both end at D, and D's
-     * principal is on <b>neither</b> path. The key is the walked path, not the whole tree: D is not a
-     * cycle, so both paths admit a run. A visited-set keyed on the tree would refuse the second leg —
-     * this is the case a visited-set keyed on the tree would break.
-     */
     @Test
     void diamondEndingAtAFreshPrincipalIsAllowedOnBothPaths() {
         stubChainRuns();
@@ -232,7 +181,6 @@ class WakeChainServiceTest {
         chain.onAssistantContent(SESSION_ID, root, "@Bee @Cee 两条路径");   // A → B, A → C
         chain.onAssistantContent(SESSION_ID, RUN_B.toString(), "@Dee 走 B"); // A→B→D
         chain.onAssistantContent(SESSION_ID, RUN_C.toString(), "@Dee 走 C"); // A→C→D
-
         verify(dispatch).fire(eq(D), eq("chain"), anyString(), eq(SESSION_UUID),
                 eq(RUN_B.toString()));
         verify(dispatch).fire(eq(D), eq("chain"), anyString(), eq(SESSION_UUID),
@@ -241,7 +189,6 @@ class WakeChainServiceTest {
                 eq(SESSION_UUID), anyString());
         verify(eventStore, never()).append(any(), any(), any(), eq("wake_dispatch"), any());
     }
-
     @Test
     void humanMentionsRouteThroughDispatchWhichNotifies() {
         UUID humanId = UUID.randomUUID();
@@ -251,18 +198,9 @@ class WakeChainServiceTest {
                         null, "Han", null, null, null, false, null, null)));
         stubChainRuns();
         chain.onAssistantContent(SESSION_ID, rootRun(), "@Han 看一下");
-        // The chain still routes the mention to dispatch — 人=通知 is dispatch's branch,
-        // the chain service never decides "humans cannot be mentioned".
         verify(dispatch, times(1)).fire(eq(humanId), eq("chain"), anyString(),
                 eq(SESSION_UUID), anyString());
     }
-
-    /**
-     * A spawn child owns a PRIMARY, so its roster is non-empty —
-     * the case to pin is that an ordinary reply <b>without</b> {@code @} wakes nobody. A
-     * roster with a PRIMARY makes that non-trivial: "no mention" must still mean "no wake",
-     * otherwise every sub-conversation turn would fan out.
-     */
     @Test
     void replyWithoutMentionWakesNobody() {
         stubChainRuns();
@@ -271,31 +209,17 @@ class WakeChainServiceTest {
                 eq(SESSION_UUID), anyString());
         verify(eventStore, never()).append(any(), any(), any(), eq("wake_dispatch"), any());
     }
-
-    /**
-     * This same {@code parse} call is the chain entry point, so a fenced code block that
-     * happens to name a real participant must wake nobody. The case looks harmless only
-     * because {@code @click="toTop"} matches no display name; a pasted sample containing
-     * {@code @Bee } would really start a chain run.
-     */
     @Test
     void fencedCodeBlockNamingARealParticipantWakesNobody() {
         stubChainRuns();
         List<String> unresolved = chain.onAssistantContent(SESSION_ID, rootRun(),
                 "示例代码：\n```\n@Bee 请接手\n```\n以上。");
-
         assertTrue(unresolved.isEmpty(),
                 "nothing unresolved, so nothing is projected onto the assistant message's delivery");
         verify(dispatch, never()).fire(any(), anyString(), anyString(),
                 eq(SESSION_UUID), anyString());
         verify(eventStore, never()).append(any(), any(), any(), eq("wake_dispatch"), any());
     }
-
-    /**
-     * With a PRIMARY present, an agent that prints its own
-     * display name mentions itself. The chain must terminate with a visible refusal instead of looping —
-     * either the cycle guard (same principal on the same path) or the depth gate stops it.
-     */
     @Test
     void selfMentionTerminatesWithAVisibleRefusal() {
         UUID self = UUID.randomUUID();
@@ -306,12 +230,9 @@ class WakeChainServiceTest {
                             principalOf.get(invocation.getArgument(0)));
                     return new WakeDispatchService.WakeFireResult(true, RUN_B, "submitted");
                 });
-
         chain.onAssistantContent(SESSION_ID, rootRun(), "@Bee 我继续");
         chain.onAssistantContent(SESSION_ID, RUN_B.toString(), "@Bee 我继续");
         chain.onAssistantContent(SESSION_ID, RUN_B.toString(), "@Bee 我继续");
-
-        // One wake happened; every further self-mention is refused, so the chain cannot loop.
         verify(dispatch, times(1)).fire(eq(self), eq("chain"), anyString(),
                 eq(SESSION_UUID), anyString());
         ArgumentCaptor<Object> payload = ArgumentCaptor.forClass(Object.class);
@@ -322,36 +243,22 @@ class WakeChainServiceTest {
                     ((tools.jackson.databind.node.ObjectNode) body).path("outcome").asText());
         }
     }
-
-    // ------------------------------------------------------------------ two readings, two ceilings
-
-    /**
-     * A two-spawn-deep run (root → spawn → spawn) wakes at wakeDepth 3 / spawnDepth 2. With the
-     * wake ceiling still satisfied, only the delegation depth refuses — and the reason names
-     * DELEGATION_LIMIT_EXCEEDED, the same code the spawn gate answers.
-     */
     @Test
     void spawnDepthExceededRefusesWithDelegationLimit() {
         UUID r3 = twoSpawnDeepRun();
         when(budget.maxSpawnDepth(any(), any(), any())).thenReturn(1);
-
         chain.onAssistantContent(SESSION_ID, r3.toString(), "@Dee 继续");
-
         verify(dispatch, never()).fire(eq(D), eq("chain"), anyString(), any(), anyString());
         assertRefusedAudit("delegation_limit_exceeded");
         tools.jackson.databind.node.ObjectNode body = lastRefusedPayload();
         assertEquals(3, body.path("wakeDepth").asInt(), "wakeDepth 3 is within the wake ceiling");
         assertEquals(2, body.path("spawnDepth").asInt(), "spawnDepth 2 exceeds the stubbed max 1");
     }
-
-    /** Priority: both readings over their ceilings refuse with the wake-depth reason FIRST. */
     @Test
     void wakeDepthTakesPriorityOverTheSpawnGate() {
         maxDepth = "2";
         UUID r3 = twoSpawnDeepRun();
-
         chain.onAssistantContent(SESSION_ID, r3.toString(), "@Dee 继续");
-
         assertRefusedAudit("depth_exceeded");
         tools.jackson.databind.node.ObjectNode body = lastRefusedPayload();
         assertEquals("depth_exceeded", body.path("reason").asText(),
@@ -359,11 +266,6 @@ class WakeChainServiceTest {
         verify(budget, never()).maxSpawnDepth(any(), any(), any());
         verify(dispatch, never()).fire(eq(D), eq("chain"), anyString(), any(), anyString());
     }
-
-    /**
-     * The spawn fixture: root run in the main session, then two spawn sessions each carrying a spawn
-     * run on the waiting link — walking r3 yields hops=3 (wakeDepth 3) and spawnHops=2 (spawnDepth 2).
-     */
     private UUID twoSpawnDeepRun() {
         UUID r1 = UUID.fromString(rootRun());
         UUID s2 = UUID.randomUUID();
@@ -384,7 +286,6 @@ class WakeChainServiceTest {
         runById.put(r3, spawn3);
         return r3;
     }
-
     private Session spawnSession(UUID id, UUID spawnedFromSession, UUID spawnedFromRun, String principal) {
         Session session = mock(Session.class);
         when(session.getKind()).thenReturn(Session.KIND_SPAWN);
@@ -392,10 +293,6 @@ class WakeChainServiceTest {
         when(session.getSpawnedFromRunId()).thenReturn(spawnedFromRun);
         return session;
     }
-
-    // ------------------------------------------------------------------ observability fields
-
-    /** The refusal payload gains parentRunId/rootRunId/wakeDepth/spawnDepth — no new event name. */
     @Test
     void refusedPayloadCarriesParentRootAndBothDepths() {
         maxDepth = "1";
@@ -403,7 +300,6 @@ class WakeChainServiceTest {
         String root = rootRun();
         chain.onAssistantContent(SESSION_ID, root, "@Bee");
         chain.onAssistantContent(SESSION_ID, RUN_B.toString(), "@Cee 接力");
-
         tools.jackson.databind.node.ObjectNode body = lastRefusedPayload();
         assertEquals(RUN_B.toString(), body.path("parentRunId").asText());
         assertEquals(root, body.path("rootRunId").asText(),
@@ -413,8 +309,6 @@ class WakeChainServiceTest {
         assertTrue(body.path("wakeRoundId").asText().equals("wake:chain:" + root),
                 "the M2 wake-round string shape is preserved: " + body.path("wakeRoundId").asText());
     }
-
-    /** Only the pre-existing event names are ever appended — zero new event names. */
     @Test
     void onlyExistingEventNamesAreAppended() {
         stubChainRuns();
@@ -422,23 +316,15 @@ class WakeChainServiceTest {
         chain.onAssistantContent(SESSION_ID, root, "@Bee");
         chain.onAssistantContent(SESSION_ID, RUN_B.toString(), "@Cee");
         chain.onAssistantContent(SESSION_ID, RUN_C.toString(), "@Bee 循环");
-
         ArgumentCaptor<String> eventNames = ArgumentCaptor.forClass(String.class);
         verify(eventStore, times(1)).append(any(), any(), any(), eventNames.capture(), any());
         Set<String> distinct = new HashSet<>(eventNames.getAllValues());
         assertEquals(Set.of("wake_dispatch"), distinct,
                 "the audit surface stays on the one pre-existing event name");
     }
-
-    // ------------------------------------------------------------------ payload helpers
-
-    // ------------------------------------------------- unresolved mentions stay audible
-
     @Test
     void unresolvedMentionLeavesADurableRefusedReading() {
         String root = rootRun();
-        // A token the roster cannot resolve: nobody is woken, and that must not be the
-        // only reading — the run would settle as if nothing had been asked for.
         chain.onAssistantContent(SESSION_ID, root, "请把下一步交给 @Zed 接手");
         verify(dispatch, never()).fire(any(), anyString(), anyString(), any(), anyString());
         tools.jackson.databind.node.ObjectNode body = onlyWakeDispatchPayload(1);
@@ -452,7 +338,6 @@ class WakeChainServiceTest {
         assertEquals(root, body.path("parentRunId").asText(),
                 "parentRunId is how a reader gets back to the assistant message that carried the token");
     }
-
     @Test
     void unresolvedRowCountIsTheFailureCount() {
         String root = rootRun();
@@ -466,13 +351,6 @@ class WakeChainServiceTest {
             assertEquals("mention_unresolved", body.path("reason").asText());
         }
     }
-
-    /**
-     * The token must NOT enter the durable payload (the case below), but it MUST leave
-     * the chain through the return value — that is how the caller that just wrote the assistant
-     * Message projects the miss onto {@code messages.delivery}, which is the only surface a human can see.
-     * Both directions asserted here so neither half can be dropped silently.
-     */
     @Test
     void unresolvedTokensComeBackToTheCallerForTheVisibleProjection() {
         String root = rootRun();
@@ -482,7 +360,6 @@ class WakeChainServiceTest {
         assertEquals(List.of(), chain.onAssistantContent(SESSION_ID, root, "这次没有点名"),
                 "a clean line returns empty, never null");
     }
-
     @Test
     void rawTokenTextNeverEntersTheWakeDispatchPayload() {
         String root = rootRun();
@@ -492,7 +369,6 @@ class WakeChainServiceTest {
                 "model output is untrusted content: the row points at the message, it does not copy it"
                         + " — payload was: " + body);
     }
-
     @Test
     void resolvedMentionLeavesNoUnresolvedReading() {
         stubChainRuns();
@@ -502,14 +378,12 @@ class WakeChainServiceTest {
                 eq(SESSION_UUID), anyString());
         verify(eventStore, never()).append(anyString(), any(), any(), eq("wake_dispatch"), any());
     }
-
     private tools.jackson.databind.node.ObjectNode onlyWakeDispatchPayload(int times) {
         ArgumentCaptor<Object> payload = ArgumentCaptor.forClass(Object.class);
         verify(eventStore, times(times)).append(eq(SESSION_ID), eq("ws-1"), eq("owner-1"),
                 eq("wake_dispatch"), payload.capture());
         return (tools.jackson.databind.node.ObjectNode) payload.getValue();
     }
-
     private void assertRefusedAudit(String reason) {
         ArgumentCaptor<Object> payload = ArgumentCaptor.forClass(Object.class);
         verify(eventStore, times(1)).append(eq(SESSION_ID), eq("ws-1"), eq("owner-1"),
@@ -520,7 +394,6 @@ class WakeChainServiceTest {
         assertEquals(reason, body.path("reason").asText(),
                 "refusal reason recorded as the frozen `reason` token: " + reason);
     }
-
     private tools.jackson.databind.node.ObjectNode lastRefusedPayload() {
         ArgumentCaptor<Object> payload = ArgumentCaptor.forClass(Object.class);
         verify(eventStore, times(1)).append(eq(SESSION_ID), eq("ws-1"), eq("owner-1"),

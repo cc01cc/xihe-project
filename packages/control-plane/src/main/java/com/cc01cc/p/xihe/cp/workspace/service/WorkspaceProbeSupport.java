@@ -1,6 +1,5 @@
 package com.cc01cc.p.xihe.cp.workspace.service;
 
-
 import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.workspace.entity.Workspace;
 import com.cc01cc.p.xihe.cp.policy.PathKey;
@@ -16,19 +15,11 @@ import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
-/**
- * WorkspaceProbeSupport — the Runtime-probe/preflight face of {@link WorkspaceService}.
- *
- * <p>Repositories, transaction boundaries and error codes stay owned by the core service; the
- * support class reaches them through {@code s}.</p>
- */
 public class WorkspaceProbeSupport {
     private final WorkspaceService s;
-
     public WorkspaceProbeSupport(WorkspaceService s) {
         this.s = s;
     }
-
     public Map<String, Object> capabilitySnapshot(Workspace workspace) {
         if (!"direct_attach".equals(workspace.getStorageMode())) {
             return Map.of(
@@ -55,7 +46,6 @@ public class WorkspaceProbeSupport {
                     "reason", e.getCode());
         }
     }
-
     public Map<String, Object> preflightDirectAttach(String storageMode, String hostPath,
             String executionMode) {
         String requested = storageMode == null || storageMode.isBlank() ? "direct_attach" : storageMode;
@@ -73,11 +63,6 @@ public class WorkspaceProbeSupport {
             snapshot = probeDirectAttachSnapshotWithRetry(normalizedStorageMode,
                     normalizedHostPath, normalizedExecutionMode);
         } catch (CpApiException e) {
-            // A Runtime 4xx is a PATH verdict, not a service outage. Keep its
-            // 400 INVALID_HOST_PATH (which names the offending hostPath) instead of folding it
-            // into 502 RUNTIME_UNAVAILABLE, so the UI never tells the user to restart a healthy
-            // Runtime after they picked a directory that does not exist / is not a directory /
-            // is not accessible. Only transport, parse and 5xx failures stay service-class.
             if (e.getStatus().is4xxClientError()) {
                 throw e;
             }
@@ -91,7 +76,6 @@ public class WorkspaceProbeSupport {
         body.put("checkedAt", Instant.now().toString());
         return body;
     }
-
     Map<String, Object> probeDirectAttach(String storageMode, String hostPath, String executionMode) {
         Map<String, Object> snapshot = probeDirectAttachSnapshotWithRetry(storageMode, hostPath,
                 executionMode);
@@ -104,7 +88,6 @@ public class WorkspaceProbeSupport {
         }
         return snapshot;
     }
-
     Map<String, Object> probeDirectAttachSnapshotWithRetry(String storageMode,
             String hostPath, String executionMode) {
         Map<String, Object> snapshot = probeDirectAttachSnapshot(storageMode, hostPath,
@@ -117,7 +100,6 @@ public class WorkspaceProbeSupport {
         }
         return snapshot;
     }
-
     boolean isTransientProbeTimeout(Map<String, Object> snapshot) {
         if (Boolean.TRUE.equals(snapshot.get("available"))) {
             return false;
@@ -125,7 +107,6 @@ public class WorkspaceProbeSupport {
         Object reason = snapshot.get("reason");
         return reason instanceof String text && text.startsWith(WorkspaceService.SANDBOX_PROBE_TIMEOUT_REASON);
     }
-
     Map<String, Object> probeDirectAttachSnapshot(String storageMode, String hostPath,
             String executionMode) {
         try {
@@ -134,10 +115,6 @@ public class WorkspaceProbeSupport {
             com.cc01cc.p.xihe.cp.runtime.RuntimeInboundAuth.apply(headers, s.runtimeInboundToken);
             Map<String, String> body = Map.of(
                     "storageMode", storageMode,
-                    // The Runtime's path grammar rejects the canonical drive root `c:`
-                    // (Rust `is_absolute()` is false there) with 400, which used to surface as
-                    // 502 RUNTIME_UNAVAILABLE. Restore the root separator ONLY on this outbound
-                    // hop; comparisons and stored values stay on PathKey.lexical.
                     "hostPath", PathKey.runtimeHostPath(hostPath),
                     "executionMode", executionMode);
             ResponseEntity<String> response = s.restClient.post()
@@ -169,9 +146,6 @@ public class WorkspaceProbeSupport {
         } catch (CpApiException e) {
             throw e;
         } catch (HttpClientErrorException e) {
-            // The Runtime probe rejects a bad hostPath with 4xx (INVALID_REQUEST today);
-            // that is a path verdict. Preserve the class as 400 INVALID_HOST_PATH and name the
-            // hostPath so the caller can attribute it to the exact root, instead of shipping 502.
             throw probePathRejected(hostPath, executionMode, e);
         } catch (RuntimeException e) {
             WorkspaceService.logger.error("DIRECT_ATTACH_PROBE_FAILED executionMode={} reason={}", executionMode, e.getMessage(), e);
@@ -181,7 +155,6 @@ public class WorkspaceProbeSupport {
                     "Runtime direct-attach probe failed");
         }
     }
-
     private CpApiException probePathRejected(String hostPath, String executionMode,
             HttpClientErrorException e) {
         String runtimeCode = null;
@@ -195,7 +168,6 @@ public class WorkspaceProbeSupport {
                 runtimeDetail = problem.path("detail").asText();
             }
         } catch (JacksonException ignored) {
-            // Body unreadable: the status alone still proves this is a path verdict, not an outage.
         }
         WorkspaceService.logger.warn(
                 "DIRECT_ATTACH_PROBE_PATH_REJECTED executionMode={} hostPath={} status={} runtimeCode={}",
@@ -208,7 +180,6 @@ public class WorkspaceProbeSupport {
                 "INVALID_HOST_PATH",
                 "hostPath " + hostPath + " is not a usable directory: " + upstream);
     }
-
     String normalizeProfile(String profile) {
         String normalized = profile == null || profile.isBlank()
                 ? "coding" : profile.trim().toLowerCase(java.util.Locale.ROOT);
@@ -220,7 +191,6 @@ public class WorkspaceProbeSupport {
         }
         return normalized;
     }
-
     String normalizeImage(String image) {
         String normalized = image == null || image.isBlank() ? WorkspaceService.DEFAULT_IMAGE : image.trim();
         if (!WorkspaceService.ALLOWED_IMAGES.contains(normalized)) {
@@ -231,7 +201,6 @@ public class WorkspaceProbeSupport {
         }
         return normalized;
     }
-
     String normalizeProfileForExecution(String profile, String executionMode) {
         if (!"docker".equals(executionMode) && profile != null && !profile.isBlank()) {
             throw new CpApiException(
@@ -241,7 +210,6 @@ public class WorkspaceProbeSupport {
         }
         return normalizeProfile(profile);
     }
-
     String normalizeImageForExecution(String image, String executionMode) {
         if (!"docker".equals(executionMode) && image != null && !image.isBlank()) {
             throw new CpApiException(

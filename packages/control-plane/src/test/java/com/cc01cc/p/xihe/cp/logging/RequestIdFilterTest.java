@@ -4,18 +4,14 @@ import org.junit.jupiter.api.Test;
 import org.slf4j.MDC;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
-
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletRequest;
 import jakarta.servlet.ServletResponse;
-
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
 class RequestIdFilterTest {
-
     @Test
     void generatesRequestIdWhenAbsent() throws Exception {
         RequestIdFilter filter = new RequestIdFilter();
@@ -30,7 +26,6 @@ class RequestIdFilterTest {
         assertEquals(seen[0], response.getHeader(RequestIdFilter.HEADER));
         assertNull(MDC.get(RequestIdFilter.MDC_KEY));
     }
-
     @Test
     void propagatesInboundRequestId() throws Exception {
         RequestIdFilter filter = new RequestIdFilter();
@@ -45,7 +40,6 @@ class RequestIdFilterTest {
         assertEquals("req-abc-123", seen[0]);
         assertEquals("req-abc-123", response.getHeader(RequestIdFilter.HEADER));
     }
-
     @Test
     void rejectsOversizedInboundId() throws Exception {
         RequestIdFilter filter = new RequestIdFilter();

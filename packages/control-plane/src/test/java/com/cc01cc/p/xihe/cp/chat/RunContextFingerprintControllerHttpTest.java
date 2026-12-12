@@ -12,7 +12,6 @@ import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
-
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
@@ -22,62 +21,46 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-/**
- * The 404-vs-403 decision lives outside this controller, and
- * the route needs an HTTP-level test. These tests pin the wire contract, not just
- * the service: status code *and* Problem Details {@code code} (a matching status with the wrong code
- * is indistinguishable from unfixed for a client).
- */
 class RunContextFingerprintControllerHttpTest {
-
     private static final String USER = "user-1";
     private static final String WS = "ws-1";
     private static final String RUN_ID = "00000000-0000-4000-8000-000000000001";
-
     private final ChatRunReadService readService = mock(ChatRunReadService.class);
     private final SessionService sessionService = mock(SessionService.class);
     private final MockMvc mvc = MockMvcBuilders
             .standaloneSetup(new RunContextFingerprintController(
                     readService, sessionService, new ObjectMapper()))
             .build();
-
     @BeforeEach
     void tenant() {
         TenantContext.setUserId(USER);
         TenantContext.setWorkspaceId(WS);
     }
-
     @AfterEach
     void clearTenant() {
         TenantContext.clear();
     }
-
     private ChatRun run() {
         ChatRun run = mock(ChatRun.class);
         when(run.getId()).thenReturn(java.util.UUID.fromString(RUN_ID));
         when(run.getSessionId()).thenReturn("session-1");
         return run;
     }
-
     private void expectProblem(String runId, HttpStatus status, String code) throws Exception {
         mvc.perform(get("/api/v1/chat/runs/{runId}/context-fingerprint", runId))
                 .andExpect(status().is(status.value()))
                 .andExpect(jsonPath("$.code").value(code));
     }
-
     @Test
     void invalidUuidIs404BeforeAnyLookup() throws Exception {
         expectProblem("not-a-uuid", HttpStatus.NOT_FOUND, "RUN_NOT_FOUND");
     }
-
     @Test
     void unknownRunIs404EvenWhenTheCallerIsNotItsOwner() throws Exception {
-        // The service enforces the order; this test pins the HTTP result of that order.
         when(readService.requireOwnedRun(any(), eq(USER), eq(WS)))
                 .thenThrow(new CpApiException(HttpStatus.NOT_FOUND, "RUN_NOT_FOUND", "Chat run not found"));
         expectProblem(RUN_ID, HttpStatus.NOT_FOUND, "RUN_NOT_FOUND");
     }
-
     @Test
     void existingRunWithAnotherOwnerIs403WithForbiddenCode() throws Exception {
         when(readService.requireOwnedRun(any(), eq(USER), eq(WS)))
@@ -85,7 +68,6 @@ class RunContextFingerprintControllerHttpTest {
                         "Chat run does not belong to current user/workspace"));
         expectProblem(RUN_ID, HttpStatus.FORBIDDEN, "FORBIDDEN");
     }
-
     @Test
     void ownerRunWithSessionNotOwnedIsSessionNotFound() throws Exception {
         ChatRun ownedRun = run();
@@ -94,7 +76,6 @@ class RunContextFingerprintControllerHttpTest {
                 .thenThrow(new CpApiException(HttpStatus.NOT_FOUND, "SESSION_NOT_FOUND", "Session not found"));
         expectProblem(RUN_ID, HttpStatus.NOT_FOUND, "SESSION_NOT_FOUND");
     }
-
     @Test
     void noDocumentAndNoAttemptIsNotDispatched() throws Exception {
         ChatRun ownedRun = run();

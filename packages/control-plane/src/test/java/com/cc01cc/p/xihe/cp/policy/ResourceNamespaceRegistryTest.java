@@ -6,21 +6,13 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
 
-/**
- * One namespace registry decides the matcher and whether a namespace may be
- * written to a grant. Each case pins a face that used to be a scattered string literal, so a future
- * namespace is a registry row rather than a parser change.
- */
 class ResourceNamespaceRegistryTest {
-
     private static final String WS = "11111111-1111-4111-8111-111111111111";
     private static final String OTHER = "22222222-2222-4222-8222-222222222222";
-
     @Test
     void everyKnownNamespaceDeclaresItsMatcherAndGrantability() {
         assertEquals(ResourceNamespaces.Matcher.PREFIX,
@@ -34,7 +26,6 @@ class ResourceNamespaceRegistryTest {
         assertNull(ResourceNamespaces.matcherOf("notes/today.md"),
                 "a bare path has no namespace");
         assertNull(ResourceNamespaces.matcherOf("*"));
-
         assertEquals(ResourceNamespaces.Grantability.GRANTABLE,
                 ResourceNamespaces.grantabilityOf("fs:" + WS + "/src"));
         assertEquals(ResourceNamespaces.Grantability.GRANTABLE,
@@ -44,7 +35,6 @@ class ResourceNamespaceRegistryTest {
         assertEquals(ResourceNamespaces.Grantability.EVALUATION_ONLY,
                 ResourceNamespaces.grantabilityOf("phys:/h/ws/src"));
     }
-
     @Test
     void unknownNamespaceFailsClosedAndIsNotADefault() {
         assertEquals(ResourceNamespaces.Grantability.UNKNOWN,
@@ -53,23 +43,18 @@ class ResourceNamespaceRegistryTest {
         assertFalse(ResourceNamespaces.isUnknownNamespace("fs:" + WS),
                 "a registered namespace is never 'unknown'");
     }
-
     @Test
     void workspaceAndSessionAreContextNotResources() {
         assertEquals(ResourceNamespaces.Grantability.CONTEXT_RESERVED,
                 ResourceNamespaces.grantabilityOf("workspace:" + WS));
         assertEquals(ResourceNamespaces.Grantability.CONTEXT_RESERVED,
                 ResourceNamespaces.grantabilityOf("session:" + WS));
-
-        // Same spelling, different meaning: `workspace:admin` is a capability atom, never a resource
-        // pattern. This is the collision the docs must call out.
         assertTrue(PermissionAtomCatalog.atom("cap:workspace:admin").capability(),
                 "cap:workspace:admin is a capability atom");
         assertEquals(ResourceNamespaces.Grantability.CONTEXT_RESERVED,
                 ResourceNamespaces.grantabilityOf("workspace:admin"),
                 "the same spelling is context-reserved on the resource axis");
     }
-
     @Test
     void legacyShapesStayLegal() {
         assertEquals(ResourceNamespaces.Grantability.GRANTABLE, ResourceNamespaces.grantabilityOf("*"));
@@ -78,7 +63,6 @@ class ResourceNamespaceRegistryTest {
         assertEquals(ResourceNamespaces.Grantability.GRANTABLE,
                 ResourceNamespaces.grantabilityOf("credential:*"));
     }
-
     @Test
     void exactMatcherCoversOnlyTheSameValueOrItsWildcard() {
         assertTrue(ResourceNamespaces.matches(ResourceNamespaces.Matcher.EXACT,
@@ -91,7 +75,6 @@ class ResourceNamespaceRegistryTest {
                 "credential:" + WS, "credential:" + WS + "/extra"),
                 "EXACT never prefix-matches");
     }
-
     @Test
     void prefixMatcherCoversSlashDescendantsAndTheLegacySingleSegmentFsKey() {
         assertTrue(ResourceNamespaces.matches(ResourceNamespaces.Matcher.PREFIX,
@@ -106,7 +89,6 @@ class ResourceNamespaceRegistryTest {
                 "fs:" + WS, "fs:" + OTHER + "/src"),
                 "different namespace values never cover each other");
     }
-
     @Test
     void treeMatcherTypeIsReservedWithoutAnOrgNamespace() {
         assertTrue(ResourceNamespaces.matches(ResourceNamespaces.Matcher.TREE,
@@ -119,7 +101,6 @@ class ResourceNamespaceRegistryTest {
                 ResourceNamespaces.grantabilityOf("org:root/team"),
                 "an unregistered tree namespace still fails closed");
     }
-
     @Test
     void normalizationKeepsNamespaceAndCanonicalizesTheValue() {
         assertEquals("credential:" + WS,
@@ -129,7 +110,6 @@ class ResourceNamespaceRegistryTest {
         assertEquals("*", ResourceNamespaces.normalize(" * "));
         assertEquals("src/app", ResourceNamespaces.normalize("src/app/"));
     }
-
     @Test
     void canonicalResourcesAreDerivedOnce() {
         assertEquals("*", ResourceNamespaces.canonicalResourceFor("read"));
@@ -140,16 +120,10 @@ class ResourceNamespaceRegistryTest {
         assertEquals(ResourceNamespaces.FS_PREFIX, ResourceIdentity.DECLARATION_PREFIX);
         assertEquals(ResourceNamespaces.PHYS_PREFIX, ResourceIdentity.PHYSICAL_PREFIX);
     }
-
     @Test
     void credentialWildcardIsManagementOnlyNeverAUseRequest() {
-        // Management face: the catalog canonical resource is the wide ceiling, and a permission atom
-        // may carry it (that is how a preset stores `credential_manage@credential:*`).
         assertEquals("credential:*", PermissionAtomCatalog.atom("credential_manage").canonicalResource());
         assertNotNull(new GrantIntersectionEvaluator.PermissionAtom("credential_manage", "credential:*"));
-
-        // Use face: an evaluation request must carry a concrete credential:<uuid>; the wildcard is
-        // refused before evaluation. Pinned so a refactor cannot quietly widen credential_use.
         IllegalArgumentException refusal = assertThrows(IllegalArgumentException.class,
                 () -> new PolicyRequest("acquire_credential", List.of("credential_use"),
                         List.of("credential:*"), ToolShape.STRUCTURED, "user", null, null, null, null));

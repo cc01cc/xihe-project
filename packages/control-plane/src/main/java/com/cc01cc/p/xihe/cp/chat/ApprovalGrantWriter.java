@@ -15,44 +15,20 @@ import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
-
 import java.time.Instant;
 import java.util.Objects;
 
-/**
- * Materializes the grant behind an approval decision ({@code spec/security/approval.md}).
- *
- * <ul>
- *   <li>{@code session} → one exact-invocation reuse fingerprint in the in-memory session state
- *       ("allow for this session", never persisted: a restart forgets it);</li>
- *   <li>{@code saved} → one ALLOW rule at workspace scope (default) or user scope;</li>
- *   <li>{@code reject_always} → the persistent DENY counterpart.</li>
- * </ul>
- *
- * <p>The action class is always taken from the tool-face registry: classification authority stays
- * with the classification workflow (owner or admin), so a decision may only narrow the
- * {@code resource} and never introduce an action class of its own. An unclassified tool is refused
- * (default ask + no reuse) — classify first, then grant. Reuse tiers beyond the face shape's
- * ceiling (opaque/interpreter/delete) are refused with 400 REUSE_NOT_ALLOWED_FOR_SHAPE.</p>
- */
 @Component
 public class ApprovalGrantWriter {
-
     private static final Logger logger = LoggerFactory.getLogger(ApprovalGrantWriter.class);
-
-    /** Validated grant target derived from the decision plus the tool registry. */
     public record RulePlan(String kind, String layer, String tool, String actionClass,
                            String resource, PolicyEffect effect) {}
-
-    /** Decision-time binding recorded on the row and (for session) in the reuse fingerprint. */
     public record GrantContext(String tool, String argumentsHash, String modeAtGrant,
                                long policyRevision, Integer sandboxGeneration) {}
-
     private final PolicyEngine policyEngine;
     private final SessionPolicyState sessionState;
     private final PolicyRuleService ruleService;
     private final AuditLogger audit;
-
     public ApprovalGrantWriter(PolicyEngine policyEngine, SessionPolicyState sessionState,
                                PolicyRuleService ruleService, AuditLogger audit) {
         this.policyEngine = policyEngine;
@@ -60,11 +36,6 @@ public class ApprovalGrantWriter {
         this.ruleService = ruleService;
         this.audit = audit;
     }
-
-    /**
-     * Validates the decision against the registry and returns the grant to commit. Called before
-     * the approval row is claimed, so a rejected decision leaves the row pending and retryable.
-     */
     public RulePlan prepare(ApprovalDecision decision, String tool, String userId, String workspaceId) {
         if (decision == null || !decision.kind().grantsRule()) {
             throw new CpApiException(HttpStatus.BAD_REQUEST, "INVALID_REQUEST", "decision does not grant a rule");
@@ -84,8 +55,6 @@ public class ApprovalGrantWriter {
             throw new CpApiException(HttpStatus.BAD_REQUEST, "REUSE_NOT_ALLOWED_FOR_SHAPE",
                     "The " + decision.kind().wireName() + " reuse tier is not allowed for this tool shape");
         }
-        // Only session/saved/reject_always reach this point (grantsRule guard above); a switch
-        // expression over the 5-constant enum would still need an unreachable default arm.
         String layer = decision.kind() == ApprovalDecision.Kind.SESSION
                 ? "session"
                 : decision.effectiveLayer();
@@ -94,8 +63,6 @@ public class ApprovalGrantWriter {
         return new RulePlan(decision.kind().wireName(), layer, tool, actionClass,
                 decision.effectiveResource(), effect);
     }
-
-    /** Commits the grant; a duplicate persistent rule is an idempotent success (unique scope index). */
     public void commit(RulePlan plan, String sessionId, String userId, String workspaceId,
                        GrantContext context) {
         Objects.requireNonNull(plan, "plan");
@@ -119,7 +86,6 @@ public class ApprovalGrantWriter {
                     new PolicyRuleService.RuleInput(plan.actionClass(), plan.resource(),
                             plan.effect().name().toLowerCase(), 0, false));
         } catch (DataIntegrityViolationException e) {
-            // The exact rule already exists (uq_policy_rules_scope): the grant is already satisfied.
             logger.info("[LIFECYCLE] service=cp event=approval_rule_already_present layer={} actionClass={}",
                     plan.layer(), plan.actionClass());
         }
@@ -127,8 +93,6 @@ public class ApprovalGrantWriter {
                 plan.layer() + " " + plan.actionClass() + " \"" + plan.resource() + "\" "
                         + plan.effect().name().toLowerCase());
     }
-
-    /** Fail-closed fingerprint: a session grant needs both the canonical hash and the generation. */
     private static SessionPolicyState.Grant sessionGrant(RulePlan plan, GrantContext context) {
         if (context == null) {
             return null;
@@ -140,23 +104,13 @@ public class ApprovalGrantWriter {
         return new SessionPolicyState.Grant(hash, plan.tool(), context.modeAtGrant(),
                 context.policyRevision(), context.sandboxGeneration(), Instant.now());
     }
-
-    /**
-     * Re-evaluates one pending request against the (already updated) layer context, used for the
-     * "新增 allow 后批量重解挂起请求" propagation (decision #23). Only the tool identity participates
-     * today — the engine resolves resources from the registry, not from raw arguments.
-     */
     public boolean wouldAllow(String tool, String sessionId, String userId, String workspaceId) {
         return policyEngine.evaluateVerdict(tool, "", sessionId, null, userId, workspaceId).effect()
                 == PolicyEffect.ALLOW;
     }
-
-    /** Loads the policy context once so a propagation sweep evaluates every row against one snapshot. */
     public PolicyContext loadContext(String userId, String workspaceId, String sessionId) {
         return policyEngine.loadContext(userId, workspaceId, sessionId);
     }
-
-    /** Same re-solve against an already-loaded context: no per-row policy reload. */
     public boolean wouldAllow(String tool, PolicyContext context, String sessionId) {
         return policyEngine.evaluateVerdict(context, tool, "", sessionId, null).effect()
                 == PolicyEffect.ALLOW;

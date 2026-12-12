@@ -5,7 +5,6 @@ import com.cc01cc.p.xihe.cp.support.SessionConfigSnapshotFixtures;
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
-
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.PreparedStatement;
@@ -21,38 +20,17 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.UUID;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * PLAN-0660 M5-B / T5.8 (V128): {@code user_questions} — the question the agent waits on.
- *
- * <p>Frozen shape: PLAN-0648 design.md §6, rebuilt for cross-checking in
- * {@code spec/session/user-channel.md} §6. These assertions run on <b>real PostgreSQL</b> (the
- * project's migration-test base: a JVM-level pgvector/pg17 container, one empty database per class,
- * Flyway to head) — never H2, whose {@code ddl-auto=create-drop} lane would happily invent the table
- * from the entity and prove nothing about the migration.</p>
- *
- * <p>Every frozen item is asserted positively <b>and</b> by absence where it matters: an exact column
- * list (a dropped or an extra column fails), the exact index set with the partial predicates, the
- * exact FK set with its delete actions, the state CHECK by negative case, and the three behavioural
- * consequences (one pending per run, cascade on run/session deletion, unknown references rejected).
- * "The table exists" alone would not catch any of the regressions this migration is exposed to.</p>
- */
 class UserQuestionsMigrationTest {
-
-    /** PLAN-eff/task-13 M1 (A1): the empty database comes from the JVM singleton container. */
     static TestDatabaseProvider.DatabaseRef postgres = TestDatabaseProvider.migratedDatabase("user_questions");
-
     private static final UUID USER_ID = UUID.randomUUID();
     private static final UUID WORKSPACE_ID = UUID.randomUUID();
-
     private static Connection connection;
-
     @BeforeAll
     static void migrateThenSeedReferencedRows() throws SQLException {
         Flyway.configure()
@@ -66,11 +44,6 @@ class UserQuestionsMigrationTest {
                 USER_ID, "plan0660-uq@test.local", "plan0660uq");
         execute("INSERT INTO workspaces (id, name) VALUES (?, 'uq ws')", WORKSPACE_ID);
     }
-
-    // ---------------------------------------------------------------------------------------
-    // shape: columns
-    // ---------------------------------------------------------------------------------------
-
     @Test
     void tableCarriesExactlyTheFrozenColumns() throws SQLException {
         List<String> actual = new ArrayList<>();
@@ -102,11 +75,6 @@ class UserQuestionsMigrationTest {
                         + " AND column_name = 'created_at'").contains("now()"),
                 "created_at keeps the project-wide DEFAULT NOW()");
     }
-
-    // ---------------------------------------------------------------------------------------
-    // constraints: CHECK vocabulary, FKs (both declared and behaviourally), uniqueness
-    // ---------------------------------------------------------------------------------------
-
     @Test
     void stateVocabularyIsClosedAtTheCheck() throws SQLException {
         for (String state : List.of("pending", "answered", "expired", "cancelled")) {
@@ -121,7 +89,6 @@ class UserQuestionsMigrationTest {
                 () -> insert(insertRun(), "PENDING", null, "uppercase is a different state"),
                 "the vocabulary is exact lowercase");
     }
-
     @Test
     void declaredForeignKeysCarryTheFrozenDeleteActions() throws SQLException {
         Map<String, String> actual = new LinkedHashMap<>();
@@ -134,8 +101,6 @@ class UserQuestionsMigrationTest {
                 actual.put(result.getString(1), result.getString(2));
             }
         }
-        // c = CASCADE, n = SET NULL, a = NO ACTION (the users FK keeps a hard delete from silently
-        // dropping a question somebody was still owed).
         Map<String, String> expected = new LinkedHashMap<>();
         expected.put("fk_user_questions_addressee", "a");
         expected.put("fk_user_questions_asked_by_participant", "n");
@@ -143,7 +108,6 @@ class UserQuestionsMigrationTest {
         expected.put("fk_user_questions_session", "c");
         assertEquals(expected, actual, "all four FKs and their delete actions are frozen");
     }
-
     @Test
     void stateCheckIsRegisteredAsOneConstraint() throws SQLException {
         Map<String, String> checks = new LinkedHashMap<>();
@@ -163,7 +127,6 @@ class UserQuestionsMigrationTest {
             assertTrue(definition.contains(state), "state CHECK is missing " + state + ": " + definition);
         }
     }
-
     @Test
     void unknownReferencesAreRejected() throws SQLException {
         UUID runId = insertRun();
@@ -181,11 +144,6 @@ class UserQuestionsMigrationTest {
                 () -> insertRaw(insertSession(), insertRun(), UUID.randomUUID(), "pending"),
                 "a question addressed to a non-existent user must fail closed");
     }
-
-    // ---------------------------------------------------------------------------------------
-    // indexes
-    // ---------------------------------------------------------------------------------------
-
     @Test
     void pendingProjectionIndexesExistWithTheirPredicates() throws SQLException {
         Map<String, String> indexes = new LinkedHashMap<>();
@@ -203,19 +161,16 @@ class UserQuestionsMigrationTest {
                         "uq_user_questions_run_pending",
                         "user_questions_pkey"), new TreeSet<>(indexes.keySet()),
                 "exactly the frozen index set (plus the PK) exists");
-
         String addresseePending = indexes.get("idx_user_questions_addressee_pending");
         assertTrue(addresseePending.contains("(addressee_user_id, created_at DESC)"),
                 "projection index keeps its descending order: " + addresseePending);
         assertTrue(addresseePending.contains("WHERE (state = 'pending'::text)"),
                 "projection index is partial on pending: " + addresseePending);
-
         String sessionCreated = indexes.get("idx_user_questions_session_created");
         assertTrue(sessionCreated.contains("(session_id, created_at)"),
                 "session read face index: " + sessionCreated);
         assertTrue(!sessionCreated.contains("WHERE"),
                 "the session index is NOT partial: " + sessionCreated);
-
         String runPending = indexes.get("uq_user_questions_run_pending");
         assertTrue(runPending.contains("CREATE UNIQUE INDEX"),
                 "one pending question per run needs a unique index: " + runPending);
@@ -223,7 +178,6 @@ class UserQuestionsMigrationTest {
         assertTrue(runPending.contains("WHERE (state = 'pending'::text)"),
                 "uniqueness must not block settled rows: " + runPending);
     }
-
     @Test
     void atMostOnePendingQuestionPerRunIsEnforced() throws SQLException {
         UUID runId = insertRun();
@@ -233,7 +187,6 @@ class UserQuestionsMigrationTest {
                 "a run may wait on at most one question at a time");
         assertTrue(duplicate.getMessage().contains("uq_user_questions_run_pending"),
                 "expected the partial unique index, got: " + duplicate.getMessage());
-
         execute("UPDATE user_questions SET state = 'answered', answer = 'ok', settled_at = NOW()"
                 + " WHERE id = ?", first);
         UUID second = insert(runId, "pending", null, "asked again after the first settled");
@@ -241,11 +194,6 @@ class UserQuestionsMigrationTest {
         assertEquals(2, scalarInt("SELECT count(*) FROM user_questions WHERE run_id = '" + runId + "'"),
                 "both rows are durable; only the pending one is unique per run");
     }
-
-    // ---------------------------------------------------------------------------------------
-    // rows: the legal shape, and the cascade the FKs promise
-    // ---------------------------------------------------------------------------------------
-
     @Test
     void legalRowsWithEveryFrozenColumnPassAllConstraints() throws SQLException {
         UUID sessionId = insertSession();
@@ -253,7 +201,6 @@ class UserQuestionsMigrationTest {
         UUID participantId = insertParticipant(sessionId);
         UUID pendingId = UUID.randomUUID();
         Instant expiresAt = Instant.now().plusSeconds(600);
-
         try (PreparedStatement statement = connection.prepareStatement(
                 "INSERT INTO user_questions (id, session_id, run_id, asked_by_participant_id,"
                         + " addressee_user_id, prompt, state, expires_at, created_at,"
@@ -269,7 +216,6 @@ class UserQuestionsMigrationTest {
             statement.setTimestamp(9, Timestamp.from(Instant.now()));
             statement.executeUpdate();
         }
-
         assertEquals("which branch should I rebase onto?",
                 scalarString("SELECT prompt FROM user_questions WHERE id = '" + pendingId + "'"));
         assertEquals("pending", scalarString("SELECT state FROM user_questions WHERE id = '"
@@ -278,7 +224,6 @@ class UserQuestionsMigrationTest {
                 + pendingId + "'"), "delivered stamp survived the round trip");
         assertNull(scalarString("SELECT answer FROM user_questions WHERE id = '" + pendingId + "'"),
                 "a pending question has no answer yet");
-
         UUID answeredId = UUID.randomUUID();
         try (PreparedStatement statement = connection.prepareStatement(
                 "INSERT INTO user_questions (id, session_id, run_id, addressee_user_id, prompt,"
@@ -298,7 +243,6 @@ class UserQuestionsMigrationTest {
         assertNull(scalarString("SELECT asked_by_participant_id FROM user_questions WHERE id = '"
                 + answeredId + "'"), "the asking participant is optional");
     }
-
     @Test
     void deletingTheSessionRemovesItsQuestions() throws SQLException {
         UUID sessionId = insertSession();
@@ -306,34 +250,23 @@ class UserQuestionsMigrationTest {
         UUID questionId = insert(runId, "pending", null, "orphan check");
         assertEquals(1, scalarInt("SELECT count(*) FROM user_questions WHERE id = '"
                 + questionId + "'"));
-
         execute("DELETE FROM sessions WHERE id = ?", sessionId);
-
         assertEquals(0, scalarInt("SELECT count(*) FROM user_questions WHERE id = '"
                         + questionId + "'"),
                 "fk_user_questions_session ON DELETE CASCADE removes the child rows");
         assertEquals(0, scalarInt("SELECT count(*) FROM chat_runs WHERE id = '" + runId + "'"),
                 "the run went with the session, which is what makes the question unreachable");
     }
-
     @Test
     void deletingTheRunRemovesItsQuestions() throws SQLException {
         UUID sessionId = insertSession();
         UUID runId = insertRun(sessionId);
         UUID questionId = insert(runId, "answered", "done", "run cascade check");
-
         execute("DELETE FROM chat_runs WHERE id = ?", runId);
-
         assertEquals(0, scalarInt("SELECT count(*) FROM user_questions WHERE id = '"
                         + questionId + "'"),
                 "fk_user_questions_run ON DELETE CASCADE removes the child rows");
     }
-
-    // ---------------------------------------------------------------------------------------
-    // fixtures / helpers
-    // ---------------------------------------------------------------------------------------
-
-    /** A session plus its root branch (V43 made chat_runs.branch_id NOT NULL). */
     private static UUID insertSession() throws SQLException {
         UUID sessionId = UUID.randomUUID();
         execute("INSERT INTO sessions (id, workspace_id, user_id, title, config_snapshot)"
@@ -344,12 +277,9 @@ class UserQuestionsMigrationTest {
                 UUID.randomUUID(), sessionId);
         return sessionId;
     }
-
-    /** A fresh run on its own session, so "one pending per run" cases never share fixtures. */
     private static UUID insertRun() throws SQLException {
         return insertRun(insertSession());
     }
-
     private static UUID insertRun(UUID sessionId) throws SQLException {
         UUID runId = UUID.randomUUID();
         UUID branchId = UUID.fromString(scalarString(
@@ -361,7 +291,6 @@ class UserQuestionsMigrationTest {
                 runId, sessionId, USER_ID, WORKSPACE_ID, "uq-" + runId, branchId);
         return runId;
     }
-
     private static UUID insertParticipant(UUID sessionId) throws SQLException {
         UUID participantId = UUID.randomUUID();
         execute("INSERT INTO session_participants (id, session_id, principal_kind, principal_id,"
@@ -369,19 +298,16 @@ class UserQuestionsMigrationTest {
                 participantId, sessionId, UUID.randomUUID());
         return participantId;
     }
-
     private static UUID insert(UUID runId, String state, String answer, String prompt)
             throws SQLException {
         UUID id = UUID.randomUUID();
         insertRaw(scalarSessionOf(runId), runId, USER_ID, prompt, id, state, answer);
         return id;
     }
-
     private static void insertRaw(UUID sessionId, UUID runId, UUID addresseeUserId, String prompt)
             throws SQLException {
         insertRaw(sessionId, runId, addresseeUserId, prompt, UUID.randomUUID(), "pending", null);
     }
-
     private static void insertRaw(UUID sessionId, UUID runId, UUID addresseeUserId, String prompt,
                                   UUID id, String state, String answer) throws SQLException {
         try (PreparedStatement statement = connection.prepareStatement(
@@ -397,12 +323,10 @@ class UserQuestionsMigrationTest {
             statement.executeUpdate();
         }
     }
-
     private static UUID scalarSessionOf(UUID runId) throws SQLException {
         return UUID.fromString(scalarString("SELECT session_id FROM chat_runs WHERE id = '"
                 + runId + "'"));
     }
-
     private static void execute(String sql, Object... arguments) throws SQLException {
         try (PreparedStatement statement = connection.prepareStatement(sql)) {
             for (int index = 0; index < arguments.length; index++) {
@@ -411,7 +335,6 @@ class UserQuestionsMigrationTest {
             statement.execute();
         }
     }
-
     private static int scalarInt(String sql) throws SQLException {
         try (Statement statement = connection.createStatement();
              ResultSet result = statement.executeQuery(sql)) {
@@ -419,7 +342,6 @@ class UserQuestionsMigrationTest {
             return result.getInt(1);
         }
     }
-
     private static String scalarString(String sql) throws SQLException {
         try (Statement statement = connection.createStatement();
              ResultSet result = statement.executeQuery(sql)) {

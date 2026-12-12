@@ -2,15 +2,9 @@ package com.cc01cc.p.xihe.cp.agent.model;
 
 import com.cc01cc.p.xihe.cp.principal.entity.AgentTemplate;
 import tools.jackson.databind.JsonNode;
-
 import java.time.Instant;
 import java.util.UUID;
 
-/**
- * The wire view of one template row. It intentionally exposes identifiers and
- * configuration fields only — no memory, calendar, token, run or session state can be expressed
- * here, so "a template carries configuration only" is true on the read face as well.
- */
 public record AgentTemplateView(
         UUID id,
         String scope,
@@ -36,7 +30,6 @@ public record AgentTemplateView(
         UUID createdBy,
         Instant createdAt,
         Instant updatedAt) {
-
     public static AgentTemplateView from(AgentTemplate t) {
         return new AgentTemplateView(
                 t.getId(), t.getScope(), t.getScopeId(), t.getCategory(), t.getTemplateKind(),

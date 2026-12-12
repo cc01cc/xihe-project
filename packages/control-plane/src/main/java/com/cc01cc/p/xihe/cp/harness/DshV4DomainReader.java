@@ -2,7 +2,6 @@ package com.cc01cc.p.xihe.cp.harness;
 
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
-
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
@@ -15,26 +14,15 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-/**
- * Reads one DSH {@code session.v4} file into its versioned projection domain.
- *
- * <p>Header fields are authoritative for identity and tree shape. The
- * {@code subagent/catalog} stream is only a cross-check. Team tasks fold by
- * revision; team-task writes are full snapshots keyed by {@code seq}.</p>
- */
 final class DshV4DomainReader {
-
     static final int MAX_DATA_JSON_CHARS = 32_000;
     static final int MAX_EVENTS = 20_000;
-
     private final ObjectMapper mapper = new ObjectMapper();
-
     DshV4Domain read(Path file, String sourceSessionId) throws IOException {
         return readFrames(HarnessZstd.decompressFrames(
                 file, DshHarnessSourceAdapter.MAX_COMPRESSED_BYTES,
                 DshHarnessSourceAdapter.MAX_OUTPUT_BYTES), sourceSessionId);
     }
-
     DshV4Domain readFrames(List<byte[]> frames, String sourceSessionId) throws IOException {
         Header header = null;
         String title = "";
@@ -44,7 +32,6 @@ final class DshV4DomainReader {
         long todoSeq = -1;
         List<DshV4Domain.Subagent> subagents = new ArrayList<>();
         long fallbackSeq = 0;
-
         for (int frameNo = 0; frameNo < frames.size(); frameNo++) {
             String frame = new String(frames.get(frameNo), StandardCharsets.UTF_8);
             String[] lines = frame.split("\n", -1);
@@ -121,7 +108,6 @@ final class DshV4DomainReader {
                 tasks.values().stream().map(TaskAccumulator::toTask).toList(),
                 List.copyOf(todos), List.copyOf(subagents), List.of());
     }
-
     static String eventContent(JsonNode data) {
         JsonNode content = data.has("message")
                 ? data.path("message").path("content") : data.path("content");
@@ -134,7 +120,6 @@ final class DshV4DomainReader {
         }
         return data.isMissingNode() ? "" : data.toString();
     }
-
     private DshV4Domain.Event event(
             JsonNode record, String type, long seq, int frameNo, int lineNo, JsonNode data) {
         String raw = record.toString();
@@ -147,7 +132,6 @@ final class DshV4DomainReader {
                 dataJson, sha256(dataJson),
                 dataJson.length() < raw.length() || content.length() < fullContent.length());
     }
-
     private void foldTask(
             Map<String, TaskAccumulator> tasks, JsonNode data, long seq) {
         JsonNode task = data.path("task");
@@ -176,7 +160,6 @@ final class DshV4DomainReader {
                 seq,
                 "deleted".equals(task.path("status").asText(""))));
     }
-
     private List<DshV4Domain.Todo> todos(JsonNode rows, long snapshotSeq) {
         List<DshV4Domain.Todo> todos = new ArrayList<>();
         if (!rows.isArray()) {
@@ -190,7 +173,6 @@ final class DshV4DomainReader {
         }
         return todos;
     }
-
     private DshV4Domain.Subagent subagent(
             String type, JsonNode data, long seq, String line) {
         String childId = firstNonBlank(data.path("childId").asText(""),
@@ -203,7 +185,6 @@ final class DshV4DomainReader {
                 data.path("mode").asText(""),
                 seq, bounded(line));
     }
-
     private static String role(String type) {
         if (type.startsWith("user/")) {
             return "user";
@@ -217,7 +198,6 @@ final class DshV4DomainReader {
         }
         return "system";
     }
-
     private static String toolName(String type, JsonNode data) {
         if (!type.startsWith("tool/")) {
             return "";
@@ -226,7 +206,6 @@ final class DshV4DomainReader {
                 firstNonBlank(data.path("tool").asText(""),
                         data.path("toolName").asText("")));
     }
-
     private static String text(JsonNode content) {
         if (content.isTextual()) {
             return content.asText("");
@@ -249,7 +228,6 @@ final class DshV4DomainReader {
         }
         return text.toString();
     }
-
     private static String bounded(String value) {
         if (value.length() <= MAX_DATA_JSON_CHARS) {
             return value;
@@ -261,7 +239,6 @@ final class DshV4DomainReader {
         }
         return value.substring(0, end);
     }
-
     private JsonNode parse(String line) {
         try {
             return mapper.readTree(line);
@@ -269,15 +246,12 @@ final class DshV4DomainReader {
             return null;
         }
     }
-
     private static Instant instant(long epochMillis) {
         return epochMillis <= 0 ? null : Instant.ofEpochMilli(epochMillis);
     }
-
     private static String firstNonBlank(String first, String second) {
         return first == null || first.isBlank() ? second : first;
     }
-
     private static String sha256(String value) {
         try {
             byte[] digest = MessageDigest.getInstance("SHA-256")
@@ -287,7 +261,6 @@ final class DshV4DomainReader {
             throw new IllegalStateException("SHA-256 is unavailable", error);
         }
     }
-
     private record Header(
             String sessionId,
             String parentSessionId,
@@ -298,7 +271,6 @@ final class DshV4DomainReader {
             Instant startedAt,
             String agentPreset) {
     }
-
     private static final class TaskAccumulator {
         private final String teamId;
         private final String taskId;
@@ -313,7 +285,6 @@ final class DshV4DomainReader {
         private final long sourceSeqFirst;
         private long sourceSeqLast;
         private final boolean deleted;
-
         private TaskAccumulator(
                 String teamId, String taskId, long revision, String subject,
                 String description, String status, String ownerId, String ownerName,
@@ -333,7 +304,6 @@ final class DshV4DomainReader {
             this.sourceSeqLast = sourceSeqLast;
             this.deleted = deleted;
         }
-
         private DshV4Domain.Task toTask() {
             return new DshV4Domain.Task(
                     teamId, taskId, revision, subject, description, status,

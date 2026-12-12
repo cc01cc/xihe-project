@@ -1,6 +1,5 @@
 package com.cc01cc.p.xihe.cp.operation.entity;
 
-
 import tools.jackson.databind.JsonNode;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -8,103 +7,67 @@ import jakarta.persistence.Id;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
-
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
-
 import java.time.Instant;
 import java.util.UUID;
 
-/**
- * The Workspace Job domain store.
- *
- * <p>{@code id} is the domain {@code jobId} — the only Job identity on the wire.
- * {@code state} carries the state-machine payload (row-lock
- * + monotonic-forward semantics live in {@code JobStateService}); {@code status}
- * and {@code scope} are promoted query columns mirrored from that payload.</p>
- */
 @Entity
 @Table(name = "workspace_jobs")
 public class WorkspaceJob {
-
     @Id
     @Column(name = "id", columnDefinition = "uuid")
     private UUID id;
-
     @Column(name = "workspace_id", nullable = false, columnDefinition = "uuid")
     private UUID workspaceId;
-
     @Column(name = "user_id", nullable = false, columnDefinition = "uuid")
     private UUID userId;
-
     @Column(name = "session_id", columnDefinition = "uuid")
     private UUID sessionId;
-
     @Column(name = "run_id", columnDefinition = "uuid")
     private UUID runId;
-
     @Column(name = "tool_call_id", columnDefinition = "uuid")
     private UUID toolCallId;
-
     @Column(nullable = false, length = 32)
     private String source;
-
     @Column(nullable = false, length = 16)
     private String scope;
-
     @Column(name = "idempotency_key", length = 128)
     private String idempotencyKey;
-
     @Column(name = "input_hash", length = 64)
     private String inputHash;
-
     @Column(nullable = false, length = 24)
     private String status;
-
     @Column(nullable = false, columnDefinition = "JSONB")
     @JdbcTypeCode(SqlTypes.JSON)
     private String state;
-
-    /** Causal context for an automation-created job; NULL otherwise. */
     @Column(name = "trigger_context", columnDefinition = "JSONB")
     @JdbcTypeCode(SqlTypes.JSON)
     private JsonNode triggerContext;
-
     @Column(name = "cancel_reason", length = 64)
     private String cancelReason;
-
     @Column(name = "error_code", length = 64)
     private String errorCode;
-
-    /** Runtime backend handle (mirrored from {@code state->>'jobId'}). */
     @Column(name = "runtime_job_id", length = 128)
     private String runtimeJobId;
-
     @Column(name = "started_at")
     private Instant startedAt;
-
     @Column(name = "ended_at")
     private Instant endedAt;
-
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
-
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
-
     public WorkspaceJob() {}
-
     @PrePersist
     protected void onCreate() {
         createdAt = Instant.now();
         updatedAt = createdAt;
     }
-
     @PreUpdate
     protected void onUpdate() {
         updatedAt = Instant.now();
     }
-
     public UUID getId() { return id; }
     public void setId(UUID id) { this.id = id; }
     public UUID getWorkspaceId() { return workspaceId; }

@@ -4,7 +4,6 @@ import com.cc01cc.p.xihe.cp.egress.OutboundUrlPolicy;
 import com.cc01cc.p.xihe.cp.provider.entity.ProviderConnection;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
 import java.net.URI;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -15,12 +14,10 @@ import java.util.UUID;
 
 @Service
 public class ProviderConnectionProfileService {
-
     private final ProviderConnectionProfileRepository repository;
     private final ProviderConnectionProfileCodec codec;
     private final ProviderCatalogService catalog;
     private final OutboundUrlPolicy outboundUrlPolicy;
-
     public ProviderConnectionProfileService(
             ProviderConnectionProfileRepository repository,
             ProviderConnectionProfileCodec codec,
@@ -31,7 +28,6 @@ public class ProviderConnectionProfileService {
         this.catalog = catalog;
         this.outboundUrlPolicy = outboundUrlPolicy;
     }
-
     @Transactional(readOnly = true)
     public ProviderConnectionProfileDocument read(UUID connectionId) {
         return repository.findById(connectionId)
@@ -39,11 +35,9 @@ public class ProviderConnectionProfileService {
                 .map(codec::decode)
                 .orElseGet(ProviderConnectionProfileDocument::legacy);
     }
-
     public ModelDiscoveryProfile discovery(ProviderConnection connection) {
         return ModelDiscoveryProfile.parse(connection.getModelDiscovery());
     }
-
     public ProviderCapabilityProfile capability(ProviderConnection connection) {
         ProviderConnectionProfileDocument document = read(connection.getId());
         ProviderConnectionProfileDocument.Capability saved = document.capability();
@@ -58,17 +52,10 @@ public class ProviderConnectionProfileService {
                 catalog, connection.getProviderId(), connection.getApiTypeId(),
                 connection.getApiTypeVersion(), overrides.toExplicit(evidence));
     }
-
     @Transactional
     public ProviderConnectionProfileDocument persistDerived(ProviderConnection connection) {
         return persistDerived(connection, null, null);
     }
-
-    /**
-     * Persist the derived profile together with optional connection-owned input.
-     * {@code null} keeps the stored value; an empty map clears transport headers,
-     * and an all-null override clears the explicit capability override.
-     */
     @Transactional
     public ProviderConnectionProfileDocument persistDerived(
             ProviderConnection connection,
@@ -84,7 +71,6 @@ public class ProviderConnectionProfileService {
         repository.save(entity);
         return derived;
     }
-
     private ProviderConnectionProfileDocument derive(
             ProviderConnection connection,
             ProviderConnectionProfileDocument existing,
@@ -109,7 +95,6 @@ public class ProviderConnectionProfileService {
                         capability.evidence(), overrides),
                 headers);
     }
-
     private ProviderCapabilityProfile capability(
             ProviderConnection connection,
             ProviderConnectionProfileDocument existing,
@@ -127,11 +112,9 @@ public class ProviderConnectionProfileService {
                 catalog, connection.getProviderId(), connection.getApiTypeId(),
                 connection.getApiTypeVersion(), overrides.toExplicit(evidence));
     }
-
     public Map<String, String> transportHeaders(ProviderConnection connection) {
         return read(connection.getId()).transportHeaders();
     }
-
     private EndpointEvidence endpoint(ProviderConnection connection) {
         List<EndpointEvidence> candidates = new ArrayList<>();
         addEndpoint(candidates, connection.getBaseUrl(), "Base URL");
@@ -151,7 +134,6 @@ public class ProviderConnectionProfileService {
                 .toList()).stream().sorted().toList();
         return new EndpointEvidence(mode, allowlist);
     }
-
     private void addEndpoint(List<EndpointEvidence> candidates, String value, String field) {
         if (value == null || value.isBlank()) {
             return;
@@ -174,7 +156,6 @@ public class ProviderConnectionProfileService {
             candidates.add(new EndpointEvidence("catalog", List.of(authority)));
         }
     }
-
     private static boolean isDnsFailure(Throwable failure) {
         for (Throwable current = failure; current != null; current = current.getCause()) {
             if (current.getMessage() != null
@@ -184,7 +165,6 @@ public class ProviderConnectionProfileService {
         }
         return false;
     }
-
     private static int endpointRank(String mode) {
         return switch (mode) {
             case "local" -> 3;
@@ -193,7 +173,6 @@ public class ProviderConnectionProfileService {
             default -> 0;
         };
     }
-
     private static String authority(URI uri) {
         String host = uri.getHost().toLowerCase(java.util.Locale.ROOT);
         if (host.contains(":")) {
@@ -205,7 +184,6 @@ public class ProviderConnectionProfileService {
         }
         return host + ":" + port;
     }
-
     private record EndpointEvidence(String mode, List<String> allowlist) {
     }
 }

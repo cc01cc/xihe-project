@@ -9,7 +9,6 @@ import com.cc01cc.p.xihe.cp.harness.HarnessHistoryStore.SourceIdentity;
 import com.cc01cc.p.xihe.cp.harness.HarnessHistoryStore.SourceMetadata;
 import com.cc01cc.p.xihe.cp.harness.HarnessIngressStore.ItemView;
 import org.springframework.stereotype.Service;
-
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -17,29 +16,18 @@ import java.util.Locale;
 import java.util.Optional;
 import java.util.UUID;
 
-/**
- * Read-only browse/search projection for imported harness history.
- *
- * <p>Search deliberately answers metadata and match counts only. Body text is
- * returned exclusively by {@link #detail}, which the Agent invokes through the
- * audited {@code harness_history_read} face. The human UI and the Agent face
- * share this service so the two cannot disagree about completeness flags.</p>
- */
 @Service
 public class HarnessHistoryCatalogService {
-
     public static final int MAX_BROWSE_SESSIONS = 500;
     public static final int MAX_SEARCH_HITS = 100;
     public static final int MAX_EVENTS = 2_000;
     public static final int MAX_DETECTIONS = 100;
     public static final int DEFAULT_LIMIT = 100;
-
     private final HarnessHistoryReader reader;
     private final HarnessHistoryStore store;
     private final HarnessIngressStore ingress;
     private final DshV4HistoryReader dsh;
     private final JdbcHarnessHistoryReadStore readStore;
-
     public HarnessHistoryCatalogService(
             HarnessHistoryReader reader,
             HarnessHistoryStore store,
@@ -52,7 +40,6 @@ public class HarnessHistoryCatalogService {
         this.dsh = dsh;
         this.readStore = readStore;
     }
-
     public CatalogView browse(UUID workspaceId, String viewerPrincipalId, BrowseFilter filter) {
         BrowseFilter effective = filter == null ? BrowseFilter.empty() : filter;
         int limit = clamp(effective.limit(), DEFAULT_LIMIT, MAX_BROWSE_SESSIONS);
@@ -95,7 +82,6 @@ public class HarnessHistoryCatalogService {
                         metadataOnly,
                         unverified));
     }
-
     public Optional<SessionDetailView> detail(
             UUID workspaceId, UUID sessionId, String viewerPrincipalId, boolean includeDsh) {
         Optional<HarnessHistoryReader.SessionDetail> detail =
@@ -123,7 +109,6 @@ public class HarnessHistoryCatalogService {
         return Optional.of(new SessionDetailView(
                 sessionView, List.copyOf(events), dshDetail, dshUnavailable));
     }
-
     public List<SearchHitView> search(
             UUID workspaceId,
             String viewerPrincipalId,
@@ -162,7 +147,6 @@ public class HarnessHistoryCatalogService {
         }
         return List.copyOf(hits);
     }
-
     public DetectionPage detections(
             UUID workspaceId, String viewerPrincipalId, String sourceKind, int limit) {
         int bounded = clamp(limit, 20, MAX_DETECTIONS);
@@ -174,7 +158,6 @@ public class HarnessHistoryCatalogService {
                 .toList();
         return new DetectionPage(items);
     }
-
     private SessionView sessionView(
             UUID workspaceId, HarnessSession session, String viewerPrincipalId) {
         SessionMetadata metadata = store.sessionMetadata(workspaceId, session.id()).orElse(null);
@@ -211,7 +194,6 @@ public class HarnessHistoryCatalogService {
                 metadataOnly,
                 unverified);
     }
-
     private SessionMetadata fallbackMetadata(UUID workspaceId, HarnessSession session) {
         SourceIdentity identity = store.sourceIdentity(workspaceId, session.id()).orElse(null);
         return new SessionMetadata(
@@ -233,7 +215,6 @@ public class HarnessHistoryCatalogService {
                 session.ownerPrincipalId(),
                 session.lastImportedAt());
     }
-
     private boolean matches(
             SessionView view, BrowseFilter filter, UUID workspaceId, UUID sessionId) {
         if (filter.sourceKind() != null && !filter.sourceKind().isBlank()
@@ -271,7 +252,6 @@ public class HarnessHistoryCatalogService {
         }
         return true;
     }
-
     private static EventView eventView(HarnessHistoryReader.EventDetail detail) {
         HarnessEvent event = detail.event();
         List<AttachmentView> attachments = detail.attachments().stream()
@@ -290,7 +270,6 @@ public class HarnessHistoryCatalogService {
                 detail.chunks().size(),
                 attachments);
     }
-
     private static AttachmentView attachmentView(HarnessAttachmentLink link) {
         return new AttachmentView(
                 link.id(),
@@ -303,7 +282,6 @@ public class HarnessHistoryCatalogService {
                 link.sizeBytes(),
                 link.fileId() == null ? null : "/api/v1/files/" + link.fileId());
     }
-
     private static SourceView sourceView(SourceMetadata source) {
         boolean unverified = source.detectionConfidence() == null
                 || !"high".equalsIgnoreCase(source.detectionConfidence());
@@ -321,7 +299,6 @@ public class HarnessHistoryCatalogService {
                 source.createdAt(),
                 source.lastImportAt());
     }
-
     private static DetectionView detectionView(ItemView item) {
         boolean unverified = "unverified".equalsIgnoreCase(item.detectionConfidence())
                 || item.metadataOnly();
@@ -347,7 +324,6 @@ public class HarnessHistoryCatalogService {
                 item.startedAt(),
                 item.finishedAt());
     }
-
     private static boolean visibleSource(SourceMetadata source, String viewerPrincipalId) {
         if (source == null || viewerPrincipalId == null || viewerPrincipalId.isBlank()) {
             return false;
@@ -355,20 +331,17 @@ public class HarnessHistoryCatalogService {
         return "workspace_shared".equalsIgnoreCase(source.visibility())
                 || viewerPrincipalId.equals(source.ownerPrincipalId());
     }
-
     private static boolean contains(String value, String needle) {
         return value != null
                 && needle != null
                 && value.toLowerCase(Locale.ROOT).contains(needle.toLowerCase(Locale.ROOT));
     }
-
     private static int clamp(int value, int fallback, int maximum) {
         if (value <= 0) {
             return fallback;
         }
         return Math.min(value, maximum);
     }
-
     public record BrowseFilter(
             String sourceKind,
             String project,
@@ -377,12 +350,10 @@ public class HarnessHistoryCatalogService {
             String role,
             String query,
             int limit) {
-
         public static BrowseFilter empty() {
             return new BrowseFilter(null, null, null, null, null, null, 0);
         }
     }
-
     public record CatalogView(
             Instant generatedAt,
             List<SourceView> sources,
@@ -390,7 +361,6 @@ public class HarnessHistoryCatalogService {
             List<DetectionView> detections,
             Stats stats) {
     }
-
     public record Stats(
             int sourceCount,
             int sessionCount,
@@ -398,7 +368,6 @@ public class HarnessHistoryCatalogService {
             long metadataOnlyCount,
             long unverifiedCount) {
     }
-
     public record SourceView(
             UUID id,
             String sourceKind,
@@ -413,7 +382,6 @@ public class HarnessHistoryCatalogService {
             Instant createdAt,
             Instant lastImportAt) {
     }
-
     public record SessionView(
             UUID sessionId, String sourceKind, String sourceId, String sourceLabel,
             String sourceSessionId, String title, String cwdLabel,
@@ -423,7 +391,6 @@ public class HarnessHistoryCatalogService {
             String projectionDomain, String detectionConfidence, String detectionEvidence,
             boolean metadataOnly, boolean unverified) {
     }
-
     public record DetectionView(
             String sourceSessionId, String sourceKind, String status, String completeness,
             String formatFamily, Integer formatVersion, String adapterVersion,
@@ -433,16 +400,13 @@ public class HarnessHistoryCatalogService {
             int attachmentCount, boolean metadataOnly, boolean unverified,
             Instant startedAt, Instant finishedAt) {
     }
-
     public record DetectionPage(List<DetectionView> detections) {}
-
     public record SessionDetailView(
             SessionView session,
             List<EventView> events,
             DshDetail dsh,
             String dshUnavailableReason) {
     }
-
     public record EventView(
             UUID eventId,
             long sequence,
@@ -456,7 +420,6 @@ public class HarnessHistoryCatalogService {
             int chunkCount,
             List<AttachmentView> attachments) {
     }
-
     public record AttachmentView(
             UUID linkId,
             UUID fileId,
@@ -468,7 +431,6 @@ public class HarnessHistoryCatalogService {
             long sizeBytes,
             String href) {
     }
-
     public record SearchHitView(
             UUID sessionId, String sourceKind, String formatFamily, Integer formatVersion,
             String adapterVersion, String completeness, boolean metadataOnly,

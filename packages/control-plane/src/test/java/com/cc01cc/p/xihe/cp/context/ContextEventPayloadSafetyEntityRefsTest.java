@@ -5,21 +5,17 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.node.ObjectNode;
 import org.junit.jupiter.api.Test;
-
 import java.util.List;
 import java.util.Map;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ContextEventPayloadSafetyEntityRefsTest {
-
     private static final ObjectMapper MAPPER = new ObjectMapper();
     private static final String WORKSPACE = "11111111-1111-1111-1111-111111111111";
     private static final String TASK = "22222222-2222-2222-2222-222222222222";
     private static final String RUN = "33333333-3333-3333-3333-333333333333";
-
     @Test
     void keepsOnlySafeEntityRefsAtTheDurableBoundary() {
         ObjectNode payload = payload("team_task_get");
@@ -28,9 +24,7 @@ class ContextEventPayloadSafetyEntityRefsTest {
                 Map.of("kind", "file", "id", "src/secret.ts"),
                 Map.of("kind", "decision", "id", "https://example.invalid"),
                 Map.of("kind", "run", "id", RUN, "label", "Bearer abcdefghijklmnop"))));
-
         JsonNode safe = ContextEventPayloadSafety.sanitize("tool.result", payload, MAPPER);
-
         assertEquals(List.of(
                         Map.of("kind", "task", "id", TASK,
                                 "workspaceId", WORKSPACE, "label", "Fix login"),
@@ -40,20 +34,16 @@ class ContextEventPayloadSafetyEntityRefsTest {
         assertFalse(safe.toString().contains("example.invalid"));
         assertFalse(safe.toString().contains("Bearer"));
     }
-
     @Test
     void credentialResultsNeverCarryEntityRefs() {
         ObjectNode payload = payload("acquire_credential");
         payload.set("entityRefs", MAPPER.valueToTree(List.of(
                 Map.of("kind", "session", "id", "44444444-4444-4444-4444-444444444444"))));
-
         JsonNode safe = ContextEventPayloadSafety.sanitize("tool.result", payload, MAPPER);
-
         assertFalse(safe.has("entityRefs"));
         assertEquals(ContextEventPayloadSafety.CREDENTIAL_RESULT_PLACEHOLDER,
                 safe.path("result").asText());
     }
-
     @Test
     void unknownOnlyRefsLeaveTheOriginalBodyFallbackIntact() {
         ObjectNode payload = payload("write_file");
@@ -64,14 +54,11 @@ class ContextEventPayloadSafetyEntityRefsTest {
                         ContextEventPayloadSafety.TOOL_RESULT_PRESENTATION_VERSION)
                 .put("preview", "{\"refs\":4}")
                 .put("truncated", false));
-
         JsonNode safe = ContextEventPayloadSafety.sanitize("tool.result", payload, MAPPER);
-
         assertFalse(safe.has("entityRefs"));
         assertEquals("{\"refs\":4}", safe.path("result").path("preview").asText());
         assertTrue(safe.path("result").path("preview").asText().contains("\"refs\":4"));
     }
-
     private static ObjectNode payload(String toolName) {
         ObjectNode payload = MAPPER.createObjectNode();
         payload.put("schemaVersion", 2);

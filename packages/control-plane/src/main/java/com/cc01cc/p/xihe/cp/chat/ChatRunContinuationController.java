@@ -11,19 +11,15 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RestController;
 import tools.jackson.databind.JsonNode;
-
 import java.util.LinkedHashMap;
 import java.util.Map;
 
-/** Public admission surface for the two frozen ChatRun continuation modes. */
 @RestController
 class ChatRunContinuationController {
     private final ChatRunContinuationService continuations;
-
     ChatRunContinuationController(ChatRunContinuationService continuations) {
         this.continuations = continuations;
     }
-
     @PreAuthorize("isAuthenticated()")
     @PostMapping("/api/v1/chat/runs/{sourceRunId}/continue")
     ResponseEntity<Map<String, Object>> continueRun(
@@ -35,7 +31,6 @@ class ChatRunContinuationController {
         if (userId == null || workspaceId == null) {
             return ProblemDetailsHandler.workspaceContextRequired();
         }
-
         ChatRunContinuationRequest request;
         String idempotencyKey;
         try {
@@ -44,7 +39,6 @@ class ChatRunContinuationController {
         } catch (CpApiException e) {
             return ProblemDetailsHandler.problemResponse(e.getStatus(), e.getCode(), e.getMessage());
         }
-
         try {
             ChatRunContinuationService.ContinuationResult result = continuations.continueRun(
                     sourceRunId, userId, workspaceId, idempotencyKey, request);

@@ -9,29 +9,21 @@ import org.springframework.context.event.EventListener;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
 import java.io.IOException;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
-/**
- * Session-fork recovery. The request table is the durable work source; this
- * service only removes abandoned child namespaces and never replays a fork.
- */
 @Service
 public class SessionForkRecoveryService {
-
     private static final Logger logger = LoggerFactory.getLogger(SessionForkRecoveryService.class);
     private static final Duration COPYING_STALE_AFTER = Duration.ofMinutes(5);
     private static final Duration CLEANUP_RETRY_AFTER = Duration.ofMinutes(1);
     private static final int RECOVERY_BATCH_SIZE = 32;
-
     private final com.cc01cc.p.xihe.cp.chat.service.SessionForkRecoveryWriter forkWriter;
     private final ChatAttachmentService attachments;
     private final String datasourceUrl;
-
     public SessionForkRecoveryService(com.cc01cc.p.xihe.cp.chat.service.SessionForkRecoveryWriter forkWriter,
                                       ChatAttachmentService attachments,
                                       @Value("${spring.datasource.url:}") String datasourceUrl) {
@@ -39,19 +31,16 @@ public class SessionForkRecoveryService {
         this.attachments = attachments;
         this.datasourceUrl = datasourceUrl;
     }
-
     @EventListener(ApplicationReadyEvent.class)
     @Transactional
     public void recoverOnStartup() {
         recoverExpiredRequests();
     }
-
     @Scheduled(fixedDelay = 60_000L, initialDelay = 60_000L)
     @Transactional
     public void recoverPeriodically() {
         recoverExpiredRequests();
     }
-
     private void recoverExpiredRequests() {
         if (!datasourceUrl.startsWith("jdbc:postgresql:")
                 && !datasourceUrl.startsWith("jdbc:tc:postgresql:")) {
@@ -64,7 +53,6 @@ public class SessionForkRecoveryService {
             recoverOne(request);
         }
     }
-
     @Transactional
     public boolean retryCleanup(UUID childSessionId) {
         SessionForkRequest request = forkWriter.findByChildSessionIdForUpdate(childSessionId)
@@ -75,12 +63,10 @@ public class SessionForkRecoveryService {
         request.setState(SessionForkRequest.CLEANUP_PENDING);
         return cleanAndMarkRetryable(request);
     }
-
     private void recoverOne(SessionForkRequest request) {
         request.setState(SessionForkRequest.CLEANUP_PENDING);
         cleanAndMarkRetryable(request);
     }
-
     private boolean cleanAndMarkRetryable(SessionForkRequest request) {
         try {
             attachments.deleteForkNamespaceStrict(request.getCleanupRef());

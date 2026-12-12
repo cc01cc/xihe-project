@@ -8,11 +8,9 @@ import com.cc01cc.p.xihe.cp.context.service.ContextProjectionService;
 import com.cc01cc.p.xihe.cp.chat.repository.ChatRunRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
@@ -23,24 +21,15 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/**
- * The recorder's contract at the seams: dispatch-time collection, workspace
- * switching and fail-open. The pure hashing is covered by {@link ContextFingerprintCalculatorTest}; here
- * we pin what gets collected, that volatile per-dispatch values are excluded, and that nothing can
- * throw into the dispatch path.
- */
 class ContextFingerprintRecorderTest {
-
     private static final String RUN_ID = "11111111-1111-4111-8111-111111111111";
     private static final String SESSION_ID = "22222222-2222-4222-8222-222222222222";
     private static final String BRANCH_ID = "33333333-3333-4333-8333-333333333333";
     private static final String USER_ID = "44444444-4444-4444-8444-444444444444";
     private static final String WORKSPACE_ID = "55555555-5555-4555-8555-555555555555";
-
     private ChatRunRepository chatRunRepository;
     private ContextProjectionService projectionService;
     private ContextFingerprintRecorder recorder;
-
     @BeforeEach
     void setUp() {
         chatRunRepository = mock(ChatRunRepository.class);
@@ -50,7 +39,6 @@ class ContextFingerprintRecorderTest {
         recorder = new ContextFingerprintRecorder(
                 chatRunRepository, projectionService, new ObjectMapper());
     }
-
     private static Map<String, Object> outbound() {
         Map<String, Object> outbound = new LinkedHashMap<>();
         outbound.put("sessionId", SESSION_ID);
@@ -62,7 +50,6 @@ class ContextFingerprintRecorderTest {
         outbound.put("images", List.of(Map.of("id", "img-1")));
         return outbound;
     }
-
     private static ContextFingerprintRecorder.RecordInput recordInput() {
         Map<String, Object> componentSources = new LinkedHashMap<>();
         componentSources.put("agent_memory", "remembered fact");
@@ -73,7 +60,6 @@ class ContextFingerprintRecorderTest {
                 componentSources, "system instructions",
                 Map.of("values", Map.of("rag", Map.of("topK", "5"))), outbound());
     }
-
     @Test
     void recordsAllLayersAndKeepsToolsUnavailable() {
         when(projectionService.currentHistoryMessages(SESSION_ID, BRANCH_ID))
@@ -93,7 +79,6 @@ class ContextFingerprintRecorderTest {
             throw new IllegalStateException(exception);
         }
     }
-
     @Test
     void volatileDispatchFieldsNeverEnterTheOutboundHash() {
         when(projectionService.currentHistoryMessages(SESSION_ID, BRANCH_ID))
@@ -107,7 +92,6 @@ class ContextFingerprintRecorderTest {
                 recordInput().templateSnapshot(), recordInput().skillsSnapshot(), "hello",
                 recordInput().componentSources(), recordInput().instructions(),
                 recordInput().runConfig(), volatileChanged);
-
         org.mockito.ArgumentCaptor<String> json = org.mockito.ArgumentCaptor.forClass(String.class);
         recorder.recordFirstDispatch(recordInput());
         recorder.recordFirstDispatch(second);
@@ -128,7 +112,6 @@ class ContextFingerprintRecorderTest {
             throw new IllegalStateException(exception);
         }
     }
-
     @Test
     void workspaceSwitchStoresAnExplicitDisabledDocument() {
         org.mockito.ArgumentCaptor<String> json = org.mockito.ArgumentCaptor.forClass(String.class);
@@ -144,7 +127,6 @@ class ContextFingerprintRecorderTest {
             throw new IllegalStateException(exception);
         }
     }
-
     @Test
     void unreadableHistoryDegradesOnlyThatLayer() {
         when(projectionService.currentHistoryMessages(SESSION_ID, BRANCH_ID))
@@ -163,7 +145,6 @@ class ContextFingerprintRecorderTest {
             throw new IllegalStateException(exception);
         }
     }
-
     @Test
     void calculatorFailureIsWrittenAsErrorAndNeverThrows() {
         when(projectionService.currentHistoryMessages(SESSION_ID, BRANCH_ID))
@@ -188,7 +169,6 @@ class ContextFingerprintRecorderTest {
             throw new IllegalStateException(exception);
         }
     }
-
     @Test
     void writeFailureIsSwallowed() {
         when(projectionService.currentHistoryMessages(SESSION_ID, BRANCH_ID))
@@ -197,7 +177,6 @@ class ContextFingerprintRecorderTest {
                 .thenThrow(new IllegalStateException("db down"));
         recorder.recordFirstDispatch(recordInput());
     }
-
     @Test
     void blankRunIdIsSkippedWithoutTouchingTheDatabase() {
         ContextFingerprintRecorder.RecordInput blank = new ContextFingerprintRecorder.RecordInput(
@@ -206,30 +185,18 @@ class ContextFingerprintRecorderTest {
         recorder.recordFirstDispatch(blank);
         verify(chatRunRepository, never()).recordContextFingerprint(org.mockito.ArgumentMatchers.any(), anyString());
     }
-
-    /**
-     * The run snapshot is the input, so the switch itself cannot be re-resolved live.
-     * The test below only varies timestamps and must still hash identically.
-     *
-     * <p>The long-term guard for the whole class of "volatile field in a layer" bugs.
-     * Two dispatches over the SAME context state — only timestamps differ — must produce identical
-     * layer hashes; any future payload field that changes per dispatch fails here instead of silently
-     * turning a layer into "always changed".
-     */
     @Test
     void identicalStateProducesIdenticalLayerHashes_evenWhenTimestampsDiffer() throws Exception {
         ObjectNode template = mapper().createObjectNode();
         ArrayNode components = template.putObject("template").putArray("components");
         components.addObject().put("instanceId", "memory-1").put("type", "agent_memory");
         components.addObject().put("instanceId", "skills-1").put("type", "skill_catalog");
-
         ObjectNode skillsFirst = mapper().createObjectNode().put("status", "ready")
                 .put("capturedAt", "2026-11-05T01:00:00Z");
         skillsFirst.putArray("items").addObject().put("name", "alpha");
         ObjectNode skillsSecond = mapper().createObjectNode().put("status", "ready")
                 .put("capturedAt", "2026-11-05T09:30:00Z");
         skillsSecond.putArray("items").addObject().put("name", "alpha");
-
         Map<String, Object> sourcesFirst = new LinkedHashMap<>();
         sourcesFirst.put("memory-1", Map.of("status", "ready",
                 "entries", List.of(Map.of("content", "fact", "updatedAt", "2026-11-05T01:00:00Z"))));
@@ -238,7 +205,6 @@ class ContextFingerprintRecorderTest {
         sourcesSecond.put("memory-1", Map.of("status", "ready",
                 "entries", List.of(Map.of("content", "fact", "updatedAt", "2026-11-05T09:30:00Z"))));
         sourcesSecond.put("skills-1", Map.of("status", "ready", "items", List.of("alpha")));
-
         ArrayNode historyFirst = mapper().createArrayNode();
         historyFirst.addObject().put("role", "human").put("content", "hi")
                 .put("createdAt", "2026-11-05T01:00:00Z");
@@ -248,10 +214,8 @@ class ContextFingerprintRecorderTest {
         when(projectionService.currentHistoryMessages(SESSION_ID, BRANCH_ID))
                 .thenReturn(historyFirst)
                 .thenReturn(historySecond);
-
         ObjectNode first = recorder.buildDocument(input(template, skillsFirst, sourcesFirst));
         ObjectNode second = recorder.buildDocument(input(template, skillsSecond, sourcesSecond));
-
         assertEquals(first, second, "same context state must hash identically");
         for (String layer : List.of("template", "skills", "history", "memory", "userInput",
                 "attachments", "config")) {
@@ -260,21 +224,17 @@ class ContextFingerprintRecorderTest {
                     layer + " must not change when only timestamps change");
         }
     }
-
-    /** A skills change belongs to the skills layer only. */
     @Test
     void skillsChangeDoesNotPolluteTheMemoryLayer() throws Exception {
         ObjectNode template = mapper().createObjectNode();
         ArrayNode components = template.putObject("template").putArray("components");
         components.addObject().put("instanceId", "memory-1").put("type", "agent_memory");
         components.addObject().put("instanceId", "skills-1").put("type", "skill_catalog");
-
         ObjectNode skillsFirst = mapper().createObjectNode().put("status", "ready");
         skillsFirst.putArray("items").addObject().put("name", "alpha");
         ObjectNode skillsSecond = mapper().createObjectNode().put("status", "ready");
         skillsSecond.putArray("items").addObject().put("name", "alpha");
         skillsSecond.withArray("items").addObject().put("name", "beta");
-
         Map<String, Object> memorySource = Map.of("status", "ready", "entries", List.of("fact"));
         Map<String, Object> sourcesFirst = new LinkedHashMap<>();
         sourcesFirst.put("memory-1", memorySource);
@@ -282,10 +242,8 @@ class ContextFingerprintRecorderTest {
         Map<String, Object> sourcesSecond = new LinkedHashMap<>();
         sourcesSecond.put("memory-1", memorySource);
         sourcesSecond.put("skills-1", Map.of("status", "ready", "items", List.of("alpha", "beta")));
-
         ObjectNode first = recorder.buildDocument(input(template, skillsFirst, sourcesFirst));
         ObjectNode second = recorder.buildDocument(input(template, skillsSecond, sourcesSecond));
-
         assertEquals(first.path("layers").path("memory").path("hash").asText(),
                 second.path("layers").path("memory").path("hash").asText(),
                 "the memory layer must ignore skill component sources");
@@ -293,11 +251,9 @@ class ContextFingerprintRecorderTest {
                 second.path("layers").path("skills").path("hash").asText(),
                 "the skills layer must record the skills change");
     }
-
     private static tools.jackson.databind.ObjectMapper mapper() {
         return new tools.jackson.databind.ObjectMapper();
     }
-
     private static ContextFingerprintRecorder.RecordInput input(ObjectNode template, ObjectNode skills,
                                                                Map<String, Object> componentSources) {
         return new ContextFingerprintRecorder.RecordInput(
@@ -305,7 +261,6 @@ class ContextFingerprintRecorderTest {
                 componentSources, "system instructions",
                 Map.of("values", Map.of()), Map.of());
     }
-
     private static ContextFingerprintRecorder.RecordInput disabledInput() {
         return new ContextFingerprintRecorder.RecordInput(
                 RUN_ID, SESSION_ID, BRANCH_ID, USER_ID, WORKSPACE_ID,

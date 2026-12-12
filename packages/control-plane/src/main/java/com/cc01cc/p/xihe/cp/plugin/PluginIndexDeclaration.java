@@ -1,51 +1,14 @@
 package com.cc01cc.p.xihe.cp.plugin;
 
 import tools.jackson.databind.JsonNode;
-
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 
-/**
- * One index declared by a plugin manifest, projected out of {@code storage.collections[]}.
- *
- * <p>This record is the <b>only</b> input the executor accepts; it deliberately carries no SQL. The
- * physical index name and the statement text are derived from it inside
- * {@link PluginIndexNaming}/{@link PluginIndexDdlExecutor}, so a manifest can never contribute a raw
- * identifier to a {@code CREATE INDEX} statement — only manifest-declared indexes are ever built.</p>
- *
- * <p><b>Field types:</b> {@code storage.collections[].fields[]} is an object array of
- * {@code {name, type}} and the type selects the index expression: {@code string} and {@code date} stay
- * text, {@code number} becomes {@code ::numeric}, {@code boolean} becomes {@code ::boolean}, because
- * an untyped {@code ->>} compares lexicographically and would order {@code "10" < "9"}. {@code date}
- * keeps the text form because a {@code timestamptz} cast is not indexable ({@code timestamptz_in} is
- * {@code STABLE}, so PostgreSQL refuses it) and the type is stored as a normalized fixed-width UTC
- * instant, which orders as text exactly as it orders in time. The index record stores <b>names
- * only</b> (the manifest is the single source of field types), so {@link #fieldNames()} is the
- * persisted form and the type must be re-read from the manifest on every install. A type change is
- * therefore an index-definition change — {@code CREATE INDEX IF NOT EXISTS} would silently keep the
- * old cast, so the executor compares the physical expression against the declaration and rebuilds
- * under the same stable name. The exception is the {@code string}⇄{@code date} pair, whose physical
- * expressions are identical: that swap needs no rebuild or rename (there is no physical object to
- * change), and only the write-side form check changes with it.</p>
- *
- * <p>Declarations are projected from the persisted manifest document rather than re-parsed from the
- * package on the floor, so what gets indexed is exactly what digest verification covered.</p>
- */
 public record PluginIndexDeclaration(String collection, String name, List<DeclaredField> fields,
         boolean unique) {
-
-    /** The four frozen scalar types; no other value is legal in a manifest. */
     public static final Set<String> FIELD_TYPES = Set.of("string", "number", "boolean", "date");
-
-    /**
-     * One declared collection field: the manifest name plus the frozen type that decides its cast.
-     *
-     * @throws IllegalArgumentException when the name is blank or the type falls outside
-     *     {@link #FIELD_TYPES} — a declaration never carries an undefined cast
-     */
     public record DeclaredField(String name, String type) {
-
         public DeclaredField {
             if (name == null || name.isBlank()) {
                 throw new IllegalArgumentException("declared field name is required");
@@ -55,12 +18,9 @@ public record PluginIndexDeclaration(String collection, String name, List<Declar
             }
         }
     }
-
     public PluginIndexDeclaration {
         fields = fields == null ? List.of() : List.copyOf(fields);
     }
-
-    /** Field names in declaration order — exactly what {@code plugin_index_declarations} stores. */
     public List<String> fieldNames() {
         List<String> names = new ArrayList<>(fields.size());
         for (DeclaredField field : fields) {
@@ -68,20 +28,6 @@ public record PluginIndexDeclaration(String collection, String name, List<Declar
         }
         return List.copyOf(names);
     }
-
-    /**
-     * Projects {@code storage.collections[].indexes[]} out of a validated manifest document.
-     *
-     * <p>A manifest without {@code storage}, or with collections that declare no indexes, yields an
-     * empty list: the executor then does nothing, which is the "plugin stores nothing" default.</p>
-     *
-     * <p>An index field names a field the collection already declared as {@code {name, type}} — the
-     * type comes from there, never from the index itself (schema: {@code $defs/index.fields} stays a
-     * string array precisely so the two cannot disagree). The validator rejects an undeclared
-     * reference, so a document that still carries one did not go through validation (hand-written or
-     * pre-{@code {name,type}} data): such an index is <b>dropped</b> rather than given an invented
-     * type, matching the "drop what verification did not cover" rule used for records.</p>
-     */
     public static List<PluginIndexDeclaration> from(JsonNode manifest) {
         if (manifest == null) {
             return List.of();
@@ -108,8 +54,6 @@ public record PluginIndexDeclaration(String collection, String name, List<Declar
         }
         return declarations;
     }
-
-    /** The collection's declared fields, skipping entries outside the frozen {@code {name,type}} shape. */
     private static List<DeclaredField> declaredFields(JsonNode node) {
         List<DeclaredField> fields = new ArrayList<>();
         if (!node.isArray()) {
@@ -125,8 +69,6 @@ public record PluginIndexDeclaration(String collection, String name, List<Declar
         }
         return fields;
     }
-
-    /** Resolves index field names against the declared fields; empty means at least one is unknown. */
     private static List<DeclaredField> referencedFields(JsonNode names, List<DeclaredField> declared) {
         List<DeclaredField> fields = new ArrayList<>();
         if (!names.isArray()) {

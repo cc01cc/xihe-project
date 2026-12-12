@@ -23,25 +23,15 @@ import com.cc01cc.p.xihe.cp.policy.CapabilityAuthorities;
 import com.cc01cc.p.xihe.cp.chat.service.SessionService;
 import com.cc01cc.p.xihe.cp.workspace.service.WorkspaceService;
 
-/**
- * 入站鉴权与请求体取值 —— 谁在调用、是否内部服务、run/session 归属核对。
- *
- * <p>{@code authorize} 的 403 语义与 {@code runContext.covers(...)} 三条件是固定判据。</p>
- */
 public class McpProxyAuth {
-
     private static final Logger logger = LoggerFactory.getLogger(McpProxyController.class);
-
-    /** VIEWER 可调只读工具面（与 runtime 只读集对齐）。 */
     static final Set<String> VIEWER_READ_ONLY_TOOLS = Set.of(
             "read_file", "read_file_range", "list_directory", "get_file_info",
             "glob", "grep", "watch_directory", "extract_pdf_text");
-
     private final ObjectMapper objectMapper;
     private final WorkspaceService workspaceService;
     private final SessionService sessionService;
     private final McpProxySupport support;
-
     public McpProxyAuth(ObjectMapper objectMapper, WorkspaceService workspaceService,
             SessionService sessionService, McpProxySupport support) {
         this.objectMapper = objectMapper;
@@ -49,21 +39,18 @@ public class McpProxyAuth {
         this.sessionService = sessionService;
         this.support = support;
     }
-
     public AuthorizationResult authorize(HttpHeaders headers, String body) {
         if (headerValue(headers, "mcp-session-id") != null) {
             return AuthorizationResult.failure(support.problem(
                     HttpStatus.FORBIDDEN, "MCP_SESSION_INVALID",
                     "The logical MCP endpoint is stateless and does not accept mcp-session-id"));
         }
-
         String headerWorkspaceId = headerValue(headers, "X-Workspace-Id");
         String bodyWorkspaceId = bodyValue(body, "workspaceId");
         if (conflicts(headerWorkspaceId, bodyWorkspaceId)) {
             return AuthorizationResult.failure(support.problem(
                     HttpStatus.FORBIDDEN, "FORBIDDEN", "Workspace context does not match MCP session"));
         }
-
         String applicationSessionId = firstNonBlank(
                 headerValue(headers, "X-Session-Id"), bodyValue(body, "sessionId"));
         UUID applicationSessionUuid = null;
@@ -84,11 +71,9 @@ public class McpProxyAuth {
                 headerValue(headers, "X-User-Id"), bodyValue(body, "userId"));
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
         boolean internalService = isInternalService(authentication);
-
         String workspaceId;
         String userId;
         if (internalService) {
-            // The credential is the identity; a contradicting claim is refused, not overridden.
             var runContext = com.cc01cc.p.xihe.cp.auth.AgentRunTokenAuthentication.contextOf(authentication);
             String declaredWorkspaceId = firstNonBlank(headerWorkspaceId, bodyWorkspaceId);
             if (runContext.isPresent() && !runContext.orElseThrow().covers(declaredWorkspaceId, applicationSessionId)) {
@@ -98,14 +83,12 @@ public class McpProxyAuth {
             if (workspaceId == null) {
                 return AuthorizationResult.failure(support.problem(HttpStatus.BAD_REQUEST, "INVALID_REQUEST", "Workspace context is required"));
             }
-
             Workspace workspace;
             try {
                 workspace = workspaceService.requireActiveWorkspace(workspaceId);
             } catch (com.cc01cc.p.xihe.cp.config.CpApiException e) {
                 return AuthorizationResult.failure(support.problem(e.getStatus(), e.getCode(), e.getMessage()));
             }
-
             if (applicationSessionId != null) {
                 Optional<String> sessionOwner = sessionService.findMcpSessionOwner(
                         applicationSessionUuid, workspaceId, null);
@@ -122,7 +105,6 @@ public class McpProxyAuth {
                     return AuthorizationResult.failure(support.problem(
                             HttpStatus.FORBIDDEN, "FORBIDDEN", "User context requires an owned session"));
                 }
-                // The owner is the WS_OWNER binding (there is no workspaces.owner_id column).
                 userId = workspaceService.ownerIdOf(workspace.getId());
                 if (userId == null) {
                     return AuthorizationResult.failure(support.problem(HttpStatus.NOT_FOUND, "WORKSPACE_NOT_FOUND", "Workspace has no owner"));
@@ -130,9 +112,6 @@ public class McpProxyAuth {
             }
         } else {
             userId = TenantContext.getUserId();
-            // The tenant comes from the request context resolved by
-            // TenantContextInterceptor (header → token claim → default), not
-            // from a workspace claim on the user-level access token.
             String effectiveWorkspaceId = TenantContext.getWorkspaceId();
             if (userId == null || effectiveWorkspaceId == null) {
                 return AuthorizationResult.failure(support.problem(HttpStatus.UNAUTHORIZED, "AUTHORIZATION_REQUIRED", "Authorization required"));
@@ -159,24 +138,19 @@ public class McpProxyAuth {
                         HttpStatus.FORBIDDEN, "WORKSPACE_READ_ONLY", "Viewer cannot call this tool"));
             }
         }
-
         if (!workspaceService.isWorkspaceMember(workspaceId, userId)) {
             return AuthorizationResult.failure(support.problem(HttpStatus.NOT_FOUND, "WORKSPACE_NOT_FOUND", "Workspace not found"));
         }
-
         return AuthorizationResult.success(new AccessContext(
                 workspaceId, userId, applicationSessionId, internalService));
     }
-
     public boolean isInternalService(Authentication authentication) {
         return CapabilityAuthorities.hasCapability(authentication,
                 CapabilityAuthorities.CAP_INTERNAL_SERVICE);
     }
-
     public String headerValue(HttpHeaders headers, String name) {
         return firstNonBlank(headers.getFirst(name), null);
     }
-
     public String bodyValue(String body, String field) {
         if (body == null || body.isBlank()) {
             return null;
@@ -190,7 +164,6 @@ public class McpProxyAuth {
             return null;
         }
     }
-
     public String firstNonBlank(String... values) {
         for (String value : values) {
             if (value != null && !value.isBlank()) {
@@ -199,11 +172,9 @@ public class McpProxyAuth {
         }
         return null;
     }
-
     public boolean conflicts(String first, String second) {
         return first != null && second != null && !first.equals(second);
     }
-
     public String extractJsonPayload(String body) {
         if (body == null) {
             return "{}";
@@ -222,7 +193,6 @@ public class McpProxyAuth {
         }
         return trimmed;
     }
-
     public String extractMethod(String body) {
         try {
             JsonNode root = objectMapper.readTree(body);
@@ -232,7 +202,6 @@ public class McpProxyAuth {
             return "";
         }
     }
-
     public String extractToolName(String body) {
         try {
             JsonNode root = objectMapper.readTree(body);
@@ -246,7 +215,6 @@ public class McpProxyAuth {
             return null;
         }
     }
-
     public String extractBearerToken(HttpHeaders headers) {
         String auth = headers.getFirst("Authorization");
         if (auth != null && auth.startsWith("Bearer ")) {

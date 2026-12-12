@@ -6,17 +6,9 @@ import com.cc01cc.p.xihe.cp.provider.ProviderConnectionService;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.node.ObjectNode;
 
-/**
- * A Session admitted without a model bundle freezes {@code source=pinned}: the template ref only.
- * The target Run then resolves its own connection, so the frozen snapshot must carry the resolved
- * wire contract before dispatch — the Agent validates apiType and connection identity against it
- * and rejects a pinned snapshot that lacks them.
- */
 final class PinnedSnapshotBinder {
-
     private PinnedSnapshotBinder() {
     }
-
     static void bind(ChatRun run, ProviderConnectionService connections,
                      String providerConnectionId, Long connectionRevision) {
         JsonNode snapshot = run.getContextTemplateSnapshot();

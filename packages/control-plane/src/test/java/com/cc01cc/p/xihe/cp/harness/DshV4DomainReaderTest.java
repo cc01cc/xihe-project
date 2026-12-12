@@ -2,18 +2,14 @@ package com.cc01cc.p.xihe.cp.harness;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
-
 import java.nio.file.Path;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class DshV4DomainReaderTest {
-
     @TempDir
     Path temp;
-
     @Test
     void readsRootTreeTasksTodosEventsAndDiffSources() throws Throwable {
         Path file = temp.resolve("sessions/--H-test--/root");
@@ -41,10 +37,8 @@ class DshV4DomainReaderTest {
                         + "\"meta\":{\"diffs\":[{\"path\":\"a.txt\"}]}}}",
                 "{\"type\":\"assistant/message\",\"seq\":28,\"data\":{\"message\":{"
                         + "\"content\":[{\"type\":\"text\",\"text\":\"done\"}]}}}");
-
         DshV4Domain domain = new DshV4DomainReader()
                 .read(file.resolve("session.v4.jsonl.zstd"), "root");
-
         assertEquals("root", domain.sourceSessionId());
         assertEquals("", domain.session().parentSessionId());
         assertEquals(0, domain.session().delegationDepth());
@@ -77,7 +71,6 @@ class DshV4DomainReaderTest {
         assertTrue(tool.dataJson().contains("diffs"));
         assertTrue(tool.contentText().contains("diffs"));
     }
-
     @Test
     void childAndGrandchildKeepHeaderTreeFields() throws Throwable {
         Path child = temp.resolve("sessions/--H-test--/child");
@@ -86,12 +79,10 @@ class DshV4DomainReaderTest {
         Path grandchild = temp.resolve("sessions/--H-test--/grandchild");
         HarnessZstdFixture.write(grandchild.resolve("session.v4.jsonl.zstd"),
                 header("grandchild", "child", "subagent", 2));
-
         DshV4Domain childDomain = new DshV4DomainReader()
                 .read(child.resolve("session.v4.jsonl.zstd"), "child");
         DshV4Domain grandchildDomain = new DshV4DomainReader()
                 .read(grandchild.resolve("session.v4.jsonl.zstd"), "grandchild");
-
         assertEquals("root", childDomain.session().parentSessionId());
         assertEquals("subagent", childDomain.session().origin());
         assertEquals(1, childDomain.session().delegationDepth());
@@ -99,7 +90,6 @@ class DshV4DomainReaderTest {
         assertEquals("root", childDomain.edges().getFirst().parentSessionId());
         assertEquals(2, grandchildDomain.session().delegationDepth());
     }
-
     private static String header(String id, String parent, String origin, int depth) {
         return "{\"type\":\"session\",\"version\":4,\"id\":\"" + id + "\","
                 + (parent.isBlank() ? "" : "\"parentSession\":\"" + parent + "\","
@@ -107,7 +97,6 @@ class DshV4DomainReaderTest {
                 + "\"delegationDepth\":" + depth + ",\"createdAt\":1000,"
                 + "\"cwd\":\"H:/work\",\"agentPreset\":\"lead\"}";
     }
-
     private static String task(
             long seq, String teamId, String taskId, long revision,
             String status, boolean deleted) {

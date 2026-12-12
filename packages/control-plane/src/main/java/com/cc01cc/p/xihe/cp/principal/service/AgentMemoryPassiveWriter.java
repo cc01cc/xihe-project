@@ -1,7 +1,6 @@
 package com.cc01cc.p.xihe.cp.principal.service;
 
 import com.cc01cc.p.xihe.cp.chat.service.SessionParticipantService;
-
 import com.cc01cc.p.xihe.cp.principal.entity.AgentMemory;
 import com.cc01cc.p.xihe.cp.principal.entity.AgentPrincipal;
 import com.cc01cc.p.xihe.cp.chat.entity.Session;
@@ -12,51 +11,18 @@ import tools.jackson.databind.JsonNode;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
-
 import java.util.LinkedHashSet;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
-/**
- * The passive (system-side) memory writer — one candidate at most per
- * session end, and never an {@code active} row.
- *
- * <p>Attached to the <b>existing</b> compaction path ({@code ContextService.compact}): that flow already
- * produces the summary this writer reuses, so {@code passive=summary} adds no LLM call at all, and
- * {@code passive=judge} only adds the {@link PassiveMemoryJudge} yes/no question on the existing judge
- * transport. Both land through {@link AgentMemoryService#rememberPassive}, the single passive write
- * entry — there is no repository write in this class.</p>
- *
- * <p>Five rules this class exists to enforce:</p>
- * <ol>
- *   <li><b>Candidate only</b>: the origin is {@code passive.summary|passive.judge} and the service pairs
- *       it with {@code status=candidate}; the table's CHECK constraints make the pairing a database
- *       invariant.</li>
- *   <li><b>Opt-in and fail-closed</b>: {@code passive=off} (the default), {@code memory.enabled=false}, or
- *       a {@code types} list without {@code fact} all mean "write nothing" — a policy never writes by
- *       implication.</li>
- *   <li><b>Idempotent per session end</b>: the natural key is
- *       {@code source_ref = passive.<mode>:<sessionId>:<compaction cursor>}, probed before writing, so a
- *       retried/duplicated compaction cannot write twice even when the summary text differs.</li>
- *   <li><b>Non-blocking</b>: {@link #onCompaction} never throws — a passive write is a side effect of
- *       compaction and must not be able to fail the compaction, the summary or the run (same discipline
- *       as "missing ≠ failed" on the injection side).</li>
- *   <li><b>Observable</b>: exactly one structured line per attempt,
- *       {@code service=cp event=agent_memory_passive_write outcome=ok|skipped|failed reason=…}, and the
- *       summary text never appears in it (only lengths/ids).</li>
- * </ol>
- */
 @Service
 public class AgentMemoryPassiveWriter {
-
     private static final Logger logger = LoggerFactory.getLogger(AgentMemoryPassiveWriter.class);
-
     public static final String EVENT = "agent_memory_passive_write";
     public static final String OUTCOME_OK = "ok";
     public static final String OUTCOME_SKIPPED = "skipped";
     public static final String OUTCOME_FAILED = "failed";
-
     public static final String REASON_PASSIVE_OFF = "passive_off";
     public static final String REASON_MEMORY_DISABLED = "memory_disabled";
     public static final String REASON_TYPE_NOT_ALLOWED = "type_not_allowed";
@@ -69,27 +35,14 @@ public class AgentMemoryPassiveWriter {
     public static final String REASON_JUDGE_DECLINED = "judge_declined";
     public static final String REASON_JUDGE_UNAVAILABLE = "judge_unavailable";
     public static final String REASON_UNEXPECTED = "unexpected_failure";
-    /** The success reason: exactly what landed (a candidate row). */
     public static final String REASON_WRITTEN = "candidate_written";
-
-    /**
-     * The one type a compaction summary may become: it is knowledge about the work, not "who you are".
-     *
-     * <p>The model-config document still classifies writes by type ({@code memory.types}) while storage
-     * has no type column, so this value is consulted <b>only</b> as the policy gate. That keeps the
-     * passive channel's behaviour identical to what the policy document declares.</p>
-     */
     public static final String LEGACY_POLICY_TYPE = "fact";
-
-    /** How the candidate is marked when the summary is longer than the content bound. */
     static final String TRUNCATION_MARKER = " …[truncated]";
-
     private final SessionRepository sessions;
     private final AgentPrincipalRepository principals;
     private final AgentMemoryService memoryService;
     private final PassiveMemoryJudge judge;
     private final SessionParticipantService sessionParticipantService;
-
     public AgentMemoryPassiveWriter(SessionRepository sessions, AgentPrincipalRepository principals,
                                     AgentMemoryService memoryService, PassiveMemoryJudge judge,
                                     SessionParticipantService sessionParticipantService) {
@@ -99,17 +52,8 @@ public class AgentMemoryPassiveWriter {
         this.judge = judge;
         this.sessionParticipantService = sessionParticipantService;
     }
-
-    /**
-     * One session end, as seen by the compaction flow.
-     *
-     * @param cursor the compaction cursor ({@code up_to_sequence}) — part of the idempotency key
-     * @param summary the summary that was actually applied (already shrink-validated by the caller)
-     */
     public record CompactionEnd(String sessionId, String workspaceId, String trigger, long cursor,
                                 String summary) {}
-
-    /** The passive path in one call. Never throws; see rule 4 of the class contract. */
     public void onCompaction(CompactionEnd end) {
         if (end == null) {
             return;
@@ -124,24 +68,12 @@ public class AgentMemoryPassiveWriter {
                 return;
             }
             Session session = sessions.findById(sessionUuid).orElse(null);
-            // The bisection criterion, written here because this
-            // is the one read point where "who is the principal?" is not obvious.
-            //   - Run-side principal (this Run's responder/attribution/cap) → chat_runs.agent_principal_id.
-            //   - Session-view identity (the conversation's default responder, no Run in hand) → the
-            //     Session's default-TO participant, which is what SessionPathView reads too.
-            // A compaction end carries no Run — it is a whole-Session lifecycle event — so this is the
-            // second case: the passive memory row belongs to the conversation's default TO, never the
-            // Session column. Empty default TO ⇒ skip, not a failure (rule 4).
             principalId = session == null ? null
                     : sessionParticipantService.responderPrincipalIdFor(sessionUuid, null);
             if (principalId == null) {
-                // A session without a bound subject has no memory to write into; missing ≠ failure.
                 skip(end, null, null, REASON_NO_PRINCIPAL);
                 return;
             }
-            // The durable audit row is keyed by a USER (fk_audit_logs_user), and the honest actor of a
-            // passive write is the session owner whose session produced it — not the subject, whose id
-            // is not a user.
             String auditActor = session.getUserId();
             if (auditActor == null || auditActor.isBlank()) {
                 skip(end, principalId, null, REASON_NO_SESSION_OWNER);
@@ -189,7 +121,6 @@ public class AgentMemoryPassiveWriter {
                     new AgentMemoryService.PassiveWrite(principalId, workspaceId, content,
                             origin, sourceRef, auditActor));
             if (written.isEmpty()) {
-                // An active row already holds this assertion: the passive path must not touch it.
                 skip(end, principalId, origin, REASON_ALREADY_ACTIVE);
                 return;
             }
@@ -197,16 +128,12 @@ public class AgentMemoryPassiveWriter {
                     written.get().getId() == null ? null : written.get().getId().toString(),
                     content.length());
         } catch (Exception failure) {
-            // Rule 4: swallow, but never silently — one structured line with the failure class only
-            // (untrusted summary text must not reach the logs, and no content is included).
             logger.warn("[LIFECYCLE] service=cp event={} outcome={} reason={} sessionId={} principalId={} "
                             + "origin={} trigger={} cursor={} error={}", EVENT, OUTCOME_FAILED,
                     REASON_UNEXPECTED, end.sessionId(), principalId, origin, end.trigger(), end.cursor(),
                     failure.getClass().getSimpleName());
         }
     }
-
-    /** The candidate text: normalised, bounded to the content limit with an explicit truncation marker. */
     static String passiveContent(String summary) {
         String normalized = AgentMemoryNormalizer.normalize(summary == null ? "" : summary);
         if (normalized.isEmpty()) {
@@ -218,10 +145,8 @@ public class AgentMemoryPassiveWriter {
         int keep = AgentMemory.MAX_CONTENT_LENGTH - TRUNCATION_MARKER.length();
         return normalized.substring(0, keep) + TRUNCATION_MARKER;
     }
-
     private void skip(CompactionEnd end, UUID principalId, String origin, String reason) {
         if (REASON_PASSIVE_OFF.equals(reason)) {
-            // The documented default: one line per compaction at debug keeps the info lane quiet.
             if (logger.isDebugEnabled()) {
                 logDebug(OUTCOME_SKIPPED, reason, end, principalId, origin, null, 0);
             }
@@ -229,21 +154,18 @@ public class AgentMemoryPassiveWriter {
         }
         log(OUTCOME_SKIPPED, reason, end, principalId, origin, null, 0);
     }
-
     private void log(String outcome, String reason, CompactionEnd end, UUID principalId, String origin,
                      String memoryId, int contentChars) {
         logger.info("[LIFECYCLE] service=cp event={} outcome={} reason={} sessionId={} principalId={} "
                         + "origin={} memoryId={} trigger={} cursor={} contentChars={}", EVENT, outcome, reason,
                 end.sessionId(), principalId, origin, memoryId, end.trigger(), end.cursor(), contentChars);
     }
-
     private void logDebug(String outcome, String reason, CompactionEnd end, UUID principalId, String origin,
                           String memoryId, int contentChars) {
         logger.debug("[LIFECYCLE] service=cp event={} outcome={} reason={} sessionId={} principalId={} "
                         + "origin={} memoryId={} trigger={} cursor={} contentChars={}", EVENT, outcome, reason,
                 end.sessionId(), principalId, origin, memoryId, end.trigger(), end.cursor(), contentChars);
     }
-
     private static UUID uuidOrNull(String raw) {
         if (raw == null || raw.isBlank()) {
             return null;
@@ -254,14 +176,7 @@ public class AgentMemoryPassiveWriter {
             return null;
         }
     }
-
-    /**
-     * The subset of {@code contextPolicy} this writer reads. Parsed defensively (a hand-edited or older
-     * document must not throw); {@link ContextPolicyValidator} is still the single write-side gate, so a
-     * value outside the frozen vocabulary cannot appear here.
-     */
     record MemoryPolicy(boolean enabled, String passive, Set<String> types) {
-
         static MemoryPolicy of(JsonNode contextPolicy) {
             JsonNode memory = contextPolicy != null && contextPolicy.isObject()
                     ? contextPolicy.get("memory") : null;

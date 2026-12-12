@@ -2,7 +2,6 @@ package com.cc01cc.p.xihe.cp.chat;
 
 import com.cc01cc.p.xihe.cp.support.TestAgentPrincipals;
 import com.cc01cc.p.xihe.cp.integration.WorkspaceFixture;
-
 import com.cc01cc.p.xihe.cp.AbstractIntegrationTest;
 import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.principal.entity.AgentPrincipal;
@@ -34,7 +33,6 @@ import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.transaction.PlatformTransactionManager;
-
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
@@ -43,7 +41,6 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -53,11 +50,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
 
-/**
- * The terminal transaction's durable faces are the
- * ChatRun row, its {@code chat_run_history} row, the child waiting link and the
- * Inbox notice; there is no Operation settlement face.
- */
 class TerminalTransactionCoreIntegrationTest extends AbstractIntegrationTest {
     @Autowired private UserRepository userRepository;
     @Autowired private WorkspaceRepository workspaceRepository;
@@ -74,17 +66,14 @@ class TerminalTransactionCoreIntegrationTest extends AbstractIntegrationTest {
     @Autowired private JdbcTemplate jdbcTemplate;
     @Autowired private PlatformTransactionManager transactionManager;
     @Autowired private com.cc01cc.p.xihe.cp.mcp.repository.McpInvocationRepository mcpInvocationRepository;
-
     @MockitoSpyBean
     private ChatRunHistoryWriter historyWriter;
     @MockitoSpyBean
     private TriggerEventStore triggerEventStore;
-
     private String userId;
     private String workspaceId;
     private UUID principalId;
     private JsonNode permissionSnapshot;
-
     @BeforeEach
     void createTenant() {
         User user = userRepository.save(new User("terminal-" + UUID.randomUUID() + "@test.com",
@@ -93,7 +82,6 @@ class TerminalTransactionCoreIntegrationTest extends AbstractIntegrationTest {
         Workspace workspace = workspaceFixture.createOwnedWorkspace("Terminal transaction test", userId);
         workspaceId = workspace.getId().toString();
         workspaceFixture.bindWorkspaceRole(workspaceId, userId, WorkspaceRole.OWNER);
-
         AgentPrincipal principal = TestAgentPrincipals.newUserAgentPrincipal(UUID.fromString(userId));
         principal.setName("Terminal test principal");
         principal.setCreatedByUserId(userId);
@@ -105,7 +93,6 @@ class TerminalTransactionCoreIntegrationTest extends AbstractIntegrationTest {
         workspaceAgentRepository.saveAndFlush(
                 new WorkspaceAgent(principalId.toString(), workspaceId, permissionSnapshot));
     }
-
     @Test
     void baselineTerminalColumnsAndHistoryAreMapped() {
         assertEquals(1, jdbcTemplate.queryForObject(
@@ -129,14 +116,11 @@ class TerminalTransactionCoreIntegrationTest extends AbstractIntegrationTest {
                 Integer.class),
                 "the terminal columns and history table are part of the baseline chain");
     }
-
     @Test
     void rootTerminalCommitsRunTimestampAndHistoryTogether() {
         RunFixture root = createRun(createSession("root", null, null));
-
         ChatRunTerminalService.TerminalResult result = terminalService.terminalize(
                 request(root, "succeeded", "success", null, ChatRunTerminalService.TerminalSource.STREAM));
-
         assertTrue(result.committed());
         ChatRun terminalRun = chatRunRepository.findById(root.run().getId()).orElseThrow();
         assertEquals("succeeded", terminalRun.getStatus());
@@ -149,15 +133,12 @@ class TerminalTransactionCoreIntegrationTest extends AbstractIntegrationTest {
         assertEquals("succeeded", history.get(0).getToStatus());
         assertEquals("success", history.get(0).getTerminalOutcome());
     }
-
     @Test
     void childTerminalCommitsHistoryAndClearsWaitingLink() {
         SpawnFixture fixture = createSpawnFixture(true);
-
         ChatRunTerminalService.TerminalResult result = terminalService.terminalize(
                 request(fixture.child(), "succeeded", "success", null,
                         ChatRunTerminalService.TerminalSource.STREAM));
-
         assertTrue(result.committed());
         ChatRun child = chatRunRepository.findById(fixture.child().run().getId()).orElseThrow();
         assertEquals("succeeded", child.getStatus());
@@ -168,39 +149,31 @@ class TerminalTransactionCoreIntegrationTest extends AbstractIntegrationTest {
         assertEquals("running", chatRunRepository.findById(fixture.parent().run().getId())
                 .orElseThrow().getStatus(), "child terminal must not touch the parent run");
     }
-
     @Test
     void parentTerminalPreservesChildWaitingLinkUntilChildSettlesIt() {
         SpawnFixture fixture = createSpawnFixture(true);
-
         assertTrue(terminalService.terminalize(request(fixture.parent(), "succeeded", "success", null,
                 ChatRunTerminalService.TerminalSource.STREAM)).committed());
         ChatRun liveChild = chatRunRepository.findById(fixture.child().run().getId()).orElseThrow();
         assertEquals(fixture.parent().run().getId().toString(), liveChild.getWaitingOnRunId(),
                 "parent Run terminal must not clear a still-live child link");
-
         assertTrue(terminalService.terminalize(request(fixture.child(), "succeeded", "success", null,
                 ChatRunTerminalService.TerminalSource.STREAM)).committed());
-
         ChatRun settled = chatRunRepository.findById(fixture.child().run().getId()).orElseThrow();
         assertNull(settled.getWaitingOnRunId());
         assertNull(settled.getWaitingToolCallId());
         assertEquals(1, historyRepository.findByRunIdOrderBySequenceAsc(settled.getId()).size());
         assertEquals(1, historyRepository.findByRunIdOrderBySequenceAsc(fixture.parent().run().getId()).size());
     }
-
     @Test
     void childTerminalDoesNotMutateParentRun() {
         SpawnFixture fixture = createSpawnFixture(true);
-
         assertTrue(terminalService.terminalize(request(fixture.parent(), "succeeded", "success", null,
                 ChatRunTerminalService.TerminalSource.STREAM)).committed());
         int parentHistoryCount = historyRepository.findByRunIdOrderBySequenceAsc(
                 fixture.parent().run().getId()).size();
-
         assertTrue(terminalService.terminalize(request(fixture.child(), "failed", "error", "CHILD_TERMINAL_ERROR",
                 ChatRunTerminalService.TerminalSource.STREAM)).committed());
-
         assertEquals(parentHistoryCount, historyRepository.findByRunIdOrderBySequenceAsc(
                 fixture.parent().run().getId()).size(),
                 "child settlement must not write terminal history for the parent run");
@@ -209,30 +182,24 @@ class TerminalTransactionCoreIntegrationTest extends AbstractIntegrationTest {
         assertEquals("failed", chatRunRepository.findById(fixture.child().run().getId())
                 .orElseThrow().getStatus());
     }
-
     @Test
     void deletedParentAllowsChildLocalTerminalCommit() {
         SpawnFixture fixture = createSpawnFixture(true);
         sessionService.delete(fixture.parent().session().getId().toString(), userId, workspaceId);
-
         ChatRunTerminalService.TerminalResult result = terminalService.terminalize(
                 request(fixture.child(), "succeeded", "success", null,
                         ChatRunTerminalService.TerminalSource.STREAM));
-
         assertTrue(result.committed());
         assertTrue(sessionRepository.findById(fixture.child().session().getId()).isPresent());
         assertEquals("succeeded", chatRunRepository.findById(fixture.child().run().getId()).orElseThrow().getStatus());
         assertEquals(1, historyRepository.findByRunIdOrderBySequenceAsc(fixture.child().run().getId()).size());
     }
-
     @Test
     void liveParentWithoutWaitingLinkRollsBackTerminalTransition() {
         SpawnFixture fixture = createSpawnFixture(false);
-
         CpApiException failure = assertThrows(CpApiException.class, () -> terminalService.terminalize(
                 request(fixture.child(), "succeeded", "success", null,
                         ChatRunTerminalService.TerminalSource.STREAM)));
-
         assertEquals("RUN_TERMINAL_INVARIANT_VIOLATION", failure.getCode());
         ChatRun child = chatRunRepository.findById(fixture.child().run().getId()).orElseThrow();
         assertEquals("running", child.getStatus());
@@ -242,16 +209,13 @@ class TerminalTransactionCoreIntegrationTest extends AbstractIntegrationTest {
         assertEquals("running", chatRunRepository.findById(fixture.parent().run().getId())
                 .orElseThrow().getStatus());
     }
-
     @Test
     void laterUserRunInsideSpawnSessionTerminatesWithoutJoiningItsCreator() {
         SpawnFixture fixture = createSpawnFixture(true);
         RunFixture laterUserRun = createRun(fixture.child().session());
-
         ChatRunTerminalService.TerminalResult result = terminalService.terminalize(
                 request(laterUserRun, "succeeded", "success", null,
                         ChatRunTerminalService.TerminalSource.STREAM));
-
         assertTrue(result.committed());
         assertEquals("succeeded", chatRunRepository.findById(laterUserRun.run().getId())
                 .orElseThrow().getStatus());
@@ -262,42 +226,35 @@ class TerminalTransactionCoreIntegrationTest extends AbstractIntegrationTest {
                 "SELECT count(*) FROM inbox WHERE to_session_id = ?",
                 Integer.class, fixture.parent().session().getId()));
     }
-
     @Test
     void historyWriteFailureRollsBackRunAndParentLink() {
         SpawnFixture fixture = createSpawnFixture(true);
         doThrow(new IllegalStateException("forced history failure"))
                 .when(historyWriter)
                 .append(any(), any(), any(), any(), any(), any(), any(), any(), any(), any());
-
         assertThrows(IllegalStateException.class, () -> terminalService.terminalize(
                 request(fixture.child(), "succeeded", "success", null,
                         ChatRunTerminalService.TerminalSource.STREAM)));
-
         ChatRun child = chatRunRepository.findById(fixture.child().run().getId()).orElseThrow();
         assertEquals("running", child.getStatus());
         assertNull(child.getTerminalAt());
         assertNotNull(child.getWaitingOnRunId(), "a failed history write rolls the link settlement back");
         assertTrue(historyRepository.findByRunIdOrderBySequenceAsc(child.getId()).isEmpty());
     }
-
     @Test
     void triggerEventInsertFailureRollsBackTerminalAndHistory() {
         RunFixture root = createRun(createSession("trigger-failure-root", null, null));
         doThrow(new DataAccessResourceFailureException("forced trigger event failure"))
                 .when(triggerEventStore).insertOrGet(any());
-
         assertThrows(DataAccessException.class, () -> terminalService.terminalize(
                 request(root, "succeeded", "success", null,
                         ChatRunTerminalService.TerminalSource.STREAM)));
-
         ChatRun run = chatRunRepository.findById(root.run().getId()).orElseThrow();
         assertEquals("running", run.getStatus());
         assertNull(run.getTerminalAt());
         assertTrue(historyRepository.findByRunIdOrderBySequenceAsc(run.getId()).isEmpty());
         assertEquals(0, terminalEventCount(root.run().getId().toString()));
     }
-
     @Test
     void concurrentTerminalRequestsHaveOneCasWinner() throws Exception {
         RunFixture root = createRun(createSession("cas-winner-root", null, null));
@@ -323,7 +280,6 @@ class TerminalTransactionCoreIntegrationTest extends AbstractIntegrationTest {
             ChatRunTerminalService.TerminalResult failureResult = failure.get(15, TimeUnit.SECONDS);
             assertEquals(1L, List.of(successResult, failureResult).stream()
                     .filter(ChatRunTerminalService.TerminalResult::committed).count());
-
             ChatRun terminal = chatRunRepository.findById(root.run().getId()).orElseThrow();
             assertTrue(List.of("succeeded", "failed").contains(terminal.getStatus()));
             assertNotNull(terminal.getTerminalAt());
@@ -336,7 +292,6 @@ class TerminalTransactionCoreIntegrationTest extends AbstractIntegrationTest {
             executor.shutdownNow();
         }
     }
-
     @Test
     void terminalRunBlocksInvocationCallerGate() {
         RunFixture root = createRun(createSession("late-writer-root", null, null));
@@ -344,15 +299,11 @@ class TerminalTransactionCoreIntegrationTest extends AbstractIntegrationTest {
         SpawnTestSupport.seedAgentInvocation(mcpInvocationRepository,
                 root.session().getId().toString(), root.run().getId().toString(), workspaceId, userId,
                 toolCallId, "mcp__test", "{}");
-
         assertTrue(grantAuthorizationService.hasCurrentAgentToolCall(userId, workspaceId,
                 root.session().getId().toString(), root.run().getId().toString(), toolCallId, "mcp__test"),
                 "a live run authorizes its own durable tool call");
-
         assertTrue(terminalService.terminalize(request(root, "succeeded", "success", null,
                 ChatRunTerminalService.TerminalSource.STREAM)).committed());
-
-        // The durable caller gate is the run lease + invocation scope.
         assertFalse(grantAuthorizationService.hasCurrentAgentToolCall(userId, workspaceId,
                 root.session().getId().toString(), root.run().getId().toString(), toolCallId, "mcp__test"),
                 "a terminal run must fail the durable caller gate closed");
@@ -360,7 +311,6 @@ class TerminalTransactionCoreIntegrationTest extends AbstractIntegrationTest {
                 .findByRunIdAndToolCallIdAndSource(root.run().getId().toString(), toolCallId, "agent")
                 .orElseThrow().getStatus());
     }
-
     private RunFixture createRun(Session session) {
         String runId = UUID.randomUUID().toString();
         String requestId = UUID.randomUUID().toString();
@@ -370,11 +320,9 @@ class TerminalTransactionCoreIntegrationTest extends AbstractIntegrationTest {
         run = chatRunRepository.saveAndFlush(run);
         return new RunFixture(session, run);
     }
-
     private SpawnFixture createSpawnFixture(boolean createWaitingLink) {
         RunFixture parent = createRun(createSession("parent", null, null));
         String toolCallId = UUID.randomUUID().toString();
-
         Session childSession = createSession("child", Session.KIND_SPAWN, parent);
         RunFixture child = createRun(childSession);
         String assistantMessageId = UUID.randomUUID().toString();
@@ -382,14 +330,12 @@ class TerminalTransactionCoreIntegrationTest extends AbstractIntegrationTest {
         updatedChild.setAssistantMessageId(assistantMessageId);
         updatedChild.setOrigin(ChatRun.ORIGIN_SPAWN);
         if (createWaitingLink) {
-            // The waiting link belongs to the child ChatRun.
             updatedChild.setWaitingOnRunId(parent.run().getId().toString());
             updatedChild.setWaitingToolCallId(toolCallId);
         }
         chatRunRepository.saveAndFlush(updatedChild);
         return new SpawnFixture(parent, child, assistantMessageId, toolCallId);
     }
-
     private Session createSession(String title, String kind, RunFixture parent) {
         Session session = new Session(workspaceId, userId, title);
         session.setId(UUID.randomUUID());
@@ -404,7 +350,6 @@ class TerminalTransactionCoreIntegrationTest extends AbstractIntegrationTest {
         bindPrimaryParticipant(saved.getId().toString(), principalId.toString());
         return saved;
     }
-
     private ChatRunTerminalService.TerminalRequest request(RunFixture run, String status,
                                                            String outcome, String errorCode,
                                                            ChatRunTerminalService.TerminalSource mode) {
@@ -413,17 +358,14 @@ class TerminalTransactionCoreIntegrationTest extends AbstractIntegrationTest {
                 List.of(run.run().getStatus()), status, outcome, errorCode, detail,
                 run.run().getTokenCount(), run.run().getAssistantChars(), mode, List.of());
     }
-
     private Session createSession(String title) {
         return createSession(title, null, null);
     }
-
     private int terminalEventCount(String runId) {
         return jdbcTemplate.queryForObject(
                 "SELECT count(*) FROM trigger_events WHERE event_key = ?",
                 Integer.class, "chat.run.terminal:" + runId);
     }
-
     private ArrayNode capabilitySnapshot() {
         ArrayNode caps = objectMapper.createArrayNode();
         ObjectNode read = objectMapper.createObjectNode();
@@ -431,9 +373,7 @@ class TerminalTransactionCoreIntegrationTest extends AbstractIntegrationTest {
         caps.add(read);
         return caps;
     }
-
     private record RunFixture(Session session, ChatRun run) {}
-
     private record SpawnFixture(RunFixture parent, RunFixture child,
                                 String childAssistantMessageId, String toolCallId) {}
 }

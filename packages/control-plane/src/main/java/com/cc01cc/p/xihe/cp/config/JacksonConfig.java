@@ -7,7 +7,6 @@ import tools.jackson.databind.cfg.DateTimeFeature;
 
 @Configuration
 public class JacksonConfig {
-
     @Bean
     JsonMapperBuilderCustomizer jacksonDateDefaults() {
         return builder -> builder.disable(DateTimeFeature.WRITE_DATES_AS_TIMESTAMPS);

@@ -3,7 +3,6 @@ package com.cc01cc.p.xihe.cp.harness;
 import org.sqlite.SQLiteConfig;
 import org.sqlite.SQLiteJDBCLoader;
 import org.sqlite.SQLiteOpenMode;
-
 import java.io.IOException;
 import java.math.BigDecimal;
 import java.nio.file.Files;
@@ -21,21 +20,10 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-/**
- * Read-only SQLite access through the bundled sqlite-jdbc driver.
- *
- * <p>The importer opens arbitrary historical harness stores only. Both the
- * SQLite URI ({@code mode=ro}) and {@code PRAGMA query_only=ON} enforce that
- * contract; there is no writable fallback. The bundled Windows/Linux natives
- * remove the old dependency on {@code winsqlite3.dll} or {@code libsqlite3.so}.
- */
 final class HarnessSqlite {
-
     private static final int BUSY_TIMEOUT_MILLIS = 3_000;
-
     private HarnessSqlite() {
     }
-
     static boolean available() {
         try {
             Class.forName("org.sqlite.JDBC");
@@ -44,11 +32,9 @@ final class HarnessSqlite {
             return false;
         }
     }
-
     static String unavailableReason() {
         return "SQLITE_DRIVER_UNAVAILABLE";
     }
-
     static Database openReadOnly(Path path) throws IOException {
         if (!available()) {
             throw new IOException(unavailableReason());
@@ -63,16 +49,12 @@ final class HarnessSqlite {
         }
         return Database.open(absolute);
     }
-
     static final class Database implements AutoCloseable {
-
         private final Connection connection;
         private boolean closed;
-
         private Database(Connection connection) {
             this.connection = connection;
         }
-
         List<Map<String, Object>> query(String sql, Object... parameters) throws IOException {
             if (closed) {
                 throw new IOException("SQLite connection is closed");
@@ -100,7 +82,6 @@ final class HarnessSqlite {
                 throw new IOException("SQLite query failed: " + detail(error), error);
             }
         }
-
         private static void bind(PreparedStatement statement, Object[] parameters)
                 throws SQLException {
             if (parameters == null) {
@@ -121,7 +102,6 @@ final class HarnessSqlite {
                 }
             }
         }
-
         private static Object value(ResultSet results, int column) throws SQLException {
             Object value = results.getObject(column);
             if (value == null || value instanceof String || value instanceof byte[]) {
@@ -137,12 +117,10 @@ final class HarnessSqlite {
             }
             return value;
         }
-
         private static String detail(SQLException error) {
             String message = error.getMessage();
             return message == null || message.isBlank() ? error.getClass().getSimpleName() : message;
         }
-
         private static Database open(Path path) throws IOException {
             SQLiteConfig config = new SQLiteConfig();
             config.setReadOnly(true);
@@ -163,7 +141,6 @@ final class HarnessSqlite {
                         "Could not open SQLite source: " + detail(error), error);
             }
         }
-
         private static void closeAfterFailure(Connection connection) {
             if (connection == null) {
                 return;
@@ -174,7 +151,6 @@ final class HarnessSqlite {
                 throw new IllegalStateException("Could not close failed SQLite connection", error);
             }
         }
-
         @Override
         public void close() throws IOException {
             if (closed) {

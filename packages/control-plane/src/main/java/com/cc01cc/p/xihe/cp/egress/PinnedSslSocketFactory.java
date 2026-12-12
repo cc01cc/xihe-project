@@ -12,24 +12,11 @@ import java.net.SocketTimeoutException;
 import java.util.Locale;
 import java.util.concurrent.TimeUnit;
 
-/**
- * HTTPS socket factory that connects the raw TCP socket to a previously
- * validated address, then lets the platform TLS factory wrap that exact socket.
- *
- * <p>{@code HttpsClient} first asks this factory for an unconnected socket,
- * then calls {@code connect()} with the URL host. The returned socket is
- * already connected to the pinned IP; its {@code connect()} override is a
- * no-op for the same port. TLS layering receives the original hostname, so SNI
- * and the default hostname verifier still validate the certificate against the
- * URL, not the IP.</p>
- */
 final class PinnedSslSocketFactory extends SSLSocketFactory {
-
     private final OutboundTarget target;
     private final SSLSocketFactory delegate;
     private final int connectTimeoutMillis;
     private final Runnable onRawSocketCreation;
-
     PinnedSslSocketFactory(OutboundTarget target, SSLSocketFactory delegate,
                            int connectTimeoutMillis, Runnable onRawSocketCreation) {
         this.target = target;
@@ -37,7 +24,6 @@ final class PinnedSslSocketFactory extends SSLSocketFactory {
         this.connectTimeoutMillis = Math.max(1, connectTimeoutMillis);
         this.onRawSocketCreation = onRawSocketCreation;
     }
-
     @Override
     public Socket createSocket() throws IOException {
         onRawSocketCreation.run();
@@ -62,7 +48,6 @@ final class PinnedSslSocketFactory extends SSLSocketFactory {
         }
         throw new IOException("outbound target has no pinned addresses");
     }
-
     private static int remainingMillis(long deadlineNanos) {
         long remaining = TimeUnit.NANOSECONDS.toMillis(deadlineNanos - System.nanoTime());
         if (remaining <= 0) {
@@ -70,7 +55,6 @@ final class PinnedSslSocketFactory extends SSLSocketFactory {
         }
         return (int) Math.min(Integer.MAX_VALUE, remaining);
     }
-
     @Override
     public Socket createSocket(Socket socket, String host, int port, boolean autoClose)
             throws IOException {
@@ -82,39 +66,32 @@ final class PinnedSslSocketFactory extends SSLSocketFactory {
         }
         return delegate.createSocket(socket, host, port, autoClose);
     }
-
     @Override
     public Socket createSocket(String host, int port) throws IOException {
         throw new IOException("direct hostname sockets are not allowed by the pinned transport");
     }
-
     @Override
     public Socket createSocket(String host, int port, InetAddress localHost, int localPort)
             throws IOException {
         throw new IOException("direct hostname sockets are not allowed by the pinned transport");
     }
-
     @Override
     public Socket createSocket(InetAddress host, int port) throws IOException {
         throw new IOException("direct address sockets are not allowed by the pinned transport");
     }
-
     @Override
     public Socket createSocket(InetAddress address, int port, InetAddress localAddress,
                                int localPort) throws IOException {
         throw new IOException("direct address sockets are not allowed by the pinned transport");
     }
-
     @Override
     public String[] getDefaultCipherSuites() {
         return delegate.getDefaultCipherSuites();
     }
-
     @Override
     public String[] getSupportedCipherSuites() {
         return delegate.getSupportedCipherSuites();
     }
-
     private static String normalizeHost(String host) {
         if (host == null) {
             return "";
@@ -125,29 +102,18 @@ final class PinnedSslSocketFactory extends SSLSocketFactory {
         }
         return normalized;
     }
-
     private static void closeQuietly(Socket socket) {
         try {
             socket.close();
         } catch (IOException ignored) {
-            // The next address is more useful than a close failure.
         }
     }
-
-    /**
-     * A socket already connected by {@link #createSocket()}. {@code NetworkClient}
-     * calls {@code connect()} once more with the URL host; this override keeps
-     * that call from throwing "already connected" and never resolves the host.
-     */
     private static final class PinnedSocket extends Socket {
-
         private final int pinnedPort;
-
         private PinnedSocket(int pinnedPort) {
             super(Proxy.NO_PROXY);
             this.pinnedPort = pinnedPort;
         }
-
         @Override
         public void connect(SocketAddress endpoint, int timeout) throws IOException {
             if (isConnected()) {
@@ -159,7 +125,6 @@ final class PinnedSslSocketFactory extends SSLSocketFactory {
             }
             super.connect(endpoint, timeout);
         }
-
         @Override
         public void connect(SocketAddress endpoint) throws IOException {
             connect(endpoint, 0);

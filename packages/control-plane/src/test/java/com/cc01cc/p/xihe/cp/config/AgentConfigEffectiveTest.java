@@ -9,32 +9,21 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 
-/**
- * The agent-config domain is mixed: runtime keys participate in the merged
- * effective view, while per-layer template lists and undeclared rows do not.
- */
 class AgentConfigEffectiveTest extends AbstractIntegrationTest {
-
     @Autowired
     private ConfigService configService;
-
     @Autowired
     private ConfigJpaRepository configRepository;
-
     @Autowired
     private WorkspaceFixture workspaceFixture;
-
     @Autowired
     private JwtTokenProvider jwtTokenProvider;
-
     @Test
     void effectiveMergesRuntimeKeysAndExcludesNonEffectiveKeys() {
         ResponseEntity<Map> registration = restClient.postForEntity(
@@ -49,7 +38,6 @@ class AgentConfigEffectiveTest extends AbstractIntegrationTest {
         UUID workspace = workspaceFixture
                 .createOwnedWorkspace("Agent config effective", userId)
                 .getId();
-
         configService.putLayer("instance", "agent-config",
                 Map.of("runMaxTurns", "25", "presets", "[]", "templates", "[]"),
                 "admin", null, null);
@@ -67,14 +55,12 @@ class AgentConfigEffectiveTest extends AbstractIntegrationTest {
         unknown.setConfigValue("ignored");
         unknown.setUpdatedBy("tester");
         configRepository.save(unknown);
-
         ConfigService.EffectiveConfig instance =
                 configService.effective("agent-config", null, null);
         ConfigService.EffectiveConfig userEffective =
                 configService.effective("agent-config", user, null);
         ConfigService.EffectiveConfig workspaceEffective =
                 configService.effective("agent-config", user, workspace);
-
         assertEquals("25", instance.entries().get("runMaxTurns"));
         assertEquals("10", userEffective.entries().get("runMaxTurns"));
         assertEquals("5", workspaceEffective.entries().get("runMaxTurns"));

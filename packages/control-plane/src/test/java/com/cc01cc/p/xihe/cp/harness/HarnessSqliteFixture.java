@@ -6,12 +6,9 @@ import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.Statement;
 
-/** Test-only SQLite writer used to build tiny read-only adapter fixtures. */
 final class HarnessSqliteFixture {
-
     private HarnessSqliteFixture() {
     }
-
     static void create(Path path, String... statements) throws Exception {
         Path absolute = path.toAbsolutePath().normalize();
         Files.createDirectories(absolute.getParent());
@@ -24,7 +21,6 @@ final class HarnessSqliteFixture {
             }
         }
     }
-
     static String q(String value) {
         return "'" + (value == null ? "" : value.replace("'", "''")) + "'";
     }

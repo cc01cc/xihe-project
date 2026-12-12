@@ -6,7 +6,6 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
-
 import javax.sql.DataSource;
 import java.sql.Connection;
 import java.sql.SQLException;
@@ -18,48 +17,23 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * The "(domain, config_key) is unique" rule behind
- * {@link ConfigLockService#upsert}'s {@code catch (DataIntegrityViolationException)} lives in
- * PostgreSQL ({@code uq_config_locks_key}), never in Java.
- *
- * <p>The H2 lane runs {@code create-drop} with Flyway off, so {@code ConfigLockServiceTest} can only
- * reach the <em>revision CAS</em> conflict in {@code ConfigLockAdminService}; the constraint-backed
- * branch had no coverage in any lane. This class pins the constraint itself: it exists, it rejects a
- * second row, it rejects the loser of a real two-connection race, and Spring surfaces that rejection
- * as exactly the exception type the service catch handles.
- *
- * <p>Mutation check (local only, never committed as a schema change): run with
- * a dedicated {@code -D} switch to drop the constraint in this class's own cloned database
- * before each test. The four constraint-side tests must then go red; the advisory-lock test stays
- * green because it exercises the application path, not the constraint.
- *
- * <p>Extends {@link AbstractIntegrationTest} rather than the reusable-context pilot base on purpose:
- * that base excludes classes with concurrency (its javadoc §4), and two of these tests race threads.
- */
 class ConfigLockUniqueConstraintPgTest extends AbstractIntegrationTest {
-
     private static final String DOMAIN = "rag";
     private static final String CONSTRAINT = "uq_config_locks_key";
     private static final String INSERT =
             "INSERT INTO config_locks (id, domain, config_key, mode, reason, updated_by) "
                     + "VALUES (gen_random_uuid(), ?, ?, 'write_guard', 'task-375 probe', 'probe')";
-
     @Autowired
     private JdbcTemplate jdbc;
-
     @Autowired
     private DataSource dataSource;
-
     @Autowired
     private ConfigLockService lockService;
-
     @BeforeEach
     void optionallyDropTheConstraintForTheMutationRun() {
         if (Boolean.getBoolean("xihe.task375.dropUnique")) {
@@ -67,7 +41,6 @@ class ConfigLockUniqueConstraintPgTest extends AbstractIntegrationTest {
             System.out.println("[P375-mutation] dropped " + CONSTRAINT + " in this class's database");
         }
     }
-
     @Test
     void theUniqueConstraintExistsOnDomainAndConfigKey() {
         Integer constraints = jdbc.queryForObject("""
@@ -76,7 +49,6 @@ class ConfigLockUniqueConstraintPgTest extends AbstractIntegrationTest {
                   AND conrelid = 'config_locks'::regclass
                 """, Integer.class);
         assertEquals(1, constraints, "V81 must leave a UNIQUE constraint named uq_config_locks_key");
-
         List<String> columns = jdbc.queryForList("""
                 SELECT a.attname FROM pg_index i
                 JOIN pg_class idx ON idx.oid = i.indexrelid
@@ -87,7 +59,6 @@ class ConfigLockUniqueConstraintPgTest extends AbstractIntegrationTest {
         assertEquals(List.of("domain", "config_key"), columns,
                 "the uniqueness must cover exactly (domain, config_key)");
     }
-
     @Test
     void aSecondRowWithTheSameDomainAndKeyIsRejectedByTheConstraint() throws SQLException {
         String key = "t375-sequential";
@@ -100,7 +71,6 @@ class ConfigLockUniqueConstraintPgTest extends AbstractIntegrationTest {
         }
         assertEquals(1L, rowCount(key), "the second write must not have landed");
     }
-
     @Test
     void twoConcurrentInsertsLeaveOneRowAndTheLoserGetsAUniqueViolation() throws Exception {
         String key = "t375-race";
@@ -138,7 +108,6 @@ class ConfigLockUniqueConstraintPgTest extends AbstractIntegrationTest {
         }
         assertEquals(1L, rowCount(key), "the race must leave exactly one row");
     }
-
     @Test
     void theRejectionSurfacesAsTheExceptionTypeTheServiceCatchHandles() throws SQLException {
         String key = "t375-translation";
@@ -153,7 +122,6 @@ class ConfigLockUniqueConstraintPgTest extends AbstractIntegrationTest {
         assertTrue(root.getMessage().contains(CONSTRAINT),
                 "the translated failure must still name the constraint, got: " + root.getMessage());
     }
-
     @Test
     void concurrentServiceUpsertsKeepOneRowAndNeverEscapeAsAServerError() throws Exception {
         String key = "t375-service";
@@ -191,14 +159,12 @@ class ConfigLockUniqueConstraintPgTest extends AbstractIntegrationTest {
         }
         assertEquals(1L, rowCount(key), "the advisory lock plus upsert must keep a single row");
     }
-
     private long rowCount(String key) {
         Long rows = jdbc.queryForObject(
                 "SELECT count(*) FROM config_locks WHERE domain = ? AND config_key = ?",
                 Long.class, DOMAIN, key);
         return rows == null ? 0L : rows;
     }
-
     private static void insert(Connection connection, String key) throws SQLException {
         try (Statement statement = connection.createStatement()) {
             statement.executeUpdate("INSERT INTO config_locks (id, domain, config_key, mode, reason, updated_by) "

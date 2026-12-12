@@ -25,13 +25,11 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.core.context.SecurityContextHolder;
-
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -39,7 +37,6 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class AgentUserDataReadGuardPgTest extends AbstractReusableIntegrationTest {
-
     @Autowired private JdbcTemplate jdbc;
     @Autowired private UserRepository users;
     @Autowired private AgentPrincipalRepository principals;
@@ -48,14 +45,12 @@ class AgentUserDataReadGuardPgTest extends AbstractReusableIntegrationTest {
     @Autowired private AgentUserDataConsentService consentService;
     @Autowired private AgentUserDataReadGuard readGuard;
     @Autowired private HumanNotificationStore notifications;
-
     private User targetUser;
     private User otherUser;
     private User agentOwner;
     private AgentPrincipal agent;
     private String targetToken;
     private String otherToken;
-
     @BeforeEach
     void createActors() {
         targetUser = createUser("consent-target");
@@ -65,7 +60,6 @@ class AgentUserDataReadGuardPgTest extends AbstractReusableIntegrationTest {
         targetToken = token(targetUser);
         otherToken = token(otherUser);
     }
-
     @Test
     void consentRoutesAreUserOwnedAndScopedToOneAgentResource() {
         Instant expiresAt = Instant.now().plusSeconds(3600);
@@ -77,12 +71,10 @@ class AgentUserDataReadGuardPgTest extends AbstractReusableIntegrationTest {
                 Map.class);
         assertEquals(HttpStatus.OK, granted.getStatusCode());
         UUID consentId = UUID.fromString(String.valueOf(granted.getBody().get("consentId")));
-
         Map<?, ?> targetList = getConsentList(targetToken);
         assertEquals(1, ((List<?>) targetList.get("items")).size());
         assertFalse(targetList.toString().contains(targetUser.getId().toString()));
         assertTrue(((List<?>) getConsentList(otherToken).get("items")).isEmpty());
-
         ResponseEntity<String> foreignRevoke = exchange(HttpMethod.DELETE,
                 consentPath() + "/" + consentId, null, otherToken, String.class);
         ResponseEntity<String> missingRevoke = exchange(HttpMethod.DELETE,
@@ -94,7 +86,6 @@ class AgentUserDataReadGuardPgTest extends AbstractReusableIntegrationTest {
         assertNotNull(((Map<?, ?>) ((List<?>) getConsentList(targetToken).get("items"))
                 .getFirst()).get("revokedAt"));
     }
-
     @Test
     void consentRequestCannotChooseAnotherTargetUser() {
         Map<String, Object> body = Map.of(
@@ -107,7 +98,6 @@ class AgentUserDataReadGuardPgTest extends AbstractReusableIntegrationTest {
         assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
         assertTrue(consentService.list(targetUser.getId(), agent.getId()).items().isEmpty());
     }
-
     @Test
     void nonOwnerCannotReadProtectedContent() {
         setPolicy(AgentPrincipal.CONTENT_VISIBILITY_OWNER_CONTENT_ALWAYS);
@@ -123,7 +113,6 @@ class AgentUserDataReadGuardPgTest extends AbstractReusableIntegrationTest {
         assertEquals(0, countNotices());
         assertEquals(0, countOwnerAccessAudits());
     }
-
     @Test
     void agentRunAuthenticationCannotGrantConsentForItsSessionOwner() {
         TenantContext.setUserId(targetUser.getId().toString());
@@ -139,7 +128,6 @@ class AgentUserDataReadGuardPgTest extends AbstractReusableIntegrationTest {
             TenantContext.clear();
         }
     }
-
     @Test
     void consentPolicyRequiresAnUnexpiredUnrevokedExactResourceGrant() {
         setPolicy(AgentPrincipal.CONTENT_VISIBILITY_OWNER_CONTENT_WITH_CONSENT);
@@ -151,7 +139,6 @@ class AgentUserDataReadGuardPgTest extends AbstractReusableIntegrationTest {
             return "protected";
         }));
         assertFalse(read.get());
-
         AgentUserDataConsentService.ConsentView consent = consentService.grant(
                 targetUser.getId(), agent.getId(),
                 new AgentUserDataConsentService.ConsentRequest("memory", "memory-1",
@@ -159,7 +146,6 @@ class AgentUserDataReadGuardPgTest extends AbstractReusableIntegrationTest {
         assertEquals("protected", readGuard.read(request, () -> "protected"));
         assertEquals(1, countNotices());
         assertEquals(1, countOwnerAccessAudits());
-
         AtomicBoolean anotherUserRead = new AtomicBoolean();
         AgentUserDataReadGuard.ReadRequest crossUserRequest =
                 new AgentUserDataReadGuard.ReadRequest(otherUser.getId(), agent.getId(),
@@ -176,7 +162,6 @@ class AgentUserDataReadGuardPgTest extends AbstractReusableIntegrationTest {
                         AgentPrincipal.CONTENT_VISIBILITY_OWNER_CONTENT_WITH_CONSENT, null);
         assertThrows(RuntimeException.class, () -> readGuard.read(
                 anotherResourceRequest, () -> "protected"));
-
         consentService.revoke(targetUser.getId(), agent.getId(), consent.consentId());
         AtomicBoolean revokedRead = new AtomicBoolean();
         assertThrows(RuntimeException.class, () -> readGuard.read(request, () -> {
@@ -184,7 +169,6 @@ class AgentUserDataReadGuardPgTest extends AbstractReusableIntegrationTest {
             return "protected";
         }));
         assertFalse(revokedRead.get());
-
         AgentUserDataConsentStore.ConsentRow notYetActive = consents.grant(
                 targetUser.getId(), agent.getId(), "memory", "memory-future",
                 Instant.now().plusSeconds(3600));
@@ -197,7 +181,6 @@ class AgentUserDataReadGuardPgTest extends AbstractReusableIntegrationTest {
         assertFalse(consents.hasValidConsent(targetUser.getId(), agent.getId(), "memory",
                 "memory-future"));
     }
-
     @Test
     void ownerPoliciesAndBreakGlassReasonAreEnforcedBeforeReading() {
         setPolicy(AgentPrincipal.CONTENT_VISIBILITY_OWNER_METADATA_ONLY);
@@ -208,11 +191,9 @@ class AgentUserDataReadGuardPgTest extends AbstractReusableIntegrationTest {
                     return "protected";
                 }));
         assertFalse(metadataRead.get());
-
         AgentUserDataReadGuard.ReadRequest missingReason = readRequest(
                 AgentPrincipal.CONTENT_VISIBILITY_BREAK_GLASS_ONLY, null);
         assertThrows(RuntimeException.class, () -> readGuard.read(missingReason, () -> "protected"));
-
         setPolicy(AgentPrincipal.CONTENT_VISIBILITY_BREAK_GLASS_ONLY);
         AtomicBoolean missingAtomRead = new AtomicBoolean();
         assertThrows(RuntimeException.class, () -> readGuard.read(
@@ -233,12 +214,6 @@ class AgentUserDataReadGuardPgTest extends AbstractReusableIntegrationTest {
         assertEquals(agent.getId(), notice.agentPrincipalId());
         assertEquals("memory-1", notice.resourceId());
     }
-
-    /**
-     * The calendar projector asks the same facts without a body supplier.
-     * `authorize` must refuse exactly where `read` refuses and must never write the audit row or
-     * the security-access notice when it allows; list reads rely on that.
-     */
     @Test
     void authorizeEvaluatesTheSamePolicyWithoutWritingAuditOrNotice() {
         setPolicy(AgentPrincipal.CONTENT_VISIBILITY_OWNER_METADATA_ONLY);
@@ -247,7 +222,6 @@ class AgentUserDataReadGuardPgTest extends AbstractReusableIntegrationTest {
         assertThrows(RuntimeException.class,
                 () -> readGuard.authorize(readRequest(
                         AgentPrincipal.CONTENT_VISIBILITY_OWNER_METADATA_ONLY, null)));
-
         setPolicy(AgentPrincipal.CONTENT_VISIBILITY_OWNER_CONTENT_ALWAYS);
         readGuard.authorize(readRequest(
                 AgentPrincipal.CONTENT_VISIBILITY_OWNER_CONTENT_ALWAYS, null));
@@ -256,7 +230,6 @@ class AgentUserDataReadGuardPgTest extends AbstractReusableIntegrationTest {
         assertEquals(noticesBefore, countNotices(),
                 "evaluate-only must not write the security-access notice");
     }
-
     @Test
     void failedResourceReadWritesNeitherAuditNorNotice() {
         setPolicy(AgentPrincipal.CONTENT_VISIBILITY_OWNER_CONTENT_ALWAYS);
@@ -270,7 +243,6 @@ class AgentUserDataReadGuardPgTest extends AbstractReusableIntegrationTest {
         assertEquals(auditBefore, countOwnerAccessAudits());
         assertEquals(noticesBefore, countNotices());
     }
-
     @Test
     void notificationPersistenceFailureRollsBackAuditAndWithholdsContent() {
         setPolicy(AgentPrincipal.CONTENT_VISIBILITY_OWNER_CONTENT_ALWAYS);
@@ -302,12 +274,10 @@ class AgentUserDataReadGuardPgTest extends AbstractReusableIntegrationTest {
         assertEquals(auditBefore, countOwnerAccessAudits());
         assertEquals(noticesBefore, countNotices());
     }
-
     private AgentUserDataReadGuard.ReadRequest readRequest(String policy, String reason) {
         return new AgentUserDataReadGuard.ReadRequest(targetUser.getId(), agent.getId(),
                 "memory", "memory-1", agentOwner.getId(), policy, reason);
     }
-
     private void grantBreakGlass() {
         jdbc.update("""
                 INSERT INTO grants (
@@ -319,12 +289,10 @@ class AgentUserDataReadGuardPgTest extends AbstractReusableIntegrationTest {
                           'assigned', 'instance', 'read')
                 """, UUID.randomUUID(), agentOwner.getId(), agentOwner.getId());
     }
-
     private void setPolicy(String policy) {
         jdbc.update("UPDATE agent_principals SET content_visibility_policy = ? WHERE id = ?",
                 policy, agent.getId());
     }
-
     private int countNotices() {
         Integer count = jdbc.queryForObject("""
                 SELECT COUNT(*) FROM human_notifications
@@ -332,7 +300,6 @@ class AgentUserDataReadGuardPgTest extends AbstractReusableIntegrationTest {
                 """, Integer.class, targetUser.getId(), agent.getId());
         return count == null ? 0 : count;
     }
-
     private int countOwnerAccessAudits() {
         Integer count = jdbc.queryForObject("""
                 SELECT COUNT(*) FROM audit_logs
@@ -340,17 +307,14 @@ class AgentUserDataReadGuardPgTest extends AbstractReusableIntegrationTest {
                 """, Integer.class, agentOwner.getId());
         return count == null ? 0 : count;
     }
-
     private Map<?, ?> getConsentList(String token) {
         ResponseEntity<Map> response = exchange(HttpMethod.GET, consentPath(), null, token, Map.class);
         assertEquals(HttpStatus.OK, response.getStatusCode());
         return response.getBody();
     }
-
     private String consentPath() {
         return "/api/v1/agent-principals/" + agent.getId() + "/user-data-consents";
     }
-
     private <T> ResponseEntity<T> exchange(HttpMethod method, String path, Object body,
                                             String token, Class<T> responseType) {
         HttpHeaders headers = new HttpHeaders();
@@ -361,13 +325,11 @@ class AgentUserDataReadGuardPgTest extends AbstractReusableIntegrationTest {
         }
         return restClient.exchange(url(path), method, new HttpEntity<>(body, headers), responseType);
     }
-
     private User createUser(String prefix) {
         String unique = UUID.randomUUID().toString().substring(0, 8);
         return users.saveAndFlush(new User(prefix + "-" + unique + "@test.local",
                 "hash", prefix + "-" + unique));
     }
-
     private AgentPrincipal createAgent(User owner) {
         AgentPrincipal principal = new AgentPrincipal();
         principal.setName("consent-agent-" + UUID.randomUUID().toString().substring(0, 8));
@@ -376,7 +338,6 @@ class AgentUserDataReadGuardPgTest extends AbstractReusableIntegrationTest {
         principal.setOrigin(AgentPrincipal.ORIGIN_USER);
         return principals.saveAndFlush(principal);
     }
-
     private String token(User user) {
         return jwtTokenProvider.createAccessToken(user.getId().toString(), user.getEmail(),
                 user.getTokenVersion());

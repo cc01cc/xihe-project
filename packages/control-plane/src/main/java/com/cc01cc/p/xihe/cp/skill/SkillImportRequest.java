@@ -2,36 +2,11 @@ package com.cc01cc.p.xihe.cp.skill;
 
 import com.cc01cc.p.xihe.cp.config.CpApiException;
 import org.springframework.http.HttpStatus;
-
 import java.util.List;
 import java.util.UUID;
 
-/**
- * The body of {@code POST /api/v1/skills/import}.
- *
- * <p>Deliberately carries no bookkeeping fields — {@code contentHash}, {@code bodyTokensEst},
- * {@code oversize} and {@code version} are computed by {@link SkillImportService}, so a client
- * cannot supply (or forge) them.</p>
- *
- * <p>The wire shape mirrors {@code openapi.yaml} {@code SkillDefinitionScope}: {@code type} is the
- * only required member, {@code workspaceId} is <b>required iff</b> {@code type=workspace} and must
- * be absent otherwise, and the schema deliberately has no {@code userId} member — the owner of a
- * personal definition is the authenticated caller (shape enforcement lives in
- * {@link SkillController}, which deserializes this body strictly).</p>
- */
 public record SkillImportRequest(DefinitionScope definitionScope, List<SkillImportItem> skills) {
-
-    /** {@code {type: instance}} / {@code {type: workspace, workspaceId: …}} / {@code {type: user}}. */
     public record DefinitionScope(String type, UUID workspaceId) {}
-
-    /**
-     * Maps the wire scope onto the service scope. <b>Every unlisted type is rejected</b>: mapping
-     * "anything that is not <i>workspace</i>" to {@code instance} would silently write a
-     * {@code {type:'user'}} request into the shared instance library. The owner of a personal scope
-     * is {@code callerUserId} — never a body member.
-     *
-     * @param callerUserId the authenticated actor; its id becomes the personal row's owner
-     */
     public SkillImportService.DefinitionScope toServiceScope(UUID callerUserId) {
         if (definitionScope == null || definitionScope.type() == null) {
             return null;
@@ -60,8 +35,6 @@ public record SkillImportRequest(DefinitionScope definitionScope, List<SkillImpo
         throw new CpApiException(HttpStatus.BAD_REQUEST, "INVALID_REQUEST",
                 "definitionScope.type must be instance, workspace or user");
     }
-
-    /** `openapi.yaml`: workspaceId "must be absent when type=instance or type=user". */
     private static void requireAbsentWorkspaceId(String type, UUID workspaceId) {
         if (workspaceId != null) {
             throw new CpApiException(HttpStatus.BAD_REQUEST, "INVALID_REQUEST",

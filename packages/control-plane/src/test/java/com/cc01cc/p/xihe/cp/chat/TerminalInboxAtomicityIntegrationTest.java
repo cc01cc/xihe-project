@@ -2,7 +2,6 @@ package com.cc01cc.p.xihe.cp.chat;
 
 import com.cc01cc.p.xihe.cp.support.TestAgentPrincipals;
 import com.cc01cc.p.xihe.cp.integration.WorkspaceFixture;
-
 import com.cc01cc.p.xihe.cp.AbstractIntegrationTest;
 import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.principal.entity.AgentPrincipal;
@@ -35,7 +34,6 @@ import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.mockito.ArgumentCaptor;
-
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Iterator;
@@ -50,7 +48,6 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -62,26 +59,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
 
-/**
- * Inbox upsert inside the single terminal transaction, on the
- * migrated schema (real PostgreSQL).
- *
- * <p>Covers the mandated acceptance face: Inbox fault injection (all-face
- * rollback), missing-parent and live-link-mismatch branches, duplicate
- * terminal suppression, late child terminal after a terminal parent, and the
- * four PostgreSQL barriers (parent-delete-vs-terminal, cancel-vs-terminal,
- * spawn-vs-terminal, simultaneous sibling terminals) with both winners.
- * Every barrier proves real contention through
- * {@code pg_stat_activity.wait_event_type='Lock'} before the winner is
- * released, and asserts no deadlock/lock-timeout, one Inbox row per child
- * terminal, and settled parent items/waiting links.
- *
- * <p>The upgrade path is covered by
- * {@code InboxV44UpgradeMigrationTest} (separate class/command); this
- * class runs on the migrated chain the Spring context boots.
- */
 class TerminalInboxAtomicityIntegrationTest extends AbstractIntegrationTest {
-    /** 命名线程工厂：死锁/超时现场能认出是哪个用例的哪处提交。 */
     private static java.util.concurrent.ThreadFactory namedFactory(final String purpose) {
         final java.util.concurrent.atomic.AtomicInteger seq = new java.util.concurrent.atomic.AtomicInteger();
         return runnable -> {
@@ -96,10 +74,8 @@ class TerminalInboxAtomicityIntegrationTest extends AbstractIntegrationTest {
     @Autowired private AgentPrincipalRepository agentPrincipalRepository;
     @Autowired private WorkspaceAgentRepository workspaceAgentRepository;
     @Autowired private SessionRepository sessionRepository;
-
     @Autowired
     private com.cc01cc.p.xihe.cp.provider.repository.ProviderConnectionRepository providerConnectionRepository;
-
     @Autowired
     private com.cc01cc.p.xihe.cp.provider.service.ApiRequestTemplateService apiRequestTemplates;
     @Autowired private ChatRunRepository chatRunRepository;
@@ -117,12 +93,10 @@ class TerminalInboxAtomicityIntegrationTest extends AbstractIntegrationTest {
     @Autowired private JdbcTemplate jdbcTemplate;
     @Autowired private PlatformTransactionManager transactionManager;
     @MockitoSpyBean private SseEmitterManager sseEmitterManager;
-
     private String userId;
     private String workspaceId;
     private UUID principalId;
     private JsonNode permissionSnapshot;
-
     @BeforeEach
     void createTenant() {
         User user = userRepository.save(new User("t26b-" + UUID.randomUUID() + "@test.com",
@@ -131,7 +105,6 @@ class TerminalInboxAtomicityIntegrationTest extends AbstractIntegrationTest {
         Workspace workspace = workspaceFixture.createOwnedWorkspace("T2.6b inbox test", userId);
         workspaceId = workspace.getId().toString();
         workspaceFixture.bindWorkspaceRole(workspaceId, userId, WorkspaceRole.OWNER);
-
         AgentPrincipal principal = TestAgentPrincipals.newUserAgentPrincipal(UUID.fromString(userId));
         principal.setName("T2.6b principal");
         principal.setCreatedByUserId(userId);
@@ -143,26 +116,18 @@ class TerminalInboxAtomicityIntegrationTest extends AbstractIntegrationTest {
         workspaceAgentRepository.saveAndFlush(
                 new WorkspaceAgent(principalId.toString(), workspaceId, permissionSnapshot));
     }
-
-    // ------------------------------------------------------------------
-    // atomicity baseline, duplicate suppression, root terminal
-    // ------------------------------------------------------------------
-
     @Test
     void childTerminalCommitsTerminalParentSettlementAndOneInboxRowAtomically() {
         SpawnFixture fixture = createSpawnFixture(true);
-
         assertTrue(terminalService.terminalize(
                 request(fixture.child(), "succeeded", "success", null,
                         ChatRunTerminalService.TerminalSource.STREAM)).committed());
-
         ChatRun child = chatRunRepository.findById(fixture.child().run().getId()).orElseThrow();
         assertEquals("succeeded", child.getStatus());
         assertNotNull(child.getTerminalAt());
         assertNull(child.getWaitingOnRunId(), "the child waiting link must be settled");
         assertNull(child.getWaitingToolCallId());
         assertEquals(1, historyRepository.findByRunIdOrderBySequenceAsc(child.getId()).size());
-
         assertEquals(1, inboxCountForParent(fixture.parent().session().getId()),
                 "one child terminal must commit exactly one Inbox row");
         assertEquals("child_terminal", jdbcTemplate.queryForObject(
@@ -173,7 +138,6 @@ class TerminalInboxAtomicityIntegrationTest extends AbstractIntegrationTest {
         assertEquals("success", payloadField(fixture.child(), "state"));
         assertEquals(Set.of("sessionId", "runId", "state"), payloadKeys(fixture.child()));
         assertNull(injectedRunId(fixture.child()), "injected_run_id stays NULL until a parent Run claims it");
-
         ChatRunTerminalService.TerminalResult repeat = terminalService.terminalize(
                 request(fixture.child(), "failed", "error", "LATE",
                         ChatRunTerminalService.TerminalSource.STREAM));
@@ -181,30 +145,24 @@ class TerminalInboxAtomicityIntegrationTest extends AbstractIntegrationTest {
         assertEquals(1, inboxCountForParent(fixture.parent().session().getId()),
                 "a lost repeat CAS must not add or rewrite Inbox rows");
     }
-
     @Test
     void partialChildTerminalCommitsPartialInboxState() {
         SpawnFixture fixture = createSpawnFixture(true);
-
         assertTrue(terminalService.terminalize(
                 request(fixture.child(), "partial", "partial", "PARTIAL_RESULT",
                         ChatRunTerminalService.TerminalSource.STREAM)).committed());
-
         ChatRun child = chatRunRepository.findById(fixture.child().run().getId()).orElseThrow();
         assertEquals("partial", child.getStatus());
         assertNotNull(child.getTerminalAt());
         assertEquals("partial", payloadField(fixture.child(), "state"));
         assertEquals(1, inboxCountForParent(fixture.parent().session().getId()));
     }
-
     @Test
     void terminalCommitPublishesExactRefreshHintToParentSessionChannel() throws Exception {
         SpawnFixture fixture = createSpawnFixture(true);
-
         assertTrue(terminalService.terminalize(
                 request(fixture.child(), "succeeded", "success", null,
                         ChatRunTerminalService.TerminalSource.STREAM)).committed());
-
         ArgumentCaptor<Object> payloadCaptor = ArgumentCaptor.forClass(Object.class);
         verify(sseEmitterManager).send(eq(fixture.parent().session().getId().toString()),
                 eq("derived_state_changed"), payloadCaptor.capture());
@@ -222,33 +180,27 @@ class TerminalInboxAtomicityIntegrationTest extends AbstractIntegrationTest {
         assertEquals(databaseTerminalAt, Instant.parse(event.get("at").asText()),
                 "SSE at must equal the committed durable terminal_at");
     }
-
     @Test
     void failedSseSendDoesNotUndoTerminalOrInboxCommit() {
         SpawnFixture fixture = createSpawnFixture(true);
         doThrow(new IllegalStateException("injected SSE send failure"))
                 .when(sseEmitterManager).send(eq(fixture.parent().session().getId().toString()),
                         eq("derived_state_changed"), any());
-
         assertTrue(terminalService.terminalize(
                 request(fixture.child(), "succeeded", "success", null,
                         ChatRunTerminalService.TerminalSource.STREAM)).committed());
-
         ChatRun child = chatRunRepository.findById(fixture.child().run().getId()).orElseThrow();
         assertEquals("succeeded", child.getStatus());
         assertNotNull(child.getTerminalAt());
         assertEquals(1, inboxCountForParent(fixture.parent().session().getId()));
     }
-
     @Test
     void startupRecoveryTerminalUsesTheSharedInboxTransaction() {
         SpawnFixture fixture = createSpawnFixture(true);
         assertTrue(terminalService.terminalize(
                 request(fixture.parent(), "succeeded", "success", null,
                         ChatRunTerminalService.TerminalSource.STREAM)).committed());
-
         recoveryService.reconcileOnStartup();
-
         ChatRun child = chatRunRepository.findById(fixture.child().run().getId()).orElseThrow();
         assertEquals("ambiguous", child.getStatus());
         assertEquals("ambiguous", child.getTerminalOutcome());
@@ -256,16 +208,13 @@ class TerminalInboxAtomicityIntegrationTest extends AbstractIntegrationTest {
         assertEquals(1, inboxCountForParent(fixture.parent().session().getId()));
         assertEquals("ambiguous", payloadField(fixture.child(), "state"));
     }
-
     @Test
     void startupRecoveryClosesCancellingChildThroughTheSharedInboxTransaction() {
         SpawnFixture fixture = createSpawnFixture(true);
         assertEquals(ChatRunCancellationService.CancelOutcome.CLAIMED,
                 cancellationService.claimCancellation(fixture.child().run().getId().toString(),
                         fixture.child().session().getId().toString(), userId, workspaceId).outcome());
-
         recoveryService.reconcileOnStartup();
-
         ChatRun child = chatRunRepository.findById(fixture.child().run().getId()).orElseThrow();
         assertEquals("cancelled", child.getStatus());
         assertEquals("cancelled", child.getTerminalOutcome());
@@ -273,7 +222,6 @@ class TerminalInboxAtomicityIntegrationTest extends AbstractIntegrationTest {
         assertEquals(1, inboxCountForParent(fixture.parent().session().getId()));
         assertEquals("cancelled", payloadField(fixture.child(), "state"));
     }
-
     @Test
     void staleReconciliationTerminalUsesTheSharedInboxTransaction() {
         SpawnFixture fixture = createSpawnFixture(true);
@@ -282,9 +230,7 @@ class TerminalInboxAtomicityIntegrationTest extends AbstractIntegrationTest {
                         ChatRunTerminalService.TerminalSource.STREAM)).committed());
         ChatRunReconciliationService reconciler = new ChatRunReconciliationService(
                 chatRunRepository, activeRunRegistry, terminalService, transportAttempts, -1);
-
         reconciler.reconcileStaleRuns();
-
         ChatRun child = chatRunRepository.findById(fixture.child().run().getId()).orElseThrow();
         assertEquals("ambiguous", child.getStatus());
         assertEquals("CP_RECONCILED", child.getErrorCode());
@@ -292,33 +238,26 @@ class TerminalInboxAtomicityIntegrationTest extends AbstractIntegrationTest {
         assertEquals(1, inboxCountForParent(fixture.parent().session().getId()));
         assertEquals("ambiguous", payloadField(fixture.child(), "state"));
     }
-
     @Test
     void rootTerminalWritesNoInboxRow() {
         RunFixture root = createRun(createSession("root-no-inbox", null, null));
-
         assertTrue(terminalService.terminalize(
                 request(root, "succeeded", "success", null, ChatRunTerminalService.TerminalSource.STREAM))
                 .committed());
-
         assertEquals(0, inboxCountForRef(root.run().getId()),
                 "a root terminal has no parent recipient and must not write an Inbox row");
     }
-
     @Test
     void realParentRunCreateClaimsInboxAtomicallyAndNeverTransfersIt() {
         Session parentSession = createSession("claim-parent", null, null);
         UUID firstInboxId = insertPendingInbox(parentSession.getId());
         String firstRunId = UUID.randomUUID().toString();
-
         ChatSubmissionService.Submission first = createParentRun(firstRunId, parentSession);
-
         assertEquals(UUID.fromString(firstRunId), first.run().getId());
         assertTrue(chatRunRepository.findById(UUID.fromString(firstRunId)).isPresent(),
                 "the real parent ChatRun must exist with the claimed Inbox");
         assertEquals(firstRunId, claimedRunId(firstInboxId),
                 "pending Inbox must be claimed in the real CP create transaction");
-
         assertTrue(terminalService.terminalize(
                 request(new RunFixture(parentSession, first.run()),
                         "succeeded", "success", null, ChatRunTerminalService.TerminalSource.STREAM)).committed());
@@ -326,7 +265,6 @@ class TerminalInboxAtomicityIntegrationTest extends AbstractIntegrationTest {
         createParentRun(nextRunId, parentSession);
         assertEquals(firstRunId, claimedRunId(firstInboxId),
                 "a later parent Run must not automatically take over an already-claimed notice");
-
         Session rollbackSession = createSession("claim-rollback-parent", null, null);
         UUID rollbackInboxId = insertPendingInbox(rollbackSession.getId());
         String rolledBackRunId = UUID.randomUUID().toString();
@@ -338,16 +276,10 @@ class TerminalInboxAtomicityIntegrationTest extends AbstractIntegrationTest {
             assertEquals(rolledBackRunId, claimedRunId(rollbackInboxId));
             status.setRollbackOnly();
         });
-
         assertTrue(chatRunRepository.findById(UUID.fromString(rolledBackRunId)).isEmpty());
         assertNull(claimedRunId(rollbackInboxId),
                 "Run and Inbox claim must roll back together");
     }
-
-    // ------------------------------------------------------------------
-    // Inbox fault injection and lifecycle branches
-    // ------------------------------------------------------------------
-
     @Test
     void inboxWriteFailureRollsBackAllFacesThenExplicitRetrySucceeds() {
         SpawnFixture fixture = createSpawnFixture(true);
@@ -356,11 +288,9 @@ class TerminalInboxAtomicityIntegrationTest extends AbstractIntegrationTest {
                     + "LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'injected inbox failure'; END $$");
             jdbcTemplate.execute("CREATE TRIGGER fail_inbox_insert_t26b BEFORE INSERT ON inbox "
                     + "FOR EACH ROW EXECUTE FUNCTION fail_inbox_insert_t26b()");
-
             assertThrows(Exception.class, () -> terminalService.terminalize(
                     request(fixture.child(), "succeeded", "success", null,
                             ChatRunTerminalService.TerminalSource.STREAM)));
-
             ChatRun child = chatRunRepository.findById(fixture.child().run().getId()).orElseThrow();
             assertEquals("running", child.getStatus(), "ChatRun status must roll back");
             assertNull(child.getTerminalAt(), "terminal_at must roll back");
@@ -370,7 +300,6 @@ class TerminalInboxAtomicityIntegrationTest extends AbstractIntegrationTest {
             jdbcTemplate.execute("DROP TRIGGER IF EXISTS fail_inbox_insert_t26b ON inbox");
             jdbcTemplate.execute("DROP FUNCTION IF EXISTS fail_inbox_insert_t26b()");
         }
-
         assertTrue(terminalService.terminalize(
                 request(fixture.child(), "succeeded", "success", null,
                         ChatRunTerminalService.TerminalSource.STREAM)).committed(),
@@ -378,7 +307,6 @@ class TerminalInboxAtomicityIntegrationTest extends AbstractIntegrationTest {
         assertEquals(1, inboxCountForParent(fixture.parent().session().getId()));
         assertEquals("success", payloadField(fixture.child(), "state"));
     }
-
     @Test
     void historyWriteFailureRollsBackTerminalAndInbox() {
         SpawnFixture fixture = createSpawnFixture(true);
@@ -387,11 +315,9 @@ class TerminalInboxAtomicityIntegrationTest extends AbstractIntegrationTest {
                     + "LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'injected history insert failure'; END $$");
             jdbcTemplate.execute("CREATE TRIGGER fail_history_insert_t12 BEFORE INSERT ON chat_run_history "
                     + "FOR EACH ROW EXECUTE FUNCTION fail_history_insert_t12()");
-
             assertThrows(Exception.class, () -> terminalService.terminalize(
                     request(fixture.child(), "succeeded", "success", null,
                             ChatRunTerminalService.TerminalSource.STREAM)));
-
             ChatRun child = chatRunRepository.findById(fixture.child().run().getId()).orElseThrow();
             assertEquals("running", child.getStatus());
             assertNull(child.getTerminalAt());
@@ -403,7 +329,6 @@ class TerminalInboxAtomicityIntegrationTest extends AbstractIntegrationTest {
             jdbcTemplate.execute("DROP FUNCTION IF EXISTS fail_history_insert_t12()");
         }
     }
-
     @Test
     void deletedParentCommitsChildLocalTerminalWithoutInboxAndEmitsDiagnostic() {
         SpawnFixture fixture = createSpawnFixture(true);
@@ -412,7 +337,6 @@ class TerminalInboxAtomicityIntegrationTest extends AbstractIntegrationTest {
         assertEquals("running", beforeChildTerminal.getStatus(),
                 "parent deletion must leave the child Run active for independent continuation");
         assertNull(beforeChildTerminal.getTerminalAt());
-
         try (LogCapture logs = new LogCapture(ChatRunTerminalService.class)) {
             assertTrue(terminalService.terminalize(
                     request(fixture.child(), "succeeded", "success", null,
@@ -420,7 +344,6 @@ class TerminalInboxAtomicityIntegrationTest extends AbstractIntegrationTest {
             assertTrue(logs.saw("derived_parent_missing"),
                     "the missing parent must be recorded as a structured diagnostic");
         }
-
         ChatRun child = chatRunRepository.findById(fixture.child().run().getId()).orElseThrow();
         assertEquals("succeeded", child.getStatus());
         assertNotNull(child.getTerminalAt());
@@ -430,11 +353,9 @@ class TerminalInboxAtomicityIntegrationTest extends AbstractIntegrationTest {
                 "child Session stays independent of the deleted parent");
         assertEquals(0, inboxCountForRef(fixture.child().run().getId()), "a missing parent has no recipient, so no Inbox row");
     }
-
     @Test
     void liveParentWithoutWaitingLinkRollsBackWithoutInboxAndEmitsDiagnostic() {
         SpawnFixture fixture = createSpawnFixture(false);
-
         try (LogCapture logs = new LogCapture(ChatRunTerminalService.class)) {
             CpApiException failure = assertThrows(CpApiException.class, () -> terminalService.terminalize(
                     request(fixture.child(), "succeeded", "success", null,
@@ -443,7 +364,6 @@ class TerminalInboxAtomicityIntegrationTest extends AbstractIntegrationTest {
             assertTrue(logs.saw("terminal_invariant_failed"),
                     "a live-parent link mismatch must be recorded as a structured consistency error");
         }
-
         ChatRun child = chatRunRepository.findById(fixture.child().run().getId()).orElseThrow();
         assertEquals("running", child.getStatus());
         assertNull(child.getTerminalAt());
@@ -451,7 +371,6 @@ class TerminalInboxAtomicityIntegrationTest extends AbstractIntegrationTest {
         assertTrue(historyRepository.findByRunIdOrderBySequenceAsc(child.getId()).isEmpty());
         assertEquals(0, inboxCountForRef(fixture.child().run().getId()), "a rolled-back terminal must leave no Inbox row");
     }
-
     @Test
     void lateChildTerminalAfterParentTerminalPreservesParentAndWritesOneInboxRow() {
         SpawnFixture fixture = createSpawnFixture(true);
@@ -463,11 +382,9 @@ class TerminalInboxAtomicityIntegrationTest extends AbstractIntegrationTest {
         ChatRun liveChild = chatRunRepository.findById(fixture.child().run().getId()).orElseThrow();
         assertEquals(fixture.parent().run().getId().toString(), liveChild.getWaitingOnRunId(),
                 "a parent terminal keeps a still-live child link");
-
         assertTrue(terminalService.terminalize(
                 request(fixture.child(), "failed", "error", "CHILD_ERROR",
                         ChatRunTerminalService.TerminalSource.STREAM)).committed());
-
         ChatRun child = chatRunRepository.findById(fixture.child().run().getId()).orElseThrow();
         assertEquals("failed", child.getStatus());
         assertNotNull(child.getTerminalAt());
@@ -476,11 +393,6 @@ class TerminalInboxAtomicityIntegrationTest extends AbstractIntegrationTest {
                 "the late child terminal still commits exactly one Inbox row");
         assertEquals("error", payloadField(fixture.child(), "state"));
     }
-
-    // ------------------------------------------------------------------
-    // barrier: parent delete vs terminal
-    // ------------------------------------------------------------------
-
     @Test
     void parentDeleteWinsAgainstChildTerminalBarrier() throws Exception {
         SpawnFixture fixture = createSpawnFixture(true);
@@ -506,7 +418,6 @@ class TerminalInboxAtomicityIntegrationTest extends AbstractIntegrationTest {
             start.countDown();
             executor.shutdownNow();
         }
-
         ChatRun child = chatRunRepository.findById(fixture.child().run().getId()).orElseThrow();
         assertEquals("succeeded", child.getStatus());
         assertNotNull(child.getTerminalAt());
@@ -514,7 +425,6 @@ class TerminalInboxAtomicityIntegrationTest extends AbstractIntegrationTest {
         assertEquals(0, inboxCountForRef(fixture.child().run().getId()), "delete-wins leaves no parent aggregate and no Inbox row");
         assertTrue(sessionRepository.findById(fixture.child().session().getId()).isPresent());
     }
-
     @Test
     void terminalWinsAgainstParentDeleteBarrierAndDeleteClearsTheCommittedInbox() throws Exception {
         SpawnFixture fixture = createSpawnFixture(true);
@@ -547,7 +457,6 @@ class TerminalInboxAtomicityIntegrationTest extends AbstractIntegrationTest {
             start.countDown();
             executor.shutdownNow();
         }
-
         ChatRun child = chatRunRepository.findById(fixture.child().run().getId()).orElseThrow();
         assertEquals("succeeded", child.getStatus());
         assertTrue(sessionRepository.findById(fixture.parent().session().getId()).isEmpty(),
@@ -557,7 +466,6 @@ class TerminalInboxAtomicityIntegrationTest extends AbstractIntegrationTest {
         assertTrue(sessionRepository.findById(fixture.child().session().getId()).isPresent());
         assertTrue(chatRunRepository.findById(fixture.child().run().getId()).isPresent());
     }
-
     @Test
     void parentDeleteClearsTheInboxRowCommittedByTerminal() {
         SpawnFixture fixture = createSpawnFixture(true);
@@ -566,20 +474,13 @@ class TerminalInboxAtomicityIntegrationTest extends AbstractIntegrationTest {
                         ChatRunTerminalService.TerminalSource.STREAM)).committed());
         assertEquals(1, inboxCountForParent(fixture.parent().session().getId()),
                 "terminal-wins commits the Inbox row first");
-
         sessionService.delete(fixture.parent().session().getId().toString(), userId, workspaceId);
-
         assertEquals(0, inboxCountForParent(fixture.parent().session().getId()),
                 "parent delete clears its Inbox rows");
         assertTrue(sessionRepository.findById(fixture.child().session().getId()).isPresent());
         assertTrue(chatRunRepository.findById(fixture.child().run().getId()).isPresent(),
                 "child Session/ChatRun survive a parent delete");
     }
-
-    // ------------------------------------------------------------------
-    // barrier: cancel claim vs terminal
-    // ------------------------------------------------------------------
-
     @Test
     void cancelClaimWinsAgainstChildTerminalBarrier() throws Exception {
         SpawnFixture fixture = createSpawnFixture(true);
@@ -604,14 +505,12 @@ class TerminalInboxAtomicityIntegrationTest extends AbstractIntegrationTest {
             assertNotNull(claim);
             assertEquals(ChatRunCancellationService.CancelOutcome.CLAIMED, claim.outcome(),
                     "the cancel claim must win while the terminal transaction is blocked");
-
             assertFalse(terminal.get(20, TimeUnit.SECONDS).committed(),
                     "a claimed run must not commit a competing terminal transition");
         } finally {
             start.countDown();
             executor.shutdownNow();
         }
-
         assertTrue(terminalService.terminalize(
                 requestExpected(fixture.child(), List.of("cancelling"), "cancelled", "cancelled", null,
                         ChatRunTerminalService.TerminalSource.CANCELLATION)).committed());
@@ -623,7 +522,6 @@ class TerminalInboxAtomicityIntegrationTest extends AbstractIntegrationTest {
         assertEquals("cancelled", payloadField(fixture.child(), "state"),
                 "the cancellation outcome owns the notification");
     }
-
     @Test
     void terminalWinsAgainstCancelClaimBarrier() throws Exception {
         SpawnFixture fixture = createSpawnFixture(true);
@@ -656,7 +554,6 @@ class TerminalInboxAtomicityIntegrationTest extends AbstractIntegrationTest {
             start.countDown();
             executor.shutdownNow();
         }
-
         ChatRun child = chatRunRepository.findById(fixture.child().run().getId()).orElseThrow();
         assertEquals("succeeded", child.getStatus());
         assertNotNull(child.getTerminalAt());
@@ -666,11 +563,6 @@ class TerminalInboxAtomicityIntegrationTest extends AbstractIntegrationTest {
         assertNull(chatRunRepository.findById(fixture.child().run().getId()).orElseThrow().getWaitingOnRunId(),
                 "terminal-wins settles the child waiting link");
     }
-
-    // ------------------------------------------------------------------
-    // barrier: spawn vs terminal
-    // ------------------------------------------------------------------
-
     @Test
     void spawnWinsThenParentTerminalPreservesLinkAndChildTerminalWritesInbox() throws Exception {
         RunFixture parent = createRun(createSession("spawn-parent", null, null));
@@ -680,15 +572,12 @@ class TerminalInboxAtomicityIntegrationTest extends AbstractIntegrationTest {
                 toolCallId, "spawn_agent", "{\"prompt\":\"child instruction\"}");
         ChatSubmissionService.SpawnAuthorization authorization = new ChatSubmissionService.SpawnAuthorization(
                 spawnAuthorizationBody("child instruction"), null, null);
-
         CountDownLatch start = new CountDownLatch(1);
         ExecutorService executor = Executors.newSingleThreadExecutor(namedFactory("ti-atomicity"));
         ChatSubmissionService.SpawnResult spawned = null;
         try {
             Future<ChatRunTerminalService.TerminalResult> terminal = executor.submit(() -> {
                 start.await(5, TimeUnit.SECONDS);
-                // A spawn-winning parent is suspended in awaiting_child, which is an
-                // in-flight lease state, not the pre-spawn "running" snapshot.
                 return terminalService.terminalize(requestExpected(parent, List.of("awaiting_child"),
                         "succeeded", "success", null, ChatRunTerminalService.TerminalSource.STREAM));
             });
@@ -707,7 +596,6 @@ class TerminalInboxAtomicityIntegrationTest extends AbstractIntegrationTest {
             start.countDown();
             executor.shutdownNow();
         }
-
         assertNotNull(spawned, "the spawn transaction must commit with the holding transaction");
         ChatRun childRun = chatRunRepository.findById(UUID.fromString(spawned.runId())).orElseThrow();
         assertEquals(ChatRun.ORIGIN_SPAWN, childRun.getOrigin());
@@ -717,7 +605,6 @@ class TerminalInboxAtomicityIntegrationTest extends AbstractIntegrationTest {
         assertEquals("succeeded", chatRunRepository.findById(parent.run().getId()).orElseThrow().getStatus());
         assertEquals(0, inboxCountForParent(parent.session().getId()),
                 "a root parent terminal writes no Inbox row");
-
         Session childSessionRow = sessionRepository
                 .findById(UUID.fromString(childRun.getSessionId())).orElseThrow();
         assertTrue(terminalService.terminalize(
@@ -729,7 +616,6 @@ class TerminalInboxAtomicityIntegrationTest extends AbstractIntegrationTest {
                 jdbcTemplate.queryForObject("SELECT ref::text FROM inbox WHERE to_session_id = CAST(? AS UUID)",
                         String.class, parent.session().getId().toString()));
     }
-
     @Test
     void parentTerminalRejectsConcurrentSpawnWithZeroHalfRows() throws Exception {
         RunFixture parent = createRun(createSession("reject-parent", null, null));
@@ -742,11 +628,9 @@ class TerminalInboxAtomicityIntegrationTest extends AbstractIntegrationTest {
         int sessionsBefore = totalSessionRows();
         int spawnRunsBefore = jdbcTemplate.queryForObject(
                 "SELECT count(*) FROM chat_runs WHERE origin = 'spawn'", Integer.class);
-
         assertTrue(terminalService.terminalize(
                 request(parent, "succeeded", "success", null, ChatRunTerminalService.TerminalSource.STREAM))
                 .committed());
-
         CountDownLatch start = new CountDownLatch(1);
         ExecutorService executor = Executors.newSingleThreadExecutor(namedFactory("ti-atomicity"));
         try {
@@ -771,7 +655,6 @@ class TerminalInboxAtomicityIntegrationTest extends AbstractIntegrationTest {
             start.countDown();
             executor.shutdownNow();
         }
-
         assertEquals(spawnRunsBefore, jdbcTemplate.queryForObject(
                 "SELECT count(*) FROM chat_runs WHERE origin = 'spawn'", Integer.class),
                 "a rejected spawn must leave zero child ChatRun rows");
@@ -779,17 +662,11 @@ class TerminalInboxAtomicityIntegrationTest extends AbstractIntegrationTest {
                 "a rejected spawn must not create a Session");
         assertEquals(0, inboxCountForParent(parent.session().getId()));
     }
-
-    // ------------------------------------------------------------------
-    // barrier: simultaneous sibling terminals
-    // ------------------------------------------------------------------
-
     @Test
     void siblingChildTerminalsEachCommitExactlyOneInboxRowUnderContention() throws Exception {
         RunFixture parent = createRun(createSession("sibling-parent", null, null));
         SpawnFixture first = attachChild(parent, spawnItem(parent), "sibling-a");
         SpawnFixture second = attachChild(parent, spawnItem(parent), "sibling-b");
-
         CountDownLatch start = new CountDownLatch(1);
         ExecutorService executor = Executors.newFixedThreadPool(2, namedFactory("ti-atomicity"));
         try {
@@ -817,7 +694,6 @@ class TerminalInboxAtomicityIntegrationTest extends AbstractIntegrationTest {
             start.countDown();
             executor.shutdownNow();
         }
-
         assertEquals(2, inboxCountForParent(parent.session().getId()),
                 "each sibling child terminal closes exactly one Inbox row");
         assertEquals(Set.of(first.child().run().getId().toString(), second.child().run().getId().toString()),
@@ -834,11 +710,6 @@ class TerminalInboxAtomicityIntegrationTest extends AbstractIntegrationTest {
         assertEquals(1, historyRepository.findByRunIdOrderBySequenceAsc(firstChild.getId()).size());
         assertEquals(1, historyRepository.findByRunIdOrderBySequenceAsc(secondChild.getId()).size());
     }
-
-    // ------------------------------------------------------------------
-    // fixtures
-    // ------------------------------------------------------------------
-
     private RunFixture createRun(Session session) {
         String runId = UUID.randomUUID().toString();
         String requestId = UUID.randomUUID().toString();
@@ -849,7 +720,6 @@ class TerminalInboxAtomicityIntegrationTest extends AbstractIntegrationTest {
         jdbcTemplate.update("UPDATE chat_runs SET agent_principal_id = CAST(? AS UUID) WHERE id = CAST(? AS UUID)", principalId.toString(), runId);
         return new RunFixture(session, run);
     }
-
     private String spawnItem(RunFixture parent) {
         String toolCallId = UUID.randomUUID().toString();
         SpawnTestSupport.seedAgentInvocation(mcpInvocationRepository,
@@ -857,7 +727,6 @@ class TerminalInboxAtomicityIntegrationTest extends AbstractIntegrationTest {
                 toolCallId, "spawn_agent", "{}");
         return toolCallId;
     }
-
     private ChatSubmissionService.Submission createParentRun(String runId, Session session) {
         String branchId = branchPathService.ensureRootBranchId(session.getId().toString());
         return submissionService.create(runId, session.getId().toString(), userId, workspaceId,
@@ -865,7 +734,6 @@ class TerminalInboxAtomicityIntegrationTest extends AbstractIntegrationTest {
                 "workspace", null, null, "t26b-claim", UUID.randomUUID().toString(),
                 "process pending child notices", "[]", List.of());
     }
-
     private UUID insertPendingInbox(UUID parentSessionId) {
         UUID inboxId = UUID.randomUUID();
         UUID childSessionId = UUID.randomUUID();
@@ -877,12 +745,10 @@ class TerminalInboxAtomicityIntegrationTest extends AbstractIntegrationTest {
                 inboxId, parentSessionId, childRunId, payload);
         return inboxId;
     }
-
     private String claimedRunId(UUID inboxId) {
         return jdbcTemplate.queryForObject("SELECT injected_run_id::text FROM inbox WHERE id = CAST(? AS UUID)",
                 String.class, inboxId);
     }
-
     private SpawnFixture attachChild(RunFixture parent, String toolCallId, String title) {
         Session childSession = createSession(title, Session.KIND_SPAWN, parent);
         RunFixture child = createRun(childSession);
@@ -890,13 +756,11 @@ class TerminalInboxAtomicityIntegrationTest extends AbstractIntegrationTest {
         ChatRun updatedChild = chatRunRepository.findById(child.run().getId()).orElseThrow();
         updatedChild.setOrigin(ChatRun.ORIGIN_SPAWN);
         updatedChild.setAssistantMessageId(assistantMessageId);
-        // The waiting link lives on the child run row.
         updatedChild.setWaitingOnRunId(parent.run().getId().toString());
         updatedChild.setWaitingToolCallId(toolCallId);
         chatRunRepository.saveAndFlush(updatedChild);
         return new SpawnFixture(parent, child, assistantMessageId, toolCallId);
     }
-
     private SpawnFixture createSpawnFixture(boolean createWaitingLink) {
         RunFixture parent = createRun(createSession("parent", null, null));
         SpawnFixture fixture = attachChild(parent, spawnItem(parent), "child");
@@ -908,7 +772,6 @@ class TerminalInboxAtomicityIntegrationTest extends AbstractIntegrationTest {
         }
         return fixture;
     }
-
     private Session createSession(String title, String kind, RunFixture parent) {
         Session session = new Session(workspaceId, userId, title);
         session.setId(UUID.randomUUID());
@@ -924,21 +787,15 @@ class TerminalInboxAtomicityIntegrationTest extends AbstractIntegrationTest {
         bindPrimaryParticipant(saved.getId().toString(), principalId.toString());
         return saved;
     }
-
-    /** Mirrors ChatSubmissionService.createSpawnAuthorizationBody for the MCP spawn path. */
     private String spawnAuthorizationBody(String prompt) {
-        // Canonical body from the same producer the coordinator validates against; a hand-built
-        // literal omits fields such as contextMode and drifts on every argument-shape change.
         return SpawnAgents.authorizationBody(
                 new SpawnAgents.SpawnArguments(prompt, null), objectMapper);
     }
-
     private ChatRunTerminalService.TerminalRequest request(RunFixture run, String status, String outcome,
                                                            String errorCode,
                                                            ChatRunTerminalService.TerminalSource mode) {
         return requestExpected(run, List.of(run.run().getStatus()), status, outcome, errorCode, mode);
     }
-
     private ChatRunTerminalService.TerminalRequest requestExpected(RunFixture run, List<String> expected,
                                                                    String status, String outcome,
                                                                    String errorCode,
@@ -948,7 +805,6 @@ class TerminalInboxAtomicityIntegrationTest extends AbstractIntegrationTest {
                 expected, status, outcome, errorCode, detail,
                 run.run().getTokenCount(), run.run().getAssistantChars(), mode, List.of());
     }
-
     private ArrayNode capabilitySnapshot() {
         ArrayNode caps = objectMapper.createArrayNode();
         ObjectNode read = objectMapper.createObjectNode();
@@ -956,44 +812,32 @@ class TerminalInboxAtomicityIntegrationTest extends AbstractIntegrationTest {
         caps.add(read);
         return caps;
     }
-
-    // ------------------------------------------------------------------
-    // Inbox assertions and barrier helpers
-    // ------------------------------------------------------------------
-
     private int inboxCountForParent(UUID parentSessionId) {
         return jdbcTemplate.queryForObject("SELECT count(*) FROM inbox WHERE to_session_id = CAST(? AS UUID)",
                 Integer.class, parentSessionId.toString());
     }
-
     private int inboxCountForRef(UUID childRunId) {
         return jdbcTemplate.queryForObject("SELECT count(*) FROM inbox WHERE ref = CAST(? AS UUID)",
                 Integer.class, childRunId.toString());
     }
-
     private int totalSessionRows() {
         return jdbcTemplate.queryForObject("SELECT count(*) FROM sessions", Integer.class);
     }
-
     private String payloadField(RunFixture fixture, String field) {
         return jdbcTemplate.queryForObject(
                 "SELECT payload_pointer->>'" + field + "' FROM inbox WHERE ref = CAST(? AS UUID)",
                 String.class, fixture.run().getId().toString());
     }
-
     private Set<String> payloadKeys(RunFixture fixture) {
         List<String> keys = jdbcTemplate.queryForList(
                 "SELECT jsonb_object_keys(payload_pointer::jsonb) FROM inbox WHERE ref = CAST(? AS UUID)",
                 String.class, fixture.run().getId().toString());
         return new LinkedHashSet<>(keys);
     }
-
     private String injectedRunId(RunFixture fixture) {
         return jdbcTemplate.queryForObject("SELECT injected_run_id::text FROM inbox WHERE ref = CAST(? AS UUID)",
                 String.class, fixture.run().getId().toString());
     }
-
-    /** Joins a barrier future inside a transactional lambda (checked exceptions wrapped). */
     private static <T> T join(Future<T> future) {
         try {
             return future.get(20, TimeUnit.SECONDS);
@@ -1004,7 +848,6 @@ class TerminalInboxAtomicityIntegrationTest extends AbstractIntegrationTest {
             throw new IllegalStateException("barrier future failed", e);
         }
     }
-
     private void awaitTerminalLockWait(UUID runId, int minimum) {
         Awaitility.await().atMost(Duration.ofSeconds(3)).pollInterval(Duration.ofMillis(25))
                 .untilAsserted(() -> assertTrue(jdbcTemplate.queryForObject(
@@ -1014,7 +857,6 @@ class TerminalInboxAtomicityIntegrationTest extends AbstractIntegrationTest {
                         Integer.class, "xihe-terminal-" + runId) >= minimum,
                         "terminal transaction must be blocked on a row lock"));
     }
-
     private void awaitLockWaiters(int minimum) {
         Awaitility.await().atMost(Duration.ofSeconds(3)).pollInterval(Duration.ofMillis(25))
                 .untilAsserted(() -> assertTrue(jdbcTemplate.queryForObject(
@@ -1023,19 +865,15 @@ class TerminalInboxAtomicityIntegrationTest extends AbstractIntegrationTest {
                         Integer.class) >= minimum,
                         "expected at least " + minimum + " PostgreSQL lock waiters"));
     }
-
-    /** Attaches a Logback appender to capture structured lifecycle diagnostics. */
     private static final class LogCapture implements AutoCloseable {
         private final ch.qos.logback.classic.Logger logger;
         private final ch.qos.logback.core.read.ListAppender<ch.qos.logback.classic.spi.ILoggingEvent> appender =
                 new ch.qos.logback.core.read.ListAppender<>();
-
         private LogCapture(Class<?> type) {
             this.logger = (ch.qos.logback.classic.Logger) LoggerFactory.getLogger(type);
             appender.start();
             logger.addAppender(appender);
         }
-
         private boolean saw(String fragment) {
             for (Iterator<ch.qos.logback.classic.spi.ILoggingEvent> it = appender.list.iterator(); it.hasNext();) {
                 if (it.next().getFormattedMessage().contains(fragment)) {
@@ -1044,16 +882,13 @@ class TerminalInboxAtomicityIntegrationTest extends AbstractIntegrationTest {
             }
             return false;
         }
-
         @Override
         public void close() {
             logger.detachAppender(appender);
             appender.stop();
         }
     }
-
     private record RunFixture(Session session, ChatRun run) {}
-
     private record SpawnFixture(RunFixture parent, RunFixture child,
                                 String childAssistantMessageId, String toolCallId) {}
 }

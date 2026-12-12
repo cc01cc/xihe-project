@@ -2,17 +2,13 @@ package com.cc01cc.p.xihe.cp.event;
 
 import tools.jackson.databind.node.JsonNodeFactory;
 import tools.jackson.databind.node.ObjectNode;
-
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
-/** Persistence-facing records for the closed trigger model. */
 public final class TriggerRecords {
-
     private TriggerRecords() {
     }
-
     public record EventDraft(
             String eventKey,
             TriggerTypes.EventType type,
@@ -32,18 +28,11 @@ public final class TriggerRecords {
             UUID rootEventId,
             int automationDepth) {
     }
-
-    /**
-     * The causal context carried by an automation-created run/job.
-     * {@code automationDepth} is the depth of the object itself (root event = 1).
-     */
     public record Origin(UUID rootEventId, UUID causationEventId, int automationDepth) {
-
         public static Origin fromEvent(EventFact event) {
             UUID root = event.rootEventId() != null ? event.rootEventId() : event.id();
             return new Origin(root, event.id(), event.automationDepth() + 1);
         }
-
         public static Origin fromJson(tools.jackson.databind.JsonNode node) {
             if (node == null || node.isNull() || node.isMissingNode()) {
                 return new Origin(null, null, 0);
@@ -57,7 +46,6 @@ public final class TriggerRecords {
                 throw new IllegalArgumentException("stored triggerContext is invalid", malformed);
             }
         }
-
         public ObjectNode toJson() {
             ObjectNode node = JsonNodeFactory.instance.objectNode();
             if (rootEventId != null) {
@@ -69,12 +57,10 @@ public final class TriggerRecords {
             node.put("automationDepth", automationDepth);
             return node;
         }
-
         private static UUID parseUuid(String value) {
             return value == null || value.isBlank() ? null : UUID.fromString(value);
         }
     }
-
     public record EventFact(
             UUID id,
             String eventKey,
@@ -96,7 +82,6 @@ public final class TriggerRecords {
             UUID rootEventId,
             int automationDepth) {
     }
-
     public record Subscription(
             UUID id,
             UUID workspaceId,
@@ -113,7 +98,6 @@ public final class TriggerRecords {
             String createdByPrincipalKind,
             UUID createdByPrincipalId) {
     }
-
     public record DeliveryClaim(
             UUID id,
             UUID eventId,
@@ -121,20 +105,17 @@ public final class TriggerRecords {
             int attempts,
             String leaseOwner) {
     }
-
     public record DeliveryContext(
             DeliveryClaim claim,
             EventFact event,
             Subscription subscription,
             Instant leaseExpiresAt) {
     }
-
     public record NotifyHumanSpec(
             TriggerTypes.RecipientSelector selector,
             String title,
             String body) {
     }
-
     public record HumanNotification(
             UUID id,
             UUID workspaceId,
@@ -145,13 +126,11 @@ public final class TriggerRecords {
             String body,
             Instant createdAt) {
     }
-
     public record NotificationHint(
             String userId,
             String notificationId,
             String workspaceId) {
     }
-
     public record DeliveryView(
             UUID id,
             UUID eventId,
@@ -166,7 +145,6 @@ public final class TriggerRecords {
             Instant leaseExpiresAt,
             String resultRef) {
     }
-
     public record EventView(
             UUID id,
             String eventKey,
@@ -176,7 +154,6 @@ public final class TriggerRecords {
             Instant fanoutAt,
             int automationDepth) {
     }
-
     public record SubscriptionView(
             UUID id,
             UUID workspaceId,
@@ -188,7 +165,6 @@ public final class TriggerRecords {
             int revision,
             List<String> filterKeys) {
     }
-
     public record HumanNotificationView(
             UUID id,
             UUID recipientUserId,

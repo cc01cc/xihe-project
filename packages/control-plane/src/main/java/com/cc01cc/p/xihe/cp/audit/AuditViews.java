@@ -5,25 +5,8 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
 
-/**
- * Whitelist projections for the four-domain audit read model.
- *
- * <p>Field boundary (spec/security/audit.md §3): no prompt, no
- * credential, no raw arguments in either tier. The user tier never emits
- * {@code userId} / {@code idempotencyKey} / {@code requestId} / {@code runtimeJobId}
- * / {@code resultRef} / {@code httpStatus}; the internal tier adds exactly those
- * and nothing else. Every method builds its map key-by-key, so a column that is not
- * listed here cannot leak into a response.</p>
- */
 public final class AuditViews {
-
     private AuditViews() {}
-
-    // ---------------------------------------------------------------------
-    // Entry projections (list rows and detail entry object)
-    // ---------------------------------------------------------------------
-
-    /** User tier of one VIEW row: scope, status/summary, timestamps, correlation ids. */
     public static Map<String, Object> toUserEntry(AuditEntryRow row) {
         Map<String, Object> view = new LinkedHashMap<>();
         view.put("type", row.type());
@@ -53,11 +36,6 @@ public final class AuditViews {
         }
         return view;
     }
-
-    /**
-     * The tool_bridge row stores bounded key=value tokens. The wire gets the
-     * whitelisted subset only; the raw detail never leaves CP.
-     */
     static Map<String, String> parseBridgeDetail(String detail) {
         Map<String, String> values = new LinkedHashMap<>();
         if (detail == null || detail.isBlank()) {
@@ -72,8 +50,6 @@ public final class AuditViews {
         }
         return values;
     }
-
-    /** Internal tier: user tier + the ported toInternalTrace identity/correlation keys. */
     public static Map<String, Object> toInternalEntry(AuditEntryRow row) {
         Map<String, Object> view = toUserEntry(row);
         view.put("userId", uuid(row.userId()));
@@ -82,8 +58,6 @@ public final class AuditViews {
         view.put("runtimeJobId", row.runtimeJobId());
         return view;
     }
-
-    /** Shared public/internal response envelope for the same filtered detail view. */
     public static Map<String, Object> envelope(AuditReadService.AuditDetail detail) {
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("entry", detail.entry());
@@ -91,16 +65,6 @@ public final class AuditViews {
         body.put("attempts", detail.attempts());
         return body;
     }
-
-    // ---------------------------------------------------------------------
-    // Principal aggregate projections
-    // ---------------------------------------------------------------------
-
-    /**
-     * One principal row. Whitelisted by construction like every other projection: identity of the
-     * agent principal, counts, outcome buckets and the window's first/last event — never a user id,
-     * a prompt, a tool argument or a per-run detail.
-     */
     public static Map<String, Object> toPrincipalSummary(
             AuditReadService.PrincipalAuditRow row) {
         Map<String, Object> view = new LinkedHashMap<>();
@@ -115,8 +79,6 @@ public final class AuditViews {
         view.put("lastEventAt", instant(row.lastEventAt()));
         return view;
     }
-
-    /** Principal summary envelope; echoes the effective window so a reader can quote it. */
     public static Map<String, Object> principalEnvelope(
             AuditReadService.PrincipalAuditSummary summary) {
         Map<String, Object> body = new LinkedHashMap<>();
@@ -127,12 +89,9 @@ public final class AuditViews {
                 .map(AuditViews::toPrincipalSummary).toList());
         return body;
     }
-
     private static String uuid(UUID value) {
         return value == null ? null : value.toString();
     }
-
-    /** ISO-8601 with {@code Z}, matching every other CP instant projection. */
     private static String instant(Instant value) {
         return value == null ? null : value.toString();
     }

@@ -17,28 +17,17 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
-
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-/**
- * Workspace task panel and session execution slice.
- *
- * <p>The workspace read face is membership-gated; writes use the existing workspace-content atom
- * until the dedicated workspace-task atom is registered. The session face resolves the session
- * through the established {@code SessionReadAccess} rule before returning linked task rows.</p>
- */
 @RestController
 @RequestMapping("/api/v1")
 public class WorkspaceTaskController {
-
     private final WorkspaceTaskService tasks;
-
     public WorkspaceTaskController(WorkspaceTaskService tasks) {
         this.tasks = tasks;
     }
-
     @GetMapping("/workspaces/{workspaceId}/tasks")
     @PreAuthorize("isAuthenticated()")
     @PolicyChecked(atom = "action:read")
@@ -51,7 +40,6 @@ public class WorkspaceTaskController {
             return problem(error);
         }
     }
-
     @PostMapping("/workspaces/{workspaceId}/tasks")
     @PreAuthorize("isAuthenticated()")
     @PolicyChecked(atom = "action:WRITE_WORKSPACE_CONTENT")
@@ -66,7 +54,6 @@ public class WorkspaceTaskController {
             return problem(error);
         }
     }
-
     @GetMapping("/workspaces/{workspaceId}/tasks/{taskId}")
     @PreAuthorize("isAuthenticated()")
     @PolicyChecked(atom = "action:read")
@@ -78,7 +65,6 @@ public class WorkspaceTaskController {
             return problem(error);
         }
     }
-
     @PatchMapping("/workspaces/{workspaceId}/tasks/{taskId}")
     @PreAuthorize("isAuthenticated()")
     @PolicyChecked(atom = "action:WRITE_WORKSPACE_CONTENT")
@@ -91,7 +77,6 @@ public class WorkspaceTaskController {
             return problem(error);
         }
     }
-
     @DeleteMapping("/workspaces/{workspaceId}/tasks/{taskId}")
     @PreAuthorize("isAuthenticated()")
     @PolicyChecked(atom = "action:WRITE_WORKSPACE_CONTENT")
@@ -104,7 +89,6 @@ public class WorkspaceTaskController {
             return problem(error);
         }
     }
-
     @GetMapping("/sessions/{sessionId}/workspace-tasks")
     @PreAuthorize("isAuthenticated()")
     @PolicyChecked(atom = "action:read")
@@ -117,7 +101,6 @@ public class WorkspaceTaskController {
             return problem(error);
         }
     }
-
     @PostMapping("/workspaces/{workspaceId}/tasks/{taskId}/executions")
     @PreAuthorize("isAuthenticated()")
     @PolicyChecked(atom = "action:WRITE_WORKSPACE_CONTENT")
@@ -135,7 +118,6 @@ public class WorkspaceTaskController {
             return problem(error);
         }
     }
-
     @DeleteMapping("/workspaces/{workspaceId}/tasks/{taskId}/executions/{linkId}")
     @PreAuthorize("isAuthenticated()")
     @PolicyChecked(atom = "action:WRITE_WORKSPACE_CONTENT")
@@ -150,7 +132,6 @@ public class WorkspaceTaskController {
             return problem(error);
         }
     }
-
     private Object applyPatch(String userId, UUID workspaceId, UUID taskId,
                               PatchTaskRequest request) {
         if (request == null) {
@@ -174,7 +155,6 @@ public class WorkspaceTaskController {
         throw new CpApiException(HttpStatus.BAD_REQUEST, "INVALID_REQUEST",
                 "action must be update, start, or complete");
     }
-
     private long requiredRevision(PatchTaskRequest request) {
         if (request.expectedRevision() == null) {
             throw new CpApiException(HttpStatus.BAD_REQUEST, "INVALID_REQUEST",
@@ -182,7 +162,6 @@ public class WorkspaceTaskController {
         }
         return request.expectedRevision();
     }
-
     private WorkspaceTaskService.TaskInput input(CreateTaskRequest request) {
         if (request == null) {
             return null;
@@ -192,7 +171,6 @@ public class WorkspaceTaskController {
                 request.ownerKind(), request.ownerPrincipalId(), request.ownerName(),
                 request.blockedBy(), request.refs()));
     }
-
     private WorkspaceTaskService.TaskInput input(TaskFields fields) {
         if (fields == null) {
             return null;
@@ -205,12 +183,10 @@ public class WorkspaceTaskController {
                         .map(ref -> new WorkspaceTaskService.TaskRef(ref.kind(), ref.id()))
                         .toList());
     }
-
     private ResponseEntity<?> problem(CpApiException error) {
         return ProblemDetailsHandler.problemResponse(
                 error.getStatus(), error.getCode(), error.getMessage());
     }
-
     private UUID uuid(String value, String field) {
         try {
             return UUID.fromString(value);
@@ -219,9 +195,7 @@ public class WorkspaceTaskController {
                     field + " must be a UUID");
         }
     }
-
     public record TaskRefPayload(String kind, String id) {}
-
     public record TaskFields(
             String subject,
             String description,
@@ -231,7 +205,6 @@ public class WorkspaceTaskController {
             String ownerName,
             List<String> blockedBy,
             List<TaskRefPayload> refs) {}
-
     public record CreateTaskRequest(
             String subject,
             String description,
@@ -241,8 +214,6 @@ public class WorkspaceTaskController {
             String ownerName,
             List<String> blockedBy,
             List<TaskRefPayload> refs) {}
-
     public record PatchTaskRequest(String action, Long expectedRevision, TaskFields task) {}
-
     public record LinkExecutionRequest(String sessionId, String runId, String agentPrincipalId) {}
 }

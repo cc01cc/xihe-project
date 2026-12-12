@@ -17,7 +17,6 @@ import com.cc01cc.p.xihe.cp.harness.HarnessSourceAdapter.SessionDescriptor;
 import com.cc01cc.p.xihe.cp.harness.HarnessSourceAdapter.SessionPayload;
 import com.cc01cc.p.xihe.cp.harness.HarnessSourceAdapter.SessionPreview;
 import com.cc01cc.p.xihe.cp.harness.HarnessSourceAdapter.SourceEvent;
-
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -31,11 +30,8 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 
-/** Imports one source session into the current minimal projection store. */
 final class HarnessSessionImporter {
-
     private static final int BUDGET_CHECK_INTERVAL = 256;
-
     private final HarnessHistoryStore store;
     private final HarnessSourceAdapter adapter;
     private final HarnessAttachmentMaterializer materializer;
@@ -44,7 +40,6 @@ final class HarnessSessionImporter {
     private final Clock clock;
     private final HarnessDomainStore domainStore;
     private final HarnessRawSnapshotStore rawSnapshots;
-
     HarnessSessionImporter(
             HarnessHistoryStore store,
             HarnessSourceAdapter adapter,
@@ -63,7 +58,6 @@ final class HarnessSessionImporter {
         this.domainStore = domainStore;
         this.rawSnapshots = rawSnapshots;
     }
-
     SessionOutcome run(
             String ownerPrincipalId,
             UUID workspaceId,
@@ -92,7 +86,6 @@ final class HarnessSessionImporter {
             audit.record(auditEvent(ownerPrincipalId, sourceKind, sourceSessionId, outcome));
             return outcome;
         }
-
         SessionPayload payload = adapter.read(sourceSessionId);
         if (payload == null || payload.descriptor() == null
                 || !sourceSessionId.equals(payload.descriptor().sourceSessionId())) {
@@ -114,7 +107,6 @@ final class HarnessSessionImporter {
                 payloadDescriptor.cwdLabel(), payloadDescriptor.startedAt(),
                 payloadDescriptor.endedAt(), payloadHash, payloadDescriptor.cursor(),
                 ownerPrincipalId, Visibility.PRIVATE, now);
-
         int events = 0;
         int chunks = 0;
         int attachments = 0;
@@ -191,7 +183,6 @@ final class HarnessSessionImporter {
             eventBatches.add(new EventBatch(event, List.copyOf(chunkRows),
                     List.copyOf(attachmentRows)));
         }
-
         if (unchanged && existing.isPresent()
                 && sourceHash.equals(existing.get().sourceHash())) {
             SessionOutcome outcome = new SessionOutcome(
@@ -224,7 +215,6 @@ final class HarnessSessionImporter {
         audit.record(auditEvent(ownerPrincipalId, sourceKind, sourceSessionId, outcome));
         return outcome;
     }
-
     private void saveRawSnapshot(
             UUID workspaceId,
             HarnessHistoryStore.HarnessSource source,
@@ -245,7 +235,6 @@ final class HarnessSessionImporter {
                 dsh == null ? 0 : dsh.subagents().size(),
                 dsh == null ? null : HarnessProjectionHash.dshV4(dsh)));
     }
-
     private void discardStaleRawFiles(
             UUID workspaceId,
             UUID ownerUserId,
@@ -264,7 +253,6 @@ final class HarnessSessionImporter {
             }
         }
     }
-
     private static HarnessImportHooks.AuditEvent auditEvent(
             String ownerPrincipalId,
             String sourceKind,
@@ -275,23 +263,19 @@ final class HarnessSessionImporter {
                 result.status().name(), result.eventCount(), result.chunkCount(),
                 result.attachmentCount(), result.errorCode());
     }
-
     private static ImportIssue issue(
             String sourceSessionId, String sourceEventId, String code, String detail) {
         return new ImportIssue(sourceSessionId, sourceEventId, code, detail);
     }
-
     private static String requireText(String value, String field) {
         if (blank(value)) {
             throw new IllegalArgumentException(field + " is required");
         }
         return value;
     }
-
     private static boolean blank(String value) {
         return value == null || value.isBlank();
     }
-
     private static UUID principalUuid(String value) {
         try {
             return UUID.fromString(value);
@@ -299,7 +283,6 @@ final class HarnessSessionImporter {
             return null;
         }
     }
-
     private static String sha256(String value) {
         try {
             byte[] digest = MessageDigest.getInstance("SHA-256")

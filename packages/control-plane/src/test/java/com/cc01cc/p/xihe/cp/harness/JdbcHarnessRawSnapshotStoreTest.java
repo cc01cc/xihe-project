@@ -8,12 +8,10 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.support.SimpleTransactionStatus;
 import org.springframework.transaction.support.TransactionCallback;
 import org.springframework.transaction.support.TransactionTemplate;
-
 import java.io.InputStream;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -27,7 +25,6 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 class JdbcHarnessRawSnapshotStoreTest {
-
     @Test
     void writesBytesToBlobStoreAndOnlyMetadataToPostgres() {
         JdbcTemplate jdbc = mock(JdbcTemplate.class);
@@ -52,19 +49,16 @@ class JdbcHarnessRawSnapshotStoreTest {
                 List.of(
                         new HarnessSourceAdapter.RawFrame(1, 0, 5, "h1", 10, 1),
                         new HarnessSourceAdapter.RawFrame(2, 5, 4, "h2", 8, 1)));
-
         store.save(new HarnessRawSnapshotStore.SaveRequest(
                 UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), "root",
                 HarnessFormatRegistry.of(List.of(HarnessImportFixture.single()))
                         .matrix().getFirst(),
                 raw, 3, 1, 2, 2, 1, "projection-hash"));
-
         ArgumentCaptor<FileStorageService.NewFile> newFile =
                 ArgumentCaptor.forClass(FileStorageService.NewFile.class);
         verify(files).store(any(InputStream.class), newFile.capture(), eq((long) bytes.length));
         assertEquals("harness_attachment", newFile.getValue().kind());
         assertEquals("application/zstd", newFile.getValue().mimeType());
-
         ArgumentCaptor<Object[]> args = ArgumentCaptor.forClass(Object[].class);
         verify(jdbc).queryForObject(anyString(), eq(UUID.class), args.capture());
         assertTrue(java.util.Arrays.stream(args.getValue())

@@ -1,16 +1,13 @@
 package com.cc01cc.p.xihe.cp.tool;
 
 import tools.jackson.databind.JsonNode;
-
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
 import java.util.List;
 
-/** The four body facts durable history may retain for a skill read. */
 public record SkillBodyDigest(String contentHash, int sizeBytes, String preview, boolean truncated) {
-
     public static SkillBodyDigest from(JsonNode result, int previewChars) {
         String text = rawBody(result);
         boolean wireTruncated = result != null && result.isObject()
@@ -23,7 +20,6 @@ public record SkillBodyDigest(String contentHash, int sizeBytes, String preview,
         return new SkillBodyDigest(sha256Hex(text),
                 text.getBytes(StandardCharsets.UTF_8).length, preview, truncated);
     }
-
     private static String rawBody(JsonNode result) {
         if (result == null || result.isNull()) {
             return "";
@@ -41,7 +37,6 @@ public record SkillBodyDigest(String contentHash, int sizeBytes, String preview,
         }
         return result.toString();
     }
-
     private static String sha256Hex(String data) {
         try {
             byte[] hash = MessageDigest.getInstance("SHA-256")

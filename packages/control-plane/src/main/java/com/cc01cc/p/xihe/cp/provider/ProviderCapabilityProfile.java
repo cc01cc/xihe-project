@@ -1,14 +1,8 @@
 package com.cc01cc.p.xihe.cp.provider;
 
 import tools.jackson.databind.JsonNode;
-
 import java.util.Objects;
 
-/**
- * Named capability profile resolved from the catalog. Capabilities are closed
- * by default; an explicit connection override is evidence-bearing and can only
- * exercise features on a native chat wire shape.
- */
 public record ProviderCapabilityProfile(
         String id,
         boolean chat,
@@ -17,14 +11,12 @@ public record ProviderCapabilityProfile(
         boolean vision,
         boolean embedding,
         String evidence) {
-
     public ProviderCapabilityProfile {
         if (id == null || id.isBlank()) {
             throw new IllegalArgumentException("capability profile id is required");
         }
         evidence = evidence == null ? "" : evidence;
     }
-
     public static ProviderCapabilityProfile resolve(
             ProviderCatalogService catalog,
             String providerId,
@@ -48,7 +40,6 @@ public record ProviderCapabilityProfile(
                 id, chat, streaming, tools, vision, embedding, evidence)
                 .withOverride(override);
     }
-
     public ProviderCapabilityProfile withOverride(ExplicitOverride override) {
         if (override == null || !override.hasValues()) {
             return this;
@@ -73,7 +64,6 @@ public record ProviderCapabilityProfile(
                 embedding,
                 evidence + ";" + override.evidence());
     }
-
     private static String capabilityId(String current, boolean tools) {
         if (current.endsWith("-tools") || current.endsWith("-basic")) {
             return current.substring(0, current.lastIndexOf('-'))
@@ -81,14 +71,12 @@ public record ProviderCapabilityProfile(
         }
         return current;
     }
-
     private static boolean supportsStreaming(
             ProviderCatalogService catalog, String providerId) {
         JsonNode supports = catalog.require(providerId).path("supports");
         JsonNode streaming = supports.path("streaming");
         return streaming.isBoolean() && streaming.asBoolean();
     }
-
     private static String profileId(
             String shape, boolean chat, boolean tools, boolean embedding) {
         if (embedding) {
@@ -105,7 +93,6 @@ public record ProviderCapabilityProfile(
         };
         return family + (tools ? "-tools" : "-basic");
     }
-
     private static boolean safely(BooleanSupplier action, boolean fallback) {
         try {
             return action.getAsBoolean();
@@ -113,22 +100,18 @@ public record ProviderCapabilityProfile(
             return fallback;
         }
     }
-
     @FunctionalInterface
     private interface BooleanSupplier {
         boolean getAsBoolean();
     }
-
     public record ExplicitOverride(
             Boolean streaming,
             Boolean tools,
             Boolean vision,
             String evidence) {
-
         public ExplicitOverride {
             Objects.requireNonNull(evidence, "evidence");
         }
-
         public boolean hasValues() {
             return streaming != null || tools != null || vision != null;
         }

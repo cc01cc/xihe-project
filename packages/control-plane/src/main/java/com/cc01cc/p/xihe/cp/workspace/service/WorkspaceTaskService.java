@@ -34,23 +34,10 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
-/**
- * Workspace-level task record and execution slices.
- *
- * <p>{@link #complete} is the only producer of the typed completion fact. It is returned to the
- * caller after the CAS; publishing belongs to the unified task event bus, never to a
- * feature-local trigger. TeamTask remains a separate read-only session-tree board.</p>
- *
- * <p>Write authorization reuses {@code WRITE_WORKSPACE_CONTENT} until the dedicated
- * {@code WORKSPACE_TASK_MANAGE} atom is registered by Lead policy wiring.</p>
- */
 @Service
 public class WorkspaceTaskService {
-
     private static final String WRITE_ATOM = ToolFaceRegistry.ACTION_WRITE_WORKSPACE_CONTENT;
-
     public record TaskRef(String kind, String id) {}
-
     public record TaskInput(
             String subject,
             String description,
@@ -60,9 +47,7 @@ public class WorkspaceTaskService {
             String ownerName,
             List<String> blockedBy,
             List<TaskRef> refs) {}
-
     public record ExecutionInput(String sessionId, String runId, String agentPrincipalId) {}
-
     public record ExecutionView(
             String linkId,
             String sessionId,
@@ -71,7 +56,6 @@ public class WorkspaceTaskService {
             boolean retired,
             Instant retiredAt,
             Instant createdAt) {}
-
     public record TaskView(
             String taskId,
             String workspaceId,
@@ -93,7 +77,6 @@ public class WorkspaceTaskService {
             Instant createdAt,
             Instant updatedAt,
             List<ExecutionView> executions) {}
-
     public record CompletionFact(
             String eventType,
             String eventKey,
@@ -104,9 +87,7 @@ public class WorkspaceTaskService {
             String completedAt,
             String ownerPrincipalId,
             List<TaskRef> refs) {}
-
     public record TransitionResult(TaskView task, CompletionFact completedEvent) {}
-
     private final WorkspaceTaskRepository tasks;
     private final TaskExecutionLinkRepository links;
     private final SessionRepository sessions;
@@ -118,7 +99,6 @@ public class WorkspaceTaskService {
     private final AuditLogger audit;
     private final TriggerEventPublisher triggerEvents;
     private final TriggerSubscriptionService triggerSubscriptions;
-
     public WorkspaceTaskService(WorkspaceTaskRepository tasks,
                                 TaskExecutionLinkRepository links,
                                 SessionRepository sessions,
@@ -142,7 +122,6 @@ public class WorkspaceTaskService {
         this.triggerEvents = triggerEvents;
         this.triggerSubscriptions = triggerSubscriptions;
     }
-
     @Transactional(readOnly = true)
     public List<TaskView> listWorkspace(String userId, UUID workspaceId) {
         requireReadable(userId, workspaceId);
@@ -152,7 +131,6 @@ public class WorkspaceTaskService {
                 .toList();
         return WorkspaceTaskSupport.views(visible, all, linksFor(visible));
     }
-
     @Transactional(readOnly = true)
     public TaskView get(String userId, UUID workspaceId, UUID taskId) {
         requireReadable(userId, workspaceId);
@@ -160,7 +138,6 @@ public class WorkspaceTaskService {
         return WorkspaceTaskSupport.view(row, tasks.findByWorkspaceIdOrderByTaskNoAsc(workspaceId),
                 links.findByTaskIdOrderByCreatedAtAsc(taskId));
     }
-
     @Transactional
     public TaskView create(String userId, UUID workspaceId, TaskInput input) {
         UUID actor = requireManager(userId, workspaceId);
@@ -177,7 +154,6 @@ public class WorkspaceTaskService {
                 "workspace_task", row.getId().toString(), "taskNo=" + row.getTaskNo());
         return viewAfterWrite(row, workspaceId);
     }
-
     @Transactional
     public TaskView updateDetails(String userId, UUID workspaceId, UUID taskId,
                                   long expectedRevision, TaskInput input) {
@@ -198,7 +174,6 @@ public class WorkspaceTaskService {
                 "workspace_task", taskId.toString(), "taskNo=" + row.getTaskNo());
         return viewAfterWrite(load(workspaceId, taskId), workspaceId);
     }
-
     @Transactional
     public TaskView start(String userId, UUID workspaceId, UUID taskId, long expectedRevision) {
         requireManager(userId, workspaceId);
@@ -213,7 +188,6 @@ public class WorkspaceTaskService {
                 WorkspaceTask.STATUS_PENDING, WorkspaceTask.STATUS_IN_PROGRESS,
                 null, null, "start");
     }
-
     @Transactional
     public TransitionResult complete(String userId, UUID workspaceId, UUID taskId,
                                      long expectedRevision) {
@@ -236,7 +210,6 @@ public class WorkspaceTaskService {
         return new TransitionResult(viewAfterWrite(fresh, workspaceId),
                 WorkspaceTaskSupport.completionFact(fresh));
     }
-
     @Transactional
     public TaskView delete(String userId, UUID workspaceId, UUID taskId, long expectedRevision) {
         requireManager(userId, workspaceId);
@@ -254,7 +227,6 @@ public class WorkspaceTaskService {
                 "workspace_task", taskId.toString(), "taskNo=" + row.getTaskNo());
         return viewAfterWrite(load(workspaceId, taskId), workspaceId);
     }
-
     @Transactional(readOnly = true)
     public List<TaskView> listSession(String userId, UUID sessionId) {
         Session probe = sessions.findById(sessionId)
@@ -286,7 +258,6 @@ public class WorkspaceTaskService {
         return WorkspaceTaskSupport.views(visible,
                 tasks.findByWorkspaceIdOrderByTaskNoAsc(workspaceId), linksByTask);
     }
-
     @Transactional
     public TaskView addExecution(String userId, UUID workspaceId, UUID taskId,
                                  ExecutionInput input) {
@@ -349,7 +320,6 @@ public class WorkspaceTaskService {
         }
         return viewAfterWrite(task, workspaceId);
     }
-
     @Transactional
     public TaskView retireExecution(String userId, UUID workspaceId, UUID taskId, UUID linkId) {
         UUID actor = requireManager(userId, workspaceId);
@@ -366,7 +336,6 @@ public class WorkspaceTaskService {
         }
         return viewAfterWrite(task, workspaceId);
     }
-
     private TaskView transition(String userId, UUID workspaceId, WorkspaceTask row,
                                 long expectedRevision, String fromStatus, String toStatus,
                                 UUID completedBy, Instant completedAt, String action) {
@@ -379,7 +348,6 @@ public class WorkspaceTaskService {
                 "workspace_task", row.getId().toString(), "taskNo=" + row.getTaskNo());
         return viewAfterWrite(load(workspaceId, row.getId()), workspaceId);
     }
-
     private TaskView viewAfterWrite(WorkspaceTask task, UUID workspaceId) {
         return WorkspaceTaskSupport.view(task,
                 tasks.findByWorkspaceIdOrderByTaskNoAsc(workspaceId),
@@ -465,12 +433,10 @@ public class WorkspaceTaskService {
                 .map(WorkspaceTask::getId)
                 .toList());
     }
-
     private WorkspaceTask load(UUID workspaceId, UUID taskId) {
         return tasks.findByIdAndWorkspaceId(taskId, workspaceId)
                 .orElseThrow(() -> WorkspaceTaskSupport.notFound("workspace task not found"));
     }
-
     private void requireReadable(String userId, UUID workspaceId) {
         requireUser(userId);
         workspaces.requireAccessibleWorkspace(workspaceId.toString(), userId);
@@ -484,7 +450,6 @@ public class WorkspaceTaskService {
         }
         return actor;
     }
-
     private UUID requireUser(String userId) {
         if (userId == null || userId.isBlank()) {
             throw new CpApiException(HttpStatus.UNAUTHORIZED, "AUTHORIZATION_REQUIRED",

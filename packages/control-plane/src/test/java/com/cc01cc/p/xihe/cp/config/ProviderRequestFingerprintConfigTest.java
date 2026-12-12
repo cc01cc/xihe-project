@@ -8,43 +8,29 @@ import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.ActiveProfiles;
 import com.cc01cc.p.xihe.cp.config.repository.ConfigAuditRepository;
 import com.cc01cc.p.xihe.cp.config.repository.ConfigJpaRepository;
-
 import java.util.Map;
 import java.util.UUID;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * The provider-request-fingerprint switch lands in the existing
- * {@code agent-config} domain as {@code providerRequestFingerprintEnabled}. This test
- * pins the four contract surfaces: code default true, schema acceptance, schema
- * rejection of non-boolean values, and the user-layer writable / workspace-writable path.
- */
 @SpringBootTest
 @ActiveProfiles("h2")
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 class ProviderRequestFingerprintConfigTest {
-
     @Autowired
     private ConfigService configService;
-
     @Autowired
     private ConfigJpaRepository repo;
-
     @Autowired
     private ConfigAuditRepository auditRepo;
-
     private final UUID userA = UUID.randomUUID();
     private final UUID wsA = UUID.randomUUID();
-
     @BeforeEach
     void cleanDb() {
         auditRepo.deleteAll();
         repo.deleteAll();
     }
-
     @Test
     void codeDefault_isTrueAndListedInEffectiveView() {
         assertEquals("true", configService.resolve("agent-config",
@@ -52,7 +38,6 @@ class ProviderRequestFingerprintConfigTest {
         Map<String, String> effective = configService.resolveDomain("agent-config", null, null);
         assertEquals("true", effective.get("providerRequestFingerprintEnabled"));
     }
-
     @Test
     void schema_acceptsBooleanStrings() {
         configService.putLayer("user", "agent-config",
@@ -60,7 +45,6 @@ class ProviderRequestFingerprintConfigTest {
         assertEquals("false", configService.resolve("agent-config",
             "providerRequestFingerprintEnabled", userA, null));
     }
-
     @Test
     void schema_rejectsNonBooleanValues() {
         IllegalArgumentException thrown = assertThrows(IllegalArgumentException.class,
@@ -68,7 +52,6 @@ class ProviderRequestFingerprintConfigTest {
                 Map.of("providerRequestFingerprintEnabled", "yes"), "user", userA, null));
         assertTrue(thrown.getMessage().contains("Config declaration validation failed"));
     }
-
     @Test
     void meta_userLayerListsKeyWithCodeSource() {
         var meta = configService.meta("user", "agent-config", userA, null);
@@ -79,7 +62,6 @@ class ProviderRequestFingerprintConfigTest {
         assertTrue(key.defaultPresent());
         assertEquals("code", key.source());
     }
-
     @Test
     void workspaceLayerIsWritable() {
         configService.putLayer("workspace", "agent-config",

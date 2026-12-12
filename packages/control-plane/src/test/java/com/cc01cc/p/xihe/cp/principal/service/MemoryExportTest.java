@@ -1,8 +1,6 @@
 package com.cc01cc.p.xihe.cp.principal.service;
 
-
 import com.cc01cc.p.xihe.cp.support.TestWorkspaceCleanup;
-
 import com.cc01cc.p.xihe.cp.AbstractReusableIntegrationTest;
 import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.principal.entity.AgentMemory;
@@ -22,22 +20,15 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
-
 import java.util.List;
 import java.util.UUID;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
-/**
- * On a real PostgreSQL: a user's export never crosses into Agent-private or another
- * subject's rows, and a delete is a soft delete whose refs stop carrying a raw locator.
- */
 class MemoryExportTest extends AbstractReusableIntegrationTest {
-
     @Autowired private AgentMemoryService memoryService;
     @Autowired private MemoryExportService exportService;
     @Autowired private AgentMemoryRepository memories;
@@ -49,12 +40,10 @@ class MemoryExportTest extends AbstractReusableIntegrationTest {
     @Autowired private WorkspaceFixture workspaceFixture;
     @Autowired private ObjectMapper objectMapper;
     @Autowired private JdbcTemplate jdbcTemplate;
-
     private UUID userId;
     private UUID otherUserId;
     private UUID principalId;
     private UUID workspaceId;
-
     @AfterEach
     void cleanFixtures() {
         jdbcTemplate.update("DELETE FROM audit_logs WHERE resource_type = 'agent_memory'");
@@ -83,7 +72,6 @@ class MemoryExportTest extends AbstractReusableIntegrationTest {
         userId = null;
         otherUserId = null;
     }
-
     @Test
     void exportOnlyIncludesOwnUserAndAgentUserRows() {
         fixture(true);
@@ -96,9 +84,7 @@ class MemoryExportTest extends AbstractReusableIntegrationTest {
                 "Agent private", "user-3"));
         memoryService.remember(write(AgentMemoryService.MemoryOwner.user(otherUserId),
                 "Not mine", "user-4"));
-
         List<MemoryExportService.ExportedMemory> rows = exportService.export(userId).memories();
-
         assertEquals(2, rows.size());
         assertEquals(AgentMemory.OWNER_KIND_USER, rows.get(0).ownerKind());
         assertEquals(userRow.getId(), rows.get(0).id());
@@ -107,7 +93,6 @@ class MemoryExportTest extends AbstractReusableIntegrationTest {
         assertEquals(principalId, rows.get(1).principalId());
         assertEquals(userId, rows.get(1).subjectUserId());
     }
-
     @Test
     void exportNeverIncludesAgentPrivateRows() {
         fixture(true);
@@ -115,9 +100,7 @@ class MemoryExportTest extends AbstractReusableIntegrationTest {
                 AgentMemoryService.MemoryOwner.agent(principalId), "Agent-only secret", "run-1"));
         AgentMemory userRow = memoryService.remember(write(AgentMemoryService.MemoryOwner.user(userId),
                 "My own note", "user-1"));
-
         MemoryExportService.MemoryExport exported = exportService.export(userId);
-
         assertEquals(1, exported.memories().size());
         assertEquals(userRow.getId(), exported.memories().getFirst().id());
         assertFalse(exported.memories().stream().anyMatch(
@@ -125,7 +108,6 @@ class MemoryExportTest extends AbstractReusableIntegrationTest {
         assertFalse(exported.memories().stream().anyMatch(
                 row -> agentPrivate.getContent().equals(row.content())));
     }
-
     @Test
     void exportOmitsLocatorRawAndSecret() {
         fixture(true);
@@ -133,7 +115,6 @@ class MemoryExportTest extends AbstractReusableIntegrationTest {
                 AgentMemoryService.MemoryOwner.user(userId), "Release checklist note", "user-1",
                 List.of(new MemoryWriteService.Ref(MemoryRef.REF_KIND_FILE, "docs/release.md",
                         workspaceId, null, null, "file:///srv/secret/release.md", null))));
-
         MemoryExportService.ExportedMemory row = exportService.export(userId).memories().getFirst();
         assertEquals(memory.getId(), row.id());
         assertEquals("Release checklist note", row.content());
@@ -142,7 +123,6 @@ class MemoryExportTest extends AbstractReusableIntegrationTest {
         assertFalse(row.refs().stream().anyMatch(
                 exported -> exported.toString().contains("file:///srv/secret/release.md")));
     }
-
     @Test
     void deleteSoftDeletesAndInvalidatesRefsWithoutRemovingThem() {
         fixture(true);
@@ -150,9 +130,7 @@ class MemoryExportTest extends AbstractReusableIntegrationTest {
                 AgentMemoryService.MemoryOwner.user(userId), "Delete this", "user-1",
                 List.of(new MemoryWriteService.Ref(MemoryRef.REF_KIND_FILE, "docs/delete-me.md",
                         workspaceId, null, null, "file:///srv/secret/delete-me.md", null))));
-
         exportService.delete(userId, memory.getId());
-
         AgentMemory row = memories.findById(memory.getId()).orElseThrow();
         assertNotNull(row.getDeletedAt());
         Integer injectable = jdbcTemplate.queryForObject("""
@@ -169,32 +147,27 @@ class MemoryExportTest extends AbstractReusableIntegrationTest {
         assertNull(ref.getExcerptHash());
         assertNotNull(ref.getRefKind(), "the ref identity is what keeps the audit traceable");
     }
-
     @Test
     void userCannotExportOrDeleteAnotherUsersMemory() {
         fixture(true);
         AgentMemory other = memoryService.remember(write(AgentMemoryService.MemoryOwner.user(otherUserId),
                 "Other user note", "user-1"));
-
         CpApiException otherUsersDelete = assertThrows(CpApiException.class,
                 () -> exportService.delete(userId, other.getId()));
         assertEquals("MEMORY_NOT_FOUND", otherUsersDelete.getCode());
         AgentMemory stillLive = memories.findById(other.getId()).orElseThrow();
         assertNull(stillLive.getDeletedAt(), "a denied delete must have no side effect");
     }
-
     @Test
     void userCannotDeleteAgentPrivateMemory() {
         fixture(true);
         AgentMemory agentPrivate = memoryService.remember(write(
                 AgentMemoryService.MemoryOwner.agent(principalId), "Agent private", "run-1"));
-
         CpApiException refused = assertThrows(CpApiException.class,
                 () -> exportService.delete(userId, agentPrivate.getId()));
         assertEquals("MEMORY_NOT_FOUND", refused.getCode());
         assertNull(memories.findById(agentPrivate.getId()).orElseThrow().getDeletedAt());
     }
-
     private void fixture(boolean withOther) {
         User user = userRepository.saveAndFlush(new User(
                 "memory-export-" + UUID.randomUUID() + "@test.com", "hash", "Memory export owner"));
@@ -208,18 +181,15 @@ class MemoryExportTest extends AbstractReusableIntegrationTest {
             otherUserId = other.getId();
         }
     }
-
     private AgentMemoryService.MemoryWrite write(AgentMemoryService.MemoryOwner owner, String content,
                                                  String sourceRef) {
         return write(owner, content, sourceRef, List.of());
     }
-
     private AgentMemoryService.MemoryWrite write(AgentMemoryService.MemoryOwner owner, String content,
                                                  String sourceRef, List<MemoryWriteService.Ref> refs) {
         return new AgentMemoryService.MemoryWrite(owner, workspaceId, content, AgentMemory.ORIGIN_UI,
                 sourceRef, false, userId.toString(), refs);
     }
-
     private UUID savePrincipal(String name, UUID owner) {
         AgentPrincipal principal = TestAgentPrincipals.newUserAgentPrincipal(owner);
         principal.setName(name);

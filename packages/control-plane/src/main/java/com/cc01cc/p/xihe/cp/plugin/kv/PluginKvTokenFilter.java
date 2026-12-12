@@ -12,70 +12,24 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
-
 import java.io.IOException;
 import java.util.List;
 
-/**
- * Authenticates the binding-scoped token on the KV data plane.
- *
- * <p>A binding token is the <em>only</em> accepted credential on this surface, and the global
- * service-token credential is rejected with 403. That is enforced in two halves: this filter turns a
- * valid binding token into the {@value #AUTHORITY} authority, and {@code SecurityConfig} requires that
- * authority on exactly {@link #KV_PATH_PATTERN} and {@link #RECORDS_PATH_PATTERN}. The internal
- * service token authenticates through {@code InternalTokenFilter} with a different authority, so it
- * ends up authenticated-but-forbidden (403), not unauthenticated (401).
- *
- * <p>The filter only <em>authenticates</em>; it never decides 403. Path/token binding mismatch and
- * binding state are checked in {@link PluginKvService} so that the check sits next to the binding row
- * read and applies to every endpoint, including future ones.
- *
- * <p>A rejected token leaves the request unauthenticated instead of throwing: the filter chain then
- * reaches Spring Security's entry point, which renders the CP-wide 401 {@code AUTHORIZATION_REQUIRED}
- * problem document. Throwing here would bypass the configured entry point and produce a differently
- * shaped error body on the same surface.
- */
 @Component
 public class PluginKvTokenFilter extends OncePerRequestFilter {
-
-    /** Authority that only a verified binding-scoped token can carry. */
     public static final String AUTHORITY = "PLUGIN_KV_BINDING";
-
-    /** Security-matcher pattern for the KV data plane; registered in {@code SecurityConfig}. */
     public static final String KV_PATH_PATTERN = "/internal/v1/plugin-bindings/*/kv/**";
-
-    /**
-     * Security-matcher pattern for the records data plane, registered next to
-     * {@link #KV_PATH_PATTERN}.
-     *
-     * <p>The same filter and the same authority serve both surfaces on purpose: they share one
-     * credential (the binding-scoped token, TTL 300s) and one claim shape, so a second filter would
-     * only duplicate the verification and risk the two surfaces drifting apart.
-     */
     public static final String RECORDS_PATH_PATTERN = "/internal/v1/plugin-bindings/*/records/**";
-
-    /**
-     * Request attribute through which the controller reads the verified claims.
-     *
-     * <p>A literal (not {@code getClass().getName() + …}) because {@code @RequestAttribute} needs a
-     * compile-time constant; the {@code cp.plugin.kv.} prefix keeps it out of the way of other
-     * packages' attributes.
-     */
     public static final String CLAIMS_ATTRIBUTE = "cp.plugin.kv.claims";
-
     private static final String PATH_PREFIX = "/internal/v1/plugin-bindings/";
     private static final String KV_SEGMENT = "/kv/";
     private static final String RECORDS_SEGMENT = "/records/";
     private static final String BEARER = "Bearer ";
-
     private static final Logger logger = LoggerFactory.getLogger(PluginKvTokenFilter.class);
-
     private final PluginKvTokenService tokenService;
-
     public PluginKvTokenFilter(PluginKvTokenService tokenService) {
         this.tokenService = tokenService;
     }
-
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response,
                                     FilterChain filterChain) throws ServletException, IOException {
@@ -94,7 +48,6 @@ public class PluginKvTokenFilter extends OncePerRequestFilter {
         try {
             claims = tokenService.verify(header.substring(BEARER.length()).trim());
         } catch (CpApiException e) {
-            // Not logged with the token; the reason string never contains it either.
             logger.debug("plugin kv binding token rejected for {}: {}", path, e.getMessage());
             filterChain.doFilter(request, response);
             return;

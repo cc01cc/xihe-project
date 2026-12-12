@@ -10,7 +10,6 @@ import jakarta.persistence.Transient;
 import jakarta.persistence.UniqueConstraint;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
-
 import java.time.Instant;
 import java.util.UUID;
 
@@ -19,10 +18,8 @@ import java.util.UUID;
         name = "uq_provider_connections_owner_provider_key",
         columnNames = {"owner_type", "owner_id", "provider_id", "connection_key"}))
 public class ProviderConnection {
-
     public static final String OWNER_WORKSPACE = "WORKSPACE";
     public static final String OWNER_USER = "USER";
-    /** Instance-shared connections live at instance scope, administered by {@code cap:instance:admin}. */
     public static final String OWNER_INSTANCE = "INSTANCE";
     public static final String STATUS_UNVERIFIED = "UNVERIFIED";
     public static final String STATUS_VERIFYING = "VERIFYING";
@@ -30,96 +27,61 @@ public class ProviderConnection {
     public static final String STATUS_INVALID_CREDENTIALS = "INVALID_CREDENTIALS";
     public static final String STATUS_UNREACHABLE = "UNREACHABLE";
     public static final String STATUS_DISABLED = "DISABLED";
-
     @Id
     @Column(length = 36, columnDefinition = "uuid")
     private UUID id;
-
     @Column(name = "owner_type", nullable = false, length = 16)
     private String ownerType;
-
     @Column(name = "owner_id", nullable = false, length = 64)
     private String ownerId;
-
     @Column(name = "provider_id", nullable = false, length = 128)
     private String providerId;
-
     @Column(name = "connection_key", nullable = false, length = 64)
     private String connectionKey;
-
     @Column(name = "api_type_id", nullable = false, length = 64)
     private String apiTypeId;
-
     @Column(name = "api_type_version", nullable = false)
     private int apiTypeVersion;
-
     @Column(nullable = false, length = 128)
     private String label;
-
     @Column(name = "base_url", length = 2048)
     private String baseUrl;
-
     @Column(name = "credential_id", columnDefinition = "uuid")
     private UUID credentialId;
-
-    /** Null inherits the three-layer policy; otherwise {@code direct|proxy:<key>}. */
     @Column(name = "proxy_selection", length = 80)
     private String proxySelection;
-
     @Column(nullable = false)
     private boolean enabled = true;
-
     @Column(nullable = false, length = 32)
     private String status = STATUS_UNVERIFIED;
-
     @Column(name = "model_discovery", nullable = false, length = 32)
     private String modelDiscovery = "remote-models";
-
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(name = "manual_models", columnDefinition = "jsonb")
     private String manualModels;
-
-    /** R17: only consulted when {@link #modelDiscovery} is {@code remote-models}; null = {@code baseUrl + /models}. */
     @Column(name = "model_discovery_url", length = 2048)
     private String modelDiscoveryUrl;
-
-    /**
-     * Not a persisted fact: why a supplied URL was ignored on this write. Projected into the
-     * response only so "ignored because the mode is not remote-models" is explicit, never silent.
-     */
     @Transient
     private String modelDiscoveryUrlIgnoredReason;
-
     @Column(nullable = false)
     private long revision = 1;
-
-    /** Resource-governor ceilings; {@code null} = not configured = unlimited. */
     @Column(name = "max_inflight")
     private Integer maxInflight;
-
     @Column(name = "max_queue")
     private Integer maxQueue;
-
     @Column(name = "window_token_budget")
     private Long windowTokenBudget;
-
     @Column(name = "window_seconds")
     private Integer windowSeconds;
-
     @Column(name = "last_verified_at")
     private Instant lastVerifiedAt;
-
     @Column(name = "last_error_code", length = 64)
     private String lastErrorCode;
-
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
-
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
-
     public ProviderConnection() {}
-
     @PrePersist
     protected void onCreate() {
         Instant now = Instant.now();
@@ -135,12 +97,10 @@ public class ProviderConnection {
             modelDiscovery = "remote-models";
         }
     }
-
     @PreUpdate
     protected void onUpdate() {
         updatedAt = Instant.now();
     }
-
     public UUID getId() { return id; }
     public void setId(UUID id) { this.id = id; }
     public String getOwnerType() { return ownerType; }

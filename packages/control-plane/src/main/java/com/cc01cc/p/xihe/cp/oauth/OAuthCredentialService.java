@@ -10,7 +10,6 @@ import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.Optional;
-
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
@@ -18,7 +17,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
-
 import com.cc01cc.p.xihe.cp.config.DbLockTimeout;
 import com.cc01cc.p.xihe.cp.crypto.EnvelopeEncryptionService;
 import com.cc01cc.p.xihe.cp.oauth.entity.OAuthCredential;
@@ -30,9 +28,7 @@ import tools.jackson.databind.ObjectMapper;
 
 @Service
 public class OAuthCredentialService {
-
     private static final Logger logger = LoggerFactory.getLogger(OAuthCredentialService.class);
-
     private static final String KEY_VERSION = "v1";
     private final PkceSessionService pkce;
     private final OAuthCredentialRepository repository;
@@ -41,21 +37,10 @@ public class OAuthCredentialService {
     private final HttpClient httpClient;
     private final McpProxyCatalogService mcpProxyCatalogService;
     private final DbLockTimeout dbLockTimeout;
-    /**
-     * {@code OAuthTokenBroker} depends on this service, so a plain constructor injection would
-     * cycle. {@code ObjectProvider} defers resolution to the first broker call without the CGLIB
-     * lazy-resolution proxy that a {@code @Lazy} parameter builds: GraalVM Native Image cannot
-     * register that proxy and fails with MissingReflectionRegistrationError on
-     * {@code CGLIB$FACTORY_DATA}.
-     *
-     *
-     */
     private final ObjectProvider<OAuthTokenBroker> brokerProvider;
     private final OAuthRevocationClient revocationClient;
-
     @org.springframework.beans.factory.annotation.Value("${cp.oauth.allowed-hosts:}")
     private String allowedEndpointHosts;
-
     public OAuthCredentialService(
             PkceSessionService pkce,
             OAuthCredentialRepository repository,
@@ -75,12 +60,6 @@ public class OAuthCredentialService {
         this.revocationClient = revocationClient;
         this.httpClient = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
     }
-
-    /**
-     * The stored server-level OAuth block is authoritative; request parameters are optional
-     * overrides, and only fields the caller actually supplied replace the stored value.
-     *
-     */
     public AuthorizationStart start(StartRequest request) {
         StartRequest effective = mergeStoredOauth(request);
         validateEndpoints(effective);
@@ -98,7 +77,6 @@ public class OAuthCredentialService {
         return new AuthorizationStart(session.state(), session.codeChallenge(), authorizationUrl,
                 session.expiresAtMillis());
     }
-
     @Transactional
     public AccessGrant complete(String state, String code) {
         if (code == null || code.isBlank()) {
@@ -124,33 +102,13 @@ public class OAuthCredentialService {
         credential.setEncryptionKeyVersion(KEY_VERSION);
         credential.setStatus("AUTHORIZED");
         repository.save(credential);
-        // Re-authorization supersedes any token cached before; drop it defensively.
         brokerProvider.getObject().invalidate(session.userId(), session.workspaceId(), session.serverId());
         long expiresIn = token.expiresIn() == null ? OAuthTokenBroker.DEFAULT_TTL_SECONDS : token.expiresIn();
         return new AccessGrant(token.accessToken(), expiresIn, credential.getScope());
     }
-
-    /**
-     * Broker entry point. Cache hits and same-key single-flight live
-     * in {@link OAuthTokenBroker}; this method only keeps the facade contract
-     * used by {@link OAuthController}.
-     */
     public AccessGrant issueAccessToken(String userId, String workspaceId, String serverId, String requestedScope) {
         return brokerProvider.getObject().getAccessToken(userId, workspaceId, serverId, requestedScope);
     }
-
-    /**
-     * Provider refresh under the credential row lock.
-     * Called by the broker leader, which bypasses the single-flight entry for rotation.
-     * Applies the shared lock timeout first; a lock
-     * wait beyond {@code cp.lock-timeout-ms} surfaces as
-     * {@code CannotAcquireLockException} (503 {@code OPERATION_LOCK_TIMEOUT})
-     * and is intentionally not caught here.
-     *
-     * <p>Workspace access is checked at the orchestration
-     * entry (the internal token endpoint), not here; this method only keeps
-     * the MCP-server-enabled precondition.
-     */
     @Transactional
     public RefreshResult refreshLocked(String userId, String workspaceId, String serverId, String requestedScope) {
         try {
@@ -187,14 +145,11 @@ public class OAuthCredentialService {
         }
         return new RefreshResult(token.accessToken(), token.expiresIn(), credential.getScope());
     }
-
     @Transactional
     public boolean revoke(String userId, String workspaceId, String serverId) {
         ensureWorkspaceServerEnabled(workspaceId, serverId);
         dbLockTimeout.apply();
         Optional<OAuthCredential> credential = repository.findForUpdate(userId, workspaceId, serverId);
-        // Cache invalidation + revocation epoch happen before any early return so a
-        // stale cache entry can never outlive the revocation.
         brokerProvider.getObject().invalidate(userId, workspaceId, serverId);
         if (credential.isEmpty()) {
             return false;
@@ -217,7 +172,6 @@ public class OAuthCredentialService {
             String tokenEndpoint = value.getTokenEndpoint();
             String clientId = value.getClientId();
             String revocableToken = refreshToken;
-            // Decision #8: best-effort RFC 7009 after commit; never blocks the local revoke.
             TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
                 @Override
                 public void afterCommit() {
@@ -227,7 +181,6 @@ public class OAuthCredentialService {
         }
         return true;
     }
-
     private TokenPayload exchangeCode(PkceSessionService.PendingSession session, String code) {
         try {
             return postToken(session.tokenEndpoint(), form(
@@ -237,25 +190,15 @@ public class OAuthCredentialService {
                     "redirect_uri", session.redirectUri(),
                     "code_verifier", session.codeVerifier()));
         } catch (OAuthBrokerException e) {
-            // The callback is UI-facing and keeps its 400 INVALID_REQUEST semantics.
             throw new IllegalArgumentException("OAuth token exchange failed", e);
         }
     }
-
     private TokenPayload refresh(OAuthCredential credential, String refreshToken) {
         return postToken(credential.getTokenEndpoint(), form(
                 "grant_type", "refresh_token",
                 "refresh_token", refreshToken,
                 "client_id", credential.getClientId()));
     }
-
-    /**
-     * Classify provider outcomes into the two broker
-     * tiers. 4xx (or a parseable OAuth {@code error}) is a definite rejection →
-     * REAUTH; unreachable/timeout/5xx/unparseable 2xx → UNAVAILABLE. Neither
-     * the request form (carries the refresh token) nor the provider response
-     * body is ever logged.
-     */
     private TokenPayload postToken(String endpoint, String body) {
         HttpRequest request;
         try {
@@ -287,7 +230,6 @@ public class OAuthCredentialService {
             try {
                 json = objectMapper.readTree(response.body());
             } catch (Exception e) {
-                // Jackson messages can embed the response body; wrap with a body-free cause.
                 throw new OAuthBrokerException(OAuthBrokerException.Kind.TOKEN_UNAVAILABLE,
                         "OAuth token response is not JSON",
                         new IllegalStateException("OAuth provider response could not be parsed"));
@@ -309,8 +251,6 @@ public class OAuthCredentialService {
         throw new OAuthBrokerException(OAuthBrokerException.Kind.TOKEN_UNAVAILABLE,
                 "OAuth token endpoint failed with status " + status);
     }
-
-    /** Extracts only the sanitized OAuth {@code error} code; never the raw body. */
     private String providerErrorCode(String responseBody) {
         try {
             String error = objectMapper.readTree(responseBody).path("error").asText("");
@@ -323,7 +263,6 @@ public class OAuthCredentialService {
             return null;
         }
     }
-
     private static String form(String... values) {
         StringBuilder body = new StringBuilder();
         for (int i = 0; i < values.length; i += 2) {
@@ -334,25 +273,17 @@ public class OAuthCredentialService {
         }
         return body.toString();
     }
-
     private static String encode(String value) {
         return URLEncoder.encode(value, StandardCharsets.UTF_8);
     }
-
     private static String binding(String userId, String workspaceId, String serverId) {
         return userId + ":" + workspaceId + ":" + serverId;
     }
-
     private void ensureWorkspaceServerEnabled(String workspaceId, String serverId) {
         if (!mcpProxyCatalogService.isWorkspaceEnabledServer(workspaceId, serverId)) {
             throw new IllegalArgumentException("mcp_server_not_found");
         }
     }
-
-    /**
-     * Overlay the request on the enabled instance-registry row. The registry owns the
-     * server endpoint; the request may supply only OAuth details that are absent there.
-     */
     private StartRequest mergeStoredOauth(StartRequest request) {
         Optional<McpServer> stored = mcpProxyCatalogService.findEnabledRemoteServerRow(
                 request.workspaceId(), request.serverId());
@@ -371,11 +302,9 @@ public class OAuthCredentialService {
                 firstNonBlank(request.redirectUri(), row.getOauthRedirectUri()),
                 firstNonBlank(request.scope(), row.getOauthScope()));
     }
-
     private static String firstNonBlank(String preferred, String fallback) {
         return preferred == null || preferred.isBlank() ? fallback : preferred;
     }
-
     private void validateEndpoints(StartRequest request) {
         validateEndpoint(request.remoteEndpoint(), EndpointKind.REMOTE);
         validateEndpoint(request.authorizationEndpoint(), EndpointKind.AUTHORIZATION);
@@ -388,7 +317,6 @@ public class OAuthCredentialService {
             throw new IllegalArgumentException("redirectUri is not allowed");
         }
     }
-
     private void validateEndpoint(String value, EndpointKind kind) {
         URI uri = parseUri(value, kind.name().toLowerCase() + "Endpoint");
         if (uri.getUserInfo() != null || uri.getHost() == null) {
@@ -425,7 +353,6 @@ public class OAuthCredentialService {
             }
         }
     }
-
     private boolean isAllowedHost(String host) {
         if (allowedEndpointHosts == null || allowedEndpointHosts.isBlank()) {
             return true;
@@ -440,7 +367,6 @@ public class OAuthCredentialService {
         }
         return false;
     }
-
     private static URI parseUri(String value, String name) {
         try {
             if (value == null || value.isBlank()) {
@@ -451,33 +377,19 @@ public class OAuthCredentialService {
             throw new IllegalArgumentException(name + " is invalid", e);
         }
     }
-
     private static boolean isLoopbackHost(String host) {
         return "localhost".equalsIgnoreCase(host) || "127.0.0.1".equals(host) || "[::1]".equals(host) || "::1".equals(host);
     }
-
     private static boolean isPrivate(InetAddress address) {
         return address.isAnyLocalAddress() || address.isLoopbackAddress() || address.isLinkLocalAddress()
                 || address.isSiteLocalAddress() || address.isMulticastAddress();
     }
-
     private enum EndpointKind { REMOTE, AUTHORIZATION, TOKEN }
-
     public record StartRequest(String userId, String workspaceId, String serverId, String remoteEndpoint, String clientId,
                                String authorizationEndpoint, String tokenEndpoint, String redirectUri, String scope) {}
-
     public record AuthorizationStart(String state, String codeChallenge, String authorizationUrl,
                                      long expiresAtMillis) {}
-
     public record AccessGrant(String accessToken, long expiresIn, String scope) {}
-
-    /**
-     * Provider-fresh token plus the raw {@code expires_in} the
-     * provider returned ({@code null} = omitted). The broker needs the
-     * distinction because a missing value maps to the conservative 300s TTL
-     * while an explicit value subtracts the 60s skew first.
-     */
     public record RefreshResult(String accessToken, Long expiresInSeconds, String scope) {}
-
     private record TokenPayload(String accessToken, String refreshToken, Long expiresIn, String scope) {}
 }

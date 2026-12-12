@@ -11,19 +11,15 @@ import com.cc01cc.p.xihe.cp.workspace.service.WorkspaceService;
 import com.cc01cc.p.xihe.cp.trigger.TriggerActionPortResult;
 import com.cc01cc.p.xihe.cp.trigger.TriggerWorkspaceJobActionPort;
 import org.springframework.stereotype.Component;
-
 import java.util.List;
 import java.util.Map;
 
-/** Operation-owned implementation of start_workspace_job admission and dispatch. */
 @Component
 public class WorkspaceJobTriggerActionAdapter implements TriggerWorkspaceJobActionPort {
-
     private final WorkspaceJobStartService jobs;
     private final WorkspaceService workspaces;
     private final WorkspaceBackendPolicy backendPolicy;
     private final GrantAuthorizationService grants;
-
     public WorkspaceJobTriggerActionAdapter(WorkspaceJobStartService jobs,
                                             WorkspaceService workspaces,
                                             WorkspaceBackendPolicy backendPolicy,
@@ -33,7 +29,6 @@ public class WorkspaceJobTriggerActionAdapter implements TriggerWorkspaceJobActi
         this.backendPolicy = backendPolicy;
         this.grants = grants;
     }
-
     @Override
     public TriggerActionPortResult start(StartRequest request) {
         try {
@@ -70,7 +65,6 @@ public class WorkspaceJobTriggerActionAdapter implements TriggerWorkspaceJobActi
                     refused.getCode(), refused.getMessage());
         }
     }
-
     private static String textOrNull(StartRequest request, String key) {
         String value = request.event().payload().path(key).asText(null);
         return value == null || value.isBlank() ? null : value;

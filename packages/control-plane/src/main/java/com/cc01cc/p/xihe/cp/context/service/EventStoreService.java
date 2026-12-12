@@ -15,7 +15,6 @@ import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -24,9 +23,7 @@ import java.util.UUID;
 
 @Service
 public class EventStoreService {
-
     private static final Logger logger = LoggerFactory.getLogger(EventStoreService.class);
-
     private final EventStoreRepository eventStoreRepository;
     private final SessionLockService sessionLockService;
     private final ObjectMapper objectMapper;
@@ -34,7 +31,6 @@ public class EventStoreService {
     private final BranchPathService branchPathService;
     @org.springframework.beans.factory.annotation.Autowired
     private com.cc01cc.p.xihe.cp.provider.ApiInputTypeService apiTypes;
-
     public EventStoreService(EventStoreRepository eventStoreRepository,
                              SessionLockService sessionLockService,
                              ObjectMapper objectMapper,
@@ -46,72 +42,31 @@ public class EventStoreService {
         this.dbLockTimeout = dbLockTimeout;
         this.branchPathService = branchPathService;
     }
-
-    // context_events sequence allocation must be serialized per session: an
-    // unlocked getLatest+1 to insert lets two concurrent appends (e.g.
-    // assistant.responded vs the llm.usage mirror at run settle) compute the same
-    // sequence, and the loser dies on the unique index — silent event loss.
-    // Cross-session writes stay parallel.
-
-    // The lock is taken only when the anchor row exists: a missing session has no
-    // sequence timeline to serialize, and on PostgreSQL the insert is rejected by
-    // fk_context_events_session anyway (the H2 unit lane runs without session rows).
-    // The lock itself is the Session-owned seam (SessionLockService), so no entity
-    // leaves Session.
     private void lockSessionForSequence(UUID sessionId) {
         sessionLockService.lockRow(sessionId);
     }
-
     @Transactional
     public ContextEvent append(String sessionId, String workspaceId, String userId,
                                String eventType, Object payload) {
         return append(sessionId, workspaceId, userId, eventType, payload, null);
     }
-
-    /**
-     * A non-blank {@code correlation_id} must resolve to a ChatRun of the SAME
-     * Session before anything is written (fail-closed, no Event row on failure);
-     * the resolved branch is derived from that durable Run. Session/global
-     * appends keep both slots NULL.
-     */
     @Transactional
     public ContextEvent append(String sessionId, String workspaceId, String userId,
                                String eventType, Object payload, String correlationId) {
         return append(sessionId, workspaceId, userId, eventType, payload, correlationId, null);
     }
-
-    /**
-     * The frozen taxonomy is enforced at this single choke point — an unregistered
-     * type is rejected before any lock or row exists, on both the single and the
-     * batch path.
-     */
     private void requireRegistered(String eventType) {
         if (!EventTypeTaxonomy.isRegistered(eventType)) {
             throw new CpApiException(HttpStatus.BAD_REQUEST, "INVALID_EVENT_TYPE",
                     "event type is not registered in the frozen taxonomy: " + eventType);
         }
     }
-
-    /**
-     * Run-scoped writers additionally carry the resolved branch. A derived branch
-     * (from {@code correlation_id}) always wins; an explicitly supplied branch that
-     * disagrees fails closed. An explicit branch without correlation is validated
-     * against the Session before the row is written (manual compaction on a
-     * CP-validated branch), so the caller never chooses a foreign Session's branch.
-     */
     @Transactional
     public ContextEvent append(String sessionId, String workspaceId, String userId,
             String eventType, Object payload, String correlationId,
             String branchId) {
         return append(sessionId, workspaceId, userId, eventType, payload, correlationId, branchId, null);
     }
-
-    /**
-     * A caller-stable {@code eventId} reuses the existing primary key. The same
-     * identity with identical Session/type/payload/correlation/branch returns the
-     * original row without inserting; any differing content or owner is a conflict
-     * and nothing is written.
-     */
     @Transactional
     public ContextEvent append(String sessionId, String workspaceId, String userId,
             String eventType, Object payload, String correlationId,
@@ -140,13 +95,11 @@ public class EventStoreService {
         event.setBranchId(effectiveBranch);
         return eventStoreRepository.save(event);
     }
-
     private static UUID parseEventId(String eventId) {
         if (eventId == null || eventId.isBlank()) {
             return null;
         }
         String value = eventId.trim();
-        // Accept the compact 32-hex form alongside the canonical dashed UUID.
         if (value.length() == 32 && value.indexOf('-') < 0) {
             value = value.replaceFirst(
                     "(\\p{XDigit}{8})(\\p{XDigit}{4})(\\p{XDigit}{4})(\\p{XDigit}{4})(\\p{XDigit}{12})",
@@ -159,7 +112,6 @@ public class EventStoreService {
                     "event_id must be a UUID: " + eventId);
         }
     }
-
     private ContextEvent sameIdentityOrConflict(ContextEvent existing, String sessionId,
             String workspaceId, String userId, String eventType, String payloadJson,
             String incomingPayloadJson,
@@ -193,11 +145,6 @@ public class EventStoreService {
         }
         return existing;
     }
-
-    /**
-     * PostgreSQL jsonb normalizes text (e.g. inserts spaces), so an identity
-     * replay must compare the parsed JSON trees, not the raw column text.
-     */
     private boolean payloadMatches(String stored, String incoming) {
         if (stored == null || incoming == null) {
             return java.util.Objects.equals(stored, incoming);
@@ -208,7 +155,6 @@ public class EventStoreService {
             return java.util.Objects.equals(stored, incoming);
         }
     }
-
     @Transactional
     public List<ContextEvent> appendBatch(String sessionId, String workspaceId, String userId,
                                           List<EventPayload> payloads) {
@@ -238,8 +184,6 @@ public class EventStoreService {
             if (requested != null) {
                 var existing = eventStoreRepository.findById(requested);
                 if (existing.isPresent()) {
-                    // Same identity replays the original row and never consumes
-                    // a new sequence slot; differing content is a conflict.
                     events.add(sameIdentityOrConflict(existing.get(), sessionId, workspaceId,
                             userId, ep.eventType(), payloadJson, incomingPayloadJson,
                             ep.correlationId(), branchId));
@@ -259,27 +203,14 @@ public class EventStoreService {
         eventStoreRepository.saveAll(fresh);
         return events;
     }
-
-    /**
-     * Session-scoped event cleanup owned by Context. Called inside the Session
-     * deletion transaction (REQUIRED propagation), so a rollback rolls the whole
-     * Session delete back with the event rows.
-     */
     @Transactional
     public long deleteSessionEvents(String sessionId) {
         return eventStoreRepository.deleteBySessionId(sessionId);
     }
-
-    /**
-     * Bounded admission read — does this Session own any durable Context event?
-     * Used by ChatSubmission under its Session row lock to decide whether a
-     * principal-null Session is still empty.
-     */
     @Transactional(readOnly = true)
     public boolean hasEventsForSession(String sessionId) {
         return eventStoreRepository.existsBySessionId(sessionId);
     }
-
     @Transactional(readOnly = true)
     public List<ContextEvent> read(String sessionId, Long afterSequence) {
         if (afterSequence == null || afterSequence <= 0) {
@@ -287,12 +218,6 @@ public class EventStoreService {
         }
         return eventStoreRepository.findBySessionIdAndSequenceGreaterThanOrderBySequenceAsc(sessionId, afterSequence);
     }
-
-    /**
-     * Branch-path filtered read (global + ancestor prefix + current branch
-     * events). {@code visibility == null} falls back to the Session-wide read for
-     * callers without a branch scope.
-     */
     @Transactional(readOnly = true)
     public List<ContextEvent> read(String sessionId, Long afterSequence,
                                    BranchPathService.BranchVisibility visibility) {
@@ -304,13 +229,11 @@ public class EventStoreService {
                 .filter(event -> visibility.isVisible(event.getBranchId(), event.getSequence()))
                 .toList();
     }
-
     @Transactional(readOnly = true)
     public Long getLatestSequence(String sessionId) {
         Optional<ContextEvent> latest = eventStoreRepository.findTopBySessionIdOrderBySequenceDesc(sessionId);
         return latest.map(ContextEvent::getSequence).orElse(0L);
     }
-
     @Transactional
     public Long fork(String sourceSessionId, Long atSequence, String newSessionId,
                      String workspaceId, String userId) {
@@ -328,9 +251,6 @@ public class EventStoreService {
             );
             copy.setCorrelationId(source.getCorrelationId());
             copy.setCausationId(source.getCausationId());
-            // A copied correlation must resolve to a ChatRun of the TARGET Session.
-            // Otherwise the whole fork aborts here — never silently cleared, never
-            // kept as an unresolvable orphan row.
             if (source.getCorrelationId() != null && !source.getCorrelationId().isBlank()) {
                 copy.setBranchId(branchPathService.deriveBranchForRun(newSessionId, source.getCorrelationId()));
             }
@@ -339,7 +259,6 @@ public class EventStoreService {
         }
         return latestSequence;
     }
-
     private String sanitizePayloadForCopy(ContextEvent source) {
         String eventType = source.getEventType();
         if (!List.of("tool.result", "assistant.responded", "context.prune", "session.forked")
@@ -356,19 +275,12 @@ public class EventStoreService {
                     "Context event could not be copied safely");
         }
     }
-
     private String resolveBranchForCorrelation(String sessionId, String correlationId) {
         if (correlationId == null || correlationId.isBlank()) {
             return null;
         }
         return branchPathService.deriveBranchForRun(sessionId, correlationId);
     }
-
-    /**
-     * Combine correlation-derived and explicitly requested branch assignment. Both
-     * present must agree (409); explicit-only is validated against the Session
-     * path; neither present stays Session/global.
-     */
     private String resolveEffectiveBranch(String sessionId, String correlationId, String branchId) {
         String derived = resolveBranchForCorrelation(sessionId, correlationId);
         boolean explicit = branchId != null && !branchId.isBlank();
@@ -385,8 +297,6 @@ public class EventStoreService {
         }
         return null;
     }
-
-    /** Validate the approved optional native carrier before any durable append. */
     private void validateNativeCarrier(String eventType, Object payload, String correlationId) {
         if (!"assistant.responded".equals(eventType)) {
             return;
@@ -413,7 +323,6 @@ public class EventStoreService {
             }
         }
     }
-
     private String toJson(Object payload) {
         if (payload == null) {
             return "{}";
@@ -425,12 +334,10 @@ public class EventStoreService {
             return "{}";
         }
     }
-
     public record EventPayload(String eventId, String eventType, Object payload, String correlationId) {
         public EventPayload(String eventType, Object payload) {
             this(null, eventType, payload, null);
         }
-
         public EventPayload(String eventType, Object payload, String correlationId) {
             this(null, eventType, payload, correlationId);
         }

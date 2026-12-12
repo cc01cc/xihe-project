@@ -7,42 +7,25 @@ import com.cc01cc.p.xihe.cp.config.repository.ConfigJpaRepository;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import org.springframework.stereotype.Service;
-
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
-/**
- * Embedding profile resolution.
- *
- * A layer profile is one complete unit of exactly providerId + connectionKey +
- * model; layers never merge fields and a partial profile fails
- * closed. Workspace overrides the shared workspace-default default, User
- * overrides Instance, layers never merge (workspace → workspace-default → user → instance).
- * `XIHE_EMBEDDING_MODEL` stays env-first, but only the fixed model below is compatible.
- */
 @Service
 public class EmbeddingProfileService {
-
     public static final String DOMAIN = "embedding";
     public static final String FIXED_MODEL = "tongyi-embedding-vision-flash-2026-03-06";
     public static final int FIXED_DIMENSION = 768;
-
     static final String EMBEDDING_TYPE_ID = "dashscope-multimodal-embedding";
     static final int EMBEDDING_TYPE_VERSION = 1;
-
     private final ConfigJpaRepository configs;
     private final ProviderConnectionRepository connections;
     private final EnvOverlayRegistry envOverlay;
     private final ObjectMapper json;
     private final com.cc01cc.p.xihe.cp.auth.service.InstanceIdentityService instanceIdentity;
-
-    /** Validated, complete single-layer profile as stored under one config key. */
     public record LayerProfile(String providerId, String connectionKey, String model) {
     }
-
-    /** Non-secret resolved profile handed to Agent and the UI; contract in {@code spec/embedding-provider-contract.md}. */
     public record ResolvedProfile(
             UUID workspaceId,
             UUID userId,
@@ -60,11 +43,6 @@ public class EmbeddingProfileService {
             String connectionOwnerScope,
             String modelSource) {
     }
-
-    /**
-     * Parse and validate one layer's `profile` config value. Empty/absent means
-     * the layer inherits; anything present must be the complete three-field unit.
-     */
     public LayerProfile parseProfile(String raw) {
         if (raw == null || raw.isBlank()) {
             return null;
@@ -94,12 +72,6 @@ public class EmbeddingProfileService {
         }
         return new LayerProfile(providerId, connectionKey, model);
     }
-
-    /**
-     * Effective whole-layer profile, no merge. The hop order
-     * (workspace > workspace-default > user > instance) comes from
-     * {@link ConfigLayerResolver} — the same list the model-config chain walks.
-     */
     public EffectiveProfile effectiveProfile(UUID userId, UUID workspaceId) {
         ConfigLayerResolver.LayerHit<LayerProfile> hit = ConfigLayerResolver.firstConfigured(layer -> {
             if (ConfigLayerResolver.LAYER_WORKSPACE.equals(layer)) {
@@ -108,22 +80,12 @@ public class EmbeddingProfileService {
             if (ConfigLayerResolver.LAYER_USER.equals(layer)) {
                 return userId == null ? null : readLayer("user", userId);
             }
-            // Instance is the last whole-unit fallback, preceded by the shared workspace-default
-            // layer. Without the tail branch a lower default could be written (and visible to the
-            // generic effective view) but never resolve.
             return readInstanceLikeLayer(layer);
         });
         return checkEnv(new EffectiveProfile(hit.value(), hit.layer()));
     }
-
     public record EffectiveProfile(LayerProfile profile, String profileScope) {
     }
-
-    /**
-     * Resolve the effective profile to a concrete usable embedding connection
-     * using the 0439 owner rules: same-key Workspace record wins when usable,
-     * otherwise the same-key User record; other keys are never considered.
-     */
     public ResolvedProfile resolve(UUID userId, UUID workspaceId) {
         EffectiveProfile effective = effectiveProfile(userId, workspaceId);
         if (effective.profile() == null) {
@@ -131,14 +93,9 @@ public class EmbeddingProfileService {
                     "EMBEDDING_PROFILE_REQUIRED", "No embedding profile is configured");
         }
         LayerProfile profile = effective.profile();
-        // Resolve inside the layer that supplied the profile (workspace profile -> WORKSPACE, user
-        // or instance profile -> consuming USER) and only then fall back to the INSTANCE shared
-        // connection. No cross-layer workspace<->user search.
         ProviderConnection connection = null;
         if (("workspace".equals(effective.profileScope())
                 || "workspace-default".equals(effective.profileScope())) && workspaceId != null) {
-            // A workspace-default profile owns its connection in the current WORKSPACE layer — the
-            // default layer is the workspace layer's absent substitute, not a new owner rule.
             connection = findOwningConnection("WORKSPACE", workspaceId.toString(), profile);
         } else if (("user".equals(effective.profileScope()) || "instance".equals(effective.profileScope()))
                 && userId != null) {
@@ -178,7 +135,6 @@ public class EmbeddingProfileService {
                 connection.getOwnerType().toLowerCase(java.util.Locale.ROOT),
                 "profile");
     }
-
     public EmbeddingProfileService(ConfigJpaRepository configs,
                                    ProviderConnectionRepository connections,
                                    EnvOverlayRegistry envOverlay,
@@ -190,14 +146,11 @@ public class EmbeddingProfileService {
         this.json = json;
         this.instanceIdentity = instanceIdentity;
     }
-
-    /** Instance-shaped layers (instance, workspace-default) read by layer only. */
     private LayerProfile readInstanceLikeLayer(String layer) {
         Optional<ConfigEntity> entity =
                 configs.findByLayerAndDomainAndConfigKey(layer, DOMAIN, "profile");
         return entity.map(e -> parseProfile(e.getConfigValue())).orElse(null);
     }
-
     private LayerProfile readLayer(String layer, UUID ownerId) {
         Optional<ConfigEntity> entity;
         if ("workspace".equals(layer)) {
@@ -207,16 +160,13 @@ public class EmbeddingProfileService {
         }
         String raw = entity.map(ConfigEntity::getConfigValue).orElse(null);
         if (raw == null) {
-            // Only the whole-profile key exists; narrower key shapes are not accepted.
             return null;
         }
         return parseProfile(raw);
     }
-
     private LayerProfile readInstanceLayer() {
         return readInstanceLikeLayer("instance");
     }
-
     private ProviderConnection findOwningConnection(String ownerType, String ownerId, LayerProfile profile) {
         ProviderConnection connection = connections
                 .findByOwnerTypeAndOwnerIdAndProviderIdAndConnectionKey(
@@ -228,7 +178,6 @@ public class EmbeddingProfileService {
         }
         return connection;
     }
-
     private EffectiveProfile checkEnv(EffectiveProfile effective) {
         Map<String, String> overrides = envOverlay.activeOverrides(DOMAIN);
         String envModel = overrides.get("model");
@@ -243,24 +192,19 @@ public class EmbeddingProfileService {
         }
         return effective;
     }
-
     private CpApiException conflictEnv() {
         return new CpApiException(org.springframework.http.HttpStatus.CONFLICT,
                 "EMBEDDING_PROFILE_CONFLICT",
                 "XIHE_EMBEDDING_MODEL does not match the supported embedding model");
     }
-
     private CpApiException invalidProfile() {
         return new CpApiException(org.springframework.http.HttpStatus.BAD_REQUEST,
                 "INVALID_REQUEST",
                 "Embedding profile must be a complete providerId/connectionKey/model unit");
     }
-
     private static boolean isBlank(String value) {
         return value == null || value.isBlank();
     }
-
-    /** Sanitized view for the Agent (partition identity) and settings UI. */
     public Map<String, Object> describe(ResolvedProfile profile) {
         Map<String, Object> view = new LinkedHashMap<>();
         view.put("workspaceId", profile.workspaceId() == null ? null : profile.workspaceId().toString());

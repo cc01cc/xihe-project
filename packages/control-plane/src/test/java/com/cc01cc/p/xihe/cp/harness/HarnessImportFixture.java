@@ -9,15 +9,11 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
-/** Deterministic read-only fixture used to exercise the importer protocol. */
 final class HarnessImportFixture implements HarnessSourceAdapter {
-
     static final UUID MATERIALIZED_FILE_ID =
             UUID.fromString("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa");
-
     private final Map<String, SessionPayload> payloads = new LinkedHashMap<>();
     private final Set<String> failingSessions = new LinkedHashSet<>();
-
     static HarnessImportFixture standard() {
         HarnessImportFixture fixture = new HarnessImportFixture();
         fixture.put("s1", "Workbench review", "hash-v1", "cursor-1", List.of(
@@ -47,34 +43,28 @@ final class HarnessImportFixture implements HarnessSourceAdapter {
         fixture.fail("s2");
         return fixture;
     }
-
     static HarnessImportFixture single() {
         HarnessImportFixture fixture = new HarnessImportFixture();
         fixture.put("s1", "Single session", "hash-v1", "cursor-1", List.of(
                 event("e1", 1, "user", "message", "single event", "hash-e1", List.of())));
         return fixture;
     }
-
     @Override
     public String sourceKind() {
         return "fixture";
     }
-
     @Override
     public String sourceId() {
         return "fixture-source";
     }
-
     @Override
     public String label() {
         return "Fixture harness";
     }
-
     @Override
     public List<SessionDescriptor> listSessions() {
         return payloads.values().stream().map(SessionPayload::descriptor).toList();
     }
-
     @Override
     public SessionPreview preview(String sourceSessionId) throws IOException {
         requireAvailable(sourceSessionId);
@@ -84,13 +74,11 @@ final class HarnessImportFixture implements HarnessSourceAdapter {
                 .sum();
         return new SessionPreview(sourceSessionId, payload.events().size(), attachments);
     }
-
     @Override
     public SessionPayload read(String sourceSessionId) throws IOException {
         requireAvailable(sourceSessionId);
         return payloads.get(sourceSessionId);
     }
-
     void setHashAndCursor(String sourceSessionId, String sourceHash, String cursor) {
         SessionPayload current = payloads.get(sourceSessionId);
         SessionDescriptor old = current.descriptor();
@@ -99,7 +87,6 @@ final class HarnessImportFixture implements HarnessSourceAdapter {
                 old.startedAt(), old.endedAt(), old.cwdLabel());
         payloads.put(sourceSessionId, new SessionPayload(updated, current.events()));
     }
-
     void setEventContent(
             String sourceSessionId, String sourceEventId, String content, String contentHash) {
         SessionPayload current = payloads.get(sourceSessionId);
@@ -119,14 +106,12 @@ final class HarnessImportFixture implements HarnessSourceAdapter {
                 .toList();
         payloads.put(sourceSessionId, new SessionPayload(current.descriptor(), events));
     }
-
     void appendEvent(String sourceSessionId, SourceEvent event) {
         SessionPayload current = payloads.get(sourceSessionId);
         java.util.ArrayList<SourceEvent> events = new java.util.ArrayList<>(current.events());
         events.add(event);
         payloads.put(sourceSessionId, new SessionPayload(current.descriptor(), events));
     }
-
     void removeEvent(String sourceSessionId, String sourceEventId) {
         SessionPayload current = payloads.get(sourceSessionId);
         List<SourceEvent> events = current.events().stream()
@@ -134,11 +119,9 @@ final class HarnessImportFixture implements HarnessSourceAdapter {
                 .toList();
         payloads.put(sourceSessionId, new SessionPayload(current.descriptor(), events));
     }
-
     void fail(String sourceSessionId) {
         failingSessions.add(sourceSessionId);
     }
-
     private void requireAvailable(String sourceSessionId) throws IOException {
         if (failingSessions.contains(sourceSessionId)) {
             throw new IOException("fixture source session is unavailable");
@@ -147,7 +130,6 @@ final class HarnessImportFixture implements HarnessSourceAdapter {
             throw new IOException("fixture source session is missing");
         }
     }
-
     private void put(
             String sourceSessionId,
             String title,
@@ -160,7 +142,6 @@ final class HarnessImportFixture implements HarnessSourceAdapter {
                         Instant.EPOCH, Instant.EPOCH.plusSeconds(60), "/fixture/work"),
                 List.copyOf(events)));
     }
-
     private static SourceEvent event(
             String sourceEventId,
             long sequence,
@@ -173,7 +154,6 @@ final class HarnessImportFixture implements HarnessSourceAdapter {
                 sourceEventId, sequence, role, eventType, content, null,
                 Instant.EPOCH.plusSeconds(sequence), contentHash, List.copyOf(attachments));
     }
-
     private static SourceAttachment attachment(
             HarnessHistoryStore.AttachmentSourceKind sourceKind,
             String sourceRef,

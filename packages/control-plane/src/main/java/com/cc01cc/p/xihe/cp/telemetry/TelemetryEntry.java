@@ -17,7 +17,6 @@ public class TelemetryEntry {
     private String lang;
     private String screenBucket;
     private String anonSessionId;
-
     public long getTimestamp() { return timestamp; }
     public void setTimestamp(long timestamp) { this.timestamp = timestamp; }
     public String getLevel() { return level; }
@@ -46,12 +45,10 @@ public class TelemetryEntry {
     public void setScreenBucket(String screenBucket) { this.screenBucket = screenBucket; }
     public String getAnonSessionId() { return anonSessionId; }
     public void setAnonSessionId(String anonSessionId) { this.anonSessionId = anonSessionId; }
-
     public static class BatchRequest {
         private String batchId;
         private String deviceId;
         private List<TelemetryEntry> entries;
-
         public String getBatchId() { return batchId; }
         public void setBatchId(String batchId) { this.batchId = batchId; }
         public String getDeviceId() { return deviceId; }

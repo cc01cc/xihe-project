@@ -6,13 +6,11 @@ import com.cc01cc.p.xihe.cp.principal.repository.AgentPrincipalRepository;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
-
 import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -23,13 +21,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/**
- * The seed journal is a retry hint, never the content truth. A database reset leaves
- * `.first-run-seed-status.properties` behind; treating its "complete" rows as authoritative
- * made every later start skip the defaults (the 2026-12-09 review-stack incident).
- */
 class FirstRunContentSeederJournalTest {
-
     @Test
     void freshRosterSeedsOnlyLeadAsDefaultTo() throws Exception {
         ConfigService config = mock(ConfigService.class);
@@ -76,7 +68,6 @@ class FirstRunContentSeederJournalTest {
             }
         }
     }
-
     @Test
     void missingDatabaseContentRepairsEveryGroup() {
         assertEquals(FirstRunContentSeeder.JournalRepair.ALL,
@@ -88,13 +79,11 @@ class FirstRunContentSeederJournalTest {
                 FirstRunContentSeeder.journalRepair(true, false, true),
                 "the seeded subjects are the content anchor");
     }
-
     @Test
     void missingStarterSkillsRepairsOnlyTheSkillsGroup() {
         assertEquals(FirstRunContentSeeder.JournalRepair.SKILLS,
                 FirstRunContentSeeder.journalRepair(true, true, false));
     }
-
     @Test
     void completeDatabaseKeepsTheJournalUntouched() {
         assertEquals(FirstRunContentSeeder.JournalRepair.NONE,

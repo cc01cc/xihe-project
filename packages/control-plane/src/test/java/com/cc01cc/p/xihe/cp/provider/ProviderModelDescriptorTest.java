@@ -3,13 +3,11 @@ package com.cc01cc.p.xihe.cp.provider;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.JsonNode;
 import org.junit.jupiter.api.Test;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
 class ProviderModelDescriptorTest {
-
     @Test
     void remoteMetadataIsNormalizedWithoutNameBasedCapabilityInference() throws Exception {
         JsonNode item = new ObjectMapper().readTree("""
@@ -22,9 +20,7 @@ class ProviderModelDescriptorTest {
                   "input_modalities": ["text", "image"]
                 }
                 """);
-
         ProviderModelDescriptor descriptor = ProviderModelDescriptor.remote(item);
-
         assertEquals("vendor-chat", descriptor.id());
         assertEquals("Vendor Chat", descriptor.displayName());
         assertEquals(131072L, descriptor.contextWindow());
@@ -33,11 +29,9 @@ class ProviderModelDescriptorTest {
         assertEquals(java.util.List.of("text", "image"), descriptor.modalities());
         assertFalse(descriptor.modalities().isEmpty());
     }
-
     @Test
     void manualModelsHaveIdentityOnly() {
         ProviderModelDescriptor descriptor = ProviderModelDescriptor.manual("local-model");
-
         assertEquals("local-model", descriptor.id());
         assertEquals("local-model", descriptor.displayName());
         assertNull(descriptor.contextWindow());

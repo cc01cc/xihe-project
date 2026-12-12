@@ -17,24 +17,18 @@ import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
-
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
-/** The real HTTP surface, including stale revisions and cross-user isolation. */
 class UserLayoutHttpTest extends AbstractIntegrationTest {
-
     @Autowired private UserRepository users;
     @Autowired private UserLayoutPreferenceRepository layouts;
     @Autowired private WorkspaceFixture workspaceFixture;
-
     private UUID userId;
     private String token;
-
     @BeforeEach
     void fixture() {
         User user = users.saveAndFlush(new User(
@@ -42,7 +36,6 @@ class UserLayoutHttpTest extends AbstractIntegrationTest {
         userId = user.getId();
         token = TestDataFactory.createGlobalToken(userId.toString(), user.getEmail(), "USER", 0);
     }
-
     @AfterEach
     void cleanup() {
         layouts.deleteAll();
@@ -50,14 +43,12 @@ class UserLayoutHttpTest extends AbstractIntegrationTest {
             users.deleteById(userId);
         }
     }
-
     @Test
     void defaultReadIsRevisionZeroAndPatchIncrementsRevision() {
         ResponseEntity<Map> defaults = exchange(HttpMethod.GET, "/api/v1/user-layouts/global", null, token);
         assertEquals(HttpStatus.OK, defaults.getStatusCode());
         assertEquals(0, defaults.getBody().get("revision"));
         assertEquals(List.of(), defaults.getBody().get("sessionOrder"));
-
         ResponseEntity<Map> created = exchange(HttpMethod.PATCH, "/api/v1/user-layouts/global",
                 Map.of("expectedRevision", 0, "navWidth", 310,
                         "sessionOrder", List.of("b", "a")), token);
@@ -66,7 +57,6 @@ class UserLayoutHttpTest extends AbstractIntegrationTest {
         assertEquals(310, created.getBody().get("navWidth"));
         assertEquals(List.of("b", "a"), created.getBody().get("sessionOrder"));
         assertNull(created.getBody().get("treeWidth"));
-
         ResponseEntity<Map> second = exchange(HttpMethod.PATCH, "/api/v1/user-layouts/global",
                 Map.of("expectedRevision", 1, "treeWidth", 250), token);
         assertEquals(HttpStatus.OK, second.getStatusCode());
@@ -74,20 +64,16 @@ class UserLayoutHttpTest extends AbstractIntegrationTest {
         assertEquals(310, second.getBody().get("navWidth"), "unsubmitted fields keep their value");
         assertEquals(250, second.getBody().get("treeWidth"));
     }
-
     @Test
     void staleRevisionAnswers409WithTheCurrentRevision() {
         exchange(HttpMethod.PATCH, "/api/v1/user-layouts/global",
                 Map.of("expectedRevision", 0, "navWidth", 300), token);
-
         ResponseEntity<Map> stale = exchange(HttpMethod.PATCH, "/api/v1/user-layouts/global",
                 Map.of("expectedRevision", 0, "treeWidth", 240), token);
-
         assertEquals(HttpStatus.CONFLICT, stale.getStatusCode());
         assertEquals("LAYOUT_REVISION_CONFLICT", stale.getBody().get("code"));
         assertEquals(1, stale.getBody().get("currentRevision"));
     }
-
     @Test
     void anotherUserCannotReadOrChangeThisUsersGlobalLayout() {
         exchange(HttpMethod.PATCH, "/api/v1/user-layouts/global",
@@ -107,7 +93,6 @@ class UserLayoutHttpTest extends AbstractIntegrationTest {
             users.deleteById(other.getId());
         }
     }
-
     @Test
     void workspaceLayoutRequiresMembership() {
         User owner = users.saveAndFlush(new User(
@@ -127,7 +112,6 @@ class UserLayoutHttpTest extends AbstractIntegrationTest {
             users.deleteById(owner.getId());
         }
     }
-
     @Test
     void workspaceLayoutIsScopedToTheUserAndWorkspace() {
         Workspace workspace = workspaceFixture.createOwnedWorkspace("Layout own workspace", userId.toString());
@@ -137,12 +121,10 @@ class UserLayoutHttpTest extends AbstractIntegrationTest {
         assertEquals(HttpStatus.OK, created.getStatusCode(), String.valueOf(created.getBody()));
         assertEquals(1, created.getBody().get("revision"));
         assertEquals(workspace.getId().toString(), created.getBody().get("workspaceId"));
-
         ResponseEntity<Map> global = exchange(HttpMethod.GET, "/api/v1/user-layouts/global", null, token);
         assertEquals(0, global.getBody().get("revision"),
                 "a workspace preference must not leak into the global preference");
     }
-
     @Test
     void legacyLayoutConfigKeysAreNoLongerWritable() {
         ResponseEntity<Map> response = exchange(HttpMethod.PUT,
@@ -151,12 +133,10 @@ class UserLayoutHttpTest extends AbstractIntegrationTest {
         assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
         assertEquals("INVALID_REQUEST", response.getBody().get("code"));
     }
-
     private ResponseEntity<Map> exchange(HttpMethod method, String path, Object body, String bearer) {
         HttpHeaders headers = new HttpHeaders();
         headers.setBearerAuth(bearer);
         headers.setContentType(MediaType.APPLICATION_JSON);
-        // PATCH is not supported by HttpURLConnection; use the JDK client for this route family.
         com.cc01cc.p.xihe.cp.support.TestRestClient client = new com.cc01cc.p.xihe.cp.support.TestRestClient(
                 new org.springframework.http.client.JdkClientHttpRequestFactory());
         client.setFailOnServerErrorsOnly();

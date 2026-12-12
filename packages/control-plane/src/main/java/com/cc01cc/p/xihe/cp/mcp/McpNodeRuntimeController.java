@@ -16,29 +16,19 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
-
 import java.util.List;
 
-/**
- * Instance-admin runtime manager used by local stdio MCP packages.
- *
- * <p>Status is readable at any time. Installation is a separate explicit POST with
- * {@code confirm=true}; the service never downloads at startup or as a side effect of a read.</p>
- */
 @RestController
 @RequestMapping("/api/v1/instance/mcp/runtimes/node")
 @PolicyChecked(atom = "cap:instance:admin")
 public class McpNodeRuntimeController {
-
     private final NodeRuntimeManager runtimes;
     private final NodeDownloadProxyResolver proxies;
-
     public McpNodeRuntimeController(NodeRuntimeManager runtimes,
                                     NodeDownloadProxyResolver proxies) {
         this.runtimes = runtimes;
         this.proxies = proxies;
     }
-
     @PreAuthorize("@requesterAuthority.holdsCapabilityAtom('instance:admin')")
     @GetMapping
     public ResponseEntity<?> status() {
@@ -47,7 +37,6 @@ public class McpNodeRuntimeController {
         }
         return ResponseEntity.ok(runtimes.status());
     }
-
     @PreAuthorize("@requesterAuthority.holdsCapabilityAtom('instance:admin')")
     @PostMapping("/install")
     public ResponseEntity<?> install(@RequestBody(required = false) InstallRequest request) {
@@ -67,7 +56,6 @@ public class McpNodeRuntimeController {
                     error.getMessage());
         }
     }
-
     @PreAuthorize("@requesterAuthority.holdsCapabilityAtom('instance:admin')")
     @DeleteMapping
     public ResponseEntity<?> uninstall() {
@@ -82,8 +70,6 @@ public class McpNodeRuntimeController {
                     error.getMessage());
         }
     }
-
-    /** Readable effective source and instance boundary; no credential value. */
     @PreAuthorize("@requesterAuthority.holdsCapabilityAtom('instance:admin')")
     @GetMapping("/proxy")
     public ResponseEntity<?> proxy() {
@@ -97,8 +83,6 @@ public class McpNodeRuntimeController {
                     error.getMessage());
         }
     }
-
-    /** Writes the instance default/boundary in the policy store. */
     @PreAuthorize("@requesterAuthority.holdsCapabilityAtom('instance:admin')")
     @PutMapping("/proxy")
     public ResponseEntity<?> writeProxy(@RequestBody(required = false) ProxyWrite request) {
@@ -118,8 +102,6 @@ public class McpNodeRuntimeController {
                     error.getMessage());
         }
     }
-
-    /** Saves the proxy registry entry and selects it in one request. */
     @PreAuthorize("@requesterAuthority.holdsCapabilityAtom('instance:admin')")
     @PutMapping("/proxy/entry")
     public ResponseEntity<?> writeProxyEntry(@RequestBody(required = false) ProxyEntryWrite request) {
@@ -140,8 +122,6 @@ public class McpNodeRuntimeController {
                     error.getMessage());
         }
     }
-
-    /** Never logs/returns the credential value; failures use NODE_PROXY_TEST_FAILED. */
     @PreAuthorize("@requesterAuthority.holdsCapabilityAtom('instance:admin')")
     @PostMapping("/proxy/test")
     public ResponseEntity<?> testProxy(@RequestBody(required = false) ProxyTest request) {
@@ -159,26 +139,19 @@ public class McpNodeRuntimeController {
                     error.getMessage());
         }
     }
-
     private static String requireActor() {
         String actorUserId = TenantContext.getUserId();
         return actorUserId == null || actorUserId.isBlank() ? null : actorUserId;
     }
-
     private static ResponseEntity<?> unauthorized() {
         return ProblemDetailsHandler.problemResponse(HttpStatus.UNAUTHORIZED,
                 "AUTHORIZATION_REQUIRED", "Authentication required");
     }
-
     public record InstallRequest(boolean confirm) {}
-
     public record ProxyWrite(String defaultSelection, List<String> approvedProxyKeys,
                              Boolean allowDirect) {}
-
-    /** One form saves the registry entry and the instance default together. */
     public record ProxyEntryWrite(String proxyKey, String label, String protocol, String host,
                                   Integer port, String credentialId, List<String> noProxy) {}
-
     public record ProxyTest(String host, Integer port, String protocol, String credentialId,
                             List<String> noProxy) {}
 }

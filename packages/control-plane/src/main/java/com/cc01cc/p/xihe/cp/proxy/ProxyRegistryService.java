@@ -5,38 +5,17 @@ import com.cc01cc.p.xihe.cp.credentials.entity.Credential;
 import com.cc01cc.p.xihe.cp.credentials.repository.CredentialRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
 import java.time.Instant;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
 
-/**
- * CRUD for the instance proxy registry.
- *
- * <p>Invariants enforced here, not left to callers:
- * <ul>
- *   <li>the key is unique and its shape is fixed (the same regex the migration CHECK uses);</li>
- *   <li>{@code socks5h} is rejected, never coerced to {@code socks5};</li>
- *   <li>{@code credentialId} must reference a live credential row — no second secret store and no
- *       plaintext value on the registry row;</li>
- *   <li>a disabled entry can be kept for audit, but policies cannot select it;</li>
- *   <li>deleting an entry that a policy or a frozen Run still references is refused, because a
- *       frozen Run must keep resolving to the target it froze against.</li>
- * </ul>
- *
- * <p>Health is recorded state, not a probe. This foundation slice does not reach the network;
- * an egress lane that owns an actual test-connection call updates {@code health_status}/
- * {@code health_message}/{@code health_checked_at} through {@link #recordHealth}.</p>
- */
 @Service
 public class ProxyRegistryService {
-
     private static final int MAX_KEY_LENGTH = 64;
     private static final int MAX_LABEL_LENGTH = 255;
     private static final int MAX_HOST_LENGTH = 255;
     private static final int MAX_HEALTH_MESSAGE_LENGTH = 512;
-
     private final ProxyRegistryRepository registry;
     private final ProxyInstancePolicyRepository instancePolicies;
     private final ProxyWorkspacePolicyRepository workspacePolicies;
@@ -44,7 +23,6 @@ public class ProxyRegistryService {
     private final ProxyRunFreezeRepository runFreezes;
     private final CredentialRepository credentials;
     private final AuditLogger audit;
-
     public ProxyRegistryService(ProxyRegistryRepository registry,
                                 ProxyInstancePolicyRepository instancePolicies,
                                 ProxyWorkspacePolicyRepository workspacePolicies,
@@ -60,8 +38,6 @@ public class ProxyRegistryService {
         this.credentials = credentials;
         this.audit = audit;
     }
-
-    /** One registry row as the API exposes it. Credentials are projected as a reference only. */
     public record ProxyView(String id, String proxyKey, String label, String protocol,
                             String host, int port, String credentialId, List<String> noProxy,
                             String exitKind, String healthStatus, String healthMessage,
@@ -78,12 +54,9 @@ public class ProxyRegistryService {
                     entry.isEnabled(), entry.getRevision());
         }
     }
-
-    /** Request body for create and update; validation happens in the service, not the controller. */
     public record UpsertRequest(String proxyKey, String label, String protocol, String host,
                                 Integer port, String credentialId, List<String> noProxy,
                                 ProxyExitKind exitKind, Boolean enabled) {}
-
     @Transactional
     public ProxyView create(String actorId, UpsertRequest request) {
         if (request == null) {
@@ -104,7 +77,6 @@ public class ProxyRegistryService {
                 "key=" + key + " exit=" + entry.getExitKind());
         return ProxyView.of(entry);
     }
-
     @Transactional
     public ProxyView update(String actorId, String proxyKey, UpsertRequest request) {
         String key = validateKey(proxyKey);
@@ -124,7 +96,6 @@ public class ProxyRegistryService {
                 "key=" + key + " revision=" + entry.getRevision());
         return ProxyView.of(entry);
     }
-
     @Transactional
     public void delete(String actorId, String proxyKey) {
         String key = validateKey(proxyKey);
@@ -138,13 +109,11 @@ public class ProxyRegistryService {
         audit.recordInstanceDurableChange(actorId, "proxy_registry_delete",
                 "proxy_registry", entry.getId().toString(), "key=" + key);
     }
-
     @Transactional(readOnly = true)
     public ProxyView get(String proxyKey) {
         return ProxyView.of(registry.findByProxyKey(validateKey(proxyKey))
                 .orElseThrow(() -> ProxyProblem.notFound(proxyKey)));
     }
-
     @Transactional(readOnly = true)
     public List<ProxyView> list(ProxyExitKind exitKind) {
         List<ProxyRegistryEntry> rows = exitKind == null
@@ -152,11 +121,6 @@ public class ProxyRegistryService {
                 : registry.findByExitKindOrderByProxyKeyAsc(exitKind.wireName());
         return rows.stream().map(ProxyView::of).toList();
     }
-
-    /**
-     * Resolves a registry row for a known key and verifies it belongs to the requested exit kind
-     * and is enabled. Used by the selection services before they accept a key.
-     */
     @Transactional(readOnly = true)
     public ProxyRegistryEntry requireEnabled(String proxyKey, ProxyExitKind exitKind) {
         ProxyRegistryEntry entry = registry.findByProxyKey(validateKey(proxyKey))
@@ -171,8 +135,6 @@ public class ProxyRegistryService {
         }
         return entry;
     }
-
-    /** Health write path for the egress lanes that own a real probe. Never touches selection. */
     @Transactional
     public ProxyView recordHealth(String actorId, String proxyKey, String healthStatus,
                                   String healthMessage) {
@@ -194,13 +156,10 @@ public class ProxyRegistryService {
                 "key=" + key + " status=" + healthStatus);
         return ProxyView.of(entry);
     }
-
-    /** Current maximum registry revision across entries; frozen Runs record it for audit. */
     @Transactional(readOnly = true)
     public long currentRevision() {
         return registry.findAll().stream().mapToLong(ProxyRegistryEntry::getRevision).max().orElse(0L);
     }
-
     private void applyCommon(ProxyRegistryEntry entry, UpsertRequest request) {
         ProxyProtocol protocol;
         try {
@@ -232,7 +191,6 @@ public class ProxyRegistryService {
             }
         }
     }
-
     private UUID validateCredential(String rawCredentialId) {
         if (rawCredentialId == null || rawCredentialId.isBlank()) {
             return null;
@@ -250,7 +208,6 @@ public class ProxyRegistryService {
         }
         return credentialId;
     }
-
     private boolean isReferenced(String proxyKey, String wireSelection) {
         for (ProxyInstancePolicy policy : instancePolicies.findAll()) {
             if (policy.getApprovedProxyKeys().contains(proxyKey)) {
@@ -277,7 +234,6 @@ public class ProxyRegistryService {
         }
         return false;
     }
-
     static String validateKey(String raw) {
         if (raw == null || raw.isBlank()) {
             throw ProxyProblem.invalid("proxy key is required");
@@ -291,7 +247,6 @@ public class ProxyRegistryService {
         }
         return key;
     }
-
     private static String validateHost(String raw) {
         if (raw == null || raw.isBlank()) {
             throw ProxyProblem.invalid("proxy host is required");
@@ -305,14 +260,12 @@ public class ProxyRegistryService {
         }
         return host;
     }
-
     private static int validatePort(Integer port) {
         if (port == null || port < 1 || port > 65535) {
             throw ProxyProblem.invalid("proxy port must be between 1 and 65535");
         }
         return port;
     }
-
     private static String truncate(String value, int max) {
         if (value == null || value.length() <= max) {
             return value;

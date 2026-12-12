@@ -8,7 +8,6 @@ import static com.cc01cc.p.xihe.cp.mcp.proxy.McpProxyConstants.TOOLS_LIST_PROBE_
 import static com.cc01cc.p.xihe.cp.mcp.proxy.McpProxyConstants.STATELESS_PROTOCOL_VERSION;
 import static com.cc01cc.p.xihe.cp.mcp.proxy.McpProxyConstants.REMOTE_SCOPE;
 import static com.cc01cc.p.xihe.cp.mcp.proxy.McpProxyConstants.JOB_TOOLS;
-
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.node.ObjectNode;
@@ -36,11 +35,8 @@ import org.slf4j.LoggerFactory;
 import com.cc01cc.p.xihe.cp.mcp.McpProxyController.AccessContext;
 import com.cc01cc.p.xihe.cp.mcp.McpProxyController.ForwardWait;
 
-/** Stream 段 —— Runtime / remote MCP 转发、SSE 解包与协议版本协商。 */
 public class McpProxyTransport {
-
     private static final Logger logger = LoggerFactory.getLogger(McpProxyTransport.class);
-
     private final HttpClient httpClient;
     private final AuditLogger audit;
     private final ObjectMapper objectMapper;
@@ -54,7 +50,6 @@ public class McpProxyTransport {
     private McpProxyCatalog catalog;
     private McpProxyDispatch dispatch;
     private final McpProxyController host;
-
     public McpProxyTransport(
             HttpClient httpClient,
             AuditLogger audit,
@@ -76,46 +71,34 @@ public class McpProxyTransport {
         this.auth = auth;
         this.host = host;
     }
-
-    /** 段间协作者后注入（构造环不可解）。 */
     public JsonNode readJsonRpcId(String body) {
         return protocol.readJsonRpcId(body);
     }
-
     public void wire(McpProxyAttempt attempt) {
         this.attempt = attempt;
     }
-    /** 段间协作者后注入（构造环不可解）。 */
     public void wire(McpProxyCatalog catalog) {
         this.catalog = catalog;
     }
-    /** 段间协作者后注入（构造环不可解）。 */
     public void wire(McpProxyDispatch dispatch) {
         this.dispatch = dispatch;
     }
-
-
-
-
     public ResponseEntity<String> forwardToRuntime(
             String wsId, String serverId, String body, HttpHeaders headers,
             String sessionId, AccessContext access) {
         return forwardToRuntime(wsId, serverId, body, headers, sessionId, access, (ForwardWait) null, null);
     }
-
     public ResponseEntity<String> forwardToRuntime(
             String wsId, String serverId, String body, HttpHeaders headers,
             String sessionId, AccessContext access, ForwardWait forwardWait) {
         return forwardToRuntime(wsId, serverId, body, headers, sessionId, access, forwardWait, null);
     }
-
     public ResponseEntity<String> forwardToRuntime(
             String wsId, String serverId, String body, HttpHeaders headers,
             String sessionId, AccessContext access, ForwardWait forwardWait, String policySummary) {
         return forwardToRuntime(wsId, serverId, body, headers, sessionId, access,
                 forwardWait, policySummary, null);
     }
-
     public ResponseEntity<String> forwardToRuntime(
             String wsId, String serverId, String body, HttpHeaders headers,
             String sessionId, AccessContext access, ForwardWait forwardWait, String policySummary,
@@ -126,8 +109,6 @@ public class McpProxyTransport {
         long startedMs = System.currentTimeMillis();
         McpDispatch dispatch = null;
         try {
-            // McpServer rows win over stdio config keys. A serverId
-            // present in the table is a remote MCP server, never a bridge.
             if (serverId != null) {
                 Optional<McpProxyCatalogService.RemoteServerView> remote = catalog.remoteServer(wsId, serverId);
                 if (remote.isPresent()) {
@@ -153,11 +134,6 @@ public class McpProxyTransport {
             }
             String outboundBody = McpProxyToolNames.rewriteStdioToolName(
                     objectMapper, catalogService.findEnabledStdioServer(wsId, serverId).orElse(null), body);
-
-            // 上游按 MCP 规范**同时**声明两种 Accept
-            // （rmcp 对只声明 application/json 的请求回 406 Not Acceptable），
-            // 但下游由 CP 把 SSE 应答解包成纯 JSON（unwrapSseToJson）——调用方只见 JSON，
-            // 不触发 SSE 解析与可恢复（Last-Event-ID）语义；协议会话亦不下发/不转发。
             var requestBuilder = HttpRequest.newBuilder()
                 .uri(URI.create(host.runtimeBaseUrl() + path))
                 .header("Content-Type", "application/json")
@@ -165,7 +141,6 @@ public class McpProxyTransport {
                 .header("MCP-Protocol-Version", STATELESS_PROTOCOL_VERSION);
             com.cc01cc.p.xihe.cp.runtime.RuntimeInboundAuth.apply(
                     requestBuilder, host.runtimeInboundToken());
-
             requestBuilder.header("X-Workspace-Id", wsId);
             if (!attempt.attachRunLease(headers, requestBuilder)) {
                 return support.problem(HttpStatus.FORBIDDEN, "RUN_LEASE_REQUIRED", "run Lease required");
@@ -194,7 +169,6 @@ public class McpProxyTransport {
             if (jobId != null && !jobId.isBlank()) {
                 requestBuilder.setHeader("X-Job-Id", jobId);
             }
-
             String requestMethod = auth.extractMethod(body);
             if (requestMethod != null && !requestMethod.isEmpty()) {
                 requestBuilder.header("Mcp-Method", requestMethod);
@@ -205,39 +179,26 @@ public class McpProxyTransport {
                     requestBuilder.header("Mcp-Name", toolName);
                 }
             }
-
             HttpRequest forwardRequest = requestBuilder
                 .POST(HttpRequest.BodyPublishers.ofString(protocol.normalizeRuntimeBody(
                         outboundBody, STATELESS_PROTOCOL_VERSION, buildVersion.versionOrUnknown())))
                 .timeout(Duration.ofSeconds(waitSeconds > 0 ? waitSeconds : 30))
                 .build();
-
             HttpResponse<String> response = httpClient.send(forwardRequest, HttpResponse.BodyHandlers.ofString());
-
-            // 下游只见 JSON——SSE 应答在此解包（客户端不接触 SSE 帧与可恢复语义）。
             String responseBody = protocol.unwrapSseToJson(response.body());
             boolean unwrapped = responseBody != response.body();
-
             attempt.finishMcpDispatchAttempt(dispatch, response.statusCode(), null, responseBody);
             recordJobState(dispatch, wsId, headers, sessionId, access, body, responseBody);
-
             audit.record(sessionId, auth.extractMethod(body), "allow", responseBody);
-
             HttpHeaders responseHeaders = new HttpHeaders();
-            // 不签发/回传 mcp-session-id（无会话语义），也不回传可恢复相关头。
             String contentType = unwrapped
                     ? MediaType.APPLICATION_JSON_VALUE
                     : response.headers().firstValue("content-type").orElse(MediaType.APPLICATION_JSON_VALUE);
             responseHeaders.set("Content-Type", contentType);
-            // The response header must echo the version carried by THIS body.
-            // `initialize` negotiates `2025-11-25` (the 2026-07-28 generation has no
-            // handshake), while `server/discover` advertises `2026-07-28`; a fixed
-            // generation constant would make the header contradict the body.
             String negotiatedVersion = protocol.negotiatedProtocolVersion(responseBody);
             responseHeaders.set("MCP-Protocol-Version",
                     negotiatedVersion != null ? negotiatedVersion : STATELESS_PROTOCOL_VERSION);
             if (forwardWait != null) {
-                // 转发结果署名的“下游”侧：状态码由 Runtime 给出（origin 仅标注到界方）。
                 logger.info(
                         "[LIFECYCLE] service=cp event=tool_forward_result tool={} toolCallId={} runId={}"
                                 + " outcome={} status={} durationMs={} origin={}",
@@ -248,12 +209,10 @@ public class McpProxyTransport {
                         response.statusCode() >= 400 ? "downstream" : "-");
             }
             return new ResponseEntity<>(responseBody, responseHeaders, HttpStatus.valueOf(response.statusCode()));
-
         } catch (Exception e) {
             if (e instanceof InterruptedException) {
                 Thread.currentThread().interrupt();
             }
-            // A transport failure after dispatch cannot prove whether the tool ran.
             attempt.finishMcpDispatchAttempt(dispatch, 502, "MCP_FORWARD_UNKNOWN", null);
             DependencyFailure failure = support.classifyTransportFailure("runtime", e);
             if (forwardWait != null) {
@@ -274,7 +233,6 @@ public class McpProxyTransport {
             return support.dependencyProblem(failure);
         }
     }
-
     public void recordJobState(McpDispatch dispatch, String wsId, HttpHeaders headers,
                                 String sessionId, AccessContext access, String requestBody,
                                 String responseBody) {
@@ -294,31 +252,24 @@ public class McpProxyTransport {
                         sessionId, runId, toolCallId),
                 toolName, responseBody);
     }
-
-
     public long currentGeneration(String wsId) {
         AtomicLong generation = host.toolGenerations().get(wsId);
         return generation == null ? 0L : generation.get();
     }
-
     public String aliasDetail(String serverId, String backendName, long generation) {
         return "serverId=" + serverId + " backendName=" + backendName + " generation=" + generation;
     }
-
-
     public ResponseEntity<String> forwardRemoteToRuntime(
             String wsId, McpProxyCatalogService.RemoteServerView server, String body, HttpHeaders headers,
             String sessionId, AccessContext access) {
         return forwardRemoteToRuntime(wsId, server, body, headers, sessionId, access, (ForwardWait) null, null);
     }
-
     public ResponseEntity<String> forwardRemoteToRuntime(
             String wsId, McpProxyCatalogService.RemoteServerView server, String body, HttpHeaders headers,
             String sessionId, AccessContext access, ForwardWait forwardWait, String policySummary) {
         return forwardRemoteToRuntime(wsId, server, body, headers, sessionId, access,
                 forwardWait, policySummary, null);
     }
-
     public ResponseEntity<String> forwardRemoteToRuntime(
             String wsId, McpProxyCatalogService.RemoteServerView server, String body, HttpHeaders headers,
             String sessionId, AccessContext access, ForwardWait forwardWait, String policySummary,
@@ -363,7 +314,6 @@ public class McpProxyTransport {
                 return support.problem(HttpStatus.BAD_REQUEST, "INVALID_REQUEST",
                         "Remote MCP servers support tools/list and tools/call only");
             }
-
             String target = host.runtimeBaseUrl() + "/internal/v1/runtime/remote-mcp/"
                     + wsId + "/" + server.id() + "/call";
             HttpRequest.Builder forwardBuilder = HttpRequest.newBuilder()
@@ -403,11 +353,6 @@ public class McpProxyTransport {
                     .timeout(Duration.ofSeconds(waitSeconds > 0 ? waitSeconds : 30))
                     .build();
             HttpResponse<String> response = httpClient.send(forwardRequest, HttpResponse.BodyHandlers.ofString());
-            // Runtime 的 remote-mcp/call 契约返回的是 MCP `result` 对象本体
-            // （runtime `remote_call_reaches_fake_without_container` 断言 result.content[0].text）。
-            // CP 是 Agent 侧逻辑 MCP 端点的协议 owner，必须补齐 JSON-RPC 2.0 信封并回显调用方 id，
-            // 否则官方 MCP 客户端把裸 result 当非法 JSON-RPC 消息拒收（id 回显 + 协议必填字段）。
-            // 非 2xx 仍走 problem 透传，不包装。
             String agentBody = protocol.jsonRpcEnvelope(response.statusCode(), body, response.body());
             attempt.finishMcpDispatchAttempt(dispatch, response.statusCode(), null, agentBody);
             HttpHeaders responseHeaders = new HttpHeaders();
@@ -427,7 +372,6 @@ public class McpProxyTransport {
             return new ResponseEntity<>(agentBody, responseHeaders,
                     HttpStatus.valueOf(response.statusCode()));
         } catch (Exception e) {
-            // A transport failure after dispatch cannot prove whether the tool ran.
             attempt.finishMcpDispatchAttempt(dispatch, 502, "REMOTE_MCP_UNKNOWN", null);
             if (forwardWait != null) {
                 boolean timeout = e instanceof java.net.http.HttpTimeoutException;
@@ -447,7 +391,6 @@ public class McpProxyTransport {
             return support.problem(HttpStatus.BAD_GATEWAY, "REMOTE_MCP_UNAVAILABLE", "Remote MCP request failed");
         }
     }
-
     public RemoteToolFetch fetchRemoteTools(
             String wsId, McpProxyCatalogService.RemoteServerView server, String sessionId, AccessContext access) {
         ResponseEntity<String> resp = forwardRemoteToRuntime(
@@ -461,8 +404,6 @@ public class McpProxyTransport {
                 return new RemoteToolFetch(Collections.emptyList(), failure,
                         new RemoteServerFailure(failure.reason(), null, failure.retryable()));
             }
-            // Prefer the Runtime problem body's code (single vocabulary,
-            // unknown codes pass through); fall back to status bucketing when unparsable.
             String reason = support.reasonFromRuntimeCode(support.runtimeProblemCode(resp.getBody()));
             if (reason != null) {
                 Integer upstreamStatus = support.runtimeProblemUpstreamStatus(resp.getBody(), status);
@@ -492,5 +433,4 @@ public class McpProxyTransport {
         return new RemoteToolFetch(Collections.emptyList(), failure,
                 new RemoteServerFailure(failure.reason(), null, failure.retryable()));
     }
-
 }

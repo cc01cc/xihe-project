@@ -8,7 +8,6 @@ import tools.jackson.databind.ObjectMapper;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
-
 import java.io.BufferedInputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -27,22 +26,13 @@ import java.util.stream.Stream;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 
-/**
- * Fetch and unpack the two supported MCP package sources.
- *
- * <p>Url packages are zip archives; directory packages live under the configured source root.
- * Both are bounded (entries, per-file bytes, total bytes) and path-safe before the installer can
- * read a manifest or move a directory into {@code cp.mcp.package-root}.</p>
- */
 @Service
 public class McpPackageSourceService {
-
     private static final int MAX_ARCHIVE_BYTES = 64 * 1024 * 1024;
     private static final int MAX_UNCOMPRESSED_BYTES = 256 * 1024 * 1024;
     private static final int MAX_ENTRY_BYTES = 32 * 1024 * 1024;
     private static final int MAX_ENTRIES = 10_000;
     private static final String DOWNLOAD_DIR = ".downloads";
-
     private final InstanceMcpRegistryService registry;
     private final String packageRootValue;
     private final String sourceRootValue;
@@ -51,7 +41,6 @@ public class McpPackageSourceService {
             .connectTimeout(Duration.ofSeconds(10))
             .followRedirects(HttpClient.Redirect.NEVER)
             .build();
-
     public McpPackageSourceService(
             InstanceMcpRegistryService registry,
             ObjectMapper json,
@@ -62,7 +51,6 @@ public class McpPackageSourceService {
         this.packageRootValue = packageRoot;
         this.sourceRootValue = sourceRoot;
     }
-
     public PreparedSource prepare(String sourceKind, String source, String expectedDigest) {
         Path staging = null;
         try {
@@ -82,7 +70,6 @@ public class McpPackageSourceService {
                     "MCP package source could not be read", e);
         }
     }
-
     public Path packageRoot() {
         if (packageRootValue == null || packageRootValue.isBlank()) {
             throw new CpApiException(HttpStatus.INTERNAL_SERVER_ERROR,
@@ -90,7 +77,6 @@ public class McpPackageSourceService {
         }
         return Path.of(packageRootValue).toAbsolutePath().normalize();
     }
-
     private PreparedSource prepareUrl(String source, String expectedDigest, Path staging) throws Exception {
         if (expectedDigest == null) {
             throw invalid("sha256 is required for sourceType=url");
@@ -130,7 +116,6 @@ public class McpPackageSourceService {
         Files.deleteIfExists(archive);
         return new PreparedSource(staging, digest);
     }
-
     private PreparedSource prepareDirectory(String source, String expectedDigest, Path staging)
             throws Exception {
         if (sourceRootValue == null || sourceRootValue.isBlank()) {
@@ -152,7 +137,6 @@ public class McpPackageSourceService {
         }
         return new PreparedSource(staging, digest);
     }
-
     private void extractZip(Path archive, Path targetRoot) throws IOException {
         int entries = 0;
         long total = 0;
@@ -185,7 +169,6 @@ public class McpPackageSourceService {
             throw invalid("package archive is empty");
         }
     }
-
     private String copyTree(Path sourceRoot, Path targetRoot) throws IOException {
         MessageDigest digest = sha256Digest();
         int entries = 0;
@@ -229,7 +212,6 @@ public class McpPackageSourceService {
         }
         return HexFormat.of().formatHex(digest.digest());
     }
-
     private static Path safeTarget(Path root, String rawName) {
         String name = rawName == null ? "" : rawName.replace('\\', '/');
         if (name.isBlank() || name.startsWith("/") || name.matches("^[A-Za-z]:.*")
@@ -247,7 +229,6 @@ public class McpPackageSourceService {
         }
         return target;
     }
-
     private static long copyBounded(InputStream input, Path target, long limit) throws IOException {
         long total = 0;
         byte[] buffer = new byte[16 * 1024];
@@ -266,7 +247,6 @@ public class McpPackageSourceService {
         }
         return total;
     }
-
     public static void move(Path from, Path to) throws IOException {
         try {
             Files.move(from, to, StandardCopyOption.ATOMIC_MOVE);
@@ -274,11 +254,6 @@ public class McpPackageSourceService {
             Files.move(from, to);
         }
     }
-
-    /**
-     * Clear the retained partial for a URL package. Explicit admin action only; a successful
-     * install removes it as part of extracting the package.
-     */
     public void clearDownload(String source, String expectedDigest) throws IOException {
         String key = digestKey(expectedDigest);
         new ResumableDownloader(json, http).clear(new ResumableDownloadRequest(
@@ -286,20 +261,16 @@ public class McpPackageSourceService {
                 key + ".part", key + ".zip", 0L, MAX_ARCHIVE_BYTES, expectedDigest,
                 Duration.ofSeconds(60), candidate -> registry.isAllowedEndpoint(candidate.toString())));
     }
-
     private Path downloadDirectory(Path base) {
         return base.resolve(DOWNLOAD_DIR).toAbsolutePath().normalize();
     }
-
     private static String digestKey(String expectedDigest) {
         return expectedDigest == null || expectedDigest.isBlank()
                 ? "package" : "package-" + expectedDigest.substring(0, 12).toLowerCase(java.util.Locale.ROOT);
     }
-
     private static String fileBaseName(String expectedDigest) {
         return digestKey(expectedDigest);
     }
-
     private static CpApiException mapDownloadFailure(ResumableDownloadException failure) {
         return switch (failure.failureKind()) {
             case RETRYABLE -> new CpApiException(HttpStatus.BAD_GATEWAY,
@@ -313,7 +284,6 @@ public class McpPackageSourceService {
                     "source url is not a valid package source: " + failure.code(), failure);
         };
     }
-
     public static long directorySize(Path root) throws IOException {
         try (Stream<Path> walk = Files.walk(root)) {
             return walk.filter(Files::isRegularFile).mapToLong(path -> {
@@ -325,7 +295,6 @@ public class McpPackageSourceService {
             }).sum();
         }
     }
-
     public static void deleteTree(Path root) {
         if (root == null || !Files.exists(root)) {
             return;
@@ -335,14 +304,11 @@ public class McpPackageSourceService {
                 try {
                     Files.deleteIfExists(path);
                 } catch (IOException ignored) {
-                    // Best-effort cleanup; the install row remains the source of truth.
                 }
             });
         } catch (IOException ignored) {
-            // Best-effort cleanup.
         }
     }
-
     private static String sha256(Path path) throws Exception {
         MessageDigest digest = sha256Digest();
         try (InputStream input = Files.newInputStream(path)) {
@@ -356,7 +322,6 @@ public class McpPackageSourceService {
         }
         return HexFormat.of().formatHex(digest.digest());
     }
-
     private static MessageDigest sha256Digest() {
         try {
             return MessageDigest.getInstance("SHA-256");
@@ -364,10 +329,8 @@ public class McpPackageSourceService {
             throw new IllegalStateException("SHA-256 is unavailable", e);
         }
     }
-
     private static CpApiException invalid(String detail) {
         return new CpApiException(HttpStatus.BAD_REQUEST, "MCP_PACKAGE_SOURCE_INVALID", detail);
     }
-
     public record PreparedSource(Path staging, String digest) {}
 }

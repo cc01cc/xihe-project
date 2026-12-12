@@ -18,7 +18,6 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.transaction.support.TransactionTemplate;
-
 import javax.sql.DataSource;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -28,18 +27,12 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * Directed PostgreSQL lane for the P0 trigger foundation. The H2 lane cannot prove the JSONB,
- * SKIP LOCKED, or partial-index clauses that make this foundation safe.
- */
 class TriggerFoundationIntegrationTest {
-
     private static final ObjectMapper JSON = new ObjectMapper();
     private static TestDatabaseProvider.DatabaseRef database;
     private static JdbcTemplate jdbc;
@@ -57,7 +50,6 @@ class TriggerFoundationIntegrationTest {
     private static TriggerDeliveryActionService actionService;
     private static TriggerFanoutService fanout;
     private static TriggerDeliveryWorker worker;
-
     @BeforeAll
     static void migrate() {
         database = TestDatabaseProvider.emptyDatabase("trigger1704");
@@ -87,23 +79,19 @@ class TriggerFoundationIntegrationTest {
         worker = new TriggerDeliveryWorker(deliveryStore, actionService, 30_000L, 20,
                 "test-worker");
     }
-
     @BeforeEach
     void cleanTriggerRows() {
         jdbc.execute("TRUNCATE human_notifications, trigger_deliveries, "
                 + "trigger_subscriptions, trigger_events CASCADE");
     }
-
     @Test
     void manualEventAndSubscriptionProduceExactlyOneDurableNotification() {
         Fixture fixture = fixture();
         TriggerRecords.Subscription subscription = createSubscription(fixture,
                 objectNode("selector", "self", "title", "Task completed"));
         UUID eventId = publishTaskEvent(fixture, "task-1");
-
         assertEquals(1, fanout.fanOutOnce());
         assertEquals(1, worker.runOnce());
-
         TriggerRecords.DeliveryView delivery = admin.deliveries(fixture.workspaceId(), 10).getFirst();
         assertEquals(TriggerTypes.DeliveryStatus.SUCCEEDED, delivery.status());
         assertEquals(1, delivery.attempts());
@@ -115,7 +103,6 @@ class TriggerFoundationIntegrationTest {
         assertEquals(eventId, delivery.eventId());
         assertEquals(subscription.id(), delivery.subscriptionId());
     }
-
     @Test
     void duplicateEventKeyIsOneFactAndCannotCreateSecondDelivery() {
         Fixture fixture = fixture();
@@ -123,7 +110,6 @@ class TriggerFoundationIntegrationTest {
         TriggerRecords.EventDraft draft = taskEvent(fixture, "task-duplicate");
         UUID first = transaction.execute(status -> new TriggerEventPublisher(eventStore).publish(draft));
         UUID second = transaction.execute(status -> new TriggerEventPublisher(eventStore).publish(draft));
-
         assertNotNull(first);
         assertEquals(first, second);
         fanout.fanOutOnce();
@@ -132,7 +118,6 @@ class TriggerFoundationIntegrationTest {
         assertEquals(1, admin.deliveries(fixture.workspaceId(), 10).size());
         assertEquals(1, admin.humanNotifications(fixture.workspaceId(), 10).size());
     }
-
     @Test
     void eventInsertRollsBackWithTheCallerTransaction() {
         Fixture fixture = fixture();
@@ -141,10 +126,8 @@ class TriggerFoundationIntegrationTest {
             new TriggerEventPublisher(eventStore).publish(draft);
             status.setRollbackOnly();
         });
-
         assertEquals(0, admin.events(fixture.workspaceId(), 10).size());
     }
-
     @Test
     void excludeActorPreventsSelfTriggerAndDisableCancelsPendingDelivery() {
         Fixture fixture = fixture();
@@ -153,7 +136,6 @@ class TriggerFoundationIntegrationTest {
         publishTaskEvent(fixture, "task-excluded");
         fanout.fanOutOnce();
         assertTrue(admin.deliveries(fixture.workspaceId(), 10).isEmpty());
-
         TriggerRecords.Subscription active = createSubscription(fixture, objectNode(),
                 objectNode("selector", "self", "title", "Cancelled"));
         publishTaskEvent(fixture, "task-cancelled");
@@ -163,7 +145,6 @@ class TriggerFoundationIntegrationTest {
         assertEquals(TriggerTypes.DeliveryStatus.CANCELLED,
                 admin.deliveries(fixture.workspaceId(), 10).getFirst().status());
     }
-
     @Test
     void leaseAllowsOnlyOneConcurrentConsumerForTheSameDelivery() throws Exception {
         Fixture fixture = fixture();
@@ -175,7 +156,6 @@ class TriggerFoundationIntegrationTest {
                 "SELECT status = 'pending' AND next_attempt_at <= CURRENT_TIMESTAMP"
                         + " FROM trigger_deliveries WHERE id = ?",
                 Boolean.class, deliveryId));
-
         CountDownLatch start = new CountDownLatch(1);
         ExecutorService pool = Executors.newFixedThreadPool(2);
         try {
@@ -197,7 +177,6 @@ class TriggerFoundationIntegrationTest {
             pool.shutdownNow();
         }
     }
-
     @Test
     void retryBacksOffAndTheEighthFailureDeadLetters() {
         Fixture fixture = fixture();
@@ -224,7 +203,6 @@ class TriggerFoundationIntegrationTest {
         assertNotNull(delivery.deadLetterAt());
         assertEquals(eventId, delivery.eventId());
     }
-
     @Test
     void missingRecipientEndsAsTargetGoneWithoutCreatingANotification() {
         Fixture fixture = fixture();
@@ -239,7 +217,6 @@ class TriggerFoundationIntegrationTest {
                 admin.deliveries(fixture.workspaceId(), 10).getFirst().status());
         assertTrue(admin.humanNotifications(fixture.workspaceId(), 10).isEmpty());
     }
-
     @Test
     void losingOwnerPermissionDeadLettersBeforeRecipientResolution() {
         Fixture fixture = fixture();
@@ -255,7 +232,6 @@ class TriggerFoundationIntegrationTest {
                 admin.deliveries(fixture.workspaceId(), 10).getFirst().status());
         assertTrue(admin.humanNotifications(fixture.workspaceId(), 10).isEmpty());
     }
-
     @Test
     void adviceDeliveryIsNeverClaimedByTheAutomationWorker() {
         Fixture fixture = fixture();
@@ -267,7 +243,6 @@ class TriggerFoundationIntegrationTest {
                 status -> new TriggerEventPublisher(eventStore).publish(
                         approvalEvent(fixture, "approval-advice")));
         assertNotNull(eventId);
-
         assertEquals(1, fanout.fanOutOnce());
         assertEquals(0, worker.runOnce());
         assertEquals(TriggerTypes.DeliveryStatus.PENDING,
@@ -276,7 +251,6 @@ class TriggerFoundationIntegrationTest {
                 "SELECT COUNT(*) FROM trigger_deliveries WHERE handler_kind = 'advice'",
                 Integer.class));
     }
-
     @Test
     void expiredLeaseCanBeReclaimedButTheStaleOwnerCannotSettle() {
         Fixture fixture = fixture();
@@ -284,14 +258,12 @@ class TriggerFoundationIntegrationTest {
                 objectNode("selector", "self", "title", "Lease reclaim"));
         publishTaskEvent(fixture, "task-lease-reclaim");
         fanout.fanOutOnce();
-
         TriggerRecords.DeliveryClaim stale =
                 deliveryStore.claimDue("stale-worker", 30_000L, 10).getFirst();
         jdbc.update("UPDATE trigger_deliveries SET lease_expires_at ="
                 + " CURRENT_TIMESTAMP - INTERVAL '1 millisecond' WHERE id = ?", stale.id());
         TriggerRecords.DeliveryClaim reclaimed =
                 deliveryStore.claimDue("new-worker", 30_000L, 10).getFirst();
-
         assertEquals(stale.id(), reclaimed.id());
         assertEquals(2, reclaimed.attempts());
         assertEquals("new-worker", reclaimed.leaseOwner());
@@ -302,7 +274,6 @@ class TriggerFoundationIntegrationTest {
                 admin.deliveries(fixture.workspaceId(), 10).getFirst().status());
         assertEquals(1, admin.humanNotifications(fixture.workspaceId(), 10).size());
     }
-
     @Test
     void repeatingTheSameSettledClaimCannotCreateASecondNotification() {
         Fixture fixture = fixture();
@@ -312,16 +283,13 @@ class TriggerFoundationIntegrationTest {
         fanout.fanOutOnce();
         TriggerRecords.DeliveryClaim claim =
                 deliveryStore.claimDue("single-worker", 30_000L, 10).getFirst();
-
         actionService.executeClaimed(claim);
         assertThrows(IllegalStateException.class,
                 () -> actionService.executeClaimed(claim));
-
         assertEquals(1, admin.humanNotifications(fixture.workspaceId(), 10).size());
         assertEquals(TriggerTypes.DeliveryStatus.SUCCEEDED,
                 admin.deliveries(fixture.workspaceId(), 10).getFirst().status());
     }
-
     @Test
     void notificationEffectAndHintSettleWithTheCallerTransaction() {
         Fixture fixture = fixture();
@@ -334,18 +302,15 @@ class TriggerFoundationIntegrationTest {
         List<TriggerRecords.NotificationHint> hints = new ArrayList<>();
         TriggerDeliveryActionService transactionalAction = new TriggerDeliveryActionService(
                 deliveryStore, actionRegistry, hints::add, audit);
-
         transaction.executeWithoutResult(status -> {
             transactionalAction.executeClaimed(claim);
             assertTrue(hints.isEmpty(), "hint must wait for commit");
         });
-
         assertEquals(1, hints.size());
         assertEquals(1, admin.humanNotifications(fixture.workspaceId(), 10).size());
         assertEquals(TriggerTypes.DeliveryStatus.SUCCEEDED,
                 admin.deliveries(fixture.workspaceId(), 10).getFirst().status());
     }
-
     @Test
     void rollingBackTheActionLeavesNoNotificationOrHint() {
         Fixture fixture = fixture();
@@ -358,18 +323,15 @@ class TriggerFoundationIntegrationTest {
         List<TriggerRecords.NotificationHint> hints = new ArrayList<>();
         TriggerDeliveryActionService transactionalAction = new TriggerDeliveryActionService(
                 deliveryStore, actionRegistry, hints::add, audit);
-
         transaction.executeWithoutResult(status -> {
             transactionalAction.executeClaimed(claim);
             status.setRollbackOnly();
         });
-
         assertTrue(hints.isEmpty());
         assertTrue(admin.humanNotifications(fixture.workspaceId(), 10).isEmpty());
         assertEquals(TriggerTypes.DeliveryStatus.LEASED,
                 admin.deliveries(fixture.workspaceId(), 10).getFirst().status());
     }
-
     @Test
     void closedVocabularyAndActionMatrixRejectUnknownOrInvalidWrites() {
         Fixture fixture = fixture();
@@ -395,7 +357,6 @@ class TriggerFoundationIntegrationTest {
                         objectNode("selector", "self", "title", "Invalid matrix"),
                         "user", fixture.userId()));
     }
-
     @Test
     void eventFactColumnsCannotBeMutatedAfterInsert() {
         Fixture fixture = fixture();
@@ -405,7 +366,6 @@ class TriggerFoundationIntegrationTest {
                         + " WHERE id = ?", eventId));
         assertEquals(1, admin.events(fixture.workspaceId(), 10).size());
     }
-
     private static Fixture fixture() {
         UUID userId = UUID.randomUUID();
         UUID workspaceId = UUID.randomUUID();
@@ -424,12 +384,10 @@ class TriggerFoundationIntegrationTest {
                         """, userId, workspaceId);
         return new Fixture(workspaceId, userId);
     }
-
     private static TriggerRecords.Subscription createSubscription(Fixture fixture,
                                                                   ObjectNode actionSpec) {
         return createSubscription(fixture, objectNode(), actionSpec);
     }
-
     private static TriggerRecords.Subscription createSubscription(Fixture fixture,
                                                                   ObjectNode filter,
                                                                   ObjectNode actionSpec) {
@@ -438,16 +396,13 @@ class TriggerFoundationIntegrationTest {
                 TriggerTypes.HandlerKind.AUTOMATION, TriggerTypes.ActionKind.NOTIFY_HUMAN,
                 actionSpec, "user", fixture.userId());
     }
-
     private static UUID publishTaskEvent(Fixture fixture, String key) {
         TriggerRecords.EventDraft draft = taskEvent(fixture, key);
         return transaction.execute(status -> new TriggerEventPublisher(eventStore).publish(draft));
     }
-
     private static TriggerRecords.EventDraft taskEvent(Fixture fixture, String key) {
         return taskEvent(fixture, key, fixture.userId().toString());
     }
-
     private static TriggerRecords.EventDraft taskEvent(Fixture fixture, String key,
                                                        String completedBy) {
         UUID taskId = UUID.randomUUID();
@@ -465,7 +420,6 @@ class TriggerFoundationIntegrationTest {
                 taskId.toString(), 1L, TriggerTypes.Visibility.WORKSPACE, Instant.now(), payload,
                 null, null, null, 0);
     }
-
     private static TriggerRecords.EventDraft approvalEvent(Fixture fixture, String key) {
         UUID requestId = UUID.randomUUID();
         UUID runId = UUID.randomUUID();
@@ -484,7 +438,6 @@ class TriggerFoundationIntegrationTest {
                 requestId.toString(), 1L, TriggerTypes.Visibility.SESSION, Instant.now(), payload,
                 null, null, null, 0);
     }
-
     private static ObjectNode objectNode(String... keyValues) {
         ObjectNode node = JSON.createObjectNode();
         for (int index = 0; index < keyValues.length; index += 2) {
@@ -492,7 +445,6 @@ class TriggerFoundationIntegrationTest {
         }
         return node;
     }
-
     private record Fixture(UUID workspaceId, UUID userId) {
     }
 }

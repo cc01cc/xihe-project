@@ -6,26 +6,15 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
-
 import java.util.UUID;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
-/**
- * * The V277 subject partition must not break existing occurrence uniqueness.
- *
- * <p>Replays V276 -> V277 on a real PostgreSQL database. The assertions read the persisted
- * constraint names and insert real rows: A/B may share the same calendar and occurrence key,
- * while a repeated subject-null occurrence is still rejected.</p>
- */
 class CalendarSubjectPartitionPostgresTest {
-
     private static JdbcTemplate jdbc;
     private static UUID human;
     private static UUID agent;
     private static UUID calendar;
-
     @BeforeAll
     static void migrateThenSeed() {
         TestDatabaseProvider.DatabaseRef database =
@@ -37,7 +26,6 @@ class CalendarSubjectPartitionPostgresTest {
         agent = insertAgent(human, "calendar1920-agent");
         calendar = insertCalendar(agent);
     }
-
     @Test
     void subjectColumnAndUniqueIndexExist() {
         assertEquals(1, jdbc.queryForObject(
@@ -51,7 +39,6 @@ class CalendarSubjectPartitionPostgresTest {
                         + " AND indexname = 'uq_calendar_events_occurrence'",
                 Integer.class));
     }
-
     @Test
     void twoSubjectsCanShareOneOccurrenceKeyOnTheSameCalendar() {
         UUID subjectA = insertHuman("calendar1920-subject-a");
@@ -59,21 +46,18 @@ class CalendarSubjectPartitionPostgresTest {
         insertEvent(UUID.randomUUID(), calendar, human, subjectA, agent, "shared-key");
         insertEvent(UUID.randomUUID(), calendar, human, subjectB, agent, "shared-key");
     }
-
     @Test
     void duplicateSubjectNullRowsStillConflictOnTheOwnerPartition() {
         insertEvent(UUID.randomUUID(), calendar, human, null, agent, "null-key");
         assertThrows(Exception.class, () -> insertEvent(
                 UUID.randomUUID(), calendar, human, null, agent, "null-key"));
     }
-
     @Test
     void subjectRowAndTheSubjectNullRowAreDistinctPartitions() {
         UUID subject = insertHuman("calendar1920-null-subject");
         insertEvent(UUID.randomUUID(), calendar, human, null, agent, "partition-key");
         insertEvent(UUID.randomUUID(), calendar, human, subject, agent, "partition-key");
     }
-
     @Test
     void duplicateRowsWithinOneSubjectAreRejected() {
         UUID subject = insertHuman("calendar1920-duplicate-subject");
@@ -81,7 +65,6 @@ class CalendarSubjectPartitionPostgresTest {
         assertThrows(Exception.class, () -> insertEvent(
                 UUID.randomUUID(), calendar, human, subject, agent, "duplicate-key"));
     }
-
     private static void migrate(TestDatabaseProvider.DatabaseRef database) {
         Flyway.configure()
                 .dataSource(database.jdbcUrl(), database.username(), database.password())
@@ -89,7 +72,6 @@ class CalendarSubjectPartitionPostgresTest {
                 .load()
                 .migrate();
     }
-
     private static UUID insertHuman(String label) {
         UUID id = UUID.randomUUID();
         jdbc.update("INSERT INTO users (id, email, password_hash, username, status)"
@@ -97,7 +79,6 @@ class CalendarSubjectPartitionPostgresTest {
                 id, label + "@test.local", label);
         return id;
     }
-
     private static UUID insertAgent(UUID owner, String label) {
         UUID id = UUID.randomUUID();
         jdbc.update("INSERT INTO agent_principals (id, name, created_by_user_id,"
@@ -106,7 +87,6 @@ class CalendarSubjectPartitionPostgresTest {
                 id, label, owner, owner);
         return id;
     }
-
     private static UUID insertCalendar(UUID agentId) {
         UUID id = UUID.randomUUID();
         jdbc.update("INSERT INTO calendars (id, owner_principal_kind, owner_principal_id,"
@@ -124,7 +104,6 @@ class CalendarSubjectPartitionPostgresTest {
                         """);
         return id;
     }
-
     private static void insertEvent(UUID id, UUID calendarId, UUID owner, UUID subject,
                                      UUID creatorAgent, String occurrenceKey) {
         jdbc.update("INSERT INTO calendar_events (id, calendar_id, owner_user_id,"

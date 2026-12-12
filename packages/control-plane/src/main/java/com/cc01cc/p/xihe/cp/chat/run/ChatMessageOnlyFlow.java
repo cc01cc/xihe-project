@@ -3,49 +3,30 @@ package com.cc01cc.p.xihe.cp.chat;
 import com.cc01cc.p.xihe.cp.chat.entity.ChatRun;
 import com.cc01cc.p.xihe.cp.chat.entity.Message;
 import org.springframework.http.ResponseEntity;
-
 import java.util.LinkedHashMap;
 import java.util.Map;
 
-/** Routing and response for sends that must not create an Agent Run. */
 final class ChatMessageOnlyFlow {
     private static final org.slf4j.Logger logger =
             org.slf4j.LoggerFactory.getLogger(ChatMessageOnlyFlow.class);
-
     record Routing(boolean ordinaryMessage, boolean recipientCheckRequired) {
     }
-
     private ChatMessageOnlyFlow() {
     }
-
-    /**
-     * An omitted TO field is an ordinary conversation message. Explicit TO=[] keeps its
-     * meaning and still bypasses the no-agent guard; every other request that asks for a response
-     * must have an enabled Agent recipient, except an explicit Human-only TO that notifies members
-     * without invoking an Agent.
-     */
     static Routing route(java.util.List<java.util.UUID> effectiveTargets,
                          boolean hasAgentRecipient, boolean humanOnlyTargetSelection,
                          boolean hasCcRecipients) {
-        // The effective TO set (stored default, explicit selection, or @Agent mentions
-        // already merged by the caller) is the only reason to create a Run. Empty means a plain
-        // conversation message — including an explicit clear — so no Run row is created.
         boolean ordinaryMessage = effectiveTargets == null || effectiveTargets.isEmpty();
         boolean recipientCheckRequired = !ordinaryMessage && !hasAgentRecipient
                 && !humanOnlyTargetSelection;
         return new Routing(ordinaryMessage, recipientCheckRequired);
     }
-
-    /** Persist the user Message alone and return the contract's {@code message_only} body. */
     static ResponseEntity<Map<String, Object>> submit(ChatRunSubmission q) {
         ChatController c = q.c;
         Message only = c.chatSubmissionService.createMessageOnly(
                 q.sessionId, q.userId, q.workspaceId, q.branchId, q.idempotencyKey, q.requestHash,
                 q.content, q.attachmentsJson, q.attachmentIds,
                 ChatDeliveryPayload.toJson(c.objectMapper, q.toParticipantIds, q.ccParticipantIds));
-        // A message-only send records this turn only. The stored default TO changes
-        // exclusively through an explicit participant update, never as a side effect of an
-        // ordinary message — an explicit empty TO must not erase the Session's default.
         q.userMessage = only;
         q.handedOff = true;
         Map<String, Object> body = new LinkedHashMap<>();

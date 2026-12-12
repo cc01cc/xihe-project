@@ -31,7 +31,6 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
 import java.time.Duration;
 import java.time.Instant;
 import java.time.format.DateTimeParseException;
@@ -42,36 +41,16 @@ import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 
-/**
- * scheduled-tasks 公开 API 的创建/读取/处置编排——校验、权限、配额、审计与
- * 读 DTO 投影；状态推进全部复用 repository CAS。rerun 只发布一条新的
- * {@code schedule.due} occurrence，不直接调用领域动作。
- *
- * <p>权限接入既有 grant 授权门：action class
- * {@code CREATE_SCHEDULED_TASK}/{@code MANAGE_SCHEDULED_TASK} 入
- * {@link ToolFaceRegistry} builtin 词表，human 走 user grants、agent 走
- * agent_principal grants（同 {@code AgentTemplateService} 的
- * {@code requireUserAction} 语义，默认 deny fail-closed）。创建者对自己的任务
- * 全权处置；非创建者需 {@code MANAGE_SCHEDULED_TASK}，否则 403。</p>
- *
- * <p>配额：workspace 总上限 50、principal 二级上限 10（按 {@code user_id}
- * 计），只计活跃态（scheduled/firing/missed）。delay_once TTL 7d：{@code expires_at}
- * = created_at + TTL，排期超 TTL 创建即 400。</p>
- */
 @Service
 public class ScheduledTaskApiService {
-
     public static final int WORKSPACE_LIMIT = 50;
     public static final int PRINCIPAL_LIMIT = 10;
     public static final Duration DELAY_TTL = Duration.ofDays(7);
     public static final int LIST_PROMPT_MAX = 120;
     public static final int LIST_DEFAULT_SIZE = 100;
     public static final int LIST_MAX_SIZE = 200;
-    /** The aggregate/session read faces summarise a prompt to this many characters. */
     public static final int PROMPT_SUMMARY_MAX = 80;
-
     private static final Logger logger = LoggerFactory.getLogger(ScheduledTaskApiService.class);
-
     static final List<String> ACTIVE_STATUSES = List.of(
             ScheduledTask.STATUS_SCHEDULED, ScheduledTask.STATUS_FIRING, ScheduledTask.STATUS_MISSED);
     private static final List<String> RERUN_STATUSES = List.of(
@@ -85,7 +64,6 @@ public class ScheduledTaskApiService {
     private static final String ACTOR_HUMAN = "human";
     private static final String ACTOR_AGENT = "agent";
     private static final String DEFAULT_TIMEZONE = "UTC";
-
     private final ScheduledTaskRepository scheduledTaskRepository;
     private final BiConsumer<ScheduledTask, String> rerunPublisher;
     private final WorkspaceService workspaceService;
@@ -98,15 +76,10 @@ public class ScheduledTaskApiService {
     private final AuditLogger auditLogger;
     private final WorkspaceEventManager workspaceEventManager;
     private final SessionParticipantRepository sessionParticipants;
-    /** Org-unit governance grants join the scheduled-task action gate. */
     private final com.cc01cc.p.xihe.cp.policy.OrgUnitGrants orgUnitGrants;
-    /** The trigger+action contract table (one row per accepted kind). */
     private final ScheduledTaskContracts contracts;
-    /** Opaque keyset cursors for the two automation read faces. */
     private final ScheduledTaskCursorCodec cursorCodec;
-    /** The aggregate face's visible set is exactly this subject's workspace bindings. */
     private final WorkspaceMembershipService workspaceMembershipService;
-
     @Autowired
     public ScheduledTaskApiService(ScheduledTaskRepository scheduledTaskRepository,
                                    TriggerScheduleOccurrenceService occurrences,
@@ -130,7 +103,6 @@ public class ScheduledTaskApiService {
                 userRepository, auditLogger, workspaceEventManager, sessionParticipants,
                 orgUnitGrants, contracts, cursorCodec, workspaceMembershipService);
     }
-
     private ScheduledTaskApiService(ScheduledTaskRepository scheduledTaskRepository,
                                     BiConsumer<ScheduledTask, String> rerunPublisher,
                                     WorkspaceService workspaceService,
@@ -164,68 +136,32 @@ public class ScheduledTaskApiService {
         this.cursorCodec = cursorCodec;
         this.workspaceMembershipService = workspaceMembershipService;
     }
-
-    /** 读 DTO createdBy（principal 名 + 类型 human/agent）。 */
     public record CreatedBy(String name, String type) {}
-
-    /**
-     * 17 字段读 DTO：camelCase、wire 不透传内部字段
-     * （payload/cancel_reason 不在读面）；列表项 prompt 截断 120、detail 全文。
-     */
     public record TaskView(String id, String triggerKind, String cronExpr, String timezone,
                            String targetKind, String targetSessionId, String prompt, String status,
                            String nextFireAt, String expiresAt, int missedCount, String lastMissedAt,
                            String missedReason, String lastRunId, CreatedBy createdBy,
                            String createdAt, String updatedAt) {}
-
     public record ListPage(String workspaceId, int page, int size, List<TaskView> tasks) {}
-
-    /**
-     * Aggregate row. It carries the two facts the flat list needs and the workspace list
-     * does not: which workspace the row belongs to (the page merges several) and its origin (a client
-     * can tell a user-created row from a system projection even on the session face).
-     */
     public record AutomationRow(String workspaceId, String origin, TaskView task) {
     }
-
-    /** Aggregate page: caller-wide, keyset-paged, {@code tasks} summarise the prompt. */
     public record AggregatePage(int size, boolean hasMore, String nextCursor,
             List<AutomationRow> tasks) {
     }
-
-    /** Session page: rows targeting one session, both origins, keyset-paged. */
     public record SessionPage(String sessionId, int size, boolean hasMore, String nextCursor,
             List<AutomationRow> tasks) {}
-
     public record DisposeResult(String taskId, String status, boolean changed, TaskView task) {}
-
-    /**
-     * 创建请求（human/agent 同一 API；agentPrincipalId 缺省 = human 创建）。
-     * {@code intervalSeconds} 是 interval 触发器参数（与 {@link
-     * ScheduledTaskContracts} 的 interval 行一一对应；其它 triggerKind 不得携带）。
-     */
     public record CreateRequest(String triggerKind, String cronExpr, String timezone,
                                 String targetKind, String targetSessionId, String prompt,
                                 tools.jackson.databind.JsonNode payload, String at, String agentPrincipalId,
                                 Integer intervalSeconds) {}
-
-    /** 处置请求：agentPrincipalId 可选——agent 执行的处置显式标记进 audit。 */
     public record DisposeRequest(String agentPrincipalId) {}
-
     public record PostponeRequest(String at, String agentPrincipalId) {}
-
-    /** 创建主体：human=user grants；agent=agent_principal grants + workspace 绑定校验。 */
     private record Creator(UUID userId, UUID agentPrincipalId, String actorType) {}
-
-    // ── 读 ────────────────────────────────────────────────────────────────
-
     public ListPage list(String workspaceId, String userId, int page, int size) {
         workspaceService.requireAccessibleWorkspace(workspaceId, userId);
         int safePage = Math.max(page, 0);
         int safeSize = Math.min(Math.max(size, 1), LIST_MAX_SIZE);
-        // This route is the UI's automation tab: its vocabulary is origin='user', so system wake
-        // projections (which target a session) belong to the session face. Offset paging stays
-        // because this route's contract has page/size.
         List<ScheduledTask> tasks =
                 scheduledTaskRepository.findByWorkspaceIdAndOriginOrderByCreatedAtDescIdDesc(
                         UUID.fromString(workspaceId), ScheduledTask.ORIGIN_USER,
@@ -235,24 +171,10 @@ public class ScheduledTaskApiService {
                 .toList();
         return new ListPage(workspaceId, safePage, safeSize, items);
     }
-
     public TaskView detail(String workspaceId, String userId, String taskId) {
         workspaceService.requireAccessibleWorkspace(workspaceId, userId);
         return toView(requireTask(workspaceId, taskId), false);
     }
-
-    // ── 聚合读面 / 会话读面 ────────────────────────────────────────────────
-
-    /**
-     * The automation tab's flat list across every workspace the caller
-     * belongs to. The visible set is <b>exactly</b> {@link WorkspaceMembershipService#workspaceRolesOf}
-     * — membership bindings are the only membership fact, and an instance administrator is
-     * not an exception (nothing in this path branches on an instance role).
-     *
-     * <p>Rows are {@code origin='user'} only: the UI tab lists user-created rows, so
-     * the system participant-wake projections belong to the session face below, not here. An empty
-     * visible set is an empty page — never a widened read and never a 500.
-     */
     public AggregatePage listAggregated(String userId, int size, String cursor) {
         int safeSize = safeSize(size);
         List<UUID> visible = visibleWorkspaceIds(userId);
@@ -270,16 +192,6 @@ public class ScheduledTaskApiService {
         Paged paged = paged(ScheduledTaskCursorCodec.SCOPE_AGGREGATE, userId.trim(), safeSize, rows);
         return new AggregatePage(safeSize, paged.hasMore(), paged.nextCursor(), paged.tasks());
     }
-
-    /**
-     * The session-scoped face. The predicate is {@code target_session_id = this session} in
-     * <b>both</b> origins — a system wake projection is exactly what a session view should show, even
-     * though it never appears in the user-facing automation tab above.
-     *
-     * <p>The read gate mirrors {@code chat/TeamTaskController}: the caller must be able to read the
-     * session ({@link SessionService#requireReadable}), which answers 404 {@code SESSION_NOT_FOUND} for
-     * a non-owner, a missing row and an archived row alike (no existence oracle).
-     */
     public SessionPage listBySession(String sessionId, String userId, String workspaceId, int size,
                                      String cursor) {
         Session session = sessionService.requireReadable(sessionId, userId, workspaceId);
@@ -297,14 +209,11 @@ public class ScheduledTaskApiService {
         return new SessionPage(binding, safeSize, paged.hasMore(), paged.nextCursor(),
                 paged.tasks());
     }
-
-    /** The aggregate face's visible set: this subject's workspace bindings, deduplicated, stable. */
     private List<UUID> visibleWorkspaceIds(String userId) {
         UUID subject;
         try {
             subject = UUID.fromString(userId.trim());
         } catch (RuntimeException e) {
-            // A non-UUID principal holds no workspace binding; the honest answer is an empty set.
             return List.of();
         }
         Set<UUID> ids = new LinkedHashSet<>();
@@ -314,11 +223,9 @@ public class ScheduledTaskApiService {
         }
         return List.copyOf(ids);
     }
-
     private static int safeSize(int size) {
         return Math.min(Math.max(size, 1), LIST_MAX_SIZE);
     }
-
     private ScheduledTaskCursorCodec.Position decodeCursor(String cursor, String scope,
                                                            String binding) {
         if (cursor == null || cursor.isBlank()) {
@@ -326,14 +233,7 @@ public class ScheduledTaskApiService {
         }
         return cursorCodec.decode(cursor, scope, binding);
     }
-
-    /** One page of a read face: the rows to send, whether more exist, and the cursor for them. */
     private record Paged(List<AutomationRow> tasks, boolean hasMore, String nextCursor) {}
-
-    /**
-     * Cuts one keyset page. The query was asked for {@code size + 1} rows, so "there is a next page"
-     * needs no second count query — the extra row both answers that and anchors the cursor.
-     */
     private Paged paged(String scope, String binding, int safeSize, List<ScheduledTask> rows) {
         boolean hasMore = rows.size() > safeSize;
         List<ScheduledTask> pageRows = hasMore ? rows.subList(0, safeSize) : rows;
@@ -348,8 +248,6 @@ public class ScheduledTaskApiService {
         if (hasMore && !pageRows.isEmpty()) {
             ScheduledTask last = pageRows.get(pageRows.size() - 1);
             if (last.getCreatedAt() != null) {
-                // Every persisted row carries created_at; the null guard only protects a
-                // hand-assembled fixture, where stopping pagination beats emitting a bad cursor.
                 nextCursor = cursorCodec.encode(new ScheduledTaskCursorCodec.Position(
                         ScheduledTaskCursorCodec.VERSION, scope, binding, last.getCreatedAt(),
                         last.getId()));
@@ -357,19 +255,6 @@ public class ScheduledTaskApiService {
         }
         return new Paged(items, hasMore, nextCursor);
     }
-
-    // ── 创建 ──────────────────────────────────────────────────────────────
-
-    /**
-     * Creation runs <b>one</b> generic path over the contract table
-     * ({@link ScheduledTaskContracts}). Nothing below branches on the concrete kind — the trigger row
-     * resolves the schedule, the action row resolves the target, and both are looked up by name from
-     * the table. Adding a trigger or an action is one row there, not an edit here.
-     *
-     * <p>Cross-cutting steps stay stepwise: workspace reachability, creator/permission, timezone,
-     * quota, event, audit. They apply identically to every kind, so putting them in the table would
-     * reintroduce the per-kind branching the table replaces.</p>
-     */
     public TaskView create(String workspaceId, String userId, CreateRequest request) {
         workspaceService.requireAccessibleWorkspace(workspaceId, userId);
         if (request == null || request.triggerKind() == null || request.targetKind() == null) {
@@ -385,18 +270,13 @@ public class ScheduledTaskApiService {
         Creator creator = resolveCreator(userUuid, workspaceUuid, request.agentPrincipalId());
         requireActionPermission(creator, POLICY_TOOL_CREATE,
                 ToolFaceRegistry.ACTION_CREATE_SCHEDULED_TASK, workspaceUuid, userId);
-
         String timezone = request.timezone() == null || request.timezone().isBlank()
                 ? DEFAULT_TIMEZONE : request.timezone().trim();
         ScheduledTaskContracts.requireTimezone(timezone);
-
-        // The declaration check runs before any resolver: a row's resolver may unbox a declared
-        // parameter (intervalSeconds), so presence must be enforced generically first.
         ScheduledTaskContracts.requireParams(trigger.requiredParams(), wirePresence(request));
         ScheduledTaskContracts.forbidParams(trigger.forbiddenParams(), wirePresence(request));
         ScheduledTaskContracts.requireParams(target.requiredParams(), wirePresence(request));
         ScheduledTaskContracts.forbidParams(target.forbiddenParams(), wirePresence(request));
-
         Instant now = Instant.now();
         ScheduledTaskContracts.TriggerResolution schedule = trigger.schedule().resolve(
                 new ScheduledTaskContracts.TriggerInput(request.cronExpr(), timezone, request.at(),
@@ -404,9 +284,7 @@ public class ScheduledTaskApiService {
         ScheduledTaskContracts.TargetResolution action = target.action().resolve(
                 new ScheduledTaskContracts.TargetContext(domainPayload(request.payload()), request.targetSessionId(),
                         request.prompt(), targetSessionGate(creator, userId, workspaceId)));
-
         requireQuota(workspaceUuid, userUuid);
-
         ScheduledTask task = new ScheduledTask();
         task.setWorkspaceId(workspaceUuid);
         task.setUserId(userUuid);
@@ -428,13 +306,6 @@ public class ScheduledTaskApiService {
                 "triggerKind=" + triggerKind + " targetKind=" + targetKind);
         return toView(saved, false);
     }
-
-    // ── 处置 ──────────────────────────────────────────────────────────────
-
-    /**
-     * DELETE：scheduled→cancelled 的等价移除路径；missed/expired 走
-     * {@code /remove}（409 指引）；已 cancelled 幂等 {@code 200 {changed:false}}。
-     */
     public DisposeResult delete(String workspaceId, String userId, String taskId,
                                 String agentPrincipalId) {
         workspaceService.requireAccessibleWorkspace(workspaceId, userId);
@@ -458,8 +329,6 @@ public class ScheduledTaskApiService {
                 disposeCreator(userId, agentPrincipalId), "via=delete");
         return new DisposeResult(fresh.getId().toString(), fresh.getStatus(), true, toView(fresh, false));
     }
-
-    /** POST /remove：missed/expired→cancelled；已 cancelled 幂等 {changed:false}。 */
     public DisposeResult remove(String workspaceId, String userId, String taskId,
                                 String agentPrincipalId) {
         workspaceService.requireAccessibleWorkspace(workspaceId, userId);
@@ -482,11 +351,6 @@ public class ScheduledTaskApiService {
                 disposeCreator(userId, agentPrincipalId), "via=remove");
         return new DisposeResult(fresh.getId().toString(), fresh.getStatus(), true, toView(fresh, false));
     }
-
-    /**
-     * POST /rerun：missed/expired→一次性补跑；双击防护 = claimForRerun CAS
-     * （第二次请求无行可认领 → 409）+ job 侧独立 retry 键。
-     */
     @Transactional
     public TaskView rerun(String workspaceId, String userId, String taskId, String agentPrincipalId) {
         workspaceService.requireAccessibleWorkspace(workspaceId, userId);
@@ -509,13 +373,9 @@ public class ScheduledTaskApiService {
         workspaceEventManager.publishScheduledTasksChanged(workspaceId);
         return toView(fresh, false);
     }
-
-    /** Stable wire key logged by the rerun seam; the occurrence key remains schedule+time. */
     static String rerunIdempotencyKey(UUID taskId, Instant fireAt) {
         return "sched:" + taskId + ":" + fireAt.toEpochMilli() + ":retry:" + UUID.randomUUID();
     }
-
-    /** POST /postpone：missed/expired/scheduled→scheduled，重设 next_fire_at。 */
     public TaskView postpone(String workspaceId, String userId, String taskId,
                              String at, String agentPrincipalId) {
         workspaceService.requireAccessibleWorkspace(workspaceId, userId);
@@ -546,9 +406,6 @@ public class ScheduledTaskApiService {
                 disposeCreator(userId, agentPrincipalId), "via=postpone");
         return toView(fresh, false);
     }
-
-    // ── 权限与主体解析 ─────────────────────────────────────────────────────
-
     private Creator resolveCreator(UUID userUuid, UUID workspaceUuid, String agentPrincipalId) {
         if (agentPrincipalId == null || agentPrincipalId.isBlank()) {
             return new Creator(userUuid, null, ACTOR_HUMAN);
@@ -567,18 +424,6 @@ public class ScheduledTaskApiService {
         }
         return new Creator(userUuid, principalId, ACTOR_AGENT);
     }
-
-    /**
-     * The subject's permission set is the <b>scoped</b> union for the
-     * request workspace — not every grant row the subject owns.
-     *
-     * <p>An unscoped read would let a user who is {@code WS_OWNER} in workspace A pass this gate for
-     * workspace B, where they hold only {@code WS_VIEWER} (the scheduled-task atoms are
-     * {@code scope_class=both}, so a workspace-A binding materializes them). {@code findScopedGrants}
-     * mirrors the evaluation kernel's predicate: instance rows always participate, workspace rows
-     * only for the request workspace, and {@code default}/{@code direct} sources are excluded through
-     * {@link GrantSources#EVALUATION_SOURCES}.</p>
-     */
     private void requireActionPermission(Creator creator, String policyTool, String actionClass,
                                          UUID workspaceId, String userId) {
         String subjectType = creator.agentPrincipalId() == null
@@ -605,8 +450,6 @@ public class ScheduledTaskApiService {
                     actionClass + " grant is required");
         }
     }
-
-    /** 处置权：创建者全权；非创建者需 MANAGE_SCHEDULED_TASK。 */
     private void requireDisposePermission(ScheduledTask task, String userId, String workspaceId,
                                           String agentPrincipalId) {
         if (task.getUserId() != null && task.getUserId().toString().equals(userId)) {
@@ -618,19 +461,13 @@ public class ScheduledTaskApiService {
                 ToolFaceRegistry.ACTION_MANAGE_SCHEDULED_TASK,
                 UUID.fromString(workspaceId), userId);
     }
-
     private Creator disposeCreator(String userId, String agentPrincipalId) {
         if (agentPrincipalId == null || agentPrincipalId.isBlank()) {
             return new Creator(UUID.fromString(userId), null, ACTOR_HUMAN);
         }
         return new Creator(UUID.fromString(userId), UUID.fromString(agentPrincipalId), ACTOR_AGENT);
     }
-
-    // ── 校验与仓储助手 ─────────────────────────────────────────────────────
-
     private void requireQuota(UUID workspaceUuid, UUID userUuid) {
-        // Only rows someone CREATED consume quota — a system participant-wake projection
-        // (origin='system') must never eat a user slot. See ScheduledTaskRepository.
         long workspaceCount = scheduledTaskRepository.countByWorkspaceIdAndStatusInAndOrigin(
                 workspaceUuid, ACTIVE_STATUSES, ScheduledTask.ORIGIN_USER);
         if (workspaceCount >= WORKSPACE_LIMIT) {
@@ -646,13 +483,6 @@ public class ScheduledTaskApiService {
                             + " active scheduled tasks in this Workspace");
         }
     }
-
-    /**
-     * Wire presence for the contract table's declaration checks. Text fields count as absent when
-     * blank; {@code payload} and {@code intervalSeconds} are checked
-     * by shape, so a non-object payload still answers the declared parameter code rather than a DB
-     * CHECK failure.
-     */
     private static ScheduledTaskContracts.ParamPresence wirePresence(CreateRequest request) {
         return field -> switch (field) {
             case "cronExpr" -> isPresent(request.cronExpr());
@@ -665,24 +495,12 @@ public class ScheduledTaskApiService {
             default -> throw new IllegalStateException("undeclared wire field: " + field);
         };
     }
-
     private static boolean isPresent(String value) {
         return value != null && !value.isBlank();
     }
-
-    /** The request wire and scheduled-task domain now share the same Jackson 3 tree type. */
     private static JsonNode domainPayload(tools.jackson.databind.JsonNode wire) {
         return wire;
     }
-
-
-    /**
-     * The behaviour a {@code session_wakeup} row needs from the service: resolve the target session
-     * in this Workspace, and require an agent-created wakeup target to be a Session
-     * of the creating principal, read off the target's default-TO participant row. An empty default TO
-     * matches no creator and therefore rejects (fail-closed, never a column fallback). Human
-     * creators carry no principal, so the check — and the read — stays skipped for them.
-     */
     private ScheduledTaskContracts.SessionGate targetSessionGate(Creator creator, String userId,
                                                                 String workspaceId) {
         return targetSessionId -> {
@@ -699,7 +517,6 @@ public class ScheduledTaskApiService {
             return sessionId;
         };
     }
-
     private static Instant parseInstant(String value, String detail) {
         if (value == null || value.isBlank()) {
             throw new CpApiException(HttpStatus.BAD_REQUEST, "INVALID_REQUEST", detail);
@@ -711,31 +528,26 @@ public class ScheduledTaskApiService {
                     "at must be an ISO-8601 UTC instant, got: " + value);
         }
     }
-
     private ScheduledTask requireTask(String workspaceId, String taskId) {
         UUID id = parseUuid(taskId, "INVALID_REQUEST");
         ScheduledTask task = scheduledTaskRepository.findById(id)
                 .orElseThrow(() -> new CpApiException(HttpStatus.NOT_FOUND,
                         "SCHEDULED_TASK_NOT_FOUND", "Scheduled task not found"));
         if (!workspaceId.equals(task.getWorkspaceId().toString())) {
-            // CP 归并惯例：外属与不存在同为 404，不泄露存在性。
             throw new CpApiException(HttpStatus.NOT_FOUND,
                     "SCHEDULED_TASK_NOT_FOUND", "Scheduled task not found");
         }
         return task;
     }
-
     private ScheduledTask reload(UUID taskId) {
         return scheduledTaskRepository.findById(taskId)
                 .orElseThrow(() -> new CpApiException(HttpStatus.NOT_FOUND,
                         "SCHEDULED_TASK_NOT_FOUND", "Scheduled task disappeared during disposition"));
     }
-
     private static CpApiException stateConflict(ScheduledTask task, String detail) {
         return new CpApiException(HttpStatus.CONFLICT, "SCHEDULED_TASK_STATE",
                 "Task is " + task.getStatus() + "; " + detail);
     }
-
     private static UUID parseUuid(String value, String code) {
         if (value == null || value.isBlank()) {
             throw new CpApiException(HttpStatus.BAD_REQUEST, code, "a UUID value is required");
@@ -746,7 +558,6 @@ public class ScheduledTaskApiService {
             throw new CpApiException(HttpStatus.BAD_REQUEST, code, "invalid UUID: " + value);
         }
     }
-
     private void audit(String actorUserId, String workspaceId, String action, ScheduledTask task,
                        Creator actor, String extra) {
         String detail = "action=" + action
@@ -758,19 +569,9 @@ public class ScheduledTaskApiService {
         auditLogger.recordDurableChange(actorUserId, workspaceId, action,
                 "scheduled_task", task.getId().toString(), detail);
     }
-
-    // ── 读 DTO 投影 ───────────────────────────────────────────────────────
-
     private TaskView toView(ScheduledTask task, boolean truncatePrompt) {
         return toView(task, truncatePrompt ? LIST_PROMPT_MAX : 0);
     }
-
-    /**
-     * The same 17-field DTO with a caller-chosen prompt cap. {@code promptMax <= 0} keeps
-     * the full text (detail route); the workspace list caps at 120 and the automation read faces cap
-     * at {@link #PROMPT_SUMMARY_MAX} (80) — a flat list spanning workspaces is narrower than one
-     * workspace's table.
-     */
     private TaskView toView(ScheduledTask task, int promptMax) {
         String prompt = task.getPrompt();
         if (promptMax > 0 && prompt != null && prompt.length() > promptMax) {
@@ -795,13 +596,6 @@ public class ScheduledTaskApiService {
                 task.getCreatedAt() == null ? null : task.getCreatedAt().toString(),
                 task.getUpdatedAt() == null ? null : task.getUpdatedAt().toString());
     }
-
-    /**
-     * createdBy 投影（{@code agent_principal_id} 列）：{@code agent_principal_id} 非空 → agent，
-     * name 取 {@code agent_principals.name}；否则回退 human——name 沿用既有
-     * users name → email 优先级。principal 删除由 FK SET NULL 清列（降级 human）；
-     * 行缺失（防御分支）同样降级到 human 回退，不抛错。
-     */
     private CreatedBy resolveCreatedBy(ScheduledTask task) {
         UUID agentPrincipalId = task.getAgentPrincipalId();
         if (agentPrincipalId != null) {
@@ -819,7 +613,6 @@ public class ScheduledTaskApiService {
                 .map(user -> new CreatedBy(displayName(user), ACTOR_HUMAN))
                 .orElseGet(() -> new CreatedBy(null, ACTOR_HUMAN));
     }
-
     private static String displayName(User user) {
         if (user.getName() != null && !user.getName().isBlank()) {
             return user.getName();

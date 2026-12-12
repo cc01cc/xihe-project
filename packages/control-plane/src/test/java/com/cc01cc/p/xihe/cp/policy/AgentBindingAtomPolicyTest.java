@@ -7,41 +7,29 @@ import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 import org.junit.jupiter.api.Test;
-
 import java.util.List;
 import java.util.UUID;
-
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.mock;
 
-/**
- * The agent binding gate is resource-aware. The action-only table lookup is not enough:
- * an agent may hold `credential_use` only for one exact credential, and the workspace cap must
- * compare the whole `(action, resource)` pair.
- */
 class AgentBindingAtomPolicyTest {
-
     private static final ObjectMapper MAPPER = new ObjectMapper();
     private static final String READ = AtomNames.action(ToolFaceRegistry.ACTION_READ);
     private static final UUID ROLE = UUID.randomUUID();
     private static final UUID PRINCIPAL = UUID.randomUUID();
     private static final UUID WORKSPACE = UUID.randomUUID();
-
     private final AgentBindingAtomPolicy policy = new AgentBindingAtomPolicy(
             mock(GrantPresetAtomRepository.class), mock(GrantabilityGuard.class), caps());
-
     @Test
     void exactCredentialUseIsAgentBindable() {
         String resource = "credential:" + UUID.randomUUID();
-
         assertDoesNotThrow(() -> policy.assertAgentBindable(
                 List.of(row("credential_use", resource))));
         assertEquals(true, policy.canBindToAgentPrincipal(
                 List.of(row("action:credential_use", resource))));
     }
-
     @Test
     void wildcardPartialAndMissingCredentialResourcesAreRefused() {
         for (String resource : List.of("credential:*", "credential:ab*", "*", "")) {
@@ -51,7 +39,6 @@ class AgentBindingAtomPolicyTest {
             assertEquals("AGENT_PRINCIPAL_FORBIDDEN_ATOMS", refused.getCode());
         }
     }
-
     @Test
     void revealAndManageStayForbidden() {
         for (String action : List.of("credential_reveal", "credential_manage")) {
@@ -61,7 +48,6 @@ class AgentBindingAtomPolicyTest {
             assertEquals("AGENT_PRINCIPAL_FORBIDDEN_ATOMS", refused.getCode());
         }
     }
-
     @Test
     void capComparesResourcesNotOnlyActionNames() {
         CapResolver resolver = caps();
@@ -71,7 +57,6 @@ class AgentBindingAtomPolicyTest {
         String docs = "fs:" + WORKSPACE + "/docs";
         org.mockito.Mockito.when(resolver.resolveCapFor(PRINCIPAL, WORKSPACE))
                 .thenReturn(cap(READ, source));
-
         assertDoesNotThrow(() -> scopedPolicy.assertWithinCap(PRINCIPAL,
                 List.of(row("read", source)), WORKSPACE));
         CpApiException refused = assertThrows(CpApiException.class,
@@ -79,7 +64,6 @@ class AgentBindingAtomPolicyTest {
                         List.of(row("read", docs)), WORKSPACE));
         assertEquals("ROLE_BINDING_EXCEEDS_CAP", refused.getCode());
     }
-
     @Test
     void wildcardCapCoversExactButExactCapDoesNotCoverWildcardOrAnotherId() {
         CapResolver resolver = caps();
@@ -89,7 +73,6 @@ class AgentBindingAtomPolicyTest {
         String other = "credential:" + UUID.randomUUID();
         org.mockito.Mockito.when(resolver.resolveCapFor(PRINCIPAL, WORKSPACE))
                 .thenReturn(cap("credential_use", exact));
-
         assertDoesNotThrow(() -> scopedPolicy.assertWithinCap(PRINCIPAL,
                 List.of(row("credential_use", exact)), WORKSPACE));
         CpApiException otherId = assertThrows(CpApiException.class,
@@ -100,21 +83,17 @@ class AgentBindingAtomPolicyTest {
                 () -> scopedPolicy.assertWithinCap(PRINCIPAL,
                         List.of(row("credential_use", "credential:*")), WORKSPACE));
         assertEquals("ROLE_BINDING_EXCEEDS_CAP", wildcardRole.getCode());
-
         org.mockito.Mockito.when(resolver.resolveCapFor(PRINCIPAL, WORKSPACE))
                 .thenReturn(cap("credential_use", "credential:*"));
         assertDoesNotThrow(() -> scopedPolicy.assertWithinCap(PRINCIPAL,
                 List.of(row("credential_use", exact)), WORKSPACE));
     }
-
     private static CapResolver caps() {
         return mock(CapResolver.class);
     }
-
     private static GrantPresetAtom row(String action, String resource) {
         return new GrantPresetAtom(ROLE, action, resource);
     }
-
     private static ArrayNode cap(String action, String resource) {
         ArrayNode cap = MAPPER.createArrayNode();
         ObjectNode atom = cap.addObject();

@@ -1,17 +1,14 @@
 package com.cc01cc.p.xihe.cp.policy;
 
 import org.junit.jupiter.api.Test;
-
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ScratchpadAtomTest {
-
     private static Set<String> atomsOf(String roleName) {
         return PermissionCatalogData.presetSeeds().stream()
                 .filter(seed -> seed.name().equals(roleName))
@@ -21,7 +18,6 @@ class ScratchpadAtomTest {
                 .map(SystemGrantPresetCatalog.AtomRef::actionClass)
                 .collect(Collectors.toSet());
     }
-
     @Test
     void selfManageIsSharedByHumanAndAgentDefaults() {
         String selfManage = AtomNames.action(ToolFaceRegistry.ACTION_SCRATCHPAD_SELF_MANAGE);
@@ -34,7 +30,6 @@ class ScratchpadAtomTest {
         }
         assertTrue(PermissionAtomCatalog.canBindToAgentPrincipal(List.of(selfManage)));
     }
-
     @Test
     void adminReadIsBreakGlassOnlyAndNeverAgentBindable() {
         String adminRead = AtomNames.action(ToolFaceRegistry.ACTION_SCRATCHPAD_ADMIN_READ);

@@ -7,27 +7,13 @@ import org.springframework.stereotype.Repository;
 import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.JsonNodeFactory;
 import tools.jackson.databind.node.ObjectNode;
-
 import java.sql.Timestamp;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
-/**
- * The append-once, revert-by-mark store behind the guard-surface apply path.
- *
- * <p>The table is created by {@code V278__task1912_guard_surface_applications.sql}; each row is
- * keyed by the advice delivery ({@code uq_guard_surface_delivery}) so a duplicated delivery cannot
- * apply twice. {@link #insert} therefore uses {@code ON CONFLICT DO NOTHING} and reports empty on
- * a replay — the caller then settles the delivery as already applied instead of failing.</p>
- *
- * <p><b>Revert is a one-way mark.</b> There is no delete path: after/at and the mark are the
- * history. A revert only flips {@code status} and stamps {@code reverted_at}, guarded by
- * {@code status = 'applied'} so a second revert is a no-op rather than a rewrite.</p>
- */
 @Repository
 public class GuardSurfaceApplyStore {
-
     private static final RowMapper<GuardSurfaceApplyRecord> ROW = (rs, rowNum) ->
             new GuardSurfaceApplyRecord(
                     rs.getObject("id", UUID.class),
@@ -48,17 +34,10 @@ public class GuardSurfaceApplyStore {
                     instant(rs.getTimestamp("applied_at")),
                     rs.getTimestamp("reverted_at") == null
                             ? null : instant(rs.getTimestamp("reverted_at")));
-
     private final JdbcTemplate jdbc;
-
     public GuardSurfaceApplyStore(JdbcTemplate jdbc) {
         this.jdbc = jdbc;
     }
-
-    /**
-     * Inserts one apply row. A replay of the same delivery answers empty (already applied). The
-     * caller must treat that as "no change", never as a new apply.
-     */
     public Optional<GuardSurfaceApplyRecord> insert(GuardSurfaceApplyRecord record) {
         if (record == null || record.deliveryId() == null || record.runId() == null
                 || record.sessionId() == null || record.workspaceId() == null
@@ -88,8 +67,6 @@ public class GuardSurfaceApplyStore {
                 record.reason())
                 .stream().findFirst();
     }
-
-    /** The apply row of one delivery, applied or reverted. */
     public Optional<GuardSurfaceApplyRecord> forDelivery(UUID deliveryId) {
         return jdbc.query("""
                 SELECT id, workspace_id, run_id, session_id, delivery_id, guard_principal_id,
@@ -100,8 +77,6 @@ public class GuardSurfaceApplyStore {
                 WHERE delivery_id = ?
                 """, ROW, deliveryId).stream().findFirst();
     }
-
-    /** The still-effective applies of one run, newest first, bounded. */
     public List<GuardSurfaceApplyRecord> appliedForRun(UUID runId, int limit) {
         int size = limit <= 0 ? 20 : Math.min(limit, 200);
         return jdbc.query("""
@@ -115,8 +90,6 @@ public class GuardSurfaceApplyStore {
                 LIMIT ?
                 """, ROW, runId, size);
     }
-
-    /** One apply row by id, applied or reverted. */
     public Optional<GuardSurfaceApplyRecord> find(UUID id) {
         return jdbc.query("""
                 SELECT id, workspace_id, run_id, session_id, delivery_id, guard_principal_id,
@@ -127,8 +100,6 @@ public class GuardSurfaceApplyStore {
                 WHERE id = ?
                 """, ROW, id).stream().findFirst();
     }
-
-    /** The still-effective applies of one workspace, newest first, bounded. */
     public List<GuardSurfaceApplyRecord> appliedForWorkspace(UUID workspaceId, int limit) {
         int size = limit <= 0 ? 20 : Math.min(limit, 200);
         return jdbc.query("""
@@ -142,12 +113,6 @@ public class GuardSurfaceApplyStore {
                 LIMIT ?
                 """, ROW, workspaceId, size);
     }
-
-    /**
-     * Marks one apply reverted. Returns {@code true} only when this call flipped the row; a second
-     * revert or an unknown id answers {@code false}, so the caller can tell "reverted now" from
-     * "already reverted" without reading first.
-     */
     public boolean revert(UUID id, String reason) {
         int updated = jdbc.update("""
                 UPDATE guard_surface_applications
@@ -158,7 +123,6 @@ public class GuardSurfaceApplyStore {
                 """, boundedReason(reason), id);
         return updated == 1;
     }
-
     private static String boundedReason(String reason) {
         if (reason == null || reason.isBlank()) {
             return "reverted";
@@ -166,7 +130,6 @@ public class GuardSurfaceApplyStore {
         String value = reason.strip();
         return value.length() <= 200 ? value : value.substring(0, 200);
     }
-
     private static ArrayNode refsArray(List<String> refs) {
         ArrayNode array = JsonNodeFactory.instance.arrayNode();
         if (refs != null) {
@@ -175,7 +138,6 @@ public class GuardSurfaceApplyStore {
         }
         return array;
     }
-
     private static java.time.Instant instant(Timestamp value) {
         return value == null ? null : value.toInstant();
     }

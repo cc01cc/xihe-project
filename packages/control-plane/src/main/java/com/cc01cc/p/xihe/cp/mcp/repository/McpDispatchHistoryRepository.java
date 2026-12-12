@@ -6,18 +6,14 @@ import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.transaction.annotation.Transactional;
-
 import java.util.List;
 import java.util.UUID;
 
 public interface McpDispatchHistoryRepository extends JpaRepository<McpDispatchHistory, UUID> {
-
     @Query("select coalesce(max(h.sequence), 0) from McpDispatchHistory h "
             + "where h.invocationId = :invocationId")
     long findMaxSequence(@Param("invocationId") UUID invocationId);
-
     List<McpDispatchHistory> findByInvocationIdOrderBySequenceAsc(UUID invocationId);
-
     @Modifying
     @Transactional
     @Query("delete from McpDispatchHistory h where h.invocationId in "

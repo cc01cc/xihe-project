@@ -5,7 +5,6 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
-
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.time.ZoneOffset;
@@ -17,29 +16,17 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
-/**
- * Resolves the effective cap of every node on a session path.
- *
- * <p>A stored child cap is clamped to its parent and a null cap inherits the parent, so the
- * effective chain is always {@code run <= session <= ... <= workspace <= instance}. Clamping is
- * deliberate: a misconfigured child row may never widen the parent's pool.</p>
- */
 @Service
 public class McpBudgetCapResolver {
-
     private static final Logger logger = LoggerFactory.getLogger(McpBudgetCapResolver.class);
-
     static final int DEFAULT_DEPTH_LIMIT = 3;
     static final int DEFAULT_RUN_FANOUT_LIMIT = 8;
     static final String DEFAULT_PERIOD = "month";
     static final int DEFAULT_SOFT_PCT = 80;
-
     private final McpBudgetStore store;
-
     public McpBudgetCapResolver(McpBudgetStore store) {
         this.store = store;
     }
-
     public McpBudgetTypes.Caps resolve(String serverName, UUID workspaceId,
                                        McpBudgetSessionPath path, UUID runId, Instant now) {
         String server = requireServer(serverName);
@@ -49,7 +36,6 @@ public class McpBudgetCapResolver {
         McpBudgetSessionPath sessionPath = path == null ? McpBudgetSessionPath.parse("") : path;
         McpBudgetTypes.InstanceLimit limit = instanceLimit(server);
         Instant windowStart = windowStart(now == null ? Instant.now() : now, limit.period());
-
         List<McpBudgetTypes.Layer> layers = new ArrayList<>();
         McpBudgetTypes.Layer instance = new McpBudgetTypes.Layer(
                 McpBudgetTypes.LEVEL_INSTANCE,
@@ -60,11 +46,9 @@ public class McpBudgetCapResolver {
                 limit.maxBytes(),
                 limit.softPct());
         layers.add(instance);
-
         McpBudgetTypes.Layer workspace = clamp(instance, storedLayer(
                 McpBudgetTypes.LEVEL_WORKSPACE, workspaceId, workspaceId.toString(), server));
         layers.add(workspace);
-
         McpBudgetTypes.Layer parent = workspace;
         for (UUID node : sessionPath.nodes()) {
             parent = clamp(parent, storedLayer(
@@ -78,12 +62,6 @@ public class McpBudgetCapResolver {
         return new McpBudgetTypes.Caps(server, limit.period(), windowStart, layers,
                 limit.depthLimit(), limit.runFanoutLimit());
     }
-
-    /**
-     * The read face needs both the stored child value and the inherited effective
-     * value, not only the clamped chain {@link #resolve} returns. This method shares the same
-     * stored rows and the same tighten order; it never re-evaluates a different policy.
-     */
     public McpBudgetTypes.DetailedCaps resolveDetailed(String serverName, UUID workspaceId,
                                                        McpBudgetSessionPath path, UUID runId,
                                                        Instant now) {
@@ -118,7 +96,6 @@ public class McpBudgetCapResolver {
         return new McpBudgetTypes.DetailedCaps(server, limit.period(), windowStart, layers,
                 limit.depthLimit(), limit.runFanoutLimit());
     }
-
     public void checkDepth(McpBudgetTypes.Caps caps, McpBudgetSessionPath path,
                            Integer sessionDepthLimit) {
         int limit = sessionDepthLimit == null
@@ -130,7 +107,6 @@ public class McpBudgetCapResolver {
                     .withExtra(depthExtra(caps.serverName(), path.depth(), limit));
         }
     }
-
     public void checkFanout(String serverName, int activeChildren, Integer sessionFanoutLimit) {
         McpBudgetTypes.InstanceLimit limit = instanceLimit(requireServer(serverName));
         int effective = sessionFanoutLimit == null
@@ -142,7 +118,6 @@ public class McpBudgetCapResolver {
                     .withExtra(fanoutExtra(serverName, activeChildren, effective));
         }
     }
-
     private McpBudgetTypes.Layer storedLayer(String kind, UUID scopeId, String publicScopeId,
                                              String serverName) {
         Optional<McpBudgetStore.CapRow> row = store.findCap(kind, scopeId, serverName);
@@ -155,7 +130,6 @@ public class McpBudgetCapResolver {
                 cap.maxCalls(), tokenCapOrNull(kind, serverName, cap.maxTokens()),
                 cap.maxBytes(), cap.softPct());
     }
-
     private McpBudgetTypes.DetailedLayer storedDetailed(String kind, UUID scopeId,
                                                         String publicScopeId,
                                                         String serverName) {
@@ -170,7 +144,6 @@ public class McpBudgetCapResolver {
                 cap.maxCalls(), cap.maxBytes(), cap.softPct(), cap.maxCalls(), cap.maxBytes(),
                 cap.softPct(), kind, kind);
     }
-
     private static McpBudgetTypes.DetailedLayer clampDetailed(
             McpBudgetTypes.DetailedLayer parent, McpBudgetTypes.DetailedLayer child) {
         Long calls = tighten(parent.kind(), child.kind(), parent.effectiveCalls(),
@@ -187,13 +160,6 @@ public class McpBudgetCapResolver {
                 child.configuredSoftPct() == null ? parent.effectiveSoftPct()
                         : child.configuredSoftPct(), callsSource, bytesSource);
     }
-
-    /**
-     * MCP responses carry no token usage, so a token cap can
-     * never be settled. New writes are refused by {@code McpBudgetCapService}; a row that
-     * predates that refusal is surfaced here instead of silently pretending to enforce a
-     * dimension that always reads zero.
-     */
     private static Long tokenCapOrNull(String kind, String serverName, Long maxTokens) {
         if (maxTokens == null) {
             return null;
@@ -202,7 +168,6 @@ public class McpBudgetCapResolver {
                 kind, serverName, maxTokens);
         return null;
     }
-
     McpBudgetTypes.InstanceLimit instanceLimit(String serverName) {
         List<McpBudgetTypes.InstanceLimit> rows = store.findInstanceLimits(serverName);
         if (rows.size() > 1) {
@@ -216,7 +181,6 @@ public class McpBudgetCapResolver {
         }
         return rows.get(0);
     }
-
     private static McpBudgetTypes.Layer clamp(McpBudgetTypes.Layer parent,
                                               McpBudgetTypes.Layer child) {
         return new McpBudgetTypes.Layer(child.kind(), child.counterScopeId(), child.scopeId(),
@@ -225,7 +189,6 @@ public class McpBudgetCapResolver {
                 tighten(parent.kind(), child.kind(), parent.capBytes(), child.capBytes(), "bytes"),
                 child.softPct() == null ? parent.softPct() : child.softPct());
     }
-
     private static Long tighten(String parentKind, String childKind, Long parent, Long child,
                                 String metric) {
         if (child == null) {
@@ -242,7 +205,6 @@ public class McpBudgetCapResolver {
         }
         return child;
     }
-
     static Instant windowStart(Instant now, String period) {
         ZonedDateTime utc = now.atZone(ZoneOffset.UTC);
         if ("day".equals(period)) {
@@ -250,12 +212,10 @@ public class McpBudgetCapResolver {
         }
         return utc.withDayOfMonth(1).toLocalDate().atStartOfDay(ZoneOffset.UTC).toInstant();
     }
-
     static UUID instanceScopeId(String serverName) {
         return UUID.nameUUIDFromBytes(
                 ("mcp-budget-instance:" + serverName).getBytes(StandardCharsets.UTF_8));
     }
-
     private static Map<String, Object> depthExtra(String serverName, int depth, int limit) {
         Map<String, Object> extra = new LinkedHashMap<>();
         extra.put("serverName", serverName);
@@ -264,7 +224,6 @@ public class McpBudgetCapResolver {
         extra.put("limit", limit);
         return extra;
     }
-
     private static Map<String, Object> fanoutExtra(String serverName, int activeChildren,
                                                    int limit) {
         Map<String, Object> extra = new LinkedHashMap<>();
@@ -274,7 +233,6 @@ public class McpBudgetCapResolver {
         extra.put("limit", limit);
         return extra;
     }
-
     private static String requireServer(String raw) {
         String server = raw == null ? "" : raw.trim();
         if (server.isEmpty()) {
@@ -282,7 +240,6 @@ public class McpBudgetCapResolver {
         }
         return server;
     }
-
     private static CpApiException invalid(String detail) {
         return new CpApiException(HttpStatus.BAD_REQUEST, "INVALID_REQUEST", detail);
     }

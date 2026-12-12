@@ -9,7 +9,6 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import com.cc01cc.p.xihe.cp.audit.AuditLogger;
 import com.cc01cc.p.xihe.cp.logging.RequestIdFilter;
-
 import java.net.InetAddress;
 import java.net.UnknownHostException;
 import java.time.Clock;
@@ -25,22 +24,10 @@ import java.util.Set;
 import java.util.concurrent.Semaphore;
 import java.util.concurrent.atomic.AtomicBoolean;
 
-/**
- * Login brute-force protection.
- *
- * <p>Account and source-IP failures are counted in fixed windows. A lock blocks
- * new login attempts (but never revokes existing tokens). Counters live in a
- * bounded in-process table: a full table never evicts a locked or failing
- * record, and simply stops tracking a brand-new key (the IP dimension still
- * applies). BCrypt work is bounded by a global fair semaphore so the auth
- * endpoint cannot occupy every carrier thread.</p>
- */
 @Service
 public class LoginAttemptService {
-
     private static final Logger logger = LoggerFactory.getLogger(LoginAttemptService.class);
     private static final Set<String> DURABLE_ACTIONS = Set.of("login_locked", "login_unlocked");
-
     private final int accountMaxFailures;
     private final long accountWindowSeconds;
     private final long accountLockSeconds;
@@ -56,7 +43,6 @@ public class LoginAttemptService {
     private final Clock clock;
     private final AuditLogger auditLogger;
     private final Semaphore bcryptSlots;
-
     private final Object lock = new Object();
     private final LinkedHashMap<String, AttemptRecord> accounts =
             new LinkedHashMap<>(16, 0.75f, true);
@@ -64,7 +50,6 @@ public class LoginAttemptService {
             new LinkedHashMap<>(16, 0.75f, true);
     private final LinkedHashMap<String, AttemptRecord> registerIps =
             new LinkedHashMap<>(16, 0.75f, true);
-
     @Autowired
     public LoginAttemptService(
             @Value("${cp.auth.login.account.max-failures:5}") int accountMaxFailures,
@@ -86,7 +71,6 @@ public class LoginAttemptService {
                 registerMaxAttempts, registerWindowSeconds, registerLockSeconds,
                 registerExemptLoopback, Clock.systemUTC(), auditLogger);
     }
-
     LoginAttemptService(int accountMaxFailures, long accountWindowSeconds, long accountLockSeconds,
             int accountMaxConcurrent, int ipMaxFailures, long ipWindowSeconds, long ipLockSeconds,
             int globalMaxConcurrent, int maxTrackedKeys, int registerMaxAttempts,
@@ -108,8 +92,6 @@ public class LoginAttemptService {
         this.auditLogger = auditLogger;
         this.bcryptSlots = globalMaxConcurrent > 0 ? new Semaphore(globalMaxConcurrent, true) : null;
     }
-
-    /** Pre-check for a login attempt; returns a lease that must be released. */
     public Lease beginLogin(String email, String ip) {
         String accountKey = accountKey(email);
         String ipKey = ipKey(ip);
@@ -136,19 +118,14 @@ public class LoginAttemptService {
             return new Lease(accountKey, ipKey, account != null);
         }
     }
-
-    /** Acquires a global BCrypt slot; false means the caller must return 429. */
     public boolean tryAcquireBcryptSlot() {
         return bcryptSlots == null || bcryptSlots.tryAcquire();
     }
-
     public void releaseBcryptSlot() {
         if (bcryptSlots != null) {
             bcryptSlots.release();
         }
     }
-
-    /** Counts a credential-only failure and writes the audit events outside the lock. */
     public void recordCredentialFailure(Lease lease) {
         if (lease == null) {
             return;
@@ -167,8 +144,6 @@ public class LoginAttemptService {
                 lease.ipKey, "credential"));
         emit(events);
     }
-
-    /** A successful credential check resets the account bucket only. */
     public void recordSuccess(Lease lease) {
         if (lease == null) {
             return;
@@ -191,8 +166,6 @@ public class LoginAttemptService {
         }
         emit(events);
     }
-
-    /** The single release point; idempotent. */
     public void release(Lease lease) {
         if (lease == null || !lease.released.compareAndSet(false, true)) {
             return;
@@ -204,17 +177,11 @@ public class LoginAttemptService {
             }
         }
     }
-
-    /** Counts every register request from an IP; throws when the limit is reached. */
     public void checkAndRecordRegister(String rawIp, String bucketKeyIp) {
         if (registerMaxAttempts == 0) {
             return;
         }
         String key = ipKey(bucketKeyIp);
-        // Loopback is judged on the raw client address. The /64
-        // aggregation bucket of ::1 is the unspecified ::, which is not a
-        // loopback address, so judging on the bucket key defeated the
-        // register.exempt-loopback knob for IPv6 localhost.
         if (registerExemptLoopback && isLoopback(ipKey(rawIp))) {
             return;
         }
@@ -238,7 +205,6 @@ public class LoginAttemptService {
             }
         }
     }
-
     @Scheduled(fixedDelayString = "${cp.auth.login.cleanup-interval-ms:60000}")
     public void sweep() {
         Instant now = clock.instant();
@@ -250,7 +216,6 @@ public class LoginAttemptService {
         }
         emit(events);
     }
-
     private void countFailure(AttemptRecord record, Instant now, int maxFailures,
             long windowSeconds, long lockSeconds, String reason, String requestIp,
             List<AuthAuditEvent> events) {
@@ -272,7 +237,6 @@ public class LoginAttemptService {
                     reason.equals("ip") ? record.key : requestIp, reason));
         }
     }
-
     private void sweepMap(LinkedHashMap<String, AttemptRecord> map, Instant now,
             String kind, List<AuthAuditEvent> events) {
         Iterator<Map.Entry<String, AttemptRecord>> iterator = map.entrySet().iterator();
@@ -296,7 +260,6 @@ public class LoginAttemptService {
             }
         }
     }
-
     private AttemptRecord recordFor(LinkedHashMap<String, AttemptRecord> map,
             String key, Instant now, long windowSeconds) {
         AttemptRecord existing = map.get(key);
@@ -316,7 +279,6 @@ public class LoginAttemptService {
         map.put(key, created);
         return created;
     }
-
     private void pruneExpired(LinkedHashMap<String, AttemptRecord> map, Instant now) {
         Iterator<Map.Entry<String, AttemptRecord>> iterator = map.entrySet().iterator();
         while (iterator.hasNext()) {
@@ -327,7 +289,6 @@ public class LoginAttemptService {
             }
         }
     }
-
     private boolean evictClean(LinkedHashMap<String, AttemptRecord> map) {
         Iterator<Map.Entry<String, AttemptRecord>> iterator = map.entrySet().iterator();
         while (iterator.hasNext()) {
@@ -339,7 +300,6 @@ public class LoginAttemptService {
         }
         return false;
     }
-
     private static void refreshWindow(AttemptRecord record, Instant now) {
         if (record == null) {
             return;
@@ -350,16 +310,13 @@ public class LoginAttemptService {
             record.failures = 0;
         }
     }
-
     private static boolean windowExpired(AttemptRecord record, Instant now) {
         return record.windowStart == null
                 || !now.isBefore(record.windowStart.plusSeconds(record.windowSeconds));
     }
-
     private static boolean isLocked(AttemptRecord record, Instant now) {
         return record.lockedUntil != null && record.lockedUntil.isAfter(now);
     }
-
     private static long retryAfter(AttemptRecord record, Instant now) {
         if (record == null || !isLocked(record, now)) {
             return 0;
@@ -371,16 +328,13 @@ public class LoginAttemptService {
         }
         return Math.max(1, seconds);
     }
-
     private static String accountKey(String email) {
         return email == null || email.isBlank()
                 ? "unknown" : email.trim().toLowerCase(Locale.ROOT);
     }
-
     private static String ipKey(String ip) {
         return ip == null || ip.isBlank() ? "unknown" : ip;
     }
-
     private static boolean isLoopback(String ip) {
         try {
             return InetAddress.getByName(ip).isLoopbackAddress();
@@ -388,7 +342,6 @@ public class LoginAttemptService {
             return false;
         }
     }
-
     private void emit(List<AuthAuditEvent> events) {
         if (events.isEmpty()) {
             return;
@@ -399,33 +352,25 @@ public class LoginAttemptService {
                 auditLogger.recordAuthEvent(event.action(), event.email(), event.ip(),
                         requestId, event.reason(), null);
             } catch (RuntimeException e) {
-                // Audit failure must not block a login attempt.
                 logger.error("Failed to emit auth audit action={}", event.action(), e);
             }
         }
     }
-
-    /** A single-release lease; the caller must call {@link #release(Lease)} in finally. */
     public static final class Lease {
-
         private final String accountKey;
         private final String ipKey;
         private final boolean accountTracked;
         private final AtomicBoolean released = new AtomicBoolean();
-
         private Lease(String accountKey, String ipKey, boolean accountTracked) {
             this.accountKey = accountKey;
             this.ipKey = ipKey;
             this.accountTracked = accountTracked;
         }
-
         boolean isAccountTracked() {
             return accountTracked;
         }
     }
-
     private static final class AttemptRecord {
-
         private final String key;
         private final long windowSeconds;
         private Instant windowStart;
@@ -435,14 +380,10 @@ public class LoginAttemptService {
         private boolean unlockAudited;
         private String lastIp;
         private Instant lastSeen;
-
         private AttemptRecord(String key, long windowSeconds) {
             this.key = key;
             this.windowSeconds = windowSeconds;
         }
     }
-
     private record AuthAuditEvent(String action, String email, String ip, String reason) {}
 }
-
-

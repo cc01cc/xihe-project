@@ -6,20 +6,12 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
-
 import java.util.UUID;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-/**
- * V238: an actual occurrence may carry {@code system_observed}; only
- * {@code human_confirmed} carries the human-presence metadata.
- */
 class CalendarActualSourceMigrationPostgresTest {
-
     private static TestDatabaseProvider.DatabaseRef database;
     private static JdbcTemplate jdbc;
-
     @BeforeAll
     static void migrate() {
         database = TestDatabaseProvider.emptyDatabase("calendar238");
@@ -31,7 +23,6 @@ class CalendarActualSourceMigrationPostgresTest {
         jdbc = new JdbcTemplate(new DriverManagerDataSource(
                 database.jdbcUrl(), database.username(), database.password()));
     }
-
     @Test
     void systemObservedActualPassesTheDatabaseShapeWithoutConfirmationMetadata() {
         UUID user = UUID.randomUUID();
@@ -57,7 +48,6 @@ class CalendarActualSourceMigrationPostgresTest {
                         + " now() + interval '31 minutes', 'UTC',"
                         + " 'busy', 'async', 'blocked', ?, 'system_observed')",
                 event, calendar, workspace, user, user, "system:" + event);
-
         assertEquals("system_observed", jdbc.queryForObject(
                 "SELECT actual_source FROM calendar_events WHERE id = ?",
                 String.class, event));

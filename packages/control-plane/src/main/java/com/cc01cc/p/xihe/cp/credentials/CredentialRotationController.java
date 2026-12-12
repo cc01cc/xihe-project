@@ -9,27 +9,17 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-/**
- * Operations surface for credential key rotation
- * ({@code /internal/v1/**} → role INTERNAL_SERVICE, service Bearer). Consumed
- * by the {@code xihe-cli} {@code credential rotate} sub-command; never exposed
- * on the user API plane.
- */
 @RestController
 @RequestMapping("/internal/v1/credentials/rotation")
 public class CredentialRotationController {
-
     private final CredentialRotationService rotation;
-
     public CredentialRotationController(CredentialRotationService rotation) {
         this.rotation = rotation;
     }
-
     @GetMapping("/status")
     public CredentialRotationService.RotationStatus status() {
         return rotation.status();
     }
-
     @PostMapping("/runs")
     public CredentialRotationService.BatchResult runBatch(
             @Valid @RequestBody(required = false) BatchRunRequest request) {
@@ -38,7 +28,5 @@ public class CredentialRotationController {
                 : request.batchSize();
         return rotation.rotateBatch(batchSize);
     }
-
-    /** Round-4: out-of-range values fail with 400 instead of a silent clamp. */
     public record BatchRunRequest(@Min(1) @Max(500) Integer batchSize) {}
 }

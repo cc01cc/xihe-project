@@ -16,25 +16,15 @@ import com.cc01cc.p.xihe.cp.auth.repository.UserRepository;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
 import java.util.List;
 import java.util.UUID;
 
-/**
- * The template read face that is not the live-row CRUD. Version history and the
- * reference list share one scope predicate with {@code AgentTemplateCrudService#getForCaller}:
- * a caller that can read the live row can read its history and its references, and nothing
- * wider. Splitting this out keeps the CRUD service under the 500-line file gate and puts the
- * "who may read a template" decision in one file rather than two drifting copies.
- */
 @Service
 public class AgentTemplateReadService {
-
     private final AgentTemplateRepository templates;
     private final AgentPrincipalRepository principals;
     private final UserRepository users;
     private final RequesterAuthority requesterAuthority;
-
     public AgentTemplateReadService(AgentTemplateRepository templates,
                                     AgentPrincipalRepository principals,
                                     UserRepository users,
@@ -44,7 +34,6 @@ public class AgentTemplateReadService {
         this.users = users;
         this.requesterAuthority = requesterAuthority;
     }
-
     @Transactional(readOnly = true)
     public List<AgentTemplateView> versionHistory(String actorUserId, UUID templateId) {
         AgentTemplate row = load(templateId);
@@ -53,7 +42,6 @@ public class AgentTemplateReadService {
         return templates.findVersions(row.getScope(), row.getScopeId(), row.getName())
                 .stream().map(AgentTemplateView::from).toList();
     }
-
     @Transactional(readOnly = true)
     public TemplateReferences references(String actorUserId, UUID templateId) {
         AgentTemplate row = load(templateId);
@@ -63,15 +51,12 @@ public class AgentTemplateReadService {
                 .map(AgentPrincipal::getId).toList();
         return new TemplateReferences(templateId, ids.size(), ids);
     }
-
     public record TemplateReferences(UUID templateId, int count, List<UUID> principalIds) {}
-
     private AgentTemplate load(UUID templateId) {
         return templates.findById(templateId)
                 .orElseThrow(() -> new CpApiException(HttpStatus.NOT_FOUND, "AGENT_TEMPLATE_NOT_FOUND",
                         "Agent template not found"));
     }
-
     private void requireScopeReadable(UUID actorId, AgentTemplateScope scope) {
         User actor = users.findById(actorId)
                 .orElseThrow(() -> new CpApiException(HttpStatus.NOT_FOUND, "USER_NOT_FOUND", "User not found"));
@@ -88,7 +73,6 @@ public class AgentTemplateReadService {
                 }
             }
             case AgentTemplateScope.WORKSPACE_DEFAULT -> {
-                // Shared deployment-wide asset: any authenticated caller can read it.
             }
             case AgentTemplateScope.WORKSPACE -> {
                 String tenantWorkspace = TenantContext.getWorkspaceId();
@@ -100,7 +84,6 @@ public class AgentTemplateReadService {
             default -> throw new ConfigService.ConfigAccessException("Unknown template scope");
         }
     }
-
     private static UUID parseUuid(String value, String errorCode) {
         try {
             return UUID.fromString(value);

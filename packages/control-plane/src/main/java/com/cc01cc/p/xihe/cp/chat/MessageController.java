@@ -15,22 +15,18 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
-
 import java.util.Map;
 import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/v1/sessions/{sessionId}/messages")
 public class MessageController {
-
     private static final org.slf4j.Logger logger =
             org.slf4j.LoggerFactory.getLogger(MessageController.class);
-
     private final SessionService sessionService;
     private final BranchPathService branchPathService;
     private final MessageReadService messageReadService;
     private final MessageDeletionService messageDeletionService;
-
     public MessageController(SessionService sessionService,
                              BranchPathService branchPathService,
                              MessageReadService messageReadService,
@@ -40,7 +36,6 @@ public class MessageController {
         this.messageReadService = messageReadService;
         this.messageDeletionService = messageDeletionService;
     }
-
     @PreAuthorize("isAuthenticated()")
     @GetMapping
     public ResponseEntity<?> listMessages(@PathVariable String sessionId,
@@ -67,7 +62,6 @@ public class MessageController {
             return ProblemDetailsHandler.problemResponse(HttpStatus.BAD_REQUEST, "INVALID_REQUEST",
                     "branchId must be a UUID");
         }
-
         BranchPathService.BranchVisibility visibility;
         String rootBranchId;
         try {
@@ -76,16 +70,7 @@ public class MessageController {
         } catch (CpApiException e) {
             return ProblemDetailsHandler.problemResponse(e.getStatus(), e.getCode(), e.getMessage());
         }
-
-        // No pagination parameter keeps the full-list contract byte-for-byte
-        // (old clients must not suddenly receive only 50 rows). Any pagination parameter switches to
-        // the cursor envelope; an absent `limit` then defaults to 50 and values above 200 are
-        // truncated (the effective limit is echoed in the response).
         if (limit == null && before == null) {
-            // Compatibility must not mean unbounded memory. Refuse BEFORE reading a
-            // single row (same "count first" pattern as the export guard, same 2000 cap):
-            // a normal session keeps the old byte-for-byte response, a long one gets an actionable
-            // 413 instead of a ~90 MB heap spike. Never silently truncate the full-list contract.
             long totalMessages = messageReadService.countSessionMessages(sessionId);
             if (totalMessages > MessageReadService.MAX_FULL_READ_MESSAGES) {
                 logger.warn("[LIFECYCLE] service=cp event="
@@ -127,10 +112,7 @@ public class MessageController {
         }
         return ResponseEntity.ok(response);
     }
-
-    /** Default page size when a pagination parameter is present but `limit` is not. */
     private static final int DEFAULT_PAGE_LIMIT = 50;
-
     @PreAuthorize("isAuthenticated()")
     @DeleteMapping("/{messageId}")
     public ResponseEntity<?> deleteMessage(@PathVariable String sessionId, @PathVariable String messageId) {
@@ -146,5 +128,4 @@ public class MessageController {
             return ProblemDetailsHandler.problemResponse(e.getStatus(), e.getCode(), e.getMessage());
         }
     }
-
 }

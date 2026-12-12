@@ -17,15 +17,12 @@ import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 @RestController
 @RequestMapping("/api/v1/workspaces")
 public class WorkspaceEventController {
-
     private final WorkspaceService workspaceService;
     private final WorkspaceEventManager eventManager;
-
     public WorkspaceEventController(WorkspaceService workspaceService, WorkspaceEventManager eventManager) {
         this.workspaceService = workspaceService;
         this.eventManager = eventManager;
     }
-
     @GetMapping(path = "/{workspaceId}/events", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     @PreAuthorize("isAuthenticated()")
     public SseEmitter events(
@@ -35,7 +32,6 @@ public class WorkspaceEventController {
         workspaceService.requireAccessibleWorkspace(workspaceId, userId);
         return eventManager.subscribe(workspaceId, parseLastEventId(lastEventId));
     }
-
     private long parseLastEventId(String value) {
         if (value == null || value.isBlank()) {
             return 0L;

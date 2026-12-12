@@ -21,7 +21,6 @@ import org.springframework.http.HttpStatus;
 import com.cc01cc.p.xihe.cp.status.CircuitBreaker;
 import org.springframework.http.MediaType;
 
-/** Per-request state + validation phases for {@code POST /api/v1/chat}. */
 final class ChatRunSubmission {
     private static final org.slf4j.Logger logger =
             org.slf4j.LoggerFactory.getLogger(ChatRunSubmission.class);
@@ -29,13 +28,11 @@ final class ChatRunSubmission {
     final Map<String, Object> request;
     final String idempotencyHeader;
     final String workspaceHeader;
-
     String userId;
     String workspaceId;
     String sessionId;
     String branchId;
     String content;
-    /** Participant that owns this submission's Run (derived from the first AGENT TO target). */
     String responderParticipantId;
     List<UUID> ccParticipantIds;
     List<UUID> toParticipantIds;
@@ -64,13 +61,11 @@ final class ChatRunSubmission {
     boolean handedOff;
     ChatRun chatRun;
     Message userMessage;
-    /** The binding captured when the Session row was read for this submission. */
     boolean boundAtSubmissionAdmission;
     String frozenProvider;
     String frozenModel;
     String frozenConnectionId;
     Long frozenConnectionRevision;
-
     ChatRunSubmission(ChatController c, String idempotencyHeader, String workspaceHeader,
                       Map<String, Object> request) {
         this.c = c;
@@ -78,7 +73,6 @@ final class ChatRunSubmission {
         this.workspaceHeader = workspaceHeader;
         this.request = request;
     }
-
     ResponseEntity<Map<String, Object>> handle() {
         ChatRunSubmissionFlow flow = new ChatRunSubmissionFlow(this);
         ResponseEntity<Map<String, Object>> early = parseShape();
@@ -114,7 +108,6 @@ final class ChatRunSubmission {
             }
         }
     }
-
     private ResponseEntity<Map<String, Object>> parseCc() {
         Object rawCc = request.get("cc");
         ccParticipantIds = null;
@@ -145,7 +138,6 @@ final class ChatRunSubmission {
         ccParticipantIds = parsedCc;
         return null;
     }
-
     ResponseEntity<Map<String, Object>> parseShape() {
         userId = TenantContext.getUserId();
         workspaceId = TenantContext.getWorkspaceId();
@@ -161,7 +153,6 @@ final class ChatRunSubmission {
             return ProblemDetailsHandler.problemResponse(
                     HttpStatus.BAD_REQUEST, "INVALID_REQUEST", "branchId is required");
         }
-
         try {
             branchId = UUID.fromString(branchValue).toString();
         } catch (IllegalArgumentException invalidBranchId) {
@@ -169,20 +160,10 @@ final class ChatRunSubmission {
                     HttpStatus.BAD_REQUEST, "INVALID_REQUEST", "branchId must be a UUID");
         }
         content = (String) request.getOrDefault("content", "");
-        // A submission's responder is derived only from the first AGENT TO target
-        // (`authorizeTargets`); an absent TO is an ordinary message and an explicit TO=[]
-        // means "suppress the responder".
-        // optional composer cc list — observer participant ids. Every
-        // entry must be a UUID string (400 INVALID_REQUEST otherwise); roster membership and
-        // disabled state are resolved fail-closed in WakeFanOutService, same as mentions.
-        // cc is notify-only and deliberately NOT part of the idempotency request hash.
         ResponseEntity<Map<String, Object>> ccFailure = parseCc();
         if (ccFailure != null) {
             return ccFailure;
         }
-        // TO is the Session's default TO set when the field is
-        // absent, and the explicit selection (including []) when it is present. Shape is validated
-        // here (fail-closed 400, never silently dropped); roster authz runs further down.
         Object rawTargets = request.get(ChatToTargets.FIELD);
         boolean toAbsent = ChatToTargets.isAbsent(rawTargets);
         explicitNoResponder = false;
@@ -202,20 +183,12 @@ final class ChatRunSubmission {
         }
         provider = (String) request.get("provider");
         model = (String) request.get("model");
-        // Run 请求可携带 per-tool 超时
-        // （per-call，最高优先输入）。非法/超上限 → 400 拒绝并署名，不静默截断。
         perCallTimeouts = 
                 c.toolTimeoutPolicy.validatePerCallMap(request.get("toolTimeouts"));
         if (!perCallTimeouts.valid()) {
             return ProblemDetailsHandler.problemResponse(
                     HttpStatus.BAD_REQUEST, "INVALID_REQUEST", perCallTimeouts.error());
         }
-
-        // The pure-chat (workspace-less) door. The decision uses the ROW, never the
-        // interceptor fallback: a workspace Session without a workspace context
-        // is a 400; a workspace-less Session needs no workspace. Every surface that requires a
-        // workspace is refused here BEFORE any run is persisted: attachments and participant
-        // views get explicit 400s with zero run rows. toolMode is derived later from the grant.
         workspacelessSession = null;
         if (workspaceHeader == null) {
             Session rowProbe;
@@ -226,7 +199,6 @@ final class ChatRunSubmission {
             }
             if (rowProbe.getWorkspaceId() == null) {
                 workspacelessSession = rowProbe;
-                // The token/tenant fallback must not leak into a workspace-less run.
                 workspaceId = null;
             } else if (workspaceId == null) {
                 return ProblemDetailsHandler.problemResponse(HttpStatus.BAD_REQUEST,
@@ -235,10 +207,6 @@ final class ChatRunSubmission {
             }
         }
         if (workspacelessSession != null) {
-            // Participants are not tools. An independent session is isomorphic to a normal one —
-            // several members, humans included, targetable (TO) and cc-able — so this gate only
-            // enforces "no tool-calling ability" (derived toolMode is always none here). Attachments
-            // keep their refusal: files are workspace-scoped on the service path (ChatAttachmentService).
             if (!c.support.extractAttachmentIds(request).isEmpty()) {
                 return ProblemDetailsHandler.problemResponse(HttpStatus.BAD_REQUEST,
                         "WORKSPACE_LESS_FEATURE_FORBIDDEN",
@@ -252,26 +220,19 @@ final class ChatRunSubmission {
             return ProblemDetailsHandler.problemResponse(
                     HttpStatus.BAD_REQUEST, "INVALID_REQUEST", "Idempotency-Key exceeds 128 characters");
         }
-
         return null;
     }
-
     ResponseEntity<Map<String, Object>> authorizeWorkspace() {
         if (workspaceId != null && workspacelessSession == null) {
             try {
                 c.sessionService.requireWorkspace(userId, workspaceId);
-                // The frozen docker backend is refused here — before the SSE and
-                // circuit-breaker checks — so the client sees the contract's 503 BACKEND_DISABLED instead
-                // of a raw Runtime transport error.
                 c.sessionService.requireBackendUsableWorkspace(workspaceId);
             } catch (com.cc01cc.p.xihe.cp.config.CpApiException e) {
                 return ProblemDetailsHandler.problemResponse(e.getStatus(), e.getCode(), e.getMessage());
             }
         }
-
         return null;
     }
-
     ResponseEntity<Map<String, Object>> prepare() {
         ChatMessageOnlyFlow.Routing routing = ChatMessageOnlyFlow.route(
                 toParticipantIds,
@@ -282,13 +243,10 @@ final class ChatRunSubmission {
             return ProblemDetailsHandler.problemResponse(HttpStatus.BAD_REQUEST, "NO_RECIPIENT",
                     "This session has no agent recipient; add an agent before sending");
         }
-        // The Run's answering identity is exactly the first AGENT TO target.
         responders = routing.ordinaryMessage()
                 ? List.of()
                 : c.support.respondersFor(sessionId, responderParticipantId);
         responder = responders.isEmpty() ? null : responders.get(0);
-        // An empty effective TO set (no stored default, explicit [], or no @Agent) is a
-        // plain conversation message — it is persisted and never creates a Run.
         messageOnly = routing.ordinaryMessage();
         requestId = c.diagnostics.currentRequestId();
         runId = UUID.randomUUID().toString();
@@ -298,8 +256,6 @@ final class ChatRunSubmission {
             c.lifecycle.countRunRejected(runId, "SSE_SUBSCRIPTION_REQUIRED");
             return ProblemDetailsHandler.problemResponse(HttpStatus.CONFLICT, "SSE_SUBSCRIPTION_REQUIRED", "An active SSE subscription is required");
         }
-
-        // Circuit breaker check
         CircuitBreaker agentBreaker = messageOnly ? null : c.healthMonitor.getAgentBreaker();
         if (!messageOnly && !agentBreaker.allowRequest()) {
             ChatController.logger.warn("[LIFECYCLE] service=cp event=chat_run_rejected requestId={} sessionId={} runId={} errorCode=AGENT_CIRCUIT_OPEN",
@@ -318,22 +274,14 @@ final class ChatRunSubmission {
                     "requestId", requestId
                 ));
         }
-
         try {
-            // The ROW decides. A workspace-less Session uses the row probe (the request may
-            // still carry a token/header workspace claim — it must not be adopted); a workspace
-            // Session keeps the byte-identical requireCurrent path.
             session = workspacelessSession != null
                     ? workspacelessSession
                     : c.sessionService.requireCurrent(sessionId, userId, workspaceId);
         } catch (com.cc01cc.p.xihe.cp.config.CpApiException e) {
             return ProblemDetailsHandler.problemResponse(e.getStatus(), e.getCode(), e.getMessage());
         }
-        // From here on, the effective tenant is the ROW's workspace (null for pure chat): lease
-        // cap（[] = zero grants）、Agent payload、wake/mention、run.workspace_id all follow this value.
         workspaceId = session.getWorkspaceId();
-        // ToolMode is not a request/UI choice. The Session grant is the final grant
-        // layer; the Run freezes the mode derived from it.
         var grants = c.sessionGrantService == null ? null : c.sessionGrantService.getIfAvailable();
         toolMode = grants == null
                 ? (workspaceId == null ? "none" : "workspace")
@@ -342,10 +290,6 @@ final class ChatRunSubmission {
             return ProblemDetailsHandler.problemResponse(
                     HttpStatus.CONFLICT, "SESSION_DELETING", "Session deletion is in progress");
         }
-
-        // LLM readiness is separate from HTTP liveness and must use CP's effective chain, not the
-        // Agent process's instance-only health cache. Message-only sends never call an Agent, so
-        // they remain exempt. `resolveOrNull` is the same resolver durable Run admission uses.
         if (!messageOnly && toRunOwner != null) {
             String primaryAgentPrincipalId = toRunOwner.getPrincipalId() == null
                     ? null : toRunOwner.getPrincipalId().toString();
@@ -359,24 +303,14 @@ final class ChatRunSubmission {
                         configurationFailure.getStatus(), configurationFailure.getCode(),
                         configurationFailure.getMessage());
             }
-
             HealthMonitor.ServiceHealth agentHealth = c.healthMonitor.getAgentHealth();
             if ("down".equals(agentHealth.status())) {
-                // The model is resolvable from CP; only transport is down, so park it for the
-                // established recovery drain instead of failing the readiness gate.
                 transportOnlyFailure = true;
             } else if (!"up".equals(agentHealth.status())) {
                 return c.diagnostics.llmNotReadyResponse(
                         requestId, runId, agentHealth.llmReady());
             }
         }
-
-        // The freeze is the authority, not the live Session. A Session that was bound when this
-        // submission started keeps that binding for this Run even when the Session row is
-        // re-pointed a moment later; the browser's display hints never win.
-        // Admission (ChatModelResolutionService / admissionSnapshot) already validated the explicit
-        // binding and answers API_TYPE_REBIND_REQUIRED from the frozen fingerprint, so reading the
-        // live columns here would be a second, weaker decision path.
         boundAtSubmissionAdmission =
                 com.cc01cc.p.xihe.cp.provider.service.ApiRequestTemplateService.isModelBindingComplete(session);
         if (boundAtSubmissionAdmission) {
@@ -387,9 +321,7 @@ final class ChatRunSubmission {
             provider = frozenProvider;
             model = frozenModel;
         }
-
         attachmentIds = c.support.extractAttachmentIds(request);
-
         try {
             attachmentInfos = attachmentIds.isEmpty()
                     ? List.of()
@@ -398,7 +330,6 @@ final class ChatRunSubmission {
         } catch (CpApiException e) {
             return ProblemDetailsHandler.problemResponse(e.getStatus(), e.getCode(), e.getMessage());
         }
-
         attachmentsJson = null;
         if (!attachmentInfos.isEmpty()) {
             try {
@@ -417,9 +348,6 @@ final class ChatRunSubmission {
                 return ProblemDetailsHandler.problemResponse(HttpStatus.INTERNAL_SERVER_ERROR, "SERIALIZATION_FAILED", "Attachment serialization failed");
             }
         }
-
-        // The run principal is never part of the identity: no wire field can carry it, so the key
-        // cannot appear in the canonical form and this hash family is "identity v3".
         requestHash = c.support.requestHash(content, provider, model, toolMode, attachmentIds,
                 perCallTimeouts.values(), null, branchId,
                 ChatToTargets.canonical(toParticipantIds));
@@ -432,22 +360,11 @@ final class ChatRunSubmission {
         } catch (CpApiException e) {
             return ProblemDetailsHandler.problemResponse(e.getStatus(), e.getCode(), e.getMessage());
         }
-
         if (messageOnly) {
             return ChatMessageOnlyFlow.submit(this);
         }
-
-        // Borrow this run's governor slots on the **request
-        // thread**, before anything is persisted, so an over-limit POST /chat answers
-        // 429 RESOURCE_EXHAUSTED (Retry-After + resourceKind + scope) instead of 202 followed by
-        // an asynchronous RESOURCE_EXHAUSTED run failure (a refusal leaves no row behind).
         admission = c.credentialLeases.admit(
                 session.getProviderConnectionId(), provider, model, null);
-        // Admission judges TWO layers, fixed order — workspace (provider streams
-        // this tenant drives), then principal (runs this subject drives). A refusal from either is the
-        // governor's 429 whose scope names the layer, and the governor frees its own workspace lease when
-        // the principal layer refuses, so no half lease survives. Borrowed after the credential lease.
-
         try {
             runAdmission = c.governor.acquireRun(workspaceId, com.cc01cc.p.xihe.cp.policy.ResourceKey.principalRef(
                     responder == null ? null : responder.principalKind(), responder == null ? null : responder.principalId(), userId));
@@ -463,5 +380,4 @@ final class ChatRunSubmission {
         c.governor.bindToRun(runId, admittedLeases);
         return null;
     }
-
 }

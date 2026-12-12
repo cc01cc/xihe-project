@@ -16,85 +16,39 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.web.client.DefaultResponseErrorHandler;
 import com.cc01cc.p.xihe.cp.support.TestRestClient;
-
 import java.util.Map;
-
 import static com.github.tomakehurst.wiremock.core.WireMockConfiguration.wireMockConfig;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @ActiveProfiles("h2")
-// PLAN-0612 M4: `.env.dev` carries XIHE_WORKSPACE_DOCKER_BACKEND=disabled and the dotenv loader
-// exports it as a system property; the H2 lane still needs docker-backed workspaces to exercise
-// materialize/import/jobs, so an inlined test property overrides it (the frozen-by-default contract
-// is asserted by WorkspaceBackendPolicyTest).
-// 现值 = disabled（486e83083 / PLAN-0618 M3 冻结 docker 后端；上句「still needs docker-backed workspaces」是冻结前口径）。
 @org.springframework.test.context.TestPropertySource(
         properties = "XIHE_WORKSPACE_DOCKER_BACKEND=disabled")
-// L2 Phase 3 (2026-11-03): the AFTER_CLASS @DirtiesContext that used to sit here is gone.
-// It never isolated the database - it only threw away the Spring beans, while the schema, the
-// Flyway template DB and every row stayed shared. What actually isolates these classes is per-class
-// fixture setup with random ids plus the @AfterEach teardown; the WireMock stubs are reset per class
-// by each subclass's @BeforeEach. Keeping it cost one full context startup (~1.5 s) per class for
-// every subclass. If a subclass turns out to need a fresh context, add the annotation back ON THAT
-// CLASS with a written reason - not on the base.
-/**
- * task-118 (DSD-1502): on this H2 lane <b>action atoms are always empty</b>, so a subclass can only
- * prove the deny direction — never that a caller is allowed.
- *
- * <p>Why: every action-atom evaluation is joined with the org-unit read —
- * {@code RequesterAuthority.holdsActionAtom} → {@code actionAtoms} →
- * {@code JdbcOrgUnitGrantSource.rowsFor} → {@code OrgUnitGrantRowsRepository.memberUnitChain}.
- * Since task-911 those tables exist here through {@code h2-schema.sql}'s shim and the read is
- * portable, so it no longer throws; but no fixture in this lane writes an
- * {@code org_unit_members} row, so the chain is empty and the org-unit source contributes no
- * atoms. (Before task-911 the same emptiness surfaced as HTTP 500
- * {@code POLICY_EVALUATION_FAILED}, not as a deny — task-213,
- * {@code RequesterAuthority.evaluationUnavailable}.)
- *
- * <p>Consequences: ① a green "expected deny" here is <b>not</b> evidence (with empty atoms everybody
- * is denied); ② a red "expected allow" is still meaningful — the failure is one-sided, so an allow
- * case that goes red really does depend on an atom being granted, and such a class belongs on the
- * PostgreSQL lane ({@link com.cc01cc.p.xihe.cp.AbstractIntegrationTest}; WireMock-flavoured variant:
- * {@link AbstractWireMockPgTest}). What still works here:
- * capability atoms ({@code AuthzContext}, access_grant_preset_bindings / access_grant_preset_atoms) and
- * workspace roles ({@code workspace_members}) — both are JPA tables.
- */
 public abstract class AbstractWireMockTest {
-
     protected static final WireMockServer wireMock = new WireMockServer(wireMockConfig().dynamicPort());
-
     static {
         wireMock.start();
     }
-
     @LocalServerPort
     private int cpPort;
-
     @Autowired
     protected com.cc01cc.p.xihe.cp.chat.service.SessionParticipantService sessionParticipantService;
-
     protected void bindPrimaryParticipant(String sessionId, String agentPrincipalId) {
         sessionParticipantService.ensureDefaultToParticipant(
                 java.util.UUID.fromString(sessionId), agentPrincipalId);
     }
-
     @Autowired
     void initChatBindingCredentialService(
             com.cc01cc.p.xihe.cp.credentials.CredentialService credentialService) {
         com.cc01cc.p.xihe.cp.chat.ChatBindingTestSupport.setCredentialService(credentialService);
     }
-
     @Autowired
     protected ObjectMapper objectMapper;
-
     protected TestRestClient restClient;
     protected String baseUrl;
-
     @AfterAll
     static void cleanupWireMock() {
         wireMock.resetAll();
     }
-
     @BeforeEach
     void setUp() {
         baseUrl = "http://localhost:" + cpPort;
@@ -106,18 +60,15 @@ public abstract class AbstractWireMockTest {
             }
         });
     }
-
     protected String url(String path) {
         return baseUrl + path;
     }
-
     protected HttpEntity<?> entityWithAuth(Object body, String token) {
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(MediaType.APPLICATION_JSON);
         headers.setBearerAuth(token);
         return new HttpEntity<>(body, headers);
     }
-
     protected String registerAndLogin() {
         String email = "test-" + System.currentTimeMillis() + "@test.com";
         String password = TestDataFactory.PASSWORD;

@@ -3,41 +3,22 @@ package com.cc01cc.p.xihe.cp.chat;
 import com.cc01cc.p.xihe.cp.mcp.entity.McpInvocation;
 import com.cc01cc.p.xihe.cp.chat.repository.ChatRunRepository;
 import com.cc01cc.p.xihe.cp.mcp.repository.McpInvocationRepository;
-
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
 import java.util.UUID;
-
 import org.awaitility.core.ConditionTimeoutException;
 import org.springframework.jdbc.core.JdbcTemplate;
-
 import static org.awaitility.Awaitility.await;
 
-/**
- * Shared spawn-test seeding for the execution-domain invocation
- * row that the spawn path reads (the MCP gate creates it in production).
- */
 final class SpawnTestSupport {
-
-    /**
-     * Upper bound for a chat run to reach a terminal status before
-     * the fixtures are deleted. Aligned with the profile-wide 10s await budget used by
-     * ChatIntegrationTest; a run that needs longer is a real defect, not slowness.
-     */
     private static final Duration TERMINAL_WAIT = Duration.ofSeconds(10);
-
-    /** Sampling step for the post-terminal quiescence check. */
     private static final Duration QUIESCENCE_SAMPLE = Duration.ofMillis(250);
-
-    /** Upper bound for the quiescence check (after the terminal wait). */
     private static final Duration QUIESCENCE_BUDGET = Duration.ofSeconds(5);
-
     private SpawnTestSupport() {
     }
-
     static void seedAgentInvocation(McpInvocationRepository invocations, String sessionId, String runId,
                                     String workspaceId, String userId, String toolCallId, String toolName,
                                     String argumentsPreview) {
@@ -54,57 +35,10 @@ final class SpawnTestSupport {
         invocation.setArgumentsPreview(argumentsPreview);
         invocations.saveAndFlush(invocation);
     }
-
-    /**
-     * Delete the execution-domain rows of one workspace.
-     *
-     * <p>The three DELETEs below run as three autocommit statements, and
-     * {@code mcp_dispatch_history.invocation_id} is a RESTRICT foreign key into
-     * {@code mcp_invocations}. A chat run that is still converging writes its last
-     * history transitions from the terminal path (and from the {@code afterCommit}
-     * stranded-invocation sweep, {@code ChatRunTerminalService.settleStrandedInvocationsAfterCommit}),
-     * so deleting without waiting can re-create a row between statement 1 and statement 3:
-     *
-     * <pre>
-     * DELETE FROM mcp_invocations ... violates foreign key constraint
-     * "mcp_dispatch_history_invocation_id_fkey"
-     * </pre>
-     *
-     * <p>The fix is to wait for the state that makes the delete safe, not to weaken the
-     * constraint: {@code ON DELETE CASCADE}, {@code session_replication_role}, dropping the
-     * FK or a retry loop would all hide a genuine "the run had not settled" race and let the
-     * next test inherit the mess.
-     *
-     * <ol>
-     *   <li>primary gate: no run of this workspace is in a non-terminal status
-     *       (terminal set owned by {@link ChatRunRepository#TERMINAL_STATUSES});</li>
-     *   <li>secondary gate: the three table counts for this workspace are identical across
-     *       two consecutive {@link #QUIESCENCE_SAMPLE} samples, which covers the post-terminal
-     *       asynchronous writers that do not update {@code chat_runs}.</li>
-     * </ol>
-     *
-     * <p>Both gates fail loudly with a snapshot (run ids/statuses, table counts, newest
-     * history rows) instead of retrying silently.
-     */
     static void clearForWorkspace(McpInvocationRepository invocations, JdbcTemplate jdbc,
                                   String workspaceId) {
         clearForWorkspace(invocations, jdbc, workspaceId, List.of());
     }
-
-    /**
-     * Same cleanup, with the run ids this fixture leaves non-terminal <em>on purpose</em>
-     * declared up front.
-     *
-     * <p>The primary gate above means "no run of this workspace is non-terminal". Several spawn
-     * fixtures insert a {@code running} parent run that is never terminalised, because a live parent
-     * is exactly what they exercise (delegation budget / depth / fork / cancel), so an unconditional
-     * workspace-wide wait can never be satisfied for them. The scope is narrowed, the judgement is
-     * not weakened: the gate still waits for every run the caller did <em>not</em> declare, and a
-     * non-terminal run outside the declaration still fails loudly with its id in the message.
-     *
-     * @param deliberatelyUnsettledRunIds run ids this fixture leaves non-terminal on purpose; an
-     *     empty collection (also the 3-argument overload) keeps the original workspace-wide wait
-     */
     static void clearForWorkspace(McpInvocationRepository invocations, JdbcTemplate jdbc,
                                   String workspaceId, Collection<String> deliberatelyUnsettledRunIds) {
         awaitRunsSettled(jdbc, workspaceId, deliberatelyUnsettledRunIds);
@@ -118,7 +52,6 @@ final class SpawnTestSupport {
                 workspaceId);
         jdbc.update("DELETE FROM mcp_invocations WHERE CAST(workspace_id AS VARCHAR) = ?", workspaceId);
     }
-
     private static void awaitRunsSettled(JdbcTemplate jdbc, String workspaceId,
                                          Collection<String> deliberatelyUnsettledRunIds) {
         List<String> declared = List.copyOf(deliberatelyUnsettledRunIds);
@@ -135,7 +68,6 @@ final class SpawnTestSupport {
                     + ", declaredDeliberatelyUnsettled=" + declared
                     + ", snapshot: " + snapshot(jdbc, workspaceId) + ")", e);
         }
-
         List<Long> previous = tableCounts(jdbc, workspaceId);
         long deadline = System.nanoTime() + QUIESCENCE_BUDGET.toNanos();
         while (System.nanoTime() < deadline) {
@@ -156,11 +88,6 @@ final class SpawnTestSupport {
                 + "; something is still writing after the run reached a terminal status"
                 + " (snapshot: " + snapshot(jdbc, workspaceId) + ")");
     }
-
-    /**
-     * The primary-gate predicate. Every non-terminal run of the workspace is in scope
-     * unless the caller declared it deliberately unsettled; {@code args} is filled in query order.
-     */
     private static String activeRunsCondition(List<String> declared, List<Object> args, String workspaceId) {
         StringBuilder condition = new StringBuilder("CAST(workspace_id AS VARCHAR) = ?")
                 .append(" AND status NOT IN (").append(placeholders(ChatRunRepository.TERMINAL_STATUSES)).append(")");
@@ -172,25 +99,19 @@ final class SpawnTestSupport {
         }
         return condition.toString();
     }
-
-    /** {@code id=status} of the runs the gate is waiting for; empty when it may proceed. */
     private static List<String> unsettledRuns(JdbcTemplate jdbc, String workspaceId, List<String> declared) {
         List<Object> args = new ArrayList<>();
         String sql = "SELECT CAST(id AS VARCHAR) || '=' || status FROM chat_runs WHERE "
                 + activeRunsCondition(declared, args, workspaceId) + " ORDER BY created_at";
         return jdbc.query(sql, (rs, rowNum) -> rs.getString(1), args.toArray());
     }
-
     private static String placeholders(List<String> values) {
         return String.join(", ", Collections.nCopies(values.size(), "?"));
     }
-
     private static long count(JdbcTemplate jdbc, String sql, List<Object> args) {
         Long value = jdbc.queryForObject(sql, Long.class, args.toArray());
         return value == null ? 0L : value;
     }
-
-    /** history rows / attempts rows / invocations rows, in that order. */
     private static List<Long> tableCounts(JdbcTemplate jdbc, String workspaceId) {
         return List.of(
                 count(jdbc, "SELECT COUNT(*) FROM mcp_dispatch_history WHERE invocation_id IN "
@@ -202,7 +123,6 @@ final class SpawnTestSupport {
                 count(jdbc, "SELECT COUNT(*) FROM mcp_invocations WHERE CAST(workspace_id AS VARCHAR) = ?",
                         List.of(workspaceId)));
     }
-
     private static String snapshot(JdbcTemplate jdbc, String workspaceId) {
         List<String> runs = jdbc.query(
                 "SELECT CAST(id AS VARCHAR) || '=' || status FROM chat_runs WHERE CAST(workspace_id AS VARCHAR) = ?"

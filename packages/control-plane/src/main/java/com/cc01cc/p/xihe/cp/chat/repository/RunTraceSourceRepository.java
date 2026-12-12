@@ -3,7 +3,6 @@ package com.cc01cc.p.xihe.cp.chat.repository;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.Query;
 import org.springframework.stereotype.Repository;
-
 import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.sql.Timestamp;
@@ -14,10 +13,8 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
-/** Bounded, allowlist-only reads for the Run Trace projection. */
 @Repository
 public class RunTraceSourceRepository {
-
     private static final String CONTEXT_EVENT_SOURCE = "context_event";
     private static final String PROVIDER_ATTEMPT_SOURCE = "provider_attempt";
     private static final String MCP_INVOCATION_SOURCE = "mcp_invocation";
@@ -30,7 +27,6 @@ public class RunTraceSourceRepository {
             + "WHEN j.status = 'running' AND j.started_at IS NOT NULL AND j.started_at <= :asOf "
             + "THEN j.started_at WHEN j.status IN ('pending', 'queued') THEN j.created_at "
             + "ELSE j.updated_at END)";
-
     private static final String CONTEXT_EVENT_SQL = "SELECT e.id::text, e.event_type, e.created_at, "
             + "CASE WHEN e.event_type IN ('tool.called', 'tool.result') "
             + "THEN COALESCE(e.payload #>> '{toolCallId}', e.payload #>> '{call_id}') END, "
@@ -84,31 +80,20 @@ public class RunTraceSourceRepository {
             + "e.payload #>> '{call_id}') AND p.created_at <= :asOf) = 1 ELSE TRUE END "
             + "FROM context_events e WHERE e.correlation_id = :runId "
             + "AND e.created_at <= :asOf "
-            // `assistant.responded` is a run-outcome marker with no
-            // correlation facts of its own; the terminal outcome is already carried by
-            // chat_run/run.lifecycle. Leaving it unmapped degraded trace completeness to
-            // `partial` for every normally answered run, so it is explicitly excluded
-            // instead of becoming a new event kind.
             + "AND e.event_type <> 'assistant.responded' "
             + "AND (e.event_type NOT IN ('tool.called', 'tool.result') OR NOT EXISTS ("
             + "SELECT 1 FROM mcp_invocations i WHERE i.run_id = CAST(:runId AS uuid) "
             + "AND i.created_at <= :asOf AND i.started_at <= :asOf "
             + "AND i.tool_call_id::text = COALESCE(e.payload #>> '{toolCallId}', "
             + "e.payload #>> '{call_id}')))";
-
     private static final String PROVIDER_ATTEMPT_TIME = "CASE WHEN a.ended_at IS NOT NULL "
             + "AND a.ended_at <= :asOf THEN a.ended_at ELSE a.started_at END";
-
     private static final String MCP_INVOCATION_TIME = "CASE WHEN i.finished_at IS NOT NULL "
             + "AND i.finished_at <= :asOf THEN i.finished_at ELSE i.started_at END";
-
     private final EntityManager entityManager;
-
     public RunTraceSourceRepository(EntityManager entityManager) {
         this.entityManager = entityManager;
     }
-
-    /** Read only identity fields needed to authorize the Run before other sources. */
     public Optional<RunIdentity> readRunIdentity(UUID runId) {
         String sql = "SELECT r.id::text, r.session_id::text, r.user_id::text, r.workspace_id::text "
                 + "FROM chat_runs r WHERE r.id = CAST(:runId AS uuid)";
@@ -123,11 +108,6 @@ public class RunTraceSourceRepository {
         return Optional.of(new RunIdentity(UUID.fromString(string(row[0])), string(row[1]),
                 string(row[2]), string(row[3])));
     }
-
-    /**
-     * Read only the ChatRun columns required by Trace and allowlisted scalar
-     * configuration provenance. The JSONB snapshot itself is never selected.
-     */
     public Optional<RunMetadata> readRunMetadata(UUID runId) {
         String sql = "SELECT r.id::text, r.session_id::text, r.user_id::text, r.workspace_id::text, "
                 + "r.provider, r.model, r.status, r.terminal_at, r.terminal_outcome, r.error_code, "
@@ -158,11 +138,6 @@ public class RunTraceSourceRepository {
                 number(row[12]), string(row[13]), string(row[14]), string(row[15]),
                 string(row[16]), string(row[17])));
     }
-
-    /**
-     * Read the trace-safe context facts. JSONB is queried only through explicit
-     * scalar paths; the raw payload column is never selected into application memory.
-     */
     public List<SourceRecord> readContextEvents(UUID runId, Instant asOf,
                                                 Cursor cursor, int maxRows) {
         String sql = CONTEXT_EVENT_SQL + afterCursor(CONTEXT_EVENT_SOURCE,
@@ -228,7 +203,6 @@ public class RunTraceSourceRepository {
         }
         return result;
     }
-
     public List<SourceRecord> readProviderAttempts(UUID runId, Instant asOf,
                                                    Cursor cursor, int maxRows) {
         String sql = "SELECT a.attempt_id::text, " + PROVIDER_ATTEMPT_TIME + ", "
@@ -266,7 +240,6 @@ public class RunTraceSourceRepository {
         }
         return result;
     }
-
     public List<SourceRecord> readMcpInvocations(UUID runId, Instant asOf,
                                                  Cursor cursor, int maxRows) {
         String sql = "SELECT i.id::text, i.tool_call_id::text, i.tool_name, "
@@ -303,7 +276,6 @@ public class RunTraceSourceRepository {
         }
         return result;
     }
-
     public List<SourceRecord> readRuntimeJobs(UUID runId, Instant asOf,
                                               Cursor cursor, int maxRows) {
         List<SourceRecord> result = new ArrayList<>(readRuntimeJobHistory(runId, asOf, cursor, maxRows));
@@ -315,11 +287,6 @@ public class RunTraceSourceRepository {
         }
         return result;
     }
-
-    /**
-     * Detects possible same-Session jobs with no Run link without projecting them as
-     * Run events. Only immutable creation time and the nullable correlation are read.
-     */
     public boolean hasUnlinkedRuntimeJobCandidate(UUID sessionId, Instant runCreatedAt,
                                                   Instant runWindowEnd, Instant asOf) {
         String sql = "SELECT EXISTS (SELECT 1 FROM workspace_jobs j "
@@ -337,7 +304,6 @@ public class RunTraceSourceRepository {
         }
         throw new IllegalStateException("Run Trace coverage query returned an invalid result");
     }
-
     private List<SourceRecord> readRuntimeJobHistory(UUID runId, Instant asOf,
                                                      Cursor cursor, int maxRows) {
         String sql = "SELECT h.id::text, j.id::text, h.to_status, h.created_at, h.error_code, "
@@ -363,7 +329,6 @@ public class RunTraceSourceRepository {
         }
         return result;
     }
-
     private List<SourceRecord> readRuntimeJobsWithoutHistory(UUID runId, Instant asOf,
                                                              Cursor cursor, int maxRows) {
         if (maxRows <= 0) {
@@ -404,7 +369,6 @@ public class RunTraceSourceRepository {
         }
         return result;
     }
-
     private static String runtimeStatus(String status) {
         if (status == null) {
             return "unknown";
@@ -418,14 +382,12 @@ public class RunTraceSourceRepository {
             default -> "unknown";
         };
     }
-
     private static boolean isTerminalRuntimeJobStatus(String status) {
         return switch (status) {
             case "succeeded", "completed", "failed", "timeout", "cancelled", "orphaned", "interrupted" -> true;
             default -> false;
         };
     }
-
     private static String afterCursor(String source, String timeExpression,
                                       String idExpression, Cursor cursor) {
         if (cursor == null) {
@@ -440,7 +402,6 @@ public class RunTraceSourceRepository {
                 + sourceLiteral + " = " + cursorSource + " AND " + sourceId + " > "
                 + cursorId + "))))";
     }
-
     private static void bindCursor(Query query, Cursor cursor) {
         if (cursor != null) {
             query.setParameter("cursorAt", cursor.occurredAt())
@@ -448,13 +409,11 @@ public class RunTraceSourceRepository {
                     .setParameter("cursorId", cursor.sourceRecordId());
         }
     }
-
     private static List<Object[]> rows(Query query) {
         @SuppressWarnings("unchecked")
         List<Object[]> rows = query.getResultList();
         return rows;
     }
-
     private static String safeToolName(String toolName) {
         if (toolName == null || toolName.isBlank() || toolName.length() > 128
                 || !toolName.matches("[A-Za-z0-9_.:-]+")) {
@@ -462,7 +421,6 @@ public class RunTraceSourceRepository {
         }
         return toolName;
     }
-
     private static String safeToolCallId(String toolCallId) {
         if (toolCallId == null || toolCallId.isBlank() || toolCallId.length() > 128
                 || !toolCallId.matches("[A-Za-z0-9_.:-]+")) {
@@ -470,7 +428,6 @@ public class RunTraceSourceRepository {
         }
         return toolCallId;
     }
-
     public static String safeErrorCode(String errorCode) {
         if (errorCode == null || errorCode.isBlank() || errorCode.length() > 64
                 || !errorCode.matches("[A-Za-z0-9_.:-]+")) {
@@ -478,11 +435,9 @@ public class RunTraceSourceRepository {
         }
         return errorCode;
     }
-
     private static String string(Object value) {
         return value == null ? null : value.toString();
     }
-
     private static Instant instant(Object value) {
         if (value instanceof Instant instant) {
             return instant;
@@ -495,22 +450,18 @@ public class RunTraceSourceRepository {
         }
         throw new IllegalStateException("Run Trace source returned an invalid timestamp");
     }
-
     private static Instant nullableInstant(Object value) {
         return value == null ? null : instant(value);
     }
-
     private static Long number(Object value) {
         if (value instanceof Number number) {
             return number.longValue();
         }
         return null;
     }
-
     private static Long nonNegative(Long value) {
         return value != null && value >= 0 ? value : null;
     }
-
     private static Long nonNegativeLong(Object value) {
         if (value == null) {
             return null;
@@ -525,8 +476,6 @@ public class RunTraceSourceRepository {
             return null;
         }
     }
-
-    /** Safe normalized fields only; no payload, preview, result, or runtime state. */
     public record RunMetadata(UUID id, String sessionId, String userId, String workspaceId,
                               String provider, String model, String status, Instant terminalAt,
                               String terminalOutcome, String errorCode, Instant createdAt,
@@ -535,10 +484,8 @@ public class RunTraceSourceRepository {
                               String contextTemplateVersion, String apiTypeId,
                               String apiTypeVersion) {
     }
-
     public record RunIdentity(UUID id, String sessionId, String userId, String workspaceId) {
     }
-
     public record SourceRecord(String source, String sourceRecordId, Instant occurredAt,
                                String kind, String status, Long durationMs, String errorCode,
                                String providerId, String modelId, Long inputTokens,
@@ -546,7 +493,6 @@ public class RunTraceSourceRepository {
                                String toolName, String runtimeJobId, boolean mappingKnown,
                                boolean pairingComplete) {
     }
-
     public record Cursor(Instant occurredAt, String source, String sourceRecordId) {
     }
 }

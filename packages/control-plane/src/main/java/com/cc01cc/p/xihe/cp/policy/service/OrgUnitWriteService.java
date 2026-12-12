@@ -15,55 +15,24 @@ import org.springframework.dao.DataAccessException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
 import java.sql.SQLException;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-/**
- * Create / rename / move, the three write endpoints.
- *
- * <p><b>Refusals come from the database where the database can judge</b>, and are translated here
- * rather than re-decided:</p>
- *
- * <ul>
- *   <li><b>Ring</b> — the cycle trigger raises SQLSTATE `XH001` inside the statement that changes
- *       `parent_id`. That is the authoritative refusal: a service-side pre-check alone would be a
- *       check that a forgotten code path (a future bulk move, a script) could skip. The pre-check
- *       below exists <b>only</b> to give the readable 422 without waiting for the constraint, and
- *       the trigger still catches anything it misses.</li>
- *   <li><b>Sibling name</b> — `uq_org_units_sibling_name` is `UNIQUE NULLS NOT DISTINCT
- *       (parent_id, name)`, so two roots cannot share a name. A duplicate is `409`, never a
- *       second row: a UI hint cannot repair two units with one name — it can only say "exists",
- *       and the user wants "only one".</li>
- * </ul>
- *
- * <p>Scope and atom come from {@link OrgUnitAccess}, the same resolver the read face uses — so a
- * non-member's write attempt is a <b>404</b> (not 403) exactly as on the read face. Collapsing
- * this into a `@PreAuthorize` would turn that 404 into a 403, and a test pins the difference.</p>
- */
 @Service
 public class OrgUnitWriteService {
-
     public static final String MANAGE_ATOM = ToolFaceRegistry.ACTION_MANAGE_ORG_UNITS;
-
-    /** The delete audit action; named here so a test can pin the durable row, not just a log line. */
     public static final String DELETE_AUDIT_EVENT = "org_unit_deleted";
-
     private static final Logger logger = LoggerFactory.getLogger(OrgUnitWriteService.class);
-
-    /** PostgreSQL SQLSTATE raised by the cycle trigger on `org_units`. */
     private static final String CYCLE_SQLSTATE = "XH001";
     private static final String UNIQUE_VIOLATION_SQLSTATE = "23505";
     private static final String FOREIGN_KEY_VIOLATION_SQLSTATE = "23503";
-
     private final OrgUnitReadRepository units;
     private final OrgUnitWriteRepository writer;
     private final OrgUnitAccess access;
     private final AuditLogger audit;
     private final ObjectMapper objectMapper;
-
     public OrgUnitWriteService(OrgUnitReadRepository units, OrgUnitWriteRepository writer,
                                OrgUnitAccess access, AuditLogger audit, ObjectMapper objectMapper) {
         this.units = units;
@@ -72,7 +41,6 @@ public class OrgUnitWriteService {
         this.audit = audit;
         this.objectMapper = objectMapper;
     }
-
     @Transactional
     public OrgUnitWireView.Created create(String nameValue, String parentIdValue) {
         OrgUnitAccess.Scope scope = access.resolve(MANAGE_ATOM);
@@ -98,7 +66,6 @@ public class OrgUnitWriteService {
         }
         return new OrgUnitWireView.Created(id, path);
     }
-
     @Transactional
     public OrgUnitWireView.Node rename(String unitIdValue, String nameValue) {
         OrgUnitAccess.Scope scope = access.resolve(MANAGE_ATOM);
@@ -111,15 +78,10 @@ public class OrgUnitWriteService {
         }
         return node(unit.id(), name, unit.parentId(), unit.depth(), unit.kind());
     }
-
     @Transactional
     public OrgUnitWireView.Node move(String unitIdValue, String parentIdValue) {
         OrgUnitAccess.Scope scope = access.resolve(MANAGE_ATOM);
         OrgUnitReadRepository.UnitRow unit = require(unitIdValue, scope);
-        // The central group is the one node whose position decides where
-        // grant inheritance stops. A move is a structural change to that decision, so it is refused
-        // here as an operator error rather than allowed to silently reshape the authorization tree.
-        // Renaming stays allowed: only the kind is frozen, the name stays editable.
         requireNotCentral(unit, "move");
         UUID parentId = OrgUnitAccess.parseUuid(parentIdValue, "INVALID_ORG_UNIT_ID");
         String parentPath = null;
@@ -130,8 +92,6 @@ public class OrgUnitWriteService {
             scope.requireWithin(parent.path());
             parentPath = parent.path();
             newDepth = parent.depth() + 1;
-            // Readable 422 without waiting for the trigger. The trigger remains the judgement: this
-            // check is only "say it nicely when we can already see it".
             if (OrgUnitAccess.within(parent.path(), unit.path())) {
                 throw new CpApiException(HttpStatus.UNPROCESSABLE_ENTITY, "ORG_UNIT_CYCLE",
                         "an org unit cannot become a child of itself or of its own descendant");
@@ -147,33 +107,11 @@ public class OrgUnitWriteService {
         }
         return node(unit.id(), unit.name(), parentId, newDepth, unit.kind());
     }
-
-    /**
-     * Delete an <b>empty</b> org unit.
-     *
-     * <p><b>Cascade contract, stated rather than implied.</b> A unit is deletable only when it has
-     * no direct children and no members; both answers are counted and returned to the caller in the
-     * 409 problem body (`childCount` / `memberCount`) before anything is written. The alternative —
-     * deleting the subtree and its members in one statement — would let one click delete people's
-     * governance scope, which is not what an org-tree delete should mean. Preset bindings are the
-     * one thing that <b>does</b> go with the unit: they are configuration of the unit itself
-     * (`org_unit_preset_bindings` declares `ON DELETE CASCADE`) and a preset binding without a unit
-     * has no meaning. Their ids are captured in the audit row before the cascade runs, so "what
-     * disappeared" is still readable after the rows are gone.</p>
-     *
-     * <p>The database remains the judgement behind the readable refusal: the schema declares
-     * `ON DELETE RESTRICT` for `parent_id` and `org_unit_members`, so a raced-in child or member
-     * (or a future caller that skips this check) gets refused by PostgreSQL; that racing case is
-     * translated back into the same 409 rather than surfacing as a 500.</p>
-     */
     @Transactional
     public void delete(String unitIdValue) {
         OrgUnitAccess.Scope scope = access.resolve(MANAGE_ATOM);
         OrgUnitReadRepository.UnitRow unit = require(unitIdValue, scope);
-        // Same argument as move(): deleting the central group would leave a tree whose remaining
-        // units inherit past where the stop used to be, with nothing left to say so.
         requireNotCentral(unit, "delete");
-
         int childCount = writer.countChildren(unit.id());
         int memberCount = writer.countMembers(unit.id());
         if (childCount > 0 || memberCount > 0) {
@@ -183,7 +121,6 @@ public class OrgUnitWriteService {
             throw new CpApiException(HttpStatus.CONFLICT, code, detail)
                     .withExtra(Map.of("childCount", childCount, "memberCount", memberCount));
         }
-
         List<UUID> presetIds = writer.presetBindingIds(unit.id());
         try {
             writer.delete(unit.id());
@@ -196,7 +133,6 @@ public class OrgUnitWriteService {
             }
             throw e;
         }
-
         ObjectNode detail = objectMapper.createObjectNode();
         detail.put("name", unit.name());
         detail.put("parentId", unit.parentId() == null ? null : unit.parentId().toString());
@@ -206,7 +142,6 @@ public class OrgUnitWriteService {
         audit.recordInstanceDurableChange(access.currentActorId(), DELETE_AUDIT_EVENT, "org_unit",
                 unit.id().toString(), detail.toString());
     }
-
     private OrgUnitReadRepository.UnitRow require(String unitIdValue, OrgUnitAccess.Scope scope) {
         UUID unitId = OrgUnitAccess.parseUuid(unitIdValue, "INVALID_ORG_UNIT_ID");
         if (unitId == null) {
@@ -218,40 +153,22 @@ public class OrgUnitWriteService {
         scope.requireWithin(unit.path());
         return unit;
     }
-
     private static OrgUnitWireView.Node node(UUID id, String name, UUID parentId, int depth,
                                              String kind) {
         return new OrgUnitWireView.Node(id, name, parentId, depth, false, kind);
     }
-
-    /**
-     * A root sits above every unit, so creating one (or promoting a unit to a root) is an
-     * instance-level act: a member's scope is its own subtree, and a unit outside that subtree is not
-     * something it may create. Without this check the create endpoint would be the one write that
-     * escapes the governance scope.
-     */
     private static void requireRootScope(OrgUnitAccess.Scope scope) {
         if (!scope.wholeTree()) {
             throw new CpApiException(HttpStatus.FORBIDDEN, "FORBIDDEN",
                     "only an instance-level holder may create or promote a root unit");
         }
     }
-
-    /**
-     * Refuse a structural write against a central group.
-     *
-     * <p>The kind is frozen: an operator may rename the central group but may not move or delete
-     * it. Enforced here rather than in a database constraint because the refusal has to carry a
-     * readable reason and a stable code; the database's job (single-central, closed vocabulary) is
-     * already covered by its own constraints.</p>
-     */
     private static void requireNotCentral(OrgUnitReadRepository.UnitRow unit, String operation) {
         if (unit.kind() != null && OrgUnitKind.parse(unit.kind()).stopsGrantInheritance()) {
             throw new CpApiException(HttpStatus.CONFLICT, "ORG_UNIT_CENTRAL_IMMUTABLE",
                     "the central org unit cannot be " + operation + "d; only its name may change");
         }
     }
-
     private static String requireName(String value) {
         if (value == null || value.isBlank()) {
             throw new CpApiException(HttpStatus.BAD_REQUEST, "INVALID_ORG_UNIT_NAME",
@@ -264,24 +181,9 @@ public class OrgUnitWriteService {
         }
         return trimmed;
     }
-
-    /** ltree labels are UUIDs without hyphens; the CHECK enforces one spelling. */
     private static String label(UUID id) {
         return id.toString().replace("-", "");
     }
-
-    /**
-     * Translate the two database refusals this batch can produce.
-     *
-     * <p>Why {@link DataAccessException} and not {@link DataIntegrityViolationException}: the cycle
-     * trigger raises SQLSTATE `XH001`, whose class (`XH`) is `X`-for-external, <b>not</b> the
-     * integrity class `23`. Spring's translator therefore does <b>not</b> classify it as an
-     * integrity violation — measured here: the same statement surfaces as
-     * `UncategorizedSQLException`. Catching only the "obvious" type would leave the one refusal
-     * this batch exists for unmapped (a 500 instead of 422) on the path the trigger actually takes.
-     * Everything that is neither of the two states is re-thrown: a NULL or a foreign key the caller
-     * should have checked is a bug, and a friendly 4xx would hide it.</p>
-     */
     private CpApiException translate(DataAccessException exception) {
         SQLException sql = findSqlException(exception);
         if (sql != null && CYCLE_SQLSTATE.equals(sql.getSQLState())) {
@@ -296,7 +198,6 @@ public class OrgUnitWriteService {
         }
         throw exception;
     }
-
     private static SQLException findSqlException(Throwable throwable) {
         Throwable current = throwable;
         while (current != null) {

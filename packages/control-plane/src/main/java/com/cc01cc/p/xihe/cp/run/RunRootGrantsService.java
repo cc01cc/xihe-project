@@ -3,7 +3,6 @@ package com.cc01cc.p.xihe.cp.run;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import org.springframework.stereotype.Service;
-
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -13,27 +12,15 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
-/**
- * The CP-frozen root set of one Run.
- *
- * <p>This service is the single reader of {@code ChatRun.permission_snapshot.roots}.
- * Runtime consumes the result; it never re-resolves grants. A missing run or a
- * non-scoped snapshot returns {@code Optional.empty()} (workspace mode), while a
- * scoped snapshot with no roots returns {@code Optional.of(List.of())} so the
- * caller can fail closed.</p>
- */
 @Service
 public class RunRootGrantsService implements RunRootGrants {
-
     private final RunPermissionSnapshotReader snapshots;
     private final RunWorkspaceRootsReader roots;
     private final ObjectMapper objectMapper;
-
     public RunRootGrantsService(RunPermissionSnapshotReader snapshots,
                                 ObjectMapper objectMapper) {
         this(snapshots, null, objectMapper);
     }
-
     @org.springframework.beans.factory.annotation.Autowired
     public RunRootGrantsService(RunPermissionSnapshotReader snapshots,
                                 RunWorkspaceRootsReader roots,
@@ -42,7 +29,6 @@ public class RunRootGrantsService implements RunRootGrants {
         this.roots = roots;
         this.objectMapper = objectMapper;
     }
-
     private List<Map<String, String>> declaredRootsFor(String runId) {
         if (roots == null) {
             return List.of();
@@ -53,13 +39,6 @@ public class RunRootGrantsService implements RunRootGrants {
         }
         return roots.declaredRootsForRun(workspaceId);
     }
-
-    /**
-     * The frozen run grant is a ceiling, not an expansion: a snapshot written under an older
-     * declaration must never turn a declared {@code read} root into {@code write}. The declared
-     * root set is the current workspace declaration, and the snapshot can only remove roots or
-     * reduce access.
-     */
     private List<Map<String, String>> narrowToDeclaration(List<Map<String, String>> grants,
                                                           Map<String, RootGrantPath> declared) {
         List<Map<String, String>> narrowed = new ArrayList<>();
@@ -73,7 +52,6 @@ public class RunRootGrantsService implements RunRootGrants {
         }
         return List.copyOf(narrowed);
     }
-
     public Optional<List<Map<String, String>>> forRun(String runId) {
         JsonNode snapshot = snapshots.snapshotForRun(runId).orElse(null);
         if (snapshot == null || !"scoped".equals(snapshot.path("isolation").asText(""))) {
@@ -97,31 +75,12 @@ public class RunRootGrantsService implements RunRootGrants {
         }
         return Optional.of(List.copyOf(grants));
     }
-
     private static final Set<String> CWD_TOOLS = Set.of(
             "execute_command", "start_background_process", "terminal_start");
-
     private static final Set<String> GIT_MUTATING_SUBCOMMANDS = Set.of(
             "commit", "add", "rm", "mv", "restore", "reset", "checkout", "merge",
             "rebase", "cherry-pick", "revert", "stash", "tag", "branch",
             "update-ref", "gc", "prune");
-
-    /**
-     * Narrow one tool call inside the Run's frozen result.
-     *
-     * <p>{@code declaredRoots} is the workspace's current declaration, used
-     * only to recover the host path matching a frozen {@code rootId}. The
-     * snapshot remains the authority for <b>which roots and which access</b>
-     * the Run owns; a root that is not frozen is never added, and a frozen
-     * root that no longer has a declaration fails closed. The output keeps the
-     * Runtime wire shape ({@code rootId/access}) and never carries host paths.</p>
-     *
-     * <p>Filesystem tools narrow by their own target path. Command tools
-     * narrow only by an explicit {@code cwd}; without one they keep the whole
-     * frozen set and the caller must record {@code narrowing=run-default}.
-     * A {@code git} mutation additionally needs the independent {@code .git}
-     * root when it is frozen; it is never inferred into the work-tree grant.</p>
-     */
     public Optional<List<Map<String, String>>> forCall(String runId, String toolName,
                                                        JsonNode arguments,
                                                        List<Map<String, String>> declaredRoots) {
@@ -190,8 +149,6 @@ public class RunRootGrantsService implements RunRootGrants {
         }
         return Optional.of(List.copyOf(narrowed));
     }
-
-    /** Per-call grants using the Run's own workspace declaration. */
     public Optional<List<Map<String, String>>> forCall(String runId, String toolName,
                                                        JsonNode arguments) {
         Optional<List<Map<String, String>>> frozen = forRun(runId);
@@ -200,16 +157,11 @@ public class RunRootGrantsService implements RunRootGrants {
         }
         List<Map<String, String>> declared = declaredRootsFor(runId);
         if (declared.isEmpty()) {
-            // No declaration source: a call with no explicit target keeps the
-            // CP-frozen run set as run-default; a target-bearing call cannot be
-            // matched to a path and must fail closed.
             return targetsOf(toolName, arguments).isEmpty()
                     ? frozen : Optional.of(List.of());
         }
         return forCall(runId, toolName, arguments, declared);
     }
-
-    /** Serialized per-call grants using the Run's workspace declaration. */
     public Optional<String> headerForCall(String runId, String toolName, JsonNode arguments) {
         Optional<List<Map<String, String>>> grants = forCall(runId, toolName, arguments);
         if (grants.isEmpty()) {
@@ -221,15 +173,12 @@ public class RunRootGrantsService implements RunRootGrants {
             throw new IllegalStateException("root grants could not be serialized", error);
         }
     }
-
     private record RootGrantPath(String rootId, String path, String access) {
         boolean isGit() {
             return rootId.endsWith(":git") || path.endsWith("/.git");
         }
     }
-
     private record Target(String path, boolean write) {}
-
     private static Map<String, RootGrantPath> declaredByRootId(List<Map<String, String>> roots) {
         Map<String, RootGrantPath> result = new LinkedHashMap<>();
         for (Map<String, String> root : roots) {
@@ -245,7 +194,6 @@ public class RunRootGrantsService implements RunRootGrants {
         }
         return result;
     }
-
     private static List<Target> targetsOf(String toolName, JsonNode arguments) {
         if (arguments == null || !arguments.isObject()) {
             return CWD_TOOLS.contains(toolName) ? List.of() : List.of(new Target("", false));
@@ -278,8 +226,6 @@ public class RunRootGrantsService implements RunRootGrants {
         }
         return targets;
     }
-
-    /** A command's cwd is optional: absent means no narrowing input, not an empty target. */
     private static void addOptional(List<Target> targets, JsonNode args, String key,
                                     boolean write) {
         JsonNode node = args == null ? null : args.get(key);
@@ -292,7 +238,6 @@ public class RunRootGrantsService implements RunRootGrants {
         }
         targets.add(new Target(node.textValue(), write));
     }
-
     private static void add(List<Target> targets, JsonNode args, String key, boolean write) {
         JsonNode node = args == null ? null : args.get(key);
         if (node == null || node.isNull()) {
@@ -305,7 +250,6 @@ public class RunRootGrantsService implements RunRootGrants {
         }
         targets.add(new Target(node.textValue(), write));
     }
-
     private static boolean isGitMutation(JsonNode arguments) {
         if (arguments == null || !arguments.isObject()) {
             return false;
@@ -331,7 +275,6 @@ public class RunRootGrantsService implements RunRootGrants {
         }
         return false;
     }
-
     private static RootGrantPath deepestContaining(
             List<RootGrantPath> roots, String target) {
         RootGrantPath selected = null;
@@ -348,7 +291,6 @@ public class RunRootGrantsService implements RunRootGrants {
         }
         return selected;
     }
-
     private static boolean within(String child, String parent) {
         if (child.equals(parent)) {
             return true;
@@ -356,7 +298,6 @@ public class RunRootGrantsService implements RunRootGrants {
         String prefix = parent.endsWith("/") ? parent : parent + "/";
         return child.startsWith(prefix);
     }
-
     private static String normalizeTarget(String raw, String primary) {
         if (raw == null || raw.isBlank()) {
             return null;
@@ -380,7 +321,6 @@ public class RunRootGrantsService implements RunRootGrants {
                 : primary + normalized;
         return normalize(joined);
     }
-
     private static boolean isGitMetadata(String path) {
         for (String segment : path.split("/")) {
             if (segment.equals(".git")) {
@@ -389,15 +329,12 @@ public class RunRootGrantsService implements RunRootGrants {
         }
         return false;
     }
-
     private static boolean isAbsolute(String normalized) {
         return normalized.startsWith("/")
                 || (normalized.length() >= 3
                 && normalized.charAt(1) == ':'
                 && normalized.charAt(2) == '/');
     }
-
-    /** Windows-style comparison: drive upper, path lower, no `..`. */
     static String normalize(String raw) {
         if (raw == null) {
             return null;
@@ -431,8 +368,6 @@ public class RunRootGrantsService implements RunRootGrants {
         }
         return drive.isEmpty() ? "/" + body : drive + "/" + body;
     }
-
-    /** JSON array for the Runtime MCP header; empty for workspace-mode runs. */
     public Optional<String> headerForRun(String runId) {
         Optional<List<Map<String, String>>> grants = forRun(runId);
         if (grants.isEmpty()) {
@@ -444,7 +379,6 @@ public class RunRootGrantsService implements RunRootGrants {
             throw new IllegalStateException("root grants could not be serialized", error);
         }
     }
-
     @Override
     public Optional<String> workingRootIdForRun(String runId) {
         if (runId == null || runId.isBlank()) {
@@ -453,8 +387,6 @@ public class RunRootGrantsService implements RunRootGrants {
         return snapshots.workingRootIdForRun(runId)
                 .filter(rootId -> !rootId.isBlank());
     }
-
-    /** Serialized per-call grants for the Runtime MCP header. */
     public Optional<String> headerForCall(String runId, String toolName, JsonNode arguments,
                                           List<Map<String, String>> declaredRoots) {
         Optional<List<Map<String, String>>> grants =
@@ -468,5 +400,4 @@ public class RunRootGrantsService implements RunRootGrants {
             throw new IllegalStateException("root grants could not be serialized", error);
         }
     }
-
 }

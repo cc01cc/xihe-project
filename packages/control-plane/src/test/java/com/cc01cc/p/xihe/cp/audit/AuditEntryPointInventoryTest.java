@@ -1,7 +1,6 @@
 package com.cc01cc.p.xihe.cp.audit;
 
 import static org.assertj.core.api.Assertions.assertThat;
-
 import com.tngtech.archunit.core.domain.JavaCall;
 import com.tngtech.archunit.core.domain.JavaClass;
 import com.tngtech.archunit.core.domain.JavaClasses;
@@ -16,18 +15,7 @@ import java.util.Map;
 import java.util.TreeMap;
 import org.junit.jupiter.api.Test;
 
-/**
- * The audit write faces of {@link AuditLogger} must be enumerated from the class itself,
- * never from a hand written list, and call sites must be resolved <b>by receiver type</b>.
- *
- * <p>Why the second half matters: grepping {@code ".record(" } counts every unrelated {@code record}
- * method in the tree, and grepping a method name twice can give two different numbers for the same
- * method. ArchUnit
- * resolves the receiver type from bytecode, so this class is both the instrument and the gate.</p>
- */
 class AuditEntryPointInventoryTest {
-
-    /** Entry points that write; readers are excluded by name and asserted absent from the report. */
     private static final String[] WRITE_ENTRY_POINTS = {
             "record",
             "recordConfigExport",
@@ -37,19 +25,6 @@ class AuditEntryPointInventoryTest {
             "recordDurableChange",
             "recordInstanceDurableChange"
     };
-
-    /**
-     * Read faces are declared here on purpose: the point is that <b>every</b> public method of
-     * {@link AuditLogger} is accounted for, so a newly added write entry point turns this red
-     * instead of silently escaping the inventory.
-     */
-    /**
-     * Where the inventory artefacts go.
-     *
-     * <p>Derived from this class's own code source ({@code <build>/test-classes}), so it follows
-     * {@code -Dxihe.target.dir} / {@code -Dxihe.build.suffix} instead of a hard coded {@code target/}.
-     * {@code -Dxihe.audit.inventory.dir=<dir>} overrides it explicitly.</p>
-     */
     private static Path outputDirectory() throws java.net.URISyntaxException {
         String override = System.getProperty("xihe.audit.inventory.dir");
         if (override != null && !override.isBlank()) {
@@ -59,12 +34,10 @@ class AuditEntryPointInventoryTest {
         Path buildDir = Path.of(location.toURI()).getParent();
         return buildDir != null ? buildDir : Path.of(".");
     }
-
     private static final String[] NON_WRITE_PUBLIC_METHODS = {
             "getRecentRecords", // read face: query the audit table
             "escapeField"       // task-598: static value escaper (task-575), neither writes nor reads a row
     };
-
     @Test
     void auditWriteEntryPointsAreEnumeratedFromTheClassNotFromAGrepList()
             throws IOException, java.net.URISyntaxException {
@@ -72,29 +45,18 @@ class AuditEntryPointInventoryTest {
                 .withImportOption(new ImportOption.DoNotIncludeTests())
                 .importPackages("com.cc01cc.p.xihe.cp");
         JavaClass auditLogger = classes.get(AuditLogger.class);
-
         Map<String, Integer> callSites = new TreeMap<>();
         Map<String, String> callers = new TreeMap<>();
         for (String entry : WRITE_ENTRY_POINTS) {
             callSites.put(entry, 0);
             callers.put(entry, "");
         }
-
-        // The class is the source of truth for `public`: computed before the call scan so a call to a
-        // non-public helper (e.g. the package-private sanitize(), called from its own package's test)
-        // cannot be mistaken for an unregistered entry point.
         java.util.Set<String> declaredPublicMethods = new java.util.HashSet<>();
         for (JavaMethod method : auditLogger.getMethods()) {
             if (method.getModifiers().contains(com.tngtech.archunit.core.domain.JavaModifier.PUBLIC)) {
                 declaredPublicMethods.add(method.getName());
             }
         }
-
-        // The sentinel above hits its own documented branch:
-        // {@code DoNotIncludeTests()} drops the test surface on this toolchain (ArchUnit on Java 25), so the
-        // manual location filter is unnecessary; main-only scope is trusted
-        // to the import option.
-
         int foreign = 0;
         java.util.Set<String> foreignNames = new java.util.TreeSet<>();
         for (JavaClass javaClass : classes) {
@@ -123,9 +85,6 @@ class AuditEntryPointInventoryTest {
                 callers.merge(name, javaClass.getSimpleName() + ":" + call.getSourceCodeLocation().getLineNumber() + ";", String::concat);
             }
         }
-
-        // The class is the source of truth: every declared write method must be in the report, and the
-        // report must not contain entry points the class no longer has.
         java.util.Set<String> registered = new java.util.HashSet<>(java.util.Arrays.asList(WRITE_ENTRY_POINTS));
         registered.addAll(java.util.Arrays.asList(NON_WRITE_PUBLIC_METHODS));
         assertThat(declaredPublicMethods).as(
@@ -136,7 +95,6 @@ class AuditEntryPointInventoryTest {
                 .isSubsetOf(registered);
         assertThat(registered).as("registered methods actually exist on AuditLogger")
                 .isSubsetOf(declaredPublicMethods);
-
         StringBuilder json = new StringBuilder("{\n");
         int total = 0;
         for (Map.Entry<String, Integer> e : callSites.entrySet()) {
@@ -146,15 +104,11 @@ class AuditEntryPointInventoryTest {
         }
         json.append("  \"_total\": ").append(total).append(",\n");
         json.append("  \"_foreignEntryPoints\": ").append(foreign).append("\n}\n");
-
-        // The artefacts follow the real build output, never a hard coded target/. Two lanes
-        // building into different directories must each read their own file.
         Path outputDir = outputDirectory();
         Files.createDirectories(outputDir);
         Path out = outputDir.resolve("audit-entry-points.json");
         Files.writeString(out, json.toString(), StandardCharsets.UTF_8);
         System.out.println("wrote " + out.toAbsolutePath());
-        // Caller detail for the re-classification batches; gitignored build artefact, not evidence.
         Path detail = outputDir.resolve("audit-entry-points-callers.txt");
         StringBuilder sb = new StringBuilder();
         for (Map.Entry<String, String> e : callers.entrySet()) {
@@ -162,7 +116,6 @@ class AuditEntryPointInventoryTest {
         }
         Files.writeString(detail, sb.toString(), StandardCharsets.UTF_8);
         System.out.println("wrote " + detail.toAbsolutePath());
-
         assertThat(total).as("total audit call sites resolved by receiver type").isPositive();
         assertThat(foreign).as("calls to AuditLogger methods outside the write entry-point list: %s",
                 foreignNames).isZero();

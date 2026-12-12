@@ -28,107 +28,58 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
-
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.UUID;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * The delegation budget gate on the real spawn path (real PostgreSQL).
- *
- * <p>Three things can only be proven here, not in a unit test:</p>
- * <ol>
- *   <li><b>Idempotent replay</b> — a replay of the same {@code toolCallId} returns the existing child <em>even
- *       when the budget is full</em>. This is the pin for the gate's position: moving it before the
- *       idempotency replay would refuse retries, and the analysis that put it there would be worth
- *       nothing without an assertion.</li>
- *   <li><b>No side effects</b> — a refusal writes no Session, no ChatRun and no participant row, and the
- *       single {@code agent_spawn_refused} audit row survives the rolled-back business transaction
- *       (it is written outside it). The second half is exactly what a restored
- *       {@code @Transactional(readOnly = true)} on the reader would silently break.</li>
- *   <li><b>No transaction poisoning</b> — the gate reads the policy <em>inside</em> the spawn
- *       transaction; after a refusal the next spawn on the same parent must still commit. If the read
- *       were wrapped in a participating readOnly transaction that throws, the parent transaction would
- *       be marked rollback-only and the next spawn would die with
- *       {@code Transaction silently rolled back}.</li>
- * </ol>
- */
 class DelegationBudgetSpawnIntegrationTest extends AbstractIntegrationTest {
-
     @Autowired
     private ChatSubmissionService submissionService;
-
     @Autowired
     private AgentSpawnExecutionService spawnService;
-
     @Autowired
     private SessionRepository sessionRepository;
-
     @Autowired
     private ChatRunRepository chatRunRepository;
-
     @Autowired
     private AgentPrincipalRepository agentPrincipalRepository;
-
     @Autowired
     private McpInvocationRepository mcpInvocationRepository;
-
     @Autowired
     private WorkspaceAgentRepository workspaceAgentRepository;
-
     @Autowired
     private WorkspaceRepository workspaceRepository;
-
     @Autowired
     private UserRepository userRepository;
-
     @Autowired
     private com.cc01cc.p.xihe.cp.provider.repository.ProviderConnectionRepository providerConnectionRepository;
-
     @Autowired
     private ApiRequestTemplateService apiRequestTemplates;
-
     @Autowired
     private WorkspaceFixture workspaceFixture;
-
     @Autowired
     private ObjectMapper objectMapper;
-
     @Autowired
     private JdbcTemplate jdbcTemplate;
-
     @Autowired
     private ApprovalService approvalService;
-
     @Autowired
     private ChatApprovalRepository approvalRepository;
-
     @Autowired
     private PolicyRevision policyRevision;
-
     private String userId;
     private String workspaceId;
     private UUID principalId;
-
-    /**
-     * The chat runs this fixture creates (parents inserted as {@code running} on purpose and
-     * the spawned children it leaves in flight). {@code cleanFixtures} hands them to the cleanup gate
-     * as the explicitly declared wait scope; a non-terminal run outside this list still fails loud.
-     */
     private final java.util.List<String> fixtureRunIds = new java.util.ArrayList<>();
-
     @AfterEach
     void cleanFixtures() {
         if (workspaceId != null) {
             SpawnTestSupport.clearForWorkspace(mcpInvocationRepository, jdbcTemplate, workspaceId, fixtureRunIds);
             fixtureRunIds.clear();
-            // context_events carries a plain FK to sessions (no cascade): clear it first, otherwise the
-            // session delete fails and the failure masks the real assertion of the next test.
             jdbcTemplate.update("DELETE FROM context_events WHERE session_id IN "
                     + "(SELECT id FROM sessions WHERE CAST(workspace_id AS VARCHAR) = ?)", workspaceId);
             TestWorkspaceCleanup.deleteWorkspaceData(jdbcTemplate, workspaceId);
@@ -151,44 +102,22 @@ class DelegationBudgetSpawnIntegrationTest extends AbstractIntegrationTest {
         workspaceId = null;
         principalId = null;
     }
-
-    // --------------------------------------------------------------- INV-8 pin
-
     @Test
     void replayOfTheSameToolCallWinsEvenWhenTheBudgetIsFull() {
         limitTo("{\"maxCount\":1,\"maxDepth\":3}");
         ParentFixture parent = fixture();
-
         ChatSubmissionService.SpawnResult first = spawnDirect(parent);
         assertTrue(sessionCount() >= 2, "the first spawn commits its child Session");
-
-        // The child is in flight, so the tree is at maxCount. The retry of the SAME tool call must still
-        // return that child: the gate is behind the replay, by design.
         ChatSubmissionService.SpawnResult replay = spawnDirect(parent);
         assertEquals(first.runId(), replay.runId(), "a retry must replay the existing child run");
         assertEquals(first.sessionId(), replay.sessionId(), "and the existing child session");
     }
-
-    // ------------------------------------------- a refusal never burns a grant
-
-    /**
-     * 顺序不变式（后半条）：the budget gate sits <b>before</b>
-     * {@code consumeApprovedGrant}, so a refusal must not burn the user's one-shot approval. The test
-     * is built so it goes red if {@code requireWithinBudget} is moved after the consume call: the
-     * grant is a genuinely consumable manual-mode one-shot for exactly this invocation (proven at the
-     * end), and the refusal is a pure budget refusal ({@code count_exceeded}).
-     */
     @Test
     void aBudgetRefusalDoesNotConsumeTheOneShotApproval() {
         limitTo("{\"maxCount\":1,\"maxDepth\":3}");
-        // Fill the root tree's only slot from a second parent Run under the SAME root Session,
-        // then attempt a spawn from this parent Run. The refused call must therefore be the
-        // tree's second live spawn, never this Run's second child (which the per-Run single-child
-        // gate would answer first).
         ParentFixture parent = fixture();
         ParentFixture slotFiller = fixtureFrom(parent.parentSessionId(), "{\"prompt\":\"slot filler\"}");
         spawnDirect(slotFiller);
-
         String firstToolCallId = UUID.randomUUID().toString();
         SpawnTestSupport.seedAgentInvocation(mcpInvocationRepository,
                 parent.parentSessionId(), parent.parentRunId(), workspaceId, userId,
@@ -198,12 +127,10 @@ class DelegationBudgetSpawnIntegrationTest extends AbstractIntegrationTest {
         UUID grantId = oneShotSpawnGrant(parent, invocation.authorizationBody());
         int sessionsBefore = sessionCount();
         int runsBefore = runCount();
-
         DelegationRefusedException refused = assertThrows(DelegationRefusedException.class,
                 () -> spawnService.execute(invocation,
                         new ChatSubmissionService.SpawnAuthorization(invocation.authorizationBody(),
                                 grantId.toString(), null)));
-
         assertEquals("DELEGATION_LIMIT_EXCEEDED", refused.getCode());
         assertTrue(refused.auditDetail().contains("\"reason\":\"count_exceeded\""),
                 refused.auditDetail());
@@ -211,22 +138,15 @@ class DelegationBudgetSpawnIntegrationTest extends AbstractIntegrationTest {
         assertEquals(runsBefore, runCount(), "a refusal creates no child ChatRun");
         assertNull(grantConsumedAt(grantId),
                 "the budget gate is BEFORE consumeApprovedGrant: a refusal must never burn the grant");
-        // The NULL above only proves the ordering if the grant was consumable at all — consume it now.
         assertTrue(approvalService.consumeApprovedGrant(grantId.toString(), userId, workspaceId,
                         parent.parentSessionId(), ChatSubmissionService.SPAWN_TOOL_NAME,
                         invocation.authorizationBody()),
                 "the refused attempt left the one-shot grant untouched and still usable");
     }
-
-    // ------------------------------------------------- INV-1 + INV-7 (audit)
-
     @Test
     void refusedSpawnWritesNothingButOneDurableAuditRow() {
         limitTo("{\"maxCount\":1,\"maxDepth\":3}");
         ParentFixture parent = fixture();
-        // The budget is charged per root tree, so fill this root's only slot from a second parent
-        // Run. The parent under test must still make its FIRST spawn attempt; otherwise the per-Run
-        // single-child gate would answer first and this case would stop pinning the audit path.
         ParentFixture slotFiller = fixtureFrom(parent.parentSessionId(), "{\"prompt\":\"slot filler\"}");
         spawnDirect(slotFiller);
         String firstToolCallId = UUID.randomUUID().toString();
@@ -236,13 +156,11 @@ class DelegationBudgetSpawnIntegrationTest extends AbstractIntegrationTest {
         int sessionsBefore = sessionCount();
         int runsBefore = runCount();
         int refusedAuditsBefore = refusedAuditCount();
-
         ChatSubmissionService.SpawnInvocation invocation =
                 submissionService.prepareSpawnInvocation(parent.parentRunId(), firstToolCallId);
         DelegationRefusedException refused = assertThrows(DelegationRefusedException.class,
                 () -> spawnService.execute(invocation,
                         new ChatSubmissionService.SpawnAuthorization(invocation.authorizationBody(), null, null)));
-
         assertEquals("DELEGATION_LIMIT_EXCEEDED", refused.getCode());
         assertTrue(refused.auditDetail().contains("\"reason\":\"count_exceeded\""), refused.auditDetail());
         assertEquals(sessionsBefore, sessionCount(), "a refusal creates no child Session");
@@ -258,16 +176,11 @@ class DelegationBudgetSpawnIntegrationTest extends AbstractIntegrationTest {
         assertTrue(detail.contains("count_exceeded"), "the audit names the reason: " + detail);
         assertTrue(!detail.contains("refused\""), "the audit must not carry the prompt: " + detail);
     }
-
-    // --------------------------------------------- no transaction poisoning
-
     @Test
     void aRefusalDoesNotPoisonTheNextSpawnTransaction() {
         limitTo("{\"maxDepth\":1}");
         ParentFixture parent = fixture();
         ChatSubmissionService.SpawnResult child = spawnDirect(parent);
-
-        // The child session is depth 1, so a spawn from it would be depth 2 -> refused.
         ParentFixture grandChild = fixtureFrom(child.sessionId(), "{\"prompt\":\"too deep\"}");
         int runsBefore = runCount();
         ChatSubmissionService.SpawnInvocation refusedInvocation =
@@ -277,27 +190,12 @@ class DelegationBudgetSpawnIntegrationTest extends AbstractIntegrationTest {
                         new ChatSubmissionService.SpawnAuthorization(
                                 refusedInvocation.authorizationBody(), null, null)));
         assertEquals(runsBefore, runCount(), "the refused attempt left no run behind");
-
-        // Relax the policy, then spawn again from the same parent: this proves the earlier refusal (whose
-        // exception was caught inside a transaction that read the policy) did not mark anything
-        // rollback-only.
         limitTo("{\"maxDepth\":3}");
         ChatSubmissionService.SpawnResult allowed = spawnDirect(grandChild);
         assertEquals(runsBefore + 1, runCount(), "the follow-up spawn commits normally");
         ChatRun committed = chatRunRepository.findById(UUID.fromString(allowed.runId())).orElseThrow();
         assertEquals(grandChild.parentRunId(), committed.getWaitingOnRunId());
     }
-
-    // ------------------------------------------------- wait-scope pin
-
-    /**
-     * The wait scope is narrowed, the judgement is not.
-     *
-     * <p>A run the fixture did <em>not</em> declare (here: a plain {@code running} row this test never
-     * terminalises and never registers) must still make the cleanup gate fail loudly and name that
-     * run id. Without this pin the scoped wait could degenerate into "wait for nothing" and the whole
-     * workspace-wide protection would be gone.
-     */
     @Test
     void anUndeclaredNonTerminalRunStillFailsLoudBeforeCleanup() {
         ensureWorkspace();
@@ -311,23 +209,15 @@ class DelegationBudgetSpawnIntegrationTest extends AbstractIntegrationTest {
                 strayRunId, straySession.getId().toString(), userId, workspaceId,
                 "spawn-settle-scope-submit-" + strayRunId, "spawn-settle-scope-hash-" + strayRunId,
                 "provider", "model", "workspace", "running"));
-
         AssertionError error = assertThrows(AssertionError.class,
                 () -> SpawnTestSupport.clearForWorkspace(mcpInvocationRepository, jdbcTemplate, workspaceId,
                         java.util.List.copyOf(fixtureRunIds)),
                 "an undeclared non-terminal run must still fail the cleanup gate loudly");
         assertTrue(error.getMessage().contains(strayRunId),
                 "the fail-loud message must name the undeclared run, got: " + error.getMessage());
-
-        // Let the @AfterEach cleanup proceed: this pin is about the gate, not about leaving the
-        // workspace dirty for the next test.
         jdbcTemplate.update("UPDATE chat_runs SET status = 'failed' WHERE id = CAST(? AS UUID)", strayRunId);
     }
-
-    // -------------------------------------------------------------- fixtures
-
     private record ParentFixture(String parentSessionId, String parentRunId, String toolCallId) {}
-
     private void limitTo(String policyJson) {
         ensureWorkspace();
         AgentPrincipal principal = agentPrincipalRepository.findById(principalId).orElseThrow();
@@ -338,7 +228,6 @@ class DelegationBudgetSpawnIntegrationTest extends AbstractIntegrationTest {
         }
         agentPrincipalRepository.saveAndFlush(principal);
     }
-
     private ParentFixture fixture() {
         ensureWorkspace();
         Session parentSession = new Session(workspaceId, userId,
@@ -355,8 +244,6 @@ class DelegationBudgetSpawnIntegrationTest extends AbstractIntegrationTest {
                 toolCallId, "spawn_agent", "{\"prompt\":\"budget\"}");
         return new ParentFixture(parentSession.getId().toString(), parentRunId, toolCallId);
     }
-
-    /** A spawn child acting as the parent of the next hop (used for the depth cases). */
     private ParentFixture fixtureFrom(String sessionId, String argumentsPreview) {
         Session session = sessionRepository.findById(UUID.fromString(sessionId)).orElseThrow();
         String parentRunId = saveRun(session);
@@ -365,20 +252,12 @@ class DelegationBudgetSpawnIntegrationTest extends AbstractIntegrationTest {
                 workspaceId, userId, toolCallId, "spawn_agent", argumentsPreview);
         return new ParentFixture(sessionId, parentRunId, toolCallId);
     }
-
     private ChatSubmissionService.SpawnResult spawnDirect(ParentFixture parent) {
         ChatSubmissionService.SpawnInvocation invocation =
                 submissionService.prepareSpawnInvocation(parent.parentRunId(), parent.toolCallId());
         return spawnService.execute(invocation,
                 new ChatSubmissionService.SpawnAuthorization(invocation.authorizationBody(), null, null));
     }
-
-    /**
-     * Fixture: a live manual-mode one-shot SPAWN_AGENT grant for exactly one invocation. Mirrors the
-     * row the CP gate writes — {@code details} is the {@code {tool, arguments}} preview
-     * {@code consumeApprovedGrant} matches against — and stamps the decision-time columns
-     * (policy revision, sandbox generation, mode, reuse scope) so the grant passes every consume check.
-     */
     private UUID oneShotSpawnGrant(ParentFixture parent, String authorizationBody) {
         UUID grantId = UUID.randomUUID();
         var details = objectMapper.createObjectNode();
@@ -403,14 +282,11 @@ class DelegationBudgetSpawnIntegrationTest extends AbstractIntegrationTest {
         approvalRepository.saveAndFlush(approval);
         return grantId;
     }
-
-    /** Null = the one-shot approval was never consumed. */
     private Timestamp grantConsumedAt(UUID grantId) {
         return jdbcTemplate.queryForObject(
                 "SELECT grant_consumed_at FROM approval_requests WHERE request_id = ?",
                 Timestamp.class, grantId);
     }
-
     private String saveRun(Session session) {
         String runId = UUID.randomUUID().toString();
         chatRunRepository.saveAndFlush(new ChatRun(
@@ -421,7 +297,6 @@ class DelegationBudgetSpawnIntegrationTest extends AbstractIntegrationTest {
         fixtureRunIds.add(runId);
         return runId;
     }
-
     private void ensureWorkspace() {
         if (userId != null) {
             return;
@@ -443,7 +318,6 @@ class DelegationBudgetSpawnIntegrationTest extends AbstractIntegrationTest {
         principalId = principal.getId();
         workspaceAgentRepository.saveAndFlush(new WorkspaceAgent(principalId.toString(), workspaceId, capNode()));
     }
-
     private tools.jackson.databind.node.ArrayNode capNode() {
         var cap = objectMapper.createArrayNode();
         var atom = objectMapper.createObjectNode();
@@ -451,19 +325,16 @@ class DelegationBudgetSpawnIntegrationTest extends AbstractIntegrationTest {
         cap.add(atom);
         return cap;
     }
-
     private int sessionCount() {
         return jdbcTemplate.queryForObject(
                 "SELECT count(*) FROM sessions WHERE CAST(workspace_id AS VARCHAR) = ?",
                 Integer.class, workspaceId);
     }
-
     private int runCount() {
         return jdbcTemplate.queryForObject(
                 "SELECT count(*) FROM chat_runs WHERE CAST(workspace_id AS VARCHAR) = ?",
                 Integer.class, workspaceId);
     }
-
     private int refusedAuditCount() {
         return jdbcTemplate.queryForObject(
                 "SELECT count(*) FROM audit_logs WHERE action = 'agent_spawn_refused'", Integer.class);

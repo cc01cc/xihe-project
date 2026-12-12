@@ -9,20 +9,16 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 
-/** Split out of ChatController; reaches the controller through {@code c}. */
 class ChatRunDiagnostics {
     private final ChatController c;
-
     ChatRunDiagnostics(ChatController c) {
         this.c = c;
     }
-
     static String metricOutcome(String status) {
         return "succeeded".equals(status)
                 ? com.cc01cc.p.xihe.cp.observability.CpBusinessMetrics.OUTCOME_SUCCEEDED
                 : com.cc01cc.p.xihe.cp.observability.CpBusinessMetrics.OUTCOME_FAILED;
     }
-
     String safeErrorCode(String code) {
         if (code == null) {
             return "AGENT_UNAVAILABLE";
@@ -35,33 +31,22 @@ class ChatRunDiagnostics {
                     "IDEMPOTENCY_KEY_CONFLICT", "APPROVAL_REJECTED", "APPROVAL_EXPIRED",
                     "APPROVAL_EXECUTOR_UNSUPPORTED", "APPROVAL_DECISION_CONFLICT", "AGENT_EVENT_ID_MISMATCH",
                     "CONTEXT_OVERFLOW", "RUN_BUDGET_EXHAUSTED", "RUN_NO_PROGRESS",
-                    // 200 + finish_reason=length with an empty body is a
-                    // terminal, informational outcome (never a compaction retry); it still has
-                    // to survive to the run terminal instead of collapsing to AGENT_UNAVAILABLE.
                     "LLM_OUTPUT_TRUNCATED", "LLM_TOOL_ARGUMENTS_TRUNCATED" -> code;
-            // These are Agent-side fail-closed rejections raised
-            // BEFORE any provider dispatch. Their whole point is a stable,
-            // actionable code on the wire; collapsing them to AGENT_UNAVAILABLE
-            // hides the real cause from the run terminal and the UI.
             case "RAG_PROFILE_UNAVAILABLE", "RAG_LEASE_INVALID", "RAG_LEASE_UNAVAILABLE",
                     "RAG_LEASE_MISMATCH", "RAG_QUERY_FAILED", "BASELINE_UNAUTHORIZED" -> code;
             default -> "AGENT_UNAVAILABLE";
         };
     }
-
     boolean isRetryableError(String code) {
         return switch (code) {
             case "SSE_SUBSCRIPTION_REQUIRED", "CHAT_IN_PROGRESS", "IDEMPOTENCY_KEY_CONFLICT",
                     "APPROVAL_REJECTED", "APPROVAL_EXPIRED", "APPROVAL_EXECUTOR_UNSUPPORTED",
                     "APPROVAL_DECISION_CONFLICT", "AGENT_EVENT_ID_MISMATCH",
-                    // The Agent marks these retryable=false; a
-                    // client must not be invited to retry a fail-closed baseline.
                     "RAG_PROFILE_UNAVAILABLE", "RAG_LEASE_INVALID", "RAG_LEASE_MISMATCH",
                     "RAG_QUERY_FAILED", "BASELINE_UNAUTHORIZED" -> false;
             default -> true;
         };
     }
-
     ResponseEntity<Map<String, Object>> llmNotReadyResponse(
             String requestId, String runId, String readiness) {
         String code = switch (readiness) {
@@ -95,8 +80,6 @@ class ChatRunDiagnostics {
                 .header("X-Request-Id", requestId)
                 .body(body);
     }
-
-    /** The shared effective-model chain found no Session binding, Agent intent or profile. */
     ResponseEntity<Map<String, Object>> llmNotConfiguredResponse(String requestId, String runId) {
         LlmReadinessReason.Diagnosis diagnosis = LlmReadinessReason.effectiveModelMissing();
         Map<String, Object> body = new java.util.LinkedHashMap<>();
@@ -115,7 +98,6 @@ class ChatRunDiagnostics {
                 .header("X-Request-Id", requestId)
                 .body(body);
     }
-
     static UUID uuidOrNull(String value) {
         if (value == null || value.isBlank()) {
             return null;
@@ -127,19 +109,15 @@ class ChatRunDiagnostics {
             return null;
         }
     }
-
     String currentRequestId() {
         return nonBlankOrGenerated(MDC.get("requestId"));
     }
-
     String nonBlankOrGenerated(String value) {
         return value == null || value.isBlank() ? UUID.randomUUID().toString() : value;
     }
-
     static int intValue(Object value, int fallback) {
         return value instanceof Number n ? n.intValue() : fallback;
     }
-
     static String requiredString(Map<?, ?> payload, String key) {
         Object value = payload.get(key);
         if (!(value instanceof String string) || string.isBlank()) {
@@ -147,7 +125,6 @@ class ChatRunDiagnostics {
         }
         return string;
     }
-
     static long requiredLong(Map<?, ?> payload, String key) {
         Object value = payload.get(key);
         if (!(value instanceof Number number)) {
@@ -155,33 +132,27 @@ class ChatRunDiagnostics {
         }
         return number.longValue();
     }
-
     static Long nullableLong(Map<?, ?> payload, String key) {
         Object value = payload.get(key);
         return value instanceof Number number ? number.longValue() : null;
     }
-
     Map<?, ?> asMap(Object value) {
         return value instanceof Map<?, ?> map ? map : Map.of();
     }
-
     String stringValue(Map<?, ?> payload, String key) {
         Object value = payload.get(key);
         return value instanceof String string && !string.isBlank() ? string : null;
     }
-
     String budgetDimension(Map<?, ?> payload) {
         if (!"RUN_BUDGET_EXHAUSTED".equals(stringValue(payload, "code"))) {
             return null;
         }
         return stringValue(payload, "dimension");
     }
-
     String budgetDimensionPreserving(Map<?, ?> payload, String current) {
         String captured = budgetDimension(payload);
         return captured == null ? current : captured;
     }
-
     static Instant optionalInstant(Object raw) {
         if (raw instanceof String text && !text.isBlank()) {
             try {
@@ -192,7 +163,6 @@ class ChatRunDiagnostics {
         }
         return null;
     }
-
     static UUID optionalUuid(Object raw) {
         if (raw instanceof String text && !text.isBlank()) {
             try {
@@ -203,7 +173,6 @@ class ChatRunDiagnostics {
         }
         return null;
     }
-
     Object parsePayload(String eventName, String payload) {
         try {
             return c.objectMapper.readValue(payload, Object.class);
@@ -212,12 +181,10 @@ class ChatRunDiagnostics {
             return Map.of("content", payload, "type", eventName);
         }
     }
-
     JsonNode contextTruncationOf(Map<?, ?> donePayload, JsonNode fallback) {
         Object raw = donePayload.get("agentContextTruncation");
         return raw instanceof Map<?, ?> ? c.objectMapper.valueToTree(raw) : fallback;
     }
-
     Object stampRunIdIfAbsent(Object payload, String runId) {
         if (runId == null || payload == null) {
             return payload;
@@ -229,19 +196,16 @@ class ChatRunDiagnostics {
         }
         return payload;
     }
-
     static void putParentRunId(Map<String, Object> agentRequest, String parentRunId) {
         if (parentRunId != null && !parentRunId.isBlank()) {
             agentRequest.put("parentRunId", parentRunId);
         }
     }
-
     boolean shouldRefreshRootAgentsMd(
             com.cc01cc.p.xihe.cp.context.service.ContextTemplateSourceService.RunContext run) {
         tools.jackson.databind.JsonNode snapshot = run.contextTemplateSnapshot();
         tools.jackson.databind.JsonNode components = snapshot == null
                 ? null : snapshot.path("template").path("components");
-        // A ChatRun with no usable template components keeps the per-run refresh.
         if (components == null || !components.isArray()) {
             return true;
         }
@@ -260,8 +224,6 @@ class ChatRunDiagnostics {
             if ("per_session".equals(policy)) {
                 hasPerSession = true;
             } else {
-                // Unknown persisted value fails safe toward the established
-                // fresh-per-run source rather than pinning stale rules.
                 return true;
             }
         }

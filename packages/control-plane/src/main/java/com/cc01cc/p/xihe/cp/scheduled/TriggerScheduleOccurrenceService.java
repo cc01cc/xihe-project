@@ -11,34 +11,21 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
-
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.UUID;
 
-/**
- * Turns a due {@code scheduled_tasks} time source into exactly one
- * {@code trigger_schedule_occurrences} row and one {@code schedule.due} event.
- *
- * <p>The caller's transaction owns the whole sequence: CAS the time source, insert the occurrence,
- * publish the event, then advance or terminalize the time source. Any event write failure rolls the
- * CAS, occurrence and schedule advance back together. No dispatcher, domain action or second state
- * machine is consulted here.</p>
- */
 @Service
 public class TriggerScheduleOccurrenceService {
-
     private static final Logger logger =
             LoggerFactory.getLogger(TriggerScheduleOccurrenceService.class);
     private static final List<String> CLAIMED_STATUSES = List.of(
             ScheduledTask.STATUS_SCHEDULED, ScheduledTask.STATUS_FIRING);
-
     private final ScheduledTaskRepository scheduledTasks;
     private final TriggerScheduleOccurrenceRepository occurrences;
     private final TriggerEventPublisher events;
     private final ObjectMapper objectMapper;
-
     public TriggerScheduleOccurrenceService(
             ScheduledTaskRepository scheduledTasks,
             TriggerScheduleOccurrenceRepository occurrences,
@@ -49,11 +36,6 @@ public class TriggerScheduleOccurrenceService {
         this.events = events;
         this.objectMapper = objectMapper;
     }
-
-    /**
-     * Scanner entry. One transaction per due row: a failed event cannot leave a claimed occurrence
-     * or an advanced {@code next_fire_at} behind.
-     */
     @Transactional
     public FireOutcome fireDue(ScheduledTask task, Instant expectedNextFire, Instant now) {
         int claimed = scheduledTasks.claimDueByNextFireAt(task.getId(), expectedNextFire);
@@ -62,11 +44,6 @@ public class TriggerScheduleOccurrenceService {
         }
         return publish(task, expectedNextFire, expectedNextFire, now);
     }
-
-    /**
-     * API rerun entry. The caller has already CAS-claimed {@code missed}/{@code expired} into
-     * {@code firing}; this method only publishes a fresh occurrence and settles the time source.
-     */
     @Transactional(propagation = Propagation.MANDATORY)
     public FireOutcome dispatchRerun(ScheduledTask task, String idempotencyKey) {
         Instant now = Instant.now();
@@ -74,7 +51,6 @@ public class TriggerScheduleOccurrenceService {
                 task.getId(), idempotencyKey);
         return publish(task, task.getNextFireAt(), now, now);
     }
-
     private FireOutcome publish(ScheduledTask task, Instant expectedNextFire,
                                 Instant scheduledFor, Instant now) {
         if (expectedNextFire == null) {
@@ -94,7 +70,6 @@ public class TriggerScheduleOccurrenceService {
         Instant nextFireAt = settleTimeSource(task, expectedNextFire, now);
         return FireOutcome.fired(occurrenceId, eventId, occurrenceKey, nextFireAt);
     }
-
     private TriggerRecords.EventDraft eventDraft(ScheduledTask task, String occurrenceKey,
                                                  Instant scheduledFor, Instant now) {
         UUID scheduleId = task.getId();
@@ -127,7 +102,6 @@ public class TriggerScheduleOccurrenceService {
                 null,
                 0);
     }
-
     private Instant settleTimeSource(ScheduledTask task, Instant expectedNextFire, Instant now) {
         int updated;
         switch (task.getTriggerKind()) {
@@ -168,43 +142,35 @@ public class TriggerScheduleOccurrenceService {
                     "unknown scheduled trigger kind: " + task.getTriggerKind());
         }
     }
-
     private static void requireSettled(int updated, ScheduledTask task, String action) {
         if (updated != 1) {
             throw new IllegalStateException("schedule time source " + action
                     + " CAS lost: " + task.getId());
         }
     }
-
     private static UUID ownerPrincipalId(ScheduledTask task) {
         return task.getAgentPrincipalId() == null
                 ? task.getUserId() : task.getAgentPrincipalId();
     }
-
     private static Integer jitterSeconds(JsonNode payload) {
         if (payload == null || !payload.hasNonNull("jitterSeconds")) {
             return null;
         }
         return payload.path("jitterSeconds").asInt();
     }
-
     private static Instant normalize(Instant value) {
         return value.truncatedTo(ChronoUnit.MICROS);
     }
-
     public record FireOutcome(Status status, UUID occurrenceId, UUID eventId,
                               String occurrenceKey, Instant nextFireAt) {
-
         public enum Status {
             FIRED,
             SKIPPED
         }
-
         public static FireOutcome fired(UUID occurrenceId, UUID eventId, String occurrenceKey,
                                         Instant nextFireAt) {
             return new FireOutcome(Status.FIRED, occurrenceId, eventId, occurrenceKey, nextFireAt);
         }
-
         public static FireOutcome skipped() {
             return new FireOutcome(Status.SKIPPED, null, null, null, null);
         }

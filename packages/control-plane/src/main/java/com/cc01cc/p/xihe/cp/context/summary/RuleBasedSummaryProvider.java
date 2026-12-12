@@ -4,7 +4,6 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 import org.springframework.stereotype.Service;
-
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -13,34 +12,18 @@ import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-/**
- * Rule-based implementation of the {@link SummaryProvider} seam.
- *
- * <p>The body is a structured, sectioned summary: {@code [Goal]},
- * {@code [Work State]}, {@code [Next Move]}, then {@code [Constraints]} before
- * {@code [Files&Artifacts]}, {@code [Errors]} and {@code [Recent]}.
- */
 @Service
 public class RuleBasedSummaryProvider implements SummaryProvider {
-
     private static final int GOAL_MAX_CHARS = 500;
     private static final int ERRORS_KEPT = 3;
     private static final int NEXT_MOVE_MAX_CHARS = 300;
-
-    // Messages inside the recent window stay verbatim in the projection and are
-    // excluded from summarization; ContextService.KEEP_RECENT_MESSAGES is the
-    // same count, so the two views never disagree.
     static final int KEEP_RECENT_MESSAGES = 10;
-
     private static final Pattern FILE_PATH_PATTERN = Pattern.compile(
             "[A-Za-z0-9_\\-./]+\\.[A-Za-z0-9]{1,8}");
-
     private final ConstraintExtractor constraintExtractor;
-
     public RuleBasedSummaryProvider(ConstraintExtractor constraintExtractor) {
         this.constraintExtractor = constraintExtractor;
     }
-
     @Override
     public SummaryResult summarize(SummaryRequest request) {
         long started = System.currentTimeMillis();
@@ -54,16 +37,12 @@ public class RuleBasedSummaryProvider implements SummaryProvider {
                 null,
                 null);
     }
-
     String summarize(String sessionId, ObjectNode context, String previousSummary) {
         ArrayNode messages = (ArrayNode) context.get("messages");
         if (messages == null || messages.isEmpty()) {
             return previousSummary != null ? previousSummary : "No messages to compact.";
         }
-
-        // Parse prior summary into sections (carry-forward source).
         Map<String, String> prior = SummarySections.parse(previousSummary);
-
         StringBuilder goal = new StringBuilder();
         Set<String> files = new LinkedHashSet<>();
         List<String> errors = new ArrayList<>();
@@ -71,7 +50,6 @@ public class RuleBasedSummaryProvider implements SummaryProvider {
         List<String> active = new ArrayList<>();
         List<String> completed = new ArrayList<>();
         StringBuilder nextMove = new StringBuilder();
-
         int size = messages.size();
         int recentStart = Math.max(0, size - KEEP_RECENT_MESSAGES);
         for (int i = 0; i < size; i++) {
@@ -81,11 +59,9 @@ public class RuleBasedSummaryProvider implements SummaryProvider {
             if (content.isBlank()) {
                 continue;
             }
-
             if ("human".equals(role) && goal.length() == 0) {
                 goal.append(content, 0, Math.min(content.length(), GOAL_MAX_CHARS));
             }
-            // File-path extraction (verbatim): workspace-relative POSIX paths.
             Matcher m = FILE_PATH_PATTERN.matcher(content);
             while (m.find()) {
                 files.add(m.group());
@@ -96,10 +72,7 @@ public class RuleBasedSummaryProvider implements SummaryProvider {
             if (i >= recentStart) {
                 recent.add("[" + role + "] " + (content.length() > 200 ? content.substring(0, 200) : content));
             }
-            // Lightweight work-state signals from task_plan metadata below.
         }
-
-        // Task-plan driven Work State (Completed archived out of Active).
         JsonNode taskPlan = context.path("metadata").path("task_plan");
         if (taskPlan.has("items")) {
             for (JsonNode item : taskPlan.get("items")) {
@@ -123,8 +96,6 @@ public class RuleBasedSummaryProvider implements SummaryProvider {
                 nextMove.append(priorNext, 0, Math.min(priorNext.length(), NEXT_MOVE_MAX_CHARS));
             }
         }
-
-        // Carry-forward: union prior files/errors with dedup.
         String priorFiles = prior.get(SummarySections.FILES);
         if (priorFiles != null && !priorFiles.isBlank()) {
             for (String f : priorFiles.split(",")) {
@@ -145,7 +116,6 @@ public class RuleBasedSummaryProvider implements SummaryProvider {
         }
         String priorActive = prior.get(SummarySections.WORK);
         if (priorActive != null && !active.isEmpty()) {
-            // Prior Active items that are not in the current plan stay carried.
             for (String line : priorActive.split(";")) {
                 String trimmed = line.trim();
                 if (trimmed.isEmpty() || trimmed.startsWith("Completed:")) {
@@ -157,9 +127,7 @@ public class RuleBasedSummaryProvider implements SummaryProvider {
                 }
             }
         }
-
         StringBuilder sb = new StringBuilder();
-        // Goal: keep prior if present (first human is often just "hi"), else extract.
         String priorGoal = prior.get(SummarySections.GOAL);
         if (priorGoal != null && !priorGoal.isBlank() && !"(not stated)".equals(priorGoal)) {
             sb.append(SummarySections.GOAL).append(' ').append(priorGoal).append('\n');
@@ -184,9 +152,6 @@ public class RuleBasedSummaryProvider implements SummaryProvider {
         if (nextMove.length() > 0) {
             sb.append(SummarySections.NEXT).append(' ').append(nextMove).append('\n');
         }
-        // Code-extracted constraints stay verbatim, never summarized away. Prior
-        // constraints are carried forward; new ones from this window and decided
-        // approvals are merged with dedup.
         List<String> constraints = constraintExtractor.extract(
                 sessionId, messages, prior.get(SummarySections.CONSTRAINTS));
         if (!constraints.isEmpty()) {

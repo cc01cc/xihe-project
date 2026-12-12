@@ -5,32 +5,19 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
-
 import java.time.Instant;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 
-/**
- * The scanner is a time-source adapter only.
- *
- * <p>Each due row is handed to {@link TriggerScheduleOccurrenceService} or
- * {@link CalendarReminderDueService} in its own transaction. The service writes the shared
- * occurrence and the immutable fact before advancing {@code next_fire_at}; a failed event rolls
- * the whole row back. There is no executor, timeout, domain action, {@code firing} state or
- * {@code missed_count} action record here.</p>
- */
 @Component
 public class ScheduledTaskScanService {
-
     private static final Logger logger = LoggerFactory.getLogger(ScheduledTaskScanService.class);
-
     private final ScheduledTaskRepository scheduledTasks;
     private final TriggerScheduleOccurrenceService occurrences;
     private final CalendarReminderDueService calendarReminders;
     private final WorkspaceEventManager workspaceEventManager;
-
     public ScheduledTaskScanService(ScheduledTaskRepository scheduledTasks,
                                     TriggerScheduleOccurrenceService occurrences,
                                     CalendarReminderDueService calendarReminders,
@@ -40,19 +27,16 @@ public class ScheduledTaskScanService {
         this.calendarReminders = calendarReminders;
         this.workspaceEventManager = workspaceEventManager;
     }
-
     @Scheduled(fixedDelayString = "${cp.scheduled.scan-interval-ms:30000}",
             initialDelayString = "${cp.scheduled.scan-initial-delay-ms:30000}")
     public void scanScheduledTasks() {
         Instant now = Instant.now();
         Set<UUID> changedWorkspaces = new LinkedHashSet<>();
-
         List<UUID> expiringWorkspaces = scheduledTasks.findExpiringWorkspaceIds(now);
         int expired = scheduledTasks.expireDueOnceTasks(now);
         if (expired > 0) {
             changedWorkspaces.addAll(expiringWorkspaces);
         }
-
         List<ScheduledTask> due = scheduledTasks.findDueEnabled(now);
         int fired = 0;
         int claimSkipped = 0;
@@ -89,7 +73,6 @@ public class ScheduledTaskScanService {
                         task.getNextFireAt(), failure.getClass().getSimpleName(), failure);
             }
         }
-
         for (UUID workspaceId : changedWorkspaces) {
             workspaceEventManager.publishScheduledTasksChanged(workspaceId.toString());
         }
@@ -97,7 +80,6 @@ public class ScheduledTaskScanService {
                         + "fired={} claim_skipped={} occurrence_failed={}", expired, due.size(),
                 fired, claimSkipped, failed);
     }
-
     private static boolean isCalendarReminder(ScheduledTask task) {
         return ScheduledTask.TARGET_CALENDAR_REMINDER.equals(task.getTargetKind());
     }

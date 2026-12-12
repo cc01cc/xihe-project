@@ -1,20 +1,12 @@
 package com.cc01cc.p.xihe.cp.config;
 
 import com.cc01cc.p.xihe.cp.principal.entity.AgentMemory;
-
 import java.time.Duration;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
 
-/**
- * Decay-class half-lives, declared once and injected into the sweeper.
- *
- * <p>{@code none} is deliberately not represented: "no decay policy" must mean exactly that, not
- * "ten years later". A row with no declared class is also not aged by a guessed default.</p>
- */
 public record MemoryDecayPolicy(Map<String, Duration> halfLives) {
-
     public MemoryDecayPolicy {
         Map<String, Duration> copy = new LinkedHashMap<>();
         if (halfLives != null) {
@@ -32,8 +24,6 @@ public record MemoryDecayPolicy(Map<String, Duration> halfLives) {
         }
         halfLives = Map.copyOf(copy);
     }
-
-    /** Empty for {@code none}/{@code null}; an undeclared class is never aged by a guess. */
     public Optional<Duration> halfLife(String decayClass) {
         if (decayClass == null || AgentMemory.DECAY_NONE.equals(decayClass)) {
             return Optional.empty();

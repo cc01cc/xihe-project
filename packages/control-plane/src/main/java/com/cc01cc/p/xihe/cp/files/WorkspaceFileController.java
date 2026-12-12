@@ -25,7 +25,6 @@ import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
-
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
@@ -33,42 +32,18 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.regex.Pattern;
 
-/**
- * Workspace file endpoints always go through the Runtime; CP never reads
- * or writes {@code storagePath} directly. Only attachments are served here;
- * for other files, clients call the Runtime directly with the workspace-scoped
- * bearer token.
- */
 @RestController
 public class WorkspaceFileController {
-
     private static final Logger logger = LoggerFactory.getLogger(WorkspaceFileController.class);
     private static final long MAX_UPLOAD_SIZE = RuntimeWorkspaceFileClient.MAX_WORKSPACE_FILE_BYTES;
-    /**
-     * Attachment preview budget. A single ranged response is
-     * clamped to this many bytes; the {@code Content-Range} total stays the real
-     * file length (the budget caps bytes-on-wire, never the reported file size).
-     */
     private static final long ATTACHMENT_PREVIEW_BUDGET_BYTES = 8L * 1024 * 1024;
-    /**
-     * Strict single-range grammar for the {@code bytes} unit.
-     *
-     * <p>{@link HttpRange#parseRanges(String)} is deliberately permissive — it drops empty
-     * list elements (`bytes=0-9,` → one range), accepts a sign (`bytes=+0-9` → {@code 0-9})
-     * and concatenates multi-ranges. Any of those silently turning into a 206 is a wire
-     * contract violation (the contract freezes 400 + {@code Content-Range: bytes
-     * *}{@code /total} for malformed/multi-range/non-bytes input), so the header is validated
-     * strictly here before the permissive parser runs.</p>
-     */
     private static final Pattern SINGLE_BYTES_RANGE =
             Pattern.compile("^(?:bytes=\\d+-\\d*|bytes=-\\d+)$");
-
     private final ChatAttachmentService chatAttachmentService;
     private final FileStorageService fileStorageService;
     private final WorkspaceService workspaceService;
     private final WorkspaceBackendPolicy backendPolicy;
     private final RuntimeWorkspaceFileClient runtimeFileClient;
-
     public WorkspaceFileController(
             ChatAttachmentService chatAttachmentService,
             FileStorageService fileStorageService,
@@ -81,7 +56,6 @@ public class WorkspaceFileController {
         this.backendPolicy = backendPolicy;
         this.runtimeFileClient = runtimeFileClient;
     }
-
     @GetMapping("/api/v1/files/{fileId:[a-fA-F0-9\\\\-]{36}}")
     @PreAuthorize("isAuthenticated()")
     public ResponseEntity<?> serveAttachment(
@@ -102,8 +76,6 @@ public class WorkspaceFileController {
                 return ProblemDetailsHandler.problemResponse(
                         HttpStatus.NOT_FOUND, "FILE_NOT_FOUND", "File not found");
             }
-            // Chat attachments live in the CP blob store (XIHE_FILES_BASE_PATH),
-            // not in workspace storage; serving them does not cross the Runtime boundary.
             var download = attachment.orElseThrow();
             FileStorageService.FileContent content = download.content();
             String contentType = content.mimeType() != null
@@ -138,24 +110,12 @@ public class WorkspaceFileController {
                     HttpStatus.INTERNAL_SERVER_ERROR, "FILE_READ_FAILED", "File read failed");
         }
     }
-
-    /**
-     * Single-segment byte ranges with a server-side preview budget.
-     *
-     * <p>Only the response length is clamped ({@code end = min(end, start + budget - 1)}),
-     * never the start offset, and {@code Content-Range} always reports the real file
-     * length. Multi-range requests are rejected explicitly: the implicit Spring MVC
-     * range handling answers them with 206 + no {@code Content-Range} + a concatenated
-     * body, which is not
-     * an acceptable wire contract.</p>
-     */
     private ResponseEntity<?> serveAttachmentRange(
             FileStorageService.FileContent content, MediaType mediaType, String rangeHeader)
             throws IOException {
         long total = content.sizeBytes();
         String header = rangeHeader.trim();
         if (!SINGLE_BYTES_RANGE.matcher(header).matches()) {
-            // Reject before `HttpRange.parseRanges` can normalize the input into a valid range.
             return rangeProblem(HttpStatus.BAD_REQUEST, "INVALID_RANGE",
                     "Invalid Range header", total);
         }
@@ -167,8 +127,6 @@ public class WorkspaceFileController {
                     "Invalid Range header", total);
         }
         if (ranges.size() != 1) {
-            // Unreachable after the strict grammar check above; kept so relaxing the pattern
-            // can never silently reintroduce concatenated multi-range 206 responses.
             return rangeProblem(HttpStatus.BAD_REQUEST, "INVALID_RANGE",
                     "Multiple ranges are not supported", total);
         }
@@ -201,7 +159,6 @@ public class WorkspaceFileController {
                 .header("Content-Security-Policy", "default-src 'none'; sandbox")
                 .body(slice);
     }
-
     private static ResponseEntity<Map<String, Object>> rangeProblem(
             HttpStatus status, String code, String detail, long total) {
         Map<String, Object> body = ProblemDetailsHandler.problemResponse(status, code, detail).getBody();
@@ -211,7 +168,6 @@ public class WorkspaceFileController {
                 .contentType(MediaType.APPLICATION_PROBLEM_JSON)
                 .body(body);
     }
-
     @PostMapping("/api/v1/workspaces/{workspaceId}/files/upload")
     @PreAuthorize("isAuthenticated()")
     @PolicyChecked(atom = "action:WRITE_WORKSPACE_CONTENT")
@@ -232,8 +188,6 @@ public class WorkspaceFileController {
                 return ProblemDetailsHandler.problemResponse(
                         HttpStatus.NOT_FOUND, "WORKSPACE_NOT_FOUND", "Workspace not found");
             }
-            // An existing docker workspace's file operations fail closed (503) while
-            // the backend is frozen; direct_attach workspaces are unaffected.
             Workspace workspace = workspaceService.requireAccessibleWorkspace(workspaceId, userId);
             backendPolicy.requireOperationAllowed(workspace);
             if (file.getSize() > MAX_UPLOAD_SIZE) {
@@ -265,7 +219,6 @@ public class WorkspaceFileController {
                     HttpStatus.INTERNAL_SERVER_ERROR, "UPLOAD_FAILED", "File upload failed");
         }
     }
-
     private static String contentDisposition(
             FileStorageService.FileContent content, MediaType mediaType) {
         boolean activeContent = mediaType.getType().equalsIgnoreCase("image")
@@ -275,7 +228,6 @@ public class WorkspaceFileController {
         return builder.filename(content.file().filename(), StandardCharsets.UTF_8)
                 .build().toString();
     }
-
     private static boolean matchesIfNoneMatch(String header, String sha256) {
         if (header == null || header.isBlank()) {
             return false;

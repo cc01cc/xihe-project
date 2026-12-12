@@ -13,7 +13,6 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -25,48 +24,32 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.TreeMap;
 
-/**
- * Per-run context source refresh with L1-slot replacement events.
- *
- * <p>Every source, hash and cache entry is root-scoped. The Run's frozen working root is resolved
- * once by {@link WorkingRootContextResolver}; a continuation never re-reads Workspace or Session
- * defaults. Nested instructions are separate, tool-triggered additions charged to the Agent budget
- * pool.
- */
 @Service
 public class ContextSourceRefreshService {
-
     private static final Logger logger = LoggerFactory.getLogger(ContextSourceRefreshService.class);
-
     public static final String SOURCE_KEY = "AGENTS.md";
     public static final String SOURCE_PATH = "AGENTS.md";
-
     public static final String STATUS_CREATED = "created";
     public static final String STATUS_UPDATED = "updated";
     public static final String STATUS_UNCHANGED = "unchanged";
     public static final String STATUS_FAILED = "failed";
-
     public static final String L1_OK = "ok";
     public static final String L1_MISSING = "missing";
     public static final String L1_UNAVAILABLE = "unavailable";
     public static final String L1_FAILED = "failed";
     public static final String L1_UNKNOWN = "unknown";
-
     public static final String ENV_OK = "ok";
     public static final String ENV_NOT_REPOSITORY = "not_repository";
     public static final String ENV_UNAVAILABLE = "unavailable";
     public static final String ENV_UNKNOWN = "unknown";
-
     public static final int DEFAULT_AGENTS_MD_MAX_BYTES = 32_768;
     public static final int DEFAULT_ENV_MAX_BYTES = 4_096;
-
     private final ContextService contextService;
     private final ContextSourceHashRepository sourceHashRepository;
     private final RuntimeContextSourceClient runtimeContextSourceClient;
     private final ContextProjectionService projectionService;
     private final ObjectMapper objectMapper;
     private final WorkingRootContextResolver workingRoots;
-
     public ContextSourceRefreshService(ContextService contextService,
                                        ContextSourceHashRepository sourceHashRepository,
                                        RuntimeContextSourceClient runtimeContextSourceClient,
@@ -80,20 +63,16 @@ public class ContextSourceRefreshService {
         this.objectMapper = objectMapper;
         this.workingRoots = workingRoots;
     }
-
     @Transactional
     public String refreshForRun(String sessionId, String workspaceId, String userId) {
         return refreshForRun(sessionId, workspaceId, userId, true);
     }
-
     @Transactional
     public String refreshForRun(String sessionId, String workspaceId, String userId,
                                 boolean refreshRootAgentsMd) {
         WorkingRootContextResolver.Binding binding = workingRoots.currentRun(sessionId, workspaceId);
         return refreshForRoot(sessionId, workspaceId, userId, binding.rootId(), refreshRootAgentsMd);
     }
-
-    /** Production and test seam for one already-validated frozen root. */
     @Transactional
     public String refreshForRoot(String sessionId, String workspaceId, String userId,
                                  String rootId, boolean refreshRootAgentsMd) {
@@ -103,13 +82,10 @@ public class ContextSourceRefreshService {
         refreshEnvFacts(sessionId, workspaceId, userId, rootId, rootId);
         return result;
     }
-
-    /** Manual refresh path: still resolves the current Run snapshot; never a default root. */
     @Transactional
     public String refresh(String sessionId, String workspaceId, String userId) {
         return refreshForRun(sessionId, workspaceId, userId, true);
     }
-
     @Transactional(readOnly = true)
     public boolean hasSuccessfulSessionL1Snapshot(String sessionId) {
         String runId = org.slf4j.MDC.get("chatRunId");
@@ -125,7 +101,6 @@ public class ContextSourceRefreshService {
             return false;
         }
     }
-
     @Transactional(readOnly = true)
     public boolean hasSuccessfulSessionL1Snapshot(String sessionId, String rootId) {
         String status = projectedL1Status(sessionId);
@@ -136,7 +111,6 @@ public class ContextSourceRefreshService {
         return Objects.equals(projectedRoot, rootId)
                 && (L1_OK.equals(status) || L1_MISSING.equals(status));
     }
-
     private String refreshRootAgents(String sessionId, String workspaceId, String userId,
                                      String rootId) {
         SourceRead read;
@@ -148,7 +122,6 @@ public class ContextSourceRefreshService {
                             + " rootId=" + rootId + " err=" + e.getMessage()));
             read = SourceRead.error(null);
         }
-
         if (read.kind() == SourceReadKind.ABSENT) {
             return emitMissing(sessionId, workspaceId, userId, rootId);
         }
@@ -159,7 +132,6 @@ public class ContextSourceRefreshService {
         }
         return ingestContent(sessionId, workspaceId, userId, rootId, read.content());
     }
-
     private String ingestContent(String sessionId, String workspaceId, String userId,
                                  String rootId, String content) {
         String text = content == null ? "" : content;
@@ -170,20 +142,16 @@ public class ContextSourceRefreshService {
             truncated = true;
         }
         String hash = sha256(text.getBytes(StandardCharsets.UTF_8));
-
         String lastInjected = lastSessionL1Hash(sessionId, rootId);
         boolean firstOrChanged = lastInjected == null || !lastInjected.equals(hash);
-
         Optional<ContextSourceHash> existing = sourceHashRepository
                 .findByWorkspaceIdAndRootIdAndSourceKey(workspaceId, rootId, SOURCE_KEY);
         String prevRootHash = existing.map(ContextSourceHash::getHash).orElse(null);
         boolean created = prevRootHash == null;
-
         if (!firstOrChanged) {
             upsertRootHash(workspaceId, rootId, hash, existing.orElse(null));
             return STATUS_UNCHANGED;
         }
-
         String rendered = text.isBlank()
                 ? ""
                 : ContextInjectionRender.renderAgentsChain(List.of(
@@ -205,7 +173,6 @@ public class ContextSourceRefreshService {
         src.put("truncated", truncated);
         src.put("bytes", raw.length);
         src.put("state", L1_OK);
-
         contextService.appendEvent(sessionId, workspaceId, userId, "context.source_changed",
                 objectMapper.convertValue(payload, Map.class));
         upsertRootHash(workspaceId, rootId, hash, existing.orElse(null));
@@ -215,7 +182,6 @@ public class ContextSourceRefreshService {
                         + " hashPrefix=" + hash.substring(0, Math.min(8, hash.length()))));
         return payload.get("status").asText();
     }
-
     private String emitMissing(String sessionId, String workspaceId, String userId, String rootId) {
         if (L1_MISSING.equals(projectedL1Status(sessionId))
                 && Objects.equals(projectedL1RootId(sessionId), rootId)
@@ -225,7 +191,6 @@ public class ContextSourceRefreshService {
         emitSourceState(sessionId, workspaceId, userId, rootId, L1_MISSING);
         return L1_MISSING;
     }
-
     private void emitSourceState(String sessionId, String workspaceId, String userId,
                                  String rootId, String l1Status) {
         if (l1Status.equals(projectedL1Status(sessionId))
@@ -246,13 +211,11 @@ public class ContextSourceRefreshService {
                 "context source state sessionId=" + sessionId + " rootId=" + rootId
                         + " l1_status=" + l1Status));
     }
-
     @Transactional
     public void markSourceUnavailable(String sessionId, String workspaceId, String userId) {
         WorkingRootContextResolver.Binding binding = workingRoots.currentRun(sessionId, workspaceId);
         markSourceUnavailable(sessionId, workspaceId, userId, binding.rootId());
     }
-
     @Transactional
     public void markSourceUnavailable(String sessionId, String workspaceId, String userId,
                                       String rootId) {
@@ -264,17 +227,11 @@ public class ContextSourceRefreshService {
                             + " rootId=" + rootId + " err=" + e.getMessage()));
         }
     }
-
-    /**
-     * First touch of another permission root records that root's env/Git facts without changing the
-     * Run's frozen working-root projection.
-     */
     @Transactional
     public void observeRootFacts(String sessionId, String workspaceId, String userId,
                                  String rootId, String workingRootId) {
         refreshEnvFacts(sessionId, workspaceId, userId, rootId, workingRootId);
     }
-
     private void refreshEnvFacts(String sessionId, String workspaceId, String userId,
                                  String rootId, String workingRootId) {
         Optional<Map<String, Object>> factsOpt;
@@ -287,17 +244,14 @@ public class ContextSourceRefreshService {
         ObjectNode epoch = context.get("epoch") instanceof ObjectNode node ? node : null;
         Map<String, Object> previousRoots = previousEnvRoots(epoch);
         Map<String, Object> previous = asMap(previousRoots.get(rootId));
-
         Map<String, Object> next = factsOpt.isEmpty()
                 ? unavailableFacts(rootId, previous)
                 : factsFromRuntime(rootId, factsOpt.get());
-
         Map<String, Object> comparableNext = comparableRoot(next);
         Map<String, Object> comparablePrevious = comparableRoot(previous);
         if (Objects.equals(comparableNext, comparablePrevious)) {
             return;
         }
-
         Map<String, Object> merged = new TreeMap<>(previousRoots);
         merged.put(rootId, next);
         ObjectNode payload = objectMapper.createObjectNode();
@@ -318,7 +272,6 @@ public class ContextSourceRefreshService {
         contextService.appendEvent(sessionId, workspaceId, userId, "context.env_updated",
                 objectMapper.convertValue(payload, Map.class));
     }
-
     private Map<String, Object> factsFromRuntime(String rootId, Map<String, Object> facts) {
         boolean repository = Boolean.TRUE.equals(facts.get("isRepository"));
         String branch = factText(facts, "branch");
@@ -348,7 +301,6 @@ public class ContextSourceRefreshService {
                 : java.time.Instant.now().toString());
         return root;
     }
-
     private static Map<String, Object> unavailableFacts(String rootId, Map<String, Object> previous) {
         Map<String, Object> root = new LinkedHashMap<>();
         root.put("root_id", rootId);
@@ -364,13 +316,11 @@ public class ContextSourceRefreshService {
         root.put("observed_at", previous.get("observed_at"));
         return root;
     }
-
     private static Map<String, Object> comparableRoot(Map<String, Object> root) {
         Map<String, Object> comparable = new LinkedHashMap<>(root);
         comparable.remove("observed_at");
         return comparable;
     }
-
     private Map<String, Object> previousEnvRoots(ObjectNode epoch) {
         Map<String, Object> roots = new TreeMap<>();
         if (epoch == null || !epoch.path("env_roots").isObject()) {
@@ -380,30 +330,24 @@ public class ContextSourceRefreshService {
                 roots.put(entry.getKey(), objectMapper.convertValue(entry.getValue(), Map.class)));
         return roots;
     }
-
     @SuppressWarnings("unchecked")
     private static Map<String, Object> asMap(Object value) {
         return value instanceof Map<?, ?> map ? (Map<String, Object>) map : Map.of();
     }
-
     private static String factText(Map<String, Object> facts, String key) {
         Object value = facts.get(key);
         return value == null ? "" : String.valueOf(value);
     }
-
     private static String factTextOrNull(Map<String, Object> facts, String key) {
         Object value = facts.get(key);
         return value == null ? null : String.valueOf(value);
     }
-
     private static String textOrNull(Object value) {
         return value == null ? null : String.valueOf(value);
     }
-
     private static String textOrEmpty(Object value) {
         return value == null ? "" : String.valueOf(value);
     }
-
     private static void putNullable(ObjectNode payload, String field, String value) {
         if (value == null) {
             payload.putNull(field);
@@ -411,7 +355,6 @@ public class ContextSourceRefreshService {
             payload.put(field, value);
         }
     }
-
     private String projectedL1Status(String sessionId) {
         ObjectNode context = projectionService.project(sessionId, 0L);
         ObjectNode epoch = context.get("epoch") instanceof ObjectNode node ? node : null;
@@ -421,7 +364,6 @@ public class ContextSourceRefreshService {
         String status = epoch.get("l1_status").asText();
         return status.isBlank() ? null : status;
     }
-
     private String projectedL1RootId(String sessionId) {
         ObjectNode context = projectionService.project(sessionId, 0L);
         ObjectNode epoch = context.get("epoch") instanceof ObjectNode node ? node : null;
@@ -431,7 +373,6 @@ public class ContextSourceRefreshService {
         String rootId = epoch.get("l1_root_id").asText();
         return rootId.isBlank() ? null : rootId;
     }
-
     private void upsertRootHash(String workspaceId, String rootId, String hash,
                                 ContextSourceHash existing) {
         ContextSourceHash row = existing != null
@@ -439,7 +380,6 @@ public class ContextSourceRefreshService {
         row.setHash(hash);
         sourceHashRepository.save(row);
     }
-
     private String lastSessionL1Hash(String sessionId, String rootId) {
         ObjectNode context = projectionService.project(sessionId, 0L);
         ObjectNode epoch = context.get("epoch") instanceof ObjectNode node ? node : null;
@@ -452,11 +392,9 @@ public class ContextSourceRefreshService {
         String hash = epoch.get("source_hash").asText();
         return hash.isBlank() ? null : hash;
     }
-
     private static String projectedRoot(ObjectNode epoch) {
         return epoch.hasNonNull("l1_root_id") ? epoch.get("l1_root_id").asText() : null;
     }
-
     static String sha256(byte[] content) {
         try {
             MessageDigest digest = MessageDigest.getInstance("SHA-256");
@@ -466,7 +404,6 @@ public class ContextSourceRefreshService {
             throw new IllegalStateException("SHA-256 not available", e);
         }
     }
-
     private static String cutUtf8(String text, int maxBytes) {
         byte[] raw = text.getBytes(StandardCharsets.UTF_8);
         int limit = Math.min(maxBytes, raw.length);

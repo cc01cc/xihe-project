@@ -9,7 +9,6 @@ import com.cc01cc.p.xihe.cp.policy.repository.ToolFaceRepository;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -18,13 +17,8 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
-/**
- * Tool face administration: tools stay
- * {@code unclassified ⇒ ask + no reuse} until an owner/admin classifies them.
- */
 @Service
 public class ToolFaceService {
-
     public static final String SCOPE_INSTANCE = "instance";
     public static final String SCOPE_WORKSPACE = "workspace";
     public static final String SCOPE_BUILTIN = "builtin";
@@ -33,15 +27,6 @@ public class ToolFaceService {
     private static final ToolFaceRegistry BUILTIN_REGISTRY = new ToolFaceRegistry();
     private static final int MAX_TOOL = 128;
     private static final int MAX_ACTION_CLASS = 64;
-
-    /**
-     * 固定偏序表。**数字越大 = 越宽（越不严）**，方向判据只读这张表，
-     * 不做字符串比较、也不按调用顺序临时推断。
-     *
-     * <p>口径：{@code read} 最宽（只读副作用最小，落在这档最省审批）；{@code exec}/{@code network}
-     * 次宽（无界副作用）；{@code write}/{@code delete} 较严（有界写）；{@code credential_*} 最严
-     * （只碰凭据，不产生任意副作用）。表里没有的 class 一律「不可判定」，见 {@link #requireNotWidening}。</p>
-     */
     private static final Map<String, Integer> ACTION_WIDENESS = Map.ofEntries(
             Map.entry(ToolFaceRegistry.ACTION_READ, 3),
             Map.entry(ToolFaceRegistry.ACTION_EXEC, 2),
@@ -51,18 +36,14 @@ public class ToolFaceService {
             Map.entry(ToolFaceRegistry.ACTION_CREDENTIAL_USE, 0),
             Map.entry(ToolFaceRegistry.ACTION_CREDENTIAL_REVEAL, 0),
             Map.entry(ToolFaceRegistry.ACTION_CREDENTIAL_MANAGE, 0));
-
-    /** shape 同向偏序：structured（有界）< interpreter（无界）< opaque（语义未知）。 */
     private static final Map<String, Integer> SHAPE_WIDENESS = Map.of(
             "structured", 0,
             "interpreter", 1,
             "opaque", 2);
-
     private final ToolFaceRepository repository;
     private final PolicyRevision policyRevision;
     private final AuditLogger audit;
     private final RequesterAuthority requesterAuthority;
-
     public ToolFaceService(ToolFaceRepository repository, PolicyRevision policyRevision, AuditLogger audit,
                            RequesterAuthority requesterAuthority) {
         this.repository = repository;
@@ -70,16 +51,12 @@ public class ToolFaceService {
         this.audit = audit;
         this.requesterAuthority = requesterAuthority;
     }
-
     public record FaceInput(String tool, String actionClass, String shape) {}
-
     public record FaceView(UUID id, String scope, String ownerId, String tool, String actionClass, String shape) {}
-
     @Transactional(readOnly = true)
     public List<FaceView> list(String scope, String userId, String workspaceId, boolean admin) {
         String owner = ownerFor(scope, workspaceId, admin, false);
         Map<String, FaceView> merged = new LinkedHashMap<>();
-
         BUILTIN_REGISTRY.knownTools().stream()
                 .sorted()
                 .forEach(tool -> {
@@ -87,11 +64,9 @@ public class ToolFaceService {
                     merged.put(tool, new FaceView(null, SCOPE_BUILTIN, null, tool,
                             face.actionClass(), face.shape().name().toLowerCase(Locale.ROOT)));
                 });
-
         if (SCOPE_INSTANCE.equals(scope)) {
             mergePersisted(merged, repository.findByScopeAndOwnerIdIsNullOrderByCreatedAtAscIdAsc(scope));
         } else {
-            // Workspace views are effective views: built-ins < instance rows < workspace rows.
             mergePersisted(merged,
                     repository.findByScopeAndOwnerIdIsNullOrderByCreatedAtAscIdAsc(SCOPE_INSTANCE));
             List<ToolFaceEntity> workspaceRows = owner == null
@@ -99,28 +74,20 @@ public class ToolFaceService {
                     : repository.findByScopeAndOwnerIdOrderByCreatedAtAscIdAsc(scope, owner);
             mergePersisted(merged, workspaceRows);
         }
-
         return merged.values().stream()
                 .sorted(Comparator.comparing(FaceView::tool))
                 .toList();
     }
-
     private static void mergePersisted(Map<String, FaceView> merged, List<ToolFaceEntity> rows) {
         for (ToolFaceEntity row : rows) {
             merged.put(row.getTool(), new FaceView(row.getId(), row.getScope(), row.getOwnerId(), row.getTool(),
                     row.getActionClass(), row.getShape()));
         }
     }
-
     @Transactional
     public FaceView upsert(String scope, String userId, String workspaceId, boolean admin, FaceInput input) {
         return upsert(scope, userId, workspaceId, admin, false, input);
     }
-
-    /**
-     * instance 覆盖**内置**面必须显式确认（{@code forceBuiltinOverride}，
-     * 默认 false，仅 hotfix 使用），并把 {@code forced=true} 记进审计。非内置工具不受影响。
-     */
     @Transactional
     public FaceView upsert(String scope, String userId, String workspaceId, boolean admin,
                            boolean forceBuiltinOverride, FaceInput input) {
@@ -168,11 +135,6 @@ public class ToolFaceService {
                         forcedBuiltinOverride));
         return new FaceView(entity.getId(), scope, owner, tool, actionClass, shape);
     }
-
-    /**
-     * 放宽式变更一律 403；收窄放行；表里没有的组合 400 点名（不静默放行）。
-     * 只对「已存在的行」判方向 —— 新建面没有 before，也就没有方向。
-     */
     private static void requireNotWidening(String previousActionClass, String previousShape,
                                            String actionClass, String shape) {
         if (previousActionClass != null) {
@@ -205,7 +167,6 @@ public class ToolFaceService {
             }
         }
     }
-
     private static String classifyDetail(boolean created, String scope, String tool, String actionClass,
                                          String shape, String previousActionClass, String previousShape,
                                          boolean forced) {
@@ -216,7 +177,6 @@ public class ToolFaceService {
                 + " shape=" + (created ? shape : previousShape + "->" + shape)
                 + (forced ? " forced=true" : "");
     }
-
     private static String requireText(String value, String field, int max) {
         if (value == null || value.isBlank()) {
             throw new CpApiException(HttpStatus.BAD_REQUEST, "INVALID_REQUEST", field + " is required");
@@ -227,7 +187,6 @@ public class ToolFaceService {
         }
         return value.trim();
     }
-
     private String ownerFor(String scope, String workspaceId, boolean admin, boolean requireOwner) {
         if (scope == null || !SCOPES.contains(scope)) {
             throw new CpApiException(HttpStatus.BAD_REQUEST, "INVALID_REQUEST",
@@ -249,17 +208,6 @@ public class ToolFaceService {
         }
         return workspaceId;
     }
-
-    /**
-     * The workspace-policy face ({@code MANAGE_WORKSPACE_POLICY}).
-     *
-     * <p>The {@code WorkspaceRole.canManage(role)} check is a <b>retained role judgement</b>: the
-     * face is OWNER-only, while the atom's default set also includes WS_EDITOR, so replacing the
-     * role check with the atom would widen the face, so the role check stays. Only the instance
-     * bypass is evaluated at <b>instance scope</b> so a workspace-scoped row
-     * (WS_OWNER/WS_EDITOR) cannot silently become the bypass. ADMIN/SUPER_ADMIN hold the atom at
-     * instance scope, so the instance cell is unchanged; the 403 message/shape stays the same.</p>
-     */
     private boolean workspaceManager() {
         String role = TenantContext.getWorkspaceRole();
         if (WorkspaceRole.canManage(role)) {
@@ -277,4 +225,3 @@ public class ToolFaceService {
         }
     }
 }
-

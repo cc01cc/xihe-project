@@ -14,42 +14,29 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
-
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-/**
- * Descriptor read/write faces for the three configuration layers.
- *
- * <p>These routes are not a "unified tool config center". Each descriptor declares its own
- * parameter schema; the JSON body carries typed values and, at instance/workspace level, the
- * narrower bounds. Session writes accept values only.</p>
- */
 @RestController
 public class ToolDescriptorController {
-
     private final ToolDescriptorService service;
     private final ObjectMapper json;
-
     public ToolDescriptorController(ToolDescriptorService service, ObjectMapper json) {
         this.service = service;
         this.json = json;
     }
-
     @PreAuthorize("isAuthenticated()")
     @GetMapping("/api/v1/instance/tools")
     public ResponseEntity<?> listInstance(@RequestParam(required = false) String workspaceId,
                                           @RequestParam(required = false) String sessionId) {
         return ok(service.list(TenantContext.getUserId(), workspaceId, sessionId));
     }
-
     @PreAuthorize("hasAuthority('cap:instance:admin')")
     @PutMapping("/api/v1/instance/tools/{toolId}")
     public ResponseEntity<?> putInstance(@PathVariable String toolId, @RequestBody Map<String, Object> body) {
         return write(ToolDescriptorService.LAYER_INSTANCE, toolId, null, null, body);
     }
-
     @PreAuthorize("isAuthenticated()")
     @GetMapping("/api/v1/workspaces/{workspaceId}/tools")
     public ResponseEntity<?> listWorkspace(@PathVariable String workspaceId,
@@ -63,7 +50,6 @@ public class ToolDescriptorController {
                     org.springframework.http.HttpStatus.BAD_REQUEST, e.code(), e.getMessage());
         }
     }
-
     @PreAuthorize("isAuthenticated()")
     @PutMapping("/api/v1/workspaces/{workspaceId}/tools/{toolId}")
     public ResponseEntity<?> putWorkspace(@PathVariable String workspaceId,
@@ -71,7 +57,6 @@ public class ToolDescriptorController {
                                           @RequestBody Map<String, Object> body) {
         return write(ToolDescriptorService.LAYER_WORKSPACE, toolId, workspaceId, null, body);
     }
-
     @PreAuthorize("isAuthenticated()")
     @GetMapping("/api/v1/sessions/{sessionId}/tools")
     public ResponseEntity<?> listSession(@PathVariable String sessionId) {
@@ -85,7 +70,6 @@ public class ToolDescriptorController {
             return problem(e);
         }
     }
-
     @PreAuthorize("isAuthenticated()")
     @PutMapping("/api/v1/sessions/{sessionId}/tools/{toolId}")
     public ResponseEntity<?> putSession(@PathVariable String sessionId,
@@ -94,7 +78,6 @@ public class ToolDescriptorController {
         String workspaceId = TenantContext.getWorkspaceId();
         return write(ToolDescriptorService.LAYER_SESSION, toolId, workspaceId, sessionId, body);
     }
-
     private ResponseEntity<?> write(String layer, String toolId, String workspaceId,
                                     String sessionId, Map<String, Object> body) {
         try {
@@ -114,15 +97,12 @@ public class ToolDescriptorController {
                     org.springframework.http.HttpStatus.BAD_REQUEST, "INVALID_REQUEST", e.getMessage());
         }
     }
-
     private ResponseEntity<?> ok(ToolDescriptorModel.ResolvedTool resolved) {
         return ResponseEntity.ok(view(resolved));
     }
-
     private ResponseEntity<?> ok(List<ToolDescriptorModel.ResolvedTool> resolved) {
         return ResponseEntity.ok(resolved.stream().map(this::view).toList());
     }
-
     Map<String, Object> view(ToolDescriptorModel.ResolvedTool resolved) {
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("id", resolved.descriptor().id());
@@ -141,12 +121,6 @@ public class ToolDescriptorController {
         result.put("effectiveValues", resolved.effectiveValues());
         return result;
     }
-
-    /**
-     * The resource page reads the same catalog fields that {@code tools/list}
-     * publishes. Built-in Runtime descriptors come from the {@code __system__} server; a live MCP
-     * alias has no server id on this descriptor row, so its issued prefix is the namespace name.
-     */
     static Map<String, Object> catalogView(ToolDescriptorModel.DescriptorView descriptor) {
         String description = descriptor.description();
         String serverId = ToolDescriptorRegistry.SOURCE_RUNTIME.equals(descriptor.source())
@@ -163,21 +137,17 @@ public class ToolDescriptorController {
         view.put("descriptionI18n", catalog.get("description"));
         return view;
     }
-
     private static void putCatalog(Map<String, Object> result,
                                    ToolDescriptorModel.DescriptorView descriptor) {
         result.putAll(catalogView(descriptor));
     }
-
     private static String mcpServerNamespace(String toolId) {
         int separator = toolId.indexOf("__");
         return separator > 0 ? toolId.substring(0, separator) : toolId;
     }
-
     private static ResponseEntity<?> problem(CpApiException e) {
         return ProblemDetailsHandler.problemResponse(e.getStatus(), e.getCode(), e.getMessage());
     }
-
     private static String stringValue(Map<String, Object> body, String key) {
         Object value = body == null ? null : body.get(key);
         return value == null ? null : String.valueOf(value);

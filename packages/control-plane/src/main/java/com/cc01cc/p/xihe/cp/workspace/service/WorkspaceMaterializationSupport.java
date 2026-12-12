@@ -1,25 +1,15 @@
 package com.cc01cc.p.xihe.cp.workspace.service;
 
 import com.cc01cc.p.xihe.cp.principal.service.AgentPrincipalService;
-
 import com.cc01cc.p.xihe.cp.config.TenantContext;
 import tools.jackson.databind.JsonNode;
 import java.util.UUID;
 
-/**
- * WorkspaceMaterializationSupport — the default-agent materialization face of
- * {@link WorkspaceService}.
- *
- * <p>Repositories, transaction boundaries and error codes stay owned by the core service; the
- * support class reaches them through {@code s}.</p>
- */
 class WorkspaceMaterializationSupport {
     private final WorkspaceService s;
-
     WorkspaceMaterializationSupport(WorkspaceService s) {
         this.s = s;
     }
-
     public int materializeDefaultAgents(UUID workspaceId, String ownerId) {
         AgentPrincipalService principalService = s.agentPrincipals.getIfAvailable();
         if (principalService == null) {
@@ -70,23 +60,16 @@ class WorkspaceMaterializationSupport {
             }
             if (s.workspaceAgents.findById(new com.cc01cc.p.xihe.cp.workspace.entity.WorkspaceAgentId(
                     principalIdText, workspaceId.toString())).isPresent()) {
-                // Local row wins, always: the operator may have narrowed its cap or an earlier pass
-                // already wrote it. Re-deriving the baseline here would silently undo that edit.
                 continue;
             }
             try {
                 Boolean written = s.defaultBindingTransaction.execute(status -> {
-                    // "exists and not disabled" — the same second validation the resolution chain
-                    // applies, moved to the WRITE side.
                     if (!principalService.isSessionAgentUsable(null, principalId)) {
                         WorkspaceService.logger.warn("[LIFECYCLE] service=cp event=workspace_default_agent_skipped"
                                 + " workspaceId={} principalId={} reason=PRINCIPAL_MISSING_OR_DISABLED",
                                 workspaceId, principalId);
                         return false;
                     }
-                    // Default materialization is a SYSTEM write, not a human bind.
-                    // It still validates existence/visibility, but never reuses the owner-only
-                    // binding rule (which silently dropped every default for non-owner creators).
                     com.cc01cc.p.xihe.cp.workspace.entity.WorkspaceAgent materialized =
                             principalService.materializeDefaultWorkspaceAgent(ownerId, workspaceId, principalId);
                     if (materialized == null) {
@@ -112,13 +95,8 @@ class WorkspaceMaterializationSupport {
         }
         return created;
     }
-
     void scheduleDefaultAgentMaterialization(UUID workspaceId, String ownerId) {
         s.roots.scheduleAfterCommit(() -> {
-            // The after-commit phase runs after the creator's request scope has been unwound
-            // (FirstRunContentSeeder clears TenantContext before the outer transaction commits),
-            // but AgentPrincipalService's gates and the durable-audit row assume "the acting user is
-            // the current user". Bind it for this callback only and restore whatever was there.
             String previousUser = TenantContext.getUserId();
             TenantContext.setUserId(ownerId);
             try {
@@ -128,8 +106,6 @@ class WorkspaceMaterializationSupport {
                                 + " workspaceId={} failureType={} detail={}",
                         workspaceId, failure.getClass().getSimpleName(), failure.getMessage());
             } finally {
-                // Restore only the identity slot: clear() would also drop a caller's workspace/capability
-                // context when this pass runs inline (no active transaction).
                 TenantContext.setUserId(previousUser);
             }
         });

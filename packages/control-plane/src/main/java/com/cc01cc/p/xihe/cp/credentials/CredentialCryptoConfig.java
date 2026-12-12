@@ -10,29 +10,15 @@ import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.Base64;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
-/**
- * Independent credential encryption domain.
- *
- * <p>Two configuration forms — a single base64 AES-256 key
- * ({@code cp.credentials.encryption-key}, registered under
- * {@code cp.credentials.current-version}, default {@code v1}) or a multi-version
- * key ring ({@code cp.credentials.key-ring}, JSON {@code {version: base64 key}}).
- * The ring must contain the current version; a missing current version refuses
- * startup. Dev fallback derives a public key and WARNs unless
- * {@code cp.credentials.allow-dev-key} is disabled (prod gate).
- */
 @Configuration
 public class CredentialCryptoConfig {
-
     private static final Logger log = LoggerFactory.getLogger(CredentialCryptoConfig.class);
-
     private static final String SINGLE_KEY_SOURCE = "cp.credentials.encryption-key";
     private static final String KEY_RING_SOURCE = "cp.credentials.key-ring";
     private static final String FINGERPRINT_KEY_SOURCE = "cp.credentials.fingerprint-key";
@@ -40,7 +26,6 @@ public class CredentialCryptoConfig {
             "xihe-local-credential-fingerprint-key-not-for-production";
     private static final int KEY_BYTES = 32;
     private static final ObjectMapper MAPPER = new ObjectMapper();
-
     @Bean(name = "credentialEncryption")
     @Qualifier("credentialEncryption")
     EnvelopeEncryptionService credentialEncryption(
@@ -70,13 +55,6 @@ public class CredentialCryptoConfig {
         }
         return new EnvelopeEncryptionService(ring, currentVersion);
     }
-
-    /**
-     * Independent HMAC key for credential
-     * fingerprints. Production must provide {@code XIHE_CP_CREDENTIALS_FINGERPRINT_KEY}
-     * (enforced by {@code SecurityDefaultsValidator}); dev falls back to a fixed
-     * public constant and WARNs. Never reuse the encryption key ring.
-     */
     @Bean(name = "credentialFingerprint")
     CredentialFingerprint credentialFingerprint(
             @Value("${cp.credentials.fingerprint-key:}") String configuredKey,
@@ -92,7 +70,6 @@ public class CredentialCryptoConfig {
         }
         return new CredentialFingerprint(decodeKey(configuredKey, FINGERPRINT_KEY_SOURCE));
     }
-
     private static byte[] devFingerprintKey() {
         try {
             return MessageDigest.getInstance("SHA-256")
@@ -101,10 +78,7 @@ public class CredentialCryptoConfig {
             throw new IllegalStateException("Unable to create development credential fingerprint key", e);
         }
     }
-
     private static EnvelopeEncryptionService devFallback(String currentVersion) {
-        // The derived dev key is public and must never protect real
-        // credentials — prod is gated by SecurityDefaultsValidator; warn everywhere else.
         log.warn("[CONFIG] credential dev key active - cp.credentials.encryption-key is unset; "
                 + "do not store real credentials with this key");
         try {
@@ -116,21 +90,17 @@ public class CredentialCryptoConfig {
             throw new IllegalStateException("Unable to create development credential key", e);
         }
     }
-
     static String requireVersion(String version, String source) {
         if (version == null || version.isBlank() || version.contains(":") || version.length() > 16) {
             throw new IllegalStateException(source + " must be 1-16 characters without ':': " + version);
         }
         return version;
     }
-
     static Map<String, byte[]> parseRing(String configuredRing) {
         Map<String, String> raw;
         try {
             raw = MAPPER.readValue(configuredRing, new TypeReference<Map<String, String>>() {});
         } catch (JacksonException e) {
-            // The cause is intentionally dropped — Jackson embeds a
-            // source excerpt that could quote key material from a malformed ring.
             throw new IllegalStateException(
                     KEY_RING_SOURCE + " must be a JSON object of {version: base64 key}");
         }
@@ -144,7 +114,6 @@ public class CredentialCryptoConfig {
         }
         return ring;
     }
-
     static byte[] decodeKey(String configuredKey, String source) {
         if (configuredKey == null || configuredKey.isBlank()) {
             throw new IllegalStateException(source + " must not be blank");

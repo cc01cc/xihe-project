@@ -10,36 +10,26 @@ import org.springframework.stereotype.Component;
 
 @Component
 public class LoggingConfigInitializer {
-
     private static final Logger log = LoggerFactory.getLogger(LoggingConfigInitializer.class);
-
     private final ConfigService configService;
-
     public LoggingConfigInitializer(ConfigService configService) {
         this.configService = configService;
     }
-
     @EventListener(ApplicationReadyEvent.class)
     public void onReady() {
         applyConfiguredLevels();
     }
-
-    /** Re-apply levels after a logging config write (hot reload). */
     @EventListener(LoggingConfigChangedEvent.class)
     public void onConfigChanged(LoggingConfigChangedEvent event) {
         try {
             applyConfiguredLevels();
             log.info("Log level re-applied after config change source={}", event.source());
         } catch (RuntimeException e) {
-            // A log-level apply failure must never roll back the config write.
             log.warn("Failed to re-apply log levels after config change: {}", e.getMessage(), e);
         }
     }
-
     private void applyConfiguredLevels() {
         LoggingSystem loggingSystem = LoggingSystem.get(getClass().getClassLoader());
-
-        // The generic key applies first; the specific `levelCp` wins when both exist.
         String logLevel = configService.resolve("logging", "logLevel", null, null);
         if (logLevel != null && !logLevel.isEmpty()) {
             LogLevel parsed = parseLogLevel(logLevel);
@@ -48,7 +38,6 @@ public class LoggingConfigInitializer {
                 log.info("Log level set from ConfigService: logLevel={}", parsed);
             }
         }
-
         String levelCp = configService.resolve("logging", "levelCp", null, null);
         if (levelCp != null && !levelCp.isEmpty()) {
             LogLevel parsedCp = parseLogLevel(levelCp);
@@ -58,7 +47,6 @@ public class LoggingConfigInitializer {
             }
         }
     }
-
     private static LogLevel parseLogLevel(String value) {
         return switch (value.toUpperCase()) {
             case "TRACE" -> LogLevel.TRACE;

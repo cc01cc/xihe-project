@@ -6,7 +6,6 @@ import com.cc01cc.p.xihe.cp.harness.HarnessImportService.ImportIssue;
 import com.cc01cc.p.xihe.cp.harness.HarnessSourceAdapter.AttachmentContent;
 import com.cc01cc.p.xihe.cp.harness.HarnessSourceAdapter.SourceAttachment;
 import com.cc01cc.p.xihe.cp.harness.HarnessSourceAdapter.SourceEvent;
-
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.ArrayList;
@@ -14,33 +13,22 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
-/**
- * Validates and materializes one event's attachment references.
- *
- * <p>Bytes are always copied through {@link HarnessAttachmentMaterializer};
- * the source adapter only supplies a bounded stream. A failed attachment is
- * downgraded to a typed status and never blocks the containing session.</p>
- */
 final class HarnessAttachmentProcessor {
-
     static final int MAX_ATTACHMENTS_PER_EVENT = 32;
     static final long MAX_ATTACHMENT_BYTES = 25L * 1024 * 1024;
     static final long MAX_SESSION_BYTES = 100L * 1024 * 1024;
-
     private final HarnessHistoryStore store;
     private final HarnessSourceAdapter adapter;
     private final HarnessAttachmentMaterializer materializer;
     private final HarnessImportHooks.AttachmentQuota attachmentQuota;
     private final String ownerPrincipalId;
     private long remainingBytes = MAX_SESSION_BYTES;
-
     HarnessAttachmentProcessor(
             HarnessHistoryStore store,
             HarnessSourceAdapter adapter,
             HarnessAttachmentMaterializer materializer) {
         this(store, adapter, materializer, null, null);
     }
-
     HarnessAttachmentProcessor(
             HarnessHistoryStore store,
             HarnessSourceAdapter adapter,
@@ -53,7 +41,6 @@ final class HarnessAttachmentProcessor {
         this.attachmentQuota = attachmentQuota;
         this.ownerPrincipalId = ownerPrincipalId;
     }
-
     Result process(
             UUID workspaceId,
             UUID ownerUserId,
@@ -84,7 +71,6 @@ final class HarnessAttachmentProcessor {
         }
         return new Result(List.copyOf(links), List.copyOf(issues));
     }
-
     private LinkResult link(
             UUID workspaceId,
             UUID ownerUserId,
@@ -141,7 +127,6 @@ final class HarnessAttachmentProcessor {
                 size,
                 status), List.copyOf(issues));
     }
-
     private Materialized materialize(
             UUID workspaceId,
             UUID ownerUserId,
@@ -157,10 +142,6 @@ final class HarnessAttachmentProcessor {
             closeQuietly(content.stream());
             return null;
         }
-        // MULTIUSER-001: the importer has no exact per-run byte estimate, so this is a
-        // conservative increment: every materialized attachment is checked against the owner
-        // total right before its bytes are written. The call sees the declared content size,
-        // which the materializer re-enforces as its own max.
         if (attachmentQuota != null && ownerPrincipalId != null) {
             try {
                 attachmentQuota.requireAttachmentBytes(ownerPrincipalId, declared);
@@ -195,15 +176,12 @@ final class HarnessAttachmentProcessor {
             return null;
         }
     }
-
     private static void closeQuietly(InputStream stream) {
         try {
             stream.close();
         } catch (IOException ignored) {
-            // The attachment is already being downgraded.
         }
     }
-
     private static String filename(String primary, String fallback) {
         String value = blank(primary) ? fallback : primary;
         if (blank(value)) {
@@ -220,7 +198,6 @@ final class HarnessAttachmentProcessor {
         }
         return filename.length() <= 255 ? filename : filename.substring(0, 255);
     }
-
     private static String mimeType(String primary, String fallback) {
         String value = blank(primary) ? fallback : primary;
         if (blank(value)) {
@@ -229,22 +206,17 @@ final class HarnessAttachmentProcessor {
         String mime = value.replaceAll("[\\p{Cntrl}]", "").strip();
         return mime.length() <= 127 ? mime : mime.substring(0, 127);
     }
-
     private static ImportIssue issue(
             String sourceSessionId, String sourceEventId, String code, String detail) {
         return new ImportIssue(sourceSessionId, sourceEventId, code, detail);
     }
-
     private static boolean blank(String value) {
         return value == null || value.isBlank();
     }
-
     record Result(List<HarnessAttachmentLink> links, List<ImportIssue> issues) {
     }
-
     private record LinkResult(HarnessAttachmentLink link, List<ImportIssue> issues) {
     }
-
     private record Materialized(UUID fileId, long sizeBytes) {
     }
 }

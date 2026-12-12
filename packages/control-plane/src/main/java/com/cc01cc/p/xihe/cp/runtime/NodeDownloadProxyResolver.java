@@ -18,7 +18,6 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.ObjectMapper;
-
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -26,32 +25,18 @@ import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.util.UUID;
 
-/**
- * The managed Node download's proxy decision.
- *
- * <p>Node download is an instance-scoped egress: it has no workspace or session. This resolver
- * therefore reads only the instance policy for {@link ProxyExitKind#NODE_DOWNLOAD}. A missing row
- * means the MVP default {@code system}; the shared {@link SystemProxyResolver} then decides
- * whether the host has a proxy. Registry {@code proxy:<key>} selections remain post-MVP and are
- * never parsed from the environment here.</p>
- */
 @Service
 public class NodeDownloadProxyResolver {
-
     public static final String SOURCE_INSTANCE = "instance";
     public static final String SOURCE_ENVIRONMENT = "environment";
-
     public static final String NODE_PROXY_CONFIG_INVALID = "NODE_PROXY_CONFIG_INVALID";
     public static final String NODE_PROXY_TEST_FAILED = "NODE_PROXY_TEST_FAILED";
     public static final String NODE_PROXY_TEST_UNSUPPORTED = "NODE_PROXY_TEST_UNSUPPORTED";
-
     public enum Kind {
         SYSTEM,
         DIRECT,
         REGISTRY
     }
-
-    /** One resolved decision. {@code proxyKey} is null for system/direct sources. */
     public record Decision(String source, Kind kind, String selection,
                            String proxyKey, String protocol, String host, int port,
                            String username, String password,
@@ -59,30 +44,23 @@ public class NodeDownloadProxyResolver {
         public boolean direct() {
             return kind == Kind.DIRECT;
         }
-
         public boolean system() {
             return kind == Kind.SYSTEM;
         }
-
         public boolean registry() {
             return kind == Kind.REGISTRY;
         }
-
         public String endpoint() {
             return host == null ? null : host + ":" + port;
         }
     }
-
-    /** Read-only view for the settings API; never contains a credential value. */
     public record View(String source, String selection, String proxyKey, String protocol,
                        String host, Integer port, String credentialId, java.util.List<String> noProxy,
                        String legacyConfig, String environment, boolean direct,
                        String instanceDefaultSelection, java.util.List<String> approvedProxyKeys,
                        Boolean allowDirect, long revision, String configError) {}
-
     public record TestResult(String source, String proxyKey, String endpoint, String result,
                              Integer httpStatus, long elapsedMs, String errorCode) {}
-
     private final ProxyPolicyService policies;
     private final ProxyRegistryRepository registry;
     private final ProxyRegistryService registryService;
@@ -91,7 +69,6 @@ public class NodeDownloadProxyResolver {
     private final ObjectMapper json;
     private final AuditLogger audit;
     private final SystemProxyResolver systemProxies;
-
     @Autowired
     public NodeDownloadProxyResolver(
             ProxyPolicyService policies,
@@ -111,16 +88,9 @@ public class NodeDownloadProxyResolver {
         this.audit = audit;
         this.systemProxies = systemProxies;
     }
-
     public SystemProxyResolver systemProxies() {
         return systemProxies;
     }
-
-    /**
-     * Resolves the decision used by an actual download. Missing policy row = direct, preserving
-     * pre-registry installations. A registry selection that cannot be resolved fails closed: it is
-     * a configured but broken boundary, never a silent direct fallback.
-     */
     @Transactional(readOnly = true)
     public Decision resolve() {
         var policy = policies.instancePolicies().stream()
@@ -170,8 +140,6 @@ public class NodeDownloadProxyResolver {
                 credential == null ? null : credential.password(),
                 entry.getNoProxy());
     }
-
-    /** Settings read: the effective decision, the instance boundary, and the compatibility config value. */
     @Transactional(readOnly = true)
     public View view() {
         var policy = policies.instancePolicies().stream()
@@ -183,8 +151,6 @@ public class NodeDownloadProxyResolver {
         try {
             decision = resolve();
         } catch (CpApiException invalid) {
-            // The settings page must stay usable while a saved policy points at a broken entry:
-            // show the configured boundary plus the error instead of a 409 empty page.
             configError = invalid.getCode() + ": " + invalid.getMessage();
             decision = new Decision(SOURCE_INSTANCE, Kind.DIRECT,
                     policy == null ? null : policy.defaultSelection(),
@@ -203,11 +169,6 @@ public class NodeDownloadProxyResolver {
                 policy == null ? null : policy.allowDirect(),
                 policy == null ? 0L : policy.revision(), configError);
     }
-
-    /**
-     * Saves the instance default and boundary through the proxy-policy service. One store only,
-     * with no second write path; an empty/blank default means direct.
-     */
     public View saveDefault(String actorId, String defaultSelection,
                             java.util.List<String> approvedProxyKeys, Boolean allowDirect) {
         String selection = defaultSelection == null || defaultSelection.isBlank()
@@ -220,12 +181,6 @@ public class NodeDownloadProxyResolver {
                         + " allowDirect=" + allowDirect);
         return view();
     }
-
-    /**
-     * Product form: upsert the node_download registry entry, then write the instance policy that
-     * selects it. One call keeps the entry and the selection consistent, and the registry is the
-     * only store.
-     */
     @Transactional
     public View saveEntryAndDefault(String actorId, String proxyKey, String label,
                                     String protocol, String host, Integer port,
@@ -255,21 +210,9 @@ public class NodeDownloadProxyResolver {
         return saveDefault(actorId, ProxySelection.of(key).wireValue(),
                 java.util.List.of(key), Boolean.TRUE);
     }
-
-    /**
-     * Test-connection. CONNECT/HTTPS/SOCKS5 are not implemented by the JDK HttpClient used for
-     * downloads, so they report {@link #NODE_PROXY_TEST_UNSUPPORTED} rather than a false success.
-     * An HTTP proxy is exercised with an absolute-form GET through the proxy.
-     */
     public TestResult test(String actorId) {
         return test(actorId, null);
     }
-
-    /**
-     * Test a candidate before saving it. The candidate bypasses the persisted policy for one
-     * request only; a credential reference is still resolved through the credential manager and
-     * its value never enters the response or audit detail.
-     */
     public TestResult test(String actorId, TestCandidate candidate) {
         Decision decision = candidate == null ? resolve() : candidateDecision(candidate);
         if (decision.system()) {
@@ -332,10 +275,8 @@ public class NodeDownloadProxyResolver {
                     "Proxy test failed (" + failure.getClass().getSimpleName() + ").", failure);
         }
     }
-
     public record TestCandidate(String host, Integer port, String protocol,
                                 String credentialId, java.util.List<String> noProxy) {}
-
     private Decision candidateDecision(TestCandidate candidate) {
         if (candidate.host() == null || candidate.host().isBlank()) {
             throw invalidConfig("test candidate host is required");
@@ -356,7 +297,6 @@ public class NodeDownloadProxyResolver {
                 credential == null ? null : credential.password(),
                 candidate.noProxy() == null ? java.util.List.of() : candidate.noProxy());
     }
-
     private Credentials credential(UUID credentialId) {
         if (credentialId == null) {
             return null;
@@ -370,10 +310,6 @@ public class NodeDownloadProxyResolver {
         String plaintext = envelope.decrypt(row);
         try {
             var node = json.readTree(plaintext);
-            // Proxy authentication uses the existing key_pair credential shape: accessKey is the
-            // username and secretKey is the password. A token credential is a bearer-style secret
-            // with no Basic-proxy interpretation, so it stays anonymous instead of guessing a
-            // field mapping. No credential kind or second secret store is introduced.
             String username = node.path("accessKey").asText(null);
             String password = node.path("secretKey").asText(null);
             if (username == null || username.isBlank()) {
@@ -384,10 +320,8 @@ public class NodeDownloadProxyResolver {
             throw invalidConfig("proxy credential payload is invalid: " + credentialId);
         }
     }
-
     private static CpApiException invalidConfig(String detail) {
         return new CpApiException(HttpStatus.CONFLICT, NODE_PROXY_CONFIG_INVALID, detail);
     }
-
     private record Credentials(String username, String password) {}
 }

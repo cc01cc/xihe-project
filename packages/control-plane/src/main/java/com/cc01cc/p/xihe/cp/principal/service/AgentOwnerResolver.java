@@ -15,22 +15,12 @@ import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
-/**
- * Agent Owner resolution and transfer.
- *
- * <p>The creator column is provenance only. A principal's owner is frozen at creation from the
- * first ACTIVE human in: creator, nearest human org-unit ancestor, workspace WS_OWNER, instance
- * owner. The field-derived {@code AGENT_OWNER_*} grants are derived by the policy read path, not
- * by a role name; transfer is a super-administrator action with durable audit.</p>
- */
 @Service
 public class AgentOwnerResolver {
-
     private final AgentPrincipalRepository principals;
     private final UserRepository users;
     private final JdbcTemplate jdbc;
@@ -38,7 +28,6 @@ public class AgentOwnerResolver {
     private final AuditLogger audit;
     private final ObjectMapper objectMapper;
     private final AuthzContext authz;
-
     public AgentOwnerResolver(AgentPrincipalRepository principals, UserRepository users,
                               JdbcTemplate jdbc, InstanceOwnerRepository owners,
                               AuditLogger audit, ObjectMapper objectMapper, AuthzContext authz) {
@@ -50,8 +39,6 @@ public class AgentOwnerResolver {
         this.objectMapper = objectMapper;
         this.authz = authz;
     }
-
-    /** Freeze the owner for a new principal; a missing ACTIVE human is a hard refusal. */
     public UUID resolveForCreation(UUID creatorId, UUID workspaceContext) {
         Optional<UUID> creator = activeHuman(creatorId);
         if (creator.isPresent()) {
@@ -74,11 +61,6 @@ public class AgentOwnerResolver {
         throw new CpApiException(HttpStatus.CONFLICT, "AGENT_OWNER_UNRESOLVED",
                 "An agent principal must have an ACTIVE human owner");
     }
-
-    /**
-     * Transfer the owner. Only the super capability may do this; the old/new target must both be
-     * usable humans, and the change is durable-audited in the caller's transaction.
-     */
     @Transactional
     public AgentPrincipal transfer(UUID actorId, UUID principalId, UUID newOwnerId) {
         if (actorId == null || !authz.isInstanceSuper(actorId)) {
@@ -109,11 +91,9 @@ public class AgentOwnerResolver {
                 "agent_principal", principalId.toString(), detail.toString());
         return saved;
     }
-
     public boolean isUsableOwner(UUID ownerId) {
         return ownerId != null && activeHuman(ownerId).isPresent();
     }
-
     private Optional<UUID> activeHuman(UUID userId) {
         if (userId == null) {
             return Optional.empty();
@@ -121,11 +101,6 @@ public class AgentOwnerResolver {
         return users.findUsableHumanById(userId)
                 .map(User::getId);
     }
-
-    /**
-     * Walk upward from the creator's org unit to the nearest ancestor unit that contains an ACTIVE
-     * human. Sibling and descendant humans do not count; the shortest ancestor path wins.
-     */
     private Optional<UUID> nearestHumanOrgParentOfHuman(UUID userId) {
         List<UUID> rows = jdbc.query(
                 "SELECT hm.member_id FROM org_unit_members origin_membership"
@@ -145,10 +120,7 @@ public class AgentOwnerResolver {
                 .filter(this::isUsableOwner)
                 .findFirst();
     }
-
     private Optional<UUID> workspaceOwner(UUID workspaceId) {
-        // The workspace membership seam already excludes disabled/soft-deleted humans and is the
-        // only owner read; do not duplicate WS_OWNER role-name SQL here.
         return jdbc.query(
                         "SELECT b.subject_id FROM grant_preset_bindings b"
                                 + " JOIN grant_presets r ON r.id = b.role_id"
@@ -160,11 +132,9 @@ public class AgentOwnerResolver {
                         (rs, i) -> rs.getObject(1, UUID.class), workspaceId)
                 .stream().findFirst();
     }
-
     private Optional<UUID> instanceOwner() {
         return owners.findById(InstanceOwner.SINGLETON_ID)
                 .map(InstanceOwner::getOwnerUserId)
                 .filter(this::isUsableOwner);
     }
-
 }

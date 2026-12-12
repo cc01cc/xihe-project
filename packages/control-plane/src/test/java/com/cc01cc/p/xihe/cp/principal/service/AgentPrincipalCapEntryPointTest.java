@@ -1,8 +1,6 @@
 package com.cc01cc.p.xihe.cp.principal.service;
 
-
 import com.cc01cc.p.xihe.cp.support.TestWorkspaceCleanup;
-
 import com.cc01cc.p.xihe.cp.support.TestAgentPrincipals;
 import com.cc01cc.p.xihe.cp.AbstractReusableIntegrationTest;
 import com.cc01cc.p.xihe.cp.config.CpApiException;
@@ -24,25 +22,15 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
-
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
-/**
- * The capability of a principal in a workspace has exactly one
- * computation entry — {@code AgentPrincipalService.resolveCapFor(principalId, workspaceId)}.
- *
- * <p>Every case routes through that one entry, so a second computation path would surface here as a
- * divergence instead of a silently different answer.</p>
- */
 class AgentPrincipalCapEntryPointTest extends AbstractReusableIntegrationTest {
-
     @Autowired
     private AgentPrincipalService agentPrincipalService;
     @Autowired
@@ -61,11 +49,9 @@ class AgentPrincipalCapEntryPointTest extends AbstractReusableIntegrationTest {
     private JdbcTemplate jdbcTemplate;
     @Autowired
     private AuthorizationGrantRepository grantRepository;
-
     private final List<UUID> users = new ArrayList<>();
     private final List<UUID> workspaces = new ArrayList<>();
     private final List<UUID> principals = new ArrayList<>();
-
     @AfterEach
     void cleanFixtures() {
         for (UUID principalId : principals) {
@@ -90,11 +76,6 @@ class AgentPrincipalCapEntryPointTest extends AbstractReusableIntegrationTest {
         }
         users.clear();
     }
-
-    // ---------------------------------------------------------------------------------------------
-    // C5: the entry is scoped — bound in A, unbound in B must not fall back to A.
-    // ---------------------------------------------------------------------------------------------
-
     @Test
     void capIsResolvedPerWorkspaceAndNeverFallsBackToAnotherBinding() throws Exception {
         User owner = newUser("cap-scope");
@@ -102,38 +83,24 @@ class AgentPrincipalCapEntryPointTest extends AbstractReusableIntegrationTest {
         Workspace unboundIn = workspace("Cap unbound", owner);
         AgentPrincipal principal = principal(owner, "ScopedAgent");
         bind(principal, boundIn, "[{\"actionClass\":\"read\"}]");
-
         JsonNode cap = agentPrincipalService.resolveCapFor(principal.getId(), boundIn.getId());
         assertNotNull(cap);
         assertEquals("action:read", cap.path(0).path("actionClass").asText());
-
         CpApiException failure = assertThrows(CpApiException.class,
                 () -> agentPrincipalService.resolveCapFor(principal.getId(), unboundIn.getId()));
         assertEquals(HttpStatus.FORBIDDEN, failure.getStatus(),
                 "an unbound workspace must not resolve to another workspace's binding");
     }
-
-    // ---------------------------------------------------------------------------------------------
-    // C6: the signature takes explicit ids (no TenantContext), so 0623 can call it off-request.
-    // ---------------------------------------------------------------------------------------------
-
     @Test
     void capResolvesWithoutAnyRequestContext() throws Exception {
         User owner = newUser("cap-context");
         Workspace workspace = workspace("Cap context", owner);
         AgentPrincipal principal = principal(owner, "ContextFreeAgent");
         bind(principal, workspace, "[{\"actionClass\":\"write\"}]");
-
-        // This test thread never ran a request, so TenantContext is empty by construction.
         assertNull(com.cc01cc.p.xihe.cp.config.TenantContext.getUserId());
         JsonNode cap = agentPrincipalService.resolveCapFor(principal.getId(), workspace.getId());
         assertEquals("action:write", cap.path(0).path("actionClass").asText());
     }
-
-    // ---------------------------------------------------------------------------------------------
-    // No cache: a binding change is visible on the very next call.
-    // ---------------------------------------------------------------------------------------------
-
     @Test
     void capIsRecomputedOnEveryCallWithoutCaching() throws Exception {
         User owner = newUser("cap-cache");
@@ -142,35 +109,22 @@ class AgentPrincipalCapEntryPointTest extends AbstractReusableIntegrationTest {
         WorkspaceAgent binding = bind(principal, workspace, "[{\"actionClass\":\"read\"}]");
         assertEquals("action:read", agentPrincipalService.resolveCapFor(principal.getId(), workspace.getId())
                 .path(0).path("actionClass").asText());
-
         binding.setPermissionsSnapshot(objectMapper.readTree("[{\"actionClass\":\"exec\"}]"));
         bindingRepository.saveAndFlush(binding);
-
         assertEquals("action:exec", agentPrincipalService.resolveCapFor(principal.getId(), workspace.getId())
                 .path(0).path("actionClass").asText(), "a cached cap would still read 'read'");
     }
-
-    // ---------------------------------------------------------------------------------------------
-    // C1: the pre-0622 entry point delegates — one computation, not two.
-    // ---------------------------------------------------------------------------------------------
-
     @Test
     void legacyEntryPointDelegatesToTheSingleComputation() throws Exception {
         User owner = newUser("cap-legacy");
         Workspace workspace = workspace("Cap legacy", owner);
         AgentPrincipal principal = principal(owner, "LegacyAgent");
         bind(principal, workspace, "[{\"actionClass\":\"network\"}]");
-
         JsonNode viaNew = agentPrincipalService.resolveCapFor(principal.getId(), workspace.getId());
         JsonNode viaLegacy = agentPrincipalService.resolveSessionCap(
                 principal.getId().toString(), workspace.getId().toString());
         assertEquals(viaNew, viaLegacy, "the legacy entry must delegate, not recompute differently");
     }
-
-    // ---------------------------------------------------------------------------------------------
-    // A disabled principal is a 409 state conflict on the entry itself.
-    // ---------------------------------------------------------------------------------------------
-
     @Test
     void disabledPrincipalIsAConflictOnTheEntry() throws Exception {
         User owner = newUser("cap-disabled");
@@ -179,35 +133,22 @@ class AgentPrincipalCapEntryPointTest extends AbstractReusableIntegrationTest {
         bind(principal, workspace, "[]");
         principal.setDisabledAt(java.time.Instant.now());
         principalRepository.saveAndFlush(principal);
-
         CpApiException failure = assertThrows(CpApiException.class,
                 () -> agentPrincipalService.resolveCapFor(principal.getId(), workspace.getId()));
         assertEquals(HttpStatus.CONFLICT, failure.getStatus());
         assertEquals("AGENT_PRINCIPAL_DISABLED", failure.getCode());
     }
-
-    // ---------------------------------------------------------------------------------------------
-    // helpers
-    // ---------------------------------------------------------------------------------------------
-
-
     private User newUser(String label) {
         User user = userRepository.saveAndFlush(new User(
                 "plan0622-" + label + "-" + UUID.randomUUID() + "@test.com", "hash", label));
         users.add(user.getId());
         return user;
     }
-
     private Workspace workspace(String name, User owner) {
         Workspace workspace = workspaceFixture.createOwnedWorkspace(name, owner.getId().toString());
         workspaces.add(workspace.getId());
         return workspace;
     }
-
-    /**
-     * The cap is the intersection of the binding snapshot and the principal's own grants, so a
-     * fixture without grants would always resolve to an empty cap (and hide a real regression).
-     */
     private AgentPrincipal principal(User creator, String name) {
         AgentPrincipal principal = TestAgentPrincipals.newUserAgentPrincipal(creator.getId());
         principal.setName(name);
@@ -235,12 +176,9 @@ class AgentPrincipalCapEntryPointTest extends AbstractReusableIntegrationTest {
         }
         return saved;
     }
-
     private WorkspaceAgent bind(AgentPrincipal principal, Workspace workspace, String snapshot)
             throws Exception {
         return bindingRepository.saveAndFlush(new WorkspaceAgent(principal.getId().toString(),
                 workspace.getId().toString(), objectMapper.readTree(snapshot)));
     }
-
-
 }

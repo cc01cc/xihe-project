@@ -7,12 +7,9 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import org.springframework.http.HttpStatus;
 
-/** The argument parser for the CP-owned {@code acquire_credential} tool. */
 public final class McpProxyCredentialArgs {
-
     private McpProxyCredentialArgs() {
     }
-
     public static String extract(ObjectMapper objectMapper, String body) {
         try {
             JsonNode root = objectMapper.readTree(body);

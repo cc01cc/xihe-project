@@ -10,7 +10,6 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-
 import com.cc01cc.p.xihe.cp.config.JwtTokenProvider;
 import com.cc01cc.p.xihe.cp.chat.entity.Session;
 import com.cc01cc.p.xihe.cp.mcp.InstanceMcpRegistryService;
@@ -35,66 +34,43 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 
-/**
- * PLAN-0583 M1/Z10：真实 Spring 上下文 + 真实 HTTP + H2 + WireMock（**不需要 Docker**）下的
- * 「映射 TTL 清空 → `tools/call` 未命中按工作区重建」链路。
- *
- * <p>为什么这里断言的是「名字被重建解析出来」而不是 200：Agent 来源的 `tools/call` 还必须通过
- * 持久化的 Session/Run/Invocation/ToolCall 门（{@code McpProxyController:731-738}），本测试不
- * 伪造那套操作记录。修复前的出口是 `400 UNKNOWN_TOOL`，修复后出口变成门禁 `403 FORBIDDEN`
- * ——再加上 WireMock 对 stdio 目录扇出次数的精确计数，即可唯一确定「名字经重建解析成功」。
- * 路由到 200 的完整链路由 CP 单测（`McpProxyTest` Z3/Z4）与 host E2E（M2）承担。
- */
 class McpToolMapRebuildIntegrationTest extends AbstractWireMockPgTest {
-
     @org.springframework.beans.factory.annotation.Autowired
     private com.cc01cc.p.xihe.cp.integration.WorkspaceFixture workspaceFixture;
-
     private static final String STDIO_SERVER = "e2e-stdio";
     private static final String STDIO_TOOL = STDIO_SERVER + "__e2e_echo";
-
     @Autowired
     private JwtTokenProvider jwtTokenProvider;
-
     @Autowired
     private SessionRepository sessionRepository;
-
     @Autowired
     private WorkspaceService workspaceService;
-
     @Autowired
     private McpProxyCatalogService catalogService;
-
     @Autowired
     private InstanceMcpRegistryService instanceMcpRegistry;
-
     @Autowired
     private McpToolTimeoutService toolTimeoutService;
     @Autowired
     private com.cc01cc.p.xihe.cp.chat.repository.ChatRunRepository chatRuns;
     @Autowired
     private com.cc01cc.p.xihe.cp.auth.AgentRunTokenService runTokens;
-
     @DynamicPropertySource
     static void configureProperties(DynamicPropertyRegistry registry) {
         registry.add("cp.mcp.runtime-url", () -> "http://localhost:" + wireMock.port());
-        // 决策 #5：TTL 覆盖只存在于测试/栈注入通道；默认值仍是 300s（M2 的默认 TTL 证据不用它）。
         registry.add("cp.mcp.toolmap.ttl-seconds", () -> "1");
     }
-
     private String wsId;
     private String userId;
     private String token;
     private String sessionId;
     private String runId;
-
     @BeforeEach
     void setUp() {
         super.setUp();
         wireMock.resetAll();
         token = registerAndLogin();
         userId = jwtTokenProvider.getUserIdFromToken(token);
-        // PLAN-0614: register no longer creates a workspace; the fixture creates the caller's own.
         wsId = workspaceFixture.createOwnedWorkspace("Tool map workspace", userId).getId().toString();
         for (var server : instanceMcpRegistry.list()) {
             if (STDIO_SERVER.equals(server.name())) {
@@ -114,7 +90,6 @@ class McpToolMapRebuildIntegrationTest extends AbstractWireMockPgTest {
                 "provider", "model", "workspace", "running"));
         stubRuntime();
     }
-
     private void stubRuntime() {
         wireMock.stubFor(post(urlEqualTo("/internal/v1/runtime/workspaces/" + wsId + "/mcp"))
                 .willReturn(aResponse()
@@ -137,11 +112,9 @@ class McpToolMapRebuildIntegrationTest extends AbstractWireMockPgTest {
                         .withBody("{\"jsonrpc\":\"2.0\",\"result\":{\"content\":"
                                 + "[{\"type\":\"text\",\"text\":\"stdio-ok\"}]},\"id\":1}")));
     }
-
     private String stdioPath() {
         return "/internal/v1/runtime/workspaces/" + wsId + "/mcp/stdio/" + STDIO_SERVER;
     }
-
     private HttpEntity<String> userEntity(String body) {
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(MediaType.APPLICATION_JSON);
@@ -149,7 +122,6 @@ class McpToolMapRebuildIntegrationTest extends AbstractWireMockPgTest {
         headers.set("X-Workspace-Id", wsId);
         return new HttpEntity<>(body, headers);
     }
-
     private HttpEntity<String> agentEntity(String body) {
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(MediaType.APPLICATION_JSON);
@@ -160,19 +132,15 @@ class McpToolMapRebuildIntegrationTest extends AbstractWireMockPgTest {
         headers.set("X-Session-Id", sessionId);
         return new HttpEntity<>(body, headers);
     }
-
     private static String toolsCall(String tool) {
         return "{\"jsonrpc\":\"2.0\",\"method\":\"tools/call\",\"id\":9,"
                 + "\"params\":{\"name\":\"" + tool + "\",\"arguments\":{}}}";
     }
-
-    /** 就绪探针：等真实的 TTL 清空（`budgetCoverage=partial` = 映射表为空）。 */
     private void awaitMappingClearedByTtl() {
         Awaitility.await().atMost(Duration.ofSeconds(15)).pollInterval(Duration.ofMillis(100))
                 .until(() -> "partial".equals(
                         toolTimeoutService.toolTimeoutPayload(wsId, userId, Map.of()).get("budgetCoverage")));
     }
-
     @Test
     void toolsCallAfterTtlRebuildsStdioMappingInsteadOfUnknownTool() {
         ResponseEntity<String> list = restClient.postForEntity(url("/api/v1/mcp"),
@@ -182,15 +150,9 @@ class McpToolMapRebuildIntegrationTest extends AbstractWireMockPgTest {
                 "tools/list must publish the stdio tool, got: " + list.getBody());
         wireMock.verify(1, postRequestedFor(urlEqualTo(stdioPath()))
                 .withRequestBody(containing("\"method\":\"tools/list\"")));
-
         awaitMappingClearedByTtl();
-
         ResponseEntity<String> call = restClient.postForEntity(url("/api/v1/mcp"),
                 agentEntity(toolsCall(STDIO_TOOL)), String.class);
-
-        // 2026-11-04 裁定（92aa7ebd「上下文闸拒绝改走工具结果信封」）：载体从 problem+403 变为
-        // JSON-RPC result（200 + isError + structuredContent.code=TOOL_CONTEXT_MISMATCH）；
-        // 「rebuild 成功后仍必须被 durable Agent tool-call 闸拦下」这条不变量原样保留。
         assertEquals(HttpStatus.OK, call.getStatusCode(), call.getBody());
         String gateBody = call.getBody();
         assertNotEquals(HttpStatus.BAD_REQUEST.value(), call.getStatusCode().value(),
@@ -201,25 +163,20 @@ class McpToolMapRebuildIntegrationTest extends AbstractWireMockPgTest {
                 "the durable Agent tool-call gate must stop the dispatch: " + gateBody);
         assertTrue(gateBody.contains("TOOL_CONTEXT_MISMATCH"),
                 "the gate's own code must be visible (第 7 码): " + gateBody);
-
-        // 唯一能区分「重建过」与「没重建过」的计数：stdio 目录被扇出恰好两次（首次 list + 重建）。
         wireMock.verify(2, postRequestedFor(urlEqualTo(stdioPath()))
                 .withRequestBody(containing("\"method\":\"tools/list\"")));
         wireMock.verify(0, postRequestedFor(urlEqualTo(stdioPath()))
                 .withRequestBody(containing("\"method\":\"tools/call\"")));
     }
-
     @Test
     void repeatedUnknownToolAfterTtlRebuildsOnlyOncePerMappingEpoch() {
         restClient.postForEntity(url("/api/v1/mcp"),
                 userEntity("{\"jsonrpc\":\"2.0\",\"method\":\"tools/list\",\"id\":1}"), String.class);
         awaitMappingClearedByTtl();
-
         ResponseEntity<String> first = restClient.postForEntity(url("/api/v1/mcp"),
                 agentEntity(toolsCall("ghost_tool")), String.class);
         ResponseEntity<String> second = restClient.postForEntity(url("/api/v1/mcp"),
                 agentEntity(toolsCall("ghost_tool")), String.class);
-
         assertEquals(HttpStatus.BAD_REQUEST, first.getStatusCode());
         assertEquals("UNKNOWN_TOOL", readProblem(first).path("code").asText());
         assertEquals(HttpStatus.BAD_REQUEST, second.getStatusCode());
@@ -227,7 +184,6 @@ class McpToolMapRebuildIntegrationTest extends AbstractWireMockPgTest {
         wireMock.verify(2, postRequestedFor(urlEqualTo(stdioPath()))
                 .withRequestBody(containing("\"method\":\"tools/list\"")));
     }
-
     private JsonNode readProblem(ResponseEntity<String> response) {
         assertNotNull(response.getBody(), "Problem Details body must be present");
         try {

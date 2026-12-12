@@ -21,21 +21,18 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
-
 import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
-/** Template write surface; the two services own validation, built-ins and immutable revisions. */
 @RestController
 @PolicyChecked(atom = "action:write")
 public class TemplateWriteController {
     private static final Set<String> LAYERS =
             Set.of("instance", "user", "workspace-default", "workspace");
     private static final Set<String> REQUEST_TEMPLATE_STATUSES = Set.of("draft", "published");
-
     private final ApiRequestTemplateService requestTemplates;
     private final ProviderConnectionService connections;
     private final WorkspaceService workspaces;
@@ -75,7 +72,6 @@ public class TemplateWriteController {
                     HttpStatus.BAD_REQUEST, "INVALID_REQUEST", error.getMessage());
         }
     }
-
     @PreAuthorize("isAuthenticated()")
     @PostMapping("/api/v1/api-request-templates/{layer}/{templateId}/revisions")
     public ResponseEntity<?> appendApiRequestTemplateRevision(
@@ -110,7 +106,6 @@ public class TemplateWriteController {
                     HttpStatus.BAD_REQUEST, "INVALID_REQUEST", error.getMessage());
         }
     }
-
     @PreAuthorize("isAuthenticated()")
     @PutMapping("/api/v1/api-request-templates/{layer}/connections/{connectionId}/binding")
     public ResponseEntity<?> setApiRequestTemplateBinding(
@@ -141,7 +136,6 @@ public class TemplateWriteController {
                 throw new CpApiException(HttpStatus.BAD_REQUEST, "INVALID_REQUEST",
                         "templateRef must be an object or null");
             }
-
             if (request.model() == null) {
                 ProviderConnection connection = connections.requireVisible(connectionUuid.toString());
                 String ownerLayer = connection.getOwnerType().toLowerCase(Locale.ROOT);
@@ -153,7 +147,6 @@ public class TemplateWriteController {
                 requestTemplates.changeConnectionDefault(connection, ref);
                 return ResponseEntity.ok(Map.of("status", "ok", "keys", 1));
             }
-
             ObjectNode config = requestConfig(scope);
             ObjectNode bindings = object(config.path("providerModelBindings"));
             ObjectNode models = bindings.path(connectionUuid.toString()).isObject()
@@ -181,11 +174,9 @@ public class TemplateWriteController {
                     HttpStatus.NOT_FOUND, "PROVIDER_CONNECTION_NOT_FOUND", error.getMessage());
         }
     }
-
     private ObjectNode requestConfig(Scope scope) {
         return parseEntries(requestTemplates.readLayer(scope.layer, scope.user, scope.workspace));
     }
-
     private ObjectNode requestTemplate(ApiRequestTemplateWriteRequest request, UUID id, int version) {
         if (request == null) {
             throw new CpApiException(HttpStatus.BAD_REQUEST, "INVALID_REQUEST",
@@ -218,7 +209,6 @@ public class TemplateWriteController {
         }
         return template;
     }
-
     private boolean isBuiltinRequestTemplate(UUID id) {
         for (JsonNode builtin : requestTemplates.builtins()) {
             if (id.toString().equalsIgnoreCase(builtin.path("id").asText())) {
@@ -227,7 +217,6 @@ public class TemplateWriteController {
         }
         return false;
     }
-
     private Scope scope(String layer, String workspaceId) {
         if (!LAYERS.contains(layer)) {
             throw new CpApiException(HttpStatus.BAD_REQUEST, "INVALID_LAYER",
@@ -248,14 +237,12 @@ public class TemplateWriteController {
         }
         return new Scope(layer, actor, user, workspace);
     }
-
     private void requireContextWrite(Scope scope) {
         switch (scope.layer) {
             case "instance" -> requireAtom(scope.actor, ToolFaceRegistry.ACTION_WRITE_INSTANCE_CONTENT);
             case "workspace-default" -> requireAtom(
                     scope.actor, ToolFaceRegistry.ACTION_MANAGE_WORKSPACE_DEFAULT_CONFIG);
             case "user" -> {
-                // The user layer is the caller's own row; actor == user above.
             }
             case "workspace" -> {
                 workspaces.requireAccessibleWorkspace(scope.workspace.toString(), scope.actor.toString());
@@ -268,14 +255,12 @@ public class TemplateWriteController {
             default -> throw new CpApiException(HttpStatus.BAD_REQUEST, "INVALID_LAYER", "Unknown layer");
         }
     }
-
     private void requireAtom(UUID actor, String atom) {
         if (!requesterAuthority.holdsActionAtom(actor, atom, null)) {
             throw new CpApiException(HttpStatus.FORBIDDEN, "FORBIDDEN",
                     "Template writes require " + atom);
         }
     }
-
     private static UUID currentActor() {
         String actor = TenantContext.getUserId();
         if (actor == null || actor.isBlank()) {
@@ -284,7 +269,6 @@ public class TemplateWriteController {
         }
         return uuid(actor, "userId");
     }
-
     private ObjectNode parseEntries(Map<String, String> entries) {
         ObjectNode root = json.createObjectNode();
         if (entries == null) {
@@ -299,13 +283,11 @@ public class TemplateWriteController {
         });
         return root;
     }
-
     private Map<String, String> stringify(ObjectNode root) {
         Map<String, String> entries = new LinkedHashMap<>();
         root.properties().forEach(entry -> entries.put(entry.getKey(), write(entry.getValue())));
         return entries;
     }
-
     private String write(JsonNode value) {
         try {
             return json.writeValueAsString(value);
@@ -313,12 +295,10 @@ public class TemplateWriteController {
             throw new IllegalStateException("Unable to serialize template payload", error);
         }
     }
-
     private ArrayNode templates(ObjectNode config) {
         JsonNode value = config.get("templates");
         return value instanceof ArrayNode array ? array : json.createArrayNode();
     }
-
     private ObjectNode object(JsonNode value) {
         if (value == null || value.isMissingNode() || value.isNull()) {
             return json.createObjectNode();
@@ -329,7 +309,6 @@ public class TemplateWriteController {
         }
         return (ObjectNode) value.deepCopy();
     }
-
     private int latestVersion(ArrayNode templates, String templateId) {
         int latest = 0;
         for (JsonNode template : templates) {
@@ -339,7 +318,6 @@ public class TemplateWriteController {
         }
         return latest;
     }
-
     private static UUID uuid(String value, String field) {
         try {
             return UUID.fromString(value);
@@ -348,7 +326,6 @@ public class TemplateWriteController {
                     field + " must be a UUID");
         }
     }
-
     private record Scope(String layer, UUID actor, UUID user, UUID workspace) {}
     public record ApiRequestTemplateWriteRequest(
             String name,

@@ -4,12 +4,10 @@ import com.cc01cc.p.xihe.cp.config.CpApiException;
 import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
-
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -21,20 +19,16 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 class TerminalSandboxRegistryTest {
-
     private final TerminalSandboxRepository repository = mock(TerminalSandboxRepository.class);
     private final TerminalSandboxRegistry registry =
             new TerminalSandboxRegistry(repository, new ObjectMapper());
-
     @Test
     void beginPersistsPendingWithInvocationAndRunBeforeRuntime() {
         when(repository.findByInvocationId(any())).thenReturn(Optional.empty());
         when(repository.findByRunId(any())).thenReturn(Optional.empty());
         when(repository.saveAndFlush(any(TerminalSandbox.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
-
         TerminalSandboxRegistry.Registration registration = registry.begin(invocation());
-
         ArgumentCaptor<TerminalSandbox> saved = ArgumentCaptor.forClass(TerminalSandbox.class);
         verify(repository).saveAndFlush(saved.capture());
         TerminalSandbox row = saved.getValue();
@@ -44,41 +38,31 @@ class TerminalSandboxRegistryTest {
         assertNotNull(row.getStartedAt());
         assertEquals(invocationId(), registration.invocationId());
     }
-
     @Test
     void oneRunCannotCreateASecondTerminalAfterRelease() {
         TerminalSandbox released = terminal(TerminalSandbox.STATUS_RELEASED);
         when(repository.findByInvocationId(any())).thenReturn(Optional.empty());
         when(repository.findByRunId(runId())).thenReturn(Optional.of(released));
-
         CpApiException error = assertThrows(CpApiException.class, () -> registry.begin(invocation()));
-
         assertEquals("TERMINAL_ALREADY_REGISTERED", error.getCode());
         verify(repository, never()).saveAndFlush(any(TerminalSandbox.class));
     }
-
     @Test
     void beginWithoutRunContextIsRefusedInsteadOfWritingARow() {
         TerminalSandboxRegistry.BeginContext missingRun = invocation(null);
-
         CpApiException error = assertThrows(CpApiException.class,
                 () -> registry.begin(missingRun));
-
         assertEquals("TERMINAL_CONTEXT_INCOMPLETE", error.getCode());
         verify(repository, never()).saveAndFlush(any(TerminalSandbox.class));
     }
-
     @Test
     void beginWithMalformedRunContextIsRefusedInsteadOfWritingARow() {
         TerminalSandboxRegistry.BeginContext malformedRun = invocation("not-a-uuid");
-
         CpApiException error = assertThrows(CpApiException.class,
                 () -> registry.begin(malformedRun));
-
         assertEquals("TERMINAL_CONTEXT_INCOMPLETE", error.getCode());
         verify(repository, never()).saveAndFlush(any(TerminalSandbox.class));
     }
-
     @Test
     void activationParsesTheRealResultAndKeepsOsIdentityOpaque() {
         TerminalSandbox pending = terminal(TerminalSandbox.STATUS_PENDING);
@@ -86,7 +70,6 @@ class TerminalSandboxRegistryTest {
         when(repository.findByTerminalId("term-1")).thenReturn(Optional.empty());
         when(repository.save(any(TerminalSandbox.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
-
         registry.activate(invocationId(), """
                 {"jsonrpc":"2.0","id":1,"result":{"structuredContent":{
                   "terminalId":"term-1",
@@ -97,50 +80,41 @@ class TerminalSandboxRegistryTest {
                   "agentUserSid":"S-1-5-21-1"
                 }}}
                 """.formatted(runId()));
-
         assertEquals(TerminalSandbox.STATUS_ACTIVE, pending.getStatus());
         assertEquals("term-1", pending.getTerminalId());
         assertEquals("iso:abc", pending.getSandboxId());
         assertEquals("mxc-agent-1", pending.getAgentUserName());
         assertEquals("S-1-5-21-1", pending.getAgentUserSid());
     }
-
     @Test
     void unparseableStartBecomesFailedInsteadOfSilentlyActive() {
         TerminalSandbox pending = terminal(TerminalSandbox.STATUS_PENDING);
         when(repository.findByInvocationId(invocationId())).thenReturn(Optional.of(pending));
         when(repository.save(any(TerminalSandbox.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
-
         registry.activate(invocationId(), "{\"result\":{\"content\":[]}}");
-
         assertEquals(TerminalSandbox.STATUS_FAILED, pending.getStatus());
         assertEquals("TERMINAL_RESULT_INCOMPLETE", pending.getStatusReason());
         assertNotNull(pending.getFailedAt());
     }
-
     @Test
     void failureIsFinalAndIdempotentForOneInvocation() {
         TerminalSandbox pending = terminal(TerminalSandbox.STATUS_PENDING);
         when(repository.findByInvocationId(invocationId())).thenReturn(Optional.of(pending));
         when(repository.save(any(TerminalSandbox.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
-
         registry.fail(invocationId(), "MCP_FORWARD_UNKNOWN", true);
         registry.fail(invocationId(), "LATE_DIFFERENT_REASON", false);
-
         assertEquals(TerminalSandbox.STATUS_UNKNOWN, pending.getStatus());
         assertEquals("MCP_FORWARD_UNKNOWN", pending.getStatusReason());
         assertNotNull(pending.getFailedAt());
     }
-
     @Test
     void retryFailureUpdatesTheSamePendingRowWithoutCreatingANewOne() {
         TerminalSandbox pending = terminal(TerminalSandbox.STATUS_PENDING);
         when(repository.findByInvocationId(invocationId())).thenReturn(Optional.of(pending));
         when(repository.save(any(TerminalSandbox.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
-
         registry.fail(invocationId(), "HTTP_500", false);
         registry.activate(invocationId(), """
                 {"result":{"structuredContent":{
@@ -150,12 +124,10 @@ class TerminalSandboxRegistryTest {
                   "runId":"%s"
                 }}}
                 """.formatted(runId()));
-
         assertEquals(TerminalSandbox.STATUS_FAILED, pending.getStatus());
         assertEquals("HTTP_500", pending.getStatusReason());
         verify(repository, org.mockito.Mockito.times(1)).save(any(TerminalSandbox.class));
     }
-
     @Test
     void closeReleasesTheSameInvocationRowAndRun() {
         TerminalSandbox active = terminal(TerminalSandbox.STATUS_ACTIVE);
@@ -163,14 +135,11 @@ class TerminalSandboxRegistryTest {
         when(repository.findByRunId(runId())).thenReturn(Optional.of(active));
         when(repository.save(any(TerminalSandbox.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
-
         registry.closeByRun(runId(), "closed term-1");
-
         assertEquals(TerminalSandbox.STATUS_RELEASED, active.getStatus());
         assertEquals("TERMINAL_CLOSE", active.getReleaseReason());
         assertNotNull(active.getReleasedAt());
     }
-
     @Test
     void workspaceReleaseMarksOnlyLiveProjectionRowsReleased() {
         TerminalSandbox pending = terminal(TerminalSandbox.STATUS_PENDING);
@@ -179,14 +148,11 @@ class TerminalSandboxRegistryTest {
                 .thenReturn(List.of(pending, active));
         when(repository.save(any(TerminalSandbox.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
-
         int released = registry.releaseWorkspace(workspaceId(), "USER_RELEASED");
-
         assertEquals(2, released);
         assertEquals(TerminalSandbox.STATUS_RELEASED, pending.getStatus());
         assertEquals(TerminalSandbox.STATUS_RELEASED, active.getStatus());
     }
-
     @Test
     void failedRuntimeReleaseMarksRowsUnknownNotReleased() {
         TerminalSandbox active = terminal(TerminalSandbox.STATUS_ACTIVE);
@@ -194,15 +160,12 @@ class TerminalSandboxRegistryTest {
                 .thenReturn(List.of(active));
         when(repository.save(any(TerminalSandbox.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
-
         int unknown = registry.unknownWorkspace(workspaceId(), "RUNTIME_RELEASE_UNREACHABLE");
-
         assertEquals(1, unknown);
         assertEquals(TerminalSandbox.STATUS_UNKNOWN, active.getStatus());
         assertEquals("RUNTIME_RELEASE_UNREACHABLE", active.getStatusReason());
         assertEquals(null, active.getReleasedAt());
     }
-
     @Test
     void startupRecoveryTurnsPendingIntoUnknownWithoutDeletingIt() {
         TerminalSandbox pending = terminal(TerminalSandbox.STATUS_PENDING);
@@ -210,26 +173,20 @@ class TerminalSandboxRegistryTest {
                 .thenReturn(List.of(pending));
         when(repository.save(any(TerminalSandbox.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
-
         registry.recoverPendingOnStartup();
-
         assertEquals(TerminalSandbox.STATUS_UNKNOWN, pending.getStatus());
         assertEquals("CP_RESTART_PENDING", pending.getStatusReason());
         verify(repository, never()).delete(any(TerminalSandbox.class));
     }
-
     @Test
     void startupRecoverySkipsWhenProjectionTableIsAbsent() {
         when(repository.findByStatus(TerminalSandbox.STATUS_PENDING)).thenThrow(
                 new org.springframework.dao.InvalidDataAccessResourceUsageException(
                         "missing projection table",
                         new java.sql.SQLException("undefined table", "42P01")));
-
         registry.recoverPendingOnStartup();
-
         verify(repository, never()).save(any(TerminalSandbox.class));
     }
-
     @Test
     void schemaClassificationOnlyAcceptsUndefinedTable() {
         assertTrue(TerminalSandboxRegistry.schemaUnavailable(
@@ -241,16 +198,13 @@ class TerminalSandboxRegistryTest {
                         "connection lost",
                         new java.sql.SQLException("connection reset", "08006"))));
     }
-
     private static TerminalSandboxRegistry.BeginContext invocation() {
         return invocation(runId().toString());
     }
-
     private static TerminalSandboxRegistry.BeginContext invocation(String runId) {
         return new TerminalSandboxRegistry.BeginContext(invocationId(), runId, workspaceId().toString(),
                 "00000000-0000-0000-0000-0000000000a4", "00000000-0000-0000-0000-0000000000a2");
     }
-
     private static TerminalSandbox terminal(String status) {
         TerminalSandbox row = new TerminalSandbox();
         row.setId(UUID.randomUUID());
@@ -265,15 +219,12 @@ class TerminalSandboxRegistryTest {
         row.setStartedAt(Instant.now());
         return row;
     }
-
     private static UUID invocationId() {
         return UUID.fromString("00000000-0000-0000-0000-0000000000a1");
     }
-
     private static UUID runId() {
         return UUID.fromString("00000000-0000-0000-0000-0000000000b1");
     }
-
     private static UUID workspaceId() {
         return UUID.fromString("00000000-0000-0000-0000-0000000000a3");
     }

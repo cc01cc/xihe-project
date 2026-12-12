@@ -6,22 +6,17 @@ import com.cc01cc.p.xihe.cp.event.TriggerTypes;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
-
 import java.util.HashSet;
 import java.util.Set;
 import java.util.UUID;
 
-/** Closed-set validation shared by subscription writes and event registration. */
 public final class TriggerValidation {
-
     private static final int MAX_TEXT = 2000;
     private static final Set<String> FILTER_KEYS = Set.of(
             "sessionIds", "runStatuses", "jobStatuses", "pathPrefixes", "changeTypes",
             "actorKinds", "excludeActor", "refs");
-
     private TriggerValidation() {
     }
-
     public static TriggerRecords.Subscription requireValidSubscription(
             UUID workspaceId,
             String ownerPrincipalKind,
@@ -60,7 +55,6 @@ public final class TriggerValidation {
                 ownerPrincipalId, eventType, safeFilter, handlerKind, actionKind, actionSpec.deepCopy(),
                 true, null, 0, createdByPrincipalKind, createdByPrincipalId);
     }
-
     public static TriggerRecords.NotifyHumanSpec notifyHumanSpec(ObjectNode actionSpec) {
         if (actionSpec == null || !actionSpec.isObject()) {
             throw invalid("notify_human actionSpec must be an object");
@@ -76,11 +70,9 @@ public final class TriggerValidation {
         String body = optionalString(actionSpec, "body", MAX_TEXT);
         return new TriggerRecords.NotifyHumanSpec(selector, title, body);
     }
-
     public static boolean filterExcludesActor(ObjectNode filter) {
         return filter != null && filter.path("excludeActor").asBoolean(false);
     }
-
     private static void validateFilter(ObjectNode filter) {
         for (String key : fieldNames(filter)) {
             if (!FILTER_KEYS.contains(key)) {
@@ -105,7 +97,6 @@ public final class TriggerValidation {
             throw invalid("filter.excludeActor must be boolean");
         }
     }
-
     private static void validateActionSpec(TriggerTypes.EventType eventType,
                                             TriggerTypes.ActionKind actionKind,
                                             ObjectNode actionSpec) {
@@ -148,7 +139,6 @@ public final class TriggerValidation {
             case START_WORKSPACE_JOB -> TriggerActionSpec.startWorkspaceJob(actionSpec);
         }
     }
-
     private static void requireStringArray(ObjectNode object, String key, boolean uuidValues,
                                            int maxItems, int maxLength) {
         JsonNode value = object.get(key);
@@ -179,11 +169,9 @@ public final class TriggerValidation {
             }
         }
     }
-
     private static Set<String> fieldNames(ObjectNode object) {
         return new HashSet<>(object.propertyNames());
     }
-
     private static String requiredString(ObjectNode object, String key, int maxLength) {
         JsonNode value = object.get(key);
         if (value == null || !value.isTextual() || value.asText().isBlank()
@@ -193,7 +181,6 @@ public final class TriggerValidation {
         }
         return value.asText();
     }
-
     private static String optionalString(ObjectNode object, String key, int maxLength) {
         JsonNode value = object.get(key);
         if (value == null || value.isNull()) {
@@ -206,13 +193,11 @@ public final class TriggerValidation {
         String text = value.asText();
         return text.isBlank() ? null : text;
     }
-
     private static void requireValue(Object value, String name) {
         if (value == null) {
             throw invalid(name + " is required");
         }
     }
-
     private static IllegalArgumentException invalid(String message) {
         return new IllegalArgumentException("TRIGGER_INVALID: " + message);
     }

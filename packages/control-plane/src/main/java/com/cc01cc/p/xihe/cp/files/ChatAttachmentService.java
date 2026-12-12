@@ -20,7 +20,6 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
-
 import java.io.IOException;
 import java.io.InputStream;
 import java.time.Instant;
@@ -37,13 +36,11 @@ import java.util.stream.Collectors;
 
 @Service
 public class ChatAttachmentService {
-
     private static final Logger logger = LoggerFactory.getLogger(ChatAttachmentService.class);
     private static final long MAX_FILE_SIZE = 500L * 1024 * 1024;
     public static final int MAX_IMAGES_PER_MESSAGE = 4;
     private static final Set<String> SUPPORTED_IMAGE_MIMES =
             Set.of("image/png", "image/jpeg", "image/webp");
-
     private static final Map<String, String> EXTENSION_TO_MIME = Map.ofEntries(
             Map.entry("png", "image/png"),
             Map.entry("jpg", "image/jpeg"),
@@ -77,7 +74,6 @@ public class ChatAttachmentService {
             Map.entry("mov", "video/quicktime"),
             Map.entry("avi", "video/x-msvideo"),
             Map.entry("mkv", "video/x-matroska"));
-
     private final Set<String> allowedExtensions;
     private final FileStorageService storage;
     private final FileBindingService bindings;
@@ -85,9 +81,7 @@ public class ChatAttachmentService {
     private final WorkspaceRepository workspaceRepository;
     private final WorkspaceMembershipService memberships;
     private final ObjectMapper objectMapper;
-    /** MULTIUSER-001: per-owner byte gate; {@code 0 = unlimited} never blocks. */
     private final MultiuserUsageService multiuserUsage;
-
     public ChatAttachmentService(
             @Value("${cp.attachments.allowed-extensions:png,jpg,jpeg,gif,webp,svg,bmp,pdf,doc,docx,txt,md,json,csv,xls,xlsx,ppt,pptx,mp3,wav,m4a,ogg,flac,aac,mp4,webm,mov,avi,mkv}")
             String allowedExtensionsConfig,
@@ -107,12 +101,10 @@ public class ChatAttachmentService {
         this.objectMapper = objectMapper;
         this.multiuserUsage = multiuserUsage;
     }
-
     public BatchUploadResult upload(String sessionId, List<MultipartFile> files, String userId,
                                     String workspaceId) {
         verifyWorkspaceMembership(userId, workspaceId);
         ensureSessionExists(sessionId, workspaceId, userId);
-
         List<AttachmentInfo> success = new ArrayList<>();
         List<UploadFailure> failed = new ArrayList<>();
         for (MultipartFile file : files) {
@@ -135,19 +127,6 @@ public class ChatAttachmentService {
         }
         return new BatchUploadResult(success, failed);
     }
-
-    /**
-     * MULTIUSER-001: one short transaction per file, fixed lock order {@code users} then
-     * {@code sessions}.
-     *
-     * <p>{@link MultiuserUsageService#withBlobBytesAllowed} opens the transaction, locks the
-     * owner's {@code users} row, re-counts the authoritative {@code files JOIN blob_objects}
-     * bytes and only then runs the draft write. A concurrent upload therefore blocks on the same
-     * row lock and re-counts after the winner commits, so the check cannot be overtaken. A
-     * refusal happens before any bytes are staged; a failure after the bytes are staged leaves
-     * only a GC-able object, never a {@code files}/{@code blob_objects} row that points at absent
-     * content ({@link FileStorageService} contract). No network I/O runs under the lock.</p>
-     */
     private AttachmentInfo uploadOne(MultipartFile file, String sessionId, String userId,
                                      String workspaceId) throws IOException {
         String originalName = file.getOriginalFilename();
@@ -173,7 +152,6 @@ public class ChatAttachmentService {
                 sessionId, stored.id(), originalName, content.sizeBytes());
         return info(content);
     }
-
     @Transactional
     public void delete(String sessionId, String fileId, String userId, String workspaceId) {
         verifyWorkspaceMembership(userId, workspaceId);
@@ -184,7 +162,6 @@ public class ChatAttachmentService {
         bindings.retireIfUnbound(attachment.fileId());
         logger.info("Attachment deleted session={} fileId={}", sessionId, fileId);
     }
-
     @Transactional(readOnly = true)
     public ChatAttachment getMetadata(String sessionId, String fileId, String userId,
                                       String workspaceId) {
@@ -194,7 +171,6 @@ public class ChatAttachmentService {
         verifyFileOwnership(attachment, userId, workspaceId);
         return attachment;
     }
-
     public Optional<WorkspaceAttachmentDownload> findWorkspaceAttachmentForDownload(
             String fileId, String userId, String workspaceId) {
         UUID id;
@@ -220,10 +196,8 @@ public class ChatAttachmentService {
         }
         return Optional.of(new WorkspaceAttachmentDownload(attachment.content()));
     }
-
     public record WorkspaceAttachmentDownload(FileStorageService.FileContent content) {
     }
-
     public List<AttachmentInfo> resolveForChatSubmission(List<String> fileIds, String sessionId,
                                                          String workspaceId, String userId,
                                                          String sessionUserId) {
@@ -244,7 +218,6 @@ public class ChatAttachmentService {
         }
         return List.copyOf(attachments);
     }
-
     public List<AttachmentInfo> resolveAdmittedMessageAttachments(String attachmentsJson)
             throws IOException {
         if (attachmentsJson == null || attachmentsJson.isBlank()) {
@@ -264,7 +237,6 @@ public class ChatAttachmentService {
         }
         return List.copyOf(attachments);
     }
-
     public List<Map<String, Object>> imageReferencesForMessage(String messageId) {
         if (messageId == null || messageId.isBlank()) {
             return List.of();
@@ -295,7 +267,6 @@ public class ChatAttachmentService {
         }
         return List.copyOf(references);
     }
-
     @Transactional
     public void deleteSessionAttachments(String sessionId) {
         UUID id = parseSessionId(sessionId);
@@ -304,7 +275,6 @@ public class ChatAttachmentService {
             logger.info("Session attachment retired session={} fileId={}", sessionId, fileId);
         }
     }
-
     @Transactional
     public void detachMessageFiles(String messageId) {
         UUID id;
@@ -319,7 +289,6 @@ public class ChatAttachmentService {
             bindings.retireIfUnbound(fileId);
         }
     }
-
     public List<Map<String, Object>> imageReferencesFromAttachmentsJson(String attachmentsJson) {
         if (attachmentsJson == null || attachmentsJson.isBlank()) {
             return List.of();
@@ -352,7 +321,6 @@ public class ChatAttachmentService {
         }
         return List.copyOf(references);
     }
-
     @Transactional
     public void linkToMessage(List<String> attachmentIds, String messageId) {
         if (attachmentIds == null || attachmentIds.isEmpty()) {
@@ -391,7 +359,6 @@ public class ChatAttachmentService {
             bindings.bindMessage(messageUuid, fileIds.get(i), i);
         }
     }
-
     @Transactional
     public List<ChatAttachment> lockForForkCopy(List<String> messageIds) {
         if (messageIds == null || messageIds.isEmpty()) {
@@ -401,7 +368,6 @@ public class ChatAttachmentService {
                 .map(this::parseMessageId)
                 .toList());
     }
-
     @Transactional
     public ChatAttachment copyForFork(UUID sourceFileId, String sourceSessionId,
                                       String sourceMessageId, String childSessionId,
@@ -439,7 +405,6 @@ public class ChatAttachmentService {
         return bindings.findChatAttachment(child.id()).orElseThrow(() -> new IllegalStateException(
                 "Forked attachment disappeared after binding"));
     }
-
     @Transactional
     public void deleteForkNamespaceStrict(String cleanupRef) throws IOException {
         UUID childSessionId;
@@ -453,18 +418,15 @@ public class ChatAttachmentService {
             bindings.softDeleteIfUnbound(fileId);
         }
     }
-
     @Transactional
     public int cleanupOrphans(Instant cutoff) {
         int retired = bindings.retireStaleDrafts(cutoff);
         storage.collectGarbage(cutoff);
         return retired;
     }
-
     public long getMaxFileSize() {
         return MAX_FILE_SIZE;
     }
-
     private AttachmentInfo info(FileStorageService.FileContent content) {
         return new AttachmentInfo(
                 content.file().id().toString(),
@@ -473,7 +435,6 @@ public class ChatAttachmentService {
                 content.sizeBytes(),
                 "/api/v1/files/" + content.file().id());
     }
-
     private ChatAttachment requireSessionAttachment(String sessionId, UUID fileId) {
         ChatAttachment attachment = bindings.findChatAttachment(fileId)
                 .orElseThrow(() -> new IllegalArgumentException(
@@ -483,11 +444,9 @@ public class ChatAttachmentService {
         }
         return attachment;
     }
-
     private void ensureSessionExists(String sessionId, String workspaceId, String userId) {
         sessionAnchor.ensureExistsForAttachment(sessionId, workspaceId, userId);
     }
-
     private Session requireOwnedSession(String sessionId, String workspaceId, String userId) {
         Session session = sessionAnchor.findExistingSession(sessionId)
                 .orElseThrow(() -> new IllegalArgumentException("Session not found"));
@@ -498,7 +457,6 @@ public class ChatAttachmentService {
         }
         return session;
     }
-
     private void verifyFileOwnership(ChatAttachment attachment, String userId,
                                      String workspaceId) {
         if (!userId.equals(attachment.content().file().ownerUserId().toString())
@@ -506,7 +464,6 @@ public class ChatAttachmentService {
             throw new IllegalArgumentException("Attachment access denied");
         }
     }
-
     private void verifyWorkspaceMembership(String userId, String workspaceId) {
         if (workspaceId == null || userId == null) {
             throw new IllegalArgumentException("Workspace or user context missing");
@@ -517,7 +474,6 @@ public class ChatAttachmentService {
             throw new IllegalArgumentException("User is not a member of the workspace");
         }
     }
-
     private void validateUpload(MultipartFile file) {
         String originalName = file.getOriginalFilename();
         if (originalName == null || originalName.isBlank()) {
@@ -540,11 +496,6 @@ public class ChatAttachmentService {
             throw new IllegalArgumentException("MIME type not allowed: " + contentType);
         }
     }
-
-    /**
-     * Streams one upload into the draft store. A checked IOException cannot escape a lambda, so
-     * the wrapper carries it back to the upload loop's existing catch block unchanged.
-     */
     private FileRecord storeDraft(MultipartFile file, FileStorageService.NewFile request,
                                   String sessionId) {
         try (InputStream input = file.getInputStream()) {
@@ -554,16 +505,13 @@ public class ChatAttachmentService {
             throw new UploadIOException(failure);
         }
     }
-
     private static final class UploadIOException extends RuntimeException {
         private final IOException ioError;
-
         private UploadIOException(IOException ioError) {
             super(ioError);
             this.ioError = ioError;
         }
     }
-
     private String getExtension(String filename) {
         int lastDot = filename.lastIndexOf('.');
         if (lastDot == -1 || lastDot == filename.length() - 1) {
@@ -571,7 +519,6 @@ public class ChatAttachmentService {
         }
         return filename.substring(lastDot + 1);
     }
-
     private String resolveMimeType(String extension, String contentType) {
         String mapped = EXTENSION_TO_MIME.get(extension);
         if (contentType != null && !contentType.isBlank()
@@ -580,7 +527,6 @@ public class ChatAttachmentService {
         }
         return mapped == null ? "application/octet-stream" : mapped;
     }
-
     private boolean isKnownContentType(String contentType) {
         return contentType.startsWith("image/")
                 || contentType.startsWith("audio/")
@@ -588,7 +534,6 @@ public class ChatAttachmentService {
                 || contentType.startsWith("application/")
                 || contentType.startsWith("text/");
     }
-
     private UUID parseFileId(String value) {
         try {
             return UUID.fromString(value);
@@ -597,7 +542,6 @@ public class ChatAttachmentService {
                     "Attachment id is invalid");
         }
     }
-
     private UUID parseSessionId(String value) {
         try {
             return UUID.fromString(value);
@@ -605,7 +549,6 @@ public class ChatAttachmentService {
             throw new IllegalArgumentException("Session not found", e);
         }
     }
-
     private UUID parseMessageId(String value) {
         try {
             return UUID.fromString(value);
@@ -614,7 +557,6 @@ public class ChatAttachmentService {
                     "The fork message identifier is invalid");
         }
     }
-
     private Map<String, Object> fileMetadata(String metadataJson) {
         if (metadataJson == null || metadataJson.isBlank()) {
             return Map.of();
@@ -626,7 +568,6 @@ public class ChatAttachmentService {
             throw new IllegalStateException("Attachment metadata is unreadable", e);
         }
     }
-
     private Set<String> parseAllowedExtensions(String config) {
         if (config == null || config.isBlank()) {
             return Collections.emptySet();

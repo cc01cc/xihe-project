@@ -6,60 +6,32 @@ import java.util.concurrent.CompletionException;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.LongSupplier;
-
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.slf4j.MDC;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.CannotAcquireLockException;
 import org.springframework.stereotype.Component;
-
 import com.cc01cc.p.xihe.cp.logging.RequestIdFilter;
 
-/**
- * Process-local access-token broker in front of
- * {@link OAuthCredentialService}. Keeps one cached access token per
- * {@code (userId, workspaceId, serverId)}, merges concurrent same-key
- * refreshes into a single provider round trip (single-flight), and never
- * writes a refresh result into the cache once the credential has been revoked
- * (per-key revocation epoch).
- *
- * Single CP instance assumption; multi-instance consistency
- * is a known design risk.
- *
- * <p>Observability (decision #10) uses structured SLF4J events only. Token
- * material and provider response bodies are never logged.
- */
 @Component
 public class OAuthTokenBroker {
-
-    /** Frozen TTL ceiling for the process-local cache (decision #5/#13). */
     static final long DEFAULT_TTL_SECONDS = 300;
-    /** Frozen safety margin subtracted from {@code expires_in} (decision #13). */
     static final long SKEW_SECONDS = 60;
-
     private static final Logger logger = LoggerFactory.getLogger(OAuthTokenBroker.class);
-
     private final OAuthCredentialService service;
     private final LongSupplier clock;
     private final ConcurrentHashMap<String, CachedToken> cache = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<String, Flight> flights = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<String, AtomicLong> revocationEpochs = new ConcurrentHashMap<>();
-
     @Autowired
     public OAuthTokenBroker(OAuthCredentialService service) {
         this(service, System::currentTimeMillis);
     }
-
     OAuthTokenBroker(OAuthCredentialService service, LongSupplier clock) {
         this.service = service;
         this.clock = clock;
     }
-
-    /**
-     * Returns a usable access token for the triple, serving from cache when
-     * possible and otherwise coordinating a single provider refresh per key.
-     */
     public OAuthCredentialService.AccessGrant getAccessToken(
             String userId, String workspaceId, String serverId, String requestedScope) {
         if (requestedScope == null || requestedScope.isBlank()) {
@@ -80,14 +52,12 @@ public class OAuthTokenBroker {
                 throw new OAuthBrokerException(OAuthBrokerException.Kind.REAUTH_REQUIRED, "scope_mismatch");
             }
         }
-
         Flight flight = new Flight();
         Flight leader = flights.putIfAbsent(key, flight);
         if (leader != null) {
             logEvent("oauth_token_merge", userId, workspaceId, serverId, "result=merged");
             return awaitFlight(leader, userId, workspaceId, serverId);
         }
-
         long epochAtStart = epochOf(key);
         long startedAt = clock.getAsLong();
         try {
@@ -124,19 +94,11 @@ public class OAuthTokenBroker {
             flights.remove(key, flight);
         }
     }
-
-    /**
-     * Drops any cached token for the triple and advances its revocation epoch
-     * so that a refresh already in progress cannot repopulate the cache.
-     * Called by {@link OAuthCredentialService} after revoke (and on freshly
-     * completed authorization).
-     */
     void invalidate(String userId, String workspaceId, String serverId) {
         String key = key(userId, workspaceId, serverId);
         revocationEpochs.computeIfAbsent(key, ignored -> new AtomicLong()).incrementAndGet();
         cache.remove(key);
     }
-
     private OAuthCredentialService.AccessGrant awaitFlight(
             Flight flight, String userId, String workspaceId, String serverId) {
         try {
@@ -153,21 +115,13 @@ public class OAuthTokenBroker {
                     "OAuth refresh failed", cause);
         }
     }
-
     private long epochOf(String key) {
         AtomicLong counter = revocationEpochs.get(key);
         return counter == null ? 0 : counter.get();
     }
-
     private static String key(String userId, String workspaceId, String serverId) {
         return userId + ":" + workspaceId + ":" + serverId;
     }
-
-    /**
-     * Frozen TTL rule (decision #13): {@code clamp(expires_in - 60, 0, 300)};
-     * a missing {@code expires_in} uses the conservative 300s default; a
-     * clamped-to-zero result means "return the token but do not cache it".
-     */
     static long ttlSeconds(Long expiresInSeconds) {
         if (expiresInSeconds == null) {
             return DEFAULT_TTL_SECONDS;
@@ -178,7 +132,6 @@ public class OAuthTokenBroker {
         }
         return Math.min(effective, DEFAULT_TTL_SECONDS);
     }
-
     private static String classify(RuntimeException failure) {
         if (failure instanceof OAuthBrokerException brokerFailure) {
             return brokerFailure.kind() == OAuthBrokerException.Kind.REAUTH_REQUIRED ? "reauth" : "unavailable";
@@ -188,26 +141,21 @@ public class OAuthTokenBroker {
         }
         return "unexpected";
     }
-
     private void logEvent(String event, String userId, String workspaceId, String serverId, String fields) {
         logger.info("service=cp event={} userId={} workspaceId={} serverId={} requestId={} {}",
                 event, userId, workspaceId, serverId, requestId(), fields);
     }
-
     private void logFailure(String userId, String workspaceId, String serverId,
                             String errorKind, String reason, long elapsedMs) {
         logger.warn("service=cp event=oauth_token_failure userId={} workspaceId={} serverId={} "
                         + "requestId={} errorKind={} reason={} elapsedMs={}",
                 userId, workspaceId, serverId, requestId(), errorKind, reason, elapsedMs);
     }
-
     private static String requestId() {
         String requestId = MDC.get(RequestIdFilter.MDC_KEY);
         return requestId == null ? "-" : requestId;
     }
-
     private record CachedToken(OAuthCredentialService.AccessGrant grant, long expiresAtMillis, String scope) {}
-
     private static final class Flight {
         private final CompletableFuture<OAuthCredentialService.AccessGrant> result = new CompletableFuture<>();
     }

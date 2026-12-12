@@ -15,11 +15,9 @@ import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.node.ObjectNode;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;
-
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -28,14 +26,12 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 import static org.mockito.Mockito.verifyNoInteractions;
 
-/** Pure replay tests use actual native records and the production projector. */
 class NativeCarrierProjectionTest {
     private final ObjectMapper json = new ObjectMapper();
     private final EventStoreService events = mock(EventStoreService.class);
     private final ContextProjectionService projector = new ContextProjectionService(events,
             mock(ContextProjectionRepository.class), mock(BranchPathService.class), json);
     private long sequence;
-
     @Test
     void fullAndCursorReplayReplaceOnlyTheCorrelatedRunAndKeepEpoch() throws Exception {
         var input = new ArrayList<ContextEvent>();
@@ -53,7 +49,6 @@ class NativeCarrierProjectionTest {
         assertFalse(carrier.has("tool_calls"));
         assertEquals(full, projector.project("session", 0L, null)); // restart-equivalent deterministic replay
     }
-
     @Test
     void lateToolTombstoneRemovesItsWholeCarrier() throws Exception {
         var input = runEvents();
@@ -67,7 +62,6 @@ class NativeCarrierProjectionTest {
         assertFalse(messages.toString().contains("nativeRecords"));
         assertFalse(messages.toString().contains("bounded tool output"));
     }
-
     @Test
     void pruneBeforeFinalCarrierCannotResurrectNativeToolContent() throws Exception {
         var input = runEvents();
@@ -83,7 +77,6 @@ class NativeCarrierProjectionTest {
         assertEquals(3, messages.size());
         assertFalse(messages.toString().contains("nativeRecords"));
     }
-
     @Test
     void forkPreservesCarrierAndPrecisePruneRemovesItAtomically() throws Exception {
         when(events.read("session", 0L, null)).thenReturn(runEvents());
@@ -98,7 +91,6 @@ class NativeCarrierProjectionTest {
                 "sequence", carrierSequence)))));
         assertEquals(3, projector.project("child", 0L, null).path("messages").size());
     }
-
     @Test
     void compactionDropsCarrierAsOneMessageWithoutRestoringItsTools() throws Exception {
         var input = runEvents();
@@ -113,7 +105,6 @@ class NativeCarrierProjectionTest {
         assertFalse(result.path("messages").toString().contains("bounded tool output"));
         assertEquals("sum", result.path("epoch").path("summary_hash").asText());
     }
-
     @Test
     void malformedOrUnregisteredCarrierFailsBeforeDurableStorage() {
         var repository = mock(EventStoreRepository.class);
@@ -130,7 +121,6 @@ class NativeCarrierProjectionTest {
         }
         verifyNoInteractions(repository);
     }
-
     @Test
     void legacyToolResultAndAllNativeFamiliesAreMaskedFromSnapshots() throws Exception {
         String canary = "legacy-preview-canary-9a31";
@@ -138,7 +128,6 @@ class NativeCarrierProjectionTest {
         input.add(event("tool.result", "legacy-result-run", Map.of(
                 "toolCallId", "legacy-call", "toolName", "read_file",
                 "result", Map.of("preview", canary, "artifactRef", "legacy-artifact"))));
-
         List<Map<String, Object>> families = List.of(
                 Map.of("apiTypeId", "openai-chat-completions", "callId", "openai-call",
                         "nativeRecords", List.of(
@@ -156,7 +145,6 @@ class NativeCarrierProjectionTest {
                         "nativeRecords", List.of(
                                 Map.of("type", "function_call", "call_id", "responses-call", "name", "read_file", "arguments", "{}"),
                                 Map.of("type", "function_call_output", "call_id", "responses-call", "output", canary))));
-
         int index = 0;
         for (Map<String, Object> family : families) {
             input.add(event("assistant.responded", "native-run-" + index++, Map.of("message", Map.of(
@@ -164,7 +152,6 @@ class NativeCarrierProjectionTest {
                     "apiTypeVersion", 1, "nativeRecords", family.get("nativeRecords")))));
         }
         when(events.read("session", 0L, null)).thenReturn(input);
-
         JsonNode snapshot = projector.project("session", 0L, null);
         String rendered = snapshot.path("messages").toString();
         assertTrue(input.stream().anyMatch(event -> event.getPayload().contains(canary)),
@@ -177,7 +164,6 @@ class NativeCarrierProjectionTest {
         assertTrue(rendered.contains("responses-call"));
         assertEquals(4, snapshot.path("messages").size());
     }
-
     private ArrayList<ContextEvent> runEvents() throws Exception {
         var input = new ArrayList<ContextEvent>();
         input.add(event("prompt.admitted", "old", Map.of("content", "earlier human")));
@@ -192,7 +178,6 @@ class NativeCarrierProjectionTest {
                         Map.of("role", "assistant", "content", List.of(Map.of("type", "text", "text", "final answer"))))))));
         return input;
     }
-
     @Test
     void precisePruneAfterCarrierKeepsOccurrenceAndBlocksLateCarrierAcrossFullReplays() throws Exception {
         var input = runEvents();
@@ -213,7 +198,6 @@ class NativeCarrierProjectionTest {
         assertEquals(restarted, projector.project("session", toolResult.getSequence(), null));
         assertFalse(restarted.path("messages").toString().contains("bounded tool output"));
     }
-
     @Test
     void reusedCallIdInDifferentRunsKeepsDistinctOccurrencesAndOnlyPrunesNamedSequence() throws Exception {
         var input = new ArrayList<ContextEvent>();
@@ -234,7 +218,6 @@ class NativeCarrierProjectionTest {
         assertFalse(messages.get(2).path("pruned").asBoolean());
         assertEquals("[old tool result cleared]", messages.get(3).path("content").asText());
     }
-
     @Test
     void multipleTombstonesKeepSequenceAndCallIdPairsInsteadOfCrossMatchingSets() throws Exception {
         var input = new ArrayList<ContextEvent>();
@@ -252,11 +235,9 @@ class NativeCarrierProjectionTest {
         assertEquals(placeholder, messages.get(1).path("content").asText());
         assertFalse(messages.toString().contains("pruned"));
     }
-
     private ContextEvent event(String type, String run, Object payload) throws Exception {
         var event = new ContextEvent("session", "ws", "user", type, ++sequence, json.writeValueAsString(payload));
         event.setCorrelationId(run);
         return event;
     }
-
 }

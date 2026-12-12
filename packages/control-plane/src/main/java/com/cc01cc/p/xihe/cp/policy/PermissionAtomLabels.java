@@ -4,30 +4,12 @@ import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
 
-/**
- * Display labels for the permission-atom vocabulary.
- *
- * <p>Why this lives in the CP and not in the UI: the role editor deliberately keeps <b>no
- * vocabulary of its own</b> (it renders whatever {@code GET /api/v1/presets/catalog} returns), and
- * the same principle applies — a wire field is produced by the capability layer, never inferred by
- * the view layer. One label table here also means adding a language is a one-file change.</p>
- *
- * <p>The locale is resolved <b>explicitly</b> from the request ({@code ?locale=en-US}); the payload
- * carries a single string, never a {@code {zh, en}} pair, so the UI cannot grow a second source of
- * truth. Unknown locales fall back to {@code zh-CN}; unknown atoms fall back to the atom name (a new
- * atom must never render as an empty string — {@code GrantPresetAdminApiIntegrationTest} asserts that).</p>
- */
 public final class PermissionAtomLabels {
-
     public static final String DEFAULT_LOCALE = "zh-CN";
     public static final String EN_LOCALE = "en-US";
-
     private static final Map<String, Map<String, String>> LABELS = build();
-
     private PermissionAtomLabels() {
     }
-
-    /** Label for {@code atom}; never empty (unknown atom ⇒ its own name). */
     public static String label(String atom, String locale) {
         Map<String, String> byLocale = LABELS.get(canonical(atom));
         if (byLocale == null) {
@@ -36,15 +18,12 @@ public final class PermissionAtomLabels {
         String resolved = normalize(locale);
         return byLocale.getOrDefault(resolved, byLocale.getOrDefault(DEFAULT_LOCALE, atom));
     }
-
-    /** Supported locale tag for an arbitrary request value ({@code en*} ⇒ en-US, else zh-CN). */
     public static String normalize(String locale) {
         if (locale == null || locale.isBlank()) {
             return DEFAULT_LOCALE;
         }
         return locale.trim().toLowerCase(Locale.ROOT).startsWith("en") ? EN_LOCALE : DEFAULT_LOCALE;
     }
-
     private static Map<String, Map<String, String>> build() {
         Map<String, Map<String, String>> labels = new LinkedHashMap<>();
         put(labels, ToolFaceRegistry.ACTION_READ, "读取", "Read");
@@ -66,8 +45,6 @@ public final class PermissionAtomLabels {
         put(labels, ToolFaceRegistry.ACTION_MANAGE_SCHEDULED_TASK,
                 "管理定时任务", "Manage scheduled tasks");
         put(labels, ToolFaceRegistry.ACTION_MANAGE_ROLES, "管理角色与绑定", "Manage roles & bindings");
-        // The atom carries user-level semantics, so it needs a label like any other
-        // (PermissionAtomLabelsTest walks the catalog and fails on a missing entry).
         put(labels, ToolFaceRegistry.ACTION_CREATE_OWN_AGENT, "创建个人智能体", "Create personal agent");
         put(labels, ToolFaceRegistry.ACTION_MEMORY_WRITE, "写入智能体记忆", "Write agent memory");
         put(labels, ToolFaceRegistry.ACTION_MEMORY_WRITE_SELF,
@@ -95,7 +72,6 @@ public final class PermissionAtomLabels {
         put(labels, PermissionAtomCatalog.CAP_INSTANCE_SUPER, "实例超级管理员", "Instance super admin");
         put(labels, PermissionAtomCatalog.CAP_INSTANCE_ADMIN, "实例管理员", "Instance admin");
         put(labels, PermissionAtomCatalog.CAP_WORKSPACE_ADMIN, "工作区管理员", "Workspace admin");
-        // The remaining administrative atoms.
         put(labels, ToolFaceRegistry.ACTION_READ_INSTANCE_CONTENT,
                 "读取实例内容", "Read instance content");
         put(labels, ToolFaceRegistry.ACTION_WRITE_INSTANCE_CONTENT,
@@ -106,8 +82,6 @@ public final class PermissionAtomLabels {
                 "管理技能库", "Manage skill library");
         put(labels, ToolFaceRegistry.ACTION_MANAGE_PERSONAL_SKILLS,
                 "管理个人技能库", "Manage personal skill library");
-        // The shared team-task board face. PermissionAtomLabelsTest walks
-        // the catalog and fails on a missing entry — same batch as the catalog line and the seeds.
         put(labels, ToolFaceRegistry.ACTION_TEAM_TASK_MANAGE,
                 "管理共享任务板", "Manage team task board");
         put(labels, ToolFaceRegistry.ACTION_MANAGE_PROVIDER_CONNECTIONS,
@@ -118,10 +92,8 @@ public final class PermissionAtomLabels {
                 "管理工作区运行态", "Manage workspace runtime");
         put(labels, ToolFaceRegistry.ACTION_MANAGE_WORKSPACE_POLICY,
                 "管理工作区策略", "Manage workspace policy");
-        // Relaxing (never tightening) one session's permission tier.
         put(labels, ToolFaceRegistry.ACTION_SESSION_PERMISSION_CONFIGURE,
                 "放宽会话权限档位", "Relax session permission tier");
-        // The session-configuration write face.
         put(labels, ToolFaceRegistry.ACTION_MANAGE_SESSION_CONFIG,
                 "修改会话配置", "Manage session config");
         put(labels, ToolFaceRegistry.ACTION_ANNOUNCEMENT_PUBLISH,
@@ -146,11 +118,8 @@ public final class PermissionAtomLabels {
                 "搜索导入历史", "Search imported harness history");
         put(labels, ToolFaceRegistry.ACTION_HARNESS_HISTORY_READ,
                 "读取导入历史正文", "Read imported harness history");
-        // The subset-bypass atom — SUPER_ADMIN-only by default.
         put(labels, ToolFaceRegistry.ACTION_GRANT_ANY_ATOM,
                 "授予任意原子（旁路）", "Grant any atom (bypass)");
-        // The plugin binding face. The external wording keeps the `plugin:*`
-        // spelling the spec uses; the atom itself is UPPER_SNAKE (see ToolFaceRegistry).
         put(labels, ToolFaceRegistry.ACTION_PLUGIN_MANAGE,
                 "管理插件（安装/启停）", "Manage plugins");
         put(labels, ToolFaceRegistry.ACTION_PLUGIN_BIND,
@@ -159,42 +128,26 @@ public final class PermissionAtomLabels {
                 "调用已绑定插件", "Invoke a bound plugin");
         put(labels, ToolFaceRegistry.ACTION_PLUGIN_DATA,
                 "读写插件数据面", "Read/write the plugin data plane");
-        // The shared workspace-default layer write face.
         put(labels, ToolFaceRegistry.ACTION_MANAGE_WORKSPACE_DEFAULT_CONFIG,
                 "管理工作区默认配置", "Manage workspace-default config");
-        // The two workspace write faces. Wording keeps them apart from
-        // MANAGE_WORKSPACE_DEFAULT_CONFIG ("workspace-default" is the DEPLOYMENT default layer, these
-        // two are one workspace's own rows) — a role editor must not read them as the same privilege.
         put(labels, ToolFaceRegistry.ACTION_WRITE_WORKSPACE_CONTENT,
                 "写工作区配置", "Write workspace config");
         put(labels, ToolFaceRegistry.ACTION_MANAGE_WORKSPACE_MCP,
                 "管理工作区 MCP 配置", "Manage workspace MCP servers");
-        // The org-unit governance atoms. The wording separates the org tree
-        // ("组织单元") from a workspace ("工作区") on purpose — these two nouns are the whole subject
-        // of the model, and a role editor that reads them as the same thing would mis-grant.
         put(labels, ToolFaceRegistry.ACTION_MANAGE_ORG_UNITS,
                 "管理组织单元", "Manage org units");
         put(labels, ToolFaceRegistry.ACTION_MANAGE_ORG_UNIT_MEMBERS,
                 "管理组织单元成员", "Manage org unit members");
         put(labels, ToolFaceRegistry.ACTION_READ_ORG_UNIT_MEMBERS,
                 "查看组织单元成员", "View org unit members");
-        // Deciding a pending approval for THIS request's resource.
         put(labels, ToolFaceRegistry.ACTION_APPROVE,
                 "审批请求", "Approve requests");
         return labels;
     }
-
     private static void put(Map<String, Map<String, String>> labels, String atom,
                             String zh, String en) {
         labels.put(canonical(atom), Map.of(DEFAULT_LOCALE, zh, EN_LOCALE, en));
     }
-
-    /**
-     * Labels are keyed by the canonical atom spelling ({@code action:…} / {@code cap:…}).
-     * The catalog is keyed canonically while most call sites still pass the tool-face constant
-     * ({@code read}); both resolve to one entry, and an unknown value falls through unchanged so
-     * {@code label()} keeps its "never empty" contract.
-     */
     private static String canonical(String atom) {
         if (atom == null || AtomNames.isPrefixed(atom)) {
             return atom;

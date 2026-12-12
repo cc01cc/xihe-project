@@ -16,40 +16,19 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
-
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-/**
- * Binding routes for a workspace's plugin bindings.
- *
- * <p>Like the catalog surface, the whole controller is behind {@code cp.plugin.enabled} — with the flag
- * off these paths answer <b>404</b>, exactly as if the build had no plugin feature.</p>
- *
- * <p>Thin by design (CP architecture gate): no repository, no rules; the workspace comes from
- * {@code X-Workspace-Id} via {@link TenantContext} and every decision (existence → 403 before
- * disclosure → atom shape → state coupling) lives in {@link PluginBindingService}.</p>
- *
- * <p>Authorization: the annotation stays {@code isAuthenticated()} on purpose. The atom check is
- * <b>not</b> a SpEL precondition here — {@code PLUGIN_BIND} is evaluated inside
- * {@link PluginBindingService} as the first statement of each write path, so a denial is produced
- * before the transaction has written anything (binding CRUD and session attach/detach belong to
- * {@code plugin:bind}). A second evaluation point here would put the authoritative decision outside
- * the scope that owns the rows.</p>
- */
 @RestController
 @RequestMapping("/api/v1/plugin-bindings")
 @ConditionalOnProperty(name = "cp.plugin.enabled", havingValue = "true")
 public class PluginBindingController {
-
     private final PluginBindingService service;
-
     public PluginBindingController(PluginBindingService service) {
         this.service = service;
     }
-
     @GetMapping
     @PreAuthorize("isAuthenticated()")
     public ResponseEntity<?> list(@RequestParam(required = false) String state) {
@@ -61,7 +40,6 @@ public class PluginBindingController {
             return problem(e);
         }
     }
-
     @PostMapping
     @PreAuthorize("isAuthenticated()")
     public ResponseEntity<?> create(@RequestBody CreateRequest request) {
@@ -73,7 +51,6 @@ public class PluginBindingController {
             return problem(e);
         }
     }
-
     @GetMapping("/{bindingId}")
     @PreAuthorize("isAuthenticated()")
     public ResponseEntity<?> get(@PathVariable String bindingId) {
@@ -83,7 +60,6 @@ public class PluginBindingController {
             return problem(e);
         }
     }
-
     @PatchMapping("/{bindingId}")
     @PreAuthorize("isAuthenticated()")
     public ResponseEntity<?> update(@PathVariable String bindingId,
@@ -96,7 +72,6 @@ public class PluginBindingController {
             return problem(e);
         }
     }
-
     @DeleteMapping("/{bindingId}")
     @PreAuthorize("isAuthenticated()")
     public ResponseEntity<?> delete(@PathVariable String bindingId) {
@@ -107,7 +82,6 @@ public class PluginBindingController {
             return problem(e);
         }
     }
-
     @GetMapping("/{bindingId}/authorization")
     @PreAuthorize("isAuthenticated()")
     public ResponseEntity<?> authorization(@PathVariable String bindingId) {
@@ -118,7 +92,6 @@ public class PluginBindingController {
             return problem(e);
         }
     }
-
     private PluginBindingView view(PluginBinding binding) {
         PluginBindingService.Detail detail = service.detail(binding);
         return new PluginBindingView(binding.getId(), binding.getPluginId(),
@@ -126,7 +99,6 @@ public class PluginBindingController {
                 binding.getVersion(), binding.getDigest(), binding.grantedAtomList(),
                 detail.effectiveAtoms(), binding.getCreatedAt(), binding.getUpdatedAt());
     }
-
     private static String requireActor() {
         String actor = TenantContext.getUserId();
         if (actor == null || actor.isBlank()) {
@@ -135,21 +107,11 @@ public class PluginBindingController {
         }
         return actor;
     }
-
     private static ResponseEntity<?> problem(CpApiException e) {
         return ProblemDetailsHandler.problemResponse(e.getStatus(), e.getCode(), e.getMessage());
     }
-
-    /** {@code PluginBindingCreateRequest}: pluginId + optional atoms. */
     public record CreateRequest(String pluginId, List<String> grantedAtoms) {}
-
-    /** {@code PluginBindingUpdateRequest}: optional {@code state} and/or {@code grantedAtoms}. */
     public record UpdateRequest(String state, List<String> grantedAtoms) {}
-
-    /**
-     * {@code state} is the lowercase five-state wire value; {@code source} is the plugin's
-     * {@code builtin|third-party} label (no secret, no manifest node).
-     */
     public record PluginBindingView(UUID bindingId, String pluginId, UUID workspaceId,
             String source, String state, String version, String digest,
             List<String> grantedAtoms, List<String> effectiveAtoms, Instant createdAt,

@@ -5,39 +5,23 @@ import tools.jackson.databind.node.ArrayNode;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
-
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 
-/**
- * Rule-based extraction of the {@code [Constraints]} section body.
- *
- * <p>Approval decisions and explicit user constraints are code-extracted and
- * kept verbatim; they never pass through the LLM summarizer, which could
- * paraphrase them away. Decided approvals are read through the Approval owner
- * service's bounded view — Context never touches
- * {@code ChatApprovalRepository} directly.
- */
 @Component
 public class ConstraintExtractor {
-
     private static final Logger logger = LoggerFactory.getLogger(ConstraintExtractor.class);
-
     private static final int CONSTRAINTS_MAX = 12;
     private static final int CONSTRAINT_MAX_CHARS = 240;
     private static final java.util.regex.Pattern CONSTRAINT_PATTERN = java.util.regex.Pattern.compile(
             "(?:不要动|不要改|不要提交|禁止|必须先|务必先|不要删除|别动|别改|"
                     + "do not|don't|never|must always|must not|forbid|stop)\\b[^.\\n。！!？?]{0,120}",
             java.util.regex.Pattern.CASE_INSENSITIVE);
-
     private final ApprovalService approvalService;
-
     public ConstraintExtractor(ApprovalService approvalService) {
         this.approvalService = approvalService;
     }
-
-    /** Verbatim constraints: prior carry-forward + user spans + decided approvals. */
     public List<String> extract(String sessionId, ArrayNode messages, String priorConstraints) {
         LinkedHashSet<String> out = new LinkedHashSet<>();
         if (priorConstraints != null && !priorConstraints.isBlank()) {
@@ -48,7 +32,6 @@ public class ConstraintExtractor {
                 }
             }
         }
-        // ① User explicit constraints from human messages (verbatim match span).
         if (messages != null) {
             for (var msg : messages) {
                 if (!"human".equals(msg.path("role").asText(""))) {
@@ -68,7 +51,6 @@ public class ConstraintExtractor {
                 }
             }
         }
-        // ② Decided approvals (verbatim tool/action + decision).
         try {
             var decided = approvalService.listDecidedForConstraints(sessionId);
             for (var approval : decided) {
@@ -88,8 +70,6 @@ public class ConstraintExtractor {
         }
         return new ArrayList<>(out);
     }
-
-    /** Extract and render the [Constraints] section body, or null when empty. */
     public String renderSection(String sessionId, ArrayNode messages, String priorConstraints) {
         List<String> constraints = extract(sessionId, messages, priorConstraints);
         if (constraints.isEmpty()) {
@@ -97,7 +77,6 @@ public class ConstraintExtractor {
         }
         return SummarySections.CONSTRAINTS + " " + String.join(" | ", constraints);
     }
-
     private static String truncate(String s, int max) {
         if (s == null) {
             return "";

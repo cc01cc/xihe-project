@@ -15,41 +15,23 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
-
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
-/**
- * Agent-principal <b>skill binding</b> API.
- *
- * <pre>
- * GET    /api/v1/agent-principals/{principalId}/skills
- * POST   /api/v1/agent-principals/{principalId}/skills        body {"skillId": "uuid"}
- * [DELETE] /api/v1/agent-principals/{principalId}/skills/{bindingId}
- * </pre>
- *
- * <p>The body carries <b>only</b> {@code skillId}; the binding scope is derived
- * server-side from the authorization context ({@code workspaceId} present ⇒ workspace row, absent
- * ⇒ instance row). A caller cannot choose or smuggle a scope, so it cannot widen the atom surface.</p>
- */
 @RestController
 @RequestMapping("/api/v1/agent-principals/{principalId}/skills")
 public class AgentPrincipalSkillBindingController {
-
     private static final Set<String> BIND_KEYS = Set.of("skillId");
-
     private final AgentPrincipalSkillBindingService bindingService;
     private final AgentPrincipalBindingAuthority authority;
-
     public AgentPrincipalSkillBindingController(AgentPrincipalSkillBindingService bindingService,
                                                 AgentPrincipalBindingAuthority authority) {
         this.bindingService = bindingService;
         this.authority = authority;
     }
-
     @PreAuthorize("isAuthenticated()")
     @GetMapping
     public ResponseEntity<?> list(@PathVariable String principalId,
@@ -65,7 +47,6 @@ public class AgentPrincipalSkillBindingController {
             return ProblemDetailsHandler.problemResponse(e.getStatus(), e.getCode(), e.getMessage());
         }
     }
-
     @PreAuthorize("isAuthenticated()")
     @PostMapping
     public ResponseEntity<?> bind(@PathVariable String principalId,
@@ -88,7 +69,6 @@ public class AgentPrincipalSkillBindingController {
             return ProblemDetailsHandler.problemResponse(e.getStatus(), e.getCode(), e.getMessage());
         }
     }
-
     @PreAuthorize("isAuthenticated()")
     @DeleteMapping("/{bindingId}")
     public ResponseEntity<?> unbind(@PathVariable String principalId,
@@ -104,7 +84,6 @@ public class AgentPrincipalSkillBindingController {
             return ProblemDetailsHandler.problemResponse(e.getStatus(), e.getCode(), e.getMessage());
         }
     }
-
     private static Map<String, Object> toView(
             AgentPrincipalSkillBindingService.AgentSkillBindingView view) {
         Map<String, Object> result = new LinkedHashMap<>();

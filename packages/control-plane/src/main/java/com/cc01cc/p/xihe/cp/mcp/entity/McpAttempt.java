@@ -1,7 +1,6 @@
 package com.cc01cc.p.xihe.cp.mcp.entity;
 
 import com.cc01cc.p.xihe.cp.persistence.entity.UuidStringConverter;
-
 import jakarta.persistence.Column;
 import jakarta.persistence.Convert;
 import jakarta.persistence.Entity;
@@ -9,25 +8,14 @@ import jakarta.persistence.Id;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
-
 import java.time.Instant;
 import java.util.UUID;
 
-/**
- * One execution attempt of an {@link McpInvocation}.
- *
- * <p>{@code stage=agent_tool} rows are written by the SSE relay;
- * {@code stage=cp_forward} rows are written by the MCP proxy dispatch.
- * Transport uncertainty finishes as {@code unknown} and may be
- * settled later as {@code late_confirmed}.</p>
- */
 @Entity
 @Table(name = "mcp_attempts")
 public class McpAttempt {
-
     public static final String STAGE_CP_FORWARD = "cp_forward";
     public static final String STAGE_AGENT_TOOL = "agent_tool";
-
     public static final String STATUS_STARTED = "started";
     public static final String STATUS_SUCCEEDED = "succeeded";
     public static final String STATUS_FAILED = "failed";
@@ -35,56 +23,39 @@ public class McpAttempt {
     public static final String STATUS_CANCELLED = "cancelled";
     public static final String STATUS_UNKNOWN = "unknown";
     public static final String STATUS_LATE_CONFIRMED = "late_confirmed";
-
     @Id
     @Column(name = "id", columnDefinition = "uuid")
     private UUID id;
-
     @Column(name = "invocation_id", nullable = false, columnDefinition = "uuid")
     private UUID invocationId;
-
     @Column(nullable = false, length = 24)
     private String stage;
-
     @Column(name = "retry_no", nullable = false)
     private Integer retryNo = 0;
-
     @Column(nullable = false, length = 24)
     private String module;
-
     @Column(name = "request_id", length = 36)
     @Convert(converter = UuidStringConverter.class)
     private String requestId;
-
     @Column(nullable = false, length = 24)
     private String status;
-
     @Column(name = "http_status")
     private Integer httpStatus;
-
     @Column(name = "error_code", length = 64)
     private String errorCode;
-
     @Column(name = "result_ref", columnDefinition = "TEXT")
     private String resultRef;
-
     @Column(name = "duration_ms")
     private Long durationMs;
-
     @Column(name = "started_at", nullable = false)
     private Instant startedAt;
-
     @Column(name = "finished_at")
     private Instant finishedAt;
-
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
-
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
-
     public McpAttempt() {}
-
     @PrePersist
     protected void onCreate() {
         Instant now = Instant.now();
@@ -94,12 +65,10 @@ public class McpAttempt {
             startedAt = now;
         }
     }
-
     @PreUpdate
     protected void onUpdate() {
         updatedAt = Instant.now();
     }
-
     public UUID getId() { return id; }
     public void setId(UUID id) { this.id = id; }
     public UUID getInvocationId() { return invocationId; }

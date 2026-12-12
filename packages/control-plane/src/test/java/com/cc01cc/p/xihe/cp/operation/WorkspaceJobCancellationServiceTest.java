@@ -6,10 +6,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-
 import java.util.Optional;
 import java.util.UUID;
-
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.anyMap;
 import static org.mockito.ArgumentMatchers.eq;
@@ -19,13 +17,10 @@ import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
 class WorkspaceJobCancellationServiceTest {
-
     @Mock
     private JobStateService jobStateService;
-
     @Mock
     private RuntimeJobClient runtimeJobClient;
-
     @Test
     void doesNotReportCancellationWhenCanonicalStatePersistenceFails() {
         UUID jobId = UUID.randomUUID();
@@ -39,10 +34,8 @@ class WorkspaceJobCancellationServiceTest {
                 .thenReturn(new RuntimeJobClient.JobCancelResult(true, true, "cancelled", null, null, null, 200));
         doThrow(new IllegalStateException("database unavailable"))
                 .when(jobStateService).upsertByIdOrThrow(eq(jobId), anyMap());
-
         assertThrows(IllegalStateException.class, () -> new WorkspaceJobCancellationService(
                 jobStateService, runtimeJobClient).cancel(jobId, workspaceId));
-
         verify(jobStateService).upsertByIdOrThrow(eq(jobId), anyMap());
     }
 }

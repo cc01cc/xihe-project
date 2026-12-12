@@ -2,17 +2,14 @@ package com.cc01cc.p.xihe.cp.oauth;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
-
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Primary;
-
 import com.cc01cc.p.xihe.cp.crypto.EnvelopeEncryptionService;
 
 @Configuration
 public class OAuthCryptoConfig {
-
     @Bean
     @Primary
     EnvelopeEncryptionService envelopeEncryptionService(

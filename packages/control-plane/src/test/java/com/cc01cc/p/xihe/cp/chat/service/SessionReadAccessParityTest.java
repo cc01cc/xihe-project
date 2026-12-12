@@ -1,7 +1,6 @@
 package com.cc01cc.p.xihe.cp.chat.service;
 
 import com.cc01cc.p.xihe.cp.workspace.service.WorkspaceService;
-
 import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.chat.entity.Session;
 import com.cc01cc.p.xihe.cp.policy.GrantAuthorizationService;
@@ -12,31 +11,22 @@ import com.cc01cc.p.xihe.cp.chat.repository.SessionRepository;
 import com.cc01cc.p.xihe.cp.auth.repository.UserRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-/**
- * The roster face and the read face consume ONE decision. This table pins the
- * two documented shapes: read = owner ∨ invited (manager excluded); roster = owner ∨ invited
- * ∨ manager (shipped contract).
- */
 class SessionReadAccessParityTest {
-
     private static final String WORKSPACE = UUID.randomUUID().toString();
     private static final String OWNER = UUID.randomUUID().toString();
     private static final String INVITED = UUID.randomUUID().toString();
     private static final String MANAGER = UUID.randomUUID().toString();
     private static final String STRANGER = UUID.randomUUID().toString();
     private static final UUID SESSION_ID = UUID.randomUUID();
-
     private SessionRepository sessions;
     private SessionParticipantRepository participants;
     private WorkspaceService workspaces;
@@ -44,7 +34,6 @@ class SessionReadAccessParityTest {
     private SessionReadAccess access;
     private SessionParticipantService participantService;
     private Session session;
-
     @BeforeEach
     void setUp() {
         sessions = mock(SessionRepository.class);
@@ -60,7 +49,6 @@ class SessionReadAccessParityTest {
                 mock(com.cc01cc.p.xihe.cp.context.repository.EventStoreRepository.class);
         when(participants.findBySessionIdOrderByOrderIndexAsc(SESSION_ID)).thenReturn(List.of());
         when(cursors.findByParticipantIdIn(any())).thenReturn(List.of());
-
         access = new SessionReadAccess(sessions, participants, workspaces, grants);
         participantService = new SessionParticipantService(participants, cursors, sessions, agents, users,
                 workspaces, grants, wakeProjection, events, access,
@@ -69,7 +57,6 @@ class SessionReadAccessParityTest {
                         mock(com.cc01cc.p.xihe.cp.policy.GrantIntersectionEvaluator.class),
                         mock(com.cc01cc.p.xihe.cp.policy.AuthzContext.class),
                         com.cc01cc.p.xihe.cp.policy.OrgUnitGrantsTestFixture.withoutRows()));
-
         session = mock(Session.class);
         when(session.getId()).thenReturn(SESSION_ID);
         when(session.getWorkspaceId()).thenReturn(WORKSPACE);
@@ -77,19 +64,15 @@ class SessionReadAccessParityTest {
         when(session.isArchived()).thenReturn(false);
         when(sessions.findById(SESSION_ID)).thenReturn(Optional.of(session));
     }
-
-    /** The documented decision table for one actor. */
     private record Case(String actor, boolean invited, boolean manager,
                         boolean readAllowed, boolean rosterAllowed) {
     }
-
     private void arrange(Case testCase) {
         when(participants.existsBySessionIdAndPrincipalKindAndPrincipalIdAndDisabledAtIsNull(
                 any(), any(), any())).thenReturn(testCase.invited());
         when(grants.allowsUserOnly(any())).thenReturn(testCase.manager());
         when(workspaces.isWorkspaceMember(any(), any())).thenReturn(true);
     }
-
     private String readOutcome(String actor) {
         try {
             access.requireReadable(actor, WORKSPACE, SESSION_ID.toString());
@@ -98,7 +81,6 @@ class SessionReadAccessParityTest {
             return error.getCode();
         }
     }
-
     private String rosterOutcome(String actor) {
         try {
             participantService.list(actor, WORKSPACE, SESSION_ID.toString());
@@ -107,20 +89,16 @@ class SessionReadAccessParityTest {
             return error.getCode();
         }
     }
-
     @Test
     void rosterAndReadFacesAgreeWithTheirDocumentedDecisionTable() {
         List<Case> cases = List.of(
                 new Case(OWNER, false, false, true, true),
                 new Case(INVITED, true, false, true, true),
-                // D1b: managers keep the roster read but never the content read.
                 new Case(MANAGER, false, true, false, true),
                 new Case(STRANGER, false, false, false, false));
-
         for (Case testCase : cases) {
             setUp();
             arrange(testCase);
-
             String read = readOutcome(testCase.actor());
             String roster = rosterOutcome(testCase.actor());
             assertEquals(testCase.readAllowed() ? "ok" : "SESSION_NOT_FOUND", read,
@@ -129,12 +107,10 @@ class SessionReadAccessParityTest {
                     "roster face outcome for " + testCase.actor());
         }
     }
-
     @Test
     void readGuardAndOwnerGuardShareTheSameResolvedPrimitive() {
         setUp();
         arrange(new Case(INVITED, true, false, true, true));
-
         SessionReadAccess.Resolved resolved = access.resolve(INVITED, WORKSPACE, SESSION_ID.toString());
         assertEquals(resolved.access().owner(), false);
         assertEquals(resolved.access().invitedHuman(), true);

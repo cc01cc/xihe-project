@@ -6,13 +6,11 @@ import tools.jackson.databind.ObjectMapper;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
 import jakarta.persistence.EntityManager;
 import com.cc01cc.p.xihe.cp.config.entity.ConfigAuditEntity;
 import com.cc01cc.p.xihe.cp.config.entity.ConfigEntity;
 import com.cc01cc.p.xihe.cp.config.repository.ConfigJpaRepository;
 import com.cc01cc.p.xihe.cp.provider.ProviderConnectionService;
-
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
@@ -24,181 +22,96 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
-/**
- * Four-layer config resolution (workspace > workspace-default > user > instance) with layer
- * encapsulation. Execution modules only ever consume the merged effective view; layer concepts stay
- * inside CP and the UI. Precedence, inheritance classes and the per-layer domain matrix live in
- * {@code spec/configuration/layer-matrix.md}.
- */
 @Service
 public class ConfigService {
-
     @Autowired
     private org.springframework.beans.factory.ObjectProvider<com.cc01cc.p.xihe.cp.provider.service.ApiRequestTemplateService> apiRequestTemplates;
-
-    /** Policy aliases: the tables and decisions live in {@link ConfigPolicy}. */
     public static final String MODEL_CONFIG_DOMAIN = ConfigPolicy.MODEL_CONFIG_DOMAIN;
     public static final String AGENT_CONFIG_DOMAIN = ConfigPolicy.AGENT_CONFIG_DOMAIN;
     public static final Set<String> TEMPLATE_KEYS = ConfigPolicy.TEMPLATE_KEYS;
     public static final Set<String> DOMAINS = ConfigPolicy.DOMAINS;
     public static final Set<String> UI_DOMAINS = ConfigPolicy.UI_DOMAINS;
-
     public static boolean isExplicitOnlyDomain(String domain) {
         return ConfigPolicy.isExplicitOnlyDomain(domain);
     }
-
     public static boolean isExplicitOnlyKey(String domain, String key) {
         return ConfigPolicy.isExplicitOnlyKey(domain, key);
     }
-
     public static boolean isTemplateOnlyWrite(String domain, Map<String, String> entries) {
         return ConfigPolicy.isTemplateOnlyWrite(domain, entries);
     }
-
     public static boolean allowsTemplateOnlyWrite(String layer, String domain, Map<String, String> entries) {
         return ConfigPolicy.allowsTemplateOnlyWrite(layer, domain, entries);
     }
-
     public static boolean isLayerWritable(String layer, String domain) {
         return ConfigPolicy.isLayerWritable(layer, domain);
     }
-
-    /**
-     * The generic read/meta gate is domain-level, but workspace-default/model-config is readable
-     * even though only its template key is writable. Writes still go through
-     * {@link #allowsTemplateOnlyWrite}; this helper only keeps the read face honest.
-     */
     public static boolean isLayerReadable(String layer, String domain) {
         return ConfigKeyRegistry.current().domainReadable(layer, domain);
     }
-
     public static boolean isInstanceOnlyKey(String domain, String key) {
         return ConfigPolicy.isInstanceOnlyKey(domain, key);
     }
-
     public static boolean isReadableByNonAdmin(String domain) {
         return ConfigPolicy.isReadableByNonAdmin(domain);
     }
-
     @Autowired
     private ConfigJpaRepository repo;
-
     @Autowired
     private ConfigAuditWriter auditWriter;
-
     @Autowired
     private ProviderConnectionService providerConnectionService;
-
     @Autowired
     private org.springframework.context.ApplicationEventPublisher events;
-
     @Autowired
     private ConfigValidator configValidator;
-
     @Autowired
     private LlmProfileCodec llmProfiles;
-
     @Autowired
     private ConfigJsoncIo jsoncIo;
-
-    /** Administrator locks, read side only; writes go through {@link ConfigLockAdminService}. */
     @Autowired
     private ConfigLockService configLocks;
-
     @Autowired
     private EnvOverlayRegistry envOverlay;
-
     @Autowired
     private ObjectMapper objectMapper;
-
-    // Transaction-scope advisory lock serializing config read-modify-write
-    // (putLayerInternal) against cascade cleanup (cleanupProfiles) for the same
-    // layer/domain/scope.
     @Autowired
     private EntityManager em;
-
     public record EffectiveConfig(String domain, String revision, String source,
                                   Map<String, String> entries) {}
-
-    /** Per-key read-only provenance for the config UI. */
     public record ConfigKeyMeta(String key, String source, boolean locked, boolean writable,
                                 String reason, boolean instanceEligible, boolean defaultPresent,
                                 boolean overridable, boolean adminLocked, String lockReason,
-                                // Every declared bound beneath this storage row, per declared key.
-                                // Clients render these and never infer a limit.
                                 List<ConfigKeyBounds> bounds) {}
-
-    /** Whether a key may be locked, and why not when it may not. */
     public record Lockability(boolean lockable, String reason) {}
-
-    // ------------------------------------------------------------------
-    // Reads
-    // ------------------------------------------------------------------
-
-    /** Merged view for the current context, with the env overlay applied. */
     public Map<String, String> resolveDomain(String domain, UUID userId, UUID workspaceId) {
         EffectiveConfig effective = effective(domain, userId, workspaceId);
         return effective.entries();
     }
-
-    /**
-     * The merged read face of {@code GET /api/v1/config/{domain}} (no {@code layer}), per DEV-017.
-     *
-     * <p>Defaults come from the single {@code config_keys.default} column; there is no separate
-     * read-face default table, so {@link #resolveDomain} and this method agree on the fallback value
-     * a run would consume.</p>
-     *
-     * <p>A blank row counts as absent. Only the instance layer can delete a row; the user and
-     * workspace layers clear by writing {@code ""} (they have no DELETE endpoint), so treating
-     * {@code ""} as a value would pin the key to empty and make "cleared" indistinguishable from
-     * "explicitly nothing".</p>
-     */
     public Map<String, String> resolveDomainWithReadFaceDefaults(String domain, UUID userId, UUID workspaceId) {
         return mergeReadFaceDefaults(domain, resolveDomain(domain, userId, workspaceId));
     }
-
-    /** Package-private so the read-face test can pin the merge without a database. */
     static Map<String, String> mergeReadFaceDefaults(String domain, Map<String, String> resolved) {
         return ConfigPolicy.mergeReadFaceDefaults(domain, resolved);
     }
-
     public String resolve(String domain, String key, UUID userId, UUID workspaceId) {
         return resolveInternal(domain, key, userId, workspaceId, true);
     }
-
-    /**
-     * The same precedence chain as {@link #resolve} but <b>without</b> the
-     * declared {@code default} fallback. Callers whose semantics are "the operator explicitly set
-     * this" must use this method; a declared default is a documented fallback, not a configured
-     * value, and conflating the two silently shadows stronger runtime evidence.
-     *
-     * <p>Concretely {@code model-config.defaults.maxInputTokens} declares 128000, while
-     * {@code ContextService.resolveWindowTokens} prefers the window the provider actually reported
-     * for this session. If this method fell back to the declared default it would always answer
-     * 128000 and shadow a 1M-token model's own reported window.</p>
-     */
     public String resolveConfigured(String domain, String key, UUID userId, UUID workspaceId) {
         return resolveInternal(domain, key, userId, workspaceId, false);
     }
-
     private String resolveInternal(String domain, String key, UUID userId, UUID workspaceId,
                                    boolean includeDeclaredDefault) {
-        // The single-key channel merges env first, so an env-locked key cannot silently fall back
-        // to a DB value.
         String envValue = envOverlay.activeOverrides(domain).get(key);
         if (envValue != null) {
             return envValue;
         }
-        // An admin lock sits directly below env: the pinning instance value outranks
-        // workspace/user rows, while env still wins.
         if (isAdminLocked(domain, key)) {
             String lockedValue = keyOf(repo.findByLayerAndDomainAndConfigKey("instance", domain, key));
             if (lockedValue != null) {
                 return lockedValue;
             }
         }
-        // The hop order lives in ConfigLayerResolver
-        // (workspace > workspace-default > user > instance).
         ConfigLayerResolver.LayerHit<String> hit = ConfigLayerResolver.firstConfigured(layer -> {
             if (ConfigLayerResolver.LAYER_WORKSPACE.equals(layer)) {
                 return workspaceId == null ? null
@@ -219,8 +132,6 @@ public class ConfigService {
         Map<String, String> defaults = ConfigPolicy.codeDefaults(domain);
         return defaults.get(key);
     }
-
-    /** Raw single-layer entries for the UI (?layer=...) — no env overlay, no defaults. */
     public Map<String, String> layerEntries(String layer, String domain, UUID userId, UUID workspaceId) {
         Map<String, String> result = new LinkedHashMap<>();
         for (ConfigEntity entity : rowsForLayer(layer, domain, userId, workspaceId)) {
@@ -228,12 +139,6 @@ public class ConfigService {
         }
         return result;
     }
-
-    /**
-     * Run-payload delivery of explicit single-layer rows for the given domains. Env-locked keys are
-     * omitted so the receiver's env-derived base keeps winning (executor transparency); domains
-     * without explicit rows are omitted entirely.
-     */
     public Map<String, Map<String, String>> overrides(String layer, Collection<String> domains,
                                                        UUID userId, UUID workspaceId) {
         Map<String, Map<String, String>> result = new LinkedHashMap<>();
@@ -247,8 +152,6 @@ public class ConfigService {
             if (!envLocked.isEmpty()) {
                 entries.keySet().removeIf(envLocked::contains);
             }
-            // Locked keys are delivered by the effective chain (the instance pin), never as a
-            // user/workspace override.
             Set<String> adminLocked = adminLockReasons(domain).keySet();
             if (!adminLocked.isEmpty()) {
                 entries.keySet().removeIf(adminLocked::contains);
@@ -259,31 +162,15 @@ public class ConfigService {
         }
         return result;
     }
-
-    /** Keys whose env overlay is currently active for the domain. */
     public Set<String> envOverriddenKeys(String domain) {
         return envOverlay.activeOverrides(domain).keySet();
     }
-
-    /** Env-effective values, so the UI lock metadata can show what the env layer forces. */
     public Map<String, String> envOverridden(String domain) {
         return envOverlay.activeOverrides(domain);
     }
-
-    // ------------------------------------------------------------------
-    // Administrator lock surface
-    // ------------------------------------------------------------------
-
-    /** Keys the lock page may offer: the domain's declared top-level keys. */
     public java.util.SortedSet<String> candidateKeys(String domain) {
         return new java.util.TreeSet<>(ConfigKeyRegistry.current().topLevelKeys(domain));
     }
-
-    /**
-     * A key is lockable only when it is a declared scalar that could otherwise be
-     * overridden — not env-backed, not instance-only, not a secret
-     * and not part of a whole-unit (profile/template) domain.
-     */
     public Lockability lockability(String domain, String key) {
         ConfigKeyRegistry registry = ConfigKeyRegistry.current();
         if (!registry.isDeclared(domain, key)) {
@@ -301,36 +188,21 @@ public class ConfigService {
         if (isInstanceOnlyKey(domain, key) || ConfigPolicy.isInstanceOnlyDomain(domain)) {
             return new Lockability(false, "INSTANCE_ONLY");
         }
-        // The declared lockable column is the SSOT; isReadableByNonAdmin supplies the same reason
-        // split (a key outside the overridable domain set answers NOT_OVERRIDABLE).
         if (!registry.lockable(domain, key) || !registry.isReadableByNonAdmin(domain)) {
             return new Lockability(false, "NOT_OVERRIDABLE");
         }
         return new Lockability(true, null);
     }
-
-    /** Current instance-layer value for a key (lock page value display/edit seed). */
     public String instanceValue(String domain, String key) {
         return keyOf(repo.findByLayerAndDomainAndConfigKey("instance", domain, key));
     }
-
     public boolean isAdminLocked(String domain, String key) {
         return adminLockReasons(domain).containsKey(key);
     }
-
-    /**
-     * Lock rows for a domain, or an empty map when the domain can never hold a
-     * lock (whole-unit/instance-only/non-overridable/schema-less). The guard
-     * keeps hot single-key readers ({@code resolve} from usage/telemetry/summary)
-     * off the lock table entirely.
-     */
     private Map<String, String> adminLockReasons(String domain) {
-        // A dedicated domain is not a reason to be unlockable: `model-config.templates` must be
-        // lockable, so the test is the declared lockable column, not the domain shape.
         boolean applicable = ConfigPolicy.isAdminLockApplicable(domain);
         return applicable ? configLocks.lockReasons(domain) : Map.of();
     }
-
     private void rejectAdminLocked(String domain, java.util.Collection<String> keys) {
         Map<String, String> reasons = adminLockReasons(domain);
         if (reasons.isEmpty()) {
@@ -344,15 +216,11 @@ public class ConfigService {
                             + "; reason: " + reasons.get(hit.get(0)));
         }
     }
-
     public EffectiveConfig effective(String domain, UUID userId, UUID workspaceId) {
         rejectEffectiveContextTemplates(domain);
         Map<String, String> merged = new LinkedHashMap<>();
         List<ConfigEntity> rows = new ArrayList<>();
         String source = "default";
-
-        // Merge low-to-high through the shared resolver order so the
-        // workspace-default hop cannot drift from the single-key resolve chain.
         for (String layer : ConfigLayerResolver.DB_LAYERS_LOW_TO_HIGH) {
             List<ConfigEntity> layerRows = rowsForLayer(layer, domain, userId, workspaceId);
             rows.addAll(layerRows);
@@ -361,9 +229,6 @@ public class ConfigService {
                 source = layer;
             }
         }
-
-        // An admin-locked key resolves to its instance pin, which outranks user/workspace rows;
-        // the env overlay below still wins.
         Map<String, String> lockedKeys = adminLockReasons(domain);
         if (!lockedKeys.isEmpty()) {
             Map<String, String> instanceValues = new LinkedHashMap<>();
@@ -376,11 +241,9 @@ public class ConfigService {
                 }
             }
         }
-
         if (applyEnvOverlay(domain, merged)) {
             source = "env";
         }
-
         ConfigPolicy.applyDefaults(domain, merged);
         if (ConfigPolicy.AGENT_CONFIG_DOMAIN.equals(domain)) {
             merged.keySet().removeAll(ConfigJsoncIo.RETIRED_AGENT_TEMPLATE_KEYS);
@@ -388,17 +251,11 @@ public class ConfigService {
         merged.keySet().removeIf(key -> !ConfigPolicy.isEffectiveKey(domain, key));
         return new EffectiveConfig(domain, revisionOf(rows), source, merged);
     }
-
-    /**
-     * Per-key provenance for one layer. The result is computed from the same rows/env/defaults used
-     * by {@link #effective}; nothing is cached. User/workspace meta never exposes instance-only keys.
-     */
     public List<ConfigKeyMeta> meta(String layer, String domain, UUID userId, UUID workspaceId) {
         boolean instanceLayer = "instance".equals(layer);
         boolean userLayer = "user".equals(layer);
         boolean workspaceDefaultLayer = "workspace-default".equals(layer);
         boolean workspaceLayer = "workspace".equals(layer);
-
         Map<String, String> instance = rowsToMap(rowsForLayer("instance", domain, null, null));
         Map<String, String> user = userLayer || workspaceDefaultLayer || workspaceLayer
             ? rowsToMap(rowsForLayer("user", domain, userId, null))
@@ -412,10 +269,6 @@ public class ConfigService {
         Map<String, String> env = envOverlay.activeOverrides(domain);
         Map<String, String> defaults = ConfigPolicy.withReadFaceDefaults(domain, ConfigPolicy.codeDefaults(domain));
         Map<String, String> adminLocked = adminLockReasons(domain);
-
-        // The visible key set is decided per **key**: keys this layer stores itself are always
-        // visible (explicit-only included), while upper layers and code defaults only contribute
-        // non-explicit-only keys. A domain-level switch would have to pick one of the two.
         java.util.Set<String> keys = new java.util.TreeSet<>(
                 ownLayerKeys(layer, domain, instance, user, workspaceDefault, workspace));
         java.util.Set<String> inherited = new java.util.TreeSet<>();
@@ -441,7 +294,6 @@ public class ConfigService {
         inherited.removeIf(key -> isExplicitOnlyKey(domain, key));
         keys.addAll(inherited);
         keys.addAll(env.keySet());
-
         List<ConfigKeyMeta> result = new ArrayList<>(keys.size());
         for (String key : keys) {
             if (!instanceLayer && isInstanceOnlyKey(domain, key)) {
@@ -471,7 +323,6 @@ public class ConfigService {
         }
         return result;
     }
-
     private static Map<String, String> rowsToMap(List<ConfigEntity> rows) {
         Map<String, String> result = new LinkedHashMap<>();
         for (ConfigEntity row : rows) {
@@ -479,8 +330,6 @@ public class ConfigService {
         }
         return result;
     }
-
-    /** The keys one layer stores itself, with no fallback applied. */
     private static Set<String> ownLayerKeys(String layer, String domain,
                                             Map<String, String> instance,
                                             Map<String, String> user,
@@ -493,14 +342,11 @@ public class ConfigService {
             case "workspace" -> new java.util.LinkedHashSet<>(workspace.keySet());
             default -> new java.util.LinkedHashSet<>();
         };
-        // An agent-config row can still carry the retired preset/template keys. Meta and effective
-        // reads must not advertise them as live writable keys.
         if (ConfigPolicy.AGENT_CONFIG_DOMAIN.equals(domain)) {
             keys.removeAll(ConfigJsoncIo.RETIRED_AGENT_TEMPLATE_KEYS);
         }
         return keys;
     }
-
     private static String explicitSource(String layer, String key,
                                           Map<String, String> instance,
                                           Map<String, String> user,
@@ -514,7 +360,6 @@ public class ConfigService {
             default -> "none";
         };
     }
-
     private static String sourceFor(String layer, String key,
                                     Map<String, String> instance,
                                     Map<String, String> user,
@@ -539,24 +384,11 @@ public class ConfigService {
             default -> "none";
         };
     }
-
     private static void rejectEffectiveContextTemplates(String domain) {
         if ("context-templates".equals(domain)) {
             throw new ConfigAccessException("Context templates must be read from one explicit config layer");
         }
     }
-
-    /**
-     * Routes the model-config template keys to {@code ApiRequestTemplateService} (built-in
-     * projection, publish validation, reference counting) and leaves the rest of the body on the
-     * generic path.
-     *
-     * <p>The split is per key, not per domain: sending the whole domain to the template service
-     * would reject {@code model-config.profile}, whose key whitelist only knows the three template
-     * keys.</p>
-     *
-     * @return the keys that still need the generic path, or {@code null} when nothing is left
-     */
     private Map<String, String> forwardTemplateKeys(String layer, String domain, Map<String, String> entries,
                                                     String changedBy, UUID userId, UUID workspaceId,
                                                     String atomSource) {
@@ -580,15 +412,11 @@ public class ConfigService {
         rest.keySet().removeAll(TEMPLATE_KEYS);
         return rest;
     }
-
     private boolean applyEnvOverlay(String domain, Map<String, String> merged) {
-        // The overlay source is the env registry; the merge chain stays
-        // env > workspace > user > instance > code default.
         Map<String, String> overrides = envOverlay.activeOverrides(domain);
         overrides.forEach(merged::put);
         return !overrides.isEmpty();
     }
-
     private static String revisionOf(List<ConfigEntity> rows) {
         long maxUpdatedAt = rows.stream()
             .map(ConfigEntity::getUpdatedAt)
@@ -598,11 +426,9 @@ public class ConfigService {
             .orElse(0L);
         return maxUpdatedAt + ":" + rows.size();
     }
-
     private static String keyOf(Optional<ConfigEntity> entity) {
         return entity.map(ConfigEntity::getConfigValue).orElse(null);
     }
-
     private List<ConfigEntity> rowsForLayer(String layer, String domain, UUID userId, UUID workspaceId) {
         List<ConfigEntity> rows = new ArrayList<>(switch (layer) {
             case "instance" -> repo.findByLayerAndDomain("instance", domain);
@@ -614,38 +440,20 @@ public class ConfigService {
         rows.sort(Comparator.comparing(ConfigEntity::getConfigKey));
         return rows;
     }
-
-    // ------------------------------------------------------------------
-    // Writes
-    // ------------------------------------------------------------------
-
     @Transactional
     public void putLayer(String layer, String domain, Map<String, String> entries,
                          String changedBy, UUID userId, UUID workspaceId) {
         putLayer(layer, domain, entries, changedBy, userId, workspaceId, null);
     }
-
-    /**
-     * The same write, tagged with the door whose atom gate authorized it
-     * ({@code i1}|{@code w1}|{@code h1}). Callers without an atom gate pass {@code null} and keep
-     * the untagged overload.
-     */
     @Transactional
     public void putLayer(String layer, String domain, Map<String, String> entries,
                          String changedBy, UUID userId, UUID workspaceId, String atomSource) {
         putLayerInternal(layer, domain, entries, changedBy, userId, workspaceId, false, atomSource);
     }
-
-    /**
-     * The lock endpoint is the only writer of a locked instance value, so its value write bypasses
-     * the admin-lock guard while every other guard (env, scope, declaration, secrets, instructions)
-     * still applies.
-     */
     @Transactional
     public void putInstanceLockValue(String domain, String key, String value, String changedBy) {
         putLayerInternal("instance", domain, Map.of(key, value), changedBy, null, null, true, null);
     }
-
     private void putLayerInternal(String layer, String domain, Map<String, String> entries,
                                   String changedBy, UUID userId, UUID workspaceId,
                                   boolean bypassAdminLock, String atomSource) {
@@ -668,8 +476,6 @@ public class ConfigService {
         if (!bypassAdminLock) {
             rejectAdminLocked(domain, entries.keySet());
         }
-        // The domain guard runs before any layer-specific dispatch so a non-writable domain can
-        // never reach the template services through this layer.
         if (ConfigLayerResolver.LAYER_WORKSPACE_DEFAULT.equals(layer)
                 && !ConfigPolicy.isWorkspaceDefaultWritableDomain(domain)
                 && !allowsTemplateOnlyWrite(layer, domain, entries)) {
@@ -694,9 +500,6 @@ public class ConfigService {
         Set<String> clearLlmKeys = new java.util.LinkedHashSet<>();
         if ("model-config".equals(domain)) {
             effectiveEntries = new LinkedHashMap<>(entries);
-            // An empty profile value clears the layer row so the layer inherits again.
-            // imageProfile/modelParams follow the same whole-unit clear semantics: blank clears,
-            // and "{}" clears modelParams.
             String profileRaw = effectiveEntries.get("profile");
             if (profileRaw != null && profileRaw.isBlank()) {
                 effectiveEntries.remove("profile");
@@ -735,8 +538,6 @@ public class ConfigService {
         }
         if ("embedding".equals(domain)) {
             if (effectiveEntries.isEmpty()) {
-                // An empty PUT replaces the layer profile with nothing: delete
-                // the whole-unit row so the layer inherits again.
                 deleteKey(layer, "embedding", "profile", changedBy, userId, workspaceId);
                 return;
             }
@@ -748,44 +549,28 @@ public class ConfigService {
         }
         publishLoggingChanged(domain, layer);
     }
-
-    /** Notify listeners after a logging instance-layer write. */
     private void publishLoggingChanged(String domain, String layer) {
         if ("logging".equals(domain) && "instance".equals(layer)) {
             events.publishEvent(new LoggingConfigChangedEvent("config-write"));
         }
     }
-
-    // ------------------------------------------------------------------
-    // model-config default profile (connection-level identity)
-    // ------------------------------------------------------------------
-
-    /** One complete model-config default profile unit. */
     public record LlmProfile(String providerId, String connectionKey, String model) {}
-
-    /** Effective profile with the config layer it resolved from. */
     public record EffectiveLlmProfile(LlmProfile profile, String profileScope) {}
-
-    /** Effective profile resolved to a concrete ready connection. */
     public record ResolvedLlmProfile(String providerId, String connectionKey, String model,
                                      String providerConnectionId, String connectionOwnerType,
                                      String connectionOwnerId, long connectionRevision,
                                      String profileScope) {}
-
     public LlmProfile parseLlmProfile(String raw) {
         return toApi(llmProfiles.parse(raw));
     }
-
     private static LlmProfile toApi(LlmProfileCodec.LlmProfile profile) {
         return profile == null ? null
                 : new LlmProfile(profile.providerId(), profile.connectionKey(), profile.model());
     }
-
     public EffectiveLlmProfile effectiveLlmProfile(UUID userId, UUID workspaceId) {
         LlmProfileCodec.EffectiveLlmProfile effective = llmProfiles.effective(userId, workspaceId);
         return new EffectiveLlmProfile(toApi(effective.profile()), effective.profileScope());
     }
-
     public ResolvedLlmProfile resolveLlmProfile(UUID userId, UUID workspaceId) {
         LlmProfileCodec.ResolvedLlmProfile resolved = llmProfiles.resolve(userId, workspaceId);
         if (resolved == null) {
@@ -795,20 +580,12 @@ public class ConfigService {
                 resolved.providerConnectionId(), resolved.connectionOwnerType(), resolved.connectionOwnerId(),
                 resolved.connectionRevision(), resolved.profileScope());
     }
-
     public static class ConfigOwnershipException extends IllegalArgumentException {
         public ConfigOwnershipException(String message) {
             super(message);
         }
     }
-
-    // ------------------------------------------------------------------
-    // model-config.profile cleanup on connection delete
-    // ------------------------------------------------------------------
-
-    /** A profile row that points at the deleted connection, with its scope. */
     public record ProfileHit(String layer, UUID userId, UUID workspaceId) {}
-
     public List<ProfileHit> profileImpact(String providerId, String connectionKey,
             String ownerType, UUID ownerId) {
         List<ProfileHit> hits = new ArrayList<>();
@@ -818,15 +595,6 @@ public class ConfigService {
         }
         return hits;
     }
-
-    /**
-     * Cascade cleanup for one connection: deletes every profile row that {@link #profileImpact}
-     * would report. Idempotent on missing rows; malformed rows are skipped (they neither match nor
-     * block). Runs inside the caller's delete transaction; config audit rows are written by the
-     * shared deleteKey path. The owner scope is locked with the same domain advisory lock that
-     * {@code putLayerInternal} takes, so a concurrent profile write cannot resurrect a row pointing
-     * at the deleted connection.
-     */
     public int cleanupProfiles(String providerId, String connectionKey,
             String ownerType, UUID ownerId, String changedBy) {
         for (ProfileHit candidate : profileImpact(providerId, connectionKey, ownerType, ownerId)) {
@@ -845,18 +613,7 @@ public class ConfigService {
         }
         return removed;
     }
-
-    /**
-     * Transaction advisory lock keyed by {@code layer:scope:domain}, same derivation shape as
-     * {@code ApiRequestTemplateService.lockScope} (different domain string, so the two lock families
-     * never collide). Serializes config read-modify-write ({@code putLayerInternal}) against cascade
-     * cleanup for one scope; a writer holds at most its own scope's lock, and the delete path takes
-     * owner scopes only, so no lock cycle is possible.
-     */
     private void lockDomainScope(String layer, String domain, UUID userId, UUID workspaceId) {
-        // PostgreSQL-only advisory lock, same dialect guard as
-        // ApiRequestTemplateService.lockScope: H2 test databases lack the function,
-        // so there only the pessimistic row lock applies.
         if (em.getEntityManagerFactory().unwrap(org.hibernate.engine.spi.SessionFactoryImplementor.class)
                 .getJdbcServices().getDialect() instanceof org.hibernate.dialect.PostgreSQLDialect) {
             String owner = layer + ":"
@@ -866,14 +623,11 @@ public class ConfigService {
                     .setParameter("owner", owner).getSingleResult();
         }
     }
-
-    /** Layer/domain/scope violation (mapped to 403 by the controller). */
     public static class ConfigAccessException extends IllegalArgumentException {
         public ConfigAccessException(String message) {
             super(message);
         }
     }
-
     private void putLayerInternal(String layer, String domain, Map<String, String> entries,
                                   String changedBy, UUID userId, UUID workspaceId, String atomSource) {
         entries = forwardTemplateKeys(layer, domain, entries, changedBy, userId, workspaceId, atomSource);
@@ -884,7 +638,6 @@ public class ConfigService {
         for (Map.Entry<String, String> entry : entries.entrySet()) {
             String key = entry.getKey();
             String value = entry.getValue();
-
             Optional<ConfigEntity> existing = findExisting(layer, domain, key, userId, workspaceId);
             if (existing.isPresent()) {
                 ConfigEntity entity = existing.get();
@@ -907,7 +660,6 @@ public class ConfigService {
             }
         }
     }
-
     private Optional<ConfigEntity> findExisting(String layer, String domain, String key,
                                                 UUID userId, UUID workspaceId) {
         return switch (layer) {
@@ -918,30 +670,16 @@ public class ConfigService {
             default -> Optional.empty();
         };
     }
-
-    /**
-     * What one whole-key clear actually removed. The number is part of the
-     * response on purpose — clearing a shared layer's {@code providerModelBindings} wipes EVERY
-     * connection's binding on that layer, and "you just removed N bindings" has to be readable by
-     * the caller (a UI confirmation cannot quote a value it never receives).
-     */
     public record ClearedKey(String key, int entries) {}
-
     @Transactional
     public ClearedKey deleteKey(String layer, String domain, String configKey, String changedBy,
                                 UUID userId, UUID workspaceId) {
         return deleteKeyInternal(layer, domain, configKey, changedBy, userId, workspaceId, false);
     }
-
-    /**
-     * Unlock-with-clear path: the lock row is deleted first, so this removal is allowed to skip the
-     * admin-lock guard.
-     */
     @Transactional
     public void deleteInstanceKeyUnlocked(String domain, String configKey, String changedBy) {
         deleteKeyInternal("instance", domain, configKey, changedBy, null, null, true);
     }
-
     private ClearedKey deleteKeyInternal(String layer, String domain, String configKey, String changedBy,
                                         UUID userId, UUID workspaceId, boolean bypassAdminLock) {
         rejectRetiredContextTemplateWrite(domain);
@@ -951,9 +689,6 @@ public class ConfigService {
                     "Config key is locked by an administrator: " + configKey
                             + "; reason: " + adminLockReasons(domain).get(configKey));
         }
-        // DELETE is a write too: the workspace-default layer must refuse domains
-        // outside its writable set *before* the template-specific checks below, so
-        // context-templates/model-config answer the same 400 as a PUT would.
         if (ConfigLayerResolver.LAYER_WORKSPACE_DEFAULT.equals(layer)
                 && !ConfigPolicy.isWorkspaceDefaultWritableDomain(domain)) {
             throw new CpApiException(org.springframework.http.HttpStatus.BAD_REQUEST,
@@ -975,9 +710,6 @@ public class ConfigService {
         }
         Optional<ConfigEntity> existing = findExisting(layer, domain, configKey, userId, workspaceId);
         if (existing.isEmpty()) {
-            // Idempotent by contract ({@code spec/protocol/http/openapi.yaml}): clearing a key that
-            // is not there still answers 200, with an explicit zero instead of a silently missing
-            // field.
             return new ClearedKey(configKey, 0);
         }
         ConfigEntity entity = existing.get();
@@ -987,7 +719,6 @@ public class ConfigService {
         publishLoggingChanged(domain, layer);
         return new ClearedKey(configKey, entries);
     }
-
     private static void rejectRetiredContextTemplateWrite(String domain) {
         if ("context-templates".equals(domain)) {
             throw new CpApiException(org.springframework.http.HttpStatus.GONE,
@@ -995,13 +726,6 @@ public class ConfigService {
                     "Context components are written on the API request template revision");
         }
     }
-
-    /**
-     * Top-level entry count of the value a whole-key clear is about to remove.
-     * {@code providerModelBindings} counts connection bindings, {@code connectionDefaultTemplates}
-     * counts per-connection defaults; an unparsable or blank value counts as 0 (the row is still
-     * deleted — the count only ever reports what was readable).
-     */
     private int clearedEntries(String value) {
         if (value == null || value.isBlank()) {
             return 0;
@@ -1016,70 +740,42 @@ public class ConfigService {
             return 0;
         }
     }
-
     public List<ConfigAuditEntity> getAuditLogByConfigId(String configId) {
         return auditWriter.getAuditLogByConfigId(configId);
     }
-
-    /**
-     * One config's most recent N rows, with N clamped by {@link ConfigAuditWriter}. Unbounded reads
-     * of this table are exactly what turns an append-only audit log into a scan.
-     */
     public List<ConfigAuditEntity> getAuditLogByConfigId(String configId, int limit) {
         return auditWriter.getAuditLogByConfigId(configId, limit);
     }
-
-    // ------------------------------------------------------------------
-    // Management plane: JSONC import and export, instance layer only
-    // ------------------------------------------------------------------
-
     @Transactional
     public void importJsoncFromClasspath(String classpath, String layer, UUID userId, UUID workspaceId) {
         jsoncIo.importJsoncFromClasspath(classpath, layer, userId, workspaceId, this::putLayer);
     }
-
-    /** The outcome of one import. Credentials are never restored, so they never count as imported. */
     public record ImportReport(int imported, int skipped, List<String> warnings) {}
-
     @Transactional
     public ImportReport importJsonc(String jsoncContent, String layer, UUID userId, UUID workspaceId) {
         return importJsonc(jsoncContent, layer, userId, workspaceId, "import");
     }
-
     @Transactional
     public ImportReport importJsonc(String jsoncContent, String layer, UUID userId, UUID workspaceId,
                                     String changedBy) {
         return toApi(jsoncIo.importJsonc(
                 jsoncContent, layer, userId, workspaceId, changedBy, this::putLayer));
     }
-
     public Optional<Map<String, String>> importDomainEntries(String jsoncContent, String domain) {
         return jsoncIo.importDomainEntries(jsoncContent, domain);
     }
-
     private static ImportReport toApi(ConfigJsoncIo.ImportReport report) {
         return new ImportReport(report.imported(), report.skipped(), report.warnings());
     }
-
     @Transactional
     public String exportJsonc(String layer, UUID userId, UUID workspaceId) {
         return exportJsonc(layer, userId, workspaceId, true);
     }
-
-    /**
-     * The export carries config KV (never key columns) plus provider connection metadata.
-     * {@code includeSecrets=false} additionally drops plaintext credentials; ciphertext and key
-     * version are never exported either way.
-     */
     @Transactional
     public String exportJsonc(String layer, UUID userId, UUID workspaceId, boolean includeSecrets) {
         return jsoncIo.exportJsonc(layer, userId, workspaceId, includeSecrets, this::rowsForLayer);
     }
-
-    /** Connection count carried by the export audit record. */
     public long countProviderConnections() {
         return providerConnectionService.countForConfigExport();
     }
-
-
 }

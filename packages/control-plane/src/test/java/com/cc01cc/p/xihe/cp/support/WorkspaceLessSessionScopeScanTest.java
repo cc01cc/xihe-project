@@ -1,7 +1,6 @@
 package com.cc01cc.p.xihe.cp.support;
 
 import org.junit.jupiter.api.Test;
-
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -12,41 +11,14 @@ import java.util.List;
 import java.util.Map;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * Static gate.
- *
- * <p><b>Pure-chat scope:</b> the workspace-less session path must never resolve authority through
- * an instance-scope fallback or a role-name special case. This gate scans only the conversation
- * surface ({@code chat/} and {@code service/}); the policy/binding-admin files that legitimately
- * use {@code AccessScope.instance()} are audited and allowlisted line-by-line.</p>
- *
- * <p><b>Enforced:</b> any hit outside the audited allowlist fails. Comments are
- * stripped first so a {@code // ROLE_ADMIN ...} explanation cannot trip the gate, and the detector
- * still has a synthetic self-test that proves every forbidden form is caught.</p>
- */
 class WorkspaceLessSessionScopeScanTest {
-
     private static final Path MAIN_SOURCES = Path.of("src/main/java/com/cc01cc/p/xihe/cp");
-
-    /**
-     * Conversation surface only: {@code chat/} plus the service layer in each capability slice.
-     * The former {@code cp/service} package was split into {@code <slice>/service}; scanning only
-     * the old literal directory would turn this gate into an empty walk.
-     */
     private static final List<Path> SCAN_ROOTS = serviceScanRoots();
-
-    /**
-     * Audited legal instance-management faces. Each entry is an explicit, reviewed
-     * exception: these services administer instance-scoped bindings/roles and never serve the
-     * pure-chat request path. Do not add a file here to silence a regression.
-     */
     private static final Map<String, String> ALLOWLIST = new LinkedHashMap<>();
-
     static {
         ALLOWLIST.put("principal/service/AgentPrincipalService.java",
                 "instance-scope agent-principal admin: grants/role materialization for admin faces");
@@ -67,9 +39,7 @@ class WorkspaceLessSessionScopeScanTest {
         ALLOWLIST.put("principal/service/PrincipalBindingSupport.java",
                 "agent-binding admin: template grantability at the instance target axis, not the chat path");
     }
-
     private static final Map<String, Pattern> FORBIDDEN_FORMS = new LinkedHashMap<>();
-
     static {
         FORBIDDEN_FORMS.put("access-scope-instance", Pattern.compile("AccessScope\\.instance\\s*\\(\\s*\\)"));
         FORBIDDEN_FORMS.put("instance-scope-constant", Pattern.compile("\\bINSTANCE_SCOPE\\b"));
@@ -77,20 +47,17 @@ class WorkspaceLessSessionScopeScanTest {
         FORBIDDEN_FORMS.put("role-admin-check",
                 Pattern.compile("\\bROLE_ADMIN\\b|\\bhasRole\\s*\\(\\s*[\"']ADMIN"));
     }
-
     @Test
     void workspaceLessPathHasNoInstanceOrGrantPresetAdminFallback() throws IOException {
         List<String> hits = scan(SCAN_ROOTS);
         System.out.println("[plan-0704] enforced instance-fallback scan: hits=" + hits.size()
                 + " allowlisted=" + ALLOWLIST.size());
         hits.forEach(hit -> System.out.println("  " + hit));
-
         List<String> violations = hits.stream()
                 .filter(hit -> ALLOWLIST.keySet().stream().noneMatch(hit::startsWith))
                 .toList();
         assertEquals(List.of(), violations,
                 "pure-chat path must not use instance-scope/role-admin fallbacks: " + violations);
-        // The chat package itself must stay completely clean (V1): no allowlisted hits are in chat/.
         assertTrue(hits.stream().noneMatch(hit -> hit.startsWith("chat/")),
                 "chat/ must have zero forbidden forms: " + hits);
         assertEquals(9, ALLOWLIST.size(),
@@ -98,7 +65,6 @@ class WorkspaceLessSessionScopeScanTest {
         assertTrue(ALLOWLIST.values().stream().noneMatch(String::isBlank),
                 "every allowlist entry needs a line-level reason");
     }
-
     @Test
     void detectorCatchesSyntheticForbiddenForms() {
         List<String> hits = scanSource("synthetic/Probe.java", String.join("\n",
@@ -114,7 +80,6 @@ class WorkspaceLessSessionScopeScanTest {
         }
         assertFalse(hits.isEmpty(), "synthetic probe must produce hits");
     }
-
     private static List<String> scan(List<Path> roots) throws IOException {
         List<String> hits = new ArrayList<>();
         for (Path root : roots) {
@@ -127,7 +92,6 @@ class WorkspaceLessSessionScopeScanTest {
         }
         return hits;
     }
-
     private static List<Path> serviceScanRoots() {
         List<Path> roots = new ArrayList<>();
         roots.add(MAIN_SOURCES.resolve("chat"));
@@ -143,7 +107,6 @@ class WorkspaceLessSessionScopeScanTest {
         }
         return List.copyOf(roots);
     }
-
     private static List<String> scanSource(String relative, String source) {
         List<String> hits = new ArrayList<>();
         String[] lines = source.split("\\n", -1);
@@ -158,8 +121,6 @@ class WorkspaceLessSessionScopeScanTest {
         }
         return hits;
     }
-
-    /** Remove line/block-comment prose (good comments must not turn a regression gate red). */
     private static String stripComment(String line) {
         int lineComment = line.indexOf("//");
         if (lineComment >= 0) {

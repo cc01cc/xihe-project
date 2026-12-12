@@ -19,26 +19,16 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
-
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * The grant-side subset guard against real
- * materialized grants. The guard is called from the service layer ({@code GrantPresetAdminService.create/update}
- * and {@code BindingAdminService.replace}); these tests exercise the guard itself with the
- * same repositories/materializer the production write paths use, and pin the two-layer judgement:
- * role <b>definitions</b> are any-scope, <b>bindings</b> are target-scope (instance ⊇ workspace).
- */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 class GrantabilityGuardIntegrationTest extends AbstractReusableIntegrationTest {
-
     @Autowired private UserRepository userRepository;
     @Autowired private WorkspaceFixture workspaceFixture;
     @Autowired private GrantPresetRepository accessRoleRepository;
@@ -48,23 +38,16 @@ class GrantabilityGuardIntegrationTest extends AbstractReusableIntegrationTest {
     @Autowired private GrantabilityGuard guard;
     @Autowired private RequesterAuthority requesterAuthority;
     @Autowired private JdbcTemplate jdbcTemplate;
-
     @AfterEach
     void clearTenant() {
         TenantContext.clear();
     }
-
-    // Role definition: atoms ⊆ caller held in ANY scope; over-subset ⇒ 403 + atom named.
     @Test
     void roleDefinitionJudgementIsAnyScopeAndNamesTheExceedingAtom() {
         User owner = newUser("guard-def");
         Workspace workspaceA = workspaceFixture.createOwnedWorkspace("guard-def-a", owner.getId().toString());
         actAs(owner);
-
-        // WS_OWNER holds read/write/delete/exec (+ workspace N-atoms) somewhere ⇒ definition passes.
         guard.assertGrantable(Set.of("read", "write"), null);
-
-        // `network` is not in WS_OWNER's set anywhere ⇒ rejected with the atom named.
         CpApiException denied = assertThrows(CpApiException.class,
                 () -> guard.assertGrantable(Set.of("read", "network"), null));
         assertEquals(HttpStatus.FORBIDDEN, denied.getStatus());
@@ -78,17 +61,13 @@ class GrantabilityGuardIntegrationTest extends AbstractReusableIntegrationTest {
                 "denied guard decisions are audited in an independent transaction");
         assertTrue(workspaceA != null);
     }
-
-    // Cross-workspace binding: the same atoms are fine in A, rejected in B (write not held in B).
     @Test
     void crossWorkspaceBindingIsRejectedAtTheTargetScope() {
         User owner = newUser("guard-cross");
         Workspace workspaceA = workspaceFixture.createOwnedWorkspace("guard-cross-a", owner.getId().toString());
         Workspace workspaceB = workspaceFixture.createWorkspace("guard-cross-b");
         actAs(owner);
-
         guard.assertGrantable(Set.of("read", "write"), AccessScope.workspace(workspaceA.getId()));
-
         CpApiException denied = assertThrows(CpApiException.class,
                 () -> guard.assertGrantable(Set.of("read", "write"),
                         AccessScope.workspace(workspaceB.getId())));
@@ -96,33 +75,26 @@ class GrantabilityGuardIntegrationTest extends AbstractReusableIntegrationTest {
         assertEquals("PRIVILEGE_ESCALATION", denied.getCode());
         assertTrue(denied.getMessage().contains("write"), "the missing atom is named: " + denied.getMessage());
     }
-
-    // instance ⊇ workspace: an instance holder can bind in any workspace.
     @Test
     void instanceHolderMayBindInAnyWorkspace() {
         User holder = newUser("guard-instance");
         Workspace workspaceB = workspaceFixture.createWorkspace("guard-instance-b");
         bindInstanceRole(holder.getId(), SystemGrantPresetCatalog.USER);
         actAs(holder);
-
         guard.assertGrantable(Set.of("read", "write"),
                 AccessScope.workspace(workspaceB.getId()));
     }
-
-    // workspace ⊉ instance: a workspace holder cannot bind at instance scope.
     @Test
     void workspaceHolderMayNotBindAtInstanceScope() {
         User owner = newUser("guard-ws-only");
         workspaceFixture.createOwnedWorkspace("guard-ws-only-a", owner.getId().toString());
         actAs(owner);
-
         CpApiException denied = assertThrows(CpApiException.class,
                 () -> guard.assertGrantable(Set.of("write"), AccessScope.instance()));
         assertEquals(HttpStatus.FORBIDDEN, denied.getStatus());
         assertEquals("PRIVILEGE_ESCALATION", denied.getCode());
         assertTrue(denied.getMessage().contains("write"), denied.getMessage());
     }
-
     @Test
     void concreteResourceGrantCannotAuthorizeWildcardRoleResource() {
         User holder = newUser("guard-resource-bound");
@@ -136,7 +108,6 @@ class GrantabilityGuardIntegrationTest extends AbstractReusableIntegrationTest {
                 "instance", null, holder.getId()));
         materializer.materializeSubject("user", holder.getId(), holder.getId(), null);
         actAs(holder);
-
         CpApiException denied = assertThrows(CpApiException.class, () -> guard.assertGrantableRows(
                 Set.of(new GrantIntersectionEvaluator.PermissionAtom(
                         ToolFaceRegistry.ACTION_CREDENTIAL_MANAGE,
@@ -144,9 +115,6 @@ class GrantabilityGuardIntegrationTest extends AbstractReusableIntegrationTest {
         assertEquals(HttpStatus.FORBIDDEN, denied.getStatus());
         assertEquals("PRIVILEGE_ESCALATION", denied.getCode());
     }
-
-    // The subset gate answers 403 (grantor lacks the atom); the target-cap gate stays 409
-    // ({@code ROLE_BINDING_EXCEEDS_CAP}, asserted by AgentPrincipalRoleBindingContractTest).
     @Test
     void subsetDenialIsForbiddenNotConflict() {
         User plain = newUser("guard-plain");
@@ -156,42 +124,32 @@ class GrantabilityGuardIntegrationTest extends AbstractReusableIntegrationTest {
         assertEquals(HttpStatus.FORBIDDEN, denied.getStatus());
         assertEquals("PRIVILEGE_ESCALATION", denied.getCode());
     }
-
-    // The bypass atom skips the subset AND the audit records WHAT got skipped.
     @Test
     void grantAnyAtomBypassesTheSubsetAndAuditsTheSkippedAtoms() {
         User bypassHolder = newUser("guard-bypass");
         createInstanceRole("BYPASS_ONLY", List.of(ToolFaceRegistry.ACTION_GRANT_ANY_ATOM));
         bindInstanceRole(bypassHolder.getId(), "BYPASS_ONLY");
         actAs(bypassHolder);
-
         assertTrue(requesterAuthority.holdsActionAtom(bypassHolder.getId(),
                 ToolFaceRegistry.ACTION_GRANT_ANY_ATOM, null), "the holder carries the bypass atom");
-        // `write` is NOT held by this caller, yet the bypass lets the definition through.
         guard.assertGrantable(Set.of("write"), null);
         String detail = jdbcTemplate.queryForObject("SELECT details FROM audit_logs WHERE action ="
                 + " 'role_grant_guard_bypassed' AND user_id = ? ORDER BY created_at DESC LIMIT 1",
                 String.class, bypassHolder.getId());
-        // The audit names the exact ROW (action+resource), not just the action — the
-        // whole point of the fix is that `write` and `write@*` are different grants.
         assertTrue(detail != null && detail.contains("bypass=true")
                         && detail.contains("skipped=[action:write@*]"),
                 "the bypass audit names exactly what was skipped: " + detail);
     }
-
-    // ADMIN holds MANAGE_ROLES, not the bypass atom.
     @Test
     void adminDelegatesWithinItsSubsetButCannotGrantTheBypassAtom() {
         User admin = newUser("guard-admin");
         bindInstanceRole(admin.getId(), SystemGrantPresetCatalog.ADMIN);
         actAs(admin);
-
         RequesterAuthority authority = requesterAuthority;
         assertTrue(authority.holdsActionAtom(admin.getId(),
                 ToolFaceRegistry.ACTION_MANAGE_ROLES, null), "ADMIN holds MANAGE_ROLES since V125");
         assertFalse(authority.holdsActionAtom(admin.getId(),
                 ToolFaceRegistry.ACTION_GRANT_ANY_ATOM, null), "ADMIN must not hold the bypass atom");
-
         guard.assertGrantable(Set.of("read"), null);
         CpApiException denied = assertThrows(CpApiException.class,
                 () -> guard.assertGrantable(Set.of(ToolFaceRegistry.ACTION_GRANT_ANY_ATOM), null));
@@ -199,15 +157,11 @@ class GrantabilityGuardIntegrationTest extends AbstractReusableIntegrationTest {
         assertEquals("PRIVILEGE_ESCALATION", denied.getCode());
         assertTrue(denied.getMessage().contains("GRANT_ANY_ATOM"), denied.getMessage());
     }
-
-    // SUPER_ADMIN (the seeded default holder) goes through the bypass branch, and even an
-    // "all atoms held" request leaves an audit row (skipped=[] is still a bypass decision).
     @Test
     void superAdminGoesThroughTheBypassBranchAndItIsAudited() {
         User superAdmin = newUser("guard-super");
         bindInstanceRole(superAdmin.getId(), SystemGrantPresetCatalog.SUPER_ADMIN);
         actAs(superAdmin);
-
         assertTrue(requesterAuthority.holdsActionAtom(superAdmin.getId(),
                 ToolFaceRegistry.ACTION_GRANT_ANY_ATOM, null), "SUPER_ADMIN holds the bypass atom");
         guard.assertGrantable(Set.of("read", "write"), null);
@@ -216,28 +170,18 @@ class GrantabilityGuardIntegrationTest extends AbstractReusableIntegrationTest {
                 superAdmin.getId());
         assertTrue(bypassed != null && bypassed >= 1, "the SUPER_ADMIN bypass is audited");
     }
-
-    // The NAME path must request the catalog's canonical resource —
-    // a literal "*" made every credential request wider than the rows materialised from
-    // grant_preset_atoms, so a legitimate holder of (credential_use, credential:*) got denied by the
-    // "concrete does not cover wildcard" rule. Positive + negative, no bypass atom involved.
     @Test
     void namePathAllowsAHolderOfTheCanonicalCredentialResource() {
         User manager = newUser("guard-cred-ok");
         createInstanceRole("CRED_OK", List.of(ToolFaceRegistry.ACTION_CREDENTIAL_MANAGE));
         bindInstanceRole(manager.getId(), "CRED_OK");
         actAs(manager);
-
-        // Must NOT throw: the holder's row is (credential_manage, credential:*), and the request
-        // resolves to exactly that row now that the name path uses canonicalResource().
         guard.assertGrantable(Set.of(ToolFaceRegistry.ACTION_CREDENTIAL_MANAGE), AccessScope.instance());
     }
-
     @Test
     void namePathDeniesANonHolderOfCredentialAtoms() {
         User outsider = newUser("guard-cred-no");
         actAs(outsider);
-
         CpApiException denied = assertThrows(CpApiException.class, () -> guard.assertGrantable(
                 Set.of(ToolFaceRegistry.ACTION_CREDENTIAL_MANAGE), AccessScope.instance()));
         assertEquals(HttpStatus.FORBIDDEN, denied.getStatus());
@@ -247,18 +191,15 @@ class GrantabilityGuardIntegrationTest extends AbstractReusableIntegrationTest {
                 outsider.getId()),
                 "a subset denial grants nothing (zero partial write)");
     }
-
     private void actAs(User user) {
         TenantContext.setUserId(user.getId().toString());
     }
-
     private void bindInstanceRole(UUID userId, String roleName) {
         UUID roleId = accessRoleRepository.findByName(roleName).orElseThrow().getId();
         bindingRepository.save(new GrantPresetBinding(roleId, "user", userId,
                 AccessScope.INSTANCE, null, userId));
         materializer.materializeSubject("user", userId, userId, null);
     }
-
     private void createInstanceRole(String name, List<String> atoms) {
         GrantPreset role = accessRoleRepository.saveAndFlush(new GrantPreset(
                 UUID.randomUUID(), name, name, null, false));
@@ -267,7 +208,6 @@ class GrantabilityGuardIntegrationTest extends AbstractReusableIntegrationTest {
                     role.getId(), atom, PermissionAtomCatalog.atom(atom).canonicalResource()));
         }
     }
-
     private User newUser(String prefix) {
         String suffix = UUID.randomUUID().toString().replace("-", "").substring(0, 8);
         return userRepository.saveAndFlush(new User(

@@ -2,7 +2,6 @@ package com.cc01cc.p.xihe.cp.chat;
 
 import com.cc01cc.p.xihe.cp.support.TestAgentPrincipals;
 import com.cc01cc.p.xihe.cp.integration.WorkspaceFixture;
-
 import com.cc01cc.p.xihe.cp.AbstractIntegrationTest;
 import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.config.TenantContext;
@@ -36,7 +35,6 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
-
 import java.net.InetSocketAddress;
 import java.time.Duration;
 import java.time.Instant;
@@ -51,88 +49,52 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * spawn/cancel 序列化与 Session-first 删除（真实 PostgreSQL）。
- *
- * <p>覆盖：① spawn 与 cancel 按 Session→Run 共用同一事务锁序（两种确定胜序 +
- * CyclicBarrier 真实竞态）；② 序列化后终态一致（parent/child 状态与零半行）；
- * ③ 仅沿 kind=spawn 取消活跃后代并有界等待、fork 不跟随；④ 删除父 Session 零级联；
- * ⑤ cancel 端点对认领结果的 HTTP 契约。
- */
 class SpawnCancelSerializationTest extends AbstractIntegrationTest {
-
     @Autowired
     private ChatSubmissionService submissionService;
-
     @Autowired
     private ChatRunCancellationService cancellationService;
-
     @Autowired
     private ChatController chatController;
-
     @Autowired
     private SessionService sessionService;
-
-
     @Autowired
     private ChatRunRepository chatRunRepository;
-
     @Autowired
     private SessionRepository sessionRepository;
-
     @Autowired
     private com.cc01cc.p.xihe.cp.provider.repository.ProviderConnectionRepository providerConnectionRepository;
-
     @Autowired
     private com.cc01cc.p.xihe.cp.provider.service.ApiRequestTemplateService apiRequestTemplates;
-
     @Autowired
     private WorkspaceRepository workspaceRepository;
-
     @Autowired
     private WorkspaceFixture workspaceFixture;
-
     @Autowired
     private UserRepository userRepository;
-
     @Autowired
     private AgentPrincipalRepository agentPrincipalRepository;
-
     @Autowired
     private WorkspaceAgentRepository workspaceAgentRepository;
-
     @Autowired
     private AuthorizationGrantRepository grantRepository;
-
     @Autowired
     private ObjectMapper objectMapper;
-
     @Autowired
     private JdbcTemplate jdbcTemplate;
-
     @Autowired
     private com.cc01cc.p.xihe.cp.mcp.repository.McpInvocationRepository mcpInvocationRepository;
-
     @Autowired
     private PlatformTransactionManager transactionManager;
-
     private String userId;
     private String workspaceId;
     private UUID principalId;
-
-    /**
-     * The chat runs this fixture creates. {@code cleanFixtures} hands them to the cleanup
-     * gate as the explicitly declared wait scope (they are inserted non-terminal on purpose); a
-     * non-terminal run outside this list still fails the gate loudly.
-     */
     private final java.util.List<String> fixtureRunIds = new java.util.ArrayList<>();
-
     @AfterEach
     void cleanFixtures() {
         if (workspaceId != null) {
@@ -160,20 +122,16 @@ class SpawnCancelSerializationTest extends AbstractIntegrationTest {
             userRepository.deleteById(UUID.fromString(userId));
         }
     }
-
-    /** 胜序 A：cancel 先认领 → 新 spawn 被拒，零半行。 */
     @Test
     void cancelWinsRejectsNewSpawnAndLeavesZeroHalfRows() {
         ParentFixture parent = fixture("spawn_agent", "{\"prompt\":\"after cancel\"}");
         int sessionsBefore = sessionCount();
         int runsBefore = runCount();
-
         ChatRunCancellationService.CancelClaim claim =
                 cancellationService.cancelSerialized(
                         parent.parentRunId, parent.parentSessionId, userId, workspaceId, "t25_cancel_first");
         assertEquals(ChatRunCancellationService.CancelOutcome.CLAIMED, claim.outcome());
         assertEquals("cancelled", runStatus(parent.parentRunId), "claim winner settles the parent run");
-
         CpApiException rejected = assertThrows(CpApiException.class,
                 () -> spawnDirect(parent.parentRunId, parent.toolCallId));
         assertEquals(HttpStatus.CONFLICT, rejected.getStatus());
@@ -181,16 +139,12 @@ class SpawnCancelSerializationTest extends AbstractIntegrationTest {
         assertEquals(sessionsBefore, sessionCount(), "rejected spawn must leave zero half rows");
         assertEquals(runsBefore, runCount(), "rejected spawn must leave zero half rows");
     }
-
-    /** 胜序 B：spawn 先提交 → cancel 的传播看到已提交 child，链上 spawn 后代全停，fork 不跟随。 */
     @Test
     void spawnWinsCancelSeesCommittedChildStopsSpawnChainAndSkipsFork() {
         ParentFixture parent = fixture("spawn_agent", "{\"prompt\":\"chain\"}");
         ChatSubmissionService.SpawnResult child =
                 spawnDirect(parent.parentRunId, parent.toolCallId);
         assertNotNull(child.runId());
-
-        // Spawn child runs are owned directly by the Chat domain.
         String grandChildToolCallId = UUID.randomUUID().toString();
         SpawnTestSupport.seedAgentInvocation(mcpInvocationRepository, child.sessionId(), child.runId(),
                 workspaceId, userId, grandChildToolCallId, "spawn_agent",
@@ -198,34 +152,27 @@ class SpawnCancelSerializationTest extends AbstractIntegrationTest {
         ChatSubmissionService.SpawnResult grandChild =
                 spawnDirect(child.runId(), grandChildToolCallId);
         assertNotNull(grandChild.runId());
-
         Session forkSession = forkSession(parent.parentSessionId, parent.parentRunId);
         String forkRunId = saveRun(forkSession, "running");
-
         ChatRunCancellationService.CancelClaim claim =
                 cancellationService.cancelSerialized(
                         parent.parentRunId, parent.parentSessionId, userId, workspaceId, "t25_spawn_first");
         assertEquals(ChatRunCancellationService.CancelOutcome.CLAIMED, claim.outcome());
-
         assertEquals("cancelled", runStatus(parent.parentRunId));
         assertEquals("cancelled", runStatus(child.runId()), "cancel must see the spawn-winner child");
         assertEquals("cancelled", runStatus(grandChild.runId()),
                 "cancellation follows kind=spawn transitively");
         assertEquals("running", runStatus(forkRunId), "fork must not follow ancestor cancel");
-
         assertTrue(sessionRepository.findById(UUID.fromString(child.sessionId())).isPresent());
         assertTrue(sessionRepository.findById(UUID.fromString(grandChild.sessionId())).isPresent());
         assertTrue(sessionRepository.findById(forkSession.getId()).isPresent(),
                 "cancel never deletes sessions");
     }
-
-    /** 真实竞态：CyclicBarrier 同时放行 spawn 与 cancel，只允许两种一致结局。 */
     @Test
     void spawnAndCancelRaceSerializesToOneConsistentOutcome() throws Exception {
         ParentFixture parent = fixture("spawn_agent", "{\"prompt\":\"race\"}");
         int sessionsBefore = sessionCount();
         int runsBefore = runCount();
-
         CyclicBarrier barrier = new CyclicBarrier(2);
         ExecutorService executor = Executors.newFixedThreadPool(2, namedFactory("spawn-cancel"));
         Future<SpawnAttempt> spawnFuture = executor.submit(() -> {
@@ -251,7 +198,6 @@ class SpawnCancelSerializationTest extends AbstractIntegrationTest {
         } finally {
             executor.shutdownNow();
         }
-
         assertEquals(ChatRunCancellationService.CancelOutcome.CLAIMED, claim.outcome());
         assertEquals("cancelled", runStatus(parent.parentRunId));
         int sessionDelta = sessionCount() - sessionsBefore;
@@ -269,17 +215,13 @@ class SpawnCancelSerializationTest extends AbstractIntegrationTest {
             assertEquals(0, runDelta, "rejected spawn leaves zero half rows");
         }
     }
-
-    /** 删除父 Session 零级联：child Session 与其 run 照常独立存活。 */
     @Test
     void deletingParentSessionKeepsSpawnChildSessionAndRun() {
         ParentFixture parent = fixture("spawn_agent", "{\"prompt\":\"delete parent\"}");
         ChatSubmissionService.SpawnResult child =
                 spawnDirect(parent.parentRunId, parent.toolCallId);
         assertNotNull(child.runId());
-
         sessionService.delete(parent.parentSessionId, userId, workspaceId);
-
         assertTrue(sessionRepository.findById(UUID.fromString(parent.parentSessionId)).isEmpty(),
                 "parent session is deleted");
         assertTrue(chatRunRepository.findById(UUID.fromString(parent.parentRunId)).isEmpty(),
@@ -291,7 +233,6 @@ class SpawnCancelSerializationTest extends AbstractIntegrationTest {
         assertEquals("accepted", childRun.getStatus(),
                 "child run keeps running independently of the deleted parent");
     }
-
     @Test
     void deleteWinsSessionFirstAgainstSpawnAndCancelClaims() throws Exception {
         ParentFixture parent = fixture("spawn_agent", "{\"prompt\":\"delete wins\"}");
@@ -301,7 +242,6 @@ class SpawnCancelSerializationTest extends AbstractIntegrationTest {
         CountDownLatch releaseDelete = new CountDownLatch(1);
         ExecutorService executor = Executors.newFixedThreadPool(3, namedFactory("spawn-cancel"));
         TransactionTemplate transactions = new TransactionTemplate(transactionManager);
-
         Future<?> deleteFuture = executor.submit(() -> transactions.execute(status -> {
             sessionRepository.findByIdForUpdate(UUID.fromString(parent.parentSessionId)).orElseThrow();
             sessionLocked.countDown();
@@ -309,7 +249,6 @@ class SpawnCancelSerializationTest extends AbstractIntegrationTest {
             sessionService.delete(parent.parentSessionId, userId, workspaceId);
             return null;
         }));
-
         SpawnAttempt spawn;
         ChatRunCancellationService.CancelClaim claim;
         try {
@@ -342,7 +281,6 @@ class SpawnCancelSerializationTest extends AbstractIntegrationTest {
             releaseDelete.countDown();
             executor.shutdownNow();
         }
-
         assertTrue(!spawn.created(), "a deleted parent cannot admit a child spawn");
         assertEquals("SPAWN_PARENT_RUN_NOT_FOUND", spawn.code());
         assertEquals(ChatRunCancellationService.CancelOutcome.NOT_FOUND, claim.outcome());
@@ -353,7 +291,6 @@ class SpawnCancelSerializationTest extends AbstractIntegrationTest {
         assertTrue(mcpInvocationRepository.findById(parent.invocationId()).isEmpty(),
                 "session deletion removes the parent-owned MCP invocation");
     }
-
     @Test
     void spawnAndCancelClaimsThatWinBeforeDeleteRemainSerialized() throws Exception {
         ExecutorService executor = Executors.newSingleThreadExecutor(namedFactory("spawn-cancel"));
@@ -382,7 +319,6 @@ class SpawnCancelSerializationTest extends AbstractIntegrationTest {
             assertEquals("accepted", runStatus(spawnOutcome.child().runId()));
             assertTrue(mcpInvocationRepository.findById(spawnParent.invocationId()).isEmpty(),
                     "parent deletion removes its invocation without deleting the child");
-
             ParentFixture cancelParent = fixture("spawn_agent", "{\"prompt\":\"cancel wins delete\"}");
             CancelDeleteOutcome cancelOutcome = transactions.execute(status -> {
                 sessionRepository.findByIdForUpdate(UUID.fromString(cancelParent.parentSessionId)).orElseThrow();
@@ -408,11 +344,9 @@ class SpawnCancelSerializationTest extends AbstractIntegrationTest {
             executor.shutdownNow();
         }
     }
-
     @Test
     void cancellationClaimRejectsMismatchedSessionAndTenantContext() {
         ParentFixture parent = fixture("spawn_agent", "{\"prompt\":\"wrong cancellation context\"}");
-
         ChatRunCancellationService.CancelClaim wrongSession = cancellationService.claimCancellation(
                 parent.parentRunId, UUID.randomUUID().toString(), userId, workspaceId);
         ChatRunCancellationService.CancelClaim wrongUser = cancellationService.cancelSerialized(
@@ -420,14 +354,12 @@ class SpawnCancelSerializationTest extends AbstractIntegrationTest {
         ChatRunCancellationService.CancelClaim wrongWorkspace = cancellationService.cancelSerialized(
                 parent.parentRunId, parent.parentSessionId, userId,
                 UUID.randomUUID().toString(), "wrong_workspace");
-
         assertEquals(ChatRunCancellationService.CancelOutcome.NOT_FOUND, wrongSession.outcome());
         assertEquals(ChatRunCancellationService.CancelOutcome.NOT_FOUND, wrongUser.outcome());
         assertEquals(ChatRunCancellationService.CancelOutcome.NOT_FOUND, wrongWorkspace.outcome());
         assertEquals("running", runStatus(parent.parentRunId()),
                 "a claim with mismatched durable or caller ownership must not settle or forward");
     }
-
     @Test
     void sessionLockTimeoutFailsClosedBeforeCancelForwarding() throws Exception {
         ParentFixture parent = fixture("spawn_agent", "{\"prompt\":\"lock timeout\"}");
@@ -441,7 +373,6 @@ class SpawnCancelSerializationTest extends AbstractIntegrationTest {
         Future<?> lockHolder = null;
         boolean serverStarted = false;
         boolean agentUrlChanged = false;
-
         try {
             agentServer.createContext("/internal/v1/agent/runs/", exchange -> {
                 cancelRequests.incrementAndGet();
@@ -457,18 +388,12 @@ class SpawnCancelSerializationTest extends AbstractIntegrationTest {
             lockHolder = executor.submit(() -> transactions.execute(status -> {
                 sessionRepository.findByIdForUpdate(UUID.fromString(parent.parentSessionId)).orElseThrow();
                 sessionLocked.countDown();
-                // 本用例要的是「锁超时」而不是「持锁方自己放弃」——持锁方必须活得比
-                // cp.lock-timeout-ms(5s) 更长，否则先释放锁会把断言变成"到底谁先超时"的赛跑。
                 awaitLatch(releaseLock, "session lock release", 30);
                 return null;
             }));
-
             assertTrue(sessionLocked.await(5, TimeUnit.SECONDS), "lock holder must own the Session row");
             Future<ChatRunCancellationService.CancelClaim> cancellation = executor.submit(
                     () -> transactions.execute(status -> {
-                        // 显式信号取代固定窗口——先给本线程事务打上 application_name，
-                        // 再用 pg_stat_activity 确认它**真的**阻塞在 Session 行锁上，避免"5s 锁超时 vs
-                        // 8s 等待窗只剩 3s 余量”在整机负载下被吃穿。
                         jdbcTemplate.execute("SET LOCAL application_name = 't25-cancel-lock-timeout'");
                         return cancellationService.cancelSerialized(
                                 parent.parentRunId, parent.parentSessionId, userId, workspaceId, "timeout");
@@ -498,14 +423,11 @@ class SpawnCancelSerializationTest extends AbstractIntegrationTest {
             }
         }
     }
-
-    /** 端点契约：认领获胜 → 200 收敛；已终态 → 409；已 cancelling → 200 幂等不改写。 */
     @Test
     void cancelEndpointMapsClaimOutcomesToHttpContract() {
         ParentFixture parent = fixture("spawn_agent", "{\"prompt\":\"endpoint\"}");
         Session parentSession =
                 sessionRepository.findById(UUID.fromString(parent.parentSessionId)).orElseThrow();
-
         ResponseEntity<Map<String, Object>> missing = cancelViaController(UUID.randomUUID().toString());
         assertEquals(HttpStatus.NOT_FOUND, missing.getStatusCode());
         assertEquals("RUN_NOT_FOUND", missing.getBody().get("code"));
@@ -513,18 +435,15 @@ class SpawnCancelSerializationTest extends AbstractIntegrationTest {
         assertEquals(HttpStatus.FORBIDDEN, forbidden.getStatusCode());
         assertEquals("FORBIDDEN", forbidden.getBody().get("code"));
         assertEquals("running", runStatus(parent.parentRunId()), "owner rejection must not claim cancellation");
-
         ResponseEntity<Map<String, Object>> accepted = cancelViaController(parent.parentRunId);
         assertEquals(HttpStatus.OK, accepted.getStatusCode());
         assertEquals("cancel_accepted", accepted.getBody().get("status"));
         assertEquals("cancelled", runStatus(parent.parentRunId));
-
         String terminalRunId = saveRun(parentSession, "succeeded");
         ResponseEntity<Map<String, Object>> conflict = cancelViaController(terminalRunId);
         assertEquals(HttpStatus.CONFLICT, conflict.getStatusCode());
         assertEquals("RUN_NOT_CANCELLABLE", conflict.getBody().get("code"));
         assertEquals("succeeded", runStatus(terminalRunId), "a terminal run is never rewritten");
-
         String cancellingRunId = saveRun(parentSession, "cancelling");
         ResponseEntity<Map<String, Object>> inFlight = cancelViaController(cancellingRunId);
         assertEquals(HttpStatus.OK, inFlight.getStatusCode());
@@ -532,15 +451,6 @@ class SpawnCancelSerializationTest extends AbstractIntegrationTest {
         assertEquals("cancelling", runStatus(cancellingRunId),
                 "an in-flight claim is not re-settled by a duplicate request");
     }
-
-    // ── fixtures ────────────────────────────────────────────────────────────
-
-    /**
-     * cancel 的 settle 会 fire-and-forget 排队 checkpoint capture（后台单线程）；
-     * checkpoint 与 Session 删除交叉时 PG 会检出死锁并即刻失败。有界轮询重试
-     * 等 capture 自然收敛（毫秒级），
-     * 不使用固定 sleep。
-     */
     private void deleteWorkspaceSessions() {
         try {
             Awaitility.await().atMost(Duration.ofSeconds(15)).pollInterval(Duration.ofMillis(100))
@@ -557,20 +467,14 @@ class SpawnCancelSerializationTest extends AbstractIntegrationTest {
                     "workspace session cleanup did not converge under capture/lock contention", e);
         }
     }
-
     private record ParentFixture(String parentSessionId, String parentRunId,
                                  String toolCallId, UUID invocationId) {}
-
     private record SpawnAttempt(boolean created, String runId, String code) {}
-
     private record SpawnDeleteOutcome(ChatSubmissionService.SpawnResult child, Future<?> deletion) {}
-
     private record CancelDeleteOutcome(ChatRunCancellationService.CancelClaim claim, Future<?> deletion) {}
-
     private static void awaitLatch(CountDownLatch latch, String description) {
         awaitLatch(latch, description, 10);
     }
-
     private static void awaitLatch(CountDownLatch latch, String description, int seconds) {
         try {
             if (!latch.await(seconds, TimeUnit.SECONDS)) {
@@ -581,7 +485,6 @@ class SpawnCancelSerializationTest extends AbstractIntegrationTest {
             throw new IllegalStateException("Interrupted while waiting for " + description, error);
         }
     }
-
     private void awaitPostgresLockWait(String applicationName) {
         Awaitility.await().atMost(Duration.ofSeconds(5)).pollInterval(Duration.ofMillis(25))
                 .untilAsserted(() -> assertEquals(1, jdbcTemplate.queryForObject(
@@ -590,7 +493,6 @@ class SpawnCancelSerializationTest extends AbstractIntegrationTest {
                                 + "AND wait_event_type = 'Lock'",
                         Integer.class, applicationName)));
     }
-
     private ParentFixture fixture(String toolName, String argumentsPreview) {
         ensureWorkspace();
         Session parentSession = new Session(workspaceId, userId,
@@ -599,7 +501,6 @@ class SpawnCancelSerializationTest extends AbstractIntegrationTest {
         ChatBindingTestSupport.bindNewChatConnection(parentSession, providerConnectionRepository, apiRequestTemplates, userId);
         sessionRepository.saveAndFlush(parentSession);
         bindPrimaryParticipant(parentSession.getId().toString(), principalId.toString());
-
         String parentRunId = saveRun(parentSession, "running");
         String toolCallId = UUID.randomUUID().toString();
         SpawnTestSupport.seedAgentInvocation(mcpInvocationRepository,
@@ -610,19 +511,14 @@ class SpawnCancelSerializationTest extends AbstractIntegrationTest {
         return new ParentFixture(parentSession.getId().toString(), parentRunId,
                 toolCallId, invocationId);
     }
-
-    /** This suite isolates Session→Run→Operation→Item serialization; gate behavior is tested separately. */
     private ChatSubmissionService.SpawnResult spawnDirect(String parentRunId, String toolCallId) {
         ChatSubmissionService.SpawnInvocation invocation =
                 submissionService.prepareSpawnInvocation(parentRunId, toolCallId);
         ChatSubmissionService.SpawnResult created = submissionService.createSpawnFromParent(parentRunId, toolCallId,
                 new ChatSubmissionService.SpawnAuthorization(invocation.authorizationBody(), null, null));
-        // The spawned child run is a fixture product too — the suite drives it by hand, so
-        // its non-terminal status is declared here instead of being read as a leak.
         fixtureRunIds.add(created.runId());
         return created;
     }
-
     private Session forkSession(String parentSessionId, String parentRunId) {
         Session fork = new Session(workspaceId, userId, "T25 fork");
         fork.setId(UUID.randomUUID());
@@ -632,7 +528,6 @@ class SpawnCancelSerializationTest extends AbstractIntegrationTest {
         fork.setSpawnedAt(Instant.now());
         return sessionRepository.saveAndFlush(fork);
     }
-
     private String saveRun(Session session, String status) {
         String runId = UUID.randomUUID().toString();
         chatRunRepository.saveAndFlush(new ChatRun(
@@ -643,15 +538,12 @@ class SpawnCancelSerializationTest extends AbstractIntegrationTest {
         fixtureRunIds.add(runId);
         return runId;
     }
-
     private ResponseEntity<Map<String, Object>> cancelViaController(String runId) {
         return cancelViaController(runId, userId);
     }
-
     private ResponseEntity<Map<String, Object>> cancelViaController(String runId, String requestUserId) {
         TenantContext.setUserId(requestUserId);
         TenantContext.setWorkspaceId(workspaceId);
-        // @PreAuthorize 走方法级安全拦截，直接调用 bean 也需要 SecurityContext。
         org.springframework.security.core.context.SecurityContextHolder.getContext().setAuthentication(
                 new org.springframework.security.authentication.UsernamePasswordAuthenticationToken(
                         requestUserId, null,
@@ -664,7 +556,6 @@ class SpawnCancelSerializationTest extends AbstractIntegrationTest {
             TenantContext.clear();
         }
     }
-
     private void ensureWorkspace() {
         if (userId != null) {
             return;
@@ -686,7 +577,6 @@ class SpawnCancelSerializationTest extends AbstractIntegrationTest {
         workspaceAgentRepository.saveAndFlush(
                 new WorkspaceAgent(principalId.toString(), workspaceId, capNode()));
     }
-
     private tools.jackson.databind.node.ArrayNode capNode() {
         tools.jackson.databind.node.ArrayNode cap = objectMapper.createArrayNode();
         tools.jackson.databind.node.ObjectNode atom = objectMapper.createObjectNode();
@@ -694,25 +584,19 @@ class SpawnCancelSerializationTest extends AbstractIntegrationTest {
         cap.add(atom);
         return cap;
     }
-
     private String runStatus(String runId) {
         return chatRunRepository.findById(UUID.fromString(runId)).orElseThrow().getStatus();
     }
-
     private int sessionCount() {
         return jdbcTemplate.queryForObject(
                 "SELECT count(*) FROM sessions WHERE CAST(workspace_id AS VARCHAR) = ?",
                 Integer.class, workspaceId);
     }
-
     private int runCount() {
         return jdbcTemplate.queryForObject(
                 "SELECT count(*) FROM chat_runs WHERE CAST(workspace_id AS VARCHAR) = ?",
                 Integer.class, workspaceId);
     }
-
-
-    /** 命名线程工厂：死锁/超时现场能认出是哪个用例的哪处提交。 */
     private static java.util.concurrent.ThreadFactory namedFactory(final String purpose) {
         final java.util.concurrent.atomic.AtomicInteger seq = new java.util.concurrent.atomic.AtomicInteger();
         return runnable -> {

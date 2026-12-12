@@ -3,19 +3,15 @@ package com.cc01cc.p.xihe.cp.trigger;
 import com.cc01cc.p.xihe.cp.event.TriggerRecords;
 import org.springframework.stereotype.Component;
 
-/** The fixed wake_agent action; participant admission stays in the consumer-owned port. */
 @Component
 public class TriggerWakeAgentAction implements TriggerActionExecutor {
-
     private final TriggerAgentActionPort agentActions;
     private final TriggerRecipientResolver recipients;
-
     public TriggerWakeAgentAction(TriggerAgentActionPort agentActions,
                                   TriggerRecipientResolver recipients) {
         this.agentActions = agentActions;
         this.recipients = recipients;
     }
-
     @Override
     public ActionOutcome execute(TriggerRecords.DeliveryContext context) {
         TriggerActionSpec.WakeAgent spec;
@@ -39,7 +35,6 @@ public class TriggerWakeAgentAction implements TriggerActionExecutor {
             case DEAD_LETTER -> deadLetter(result.code(), result.detail());
         };
     }
-
     private static ActionOutcome deadLetter(String code, String detail) {
         return ActionOutcome.deadLetter(code, detail);
     }

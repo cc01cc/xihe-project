@@ -7,31 +7,17 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
-
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-/**
- * Internal service-Bearer read mouth for the Agent's approval resume claim. Frozen shape mirrors
- * the user-question mouth: {@code {runId, items[]}} with zero or one item of
- * {@code {requestId, state, expiresAt?}} — omitted-never-null keys.
- *
- * <p>Deliberately not symmetric with the decide face: this mouth reads the waiting fact and NEVER consumes
- * it — reading an approved/rejected row leaves the row (and {@code grant_consumed_at}) untouched.
- * Only an overdue pending row is lazily settled to expired (in the DB), same as the
- * user-question mouth.</p>
- */
 @RestController
 @RequestMapping("/internal/v1/chat/runs/{runId}/approval")
 public class ApprovalInternalController {
-
     private final ApprovalService approvalService;
-
     public ApprovalInternalController(ApprovalService approvalService) {
         this.approvalService = approvalService;
     }
-
     @GetMapping("/waiting")
     public ResponseEntity<?> waiting(@PathVariable String runId) {
         try {

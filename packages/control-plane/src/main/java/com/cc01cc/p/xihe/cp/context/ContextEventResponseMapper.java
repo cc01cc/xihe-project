@@ -15,24 +15,18 @@ import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 
-/** Response-only mapping; never participates in the replay transaction. */
 @Component
 public class ContextEventResponseMapper {
-
     private static final Logger logger = LoggerFactory.getLogger(ContextEventResponseMapper.class);
-
     private final ObjectMapper mapper = new ObjectMapper();
-
     private final ObjectReader payloadReader = new ObjectMapper()
             .readerFor(new TypeReference<Map<String, Object>>() { })
             .with(DeserializationFeature.USE_BIG_INTEGER_FOR_INTS,
                     DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS,
                     DeserializationFeature.FAIL_ON_TRAILING_TOKENS);
-
     public List<ContextEventResponse> events(List<ContextEvent> events) {
         return events.stream().map(this::event).toList();
     }
-
     public ObjectNode replay(Map<String, Object> result) {
         var responses = events(replayEvents(result));
         ObjectNode snapshot = replaySnapshot(result);
@@ -41,10 +35,8 @@ public class ContextEventResponseMapper {
         response.set("events", mapper.valueToTree(responses));
         return response;
     }
-
     @SuppressWarnings("unchecked")
     private List<ContextEvent> replayEvents(Map<String, Object> result) {
-        // ContextService.replay owns this envelope and returns List<ContextEvent>.
         Object value = result.get("events");
         if (!(value instanceof List<?> list)
                 || list.stream().anyMatch(item -> !(item instanceof ContextEvent))) {
@@ -52,19 +44,13 @@ public class ContextEventResponseMapper {
         }
         return (List<ContextEvent>) list;
     }
-
     private ObjectNode replaySnapshot(Map<String, Object> result) {
-        // The replay snapshot must be the same projected object the snapshot
-        // endpoint returns. Jackson tree types reach the Spring Boot 4 converter
-        // as bean metadata (isInt/nodeType/pojo/...), so the tree is carried
-        // explicitly rather than through a plain Map.
         Object value = result.get("snapshot");
         if (!(value instanceof ObjectNode snapshot)) {
             throw failure(null, "invalid_replay_snapshot");
         }
         return snapshot;
     }
-
     private ContextEventResponse event(ContextEvent event) {
         try {
             Map<String, Object> payload = payloadReader.readValue(event.getPayload());
@@ -87,7 +73,6 @@ public class ContextEventResponseMapper {
             throw failure(event, exception.getClass().getSimpleName());
         }
     }
-
     private CpApiException failure(ContextEvent event, String category) {
         logger.error("Context event response failed eventId={} sessionId={} sequence={} category={}",
                 event == null ? null : event.getId(),

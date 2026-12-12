@@ -2,7 +2,6 @@ package com.cc01cc.p.xihe.cp.config;
 
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
-
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
@@ -11,32 +10,15 @@ import java.util.Set;
 import java.util.regex.Pattern;
 import java.util.regex.PatternSyntaxException;
 
-/**
- * {@code type} + {@code constraint} evaluation over the {@code config_keys} declaration table.
- * This is the only write-path validator for config values; {@code config-schemas/*.json} is never
- * consulted (it stays as the UI codegen / structure-example source).
- *
- * <p>Split out of {@link ConfigKeyRegistry} to keep that file under the project's 500-line gate and
- * to make "parse one row" separate from "evaluate one write".</p>
- */
 final class ConfigKeyValueValidator {
-
     private static final Set<String> CONSTRAINT_FIELDS = Set.of(
             "min", "max", "enum", "pattern", "allowlist", "locked", "mode", "unit");
-
     private final ConfigKeyRegistry registry;
     private final ObjectMapper objectMapper;
-
     ConfigKeyValueValidator(ConfigKeyRegistry registry, ObjectMapper objectMapper) {
         this.registry = registry;
         this.objectMapper = objectMapper;
     }
-
-    /**
-     * Parses one {@code constraint} object and validates every member's JSON type. A violation is
-     * recorded as {@code <key>: constraint.<field> ...} so startup names both the key and the
-     * offending field; parsing continues so one boot reports every row.
-     */
     ConfigKeyRegistry.Constraint parse(String text, String key, List<String> problems) {
         if (text == null || text.isBlank()) {
             return new ConfigKeyRegistry.Constraint(null, null, null, null, null, null, "reject", null);
@@ -51,12 +33,10 @@ final class ConfigKeyValueValidator {
                 problems.add(key + ": unknown constraint field " + field);
             }
         });
-
         BigDecimal min = readNumeric(node, "min", key, problems);
         BigDecimal max = readNumeric(node, "max", key, problems);
         List<String> enumValues = readStringArray(node, "enum", key, problems);
         List<String> allowlist = readStringArray(node, "allowlist", key, problems);
-
         String pattern = null;
         if (node.has("pattern")) {
             if (!node.path("pattern").isTextual()) {
@@ -70,7 +50,6 @@ final class ConfigKeyValueValidator {
                 }
             }
         }
-
         String locked = null;
         if (node.has("locked")) {
             if (!node.path("locked").isTextual()) {
@@ -79,7 +58,6 @@ final class ConfigKeyValueValidator {
                 locked = node.path("locked").asText();
             }
         }
-
         String mode = "reject";
         if (node.has("mode")) {
             if (!node.path("mode").isTextual()) {
@@ -91,7 +69,6 @@ final class ConfigKeyValueValidator {
                 }
             }
         }
-
         String unit = null;
         if (node.has("unit")) {
             if (!node.path("unit").isTextual()) {
@@ -100,16 +77,8 @@ final class ConfigKeyValueValidator {
                 unit = node.path("unit").asText();
             }
         }
-
         return new ConfigKeyRegistry.Constraint(min, max, enumValues, pattern, allowlist, locked, mode, unit);
     }
-
-    /**
-     * Returns one message per violation; empty means the entry set satisfies every declared
-     * {@code type} and {@code constraint}. Container values arrive as JSON text.
-     * Nested declarations such as {@code model-config.defaults.softThresholdPct} are checked at the
-     * matching path inside the parsed parent object.
-     */
     List<String> validateEntries(String domain, Map<String, String> entries) {
         List<String> problems = new ArrayList<>();
         if (entries == null) {
@@ -132,7 +101,6 @@ final class ConfigKeyValueValidator {
                 continue;
             }
             validateValue(parent, value, problems);
-
             List<ConfigKeyRegistry.KeyDecl> children = new ArrayList<>();
             for (ConfigKeyRegistry.KeyDecl row : registry.rows(domain)) {
                 if (row != parent && row.topLevelKey().equals(topLevel)) {
@@ -152,7 +120,6 @@ final class ConfigKeyValueValidator {
         }
         return problems;
     }
-
     private JsonNode parseEntryValue(String raw) {
         String trimmed = raw.trim();
         if (trimmed.startsWith("{") || trimmed.startsWith("[")) {
@@ -164,7 +131,6 @@ final class ConfigKeyValueValidator {
         }
         return objectMapper.getNodeFactory().textNode(raw);
     }
-
     private void validateValue(ConfigKeyRegistry.KeyDecl decl, JsonNode value, List<String> problems) {
         String key = decl.key();
         if (!typeMatches(decl.type(), value)) {
@@ -173,7 +139,6 @@ final class ConfigKeyValueValidator {
         }
         problems.addAll(constraintProblems(key, decl.type(), decl.constraint(), value));
     }
-
     private boolean typeMatches(String type, JsonNode value) {
         return switch (type) {
             case "int" -> value.isIntegralNumber()
@@ -188,7 +153,6 @@ final class ConfigKeyValueValidator {
             default -> true;
         };
     }
-
     private String jsonTypeName(JsonNode value) {
         if (value.isArray()) {
             return "array";
@@ -207,7 +171,6 @@ final class ConfigKeyValueValidator {
         }
         return "string";
     }
-
     private List<String> constraintProblems(String key, String type, ConfigKeyRegistry.Constraint constraint,
                                             JsonNode value) {
         List<String> problems = new ArrayList<>();
@@ -259,7 +222,6 @@ final class ConfigKeyValueValidator {
         }
         return problems;
     }
-
     private BigDecimal numericValue(String type, JsonNode value) {
         if (value.isNumber()) {
             return value.decimalValue();
@@ -273,7 +235,6 @@ final class ConfigKeyValueValidator {
         }
         return null;
     }
-
     private BigDecimal readNumeric(JsonNode node, String field, String key, List<String> problems) {
         if (!node.has(field)) {
             return null;
@@ -284,7 +245,6 @@ final class ConfigKeyValueValidator {
         }
         return node.path(field).decimalValue();
     }
-
     private List<String> readStringArray(JsonNode node, String field, String key, List<String> problems) {
         if (!node.has(field)) {
             return null;
@@ -303,7 +263,6 @@ final class ConfigKeyValueValidator {
         }
         return values;
     }
-
     private JsonNode readJson(String text, String key) {
         try {
             return objectMapper.readTree(text);

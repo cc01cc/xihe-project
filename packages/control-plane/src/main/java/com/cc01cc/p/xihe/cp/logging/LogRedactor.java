@@ -4,13 +4,8 @@ import java.util.List;
 import java.util.regex.Pattern;
 import com.cc01cc.p.xihe.cp.util.CredentialTokenFormat;
 
-/**
- * Log redaction at the encoder serialization boundary.
- */
 public final class LogRedactor {
-
     public static final String REDACTED = "***redacted***";
-
     private static final List<Pattern> VALUE_PATTERNS = List.of(
         Pattern.compile("Bearer\\s+[A-Za-z0-9._~+/=-]+", Pattern.CASE_INSENSITIVE),
         Pattern.compile("eyJ[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+"),
@@ -25,10 +20,8 @@ public final class LogRedactor {
             Pattern.CASE_INSENSITIVE
         )
     );
-
     private LogRedactor() {
     }
-
     public static String redact(String text) {
         if (text == null || text.isEmpty()) {
             return text;

@@ -21,7 +21,6 @@ import static com.cc01cc.p.xihe.cp.mcp.proxy.McpProxyConstants.TEAM_TASK_UPDATE_
 import static com.cc01cc.p.xihe.cp.mcp.proxy.McpProxyConstants.CP_OWNED_TEAM_TASK_TOOLS;
 import static com.cc01cc.p.xihe.cp.mcp.proxy.McpProxyConstants.CP_OWNED_SCRATCHPAD_TOOLS;
 import static com.cc01cc.p.xihe.cp.mcp.proxy.McpProxyConstants.TOOLS_LIST_PROBE_BODY;
-
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import org.springframework.http.HttpHeaders;
@@ -49,11 +48,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import com.cc01cc.p.xihe.cp.mcp.McpProxyController.AccessContext;
 
-/** Discover 段 —— initialize / tools-list / 目录重建 / 工具别名与映射世代。 */
 public class McpProxyCatalog {
-
     private static final Logger logger = LoggerFactory.getLogger(McpProxyCatalog.class);
-
     private final McpToolTimeoutService toolTimeoutService;
     private final com.cc01cc.p.xihe.cp.plugin.PluginToolCatalogFilter pluginToolCatalogFilter;
     final PolicyEngine policy;
@@ -67,7 +63,6 @@ public class McpProxyCatalog {
     private com.cc01cc.p.xihe.cp.mcp.SessionToolGrantGate sessionGrantGate;
     private com.cc01cc.p.xihe.cp.mcp.ToolRuntimeSettings toolRuntimeSettings;
     private final McpProxyController host;
-
     public McpProxyCatalog(
             McpToolTimeoutService toolTimeoutService,
             com.cc01cc.p.xihe.cp.plugin.PluginToolCatalogFilter pluginToolCatalogFilter,
@@ -88,44 +83,28 @@ public class McpProxyCatalog {
         this.auth = auth;
         this.host = host;
     }
-
-    /** The projected stdio row plus its instance-owned tool policy, when this is a stdio route. */
     public Optional<McpProxyCatalogService.StdioServerView> findStdioServer(
             String workspaceId, String serverId) {
         return catalogService.findStdioServer(workspaceId, serverId);
     }
-
-    /** 段间协作者后注入（构造环不可解）。 */
     public void wire(McpProxyTransport transport) {
         this.transport = transport;
     }
-
-    /** Optional for hand-built fixtures; Spring wires the real gate in production. */
     public void wire(com.cc01cc.p.xihe.cp.mcp.SessionToolGrantGate gate) {
         this.sessionGrantGate = gate;
     }
-
     public void wire(com.cc01cc.p.xihe.cp.mcp.ToolRuntimeSettings settings) { this.toolRuntimeSettings = settings; }
-
     public ResponseEntity<String> handleInitialize(
             String wsId, String body, HttpHeaders headers, String sessionId, AccessContext access) {
-        // The caller was already authorized by McpProxyController.authorize(), which knows both
-        // credential channels: a user JWT carries Authorization, while a run Lease carries the
-        // session/workspace binding and no bearer. Demanding a bearer here re-created a second,
-        // narrower gate that made every legitimate Lease initialize a hard 401.
         if (access == null) {
             return support.problem(HttpStatus.UNAUTHORIZED, "AUTHORIZATION_REQUIRED", "Authorization required");
         }
         return transport.forwardToRuntime(wsId, null, body, headers, sessionId, access);
     }
-
     public ResponseEntity<String> handleToolsList(
             String wsId, String body, HttpHeaders headers, String sessionId, AccessContext access) {
         Map<String, String> mapping = toolTimeoutService.mappingFor(wsId);
-
         try {
-            // An unreachable Runtime is not an empty catalog. Fail closed
-            // instead of returning a partial 200 that silently drops every system tool.
             SystemToolSurface surface = populateSystemTools(wsId, headers, access);
             if (surface.failure() != null) {
                 DependencyFailure failure = surface.failure();
@@ -135,25 +114,13 @@ public class McpProxyCatalog {
             }
             List<Map<String, Object>> allTools = new ArrayList<>(surface.tools());
             mapping = toolTimeoutService.mappingFor(wsId);
-
-            // Stdio/remote 合并抽成 refreshToolMapping，与 tools/call 的
-            // 未命中兜底共用**同一**合并例程（别名粘滞与 generation 只有一套实现）。
             MappingRefresh refresh =
                     refreshToolMapping(wsId, body, headers, sessionId, access, mapping, allTools);
-
-            // Serve only the plugin tools the Run was admitted with (chat_runs.plugin_snapshot);
-            // non-plugin items and their shape are untouched, provenance fields pass through
-            // verbatim. A tools/list without a run identity (workspace-scoped discovery) is a no-op,
-            // never a mass drop.
             com.cc01cc.p.xihe.cp.plugin.PluginToolCatalogFilter.FilterResult pluginSelection =
                     pluginToolCatalogFilter.apply(headers.getFirst("X-Chat-Run-Id"), allTools);
             allTools = new ArrayList<>(pluginSelection.tools());
-            // External server tools are visible only to a principal that
-            // holds `read × mcp:<serverId>`. Built-in (`__system__`/`__cp__`) tools have no catalog
-            // row and are untouched — this is the same face/criteria as tools/call, not a matrix.
             allTools = new ArrayList<>(filterToolsByMcpGrants(wsId, allTools,
                     toolTimeoutService.mappingFor(wsId), sessionId, access));
-            // Grant narrows (Run freeze first), then the schema budget caps; cuts are reported.
             boolean faceEnabled = sessionGrantGate != null || toolRuntimeSettings != null;
             com.cc01cc.p.xihe.cp.mcp.SessionToolFaceFilter.Applied face = faceEnabled
                     ? new com.cc01cc.p.xihe.cp.mcp.SessionToolFaceFilter(
@@ -166,7 +133,6 @@ public class McpProxyCatalog {
                     audit.record(sessionId, "tools/list", "session_grant_unreadable", "deny-all");
                 }
             }
-            // Enrich after the grant filter so each entry is labelled with the server it survived.
             allTools = ToolCatalogMetadata.enrichAll(allTools, toolTimeoutService.mappingFor(wsId));
             ToolCatalogMetadata.Reading catalog = ToolCatalogMetadata.measure(allTools, objectMapper);
             return catalogResponse(body, allTools, refresh, face, sessionId, catalog);
@@ -175,7 +141,6 @@ public class McpProxyCatalog {
             return support.problem(HttpStatus.BAD_GATEWAY, "MCP_TOOLS_UNAVAILABLE", "MCP tools unavailable");
         }
     }
-
     private ResponseEntity<String> catalogResponse(
             String body, List<Map<String, Object>> allTools, MappingRefresh refresh,
             com.cc01cc.p.xihe.cp.mcp.SessionToolFaceFilter.Applied face,
@@ -183,19 +148,15 @@ public class McpProxyCatalog {
         return ToolCatalogResponse.build(body, allTools, refresh, face, sessionId, catalog,
                 audit, objectMapper, transport.readJsonRpcId(body));
     }
-
     public MappingRefresh refreshToolMapping(
             String wsId, String listBody, HttpHeaders headers, String sessionId, AccessContext access,
             Map<String, String> mapping, List<Map<String, Object>> allTools) {
-        // 2. Call each STDIO server's tools/list
         Set<String> seenNames = new HashSet<>();
         for (Map.Entry<String, String> entry : mapping.entrySet()) {
             if ("__system__".equals(entry.getValue()) || CP_MCP_SERVER_ID.equals(entry.getValue())) {
                 seenNames.add(entry.getKey());
             }
         }
-
-        // stdio carriers come from mcp_stdio_servers.
         int stdioMerged = 0;
         int stdioFailed = 0;
         DependencyFailure failure = null;
@@ -222,9 +183,6 @@ public class McpProxyCatalog {
             }
             host.mergeStdioServerTools(wsId, serverId, stdioResp, mapping, allTools, seenNames);
         }
-
-        // Merge enabled remote servers (sorted for determinism),
-        // then sticky-issue names and persist alias rows (never promoted).
         long generation = nextGeneration(wsId);
         Map<String, McpProxyCatalogService.ToolAliasView> known = new HashMap<>();
         try {
@@ -251,9 +209,6 @@ public class McpProxyCatalog {
                     failure = fetch.failure();
                 }
                 if (fetch.remoteFailure() != null) {
-                    // Surface the per-server failure on the wire so agents
-                    // (and the UI) can see *which* server was skipped and *why*, instead of
-                    // silently merging a smaller tool face. Additive result field only.
                     RemoteServerFailure detail = fetch.remoteFailure();
                     Map<String, Object> diagnostic = new LinkedHashMap<>();
                     diagnostic.put("kind", "remote");
@@ -274,8 +229,6 @@ public class McpProxyCatalog {
                 String key = server.id() + "\0" + backend;
                 McpProxyCatalogService.ToolAliasView alias = known.get(key);
                 String issued = alias == null ? null : alias.issuedName();
-                // Sticky reuse only when the bare name is still ours; otherwise
-                // re-issue (a newer stdio/system tool claimed the bare name).
                 if (issued != null && !issued.contains("__")
                         && mapping.containsKey(issued) && !server.id().equals(mapping.get(issued))) {
                     issued = null;
@@ -299,9 +252,6 @@ public class McpProxyCatalog {
                         logger.warn("Tool alias touch failed: {}", e.getMessage());
                     }
                 }
-                // The persisted mapping remembers aliases across requests, so
-                // `mapping.containsKey(issued)` must not gate publication: on
-                // the second and later tools/list calls the tool would vanish.
                 if (!seenNames.contains(issued)) {
                     Map<String, Object> published = new HashMap<>(tool);
                     published.put("name", issued);
@@ -314,12 +264,10 @@ public class McpProxyCatalog {
                 seenNames.add(backend);
             }
         }
-
         toolTimeoutService.putMapping(wsId, mapping);
         return new MappingRefresh(generation, stdioMerged, stdioFailed, remoteFailed, failure,
                 remoteDiagnostics);
     }
-
     public SystemToolSurface populateSystemTools(
             String wsId, HttpHeaders headers, AccessContext access) {
         Map<String, String> mapping = toolTimeoutService.mappingForUpdate(wsId);
@@ -327,24 +275,19 @@ public class McpProxyCatalog {
         if (access != null && access.internalService()) {
             mapping.put(SPAWN_AGENT_TOOL, CP_MCP_SERVER_ID);
             result.add(spawnAgentToolDefinition());
-            // The credential delivery tool shares the CP-owned surface.
             mapping.put(ACQUIRE_CREDENTIAL_TOOL, CP_MCP_SERVER_ID);
             result.add(com.cc01cc.p.xihe.cp.mcp.proxy.ToolDefinitions.acquireCredential());
-            // Skill body reader shares the same CP-owned surface.
             mapping.put(SKILL_READ_TOOL, CP_MCP_SERVER_ID);
             result.add(com.cc01cc.p.xihe.cp.mcp.proxy.ToolDefinitions.skillRead());
-            // These read-only Git tools share the CP-owned surface.
             mapping.put(GIT_STATUS_TOOL, CP_MCP_SERVER_ID);
             result.add(com.cc01cc.p.xihe.cp.mcp.proxy.ToolDefinitions.gitStatus());
             mapping.put(GIT_DIFF_TOOL, CP_MCP_SERVER_ID);
             result.add(com.cc01cc.p.xihe.cp.mcp.proxy.ToolDefinitions.gitDiff());
             mapping.put(GIT_LOG_TOOL, CP_MCP_SERVER_ID);
             result.add(com.cc01cc.p.xihe.cp.mcp.proxy.ToolDefinitions.gitLog());
-            // Team-task tools use the CP-owned board without a Runtime endpoint.
             mapping.putAll(Map.of(TEAM_TASK_CREATE_TOOL, CP_MCP_SERVER_ID, TEAM_TASK_LIST_TOOL, CP_MCP_SERVER_ID, TEAM_TASK_GET_TOOL, CP_MCP_SERVER_ID, TEAM_TASK_UPDATE_TOOL, CP_MCP_SERVER_ID));
             result.addAll(List.of(ToolDefinitions.teamTaskCreate(), ToolDefinitions.teamTaskList(),
                     ToolDefinitions.teamTaskGet(), ToolDefinitions.teamTaskUpdate()));
-            // One container, many notebooks; seed mappings and definitions stay together.
             CP_OWNED_SCRATCHPAD_TOOLS.forEach(name -> mapping.put(name, CP_MCP_SERVER_ID));
             result.addAll(ToolDefinitions.scratchpadTools());
         }
@@ -383,7 +326,6 @@ public class McpProxyCatalog {
         }
         return new SystemToolSurface(result, null);
     }
-
     public static int evictSystemMappings(Map<String, String> mapping) {
         int removed = 0;
         for (Iterator<Map.Entry<String, String>> it = mapping.entrySet().iterator(); it.hasNext(); ) {
@@ -394,29 +336,20 @@ public class McpProxyCatalog {
         }
         return removed;
     }
-
     public static Map<String, Object> spawnAgentToolDefinition() {
         return com.cc01cc.p.xihe.cp.mcp.proxy.ToolDefinitions.spawnAgent();
     }
-
     private McpProxyMappingRebuilder rebuilder() {
         return new McpProxyMappingRebuilder(this, toolTimeoutService, host);
     }
-
     public RebuildOutcome rebuildMappingOnMiss(
             String wsId, String toolName, HttpHeaders headers, String sessionId, AccessContext access) {
         return rebuilder().rebuild(wsId, toolName, headers, sessionId, access);
     }
-
     public void logMappingRefresh(String wsId, String toolName, boolean rebuilt, String outcome,
                                    long startedMs, MappingRefresh refresh) {
         rebuilder().log(wsId, toolName, rebuilt, outcome, startedMs, refresh);
     }
-
-
-
-
-
     public List<Map<String, Object>> filterToolsByMcpGrants(
             String wsId, List<Map<String, Object>> tools, Map<String, String> mapping,
             String sessionId, AccessContext access) {
@@ -438,16 +371,12 @@ public class McpProxyCatalog {
         }
         return kept;
     }
-
     public static String stickyIssuedName(String serverId, String backendName, boolean bareFree) {
-        // ToolNameRewriter wired as the conflict-only naming policy.
         return bareFree ? backendName : new ToolNameRewriter().addPrefix(serverId, backendName);
     }
-
     public static String backendFromIssued(String issuedName) {
         return McpProxyProtocol.backendFromIssued(issuedName);
     }
-
     public List<Map<String, Object>> extractToolsFromResponse(String responseBody) {
         try {
             JsonNode root = objectMapper.readTree(auth.extractJsonPayload(responseBody));
@@ -463,7 +392,6 @@ public class McpProxyCatalog {
     public long nextGeneration(String wsId) {
         return host.toolGenerations().computeIfAbsent(wsId, key -> new AtomicLong()).incrementAndGet();
     }
-
     public Optional<McpProxyCatalogService.RemoteServerView> remoteServer(String wsId, String serverId) {
         try {
             return catalogService.findEnabledRemoteServer(wsId, serverId);
@@ -472,7 +400,6 @@ public class McpProxyCatalog {
             return Optional.empty();
         }
     }
-
     public List<String> mcpGatewayResources(String wsId, String serverId) {
         if (serverId == null || serverId.isBlank()
                 || ResourceNamespaces.isBuiltinMcpServerId(serverId)

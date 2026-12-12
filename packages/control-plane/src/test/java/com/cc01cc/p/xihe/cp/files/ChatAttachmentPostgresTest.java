@@ -23,7 +23,6 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.mock.web.MockMultipartFile;
-
 import javax.sql.DataSource;
 import java.io.ByteArrayInputStream;
 import java.nio.charset.StandardCharsets;
@@ -40,7 +39,6 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
-
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
@@ -52,10 +50,8 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 class ChatAttachmentPostgresTest {
-
     @TempDir
     static Path tempDir;
-
     private static TestDatabaseProvider.DatabaseRef database;
     private static JdbcTemplate jdbc;
     private static LocalBlobStore blobs;
@@ -65,7 +61,6 @@ class ChatAttachmentPostgresTest {
     private static ChatAttachmentService attachments;
     private static MultiuserUsageService usage;
     private static final AtomicLong BLOB_QUOTA = new AtomicLong(0);
-
     @BeforeAll
     static void migrate() {
         database = TestDatabaseProvider.emptyDatabase("file1818b");
@@ -78,8 +73,6 @@ class ChatAttachmentPostgresTest {
                 database.jdbcUrl(), database.username(), database.password());
         jdbc = new JdbcTemplate(dataSource);
         registry = new BlobStoreRegistry(List.of(
-                // Larger than ChatAttachmentService.MAX_FILE_SIZE: the upload path selects a root
-                // with room for its declared maximum, while the per-principal cap stays at 10 bytes.
                 BlobStorageRoot.defaultRoot(tempDir.resolve("blobs"), 1024L * 1024 * 1024)));
         blobs = (LocalBlobStore) registry.requireAvailableStore(
                 BlobStorageRoot.DEFAULT_ROOT_ID);
@@ -105,7 +98,6 @@ class ChatAttachmentPostgresTest {
                 new ObjectMapper(),
                 usage);
     }
-
     private static ConfigService quotaConfig() {
         ConfigService config = mock(ConfigService.class);
         when(config.resolve(anyString(), anyString(), any(), any())).thenAnswer(invocation ->
@@ -113,11 +105,6 @@ class ChatAttachmentPostgresTest {
                         ? Long.toString(BLOB_QUOTA.get()) : "0");
         return config;
     }
-
-    /**
-     * The repository mock still issues the real {@code SELECT ... FOR UPDATE} on the caller's
-     * transactional connection, so the pessimistic lock under test is PostgreSQL's, not a mock.
-     */
     private static UserRepository quotaUsers() {
         UserRepository users = mock(UserRepository.class);
         when(users.findByIdForUpdate(any(UUID.class))).thenAnswer(invocation -> {
@@ -130,7 +117,6 @@ class ChatAttachmentPostgresTest {
         });
         return users;
     }
-
     @BeforeEach
     void clean() throws Exception {
         for (String key : blobs.listObjectKeys()) {
@@ -140,7 +126,6 @@ class ChatAttachmentPostgresTest {
                 + " message_attachments, files, blob_objects CASCADE");
         jdbc.execute("TRUNCATE messages, sessions, workspaces, users CASCADE");
     }
-
     @Test
     void draftMessageForkRangeAndGcUseOnePhysicalBlob() throws Exception {
         Fixture fixture = fixture();
@@ -151,7 +136,6 @@ class ChatAttachmentPostgresTest {
                         fixture.userId(), fixture.workspaceId(), "source.txt",
                         "chat_attachment", "text/plain", Map.of("source", "file-002")),
                 fixture.sessionId(), 1024);
-
         FileStorageService.ChatAttachment draft = bindings.findChatAttachment(file.id())
                 .orElseThrow();
         assertEquals(fixture.sessionId(), draft.sessionId());
@@ -159,13 +143,11 @@ class ChatAttachmentPostgresTest {
         assertArrayEquals("range".getBytes(StandardCharsets.UTF_8),
                 storage.readRange(draft.content(), 0, 5));
         assertTrue(storage.findContent(file.id()).orElseThrow().sha256().matches("[0-9a-f]{64}"));
-
         attachments.linkToMessage(List.of(file.id().toString()), fixture.messageId().toString());
         FileStorageService.ChatAttachment linked = bindings.findChatAttachment(file.id())
                 .orElseThrow();
         assertEquals(fixture.messageId(), linked.messageId());
         assertTrue(bindings.draftSessionId(file.id()).isEmpty());
-
         FileStorageService.ChatAttachment child = attachments.copyForFork(
                 file.id(), fixture.sessionId().toString(), fixture.messageId().toString(),
                 fixture.childSessionId().toString(), fixture.childMessageId().toString(),
@@ -176,24 +158,16 @@ class ChatAttachmentPostgresTest {
         try (var bytes = storage.open(child.content())) {
             assertArrayEquals(content, bytes.readAllBytes());
         }
-
         bindings.deleteBindingsForFile(file.id());
         bindings.retireIfUnbound(file.id());
         bindings.deleteBindingsForFile(child.fileId());
         bindings.retireIfUnbound(child.fileId());
         assertEquals("deleted", storage.find(file.id()).orElseThrow().status());
         assertEquals("deleted", storage.find(child.fileId()).orElseThrow().status());
-
         FileStorageService.GcResult gc = storage.collectGarbage(Instant.now().plusSeconds(1));
         assertEquals(1, gc.markedBlobs());
         assertEquals(0, blobs.listObjectKeys().size());
     }
-
-    /**
-     * Two uploads of the same owner race through the quota gate. The users-row lock serializes
-     * them, the loser re-counts after the winner commits and is refused, and the refusal is the
-     * 409 {@code PRINCIPAL_QUOTA_EXCEEDED} contract with exactly one persisted file.
-     */
     @Test
     void concurrentUploadsRaceTheQuotaGateAndOnlyOnePersists() throws Exception {
         BLOB_QUOTA.set(10);
@@ -218,7 +192,6 @@ class ChatAttachmentPostgresTest {
             for (Future<BatchUploadResult> future : futures) {
                 results.add(future.get(30, TimeUnit.SECONDS));
             }
-
             List<BatchUploadResult> winners = results.stream()
                     .filter(result -> result.getSuccess().size() == 1).toList();
             assertEquals(1, winners.size(), results.stream()
@@ -235,7 +208,6 @@ class ChatAttachmentPostgresTest {
             String reason = refused.getFailed().getFirst().getReason();
             assertTrue(reason.contains("PRINCIPAL_QUOTA_EXCEEDED"), reason);
             assertTrue(reason.contains("maxBlobBytesPerUser"), reason);
-
             UUID owner = fixture.userId();
             assertEquals(1, jdbc.queryForObject(
                     "SELECT count(*) FROM files WHERE owner_user_id = ?",
@@ -253,7 +225,6 @@ class ChatAttachmentPostgresTest {
             assertEquals(8L, usage.usageFor(owner).blobBytes());
             assertEquals(MultiuserUsageService.SOURCE, usage.usageFor(owner).source());
             assertEquals(1, blobs.listObjectKeys().size());
-
             CpApiException refusal = assertThrows(CpApiException.class,
                     () -> usage.requireBlobBytesAllowed(owner, 3));
             assertEquals(409, refusal.getStatus().value());
@@ -264,24 +235,16 @@ class ChatAttachmentPostgresTest {
             BLOB_QUOTA.set(0);
         }
     }
-
-    /**
-     * A failure after the blob bytes are staged rolls the row transaction back and leaves only a
-     * physical object for the maintenance sweep — never a {@code files}/{@code blob_objects} row
-     * that points at absent content.
-     */
     @Test
     void failedDraftTransactionLeavesNoRowsAndAGcReclaimableObject() {
         Fixture fixture = fixture();
         UUID missingSession = UUID.randomUUID();
-
         BatchUploadResult result = attachments.upload(
                 missingSession.toString(),
                 List.of(new MockMultipartFile(
                         "files", "orphan.txt", "text/plain",
                         "orphan-bytes".getBytes(StandardCharsets.UTF_8))),
                 fixture.userId().toString(), fixture.workspaceId().toString());
-
         assertEquals(0, result.getSuccess().size());
         assertEquals(1, result.getFailed().size());
         assertTrue(result.getFailed().getFirst().getReason().contains("Session not found"),
@@ -292,12 +255,10 @@ class ChatAttachmentPostgresTest {
         assertEquals(0, jdbc.queryForObject(
                 "SELECT count(*) FROM blob_objects", Integer.class));
         assertEquals(1, blobs.listObjectKeys().size());
-
         FileStorageService.GcResult gc = storage.collectGarbage(Instant.now().plusSeconds(1));
         assertEquals(1, gc.removedObjects());
         assertEquals(0, blobs.listObjectKeys().size());
     }
-
     private Fixture fixture() {
         UUID userId = UUID.randomUUID();
         UUID workspaceId = UUID.randomUUID();
@@ -330,7 +291,6 @@ class ChatAttachmentPostgresTest {
                 childMessageId, childSessionId, childBranchId);
         return new Fixture(userId, workspaceId, sessionId, messageId, childSessionId, childMessageId);
     }
-
     private record Fixture(
             UUID userId,
             UUID workspaceId,

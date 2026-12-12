@@ -15,10 +15,8 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
-
 import java.time.Instant;
 import java.util.UUID;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -34,15 +32,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-/**
- * * The subscription management face must cross the Boot 4 Jackson-3 converter.
- *
- * <p>The request records deliberately carry plain maps, not Jackson-2 nodes. This test asserts the
- * values reach the service as the CP's Jackson-2 tree and the response is the contract row, not a
- * serialized {@code nodeType} object.</p>
- */
 class TriggerSubscriptionHttpTest {
-
     private static final UUID WORKSPACE = UUID.fromString("b1111111-1111-4111-8111-111111111111");
     private static final UUID USER = UUID.fromString("c1111111-1111-4111-8111-111111111111");
     private static final UUID SUBSCRIPTION =
@@ -50,12 +40,9 @@ class TriggerSubscriptionHttpTest {
     private static final UUID SESSION = UUID.fromString("e1111111-1111-4111-8111-111111111111");
     private static final String BASE =
             "/api/v1/workspaces/" + WORKSPACE + "/automation/subscriptions";
-
     private static final ObjectMapper JSON = new ObjectMapper();
-
     private TriggerSubscriptionService service;
     private MockMvc mockMvc;
-
     @BeforeEach
     void setUp() {
         service = Mockito.mock(TriggerSubscriptionService.class);
@@ -66,12 +53,10 @@ class TriggerSubscriptionHttpTest {
         TenantContext.setUserId(USER.toString());
         TenantContext.setWorkspaceId(WORKSPACE.toString());
     }
-
     @AfterEach
     void tearDown() {
         TenantContext.clear();
     }
-
     @Test
     void createBindsTheWireMapsIntoTheJackson2TreeAndReturnsTheContractRow() throws Exception {
         when(service.createForCaller(eq(WORKSPACE), eq(USER), isNull(), isNull(),
@@ -86,7 +71,6 @@ class TriggerSubscriptionHttpTest {
                   "actionSpec": {"sessionId": "%s", "prompt": "summarize"}
                 }
                 """.formatted(SESSION, SESSION);
-
         mockMvc.perform(post(BASE).contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.id").value(SUBSCRIPTION.toString()))
@@ -96,7 +80,6 @@ class TriggerSubscriptionHttpTest {
                 .andExpect(jsonPath("$.actionSpec.sessionId").value(SESSION.toString()))
                 .andExpect(jsonPath("$.actionSpec.prompt").value("summarize"))
                 .andExpect(jsonPath("$.actionSpec.nodeType").doesNotExist());
-
         ArgumentCaptor<ObjectNode> filter = ArgumentCaptor.forClass(ObjectNode.class);
         ArgumentCaptor<ObjectNode> actionSpec = ArgumentCaptor.forClass(ObjectNode.class);
         verify(service).createForCaller(eq(WORKSPACE), eq(USER), isNull(), isNull(),
@@ -107,7 +90,6 @@ class TriggerSubscriptionHttpTest {
                 filter.getValue().path("sessionIds").get(0).asText());
         assertEquals("summarize", actionSpec.getValue().path("prompt").asText());
     }
-
     @Test
     void patchCarriesRevisionAndDisableIsARevisionCheckedDelete() throws Exception {
         when(service.updateForCaller(eq(WORKSPACE), eq(SUBSCRIPTION), eq(USER), isNull(), isNull(),
@@ -116,13 +98,11 @@ class TriggerSubscriptionHttpTest {
         String body = """
                 {"enabled": false, "expectedRevision": 0}
                 """;
-
         mockMvc.perform(patch(BASE + "/" + SUBSCRIPTION)
                         .contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.enabled").value(false))
                 .andExpect(jsonPath("$.revision").value(1));
-
         ArgumentCaptor<ObjectNode> filter = ArgumentCaptor.forClass(ObjectNode.class);
         ArgumentCaptor<ObjectNode> actionSpec = ArgumentCaptor.forClass(ObjectNode.class);
         verify(service).updateForCaller(eq(WORKSPACE), eq(SUBSCRIPTION), eq(USER), isNull(),
@@ -131,12 +111,10 @@ class TriggerSubscriptionHttpTest {
         assertNull(filter.getValue(), "an omitted filter must stay null so the service keeps it");
         assertNull(actionSpec.getValue(),
                 "an omitted actionSpec must stay null so the service keeps it");
-
         mockMvc.perform(delete(BASE + "/" + SUBSCRIPTION).param("expectedRevision", "1"))
                 .andExpect(status().isNoContent());
         verify(service).disableForCaller(WORKSPACE, SUBSCRIPTION, USER, 1);
     }
-
     @Test
     void unknownEventAndActionAreRefusedBeforeTheServiceRuns() throws Exception {
         mockMvc.perform(post(BASE).contentType(MediaType.APPLICATION_JSON).content("""
@@ -145,36 +123,30 @@ class TriggerSubscriptionHttpTest {
                         """.formatted(SESSION)))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("INVALID_REQUEST"));
-
         mockMvc.perform(post(BASE).contentType(MediaType.APPLICATION_JSON).content("""
                         {"eventType": "chat.run.terminal", "actionKind": "run_shell",
                          "actionSpec": {"command": "sh"}}
                         """))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("INVALID_REQUEST"));
-
         verify(service, never()).createForCaller(any(), any(), any(), any(), any(), any(),
                 any(), any());
     }
-
     @Test
     void serviceConflictsAndMissingBodiesKeepTheProblemContract() throws Exception {
         when(service.createForCaller(any(), any(), any(), any(), any(), any(), any(), any()))
                 .thenThrow(new CpApiException(HttpStatus.CONFLICT,
                         "TRIGGER_SUBSCRIPTION_REVISION_CONFLICT", "stale revision"));
-
         mockMvc.perform(post(BASE).contentType(MediaType.APPLICATION_JSON).content("""
                         {"eventType": "chat.run.terminal", "actionKind": "notify_human",
                          "actionSpec": {"selector": "self", "title": "done"}}
                         """))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("TRIGGER_SUBSCRIPTION_REVISION_CONFLICT"));
-
         mockMvc.perform(post(BASE))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("INVALID_REQUEST"));
     }
-
     private static TriggerSubscriptionService.SubscriptionView view(int revision, boolean enabled) {
         ObjectNode filter = JSON.createObjectNode();
         filter.putArray("sessionIds").add(SESSION.toString());

@@ -12,12 +12,9 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 
-/** Registry of local blob roots belonging to one XH instance. */
 public final class BlobStoreRegistry {
-
     private final Map<String, BlobStorageRoot> roots;
     private final Map<String, BlobStore> stores;
-
     public BlobStoreRegistry(List<BlobStorageRoot> configuredRoots) {
         if (configuredRoots == null || configuredRoots.isEmpty()) {
             throw new FileStorageException(
@@ -45,22 +42,18 @@ public final class BlobStoreRegistry {
                 defaultRoot.rootId(), defaultRoot.path(), defaultRoot.quotaBytes()));
         this.stores = new LinkedHashMap<>(opened);
     }
-
     public synchronized List<BlobStorageRoot> roots() {
         List<BlobStorageRoot> result = new ArrayList<>(roots.values());
         result.sort(Comparator.comparing(BlobStorageRoot::rootId));
         return List.copyOf(result);
     }
-
     public synchronized Optional<BlobStorageRoot> root(String rootId) {
         return Optional.ofNullable(roots.get(rootId));
     }
-
     public synchronized Optional<BlobStore> findStore(String rootId) {
         ensureOpened(roots.get(rootId));
         return Optional.ofNullable(stores.get(rootId));
     }
-
     public synchronized BlobStore requireAvailableStore(String rootId) {
         ensureOpened(roots.get(rootId));
         BlobStore store = stores.get(rootId);
@@ -71,19 +64,16 @@ public final class BlobStoreRegistry {
         }
         return store;
     }
-
     public synchronized boolean isAvailable(String rootId) {
         ensureOpened(roots.get(rootId));
         BlobStore store = stores.get(rootId);
         return store != null && store.available();
     }
-
     public synchronized long remainingCapacityBytes(String rootId) {
         ensureOpened(roots.get(rootId));
         BlobStore store = stores.get(rootId);
         return store == null || !store.available() ? 0 : store.remainingCapacityBytes();
     }
-
     public synchronized List<String> availableRootIds() {
         return roots.values().stream()
                 .filter(BlobStorageRoot::enabled)
@@ -92,7 +82,6 @@ public final class BlobStoreRegistry {
                 .sorted()
                 .toList();
     }
-
     public synchronized void removeRoot(String rootId) {
         if (BlobStorageRoot.DEFAULT_ROOT_ID.equals(rootId)) {
             throw new FileStorageException(
@@ -113,7 +102,6 @@ public final class BlobStoreRegistry {
         stores.clear();
         stores.putAll(remainingStores);
     }
-
     private void ensureOpened(BlobStorageRoot root) {
         if (root == null || !root.enabled() || stores.containsKey(root.rootId())) {
             return;
@@ -125,11 +113,9 @@ public final class BlobStoreRegistry {
             stores.put(root.rootId(), new LocalBlobStore(
                     root.rootId(), root.path(), root.quotaBytes(), false));
         } catch (BlobStoreException | SecurityException e) {
-            // An unavailable extra root must not make the whole instance fail to start.
             return;
         }
     }
-
     private static void rejectOverlappingRoots(Iterable<BlobStorageRoot> candidates) {
         List<String> paths = new ArrayList<>();
         for (BlobStorageRoot root : candidates) {
@@ -144,7 +130,6 @@ public final class BlobStoreRegistry {
             paths.add(candidate);
         }
     }
-
     private static Path realOrConfigured(Path path) {
         if (!Files.exists(path, LinkOption.NOFOLLOW_LINKS)) {
             return path.toAbsolutePath().normalize();
@@ -157,13 +142,11 @@ public final class BlobStoreRegistry {
                     "Blob storage root could not be resolved", e);
         }
     }
-
     private static String normalized(Path path) {
         return path.toAbsolutePath().normalize().toString()
                 .replace('\\', '/')
                 .toLowerCase(Locale.ROOT);
     }
-
     private static boolean contained(String candidate, String base) {
         return candidate.equals(base) || candidate.startsWith(base + "/");
     }

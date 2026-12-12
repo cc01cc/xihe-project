@@ -3,19 +3,15 @@ package com.cc01cc.p.xihe.cp.trigger;
 import com.cc01cc.p.xihe.cp.event.TriggerRecords;
 import org.springframework.stereotype.Component;
 
-/** The fixed start_workspace_job action; admission stays in the operation-owned port. */
 @Component
 public class TriggerStartWorkspaceJobAction implements TriggerActionExecutor {
-
     private final TriggerWorkspaceJobActionPort jobs;
     private final TriggerRecipientResolver recipients;
-
     public TriggerStartWorkspaceJobAction(TriggerWorkspaceJobActionPort jobs,
                                           TriggerRecipientResolver recipients) {
         this.jobs = jobs;
         this.recipients = recipients;
     }
-
     @Override
     public ActionOutcome execute(TriggerRecords.DeliveryContext context) {
         TriggerActionSpec.StartWorkspaceJob spec;
@@ -44,7 +40,6 @@ public class TriggerStartWorkspaceJobAction implements TriggerActionExecutor {
             case DEAD_LETTER -> deadLetter(result.code(), result.detail());
         };
     }
-
     private static ActionOutcome deadLetter(String code, String detail) {
         return ActionOutcome.deadLetter(code, detail);
     }

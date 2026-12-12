@@ -12,40 +12,24 @@ import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.JdbcTemplate;
-
 import java.util.List;
 import java.util.Map;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * Every creation path leaves the new principal with a default calendar.
- *
- * <p>The migration-time backfill covers only subjects that already existed. The seeded
- * administrator is the one creation path that runs <em>after</em> that migration on a fresh boot,
- * so this class asserts the boot itself, not a fixture that happens to look like it. The database
- * is a per-class clone of the migrated template plus the real {@code DataSeeder} run, and the
- * second seed run is the restart a deployment actually performs.</p>
- */
 class DataSeederDefaultCalendarIntegrationTest extends AbstractIntegrationTest {
-
     @Autowired
     private UserRepository users;
-
     @Autowired
     private CalendarRepository calendars;
-
     @Autowired
     private DataSeeder dataSeeder;
-
     @Autowired
     private JdbcTemplate jdbc;
-
     @Test
     void theBootedAdminHasExactlyOneDefaultCalendar() {
         User admin = users.findByEmail("admin@xihe.local").orElseThrow();
-
         assertTrue(calendars
                 .findFirstByOwnerPrincipalKindAndOwnerPrincipalIdAndDefaultCalendarTrue(
                         "human", admin.getId())
@@ -57,14 +41,12 @@ class DataSeederDefaultCalendarIntegrationTest extends AbstractIntegrationTest {
                 Integer.class, admin.getId()),
                 "one principal has at most one default calendar: a second row is a data defect");
     }
-
     @Test
     void theAdminReadsTheDefaultCalendarOverHttp() {
         ResponseEntity<Map> response = restClient.exchange(
                 url("/api/v1/calendar/calendars"),
                 HttpMethod.GET, new HttpEntity<>(adminHeaders()), Map.class);
         assertEquals(HttpStatus.OK, response.getStatusCode(), String.valueOf(response.getBody()));
-
         List<Map<String, Object>> rows = (List<Map<String, Object>>) response.getBody().get("calendars");
         List<Map<String, Object>> humanDefaults = rows.stream()
                 .filter(row -> "human".equals(row.get("ownerPrincipalKind")))
@@ -75,23 +57,18 @@ class DataSeederDefaultCalendarIntegrationTest extends AbstractIntegrationTest {
                         + " are owned by the same human but are a different owner kind");
         assertNotNull(humanDefaults.get(0).get("id"));
     }
-
     @Test
     void aSeederRestartDoesNotCreateASecondDefaultCalendar() {
         int before = countDefaultCalendars();
-
         dataSeeder.run();
-
         assertEquals(before, countDefaultCalendars(),
                 "the seed is idempotent: a restart must not insert a second default calendar");
     }
-
     private int countDefaultCalendars() {
         Integer value = jdbc.queryForObject(
                 "SELECT count(*) FROM calendars WHERE is_default", Integer.class);
         return value == null ? 0 : value;
     }
-
     private HttpHeaders adminHeaders() {
         ResponseEntity<Map> login = restClient.postForEntity(
                 url("/api/v1/auth/login"),
