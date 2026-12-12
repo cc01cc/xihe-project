@@ -128,7 +128,7 @@ doc_type: standard
 执行入口：
 
 - 组件门：`pnpm exec vitest run <spec>`，cwd `packages/ui`。
-- 真栈基线：`node packages/xhkit/src/e2e-real-stack.mts --stack <n> e2e/real/ui-baseline.spec.ts`。
+- 真栈基线：`node packages/xhkit/src/e2e-host.mts`。
 - 文案泄露门：`node packages/ui/scripts/check-copy-leak.mjs --require-stack --enforce`。
 
 ## 11. UI 审阅维度（截图审阅）
