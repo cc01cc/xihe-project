@@ -1,4 +1,4 @@
-"""Module-local env chain loader (PLAN-0307 T3.1/T3.5; spec/config-env-target §1.2/§1.5).
+"""Module-local env chain loader.
 
 Single-authority loader for the Agent module: CLI ``--set`` > process env snapshot >
 file chain (``.env`` → ``.env.$XIHE_ENV`` → ``.env.local``) > code default.

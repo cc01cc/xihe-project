@@ -1,6 +1,6 @@
 """RAG is CP-owned.
 
-The Agent no longer exposes embedding or data-plane routes. CP performs
+The Agent does not expose embedding or data-plane routes. CP performs
 embedding dispatch and owns chunking, storage, retrieval and audit.
 """
 

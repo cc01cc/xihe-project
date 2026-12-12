@@ -1,4 +1,4 @@
-"""PLAN-0307 T3.4 (decisions #7/#25/#32): distributed fail-fast for dangerous factory defaults.
+"""Distributed fail-fast for dangerous factory defaults.
 
 Runs after the config chain is loaded and validates the effective values. With an explicit
 ``XIHE_ENV=prod`` any insecure default refuses startup (``SystemExit(1)``) and lists the

@@ -1,4 +1,4 @@
-"""PLAN-0341 T1.6: resolve model-config effective values for the Agent.
+"""Resolve model-config effective values for the Agent.
 
 Entries in the `model-config` domain are nested JSON text under
 `defaults` / `models` (ConfigService storage contract). Resolution priority:
@@ -17,8 +17,8 @@ from loguru import logger
 DEFAULT_MAX_INPUT_TOKENS = 128_000
 DEFAULT_PRUNE_WINDOW_CHARS = 80_000
 DEFAULT_RECOVERY_BAND = 0.8
-# task-110: hybrid compaction switch (off | budget | overflow). 'overflow' keeps
-# the pre-task-110 behaviour (prune every run), so an unset key is a no-op change.
+# Hybrid compaction switch (off | budget | overflow). 'overflow' keeps
+# the prune-every-run behaviour, so an unset key is a no-op change.
 COMPACTION_MODES = ("off", "budget", "overflow")
 DEFAULT_COMPACTION_MODE = "overflow"
 
@@ -99,7 +99,7 @@ def resolve_context_policy(
 
     resolved_tokenizer: str | None = None
     if isinstance(tokenizer_ref, str) and tokenizer_ref.strip():
-        # PLAN-0341 Q5: only trusted namespaces / offline refs.
+        # Only trusted namespaces / offline refs.
         ref = tokenizer_ref.strip()
         if _is_trusted_tokenizer_ref(ref):
             resolved_tokenizer = ref

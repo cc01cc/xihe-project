@@ -50,7 +50,7 @@ from xihe_agent.adapters.team_task_tools import (
 )
 from xihe_agent.interfaces.tool import BaseAgentTool
 
-# The four CP-owned faces (ToolFaceRegistry V172); the coordinator is the only
+# The four CP-owned faces (ToolFaceRegistry); the coordinator is the only
 # caller and always addresses one of these names.
 TEAM_TASK_TOOLS = frozenset(
     {"team_task_create", "team_task_list", "team_task_get", "team_task_update"}

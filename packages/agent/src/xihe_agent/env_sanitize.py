@@ -1,4 +1,4 @@
-"""Entry-time `NO_PROXY` normalization (PLAN-0539).
+"""Entry-time `NO_PROXY` normalization.
 
 Bootstrap code. Imported from :mod:`xihe_agent.__init__` so it runs before any
 other ``xihe_agent`` submodule exists — that timing is the whole point:
@@ -21,7 +21,7 @@ else is touched: outbound proxies and every other entry stay as they are, so
 provider traffic keeps using the proxy it was configured with.
 
 The alternative — putting this in ``dotenv_loader.load_project_env()`` (or in
-``main()``/the ``__main__`` block/lifespan) — was rejected: every one of those
+``main()``/the ``__main__`` block/lifespan) — does not work: every one of those
 runs after ``app_state`` has already been imported, so the crash happens first.
 """
 

@@ -1,4 +1,4 @@
-"""Prometheus text exposition for the Agent process (task-1151).
+"""Prometheus text exposition for the Agent process.
 
 The exporter is deliberately small: it exposes the provider-attempt facts the
 Agent already owns, plus its build identity. End-to-end and tool metrics stay

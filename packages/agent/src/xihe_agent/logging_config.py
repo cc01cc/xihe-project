@@ -1,7 +1,7 @@
-"""Agent logging wiring: env->level normalization, loguru handlers (task-1268).
+"""Agent logging wiring: env->level normalization, loguru handlers.
 
-Split out of `main.py` (the composition root). Behavior moved verbatim;
-`main` re-exports the names it previously defined here.
+`main.py` (the composition root) re-exports these names; the
+behavior is unchanged.
 """
 
 import logging

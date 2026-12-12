@@ -1,4 +1,4 @@
-"""D-2034 outbound proxy mode shared by Agent-side HTTP clients.
+"""Outbound proxy mode shared by Agent-side HTTP clients.
 
 The Agent's provider request is an internal Agent -> CP hop. CP owns the actual provider
 egress and applies ``system``/``direct``. The internal hop must stay direct even when the host

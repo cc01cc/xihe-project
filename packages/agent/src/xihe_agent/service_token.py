@@ -1,6 +1,6 @@
 """Agent inbound service-token resolution.
 
-PLAN-0537: every Agent-side verifier and client resolves the token through this
+Every Agent-side verifier and client resolves the token through this
 single function. Kept in a leaf module (no ``app_state`` import) to avoid a
 circular import with ``xihe_agent.llm.models``.
 """
@@ -18,7 +18,7 @@ class ServiceTokenMissingError(RuntimeError):
 def resolve_service_token(env: Mapping[str, str] | None = None) -> str:
     """Return the internal service token.
 
-    Only ``XIHE_AGENT_API_TOKEN`` is read. Legacy shared credentials and public
+    Only ``XIHE_AGENT_API_TOKEN`` is read. Shared credentials and public
     dev defaults are rejected instead of being used as fallbacks.
     """
     source = os.environ if env is None else env

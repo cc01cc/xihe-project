@@ -1,4 +1,4 @@
-"""task-2227: the CP-owned tool catalog and the stable search/call bridge.
+"""The CP-owned tool catalog and the stable search/call bridge.
 
 The CP catalog arrives on the ordinary MCP ``tools/list`` reply, and every entry carries
 ``_meta.xihe/catalog`` (namespace, eager/deferred, alwaysLoad, bilingual names, risk). This module
@@ -438,7 +438,7 @@ def _bridge_error(detail: str) -> dict[str, Any]:
 
 
 def assemble_declared_tools(tools: Iterable[Any], context: AgentContext, *, enabled: bool | None = None) -> list[Any]:
-    """Return the provider-facing tool table. With the switch off, the legacy full table.
+    """Return the provider-facing tool table. With the switch off, the plain full table.
 
     With the switch on: eager tools + two bridge entries. Deferred tools remain reachable only
     through ``tool_call`` and their schemas only as ``tool_search`` output, so the declared list

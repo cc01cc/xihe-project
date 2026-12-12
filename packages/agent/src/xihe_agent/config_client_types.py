@@ -1,7 +1,7 @@
-"""Shared TypedDicts for the config client and its transport helpers (task-1268).
+"""Shared TypedDicts for the config client and its transport helpers.
 
 Defined separately so `config_client` and `config_transport` can share them
-without importing each other. Behavior/fields moved verbatim.
+without importing each other.
 """
 
 from typing import TypedDict

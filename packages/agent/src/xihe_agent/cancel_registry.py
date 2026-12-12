@@ -1,4 +1,4 @@
-"""Run cancel registry for PLAN-290 M0.3.
+"""Run cancel registry.
 
 Tracks active Agent runs by ``run_id`` so an external cancel (CP forward)
 can flip an in-flight LangGraph stream into a cancelled terminal outcome.

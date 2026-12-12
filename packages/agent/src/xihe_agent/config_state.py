@@ -1,12 +1,12 @@
 """Agent process-config readiness state machine with a single-flight lazy load.
 
-PLAN-0632 D32-27 Step 2 (Agent side). Not to be confused with `config_snapshot.py`, which
+Process-level config state, Agent side. Not to be confused with `config_snapshot.py`, which
 serves the CP-built *run* snapshot over HTTP; this module tracks whether the Agent's own
 process-level business configuration has been loaded.
 
 Why a state machine instead of "the startup path either worked or degraded":
 
-* The startup sync is now cheap (2.65 s, measures in `config_client.STARTUP_CONFIG_*`), but it
+* The startup sync is cheap (see `config_client.STARTUP_CONFIG_*`), but it
   can still fail — for example when the Agent is launched before the CP is up. A failure must
   not freeze the process into "degraded forever": the first request that actually needs config
   should be able to trigger a load.
@@ -14,9 +14,9 @@ Why a state machine instead of "the startup path either worked or degraded":
   time (single flight): the first caller starts it, every other caller awaits the same task.
 * Health must not report ready just because the process is up. `READY` is only reachable after
   a load that produced a usable config report, so `llmReady == "ready"` can never be observed
-  while `configState != "ready"`.
+  unless `configState == "ready"`.
 
-State transitions (the invariant the startup comment in `main.lifespan` now points at):
+State transitions (the invariant `main.lifespan` relies on):
 
     PENDING --(first request / first need)--> LOADING --> READY
                                                   |
@@ -170,7 +170,7 @@ def note_refresh_result(report: SyncReport) -> None:
 
     The periodic poll runs every 30 s. Without this hook a process whose startup
     attempt lost the CP race stays `pending` forever even after the CP is up and
-    answering — exactly the 2026-11-24 P0 (`configStateLoads=0`, all domains
+    answering (`configStateLoads=0`, all domains
     `source=default`). Promotion is deliberately one-way and gated on
     `report_is_usable`: only a report that actually carries non-default business
     config may move PENDING/FAILED -> READY. A refresh must never demote a READY

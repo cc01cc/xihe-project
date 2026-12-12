@@ -1,4 +1,4 @@
-"""Synthetic M0 probe that exercises only the CP-backed saver contract."""
+"""Synthetic probe that exercises only the CP-backed saver contract."""
 
 from __future__ import annotations
 

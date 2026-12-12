@@ -1,6 +1,6 @@
 """Single source for the Agent's own version and build commit.
 
-PLAN-0534: the authoritative version is ``pyproject.toml``; the installed
+The authoritative version is ``pyproject.toml``; the installed
 distribution metadata is the runtime projection of that manifest. Business
 code must never carry a version literal.
 """

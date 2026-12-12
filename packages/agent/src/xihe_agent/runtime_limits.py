@@ -1,7 +1,7 @@
-"""Run-budget / loop-guard resolution and token estimation (task-1335).
+"""Run-budget / loop-guard resolution and token estimation.
 
-Moved verbatim out of app_state.py. Names and bodies are unchanged; app_state
-re-exports them so existing imports and monkeypatch targets keep resolving.
+`app_state.py` re-exports these names and bodies unchanged, so existing
+imports and monkeypatch targets keep resolving.
 """
 
 from __future__ import annotations
@@ -41,16 +41,13 @@ class _TokenCounterProxy:
 
 _token_counter = _TokenCounterProxy()
 
-# PLAN-0492 T2.1: run-budget keys and code defaults for the `agent-config`
-# domain (mirrors CP CODE_DEFAULTS; the two must move together). The token pair
-# was re-based by task-99 on the user's 2026-11-19 ruling: current models
-# (DeepSeek/Qwen) expose a 1M context, so the 2026-10-13 calibration
-# (38303 = p95×1.5 / 51070 = 2×p95) is no longer a guardrail — task-91 measured
-# ~6.8k tokens per LLM call, i.e. 38303 was only ~5.6 calls. 500000 ≈ 73 calls;
-# the ceiling moves to 1000000 in the same batch because min(value, ceiling)
-# would otherwise clamp the new value back to 51070 and make the change a
-# no-op. turns/elapsed keep their PLAN-0492 values: only the threshold changed
-# here, never the counting rule.
+# Run-budget keys and code defaults for the `agent-config`
+# domain (mirrors CP CODE_DEFAULTS; the two must move together). Current
+# models expose a 1M context and one call costs ~6.8k tokens, so the token
+# defaults are 500000 (~73 calls) with a 1000000 ceiling:
+# `min(value, ceiling)` would otherwise clamp the default back to 51070 and
+# make it a no-op. turns/elapsed defaults are unchanged; only the token
+# threshold differs here, never the counting rule.
 _RUN_BUDGET_KEYS = {
     "runMaxTurns": "max_turns",
     "runMaxElapsedSeconds": "max_elapsed_seconds",
@@ -86,10 +83,10 @@ def _parse_budget_int(raw: str | None, fallback: int) -> int:
     return value
 
 
-# PLAN-0679 B-1: the provider-layer request fingerprint has its own workspace-level
-# switch, independent from the 0666 context-fingerprint key. Absent means enabled: the
-# development stacks have no data-worth-preserving concern (D-215), and the read side
-# already expresses "not captured" without needing a disabled/error mapping.
+# The provider-layer request fingerprint has its own workspace-level
+# switch, independent from the context-fingerprint key. Absent means enabled:
+# development stacks have no data-worth-preserving concern, and the read side
+# expresses "not captured" without needing a disabled/error mapping.
 _PROVIDER_FINGERPRINT_KEY = "providerRequestFingerprintEnabled"
 
 
@@ -115,7 +112,7 @@ def _resolve_provider_fingerprint_enabled(
     return True
 
 
-# task-103: verbatim provider audit tier. full = bodies stored, metadata = hashes only,
+# Verbatim provider audit tier. full = bodies stored, metadata = hashes only,
 # off = fingerprint only. Fail-open: unknown values keep the default (full) with a warning.
 _PROVIDER_AUDIT_KEY = PROVIDER_AUDIT_CONFIG_KEY
 
@@ -125,7 +122,7 @@ def _resolve_provider_audit_tier(
     user_overrides: dict[str, dict[str, str]] | None = None,
     workspace_overrides: dict[str, dict[str, str]] | None = None,
 ) -> str:
-    """Effective task-103 audit tier for this run (missing/unrecognized -> full)."""
+    """Effective audit tier for this run (missing/unrecognized -> full)."""
     from xihe_agent.llm.provider_audit import (
         AUDIT_TIERS,
         DEFAULT_AUDIT_TIER,
@@ -154,11 +151,11 @@ def _resolve_run_budget(
     user_overrides: dict[str, dict[str, str]] | None = None,
     workspace_overrides: dict[str, dict[str, str]] | None = None,
 ):
-    """PLAN-0492 T2.1 / PLAN-0590: effective RunBudget for this run = clamped value keys.
+    """Effective RunBudget for this run = clamped value keys.
 
     Values resolve through the run merge chain (run snapshot -> user ->
     workspace) and are clamped by the instance-only ceilings:
-    ``ceiling > 0 ? min(value, ceiling) : value`` (decision #19). Each clamp is
+    ``ceiling > 0 ? min(value, ceiling) : value``. Each clamp is
     logged as ``run_budget_clamp`` with the key origin (aligned with the
     existing ``job_timeout_clamp`` logging).
     """
@@ -184,10 +181,10 @@ def _resolve_run_budget(
                 ceiling,
             )
             resolved[value_key] = ceiling
-    # task-101 (B): accounting mode is a STRING key, so it is resolved beside the
+    # Accounting mode is a STRING key, so it is resolved beside the
     # int keys instead of through _parse_budget_int. Unknown/absent -> growth
     # (the default; field-missing providers stay fail-open and the worst case
-    # equals the pre-B rule). cumulative is the rollback switch.
+    # is a full charge). cumulative is the alternate mode.
     accounting = (entries.get("budgetAccounting") or "growth").strip().lower()
     if accounting not in ("growth", "cumulative"):
         logger.warning(
@@ -212,9 +209,8 @@ def _resolve_run_budget(
     )
 
 
-# PLAN-0493 T2.2: loop/no-progress keys and code defaults for the
-# `agent-config` domain (mirrors CP CODE_DEFAULTS; M0 calibrated 2026-10-13 —
-# all defaults kept, see PLAN-0493 evidence/m0-observed-repeats.md §2).
+# Loop/no-progress keys and code defaults for the
+# `agent-config` domain (mirrors CP CODE_DEFAULTS; all defaults kept).
 _LOOP_VALUE_KEYS = {
     "loopRepeatWarn": "repeat_warn",
     "loopRepeatRefuse": "repeat_refuse",
@@ -268,14 +264,14 @@ def _resolve_loop_guard(
     user_overrides: dict[str, dict[str, str]] | None = None,
     workspace_overrides: dict[str, dict[str, str]] | None = None,
 ):
-    """PLAN-0493 T2.2 / PLAN-0590: effective loop thresholds + exempt set for this run.
+    """Effective loop thresholds + exempt set for this run.
 
     Value keys resolve through the run merge chain (run snapshot -> user ->
     workspace) and are clamped by the instance-only ceilings
     (``ceiling > 0 ? min(value, ceiling)``, mirroring run budgets; each
     clamp logs ``loop_guard_clamp``). ``loopExemptTools`` (JSON text array)
     appends to the builtin exempt set — builtin items are structurally
-    irremovable (decision #12); an absent/invalid value falls back to the
+    irremovable; an absent/invalid value falls back to the
     builtin list with a log (schema rejects wildcards and >64 items at write).
     """
     from xihe_agent.context.loop_detection import BUILTIN_EXEMPT_TOOLS, LoopThresholds
@@ -342,11 +338,11 @@ def _model_window_tokens(
     user_overrides: dict[str, dict[str, str]] | None = None,
     workspace_overrides: dict[str, dict[str, str]] | None = None,
 ) -> int:
-    """PLAN-0341 T1.6 / PLAN-0590: the CP-issued context policy owns the window.
+    """The CP-issued context policy owns the window.
 
-    task-1203: the former second source was a bundled SDK cost table. It is gone;
-    the configured value (CP ships ``maxInputTokens`` in the ``model-config``
-    domain, defaulting to 128000) is the single source. Unknown stays 0 so the
+    The configured value is the single source:
+    CP ships ``maxInputTokens`` in the ``model-config``
+    domain, defaulting to 128000. Unknown stays 0 so the
     caller's conservative default applies — never a guessed window.
     """
     policy = _resolve_policy_for_model(model, snapshot, user_overrides, workspace_overrides)
@@ -356,7 +352,7 @@ def _model_window_tokens(
 
 
 def _estimate_input_tokens(messages: list[Any]) -> int:
-    """PLAN-294 decision #12: local estimation of the assembled input.
+    """Local estimation of the assembled input.
 
     Role: pre-call compaction signal. Provider usage remains the truth source
     that calibrates these estimates via llm_usage events.
@@ -370,7 +366,7 @@ def _estimate_input_tokens(messages: list[Any]) -> int:
 
 
 def _estimate_native_body_tokens(body: dict[str, Any]) -> int:
-    """PLAN-0416 T2.3: estimate the final serialized native request body.
+    """Estimate the final serialized native request body.
 
     The estimate covers exactly what the provider receives (tools, rendered
     history, RAG/instructions slots and the current input) and is taken before
@@ -400,7 +396,7 @@ def _content_length(content: Any) -> int:
 
 
 def _deserialize_messages(raw: list[dict[str, Any]]) -> list[Message]:
-    # PLAN-0381 T1.1: tool-history fields (pairing ids/flags) survive the
+    # Tool-history fields (pairing ids/flags) survive the
     # request-history round-trip; same reader rules as the snapshot loader.
     from xihe_agent.interfaces.context import message_from_dict
 

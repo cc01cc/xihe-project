@@ -1,6 +1,6 @@
-"""Config transport helpers: provider URL/headers, failure classification (task-1268).
+"""Config transport helpers: provider URL/headers, failure classification.
 
-Split out of `config_client.py`. Pure functions over an exception, a lease, or a
+Pure functions over an exception, a lease, or a
 `SyncReport`; no network calls. Behavior moved verbatim; `config_client`
 re-exports every name so existing importers keep working.
 """
@@ -16,7 +16,7 @@ def _classify_transport_error(exc: BaseException) -> str:
     """Name a transport failure for the operator log (no secrets, no untrusted body).
 
     Why classify the exception instead of the elapsed time: Windows takes ~2.03 s to answer
-    ECONNREFUSED on a localhost port (measured 2026-11-02), so with a sub-second startup budget
+    ECONNREFUSED on a localhost port (about 2 s), so with a sub-second startup budget
     the wait is cancelled *before* the OS reports anything — "it returned quickly" cannot mean
     "nothing is listening".
     """
@@ -35,8 +35,8 @@ def _classify_transport_error(exc: BaseException) -> str:
 def _sync_failure_verdict(report: SyncReport, error_kinds: set[str]) -> str:
     """Turn per-domain statuses + the transport errors observed into one operator-facing verdict.
 
-    `error_kinds` is a set because the domains are fetched concurrently (PLAN-0632 D32-27
-    Step 1.5), so one attempt can observe several kinds. Precedence goes from the most specific
+    `error_kinds` is a set because the domains are fetched concurrently, so one attempt
+    can observe several kinds. Precedence goes from the most specific
     OS-level cause to the most generic, so the verdict keeps naming the real reason.
     """
     statuses = {entry["status"] for entry in report.get("domains", {}).values()}

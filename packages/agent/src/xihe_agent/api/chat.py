@@ -294,7 +294,7 @@ async def chat(request: Request):
     # keep a silent drop from happening.
     path_mentions = parse_path_mentions(data.get("pathMentions"))
 
-    # The per-layer override channel is retired with the frozen Run configuration. It can
+    # The per-layer override channel is not accepted with the frozen Run configuration. It can
     # never carry a legitimate value, and accepting both shapes would recreate the
     # two-source resolution the frozen runConfig exists to remove.
     retired_fields = _retired_run_override_fields(data)

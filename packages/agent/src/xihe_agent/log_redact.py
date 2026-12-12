@@ -1,4 +1,4 @@
-"""Log redaction at the loguru serialization boundary (PLAN-196 M1)."""
+"""Log redaction at the loguru serialization boundary."""
 
 import re
 from typing import Any
@@ -23,10 +23,10 @@ _SENSITIVE_KEY = re.compile(
     re.IGNORECASE,
 )
 
-# A token-counting helper used to log `messages in token_counter: ...` /
-# `text in token_counter: ...` at DEBUG with the full payload. That library is
-# gone (task-1203), but these boundary patterns stay as the fallback for any
-# dependency that formats a message payload into the log text.
+# A token-counting helper logged `messages in token_counter: ...` /
+# `text in token_counter: ...` at DEBUG with the full payload. These boundary
+# patterns stay as the fallback for any dependency that formats a message
+# payload into the log text.
 _TOKEN_COUNTER_PAYLOAD = re.compile(
     r"(?i)((?:messages|text) in token_counter:\s*).*$",
 )
@@ -82,9 +82,8 @@ def patch_record(record: Any) -> None:
     # Cover every string leaf of the record instead of a hand-written key list: loguru 0.8.0
     # added ``record["template"]`` (the unformatted message, see _logger.py:2168) and a key
     # list written against 0.7.3 would silently miss it again the next time a version adds a
-    # field. Type-driven iteration covers message/template/function/module/name today and any
+    # field. Type-driven iteration covers message/template/function/module/name and any
     # future str field for free.
-    #
     # Deliberately NOT recursive over the whole record: ``record["exception"]`` is a
     # RecordException namedtuple and ``file``/``level``/``process``/``thread`` are namedtuple-like
     # objects with ``__slots__``. Rebuilding them as plain tuple/list would break loguru's

@@ -1,4 +1,4 @@
-"""Provider credential-lease redemption extracted from `config_client.py` (task-1268).
+"""Provider credential-lease redemption for the config client.
 
 Kept as a module function operating on the client so the persistence-free contract
 (never store the key) stays in one place. The identity credential is either a
@@ -36,7 +36,7 @@ async def redeem_provider_lease(
         raise ValueError("provider lease redeem requires a run Lease or service token")
     if request_id:
         headers["X-Request-Id"] = request_id
-    # Internal CP only: never read env proxies (PLAN-0539).
+    # Internal CP only: never read env proxies.
     async with httpx.AsyncClient(trust_env=False) as client:
         response = await client.post(
             f"{self.cp_url}/internal/v1/provider-leases/redeem",

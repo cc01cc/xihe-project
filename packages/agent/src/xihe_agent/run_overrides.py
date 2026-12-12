@@ -1,7 +1,7 @@
-"""Support module split out of `app_state.py` (task-1335).
+"""Run-scoped override resolution: tool timeouts, usage logging, rejected keys.
 
-Moved verbatim; the original module re-exports these names so existing
-imports keep resolving.
+`app_state.py` re-exports these names, so existing import paths keep
+resolving.
 """
 
 from __future__ import annotations
@@ -27,9 +27,9 @@ def _log_token_usage(result: Any) -> None:
 
 
 def _retired_run_override_fields(payload: Any) -> tuple[str, ...]:
-    """task-1860: the per-layer override channel is retired, so its presence is a contract error.
+    """The per-layer override channel is rejected, so its presence is a contract error.
 
-    Keeping a parser here would recreate the exact two-source resolution this card removes.
+    Parsing it here would recreate the two-source resolution this module forbids.
     """
     if not isinstance(payload, dict):
         return ()
@@ -37,7 +37,7 @@ def _retired_run_override_fields(payload: Any) -> tuple[str, ...]:
 
 
 def _normalize_tool_timeouts(raw: Any) -> dict[str, int]:
-    """PLAN-0308 T1.9（决策 #27/#28）：per-call 原始值（CP 已校验并回传）。
+    """per-call 原始值（CP 已校验并回传）。
 
     本模块不改写、不计算；非正整数（CP 不会产生）的条目忽略并告警。
     """

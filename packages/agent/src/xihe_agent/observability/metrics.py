@@ -1,6 +1,6 @@
 """Agent-owned Prometheus metrics and the loopback-only ``/metrics`` route.
 
-Emit-point discipline (task-1151 requirement 3): provider-attempt outcomes are
+Emit-point discipline: provider-attempt outcomes are
 counted here because the Agent is where those attempts happen. Tool execution is
 counted by Runtime and end-to-end runs by CP; this module must not duplicate
 either.

@@ -43,7 +43,7 @@ class RunConfigSnapshot:
         user_overrides: Mapping[str, Mapping[str, str]] | None = None,
         workspace_overrides: Mapping[str, Mapping[str, str]] | None = None,
     ) -> dict[str, str]:
-        """Snapshot -> user overrides -> workspace overrides (decision #3)."""
+        """Snapshot -> user overrides -> workspace overrides."""
         merged = self.domain_entries(domain)
         if user_overrides:
             merged.update(user_overrides.get(domain, {}))

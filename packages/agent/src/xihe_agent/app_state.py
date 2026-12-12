@@ -1,6 +1,6 @@
 """Agent process-wide singletons, env constants, and shared helpers.
 
-PLAN-0473 M1 (spec/agent-module-boundaries.md): `main.py` narrows to the app
+Module boundary: `main.py` is the app
 composition root; the module-level runtime objects (clients, tools, cancel
 registry, RAG components, readiness/config state) and the pure helpers shared
 by route modules live here. Ownership and refresh semantics are moved verbatim;
@@ -57,8 +57,8 @@ from xihe_agent.run_overrides import (
     _retired_run_override_fields,
 )
 
-# task-1335: run-budget / loop-guard / token-estimation helpers moved to
-# runtime_limits; re-exported so existing imports and monkeypatch targets
+# Run-budget / loop-guard / token-estimation helpers live in runtime_limits;
+# re-exported so existing imports and monkeypatch targets
 # (app_state._resolve_run_budget, app_state._RUN_BUDGET_KEYS, ...) keep resolving.
 from xihe_agent.runtime_limits import (  # noqa: F401 - re-exported
     _LOOP_CEILING_KEYS,
@@ -157,13 +157,13 @@ def _parse_recover_session_ids() -> list[str]:
     return [s.strip() for s in raw.split(",") if s.strip()]
 
 
-# PLAN-0660 M5-C (T5.14): the ask_user primitive is a sibling singleton, never the approval
+# The ask_user primitive is a sibling singleton, never the approval
 # waiter — the two tools keep separate pending maps and separate event types.
 user_question_tool = UserQuestionTool()
 
 
-# PLAN-0588: one MCP tool context per workspace (replaces the process-bound
-# singleton). All readers go through the shard registry.
+# One MCP tool context per workspace; all readers go through the shard
+# registry.
 mcp_shard_registry = ShardedMcpRegistry()
 CP_API_TOKEN = resolve_service_token()
 config_client = ConfigClient(
@@ -180,7 +180,7 @@ cp_event_store_client = CPEventStoreClient(base_url=CP_URL)
 context_provider = EventSourcedContextProvider(cp_context_service_client)
 crash_recovery = CrashRecovery(cp_event_store_client)
 
-# PLAN-290 M0.3: active-run cancel registry shared by /chat stream and
+# Active-run cancel registry shared by /chat stream and
 # POST /internal/v1/agent/runs/{runId}/cancel (CP forwards from chat cancel).
 run_cancel_registry = RunCancelRegistry()
 
@@ -205,14 +205,14 @@ def _derive_llm_ready(
     required_status: str = llm_domain["status"] if llm_domain else "unknown"
     if required_status in {"unreachable", "unauthorized", "invalid_response"}:
         return "unknown", None
-    # task-925 fake-green guard: a reachable CP that answers `source=default`
+    # Fake-green guard: a reachable CP that answers `source=default`
     # supplied no business config. Reporting ready here would let CP gate chat on
     # a provider/model that only exist as code defaults — the readiness answer
     # must stay degraded until the domain is actually configured.
     if llm_domain and llm_domain.get("source") in (None, "", "default"):
         return "missing_credentials", None
     if not config.provider:
-        # PLAN-0504 decision #10: no profile (and no explicit env identity) —
+        # No profile (and no explicit env identity) —
         # no implicit default. Readiness fails closed and maps to
         # LLM_NOT_CONFIGURED via _llm_readiness_error_code.
         return "missing_credentials", None
@@ -221,15 +221,15 @@ def _derive_llm_ready(
 
     provider_info = catalog.get("providers", {}).get(config.provider)
     if not isinstance(provider_info, dict):
-        # PLAN-0307 T2.13: no instance-level fallback credential for this
-        # provider (BYOK, decision #37). Credential readiness is per-run via the
+        # No instance-level fallback credential for this
+        # provider (BYOK). Credential readiness is per-run via the
         # provider connection lease and is enforced at /internal/v1/agent/chat;
         # service readiness itself must not depend on instance keys.
         return "ready", None
 
     provider_status = provider_info.get("status")
     if provider_status == "missing_credentials":
-        # Defensive contract mapping (review 2026-09-12): current catalog
+        # Defensive contract mapping: current catalog
         # sources only emit keyed providers, so this status is not produced by
         # the present call chain. It stays because `missing_credentials` is part
         # of the documented llmReady contract (AGENTS.md) and keeps cross-version
@@ -292,10 +292,10 @@ def get_model_catalog() -> dict[str, Any]:
 def _classify_llm_exception(error: Exception) -> tuple[str, str, bool]:
     """Map provider failures to safe, stable client-facing error semantics.
 
-    task-27/Q-45: the mapping itself is the shared table in
+    The mapping itself is the shared table in
     ``xihe_agent.llm.error_classification``. This provider-direct bypass (judge / worker /
-    summarize) used to carry its own hand-written chain, so a provider overflow
-    reported here could never become CONTEXT_OVERFLOW while the raw-httpx sender
+    summarize) uses that single decision, so the same failure body is classified
+    identically here and in the raw-httpx sender. Only the exception object is read
     reported something else for the same body. Only the exception object is read
     here; the decision is shared, one implementation.
     """
@@ -319,7 +319,7 @@ def _classify_llm_exception(error: Exception) -> tuple[str, str, bool]:
 
 
 async def _get_mcp_tools(workspace_id: str | None) -> list[Any]:
-    """Load the MCP tools of the run's own workspace shard (PLAN-0588 I2)."""
+    """Load the MCP tools of the run's own workspace shard."""
     if not workspace_id:
         return []
 
@@ -346,7 +346,7 @@ async def _get_tools_for_mode(
     if tool_mode == "workspace" and not workspace_id:
         raise RuntimeError("workspaceId is required for workspace tool mode")
     if run_headers:
-        # task-2227: discovery under this Run's grant, not the shard's unscoped catalog.
+        # Discovery happens under this Run's grant, not the shard's unscoped catalog.
         try:
             return await mcp_shard_registry.discover_for_run(workspace_id, run_headers)
         except Exception as e:
@@ -363,7 +363,7 @@ def get_llm_initialization_status() -> dict[str, Any]:
     return {
         "provider": llm_config.provider,
         "model": llm_config.model,
-        # Readiness-derived (PLAN-0307 T2.13): credentials are per-run leases
+        # Readiness-derived: credentials are per-run leases
         # under BYOK, so status must not inspect the instance API key.
         "configured": _llm_ready == "ready",
         "readiness": _llm_ready,
@@ -378,7 +378,7 @@ def _resolve_policy_for_model(
     user_overrides: dict[str, dict[str, str]] | None = None,
     workspace_overrides: dict[str, dict[str, str]] | None = None,
 ):
-    """PLAN-0341 T1.6 / PLAN-0590: effective model-config for this run."""
+    """Effective model-config for this run."""
     from xihe_agent.context_policy import resolve_context_policy
 
     entries = snapshot.merge("model-config", user_overrides, workspace_overrides)

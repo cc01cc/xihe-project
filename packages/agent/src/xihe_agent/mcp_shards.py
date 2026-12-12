@@ -1,7 +1,7 @@
-"""Support module split out of `app_state.py` (task-1335).
+"""Per-workspace MCP shard registry and CP endpoint resolution.
 
-Moved verbatim; the original module re-exports these names so existing
-imports keep resolving.
+`app_state.py` re-exports these names, so existing import paths keep
+resolving.
 """
 
 from __future__ import annotations
@@ -34,7 +34,7 @@ def get_int_env(name: str, default: int) -> int:
 def resolve_cp_url(env: dict[str, str] | None = None) -> str:
     """Resolve the CP base URL with an explicit, testable precedence.
 
-    task-925: the stack launcher derives `XIHE_CP_URL` from the SAME stack's cp
+    The stack launcher derives `XIHE_CP_URL` from the SAME stack's cp
     port (stack-2 -> 12641), so the Agent must never fall back to stack-1's 12631
     just because only `XIHE_CP_PORT` was injected. Precedence is:
     `XIHE_CP_URL` > `XIHE_CP_PORT` > 12631 (stack-1 baseline).
@@ -85,7 +85,7 @@ class McpShard:
 
 
 class ShardedMcpRegistry:
-    """Per-workspace MCP tool contexts (PLAN-0588, spec §2/§3).
+    """Per-workspace MCP tool contexts (spec §2/§3).
 
     I3a: one ``asyncio.Lock`` per workspace (``setdefault`` + double-check inside
     the lock); registry-level
@@ -105,13 +105,13 @@ class ShardedMcpRegistry:
         factory: Any = None,
     ):
         self._shards: OrderedDict[str, McpShard] = OrderedDict()
-        # R3 hardening (2026-10-31): weak values, so a lock entry can never
+        # Lock entries hold weak values, so a lock entry can never
         # outlive the calls that hold it. With a strong dict, a failed discovery
         # or an unknown-workspace ``/reinit`` (``workspaceId`` accepts any
         # string) created a Lock and returned, leaving an entry indefinitely —
         # only shard eviction pruned the table. A weak map self-prunes as soon
         # as the last holder returns, and a concurrent waiter holds a strong
-        # reference, so waiters keep the *same* Lock object and R1 per-workspace
+        # reference, so waiters keep the *same* Lock object and per-workspace
         # serialization still holds. (Popping the lock by hand in the failure
         # branch would orphan a queued waiter, letting a third caller create a
         # second Lock for the same workspace.)
@@ -209,7 +209,7 @@ class ShardedMcpRegistry:
         workspace_id: str,
         headers: dict[str, str] | None = None,
     ) -> McpShard:
-        """Return this workspace's shard, discovering it under its own lock (R1)."""
+        """Return this workspace's shard, discovering it under its own lock."""
         self._evict_idle()
         shard = self._shards.get(workspace_id)
         if shard is not None:
@@ -217,7 +217,7 @@ class ShardedMcpRegistry:
             return shard
 
         lock = self._locks.setdefault(workspace_id, asyncio.Lock())
-        async with lock:  # R1: only this workspace serializes here
+        async with lock:  # Only this workspace serializes here
             shard = self._shards.get(workspace_id)  # double-check inside the lock
             if shard is not None:
                 self.touch(workspace_id)
@@ -225,7 +225,7 @@ class ShardedMcpRegistry:
             manager = self._factory(workspace_id)
             started = time.monotonic()
             try:
-                # R2: no registry-level lock is held across this await.
+                # No registry-level lock is held across this await.
                 await manager.initialize(workspace_id=workspace_id, headers=headers)
             except Exception:
                 # Failure semantics ①: nothing stored, cached or throttled.
@@ -289,7 +289,7 @@ class ShardedMcpRegistry:
         self._shards.move_to_end(workspace_id)
         while len(self._shards) > self._max_shards:
             evicted, _ = self._shards.popitem(last=False)
-            self._locks.pop(evicted, None)  # R3: lock entries never outlive shards
+            self._locks.pop(evicted, None)  # Lock entries never outlive shards
             logger.info(
                 "[LIFECYCLE] service=agent event=mcp_shard_evicted reason=max_shards workspaceId={} shards={}",
                 evicted,

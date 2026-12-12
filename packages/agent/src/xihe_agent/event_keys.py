@@ -35,8 +35,6 @@ ASSISTANT_RESPONDED: EventKey[EventType] = EventKey("assistant.responded", "chat
 TOOL_CALLED: EventKey[EventType] = EventKey("tool.called", "tool", "agent_event")
 TOOL_RESULT_RECORDED: EventKey[EventType] = EventKey("tool.result", "tool", "agent_event")
 
-# task-1660: canonical log key retiring the BL-303 alias `agent_context_truncated`
-# (alias window closed 2026-11-19).
 CONTEXT_TRUNCATED = EventKey("context_truncated", "context", "log")
 
 

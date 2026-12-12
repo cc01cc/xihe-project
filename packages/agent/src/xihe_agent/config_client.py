@@ -23,18 +23,15 @@ CONFIG_DOMAINS = (
 # Domains required for the Agent to become llm-ready (fail-closed otherwise).
 REQUIRED_DOMAINS = ("model-config",)
 
-# PLAN-0632 D32-27 Step 1: the STARTUP-ONLY config-sync budget.
-#
-# Measured 2026-11-02 (PLAN-0632 T1, packaged Agent): with the CP reachable the startup sync
+# The STARTUP-ONLY config-sync budget.
+# Measured on a packaged Agent: with the CP reachable the startup sync
 # costs 0.025 s; with the CP absent the shared defaults (3 s per domain x 3 attempts, 1 s + 2 s
 # backoff) cost **58.46 s** before the Agent degrades — which the user experiences as a black
 # screen and "the program is hung".
-#
 # These constants are deliberately SEPARATE from those defaults. Raising the shared retry
 # behaviour to a small budget would turn "the CP was 1 s slow" into a permanent startup failure
 # on the periodic refresh path, so the startup caller passes them explicitly instead
 # (`main._sync_config`, called with reason="startup").
-#
 # Budget arithmetic: 2 rounds of one per-domain budget + 1 s backoff. Domains are fetched
 # concurrently, so a refused localhost connect is paid once per round rather than once per domain.
 STARTUP_CONFIG_TIMEOUT_S = 0.8
@@ -45,7 +42,7 @@ STARTUP_CONFIG_RETRIES = 2
 class ConfigClient:
     """Fetches and caches the **effective** config from CP ConfigService.
 
-    PLAN-0307 decision #19 (layer encapsulation): the Agent never selects layers.
+    Layer encapsulation: the Agent never selects layers.
     CP resolves `env > workspace > user > instance > code default` server-side and
     returns a single merged value set per domain (plus `revision` and `source`).
 
@@ -53,7 +50,7 @@ class ConfigClient:
     instance/readiness consumers. Each Run's configuration arrives frozen from CP
     with its dispatch; this client never resolves run configuration.
 
-    Credentials are deliberately absent from this client (decision #21): config
+    Credentials are deliberately absent from this client: config
     `model-config` carries only non-secret parameters. Provider keys come from
     the per-run lease (`redeem_provider_lease`) and remain inside CP.
     """
@@ -72,7 +69,7 @@ class ConfigClient:
             "refreshed": False,
             "degraded": [],
         }
-        # PLAN-0632 D32-27 Step 1: transport failure kinds observed in the current attempt, for the
+        # Transport failure kinds observed in the current attempt, for the
         # operator log only. A set (not a single value) because all domains are fetched
         # concurrently, so several fetches record a kind at once. Cleared per sync attempt.
         self._last_transport_error_kinds: set[str] = set()
@@ -80,13 +77,13 @@ class ConfigClient:
     async def sync(self, timeout_s: float | None = None) -> SyncReport:
         """Refresh all effective domains.
 
-        `timeout_s` caps ONE domain fetch. It is only used by the startup path (PLAN-0632
-        D32-27 Step 1); the default `None` keeps the shared per-request `timeout=3` in
+        `timeout_s` caps ONE domain fetch. It is only used by the startup path;
+        the default `None` keeps the shared per-request `timeout=3` in
         `_fetch_effective` for the periodic refresh.
         """
-        # CFG-2: seed the staged snapshot from the current cache so that a
+        # Seed the staged snapshot from the current cache so that a
         # transient failure of a non-required domain keeps its last known-good
-        # values. The old code replaced the cache wholesale, silently dropping
+        # values. A wholesale replacement would silently drop
         # (e.g.) rag/embedding/agent-config settings on a single blip.
         self._last_transport_error_kinds.clear()
         staged: dict[str, dict[str, str]] = {domain: dict(entries) for domain, entries in self._effective_cache.items()}
@@ -94,20 +91,18 @@ class ConfigClient:
         revisions: list[str] = []
         degraded: list[str] = []
 
-        # Internal CP only: never read env proxies (PLAN-0539) — `trust_env`
+        # Internal CP only: never read env proxies — `trust_env`
         # parses NO_PROXY entries and a malformed one aborts construction.
         async with httpx.AsyncClient(trust_env=False) as client:
             headers = {"Authorization": f"Bearer {self.api_token}"}
             # The domains are independent reads against the same CP, so fetch them concurrently.
             # A Windows connect-refusal latency is therefore paid once per round, not once per
             # domain.
-            #
             # Why nothing here needs a serial slot: no domain's *fetch* consumes another domain's
             # result. `model-config` matters only for the fail-closed decision, which is evaluated
             # after the batch from `domain_results` (see REQUIRED_DOMAINS below), and the revision
             # is computed from everything at the end. If a future domain needs another's value to
             # build its request, keep it out of this gather and document why at that call site.
-            #
             # `return_exceptions=True`: one broken domain must not cancel the others. An
             # exception is folded into exactly the transport-failure shape, so the downstream
             # fail-closed/degraded path is byte-for-byte the same as the serial version.
@@ -332,7 +327,7 @@ class ConfigClient:
         return await self._sync_attempts(max_retries, None)
 
     async def sync_with_retry_budget(self, max_retries: int, timeout: float) -> SyncReport:
-        """PLAN-0632 D32-27 Step 1: startup entry point with an explicit per-domain budget.
+        """Startup entry point with an explicit per-domain budget.
 
         Failure semantics are identical to `sync_with_retry` — the caller still converges to
         `degraded` (fail-closed), never "up with empty config".

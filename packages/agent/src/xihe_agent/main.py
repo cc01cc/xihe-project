@@ -1,7 +1,7 @@
 """
 xihe-agent: FastAPI app composition root.
 
-PLAN-0473 M1 (spec/agent-module-boundaries.md): HTTP routes and request
+Module boundaries: HTTP routes and request
 schemas live in `xihe_agent.api.*` (grouped by domain); process-wide runtime
 singletons, env constants, and shared helpers live in `xihe_agent.app_state`.
 This module keeps only: logging setup, config refresh orchestration, app
@@ -68,7 +68,7 @@ async def _poll_runtime_config() -> None:
     while True:
         try:
             report = await reload_runtime_config(reason="periodic")
-            # task-925: a periodic refresh that succeeds after the startup attempt
+            # A periodic refresh that succeeds after the startup attempt
             # lost the CP race must be able to promote PENDING -> READY. Without this
             # the process stayed pending forever (health showed loads=0, every domain
             # source=default) even though CP had been answering for hours.
@@ -89,14 +89,14 @@ async def _poll_runtime_config() -> None:
 
 
 async def _sync_config(reason: str) -> SyncReport:
-    """The single place that decides the config-sync budget (PLAN-0632 D32-27 Step 1).
+    """The single place that decides the config-sync budget.
 
     Two reasons use the bounded startup budget (`STARTUP_CONFIG_*`): `startup` and `lazy` (the
-    single-flight load triggered by the first request that needs config, Step 2). Both must be
-    cheap because a user is waiting on them: measured 58.46 s with the shared defaults vs 2.65 s
-    now. Periodic refresh keeps the shared defaults (3 s per domain, 3 attempts) so a momentarily
-    slow CP is retried instead of being declared dead — which is exactly why those defaults are
-    untouched and the budget is passed here.
+    single-flight load triggered by the first request that needs config). Both must be
+    cheap because a user is waiting on them: the shared defaults can spend about a
+    minute, while the startup budget converges in seconds. Periodic refresh keeps the
+    shared defaults (3 s per domain, 3 attempts) so a momentarily slow CP is retried
+    instead of being declared dead — which is exactly why the budget is passed here.
 
     Failure semantics are unchanged: this returns whatever report the client produced, and the
     caller converges to `degraded` (fail-closed) rather than "up with empty config".
@@ -120,7 +120,7 @@ async def reload_runtime_config(reason: str) -> SyncReport:
         if report.get("refreshed"):
             staged_llm_config = LLMConfig.from_config_client(config_client)
             staged_catalog = await fetch_model_catalog(config_client)
-            # PLAN-0307 T2.15 (decision #23): `logging.levelAgent` is hot-applied
+            # `logging.levelAgent` is hot-applied
             # on every refreshed snapshot; env stays the startup bootstrap only.
             await _apply_cp_log_level()
         else:
@@ -141,7 +141,7 @@ async def reload_runtime_config(reason: str) -> SyncReport:
         if cc_user_name := config_client.get("agent-profile", "userName"):
             state.AGENT_USER_NAME = cc_user_name
         state._agent_status = "ok" if staged_ready == "ready" else "degraded"
-        # PLAN-0341 T1.6: rebuild TokenCounter when tokenizerRef is configured.
+        # Rebuild TokenCounter when tokenizerRef is configured.
         try:
             default_model = staged_llm_config.model if staged_llm_config else None
             # Process-level refresh only: the tokenizer reference is an instance
@@ -169,7 +169,7 @@ async def reload_runtime_config(reason: str) -> SyncReport:
         return report
 
 
-# PLAN-0632 D32-27 Step 2: the single-flight lazy loader IS the runtime-snapshot refresh, so a
+# The single-flight lazy loader IS the runtime-snapshot refresh, so a
 # lazy load applies exactly the same atomic swap as startup/periodic — one code path, no second
 # notion of "config applied". `reason="lazy"` selects the bounded budget in `_sync_config`.
 config_state.set_loader(lambda: reload_runtime_config(reason="lazy"))
@@ -186,18 +186,16 @@ async def lifespan(app: FastAPI):
         CP_URL,
     )
 
-    # PLAN-0632 D32-27 Step 2 — startup is NOT atomic any more, and that is the contract.
-    #
+    # Startup is NOT atomic, and that is the contract.
     # Invariant (see `xihe_agent/config_state.py`): the process is allowed to accept traffic
-    # before its business config is usable. Startup makes ONE bounded attempt (2.65 s, see
+    # before its business config is usable. Startup makes ONE bounded attempt (see
     # `_sync_config`); success leaves the machine READY, failure leaves it PENDING so that the
     # first request which actually needs config triggers a single-flight load. Requests that
     # arrive while config is unusable fail closed with `CONFIG_UNAVAILABLE` — they never run on
     # half-loaded config, and the health face reports `configState` instead of pretending ready.
-    #
-    # Do not "restore atomicity" by awaiting the load here behind a hard failure: that is what
-    # produced the 58 s black screen, and it makes a CP restart permanently fatal to this process
-    # instead of a recoverable PENDING -> READY transition.
+    # Do not "restore atomicity" by awaiting the load here behind a hard failure: that is
+    # what produces a black screen on a slow CP, and it makes a CP restart permanently
+    # fatal to this process instead of a recoverable PENDING -> READY transition.
     try:
         startup_report = await reload_runtime_config(reason="startup")
         config_state.note_startup_result(startup_report)
@@ -263,7 +261,7 @@ app.include_router(approval_router)
 app.include_router(user_question_router)
 app.include_router(template_probe_router)
 
-# PLAN-0510 T0.5: expose the synthetic saver probe only under the exact
+# Expose the synthetic saver probe only under the exact
 # isolated host E2E profile; ordinary dev and production exclude this route.
 if (
     os.getenv("XIHE_ENV") == "dev"
@@ -274,7 +272,7 @@ if (
 
     app.include_router(checkpoint_probe_router)
 
-# PLAN-0510 checkpoint-resume E2E: expose destructive failpoints only to the
+# Expose destructive failpoints only to the
 # exact isolated Host spec, never to ordinary dev or production processes.
 if (
     os.getenv("XIHE_ENV") == "dev"
@@ -362,9 +360,9 @@ async def internal_problem_handler(request: Request, exc: Exception) -> JSONResp
 
 
 if __name__ == "__main__":
-    # PLAN-0307 T3.5: CLI --set is the highest-priority config layer.
+    # CLI --set is the highest-priority config layer.
     load_project_env(parse_cli_overrides(sys.argv[1:]))
-    # PLAN-0307 T3.4: reject dangerous factory defaults in prod (WARN in dev/test).
+    # Reject dangerous factory defaults in prod (WARN in dev/test).
     enforce_security_defaults()
 
     import uvicorn
@@ -378,8 +376,8 @@ if __name__ == "__main__":
         state.llm_config.provider,
         CP_URL,
     )
-    # task-226: dev-only hot reload. Default behaviour is **byte-identical** — with
-    # `XIHE_AGENT_RELOAD` unset/false, `reload` is False exactly as before. Two gates keep it
+    # Dev-only hot reload. Default behaviour is **byte-identical** — with
+    # `XIHE_AGENT_RELOAD` unset/false, `reload` is False. Two gates keep it
     # narrow: the opt-in variable AND `XIHE_ENV=dev`, so a prod start can never turn it on
     # (fail-closed). The reloader child process imports `xihe_agent.main:app`, and it inherits
     # the parent's os.environ — that is why `load_project_env()` above must stay where it is.
