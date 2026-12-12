@@ -109,11 +109,9 @@
         ]
       },
       "mode": "enforce",
-      "command": "node packages/ui/node_modules/oxlint/bin/oxlint packages/xhkit/src packages/xihe-cli packages/pkg && node packages/ui/node_modules/oxlint/bin/oxlint packages/devkit-core/src -c .oxlintrc.json -D no-console && node packages/ui/node_modules/oxlint/bin/oxlint packages/devkit-core/test packages/devkit-core/scripts -c .oxlintrc.json",
+      "command": "node packages/ui/node_modules/oxlint/bin/oxlint packages/xhkit/src packages/xihe-cli packages/pkg",
       "commands": [
-        "node packages/ui/node_modules/oxlint/bin/oxlint packages/xhkit/src packages/xihe-cli packages/pkg",
-        "node packages/ui/node_modules/oxlint/bin/oxlint packages/devkit-core/src -c .oxlintrc.json -D no-console",
-        "node packages/ui/node_modules/oxlint/bin/oxlint packages/devkit-core/test packages/devkit-core/scripts -c .oxlintrc.json"
+        "node packages/ui/node_modules/oxlint/bin/oxlint packages/xhkit/src packages/xihe-cli packages/pkg"
       ]
     },
     {

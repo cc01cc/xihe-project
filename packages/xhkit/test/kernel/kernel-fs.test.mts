@@ -15,7 +15,7 @@ import {
 } from '../../src/lib/kernel/fs.mts';
 
 function tempDir(t) {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'devkit-core-1143-'));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'xhkit-1143-'));
     t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
     return dir;
 }
