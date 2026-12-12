@@ -1,8 +1,8 @@
 """Offline provider model defaults and profile/modelParams parsing.
 
-Split out of `llm/base.py` (task-1268) so the `LLMConfig` model and the
-provider-defaults table no longer cohabit one module. Behavior moved verbatim;
-`llm.base` re-exports every public name below so existing imports stay valid.
+Lives apart from `llm/base.py` so the `LLMConfig` model and the
+provider-defaults table stay in separate modules;
+`llm.base` re-exports every public name below, so existing imports stay valid.
 """
 
 import json
@@ -16,7 +16,7 @@ from loguru import logger
 ProviderName = str
 
 def parse_llm_profile(raw: str | None) -> dict[str, str] | None:
-    """Parse the whole `model-config` profile unit (PLAN-0504).
+    """Parse the whole `model-config` profile unit.
 
     Returns the validated ``{providerId, connectionKey, model}`` unit, or
     ``None`` when absent/blank/malformed. A malformed stored value degrades to
@@ -50,7 +50,7 @@ def parse_llm_profile(raw: str | None) -> dict[str, str] | None:
 
 
 def parse_model_params(entries: Mapping[str, str], model: str) -> dict[str, float | int] | None:
-    """Resolve this model's sampling overrides from the `modelParams` layer map (PLAN-0523).
+    """Resolve this model's sampling overrides from the `modelParams` layer map.
 
     `modelParams` is a layer-scoped ``Record<模型名, {maxTokens?, temperature?, timeout?}>``
     (decisions #9/#12/#14): whole-domain replacement at the writing layer, looked up
@@ -92,11 +92,11 @@ def parse_model_params(entries: Mapping[str, str], model: str) -> dict[str, floa
     return overrides or None
 
 
-# PLAN-0531 decision #3: this table is the **single** product-default model
+# This table is the **single** product-default model
 # definition. ``model`` is consumed **exclusively** by
 # :meth:`LLMConfig.from_env` (offline / dev path). :meth:`from_entries` must
 # never read it — the runtime identity comes from the ``model-config.profile``
-# unit (PLAN-0504, decision #10). Provider endpoints are not Agent configuration:
+# unit. Provider endpoints are not Agent configuration:
 # CP owns endpoint selection through the dispatch lease.
 PROVIDER_DEFAULTS: dict[str, dict[str, Any]] = {
     "deepseek": {

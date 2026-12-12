@@ -1,7 +1,7 @@
-"""SSE stream parser: provider event lines -> NativeResponse (task-1268).
+"""SSE stream parser: provider event lines -> NativeResponse.
 
-Split out of `llm/api_sender.py`. Pure state machine; no transport, no retry.
-Behavior moved verbatim.
+Lives beside `llm/api_sender.py`. Pure state machine; no transport, no retry.
+No provider-name guessing.
 """
 
 from __future__ import annotations
@@ -63,7 +63,7 @@ class StreamParser:
             # omits optional fields (`choices`, `role`, `content`, `tool_calls`,
             # `function`, per-fragment `name`/`arguments`); a present null means
             # "absent", while every other wrong type stays rejected
-            # (PLAN-0493 T0.2 approved minimal-patch class).
+            # (diagnosis-driven minimal-patch class).
             if "usage" in data and data["usage"] is not None:
                 self.usage = _object(data["usage"])
             choices = _array(data.get("choices"), nullable=True)
@@ -78,12 +78,12 @@ class StreamParser:
             text = delta.get("content") or ""
             _text(text)
             self.message["content"] += text
-            # PLAN-0761 (BL-555): OpenAI-compatible reasoning models (DeepSeek-R1, QwQ,
+            # OpenAI-compatible reasoning models (DeepSeek-R1, QwQ,
             # MiMo, GLM-think, ...) carry the thinking chain in `reasoning_content`; it is
             # optional in the wire spec, so an absent/None value means "no reasoning this
             # chunk" and every other non-string shape stays rejected (same rule as
             # `_array(..., nullable=True)` above). Without this the whole non-Anthropic
-            # route would have no reasoning carrier at all - the exact gap BL-555 records.
+            # route would have no reasoning carrier at all.
             reasoning_value = delta.get("reasoning_content")
             if reasoning_value is not None:
                 reasoning = _text(reasoning_value)

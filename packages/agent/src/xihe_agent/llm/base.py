@@ -89,7 +89,7 @@ def _normalize_message_dict(message: Mapping[str, Any]) -> Mapping[str, Any]:
     return message
 
 
-# PLAN-0371 (BL-19): only Anthropic needs the replayed thinking chain on tool turns;
+# Only Anthropic needs the replayed thinking chain on tool turns;
 # every other wire route gets assistant reasoning stripped before it leaves the process.
 _ANTHROPIC_ROUTE_MARKERS = ("anthropic/", "claude/", "claude-")
 
@@ -108,7 +108,7 @@ def _keeps_reasoning(model: str, *route_values: str) -> bool:
 
 
 def _strip_reasoning_content(messages: Sequence[BaseMessage]) -> list[BaseMessage]:
-    """Drop replayed reasoning from assistant messages (PLAN-0371 / BL-19).
+    """Drop replayed reasoning from assistant messages.
 
     Only the ``reasoning_content`` key is removed; every other ``additional_kwargs``
     entry, the message order and the content shape stay untouched.
@@ -147,14 +147,14 @@ class LLMConfig(BaseModel):
 
     @classmethod
     def from_env(cls) -> "LLMConfig":
-        """Offline fallback only (PLAN-0307 T1.3).
+        """Offline fallback only.
 
         The primary path is :meth:`from_config_client` (CP effective config).
         This constructor is used **only** when CP config is unavailable/not
         provided (`config or LLMConfig.from_env()`), and its env keys are
         deliberately *not* part of the SSOT config registry — see the
         env↔config key mapping table in
-        `internal/A03-xihe/docs/config-architecture-2026-09.md` §2.5.
+        env↔config key mapping table in `spec/config-env-target`.
         """
         provider_str = os.getenv("XIHE_LLM_PROVIDER", "")
         model = os.getenv("XIHE_MODEL", "")
@@ -182,26 +182,24 @@ class LLMConfig(BaseModel):
 
     @classmethod
     def from_entries(cls, entries: Mapping[str, str]) -> "LLMConfig":
-        """Build from the `model-config` effective entries (PLAN-0504).
+        """Build from the `model-config` effective entries.
 
-        PLAN-0307 T2.7: per-run overrides are merged into a run-local entry map
+        Per-run overrides are merged into a run-local entry map
         by the caller; this method stays pure and never writes back.
 
-        The only identity source is the whole `profile` unit; the legacy
-        `defaultProvider`/`defaultModel`/`{provider}Model` reads and the
-        config-layer base URLs are retired (no compat). With no profile there
-        is no implicit default — the provider stays empty so readiness is
-        fail-closed (decision #10). The offline env path stays in
+        The only identity source is the whole `profile` unit; `defaultProvider`,
+        `defaultModel`, `{provider}Model` and the config-layer base URLs are not
+        read. With no profile there is no implicit default — the provider stays
+        empty so readiness is fail-closed. The offline env path stays in
         :meth:`from_env`.
         """
         profile = parse_llm_profile(entries.get("profile"))
         provider = profile["providerId"] if profile else ""
         model = profile["model"] if profile else ""
 
-        # PLAN-0523 T3.6 (决策 #13): the layer-global sampling keys
-        # (timeout/maxTokens/temperature) are retired with the CP schema keys
-        # and the V69 cleanup migration — no compat reads. Sampling overrides
-        # come only from the per-model `modelParams` map (parse_model_params).
+        # The layer-global sampling keys
+        # (timeout/maxTokens/temperature) are not read. Sampling overrides come
+        # only from the per-model `modelParams` map (parse_model_params).
         return cls(
             provider=provider,
             model=model,
@@ -302,10 +300,9 @@ class MockChatModel(BaseChatModel, LLMProvider):
 def create_llm(config: LLMConfig | None = None) -> "MockChatModel":
     """Build a local chat model for offline/dev paths.
 
-    task-1203: real chat egress is CP-mediated (`ApiChatModel` + `ApiSender`), so
-    there is no provider SDK model left to build here. Non-mock providers have no
-    local transport any more — asking for one is a wiring error, not a fallback
-    (D-1953). Mock stays for tests and offline runs.
+    Real chat egress is CP-mediated (`ApiChatModel` + `ApiSender`), so
+    there is no provider SDK model to build here. Non-mock providers have no
+    local transport — asking for one is a wiring error, not a fallback.
     """
     cfg = config or LLMConfig.from_env()
     if cfg.provider == "mock":

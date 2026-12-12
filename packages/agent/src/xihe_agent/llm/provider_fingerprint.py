@@ -1,24 +1,24 @@
-"""PLAN-0679 T1.1: canonical JSON serialization + sha256 for provider request fingerprints.
+"""Canonical JSON serialization + sha256 for provider request fingerprints.
 
-Design D3 (PLAN-0679): sha256 over explicit canonical JSON, reusing the PLAN-0666 D6 rules
-(CP side: ``ContextFingerprintCalculator``). This module is the Python equivalent; byte-level
+sha256 over explicit canonical JSON, with the same canonicalization rules as the
+CP-side ``ContextFingerprintCalculator``. This module is the Python equivalent; byte-level
 identity with the Java implementation is explicitly NOT required (different outbound objects,
 no cross-comparison). What IS required — and what the tests pin — is determinism inside the
 agent process: the same logical value must produce the same bytes in any process, in any dict
 insertion order the caller happened to build.
 
-Rules (mirroring 0666 D6):
+Rules:
 - object keys sorted by their UTF-8 bytes (unsigned), not by code point heuristics;
 - array order is preserved — semantic order is the caller's responsibility;
 - numbers are normalized: ``1``, ``1.0`` and ``1.00`` hash identically; ``-0.0`` becomes ``0``;
   NaN/Infinity are rejected (no silent instability);
 - strings use a fixed escape rule: short escapes for ``"`` ``\\`` and C0 controls, ``\\u00xx``
-  for remaining C0 controls, everything else verbatim (output is UTF-8, not ASCII-escaped);
+  covering the remaining C0 controls, everything else verbatim (output is UTF-8, not ASCII-escaped);
 - a missing key and an explicit ``null`` are different inputs and different hashes.
 
-Volatile-field exclusion (D3) is deliberately NOT hardcoded here: 0666 keeps exclusions in the
-caller-built layer payloads, and the agent-side denylist needs real-body evidence (T0.3 dump)
-before any key is named. ``strip_volatile`` provides the mechanism; T1.2 decides the list.
+Volatile-field exclusion is deliberately NOT hardcoded here: the exclusion list lives in the
+caller-built layer payloads, and the agent-side denylist needs real-body evidence
+before any key is named. ``strip_volatile`` provides the mechanism; the caller decides the list.
 """
 
 from __future__ import annotations
@@ -45,10 +45,10 @@ __all__ = [
     "strip_volatile",
 ]
 
-#: Event type published through the transport sink (PLAN-0679 D4).
+#: Event type published through the transport sink.
 PROVIDER_FINGERPRINT_EVENT = "provider_request_fingerprint"
 FINGERPRINT_ALGO = "sha256"
-#: PLAN-0679 design 4.3: an oversized document is replaced by a fail-open error
+#: An oversized document is replaced by a fail-open error
 #: document instead of growing the event payload without bound.
 FINGERPRINT_MAX_PAYLOAD_BYTES = 8192
 FINGERPRINT_TOO_LARGE_REASON = "FINGERPRINT_TOO_LARGE"
@@ -104,12 +104,12 @@ def build_fingerprint_document(
     provider_step: int,
     dispatch_attempt: int = 1,
 ) -> dict[str, Any]:
-    """PLAN-0679 design 4.2: split the first dispatched native body into six layers.
+    """Split the first dispatched native body into six layers.
 
     Only hashes/counts/bytes and configuration key names leave this function — never prompt
     content (D5). ``history_count`` is the caller's count of rendered historical native
     records (``len(values["conversation_history"])``); the template renders history records
-    before the current-turn ones, which T0.3 verifies on a real stack (risk R1). If the
+    before the current-turn ones. If the
     count does not fit the rendered array the split clamps instead of failing: the
     ``outbound`` calibration layer still captures the complete body either way.
     """
@@ -158,7 +158,7 @@ def fingerprint_event_payload(
     bytes_total: int = 0,
     role_histogram: Mapping[str, int] | None = None,
 ) -> dict[str, Any]:
-    """Bound the emitted payload (PLAN-0679 design 4.3): oversized documents fail open.
+    """Bound the emitted payload: oversized documents fail open.
 
     Wire envelope: ``{"document": <six layers>, "request": <run metadata>}``. The ``request`` block
     carries the facts only the Agent holds about the final rendered body (api type, resolved model,
@@ -211,7 +211,7 @@ def strip_volatile(value: Any, keys: frozenset[str]) -> Any:
     """Return a copy of ``value`` with every dict entry whose key is in ``keys`` removed, recursively.
 
     Arrays keep order and position (removed keys do not collapse array entries). Used by the
-    dispatch layer (T1.2) to drop known-volatile fields before hashing; the denylist itself is
+    dispatch layer to drop known-volatile fields before hashing; the denylist itself is
     an evidence-backed decision, not baked in here.
     """
     if isinstance(value, dict):

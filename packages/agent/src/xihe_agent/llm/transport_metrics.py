@@ -1,4 +1,4 @@
-"""PLAN-0508 T3.1: per-attempt provider HTTP transport telemetry.
+"""Per-attempt provider HTTP transport telemetry.
 
 One collector lives on the ApiChatModel (one per Run) while every
 ``ApiSender.stream`` dispatch opens exactly one attempt with a monotonically
@@ -10,7 +10,7 @@ still terminate the attempt from the sender's exception/``finally`` path.
 
 Wall-clock ``startedAt/endedAt`` are display fields; ``elapsedMs/durationMs``
 come from the process monotonic clock and are never derived from cross-process
-wall-clock subtraction (root-cause fix 2026-10-14).
+wall-clock subtraction.
 """
 
 from __future__ import annotations

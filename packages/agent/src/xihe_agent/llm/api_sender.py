@@ -1,6 +1,6 @@
 """CP-mediated, single-attempt HTTP senders and native response parsers.
 
-Protocol references are recorded in PLAN-0439 T0.3 evidence. The Agent never
+The Agent never
 holds a provider endpoint or credential: every attempt is addressed to CP's
 dispatch face. No SDK body reconstruction, automatic retry or provider-name
 protocol inference occurs.
@@ -59,7 +59,7 @@ __all__ = [
 
 @dataclass
 class AttemptAudit:
-    """task-103: the verbatim bytes and timings of one dispatch attempt.
+    """The verbatim bytes and timings of one dispatch attempt.
 
     Filled by ``ApiSender.stream`` and read by the adapter after the attempt ends, so the
     per-step provider event can carry the exact bytes exchanged. Nothing here is derived
@@ -78,10 +78,10 @@ class AttemptAudit:
 
 @dataclass(frozen=True)
 class CpDispatch:
-    """Per-run CP dispatch target (task-1202).
+    """Per-run CP dispatch target.
 
     Chat egress is CP-mediated: the Agent renders the body and CP owns the provider
-    credential, endpoint validation and auth-header construction (D-1956). ``run_id``
+    credential, endpoint validation and auth-header construction. ``run_id``
     is the identity carrier CP resolves the connection and revision from.
 
     Run-scoped callers authenticate with a run Lease. The judge and template
@@ -100,12 +100,12 @@ class CpDispatch:
 
 
 def tools_non_empty(body: dict[str, Any]) -> bool:
-    """PLAN-0591 I1: rendered `tools` length > 0 (built-in tools included)."""
+    """Rendered `tools` length > 0 (built-in tools included)."""
     tools = body.get("tools")
     return isinstance(tools, list) and len(tools) > 0
 
 
-# PLAN-0605: apiTypes whose registry wire profile declares an image renderer. The
+# apiTypes whose registry wire profile declares an image renderer. The
 # profile name is data; the actual transform stays in `vision_render`.
 VISION_RENDERERS: frozenset[str] = frozenset(
     type_id for type_id, api_type in CHAT_TYPES.items() if api_type.wire is not None and api_type.wire.vision_renderer
@@ -113,7 +113,7 @@ VISION_RENDERERS: frozenset[str] = frozenset(
 
 
 def images_non_empty(body: dict[str, Any]) -> bool:
-    """PLAN-0605: does the rendered body carry at least one image content part?
+    """Does the rendered body carry at least one image content part?
 
     Recognizes OpenAI-compatible parts (`type=image_url`), Anthropic-style parts
     (`type=image`) and the Responses API shape (`input_image`). Text-only bodies,
@@ -138,12 +138,12 @@ def images_non_empty(body: dict[str, Any]) -> bool:
 
 
 def vision_route_supported(api_type_id: str, vision_supported: bool) -> bool:
-    """PLAN-0605 gate decision (pure): capability data AND a renderer for this apiType."""
+    """Gate decision (pure): capability data AND a renderer for this apiType."""
     return vision_supported and api_type_id in VISION_RENDERERS
 
 
 async def _recording_lines(response: httpx.Response, audit: AttemptAudit, started: float) -> AsyncIterator[str]:
-    """Yield SSE lines while recording the exact response bytes (task-103).
+    """Yield SSE lines while recording the exact response bytes.
 
     Line semantics match httpx's ``aiter_lines`` (split on LF, strip a trailing CR) so the
     SSE state machine is unchanged; the difference is that every raw chunk is also kept,
@@ -181,10 +181,10 @@ class ApiSender:
         self.request_id = request_id
         self.timeout = timeout
         self._collector = collector
-        # task-103: the last attempt's verbatim capture, read by the adapter once the
+        # The last attempt's verbatim capture, read by the adapter once the
         # attempt ends (never shared across attempts - a new one is created per call).
         self.audit: AttemptAudit | None = None
-        # PLAN-0591: fail-closed capability gate. Missing key = unsupported.
+        # Fail-closed capability gate. Missing key = unsupported.
         if "toolsSupported" not in grant:
             logger.warning(
                 "provider lease missing toolsSupported; treating as unsupported provider={} apiType={}@{}",
@@ -193,7 +193,7 @@ class ApiSender:
                 api_type.version,
             )
         self.tools_supported = grant.get("toolsSupported") is True
-        # PLAN-0605: per-API-Type vision capability, mirroring toolsSupported.
+        # Per-API-Type vision capability, mirroring toolsSupported.
         if "visionSupported" not in grant:
             logger.warning(
                 "provider lease missing visionSupported; treating as unsupported provider={} apiType={}@{}",
@@ -212,7 +212,7 @@ class ApiSender:
         self.url = ""
         self.headers: dict[str, str] = {}
         if dispatch is not None:
-            # task-1202 / D-1956: CP owns the provider credential, endpoint and
+            # CP owns the provider credential, endpoint and
             # auth header. Run-scoped callers authenticate with the run Lease;
             # the only service-token callers are the connection-scoped
             # judge/template-probe hops, and they must not carry a run id.
@@ -250,7 +250,7 @@ class ApiSender:
         timeout: float,
         dispatch: CpDispatch,
     ) -> ApiSender:
-        """CP-mediated sender for the judge / template-probe hops (task-1284).
+        """CP-mediated sender for the judge / template-probe hops.
 
         Named as a factory so the only literal construction site stays in the chat adapter and
         this class; the judge/probe have no run and use the explicit service-token whitelist.
@@ -259,23 +259,23 @@ class ApiSender:
 
     async def stream(self, body: dict[str, Any]) -> AsyncIterator[tuple[str, str, NativeResponse | None]]:
         validate_body(body, self.api_type)
-        # task-103: a rejected attempt must not leave the previous attempt's capture visible.
+        # A rejected attempt must not leave the previous attempt's capture visible.
         self.audit = None
-        # PLAN-0591: capability gate BEFORE the transport attempt opens, so a
+        # Capability gate BEFORE the transport attempt opens, so a
         # rejected request never counts as an outbound attempt and never reaches
         # the provider.
         if tools_non_empty(body) and not self.tools_supported:
             raise ApiRequestError(LLM_TOOL_ROUTE_UNSUPPORTED)
-        # PLAN-0605: vision gate. Two independent reasons to fail closed before the
+        # Vision gate. Two independent reasons to fail closed before the
         # attempt opens: the apiType is not declared vision-capable, or this build has
         # no renderer for it. Neither may degrade into dropping the image silently.
         if images_non_empty(body) and not vision_route_supported(self.api_type.id, self.vision_supported):
             raise ApiRequestError(LLM_VISION_ROUTE_UNSUPPORTED)
         if self._dispatch is None:
             raise ApiRequestError("CP_DISPATCH_REQUIRED", 503)
-        # PLAN-0508: one bounded progress/terminal attempt per HTTP dispatch.
+        # One bounded progress/terminal attempt per HTTP dispatch.
         probe = self._collector.begin_attempt() if self._collector is not None else None
-        # task-103: capture the exact request bytes. The body is serialized here (the same
+        # Capture the exact request bytes. The body is serialized here (the same
         # encoding httpx uses for json=) and sent as content, so the recorded bytes are
         # provably the bytes on the wire, not a second possibly-different render.
         audit = AttemptAudit()
@@ -287,14 +287,14 @@ class ApiSender:
         if self._dispatch is not None:
             # CP decodes and forwards only, so the base64 carries exactly the bytes we
             # rendered: the provider-side sha256 still equals audit.request_bytes
-            # (task-1201 parity). Never re-serialize the body on the way out.
+            # (byte parity). Never re-serialize the body on the way out.
             envelope: dict[str, Any] = {
                 "apiTypeId": self.api_type.id,
                 "apiTypeVersion": self.api_type.version,
                 "bodyBase64": base64.b64encode(payload).decode("ascii"),
             }
             if self._dispatch.lease:
-                # task-1284: identity is the connection-scoped lease; revision is optional
+                # Identity is the connection-scoped lease; revision is optional
                 # because the lease already carries the connection binding.
                 envelope["lease"] = self._dispatch.lease
                 if self._dispatch.connection_revision is not None:
@@ -310,7 +310,7 @@ class ApiSender:
         # No retry loop, redirect replay or SDK retry. Total deadline covers reading
         # the entire response, independently of HTTPX's per-hop timeout.
         try:
-            # task-1993 / D-2004: this is the internal Agent->CP hop. Never let an
+            # This is the internal Agent->CP hop. Never let an
             # inherited env proxy intercept it; the internal route must stay direct
             # even when the host sets HTTP(S)_PROXY without NO_PROXY.
             async with (  # noqa: SIM117 -- client owns nested streamed response
@@ -325,10 +325,10 @@ class ApiSender:
                 ) as response:
                     audit.http_status = response.status_code
                     if not 200 <= response.status_code < 300:
-                        # task-103: the provider's original error body belongs in the
+                        # The provider's original error body belongs in the
                         # record, so read it before raising instead of discarding it.
                         audit.error_bytes = await response.aread()
-                        # task-27/Q-45: the status is only the first key. The provider's
+                        # The status is only the first key. The provider's
                         # own error body decides whether this is a context window, and
                         # the classifier is the single place that decision is written
                         # down (401/403 -> credentials, >=500 -> unreachable, else the
@@ -347,8 +347,8 @@ class ApiSender:
                             raise
                         except (UnicodeError, ValueError, TypeError, KeyError) as exc:
                             raise ApiRequestError("LLM_PROVIDER_INVALID_RESPONSE", 502) from exc
-                        # task-27/Q-45: a 200 with an empty body and finish_reason=length is
-                        # the provider's silent truncation (task-113). It is reported, never
+                        # A 200 with an empty body and finish_reason=length is
+                        # the provider's silent truncation. It is reported, never
                         # retried by compaction: "length" can also be a normal max_tokens cut.
                         truncation = classify_output_truncation(
                             finish_reason=result.finish_reason, text=result.text, calls=result.calls

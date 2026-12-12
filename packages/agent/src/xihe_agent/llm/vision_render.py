@@ -1,4 +1,4 @@
-"""PLAN-0605: vision renderer post-transform (decision B).
+"""Vision renderer post-transform.
 
 The API request template owns **text** slots only (`${xh.user_input}` is typed `str`).
 Multimodal payload therefore belongs to the apiType renderer: after the template is
@@ -6,7 +6,7 @@ rendered and the vision capability gate has passed, this module rewrites the *cu
 turn's last user message* into content parts when — and only when — image references
 were dispatched by CP for this run.
 
-Hard rules (PLAN-0605 M2):
+Hard rules:
 * only the last `role=user` message of the current turn is rewritten;
 * the original text is preserved verbatim as the first `text` part;
 * bytes are pulled from the run-bound CP internal route, kept in memory only, and

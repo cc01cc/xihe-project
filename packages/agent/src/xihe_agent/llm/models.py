@@ -49,18 +49,17 @@ def _context_policy_max_input(entries: dict[str, Any], model_id: str) -> int | N
 
 
 def model_info(model_id: str) -> dict[str, Any]:
-    """Model metadata for ``model_id`` from the one source CP owns (task-1290).
+    """Model metadata for ``model_id`` from the one source CP owns.
 
     Source: CP's ``model-config`` domain — the same key ``ContextService`` uses
     for the run window, so the catalog and the run cannot disagree. An unknown
     model yields ``{}``: callers keep their conservative default instead of a
     guessed window or price.
 
-    What is deliberately NOT here (and must not come back): the retired bundled
-    SDK cost table, and the ``model-config.models`` map this used to read.
-    ``V13__config_legacy_key_cleanup.sql`` deleted that key and
-    ``config-schemas/model-config.json`` rejects it (``additionalProperties:
-    false``), so the read could never return data — a second, empty source. Prices
+    What is deliberately NOT here (and must not be added back): a bundled
+    SDK cost table and the ``model-config.models`` map it would read. The cleanup
+    migration deleted that key and ``config-schemas/model-config.json`` rejects it
+    (``additionalProperties: false``), so the read could never return data. Prices
     live in CP's ``pricing`` domain, consumed by ``UsageCostMapper``; the Agent
     only forwards the usage key and never computes a cost.
     """
@@ -81,20 +80,20 @@ def model_info(model_id: str) -> dict[str, Any]:
 
 
 def _model_capabilities(_provider: str, model_id: str) -> dict[str, bool]:
-    # PLAN-0364 M4: only `chat` is derived here. Model-level `vision`/`tools` are
-    # no longer guessed (they were hardcoded False yet read as authoritative);
+    # Only `chat` is derived here. Model-level `vision`/`tools` are
+    # not guessed — a hardcoded False would read as authoritative;
     # provider-level capability display comes from the CP catalog `supports`.
     # The connection Catalog, rather than a provider allowlist, remains the
     # authority for which adapters are enabled; keep the conservative suffix
     # exclusions for endpoints that are clearly not chat models.
-    # BL-95 / PLAN-0718: match the asr/tts segment anywhere at the tail --
+    # Match the asr/tts segment anywhere at the tail --
     # plain -asr/-tts and variants such as -tts-voiceclone / -asr-realtime /
     # _tts_v2. A plain -chat or a bare model id must stay chat-capable.
     chat = not bool(re.search(r"(?:-|_)(?:asr|tts)(?:[-_].*)?$", model_id, re.IGNORECASE))
     return {"chat": chat}
 
 
-# PLAN-0523 T1.1: conservative image-model name fallback for models without
+# Conservative image-model name fallback for models without
 # catalog metadata (the name pattern is the only signal we own).
 _IMAGE_MODEL_PATTERN = re.compile(
     r"(?:^|[-_])(?:dall[-_]?e|image|imagen|flux|sdxl|kolors|midjourney)",
@@ -103,15 +102,13 @@ _IMAGE_MODEL_PATTERN = re.compile(
 
 
 def _model_record(provider_id: str, model_id: str) -> dict[str, Any]:
-    """Build one catalog model record (PLAN-0523 T1.1, additive).
+    """Build one catalog model record.
 
-    Only two metadata facts have a source we own (task-1290): the configured
+    Only two metadata facts have a source we own: the configured
     context window (CP ``model-config``) and the image capability (the name
-    fallback below, PLAN-0523 decision). Modalities, max-output and pricing were
-    derived from the retired SDK cost table via a ``model-config.models`` key CP
-    rejects, i.e. from nothing; they are gone on purpose (D-1953) rather than
-    kept as a dead second source. Unknown models carry no metadata and the UI
-    renders 未知.
+    fallback below). Modalities, max-output and pricing have no source the
+    Agent can trust: they are absent on purpose rather than kept as a dead
+    second source. Unknown models carry no metadata and the UI renders 未知.
     """
     record: dict[str, Any] = {
         "name": model_id,
@@ -133,7 +130,7 @@ def _model_record(provider_id: str, model_id: str) -> dict[str, Any]:
 async def fetch_model_catalog(config_client: Any) -> dict[str, Any]:
     """Return the process-level catalog without any provider egress.
 
-    task-1736 P1-2: model discovery is CP-owned. The Agent keeps only the
+    Model discovery is CP-owned. The Agent keeps only the
     readiness-facing empty catalog; it has no model-directory endpoint and
     never redeems a provider lease for discovery.
     """

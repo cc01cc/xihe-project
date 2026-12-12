@@ -1,7 +1,7 @@
-"""Native response parsing: provider wire JSON -> `NativeResponse` (task-1268).
+"""Native response parsing: provider wire JSON -> `NativeResponse`.
 
-Split out of `llm/api_sender.py`. Pure: no transport, no retry, no provider-name
-guessing. Behavior moved verbatim; `api_sender` re-exports the public names.
+`llm/api_sender.py` re-exports these names. Pure: no transport, no
+retry, no provider-name guessing.
 """
 
 from __future__ import annotations
@@ -17,15 +17,15 @@ from xihe_agent.llm.error_classification import (
     LLM_TOOL_ARGUMENTS_TRUNCATED,
 )
 
-# PLAN-0416 T2.3: provider counters surfaced on the REGULAR usage wire. A counter
+# Provider counters surfaced on the REGULAR usage wire. A counter
 # the provider did not return is *unknown* — never a synthesized 0.
-# task-114: cache_write_input_tokens is deliberately NOT in this set. There is no
+# cache_write_input_tokens is deliberately NOT in this set. There is no
 # cacheWriteInputTokens field on the regular usage wire, and provider_unknown is
 # derived from this set; including cache_write here made every normal response
 # report a spurious unknown counter. It is audit-only (see AUDIT_USAGE_COUNTERS).
 NATIVE_USAGE_COUNTERS: frozenset[str] = frozenset({"input_tokens", "output_tokens", "cache_read_input_tokens"})
 
-# task-103/task-114: full counter universe captured by the per-step provider audit
+# Full counter universe captured by the per-step provider audit
 # block. cache_write is recorded there (parse_response maps the provider's
 # cache_creation/cache_write value into provider_usage) but never surfaced on the
 # regular usage wire. AUDIT_ONLY_USAGE_COUNTERS is the audit-only delta.
@@ -39,11 +39,11 @@ class NativeResponse:
     records: list[dict[str, Any]] = field(default_factory=list)
     calls: list[dict[str, Any]] = field(default_factory=list)
     usage: dict[str, int] = field(default_factory=dict)
-    # PLAN-0416 T2.3: counters the provider actually returned, kept separately
+    # Counters the provider actually returned, kept separately
     # from `usage` (which must stay in the LangChain UsageMetadata shape so
     # chunk merging stays valid). Keys outside this map are unknown.
     provider_usage: dict[str, int] = field(default_factory=dict)
-    # task-27/Q-45: the provider's own stop reason, kept on the parsed result so the
+    # The provider's own stop reason, kept on the parsed result so the
     # sender can tell a silent truncation (200 + empty body + "length") from a normal
     # max_tokens cut. The audit payload cannot be used for this: it is only complete
     # after the stream ends, while the decision happens mid-stream.
@@ -51,14 +51,14 @@ class NativeResponse:
 
 
 def _finish_reason(value: Any) -> str | None:
-    """task-27: normalize a provider stop reason; absent/invalid becomes None."""
+    """Normalize a provider stop reason; absent/invalid becomes None."""
     return value if isinstance(value, str) and value else None
 
 
 def _counter(mapping: dict[str, Any], key: str) -> int | None:
     """Return a provider counter, or ``None`` when the field is absent/invalid.
 
-    Absence is recorded as unknown (PLAN-0416 T2.3); it is never coerced to 0.
+    Absence is recorded as unknown; it is never coerced to 0.
     """
     value = mapping.get(key)
     if isinstance(value, bool) or not isinstance(value, (int, float)):
@@ -79,7 +79,7 @@ def _reported(usage: dict[str, Any], keys: tuple[tuple[str, str], ...]) -> dict[
 def _langchain_usage(reported: dict[str, int]) -> dict[str, Any]:
     """Build the UsageMetadata-shaped dict; unknown counters read as 0 here only.
 
-    task-107 (B, D-1869①): the cached-prefix counter must survive this hop.
+    The cached-prefix counter must survive this hop.
     sse_adapter reads it back from ``input_token_details.cache_read`` when it
     builds the per-call ``llm_usage`` event; dropping it here made every real run
     look like a provider that reports no cache at all, so the growth accounting
@@ -112,7 +112,7 @@ def _object(value: Any) -> dict[str, Any]:
 def _array(value: Any, *, nullable: bool = False) -> list[Any]:
     # openai-compat providers send explicit `"tool_calls": null` in chunks or
     # messages without calls; a present null means "no calls", while every
-    # other non-list shape stays rejected (PLAN-0493 T0.2 diagnosis, approved
+    # other non-list shape stays rejected (diagnosis-driven
     # minimal patch).
     if value is None and nullable:
         return []
@@ -133,9 +133,9 @@ def _call(call_id: Any, name: Any, arguments: Any) -> dict[str, Any]:
     try:
         args = strict_json(arguments) if isinstance(arguments, str) else arguments
     except ApiRequestError as exc:
-        # task-111: a truncated native tool_call arguments payload is a
+        # A truncated native tool_call arguments payload is a
         # provider contract break, not a generic stream failure. Keep a bounded
-        # redacted fragment for diagnosis under its own terminal code (D-206).
+        # redacted fragment for diagnosis under its own terminal code.
         raise ApiRequestError(
             LLM_TOOL_ARGUMENTS_TRUNCATED, 502, arguments if isinstance(arguments, str) else None
         ) from exc

@@ -1,8 +1,8 @@
-"""PLAN-0354 spec §8: LLM semantic summarization for CP compaction.
+"""LLM semantic summarization for CP compaction.
 
-The Agent is the only LLM holder (PLAN-0341 boundary), so the CP summary hop
+The Agent is the only LLM holder, so the CP summary hop
 lands here: build a sectioned-summary prompt, call the model once, and return
-the text plus 0343-shaped usage. No events, no persistence, no approval/SC data
+the text plus the standard usage block. No events, no persistence, no approval/SC data
 (main.py owns the route and credential lease redemption).
 """
 
@@ -18,7 +18,7 @@ from xihe_agent.llm.api_request import validate_body
 from xihe_agent.llm.api_sender import ApiSender, CpDispatch
 from xihe_agent.llm.token_counter import TokenCounter
 
-# PLAN-0354 spec §8: the six content sections. [Constraints] is deliberately
+# The six content sections. [Constraints] is deliberately
 # absent — CP appends it from the rule-based extractor after the call (I3).
 SUMMARIZE_SECTIONS = (
     "[Goal]",
@@ -117,7 +117,7 @@ async def summarize_with_llm(
 ) -> tuple[str, dict[str, Any]]:
     """One bounded, CP-mediated completion; returns (sectioned summary, usage).
 
-    task-1203: summarize no longer builds a provider-SDK model instance. It renders the
+    Summarize builds no provider-SDK model instance. It renders the
     same chat body and sends it through the CP dispatch endpoint (base64 envelope,
     per-run/per-connection authority), so the Agent holds no provider credential
     and no LLM SDK on this hop either.

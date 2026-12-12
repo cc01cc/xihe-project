@@ -1,23 +1,22 @@
-"""Token counting for context management (PLAN-294 decisions #5/#11/#12).
+"""Token counting for context management.
 
 Two channels with distinct roles:
   - local estimation (this module) decides whether to compact BEFORE a call;
   - provider-reported usage (llm_usage events) is the calibration truth and
     updates after every call.
 
-Tokenizer resolution is data-driven (task-1203, D-1956): ``choose_encoding``
+Tokenizer resolution is data-driven: ``choose_encoding``
 maps a model id prefix onto a tiktoken encoding. OpenAI families use
 ``o200k_base``; everything else uses ``cl100k_base``, which is the encoding those
 providers were measured with. All estimates are directionally safe for
 compaction triggering (overestimation only compresses earlier); provider truth
 recalibrates via usage events.
 
-Known deviation: ``deepseek-chat`` measured 228 tokens on the retired SDK table
-vs 244 with ``o200k_base`` and 304 with ``cl100k_base`` — no encoding matches
-exactly. It is deliberately mapped to ``cl100k_base`` (304), i.e. ~33% MORE. That
-direction is the safe side: overestimation compresses earlier, never later
-(see ``evidence/2026-11-26-remove-litellm/tokenizer-counts.txt`` — the dir name
-keeps its historical label, the reading inside is what matters).
+Known deviation: ``deepseek-chat`` measures 228 tokens with a provider-specific
+tokenizer, 244 with ``o200k_base`` and 304 with ``cl100k_base`` — no encoding
+matches exactly. It is deliberately mapped to ``cl100k_base`` (304), i.e.
+~33% MORE. That direction is the safe side: overestimation compresses earlier,
+never later.
 """
 
 from typing import Any
@@ -75,9 +74,8 @@ class TokenCounter:
         """Estimate the provider-visible payload size for a message array."""
         encoding = choose_encoding(self._model)
         try:
-            # Provider wire overhead per message plus one priming token; the same
-            # shape the retired SDK table accounted for, so budgets keep the same
-            # magnitude.
+            # Provider wire overhead per message plus one priming token, sized so
+            # budgets keep the same magnitude as the provider's own accounting.
             total = 3
             for message in messages:
                 total += 3

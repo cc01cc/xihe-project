@@ -1,4 +1,4 @@
-"""Provider-failure classification: the single source of truth (task-27 / Q-45).
+"""Provider-failure classification: the single source of truth.
 
 Both transports converge here:
 
@@ -9,21 +9,19 @@ Both transports converge here:
   status, type name and message.
 
 The classification is a **data table**, not scattered ``if`` statements: every
-marker below is sourced from ``internal/A03-xihe/docs/q45-option-a-and-b.md``
-§B2/§B3, whose machine-readable twin is
-``internal/A03-xihe/evidence/2026-11-19-q45-overflow-classification/matcher-cases.json``
-(12 cases + 8 counterexamples). The package test run cannot read ``internal/``,
-so ``tests/unit/test_error_classification.py`` inlines the same 20 rows with
+marker below is pinned by the overflow-classification matcher cases (12 cases
++ 8 counterexamples). The package test run cannot read the private record, so
+``tests/unit/test_error_classification.py`` inlines the same 20 rows with
 their ids, and asserts the counts.
 
-Two boundaries the card fixes, encoded here:
+Two boundaries encoded here:
 
 * ``CONTEXT_OVERFLOW`` is **produced only by this module**. ``langgraph_runner``
   keeps its single event emission (the provider ``ContextWindowExceededError``
   branch); the ``ApiRequestError`` branch only forwards ``terminal_code``, so the
   literal still appears exactly once in the runner.
 * A 200 response is **never** an overflow. ``finish_reason=length`` with an empty
-  body is the provider's silent truncation (task-113) and gets its own code,
+  body is the provider's silent truncation and gets its own code,
   ``LLM_OUTPUT_TRUNCATED``, which is informational only: it must not trigger the
   CP compaction retry, because ``length`` can also be a normal ``max_tokens`` cut.
 
@@ -187,9 +185,9 @@ def _error_fields(document: dict[str, Any]) -> tuple[list[str], set[str], set[st
 def classify_rejected_body(status: int, body: bytes) -> ClassifiedFailure:
     """Classify a non-2xx provider response (the raw-httpx transport).
 
-    Order is fixed by the card: status precedence -> exclusions -> T1 -> T2 ->
+    Order is fixed: status precedence -> exclusions -> T1 -> T2 ->
     fail closed. An unrecognised body is never an overflow; one false positive
-    costs a real compaction plus a re-run (q45 doc §B6 R1).
+    costs a real compaction plus a re-run.
     """
     if status in CREDENTIAL_STATUSES:
         return _CREDENTIALS_INVALID
@@ -305,7 +303,7 @@ def classify_provider_exception(
 def classify_output_truncation(
     *, finish_reason: str | None, text: str, calls: Sequence[object]
 ) -> ClassifiedFailure | None:
-    """The 200 + silent-truncation shape (task-113); ``None`` means "not truncated".
+    """The 200 + silent-truncation shape; ``None`` means "not truncated".
 
     Only an EMPTY body counts. A non-empty body that stopped on ``length`` is
     indistinguishable from a normal ``max_tokens`` cut, and reporting it would

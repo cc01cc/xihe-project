@@ -24,11 +24,11 @@ class ApiRequestError(RuntimeError):
             "LLM_PROVIDER_TIMEOUT": LLM_PROVIDER_UNREACHABLE,
             "LLM_PROVIDER_ERROR": "AGENT_STREAM_FAILED",
         }.get(code, code)
-        # task-111: a bounded, redacted diagnostic fragment travels with the
+        # A bounded, redacted diagnostic fragment travels with the
         # dedicated terminal code; it is never a provider body or credentials.
         self.detail = redact_text(detail)[:256] if detail else None
         self.status = status
-        # task-27/Q-45: CONTEXT_OVERFLOW is the one transport failure the caller may
+        # CONTEXT_OVERFLOW is the one transport failure the caller may
         # retry by compacting; everything else stays non-retryable as before.
         self.retryable = retryable
         super().__init__(self.code)
@@ -289,11 +289,11 @@ CHAT_TYPES = load_chat_types()
 SHAPE_CHAT_COMPLETIONS = "chat-completions"
 SHAPE_ANTHROPIC_MESSAGES = "anthropic-messages"
 SHAPE_RESPONSES = "responses"
-# PLAN-0632 Gate G-0: the model-visible surface of a chat run is exactly the slots in this
+# The model-visible surface of a chat run is exactly the slots in this
 # registry. Adding a context component elsewhere (builder.py) does NOT reach the model; a new
 # piece of context needs a slot here, the mirror entry in CP (ApiRequestValidator.SCALARS) and
 # an entry in spec/fixtures/xh-variables.json - both sides test against that fixture.
-# `skill_catalog` (PLAN-0628) and `agent_memory` (PLAN-0629) are declared ahead of their
+# `skill_catalog` and `agent_memory` are declared ahead of their
 # producers: the values are supplied per run by ``_xh_context_slots`` in api/chat.py, which
 # returns "" until those components land. Declared-but-empty is legal; a *missing* value is
 # still MISSING_VARIABLE (never silently blank).
@@ -325,7 +325,7 @@ def uses_rag_context(source: str) -> bool:
 
 
 def _rag_location(parsed: dict[str, Any], api_type: ChatApiType, path: tuple[Any, ...]) -> bool:
-    """Frozen PLAN-0416 path whitelist, mirrored by CP ApiRequestValidator."""
+    """Frozen path whitelist, mirrored by CP ApiRequestValidator."""
     if len(path) < 3 or path[0] != api_type.input_field or type(path[1]) is not int:
         return False
     record = parsed[api_type.input_field][path[1]]

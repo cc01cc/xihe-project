@@ -1,4 +1,4 @@
-"""task-103: verbatim provider audit capture (request/response/error bodies).
+"""Verbatim provider audit capture (request/response/error bodies).
 
 Verbatim means verbatim: the bytes that go out on the wire and the bytes the provider
 returns are captured unchanged - no redaction, no rewriting, no truncation, no hit
