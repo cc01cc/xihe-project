@@ -12,9 +12,8 @@ doc_type: runbook
 
 # DEV-028: 羲和项目概览
 
-本页是**文档站入口**，只负责「这是什么 + 从哪里开始读」。
-仓库级安装步骤、技术栈清单与功能状态表在
-[README.zh-Hans.md](../../../README.zh-Hans.md)；
+本页是**文档站入口**，只回答两件事：羲和是什么，进来先读哪一篇。
+安装步骤、技术栈清单与功能状态表在 [README.zh-Hans.md](../../../README.zh-Hans.md)；
 本页不复制 README 正文，避免两处同时漂移。
 
 ## 1. 羲和是什么
@@ -30,16 +29,16 @@ doc_type: runbook
 | Agent | LLM 编排、工具选择、记忆与技能装配 |
 | Runtime | 受限工作区里的进程与文件执行 |
 
-主体与权限模型见 [DEV-037](DEV-037-authorization-model.md)
-[DEV-038](DEV-038-authorization-vocabulary.md)、[DEV-040](DEV-040-agent-identity.md)。
+主体与权限模型见 [DEV-037 授权模型](DEV-037-authorization-model.md)、
+[DEV-038 授权词汇](DEV-038-authorization-vocabulary.md)、
+[DEV-040 Agent 身份](DEV-040-agent-identity.md)。
 
 ## 2. 当前状态
 
 项目处于积极开发期：API 与数据结构会变，不可用于生产环境。
-能力全景只有一张表，在 [README.zh-Hans.md §4](../../../README.zh-Hans.md)
-本页不复述状态图标。
 
-最短可运行路径同样在 README §1；`mise run dev` 是唯一日常入口。
+能力全景只有一张表，在 [README.zh-Hans.md §4](../../../README.zh-Hans.md)，本页不复述状态图标。
+最短可运行路径同样在 README §1；日常入口只有 `mise run dev`。
 
 ## 3. 按角色选读
 
@@ -64,17 +63,10 @@ doc_type: runbook
 | 文档站本页 | 导航：按角色决定读哪一篇 |
 | [INDEX.md](INDEX.md) | 全量编号清单（纯导航，不在站点渲染） |
 
-两个根 README 都是实体文件，不使用 symlink，也不进入文档站扫描面；
+两个根 README 都是实体文件，不使用 symlink，也不进入文档站扫描面。
 规则见 [DEV-030 §1.1](DEV-030-documentation-layout-and-frontmatter.md)。
 
 ## 5. 许可
 
 Apache-2.0。
-
-## 参考阅读
-
-- [DEV-001: 系统架构](DEV-001-system-architecture.md)
-- [DEV-002: 开发者指南](DEV-002-developer-guide.md)
-- [DEV-032: 术语规范](DEV-032-terminology.md)
-- [DEV-034: 四类规范契约地图](DEV-034-spec-contract-map.md)
 
