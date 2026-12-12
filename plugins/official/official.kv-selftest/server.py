@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
 """official.kv-selftest — fixture-level MCP server for the plugin data plane (TEST-ONLY).
 
-PLAN-0691 B-6 ① + T1.5. This is not a release artifact and never ships: it exists so that
-verify.md V4/V5/V8 can be replayed through a real MCP hop (CP proxy -> this server -> CP data
-plane) instead of a hand-written HTTP client, and so the `mcp-http` runtime kind in
-manifest.schema.json has at least one concrete package to install.
+Fixture-level MCP server for the plugin data plane (TEST-ONLY).
+
+This is not a release artifact and never ships: it exists so the plugin data plane can be
+exercised through a real MCP hop (CP proxy -> this server -> CP data plane) instead of a
+hand-written HTTP client, and so the `mcp-http` runtime kind in manifest.schema.json has a
+concrete package to install.
 
 Transport: HTTP POST /mcp carrying JSON-RPC 2.0, answering the three methods the CP proxy needs
 (`initialize`, `tools/list`, `tools/call`). GET /healthz answers readiness for the test runner.

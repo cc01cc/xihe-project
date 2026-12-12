@@ -1,9 +1,9 @@
 {
   "$comment": [
     "official.kv-selftest — declarative client (TEST-ONLY fixture).",
-    "PLAN-0691 B-6 ① asks for 'manifest + 声明式 client + README'. No spec freezes this file's shape:",
-    "spec/ defines the manifest (manifest.schema.json) and the data-plane wire contract",
-    "(data-plane.md API-1..4), not a client descriptor. The format is therefore fixture-local — it is",
+    "This is a fixture-local declarative client: no spec freezes its shape. spec/ defines the",
+    "manifest (manifest.schema.json) and the data-plane wire contract (data-plane.md API-1..4),",
+    "not a client descriptor. The format is therefore fixture-local — it is",
     "the machine-readable twin of server.py's run_self_test() so a reviewer can read what the probe",
     "asserts without reading Python, and so a future runner can replay it. It is NOT a wire contract",
     "and nothing enforces the two stay in step; they are kept in step by hand.",
