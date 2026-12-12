@@ -5,7 +5,7 @@
 > Profile：`files/harness`
 > Owner：CP files / harness history owner
 > 消费者：CP importer、历史浏览 UI、Agent 历史检索工具面
-> 来源：；；至
+> 来源：harness 历史导入与 DSH adapter 设计
 > 更新：2026-12-04
 
 ## 1. 范围
@@ -22,7 +22,7 @@
 
 ## 2. 非目标与硬边界
 
-- MUST NOT 写入 XH 原生 `sessions`、`messages`、`chat_runs`
+- MUST NOT 写入 XH 原生 `sessions`、`messages`、`chat_runs`、
   `session_participants`、`workspace_tasks`、`team_tasks`。
 - MUST NOT 建立外部历史到 XH 原生会话或原生任务的外键。
 - MUST NOT 默认出现在“我的会话”或工作区原生会话列表。
@@ -40,7 +40,7 @@
 | Harness 版本化投影域 | 每个 harness/格式版本 | sessions、events、edges、tasks、todos、subagents、attachments | 可重建投影 |
 | Raw snapshot/replay | XH | 源数据压缩副本或引用、版本戳、line range/offset、重放 | 原始事实源 |
 
-跨 harness 检索索引属于可重建只读投影，不是事实源。
+跨 harness 检索索引是可重建的只读投影，不是事实源。
 删除或重建该索引 MUST NOT 影响导入历史本身。
 
 ## 4. 版本轴
@@ -56,11 +56,11 @@
 
 兼容规则：
 
-- 纯新增字段：同表域，未知字段 MUST NOT 导致导入失败。
-- 非破坏性变化：同 `format_family`，提升 `format_version`，adapter 内兼容。
-- 破坏性变化：新建版本化表域；旧域只读保留，不原地改写。
+- 纯新增字段：留在同表域，未知字段 MUST NOT 导致导入失败。
+- 非破坏性变化：保持同 `format_family`，提升 `format_version`，由 adapter 内兼容。
+- 破坏性变化：新建版本化表域；既有域只读保留，不原地改写。
 - 未知主版本 MUST 返回 `HARNESS_FORMAT_UNSUPPORTED`，只登记探测结果。
-- 探测置信度低 MUST 标 `unverified` 或 `metadata_only`，不得按旧版本猜测导入。
+- 探测置信度低 MUST 标 `unverified` 或 `metadata_only`，不得按既有版本猜测导入。
 
 ## 5. XH 接入层
 
@@ -70,9 +70,9 @@
 | --- | --- |
 | `harness_sources` | `harness_kind`、`format_family`、探测版本、adapter 版本、capabilities、根指纹 |
 | `harness_imports` | 导入任务、状态、预算、错误码、检测结果、审计关联 |
-| `harness_import_items` | 会话级 cursor、outcome、完成度、重试次数、last_error |
+| `harness_import_items` | 会话级 cursor、outcome、完成度、重试次数、`last_error` |
 | 权限 | `harness_history.import/read/search/share` |
-| 检索入口 | 人类 search/read 与 Agent tool face 共用同一权限与脱敏规则 |
+| 检索入口 | 人类 search/read 与 Agent tool face 共用权限与脱敏规则 |
 
 - Source 注册 MUST 记录 `harness_kind` 与检测到的 `format_family`/`format_version`。
 - Import MUST 幂等；同一 source session 重跑不得产生重复逻辑记录。
@@ -105,14 +105,14 @@ harness_<harnessKind>_<formatMajor>_<object>
 - 每个域 MUST 记录 `format_version`、`adapter_version`、`normalized_schema_version`。
 - 每个域 MUST 能单独失败、单独重试、单独重放。
 - 不允许用一个永久通用 `harness_events` 承载所有 harness 的完整语义。
-- 一个破坏性新版本 MUST 使用新域；旧域保留只读，不得覆盖或迁移写回。
+- 一个破坏性新版本 MUST 使用新域；既有域保留只读，不得覆盖或迁移写回。
 - 同一 source session 的父子关系 MUST 存在同域 `session_edges`，不得平铺丢失树结构。
 
 ## 7. Raw snapshot 与 replay
 
 - Raw snapshot MUST 是源会话的原始字节快照，不是归一化正文或文本投影。
 - DSH raw snapshot MUST 保留 zstd 多 frame 的原始 frame 序列与 session header。
-- Raw snapshot MUST 记录 `harness_kind`、`format_family`、`format_version`
+- Raw snapshot MUST 记录 `harness_kind`、`format_family`、`format_version`、
   `adapter_version`、source session id、字节 hash、压缩格式、frame 数与逐 frame hash。
 - 导入 MUST 把 raw snapshot 写入 CP `files/blob_objects` 或保存可校验引用。
 - 规范化投影 MUST 可从 raw snapshot 重建，不需要用户重新导入源目录。
@@ -135,7 +135,7 @@ DSH 源格式按 `format_family=dsh.session`、`format_version=v4` 建模。
 - 层级 MUST 使用 `header.delegationDepth`；不变量为 `depth = parent.depth + 1`。
 - `header.origin` 记录来源；本地子会话为 `subagent`。
 - 物理目录 MUST NOT 作为树结构依据；目录布局不表达父子关系。
-- `subagent/catalog` 的 `version`、`childId`、`childCreatedAt`、`mode`、`label`
+- `subagent/catalog` 的 `version`、`childId`、`childCreatedAt`、`mode`、`label`、
   `name?` 只作交叉校验，MUST NOT 作为身份键或唯一父子依据。
 - `session_edges` MUST 记录关系类型、depth 与来源 `seq`。
 - 根会话 + 全部 child 会话 MUST 同批导入，不得只导根或只导主规划。
@@ -202,9 +202,8 @@ MUST NOT 把 `workspace/changes` 标成文件 diff、补丁或变更集。
 
 ### 8.6 表与边界
 
-- `harness_dsh_v4_sessions`、`_session_edges`、`_events`、`_tasks`
-  `_todos`、`_subagents`、`_attachments`。
-- 附件进入 `_attachments`，字节走 CP `files`。
+本域表：`harness_dsh_v4_sessions`、`_session_edges`、`_events`、`_tasks`、`_todos`、`_subagents`、`_attachments`。
+附件进入 `_attachments`，字节走 CP `files`。
 
 - DSH 团队任务板 MUST NOT 写入 XH `workspace_tasks` 或 `team_tasks`。
 - 子会话 MUST NOT 被压成父会话的普通消息。
@@ -217,18 +216,21 @@ MUST NOT 把 `workspace/changes` 标成文件 diff、补丁或变更集。
 源 adapter 只读，不得写源目录、源数据库或源缓存。
 adapter 至少提供：
 
-1. `detect`：返回 `format_family`、`format_version`、置信度与证据；
-2. `listSessions`：返回源会话描述、增量 cursor 与 source hash；
-3. `preview`：返回事件数、附件数和来源摘要；
-4. `read`：返回一次完整会话 payload；
+1. `detect`：返回 `format_family`、`format_version`、置信度与证据。
+2. `listSessions`：返回源会话描述、增量 cursor 与 source hash。
+3. `preview`：返回事件数、附件数和来源摘要。
+4. `read`：返回一次完整会话 payload。
 5. `sourceKind` / `sourceId` / `label` / `adapterVersion`：标识只读源与 parser 版本。
 
-`detect` MUST 读取源格式自身的版本字段；DSH 以 session header 的 `version` 为准
+`detect` MUST 读取源格式自身的版本字段；DSH 以 session header 的 `version` 为准，
 不得以目录名、文件名或扩展名推断。
 
-当前 HTTP 入口是 MVC async：请求线程只做参数、权限和租户校验，扫描在线
-虚拟线程执行，最多 2 个并发任务；单次 run 有 60s 扫描预算。
-durable job/status 归之后的目标模型；当前 async 入口不承诺跨进程恢复。
+当前 HTTP 入口是 MVC async，运行边界如下：
+
+- 请求线程只做参数、权限和租户校验。
+- 扫描在虚拟线程上在线执行，最多 2 个并发任务。
+- 单次 run 有 60s 扫描预算。
+- 该入口不承诺跨进程恢复；durable job/status 属目标模型。
 
 ### 9.2 幂等键
 
@@ -271,16 +273,16 @@ seq:<sequence>:<content_sha256>
 
 ### 9.5 Adapter registry
 
-首期 source kind 与当前最小能力：
+已接入的 source kind 与只读能力：
 
-| Source | 当前能力 |
+| Source | 读取方式 |
 | --- | --- |
-| `codex` | 真实 JSONL adapter；按 thread `session_id` 聚合 rollout |
-| `pi` | 真实 JSONL adapter；一会话一文件 |
-| `kilo` | 真实 SQLite reader；Kilo-family session/message/part |
+| `codex` | JSONL；按 thread `session_id` 聚合 rollout |
+| `pi` | JSONL；一会话一文件 |
+| `kilo` | SQLite；Kilo-family session/message/part |
 | `mimo` | 复用 Kilo-family reader，独立 `mimo` 身份 |
-| `opencode` | 真实 SQLite reader；`session_v2/session_message` |
-| `dsh` | 真实 zstd multi-frame reader；当前只抽取主消息与工具事件 |
+| `opencode` | SQLite；`session_v2/session_message` |
+| `dsh` | zstd multi-frame；当前只抽取主消息与工具事件 |
 
 不可用 source MUST 返回明确原因；不得以空 adapter 或伪造事件冒充已支持。
 文件型 adapter 只遍历配置根下的真实普通文件，拒绝符号链接和路径逃逸。
@@ -289,10 +291,12 @@ seq:<sequence>:<content_sha256>
 
 | 状态 | 含义 | `file_id` |
 | --- | --- | --- |
-| `materialized` | 已有 CP `files.id`，字节由 Blob/File 层持有 | 必须非空 |
-| `metadata_only` | 只保存来源元数据，不复制字节 | 必须为空 |
-| `missing` | 源文件或源 blob 已不可用 | 必须为空 |
-| `rejected` | 超过策略、类型不允许或不可信 | 必须为空 |
+| `materialized` | 复用 CP 逻辑文件，字节由 Blob/File 层持有 | 必须非空 |
+| `metadata_only` | 只保存来源元数据 | 必须为空 |
+| `missing` | 源文件或源 blob 不可用 | 必须为空 |
+| `rejected` | 超策略、类型不允许或不可信 | 必须为空 |
+
+`file_id` 只在 `materialized` 状态下非空，其余状态 MUST 为空。
 
 `materialized` 只复用已有 `FileStorageService` 逻辑文件，不复制 blob 字节。
 写入 link 前 MUST 确认 `fileId` 存在、`files.status=active` 且底层 blob 可用。
@@ -311,51 +315,57 @@ Importer 不建立第二套附件存储，也不把宿主绝对路径写入 API 
 
 ## 12. 兼容与迁移
 
-- MVP 未发布：允许一次性重建开发库，不做旧 generic harness 数据回填。
-- 目标模型上线时 MUST 一次性切换；不做 dual-write、不做兼容层、不保留双份语义。
-- 已有 `harness_sources/harness_sessions/harness_events/...` 五表是最小切片
-  不是最终通用模型；其数据可由重建或 replay 取代。
-- 旧版本域 MUST 只读保留；新 adapter 升级不得原地改写旧规范行。
+- 目标模型上线前，开发库允许一次性重建，不回填通用 harness 数据。
+- 目标模型 MUST 一次性切换：不做 dual-write、不做兼容层、不保留双份语义。
+- 既有版本域 MUST 只读保留；新 adapter 升级不得原地改写既有规范行。
 - 新格式版本上线后 MUST 可从 raw snapshot 重放，不要求用户重新导入。
 
 ## 13. 当前实现与差距
 
-已实现的最小切片：
+已实现的通用域：
 
-- `HarnessHistoryStore` 五表持久化接口；
-- `HarnessSourceAdapter` 只读 adapter 契约；
-- `HarnessImportService` 的 list/preview/dry-run/import、幂等、增量 hash
-  单会话/单事件失败隔离、扫描预算、chunk 切分与附件降级；
-- Codex/Pi/Kilo/MiMo/OpenCode/DSH 的真实只读解析（DSH 当前只消费最小文本流）；
-- `V239`/`V243` 的 attachment link 与其余四表、RLS 与索引；`V253` 的 `raw_file_id`；
-- `POST /api/v1/harness/imports` 最小入口与 `ImportReport`；
-- 默认 private、authorizer/audit seam。
+- `HarnessHistoryStore` 五表持久化接口：
+  `harness_sources`、`harness_imports`、`harness_import_items`、`harness_sessions`、`harness_events`。
+- `harness_sessions`、`harness_events` 与 attachment link 已建表，含 RLS 与索引。
+- `harness_events.raw_file_id` 指向超 inline 阈值的正文 blob。
+- `HarnessSourceAdapter` 只读 adapter 契约。
+
+已实现的导入路径：
+
+- `HarnessImportService` 提供 list/preview/dry-run/import。
+- 幂等、增量 hash、扫描预算、chunk 切分与附件降级已就绪。
+- 单会话与单事件的失败互相隔离。
+- Codex/Pi/Kilo/MiMo/OpenCode/DSH 使用真实只读解析；DSH 当前只消费最小文本流。
+- `POST /api/v1/harness/imports` 作为最小入口，返回 `ImportReport`。
+- 默认 `private`，authorizer/audit 接缝已就位。
 
 未实现的目标能力：
 
-- per-harness/format 版本域与 adapter/format registry；
-- DSH `session_edges`、完整事件分类、`team/task`、`todo`、subagent catalog
-  `approval/asked|decided`、`job/registered|settled` 与工具 diff；
-- 会话级 raw snapshot 与可验证 replay；
-- durable import job/status、配额、GC 与完整审计；
+- per-harness/format 版本域与 adapter/format registry。
+- DSH `session_edges`、完整事件分类、`team/task`、`todo`、subagent catalog、
+  `approval/asked|decided`、`job/registered|settled` 与工具 diff。
+- 会话级 raw snapshot 与可验证 replay。
+- durable import job/status、配额、GC 与完整审计。
 - 历史浏览 UI、Agent search/read 工具面与跨 harness 检索索引。
 
-当前最小切片 MUST NOT 被表述为“完整历史导入”。
+已知边界：
 
-当前 `DshHarnessSourceAdapter` 只消费 `user/message`、`assistant/message`
-`tool/call`、`tool/result` 的最小文本流，丢弃 `seq`/`frame`/`line` 及其余事件类型。
-当前 `raw_file_id` 只是归一化正文 blob，不是会话级 raw snapshot。
+- `DshHarnessSourceAdapter` 只消费 `user/message`、`assistant/message`、`tool/call`、`tool/result` 的最小文本流。
+- 该 adapter 丢弃 `seq`/`frame`/`line` 及其余事件类型。
+- `raw_file_id` 只是归一化正文 blob，不是会话级 raw snapshot。
+
+上述通用域与导入路径 MUST NOT 被表述为“完整历史导入”。
 
 ## 14. 验收
 
 目标态验收必须覆盖：
 
 1. 导入不写 XH 原生会话、消息、run、成员或任务表；SQL 审计为 0 行。
-2. dry-run 不写任何 store；失败源与会话不影响其他 source。
+2. dry-run 不写任何 store；任何失败源或会话不影响其他 source。
 3. 同一源重复导入不产生重复事件；失败事件可单独重试。
 4. 未知主版本返回 `HARNESS_FORMAT_UNSUPPORTED`，且零投影写入。
-5. 低置信度探测进入 `unverified` 或 `metadata_only`，不按旧版猜测。
-6. 同一 harness 的不同格式版本并存；旧域只读，不被覆盖。
+5. 低置信度探测进入 `unverified` 或 `metadata_only`，不按既有版本猜测。
+6. 同一 harness 的不同格式版本并存；既有域只读，不被覆盖。
 7. raw snapshot 存在时可重建投影；raw 缺失返回 `HARNESS_RAW_MISSING`。
 8. DSH 根/子会话树、任务板、TODO、subagent 可检索且不串源。
 9. 跨 harness 搜索标注 `sourceKind`/`formatVersion`，不合并成同一会话。
