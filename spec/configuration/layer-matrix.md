@@ -15,9 +15,12 @@ The matrix classifies the declarations by write shape and inheritance rule.
 | session-only | frozen Session value | A Session may display it; only `session_overridable` keys can store a desired value. |
 
 `context-templates` and the three model request-template keys are whole units.
-Template revisions are immutable; an empty write clears the addressed layer so inheritance resumes.
-The 12 instance-only agent-config ceilings are guardrails.
-Their effective bound is read from the instance declaration and never inherited from a lower layer.
+
+`context-templates` components are versioned as immutable API request-template revisions;
+the generic config write face rejects them.
+
+The instance-only `agent-config` limits are guardrails:
+their effective bound is read from the instance declaration and never inherited from a lower layer.
 
 ## Layer Order
 
@@ -28,13 +31,15 @@ Session writes store desired values and a frozen effective snapshot; a Run copie
 ## Session Surface
 
 The Session surface is a **runtime subset**, not every declared key.
-`approval-policy.mode` and `approval-policy.askActionClasses` are upper-layer approval policy;
-the Session's final mode is `sessions.approval_mode` written only by `POST /policy/mode`.
-`context-templates.*` is a creation/resolution binding, not Session configuration.
-`agent-config.defaultParticipants` and `defaultAgentPrincipalId` are creation-time roster/defaults.
-`model-config.templates`, `connectionDefaultTemplates` and `providerModelBindings` are request-template bindings resolved outside the Session snapshot.
-`rag.*` is CP retrieval policy and is read through `ConfigService`, not the Session snapshot.
-These keys have `session_surface=false` and cannot be written through `/api/v1/sessions/{id}/config`.
+These keys have `session_surface=false` and cannot be written through `/api/v1/sessions/{id}/config`:
+
+- `approval-policy.mode` and `approval-policy.askActionClasses` are upper-layer approval policy;
+  the Session's final mode is `sessions.approval_mode`, written only by `POST /api/v1/policy/mode`.
+- `context-templates.*` is a creation/resolution binding, not Session configuration.
+- `agent-config.defaultParticipants` and `defaultAgentPrincipalId` are creation-time roster/defaults.
+- `model-config.templates`, `connectionDefaultTemplates` and `providerModelBindings` are request-template bindings resolved outside the Session snapshot.
+- `rag.*` is CP retrieval policy, read through `ConfigService`, not the Session snapshot.
+
 Every remaining `session_surface=true` key has a runtime consumer or is an instance-only read-only guardrail.
 
 ## Domain Matrix
@@ -47,9 +52,12 @@ Every remaining `session_surface=true` key has a runtime consumer or is an insta
 | workspace | `agent-config`, `approval-policy`, `job-policy`, `context-templates`, and the three `model-config` template keys. |
 
 `embedding` and `rag` stay out of every workspace-scoped layer.
-`logging`, `mcp` and `pricing` remain instance-only.
+`logging`, `mcp` and `pricing` are instance-only.
 `model-config.connectionDefaultTemplates` and `providerModelBindings` stay off workspace-default because they need a connection owner.
-`context-templates` is served by its dedicated service; the generic config face does not expose its metadata view.
+
+`context-templates` rows are readable per layer through the generic config face.
+Its components are written on `/api/v1/api-request-templates/{layer}`;
+a generic config write answers `410 CONTEXT_TEMPLATE_CONFIG_RETIRED`.
 
 ## Write Faces
 
@@ -60,8 +68,8 @@ Every remaining `session_surface=true` key has a runtime consumer or is an insta
 | `PUT /api/v1/config/user/{domain}` | Authenticated caller. |
 | `PUT /api/v1/config/instance/{domain}` | Instance administrator boundary. |
 
-The OpenAPI description for the new `context-templates` workspace-default declaration is a integration item.
-This repository change deliberately does not edit `openapi.yaml` or generated client types.
+`context-templates` is the exception in this table: its writes use
+`POST /api/v1/api-request-templates/{layer}` and the revision endpoints.
 
 ## Consistency Gate
 

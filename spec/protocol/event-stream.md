@@ -3,7 +3,6 @@
 > 契约状态：`proposed`；实现状态：`partial`；Profile：`protocol`。
 > Owner：CP/Runtime/Agent 跨边界 owner。
 > 本文件覆盖 Session 派生状态事件、用户问答、自动化事件与 `webhook.received` 的 wire、Action 与事务边界。
-> 更新日期：2026-12-12。
 > 消费者：CP、UI、Agent、Runtime
 
 ## 1. Chat Session SSE
@@ -57,7 +56,7 @@
 
 会话与用户通道的 wire schema 不在本文复制；自动化事件 wire 以 §5 为准。来源和语义冲突必须登记到 evidence。
 
-## 4. 用户问答事件（-B）
+## 4. 用户问答事件
 
 > 事件名以代码为准（`grep -n "session_question_asked\|user_question"`）。
 > **没有** `user_question_asked` / `user_question_answered` /
@@ -74,24 +73,25 @@
 
 冻结的语义：
 
-1. **顺序 = durable 先、hint 后**：CP 先在同一事务里落 `user_questions` 行，再推 `user_question`。hint 是 fire-and-forget，推送失败只记日志，不回滚、不影响 Agent 的等待。
-2. **正文不出 CP**：问答正文只出现在 `session_question_asked` 与内部 respond wire。
-   不写日志、审计或 problem detail，不进任何 SSE 公开载荷。
-   会话流里 grep 不到问题或回答正文（ 判定）。
-3. **结算不产生事件**：`answered`/`expired`/`cancelled` 不推新事件，也不重推 hint。
-   作答方从 `POST /api/v1/user-questions/{id}/answer` 收敛，其他端重读投影
-   （`spec/session/user-channel.md` §6a.4）。
-4. **被拒的提问没有事件**：relay 门拒绝只记 CP 日志，不落行、不推 hint。
-   UI 不会出现“卡片没有对应行”；子 run 上也不会发出该事件。
-5. **通道无 replay**：用户通道没有 `Last-Event-ID` 语义，订阅晚于发送就丢 hint。
-   重连是全新订阅；hint 只是 refresh 提示，事实源是用户问答读面与派生 `pendingCount`。
-6. 事件名集合封闭：用户通道只有 `connected` / `participant_notified` / `user_question` /
-   `announcement_changed` / `security_notice_created` 五个（`spec/session/user-channel.md` §4）
-   内部 `wake_*` 名永不过该通道。
+- **顺序 = durable 先、hint 后**：CP 先在同一事务里落 `user_questions` 行，再推 `user_question`。
+  hint 是 fire-and-forget，推送失败只记日志，不回滚，也不影响 Agent 的等待。
+- **正文不出 CP**：问答正文只出现在 `session_question_asked` 与内部 respond wire。
+  不写日志、审计或 problem detail，不进任何 SSE 公开载荷。
+  会话流中检索不到问题或回答正文。
+- **结算不产生事件**：`answered`/`expired`/`cancelled` 不推新事件，也不重推 hint。
+  作答方从 `POST /api/v1/user-questions/{id}/answer` 收敛，其他端重读投影
+  （`spec/session/user-channel.md` §6a.4）。
+- **被拒的提问没有事件**：relay 门拒绝只记 CP 日志，不落行、不推 hint。
+  UI 不会出现“卡片没有对应行”。
+- **通道无 replay**：用户通道没有 `Last-Event-ID` 语义，订阅晚于发送就丢 hint。
+  重连是全新订阅；hint 只是 refresh 提示，事实源是用户问答读面与派生 `pendingCount`。
+- **事件名集合封闭**：用户通道只有 `connected` / `participant_notified` / `user_question` /
+  `announcement_changed` / `security_notice_created` 五个（`spec/session/user-channel.md` §4）。
+  内部 `wake_*` 名永不过该通道。
 
 ## 5. Automation event stream
 
-> 实现状态：八事件与固定 Action 已落地；收口前七事件，收口第八事件。
+> 实现状态：八个事件与固定 Action 已落地。
 > 语言无关 canonical model、固定 catalog 与机器契约见 [`../events/README.md`](../events/README.md)。
 > 本节只保留当前 CP wire/实现映射；HTTP 订阅面以 OpenAPI 为准。
 > 当前 wire 的 `type`、`schemaVersion`、`eventKey` 对应 canonical
@@ -137,9 +137,9 @@
 | `automationDepth` | `0..4`；worker 对 `>4` 直接 dead-letter |
 | `payload` | JSON object；最小字段见 5.3 |
 
-源码事实：当前八个 publisher 均写 `automationDepth=0`，`causationEventId` 与
-`rootEventId` 为空；`correlationId` 由各 publisher 选值。链式 depth/root 传播尚未
-端到端落地，worker 只拒绝显式 `>4` 的事件；不得据此宣称自动链已闭环。
+八个 publisher 当前均写 `automationDepth=0`，`causationEventId` 与 `rootEventId` 为空；
+`correlationId` 由各 publisher 选值。v1 不承诺链式 depth/root 传播；worker 只拒绝显式
+`automationDepth>4` 的事件。
 
 ### 5.3 Event catalog v1
 
@@ -165,8 +165,8 @@
 | `workspace_task.completed` | `taskId,revision,completedAt,completedBy,ownerPrincipalId,refs` | `leaderAssigned,taskLeaderPrincipalId?` |
 | `webhook.received` | `externalEventId,receivedAt,contentType,bodySha256,body` | `—` |
 
-必填列来自 `TriggerValidation.requirePayloadShape`；publisher 追加列是当前实际写入
-消费方必须容忍额外字段。
+必填列来自 `TriggerEventValidation.requireValid` 的 payload 校验；
+publisher 追加列是当前实际写入，消费方必须容忍额外字段。
 
 - `approval.requested` 的 actor 取产生审批的 run 主体，不是审批决定人。
 - `chat.run.terminal` 只在 workspace-scoped run 发布；pure-chat run 无 workspace 时跳过。
@@ -207,10 +207,9 @@
 - Action 执行前按 owner 当前权限重新鉴权，不能信任订阅创建时的权限快照。
 - `notify_human` 收件人必须是 active human 且当前可读 source；不存在任意 userId 广播。
 
-源码事实修正：`notify_human` 以 `(delivery_id,recipient_user_id)` 唯一约束幂等
-resultRef 为 `notification:<deliveryId>`。`automation:<deliveryId>` 只用于
-`wake_agent`、`start_agent_run`、`start_workspace_job` 的领域命令；不要把四者写成
-同一个落库键。
+`notify_human` 以 `(delivery_id,recipient_user_id)` 唯一约束幂等，resultRef 为
+`notification:<deliveryId>`。`automation:<deliveryId>` 只用于 `wake_agent`、
+`start_agent_run`、`start_workspace_job` 的领域命令；三者与 `notify_human` 不是同一个落库键。
 
 ### 5.5 Action catalog v1
 

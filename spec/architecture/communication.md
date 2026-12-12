@@ -73,9 +73,17 @@ sequenceDiagram
 
 不动式（invariants）：
 
-1. **事实源唯一**：`user_questions` 行是唯一事实；`user_question` hint 只是 refresh 提示（用户通道无 replay，见 `spec/protocol/event-stream.md` §4）——UI 不得用 hint 拼装状态。
-2. **只有 root run 可问**：CP 在 `recordPending` 用 `chat_runs.parent_run_id` 拒绝子 run（`409 SUBAGENT_QUESTION_REFUSED`）；CP 派发子 run 时在 Chat 请求体带 `parentRunId`（root run**不带该键**），Agent 的 `ask_user` 在发送前就拒绝（`code=SUBAGENT_QUESTION_REFUSED`，不产事件、不等待）。
-3. **一门一人**：同一 run 已有 live approval ⇒ `409 QUESTION_APPROVAL_PENDING`；已有未决问句 ⇒ `409 QUESTION_ALREADY_PENDING`；两者都不落新行。
-4. **顺序 = durable 先、hint 后；交付失败 fail-closed**：只有 Agent 回 2xx 才把答案记为 `answered`；非 2xx、超时或连接失败一律回滚，行留 `pending`（`502 AGENT_QUESTION_DELIVERY_FAILED`）。
-5. **正文边界**：`question`/`answer` 只走「Agent→CP 内部流」与「CP→Agent internal respond」两条 wire；日志/审计/problem detail 只留 id 与长度。
-6. **错误映射**（wire 以 OpenAPI 为源）：answer 面 400/401/404/409/502；respond 面 200/400/401/404/409；CP→Agent 投递失败恒 `502 AGENT_QUESTION_DELIVERY_FAILED`。
+- **事实源唯一**：`user_questions` 行是唯一事实；`user_question` hint 只是 refresh 提示
+  （用户通道无 replay，见 `spec/protocol/event-stream.md` §4）。UI 不得用 hint 拼装状态。
+- **只有具备人类交互面的 run 可问**：CP 在 `recordPending` 校验 Session 未归档、
+  participant 是该 run 的 responder、且 run owner 能读该 Session。
+  不满足 ⇒ `409 QUESTION_SURFACE_UNAVAILABLE` 或 `502 AGENT_EVENT_ID_MISMATCH`。
+  子 run（spawned 子会话）按同一规则提问。
+- **一门一人**：同一 run 已有 live approval ⇒ `409 QUESTION_APPROVAL_PENDING`；
+  已有未决问句 ⇒ `409 QUESTION_ALREADY_PENDING`；两者都不落新行。
+- **顺序 = durable 先、hint 后；交付失败 fail-closed**：只有 Agent 回 2xx 才把答案记为 `answered`；
+  非 2xx、超时或连接失败一律回滚，行留 `pending`（`502 AGENT_QUESTION_DELIVERY_FAILED`）。
+- **正文边界**：`question`/`answer` 只走「Agent→CP 内部流」与「CP→Agent internal respond」两条 wire；
+  日志/审计/problem detail 只留 id 与长度。
+- **错误映射**（wire 以 OpenAPI 为源）：answer 面 400/401/404/409/502；
+  respond 面 200/400/401/404/409；CP→Agent 投递失败恒 `502 AGENT_QUESTION_DELIVERY_FAILED`。

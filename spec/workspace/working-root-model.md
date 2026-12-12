@@ -1,11 +1,10 @@
 # Workspace 工作根模型
 
 > 契约状态：`proposed`
-> 实现状态：`unimplemented`
+> 实现状态：`partial`
 > Profile：`resource`
 > Owner：CP Workspace/Session/Run、Runtime 执行面、Agent Context、UI
 > 消费者：CP、Runtime、Agent、UI
-> 更新日期：2026-12-12
 
 ## 1. 范围与非目标
 
@@ -148,9 +147,9 @@ MXC 无法映射该 cwd 或该根时 MUST fail closed，不得退回主根或宿
 
 **WR-9 PTY 边界。** `windows-mxc` 的 `terminal_start` 使用 IsolationSession 的独立账户和临时工作区，`cwd` 未设置，该账户看不到宿主声明根。
 
-- MXC PTY 的默认 cwd MUST 定义为 sandbox-local `ephemeralWorkspacePath`，不得声称等于宿主工作根。
-- 若产品要求 PTY 默认 cwd 等于宿主工作根，MUST 先实现可验证的 host PTY 或明确的根映射后端。
-- 在映射后端落地前，`terminal_start` 对“必须看到工作根”的调用 MUST fail closed，不得静默退化。
+- MXC PTY 的默认 cwd MUST 是 sandbox-local `ephemeralWorkspacePath`，不得声称等于宿主工作根。
+- 宿主工作根 PTY MUST 使用可验证的 host PTY 或明确的根映射后端。
+- 没有映射后端时，`terminal_start` 对“必须看到工作根”的调用 MUST fail closed，不得静默退化。
 
 ### 4.4 指令、事实与缓存
 
@@ -242,13 +241,15 @@ Run 读面 MUST 暴露冻结的 `workingRootId`、别名和 source。
 
 ## 6. 典型误用
 
-1. **工作根不在 permission roots。** Session 覆盖根 B，但 `scoped` 权限只冻结根 A。Run admission 返回 `WORKING_ROOT_NOT_PERMITTED`；不得改选 A，也不得用 A 的路径执行。
-2. **删除默认根。** 根 B 是 `defaultWorkingRootId`。删除请求返回 `DEFAULT_WORKING_ROOT_IN_USE`。
-   用户先把默认换绑到 A，再删除 B；未覆盖的 Session 在后续 Run 继承 A，显式覆盖 B 的 Session 继续失败，直到清除或换绑。
-3. **Session 覆盖只影响后续 Run。** Run1 冻结 X；Session 改为 Y；Run2 使用 Y。Run1 及其 continuation 继续使用 X，其活动工具、checkpoint 和 AGENTS.md 快照不得切到 Y。
-4. **AGENTS.md 跨界。** 工作根是 `repo/app`，`repo/app/AGENTS.md` 是主规则，`repo/app/pkg/AGENTS.md` 是嵌套规则。
-   `repo/AGENTS.md` 和未声明根 `repo/vendor/AGENTS.md` 不得进入该 Run。
-   若 `repo/vendor` 是另一个声明根且被工具访问，只能使用它自己的 rootId 和根相对链。
+- **工作根不在 permission roots。** Session 覆盖根 B，但 `scoped` 权限只冻结根 A。
+  Run admission 返回 `WORKING_ROOT_NOT_PERMITTED`；不得改选 A，也不得用 A 的路径执行。
+- **删除默认根。** 根 B 是 `defaultWorkingRootId`，删除请求返回 `DEFAULT_WORKING_ROOT_IN_USE`。
+  用户先把默认换绑到 A，再删除 B；未覆盖的 Session 在后续 Run 继承 A，显式覆盖 B 的 Session 继续失败，直到清除或换绑。
+- **Session 覆盖只影响后续 Run。** Run1 冻结 X；Session 改为 Y；Run2 使用 Y。
+  Run1 及其 continuation 继续使用 X；活动工具、checkpoint 和 AGENTS.md 快照不得切到 Y。
+- **AGENTS.md 跨界。** 工作根是 `repo/app`，`repo/app/AGENTS.md` 是主规则，`repo/app/pkg/AGENTS.md` 是嵌套规则。
+  `repo/AGENTS.md` 和未声明根 `repo/vendor/AGENTS.md` 不得进入该 Run。
+  若 `repo/vendor` 是另一个声明根且被工具访问，只能使用它自己的 rootId 和根相对链。
 
 ## 7. 跨模块数据流与 owner
 
@@ -277,9 +278,12 @@ owner 划分：
 
 ## 9. 未决边界
 
-- `windows-mxc` IsolationSession 的 PTY 没有宿主根映射；只能先定义 sandbox-local cwd。若产品坚持宿主工作根 PTY，需要独立的 host PTY 或根映射后端。
-- 现有 `fs:` grant 词汇只有 Workspace 级 read/write，无法表达逐根成员；工作根在集合内可验证，但“某根只读/某根可写”的细粒度仍受 grant 词汇限制。
-- 所有根统一使用各自 `.gitignore` 会让附加根 capture 更多内容；没有 `.gitignore` 的根可能捕获构建产物，需要 workspace owner 显式维护忽略文件。
+- `windows-mxc` IsolationSession 的 PTY 没有宿主根映射，只能使用 sandbox-local cwd；
+  宿主工作根 PTY 需要独立的 host PTY 或根映射后端。
+- `fs:` grant 词汇只有 Workspace 级 read/write，无法表达逐根成员；
+  工作根在集合内可验证，但“某根只读/某根可写”的细粒度受 grant 词汇限制。
+- 所有根统一使用各自 `.gitignore` 会让附加根 capture 更多内容；
+  没有 `.gitignore` 的根可能捕获构建产物，需要 workspace owner 显式维护忽略文件。
 - 根删除后的可读性依赖软删行；物理清理前必须先补根投影和 checkpoint 引用策略。
 - 根事实进入 context fingerprint 会触碰跨语言稳定哈希；必须用 golden vectors 锁定层序和字段。
-- UI/Agent 只能看 rootId、别名和相对路径；宿主路径一旦进入模型 wire，工作根设计会重新泄露根边界。
+- UI/Agent 只能看 rootId、别名和相对路径；宿主路径不得进入模型 wire。
