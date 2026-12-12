@@ -12,9 +12,10 @@ import java.time.Instant;
 import java.util.UUID;
 
 /**
- * PLAN-0307 decision #37: three-tier config rows bound by scope columns.
+ * Three-tier config rows bound by scope columns.
  * layer=instance -> user_id/workspace_id NULL; layer=user -> user_id set;
- * layer=workspace -> workspace_id set. Partial unique indexes live in V12.
+ * layer=workspace -> workspace_id set. {@code workspace-default} is an instance-shaped row set.
+ * Partial unique indexes live in V12.
  */
 @Entity
 @Table(name = "config")

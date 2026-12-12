@@ -38,19 +38,7 @@ public class ProblemDetailsHandler {
     }
 
     /**
-     * PLAN-0614 design ("workspaceId may be null; without a context still 400/409"): a missing
-     * <b>workspace context</b> is a conflict with the account's current state, not an authentication
-     * failure. The caller <i>is</i> authenticated — it simply has no active workspace yet (blank
-     * start) or has more than one and named none. Returning 401 here made the UI's auth interceptor
-     * treat it as "not logged in" and force a logout (BL-181).
-     *
-     * <p>Uses the pre-existing {@code WORKSPACE_CONTEXT_REQUIRED} code that
-     * {@code SessionCreationService} already answers for "multiple workspaces, none specified", so
-     * one semantic keeps one status/code pair. Genuine authentication failures stay 401 and are
-     * produced by the security filter chain / token authenticator, never here.</p>
-     */
-    /**
-     * PLAN-0615 (BL-182): a context guard found no authenticated principal.
+     * A context guard found no authenticated principal.
      *
      * <p>{@code @PreAuthorize} guarantees a principal, so this branch is an <b>invariant fuse</b>, not
      * a reachable state. It answers {@code 403 FORBIDDEN} (the existing code) rather than 401: the
@@ -89,6 +77,17 @@ public class ProblemDetailsHandler {
         return null;
     }
 
+    /**
+     * A missing <b>workspace context</b> is a conflict with the account's current state, not an
+     * authentication failure. The caller <i>is</i> authenticated — it simply has no active workspace
+     * yet (blank start) or has more than one and named none. Returning 401 here made the UI's auth
+     * interceptor treat it as "not logged in" and force a logout.
+     *
+     * <p>Uses the pre-existing {@code WORKSPACE_CONTEXT_REQUIRED} code that
+     * {@code SessionCreationService} already answers for "multiple workspaces, none specified", so
+     * one semantic keeps one status/code pair. Genuine authentication failures stay 401 and are
+     * produced by the security filter chain / token authenticator, never here.</p>
+     */
     public static ResponseEntity<Map<String, Object>> workspaceContextRequired() {
         return problemResponse(HttpStatus.CONFLICT, "WORKSPACE_CONTEXT_REQUIRED",
                 "Workspace context is required");
@@ -131,7 +130,7 @@ public class ProblemDetailsHandler {
     }
 
     /**
-     * PLAN-0558: same Problem Details shape plus explicit response headers
+     * The same Problem Details shape plus explicit response headers
      * (for example {@code Retry-After} and {@code Cache-Control} on 429).
      */
     public static ResponseEntity<Map<String, Object>> problemResponse(
@@ -155,17 +154,18 @@ public class ProblemDetailsHandler {
     }
 
     /**
-     * PLAN-0621 F-06（M3）：**框架级 4xx 必须显式映射**。
+     * <b>Framework-level 4xx errors must be mapped explicitly.</b>
      *
-     * <p>有头走查实测：对只支持 POST 的集合端点发 {@code GET /api/v1/workspaces/{id}/sessions} 得到
-     * {@code 500 INTERNAL_ERROR "Request failed"}。根因不是那条路由，而是本类末尾的
-     * {@code @ExceptionHandler(Exception.class)} 兜底：Spring MVC 在进入 controller 之前抛出的
-     * {@code HttpRequestMethodNotSupportedException} / {@code HttpMediaTypeNotSupportedException}
-     * 等没有更具体的处理器，就全部落进 500。</p>
+     * <p>Without an explicit mapping, {@code GET /api/v1/workspaces/{id}/sessions} against a
+     * POST-only collection endpoint answered {@code 500 INTERNAL_ERROR "Request failed"}: the
+     * {@code @ExceptionHandler(Exception.class)} catch-all at the end of this file caught the
+     * {@code HttpRequestMethodNotSupportedException} /
+     * {@code HttpMediaTypeNotSupportedException} that Spring MVC throws before the controller runs.</p>
      *
-     * <p>这些异常**本身就是客户端错误**（405/415/406/400），显式映射回各自的 4xx：调用方能拿到可行动的
-     * code，监控里的 500 也只剩真正的服务端故障。<b>不动 {@code Exception} 兜底</b>——它仍需捕获真正
-     * 未预期的异常。</p>
+     * <p>These exceptions <b>are</b> client errors (405/415/406/400), so they are mapped back to
+     * their own 4xx: the caller gets an actionable code, and a 500 in monitoring means a real server
+     * fault again. The {@code Exception} catch-all stays — it still has to catch genuinely unexpected
+     * failures.</p>
      */
     @ExceptionHandler({HttpRequestMethodNotSupportedException.class,
             HttpMediaTypeNotSupportedException.class,
@@ -203,7 +203,7 @@ public class ProblemDetailsHandler {
     }
 
     /**
-     * PLAN-0622 M1.5 (R6/R7): a resource-governor refusal is a {@code 429 RESOURCE_EXHAUSTED} whose
+     * A resource-governor refusal is a {@code 429 RESOURCE_EXHAUSTED} whose
      * retry hint is carried on <b>both</b> channels — the {@code Retry-After} header and
      * {@code retryAfterSeconds} in the body always hold the same value — together with
      * {@code resourceKind}/{@code scope} for diagnosis. It is never a 503: the dependency is
@@ -234,7 +234,7 @@ public class ProblemDetailsHandler {
                     ? problem(apiException.getStatus(), apiException.getCode(), apiException.getMessage(), request)
                     : problem(apiException.getStatus(), apiException.getCode(), apiException.getMessage(),
                     apiException.getRequestId());
-            // PLAN-0670 M2c/B: faces that must throw (streaming return type) still publish their
+            // Faces that must throw (streaming return type) still publish their
             // machine-readable extra fields (e.g. export messages/limit) through the same body.
             if (!apiException.getExtra().isEmpty() && response.getBody() != null) {
                 response.getBody().putAll(apiException.getExtra());
@@ -246,7 +246,7 @@ public class ProblemDetailsHandler {
     }
 
     /**
-     * PLAN-0610 W3-2a (round-4 handoff): a database-side serialization failure or deadlock
+     * A database-side serialization failure or deadlock
      * ({@code 40001}/{@code 40P01}) is a <b>retryable conflict</b>, not a server error. PostgreSQL
      * aborts one of the transactions; the API answers {@code 409 CONCURRENT_MODIFICATION} so the
      * client can retry instead of seeing a 500.
@@ -271,7 +271,7 @@ public class ProblemDetailsHandler {
     @ExceptionHandler(CannotAcquireLockException.class)
     public ResponseEntity<Map<String, Object>> lockTimeout(CannotAcquireLockException exception,
                                                            HttpServletRequest request) {
-        // PLAN-0346 T1.8: the PostgreSQL lock wait exceeded cp.lock-timeout-ms
+        // The PostgreSQL lock wait exceeded cp.lock-timeout-ms
         // (SQLSTATE 55P03). The request fails explicitly and is safe to retry;
         // best-effort mirror writers catch this upstream and log a warning.
         String requestId = resolveRequestId(request);
@@ -300,7 +300,7 @@ public class ProblemDetailsHandler {
                     return problem(HttpStatus.CONFLICT, "PROVIDER_CONNECTION_KEY_CONFLICT",
                             "A connection already exists for this provider, key and scope", request);
                 }
-                // PLAN-0555: the label index is a second, independent uniqueness
+                // The label index is a second, independent uniqueness
                 // rule; without this branch a concurrent conflict degrades to 500.
                 if ("uq_provider_connections_owner_label".equals(constraintName)
                         || "uq_provider_connections_owner_provider_label".equals(constraintName)) {

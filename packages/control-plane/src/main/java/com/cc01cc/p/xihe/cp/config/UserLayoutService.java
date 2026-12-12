@@ -15,11 +15,11 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * task-1867: durable user layout preferences.
+ * Durable user layout preferences.
  *
  * <p>The row is a single source of truth for a user's widths, standalone session ordering,
  * pinned panel views and the one-time main-floor hint. It deliberately carries no open/active
- * tab state: that is per browser tab (task-1868).</p>
+ * tab state: that is per browser tab.</p>
  */
 @Service
 public class UserLayoutService {

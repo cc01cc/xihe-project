@@ -8,7 +8,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * task-1541 (DEV-017 §2): the declared bounds of one config meta row.
+ * The declared bounds of one config meta row (DEV-017).
  *
  * <p>Why a projection over the declaration table instead of a per-row bound triple: a whole-unit
  * storage row ({@code model-config.defaults}) holds thirteen nested declarations, and the settings

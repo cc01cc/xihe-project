@@ -14,14 +14,15 @@ import java.util.Optional;
 import java.util.function.Function;
 
 /**
- * PLAN-0307 decision #22 (G7): the env ↔ DB key mapping registry.
+ * The env ↔ DB key mapping registry.
  *
  * Primary path: business keys live in the DB only and must stay out of `.env*`.
  * This registry is the documented fallback for unavoidable overlaps: the CP
  * resolved/effective channels merge the env value with
  * `env > workspace > user > instance > code default`, the UI locks the field and
- * shows the env-effective value (T2.17), and startup logs active overlays so the
- * deployment owner can see the conflict (transparency, decision #22).
+ * shows the env-effective value, and startup logs active overlays so the
+ * deployment owner can see the conflict (transparency). Contract:
+ * {@code spec/configuration/env-effective.md}.
  */
 @Component
 public class EnvOverlayRegistry {
@@ -34,9 +35,8 @@ public class EnvOverlayRegistry {
     static {
         Map<String, List<String>> mapping = new LinkedHashMap<>();
         mapping.put("embedding.model", List.of("XIHE_EMBEDDING_MODEL"));
-        // PLAN-0373 decision #7: job runtime-limit keys are the second registered
-        // overlap — machine-injected deployment defaults (BL-59 packaging), locked
-        // in the UI and resolved through this front door (risk R4 / DEV-003 §2).
+        // Job runtime-limit keys are the second registered overlap: machine-injected deployment
+        // defaults (packaging), locked in the UI and resolved through this front door (DEV-003).
         mapping.put("job-policy.defaultTimeoutSecs", List.of("XIHE_JOB_TIMEOUT_DEFAULT_SECS"));
         mapping.put("job-policy.maxTimeoutSecs", List.of("XIHE_JOB_TIMEOUT_MAX_SECS"));
         MAPPING = Map.copyOf(mapping);
@@ -78,7 +78,7 @@ public class EnvOverlayRegistry {
     }
 
     /**
-     * PLAN-0556: DB keys this domain maps to env at all — the lockable surface
+     * DB keys this domain maps to env at all — the lockable surface
      * must exclude them whether or not the variable is currently set, otherwise
      * a lock could silently stop working after a redeploy.
      */

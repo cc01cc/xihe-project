@@ -9,7 +9,7 @@ import java.time.Duration;
 import java.util.Map;
 
 /**
- * task-1917: the only place the memory scoring constants are declared.
+ * The only place the memory scoring constants are declared.
  *
  * <p>These are execution-policy constants, not tenant business configuration: a run must not
  * silently rank memory differently because a workspace happened to override a default. The values

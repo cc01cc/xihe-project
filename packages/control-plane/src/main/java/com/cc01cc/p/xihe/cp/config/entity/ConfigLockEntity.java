@@ -12,8 +12,8 @@ import java.time.Instant;
 import java.util.UUID;
 
 /**
- * PLAN-0556: one administrator lock per (domain, config_key). The enforced
- * value is not stored here — A2 keeps it in the instance-layer config row; this
+ * One administrator lock per (domain, config_key). The enforced
+ * value is not stored here — the instance-layer config row holds it; this
  * row only records the decision, the reason shown to users and the last actor.
  */
 @Entity

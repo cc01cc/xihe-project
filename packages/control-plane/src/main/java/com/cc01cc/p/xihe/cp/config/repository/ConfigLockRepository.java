@@ -7,7 +7,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
-/** PLAN-0556: one lock row per (domain, config_key); global scope only. */
+/** One lock row per (domain, config_key); locks are global scope only. */
 public interface ConfigLockRepository extends JpaRepository<ConfigLockEntity, UUID> {
 
     List<ConfigLockEntity> findByDomainOrderByConfigKeyAsc(String domain);

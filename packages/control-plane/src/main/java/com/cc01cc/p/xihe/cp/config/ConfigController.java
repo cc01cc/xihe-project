@@ -37,9 +37,8 @@ import com.cc01cc.p.xihe.cp.context.service.ContextTemplateService;
 import com.cc01cc.p.xihe.cp.workspace.service.WorkspaceService;
 
 /**
- * PLAN-0307: config management surface (UI) + effective endpoint (execution
- * modules). Layers are visible here only; Agent/Runtime consume the merged
- * effective view (decision #19).
+ * Config management surface for the UI, plus the effective endpoint the execution modules read.
+ * Layers are visible here only; Agent and Runtime consume the merged effective view.
  */
 @RestController
 public class ConfigController {
@@ -76,21 +75,21 @@ public class ConfigController {
         this.configBundleService = configBundleService;
     }
 
-    /** Decision #33: agent-config (instructions / workersDir) is not readable by non-admins. */
+    /** {@code agent-config} (instructions / workersDir) is not readable by non-admins. */
     private static final Set<String> ADMIN_ONLY_READ_DOMAINS = Set.of("agent-config");
 
     /**
-     * PLAN-0651 M3 T3.6 (A1): the instance-layer read surface is the N2 atom,
-     * {@code READ_INSTANCE_CONTENT}, evaluated at instance scope.
+     * The instance-layer read surface is the {@code READ_INSTANCE_CONTENT} atom, evaluated at
+     * instance scope.
      */
     private boolean canReadInstanceContent() {
         return holdsInstanceAtom(ToolFaceRegistry.ACTION_READ_INSTANCE_CONTENT);
     }
 
     /**
-     * PLAN-0651 M3 T3.6 (A1): unmasked secret values are the N4 atom,
-     * {@code VIEW_SECRET_CONTENT}, evaluated at instance scope. Not holding it masks (never rejects),
-     * so the 200-with-mask shape of decision #33 is preserved.
+     * Unmasked secret values are the {@code VIEW_SECRET_CONTENT} atom, evaluated at instance scope.
+     * Not holding it masks (never rejects), so a readable domain still answers 200 with the secret
+     * values masked rather than failing the whole read.
      */
     private boolean canViewSecretContent() {
         return holdsInstanceAtom(ToolFaceRegistry.ACTION_VIEW_SECRET_CONTENT);
@@ -102,22 +101,22 @@ public class ConfigController {
     }
 
     /**
-     * PLAN-0773 / task-229: does the caller hold {@code actionClass} <b>for this workspace</b>?
+     * The enumerated value domain of {@code config_audit.atom_source}. Each id names an atom-gated
+     * door that reaches {@code ConfigService#createAudit}; the DB CHECK mirrors this set, so a new
+     * door must land here and in the column's CHECK constraint in the same change.
+     */
+    private static final String DOOR_I1 = "i1";
+    private static final String DOOR_W1 = "w1";
+    private static final String DOOR_H1 = "h1";
+
+    /**
+     * Does the caller hold {@code actionClass} <b>for this workspace</b>?
      *
      * <p>Callers must run {@code workspaceService.requireAccessibleWorkspace(wsId, userId)} FIRST:
      * a non-member has to keep the 404 that hides whether the workspace exists, so a 403 here may
      * only be reached by a member whose role lacks the atom (WS_VIEWER). Reversing the two would
      * turn "not found" into "not allowed" and leak existence — the one ordering rule of this gate.
      */
-    /**
-     * task-309: the enumerated value domain of {@code config_audit.atom_source}. Each id names an
-     * atom-gated door that reaches {@code ConfigService#createAudit}; the DB CHECK mirrors this set, so
-     * a new door must land here and in V158's CHECK in the same change.
-     */
-    private static final String DOOR_I1 = "i1";
-    private static final String DOOR_W1 = "w1";
-    private static final String DOOR_H1 = "h1";
-
     private boolean holdsWorkspaceAtom(String gate, String actionClass, String wsId) {
         UUID subject = currentUserId();
         UUID workspaceId = parseUuid(wsId);
@@ -125,11 +124,10 @@ public class ConfigController {
                 && requesterAuthority.holdsActionAtom(subject, actionClass, workspaceId)) {
             return true;
         }
-        // task-248: rejection side is WARN/JSONL only — never durable audit (spec/security/audit.md:22).
+        // The rejection side is WARN/JSONL only — never durable audit (spec/security/audit.md).
         // The canonical deny line carries the atom but no door name, so the door is prepended on
-        // its own line: otherwise "which door was
-        // refused" is unanswerable from the logs. Signature change is local to this private helper;
-        // the durable/allow side is untouched (its write amplification is a pending ruling).
+        // its own line: otherwise "which door was refused" is unanswerable from the logs. The
+        // allow side is untouched and stays in ConfigAuditWriter.
         requesterAuthority.logActionAtomDenied(actionClass, subject, workspaceId);
         log.warn("[POLICY] event=action_atom_denied_door door={} atom={} subject={} workspaceId={}",
                 gate, actionClass, subject == null ? "-" : subject,
@@ -167,8 +165,8 @@ public class ConfigController {
     }
 
     private static String currentWorkspaceId(String headerWorkspaceId, String queryWorkspaceId) {
-        // PLAN-0559: an explicit workspace id may only name the effective
-        // request workspace; it must not override the tenant context.
+        // An explicit workspace id may only name the effective request workspace; it must not
+        // override the tenant context.
         String explicit = headerWorkspaceId != null && !headerWorkspaceId.isBlank()
                 ? headerWorkspaceId
                 : queryWorkspaceId;
@@ -178,8 +176,8 @@ public class ConfigController {
     }
 
     /**
-     * task-1863: the workspace-scoped config routes take their workspace from the path. The
-     * request header is not consulted, so a stale tab context cannot redirect the write.
+     * The workspace-scoped config routes take their workspace from the path. The request header is
+     * not consulted, so a stale tab context cannot redirect the write.
      */
     private String requireWorkspaceConfigPath(String pathWorkspaceId) {
         String wsId = TenantContext.normalizeWorkspaceId(pathWorkspaceId);
@@ -232,10 +230,9 @@ public class ConfigController {
     }
 
     /**
-     * task-1863: workspace-scoped config read. The path workspace is authoritative; the request
-     * header is deliberately not consulted here. {@code layer=workspace} reads this workspace's
-     * own row set, while an omitted layer (or {@code layer=merged}) reads the merged effective view
-     * for that workspace.
+     * Workspace-scoped config read. The path workspace is authoritative; the request header is
+     * deliberately not consulted. {@code layer=workspace} reads this workspace's own row set, while
+     * an omitted layer (or {@code layer=merged}) reads the merged effective view for that workspace.
      */
     @PreAuthorize("isAuthenticated()")
     @GetMapping("/api/v1/workspaces/{workspaceId}/config/{domain}")
@@ -260,8 +257,8 @@ public class ConfigController {
     }
 
     /**
-     * task-1863: metadata for one workspace-scoped domain. It keeps the existing per-key
-     * provenance shape and reads the same workspace row set as the domain GET above.
+     * Metadata for one workspace-scoped domain: the same per-key provenance shape as the layer
+     * metadata face, read from the same workspace row set as the domain GET above.
      */
     @PreAuthorize("isAuthenticated()")
     @GetMapping("/api/v1/workspaces/{workspaceId}/config/{domain}/meta")
@@ -287,16 +284,17 @@ public class ConfigController {
             return ProblemDetailsHandler.problemResponse(
                     HttpStatus.BAD_REQUEST, "INVALID_DOMAIN", "Unknown config domain");
         }
-        // task-1411 批 B：agent-templates 并进 agent-config 后，这个域不再是 explicit-only，
-        // layer-less 的合并读必须放行（agent-runtime 本来就是合并读域）。
+        // context-templates is never merged: the generic face has no combined view for it, so a
+        // layer-less read is rejected instead of silently picking one layer.
         if ("context-templates".equals(domain) && layer == null) {
             return ProblemDetailsHandler.problemResponse(
                     HttpStatus.BAD_REQUEST, "INVALID_REQUEST", "Context templates require an explicit config layer");
         }
         if (!canReadInstanceContent()) {
-            // task-1411 批 B：`model-config` 是普通域，但模板三键原本靠 explicit-only 允许
-            // 非管理员读实例层（发布模板要能被普通用户看到）。这里按 key 投影放行：
-            // 只回 TEMPLATE_KEYS，profile/modelParams 等实例层配置仍对非管理员不可读。
+            // `model-config` is a regular domain, but its template keys must stay readable at the
+            // instance layer by non-admins (a published template has to be visible to the people
+            // who use it). The projection below admits exactly TEMPLATE_KEYS: profile,
+            // modelParams and the other instance-layer keys stay unreadable to non-admins.
             boolean instanceTemplateRead = "instance".equals(layer)
                     && ConfigService.MODEL_CONFIG_DOMAIN.equals(domain);
             if ("instance".equals(layer) && !ConfigService.isExplicitOnlyDomain(domain) && !instanceTemplateRead) {
@@ -367,11 +365,9 @@ public class ConfigController {
             }
         }
         if (includeMeta) {
-            // PLAN-0307 T2.14 (#22): expose env-locked keys + their env-effective
-            // values so the UI can lock/disable the fields (T2.17) instead of
-            // silently showing a value the env layer overrides. T2.17 widened this
-            // to layer views too: the env layer is global, so every layer tab must
-            // be able to render the lock state.
+            // Expose env-locked keys and their env-effective values so the UI can disable those
+            // fields instead of showing a value the env layer silently overrides. The env layer is
+            // global, so every layer tab renders the same lock state.
             Map<String, String> envOverridden = new LinkedHashMap<>();
             for (Map.Entry<String, String> e : configService.envOverridden(domain).entrySet()) {
                 if (!canReadInstanceContent() && (!ConfigService.isReadableByNonAdmin(domain)
@@ -537,10 +533,10 @@ public class ConfigController {
     }
 
     /**
-     * D-928 / PLAN-0766 M2: writes to the shared workspace-default layer carry the
-     * {@code MANAGE_WORKSPACE_DEFAULT_CONFIG} action atom (task-158 contract, D-931) —
-     * never a role-name check. Non-writable domains fail closed with 400
-     * {@code DOMAIN_NOT_WORKSPACE_WRITABLE} from the service layer.
+     * Writes to the shared workspace-default layer carry the
+     * {@code MANAGE_WORKSPACE_DEFAULT_CONFIG} action atom — never a role-name check. Domains that
+     * are not writable at this layer fail closed with 400 {@code DOMAIN_NOT_WORKSPACE_WRITABLE}
+     * from the service layer.
      */
     @PreAuthorize("@requesterAuthority.holdsActionAtom('MANAGE_WORKSPACE_DEFAULT_CONFIG')")
     @PutMapping("/api/v1/config/workspace-default/{domain}")
@@ -551,12 +547,12 @@ public class ConfigController {
     }
 
     /**
-     * task-344 / D-1213: the clear receipt returned by both config DELETE doors. {@code entries}
-     * is the number of top-level entries the removed row held — for {@code providerModelBindings}
-     * that is the number of connection bindings on THIS layer (a whole-key clear wipes every
-     * connection's binding, not just one), for {@code connectionDefaultTemplates} the number of
-     * per-connection defaults. It is additive to the documented {@code 200 Cleared}, and it exists
-     * so a caller can state "this removes N" instead of quoting prose nobody sees.
+     * The clear receipt returned by both config DELETE doors. {@code entries} is the number of
+     * top-level entries the removed row held — for {@code providerModelBindings} that is the number
+     * of connection bindings on THIS layer (a whole-key clear wipes every connection's binding, not
+     * just one), for {@code connectionDefaultTemplates} the number of per-connection defaults. It is
+     * additive to the documented {@code 200 Cleared} so a caller can state "this removes N" instead
+     * of quoting prose nobody sees.
      */
     private Map<String, Object> cleared(String layer, String domain, String key) {
         return cleared(layer, domain, key, "admin", null, null);
@@ -626,7 +622,8 @@ public class ConfigController {
         if (denied != null) {
             return denied;
         }
-        // task-309: H1 is the only config_audit-backed door; H2/H3 write MCP rows elsewhere.
+        // The door id tags the config_audit row of the write it authorized; faces outside this
+        // class record their own audit rows instead.
         return writeLayer("workspace", domain, body, "user", null, parseUuid(wsId), DOOR_H1);
     }
 
@@ -683,11 +680,11 @@ public class ConfigController {
             String layer, String domain, Map<String, String> body, String changedBy,
         UUID userId, UUID workspaceId, String atomSource) {
         try {
-            // D-928 / PLAN-0766 (task-196): the layer-level domain guard must run BEFORE any
-            // domain-specific writer, or a non-writable layer answers a wrong verdict first.
-            // task-1411 批 B：模板三键随 `model-config` 并域后仍允许在 workspace 层写
-            // （D-1140：workspace 自有连接的按模型绑定写在自己那一层）。判据是 **key** 级，
-            // 不是把整个 model-config 放回 workspace 可写集（那会让 profile 回退 D-1122 T2.4）。
+            // The layer-level domain guard must run BEFORE any domain-specific writer, or a
+            // non-writable layer answers a wrong verdict first. The model-config template keys stay
+            // writable at the workspace layer after the domain merge, but the test is **key**-level:
+            // the whole model-config domain does not become workspace-writable, or profile
+            // resolution would fall back to a lower layer for everything else.
             boolean templateOnlyWrite = ConfigService.allowsTemplateOnlyWrite(layer, domain, body == null ? Map.of() : body);
             if (!ConfigService.isLayerWritable(layer, domain) && !templateOnlyWrite) {
                 return ProblemDetailsHandler.problemResponse(
@@ -719,7 +716,8 @@ public class ConfigController {
                     "CONFIG_OWNERSHIP_VIOLATION",
                     "Provider credentials belong to provider_connections");
         } catch (ConfigService.ConfigAccessException e) {
-            // Round-4: keep the concrete reason visible on the wire (T3.2 explicit errors).
+            // Keep the concrete reason visible on the wire: a bare FORBIDDEN would not say which
+            // rule refused the write.
             return ProblemDetailsHandler.problemResponse(
                     HttpStatus.FORBIDDEN, "FORBIDDEN",
                     "Configuration write is not allowed: " + e.getMessage());
@@ -733,7 +731,7 @@ public class ConfigController {
     }
 
     // ------------------------------------------------------------------
-    // Import / export (management plane, instance layer)
+    // Management plane: JSONC import and export, instance layer only
     // ------------------------------------------------------------------
 
     @PreAuthorize("@requesterAuthority.holdsActionAtom('WRITE_INSTANCE_CONTENT')")
@@ -771,9 +769,9 @@ public class ConfigController {
         }
     }
 
-    // PLAN-0651 M3 T3.6: the export face is a management-plane read that can include secrets
+    // The export face is a management-plane read that can include secrets
     // (READ_INSTANCE_CONTENT ∧ VIEW_SECRET_CONTENT); no single action atom expresses that
-    // composite, so the capability gate is kept unchanged rather than widening secrets to N2.
+    // composite, so the capability gate stays as it is rather than widening secrets to a read atom.
     @PreAuthorize("hasAuthority('cap:instance:admin')")
     @GetMapping("/api/v1/config/export")
     public ResponseEntity<?> exportConfig(
@@ -784,8 +782,8 @@ public class ConfigController {
                     HttpStatus.BAD_REQUEST, "INVALID_REQUEST", "Only the instance layer can be exported");
         }
         String jsonc = configService.exportJsonc("instance", null, null, includeSecrets);
-        // PLAN-0307 T2.25: export is audited (actor/time/has-secrets); the body
-        // is never logged and must not be cached by intermediaries.
+        // The export is audited (actor, time, whether secrets were included); the body is never
+        // logged and must not be cached by intermediaries.
         auditLogger.recordConfigExport(
             TenantContext.getUserId(), "instance", includeSecrets,
             configService.countProviderConnections());
@@ -796,8 +794,8 @@ public class ConfigController {
     }
 
     // ------------------------------------------------------------------
-    // task-84 (DSD-1480): zip bundle transport. The two single-JSONC endpoints above are the
-    // compatibility light path and are deliberately left untouched: this pair is additive.
+    // Zip bundle transport. The two single-JSONC endpoints above keep their shape: this pair is
+    // additive and does not route through them.
     // ------------------------------------------------------------------
 
     /**
@@ -817,7 +815,8 @@ public class ConfigController {
                     HttpStatus.BAD_REQUEST, "INVALID_REQUEST", "Only the instance layer can be exported");
         }
         byte[] bundle = configBundleService.exportBundle(includeSecrets);
-        // Same audit face as the JSONC export (PLAN-0307 T2.25): actor/time/has-secrets, body never logged.
+        // Same audit face as the JSONC export: actor, time, whether secrets were included, body
+        // never logged.
         auditLogger.recordConfigExport(
             TenantContext.getUserId(), "instance", includeSecrets,
             configService.countProviderConnections());
@@ -863,7 +862,7 @@ public class ConfigController {
     }
 
     // ------------------------------------------------------------------
-    // Effective endpoint (execution modules, decision #19)
+    // Effective endpoint: what the execution modules read
     // ------------------------------------------------------------------
 
     @GetMapping("/internal/v1/config/effective/{domain}")
@@ -875,17 +874,14 @@ public class ConfigController {
             return ProblemDetailsHandler.problemResponse(
                     HttpStatus.BAD_REQUEST, "INVALID_DOMAIN", "Unknown config domain");
         }
-        // PLAN-0581 D9 (contract §8): before merging the user layer, the pair
-        // (userId, workspaceId) must actually be a membership. The endpoint is
-        // internal-service authenticated, but that only proves "some service is
-        // calling" — without this check an internal caller could read another
-        // user's layer by pairing its id with any workspace ("ws + foreign userId →
-        // 200" was reproduced in PLAN-0590).
-        //
-        // Placed after the domain validation on purpose: an invalid domain stays a
-        // 400 without paying for a membership query, and the check only applies when
-        // BOTH parameters are present (instance-layer reads have no notion of
-        // membership; a missing workspaceId must not 403).
+        // Before merging the user layer, the pair (userId, workspaceId) must actually be a
+        // membership. The endpoint is internal-service authenticated, but that only proves "some
+        // service is calling" — without this check an internal caller could read another user's
+        // layer by pairing its id with any workspace.
+        // The check sits after the domain validation on purpose: an invalid domain stays a 400
+        // without paying for a membership query, and it only applies when BOTH parameters are
+        // present (instance-layer reads have no notion of membership; a missing workspaceId must
+        // not 403).
         if (queryUserId != null && !queryUserId.isBlank()
                 && queryWorkspaceId != null && !queryWorkspaceId.isBlank()) {
             try {

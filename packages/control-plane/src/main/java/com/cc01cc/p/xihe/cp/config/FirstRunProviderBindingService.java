@@ -13,7 +13,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * task-1727: binds the seeded Agent subjects to the provider the first-run wizard just verified.
+ * Binds the seeded Agent subjects to the provider the first-run wizard just verified.
  *
  * <p>The owner lookup stays here rather than in {@code FirstRunContentSeeder}: the seeder owns seed
  * rows, while this face owns the one authenticated first-run write. The act is deliberately narrow

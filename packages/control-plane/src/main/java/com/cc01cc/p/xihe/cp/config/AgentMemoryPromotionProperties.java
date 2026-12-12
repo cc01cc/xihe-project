@@ -4,9 +4,9 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.stereotype.Component;
 
 /**
- * task-1927: the two thresholds of automatic candidate promotion, declared once.
+ * The two thresholds of automatic candidate promotion, declared once.
  *
- * <p>D-1927 keeps promotion <b>off by default</b>: a candidate becomes active only through an
+ * <p>Promotion stays <b>off by default</b>: a candidate becomes active only through an
  * explicit user/admin action, or through the low-risk rule below. The rule is deliberately
  * claimable by configuration rather than hard-coded: a deployment that wants "high-confidence
  * candidates become active" sets the threshold, and a deployment that does not leaves the switch

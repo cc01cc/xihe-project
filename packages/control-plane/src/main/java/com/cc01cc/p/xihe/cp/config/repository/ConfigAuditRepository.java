@@ -11,7 +11,7 @@ public interface ConfigAuditRepository extends JpaRepository<ConfigAuditEntity, 
 
     List<ConfigAuditEntity> findByConfigIdOrderByChangedAtDesc(String configId);
 
-    /** task-309: "the most recent N rows for this config" — the only consumer use case. */
+    /** One config's most recent N rows — the only consumer use case; the caller clamps N. */
     List<ConfigAuditEntity> findByConfigIdOrderByChangedAtDesc(String configId, org.springframework.data.domain.Pageable pageable);
 
     void deleteByChangedAtBefore(Instant before);

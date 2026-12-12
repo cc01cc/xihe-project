@@ -47,8 +47,8 @@ public class ConfigAuditEntity {
     private String changedBy;
 
     /**
-     * task-309 (user ruling b): which door's atom gate authorized this write — {@code h1}/{@code h2}/
-     * {@code h3}, never free text (the DB CHECK pins the same domain). NULL means the write passed no
+     * Which door's atom gate authorized this write — {@code i1}/{@code w1}/{@code h1}, never free
+     * text (the DB CHECK pins the same domain). NULL means the write passed no
      * atom gate (Flyway seeds, admin bypass, template domain writers).
      */
     @Column(name = "atom_source", length = 24)
@@ -91,7 +91,7 @@ public class ConfigAuditEntity {
     public String getChangedBy() { return changedBy; }
     public void setChangedBy(String changedBy) { this.changedBy = changedBy; }
 
-    /** task-309: enumerated door id (h1/h2/h3) or null when the write passed no atom gate. */
+    /** Enumerated door id ({@code i1}/{@code w1}/{@code h1}), or null when no atom gate was passed. */
     public String getAtomSource() { return atomSource; }
 
     public void setAtomSource(String atomSource) { this.atomSource = atomSource; }

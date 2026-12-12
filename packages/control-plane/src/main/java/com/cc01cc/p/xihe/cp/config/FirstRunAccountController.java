@@ -14,7 +14,7 @@ import java.util.Map;
 import java.util.function.Function;
 
 /**
- * D-1535 (task-5, formerly task-149): the first-run credential face.
+ * The first-run credential face.
  *
  * <p>POST only, on purpose. A disclosure consumes a secret, so a GET would be copied by prefetchers,
  * proxies and access logs; the path is opened in {@code SecurityConfig} for every method precisely so
@@ -24,14 +24,14 @@ import java.util.function.Function;
  * {@code Host}, loopback {@code Origin} when present, prod closed unless the packaged pending marker
  * exists) plus the single-account count in
  * {@link FirstRunAccountService}. The window precedes any usable login, so there is no principal to
- * check and no new capability atom (D-1535 ③).</p>
+ * check and no separate capability atom.</p>
  *
  * <p><b>Why this lives in {@code cp.config}</b> (not {@code cp.controller}): the bootstrap seed it
  * discloses belongs to the config slice ({@code DataSeeder}, {@code FirstRunContentSeeder},
  * {@code ConfigController} already sit here), and {@code cp.controller} is one of the "mixed"
  * packages whose module assignment is a class-name matrix — a new {@code FirstRun*} name there would
- * abort {@code CpArchitectureTest} as an unassigned type. D-1493 asks for capability slices first;
- * this package is the capability slice of the first-run seed.</p>
+ * abort {@code CpArchitectureTest} as an unassigned type. A capability slice owns its own entry
+ * point; this package is the capability slice of the first-run seed.</p>
  */
 @RestController
 @RequestMapping("/api/v1/bootstrap/first-run-account")
@@ -95,7 +95,7 @@ public class FirstRunAccountController {
         if (denied != null) {
             return denied;
         }
-        // D-1535 ④: email is not part of the rewrite face. Refuse it explicitly rather than
+        // Email is not part of the rewrite face. Refuse it explicitly rather than
         // silently ignoring a field the caller believes was applied.
         if (body != null && body.containsKey("email")) {
             throw new CpApiException(HttpStatus.BAD_REQUEST, "INVALID_REQUEST",

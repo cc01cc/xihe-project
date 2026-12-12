@@ -7,7 +7,7 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * DEV-003 / task-1862: classifies config declarations by their inheritance semantics.
+ * DEV-003: classifies config declarations by their inheritance semantics.
  *
  * <p>The declaration table remains the only source of layer membership. This class adds a
  * fail-fast consistency check around that data: a top-level unit cannot split its layers or

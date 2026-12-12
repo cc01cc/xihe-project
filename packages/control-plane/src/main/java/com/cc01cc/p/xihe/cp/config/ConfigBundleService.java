@@ -31,24 +31,22 @@ import java.util.zip.ZipInputStream;
 import java.util.zip.ZipOutputStream;
 
 /**
- * task-84 (DSD-1480): the zip bundle is the primary shape for configuration transport; the single
- * JSONC endpoints stay as the compatibility light path and are not touched by this class.
+ * Zip bundle transport for configuration: one archive carrying exactly two entries —
+ * {@code manifest.json} and {@code config/instance.jsonc}.
  *
- * <p>Card 2 scope ("the minimum vertical slice"): a bundle carries exactly two entries —
- * {@code manifest.json} and {@code config/instance.jsonc}. The JSONC payload is <em>not</em>
- * re-serialised here: {@link #exportBundle(boolean)} calls {@link ConfigService#exportJsonc} and
- * stores its existing bytes verbatim, and the manifest records that byte length and sha256.
+ * <p>The JSONC payload is <em>not</em> re-serialised here: {@link #exportBundle(boolean)} calls
+ * {@link ConfigService#exportJsonc} and stores its existing bytes verbatim, and the manifest
+ * records that byte length and sha256. The single-JSONC endpoints remain the light path for
+ * payloads that do not need an envelope.
  *
  * <p>Import is verify-then-write: every structural check (entry names, symlink flag, entry count,
  * per-entry and total byte caps, manifest presence/version, file set equality, per-file sha256 and
  * byte length) runs before a single config row is touched, so a rejected bundle is a zero-write
- * no-op. The import itself goes through {@link ConfigService#importJsonc}, which keeps the existing
- * semantics (env-locked and admin-locked keys skipped with warnings, provider connections never
- * restored — DSD-1482).
+ * no-op. The import itself goes through {@link ConfigService#importJsonc}, which keeps the same
+ * write semantics: env-locked and admin-locked keys are skipped with warnings and provider
+ * connections are never restored.
  *
- * <p>Zero new dependencies: only {@code java.util.zip} from the JDK. The repository had no zip
- * usage before this class (design evidence 2026-11-20-config-bundle-design: grep
- * ZipOutputStream|ZipInputStream|GZIPOutputStream|java.util.zip = 0 hits).
+ * <p>Only {@code java.util.zip} from the JDK — the transport adds no dependency.
  */
 @Service
 public class ConfigBundleService {

@@ -13,7 +13,7 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * task-1859: reads layer bounds for the addressed scope and hands them to the pure intersection.
+ * Reads layer bounds for the addressed scope and hands them to the pure intersection.
  *
  * <p>Only bounds that actually apply are loaded: instance and workspace-default always; the user
  * row only when a user id is addressed; the workspace row only when a workspace id is addressed.

@@ -57,11 +57,11 @@ import java.util.UUID;
 import java.util.stream.Collectors;
 
 /**
- * DSD-1513 / task-148: the first-run <b>content</b> seed — one default Workspace, two instance
- * provider connections (task-944: DeepSeek + OpenCode Go, both credential-free until an operator
+ * The first-run <b>content</b> seed — one default Workspace, two instance
+ * provider connections (DeepSeek + OpenCode Go, both credential-free until an operator
  * binds a key) and three Agent subjects (Lead / WorkerA / WorkerB).
  *
- * <h2>Two product-path callers (task-18)</h2>
+ * <h2>Two product-path callers</h2>
  * <p>{@link DataSeeder} runs it right after the <em>seeded</em> admin exists
  * ({@code cp.bootstrap.seed-admin=true}, the packaged launcher's lane), and
  * {@link FirstRunContentSeedTrigger} runs it from the real first-install flow — the onboarding
@@ -69,12 +69,12 @@ import java.util.stream.Collectors;
  * (the shipped default). Both callers are idempotent through the keys below and both are gated by
  * {@code cp.bootstrap.seed-content}.</p>
  *
- * <h2>Model intent (task-18 J4)</h2>
+ * <h2>Model intent</h2>
  * <p>The subjects' model intent comes from the provider catalog
  * ({@link FirstRunSeedModelIntent}); when the catalog declares no model id for the provider it is
  * left empty and reported as "待绑定" — never a literal name nothing can resolve.</p>
  *
- * <h2>Table split (DSD-1520 D1, unchanged)</h2>
+ * <h2>Table split</h2>
  * <p>{@code org_units} rows are static and therefore live in {@code V181} SQL; everything this class
  * writes needs the runtime (the admin's id, the instance identity, the provider catalog, the
  * workspace root on disk) and therefore lives here. The two halves write disjoint tables — this is
@@ -87,10 +87,11 @@ import java.util.stream.Collectors;
  *       {@link WorkspaceService#createWorkspace} is itself idempotent on that key, so a restart (or a
  *       crash between insert and commit) converges instead of duplicating.</li>
  *   <li><b>Provider connections</b> — the natural unique key
- *       {@code (owner_type=INSTANCE, owner_id=<instance identity>, provider_id=<deepseek|opencode-go>, connection_key="default")},
- *       which is also the uniqueness the provider face enforces ({@code KeyConflictException}).
+ *       {@code (owner_type, owner_id, provider_id, connection_key)}, with the instance identity as
+ *       owner and {@code default} as the connection key. That is the same uniqueness the provider
+ *       face enforces ({@code KeyConflictException}).
  *       Existing databases keep whatever connections they already have: the seed never deletes or
- *       rewrites a row (task-944: dropping the old Ollama default is a fresh-install fact only).</li>
+ *       rewrites a row.</li>
  *   <li><b>Agent subjects</b> — the subject name is not unique in the schema, so the key is
  *       "created by the seed admin and carries one of the three seed names"; the lookup is
  *       {@code findByCreatedByUserId(admin)} plus a name compare. A found row is reused for
@@ -110,9 +111,9 @@ import java.util.stream.Collectors;
 public class FirstRunContentSeeder {
 
     private static final Logger logger = LoggerFactory.getLogger(FirstRunContentSeeder.class);
-    /** task-1727: first-run Agent binding is incomplete, not a provider failure. */
+    /** First-run Agent binding is incomplete, not a provider failure. */
     public static final String FIRST_RUN_AGENT_BINDING_FAILED_CODE = "FIRST_RUN_AGENT_BINDING_FAILED";
-    /** task-1854: stable, actionable copy; provider and principal diagnostics stay in logs. */
+    /** Stable, actionable copy; provider and principal diagnostics stay in logs. */
     static final String PROVIDER_REQUIRED_DETAIL =
             "Choose a provider and a model declared by the provider catalog, then retry.";
 
@@ -146,7 +147,7 @@ public class FirstRunContentSeeder {
     static final List<String> WORKER_NAMES = List.of("WorkerA", "WorkerB");
 
     /**
-     * task-2181: the four system guards are default <b>provided</b> members, not per-session
+     * The four system guards are default <b>provided</b> members, not per-session
      * default participants. They are created from the V276/V280 templates as
      * {@code origin=SYSTEM_PRESET} + {@code preset_id}; nothing here binds, enables or subscribes.
      */
@@ -167,16 +168,16 @@ public class FirstRunContentSeeder {
                     UUID.fromString("00000000-0000-4000-8000-0000000000c4"),
                     UUID.fromString("00000000-0000-4000-8000-0000000000b4")));
 
-    /** task-1675: the persona bodies are seed resources, not Java string literals. */
+    /** The persona bodies are seed resources, not Java string literals. */
     static final String LEAD_PERSONA_RESOURCE = "agent-personas/lead.md";
     static final String WORKER_A_PERSONA_RESOURCE = "agent-personas/worker-a.md";
     static final String WORKER_B_PERSONA_RESOURCE = "agent-personas/worker-b.md";
 
     /**
-     * task-994 (user ruling 2026-11-24, option A): a fresh install grants instance-scope
+     * A fresh install grants instance-scope
      * {@code WS_RUNNER} to the <b>Lead</b> subject only. Execution is a two-level authorization —
      * instance reach ({@code WS_RUNNER}) plus the workspace cap — so without this binding a
-     * freshly seeded Lead can never run a command (task-987 / DSD-1500). Workers keep the
+     * freshly seeded Lead can never run a command. Workers keep the
      * minimum surface: they are deliberately <b>not</b> granted exec.
      */
     static final UUID WS_RUNNER_ID = SystemGrantPresetCatalog.WS_RUNNER_ID;
@@ -188,11 +189,11 @@ public class FirstRunContentSeeder {
     /** The three sentinel ids {@code V181} inserts; the placement below must not invent its own. */
     static final UUID LEADERS_UNIT_ID = UUID.fromString("00000000-0000-4000-8000-0000000000e2");
     static final UUID EXECUTION_UNIT_ID = UUID.fromString("00000000-0000-4000-8000-0000000000e3");
-    /** task-1909/V275 seeds the central group; task-2200 places guards there and nowhere else. */
+    /** V275 seeds the central group; the guards are placed there and nowhere else. */
     static final UUID CENTRAL_UNIT_ID = UUID.fromString("00000000-0000-4000-8000-0000000000e4");
 
     /**
-     * task-944: the two instance-layer defaults a fresh install ships with. Both are OpenAI
+     * The two instance-layer defaults a fresh install ships with. Both are OpenAI
      * compatible and are seeded <b>without a credential</b> (the operator binds one later), which is
      * why the rows are written {@code UNVERIFIED} instead of {@code VERIFYING}/{@code READY}.
      *
@@ -210,7 +211,7 @@ public class FirstRunContentSeeder {
     static final String CONNECTION_KEY = "default";
 
     /**
-     * task-18 J4: the greppable "待绑定" marker. It is a log/diagnostic fact, not a
+     * The greppable "待绑定" marker. It is a log/diagnostic fact, not a
      * {@link #lastRunWarnings()} entry: that list is the degradation contract the backfill test
      * asserts, and "the catalog declares no model id" is a state, not a failure.
      */
@@ -232,7 +233,7 @@ public class FirstRunContentSeeder {
      */
     static final String WORKSPACE_EXECUTION_MODE = null;
 
-    /** The log line the H2 lane is judged by (DSD-1513 judge 4: an explicit return is allowed). */
+    /** The log line the H2 lane is judged by: an explicit return is allowed there. */
     static final String H2_SKIP_MESSAGE = "seed-content: skipped on this non-PostgreSQL (H2) database -- DSD-1513 judge 4"
             + " allows the explicit return, so the H2 lane does not run the content seed;"
             + " the seeded workspace, connection and org units are PostgreSQL-lane facts";
@@ -240,7 +241,7 @@ public class FirstRunContentSeeder {
     static final String SKIPPED_NON_EMPTY = "seed-content skipped (non-empty instance)";
 
     /**
-     * task-932 (D-1922), task-1477: the instance-layer key holding the <b>default agent set</b>. It
+     * The instance-layer key holding the <b>default agent set</b>. It
      * is the same domain/key pair both new-session roster paths read: the workspace-less path seeds
      * it directly, and the workspace-bound path intersects it with workspace admission before
      * snapshotting. It is deliberately not a third vocabulary — here the AGENT entries mean "the
@@ -262,11 +263,11 @@ public class FirstRunContentSeeder {
     private final InstanceIdentityService instanceIdentity;
     private final InstanceOwnershipService instanceOwnership;
     private final Environment environment;
-    /** task-18 J4: the only source of the subjects' model intent (never a literal model name). */
+    /** The only source of the subjects' model intent — never a literal model name. */
     private final ProviderCatalogService providerCatalog;
-    /** task-932: the writer of the instance-level default agent set. */
+    /** The writer of the instance-level default agent set. */
     private final ConfigService configService;
-    /** task-994: instance-scope exec grant (Lead only) and its materialization. */
+    /** Instance-scope exec grant (Lead only) and its materialization. */
     private final GrantPresetBindingRepository presetBindings;
     private final GrantPresetRepository presets;
     private final PresetGrantMaterializer grantMaterializer;
@@ -277,7 +278,7 @@ public class FirstRunContentSeeder {
     private final String seedContent;
     private final String seedWorkspaceRoot;
 
-    /** Warnings of the last run, for the first-run page (task-149); never null, never unmodifiable. */
+    /** Warnings of the last run, for the first-run page; never null, never unmodifiable. */
     private final List<String> lastRunWarnings = new ArrayList<>();
 
     /** Per-group journal. DB rows remain the content truth; this only makes retries explicit. */
@@ -286,7 +287,7 @@ public class FirstRunContentSeeder {
     private boolean seedInitialized;
     private boolean persistRegistered;
 
-    /** task-18 J4: the last run left the subjects unbound ("待绑定") because the catalog had no model id. */
+    /** The last run left the subjects unbound ("待绑定") because the catalog had no model id. */
     private boolean lastModelIntentPending;
 
     record GroupStatus(String state, String lastError, Instant finishedAt) {
@@ -311,8 +312,8 @@ public class FirstRunContentSeeder {
 
     /**
      * Pure decision (unit-tested): the seeded subjects are the anchor. If they are gone, the
-     * database is not the one the journal describes, so every group is re-run (each group is
-     * create-keyed and therefore idempotent). A missing starter-skill set alone re-runs only
+     * database is not the one the journal describes, so every group is re-run — each group is
+     * keyed on creation and therefore idempotent. A missing starter-skill set alone re-runs only
      * the skills group. An operator who deleted a workspace or unbound the exec grant is not
      * fought here: those groups stay terminal on purpose.
      */
@@ -382,7 +383,7 @@ public class FirstRunContentSeeder {
     }
 
     /**
-     * task-18 J4: {@code true} when the most recent run left the three subjects' model intent unbound
+     * {@code true} when the most recent run left the three subjects' model intent unbound
      * ("待绑定") because the provider catalog declared no model id. The DB reading is the same fact
      * ({@code default_model_provider}/{@code default_model_name} both {@code null}).
      */
@@ -455,7 +456,7 @@ public class FirstRunContentSeeder {
     /**
      * Retry admission is the journal <b>or</b> a journal-vs-DB divergence. Without the
      * second half, a database reset leaves the endpoint reporting {@code pending=true}
-     * while {@link FirstRunContentSeedTrigger} keeps skipping the repair.
+     * so {@link FirstRunContentSeedTrigger} would keep skipping the repair.
      */
     public synchronized boolean needsRepair() {
         loadStatus();
@@ -474,7 +475,8 @@ public class FirstRunContentSeeder {
 
     /**
      * Seeds the content group for {@code admin}, in the caller's transaction. Idempotent: see the
-     * class javadoc for the three keys, and reads {@code cp.bootstrap.seed-content} for the gate.
+     * documentation above for the three keys; it also reads {@code cp.bootstrap.seed-content} for the
+     * gate.
      */
     public synchronized void seed(User admin) {
         loadStatus();
@@ -529,10 +531,10 @@ public class FirstRunContentSeeder {
             ProviderConnection connection = groupConnections();
             groupSubjects(admin, connection);
             groupExecGrant(admin);
-            // task-932 order matters: the default agent set NAMES the seeded subjects, so it can only be
+            // Order matters: the default agent set NAMES the seeded subjects, so it can only be
             // written after they exist, and the seeded workspace must be created after it so that the
             // ordinary workspace-creation path materializes it. The seed deliberately does not write
-            // workspace_agents rows itself — one code path, one set of gates (D-1922).
+            // workspace_agents rows itself — one code path, one set of gates.
             groupDefaultAgentSet(admin);
             groupWorkspace(admin);
             groupSkills(admin);
@@ -550,7 +552,7 @@ public class FirstRunContentSeeder {
     }
 
     /**
-     * {@code auto} = seed only an empty instance; {@code true} = also fill the parts a legacy database
+     * {@code auto} = seed only an empty instance; {@code true} = also fill the parts a database
      * is missing (each part is keyed, so nothing is duplicated); {@code false} = never seed here.
      */
     private String normalizeMode(String value) {
@@ -708,16 +710,16 @@ public class FirstRunContentSeeder {
     }
 
     /**
-     * task-944: seed the two instance-scoped defaults (DeepSeek + OpenCode Go), both with an empty
+     * Seed the two instance-scoped defaults (DeepSeek + OpenCode Go), both with an empty
      * credential, and return the first one for the subjects' model intent.
      *
      * <h3>Why the rows are built here instead of through {@link ProviderConnectionService#create}</h3>
      * <p>{@code create()} refuses a keyless connection whenever the catalog entry says
      * {@code credential.required=true} ("Provider requires an API key",
      * {@code ProviderConnectionService.java:224-226}). Both seeded providers need a key eventually,
-     * but the product state this card asks for is exactly「凭据为空、显示未配置」, so a seed-only
-     * bypass is required. Adding that seam to the service is wider than this card's write scope; the
-     * debt is recorded in the task-944 receipt.</p>
+     * but the product state this path must produce is exactly「凭据为空、显示未配置」, so a seed-only
+     * bypass is required. Adding that seam to the service is wider than this change's scope; the
+     * gap is recorded as known debt.</p>
      *
      * <p>The field values come from the provider catalog (never literals): api type pair, default
      * base URL and model-discovery mode are all catalog-owned, so a catalog change cannot drift the
@@ -828,7 +830,7 @@ public class FirstRunContentSeeder {
             if (!"RUNTIME_UNAVAILABLE".equals(notReady.getCode())) {
                 throw notReady;
             }
-            // task-1943: the packaged launcher's order is CP -> Agent -> Runtime, so the CP seed runs
+            // The packaged launcher's order is CP -> Agent -> Runtime, so the CP seed runs
             // before the Runtime is listening. That is a readiness race, not a permanent verdict:
             // keep the workspace group pending so FirstRunContentSeedTrigger.retryIfPending() can
             // complete it from the next first-run request without restarting CP. A reachable Runtime
@@ -870,7 +872,7 @@ public class FirstRunContentSeeder {
         }
         FirstRunSeedModelIntent.Intent intent = modelIntent(connection);
         if (intent.pendingBinding()) {
-            // task-18 J4: leave it empty and say so, instead of writing a model name nothing resolves.
+            // Leave it empty and say so, instead of writing a model name nothing resolves.
             lastModelIntentPending = true;
             logger.warn(MODEL_INTENT_PENDING);
         }
@@ -907,11 +909,11 @@ public class FirstRunContentSeeder {
     }
 
     /**
-     * task-2181: the four guard principals are default <b>provided</b> members. The lookup key is
+     * The four guard principals are default <b>provided</b> members. The lookup key is
      * the frozen template id plus the preset id, not the creator or the display name: a guard stays
      * the same system asset across boots and administrators. A found row is never updated: disabling,
      * moving or editing it is an operator decision this seed must not undo. A deleted row is recreated
-     * because this method is create-keyed.
+     * because the method is keyed on creation.
      *
      * <p>Template resolution happens before any write, so a database that has not reached V280
      * warns and leaves the subjects group pending instead of turning boot into a rollback.</p>
@@ -956,7 +958,7 @@ public class FirstRunContentSeeder {
     }
 
     /**
-     * task-994: instance-scope {@code WS_RUNNER} for the Lead subject only.
+     * Instance-scope {@code WS_RUNNER} for the Lead subject only.
      *
      * <h3>Why a direct row + materializer instead of the binding API</h3>
      * <p>{@code AgentPrincipalPresetBindingService.bind} is the runtime, caller-gated path
@@ -969,8 +971,8 @@ public class FirstRunContentSeeder {
      *
      * <h3>Deletable on purpose</h3>
      * <p>{@code seed=false}: the instance administrator must be able to turn execution off from
-     * the agent detail switch (that is the whole point of task-994 A). A {@code seed=true} row
-     * would be refused by {@code ROLE_BINDING_IMMUTABLE}.
+     * the agent detail switch (that is the whole point of a deletable seed binding). A
+     * {@code seed=true} row would be refused by {@code ROLE_BINDING_IMMUTABLE}.
      *
      * <h3>Idempotency</h3>
      * <p>Keyed on the existing instance-scope binding of that role for the Lead principal — a
@@ -1024,7 +1026,7 @@ public class FirstRunContentSeeder {
     }
 
     /**
-     * task-932 (D-1922 / 根源1): seed the <b>instance-level default agent set</b> — the agents a
+     * Seed the <b>instance-level default agent set</b> — the agents a
      * workspace created from now on is bound to. The value is one {@code AGENT} entry per seeded
      * subject, Lead first, so a fresh install does not start every workspace with zero bindings (the
      * reported symptom was a new session answering 「此工作区尚未绑定智能体」).
@@ -1044,7 +1046,7 @@ public class FirstRunContentSeeder {
      * <h3>Idempotency</h3>
      * <p>Keyed on "the instance row for this key already exists" — an operator who edited the default
      * set keeps their value, and a second start writes nothing. There is no backfill on purpose:
-     * materialization is forward-only (D-1922), and re-deriving the row could not repair an existing
+     * materialization is forward-only, and re-deriving the row could not repair an existing
      * workspace either.</p>
      */
     private void seedDefaultAgentSet(User admin) {
@@ -1100,7 +1102,7 @@ public class FirstRunContentSeeder {
     }
 
     /**
-     * task-1669: the default-agent key is a sibling of {@code defaultParticipants}, never a
+     * The default-agent key is a sibling of {@code defaultParticipants}, never a
      * replacement for it. The subjects have just been seeded, so Lead is the only honest default.
      */
     private void seedDefaultAgentPrincipalId(User admin) {
@@ -1136,7 +1138,7 @@ public class FirstRunContentSeeder {
         return List.copyOf(names);
     }
 
-    /** task-2200: workspace/session default members include the four system guards. */
+    /** Workspace/session default members include the four system guards. */
     private static List<String> defaultRosterNames() {
         List<String> names = new ArrayList<>(seedSubjectNames());
         for (GuardSeed guard : GUARD_SEEDS) {
@@ -1194,7 +1196,7 @@ public class FirstRunContentSeeder {
     }
 
     /**
-     * task-18 J4: take the provider from the seeded connection when there is one (the connection is
+     * Take the provider from the seeded connection when there is one (the connection is
      * the narrower scope), otherwise the catalog-declared default provider this seeder would seed —
      * but only the catalog decides whether a model id exists. A pending answer keeps both fields
      * {@code null}: the principal API refuses provider-without-model.
@@ -1213,7 +1215,7 @@ public class FirstRunContentSeeder {
     }
 
     /**
-     * task-1727: the first-run credential step must leave the seeded subjects with a resolvable model
+     * The first-run credential step must leave the seeded subjects with a resolvable model
      * intent, not only an effective {@code model-config.profile}. A Session resolves its Agent default
      * before its profile, so a subject whose intent is still pending reports "no provider binding" even
      * though the user just verified DeepSeek.
@@ -1231,7 +1233,7 @@ public class FirstRunContentSeeder {
     }
 
     /**
-     * task-1854: the HTTP provider step binds the initial model fields before it selects Lead as
+     * The HTTP provider step binds the initial model fields before it selects Lead as
      * {@code defaultAgentPrincipalId}. The whole seeded set is validated before the first write:
      * a non-empty model that the catalog cannot resolve is a named failure, never an idempotent
      * "already bound" success.
@@ -1370,7 +1372,7 @@ public class FirstRunContentSeeder {
     }
 
     /**
-     * task-1854: new sessions resolve their responder through {@code agent-config.defaultAgentPrincipalId}.
+     * New sessions resolve their responder through {@code agent-config.defaultAgentPrincipalId}.
      * Repair the pointer when the first-run seed left it empty, while preserving an existing operator choice.
      */
     private int ensureDefaultAgentBinding(User owner) {

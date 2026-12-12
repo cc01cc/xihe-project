@@ -25,7 +25,7 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * PLAN-0632 D32-06 / M2-3: serve the built UI from the CP so "double click the installed app"
+ * Serve the built UI from the CP so "double click the installed app"
  * reaches the SPA on the same origin the API lives on.
  *
  * <p><b>Default off.</b> The whole filter is a pass-through unless {@code cp.ui.static-root}
@@ -46,8 +46,9 @@ import java.util.Map;
  * contracts unchanged and confines the change to the "static root is configured" case.</p>
  *
  * <p><b>Traversal.</b> The request path is percent-decoded once, backslashes and NUL are rejected
- * outright, every {@code ..} segment fails, and the final path must still be inside the canonical
- * static root (symlinks resolved) — a request can never read outside the install directory.</p>
+ * outright, every {@code ..} segment fails, and the final path must still be inside the
+ * canonical static root (symlinks resolved) — a request can never read outside the install
+ * directory.</p>
  */
 @Component
 @Order(Ordered.HIGHEST_PRECEDENCE + 100)
@@ -59,7 +60,7 @@ public class UiStaticServingFilter extends OncePerRequestFilter {
      * Paths owned by the API, actuator, springdoc or the error dispatch. These are handed back to
      * the original chain verbatim. `/swagger-ui.html` and `/v3/api-docs.yaml` are listed separately
      * because the segment boundary check below would otherwise not match the suffixed form
-     * (task-194: same reason SecurityConfig needs the explicit `.yaml` permit).
+     * (the same reason SecurityConfig needs the explicit `.yaml` permit).
      */
     private static final List<String> API_PREFIXES = List.of(
             "/api", "/internal", "/actuator", "/v3/api-docs", "/v3/api-docs.yaml", "/swagger-ui.html", "/swagger-ui", "/error");

@@ -21,23 +21,16 @@ import java.util.Optional;
 import java.util.UUID;
 
 /**
- * PLAN-0580 decision #14: authentication requires a valid signature <b>and</b> a
+ * Authentication requires a valid signature <b>and</b> a
  * matching access-token epoch.
  *
- * <p>PLAN-0610 W1b (R2-5): the authorities of an authenticated user are</p>
+ * <p>The authorities of an authenticated user are the binding-backed capabilities of the subject,
+ * from {@link AuthzContext} ({@code cap:instance:super} / {@code cap:instance:admin}). These are the
+ * only authorities a decision may read: the token carries no role claim, so there is no
+ * {@code ROLE_<...>} authority to project.</p>
  *
- * <ul>
- *   <li>the binding-backed capabilities of the subject, from {@link AuthzContext}
- *       ({@code cap:instance:super} / {@code cap:instance:admin}) — these are the only
- *       authorities any decision may read;</li>
- *   <li>PLAN-0610 W3-2b: the legacy {@code ROLE_<claim role>} compatibility authority is <b>gone</b> —
- *       the claim itself is no longer issued, so there is nothing to project;</li>
- *       {@code @PreAuthorize} expressions (W1b-2). It is derived from the signed claim exactly as
- *       before, is never read by the URL layer anymore, and disappears with the claim rewrite.</li>
- * </ul>
- *
- * <p>Fail-closed: a failure while resolving capabilities grants no capability (the request keeps
- * only its compatibility role authority) instead of failing the request — the security chain then
+ * <p>Fail-closed: a failure while resolving capabilities grants no capability
+ * instead of failing the request — the security chain then
  * denies everything that requires a capability.</p>
  *
  * <p>This filter has no try/catch of its own, so every rejection has to be a

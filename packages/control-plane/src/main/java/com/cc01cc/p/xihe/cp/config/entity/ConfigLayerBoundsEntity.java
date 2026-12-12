@@ -16,7 +16,7 @@ import java.time.Instant;
 import java.util.UUID;
 
 /**
- * task-1859: one narrowing bound declared at one config layer.
+ * One narrowing bound declared at one config layer.
  *
  * <p>Bounds are not values. The declaration table keeps the global type/constraint; every
  * applicable layer bound is intersected into the effective bound for that key. Scope binding

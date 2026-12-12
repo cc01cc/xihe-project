@@ -25,9 +25,10 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * PLAN-0307: three-tier config resolution (workspace > user > instance) with
- * layer encapsulation (decision #19). Execution modules only ever consume the
- * merged effective view; layer concepts stay inside CP and the UI.
+ * Four-layer config resolution (workspace > workspace-default > user > instance) with layer
+ * encapsulation. Execution modules only ever consume the merged effective view; layer concepts stay
+ * inside CP and the UI. Precedence, inheritance classes and the per-layer domain matrix live in
+ * {@code spec/configuration/layer-matrix.md}.
  */
 @Service
 public class ConfigService {
@@ -35,7 +36,7 @@ public class ConfigService {
     @Autowired
     private org.springframework.beans.factory.ObjectProvider<com.cc01cc.p.xihe.cp.provider.service.ApiRequestTemplateService> apiRequestTemplates;
 
-    /** Public policy aliases; the tables and decisions live in {@link ConfigPolicy}. */
+    /** Policy aliases: the tables and decisions live in {@link ConfigPolicy}. */
     public static final String MODEL_CONFIG_DOMAIN = ConfigPolicy.MODEL_CONFIG_DOMAIN;
     public static final String AGENT_CONFIG_DOMAIN = ConfigPolicy.AGENT_CONFIG_DOMAIN;
     public static final Set<String> TEMPLATE_KEYS = ConfigPolicy.TEMPLATE_KEYS;
@@ -63,8 +64,8 @@ public class ConfigService {
     }
 
     /**
-     * task-1408: the generic read/meta gate is domain-level, but workspace-default/model-config
-     * is readable even though only its template key is writable. Writes still go through
+     * The generic read/meta gate is domain-level, but workspace-default/model-config is readable
+     * even though only its template key is writable. Writes still go through
      * {@link #allowsTemplateOnlyWrite}; this helper only keeps the read face honest.
      */
     public static boolean isLayerReadable(String layer, String domain) {
@@ -100,7 +101,7 @@ public class ConfigService {
     @Autowired
     private ConfigJsoncIo jsoncIo;
 
-    /** PLAN-0556: administrator locks (read side only; writes go through ConfigLockAdminService). */
+    /** Administrator locks, read side only; writes go through {@link ConfigLockAdminService}. */
     @Autowired
     private ConfigLockService configLocks;
 
@@ -110,43 +111,42 @@ public class ConfigService {
     @Autowired
     private ObjectMapper objectMapper;
 
-    // PLAN-0505 review D-2: transaction-scope advisory lock serializing config
-    // read-modify-write (putLayerInternal) against cascade cleanup
-    // (cleanupProfiles) for the same layer/domain/scope.
+    // Transaction-scope advisory lock serializing config read-modify-write
+    // (putLayerInternal) against cascade cleanup (cleanupProfiles) for the same
+    // layer/domain/scope.
     @Autowired
     private EntityManager em;
 
     public record EffectiveConfig(String domain, String revision, String source,
                                   Map<String, String> entries) {}
 
-    /** PLAN-0554: per-key read-only provenance for the config UI. */
+    /** Per-key read-only provenance for the config UI. */
     public record ConfigKeyMeta(String key, String source, boolean locked, boolean writable,
                                 String reason, boolean instanceEligible, boolean defaultPresent,
                                 boolean overridable, boolean adminLocked, String lockReason,
-                                // task-1541: every declared bound beneath this storage row, per
-                                // declared key. Clients render these and never infer a limit.
+                                // Every declared bound beneath this storage row, per declared key.
+                                // Clients render these and never infer a limit.
                                 List<ConfigKeyBounds> bounds) {}
 
-    /** PLAN-0556: whether a key may be locked, and why not when it may not. */
+    /** Whether a key may be locked, and why not when it may not. */
     public record Lockability(boolean lockable, String reason) {}
 
     // ------------------------------------------------------------------
     // Reads
     // ------------------------------------------------------------------
 
-    /** Merged view for the current context; env overlay applied (decision #22). */
+    /** Merged view for the current context, with the env overlay applied. */
     public Map<String, String> resolveDomain(String domain, UUID userId, UUID workspaceId) {
         EffectiveConfig effective = effective(domain, userId, workspaceId);
         return effective.entries();
     }
 
     /**
-     * task-167 (DSD-1519 R1) / DEV-017 §2: the merged read face of
-     * {@code GET /api/v1/config/{domain}} (no {@code layer}).
+     * The merged read face of {@code GET /api/v1/config/{domain}} (no {@code layer}), per DEV-017.
      *
-     * <p>Defaults come from the single {@code config_keys.default} column. There is no separate
-     * read-face default table any more: {@link #resolveDomain} and this method therefore agree on
-     * the fallback value a run would consume.</p>
+     * <p>Defaults come from the single {@code config_keys.default} column; there is no separate
+     * read-face default table, so {@link #resolveDomain} and this method agree on the fallback value
+     * a run would consume.</p>
      *
      * <p>A blank row counts as absent. Only the instance layer can delete a row; the user and
      * workspace layers clear by writing {@code ""} (they have no DELETE endpoint), so treating
@@ -167,7 +167,7 @@ public class ConfigService {
     }
 
     /**
-     * task-1537 item 4: the same precedence chain as {@link #resolve} but <b>without</b> the
+     * The same precedence chain as {@link #resolve} but <b>without</b> the
      * declared {@code default} fallback. Callers whose semantics are "the operator explicitly set
      * this" must use this method; a declared default is a documented fallback, not a configured
      * value, and conflating the two silently shadows stronger runtime evidence.
@@ -183,21 +183,21 @@ public class ConfigService {
 
     private String resolveInternal(String domain, String key, UUID userId, UUID workspaceId,
                                    boolean includeDeclaredDefault) {
-        // PLAN-0307 T2.14 (P1-1): the single-key channel merges env first, so
-        // env-locked keys cannot silently fall back to a DB value.
+        // The single-key channel merges env first, so an env-locked key cannot silently fall back
+        // to a DB value.
         String envValue = envOverlay.activeOverrides(domain).get(key);
         if (envValue != null) {
             return envValue;
         }
-        // PLAN-0556: admin lock sits directly below env — the pinning instance
-        // value outranks workspace/user rows (env still wins, decision #3).
+        // An admin lock sits directly below env: the pinning instance value outranks
+        // workspace/user rows, while env still wins.
         if (isAdminLocked(domain, key)) {
             String lockedValue = keyOf(repo.findByLayerAndDomainAndConfigKey("instance", domain, key));
             if (lockedValue != null) {
                 return lockedValue;
             }
         }
-        // D-928 / PLAN-0766: the hop order lives in ConfigLayerResolver
+        // The hop order lives in ConfigLayerResolver
         // (workspace > workspace-default > user > instance).
         ConfigLayerResolver.LayerHit<String> hit = ConfigLayerResolver.firstConfigured(layer -> {
             if (ConfigLayerResolver.LAYER_WORKSPACE.equals(layer)) {
@@ -230,10 +230,9 @@ public class ConfigService {
     }
 
     /**
-     * PLAN-0307 T2.7 (decisions #3/#22/#37): run-payload delivery of explicit
-     * single-layer rows for the given domains. Env-locked keys are omitted so
-     * the receiver's env-derived base keeps winning (executor transparency);
-     * domains without explicit rows are omitted entirely.
+     * Run-payload delivery of explicit single-layer rows for the given domains. Env-locked keys are
+     * omitted so the receiver's env-derived base keeps winning (executor transparency); domains
+     * without explicit rows are omitted entirely.
      */
     public Map<String, Map<String, String>> overrides(String layer, Collection<String> domains,
                                                        UUID userId, UUID workspaceId) {
@@ -248,8 +247,8 @@ public class ConfigService {
             if (!envLocked.isEmpty()) {
                 entries.keySet().removeIf(envLocked::contains);
             }
-            // PLAN-0556: locked keys are delivered by the effective chain
-            // (instance pin), never as a user/workspace override.
+            // Locked keys are delivered by the effective chain (the instance pin), never as a
+            // user/workspace override.
             Set<String> adminLocked = adminLockReasons(domain).keySet();
             if (!adminLocked.isEmpty()) {
                 entries.keySet().removeIf(adminLocked::contains);
@@ -261,28 +260,28 @@ public class ConfigService {
         return result;
     }
 
-    /** Keys whose env overlay is currently active for the domain (decision #22). */
+    /** Keys whose env overlay is currently active for the domain. */
     public Set<String> envOverriddenKeys(String domain) {
         return envOverlay.activeOverrides(domain).keySet();
     }
 
-    /** PLAN-0307 T2.14: env-effective values for the UI lock metadata (T2.17). */
+    /** Env-effective values, so the UI lock metadata can show what the env layer forces. */
     public Map<String, String> envOverridden(String domain) {
         return envOverlay.activeOverrides(domain);
     }
 
     // ------------------------------------------------------------------
-    // PLAN-0556: administrator lock surface
+    // Administrator lock surface
     // ------------------------------------------------------------------
 
-    /** Keys the lock page may offer: the domain's schema properties. */
+    /** Keys the lock page may offer: the domain's declared top-level keys. */
     public java.util.SortedSet<String> candidateKeys(String domain) {
         return new java.util.TreeSet<>(ConfigKeyRegistry.current().topLevelKeys(domain));
     }
 
     /**
-     * Decision #8: a key is lockable only when it is a schema scalar that could
-     * otherwise be overridden — not env-backed, not instance-only, not a secret
+     * A key is lockable only when it is a declared scalar that could otherwise be
+     * overridden — not env-backed, not instance-only, not a secret
      * and not part of a whole-unit (profile/template) domain.
      */
     public Lockability lockability(String domain, String key) {
@@ -302,8 +301,8 @@ public class ConfigService {
         if (isInstanceOnlyKey(domain, key) || ConfigPolicy.isInstanceOnlyDomain(domain)) {
             return new Lockability(false, "INSTANCE_ONLY");
         }
-        // The declared lockable column is the SSOT; isReadableByNonAdmin keeps the historical
-        // reason split (a key outside the overridable domain set answers NOT_OVERRIDABLE).
+        // The declared lockable column is the SSOT; isReadableByNonAdmin supplies the same reason
+        // split (a key outside the overridable domain set answers NOT_OVERRIDABLE).
         if (!registry.lockable(domain, key) || !registry.isReadableByNonAdmin(domain)) {
             return new Lockability(false, "NOT_OVERRIDABLE");
         }
@@ -326,7 +325,8 @@ public class ConfigService {
      * off the lock table entirely.
      */
     private Map<String, String> adminLockReasons(String domain) {
-        // task-1411：同理，dedicated 不再作为「无锁」的理由；`model-config.templates` 必须可锁。
+        // A dedicated domain is not a reason to be unlockable: `model-config.templates` must be
+        // lockable, so the test is the declared lockable column, not the domain shape.
         boolean applicable = ConfigPolicy.isAdminLockApplicable(domain);
         return applicable ? configLocks.lockReasons(domain) : Map.of();
     }
@@ -351,8 +351,8 @@ public class ConfigService {
         List<ConfigEntity> rows = new ArrayList<>();
         String source = "default";
 
-        // D-928 / PLAN-0766: merge low-to-high through the shared resolver order so the
-        // workspace-default hop cannot drift from the single-key resolve() chain.
+        // Merge low-to-high through the shared resolver order so the
+        // workspace-default hop cannot drift from the single-key resolve chain.
         for (String layer : ConfigLayerResolver.DB_LAYERS_LOW_TO_HIGH) {
             List<ConfigEntity> layerRows = rowsForLayer(layer, domain, userId, workspaceId);
             rows.addAll(layerRows);
@@ -362,8 +362,8 @@ public class ConfigService {
             }
         }
 
-        // PLAN-0556: an admin-locked key resolves to its instance pin, which
-        // outranks user/workspace rows; the env overlay below still wins.
+        // An admin-locked key resolves to its instance pin, which outranks user/workspace rows;
+        // the env overlay below still wins.
         Map<String, String> lockedKeys = adminLockReasons(domain);
         if (!lockedKeys.isEmpty()) {
             Map<String, String> instanceValues = new LinkedHashMap<>();
@@ -390,9 +390,8 @@ public class ConfigService {
     }
 
     /**
-     * PLAN-0554: per-key provenance for one layer. The result is computed from
-     * the same rows/env/defaults used by {@link #effective}; nothing is cached.
-     * User/workspace meta never exposes instance-only keys.
+     * Per-key provenance for one layer. The result is computed from the same rows/env/defaults used
+     * by {@link #effective}; nothing is cached. User/workspace meta never exposes instance-only keys.
      */
     public List<ConfigKeyMeta> meta(String layer, String domain, UUID userId, UUID workspaceId) {
         boolean instanceLayer = "instance".equals(layer);
@@ -414,12 +413,9 @@ public class ConfigService {
         Map<String, String> defaults = ConfigPolicy.withReadFaceDefaults(domain, ConfigPolicy.codeDefaults(domain));
         Map<String, String> adminLocked = adminLockReasons(domain);
 
-        /**
-         * task-1411 批 A：可见键集合也按**键**判定 ——
-         * 本层落库的键永远可见（含 explicit-only 键）；
-         * 上层与 code default 只把「非 explicit-only」的键带进来。
-         * 旧实现的 {@code if (explicitOnly)} 分支把整个域一刀切，并域后必然二选一。
-         */
+        // The visible key set is decided per **key**: keys this layer stores itself are always
+        // visible (explicit-only included), while upper layers and code defaults only contribute
+        // non-explicit-only keys. A domain-level switch would have to pick one of the two.
         java.util.Set<String> keys = new java.util.TreeSet<>(
                 ownLayerKeys(layer, domain, instance, user, workspaceDefault, workspace));
         java.util.Set<String> inherited = new java.util.TreeSet<>();
@@ -484,7 +480,7 @@ public class ConfigService {
         return result;
     }
 
-    /** task-1411 批 A：某一层自己落库的键（不做任何回落）。 */
+    /** The keys one layer stores itself, with no fallback applied. */
     private static Set<String> ownLayerKeys(String layer, String domain,
                                             Map<String, String> instance,
                                             Map<String, String> user,
@@ -497,8 +493,8 @@ public class ConfigService {
             case "workspace" -> new java.util.LinkedHashSet<>(workspace.keySet());
             default -> new java.util.LinkedHashSet<>();
         };
-        // task-1923: a legacy row may still carry presets/templates after the dev library is
-        // migrated. Meta/effective reads must not advertise them as live writable keys.
+        // An agent-config row can still carry the retired preset/template keys. Meta and effective
+        // reads must not advertise them as live writable keys.
         if (ConfigPolicy.AGENT_CONFIG_DOMAIN.equals(domain)) {
             keys.removeAll(ConfigJsoncIo.RETIRED_AGENT_TEMPLATE_KEYS);
         }
@@ -551,13 +547,15 @@ public class ConfigService {
     }
 
     /**
-     * task-1411 批 B：`model-config` 并掉了 `model-config`，但模板三个键仍由
-     * {@code ApiRequestTemplateService} 承接（内置投影 / 发布校验 / 引用计数）。
+     * Routes the model-config template keys to {@code ApiRequestTemplateService} (built-in
+     * projection, publish validation, reference counting) and leaves the rest of the body on the
+     * generic path.
      *
-     * <p>转发从「按域」改成「按 key」：含模板键时先把这部分交给模板服务，剩下的键继续走通用路径
-     * —— 否则 `model-config` 的 `profile` 会被送进模板校验，而模板服务的 KEYS 白名单只认三个键。</p>
+     * <p>The split is per key, not per domain: sending the whole domain to the template service
+     * would reject {@code model-config.profile}, whose key whitelist only knows the three template
+     * keys.</p>
      *
-     * @return 仍需通用路径处理的键（可能为空）
+     * @return the keys that still need the generic path, or {@code null} when nothing is left
      */
     private Map<String, String> forwardTemplateKeys(String layer, String domain, Map<String, String> entries,
                                                     String changedBy, UUID userId, UUID workspaceId,
@@ -584,8 +582,8 @@ public class ConfigService {
     }
 
     private boolean applyEnvOverlay(String domain, Map<String, String> merged) {
-        // PLAN-0307 T2.14: overlay source is the registry (decision #22); the
-        // merge chain stays env > workspace > user > instance > code default.
+        // The overlay source is the env registry; the merge chain stays
+        // env > workspace > user > instance > code default.
         Map<String, String> overrides = envOverlay.activeOverrides(domain);
         overrides.forEach(merged::put);
         return !overrides.isEmpty();
@@ -628,8 +626,9 @@ public class ConfigService {
     }
 
     /**
-     * task-309: same write, tagged with the door whose atom gate authorized it ({@code h1}|{@code h2}|
-     * {@code h3}). Callers without an atom gate pass {@code null} and keep the untagged overload.
+     * The same write, tagged with the door whose atom gate authorized it
+     * ({@code i1}|{@code w1}|{@code h1}). Callers without an atom gate pass {@code null} and keep
+     * the untagged overload.
      */
     @Transactional
     public void putLayer(String layer, String domain, Map<String, String> entries,
@@ -638,9 +637,9 @@ public class ConfigService {
     }
 
     /**
-     * PLAN-0556: the lock endpoint is the only writer of a locked instance
-     * value, so its value write bypasses the admin-lock guard while every other
-     * guard (env, scope, schema, secrets, instructions) still applies.
+     * The lock endpoint is the only writer of a locked instance value, so its value write bypasses
+     * the admin-lock guard while every other guard (env, scope, declaration, secrets, instructions)
+     * still applies.
      */
     @Transactional
     public void putInstanceLockValue(String domain, String key, String value, String changedBy) {
@@ -669,8 +668,8 @@ public class ConfigService {
         if (!bypassAdminLock) {
             rejectAdminLocked(domain, entries.keySet());
         }
-        // D-928 / PLAN-0766: the domain guard runs before any layer-specific dispatch so a
-        // non-writable domain can never reach the template services through this layer.
+        // The domain guard runs before any layer-specific dispatch so a non-writable domain can
+        // never reach the template services through this layer.
         if (ConfigLayerResolver.LAYER_WORKSPACE_DEFAULT.equals(layer)
                 && !ConfigPolicy.isWorkspaceDefaultWritableDomain(domain)
                 && !allowsTemplateOnlyWrite(layer, domain, entries)) {
@@ -695,10 +694,9 @@ public class ConfigService {
         Set<String> clearLlmKeys = new java.util.LinkedHashSet<>();
         if ("model-config".equals(domain)) {
             effectiveEntries = new LinkedHashMap<>(entries);
-            // PLAN-0504: an empty profile value clears the layer row so the
-            // layer inherits again (embedding round-4 item 1 semantics).
-            // PLAN-0523 T2.1: imageProfile/modelParams follow the same
-            // whole-unit clear semantics (blank clears; "{}" clears modelParams).
+            // An empty profile value clears the layer row so the layer inherits again.
+            // imageProfile/modelParams follow the same whole-unit clear semantics: blank clears,
+            // and "{}" clears modelParams.
             String profileRaw = effectiveEntries.get("profile");
             if (profileRaw != null && profileRaw.isBlank()) {
                 effectiveEntries.remove("profile");
@@ -738,7 +736,7 @@ public class ConfigService {
         if ("embedding".equals(domain)) {
             if (effectiveEntries.isEmpty()) {
                 // An empty PUT replaces the layer profile with nothing: delete
-                // the whole-unit row so the layer inherits again (round-4 item 1).
+                // the whole-unit row so the layer inherits again.
                 deleteKey(layer, "embedding", "profile", changedBy, userId, workspaceId);
                 return;
             }
@@ -751,7 +749,7 @@ public class ConfigService {
         publishLoggingChanged(domain, layer);
     }
 
-    /** PLAN-0307 T2.15: notify listeners after a logging instance-layer write. */
+    /** Notify listeners after a logging instance-layer write. */
     private void publishLoggingChanged(String domain, String layer) {
         if ("logging".equals(domain) && "instance".equals(layer)) {
             events.publishEvent(new LoggingConfigChangedEvent("config-write"));
@@ -759,7 +757,7 @@ public class ConfigService {
     }
 
     // ------------------------------------------------------------------
-    // PLAN-0504: model-config default profile (connection-level identity)
+    // model-config default profile (connection-level identity)
     // ------------------------------------------------------------------
 
     /** One complete model-config default profile unit. */
@@ -805,7 +803,7 @@ public class ConfigService {
     }
 
     // ------------------------------------------------------------------
-    // PLAN-0505: model-config.profile cleanup on connection delete
+    // model-config.profile cleanup on connection delete
     // ------------------------------------------------------------------
 
     /** A profile row that points at the deleted connection, with its scope. */
@@ -822,14 +820,12 @@ public class ConfigService {
     }
 
     /**
-     * PLAN-0505 cascade cleanup for one connection (T2.2): deletes every
-     * profile row that {@link #profileImpact} would report. Idempotent on
-     * missing rows; malformed rows are skipped (they neither match nor block).
-     * Runs inside the caller's delete transaction; config audit rows are
-     * written by the shared deleteKey path. The owner scope is locked with the
-     * same domain advisory lock that {@code putLayerInternal} takes, so a
-     * concurrent profile write cannot resurrect a row pointing at the deleted
-     * connection (review D-2).
+     * Cascade cleanup for one connection: deletes every profile row that {@link #profileImpact}
+     * would report. Idempotent on missing rows; malformed rows are skipped (they neither match nor
+     * block). Runs inside the caller's delete transaction; config audit rows are written by the
+     * shared deleteKey path. The owner scope is locked with the same domain advisory lock that
+     * {@code putLayerInternal} takes, so a concurrent profile write cannot resurrect a row pointing
+     * at the deleted connection.
      */
     public int cleanupProfiles(String providerId, String connectionKey,
             String ownerType, UUID ownerId, String changedBy) {
@@ -851,18 +847,16 @@ public class ConfigService {
     }
 
     /**
-     * PLAN-0505 review D-2: transaction advisory lock keyed by
-     * {@code layer:scope:domain}, same derivation shape as
-     * {@code ApiRequestTemplateService.lockScope} (different domain string, so
-     * the two lock families never collide). Serializes config
-     * read-modify-write ({@code putLayerInternal}) against cascade cleanup for
-     * one scope; a writer holds at most its own scope's lock, and the delete
-     * path takes owner scopes only, so no lock cycle is possible.
+     * Transaction advisory lock keyed by {@code layer:scope:domain}, same derivation shape as
+     * {@code ApiRequestTemplateService.lockScope} (different domain string, so the two lock families
+     * never collide). Serializes config read-modify-write ({@code putLayerInternal}) against cascade
+     * cleanup for one scope; a writer holds at most its own scope's lock, and the delete path takes
+     * owner scopes only, so no lock cycle is possible.
      */
     private void lockDomainScope(String layer, String domain, UUID userId, UUID workspaceId) {
         // PostgreSQL-only advisory lock, same dialect guard as
-        // ApiRequestTemplateService.lockScope (H2 test databases lack the
-        // function; there the pessimistic-row-lock-only semantics remain).
+        // ApiRequestTemplateService.lockScope: H2 test databases lack the function,
+        // so there only the pessimistic row lock applies.
         if (em.getEntityManagerFactory().unwrap(org.hibernate.engine.spi.SessionFactoryImplementor.class)
                 .getJdbcServices().getDialect() instanceof org.hibernate.dialect.PostgreSQLDialect) {
             String owner = layer + ":"
@@ -926,7 +920,7 @@ public class ConfigService {
     }
 
     /**
-     * task-344 / D-1213: what one whole-key clear actually removed. The number is part of the
+     * What one whole-key clear actually removed. The number is part of the
      * response on purpose — clearing a shared layer's {@code providerModelBindings} wipes EVERY
      * connection's binding on that layer, and "you just removed N bindings" has to be readable by
      * the caller (a UI confirmation cannot quote a value it never receives).
@@ -940,8 +934,8 @@ public class ConfigService {
     }
 
     /**
-     * PLAN-0556: unlock-with-clear path — the lock row is deleted first, so this
-     * removal is allowed to skip the admin-lock guard.
+     * Unlock-with-clear path: the lock row is deleted first, so this removal is allowed to skip the
+     * admin-lock guard.
      */
     @Transactional
     public void deleteInstanceKeyUnlocked(String domain, String configKey, String changedBy) {
@@ -957,8 +951,8 @@ public class ConfigService {
                     "Config key is locked by an administrator: " + configKey
                             + "; reason: " + adminLockReasons(domain).get(configKey));
         }
-        // task-183: DELETE is a write too — the workspace-default layer must refuse domains
-        // outside its four writable domains *before* the template-specific checks below, so
+        // DELETE is a write too: the workspace-default layer must refuse domains
+        // outside its writable set *before* the template-specific checks below, so
         // context-templates/model-config answer the same 400 as a PUT would.
         if (ConfigLayerResolver.LAYER_WORKSPACE_DEFAULT.equals(layer)
                 && !ConfigPolicy.isWorkspaceDefaultWritableDomain(domain)) {
@@ -981,8 +975,9 @@ public class ConfigService {
         }
         Optional<ConfigEntity> existing = findExisting(layer, domain, configKey, userId, workspaceId);
         if (existing.isEmpty()) {
-            // Idempotent by contract (openapi.yaml:3216): clearing a key that is not there still
-            // answers 200, with an explicit zero instead of a silently missing field.
+            // Idempotent by contract ({@code spec/protocol/http/openapi.yaml}): clearing a key that
+            // is not there still answers 200, with an explicit zero instead of a silently missing
+            // field.
             return new ClearedKey(configKey, 0);
         }
         ConfigEntity entity = existing.get();
@@ -1002,7 +997,7 @@ public class ConfigService {
     }
 
     /**
-     * task-344: top-level entry count of the value a whole-key clear is about to remove.
+     * Top-level entry count of the value a whole-key clear is about to remove.
      * {@code providerModelBindings} counts connection bindings, {@code connectionDefaultTemplates}
      * counts per-connection defaults; an unparsable or blank value counts as 0 (the row is still
      * deleted — the count only ever reports what was readable).
@@ -1027,15 +1022,15 @@ public class ConfigService {
     }
 
     /**
-     * task-309: the ruling's only sanctioned consumer shape — "the most recent N rows for one
-     * config". Unbounded reads of this table are exactly what a "no readers" table invites.
+     * One config's most recent N rows, with N clamped by {@link ConfigAuditWriter}. Unbounded reads
+     * of this table are exactly what turns an append-only audit log into a scan.
      */
     public List<ConfigAuditEntity> getAuditLogByConfigId(String configId, int limit) {
         return auditWriter.getAuditLogByConfigId(configId, limit);
     }
 
     // ------------------------------------------------------------------
-    // Import / export (management plane, instance layer)
+    // Management plane: JSONC import and export, instance layer only
     // ------------------------------------------------------------------
 
     @Transactional
@@ -1043,7 +1038,7 @@ public class ConfigService {
         jsoncIo.importJsoncFromClasspath(classpath, layer, userId, workspaceId, this::putLayer);
     }
 
-    /** PLAN-0307 T2.21: import outcome (credentials are never restored). */
+    /** The outcome of one import. Credentials are never restored, so they never count as imported. */
     public record ImportReport(int imported, int skipped, List<String> warnings) {}
 
     @Transactional
@@ -1072,16 +1067,16 @@ public class ConfigService {
     }
 
     /**
-     * PLAN-0307 T2.21/T2.25: export = config KV (never key columns) + provider
-     * connection metadata; `includeSecrets=false` additionally drops plaintext
-     * credentials (ciphertext and key version are never exported either way).
+     * The export carries config KV (never key columns) plus provider connection metadata.
+     * {@code includeSecrets=false} additionally drops plaintext credentials; ciphertext and key
+     * version are never exported either way.
      */
     @Transactional
     public String exportJsonc(String layer, UUID userId, UUID workspaceId, boolean includeSecrets) {
         return jsoncIo.exportJsonc(layer, userId, workspaceId, includeSecrets, this::rowsForLayer);
     }
 
-    /** PLAN-0307 T2.25: connection count for the export audit record. */
+    /** Connection count carried by the export audit record. */
     public long countProviderConnections() {
         return providerConnectionService.countForConfigExport();
     }

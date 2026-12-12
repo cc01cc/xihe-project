@@ -11,8 +11,7 @@ import java.util.function.Function;
 import java.util.regex.Pattern;
 
 /**
- * D-1535 ③ (task-5, formerly task-149): the local-only gate in front of the first-run credential
- * disclosure.
+ * The local-only gate in front of the first-run credential disclosure.
  *
  * <p><b>Why loopback alone is not enough.</b> The disclosure sits inside the window where the
  * instance has no usable login yet, so it cannot require a Bearer token; the only thing standing

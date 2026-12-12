@@ -7,10 +7,10 @@ import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 
 /**
- * task-859 (837a): marks an HTTP handler whose access decision is the <b>atom</b> named here.
+ * Marks an HTTP handler whose access decision is the <b>atom</b> named here.
  *
- * <p>This is a declaration, not an interceptor: it exists so the route-coverage gate (task-837)
- * can enumerate every {@code RequestMappingHandlerMapping} entry and demand that each one is either
+ * <p>This is a declaration, not an interceptor: the route-coverage gate
+ * enumerates every {@code RequestMappingHandlerMapping} entry and demands that each one is either
  * annotated with the atom it enforces or listed in the public-route whitelist. Without it a new
  * endpoint can be added with no policy decision and nothing notices; a comment cannot be asserted.</p>
  *

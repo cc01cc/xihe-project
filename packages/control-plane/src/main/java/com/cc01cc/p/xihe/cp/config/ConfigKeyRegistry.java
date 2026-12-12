@@ -22,18 +22,18 @@ import java.util.Set;
 import java.util.TreeSet;
 
 /**
- * DEV-017 §2: the single declaration table for every config key.
+ * DEV-017: the single declaration table for every config key.
  *
  * <p>Rows are read from the {@code config_keys} table at startup. The seven columns are exactly
  * {@code key / type / default / constraint / layers / lockable / explicit_only}; no alias column
- * and no compatibility column exists (D-1953). {@link ConfigPolicy} and {@link ConfigService}
- * delegate their old static tables here, so defaults, layer sets, lockability, explicit-only and
- * whole-row-clear rules have one source.</p>
+ * and no compatibility column exists. {@link ConfigPolicy} and {@link ConfigService} delegate their
+ * static tables here, so defaults, layer sets, lockability, explicit-only and whole-row-clear rules
+ * have one source.</p>
  *
- * <p>Since task-1537 the declaration is also the only <em>validator</em> for {@code type} and
- * {@code constraint}: {@link ConfigValidator} no longer reads {@code config-schemas/*.json} on the
- * write path. Those JSON files stay in the tree as the UI codegen + structure/example source (the
- * settings UI reads them through {@code gen-config-schema.mjs}); they are not a second validator.</p>
+ * <p>The declaration is also the only <em>validator</em> for {@code type} and {@code constraint}:
+ * the write path never reads {@code config-schemas/*.json}. Those JSON files stay in the tree as the
+ * UI codegen + structure/example source (the settings UI reads them through
+ * {@code gen-config-schema.mjs}); they are not a second validator.</p>
  *
  * <p>The static accessor exists because the read/write gates are static today. The instance is
  * installed in the constructor, so {@link #current()} works for any bean that is constructed after
@@ -68,8 +68,8 @@ public class ConfigKeyRegistry implements ApplicationRunner {
         this.jdbc = jdbc;
         this.objectMapper = objectMapper;
         this.valueValidator = new ConfigKeyValueValidator(this, objectMapper);
-        // task-1537 item 5: usable right after construction; the previous ApplicationRunner-only
-        // install made every bean-init call a landmine.
+        // Usable right after construction: installing the instance here rather than from the runner
+        // keeps bean-init calls from observing a null registry.
         current = this;
     }
 
@@ -245,9 +245,8 @@ public class ConfigKeyRegistry implements ApplicationRunner {
     }
 
     /**
-     * Domain-level layer gate. Model-config template keys are a key-level exception (D-1140 /
-     * task-1408), so they are excluded here: the domain only counts as writable when a
-     * non-template key allows the layer.
+     * Domain-level layer gate. Model-config template keys are a key-level exception, so they are
+     * excluded here: the domain only counts as writable when a non-template key allows the layer.
      */
     public boolean domainWritable(String layer, String domain) {
         for (KeyDecl row : rows(domain)) {
@@ -339,19 +338,19 @@ public class ConfigKeyRegistry implements ApplicationRunner {
         return row != null && row.lockable();
     }
 
-    /** task-1859: does this top-level key belong in the Session configuration document? */
+    /** Does this top-level key belong in the Session configuration document? */
     public boolean sessionSurface(String domain, String topLevelKey) {
         KeyDecl row = declaration(domain, topLevelKey);
         return row != null && row.sessionSurface();
     }
 
-    /** task-1859: may a Session keep its own desired value for this top-level key? */
+    /** May a Session keep its own desired value for this top-level key? */
     public boolean sessionOverridable(String domain, String topLevelKey) {
         KeyDecl row = declaration(domain, topLevelKey);
         return row != null && row.sessionOverridable();
     }
 
-    /** task-1862: the declaration's inheritance class, derived only from the declaration row. */
+    /** The declaration's inheritance class, derived only from the declaration row. */
     ConfigMatrix.KeyClass matrixClass(String domain, String topLevelKey) {
         KeyDecl row = declaration(domain, topLevelKey);
         if (row == null) {
@@ -370,7 +369,7 @@ public class ConfigKeyRegistry implements ApplicationRunner {
         return null;
     }
 
-    /** task-1537 item 1: single-source value validation; see {@link ConfigKeyValueValidator}. */
+    /** Single-source value validation; see {@link ConfigKeyValueValidator}. */
     public List<String> validateEntries(String domain, Map<String, String> entries) {
         return valueValidator.validateEntries(domain, entries);
     }
@@ -416,7 +415,7 @@ public class ConfigKeyRegistry implements ApplicationRunner {
         // Matrix consistency is appended by load(), after every row has a resolved top-level key.
     }
 
-    /** task-1537 item 2: member-type validation lives in {@link ConfigKeyValueValidator#parse}. */
+    /** Member-type validation lives in {@link ConfigKeyValueValidator#parse}. */
     private Constraint parseConstraint(String text, String key, List<String> problems) {
         return valueValidator.parse(text, key, problems);
     }

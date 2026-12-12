@@ -15,12 +15,12 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.Map;
 
 /**
- * PLAN-0556: the admin-only lock surface.
+ * The admin-only lock surface.
  *
  * <pre>
- * GET    /api/v1/config-locks?domain=        catalog + current locks
- * PUT    /api/v1/config-locks/{domain}/{key} lock/update (value + lock row)
- * DELETE /api/v1/config-locks/{domain}/{key} unlock (optional clearValue)
+ * - GET    /api/v1/config-locks?domain=        catalog + current locks
+ * - PUT    /api/v1/config-locks/{domain}/{key} lock/update (value + lock row)
+ * - DELETE /api/v1/config-locks/{domain}/{key} unlock, optionally clearing the stored value
  * </pre>
  *
  * <p>Every endpoint is ADMIN only; a non-admin gets 403 without any key names.</p>

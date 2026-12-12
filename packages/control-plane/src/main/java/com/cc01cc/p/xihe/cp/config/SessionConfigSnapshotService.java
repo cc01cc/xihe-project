@@ -23,7 +23,7 @@ import java.util.TreeSet;
 import java.util.UUID;
 
 /**
- * DEV-017 §3 / task-1859: the Session configuration snapshot.
+ * The Session configuration snapshot (DEV-017).
  *
  * <p>{@code sessions.config_snapshot} keeps the effective value, the desired value, the source
  * layer, the clamp reason and the effective-bounds revision. Desired Session values are also
@@ -132,7 +132,7 @@ public class SessionConfigSnapshotService {
     /**
      * Snapshot-only read: the caller must return this document, not a fresh resolve.
      *
-     * <p>task-2206: a stored document may predate the Session-surface narrowing (V296 strips it
+     * <p>A stored document may predate the Session-surface narrowing (V296 strips it
      * once, but a database restored from an older backup may not have run it). The read face is
      * the last place a removed key must not reappear; the filter is shape-only and keeps the
      * stored digest as the optimistic-lock token.</p>
@@ -171,8 +171,8 @@ public class SessionConfigSnapshotService {
     }
 
     /**
-     * Subagent snapshot: the parent's frozen document, never re-merged from the upper layers
-     * (task-1520 ruling 3); a fork calls {@link #inheritVerbatim} instead.
+     * Subagent snapshot: the parent's frozen document, never re-merged from the upper layers;
+     * a fork calls {@link #inheritVerbatim} instead.
      */
     public JsonNode deriveForChild(JsonNode parentSnapshot, UUID parentSessionId) {
         requireFrozen(parentSnapshot, parentSessionId);

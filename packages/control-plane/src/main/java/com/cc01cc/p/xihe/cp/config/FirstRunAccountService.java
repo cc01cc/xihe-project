@@ -32,7 +32,7 @@ import java.util.function.Function;
 import java.util.function.Supplier;
 
 /**
- * D-1535 (task-5, formerly task-149): the one-time disclosure of the first-run administrator
+ * The one-time disclosure of the first-run administrator
  * credential, and its in-place rewrite.
  *
  * <p><b>Carrier is the launcher's owner-only credential file.</b> The packaged launcher already
@@ -48,8 +48,8 @@ import java.util.function.Supplier;
  *   <li><b>B</b> seeded + no {@code XIHE_DEV_ADMIN_PASSWORD}: the value was generated for this boot
  *       and is returned exactly once;</li>
  *   <li><b>C</b> seeded + configured password: an operator secret. The response carries
- *       {@code state=operator-provided} and {@code secret=null}; the value is never echoed
- *       (D-1535 ②). Rotation goes through the existing admin reset face.</li>
+ *       {@code state=operator-provided} and {@code secret=null}; the value is never echoed.
+ *       Rotation goes through the existing admin reset face.</li>
  * </ul>
  *
  * <p><b>Why the hash is checked.</b> {@code DataSeeder} generates a value even when the row already
@@ -364,7 +364,7 @@ public class FirstRunAccountService {
     }
 
     /**
-     * PLAN-0614: the sign-in response carries the account's first active workspace. Sharing this
+     * The sign-in response carries the account's first active workspace. Sharing this
      * exact resolver with {@code /auth/login} is what makes the rewrite response structurally
      * identical rather than merely similar.
      */
@@ -387,7 +387,7 @@ public class FirstRunAccountService {
     }
 
     /**
-     * The single-user-count gate (D-1535 ③): disclosure is only meaningful while the seeded admin is
+     * The single-user-count gate: disclosure is only meaningful while the seeded admin is
      * the instance's only account. A second account means the first run is over.
      */
     private User requireSingleSeededAccount() {

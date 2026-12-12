@@ -20,7 +20,7 @@ import java.util.Map;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
- * task-18 J1/J2: the first-run content seed reaches the <b>real first-install path</b> — the
+ * The first-run content seed reaches the <b>real first-install path</b> — the
  * onboarding {@code POST /api/v1/auth/register} that creates the first account when
  * {@code cp.bootstrap.seed-admin=false} (the shipped default) — and not only the seeded-admin branch
  * of {@link DataSeeder}.
@@ -29,8 +29,8 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * <p>{@code DataSeeder} returns before its content-seed line whenever the admin seed is off, and the
  * account it would hand over does not exist yet at boot time. The onboarding request is the earliest
  * moment the instance has a first account, so the trigger lives here and the product path calls it
- * ({@link FirstRunContentSeedRequestFilter}). {@code DataSeeder} is untouched on purpose: it belongs
- * to another card's write scope.</p>
+ * ({@link FirstRunContentSeedRequestFilter}). {@code DataSeeder} stays out of it on purpose: the seed
+ * has exactly two callers, and this is the one that owns the request path.</p>
  *
  * <h2>Contract</h2>
  * <ul>
@@ -50,7 +50,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
  *
  * <p><b>Known boundary (reported, not hidden):</b> the instance-scoped provider connection needs an
  * instance owner + {@code cap:instance:admin}. A fresh onboarding account is bound to the USER tier
- * (the launcher's D-1818 note calls this the claim chicken-and-egg gap), so the seeder warns and skips
+ * (the launcher reports this claim chicken-and-egg gap), so the seeder warns and skips
  * the connection there; the workspace and the three subjects still land.</p>
  */
 @Component
@@ -91,7 +91,7 @@ public class FirstRunContentSeedTrigger {
         attempt("register");
     }
 
-    /** J2 retry entry: a later first-run product request retries a failed attempt. */
+    /** Retry entry: a later first-run product request retries a failed attempt. */
     public void retryIfPending() {
         if (pendingRetry.get() || seeder.needsRepair()) {
             attempt("retry");

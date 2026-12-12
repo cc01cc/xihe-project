@@ -7,7 +7,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
-/** task-1859: per-layer narrowing bounds. */
+/** Per-layer narrowing bounds, read by key and by (layer, scope, key). */
 public interface ConfigLayerBoundsRepository extends JpaRepository<ConfigLayerBoundsEntity, UUID> {
 
     List<ConfigLayerBoundsEntity> findByConfigKeyOrderByLayerAscScopeIdAsc(String configKey);

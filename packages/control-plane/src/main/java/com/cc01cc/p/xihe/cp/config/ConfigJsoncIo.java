@@ -27,7 +27,7 @@ import com.cc01cc.p.xihe.cp.config.entity.ConfigEntity;
 import com.cc01cc.p.xihe.cp.provider.ProviderConnectionService;
 
 /**
- * JSONC import/export cluster formerly embedded in {@link ConfigService}.
+ * JSONC import and export for config rows.
  *
  * <p>The write path and row reads are passed in as callbacks so this class never depends on
  * {@link ConfigService}; transaction boundaries stay on the public service wrappers.</p>
@@ -38,13 +38,13 @@ public class ConfigJsoncIo {
     private static final Logger log =
             LoggerFactory.getLogger("com.cc01cc.p.xihe.cp.config.ConfigService");
     /**
-     * task-1923: the retired Agent-template document keys. The independent
-     * {@code agent_templates}/{@code agent_template_presets} tables are the only
-     * template store; imports must never resurrect the old JSON write face.
+     * The retired Agent-template document keys. The independent
+     * {@code agent_templates}/{@code agent_template_presets} tables are the only template store, so
+     * an import must never resurrect the document write face.
      */
     static final Set<String> RETIRED_AGENT_TEMPLATE_KEYS = Set.of("presets", "templates");
 
-    /** task-1923: callers that need to explain a skipped key use the same names. */
+    /** Callers that need to explain a skipped key use the same names. */
     public static boolean isRetiredAgentTemplateKey(String domain, String key) {
         return ConfigPolicy.AGENT_CONFIG_DOMAIN.equals(domain)
                 && RETIRED_AGENT_TEMPLATE_KEYS.contains(key);
@@ -75,7 +75,7 @@ public class ConfigJsoncIo {
         List<ConfigEntity> rowsForLayer(String layer, String domain, UUID userId, UUID workspaceId);
     }
 
-    /** PLAN-0307 T2.21: import outcome (credentials are never restored). */
+    /** The outcome of one import. Credentials are never restored, so they never count as imported. */
     public record ImportReport(int imported, int skipped, List<String> warnings) {}
 
     public void importJsoncFromClasspath(String classpath, String layer, UUID userId, UUID workspaceId,
@@ -138,8 +138,8 @@ public class ConfigJsoncIo {
             String domain = entry.getKey();
             JsonNode domainNode = entry.getValue();
             if ("provider-connections".equals(domain)) {
-                // PLAN-0307 T2.21 (decision #37): never restore credentials on
-                // import — owner/workspace ids are not portable across instances.
+                // Never restore credentials on import — owner/workspace ids are not portable
+                // across instances, so a restore would bind secrets to the wrong owner.
                 if (domainNode.isArray() && !domainNode.isEmpty()) {
                     skipped += domainNode.size();
                     warnings.add("provider-connections: " + domainNode.size()
@@ -172,7 +172,7 @@ public class ConfigJsoncIo {
                     skipped += removed;
                     warnings.add(domain + ": " + removed + " env-locked key(s) skipped");
                 }
-                // PLAN-0556: an admin lock is not bypassed by import either.
+                // An admin lock is not bypassed by import either.
                 Set<String> adminLocked = adminLockedKeys(domain);
                 if (!adminLocked.isEmpty()) {
                     int lockedBefore = entries.size();
@@ -193,8 +193,8 @@ public class ConfigJsoncIo {
     }
 
     private Set<String> adminLockedKeys(String domain) {
-        // task-1537 item 1: no config-schemas read on the config write/import path. A domain has
-        // lockable keys exactly when the declaration table says so.
+        // No config-schemas read on the config write/import path: a domain has lockable keys
+        // exactly when the declaration table says so.
         boolean applicable = ConfigPolicy.isAdminLockApplicable(domain);
         return applicable ? configLocks.lockReasons(domain).keySet() : Set.of();
     }
@@ -204,7 +204,7 @@ public class ConfigJsoncIo {
         Iterator<Map.Entry<String, JsonNode>> fields = domainNode.properties().iterator();
         while (fields.hasNext()) {
             Map.Entry<String, JsonNode> field = fields.next();
-            // PLAN-0307 T2.17: nested values round-trip as JSON text, not empty scalars.
+            // Nested values round-trip as JSON text, not as empty scalars.
             JsonNode valueNode = field.getValue();
             String value = valueNode.isNull()
                 ? ""
@@ -215,9 +215,9 @@ public class ConfigJsoncIo {
     }
 
     /**
-     * PLAN-0307 T2.21/T2.25: export = config KV (never key columns) + provider
-     * connection metadata; `includeSecrets=false` additionally drops plaintext
-     * credentials (ciphertext and key version are never exported either way).
+     * The export carries config KV (never key columns) plus provider connection metadata.
+     * {@code includeSecrets=false} additionally drops plaintext credentials; ciphertext and key
+     * version are never exported either way.
      */
     public String exportJsonc(String layer, UUID userId, UUID workspaceId, boolean includeSecrets,
                               LayerRows rows) {

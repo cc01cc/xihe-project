@@ -13,10 +13,10 @@ import java.util.Map;
 import java.util.Optional;
 
 /**
- * PLAN-0556: the admin-facing lock workflow.
+ * The admin-facing lock workflow.
  *
  * <p>Owns the single transaction that writes the enforced instance value and
- * the lock row together (A2), the catalog the lock page renders, and the audit
+ * the lock row together, the catalog the lock page renders, and the audit
  * trail. {@link ConfigService} stays the only authority on resolution and write
  * guards; this service never re-implements them.</p>
  */

@@ -10,7 +10,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * task-1859: effective-bound clamping for one Session value.
+ * Effective-bound clamping for one Session value.
  *
  * <p>Creation may keep the desired value and report {@code clamped=true}; edits answer a readable
  * rejection. This is the one place that knows how a min/max/enum/array bound becomes an effective

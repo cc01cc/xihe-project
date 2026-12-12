@@ -18,10 +18,10 @@ public class JwtTokenProvider {
 
     private static final Logger logger = LoggerFactory.getLogger(JwtTokenProvider.class);
 
-    /** PLAN-0580: access-token epoch claim name (matches {@code users.token_version}). */
+    /** Access-token epoch claim name (matches {@code users.token_version}). */
     public static final String TOKEN_VERSION_CLAIM = "tv";
 
-    /** PLAN-0581: refresh-token epoch claim name (matches {@code users.session_version}). */
+    /** Refresh-token epoch claim name (matches {@code users.session_version}). */
     public static final String SESSION_VERSION_CLAIM = "sv";
 
     private final SecretKey accessKey;
@@ -40,24 +40,23 @@ public class JwtTokenProvider {
     }
 
     /**
-     * PLAN-0610 W3-2b (decision #17/#22): access tokens no longer carry a {@code role} claim.
+     * Access tokens carry no {@code role} claim.
      * Authorization is the {@code cap:...} authority projection resolved from role bindings at
      * authentication time; a signed role string would be a second vocabulary that can go stale.
      *
-     * <p>PLAN-0580: every access token carries the epoch claim {@code tv} — the
+     * <p>Every access token carries the epoch claim {@code tv} — the
      * value of {@code users.token_version} at issue time. The single production
      * issue point is {@code AuthService.issueTokens}; a token without {@code tv}
-     * is rejected by {@link AccessTokenAuthenticator} (decision #14).
+     * is rejected by {@link AccessTokenAuthenticator}.
      */
     public String createAccessToken(String userId, String email, int tokenVersion) {
         return buildAccessToken(userId, email, null, tokenVersion);
     }
 
     /**
-     * Legacy/test-only overload. Passing a workspaceId keeps the old
-     * {@code workspace_id} claim so PLAN-0559 can exercise the transition and
-     * older client shapes; production code must call the two-argument form. The role slot is
-     * ignored (W3-2b).
+     * Test-only overload that can also carry a {@code workspace_id} claim, so a
+     * caller can exercise the workspace-claim path and older client shapes. Production code must
+     * call the two-argument form. The role slot is ignored.
      */
     public String createAccessToken(String userId, String email, String role, String workspaceId,
                                     int tokenVersion) {
@@ -82,11 +81,11 @@ public class JwtTokenProvider {
     }
 
     /**
-     * PLAN-0581: every refresh token carries the epoch claim {@code sv} — the
+     * Every refresh token carries the epoch claim {@code sv} — the
      * value of {@code users.session_version} at issue time. {@code
      * AuthService.verifyRefresh} compares it against the row, so a disable /
-     * soft-delete / password reset kills outstanding refresh tokens at once
-     * while a role change (which bumps only {@code token_version}) does not.
+     * soft-delete / password reset kills outstanding refresh tokens at once, whereas
+     * a role change (which bumps only {@code token_version}) leaves them alive.
      *
      * <p>There is deliberately no one-argument overload: a refresh token without
      * {@code sv} would be a permanent bypass of the refresh channel, the same way
@@ -175,9 +174,8 @@ public class JwtTokenProvider {
     }
 
     /**
-     * PLAN-0580: the {@code tv} claim, or {@code null} when the token predates
-     * the epoch (or carries a non-numeric value). A null result is a hard
-     * rejection — see {@link AccessTokenAuthenticator}.
+     * The {@code tv} claim, or {@code null} when the token carries no epoch (or a non-numeric value).
+     * A null result is a hard rejection — see {@link AccessTokenAuthenticator}.
      */
     public Integer getTokenVersionFromToken(String token) {
         Object raw = Jwts.parser()
@@ -193,9 +191,9 @@ public class JwtTokenProvider {
     }
 
     /**
-     * PLAN-0581: the refresh token's {@code sv} claim, or {@code null} when the
-     * token predates the refresh epoch (or carries a non-numeric value). A null
-     * result is a hard rejection in {@code AuthService.verifyRefresh} — same
+     * The refresh token's {@code sv} claim, or {@code null} when the token carries no refresh epoch
+     * (or a non-numeric value). A null result is a hard rejection in
+     * {@code AuthService.verifyRefresh} — same
      * fail-closed rule as {@code tv} on the access channel.
      */
     public Integer getSessionVersionFromRefreshToken(String token) {

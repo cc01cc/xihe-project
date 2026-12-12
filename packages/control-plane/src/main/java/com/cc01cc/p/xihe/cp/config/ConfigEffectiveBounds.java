@@ -7,7 +7,7 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * task-1859: the intersection of the declaration constraint and every applicable layer bound.
+ * The intersection of the declaration constraint and every applicable layer bound.
  *
  * <p>Only narrowing is representable: min takes the larger value, max takes the smaller value,
  * enums/allowlists intersect, and a pattern must be identical everywhere (two different regexes

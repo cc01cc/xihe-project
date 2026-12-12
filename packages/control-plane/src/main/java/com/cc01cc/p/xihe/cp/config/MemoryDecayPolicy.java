@@ -8,7 +8,7 @@ import java.util.Map;
 import java.util.Optional;
 
 /**
- * task-1917: decay-class half-lives, declared once and injected into the sweeper.
+ * Decay-class half-lives, declared once and injected into the sweeper.
  *
  * <p>{@code none} is deliberately not represented: "no decay policy" must mean exactly that, not
  * "ten years later". A row with no declared class is also not aged by a guessed default.</p>

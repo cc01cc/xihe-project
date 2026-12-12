@@ -7,7 +7,7 @@ import tools.jackson.databind.ObjectMapper;
 import java.util.Map;
 
 /**
- * task-1537 item 3: {@code softThresholdPct} must stay below {@code hardThresholdPct}.
+ * {@code softThresholdPct} must stay below {@code hardThresholdPct}.
  *
  * <p>The seven-column declaration table expresses per-key constraints only; a relation between two
  * keys cannot be written as {@code min}/{@code max}, so the rule is code — but it runs on the write

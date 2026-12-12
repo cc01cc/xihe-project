@@ -7,18 +7,18 @@ import java.util.Set;
 /**
  * Domain constants plus thin policy delegates over {@link ConfigKeyRegistry}.
  *
- * <p>DEV-017 §2 moved defaults, layer sets, lockability, explicit-only and whole-row-clear rules
- * into the {@code config_keys} declaration table. This class keeps the public method names the
- * controller and validators already use, but it no longer owns a second copy of any of those
+ * <p>Defaults, layer sets, lockability, explicit-only and whole-row-clear rules live in the
+ * {@code config_keys} declaration table (DEV-017). This class keeps the public method names the
+ * controller and validators already use, but it does not own a second copy of any of those
  * tables.</p>
  */
 public final class ConfigPolicy {
 
-    /** task-1411 批 B：并域后的两个合并域。 */
+    /** The two domains whose template keys are served by dedicated services, not by the generic write face. */
     public static final String MODEL_CONFIG_DOMAIN = "model-config";
     public static final String AGENT_CONFIG_DOMAIN = "agent-config";
 
-    /** `model-config` 里仍由 {@code ApiRequestTemplateService} 承接的三个键。 */
+    /** The {@code model-config} keys served by {@code ApiRequestTemplateService}, not by this face. */
     public static final Set<String> TEMPLATE_KEYS =
         Set.of("templates", "connectionDefaultTemplates", "providerModelBindings");
 
@@ -28,7 +28,7 @@ public final class ConfigPolicy {
         "approval-policy", "context-templates", "pricing", "job-policy",
         "multiuser-policy", "provider-egress");
 
-    /** PLAN-0554: the 10 domains exposed by the settings UI. */
+    /** The domains exposed by the settings UI. */
     public static final Set<String> UI_DOMAINS = Set.of(
         "model-config", "embedding", "rag", "agent-config",
         "agent-profile", "user-preference", "logging", "approval-policy", "job-policy",
@@ -46,7 +46,7 @@ public final class ConfigPolicy {
         return ConfigKeyRegistry.current().isExplicitOnlyDomain(domain);
     }
 
-    /** task-1411 批 A：来源算法是键级的。 */
+    /** The explicit-only decision is key-level: one domain can mix both kinds of key. */
     public static boolean isExplicitOnlyKey(String domain, String key) {
         return ConfigKeyRegistry.current().isExplicitOnlyKey(domain, key);
     }
@@ -58,13 +58,13 @@ public final class ConfigPolicy {
                 && !registry.isExplicitOnlyKey(domain, key);
     }
 
-    /** task-1411 批 B：`model-config` 的模板三键可写进 workspace 层。 */
+    /** True when the write touches only the model-config template keys, which the workspace layer accepts. */
     public static boolean isTemplateOnlyWrite(String domain, Map<String, String> entries) {
         return MODEL_CONFIG_DOMAIN.equals(domain) && !entries.isEmpty()
             && TEMPLATE_KEYS.containsAll(entries.keySet());
     }
 
-    /** Key-level write gate; includes the task-1408 workspace-default template key. */
+    /** Key-level write gate over a whole body: every key must be declared for the layer. */
     public static boolean allowsTemplateOnlyWrite(String layer, String domain, Map<String, String> entries) {
         return ConfigKeyRegistry.current().canWrite(layer, domain, entries);
     }
@@ -139,8 +139,8 @@ public final class ConfigPolicy {
                 || normalized.contains("password")) {
             return true;
         }
-        // maxTokens is a generation parameter, not a credential; runMaxTokens is
-        // the PLAN-0492 run-budget parameter (same rule).
+        // maxTokens is a generation parameter, not a credential; runMaxTokens is the
+        // run-budget parameter, governed by the same rule.
         if (normalized.contains("maxtoken")) {
             return false;
         }

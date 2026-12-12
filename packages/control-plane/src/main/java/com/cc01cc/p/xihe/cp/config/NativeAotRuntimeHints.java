@@ -21,7 +21,7 @@ import org.springframework.lang.NonNull;
 import java.sql.SQLException;
 
 /**
- * Native Image runtime hints discovered by real host runs (PLAN-0584 T2.1).
+ * Native Image runtime hints discovered by real host runs.
  * Tomcat uses `IntrospectionUtils` to dynamically inspect and invoke protocol
  * accessors during web-server bind, Connector configuration, and context startup.
  * Register public methods only on the two protocol abstraction classes involved;
@@ -49,8 +49,8 @@ public class NativeAotRuntimeHints implements RuntimeHintsRegistrar {
     /**
      * Plain-class JSON response bodies the UI consumes (chat attachment upload/list and the
      * {@code attachments} array embedded in message views). Native Image strips getters that
-     * only Jackson discovers reflectively — proven twice in this PLAN (`AuthResponse`,
-     * `UserResponse` → {@code /auth/me} returned {@code {}}). The list comes from a read-only
+     * only Jackson discovers reflectively — measured twice on this path ({@code AuthResponse},
+     * {@code UserResponse} → {@code /auth/me} returned {@code {}}). The list comes from a read-only
      * controller-reachability scan that self-checks against those two proven gaps; only these
      * exact types are registered (no package-wide reflection).
      */
@@ -61,12 +61,10 @@ public class NativeAotRuntimeHints implements RuntimeHintsRegistrar {
     };
 
     /**
-     * Records the JVM host lane actually reflected on. Evidence: GraalVM tracing agent
-     * metadata {@code plans/PLAN-0584-xh-cp-graalvm-native-image/evidence/agent-metadata-r5/reachability-metadata.json}
-     * (host run {@code host-1793377720565-5422}), filtered by
-     * {@code evidence/agent-metadata-r5/plan0584-analyze-agent-config-v2.mjs} — the rule is
-     * "project-owned record reflected by the lane", so every entry below has a per-type agent
-     * observation. Native Image refuses {@code Class.getRecordComponents()} unless every record
+     * Records the JVM host lane actually reflected on. The rule is "project-owned record reflected
+     * by the lane": every entry below was observed by the GraalVM tracing agent on a real host run,
+     * and the read-only reachability scan self-checks the result. Native Image refuses
+     * {@code Class.getRecordComponents()} unless every record
      * component accessor is registered, which surfaced as {@code UnsupportedFeatureError} for
      * {@code ProviderConnectionService$ProviderConnectionView}. Only these two member
      * categories are registered (accessors + canonical constructor); no package-wide and no
@@ -159,10 +157,9 @@ public class NativeAotRuntimeHints implements RuntimeHintsRegistrar {
         // direct Jackson mapper otherwise sees no bean properties in the image.
         hints.reflection().registerType(AuthResponse.class, MemberCategory.INVOKE_PUBLIC_METHODS);
         // UserResponse is the `/api/v1/auth/me` body and the `user` field of the
-        // register/login AuthResponse. Isolated native probe (run 55e1dd17/fd6b0452,
-        // PLAN-0584 T2.1) returned HTTP 200 with `{}` for /auth/me and `"user":{}`
-        // for register — the POJO's getters are reflectively discovered only, so
-        // they were stripped. Same bounded pattern as AuthResponse above.
+        // register/login AuthResponse. An isolated native probe returned HTTP 200 with `{}` for
+        // /auth/me and `"user":{}` for register — the POJO's getters are reflectively discovered
+        // only, so they were stripped. Same bounded pattern as AuthResponse above.
         hints.reflection().registerType(UserResponse.class, MemberCategory.INVOKE_PUBLIC_METHODS);
         // Chat attachment JSON bodies (see JSON_RESPONSE_POJOS): getters for serialization,
         // setters for the attachments JSON round-trip in SessionForkService/FollowUpQueueService.

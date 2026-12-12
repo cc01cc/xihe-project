@@ -9,8 +9,7 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * PLAN-0307 decision #37: scope-bound lookups replace the old
- * environment+layer queries (environment column is gone).
+ * Scope-bound lookups: a row is addressed by layer (plus user or workspace id) and domain.
  */
 public interface ConfigJpaRepository extends JpaRepository<ConfigEntity, UUID> {
 

@@ -11,7 +11,7 @@ import java.util.Map;
 /**
  * {@code GET /api/v1/models} — CP-owned provider model catalog.
  *
- * <p>task-1736: the Agent is not a model-discovery broker. CP enumerates only
+ * <p>The Agent is not a model-discovery broker. CP enumerates only
  * the connections visible to the caller, applies the shared outbound URL
  * policy, and sends a credential only to the connection's bound origin.</p>
  */

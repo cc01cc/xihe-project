@@ -14,14 +14,13 @@ import java.util.Optional;
 import java.util.UUID;
 
 /**
- * PLAN-0485: embedding profile resolution.
+ * Embedding profile resolution.
  *
  * A layer profile is one complete unit of exactly providerId + connectionKey +
- * model (round-4 item 1); layers never merge fields and a partial profile fails
+ * model; layers never merge fields and a partial profile fails
  * closed. Workspace overrides the shared workspace-default default, User
  * overrides Instance, layers never merge (workspace → workspace-default → user → instance).
- * `XIHE_EMBEDDING_MODEL` stays env-first, but only the V1 model is compatible
- * (round-4 item 1 and design §Configuration Migration).
+ * `XIHE_EMBEDDING_MODEL` stays env-first, but only the fixed model below is compatible.
  */
 @Service
 public class EmbeddingProfileService {
@@ -43,7 +42,7 @@ public class EmbeddingProfileService {
     public record LayerProfile(String providerId, String connectionKey, String model) {
     }
 
-    /** Non-secret resolved profile handed to Agent and the UI (spec §Resolved Profile). */
+    /** Non-secret resolved profile handed to Agent and the UI; contract in {@code spec/embedding-provider-contract.md}. */
     public record ResolvedProfile(
             UUID workspaceId,
             UUID userId,
@@ -97,7 +96,7 @@ public class EmbeddingProfileService {
     }
 
     /**
-     * Effective whole-layer profile, no merge. D-928 / PLAN-0766: the hop order
+     * Effective whole-layer profile, no merge. The hop order
      * (workspace > workspace-default > user > instance) comes from
      * {@link ConfigLayerResolver} — the same list the model-config chain walks.
      */
@@ -109,9 +108,9 @@ public class EmbeddingProfileService {
             if (ConfigLayerResolver.LAYER_USER.equals(layer)) {
                 return userId == null ? null : readLayer("user", userId);
             }
-            // D-918 / BL-581: instance is the last whole-unit fallback, now preceded by the
-            // shared workspace-default layer. Without the tail branch a lower default could
-            // be written (and visible to the generic effective view) but never resolve.
+            // Instance is the last whole-unit fallback, preceded by the shared workspace-default
+            // layer. Without the tail branch a lower default could be written (and visible to the
+            // generic effective view) but never resolve.
             return readInstanceLikeLayer(layer);
         });
         return checkEnv(new EffectiveProfile(hit.value(), hit.layer()));
@@ -132,15 +131,14 @@ public class EmbeddingProfileService {
                     "EMBEDDING_PROFILE_REQUIRED", "No embedding profile is configured");
         }
         LayerProfile profile = effective.profile();
-        // D-922 / task-152: resolve inside the layer that supplied the profile (workspace profile
-        // -> WORKSPACE, user or instance profile -> consuming USER per T1.5) and only then fall
-        // back to the INSTANCE shared connection. No cross-layer workspace<->user search.
+        // Resolve inside the layer that supplied the profile (workspace profile -> WORKSPACE, user
+        // or instance profile -> consuming USER) and only then fall back to the INSTANCE shared
+        // connection. No cross-layer workspace<->user search.
         ProviderConnection connection = null;
         if (("workspace".equals(effective.profileScope())
                 || "workspace-default".equals(effective.profileScope())) && workspaceId != null) {
-            // PLAN-0766 (task-158 contract): a workspace-default profile owns its connection
-            // in the current WORKSPACE layer — the default layer is the workspace layer's
-            // absent substitute, not a new owner rule.
+            // A workspace-default profile owns its connection in the current WORKSPACE layer — the
+            // default layer is the workspace layer's absent substitute, not a new owner rule.
             connection = findOwningConnection("WORKSPACE", workspaceId.toString(), profile);
         } else if (("user".equals(effective.profileScope()) || "instance".equals(effective.profileScope()))
                 && userId != null) {
@@ -209,7 +207,7 @@ public class EmbeddingProfileService {
         }
         String raw = entity.map(ConfigEntity::getConfigValue).orElse(null);
         if (raw == null) {
-            // Legacy key shapes are not accepted; only the whole-profile key exists.
+            // Only the whole-profile key exists; narrower key shapes are not accepted.
             return null;
         }
         return parseProfile(raw);

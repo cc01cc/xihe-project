@@ -26,7 +26,7 @@ public class DataSeeder implements CommandLineRunner {
     private static final SecureRandom RANDOM = new SecureRandom();
 
     /**
-     * PLAN-0773 M1-6 (task-260): the root unit seeded by {@code V167__plan0773_org_unit_seed_root.sql}.
+     * The root unit seeded by {@code V167__plan0773_org_unit_seed_root.sql}.
      * The id is duplicated here on purpose and it must stay equal to the migration's literal: the
      * migration cannot write the membership (no user row exists at migration time), and this class
      * cannot guess a unit id (a "the root" query is ambiguous once a second root exists). One fixed
@@ -35,7 +35,7 @@ public class DataSeeder implements CommandLineRunner {
     static final UUID ROOT_ORG_UNIT_ID = UUID.fromString("00000000-0000-4000-8000-0000000000e1");
 
     private static final String HUMAN = "human";
-    // PLAN-0547: three-tier resolution (OS env > system property > random). The system
+    // Three-tier resolution (OS env > system property > random). The system
     // property tier makes the DotenvLoader .env chain reachable — DotenvLoader.load runs
     // first in CpApplication.main(), before this class initializes inside Spring, and
     // writes .env* file values into system properties (never over OS env).
@@ -46,8 +46,8 @@ public class DataSeeder implements CommandLineRunner {
                     DataSeeder::generatePassword);
 
     /**
-     * task-172 follow-up (Lead ruling 2026-11-15): did {@link #ADMIN_PASSWORD} come from
-     * configuration, or was it minted for this boot? Only a <b>generated</b> value may ever be
+     * Did {@link #ADMIN_PASSWORD} come from configuration, or was it minted for this boot? Only a
+     * <b>generated</b> value may ever be
      * printed — an operator-supplied one is that operator's secret and stays out of the log.
      *
      * <p><b>Why print the generated one at all.</b> With {@code cp.bootstrap.seed-admin=true} and no
@@ -77,19 +77,18 @@ public class DataSeeder implements CommandLineRunner {
      */
     private final boolean postgres;
     /**
-     * task-172 (D-1532 ④ / user ruling 39D-2): whether this start should seed the convenience
-     * admin. Default **false** — a fresh installation must stay with zero accounts so
+     * Whether this start should seed the convenience admin. Default **false** — a fresh installation
+     * must stay with zero accounts so
      * {@code GET /api/v1/auth/bootstrap-status} reports {@code initialized: false} and the UI
-     * enters {@code /onboarding} to create the first account. Until task-172 this class seeded
-     * unconditionally, which made {@code initialized} true forever and left the first-run path
-     * unreachable.
+     * enters {@code /onboarding} to create the first account. Seeding unconditionally would make
+     * {@code initialized} true forever and leave the first-run path unreachable.
      */
     private final boolean seedAdmin;
     /**
-     * task-148 (DSD-1513): the first-run content group — one default workspace, one instance provider
+     * The first-run content group — one default workspace, one instance provider
      * connection and three Agent subjects. It lives in its own component because it needs the running
      * runtime (the direct-attach capability probe), the provider catalog and the org units, and
-     * because the onboarding path (task-183) must be able to trigger it without this class.
+     * because the onboarding path must be able to trigger it without this class.
      */
     private final FirstRunContentSeeder contentSeeder;
     private final CalendarIdentitySupport calendars;
@@ -124,15 +123,15 @@ public class DataSeeder implements CommandLineRunner {
     @Override
     @Transactional
     public void run(String... args) {
-        // PLAN-0610 T1.2: the built-in access-role catalog. V87 seeds it on PostgreSQL; this call
+        // The built-in access-role catalog. V87 seeds it on PostgreSQL; this call
         // makes the same catalog present on a schema built from the entities (H2 profile, Flyway
         // disabled) and is a no-op on an already migrated database.
         systemGrantPresetCatalog.ensureSeeded();
-        // task-172 (D-1532 ④): the seeded admin is an **opt-in convenience**, never the
-        // first-run path. Seeding it unconditionally made hasAnyUser() true on an empty
-        // database, so /onboarding could never be reached. With the switch off the instance
-        // stays "uninitialized" on purpose: the first account is created by the onboarding
-        // flow, which is also the only way an operator without the env var gets in.
+        // The seeded admin is an **opt-in convenience**, never the first-run path. Seeding it
+        // unconditionally would make hasAnyUser() true on an empty database, closing /onboarding.
+        // With the switch off the instance stays "uninitialized" on purpose: the first account is
+        // created by the onboarding flow, which is also the only way an operator without the env
+        // var gets in.
         if (!seedAdmin) {
             log.info("Skipped the seeded admin: cp.bootstrap.seed-admin=false (set"
                     + " XIHE_SEED_ADMIN=true, plus XIHE_DEV_ADMIN_PASSWORD, to create"
@@ -140,7 +139,7 @@ public class DataSeeder implements CommandLineRunner {
                     + " The instance stays uninitialized so /onboarding can create the first account.");
             return;
         }
-        // PLAN-0758: with the switch on, a fresh instance gets the seeded dev admin so the
+        // With the switch on, a fresh instance gets the seeded dev admin so the
         // onboarding path can start from it (dev/test/demo convenience).
         User admin = userRepository.findByEmail("admin@xihe.local").orElse(null);
         if (admin == null) {
@@ -160,30 +159,29 @@ public class DataSeeder implements CommandLineRunner {
         } else {
             logSeededPasswordDisclosure(false);
         }
-        // PLAN-0580: V85's backfill runs before any account exists on a fresh
+        // V85's backfill runs before any account exists on a fresh
         // database, so the seeded admin must claim ownership afterwards. The call
         // is idempotent and never overwrites a pointer moved through the API.
-        //
-        // Order is frozen by spec `authorization.md` §4「实例级写互斥」: the lock
-        // order MUST be `instance_owner` -> target `users` row. `ensureUserDefault`
-        // locks the `users` row first, so claiming ownership afterwards would take
-        // the two locks in the opposite order and form a deadlock pair with
+        // Order is frozen by spec/security/authorization.md (instance-level write mutual
+        // exclusion): the lock order MUST be `instance_owner` -> target `users` row.
+        // `ensureUserDefault` locks the `users` row first, so claiming ownership afterwards would
+        // take the two locks in the opposite order and form a deadlock pair with
         // the binding write paths, which follow the frozen order. Swapping is
         // safe: `ensureAssigned` only needs the persisted admin row, never the
         // default grant.
         instanceOwnershipService.ensureAssigned(admin, admin.getId().toString());
-        // PLAN-0610 T1.9: a fresh instance starts with a SUPER_ADMIN binding (invariant I1), not a
+        // A fresh instance starts with a SUPER_ADMIN binding (invariant I1), not a
         // plain ADMIN. Idempotent, and it materializes the role atoms in the same transaction.
         grantDefaultService.ensureInstanceSuperAdmin(admin);
-        // PLAN-0773 M1-6 (task-260): the second half of the org-unit seed. V167 creates the root
+        // The second half of the org-unit seed. V167 creates the root
         // unit; this places the seeded admin in it. Both halves are seeds, and a seed is worth
         // nothing if the subject is missing (an empty tree 404s the page that needs it) or if the
         // placement is not re-runnable (a restart must not duplicate or move it).
         placeHumanInRootUnit(admin);
         calendars.ensurePrincipalDefault("human", admin.getId());
-        // DSD-1513 (task-148): the content group rides on the seeded admin, so it must stay inside
+        // The content group rides on the seeded admin, so it must stay inside
         // this branch — an instance that is still uninitialised (seed-admin=false, the product
-        // default) is seeded by the onboarding path instead (task-183). The call is idempotent and
+        // default) is seeded by the onboarding path instead. The call is idempotent and
         // gates itself on cp.bootstrap.seed-content.
         contentSeeder.seed(admin);
     }
@@ -195,7 +193,7 @@ public class DataSeeder implements CommandLineRunner {
     }
 
     /**
-     * M1-6: hang the seeded admin on the root unit. Idempotent because
+     * Hang the seeded admin on the root unit. Idempotent because
      * {@link OrgUnitMemberRepository#place} is an upsert on {@code (member_kind, member_id)} --
      * a restart rewrites the same row to the same value instead of inserting a second one.
      *
@@ -234,12 +232,12 @@ public class DataSeeder implements CommandLineRunner {
     /**
      * Report <b>where</b> the seeded admin's password came from — never the value itself.
      *
-     * <p>D-1753 ② (task-62): the generated branch used to WARN the value "printed exactly once"
-     * into {@code cp.out.log}. That log is a <b>permanent-retention</b> surface, so a one-time
+     * <p>The generated branch must not WARN the value "printed exactly once"
+     * into {@code cp.out.log}: that log is a <b>permanent-retention</b> surface, so a one-time
      * disclosure there outlives the 0600 note file it was meant to complement. No branch logs the
-     * value any more.</p>
+     * value.</p>
      *
-     * <p><b>Consequence, stated rather than hidden:</b> a boot that generates a password now reveals
+     * <p><b>Consequence, stated rather than hidden:</b> a boot that generates a password reveals
      * it nowhere, so the recovery path is a command — {@code mise run reset-admin} resolves the
      * single-source chain and writes {@code .local/dev/admin-password} — or pinning
      * {@code XIHE_DEV_ADMIN_PASSWORD}. This class does <b>not</b> write that file (it has no file
@@ -272,7 +270,7 @@ public class DataSeeder implements CommandLineRunner {
     }
 
     /**
-     * PLAN-0547 priority contract, split out so the "was it generated?" question and the value
+     * Priority contract, split out so the "was it generated?" question and the value
      * itself cannot drift apart: both consult the same two suppliers in the same order.
      */
     static boolean isPasswordConfigured(java.util.function.Supplier<String> env,
@@ -291,7 +289,7 @@ public class DataSeeder implements CommandLineRunner {
     }
 
     /**
-     * PLAN-0547: package-visible pure resolver so tests can pin the priority contract
+     * Package-visible pure resolver so tests can pin the priority contract
      * (OS env > system property > random) without touching global state.
      */
     static String resolveSeededPassword(java.util.function.Supplier<String> env,

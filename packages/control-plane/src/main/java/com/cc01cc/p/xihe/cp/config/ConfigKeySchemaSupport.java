@@ -12,14 +12,14 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * task-1859: schema/default projection extracted from {@link ConfigKeyRegistry}, keeping the
- * registry below the project's file-size gate without weakening any declaration check.
+ * Schema/default projection extracted from {@link ConfigKeyRegistry}, keeping the registry below the
+ * project's file-size gate without weakening any declaration check.
  */
 final class ConfigKeySchemaSupport {
 
     private ConfigKeySchemaSupport() {}
 
-    /** Resolves the storage key from the declaration rows themselves (task-1537 item 1). */
+    /** Resolves the storage key from the declaration rows themselves. */
     static ConfigKeyRegistry.KeyDecl withResolvedTopLevel(
             List<ConfigKeyRegistry.KeyDecl> rows, ConfigKeyRegistry.KeyDecl row) {
         Set<String> declared = new LinkedHashSet<>();

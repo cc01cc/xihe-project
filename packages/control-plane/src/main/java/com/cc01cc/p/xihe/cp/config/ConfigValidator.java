@@ -17,7 +17,7 @@ import com.cc01cc.p.xihe.cp.provider.ProviderCatalogService;
 import com.cc01cc.p.xihe.cp.provider.ProviderConnectionService;
 
 /**
- * Write-path validation cluster formerly embedded in {@link ConfigService}.
+ * Write-path validation for config values, layer scopes and provider profiles.
  *
  * <p>Validation is pure with respect to the config tables except for the explicit reads passed
  * in by the caller (context-template defaults) and the provider-connection readiness checks.</p>
@@ -41,9 +41,8 @@ public class ConfigValidator {
     private LlmProfileCodec llmProfiles;
 
     /**
-     * PLAN-0485 round-4 item 1: the embedding domain only carries the whole
-     * profile unit. A PUT must replace that layer's profile atomically — an
-     * empty map clears it to inherit, anything else must be exactly the
+     * The embedding domain only carries the whole profile unit. A PUT must replace that layer's
+     * profile atomically — an empty map clears it to inherit, anything else must be exactly the
      * complete three-field profile (no partial key writes/merges).
      */
     public void validateEmbeddingLayer(String layer, Map<String, String> entries) {
@@ -71,17 +70,17 @@ public class ConfigValidator {
                                      UUID userId, UUID workspaceId) {
         switch (layer) {
             case "instance" -> {
-                // ADMIN-only; enforced by the controller.
-                // PLAN-0364 决策 #9（supersede PLAN-0337 选项①）：取消 instance 层的
-                // workspace-only 拒绝——approval-policy 在 instance 层可写默认，审计来源层
-                // 由 DbPolicyContextProvider 按 effective(...).source 回填。
+                // ADMIN-only; enforced by the controller. The instance layer has no
+                // workspace-only rejection: approval-policy may set its default there, and the
+                // audit source layer is backfilled by DbPolicyContextProvider from
+                // effective(...).source.
                 return null;
             }
             case "user", "workspace" -> {
-                // PLAN-0343 decision #11 / DEV-017 §2: the layer×domain gate reads the declaration
-                // table (ConfigPolicy delegates to ConfigKeyRegistry). Key-level violations keep
-                // their dedicated 400 validators (imageProfile, provider profile, template schema)
-                // so the contracted status codes do not drift into a generic 403.
+                // The layer×domain gate reads the declaration table (ConfigPolicy delegates to
+                // ConfigKeyRegistry). Key-level violations keep their dedicated 400 validators
+                // (imageProfile, provider profile, template schema) so the contracted status codes
+                // do not drift into a generic 403.
                 if (ConfigPolicy.isInstanceOnlyDomain(domain)) {
                     return "Domain is instance-only and cannot be written at layer " + layer + ": " + domain;
                 }
@@ -104,10 +103,9 @@ public class ConfigValidator {
                 return null;
             }
             case "workspace-default" -> {
-                // D-928 / PLAN-0766 (task-183) + T2.4: exactly the four WORKSPACE_WRITABLE ∩
-                // UI_DOMAINS behavior domains, with its own 400 code (task-158 contract)
-                // instead of the generic 403 mapping; context-templates is excluded
-                // (service-only, no generic read face).
+                // Exactly the behavior domains writable at workspace-default, with its own 400 code
+                // instead of the generic 403 mapping; context-templates is excluded (service-only,
+                // no generic read face).
                 if (!ConfigPolicy.isWorkspaceDefaultWritableDomain(domain)
                         && !ConfigPolicy.allowsTemplateOnlyWrite(layer, domain, entries)) {
                     throw new CpApiException(org.springframework.http.HttpStatus.BAD_REQUEST,
@@ -143,13 +141,10 @@ public class ConfigValidator {
     }
 
     /**
-     * PLAN-0504: the model-config default identity is one whole profile unit
-     * (decision #2/#4 — legacy provider/base-URL keys are retired, no compat
-     * reads). A present profile must parse completely; its providerId must be
-     * in the CP provider catalog (PLAN-0503 single-source accept set) and
-     * user/workspace layers additionally require a ready connection visible at
-     * that layer (decision #11: instance writes skip the connection check —
-     * the consumer scope resolves the connection at run time).
+     * The model-config default identity is one whole profile unit. A present profile must parse
+     * completely; its providerId must be in the CP provider catalog (the single accept set), and
+     * user/workspace layers additionally require a ready connection visible at that layer. Instance
+     * writes skip the connection check — the consumer scope resolves the connection at run time.
      */
     public List<String> validateProviderProfile(String layer, Map<String, String> entries,
                                                 UUID userId, UUID workspaceId) {
@@ -163,8 +158,7 @@ public class ConfigValidator {
                     errors.add("profile.providerId is unsupported: " + profile.providerId());
                 } else if (requiresReadyConnection(layer)
                         && !hasReadyProfileConnection(profile, layer, userId, workspaceId)) {
-                    // PLAN-0307 T2.24 (review P1-5): provider readiness is grounded
-                    // in provider_connections, not config keys (decision #21/#37).
+                    // Provider readiness is grounded in provider_connections, not config keys.
                     errors.add("No ready provider connection for profile: "
                         + profile.providerId() + "/" + profile.connectionKey());
                 }
@@ -172,9 +166,9 @@ public class ConfigValidator {
         }
         String imageRaw = entries.get("imageProfile");
         if (imageRaw != null && !imageRaw.isBlank()) {
-            // PLAN-0523 decision #7/#14: imageProfile is the instance-layer global
-            // default; user/workspace writes are rejected. Like the instance-layer
-            // profile (decision #11), connection readiness is resolved at run time.
+            // imageProfile is the instance-layer global default; user/workspace writes are
+            // rejected. As with the instance-layer profile, connection readiness is resolved at
+            // run time.
             if (requiresReadyConnection(layer)) {
                 errors.add("imageProfile is instance-layer only");
             } else {
@@ -193,21 +187,20 @@ public class ConfigValidator {
     }
 
     /**
-     * PLAN-0552: strict mode resolves the ready connection only inside the
-     * profile's own layer owner. Workspace profiles never borrow user
-     * connections, user profiles never borrow workspace connections, and
+     * Strict mode resolves the ready connection only inside the profile's own layer owner. Workspace
+     * profiles never borrow user connections, user profiles never borrow workspace connections, and
      * instance profiles are validated at run time (no layer connection).
      */
     private boolean hasReadyProfileConnection(LlmProfileCodec.LlmProfile profile, String layer,
                                               UUID userId, UUID workspaceId) {
-        // D-922 / task-152: the layer's own connection first, INSTANCE only as the last fallback.
+        // The layer's own connection first, INSTANCE only as the last fallback.
         if ("workspace".equals(layer)) {
             return workspaceId != null && providerConnectionService.findReadyForProfileScope(
                     "workspace", userId == null ? null : userId.toString(), workspaceId.toString(),
                     profile.providerId(), profile.connectionKey()).isPresent();
         }
-        // PLAN-0766: a workspace-default profile resolves like a workspace profile (owner = the
-        // current WORKSPACE connection); INSTANCE stays the only fallback.
+        // A workspace-default profile resolves like a workspace profile (owner = the current
+        // WORKSPACE connection); INSTANCE stays the only fallback.
         if ("workspace-default".equals(layer)) {
             return workspaceId != null && providerConnectionService.findReadyForProfileScope(
                     "workspace-default", userId == null ? null : userId.toString(), workspaceId.toString(),
@@ -222,8 +215,8 @@ public class ConfigValidator {
     }
 
     /**
-     * D-1438 (task-48), task-1477: {@code agent-config.defaultParticipants} — the default-member
-     * template for a <b>new</b> session. Both creation paths consume it:
+     * {@code agent-config.defaultParticipants} — the default-member template for a <b>new</b>
+     * session. Both creation paths consume it:
      *
      * <ul>
      *   <li>a workspace-less session seeds it directly through {@code WorkspacelessDefaultRoster};</li>
@@ -236,25 +229,25 @@ public class ConfigValidator {
      * this config key, while membership decides which configured HUMAN/AGENT principals may enter
      * a workspace-bound snapshot. The two concepts are deliberately not interchangeable.</p>
      *
-     * <p>Since task-1537 the declared {@code type}/{@code constraint} (and the shape recorded in
+     * <p>The declared {@code type}/{@code constraint} (and the shape recorded in
      * {@code config-schemas/agent-config.json} as structure documentation) covers the per-entry
      * fields; the rules that apply only to <em>some</em> entry kinds are enforced here, on the same
      * write path as {@link #validateByDeclaration}:</p>
      *
      * <ul>
-     *   <li>an {@code AGENT} entry is accepted at <b>every layer that can carry the domain</b>
-     *       (task-932, D-1438 superseded). What is written here is a <b>default template</b>, not a
+     *   <li>an {@code AGENT} entry is accepted at <b>every layer that can carry the domain</b>.
+     *       What is written here is a <b>default template</b>, not a
      *       global assignment: a set is never read through at decision time, it is <b>materialized</b>
      *       into the object being created — {@code WorkspaceService} copies it into that workspace's
      *       own {@code workspace_agents} rows; the workspace-less and workspace-bound session paths
      *       copy it into the session's own participant rows. These snapshots are the local source of
      *       truth afterwards (each can be removed or extended on that one object), and a later edit
-     *       to the upper layer never rewrites an existing workspace or session. The old "one agent
-     *       would be named for every user" objection assumed a read-through default; under
-     *       materialization it does not hold. The principal still has to exist and be enabled when
+     *       to the upper layer never rewrites an existing workspace or session. A read-through
+     *       default would name one agent for every user; materialization is why that does not
+     *       happen. The principal still has to exist and be enabled when
      *       the copy is taken — that is checked by the creation path (skipped with a WARN), not here;</li>
      *   <li>a {@code HUMAN} entry may not default to {@code to}: TO accepts AGENT participants
-     *       only (400 INVALID_REQUEST — PLAN-0665 Q3 / D-1438), so that default could never be
+     *       only (400 INVALID_REQUEST), so that default could never be
      *       honoured. {@code cc} / {@code mention_only} stay legal.</li>
      * </ul>
      *
@@ -289,7 +282,16 @@ public class ConfigValidator {
         }
     }
 
-    /** task-1537 item 3: see {@link ConfigThresholdOrder}. */
+    /**
+     * {@code softThresholdPct} must stay below {@code hardThresholdPct}. Neither the declaration
+     * table nor a single-key constraint can express a cross-key relation, so the rule lives in
+     * {@link ConfigThresholdOrder} and runs on the write path for {@code model-config}.
+     *
+     * <p>Checked both in the shared {@code defaults} block and in every per-model override
+     * ({@code models.<model>}), because that is where the pair is actually consumed. The pair is
+     * only compared when both members are present: {@code hardThresholdPct} has no declared
+     * default, and a write that sets only one side must not be rejected for the other's absence.
+     */
     public void validateThresholdOrder(Map<String, String> entries) {
         ConfigThresholdOrder.validate(objectMapper, entries);
     }
@@ -308,32 +310,10 @@ public class ConfigValidator {
     }
 
     /**
-     * task-1537 item 3: {@code softThresholdPct} must stay below {@code hardThresholdPct}. Neither
-     * the seven-column declaration table nor a single-key constraint can express a cross-key
-     * relation, so this rule lives here and runs on the write path for {@code model-config}.
-     *
-     * <p>Checked both in the shared {@code defaults} block and in every per-model override
-     * ({@code models.<model>}), because that is where the pair is actually consumed. The pair is
-     * only compared when both members are present: {@code hardThresholdPct} has no declared
-     * default, and a write that sets only one side must not be rejected for the other's absence.
-    private static boolean defaultsToTo(JsonNode entry) {
-        JsonNode delivery = entry.path("deliveryDefaults");
-        if (!delivery.isArray()) {
-            return false;
-        }
-        for (JsonNode item : delivery) {
-            if ("to".equals(item.asText())) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    /**
-     * task-1537 item 1: the write path validates {@code type} + {@code constraint} from the
-     * {@code config_keys} declaration table only. {@code config-schemas/*.json} is no longer read
-     * here — it remains the structure/example source for UI codegen, and having both validate
-     * would be two sources of truth (D-1953).
+     * The write path validates {@code type} + {@code constraint} from the
+     * {@code config_keys} declaration table only. {@code config-schemas/*.json} is not read here —
+     * it remains the structure/example source for UI codegen, and having both validate would be two
+     * sources of truth.
      */
     public List<String> validateByDeclaration(String domain, Map<String, String> entries) {
         if (!ConfigPolicy.DOMAINS.contains(domain)) {

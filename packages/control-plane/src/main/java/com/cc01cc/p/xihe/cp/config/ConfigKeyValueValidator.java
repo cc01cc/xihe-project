@@ -12,9 +12,9 @@ import java.util.regex.Pattern;
 import java.util.regex.PatternSyntaxException;
 
 /**
- * task-1537: {@code type} + {@code constraint} evaluation over the {@code config_keys} declaration
- * table. This is the only write-path validator for config values; {@code config-schemas/*.json} is
- * no longer consulted (it stays as the UI codegen / structure-example source).
+ * {@code type} + {@code constraint} evaluation over the {@code config_keys} declaration table.
+ * This is the only write-path validator for config values; {@code config-schemas/*.json} is never
+ * consulted (it stays as the UI codegen / structure-example source).
  *
  * <p>Split out of {@link ConfigKeyRegistry} to keep that file under the project's 500-line gate and
  * to make "parse one row" separate from "evaluate one write".</p>
@@ -106,7 +106,7 @@ final class ConfigKeyValueValidator {
 
     /**
      * Returns one message per violation; empty means the entry set satisfies every declared
-     * {@code type} and {@code constraint}. Container values arrive as JSON text (decision #24).
+     * {@code type} and {@code constraint}. Container values arrive as JSON text.
      * Nested declarations such as {@code model-config.defaults.softThresholdPct} are checked at the
      * matching path inside the parsed parent object.
      */

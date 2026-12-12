@@ -24,7 +24,7 @@ public class LoggingConfigInitializer {
         applyConfiguredLevels();
     }
 
-    /** PLAN-0307 T2.15: re-apply levels after a logging config write (hot reload). */
+    /** Re-apply levels after a logging config write (hot reload). */
     @EventListener(LoggingConfigChangedEvent.class)
     public void onConfigChanged(LoggingConfigChangedEvent event) {
         try {
@@ -39,7 +39,7 @@ public class LoggingConfigInitializer {
     private void applyConfiguredLevels() {
         LoggingSystem loggingSystem = LoggingSystem.get(getClass().getClassLoader());
 
-        // Legacy generic key first; the specific `levelCp` wins when both exist.
+        // The generic key applies first; the specific `levelCp` wins when both exist.
         String logLevel = configService.resolve("logging", "logLevel", null, null);
         if (logLevel != null && !logLevel.isEmpty()) {
             LogLevel parsed = parseLogLevel(logLevel);

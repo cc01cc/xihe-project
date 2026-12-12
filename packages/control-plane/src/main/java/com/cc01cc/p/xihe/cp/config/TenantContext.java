@@ -23,10 +23,10 @@ public final class TenantContext {
     }
 
     /**
-     * PLAN-0610 W1b (R2-5): the request's capability projection of the subject's role bindings
+     * The request's capability projection of the subject's role bindings
      * ({@code cap:instance:super} / {@code cap:instance:admin}). Decisions read this — or, for
      * workspace-scoped questions, {@code AuthzContext.canWorkspaceAdmin(wsId)}. The role string
-     * below is a compatibility carrier only.
+     * below is a display/guard carrier only.
      */
     public static void setCapabilities(Set<String> capabilities) {
         CURRENT_CAPABILITIES.set(capabilities == null ? Set.of() : Set.copyOf(capabilities));
@@ -65,7 +65,7 @@ public final class TenantContext {
         return currentWorkspaceRole.get();
     }
 
-    /** PLAN-0608: how the workspace was resolved (header|claim|default); null when unset. */
+    /** How the workspace was resolved (header|claim|default); null when unset. */
     public static void setWorkspaceSource(String source) {
         currentWorkspaceSource.set(source);
     }
@@ -84,7 +84,7 @@ public final class TenantContext {
     }
 
     /**
-     * PLAN-0559: normalize an explicit workspace id from a header/query value.
+     * Normalize an explicit workspace id from a header/query value.
      * Blank means "not provided"; malformed values are a client error, never a
      * 500 from {@link UUID#fromString(String)}.
      */
@@ -101,7 +101,7 @@ public final class TenantContext {
     }
 
     /**
-     * PLAN-0559: reject explicit workspace ids that do not match the effective
+     * Reject explicit workspace ids that do not match the effective
      * request context instead of letting a query/header silently override it.
      */
     public static void requireWorkspaceMatches(String value) {
@@ -112,8 +112,8 @@ public final class TenantContext {
         try {
             normalized = UUID.fromString(value.trim()).toString();
         } catch (IllegalArgumentException e) {
-            // Let the caller keep its own malformed-id error shape (e.g.
-            // INVALID_REQUEST vs INVALID_WORKSPACE_ID for the tenant header).
+            // Leave the malformed-id answer to the caller so it keeps its own
+            // error shape (INVALID_REQUEST vs INVALID_WORKSPACE_ID for the tenant header).
             return;
         }
         if (!normalized.equalsIgnoreCase(currentWorkspaceId.get())) {

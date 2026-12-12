@@ -26,7 +26,7 @@ public class ImportService {
     private final MessageRepository messageRepository;
     private final ObjectMapper objectMapper;
     private final TransactionTemplate transactionTemplate;
-    /** task-1520 ruling 1: an imported chat becomes a real Session row and freezes a snapshot. */
+    /** An imported chat becomes a real Session row and freezes a config snapshot for it. */
     private final com.cc01cc.p.xihe.cp.config.SessionConfigSnapshotService sessionConfigSnapshotService;
 
     public ImportService(SessionRepository sessionRepository,

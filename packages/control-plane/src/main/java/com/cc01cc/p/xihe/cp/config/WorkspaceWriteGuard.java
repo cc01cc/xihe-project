@@ -10,16 +10,14 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * PLAN-0559: single server-side classifier for workspace write/manage access.
+ * The single server-side classifier for workspace write/manage access.
  *
- * <p><b>task-859 (837a) — degraded to a preset/atom table.</b> The decision is no longer a
- * {@code WorkspaceRole.canWrite/canManage} branch: each requirement names the <b>atom</b> it needs,
- * and the matrix below is only the canonical workspace role → {@link SystemGrantPresetCatalog}
- * preset (OWNER → WS_OWNER, EDITOR → WS_EDITOR, VIEWER → WS_VIEWER) projection. The atom sets come
- * from the seed catalog — one truth, not a second hand-written copy. Behaviour is unchanged for the
- * three canonical roles (each preset holds exactly the atoms the old enum branches admitted), but
- * the authority is now expressible and testable: task-837 deletes this class once the HTTP face
- * evaluates atoms directly.</p>
+ * <p><b>The decision is a preset/atom table, not a role enum branch.</b> Each requirement names the
+ * <b>atom</b> it needs, and the matrix below is only the canonical workspace role →
+ * {@link SystemGrantPresetCatalog} preset (OWNER → WS_OWNER, EDITOR → WS_EDITOR, VIEWER → WS_VIEWER)
+ * projection. The atom sets come from the seed catalog — one truth, not a second hand-written copy.
+ * Any role whose preset holds the required atom is admitted, so the authority stays expressible and
+ * testable instead of being spread over role-name comparisons.</p>
  *
  * <p>It deliberately does not implement file/directory locks. A later lock
  * plan can acquire leases at this choke point (and the file mutation entry)
@@ -32,7 +30,7 @@ public final class WorkspaceWriteGuard {
         WRITE(ToolFaceRegistry.ACTION_WRITE_WORKSPACE_CONTENT),
         MANAGE(ToolFaceRegistry.ACTION_MANAGE_WORKSPACE_RUNTIME),
         /**
-         * BL-174: the endpoint authorizes on its own (capability-based) and the coarse role gate must
+         * The endpoint authorizes on its own (capability-based) and the coarse role gate must
          * not veto it. Used by {@code DELETE /api/v1/workspaces/{id}}, where ownership is only one of
          * three acceptable capabilities — grading it with {@link #MANAGE} would reject an instance
          * administrator or a workspace-scoped {@code delete} atom holder that
@@ -63,8 +61,8 @@ public final class WorkspaceWriteGuard {
     private static final Map<String, String> ROLE_TO_PRESET = Map.of(
             "OWNER", SystemGrantPresetCatalog.WS_OWNER,
             "EDITOR", SystemGrantPresetCatalog.WS_EDITOR,
-            // Legacy stored values canonicalize to EDITOR upstream; kept here so a raw value that
-            // reaches the guard still resolves instead of silently denying.
+            // Only the canonical names own atom sets. The extra keys let a raw stored value that
+            // reaches the guard still resolve to the EDITOR preset instead of silently denying.
             "ADMIN", SystemGrantPresetCatalog.WS_EDITOR,
             "MEMBER", SystemGrantPresetCatalog.WS_EDITOR,
             "VIEWER", SystemGrantPresetCatalog.WS_VIEWER);
@@ -82,7 +80,7 @@ public final class WorkspaceWriteGuard {
         }
         String path = normalize(uri);
         if (isPathAddressedSessionCreation(verb, path)) {
-            // PLAN-0608 C′ (review P1): this route's owning workspace is the
+            // This route's owning workspace is the
             // {workspaceId} in the PATH, not the header/claim/fallback the interceptor
             // resolved. Grading it with the *context* role is wrong in both directions —
             // it rejects VIEWER@context + EDITOR@path with 403 WORKSPACE_READ_ONLY, and it
@@ -93,7 +91,7 @@ public final class WorkspaceWriteGuard {
             return Requirement.READ;
         }
         if (isWorkspaceDelete(verb, path)) {
-            // BL-174: see Requirement#SERVICE_CHECKED.
+            // The endpoint authorizes on its own; see Requirement.SERVICE_CHECKED.
             return Requirement.SERVICE_CHECKED;
         }
         if (isOwnerOnly(verb, path)) {
@@ -105,7 +103,7 @@ public final class WorkspaceWriteGuard {
         return Requirement.READ;
     }
 
-    /** PLAN-0608 C′: {@code POST /api/v1/workspaces/{id}/sessions} — see {@link #requirement}. */
+    /** {@code POST /api/v1/workspaces/{id}/sessions} — see {@link #requirement}. */
     private static boolean isPathAddressedSessionCreation(String verb, String path) {
         return "POST".equals(verb) && path.matches("^/api/v1/workspaces/[^/]+/sessions$");
     }
@@ -146,7 +144,7 @@ public final class WorkspaceWriteGuard {
         return Map.copyOf(byPreset);
     }
 
-    /** BL-174: {@code DELETE /api/v1/workspaces/{id}} — authorized by {@code WorkspaceService}. */
+    /** {@code DELETE /api/v1/workspaces/{id}} — authorized by {@code WorkspaceService}. */
     private static boolean isWorkspaceDelete(String verb, String path) {
         return "DELETE".equals(verb) && path.matches("^/api/v1/workspaces/[^/]+$");
     }

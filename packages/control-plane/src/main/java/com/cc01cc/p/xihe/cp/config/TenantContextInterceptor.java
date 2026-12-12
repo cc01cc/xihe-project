@@ -21,20 +21,20 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * PLAN-0559: resolve the request workspace from {@code X-Workspace-Id}.
+ * Resolve the request workspace from {@code X-Workspace-Id}.
  *
- * <p>Precedence is header → legacy access-token claim → the caller's first
+ * <p>Precedence is header → access-token claim → the caller's first
  * active membership. A present header is never silently overridden by the
- * legacy claim. Every resolved workspace must be active and owned/membered by
+ * claim. Every resolved workspace must be active and owned/membered by
  * the caller; failures terminate the request with the frozen 400/403 problem
- * shapes. The access token itself is user-level (no workspace claim) for newly
- * issued tokens; the claim path exists only for the transition window.</p>
+ * shapes. Newly issued access tokens carry no workspace claim, so the claim hop
+ * only fires for tokens minted with one.</p>
  */
 @Component
 public class TenantContextInterceptor implements HandlerInterceptor {
 
     private static final Logger logger = LoggerFactory.getLogger(TenantContextInterceptor.class);
-    /** task-1863: the path-addressed workspace config face owns its workspace, not the header. */
+    /** The path-addressed workspace config face owns its workspace, not the header. */
     private static final Pattern WORKSPACE_CONFIG_PATH =
             Pattern.compile("^/api/v1/workspaces/([^/]+)/config(?:/|$)");
 
@@ -64,7 +64,7 @@ public class TenantContextInterceptor implements HandlerInterceptor {
             return true;
         }
         String token = authHeader.substring(7);
-        // PLAN-0580 decision #21: the tenant context is written only for a request
+        // The tenant context is written only for a request
         // whose access token passed the SAME epoch check as the security filter —
         // including the `isTenantExempt` paths below, because userId/userRole are
         // written before the exemption is evaluated. An internal service token is
@@ -126,7 +126,7 @@ public class TenantContextInterceptor implements HandlerInterceptor {
                 applyWorkspace(workspaceId, userId, "claim");
                 return enforceWorkspaceRole(request, response);
             } catch (CpApiException e) {
-                // A malformed legacy claim is a credential problem, not a client
+                // A malformed claim is a credential problem, not a client
                 // input problem; keep it a 403 and never fall back silently.
                 return reject(response, HttpStatus.FORBIDDEN, "WORKSPACE_FORBIDDEN",
                         "Workspace access denied");
@@ -137,7 +137,7 @@ public class TenantContextInterceptor implements HandlerInterceptor {
         try {
             fallback = workspaceService.findCurrentWorkspace(userId);
         } catch (IllegalArgumentException e) {
-            // Non-UUID subjects (tests/legacy service tokens) simply have no
+            // A non-UUID subject (an opaque test token) simply has no
             // workspace context; tenant-required controllers return 401.
             fallback = Optional.empty();
         }
@@ -157,7 +157,7 @@ public class TenantContextInterceptor implements HandlerInterceptor {
     }
 
     /**
-     * PLAN-0610 W1b (R2-5): the request capability projection. Fail-closed — a resolution failure
+     * The request capability projection. Fail-closed — a resolution failure
      * yields no capability rather than an exception, so the request keeps only what the URL layer
      * grants to a plain authenticated principal.
      */
@@ -180,7 +180,7 @@ public class TenantContextInterceptor implements HandlerInterceptor {
         if (WorkspaceWriteGuard.allows(role, requirement)) {
             return true;
         }
-        // task-859: no role-name literal here. A caller who may read but not write is the read-only
+        // No role-name literal here. A caller who may read but not write is the read-only
         // case; that is exactly the VIEWER preset's atom set, expressed through the same table as
         // the write decision instead of a second `"VIEWER".equals(role)` branch.
         if (requirement == WorkspaceWriteGuard.Requirement.WRITE
@@ -195,7 +195,7 @@ public class TenantContextInterceptor implements HandlerInterceptor {
 
     private void applyWorkspace(String workspaceId, String userId, String source) {
         TenantContext.setWorkspaceId(workspaceId);
-        // PLAN-0608 (T1.6 / review P1-5): make the resolution source observable so
+        // Make the resolution source observable so
         // "which input decided this workspace" is judgeable rather than inferred.
         TenantContext.setWorkspaceSource(source);
         String workspaceRole = workspaceService.resolveWorkspaceRole(workspaceId, userId);

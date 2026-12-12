@@ -4,13 +4,14 @@ import com.cc01cc.p.xihe.cp.policy.ResourceKey;
 import org.springframework.http.HttpStatus;
 
 /**
- * PLAN-0622 M1.5 (design §3.1): the resource governor's refusal.
+ * The resource governor's refusal.
  *
  * <p>A {@code 429 RESOURCE_EXHAUSTED} is <b>not</b> a {@code 503}: the backend is healthy, the
- * caller is over its configured limit, and the honest answer is "retry after the delay" (checklist
- * R7). The response is rendered by {@code ProblemDetailsHandler} with the {@code Retry-After} and
+ * caller is over its configured limit, and the honest answer is "retry after the delay"
+ * ({@code spec/security/telemetry-reporting.md}). The response is rendered by
+ * {@code ProblemDetailsHandler} with the {@code Retry-After} and
  * {@code Cache-Control: no-store} headers plus the matching body fields, so the header and
- * {@code retryAfterSeconds} can never drift apart (R6).</p>
+ * {@code retryAfterSeconds} can never drift apart.</p>
  */
 public class ResourceExhaustedException extends CpApiException {
 

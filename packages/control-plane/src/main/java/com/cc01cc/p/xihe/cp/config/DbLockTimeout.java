@@ -5,7 +5,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 /**
- * PLAN-0346 (T1.8): bounds PostgreSQL lock waits inside domain write
+ * Bounds PostgreSQL lock waits inside domain write
  * transactions. {@code SET LOCAL} is transaction-scoped, so the bound applies
  * only to the current transaction and never leaks to other users of the pooled
  * connection. Non-PostgreSQL datasources (H2 test contexts) skip the statement —

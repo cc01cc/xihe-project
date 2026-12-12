@@ -48,7 +48,7 @@ public class SecurityConfig {
                           CredentialOperatorTokenFilter credentialOperatorTokenFilter,
                           PluginKvTokenFilter pluginKvTokenFilter,
                           @Value("${cp.plugin.enabled:false}") boolean pluginEnabled,
-                          // M1a (task-1149): the scrape is only anonymous when it is ALSO unreachable
+                          // The scrape is only anonymous when it is ALSO unreachable
                           // from anywhere but loopback. Both conditions are required: an exporter that
                           // is on, and a separate management listener. With the shipped topology (no
                           // separate listener) the actuator surface is the business port, which binds
@@ -73,7 +73,7 @@ public class SecurityConfig {
      * The scrape may only be anonymous when the management listener is bound to loopback, which
      * makes the OS -- not this chain -- the access boundary. Anything else (blank address, a
      * routable address) keeps the endpoint closed: a metrics surface reachable from the LAN is
-     * the exact exposure this card forbids, and it would also bypass the per-user audit trail.
+     * the exact exposure this rule forbids, and it would also bypass the per-user audit trail.
      */
     private static boolean isLoopback(String address) {
         return "127.0.0.1".equals(address)
@@ -116,12 +116,12 @@ public class SecurityConfig {
                             isInstanceAdmin(authentication.get())
                                     || CapabilityAuthorities.hasCapability(authentication.get(),
                                             CapabilityAuthorities.CAP_CREDENTIAL_OPERATOR)))
-                // task-1715: webhook ingress authenticates with the endpoint HMAC secret; there
+                // Webhook ingress authenticates with the endpoint HMAC secret; there
                 // is no user JWT on this machine-to-machine surface.
                 .requestMatchers(HttpMethod.POST, "/api/v1/webhooks/**").permitAll()
                 .requestMatchers("/api/v1/health").permitAll()
                 .requestMatchers("/actuator/health").permitAll()
-                // M1a (task-1149): the metrics scrape surface is NOT anonymous. Only health is
+                // The metrics scrape surface is NOT anonymous. Only health is
                 // open, and every other actuator endpoint is refused on the business port — so
                 // /actuator/prometheus can never be read anonymously from the main port even if a
                 // profile/host turns the exporter on. Registration order matters: this rule must stay
@@ -132,25 +132,25 @@ public class SecurityConfig {
                 .requestMatchers("/actuator/prometheus").access((authentication, context) ->
                         new AuthorizationDecision(metricsScrapeExposed))
                 .requestMatchers("/actuator/**").denyAll()
-                // task-244 / PLAN-0763 D-800: springdoc debug surfaces are OFF by default
+                // springdoc debug surfaces are OFF by default
                 // (application.properties: springdoc.*.enabled=false). These permits only
                 // matter when a profile or XIHE_SPRINGDOC_ENABLED explicitly turns them on;
                 // with springdoc disabled the handlers do not exist, so the paths answer 404
                 // and the permit is unreachable rather than a standing anonymous hole.
-                // task-194: `/v3/api-docs/**` does NOT cover the "/v3/api-docs.yaml" suffix
-                // (Ant/PathPattern `/**` needs a following segment), so the yaml variant used to
-                // answer 401 even with springdoc enabled — neither fail-closed nor fail-open.
+                // `/v3/api-docs/**` does NOT cover the "/v3/api-docs.yaml" suffix
+                // (Ant/PathPattern `/**` needs a following segment), so the yaml variant needs
+                // its own permit here.
                 .requestMatchers("/v3/api-docs/**", "/v3/api-docs.yaml").permitAll()
                 .requestMatchers("/swagger-ui/**").permitAll()
                 .requestMatchers("/swagger-ui.html").permitAll()
                 .requestMatchers("/health").permitAll()
                 .requestMatchers("/error").permitAll()
-                // XH Channel WS endpoint (PLAN-245): auth is enforced by the
+                // The XH Channel WS endpoint: auth is enforced by the
                 // ChannelHandshakeInterceptor on the Upgrade request; Spring
                 // Security must not pre-empt it, otherwise the Runtime cannot
                 // exchange its service token via headers.
                 .requestMatchers("/internal/v1/channel").permitAll()
-                // PLAN-0610 W1b (R2-5): the URL layer no longer speaks role names. Every public
+                // The URL layer does not speak role names. Every public
                 // route only requires an authenticated principal; the two sensitive endpoints that
                 // had no method-level guard are gated by the instance-administration capability.
                 .requestMatchers(HttpMethod.POST, "/api/v1/logs")
@@ -162,8 +162,9 @@ public class SecurityConfig {
                 .requestMatchers("/api/v1/mcp", "/api/v1/mcp/**").authenticated()
                 // A human-user surface: the service identity keeps its own channels
                 // (/internal/** and /api/v1/mcp) and must not gain the user API just because it
-                // is "authenticated" (PLAN-0610 W1b keeps the pre-existing denial).
-                // D-1535 (task-5): the first-run credential disclosure runs before any usable
+                // is "authenticated" — an `authenticated()` check is not a licence for a service
+                // identity.
+                // The first-run credential disclosure runs before any usable
                 // credential exists, so it cannot require a Bearer principal. Only these first-run
                 // paths are opened, and their real gate is local-only (FirstRunLocalAccess: loopback
                 // peer + Host + Origin, prod fail-closed; FirstRunAccountService: one-account
@@ -175,12 +176,12 @@ public class SecurityConfig {
                         "/api/v1/bootstrap/first-run-account/status",
                         "/api/v1/bootstrap/first-run-account/acknowledge").permitAll()
                 .requestMatchers("/api/v1/**").access((authentication, context) -> userPrincipalOnly(authentication.get()))
-                // PLAN-0691 T1.5 (SEC-1): the plugin KV data plane accepts exactly one credential —
+                // The plugin KV data plane accepts exactly one credential —
                 // a binding-scoped token minted by PluginKvTokenService. It is deliberately registered
-                // *before* the /internal/v1/** service rule: SEC-1 says the global service token is
-                // 403 on this surface, which only holds if this matcher wins first.
-                // PLAN-0691 T2.3 adds the records data plane (API-5..API-7): same credential, same
-                // authority, so it belongs on the same rule rather than a second one that could drift.
+                // *before* the /internal/v1/** service rule: the global service token must be 403 on
+                // this surface, which only holds if this matcher wins first. The records data plane
+                // shares the same credential and authority, so it belongs on the same rule rather
+                // than a second one that could drift.
                 .requestMatchers(PluginKvTokenFilter.KV_PATH_PATTERN,
                         PluginKvTokenFilter.RECORDS_PATH_PATTERN)
                     .access((authentication, context) -> pluginKvDataPlane(authentication.get()))
@@ -201,13 +202,13 @@ public class SecurityConfig {
                     .hasAuthority(CapabilityAuthorities.CAP_RUNTIME_INFRA)
                 .requestMatchers(RuntimeInfraEndpointMatcher.E2E_GUIDANCE_BARRIER)
                     .hasAuthority(CapabilityAuthorities.CAP_RUNTIME_INFRA)
-                // task-2287 / stack-6 P0: startup config has no run yet. The internal
+                // Startup config has no run yet. The internal
                 // audit detail is also a service diagnostic with no run scope; both stay
                 // exact read-only endpoints on the Agent service credential.
                 .requestMatchers(HttpMethod.GET, AgentServiceEndpointMatcher.CONFIG_EFFECTIVE,
                         AgentServiceEndpointMatcher.INTERNAL_AUDIT_DETAIL)
                     .hasAuthority(CapabilityAuthorities.CAP_AGENT_SERVICE)
-                // task-2281: a run Lease reaches only the run-scoped business surface.
+                // A run Lease reaches only the run-scoped business surface.
                 // There is deliberately no "/internal/v1/**" grant: infrastructure paths are
                 // enumerated above with cap:runtime_infra, and anything else under /internal/v1
                 // is denied even if a run credential carries cap:internal_service.
@@ -239,7 +240,7 @@ public class SecurityConfig {
     }
 
     /**
-     * PLAN-0610 W1b (R2-5): {@code /api/v1/**} means "an authenticated human principal". The
+     * {@code /api/v1/**} means "an authenticated human principal". The
      * service identity is authenticated too, so it is excluded explicitly instead of by naming a
      * role; a user token never carries the service capability.
      */
@@ -271,11 +272,12 @@ public class SecurityConfig {
     }
 
     /**
-     * PLAN-0691 T1.5: the plugin KV data plane's URL rule (spec/data-plane.md SEC-1/SEC-2; see PLAN-0691/D-66).
+     * The plugin KV data plane's URL rule; the contract is the OpenAPI source
+     * {@code spec/protocol/http/src/paths/plugin.yaml}.
      *
      * <p>Two different answers on purpose:
      * <ul>
-     *   <li><b>feature off</b> — allow the request through. PLAN-0691/D-66 says a flagged-off plugin feature
+     *   <li><b>feature off</b> — allow the request through. A flagged-off plugin feature
      *       must look like a build without it, and the KV controller is not registered in that case,
      *       so the request falls through to the dispatcher and the error dispatch answers 404. Had
      *       this rule denied instead, the same call would answer 401/403, i.e. the disabled feature
@@ -284,7 +286,7 @@ public class SecurityConfig {
      *       {@link PluginKvTokenFilter} grants after verifying signature and {@code exp}. An
      *       anonymous caller is denied and therefore gets the chain's 401; a caller holding the
      *       internal service token or a user token is authenticated but lacks the authority, and gets
-     *       403 — exactly the split SEC-1 asks for.</li>
+     *       403 — exactly the split the data-plane contract asks for.</li>
      * </ul>
      */
     private AuthorizationDecision pluginKvDataPlane(Authentication auth) {
@@ -309,7 +311,7 @@ public class SecurityConfig {
         configuration.setAllowedOrigins(corsAllowedOrigins);
         configuration.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"));
         configuration.setAllowedHeaders(List.of("*"));
-        // PLAN-0558: let browser clients read the login throttle contract.
+        // Expose the login throttle contract so browser clients can read it.
         configuration.setExposedHeaders(List.of("Retry-After", "X-Request-Id"));
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
         source.registerCorsConfiguration("/**", configuration);

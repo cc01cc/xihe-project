@@ -12,7 +12,7 @@ import org.springframework.web.filter.OncePerRequestFilter;
 import java.io.IOException;
 
 /**
- * task-18 J1/J2: binds the first-run content seed to the <b>product path</b> without inventing an
+ * Binds the first-run content seed to the <b>product path</b> without inventing an
  * endpoint. The onboarding registration ({@code POST /api/v1/auth/register}) is the request that
  * creates the first account on a default installation, and {@code GET /api/v1/auth/bootstrap-status}
  * is the request the UI issues on every load — it doubles as the retry entry. The first-run page
@@ -20,9 +20,9 @@ import java.io.IOException;
  * second retry entry: a pending workspace group is completed without restarting CP.
  *
  * <h2>Why a servlet filter and not a controller</h2>
- * <p>J2 forbids a new side-channel controller: the trigger has to ride the real flow. The register
- * call site lives in {@code cp.auth} (and the seeded-admin analogue in {@code DataSeeder}), neither of
- * which is in this card's write scope, so the same product request is observed here instead. The
+ * <p>A new side-channel controller is not allowed: the trigger has to ride the real flow. The register
+ * call site lives in {@code cp.auth} (and the seeded-admin analogue in {@code DataSeeder}), so the
+ * same product request is observed here instead of adding a call to either. The
  * filter is the innermost servlet filter (Boot's default {@code LOWEST_PRECEDENCE}), so by the time
  * it looks at the status the controller has returned and the registration transaction has committed —
  * a seed failure can no longer roll the registration back.</p>

@@ -52,14 +52,14 @@ public class LlmProfileCodec {
     /**
      * Parse and validate one layer's `profile` value. Empty/absent means the
      * layer inherits; anything present must be the complete three-field unit
-     * (no partial writes, no field merging — decision #4).
+     * (no partial writes, no field merging).
      */
     public LlmProfile parse(String raw) {
         return parseUnit(raw, "LLM profile");
     }
 
     /**
-     * PLAN-0523 T2.1: shared whole-unit parser for the identical
+     * Shared whole-unit parser for the identical
      * providerId/connectionKey/model shape used by `profile` and
      * `imageProfile`.
      */
@@ -123,7 +123,7 @@ public class LlmProfileCodec {
 
     /**
      * Resolve the effective profile to a concrete usable connection in the
-     * profile's own layer (decision #4, 2026-10-26): workspace -> workspace,
+     * profile's own layer: workspace -> workspace,
      * user -> user, instance -> the consuming user's USER connection. A profile
      * that cannot be resolved fails with LLM_PROFILE_CONFLICT instead of
      * silently falling back to another owner.
@@ -149,9 +149,9 @@ public class LlmProfileCodec {
 
     private ProviderConnection strictResolveConnection(LlmProfile profile, String profileScope,
                                                        UUID userId, UUID workspaceId) {
-        // D-922 / task-152: the connection belongs to the profile's layer (workspace profile ->
-        // WORKSPACE, user or instance profile -> consuming USER per T1.5); INSTANCE is the last
-        // fallback. There is no cross-layer workspace<->user search.
+        // The connection belongs to the profile's layer (workspace profile -> WORKSPACE, user or
+        // instance profile -> consuming USER); INSTANCE is the last fallback. There is no
+        // cross-layer workspace<->user search.
         if (!"workspace".equals(profileScope) && !"workspace-default".equals(profileScope)
                 && !"user".equals(profileScope) && !"instance".equals(profileScope)) {
             return null;
@@ -163,7 +163,7 @@ public class LlmProfileCodec {
     }
 
     /**
-     * PLAN-0505 delete-impact profile scan (T2.1): rows in the instance, user
+     * Delete-impact profile scan: rows in the instance, user
      * and workspace layers whose {@code profile} unit points at this
      * connection (providerId + connectionKey match, owner-correlated for the
      * user/workspace layers — see {@link #profileOwnedByDeletedConnection}).
@@ -196,7 +196,7 @@ public class LlmProfileCodec {
                 }
             }
         }
-        // PLAN-0766: the shared default layer is global (same shape as the instance layer).
+        // The shared default layer is global (same shape as the instance layer).
         for (ConfigEntity row : repo.findByLayerAndDomain("workspace-default", "model-config")) {
             if ("profile".equals(row.getConfigKey())
                     && targetsConnection(row.getConfigValue(), providerId, connectionKey)) {
@@ -214,14 +214,14 @@ public class LlmProfileCodec {
             LlmProfile profile = parse(raw);
             return profile.providerId().equals(providerId) && profile.connectionKey().equals(connectionKey);
         } catch (CpApiException malformed) {
-            // A malformed profile row is skipped (M1): it neither counts as a
+            // A malformed profile row is skipped: it neither counts as a
             // hit nor blocks the delete; the row stays for its owner to fix.
             return false;
         }
     }
 
     /**
-     * PLAN-0505 review fix (decision #1 supersede): {@code connectionKey} is
+     * {@code connectionKey} is
      * only unique per {@code (owner_type, owner_id, provider_id)} and a
      * user/workspace profile resolves against its OWNER's own connection
      * ({@code findReadyByKey} in the row owner's scope), so a same-key row of
@@ -231,7 +231,7 @@ public class LlmProfileCodec {
      */
     private boolean profileOwnedByDeletedConnection(ProfileHit hit, String ownerType, UUID ownerId) {
         if ("instance".equals(hit.layer()) || "workspace-default".equals(hit.layer())) {
-            // PLAN-0766: the workspace-default layer is one deployment-wide row set, global
+            // The workspace-default layer is one deployment-wide row set, global
             // in exactly the same sense as the instance layer.
             return true;
         }

@@ -14,7 +14,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 /**
- * PLAN-0556: persistence for administrator config locks.
+ * Persistence for administrator config locks.
  *
  * <p>Read side ({@link #lockReasons}) is consumed by {@link ConfigService} for
  * the effective chain and by the meta endpoint; write side is driven by

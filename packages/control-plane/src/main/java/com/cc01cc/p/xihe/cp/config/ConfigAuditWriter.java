@@ -13,7 +13,10 @@ import com.cc01cc.p.xihe.cp.config.entity.ConfigEntity;
 import com.cc01cc.p.xihe.cp.config.repository.ConfigAuditRepository;
 
 /**
- * Config audit read/write cluster formerly embedded in {@link ConfigService}.
+ * Durable config audit trail: the allow-side record of every accepted config write.
+ *
+ * <p>Reads are bounded by design — callers ask for the most recent N rows of one config, never for
+ * a walk of the whole table. Contract in {@code spec/security/audit.md}.
  */
 @Component
 public class ConfigAuditWriter {
@@ -26,8 +29,8 @@ public class ConfigAuditWriter {
     }
 
     /**
-     * task-309: the ruling's only sanctioned consumer shape — "the most recent N rows for one
-     * config". Unbounded reads of this table are exactly what a "no readers" table invites.
+     * One config's most recent N rows, with N clamped to 1..200. The bound is part of the contract:
+     * an unbounded read of this table is what turns an append-only audit log into a scan.
      */
     public List<ConfigAuditEntity> getAuditLogByConfigId(String configId, int limit) {
         int bounded = Math.max(1, Math.min(limit, 200));
@@ -41,7 +44,7 @@ public class ConfigAuditWriter {
     }
 
     /**
-     * task-309 (user ruling b): the allow-side record — grant source + who + before/after digest.
+     * The allow-side record: grant source, actor, and a before/after digest.
      *
      * <p>Four deliberate choices (not defaults — read them before editing this method):</p>
      * <ol>
@@ -49,10 +52,10 @@ public class ConfigAuditWriter {
      *       audit failure rolls the business write back: a config write never commits without its row.</li>
      *   <li><b>No swallow-and-continue.</b> Never wrap this in a {@code try/catch} that logs and
      *       returns — that is how a gate stays green after its guarantee is gone.</li>
-     *   <li><b>If a future ruling wants "audit must not block the write"</b>, it must arrive with an
-     *       observable signal (WARN + counter/event) and the choice must be marked deliberate here.</li>
-     *   <li><b>The rejection side stays WARN/JSONL</b> ({@code task-248}); it is not moved into this
-     *       table by this change.</li>
+     *   <li><b>"Audit must not block the write" is a contract change</b>, not a tuning knob: it has
+     *       to arrive with an observable signal (WARN + counter/event) and be marked deliberate here.</li>
+     *   <li><b>The rejection side is not stored here</b> (see {@code spec/security/audit.md}):
+     *       refused writes stay on the WARN/JSONL channel, so this table only holds accepted writes.</li>
      * </ol>
      */
     public void createAudit(ConfigEntity entity, String oldValue,

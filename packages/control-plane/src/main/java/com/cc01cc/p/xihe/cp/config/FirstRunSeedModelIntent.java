@@ -8,7 +8,7 @@ import java.util.Set;
 import java.util.LinkedHashSet;
 
 /**
- * task-18 J4: the first-run subjects' model intent is taken from the <b>provider catalog</b>, never
+ * The first-run subjects' model intent is taken from the <b>provider catalog</b>, never
  * from a literal model name. The catalog is the same document the provider face serves
  * ({@code GET /api/v1/provider-catalog}), so "resolvable" means "this document declares the id".
  *
@@ -20,13 +20,13 @@ import java.util.LinkedHashSet;
  * first, then the remaining ids keep their declaration order. The order is the catalog author's
  * choice, never an alphabetical accident.</p>
  *
- * <h2>What the shipped catalog says today</h2>
+ * <h2>What the shipped catalog says</h2>
  * <p>{@code ollama} is {@code modelDiscovery=remote-models} and declares no model ids at all — the
  * build-time document cannot know what the local Ollama daemon has pulled. The honest first-run
  * answer is therefore {@code Intent.pending()} ("待绑定"): both provider and model stay {@code null}
- * (the principal API requires them to be set together) until an operator binds a real one. Hard-coding
- * {@code llama3.2} is what task-18 exists to remove: that name is resolvable by nothing in this
- * build.</p>
+ * (the principal API requires them to be set together) until an operator binds a real one. A literal
+ * model name such as {@code llama3.2} is resolvable by nothing in this build, which is exactly why the
+ * seed refuses to write one.</p>
  */
 final class FirstRunSeedModelIntent {
 

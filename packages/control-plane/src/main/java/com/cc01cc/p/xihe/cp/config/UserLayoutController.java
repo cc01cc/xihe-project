@@ -13,7 +13,7 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.UUID;
 
 /**
- * task-1867: the user's private layout preference surface.
+ * The user's private layout preference surface.
  *
  * <p>There is no admin read door: another user (even an instance admin) cannot fetch someone
  * else's personal layout. The authenticated principal is the <b>only</b> user id this controller

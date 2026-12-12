@@ -11,7 +11,7 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.Map;
 
 /**
- * task-1727: one authenticated call after the wizard's provider verification. The UI never lists or
+ * One authenticated call after the wizard's provider verification. The UI never lists or
  * writes Agent principals itself; the service owns the owner check and the seeded-subject filter.
  */
 @RestController
