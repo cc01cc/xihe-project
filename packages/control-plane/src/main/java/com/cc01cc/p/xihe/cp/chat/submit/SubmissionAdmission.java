@@ -15,19 +15,15 @@ import org.springframework.stereotype.Component;
 import java.util.UUID;
 
 /**
- * task-1232 (D-1958 split, cp-chat-submission-service): the submission admission primitives, moved
- * verbatim out of {@code ChatSubmissionService}.
+ * The submission admission primitives.
  *
- * <p>Why this class first: {@code persist} (the spawn/follow-up/scheduled write path) and
- * {@code preflight} (the refusal gate) both begin by taking this Session's row lock and applying the
- * same four checks. While those two lived in the same 1730-line class a later split of {@code persist}
- * would either duplicate them or call back into the class being emptied; as one owner, both later
- * splits depend on this class instead of on each other.</p>
+ * <p>{@code persist} (the spawn/follow-up/scheduled write path) and {@code preflight} (the refusal
+ * gate) both begin by taking this Session's row lock and applying the same four checks. This class
+ * owns them once, so both paths depend on it instead of on each other.</p>
  *
- * <p>All behaviour is unchanged: same lock order ({@code dbLockTimeout.apply()} before
- * {@code findByIdForUpdate}), same codes, same wording. Only visibility moved — the members that
- * were {@code private static} here are package-private static so the remaining code in
- * {@code com.cc01cc.p.xihe.cp.chat} can keep calling them.</p>
+ * <p>Contract: lock order ({@code dbLockTimeout.apply()} before {@code findByIdForUpdate}), codes
+ * and wording. The members are package-private static so the rest of
+ * {@code com.cc01cc.p.xihe.cp.chat} can call them.</p>
  */
 @Component
 public final class SubmissionAdmission {
@@ -60,12 +56,12 @@ public final class SubmissionAdmission {
         UUID sessionUuid = UUID.fromString(sessionId);
         dbLockTimeout.apply();
         if (workspaceId == null) {
-            // PLAN-0647 D-678/D-686/D-697: a workspace-less (pure-chat) Session.
+            // A workspace-less (pure-chat) Session.
             // The workspace binding gates below do not apply: there is no workspace to bind to, so
             //   * the ROW's workspace must be NULL (never adopt a workspace Session), and
-            //   * the authorization snapshot is EXPECTED to be NULL (D-686: no tool face), which is
+            //   * the authorization snapshot is EXPECTED to be NULL (no tool face), which is
             //     explicitly allowed here instead of falling into the "no bound identity" 403;
-            //   * no principal/workspace binding is resolved (D-47-04: owner-only, no workspace path).
+            //   * no principal/workspace binding is resolved (owner-only, no workspace path).
             // The run row keeps workspace_id = NULL; the default-TO participant is the only identity the
             // admission needs (same invariant as the workspace path).
             Session pureChat = sessionRepository.findByIdForUpdate(sessionUuid)
@@ -78,8 +74,8 @@ public final class SubmissionAdmission {
                 throw new CpApiException(HttpStatus.CONFLICT, "SESSION_DELETING",
                         "Session is being deleted");
             }
-            // task-1365：没有 TO 的纯聊会话也是合法会话 —— 「没有成员关系」只意味着解析不出 TO，
-            // 不再阻止发消息。是否真的派发 run 由提交面按「有没有 responder」决定。
+            // 没有 TO 的纯聊会话也是合法会话 —— 「没有成员关系」只意味着解析不出 TO，
+            // 不构成发送的拒绝。是否真的派发 run 由提交面按「有没有 responder」决定。
             return pureChat;
         }
         Session session = sessionRepository.findByIdForUpdate(sessionUuid)
@@ -93,16 +89,13 @@ public final class SubmissionAdmission {
                     "Session is being deleted");
         }
 
-        // PLAN-0689 A1 (T1.1 / design §3-B): the F6 "bind the principal of a principal-less
-        // placeholder on first Chat" path is deleted together with sessions.agent_principal_id (A7).
-        // The snapshot column survives (D-54) as the authorization input; a Session still carries no
-        // principal, so there is nothing to bind — the run responder comes from session_participants.
-        // The sessionUuid local stays (it is still used by the row lock above); no caller can name a
-        // run principal any more (A4b/T1.12), so the responder is resolved below, never passed in.
+        // A Session carries no principal column, so there is nothing to bind on first Chat — the
+        // run responder comes from session_participants. The snapshot column is the authorization
+        // input. The sessionUuid local stays (it is still used by the row lock above); no caller can
+        // name a run principal, so the responder is resolved below, never passed in.
 
-        // task-1365（用户裁定 2026-11-27）：「会话有没有智能体」不再是一道发消息的准入门。
-        // 这里原本有两道 403：① snapshot 为 null（无绑定身份的会话）；② 主体没有 active 工作区绑定。
-        // 现在两者都不再拦发送：没有 TO 的会话只落消息、不派发 run；有 TO 时由 responder 解析决定谁跑。
+        // 「会话有没有智能体」不是发消息的准入门：snapshot 为 null、主体没有 active 工作区绑定，
+        // 都不拦发送。没有 TO 的会话只落消息、不派发 run；有 TO 时由 responder 解析决定谁跑。
         return session;
     }
 
@@ -111,13 +104,11 @@ public final class SubmissionAdmission {
      * 在插入 ChatRun 之前复查幂等键与在途 run 计数。幂等键命中时按 CHAT_IN_PROGRESS
      * 拒绝，让重试方下一次在 controller 层拿到 replay，而不是撞唯一约束 500。
      *
-     * <p>PLAN-0645 D45-01：原来的"每会话最多一条非终态 run"（单飞）改成
-     * "非终态 run 计数 &lt; cap"（{@code SessionRunConcurrencyGate}）。判定仍在
-     * Session 行锁内，因此跨请求/跨实例原子，且不需要 DB 约束（SQL 唯一索引无法表达
-     * "≤N"）。{@code cap=1} 逐项复现冻结的单飞行为，即回滚开关。</p>
+     * <p>准入判定是"非终态 run 计数 &lt; cap"（{@code SessionRunConcurrencyGate}），不是
+     * "每会话最多一条非终态 run"（单飞）。判定在 Session 行锁内，因此跨请求/跨实例原子，
+     * 且不需要 DB 约束（SQL 唯一索引无法表达 "≤N"）。{@code cap=1} 即单飞行为。</p>
      *
-     * <p>PLAN-0442 的"上一 run 仍在释放租约"检查已删除：它补偿的是 cap=1 下
-     * "终态→releaseLease"的毫秒窗口；cap≥2 后它只会把并发重新堵回单飞。</p>
+     * <p>不检查"上一 run 仍在释放租约"：cap≥2 时该检查只会把并发堵回单飞。</p>
      */
     public void rejectConcurrentSubmission(String sessionId, String userId, String idempotencyKey) {
         if (idempotencyKey != null && chatRunRepository
@@ -129,7 +120,7 @@ public final class SubmissionAdmission {
     }
 
     /**
-     * PLAN-0750 / G8 (task-155): the submission-time refusal when the Session has no active Agent
+     * The submission-time refusal when the Session has no active Agent
      * principal binding for this Workspace. Carries the dedicated {@code AGENT_PRINCIPAL_MISSING}
      * code (reused from the lease-time refusal — same "no principal" semantics) instead of a bare
      * {@code FORBIDDEN}, so the UI can branch to "bind one in Workspace settings" guidance rather

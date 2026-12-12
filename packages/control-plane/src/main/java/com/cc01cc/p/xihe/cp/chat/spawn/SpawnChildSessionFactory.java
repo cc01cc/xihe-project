@@ -15,7 +15,7 @@ import java.time.Instant;
 import java.util.UUID;
 
 /**
- * task-1880: the two ways a spawn acquires its child Session — create a fresh {@code kind=spawn}
+ * The two ways a spawn acquires its child Session — create a fresh {@code kind=spawn}
  * child, or resolve the existing child named by {@code targetSessionId}.
  *
  * <p>Extracted from {@code SpawnSubmissionCoordinator} because the coordinator crossed the
@@ -52,8 +52,8 @@ public class SpawnChildSessionFactory {
     }
 
     /**
-     * Historical path: a standard spawn child that inherits the parent's frozen config and gets the
-     * one default-TO roster row the mention/wake chain needs (PLAN-0630 M1 / task-1520 ruling 3).
+     * The standard spawn child: it inherits the parent's frozen config and gets the one default-TO
+     * roster row the mention/wake chain needs.
      */
     public Session createFresh(Session parentSession, ChatRun parentRun, String childAgentPrincipalId) {
         return createFresh(parentSession, parentSession, parentRun, childAgentPrincipalId);
@@ -72,8 +72,8 @@ public class SpawnChildSessionFactory {
         childSession.setSpawnedFromSessionId(sourceSession.getId());
         childSession.setSpawnedFromRunId(parentRun.getId());
         childSession.setSpawnedAt(Instant.now());
-        // task-1373: no per-Session cap column any more — the child's cap is resolved live from its
-        // own principal at run time. The D-49 active-binding gate stays explicit here (fail-closed).
+        // There is no per-Session cap column: the child's cap is resolved live from its own
+        // principal at run time. The active-binding gate stays explicit here (fail-closed).
         agentPrincipalService.requireActiveWorkspaceBinding(childAgentPrincipalId,
                 parentRun.getWorkspaceId());
         childSession.setModelProvider(sourceSession.getModelProvider());
@@ -84,8 +84,8 @@ public class SpawnChildSessionFactory {
         childSession.setContextTemplateLayer(sourceSession.getContextTemplateLayer());
         childSession.setContextTemplateId(sourceSession.getContextTemplateId());
         childSession.setContextTemplateVersion(sourceSession.getContextTemplateVersion());
-        // task-1520 ruling 3: a child inherits the parent's frozen config and never re-merges the
-        // upper layers; a parent without a snapshot is a broken V208 invariant, not a fallback case.
+        // A child inherits the parent's frozen config and never re-merges the upper layers; a parent
+        // without a snapshot is a broken data invariant, not a fallback case.
         childSession.setConfigSnapshot(sessionConfigSnapshotService
                 .deriveForChild(sourceSession.getConfigSnapshot(), sourceSession.getId()));
         sessionRepository.saveAndFlush(childSession);
@@ -93,14 +93,14 @@ public class SpawnChildSessionFactory {
                 new SessionAllowedConfigService.ParentSnapshot(
                         sourceSession.getId(), sourceSession.getKind(), parentRun.getBudgetConsumed()),
                 childSession.getConfigSnapshot());
-        // PLAN-0630 M1 (BL-192 / D23-13): a spawn child is a standard Session, so it must own
+        // A spawn child is a standard Session, so it must own
         // a default TO set (same rule as create/fork). Existing children are not backfilled.
         sessionParticipantService.ensureDefaultToParticipant(childSession.getId(), childAgentPrincipalId);
         return childSession;
     }
 
     /**
-     * task-1880: {@code targetSessionId} must name an existing spawn child of the SAME root tree,
+     * {@code targetSessionId} must name an existing spawn child of the SAME root tree,
      * workspace and owner, whose default-TO agent is the one this spawn is addressed to. Any mismatch
      * fails closed before a run row is written.
      */

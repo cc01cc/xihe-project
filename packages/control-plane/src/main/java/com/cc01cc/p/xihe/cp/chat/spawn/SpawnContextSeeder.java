@@ -19,7 +19,7 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * task-1880: materialises the two non-history context modes once the spawn child Session exists.
+ * Materialises the two non-history context modes once the spawn child Session exists.
  *
  * <p>{@code fork} delegates to the existing session-fork copy path so a spawn child receives the
  * same visible prefix and attachment copies as a normal fork. {@code refs} resolves only the

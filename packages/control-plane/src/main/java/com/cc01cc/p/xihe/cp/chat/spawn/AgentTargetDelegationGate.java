@@ -12,7 +12,7 @@ import org.springframework.stereotype.Component;
 import java.util.UUID;
 
 /**
- * task-1889: the one target-side delegation consent gate.
+ * The one target-side delegation consent gate.
  *
  * <p>The caller's {@code SPAWN_AGENT} grant answers "may this caller spawn?". This component
  * answers the independent, target-owned question "may this Agent be named as a spawn target?". A

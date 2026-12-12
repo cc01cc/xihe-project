@@ -17,18 +17,16 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * task-1232 split cut 4a: the stateless spawn helpers the two coordinators share.
+ * The stateless spawn helpers the two coordinators share.
  *
- * <p>Split out because one coordinator holding the whole cluster landed at 748 lines, over the 500
- * line threshold this card exists to enforce. Bodies are verbatim from the pre-split
- * ChatSubmissionService; the only changes are visibility (private -> package-private) and threading
- * ObjectMapper / Logger through the methods that used instance fields.</p>
+ * <p>They live here so no class in the cluster exceeds the 500-line threshold. The bodies take
+ * {@code ObjectMapper} / {@code Logger} as parameters instead of reading instance fields.</p>
  */
 final class SpawnAgents {
 
     static final int MAX_SPAWN_ARGUMENTS_PREVIEW_LENGTH = PreviewLimits.ARGUMENTS_PREVIEW_CHARS;
 
-    /** task-1880: the closed context-mode vocabulary. */
+    /** The closed context-mode vocabulary. */
     static final String CONTEXT_MODE_CONTINUE = "continue";
     static final String CONTEXT_MODE_FRESH = "fresh";
     static final String CONTEXT_MODE_FORK = "fork";
@@ -68,7 +66,7 @@ final class SpawnAgents {
         }
     }
 
-    /** task-1880: the optional target Session being reused instead of creating a new child. */
+    /** The optional target Session being reused instead of creating a new child. */
     static String spawnTargetSessionId(JsonNode target) {
         if (target == null) {
             return null;
@@ -84,9 +82,9 @@ final class SpawnAgents {
     }
 
     /**
-     * task-1880: context-mode parsing with the card's defaults — a legacy prompt-only call (no
-     * {@code targetSessionId}) keeps the historical "new child, no inherited context" behaviour, and
-     * an explicit reuse defaults to {@code continue}.
+     * Context-mode parsing with the spawn defaults — a prompt-only call (no
+     * {@code targetSessionId}) gets a new child with no inherited context, and an explicit reuse
+     * defaults to {@code continue}.
      */
     static String spawnContextMode(JsonNode mode, String targetSessionId) {
         String fallback = targetSessionId == null ? CONTEXT_MODE_FRESH : CONTEXT_MODE_CONTINUE;
@@ -174,7 +172,7 @@ final class SpawnAgents {
     }
 
     /**
-     * task-1889: target-side consent applies only to a different explicit target. No target or an
+     * Target-side consent applies only to a different explicit target. No target or an
      * explicit self-target is a clone of the caller, whose own opt-out must not veto its clone.
      */
     static void requireExplicitTargetAccepts(
@@ -213,11 +211,10 @@ final class SpawnAgents {
             JsonNode contextRefs = args.get("contextRefs");
             JsonNode snapshotId = args.get("snapshotId");
             if (prompt == null && args.has("params")) {
-                // BL-220 read-side tolerance: 旧行可能是整条 JSON-RPC 信封 —— CP MCP 代理侧
-                // （McpProxyController 的 gate 写入）曾把 raw body 写进 preview，与 Agent 事件侧
-                // 的纯参数双形状并存，导致本方法只认纯参数、预算闸永远到不了（0649 真栈实证）。
-                // 写侧已统一为纯参数；这里再容忍一层，防第三方路径再写信封。信封必须真是
-                // tools/call 且 params.arguments 是对象，method 不符即拒绝。
+                // Read-side tolerance: preview may hold a whole JSON-RPC envelope instead of plain
+                // arguments. The write side stores plain arguments only; this tolerance stops a
+                // third-party path from re-introducing the envelope. The envelope must be a real
+                // tools/call with an object params.arguments; any other method is refused.
                 JsonNode params = args.get("params");
                 if (params != null && params.isObject()
                         && "tools/call".equals(args.path("method").asText(""))) {
@@ -234,7 +231,7 @@ final class SpawnAgents {
                 }
             }
             // 纯参数形态只接受闭集参数：prompt / agentPrincipalId / targetSessionId / contextMode
-            // / contextRefs / snapshotId（task-1880）。
+            // / contextRefs / snapshotId。
             if (prompt == null || !prompt.isTextual() || prompt.textValue().isBlank()
                     || (!envelope && !spawnArgumentKeys(args))) {
                 throw invalidSpawnArguments();
@@ -337,7 +334,7 @@ final class SpawnAgents {
         return new CpApiException(HttpStatus.FORBIDDEN, "FORBIDDEN", detail);
     }
 
-    /** task-1880: a context mode the frozen vocabulary names but this cut cannot materialise. */
+    /** A context mode the frozen vocabulary names but this cut cannot materialise. */
     static CpApiException contextModeUnsupported(String contextMode) {
         return new CpApiException(HttpStatus.CONFLICT, "SPAWN_CONTEXT_MODE_UNSUPPORTED",
                 "contextMode=" + contextMode

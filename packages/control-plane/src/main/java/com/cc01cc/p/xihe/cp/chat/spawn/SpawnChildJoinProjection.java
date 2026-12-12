@@ -12,7 +12,7 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * task-1880: the durable projection of every child run in one spawn fan-out.
+ * The durable projection of every child run in one spawn fan-out.
  *
  * <p>The existing {@code awaiting_child_* } columns remain the single-child compatibility
  * anchor. This projection answers the multi-child question the anchor cannot: is any child
@@ -92,7 +92,7 @@ public class SpawnChildJoinProjection {
         if (childRunId == null || childRunId.isBlank()) {
             return 0;
         }
-        // task-2279: this compatibility entry never overwrites the summary written by the
+        // This compatibility entry never overwrites the summary written by the
         // terminal transaction. Rows already settled by settleTerminal are a strict no-op.
         return jdbcTemplate.update("UPDATE chat_run_child_joins "
                         + "SET state = 'joined', terminal_status = ?, "
@@ -102,7 +102,7 @@ public class SpawnChildJoinProjection {
     }
 
     /**
-     * task-2279: same-transaction child terminal projection. The caller is the single terminal
+     * Same-transaction child terminal projection. The caller is the single terminal
      * choke point, so the sanitized summary and the joined state commit or roll back together.
      */
     public int settleTerminal(String childRunId, String assistantMessageId,
@@ -124,13 +124,13 @@ public class SpawnChildJoinProjection {
     }
 
     /**
-     * task-2279: one stable childResults list for the parent wakeup.
+     * One stable childResults list for the parent wakeup.
      *
      * <p>Every join row is included even when its projection still says {@code waiting}: an event
      * can be lost, but the child row itself is the terminal truth. A child that is not terminal,
      * a missing identity field, an unknown spawn toolCallId or a duplicate child run fails closed.
-     * Legacy rows without the new columns fall back to {@code terminal_status}/{@code child status}
-     * and an empty summary.</p>
+     * A row missing the join columns falls back to {@code terminal_status}/{@code child status} and
+     * an empty summary.</p>
      */
     public List<SpawnJoinChildResult> childResultsForParent(UUID parentRunId) {
         if (parentRunId == null) {

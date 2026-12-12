@@ -4,7 +4,7 @@ import com.cc01cc.p.xihe.cp.config.CpApiException;
 import org.springframework.http.HttpStatus;
 
 /**
- * task-1889: a target-side refusal, carrying the audit detail across the transaction boundary.
+ * A target-side refusal, carrying the audit detail across the transaction boundary.
  *
  * <p>The authoritative check runs inside {@code createSpawnFromParent}'s transaction. Writing the
  * durable row there would roll it back, so the refusal carries the JSON detail out to

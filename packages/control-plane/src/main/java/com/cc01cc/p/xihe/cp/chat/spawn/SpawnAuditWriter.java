@@ -12,7 +12,7 @@ import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
- * task-1880: the one writer of the spawn audit rows (success and refusal).
+ * The one writer of the spawn audit rows (success and refusal).
  *
  * <p>Both shapes carry the same five context fields — {@code targetSessionId}, {@code contextMode},
  * {@code contextRefs}, {@code snapshotId}, {@code injectedAmount} — so an operator can answer

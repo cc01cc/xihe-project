@@ -32,15 +32,14 @@ import java.util.UUID;
 import java.util.function.Supplier;
 
 /**
- * task-1232 split (cp-chat-submission-service), cut 3: the task-931 three-transaction trace.
+ * The three-transaction submission trace.
  *
- * <p>D-1934/R65 split one send into three independent transactions (refusal gates → user Message →
- * admission) so a refused or rolling-back admission can never take the user's words with it. All
- * seven members that implement that split moved here together; they are one contract, and none of
- * them is used by any other path.</p>
+ * <p>One send spans three independent transactions (refusal gates → user Message → admission) so
+ * a refused or rolling-back admission can never take the user's words with it. The members here
+ * implement that contract together, and none of them is used by any other path.</p>
  *
- * <p>Behaviour unchanged: same order, same REQUIRES_NEW boundaries, same codes/wording, same
- * "failure trace never replaces the original error" rule.</p>
+ * <p>Order, REQUIRES_NEW boundaries, codes/wording and the "failure trace never replaces the
+ * original error" rule are part of the contract.</p>
  */
 @Component
 public class SubmissionTrace {
@@ -54,7 +53,7 @@ public class SubmissionTrace {
     private final BranchPathService branchPathService;
     private final ChatAttachmentService chatAttachmentService;
     private final SessionTitleDeriver sessionTitleDeriver;
-    /** PLAN-0414 T1.4: a template/revision conflict is a refusal and must precede the Message write. */
+    /** A template/revision conflict is a refusal and must precede the Message write. */
     private final com.cc01cc.p.xihe.cp.provider.service.ApiRequestTemplateService apiRequestTemplates;
     private final SubmissionAdmission admission;
     private final SessionParticipantService sessionParticipantService;
@@ -88,7 +87,7 @@ public class SubmissionTrace {
         this.traceTransaction.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
     }
 
-    /** task-931: what the preflight transaction proved before the Message may be written. */
+    /** What the preflight transaction proved before the Message may be written. */
     public record Preflight(String branchId) {}
 
     public <T> T inNewTransaction(Supplier<T> work) {
@@ -96,12 +95,12 @@ public class SubmissionTrace {
     }
 
     /**
-     * task-931 (D-1934 / R65): all *refusal* gates, in their own transaction.
+     * All *refusal* gates, in their own transaction.
      *
      * <p>This deliberately runs before the independent Message transaction. A refused send (wrong
      * owner, missing/disabled principal, deleting Session, undrained follow-up queue, run cap,
-     * invalid branch) must still write nothing — that contract predates R65 and is pinned by
-     * existing tests. The gate is repeated inside admission so a race between the two transactions
+     * invalid branch) must still write nothing — that contract is pinned by existing tests. The gate
+     * is repeated inside admission so a race between the two transactions
      * still cannot create a Run.</p>
      */
     public Preflight preflight(String sessionId, String userId, String workspaceId,
@@ -112,12 +111,12 @@ public class SubmissionTrace {
     }
 
     /**
-     * D-2002 / task-1984 / task-1994: the same refusal gates, plus the AGENT-responder availability
+     * The same refusal gates, plus the AGENT-responder availability
      * check for a Run-bearing submission. {@code agentPrincipalIds} is the responder set the caller
      * resolved from the durable delivery audience (explicit TO/as), not a re-read of the roster.
      *
-     * <p>An empty set is a message-only or explicit-empty-TO send: task-1365 keeps "no TO ⇒ no Agent
-     * is invoked" a legal product path, so a disabled Agent must not turn a plain message into a
+     * <p>An empty set is a message-only or explicit-empty-TO send: "no TO ⇒ no Agent is invoked" is
+     * a legal product path, so a disabled Agent must not turn a plain message into a
      * refusal. The read here is deliberately unlocked; the admission recheck below takes the same
      * principal row lock lifecycle uses.</p>
      */
@@ -149,13 +148,12 @@ public class SubmissionTrace {
     }
 
     /**
-     * D-2002 / task-1984 / task-1994: the submission-time fail-closed gate for an AGENT responder.
+     * The submission-time fail-closed gate for an AGENT responder.
      *
      * <p>A disabled Agent stays listed in {@code session_participants} until enable restores it, so a
      * real {@code POST /api/v1/chat} could otherwise persist a Run before anyone noticed it was
      * disabled. The existing roster checks already refuse an explicit TO/as target whose roster row
-     * is disabled; this gate also covers the historical single-responder row (which could not be
-     * marked disabled) and
+     * is disabled; this gate also checks every AGENT responder principal's lifecycle state and
      * answers the stable {@code AGENT_PRINCIPAL_DISABLED} code that {@link AgentAvailabilityGuard}
      * owns, so a refusal can be told apart from a missing recipient.</p>
      *
@@ -169,7 +167,7 @@ public class SubmissionTrace {
     }
 
     /**
-     * task-1994: the admission-time recheck. The caller must already hold the Session row lock and
+     * The admission-time recheck. The caller must already hold the Session row lock and
      * must insert the ChatRun in this same transaction. {@code AgentLifecycleService.disable()} writes
      * the same principal row with {@code findByIdForUpdate}, so a disable that commits before this
      * read is refused, and one that arrives after blocks until the Run insert commits (it then
@@ -202,7 +200,7 @@ public class SubmissionTrace {
     }
 
     /**
-     * task-931 step 2: the user Message commits on its own, before model resolution or the Run
+     * The user Message commits on its own, before model resolution or the Run
      * insert. A retry of the immediately preceding failed user Message reuses that row instead of
      * inserting a second copy — "retry" must not duplicate the user's words.
      */
@@ -280,7 +278,7 @@ public class SubmissionTrace {
     }
 
     /**
-     * task-931 step 3b: the admission transaction rolled back. Record the failure as its own
+     * The admission transaction rolled back. Record the failure as its own
      * terminal Run linked to the already-committed user Message, so the conversation still answers
      * "who sent what, and why it failed" after a reload. A failure here must never replace the
      * original error the caller is about to receive.

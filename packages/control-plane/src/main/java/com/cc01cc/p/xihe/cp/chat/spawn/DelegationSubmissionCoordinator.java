@@ -26,12 +26,11 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * task-1232 split (cp-chat-submission-service) cut 4c: the human delegation route.
+ * The human delegation route.
  *
- * <p>Split out of {@link SpawnSubmissionCoordinator} so neither class exceeds the 500-line
- * threshold. It reuses the spawn coordinator's package-private lock / hint / persist helpers, so
- * both routes share one lock ordering and one audit shape. The untargeted authorization-body helper
- * and the argument parser live in {@link SpawnAgents}.</p>
+ * <p>It reuses the spawn coordinator's package-private lock / hint / persist helpers, so both
+ * routes share one lock ordering and one audit shape. The untargeted authorization-body helper and
+ * the argument parser live in {@link SpawnAgents}.</p>
  */
 @Service
 public class DelegationSubmissionCoordinator {
@@ -47,15 +46,15 @@ public class DelegationSubmissionCoordinator {
     private final com.cc01cc.p.xihe.cp.principal.service.AgentPrincipalService agentPrincipalService;
     private final SpawnSubmissionCoordinator spawnCoordinator;
     private final TransactionTemplate transactionTemplate;
-    /** task-1889 / INV-7: refusal audit survives the rolled-back business transaction. */
+    /** Refusal audit survives the rolled-back business transaction. */
     private final TransactionTemplate refusalAuditTransaction;
-    /** task-1520: the delegated child's config document is derived from the parent's snapshot. */
+    /** The delegated child's config document is derived from the parent's snapshot. */
     @Autowired
     private com.cc01cc.p.xihe.cp.config.SessionConfigSnapshotService sessionConfigSnapshotService;
-    /** task-1522: the delegated child's allowed rows are written from the inherited document. */
+    /** The delegated child's allowed rows are written from the inherited document. */
     @Autowired
     private com.cc01cc.p.xihe.cp.agent.SessionAllowedConfigService sessionAllowedConfigService;
-    /** task-542: the child Session freeze-audit for the delegation route. */
+    /** The child Session freeze-audit for the delegation route. */
     private com.cc01cc.p.xihe.cp.audit.SessionSnapshotAudit sessionSnapshotAudit;
 
     public DelegationSubmissionCoordinator(ChatRunRepository chatRunRepository,
@@ -94,10 +93,10 @@ public class DelegationSubmissionCoordinator {
     }
 
     /**
-     * PLAN-0655: create the delegated child Session + its first Run (task as the user Message).
-     * INV-8 ordering mirrors createSpawnFromParent: idempotency replay, then the budget gate, then
-     * the one-shot approval consume, then the rows — so a replay never re-pays the budget and a
-     * budget refusal never burns the approval.
+     * Creates the delegated child Session and its first Run, with the task as the user Message.
+     * Ordering mirrors createSpawnFromParent: idempotency replay, then the budget gate, then the
+     * one-shot approval consume, then the rows — so a replay never re-pays the budget and a budget
+     * refusal never burns the approval.
      *
      * <p>Provenance is complete by construction: the terminal-settlement path rejects a spawn child
      * without {@code spawned_from_{session,run}_id} + a waiting link (ChatRunTerminalService.
@@ -114,9 +113,9 @@ public class DelegationSubmissionCoordinator {
             return transactionTemplate.execute(status -> createDelegationInTransaction(
                     parentRunId, agentPrincipalId, task, idempotencyKey, authorization));
         } catch (com.cc01cc.p.xihe.cp.chat.spawn.AgentTargetRefusedException refused) {
-            // task-1889 / INV-7: the target refusal is decided inside the transaction and would roll
-            // back an audit row written there. This method is the first frame outside that
-            // transaction, so the one durable row is written exactly once.
+            // The target refusal is decided inside the transaction and would roll back an audit row
+            // written there. This method is the first frame outside that transaction, so the one
+            // durable row is written exactly once.
             if (refused.auditDetail() != null) {
                 refusalAuditTransaction.executeWithoutResult(status -> auditLogger.recordDurableChange(
                         refused.auditActorUserId(), refused.auditWorkspaceId(), "agent_spawn_refused",
@@ -145,10 +144,10 @@ public class DelegationSubmissionCoordinator {
         ChatRun parentRun = lockedParent.run();
         Session parentSession = lockedParent.session();
 
-        // PLAN-0678 T2.2 (BL-347): the same refusal on the human delegation route. The child names
+        // The same refusal on the human delegation route. The child names
         // its own principal, but a NULL-principal parent still means the derived chain has no
         // trustworthy owner; refuse with the shared diagnostic code instead of deriving silently.
-        // PLAN-0689 A6 (R1/design §3-C): "the parent" is the initiating Run — the Session column is
+        // "the parent" is the initiating Run — the Session column is
         // being dropped and was only ever a copy of this value.
         if (parentRun.getAgentPrincipalId() == null) {
             throw spawnCoordinator.parentPrincipalMissing();
@@ -163,13 +162,13 @@ public class DelegationSubmissionCoordinator {
             Session existingSession = sessionRepository
                     .findByIdForUpdate(UUID.fromString(existing.getSessionId()))
                     .orElseThrow(() -> new IllegalStateException("Delegation session is missing"));
-            // PLAN-0689 A6 (R1): replay echoes the principal the existing child Run was stamped with —
+            // Replay echoes the principal the existing child Run was stamped with —
             // the Run column is the fact source, the Session column is a copy awaiting the drop.
             return new SpawnResult(existingSession.getId().toString(), existing.getId().toString(),
                     SpawnAgents.uuidStr(existing.getAgentPrincipalId()), existingSession.getWorkspaceId());
         }
 
-        // task-1889: the human delegation route is a spawn target selection too. The same
+        // The human delegation route is a spawn target selection too. The same
         // target-side gate applies before budget consumption and any child write.
         if (spawnCoordinator.targetDelegationGate() != null) {
             spawnCoordinator.targetDelegationGate().requireTargetAcceptsWithoutAudit(
@@ -178,7 +177,7 @@ public class DelegationSubmissionCoordinator {
                     SpawnAgents.uuidStr(parentRun.getAgentPrincipalId()));
         }
 
-        // INV-8: budget BEFORE the approval consume (below), inside the parent Session+Run locks.
+        // Budget BEFORE the approval consume (below), inside the parent Session+Run locks.
         DelegationRefusedException budget = null;
         try {
             delegationBudgetService.requireWithinBudget(parentSession, parentRun, idempotencyKey);
@@ -198,9 +197,9 @@ public class DelegationSubmissionCoordinator {
                     "Delegation approval grant is invalid or no longer usable");
         }
 
-        // Chosen principal: must be visible/bound in this workspace. task-1373: the per-Session cap
-        // column is gone, so only the D-49 active-binding gate is needed here (it fails closed with
-        // its own 404/409 code, which the contract maps verbatim).
+        // The chosen principal must be visible/bound in this workspace. There is no per-Session cap
+        // column, so only the active-binding gate is needed here (it fails closed with its own
+        // 404/409 code, which the contract maps verbatim).
         agentPrincipalService.requireActiveWorkspaceBinding(
                 agentPrincipalId, parentRun.getWorkspaceId());
 
@@ -223,8 +222,8 @@ public class DelegationSubmissionCoordinator {
         childSession.setContextTemplateLayer(parentSession.getContextTemplateLayer());
         childSession.setContextTemplateId(parentSession.getContextTemplateId());
         childSession.setContextTemplateVersion(parentSession.getContextTemplateVersion());
-        // task-1520 ruling 3: the delegated child inherits the parent's frozen config; a parent
-        // without a snapshot is a broken V208 invariant, not a path to re-merge the upper layers.
+        // The delegated child inherits the parent's frozen config; a parent without a snapshot is a
+        // broken data invariant, not a path to re-merge the upper layers.
         childSession.setConfigSnapshot(sessionConfigSnapshotService
                 .deriveForChild(parentSession.getConfigSnapshot(), parentSession.getId()));
         sessionRepository.saveAndFlush(childSession);
@@ -279,6 +278,6 @@ public class DelegationSubmissionCoordinator {
                 agentPrincipalId, parentRun.getWorkspaceId());
     }
 
-    /** PLAN-0678 T2.2: the one refusal for "parent has no agent principal". */
+    /** The one refusal for "parent has no agent principal". */
 
 }

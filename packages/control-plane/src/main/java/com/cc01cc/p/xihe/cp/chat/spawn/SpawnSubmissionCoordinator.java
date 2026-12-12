@@ -33,13 +33,13 @@ import java.util.UUID;
 import java.util.function.Supplier;
 
 /**
- * task-1232 split (cp-chat-submission-service) cut 4: the spawn cluster.
+ * The spawn cluster.
  *
- * <p>Same Java package, different directory ({@code chat/spawn}) — the precedent {@code chat/run}
- * (task-1265) set. Same package keeps the records {@code McpProxyController} and the tests resolve
- * by qualified name ({@code ChatSubmissionService.SpawnResult}) untouched. The human delegation
- * route lives in a sibling class, {@link DelegationSubmissionCoordinator}; the stateless helpers
- * live in {@link SpawnAgents} so no class exceeds the 500-line threshold.</p>
+ * <p>Same Java package, different directory ({@code chat/spawn}), following {@code chat/run}. Same
+ * package keeps the records {@code McpProxyController} and the tests resolve by qualified name
+ * ({@code ChatSubmissionService.SpawnResult}) untouched. The human delegation route lives in a
+ * sibling class, {@link DelegationSubmissionCoordinator}; the stateless helpers live in
+ * {@link SpawnAgents} so no class exceeds the 500-line threshold.</p>
  *
  * <p>The five public entry points stay on {@code ChatSubmissionService} as one-line forwarders, so
  * no caller or test signature changes.</p>
@@ -69,9 +69,9 @@ public class SpawnSubmissionCoordinator {
     final com.cc01cc.p.xihe.cp.chat.spawn.AgentTargetDelegationGate targetDelegationGate() {
         return targetDelegation;
     }
-    /** task-542: freeze-audit for the child Session this cluster creates; fail-open, same contract. */
+    /** Freeze-audit for the child Session this cluster creates; fail-open, same contract. */
     private com.cc01cc.p.xihe.cp.audit.SessionSnapshotAudit sessionSnapshotAudit;
-    /** optional by contract: a missing hint publisher must not fail a durable spawn (task-21/F1). */
+    /** Optional by contract: a missing hint publisher must not fail a durable spawn. */
     @Autowired(required = false)
     private DerivedStateHintPublisher derivedStateHints;
 
@@ -109,7 +109,7 @@ public class SpawnSubmissionCoordinator {
         this.targetDelegation = targetDelegation;
     }
 
-    /** task-542: the setter moved with the child-Session creation it feeds. */
+    /** Setter for the child-Session freeze audit. */
     @Autowired(required = false)
     public void setSessionSnapshotAudit(com.cc01cc.p.xihe.cp.audit.SessionSnapshotAudit audit) {
         this.sessionSnapshotAudit = audit;
@@ -154,13 +154,13 @@ public class SpawnSubmissionCoordinator {
         }
         requireWorkspaceSpawn(parentRun, parentSession);
 
-        // PLAN-0464 T2.1: spawn provenance is the Chat domain (Run/Session) plus
-        // the 0463 execution-domain invocation row, never an operation-record item.
+        // Spawn provenance is the Chat domain (Run/Session) plus
+        // the execution-domain invocation row, never an operation-record item.
         McpInvocationService.SpawnInvocationView invocation = requireSpawnInvocation(parentRunId, toolCallId);
         validateSpawnInvocation(parentRunId, invocation);
         SpawnAgents.SpawnArguments arguments = SpawnAgents.deriveSpawnArguments(invocation.argumentsPreview(), objectMapper, logger);
         contextSeeder.validateRefs(arguments);
-        // task-1880: refuse a mode we cannot materialise before an approval row is ever created.
+        // Refuse a mode we cannot materialise before an approval row is ever created.
         if (!SpawnAgents.isExecutableContextMode(arguments.contextMode())) {
             spawnAuditWriter.refused(parentRun, arguments, "context_mode_unsupported");
             throw SpawnAgents.contextModeUnsupported(arguments.contextMode());
@@ -187,9 +187,9 @@ public class SpawnSubmissionCoordinator {
                 throw new CpApiException(HttpStatus.CONFLICT, "SPAWN_ARGUMENTS_CHANGED",
                         "MCP spawn arguments do not match the durable Agent tool call");
             }
-            // task-1880: compare the canonical form, not the raw object. A legacy prompt-only body
-            // and a body that spells out the same defaults normalise to the same spawn; any changed
-            // explicit value (prompt/target/mode/refs/snapshot) still differs and is refused.
+            // Compare the canonical form, not the raw object. A prompt-only body and a body that
+            // spells out the same defaults normalise to the same spawn; any changed explicit value
+            // (prompt/target/mode/refs/snapshot) still differs and is refused.
             SpawnAgents.SpawnArguments fromRequest = SpawnAgents.deriveSpawnArguments(
                     requestArguments.toString(), objectMapper, logger);
             if (!SpawnAgents.authorizationBody(fromRequest, objectMapper)
@@ -223,7 +223,7 @@ public class SpawnSubmissionCoordinator {
         // rejects the spawn with the domain conflict code, not a lookup miss.
         SessionRunConcurrencyGate.requireActiveParentRunForSpawn(parentRun);
 
-        // PLAN-0464 T2.1: provenance comes from the 0463 invocation row plus the
+        // Provenance comes from the execution-domain invocation row plus the
         // locked Chat domain, never from an operation-record root/item.
         McpInvocationService.SpawnInvocationView invocation = requireSpawnInvocation(parentRunId, toolCallId);
         validateSpawnInvocation(parentRunId, invocation);
@@ -244,7 +244,7 @@ public class SpawnSubmissionCoordinator {
                 parentRun.getModel(), parentRun.getToolMode(), List.of(), Map.of());
 
         // The spawn idempotency key is the canonical tool call id: a stable
-        // execution-domain identity instead of a retired operation-record row id.
+        // execution-domain identity rather than an operation-record row id.
         String idempotencyKey = toolCallId;
         ChatRun existingSpawn = chatRunRepository
                 .findByUserIdAndIdempotencyKeyAndOrigin(parentRun.getUserId(), idempotencyKey,
@@ -266,7 +266,7 @@ public class SpawnSubmissionCoordinator {
                     SpawnAgents.childAgentPrincipalIdFor(arguments, parentRun), parentRun.getWorkspaceId());
         }
 
-        // task-1889: target-side consent is re-checked inside the parent locks. The pre-approval
+        // Target-side consent is re-checked inside the parent locks. The pre-approval
         // mirror in AgentSpawnAuthorizationService prevents a modal; this is the authoritative
         // fence for a target that changed its mind after the approval was granted. A no-target
         // call is self-derivation, not delegation to another principal: the caller's own
@@ -275,19 +275,19 @@ public class SpawnSubmissionCoordinator {
         SpawnAgents.requireExplicitTargetAccepts(targetDelegation, arguments, parentRun,
                 parentSession, toolCallId);
 
-        // PLAN-0407 T2.5：cancel 获胜拒绝新 spawn——门在 child Session 创建之前，
-        // 拒绝路径零写入。PLAN-0464 把同一门提到 invocation 读取之前，使死 run
+        // Cancel 获胜拒绝新 spawn——门在 child Session 创建之前，
+        // 拒绝路径零写入。同一道门也在 invocation 读取之前生效，使死 run
         // 报 admission conflict 而不是 lookup miss（行锁内状态不可能并发变化）。
 
         requireParentInteractionSurface(parentSession, parentRun, arguments);
         requireDelegationBudget(parentSession, parentRun, toolCallId);
 
-        // PLAN-0689 A6 (design §3-B/B1): the child's cap used to be the intersection of the parent
-        // Session's frozen snapshot with the chosen principal's current cap. That input is dropped —
-        // a run's cap is resolved live from its own principal (run stamp / lease cap) — while the
-        // snapshot column survives (A7/D-54) as an authorization input: the write below stores the
-        // the default TO's binding-time cap. The child principal's active binding is still re-validated
-        // below in persist() → bindOrValidateAgentSession → resolveAgent + requireActiveWorkspaceBinding.
+        // The child's cap is resolved live from its own principal (run stamp / lease cap); it is
+        // not an intersection of the parent Session's frozen snapshot with the chosen principal's
+        // current cap. The snapshot column remains an authorization input: the write below stores
+        // the default TO's binding-time cap. The child principal's active binding is still
+        // re-validated below in persist() → bindOrValidateAgentSession → resolveAgent +
+        // requireActiveWorkspaceBinding.
         if (authorization.approvalGrantId() != null
                 && !approvalService.consumeApprovedGrant(authorization.approvalGrantId(), parentRun.getUserId(),
                         parentRun.getWorkspaceId(), parentSession.getId().toString(), ChatSubmissionService.SPAWN_TOOL_NAME,
@@ -296,11 +296,11 @@ public class SpawnSubmissionCoordinator {
                     "Spawn approval grant is invalid or no longer usable");
         }
 
-        // PLAN-0689 A6 (design §3-C / invariant §2.4): the child inherits the *initiating Run's*
+        // The child inherits the *initiating Run's*
         // principal — never the parent Session column. One local is threaded through the four uses
         // below so the roster row, the child Run stamp and the audit detail cannot disagree.
         String childAgentPrincipalId = SpawnAgents.childAgentPrincipalIdFor(arguments, parentRun);
-        // task-1880: targetSessionId reuses an existing child; fork/refs create a new child.
+        // TargetSessionId reuses an existing child; fork/refs create a new child.
         Session childSession;
         int injectedAmount = 0;
         if (SpawnAgents.CONTEXT_MODE_FORK.equals(arguments.contextMode())) {
@@ -352,18 +352,18 @@ public class SpawnSubmissionCoordinator {
                         childSession.getId(), childAgentPrincipalId), false,
                 Message.VISIBILITY_USER, null,
                 null, null);
-        // PLAN-0464 T2.1: the waiting link lives on the child run row itself.
+        // The waiting link lives on the child run row itself.
         ChatRun childRun = created.run();
         childRun.setWaitingOnRunId(parentRun.getId().toString());
         childRun.setWaitingToolCallId(invocation.toolCallId());
         chatRunRepository.save(childRun);
-        // task-1880: record every child, not only the scalar V191 anchor. The join projection is
+        // Record every child, not only the scalar anchor on the parent run. The join projection is
         // the complete set used by wakeup/recovery; delegation_policy.maxCount remains the only
         // fan-out budget.
         childJoinProjection.register(parentRun, childRun, invocation.toolCallId());
-        // task-1592: the parent-side mirror of the awaiting link, written in THIS transaction.
+        // The parent-side mirror of the awaiting link, written in THIS transaction.
         // Without it nothing ever enters awaiting_child, so RunWakeupService has no parent to wake
-        // and the suspension columns stay dead. The columns are scalars (V191), so a fan-out keeps
+        // and the suspension columns stay dead. The columns are scalars, so a fan-out keeps
         // the FIRST child as the compatibility anchor; the projection above is the complete join.
         parentRun.setStatus(com.cc01cc.p.xihe.cp.chat.RunWakeupService.AWAITING_CHILD_STATUS);
         if (parentRun.getAwaitingChildRunId() == null) {
@@ -382,9 +382,8 @@ public class SpawnSubmissionCoordinator {
     }
 
     /**
-     * PLAN-0678 T2.2 (BL-347) + PLAN-0689 A1: the parent must have a usable agent principal on the
-     * initiating Run, and its Session a default-TO roster row. Same two refusals, moved out of the
-     * transaction body so {@code createSpawnFromParent} stays under the review length limit.
+     * The parent must have a usable agent principal on the initiating Run, and its Session a
+     * default-TO roster row. Both refusals are checked here, outside the transaction body.
      */
     private void requireParentInteractionSurface(Session parentSession, ChatRun parentRun,
                                                  SpawnAgents.SpawnArguments arguments) {
@@ -397,7 +396,7 @@ public class SpawnSubmissionCoordinator {
     }
 
     /**
-     * PLAN-0630 M1: the delegation budget gate. Position is load-bearing (INV-8 + INV-1): after the
+     * The delegation budget gate. Position is load-bearing: after the
      * idempotency replay (a retry of the SAME tool call must not be refused by the slot it already
      * owns) and before {@code consumeApprovedGrant} (a refusal must not burn a one-shot approval).
      * It also runs inside the parent Session+Run locks, so two concurrent spawns cannot both pass.
@@ -407,19 +406,19 @@ public class SpawnSubmissionCoordinator {
     }
 
     /**
-     * PLAN-0655: the canonical spawn body for a human-authored delegation task. The same shape the
+     * The canonical spawn body for a human-authored delegation task. The same shape the
      * MCP surface produces, so approval reuse keys (sessionId + tool + canonical hash) behave the
      * same on both surfaces — one grant can approve either channel without a second mechanism.
      */
 
-    /** PLAN-0678 T2.2: the one refusal for "parent has no agent principal". */
+    /** The one refusal for "parent has no agent principal". */
     static CpApiException parentPrincipalMissing() {
         return new CpApiException(HttpStatus.CONFLICT, "SPAWN_PARENT_PRINCIPAL_MISSING",
                 "Parent Session has no agent principal; spawn would persist a NULL-principal run");
     }
 
     /**
-     * task-21 / F1：spawn 创建后把「父会话该重读 derived-state」这件事 hint 出去（失败不影响提交）。
+     * Spawn 创建后把「父会话该重读 derived-state」这件事 hint 出去（失败不影响提交）。
      * 发送端缺席 / 发送失败都只是少一条 best-effort 提示，见 {@link DerivedStateHintPublisher}。
      */
     void publishSpawnedHint(String parentSessionId, String childSessionId, String childRunId) {
@@ -462,10 +461,10 @@ public class SpawnSubmissionCoordinator {
 
 
     /**
-     * PLAN-0464 T2.1: resolves the durable spawn tool call from the execution
+     * Resolves the durable spawn tool call from the execution
      * domain. A tool call that exists under another parent run is a cross-parent
      * reference (403); a tool call that does not exist at all is missing (404).
-     * PLAN-0470 (decision #16): the read goes through the MCP owner service —
+     * the read goes through the MCP owner service —
      * a bounded provenance view, never the invocation repository/entity.
      */
     private McpInvocationService.SpawnInvocationView requireSpawnInvocation(String parentRunId, String toolCallId) {
@@ -481,7 +480,7 @@ public class SpawnSubmissionCoordinator {
         throw new CpApiException(HttpStatus.NOT_FOUND, "SPAWN_EVENT_NOT_FOUND", "Spawn item not found");
     }
 
-    /** PLAN-0464 T2.1: invocation-side equivalent of the retired item check. */
+    /** Validates the invocation that must back every spawn request. */
     private void validateSpawnInvocation(String parentRunId, McpInvocationService.SpawnInvocationView invocation) {
         if (!parentRunId.equals(invocation.runId())
                 || !McpInvocation.SOURCE_AGENT.equals(invocation.source())
