@@ -33,11 +33,6 @@
             "TS2339": 1,
             "TS2349": 1
         },
-        "e2e/mock/task-continuity.spec.ts": {
-            "TS2322": 1,
-            "TS2339": 1,
-            "TS2349": 1
-        },
         "e2e/page-objects/ChatPage.ts": {
             "TS2345": 1
         },
