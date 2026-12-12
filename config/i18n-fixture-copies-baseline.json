@@ -1,10 +1,10 @@
 {
-    "note": "task-318 ratchet 基线：只许缩小。收账后手工重跑 --write-baseline。",
+    "note": "i18n 文案副本 ratchet 基线：只许缩小。收账后手工重跑 --write-baseline。",
     "ruler": "cjk4",
     "rulerLabel": "CJK>=4 或 ASCII>=6",
     "measuredAt": "2026-11-13T20:20:05+08:00",
     "dirtyAtMeasure": [],
-    "uiRoot": "A03-xihe/packages/ui",
+    "uiRoot": "packages/ui",
     "aCount": 29,
     "files": [
         "src/__tests__/ariaLabels.spec.ts",

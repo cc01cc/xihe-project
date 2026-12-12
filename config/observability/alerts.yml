@@ -1,12 +1,12 @@
 # XH CP observability alert baseline (Prometheus rules format).
-#
+
 # Single source of truth for CP alert thresholds. The four alert-only
 # thresholds (queue / 5xx / provider / SSE) must not be re-written as
 # literals anywhere else in the repo; validate-alerts.mjs enforces that.
-#
+
 # Disk watermarks reuse the pre-existing policy 30 / 25 / 20
 # (DISK_H_WARN/CRIT/FLOOR) and are intentionally not changed here.
-#
+
 # Every expr names a metric exported by CP; validate-alerts.mjs owns the
 # threshold checks.
 

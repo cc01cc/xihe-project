@@ -5,7 +5,7 @@
     "aCount": 22,
     "supersededBy": "baseline.json（尺=CJK>=4 或 ASCII>=6）",
     "measuredAt": "2026-11-13T12:08:51.890Z",
-    "uiRoot": "A03-xihe/packages/ui",
+    "uiRoot": "packages/ui",
     "files": [
         "src/components/__tests__/ConfigDomainPanel.spec.ts",
         "src/components/__tests__/KnowledgeBaseView.spec.ts",

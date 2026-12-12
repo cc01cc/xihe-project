@@ -1,7 +1,7 @@
 {
   // =========================================================================
-  // xihe 配置导入模板 — instance 层（PLAN-0307 域模型；approval-policy 的 instance 语义
-  // 由 PLAN-0364 决策 #9 恢复：instance 可写默认，workspace 可覆盖）
+  // xihe 配置导入模板 — instance 层（域模型；approval-policy 的 instance 语义：
+  // instance 可写默认，workspace 可覆盖）
   // =========================================================================
   // 用法:
   //   PowerShell: Copy-Item config.import.example.jsonc config.import.local.jsonc
@@ -17,21 +17,21 @@
   // config.import.local.jsonc 被 gitignore，不会提交。
 
   // llm-provider — 默认身份（连接级 profile 单元）与保留参数；凭证见 provider_connections。
-  // PLAN-0504：默认身份 = 整单元 profile {providerId, connectionKey, model}，按
+  // 默认身份 = 整单元 profile {providerId, connectionKey, model}，按
   // workspace > user > instance 首存在层解析（整单元覆盖，不合并字段）。写入 user/workspace 层
   // 要求本层可见且 READY 的同 provider 连接（connectionKey 匹配）；instance 层免连接校验，
-  // 由消费方 scope 在运行期解析连接。legacy 键（defaultProvider/defaultModel/*Model/*ApiBase/
-  // baseUrl）已退役，导入即 400。
+  // 由消费方 scope 在运行期解析连接。旧键名（defaultProvider/defaultModel/*Model/*ApiBase/
+  // baseUrl）导入即 400。
   "llm-provider": {
     "profile": { "providerId": "deepseek", "connectionKey": "default", "model": "deepseek-v4-flash" },
     "imageProvider": ""
   },
 
   // context-policy — 上下文压缩策略（defaults/models 结构见 schema）
-  // PLAN-0341 T1.6：prune/压缩键可配置。maxInputTokens = 模型总窗；
+  // prune/压缩键可配置。maxInputTokens = 模型总窗；
   // pruneWindowChars = 旧工具输出保留窗（窗口外才裁剪，与模型总窗独立）。
   // 大窗模型（256K/1M）可上调 pruneWindowChars 与 maxInputTokens。
-  // PLAN-0354：summaryProvider=llm|rule（PLAN-0355 质量门 reject 后默认 rule；
+  // summaryProvider=llm|rule（质量门 reject 后默认 rule；
   // 显式 llm 仍可开启 LLM 摘要，失败自动回退规则式）、
   // summaryModel=摘要模型串（可选，provider 仍取 session canonical pair）、
   // summaryTimeoutMs=摘要超时毫秒（默认 15000，范围 1000-60000）。
@@ -56,7 +56,7 @@
 
   // approval-policy — 审批模式与要问清单：**instance 层可写默认（平台管理员），workspace 可覆盖**，
   // user 层不可写（显式例外）。缺省 mode 即 `manual`（fail-closed）。
-  // askActionClasses[]（PLAN-0407 T2.8，ask 归审批策略 [0407 d19]）= 要问 actionClass 清单：
+  // askActionClasses[]（ask 归审批策略）= 要问 actionClass 清单：
   //   在册 + mode=manual → 弹审批；在册 + mode=auto → 放行并记 allowed_by；不在册 → 授权过后直过；
   //   缺省 = 代码默认清单（保留原「无规则默认 ASK」域 + HardGuard 伴生 delete）。
   // "approval-policy": {
@@ -71,7 +71,7 @@
   //   "templates": []
   // },
 
-  // context-templates — 上下文模板（PLAN-0414）：显式分层读写（merged effective 拒绝）；
+  // context-templates — 上下文模板：显式分层读写（merged effective 拒绝）；
   // 版本不可变，更新只能追加 id+version 连续新修订；instance 层仅允许 defaultTemplate 默认。
   // document 中组件标记 {{component:<instanceId>}} 必须引用同模板 components[].instanceId。
   // "context-templates": {
@@ -95,10 +95,10 @@
   //   "defaultTemplate": { "layer": "instance", "templateId": "20000000-0000-4000-8000-000000000001", "version": 1 }
   // },
 
-  // job-policy — job 运行时限（PLAN-0373 BL-22）：**instance 层默认值与硬上限权威，
+  // job-policy — job 运行时限：**instance 层默认值与硬上限权威，
   // workspace 可在上限内下调**，user 层不可写。maxTimeoutSecs=0 表示未设上限（不钳制）。
   // CP 在 tools/call 出站前无条件覆写 timeout：未传→默认、>0→min(参数,上限)、0→钳到上限
-  // （决策 #2/#8）。env 覆盖键 XIHE_JOB_TIMEOUT_DEFAULT_SECS / XIHE_JOB_TIMEOUT_MAX_SECS
+  // env 覆盖键 XIHE_JOB_TIMEOUT_DEFAULT_SECS / XIHE_JOB_TIMEOUT_MAX_SECS
   // 命中即锁定（EnvOverlayRegistry，UI 显示锁定态）。
   "job-policy": {
     "defaultTimeoutSecs": 3600,
@@ -119,7 +119,7 @@
     "minScore": 0.0
   },
 
-  // pricing — 用量计价唯一权威（PLAN-0343 决策 #11，instance-only：用户/工作区层不可写）。
+  // pricing — 用量计价唯一权威（instance-only：用户/工作区层不可写）。
   // 键 = usage 事件的 model 串（provider/model 全串）；金额单位 = 每百万 token（per-MTok）；
   // 代码只乘算不舍入；未登记模型 → cost=null + unmapped 告警（不回退任何第二价格源）。
   "pricing": {
@@ -127,7 +127,7 @@
       "deepseek/deepseek-v4-flash": { "inputPerMTok": 0.27, "outputPerMTok": 1.10, "currency": "USD" },
       "openai/gpt-4o":              { "inputPerMTok": 2.50, "outputPerMTok": 10.00, "currency": "USD" },
       "anthropic/claude-sonnet-4":  { "inputPerMTok": 3.00, "outputPerMTok": 15.00, "currency": "USD" },
-      // PLAN-0531 决策 #9：默认模型已换代到 mimo-v2.6-flash（mimo-v2.5 于 2026-10-21 10:00 北京时间下线）。
+      // 默认模型已换代到 mimo-v2.6-flash（mimo-v2.5 已下线）。
       // TODO: 小米官方费率待确认，0.00 为占位值，不得据此做成本分析。
       "xiaomi/mimo-v2.6-flash":     { "inputPerMTok": 0.00, "outputPerMTok": 0.00, "currency": "CNY" }
     }
@@ -138,32 +138,31 @@
     "instructions": "你是 xihe Agent，一个通用的 AI 助手。请用中文回答。你可以使用各种工具来帮助用户完成任务。",
     "useRegistry": "false",
     "useSupervisor": "false",
-    // PLAN-0679 B-1：下发请求六层指纹（provider 层请求体的系统模板/历史/本轮/工具/config/
+    // 下发请求六层指纹（provider 层请求体的系统模板/历史/本轮/工具/config/
     // 整体六层 hash + 计数/字节，无任何正文内容）落库开关；默认 true，工作区层可关。
-    // 与 PLAN-0666 的 context-policy.fingerprintEnabled 无联动。
+    // 与 context-policy.fingerprintEnabled 无联动。
     "providerRequestFingerprintEnabled": "true",
-    // PLAN-0308：系统工具（文件/命令等）的执行预算（秒）。CP 据此计算并进行下发；
-    // T3.1（2026-09-13）：预算上限 30 秒（per-call 与数据库配置同顶）；
+    // 系统工具（文件/命令等）的执行预算（秒）。CP 据此计算并进行下发；
+    // 预算上限 30 秒（per-call 与数据库配置同顶）；
     // 超过 30 秒的同步等待请改走异步 job（后台进程 + 轮询），不要调大预算。
     "systemToolTimeoutS": "30",
-    // PLAN-0308（决策 #31②）：单次工具返回的字节上限。调用方（模型）只能往小调；
+    // 单次工具返回的字节上限。调用方（模型）只能往小调；
     // 超出部分会被截断并标注 "[truncated to N bytes]"（当前无 artifact 留存，截断即丢）。
     "toolOutputLimitBytes": "4096",
-    // PLAN-0492：ChatRun 累计预算（轮数 / 累计耗时秒 / token；0 = 该维度不启用）。
+    // ChatRun 累计预算（轮数 / 累计耗时秒 / token；0 = 该维度不启用）。
     // 值键在 user/workspace 层可写；*Ceiling 硬上限仅 instance 层可写（0 = 不钳制），
     // 生效值 = ceiling > 0 ? min(值, ceiling) : 值；被钳制时记 run_budget_clamp 日志。
-    // token 默认值 2026-11-19 按用户裁定改为 500000，同批把硬上限抬到 1000000：
-    // 现役模型（DeepSeek/Qwen）1M 上下文下 40k 级预算不再有护栏意义；task-91 实测
+    // token 默认值 500000、硬上限 1000000：
+    // 现役模型（DeepSeek/Qwen）1M 上下文下 40k 级预算不再有护栏意义；实测
     // ≈6.8k token/次调用 ⇒ 500000 ≈ 73 次调用（旧 38303/51070 只有 ≈5.6 次，六次调用必炸）。
     // 上限必须高于值，否则 min(值, 上限) 会把 500000 钳回旧上限，改了等于没改。
-    // 旧标定出处 PLAN-0492 evidence/m0-token-calibration.md（p95=25535 / 15 runs）。
     "runMaxTurns": "25",
     "runMaxElapsedSeconds": "600",
     "runMaxTokens": "500000",
     "runMaxTurnsCeiling": "100",
     "runMaxElapsedSecondsCeiling": "3600",
     "runMaxTokensCeiling": "1000000",
-    // PLAN-0493：语义重复/无进展检测（观察窗口）阈值与窗口；escalate/window 的
+    // 语义重复/无进展检测（观察窗口）阈值与窗口；escalate/window 的
     // ceiling 仅 instance 层可写（0 = 不设上限）；loopExemptTools 只追加内置豁免
     // 清单（轮询/探活类工具），拒绝通配符。
     "loopRepeatWarn": "2",
@@ -199,7 +198,7 @@
     "levelCp": "debug",
     "levelRuntime": "debug",
     "levelUi": "debug",
-    // PLAN-0522：中央遥测中继开关（默认 false；还需部署侧 XIHE_TLM_URL/XIHE_TLM_INGEST_TOKEN）
+    // 中央遥测中继开关（默认 false；还需部署侧 XIHE_TLM_URL/XIHE_TLM_INGEST_TOKEN）
     "centralTelemetryEnabled": "false"
   }
 }

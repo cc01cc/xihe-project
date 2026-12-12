@@ -135,7 +135,7 @@
       "license": "MIT",
       "versionLabel": "2.2.0",
       "availability": "runtime_required",
-      "notes": "本地 stdio 安装由运行时管理器承接（task-1679）；本卡只登记元数据。"
+      "notes": "本地 stdio 安装由运行时管理器承接；本目录只登记元数据。"
     },
     {
       "id": "chrome-devtools",

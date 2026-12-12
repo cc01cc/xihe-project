@@ -1,5 +1,5 @@
-# W3 P0 keypath candidates (task-2106 / D-2035)
-# Source: G:/zeotmp/test-governance/host-classification.yaml (2026-12-08, p0=47)
+# W3 P0 keypath candidates
+# Source: host-classification of the full host suite (p0=47)
 # Format: e2e/real/<spec>.spec.ts<TAB>test title
 # These are candidates, not measured timings. 47 case entries cover 27 unique specs.
 e2e/real/approval-policy.spec.ts	@host PLAN-0337 Workspace approval mode is set in Settings and survives a reload
