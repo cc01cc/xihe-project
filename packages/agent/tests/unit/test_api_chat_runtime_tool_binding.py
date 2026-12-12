@@ -1,4 +1,4 @@
-"""task-1736 P0-3: no local image-generation face may be assembled."""
+"""No local image-generation face may be assembled."""
 
 from __future__ import annotations
 

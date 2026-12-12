@@ -1,5 +1,4 @@
-// L0 self-check for the PLAN-0540 deterministic fake LLM.
-//
+// Self-check for the deterministic fake LLM.
 // Starts the fixture on an ephemeral port, then exercises SSE tool-call turns,
 // the same-prompt-to-same-call loop shape, a text task, the missing-tool guard
 // and /__eval/state. Exits non-zero on the first failed assertion.

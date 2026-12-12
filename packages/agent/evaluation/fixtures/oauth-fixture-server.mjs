@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * PLAN-0540 T3.0: loopback OAuth authorization server for the invariant lane.
+ * Loopback OAuth authorization server for the invariant lane.
  *
  * CP starts the flow with PKCE S256 and exchanges the code with
  * `code_verifier`; CP requires a refresh token from the exchange. The access

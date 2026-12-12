@@ -1,8 +1,8 @@
 """Tests for xihe_agent.config_client — effective config sync, cache, and resolution.
 
-PLAN-0307 decisions #19 (layer encapsulation) / #37 (three layers server-side):
-the client fetches per-domain *effective* values from
-`GET /internal/v1/config/effective/{domain}` and never selects layers itself.
+The client never selects layers: it fetches per-domain *effective* values
+from `GET /internal/v1/config/effective/{domain}`, where CP merges
+`env > workspace > user > instance > default` server-side.
 """
 
 from unittest.mock import AsyncMock, MagicMock, patch
@@ -75,7 +75,7 @@ class TestConfigClientGet:
 
 
 class TestConfigClientGetDomain:
-    """PLAN-0307 T2.13: credentials left ConfigClient; domains are exposed raw."""
+    """ConfigClient exposes domains raw and holds no credentials."""
 
     def test_get_domain_returns_entries(self, client):
         client._effective_cache["model-config"] = {
@@ -115,7 +115,7 @@ class TestConfigClientGetBool:
 
 
 class TestConfigClientProvidersRemoved:
-    """PLAN-0307 T2.13: no provider/key cache on ConfigClient (decision #21).
+    """No provider/key cache on ConfigClient.
 
     Provider credentials are CP-owned; the Agent has no env-keyed registry.
     """
@@ -334,7 +334,7 @@ class TestConfigClientSync:
 
     @patch("httpx.AsyncClient")
     async def test_non_required_domain_transient_failure_keeps_previous_value(self, mock_httpx):
-        """CFG-2: a blip on a non-required domain must not drop its values."""
+        """A blip on a non-required domain must not drop its values."""
         mock_client = AsyncMock()
         mock_httpx.return_value.__aenter__.return_value = mock_client
 

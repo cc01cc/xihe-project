@@ -1,4 +1,4 @@
-"""PLAN-0629 M1-5: ``${xh.agent_memory}`` slot rendering.
+"""``${xh.agent_memory}`` slot rendering.
 
 Mirrors ``tests/unit/test_skill_catalog.py`` on purpose — the two slots share one seam
 (``api/chat.py#xh_context_slots``), one budget pool and one rendering discipline, so a divergence in the
@@ -123,7 +123,7 @@ def test_slot_value_is_carried_by_xh_context_slots() -> None:
     assert xh_context_slots()["agent_memory"] == ""
 
 
-# ── truncation must be visible to the model (D28-41) ─────────────────────────────────────
+# ── truncation must be visible to the model ───────────────────────────────────────────────
 
 
 def test_cp_truncation_puts_the_note_in_band() -> None:

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * PLAN-0540 T3.1: deterministic OpenAI-compatible model for the invariant lane.
+ * Deterministic OpenAI-compatible model for the invariant lane.
  *
  * The builtin `openai-chat-completions` template always requests `stream: true`,
  * so the fixture speaks SSE and follows the strict chunk shape `ApiSender`

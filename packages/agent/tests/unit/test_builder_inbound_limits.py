@@ -1,4 +1,4 @@
-"""PLAN-0670 T2c.1 — builder wiring: inbound caps log loudly, token budget stays the third line."""
+"""Builder wiring: inbound caps log loudly, token budget stays the third line."""
 
 from __future__ import annotations
 

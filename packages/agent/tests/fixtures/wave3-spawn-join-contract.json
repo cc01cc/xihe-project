@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "owner": "task-2274 (Agent side); CP join schema/wakeup/dispatch is task-2279",
+  "owner": "Agent side; CP join schema/wakeup/dispatch is owned by the control plane",
   "continuationChildResults": [
     {
       "toolCallId": "aaaaaaaa-1111-4111-8111-111111111111",

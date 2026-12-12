@@ -1,17 +1,17 @@
-"""task-110: hybrid context compaction — budget trigger, rollback switch, fact fidelity.
+"""Hybrid context compaction: budget trigger, rollback switch, fact fidelity.
 
-Card: internal/A03-xihe/handoff/open-cards-2026-11-19.md section task-110 (R1-R4).
-These tests pin the four readings that must hold without a live stack:
+The properties below are trigger behavior, fact fidelity, savings and failure handling.
+These tests pin the four properties that must hold without a live stack:
 
-- R1 (unit half): the switch and the trigger share one decision — 'off' never
-  prunes, 'overflow' prunes exactly like before, 'budget' only above 0.8x window.
+- the switch and the trigger share one decision -- 'off' never
+  prunes, 'overflow' prunes on overflow, 'budget' only above 0.8x window.
   The real long run is a separate live reading.
-- R2: the fact triple (tool calls / approval ids / file paths) is identical before
+- the fact triple (tool calls / approval ids / file paths) is identical before
   and after, and an injected pruner that drops a tool_call_id makes the assertion
   go red (revert) instead of passing quietly.
-- R3: savings are computable (compacted history is strictly smaller) and a run
+- savings are computable (compacted history is strictly smaller) and a run
   below the budget trigger saves exactly 0 and reports applied=False.
-- R4: a pruner exception or a fidelity mismatch is never a silent downgrade — the
+- a pruner exception or a fidelity mismatch is never a silent downgrade -- the
   outcome is reverted, the original history is returned, and the reason is on the
   outcome so the caller can put it on the 'context.prune' event.
 """
@@ -144,7 +144,7 @@ def test_budget_mode_at_threshold_prunes_and_saves() -> None:
     assert outcome.triggered is True
     assert outcome.applied is True
     saved = _chars(history) - _chars(outcome.messages)
-    # R3: savings are measured, not assumed — the body shrinks to the bare mask
+    # Savings are measured, not assumed -- the body shrinks to the bare mask
     # (this body holds no facts, so no stub is appended).
     assert saved == len(big) - len(MASK_PLACEHOLDER), "R3: savings must be measurable"
     assert saved > 0
@@ -179,7 +179,7 @@ def test_fact_triple_survives_pruning() -> None:
 
 
 def test_missing_tool_call_id_makes_the_assertion_red() -> None:
-    """R2 counter-example: an injected pruner drops one tool_call_id -> revert."""
+    """Counter-example: an injected pruner drops one tool_call_id -> revert."""
 
     big = "r" * (TOOL_RESULT_MASK_CHARS + 10)
     history = _history([big])
@@ -261,7 +261,7 @@ def test_render_fact_stub_is_none_without_facts() -> None:
 
 
 def test_mask_without_fact_stub_keeps_the_bare_placeholder() -> None:
-    """The pre-task-110 mask shape is unchanged when no fact_stub is injected."""
+    """The mask shape is unchanged when no fact_stub is injected."""
 
     big = "t" * (TOOL_RESULT_MASK_CHARS + 10)
     history = _history([big])

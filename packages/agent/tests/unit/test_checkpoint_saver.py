@@ -456,7 +456,7 @@ def test_async_unsafe_checkpoint_latches_out_all_later_writes(monkeypatch: pytes
 def test_async_put_writes_persists_control_channel_none_like_sync(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Regression (PLAN-0510 async/sync parity): control-channel writes may carry
+    """Regression guard: control-channel writes may carry
     ``None`` scheduler values. Async ``aput_writes`` must persist them verbatim
     (mirroring sync ``put_writes``) instead of raising
     ``CheckpointStoreError("Checkpoint value has no checkpoint-safe projection")``,
@@ -1180,7 +1180,7 @@ def test_unknown_values_and_checkpoint_channels_fail_closed() -> None:
 
 
 def test_checkpoint_projection_accepts_langgraph_interrupt_node() -> None:
-    """PLAN-0510 A类修复：续跑恢复被中断的任务时，LangGraph 会在 versions_seen 里写入内部
+    """续跑恢复被中断的任务时，LangGraph 会在 versions_seen 里写入内部
     伪节点 __interrupt__；白名单必须接受它，否则续跑写 checkpoint 直接报 unsupported node。"""
     saver = _saver()
     checkpoint = empty_checkpoint()
@@ -1277,7 +1277,7 @@ def test_async_put_writes_accepts_only_checkpoint_safe_message_channel(
 def test_framework_scheduling_channel_is_skipped_without_failing_the_write(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """PLAN-0510 A+（用户 2026-10-16 裁定）：LangGraph 内部调度通道 __pregel_tasks（值为 Send，
+    """LangGraph 内部调度通道 __pregel_tasks（值为 Send，
     即"下一步派哪些任务"）不写入 checkpoint——与设计里已置空的 `pending_sends` 同类，恢复时由
     框架按图状态重算；同时不得触发 unsafe 抑制，其余安全写入照常持久化。"""
     saver = _saver()

@@ -1,4 +1,4 @@
-"""PLAN-0342 M1 unit tests: L0/L2 extraction, dedup record, sorting and budgets."""
+"""L0/L2 extraction, dedup record, sorting and budgets."""
 
 import json
 
@@ -38,7 +38,7 @@ def _diag(
     )
 
 
-# ── L0 命中与锚定（T0.4 冻结样本集） ─────────────────────────────────────────
+# ── L0 命中与锚定（冻结样本集） ───────────────────────────────────────────────
 
 
 def test_l0_hit_with_column_and_kind_from_command():

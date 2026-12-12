@@ -1,7 +1,7 @@
 """
 T2 stub integration test for Agent ↔ CP ConfigClient (effective contract).
 
-PLAN-0307 decision #19: the Agent fetches layer-less effective values from
+The Agent fetches layer-less effective values from
 `GET /internal/v1/config/effective/{domain}`; CP performs the
 `env > workspace > user > instance > default` merge server-side.
 

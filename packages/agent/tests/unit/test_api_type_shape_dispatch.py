@@ -1,4 +1,4 @@
-"""task-1198: apiType branching keys off wire shape, never the registry id.
+"""apiType branching keys off wire shape, never the registry id.
 
 Counterproof for the shape refactor: an api type with an arbitrary,
 unregistered id but the same shape must behave exactly like its registry
@@ -55,7 +55,7 @@ def test_registry_shapes_are_named_not_inferred() -> None:
 
 
 def test_renamed_responses_id_leaves_no_alias_behind() -> None:
-    """task-1199 + D-1953: the old id is replaced outright; nothing resolves it any more.
+    """The old id is replaced outright; no alias resolves it.
 
     The registry set is asserted exactly, so an alias cannot be reintroduced without failing here
     (the old literal is deliberately not spelled in this file).

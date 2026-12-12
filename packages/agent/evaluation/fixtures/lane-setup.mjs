@@ -1,11 +1,10 @@
 #!/usr/bin/env node
-// PLAN-0540 T3.0: deterministic evaluation lane lifecycle (setup / teardown / status / run).
-//
+// Deterministic evaluation lane lifecycle (setup / teardown / status / run).
 // The lane is local and deterministic, not offline: it still needs a live CP,
 // Agent and Runtime. It swaps the instance LLM profile to a loopback fake LLM,
-// registers the PLAN-0532 MCP fixture through the CP OAuth broker, and restores
+// registers the evaluation MCP fixture through the CP OAuth broker, and restores
 // every mutation on teardown.
-//
+
 // Safety:
 //   - admin password only from XIHE_DEV_ADMIN_PASSWORD; no token/password is
 //     written to state, stdout, argv or logs.
@@ -14,7 +13,7 @@
 //   - teardown restores the instance profile before deleting the connection
 //     (delete runs cleanupProfiles), deletes eval sessions before it, and leaves
 //     a tornDown state file for the next setup.
-//
+
 // Env (all optional except the password):
 //   XIHE_EVAL_CP_URL             default http://127.0.0.1:12651 (stack-3)
 //   XIHE_DEV_ADMIN_PASSWORD      required for setup/teardown/run
@@ -28,7 +27,7 @@
 //   XIHE_EVAL_MCP_PORT           default 12761
 //   XIHE_EVAL_LLM_MODEL          default eval-fake-model
 //   XIHE_EVAL_CONNECTION_KEY     default eval-fake-llm
-//   XIHE_EVAL_PRINCIPAL_NAME     default eval0540-agent
+//   XIHE_EVAL_PRINCIPAL_NAME     default: a lane-scoped eval agent
 //   XIHE_EVAL_RUN_MAX_TURNS      default 2
 //   XIHE_EVAL_STATE_FILE         default <repo>/.local/evaluation/lane-state.json
 //   XIHE_EVAL_REAL_PROVIDER      default xiaomi (behavior lane)
@@ -36,7 +35,7 @@
 //   XIHE_EVAL_REAL_MODEL         default mimo-v2.6-flash
 //   XIHE_EVAL_REAL_BASE_URL      default https://api.xiaomimimo.com/v1
 //   XIHE_XIAOMI_API_KEY          required when behavior-setup creates the connection
-//
+
 // Usage:
 //   node packages/agent/evaluation/fixtures/lane-setup.mjs setup
 //   node packages/agent/evaluation/fixtures/lane-setup.mjs behavior-setup
@@ -73,9 +72,9 @@ const CFG = {
     model: envValue("XIHE_EVAL_LLM_MODEL", "eval-fake-model"),
     llmBaseUrl: `http://127.0.0.1:${Number(envValue("XIHE_EVAL_LLM_PORT", "12762"))}/v1`,
     connectionKey: envValue("XIHE_EVAL_CONNECTION_KEY", "eval-fake-llm"),
-    // PLAN-0553: a connection without a credential cannot issue a run lease any more,
-    // so the fake provider connection is created with a throwaway key (the fixture
-    // server ignores Authorization). Not a real secret.
+    // A connection without a credential cannot issue a run lease, so the fake
+    // provider connection is created with a throwaway key (the fixture server
+    // ignores Authorization). Not a real secret.
     llmApiKey: envValue("XIHE_EVAL_LLM_API_KEY", "eval-fake-llm-not-a-secret"),
     principalName: envValue("XIHE_EVAL_PRINCIPAL_NAME", "eval0540-agent"),
     runMaxTurns: Number(envValue("XIHE_EVAL_RUN_MAX_TURNS", "2")),
@@ -180,11 +179,11 @@ async function http(method, path, { token, body, timeoutMs = 20000, redirect = "
     const url = path.startsWith("http") ? path : `${CFG.cpUrl}${path}`;
     const headers = { Accept: "application/json" };
     if (token) headers.Authorization = `Bearer ${token}`;
-    // PLAN-0622: workspace-layer config writes must name the workspace explicitly — the CP's
+    // Workspace-layer config writes must name the workspace explicitly -- the CP's
     // "first active membership" fallback is a read convenience only and still answers 409
-    // WORKSPACE_CONTEXT_REQUIRED on those. PLAN-0750 M1: an agent-principal create without the
-    // header is the user-level door (CREATE_OWN_AGENT => 201, missing atom => 403), so this
-    // helper sends the header to take the workspace door, never to dodge a precondition.
+    // WORKSPACE_CONTEXT_REQUIRED on those. An agent-principal create without the
+    // header is the user-level door (CREATE_OWN_AGENT => 201, missing atom => 403), so
+    // this helper sends the header to take the workspace door, never to dodge a precondition.
     if (workspaceId) headers["X-Workspace-Id"] = workspaceId;
     if (body !== undefined) headers["Content-Type"] = "application/json";
     const response = await fetch(url, {
@@ -435,14 +434,14 @@ const PRINCIPAL_TOOL_ATOMS = [
 ];
 
 /**
- * PLAN-0610 T1.6 (V87/V88) retired `grants.source='direct'`: the narrowed
- * `ck_grants_source` rejects the insert and `GrantSources.EVALUATION_SOURCES`
- * no longer evaluates that source, so a seeded row would be inert even if the
- * DB accepted it. On such a schema the lane's authorization comes from the
- * subject's role bindings (materialized as `source='role'` by
- * RoleGrantMaterializer) plus the Workspace agent cap written by
- * `ensurePrincipalBinding` — the two seeds below would only be a second
- * mechanism that no longer participates in a decision.
+ * The narrowed `ck_grants_source` rejects `grants.source='direct'` and
+ * `GrantSources.EVALUATION_SOURCES` does not evaluate that source, so a
+ * seeded row would be inert even if the DB accepted it. On such a schema the
+ * lane's authorization comes from the subject's role bindings (materialized
+ * as `source='role'` by RoleGrantMaterializer) plus the Workspace agent cap
+ * written by `ensurePrincipalBinding` -- the two seeds below would be a
+ * second mechanism that decides nothing, so seeding it would only describe
+ * a path no decision reads.
  */
 function directGrantSeedingSupported() {
     let definition = "";
@@ -451,7 +450,7 @@ function directGrantSeedingSupported() {
             "SELECT pg_get_constraintdef(oid) FROM pg_constraint WHERE conname='ck_grants_source';",
         );
     } catch {
-        // No readable constraint (legacy schema): keep the historical seeding.
+        // Constraint text unreadable on this schema: treat direct seeding as supported.
         return true;
     }
     if (!definition) return true;
@@ -654,9 +653,9 @@ async function ensureConnection(state, session) {
         state.connection = { id: existing.id, key: CFG.connectionKey, createdBySetup: false };
         saveState(state);
         log(`connection adopted ${existing.id} (pre-existing, kept on teardown)`);
-        // PLAN-0553/0585 moved provider keys into the credentials domain: a connection
-        // row without a credential can no longer issue a run lease (`CredentialNotFoundException`
-        // -> CHAT_EXECUTION_FAILED). The fake LLM ignores the key, but the row must hold one.
+        // Provider keys live in the credentials domain: a connection row without a
+        // credential cannot issue a run lease (`CredentialNotFoundException` ->
+        // CHAT_EXECUTION_FAILED). The fake LLM ignores the key, but the row must hold one.
         if (existing.hasKey !== true) {
             check(
                 await cp(session, "PATCH", `/api/v1/provider-connections/${existing.id}`, {
@@ -677,7 +676,7 @@ async function ensureConnection(state, session) {
                 label: `PLAN-0540 eval fake LLM (${CFG.stackId})`,
                 scope: "WORKSPACE",
                 baseUrl: CFG.llmBaseUrl,
-                // PLAN-0553: the run lease reads the credentials domain, so even the
+                // The run lease reads the credentials domain, so even the
                 // loopback fake LLM needs a (throwaway) key stored with the connection.
                 apiKey: CFG.llmApiKey,
                 modelDiscovery: "manual",
@@ -712,7 +711,7 @@ async function verifyRealConnection(state, session) {
     log(`real connection ready ${state.realProvider.id}`);
 }
 
-/** The behavior lane uses a real provider; 0532's connection was deleted at cleanup. */
+/** The behavior lane uses a real provider; the evaluation lane's connection is deleted at cleanup. */
 async function ensureRealConnection(state, session) {
     const knownId = state.realProvider?.id;
     const connections = await listConnections(session);

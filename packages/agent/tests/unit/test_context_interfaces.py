@@ -293,13 +293,13 @@ def test_agent_context_apply_compaction():
         created_at=datetime.now(UTC),
     )
     ctx.apply_event(event)
-    # PLAN-0341 T1.4 (V4): summary is SUM-only — never injected into messages.
+    # Summary is SUM-only -- never injected into messages.
     assert all(m.role != "system" or "summary of conversation" not in m.content for m in ctx.messages)
     assert all(m.content != "summary of conversation" for m in ctx.messages)
     # Keep-recent tail is retained verbatim.
     assert any(m.content == "turn-11" for m in ctx.messages)
     assert not any(m.content == "turn-0" for m in ctx.messages)
-    # PLAN-0340: L1 half survives compaction.
+    # L1 half survives compaction.
     assert ctx.epoch is not None
     assert ctx.epoch.source_hash == "keep-me"
     assert ctx.epoch.l1_rendered == "<system-reminder>rules</system-reminder>"
@@ -308,7 +308,7 @@ def test_agent_context_apply_compaction():
 
 
 def test_agent_context_apply_manual_compaction():
-    """PLAN-0410 D7-B1=C: the branch-targeted manual type applies identically."""
+    """The branch-targeted manual type applies identically."""
     ctx = AgentContext.empty("session-1")
     for i in range(12):
         ctx.messages.append(TextMessage(role="human", content=f"turn-{i}"))
@@ -382,7 +382,7 @@ def test_agent_context_from_events():
     assert ctx.messages[1].role == "ai"
 
 
-# --- PLAN-0416 D2: "no epoch" must read the same on every recovery path ---
+# --- "no epoch" must read the same on every recovery path ---
 
 # CP's emptyContextSlots() emits exactly these seven keys for a branch that
 # never established a baseline (ContextProjectionService.emptyContext).
@@ -396,7 +396,7 @@ _CP_PLACEHOLDER_EPOCH = {
     "sources": [],
 }
 
-# The same absence, plus the keys a richer legacy snapshot carries as empty:
+# The same absence, plus the keys a richer snapshot carries as empty:
 # none of them may count as content either.
 _EXTENDED_EMPTY_EPOCH = {
     **_CP_PLACEHOLDER_EPOCH,
@@ -461,7 +461,7 @@ def test_from_snapshot_tolerates_non_dict_epoch():
 
 
 def test_no_epoch_reads_the_same_on_replay_and_restore():
-    """T2.4/V13: both recovery paths must report the same absent-epoch value."""
+    """Both recovery paths must report the same absent-epoch value."""
     replayed = AgentContext.empty("session-1")
     replayed.apply_event(
         Event(

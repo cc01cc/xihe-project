@@ -1,11 +1,11 @@
-"""task-27 / Q-45: CONTEXT_OVERFLOW must be reachable through the real chain.
+"""CONTEXT_OVERFLOW must be reachable through the real chain.
 
-The card forbids a "point patch" proof: the test drives the real ``ApiSender``
+The proof must be end-to-end: the test drives the real ``ApiSender``
 against a real loopback HTTP server that answers with the provider's own error
 body, through the real ``ApiChatModel``, into the real ``LangGraphRunner``, and
 asserts the *terminal* event the CP consumes. Nothing here mocks the classifier:
-if the classification were still ``status == 400 -> LLM_REQUEST_REJECTED``, the
-first test fails on the code, not on a helper's return value.
+a wrong ``status == 400 -> LLM_REQUEST_REJECTED`` mapping fails on the
+first test, on the code, not on a helper's return value.
 """
 
 from __future__ import annotations

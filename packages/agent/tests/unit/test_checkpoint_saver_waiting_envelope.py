@@ -1,6 +1,6 @@
-"""G3-a 判据 2 / A5 — waiting-run checkpoints persist; the latch stays for others.
+"""G3-a 判据 2 -- waiting-run checkpoints persist; the latch stays for others.
 
-checkpoint_saver mechanism is UNCHANGED (draft A5: tests only). These tests prove:
+checkpoint_saver mechanism is UNCHANGED (tests only). These tests prove:
 * a waiting AI message (ask_user / request_approval tool call, answer not yet
   arrived) passes the checkpoint projection and reaches the CP PUT — no
   CheckpointUnsafeStateError, no _unsafe_state_seen latch;

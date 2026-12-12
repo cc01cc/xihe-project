@@ -290,7 +290,7 @@ async def test_coordinator_reject_transition_preserves_payload_and_raises():
 
 @pytest.mark.asyncio
 async def test_coordinator_reject_carries_bounded_feedback_to_terminal_error():
-    """PLAN-0328 M1: rejection feedback travels CP→Agent and surfaces in the terminal error."""
+    """Rejection feedback travels CP→Agent and surfaces in the terminal error."""
     coordinator = ApprovalCoordinator(timeout_seconds=1)
     published: list[dict] = []
     context = _make_context("session-reject-feedback")
@@ -580,7 +580,7 @@ async def test_event_sink_is_called_before_entering_wait():
     assert waiting_sink.await_count == 1
 
 
-# --- PLAN-292 M1: canonical arguments hash (CP grant matching) ---
+# --- canonical arguments hash (CP grant matching) ---
 
 
 def test_canonical_hash_matches_cp_vector():
@@ -624,7 +624,7 @@ def test_canonical_hash_is_input_format_independent():
 
 
 def test_hash_covers_full_arguments_beyond_preview_limit():
-    """PLAN-292 H1 regression: >500-char arguments must hash the FULL canonical
+    """>500-char arguments must hash the FULL canonical
     form so CP can match after preview truncation."""
     big_content = "x" * 2000
     details = json.dumps(
@@ -642,7 +642,7 @@ def test_hash_covers_full_arguments_beyond_preview_limit():
 
 
 # ---------------------------------------------------------------------------
-# PLAN-0323 A-1: task cancellation must clean up pending approvals
+# task cancellation must clean up pending approvals
 # ---------------------------------------------------------------------------
 
 
@@ -694,7 +694,7 @@ async def test_cancellation_during_publish_cleans_pending_state():
 
 
 # ---------------------------------------------------------------------------
-# PLAN-0328 T1.9: external (CP-gate) waiter registered via await_external
+# External (CP-gate) waiter registered via await_external
 # ---------------------------------------------------------------------------
 
 

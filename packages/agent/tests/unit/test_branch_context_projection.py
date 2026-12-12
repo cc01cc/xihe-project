@@ -1,4 +1,4 @@
-"""PLAN-0410 T2.3/T2.4: branch-aware context projection input for the Agent.
+"""Branch-aware context projection input for the Agent.
 
 Covers: the snapshot request carries the CP-validated branch selectors; the
 loaded `AgentContext`/`RunnerConfig` consume the CP-given branch; run-scoped
@@ -89,7 +89,7 @@ def _context_with_run(branch_id: str = "") -> AgentContext:
 
 
 # ---------------------------------------------------------------------------
-# T2.3: snapshot request + AgentContext/RunnerConfig consume the CP branch
+# Snapshot request + AgentContext/RunnerConfig consume the CP branch
 # ---------------------------------------------------------------------------
 
 
@@ -202,7 +202,7 @@ async def test_runner_branch_mismatch_fails_closed():
 
 
 # ---------------------------------------------------------------------------
-# T2.3: run-scoped writers carry correlation_id=runId
+# Run-scoped writers carry correlation_id=runId
 # ---------------------------------------------------------------------------
 
 
@@ -282,7 +282,7 @@ async def test_prompt_admitted_without_run_id_writes_no_correlation():
 
 
 # ---------------------------------------------------------------------------
-# T2.3: required EventStore write failures converge the run to failure
+# Required EventStore write failures converge the run to failure
 # ---------------------------------------------------------------------------
 
 
@@ -325,7 +325,7 @@ async def test_assistant_append_failure_converges_run_after_usage():
 
 
 # ---------------------------------------------------------------------------
-# T2.4: branch A / branch B input isolation — BOTH directions
+# Branch A / branch B input isolation -- BOTH directions
 # ---------------------------------------------------------------------------
 
 

@@ -1,4 +1,4 @@
-"""task-925 — CP URL precedence + all-default readiness guard.
+"""CP URL precedence + all-default readiness guard.
 
 Two fake-green shapes this file pins:
 

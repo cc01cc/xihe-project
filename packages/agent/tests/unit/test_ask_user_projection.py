@@ -71,7 +71,7 @@ async def test_framework_rejects_string_input_without_executing():
 
 
 def test_framework_optional_default_is_injected_and_adapter_filters_it():
-    """task-113: pin the upstream behavior behind the window-2 ask_user crash.
+    """Pin the upstream behavior behind the window-2 ask_user crash.
 
     LangChain fills an omitted optional field with the Pydantic default (None),
     so the strict checkpoint-safe projection would reject a call whose raw args
@@ -89,7 +89,7 @@ def test_framework_optional_default_is_injected_and_adapter_filters_it():
 
 @pytest.mark.asyncio
 async def test_pre_fix_framework_default_becomes_structured_error(monkeypatch):
-    """The pre-task-143 path now ends as an error ToolMessage, not a ValueError."""
+    """This path ends as an error ToolMessage, not a ValueError."""
     tool, adapter, published, _ready = _adapter()
     tool.execute = AsyncMock()
     monkeypatch.setattr(LCToolAdapter, "_parse_input", BaseTool._parse_input)

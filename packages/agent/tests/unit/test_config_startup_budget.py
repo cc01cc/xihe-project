@@ -1,4 +1,4 @@
-"""PLAN-0632 D32-27 Step 1 — the Agent's startup config-sync budget.
+"""The Agent's startup config-sync budget.
 
 Two contracts, both machine-checked here:
 
@@ -8,9 +8,9 @@ Two contracts, both machine-checked here:
    is a pair of explicit constants passed from `main._sync_config(reason="startup")`, and these
    tests fail if a future change goes back to calling `sync_with_retry()` bare.
 
-2. **A CP that is not up costs seconds, not a minute.** Measured before the change (PLAN-0632
-   T1, packaged Agent): 58.46 s of retry ladder before the Agent degrades, which the user sees
-   as a hung program. With the startup budget the same failure must land under 15 s.
+2. **A CP that is not up costs seconds, not a minute.** Measured on a packaged
+   Agent, the retry ladder spent 58.46 s before the Agent degraded, which the user
+   perceives as a hung program. The startup budget must land the same failure under 15 s.
 
 No real stack is needed: the "CP" here is a local socket that accepts TCP and never answers
 (black hole), which is exactly what an unreachable CP looks like to httpx.
@@ -94,7 +94,7 @@ async def test_periodic_refresh_keeps_the_shared_defaults(monkeypatch):
 
 
 def test_shared_defaults_are_untouched():
-    """The Lead's hard acceptance: the shared `max_retries = 3` default must still be 3."""
+    """Hard acceptance: the shared `max_retries = 3` default must still be 3."""
     signature = inspect.signature(ConfigClient.sync_with_retry)
     assert signature.parameters["max_retries"].default == 3, "the shared retry default must stay 3"
     assert "timeout" not in signature.parameters, "the shared retry entry must not grow a budget kwarg"
@@ -201,7 +201,7 @@ def test_verdict_distinguishes_cp_not_listening_from_cp_hung():
 
 
 # --------------------------------------------------------------------------------------
-# PLAN-0632 D32-27 Step 1.5: all process domains are fetched concurrently.
+# All process domains are fetched concurrently.
 # --------------------------------------------------------------------------------------
 
 

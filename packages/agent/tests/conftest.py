@@ -29,7 +29,7 @@ def pytest_configure(config):
 def config_ready_baseline() -> Iterator[None]:
     """Unit/integration tests never run the lifespan, so config is "already loaded".
 
-    PLAN-0632 D32-27 Step 2 gates chat on `config_state`: the real process reaches READY during
+    Chat admission gates on `config_state`: the real process reaches READY during
     the lifespan startup sync, which `TestClient` does not run. Without this baseline every chat
     test would attempt a real CP sync (and fail closed, correctly, but for the wrong reason).
 

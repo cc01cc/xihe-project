@@ -1,6 +1,6 @@
-"""PLAN-0632 D32-27 Step 2 — `configState` machine + single-flight lazy load.
+"""`configState` machine + single-flight lazy load.
 
-The four contracts (the Lead's list, in order):
+The four contracts, in order:
 
 1. health does **not** report ready while config is not usable (`configState` != `ready`);
 2. two concurrent requests trigger **exactly one** load (counted, not assumed);
@@ -49,7 +49,7 @@ BAD_REPORT: dict[str, Any] = {
     "refreshed": False,
     "degraded": ["model-config"],
 }
-# task-925: a reachable CP that has nothing configured answers `ok` with every
+# A reachable CP that has nothing configured answers `ok` with every
 # domain still `source=default`. This is the fake-green shape the guard targets.
 DEFAULT_ONLY_REPORT: dict[str, Any] = {
     "ok": True,
@@ -248,14 +248,14 @@ def test_periodic_blip_does_not_demote_a_ready_process():
 
 
 def test_all_default_report_is_never_usable():
-    """task-925: reachable CP + all-default domains must not count as loaded config."""
+    """Reachable CP + all-default domains must not count as loaded config."""
     assert report_is_usable(OK_REPORT) is True
     assert report_is_usable(DEFAULT_ONLY_REPORT) is False
     assert report_is_usable(BAD_REPORT) is False
 
 
 def test_startup_load_counts_one_config_state_load():
-    """task-925: startup is a real load; `configStateLoads` must not stay 0."""
+    """Startup is a real load; `configStateLoads` must not stay 0."""
     config_state.note_startup_result(OK_REPORT)
     assert config_state.snapshot()["loads"] == 1
 
@@ -265,7 +265,7 @@ def test_startup_load_counts_one_config_state_load():
 
 
 def test_periodic_refresh_promotes_pending_to_ready_after_cp_recovers():
-    """task-925 P0: startup lost the CP race; a later successful poll must heal READY."""
+    """Startup lost the CP race; a later successful poll must heal READY."""
     config_state.note_startup_result(BAD_REPORT)
     assert config_state.get_state() is ConfigState.PENDING
 
@@ -277,7 +277,7 @@ def test_periodic_refresh_promotes_pending_to_ready_after_cp_recovers():
 
 
 def test_periodic_refresh_all_default_does_not_promote():
-    """task-925: recovering the CP transport is not recovering the business config."""
+    """Recovering the CP transport is not recovering the business config."""
     config_state.note_startup_result(BAD_REPORT)
     note_refresh_result(DEFAULT_ONLY_REPORT)
     assert config_state.get_state() is ConfigState.PENDING
@@ -290,7 +290,7 @@ def test_periodic_refresh_never_demotes_ready_and_keeps_revision_on_default():
     assert config_state.snapshot()["revision"] == "rev-123", "last known good report wins"
 
 
-# ── PLAN-0632 收尾补强（2026-11-05）：把 D32-27 的两条验收口径量化 ────────────────────
+# ── 收尾补强：把两条验收口径量化 ────────────────────────────────────────────────
 # ① 并发 N 个首访问只产生 1 次加载（N=100，计数而非假设）；
 # ② CP 重启期间是 degraded 且可自愈，不是永久卡死（连续失败各自只多 1 次加载，CP 回来后
 #    下一次请求再 +1 次即恢复 READY）；③ READY 期间 CP 重启不把进程拉回 degraded（沿用

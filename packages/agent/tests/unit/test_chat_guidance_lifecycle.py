@@ -1,4 +1,4 @@
-"""PLAN-0543 D3: one GuidanceConsumer per Run, closed exactly once.
+"""One GuidanceConsumer per Run, closed exactly once.
 
 Before this fix the consumer was built inline in `RunnerConfig` and its
 `httpx.AsyncClient` leaked on every run. These tests pin the finally contract:

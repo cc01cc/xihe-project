@@ -69,7 +69,7 @@ def test_renderer_escaping_once_and_order(type_id):
 
 
 def test_openai_responses_is_the_only_id_for_the_responses_shape():
-    """task-1199 + D-1953: the Responses id was replaced outright; no alias is resolvable."""
+    """The Responses id is the only id; no alias is resolvable."""
     primary = chat_type("openai-responses", 1)
     assert primary.shape == "responses"
     assert primary.input_field == "input"
@@ -183,7 +183,7 @@ async def recorder(payload, *, status=200, stream=False, disconnect=False, hold=
 
 @asynccontextmanager
 async def cp_recorder(payload, *, status=200, stream=True):
-    """Fake CP dispatch endpoint (task-1202 / D-1956).
+    """Fake CP dispatch endpoint.
 
     The chat route posts ``{runId, apiTypeId, apiTypeVersion, connectionRevision,
     bodyBase64}`` to CP and never touches a provider. This stands in for CP: it
@@ -391,10 +391,10 @@ async def test_openai_stream_null_role_and_content_keepalive_tolerated():
 
 
 async def test_openai_stream_reasoning_content_is_emitted_as_reasoning():
-    """PLAN-0761 (BL-555): OpenAI-compatible reasoning models (DeepSeek-R1, QwQ,
-    MiMo, GLM-think, ...) deliver the thinking chain in `reasoning_content`. Before
-    this the whole non-Anthropic route had no reasoning carrier at all, so the
-    thinking block was lost on every provider except Anthropic.
+    """OpenAI-compatible reasoning models (DeepSeek-R1, QwQ,
+    MiMo, GLM-think, ...) deliver the thinking chain in `reasoning_content`; that
+    field is the only reasoning carrier outside the Anthropic route, so without it
+    the thinking block would be lost.
     """
     payload = (
         'data: {"choices":[{"index":0,"delta":{"role":"assistant","reasoning_content":"think"}}]}\n\n'
@@ -416,7 +416,7 @@ async def test_openai_stream_reasoning_content_is_emitted_as_reasoning():
 
 
 async def test_openai_stream_non_string_reasoning_content_is_rejected():
-    """PLAN-0761 (BL-555): `reasoning_content` is optional but, when present, a
+    """`reasoning_content` is optional but, when present, a
     non-string shape is a provider contract break — never silently dropped."""
     payload = (
         'data: {"choices":[{"index":0,"delta":{"role":"assistant","reasoning_content":7}}]}\n\n'
@@ -526,9 +526,9 @@ async def test_single_attempt_failures(payload, status, stream, disconnect, code
         assert "must-never-log-body" not in str(error.value)
 
 
-# task-111 (D-206): provider-native tool_call arguments truncation. Fixtures are
-# the verbatim half-JSON argument strings reconstructed from PG response_body
-# of runs cc3d2fba / ffd84a82 (frame data lines, delta.tool_calls[].index join).
+# Provider-native tool_call arguments truncation. Fixtures are
+# verbatim half-JSON argument strings from recorded response bodies
+# (frame data lines, delta.tool_calls[].index join).
 _TRUNCATED_ARGUMENTS_FIXTURES = [
     '{"path": "README.md", "rootId": ',
     '{"path": "README.md", "limit": ',
@@ -675,7 +675,7 @@ def snapshot_request(type_id):
         "connectionRevision": 2,
         "credentialLease": "fixture-only",
         "toolMode": "none",
-        # PLAN-0416 T3.1: instructions are CP-owned; the Agent has no fallback.
+        # Instructions are CP-owned; the Agent has no fallback.
         "instructions": "Use the CP-selected instructions only.",
         "runConfig": {"values": {}, "digest": "digest-fixture", "boundsRevision": "bounds-fixture"},
         "contextTemplateSnapshot": {
@@ -776,9 +776,9 @@ async def test_chat_route_uses_product_model_and_safe_terminal(monkeypatch, type
         assert captures[0][2]["model"] == "fixture"
         assert captures[0][1]["x-request-id"] == "request-fixture"
         assert {call.args[0].type for call in append.await_args_list} >= {"prompt.admitted", "assistant.responded"}
-        # D-1956: chat egress is CP-mediated — the per-run token authorises the
+        # Chat egress is CP-mediated -- the per-run token authorises the
         # dispatch, the provider credential never leaves CP, and the envelope
-        # carries byte-identical bytes (task-1201 parity).
+        # carries byte-identical bytes (same request, same bytes).
         assert seen_headers[0]["x-xh-run-lease"].startswith("xhlease.v1.")
         assert "authorization" not in seen_headers[0]
         assert "x-api-key" not in seen_headers[0]
@@ -800,7 +800,7 @@ async def test_chat_route_uses_product_model_and_safe_terminal(monkeypatch, type
             "CONTEXT_BUILD_FAILED",
         ),
         (lambda data: data["contextTemplateSnapshot"].update(apiTypeVersion=2), "PROVIDER_API_TYPE_UNSUPPORTED"),
-        # PLAN-0416 T3.1: instructions are CP-owned; no process fallback.
+        # Instructions are CP-owned; no process fallback.
         (lambda data: data.pop("instructions"), "BASELINE_UNAUTHORIZED"),
         (lambda data: data.update(instructions="   "), "BASELINE_UNAUTHORIZED"),
         (lambda data: data.update(instructions=42), "BASELINE_UNAUTHORIZED"),
@@ -1024,7 +1024,7 @@ async def test_real_runner_tool_loop_single_execution_and_native_suffix(type_id,
         assert len([event for event in events if event.type == "tool_call"]) == 1
         tool_results = [event for event in events if event.type == "tool_result"]
         assert len(tool_results) == 1
-        # task-988：presentation 面拿到有界投影正文（不是信封、不是占位符）。
+        # presentation 面拿到有界投影正文（不是信封、不是占位符）。
         assert tool_results[0].data["result"] == "tool-result"
         assert "untrusted-tool-output" not in tool_results[0].data["result"]
         from xihe_agent.interfaces.tool import UNSAFE_DURABLE_TOOL_RESULT_PLACEHOLDER
@@ -1114,8 +1114,8 @@ def test_durable_native_bounds_type_mismatch_and_oversize(type_id):
 
 @pytest.mark.parametrize("type_id", TYPES)
 def test_durable_native_carrier_masks_acquire_credential_output(type_id):
-    """PLAN-0497 I5 (wave review): the durable replay carrier must never carry the
-    delivered credential value — acquire_credential outputs keep their dedicated
+    """The durable replay carrier must never carry the
+    delivered credential value -- acquire_credential outputs keep their dedicated
     placeholder and all other tool outputs are withheld across API-type families."""
     from xihe_agent.adapters.api_chat_model import durable_native_carrier
     from xihe_agent.interfaces.tool import CREDENTIAL_DELIVERED_PLACEHOLDER, UNSAFE_DURABLE_TOOL_RESULT_PLACEHOLDER
@@ -1226,7 +1226,7 @@ def test_native_carrier_partial_fields_rejected(carrier):
         message_from_dict({"role": "ai", "content": "final", **carrier})
 
 
-# --- PLAN-0416 T2.3: native-body budget estimate + provider usage truth ---
+# --- native-body budget estimate + provider usage truth ---
 
 
 def _tool(type_id):
@@ -1385,7 +1385,7 @@ async def test_usage_wire_separates_estimate_from_provider_counters():
 
 @pytest.mark.parametrize("type_id", TYPES)
 async def test_sampling_overrides_replace_and_extend_step_body(type_id):
-    """PLAN-0523 #9/#12: model-level sampling overrides land on every step body."""
+    """Model-level sampling overrides land on every step body."""
     async with recorder(response(type_id, False)) as (base, captures):
         model = ApiChatModel(
             api_type=chat_type(type_id, 1),
@@ -1424,7 +1424,7 @@ async def test_sampling_overrides_absent_keeps_template_body(type_id):
             assert "max_tokens" not in captures[0][2]
 
 
-# PLAN-0591 T1.4/T1.5: capability gate (deterministic, loopback recorder).
+# Capability gate (deterministic, loopback recorder).
 def _tool_for(type_id):
     if type_id == "anthropic-messages":
         return {"name": "read_file", "description": "d", "input_schema": {"type": "object"}}
@@ -1453,7 +1453,7 @@ async def test_capability_gate_rejects_before_transport_attempt(type_id):
 
 
 async def test_missing_tools_supported_logs_warning_to_loguru_sink():
-    """PLAN-0591 M2 P2: loguru sink capture (caplog does not see loguru)."""
+    """Loguru sink capture (caplog does not see loguru)."""
     from loguru import logger
 
     messages = []
@@ -1512,7 +1512,7 @@ async def test_provider_400_maps_request_rejected_when_tools_supported():
 
 @pytest.mark.parametrize("type_id", TYPES)
 async def test_fake_executor_writes_file_not_assistant_text(tmp_path, type_id):
-    """PLAN-0591 T2.3/V2a: custom `WriteTool` fake executor writes a file, not assistant text."""
+    """Custom `WriteTool` fake executor writes a file, not assistant text."""
     from unittest.mock import AsyncMock
 
     from xihe_agent.adapters.api_chat_model import native_tools
@@ -1576,7 +1576,7 @@ async def test_fake_executor_writes_file_not_assistant_text(tmp_path, type_id):
 @pytest.mark.parametrize("tools_supported", [True, False])
 @pytest.mark.parametrize("with_tools", [True, False])
 async def test_capability_matrix_dispatch_or_reject(type_id, tools_supported, with_tools):
-    """PLAN-0591 T2.1/T2.2: apiType x capability x tools -> dispatch or pre-attempt reject."""
+    """apiType x capability x tools -> dispatch or pre-attempt reject."""
     events = []
     async with recorder(response(type_id, False)) as (base, captures):
         collector = TransportMetricsCollector(lambda event, payload: events.append((event, payload)))
@@ -1600,7 +1600,7 @@ async def test_capability_matrix_dispatch_or_reject(type_id, tools_supported, wi
 
 
 async def test_unknown_grant_fields_are_tolerated():
-    """PLAN-0591 T2.4: forward-compatible grants (extra keys) keep the capability decision."""
+    """Forward-compatible grants (extra keys) keep the capability decision."""
     sender = ApiSender(
         chat_type(TYPES[0], 1),
         {**grant(TYPES[0], "http://fixture.invalid/v1"), "futureField": "ignored"},
@@ -1612,7 +1612,7 @@ async def test_unknown_grant_fields_are_tolerated():
 
 @pytest.mark.parametrize("type_id", TYPES)
 async def test_chat_route_surfaces_capability_gate_terminal(monkeypatch, type_id):
-    """PLAN-0591 T2.5: gate rejection stays visible and exact on the Agent SSE wire."""
+    """Gate rejection stays visible and exact on the Agent SSE wire."""
     from unittest.mock import AsyncMock
 
     import httpx

@@ -1,10 +1,10 @@
-"""G3-a「checkpoint_safe_schema」— agent-side acceptance tests (task-208 draft).
+"""G3-a「checkpoint_safe_schema」-- agent-side acceptance tests.
 
 Covers 判据 1 (both ToolSpecs declare a checkpoint_safe_schema), 判据 3 (every
 return path produces envelope content that passes project_output, and the adapter
 emits the CHECKPOINT_SAFE_OUTPUT_SCHEMA_KEY ToolMessage on every path), 判据 4
 (the output envelope never carries the question/action body), the resume 认领
-logic (draft A2/A3: runId → CP durable row), and A4 (adapter safe-branch
+logic (runId → CP durable row), and the adapter safe-branch
 reachability, including that refusal/error envelopes are not intercepted).
 """
 
@@ -310,7 +310,7 @@ async def test_approval_rejection_and_expiry_stay_terminal() -> None:
 
 
 # ---------------------------------------------------------------------------
-# A2/A3 — resume 认领: the runId lookup claims the CP durable row
+# resume 认领: the runId lookup claims the CP durable row
 # ---------------------------------------------------------------------------
 
 
@@ -528,7 +528,7 @@ async def test_approval_resume_pending_malformed_expiry_is_protocol_error() -> N
 
 
 # ---------------------------------------------------------------------------
-# A4 — adapter safe-branch reachability for the envelope tools
+# adapter safe-branch reachability for the envelope tools
 # ---------------------------------------------------------------------------
 
 

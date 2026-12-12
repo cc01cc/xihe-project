@@ -1,7 +1,7 @@
-"""PLAN-0492 T2.2: RUN_BUDGET_EXHAUSTED must survive the Agent SSE mapping.
+"""RUN_BUDGET_EXHAUSTED must survive the Agent SSE mapping.
 
 The runner emits `dimension` with the error event; the chat endpoint's SSE
-mapping previously rebuilt the error payload from a fixed field set and dropped
+mapping rebuilt the error payload from a fixed field set and dropped
 it, so the CP relay (and the UI) lost the exhausted dimension. This test pins
 the wire contract at the Agent boundary with a stub runner.
 """
@@ -36,7 +36,7 @@ class _StubContextProvider:
 
 
 class _StubApiType:
-    """PLAN-0439/0485 lease-gate stand-in: only `.id`/`.version` are compared."""
+    """Lease-gate stand-in: only `.id`/`.version` are compared."""
 
     id = "stub-api-type"
     shape = "chat-completions"
@@ -83,7 +83,7 @@ def stub_budget_runner(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     monkeypatch.setattr(chat_api, "LangGraphRunner", lambda *a, **k: _StubRunner(events))
     monkeypatch.setattr(chat_api, "_run_scoped_context_provider", lambda _token: _StubContextProvider())
     monkeypatch.setattr(chat_api, "ApiChatModel", _StubApiChatModel)
-    # PLAN-0439/0485: the chat endpoint preflights an api-type snapshot and
+    # The chat endpoint preflights an api-type snapshot and
     # redeems a one-use provider lease. This test pins the budget-dimension
     # wire contract, so the lease gate is stubbed to a self-consistent grant.
     monkeypatch.setattr(
@@ -132,7 +132,7 @@ def test_budget_error_sse_carries_the_exhausted_dimension(stub_budget_runner: No
             "content": "loop until the budget stops me",
             "sessionId": "s1",
             "toolMode": "none",
-            # T3.1: instructions are CP-owned and required; the Agent has no
+            # Instructions are CP-owned and required; the Agent has no
             # process-level fallback, so a chat without them fails closed.
             "instructions": "budget lane baseline",
             "runConfig": {"values": {}, "digest": "digest-fixture", "boundsRevision": "bounds-fixture"},

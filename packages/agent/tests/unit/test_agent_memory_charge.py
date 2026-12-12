@@ -1,7 +1,7 @@
-"""PLAN-0629 收尾（2026-11-04）：``agent_memory`` 计费幂等 —— 镜像 ``test_skill_catalog_charge.py``.
+"""``agent_memory`` charge idempotency -- mirrors ``test_skill_catalog_charge.py``.
 
-The 0628 skills listing got these invariants in ``805dc9fd``; the memory twin (same seam, same
-budget pool) lagged behind. This file pins the parity, five tests:
+The skills listing carries the same invariants; the memory twin (same seam, same
+budget pool) must pin them too. Five tests:
 
 1. a first render books the charge on the **run-scoped** budget pool, and the reported token count is
    the pool's own number (``bySource.memory``), never a locally summed estimate;
@@ -14,7 +14,7 @@ budget pool) lagged behind. This file pins the parity, five tests:
    charging. Scope note: the budget pool is run-scoped and *never persisted*
    (``injection_budget.InjectionLog`` doc), so "replay" here means re-entry within one run —
    a cross-process restart starts a new run with a new budget pool and is out of scope by design;
-5. a **pool-driven cut still pays for the sentence** (D28-41): when the shared pool is what stops
+5. a **pool-driven cut still pays for the sentence**: when the shared pool is what stops
    the block, the truncation note is still reserved before the entries and still renders.
 """
 
@@ -89,7 +89,7 @@ def test_first_render_books_the_charge_on_the_run_budget_pool() -> None:
     assert diagnostics["status"] == STATUS_READY
     assert diagnostics["charged"] > 0
     # The reported number is the budget-pool reading, and diagnostics carry the operator snapshot
-    # (the 0628 twin shape) so a test never reaches into context.metadata to assert it.
+    # (the same shape as the skills twin) so a test never reaches into context.metadata to assert it.
     assert diagnostics["charged"] == diagnostics["injection_log"]["bySource"]["memory"]
     assert diagnostics["injection_log"]["bySource"]["memory"] == injection_log.by_source["memory"]
     # The framing and every row have their own key — one charge per fact, visible in charged_keys.
@@ -99,7 +99,7 @@ def test_first_render_books_the_charge_on_the_run_budget_pool() -> None:
 
 
 def test_two_summaries_with_a_shared_prefix_keep_distinct_charge_keys() -> None:
-    """task-1931: the wire carries bounded summaries, so the hash needs the row identity.
+    """The wire carries bounded summaries, so the hash needs the row identity.
 
     Two long stored rows may share their first 512 characters. Hashing only the summary text
     would merge them into one budget-pool key and admit the second row without charging it.
@@ -192,10 +192,10 @@ def test_replay_after_an_interrupted_render_does_not_double_charge() -> None:
     assert injection_log.by_source["memory"] == interrupted.charged
     # Scope (per InjectionLog doc): the budget pool is never persisted, so this invariant covers
     # re-entry within one run. A cross-process restart is a new run with a new budget pool — out of
-    # scope for this fix, same as the 0628 skills twin.
+    # scope here, same as the skills twin.
 
 
-# ── 5. pool-driven cut still pays for the sentence (D28-41) ───────────────────────────────
+# ── 5. pool-driven cut still pays for the sentence ───────────────────────────────────────
 
 
 def test_a_pool_driven_cut_still_pays_for_the_sentence() -> None:

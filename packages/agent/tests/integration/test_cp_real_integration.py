@@ -3,7 +3,7 @@ T3 real integration test for Agent ↔ CP.
 Requires a running CP instance at localhost:{XIHE_CP_PORT}.
 Run with: uv run pytest tests/integration/test_cp_real_integration.py -v
 
-PLAN-0410 T3.3: beyond the legacy auth/health legs this file now verifies the
+Beyond the auth/health legs this file verifies the
 branch context API and the Agent LLM-input source against the REAL
 CP/Agent/PostgreSQL partial-stack profile.
 """
@@ -22,7 +22,7 @@ CP_PORT = int(os.environ.get("XIHE_CP_PORT", "12631"))
 CP_URL = f"http://localhost:{CP_PORT}"
 AGENT_PORT = int(os.environ.get("XIHE_AGENT_PORT", "12632"))
 AGENT_URL = os.environ.get("XIHE_AGENT_URL", f"http://localhost:{AGENT_PORT}")
-# Legacy raw-HTTP probe credential. Run-scoped /internal/v1 endpoints no longer
+# Raw-HTTP probe credential. Run-scoped /internal/v1 endpoints do not
 # accept it; they require a CP-issued run Lease (see test_run_lease_real_cp.py).
 SERVICE_TOKEN = os.environ.get(
     "XIHE_RUNTIME_SERVICE_TOKEN", "xihe-agent-integration-service-token"
@@ -81,7 +81,7 @@ class TestAgentCPRealIntegration:
         assert r.status_code == 401
 
     def test_chat_endpoint_rejects_missing_session_with_explicit_branch(self):
-        # 对齐当前库状态（2026-10-30 核）：POST /chat 的 SSE gate
+        # 对齐当前库状态：POST /chat 的 SSE gate
         # （SSE_SUBSCRIPTION_REQUIRED 409）先于 session 存在性检查，且 SSE
         # 订阅本身对缺失 session 即 404——因此本用例覆盖两处真实拒绝面：
         # ① SSE 订阅对缺失会话显式 SESSION_NOT_FOUND（原「chat 404」意图由
@@ -143,7 +143,7 @@ class TestAgentCPRealIntegration:
         assert r.status_code in [200, 401, 404, 500]
 
     # ------------------------------------------------------------------
-    # PLAN-0410 T3.3: branch context API on the real CP/PG stack
+    # Branch context API on the real CP/PG stack
     # ------------------------------------------------------------------
 
     def test_branch_context_snapshot_api_is_branch_scoped_and_fail_closed(self):
@@ -243,7 +243,7 @@ class TestAgentCPRealIntegration:
         assert snapshot.json()["epoch"]["env_head"] == marker
 
     # ------------------------------------------------------------------
-    # PLAN-0410 T3.3: Agent LLM-input source == CP branch projection
+    # Agent LLM-input source == CP branch projection
     # ------------------------------------------------------------------
 
     async def test_agent_context_provider_loads_branch_scoped_llm_input_from_cp(self):
@@ -293,7 +293,7 @@ class TestAgentCPRealIntegration:
         assert excinfo.value.response.status_code == 404
 
     # ------------------------------------------------------------------
-    # PLAN-0410 T3.3: Agent process readiness is explicit (never implicit)
+    # Agent process readiness is explicit (never implicit)
     # ------------------------------------------------------------------
 
     def test_agent_process_health_and_llm_readiness_is_explicit(self):

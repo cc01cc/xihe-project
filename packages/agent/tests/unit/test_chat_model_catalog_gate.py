@@ -16,7 +16,7 @@ def test_model_catalog_accessor_reads_latest_hot_swap(monkeypatch):
     monkeypatch.setattr(app_state, "_model_catalog", swapped)
 
     assert app_state.get_model_catalog() is swapped
-    # Chat now requires a concrete Connection/template/lease (PLAN-0439).
+    # Chat requires a concrete Connection/template/lease.
     # The process-level accessor remains for summary/discovery consumers.
     assert not hasattr(chat, "_model_catalog")
     info = app_state.get_model_catalog().get("providers", {}).get("deepseek")

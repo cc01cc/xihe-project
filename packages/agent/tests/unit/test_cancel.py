@@ -1,4 +1,4 @@
-"""PLAN-290 M0.3: Agent cancel registry + endpoint + runner cancel path."""
+"""Agent cancel registry + endpoint + runner cancel path."""
 
 import asyncio
 from collections.abc import AsyncIterator

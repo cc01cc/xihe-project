@@ -1,5 +1,4 @@
-// L0 self-check for the PLAN-0532 evaluation MCP fixture.
-//
+// Self-check for the evaluation MCP fixture.
 // Starts the fixture on an ephemeral port (never the shared 12630-12634 range),
 // then exercises: health -> initialize -> tools/list -> tools/call(always_failing)
 // -> /__eval/state. Exits non-zero on the first failed assertion.

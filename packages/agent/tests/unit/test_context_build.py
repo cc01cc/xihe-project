@@ -1,4 +1,4 @@
-"""PLAN-0415 provider-neutral context builder tests."""
+"""Provider-neutral context builder tests."""
 
 import pytest
 

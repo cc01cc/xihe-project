@@ -1,9 +1,9 @@
 """Real fastmcp server fixture integration tests for the MCP client layer.
 
-PLAN-0625 task-88 (MCP gap ①): the XH remote MCP path is exercised against a **real**
+The XH remote MCP path is exercised against a **real**
 in-process FastMCP server over the streamable-http transport — no mocked transport, no
-recorded sessions. Only the new protocol generation (2026-07-28) is covered, per the
-standing ruling.
+recorded sessions. Only the current protocol generation (2026-07-28) is covered;
+older generations are outside this contract.
 
 Covers:
 - discovery through ``MCPClientManager.initialize`` → ``as_langchain_tool`` projection;

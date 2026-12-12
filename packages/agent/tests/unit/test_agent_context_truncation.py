@@ -1,11 +1,11 @@
-"""PLAN-0670 M2c / BL-289: the inbound cap must reach the *real* run terminal payload.
+"""The inbound cap must reach the *real* run terminal payload.
 
 What these tests pin (and why they exist):
 - the builder component carries ``truncation`` in the approved wire shape (component contract);
 - the runner merges the marker into the terminal ``done`` event only (envelope unchanged);
 - the production chat route (``api/chat.py``) applies the caps before ``native_history``/runner and
-  the SSE ``done`` event carries ``agentContextTruncation`` — this is the path that was missing
-  before BL-289 (the caps lived only in the unused component builder).
+  the SSE ``done`` event carries ``agentContextTruncation`` -- the production path,
+  not only the component builder.
 """
 
 import json

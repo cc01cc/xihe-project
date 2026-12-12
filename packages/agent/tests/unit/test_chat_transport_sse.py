@@ -1,10 +1,10 @@
-"""PLAN-0508 T3.2: provider transport telemetry must reach the SSE wire.
+"""Provider transport telemetry must reach the SSE wire.
 
 The chat endpoint binds a transport sink into the model and hands the runner a
 queue to fan in; both event types are re-emitted through the generic render
 path with requestId/runId added by `correlated_data`. This test pins that
 wiring with a stub model (capturing the sink) and a stub runner (relaying the
-queue), following the PLAN-0492 budget-SSE pattern.
+queue), following the budget-SSE render pattern.
 """
 
 import json
@@ -23,7 +23,7 @@ from xihe_agent.main import app
 
 
 class _StubApiType:
-    """PLAN-0439/0485 lease-gate stand-in: only `.id`/`.version` are compared."""
+    """Lease-gate stand-in: only `.id`/`.version` are compared."""
 
     id = "stub-api-type"
     shape = "chat-completions"

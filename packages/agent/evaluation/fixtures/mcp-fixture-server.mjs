@@ -1,27 +1,24 @@
-// PLAN-0532 evaluation-only MCP fixture (remote HTTP, host mode).
-//
-// Purpose: give the PLAN-0511 evaluation runner a deterministic tool surface so
+// Evaluation-only MCP fixture (remote HTTP, host mode).
+// Purpose: give the evaluation runner a deterministic tool surface so
 // `failure_budget.no_repeat.v1` is evaluated for real instead of being reported
 // `not_evaluated(no_tool_surface)`.
-//
 // Scope: evaluation/test only. It is never registered by production code and it
 // has no side effects outside its own in-memory counters. It speaks the same
 // wire shape as `packages/ui/e2e/fixtures/fake-mcp-server.mjs` (MCP 2026-07-28:
 // initialize / tools/list / tools/call over JSON-RPC POST).
-//
 // Tools exposed:
 //   always_failing - returns a deterministic error on every call, which drives
 //                    the Agent loop-detection cascade to RUN_NO_PROGRESS.
-//
+
 // `apply_patch` is deliberately NOT exposed here: it is an existing system tool
 // (Gateway-public, require_approval), so the denied-mutation task must prove the
 // tool exists through the system tool list, not through a look-alike fixture.
-//
+
 // Env:
 //   XIHE_EVAL_MCP_PORT          listen port (default 12761; never 12630-12634)
 //   XIHE_EVAL_MCP_BIND          bind address (default 127.0.0.1)
 //   XIHE_EVAL_MCP_ACCESS_TOKEN  optional Bearer token; empty = no auth
-//
+
 // Control (read-only evidence):
 //   GET /__eval/state -> { toolsListed, calls, alwaysFailingCalls, rejectedAuth }
 

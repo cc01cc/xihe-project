@@ -1,5 +1,4 @@
-// L0 self-check for the PLAN-0540 OAuth fixture.
-//
+// Self-check for the OAuth fixture.
 // Starts the fixture on an ephemeral port and exercises the PKCE S256 flow CP
 // performs: authorize -> 302 callback -> code exchange -> refresh. Exits
 // non-zero on the first failed assertion.

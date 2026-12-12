@@ -95,7 +95,7 @@ async def test_agent_uses_only_the_cp_http_boundary() -> None:
         assert fixture.requests
         assert {request[2]["host"] for request in fixture.requests} == {cp_url.removeprefix("http://").split("/", 1)[0]}
         methods = {request[0] for request in fixture.requests}
-        # 决策 #34（2026-07-28 无会话世代）：客户端不建会话，SDK 不再发 GET
+        # 无会话世代（协议 2026-07-28）：客户端不建会话，也不发 GET
         # 服务器流，也不发 DELETE 终止会话——Agent 线上只应有 POST。
         assert methods == {"POST"}
         assert not any(request[0] == "GET" for request in fixture.requests)
