@@ -5,12 +5,12 @@ use tokio::fs;
 
 use crate::error::{Result, RuntimeError};
 
-/// Strict storageRef pattern: grill B1 A — only alphanumeric, underscore, hyphen, 1..64
+/// Strict storageRef pattern: only alphanumeric, underscore, hyphen, 1..64
 static STORAGE_REF_RE: &str = r"^[a-zA-Z0-9_-]{1,64}$";
 
 fn storage_ref_regex() -> Regex {
     // Compiled once per call is cheap (<1ms) and keeps storage.rs self-contained.
-    // For hot path, caller could cache, but resolve_host_path is per-workspace create (rare).
+    // resolve_host_path runs per workspace create (rare), so caching is not worth it.
     Regex::new(STORAGE_REF_RE).expect("valid storageRef regex")
 }
 
@@ -33,7 +33,7 @@ fn strip_unc_prefix(p: PathBuf) -> PathBuf {
 
 /// Resolve `XIHE_WORKSPACE_HOST_ROOT` to an absolute host base.
 ///
-/// The env value is a process-level base directory. A relative value is legacy
+/// The env value is a process-level base directory. A relative value (manual
 /// (manual `cargo run` from `packages/runtime`) and is made absolute once at the
 /// process boundary; a blank value is treated as unconfigured.
 pub fn host_root_from_env() -> std::result::Result<PathBuf, String> {
@@ -129,7 +129,7 @@ async fn resolve_one(host_root: &str, root_path: &str) -> Result<PathBuf> {
         RuntimeError::InvalidPath(format!("hostRoot canonicalize failed {host_root:?}: {e}"))
     })?);
 
-    // The root path may be absolute (multi-root) or relative to hostRoot (legacy single-root
+    // The root path may be absolute (multi-root) or relative to hostRoot (single-root
     // where storage_ref == ws_id and lives under hostRoot).
     let root_candidate = PathBuf::from(root_path);
     let joined = if root_candidate.is_absolute() {
@@ -308,7 +308,8 @@ mod tests {
         // On Windows, storageRef case should still resolve inside hostRoot; our lowercased check ensures no bypass.
         let dir = TempDir::new().unwrap();
         let host_root = dir.path().to_str().unwrap();
-        // Use same wsId/storageRef but different case for hostRoot string case variation — should still succeed because canonical lowercases.
+        // Same wsId/storageRef with a differently-cased hostRoot string must still resolve:
+        // the canonical comparison lowercases both sides.
         let r = resolve_host_path_sync(host_root, "WS_CASE", "WS_CASE").unwrap();
         assert!(r.ends_with("WS_CASE"));
     }
@@ -344,17 +345,13 @@ mod tests {
             return;
         }
 
-        // Now storageRef "link_escape" itself is valid regex, but if we later try to use it as path,
-        // the canonical of hostRoot/link_escape will be outside hostRoot, so our check would catch
-        // if we were to resolve a path that goes through the symlink. However our current resolve
-        // only joins hostRoot + storageRef, where storageRef is "link_escape" — the joined path is
-        // hostRoot/link_escape which canonicalizes to outside, so starts_with check should fail.
+        // storageRef "link_escape" is a valid id, but as a path it canonicalizes
+        // outside hostRoot, so the containment check must reject it.
         let host_root_str = host_root.to_str().unwrap();
         let r = resolve_host_path_sync(host_root_str, "link_escape", "link_escape");
-        // This should be considered SymlinkEscape because link_escape canonical is outside.
-        // Our current logic joins hostRoot/link_escape and for non-existing child we use hostRoot_canonical+child
-        // which doesn't yet resolve symlink of child (since child is the symlink itself, it exists).
-        // If the child exists and is a symlink, the exists() branch will canonicalize it and detect escape.
+        // The child path is joined onto the canonical hostRoot. Canonicalizing an existing
+        // child resolves the symlink, so the exists() branch detects the escape; a
+        // non-existing child cannot be a symlink.
         assert!(r.is_err(), "symlink escape should be rejected, got {r:?}");
         let msg = r.unwrap_err().to_string();
         assert!(

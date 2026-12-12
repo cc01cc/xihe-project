@@ -1,8 +1,8 @@
-//! Windows host (unrestricted) job adapter (PLAN-0395).
+//! Windows host (unrestricted) job adapter.
 //!
 //! Host jobs run the requested program directly: no sandbox, no policy. The
 //! adapter only builds the `LaunchPlan` and the capability projection, and
-//! keeps the "this is not isolation" marker in one place (decision #2).
+//! keeps the "this is not isolation" marker in one place.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -26,7 +26,7 @@ pub struct HostJobRequest {
 }
 
 /// Builds the `LaunchPlan` for one unrestricted host job and writes the
-/// host-policy artifact into `job_output_dir` (task-204 / DSD-1525 A1).
+/// host-policy artifact into `job_output_dir`.
 ///
 /// File grants are path rules for the engine (cwd must resolve inside them);
 /// they are **not** an isolation boundary and must not be presented as one.
@@ -49,7 +49,7 @@ pub fn build_host_job(
         .map(PathBuf::from)
         .unwrap_or_else(|| workspace.clone());
     // Empty program whitelist is the documented "no program-level restriction"
-    // semantics (CP does not send a whitelist yet, tracked as A2). The env
+    // semantics (CP does not send a whitelist yet). The env
     // allowlist is a separate CP-authorized input, never a projection of the
     // request values.
     let policy = HostJobPolicy {
@@ -82,9 +82,9 @@ pub fn build_host_job(
     })
 }
 
-/// 0390-shaped capability for the unrestricted host backend. The
+/// Capability snapshot for the unrestricted host backend. The
 /// `canIsolateFilesystem=false` marker is the machine-readable half of the
-/// "unrestricted" label CP/UI must surface (decision #2).
+/// "unrestricted" label CP/UI must surface.
 pub fn host_capability(probe: &BackendCapabilitySnapshot) -> serde_json::Value {
     serde_json::json!({
         "backendKind": probe.backend_kind,
@@ -144,7 +144,7 @@ mod tests {
             Some(PathBuf::from(&workspace)).as_deref()
         );
         assert_eq!(plan.grants.read_write_roots.len(), 1);
-        // task-204: the artifact is mandatory for windows-host, never None.
+        // The artifact is mandatory for windows-host, never None.
         let artifact = plan.policy_artifact.as_deref().expect("policy artifact");
         assert!(artifact.is_absolute(), "artifact path must be absolute");
         assert_eq!(

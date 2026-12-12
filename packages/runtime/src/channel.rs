@@ -1,10 +1,10 @@
-//! XH Channel WebSocket client (PLAN-245).
+//! XH Channel WebSocket client.
 //!
 //! Outbound connection from Runtime to CP: hello → welcome, then app-level
 //! heartbeat events at 30s. Transport ping/pong stays framework-managed.
 //! Disconnects never lose commands: the channel layer caches nothing; after a
 //! reconnect the Runtime re-sends hello with a fresh workspace summary and CP
-//! drives reconciliation via resync_required (PLAN-222 semantics).
+//! drives reconciliation via resync_required.
 //!
 //! Sink selection: when the channel is connected, HTTP heartbeat POST is
 //! suspended (single-sink rule, no double reporting). On disconnect the

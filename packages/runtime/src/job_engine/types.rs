@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::process_guard::FilesystemPolicy;
 
-/// Per-stream stored-byte cap (decision #17: aligned with the container path).
+/// Per-stream stored-byte cap (aligned with the container path).
 pub const STREAM_CAP_BYTES: u64 = 1024 * 1024;
 /// Default `read_output` limit (CP default: 64 KiB).
 pub const READ_DEFAULT_LIMIT: usize = 65_536;

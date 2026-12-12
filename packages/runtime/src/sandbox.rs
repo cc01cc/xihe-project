@@ -23,8 +23,8 @@ pub struct CommandResult {
     pub exit_code: i64,
     pub success: bool,
     pub artifact_id: Option<String>,
-    /// PLAN-0381 T2.1：wire 预览截断标志（容器侧 ExecResult 镜像；缺省 false
-    /// = 旧 runtime 无此字段时按未截断读，m2-contract.md §1）。
+    /// wire 预览截断标志（容器侧 ExecResult 镜像；缺省 false
+    /// = 对端无此字段时按未截断读，见 spec/workspace/execution-job.md §5）。
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub stdout_truncated: bool,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
@@ -32,7 +32,7 @@ pub struct CommandResult {
 }
 
 // ── Background Process (frozen v1 schema) ────────────────────────────────
-// Jobs are container-local via /tmp/xihe-jobs state files (PLAN-235 M2).
+// Jobs are container-local via /tmp/xihe-jobs state files.
 // This struct is the MCP schema for background jobs; the Runtime host-side
 // injects workspaceId before returning to the MCP caller.
 

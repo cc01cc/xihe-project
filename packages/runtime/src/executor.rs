@@ -2,7 +2,7 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex as StdMutex};
 use std::time::Duration;
 
-// PLAN-0308 M1: 工具超时的取值与传递统一在 `tool_timeout`（spec S1 三条判断）：
+// 工具超时的取值与传递统一在 `tool_timeout`：
 // 生效值由 CP 下发 + 本模块 ENV 覆盖，经 task_local 传入本模块；此处只消费，不做计算。
 use crate::tool_timeout;
 
@@ -22,7 +22,7 @@ use crate::gateway::WorkspaceRegistry;
 use crate::hydrate::WorkspaceEnsurer;
 use crate::workspace::WorkspaceManager;
 
-/// How a registered execution ended (PLAN-0317 T2.3): a cancel request uses the
+/// How a registered execution ended: a cancel request uses the
 /// reported value to tell "terminated for sure" from "gave up waiting".
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ExecutionEnd {
@@ -38,10 +38,10 @@ struct InFlightEntry {
     exec_id: Option<String>,
     token: CancellationToken,
     outcome: tokio::sync::watch::Sender<Option<ExecutionEnd>>,
-    /// PLAN-0317 T2.9: 未确认终止的条目保留在注册表，供追偿重试；上限后放弃。
+    /// 未确认终止的条目保留在注册表，供追偿重试；上限后放弃。
     retain_unconfirmed: bool,
     retry_attempts: u32,
-    /// PLAN-0463：CP 在 gate 分配的 invocation id（迟到终止新 target）；可空。
+    /// CP 在 gate 分配的 invocation id（迟到终止新 target）；可空。
     invocation_id: Option<String>,
 }
 
@@ -68,9 +68,8 @@ pub struct ExecutionRegistration {
 /// canonical `toolCallId` shared with CP and Runtime.
 ///
 /// A cancel request looks the execution up by that key **within its workspace**
-/// (decision #13: no cross-workspace termination) and triggers its
-/// [`CancellationToken`]; T2.2's abort sequence then reports back through the
-/// watch channel.
+/// (no cross-workspace termination) and triggers its [`CancellationToken`]; the
+/// abort sequence then reports back through the watch channel.
 #[derive(Default)]
 pub struct InFlightExecutions {
     inner: StdMutex<HashMap<String, InFlightEntry>>,
@@ -113,7 +112,7 @@ impl InFlightExecutions {
         ExecutionRegistration { token, outcome }
     }
 
-    /// PLAN-0317 T2.9：登记 exec 句柄（create/start exec 成功后），供追偿检查。
+    /// 登记 exec 句柄（create/start exec 成功后），供追偿检查。
     pub fn attach_exec(&self, tool_call_id: &str, container: &str, exec_id: &str) {
         let mut map = self.inner.lock().expect("in-flight registry poisoned");
         if let Some(entry) = map.get_mut(tool_call_id) {
@@ -122,7 +121,7 @@ impl InFlightExecutions {
         }
     }
 
-    /// PLAN-0317 T2.9：终止未确认时保留条目（不注销），等待追偿重试。
+    /// 终止未确认时保留条目（不注销），等待追偿重试。
     pub fn retain_for_retry(&self, tool_call_id: &str) {
         let mut map = self.inner.lock().expect("in-flight registry poisoned");
         if let Some(entry) = map.get_mut(tool_call_id) {
@@ -161,7 +160,7 @@ impl InFlightExecutions {
         }
     }
 
-    /// PLAN-0379 T3.5：模式切换时取消该 Workspace 仍在飞的全部一次性执行。
+    /// 模式切换时取消该 Workspace 仍在飞的全部一次性执行。
     /// 返回实际取消的条目数；幂等（重复调用返回 0）。
     pub fn cancel_workspace(&self, workspace_id: &str) -> usize {
         let map = self.inner.lock().expect("in-flight registry poisoned");
@@ -199,7 +198,7 @@ impl InFlightExecutions {
             .count()
     }
 
-    /// PLAN-0463：注册条目携带的 invocation id（迟到终止新 target 的来源）。
+    /// 注册条目携带的 invocation id（迟到终止新 target 的来源）。
     /// 纯读取，不做容器探测。
     #[cfg(test)]
     pub fn invocation_id_for(&self, tool_call_id: &str) -> Option<String> {
@@ -210,7 +209,7 @@ impl InFlightExecutions {
             .and_then(|entry| entry.invocation_id.clone())
     }
 
-    /// PLAN-0317 T2.9（决策 #14）：对未确认终止的保留条目做追偿——通过
+    /// 对未确认终止的保留条目做追偿——通过
     /// `inspect_exec` 判定原执行是否仍在运行：
     ///   * 已结束（或 exec 已消失）→ 视为迟到终止成功，回调 CP；
     ///   * 仍运行 → 计数重试；超过上限则放弃并告警（交由容器生命周期兜底）。
@@ -304,15 +303,15 @@ struct InFlightGuard {
     tool_call_id: String,
 }
 
-/// PLAN-0397：引擎错误 → RuntimeError（保持既有对外错误面）。
-/// BL-372: the file worker answers on stdout, but `JobEngine` caps a single
+/// 引擎错误 → RuntimeError（保持既有对外错误面）。
+/// The file worker answers on stdout, but `JobEngine` caps a single
 /// `read_output` at `READ_MAX_LIMIT` (1 MiB). Reading only once truncated any
 /// JSON response above ~1 MiB and surfaced as `parse file worker response:
 /// EOF while parsing a string at line 1 column 1048576`.
 ///
 /// Read the captured stream in 1 MiB chunks instead, and fail closed past
 /// `FILE_WORKER_OUTPUT_LIMIT` rather than handing a silently short buffer to
-/// `serde_json` (BL-372: "策略声明与实际能力一致").
+/// `serde_json` (the declared policy must match the real capability).
 fn read_file_worker_stdout(
     job_engine: &crate::job_engine::JobEngine,
     job_id: &str,
@@ -336,18 +335,16 @@ fn read_file_worker_stdout(
 }
 
 /// Explicit, non-silent failure for a response above the capture budget
-/// (BL-372: the caller must never receive a short buffer that later parses as
+/// (the caller must never receive a short buffer that later parses as
 /// `EOF while parsing a string`).
 fn output_capture_limit_error() -> RuntimeError {
     RuntimeError::Command(format!(
         "file worker response exceeds the 32 MiB capture limit ({FILE_WORKER_OUTPUT_LIMIT} bytes)"
     ))
 }
-/// Largest file-worker response we buffer in one call (BL-372). Covers the UI's
-/// `<10 MB` "load fully" policy with headroom for JSON escaping and envelope.
-/// BL-372: capture budget for the file worker job (its stdout carries the whole
-/// JSON response). Covers the UI `<10 MB` "load fully" policy with headroom;
-/// ordinary jobs keep the 1 MiB default.
+/// Capture budget for the file worker job: its stdout carries the whole JSON
+/// response, so it needs the UI `<10 MB` "load fully" policy plus headroom for
+/// JSON escaping and envelope. Ordinary jobs keep the 1 MiB default.
 const FILE_WORKER_CAPTURE_CAP: u64 = 32 * 1024 * 1024;
 
 const FILE_WORKER_OUTPUT_LIMIT: usize = FILE_WORKER_CAPTURE_CAP as usize;
@@ -371,14 +368,14 @@ fn job_engine_error(error: crate::job_engine::JobEngineError) -> RuntimeError {
     }
 }
 
-/// Per-execution handles kept by the running call (PLAN-0317 T2.1/T2.3).
+/// Per-execution handles kept by the running call.
 struct InFlightState {
     tool_call_id: String,
     token: CancellationToken,
     outcome: tokio::sync::watch::Sender<Option<ExecutionEnd>>,
 }
 
-/// PLAN-0317 T2.2（决策 #13）：中止确认的有界等待（容器回帧）与 EOF 兜底等待。
+/// 中止确认的有界等待（容器回帧）与 EOF 兜底等待。
 const ABORT_CONFIRM_WAIT: Duration = Duration::from_secs(5);
 const ABORT_EOF_WAIT: Duration = Duration::from_secs(2);
 
@@ -490,7 +487,7 @@ fn preflight_file_operation(workspace: &str, operation: &str, payload: &Value) -
     }
 }
 
-/// PLAN-0639 M7 (VM12) / task-958: the file operations that only read. The
+/// The file operations that only read. The
 /// split below (`RootAccess`) is the read/write axis of the declared-root
 /// support matrix; it is no longer an "only these may be routed" allowlist.
 pub const ROOT_READ_ONLY_OPERATIONS: &[&str] = &[
@@ -508,14 +505,14 @@ pub fn is_root_read_only_operation(operation: &str) -> bool {
     ROOT_READ_ONLY_OPERATIONS.contains(&operation)
 }
 
-/// task-958: the access axis of the declared-root support matrix.
+/// The access axis of the declared-root support matrix.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RootAccess {
     ReadOnly,
     Write,
 }
 
-/// task-958: classify one file operation for the support matrix.
+/// Classify one file operation for the support matrix.
 pub fn root_access_for_operation(operation: &str) -> RootAccess {
     if is_root_read_only_operation(operation) {
         RootAccess::ReadOnly
@@ -524,15 +521,15 @@ pub fn root_access_for_operation(operation: &str) -> RootAccess {
     }
 }
 
-/// task-958/task-979: execution modes whose file layer can address **every**
+/// Execution modes whose file layer can address **every**
 /// declared root, not just the primary one. `windows-host` resolves each root
 /// against its own host path; `windows-mxc` grants every declared root in the
 /// MXC policy and routes file-worker requests by `rootId`. `docker` still has
-/// no per-root mount mapping, so it stays fail-closed (WORKSPACE_AUTHORIZATION
-/// R50/R54/R55: if a root can be selected it must be manageable).
+/// no per-root mount mapping, so it stays fail-closed (if a root can be
+/// selected it must be manageable).
 pub const MULTI_ROOT_EXECUTION_MODES: &[&str] = &["windows-host", "windows-mxc"];
 
-/// task-958: can `operation` be served from the selected declared root?
+/// Can `operation` be served from the selected declared root?
 ///
 /// Every root is evaluated by the same matrix: `windows-host` and
 /// `windows-mxc` can address declared roots; unsupported modes fail closed
@@ -561,9 +558,9 @@ pub struct WorkspaceExecutionRouter {
     registry: Arc<WorkspaceRegistry>,
     in_flight: Arc<InFlightExecutions>,
     docker: Docker,
-    /// PLAN-0397：非 Docker 一次性命令走进程 Job 引擎（同一归属/终止实现）。
+    /// 非 Docker 一次性命令走进程 Job 引擎（同一归属/终止实现）。
     job_engine: Arc<crate::job_engine::JobEngine>,
-    /// PLAN-0379 T3.5：每个 Workspace 上次物化的执行模式；模式变化即
+    /// 每个 Workspace 上次物化的执行模式；模式变化即
     /// 终止旧模式遗留的执行（Job 与一次性执行）。
     mode_by_workspace: Arc<StdMutex<HashMap<String, String>>>,
 }

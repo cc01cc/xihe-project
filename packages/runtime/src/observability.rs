@@ -1,4 +1,4 @@
-//! Runtime-owned Prometheus metrics (task-1151).
+//! Runtime-owned Prometheus metrics.
 //!
 //! The Runtime owns tool execution and job cleanup. CP owns end-to-end runs and
 //! Agent owns provider attempts; none of those are duplicated here.
@@ -126,7 +126,7 @@ pub fn record_jobs_cleaned(cleaned: u64) {
 mod tests {
     use super::*;
 
-    /// task-1331: the recorder is process-global, so two tests that both read-then-mutate the
+    /// The recorder is process-global, so two tests that both read-then-mutate the
     /// same counters race under the default multi-thread runner (observed 12/12 red on
     /// `zero_cleanup_does_not_move_counter`). Serialize the pair through one lock; no assertion
     /// changes, and the production path is untouched.

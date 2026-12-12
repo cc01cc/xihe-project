@@ -1,4 +1,4 @@
-//! PLAN-0379 v1 process backend contract and Windows capability probing.
+//! v1 process backend contract and Windows capability probing.
 //!
 //! The probe is deliberately separate from process launch. Every launch repeats
 //! the probe so a stale CP preflight cannot bypass Runtime's fail-closed gate.
@@ -18,13 +18,12 @@ use crate::error::{Result, RuntimeError};
 
 pub const CONTRACT_VERSION: &str = "v1";
 
-/// task-820: the `--probe` invocation is the first thing a fresh install runs
+/// The `--probe` invocation is the first thing a fresh install runs
 /// and it is expensive while the image is still cold (Defender first scan,
 /// OneDrive hydration, four workspace creates racing). Measured on this host:
-/// cold 4-way p95 1.05 s / max 1.12 s over 10 rounds
-/// (`internal/A03-xihe/evidence/2026-11-22-probe-budget`). The old 3 s budget
-/// left under 3x headroom and produced real `probe timed out` responses during
-/// first-run installs (task-795), so the default is 10 s and operators can
+/// cold 4-way p95 1.05 s / max 1.12 s over 10 rounds. A 3 s budget leaves
+/// under 3x headroom and produces real `probe timed out` responses during
+/// first-run installs, so the default is 10 s and operators can
 /// tighten it per host with `XIHE_MXC_PROBE_TIMEOUT_MS`.
 #[cfg(windows)]
 const DEFAULT_MXC_PROBE_TIMEOUT: Duration = Duration::from_secs(10);
@@ -48,8 +47,7 @@ fn resolve_mxc_probe_timeout(raw: Option<&str>) -> Duration {
 /// `CREATE_NO_WINDOW` (`0x0800_0000`): create the child without a console
 /// window. Every process this module spawns is captured through pipes and never
 /// needs a console; without the flag each one flashes a terminal and steals
-/// focus on Windows (task-839, the same flag `job_engine` task-828 and
-/// `plugin::runner` already use).
+/// focus on Windows (the same flag `job_engine` and `plugin::runner` use).
 #[cfg(windows)]
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
@@ -223,9 +221,9 @@ fn platform_diagnostics() -> PlatformDiagnostics {
 
 /// What MXC's `--probe` says about the isolation tier it would select.
 ///
-/// task-545: the probe already reports `tier` / `needsDaclAugmentation` /
-/// `warnings`, but the Runtime only read `version` out of it, so a silent
-/// downgrade T1 BaseContainer -> T3 AppContainer+DACL was invisible. Tier names
+/// The probe reports `tier` / `needsDaclAugmentation` /
+/// `warnings`; reading only `version` would make a silent
+/// downgrade T1 BaseContainer -> T3 AppContainer+DACL invisible. Tier names
 /// come from MXC's own enforcement-tier table (T1 `base-container`, T2
 /// `appcontainer-bfs`, T3 `appcontainer`).
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -356,12 +354,12 @@ fn probe_windows_host() -> Result<BackendCapabilitySnapshot> {
     }
 }
 
-/// **NOT on the production path (task-559, 2026-11-14).**
+/// **NOT on the production path.**
 ///
 /// Production one-shot execution goes through `job_engine::start_windows`, which
 /// validates cwd via `job_engine::validate_cwd` for BOTH execution modes. This
-/// entry point has had no production caller since `a844f5737` (PLAN-0397 M1);
-/// only this module's own `#[cfg(test)]` code calls it.
+/// entry point has no production caller; only this module's own `#[cfg(test)]`
+/// code calls it.
 ///
 /// It is also **weaker** than the production path:
 ///
@@ -373,8 +371,7 @@ fn probe_windows_host() -> Result<BackendCapabilitySnapshot> {
 ///
 /// Do not re-wire it — route new callers through `job_engine`. Re-wiring this
 /// function is equivalent to bypassing `job_engine::validate_cwd`, and it would
-/// look like reusing an existing strong check: 谁把它重新接线，就等价于绕过
-/// `validate_cwd`，而它看起来像是在复用一条已有的强校验。
+/// look like reusing an existing strong check.
 ///
 /// `tests/dead_code_wiring_guard.rs` enforces the no-new-callers part.
 pub async fn execute(request: ProcessRequest) -> Result<ProcessResult> {
@@ -445,7 +442,7 @@ pub async fn execute(request: ProcessRequest) -> Result<ProcessResult> {
 }
 
 /// Same status as execute: test-only, weaker than `job_engine::validate_cwd`.
-/// See `execute` above before reusing this helper (task-559).
+/// See `execute` above before reusing this helper.
 fn cwd_within_grants(cwd: &Path, filesystem: &FilesystemPolicy) -> bool {
     let Ok(cwd) = std::fs::canonicalize(cwd) else {
         return false;
@@ -463,7 +460,7 @@ fn cwd_within_grants(cwd: &Path, filesystem: &FilesystemPolicy) -> bool {
 }
 
 /// Same status as execute: test-only, weaker than `job_engine::validate_cwd`.
-/// See `execute` above before reusing this helper (task-559).
+/// See `execute` above before reusing this helper.
 async fn execute_host(request: ProcessRequest) -> Result<ProcessResult> {
     #[cfg(not(windows))]
     {
@@ -499,7 +496,7 @@ async fn execute_host(request: ProcessRequest) -> Result<ProcessResult> {
                 if let Some(pid) = pid
                     && matches!(error, RuntimeError::ProcessTimeout { .. })
                 {
-                    // BL-606: cleanup runs exactly when the child misbehaved, so the cleanup leg
+                    // Cleanup runs exactly when the child misbehaved, so the cleanup leg
                     // fails exactly when we most need the original error. Propagating it (`?`)
                     // replaced `ProcessTimeout` with `ProcessTreeCleanupFailed`, which flips the
                     // caller's retry/idempotency decision on a run whose child may still be alive.
@@ -539,7 +536,7 @@ async fn execute_mxc(request: ProcessRequest) -> Result<ProcessResult> {
 
     #[cfg(windows)]
     {
-        // D-1985: production executes the policy in-process through mxc-sdk.
+        // Production executes the policy in-process through mxc-sdk.
         // `wxc-exec.exe` is a debug/probe path only and must never be a
         // precondition here.
         let cwd = request.cwd.clone().expect("validated cwd");
@@ -636,13 +633,13 @@ pub use policy::{
     quote_windows_argument, resolve_mxc_env,
 };
 
-/// BL-606 regression seam (compiled into **test builds on Windows only**).
+/// Regression seam (compiled into **test builds on Windows only**).
 ///
 /// Why a seam and not a `taskkill` shim: the shim worked by placing a file next to the executable so
 /// `CreateProcess` resolved it first (search-order #1). That ties the fixture to the build directory
-/// and breaks on another machine -- it stays an investigation tool (`inject-cleanup-failure.ps1`),
-/// never a test fixture. `cfg(test)` also means the production binaries do not contain this code at
-/// all (it is not "compiled but disabled").
+/// and breaks on another machine, so it stays an investigation tool, never a test fixture.
+/// `cfg(test)` also means the production binaries do not contain this code at all (it is not
+/// "compiled but disabled").
 ///
 /// Anti-crosstalk: `take()` is one-shot and the guard clears the slot on drop (also on panic), so a
 /// concurrently running test that reaches this seam can only ever observe "no injection".
@@ -652,7 +649,7 @@ mod test_seam;
 
 /// 按 PID 杀掉整棵进程树（Windows `taskkill /T /F`）。
 ///
-/// `pub(crate)`：T2.4a 的插件 runner（`crate::plugin::runner`）拿它做崩溃回收，
+/// `pub(crate)`：插件 runner（`crate::plugin::runner`）拿它做崩溃回收，
 /// 保证"进程树整棵杀"只有这一份实现，不在第二个地方再写一次 `taskkill` 口径。
 #[cfg(windows)]
 pub(crate) async fn terminate_process_tree(pid: u32) -> Result<()> {

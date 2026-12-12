@@ -26,7 +26,7 @@ pub async fn heartbeat_loop(
                 break;
             }
             _ = ticker.tick() => {
-                // Single-sink rule (PLAN-245): when the channel is connected,
+                // Single-sink rule: when the channel is connected,
                 // the app-level heartbeat rides the channel and the HTTP POST
                 // idles. On channel loss we automatically fall back to HTTP.
                 if let Some(channel) = &channel

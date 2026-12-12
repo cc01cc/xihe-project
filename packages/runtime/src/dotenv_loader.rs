@@ -1,4 +1,4 @@
-//! Module-local env chain loader (PLAN-0307 T3.1/T3.5; spec/config-env-target §1.2/§1.5).
+//! Module-local env chain loader (`spec/config-env-target.md` §1.2/§1.5).
 //!
 //! Single-authority loader for the Runtime module: CLI `--set` > process env snapshot >
 //! file chain (`.env` → `.env.$XIHE_ENV` → `.env.local`) > code default.
@@ -108,11 +108,10 @@ pub fn load(cli_overrides: &HashMap<String, String>) {
 /// Same as [`load`], but with the project root supplied by the caller instead of discovered
 /// through the process CWD.
 ///
-/// BL-262: the test suite must not mutate the shared CWD (`std::env::set_current_dir`) — every
-/// `#[test]` in a binary shares one working directory, so a dotenv test that `chdir`s into a
-/// tempdir makes any concurrently running checkpoint test spawn `git` in the wrong repository.
-/// That produced a non-reproducible runtime gate (9/10 runs red, a different checkpoint test each
-/// time). Tests pass their tempdir here; production startup keeps using [`load`].
+/// Tests must not mutate the shared CWD (`std::env::set_current_dir`): every `#[test]` in a
+/// binary shares one working directory, so a dotenv test that `chdir`s into a tempdir makes a
+/// concurrently running checkpoint test spawn `git` in the wrong repository. Tests pass their
+/// tempdir here; production startup keeps using [`load`].
 fn load_from_root(root: &Path, cli_overrides: &HashMap<String, String>) {
     let env_name = cli_overrides
         .get(BOOTSTRAP_ENV_KEY)
@@ -249,8 +248,8 @@ fn find_project_root() -> Option<PathBuf> {
 }
 
 /// Walk up from `start` looking for the env chain root (≤ [`MAX_DEPTH`] levels; `.git` stops it).
-/// Split out for BL-262 so tests can exercise boundary cases with an explicit directory rather
-/// than changing the process CWD.
+/// Takes an explicit start dir so tests can exercise boundary cases without changing the
+/// process CWD.
 fn find_project_root_from(start: &Path) -> Option<PathBuf> {
     let mut dir = Some(start);
     for _ in 0..MAX_DEPTH {
@@ -352,7 +351,7 @@ mod tests {
         fs::write(root.join(".env.dev"), "XIHE_TEST_ALPHA=dev\n").unwrap();
         fs::write(root.join(".env.local"), "XIHE_TEST_ALPHA=local\n").unwrap();
 
-        // BL-262: pass the root explicitly — never `set_current_dir` (process-wide CWD shared
+        // Pass the root explicitly — never `set_current_dir` (process-wide CWD shared
         // with the git-spawning checkpoint tests running in parallel).
         env_set("XIHE_TEST_BETA", "from_os");
         env_set("XIHE_ENV", "dev");
@@ -375,7 +374,7 @@ mod tests {
         )
         .unwrap();
 
-        // BL-262: explicit root instead of `set_current_dir` (see load_from_root docs).
+        // Explicit root instead of `set_current_dir` (see load_from_root docs).
         env_set("XIHE_ENV", "dev");
         load_from_root(root, &HashMap::new());
 
@@ -398,7 +397,7 @@ mod tests {
         let mut overrides = HashMap::new();
         overrides.insert("XIHE_ENV".to_string(), "test".to_string());
         overrides.insert("XIHE_TEST_ALPHA".to_string(), "cli".to_string());
-        // BL-262: explicit root (no `set_current_dir`), incl. the relative XIHE_ENV_FILE case.
+        // Explicit root (no `set_current_dir`), incl. the relative XIHE_ENV_FILE case.
         load_from_root(root, &overrides);
         assert_eq!(std::env::var("XIHE_TEST_ALPHA").unwrap(), "cli");
 
@@ -413,7 +412,7 @@ mod tests {
     fn find_project_root_finds_env_dev() {
         let dir = tempfile::tempdir().unwrap();
         fs::write(dir.path().join(".env.dev"), "TEST=1").unwrap();
-        // BL-262: walk from the given dir instead of chdir-ing the whole process.
+        // Walk from the given dir instead of chdir-ing the whole process.
         let result = find_project_root_from(dir.path());
         assert_eq!(result, Some(dir.path().to_path_buf()));
     }

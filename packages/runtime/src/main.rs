@@ -69,40 +69,39 @@ use xihe_runtime::sandbox::SecurityProfile;
 use xihe_runtime::workspace::WorkspaceManager;
 
 /// Shared runtime state for Axum handlers — holds the routing registry
-/// and the Docker-backed WorkspaceManager. This converges the former dual
-/// path (registry vs manager) into a single handler-owned state: every
-/// create/delete updates both, fail-closed on Docker errors.
+/// and the Docker-backed WorkspaceManager. One handler-owned state owns both:
+/// every create/delete updates both, fail-closed on Docker errors.
 #[derive(Clone)]
 pub struct AppState {
     pub registry: Arc<WorkspaceRegistry>,
     pub manager: Arc<Mutex<WorkspaceManager>>,
     pub device_id: String,
-    /// PLAN-0390: process-boot identity, regenerated on every Runtime start
+    /// Process-boot identity, regenerated on every Runtime start
     /// (unlike the persisted `device_id`). Exposed on the probes so CP can tell
     /// a restarted Runtime from a long-lived one.
     pub boot_id: String,
-    /// PLAN-0393: Windows process job engine (Job Object ownership, bounded
+    /// Windows process job engine (Job Object ownership, bounded
     /// output, timeout/cancel/cleanup) for non-Docker execution modes.
     pub job_engine: Arc<xihe_runtime::job_engine::JobEngine>,
     pub workspace_ensurer: Arc<WorkspaceEnsurer>,
     pub router: Arc<WorkspaceExecutionRouter>,
-    /// PLAN-0347 T1.3: stdio MCP sessions (`exec attach`), replacing the
-    /// in-container HTTP bridge (Q2-A).
+    /// stdio MCP sessions (`exec attach`); MCP traffic does not use an
+    /// in-container HTTP bridge.
     pub mcp_sessions: Arc<McpSessionManager>,
-    /// D-1985: independent PTY tool face (`terminal_*`).
+    /// Independent PTY tool face (`terminal_*`).
     pub terminals: Arc<xihe_runtime::terminal::TerminalManager>,
-    /// PLAN-0347 T1.1/T1.2: execution seam (`SandboxBackend`) used by the
+    /// Execution seam (`SandboxBackend`) used by the
     /// destroy path; the ensure path still resolves the CP spec first.
     pub sandbox_backend: Arc<dyn SandboxBackend>,
     /// Single authoritative lifecycle write path + shared workspace operation lock.
     pub lifecycle: Arc<xihe_runtime::lifecycle::Lifecycle>,
-    /// PLAN-0338: Run checkpoint slices (shadow git engine, capture/restore locks).
+    /// Run checkpoint slices (shadow git engine, capture/restore locks).
     pub checkpoints: Arc<CheckpointService>,
     /// Readiness describes the Runtime process, not any particular Workspace.
     pub ready: Arc<AtomicBool>,
     pub imports: Arc<ImportManager>,
     pub(crate) workspace_event_watchers: WorkspaceEventWatchers,
-    /// task-2281: local verdicts for revoked run Leases (persisted across restarts).
+    /// Local verdicts for revoked run Leases (persisted across restarts).
     pub lease_revocations: Arc<xihe_runtime::run_lease::RevocationStore>,
 }
 
@@ -150,7 +149,7 @@ impl AppState {
         Ok(instance)
     }
 
-    /// PLAN-242 M2: identity-only check for remote MCP calls (no container).
+    /// Identity-only check for remote MCP calls (no container).
     pub async fn ensure_workspace_identity(
         &self,
         workspace_id: &str,
@@ -160,11 +159,11 @@ impl AppState {
             .await
     }
 
-    /// PLAN-0470 (decision #17): point the checkpoint engine at the validated
+    /// Point the checkpoint engine at the validated
     /// ExecutionSpec/materialized path for this workspace before any checkpoint
     /// operation. An unmaterialized workspace has no checkpoint root set.
     ///
-    /// task-2089: refreshes the workspace's declared roots into the same engine.
+    /// Refreshes the workspace's declared roots into the same engine.
     /// A spec fetch failure clears the set instead of preserving an implicit
     /// first-root route; later checkpoint requests fail closed until it refreshes.
     pub async fn refresh_checkpoint_work_tree(&self, workspace_id: &str) {
@@ -208,9 +207,9 @@ fn http_client() -> &'static reqwest::Client {
 
 tokio::task_local! {
     static CURRENT_WS_ID: String;
-    /// task-1008: the Xihe session id (`X-Session-Id`), threaded to the MCP service
+    /// The Xihe session id (`X-Session-Id`), threaded to the MCP service
     /// factory so the browser page can be keyed by session instead of by MCP protocol
-    /// session (CP→Runtime stays stateless, decision #34).
+    /// session (CP→Runtime stays stateless).
     static CURRENT_SESSION_ID: String;
 }
 
@@ -220,11 +219,8 @@ pub const SESSION_HEADER: &str = "x-session-id";
 static MCP_SERVICE: OnceLock<StreamableHttpService<XiheRuntime, LocalSessionManager>> =
     OnceLock::new();
 
-// PLAN-0534 的 commit 读面已迁到 `xihe_runtime::build_info`（task-238/BL-324）：
-// 先读**构建期埋入**的值，`XIHE_BUILD_COMMIT` 降级为「埋点缺失时的部署期覆盖位」，
-// 两者都没有 ⇒ `unknown`（不再回落到 `None`/null，因为「读不到」必须与「值是空」可区分）。
-// 旧函数体（只读 env、非法值默默变 None）已删——有钱难买早知道：quiet fallback 就是
-// 「字段恒为 null 但没人知道为什么」的那个形态。
+// 构建身份读面在 `xihe_runtime::build_info`：
+// 构建期埋入 > 部署期覆盖 > `unknown`（「读不到」与「值是空」必须可区分）。
 
 /// Internal HTTP surface (frozen routes). Kept as one function so the route
 /// table is exercised by handler tests without starting a listener.
@@ -420,7 +416,7 @@ pub(crate) fn build_app_router(app_state: &Arc<AppState>) -> Router {
 
 fn main() -> anyhow::Result<()> {
     let args: Vec<String> = std::env::args().skip(1).collect();
-    // task-238：判据命令 —— 直接读**产物里**埋的构建身份，不连栈、不依赖 env、不启动 tokio。
+    // 判据命令 —— 直接读**产物里**埋的构建身份，不连栈、不依赖 env、不启动 tokio。
     // 它回答的是「这个二进制是谁编译的」；「正在跑的那个进程是谁编译的」查 `GET /ready` 的 commit。
     if args.iter().any(|arg| arg == "--print-build-commit") {
         println!("{}", xihe_runtime::build_info::build_commit());
@@ -432,13 +428,13 @@ fn main() -> anyhow::Result<()> {
             .build()?
             .block_on(xihe_runtime::file_worker::run(&args));
     }
-    // PLAN-0307 T3.1/T3.5: config loading (env chain + CLI --set) runs before the
+    // Config loading (env chain + CLI --set) runs before the
     // Tokio runtime starts so process-env writes stay on the main thread.
     let cli_overrides = dotenv_loader::parse_cli_overrides(&args).map_err(anyhow::Error::msg)?;
     dotenv_loader::load(&cli_overrides);
     xihe_runtime::runtime_auth::validate_startup()?;
     xihe_runtime::run_lease::validate_startup()?;
-    // PLAN-0307 T3.4: reject dangerous factory defaults in prod (WARN in dev/test).
+    // Reject dangerous factory defaults in prod (WARN in dev/test).
     xihe_runtime::security_defaults::enforce()?;
 
     tokio::runtime::Builder::new_multi_thread()
@@ -474,7 +470,7 @@ mod cancel_endpoint_tests {
         assert_eq!(cancel_status(None), ("unconfirmed", false));
     }
 
-    /// PLAN-0317 T2.3：端点级证据（无需 Docker）——未知 item 返回 404；
+    /// 端点级证据（无需 Docker）——未知 item 返回 404；
     /// 已登记执行触发后由执行侧回报确认，端点返回 cancelled/confirmed。
     #[tokio::test]
     async fn cancel_endpoint_returns_404_for_unknown_and_cancelled_for_registered() {
@@ -510,7 +506,7 @@ mod cancel_endpoint_tests {
         assert_eq!(json["status"], "cancelled");
         assert_eq!(json["confirmed"], true);
 
-        // Cross-workspace attempts must not find the execution (spec S1.6).
+        // Cross-workspace attempts must not find the execution.
         let cross = super::cancel_execution_handler(
             State(state),
             Path(("ws-2".to_string(), "item-1".to_string())),
@@ -524,7 +520,7 @@ mod cancel_endpoint_tests {
 mod job_cancel_tests {
     use super::job_cancel_response;
 
-    /// PLAN-0366 T1.3：容器状态折叠——cancelled 原样；failed/缺失/未知一律
+    /// 容器状态折叠——cancelled 原样；failed/缺失/未知一律
     /// failed（终止未确认，CP 折叠 502）。
     #[test]
     fn cancel_response_folds_container_status() {
@@ -700,8 +696,8 @@ mod job_engine_route_tests {
 
 #[cfg(test)]
 mod remote_mcp_error_map_tests {
-    //! PLAN-0654 T1.4: the outward mapping keeps HTTP 502 for every upstream/transport
-    //! class (user ruling) while `code`/`category`/`upstreamStatus` carry the diagnosis.
+    //! The outward mapping keeps HTTP 502 for every upstream/transport
+    //! class, while `code`/`category`/`upstreamStatus` carry the diagnosis.
 
     use super::remote_mcp_error_response;
     use axum::http::StatusCode;

@@ -16,16 +16,16 @@ use tracing::{info, warn};
 use crate::error::{Result, RuntimeError};
 use crate::sandbox::SecurityProfile;
 
-/// Legacy (stack-1) sandbox container prefix; unchanged by PLAN-0533.
+/// Default (stack-1) sandbox container prefix.
 pub(crate) const CONTAINER_PREFIX_DEFAULT: &str = "xihe-workspace-ws_";
-/// Label carrying the owning stack. Missing label = stack-1 (legacy containers).
+/// Label carrying the owning stack. A missing label means stack-1.
 pub(crate) const STACK_LABEL: &str = "xihe.stack-id";
 
 /// Sandbox container prefix for the current stack.
 ///
 /// Deployment authority is `XIHE_SANDBOX_CONTAINER_PREFIX`, a derived env the
 /// launcher computes from `XIHE_STACK_ID`. The runtime intentionally does not
-/// read `XIHE_STACK_ID` itself (invariant I6: only `/version` may).
+/// read `XIHE_STACK_ID` itself; only `/version` may.
 pub(crate) fn container_prefix_from(lookup: impl Fn(&str) -> Option<String>) -> String {
     lookup("XIHE_SANDBOX_CONTAINER_PREFIX")
         .map(|value| value.trim().to_string())
@@ -33,7 +33,7 @@ pub(crate) fn container_prefix_from(lookup: impl Fn(&str) -> Option<String>) -> 
         .unwrap_or_else(|| CONTAINER_PREFIX_DEFAULT.to_string())
 }
 
-/// Stack id used for the container label; defaults to stack-1 for legacy setups.
+/// Stack id used for the container label; defaults to stack-1.
 pub(crate) fn sandbox_stack_id_from(lookup: impl Fn(&str) -> Option<String>) -> String {
     lookup("XIHE_SANDBOX_STACK_ID")
         .map(|value| value.trim().to_string())
@@ -50,7 +50,7 @@ pub(crate) fn container_name(ws_id: &str) -> String {
 }
 
 /// Ownership predicate shared by orphan cleanup: name prefix AND stack label.
-/// A container without the label is legacy stack-1 (B3).
+/// A container without the label is stack-1.
 pub(crate) fn is_stack_container(
     name: &str,
     labels: Option<&HashMap<String, String>>,
@@ -67,7 +67,7 @@ pub(crate) fn is_stack_container(
     labelled == stack_id
 }
 
-/// Sandbox container resource defaults (legacy profile; env-overridable).
+/// Sandbox container resource defaults (env-overridable).
 pub const DEFAULT_SANDBOX_MEMORY_MB: u64 = 512;
 pub const DEFAULT_SANDBOX_CPUS: u64 = 2;
 pub const DEFAULT_SANDBOX_PIDS_LIMIT: u64 = 100;
@@ -211,7 +211,7 @@ impl WorkspaceManager {
             .await
             .map_err(RuntimeError::Io)?;
 
-        // M1b: host writability probe — fail with STORAGE_UNAVAILABLE if not writable
+        // Host writability probe — fail with STORAGE_UNAVAILABLE if not writable.
         {
             let probe_file = PathBuf::from(workspace_path).join(".xihe-probe-writable");
             let content = format!("probe-{ws_id}");
@@ -225,7 +225,7 @@ impl WorkspaceManager {
             }
             let _ = fs::remove_file(&probe_file).await;
         }
-        // M1b: available space check (>64MB) — fs2
+        // Available space check (>64MB).
         {
             let available = fs2::available_space(workspace_path).map_err(|e| {
                 RuntimeError::Io(std::io::Error::other(format!(
@@ -242,21 +242,21 @@ impl WorkspaceManager {
             }
         }
 
-        // PLAN-0347 T1.5: no published container-runtime port any more; workspace
+        // No published container-runtime port; workspace
         // operations and MCP sessions flow through Docker exec, so Docker network
         // reachability is not required (and never worked on native Windows hosts).
         let mut labels = HashMap::new();
         if let Ok(run_id) = std::env::var("XIHE_E2E_RUN_ID") {
             labels.insert(String::from("xihe.e2e.run-id"), run_id);
         }
-        // PLAN-0533: every container carries its owning stack; legacy containers
+        // Every container carries its owning stack; containers
         // without the label are treated as stack-1 on cleanup.
         labels.insert(STACK_LABEL.to_string(), sandbox_stack_id_from(env_lookup));
         let labels = Some(labels);
 
         // Sandbox resource limits are deployment-authority env knobs
         // (XIHE_SANDBOX_MEMORY_MB / XIHE_SANDBOX_CPUS / XIHE_SANDBOX_PIDS_LIMIT);
-        // defaults preserve the legacy 512 MB / 2 CPU / 100 pids profile.
+        // defaults preserve the 512 MB / 2 CPU / 100 pids profile.
         let limits = SandboxResourceLimits::from_env();
         info!(
             "sandbox resource limits: ws_id={} memory={}MB cpus={} pids={}",
@@ -332,7 +332,7 @@ impl WorkspaceManager {
             return Err(error);
         }
 
-        // M1b: verify mount via sentinel (host -> container) — grill B3/B4
+        // Verify the bind mount through the sentinel file before using the container.
         if let Err(e) = self.verify_mount(&state).await {
             // Clean up container on mount verification failure to avoid orphan
             self.remove_container_best_effort(&state.container_name)
@@ -340,7 +340,7 @@ impl WorkspaceManager {
             return Err(e);
         }
 
-        // M1c: Strict isolation probes — grill B5 direct Engine exec, B6 STRICT_PROBE_FAILED
+        // Strict isolation: probe egress and lateral access directly; failure is STRICT_PROBE_FAILED.
         if profile == SecurityProfile::Strict
             && let Err(e) = self.verify_strict_isolation(&state).await
         {
@@ -452,7 +452,7 @@ impl WorkspaceManager {
         Ok(())
     }
 
-    /// PLAN-0347 T1.5：容器就绪探针（替代 `xihe-container-runtime` HTTP daemon
+    /// 容器就绪探针（不依赖 `xihe-container-runtime` HTTP daemon
     /// 的 `/health` 创建门）。oneshot exec `true`：退出码 0 即就绪；失败 fail-closed。
     async fn probe_container_ready(&self, state: &WorkspaceState) -> Result<()> {
         let docker = self
@@ -535,7 +535,7 @@ impl WorkspaceManager {
         )))
     }
 
-    /// M1b: verify host -> container mount via fixed sentinel (grill B3/B4).
+    /// Verify the host -> container mount via a fixed sentinel.
     /// Writes `.xihe-sentinel` on host, then `cat | grep -q` inside container.
     async fn verify_mount(&self, state: &WorkspaceState) -> Result<()> {
         let docker = self
@@ -604,7 +604,7 @@ impl WorkspaceManager {
         }
     }
 
-    /// M1c: Strict isolation probes — grill B5 direct Engine exec, B6 STRICT_PROBE_FAILED.
+    /// Strict isolation probes: external egress and lateral access must be blocked.
     /// Verifies external egress and lateral access are blocked via `curl`/`wget`.
     async fn verify_strict_isolation(&self, state: &WorkspaceState) -> Result<()> {
         let docker = self
@@ -832,7 +832,7 @@ mod sandbox_resource_limits_tests {
     }
 
     #[test]
-    fn defaults_preserve_legacy_profile() {
+    fn defaults_keep_the_documented_profile() {
         let limits = SandboxResourceLimits::default();
         assert_eq!(limits.memory_bytes, 512 * 1024 * 1024);
         assert_eq!(limits.memory_swap_bytes, 512 * 1024 * 1024);
@@ -877,7 +877,7 @@ mod sandbox_resource_limits_tests {
     }
 
     #[test]
-    fn stack_prefix_and_label_default_to_legacy_stack_1() {
+    fn stack_prefix_and_label_default_to_stack_1() {
         assert_eq!(container_prefix_from(|_| None), CONTAINER_PREFIX_DEFAULT);
         assert_eq!(sandbox_stack_id_from(|_| None), "stack-1");
         assert_eq!(
@@ -923,7 +923,7 @@ mod sandbox_resource_limits_tests {
             "stack-1"
         ));
 
-        // Legacy container without the label belongs to stack-1 only (B3).
+        // A container without the label belongs to stack-1 only.
         assert!(is_stack_container(
             "/xihe-workspace-ws_ws_1",
             None,
@@ -940,7 +940,7 @@ mod sandbox_resource_limits_tests {
 
     #[test]
     fn container_name_implementation_is_shared_with_executor() {
-        // Guards against re-introducing a second format! in executor.rs (T3.1).
+        // Both call sites must build the container name from one implementation.
         assert_eq!(
             crate::executor::WorkspaceExecutionRouter::container_name("ws_test"),
             container_name("ws_test")

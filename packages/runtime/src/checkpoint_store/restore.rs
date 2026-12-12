@@ -44,7 +44,7 @@ pub enum RestoreError {
     Blob(#[from] super::blob::BlobError),
     #[error("unsafe manifest path {0:?}")]
     UnsafePath(String),
-    #[error("symlink entries are not supported by the T1.11 store restore: {0}")]
+    #[error("symlink entries are not supported by the store restore: {0}")]
     SymlinkUnsupported(String),
     #[error("restored size mismatch for {path:?}: expected {expected}, got {actual}")]
     SizeMismatch {

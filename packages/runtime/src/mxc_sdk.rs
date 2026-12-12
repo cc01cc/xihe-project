@@ -1,6 +1,6 @@
-//! D-1985: in-process `mxc-sdk` execution and PTY adapter.
+//! In-process `mxc-sdk` execution and PTY adapter.
 //!
-//! The Runtime no longer has to spawn `wxc-exec.exe` for MXC jobs. The existing
+//! The Runtime does not spawn `wxc-exec.exe` for MXC jobs. The existing
 //! policy builder still owns the exact-JSON policy; this module only transports
 //! that document into `mxc_sdk::v1::dev` and maps the SDK result back into the
 //! Runtime's stable job vocabulary.
@@ -31,7 +31,7 @@ pub const SDK_TRANSIENT_CODE: &str = "MXC_SDK_TRANSIENT";
 pub const SDK_INVALID_CODE: &str = "MXC_SDK_INVALID";
 pub const SDK_ALREADY_GONE_CODE: &str = "MXC_SDK_ALREADY_GONE";
 
-/// The policy builder intentionally still emits the legacy exe contract so the
+/// The policy builder intentionally still emits the exe contract so the
 /// explicit debug/probe path keeps working. The in-process SDK consumes the
 /// published create-and-run contract.
 pub fn policy_for_sdk(policy_json: &str) -> Result<String, MxcSdkError> {
@@ -42,7 +42,7 @@ pub fn policy_for_sdk(policy_json: &str) -> Result<String, MxcSdkError> {
         .map_err(|error| MxcSdkError::invalid(format!("serialize MXC SDK policy: {error}")))
 }
 
-/// D-1985 probe surface: what the compiled Runtime can actually execute.
+/// Probe surface: what the compiled Runtime can actually execute.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SdkCapability {
     pub sdk: bool,

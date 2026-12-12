@@ -38,7 +38,7 @@ struct WatchHandle {
 struct PendingEvent {
     workspace_id: String,
     root_id: String,
-    /// PLAN-0639 M7 (VM14): the **absolute** host path. Attribution to the
+    /// The **absolute** host path. Attribution to the
     /// deepest declared root happens on the publish side, where the declared-root
     /// set is known; emitting here would need the same set in two places.
     path: Option<PathBuf>,
@@ -47,10 +47,10 @@ struct PendingEvent {
 }
 
 impl WorkspaceEventWatchers {
-    /// PLAN-0639 M1: install one watcher per root.  `key` = `workspace_id + ":" + root_id`.
+    /// Install one watcher per root.  `key` = `workspace_id + ":" + root_id`.
     ///
     /// `declared_roots` is the ordered `(root_id, host_path)` set of the workspace.
-    /// task-2089: one watcher is installed per declared root, so an event under a
+    /// One watcher is installed per declared root, so an event under a
     /// nested root is attributed to that deeper root (with a path relative to it)
     /// instead of being reported as a parent-root change.
     pub(crate) async fn ensure(
@@ -168,7 +168,7 @@ impl WorkspaceEventWatchers {
                 if event.snapshot_required {
                     report_workspace_snapshot_required(&event.workspace_id).await;
                 } else if let (Some(path), Some(change_type)) = (event.path, event.change_type) {
-                    // PLAN-0639 M7 (VM14): debounce on the absolute path — the
+                    // Debounce on the absolute path — the
                     // attributed root id is derived, not part of the identity.
                     let debounce_key = path.to_string_lossy().replace('\\', "/");
                     let now = Instant::now();
@@ -203,7 +203,7 @@ impl WorkspaceEventWatchers {
         Ok(())
     }
 
-    /// PLAN-0639 M1: stop the watcher for one root (key = `workspace_id + ":" + root_id`).
+    /// Stop the watcher for one root (key = `workspace_id + ":" + root_id`).
     #[allow(dead_code)] // available for per-root stop once CP emits root lifecycle events
     pub(crate) async fn stop(&self, workspace_id: &str, root_id: &str) {
         let map_key = format!("{workspace_id}:{root_id}");

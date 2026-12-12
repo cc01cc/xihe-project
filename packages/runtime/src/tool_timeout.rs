@@ -1,8 +1,7 @@
-//! PLAN-0308 M1：MCP 工具超时值的取值与传递。
+//! MCP 工具超时值的取值与传递。
 //!
-//! 口径（详见 `plans/PLAN-0308-XH-mcp-timeout-debts/spec/timeout-target.md` S1/S2）：
-//! 超时计算只在 CP 发生；Runtime 只做三条判断——
-//! per-call（可压过本模块 ENV）→ 本模块 ENV → CP 下发值 → 代码默认。
+//! 超时只在 CP 计算；Runtime 依次取 per-call、本模块 ENV、CP 下发值、代码默认，
+//! per-call 可压过本模块 ENV。护栏归属见 `spec/agent/run-guardrails.md`。
 //! 生效值经 task_local 传给 `executor::exec_oneshot`（同 task 内联 await，无 spawn 打断）。
 
 use axum::http::{HeaderMap, request};
@@ -11,25 +10,24 @@ use tokio::task_local;
 /// 离线 / 直连 / 单测（无下发值且无 ENV）时的兜底等待。
 pub const DEFAULT_WAIT_SECS: u64 = 30;
 
-/// 出站头：CP 下发的最终等待值（只由 CP 设置，见 spec S2.2 规则 5）。
+/// 出站头：CP 下发的最终等待值（只由 CP 设置）。
 pub const HEADER_TIMEOUT: &str = "x-xihe-tool-timeout-s";
 /// 出站头：值的性质（`per-call` | `config`）。
 pub const HEADER_ORIGIN: &str = "x-xihe-tool-timeout-origin";
 /// 本模块 ENV 覆盖键（部署者本地上限）。
 pub const ENV_KEY: &str = "XIHE_EXEC_COLLECT_TIMEOUT_S";
-/// 关联键（spec S5.1）：CP 透传的 toolCallId / runId / requestId（同一工具调用跨三层可检索）。
-///
+/// 关联键：CP 透传的 toolCallId / runId / requestId（同一工具调用跨三层可检索）。
 pub const HEADER_TOOL_CALL_ID: &str = "x-tool-call-id";
-/// PLAN-0463：CP 在 gate 分配的 `mcp_invocations.id`，供迟到终止回报定位。
+/// CP 在 gate 分配的 `mcp_invocations.id`，供迟到终止回报定位。
 pub const HEADER_INVOCATION_ID: &str = "x-mcp-invocation-id";
-/// PLAN-0463：Job 场景可选关联键（0463 仅透传解析，producer 随 0465 落地）。
+/// Job 场景可选关联键（当前仅透传解析，尚无生产方）。
 pub const HEADER_JOB_ID: &str = "x-job-id";
 pub const HEADER_RUN_ID: &str = "x-chat-run-id";
 pub const HEADER_REQUEST_ID: &str = "x-request-id";
-/// 出站头：CP 下发的单次工具返回字节上限（授权值；只由 CP 设置，见决策 #31 ②）。
+/// 出站头：CP 下发的单次工具返回字节上限（授权值；只由 CP 设置）。
 pub const HEADER_OUTPUT_LIMIT: &str = "x-xihe-tool-output-limit";
 
-/// 授权（授权值）→ 时间守卫（决策 #31 ①）：**调用方只可收窄**，超出授权无效。
+/// 授权值 → 时间守卫：调用方只可收窄，超出授权的值无效。
 pub fn time_guard(authorized_secs: u64, caller_secs: Option<u64>) -> u64 {
     match caller_secs {
         Some(caller) if caller > 0 && caller < authorized_secs => caller,
@@ -37,7 +35,7 @@ pub fn time_guard(authorized_secs: u64, caller_secs: Option<u64>) -> u64 {
     }
 }
 
-/// 授权（授权值）→ 输出守卫（决策 #31 ②）：调用方只可收窄；授权缺省时沿用调用方
+/// 授权值 → 输出守卫：调用方只可收窄；授权缺省时沿用调用方
 /// （两者都没有 → None，交由沙盒的既有默认值）。
 pub fn output_limit_guard(authorized: Option<u64>, caller: Option<u64>) -> Option<u64> {
     match (authorized, caller) {
@@ -63,15 +61,15 @@ pub fn output_limit_from_extensions(extensions: &rmcp::model::Extensions) -> Opt
         .and_then(|parts| output_limit_from_headers(&parts.headers))
 }
 
-/// 一次工具调用的关联键（spec S5.1 规则 1：三层日志共用；缺失时留空不猜测）。
+/// 一次工具调用的关联键（三层日志共用；缺失时留空不猜测）。
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Correlation {
     pub tool_call_id: Option<String>,
     pub run_id: Option<String>,
     pub request_id: Option<String>,
-    /// PLAN-0463：`X-Mcp-Invocation-Id`（迟到终止新 target）；无 gate 行时为空。
+    /// `X-Mcp-Invocation-Id`（迟到终止新 target）；无 gate 行时为空。
     pub invocation_id: Option<String>,
-    /// PLAN-0463：`X-Job-Id`（job 场景关联，0463 无生产方）。
+    /// `X-Job-Id`（job 场景关联，当前无生产方）。
     pub job_id: Option<String>,
 }
 
@@ -99,7 +97,6 @@ impl Correlation {
 }
 
 /// 从请求头解析关联键（HTTP transport 经 Parts 注入；直连/单测缺失时全空）。
-///
 pub fn correlation_from_headers(headers: &HeaderMap) -> Correlation {
     let value = |name: &str| {
         headers
@@ -126,7 +123,7 @@ pub fn correlation_from_extensions(extensions: &rmcp::model::Extensions) -> Corr
         .unwrap_or_default()
 }
 
-/// 生效值的来源（spec S5 `source` 字段）。
+/// 生效值的来源（署名字段 `source`）。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum WaitSource {
     Env,
@@ -144,7 +141,7 @@ impl WaitSource {
     }
 }
 
-/// 下发值的性质（spec S1 `valueOrigin` 字段；per-call 最高）。
+/// 下发值的性质（署名字段 `valueOrigin`）；per-call 压过配置值。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ValueOrigin {
     PerCall,
@@ -179,7 +176,8 @@ pub struct EffectiveWait {
 }
 
 impl EffectiveWait {
-    /// 单行署名（字段口径 = spec S5 / S5.1）。
+    /// 单行署名：`layer` / `effectiveSeconds` / `source` 加可选的
+    /// `valueOrigin` / `overriddenSeconds`。
     pub fn signature(&self) -> String {
         let mut out = format!(
             "layer=runtime_exec effectiveSeconds={} source={}",
@@ -212,7 +210,7 @@ pub async fn scope<F: std::future::Future>(effective: EffectiveWait, future: F) 
     EFFECTIVE_WAIT.scope(effective, future).await
 }
 
-/// 同 `scope`，并携带本次调用的关联键（spec S5.1）。
+/// 同 `scope`，并携带本次调用的关联键。
 #[cfg(test)]
 pub async fn scope_with_correlation<F: std::future::Future>(
     effective: EffectiveWait,
@@ -224,7 +222,7 @@ pub async fn scope_with_correlation<F: std::future::Future>(
         .await
 }
 
-/// 完整作用域：生效值 + 关联键 + 输出上限授权（决策 #31 ②）。
+/// 完整作用域：生效值 + 关联键 + 输出上限授权。
 pub async fn scope_tool_call<F: std::future::Future>(
     effective: EffectiveWait,
     correlation: Correlation,
@@ -280,7 +278,7 @@ pub fn env_override() -> Option<u64> {
     }
 }
 
-/// 三条判断（spec S1）。`delivered` = CP 下发的 (秒数, 性质)。
+/// 取值顺序：per-call → 本模块 ENV → 下发值 → 默认。`delivered` = CP 下发的 (秒数, 性质)。
 pub fn resolve(delivered: Option<(u64, Option<ValueOrigin>)>, env: Option<u64>) -> EffectiveWait {
     match (delivered, env) {
         // per-call 最高：压过本模块 ENV（署名记录被压制的 ENV 值）
@@ -454,16 +452,16 @@ mod tests {
         assert_eq!(from_header.as_deref(), Some("req-mcp-header"));
     }
 
-    /// Retired Operation item headers are ignored; only current domain headers are parsed.
+    /// Only domain headers are parsed; an unknown header never fills a correlation id.
     #[test]
-    fn correlation_ignores_legacy_operation_item_header() {
+    fn correlation_ignores_the_operation_item_header() {
         let mut headers = HeaderMap::new();
         headers.insert("x-operation-item-id", "call-legacy".parse().unwrap());
         let correlation = correlation_from_headers(&headers);
         assert!(correlation.tool_call_id.is_none());
         assert_eq!(correlation.invocation_id, None);
 
-        // 两键同时存在时新键优先（R2）。
+        // 两键同时存在时只认当前的领域键。
         headers.insert(HEADER_TOOL_CALL_ID, "call-new".parse().unwrap());
         let both = correlation_from_headers(&headers);
         assert_eq!(both.tool_call_id.as_deref(), Some("call-new"));
@@ -490,7 +488,7 @@ mod tests {
         assert_eq!(current_correlation(), Correlation::default());
     }
 
-    // ── T3.4（决策 #31）：授权 → 守卫派生（调用方只可收窄） ──────────────────────
+    // 授权 → 守卫派生：调用方只可收窄。
 
     #[test]
     fn time_guard_derives_from_authorization_and_only_narrows() {

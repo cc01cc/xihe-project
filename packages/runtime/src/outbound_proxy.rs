@@ -1,4 +1,4 @@
-//! D-2034: system/direct outbound proxy mode for Runtime egress.
+//! system/direct outbound proxy mode for Runtime egress.
 //!
 //! Runtime is a separate process from CP, so it reads the same `XIHE_OUTBOUND_PROXY_MODE` value
 //! and the same static `HTTP(S)_PROXY`/`NO_PROXY` environment. There is no PAC, auto-discovery,

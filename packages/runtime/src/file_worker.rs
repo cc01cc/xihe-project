@@ -147,7 +147,7 @@ fn finish(request_id: Option<String>, outcome: Result<Value>) -> OperationRespon
     }
 }
 
-/// task-979: parse repeated `--root <rootId>=<absolute hostPath>` arguments.
+/// Parse repeated `--root <rootId>=<absolute hostPath>` arguments.
 fn parse_root_table(args: &[String]) -> anyhow::Result<Vec<(String, PathBuf)>> {
     let mut roots = Vec::new();
     for pair in args.windows(2) {
@@ -169,7 +169,7 @@ fn parse_root_table(args: &[String]) -> anyhow::Result<Vec<(String, PathBuf)>> {
     Ok(roots)
 }
 
-/// task-2089: select the explicitly declared root boundary for one operation.
+/// Select the explicitly declared root boundary for one operation.
 /// A missing/blank `rootId` or an unknown id fails closed.
 fn resolve_boundary<'a>(roots: &'a [(String, PathBuf)], root_id: Option<&str>) -> Result<&'a Path> {
     let root_id = root_id
@@ -444,7 +444,7 @@ mod tests {
         }
     }
 
-    /// task-979: the worker must route a `rootId` to that root's own host path
+    /// The worker must route a `rootId` to that root's own host path
     /// instead of always resolving against the primary `--workspace`.
     #[tokio::test]
     async fn root_table_routes_reads_and_writes_to_the_selected_root() {

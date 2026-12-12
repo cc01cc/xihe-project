@@ -1,11 +1,10 @@
-//! MXC job adapter (PLAN-0394).
+//! MXC job adapter.
 //!
-//! Translates a route-level request into a PLAN-0393 `LaunchPlan`. The
-//! production path executes the policy in-process through `mxc-sdk`
-//! (`LaunchPlan::mxc_sdk`); `program` is a diagnostic placeholder, not a
-//! requirement that `wxc-exec.exe` exists. The engine owns whichever launcher
-//! the plan selects; this module only assembles the policy (decision #3/#5) and
-//! never leaks the artifact path upward.
+//! Translates a route-level request into a `LaunchPlan`. The production path
+//! executes the policy in-process through `mxc-sdk` (`LaunchPlan::mxc_sdk`);
+//! `program` is a diagnostic placeholder, not a requirement that `wxc-exec.exe`
+//! exists. The engine owns whichever launcher the plan selects; this module only
+//! assembles the policy and never leaks the artifact path upward.
 
 use std::collections::BTreeMap;
 use std::collections::BTreeSet;
@@ -25,7 +24,7 @@ pub struct MxcJobRequest {
     pub cwd: Option<String>,
     pub env: BTreeMap<String, String>,
     pub timeout_secs: u64,
-    /// task-1745: the verdict CP computed for this call. Runtime validates the
+    /// The verdict CP computed for this call. Runtime validates the
     /// supplied `cwd` against the already-narrowed set but keeps that set
     /// unchanged; without `cwd` it records `run-default`.
     pub narrowing: crate::call_scope::Narrowing,
@@ -37,7 +36,7 @@ pub fn build_mxc_job(
     request: MxcJobRequest,
     job_output_dir: &Path,
 ) -> Result<LaunchPlan, JobEngineError> {
-    // Legacy callers without a spec have no access declaration; the historical
+    // Callers without an execution spec have no access declaration; the
     // whole-workspace grant is `workspace` isolation, not a stronger default.
     build_mxc_job_with_roots(
         request,
@@ -49,7 +48,7 @@ pub fn build_mxc_job(
     )
 }
 
-/// task-1723 / D-1982: build the MXC job policy from the resolved root set.
+/// Build the MXC job policy from the resolved root set.
 ///
 /// `roots.isolation` decides the primary workspace grant and each declared
 /// root's `access` axis decides which MXC list it lands in. Read roots never
@@ -60,7 +59,7 @@ pub fn build_mxc_job_with_roots(
     roots: &ResolvedRoots,
     job_output_dir: &Path,
 ) -> Result<LaunchPlan, JobEngineError> {
-    // task-1745: `request.narrowing` is the verdict CP computed for this
+    // `request.narrowing` is the verdict CP computed for this
     // call. Runtime only verifies that the supplied cwd lies within the
     // already-narrowed roots; it must not re-derive a smaller set here, or a
     // git mutation would lose the independent `.git` root CP deliberately
@@ -112,9 +111,9 @@ pub fn build_mxc_job_with_roots(
     } else {
         resolve_mxc_env(&request.env, true).map_err(policy_env_error)?
     };
-    // D-1985: the SDK path must not depend on `wxc-exec.exe`. The field stays
-    // populated for the serialized plan contract/debug tooling, but resolution
-    // of the legacy executable is deliberately not a launch precondition.
+    // The SDK path must not depend on `wxc-exec.exe`. The field stays populated
+    // for the serialized plan contract/debug tooling, but resolving the
+    // executable is deliberately not a launch precondition.
     let executable = "mxc-sdk".to_string();
     let mut args = request.args;
     let granted_roots = mxc_granted_roots(&workspace, roots);
@@ -134,7 +133,7 @@ pub fn build_mxc_job_with_roots(
             args.push(format!("{}={}", root.root_id, root.host_path));
         }
     }
-    // task-544: the worker identifies itself through its argv (`--file-worker`),
+    // The worker identifies itself through its argv (`--file-worker`),
     // so its empty-env path carries only the startup allowlist.
     let MxcGrantedRoots {
         readonly,
@@ -207,7 +206,7 @@ struct MxcGrantedRoots {
     readwrite: Vec<PathBuf>,
 }
 
-/// task-1723: split the primary workspace and declared roots by access.
+/// Split the primary workspace and declared roots by access.
 ///
 /// Path de-duplication is case-insensitive on Windows (the same physical root
 /// must not appear in both MXC lists); a write declaration wins over a read
@@ -281,9 +280,9 @@ fn grant_key(path: &Path) -> String {
         .to_lowercase()
 }
 
-/// 0390-shaped capability for the MXC backend; `canIsolateFilesystem=true` is
-/// the only capability difference from the host adapter (decision #15 in
-/// PLAN-0393 keeps capability content adapter-owned).
+/// Capability snapshot for the MXC backend; `canIsolateFilesystem=true` is
+/// the only difference from the host adapter, because capability content is
+/// adapter-owned.
 pub fn mxc_capability(
     probe: &crate::process_guard::BackendCapabilitySnapshot,
 ) -> serde_json::Value {
@@ -396,7 +395,7 @@ mod tests {
         assert!(!root.exists(), "no policy artifact may be written");
     }
 
-    /// task-979: every declared root gets its own read/write grant in one MXC
+    /// Every declared root gets its own read/write grant in one MXC
     /// policy, and the file worker receives the root table it routes by.
     #[test]
     fn multi_root_policy_grants_each_declared_root() {
@@ -700,7 +699,7 @@ mod tests {
         std::fs::remove_dir_all(root).expect("remove adapter test output");
     }
 
-    /// D-1982 decision: a read-only parent plus a writable child means the
+    /// A read-only parent plus a writable child means the
     /// child wins for its subtree and the parent stays read-only outside it.
     ///
     /// This is the real MXC 0.8.0 behavior measured on 2026-12-01 with
@@ -812,7 +811,7 @@ mod tests {
         std::fs::remove_dir_all(&base).expect("remove priority probe tree");
     }
 
-    /// task-544: a file-worker job must not force the caller-environment merge.
+    /// A file-worker job must not force the caller-environment merge.
     /// Its environment is the allowlist only, and it identifies itself by argv.
     #[test]
     fn file_worker_policy_env_is_allowlist_only() {

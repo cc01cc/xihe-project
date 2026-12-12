@@ -10,8 +10,9 @@ const STATE_DIR_ENV: &str = "XIHE_RUNTIME_STATE_DIR";
 const DEFAULT_STATE_DIR: &str = ".xihe-state";
 
 /// Resolve state dir: env `XIHE_RUNTIME_STATE_DIR` or default.
-/// If env is relative, resolve relative to current dir (which for `cargo run` is `packages/runtime`, for `mise` is `A03-xihe`).
-/// For robustness, if the resolved dir is `packages/runtime/.xihe-state`, we still use it; the file will be created there.
+/// A relative env value resolves against the current dir (`packages/runtime` under
+/// `cargo run`, `A03-xihe` under `mise`); `packages/runtime/.xihe-state` is still
+/// accepted as-is and the file is created there.
 pub fn resolve_state_dir() -> PathBuf {
     if let Ok(dir) = std::env::var(STATE_DIR_ENV) {
         if dir.trim().is_empty() {
@@ -27,7 +28,7 @@ pub fn resolve_state_dir() -> PathBuf {
 /// Ensure `device_id` file exists in `state_dir`, returning the id.
 /// - If `device_id` file exists and contains a valid UUID-like string, return it.
 /// - Otherwise generate a new v4 UUID, write it atomically, and return it.
-///   This is `grill M2-3.1 A` — random UUID file, not hardware-derived.
+///   The id is a random UUID file, not hardware-derived.
 pub async fn ensure_device_id(state_dir: &Path) -> Result<String> {
     fs::create_dir_all(state_dir)
         .await

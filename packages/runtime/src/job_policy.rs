@@ -1,13 +1,9 @@
-//! Host job policy artifact: construction, parsing and enforcement (task-204 / DSD-1525 A1).
+//! Host job policy artifact: construction, parsing and enforcement.
 //!
-//! # Why this module exists
-//!
-//! "windows-host" used to ship "policy_artifact: None" from the adapter, and the
-//! engine never parsed an artifact anyway -- the only effective host check was
-//! "validate_cwd". This module closes that gap in three steps:
+//! # What this module does
 //!
 //! 1. the adapter **writes** a host-policy.json artifact into the job output
-//!    directory and puts its absolute path on the plan (never None again);
+//!    directory and puts its absolute path on the plan;
 //! 2. the engine **reads it back** before spawning and fails closed with
 //!    [JobEngineError::PolicyDenied] when it is missing, malformed or the plan
 //!    disagrees with it;
@@ -21,12 +17,10 @@
 //!   user's privileges. The artifact records what was authorized; it does not
 //!   confine the process (that is what MXC/Docker backends are for).
 //! - Not the cross-protocol contract: POLICY_DENIED is a Runtime-internal code
-//!   and is only surfaced in the job failure detail (A2 will decide whether CP
-//!   learns a first-class code).
-//! - Not the real data source for program_whitelist / env_allowlist: CP does not
-//!   send them yet (A2). Today the adapter writes an **empty** program whitelist
-//!   (= no program-level restriction, deliberate) and the allowlist of the env
-//!   keys CP itself passed in the request.
+//!   and is only surfaced in the job failure detail.
+//! - Not the source of program_whitelist / env_allowlist: the adapter writes an
+//!   **empty** program whitelist (= no program-level restriction, deliberate) and
+//!   the allowlist of the env keys CP itself passed in the request.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};

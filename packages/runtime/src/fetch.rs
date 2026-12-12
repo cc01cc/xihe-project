@@ -1,3 +1,12 @@
+//! Outbound `web_fetch` with an SSRF guard.
+//!
+//! Every request must satisfy the same chain: HTTPS on port 443, no userinfo,
+//! host inside the caller's allowlist, and no private, loopback, link-local or
+//! metadata target. The allowlist comes from the CP header when present and from
+//! `XIHE_WEB_FETCH_ALLOWED_HOSTS` only when the header is absent: an explicit
+//! empty CP policy stays empty rather than falling back to the process env.
+//! Resolved addresses are pinned into the client, so a second DNS answer cannot
+//! redirect the connection, and redirects are never followed.
 use std::net::{IpAddr, SocketAddr};
 use std::time::Duration;
 

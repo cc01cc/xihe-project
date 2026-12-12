@@ -42,7 +42,7 @@ pub struct SourceDirectoryEntry {
     pub kind: String,
     pub readable: bool,
     pub size: u64,
-    /// R44 / task-981：该目录自身是否带 `.git`（目录或文件）。UI 只读这个布尔值渲染徽标。
+    /// 该目录自身是否带 `.git`（目录或文件）。UI 只读这个布尔值渲染徽标。
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub git_repo: bool,
     /// 只在 `git_repo = true` 时给出：`.git` 目录 ⇒ `repo`，`.git` 文件（worktree/submodule
@@ -57,8 +57,8 @@ pub struct SourceDirectoryEntry {
 pub enum SourceGitKind {
     Repo,
     Worktree,
-    /// 预留：调用方已知该条目属于某个父仓时用它表达「嵌套仓」；列举接口按卡面 §2
-    /// 只做路径级判定，不推断祖先，因此当前不会返回它。
+    /// 预留：调用方已知该条目属于某个父仓时用它表达「嵌套仓」；列举接口只做
+    /// 路径级判定，不推断祖先，因此当前不会返回它。
     #[allow(dead_code)]
     Nested,
 }

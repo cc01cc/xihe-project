@@ -113,7 +113,7 @@ impl ShadowGit {
         exclude_profile: ExcludeProfile,
     ) -> Result<()> {
         let mut content = String::from(
-            "# Xihe shadow checkpoint excludes (PLAN-0328 decision #14 + PLAN-0641 M5 B3)\n",
+            "# Xihe shadow checkpoint excludes\n",
         );
         for pattern in exclude_profile.patterns() {
             content.push_str(pattern);

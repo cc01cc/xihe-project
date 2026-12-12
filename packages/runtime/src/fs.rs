@@ -64,7 +64,7 @@ pub struct DirectoryListing {
 pub struct GlobResults {
     pub matches: Vec<String>,
 }
-/// task-77: one hit of a filename search. `isDir` is carried because users
+/// One hit of a filename search. `isDir` is carried because users
 /// search by name and a matching directory is a legitimate result.
 #[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct FileSearchItem {
@@ -74,7 +74,7 @@ pub struct FileSearchItem {
     pub is_dir: bool,
 }
 
-/// task-77: which ignore rule pruned part of the tree and where it came from.
+/// Which ignore rule pruned part of the tree and where it came from.
 /// A bare `ignoredSkipped` count is unactionable: the user learns that files
 /// were skipped but not WHICH declaration skipped them.
 #[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
@@ -83,7 +83,7 @@ pub struct FileSearchIgnoredRule {
     pub source: String,
 }
 
-/// task-77: one-shot filename search result.
+/// One-shot filename search result.
 ///
 /// `truncated` means the hit limit was reached and `items` is a PREFIX, never
 /// a silently shortened complete answer. `ignoredSkipped` / `ignoredRules`
@@ -282,9 +282,9 @@ fn lexically_safe(path: &str, workspace: &Path) -> Result<PathBuf> {
     Ok(normalized)
 }
 
-/// task-544: the file-worker identifies itself through its argv, not through an
-/// environment marker. The marker had to be injected into the MXC policy, which
-/// was what made every file operation carry the Runtime's environment.
+/// The file-worker identifies itself through its argv, not through an
+/// environment marker. An env marker would have to be injected into the MXC
+/// policy, which made every file operation carry the Runtime's environment.
 fn running_as_file_worker() -> bool {
     std::env::args().any(|argument| argument == "--file-worker")
 }
@@ -300,7 +300,7 @@ fn resolve_canonical(path: &Path, workspace: &Path) -> Result<PathBuf> {
     }
     let canonical = match path.canonicalize() {
         Ok(canonical) => canonical,
-        // PLAN-0427 T1.1: ENOENT is absence, not a traversal. Classifying the
+        // ENOENT is absence, not a traversal. Classifying the
         // missing file (or missing parent) as FileNotFound lets REST answer
         // `200 {found:false}` and keeps ELOOP/EACCES/other canonicalize
         // failures as PathTraversal (403). Security boundaries (lexical,
@@ -365,7 +365,7 @@ pub fn resolve_read_path(path: &str, workspace: &str) -> Result<PathBuf> {
     resolve_canonical(&normalized, ws)
 }
 
-/// PLAN-0639 D39-5 (先定根、再解析): resolve a read path against the DECLARED
+/// 先定根、再解析: resolve a read path against the DECLARED
 /// ROOT boundary. `workspace` must be the declared root's host path (see
 /// [`select_root_boundary`]). The two-stage validation is unchanged; the
 /// boundary root is always the explicitly selected declaration. `root_id` is
@@ -395,7 +395,7 @@ pub fn resolve_write_path(path: &str, workspace: &str) -> Result<PathBuf> {
     Ok(target)
 }
 
-/// PLAN-0639 D39-5 (先定根、再解析): write-side variant of
+/// 先定根、再解析: write-side variant of
 /// [`resolve_read_path_for_root`] — same declared-root boundary semantics.
 pub fn resolve_write_path_for_root(path: &str, workspace: &str, root_id: &str) -> Result<PathBuf> {
     reject_malformed_root_id(root_id)?;
@@ -581,7 +581,7 @@ mod search;
 /// notify 9 changed `Config` from "all events" to an explicit `EventKindMask`.
 /// Pin the mask to exactly what notify v8 reported: create / remove / all modify
 /// plus open and close-after-write access events. Without this, a future default
-/// change could silently drop create/remove events (task-1294).
+/// change could silently drop create/remove events.
 pub fn watch_event_config() -> notify::Config {
     notify::Config::default().with_event_kinds(
         notify::EventKindMask::CORE
@@ -590,8 +590,8 @@ pub fn watch_event_config() -> notify::Config {
     )
 }
 
-// task-1269: implementation moved into the submodules above (pure split, verbatim move).
-// Re-export the same names so every `crate::fs::*` call site stays untouched.
+// Implementations live in the submodules above; re-export the same names so
+// every `crate::fs::*` call site stays untouched.
 pub use ops::{
     EditFileRequest, EditFileResult, ReadFileRangeRequest, ReadFileRangeResult, copy_file,
     delete_directory, delete_file, edit_file, edit_file_checked, extract_pdf_text, mkdir,

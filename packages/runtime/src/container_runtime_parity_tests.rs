@@ -1,6 +1,6 @@
-// task-1136 跨模块补丁哈希同指纹契约。
-// `include!` 进 `container_runtime.rs` 的 `mod tests`：该文件已超 file-size error 阈值（1000 行），
-// 长度门只允许变小，故用例放在独立文件里、按文本包含进测试模块（仍可用 `use super::*` 的私有项）。
+// 跨模块补丁哈希同指纹契约。
+// `include!` 进 `container_runtime.rs` 的 `mod tests`：用例放在独立文件里、按文本包含
+// 进测试模块（仍可用 `use super::*` 的私有项）。
 #[tokio::test]
 async fn sha256_hex_matches_cross_module_single_hash_contract() {
     use sha2::{Digest, Sha256};

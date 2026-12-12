@@ -24,7 +24,7 @@ pub enum MaterializationState {
     Ready,
     Failed,
     Released,
-    /// PLAN-0345 (decision #7): explicit destroy in flight; late ensure gets
+    /// Explicit destroy in flight; late ensure gets
     /// 409 `WORKSPACE_DESTROYING` while this marker is live.
     Destroying,
 }
@@ -39,7 +39,7 @@ pub struct WorkspaceStatus {
     pub spec_hash: Option<String>,
     #[serde(rename = "lastError")]
     pub last_error: Option<String>,
-    /// PLAN-0391 (decision #31): why the workspace was released — `USER_RELEASED`
+    /// Why the workspace was released — `USER_RELEASED`
     /// / `AUTO_EVICT` / `DESTROYED`. Distinguishes a user release from an idle
     /// reaper evict (all three write `MaterializationState::Released`).
     #[serde(rename = "reason", skip_serializing_if = "Option::is_none")]
@@ -141,8 +141,8 @@ impl WorkspaceRegistry {
         Self::default()
     }
 
-    // PLAN-0347 T1.2: state-mutating methods are crate-private; every write
-    // goes through `Lifecycle` (single authoritative write path, invariant I2).
+    // State-mutating methods are crate-private; every write
+    // goes through `Lifecycle` (single authoritative write path).
     #[cfg(test)]
     pub(crate) async fn register(&self, ws_id: &str, workspace_path: &str) {
         self.register_with_spec(ws_id, workspace_path, SecurityProfile::Strict, 0, "")
@@ -193,7 +193,7 @@ impl WorkspaceRegistry {
         self.mark_ready(ws_id, generation, spec_hash).await;
     }
 
-    /// PLAN-0641 T7.5 (BL-260)：CP 推送的 direct_attach 注册。
+    /// CP 推送的 direct_attach 注册。
     ///
     /// 只记录 `workspaceId → hostPath`（+ 执行模式）映射，让发现/切片面解析真实宿主目录，
     /// 而不再回退到托管布局 `<hostRoot>/<workspaceId>`。**不是** lifecycle 迁移、**不**
@@ -263,7 +263,7 @@ impl WorkspaceRegistry {
         );
     }
 
-    /// PLAN-0391 (decision #31): release marker that records the origin
+    /// Release marker that records the origin
     /// (`USER_RELEASED` / `AUTO_EVICT` / `DESTROYED`) so the UI can tell a user
     /// release from an idle reaper evict.
     pub(crate) async fn mark_released_with_reason(&self, ws_id: &str, reason: Option<&str>) {
@@ -289,7 +289,7 @@ impl WorkspaceRegistry {
         self.statuses.read().await.get(ws_id).cloned()
     }
 
-    /// PLAN-0345 (decision #7): explicit destroy in flight. Late ensure sees
+    /// Explicit destroy in flight. Late ensure sees
     /// this marker and rejects with 409 `WORKSPACE_DESTROYING`.
     pub(crate) async fn mark_destroying(&self, ws_id: &str) {
         let mut statuses = self.statuses.write().await;
@@ -351,7 +351,7 @@ impl WorkspaceRegistry {
         self.instances.read().await.values().cloned().collect()
     }
 
-    /// Per-workspace fail-closed consistency gate (PLAN-274 Decision 11).
+    /// Per-workspace fail-closed consistency gate.
     /// Returns the subset of cross-map issues affecting `ws_id`. Mutation
     /// handlers must reject when this is non-empty instead of only logging.
     pub async fn check_workspace_consistency(&self, ws_id: &str) -> Vec<String> {

@@ -22,9 +22,9 @@ use tracing::{info, warn};
 use crate::backend::Capability;
 use crate::error::{Result, RuntimeError};
 
-/// 双向帧上限（spec §5）。
+/// 双向帧上限（见 `spec/session/mcp-session.md`）。
 pub const MAX_FRAME_BYTES: usize = 1024 * 1024;
-/// 配置轮询周期（沿用 30s，CHN-2 语义）。
+/// 配置轮询周期（30s）。
 pub const CONFIG_POLL_INTERVAL: Duration = Duration::from_secs(30);
 /// 会话层读超时兜底；调用方（CP/Agent）工具等待值优先。
 pub const DEFAULT_REQUEST_TIMEOUT: Duration = Duration::from_secs(600);
@@ -260,7 +260,7 @@ impl McpSessionManager {
         }
     }
 
-    /// 状态快照（spec §6 查询路由的数据源；只读宿主注册表）。
+    /// 状态快照（查询路由的数据源；只读宿主注册表）。
     pub async fn servers(&self, workspace_id: &str) -> Vec<SessionSnapshot> {
         let sessions = self.sessions.read().await;
         let mut snapshots = Vec::new();
@@ -816,7 +816,7 @@ impl SessionDriver {
                     if let Some(value) = match_response(&line, request_id.as_ref()) {
                         return Ok(value);
                     }
-                    // 无 id 通知 / 非匹配响应：旁路记录，不计入响应（spec §5）。
+                    // 无 id 通知 / 非匹配响应：旁路记录，不计入响应。
                     warn!(
                         workspace_id = %self.workspace_id,
                         server_id = %self.spec.server_id,

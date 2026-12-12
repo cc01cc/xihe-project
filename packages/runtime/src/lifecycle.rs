@@ -1,7 +1,7 @@
-//! PLAN-0345: single authoritative workspace lifecycle (decision #9, #14).
+//! Single authoritative workspace lifecycle.
 //!
 //! Six canonical states (`creating/ready/paused/stopped/failed/destroying`);
-//! legacy `Suspended`/`Released`/`Materializing` never enter the public enum.
+//! `Suspended`/`Released`/`Materializing` never enter the public enum.
 //! Every transition goes through [`Lifecycle`]; `WorkspaceRegistry` write
 //! methods are demoted to `pub(crate)` and only this module (plus the ensurer's
 //! materialize path, physically in the same crate) may call them.
@@ -17,7 +17,7 @@ use crate::error::RuntimeError;
 use crate::gateway::{InstanceState, MaterializationState, WorkspaceRegistry};
 use crate::sandbox::SecurityProfile;
 
-/// Canonical lifecycle states (DEV-032; PLAN-0345 decision #9).
+/// Canonical lifecycle states.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum LifecycleState {
     Creating,
@@ -40,7 +40,7 @@ impl LifecycleState {
         }
     }
 
-    /// Legal transitions table (spec §2). Anything else is rejected loudly.
+    /// Legal transitions only. Anything else is rejected loudly.
     fn allows(&self, to: Self) -> bool {
         use LifecycleState::*;
         matches!(
@@ -190,7 +190,7 @@ impl Lifecycle {
         Ok(())
     }
 
-    /// Legality gate (spec §2 table): same-state writes are idempotent no-ops;
+    /// Legality gate: same-state writes are idempotent no-ops;
     /// anything not in `allows()` fails loudly. Returns the derived from-state.
     async fn ensure_legal(
         &self,
@@ -220,9 +220,9 @@ impl Lifecycle {
         derive_state(instance.as_ref().map(|i| i.state), status.map(|s| s.state))
     }
 
-    /// Terminate the workspace record: destroy finished successfully (F2:
-    /// no resident `destroyed` state — the instance disappears; the status map
-    /// keeps a `released` marker for the UI's "已释放" presentation).
+    /// Terminate the workspace record: destroy finished successfully; there is
+    /// no resident `destroyed` state — the instance disappears and the status map
+    /// keeps a `released` marker for the UI's "已释放" presentation.
     pub async fn complete_destroy(&self, ws_id: &str) {
         let _guard = self.transitions.lock().await;
         self.registry.unregister(ws_id).await;
@@ -232,7 +232,7 @@ impl Lifecycle {
         info!(workspace_id = %ws_id, "workspace lifecycle: destroy complete (unregistered)");
     }
 
-    /// Startup/periodic rebuild (I1: registry is a cache). Derives lifecycle
+    /// Startup/periodic rebuild (the registry is a cache). Derives lifecycle
     /// state from live Docker facts; entries absent from Docker cannot be
     /// reconstructed and are simply absent (404 on later access).
     #[cfg(test)]
@@ -246,7 +246,7 @@ impl Lifecycle {
                 InstanceState::Active => LifecycleState::Ready,
                 InstanceState::Paused => LifecycleState::Paused,
                 InstanceState::Stopped => LifecycleState::Stopped,
-                // Legacy tiers never re-enter the public enum.
+                // Non-canonical tiers never re-enter the public enum.
                 InstanceState::Suspended | InstanceState::Released => LifecycleState::Stopped,
             };
             self.registry.register(&ws_id, "").await;
@@ -336,7 +336,7 @@ impl Lifecycle {
     }
 
     /// Materialize failed midway: `Failed(reason)` + instance entry removed
-    /// (I1 cache semantics). Failure recording must never be interrupted by a
+    /// (the registry is a cache). Failure recording must never be interrupted by a
     /// legality check, so this writes unconditionally.
     pub async fn fail_materialization(&self, ws_id: &str, detail: &str) {
         let _guard = self.transitions.lock().await;
@@ -360,12 +360,11 @@ impl Lifecycle {
         info!(workspace_id = %ws_id, "workspace lifecycle: evicted (record released)");
     }
 
-    /// PLAN-0391 (decision #28/#31): user-triggered release of the workspace's
+    /// User-triggered release of the workspace's
     /// execution resources. Reuses the direct-attach evict primitive (stop the
     /// watcher + unregister the in-memory instance + terminate the job process
     /// tree are done by the caller) and records the release origin
-    /// (`USER_RELEASED`). Docker containers are never stopped/deleted here
-    /// (decision #22).
+    /// (`USER_RELEASED`). Docker containers are never stopped/deleted here.
     pub async fn release(&self, ws_id: &str, reason: &str) {
         let _guard = self.transitions.lock().await;
         self.registry.unregister(ws_id).await;
@@ -428,7 +427,7 @@ impl Lifecycle {
     }
 }
 
-/// Derive the canonical state from the legacy dual maps.
+/// Derive the canonical state from the instance and status maps.
 pub fn derive_state(
     instance: Option<InstanceState>,
     status: Option<MaterializationState>,
@@ -456,7 +455,7 @@ pub fn derive_state(
     }
 }
 
-/// Idle reaper thresholds, extracted for unit testing (previously inline).
+/// Idle reaper thresholds.
 pub mod reaper {
     use super::*;
 
@@ -464,9 +463,8 @@ pub mod reaper {
     pub const TIER2_STOP: Duration = Duration::from_secs(7200);
     pub const TIER3_EVICT: Duration = Duration::from_secs(86400);
 
-    /// PLAN-0345 T1.4 (decision #17/F4): the legacy 4-tier ladder collapses to
-    /// 3 tiers. Tier 4 (7d `Released`) is deleted: Tier 3 already unregisters
-    /// the instance, so there is nothing left to mark.
+    /// Three reap tiers. Evict already unregisters the instance, so there is no
+    /// separate tier left to mark a long-idle released state.
     pub fn target_tier(idle: Duration) -> Option<ReapTier> {
         if idle >= TIER3_EVICT {
             Some(ReapTier::Evict)
@@ -496,7 +494,7 @@ pub mod reaper {
         }
     }
 
-    /// Structured transition log fields (T2.5; event names frozen for 0346).
+    /// Structured transition log fields (event names are part of the contract).
     pub fn log_transition(event: &str, ws_id: &str, from: &str, to: &str, error: &str) {
         if error.is_empty() {
             info!(
@@ -577,7 +575,7 @@ mod tests {
     #[tokio::test]
     async fn transition_creates_then_fails_closed_on_illegal() {
         let (registry, lifecycle) = seeded().await;
-        // Seeded as Active/Ready via register(); walk the legal M-2 loop.
+        // Seeded as Active/Ready via register(); walk the legal pause/resume loop.
         assert_eq!(lifecycle.current("ws-1").await, Some(LifecycleState::Ready));
         lifecycle
             .transition("ws-1", LifecycleState::Paused, None)
@@ -592,8 +590,8 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(lifecycle.current("ws-1").await, Some(LifecycleState::Ready));
-        // Illegal jump: ready -> paused is legal but paused -> destroy… no:
-        // destroying IS legal from paused. Illegal here: ready -> creating.
+        // `ready -> creating` is the illegal jump here; pausing and destroying are legal
+        // from ready, so this pins the creating edge specifically.
         registry.set_state("ws-1", InstanceState::Active).await;
         let err = lifecycle
             .transition("ws-1", LifecycleState::Creating, None)

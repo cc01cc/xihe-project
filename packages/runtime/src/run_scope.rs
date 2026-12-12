@@ -1,4 +1,4 @@
-//! Per-run root grants supplied by CP (D-1982 / task-1723).
+//! Per-run root grants supplied by CP.
 //!
 //! CP freezes `permission_snapshot.roots` for each run. Runtime must consume
 //! that result rather than its workspace-level declared-root union, otherwise

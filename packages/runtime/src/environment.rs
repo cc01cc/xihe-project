@@ -1,9 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-/// Minimal environment snapshots for v1 — grill Q6 C (hybrid) / Q7 A (blocked/degraded) use these.
-/// Host snapshot: collected by native Runtime, not from container.
-/// Execution snapshot: collected from Workspace Sandbox Container via Docker inspect.
-
+/// Host facts collected by the native Runtime, not from the container.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct HostSnapshot {
     pub os: String,
@@ -11,6 +8,7 @@ pub struct HostSnapshot {
     pub host_root: String,
 }
 
+/// Container image and security profile the sandbox was created with.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ExecutionSnapshot {
     pub image: String,
@@ -58,7 +56,7 @@ mod tests {
 
     #[test]
     fn test_snapshot_redaction_minimal() {
-        // Q14 A: only token/env/path are redacted; snapshot should not contain token
+        // Only token/env/path are redacted; the snapshot itself carries no token.
         let host = HostSnapshot::collect("H:\\test");
         let json = serde_json::to_string(&host).unwrap();
         // Simulate logging with a fake token nearby

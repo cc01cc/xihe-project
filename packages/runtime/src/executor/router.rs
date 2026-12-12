@@ -200,7 +200,7 @@ impl WorkspaceExecutionRouter {
         &self,
         workspace_id: &str,
     ) -> Result<crate::gateway::XiheRuntimeInstance> {
-        // 若本次 ensure 会激活一个暂停容器（M-2 unpause 路径），恢复后把暂停时长
+        // 若本次 ensure 会激活一个暂停容器（unpause 路径），恢复后把暂停时长
         // 计入 job 计时，避免「解冻即 timeout」的误杀。
         // paused 判定为内存态，不产生额外 exec。
         let was_paused = self.ensurer.workspace_is_paused(workspace_id).await;

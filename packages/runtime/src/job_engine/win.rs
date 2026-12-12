@@ -68,7 +68,7 @@ unsafe impl Sync for JobObject {}
 
 impl JobObject {
     /// Creates a job object that kills every assigned process when the last
-    /// handle to the job closes (Runtime exit / crash path, decision #19).
+    /// handle to the job closes (Runtime exit / crash path).
     pub fn create_kill_on_close() -> Result<Self, u32> {
         let handle = unsafe { CreateJobObjectW(std::ptr::null(), std::ptr::null()) };
         if handle.is_null() || handle == INVALID_HANDLE_VALUE {

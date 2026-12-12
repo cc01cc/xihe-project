@@ -132,7 +132,7 @@ pub enum FullRestoreError {
     Store(#[from] StoreError),
     #[error("unsafe restore path {0:?}")]
     UnsafePath(String),
-    #[error("symlink entries are not supported by T2.1: {0}")]
+    #[error("symlink entries are not supported by the full restore: {0}")]
     SymlinkUnsupported(String),
     #[error("type conflict at {path:?}: {detail}")]
     TypeConflict { path: String, detail: String },
@@ -1654,7 +1654,7 @@ mod tests {
             "negatives": negatives,
             "expected_exceptions": {
                 "nested_gitlink": "git tree gitlinks are not materialized; store Opaque excludes nested contents; only regular-file paths are compared",
-                "empty_dirs": "directories are not compared as entries; T2.1 only prunes empty parents left by its own deletions",
+                "empty_dirs": "directories are not compared as entries; the full restore only prunes empty parents left by its own deletions",
                 "line_endings": "fixture forces core.autocrlf=false and core.eol=lf",
                 "modified_deletion": "negative case is intentionally preserved by store restore and would be covered by git checkout; recorded in negatives.expectations"
             },

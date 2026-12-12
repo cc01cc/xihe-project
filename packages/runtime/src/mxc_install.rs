@@ -1,10 +1,9 @@
-//! task-992: the single MXC executable resolver.
+//! The single MXC executable resolver.
 //!
-//! Before this module every launch path read `XIHE_MXC_EXECUTABLE` on its own
-//! (`execute_mxc`, `probe_mxc`, the job adapter), falling back to a bare `wxc-exec.exe`
-//! that the OS resolved through PATH. A product-managed installation therefore
-//! existed on disk but was never used. The order below is the contract the CP
-//! installer and the execution-mode selector both promise:
+//! Every launch path resolves the executable here instead of reading
+//! `XIHE_MXC_EXECUTABLE` on its own or trusting a bare `wxc-exec.exe` that the OS
+//! resolves through PATH. The order below is the contract the CP installer and
+//! the execution-mode selector both promise:
 //!
 //! ```text
 //! XIHE_MXC_EXECUTABLE (env, operator escape hatch, checksum bypassed)
@@ -172,14 +171,12 @@ pub fn resolve_mxc_executable_or_path() -> Result<ResolvedMxcExecutable, MxcReso
     }
 }
 
-/// task-1050: the probe gate shared by the CLI route tests and the capability probe.
+/// The probe gate shared by the CLI route tests and the capability probe.
 ///
 /// Resolve through the product resolver first (`env > instance override > managed >
-/// PATH`), then confirm the resolved **literal file** answers `--probe`. The old test
-/// helper ran `Command::new("wxc-exec.exe")` directly, so the OS/PATH answered for a
-/// bare name that `resolve_from` rejects (`is_file` is literal) — pinning that name
-/// then made job start fail with `MXC_EXECUTABLE_MISSING`. `resolve_from` only returns
-/// `Ok` for a real file, so a `Some` here is always a value the launch path accepts.
+/// PATH`), then confirm the resolved **literal file** answers `--probe`. A bare
+/// `wxc-exec.exe` name must not pass: `resolve_from` accepts real files only, so a
+/// `Some` here is always a value the launch path accepts.
 pub fn resolve_answering_probe() -> Option<PathBuf> {
     resolve_answering_probe_from(|key| std::env::var(key).ok())
 }
@@ -200,7 +197,7 @@ where
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
-        // task-1138: same `CREATE_NO_WINDOW` (`0x0800_0000`) that
+        // Same `CREATE_NO_WINDOW` (`0x0800_0000`) that
         // `process_guard::hide_console_window` applies; a bare probe must not
         // flash a console window and steal focus.
         command.creation_flags(0x0800_0000);
@@ -620,7 +617,7 @@ mod tests {
         assert_eq!(error.code(), "MXC_NOT_INSTALLED");
     }
 
-    /// task-1050: the probe gate and the launch resolver must agree on the same env.
+    /// The probe gate and the launch resolver must agree on the same env.
     /// Regression: a bare `wxc-exec.exe` used to look available to the probe (OS/PATH)
     /// while `resolve_from` rejected it (literal `is_file`), so pinning the probe result
     /// made job start 501 with `MXC_EXECUTABLE_MISSING`.

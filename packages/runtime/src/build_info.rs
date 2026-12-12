@@ -1,18 +1,18 @@
-//! 构建身份读面（BL-324 runtime 半边 / task-238，2026-11-13）。
+//! 构建身份读面：构建期埋入、部署期覆盖、`unknown` 兜底。
 //!
 //! 值的来源按优先级三层，**顺序不能反**：
 //! 1. **构建期埋入** `XH_RUNTIME_BUILD_COMMIT`（`build.rs` 写 `cargo:rustc-env`）——
 //!    干净树 `<sha12>`、脏树 `<sha12>-dirty`。这是默认值，与谁启动无关。
-//! 2. **部署期显式覆盖** `XIHE_BUILD_COMMIT`（PLAN-0534 的 env-first 通道，保留为兼容位）——
+//! 2. **部署期显式覆盖** `XIHE_BUILD_COMMIT`（env-first 通道）——
 //!    只在 1 缺失时生效，所以「埋了 sha」不会被一个忘设置的 env 悄悄抹掉。
 //! 3. 两层都没有 ⇒ `unknown`。
 //!
 //! **为什么是 `unknown` 而不是空串**：空串会被下游读成「字段存在但为空」，与「读不到」在
-//! 判据上无法区分（`D-1074` 同源：能区分「跳过」与「通过」才配当判据）；`unknown` 是显式值，
+//! 判据上无法区分（能区分「跳过」与「通过」才配当判据）；`unknown` 是显式值，
 //! 既不会被误当 sha，也能让「埋点没生效」在读数里立刻可见。
 //!
-//! 读面：`GET /ready` 的 `commit` 字段（CP `HealthMonitor` 已在读它，经 `/api/v1/version` 的
-//! `modules.runtime.commit` 透出 —— 字段与形状不变，只是值从 `null` 变成真 sha）；
+//! 读面：`GET /ready` 的 `commit` 字段（CP `HealthMonitor` 经 `/api/v1/version` 的
+//! `modules.runtime.commit` 透出）；
 //! 以及 `xihe-runtime --print-build-commit`（不连栈、不读 env，直接读产物里埋的值）。
 use std::env;
 
@@ -22,7 +22,7 @@ pub const COMPILED_COMMIT: Option<&str> = option_env!("XH_RUNTIME_BUILD_COMMIT")
 /// 读不到任何来源时的显式值（**不是空串**）。
 pub const UNKNOWN: &str = "unknown";
 
-/// 部署期覆盖位（PLAN-0534），仅当构建期值缺失时生效。
+/// 部署期覆盖位，仅当构建期值缺失时生效。
 pub const OVERRIDE_ENV: &str = "XIHE_BUILD_COMMIT";
 
 /// 规范形：`unknown`，或 `<7..=40 位十六进制>[-dirty]`。其余一律 `None`（不猜、不截断、不补零）。

@@ -1,6 +1,6 @@
-//! PLAN-0338 slice model: restore execution engine.
+//! Slice model: restore execution engine.
 //!
-//! Restore = "go back to the target slice" (spec `slice-model.md` §4):
+//! Restore takes a workspace back to the target slice (`spec/workspace/storage-checkpoint.md`):
 //!
 //! - the plan is git-native: stage the current workspace into a short-lived temp
 //!   index (`add -A`, so excluded paths never enter the tree and are therefore
@@ -10,7 +10,7 @@
 //!   `type_conflict` and are only executed after an explicit acknowledgement;
 //! - execution: deletes first (fs unlink + empty-dir prune), then restores in
 //!   **batched** `git checkout <sliceCommit> -- :(literal)<path>...` chunks
-//!   (PLAN-0358; per-path fallback on chunk failure); failures are reported
+//!   (per-path fallback on chunk failure); failures are reported
 //!   per path and never abort the remaining plan;
 //! - no attribution and no content-conflict skipping: every difference to the
 //!   target slice is a restore target. The restore lock is held for the execution
@@ -21,8 +21,7 @@
 //! - no rollback/audit refs are written (the CP slice projection is the durable
 //!   record).
 //!
-//! Blob reads for the slice detail endpoint live here too ([`ShadowGit::slice_blob`]).
-//! HTTP wiring lives in [`crate::checkpoint_revert_api`].
+//! Blob reads ([`ShadowGit::slice_blob`]) live here; HTTP wiring in [`crate::checkpoint_revert_api`].
 
 use std::collections::HashSet;
 use std::path::{Component, Path, PathBuf};
@@ -38,10 +37,10 @@ use crate::checkpoint::{
     scratch_excludes_path, scratch_index_path, validate_workspace_id,
 };
 
-/// Frozen type-conflict reason code (spec §5).
+/// Frozen type-conflict reason code.
 pub const TYPE_CHANGE_REASON: &str = "TYPE_CHANGE";
 
-/// Max paths per batched `git checkout` (Windows argv headroom; PLAN-0358).
+/// Max paths per batched `git checkout` (Windows argv headroom).
 const RESTORE_CHECKOUT_CHUNK: usize = 64;
 
 /// `Unavailable` reason for a missing or failing host git.
@@ -140,7 +139,7 @@ pub struct RestorePreview {
     pub commit: String,
     pub entries: Vec<RestorePreviewEntry>,
     pub counts: RestorePreviewCounts,
-    /// PLAN-0641 M3 (T4.3): undeclared nested repos this restore touches.
+    /// Undeclared nested repos this restore touches.
     pub nested_repo_affected: Vec<NestedRepoAffected>,
 }
 
@@ -171,7 +170,7 @@ pub struct RestoreResult {
     pub duration_ms: u64,
     /// Executed paths that no longer match the target slice (concurrent write).
     pub suspects: Vec<String>,
-    /// PLAN-0641 M3 (T4.3): undeclared nested repos this restore touched.
+    /// Undeclared nested repos this restore touched.
     pub nested_repo_affected: Vec<NestedRepoAffected>,
 }
 
@@ -182,7 +181,7 @@ pub struct SliceBlob {
     pub content: Vec<u8>,
 }
 
-/// PLAN-0641 M3 (T4.1): one undeclared nested repository touched by a restore plan.
+/// One undeclared nested repository touched by a restore plan.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct NestedRepoAffected {
     /// Workspace-relative POSIX path of the repository root.
@@ -195,7 +194,7 @@ pub struct NestedRepoAffected {
     pub head_moved: bool,
 }
 
-/// Result of one nested-repo probe (T4.1). `git_calls` is the zero-cost short
+/// Result of one nested-repo probe. `git_calls` is the zero-cost short
 /// circuit proof: an empty ancestor set must spend zero git processes.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct NestedRepoProbe {
@@ -216,13 +215,13 @@ pub enum RestoreError {
     #[error("type changes must be acknowledged before restore: {}", paths.join(", "))]
     TypeChangesUnacknowledged { paths: Vec<String> },
 
-    /// PLAN-0641 M3 T4.2: an undeclared nested repo has uncommitted changes —
-    /// restoring would overwrite them permanently (scenario b). `force` passes.
+    /// An undeclared nested repo has uncommitted changes —
+    /// restoring would overwrite them permanently. `force` passes.
     #[error("nested repositories have uncommitted changes: {}", repos.join(", "))]
     NestedRepoDirty { repos: Vec<String> },
 
-    /// PLAN-0641 M3 T4.2: clean repos whose content will differ from their HEAD
-    /// after the restore (scenario c) must be listed in `acknowledgeNestedRepos`.
+    /// Clean repos whose content will differ from their HEAD
+    /// after the restore must be listed in `acknowledgeNestedRepos`.
     #[error("nested repositories must be acknowledged before restore: {}", repos.join(", "))]
     NestedReposUnacknowledged { repos: Vec<String> },
 
@@ -264,7 +263,7 @@ struct RestoreContext {
     shadow: PathBuf,
     work_tree: PathBuf,
     env: Vec<(String, String)>,
-    /// PLAN-0641 M5 T6.1: restore planning stages the current tree through the same
+    /// Restore planning stages the current tree through the same
     /// per-root exclusion profile capture used, or a declared root's slice would show
     /// its noise files as diff entries.
     exclude_profile: ExcludeProfile,

@@ -1,4 +1,4 @@
-//! D-1985: independent terminal tool face.
+//! Independent terminal tool face.
 //!
 //! A terminal is a real MXC PTY (`spawn_with_pty`), never a one-shot command
 //! disguised as a long-running shell. The manager only owns handles and
@@ -16,7 +16,7 @@ use crate::mxc_sdk::{IsolationSessionExecution, MxcSdkError, MxcSdkOutput, MxcTe
 
 pub const DEFAULT_TERMINAL_ROWS: u16 = 24;
 pub const DEFAULT_TERMINAL_COLS: u16 = 80;
-/// D-1985: the workspace default is 8 concurrent IsolationSession sandboxes.
+/// The workspace default is 8 concurrent IsolationSession sandboxes.
 /// Each terminal owns one sandbox; the limit is shared by all runs in a
 /// workspace because MXC provisions OS accounts per sandbox.
 pub const MAX_TERMINALS_PER_WORKSPACE: usize = 8;
@@ -27,7 +27,7 @@ pub const TERMINAL_POLICY_FILENAME: &str = "terminal-policy.json";
 pub const TERMINAL_WRITE_LIMIT_BYTES: usize = 64 * 1024;
 pub const TERMINAL_WORKSPACE_LIMIT_ENV: &str = "XIHE_TERMINAL_WORKSPACE_LIMIT";
 
-/// D-1985: the workspace cap is a deployment knob, defaulting to 8. It is
+/// The workspace cap is a deployment knob, defaulting to 8. It is
 /// reported by the capability surface so a caller can see the effective limit.
 pub fn workspace_limit() -> usize {
     std::env::var(TERMINAL_WORKSPACE_LIMIT_ENV)
@@ -441,7 +441,7 @@ impl TerminalManager {
             .count()
     }
 
-    /// D-1985: admission decision for one new IsolationSession sandbox.
+    /// Admission decision for one new IsolationSession sandbox.
     ///
     /// The caller gets an explicit refusal at the workspace cap; there is no
     /// silent queueing or serialization. `run_id` scopes the per-run
@@ -787,7 +787,7 @@ fn ensure_write_within_limit(len: usize) -> Result<(), TerminalError> {
     Ok(())
 }
 
-/// D-1985 capability projection: the PTY face is real only on `windows-mxc`
+/// Capability projection: the PTY face is real only on `windows-mxc`
 /// with the opt-in `mxc-sdk-isolation-session` feature. Identity mapping is
 /// explicitly `none`; IsolationSession rejects every filesystem policy.
 pub fn capability(execution_mode: &str) -> serde_json::Value {

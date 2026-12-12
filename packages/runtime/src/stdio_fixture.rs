@@ -1,3 +1,6 @@
+//! Echo fixture for stdio transport tests: every stdin line is written back and
+//! flushed immediately, so a test can assert on framing without a real shell.
+
 use std::io::{self, BufRead, Write};
 
 fn main() -> io::Result<()> {

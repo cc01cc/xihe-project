@@ -1,3 +1,10 @@
+//! Last-resort redaction at the log sink.
+//!
+//! Secrets must not reach a log call in the first place; this layer only keeps a
+//! leaked bearer token, JWT, private key block or JSON secret field from landing
+//! verbatim in the output. Patterns are best-effort by design: a value that no
+//! pattern matches is still written.
+
 use std::io::{self, Write};
 use std::sync::OnceLock;
 

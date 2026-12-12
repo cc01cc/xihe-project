@@ -1,4 +1,4 @@
-//! PLAN-0338 slice model: restore + slice-blob + workspace-diff host API surface.
+//! Slice model: restore + slice-blob + workspace-diff host API surface.
 //!
 //! Wires the restore engine ([`crate::checkpoint_revert`]) into the frozen Runtime
 //! HTTP contract:
@@ -12,9 +12,10 @@
 //!   written concurrently during the execution;
 //! - `blob` serves one regular file of the slice tree as plain text (≤1 MiB);
 //! - `git-status` projects the user repository's own porcelain status read-only
-//!   (isolated env, no hooks) for the dual-diff separation (spec §6.4 / S4);
+//!   (isolated env, no hooks) for the dual-diff separation
+//!   (`spec/workspace/storage-checkpoint.md`);
 //! - `git-diff` returns the user repository's own work-tree diff read-only
-//!   (bounded patch, same isolated env) for the G8 `git_diff` tool (PLAN-0686).
+//!   (bounded patch, same isolated env) for the `git_diff` tool.
 //!
 //! The axum handlers in `main.rs` only map these outcomes to the frozen
 //! Problem+JSON shapes; no control-plane or UI concept lives here.
@@ -73,7 +74,7 @@ pub struct RestorePreviewCounts {
     pub type_conflict: usize,
 }
 
-/// PLAN-0641 M3 (T4.3): one undeclared nested repository touched by a restore.
+/// One undeclared nested repository touched by a restore.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct NestedRepoAffectedView {
@@ -108,7 +109,7 @@ pub struct RestorePreviewOutcome {
     pub entries: Vec<RestorePreviewEntry>,
     /// `true` when `entries` was cut at [`MAX_PREVIEW_ENTRIES`].
     pub truncated: bool,
-    /// PLAN-0641 M3 (T4.3): undeclared nested repos this revert touches.
+    /// Undeclared nested repos this revert touches.
     pub nested_repo_affected: Vec<NestedRepoAffectedView>,
 }
 
@@ -142,7 +143,7 @@ pub struct RestoreExecuteOutcome {
     pub duration_ms: u64,
     /// Executed paths that no longer match the target slice (concurrent write).
     pub suspects: Vec<String>,
-    /// PLAN-0641 M3 (T4.3): undeclared nested repos this revert touched.
+    /// Undeclared nested repos this revert touched.
     pub nested_repo_affected: Vec<NestedRepoAffectedView>,
 }
 
@@ -163,11 +164,11 @@ pub enum RestoreFailure {
         paths: Vec<String>,
     },
     RestoreLocked,
-    /// PLAN-0641 M3 (T4.2): dirty undeclared nested repos; `force` overrides.
+    /// Dirty undeclared nested repos; `force` overrides.
     NestedRepoDirty {
         repos: Vec<String>,
     },
-    /// PLAN-0641 M3 (T4.2): head-drifted repos missing from `acknowledgeNestedRepos`.
+    /// Head-drifted repos missing from `acknowledgeNestedRepos`.
     NestedReposUnacknowledged {
         repos: Vec<String>,
     },
@@ -221,8 +222,8 @@ impl CheckpointService {
             .await
     }
 
-    /// T2.2: optional literal path/subtree scope. Only the self/store adapter
-    /// supports it; git mode keeps its legacy full-preview behavior.
+    /// Optional literal path/subtree scope. Only the self/store adapter
+    /// supports it; git mode always previews the full slice.
     pub async fn restore_preview_for_root_path(
         &self,
         workspace_id: &str,
@@ -247,7 +248,7 @@ impl CheckpointService {
         Ok(project_preview(preview))
     }
 
-    /// T2.2 batch preview: literal paths, self/store adapter only.
+    /// Batch preview: literal paths, self/store adapter only.
     pub async fn restore_preview_for_root_paths(
         &self,
         workspace_id: &str,
@@ -268,10 +269,10 @@ impl CheckpointService {
             .await
     }
 
-    /// task-2089: execute the restore of a slice of one explicitly declared root,
+    /// Execute the restore of a slice of one explicitly declared root,
     /// using that root's shadow repo and work tree.
     ///
-    /// PLAN-0641 M3: `force` overrides the dirty-nested-repo gate;
+    /// `force` overrides the dirty-nested-repo gate;
     /// `acknowledge_nested_repos` must cover every head-drifted repo.
     pub async fn restore_execute_for_root(
         &self,
@@ -294,7 +295,7 @@ impl CheckpointService {
         .await
     }
 
-    // PLAN-0641 M3: the two nested-repo gates (`force` / `acknowledge_nested_repos`) follow the
+    // The two nested-repo gates (`force` / `acknowledge_nested_repos`) follow the
     // engine signature this method forwards to; folding them into a struct would ripple through
     // the handler and every caller for no behavioural gain.
     #[allow(clippy::too_many_arguments)]
@@ -348,8 +349,9 @@ impl CheckpointService {
         Ok(project_execute(result))
     }
 
-    /// T2.2 batch execute: literal paths, self/store adapter only.
-    // PLAN-0641 M3: same arity rationale as `restore_execute_for_root_path`.
+    /// Batch execute: literal paths, self/store adapter only.
+    ///
+    /// Same arity rationale as `restore_execute_for_root_path`.
     #[allow(clippy::too_many_arguments)]
     pub async fn restore_execute_for_root_paths(
         &self,
@@ -512,7 +514,7 @@ impl CheckpointService {
             counts,
             entries,
             truncated,
-            // Self/store previews never probe user repos (gates stay git-path-only in M3).
+            // Self/store previews never probe user repos; nested-repo gates are git-path-only.
             nested_repo_affected: Vec::new(),
         })
     }
@@ -726,7 +728,7 @@ impl CheckpointService {
         }
     }
 
-    /// G8 `git_diff` v1 (PLAN-0686): read-only user-repository work-tree diff.
+    /// Read-only user-repository work-tree diff.
     pub async fn git_diff(
         &self,
         workspace_id: &str,
@@ -758,7 +760,7 @@ impl CheckpointService {
         }
     }
 
-    /// G8 `git_log` v1 (PLAN-0686): read-only newest-first commit window.
+    /// Read-only newest-first commit window.
     pub async fn git_log(
         &self,
         workspace_id: &str,
@@ -796,7 +798,7 @@ impl CheckpointService {
         }
     }
 
-    /// PLAN-0340: branch + short HEAD only (L1b).
+    /// Branch + short HEAD only.
     pub async fn git_facts(
         &self,
         workspace_id: &str,

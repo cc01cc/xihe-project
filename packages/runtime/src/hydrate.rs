@@ -132,8 +132,7 @@ fn read_host_root() -> Option<PathBuf> {
 }
 
 pub struct WorkspaceEnsurer {
-    /// Read-side cache access; every write goes through `lifecycle`
-    /// (PLAN-0347 T1.2, invariant I2).
+    /// Read-side cache access; every write goes through `lifecycle`.
     registry: Arc<WorkspaceRegistry>,
     /// Single authoritative write path for lifecycle state.
     lifecycle: Arc<Lifecycle>,
@@ -153,7 +152,7 @@ impl WorkspaceEnsurer {
         host_root: Option<PathBuf>,
     ) -> Self {
         let registry = lifecycle.registry().clone();
-        // PLAN-0323 M-1: total materialization bound (queue wait excluded).
+        // Total materialization bound (queue wait excluded).
         let default_timeout = Duration::from_secs(600);
         let (materialize_timeout, materialize_timeout_source) = match std::env::var(
             "XIHE_WORKSPACE_MATERIALIZE_TIMEOUT_SECS",
@@ -191,7 +190,7 @@ impl WorkspaceEnsurer {
         self
     }
 
-    /// PLAN-0344 T1.3：当前缓存实例是否为暂停态（用于 unpause 激活前判定，
+    /// 当前缓存实例是否为暂停态（用于 unpause 激活前判定，
     /// 恢复后折算 job 暂停时长）。纯内存查询，不触发任何 Docker 调用。
     pub async fn workspace_is_paused(&self, workspace_id: &str) -> bool {
         self.registry
@@ -253,7 +252,7 @@ impl WorkspaceEnsurer {
         Err(error)
     }
 
-    /// PLAN-242 M2: identity-only check for remote MCP calls. Fetches the
+    /// Identity-only check for remote MCP calls. Fetches the
     /// targeted ExecutionSpec (fail-closed on unknown id) without creating
     /// any container or host directory.
     pub async fn ensure_workspace_identity(&self, workspace_id: &str) -> Result<()> {
@@ -303,7 +302,7 @@ impl WorkspaceEnsurer {
                 .await;
         }
 
-        // PLAN-0323 M-1: bound materialization work so a stuck Docker
+        // Bound materialization work so a stuck Docker
         // create/start cannot leave the workspace in `materializing` forever.
         // The timer starts after the per-workspace lock is acquired so queued
         // callers are not charged for a peer's in-flight work. Partial
@@ -407,7 +406,7 @@ impl WorkspaceEnsurer {
             && instance.profile == profile
             && instance.workspace_path == workspace_path_string
             && instance.state == InstanceState::Active
-            // PLAN-0379 T3.5: CP bumps generation on a mode switch, so this is
+            // CP bumps generation on a mode switch, so this is
             // defense-in-depth — a stale mode must never satisfy a cache hit.
             && instance.execution_mode == spec.execution_mode
         {
@@ -474,7 +473,7 @@ impl WorkspaceEnsurer {
             });
         }
 
-        // PLAN-0345 T2.1 (M-2, decision #16): a Paused container must be
+        // A Paused container must be
         // unpaused, never force-recreated — recreation would destroy process
         // state that Docker pause explicitly preserves. Unpause failure is
         // fail-closed: no silent fallback to recreate.

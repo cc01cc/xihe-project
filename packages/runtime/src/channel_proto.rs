@@ -1,8 +1,7 @@
-//! XH Channel Protocol v1 envelope (PLAN-245).
+//! XH Channel Protocol v1 envelope.
 //!
 //! Transport-independent: one JSON object per WebSocket text frame today; the
-//! same envelope may later ride QUIC/stdio without field changes. See
-//! plans/research/PLAN-245-xh-channel-protocol.md for the full contract.
+//! same envelope may later ride QUIC/stdio without field changes.
 
 use serde::{Deserialize, Serialize};
 

@@ -1,9 +1,9 @@
-//! PLAN-0347 T1.1：SandboxBackend 接缝（接口声明 + Docker 实现 + 能力声明）。
+//! SandboxBackend 接缝（接口声明 + Docker 实现 + 能力声明）。
 //!
-//! 契约来源：`plans/PLAN-0329-XH-sandbox-backend-contract/spec/sandbox-backend-contract.md`
-//! （公开页 DEV-031）。本模块是接缝的唯一定义点：接缝之上不得出现 Docker 概念
+//! 契约来源：`spec/workspace/sandbox-backend.md`。
+//! 本模块是接缝的唯一定义点：接缝之上不得出现 Docker 概念
 //! （容器名 / IP / 端口发布 / `network_mode` / 容器内 pid），能力缺失必须显式
-//! `Unsupported`，且 `declared` 与 `probed` 冲突时 fail-closed（0329 §3 / 不变式 I3）。
+//! `Unsupported`，且 `declared` 与 `probed` 冲突时 fail-closed。
 
 use std::future::Future;
 use std::pin::Pin;
@@ -59,7 +59,7 @@ impl Capability {
         }
     }
 
-    /// 可用性判定（不变式 I3）：未探测按声明；`declared=true` 但实测失败 → fail-closed。
+    /// 可用性判定：未探测按声明；`declared=true` 但实测失败 → fail-closed。
     pub fn is_usable(&self) -> bool {
         self.declared && self.probed != Some(false)
     }
@@ -82,19 +82,19 @@ pub struct Capabilities {
     pub fs_transfer: Capability,
 }
 
-/// 目标态能力声明。`session` 的真实探针随 T1.3（session 承载实现）写入。
+/// 目标态能力声明。`session` 目前只有声明，探针待长驻会话实现落地后接入。
 pub fn docker_backend_capabilities() -> Capabilities {
     Capabilities {
         ensure: Capability::declared(),
         destroy: Capability::declared(),
         execute: Capability::declared(),
-        // 契约档 1（长驻会话）；探针随 T1.3 落地
+        // 契约档 1（长驻会话）；探针待承载实现落地
         session: Capability::declared(),
         // Docker pause/unpause 保留进程（cgroup freezer），不假装 fs 快照
         pause_resume: Capability::declared(),
         // strict = network none / coding = bridge + 审计代理
         network_policy: Capability::declared(),
-        // 以 bind mount 承载；挂载优先（0329 §4.5）
+        // 以 bind mount 承载；挂载优先
         fs_transfer: Capability::declared(),
     }
 }
@@ -121,7 +121,7 @@ pub fn unsupported(capability: &str, reason: &str) -> RuntimeError {
     }
 }
 
-/// 能力前置检查：不可用时返回显式错误（I3）。
+/// 能力前置检查：不可用时返回显式错误。
 pub fn require_capability(capability: &str, cap: &Capability) -> Result<()> {
     if cap.is_usable() {
         return Ok(());
@@ -134,12 +134,12 @@ pub fn require_capability(capability: &str, cap: &Capability) -> Result<()> {
     Err(unsupported(capability, &reason))
 }
 
-/// 执行层接缝（0329 §2）：必备动词 = `ensure` / `destroy` / `execute` / `capabilities`。
+/// 执行层接缝：必备动词 = `ensure` / `destroy` / `execute` / `capabilities`。
 /// 可选能力（`session` 等）按能力声明扩展；缺失能力显式失败，不做静默降级。
 pub trait SandboxBackend: Send + Sync {
     fn capabilities(&self) -> Capabilities;
 
-    /// Public backend identity used by CP preflight. The legacy capability
+    /// Public backend identity used by CP preflight. The capability
     /// table remains the execution guard; this snapshot is only the stable
     /// cross-process projection and is intentionally safe for existing backend
     /// implementations through the default.
@@ -266,7 +266,7 @@ mod tests {
             assert!(cap.is_usable(), "{name} must be usable");
             assert_eq!(cap.probed, None, "{name} probe lands with its consumer");
         }
-        // session 已声明；真实探针随 T1.3 写入
+        // session 已声明；真实探针待承载实现落地
         assert!(caps.session.declared);
         assert_eq!(caps.session.probed, None);
     }
@@ -321,7 +321,7 @@ mod tests {
         assert!(Capability::unsupported("x").reason.is_some());
     }
 
-    /// PLAN-0347 Q7-A：`cfg(test)` 内存假后端驱动完整接缝周期，证明"可替换实现
+    /// `cfg(test)` 内存假后端驱动完整接缝周期，证明"可替换实现
     /// 而不改调用方"（不发布、不建 factory）。
     #[tokio::test]
     async fn seam_drives_ensure_execute_destroy_through_in_memory_backend() {

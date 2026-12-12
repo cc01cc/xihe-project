@@ -1,4 +1,4 @@
-//! task-1745: per-call root narrowing inside one Run's frozen grant set.
+//! Per-call root narrowing inside one Run's frozen grant set.
 //!
 //! The CP freezes the Run-wide ceiling (`permission_snapshot.roots`). That is a
 //! maximum, not the scope of every tool call: a `write_file` aimed at `src/a.ts`
@@ -13,17 +13,15 @@
 //!   `Narrowing` verdict for audit;
 //! - no CP/UI calls, no environment reads, no filesystem mutation.
 //!
-//! The important boundary the module does not cross:
+//! The important boundary: it can **only shrink** the frozen set. A duplicated
+//! root path, empty grant, ambiguous parent/child pair, blank target or `..`
+//! escape all fail closed. `.git` is the one intentional child root.
 //!
-//! * It can **only shrink** the frozen set. A duplicated root path, empty
-//!   grant, ambiguous parent/child pair, blank target or `..` escape all fail
-//!   closed. `.git` is the one intentional child root.
-//! * A call with no explicit target is recorded as `RunDefault`; it is not
-//!   claimed to be a minimal path. `exec` is the main case: the command string
-//!   is not a path, so Runtime cannot pretend to know what it will touch.
-//! * `.git` remains an independent root. It is never inferred into a
-//!   work-tree write grant; a `git commit` only passes when CP's frozen set
-//!   already contains a `.git` root or the call names it explicitly.
+//! * A call with no explicit target is recorded as `RunDefault`, not a minimal path.
+//!   `exec` is the main case: the command string is not a path, so Runtime cannot
+//!   pretend to know what it will touch.
+//! * `.git` stays an independent root: it is never inferred into a work-tree write
+//!   grant; a `git commit` passes only when CP's frozen set has a `.git` root.
 
 use std::path::Path;
 
@@ -211,8 +209,8 @@ pub fn validate_frozen(roots: &ResolvedRoots) -> Result<(), CallScopeError> {
         }) {
             return Err(CallScopeError::DuplicateRoot);
         }
-        // Declared roots may legitimately nest. The deepest containing root wins
-        // for one target; checkpoint capture excludes the child from the parent.
+        // Declared roots may legitimately nest. The deepest containing root wins for
+        // one target; checkpoint capture excludes the child from the parent.
         // `.git` remains an independent metadata root.
         for (existing_id, existing_path) in &paths_by_root {
             let self_git = is_git_root(root) || is_git_metadata_root_by_path(&normalized);

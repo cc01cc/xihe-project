@@ -1,4 +1,4 @@
-//! task-993 / verdict-989 方案 B：Runtime 原生浏览工具面（最小切片）。
+//! Runtime 原生浏览工具面（最小切片）。
 //!
 //! 只暴露四个工具 —— `browser_navigate` / `browser_snapshot` / `browser_click` /
 //! `browser_take_screenshot`。驱动是成熟 CDP 客户端 `chromiumoxide`，不写自研
@@ -94,7 +94,7 @@ impl BrowserError {
 type BrowserResult<T> = Result<T, BrowserError>;
 
 /// Candidate browser binaries, in product preference order. System Edge/Chrome only —
-/// no bundled Chromium in the MVP (verdict-989 §7-3).
+/// no bundled Chromium in the MVP.
 fn candidate_executables() -> Vec<PathBuf> {
     if let Ok(explicit) = std::env::var(ENV_EXECUTABLE) {
         let trimmed = explicit.trim();
@@ -405,8 +405,8 @@ impl Drop for Session {
     }
 }
 
-/// task-1008: the page belongs to the **Xihe session**, never to the MCP protocol
-/// session. CP→Runtime is deliberately stateless (decision #34) and opens a fresh
+/// The page belongs to the **Xihe session**, never to the MCP protocol
+/// session. CP→Runtime is deliberately stateless and opens a fresh
 /// MCP session per tool call, so a page owned by the per-MCP-session `XiheRuntime`
 /// died between `navigate` and `snapshot` (`BROWSER_NOT_READY`). The registry keys
 /// the page by `(workspaceId, X-Session-Id)` and hands out clones that share one
@@ -439,7 +439,7 @@ struct RegistryEntry {
     last_used: Instant,
 }
 
-/// Process-level page registry (task-1008). One entry per `(workspace, session)`, with a
+/// Process-level page registry. One entry per `(workspace, session)`, with a
 /// bounded lifecycle: entries idle longer than the TTL, or beyond the capacity, are evicted
 /// (dropping the last handle closes the chromium child via `Session::drop`).
 pub struct BrowserSessionRegistry {
