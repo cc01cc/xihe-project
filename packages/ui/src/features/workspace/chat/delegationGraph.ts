@@ -6,16 +6,16 @@ import type {
 import type { DelegationUsageView } from "../../../composables/api";
 
 /**
- * PLAN-0659 T1.4：**委派 DAG** 的纯投影（父→子会话有向图）。
+ * 委派 DAG 的纯投影（父 → 子会话有向图）。
  *
- * 数据来源刻意只用现有投影，不新造 wire：
- *  - 边/深度：sessions 列表的 `kind === "SPAWN"` + `spawnedFromSessionId`（PLAN-0655 的树同源）；
- *  - 状态：父会话的 derived-state（`activeChildren` / `terminalNotices`，PLAN-0408 契约）；
- *  - 预算：根会话的 `delegation-usage`（受该主体委派策略约束）。
+ * 数据来源只用既有投影，不新造 wire：
+ *  - 边与深度：会话列表的 `kind === "SPAWN"` 加 `spawnedFromSessionId`；
+ *  - 状态：父会话的 derived state（`activeChildren` / `terminalNotices`）；
+ *  - 预算：根会话的 `delegation-usage`，受该主体的委派策略约束。
  *
  * 不变式：
- *  - 只从**当前会话的祖先链顶端**建图（当前会话自己是 SPAWN 子会话时，图从它的 root 开始）；
- *  - 子节点必须同时「kind=SPAWN」且「parent 在本列表里」——脱离列表的孤儿不硬挂；
+ *  - 从当前会话祖先链的顶端建图；当前会话本身是 SPAWN 子会话时，图从它的 root 开始；
+ *  - 子节点必须同时「kind=SPAWN」且「parent 在本列表里」，脱离列表的孤儿不硬挂；
  *  - 节点上限（默认 50）显式截断并置 `truncated`，不静默丢节点（DAG 不能假装完整）。
  */
 export interface DelegationNodeStatus {

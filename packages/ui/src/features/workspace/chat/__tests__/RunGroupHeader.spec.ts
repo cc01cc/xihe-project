@@ -5,7 +5,7 @@ import RunGroupHeader from "../components/RunGroupHeader.vue";
 import { runShortCode } from "../runView";
 
 /**
- * PLAN-0659 T1.1：run 头（runId 短码 + 主体名 + 状态徽标 + 耗时 + 折叠开关）。
+ * run 头（runId 短码 + 主体名 + 状态徽标 + 耗时 + 折叠开关）。
  * 身份只用 `data-run-id` 全文断言（短码仅展示）。
  */
 const i18n = createI18n({

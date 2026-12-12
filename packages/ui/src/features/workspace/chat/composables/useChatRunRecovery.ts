@@ -2,9 +2,9 @@ import { computed, onMounted, watch, type Ref } from "vue";
 import { useChatStore } from "../stores/chat.ts";
 
 /**
- * PLAN-292 M3 (C3)：run recovery banner（task-1098 从 `ChatPanel.vue` 逐字外移）。
+ * run recovery banner。
  *
- * <p>挂载时问一次 CP「最后一 run 的状态」，只呈现三种诚实态；不轮询、不猜。</p>
+ * <p>挂载时问一次 CP「最后一个 run 的状态」，只呈现 CP 给出的恢复态；不轮询、不猜。</p>
  */
 export function useChatRunRecovery(opts: {
     sessionId: () => string;

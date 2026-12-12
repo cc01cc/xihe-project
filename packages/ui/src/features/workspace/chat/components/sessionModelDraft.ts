@@ -1,5 +1,5 @@
 /**
- * task-1580（D-1966）：会话模型覆盖的纯数据逻辑。
+ * 会话模型覆盖的纯数据逻辑。
  *
  * <p>把「草稿形状 / 三键完整性 / 候选连接与模型 / 不可见连接」收敛到这里，Vue 组件只负责
  * 状态编排与渲染。候选清单一律读 `configStore` 的连接与模型目录，不建第二份。</p>
@@ -104,7 +104,7 @@ export function connectionInvisible(
 }
 
 /**
- * 白名单只提示不拦（D-1966 Q3）。会话参与者投影不带主体 `allowedModels`，本卡也拿不到
+ * 白名单只提示不拦。会话参与者投影不带主体 `allowedModels`，本卡也拿不到
  * 另一条读面 ⇒ 返回 null =「无读面」，绝不把未知当成违规，也不伪装合规。
  */
 export function whitelistNoticeOf(

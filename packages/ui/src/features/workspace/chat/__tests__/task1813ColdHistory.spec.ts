@@ -207,7 +207,7 @@ beforeEach(() => {
     vi.mocked(api.getSessionTeamTasks).mockReset().mockResolvedValue([]);
 });
 
-describe("task-1813 direct-route history cold load", () => {
+describe("direct-route history cold load", () => {
     it("requests messages after a late branch result survives a cache invalidation, exactly once", async () => {
         let releaseBranches!: (value: {
             sessionId: string;

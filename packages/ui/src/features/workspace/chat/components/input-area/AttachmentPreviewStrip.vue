@@ -5,9 +5,9 @@ import { formatFileSize } from "../../../../../lib/fileSize";
 
 /**
  * composer 已选附件预览条（含上传失败的重试 / 移除）。
- * 来源：InputArea.vue（task-1584 结构拆分，模板与 testid 原样搬迁，无行为变更）。
+ * 附件预览条（从 InputArea 拆出，模板与 testid 不变）。
  *
- * task-1814：64×64 空白方块只在图片有 object URL 时才有信息量；非图片类型只剩一个
+ * 64×64 空白方块只在图片有 object URL 时才有信息量；非图片类型只剩一个
  * 被截断的文件名。改为「类型图标 + 全名（可 hover）+ 类型/大小 + 常驻删除」的紧凑条目，
  * 图片仍用缩略图，但不再用固定方块承载文字。
  */

@@ -3,15 +3,15 @@ import { participantDisplayName, participantInitials } from "../components/parti
 import type { ProcessRowActor } from "./components/ProcessRow.vue";
 
 /**
- * PLAN-0659 T1.2：**actor 徽标**的派生（过程行 + 消息身份行共用一份）。
+ * actor 徽标的派生：过程行与消息身份行共用同一份结果。
  *
- * 规则（与 PLAN-0631 D31-08/09 同源，不另立口径）：
- *  - 只从**服务端归因**派生：`message.participantId` → 会话参与者花名册那一行；
- *    没有归因就返回 `undefined`（不猜默认回答者、不从 role 反推）。
- *  - **颜色中立**：不引入新色值/新设计 token（本 PLAN 非目标 + D31-10「per-participant hues
- *    是新颜色值」裁定）。多主体可辨靠：首字母 + 名称 + `kind`（HUMAN/AGENT 图标语义）。
- *  - `principalId` 留在模型里只供 **DOM 断言/排障**（`data-actor-principal-id`）；名字是展示，
- *    UUID 不上屏（DEV-032）。
+ * 规则：
+ *  - 只从服务端归因派生：`message.participantId` 命中会话参与者花名册的那一行；
+ *    没有归因就返回 `undefined`，不猜默认回答者，也不从 `role` 反推。
+ *  - 颜色中立：不引入新色值，也不引入新设计 token；多主体靠首字母、显示名与 `kind`
+ *    （HUMAN/AGENT 图标语义）区分。
+ *  - `principalId` 只供 DOM 断言与排障（`data-actor-principal-id`）；名字才上屏，
+ *    UUID 不上屏（`DEV-032`）。
  */
 export function actorOf(
     participant: SessionParticipantView | undefined,

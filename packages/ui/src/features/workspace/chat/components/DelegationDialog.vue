@@ -29,7 +29,7 @@ export interface DelegationBudgetView {
     maxCount: number;
     currentDepth: number;
     maxDepth: number;
-    /** `maxCount = 0` — the principal's delegationPolicy disables delegation (ruling A1). */
+    /** `maxCount = 0` — the principal's delegationPolicy disables delegation. */
     disabled: boolean;
 }
 

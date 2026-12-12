@@ -8,21 +8,20 @@ import type {
 import { runStatusOfDerivedChild } from "./runStateView";
 
 /**
- * task-1 / D-1846：**派生态 anchor** 的纯投影（契约见 `spec/session/chat-session.md`
- * §派生态 anchor 消息投影）。
+ * 派生态 anchor 的纯投影（契约见 `spec/session/chat-session.md` 的派生态 anchor 消息投影）。
  *
- * 它回答一个问题：*主会话的对话流里，哪些「看不见的派生 run」应该以状态卡的形式出现在
- * 它**开始的那一刻**？* 答案是当前会话的 `kind=SPAWN` 子会话 —— 它们的 run 跑在另一个会话里，
+ * 它回答一个问题：主会话的对话流里，哪些「看不见的派生 run」应该以状态卡的形式出现在
+ * 它开始的那一刻？答案是当前会话的 `kind=SPAWN` 子会话 —— 它们的 run 跑在另一个会话里，
  * 本线程只有终态回复（如果有）而没有过程。
  *
- * 数据来源刻意只用既有读面（不新增 wire，见契约 A1）：
- *  - 时间锚 + 标题 + 主体：`GET /sessions` 的 `Session`（`kind`/`spawnedFromSessionId`/`spawnedAt`）；
- *  - 状态 + terminalAt + runId：父会话 `GET /sessions/{id}/derived-state`；
- *  - 主体显示名：工作区主体名册（`agentPrincipalId → name`；不可得 ⇒ 由呈现层退化为 run 短码）。
+ * 数据来源只用既有读面，不新增 wire：
+ *  - 时间锚、标题、主体：`GET /sessions` 的 `Session`（`kind`/`spawnedFromSessionId`/`spawnedAt`）；
+ *  - 状态、terminalAt、runId：父会话 `GET /sessions/{id}/derived-state`；
+ *  - 主体显示名：工作区主体名册（`agentPrincipalId → name`，不可得则由呈现层退化为 run 短码）。
  *
  * 三条不变式：
- *  - **位置只由 `startedAt` 决定**（durable），不随状态/消息变化而移动；
- *  - **身份 = runId ∨ childSessionId**，状态更新是同一 key 的重绘，不产生第二条 anchor；
+ *  - 位置只由 `startedAt` 决定（durable），不随状态或消息变化而移动；
+ *  - 身份 = runId ∨ childSessionId：状态更新是同一 key 的重绘，不产生第二条 anchor；
  *  - 上限显式（默认 {@link MAX_DERIVED_RUN_ANCHORS}），保留最近 N 条并置 `truncated`，
  *    不静默丢弃。
  */
@@ -53,7 +52,7 @@ export interface DerivedRunAnchor {
     terminalAt: string | null;
 }
 
-/** 默认上限：`DelegationPolicyValidator` 的 8×3 预算最坏情况（契约 A4.5）。 */
+/** 默认上限：`DelegationPolicyValidator` 的 8×3 预算最坏情况。 */
 export const MAX_DERIVED_RUN_ANCHORS = 24;
 
 export interface BuildDerivedRunAnchorsInput {
@@ -163,7 +162,7 @@ export function buildDerivedRunAnchors(
             agentPrincipalId: principalId,
             agentPrincipalName:
                 (principalId ? input.principalNames?.get(principalId) : null) ?? null,
-            // 继承来的父标题不算任务名（契约 A1/呈现规则：不制造噪音，可区分性靠主体名/短码）。
+            // 继承来的父标题不算任务名（不制造噪音，可区分性靠主体名/短码）。
             subject: subject && subject !== parentTitle ? subject : null,
             status: runStatusOfDerivedChild(active?.status, terminal?.state),
             terminalAt: isUsableTimestamp(terminal?.terminalAt) ? terminal.terminalAt : null,

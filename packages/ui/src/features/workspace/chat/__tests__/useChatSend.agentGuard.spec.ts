@@ -148,7 +148,7 @@ function receiptOf(messageId: string) {
     return (message as MessageWithSendReceipt | undefined)?.sendReceipt;
 }
 
-describe("useChatSend · task-1741 Agent-Run guard", () => {
+describe("useChatSend · Agent-Run guard", () => {
     it("sends a no-TO/CC message without checking any model binding", async () => {
         const guard = vi.fn<GuardProviderBinding>(async () => false);
         const { wrapper, api, sendMessage } = mountHarness(guard);
@@ -223,7 +223,7 @@ describe("useChatSend · task-1741 Agent-Run guard", () => {
     });
 });
 
-describe("useChatSend · task-1894 message-only receipt", () => {
+describe("useChatSend · message-only receipt", () => {
     it("marks a message-only send with no explicit recipient", async () => {
         const { wrapper, sendApi } = mountReceiptHarness({
             messageId: "message-no-recipient",

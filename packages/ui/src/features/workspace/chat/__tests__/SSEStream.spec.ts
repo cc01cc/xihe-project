@@ -319,7 +319,7 @@ describe("SSEStream terminal error scoping", () => {
     });
 
     it("keeps two concurrent runs in separate bubbles and finalizes each on its own done", async () => {
-        // PLAN-0645 M2: cap=2 means two runs can stream into one session at once. Before this
+        // cap=2 means two runs can stream into one session at once. Before this
         // change both replies' tokens were written into a single bubble and the first `done`
         // froze it — the "mixed stream" the plan's案 B described.
         const sessionId = "session-per-run";
@@ -353,10 +353,10 @@ describe("SSEStream terminal error scoping", () => {
         wrapper.unmount();
     });
 
-    it("keeps a tool-first run in one bubble and releases the composer on done (BL-229)", async () => {
-        // BL-229 真实 wire：tool 事件同时带 Agent 的 snake `run_id`（LangChain 回调 id）与
+    it("keeps a tool-first run in one bubble and releases the composer on done", async () => {
+        // 真实 wire：tool 事件同时带 Agent 的 snake `run_id`（LangChain 回调 id）与
         // CP 的 camel `runId`（ChatRun id），而 `done` 只认后者。按 `run_id` 分流会留下孤儿活
-        // scope ⇒ `isStreaming()` 不回 idle ⇒ composer 停在停止键（发送键从 DOM 消失）。
+        // scope ⇒ `isStreaming` 不回 idle ⇒ composer 停在停止键（发送键从 DOM 消失）。
         const sessionId = "session-tool-first";
         const { wrapper, push } = await mountStream(sessionId),
             chatStore = useChatStore();
@@ -399,7 +399,7 @@ describe("SSEStream terminal error scoping", () => {
 });
 
 /**
- * task-63: a send that never reaches the server must be *seen*, not just logged.
+ * a send that never reaches the server must be *seen*, not just logged.
  *
  * The four card criteria live here as two tests: (1) the refusal is a localized toast the user
  * reads in their own language (NOT the old English literal, and not merely `logger.warn` — 判据④
@@ -407,7 +407,7 @@ describe("SSEStream terminal error scoping", () => {
  * from the transcript, so the composer keeps its draft; (3) after the connection recovers the very
  * next send goes through with no reload.
  */
-describe("SSEStream send refusal (task-63)", () => {
+describe("SSEStream send refusal", () => {
     type SendMessage = (content: string, options: { branchId: string }) => Promise<unknown>;
 
     function mountStream(sessionId = "task63-session") {

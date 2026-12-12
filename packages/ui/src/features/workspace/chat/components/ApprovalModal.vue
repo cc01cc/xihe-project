@@ -26,14 +26,13 @@ const props = withDefaults(
         /** Workspace OWNER / instance ADMIN only; the server still rejects unauthorized writes. */
         canClassify?: boolean;
         /**
-         * PLAN-0665 M2 D5: total actionable pending approvals for this session. Serial mode shows
-         * "1/N 待批"; batching is a separate plan (new audit/policy/rollback), not here.
+         * 本会话可执行未决审批总数。串行模式显示「1/N 待批」；批量审批需要新的审计、
+         * 策略与回滚设计，不在这里做。
          */
         queueTotal?: number;
         /**
-         * PLAN-0676 T3（BL-333）：反馈草稿提升到父层（ChatPanel → store）。这样"另一页已决定"
-         * 时既能留住用户已输入的内容，又能阻止继续提交 —— 与 BL-344 的裁定同源
-         * （禁止用"让用户重填"掩盖"组件卸载把输入清空"这类产品病）。
+         * 反馈草稿由父层（ChatPanel）经 store 持有：另一页已决定时既能留住用户已输入的内容，
+         * 又能阻止继续提交。不用「让用户重填」掩盖「组件卸载把输入清空」这类产品病。
          */
         draft?: string;
         /** 另一窗口已经决定了这张审批：禁用提交并显示提示，但草稿仍可选中复制。 */
@@ -66,8 +65,8 @@ const saveConfirming = ref(false),
 const wildcardConfirmed = ref(false),
     submitted = ref(false);
 /**
- * 反馈草稿的唯一来源是父层 `props.draft`：本地不再持有副本，因此"卡片被撤/重渲染"不会丢内容
- * （PLAN-0676 T3）。写入走 `update:draft`，父层把它落到 store 的按 requestId 草稿表。
+ * 反馈草稿的唯一来源是父层 `props.draft`：本地不持有副本，因此「卡片被撤或重渲染」不会丢内容。
+ * 写入走 `update:draft`，父层把它落到 store 的按 requestId 草稿表。
  */
 const feedback = computed({
     get: () => props.draft ?? "",
@@ -83,7 +82,7 @@ const decisionActions =
 const classifyForm = useTemplateRef<InstanceType<typeof ApprovalClassifyForm>>("classifyForm");
 const saveRuleForm = useTemplateRef<InstanceType<typeof ApprovalSaveRuleForm>>("saveRuleForm");
 
-// Classification workflow (PLAN-0328 T1.14 / spec/ui-ux §3.4): unclassified tools may only be
+// Classification workflow (`spec/ui/interaction-model.md`): an unclassified tool may only be
 // allowed once, and only after an explicit classification. Never auto-approve.
 const classifyConfirming = ref(false),
     classifyActionClass = ref("");
@@ -125,7 +124,7 @@ const isDeleteActionClass = computed(
  * structured → once/session/saved; structured+delete and opaque/unclassified → once only;
  * interpreter → once/session. Offering a tier outside the ceiling would only produce a
  * 400 REUSE_NOT_ALLOWED_FOR_SHAPE, so the buttons mirror the contract exactly. When the
- * `policy` projection is absent (legacy payload) or carries a shape outside the contract,
+ * `policy` projection is absent or carries a shape outside the contract,
  * there is no shape evidence to derive a ceiling from, so the UI fails closed to `once`
  * only and explains the missing evidence instead of offering a tier the server would reject.
  */

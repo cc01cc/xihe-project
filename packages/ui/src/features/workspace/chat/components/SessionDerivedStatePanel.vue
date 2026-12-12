@@ -25,11 +25,10 @@ const visible = computed(
 );
 
 /**
- * 时间读数走 `lib/dateFormat.ts`（`task-91`）：原先这里是 `Intl.DateTimeFormat(undefined, …)`，
- * `undefined` locale = **浏览器**语言，与界面语言（`i18n.global.locale`，用户可切）是两条轴。
- * 粒度 = 到分钟、不带秒 ⇒ `formatDateTime(..., { seconds: false })`；**形态在 en-US 有一处变化**
- * （两位年 `26` → `2026`、时 `1:00` → `01:00`），理由与逐字符对照见 `task-91` 收据 —— `dateStyle`
- * 的两位年与非补零小时是 locale 数据里的产物，显式字段取不到「两种语言同时逐字符相同」的解。
+ * 时间读数走 `lib/dateFormat.ts`：`Intl.DateTimeFormat(undefined, …)` 用的是浏览器语言，与界面
+ * 语言（`i18n.global.locale`，用户可切）是两条轴，所以必须显式按界面语言格式化。
+ * 粒度 = 到分钟、不带秒 ⇒ `formatDateTime(..., { seconds: false })`；显式字段而非 `dateStyle`，
+ * 因为 `dateStyle` 的两位年与非补零小时是 locale 数据里的产物，取不到「两种语言逐字符一致」的解。
  */
 function formatTime(value: string): string {
     return formatDateTime(value, value, { seconds: false });

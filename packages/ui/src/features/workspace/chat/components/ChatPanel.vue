@@ -71,7 +71,7 @@ const workspaceScoped = computed(() =>
     Boolean(sessionStore.sessions.find((session) => session.id === props.sessionId)?.workspaceId),
 );
 
-/** task-1528：欢迎语与接收人提示共用「是否有可用 Agent」；名册未加载时保留欢迎语。 */
+/** 欢迎语与接收人提示共用「是否有可用 Agent」；名册未加载时保留欢迎语。 */
 const hasAgentRecipient = computed(() =>
     participantsStore.sessionId === props.sessionId && participantsStore.participants !== null
         ? participantsStore.hasAgentRecipient
@@ -122,8 +122,8 @@ const guidancePanelRef = ref<InstanceType<typeof GuidancePanel> | null>(null);
 const streamComponent = ref<InstanceType<typeof SSEStream> | null>(null);
 const inputComponent = ref<InstanceType<typeof InputArea> | null>(null);
 /**
- * task-1956: the session stream state is exposed by the single `SSEStream` instance.
- * Before that child mounts there is no banner; never create a second SSE owner here.
+ * The session stream state is exposed by the single `SSEStream` instance. Before that child
+ * mounts there is no banner; never create a second SSE owner here.
  */
 const sessionStreamState = computed(() =>
     unref(streamComponent.value?.connectionState ?? "connected"),
@@ -237,8 +237,8 @@ const {
     stopAllCatchups,
 } = derivedApi;
 /**
- * task-1813: keep the prompt visible when its run collapses to the header. The
- * projection reads the same run summaries that drive MessageList's default collapse.
+ * Keep the prompt visible when its run collapses to the header. The projection reads the same
+ * run summaries that drive MessageList's default collapse.
  */
 const messageListMessages = computed(() =>
     revealPromptsForCollapsedRuns(renderedMessages.value, sessionRuns.value),
@@ -350,7 +350,7 @@ useChatPanelLifecycle({
 </script>
 
 <template>
-    <!-- task-1890：列高由父级决定，消息区是唯一可收缩项，composer shrink-0。 -->
+    <!-- 列高由父级决定：消息区是唯一可收缩项，composer 用 shrink-0。 -->
     <div class="flex flex-col h-full max-h-full min-h-0 flex-1 overflow-hidden">
         <SessionSettingsPanel
             :session-id="sessionId"
@@ -551,7 +551,7 @@ useChatPanelLifecycle({
 </template>
 
 <style scoped>
-/* task-1796/1814：只修 composer 槽位布局，截图/收件人组件自身不动。 */
+/* 只改 composer 槽位布局：截图与收件人组件自身不动。 */
 :deep([data-testid="composer-recipient-row"] > [data-testid="to-targets-bar"]) {
     flex: 1 1 0;
 }

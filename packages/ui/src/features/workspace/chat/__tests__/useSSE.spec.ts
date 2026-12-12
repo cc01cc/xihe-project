@@ -21,7 +21,7 @@ const SESSION_ID = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
     LOGOUT_REQUEST_ID = "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee",
     LIVENESS_REQUEST_ID = "ffffffff-ffff-4fff-8fff-ffffffffffff",
     WORKSPACE_ID = "99999999-9999-4999-8999-999999999999",
-    // task-26 / Q-5：钉 clearPendingApprovals 的 epoch bump（此前全库零断言覆盖）
+    // / Q-5：钉 clearPendingApprovals 的 epoch bump（此前全库零断言覆盖）
     OTHER_SESSION_ID = "77777777-7777-4777-8777-777777777777",
     STALE_AFTER_CLEAR_REQUEST_ID = "88888888-8888-4888-8888-888888888888",
     STALE_ON_CLEARED_STREAM_A = "12121212-1212-4121-8121-121212121212",
@@ -436,9 +436,9 @@ describe("useSSE", () => {
         expect(useAgentStore().agentState.pendingApprovals).toEqual([]);
     });
 
-    // ── task-26 / Q-5 ────────────────────────────────────────────────────────────────────────
-    // 上面两条钉的是 reset() 这条 bump 路径。clearPendingApprovals()（agent.ts:424-439，
-    // ws-less 路由 / 无工作区上下文时 AppLayout 走的就是它）**同样** invalidateAllApprovalEpochs()，
+    // ── / Q-5 ────────────────────────────────────────────────────────────────────────
+    // 上面两条钉的是 reset 这条 bump 路径。clearPendingApprovals（agent.ts:424-439，
+    // ws-less 路由 / 无工作区上下文时 AppLayout 走的就是它）**同样** invalidateAllApprovalEpochs，
     // 但 2026-11-18 实测查下来：全库 grep 在产品代码外 0 命中 ⇒ 这条语义此前**没有任何断言覆盖**，
     // 谁删掉那行都不会有门红。下面三条把它钉住；**语义未改，只补断言**。
     // 范围按实测写：它清的是**全 store**（所有会话 summaries/pending/resolved/decision promises + scope）
@@ -560,11 +560,11 @@ describe("useSSE", () => {
         await flushPromises();
 
         expect(useAgentStore().agentState.pendingApprovals).toEqual([]);
-        // 丢帧不是终点：两条流都必须重建（task-21 / F2 的口径同样适用于这条 bump 路径）。
+        // 丢帧不是终点：两条流都必须重建（同一口径同样适用于这条 bump 路径）。
         expect(sendMessages.mock.calls.length).toBe(connectsBefore + 2);
     });
 
-    it("rebuilds the session stream when the approval epoch changes (task-21 / F2)", async () => {
+    it("rebuilds the session stream when the approval epoch changes", async () => {
         const transport = createTransportController(),
             onDerivedStateChanged =
                 vi.fn<NonNullable<useSSEModule.SSECallbacks["onDerivedStateChanged"]>>(),
@@ -573,8 +573,8 @@ describe("useSSE", () => {
         await flushPromises();
         const connectsBefore = vi.mocked(chatTransport.sendMessages).mock.calls.length;
         // 真栈实测的时序：会话深链首屏先 connect（捕获 epoch 0:0），随后 AppLayout 的 hydration
-        // watch 调 agentStore.reset()（epoch 1:0）。旧写法此后把每一帧都丢掉 ⇒ 整条 SSE 永久失聪，
-        // 父会话的 anchor 状态永远停在 running（F2）。
+        // watch 调 agentStore.reset（epoch 1:0）。旧写法此后把每一帧都丢掉 ⇒ 整条 SSE 永久失聪，
+        // 父会话的 anchor 状态永远停在 running。
         useAgentStore().reset();
 
         await transport.simulateMessage(
@@ -604,14 +604,14 @@ describe("useSSE", () => {
         expect(isStreaming.value).toBe(false);
     });
 
-    it("passes agentContextTruncation from the done payload (PLAN-0670 M2c / BL-292)", async () => {
+    it("passes agentContextTruncation from the done payload", async () => {
         const transport = createTransportController(),
             { connect } = useSSE(SESSION_ID),
             onDone = vi.fn<NonNullable<useSSEModule.SSECallbacks["onDone"]>>();
         connect({ onDone });
         await flushPromises();
 
-        // 真实 wire 形状（Agent `Truncation.to_wire()`，从 bl-293 分支源码核对，不手造字段名）。
+        // 真实 wire 形状（Agent `Truncation.to_wire`，从 bl-293 分支源码核对，不手造字段名）。
         const marker = {
             droppedMessages: 500,
             droppedBytes: 123456,
@@ -674,7 +674,7 @@ describe("useSSE", () => {
     });
 });
 
-describe("tool events → live message toolCalls (PLAN-0342 T1.5)", () => {
+describe("tool events → live message toolCalls", () => {
     it("writes real agent payload keys and diagnostics into the streaming message", async () => {
         const transport = createTransportController(),
             { connect } = useSSE(SESSION_ID);
@@ -682,7 +682,7 @@ describe("tool events → live message toolCalls (PLAN-0342 T1.5)", () => {
         await flushPromises();
         const chatStore = useChatStore();
 
-        // 防复发（BL-229）：CP 盖章的 camelCase `runId`（ChatRun id）与 Agent 的 snake_case
+        // 防复发：CP 盖章的 camelCase `runId`（ChatRun id）与 Agent 的 snake_case
         // `run_id`（LangChain 回调 id）**不是同一个 id**，禁止互相替代、更禁止写成同值——写成同值
         // 会让「tool 事件按 run_id 分流」的错误实现看起来是对的。
         await transport.simulateMessage(
@@ -962,11 +962,11 @@ describe("tool events → live message toolCalls (PLAN-0342 T1.5)", () => {
         expect(call?.diagnostics).toBeUndefined();
     });
 
-    it("keeps a tool-carrying run in one scope when run_id ≠ runId (BL-229)", async () => {
-        // BL-229 真实 wire 形状：Agent 的 `run_id`（LangChain 回调 id）与 CP 盖章的 `runId`
+    it("keeps a tool-carrying run in one scope when run_id ≠ runId", async () => {
+        // 真实 wire 形状：Agent 的 `run_id`（LangChain 回调 id）与 CP 盖章的 `runId`
         // （ChatRun id）是**两个不同 UUID**。token/done/error 只用 camel `runId`，所以 tool 事件
         // 也必须按它分流；按 `run_id` 分流会在 `streamingMessageId` 留下孤儿活 scope，`done`
-        // 清不掉 ⇒ `isStreaming()` 恒 true ⇒ composer 把发送键换成停止键（62s 拿不到发送键）。
+        // 清不掉 ⇒ `isStreaming` 恒 true ⇒ composer 把发送键换成停止键（62s 拿不到发送键）。
         const transport = createTransportController(),
             chatStore = useChatStore(),
             { connect } = useSSE(SESSION_ID);
@@ -1160,7 +1160,7 @@ describe("stream liveness timer (S-1)", () => {
     });
 });
 
-describe("useSSE transport telemetry (PLAN-0508)", () => {
+describe("useSSE transport telemetry", () => {
     const ATTEMPT_ID = "abababab-abab-4bab-8bab-abababababab";
     const ATTEMPT_ID_2 = "cdcdcdcd-cdcd-4dcd-8dcd-cdcdcdcdcdcd";
 
@@ -1357,8 +1357,8 @@ describe("useSSE run scope", () => {
     });
 });
 
-// ── PLAN-0645 M2: per-run scopes (two concurrent runs on one session stream) ──────────────
-describe("useSSE per-run scopes (0645 M2)", () => {
+// 每个 run 一个作用域（同一 session 流上两条并发 run）。
+describe("useSSE per-run scopes", () => {
     it("routes interleaved tokens of two concurrent runs by runId and keeps both bubbles", async () => {
         const transport = createTransportController(),
             onStart = vi.fn<NonNullable<useSSEModule.SSECallbacks["onStart"]>>(),
@@ -1423,7 +1423,7 @@ describe("useSSE per-run scopes (0645 M2)", () => {
         await flushPromises();
         await transport.simulateOpen();
 
-        // Legacy/agent helper event without a runId → fallback scope.
+        // Agent-level helper event without a runId → fallback scope.
         await transport.simulateMessage("token", JSON.stringify({ content: "legacy" }));
         // A real run starting while the fallback scope is live gets its own bubble.
         await transport.simulateMessage("token", JSON.stringify({ content: "b1", runId: RUN_ID }));
@@ -1440,7 +1440,7 @@ describe("useSSE per-run scopes (0645 M2)", () => {
     });
 });
 
-// ── PLAN-0631 M1-B (D31-08) ────────────────────────────────────────────────
+// 参与者归因信封：wire 上的 participantId 解析。
 describe("parseParticipantEnvelope", () => {
     it("returns the attributed participant id when CP stamped one", () => {
         expect(parseParticipantEnvelope('{"content":"hi","participantId":"p-1"}')).toBe("p-1");
@@ -1457,7 +1457,7 @@ describe("parseParticipantEnvelope", () => {
     });
 });
 
-describe("tool_result 权威 status 与 refusalCode（PLAN-0649 M3）", () => {
+describe("tool_result 权威 status 与 refusalCode", () => {
     async function seedToolCall() {
         const transport = createTransportController(),
             { connect } = useSSE(SESSION_ID);
@@ -1547,11 +1547,11 @@ describe("tool_result 权威 status 与 refusalCode（PLAN-0649 M3）", () => {
 });
 
 /**
- * task-450（F-12 / D-1273）：wire 契约 —— **省略**与**显式空集**必须区分。
- * CP `ChatToTargets.isExplicitEmpty` 只认显式 `[]` 才抑制；旧写法 `length > 0` 会把
- * 用户「清空收件人」的意图吞成「没提收件人」，真栈实测因此仍 fanOut（task450-empty-to-payload.json）。
+ * wire 契约 —— **省略**与**显式空集**必须区分。
+ * CP `ChatToTargets.isExplicitEmpty` 只认显式 `[]` 才抑制；按 `length > 0` 判会把
+ * 用户「清空收件人」的意图吞成「没提收件人」，真栈因此仍 fanOut。
  */
-describe("useSSE · task-450 TO 载荷的省略与显式空集", () => {
+describe("useSSE · TO 载荷的省略与显式空集", () => {
     async function sendWith(toParticipantIds?: string[]) {
         const fetchMock = vi
             .fn<(input: string, init?: RequestInit) => Promise<Response>>()
@@ -1577,13 +1577,13 @@ describe("useSSE · task-450 TO 载荷的省略与显式空集", () => {
     });
 });
 /**
- * task-124（源 `cp-1` 的 `task-121`）：`toParticipantIds: []` 与**非空 `cc`** 必须**两键同存**。
+ * `toParticipantIds: []` 与**非空 `cc`** 必须**两键同存**。
  *
- * <p>既有的 `task-450` 两条只覆盖 TO 的省略/显式空，**没有 cc 参与** ⇒ 「清空 TO 但保留 CC」
- * 在 body 上到底长什么样没有断言。这条补的是组合格：CP 的抑制分支会同时看到
- * `isExplicitEmpty(to)` 与非空 `cc`（这也是 `cp-1` 那张对照表缺的前提）。</p>
+ * <p>TO 三态用例（省略 / 显式空）没有 cc 参与 ⇒ 「清空 TO 但保留 CC」在 body 上
+ * 到底长什么样没有断言。这条补的是组合格：CP 的抑制分支会同时看到
+ * `isExplicitEmpty(to)` 与非空 `cc`。</p>
  */
-describe("useSSE · task-124 显式空 TO 与非空 CC 的 body 组合", () => {
+describe("useSSE · 显式空 TO 与非空 CC 的 body 组合", () => {
     const CC_PARTICIPANT_ID = "part-agent-beta";
 
     it("to: [] + cc: [x] ⇒ body 两键同存", async () => {

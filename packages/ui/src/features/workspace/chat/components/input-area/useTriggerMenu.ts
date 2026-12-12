@@ -1,6 +1,6 @@
 /**
  * `/` 命令与 `@` 提及的**统一触发器菜单**（同一份候选、同一套键盘与 aria）。
- * 来源：InputArea.vue（task-1584 结构拆分，候选派生与注释原样搬迁，无行为变更）。
+
  */
 import { computed, ref, type Ref } from "vue";
 import { useI18n } from "vue-i18n";
@@ -13,7 +13,7 @@ import type { FileNode } from "../../../../../types";
 import type { SessionParticipantView } from "../../../../../types/participant";
 
 /**
- * PLAN-0635 M2: the `@` menu carries **two groups in one listbox** (D35-01/03) — session
+ * The `@` menu carries two groups in one listbox — session
  * members and workspace files/directories. Two separate menus would duplicate the keyboard and
  * aria contract, so the grouping lives in the data (`group`) and is only a rendering concern.
  */
@@ -125,8 +125,8 @@ export function useTriggerMenu(deps: {
     });
 
     /**
-     * PLAN-0635 M2: `@文件/目录` candidates come from the **already-loaded** `workspace.fileTree`
-     * (filled by the view through `api.listDirectory`) — no new endpoint, no extra fetch (D35-03).
+     * `@文件/目录` candidates come from the already-loaded `workspace.fileTree`
+     * (filled by the view through `api.listDirectory`) — no new endpoint, no extra fetch.
      *
      * Two deliberate rules:
      * <ul>

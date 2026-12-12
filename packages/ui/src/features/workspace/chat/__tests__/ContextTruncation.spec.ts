@@ -8,8 +8,8 @@ import { parseAgentContextTruncation } from "../composables/useSSE";
 import type { Message } from "../../../../types";
 
 /**
- * PLAN-0670 M2c / BL-292：入站上下文截断对用户可见。
- * - 解析：`done.agentContextTruncation` 真实 wire 形状（Agent `Truncation.to_wire()`）；
+ * 入站上下文截断对用户可见。
+ * - 解析：`done.agentContextTruncation` 真实 wire 形状（Agent `Truncation.to_wire`）；
  * - store：按 `sessionId:runId` 存取/关闭，多 run 同屏不串；
  * - 组件：有截断 ⇒ 轻提示（数字正确、可关闭）；无截断 ⇒ 不渲染。
  */
@@ -90,7 +90,7 @@ function mountList(messages: Message[]) {
     });
 }
 
-describe("parseAgentContextTruncation (BL-292)", () => {
+describe("parseAgentContextTruncation", () => {
     it("parses the real wire shape from the Agent done payload", () => {
         expect(parseAgentContextTruncation(marker)).toEqual(marker);
     });
@@ -129,7 +129,7 @@ describe("parseAgentContextTruncation (BL-292)", () => {
     });
 });
 
-describe("chat store run-level truncation (BL-292)", () => {
+describe("chat store run-level truncation", () => {
     beforeEach(() => {
         pinia = createPinia();
         setActivePinia(pinia);
@@ -158,7 +158,7 @@ describe("chat store run-level truncation (BL-292)", () => {
     });
 });
 
-describe("MessageList truncation notice (BL-292)", () => {
+describe("MessageList truncation notice", () => {
     beforeEach(() => {
         pinia = createPinia();
         setActivePinia(pinia);

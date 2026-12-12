@@ -5,7 +5,7 @@ vi.mock("vue-i18n", () => ({
     useI18n: () => ({ t: (key: string) => key }),
 }));
 
-// PLAN-0753 M1 (F1/F3): the token component delegates highlighting to the shared singleton.
+// the token component delegates highlighting to the shared singleton.
 const highlightCodeBlock = vi.fn<[], Promise<string | null>>(async () => null);
 
 vi.mock("@/composables/useShiki", () => ({
@@ -30,7 +30,7 @@ describe("CodeBlockToken", () => {
         );
     });
 
-    it("F3: one path — every state change goes through the shared highlighter", async () => {
+    it("One path — every state change goes through the shared highlighter", async () => {
         const { default: CodeBlockToken } = await import("../components/tokens/CodeBlockToken.vue");
         const wrapper = mount(CodeBlockToken, { props: tokenProps("const a = 1") });
         await vi.dynamicImportSettled();
@@ -46,7 +46,7 @@ describe("CodeBlockToken", () => {
         expect(highlightCodeBlock).toHaveBeenCalledTimes(3);
     });
 
-    it("F2: dual-theme CSS variables survive DOMPurify into the rendered pre", async () => {
+    it("Dual-theme CSS variables survive DOMPurify into the rendered pre", async () => {
         const { default: CodeBlockToken } = await import("../components/tokens/CodeBlockToken.vue");
         const wrapper = mount(CodeBlockToken, { props: tokenProps("const a = 1") });
         await vi.dynamicImportSettled();

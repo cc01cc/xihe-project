@@ -12,7 +12,7 @@ import type {
 } from "../../../../types";
 
 /**
- * task-1 / D-1846：派生态 anchor 的**纯投影**。这里钉死契约 A1/A2/A3/A4 的可执行部分：
+ * 派生态 anchor 的**纯投影**。这里钉死四条可执行规则：
  *  - 时间锚只来自子会话的 `spawnedAt`（→ `createdAt`），排序稳定；
  *  - 状态经 `runStateView` 归一，未知不猜；
  *  - 身份跨状态变化不变（运行中 → 终态是同一条 anchor，不产生第二条）；
@@ -69,7 +69,7 @@ function derived(
     return { sessionId: "parent", activeChildren, terminalNotices };
 }
 
-describe("buildDerivedRunAnchors (task-1)", () => {
+describe("buildDerivedRunAnchors", () => {
     it("anchors each direct SPAWN child at its own spawnedAt, sorted ascending", () => {
         const result = buildDerivedRunAnchors({
             currentSessionId: "parent",
@@ -84,7 +84,7 @@ describe("buildDerivedRunAnchors (task-1)", () => {
             ]),
         });
 
-        // N1：两条 anchor 各自锚在自己的 startedAt，不是「都挂最新」。
+        // 两条 anchor 各自锚在自己的 startedAt，不是「都挂最新」。
         expect(result.anchors.map((anchor) => anchor.sessionId)).toEqual([
             "child-early",
             "child-late",
@@ -99,7 +99,7 @@ describe("buildDerivedRunAnchors (task-1)", () => {
         expect(result.hiddenCount).toBe(0);
     });
 
-    it("keeps the same identity when a child run turns terminal (N2: no second anchor)", () => {
+    it("keeps the same identity when a child run turns terminal (no second anchor)", () => {
         const sessions = [PARENT, child("child-a", "2026-11-18T10:02:00.000Z")];
         const running = buildDerivedRunAnchors({
             currentSessionId: "parent",
@@ -122,7 +122,7 @@ describe("buildDerivedRunAnchors (task-1)", () => {
         expect(done.anchors[0]!.terminalAt).toBe("2026-11-18T10:05:00.000Z");
     });
 
-    it("maps derived terminal words through runStateView and surfaces failures (N4)", () => {
+    it("maps derived terminal words through runStateView and surfaces failures", () => {
         const result = buildDerivedRunAnchors({
             currentSessionId: "parent",
             sessions: [
@@ -207,7 +207,7 @@ describe("buildDerivedRunAnchors (task-1)", () => {
         expect(result.anchors[0]!.startedAt).toBe("2026-11-18T10:06:00.000Z");
     });
 
-    it("resolves principal display names from the roster and never leaks the UUID (N5)", () => {
+    it("resolves principal display names from the roster and never leaks the UUID", () => {
         const principals = new Map([
             ["principal-xh", "xh lead"],
             ["principal-dsd", "dsd lead"],

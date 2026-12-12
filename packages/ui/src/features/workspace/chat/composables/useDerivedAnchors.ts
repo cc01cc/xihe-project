@@ -12,18 +12,18 @@ import {
 } from "../derivedAnchors";
 
 /**
- * task-1 / D-1846：派生态 anchor 的**接线层**（读投影的取数与刷新）。
+ * 派生态 anchor 的接线层（读投影的取数与刷新）。
  *
  * 纯投影在 `derivedAnchors.ts`（可单测），这里只做三件事：
- *  1. 保证会话列表已加载（`kind=SPAWN` 的边/标题/时间锚来自 `GET /sessions`）；
+ *  1. 保证会话列表已加载（`kind=SPAWN` 的边、标题、时间锚来自 `GET /sessions`）；
  *  2. 取一次工作区主体名册（`agentPrincipalId → name`，用于区分多主体；失败即降级为短码）；
  *  3. 把父会话的 derived-state（调用方已经维护、SSE 驱动）并入投影。
  *
- * 刷新语义（契约 A2）：**不新增轮询/定时器**。状态变化的驱动仍是既有 SSE 链
+ * 刷新语义：不新增轮询或定时器。状态变化的驱动仍是既有 SSE 链
  * （`derived_state_changed` / `spawn_agent` ⇒ 调用方重读 derived-state），本 composable 只是
  * `computed` 的消费者 —— derived-state 变了，anchor 就地重绘（key 不变 ⇒ 不会产生第二条）。
  *
- * 失败策略：名册/会话列表读不到时**退回结构化输入**（名册空表 ⇒ 呈现层用短码；会话列表读不到
+ * 失败策略：名册或会话列表读不到时退回结构化输入（名册空表 ⇒ 呈现层用短码；会话列表读不到
  * ⇒ 没有 anchor，而不是伪造 anchor），并各记一条 warn，不静默。
  */
 export function useDerivedAnchors(options: {
@@ -71,9 +71,9 @@ export function useDerivedAnchors(options: {
     /**
      * derived-state 提到的子会话 id（两条轴合并；顺序无关）。
      *
-     * <p>task-70：两个轴都按「可能缺席」处理。这是**投影**，不是契约校验点：读面返回空壳/
+     * <p>两个轴都按「可能缺席」处理。这是投影，不是契约校验点：读面返回空壳或
      * 老版本载荷时，anchor 区该安静地不出东西，而不是在 watcher 里抛 unhandled rejection
-     * （实测：夹具给 `{}` 时 vitest 记 1 个 unhandled error，整轮 exit 1，测试全绿也没用）。
+     * （夹具给 `{}` 时 vitest 会记 1 个 unhandled error，整轮 exit 1，测试全绿也没用）。
      * 与同文件 `for (const agent of agents ?? [])` 一致：可缺省的一律当空集合，绝不伪造 id。</p>
      */
     function derivedChildIds(): string[] {

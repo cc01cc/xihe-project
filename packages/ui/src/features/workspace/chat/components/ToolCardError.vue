@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * PLAN-0688 T1.3: shared error block for the dedicated cards. Only the test id
+ * Shared error block for the dedicated cards. Only the test id
  * differs; the visual treatment is identical by spec.
  */
 defineProps<{ error: string; testid: string }>();

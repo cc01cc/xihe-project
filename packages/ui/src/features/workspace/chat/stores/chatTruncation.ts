@@ -1,7 +1,7 @@
 import { ref, type Ref } from "vue";
 import type { AgentContextTruncation } from "../composables/useSSE";
 
-/** PLAN-0670 M2c / BL-292：run 级上下文截断标记（sessionId → runId → marker）。 */
+/** Run-level context truncation markers (sessionId → runId → marker). */
 export function createChatTruncations() {
     const runContextTruncations = ref<Record<string, Record<string, AgentContextTruncation>>>({});
     const dismissedRunContextTruncations = ref(new Set<string>());

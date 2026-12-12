@@ -9,7 +9,7 @@ import { useChatStore } from "../stores/chat";
 import type { SessionParticipantView } from "../../../../types/participant";
 
 /**
- * PLAN-0635 M3 ④: the composer's `/` menu reads the **server** registry and merges it with the
+ * The composer's `/` menu reads the **server** registry and merges it with the
  * local table. Each case below pins one invariant that a regression would break:
  *
  * 1. a failed registry read degrades to `fallback` and still has commands;
@@ -158,7 +158,7 @@ beforeEach(() => {
     vi.stubGlobal("fetch", fetchMock);
 });
 
-describe("InputArea command registry (PLAN-0635 M3)", () => {
+describe("InputArea command registry", () => {
     it("falls back to the local table when the registry request rejects", async () => {
         fetchMock.mockRejectedValue(new TypeError("network down"));
 
@@ -236,12 +236,12 @@ describe("InputArea command registry (PLAN-0635 M3)", () => {
 });
 
 /**
- * PLAN-0635 M3: `/compact` is **branch-scoped** — the wire body carries `branchId`. When the store
+ * `/compact` is **branch-scoped** — the wire body carries `branchId`. When the store
  * has no selected branch there is nothing to compact, so the endpoint must not be called at all
  * (a request that comes back 400 is a different, worse behaviour: it burns a round-trip and shows
  * the generic failure copy) and the user gets the dedicated localized "no usable branch" message.
  */
-describe("InputArea /compact without a selected branch (PLAN-0635 M3)", () => {
+describe("InputArea /compact without a selected branch", () => {
     const NO_BRANCH_COPY = "This session has no usable branch yet; the command was not run";
 
     /** Only counts compaction calls — the registry read at mount also goes through `fetch`. */

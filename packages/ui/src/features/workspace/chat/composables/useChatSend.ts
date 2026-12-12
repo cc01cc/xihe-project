@@ -26,9 +26,9 @@ interface SendTargetResult {
 }
 
 /**
- * 发送闭环 / 分支 / 删除（task-1098 从 `ChatPanel.vue` 逐字外移）。
+ * 发送闭环、分支与删除。
  *
- * <p>参数位与显式转接是 spec 的防线（代发 id 被当成 branchId 的静默错位），
+ * <p>参数位与显式转接是防线（代发 id 被当成 branchId 的静默错位），
  * 所以 `handleSend` / `onInputSend` / `submitMessage` 必须留在同一个文件里。</p>
  */
 export function useChatSend(opts: {
@@ -77,7 +77,7 @@ export function useChatSend(opts: {
     const pendingBranchKeys = new Map<string, string>();
 
     /**
-     * task-29（D-1866 后续）：首条消息发出后把该会话**重读一次**。
+     * 首条消息发出后把该会话重读一次。
      *
      * <p>CP 在首条消息落库的同一事务、同一 Session 行锁内把默认标题改成规则派生标题 ⇒
      * `POST /chat` 返回 202 时新标题已经 durable，但仓库里没有 session-updated SSE 事件 ⇒
@@ -88,9 +88,9 @@ export function useChatSend(opts: {
     const sessionRereadsAfterFirstMessage = new Set<string>();
 
     /**
-     * task-1673: only an explicit Agent recipient (or the legacy speak-as Agent path) can create a
-     * Run. TO/CC absent means a plain conversation message, and a human-only TO is notification
-     * only, so neither may be blocked by the provider-binding guard.
+     * Only an explicit Agent recipient (through TO or speak-as) can create a Run. TO/CC absent means
+     * a plain conversation message, and a human-only TO is notification only, so neither may be
+     * blocked by the provider-binding guard.
      */
     function targetsAgentRun(
         sessionId: string,
@@ -133,7 +133,7 @@ export function useChatSend(opts: {
         const id = opts.sessionId();
         if (!id) return;
         if (opts.isStreaming()) return;
-        // C1/task-1673：provider guard belongs to the Agent-Run path only. A message with no TO/CC
+        // The provider guard belongs to the Agent-Run path only. A message with no TO/CC
         // (or a human-only TO) must land as a message and never open a model-binding dialog.
         if (
             targetsAgentRun(id, toParticipantIds, speakAsParticipantId) &&
@@ -170,7 +170,7 @@ export function useChatSend(opts: {
             content,
             attachments,
             branchId,
-            // task-55（D-1882③）：composer 的代发身份入口已移除 ⇒ 通路保留给历史调用方。
+            // 代发通路保持原样：composer 不提供入口，但显式传入的 `asParticipantId` 仍按契约下发。
             asParticipantId: speakAsParticipantId,
             cc,
             toParticipantIds,
@@ -198,8 +198,8 @@ export function useChatSend(opts: {
             return;
         }
         /*
-         * task-547 F-A（第二道闸）：独立会话（无工作区）发送前的**兜底剥离**。
-         * task-49 后 TO/CC/代发已放开，**附件仍然剥**（D-1436 裁定 3），且剥掉要**说出来**。
+         * 独立会话（无工作区）发送前的兜底剥离：TO/CC 与代发已放开，附件仍然剥，
+         * 且剥掉要明确告诉用户。
          */
         if (isWorkspaceLessRoute(opts.route as never)) {
             const dropped = { attachments: (attachments ?? []).length };
@@ -210,7 +210,7 @@ export function useChatSend(opts: {
             }
         }
         const id = opts.sessionId();
-        // task-29：首条消息的判据必须在发送**之前**取（发送后乐观消息已入表）。
+        // 首条消息的判据必须在发送之前取（发送后乐观消息已入表）。
         const hadNoMessages = opts.messages.value.length === 0;
 
         const fileIds = attachments
@@ -249,7 +249,7 @@ export function useChatSend(opts: {
             .getMessages(id)
             .find((message) => message.id === userMessageId);
         if (existingUserMessage) {
-            // task-931: a retry reuses the durable failed Message row.
+            // A retry reuses the durable failed Message row.
             existingUserMessage.runId = result.runId;
             existingUserMessage.runStatus = messageOnly ? undefined : result.status;
         } else {
@@ -264,9 +264,9 @@ export function useChatSend(opts: {
                 attachments,
                 runId: result.runId,
                 runStatus: messageOnly ? undefined : result.status,
-                // PLAN-0631 D31-08: a `speakAs` message is attributed to the chosen identity.
+                // A `speakAs` message is attributed to the chosen identity.
                 ...(asParticipantId ? { participantId: asParticipantId } : {}),
-                // PLAN-0665 M2 / V120：乐观消息直接写 **durable 形状**（`{to[], cc[]}`）。
+                // 乐观消息直接写 durable 形状（`{to[], cc[]}`）。
                 ...(toParticipantIds?.length || (cc?.length ?? 0) > 0
                     ? { delivery: { to: toParticipantIds ?? [], cc: cc ?? [] } }
                     : {}),
@@ -288,13 +288,13 @@ export function useChatSend(opts: {
             }
         }
         inputRef.value?.clearDraft?.();
-        // task-29：首条消息落库即命名（D-1866）⇒ 这一次重读把新标题带回侧栏。
+        // 首条消息落库即命名 ⇒ 这一次重读把新标题带回侧栏。
         rereadSessionAfterFirstMessage(id, hadNoMessages);
     }
 
     /**
-     * task-1673: message-only returns before any Run exists, so no terminal SSE event will refresh
-     * the transcript. Re-read this one durable message and merge the server projection; failure is
+     * A message-only send returns before any Run exists, so no terminal SSE event will refresh the
+     * transcript. Re-read this one durable message and merge the server projection; failure is
      * cosmetic because the 202 already proved the row committed.
      */
     async function refreshMessageOnly(sessionId: string, branchId: string, messageId: string) {
@@ -332,7 +332,7 @@ export function useChatSend(opts: {
     }
 
     /**
-     * task-931: retry the failed send itself. The CP reuses the already-durable user Message when
+     * Retry the failed send itself. The CP reuses the already-durable user Message when
      * content / branch / attachments / delivery match the newest failed trace.
      */
     async function retryFailedSend(messageId: string) {
@@ -342,8 +342,8 @@ export function useChatSend(opts: {
     }
 
     /**
-     * task-1741: retry is the same delivery, not a fresh plain message. Losing TO/CC here would
-     * silently downgrade an Agent run into message-only and skip the addressed-Agent model guard.
+     * Retry is the same delivery, not a fresh plain message. Losing TO/CC here would silently
+     * downgrade an Agent run into message-only and skip the addressed-Agent model guard.
      */
     async function retryOriginalMessage(userMessage: Message) {
         const delivery = userMessage.delivery;
@@ -413,7 +413,7 @@ export function useChatSend(opts: {
         cc?: string[],
         toParticipantIds?: string[],
     ): Promise<void> {
-        // task-188 S3：steer 模式下 composer 的 send 改道插话。
+        // steer 模式下 composer 的 send 改道插话。
         if (opts.isSteerMode()) return opts.steer(content, attachments);
         return handleSend(content, attachments, undefined, asParticipantId, cc, toParticipantIds);
     }

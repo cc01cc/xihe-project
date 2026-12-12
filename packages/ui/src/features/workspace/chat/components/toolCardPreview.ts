@@ -1,5 +1,5 @@
 /**
- * PLAN-0688 T1.3: shared text-preview policy for tool-call cards.
+ * Shared text-preview policy for tool-call cards.
  *
  * Command streams and raw results use the 2000-character cap; read content
  * additionally caps at 200 lines. Cards project the returned refs directly and

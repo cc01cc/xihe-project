@@ -130,9 +130,9 @@ function mountInputArea(props = {}, stubOverrides: Record<string, unknown> = {},
     });
 }
 
-// BL-359：`setActivePinia` 是**全局单例**，写在 `describe("InputArea")` 内的 `beforeEach` 只对
-// 该作用域生效；兄弟 `describe("BL-288 …")` 会"白蹭"前面用例设过的值 ⇒ 默认顺序绿、
-// `--sequence.shuffle.tests` 红（`getActivePinia()` called but there was no active Pinia）。
+// `setActivePinia` 是**全局单例**，写在 `describe("InputArea")` 内的 `beforeEach` 只对
+// 该作用域生效；兄弟 `describe(" …")` 会"白蹭"前面用例设过的值 ⇒ 默认顺序绿、
+// `--sequence.shuffle.tests` 红（`getActivePinia` called but there was no active Pinia）。
 // 因此把 Pinia 的建立提到文件级，任何用例（含兄弟 describe）都自带 active Pinia。
 beforeEach(() => {
     setActivePinia(createPinia());
@@ -148,7 +148,7 @@ describe("InputArea", () => {
         expect(wrapper.find("textarea").exists()).toBe(true);
     });
 
-    it("task-2284: keeps the original question across a settings round trip", async () => {
+    it("keeps the original question across a settings round trip", async () => {
         const router = createRouter({
             history: createMemoryHistory(),
             routes: [
@@ -241,11 +241,11 @@ describe("InputArea", () => {
         drafted.unmount();
     });
     /**
-     * task-129：稿代次（第 6 个 emit 参数）**只增不减**，「改回原样」也前进。
+     * 稿代次（第 6 个 emit 参数）**只增不减**，「改回原样」也前进。
      *
      * <p>幂等键槽用它区分「同一份稿重发」与「改过又改回的新动作」：只比内容会把后者误判成重放。</p>
      */
-    it("task-129: 稿代次随内容变化递增，改回原样也递增", async () => {
+    it("稿代次随内容变化递增，改回原样也递增", async () => {
         const wrapper = mountInputArea({ isStreaming: true, queueMode: true }),
             textarea = wrapper.find('[data-testid="chat-input"]');
         await textarea.setValue("A");
@@ -264,7 +264,7 @@ describe("InputArea", () => {
         expect(queue?.[1]?.[0]).toBe(queue?.[0]?.[0]);
     });
 
-    it("BL-391: failed/cancelled run (isStreaming=false) restores the send button", async () => {
+    it("failed/cancelled run (isStreaming=false) restores the send button", async () => {
         const wrapper = mountInputArea({ isStreaming: true });
         await wrapper.find('[data-testid="chat-input"]').setValue("retry after failure");
         expect(wrapper.find('[data-testid="chat-stop-button"]').exists()).toBe(true);
@@ -372,7 +372,7 @@ describe("InputArea", () => {
         expect(mockedUpload).toHaveBeenCalledTimes(2);
     });
 
-    it("creates one object URL per attachment and revokes it on remove/unmount (PLAN-0670 M2d.4)", async () => {
+    it("creates one object URL per attachment and revokes it on remove/unmount", async () => {
         const create = vi.fn<() => string>(() => "blob:preview");
         const revoke = vi.fn<(url: string) => void>();
         const originalCreate = globalThis.URL.createObjectURL;
@@ -419,7 +419,7 @@ describe("InputArea", () => {
         }
     });
 });
-describe("错误面本地化 for /export（task-755，替代 BL-288 detail 直显）", () => {
+describe("错误面本地化 for /export（ ，替代 detail 直显）", () => {
     it("413 EXPORT_TOO_LARGE：中文主文案 + 错误码，英文 detail 不原样出现", async () => {
         vi.mocked(toast.error).mockClear();
         const store = useChatStore();
@@ -445,10 +445,10 @@ describe("错误面本地化 for /export（task-755，替代 BL-288 detail 直�
 });
 
 /**
- * P2：TO/CC 与正文输入合并为单一 surface。焦点视觉只能由这个 surface 承担：
+ * TO/CC 与正文输入合并为单一 surface。焦点视觉只能由这个 surface 承担：
  * 字段行、textarea、正文包装层都不得再画自己的环。
  */
-describe("P2 composer 单一 surface 与唯一焦点环", () => {
+describe("composer 单一 surface 与唯一焦点环", () => {
     it("TO 行与 textarea 同属一个 surface，且只有 surface 声明焦点环", () => {
         const wrapper = mountInputArea();
         const inner = wrapper.get('[data-testid="chat-input"]');
@@ -458,7 +458,7 @@ describe("P2 composer 单一 surface 与唯一焦点环", () => {
         expect(innerClasses).not.toContain("focus-visible:ring-3");
         expect(innerClasses).not.toContain("focus-visible:ring-ring/50");
         expect(innerClasses).not.toContain("focus-visible:ring-ring/60");
-        // 内层仍须压住全局 outline，否则 base 层补位成第二个框（D-1880）
+        // 内层仍须压住全局 outline，否则 base 层补位成第二个框
         expect(innerClasses).toContain("focus-visible:outline-none");
         // ② TO/CC 行与 textarea 同属一个 surface
         const surface = wrapper.get('[data-testid="composer-surface"]');
@@ -479,7 +479,7 @@ describe("P2 composer 单一 surface 与唯一焦点环", () => {
 });
 
 /**
- * task-58（用户报障「输入框右下两个按钮看起来没有图标」，P1）：**primary 底色按钮的前景必须是
+ * （用户报障「输入框右下两个按钮看起来没有图标」）：**primary 底色按钮的前景必须是
  * primary-foreground** —— 底色是 `bg-primary` 时，`text-primary` 与底色是**同一个 token 值**
  * （当前默认主题 light `--primary` = `--ring` = `oklch(0.205 0 0)`，`--primary-foreground` = `oklch(0.985 0 0)`）
  * ⇒ 图标与文案被底色完全吃掉，按钮看起来是空的（但点得到）。
@@ -493,7 +493,7 @@ describe("P2 composer 单一 surface 与唯一焦点环", () => {
  * 同一个 class 列表里 `bg-primary` 与 `text-primary` 不得共存（前者只允许配 `text-primary-foreground`）。
  * **变异自检（已实测）**：把 InputArea.vue 的委派按钮改回 `text-primary`，第一条用例必红。</p>
  */
-describe("task-58 bg-primary 按钮的前景用 primary-foreground（防同色回归）", () => {
+describe("bg-primary 按钮的前景用 primary-foreground（防同色回归）", () => {
     /** 类契约判据：任意一串 class 里，`bg-primary` 与 `text-primary` 不得共存。 */
     function assertPrimaryForegroundOnly(classes: string[], where: string) {
         const tokens = new Set(classes);
@@ -511,10 +511,10 @@ describe("task-58 bg-primary 按钮的前景用 primary-foreground（防同色�
         ).toBe(false);
     }
 
-    it("task-936（R71）：composer 发送区不再出现委派按钮", () => {
+    it("composer 发送区不再出现委派按钮", () => {
         const wrapper = mountInputArea();
         expect(wrapper.find('[data-testid="chat-delegate-button"]').exists()).toBe(false);
-        // 发送区的主 CTA 只剩唯一一颗发送键（R72）。
+        // 发送区的主 CTA 只剩唯一一颗发送键。
         expect(wrapper.findAll('[data-testid="chat-send-button"]')).toHaveLength(1);
         wrapper.unmount();
     });

@@ -17,7 +17,7 @@ export interface ChatErrorRecoveryRequest {
 }
 
 /**
- * Wave 4 / task-2284: executes the shared error-recovery action contract.
+ * Executes the shared error-recovery action contract.
  *
  * Provider/model repairs replay the durable user turn. Principal/grant repairs open
  * the member/agent surface because the wire carries no safe binding/grant target.

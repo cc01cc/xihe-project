@@ -19,10 +19,10 @@ import type { TeamTasksDropped } from "../../../../stores/teamTasks";
 import TeamBoardRow from "./TeamBoardRow.vue";
 
 /**
- * task-188 S2（MVP⑤）：TeamBoard 只读板（D-1821：零写控件，写走既有命令/审批原语）。
+ * TeamBoard 只读板：零写控件，写走既有命令与审批原语。
  *
- * <p>展示三态互斥（反假绿 N1/N10 钉死）：loading（Skeleton，⑨ 类 H-06 教训 —— 禁 11px
- * 灰字加载）/ error（Alert + 重试，失败不许静默成空列表）/ ready（行或 Empty）。
+ * <p>展示三态互斥：loading（Skeleton，禁止 11px 灰字加载）/ error（Alert + 重试，
+ * 失败不许静默成空列表）/ ready（行或 Empty）。
  * 数据归一化在 teamTasks.ts（SSOT）+ stores/teamTasks.ts，本组件只吃视图行。</p>
  */
 const props = withDefaults(

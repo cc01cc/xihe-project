@@ -10,7 +10,7 @@ import type {
 } from "../../../../types";
 
 /**
- * ChatPanel 的对话框宿主（task-1098）：审批 / 恢复预览 / 恢复结果。
+ * ChatPanel 的对话框宿主：审批、恢复预览、恢复结果。
  * 只承载 DOM 与事件转接，状态仍归 `useChat*` composable（spec 的 findComponent 与 testid 不变）。
  */
 defineProps<{

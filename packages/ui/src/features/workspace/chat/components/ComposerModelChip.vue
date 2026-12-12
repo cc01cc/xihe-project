@@ -17,33 +17,26 @@ import DialogTitle from "../../../../components/ui/dialog/DialogTitle.vue";
 import { Button } from "../../../../components/ui/button";
 
 /**
- * task-1161 / F23：composer 的「主智能体模型」chip 与会话上下文说明弹窗。
+ * composer 的「主智能体模型」chip 与会话上下文说明弹窗。
  *
- * <p><b>为什么从 `InputArea.vue` 外移</b>：InputArea 已在 file-size 基线上（2268 行 / 113308 B，
- * 只许收缩），而 F23 需要给 chip 增加一个会话级落点。把 chip 连同弹窗抽成独立单元，
- * InputArea 只剩一条工具条动作，净行数是**下降**的（file-size 不产生新的基线内变大）。</p>
+ * <p>点击先打开本会话的模型来源弹窗：直接展示实际生效模型与来源（与 chip 同一份
+ * `configStore.getChatModelSource` 解析，不另算一份），并说明该来源由谁决定。chip 与弹窗
+ * 独立成单元后，InputArea 只剩一条工具条动作。</p>
  *
- * <p><b>F23 的修法（选项 a：带会话上下文的落点）</b>：旧行为是点击后只 emit 一个不带目标的
- * `settings`，父层无条件下跳用户层 `/settings/user/model-config`。用户看到的是「个人层配置」，
- * 而 chip 说的是「本会话正在用哪个模型」——两者语义不同，尤其当来源是「会话覆盖」或
- * 「智能体默认」时，个人层配置甚至不是实际生效项。</p>
- *
- * <p>现在点击先打开**本会话的模型来源**弹窗：直接展示实际生效模型与来源（与 chip 同一份
- * `configStore.getChatModelSource` 解析，不另算一份），并说明该来源由谁决定；弹窗里的
- * 「打开个人层模型配置」仍走既有导航（父层 emit `settings` → `settingsIa.settingsDomainPath`），
- * 保留用户唯一的可编辑入口。这样「一眼找到当前生效项」发生在**跳转之前**，不依赖设置页
- * 新增锚点/查询参数（那需要改 `components/settings/**`，本卡写域之外）。</p>
+ * <p>弹窗里的「打开个人层模型配置」走既有导航（父层 emit `settings` →
+ * `settingsIa.settingsDomainPath`），保留用户唯一的可编辑入口。这样「一眼找到当前生效项」
+ * 发生在跳转之前，不依赖设置页新增锚点或查询参数。</p>
  */
 const props = defineProps<{
     sessionId: string;
     /**
-     * task-1366：本次消息的 TO 收件人显示名。多选时 chip 报「本次将作答 N 个模型」，
-     * 不再暗示存在「主智能体」——作答者是本次 TO 集合，不是某个固定主体。
+     * 本次消息的 TO 收件人显示名。多选时 chip 报「本次将作答 N 个模型」，不暗示存在
+     * 「主智能体」—— 作答者是本次 TO 集合，不是某个固定主体。
      */
     responderNames?: string[];
     /**
-     * task-1476：本次显式选中的 TO 参与者 id（父层 `activeToTargetIds`）。连接状态按**会话参与者**
-     * 逐个求值，需要 id 才能从名册拿到各自智能体的模型绑定；不传则回落到默认 TO 智能体。
+     * 本次显式选中的 TO 参与者 id（父层 `activeToTargetIds`）。连接状态按会话参与者逐个求值，
+     * 需要 id 才能从名册拿到各自智能体的模型绑定；不传则回落到默认 TO 智能体。
      */
     responderIds?: string[];
     /** 宿主页的导航回调（`ChatPanel.openProviderSettings`）；本组件不自己拼路由。 */
@@ -60,8 +53,8 @@ const source = computed(() =>
 );
 
 /**
- * task-1476（用户 2026-11-28 更正）：连接状态**按会话参与者逐个求值**，不读工作区 provider
- * 连接列表。每个参与者对应一个智能体，其「连接」落到该智能体的模型绑定
+ * 连接状态按会话参与者逐个求值，不读工作区 provider 连接列表。每个参与者对应一个智能体，
+ * 其「连接」落到该智能体的模型绑定
  * （参与者 view 的 `defaultModelProvider` / `defaultModelName`，CP `SessionParticipantView` 投影）。
  *
  * <p>作答者集合 = 显式 TO 里的 AGENT（`responderIds`，父层已按候选过滤）或默认 TO
@@ -200,7 +193,7 @@ const STATUS_COPY = {
 } as const;
 
 /**
- * task-1582：连接类告警只改 CTA 目标，不动文案判定。
+ * 连接类告警只改 CTA 目标，不动文案判定。
  *
  * <p>连接未就绪 / 无连接时优先落到**那条连接**：连接 id 只在能唯一确定时带上，
  * 依次取会话级绑定（`getChatModelSource` 的 provider/model 对 `providerConnections`

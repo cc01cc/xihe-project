@@ -4,8 +4,7 @@ import { i18n } from "../../../../i18n";
 import SteerSourceBadge from "../components/SteerSourceBadge.vue";
 
 /**
- * task-188 S3 L0-S4：SteerSourceBadge。
- * cp-1 W0 对齐 ②：follow-ups items[] 加 sourceKind/fromSessionId，**null 不渲染徽标**。
+ * SteerSourceBadge：follow-ups items[] 的 sourceKind/fromSessionId，**null 不渲染徽标**。
  */
 
 function mountBadge(props: { sourceKind?: string | null; fromName?: string | null }) {
@@ -38,7 +37,7 @@ describe("SteerSourceBadge", () => {
         expect(wrapper.emitted("navigate")).toHaveLength(1);
     });
 
-    it("renders nothing for human / null / unknown sourceKind (S4 反假绿)", () => {
+    it("renders nothing for human / null / unknown sourceKind", () => {
         for (const sourceKind of ["human", null, "something_else", ""]) {
             const wrapper = mountBadge({ sourceKind });
             expect(wrapper.find('[data-testid="steer-source-badge"]').exists()).toBe(false);

@@ -15,7 +15,7 @@ import { encodeComposeDeeplink } from "./useComposeDeeplink";
 import { isTerminalRunStatus, runStateLabelKey } from "../runStateView";
 
 /**
- * 多路审批（串行弹卡 / 重开 pill / 决定提交）（task-1098 从 `ChatPanel.vue` 逐字外移）。
+ * 多路审批：串行弹卡、重开 pill、决定提交。
  */
 export function useChatApprovals(opts: {
     sessionId: () => string;
@@ -31,7 +31,7 @@ export function useChatApprovals(opts: {
     const router = useRouter();
 
     /**
-     * PLAN-0665 M2 D5：多路审批**串行**（按 run 创建序逐个弹；首卡显示「1/N 待批」）。
+     * 多路审批串行：按 run 创建序逐个弹，首卡显示「1/N 待批」。
      * store 的 `pendingApprovals` 是 CP 按到达顺序推送的队列，所以这里保留其稳定顺序、只取队首。
      */
     const sessionPendingApprovals = computed(() =>
@@ -55,7 +55,7 @@ export function useChatApprovals(opts: {
     });
 
     /**
-     * PLAN-0631 M1-C: a decision that can no longer be taken must not keep asking for one.
+     * A decision that can no longer be taken must not keep asking for one.
      *
      * The reopen pill is a shortcut back into the modal; once the approval's Run has reached a
      * terminal state the decision is moot, so the pill is retired. The check reads the Run's own
@@ -82,11 +82,11 @@ export function useChatApprovals(opts: {
         );
     });
 
-    /** BL-328：Escape/遮罩关闭审批卡后的焦点落点（触发控件）。 */
+    /** Escape 或遮罩关闭审批卡后的焦点落点：触发控件。 */
     const reopenPillRef = ref<HTMLButtonElement | null>(null);
 
     /**
-     * BL-328：Escape/遮罩关闭审批卡后，焦点必须**回到触发控件**（重开 pill），而不是掉到 `<body>`。
+     * Escape 或遮罩关闭审批卡后，焦点必须回到触发控件（重开 pill），而不是掉到 `<body>`。
      */
     function handleApprovalDismiss() {
         const approval = pendingApproval.value;
@@ -102,8 +102,8 @@ export function useChatApprovals(opts: {
         // 卡片自身在 `show` 变 true 时把焦点放到主操作（ApprovalModal.focusMainAction），这里不抢。
     }
 
-    // PLAN-0676 T3（BL-333）：另一页/另一个浏览器已经决定了这张审批 —— 本页刚把卡片撤掉，
-    // 这里补一句可见的解释。否则卡片"凭空消失"会让用户以为是 bug。
+    // 另一页或另一个浏览器已经决定了这张审批：本页刚把卡片撤掉，这里补一句可见的解释，
+    // 否则卡片「凭空消失」会让用户以为是 bug。
     watch(
         () => agentStore.approvalResolvedElsewhere,
         (signal) => {
@@ -126,10 +126,10 @@ export function useChatApprovals(opts: {
     const canClassifyApproval = computed(() => authStore.canClassifyTools);
 
     /**
-     * PLAN-0631 D31-03/D31-01: the waiting-for-approval wording comes from the single
-     * `runStateView` resolver, so the in-stream status row and the composer pill can never
-     * drift into two different sentences. Both surfaces read the same `pendingApproval`
-     * computed; only the wording source is shared with the resolver.
+     * The waiting-for-approval wording comes from the single `runStateView` resolver, so the
+     * in-stream status row and the composer pill can never drift into two different sentences.
+     * Both surfaces read the same `pendingApproval` computed; only the wording source is shared
+     * with the resolver.
      */
     const approvalWaitingLabel = computed(() => {
         const key = runStateLabelKey("awaiting_approval");
@@ -145,8 +145,8 @@ export function useChatApprovals(opts: {
     }
 
     /**
-     * task-2283: an expired request can only be re-initiated by the user. Prefill the original
-     * session composer through the existing `?compose=` deeplink; never auto-send.
+     * An expired request can only be re-initiated by the user. Prefill the original session
+     * composer through the existing `?compose=` deeplink; never auto-send.
      */
     function reopenExpiredApproval(approval: ApprovalRequest): void {
         const target =
@@ -183,7 +183,7 @@ export function useChatApprovals(opts: {
                 ...(rule === undefined ? {} : { rule }),
             });
             if (response.status === "queued") {
-                // task-161：决定已作出、等执行槽——不是 accepted。
+                // 决定已作出、等执行槽 —— 不是 accepted。
                 dismissedRequestIds.value.add(approval.requestId);
                 await opts.refreshDispatchQueue(approval.sessionId);
             } else if (response.status === "accepted" || response.status === "already_decided") {
@@ -193,12 +193,12 @@ export function useChatApprovals(opts: {
                 }
             }
         } catch (err) {
-            // task-45：兜底从英文硬编码改为本地化文案（这一处原本会漏出英文）。
+            // 兜底文案必须本地化，不能漏出英文硬编码。
             const message = presentCauseError(t, err, t("errors.requestFailed")).copy;
             if (err instanceof ApiError && err.problem.code === "APPROVAL_EXPIRED") {
-                // PLAN-0663 M2/T2.1: the store already retired the expired request, so the modal
-                // is gone — explain it with a NON-modal notice instead. task-2283 adds the
-                // user-driven recovery path; the notice itself never resends the request.
+                // The store already retired the expired request, so the modal is gone — explain it
+                // with a NON-modal notice instead. The user-driven recovery path is offered there;
+                // the notice itself never resends the request.
                 toast.error(t("chat.approvalExpiredNotice"), {
                     action: {
                         label: t("chat.approvalExpiredRecover"),

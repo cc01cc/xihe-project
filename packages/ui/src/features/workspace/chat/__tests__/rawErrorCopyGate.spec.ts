@@ -1,26 +1,20 @@
 /**
- * task-846 机械门 —— 核心面的错误文案不得直出原始异常 / 硬编码英文。
+ * 机械门 —— 核心面的错误文案不得直出原始异常 / 硬编码英文。
  *
- * <p>判据（合同 §3）：错误必须「可读文案 + 错误码」，英文 `Problem.detail` 只作诊断字段；
- * UI 文案走 i18n。用户主文案的唯一入口是 `lib/errorMessages.ts#presentCauseError` /
- * `causeErrorToastText`。</p>
+ * 判据：错误必须「可读文案 + 错误码」，英文 `Problem.detail` 只作诊断字段；UI 文案走 i18n。
+ * 用户主文案的唯一入口是 `lib/errorMessages.ts#presentCauseError` / `causeErrorToastText`。
  *
- * <p><b>覆盖任务面</b>（task-846 要求至少 chat / members / settings / auth；task-855 扩到
- * 三处净差文件）：
+ * 覆盖五个面（`FACE_ROOTS` 是唯一事实源）：
  * chat = `features/workspace/chat/**`；members = `WorkspaceMembersPanel.vue`；
- * settings = `ConfigLayerPanels.vue`(组件面) + `DataControlsView.vue`(页)；auth = `stores/auth.ts` +
- * `views/auth/**`；error-followup = `roleErrorMessages.ts` +
- * `WorkspaceAgentsPanel.vue`。</p>
+ * settings = `ConfigLayerPanels.vue`（组件面）+ `views/settings/DataControlsView.vue`（页）；
+ * auth = `stores/auth.ts` + `views/auth/**`；
+ * error-followup = `roleErrorMessages.ts` + `WorkspaceAgentsPanel.vue`。
  *
- * <p><b>task-2167 ui lane：settings 的页文件换了，判定不缩小</b>：原第 2 条指向已移除的死页
- * `views/settings/ConfigSettings.vue`（当时导出/导入文案的唯一落点）；死页删除后，同一段
- * 导出/导入/错误文案的现行落点是 `views/settings/DataControlsView.vue`，组件面
- * `ConfigLayerPanels.vue` 保持不变。**不是白名单、也没删面**：第 2 个用例照旧逐行全量扫这两个
- * 文件，`DataControlsView.vue` 出现原始 `.message` 或硬编码英文同样判红。</p>
+ * settings 面的判红口径不缩小：第 2 个用例逐行全量扫上面两个文件，出现原始 `.message`
+ * 或硬编码英文同样判红；白名单只收诊断字段用法，不放行用户主文案。
  *
- * <p><b>为什么门文件放在 chat 目录</b>：task-846 的写域是
- * `packages/ui/src/features/workspace/chat`，扫描面不限于本目录（只读其他文件）。
- * 白名单每条必须带 `reason + owner + reviewDate`，只减不增。</p>
+ * 门文件放在 chat 目录是因为写域在此；扫描面只读其他目录，不改它们。
+ * 白名单每条必须带 `reason + owner + reviewDate`，只减不增。
  */
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
@@ -107,8 +101,8 @@ interface AllowlistEntry {
 }
 
 /**
- * 只减不增。当前为空：四个面已全部改走本地化入口。
- * 若确需新增，必须写清「为什么不是用户文案」，并带 owner + reviewDate。
+ * 只减不增。当前仅 `stores/auth.ts` 一条：登录/首装面把原始 detail 放进可展开的诊断区，
+ * 主文案已走 `authErrors.*`。若确需新增，必须写清「为什么不是用户文案」，并带 owner + reviewDate。
  */
 const ALLOWLIST: AllowlistEntry[] = [
     {
@@ -144,7 +138,7 @@ function isAllowed(file: string, line: string): boolean {
     return ALLOWLIST.some((entry) => entry.file === file && line.includes(entry.match));
 }
 
-describe("task-846 核心面错误文案机械门", () => {
+describe("核心面错误文案机械门", () => {
     it("每条规则都能命中一个已知反例（防止规则静默失效）", () => {
         const samples: Record<string, string> = {
             "toast-raw-message": "toast.error(e.message);",
@@ -203,7 +197,7 @@ describe("task-846 核心面错误文案机械门", () => {
                         );
                     if (!call) return;
                     const fallback = call[1].trim();
-                    // `"..."` / `'...'` 一律算写死；反引号只有 `${` 之前出现字母才算（纯 t() 拼接放行）。
+                    // `"..."` / `'...'` 一律算写死；反引号只有 `${` 之前出现字母才算（纯 t 拼接放行）。
                     const literalQuote = /^["']/.test(fallback);
                     const literalBacktick =
                         fallback.startsWith("`") && /[A-Za-z]/.test(fallback.split("${")[0] ?? "");

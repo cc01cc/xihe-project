@@ -12,7 +12,7 @@ import {
     type MessageWithSendReceipt,
 } from "../composables/useChatSend";
 
-// PLAN-0683 T2.2: the attachment card opens the budgeted preview dialog. This spec only
+// the attachment card opens the budgeted preview dialog. This spec only
 // checks the entry wiring, so preview fetches are replaced with a pending promise.
 vi.mock("../../composables/fileService", () => ({
     ATTACHMENT_PREVIEW_BUDGET_BYTES: 8 * 1024 * 1024,
@@ -81,7 +81,7 @@ describe("MessageItem branch action", () => {
     });
 });
 
-describe("MessageItem message-only no-recipient receipt (task-1894)", () => {
+describe("MessageItem message-only no-recipient receipt", () => {
     function mountReceipt(message: Partial<MessageWithSendReceipt> = {}) {
         return mount(MessageItem, {
             props: {
@@ -137,7 +137,7 @@ describe("MessageItem message-only no-recipient receipt (task-1894)", () => {
     });
 });
 
-describe("MessageItem budget exhaustion (PLAN-0492)", () => {
+describe("MessageItem budget exhaustion", () => {
     function mountBudgetMessage(dimension: string | null, code = "RUN_BUDGET_EXHAUSTED") {
         return mount(MessageItem, {
             props: {
@@ -264,7 +264,7 @@ describe("MessageItem budget exhaustion (PLAN-0492)", () => {
     });
 });
 
-describe("MessageItem no-progress terminal (PLAN-0493)", () => {
+describe("MessageItem no-progress terminal", () => {
     function mountNoProgressMessage(code = "RUN_NO_PROGRESS") {
         return mount(MessageItem, {
             props: {
@@ -311,8 +311,8 @@ describe("MessageItem no-progress terminal (PLAN-0493)", () => {
     });
 });
 
-// ── PLAN-0622 Resource Governor：429 的提示必须本地化、可操作，且绝不直显英文 detail ──────
-describe("MessageItem RESOURCE_EXHAUSTED hint (PLAN-0622)", () => {
+// ── Resource Governor：429 的提示必须本地化、可操作，且绝不直显英文 detail ──────
+describe("MessageItem RESOURCE_EXHAUSTED hint", () => {
     function mountWithError(error: Record<string, unknown>) {
         return mount(MessageItem, {
             props: {
@@ -346,7 +346,7 @@ describe("MessageItem RESOURCE_EXHAUSTED hint (PLAN-0622)", () => {
         wrapper.unmount();
     });
 
-    // PLAN-0622：错误气泡上的重试按钮曾经直接回显 i18n key（`chat.retry`），真机截图抓到。
+    // 错误气泡上的重试按钮曾经直接回显 i18n key（`chat.retry`），真机截图抓到。
     // 这条断言覆盖**所有**错误气泡，不只 429 —— 只要按钮文案是 key 就是缺陷。
     it("renders localized retry wording, never a raw i18n key", async () => {
         const wrapper = mountWithError({ resourceKind: "CONNECTION", retryAfterSeconds: 2 });
@@ -357,7 +357,7 @@ describe("MessageItem RESOURCE_EXHAUSTED hint (PLAN-0622)", () => {
         expect(retry.text()).toMatch(/重试|retry/i);
         wrapper.unmount();
     });
-    // D14：`resourceKind` 必须让用户看到**具体**是哪种资源不够；「资源」只在真的未知时才出现。
+    // `resourceKind` 必须让用户看到**具体**是哪种资源不够；「资源」只在真的未知时才出现。
     it("renders the concrete CONNECTION wording instead of the unknown-resource fallback", async () => {
         const wrapper = mountWithError({ resourceKind: "CONNECTION", retryAfterSeconds: 2 });
         const exhausted = wrapper.get('[data-testid="message-resource-exhausted"]');
@@ -393,7 +393,7 @@ describe("MessageItem RESOURCE_EXHAUSTED hint (PLAN-0622)", () => {
     });
 });
 
-// ── PLAN-0631 M1 (D31-07 / D31-12) ─────────────────────────────────────────
+// 过程行与身份行：状态文案与空内容。
 describe("MessageItem live status line and empty content", () => {
     function mountLive(overrides: Record<string, unknown> = {}, isStreaming = true) {
         return mount(MessageItem, {
@@ -439,7 +439,7 @@ describe("MessageItem live status line and empty content", () => {
     });
 });
 
-// ── PLAN-0631 M1-B (D31-05 / D31-08 / D31-09) ──────────────────────────────
+// 应答者身份：徽标与 principalId。
 describe("MessageItem responder identity", () => {
     function participant(overrides: Partial<SessionParticipantView> = {}): SessionParticipantView {
         return {
@@ -482,7 +482,7 @@ describe("MessageItem responder identity", () => {
         expect(
             wrapper.get('[data-testid="message-responder-role"]').attributes("data-session-role"),
         ).toBe("MEMBER");
-        // D-1142 ①：缩写恰好 1 个字符 ⇒ "Review Bot" 是 "R"，不是 "RB"。
+        // ①：缩写恰好 1 个字符 ⇒ "Review Bot" 是 "R"，不是 "RB"。
         expect(wrapper.get('[data-testid="message-responder-initials"]').text()).toBe("R");
         wrapper.unmount();
     });
@@ -632,8 +632,8 @@ describe("MessageItem run-level ownership", () => {
     });
 });
 
-// ── PLAN-0659 T1.2 (actor 徽标) ─────────────────────────────────────────────
-describe("MessageItem actor badges (PLAN-0659 T1.2)", () => {
+// ── (actor 徽标) ─────────────────────────────────────────────
+describe("MessageItem actor badges", () => {
     function participant(overrides: Partial<SessionParticipantView> = {}): SessionParticipantView {
         return {
             participantId: "part-agent-alpha",
@@ -700,8 +700,8 @@ describe("MessageItem actor badges (PLAN-0659 T1.2)", () => {
         message.unmount();
     });
 
-    // ── PLAN-0572 / BL-555 G3（持久化 toolCalls 快照截断态） ──────────────────
-    describe("MessageItem toolCalls truncation notice (BL-555 G3)", () => {
+    // 持久化 toolCalls 快照截断态。
+    describe("MessageItem toolCalls truncation notice", () => {
         function mountToolCallsMessage(overrides: Partial<Message> = {}) {
             return mount(MessageItem, {
                 props: {
@@ -795,7 +795,7 @@ describe("MessageItem actor badges (PLAN-0659 T1.2)", () => {
         const dot = wrapper.get('[data-testid="message-responder-initials"]');
         expect(dot.attributes("data-actor-principal-id")).toBe("part-agent-beta");
         expect(dot.attributes("data-actor-kind")).toBe("AGENT");
-        // D-1142 ①：缩写恰好 1 个字符 ⇒ "Agent Beta" 是 "A"，不是 "AB"。
+        // ①：缩写恰好 1 个字符 ⇒ "Agent Beta" 是 "A"，不是 "AB"。
         expect(dot.text()).toBe("A");
         wrapper.unmount();
     });
@@ -834,8 +834,8 @@ describe("MessageItem actor badges (PLAN-0659 T1.2)", () => {
     });
 });
 
-// ── PLAN-0659 T1.3 (投递语义) ───────────────────────────────────────────────
-describe("MessageItem delivery header (PLAN-0659 T1.3)", () => {
+// ── (投递语义) ───────────────────────────────────────────────
+describe("MessageItem delivery header", () => {
     function mountDelivery(message: Partial<Message>, delivery?: ResolvedDelivery) {
         return mount(MessageItem, {
             props: {
@@ -874,7 +874,7 @@ describe("MessageItem delivery header (PLAN-0659 T1.3)", () => {
         wrapper.unmount();
     });
 
-    it("renders mention-only delivery (history messages after BL-239 loses TO/CC)", () => {
+    it("renders mention-only delivery (history messages after loses TO/CC)", () => {
         const wrapper = mountDelivery(
             {},
             { to: [], mentions: ["Member Two"], cc: [], unresolved: [] },
@@ -900,7 +900,7 @@ describe("MessageItem delivery header (PLAN-0659 T1.3)", () => {
         wrapper.unmount();
     });
 
-    it("renders a multi-target TO set as one joined 发送 line (PLAN-0665 M2)", () => {
+    it("renders a multi-target TO set as one joined 发送 line", () => {
         const wrapper = mountDelivery(
             {},
             {
@@ -924,7 +924,7 @@ describe("MessageItem delivery header (PLAN-0659 T1.3)", () => {
     });
 
     /**
-     * task-66①（D-1884-B）正向钉：花名册解析不掉的原文 token 必须上屏。真栈反例锚点是
+     * ①（-B）正向钉：花名册解析不掉的原文 token 必须上屏。真栈反例锚点是
      * `@ewLeadXYZ`——LEAD 的气泡说「我已经把下一步交给你」，而没有任何地方说这个名字没送到。
      */
     it("shows the unresolved @token verbatim on the message that carries it", () => {
@@ -937,7 +937,7 @@ describe("MessageItem delivery header (PLAN-0659 T1.3)", () => {
             i18n.global.t("chat.delivery.unresolved", { names: "@ewLeadXYZ" }),
         );
         expect(chip.text()).toContain("@ewLeadXYZ");
-        // task-66① 追加：title = 那句人话解释 + 全文（两段都要在，别把解释换成纯文本）
+        // ① 追加：title = 那句人话解释 + 全文（两段都要在，别把解释换成纯文本）
         expect(chip.attributes("title")).toContain(i18n.global.t("chat.delivery.unresolvedHint"));
         expect(chip.attributes("title")).toContain("@ewLeadXYZ");
         // 反向钉：未识别不是「被 @」，不得冒充成功送达的样式
@@ -958,7 +958,7 @@ describe("MessageItem delivery header (PLAN-0659 T1.3)", () => {
     });
 
     /**
-     * task-66① 追加（Lead 2026-11-19 批准「chip 显示截断 + title 全文」）。
+     * ① 追加（Lead 2026-11-19 批准「chip 显示截断 + title 全文」）。
      *
      * <p>为什么需要：{@code MentionParser} 的 token 边界是空白/标点，模型没打空格时**整串中文**
      * 就是一个 token（真栈实测 {@code @ewLeadXYZ我已经把下一步交给你}）——逐字渲染会把投递行撑成
@@ -980,7 +980,7 @@ describe("MessageItem delivery header (PLAN-0659 T1.3)", () => {
     });
 
     /**
-     * task-21：agent 回复里的代码块含 `@click="toTop"` 时，CP 的 `MentionParser` 不再把它投影成
+     * agent 回复里的代码块含 `@click="toTop"` 时，CP 的 `MentionParser` 不再把它投影成
      * `unresolved` ⇒ 消息上不得出现「未识别」chip。UI 侧不自行解析正文里的 `@`（实现不动，
      * `deliveryView.ts` 只对 user 重建 @）：chip 的唯一来源是 wire 的 `unresolved`。
      */
@@ -1004,7 +1004,7 @@ describe("MessageItem delivery header (PLAN-0659 T1.3)", () => {
     });
 });
 
-describe("MessageItem attachment preview (PLAN-0683)", () => {
+describe("MessageItem attachment preview", () => {
     function attachmentMessage(size: number) {
         return {
             id: "message-attachment",
@@ -1108,7 +1108,7 @@ describe("MessageItem attachment preview (PLAN-0683)", () => {
     });
 });
 
-describe("MessageItem Agent principal binding refusal (PLAN-0750 / G8 task-155)", () => {
+describe("MessageItem Agent principal binding refusal", () => {
     function mountErrorMessage(code: string) {
         return mount(MessageItem, {
             props: {

@@ -15,11 +15,10 @@ import { createChatTruncations } from "./chatTruncation";
 
 export const XIHE_STORAGE_KEYS = ["xihe-token", "xihe-user", "xihe-workspace"] as const;
 
-// PLAN-292 M3 (C3): recovery banner states — resumed (run still alive
-// server-side, approvals replayable) / cancelled (terminal, nothing running)
-// / retry (lease expired or status unknown) / failed (PLAN-0493: terminal with
-// a guard-caused errorCode, message carries the reason + takeover hint).
-// 'succeeded' runs set no banner.
+// Recovery banner states: `resumed` (run still alive server-side, approvals replayable),
+// `cancelled` (terminal, nothing running), `retry` (lease expired or status unknown),
+// `failed` (terminal with a guard-caused errorCode; the message carries the reason and the
+// takeover hint). A `succeeded` run sets no banner.
 export type RunRecoveryState = "resumed" | "cancelled" | "retry" | "failed";
 
 export interface RunRecovery {
@@ -28,7 +27,7 @@ export interface RunRecovery {
     message: string;
 }
 
-/** PLAN-0631 D31-04：CP parked 的 run（202 queued），不是 thinking。 */
+/** CP parked the run (202 queued); parked is not "thinking". */
 export interface RunQueuedInfo {
     runId?: string;
     /** CP `ChatRunResponse.reason` (only `agent_down` today); absent = unknown. */
@@ -42,19 +41,19 @@ export const useChatStore = defineStore("chat", () => {
     const messages = ref<Record<string, Message[]>>({}),
         streamingMessageId = ref<Record<string, string | null>>({}),
         sessionRunStates = ref<Record<string, ChatSessionRunState>>({}),
-        // PLAN-0631 D31-04: parked (queued) runs are a separate view: they are not
-        // "thinking" and they own no streaming message. Cleared as soon as the run
-        // actually starts, terminates, or the session is detached/reset.
+        // Parked (queued) runs are a separate view: they are not "thinking" and they own no
+        // streaming message. Cleared as soon as the run actually starts, terminates, or the
+        // session is detached/reset.
         sessionRunQueued = ref<Record<string, RunQueuedInfo>>({});
     /**
-     * Composer drafts survive route transitions (task-2284). They are keyed by Session and live
-     * in memory only: the server remains the source of truth for messages, and a draft is not a
-     * durable message.
+     * Composer drafts survive route transitions. They are keyed by Session and live in memory
+     * only: the server remains the source of truth for messages, and a draft is not a durable
+     * message.
      */
     const sessionDrafts = ref<Record<string, string>>({});
-    // PLAN-0343: last run-terminal usage snapshot per session (CP relays the
-    // mapped usage event once per run). Not persisted across reloads — the
-    // llm.usage ContextEvent is durable; the header line is live-run visibility.
+    // Last run-terminal usage snapshot per session (CP relays the mapped usage event once per
+    // run). Not persisted across reloads — the llm.usage ContextEvent is durable; the header
+    // line is live-run visibility.
     const sessionLastUsage = ref<Record<string, ChatRunUsage>>({}),
         sessionBranches = ref<Record<string, ApiSessionBranch[]>>({}),
         selectedBranchIds = ref<Record<string, string>>({}),
@@ -65,11 +64,11 @@ export const useChatStore = defineStore("chat", () => {
         clientOwnedMessageIds = new Map<string, Set<string>>();
 
     /**
-     * PLAN-0645 M2: the live assistant bubble is keyed by **(sessionId, runId)** — up to
-     * `maxConcurrentRunsPerSession` runs stream into one session at once and each owns its own
-     * bubble. The empty runId segment is the fallback scope for legacy/runId-less events, and
-     * `resolveStreamKey` maps an unknown runId onto the single live scope when exactly one exists —
-     * which keeps every pre-0645 single-run caller byte-compatible.
+     * The live assistant bubble is keyed by (sessionId, runId): up to `maxConcurrentRunsPerSession`
+     * runs stream into one session at once and each owns its own bubble. The empty runId segment is
+     * the fallback scope for events that carry no run id, and `resolveStreamKey` maps an unknown
+     * runId onto the single live scope when exactly one exists — so a caller that omits the run id
+     * still reaches the bubble that is actually streaming.
      */
     const { streamKey, liveStreamKeys, resolveStreamKey } =
         createChatStreamKeys(streamingMessageId);
@@ -81,9 +80,10 @@ export const useChatStore = defineStore("chat", () => {
     } = createChatTruncations();
 
     /**
-     * BL-365：返回**浅拷贝**，不让调用方（组件 / 测试夹具）持有并改动 store 内部数组。
-     * 元素仍是同一批响应式对象（就地字段更新照常触发渲染），但"数组本身"不再逃逸 ——
-     * 这正是 `BL-359` 那类"外部拿着旧引用后互相污染"的传播路径。
+     * Returns a shallow copy: callers (components, test fixtures) must not hold and mutate the
+     * store's internal array. Elements stay the same reactive objects (in-place field updates still
+     * trigger rendering), but the array itself does not escape — otherwise an array reference kept
+     * outside the store and a later replacement silently diverge and pollute each other.
      */
     function getMessages(sessionId: string): Message[] {
         return [...(messages.value[sessionId] ?? [])];
@@ -169,8 +169,8 @@ export const useChatStore = defineStore("chat", () => {
     }
 
     /**
-     * PLAN-0631 D31-04: the parked-run view. `null` = CP never told us this run is
-     * queued (also the state after the run starts or ends) — never inferred.
+     * The parked-run view. `null` = CP never told us this run is queued (also the state after the
+     * run starts or ends) — never inferred.
      */
     function getRunQueued(sessionId: string): RunQueuedInfo | null {
         return sessionRunQueued.value[sessionId] ?? null;
@@ -229,8 +229,8 @@ export const useChatStore = defineStore("chat", () => {
     }
 
     /**
-     * PLAN-0670 M2d.1：向上分页取到的更旧消息**前插**（保持时间序），按 id 去重。
-     * 与 `loadMessages` 的替换语义分开：分页加载绝不能覆盖当前窗口/在途流。
+     * 向上分页取到的更旧消息前插（保持时间序），按 id 去重。
+     * 与 `loadMessages` 的替换语义分开：分页加载绝不能覆盖当前窗口或在途流。
      */
     function prependMessages(sessionId: string, olderMessages: Message[]): number {
         if (olderMessages.length === 0) return 0;
@@ -243,8 +243,8 @@ export const useChatStore = defineStore("chat", () => {
     }
 
     /**
-     * PLAN-0670 M2d.3：内存内消息上限（默认 500，Lead 2026-11-05 批准）。
-     * 从**最旧**端丢弃并返回丢弃条数 —— 调用方必须把丢掉的条数显式呈现为"已折叠"，
+     * 内存内消息上限（默认 500）。
+     * 从最旧端丢弃并返回丢弃条数 —— 调用方必须把丢掉的条数显式呈现为「已折叠」，
      * 不允许静默丢（静默丢会让用户以为消息丢了）。丢弃造成的 scrollHeight 变化由
      * MessageList 的 `captureAnchor/restoreAnchor` 补偿（与 prepend 同一套）。
      */
@@ -326,9 +326,9 @@ export const useChatStore = defineStore("chat", () => {
         for (const message of messages.value[sessionId] ?? []) {
             if (owned.has(message.id) && message.runId === undefined) message.runId = runId;
         }
-        // PLAN-0645 M2: a bubble created before the `202` body lives in the fallback scope. Once
-        // the run id is known, move the scope so the per-run callbacks (token/done/error) address
-        // the bubble we already have instead of opening a second one for the same run.
+        // A bubble created before the `202` body lives in the fallback scope. Once the run id is
+        // known, move the scope so the per-run callbacks (token/done/error) address the bubble we
+        // already have instead of opening a second one for the same run.
         const fallbackKey = streamKey(sessionId),
             liveId = streamingMessageId.value[fallbackKey];
         if (liveId) {
@@ -384,7 +384,7 @@ export const useChatStore = defineStore("chat", () => {
         return message.marker === "status" && message.status !== "interrupted";
     }
 
-    /** PLAN-0631 D31-07：每个 run 只保留一条 live status marker，就地更新。 */
+    /** 每个 run 只保留一条 live status marker，就地更新。 */
     function upsertRunStatusMarker(sessionId: string, status: string, runId?: string) {
         const list = messages.value[sessionId] ?? [];
         const existing = [...list]
@@ -429,10 +429,10 @@ export const useChatStore = defineStore("chat", () => {
     }
 
     /**
-     * PLAN-0631 D31-08: stamp the **live** assistant message with the responder CP
-     * attributed through the SSE envelope (`participantId`). The value is constant per
-     * run, so the first known one wins; a null/absent attribution is left alone — no
-     * default-responder back-fill (DEV-032) and no client-side guessing.
+     * Stamp the **live** assistant message with the responder CP attributed through the SSE
+     * envelope (`participantId`). The value is constant per run, so the first known one wins; a
+     * null or absent attribution is left alone — no default-responder back-fill (`DEV-032`) and no
+     * client-side guessing.
      */
     function setStreamingMessageResponder(
         sessionId: string,
@@ -453,7 +453,7 @@ export const useChatStore = defineStore("chat", () => {
     }
 
     function createStreamingMessage(sessionId: string, runId?: string, branchId?: string): string {
-        // PLAN-0631 D31-04: the run actually started — the parked view must go.
+        // The run actually started — the parked view must go.
         clearRunQueued(sessionId);
         trackUnprojectedRun(sessionId, runId);
         // Tool-first runs create the live assistant message from `upsertToolCall`
@@ -486,18 +486,17 @@ export const useChatStore = defineStore("chat", () => {
     type ToolCallUpsert = Partial<ToolCall> & Pick<ToolCall, "id">;
 
     /**
-     * PLAN-0342 T1.5: merge SSE tool events into the live assistant message so
-     * MessageItem/ToolCallCard render the real path. `tool_call` inserts
-     * `running`, `tool_result` moves it to `completed`/`failed` with
-     * result/diagnostics. Tool-first runs have no token yet, so the live
-     * message is created on demand.
+     * Merge SSE tool events into the live assistant message so MessageItem/ToolCallCard render the
+     * real path. `tool_call` inserts `running`, `tool_result` moves it to `completed`/`failed` with
+     * result/diagnostics. Tool-first runs have no token yet, so the live message is created on
+     * demand.
      */
     function upsertToolCall(sessionId: string, call: ToolCallUpsert, scopeRunId?: string) {
-        // PLAN-0645 M2 + BL-229: which bubble a tool event belongs to is decided by the **CP
-        // runId** (`scopeRunId` — the ChatRun id CP stamps on every event), never by the Agent's
-        // snake_case `run_id` (a LangChain callback id). `token`/`done`/`error` route by the
-        // former, so routing tools by the latter left an orphan live scope that `done` could not
-        // clear — `isStreaming()` stayed true and the composer kept the stop button.
+        // Which bubble a tool event belongs to is decided by the CP runId (`scopeRunId` — the
+        // ChatRun id CP stamps on every event), never by the Agent's snake_case `run_id` (a
+        // LangChain callback id). `token`/`done`/`error` route by the former, so routing tools by
+        // the latter leaves an orphan live scope that `done` cannot clear — `isStreaming()` stays
+        // true and the composer keeps the stop button.
         // `call.runId` keeps its own meaning: the `tool_call`↔`tool_result` merge key.
         const keyRunId = scopeRunId ?? call.runId,
             messageId =
@@ -512,9 +511,9 @@ export const useChatStore = defineStore("chat", () => {
         const incomingIds = [call.id, call.runId].filter(
             (value): value is string => typeof value === "string" && value !== "",
         );
-        // PLAN-0342 review fix: `tool_call` carries the tool-run id while
-        // `tool_result` carries the model's tool_call_id; both share `run_id`,
-        // so merge on either key to avoid a ghost "running" card.
+        // `tool_call` carries the tool-run id while `tool_result` carries the model's
+        // tool_call_id; both share `run_id`, so merge on either key to avoid a ghost
+        // "running" card.
         const existing = message.toolCalls.find(
             (tc) =>
                 incomingIds.includes(tc.id) ||
@@ -611,11 +610,11 @@ export const useChatStore = defineStore("chat", () => {
         }
 
         streamingMessageId.value[streamKeyToClear] = null;
-        // PLAN-0645 M2: a sibling run may still be streaming — only the last scope resets the
-        // session-level state line and the live status marker.
+        // A sibling run may still be streaming — only the last scope resets the session-level
+        // state line and the live status marker.
         if (liveStreamKeys(sessionId).length === 0) {
             setSessionRunState(sessionId, "idle");
-            // PLAN-0631 D31-04/07: terminal — no parked view, no live status line.
+            // Terminal: no parked view, no live status line.
             clearRunQueued(sessionId);
             removeRunStatusMarker(sessionId);
         }
@@ -649,10 +648,10 @@ export const useChatStore = defineStore("chat", () => {
             }
         }
         streamingMessageId.value[streamKeyToClear] = null;
-        // PLAN-0645 M2: keep the session state live while a sibling run is still streaming.
+        // Keep the session state live while a sibling run is still streaming.
         if (liveStreamKeys(sessionId).length === 0) {
             setSessionRunState(sessionId, "idle");
-            // PLAN-0631 D31-04/07: the run is no longer active from the view's side.
+            // The run is no longer active from the view's side.
             clearRunQueued(sessionId);
             // The `interrupted` marker added just above is semantic history and survives
             // `removeRunStatusMarker` (it only removes live "…is running" lines).
@@ -661,9 +660,8 @@ export const useChatStore = defineStore("chat", () => {
     }
 
     /**
-     * PLAN-0341 U3 case B: overflow retry keeps prior visible content but marks
-     * it interrupted so the retry's new reply is the official answer.
-     * Case A (no visible content): drop the empty streaming bubble.
+     * Overflow retry keeps prior visible content but marks it interrupted so the retry's new reply
+     * is the official answer. With no visible content the empty streaming bubble is dropped.
      */
     function interruptForOverflowRetry(sessionId: string, runId?: string) {
         const streamKeyToClear = resolveStreamKey(sessionId, runId),
@@ -702,7 +700,7 @@ export const useChatStore = defineStore("chat", () => {
             }
         }
         streamingMessageId.value[streamKeyToClear] = null;
-        // PLAN-0645 M2: only reset the session state when the folded run was the last live scope.
+        // Only reset the session state when the folded run was the last live scope.
         if (liveStreamKeys(sessionId).length === 0) {
             setSessionRunState(sessionId, "idle");
         }
@@ -727,17 +725,17 @@ export const useChatStore = defineStore("chat", () => {
             runId?: string;
             retryable?: boolean;
             outcome?: string;
-            /** PLAN-0622：429 RESOURCE_EXHAUSTED 的等待秒数与资源种类。 */
+            /** 429 RESOURCE_EXHAUSTED 的等待秒数与资源种类。 */
             retryAfterSeconds?: number;
             resourceKind?: string;
         },
     ) {
-        // PLAN-0645 M2: the failing run (when named) owns the bubble this error is written to.
+        // The failing run (when named) owns the bubble this error is written to.
         const streamKeyToClear = resolveStreamKey(sessionId, error.runId),
             messageId = streamingMessageId.value[streamKeyToClear];
         if (!messageId) {
-            // 真实链路：占位气泡只在 SSE `onStart` 里创建（SSEStream.vue），而 D28 的 429 发生在
-            // **准入**（202 之前），不会产生任何 SSE 事件 ⇒ 原来的 `return` 会把整条错误静默丢掉，
+            // 真实链路：占位气泡只在 SSE `onStart` 里创建（SSEStream.vue），而准入阶段的 429
+            // （202 之前）不会产生任何 SSE 事件 ⇒ 直接 `return` 会把整条错误静默丢掉，
             // 用户点发送后界面什么都不显示。业务错误必须有自己的气泡。
             if (!INTERNAL_STREAM_ERROR_CODES.has(error.code)) {
                 const errorMessageId = crypto.randomUUID();
@@ -759,13 +757,13 @@ export const useChatStore = defineStore("chat", () => {
                 });
                 setSessionRunState(sessionId, "error", error.runId);
             }
-            // PLAN-0631 D31-04/07: the run is over; drop the parked view and the
-            // live status line (the error box is the terminal surface).
+            // The run is over; drop the parked view and the live status line (the error box is the
+            // terminal surface).
             clearRunQueued(sessionId);
             removeRunStatusMarker(sessionId);
-            // B1-04: with no bubble to carry the terminal surface, the run state must
-            // still leave the live set. Otherwise the next send sees `thinking` and is
-            // offered as a follow-up to a turn that has already ended.
+            // With no bubble to carry the terminal surface, the run state must still leave the live
+            // set. Otherwise the next send sees `thinking` and is offered as a follow-up to a turn
+            // that has already ended.
             if (liveStreamKeys(sessionId).length === 0) setSessionRunState(sessionId, "idle");
             return;
         }
@@ -781,11 +779,11 @@ export const useChatStore = defineStore("chat", () => {
                     ),
                 ),
                 hasRenderableContent = hasTextContent || Boolean(message.toolCalls?.length);
-            // PLAN-0622 D28：429 可能发生在**准入**（202 之前），此时气泡没有任何内容。
-            // "无内容就删气泡"是旧假设（错误总在内容之后到达），会把业务错误一起删掉，
-            // 用户点发送后界面什么都不显示。所以只有**内部流错误**才走清理：
-            // 业务错误（RESOURCE_EXHAUSTED / AGENT_PRINCIPAL_DISABLED / 凭证类 4xx …）
-            // 一律保留气泡并把错误字段写进去，交给 MessageItem 出本地化话术。
+            // 429 可能发生在准入（202 之前），此时气泡没有任何内容。「无内容就删气泡」假设错误
+            // 总在内容之后到达，会把业务错误一起删掉，用户点发送后界面什么都不显示。
+            // 所以只有内部流错误才走清理：业务错误（RESOURCE_EXHAUSTED /
+            // AGENT_PRINCIPAL_DISABLED / 凭证类 4xx …）一律保留气泡并把错误字段写进去，
+            // 交给 MessageItem 出本地化话术。
             if (!hasRenderableContent && INTERNAL_STREAM_ERROR_CODES.has(error.code)) {
                 messages.value[sessionId] = messages.value[sessionId].filter(
                     (msg) => msg.id !== messageId,
@@ -803,7 +801,7 @@ export const useChatStore = defineStore("chat", () => {
             message.errorCode = error.code;
             message.error = error.detail;
             message.retryable = error.retryable ?? true;
-            // PLAN-0622：429 配额/并发耗尽的等待秒数与资源种类，供 MessageItem 出本地化话术。
+            // 429 配额或并发耗尽的等待秒数与资源种类，供 MessageItem 出本地化话术。
             message.retryAfterSeconds = error.retryAfterSeconds;
             message.resourceKind = error.resourceKind;
             message.runId = error.runId ?? message.runId;
@@ -839,8 +837,8 @@ export const useChatStore = defineStore("chat", () => {
         );
     }
 
-    // PLAN-292 M3 (C2): ask the CP what actually happened to the run behind a
-    // dead SSE stream. Server truth decides the banner; never fabricate a state.
+    // Ask the CP what actually happened to the run behind a dead SSE stream. Server truth decides
+    // the banner; a state is never fabricated.
     async function refreshRunRecovery(
         sessionId: string,
         runId: string,
@@ -879,8 +877,8 @@ export const useChatStore = defineStore("chat", () => {
                     retryable: false,
                 });
             }
-            // PLAN-0631 D31-04: CP status is authoritative. The local parked view
-            // only survives while CP still says `queued`; any other reading clears it.
+            // CP status is authoritative. The local parked view only survives while CP still says
+            // `queued`; any other reading clears it.
             if (res.status !== "queued") clearRunQueued(sessionId);
             const agentStore = useAgentStore();
             if (
@@ -902,9 +900,8 @@ export const useChatStore = defineStore("chat", () => {
                 }
                 void agentStore.refreshPendingApprovals();
             } else if (res.status === "failed" && res.terminalOutcome === "ambiguous") {
-                // PLAN-292 C1: the relay stream broke while an approval was in
-                // flight — the run is failed/ambiguous but the pending decision is
-                // still replayable from the server.
+                // The relay stream broke while an approval was in flight — the run is
+                // failed/ambiguous but the pending decision is still replayable from the server.
                 setSessionRunState(sessionId, "awaiting_approval", runId);
                 runRecovery.value[sessionId] = {
                     state: "resumed",
@@ -932,11 +929,9 @@ export const useChatStore = defineStore("chat", () => {
                     await agentStore.refreshPendingApprovals();
                 }
                 setSessionRunState(sessionId, "idle");
-                // PLAN-0493 T3.1: a failed run caused by a run guard presents
-                // the reason plus the takeover hint in the recovery banner — a
-                // zero-content stop (tool-only loops) leaves no assistant
-                // message to carry the error box; other terminal states keep
-                // the generic copy.
+                // A failed run caused by a run guard presents the reason plus the takeover hint in
+                // the recovery banner — a zero-content stop (tool-only loops) leaves no assistant
+                // message to carry the error box; other terminal states keep the generic copy.
                 let recoveryMessage = "任务已取消或结束，未完成的执行不会继续";
                 let recoveryState: RunRecoveryState = "cancelled";
                 if (res.status === "failed" && res.errorCode === "RUN_NO_PROGRESS") {
@@ -987,7 +982,7 @@ export const useChatStore = defineStore("chat", () => {
         }
     }
 
-    /** task-1719：SSE 不 replay；恢复时从 run 状态补读 durable pendingApprovals。 */
+    /** SSE 不 replay；恢复时从 run 状态补读 durable pendingApprovals。 */
     async function recoverPendingApprovals(sessionId: string): Promise<void> {
         const agentStore = useAgentStore();
         let runs: Awaited<ReturnType<typeof api.listSessionRuns>>["runs"];
@@ -1041,7 +1036,7 @@ export const useChatStore = defineStore("chat", () => {
         delete messages.value[sessionId];
         clearDraft(sessionId);
         clearSessionBranches(sessionId);
-        // PLAN-0645 M2: the live-bubble map is keyed by (sessionId, runId) — drop every run scope.
+        // The live-bubble map is keyed by (sessionId, runId) — drop every run scope.
         const streamPrefix = `${sessionId}${STREAM_KEY_SEP}`;
         for (const key of Object.keys(streamingMessageId.value)) {
             if (key.startsWith(streamPrefix)) delete streamingMessageId.value[key];

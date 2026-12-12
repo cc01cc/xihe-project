@@ -1,5 +1,5 @@
 /**
- * PLAN-0660 T5.6 — the `user-events` client.
+ * The `user-events` client.
  *
  * Why not `EventSource`: it cannot send an `Authorization` header, and this channel is authenticated by
  * the user's Bearer token only (no workspace context, `spec/session/user-channel.md` §4). So the stream
@@ -65,7 +65,7 @@ export interface UserChannelSseOptions {
     getToken: () => string | null;
     /** `participant_notified` — forward the identifiers to the coalescing store action. */
     onNotified: (sessionId: string, participantId: string) => void;
-    /** `user_question` — projection hint (M5-B); optional until that lands. */
+    /** `user_question` — projection hint; optional, a consumer may ignore it. */
     onQuestion?: (questionId: string, sessionId: string, state: string) => void;
     /** `announcement_changed` — message-center invalidation hint; identifiers only. */
     onAnnouncement?: (announcementId: string, channelId: string, state: string) => void;
@@ -75,22 +75,22 @@ export interface UserChannelSseOptions {
      */
     onSecurityNotice?: (notificationId: string) => void;
     /**
-     * PLAN-0660 T5.18：`connected` —— 每次（含每次重连后）握手成功回调一次。
+     * `connected` —— 每次（含每次重连后）握手成功回调一次。
      *
-     * 用户通道**不 replay**（`spec/session/user-channel.md` §4：断线期间的事件不补发），所以重连
-     * 成功后必须由消费方**重拉投影**；否则"断线时被问的问题"要等到下一个事件才会出现。
+     * 用户通道不 replay（`spec/session/user-channel.md` §4：断线期间的事件不补发），所以重连
+     * 成功后必须由消费方重拉投影；否则「断线时被问的问题」要等到下一个事件才会出现。
      */
     onConnected?: () => void;
     /**
-     * BL-335：撞上"订阅者上限"（`429 USER_CHANNEL_FULL`）时回调一次，然后**停止重连**
-     * —— 上限是持续态，按 1s/2s/4s… 无限重试只会持续占用配额、且在用户看来像"网络抖动"。
+     * 撞上订阅者上限（`429 USER_CHANNEL_FULL`）时回调一次，然后停止重连。
+     * 上限是持续态，按 1s/2s/4s… 无限重试只会持续占用配额，且在用户看来像网络抖动。
      */
     onSubscriberLimit?: (code: string, detail: string | null) => void;
     /**
-     * PLAN-0660 T5.18（审计 P1）：`401` —— Bearer token 失效。
+     * `401` —— Bearer token 失效。
      *
      * 默认复用 `chatTransport` 的登出语义（清 token / 用户 / 工作区上下文后跳 `/login`），与聊天
-     * SSE 同源。401 是**终态**：清态之后不再重连，否则只是拿同一个坏 token 反复打服务端。
+     * SSE 同源。401 是终态：清态之后不再重连，否则只是拿同一个坏 token 反复打服务端。
      */
     onUnauthorized?: () => void;
     /** `403` — authenticated but not allowed to keep this user-level channel. Stop, do not retry. */
@@ -232,9 +232,9 @@ export function createUserChannelSse(options: UserChannelSseOptions): UserChanne
                 return;
             }
             if (!response.ok || !response.body) {
-                // PLAN-0660 T5.18（审计 P1）：401 先于 429 判定 —— Bearer 失效是终态，认证都不通时
-                // "订阅者上限"没有意义。旧实现没有 401 分支，会拿同一个过期 token 无限退避重连：
-                // 用户既不会被登出，也永远连不上，看起来只是"通道一直在抖"。
+                // 401 先于 429 判定 —— Bearer 失效是终态，认证都不通时「订阅者上限」没有意义。
+                // 401 走登出分支，绝不进入退避重连：否则用户既不会被登出，也永远连不上，
+                // 看起来只是通道一直在抖。
                 if (response.status === 401) {
                     disposed = true;
                     requestController.abort();
@@ -253,8 +253,8 @@ export function createUserChannelSse(options: UserChannelSseOptions): UserChanne
                     options.onForbidden?.(detail);
                     return;
                 }
-                // BL-335：429 + 订阅者上限码 ⇒ 明确告诉用户"这条通道停了、要关标签页"，且不再重连。
-                // 其它失败保持既有退避重连（网络抖动属可恢复）。
+                // 429 加订阅者上限码 ⇒ 明确告知这条通道已停、需关标签页，且不再重连；
+                // 其它失败保持退避重连（网络抖动属可恢复）。
                 const limit = await readSubscriberLimit(response);
                 if (limit) {
                     disposed = true;
@@ -480,11 +480,11 @@ async function readProblemDetail(response: Response): Promise<string | null> {
 }
 
 /**
- * BL-335：读出 429 的 problem code，只认"订阅者上限"（其它 429 交回既有重连路径）。
+ * 读出 429 的 problem code，只认订阅者上限（其它 429 交回既有重连路径）。
  *
- * ⚠️ 调用方拿到上限后必须**停止重连**，不要"优化"回退避重试：上限是**持续态**（同一用户/工作区的
+ * ⚠️ 调用方拿到上限后必须停止重连，不要「优化」回退避重试：上限是持续态（同一用户或工作区的
  * 并发订阅数），退避重试每 1s/2s/4s… 都会再撞一次同一个已满通道 —— 持续占配额，且用户侧只看到
- * "页面不刷新"。该约束由 `__tests__/useUserChannelSSE.spec.ts` 的两条用例钉住
+ * 「页面不刷新」。该约束由 `__tests__/useUserChannelSSE.spec.ts` 的两条用例钉住
  * （上限 ⇒ 零重连；普通 503 ⇒ 仍退避）。
  */
 async function readSubscriberLimit(

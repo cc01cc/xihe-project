@@ -29,7 +29,7 @@ function mountSearch(modelValue = "") {
     });
 }
 
-describe("MessageSearch — E2 单一关闭入口", () => {
+describe("MessageSearch — 单一关闭入口", () => {
     it("无查询时只保留关闭按钮，不渲染原生 search 清空 X", () => {
         const wrapper = mountSearch();
         const input = wrapper.get('[data-testid="message-search-input"]');

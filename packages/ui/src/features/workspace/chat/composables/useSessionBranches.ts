@@ -9,10 +9,9 @@ export interface SessionBranchOption {
 }
 
 /**
- * PLAN-0626 M2: the branch projection shared by the chat header and the dock's
- * `context` panel. Both surfaces must read the **same** resolver (N10: one semantic
- * per path) — before this the depth-indented labels lived inside `ChatPanel.vue` and a
- * second copy in the dock panel would have drifted.
+ * The branch projection shared by the chat header and the dock's `context` panel. Both surfaces
+ * must read the same resolver (one semantic per path) — a second copy of the depth-indented labels
+ * would drift.
  *
  * @param sessionId getter, so the composable follows session switches.
  */

@@ -6,7 +6,7 @@ import InputArea from "../components/InputArea.vue";
 import type { SessionParticipantView } from "../../../../types/participant";
 
 /**
- * PLAN-0635 M1 ①：`@` 成员候选（同一输入触发器面，见 `InputArea.vue` 的 `TriggerKind`）。
+ * `@` 成员候选（同一输入触发器面，见 `InputArea.vue` 的 `TriggerKind`）。
  *
  * store 用受控替身：数据来源（roster 归约、fail-closed）已由
  * `stores/__tests__/sessionParticipants.spec.ts` 覆盖，这里只验**触发 / 候选 / 插入 / 键盘 / aria**。
@@ -22,7 +22,7 @@ const storeState = vi.hoisted(() => ({
 }));
 
 /**
- * PLAN-0635 M2: `@文件` candidates read the **already-loaded** `workspace.fileTree`.
+ * `@文件` candidates read the **already-loaded** `workspace.fileTree`.
  * A replaceable object (not a vi.fn) keeps the assertions about "candidates come from the tree"
  * honest: the component never issues a request of its own.
  */
@@ -136,7 +136,7 @@ beforeEach(() => {
     workspaceState.fileTree = [];
 });
 
-describe("InputArea @ mention candidates (PLAN-0635 M1)", () => {
+describe("InputArea @ mention candidates", () => {
     it("opens the mention menu when @ is typed at a word start", async () => {
         storeState.participants = [participant({})];
         const wrapper = mountInput();
@@ -287,7 +287,7 @@ describe("InputArea @ mention candidates (PLAN-0635 M1)", () => {
 });
 
 /**
- * PLAN-0635 M2 ③：`@文件/目录`。
+ * `@文件/目录`。
  *
  * Candidates read the **already-loaded** `workspace.fileTree`, and both groups render inside the
  * same listbox (group headings, not a second menu). Selection inserts `@path ` — the same trailing
@@ -301,7 +301,7 @@ function fileNode(
     return { name: path.split("/").pop() ?? path, path, type, children };
 }
 
-describe("InputArea @ file mention candidates (PLAN-0635 M2)", () => {
+describe("InputArea @ file mention candidates", () => {
     it("lists nothing from the file tree while the filter is empty (members only)", async () => {
         storeState.participants = [participant({})];
         workspaceState.fileTree = [fileNode("src/app.ts")];

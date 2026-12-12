@@ -20,7 +20,7 @@ const props = withDefaults(
         isActive: boolean;
         pendingCount?: number;
         forkBusy?: boolean;
-        /** PLAN-0655 T1.5: a delegated child session (badge + budget chip). */
+        /** A delegated child session (badge + budget chip). */
         delegated?: boolean;
         /** Read-only budget chip; null until the usage view for this session resolves. */
         delegationUsage?: DelegationUsageView | null;
@@ -29,7 +29,7 @@ const props = withDefaults(
         /** Top-level row in a workspace session group. */
         grouped?: boolean;
         /**
-         * task-352：其它工作区分组里的会话只能「点进去」，不能就地改名/分叉/删除 ——
+         * 其它工作区分组里的会话只能「点进去」，不能就地改名/分叉/删除 ——
          * 这些写入走的是 `X-Workspace-Id` 里的 tab 上下文，就地改会打到当前工作区。
          */
         canMutate?: boolean;
@@ -59,7 +59,7 @@ const displayTitle = computed(() =>
 );
 
 /**
- * task-1467 / task-1492：会话行 ⋯ 的「会话设置」= 打开**这条会话**的会话配置页签。
+ * 会话行 ⋯ 的「会话设置」= 打开这条会话的会话配置页签。
  *
  * <p>落点只有一处：工作区会话先路由到自身，并在 query 上带 `sessionConfig=<sid>`；
  * `WorkspaceWorkbench` 消费该 query 后调用 `openSessionConfigTab`（`openDockTab` 的
@@ -203,7 +203,7 @@ function handleRenameKeydown(e: KeyboardEvent) {
             </p>
         </div>
         <!--
-            task-89 ③：次级动作入口（⋯）静息隐藏，hover/focus 时显示；触摸设备没有 hover，
+            次级动作入口（⋯）静息隐藏，hover 或 focus 时显示；触摸设备没有 hover，
             由媒体查询保留常显。键盘仍可 Tab 到原生 button，聚焦即显；右键菜单继续作为等价入口。
         -->
         <DropdownMenu v-if="canOpenActions">
@@ -287,7 +287,7 @@ function handleRenameKeydown(e: KeyboardEvent) {
                         {{ forkBusy ? t("sidebar.forking") : t("sidebar.fork") }}
                     </button>
                     <!--
-                        task-109 站点 8：删除的**入口**用中性色，红只留给确认键。
+                        删除的入口用中性色，红只留给确认键。
                         DEV-011:155「这个元素如果消失，用户会误操作吗？」——会，所以动作升到 L4；
                         但 L4 的红按 :153「只在【确认时】出现」。确认面已正确（SessionList.vue:343
                         在 BaseModal 内 fill-red）——入口这一侧的红是在给确认面开脱。故转中性。

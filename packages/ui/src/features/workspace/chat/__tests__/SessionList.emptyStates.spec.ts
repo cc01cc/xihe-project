@@ -11,16 +11,14 @@ import type * as vueRouterModule from "vue-router";
 import type * as apiModule from "../../../../composables/api";
 
 /**
- * task-352 / `D-1206`：左栏 = 工作区分组 + 会话项（懒加载）。
+ * 左栏 = 工作区分组 + 会话项（懒加载）。
  *
- * <p>文件名是历史（`task-349` 作废后没有再改名的必要），内容钉的是 352 的五条判据里
- * 能在组件层钉的四条：
+ * <p>文件名沿用左栏载体名，内容钉的是能在组件层钉的四条判据：
  * ① 两个分组都渲染出来；② 首屏请求数 = 1，展开第二组才 +1，**折叠再展开 +0**；
- * ③ 两个空态各自 testid 且文案互不相等（承接 `task-349` 的判据）；
+ * ③ 两个空态各自 testid 且文案互不相等；
  * ④ 选中会话所在分组展开（`aria-expanded`）。</p>
  *
- * <p>请求数用 `api.getSessions` 的调用账本量（不是「看起来不卡」）：
- * `task-352` 卡面硬约束①的判据就是这条读数。</p>
+ * <p>请求数用 `api.getSessions` 的调用账本量（不是「看起来不卡」）：这是懒加载硬约束的唯一读数。</p>
  */
 const zhSidebar = (
     appI18n.global.getLocaleMessage("zh-Hans") as unknown as {
@@ -31,7 +29,7 @@ type Branch = { title: string; body?: string; action?: string };
 const noWorkspace = zhSidebar.emptyNoWorkspace as Branch;
 const noSession = zhSidebar.emptyNoSession as Branch;
 
-// `oxlint` 的 `vitest/require-mock-type-parameters` 是阻断规则：`vi.fn()` 必须带类型参数，
+// `oxlint` 的 `vitest/require-mock-type-parameters` 是阻断规则：`vi.fn` 必须带类型参数，
 // 否则 `mockResolvedValue` 的入参就是 `never`，夹具写错了也不会红。
 const { pushSpy, listWorkspaces, getSessions, getWorkspacelessSessions } = vi.hoisted(() => ({
     pushSpy: vi.fn<Router["push"]>(),
@@ -126,7 +124,7 @@ beforeEach(() => {
     pushSpy.mockReset();
     listWorkspaces.mockReset();
     getSessions.mockReset();
-    // task-373 / `D-1236`：「一个分组都没有」空态现在还要求**独立会话分组也不显示**
+    // 「一个分组都没有」空态还要求**独立会话分组也不显示**
     // （`WorkspaceSessionGroups.vue:278` 的 `!hasWorkspace && !showStandalone`）。
     // 不桩这条读面，jsdom 里真 fetch 失败 ⇒ 分组带错渲染 ⇒ showStandalone 为真 ⇒
     // ③b 的前提（一个分组都没有）根本不成立。独立会话自己的判据在
@@ -135,7 +133,7 @@ beforeEach(() => {
     getWorkspacelessSessions.mockResolvedValue({ sessions: [], workspace: null });
 });
 
-describe("左栏工作区分组（task-352）", () => {
+describe("左栏工作区分组", () => {
     it("loading 态：请求挂起时 loading 可见，empty/error 不可见且行数为 0", async () => {
         seedWorkspace(null);
         getSessions.mockResolvedValue({ sessions: [], workspace: null });
@@ -149,7 +147,7 @@ describe("左栏工作区分组（task-352）", () => {
         expect(counts.error).toBe(0);
         expect(counts.empty).toBe(0);
         expect(counts.loading + counts.error + counts.empty).toBeLessThanOrEqual(1);
-        // task-845：正向断言 loading 用的是 i18n 文案键，而不是只测 testid 存在。
+        // 正向断言 loading 用的是 i18n 文案键，而不是只测 testid 存在。
         expect(wrapper.get('[data-testid="sidebar-groups-loading"]').text()).toContain(
             zhSidebar.groupsLoading as string,
         );
@@ -169,7 +167,7 @@ describe("左栏工作区分组（task-352）", () => {
         expect(counts.error).toBe(1);
         expect(counts.empty).toBe(0);
         expect(counts.loading + counts.error + counts.empty).toBeLessThanOrEqual(1);
-        // task-845：error 主文案走 i18n；重试入口是正向可用的（点完错误态消失、分组回来）。
+        // error 主文案走 i18n；重试入口是正向可用的（点完错误态消失、分组回来）。
         expect(wrapper.get('[data-testid="sidebar-groups-error"]').text()).toContain(
             zhSidebar.groupsFailed as string,
         );
@@ -216,7 +214,7 @@ describe("左栏工作区分组（task-352）", () => {
         expect(wrapper.text()).toContain("Ws ws-b");
 
         // ② 首屏请求数 = 1（当前组）；未做懒加载时 = workspace 数 = 2。
-        // 当前组走 live 投影那条路（`loadSessions()`，workspace 由 tab 上下文的头决定，
+        // 当前组走 live 投影那条路（`loadSessions`，workspace 由 tab 上下文的头决定，
         // 所以实参为空）；别组才带显式 workspaceId —— 两条路的分界就在这里被钉住。
         expect(getSessions).toHaveBeenCalledTimes(1);
         expect(getSessions.mock.calls[0]).toEqual([undefined, {}]);

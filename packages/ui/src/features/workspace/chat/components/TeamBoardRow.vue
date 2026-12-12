@@ -16,8 +16,8 @@ import {
 } from "../teamTasks";
 
 /**
- * task-188 S2（MVP⑤）：任务板单行。**只读** —— 行内唯一可点的是「展开详情」与
- * 「依赖跳转」（读导航），零写控件（D-1821 面板只读裁定；反假绿 N8 钉死）。
+ * 任务板单行。只读 —— 行内唯一可点的是「展开详情」与
+ * 「依赖跳转」（读导航），零写控件。
  *
  * <p>展示口径（状态点映射 / label / 截断）全部来自 teamTasks.ts SSOT，本文件不复制判定。</p>
  */
@@ -40,7 +40,7 @@ const K = "teamBoard.";
 const open = ref(false);
 const rootEl = ref<HTMLElement | null>(null);
 
-// 板内依赖跳转（M2）：目标是行不是路由 ⇒ 展开 + 滚入视野。scrollIntoView 在 jsdom 不存在，
+// 板内依赖跳转：目标是行不是路由 ⇒ 展开 + 滚入视野。scrollIntoView 在 jsdom 不存在，
 // 守卫跳过（spec 只断言展开）。
 watch(
     () => props.forceOpen,

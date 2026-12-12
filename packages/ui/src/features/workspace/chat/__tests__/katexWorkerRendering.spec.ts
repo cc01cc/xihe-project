@@ -1,5 +1,5 @@
 /**
- * task-1298：markstream-vue 2.0.11 → 2.0.28 的渲染面判据。
+ * markstream-vue 2.0.11 → 2.0.28 的渲染面判据。
  *
  * <p>为什么需要这一份：既有 spec（`chatBubbleTypography.spec.ts`）只读上游 CSS token，
  * 没有任何一条覆盖 `src/main.ts:46` 的 KaTeX **worker** 路径。升 minor 时最容易断的正是这条：

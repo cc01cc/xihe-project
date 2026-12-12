@@ -6,13 +6,12 @@ import InputArea from "../components/InputArea.vue";
 import type { SessionParticipantView } from "../../../../types/participant";
 
 /**
- * PLAN-0635 M1 ②：`/` 命令面。
+ * `/` 命令面。
  *
- * **本文件改写自一个"保护缺陷"的版本**：旧 spec 的最后一条断言"选 `/help` 后 `emit("send")` 为真"
- * —— 而当时的实现是把一句固定英文提示当用户消息发给模型。也就是说那条测试把 bug 断言成了正确行为。
- * 现在 `/` 在 M1 是**纯本地命令**，断言方向统一为"**不产生 send**"。
+ * `/` 是**纯本地命令**，断言方向统一为"**不产生 send**"：选 `/help` 后 `emit("send")` 必须为假，
+ * 不能把一句固定英文提示当用户消息发给模型。
  *
- * `/search`（死命令）与 `/export`（假命令）已删除，故同时断言它们**不再出现**。
+ * `/search` 与 `/export` 不是本栈命令，故同时断言它们**不出现**。
  */
 const storeState = vi.hoisted(() => ({
     canSpeakAs: false,
@@ -25,7 +24,7 @@ vi.mock("../../stores/sessionParticipants", () => ({
     useSessionParticipantsStore: () => storeState,
 }));
 
-// PLAN-0635 M2: the component also reads the workspace tree for `@文件`; `/` never uses it.
+// the component also reads the workspace tree for `@文件`; `/` never uses it.
 vi.mock("../../stores/workspace", () => ({
     useWorkspaceStore: () => ({ fileTree: [] }),
 }));
@@ -99,7 +98,7 @@ beforeEach(() => {
     storeState.ensureLoaded.mockReset();
 });
 
-describe("InputArea slash commands (PLAN-0635 M1)", () => {
+describe("InputArea slash commands", () => {
     it("shows the command menu when / is typed", async () => {
         const wrapper = mountInput();
         await typeText(wrapper.find("textarea"), "/");
@@ -205,7 +204,7 @@ describe("InputArea slash commands (PLAN-0635 M1)", () => {
         const listbox = wrapper.find('[role="listbox"]');
         expect(listbox.attributes("aria-label")).toBe("Commands");
 
-        // task-133：composer 工具行多了权限档位 chip（reka Select），它在 DOM 里带一份
+        // composer 工具行多了权限档位 chip（reka Select），它在 DOM 里带一份
         // 原生 <select> 兜底（每个 <option> 隐式 role=option）⇒ 全 wrapper 计数会被污染。
         // 这里要钉的是**斜杠菜单自己的**选项，所以限定在它的 listbox 内。
         const options = listbox.findAll('[role="option"]');

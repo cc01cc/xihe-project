@@ -9,7 +9,7 @@ import { useSessionStore } from "../../../../stores/session";
 import WorkspaceSessionGroups from "../components/WorkspaceSessionGroups.vue";
 
 /**
- * task-937 / R74：**写后失效**的两条回归判据。
+ * **写后失效**的两条回归判据。
  *
  * <p>反证口径：把 `WorkspaceSessionGroups.vue` 里 `writeInvalidate` 的 `watch` 删掉后，
  * ①「发送后标题更新」会停在旧标题（`getSessions` 只被调用一次）；
@@ -81,7 +81,7 @@ afterEach(() => {
     vi.restoreAllMocks();
 });
 
-describe("写后失效（task-937 / R74）", () => {
+describe("写后失效", () => {
     it("仅返回默认工作区且没有会话时，显示工作区分组与空态", async () => {
         vi.mocked(api.listWorkspaces).mockResolvedValue([
             workspaceRow(WS_ID, "Default workspace"),

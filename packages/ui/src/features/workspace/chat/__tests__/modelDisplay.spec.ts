@@ -2,11 +2,11 @@ import { describe, expect, it } from "vitest";
 import { resolveModelDisplay } from "../modelDisplay";
 
 /**
- * C1（2026-11-04 用户裁定）：`hasBinding` 只认会话行。
+ * `hasBinding` 只认会话行。
  *
  * 本地 binding 缓存与 model-config profile 是"发送时会用的兜底"，不是"已经绑上"——
  * 把它们算进 `hasBinding` 会让裸会话显示成已绑模型（用户一发言就 409
- * `PROVIDER_REQUIRED`，BL-204 B）。回归断言：兜底链仍解析 model/provider（发送要用），
+ * `PROVIDER_REQUIRED`， B）。回归断言：兜底链仍解析 model/provider（发送要用），
  * 但 `hasBinding` 必须是 false，触发器因此退回占位文案。
  */
 const BASE = {
@@ -14,7 +14,7 @@ const BASE = {
     connectionsLoaded: true,
 };
 
-describe("resolveModelDisplay — C1 binding truthfulness", () => {
+describe("resolveModelDisplay — binding truthfulness", () => {
     it("reports a bound session row as bound and shows its model", () => {
         const display = resolveModelDisplay({
             ...BASE,

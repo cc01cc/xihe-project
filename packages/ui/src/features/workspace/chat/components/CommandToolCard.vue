@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * PLAN-0688: dedicated card for `execute_command`.
+ * Dedicated card for `execute_command`.
  *
  * The host has already validated the argument/result shape, so this component
  * only projects the parsed view. Command output is split into stdout/stderr

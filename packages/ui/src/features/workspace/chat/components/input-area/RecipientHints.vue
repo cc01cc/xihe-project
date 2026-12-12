@@ -4,7 +4,7 @@ import { Info } from "@lucide/vue";
 
 /**
  * composer 收件人栏的非阻塞提示（没有接收人的普通消息 / 深链不可满足）。
- * 来源：InputArea.vue（task-1584 结构拆分）。
+ * 接收人提示条（从 InputArea 拆出）。
  */
 defineProps<{
     showNoRecipientHint: boolean;

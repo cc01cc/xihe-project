@@ -7,7 +7,7 @@ import ComposerRecipientEmpty from "../ComposerRecipientEmpty.vue";
 
 /**
  * composer 的「发送（TO） / 抄送（CC）」合并行。
- * 来源：InputArea.vue（task-1584 结构拆分，模板与 testid 原样搬迁，无行为变更）。
+ * 收件人栏（从 InputArea 拆出，模板与 testid 不变）。
  */
 defineProps<{
     noAgentRecipient: boolean;
@@ -32,7 +32,7 @@ const { t } = useI18n();
 </script>
 
 <template>
-    <!-- task-1528：没有可作答的智能体时收起发送/抄送栏，只留一行说明。 -->
+    <!-- 没有可作答的智能体时收起发送与抄送栏，只留一行说明。 -->
     <p
         v-if="noAgentRecipient"
         id="composer-no-agent"
@@ -61,7 +61,7 @@ const { t } = useI18n();
             @update:model-value="emit('to-change', $event)"
             @open-change="emit('menu-open-change', $event)"
         />
-        <!-- task-1410 N5：无候选不静默消失；与抄送同形（组件只画这一种禁用态）。 -->
+        <!-- 无候选不静默消失；与抄送同形（组件只画这一种禁用态）。 -->
         <ComposerRecipientEmpty
             v-else
             testid="to-expand-empty"

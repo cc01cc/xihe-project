@@ -11,23 +11,22 @@ import DelegationDagPanel from "../components/DelegationDagPanel.vue";
 import DelegationDialog from "../components/DelegationDialog.vue";
 
 /**
- * task-101（PLAN-0659 缺陷 A 类第 1 条）：`delegation-budget` 同屏双挂。
+ * `delegation-budget` 锚点的同屏唯一性。
  *
  * 事实：DAG 面板（dock 常驻面）与委派弹窗（composer 里 `open` 后出现）渲染**同一会话的
- * 同一组数**（used/max/depth），只是 i18n 模板不同 ⇒ 两者同时打开时页面上有两个
- * `[data-testid="delegation-budget"]`，Playwright strict mode 会直接定位失败
- * （`e2e/mock/plan0659-delegation-dag.spec.ts` 曾裸用它，只是侥幸没同框）。
+ * 同一组数**（used/max/depth），只是 i18n 模板不同 ⇒ 两者同时打开时若都用
+ * `[data-testid="delegation-budget"]`，页面上就是两个同 id 节点，Playwright strict mode
+ * 会直接定位失败。
  *
- * 改法与命名依据（与 task-90「载具让名、本体留语义」方向相反的召回）：
- * - 面板侧让名 → `delegation-dag-budget`：面板的 testid 家族本来就是
- *   `delegation-dag` / `delegation-dag-refresh` / `delegation-dag-error` /
- *   `delegation-dag-truncated` / `delegation-dag-empty`，`delegation-budget` 是家里唯一的
- *   异类 ⇒ 它才是"DAG 面板自己的预算"这个语义的持有者，命名应带容器前缀。
- * - 弹窗保留 `delegation-budget`：它是"委派**动作**的预算"（点「委派」时才需要看的那份），
- *   通用名归它。
+ * 命名规则：testid 带容器前缀，谁的容器谁持有语义。
+ * - 面板侧用 `delegation-dag-budget`：面板的 testid 家族是
+ *  `delegation-dag` / `delegation-dag-refresh` / `delegation-dag-error` /
+ *  `delegation-dag-truncated` / `delegation-dag-empty`，带前缀才与家族一致。
+ * - 弹窗保留 `delegation-budget`：它是「委派**动作**的预算」（点「委派」时才需要看的那份），
+ *  通用名归它。
  *
- * 本 spec 的判据（**真挂两个组件，不 stub 任何一方** —— task-90 的教训：stub 掉重复的那一方
- * 等于断言不看）：同框时 `delegation-budget` 计数 = 1、`delegation-dag-budget` 计数 = 1，
+ * 本 spec 的判据（**真挂两个组件，不 stub 任何一方** —— stub 掉重复的那一方等于断言不看）：
+ * 同框时 `delegation-budget` 计数 = 1、`delegation-dag-budget` 计数 = 1，
  * 且各自落在自己的容器里、渲染各自的模板。
  */
 
@@ -103,7 +102,7 @@ function countTestId(testId: string): number {
     return document.querySelectorAll(`[data-testid="${testId}"]`).length;
 }
 
-describe("delegation budget testid 同屏唯一性 (task-101)", () => {
+describe("delegation budget testid 同屏唯一性", () => {
     beforeEach(() => {
         vi.restoreAllMocks();
         pinia = createPinia();
@@ -136,7 +135,7 @@ describe("delegation budget testid 同屏唯一性 (task-101)", () => {
         // ① 两个容器都在（证明是"真挂两个"，不是只挂一个然后数 1）
         expect(countTestId("delegation-dag"), "DAG 面板容器").toBe(1);
         expect(countTestId("delegation-dialog"), "委派弹窗容器").toBe(1);
-        // task-49：委派弹窗的模态语义（role / aria-modal / 名字来自标题）——它也是
+        // 委派弹窗的模态语义（role / aria-modal / 名字来自标题）——它也是
         // vendor DialogContent，reka 不产 aria-modal，必须调用点补。
         expectModalDialog("delegation-dialog", "dialog", "创建委派（新子会话）");
 
@@ -155,7 +154,7 @@ describe("delegation budget testid 同屏唯一性 (task-101)", () => {
         );
 
         // ④ 两份是**真实的两处渲染**：模板不同（面板 `·`，弹窗 `｜`），数值各自来自
-        //    root budget（面板 0/3 深度）与 dialog budget prop（1/3 深度）
+        //  root budget（面板 0/3 深度）与 dialog budget prop（1/3 深度）
         const dagBudget = document.querySelector('[data-testid="delegation-dag-budget"]');
         const dialogBudget = document.querySelector('[data-testid="delegation-budget"]');
         expect(dagBudget?.textContent).toBe(

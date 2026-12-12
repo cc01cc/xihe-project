@@ -4,7 +4,7 @@ import { logger } from "../../../../lib/logger";
 import { useAuthStore } from "../../../../stores/auth";
 
 /**
- * PLAN-0635 M3: `/` command source.
+ * `/` command source.
  *
  * The server registry (`GET /sessions/{id}/commands`) owns availability, but the UI still needs
  * commands that only exist locally (`/clear`, `/help`) and must keep working when the registry is

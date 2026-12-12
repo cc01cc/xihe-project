@@ -44,8 +44,8 @@ describe("CodeBlock", () => {
         expect(events[0].detail.lang).toBe("javascript");
     });
 
-    // PLAN-0753 M1 (F2, task-167): shiki dual-theme output carries both palettes as CSS custom
-    // properties (defaultColor: false). If sanitizing ever strips them, the F2 theme following
+    // shiki dual-theme output carries both palettes as CSS custom
+    // properties (defaultColor: false). If sanitizing ever strips them, theme following
     // dies silently — pin the wire here at the component boundary.
     it("keeps shiki dual-theme CSS variables through sanitization", async () => {
         const { default: CodeBlock } = await import("../components/CodeBlock.vue");

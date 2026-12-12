@@ -2,7 +2,7 @@
 import { useI18n } from "vue-i18n";
 
 /**
- * task-161 / D-1786 面 B：恢复投放队列的位置标记（task-1098 从 `ChatPanel.vue` 逐字外移）。
+ * 恢复投放队列的位置标记。
  * `position` 直接来自 CP，本组件不做任何本地推算。
  */
 defineProps<{ entries: ReadonlyArray<{ runId: string; position: number }> }>();

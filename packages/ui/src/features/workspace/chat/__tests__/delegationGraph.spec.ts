@@ -10,7 +10,7 @@ import {
 } from "../delegationGraph";
 
 /**
- * PLAN-0659 T1.4：委派 DAG 的纯函数面。**先把父子/状态/深度三判据钉死，再画 SVG**
+ * 委派 DAG 的纯函数面。**先把父子/状态/深度三判据钉死，再画 SVG**
  * （Lead 口径：图是投影，不是视觉的副产物）。
  */
 function session(overrides: Partial<Session> & { id: string }): Session {
@@ -45,7 +45,7 @@ const GRANDCHILD = session({
     spawnedAt: "2026-11-04T10:03:00.000Z",
 });
 
-describe("buildDelegationGraph — 父子与深度 (PLAN-0659 T1.4)", () => {
+describe("buildDelegationGraph — 父子与深度", () => {
     it("projects sessions into a parent→child graph with DFS order and depth", () => {
         const graph = buildDelegationGraph({
             sessions: [ROOT, CHILD_A, CHILD_B, GRANDCHILD],
@@ -123,7 +123,7 @@ describe("buildDelegationGraph — 父子与深度 (PLAN-0659 T1.4)", () => {
     });
 });
 
-describe("buildDelegationGraph — 状态 (PLAN-0659 T1.4)", () => {
+describe("buildDelegationGraph — 状态", () => {
     it("attaches derived-state child status by session id", () => {
         const graph = buildDelegationGraph({
             sessions: [ROOT, CHILD_A, CHILD_B],
@@ -162,7 +162,7 @@ describe("buildDelegationGraph — 状态 (PLAN-0659 T1.4)", () => {
     });
 });
 
-describe("formatDelegationBudget (PLAN-0659 T1.4)", () => {
+describe("formatDelegationBudget", () => {
     const usage = {
         rootSessionId: "root",
         usedSessions: 2,

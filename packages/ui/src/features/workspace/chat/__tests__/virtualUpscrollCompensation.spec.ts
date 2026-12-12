@@ -5,16 +5,15 @@ import type { useVirtualizer } from "@tanstack/vue-virtual";
 import { useVirtualMessageWindow } from "../composables/useVirtualMessageWindow";
 
 /**
- * task-259 / BL-340 —— 不变量守卫：**用户上滚时，首次测量的估算误差不得补进 scrollTop**。
+ * 不变量守卫：**用户上滚时，首次测量的估算误差不得补进 scrollTop**。
  *
- * 机制（逐腿读数见
- * internal/A03-xihe/evidence/2026-11-15-task259-upscroll-compensation/README.md）：
- * 库默认判据对**首次测量**不看滚动方向（`@tanstack/virtual-core` dist/esm/index.js:1017-1032），
+ * 机制：库默认判据对**首次测量**不看滚动方向
+ * （`@tanstack/virtual-core` dist/esm/index.js:1017-1032），
  * 于是上滚时新挂载行的 160 → 675/314 估算差（+515/+154）被补进 scrollTop，抵消用户上滚。
  * 本守卫钉的是我们交给库的钩子契约（`shouldAdjustScrollPositionOnItemSizeChange`，
- * 实例级公开字段 index.d.ts:135），不是端到端结果 —— 端到端另有 bl316/bl340 与探针。
+ * 实例级公开字段 index.d.ts:135），不是端到端结果 —— 端到端由 MessageListVirtual 的上滚用例覆盖。
  *
- * 判别力由**双向隔离变异**提供（D-1635）：去掉钩子 ⇒ 本文件红；恢复 ⇒ 绿；
+ * 判别力由**双向隔离变异**提供：去掉钩子 ⇒ 本文件红；恢复 ⇒ 绿；
  * 只去掉 250ms 意图窗 ⇒ 第 5/6 例红（小步长下库 scrollDirection 会退回 null）。
  *
  * 只包一层 useVirtualizer 捕获实例，库本体仍是真实实现（不替身库行为）。
@@ -59,7 +58,7 @@ vi.mock("@tanstack/vue-virtual", async (importOriginal) => {
 
 const OFFSET = 40_000;
 
-describe("useVirtualMessageWindow · 上滚补偿契约（task-259）", () => {
+describe("useVirtualMessageWindow · 上滚补偿契约", () => {
     const mounted: Array<ReturnType<typeof mount>> = [];
 
     afterEach(() => {

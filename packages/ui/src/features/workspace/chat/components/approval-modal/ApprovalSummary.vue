@@ -52,7 +52,7 @@ const originLabels: Record<ApprovalRequestOrigin, string> = {
     agent_relay: "chat.approvalOriginAgentRelay",
 };
 
-/** Durable provenance badge (PLAN-0371); unknown/missing/null values render nothing. */
+/** Durable provenance badge; unknown, missing or null values render nothing. */
 const originLabel = computed(() => {
     const origin = props.approval.origin;
     if (!origin) return "";
@@ -129,7 +129,7 @@ const targetDisplay = computed(() => target.value.trim() || t("chat.approvalTarg
 
 type ApprovalDisplayState = "pending" | "decided" | "expired" | "dispatch_unknown";
 
-/** task-2283: four mutually exclusive badge states; approved/rejected share "decided". */
+/** Four mutually exclusive badge states; approved/rejected share "decided". */
 const displayState = computed<ApprovalDisplayState>(() => {
     switch (props.approval.state) {
         case "approved":

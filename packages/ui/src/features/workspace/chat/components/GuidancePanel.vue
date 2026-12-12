@@ -39,7 +39,7 @@ const canSubmit = computed(() => {
 const showInput = computed(() => isActiveRun.value);
 
 /**
- * task-1814：没有指导、没有错误且当前 run 已结束时，整块面板压成一行。
+ * 没有指导、没有错误且当前 run 已结束时，整块面板压成一行。
  * 运行中的输入面（showInput）和任何错误态仍保持完整体，避免把可操作信息一起折叠。
  */
 const compact = computed(

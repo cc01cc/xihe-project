@@ -1,6 +1,6 @@
 /**
  * composer 的斜杠命令执行：`/help` 本地面板、`/clear` 清稿、`/export` 下载、`/compact` 压缩。
- * 来源：InputArea.vue（task-1584 结构拆分，命令分派与错误文案原样搬迁，无行为变更）。
+
  */
 import type { Ref } from "vue";
 import { useI18n } from "vue-i18n";
@@ -53,7 +53,7 @@ export function useComposerCommands(deps: {
     }
 
     /**
-     * PLAN-0635 M3: `/export` = a real download. The registry decides whether the command may run;
+     * `/export` is a real download. The registry decides whether the command may run;
      * the artifact itself comes from `GET /sessions/{id}/export?branchId=` as `text/markdown`.
      */
     async function downloadSessionExport(): Promise<void> {
@@ -76,7 +76,7 @@ export function useComposerCommands(deps: {
             anchor.remove();
         } catch (error) {
             logCommandFailure({ command: "/export", sessionId: deps.sessionId() }, error);
-            // task-755：本地化文案 + 稳定错误码；英文 detail 只留在 logCommandFailure 的诊断记录里。
+            // 本地化文案与稳定错误码；英文 detail 只留在 logCommandFailure 的诊断记录里。
             toast.error(causeErrorToastText(t, error, t("chat.commands.failed")));
         } finally {
             // The click has already handed the blob to the browser; a leaked object URL would pin the
@@ -85,7 +85,7 @@ export function useComposerCommands(deps: {
         }
     }
 
-    /** PLAN-0635 M3: `/compact` reuses the existing manual-compaction endpoint (body needs `branchId`). */
+    /** `/compact` reuses the existing manual-compaction endpoint (body needs `branchId`). */
     async function compactSessionContext(): Promise<void> {
         const branchId = chatStore.getSelectedBranchId(deps.sessionId());
         if (!branchId) {

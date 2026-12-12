@@ -9,7 +9,7 @@ import { checkpointReasonKey, checkpointReasonTitle } from "../../checkpoint-rea
 import type { WorkspaceCheckpointRevertCounts } from "../../../../types";
 
 /**
- * PLAN-0339: workspace slice marker rendered beside a message. The marker is a compact
+ * Workspace slice marker rendered beside a message. The marker is a compact
  * conversation entry; the full history lives in the workspace changes panel.
  */
 const props = defineProps<{

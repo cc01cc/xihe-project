@@ -4,7 +4,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/component
 import type { ErrorRecoveryAction, ErrorRecoveryActionId } from "../../../../lib/errorRecovery";
 
 /**
- * Wave 4 / task-2284: the shared first-screen shape for recoverable chat errors.
+ * The shared first-screen shape for recoverable chat errors.
  *
  * The visible row only carries what happened, where to click and the executable
  * fallback. The stable code, technical target and raw detail are rendered only after

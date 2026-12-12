@@ -1,16 +1,16 @@
 <script setup lang="ts">
 /**
- * 2026-11-04 用户裁定（DSH 式过程渲染，Step 1）：思考 / 推理 / 工具调用 / refusal 统一成
- * **单行可折叠 chip** —— `[icon] label ｜ 截断摘要 ｜ 右侧耗时徽标 + 状态文字 + chevron`。
+ * 过程行渲染：思考、推理、工具调用与 refusal 统一成单行可折叠 chip ——
+ * `[icon] label ｜ 截断摘要 ｜ 右侧耗时徽标 + 状态文字 + chevron`。
  *
  * - 默认折叠；只有给了默认 slot（展开体）且 `expandable` 才渲染 chevron 与可点行为；
- * - 失败态（failed / refused）在**折叠行上**就有颜色 + 文字（`failed` ⇒ 红色 label + `data-failed`），
+ * - 失败态（failed / refused）在折叠行上就有颜色与文字（`failed` ⇒ 红色 label + `data-failed`），
  *   不必展开才知道；
  * - 纯展示组件：不做 i18n、不碰业务状态；`expanded` 可 v-model 受控（ToolCallCard 用它保留
- *   "有 diagnostics 时自动展开" 的 PLAN-0349/0649 行为）。
+ *   「有 diagnostics 时自动展开」的行为）。
  *
- * 前瞻（Step 2 已落地）：`actor` = 该过程行的产出主体（PLAN-0659 T1.2），由主线程按
- * 「线程是否混主体」决定传不传（单主体线程不重复刷身份）；徽标颜色中立，靠首字母 + 名字。
+ * `actor` = 该过程行的产出主体，由主线程按「线程是否混主体」决定传不传（单主体线程不重复刷
+ * 身份）；徽标颜色中立，靠首字母与名字区分。
  */
 import { computed, useSlots } from "vue";
 import { ChevronDown } from "@lucide/vue";
@@ -52,7 +52,7 @@ const props = withDefaults(
         testid?: string;
         /** 折叠按钮 testid（默认 `process-row-toggle`；ToolCallCard 传 `tool-card-toggle`）。 */
         toggleTestid?: string;
-        /** PLAN-0659 T1.2：产出主体徽标（首字母 + 名字）。缺省 = 不标注（单主体线程）。 */
+        /** 产出主体徽标（首字母 + 名字）。缺省 = 不标注（单主体线程）。 */
         actor?: ProcessRowActor;
         /** Run-local step number. The row keeps a fixed column so #9/#10 do not shift the rest. */
         step?: number;
@@ -134,7 +134,7 @@ function toggle(): void {
             >
             <span v-else class="min-w-0 flex-1" />
             <!--
-                PLAN-0659 T1.2：产出主体徽标。颜色中立（不新增色值）：首字母圆点 + 名字，
+                产出主体徽标。颜色中立（不新增色值）：首字母圆点加名字，
                 `kind`/`principalId` 只进 data-* 供断言与排障；名字用 `title` 兜住截断。
             -->
             <span
@@ -146,14 +146,9 @@ function toggle(): void {
                 :data-actor-kind="actor.kind"
             >
                 <!--
-                    task-292 / D-1142 ③：下列读数钉在 **3.5px 栅格时代**（当时 --spacing = 3.5px）：
-                    直径 size-3.5 = 3.5 × 3.5 = **12.25px** 装不下 1 个汉字。实测（Range API，见
-                    task-292 证据）：contentBox 12.25 减左右边框各 0.67 ⇒ 可用 10.92px，而「架」字
-                    12px、「H」9.02px ⇒ **CJK 必裁**；size-4（4 × 3.5 = 14px，可用 12.67px）才装得下
-                    12px 的 CJK 首字。注意 3.5 与 4 都不是 px 而是 --spacing 的单位数。
-                    D-1842 后 --spacing = 4px ⇒ 同一对类今天是 **14px / 16px**（3.5 ⇒ 14、4 ⇒ 16），
-                    上面 12.25 / 10.92 / 14 都是历史读数、**不是现值**。现值下 14px 与当年选中的
-                    size-4 同值 ⇒ 这个修复在 4px 栅格上可能已可回退（属行为变更，未在本卡处理）。
+                    首字母圆点用 `size-4`：`size-3.5` 的内容盒扣掉左右边框后不足 12px，
+                    12px 的 CJK 首字会被裁掉。两个值都是 `--spacing` 的单位数而非 px，
+                    改栅格时随之变化。
                 -->
                 <span
                     class="flex size-4 shrink-0 items-center justify-center rounded-full border bg-muted text-xs leading-none font-medium text-foreground"

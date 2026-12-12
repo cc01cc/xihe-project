@@ -3,7 +3,7 @@ import type { SessionParticipantView } from "../../../../types/participant";
 import { mentionParticipantIds, resolveDelivery } from "../deliveryView";
 
 /**
- * PLAN-0659 T1.3：投递语义展示的纯函数面。
+ * 投递语义展示的纯函数面。
  *
  * 钉三件事：① TO/CC 只认 durable `Message.delivery.to[]/cc[]`，花名册里没有的 id 不渲染；
  * ② @ 从正文 + 花名册重建，长名优先、只认完整 token；③ 三态去重（@ 不再重复进抄送）。
@@ -54,7 +54,7 @@ const VIEWER: SessionParticipantView = {
 
 const ROSTER = [OWNER, MEMBER, ALPHA, VIEWER];
 
-describe("mentionParticipantIds (PLAN-0659 T1.3)", () => {
+describe("mentionParticipantIds", () => {
     it("resolves @display-name tokens against the roster", () => {
         expect(mentionParticipantIds("请 @Member Two 看一下 @Agent Alpha", ROSTER)).toEqual([
             "part-member",
@@ -80,7 +80,7 @@ describe("mentionParticipantIds (PLAN-0659 T1.3)", () => {
     });
 });
 
-describe("resolveDelivery (PLAN-0659 T1.3)", () => {
+describe("resolveDelivery", () => {
     const base = { role: "user" as const, unknownNameLabel: "未知用户", roster: ROSTER };
 
     it("resolves a wire mention followed by a separator without an unresolved marker", () => {
@@ -109,7 +109,7 @@ describe("resolveDelivery (PLAN-0659 T1.3)", () => {
     });
 
     it("renders mention-only delivery for history messages (rebuilt from the body)", () => {
-        // 历史消息没有 delivery（BL-239）：只重建 @，TO/CC 不猜。
+        // 历史消息没有 delivery：只重建 @，TO/CC 不猜。
         expect(resolveDelivery({ ...base, content: "@Agent Alpha 继续" })).toEqual({
             to: [],
             mentions: ["Agent Alpha"],
@@ -154,7 +154,7 @@ describe("resolveDelivery (PLAN-0659 T1.3)", () => {
         });
     });
 
-    describe("durable delivery (PLAN-0665 M2 / V120)", () => {
+    describe("durable delivery", () => {
         it("renders durable to/cc arrays with multiple targets", () => {
             const resolved = resolveDelivery({
                 ...base,
@@ -196,11 +196,11 @@ describe("resolveDelivery (PLAN-0659 T1.3)", () => {
 });
 
 /**
- * PLAN-0684（D-183 / B3 历史口径）：HUMAN echo 切 username 后，历史正文里的
+ * HUMAN echo 切 username 后，历史正文里的
  * `@旧显示名` 按**当前**名册重建时自然失配 —— 不崩、不命中、不把 id/UUID 上屏。
  * 「不重写历史正文」由读侧重建保证：这里断言重建结果为空，而不是去改消息文本。
  */
-describe("legacy @old-display-name after D-183 (PLAN-0684)", () => {
+describe("legacy @old-display-name after", () => {
     // 切换后的 echo = username：名册里没有旧的显示名（如 "陆星"）。
     const USERNAME_ROSTER: SessionParticipantView[] = [
         { ...OWNER, displayName: "owner_one" },
@@ -237,13 +237,13 @@ describe("legacy @old-display-name after D-183 (PLAN-0684)", () => {
     });
 });
 
-// ── task-66①（D-1884-B）：未解析的 @token 走既有投递投影 ─────────────────────
+// 未解析的 @token 走既有投递投影。
 /**
  * 钉四件事：① 只有 unresolved 也必须出投影（agent 正文就是这形状：没有 TO/CC，却点了个空名字）；
  * ② 原文 token **不参与**花名册解析——它是不可信文本，不是 id，也不是显示名；
  * ③ 空/非字符串的载荷不进名单（CP 不造空标记，坏载荷不崩）；④ 上限 20 与契约 maxItems 同口径。
  */
-describe("unresolved mention projection (task-66①)", () => {
+describe("unresolved mention projection", () => {
     const base2 = {
         content: "请把下一步交给 @ewLeadXYZ",
         role: "assistant" as const,

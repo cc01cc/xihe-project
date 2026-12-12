@@ -110,7 +110,7 @@ beforeEach(() => {
     } as never);
 });
 
-describe("useChatProviderBinding · task-1741 auto-bind", () => {
+describe("useChatProviderBinding · auto-bind", () => {
     it("offers auto-bind only when the profile resolves to one enabled READY chat connection", async () => {
         const config = useConfigStore();
         config.providerConnections = [connection()];
@@ -148,7 +148,7 @@ describe("useChatProviderBinding · task-1741 auto-bind", () => {
         wrapper.unmount();
     });
 
-    it("task-2284: treats a filled Agent default as ready only when its chat connection is READY", async () => {
+    it("treats a filled Agent default as ready only when its chat connection is READY", async () => {
         const participants = useSessionParticipantsStore();
         participants.participants = [
             participant({
@@ -182,7 +182,7 @@ describe("useChatProviderBinding · task-1741 auto-bind", () => {
         wrapper.unmount();
     });
 
-    it("task-2284: fails open when the connection roster cannot be loaded", async () => {
+    it("fails open when the connection roster cannot be loaded", async () => {
         const participants = useSessionParticipantsStore();
         participants.participants = [
             participant({
@@ -205,7 +205,7 @@ describe("useChatProviderBinding · task-1741 auto-bind", () => {
         wrapper.unmount();
     });
 
-    it("task-2284: fails open when the Agent provider is absent from visible connections", async () => {
+    it("fails open when the Agent provider is absent from visible connections", async () => {
         const participants = useSessionParticipantsStore();
         participants.participants = [
             participant({
@@ -361,7 +361,7 @@ describe("useChatProviderBinding · task-1741 auto-bind", () => {
         wrapper.unmount();
     });
 
-    it("task-2284: stores the pending question before leaving for model settings", async () => {
+    it("stores the pending question before leaving for model settings", async () => {
         const { wrapper, binding } = mountBinding();
         binding.pendingProviderBindingSend.value = ["original question"];
 

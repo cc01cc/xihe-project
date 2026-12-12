@@ -191,7 +191,7 @@ function mountModal(props: {
     canClassify?: boolean;
     resolvedElsewhere?: boolean;
 }) {
-    // PLAN-0676 T3：审批反馈草稿属于父层；测试挂载需模拟 v-model:draft 回写。
+    // 审批反馈草稿属于父层；测试挂载需模拟 v-model:draft 回写。
     const Host = defineComponent({
         props: Object.keys(props),
         emits: ["approve", "reject", "dismiss"],
@@ -585,7 +585,7 @@ describe("ApprovalModal", () => {
     });
 
     /**
-     * task-2187：三种策略来源互斥，每张卡只能命中一句结论。
+     * 三种策略来源互斥，每张卡只能命中一句结论。
      * 显式命中不能再出现「未命中显式规则」，兜底也不能再出现「命中规则」。
      */
     it("states exactly one policy conclusion per source (explicit / default / builtin)", () => {
@@ -678,11 +678,11 @@ describe("ApprovalModal", () => {
     });
 
     /**
-     * task-902: `policy.actionClass` comes from CP and is canonical (`action:delete`).
+     * `policy.actionClass` comes from CP and is canonical (`action:delete`).
      * The delete tier gate must still fire; removing the normalization turns this red.
      * `unclassified` is a UI sentinel, not a CP atom, so it must keep matching verbatim.
      */
-    it("treats canonical action:delete as the delete tier gate (task-902)", () => {
+    it("treats canonical action:delete as the delete tier gate", () => {
         const wrapper = mountModal({
             approval: {
                 ...baseApproval,
@@ -853,7 +853,7 @@ describe("ApprovalModal", () => {
         expect(wrapper.emitted("approve")).toHaveLength(1);
     });
 
-    // PLAN-0752 T5.1（task-95）：i18n 脚本扫出的**真实缺陷** —— 这句曾写成 `chat.*` 前缀，而键其实在
+    // i18n 脚本扫出的**真实缺陷** —— 这句曾写成 `chat.*` 前缀，而键其实在
     // `workspace.*`，于是「另一窗口已处理」时用户看到的是裸 key。断言渲染的是文案、不是 key 本身。
     it("renders the draft-kept copy, not the raw i18n key, when resolved elsewhere", async () => {
         const wrapper = mountModal({
@@ -1010,7 +1010,7 @@ describe("ApprovalModal", () => {
     });
 });
 
-describe("ApprovalModal reuse-tier gating (PLAN-0328 T1.7)", () => {
+describe("ApprovalModal reuse-tier gating", () => {
     it("offers once, session and saved for structured non-delete tools with no gate reason", () => {
         const wrapper = mountModal({ approval: { ...baseApproval, policy }, show: true });
 
@@ -1121,7 +1121,7 @@ describe("ApprovalModal reuse-tier gating (PLAN-0328 T1.7)", () => {
     });
 });
 
-describe("ApprovalModal unclassified classification (PLAN-0328 T1.14)", () => {
+describe("ApprovalModal unclassified classification", () => {
     beforeEach(() => {
         vi.mocked(api.upsertPolicyToolFace).mockReset();
     });
@@ -1227,7 +1227,7 @@ describe("ApprovalModal unclassified classification (PLAN-0328 T1.14)", () => {
 
         expect(wrapper.find('[data-testid="approval-classifying"]').exists()).toBe(true);
         expect(wrapper.find('[data-testid="approval-classify-error"]').exists()).toBe(true);
-        // task-45：分类失败提示只放可读文案；码与 CP 英文 detail 不再直出（改前 `toContain("FORBIDDEN")`
+        // 分类失败提示只放可读文案；码与 CP 英文 detail 不再直出（改前 `toContain("FORBIDDEN")`
         // 把缺陷钉成了契约）。
         const classifyErrorText = wrapper.find('[data-testid="approval-classify-error"]').text();
         expect(classifyErrorText).not.toContain("FORBIDDEN");
@@ -1415,7 +1415,7 @@ describe("ApprovalModal unclassified classification (PLAN-0328 T1.14)", () => {
     });
 });
 
-describe("ApprovalModal guard advice (PLAN-0625 G, D25-04)", () => {
+describe("ApprovalModal guard advice", () => {
     const hooks = {
         version: 1,
         advisors: [
@@ -1462,18 +1462,18 @@ describe("ApprovalModal guard advice (PLAN-0625 G, D25-04)", () => {
     });
 
     /**
-     * task-75: the save-rule preview rows must not let a long dd squeeze the dt label.
+     * the save-rule preview rows must not let a long dd squeeze the dt label.
      *
-     * Measured on the real page (mock lane 5199, .local/task75 harness, 1920x1080):
-     *   资源范围 dd padded to 320 chars -> dt 21.86x76.75, 4 rendered lines (label broken up)
-     *   with shrink-0 only             -> dt 48x19.19, but the row stays 76.75 tall
-     *   with both guards               -> dt 48x19.19, row 57.56 (only the dd wraps)
+     * Measured on the real page (mock lane 5199, .local/ harness, 1920x1080):
+     *  资源范围 dd padded to 320 chars -> dt 21.86x76.75, 4 rendered lines (label broken up)
+     * with shrink-0 only -> dt 48x19.19, but the row stays 76.75 tall
+     * with both guards -> dt 48x19.19, row 57.56 (only the dd wraps)
      * 动作类别 collapses at a 49-char actionClass and the tool-face form accepts 64.
      * 效果 is a fixed 2-char word (a 32-char dd already collapses it, which nothing can produce)
-     *   and is deliberately NOT guarded -- adding the class everywhere is what this card rejects.
-     *   Its absence is asserted so the tiering cannot silently drift into "guard all rows".
+     *  and is deliberately NOT guarded -- adding the class everywhere is what this card rejects.
+     *  Its absence is asserted so the tiering cannot silently drift into "guard all rows".
      */
-    it("guards exactly the save-rule preview rows whose dd can be long (task-75)", async () => {
+    it("guards exactly the save-rule preview rows whose dd can be long", async () => {
         const wrapper = mountModal({ approval: { ...baseApproval, policy }, show: true });
         await wrapper.find('[data-testid="approval-save-rule"]').trigger("click");
 

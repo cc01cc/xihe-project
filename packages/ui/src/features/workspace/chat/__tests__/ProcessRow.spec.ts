@@ -9,8 +9,8 @@ import ProcessRow from "../components/ProcessRow.vue";
  * 思考 / 推理 / 工具调用 / refusal 共用它。本 spec 钉四件事：
  * ① 默认折叠、点击/`aria-expanded` 切换；② 失败态在折叠行上就有颜色 + `data-failed`；
  * ③ `testid`/`toggle-testid` 可由调用方覆盖（ToolCallCard 用 `tool-card-toggle`）；
- * ④ actor 徽标（PLAN-0659 T1.2）：给 `actor` 就渲染首字母 + 名字 + `data-actor-*`；
- *    不给（单主体线程）就完全不渲染 —— 是否传由调用方按线程主体数决定。
+ * ④ actor 徽标：给 `actor` 就渲染首字母 + 名字 + `data-actor-*`；
+ *  不给（单主体线程）就完全不渲染 —— 是否传由调用方按线程主体数决定。
  */
 describe("ProcessRow", () => {
     it("renders a single collapsed row with label, summary, meta and status", () => {

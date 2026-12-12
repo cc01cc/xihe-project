@@ -1,6 +1,6 @@
 /**
  * 委派（delegation spawn）的表单状态、202 审批挂起与批准后重放。
- * 来源：InputArea.vue（task-1584 结构拆分，状态机与幂等键语义原样搬迁，无行为变更）。
+
  */
 import { ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
@@ -57,7 +57,7 @@ export function useDelegationSpawn(deps: {
     }
 
     /**
-     * PLAN-0655 T1.4: POST /delegation-spawn with a stable Idempotency-Key per attempt. 201 finishes
+     * POST /delegation-spawn with a stable Idempotency-Key per attempt. 201 finishes
      * the delegation; 202 parks it behind the existing approval flow (CP already emits the SSE
      * approval_request on this session, so the normal approval card renders it) and the watcher below
      * replays with the grant header once the card resolves it.
@@ -87,7 +87,7 @@ export function useDelegationSpawn(deps: {
             delegationPending.value = null;
             delegationOpen.value = false;
             void refreshDelegationBudget();
-            // T1.5: answer.childSessionId / rootSessionId feed the session tree + badge surface.
+            // `answer.childSessionId` / `rootSessionId` feed the session tree and the badge surface.
         } catch (error) {
             logger.error("delegation spawn failed", error);
             toast.error(t("chat.delegation.submitFailed"));

@@ -22,9 +22,9 @@ const mockedApi = vi.mocked(api, true);
 const WORKSPACE_ID = "ws-delegation-1";
 
 /**
- * task-905: CP materializes canonical `action:` atom names (task-835), but this composable
- * compared the bare `SPAWN_AGENT` string. Unlike the task-902 path it does not read the
- * auth-store atom sets, so the comparison has to normalize at this read boundary too.
+ * CP materializes canonical `action:` atom names, but the wire may also carry the bare
+ * `SPAWN_AGENT` string. This composable does not read the auth-store atom sets, so the comparison
+ * has to normalize at its own read boundary too.
  */
 function probe() {
     const snapshot = { canDelegate: false };
@@ -59,17 +59,17 @@ describe("useDelegationPermission atom names", () => {
         vi.clearAllMocks();
     });
 
-    it("enables delegation for the canonical action:SPAWN_AGENT projection (task-905)", async () => {
+    it("enables delegation for the canonical action:SPAWN_AGENT projection", async () => {
         expect(await canDelegateWith([{ actionClass: "action:SPAWN_AGENT", resource: "*" }])).toBe(
             true,
         );
     });
 
-    it("keeps legacy bare SPAWN_AGENT working (task-905)", async () => {
+    it("accepts a bare SPAWN_AGENT atom as the canonical action", async () => {
         expect(await canDelegateWith([{ actionClass: "SPAWN_AGENT", resource: "*" }])).toBe(true);
     });
 
-    it("never treats a capability atom as the SPAWN_AGENT action atom (task-905)", async () => {
+    it("never treats a capability atom as the SPAWN_AGENT action atom", async () => {
         expect(await canDelegateWith([{ actionClass: "cap:workspace:admin", resource: "*" }])).toBe(
             false,
         );

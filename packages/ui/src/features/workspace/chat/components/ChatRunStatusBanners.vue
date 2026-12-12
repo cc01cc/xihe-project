@@ -3,12 +3,10 @@ import { useI18n } from "vue-i18n";
 import type { SessionStreamState } from "../composables/useSSE.ts";
 
 /**
- * PLAN-292 M3 (C3)：run recovery banner（task-1098 从 `ChatPanel.vue` 逐字外移）。
- * 位置保持在 derived-state 面板之前，与拆分前一致。
+ * run recovery banner 与会话流状态带。位置固定在 derived-state 面板之前。
  *
- * task-1956：会话流状态是本会话 SSE 的独立状态，不复用 run recovery 的文案、testid
- * 或操作。`connected` 不渲染；`reconnecting` 只说明自动重试；`disconnected` 才给
- * 唯一的手动重连入口。
+ * 会话流状态是本会话 SSE 的独立状态，不复用 run recovery 的文案、testid 或操作。
+ * `connected` 不渲染；`reconnecting` 只说明自动重试；`disconnected` 才给唯一的手动重连入口。
  */
 defineProps<{
     recovery: { message: string } | null;

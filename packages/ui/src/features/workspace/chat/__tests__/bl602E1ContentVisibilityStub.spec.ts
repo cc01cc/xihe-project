@@ -1,28 +1,27 @@
-// timeout-exempt: E1 需 9 格 × 300 帧真实 rAF（≈16 ms/帧）采样，单格预算 180 s；判据与理由见证据包 §E1
+// timeout-exempt: 九格（三臂 × 三 seed）× 300 帧真实 rAF（≈16 ms/帧）采样，单格预算 180 s。
 /**
- * BL-602 / task-12 —— E1：`content-visibility:auto` 高度翻转 × 库首次测量补偿的**桩模型自持环**判别。
+ * `content-visibility:auto` 高度翻转 × 库首次测量补偿的**桩模型自持环**判别。
  *
- * 证据与预注册判据（先读它，本文件只是执行体）：
- *   internal/A03-xihe/evidence/2026-11-12-bl602-rootcause/README.md §4 E1
+ * 判据全在文件内（常量与断言文字），本文件是执行体。
  *
- * 方法学硬约束（Lead 2026-11-12 加，防自证）：
- * ① 本文件的 `offsetHeight/getBoundingClientRect` 桩是**按 M2 假设造的** ⇒ 本实验最多只能证明
- *    「M2 机制在桩模型下能产生该量级位移」，**不得**据此声称「BL-602 根因已定」；
- * ② 桩的每一条行为都在证据包「桩行为 ↔ 已知事实」表里对应到 file:line 或文档，凭直觉加的行为必须标注；
- * ③ 阴性结果不是测试失败：本文件只断言**桩自身是否按设计生效**（arm A 必须发生高度翻转、arm B 必须不发生）
- *    与 9 格读数是否齐全；判定（准入/不准入）由证据包按预注册规则人工执行 —— 一条"阴性就变红"的判据会被绕过。
+ * 方法学硬约束（防自证）：
+ * ① 本文件的 `offsetHeight/getBoundingClientRect` 桩是**按待验证机制造的** ⇒ 本实验最多只能证明
+ * 「该机制在桩模型下能产生该量级位移」，**不得**据此声称真机根因已定；
+ * ② 桩的每一条行为都必须对应已知事实（源码 file:line 或文档），凭直觉加的行为必须标注；
+ * ③ 阴性结果不是测试失败：本文件只断言**桩自身是否按设计生效**（flip 臂必须发生高度翻转、constant 臂必须不发生）
+ *  与九格读数是否齐全；准入判定按采集前定下的规则人工执行 —— 一条"阴性就变红"的判据会被绕过。
  *
  * 三条臂（同一份测试，只切 `offsetHeight/getBoundingClientRect` 的模型）：
- *   flip     = 行高按"是否靠近视口"在 160 px（contain-intrinsic-size:auto 10rem）与实测 45–90 px 间翻转
- *   constant = 行高恒定（无翻转）—— M2 的对照
- *   zero     = offsetHeight 恒 0（= 今天 jsdom 的现状）—— 库测量路径全死，当前基线
+ * flip = 行高按"是否靠近视口"在 160 px（contain-intrinsic-size:auto 10rem）与实测 45–90 px 间翻转
+ * constant = 行高恒定（无翻转）—— flip 的对照
+ * zero = offsetHeight 恒 0（jsdom 的现状）—— 库测量路径全死，当前基线
  *
- * 隔离声明（桩有意让 W1/W3 静默，只留 W6）：
- * - 所有元素 `getBoundingClientRect().top` 固定 0 ⇒ provider 二次锚定（`restorePrependedAnchor`）与
- *   `restoreAnchor` 的 delta 恒为 0 ⇒ W3/W2 在本实验里不写 scrollTop（证据包 §2 的 W2/W3）；
- * - jsdom 无 ResizeObserver ⇒ `handleResize`（W4 贴底跟随）**不可能触发** ⇒ M4 不在本实验判据内；
- * - 因此本实验若观察到持续写，来源只能是 W6（`@tanstack/virtual-core@3.19.7` `resizeItem` 的
- *   首次测量补偿）+ W1（prepend 同帧补偿，只发生在 prepend 帧）。
+ * 隔离声明（桩有意让锚点恢复与贴底跟随静默，只留两条写源）：
+ * - 所有元素 `getBoundingClientRect.top` 固定 0 ⇒ provider 的 `preserve-scroll-on-prepend`
+ *  与 `captureAnchor/restoreAnchor` 算出的 delta 恒为 0 ⇒ 它们在本实验里不写 scrollTop；
+ * - jsdom 无 ResizeObserver ⇒ `handleResize`（贴底跟随）**不可能触发** ⇒ 不在本实验判据内；
+ * - 因此本实验若观察到持续写，来源只能是 `@tanstack/virtual-core@3.19.7` 的 `resizeItem`
+ *  首次测量补偿，加 prepend 同帧补偿（只发生在 prepend 帧）。
  */
 import { describe, expect, it } from "vitest";
 import { nextTick } from "vue";
@@ -33,18 +32,18 @@ import MessageList from "../components/MessageList.vue";
 import type { Message } from "../../../../types";
 
 /* ------------------------------------------------------------------ */
-/* 预注册常量（与证据包 §4 E1 逐项对应，改它们等于改判据）              */
+/* 预注册常量（与下面的臂定义逐项对应，改它们等于改判据） */
 /* ------------------------------------------------------------------ */
 
 /** 与 `MessageScrollerItem.vue:32` 的 `contain-intrinsic-size:auto 10rem` 同值（10rem = 160 px）。 */
 const INTRINSIC_HEIGHT = 160;
-/** 与 `MessageList.vue:314` 的 fallback 同量级；实测短行 ~45 px（BL-603 结案读数）。 */
+/** 与 `MessageList.vue:314` 的 fallback 同量级；实测短行 ~45 px（结案读数）。 */
 const BASE_HEIGHT_MIN = 45;
 const BASE_HEIGHT_MAX = 90;
 const VIEWPORT_HEIGHT = 640;
 /**
  * "靠近视口"的判定带宽（= 1 屏）。真实 Chrome 用视口相关边距，本桩取保守固定值并在此声明。
- * **这是全实验唯一没有出处的参数**（证据包 §8.1）⇒ 必须做 320/640/1280 三档敏感度扫描：
+ * **这是全实验唯一没有出处的参数** ⇒ 必须做 320/640/1280 三档敏感度扫描：
  * 用 `XH_BL602_E1_BAND=320|640|1280` 分别跑一次同一 spec；默认 640 = 预注册主档。
  */
 const DEFAULT_FLIP_BAND = 640;
@@ -58,7 +57,7 @@ type Arm = "flip" | "constant" | "zero";
 const ARMS: readonly Arm[] = ["flip", "constant", "zero"];
 
 /* ------------------------------------------------------------------ */
-/* 夹具                                                                */
+/* 夹具 */
 /* ------------------------------------------------------------------ */
 
 const i18n = createI18n({
@@ -191,7 +190,7 @@ async function runCell(arm: Arm, seed: number): Promise<Cell> {
 
     let viewport: HTMLElement | null = null;
 
-    // 桩：几何。所有 rect.top 固定 0（有意隔离 W2/W3，见文件头「隔离声明」）。
+    // 桩：几何。所有 rect.top 固定 0（有意隔离锚点恢复，见文件头「隔离声明」）。
     Element.prototype.getBoundingClientRect = function getBoundingClientRect(this: Element) {
         const element = this as HTMLElement;
         const rawIndex = element.dataset.virtualIndex;
@@ -439,7 +438,7 @@ async function runCell(arm: Arm, seed: number): Promise<Cell> {
     }
 }
 
-describe("BL-602 E1：content-visibility 高度翻转 × 库首测补偿（桩模型）", () => {
+describe("content-visibility 高度翻转 × 库首测补偿（桩模型）", () => {
     for (const arm of ARMS) {
         for (const seed of SEEDS) {
             it(`arm=${arm} seed=${seed}：采集 ${FRAMES} 帧读数`, async () => {
@@ -449,7 +448,7 @@ describe("BL-602 E1：content-visibility 高度翻转 × 库首测补偿（桩�
         }
     }
 
-    it("9 格读数齐全并打印判定表（判定由证据包按预注册规则执行）", async () => {
+    it("九格读数齐全并打印判定表（判定按采集前定下的规则执行）", async () => {
         expect(CELLS.length, "3 臂 × 3 seed 必须各采集一格").toBe(ARMS.length * SEEDS.length);
         const table = CELLS.map((cell) => ({
             arm: cell.arm,
@@ -464,7 +463,7 @@ describe("BL-602 E1：content-visibility 高度翻转 × 库首测补偿（桩�
             "行最远越带(px)": Math.round(cell.maxOutOfBandDistance),
             翻转结构可达: cell.flipReachable,
         }));
-        // 判定规则（预注册，见证据包 §4 E1）：A 臂 3 seed 全部达标 且 B/C 臂全部达标 ⇒ M2 准入。
+        // 判定规则（预注册）：flip 臂 3 seed 全部达标，且 constant/zero 臂全部达标 ⇒ 机制准入。
         const flipCells = CELLS.filter((cell) => cell.arm === "flip");
         const controlCells = CELLS.filter((cell) => cell.arm !== "flip");
         const admitted =
@@ -493,7 +492,7 @@ describe("BL-602 E1：content-visibility 高度翻转 × 库首测补偿（桩�
         );
         const outputPath = process.env.XH_BL602_E1_OUT;
         if (outputPath) {
-            // 证据目录消费的可选出口（未设 env 时只打印，不落盘）。
+            // 可选出口：设了 env 才落盘，否则只打印。
             const fs = await import("node:fs");
             fs.writeFileSync(
                 outputPath,

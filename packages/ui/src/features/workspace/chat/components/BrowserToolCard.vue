@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * task-993: dedicated card for the four native browser tools.
+ * Dedicated card for the four native browser tools.
  *
  * The Runtime already bounds the snapshot text (8 000 chars) and inlines only a small
  * JPEG preview for screenshots; this card does not re-truncate or re-encode anything.

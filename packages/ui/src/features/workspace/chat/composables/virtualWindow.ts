@@ -1,10 +1,9 @@
 /**
- * PLAN-0670 M2d.2 —— 消息列表窗口化渲染的纯计算层（不碰 DOM、不碰 store）。
+ * 消息列表窗口化渲染的纯计算层（不碰 DOM、不碰 store）。
  *
- * 背景（PLAN-0670 实测）：`MessageList.vue` 全量渲染 `filteredMessages`，5k 条 ⇒ 102,940 DOM
- * 节点 / 16.8 FPS，20k 条直接渲染不出来。虚拟滚动把 DOM 压到常数级，但**不能改变交互语义**：
- * 向上滚动仍要能看到历史、新消息到达仍要贴底、搜索/跳转仍要能定位 —— 所以窗口计算必须可单测、
- * 锚定补偿必须显式（不靠肉眼）。
+ * 背景：全量渲染 `filteredMessages` 时，5k 条会产出十万级 DOM 节点并掉到十几 FPS，20k 条
+ * 直接渲染不出来。虚拟滚动把 DOM 压到常数级，但不能改变交互语义：向上滚动仍要能看到历史、
+ * 新消息到达仍要贴底、搜索与跳转仍要能定位 —— 所以窗口计算必须可单测、锚定补偿必须显式。
  *
  * 这里只做两件事：
  * 1. 给定每行高度（已测量）与滚动位置，算出应渲染的 `[start, end)` 与上下占位高度；
@@ -13,12 +12,11 @@
  * 行高未知时用 `fallbackHeight`（消息行典型高度），渲染后再用真实测量值修正；测量值进
  * `heights` map 后窗口计算自动收敛。
  *
- * PLAN-0753 M4（task-185）：生产窗口引擎已迁到 `@tanstack/vue-virtual`（`useVirtualMessageWindow`
- * 内部用 `useVirtualizer` 测量+滑窗），本文件保留两部分：
- * 1. 纯函数窗口计算 —— 作为库尚未接管时的**首帧/降级路径**（attach 后、jsdom 单测、库返回空窗口时），
- *    行为与本迁移前逐字节一致；
- * 2. `windowFromVirtualItems` —— 把 virtualizer 的 `VirtualItem[]` 映射成同一 `VirtualWindow` 形状，
- *    保证渲染层（占位 spacer 模型）不感知引擎切换。
+ * 生产窗口引擎是 `@tanstack/vue-virtual`（`useVirtualMessageWindow` 内部用 `useVirtualizer`
+ * 测量与滑窗），本文件保留两部分：
+ * 1. 纯函数窗口计算 —— 库尚未接管时的首帧与降级路径（attach 后、jsdom 单测、库返回空窗口时）；
+ * 2. `windowFromVirtualItems` —— 把 virtualizer 的 `VirtualItem[]` 映射成同一 `VirtualWindow`
+ *    形状，保证渲染层（占位 spacer 模型）不感知窗口引擎。
  */
 
 export interface VirtualWindow {
@@ -46,9 +44,9 @@ export interface ComputeVirtualWindowOptions {
     /**
      * 行间间距（px）—— 与内容容器的 `row-gap` 同源。
      *
-     * task-195 / D-1564：内容容器是 `flex flex-col gap-8`，gap 只存在于**相邻子节点**之间，
-     * 而占位 spacer 自己也是一个子节点 ⇒ 只补行高的 spacer 会随「渲染行数」变化而少算 gap，
-     * 使 `scrollHeight` 在窗口边界反复变化（实测 Δ=28px = 一个 gap）⇒ 底部边界每帧一次写。
+     * 内容容器是 `flex flex-col gap-8`，gap 只存在于相邻子节点之间，而占位 spacer 自己也是一个
+     * 子节点 ⇒ 只补行高的 spacer 会随渲染行数变化而少算 gap，使 `scrollHeight` 在窗口边界反复
+     * 变化（一个 gap 的差值足以让底部边界每帧写一次）。
      * 因此 spacer 的口径必须与渲染结构一致：每个被折叠行贡献 `行高 + gap`。
      */
     gap?: number;
@@ -144,14 +142,14 @@ export function scrollCompensation(prevTopPadding: number, nextTopPadding: numbe
 }
 
 /**
- * PLAN-0753 M4：把 virtualizer 的测量结果（measurementsCache）+ 我们自己的 scrollTop/viewportHeight
+ * 把 virtualizer 的测量结果（measurementsCache）加上我们自己的 scrollTop/viewportHeight
  * 映射成渲染层契约（占位 spacer 模型）。
  *
- * 为什么不用库的 getVirtualItems()：库里窗口依赖它自己的 scrollOffset，而 scrollOffset 由 observer
- * 异步写入（attach 后才注册、注册时不读初始偏移）——jsdom 单测与"attach 同帧写入 scrollTop"两条路径
- * 都会读到旧偏移。这里只取**测量事实**（每行 start/size，未测量的行由 estimateSize 兜底），
- * 窗口边界用我们自己的滚动读数计算，语义与迁移前 computeVirtualWindow 逐项对应：
- * - start/end = 可见区间外扩 overscan（与旧实现同一条 clamp 规则）；
+ * 为什么不用库的 getVirtualItems()：库里的窗口依赖它自己的 scrollOffset，而 scrollOffset 由
+ * observer 异步写入（attach 后才注册、注册时不读初始偏移）——jsdom 单测与「attach 同帧写入
+ * scrollTop」两条路径都会读到旧偏移。这里只取测量事实（每行 start/size，未测量的行由
+ * estimateSize 兜底），窗口边界用我们自己的滚动读数计算，与 `computeVirtualWindow` 逐项对应：
+ * - start/end = 可见区间外扩 overscan（同一条 clamp 规则）；
  * - topPadding = start 行顶部偏移；bottomPadding = 总高 − end 前一行底部。
  */
 export function windowFromMeasurements(

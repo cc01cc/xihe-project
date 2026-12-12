@@ -59,14 +59,14 @@ const props = withDefaults(
         message: Message;
         isStreaming?: boolean;
         branchBusy?: boolean;
-        /** PLAN-0631 D31-09: roster attribution; `undefined` renders no identity row. */
+        /** Roster attribution; `undefined` renders no identity row. */
         responder?: SessionParticipantView;
         /**
-         * PLAN-0659 T1.2：给**过程行**挂 actor 徽标。只在混主体线程为 true（单主体线程重复
+         * 给过程行挂 actor 徽标。只在混主体线程为 true（单主体线程重复
          * 标注同一个人是噪音）；消息身份行不受此开关影响（它一直按服务端归因渲染）。
          */
         showActor?: boolean;
-        /** PLAN-0659 T1.3：消息头投递语义，由列表解析成显示名后传入；`undefined` = 不渲染。 */
+        /** 消息头投递语义，由列表解析成显示名后传入；`undefined` = 不渲染。 */
         delivery?: ResolvedDelivery;
         /** Run 级重试只由 MessageList 选中的一条消息承载，避免同一 run 多次出现。 */
         showRetry?: boolean;
@@ -78,7 +78,7 @@ const props = withDefaults(
 const { t } = useI18n();
 
 /**
- * PLAN-0659 T1.2：该消息的产出主体。只从服务端归因派生（`responder`），没有归因就没有
+ * 该消息的产出主体。只从服务端归因派生（`responder`），没有归因就没有
  * actor —— 与身份行同一口径，不猜默认回答者。颜色中立，靠首字母 + 名字。
  */
 const actorOfMessage = computed(() =>
@@ -87,21 +87,20 @@ const actorOfMessage = computed(() =>
 const actorForRows = computed(() => (props.showActor ? actorOfMessage.value : undefined));
 
 /**
- * PLAN-0659 T1.3：抄送名单按 locale 连接（视图里不硬编码 "、" / ", "）。@ 已单独高亮，
+ * 抄送名单按 locale 连接（视图里不硬编码分隔符）。@ 已单独高亮，
  * 所以这里只承载「其余旁听者」，同一个人不会出现两次。
  */
 const deliveryCcNames = computed(() =>
     (props.delivery?.cc ?? []).join(t("chat.delivery.listSeparator")),
 );
 /**
- * task-66①（D-1884-B）：花名册没解析掉的原文 @token。名单按 locale 连接，渲染走纯文本——
+ * 花名册没解析掉的原文 @token。名单按 locale 连接，渲染走纯文本 ——
  * 它不是名字、不是 id，不参与花名册匹配（契约与 deliveryView 同口径）。
  *
- * <p>task-66① 追加（Lead 2026-11-19 批准「chip 显示截断 + title 全文」）：token 可能很长——
- * {@code MentionParser} 的边界是空白/标点，模型没打空格时整串中文就是一个 token（真栈实测
- * {@code @ewLeadXYZ我已经把下一步交给你}）。**截断只在显示层**，数据仍逐字 verbatim：
- * 可见文本超长截到 {@link UNRESOLVED_DISPLAY_MAX} 个字符加省略号，{@code title} 始终给全文
- * （外加那句人话解释）。不猜边界、不改解析、不动 wire —— 加规则才是引入第二套解析器。</p>
+ * <p>token 可能很长：`MentionParser` 的边界是空白或标点，模型没打空格时整串中文就是一个
+ * token。截断只在显示层，数据仍逐字 verbatim：可见文本超长截到 {@link UNRESOLVED_DISPLAY_MAX}
+ * 个字符加省略号，`title` 始终给全文（外加那句人话解释）。不猜边界、不改解析、不动 wire ——
+ * 加规则才是引入第二套解析器。</p>
  */
 const UNRESOLVED_DISPLAY_MAX = 28;
 /** title 用的全文（未截断），与可见文本分离。 */
@@ -121,13 +120,13 @@ const deliveryUnresolvedNames = computed(() =>
         .join(t("chat.delivery.listSeparator")),
 );
 
-/** PLAN-0665 M2：TO 变集合（一条消息可定向多个 agent），消息头显示 `发送→A · B`。 */
+/** TO 是集合（一条消息可定向多个 agent），消息头显示 `发送→A · B`。 */
 const deliveryToNames = computed(() =>
     (props.delivery?.to ?? []).join(t("chat.delivery.listSeparator")),
 );
 
 /**
- * PLAN-0572 / BL-555 G3：持久化快照被 CP 截断（ToolCallSnapshotService.MAX_CALLS）。
+ * 持久化快照被 CP 截断（`ToolCallSnapshotService` 的调用上限）。
  * 只有显式 true 才算截断；缺失 = 未截断（或旧 CP 未投影），不渲染提示。
  */
 const toolCallsTruncated = computed(() => props.message.toolCallsTruncated === true);
@@ -170,9 +169,9 @@ function handleToolRecovery(action: ErrorRecoveryActionId): void {
 }
 
 /**
- * PLAN-0572 / BL-555 G3：截断提示的展开态。
+ * 截断提示的展开态。
  *
- * 持久化快照最多 200 条（`ToolCallSnapshotService.MAX_CALLS`），更早的调用**不在**快照里，
+ * 持久化快照有调用条数上限（`ToolCallSnapshotService`），更早的调用不在快照里，
  * 因此没有卡片可展开。展开体的作用是说明这一点并指向唯一可读的完整清单 —— run trace
  * （`GET /chat/runs/{runId}/trace`）；不把未持久化的调用伪装成卡片。
  */
@@ -183,12 +182,12 @@ const isSystem = computed(() => props.message.role === "system");
 const isMarker = computed(() => props.message.marker !== undefined);
 
 /**
- * PLAN-0631 D31-09: alignment follows **ownership**, not `role`.
+ * Alignment follows ownership, not `role`.
  *
  * A `speakAs` message is `role=user` but was not written by the caller, so it must not sit
  * on the right pretending to be "me". Ownership comes from the roster: a HUMAN row with
- * `selfOwned` is the caller (`types/participant.ts:44-49`); every other responder — other
- * humans and all agents — renders on the left with an identity row.
+ * `selfOwned` is the caller (`types/participant.ts`); every other responder — other humans and
+ * all agents — renders on the left with an identity row.
  */
 const isOwnMessage = computed(() => {
     const responder = props.responder;
@@ -251,21 +250,20 @@ const statusMotion = computed<"thinking" | "running" | "pending">(() => {
 });
 
 /**
- * PLAN-0631 D31-07: the live status line is user-visible copy, so it must come from
- * i18n. It was hardcoded English ("Thinking..."/"Executing task...") while
- * `chat.thinking` already existed in both locales; `executing` reuses the existing
- * `chat.toolStatus.running` wording instead of inventing a fourth synonym.
+ * The live status line is user-visible copy, so it must come from i18n: hardcoded English would
+ * bypass both locales. `executing` reuses the existing `chat.toolStatus.running` wording instead
+ * of inventing a fourth synonym.
  */
 const markerLabel = computed(() =>
     props.message.status === "executing" ? t("chat.toolStatus.running") : t("chat.thinking"),
 );
 
 /**
- * PLAN-0631 D31-12: `isStreaming` alone must not create a Bubble.
+ * `isStreaming` alone must not create a bubble.
  *
- * A tool-first run receives `tool_call` before any token, so the live assistant
- * message had no content yet and rendered an **empty bubble** above the tool card.
- * The live status line already covers the "nothing yet" window.
+ * A tool-first run receives `tool_call` before any token, so the live assistant message has no
+ * content yet and would render an empty bubble above the tool card. The live status line already
+ * covers the "nothing yet" window.
  */
 const reasoningParts = computed(
     () =>
@@ -299,7 +297,7 @@ function attachmentUrl(attachment: AttachmentFile): string {
 }
 
 /**
- * PLAN-0683 (BL-381) T2.2: the attachment card opens the budgeted preview overlay.
+ * The attachment card opens the budgeted preview overlay.
  * Clicking the card is the only preview entry; it never loads the file eagerly.
  */
 const previewAttachment = ref<AttachmentFile | null>(null);
@@ -322,10 +320,10 @@ function handleDelete() {
 
 const canDelete = computed(() => !isMarker.value && props.message.role !== "system");
 /**
- * PLAN-0631 D31-05: an `ambiguous` terminal must never offer a direct retry — the provider
- * may have applied the work, so re-running would duplicate side effects
- * (`spec/ui/interaction-model.md:57`). The guard is unconditional on purpose: a future wire
- * that sets `retryable:true` on an ambiguous outcome must not re-open the button.
+ * An `ambiguous` terminal must never offer a direct retry — the provider may have applied the
+ * work, so re-running would duplicate side effects (`spec/ui/interaction-model.md`). The guard is
+ * unconditional on purpose: a wire that sets `retryable:true` on an ambiguous outcome must not
+ * re-open the button.
  */
 const canRetry = computed(() => {
     if (!props.showRetry) return false;
@@ -373,9 +371,9 @@ const canCreateBranch = computed(
         ),
 );
 
-// PLAN-0492 T3.1: a budget-exhausted run carries RUN_BUDGET_EXHAUSTED with the
-// exhausted dimension in errorDetail (`budgetDimension=<dim>`); surface a
-// localized reason plus the takeover hint (resume by sending in the input).
+// A budget-exhausted run carries RUN_BUDGET_EXHAUSTED with the exhausted dimension in
+// errorDetail (`budgetDimension=<dim>`); surface a localized reason plus the takeover hint
+// (resume by sending in the input).
 const budgetExhaustedDimension = computed(() => {
     if (props.message.errorCode !== "RUN_BUDGET_EXHAUSTED") return null;
     return /(?:^|\s)budgetDimension=(\S+)/.exec(props.message.error ?? "")?.[1] ?? "";
@@ -388,9 +386,9 @@ const budgetExhaustedReason = computed(() => {
     return t("chat.budgetExhaustedTurns");
 });
 
-// PLAN-0493 T3.1: a no-progress run carries RUN_NO_PROGRESS (tier-2 terminal,
-// trigger fact = the code itself); surface a localized reason plus the same
-// takeover hint (resume by sending in the input / Follow-up Queue).
+// A no-progress run carries RUN_NO_PROGRESS (tier-2 terminal, the code itself is the trigger
+// fact); surface a localized reason plus the same takeover hint (resume by sending in the input
+// or through the Follow-up Queue).
 const noProgressReason = computed(() =>
     props.message.errorCode === "RUN_NO_PROGRESS" ? t("chat.noProgressReason") : null,
 );
@@ -420,7 +418,7 @@ const failureTargetPrefix = computed(() => {
     return target ? t("chat.delivery.failureTarget", { name: target }) : null;
 });
 
-// Wave 4 / task-2284: the four recoverable codes share one first-screen action contract.
+// The four recoverable codes share one first-screen action contract.
 // The code and raw detail move into Technical details instead of being prefixed to the copy.
 const recoverableError = computed(() => errorRecoveryForCode(props.message.errorCode));
 const recoveryActions = computed(() => errorRecoveryActionsForCode(props.message.errorCode, t));
@@ -428,15 +426,15 @@ const recoveryAlternative = computed(() =>
     recoverableError.value ? t(recoverableError.value.alternativeKey) : null,
 );
 
-// task-1512: these two business refusals get their own actionable branch — the generic branch
-// prefixes the CP code, which the user explicitly asked us to stop doing.
+// These two business refusals get their own actionable branch; the generic branch would prefix
+// the raw CP code, which the user explicitly asked us to stop showing.
 const noRecipientRefusal = computed(() => props.message.errorCode?.trim() === "NO_RECIPIENT");
 const rebindRequiredRefusal = computed(
     () => props.message.errorCode?.trim() === "API_TYPE_REBIND_REQUIRED",
 );
 
 /**
- * PLAN-0622 Resource Governor：`429 RESOURCE_EXHAUSTED` 不显示 CP 英文 detail，
+ * `429 RESOURCE_EXHAUSTED` 不显示 CP 英文 detail，
  * 而是按 `resourceKind` + `retryAfterSeconds` 给本地化、可操作的说明。
  */
 const resourceExhausted = computed(() => props.message.errorCode === "RESOURCE_EXHAUSTED");
@@ -493,17 +491,15 @@ onUnmounted(() => {
         :data-message-role="message.role"
     >
         <!--
-            task-936（R73）：气泡允许占会话宽 80%+，「左右对半分」不再成立。
-            原先 md 档 75% / lg 档 44em 会把 Agent 气泡压窄（用户截图）。统一为 85%，
-            不再随断点收窄；列本身仍由 `--chat-column-max` 限宽（MessageList/InputArea 共用）。
+            气泡占会话宽 85%：按断点收窄（md 75% / lg 44em）会把 Agent 气泡压窄。
+            列本身仍由 `--chat-column-max` 限宽（MessageList 与 InputArea 共用）。
         -->
         <MessageContent class="max-w-[85%] min-w-0">
             <!--
-                PLAN-0659 T1.3：消息头投递语义 —— `发送→(A) · @被@者 · 抄送→(B,C)`。
-                三态来源不同：TO/CC 读 durable `messages.delivery`（V120 / PLAN-0665 D3，
-                跨刷新仍在，BL-239 已关账）；@ 从正文 + 花名册重建（不入库）。@ 是**高亮 chip**，
-                不再重复出现在抄送名单里；只染色到 muted/foreground 层级（注意力预算：投递信息
-                不是危险/主 CTA）。
+                消息头投递语义 —— `发送→(A) · @被@者 · 抄送→(B,C)`。
+                三态来源不同：TO/CC 读 durable `messages.delivery`（跨刷新仍在）；
+                @ 从正文加花名册重建（不入库）。@ 是高亮 chip，不再重复出现在抄送名单里；
+                只染色到 muted/foreground 层级（投递信息不是危险项，也不是主 CTA）。
             -->
             <div
                 v-if="delivery"
@@ -553,9 +549,8 @@ onUnmounted(() => {
                 >
             </div>
             <!--
-                PLAN-0631 D31-09: identity row, reusing the shipped-but-unused MessageHeader.
-                Only rendered for a **server-attributed** responder that is not the caller;
-                no attribution ⇒ nothing (never guess a default responder).
+                Identity row, reusing MessageHeader. Only rendered for a server-attributed responder
+                that is not the caller; no attribution ⇒ nothing (never guess a default responder).
             -->
             <MessageHeader
                 v-if="showResponder"
@@ -581,7 +576,7 @@ onUnmounted(() => {
                     data-testid="message-responder-role"
                     :data-session-role="responder?.role"
                 >
-                    <!-- Same discipline as ParticipantRow (D25): GUARD differs by icon, not color. -->
+                    <!-- Same discipline as ParticipantRow: GUARD differs by icon, not color. -->
                     <Shield v-if="responder?.role === 'GUARD'" class="size-3" aria-hidden="true" />
                     {{ responderRoleLabel }}
                 </span>
@@ -619,8 +614,8 @@ onUnmounted(() => {
                             <Download class="size-4" aria-hidden="true" />
                         </AttachmentAction>
                     </AttachmentActions>
-                    <!-- PLAN-0683 T2.2: whole card opens the budgeted preview; the download
-                         action above stays on top (`z-20`) and never opens the overlay. -->
+                    <!-- Whole card opens the budgeted preview; the download action above stays
+                         on top (`z-20`) and never opens the overlay. -->
                     <AttachmentTrigger
                         v-if="attachmentUrl(attachment)"
                         :aria-label="t('files.previewOpen', { name: attachment.name })"
@@ -800,9 +795,9 @@ onUnmounted(() => {
             </div>
 
             <!--
-                PLAN-0572 / BL-555 G3：持久化快照被 CP 截断时（ToolCallSnapshotService.MAX_CALLS）
-                明示「可见 N / 共 M」，避免用户把截断列表当成全部调用。
-                `toolCallsTotal` 缺失时回落到当前数组长度（不显示 0/0 这类假数字）。
+                持久化快照被 CP 截断时（`ToolCallSnapshotService` 的调用上限）明示「可见 N / 共 M」，
+                避免用户把截断列表当成全部调用。`toolCallsTotal` 缺失时回落到当前数组长度
+                （不显示 0/0 这类假数字）。
             -->
             <div
                 v-if="toolCallsTruncated"

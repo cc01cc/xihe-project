@@ -1,6 +1,6 @@
 /**
  * composer 工具条动作表（左：附件/权限/模型，右：发送/停止）。
- * 来源：InputArea.vue（task-1584 结构拆分，动作定义与注释原样搬迁，无行为变更）。
+
  */
 import { computed, markRaw, type ComputedRef, type Ref } from "vue";
 import { CornerUpRight, Send, Square } from "@lucide/vue";
@@ -38,8 +38,8 @@ export function useToolbarActions(deps: {
             {
                 key: "image",
                 position: "left",
-                // task-555：独立会话没有附件通道 ⇒ 入口整个不渲染（与 F-A 移除定向/代发两栏同一口径：
-                // 「移除 + 可见原因」比「保留但禁用」更少歧义——用户看不到一个永远点不动的按钮）。
+                // 独立会话没有附件通道 ⇒ 入口整个不渲染：「移除 + 可见原因」比「保留但禁用」更少歧义，
+                // 用户看不到一个永远点不动的按钮。
                 visible: () => !deps.attachmentLocked.value,
                 component: markRaw(ImageUpload),
                 props: { onUpload: deps.addAttachment },
@@ -47,8 +47,8 @@ export function useToolbarActions(deps: {
             {
                 key: "file",
                 position: "left",
-                // task-555：独立会话没有附件通道 ⇒ 入口整个不渲染（与 F-A 移除定向/代发两栏同一口径：
-                // 「移除 + 可见原因」比「保留但禁用」更少歧义——用户看不到一个永远点不动的按钮）。
+                // 独立会话没有附件通道 ⇒ 入口整个不渲染：「移除 + 可见原因」比「保留但禁用」更少歧义，
+                // 用户看不到一个永远点不动的按钮。
                 visible: () => !deps.attachmentLocked.value,
                 component: markRaw(FileUpload),
                 props: { onUpload: deps.addAttachment },
@@ -79,12 +79,12 @@ export function useToolbarActions(deps: {
                     onClick: () => void deps.openDelegation(),
                 },
                 icon: markRaw(CornerUpRight),
-                // task-936（R71）：委派是能力入口，缺 `SPAWN_AGENT` 时禁用会让人以为「坏了」；
+                // 委派是能力入口，缺 `SPAWN_AGENT` 时禁用会让人以为「坏了」；
                 // composer 发送区不再承载它。保留动作定义与对话框供右侧面板复用，但入口不渲染。
                 visible: false,
             },
             {
-                // task-1161（F23）：chip 与会话级来源说明封装在 `ComposerModelChip.vue`；
+                // chip 与会话级来源说明封装在 `ComposerModelChip.vue`；
                 // 导航仍交回宿主页（`onOpenSettings` → emit "settings"）。
                 key: "model",
                 position: "left",

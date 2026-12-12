@@ -22,20 +22,20 @@ import {
 } from "../../../../lib/errorMessages";
 
 const MESSAGE_PAGE_SIZE = 50;
-/** PLAN-0670 M2d.3（Lead 2026-11-05 批准）：最近段内存上限 500；丢弃最旧必须显式折叠。 */
+/** 最近段内存上限：丢弃最旧必须显式折叠，不能静默丢。 */
 const MAX_LOADED_MESSAGES = 500;
 /**
- * PLAN-0760：已展开段上限。与 N 分离 —— N 是内存治理目标（PLAN-0670），
- * M 是用户主动 prepend 的更早段，触顶后停止加载（不静默）。2000 档是 BL-382
- * 已实测过的量级，不引入未知内存风险。
+ * 已展开段上限。与最近段上限分离：最近段是内存治理目标，
+ * 展开段只由用户主动 prepend 的更早消息增长，触顶后停止加载（不静默）。
+ * 1500 是已实测过的量级，不引入未知内存风险。
  */
 const MAX_EXPANDED_MESSAGES = 1_500;
 
 /**
- * task-1813: failed/cancelled runs stay collapsed, but their prompt is the user's own
- * utterance, not process noise. Keep that prompt outside the collapsed run block so a
- * cold load cannot look like an empty session. The run header + toggle still own the
- * assistant process, and successful runs keep their existing grouping unchanged.
+ * Failed or cancelled runs stay collapsed, but their prompt is the user's own utterance, not
+ * process noise. Keep that prompt outside the collapsed run block so a cold load cannot look like
+ * an empty session. The run header and toggle still own the assistant process, and successful runs
+ * keep their existing grouping unchanged.
  */
 export function revealPromptsForCollapsedRuns(
     messages: readonly Message[],
@@ -79,7 +79,7 @@ export function revealPromptsForCollapsedRuns(
 }
 
 /**
- * 历史消息分页 / 失败发送提示（task-1098 从 `ChatPanel.vue` 逐字外移）。
+ * 历史消息分页与失败发送提示。
  *
  * <p>分页的三条竞态闸（`messageLoadRequestId`、`inFlightMessageLoadKey`、
  * `branchesResolvingForSession`）必须与读取逻辑同处一地，否则会退化成「两个文件各记一个 id」。</p>
@@ -147,12 +147,11 @@ export function useChatMessages(opts: {
     const historyError = computed(() => historyErrorBySession.value[opts.sessionId()] ?? null);
 
     /**
-     * task-931 / D-1934 / R65: a failed send is durable now, so the transcript can still answer
-     * "what did I send, and why did it fail" after a reload. The user bubble itself has no error
-     * box (that box is assistant-only by design), so the failure is surfaced as a persistent
-     * status region above the list — with the stable code and the technical detail collapsed.
-     * The notice disappears as soon as the retried Run succeeds (the Message's runStatus moves on)
-     * or a newer user turn arrives.
+     * A failed send is durable, so the transcript can still answer "what did I send, and why did it
+     * fail" after a reload. The user bubble itself has no error box (that box is assistant-only by
+     * design), so the failure is surfaced as a persistent status region above the list — with the
+     * stable code and the technical detail collapsed. The notice disappears as soon as the retried
+     * Run succeeds (the Message's runStatus moves on) or a newer user turn arrives.
      */
     const failedSendNotice = computed<Message | null>(() => {
         const list = messages.value;
@@ -181,7 +180,7 @@ export function useChatMessages(opts: {
         return presentation;
     });
 
-    /** task-1025：失败 Run 的连接/模型标识。消息侧字段优先（未来投影），缺失时回落到会话行。 */
+    /** 失败 Run 的连接与模型标识。消息侧字段优先，缺失时回落到会话行。 */
     interface FailedSendModelRef {
         providerConnectionId?: string | null;
         modelName?: string | null;
@@ -227,13 +226,13 @@ export function useChatMessages(opts: {
     const expandedMessageCount = ref(0);
     const foldedMessageCount = ref(0);
     let messageLoadRequestId = 0;
-    /** task-158：「正在途的首屏拉取」对应的 `sessionId:branchId`。 */
+    /** 正在途的首屏拉取对应的 `sessionId:branchId`。 */
     let inFlightMessageLoadKey: string | null = null;
-    /** task-1813：最近一次成功落到当前视图的 branch；分支 watcher 不得把首屏重放一次。 */
+    /** 最近一次成功落到当前视图的 branch；分支 watcher 不得把首屏重放一次。 */
     let currentMessageHistoryKey: string | null = null;
-    /** task-1813：同会话任何在途历史请求都必须让分支 watcher 让路，而不只认已拿到 branch 的那一段。 */
+    /** 同会话任何在途历史请求都必须让分支 watcher 让路，而不只认已拿到 branch 的那一段。 */
     const messageLoadsBySession = new Map<string, number>();
-    /** task-158：`loadSessionBranches` 在途的会话 id —— 分支解析窗内分支 watcher 必须让路。 */
+    /** `loadSessionBranches` 在途的会话 id —— 分支解析窗内分支 watcher 必须让路。 */
     let branchesResolvingForSession: string | null = null;
 
     function beginMessageLoad(sessionId: string): void {
@@ -246,10 +245,10 @@ export function useChatMessages(opts: {
         else messageLoadsBySession.delete(sessionId);
     }
 
-    // PLAN-0670 M2d.3：超过 500 条时从最旧端丢弃并累计"已折叠"计数（显式呈现，不静默丢）。
+    // 超限时从最旧端丢弃并累计「已折叠」计数（显式呈现，不静默丢）。
     // 丢弃造成的 scrollHeight 变化由 MessageList 的 captureAnchor/restoreAnchor 补偿。
-    // 增长来源必须区分：**prepend**（用户主动展开）不得被当成超限丢弃，否则
-    // prepend 进表的行当帧被丢回，功能净效果为零（BL-556，A/B 实测 Δ≈500px）。
+    // 增长来源必须区分：prepend（用户主动展开）不得被当成超限丢弃，否则
+    // prepend 进表的行当帧被丢回，功能净效果为零（A/B 实测 Δ≈500px）。
     // 首屏裁剪走 loadSessionMessages 的内联 trim（唯一真正的超限来源）。
     watch(
         () => messages.value.length,
@@ -281,10 +280,9 @@ export function useChatMessages(opts: {
             content: message.content,
             parts:
                 message.role.toLowerCase() === "assistant"
-                    ? // PLAN-0761 (BL-555): reasoning is a separate durable field (V150), not
-                      // something the body can carry — parse the text first, then prepend the
-                      // persisted thinking block so a refresh replays the same order the live
-                      // Run rendered. Absent field (pre-V150 rows) adds nothing.
+                    ? // reasoning is a separate durable field, not something the body can carry:
+                      // parse the text first, then prepend the persisted thinking block so a refresh
+                      // replays the same order the live Run rendered. An absent field adds nothing.
                       mergeHistoryReasoning(parseRawToParts(message.content), message.reasoning)
                     : undefined,
             timestamp: message.createdAt,
@@ -292,20 +290,19 @@ export function useChatMessages(opts: {
             runStatus: message.runStatus as Message["runStatus"],
             terminalOutcome: message.terminalOutcome as Message["terminalOutcome"],
             errorCode: message.errorCode,
-            // PLAN-0492 T3.1: the messages DTO carries the terminal failure text as
-            // `errorDetail` (MessageReadService); map it so a history refresh keeps
-            // the exhausted-run reason instead of wiping the local error state.
+            // The messages DTO carries the terminal failure text as `errorDetail`
+            // (MessageReadService); map it so a history refresh keeps the exhausted-run reason
+            // instead of wiping the local error state.
             error: message.errorDetail ?? message.error,
             retryable: message.retryable,
-            // PLAN-0344 T1.4 / PLAN-0465 T2.2：刷新后 job 卡片唯一重建源
-            //（messages DTO 的 jobSummary ← workspace_jobs 投影）。
-            // PLAN-0572：优先用持久化的 toolCalls 快照，并按 toolCallId 与 jobSummary 合并。
+            // 刷新后 job 卡片的唯一重建源：messages DTO 的 jobSummary ← workspace_jobs 投影。
+            // 优先用持久化的 toolCalls 快照，并按 toolCallId 与 jobSummary 合并。
             toolCalls: mergeHistoryToolCalls(message.toolCalls, message.jobSummary),
-            // PLAN-0572 / BL-555 G3：快照截断态随历史 DTO 回来（CP 只在 truncated=true 时下发）。
+            // 快照截断态随历史 DTO 回来（CP 只在 truncated=true 时下发）。
             toolCallsTruncated: message.toolCallsTruncated ?? undefined,
             toolCallsTotal: message.toolCallsTotal ?? undefined,
             participantId: message.participantId ?? undefined,
-            // PLAN-0665 M2 / V120：durable 投递语义随历史 DTO 回来；`null` 落成 undefined。
+            // durable 投递语义随历史 DTO 回来；`null` 落成 undefined。
             delivery: message.delivery ?? undefined,
             // A no-recipient send is durable but has no run and no delivery payload. That pair is
             // the durable fact CP writes for a message-only turn, so no client-side memory is needed.
@@ -325,10 +322,10 @@ export function useChatMessages(opts: {
     }
 
     /**
-     * task-1813: branch fetch has two independent outcomes — the returned rows and the
-     * store write. A cache invalidation while the request is in flight deliberately drops
-     * the store write (version guard), but the rows are still valid for this session.
-     * Rebuild that projection here instead of silently returning without a branch id.
+     * Branch fetch has two independent outcomes — the returned rows and the store write. A cache
+     * invalidation while the request is in flight deliberately drops the store write (version
+     * guard), but the rows are still valid for this session. Rebuild that projection here instead
+     * of silently returning without a branch id.
      */
     async function resolveSelectedBranchForHistory(sessionId: string): Promise<string | null> {
         let branchId = chatStore.getSelectedBranchId(sessionId);
@@ -367,7 +364,7 @@ export function useChatMessages(opts: {
         beginHistoryLoad(sessionId);
         let loadKey: string | null = null;
         try {
-            // task-158 / task-1813：解析分支会把 selectedBranchId 写回 store，而该写入触发的
+            // 解析分支会把 selectedBranchId 写回 store，而该写入触发的
             // `watch(selectedBranchId)` 可能早于本函数恢复执行。整个历史请求都标记为在途，
             // 让分支 watcher 让路；这同时覆盖「分支已解析但 messages 尚未发出」的窄窗。
             const branchId = await resolveSelectedBranchForHistory(sessionId);
@@ -417,7 +414,7 @@ export function useChatMessages(opts: {
             chatStore.loadMessages(sessionId, loadedMessages);
             currentMessageHistoryKey = `${sessionId}:${branchId}`;
             markHistoryReady(sessionId);
-            // PLAN-0760：首屏是唯一真正的「超限」来源 —— 立即内联裁剪到 N（最近段）。
+            // 首屏是唯一真正的「超限」来源 —— 立即内联裁剪到最近段上限。
             const dropped = chatStore.trimMessages(sessionId, MAX_LOADED_MESSAGES);
             if (dropped > 0) foldedMessageCount.value += dropped;
             const derived = opts.getDerivedState();
@@ -427,7 +424,7 @@ export function useChatMessages(opts: {
         } catch (cause) {
             if (opts.sessionId() !== sessionId || requestId !== messageLoadRequestId) return;
             logger.error("Failed to load session messages", cause);
-            // task-755：本地化文案 + 稳定错误码；英文 detail 只留在上面的 logger.error。
+            // 本地化文案加稳定错误码；英文 detail 只留在上面的 logger.error。
             const message = causeErrorToastText(t, cause, t("chat.loadMessagesFailed"));
             historyErrorBySession.value = {
                 ...historyErrorBySession.value,
@@ -445,7 +442,7 @@ export function useChatMessages(opts: {
     }
 
     /**
-     * PLAN-0670 M2d.1：向上加载更旧一页（`before` 游标由 CP 下发、客户端不解析）。
+     * 向上加载更旧一页（`before` 游标由 CP 下发，客户端不解析）。
      */
     async function loadOlderMessages(): Promise<void> {
         const sessionId = opts.sessionId();
@@ -469,7 +466,7 @@ export function useChatMessages(opts: {
             if (opts.sessionId() !== sessionId) return;
             const rawMessages = Array.isArray(page) ? page : (page.messages ?? page.items ?? []);
             const meta = Array.isArray(page) ? null : page;
-            // PLAN-0760：M 触顶后不再发请求。只置 olderExhausted，**不动 hasOlderMessages**。
+            // 展开段触顶后不再发请求。只置 olderExhausted，不动 hasOlderMessages。
             if (expandedMessageCount.value >= MAX_EXPANDED_MESSAGES) {
                 olderExhausted.value = true;
                 return;

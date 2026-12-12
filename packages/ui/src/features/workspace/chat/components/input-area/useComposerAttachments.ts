@@ -1,6 +1,6 @@
 /**
  * composer 的待发附件草稿：校验、object URL 生命周期与移除。
- * 来源：InputArea.vue（task-1584 结构拆分，创建必配对释放语义原样搬迁，无行为变更）。
+ * 附件草稿状态（从 InputArea 拆出，object URL 的创建必配对释放语义不变）。
  */
 import { onBeforeUnmount, ref, type Ref } from "vue";
 import { toast } from "vue-sonner";
@@ -11,7 +11,7 @@ export function useComposerAttachments(deps: { input: Ref<string> }) {
     const attachmentErrors = ref<Record<string, string>>({});
 
     /**
-     * PLAN-0670 M2d.4：本地图片预览的 object URL 必须**创建必配对释放**。
+     * 本地图片预览的 object URL 必须创建必配对释放。
      * 按 File 缓存（同一文件只建一次），移除/清空/卸载时 revoke。
      */
     const attachmentObjectUrls = new Map<File, string>();

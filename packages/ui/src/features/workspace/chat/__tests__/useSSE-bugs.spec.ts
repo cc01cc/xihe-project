@@ -32,7 +32,7 @@ afterEach(() => {
 });
 
 // Bug 1: /chat Content-Type mismatch — useSSE 发送 FormData，后端期望 JSON
-describe("BUG-1: /chat Content-Type mismatch", () => {
+describe("/chat sends a JSON body, not FormData", () => {
     it("sendMessage should send JSON body, not FormData", async () => {
         const fetchSpy = vi.fn<(input: string, init?: RequestInit) => Promise<Response>>(() =>
             Promise.resolve({ ok: true } as Response),
@@ -69,10 +69,10 @@ describe("BUG-1: /chat Content-Type mismatch", () => {
     });
 });
 
-// BUG-2 (superseded by PLAN-0522): the telemetry batch now intentionally posts
-// to the same-instance CP endpoint; the central TLM relay stays server-side
-// gated (logging.centralTelemetryEnabled + XIHE_TLM_* deployment config).
-describe("BUG-2 (PLAN-0522): telemetry batch targets the local CP endpoint", () => {
+// The telemetry batch intentionally posts to the same-instance CP endpoint;
+// the central TLM relay stays server-side gated
+// (logging.centralTelemetryEnabled + XIHE_TLM_* deployment config).
+describe("telemetry batch targets the local CP endpoint", () => {
     it("logger.flush posts the batch to /api/v1/telemetry/logs with the JWT", async () => {
         localStorage.setItem("xihe-token", "test-jwt-token");
         const fetchSpy = vi
@@ -92,7 +92,7 @@ describe("BUG-2 (PLAN-0522): telemetry batch targets the local CP endpoint", () 
 });
 
 // Bug 3: /events SSE connection — token is sent via header and query fallback
-describe("BUG-3: /events SSE connection", () => {
+describe("/events carries the token on the SSE connection", () => {
     it("SSE connection should send token via Authorization header", async () => {
         localStorage.setItem("xihe-token", "test-jwt-token");
 
@@ -113,7 +113,7 @@ describe("BUG-3: /events SSE connection", () => {
 });
 
 // Bug 4: attachments 必须以 fileId[] 形式随 /chat JSON 发送
-describe("BUG-4: attachments must be sent as fileId array", () => {
+describe("sends attachments as a fileId array in the /chat JSON body", () => {
     it("sendMessage with attachments should send JSON with fileIds", async () => {
         const fetchSpy = vi.fn<(input: string, init?: RequestInit) => Promise<Response>>(() =>
             Promise.resolve({ ok: true } as Response),
@@ -141,7 +141,7 @@ describe("BUG-4: attachments must be sent as fileId array", () => {
 });
 
 // Bug 5: /chat 502 — error handling
-describe("BUG-5: /chat 502 error handling", () => {
+describe("/chat surfaces a readable error on 502", () => {
     it("sendMessage should handle 502 and set error", async () => {
         const fetchSpy = vi
             .fn<(input: string, init?: RequestInit) => Promise<Response>>()
@@ -155,7 +155,7 @@ describe("BUG-5: /chat 502 error handling", () => {
         const { sendMessage, error } = useSSE("test-session");
         await sendMessage({ content: "Hello", branchId: BRANCH_ID });
 
-        // task-45：状态码不再拼进文案（改前断言 `toContain("502")` 钉的是 `API_ERROR: API error 502`）。
+        // 状态码不再拼进文案（改前断言 `toContain("502")` 钉的是 `API_ERROR: API error 502`）。
         const upstreamCopy = String(error.value ?? "");
         expect(upstreamCopy).toBe(i18n.global.t("errors.requestFailed"));
         expect(upstreamCopy).not.toContain("API_ERROR");
@@ -164,8 +164,8 @@ describe("BUG-5: /chat 502 error handling", () => {
 });
 
 // Bug 6: /chat 409 — SSE disconnected then sendMessage returns 409,
-//        but onError callback is not invoked and isStreaming stays true.
-describe("BUG-6: /chat 409 when SSE subscription is missing", () => {
+//  but onError callback is not invoked and isStreaming stays true.
+describe("/chat surfaces 409 when the SSE subscription is missing", () => {
     it("sendMessage should surface 409 error via onError callback from connect", async () => {
         const fetchSpy = vi
             .fn<(input: string, init?: RequestInit) => Promise<Response>>()
@@ -181,11 +181,10 @@ describe("BUG-6: /chat 409 when SSE subscription is missing", () => {
         connect({ onError });
         await sendMessage({ content: "Hello", branchId: BRANCH_ID });
 
-        // PLAN-247: errors carry a stable code plus safe detail, delivered as a
+        // errors carry a stable code plus safe detail, delivered as a
         // structured payload (not a bare string).
-        //
-        // task-45：气泡里的文案只给**可读句子** —— 改前这里断言的是 `"API_ERROR: API error 409"`，
-        // 等于把「英文码 + 客户端英文兜底」钉成契约。三件事一起判：可读文案在 / 不含码 / 不含英文 detail。
+        // 气泡里的文案只给**可读句子**，三件事一起判：可读文案在 / 不含码 / 不含英文 detail。
+        // 若把「英文码 + 客户端英文兜底」钉成契约，等于允许原始异常文案上屏。
         const errorCopy = String(error.value ?? "");
         expect(errorCopy).toBe(i18n.global.t("errors.requestFailed"));
         expect(errorCopy).not.toContain("API_ERROR");
@@ -210,7 +209,7 @@ describe("BUG-6: /chat 409 when SSE subscription is missing", () => {
     });
 });
 
-describe("BUG-7: streaming lifecycle callbacks", () => {
+describe("streaming lifecycle callbacks fire in order", () => {
     it("starts the content lifecycle on the first token, not on send", async () => {
         let onmessage: ((event: { event: string; data: string }) => void) | undefined;
         vi.mocked(chatTransport.sendMessages).mockImplementation(
@@ -230,7 +229,7 @@ describe("BUG-7: streaming lifecycle callbacks", () => {
         vi.stubGlobal("fetch", fetchSpy);
         const onStart = vi.fn<() => void>();
 
-        // PLAN-247: the assistant row is created on first content, so onStart
+        // the assistant row is created on first content, so onStart
         // must not fire for transport status alone.
         const { connect, sendMessage } = useSSE("test-session");
         connect({ onStart });
@@ -257,7 +256,7 @@ describe("BUG-7: streaming lifecycle callbacks", () => {
         connect({ onError });
         await sendMessage({ content: "Hello", branchId: BRANCH_ID });
 
-        // PLAN-247: stable code plus safe detail in a structured payload.
+        // stable code plus safe detail in a structured payload.
         expect(onError).toHaveBeenCalledWith(
             expect.objectContaining({
                 code: "AGENT_UNAVAILABLE",

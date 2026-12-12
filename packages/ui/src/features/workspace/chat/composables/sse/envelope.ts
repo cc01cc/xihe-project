@@ -1,5 +1,5 @@
 /**
- * SSE **载荷解析**（task-1584 从 useSSE.ts 拆出）：把 wire JSON 归一化成内部形状的纯函数。
+ * SSE 载荷解析：把 wire JSON 归一化成内部形状的纯函数。
  *
  * 全部是纯函数，不碰 store / ref / 连接状态 ⇒ 与事件分发和状态归并解耦。
  */
@@ -8,10 +8,10 @@ import type { Diagnostic, DiagnosticsBundle, ToolCall } from "../../../../../typ
 import type { AgentContextTruncation } from "./types";
 
 /**
- * BL-306: per-tab SSE connection instance (in-memory **only** — never sessionStorage:
- * a duplicated tab copies sessionStorage and would then share one server-side entry).
- * Stable across reconnects within this tab so the server replaces the same entry instead of
- * leaking a new one on every retry.
+ * Per-tab SSE connection instance (in-memory **only** — never sessionStorage: a duplicated tab
+ * copies sessionStorage and would then share one server-side entry). Stable across reconnects
+ * within this tab so the server replaces the same entry instead of leaking a new one on every
+ * retry.
  */
 export const SSE_CONNECTION_ID = (() => {
     const cryptoObject = globalThis.crypto;
@@ -27,17 +27,17 @@ export interface LangChainTextBlock {
 }
 
 /**
- * PLAN-0631 D31-08: read the responder attribution off the SSE envelope.
+ * Read the responder attribution off the SSE envelope.
  *
  * Three outcomes, deliberately distinct:
  *  - a string ⇒ that session participant produced this event;
  *  - `null` ⇒ the event is explicitly producer-less (CP writes `participantId: null`);
  *  - `undefined` ⇒ the key is absent (older CP / non-object payload) ⇒ **unknown**.
- * Unknown must never be turned into a default responder (DEV-032), so callers only stamp on a string.
+ * Unknown must never be turned into a default responder (`DEV-032`), so callers only stamp on a
+ * string.
  *
- * The `includes` fast path keeps this off the hot path: token payloads usually have no
- * attribution key, so the common case costs one scan instead of a second `JSON.parse`
- * per token (D31-12: no new per-token work).
+ * The `includes` fast path keeps this off the hot path: token payloads usually have no attribution
+ * key, so the common case costs one scan instead of a second `JSON.parse` per token.
  */
 export function parseParticipantEnvelope(raw: string): string | null | undefined {
     if (!raw.includes('"participantId"')) return undefined;
@@ -96,9 +96,9 @@ export function parseAgentContextTruncation(value: unknown): AgentContextTruncat
 export const STREAM_TIMEOUT_MS = 30000;
 
 /**
- * PLAN-0342 T1.5: defensive normalization of the optional `diagnostics` bundle
- * on `tool_result`. Unknown/malformed entries are dropped; an empty item list
- * counts as "no diagnostics" so the card keeps its legacy collapsed shape.
+ * Defensive normalization of the optional `diagnostics` bundle on `tool_result`. Unknown or
+ * malformed entries are dropped; an empty item list counts as "no diagnostics" so the card stays
+ * collapsed.
  */
 export function normalizeDiagnostics(value: unknown): DiagnosticsBundle | undefined {
     if (!value || typeof value !== "object") return undefined;
@@ -134,8 +134,8 @@ export function normalizeDiagnostics(value: unknown): DiagnosticsBundle | undefi
 export const UNTRUSTED_ENVELOPE_RE = /^<untrusted-tool-output>\n[^\n]*\n/;
 
 /**
- * PLAN-0342 review fix: the MCP client prefixes failures with `Tool error:`
- * *inside* the untrusted envelope, so match after stripping the wrapper.
+ * The MCP client prefixes failures with `Tool error:` *inside* the untrusted envelope, so the
+ * prefix is matched after stripping the wrapper.
  */
 export function stripUntrustedEnvelope(result: string): string {
     return result.startsWith("<untrusted-tool-output>")
@@ -152,12 +152,12 @@ export const TOOL_CALL_STATUSES: ReadonlySet<ToolCall["status"]> = new Set([
 ]);
 
 /**
- * PLAN-0649 M3: the Agent now publishes an authoritative `status` on `tool_result`
- * (spec §1), so the event wins over any text inference.
+ * The Agent publishes an authoritative `status` on `tool_result`, so the event wins over any text
+ * inference.
  *
- * The legacy text sniff stays as the fallback for an older Agent — and it is
- * exactly why it must not be the primary source any more: the tool result body is
- * withheld on every surface, so a placeholder could only ever read as "completed".
+ * The text sniff stays as the fallback for a payload without `status`, and that is exactly why it
+ * must not be the primary source: the tool result body is withheld on every surface, so a
+ * placeholder could only ever read as "completed".
  */
 export function toolResultStatus(result: unknown, status?: unknown): ToolCall["status"] {
     if (typeof status === "string" && TOOL_CALL_STATUSES.has(status as ToolCall["status"])) {

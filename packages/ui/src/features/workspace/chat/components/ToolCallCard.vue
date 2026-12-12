@@ -33,7 +33,7 @@ import {
 
 const props = defineProps<{
     toolCall: ToolCall;
-    /** PLAN-0659 T1.2：产出主体徽标；由消息按「线程是否混主体」决定传不传。 */
+    /** 产出主体徽标；由消息按「线程是否混主体」决定传不传。 */
     actor?: ProcessRowActor;
     /** Parent session context; used only to address a run entity. */
     sessionId?: string;
@@ -85,30 +85,29 @@ const argumentsSummary = computed(() => toolArgumentsSummary(props.toolCall.argu
 const duration = useToolElapsed(props.toolCall);
 const entityRefs = computed(() => toolCallEntityRefViews(props.toolCall, props.sessionId));
 
-/** task-988: the projected result is a bounded preview; the local cut is 2000 chars. */
+/** The projected result is a bounded preview; the local cut is 2000 chars. */
 const resultLength = computed(() =>
     typeof props.toolCall.result === "string" ? props.toolCall.result.length : 0,
 );
 
 /**
- * PLAN-0649: refusal presentation.
+ * Refusal presentation.
  *
  * A refused call keeps its withheld body on every surface, so the refusal code is
  * the only reason the user can ever see — the card must therefore stop presenting
- * it as a completed call. Refusals are judged by `refusalCode`, **not** by `status`
- * (`spec/tool-refusal-observability.md` §1): the durable status of a non-CP tool
- * error can still be `completed`.
+ * it as a completed call. Refusals are judged by `refusalCode`, **not** by `status`:
+ * the durable status of a non-CP tool error can still be `completed`.
  */
 const refusalCode = computed(() => props.toolCall.refusalCode ?? null);
 const refusalReason = computed(() => {
     const code = refusalCode.value;
     if (!code) return "";
     const key = toolRefusalCopyKey(code);
-    // B5 ruling: an unmapped code still renders the generic line plus the raw code.
+    // An unmapped code still renders the generic line plus the raw code.
     return key ? t(key) : t("chat.toolRefusedGeneric");
 });
-// task-54: an actionable code gets a code-specific exit instead of the generic
-// "adjust the task or retry later" line, which is actively wrong advice for a
+// An actionable code gets a code-specific exit instead of the generic
+// 「adjust the task or retry later」line, which is actively wrong advice for a
 // grant denial (retrying verbatim cannot help — the permission itself is missing).
 const refusalHint = computed(() => {
     const key = toolRefusalHintKey(refusalCode.value);
@@ -127,8 +126,8 @@ const statusLabel = computed(() => {
         }
         return t(`chat.toolStatus.${props.toolCall.status}`);
     }
-    // task-54 / D-1708: "no permission" and "waiting for your approval" are two different
-    // conclusions and must not both read as a bare "refused". A pending approval never
+    // 「no permission」and「waiting for your approval」are two different
+    // conclusions and must not both read as a bare refusal. A pending approval never
     // carries a refusalCode (it surfaces as the approval modal), so this badge is the
     // place the two can be told apart in the collapsed row.
     return refusalCode.value === "TOOL_GRANT_DENIED"
@@ -136,14 +135,14 @@ const statusLabel = computed(() => {
         : t("chat.toolStatus.refused");
 });
 // A refusal reads as a failure even when the wire status is still `completed`
-// (older Agent, or a durable snapshot written before M2 lands).
+// (an older Agent, or a durable snapshot that has no refusal field).
 const statusMotion = computed(() =>
     toolStatusMotion(refusalCode.value ? "failed" : props.toolCall.status),
 );
 const statusTone = computed(() =>
     refusalCode.value ? toolStatusTone("failed") : toolStatusTone(props.toolCall.status),
 );
-// PLAN-0344：durable job 卡片——档案（jobSummary）给状态与 jobId，
+// durable job 卡片：档案（jobSummary）给状态与 jobId，
 // 输出按字节游标从 CP 续看端点分页拉取（真源仍是容器文件）。
 const JOB_TOOL_NAMES = [
     "start_background_process",
@@ -186,9 +185,9 @@ const resultText = computed(() =>
 );
 const jobHasMore = computed(() => jobLoaded.value && jobNextOffset.value < jobSizeBytes.value);
 
-// PLAN-0366 T2.2：单 job 取消（**Workspace access**——按控制器实际行为，
+// 单 job 取消（Workspace access —— 按控制器实际行为，
 // 非 owner-only；二次确认；pending 防重复提交；失败不改卡片状态、可重试）。
-// PLAN-0465 T2.1：canonical 路径 /workspaces/{workspaceId}/jobs/{jobId}/cancel。
+// canonical 路径 /workspaces/{workspaceId}/jobs/{jobId}/cancel。
 const cancelConfirming = ref(false),
     cancelPending = ref(false),
     cancelError = ref<string | null>(null);
@@ -354,7 +353,7 @@ async function loadJobOutput(reset: boolean) {
 
         <div class="space-y-2">
             <!--
-                PLAN-0649: the refused call never ran, and its body stays withheld,
+                The refused call never ran, and its body stays withheld,
                 so this block is the only place the reason can appear. It sits
                 above diagnostics/raw output on purpose (reason before payload).
             -->

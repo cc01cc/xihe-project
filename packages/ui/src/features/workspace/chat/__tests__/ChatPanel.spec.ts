@@ -49,7 +49,7 @@ vi.mock("../../../../composables/api", async (importOriginal) => {
             getSessionDerivedState: vi.fn<typeof api.getSessionDerivedState>(),
             listSessionRuns: vi.fn<typeof api.listSessionRuns>(),
             getSessionDispatchQueue: vi.fn<typeof api.getSessionDispatchQueue>(),
-            // task-29：首条消息后的那一次会话重读走这里，必须可计数（否则测不到「只读一次」）。
+            // 首条消息后的那一次会话重读走这里，必须可计数（否则测不到「只读一次」）。
             getSession: vi.fn<typeof api.getSession>(),
         },
     };
@@ -120,11 +120,11 @@ const approval: ApprovalRequest = {
 /**
  * 挂载 ChatPanel。
  *
- * `attachedTo` 只在**焦点用例**里传 `document.body`：jsdom 对脱离文档树的元素调用 `focus()`
- * 不会改变 `document.activeElement`，不挂载就测不到"焦点去哪了"（BL-328）。
+ * `attachedTo` 只在**焦点用例**里传 `document.body`：jsdom 对脱离文档树的元素调用 `focus`
+ * 不会改变 `document.activeElement`，不挂载就测不到"焦点去哪了"。
  */
 /**
- * 最小 router：`useComposeDeeplink`（BL-339）在 setup 期调用 `useRouter()`，
+ * 最小 router：`useComposeDeeplink`在 setup 期调用 `useRouter`，
  * 缺注入会让整个 spec 的 28 个用例在 mount 阶段抛
  * `TypeError: Cannot read properties of undefined (reading 'currentRoute')`（2026-11-06 实测基线红）。
  * 这里给一个内存 router 兜住注入，路由能力本身不在本 spec 的验证范围内。
@@ -137,7 +137,7 @@ function testRouter() {
 }
 
 function mountPanel(attachedTo?: HTMLElement) {
-    // task-1741：这些用例钉 enqueue/branch 契约；会话行模型列不参与 Agent Run 守卫。
+    // 这些用例钉 enqueue/branch 契约；会话行模型列不参与 Agent Run 守卫。
     useSessionStore().applySessionRecord({
         id: SESSION_ID,
         title: "T",
@@ -153,7 +153,7 @@ function mountPanel(attachedTo?: HTMLElement) {
 
     return mount(ChatPanel, {
         props: { sessionId: SESSION_ID },
-        // BL-328：焦点用例必须挂到 `document`，否则 jsdom 里 `element.focus()` 不生效
+        // 焦点用例必须挂到 `document`，否则 jsdom 里 `element.focus` 不生效
         // （脱离文档树的元素调用 focus 后 `document.activeElement` 仍是 body）。
         attachTo: attachedTo,
         global: {
@@ -170,7 +170,7 @@ function mountPanel(attachedTo?: HTMLElement) {
     });
 }
 
-describe("ChatPanel empty-state recipient truth (task-1796)", () => {
+describe("ChatPanel empty-state recipient truth", () => {
     /** Reuse the suite fixture, then replace its roster per case. */
     const mountForEmptyState = () => mountPanel();
 
@@ -384,7 +384,7 @@ beforeEach(() => {
         size: 100,
         runs: [],
     });
-    // task-29：默认给一份「重读回来的会话」，让不关心这条路径的用例（task-49 发送边界）
+    // 默认给一份「重读回来的会话」，让不关心这条路径的用例（发送边界）
     // 不会因为重读拿到 undefined 而多打一行 warn。
     vi.mocked(api.getSession).mockReset().mockResolvedValue({
         id: SESSION_ID,
@@ -400,7 +400,7 @@ beforeEach(() => {
     });
 });
 
-describe("ChatPanel approval decision correlation (PLAN-0328 T1.14)", () => {
+describe("ChatPanel approval decision correlation", () => {
     it("ignores a decision whose requestId is not the actionable pending request", async () => {
         const decideChatApproval = vi.mocked(api.decideChatApproval);
         decideChatApproval.mockResolvedValue({
@@ -428,8 +428,8 @@ describe("ChatPanel approval decision correlation (PLAN-0328 T1.14)", () => {
         expect(decideChatApproval).toHaveBeenCalledWith(REQUEST_ID, { decision: "once" });
     });
 
-    it("marks a queued decision with its CP-reported position and jumps to the run (task-161 / D-1785)", async () => {
-        // task-161：决定已作出但会话执行数到 cap ⇒ CP 返回 status=queued，位置来自
+    it("marks a queued decision with its CP-reported position and jumps to the run", async () => {
+        // 决定已作出但会话执行数到 cap ⇒ CP 返回 status=queued，位置来自
         // GET /chat/sessions/{id}/dispatch-queue（position 0 = 前面没有别人）。
         vi.mocked(api.decideChatApproval).mockResolvedValue({
             status: "queued",
@@ -467,7 +467,7 @@ describe("ChatPanel approval decision correlation (PLAN-0328 T1.14)", () => {
         target.remove();
     });
 
-    it("shows the serial queue progress (1/N) and only the first approval (PLAN-0665 M2 D5)", async () => {
+    it("shows the serial queue progress (1/N) and only the first approval", async () => {
         const wrapper = mountPanel();
         useAgentStore().addApprovalRequest(approval);
         useAgentStore().addApprovalRequest({
@@ -507,7 +507,7 @@ describe("ChatPanel approval decision correlation (PLAN-0328 T1.14)", () => {
     });
 });
 
-describe("ChatPanel approval terminal states (PLAN-0663 M2)", () => {
+describe("ChatPanel approval terminal states", () => {
     function apiProblem(code: string, status: number): ApiError {
         return new ApiError({
             type: "about:blank",
@@ -561,7 +561,7 @@ describe("ChatPanel approval terminal states (PLAN-0663 M2)", () => {
     });
 
     it("retires an EXPIRED approval, closes the modal and explains it non-modally", async () => {
-        // PLAN-0663 T2.1: `expired` is terminal — the modal must not keep asking for a decision that
+        // `expired` is terminal — the modal must not keep asking for a decision that
         // can no longer be taken; the reason is surfaced through the existing toast channel.
         vi.mocked(api.decideChatApproval).mockRejectedValue(apiProblem("APPROVAL_EXPIRED", 410));
         const wrapper = await mountWithPendingApproval();
@@ -692,7 +692,7 @@ describe("ChatPanel branch actions", () => {
         wrapper.unmount();
     });
 
-    it("keeps the terminal error detail through a history refresh (PLAN-0492)", async () => {
+    it("keeps the terminal error detail through a history refresh", async () => {
         const canonicalId = "88888888-8888-4888-8888-888888888888";
         vi.mocked(api.getMessages).mockResolvedValue([
             {
@@ -720,7 +720,7 @@ describe("ChatPanel branch actions", () => {
         wrapper.unmount();
     });
 
-    // PLAN-0572 / BL-555 G3：快照截断态随历史 DTO 映射进 Message（渲染侧据此显示 N/M）。
+    // 快照截断态随历史 DTO 映射进 Message（渲染侧据此显示已保留/总数）。
     it("carries the persisted toolCalls truncation state through a history refresh", async () => {
         const canonicalId = "aaaaaaaa-1111-4111-8111-111111111111";
         vi.mocked(api.getMessages).mockResolvedValue([
@@ -759,12 +759,12 @@ describe("ChatPanel branch actions", () => {
     });
 
     /**
-     * PLAN-0761 (BL-555): the user-visible symptom is "a session reload loses the thinking".
+     * the user-visible symptom is "a session reload loses the thinking".
      * This pins the history path end-to-end at the panel level — a persisted assistant Message
-     * carrying `reasoning` must re-render as a thinking part after a refresh, and a pre-V150
-     * row (no field) must render none.
+     * carrying `reasoning` must re-render as a thinking part after a refresh, and a row
+     * persisted without the field must render none.
      */
-    it("replays persisted reasoning after a history refresh (PLAN-0761 / BL-555)", async () => {
+    it("replays persisted reasoning after a history refresh", async () => {
         const reasoningId = "99999999-9999-4999-8999-999999999999";
         const legacyId = "99999999-9999-4999-8999-888888888888";
         vi.mocked(api.getMessages).mockResolvedValue([
@@ -800,14 +800,14 @@ describe("ChatPanel branch actions", () => {
             { type: "text", content: "persisted answer" },
         ]);
 
-        // A pre-V150 row keeps the "no reasoning ⇒ no thinking block" path.
+        // A row persisted without `reasoning` keeps the "no reasoning ⇒ no thinking block" path.
         const legacy = messages.find((message) => message.id === legacyId);
         expect(legacy?.parts ?? []).toEqual([{ type: "text", content: "pre-V150 answer" }]);
         wrapper.unmount();
     });
 });
 
-describe("ChatPanel approval dismiss and reopen pill (PLAN-0404)", () => {
+describe("ChatPanel approval dismiss and reopen pill", () => {
     it("dismisses locally with zero decisions and reopens from the pill", async () => {
         const decideChatApproval = vi.mocked(api.decideChatApproval);
         decideChatApproval.mockResolvedValue({
@@ -864,7 +864,7 @@ describe("ChatPanel approval dismiss and reopen pill (PLAN-0404)", () => {
         expect(vi.mocked(api.decideChatApproval)).not.toHaveBeenCalled();
     });
 
-    // PLAN-0631 M1-C: a decision that can no longer be taken must not keep asking for one.
+    // a decision that can no longer be taken must not keep asking for one.
     it("retires the reopen pill once the approval's run is terminal", async () => {
         const wrapper = mountPanel();
         await flushPromises();
@@ -918,7 +918,7 @@ describe("ChatPanel approval dismiss and reopen pill (PLAN-0404)", () => {
         expect(wrapper.find('[data-testid="pending-approval-reopen-pill"]').exists()).toBe(true);
     });
 
-    it("moves focus to the reopen pill when the approval card is dismissed (BL-328)", async () => {
+    it("moves focus to the reopen pill when the approval card is dismissed", async () => {
         const wrapper = mountPanel(document.body);
         try {
             await flushPromises();
@@ -986,7 +986,7 @@ describe("ChatPanel approval dismiss and reopen pill (PLAN-0404)", () => {
     });
 });
 
-describe("ChatPanel derived child state (PLAN-0408 M3)", () => {
+describe("ChatPanel derived child state", () => {
     const derivedState: SessionDerivedStateResponse = {
         sessionId: SESSION_ID,
         activeChildren: [
@@ -1043,7 +1043,7 @@ describe("ChatPanel derived child state (PLAN-0408 M3)", () => {
                 },
             ],
         });
-        // PLAN-0464 T2.1: the waiting link lives on the child ChatRun row, so
+        // the waiting link lives on the child ChatRun row, so
         // the panel reads the child Session's run page instead of paging
         // Operations and fetching every trace.
         vi.mocked(api.listSessionRuns).mockResolvedValue({
@@ -1228,7 +1228,7 @@ describe("ChatPanel Follow-up queue", () => {
     });
 
     /**
-     * task-125（D-1480-S1）：**陈旧键**才是缺陷。
+     * **陈旧键**才是缺陷。
      *
      * <p>「失败后立即重发」是正确重试（上一条用例钉着），不能改；缺陷在于失败留下的幂等键
      * **没有寿命**：用户 abandon 这次失败（改稿 / 切走 / 隔了很久），之后再发**同一内容**时，
@@ -1268,7 +1268,7 @@ describe("ChatPanel Follow-up queue", () => {
     });
 
     /**
-     * task-125 (c′)：**重放必须被说出来**。
+     * (c′)：**重放必须被说出来**。
      *
      * <p>CP 用状态码区分「命中既有幂等键（200）」与「新建（202）」（`ChatController:364-365`），
      * 而 UI 原来只看 body ⇒ 重放被当成新入队：报「已排队」并清稿 ⇒ 用户以为这条新消息进了队列。
@@ -1317,7 +1317,7 @@ describe("ChatPanel Follow-up queue", () => {
     });
 
     /**
-     * task-129：**「改稿 → 改回」也是新动作**。
+     * **「改稿 → 改回」也是新动作**。
      *
      * <p>只比内容不够：用户把稿改成 B 再改回 A，内容与旧稿相同，但中途稿变了 ⇒ 代次变了 ⇒
      * 这是新动作。若复用旧键，CP 会把它当重放（首请求其实已落地时），这条新消息就静默消失。</p>
@@ -1344,7 +1344,7 @@ describe("ChatPanel Follow-up queue", () => {
     });
 });
 
-// ── PLAN-0631 M1 (D31-04) ──────────────────────────────────────────────────
+// 停泊态：CP 说 run 在排队时显示原因，run 一开始就消失。
 describe("ChatPanel parked run", () => {
     it("explains a parked run with the CP reason instead of staying silent", async () => {
         const wrapper = mountPanel();
@@ -1384,7 +1384,7 @@ describe("ChatPanel parked run", () => {
     });
 });
 
-// ── PLAN-0631 M1-B (D31-03 / D31-05) ───────────────────────────────────────
+// 审批等待面：弹窗关掉后仍有可读的状态区。
 describe("ChatPanel approval waiting surface", () => {
     it("keeps a readable status region after the modal is dismissed, wording shared with the pill", async () => {
         const wrapper = mountPanel();
@@ -1432,7 +1432,7 @@ describe("ChatPanel approval waiting surface", () => {
     });
 });
 
-describe("task-1956 session stream status wiring", () => {
+describe("session stream status wiring", () => {
     function mountWithStream(
         connectionState: "connected" | "reconnecting" | "disconnected",
         reconnect = vi.fn<() => void>(),
@@ -1488,11 +1488,11 @@ describe("task-1956 session stream status wiring", () => {
     });
 });
 
-describe("BL-228: 刷新重开（冷启动）在途 run 的投影追平", () => {
+describe("刷新重开（冷启动）在途 run 的投影追平", () => {
     it("存在非终态 run 时周期性重拉历史，终态补齐后停止", async () => {
         vi.useFakeTimers();
         try {
-            // 计数驱动（不是 mockResolvedValueOnce 链）：PLAN-0659 起 `listSessionRuns` 的
+            // 计数驱动（不是 mockResolvedValueOnce 链）： 起 `listSessionRuns` 的
             // 消费者可能不止一个（会话激活期的追平循环 + 终态点刷新），"谁先调用"不该改变
             // 语义。这里钉的是**第 N 次看到的状态序列**：前两次仍在途，第三次起终态。
             let listCalls = 0;
@@ -1540,8 +1540,8 @@ describe("BL-228: 刷新重开（冷启动）在途 run 的投影追平", () => 
     it("冷启动无在途 run 时不产生额外历史请求", async () => {
         vi.useFakeTimers();
         try {
-            // 计数驱动：会话激活期只有追平循环这一个 `listSessionRuns` 消费者（PLAN-0659
-            // T1.1 起会话切换不再另发一次），因此断言强度保持「恰好 1 次」。
+            // 计数驱动：会话激活期只有追平循环这一个 `listSessionRuns` 消费者（
+            // 起会话切换不再另发一次），因此断言强度保持「恰好 1 次」。
             let listCalls = 0;
             vi.mocked(api.listSessionRuns)
                 .mockReset()
@@ -1572,13 +1572,13 @@ describe("BL-228: 刷新重开（冷启动）在途 run 的投影追平", () => 
 });
 
 /**
- * task-158：真栈首屏实测 `GET /api/v1/sessions/:id/messages?branchId=…&limit=50` 连发两条
+ * 真栈首屏实测 `GET /api/v1/sessions/:id/messages?branchId=…&limit=50` 连发两条
  * （t=1453 / t=1455，同参数）。第一条来自 `watch(selectedBranchId)`（分支解析写回后触发），
  * 第二条来自 `watch(() => props.sessionId, …, { immediate: true })` 的 await 续体。
  * 修法是在「本会话正在解析分支」的窗口内让分支 watcher 让路，由首屏那一次自己发请求。
- * 该窗口判据（`branchesResolvingForSession`）删掉后本用例即红 —— 见证据 README §回归断言。
+ * 该窗口判据（`branchesResolvingForSession`）删掉后本用例即红。
  */
-describe("ChatPanel first-screen message history (task-158)", () => {
+describe("ChatPanel first-screen message history", () => {
     it("requests the first message page once while branches resolve", async () => {
         // 首屏请求故意挂在途：重复请求的真实形态是「两条同时在飞」，
         // 若让第一条先落地再断言，Vue 的 watcher 冲刷时机差异会掩盖问题。
@@ -1602,7 +1602,7 @@ describe("ChatPanel first-screen message history (task-158)", () => {
     });
 });
 
-describe("错误面本地化（task-755，替代 BL-288 的 detail 直显）", () => {
+describe("错误面本地化（ ，替代 的 detail 直显）", () => {
     it("413 PAGINATION_REQUIRED：本地化文案 + 错误码，英文 detail 不原样出现", async () => {
         vi.mocked(toast.error).mockClear();
         vi.mocked(api.getMessages).mockRejectedValueOnce(
@@ -1640,7 +1640,7 @@ describe("错误面本地化（task-755，替代 BL-288 的 detail 直显）", (
         expect(calls.join("\n")).not.toContain("Failed to load messages");
     });
 
-    it("task-846：英文 detail 不得成为用户文案（只认本地化文案 + 错误码）", async () => {
+    it("英文 detail 不得成为用户文案（只认本地化文案 + 错误码）", async () => {
         vi.mocked(toast.error).mockClear();
         const englishDetail =
             "Session 20001 exceeds the single-read limit; paginate or export instead";
@@ -1667,7 +1667,7 @@ describe("错误面本地化（task-755，替代 BL-288 的 detail 直显）", (
 });
 
 /**
- * task-49 判据 **2a（mock 层证据）**：独立会话发送前的**兜底预剥离**只允许吃掉附件。
+ * 判据 **2a（mock 层证据）**：独立会话发送前的**兜底预剥离**只允许吃掉附件。
  *
  * <p>⚠️ 这条**不覆盖 wire**：请求体字段是否真被 CP 接受、是否真起 run，要 2b 真栈另跑。
  * 这里钉的是**函数边界**（`ChatPanel.handleSend` → `SSEStream.sendMessage` 的实参）—— 即
@@ -1676,7 +1676,7 @@ describe("错误面本地化（task-755，替代 BL-288 的 detail 直显）", (
  * <p>这里断言的是函数边界：Agent Run 的模型守卫不能改写 TO/CC/AS 三个字段。
  * 线级行为由 mock spec 发送真实 `POST /api/v1/chat` 覆盖。</p>
  */
-describe("task-49 独立会话预剥离（2a：函数边界，非 wire）", () => {
+describe("独立会话预剥离（2a：函数边界，非 wire）", () => {
     const WORKSPACE_LESS_SID = SESSION_ID;
 
     function workspaceLessRouter() {
@@ -1768,7 +1768,7 @@ describe("task-49 独立会话预剥离（2a：函数边界，非 wire）", () =
         expect(sendMessage).toHaveBeenCalledTimes(1);
         const [, options] = sendMessage.mock.calls[0] as [string, Record<string, unknown>];
         // 断言的是**有值**（不是"存在这个字段"）：空数组/undefined 都算失败 ——
-        // 这正是 task-49 修的缺陷形态（字段被剥成 undefined，用户面前零效果）。
+        // 这正是 修的缺陷形态（字段被剥成 undefined，用户面前零效果）。
         expect(options.asParticipantId, "代发身份被预剥离吃掉了").toBe("p-self");
         expect(options.cc, "抄送被预剥离吃掉了").toEqual(["p-human"]);
         expect(options.toParticipantIds, "发送目标被预剥离吃掉了").toEqual(["p-other"]);
@@ -1791,7 +1791,7 @@ describe("task-49 独立会话预剥离（2a：函数边界，非 wire）", () =
 });
 
 /**
- * task-29（D-1866 后续）：**首条消息之后**重读该会话一次。
+ * （后续）：**首条消息之后**重读该会话一次。
  *
  * <p>事实：CP 已在首条 user-facing 消息落库的同一事务里把默认标题改成派生标题（`0cc9fb449`），
  * 但仓库没有 session-updated SSE、`POST /chat` 响应也不带标题 ⇒ 不重读就得刷新页面/切会话才见新名。
@@ -1801,7 +1801,7 @@ describe("task-49 独立会话预剥离（2a：函数边界，非 wire）", () =
  * ② 后续消息 ⇒ **不再重读**（每条都读等于每次对话多拉一遍会话投影）；③ 有历史的会话不算首条
  * ⇒ 零重读；④ 重读失败只留痕、不改投影、不重试。</p>
  */
-describe("task-29 首条消息后重读会话标题（零刷新）", () => {
+describe("首条消息后重读会话标题（零刷新）", () => {
     const DERIVED = "解释一下这个概念";
 
     function sessionRecord(title: string) {
@@ -1919,7 +1919,7 @@ describe("task-29 首条消息后重读会话标题（零刷新）", () => {
     });
 });
 
-describe("task-1025 · 失败发送指名连接与模型（F18 前半）", () => {
+describe("· 失败发送指名连接与模型", () => {
     const FAILED_MESSAGE_ID = "99999999-9999-4999-8999-999999999999";
     const TARGET = '[data-testid="chat-failed-send-context"]';
 

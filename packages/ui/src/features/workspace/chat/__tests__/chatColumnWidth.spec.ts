@@ -3,7 +3,7 @@ import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
 /*
- * task-130 / D-1910（2026-11-20 用户裁定「能固化成用例的都固化」）：会话单列列宽。
+ * / （2026-11-20 用户裁定「能固化成用例的都固化」）：会话单列列宽。
  *
  * 契约：单列 fluid-then-cap —— 先流式、到上限封顶。四处（composer 内层 / 消息列 /
  * 跟进队列 / 团队看板）共用同一个列宽基数 min(父宽, --chat-column-max)，
@@ -11,7 +11,7 @@ import { describe, expect, it } from "vitest";
  *
  * 断言层级：jsdom 不加载产品 CSS、也不做层叠（test.css 未开启），getComputedStyle 拿不到
  * 真实宽度；所以这里锁「token 单一定义 + 四处消费 + 旧口径不残留」三层源码契约，
- * 像素级对齐仍归真栈浏览器复测（task-130 已留读数）。
+ * 像素级对齐仍归真栈浏览器复测（已留读数）。
  * 同类先例：chatBubbleTypography.spec.ts（字阶 token 的唯一性）。
  */
 
@@ -20,7 +20,7 @@ const readSource = (relativePath: string): string =>
     readFileSync(resolve(uiRoot, relativePath), "utf8");
 
 /**
- * D-1910 的期望值：**只在这里写一次**。
+ * 的期望值：**只在这里写一次**。
  *
  * 消费点断言只引用 token 名、不引用字面量 —— 以后调上限只改这一处；
  * 若把 96rem 抄到多个断言里，改值时必然漏一处（这正是两套栅格年代的成因）。
@@ -51,7 +51,7 @@ const MESSAGE_ITEM = "src/features/workspace/chat/components/MessageItem.vue";
 /**
  * 取**全部**匹配规则的声明块（按出现顺序）。
  *
- * 与 chatBubbleTypography.spec.ts 同形（task-362）：main.css 现在有不止一处顶层 :root，
+ * 与 chatBubbleTypography.spec.ts 同形：main.css 现在有不止一处顶层 :root，
  * token 定义在第几处 :root 不是契约内容，所以取块方式必须与块数无关。
  */
 function declarationBlocks(css: string, selector: string): string[] {
@@ -89,8 +89,8 @@ function classesUsingToken(source: string, token: string): string[] {
     return classAttributes(source).filter((value) => value.includes(needle));
 }
 
-describe("chat column width（D-1910 / task-130）", () => {
-    it("main.css 在 :root 单点定义列宽与气泡上限，值就是 D-1910 的取值", () => {
+describe("chat column width", () => {
+    it("main.css 在 :root 单点定义列宽与气泡上限，值就是 的取值", () => {
         const main = readSource("src/styles/main.css");
         const roots = declarationBlocks(main, ":root").join("\n");
         expect(roots.length, "main.css 至少要有一处顶层 :root").toBeGreaterThan(0);
@@ -137,7 +137,7 @@ describe("chat column width（D-1910 / task-130）", () => {
         });
     }
 
-    it("MessageItem 气泡：统一 85% 上限（task-936 R73，不再随断点收窄）", () => {
+    it("MessageItem 气泡：统一 85% 上限（不随断点收窄）", () => {
         const source = readSource(MESSAGE_ITEM);
         // 用户口径：Agent/他人气泡必须能占会话宽 80%+，左右不再「对半分」。
         expect(source, "气泡必须带 85% 上限").toContain("max-w-[85%]");

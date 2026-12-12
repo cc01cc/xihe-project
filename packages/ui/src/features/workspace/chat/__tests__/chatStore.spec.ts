@@ -196,9 +196,9 @@ describe("useChatStore", () => {
         expect(store.getStreamingMessageId("s1")).toBe(messageId);
     });
 
-    // BL-365：`getMessages()` 返回**副本**——调用方（组件/测试夹具）拿到的数组不再是 store 内部数组，
-    // 这样"外部持有并改动"不会写回 store（BL-359 那类污染的传播路径之一）。
-    it("BL-365: getMessages 每次返回新数组，改动它不写回 store", () => {
+    // `getMessages` 返回**副本**——调用方（组件/测试夹具）拿到的数组不再是 store 内部数组，
+    // 这样"外部持有并改动"不会写回 store（那类污染的传播路径之一）。
+    it("getMessages 每次返回新数组，改动它不写回 store", () => {
         const store = useChatStore();
         store.createStreamingMessage("s1");
 
@@ -211,10 +211,10 @@ describe("useChatStore", () => {
         expect(store.getMessages("s1")).toHaveLength(1); // 数组本身没逃逸
     });
 
-    // BL-365 结构性护栏：终态收尾**不得就地改写**既有的消息数组/对象。
-    // 这类就地写是 BL-359 测试污染的结构性根因（夹具/共享对象被改后，后续用例看到脏数据）。
-    // 现在它守的是"未来谁把 .filter() 改成 .splice()"这一种回归，不需要先做不可变重构。
-    it("BL-365: 内部流错误清理不就地修改既有消息数组与对象", () => {
+    // 结构性护栏：终态收尾**不得就地改写**既有的消息数组/对象。
+    // 这类就地写是 测试污染的结构性根因（夹具/共享对象被改后，后续用例看到脏数据）。
+    // 现在它守的是"未来谁把 .filter 改成 .splice"这一种回归，不需要先做不可变重构。
+    it("内部流错误清理不就地修改既有消息数组与对象", () => {
         const store = useChatStore();
         store.createStreamingMessage("s1");
 
@@ -520,7 +520,7 @@ describe("useChatStore", () => {
     });
 
     it("interruptForOverflowRetry keeps visible content as interrupted (case B)", () => {
-        // PLAN-0341 U3: retry is the official reply; prior content is folded.
+        // Retry is the official reply; prior content is folded.
         const store = useChatStore();
         store.createStreamingMessage("s1");
         store.appendToParts("s1", { type: "text", content: "partial answer before overflow" });
@@ -544,7 +544,7 @@ describe("useChatStore", () => {
         expect(store.getMessages("s1").filter((m) => m.role === "assistant")).toEqual([]);
     });
 
-    // PLAN-0622 D28：429 现在发生在**准入**（202 之前），此时气泡还没有任何内容。
+    // 429 发生在**准入**（202 之前），此时气泡还没有任何内容。
     // 旧规则"无内容就删气泡"会把错误信息一起删掉 ⇒ 用户点发送后界面什么都不显示。
     it("keeps an admission-rejected bubble so the 429 hint can render", () => {
         const store = useChatStore();
@@ -567,7 +567,7 @@ describe("useChatStore", () => {
     });
 
     // 真实链路（Lead 的怀疑 1，已由 SSEStream.vue:67 证实）：占位气泡只在 `onStart`
-    //（第一个 SSE 事件）里创建，而 D28 的 429 发生在**准入**、根本不会有任何 SSE 事件。
+    //（第一个 SSE 事件）里创建，而 429 发生在**准入**、根本不会有任何 SSE 事件。
     // 所以"有气泡时别删"覆盖不到真实分支 —— 这里必须覆盖"压根没有气泡"。
     it("creates an error bubble when an admission 429 arrives before any stream event", () => {
         const store = useChatStore();
@@ -681,7 +681,7 @@ describe("useChatStore", () => {
         expect(store.getMessages("s1")).toEqual([]);
     });
 
-    it("prepends older pages in order and dedupes by message id (PLAN-0670 M2d.1)", () => {
+    it("prepends older pages in order and dedupes by message id", () => {
         const store = useChatStore();
         const sessionId = "session-paging";
         const make = (id: string) =>
@@ -712,7 +712,7 @@ describe("useChatStore", () => {
         ]);
     });
 
-    it("trims the oldest messages over the cap and reports the dropped count (PLAN-0670 M2d.3)", () => {
+    it("trims the oldest messages over the cap and reports the dropped count", () => {
         const store = useChatStore();
         const sessionId = "session-cap";
         const make = (index: number) =>
@@ -738,7 +738,7 @@ describe("useChatStore", () => {
     });
 });
 
-describe("refreshRunRecovery tri-state (PLAN-292 M3 C2/C3)", () => {
+describe("refreshRunRecovery tri-state", () => {
     const SESSION_ID = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
         RUN_ID = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
         NEW_RUN_ID = "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
@@ -1041,8 +1041,8 @@ describe("refreshRunRecovery tri-state (PLAN-292 M3 C2/C3)", () => {
     });
 });
 
-// ── PLAN-0631 M1 (D31-04 / D31-07) ─────────────────────────────────────────
-describe("PLAN-0631 run state view", () => {
+// run 状态视图：停泊、恢复与终态。
+describe("run state view", () => {
     const SID = "session-0631";
 
     it("keeps a parked run visible until it actually starts, then clears it", () => {
@@ -1140,8 +1140,8 @@ describe("PLAN-0631 run state view", () => {
     });
 });
 
-// ── PLAN-0645 M2: one live bubble per run ────────────────────────────────────────────────
-describe("useChatStore per-run bubbles (0645 M2)", () => {
+// 每个 run 一个活气泡。
+describe("useChatStore per-run bubbles", () => {
     it("keeps two concurrent runs in separate bubbles and finalizes them independently", () => {
         const store = useChatStore(),
             sessionId = "s-per-run";
@@ -1196,7 +1196,7 @@ describe("useChatStore per-run bubbles (0645 M2)", () => {
         expect(bubbles[0].parts?.map((p) => p.content).join("")).toBe("earlymore");
     });
 
-    it("routes tool calls by the CP scope runId, not the Agent run_id (BL-229)", () => {
+    it("routes tool calls by the CP scope runId, not the Agent run_id", () => {
         // 防复发：CP 的 camel `runId`（ChatRun id）与 Agent 的 snake `run_id`（LangChain 回调 id）
         // 不是同一个 id，禁止写成同值。tool 事件必须落到 `runId` 的活 scope，`run_id` 只作
         // `tool_call`↔`tool_result` 的归并键；否则 `done(runId)` 清不掉孤儿活 scope。

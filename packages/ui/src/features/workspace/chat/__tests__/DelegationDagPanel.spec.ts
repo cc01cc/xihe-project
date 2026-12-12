@@ -8,7 +8,7 @@ import type { Session, SessionDerivedStateResponse } from "../../../../types";
 import DelegationDagPanel from "../components/DelegationDagPanel.vue";
 
 /**
- * PLAN-0659 T1.4：委派 DAG 面板（右栏）。纯函数的父子/状态/深度已在
+ * 委派 DAG 面板（右栏）。纯函数的父子/状态/深度已在
  * `delegationGraph.spec.ts` 钉死；本 spec 只钉**消费端**：节点/边/状态/预算渲染，
  * 空态、错误态（结构仍显示）、刷新按钮重拉。
  */
@@ -59,7 +59,7 @@ function derived(
     return { sessionId: "root", activeChildren: active, terminalNotices: terminal };
 }
 
-describe("DelegationDagPanel (PLAN-0659 T1.4)", () => {
+describe("DelegationDagPanel", () => {
     beforeEach(() => {
         vi.restoreAllMocks();
         vi.spyOn(api, "delegationUsage").mockResolvedValue(USAGE);
@@ -167,7 +167,7 @@ describe("DelegationDagPanel (PLAN-0659 T1.4)", () => {
     });
 
     /**
-     * task-1 / D-1846（契约 A5.2）：节点可点击，跳转语义与 anchor 一致。
+     * 节点可点击，跳转语义与 anchor 一致。
      * 没有 router 上下文（本 spec 的挂载条件）⇒ 退化为 emit，由宿主决定；当前会话节点不导航。
      */
     it("makes nodes clickable and hands the target session to the host", async () => {

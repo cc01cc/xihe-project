@@ -6,9 +6,9 @@ import { causeErrorToastText } from "../../../../lib/errorMessages";
 import { chatSessionRoute } from "../sessionRoute";
 
 /**
- * task-188 S2（MVP⑤）：TeamBoard 只读板 + 来源深链（task-1098 从 `ChatPanel.vue` 逐字外移）。
+ * TeamBoard 只读板与来源深链。
  *
- * <p>只读裁定（D-1821）：这里只有挂载/错误文案/两处纯读导航，零写面。</p>
+ * <p>只读：这里只有挂载、错误文案与两处纯读导航，零写面。</p>
  */
 export function useChatTeamBoard(opts: { sessionId: () => string }) {
     const { t } = useI18n();

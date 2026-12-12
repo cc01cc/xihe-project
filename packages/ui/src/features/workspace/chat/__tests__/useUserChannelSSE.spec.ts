@@ -7,10 +7,10 @@ import {
 } from "../useUserChannelSSE";
 
 /**
- * PLAN-0660 T5.6 — the `user-events` client contract (`spec/session/user-channel.md` §4).
+ * — the `user-events` client contract (`spec/session/user-channel.md` §4).
  *
  * Pinned here: incremental frame parsing (chunks may split anywhere), the three public wire names
- * being the only ones acted on, exponential backoff 1s→2s→4s…capped, and `dispose()` really stopping
+ * being the only ones acted on, exponential backoff 1s→2s→4s…capped, and `dispose` really stopping
  * the loop (abort + no further callbacks) — the leak a naive SSE effect always has.
  */
 describe("useUserChannelSSE", () => {
@@ -149,7 +149,7 @@ describe("useUserChannelSSE", () => {
         client.dispose();
     });
 
-    it("fires onConnected on every handshake, so the projection refetches after a reconnect (T5.18)", async () => {
+    it("fires onConnected on every handshake, so the projection refetches after a reconnect", async () => {
         const onConnected = vi.fn<() => void>();
         const client = createUserChannelSse({
             getToken: () => "token-1",
@@ -192,7 +192,7 @@ describe("useUserChannelSSE", () => {
         client.start();
         await vi.waitFor(() => expect(delays).toHaveLength(1));
 
-        // Drive the planned timer callbacks instead of calling `start()` repeatedly: `start()`
+        // Drive the planned timer callbacks instead of calling `start` repeatedly: `start`
         // is now idempotent for an in-flight attempt and must not be the backoff driver.
         for (let attempt = 0; attempt < 5; attempt++) {
             callbacks.shift()?.();
@@ -285,13 +285,13 @@ describe("useUserChannelSSE", () => {
     });
 
     /**
-     * PLAN-0660 T5.18（审计 P1）：**401 是终态 —— 必须登出，且不再重连**。
+     * **401 是终态 —— 必须登出，且不再重连**。
      *
      * 旧实现没有 401 分支：`!response.ok` 一律落到退避重连，于是过期 token 会被每 1s/2s/4s…
      * 重打一遍，而用户永远不会被送回登录页 —— 表现只是"用户通道一直在抖"。
      * 这条同时钉三件事：回调恰好一次、fetch 只发一次、一次重连都不排。
      */
-    it("logs out and stops reconnecting on 401 (T5.18 audit P1)", async () => {
+    it("logs out and stops reconnecting on 401", async () => {
         const onUnauthorized = vi.fn<() => void>();
         const fetchImpl = vi.fn<typeof fetch>(
             async () =>
@@ -317,7 +317,7 @@ describe("useUserChannelSSE", () => {
         client.start();
         await vi.waitFor(() => expect(onUnauthorized).toHaveBeenCalledTimes(1));
 
-        // 终态：不排重连、不重复 handshake，disposed 之后 start() 也不复活。
+        // 终态：不排重连、不重复 handshake，disposed 之后 start 也不复活。
         expect(delays).toEqual([]);
         expect(fetchImpl).toHaveBeenCalledTimes(1);
         expect(client.attempts()).toBe(0);
@@ -378,7 +378,7 @@ describe("useUserChannelSSE", () => {
     });
 
     /**
-     * BL-335：**上限码是持续态，不许退避重试**。
+     * **上限码是持续态，不许退避重试**。
      *
      * 这条用例把"停止重连"钉在测试里：`429 USER_CHANNEL_FULL` ⇒ 回调一次 + **不再 schedule 重连**
      * （否则每 1s/2s/4s… 都去撞同一个已满通道，持续占配额，用户侧看起来只是"网络抖动"）。
@@ -417,7 +417,7 @@ describe("useUserChannelSSE", () => {
         expect(onSubscriberLimit).toHaveBeenCalledWith("USER_CHANNEL_FULL", "too many tabs");
         // 上限不是可恢复失败：一次都不该排重连（对照上一条用例的 1s/2s/4s… 序列）。
         expect(delays).toEqual([]);
-        // 再 start() 也不会复活（disposed 后的 start 是 no-op）。
+        // 再 start 也不会复活（disposed 后的 start 是 no-op）。
         client.start();
         await new Promise((resolve) => setTimeout(resolve, 10));
         expect(delays).toEqual([]);

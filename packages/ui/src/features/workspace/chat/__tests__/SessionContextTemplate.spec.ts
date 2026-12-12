@@ -56,7 +56,7 @@ function session(id: string, templateId = "template"): ApiSession {
     } as ApiSession;
 }
 beforeEach(() => {
-    // PLAN-0523 T3.5: the panel resolves the template connection via the config store.
+    // the panel resolves the template connection via the config store.
     setActivePinia(createPinia());
     vi.clearAllMocks();
     state.sessions = [
@@ -129,9 +129,9 @@ describe("Session template identity", () => {
     });
 });
 
-// PLAN-0626 M2: the chat summary keeps this component as a data adapter after the
+// the chat summary keeps this component as a data adapter after the
 // control itself moved into the dock panel.
-describe("Session template summary adapter (M2)", () => {
+describe("Session template summary adapter", () => {
     it("resolves and emits the projection without rendering the select", async () => {
         const wrapper = mount(Panel, { props: { sessionId: "a", summaryOnly: true } });
         await flushPromises();

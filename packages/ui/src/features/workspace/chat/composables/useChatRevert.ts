@@ -9,10 +9,10 @@ import { presentCauseError } from "../../../../lib/errorMessages";
 import type { CheckpointResult } from "../../../../types";
 
 /**
- * PLAN-0339：workspace slice restore flow（preview → execute → result）。
+ * workspace slice restore flow（preview → execute → result）。
  *
- * <p>入口在消息旁，对话框统一挂在这里，所以每个 chat 面（chat view / workspace chat /
- * mobile sheet）拿到同一条流程（task-1098 从 `ChatPanel.vue` 逐字外移）。</p>
+ * <p>入口在消息旁，对话框统一挂在这里，所以每个 chat 面（chat view、workspace chat、
+ * mobile sheet）拿到同一条流程。</p>
  */
 export function useChatRevert(opts: { sessionId: () => string }) {
     const { t } = useI18n();

@@ -13,9 +13,9 @@ import { useSessionStore } from "../../../../stores/session";
 import type { SessionDerivedActiveChild } from "../../../../types";
 
 /**
- * task-188 S3 L0：steer 插话入口（M4）。cp-1 钉形 wire：POST /sessions/{child}/steers +
- * Idempotency-Key + {text}；反假绿重点：入口只在有存活子会话时出现、steer 模式 send 改道
- * （不得落到普通消息发送）、逐码错误面留在原地。
+ * steer 插话入口。wire：POST /sessions/{child}/steers + Idempotency-Key + {text}；
+ * 判据：入口只在有存活子会话时出现、steer 模式 send 改道（不得落到普通消息发送）、
+ * 逐码错误面留在原地。
  */
 
 vi.mock("vue-sonner", () => ({
@@ -33,7 +33,7 @@ vi.mock("../../../../composables/api", async (importOriginal) => {
         ...actual,
         api: {
             ...actual.api,
-            // steer 通道（M4 被测件）
+            // steer 通道（被测件）
             steerSession: vi.fn<typeof api.steerSession>(),
             // 其余按 ChatPanel.spec 同款最小 mock；team-tasks 404 ⇒ 板静默不抢戏。
             getSessionTeamTasks: vi.fn<typeof api.getSessionTeamTasks>(),
@@ -166,14 +166,14 @@ beforeEach(() => {
     vi.mocked(api.steerSession).mockReset();
 });
 
-describe("ChatPanel steer mode (task-188 S3)", () => {
+describe("ChatPanel steer mode", () => {
     it("shows the entry only when the session has active children", async () => {
         wrapper = mountPanel();
         await flushPromises();
         expect(wrapper.find('[data-testid="steer-entry"]').exists()).toBe(true);
         expect(wrapper.find('[data-testid="steer-mode-banner"]').exists()).toBe(false);
 
-        // 无存活子会话 ⇒ 入口不出现（Q5 的可视性判据 = 读面事实，不发明身份判定）。
+        // 无存活子会话 ⇒ 入口不出现（可视性判据 = 读面事实，不发明身份判定）。
         vi.mocked(api.getSessionDerivedState).mockResolvedValue({
             sessionId: SESSION_ID,
             activeChildren: [],

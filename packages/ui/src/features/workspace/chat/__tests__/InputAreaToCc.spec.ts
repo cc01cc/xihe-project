@@ -7,7 +7,7 @@ import type { SessionParticipantView } from "../../../../types/participant";
 import { useAuthStore } from "../../../../stores/auth";
 
 /**
- * PLAN-0630 M5b (D30-14) composer to/cc 的单元契约。
+ * composer to/cc 的单元契约。
  *
  * store 被替换为受控替身：这里只验证**渲染与发送契约**——
  * to 默认 = 会话的 default TO、cc 初始为空、chips 增删、@自动入 TO、to 改变不写回任何绑定。
@@ -37,7 +37,7 @@ const messages = {
             stop: "停止",
             input: {
                 toLabel: "收件人",
-                // task-114：夹具跟产品走（三栏都有栏外说明）。
+                // 夹具跟产品走（三栏都有栏外说明）。
                 toLabelHint: "本条以所选身份的账号发出，对方看到的是它，不是你",
                 ccLabel: "抄送",
                 ccAdd: "添加…",
@@ -67,7 +67,7 @@ const stubs = {
 const DEFAULT_TO_ID = "11111111-1111-4111-8111-111111111111";
 const SELF_ID = "22222222-2222-4222-8222-222222222222";
 const HELPER_ID = "33333333-3333-4333-8333-333333333333";
-/** task-115：当前登录用户（`authStore.user.id`）—— 名册里自己的真人行 `principalId` 就是它。 */
+/** 当前登录用户（`authStore.user.id`）—— 名册里自己的真人行 `principalId` 就是它。 */
 const SELF_USER_ID = "77777777-7777-4777-8777-777777777777";
 /** 与「自己」**同名**的另一个人（用于证明剔除发生在名册层、不是结果层）。 */
 const OTHER_ADA_ID = "44444444-4444-4444-8444-444444444444";
@@ -100,7 +100,7 @@ function roster(): SessionParticipantView[] {
             deliveryDefaults: ["to"],
             orderIndex: 10,
         }),
-        // task-115：自己的行按真判据钉住 —— HUMAN + `principalId === user id`（`types/participant.ts:28`）。
+        // 自己的行按真判据钉住 —— HUMAN + `principalId === user id`（`types/participant.ts:28`）。
         participant({
             participantId: SELF_ID,
             principalId: SELF_USER_ID,
@@ -145,9 +145,9 @@ beforeEach(() => {
     storeState.ensureLoaded.mockResolvedValue(undefined);
 });
 
-describe("InputArea to/cc (PLAN-0630 M5b, D30-14)", () => {
+describe("InputArea to/cc", () => {
     // 2026-11-04 用户裁定：「发送 / 抄送」都是「输入 + 候选浮层」，空格结束一个名字。
-    it("不再有代发默认选中：speak-as 面全缺，发送不带 as（task-55 / D-1882③）", async () => {
+    it("不再有代发默认选中：speak-as 面全缺，发送不带 as（ / ③）", async () => {
         // 改前这条钉的是「代发栏自动默认选中默认 TO」；入口移除后判据换轴 —— **没有任何代发面**，
         // 且发送的第 3 位恒 undefined（CP 靠会话默认 TO 成员行 + TO 决定归属）。
         storeState.canSpeakAs = true;
@@ -251,7 +251,7 @@ describe("InputArea to/cc (PLAN-0630 M5b, D30-14)", () => {
     });
 
     it("改「发送（TO）」不写回 Session 绑定（store 数据源不被触碰）", async () => {
-        // task-55（D-1882③）：判据主体不变（改收件人只改本地态），只是原先动的是代发栏、现在动 TO 栏。
+        // （③）：判据主体不变（改收件人只改本地态），只是原先动的是代发栏、现在动 TO 栏。
         storeState.canSpeakAs = true;
         storeState.speakAsCandidates = roster().filter((item) => item.selfOwned);
         storeState.participants = roster();
@@ -290,7 +290,7 @@ describe("InputArea to/cc (PLAN-0630 M5b, D30-14)", () => {
         expect(emitted![0][3]).toEqual([HELPER_ID]);
     });
 
-    it("输入 @displayName 自动把被提及的 Agent 加入 TO（task-2197）", async () => {
+    it("输入 @displayName 自动把被提及的 Agent 加入 TO", async () => {
         storeState.participants = roster();
         const wrapper = mountInputArea();
         await flushPromises();
@@ -305,7 +305,7 @@ describe("InputArea to/cc (PLAN-0630 M5b, D30-14)", () => {
         ]);
     });
 
-    it("自动入 TO 后发送，TO 字段含被 @ 的 participantId（task-2197）", async () => {
+    it("自动入 TO 后发送，TO 字段含被 @ 的 participantId", async () => {
         storeState.canSpeakAs = true;
         storeState.speakAsCandidates = roster().filter((item) => item.selfOwned);
         storeState.participants = roster();
@@ -434,7 +434,7 @@ describe("composer 打磨（2026-11-04 用户裁定）", () => {
         expect(surfaceClass).toContain("has-[:is(input,textarea):focus-visible]:ring-2");
         expect(surfaceClass).toContain("has-[:is(input,textarea):focus-visible]:ring-ring/50");
         expect(surfaceClass).not.toContain("ring-1");
-        // 反向钉：textarea 自己不得再挂一套 focus-visible ring（C4 删掉的那套不许回流）。
+        // 反向钉：textarea 自己不得再挂一套 focus-visible ring（去掉的那套不许回流）。
         const own = textarea.classes().join(" ");
         expect(own, "textarea 不再自绘第二套焦点环").not.toContain("focus-visible:ring-3");
         expect(own).not.toContain("focus-visible:ring-1");
@@ -447,7 +447,7 @@ describe("composer 打磨（2026-11-04 用户裁定）", () => {
     });
 });
 
-describe("task-115：@ 自己不再把自己塞进抄送（名册口径对齐 CP mentionRoster）", () => {
+describe("@ 自己不再把自己塞进抄送（名册口径对齐 CP mentionRoster）", () => {
     function selfAndOthers(): SessionParticipantView[] {
         return [
             ...roster(),
@@ -457,7 +457,7 @@ describe("task-115：@ 自己不再把自己塞进抄送（名册口径对齐 CP
 
     beforeEach(() => {
         // 真 store：把「当前登录用户」钉住 —— 否则 `isSelfPrincipalRow` 恒 false，用例等于没测
-        // （task-102 的教训：夹具身份没钉到用例声称要验的那个主体，变异能穿过去）。
+        // （的教训：夹具身份没钉到用例声称要验的那个主体，变异能穿过去）。
         useAuthStore().user = { id: SELF_USER_ID, email: "me@example.com" };
         storeState.participants = roster();
     });
@@ -526,7 +526,7 @@ describe("task-115：@ 自己不再把自己塞进抄送（名册口径对齐 CP
         // 这是「解析的输入口径」唯一的可观测差别：
         //  - 名册层剔除（本卡做法，= CP `mentionRoster`）：重名只剩一个 ⇒ 正常命中**他人**；
         //  - 结果层过滤（先按原始名册解析）：两条同名按 CP 的歧义规则（重名不落座）⇒ 解析为空，
-        //    结果是「谁都没被 @ 到」，用户写的 @ 白写 —— 与 CP 的答案不同。
+        //  结果是「谁都没被 @ 到」，用户写的 @ 白写 —— 与 CP 的答案不同。
         storeState.participants = selfAndOthers();
         const wrapper = mountInputArea();
         await flushPromises();

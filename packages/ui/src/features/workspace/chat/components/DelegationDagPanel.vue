@@ -1,13 +1,13 @@
 <script setup lang="ts">
 /**
- * PLAN-0659 T1.4：右栏**委派 DAG**（升级 PLAN-0655 的会话树投影）。
+ * 右栏委派 DAG。
  *
- * 只做三件事：把 `sessions` 投影成父→子图（`delegationGraph.ts` 纯函数）、给"可能是父"的
+ * 只做三件事：把 `sessions` 投影成父→子图（`delegationGraph.ts` 纯函数）、给「可能是父」的
  * 节点补一次 derived-state（拿子节点状态）、根节点补一次 delegation-usage（拿预算）。
- * SVG 边自绘，**不引图库**（design 决策：能自绘就不加依赖）。
+ * SVG 边自绘，不引图库。
  *
- * 请求是**读投影**、失败可重试：拉不到就保留结构图并显式报错，不把"未知"画成"没有子会话"。
- * 不做轮询：derived-state 由 ChatPanel 的 SSE 提示驱动；本面板只在打开/切会话/手动刷新时拉。
+ * 请求是读投影、失败可重试：拉不到就保留结构图并显式报错，不把「未知」画成「没有子会话」。
+ * 不做轮询：derived-state 由 ChatPanel 的 SSE 提示驱动；本面板只在打开、切会话或手动刷新时拉。
  */
 import { computed, inject, ref, watch } from "vue";
 import { useI18n } from "vue-i18n";
@@ -29,7 +29,7 @@ import {
 
 const props = defineProps<{ sessionId: string }>();
 /**
- * task-1 / D-1846（契约 A5.2）：节点**可点击**，跳转语义与 anchor 一致（同一路由形态）。
+ * 节点可点击，跳转语义与 anchor 一致（同一路由形态）。
  * 用 `inject(routerKey, null)` 而不是 `useRouter()`：本面板在单测里可以脱离 router 挂载
  * （没有 router 时退化为 emit，由宿主决定，不抛错、不静默吞）。
  */
@@ -54,9 +54,8 @@ const graph = computed(() =>
 const hasChildren = computed(() => graph.value.edges.length > 0);
 
 // —— 布局（纯几何，单位 px；与判据无关，测试只钉 DOM/testid） ——
-// PLAN-0659 T1.4 缺陷修复（A 类，2026-11-04）：480px 右栏下 `(maxDepth+1)×COL_W` + `p-3`
-// 内边距超过可用宽度 ⇒ 面板出现横向滚动条（`(232×2)+24 > 456`）。`COL_W` 232→224 且滚动
-// 容器 `p-3`→`p-2`：两层 depth 时画布 448px，可用宽 ≈464px，留 16px 余量；比例几乎不变。
+// 480px 右栏下 `(maxDepth+1)×COL_W` 加内边距必须放得下，否则面板出现横向滚动条：
+// 两层 depth 时画布 448px，可用宽 ≈464px，留 16px 余量，故 `COL_W` 取 224、滚动容器 p-2。
 const ROW_H = 44;
 const COL_W = 224;
 const NODE_W = 200;
@@ -292,8 +291,8 @@ watch(
                     />
                 </svg>
                 <!--
-                    task-1 / D-1846（契约 A5.2）：节点改成 <button> —— 键盘可达、可点击进入
-                    该子会话；当前会话节点仍渲染但点击是无操作（没有跳转目标）。
+                    节点是 <button>：键盘可达、可点击进入该子会话；当前会话节点仍渲染，
+                    但点击是无操作（没有跳转目标）。
                 -->
                 <button
                     v-for="row in rows"

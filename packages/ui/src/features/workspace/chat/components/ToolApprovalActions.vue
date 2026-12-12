@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * PLAN-0688: the single approve/reject pair shared by the generic tool card and
+ * The single approve/reject pair shared by the generic tool card and
  * the dedicated command/patch/read cards. The caller owns the pending gate, so
  * this component stays a pure action surface.
  */

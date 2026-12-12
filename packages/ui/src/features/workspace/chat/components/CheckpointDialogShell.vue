@@ -12,7 +12,7 @@ import SheetTitle from "../../../../components/ui/sheet/SheetTitle.vue";
 import SheetDescription from "../../../../components/ui/sheet/SheetDescription.vue";
 
 /**
- * Responsive shell for the checkpoint dialogs (spec/ui-ux §7 U6): reka-ui Dialog on desktop,
+ * Responsive shell for the checkpoint dialogs: reka-ui Dialog on desktop,
  * bottom Sheet on mobile (≤767px, same breakpoint as WorkspaceView). The open auto-focus is
  * intercepted so each dialog can land focus on its conservative default (cancel) instead of
  * the first control reka-ui would pick.
@@ -57,8 +57,8 @@ function handleOpenAutoFocus(event: Event) {
             <slot />
         </DialogContent>
         <!--
-            task-49：移动端这一支是 vendor `SheetContent` —— reka 的 Sheet 也是 Dialog 原语、
-            同样不产 `aria-modal` ⇒ 与 desktop 支同批显式补（先例 `MobileMembersSheet.vue:91`）。
+            移动端这一支是 vendor `SheetContent`：reka 的 Sheet 也是 Dialog 原语，同样不产
+            `aria-modal` ⇒ 与桌面支同批显式补（先例 `MobileMembersSheet.vue`）。
         -->
         <SheetContent
             v-else

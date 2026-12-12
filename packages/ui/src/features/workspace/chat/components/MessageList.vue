@@ -42,9 +42,9 @@ import {
     type RunHeaderModel,
 } from "./messageListAnchors";
 /**
- * task-179：行占位高按**行身份**（`row.key`）取缓存里的上次实测值，传给 `MessageScrollerItem`
+ * 行占位高按行身份（`row.key`）取缓存里的上次实测值，传给 `MessageScrollerItem`
  * 覆盖类里的 `contain-intrinsic-size: auto 10rem`（160 px，与 662 px 的真实行差 502）。
- * 没测过的行返回 undefined ⇒ 退回类里的 160 px，行为与改动前一致。
+ * 没测过的行返回 undefined ⇒ 退回类里的 160 px。
  */
 import { rowHeightOf } from "../composables/messageRowHeightCache";
 import { Search } from "@lucide/vue";
@@ -62,17 +62,17 @@ const props = defineProps<{
     messages: Message[];
     branchBusy?: boolean;
     /**
-     * PLAN-0659 T1.1：该 session 的 run 摘要（`GET /chat/sessions/{id}/runs`），用于 run 头的
+     * 该 session 的 run 摘要（`GET /chat/sessions/{id}/runs`），用于 run 头的
      * 状态/耗时。缺省时只用 message 自带的 `runStatus/terminalOutcome`，仍然能分组。
      */
     runs?: SessionRunSummary[];
     /**
-     * PLAN-0670 M2d.1：CP 响应带 `nextCursor`/`truncated` 时才为 true（不硬编码假设）。
-     * 旧 CP 返回数组 ⇒ false ⇒ 入口不渲染，行为与改造前一致。
+     * CP 响应带 `nextCursor`/`truncated` 时才为 true（不硬编码假设）。
+     * 没有游标 ⇒ false ⇒ 入口不渲染。
      */
     hasOlder?: boolean;
     /**
-     * task-1 / D-1846：派生态 anchor（子会话状态卡）。按 `startedAt` 插进同一条时间线，
+     * 派生态 anchor（子会话状态卡）。按 `startedAt` 插进同一条时间线，
      * **不是**末尾追加；同一个 `key` 的状态变化是就地重绘（见 `derivedAnchors.ts`）。
      */
     anchors?: readonly DerivedRunAnchor[];
@@ -80,26 +80,26 @@ const props = defineProps<{
     anchorsHiddenCount?: number;
     /** 向上取更旧一页进行中（按钮禁用 + 文案切换）。 */
     loadingOlder?: boolean;
-    /** PLAN-0670 M2d.3：因 500 条上限被折叠（已从内存丢弃）的最旧消息条数；0 = 无折叠。 */
+    /** 因最近段上限被折叠（已从内存丢弃）的最旧消息条数；0 = 无折叠。 */
     foldedCount?: number;
     /**
-     * PLAN-0760：已展开段触顶（M ≥ 1500）。入口保留但禁用，文案说明上限 ——
+     * 已展开段触顶。入口保留但禁用，文案说明上限 ——
      * 不静默消失（用户需要知道为什么不能再加载）。
      */
     expandedReachedLimit?: boolean;
 }>();
 
 /**
- * PLAN-0631 D31-08/09: the message identity row is driven by the **server** attribution
- * (`Message.participantId`, stamped from the SSE envelope), resolved against the session's
- * participant roster that the composer already loads (`ensureLoaded`). A message without
- * attribution resolves to `undefined` and renders **no** identity row — the rosters is the
- * only lookup; a default responder is never assumed.
+ * The message identity row is driven by the server attribution (`Message.participantId`, stamped
+ * from the SSE envelope), resolved against the session's participant roster that the composer
+ * already loads (`ensureLoaded`). A message without attribution resolves to `undefined` and
+ * renders no identity row — the roster is the only lookup and a default responder is never
+ * assumed.
  */
 const participantsStore = useSessionParticipantsStore();
 const chatStore = useChatStore();
 
-/** PLAN-0670 M2c / BL-292：run 级截断提示（按 runId 取，不按会话全局）。 */
+/** run 级截断提示（按 runId 取，不按会话全局）。 */
 const truncationSessionId = computed(() => props.messages[0]?.sessionId ?? "");
 const truncationRunIds = computed(() => [
     ...new Set(props.messages.map((message) => message.runId).filter((id): id is string => !!id)),
@@ -130,9 +130,8 @@ function responderFor(message: Message): SessionParticipantView | undefined {
 }
 
 /**
- * PLAN-0659 T1.3：消息头投递语义投影（显示名）。TO/CC 读 durable `Message.delivery`
- * （`messages.delivery` jsonb，V120 / PLAN-0665 D3，跨刷新仍在 / BL-239 已关账）；
- * @ 从正文 + 花名册重建。没有任何一态 ⇒ 不渲染。
+ * 消息头投递语义投影（显示名）。TO/CC 读 durable `Message.delivery`（`messages.delivery`
+ * jsonb，跨刷新仍在）；@ 从正文加花名册重建。没有任何一态 ⇒ 不渲染。
  */
 const roster = computed(() => participantsStore.participants ?? []);
 function deliveryOf(message: Message): ResolvedDelivery | undefined {
@@ -153,7 +152,7 @@ const emit = defineEmits<{
     branch: [id: string];
     revert: [sliceRef: string];
     loadOlder: [];
-    /** 点击 anchor ⇒ 进入对应子会话（路由由 ChatPanel 决定，契约 A5）。 */
+    /** 点击 anchor ⇒ 进入对应子会话（路由由 ChatPanel 决定）。 */
     openSession: [sessionId: string];
     recoverRecipients: [content: string];
     recoverError: [payload: { code: string; messageId: string; action: ErrorRecoveryActionId }];
@@ -339,16 +338,16 @@ const failureByRunId = computed(() => {
 });
 
 /**
- * PLAN-0659 T1.2：线程是否混主体（≥2 个不同产出者）。只有混主体线程才给过程行挂 actor
- * 徽标 —— 单主体线程里每行重复同一身份是噪音（与「单 run 不分组」同一反证口径）。
+ * 线程是否混主体（至少 2 个不同产出者）。只有混主体线程才给过程行挂 actor 徽标 ——
+ * 单主体线程里每行重复同一身份是噪音（与「单 run 不分组」同一口径）。
  */
 const multiActor = computed(() => hasMultipleActors(props.messages));
 
 /**
- * task-1 / D-1846：anchor 按 `startedAt` 落位时，如果命中缩进消息，要退到该 run 当前段的末尾，
- * 不能切开组头与它的消息。同一 run 只渲一个 header，**非连续 run 的后段没有自己的 header**；
- * 因此“组末尾”只在同 run 的连续消息处继续，遇到另一 run 的消息就停，否则会把 anchor 推到
- * 后续 run 之后（实测：A 后段 10:20 恢复时，B 组内的 anchor 被吞到 B 后段之后）。
+ * anchor 按 `startedAt` 落位时，如果命中缩进消息，要退到该 run 当前段的末尾，
+ * 不能切开组头与它的消息。同一 run 只渲一个 header，非连续 run 的后段没有自己的 header；
+ * 因此「组末尾」只在同 run 的连续消息处继续，遇到另一 run 的消息就停，否则会把 anchor 推到
+ * 后续 run 之后。
  */
 function anchorInsertIndexFor(runRows: readonly Row[], startedAt: number): number {
     const found = runRows.findIndex((row) => {
@@ -440,7 +439,7 @@ const rows = computed<Row[]>(() => {
             key: entry.msg.id,
         });
     }
-    // task-1 / D-1846：anchor 与消息共用同一条时间线（不是末尾追加、不是独立区块）。
+    // anchor 与消息共用同一条时间线（不是末尾追加、不是独立区块）。
     if (searchQuery.value || (props.anchors ?? []).length === 0) return result;
     const orderedAnchors = [...(props.anchors ?? [])].sort((left, right) => {
         const byTime = Date.parse(left.startedAt) - Date.parse(right.startedAt);
@@ -460,29 +459,27 @@ const rows = computed<Row[]>(() => {
 });
 
 /**
- * PLAN-0670 M2d.2 —— 窗口化渲染（虚拟滚动）。
+ * 窗口化渲染（虚拟滚动）。
  *
- * 现状（PLAN-0670 实测）：全量渲染 5k 条 ⇒ 102,940 DOM / 16.8 FPS，20k 条直接渲染不出来。
- * 这里只减少 **DOM**：行仍是同一套 `RunGroupHeader` / `Marker` / `MessageScrollerItem` /
- * `MessageItem`，窗口外行用上下占位高度撑住 scrollHeight，所以：
+ * 全量渲染 5k 条会产生十万级 DOM 并掉到十几 FPS，20k 条直接渲染不出来。这里只减少 DOM：
+ * 行仍是同一套 `RunGroupHeader` / `Marker` / `MessageScrollerItem` / `MessageItem`，
+ * 窗口外行用上下占位高度撑住 scrollHeight，所以：
  * - 滚动条长度与位置语义不变（占位 = 未渲染行的高度和）；
  * - 新消息贴底由 `MessageScrollerProvider auto-scroll` 负责（窗口在底部时 end=count）；
- * - 搜索态**关闭窗口化**（过滤结果通常很小，且搜索后滚到顶的既有行为保持不变）；
- * - 向上加载历史（未来分页）用 `captureAnchor/restoreAnchor` 钉住用户正在读的那行。
+ * - 搜索态关闭窗口化（过滤结果通常很小，且搜索后滚到顶的行为保持不变）；
+ * - 向上加载历史用 `captureAnchor/restoreAnchor` 钉住用户正在读的那行。
  */
 const VIRTUAL_FALLBACK_ROW_HEIGHT = 120;
 /**
- * BL-316 —— 滚动视口元素的来源（**不是** context，见下）。
+ * 滚动视口元素的来源（不是 context）。
  *
- * 原实现用 `inject(MessageScrollerContextKey, null).viewportRef` 取滚动容器，但提供该 context 的
- * `MessageScrollerProvider` 是**本组件的子节点**（模板里包着整块内容），而 Vue 的 provide/inject
- * 只沿祖先链向下查找 ⇒ `inject` 恒为 `null` ⇒ `attachViewport(null)` ⇒ `viewportHeight` 恒 0 ⇒
- * `active` 恒 false ⇒ 窗口化渲染在产品里从未生效（长会话仍全量渲染，这也是 BL-315 自触发循环
- * 长期没被窗口化掩盖/暴露的直接原因之一）。
+ * 不能用 `inject(MessageScrollerContextKey)` 取滚动容器：提供该 context 的
+ * `MessageScrollerProvider` 是本组件的子节点，而 provide/inject 只沿祖先链向下查找 ⇒ inject
+ * 恒为 null ⇒ `viewportHeight` 恒 0 ⇒ 窗口化永远不生效，长会话只能全量渲染。
  *
- * 现在改从**组件 ref** 取：`MessageScrollerViewport` 是单根组件，根节点就是那个 `overflow-y-auto`
- * 的滚动 div。再用 `data-slot` 复核一层——将来若组件加了包裹层，这里退回内部那一层而不是把
- * 外层元素当视口（认错元素的后果是静默失效，比报错更难查）。
+ * 改从组件 ref 取：`MessageScrollerViewport` 是单根组件，根节点就是那个 `overflow-y-auto` 的
+ * 滚动 div。再用 `data-slot` 复核一层 —— 将来若组件加了包裹层，这里退回内部那一层而不是把外层
+ * 元素当视口（认错元素的后果是静默失效，比报错更难查）。
  */
 const viewportComponent = ref<ComponentPublicInstance | null>(null);
 
@@ -502,17 +499,16 @@ const rowKeys = computed(() => rows.value.map((row) => row.key));
  */
 const historyMutationPause = ref(false);
 /**
- * BL-382 B —— 「篇幅无关上界」：只有**表小到挂一次也不贵**时才允许用「关窗口化 → 全量渲染一帧」
- * 当锚定手段；超过这个行数就保持窗口化，位置交给 `prependScrollSnapshot` 的同帧补偿（A）。
+ * 「篇幅无关上界」：只有表小到挂一次也不贵时，才允许用「关窗口化 → 全量渲染一帧」当锚定手段；
+ * 超过这个行数就保持窗口化，位置交给 `prependScrollSnapshot` 的同帧补偿。
  *
- * 根因（`docs/evidence/bl382-attribution/proof.md` §3.1）：每补一页都会整表挂载 → 等一帧 → 拆回
- * 窗口，99 轮 = 99 次全表挂载/卸载（实测 192 个长任务、1.94/轮、第 99 轮 5698ms），代价随表长 × 轮次
- * 增长；而锚定本身只需要 O(视口) 的补偿。阈值按 proof §7.1 先取 200，AC-2 出数后再按实测调。
+ * 根因：每补一页都会整表挂载 → 等一帧 → 拆回窗口，代价随表长乘轮次增长；而锚定本身只需要
+ * O(视口) 的补偿。阈值先取 200，再按真栈实测调整。
  */
 const HISTORY_PAUSE_MAX_ROWS = 200;
 const virtualEnabled = computed(
     () =>
-        // BL-382 B：大表禁止用「关窗口化」当锚定手段（否则又把代价绑回表长）。
+        // 大表禁止用「关窗口化」当锚定手段（否则又把代价绑回表长）。
         (!historyMutationPause.value || rows.value.length > HISTORY_PAUSE_MAX_ROWS) &&
         !searchQuery.value &&
         rows.value.length > DEFAULT_VIRTUAL_MIN_ROWS,
@@ -554,10 +550,9 @@ const bottomSpacerHeight = computed(() =>
     virtualizationActive.value ? `${virtualWindow.value.bottomPadding}px` : "0px",
 );
 /**
- * task-195 / D-1564 —— spacer 自己也是 flex 子节点，内容容器的 `row-gap` 会额外产生
- * 两个 gap（顶部 spacer 之后、底部 spacer 之前）。这两个 gap 在「全量渲染」里并不存在，
- * 不抵消掉的话 `scrollHeight` 恒多 2×gap；用负 margin 精确抵消，
- * **不写死像素**（gap 读自 computed style，主题/密度变了自动跟随）。
+ * spacer 自己也是 flex 子节点，内容容器的 `row-gap` 会额外产生两个 gap（顶部 spacer 之后、
+ * 底部 spacer 之前）。这两个 gap 在全量渲染里并不存在，不抵消掉的话 `scrollHeight` 恒多
+ * 2×gap；用负 margin 精确抵消，不写死像素（gap 读自 computed style，主题或密度变了自动跟随）。
  */
 const spacerGapCompensation = computed(() =>
     virtualizationActive.value && virtualRowGap.value > 0 ? `-${virtualRowGap.value}px` : "0px",
@@ -572,13 +567,13 @@ function rowElementRef(key: string, element: unknown): void {
 }
 
 /**
- * BL-382 C —— 回填期指标（longTasks/轮、pause 时长、单轮回填耗时）的**可观测输出**。
+ * 回填期指标（longTasks/轮、pause 时长、单轮回填耗时）的可观测输出。
  *
  * 默认全关：关闭时每轮只多一次字符串比较，不改行为、不打印、不写 DOM。开启后只写内存环形数组：
  * - 开：控制台 `localStorage.setItem("xh:history-perf", "1")` 后刷新，或会话内 `window.__xhHistoryPerfOn = true`
  * - 读：`window.__xhHistoryPerfReport()`（最近 200 轮明细 + longTasks 累计与每轮增量）
  * - 清：`window.__xhHistoryPerfReset()`；关：`localStorage.removeItem("xh:history-perf")`
- * 需要它的判据是 proof §8.2 的 AC-4（longTasks/轮）与 AC-5（堆与轮次解耦），都要真栈测量窗，故本组件
+ * 需要它的判据是 longTasks/轮与「堆与轮次解耦」，都要真栈测量窗，故本组件
  * 只负责**把数备好**，不自己下结论。
  */
 
@@ -591,7 +586,7 @@ watch(
     async (nextFirst, prevFirst) => {
         if (!virtualizationActive.value || !nextFirst || !prevFirst || nextFirst === prevFirst)
             return;
-        // BL-382 C：指标只在显式开启时采集（关闭时 perf 恒 null，后续分支全是 no-op）。
+        // 指标只在显式开启时采集（关闭时 perf 恒 null，后续分支全是 no-op）。
         const perfEnabled = historyPerfEnabled();
         if (perfEnabled) historyPerfInstall();
         const perf = perfEnabled
@@ -604,7 +599,7 @@ watch(
             : null;
         // 先在旧 DOM 上抓锚点，再做锚定校正。
         const anchor = captureAnchor();
-        // BL-382 A（根因修复）：prepend 前记录视口几何；DOM 更新后**同一帧**（微任务内、浏览器绘制前）
+        // prepend 前记录视口几何；DOM 更新后同一帧（微任务内、浏览器绘制前）
         // 把 scrollTop 加上 scrollHeight 增量 ⇒ 视口里那几行视觉位置不变。窗口化下这个增量正好等于
         // 顶部占位（未测量的 prepend 行按 fallback 撑高），所以不需要真实 DOM 也能算准。
         const viewport = resolveViewportElement();
@@ -612,7 +607,7 @@ watch(
             viewport === null
                 ? null
                 : { scrollHeight: viewport.scrollHeight, scrollTop: viewport.scrollTop };
-        // BL-382 B：只有小表才允许「关窗口化 → 全量渲染一帧」（provider 用真实 DOM 锚点恢复）；
+        // 只有小表才允许「关窗口化 → 全量渲染一帧」（provider 用真实 DOM 锚点恢复）；
         // 大表保持窗口化，位置交给 A。这样代价不再随表长增长。
         const pauseWindowing = rows.value.length <= HISTORY_PAUSE_MAX_ROWS;
         const pauseStartedAt = perfEnabled ? performance.now() : 0;
@@ -667,7 +662,7 @@ watch(
 
 <template>
     <!--
-        BL-316 第二步：`source-item-count` 声明"这块 DOM 是全部行的投影"（rows.length = 数据层行数）。
+        `source-item-count` 声明「这块 DOM 是全部行的投影」（rows.length = 数据层行数）。
         **只在窗口化真正生效时声明**：窗口化关闭时 DOM 就是数据本身，任何子节点变化都是数据变化，
         必须走改造前的原有语义（否则会把"消息内容变长"这类 DOM 变化误判成纯投影而漏掉锚定）。
         scroller 据此把"窗口换页"与"新消息到达"区分开 —— 否则窗口换页会被当成新消息、把上滚拽回底部。
@@ -677,7 +672,7 @@ watch(
         default-scroll-position="last-anchor"
         :source-item-count="virtualizationActive ? rows.length : undefined"
     >
-        <!-- task-130：消息列与 composer / 面板共用同一列宽（此前是全宽 ⇒ 两套栅格）。 -->
+        <!-- 消息列与 composer、面板共用同一列宽（避免两套栅格）。 -->
         <div
             data-testid="message-list"
             class="relative mx-auto flex w-full max-w-(--chat-column-max) flex-1 flex-col min-h-0"
@@ -708,7 +703,7 @@ watch(
 
             <MessageScroller data-testid="message-scroller-shell" class="min-h-0 flex-1">
                 <!--
-                    task-259 / BL-340 —— **关掉浏览器原生滚动锚定**：本视口由虚拟器自己做锚定，
+                    关掉浏览器原生滚动锚定：本视口由虚拟器自己做锚定，
                     两者叠加会互相打架。实测（冷启动连打 40×2000 上滚）：开着 overflow-anchor 时
                     每步 2000px 只净退 ~740px，且**没有任何 JS 写入** scrollTop 却自己涨回去
                     （浏览器锚定在上方行首次测量变高时自动补偿）⇒ 40 步后停在 9357 而到不了顶。
@@ -721,7 +716,7 @@ watch(
                     class="[overflow-anchor:none]"
                 >
                     <MessageScrollerContent data-testid="message-scroller-content">
-                        <!-- task-1 / D-1846：anchor 超上限时显式告知（保留最近 N 条），不静默丢弃。 -->
+                        <!-- anchor 超上限时显式告知（保留最近 N 条），不静默丢弃。 -->
                         <p
                             v-if="(anchorsHiddenCount ?? 0) > 0"
                             class="px-4 py-1 text-xs text-muted-foreground"
@@ -730,7 +725,7 @@ watch(
                             {{ t("chat.anchor.truncated", { count: anchorsHiddenCount }) }}
                         </p>
                         <!--
-                            PLAN-0670 M2d.1：只有 CP 明确给出 `nextCursor/truncated` 才显示
+                            只有 CP 明确给出 `nextCursor`/`truncated` 才显示
                             「加载更早」入口；旧 CP（数组响应）不渲染，行为不变。
                         -->
                         <div
@@ -767,7 +762,7 @@ watch(
                                 singleTruncationRunId && dismissTruncation(singleTruncationRunId)
                             "
                         />
-                        <!-- 窗口化：窗口上方/下方的未渲染行用占位高度撑住 scrollHeight（PLAN-0670 M2d.2） -->
+                        <!-- 窗口化：窗口上方与下方的未渲染行用占位高度撑住 scrollHeight -->
                         <div
                             v-if="virtualizationActive"
                             aria-hidden="true"
@@ -825,7 +820,7 @@ watch(
                             </Marker>
 
                             <!--
-                                task-1 / D-1846：派生态 anchor —— 锚在该子 run 的 `startedAt`，
+                                派生态 anchor —— 锚在该子 run 的 `startedAt`，
                                 状态就地更新；点击进入子会话（契约 A5）。仍包在 MessageScrollerItem 里，
                                 这样窗口化能测量它的真实高度（与消息行同一条测量路径）。
                             -->

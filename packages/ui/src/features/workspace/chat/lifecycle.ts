@@ -1,7 +1,7 @@
 import { useChatStore } from "./stores/chat";
 
 /**
- * Workspace Chat public lifecycle entry (PLAN-0472).
+ * Workspace Chat public lifecycle entry.
  *
  * AuthStore clears the Session-keyed local Chat cache on identity switches
  * without importing feature-private store state. This module must only depend

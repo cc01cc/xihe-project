@@ -29,7 +29,7 @@ async function renderPage() {
         try {
             renderTask.cancel();
         } catch {
-            /* */
+            // A cancelled render task throws by design; nothing to clean up here.
         }
     }
     const page = await props.pdfDoc.getPage(props.pageNum);

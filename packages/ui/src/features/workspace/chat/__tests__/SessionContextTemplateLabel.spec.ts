@@ -10,7 +10,7 @@ import { openSelect, selectItemTextsFor } from "../../../../test-utils/select";
 import type * as apiRequestTemplatesModule from "../../../../services/apiRequestTemplates";
 import { i18n } from "../../../../i18n";
 
-// DSD-1508 ③：用户现场看到「openai-chat-completions default v2 v2」——
+// DS ③：用户现场看到「openai-chat-completions default v2 v2」——
 // 模板名自带版本后缀，组件又拼了一遍 `v{version}`。这里锁两件事：
 // ① 标签只出现一次版本号（三处同一纯函数：选项 / 触发器 / toast / 摘要）；
 // ② 触发器不再被 max-w-44 硬截断（宽度跟随会话设置面板的 flex-1 容器）。
@@ -66,7 +66,7 @@ beforeEach(() => {
     vi.mocked(request).mockImplementation(async () => session());
 });
 
-describe("templateLabel (DSD-1508 ③)", () => {
+describe("templateLabel (DS ③)", () => {
     it("does not append a second version when the name already ends with it", () => {
         expect(templateLabel("openai-chat-completions default v2", 2)).toBe(
             "openai-chat-completions default v2",
@@ -91,7 +91,7 @@ describe("templateLabel (DSD-1508 ③)", () => {
     });
 });
 
-describe("SessionContextTemplate labels and width (DSD-1508 ③)", () => {
+describe("SessionContextTemplate labels and width (DS ③)", () => {
     it("renders the current label once, without a duplicated version", async () => {
         const wrapper = mount(Panel, {
             props: { sessionId: "a" },

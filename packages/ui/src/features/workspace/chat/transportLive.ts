@@ -2,8 +2,8 @@ import { reactive } from "vue";
 import { logger } from "../../../lib/logger";
 
 /**
- * PLAN-0508 T4.1: live bounded transport facts parsed from the single chat SSE
- * channel (`transport_progress` / `transport_attempt`). CP durable state stays
+ * Live bounded transport facts parsed from the single chat SSE channel
+ * (`transport_progress` / `transport_attempt`). CP durable state stays
  * authoritative; this registry only mirrors the latest observed facts so the
  * Monitor can render in-flight attempts between refetches. It never opens a
  * second SSE connection.

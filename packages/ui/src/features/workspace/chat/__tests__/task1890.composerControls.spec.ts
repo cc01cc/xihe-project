@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 /**
- * task-1890 follow-up: the composer root was already `shrink-0`, but its control stack could still
+ * follow-up: the composer root was already `shrink-0`, but its control stack could still
  * grow past the viewport (recipient row + attachment previews + tool row + max-height textarea).
  * On 390×844 the bottom of the send button then fell outside the viewport even though the root
  * itself was not shrinking.
@@ -16,7 +16,7 @@ import { describe, expect, it } from "vitest";
 
 const read = (relative: string): string => readFileSync(new URL(relative, import.meta.url), "utf8");
 
-describe("task-1890 composer control-stack geometry", () => {
+describe("composer control-stack geometry", () => {
     it("bounds the control stack vertically instead of hiding the overflow", () => {
         const source = read("../components/InputArea.vue");
         const controls = source.slice(

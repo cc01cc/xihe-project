@@ -1,9 +1,9 @@
 /**
- * BL-339：外部入口（托盘 / 通知 / CLI / 别的应用）把「要发的内容 + 目标会话/主体」
- * 一起带进 XH —— 深链 `?compose=<base64url(JSON)>`。
+ * 外部入口（托盘、通知、CLI、别的应用）把「要发的内容 + 目标会话或主体」一起带进 XH ——
+ * 深链 `?compose=<base64url(JSON)>`。
  *
- * 统一口径（产品裁定）：**只预填、绝不代发**。发送仍然必须由用户自己的发送动作触发，
- * 因此这里不碰任何发送路径的权限/审计，也不新增 i18n 文案（失败只 `console.warn`）。
+ * 统一口径：只预填、绝不代发。发送仍然必须由用户自己的发送动作触发，
+ * 因此这里不碰任何发送路径的权限或审计，也不新增 i18n 文案（失败只 warn）。
  *
  * 结构：
  *  1. 纯函数层（可直接单测）：`decodeComposePayload` / `normalizeComposeDeeplink` /
@@ -26,7 +26,7 @@ export interface ComposeDeeplink {
     cc?: string[];
     /** 目标会话；给了就只在打开的会话与之一致时预填。 */
     sessionId?: string;
-    /** 引用内容：BL-339 先只解析、不使用（扩面成本高，见 TODO）。 */
+    /** 引用内容：目前只解析、不使用（引用块要改发送载荷与渲染，属单独扩面）。 */
     quote?: string;
 }
 
@@ -38,7 +38,7 @@ export const COMPOSE_RECIPIENT_LIMIT = 20;
 const WARN_PREFIX = "[compose-deeplink]";
 
 function warn(reason: string, detail?: unknown): void {
-    // BL-339：失败一律「静默忽略 + 一条 warn」，不抛错、不弹窗打断用户。
+    // 失败一律「静默忽略加一条 warn」，不抛错、不弹窗打断用户。
     logger.warn(`${WARN_PREFIX} ${reason}`, detail ?? "");
 }
 
@@ -124,7 +124,7 @@ export function normalizeComposeDeeplink(input: unknown): ComposeDeeplink | null
     if (to !== undefined) payload.to = to;
     if (cc !== undefined) payload.cc = cc;
     if (typeof record.sessionId === "string") payload.sessionId = record.sessionId;
-    // TODO(BL-339)：`quote` 先只解析、不使用 —— 引用块要改发送载荷与渲染，属下一单扩面。
+    // TODO(chat-composer): `quote` 只解析、不使用 —— 引用块要改发送载荷与渲染，属单独扩面。
     return payload;
 }
 
@@ -178,15 +178,15 @@ export interface ComposeDeeplinkOptions {
     /**
      * 预填入口：返回 `true` 表示**已消费**（可以清参）；`false` 表示还没就绪/可重试（保留参数）。
      *
-     * <p>注意「已消费」不等于「全部写入」：task-126 F3 起 `blocked_unsat`（有 id 不在本会话名册，
-     * 不可满足）也返回 `true` —— 否则参数永久滞留 URL、每次重试刷一条 warn。此时用户可见提示由
+     * <p>注意「已消费」不等于「全部写入」：`blocked_unsat`（有 id 不在本会话名册，不可满足）
+     * 也返回 `true` —— 否则参数永久滞留 URL、每次重试刷一条 warn。此时用户可见提示由
      * `apply` 的实现方自己渲染（`InputArea` 的 `compose-deeplink-unsat-hint`）。</p>
      */
     apply: (payload: ComposeDeeplink) => boolean;
     /** 组件是否已可预填（例如 ref 已挂载）。 */
     ready?: () => boolean;
     /**
-     * task-113 A 步：**重试信号** —— 值变了就再 apply 一次（apply 返回 false 时不消费）。
+     * 重试信号：值变了就再 apply 一次（apply 返回 false 时不消费）。
      * 用途：深链带 to/cc 而参与者名册还没加载时 apply 返回 false（保留参数），名册到达后
      * 靠这个信号再试一次；不靠定时器，也不把 ready 抬成「名册必须已加载」（那样名册永不
      * 返回时会连正文都不预填）。
@@ -236,8 +236,7 @@ export function useComposeDeeplink(options: ComposeDeeplinkOptions): void {
         applyPending();
     };
 
-    // task-2283: also observe later `?compose=` values so returning to an already-open session
-    // can prefill the composer without remounting the page.
+    // 也要观察后续的 `?compose=` 值：回到已打开的会话时不必重挂页面就能预填 composer。
     watch(() => [router.currentRoute.value.query.compose, options.sessionId()] as const, consume, {
         immediate: true,
     });

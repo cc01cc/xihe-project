@@ -620,7 +620,7 @@ describe("ToolCallHost shared contract", () => {
     });
 });
 
-describe("ToolCallHost browser face (task-993)", () => {
+describe("ToolCallHost browser face", () => {
     it("routes browser_snapshot to the browser card and renders the bounded text", async () => {
         const wrapper = mountHost(
             makeToolCall({

@@ -6,16 +6,15 @@ import InputArea from "../components/InputArea.vue";
 import type { SessionParticipantView } from "../../../../types/participant";
 
 /**
- * task-55（D-1882③）：composer 的「代发身份」入口**已移除** —— 本文件从「入口行为契约」改写为
- * 「入口缺席 + wire 不带 as + TO 未被牵连」三组钉子。
+ * composer 不提供「代发身份」入口：本文件钉三件事 —— 入口缺席、wire 不带 `as`、TO 不被牵连。
  *
- * <p>为什么不干脆删掉这个 spec：删掉断言 = 下一个人没有东西挡他重新加回入口（D-1879 同一课，
- * 与「判据先行、产品缺失」互为反面）。这里钉的是**移除本身**，不是旧行为的残留。</p>
+ * 为什么不删掉这些断言：删掉断言就等于允许下一个人把入口加回来。这里钉的是**入口缺席本身**，
+ * 不是旧行为的残留。
  *
- * <p>wire 能力仍然保留：`emit("send")` 的第 3 位、ChatPanel → SSEStream → useSSE 的
+ * wire 能力仍在：`emit("send")` 的第 3 位、ChatPanel → SSEStream → useSSE 的
  * `asParticipantId` 通路一律未动（本 UI 恒传 undefined ⇒ 字段省略）；排队发送（emit("queue")）
- * 走同一段代码与同一个 undefined，故不再单列用例。数据来源（`selfOwned` 归约、fail-closed）
- * 仍在 `stores/__tests__/sessionParticipants.spec.ts` 验证 —— store 面本卡未动。</p>
+ * 走同一段代码与同一个 undefined，故不单列用例。数据来源（`selfOwned` 归约、fail-closed）
+ * 由 `features/workspace/stores/__tests__/sessionParticipants.spec.ts` 验证。
  */
 const storeState = vi.hoisted(() => ({
     canSpeakAs: false,
@@ -47,7 +46,7 @@ const messages = {
             followUpPausedNotice: "追加到暂停队列末尾",
             followUpFullNotice: "队列已满，草稿保留",
             input: {
-                // task-114：夹具跟产品走（三栏都有栏外说明）。
+                // 夹具跟产品走（三栏都有栏外说明）。
                 toLabelHint: "本条以所选身份的账号发出，对方看到的是它，不是你",
             },
         },
@@ -109,7 +108,7 @@ beforeEach(() => {
     storeState.ensureLoaded.mockResolvedValue(undefined);
 });
 
-describe("InputArea · task-55 代发身份入口已移除（D-1882③）", () => {
+describe("InputArea · 代发身份入口已移除（ ③）", () => {
     function mountWithCandidates() {
         storeState.canSpeakAs = true;
         storeState.speakAsCandidates = [
@@ -181,7 +180,7 @@ describe("InputArea · task-55 代发身份入口已移除（D-1882③）", () =
         wrapper.unmount();
     });
 
-    // 防复活钉子：composer 顶层子元素里不再有代发栏 ⇒ 行数判据交给 task-50，这里只钉「代发面为零」。
+    // 防复活钉子：composer 顶层子元素里不再有代发栏 ⇒ 行数判据交给 ，这里只钉「代发面为零」。
     it("整个 composer 内没有任何「代发身份」文案（入口缺席的可见面）", async () => {
         const wrapper = mountWithCandidates();
         await flushPromises();

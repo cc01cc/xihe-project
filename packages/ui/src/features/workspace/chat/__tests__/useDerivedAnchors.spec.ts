@@ -10,7 +10,7 @@ import type { Session, SessionDerivedStateResponse } from "../../../../types";
 import { useDerivedAnchors } from "../composables/useDerivedAnchors";
 
 /**
- * task-1 / D-1846：接线层（读投影取数 + 按需补拉）。纯投影的正确性在
+ * / 接线层（读投影取数 + 按需补拉）。纯投影的正确性在
  * `derivedAnchors.spec.ts`；这里只钉**取数契约**：
  *  - 会话列表为空 ⇒ 拉一次；
  *  - derived-state 出现会话列表还不认识的子会话 ⇒ 只补拉**一次**（不轮询、不循环）；
@@ -73,7 +73,7 @@ function agents(): WorkspaceAgentBinding[] {
     ] as WorkspaceAgentBinding[];
 }
 
-describe("useDerivedAnchors (task-1 wiring)", () => {
+describe("useDerivedAnchors wiring", () => {
     beforeEach(() => {
         vi.restoreAllMocks();
         clearTabWorkspace();
@@ -212,11 +212,11 @@ describe("useDerivedAnchors (task-1 wiring)", () => {
     });
 
     /**
-     * task-70 双向钉（来自一次真实读数，不是假想）：395 个文件全绿的一轮 `test:unit` 仍然
+     * 双向钉（来自一次真实读数，不是假想）：395 个文件全绿的一轮 `test:unit` 仍然
      * `exit 1` —— 因为 `useDerivedAnchors` 的 watcher 抛了 `Cannot read properties of undefined
      * (reading 'map')`，vitest 记 1 个 unhandled error。成因：读面空壳（`{}`）被当成完整载荷。
      *  正向 —— 空壳/老版本载荷 ⇒ 安静地没有 anchor（不抛、不崩、不吞错到看不见：这里断言的是
-     *          不抛，抛了这条就红）；
+     *  不抛，抛了这条就红）；
      *  反向 —— 也不许因为缺席就凭空补拉会话列表 / 伪造 id。
      */
     it("tolerates a partial derived-state payload: no anchors, no crash, no fabricated fetch", async () => {

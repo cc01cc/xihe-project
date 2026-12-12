@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * PLAN-0659 T1.1：session 线程里的 **run 头**（主行 + 失败原因摘要）。
+ * session 线程里的 run 头（主行加失败原因摘要）。
  *
  * 一条 run 头 + 其下缩进的该 run 内容（缩进由 `MessageList` 的容器负责）。失败/取消的 run
  * 由 `MessageList` 默认折叠过程正文，但失败原因仍留在 header；技术码收进 details。

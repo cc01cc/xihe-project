@@ -98,7 +98,7 @@ watch(
             chunkContent.value = res.content;
             pageNum.value = 1;
         } catch (e) {
-            // task-846：本地化文案 + 稳定错误码；原始 Error.message 只留在诊断日志。
+            // 本地化文案与稳定错误码；原始 Error.message 只留在诊断日志。
             logger.warn("Failed to load PDF chunk", e);
             chunkError.value = causeErrorToastText(t, e, t("files.pdfLoadFailed"));
         } finally {

@@ -7,10 +7,10 @@ import type { DerivedRunAnchor } from "../derivedAnchors";
 import { runShortCode } from "../runView";
 
 /**
- * task-1 / D-1846：anchor 卡片（呈现层）。三条断言面：
+ * / anchor 卡片（呈现层）。三条断言面：
  *  - 状态文案/tier 来自 `runStateView`（同一张表，不在这里另立词）；
- *  - 主体名优先、UUID 永不上屏、无名时退化为 run 短码（契约 A4.3）；
- *  - 整卡是真链接，点击 SPA 进入子会话并聚焦本 run（契约 A5）。
+ *  - 主体名优先、UUID 永不上屏、无名时退化为 run 短码；
+ *  - 整卡是真链接，点击 SPA 进入子会话并聚焦本 run。
  */
 function anchor(overrides: Partial<DerivedRunAnchor> = {}): DerivedRunAnchor {
     return {
@@ -36,7 +36,7 @@ function mountItem(value: DerivedRunAnchor) {
     });
 }
 
-describe("RunAnchorItem (task-1 derived anchor)", () => {
+describe("RunAnchorItem derived anchor", () => {
     it("shows the principal name, the derived status label and stays a real link", () => {
         const wrapper = mountItem(anchor({ status: "running" }));
         expect(wrapper.get('[data-testid="run-anchor-label"]').text()).toBe("xh lead");
@@ -77,7 +77,7 @@ describe("RunAnchorItem (task-1 derived anchor)", () => {
         );
     });
 
-    it("marks failures explicitly instead of staying silent (N4)", () => {
+    it("marks failures explicitly instead of staying silent", () => {
         const wrapper = mountItem(
             anchor({ status: "failed", terminalAt: "2026-11-18T10:00:20.000Z" }),
         );
@@ -89,7 +89,7 @@ describe("RunAnchorItem (task-1 derived anchor)", () => {
         );
     });
 
-    it("falls back to a run short code when no principal name is resolvable (N5)", () => {
+    it("falls back to a run short code when no principal name is resolvable", () => {
         const wrapper = mountItem(
             anchor({
                 agentPrincipalName: null,

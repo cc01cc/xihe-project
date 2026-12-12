@@ -12,7 +12,7 @@ import type { MotionState } from "../../../../../components/MotionStateIcon.vue"
 const props = defineProps<{
     content: string;
     /**
-     * PLAN-0659 T1.2 / BL-286: the actor that produced this reasoning block. The reasoning row
+     * The actor that produced this reasoning block. The reasoning row
      * must carry the same actor badge as thinking/tool rows — it used to be the only process row
      * without one because this component dropped the prop.
      */

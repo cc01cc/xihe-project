@@ -12,7 +12,7 @@ import {
 import { useVirtualMessageWindow } from "../composables/useVirtualMessageWindow";
 
 /**
- * PLAN-0670 M2d.2 —— 虚拟滚动的**可单测**部分：
+ * 虚拟滚动的**可单测**部分：
  * 1. 窗口计算（start/end/topPadding/bottomPadding/totalHeight）；
  * 2. 前缀和 / 二分定位；
  * 3. 行高合成（实测优先、fallback 兜底）；
@@ -211,8 +211,8 @@ describe("useVirtualMessageWindow DOM adapter", () => {
     });
 
     it("keeps the visible row in place when the oldest rows are dropped (cap 500 scrollHeight shrink)", async () => {
-        // PLAN-0670 M2d.3：丢最旧会缩短 scrollHeight；必须与 prepend 走同一套锚点补偿，
-        // 否则用户正在读中间时会突然跳位（Lead 2026-11-05 点名的坑）。
+        // 丢最旧会缩短 scrollHeight；必须与 prepend 走同一套锚点补偿，
+        // 否则用户正在读中间时会突然跳位。
         const keys = Array.from({ length: 100 }, (_, index) => `k${index}`);
         const { api, keys: keysRef } = setup(keys);
         const viewport = fakeViewport(300, 5000);
@@ -258,7 +258,7 @@ describe("useVirtualMessageWindow DOM adapter", () => {
         expect(api.captureAnchor()).toBeNull();
     });
 
-    describe("windowFromMeasurements（PLAN-0753 M4 库测量 → 渲染契约映射）", () => {
+    describe("windowFromMeasurements（库测量 → 渲染契约映射）", () => {
         const measurements = Array.from({ length: 100 }, (_, index) => ({
             start: index * 100,
             size: 100,

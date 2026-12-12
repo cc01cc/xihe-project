@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * PLAN-0688: shared visual shell for the dedicated tool cards.
+ * Shared visual shell for the dedicated tool cards.
  *
  * It owns the ProcessRow presentation (status icon/tone/label, duration, actor,
  * expandable body) and the expansion state, so the three cards differ in their

@@ -1,5 +1,5 @@
 /**
- * PLAN-0660 T5.6 — coalescing for `user-events` hints.
+ * Coalescing for `user-events` hints.
  *
  * The user channel deliberately sends *hints*, not data (`spec/session/user-channel.md` §4): a burst of
  * `participant_notified` frames must collapse into ONE roster reload, otherwise three tabs or three

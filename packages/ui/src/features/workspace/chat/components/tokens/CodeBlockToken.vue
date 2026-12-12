@@ -17,11 +17,10 @@ const lang = computed(() => props.token.lang ?? "text"),
     code = computed(() => props.token.text ?? "");
 const highlightedHtml = ref("");
 
-// PLAN-0750 M1 → PLAN-0753 M1 (F1/F3, task-167 matrix): ONE highlight path for streaming and
-// final states alike — the shiki singleton handles both; the per-token highlight.js streaming
-// branch is gone (F3), so there is no mid-stream engine switch and no second highlighter
-// lifecycle (F1). The request guard keeps a slow in-flight highlight from painting over a
-// newer token state; a failure falls back to escaped plain text (shared F10 escape).
+// One highlight path serves streaming and settled states alike: the shiki singleton handles
+// both, so there is no mid-stream engine switch and no second highlighter lifecycle. The request
+// guard keeps a slow in-flight highlight from painting over a newer token state; a failure falls
+// back to escaped plain text.
 let requestSeq = 0;
 watch(
     [code, lang],

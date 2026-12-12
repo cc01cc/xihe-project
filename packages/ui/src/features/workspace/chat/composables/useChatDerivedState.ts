@@ -16,9 +16,9 @@ const RUN_CATCHUP_INTERVAL_MS = 1000;
 const RUN_CATCHUP_MAX_ATTEMPTS = 30;
 
 /**
- * derived-state / run 摘要 / 投放队列 / 追平循环（task-1098 从 `ChatPanel.vue` 逐字外移）。
+ * derived-state、run 摘要、投放队列与追平循环。
  *
- * <p>四个读面共用同一个 `sessionId` 失效闸（requestId + props 校验），所以留在一个
+ * <p>四个读面共用同一个 `sessionId` 失效闸（requestId 加 props 校验），所以留在一个
  * composable 内，避免「切会话后旧请求回填到新会话」在多处各修一遍。</p>
  */
 export function useChatDerivedState(opts: {
@@ -36,13 +36,13 @@ export function useChatDerivedState(opts: {
     let waitingOnRequestId = 0;
 
     /**
-     * PLAN-0659 T1.1：run 分组的数据源（`GET /chat/sessions/{id}/runs` 摘要）。
-     * 只在会话切换与 **run 终态** 各拉一次，不做轮询。
+     * run 分组的数据源（`GET /chat/sessions/{id}/runs` 摘要）。
+     * 只在会话切换与 run 终态各拉一次，不做轮询。
      */
     const sessionRuns = ref<SessionRunSummary[]>([]);
 
     /**
-     * task-1 / D-1846：派生态 anchor（子会话状态卡）。投影只用既有读面，**不新增轮询**。
+     * 派生态 anchor（子会话状态卡）。投影只用既有读面，不新增轮询。
      */
     const { anchors: derivedAnchors, hiddenCount: derivedAnchorsHiddenCount } = useDerivedAnchors({
         sessionId: opts.sessionId,
@@ -50,13 +50,13 @@ export function useChatDerivedState(opts: {
     });
 
     /**
-     * task-161 / D-1786 面 B：恢复投放队列的位置。`position` 是 CP 给的队头距离，本页不推算。
+     * 投放队列的位置：`position` 是 CP 给的队头距离，本页不推算。
      */
     const dispatchQueue = ref<DispatchQueueEntry[]>([]);
 
     const currentRunId = computed(() => chatStore.getSessionRunId(opts.sessionId()));
     const currentRunStatus = computed(() => chatStore.getSessionRunState(opts.sessionId()).status);
-    /** PLAN-0631 D31-04: CP parks a Run (`status:"queued"`) instead of dispatching it. */
+    /** CP parks a Run (`status:"queued"`) instead of dispatching it. */
     const runQueued = computed(() => chatStore.getRunQueued(opts.sessionId()));
     /** Only `agent_down` exists on the wire today; an unknown reason gets the generic hint. */
     const QUEUED_REASON_KEYS: Record<string, string> = {
@@ -204,9 +204,9 @@ export function useChatDerivedState(opts: {
                 }
                 const hasActiveRun = response.runs.some((run) => !isTerminalRunStatus(run.status));
                 if (hasActiveRun) sawActiveRun = true;
-                // PLAN-0659 T1.1：run 摘要由**这个**唯一的会话激活期消费者落盘。
+                // run 摘要由这个唯一的会话激活期消费者落盘。
                 sessionRuns.value = response.runs;
-                // task-161：还有 run 在排队（或本页已知队列非空）⇒ 同轮刷新队列位置。
+                // 还有 run 在排队（或本页已知队列非空）⇒ 同轮刷新队列位置。
                 if (
                     dispatchQueue.value.length > 0 ||
                     response.runs.some((run) => run.status === "queued")

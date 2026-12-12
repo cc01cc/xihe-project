@@ -38,14 +38,14 @@ const i18n = createI18n({
                     refused: "Refused",
                     noGrant: "No permission",
                 },
-                // PLAN-0649 M3: refusal presentation keys.
+                // refusal presentation keys.
                 toolRefusedTitle: "This call was refused and never ran",
                 toolRefusedGeneric: "The tool call was refused; nothing was executed",
                 toolRefusedCodeLabel: "Reason code:",
                 toolRefusedHint: "Adjust the task or retry later",
                 toolRefusalDelegationLimit: "The delegation budget is exhausted",
                 toolRefusalSpawnFailed: "Spawning the child task failed",
-                // task-54: grant-denial copy + its actionable exit.
+                // grant-denial copy + its actionable exit.
                 toolRefusalGrantDenied:
                     "The current agent lacks the permission this tool needs, so the call did not run.",
                 toolRefusalGrantDeniedHint:
@@ -286,7 +286,7 @@ describe("ToolCallCard", () => {
         expect(wrapper.text()).toContain("truncated");
     });
 
-    it("marks a durable projection truncated even when the preview is short (task-988)", async () => {
+    it("marks a durable projection truncated even when the preview is short", async () => {
         // The Agent bounded the body at the durable/projection layer; the card must not
         // rely on its own 2000-char heuristic to tell the user the result was cut.
         const wrapper = mountCard({
@@ -384,7 +384,7 @@ describe("ToolCallCard", () => {
     });
 });
 
-describe("ToolCallCard job output (PLAN-0344)", () => {
+describe("ToolCallCard job output", () => {
     beforeEach(() => {
         getJobOutput.mockReset();
     });
@@ -491,7 +491,7 @@ describe("ToolCallCard job output (PLAN-0344)", () => {
     });
 });
 
-describe("ToolCallCard job cancel (PLAN-0366 T2.2)", () => {
+describe("ToolCallCard job cancel", () => {
     beforeEach(() => {
         cancelJob.mockReset();
         getJobOutput.mockReset();
@@ -624,7 +624,7 @@ describe("ToolCallCard job cancel (PLAN-0366 T2.2)", () => {
     });
 });
 
-describe("ToolCallCard refusal presentation (PLAN-0649 M3)", () => {
+describe("ToolCallCard refusal presentation", () => {
     const UNSAFE_PLACEHOLDER =
         "Tool result withheld from durable history because no checkpoint-safe output schema is registered.";
 
@@ -645,9 +645,9 @@ describe("ToolCallCard refusal presentation (PLAN-0649 M3)", () => {
         expect(header).toContain("Refused");
         expect(header).not.toContain("Completed");
         // Red tone comes from the failed palette, not from a new colour token.
-        // task-86: 断言的是**具体档位**而不是「某种红」——档位一漂回浅档，本行即红。
-        // 为什么是 -700 而不是 -500：判据按 task-86 的对比度探针（逐层 over() 合成底面）
-        // 复算，此处不复制读数（D-1767：无机器判据的数不落文件）。
+        // 断言的是**具体档位**而不是「某种红」——档位一漂回浅档，本行即红。
+        // 为什么是 -700 而不是 -500：判据按 的对比度探针（逐层 over 合成底面）
+        // 复算，此处不复制读数（无机器判据的数不落文件）。
         expect(wrapper.get('[data-testid="tool-card-toggle"]').html()).toContain("text-red-700");
     });
 
@@ -675,7 +675,7 @@ describe("ToolCallCard refusal presentation (PLAN-0649 M3)", () => {
         expect(wrapper.get('[data-testid="tool-refusal-code"]').text()).toBe("SOME_FUTURE_CODE");
     });
 
-    it("gives TOOL_GRANT_DENIED its own reason and an actionable exit (task-54)", async () => {
+    it("gives TOOL_GRANT_DENIED its own reason and an actionable exit", async () => {
         // The defect this pins: TOOL_GRANT_DENIED had no entry in the code→copy map, so
         // the user got the generic "adjust the task or retry later" line — advice that
         // cannot work, because the permission itself is missing.
@@ -703,13 +703,13 @@ describe("ToolCallCard refusal presentation (PLAN-0649 M3)", () => {
             .get('[data-testid="tool-refusal-recovery-action-new-session"]')
             .trigger("click");
         expect(wrapper.emitted("recover")).toEqual([["repair"], ["new-session"]]);
-        // D-1708: "no permission" must not read as the same conclusion as "awaiting approval".
+        // "no permission" must not read as the same conclusion as "awaiting approval".
         expect(wrapper.get('[data-testid="tool-card-toggle"]').text()).toContain("No permission");
         expect(wrapper.get('[data-testid="tool-card-toggle"]').text()).not.toContain("Refused");
     });
 
     it("treats a refusal as failed even when the wire status is still completed", () => {
-        // Mixed-version case: an older Agent (or a pre-M2 snapshot) still says completed.
+        // Mixed-version case: an older Agent (or a snapshot without a refusal field) still says completed.
         const wrapper = mountCard({
             toolCall: refusedCall({
                 status: "completed",
@@ -734,7 +734,7 @@ describe("ToolCallCard refusal presentation (PLAN-0649 M3)", () => {
     });
 });
 
-describe("ToolCallCard entity refs (task-1806)", () => {
+describe("ToolCallCard entity refs", () => {
     const WORKSPACE = "11111111-1111-4111-8111-111111111111",
         TASK = "22222222-2222-4222-8222-222222222222",
         DECISION = "33333333-3333-4333-8333-333333333333",

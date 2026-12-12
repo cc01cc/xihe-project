@@ -29,8 +29,8 @@ const props = withDefaults(
         placeholder?: string;
         testid: string;
         /**
-         * task-38 C2（DEV-011 §13.4「提示语不得整幅占行」）：字段说明改为**焦点即显示的 tooltip**，
-         * 不再长期占一整行。文案仍由调用方从 src/i18n/index.ts 取（单一来源），本组件不硬编码。
+         * 字段说明用焦点即显示的 tooltip，不长期占一整行（提示语不得整幅占行）。
+         * 文案仍由调用方从 src/i18n/index.ts 取（单一来源），本组件不硬编码。
          */
         hint?: string;
         /** 说明文本落点（sr-only 常驻 DOM，读屏与单测都读得到）；默认 testid + "-field-hint"。 */
@@ -248,10 +248,9 @@ function onInputBlur(event: FocusEvent): void {
 
 <template>
     <!--
-        task-38 C5（DEV-011 §13.2）：辅助字段 = **二级 · 仅淡下边框** —— 无侧/上边框、无圆角框，
-        与一级全包的主输入区拉开权重（依据是信息层级，不是「看起来更轻」）。
-        C2/P2：焦点环由 composer 的单一 surface 画；字段只保留普通下边线，内层输入压住 UA outline，
-        避免字段、输入框、composer 各画一套。
+        辅助字段 = 二级 · 仅淡下边框：无侧边框、无上边框、无圆角框，与一级全包的主输入区拉开权重
+        （依据是信息层级，不是「看起来更轻」）。焦点环由 composer 的单一 surface 画：字段只保留普通
+        下边线，内层输入压住 UA outline，避免字段、输入框、composer 各画一套。
     -->
     <div
         ref="fieldRef"
@@ -260,8 +259,7 @@ function onInputBlur(event: FocusEvent): void {
     >
         <span class="shrink-0 text-xs text-muted-foreground">{{ label }}</span>
         <!--
-            task-38 C2（DEV-011 §13.4）：说明收进**栈内 tooltip 原语**（reka-ui，经 components/ui/tooltip），
-            不手搓浮层。四条判据的落点：
+            说明收进栈内 tooltip 原语（reka-ui，经 components/ui/tooltip），不手搓浮层。四条判据的落点：
             ① 键盘可达 = TooltipTrigger 落在真 button 上，焦点即显示（不是只 hover）；
             ② 文案单一来源 = hint 由调用方传 t("chat.input.*Hint")，本组件不硬编码；
             ③ 动效 = vendor TooltipProvider 默认 delayDuration 0（T0 即时，§12.4），不新增时长；
@@ -287,7 +285,7 @@ function onInputBlur(event: FocusEvent): void {
         <span :id="fieldHintTestid" class="sr-only" :data-testid="fieldHintTestid">{{
             fieldHint
         }}</span>
-        <!-- task-38 C5（DEV-011 §13.2 三级 · 仅阴影）：chip 去掉 border，靠 shadow-xs 建立可点面 -->
+        <!-- chip 用三级样式（仅阴影）：去掉 border，靠 shadow-xs 建立可点面。 -->
         <span
             v-for="entry in selected"
             :key="entry.id"

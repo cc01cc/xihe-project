@@ -5,7 +5,7 @@ import { createPinia, setActivePinia } from "pinia";
 import InputArea from "../components/InputArea.vue";
 
 /**
- * task-555：**独立会话分支**的附件入口。
+ * **独立会话分支**的附件入口。
  *
  * 为什么单开一个 spec、不改 `InputArea.spec.ts`：那个文件用「无 router」的挂载
  * （`isWorkspaceLessRoute(null) = false` ⇒ 默认走 workspace 模式），要测本分支必须在**文件级**
@@ -16,7 +16,7 @@ import InputArea from "../components/InputArea.vue";
  *  2 工作区会话：同样三个入口 **存在**（负向对照）
  */
 
-/** 被测组件从 `inject(routeLocationKey)` 取路由（不是 `useRoute()`）⇒ 直接注入即可，不需要 mock 整个 vue-router。 */
+/** 被测组件从 `inject(routeLocationKey)` 取路由（不是 `useRoute`）⇒ 直接注入即可，不需要 mock 整个 vue-router。 */
 import { routeLocationKey } from "vue-router";
 import type * as apiModule from "../../../../composables/api";
 
@@ -47,9 +47,9 @@ vi.mock("vue-sonner", () => ({
 }));
 
 /**
- * task-30 ②：表驱动守卫**必须**让候选集合非空，否则「独立会话下没有抄送」可以因为
+ * ②：表驱动守卫**必须**让候选集合非空，否则「独立会话下没有抄送」可以因为
  * 「根本没有参与者」而假绿 —— 那正是这次漏掉两个入口的同一类错误（空集把缺口藏起来，
- * 见 D-1281）。这里按真实响应形状喂两个 agent 参与者 + speakAs=true：
+ * 见）。这里按真实响应形状喂两个 agent 参与者 + speakAs=true：
  * 工作区会话下四类控件都会渲染（负向对照证明表没有空转），独立会话下一个都不许有。
  */
 vi.mock("../../../../composables/api", async (importOriginal) => {
@@ -82,7 +82,7 @@ vi.mock("../../../../composables/api", async (importOriginal) => {
 const messages = {
     "zh-CN": {
         chat: {
-            // task-135：composer 第 3 层元信息行。夹具跟产品同文；缺这组键时整支 spec
+            // composer 第 3 层元信息行。夹具跟产品同文；缺这组键时整支 spec
             // 会在挂载期被裸键护栏（test-utils/i18nKeys.ts）判红。
             composerMeta: {
                 model: "模型 · 路由",
@@ -94,7 +94,7 @@ const messages = {
                 speed: "{value} tok/s",
                 tokens: "{used} / {limit}",
                 cacheHit: "缓存命中 {percent}",
-                // task-140：chip 三态来源文案（夹具跟产品走，断言不放宽）。
+                // chip 三态来源文案（夹具跟产品走，断言不放宽）。
                 modelSourceSession: "会话覆盖",
                 modelSourcePrincipal: "主体默认",
                 modelSourceProfile: "全局配置",
@@ -116,10 +116,10 @@ const messages = {
                 workspaceLessNoTargets: "独立会话不支持附件（仅纯对话）",
                 workspaceLessDropped: "独立会话不支持附件，本条已去掉附件后发送",
                 toLabel: "代发身份",
-                // task-114：夹具跟产品走（三栏都有栏外说明）。
+                // 夹具跟产品走（三栏都有栏外说明）。
                 toLabelHint: "本条以所选身份的账号发出，对方看到的是它，不是你",
                 toTargetsLabel: "发送",
-                // task-102：与产品同文（两条都回答免打扰问题）。
+                // 与产品同文（两条都回答免打扰问题）。
                 toHint: "相当于 {'@'}，会作为重要通知送达，不会被免打扰屏蔽（可多选）",
                 ccHint: "普通抄送通知（不会被免打扰屏蔽）",
                 toEmptyHint: "本条不会通知任何参与者",
@@ -133,8 +133,8 @@ const messages = {
                 recipientHint: "↑↓ 选择 · Enter 确认 · Tab 补全 · Esc 关闭",
                 recipientEmpty: "没有匹配的成员",
                 recipientUnknown: "没有找到这个成员",
-                // task-38 C3（bc81fff811）：抄送空候选时的常驻说明。夹具与产品同文；
-                // 缺这条键时整支 spec 会在挂载期被裸键护栏判红（task-70 实测）。
+                // 抄送空候选时的常驻说明。夹具与产品同文；
+                // 缺这条键时整支 spec 会在挂载期被裸键护栏判红（实测）。
                 ccEmptyHint: "暂无可抄送成员：把成员加进这个会话后就能抄送",
             },
             delegation: { button: "委派", reasonUnknown: "未知原因" },
@@ -186,7 +186,7 @@ beforeEach(() => {
     setActivePinia(createPinia());
 });
 
-describe("task-555 独立会话的附件入口", () => {
+describe("独立会话的附件入口", () => {
     it("独立会话：三个附件入口都不渲染，且给出可见原因", () => {
         const wrapper = mountComposer(standaloneRoute());
         expect(renderedEntries(wrapper), "独立会话下不该有附件入口").toEqual([]);
@@ -196,10 +196,10 @@ describe("task-555 独立会话的附件入口", () => {
     });
 
     /**
-     * task-70 正向钉人话 + 反向钉入口：task-38 C3 把「抄送无可选成员」做成**常驻禁用入口 + 一句说明**
+     * 正向钉人话 + 反向钉入口：「抄送无可选成员」做成**常驻禁用入口 + 一句说明**
      * （产品侧 `cc-expand-empty` / sr-only `cc-empty-hint`）。两件事一起钉：
      *  正向 —— 用户看得到那句人话（不是只有 aria-disabled 的灰按钮）；
-     *  反向 —— 入口不许回流成「静默消失」（C3 之前空候选就是把控件去掉），且必须仍可聚焦。
+     *  反向 —— 入口不许回流成「静默消失」（空候选时去掉控件），且必须仍可聚焦。
      */
     it("抄送无可选成员：常驻禁用入口 + 同一句人话说明（不静默消失）", () => {
         const wrapper = mountComposer(workspaceRoute());
@@ -222,12 +222,12 @@ describe("task-555 独立会话的附件入口", () => {
 });
 
 /**
- * task-30 ② 建表 → **task-49 重排**：composer 能力的「会话类型 × 栏目」对照表。
+ * composer 能力的「会话类型 × 栏目」对照表。
  *
- * <p>task-30 建这张表的原因：文案与控件集合之间没有机器判据 —— `showSpeakAs` / `showToTargets`
- * 各自带 `!workspaceLess`，而 `showCcSection` 与 delegate 的 `visible` 却没有，却没有用例会因此变红。</p>
+ * <p>建这张表的原因：文案与控件集合之间没有机器判据 —— `showSpeakAs` / `showToTargets`
+ * 各自带 `!workspaceLess`，而 `showCcSection` 与 delegate 的 `visible` 却没有，用例不会因此变红。</p>
  *
- * <p>task-49（`task-48` 落库后）：CP 已允许独立会话发送给成员 / 抄送 / 代发 ⇒ 这三项从**负例翻成正例**；
+ * <p>CP 已允许独立会话发送给成员 / 抄送 / 代发 ⇒ 这三项从**负例翻成正例**；
  * 附件三件套（图片 / 附件 / 截屏）与委派**保持负例**。所以表从「一张负例表」改为「每格显式声明期望」的
  * 对照表 —— 否则「全表正例」会让它变成**恒真断言**（表还在，判别力没了）。</p>
  *
@@ -246,9 +246,9 @@ type CapabilityProbe = {
 };
 
 const CAPABILITY_PROBES: CapabilityProbe[] = [
-    // —— task-49 放开的收件人面 × task-55 移除代发入口：三种格都有**显式期望**，不留空 ——
+    // —— 放开的收件人面 × 移除代发入口：三种格都有**显式期望**，不留空 ——
     {
-        // task-55（D-1882③）：代发身份入口从 composer 移除，两种会话都是 absent。
+        // （③）：代发身份入口从 composer 移除，两种会话都是 absent。
         // 这一行**不许删** —— 删掉它就等于把「代发面回来了」判为通过（表驱动的价值恰在显式负格）。
         capability: "代发身份入口（task-55 已移除，只留 wire）",
         probe: '[data-testid="speak-as-bar"]',
@@ -257,7 +257,7 @@ const CAPABILITY_PROBES: CapabilityProbe[] = [
     },
     {
         capability: "发送多选（TO）",
-        // task-1410 N5：无候选时 TO 以禁用态入口出现（与抄送同形），能力仍在。
+        // 无候选时 TO 以禁用态入口出现（与抄送同形），能力仍在。
         probe: '[data-testid="to-targets-bar"], [data-testid="to-expand-empty"]',
         workspace: "present",
         workspaceLess: "present",
@@ -270,7 +270,7 @@ const CAPABILITY_PROBES: CapabilityProbe[] = [
     },
     // —— 保持负例：委派（会让工具能力被间接使用）与附件三件套（CP 仍 400）——
     {
-        // task-936（R71）：委派入口从 composer 移除，两种会话都不再渲染。
+        // 委派入口不在 composer：两种会话都不渲染。
         capability: "委派（task-936 已从 composer 移除）",
         probe: '[data-testid="chat-delegate-button"]',
         workspace: "absent",
@@ -308,7 +308,7 @@ function surveyCapabilities(wrapper: ReturnType<typeof mountComposer>, kind: Ses
     }));
 }
 
-describe("task-49 表驱动守卫：每个能力 × 会话类型都有显式期望", () => {
+describe("表驱动守卫：每个能力 × 会话类型都有显式期望", () => {
     it("独立会话：两个收件人面在（代发入口已移除）、附件三件套与委派不在", async () => {
         const wrapper = mountComposer(standaloneRoute());
         await flushPromises();
@@ -343,7 +343,7 @@ describe("task-49 表驱动守卫：每个能力 × 会话类型都有显式期�
             negatives,
             "负例格数变了：要么有人把「仍不支持」的能力放开，要么把表格改成了恒真断言",
         ).toHaveLength(7);
-        // 恒真防护升级（task-55 / D-1882③）：负例现在**跨两种会话**，原判据「负例只出现在独立会话列」
+        // 恒真防护升级（/ ③）：负例现在**跨两种会话**，原判据「负例只出现在独立会话列」
         // 会直接把这次合法翻转判红，而放宽成「数量对就行」又会退化成恒真断言。
         // 改法 = 按行归属点名：整行两格皆 absent 的只许是「刻意移除」的两行（代发入口、委派）。
         const bothAbsent = CAPABILITY_PROBES.filter(

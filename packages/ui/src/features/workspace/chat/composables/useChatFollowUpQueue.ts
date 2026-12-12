@@ -12,9 +12,9 @@ import { causeErrorToastText } from "../../../../lib/errorMessages";
 import type { AttachmentFile, Message } from "../../../../types";
 
 /**
- * Session Follow-up 队列（task-1098 从 `ChatPanel.vue` 逐字外移）。
+ * Session Follow-up 队列。
  *
- * <p>幂等键槽 / 代次闸 / 开关队列三条写路径共用同一组 generation，必须同处一地。</p>
+ * <p>幂等键槽、代次闸与开关队列三条写路径共用同一组 generation，必须同处一地。</p>
  */
 export function useChatFollowUpQueue(opts: {
     sessionId: () => string;
@@ -38,17 +38,17 @@ export function useChatFollowUpQueue(opts: {
     const followUpQueueBusyItemId = ref<string | null>(null);
 
     /**
-     * task-125（D-1480-S1）：**每会话一个「上一次排队尝试」槽**，不是「每个签名一个键」。
+     * 每会话一个「上一次排队尝试」槽，不是「每个签名一个键」。
      *
-     * <p>键的语义是「这次尝试可能已经到达 CP，重发必须复用它」—— 它只属于**同一份未改动的草稿的
-     * 上一次尝试**。按签名缓存会让「失败 → 用户放弃 → 之后又发同样内容」复用旧键，CP 按幂等键
-     * 把新消息当重放（`FollowUpQueueService.enqueue:149-155`），而前端照常提示「已排队」并清稿
-     * ⇒ **这条消息静默丢失**。</p>
+     * <p>键的语义是「这次尝试可能已经到达 CP，重发必须复用它」—— 它只属于同一份未改动草稿的
+     * 上一次尝试。按签名缓存会让「失败 → 用户放弃 → 之后又发同样内容」复用旧键，CP 按幂等键
+     * 把新消息当重放（`FollowUpQueueService.enqueue`），而前端照常提示「已排队」并清稿
+     * ⇒ 这条消息静默丢失。</p>
      */
     const pendingFollowUpKey = new Map<string, { signature: string; key: string; at: number }>();
-    /** task-125 (b)：键的保留窗口。超过窗口就按「新动作」处理。 */
+    /** 键的保留窗口。超过窗口就按「新动作」处理。 */
     const FOLLOW_UP_KEY_TTL_MS = 60_000;
-    // task-125 (b)：切会话即清 —— 换回来时旧槽已无意义，也避免按会话累积。
+    // 切会话即清 —— 换回来时旧槽已无意义，也避免按会话累积。
     watch(
         () => opts.sessionId(),
         () => pendingFollowUpKey.clear(),
@@ -107,7 +107,7 @@ export function useChatFollowUpQueue(opts: {
             }
         } catch (cause) {
             if (opts.sessionId() !== sessionId || requestId !== followUpQueueRequestId) return;
-            // task-782：瞬时面（错误条 + toast）= 本地化文案 + 稳定错误码。
+            // 瞬时面（错误条加 toast）= 本地化文案加稳定错误码。
             followUpQueueError.value = causeErrorToastText(
                 t,
                 cause,
@@ -118,7 +118,7 @@ export function useChatFollowUpQueue(opts: {
     }
 
     /**
-     * task-129：`draftRevision` 由 composer 随 emit 上行，用来区分「同一份稿」与「改过又改回」。
+     * `draftRevision` 由 composer 随 emit 上行，用来区分「同一份稿」与「改过又改回」。
      */
     async function handleFollowUpQueue(
         content: string,
@@ -138,7 +138,7 @@ export function useChatFollowUpQueue(opts: {
         ) {
             return;
         }
-        // C1：入队同样先补绑 —— 否则只是把 409 推迟到 run 派发时。
+        // 入队同样先补绑 —— 否则只是把 409 推迟到 run 派发时。
         if (!(await opts.guardProviderBinding(sessionId))) return;
         let branchId = opts.selectedBranchId.value;
         if (!branchId) {
@@ -160,7 +160,7 @@ export function useChatFollowUpQueue(opts: {
         const fileIds = (attachments ?? [])
             .map((attachment) => attachment.fileId)
             .filter((fileId): fileId is string => Boolean(fileId));
-        // task-140（J4）：幂等签名里的模型必须与 chip / 发送侧读**同一份来源判定**。
+        // 幂等签名里的模型必须与 chip、发送侧读同一份来源判定。
         const modelSource = configStore.getChatModelSource(
             sessionId,
             authStore.currentWorkspaceId ?? null,
@@ -180,7 +180,7 @@ export function useChatFollowUpQueue(opts: {
             wireProvider ?? null,
             wireModel ?? null,
         ]);
-        // task-125：只有在「同一份草稿 + 还在保留窗口内」时才复用键（= 真重试）。
+        // 只有在「同一份草稿且在保留窗口内」时才复用键（= 真重试）。
         const previousAttempt = pendingFollowUpKey.get(sessionId);
         const reuseKey =
             previousAttempt !== undefined &&
@@ -216,7 +216,7 @@ export function useChatFollowUpQueue(opts: {
                 pendingFollowUpKey.delete(sessionId);
             }
             if (replayed) {
-                // task-125 (c′)：CP 用 200 表示「命中既有幂等键」，这一条**没有新建**。
+                // CP 用 200 表示「命中既有幂等键」，这一条没有新建。
                 toast.info(t("chat.followUpAlreadyQueued"));
             } else {
                 input.value?.clearDraft?.();

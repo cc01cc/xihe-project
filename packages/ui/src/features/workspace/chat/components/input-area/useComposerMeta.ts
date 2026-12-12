@@ -1,13 +1,13 @@
 /**
  * composer 元信息行（轮 · 步 · tok/s ｜ token 用量 ｜ 缓存命中）的派生数据。
- * 来源：InputArea.vue（task-1584 结构拆分，口径与注释随代码原样搬迁，无行为变更）。
+
  */
 import { computed, ref } from "vue";
 import { useI18n } from "vue-i18n";
 import type { useChatStore } from "../../stores/chat";
 
 /**
- * task-154：`usage.windowTokens` 缺失时的兜底分母。
+ * `usage.windowTokens` 缺失时的兜底分母。
  *
  * **它不是真值**：真实窗口由 provider 决定（131072 / 200000 / 1000000 都存在），这里只是让
  * 「本轮还没有 usage」时元信息行仍有一个自洽的分母，而不是显示 "used / —"。

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * PLAN-0688 T1.3: shared raw Arguments/Result block for the dedicated cards.
+ * Shared raw Arguments/Result block for the dedicated cards.
  *
  * Expansion and the 2000-character result preview live here, so each card passes
  * only the raw strings. The generic ToolCallCard keeps its diagnostics-coupled

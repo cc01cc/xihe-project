@@ -27,7 +27,7 @@ function mountNotice(code: string, detail = "backend detail") {
     });
 }
 
-describe("ChatFailedSendNotice error recovery (task-2284)", () => {
+describe("ChatFailedSendNotice error recovery", () => {
     it("keeps the error code out of the first screen and folds it with diagnostics", async () => {
         const wrapper = mountNotice("LLM_NOT_CONFIGURED");
 

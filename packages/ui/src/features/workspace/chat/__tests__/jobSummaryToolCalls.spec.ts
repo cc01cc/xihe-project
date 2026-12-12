@@ -73,7 +73,7 @@ describe("mergeHistoryToolCalls", () => {
         expect(mergeHistoryToolCalls([], [])).toBeUndefined();
     });
 
-    it("carries the PLAN-0649 refusal code from the persisted snapshot", () => {
+    it("carries the refusal code from the persisted snapshot", () => {
         // Refusals are judged by `refusalCode`, not by `status` — the durable status
         // of a non-CP tool error can still be `completed`.
         const cards = mergeHistoryToolCalls(
@@ -97,7 +97,7 @@ describe("mergeHistoryToolCalls", () => {
         });
     });
 
-    it("carries task-1806 entityRefs through the history mapping", () => {
+    it("carries entityRefs through the history mapping", () => {
         const cards = mergeHistoryToolCalls(
             [
                 {
@@ -126,7 +126,7 @@ describe("mergeHistoryToolCalls", () => {
 });
 
 /**
- * PLAN-0761 (BL-555): the history → reasoning-part assembly is the piece that makes a
+ * the history → reasoning-part assembly is the piece that makes a
  * refresh keep the thinking block. Absent reasoning must add nothing at all, so the
  * UI keeps its single "no reasoning ⇒ no thinking block" path.
  */

@@ -11,7 +11,7 @@ import {
 } from "../composables/messageRowHeightCache";
 
 /**
- * task-179：占位高缓存必须挂在**行身份**上（不是元素）——
+ * 占位高缓存必须挂在**行身份**上（不是元素）——
  * 虚拟化卸载行后 `contain-intrinsic-size: auto` 的逐元素记忆会丢，
  * 重挂载时只有这份缓存能把「上次真实高」补回来。
  */
@@ -19,7 +19,7 @@ afterEach(() => {
     clearRowHeights();
 });
 
-describe("task-179 行高占位缓存", () => {
+describe("行高占位缓存", () => {
     it("记住的行高能按 key 读回，且与元素无关（同一 key 换个元素仍能命中）", () => {
         expect(rowHeightOf("row-a")).toBeUndefined();
         rememberRowHeight("row-a", 662);

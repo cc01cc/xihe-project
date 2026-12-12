@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * PLAN-0688: dedicated card for `apply_patch`.
+ * Dedicated card for `apply_patch`.
  *
  * The runtime returns `changed` plus a `diff` string. The diff is projected in
  * a scrollable block and classified only by line prefix (no hunk parser, no

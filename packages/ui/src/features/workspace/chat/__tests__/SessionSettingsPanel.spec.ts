@@ -38,7 +38,7 @@ const branchOptions = [
     { branchId: CHILD_BRANCH_ID, label: "- 分支 55555555" },
 ];
 
-// PLAN-0626 M2: the four partitions live in the dock panel; mobile hosts the same
+// the four partitions live in the dock panel; mobile hosts the same
 // component in place, so this spec only needs to see that it was rendered.
 const SessionContextPanelStub = defineComponent({
     props: { sessionId: { type: String, default: null } },
@@ -95,21 +95,19 @@ describe("SessionSettingsPanel collapsed summary", () => {
         await flushPromises();
 
         const summary = wrapper.get('[data-testid="session-settings-summary"]');
-        // PLAN-0626 M2: on desktop the summary is an entry, not an expander, so it must
+        // on desktop the summary is an entry, not an expander, so it must
         // not advertise `aria-expanded` (that would promise a disclosure it does not do).
         expect(summary.attributes("aria-expanded")).toBeUndefined();
-        // D-1907 rev10：摘要条是「会话配置」的快捷开关，文案不再指向侧栏/会话设置面板。
+        // 摘要条是「会话配置」的快捷开关，文案指向会话配置本身，不指向侧栏或面板。
         expect(summary.attributes("aria-label")).toBe("打开会话配置");
-        // task-1381：全继承时摘要行不出文字，只留一个「配置」图标；完整值进 title。
+        // 全继承时摘要行不出文字，只留一个「配置」图标；完整值进 title。
         expect(summary.find('[data-testid="session-settings-summary-icon"]').exists()).toBe(true);
         expect(summary.attributes("title")).toContain("主路径");
         expect(summary.find('[data-testid="session-settings-summary-approval"]').exists()).toBe(
             false,
         );
-        // Collapsed by default: the four legacy always-on rows are gone.
-        // 2026-11-03: on desktop the panel is now NOT MOUNTED at all (the dock owns it);
-        // asserting "exists but hidden" would have kept the duplicate-instance bug alive —
-        // 真机 e2e 曾因桌面端多挂一份隐藏面板导致所有内部 testid 命中 2 个元素。
+        // 桌面端面板**根本不挂载**（dock 拥有它），所以这里只能断言 sheet 不存在：
+        // 断言「存在但隐藏」会放过重复实例 —— 同屏多挂一份会让内部 testid 命中 2 个元素。
         expect(wrapper.find('[data-testid="session-settings-mobile-sheet"]').exists()).toBe(false);
         wrapper.unmount();
     });
@@ -144,8 +142,8 @@ describe("SessionSettingsPanel collapsed summary", () => {
 });
 
 describe("SessionSettingsPanel expansion", () => {
-    it("opens the dock panel on desktop instead of expanding in place (M2)", async () => {
-        // PLAN-0626 M2: the desktop summary row is an ENTRY to the dock's `context` panel.
+    it("opens the dock panel on desktop instead of expanding in place", async () => {
+        // the desktop summary row is an ENTRY to the dock's `context` panel.
         const wrapper = mountPanel();
         await flushPromises();
 
@@ -158,7 +156,7 @@ describe("SessionSettingsPanel expansion", () => {
         wrapper.unmount();
     });
 
-    it("keeps the in-place expansion on mobile by rendering the same panel there (Q1 = C)", async () => {
+    it("keeps the in-place expansion on mobile by rendering the same panel there", async () => {
         const wrapper = mountPanel({ isMobile: true });
         await flushPromises();
 
@@ -171,7 +169,7 @@ describe("SessionSettingsPanel expansion", () => {
         ).toBe("true");
         // The four partitions live in SessionContextPanel only — mobile hosts the same
         // component instead of a second copy (no duplicated DOM, single set of testids).
-        // NOTE (task-90): this spec STUBS SessionContextPanel, so it structurally cannot see
+        // NOTE : this spec STUBS SessionContextPanel, so it structurally cannot see
         // a testid that both the wrapper and that component carry — which is exactly how the
         // 2-instance bug survived here. The uniqueness invariant is asserted against the real
         // composition in `sessionSettingsExpandedUnique.spec.ts`; this line only covers the
@@ -203,7 +201,7 @@ describe("SessionSettingsPanel expansion", () => {
         wrapper.unmount();
     });
 
-    // PLAN-0582 S5-10 / S4 audit P1-2: a safety action's failure must stay visible.
+    // A safety action's failure must stay visible.
     it("surfaces a failed auto-approval close instead of failing silently", async () => {
         setPolicyMode("auto");
         vi.mocked(api.setPolicyMode).mockRejectedValueOnce(new Error("boom"));
@@ -223,11 +221,11 @@ describe("SessionSettingsPanel expansion", () => {
 });
 
 /**
- * BL-311：VIEWER 只读工作区里，「关闭自动放行」不能是可点按钮再吃 403 `WORKSPACE_READ_ONLY`。
+ * VIEWER 只读工作区里，「关闭自动放行」不能是可点按钮再吃 403 `WORKSPACE_READ_ONLY`。
  * 但自动放行是**安全状态**：横幅与当前模式必须继续可见，否则 VIEWER 会以为工作区没有自动放行。
  * 判定源 = 既有投影 `auth.canWriteWorkspace`（CP `WorkspaceView.canWrite`）；CP 守卫不变。
  */
-describe("SessionSettingsPanel read-only workspace (BL-311)", () => {
+describe("SessionSettingsPanel read-only workspace", () => {
     function seedWorkspace(workspace: { workspaceRole?: string; canWrite?: boolean }) {
         useAuthStore().$patch({
             workspace: { id: "workspace-1", name: "Workspace", ...workspace } as never,

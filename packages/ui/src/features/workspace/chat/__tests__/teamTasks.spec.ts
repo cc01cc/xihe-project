@@ -3,8 +3,7 @@ import type { ApiTeamTask } from "../../../../composables/api";
 import { countBoardTasks, normalizeTeamTaskProjection } from "../teamTasks";
 
 /**
- * task-188 S2 L0-S1：teamTasks.ts SSOT 纯函数。
- * 反假绿对应：N3（墓碑过滤）、N4（他队任务上屏）、N5（blocked 映射）、S7（形状漂移 fail-closed）。
+ * teamTasks.ts 纯函数：墓碑过滤、他队任务不上屏、blocked 映射、形状漂移 fail-closed。
  */
 
 const ROOT = "11111111-1111-4111-8111-111111111111";
@@ -35,7 +34,7 @@ function wireTask(overrides: Partial<ApiTeamTask> = {}): ApiTeamTask {
 }
 
 describe("normalizeTeamTaskProjection", () => {
-    it("maps statuses per §2.2 (pending/blocked/in_progress/completed)", () => {
+    it("maps each task status to its row state (pending/blocked/in_progress/completed)", () => {
         const projection = normalizeTeamTaskProjection(
             [
                 wireTask(),
@@ -55,7 +54,7 @@ describe("normalizeTeamTaskProjection", () => {
         expect(projection.rows[2].ownerName).toBe("ui-2");
     });
 
-    it("keeps deleted tombstones out of rows but in taskNoById (N3)", () => {
+    it("keeps deleted tombstones out of rows but in taskNoById", () => {
         const projection = normalizeTeamTaskProjection(
             [wireTask(), wireTask({ taskId: TASK_2, taskNo: 2, status: "deleted" })],
             ROOT,
@@ -66,7 +65,7 @@ describe("normalizeTeamTaskProjection", () => {
         expect(projection.taskNoById[TASK_2]).toBe(2);
     });
 
-    it("drops foreign-root rows when rootSessionId is known (N4)", () => {
+    it("drops foreign-root rows when rootSessionId is known", () => {
         const projection = normalizeTeamTaskProjection(
             [wireTask(), wireTask({ taskId: TASK_2, taskNo: 2, teamRootSessionId: OTHER_ROOT })],
             ROOT,
@@ -85,7 +84,7 @@ describe("normalizeTeamTaskProjection", () => {
         expect(projection.droppedForeign).toBe(0);
     });
 
-    it("drops malformed rows fail-closed and counts them (S7)", () => {
+    it("drops malformed rows fail-closed and counts them", () => {
         const projection = normalizeTeamTaskProjection(
             [
                 wireTask(),

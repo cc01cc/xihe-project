@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { moveInList, orderIds, rankIn } from "../orderPure";
 
 /**
- * task-152 / `D-1221` ④：独立会话顺序的四条纪律逐条钉住（判据 3/4 的纯函数侧）。
+ * 独立会话顺序的四条纪律逐条钉住（纯函数侧）。
  *
  * <p>这些用例的价值不在覆盖率，而在**把形态写死**：一旦有人把「未知 id 落最前」
  * 改成「追加末尾」，或把「写回完整投影（顺带裁掉已删 id）」改成「逐点点改」，

@@ -1,12 +1,12 @@
 import type { RouteLocationNormalizedLoaded } from "vue-router";
 
 /**
- * task-547 F-A：**独立会话**（无工作区上下文）的判定 —— 唯一实现。
+ * 独立会话（无工作区上下文）的判定 —— 唯一实现。
  *
- * <p>为什么需要它：CP 对 workspace-less Session 设有硬限制（`ChatController.java:616-629`）——
- * 只要 `toParticipantIds` / `ccParticipantIds` / `asParticipantId` / 附件任一非空，
- * 整轮请求就 400 `WORKSPACE_LESS_FEATURE_FORBIDDEN`（`WorkspaceLessSessionCreationIntegrationTest` 钉着）。
- * 而组合器此前对这些控件**零降级** ⇒ 用户先选主体再发送，第三步才失败。</p>
+ * <p>为什么需要它：CP 对 workspace-less Session 设有硬限制（`ChatController`）——
+ * `toParticipantIds` / `ccParticipantIds` / `asParticipantId` / 附件任一非空，整轮请求就 400
+ * `WORKSPACE_LESS_FEATURE_FORBIDDEN`。组合器必须在控件层降级，否则用户先选主体再发送，
+ * 直到第三步才失败。</p>
  *
  * <p>判定口径 = 路由事实，不是 store 推断：独立会话走 `/chat/:sessionId`（无 workspaceId 段），
  * 工作区会话走 `/workspace/:workspaceId/session/:sessionId`。两者共用 `ChatPanel`，所以只能按路由判。</p>

@@ -55,7 +55,7 @@ const emit = defineEmits<{
         asParticipantId?: string,
         cc?: string[],
         toParticipantIds?: string[],
-        /** task-129：草稿代次（内容一变就 +1，含清空）——幂等键槽据此判断「这是不是同一份稿」。 */
+        /** 草稿代次（内容一变就 +1，含清空）—— 幂等键槽据此判断「这是不是同一份稿」。 */
         draftRevision?: number,
     ];
     queue: [
@@ -64,12 +64,12 @@ const emit = defineEmits<{
         asParticipantId?: string,
         cc?: string[],
         toParticipantIds?: string[],
-        /** task-129：草稿代次，见 send 的同名字段。 */
+        /** 草稿代次，见 send 的同名字段。 */
         draftRevision?: number,
     ];
     stop: [];
     /**
-     * task-133（DSD-1507 ④）：模型 chip 成了可点入口 —— 未绑定去绑定连接、已绑定去核对当前路由。
+     * 模型 chip 是可点入口：未绑定去绑定连接，已绑定去核对当前路由。
      * 落点不由本组件拼路由：`settingsIa.settingsDomainPath("user", "model-config")` 是唯一稳妥的
      * 构造方式，宿主页（ChatPanel 的 openProviderSettings）已经用过它一次。
      */
@@ -79,31 +79,22 @@ const emit = defineEmits<{
 const { t } = useI18n();
 
 /**
- * **task-55（D-1882③）：composer 的「代发身份」入口已移除 —— 本文件不再渲染它，也不再发
- * `asParticipantId`。** 口径固定为「人在 composer 点 TO」：TO 同时决定受众与 run 归属
- * （第一个 AGENT 目标拥有本提交 run，见 ChatController 的 TO 派生层），所以「谁作答」已由 TO 回答；
- * 「以别人的账号发言」是另一件事，产品上不再给 composer 控件。
+ * composer 不提供「代发身份」入口：口径固定为「人在 composer 点 TO」—— TO 同时决定受众与 run
+ * 归属（第一个能作答的 AGENT 目标拥有本次提交的 run），所以「谁作答」已由 TO 回答。
  *
- * - **wire 能力保留**：`emit("send")` 的第 3 位与 ChatPanel → SSEStream → useSSE → POST body 的
- *   `asParticipantId` 通路一律未动（恒为 undefined ⇒ 字段省略）。CP 侧仍授权并生效，旧客户端照发
- *   不报错（BL-444 窗口），历史消息的 speakAs 归属展示（MessageItem）也照旧。
- * - **恢复成本 = 一个 v-if**：把下面被删的 `RecipientField` 区块与 `showSpeakAs` / `speakAsOptions`
- *   / `speakAsId` / `activeSpeakAsId` / `effectiveSpeakAsId` / `onSpeakAsFieldChange` / 默认值 watch
- *   一并恢复即可（原文在 task-55 的父提交上）；但那是**契约决定**，须先按 D-1882③ 重新裁定，
- *   不许当作排版修复顺手做。
- * - 曾经的语义（PLAN-0623 D23-27 → PLAN-0630 M5b D30-14 → 2026-11-04 改「输入 + 候选浮层」）：
- *   入口由 `capabilities.speakAs` 决定显不显示、候选 = `speakAsCandidates`、默认 = 默认 TO 行，
- *   选定值只随本条消息发出 —— 留在此处供审计追溯，不是待办。
+ * wire 能力保留：`emit("send")` 的第 3 位与 ChatPanel → SSEStream → useSSE → POST body 的
+ * `asParticipantId` 通路未动（本组件恒传 undefined ⇒ 字段省略）。CP 侧仍授权并生效，历史消息的
+ * speakAs 归属展示（MessageItem）也不受影响。
  */
 const participantsStore = useSessionParticipantsStore();
-/** PLAN-0635 M2: already-loaded workspace tree feeds `@文件/目录` candidates (no request here). */
+/** 已加载的工作区树供 `@文件/目录` 候选使用（这里不发请求）。 */
 const workspaceStore = useWorkspaceStore();
 const authStore = useAuthStore();
 const delegationAgentStore = useAgentStore();
-// PLAN-0655 T1.2: capability-atom read (SPAWN_AGENT in this workspace) — grey vs. clickable only;
-// the spawn POST re-evaluates the same atom server-side.
+// Capability-atom 读取（本工作区的 `SPAWN_AGENT`）—— 只决定置灰还是可点；
+// spawn POST 会在服务端对同一 atom 再判一次。
 const delegationPermission = useDelegationPermission(() => authStore.currentWorkspaceId ?? "");
-// task-1584：委派状态机搬到 `input-area/useDelegationSpawn.ts`（幂等键与 202 审批重放语义原样搬迁）。
+// 委派状态机（幂等键与 202 审批重放语义）在 `input-area/useDelegationSpawn.ts`。
 const {
     delegationOpen,
     delegationSubmitting,
@@ -117,12 +108,12 @@ const {
     workspaceId: () => authStore.currentWorkspaceId,
     resolvedApprovals: () => delegationAgentStore.resolvedApprovals,
 });
-/** PLAN-0635 M3: `/export` and `/compact` are branch-scoped — read the selected branch here. */
+/** `/export` 与 `/compact` 是分支级的 —— 这里读当前选中的 branch。 */
 const chatStore = useChatStore();
-/** task-135 / task-140：模型·路由 chip 的来源判定（`getChatModelSource`，与发送侧同一份）。 */
+/** 模型与路由 chip 的来源判定（`getChatModelSource`，与发送侧同一份）。 */
 const configStore = useConfigStore();
 /**
- * task-1812：主体默认模型必须用**已收口**的工作区身份读取。
+ * 主体默认模型必须用已收敛的工作区身份读取。
  *
  * auth 要等 `/auth/me` 回来才切到 B；tab 与已提交路由在导航时更早写入 B。
  * 三者不一致的窗口里，拿 auth=A 做路径、请求层再按 tab/路由补 B 头，会形成
@@ -139,30 +130,30 @@ const settledChatWorkspaceId = computed(() => {
 /** 无 router 的组件单测里注入结果为空 ⇒ 判定为「非独立会话」（见 workspaceLess.ts 注释）。 */
 const route = inject(routeLocationKey, null);
 /**
- * task-547 F-A（D-1409 判据⑤）：独立会话下「发送」与「定向」**不渲染**。
+ * 独立会话下「发送」与「定向」不渲染。
  *
- * <p>理由不是"能力面该不该有"，而是**界面上存在一个选了之后必然 400 的控件** ——
+ * <p>理由不是能力面该不该有，而是界面上存在一个选了之后必然 400 的控件 ——
  * CP 对 workspace-less Session 的 as/to/cc/附件一律 `WORKSPACE_LESS_FEATURE_FORBIDDEN`。
- * 修法是「别让用户走完三步再失败」，所以入口就不给；能说出原因的一句提示见下方
- * `composer-workspace-less-hint`（可见文案，不是只在控制台 warn）。</p>
+ * 修法是别让用户走完三步再失败，所以入口就不给；原因由下方 `composer-workspace-less-hint`
+ * 承载（可见文案，不是只在控制台 warn）。</p>
  */
 const workspaceLess = computed(() => isWorkspaceLessRoute(route));
 
-// task-555：附件控件必须在**控件层**不可用（真栈实测「可见可选但必失败」）。修法选移除入口而非
-// 保留禁用——ImageUpload/FileUpload 是多根组件，fallthrough 的 disabled 会被丢弃（假绿风险）；
-// 原因由 composer 的 workspaceLessNoTargets 文案承载，读数见 drivers/p96-fa-555.mjs。
+// 附件控件必须在控件层不可用：真栈上「可见但选了必失败」比不显示更糟。修法选移除入口而非
+// 保留禁用 —— ImageUpload/FileUpload 是多根组件，fallthrough 的 disabled 会被丢弃（假绿风险）；
+// 原因由 composer 的 workspaceLessNoTargets 文案承载。
 const attachmentLocked = computed(() => workspaceLess.value);
 
 /**
- * PLAN-0665 M2（Q3，D4）+ task-88：**发送（多选收件人）**。与上面的「代发」是两件事：
- * - 候选 = 会话里未停用、有显示名的参与者，**不分 AGENT / HUMAN**。task-65 起 CP 接受人类目标：
+ * 发送（多选收件人）。与上面的「代发」是两件事：
+ * - 候选 = 会话里未停用、有显示名的参与者，不分 AGENT / HUMAN。CP 接受人类目标：
  *   真人收到的就是「重要通知」本身、不会作答 ⇒ 结果落 202 的 `notifiedTargets[]`，
- *   run 归属仍是请求序里第一个能作答的智能体（task-87）；
+ *   run 归属仍是请求序里第一个能作答的智能体；
  * - 选中 1..N 个 ⇒ 随消息以 `toParticipantIds` 发出；
  * - 默认不选 ⇒ 消息只保存到会话、不启动 Agent 回复；不写回 Session 绑定、不落 localStorage。
- * 纯真人会话里这一栏也必须出现（task-88 判据 1）——「只能发给智能体」是旧口径，已废弃。
+ * 纯真人会话里这一栏也必须出现 —— 「只能发给智能体」不成立。
  */
-// task-1584：TO/CC 候选、三态载荷与普通消息提示搬到 `input-area/useRecipientTargets.ts`。
+// TO/CC 候选、三态载荷与普通消息提示在 `input-area/useRecipientTargets.ts`。
 const currentUserId = computed(() => authStore.user?.id ?? "");
 const {
     toTargetIds,
@@ -191,7 +182,7 @@ const {
     currentUserId,
 });
 
-// task-1528：名册恒含人类 owner，「有没有参与者」不再等价于「能不能发送」。
+// 名册恒含人类 owner，所以「有没有参与者」不等于「能不能发送」。
 // 没有未停用的 AGENT 行 = 没有能作答的收件人；`participants === null` 是未加载，不当成空。
 const noAgentRecipient = computed(
     () =>
@@ -206,10 +197,10 @@ watch(
         // to/cc 是草稿级纯前端状态：换会话即重置，绝不跨会话残留。
         resetCc();
         resetTo();
-        // task-126 F3：深链「不可满足」提示同理 —— 它是给**这次**深链的读者看的，换会话即失效。
+        // 深链「不可满足」提示同理 —— 它是给这次深链的读者看的，换会话即失效。
         unsatRecipients.value = [];
         void participantsStore.ensureLoaded(id ?? null);
-        // task-140：来源判定要"名册 + 工作区主体默认"两块数据；名册上面已经在拉，
+        // 来源判定要「名册 + 工作区主体默认」两块数据；名册上面已经在拉，
         // 这里幂等补齐后面那一块（失败只记日志 ⇒ 回落 profile，不阻塞输入）。
         if (id && settledChatWorkspaceId.value) {
             void configStore.ensureChatModelSource(id, settledChatWorkspaceId.value);
@@ -225,9 +216,9 @@ watch(settledChatWorkspaceId, (workspaceId) => {
 });
 
 /**
- * task-2284: the composer text belongs to the Session, not this component instance. A route
- * transition to settings unmounts InputArea; keeping the draft in ChatStore makes the return trip
- * lossless without auto-sending anything.
+ * The composer text belongs to the Session, not this component instance. A route transition to
+ * settings unmounts InputArea; keeping the draft in ChatStore makes the return trip lossless
+ * without auto-sending anything.
  */
 const input = computed({
         get: () => chatStore.getDraft(props.sessionId),
@@ -269,7 +260,7 @@ const showQueueNotice = computed(
     () => Boolean(props.queueMode) && (input.value.trim() !== "" || attachments.value.length > 0),
 );
 
-// task-1584：附件草稿状态与 preview URL 生命周期搬到 input-area/useComposerAttachments.ts。
+// 附件草稿状态与 preview URL 生命周期在 `input-area/useComposerAttachments.ts`。
 const {
     attachments,
     attachmentErrors,
@@ -282,10 +273,10 @@ const {
 } = useComposerAttachments({ input });
 
 /**
- * task-129：**草稿代次**。
+ * 草稿代次。
  *
- * <p>幂等键的语义是「同一份未改动草稿的上一次尝试」；只比内容不够 —— 用户「改稿 → 再改回原样」
- * 后内容与旧稿相同，但那已经是**新动作**（若首请求其实已落地，复用键会被 CP 判成重放，
+ * <p>幂等键的语义是「同一份未改动草稿的上一次尝试」；只比内容不够 —— 用户「改稿 → 改回原样」
+ * 后内容与旧稿相同，但那已经是新动作（若首请求其实已落地，复用键会被 CP 判成重放，
  * 这条新消息就静默消失了）。代次只增不减，任何内容变化（含清空、程序化预填）都会 +1，
  * 所以「改回原样」也会得到新代次。</p>
  */
@@ -294,15 +285,15 @@ watch(input, () => {
     draftRevision.value += 1;
 });
 
-// task-2197：@Agent 草稿变化时进入 TO；人类 @ 仍进 CC。
+// @Agent 草稿变化时进入 TO；人类 @ 仍进 CC。
 watch(input, syncMentionsToTargets);
 let uploadedByFile = new WeakMap<File, Map<string, AttachmentFile>>();
 
 /**
- * PLAN-0635 M1（D35-01）：`/` 命令与 `@` 提及共用**一个**输入触发器模型 —— 同一份候选渲染、
+ * `/` 命令与 `@` 提及共用同一个输入触发器模型 —— 同一份候选渲染、
  * 同一套键盘（↑↓ / Enter / Tab / Esc）、同一套 aria。两套实现必然漂移，故不各写一份。
  */
-// task-1584：触发器菜单（/ 命令与 @ 提及）搬到 input-area/useTriggerMenu.ts，状态与派生原样搬迁。
+// 触发器菜单（/ 命令与 @ 提及）的状态与派生在 `input-area/useTriggerMenu.ts`。
 const {
     TRIGGER_MENU_ID,
     triggerKind,
@@ -325,7 +316,7 @@ const {
 });
 
 const sendDisabled = computed(() => {
-    // task-1512：没有参与者 = 没有收件人。发送键保持禁用，草稿留在输入框；不向 CP 发请求。
+    // 没有参与者 = 没有收件人。发送键保持禁用，草稿留在输入框；不向 CP 发请求。
     // `participants === null` 仍是「名册未加载」，不当成空，避免打开会话瞬间误禁用。
     if (noAgentRecipient.value) return true;
     if (props.queueMode) {
@@ -340,7 +331,7 @@ const sendDisabled = computed(() => {
 });
 
 /**
- * task-1161 / F23：模型 chip 与会话级来源说明外移到 `ComposerModelChip.vue`。
+ * 模型 chip 与会话级来源说明在 `ComposerModelChip.vue`。
  */
 
 /** 图内跳转交给宿主页：路径构造在 `settingsIa.settingsDomainPath`，composer 不自己拼路由。 */
@@ -348,10 +339,10 @@ function openModelSettings(): void {
     emit("settings");
 }
 
-// task-1584：元信息行的派生数据搬到 `input-area/useComposerMeta.ts`（结构拆分，行为零变更）。
+// 元信息行的派生数据在 `input-area/useComposerMeta.ts`。
 const { composerMetaItems, hasComposerMeta } = useComposerMeta(chatStore, () => props.sessionId);
 
-// task-1584：工具条动作表搬到 `input-area/useToolbarActions.ts`（结构拆分，动作定义原样搬迁）。
+// 工具条动作表在 `input-area/useToolbarActions.ts`。
 const toolbarActions = useToolbarActions({
     sessionId: props.sessionId,
     isStreaming: () => props.isStreaming,
@@ -448,8 +439,8 @@ async function handleSend() {
             "queue",
             text,
             uploadedForSubmit.length > 0 ? uploadedForSubmit : undefined,
-            // task-55（D-1882③）：代发入口已移除 ⇒ 第 3 位恒 undefined（wire 上省略该字段）；
-            // 参数位与下游通路一律保留，恢复成本 = 一个 v-if。
+            // composer 不提供代发入口 ⇒ 第 3 位恒 undefined（wire 上省略该字段）；参数位与
+            // 下游通路保留，调用方需要时可直接传身份。
             undefined,
             ccIds.value.length > 0 ? [...ccIds.value] : undefined,
             toTargetsPayload.value,
@@ -460,8 +451,8 @@ async function handleSend() {
             "send",
             text,
             uploadedForSubmit.length > 0 ? uploadedForSubmit : undefined,
-            // task-55（D-1882③）：代发入口已移除 ⇒ 第 3 位恒 undefined（wire 上省略该字段）；
-            // 参数位与下游通路一律保留，恢复成本 = 一个 v-if。
+            // composer 不提供代发入口 ⇒ 第 3 位恒 undefined（wire 上省略该字段）；参数位与
+            // 下游通路保留，调用方需要时可直接传身份。
             undefined,
             ccIds.value.length > 0 ? [...ccIds.value] : undefined,
             toTargetsPayload.value,
@@ -480,7 +471,7 @@ function closeTriggerMenu(): void {
     mentionAnchor.value = -1;
 }
 
-// task-1584：斜杠命令分派与 `/export` / `/compact` 搬到 input-area/useComposerCommands.ts。
+// 斜杠命令分派与 `/export` / `/compact` 在 `input-area/useComposerCommands.ts`。
 const { executeSlash } = useComposerCommands({
     sessionId: () => props.sessionId,
     input,
@@ -617,7 +608,7 @@ function clearDraft() {
 }
 
 /**
- * PLAN-0623：把 `@displayName` 插入草稿（参与者面板的"提及"）。
+ * 把 `@displayName` 插入草稿（参与者面板的「提及」）。
  * 只改本地草稿，不发消息 —— 发送仍走用户自己的发送动作。
  */
 function insertMention(name: string): void {
@@ -633,7 +624,7 @@ function insertMention(name: string): void {
     focusInput();
 }
 
-/** C1：守卫把发送拦下时，ChatPanel 用它把草稿还给用户（不丢消息）。 */
+/** 守卫把发送拦下时，ChatPanel 用它把草稿还给用户（不丢消息）。 */
 function setDraft(text: string) {
     input.value = text;
 }
@@ -649,7 +640,7 @@ function recoverForRecipients(content: string): void {
     });
 }
 
-// task-1584：深链预填（四态 + 全有或全无）搬到 input-area/useComposerPrefill.ts。
+// 深链预填（四态 + 全有或全无）在 `input-area/useComposerPrefill.ts`。
 const { prefillDraft } = useComposerPrefill({
     input,
     toTargetIds,
@@ -661,9 +652,7 @@ const { prefillDraft } = useComposerPrefill({
     unsuppressCc,
 });
 
-/* task-23：composer 高度发布已删除（无消费方，浮动 dock 已退场）。 */
-
-/** task-113：名册是否已加载，作为深链重试信号；不把 Boolean(participants) 当 ready。 */
+/** 名册是否已加载，作为深链重试信号；不用 `Boolean(participants)` 代替 ready。 */
 const recipientsReady = computed(() => participantsStore.participants !== null);
 
 defineExpose({
@@ -677,29 +666,29 @@ defineExpose({
 </script>
 
 <template>
-    <!-- BL-328：给 composer 一个稳定锚点，供焦点/Tab 顺序判据使用（原来只能靠 class 猜）。 -->
+    <!-- 给 composer 一个稳定锚点，供焦点与 Tab 顺序判据使用（不靠 class 猜）。 -->
     <!--
-        task-1890：composer 是常驻底栏，**不得参与 flex 收缩**。它是 `ChatPanel` 列里的
-        flex item，默认 `flex-shrink:1`：当消息列内容很长时，收缩按 basis 比例分摊，composer
-        会被压到内容高度以下，工具栏/发送区溢出后被 ChatPanel 的 overflow 裁掉（真实栈 390×844
-        y≈765 起、底部整行不可见）。`shrink-0` 让收缩只落在带 `min-h-0` 的消息滚动区。
-        safe-area 变量一律带 `0px` 兜底：变量未定义时 calc 非法会让整条 padding 失效。
+        composer 是常驻底栏，不得参与 flex 收缩。它是 `ChatPanel` 列里的 flex item，默认
+        `flex-shrink:1`：消息列内容很长时收缩按 basis 比例分摊，composer 会被压到内容高度以下，
+        工具栏与发送区溢出后被 ChatPanel 的 overflow 裁掉。`shrink-0` 让收缩只落在带
+        `min-h-0` 的消息滚动区。safe-area 变量一律带 `0px` 兜底：变量未定义时 calc 非法会让
+        整条 padding 失效。
     -->
     <div
         class="relative z-10 flex min-w-0 shrink-0 flex-col border-t bg-background pt-1.5 pb-[calc(var(--mobile-safe-area-inset-bottom,0px)+0.375rem)]"
         data-testid="chat-composer"
     >
-        <!-- task-130：列宽 token 挂在**带内边距的这一层**上（px-4 从 root 移到这里）。
-             这样它的 offsetWidth 与消息列 / 面板同为 min(父宽, --chat-column-max)，
-             四处差 ≤1px；内容净宽仍是列宽减 32。
-            task-9：行间距 6 → 2（space-y-1.5 → space-y-0.5）+ 根上下内距 8 → 6：composer 是
-            常驻占位块，每 1px 都直接从消息视口里扣，而列间距只承担「两栏不要粘成一块」这一件事。 -->
+        <!-- 列宽 token 挂在带内边距的这一层上（px-4 从 root 移到这里）。
+             这样它的 offsetWidth 与消息列、面板同为 min(父宽, --chat-column-max)，四处差 ≤1px；
+             内容净宽仍是列宽减 32。
+             行间距取 2px、根上下内距取 6px：composer 是常驻占位块，每 1px 都直接从消息视口里扣，
+             而列间距只承担「两栏不要粘成一块」这一件事。 -->
         <div
             class="mx-auto max-h-[min(18rem,50vh)] w-full max-w-(--chat-column-max) space-y-0.5 overscroll-contain px-4"
             :class="menuOpen || recipientMenuOpen ? 'overflow-visible' : 'overflow-y-auto'"
             data-testid="chat-composer-controls"
         >
-            <!-- task-55：代发身份入口已移除；task-547：独立会话没有发送/抄送栏，需给出原因。 -->
+            <!-- 独立会话没有发送与抄送栏，需在此给出原因。 -->
             <p
                 v-if="workspaceLess"
                 class="px-2 text-xs text-muted-foreground"
@@ -728,16 +717,16 @@ defineExpose({
                     @menu-open-change="recipientMenuOpen = $event"
                 />
                 <!--
-                task-50 / task-38 C2：「发送」= @ 重要通知，「抄送」= 普通通知；两条说明锚在各自栏标签的
-                tooltip 上，不另起说明行。testid 用 composer- 前缀，避开 RecipientField 的 `${testid}-hint`。
+                「发送」= @ 重要通知，「抄送」= 普通通知；两条说明锚在各自栏标签的 tooltip 上，
+                不另起说明行。testid 用 composer- 前缀，避开 RecipientField 的 `${testid}-hint`。
             -->
-                <!-- task-1584：接收人提示搬到 input-area/RecipientHints.vue。 -->
+                <!-- 接收人提示在 `input-area/RecipientHints.vue`。 -->
                 <RecipientHints
                     :show-no-recipient-hint="showNoRecipientHint"
                     :unsat-recipients="unsatRecipients"
                     @dismiss-unsat="unsatRecipients = []"
                 />
-                <!-- task-38 C2（DEV-011 §13.4）：抄送说明同样收进 cc 栏标签后的 tooltip。 -->
+                <!-- 抄送说明同样收进 cc 栏标签后的 tooltip。 -->
                 <p
                     v-if="showQueueNotice"
                     class="px-2 text-xs text-muted-foreground"
@@ -754,7 +743,7 @@ defineExpose({
                                 : t("chat.followUpComposerNotice")
                     }}
                 </p>
-                <!-- task-1584：附件预览条搬到 input-area/AttachmentPreviewStrip.vue。 -->
+                <!-- 附件预览条在 `input-area/AttachmentPreviewStrip.vue`。 -->
                 <AttachmentPreviewStrip
                     :attachments="attachments"
                     :attachment-errors="attachmentErrors"
@@ -763,7 +752,7 @@ defineExpose({
                     @remove="removeAttachment"
                 />
 
-                <!-- task-1584：help panel + 统一 listbox 搬到 input-area/TriggerMenu.vue。 -->
+                <!-- help panel 与统一 listbox 在 `input-area/TriggerMenu.vue`。 -->
                 <TriggerMenu
                     :menu-id="TRIGGER_MENU_ID"
                     :menu-open="menuOpen"
@@ -863,18 +852,15 @@ defineExpose({
                             }}</span>
                         </button>
                         <!--
-                        task-135 第 3 层（task-9 挪位；task-133 改渲染判据）：元信息行
-                        （轮·步·tok/s ｜ token 用量 ｜ 缓存命中）。
-                        原来它独占一行（20 + 6 列间距 = 26px）；task-9 收进工具条这一行**右端** ——
+                        元信息行（轮·步·tok/s ｜ token 用量 ｜ 缓存命中）收在工具条这一行右端：
                         工具条只放按钮，右端本来就空着，元信息与按钮同处一水平线不额外抢注意力。
 
-                        task-133：**有值才渲染**。四项全空时整行不出现（第一版四项恒显 "—"，
-                        用户 22:57 截图把它当成了假读数）。今天有源的只有 token 用量，所以
-                        没有 usage 的会话根本看不到这一行；轮/步/tok-s/缓存命中的格式化路径与
-                        i18n key 都留着，接上数据源即显示（见脚本里 composerMetaItems 上方注释）。
+                        有值才渲染：四项全空时整行不出现（恒显「—」会被读成假读数）。今天有源的
+                        只有 token 用量，所以没有 usage 的会话根本看不到这一行；轮/步/tok-s/缓存
+                        命中的格式化路径与 i18n key 都留着，接上数据源即显示。
 
                         抗抖动：min-h-4 + leading-4 + tabular-nums —— 数字变化只改字形不改行高，
-                        判据是「连续三次 token 变化 composer 高度差 0」。注意 ComposerMeta.spec.ts
+                        判据是「连续三次 token 变化 composer 高度差 0」。注意 `ComposerMeta.spec.ts`
                         钉着 min-h-4 / flex / flex-wrap / leading-4 / tabular-nums 五条 class，别顺手删。
                     -->
                         <div

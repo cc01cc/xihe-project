@@ -89,7 +89,7 @@ beforeEach(() => {
     } as never);
 });
 
-describe("useChatErrorRecovery (task-2284)", () => {
+describe("useChatErrorRecovery", () => {
     it("only retries the latest failed turn and ignores stale notice events", async () => {
         const messages = [
             message({ id: "old", runStatus: "failed", errorCode: "LLM_NOT_CONFIGURED" }),

@@ -1,7 +1,7 @@
 import { logger } from "../../../lib/logger";
 
 /**
- * PLAN-0507: per-session invalidation signals for the chat SSE pipeline.
+ * Per-session invalidation signals for the chat SSE pipeline.
  * The client keeps a single SSE channel per session (`chatTransport`), so the
  * right-panel Monitor subscribes here instead of opening a second connection.
  */

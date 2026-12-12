@@ -7,11 +7,11 @@ import type { DerivedRunAnchor } from "../derivedAnchors";
 import type { Message, SessionRunSummary } from "../../../../types";
 
 /**
- * task-1 / D-1846：anchor 在**对话流里**的落位（契约 A2/A4）。
+ * anchor 在**对话流里**的落位。
  *
  * 钉死三件用户可见的事：
  *  1. 位置只由 `startedAt` 决定 —— 在两条消息之间插进去，不是追加在末尾；
- *  2. 状态更新不产生第二条 anchor，位置也不动（N2）；
+ *  2. 状态更新不产生第二条 anchor，位置也不动；
  *  3. 不切开 run 组（anchor 落在组头之前，而不是组头与它的消息之间）。
  */
 const RUN_A = "aaaaaaaa-1111-2222-3333-444444444444";
@@ -116,8 +116,8 @@ function visibleOrder(wrapper: ReturnType<typeof mountList>): string[] {
         );
 }
 
-describe("MessageList derived anchors (task-1)", () => {
-    it("inserts the anchor at its startedAt position instead of appending it to the end (N1)", () => {
+describe("MessageList derived anchors", () => {
+    it("inserts the anchor at its startedAt position instead of appending it to the end", () => {
         const wrapper = mountList([anchor()]);
         expect(visibleOrder(wrapper)).toEqual([
             "a-user",
@@ -192,7 +192,7 @@ describe("MessageList derived anchors (task-1)", () => {
         expect(wrapper.findAll('[data-testid="run-header"]')).toHaveLength(2);
     });
 
-    it("keeps one anchor in place when the run turns terminal (N2: in-place update)", async () => {
+    it("keeps one anchor in place when the run turns terminal (in-place update)", async () => {
         const wrapper = mountList([anchor({ status: "running" })]);
         expect(wrapper.findAll('[data-testid="run-anchor"]')).toHaveLength(1);
         const before = visibleOrder(wrapper);
@@ -222,7 +222,7 @@ describe("MessageList derived anchors (task-1)", () => {
         expect(after[after.length - 1]).toBe("a-follow-up");
     });
 
-    it("renders the anchor as a real link to the child run focus (N3)", () => {
+    it("renders the anchor as a real link to the child run focus", () => {
         const wrapper = mountList([anchor()]);
         const link = wrapper.get('[data-testid="run-anchor-open"]');
         expect(link.element.tagName).toBe("A");

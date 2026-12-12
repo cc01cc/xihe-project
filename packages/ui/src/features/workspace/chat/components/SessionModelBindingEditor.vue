@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * task-1580：会话模型覆盖的编辑视图。
+ * 会话模型覆盖的编辑视图。
  *
  * 只渲染三键选择与动作，不读 store；`provider → connection → model` 的候选与提交逻辑
  * 全部由 `SessionModelBindingSection.vue` 编排。

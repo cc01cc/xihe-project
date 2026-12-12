@@ -7,7 +7,7 @@ import {
 } from "../composables/ensureProviderBinding";
 
 /**
- * task-1741 / D-1995: the guard belongs to an addressed Agent, not to a Session.
+ * / the guard belongs to an addressed Agent, not to a Session.
  *
  * Covers: an existing Agent default is zero-cost; a missing default is completed from the
  * effective profile; an unavailable profile opens the Agent-config guide without a dead button;

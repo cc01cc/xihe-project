@@ -1,10 +1,10 @@
 <script setup lang="ts">
 /**
- * task-1 / D-1846：**派生态 anchor 消息**（子会话状态卡）。
+ * 派生态 anchor 消息（子会话状态卡）。
  *
- * 它是对话流里的一行，锚在该子 run 的 `startedAt`（契约 A2：位置不可变，状态就地重绘）。
+ * 它是对话流里的一行，锚在该子 run 的 `startedAt`（位置不可变，状态就地重绘）。
  * 三条硬规矩：
- *  1. 状态文案/tier 一律走 `runStateView.ts`（N10 单语义单解析器）—— **本组件不写任何
+ *  1. 状态文案/tier 一律走 `runStateView.ts`（单语义单解析器）—— **本组件不写任何
  *     `status === "…"` 的状态判定**，只按 tier 上色（`failed/cancelled` 染红，沿用 run 头口径）；
  *  2. 主体显示名优先，名称不可得时退化为 run 短码；**UUID 永不上屏**（DEV-032）；
  *  3. 整张卡是一条真链接（键盘可达、可右键新开），点击 = SPA 进入子会话的 run 焦点。
@@ -57,7 +57,7 @@ const secondary = computed(() => {
 const statusLabelKey = computed(() => runStateLabelKey(props.anchor.status));
 const statusLabel = computed(() => (statusLabelKey.value ? t(statusLabelKey.value) : ""));
 const tier = computed<RunStateTier | null>(() => runStateTier(props.anchor.status));
-/** 失败/取消要显式（契约 A4；与 `RunGroupHeader` 的 `data-failed` 同一口径）。 */
+/** 失败/取消要显式（与 `RunGroupHeader` 的 `data-failed` 同一口径）。 */
 const failed = computed(() => runStateIsFailure(props.anchor.status));
 const duration = computed(() => formatRunDuration(props.anchor.startedAt, props.anchor.terminalAt));
 const openLabel = computed(() => t("chat.anchor.open", { name: label.value }));

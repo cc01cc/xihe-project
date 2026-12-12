@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * task-1580（D-1966）：会话设置的「模型」段，继承 / 覆盖两态。
+ * 会话设置的「模型」段，继承与覆盖两态。
  *
  * <p>唯一的模型段实现。父面板 `SessionContextPanel.vue` 只挂载本组件，不保留重复逻辑。</p>
  *
@@ -9,7 +9,7 @@
  * 并提供建立/改写覆盖与「切回继承」两条写路径。</p>
  *
  * <p><b>两条写路径不混</b>：建立/改写走既有 `PATCH /api/v1/sessions/{id}` 的四元组 + 所选连接
- * revision；清除必须用 task-1588 的 `clearModelBinding: true`，不能用四列全空（CP 把 `null`
+ * revision；清除必须用 `clearModelBinding: true`，不能用四列全空（CP 把 `null`
  * 当"未提供"，全空是 no-op）。</p>
  */
 import { computed, ref, watch } from "vue";

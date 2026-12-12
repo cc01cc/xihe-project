@@ -1,18 +1,17 @@
 /**
- * PLAN-0670 M2d.2 —— 窗口化渲染的 DOM 适配层。
- * PLAN-0753 M4（task-185）—— 窗口引擎迁到 @tanstack/vue-virtual（POC 283e975b 四风险全过）。
+ * 窗口化渲染的 DOM 适配层（窗口引擎 = `@tanstack/vue-virtual`）。
  *
  * 与 virtualWindow.ts 分工：纯计算在那边（可单测），这里只负责
- * ① 把 viewport 元素交给 useVirtualizer（measurement + 滑窗都由库负责）；
+ * ① 把 viewport 元素交给 useVirtualizer（measurement 与滑窗都由库负责）；
  * ② 把行元素喂给 virtualizer.measureElement（动态高度由库的 ResizeObserver 跟踪）；
- * ③ 暴露 captureAnchor / restoreAnchor 给“向上加载历史”用 —— prepend 后把同一行钉回原
- *    视觉位置（BL-382 A/B 机制不动：锚点仍是 DOM 事实，不依赖窗口引擎）；
+ * ③ 暴露 captureAnchor / restoreAnchor 给「向上加载历史」用 —— prepend 后把同一行钉回原
+ *    视觉位置（锚点仍是 DOM 事实，不依赖窗口引擎）；
  * ④ 对外 window 形状不变（start/end/topPadding/bottomPadding/totalHeight），渲染层
- *    （MessageList 的占位 spacer 模型）不感知引擎切换。
+ *    （MessageList 的占位 spacer 模型）不感知窗口引擎。
  *
- * 首帧/降级路径：库的 getVirtualItems() 在滚动元素尚未被观测（attach 同帧、jsdom 单测、
- * 库不可用）时为空 —— 此时用 virtualWindow.ts 的纯计算按 fallback 高度给出窗口，
- * 行为与迁移前逐字节一致；库一接管就切到实测值（同一帧内用户不可见）。
+ * 首帧与降级路径：库的 getVirtualItems() 在滚动元素尚未被观测（attach 同帧、jsdom 单测、
+ * 库不可用）时为空 —— 此时用 virtualWindow.ts 的纯计算按 fallback 高度给出窗口；
+ * 库一接管就切到实测值（同一帧内用户不可见）。
  *
  * 注意：enabled=false 时（搜索过滤、行数未过阈值、viewport 未挂载）调用方必须退回全量渲染，
  * 本 composable 不改变任何渲染决策。
@@ -62,9 +61,9 @@ export interface UseVirtualMessageWindowReturn {
     /**
      * 内容容器的行间间距（px，读自 `row-gap`）。
      *
-     * task-195 / D-1564：占位 spacer 自己也是 flex 子节点，因此渲染层要在 spacer 上
-     * 抵消「多出来的两个 gap」（顶部 spacer 之后、底部 spacer 之前各一个），否则
-     * `scrollHeight` 会恒定多 2×gap。这里把实测 gap 暴露给渲染层，渲染层不写死像素。
+     * 占位 spacer 自己也是 flex 子节点，因此渲染层要在 spacer 上抵消「多出来的两个 gap」
+     * （顶部 spacer 之后、底部 spacer 之前各一个），否则 `scrollHeight` 会恒定多 2×gap。
+     * 这里把实测 gap 暴露给渲染层，渲染层不写死像素。
      */
     rowGap: Ref<number>;
 }
@@ -75,7 +74,7 @@ const VIRTUAL_INDEX_ATTRIBUTE = "data-virtual-index";
 /** 内容容器（`MessageScrollerContent` 的根节点）—— 行间距取自它的 computed `row-gap`。 */
 const CONTENT_SELECTOR = '[data-slot="message-scroller-content"]';
 
-/** 纯计算降级路径没有实测高度，统一按 fallback（渲染语义与迁移前一致）。 */
+/** 纯计算降级路径没有实测高度，统一按 fallback。 */
 const EMPTY_HEIGHTS: ReadonlyMap<string, number> = new Map();
 
 export function useVirtualMessageWindow({
@@ -90,15 +89,15 @@ export function useVirtualMessageWindow({
         rowGap = ref(0),
         rowElements = new Map<string, HTMLElement>(),
         /**
-         * 行测量去重（task-146）：Vue 每次 patch 都会重跑行 ref（模板里是**内联箭头**，每次渲染都是新
-         * 函数身份 ⇒ 每个 patch 都重新 setRef）。若每次 ref 都无条件写库，就构成自触发环：
+         * 行测量去重：Vue 每次 patch 都会重跑行 ref（模板里是内联箭头，每次渲染都是新函数身份
+         * ⇒ 每个 patch 都重新 setRef）。若每次 ref 都无条件写库，就构成自触发环：
          *
          *   Content 渲染 slot → 行 ref → applyRowMeasurement → 库 notify（写 measurementsCache）
          *   → MessageList 渲染读 measurementsCache（virtualWindow）→ 重渲染 → 新 ref → 再写……
          *
-         * dev 构建在 100 次后抛 `Maximum recursive updates exceeded in <MessageScrollerContent>`
-         * （2026-11-15 实测 8 条滚动族 E2E 共 642 条同款 pageError）。修法 = **只在测量结果真的变化时
-         * 才写库**：元素、高度、index 三者都没变 ⇒ 库的状态也不会变，写它只是自我触发。
+         * dev 构建会抛 `Maximum recursive updates exceeded in <MessageScrollerContent>`。
+         * 修法 = 只在测量结果真的变化时才写库：元素、高度、index 三者都没变 ⇒ 库的状态也不会变，
+         * 写它只是自我触发。
          */
         measuredRows = new Map<string, { element: HTMLElement; height: number; index: number }>(),
         keyToIndex = computed(() => {
@@ -139,51 +138,49 @@ export function useVirtualMessageWindow({
             count: rowKeys.value.length,
             getScrollElement: () => viewport.value,
             /**
-             * task-255 / D-1631 —— **首次 attach 的写回偏移必须等于当前 DOM 偏移**。
+             * 首次 attach 的写回偏移必须等于当前 DOM 偏移。
              *
              * 库在首次 attach 时会执行 `_scrollToOffset(getScrollOffset())`
              * （`@tanstack/virtual-core` `_willUpdate` 的首个分支），把库内偏移写回 DOM。
              * 而 `getScrollOffset()` 在 observer 还没回调过时取的是 `initialOffset`（默认 0），
              * 于是它把 `scrollTop` 写成 0 —— 若产品侧刚刚贴底（`applyDefaultScrollPosition`
-             * 已置位 latch，不会重试），贴底写入就被这次写回**覆盖**，窗口永久停在顶部
-             * （实测：产品 `scrollTo({top:44743.69})` 后 30ms 被库写回 `{top:0}`）。
+             * 已置位 latch，不会重试），贴底写入就被这次写回覆盖，窗口永久停在顶部。
              *
              * 给它一个读当前 DOM 偏移的函数 ⇒ 首次写回幂等；observer 之后接管，语义不变。
              */
             initialOffset: () => viewport.value?.scrollTop ?? 0,
-            // task-179：已知实测高度的行直接用实测值（缓存挂在行 key 上，跨重挂载有效），
-            // 其余退回 fallback —— 未测量行的估算越准，首帧 spacer 变化越小。
+            // 已知实测高度的行直接用实测值（缓存挂在行 key 上，跨重挂载有效），其余退回
+            // fallback —— 未测量行的估算越准，首帧 spacer 变化越小。
             estimateSize: (index: number) =>
                 rowHeightOf(rowKeys.value[index] ?? "") ?? Math.max(1, fallbackHeight),
             overscan,
             getItemKey: (index: number) => rowKeys.value[index] ?? index,
             indexAttribute: VIRTUAL_INDEX_ATTRIBUTE,
-            // task-195 / D-1564：把行间距交给库 —— 库的 start 会按 `size + gap` 累加，
-            // spacer 因此天然按「行高 + gap」补齐被折叠行（不再随渲染行数抖动）。
+            // 把行间距交给库 —— 库的 start 会按 `size + gap` 累加，spacer 因此天然按
+            // 「行高 + gap」补齐被折叠行（不再随渲染行数抖动）。
             gap: rowGap.value,
         })),
     );
 
     /**
-     * task-259 / BL-340 —— **用户上滚时，不许「首次测量」的补偿把 scrollTop 拽回去。**
+     * 用户上滚时，不许「首次测量」的补偿把 scrollTop 拽回去。
      *
-     * 库的默认判据（`@tanstack/virtual-core` `dist/esm/index.js:1017-1032`）分两支：
-     *   首次测量: `itemStart < scrollOffset` —— **不看滚动方向**；
-     *   再次测量: `itemStart + itemSize <= scrollOffset && scrollDirection !== "backward"`。
-     * 上滚时新挂载的行首次测量（估算 160 → 实测 675/314）产生 +515/+154 的 delta，
+     * 库的默认判据（`@tanstack/virtual-core`）分两支：
+     *   首次测量：`itemStart < scrollOffset` —— 不看滚动方向；
+     *   再次测量：`itemStart + itemSize <= scrollOffset && scrollDirection !== "backward"`。
+     * 上滚时新挂载的行首次测量（估算 160 → 实测 675 或 314）产生 +515/+154 的 delta，
      * 默认判据会把它补进 scrollTop，抵消用户的上滚。
      *
-     * **注意分工（实测钉过，别把两件事混成一件）**：
-     *   ① 把 scrollTop 拽回去的**主要**写者是**浏览器原生滚动锚定**（`overflow-anchor: auto`）——
-     *      实测在钩子把 428 次判定全部返回 false（库一次没写）之后，scrollTop 仍然自己涨回去；
+     * 注意分工，别把两件事混成一件：
+     *   ① 把 scrollTop 拽回去的主要写者是浏览器原生滚动锚定（`overflow-anchor: auto`）——
+     *      即使本钩子把每一次判定都返回 false，scrollTop 仍会自己涨回去；
      *      那一层由 `MessageList.vue` 给视口加 `[overflow-anchor:none]` 关掉。
-     *   ② 本钩子收的是**剩下那一层**：只关 ① 时冷启动 40×2000 仍停在 4352；
-     *      ① + ② 一起才逐步 -2000、末值 0。
+     *   ② 本钩子收的是剩下那一层：只关 ① 时冷启动上滚仍会停在中途，① 加 ② 一起才稳定到顶。
      *
-     * 手法用**库自己的公开钩子**（`shouldAdjustScrollPositionOnItemSizeChange`，`index.d.ts:135`），
-     * 把「上滚不补偿」这条库已经适用于再次测量的规则**同样适用于首次测量**；
-     * 其余分支逐字保持库默认（流式增长 #1218 那类补偿不受影响）。
-     * 不新增写路径、不改断言（`D-1631⑤` A 类）。
+     * 手法用库自己的公开钩子（`shouldAdjustScrollPositionOnItemSizeChange`），
+     * 把「上滚不补偿」这条库已经适用于再次测量的规则同样适用于首次测量；
+     * 其余分支保持库默认（流式增长那类补偿不受影响）。
+     * 不新增写路径、不改断言。
      */
     virtualizer.value.shouldAdjustScrollPositionOnItemSizeChange = (item, _delta, instance) => {
         // 上滚（含首次测量）一律不补偿：用户意图优先于估算误差修正。
@@ -313,8 +310,8 @@ export function useVirtualMessageWindow({
         // 0 高度行不登记：库的 measureElement 在无 ResizeObserverEntry 时退化为 offsetHeight，
         // jsdom/隐藏行会读到 0 并把 0 写进 measurementsCache（把整窗口算坏）。旧实现同样跳过 h<=0。
         if (element.offsetHeight <= 0) return;
-        // task-179：把实测值挂到**行身份**上（不是元素）—— 行被虚拟化卸载后重挂载时，
-        // `contain-intrinsic-size: auto` 的逐元素记忆已丢，这里补回「上次真实高」，
+        // 把实测值挂到行身份上（不是元素）—— 行被虚拟化卸载后重挂载时，
+        // `contain-intrinsic-size: auto` 的逐元素记忆已丢，这里补回上次真实高度，
         // 让占位 ≈ 真实，行重测量不再产生尺寸差（浏览器滚动锚定因此无位移可补）。
         const height = element.offsetHeight;
         const previous = measuredRows.get(key);
@@ -361,7 +358,7 @@ export function useVirtualMessageWindow({
     }
 
     /* ---------------------------------------------------------------- */
-    /* prepend 锚点（BL-382 A/B 机制，保持不变）                            */
+    /* prepend 锚点                                                       */
     /* ---------------------------------------------------------------- */
 
     function captureAnchor(): ScrollAnchor | null {
@@ -397,11 +394,10 @@ export function useVirtualMessageWindow({
     /* ---------------------------------------------------------------- */
 
     // 外部对 scrollTop 的写入（MessageList 的 prepend 同帧补偿）→ 只补 DOM。
-    //
-    // 不要在这里调 virtualizer.scrollToOffset()：它内部走 scrollToFn → element.scrollTo({top})（非 smooth），
-    // 会**打断 MessageScrollerProvider 正在进行的平滑滚动**——实测表现为"点回到最新后停在半路、按钮不隐藏"
-    // （e2e/mock/chat-scroll.spec.ts）。窗口已经改用 measurementsCache 计算，库内部的 scrollOffset
-    // 不参与渲染，无需同步。
+    // 不要在这里调 virtualizer.scrollToOffset()：它内部走 scrollToFn → element.scrollTo({top})
+    //（非 smooth），会打断 MessageScrollerProvider 正在进行的平滑滚动 —— 表现为「点回到最新后
+    // 停在半路、按钮不隐藏」（`e2e/mock/chat-scroll.spec.ts`）。窗口已经用 measurementsCache
+    // 计算，库内部的 scrollOffset 不参与渲染，无需同步。
     watch(scrollTop, (value) => {
         const element = viewport.value;
         if (!element) return;
@@ -435,7 +431,7 @@ export function useVirtualMessageWindow({
     });
 
     return {
-        // 对外字段名保持 window（调用方不改；BL-353 只改本地标识符）。
+        // 对外字段名保持 window（调用方不改名）。
         window: virtualWindow,
         viewportHeight,
         scrollTop,

@@ -21,9 +21,9 @@ const props = defineProps<{
     selectedBranchId: string;
     mainBranchId: string | null;
     /**
-     * Task-129 / D-1907 rev10: the desktop summary row is a **shortcut to the session-config
-     * container tab**; mobile has no dock, so it keeps the in-place expansion. The two
-     * interaction paradigms are deliberately different.
+     * The desktop summary row is a shortcut to the session-config container tab; mobile has no
+     * dock, so it keeps the in-place expansion. The two interaction paradigms are deliberately
+     * different.
      */
     isMobile?: boolean;
 }>();
@@ -36,12 +36,12 @@ const emit = defineEmits<{
 const { t } = useI18n();
 const policyStore = usePolicyStore();
 /**
- * BL-311：只读工作区（VIEWER）的「关闭自动放行」不能是可点按钮再吃 403 `WORKSPACE_READ_ONLY`。
- * 判定源沿用既有投影 `useAuthStore().canWriteWorkspace`（`stores/auth.ts:96-98`，与 composer
- * 发送守卫、文件树写操作、审批操作同一来源）—— CP 仍是权威，这里只决定 affordance。
+ * 只读工作区（VIEWER）的「关闭自动放行」不能是可点按钮再吃 403 `WORKSPACE_READ_ONLY`。
+ * 判定源沿用既有投影 `useAuthStore().canWriteWorkspace`（与 composer 发送守卫、文件树写操作、
+ * 审批操作同一来源）—— CP 仍是权威，这里只决定 affordance。
  *
- * 按钮**保留可见但禁用**（不是藏掉）：自动放行开启是安全状态，横幅与"当前不可操作"必须同时可见，
- * 否则 VIEWER 会以为工作区没有自动放行；这也是项目既有纪律（点击前给不可用状态 + 原因）。
+ * 按钮保留可见但禁用（不是藏掉）：自动放行开启是安全状态，横幅与「当前不可操作」必须同时可见，
+ * 否则 VIEWER 会以为工作区没有自动放行；点击前给不可用状态与原因也是项目既有纪律。
  */
 const authStore = useAuthStore();
 const canWriteWorkspace = computed(() => authStore.canWriteWorkspace);
@@ -54,8 +54,7 @@ const panelId = computed(() => `session-settings-panel-${props.sessionId}`);
 const policyState = computed(() => policyStore.getState(props.sessionId)),
     mode = computed<SessionPolicyMode | null>(() => policyState.value?.mode ?? null);
 /**
- * task-1688：整会话 permission tier 已退役。审批模式只保留安全横幅，不再派生任何会话级
- * 权限档位；成员权限入口归属名册/会话配置面板。
+ * 审批模式只保留安全横幅，不派生任何会话级权限档位；成员权限入口归属名册与会话配置面板。
  */
 const autoApproval = computed(() => mode.value === "auto");
 
@@ -72,12 +71,12 @@ const branchDetached = computed(
 );
 
 /**
- * task-1381：摘要行只显示**偏离默认**的项，全继承时只留一个「配置」图标。
- * 电话端/无 topbar 宿主时保持就地渲染（`SessionSettingsPanel.spec` 的独立挂载形态）。
+ * 摘要行只显示偏离默认的项，全继承时只留一个「配置」图标。
+ * 移动端或无 topbar 宿主时保持就地渲染（`SessionSettingsPanel.spec` 的独立挂载形态）。
  */
 /**
- * task-1646：工作台页与会话页现在是两个路由组件，会话页进入时宿主随页面一起挂载。
- * 这里只需等本轮挂载完成，不再观察整个 body。
+ * 工作台页与会话页是两个路由组件，会话页进入时宿主随页面一起挂载。
+ * 这里只需等本轮挂载完成，不观察整个 body。
  */
 const SESSION_TOPBAR_HOST_ID = "session-topbar-actions";
 const teleportHost = ref<HTMLElement | null>(null);
@@ -96,8 +95,8 @@ const teleported = computed(() => !props.isMobile && teleportHost.value !== null
 const teleportTarget = computed(() => (teleported.value ? teleportHost.value : null));
 const hasDeviation = computed(() => branchDetached.value);
 /**
- * task-1580：模型覆盖是**会话行事实**，不是本地镜像。三列齐全即覆盖，与 CP 的
- * `isModelBindingComplete` 同口径；模板 pin 不单独算偏离（它只能在覆盖态存在）。
+ * 模型覆盖是会话行事实，不是本地镜像。三列齐全即覆盖，与 CP 的 `isModelBindingComplete`
+ * 同口径；模板 pin 不单独算偏离（它只能在覆盖态存在）。
  */
 const modelOverridden = computed(() => {
     const row = sessionStore.sessions.find((item) => item.id === props.sessionId);
@@ -117,12 +116,10 @@ const modelOverridden = computed(() => {
 const summaryText = computed(() => `${t("chat.branchSelectorLabel")} ${branchLabel.value}`);
 
 /**
- * PLAN-0626 M2-3 moved the mode *control* into the dock, which also moved the only
- * `policyStore.load()` caller (`SessionPolicyControls`) out of the chat column. The
- * summary row still owns the mode value and the auto-approval safety banner, so it must
- * load the projection itself — otherwise both read "未提供" / disappear until the dock is
- * opened (2026-11-03 mock-lane 实测：`GET /api/v1/policy/mode` 一次都没发出，因为 dock
- * 默认关闭、面板从未挂载)。`load()` 自身按 `loaded` / 在途 promise 去重，与面板实例并存无副作用。
+ * 模式控件在 dock 里，唯一的 `policyStore.load()` 调用方（`SessionPolicyControls`）也随之离开
+ * 了 chat 列。摘要行仍持有 mode 值与自动放行安全横幅，所以必须自己加载投影 ——
+ * 否则两者都会读成「未提供」或直到打开 dock 才出现（dock 默认关闭时 `GET /api/v1/policy/mode`
+ * 一次都不会发出）。`load()` 自身按 `loaded` 与在途 promise 去重，与面板实例并存无副作用。
  */
 watch(
     () => props.sessionId,
@@ -133,9 +130,9 @@ watch(
 );
 
 /**
- * task-1719：登录态 hydration 会 `usePolicyStore().reset()`（`stores/auth.ts`），把已加载的
- * mode 清成 null；本面板是**已挂载**的消费者，不会因 sessionId 变化重新拉取，于是
- * 「自动放行」横幅永久消失而 CP 侧仍是 auto —— 安全提示缺失。
+ * 登录态 hydration 会 `usePolicyStore().reset()`（`stores/auth.ts`），把已加载的 mode 清成 null；
+ * 本面板是已挂载的消费者，不会因 sessionId 变化重新拉取，于是「自动放行」横幅永久消失而 CP
+ * 侧仍是 auto —— 安全提示缺失。
  *
  * 判据是 mode 从有值变成空值（reset 的副作用），加载中不重入；失败重试留给 `load()` 自身去重，
  * 失败后 mode 仍为 null 但不会再次触发本 watch，因此不会成环。
@@ -149,9 +146,8 @@ watch(
 );
 
 /**
- * D-1907 rev10（task-129）：这 32px 摘要条是**快捷开关** —— 桌面点它开/聚焦「会话配置」
- * 容器页签（`pane:right:session-config:<sid>`，已开则聚焦、不重复开）；移动端没有 dock，
- * 仍在 sheet 内就地展开。它**不再是面板本体**，也不再有「33px 折叠态」这层语义。
+ * 摘要条是快捷开关：桌面点它开或聚焦「会话配置」容器页签（`pane:right:session-config:<sid>`，
+ * 已开则聚焦、不重复开）；移动端没有 dock，仍在 sheet 内就地展开。它不是面板本体。
  */
 function handleSummaryClick(): void {
     if (props.isMobile) {
@@ -163,7 +159,7 @@ function handleSummaryClick(): void {
 
 async function closeAutoApproval() {
     const sessionId = props.sessionId;
-    // BL-311：只读工作区不发写请求。按钮已 `disabled`（真实浏览器不会派发激活事件），
+    // 只读工作区不发写请求。按钮已 `disabled`（真实浏览器不会派发激活事件），
     // 这层是防守：将来有人只改模板、忘了语义时，写仍然不会被发出去。
     if (!sessionId || closingAuto.value || !canWriteWorkspace.value) return;
     closingAuto.value = true;
@@ -174,7 +170,7 @@ async function closeAutoApproval() {
         }
     } catch (cause) {
         logger.warn("Failed to close auto approval mode", cause);
-        // S4 audit P1-2 (S5-10): turning auto approval off is a safety action. A
+        // Turning auto approval off is a safety action. A
         // silent failure would leave the user believing it is off while it is still
         // on, so the failure must be visible even when the panel stays collapsed.
         if (props.sessionId === sessionId) {
@@ -221,7 +217,7 @@ async function closeAutoApproval() {
                 <span
                     class="flex min-w-0 flex-1 items-center gap-1 overflow-hidden whitespace-nowrap"
                 >
-                    <!-- task-1381：只显示偏离默认的项；全继承时只剩一个「配置」图标。 -->
+                    <!-- 只显示偏离默认的项；全继承时只剩一个「配置」图标。 -->
                     <Settings2
                         v-if="!hasDeviation"
                         class="size-3.5 shrink-0"
@@ -278,21 +274,15 @@ async function closeAutoApproval() {
             Mobile only: there is no dock on a 390px sheet, so the same panel component is
             rendered in place instead of a second copy of the four partitions.
 
-            2026-11-03 (真机 e2e 实测): this must be `v-if="isMobile"`, not only `v-show="open"`.
-            With `v-show` the desktop layout still mounted a hidden copy of the whole panel
-            alongside the dock's copy, so every testid inside it resolved to 2 elements
-            (`session-context-panel`, `session-policy-mode`, `u1-toggle`, `session-branch-select` …)
-            and Playwright strict mode failed the specs. Mounting it only for the mobile sheet
-            keeps one instance in the DOM at any viewport.
+            This must be `v-if="isMobile"`, not only `v-show="open"`: with `v-show` the desktop
+            layout also mounts a hidden copy of the whole panel alongside the dock's copy, so every
+            testid inside it resolves to 2 elements (`session-context-panel`, `session-policy-mode`,
+            `u1-toggle`, `session-branch-select` …) and Playwright strict mode fails.
 
-            2026-11-12 (task-90): that fix removed the *desktop* duplicate but left a
-            *mobile* one — this wrapper also carried `data-testid="session-settings-expanded"`
-            and `id="session-settings-panel-<id>"`, i.e. the exact pair the nested
-            `SessionContextPanel` body carries (see its header comment). wrapper → body was
-            then 2 nodes for both attributes. This wrapper is a scroll/disclosure shell
-            (`max-h-[60vh] overflow-y-auto border-t` + `v-show`/`inert`), **not** a second
-            settings surface ⇒ it is the one that gets scoped names; the body keeps the
-            semantic testid because that is what the e2e specs and the two unit specs mean by
+            This wrapper is a scroll/disclosure shell (`max-h-[60vh] overflow-y-auto border-t` plus
+            `v-show`/`inert`), not a second settings surface ⇒ it carries the scoped testid and
+            element id; the nested `SessionContextPanel` body keeps the semantic
+            `session-settings-expanded` id because that is what the e2e and unit specs mean by
             "the expanded settings". Uniqueness is machine-asserted, not commented:
             `chat/__tests__/sessionSettingsExpandedUnique.spec.ts`.
         -->

@@ -5,7 +5,7 @@ import { expectModalDialog } from "../../../../test-utils/modalDialog";
 import CheckpointDialogShell from "../components/CheckpointDialogShell.vue";
 
 /**
- * task-49：`CheckpointDialogShell` 是「一套内容、两套容器」的响应式外壳 —— 桌面走 vendor
+ * `CheckpointDialogShell` 是「一套内容、两套容器」的响应式外壳 —— 桌面走 vendor
  * `DialogContent`、移动走 vendor `SheetContent`。**两者都是 reka 的 Dialog 原语**，都**不产**
  * `aria-modal`（源码只设 aria-labelledby/describedby）⇒ 两支各补一次，缺一支就等于「只有在
  * 手机上读屏破功」，这种半修比不修更难发现。
@@ -39,7 +39,7 @@ afterEach(() => {
     document.body.innerHTML = "";
 });
 
-describe("CheckpointDialogShell 的模态语义（task-49）", () => {
+describe("CheckpointDialogShell 的模态语义", () => {
     it("桌面支（DialogContent）带 role/aria-modal，名字来自 DialogTitle", async () => {
         stubViewport(false);
         const wrapper = mountShell();

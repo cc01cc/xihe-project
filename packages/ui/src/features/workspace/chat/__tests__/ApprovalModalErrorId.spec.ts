@@ -3,21 +3,21 @@ import { mount } from "@vue/test-utils";
 import { defineComponent, h, ref } from "vue";
 
 /**
- * task-111：`ApprovalModal.vue` 的 `approval-error` 锚点唯一性**判据**（不测业务）。
+ * `ApprovalModal.vue` 的 `approval-error` 锚点唯一性**判据**（不测业务）。
  *
  * ## 为什么这条断言长这样
- * 三个 error 展示点（`:750/751`、`:926`、`:1090/1091`）落在同一条三元链的三个兄弟分支：
+ * 三个 error 展示点（`ApprovalDecisionActions.vue` 与 `ApprovalClassifyForm.vue` 的
+ * `data-testid="approval-error"`）落在 `ApprovalModal.vue` 同一条三元链的三个兄弟分支：
  * `v-if="!saveConfirming && !classifyConfirming"` / `v-else-if="classifyConfirming"` / `v-else`
  * ⇒ 同时最多渲染一个。所以正确的判据是**每态计数 ≤ 1**：
  *  - 写 `= 1` 会假红：`error` 为空时本来就没有节点；
  *  - 写"全局计数 = 1"没有分辨力：互斥与不互斥在该口径下都得 1。
  *
- * ## 本文件为什么先用结构桩而不是真组件
+ * ## 为什么用结构桩
  * 真组件的两条非默认态（`classifyConfirming` / `saveConfirming`）是**内部 ref**，
  * 只能靠交互驱动（点分类入口 / 点保存），需要完整 `ApprovalRequest` 夹具与全量 i18n 文案；
- * 而那套夹具住在 `ApprovalModal.spec.ts` 里，**该文件此刻正被 task-105 编辑**。
- * 因此本文件先锁"判据本身有没有分辨力"（正例 + 负例），真组件的三态接线
- * 等 task-105 收口后再由夹具所有者补（见文件末 `TODO(port)`）。
+ * 那套夹具住在 `ApprovalModal.spec.ts` 的 `mountModal(props)` 与 `baseApproval`。
+ * 本文件只锁判据本身的分辨力（正例 + 负例），真组件的三态接线见文件末待办。
  */
 
 /** 复刻 ApprovalModal 的**互斥**形态：同一条 v-if / v-else-if / v-else 链。 */
@@ -95,11 +95,11 @@ describe("approval-error 锚点唯一性判据", () => {
 });
 
 /**
- * TODO(port)：task-105 收口后，把正例换成真组件三态（用 `ApprovalModal.spec.ts` 的
- * `mountModal(props)` 与 `baseApproval` 夹具 + 交互驱动）：
- *   ① 默认态 + `error="boom"` ⇒ `[data-testid="approval-error"]` ≤ 1
- *   ② 点分类入口进 `classifyConfirming` ⇒ 同上 ≤ 1
- *   ③ 点保存进 `saveConfirming` ⇒ 同上 ≤ 1
- * 三个 `id` 计数同样 ≤ 1。做这一步时**必须**在 `ApprovalModal.spec.ts` 之外新建文件，
- * 且先确认 ui-2 的 task-105 已 complete（否则互相覆盖）。
+ * TODO(ApprovalModal.spec.ts): 把正例换成真组件三态（用该文件的 `mountModal(props)`
+ * 与 `baseApproval` 夹具 + 交互驱动）：
+ *  ① 默认态 + `error="boom"` ⇒ `[data-testid="approval-error"]` ≤ 1
+ *  ② 点分类入口进 `classifyConfirming` ⇒ 同上 ≤ 1
+ *  ③ 点保存进 `saveConfirming` ⇒ 同上 ≤ 1
+ * 三个 `id` 计数同样 ≤ 1。
+ * 必须新建文件而不是改写 `ApprovalModal.spec.ts`：同文件内两处交互驱动会互相覆盖。
  */

@@ -84,13 +84,13 @@ describe("SessionItem", () => {
     });
 
     /**
-     * D-1828（条目 57B）：移动态会话行恢复**可见**标题（用户裁 B；行高增加/条数下降为已接受代价）。
+     * （条目 57B）：移动态会话行恢复**可见**标题（用户裁 B；行高增加/条数下降为已接受代价）。
      *
      * <p>背景取证：batch-4 的「21px 纯图标仅靠 aria-label 可辨」读数出自**关态**抽屉探针，
-     * task-58 开态复测 247.6px 行宽、标题可见 —— 本用例是把「标题必须在可见文本里」这一裁定的
-     * **负例锁**：若哪天行退回纯图标（标题只进 aria-label），text() 立即丢标题 ⇒ 红。</p>
+     * 开态复测 247.6px 行宽、标题可见 —— 本用例是把「标题必须在可见文本里」这一裁定的
+     * **负例锁**：若哪天行退回纯图标（标题只进 aria-label），text 立即丢标题 ⇒ 红。</p>
      */
-    it("D-1828: renders the title as a visible truncated span, not only aria-label (mobile ruling)", () => {
+    it("renders the title as a visible truncated span, not only aria-label (mobile ruling)", () => {
         const session = { id: "s1", title: "移动态可见标题", updatedAt: new Date().toISOString() };
         const wrapper = mount(SessionItem, {
             props: { session, isActive: false },
@@ -109,10 +109,10 @@ describe("SessionItem", () => {
 });
 
 /**
- * task-89 ③ / WUI-039：行内次级动作静息隐藏，hover/focus 显示；键盘可聚焦，
+ * ③ / WUI-039：行内次级动作静息隐藏，hover/focus 显示；键盘可聚焦，
  * 触摸设备用媒体查询兜底；右键菜单仍是等价入口。h-7 w-7 命中区不变。
  */
-describe("SessionItem 行内 ⋯（task-89 ③ / WUI-039）", () => {
+describe("SessionItem 行内 ⋯（ ③ / WUI-039）", () => {
     it("静息隐藏 ⋯，hover/focus/触屏显示，菜单提供重命名/删除/工作区设置", async () => {
         const session = {
             id: "s1",
@@ -122,7 +122,7 @@ describe("SessionItem 行内 ⋯（task-89 ③ / WUI-039）", () => {
         };
         const wrapper = mount(SessionItem, {
             props: { session, isActive: false },
-            // task-89：菜单在 Teleport 里 —— `stubs: { Teleport: true }` 会把 slot 丢掉，
+            // 菜单在 Teleport 里 —— `stubs: { Teleport: true }` 会把 slot 丢掉，
             // 于是菜单永远找不到（实测 0 个 [role=menu]）；必须用渲染 slot 的桩。
             global: { stubs: { Teleport: { template: "<div><slot /></div>" } } },
         });

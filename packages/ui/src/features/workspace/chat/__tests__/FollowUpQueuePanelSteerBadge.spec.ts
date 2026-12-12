@@ -5,7 +5,7 @@ import { i18n } from "../../../../i18n";
 import type { ApiFollowUpItem, ApiFollowUpQueueSnapshot } from "../../../../composables/api";
 
 /**
- * task-188 S3：steer 徽标在既有 follow-up 队列项上的集成（cp-1 W0 对齐 ②）。
+ * steer 徽标在既有 follow-up 队列项上的集成。
  */
 
 const SESSION_ID = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";

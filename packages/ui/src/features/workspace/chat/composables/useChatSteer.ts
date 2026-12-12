@@ -6,10 +6,10 @@ import { presentCauseError, type ErrorPresentation } from "../../../../lib/error
 import type { AttachmentFile, SessionDerivedStateResponse } from "../../../../types";
 
 /**
- * task-188 S3（MVP⑤）：steer 插话入口（task-1098 从 `ChatPanel.vue` 逐字外移）。
+ * steer 插话入口。
  *
  * <p>复用既有 composer（InputArea 零改动）：steer 模式下 `@send` 改道 `POST /steers`。
- * 面板写面裁定不冲突 —— steer 的写原语就是 CP 的 steer 端点本身。</p>
+ * 写面不冲突 —— steer 的写原语就是 CP 的 steer 端点本身。</p>
  */
 export function useChatSteer(opts: {
     sessionId: () => string;
@@ -23,7 +23,7 @@ export function useChatSteer(opts: {
     const steerSending = ref(false);
     const steerError = ref<ErrorPresentation | null>(null);
 
-    /** 可插话目标 = 本会话 derived-state 的存活子会话（PLAN-0408 契约，既有读面零新增）。 */
+    /** 可插话目标 = 本会话 derived-state 的存活子会话（只用既有读面，零新增）。 */
     const steerTargets = computed<SessionDerivedStateResponse["activeChildren"]>(
         () => opts.derivedState.value?.activeChildren ?? [],
     );

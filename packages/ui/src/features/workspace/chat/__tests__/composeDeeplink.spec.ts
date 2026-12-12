@@ -1,5 +1,5 @@
 /**
- * BL-339：深链预填的解析层单测（纯函数）。
+ * 深链预填的解析层单测（纯函数）。
  *
  * 口径（产品裁定）：**合法载荷照用；任何非法/超限一律「静默忽略 + 一条 `logger.warn`」**，
  * 不抛错、不弹窗 —— 深链来自外部入口，不能因为别人拼错参数就打断用户。
@@ -32,7 +32,7 @@ function spyWarn() {
     return vi.spyOn(logger, "warn").mockImplementation(() => {});
 }
 
-describe("BL-339 深链解析", () => {
+describe("深链解析", () => {
     it("合法载荷：text 必填，to/cc/sessionId 原样带回", () => {
         const raw = encode({
             text: "帮我核对这条绑定",
@@ -121,7 +121,7 @@ describe("BL-339 深链解析", () => {
         warn.mockRestore();
     });
 
-    it("quote 只解析不校验内容（BL-339 先不使用）", () => {
+    it("quote 只解析不校验内容（ 先不使用）", () => {
         const warn = spyWarn();
         expect(parseComposeDeeplink(encode({ text: "x", quote: "被引用的原文" }))).toEqual({
             text: "x",
@@ -131,7 +131,7 @@ describe("BL-339 深链解析", () => {
     });
 });
 
-describe("BL-339 深链工具函数", () => {
+describe("深链工具函数", () => {
     it("decodeComposePayload 处理无 padding 的 base64url", () => {
         const raw = encode({ text: "中文 / ascii" }).replace(/=+$/, "");
         expect(decodeComposePayload(raw)).toBe('{"text":"中文 / ascii"}');
@@ -167,7 +167,7 @@ describe("BL-339 深链工具函数", () => {
     });
 });
 
-describe("task-2283 same-session compose deeplink", () => {
+describe("same-session compose deeplink", () => {
     it("prefills once when an already-open session receives a new compose query", async () => {
         const router = createRouter({
             history: createMemoryHistory(),

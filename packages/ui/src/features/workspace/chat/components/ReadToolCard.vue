@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * PLAN-0688: dedicated card for `read_file` / `read_file_range`.
+ * Dedicated card for `read_file` / `read_file_range`.
  *
  * `read_file` returns plain text, while `read_file_range` returns a JSON
  * object. The range content already carries `N | ` line prefixes, so this card

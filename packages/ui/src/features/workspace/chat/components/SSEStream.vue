@@ -66,18 +66,18 @@ onUnmounted(() => {
     terminalReconcileTimers.length = 0;
 });
 /**
- * PLAN-0645 M2: per-run live view state. Up to `maxConcurrentRunsPerSession` runs stream on one
- * session connection at a time, so the stream parser and the run's surfaced terminal error are
- * keyed by runId (the empty key is the runId-less fallback scope). `activeRunId` only keeps
- * pointing at the newest run for composer/stop purposes.
+ * Per-run live view state. Up to `maxConcurrentRunsPerSession` runs stream on one session
+ * connection at a time, so the stream parser and the run's surfaced terminal error are keyed by
+ * runId (the empty key is the runId-less fallback scope). `activeRunId` only keeps pointing at the
+ * newest run for composer and stop purposes.
  */
 const parsers = new Map<string, ReturnType<typeof useStreamParser>>(),
     terminalErrors = new Map<string, SSEErrorPayload>(),
     responders = new Map<string, string | null>();
 /**
- * PLAN-0631 D31-08: the run's responder as CP attributed it (SSE envelope `participantId`). The
- * envelope callback has no runId, so the value is parked here and consumed by the next run-scoped
- * callback (start/token) — that is the run whose bubble it belongs to.
+ * The run's responder as CP attributed it (SSE envelope `participantId`). The envelope callback
+ * has no runId, so the value is parked here and consumed by the next run-scoped callback
+ * (start/token) — that is the run whose bubble it belongs to.
  */
 let pendingResponderId: string | null = null;
 
@@ -133,8 +133,8 @@ function connectSession(id: string) {
         onOpen: () => {
             if (!isCurrentSession()) return;
             emit("derivedStateRefresh");
-            // task-1719：SSE 无 replay（openapi `/api/v1/events` 明写）。epoch 换代（首屏 hydration
-            // 的 reset）会把重建前那一帧 `approval_request` 整帧丢弃；服务端权威读面是 run 读面的
+            // SSE 无 replay（openapi `/api/v1/events` 明写）。epoch 换代（首屏 hydration 的 reset）
+            // 会把重建前那一帧 `approval_request` 整帧丢弃；服务端权威读面是 run 读面的
             // `pendingApprovals`（openapi `getChatRunStatus` 为此专门提供），重连后必须按它补读，
             // 否则界面显示「有 1 待审批」却永远不会弹卡。
             void agentStore.refreshPendingApprovals(true);
@@ -151,8 +151,8 @@ function connectSession(id: string) {
         },
         onStart: (runId?: string) => {
             if (!isCurrentSession()) return;
-            // PLAN-0645 M2: a run owns its own parser and terminal surface; a sibling run's error
-            // must never be replayed onto this one, and vice versa.
+            // A run owns its own parser and terminal surface; a sibling run's error must never be
+            // replayed onto this one, and vice versa.
             forgetRun(runId);
             activeRunId = runId ?? activeRunId;
             chatStore.createStreamingMessage(id, runId, activeBranchId);
@@ -195,9 +195,8 @@ function connectSession(id: string) {
             chatStore.setSessionRunState(id, nextStatus, activeRunId);
             agentStore.setStatus(nextStatus);
             if (status === "thinking" || status === "executing") {
-                // PLAN-0631 D31-07: one live status line per run, updated in place —
-                // a status event per transition used to append a permanent marker each
-                // time (a long run left a dozen "Thinking/Executing" rows behind).
+                // One live status line per run, updated in place: appending a marker per
+                // transition would leave a dozen "Thinking/Executing" rows behind in a long run.
                 chatStore.upsertRunStatusMarker(id, status, activeRunId);
             }
         },
@@ -207,7 +206,7 @@ function connectSession(id: string) {
             truncation?: import("../composables/useSSE").AgentContextTruncation,
         ) => {
             if (!isCurrentSession()) return;
-            // PLAN-0670 M2c / BL-292：run 级截断标记落 store（按 runId，多 run 同屏不串）。
+            // run 级截断标记落 store（按 runId，多 run 同屏不串）。
             if (runId && truncation) chatStore.setRunContextTruncation(id, runId, truncation);
             const key = runKey(runId),
                 parser = parserFor(runId),
@@ -240,7 +239,7 @@ function connectSession(id: string) {
                 chatStore.finalizeStreaming(id, runId);
             }
             forgetRun(runId);
-            // PLAN-0645 M2: composer/session surfaces stay live while a sibling run streams.
+            // composer 与 session 面保持 live：兄弟 run 可能仍在流式输出。
             if (!chatStore.isStreaming(id)) {
                 agentStore.setStatus("idle");
                 chatStore.setSessionRunState(id, "idle");
@@ -264,10 +263,10 @@ function connectSession(id: string) {
                 activeRunId = undefined;
             }
             terminalEpoch += 1;
-            // PLAN-0750 V10 (A1-lite): a submission-time refusal (a 403 such as
-            // AGENT_PRINCIPAL_MISSING) arrives here through useSSE.sendMessage's catch — it never
-            // becomes a persisted message, so this toast IS the user-visible refusal. Resolve the
-            // principal codes through i18n so an English locale does not get Chinese copy.
+            // A submission-time refusal (a 403 such as AGENT_PRINCIPAL_MISSING) arrives here
+            // through useSSE.sendMessage's catch — it never becomes a persisted message, so this
+            // toast IS the user-visible refusal. Resolve the code through i18n so an English locale
+            // does not get Chinese copy.
             const copyKey = chatErrorCopyKey(payload.code);
             toast.error(copyKey ? t(copyKey) : chatErrorToastText(payload.code, payload.detail));
         },
@@ -285,16 +284,15 @@ function connectSession(id: string) {
         },
         onContextSourcesChanged: (data) => {
             if (!isCurrentSession()) return;
-            // PLAN-0340 U2: low-disturbance toast; env date/HEAD changes never land here.
+            // 低干扰 toast：只有 AGENTS.md 链的变化走这里，env 日期与 HEAD 变化不会。
             toast.info(`${t("chat.contextSourcesTitle")}: ${t("chat.contextSourcesUpdated")}`, {
                 description: data.sourceKey ?? "AGENTS.md",
             });
         },
         onContextOverflowRetry: (data) => {
             if (!isCurrentSession()) return;
-            // PLAN-0341 U3 case B: fold prior visible content as interrupted so the
-            // retry reply is the official answer (decision #2 ③). PLAN-0645 M2: only the
-            // retried run's, so a concurrent run's bubble is untouched.
+            // Fold prior visible content as interrupted so the retry reply is the official answer.
+            // Only the retried run's bubble is folded, so a concurrent run's bubble is untouched.
             chatStore.interruptForOverflowRetry(id, data.runId);
             forgetRun(data.runId);
             toast.info(t("chat.contextOverflowRetry"), {
@@ -303,7 +301,7 @@ function connectSession(id: string) {
         },
         onContextCompactionCircuit: (data) => {
             if (!isCurrentSession()) return;
-            // PLAN-0341 U4: circuit open pauses auto-compaction; close restores it.
+            // circuit open 暂停自动压缩；close 恢复。
             if (data.state === "open") {
                 toast.warning(t("chat.contextCompactionCircuitOpen"));
             } else if (data.state === "closed") {
@@ -312,8 +310,7 @@ function connectSession(id: string) {
         },
         onUsage: (data) => {
             if (!isCurrentSession()) return;
-            // PLAN-0343: keep the latest run-terminal usage snapshot for the
-            // session-header usage line.
+            // Keep the latest run-terminal usage snapshot for the session-header usage line.
             chatStore.setSessionLastUsage(id, data as ChatRunUsage);
         },
         onToolCall: (name: string, args: Record<string, unknown>) => {
@@ -330,14 +327,14 @@ async function handleSend(
         branchId: string;
         attachments?: string[];
         /**
-         * D23-27："代发" —— 以该参与者身份发言（`speakAs` 能力 + 契约字段 `asParticipantId`）。
-         * task-55（D-1882③）：composer 入口已移除 ⇒ 本 UI 路径恒不传；字段与 useSSE 的
-         * `if (asParticipantId)` 写入保留（wire 能力仍在，旧客户端与恢复入口都靠它）。
+         * 代发：以该参与者身份发言（`speakAs` 能力加契约字段 `asParticipantId`）。
+         * composer 不提供入口 ⇒ 本 UI 路径恒不传；字段与 useSSE 的 `if (asParticipantId)` 写入
+         * 保留（wire 能力仍在，显式传入身份的调用方与历史消息归属展示都靠它）。
          */
         asParticipantId?: string;
-        /** PLAN-0630 M5b (D30-14)：旁听名单（participantId 数组），契约字段 `cc`。 */
+        /** 旁听名单（participantId 数组），契约字段 `cc`。 */
         cc?: string[];
-        /** PLAN-0665 M1：TO 目标集合（AGENT participantId），契约字段 `toParticipantIds`。 */
+        /** TO 目标集合（AGENT participantId），契约字段 `toParticipantIds`。 */
         toParticipantIds?: string[];
     },
 ): Promise<ChatRunResponse | null> {
@@ -349,10 +346,9 @@ async function handleSend(
         connectSession(sessionId);
         const ready = await waitForConnection(5000);
         if (!ready) {
-            // task-63: the refusal must be user-visible AND localized — before this the toast
-            // carried the raw English literal, so a zh-Hans user got an untranslated dead end
-            // with no cue about what to do next. The log keeps the English form on purpose
-            // (logs are for operators, the toast is for the user).
+            // The refusal must be user-visible and localized: the toast carries the translated
+            // copy plus a next-step hint. The log keeps the English form on purpose (logs are for
+            // operators, the toast is for the user).
             logger.warn("SSE connection not established");
             agentStore.setStatus("idle");
             chatStore.setSessionRunState(sessionId, "idle");
@@ -363,17 +359,14 @@ async function handleSend(
         }
     }
 
-    // task-140（J4）：**发送口径与 composer chip 读同一份来源判定**。
-    //
+    // 发送口径与 composer chip 读同一份来源判定。
     // 先幂等补齐数据（名册 + 工作区主体默认；都已加载时是一次内存检查），再取解析结果：
     // 返回 `ready` 就用它的 (provider, model) —— 这正是 CP `ChatModelResolutionService` 会选的；
-    // 只有还在判定中（loading）才回落到会话/Profile 层，避免为了"等判定"把一次发送卡住。
-    //
-    // 注意：wire 上的 provider/model 在本 MVP 被 CP 忽略（B-3 未裁），所以这里的价值是
-    // 「UI 说的和 CP 做的一致」，而不是"靠这个字段挑模型"。
-    //
-    // 也**不能 await**：名册/主体默认是网络读，等它就把一次发送挂在"读元数据"上 ——
-    // 名册慢或失败时会直接把消息卡住（单测里 fetch 被挂住即复现）。发送只读"此刻已知"的结果。
+    // 只有还在判定中（loading）才回落到会话或 Profile 层，避免为了「等判定」把一次发送卡住。
+    // wire 上的 provider/model 目前被 CP 忽略，所以这里的价值是「UI 说的和 CP 做的一致」，
+    // 而不是靠这个字段挑模型。
+    // 也不能 await：名册与主体默认是网络读，等它就把一次发送挂在「读元数据」上 ——
+    // 名册慢或失败时会直接把消息卡住。发送只读「此刻已知」的结果。
     void configStore.ensureChatModelSource(sessionId, authStore.currentWorkspaceId ?? null);
     const chatModelSource = configStore.getChatModelSource(
         sessionId,
@@ -442,12 +435,11 @@ async function handleSend(
         chatStore.setSessionRunState(sessionId, "thinking", runId);
         agentStore.setStatus("thinking");
         scheduleTerminalReconcile(sessionId, runId);
-        // PLAN-0631 D31-04 (P0): CP parks the Run instead of dispatching it when the
-        // Agent is down but the LLM is ready — `202 {status:"queued", reason:"agent_down"}`
-        // (ChatController persistRunStatus("queued")). Nothing executes and no SSE will
-        // arrive until recovery, so the user used to sit in "stop/queue mode" forever
-        // with no explanation. Record the parked view so the chat explains itself;
-        // `createStreamingMessage` clears it the moment real work starts.
+        // CP parks the Run instead of dispatching it when the Agent is down but the LLM is
+        // ready — `202 {status:"queued", reason:"agent_down"}`. Nothing executes and no SSE
+        // arrives until recovery, so "stop/queue mode" would last forever with no explanation.
+        // Record the parked view so the chat explains itself; `createStreamingMessage` clears it
+        // the moment real work starts.
         if (result.status === "queued") {
             chatStore.setRunQueued(sessionId, { runId, reason: result.reason });
         } else {

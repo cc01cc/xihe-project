@@ -4,7 +4,7 @@ import { useI18n } from "vue-i18n";
 import type { ApiFollowUpItem, ApiFollowUpQueueSnapshot } from "../../../../composables/api";
 import type { Message } from "../../../../types";
 import { shortId } from "../../../../lib/shortId";
-// task-188 S3（MVP⑤）：steer 复用 V49 队列，来源标注渲染在既有队列项上（只读徽标）。
+// steer 复用既有 follow-up 队列，来源标注渲染在队列项上（只读徽标）。
 import SteerSourceBadge from "./SteerSourceBadge.vue";
 
 const props = defineProps<{
@@ -19,7 +19,7 @@ const props = defineProps<{
 const emit = defineEmits<{
     withdraw: [queueItemId: string];
     continue: [];
-    /** task-188 S3：steer 来源会话跳转（纯读导航，父组件接 router）。 */
+    /** steer 来源会话跳转（纯读导航，父组件接 router）。 */
     navigate: [sessionId: string];
 }>();
 
@@ -61,7 +61,7 @@ function itemBranch(item: ApiFollowUpItem): string {
     );
 }
 
-/** task-188 S3：徽标跳转 —— 只有 agent_steer 项会渲染徽标，fromSessionId 应为非空；守卫兜底。 */
+/** 徽标跳转：只有 agent_steer 项会渲染徽标，fromSessionId 应为非空；守卫兜底。 */
 function openSteerSource(item: ApiFollowUpItem): void {
     if (item.fromSessionId) emit("navigate", item.fromSessionId);
 }

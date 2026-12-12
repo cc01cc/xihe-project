@@ -46,11 +46,11 @@ export type {
 } from "./sse/types";
 
 /**
- * task-1954：会话实时流的三态。
+ * 会话实时流的三态。
  *
  * <p>状态 owner 是 `useSSE`，不是全局横幅或 footer。`reconnecting` 表示客户端仍会
  * 自动重试（网络错误、普通 close、非终态 429）；`disconnected` 表示终态失败或调用方
- * 显式停止。UI 只能在读取这一条状态后展示文案，不能再用“实时更新”把文件事件或 CP
+ * 显式停止。UI 只能在读取这一条状态后展示文案，不能再用「实时更新」把文件事件或 CP
  * 健康混进同一个判断。</p>
  */
 export type SessionStreamState = "connected" | "reconnecting" | "disconnected";
@@ -114,12 +114,11 @@ export function useSSE(sessionId: MaybeRefOrGetter<string>) {
         isStreaming = ref(false),
         error = ref<string | null>(null);
     /**
-     * PLAN-0645 M2: per-run scopes — which runs' assistant bubbles this connection is
-     * currently feeding. Up to `maxConcurrentRunsPerSession` (default 2) run scopes can be
-     * live at once; a token for run B arriving while run A is mid-stream opens B's bubble
-     * instead of flipping A's scope. The empty-string key is the fallback scope for
-     * runId-less tokens (pre-T2.1 agents or producer-less helpers); it never steals a
-     * runId-carrying token.
+     * Per-run scopes — which runs' assistant bubbles this connection is currently feeding. Up to
+     * `maxConcurrentRunsPerSession` (default 2) run scopes can be live at once; a token for run B
+     * arriving while run A is mid-stream opens B's bubble instead of flipping A's scope. The
+     * empty-string key is the fallback scope for tokens without a runId (producer-less helpers); it
+     * never steals a runId-carrying token.
      */
     const runScopes = new Map<string, { contentStarted: boolean }>();
     let currentCallbacks: SSECallbacks = {},
@@ -164,8 +163,8 @@ export function useSSE(sessionId: MaybeRefOrGetter<string>) {
                 activeSessionId !== null &&
                 agentStore?.isApprovalEpochCurrent(activeSessionId, approvalEpoch)
             ) {
-                // PLAN-0645 M2: the watchdog is session-level — a timeout ends every live scope,
-                // the outcome reports whether ANY run had produced content (computed before the
+                // The watchdog is session-level — a timeout ends every live scope, and the
+                // outcome reports whether ANY run had produced content (computed before the
                 // scopes are cleared).
                 const timeoutOutcome = anyContentStarted() ? "ambiguous" : "error";
                 endRunScope();
@@ -202,9 +201,9 @@ export function useSSE(sessionId: MaybeRefOrGetter<string>) {
     }
 
     /**
-     * Close one run scope (or every scope when the event does not say which run it belongs to —
-     * the legacy whole-connection fallback). A terminal event for run B must never clear run A's
-     * live bubble, and closing the last scope flips the session-level streaming flag.
+     * Close one run scope (or every scope when the event does not say which run it belongs to).
+     * A terminal event for run B must never clear run A's live bubble, and closing the last scope
+     * flips the session-level streaming flag.
      */
     function endRunScope(runId?: string) {
         if (runId !== undefined) {
@@ -215,7 +214,7 @@ export function useSSE(sessionId: MaybeRefOrGetter<string>) {
         syncStreamingState();
     }
 
-    /** task-21 / F2：连接身份过期（见 handleMessage）时重建连接，同一 tick 只排一次。 */
+    /** 连接身份过期（见 handleMessage）时重建连接，同一 tick 只排一次。 */
     let staleEpochReconnectScheduled = false;
 
     function reconnectForStaleEpoch(): void {
@@ -233,7 +232,7 @@ export function useSSE(sessionId: MaybeRefOrGetter<string>) {
             activeApprovalEpoch !== null &&
             !agentStore?.isApprovalEpochCurrent(activeSessionId, activeApprovalEpoch)
         ) {
-            // task-21：epoch 过期时丢帧并重建连接；只丢不重连会让整条 SSE 永久失聪。
+            // epoch 过期时丢帧并重建连接；只丢不重连会让整条 SSE 永久失聪。
             logger.warn("SSE approval epoch changed; reconnecting session stream", {
                 sessionId: activeSessionId,
                 captured: activeApprovalEpoch,
@@ -242,10 +241,10 @@ export function useSSE(sessionId: MaybeRefOrGetter<string>) {
             reconnectForStaleEpoch();
             return;
         }
-        // PLAN-0631 D31-08: CP stamps **every** event envelope with the producing
-        // participant (`openapi.yaml:1374`; a producer-less event carries an explicit
-        // null). Parse it once here — before the switch — so consumers get the run's
-        // responder without each case re-deriving it. Absent key ⇒ unknown, untouched.
+        // CP stamps every event envelope with the producing participant (`spec/protocol/http`);
+        // a producer-less event carries an explicit null. Parse it once here — before the switch —
+        // so consumers get the run's responder without each case re-deriving it. An absent key
+        // means unknown and is left untouched.
         const envelope = parseParticipantEnvelope(msg.data);
         if (envelope !== undefined) currentCallbacks.onParticipant?.(envelope);
         switch (msg.event) {
@@ -283,7 +282,7 @@ export function useSSE(sessionId: MaybeRefOrGetter<string>) {
                 break;
 
             case EventKeys.DERIVED_STATE_CHANGED.key:
-                // PLAN-0408: the Inbox/API is durable; this event only asks the view to refresh.
+                // The Inbox/API is durable; this event only asks the view to refresh.
                 currentCallbacks.onDerivedStateChanged?.();
                 notifySessionEvent(activeSessionId ?? toValue(sessionId));
                 break;
@@ -301,9 +300,9 @@ export function useSSE(sessionId: MaybeRefOrGetter<string>) {
                                   : null,
                         rawId = data.toolCallId ?? data.id,
                         runId = typeof data.run_id === "string" ? data.run_id : undefined,
-                        // BL-229: the live bubble is scoped by **CP's camelCase `runId`** (the
-                        // ChatRun id `token`/`done`/`error` also use); the Agent's snake_case
-                        // `run_id` above only joins a `tool_call` with its `tool_result`.
+                        // The live bubble is scoped by CP's camelCase `runId` (the ChatRun id
+                        // `token`/`done`/`error` also use); the Agent's snake_case `run_id` above
+                        // only joins a `tool_call` with its `tool_result`.
                         scopeRunId =
                             typeof data.runId === "string" && data.runId !== ""
                                 ? data.runId
@@ -372,14 +371,13 @@ export function useSSE(sessionId: MaybeRefOrGetter<string>) {
                                     : typeof data.code === "string"
                                       ? data.code.trim()
                                       : "",
-                            // PLAN-0649 M3: a refusal is carried as a bare enum token
-                            // (spec §1); re-validate here so a malformed value can
-                            // never render as "the reason".
+                            // A refusal is carried as a bare enum token; re-validate here so a
+                            // malformed value can never render as "the reason".
                             refusalCode = normalizeRefusalCode(data.refusalCode),
                             diagnostics = normalizeDiagnostics(data.diagnostics),
                             entityRefs = normalizeToolEntityRefs(data.entityRefs),
-                            // BL-229: same rule as `tool_call` — the bubble scope is CP's camel
-                            // `runId`, while the snake `run_id` stays the merge key.
+                            // Same rule as `tool_call` — the bubble scope is CP's camel `runId`,
+                            // while the snake `run_id` stays the merge key.
                             scopeRunId =
                                 typeof data.runId === "string" && data.runId !== ""
                                     ? data.runId
@@ -425,8 +423,8 @@ export function useSSE(sessionId: MaybeRefOrGetter<string>) {
                 }
                 break;
 
-            // PLAN-0676 T3（BL-333）：同一会话的其它标签页/浏览器已做出决定 —— 撤掉本页的卡，
-            // 而不是让它继续可点（继续点只会拿到幂等 200 或 409，用户无法理解）。
+            // 同一会话的其它标签页或浏览器已做出决定：撤掉本页的卡，而不是让它继续可点
+            //（继续点只会拿到幂等 200 或 409，用户无法理解）。
             case EventKeys.APPROVAL_DECIDED.key:
                 resetStreamTimeout();
                 try {
@@ -462,7 +460,7 @@ export function useSSE(sessionId: MaybeRefOrGetter<string>) {
                     if (approval) {
                         agentStore?.addApprovalRequest(approval);
                         // Force: a route-change refresh may hold a pre-approval snapshot, and
-                        // reusing it lets reconcile remove the approval we just added (BL-333).
+                        // reusing it lets reconcile remove the approval we just added.
                         if (agentStore) void agentStore.refreshPendingApprovals(true);
                     }
                     currentCallbacks.onApprovalRequest?.(data);
@@ -496,10 +494,9 @@ export function useSSE(sessionId: MaybeRefOrGetter<string>) {
                 }
                 break;
 
-            // PLAN-0508: bounded provider-attempt telemetry. The live mirror is
-            // diagnostic side-channel state; only attempt boundaries invalidate
-            // the Monitor aggregate (no second SSE connection, no stream-timeout
-            // reset — a slow provider must still trip the watchdog).
+            // Bounded provider-attempt telemetry. The live mirror is diagnostic side-channel state;
+            // only attempt boundaries invalidate the Monitor aggregate (no second SSE connection,
+            // no stream-timeout reset — a slow provider must still trip the watchdog).
             case EventKeys.TRANSPORT_PROGRESS.key:
                 try {
                     const data = JSON.parse(msg.data) as Record<string, unknown>;
@@ -551,8 +548,8 @@ export function useSSE(sessionId: MaybeRefOrGetter<string>) {
                                     ? "partial"
                                     : "error"),
                         };
-                    // PLAN-0645 M2: close only the failing run's scope; a sibling run that is
-                    // still streaming keeps its bubble and the session keeps streaming.
+                    // Close only the failing run's scope; a sibling run that is still streaming
+                    // keeps its bubble and the session keeps streaming.
                     endRunScope(payload.runId);
                     logger.warn("SSE error event", payload);
                     error.value = errorText(payload);
@@ -582,7 +579,7 @@ export function useSSE(sessionId: MaybeRefOrGetter<string>) {
                               agentContextTruncation?: unknown;
                           })
                         : {};
-                    // PLAN-0645 M2: finalize only this run; a concurrent run keeps streaming.
+                    // Finalize only this run; a concurrent run keeps streaming.
                     endRunScope(data.runId);
                     currentCallbacks.onDone?.(
                         data.outcome,
@@ -598,7 +595,7 @@ export function useSSE(sessionId: MaybeRefOrGetter<string>) {
                 break;
 
             case EventKeys.CONTEXT_SOURCES_CHANGED.key:
-                // PLAN-0340 U2: AGENTS.md chain updated (env changes are silent).
+                // The AGENTS.md chain changed (env changes are silent).
                 try {
                     const data = JSON.parse(msg.data) as {
                         sourceKey?: string;
@@ -611,8 +608,8 @@ export function useSSE(sessionId: MaybeRefOrGetter<string>) {
                 break;
 
             case EventKeys.USAGE.key:
-                // PLAN-0343: CP relays the cost-mapped usage snapshot once per
-                // run, before done; the chat store keeps the latest per session.
+                // CP relays the cost-mapped usage snapshot once per run, before done;
+                // the chat store keeps the latest per session.
                 try {
                     const data = JSON.parse(msg.data) as { usage?: Record<string, unknown> },
                         usage = data.usage ?? data;
@@ -624,21 +621,20 @@ export function useSSE(sessionId: MaybeRefOrGetter<string>) {
                 break;
 
             case EventKeys.CONTEXT_OVERFLOW_RETRY.key:
-                // PLAN-0341 U3: context overflow → compact → one retry.
+                // Context overflow → compact → one retry.
                 try {
                     const data = JSON.parse(msg.data) as {
                         runId?: string;
                         requestId?: string;
                         message?: string;
                     };
-                    // The retry is a **new attempt** of the same run: the folded attempt's
-                    // bubble is finalized by the callback below, so the retry's first token
-                    // must open a fresh bubble instead of appending to the folded one.
-                    // PLAN-0645 M2: fold only the retried run's scope; a concurrent run's bubble
-                    // must keep streaming. When the retried run has no runId-carrying scope (its
-                    // tokens were runId-less and landed in the fallback scope), the fold falls
-                    // back to the legacy whole-connection reset so the retry still gets a fresh
-                    // bubble.
+                    // The retry is a new attempt of the same run: the folded attempt's bubble is
+                    // finalized by the callback below, so the retry's first token must open a fresh
+                    // bubble instead of appending to the folded one.
+                    // Fold only the retried run's scope; a concurrent run's bubble must keep
+                    // streaming. When the retried run has no runId-carrying scope (its tokens were
+                    // runId-less and landed in the fallback scope), the fold falls back to resetting
+                    // every scope so the retry still gets a fresh bubble.
                     if (data.runId !== undefined && runScopes.has(scopeKey(data.runId))) {
                         endRunScope(data.runId);
                     } else {
@@ -651,7 +647,7 @@ export function useSSE(sessionId: MaybeRefOrGetter<string>) {
                 break;
 
             case EventKeys.CONTEXT_COMPACTION_CIRCUIT.key:
-                // PLAN-0341 U4: recovery-band circuit open/close.
+                // Recovery-band circuit opened or closed.
                 try {
                     const data = JSON.parse(msg.data) as {
                         state?: string;
@@ -710,8 +706,8 @@ export function useSSE(sessionId: MaybeRefOrGetter<string>) {
                     terminalConnectionFailure = isTerminalConnectionFailure(err);
                     if (terminalConnectionFailure) markDisconnected();
                     else markReconnecting();
-                    // task-846：连接错误也只保留本地化文案（原始错误进 logger），不把
-                    // `err.message`（可能是英文/浏览器厂商串）当作用户可见文本。
+                    // 连接错误也只保留本地化文案（原始错误进 logger），不把
+                    // `err.message`（可能是英文或浏览器厂商串）当作用户可见文本。
                     error.value = i18n.global.t("chat.sseNotConnected");
                     notifySessionConnection(currentSessionId, "offline");
                 },
@@ -752,12 +748,12 @@ export function useSSE(sessionId: MaybeRefOrGetter<string>) {
     }
 
     /**
-     * task-1954：唯一的手动重连入口，只重建本会话的 SSE。
+     * 唯一的手动重连入口，只重建本会话的 SSE。
      *
      * <p>不触碰 `workspaceConnection`（文件事件）、`cpConnection`（CP 探针）或全局横幅。
-     * 先推进连接代号，把旧连接作废，再停 transport；这里**不调用 `disconnect()`**，
+     * 先推进连接代号，把旧连接作废，再停 transport；这里不调用 `disconnect()`，
      * 因为那条路径会发 `offline` 通知并短暂落成 `disconnected`，用户点重连时反而会先看到
-     * 一次“断开”。旧连接的回调随后都会被代号拦掉。新连接在 `onopen` 前保持
+     * 一次「断开」。旧连接的回调随后都会被代号拦掉。新连接在 `onopen` 前保持
      * `reconnecting`，成功后由同一状态机恢复为 `connected`。</p>
      */
     function reconnect(): void {
@@ -784,9 +780,9 @@ export function useSSE(sessionId: MaybeRefOrGetter<string>) {
     }: SendMessageOptions): Promise<ChatRunResponse | null> {
         const generation = connectionGeneration;
         error.value = null;
-        // No scope reset here: PLAN-0645 M2 allows another run to still be streaming on this
-        // connection. A new run's first token simply opens its own scope (see `openRunScope`),
-        // and a run that already finished had its scope closed by its `done`/`error`.
+        // No scope reset here: another run may still be streaming on this connection. A new run's
+        // first token simply opens its own scope (see `openRunScope`), and a run that already
+        // finished had its scope closed by its `done`/`error`.
         const sid = overrideSid ?? toValue(sessionId),
             approvalEpoch = agentStore?.getApprovalEpoch(sid) ?? null;
 
@@ -797,14 +793,14 @@ export function useSSE(sessionId: MaybeRefOrGetter<string>) {
                 branchId,
                 stream: true,
             };
-            // D23-27：代发。服务端再校验（owner + 自己/自己拥有的 AGENT + 未停用），UI 只做入口门禁。
+            // 代发。服务端再校验（owner、自己或自己拥有的 AGENT、未停用），UI 只做入口门禁。
             if (asParticipantId) body.asParticipantId = asParticipantId;
-            // PLAN-0630 M5b (D30-14)：cc 旁听名单；服务端对非 UUID 条目 400，非本会话参与者 fail-closed 忽略。
+            // cc 旁听名单；服务端对非 UUID 条目 400，非本会话参与者 fail-closed 忽略。
             if (cc && cc.length > 0) body.cc = cc;
-            // PLAN-0665 M1：显式 TO 集合 ⇒ 每个被选 AGENT 各自起 run（排序由 CP 负责）。
-            // task-450（F-12 / D-1273）：**空数组也要发**。CP 区分「省略」与「显式 []」
-            // （ChatToTargets.isExplicitEmpty）：前者走旧单响应者路径，后者抑制并释放 admission。
-            // 旧写法 `length > 0` 把用户「清空收件人」的意图吞成了「没提收件人」。
+            // 显式 TO 集合 ⇒ 每个被选 AGENT 各自起 run（排序由 CP 负责）。
+            // 空数组也要发。CP 区分「省略」与「显式 []」（`ChatToTargets.isExplicitEmpty`）：
+            // 前者走单响应者路径，后者抑制并释放 admission。用 `length > 0` 判断会把用户
+            // 「清空收件人」的意图吞成「没提收件人」。
             if (toParticipantIds) {
                 body.toParticipantIds = toParticipantIds;
             }

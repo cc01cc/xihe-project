@@ -6,8 +6,8 @@ import { logger } from "../../../../lib/logger";
 const MAX_GUIDANCE_LENGTH = 8000;
 
 /**
- * PLAN-0530 spec §3.2/§3.3: success and the frozen `409 GUIDANCE_RUN_NOT_ACTIVE`
- * both clear the draft; every other failure keeps the user's text.
+ * Success and the frozen `409 GUIDANCE_RUN_NOT_ACTIVE` both clear the draft; every other failure
+ * keeps the user's text.
  */
 export type GuidanceSubmitOutcome = "ok" | "clear" | "keep";
 

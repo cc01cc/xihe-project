@@ -5,7 +5,7 @@ import type { ErrorPresentation } from "../../../../lib/errorMessages";
 import { shortId } from "../../../../lib/shortId";
 
 /**
- * task-188 S3：steer 插话横幅 + 入口（task-1098 从 `ChatPanel.vue` 逐字外移）。
+ * steer 插话横幅与入口。
  */
 defineProps<{
     mode: boolean;
@@ -25,7 +25,7 @@ const { t } = useI18n();
 </script>
 
 <template>
-    <!-- task-188 S3：steer 插话 —— 复用既有 composer，模式横幅标注 submit 去向。 -->
+    <!-- steer 插话：复用既有 composer，模式横幅标注 submit 去向。 -->
     <div
         v-if="mode"
         class="mx-4 mb-2 flex flex-wrap items-center gap-2 rounded-lg border border-primary/40 bg-primary/5 px-3 py-2 text-xs"
@@ -78,7 +78,7 @@ const { t } = useI18n();
                     >{{ error.code }}</code
                 >
             </p>
-            <!-- task-782：CP 英文 detail 只允许进折叠区；无 detail 不渲染空壳。 -->
+            <!-- CP 英文 detail 只允许进折叠区；无 detail 不渲染空壳。 -->
             <Collapsible v-if="error.technicalDetail">
                 <CollapsibleTrigger as-child>
                     <button

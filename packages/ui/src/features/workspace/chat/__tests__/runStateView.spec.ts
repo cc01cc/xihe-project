@@ -10,7 +10,7 @@ import {
 } from "../runStateView";
 
 /**
- * PLAN-0631 D31-01: the resolver is the only place a wire status becomes a tier/label.
+ * This module is the only place a wire status becomes an attention tier or a label.
  * These assertions are the contract new surfaces must not bypass.
  */
 describe("runStateView", () => {
@@ -70,7 +70,7 @@ describe("runStateView", () => {
         }
     });
 
-    // PLAN-0631 M1-C: the two end states that now get a visible row-end marker.
+    // the two end states that now get a visible row-end marker.
     it.each([
         ["zh-Hans", "partial", "部分完成"],
         ["zh-Hans", "cancelled", "已取消"],
@@ -83,7 +83,7 @@ describe("runStateView", () => {
     });
 });
 
-describe("terminalMarkerOf (BL-406)", () => {
+describe("terminalMarkerOf", () => {
     it("marks exactly partial and cancelled, from status or terminal outcome", () => {
         expect(terminalMarkerOf("partial", "partial")).toBe("partial");
         expect(terminalMarkerOf("cancelled", "cancelled")).toBe("cancelled");
@@ -131,10 +131,10 @@ describe("isTerminalRunStatus", () => {
 });
 
 /**
- * task-1 / D-1846：derived-state 的**两套**词表 → 冻结的 12 值 wire 词表。
+ * / derived-state 的**两套**词表 → 冻结的 12 值 wire 词表。
  * 断言三条：active 原样透传、terminal 两词被映射、未知不猜。
  */
-describe("runStatusOfDerivedChild (task-1 derived anchors)", () => {
+describe("runStatusOfDerivedChild derived anchors", () => {
     it("passes the seven in-flight derived statuses through unchanged", () => {
         const active = [
             "accepted",

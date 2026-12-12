@@ -8,9 +8,8 @@ import { normalizeTeamTaskProjection } from "../teamTasks";
 import TeamBoardPanel from "../components/TeamBoardPanel.vue";
 
 /**
- * task-188 S2 L0-S3：TeamBoardPanel。
- * 反假绿断言表（方案 §4.2）组件级落地：N1/N2/N3/N5/N6/N8/N9/N10；
- * N4（他队过滤）与 N7（刷新触发）分别归 S1（normalize）/ S2（store）钉。
+ * TeamBoardPanel：板面投影与交互的组件级判据。
+ * 他队过滤归 `teamTasks.ts` 的 normalize 钉，刷新触发归 store 钉，这里只判渲染与本地交互。
  */
 
 const ROOT = "11111111-1111-4111-8111-111111111111";
@@ -62,7 +61,7 @@ const rowTestids = (wrapper: ReturnType<typeof mountPanel>) =>
     wrapper.findAll('[data-testid="team-board-row"]');
 
 describe("TeamBoardPanel", () => {
-    it("renders exactly one row per visible projection row — exact equality (N2)", () => {
+    it("renders exactly one row per visible projection row — exact equality", () => {
         const wrapper = mountPanel({
             tasks: [
                 wireTask(),
@@ -79,7 +78,7 @@ describe("TeamBoardPanel", () => {
         );
     });
 
-    it("hides deleted tombstones and foreign rows from the board (N3/N4)", () => {
+    it("hides deleted tombstones and foreign rows from the board", () => {
         const wrapper = mountPanel({
             tasks: [
                 wireTask(),
@@ -97,7 +96,7 @@ describe("TeamBoardPanel", () => {
         );
     });
 
-    it("maps blocked rows to the amber blocked state (N5)", () => {
+    it("maps blocked rows to the amber blocked state", () => {
         const wrapper = mountPanel({
             tasks: [
                 wireTask(),
@@ -115,7 +114,7 @@ describe("TeamBoardPanel", () => {
         );
     });
 
-    it("renders an explicit unowned label instead of a blank owner (N6)", () => {
+    it("renders an explicit unowned label instead of a blank owner", () => {
         const wrapper = mountPanel({
             tasks: [wireTask(), wireTask({ taskId: TASK_2, taskNo: 2, ownerName: "ui-2" })],
         });
@@ -133,7 +132,7 @@ describe("TeamBoardPanel", () => {
         ).toContain("ui-2");
     });
 
-    it("error state is exclusive with empty/rows and offers retry (N1)", async () => {
+    it("error state is exclusive with empty/rows and offers retry", async () => {
         const wrapper = mountPanel({ tasks: [], error: "读面挂了" });
         expect(wrapper.find('[data-testid="team-board-error"]').exists()).toBe(true);
         expect(wrapper.find('[data-testid="team-board-retry"]').exists()).toBe(true);
@@ -144,7 +143,7 @@ describe("TeamBoardPanel", () => {
         expect(wrapper.emitted("retry")).toHaveLength(1);
     });
 
-    it("empty projection renders exactly one empty state — nothing else (N10)", () => {
+    it("empty projection renders exactly one empty state — nothing else", () => {
         const wrapper = mountPanel({ tasks: [] });
         expect(wrapper.findAll('[data-testid="team-board-empty"]')).toHaveLength(1);
         expect(wrapper.find('[data-testid="team-board-error"]').exists()).toBe(false);
@@ -163,7 +162,7 @@ describe("TeamBoardPanel", () => {
         expect(wrapper.find('[data-testid="team-board-error"]').exists()).toBe(false);
     });
 
-    it("contains zero write controls — every button is expand/blocked-by/retry (N8)", () => {
+    it("contains zero write controls — every button is expand/blocked-by/retry", () => {
         const wrapper = mountPanel({
             tasks: [
                 wireTask({ blockedBy: [TASK_3] }),
@@ -179,7 +178,7 @@ describe("TeamBoardPanel", () => {
         }
     });
 
-    it("keeps a 200-char subject row rendered with full text in title (N9)", () => {
+    it("keeps a 200-char subject row rendered with full text in title", () => {
         const longSubject = "长".repeat(200);
         const wrapper = mountPanel({ tasks: [wireTask({ subject: longSubject })] });
         const row = wrapper.get('[data-testid="team-board-row"]');
@@ -222,7 +221,7 @@ describe("TeamBoardPanel", () => {
         expect(wrapper.emitted("navigate")).toEqual([[TASK_3]]);
     });
 
-    it("force-opens the highlighted row for in-board dependency jumps (M2)", async () => {
+    it("force-opens the highlighted row for in-board dependency jumps", async () => {
         const wrapper = mountPanel({
             tasks: [
                 wireTask({ blockedBy: [TASK_2] }),

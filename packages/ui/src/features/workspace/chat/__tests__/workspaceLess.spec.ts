@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { isWorkspaceLessRoute } from "../workspaceLess";
 
 /**
- * task-547 F-A：独立会话判定。
+ * F-A：独立会话判定。
  *
  * <p>判据不是"路由长什么样"，而是**这个判定会不会让工作区会话被误降级** ——
  * 所以两条负向用例（工作区会话、无路由上下文）与一条正向用例同等重要：

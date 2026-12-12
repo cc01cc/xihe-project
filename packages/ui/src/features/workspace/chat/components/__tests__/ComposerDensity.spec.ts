@@ -7,9 +7,9 @@ import GuidancePanel from "../GuidancePanel.vue";
 import type { SessionParticipantView } from "../../../../../types/participant";
 
 /**
- * task-1814 的三条密度契约：
+ * 三条密度契约：
  * ① CC 字段的最小内容宽（内层输入 9rem）必须小于字段自身最小宽，父容器不允许再被压成
- *    「子输入比父宽」；
+ *  「子输入比父宽」；
  * ② 附件条要给类型、可读全名（hover/aria 可取全名）和常驻删除入口；
  * ③ 无指导且 run 已结束时，指导面板压成一行，不占首屏。
  */
@@ -90,7 +90,7 @@ function mountRecipientRow(overrides: Record<string, unknown> = {}) {
     });
 }
 
-describe("task-1814 CC 行几何", () => {
+describe("CC 行几何", () => {
     it("1440 契约：CC 字段最小宽大于内层输入的 9rem，且不再以 min-w-0 被压窄", () => {
         const wrapper = mountRecipientRow();
         const row = wrapper.get('[data-testid="composer-recipient-row"]');
@@ -153,7 +153,7 @@ describe("task-1814 CC 行几何", () => {
     });
 });
 
-describe("task-1814 附件条可读性", () => {
+describe("附件条可读性", () => {
     const longName = "quarterly-report-final-v12-with-a-very-long-name.tsv";
 
     it("文本附件显示类型、全名（hover 可取）和常驻删除入口", () => {
@@ -233,7 +233,7 @@ describe("task-1814 附件条可读性", () => {
     });
 });
 
-describe("task-1814 空指导密度", () => {
+describe("空指导密度", () => {
     it("无指导且 run 已结束时压成单行，不渲染输入区", async () => {
         const wrapper = mount(GuidancePanel, {
             props: { runId: undefined, runStatus: "completed" },

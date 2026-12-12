@@ -11,9 +11,9 @@ import type { Message } from "../../../../types";
 import ErrorRecoveryNotice from "./ErrorRecoveryNotice.vue";
 
 /**
- * task-931 / D-1934 / R65: persistent notice for a failed send.
- * task-1025: name the connection/model involved.
- * task-2284: first screen is "what happened + where to fix"; code and raw detail
+ * Persistent notice for a failed send.
+ * Name the connection and model involved.
+ * The first screen is "what happened + where to fix"; code and raw detail
  * move into Technical details.
  */
 const props = defineProps<{

@@ -11,17 +11,16 @@ import { api, apiAuthHeaders, type WorkspaceAgentBinding } from "../../../../com
 import { clearTabWorkspace, writeTabWorkspace } from "../../../../lib/workspaceContext";
 
 /**
- * PLAN-0665 M2 T2.1 + task-88：composer「发送」多选 chips（1..N 个参与者，真人也算）。
+ * composer「发送」多选 chips（1..N 个参与者，真人也算）。
  *
- * task-88：候选不再按 principalKind 过滤 —— task-65 起 CP 接受人类 TO（真人只收「重要通知」、
- * 不作答），所以「纯真人会话」里这一栏必须出现且能选中真人；旧断言（只列 AGENT + 「只能选智能体」
- * 提示）正好把这条能力缺失钉成了"正确"，本卡一并改。
+ * 候选不按 principalKind 过滤 —— CP 接受人类 TO（真人只收「重要通知」、不作答），
+ * 所以「纯真人会话」里这一栏必须出现且能选中真人；只列 AGENT 或提示「只能选智能体」
+ * 都是能力缺失。
  *
- * 与 0659 的「代发」栏分开：代发是**身份**（单选），发送是**响应者集合**（多选，
+ * 与「代发」栏分开：代发是**身份**（单选），发送是**响应者集合**（多选，
  * 每个目标各起一个 run）。这里只钉渲染与发送契约（第 5 个 emit 参数 `toParticipantIds`）。
  *
- * task-50：术语收口为两词制「发送 / 抄送」（用户裁定 P-6）—— 旧的第三词已删除，
- * 该栏的 label 现在就是「发送」，代发身份栏改叫「代发身份」（判据：全仓 grep 旧词命中 0）。
+ * 术语两词制「发送 / 抄送」：该栏 label 是「发送」，代发栏是「代发身份」，全仓不出现第三个词。
  */
 const storeState = vi.hoisted(() => ({
     sessionId: "session-1" as string | null,
@@ -57,7 +56,7 @@ const messages = {
             followUpFullNotice: "队列已满，草稿保留",
             input: {
                 toLabel: "代发身份",
-                // task-114：夹具跟产品走（三栏都有栏外说明）。
+                // 夹具跟产品走（三栏都有栏外说明）。
                 toLabelHint: "本条以所选身份的账号发出，对方看到的是它，不是你",
                 toTargetsLabel: "发送给",
                 toHint: "仅通知所选参与者；不选则消息只保存到会话，不触发智能体回复",
@@ -99,7 +98,7 @@ const stubs = {
 const DEFAULT_TO_ID = "11111111-1111-4111-8111-111111111111";
 const HELPER_ID = "33333333-3333-4333-8333-333333333333";
 const HUMAN_ID = "44444444-4444-4444-8444-444444444444";
-// task-102：调用者本人（登录用户）的 user id —— 名册里那一行的 principalId 就是它。
+// 调用者本人（登录用户）的 user id —— 名册里那一行的 principalId 就是它。
 const SELF_USER_ID = "77777777-7777-4777-8777-777777777777";
 
 function participant(overrides: Partial<SessionParticipantView>): SessionParticipantView {
@@ -178,7 +177,7 @@ beforeEach(() => {
     vi.restoreAllMocks();
     setActivePinia(createPinia());
     clearTabWorkspace();
-    // task-102：把「当前登录用户」显式钉成 SELF_USER_ID（真 store，不 mock）——
+    // 把「当前登录用户」显式钉成 SELF_USER_ID（真 store，不 mock）——
     // 否则 currentUserId 恒空、剔除逻辑永远不触发，新用例就等于没测。
     useAuthStore().user = { id: SELF_USER_ID, email: "me@example.com" };
     storeState.sessionId = "session-1";
@@ -189,8 +188,8 @@ beforeEach(() => {
     storeState.ensureLoaded.mockResolvedValue(undefined);
 });
 
-describe("InputArea 发送多选（PLAN-0665 M2 T2.1）", () => {
-    it("renders for ANY selectable participant — a humans-only session included (task-88)", async () => {
+describe("InputArea 发送多选", () => {
+    it("renders for ANY selectable participant — a humans-only session included", async () => {
         // 改前：纯真人会话里「发送」栏整栏消失（候选被 principalKind === "AGENT" 过滤掉，
         // showToTargets 又要求「≥1 个 AGENT」）⇒ 用户 P-6 要的「发送也能给实人」在 UI 上不可达。
         storeState.participants = [
@@ -208,7 +207,7 @@ describe("InputArea 发送多选（PLAN-0665 M2 T2.1）", () => {
         expect(withAgents.find('[data-testid="to-targets-bar"]').exists()).toBe(true);
     });
 
-    it("selects a HUMAN target and puts it on the wire (task-88 / task-65 delivery contract)", async () => {
+    it("selects a HUMAN target and puts it on the wire", async () => {
         storeState.participants = [
             participant({ participantId: HUMAN_ID, principalKind: "HUMAN", displayName: "Ada" }),
         ];
@@ -270,7 +269,7 @@ describe("InputArea 发送多选（PLAN-0665 M2 T2.1）", () => {
         expect(emitted![0][4]).toEqual([DEFAULT_TO_ID, HELPER_ID]);
     });
 
-    it("removes the last target chip ⇒ emits an EXPLICIT empty set (task-450 / F-12)", async () => {
+    it("removes the last target chip ⇒ emits an EXPLICIT empty set", async () => {
         storeState.participants = roster();
         const wrapper = mountInputArea();
         await flushPromises();
@@ -287,20 +286,18 @@ describe("InputArea 发送多选（PLAN-0665 M2 T2.1）", () => {
         await wrapper.get('[data-testid="chat-input"]').setValue("hello");
         await wrapper.get('[data-testid="chat-send-button"]').trigger("click");
         await flushPromises();
-        // task-450（F-12 / D-1273）：旧断言是 toBeUndefined()，那正是被裁掉的旧行为 ——
-        // 「用户显式清空收件人」在 wire 上被表达成「没提收件人」，CP 于是按默认路由 fanOut。
+        // 「用户显式清空收件人」不能表达成「没提收件人」，否则 CP 按默认路由 fanOut。
         // CP 只认**显式空数组**才抑制（ChatToTargets.isExplicitEmpty），所以这里必须是 []。
         expect(wrapper.emitted("send")![0][4]).toEqual([]);
     });
 });
 
 /**
- * task-450（F-12 / D-1273）：**省略**与**显式空集**是两种意图，不能混。
- * 真栈取证：清空全部 To chip 后 UI 请求体根本没有 toParticipantIds 键
- * （evidence/2026-11-14-instance-flow-audit/task450-empty-to-payload.json）⇒ CP 走默认路由，
- * 智能体照常回话，抑制分支没触发。这里钉住「触碰过 ⇒ 空集也要发」。
+ * **省略**与**显式空集**是两种意图，不能混。
+ * 清空全部 To chip 后若请求体根本没有 toParticipantIds 键，CP 会走默认路由、智能体照常回话，
+ * 抑制分支不触发。这里钉住「触碰过 ⇒ 空集也要发」。
  */
-describe("InputArea · task-450 省略 vs 显式空集", () => {
+describe("InputArea · 省略 vs 显式空集", () => {
     it("从未触碰定向栏 ⇒ 第 5 个参数仍是 undefined（保留旧单响应者路径）", async () => {
         storeState.participants = roster();
         const wrapper = mountInputArea();
@@ -344,14 +341,13 @@ describe("InputArea · task-450 省略 vs 显式空集", () => {
 });
 
 /**
- * task-55（D-1882③）改写：本节原先钉「发送（多选收件人）与默认代发」的联动（task-453 / F-16 / D-1300：
- * CP 要求 TO 非空时 `asParticipantId` 必须等于首目标或缺席，否则 400 INVALID_REQUEST）。
- * composer 的代发身份入口已移除 ⇒ UI 恒**不发**该字段，联动退化成一条单向判据：
- * **任何 TO 形态下 emit 第 3 位都是 undefined**。
- * 真栈实证见 internal/A03-xihe/evidence/2026-11-19-branchid-mainpath/（task-53）：
- * POST body 键集不含 asParticipantId、TO=[ewLead] ⇒ 202 且 run 归属 ewLead。
+ * composer 恒不发 `asParticipantId`：任何 TO 形态下 `emit("send")` 第 3 位都是 undefined。
+ *
+ * 服务端对 TO 非空时的 `asParticipantId` 有联动校验（必须等于首目标或缺席，否则 400
+ * INVALID_REQUEST）；UI 不提供代发入口 ⇒ 该字段恒省略，联动只剩这一条单向判据。
+ * 实测：POST body 键集不含 asParticipantId、TO 只有一个目标时返回 202，run 归属该目标。
  */
-describe("InputArea · task-453 发送让位默认代发", () => {
+describe("InputArea · 发送让位默认代发", () => {
     function mountWithSpeakAs() {
         storeState.canSpeakAs = true;
         storeState.speakAsCandidates = roster();
@@ -386,10 +382,10 @@ describe("InputArea · task-453 发送让位默认代发", () => {
     });
 
     /**
-     * task-114 的栏外说明与 task-453 的让位提示描述的都是**已经不存在的控件** ⇒ 两个 testid 必须都不出现。
+     * 的栏外说明与 的让位提示描述的都是**已经不存在的控件** ⇒ 两个 testid 必须都不出现。
      * 只钉「新元素不在」而不钉「旧元素也不在」，就会留下幽灵说明：DOM 里有文案、界面上没控件。
      */
-    it("task-114 / task-453 的代发说明均不渲染（入口移除后不留幽灵文案）", async () => {
+    it("composer 不渲染任何代发说明（入口缺席时不留幽灵文案）", async () => {
         const wrapper = mountWithSpeakAs();
         await flushPromises();
         for (const id of ["composer-speak-as-hint", "speak-as-overridden-hint"]) {
@@ -423,8 +419,8 @@ describe("InputArea · task-453 发送让位默认代发", () => {
     });
 });
 
-/** task-55（D-1882③）：原节钉「让位后抄送候选按**有效**代发排除」；入口移除后没有代发可排除。 */
-describe("InputArea · task-55 抄送候选不再排除代发身份", () => {
+/** （③）：原节钉「让位后抄送候选按**有效**代发排除」；入口移除后没有代发可排除。 */
+describe("InputArea · 抄送候选不再排除代发身份", () => {
     it("原默认代发（默认 TO）现在恒在抄送候选里", async () => {
         storeState.canSpeakAs = true;
         storeState.speakAsCandidates = roster();
@@ -443,8 +439,8 @@ describe("InputArea · task-55 抄送候选不再排除代发身份", () => {
                 (c) => c.participantId,
             );
         };
-        // task-2197: while Alpha is the active TO it is excluded from CC; removing it from TO
-        // points it back into the CC pool. TO and CC remain disjoint per turn.
+        // The active TO is excluded from CC candidates and returns to the CC pool once
+        // removed from TO. TO and CC stay disjoint per turn.
         expect(candidateIds()).not.toContain(DEFAULT_TO_ID);
         await wrapper.get('[data-testid="to-targets-input"]').setValue("Helper");
         await wrapper.get('[data-testid="to-targets-input"]').trigger("keydown", { key: " " });
@@ -576,7 +572,7 @@ describe("InputArea · P0-02 无接收人普通消息提示", () => {
         await wrapper.get('[data-testid="chat-input"]').setValue("@Alpha ");
         await flushPromises();
 
-        // task-2197: @Agent joins the current TO, not CC.
+        // @Agent joins the current TO, not CC.
         expect(wrapper.findAll('[data-testid="to-targets-chip"]')).toHaveLength(1);
         expect(wrapper.find(HINT).exists()).toBe(false);
     });
@@ -669,7 +665,7 @@ describe("InputArea · empty TO/CC matrix keeps sending enabled", () => {
     });
 });
 
-describe("task-102：TO/CC 候选排除「调用者自己的真人行」", () => {
+describe("TO/CC 候选排除「调用者自己的真人行」", () => {
     it("TO 候选不含自己，但别人的真人行与 AGENT 行都还在", async () => {
         storeState.participants = [
             ...roster(),
@@ -684,7 +680,7 @@ describe("task-102：TO/CC 候选排除「调用者自己的真人行」", () =>
         const ids = candidates!.map((item) => item.participantId);
         // ① 自己的真人行不在候选里（CP 对它会返回 400 PARTICIPANT_SELF_TARGET）。
         expect(ids).not.toContain("part-self-human");
-        // ② 别人的真人行没被一起剔掉 —— 防「整栏过滤过宽」（task-88 的人类 TO 能力还在）。
+        // ② 别人的真人行没被一起剔掉 —— 防「整栏过滤过宽」（的人类 TO 能力还在）。
         expect(ids).toContain(HUMAN_ID);
         // ③ AGENT 行也还在（202 的正常形态：as ∈ TO 合法，不得剔除）。
         expect(ids).toContain(DEFAULT_TO_ID);
@@ -712,7 +708,7 @@ describe("task-102：TO/CC 候选排除「调用者自己的真人行」", () =>
     });
 
     /**
-     * task-1410 N5（用户 2026-11-28 裁）：TO 无候选时**不能整条静默消失**。
+     * TO 无候选时**不能整条静默消失**。
      * 会话只有创建者一人 ⇒ 「发送」栏仍可见，禁用态 + 说明普通消息语义，
      * 与抄送栏的空态同形（`cc-expand-empty`）。
      */
@@ -732,7 +728,7 @@ describe("task-102：TO/CC 候选排除「调用者自己的真人行」", () =>
     });
 
     it("原代发候选与某个 AGENT 目标同行时：TO 候选仍含它，但 as 不再发", async () => {
-        // task-55（D-1882③）改写。Lead 2026-11-15 的旧判据「以 A 代发 + TO=[A] ⇒ CP 判 202」仍然成立，
+        // （③）改写。Lead 2026-11-15 的旧判据「以 A 代发 + TO=[A] ⇒ CP 判 202」仍然成立，
         // 但 UI 现在只走 TO 一条轴：候选照旧含 A，第 3 位恒 undefined ⇒ 归属由 TO 里第一个 AGENT 目标决定。
         storeState.canSpeakAs = true;
         storeState.speakAsCandidates = [roster()[0]];
@@ -762,7 +758,7 @@ describe("task-102：TO/CC 候选排除「调用者自己的真人行」", () =>
     });
 
     it("store 的 speakAsCandidates 仍在（CP 投影未动），但 UI 不再渲染它的候选", async () => {
-        // task-55（D-1882③）：本卡只移除入口，store 面一律不动 —— speakAsCandidates 仍在原处产出，
+        // （③）：本卡只移除入口，store 面一律不动 —— speakAsCandidates 仍在原处产出，
         // 只是没有任何控件消费它。**两套候选仍是两个对象**，这条判据的轴从「候选形状」换成「不渲染」。
         storeState.canSpeakAs = true;
         storeState.speakAsCandidates = [selfHumanRow()];
@@ -781,15 +777,15 @@ describe("task-102：TO/CC 候选排除「调用者自己的真人行」", () =>
     });
 });
 /**
- * task-124（源 `cp-1` 的 `task-121`）：**删光 TO chip 但保留 CC chip 时，emit 出去的是什么**。
+ * **删光 TO chip 但保留 CC chip 时，emit 出去的是什么**。
  *
- * <p>与 `task-450` 的区别：那条只钉 TO 三态（省略 / 显式 `[]` / 非空），**没有 CC 参与**；
- * 而 `cp-1` 要的前提是「显式空 TO **和** 非空 CC 同一次发送」⇒ 两参必须同时被钉住，
+ * <p>TO 三态用例（省略 / 显式 `[]` / 非空）没有 CC 参与；这里要的前提是
+ * 「显式空 TO **和** 非空 CC 同一次发送」⇒ 两参必须同时被钉住，
  * 否则「UI 吞了 CC」与「CP 抑制了 CC」无法区分。</p>
  *
  * <p>emit 参数位：`0 text / 1 attachments / 2 asParticipantId / 3 cc / 4 toParticipantIds`。</p>
  */
-describe("InputArea · task-124 显式空 TO 与非空 CC 同发", () => {
+describe("InputArea · 显式空 TO 与非空 CC 同发", () => {
     it("删光 TO chip、保留 CC chip ⇒ 第 5 参 [] 且第 4 参非空", async () => {
         storeState.participants = roster();
         const wrapper = mountInputArea();
@@ -816,20 +812,20 @@ describe("InputArea · task-124 显式空 TO 与非空 CC 同发", () => {
         const emitted = wrapper.emitted("send")![0]!;
         // 索引 4 = toParticipantIds：必须是显式空集（省略会被 CP 读成「没提收件人」）。
         expect(emitted[4], "TO 必须是显式空集").toEqual([]);
-        // 索引 3 = cc：必须照发 —— 这半句才是 `cp-1` 缺的前提。
+        // 索引 3 = cc：必须照发 —— 这是「空 TO + 非空 CC」同时成立的前提。
         expect(Array.isArray(emitted[3]), "CC 必须存在").toBe(true);
         expect(emitted[3]).toEqual([HELPER_ID]);
     });
 });
 
 /**
- * task-1812：工作区切换时，composer 不能把旧 auth id 交给 config 当请求路径。
+ * 工作区切换时，composer 不能把旧 auth id 交给 config 当请求路径。
  *
  * 请求头读的是 tab/已提交路由；路径如果还读滞后的 auth，就会在切换窗口里拼出
  * `GET /workspaces/A/agents` + `X-Workspace-Id: B`。这里钉住两条：未收敛零请求；
  * 收敛后路径与头都是 B，且这次配置读取不阻塞发送/换会话。
  */
-describe("InputArea · task-1812 workspace identity for model source", () => {
+describe("InputArea · workspace identity for model source", () => {
     const WS_A = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
     const WS_B = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
 

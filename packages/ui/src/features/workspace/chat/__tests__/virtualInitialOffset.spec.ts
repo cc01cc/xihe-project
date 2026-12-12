@@ -5,12 +5,10 @@ import type { useVirtualizer } from "@tanstack/vue-virtual";
 import { useVirtualMessageWindow } from "../composables/useVirtualMessageWindow";
 
 /**
- * task-255 / D-1635 —— 不变量守卫：交给库的 initialOffset 必须读当前 DOM 偏移，不是 0。
+ * 不变量守卫：交给库的 initialOffset 必须读当前 DOM 偏移，不是 0。
  *
- * 为什么需要这条守卫（机制读数见
- * internal/A03-xihe/evidence/2026-11-15-task255-initial-anchor-fix/README.md §1/§5）：
- * @tanstack/virtual-core 在首次 attach 时执行 _scrollToOffset(getScrollOffset())
- * （dist/esm/index.js:582），而 getScrollOffset() 在 observer 尚未回调时取 initialOffset
+ * 机制：@tanstack/virtual-core 在首次 attach 时执行 _scrollToOffset(getScrollOffset)
+ * （dist/esm/index.js:582），而 getScrollOffset 在 observer 尚未回调时取 initialOffset
  * （默认 0，:326 / :688）⇒ 它把 scrollTop 写成 0，覆盖产品刚刚完成的贴底
  * （实测：产品 scrollTo({top:44743.69}) 后 ~30ms 被写回 {top:0}）。
  *
@@ -39,7 +37,7 @@ vi.mock("@tanstack/vue-virtual", async (importOriginal) => {
 
 const OFFSET = 44_744;
 
-describe("useVirtualMessageWindow · initialOffset 契约（task-255）", () => {
+describe("useVirtualMessageWindow · initialOffset 契约", () => {
     const mounted: Array<ReturnType<typeof mount>> = [];
 
     afterEach(() => {
@@ -141,7 +139,7 @@ describe("useVirtualMessageWindow · initialOffset 契约（task-255）", () => 
         await nextTick();
         await nextTick();
 
-        // 先证明「库真的写了」——否则 every() 对空数组恒真，就是断言平凡成立（D-1634）。
+        // 先证明「库真的写了」——否则 every 对空数组恒真，就是断言平凡成立。
         expect(writes.length).toBeGreaterThan(0);
         expect(writes.every((value) => value === OFFSET)).toBe(true);
         expect(element.scrollTop).toBe(OFFSET);

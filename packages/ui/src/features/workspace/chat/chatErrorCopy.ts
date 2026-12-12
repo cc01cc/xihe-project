@@ -1,10 +1,10 @@
 import { errorCopyKey } from "../../../lib/errorMessages";
 
 /**
- * task-1512: chat-only copy for the two business refusals that must never surface as a raw CP code.
+ * Chat-only copy for the two business refusals that must never surface as a raw CP code.
  *
- * <p>`lib/errorMessages` is outside this card's write scope, so the chat surface owns the mapping
- * and falls back to the shared table for every other code.</p>
+ * Every other code resolves through the shared table in `lib/errorMessages`, so the chat surface
+ * only owns the keys whose wording is specific to the composer.
  */
 export function chatErrorCopyKey(code: string | null | undefined): string | null {
     switch ((code ?? "").trim()) {

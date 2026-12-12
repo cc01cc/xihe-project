@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * PLAN-0688: the single dispatcher between the dedicated command/patch/read
+ * The single dispatcher between the dedicated command/patch/read
  * cards and the generic ToolCallCard fallback.
  *
  * Routing is short-circuiting and exact-match only:
@@ -51,7 +51,7 @@ const JOB_TOOL_NAMES = [
 
 type Route = "command" | "patch" | "read" | "browser" | "fallback";
 
-// task-993: only these four names reach the browser card; every other browser_* name
+// Only these four names reach the browser card; every other browser_* name
 // (evaluate / run_code_unsafe / cookies / tabs / routes / upload) stays on the generic
 // fallback card so an unexpected server-side expansion remains visible, never silently styled.
 function browserViewKind(name: string): BrowserCardView["kind"] | null {

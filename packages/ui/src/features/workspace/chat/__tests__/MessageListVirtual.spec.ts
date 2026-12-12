@@ -16,9 +16,9 @@ import {
 import type { Message } from "../../../../types";
 
 /**
- * PLAN-0670 M2d.2 —— 窗口化渲染的**组件层兜底语义**：
+ * 窗口化渲染的**组件层兜底语义**：
  * 虚拟化只在「行数过阈值 + viewport 已挂载」时启用；测试/无 scroller 场景必须退回全量渲染，
- * 保证既有 154 例（RunGrouping / ChatPanel / MessageItem）行为不变。
+ * 保证 RunGrouping / ChatPanel / MessageItem 的既有断言行为不变。
  *
  * 真正的窗口计算与滚动锚定在 `virtualWindow.spec.ts`（纯函数 + DOM 适配层）覆盖。
  */
@@ -77,8 +77,8 @@ function mountList(messages: Message[], extraProps: Record<string, unknown> = {}
 
 setActivePinia(createPinia());
 
-describe("MessageList virtual window fallback (PLAN-0670 M2d.2)", () => {
-    it("renders the full list when no scroller viewport is mounted (tests / SSR-safe fallback)", () => {
+describe("MessageList virtual window fallback", () => {
+    it("renders the full list when no scroller viewport is mounted (SSR-safe fallback)", () => {
         const wrapper = mountList(Array.from({ length: 300 }, (_, index) => message(index)));
         expect(wrapper.findAll('[data-testid="stub-message"]')).toHaveLength(300);
         // 未启用虚拟化时不得出现占位 spacer（DOM 与改造前一致）。
@@ -92,7 +92,7 @@ describe("MessageList virtual window fallback (PLAN-0670 M2d.2)", () => {
         expect(wrapper.find('[data-testid="virtual-top-spacer"]').exists()).toBe(false);
     });
 
-    it("renders the load-older entry only when the server advertises more (PLAN-0670 M2d.1)", () => {
+    it("renders the load-older entry only when the server advertises more", () => {
         const legacy = mountList(Array.from({ length: 5 }, (_, index) => message(index)));
         expect(legacy.find('[data-testid="load-older-messages"]').exists()).toBe(false);
 
@@ -105,7 +105,7 @@ describe("MessageList virtual window fallback (PLAN-0670 M2d.2)", () => {
         expect(paged.find('[data-testid="load-older-messages"]').exists()).toBe(true);
     });
 
-    it("shows the explicit folded banner when the 500-message cap dropped older messages (PLAN-0670 M2d.3)", () => {
+    it("shows the explicit folded banner when the 500-message cap dropped older messages", () => {
         const wrapper = mountList(
             Array.from({ length: 5 }, (_, index) => message(index)),
             {
@@ -152,20 +152,20 @@ describe("MessageList virtual window fallback (PLAN-0670 M2d.2)", () => {
  *
  * 因果链：`MessageScrollerContent` 的渲染 effect 负责渲染插槽（`MessageList` 的行都在里面），
  * 行上的行内箭头函数 ref `:ref="(el) => rowElementRef(...)"` 每次渲染都是**新函数身份**，Vue
- * 每次 patch 都会重新 `setRef` → `measureRow` → `useVirtualMessageWindow.measure()`；而
- * `measure()` 在渲染期内**读** `measured.value`（登记成该 effect 的依赖）并**无条件写**
+ * 每次 patch 都会重新 `setRef` → `measureRow` → `useVirtualMessageWindow.measure`；而
+ * `measure` 在渲染期内**读** `measured.value`（登记成该 effect 的依赖）并**无条件写**
  * `measured.value = new Map(...)`（即使高度没变）→ 触发自己 → 重渲染 → 再 setRef → 再写……
  *
  * 断言口径（两条，互不替代）：
  * 1. 不出现递归更新错误 —— 直接对齐 E2E 的 pageErrors 判据；
  * 2. 渲染次数有界 —— 一次挂载 + 一次流式追加各自的渲染轮数都有上限，即使将来 Vue 挪走
- *    RECURSION_LIMIT 护栏，改动重新引入自触发也会在这里红灯。
+ *  RECURSION_LIMIT 护栏，改动重新引入自触发也会在这里红灯。
  */
 describe("MessageList real scroller stack: no self-triggering updates (pageErrors regression)", () => {
     const ROW_HEIGHT = 80;
     const originalGetBoundingClientRect = Element.prototype.getBoundingClientRect;
 
-    // jsdom 没有布局：伪造行高，否则 `measure()` 因 height<=0 直接跳过写入，缺陷无法复现。
+    // jsdom 没有布局：伪造行高，否则 `measure` 因 height<=0 直接跳过写入，缺陷无法复现。
     function stubRowLayout() {
         Element.prototype.getBoundingClientRect = function getBoundingClientRect() {
             return {
@@ -267,7 +267,7 @@ describe("MessageList real scroller stack: no self-triggering updates (pageError
 });
 
 /**
- * BL-316 回归 —— 窗口化渲染**真的生效**（此前在产品里从未生效）。
+ * 回归 —— 窗口化渲染**真的生效**（此前在产品里从未生效）。
  *
  * 缺陷链：`MessageList` 用 `inject(MessageScrollerContextKey, null)` 取滚动视口，而提供该 context 的
  * `MessageScrollerProvider` 是它**自己的子节点** ⇒ inject 恒 null ⇒ `attach(null)` ⇒
@@ -279,7 +279,7 @@ describe("MessageList real scroller stack: no self-triggering updates (pageError
  * 3. 滚动后窗口**平移**（渲染集合换成更靠后的行、顶部占位高度 > 0）。
  * 把窗口切片改回全量（`visibleRows` 直接返回 `rows`）时，1/2/3 会同时红。
  */
-describe("MessageList windowed rendering actually engages (BL-316)", () => {
+describe("MessageList windowed rendering actually engages", () => {
     const ROW_HEIGHT = 80;
     const VIEWPORT_HEIGHT = 640;
     /** 小列表阈值是 150（`DEFAULT_VIRTUAL_MIN_ROWS`），两个样本都要过阈值。 */
@@ -389,7 +389,7 @@ describe("MessageList windowed rendering actually engages (BL-316)", () => {
         return Number.parseFloat(spacer.attributes("style")?.replace(/[^\d.]/g, "") ?? "0");
     }
 
-    // ⚠️ 固定 4 轮是**经验值**（非推导）：改渲染链路时先确认仍够用，否则会间歇性假红（同类：BL-340 六帧盲补）。
+    // ⚠️ 固定 4 轮是**经验值**（非推导）：改渲染链路时先确认仍够用，否则会间歇性假红（同类： 六帧盲补）。
     async function settle() {
         for (let round = 0; round < 4; round += 1) await nextTick();
     }
@@ -460,10 +460,10 @@ describe("MessageList windowed rendering actually engages (BL-316)", () => {
 });
 
 /**
- * BL-316 第二步 —— **窗口换页** 与 **新消息到达** 必须被区分开。
+ * 第二步 —— **窗口换页** 与 **新消息到达** 必须被区分开。
  *
  * 缺陷（启用窗口化后立刻暴露）：窗口换页会同时移除尾部行、新增头部行，`MessageScrollerProvider`
- * 的 `handleContentChange()` 只看 DOM 子节点集合 ⇒ 把换页当成"新消息到达"⇒
+ * 的 `handleContentChange` 只看 DOM 子节点集合 ⇒ 把换页当成"新消息到达"⇒
  * `getNewScrollAnchor` → `scrollToElement(align:"start")` ⇒ 用户上滚被一次一次拽回底部
  * （真实浏览器实测 scrollTop 25 → 5219 → … → 71967，40×2000px 上滚只到 ~35.6k / 总高 ~72k）。
  *
@@ -474,7 +474,7 @@ describe("MessageList windowed rendering actually engages (BL-316)", () => {
  * 1. 换页**不得**改滚动意图（scrollTo 不被调用、scrollTop 不被改写）；
  * 2. 贴底跟随时**新消息到达仍要跟随**（换页分支不得把数据变化一起吞掉）。
  */
-describe("MessageList window swap vs new message (BL-316 step 2)", () => {
+describe("MessageList window swap vs new message", () => {
     const ROW_HEIGHT = 80;
     const VIEWPORT_HEIGHT = 640;
     const STUB_SCROLL_HEIGHT = 12_000;
@@ -622,7 +622,7 @@ describe("MessageList window swap vs new message (BL-316 step 2)", () => {
         return mount(ScrollerHarness, { props, global: { plugins: [i18n] } });
     }
 
-    // ⚠️ 固定 4 轮是**经验值**（非推导）：改渲染链路时先确认仍够用，否则会间歇性假红（同类：BL-340 六帧盲补）。
+    // ⚠️ 固定 4 轮是**经验值**（非推导）：改渲染链路时先确认仍够用，否则会间歇性假红（同类： 六帧盲补）。
     async function settle() {
         for (let round = 0; round < 4; round += 1) await nextTick();
     }
@@ -683,21 +683,21 @@ describe("MessageList window swap vs new message (BL-316 step 2)", () => {
 });
 
 /**
- * BL-382 A/B 回归 —— prepend 的锚定代价必须与**表长无关**。
+ * prepend 的锚定代价必须与**表长无关**。
  *
- * 缺陷（`docs/evidence/bl382-attribution/proof.md` §3.1）：每补一页历史都会把 `historyMutationPause`
- * 置真 ⇒ 窗口化关闭 ⇒ **整表挂载一次**、等一帧再拆回窗口。99 轮 = 99 次全表挂载/卸载，实测 192 个长任务
- * （1.94/轮）、第 99 轮 5698ms，代价随「表长 × 轮次」增长。
+ * 失效模式：每补一页历史都把 `historyMutationPause` 置真 ⇒ 窗口化关闭 ⇒ **整表挂载一次**、
+ * 等一帧再拆回窗口。99 轮 = 99 次全表挂载/卸载，实测 192 个长任务（1.94/轮）、第 99 轮 5698ms，
+ * 代价随「表长 × 轮次」增长。
  *
- * 修复分两半，各自有独立判据：
- * - **B**（上界）：只有 `rows.length ≤ HISTORY_PAUSE_MAX_ROWS(200)` 才允许走全表渲染；超过就保持窗口化。
- * - **A**（补偿）：大表 prepend 时在 prepend 前记录视口几何、DOM 更新后**同一帧**把 `scrollTop` 加上
- *   `scrollHeight` 增量 ⇒ 视口里那几行视觉位置不变（渲染集合不变、只是顶部占位长高）。
+ * 两半各有独立判据：
+ * - 上界：只有 `rows.length ≤ HISTORY_PAUSE_MAX_ROWS(200)` 才允许走全表渲染；超过就保持窗口化。
+ * - 补偿：大表 prepend 时在 prepend 前记录视口几何、DOM 更新后**同一帧**把 `scrollTop` 加上
+ *  `scrollHeight` 增量 ⇒ 视口里那几行视觉位置不变（渲染集合不变、只是顶部占位长高）。
  *
- * 判据对应 proof §8.1：AC-1（窗口在且不等于全量）、AC-2（单次 prepend 渲染行数峰值 ≤ 窗口 + 2×overscan）、
- * AC-3（大表 `virtualEnabled` 与 `historyMutationPause` 无关）。
+ * 判据：窗口在且不等于全量；单次 prepend 渲染行数峰值 ≤ 窗口 + 2×overscan；
+ * 大表 `virtualEnabled` 与 `historyMutationPause` 无关。
  */
-describe("MessageList prepend anchoring is bounded by table length (BL-382 A/B)", () => {
+describe("MessageList prepend anchoring is bounded by table length", () => {
     const ROW_HEIGHT = 80;
     const VIEWPORT_HEIGHT = 640;
     /** 窗口 + 2×overscan（overscan=6）+ 取整余量：超过它就意味着"又整表渲染了"。 */
@@ -822,12 +822,12 @@ describe("MessageList prepend anchoring is bounded by table length (BL-382 A/B)"
             .filter((index) => Number.isFinite(index));
     }
 
-    // ⚠️ 固定 4 轮是**经验值**（非推导，与上文 BL-316 用例同源）：改渲染链路时先确认仍够用。
+    // ⚠️ 固定 4 轮是**经验值**（非推导，与上文 用例同源）：改渲染链路时先确认仍够用。
     async function settle() {
         for (let round = 0; round < 4; round += 1) await nextTick();
     }
 
-    it("large table: prepend keeps the window (AC-1/2/3) and compensates scrollTop in the same frame (A)", async () => {
+    it("large table: prepend keeps the window and compensates scrollTop in the same frame", async () => {
         stubLayout();
         try {
             const wrapper = mountLongSession(buildMessages(30, 500));
@@ -891,7 +891,7 @@ describe("MessageList prepend anchoring is bounded by table length (BL-382 A/B)"
         }
     });
 
-    it("small table (≤200 rows) keeps the legacy full-render pause (B: 小表行为不变)", async () => {
+    it("small table (≤200 rows) keeps the one-frame full-render pause", async () => {
         stubLayout();
         try {
             // rows ≈ 181：过窗口化阈值（150）但没到上界（200）⇒ 仍走旧的「关窗口化」路径。
@@ -939,10 +939,10 @@ describe("MessageList prepend anchoring is bounded by table length (BL-382 A/B)"
 });
 
 /**
- * task-179：占位高的来源必须是**行身份缓存**（`row.key` === `messageId`），
+ * 占位高的来源必须是**行身份缓存**（`row.key` === `messageId`），
  * 不是元素 —— 虚拟化卸载行后浏览器逐元素记忆丢失，只有这份缓存能把实测高补回来。
  */
-describe("task-179 行占位高走行身份缓存", () => {
+describe("行占位高走行身份缓存", () => {
     it("缓存命中 ⇒ MessageScrollerItem 收到 intrinsic-height；未命中 ⇒ 不传（退回 160 px 类兜底）", () => {
         clearRowHeights();
         rememberRowHeight("msg-0", 662);

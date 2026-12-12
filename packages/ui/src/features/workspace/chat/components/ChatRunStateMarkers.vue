@@ -4,8 +4,8 @@ import { Clock, ShieldAlert } from "@lucide/vue";
 import { Marker, MarkerContent, MarkerIcon } from "@/components/ui/marker";
 
 /**
- * 排队（parked Run）与等待审批两条状态带（task-1098 从 `ChatPanel.vue` 逐字外移）。
- * 位置保持在失败发送提示之后、消息列表之前，与拆分前一致。
+ * 排队（parked Run）与等待审批两条状态带。
+ * 位置固定在失败发送提示之后、消息列表之前。
  */
 defineProps<{
     runQueued: { reason?: string } | null;
@@ -18,7 +18,7 @@ const { t } = useI18n();
 </script>
 
 <template>
-    <!-- PLAN-0631 D31-04: parked Run — say what is happening instead of a silent spinner. -->
+    <!-- Parked Run：说明正在发生什么，而不是给一个无声 spinner。 -->
     <Marker
         v-if="runQueued"
         data-testid="chat-run-queued"
@@ -35,8 +35,7 @@ const { t } = useI18n();
         </MarkerContent>
     </Marker>
 
-    <!-- PLAN-0631 D31-03: approval pending must be a readable status region even when
-         the decision modal is dismissed; it is not dismissible and not clickable. -->
+    <!-- 等待审批必须是可读的状态区域，即使决定弹窗已被关闭；它不可关闭、不可点击。 -->
     <Marker
         v-if="approval"
         data-testid="chat-approval-waiting"

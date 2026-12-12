@@ -3,7 +3,7 @@ import type { SessionParticipantView } from "../../../../types/participant";
 import { actorOf, hasMultipleActors } from "../actorView";
 
 /**
- * PLAN-0659 T1.2：actor 徽标派生的纯函数面。
+ * actor 徽标派生的纯函数面。
  *
  * 钉三件事：① 只从服务端归因（参与者行）派生，没有归因就是 `undefined`（不猜默认回答者）；
  * ② 名字/首字母走既有 `participantInitials` 口径（UUID 永不上屏）；③ 徽标只在
@@ -23,12 +23,12 @@ function participant(overrides: Partial<SessionParticipantView> = {}): SessionPa
     };
 }
 
-describe("actorOf (PLAN-0659 T1.2)", () => {
+describe("actorOf", () => {
     it("derives name, initials, kind and the DOM identity from the participant row", () => {
         expect(actorOf(participant(), "未知用户")).toEqual({
             name: "Agent Alpha",
-            // D-1142 ①：缩写**恰好 1 个字符**（首个有效词的首字）——不是"少显示一个字"的取舍，
-            // 而是 12.25px/14px 的圆装不下两个字符（task-292 实测）。
+            // ①：缩写**恰好 1 个字符**（首个有效词的首字）——不是"少显示一个字"的取舍，
+            // 而是 12.25px/14px 的圆装不下两个字符（实测）。
             initials: "A",
             kind: "AGENT",
             principalId: "part-agent-alpha",
@@ -62,7 +62,7 @@ describe("actorOf (PLAN-0659 T1.2)", () => {
         const agent = actorOf(participant(), "未知用户");
         expect(human?.kind).toBe("HUMAN");
         expect(agent?.kind).toBe("AGENT");
-        // D-1142 ① 之后 "Ada Lovelace" 与 "Agent Alpha" 的首字母**都是 A**。
+        // ① 之后 "Ada Lovelace" 与 "Agent Alpha" 的首字母**都是 A**。
         expect(human?.initials).toBe("A");
         // 这条断言本身是**证据**，不是补丁：两个主体的 initials 完全相同、而下面的 kind
         // 仍能把它们分开 ⇒ 「可辨」**不可能**来自首字母，只能来自 kind。
@@ -72,7 +72,7 @@ describe("actorOf (PLAN-0659 T1.2)", () => {
     });
 });
 
-describe("hasMultipleActors (PLAN-0659 T1.2)", () => {
+describe("hasMultipleActors", () => {
     it("is false for zero or one attributed principal", () => {
         expect(hasMultipleActors([])).toBe(false);
         expect(hasMultipleActors([{ participantId: null }, { participantId: null }])).toBe(false);

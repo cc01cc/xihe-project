@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * task-1580：会话模型段的只读状态视图（继承 / 覆盖、来源、连接、模板 pin、生效说明）。
+ * 会话模型段的只读状态视图（继承或覆盖、来源、连接、模板 pin、生效说明）。
  * 不持有 store 状态；状态与动作由 `SessionModelBindingSection.vue` 唯一编排。
  */
 import { useI18n } from "vue-i18n";

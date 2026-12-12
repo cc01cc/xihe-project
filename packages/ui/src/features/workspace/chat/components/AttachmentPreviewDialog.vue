@@ -1,8 +1,8 @@
 <script setup lang="ts">
 /**
- * PLAN-0683 (BL-381) T2.2: attachment preview overlay.
+ * Attachment preview overlay.
  *
- * Ruling A: the attachment entry (thumbnail/title click) opens this overlay, which reads
+ * The attachment entry (thumbnail or title click) opens this overlay, which reads
  * at most the 8 MiB preview budget through one HTTP range request. When the file is
  * larger, the preview keeps the prefix and shows an explicit truncation prompt with two
  * entries — "load the remaining bytes" and "download the original". Full content is only
@@ -233,7 +233,7 @@ async function load() {
         applyPreview(preview);
     } catch (error) {
         if (current.signal.aborted || isAbortError(error)) return;
-        // task-846：附件预览失败也只给本地化文案 + 稳定错误码，原始 Error.message 进日志。
+        // 附件预览失败也只给本地化文案与稳定错误码，原始 Error.message 进日志。
         logger.warn("Attachment preview failed", error);
         errorMessage.value = causeErrorToastText(t, error, t("files.previewFailed"));
         state.value = "error";
@@ -258,7 +258,7 @@ async function loadRemainder() {
         merged.set(bytes.value, 0);
         merged.set(rest.bytes, bytes.value.byteLength);
         bytes.value = merged;
-        // Audit B2: one continue step does not necessarily finish the file — CP clamps every
+        // One continue step does not necessarily finish the file — CP clamps every
         // response to the preview budget, so an attachment larger than 2× the budget is still
         // partial here. Only clear the prompt when the merged length proves completeness; an
         // unknown total keeps the previous (conservative) state.
@@ -287,8 +287,8 @@ function download() {
 const FOCUS_FALLBACK_SELECTOR = '[data-testid="message-scroller-viewport"]';
 
 /**
- * PLAN-0683 focus return: whatever opened the overlay (the attachment trigger inside the
- * message) gets the focus back on close, so keyboard users keep their place in the list.
+ * Focus return: whatever opened the overlay (the attachment trigger inside the message) gets the
+ * focus back on close, so keyboard users keep their place in the list.
  */
 const openerElement = ref<HTMLElement | null>(null);
 
@@ -305,9 +305,9 @@ function focusElement(element: HTMLElement | null): boolean {
 
 /**
  * The dialog library restores focus to the element that was active when it opened. That
- * element can be gone by close time (the message was deleted, or the stream replaced the row
- * while the overlay was open), so focus would otherwise drop to <body>. Fall back to the
- * message list container, which is the nearest stable ancestor of any attachment trigger.
+ * element can be gone by close time (the message was deleted, or the stream replaced the row),
+ * so focus would otherwise drop to <body>. Fall back to the message list container, which is the
+ * nearest stable ancestor of any attachment trigger.
  */
 function restoreFocus() {
     if (focusElement(openerElement.value)) return;

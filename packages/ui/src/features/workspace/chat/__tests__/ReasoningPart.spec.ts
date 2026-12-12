@@ -95,7 +95,7 @@ describe("ReasoningPart", () => {
         expect(wrapper.text()).not.toContain("User asks");
     });
 
-    it("renders the actor badge when an actor is given (BL-286)", () => {
+    it("renders the actor badge when an actor is given", () => {
         // 推理行必须和 thinking/tool 行一样带 actor —— 它曾是唯一丢 actor 的过程行。
         const wrapper = mountPart("推理内容", {
             name: "Alpha",
@@ -111,7 +111,7 @@ describe("ReasoningPart", () => {
         expect(actor.attributes("data-actor-kind")).toBe("AGENT");
     });
 
-    it("renders no actor badge without an actor (single-subject thread, BL-286)", () => {
+    it("renders no actor badge without an actor (single-subject thread)", () => {
         const wrapper = mountPart("推理内容");
         expect(wrapper.find('[data-testid="process-row-actor"]').exists()).toBe(false);
         expect(

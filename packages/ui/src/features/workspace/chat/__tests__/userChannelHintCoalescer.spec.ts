@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { createHintCoalescer } from "../userChannelHintCoalescer";
 
 /**
- * PLAN-0660 T5.6 — a burst of `user-events` hints costs exactly ONE roster reload.
+ * — a burst of `user-events` hints costs exactly ONE roster reload.
  *
  * The badge itself is never touched here: it renders the CP-derived `readCursor.mentionCount`, so the
  * frontend must not count anything. What these cases pin down is the promise from the Lead: same hint

@@ -5,7 +5,7 @@ import type { MenuGroup, TriggerKind } from "./useTriggerMenu";
 
 /**
  * `/` 命令与 `@` 提及的统一候选面（help panel + listbox）。
- * 来源：InputArea.vue（task-1584 结构拆分，模板与 aria/testid 原样搬迁，无行为变更）。
+ * 触发器菜单（从 InputArea 拆出，模板与 aria/testid 不变）。
  */
 defineProps<{
     menuId: string;

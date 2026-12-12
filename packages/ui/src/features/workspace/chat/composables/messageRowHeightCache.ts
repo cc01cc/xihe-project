@@ -1,27 +1,20 @@
 /**
- * task-179 —— 行高占位缓存（挂在**行身份**上，不挂在元素上）。
+ * 行高占位缓存：挂在行身份上，不挂在元素上。
  *
- * 病根（`task-170` E2 已定）：`MessageScrollerItem.vue` 用
- * `[contain-intrinsic-size:auto_10rem]`（占位 160 px）+ `[content-visibility:auto]`，
- * 而真实行高是 78 / 83 / 143 / 148 / **662** px ⇒ 行重测量时浏览器滚动锚定补偿 `scrollTop`，
- * 实测 `502 = 662 − 160`、`474 = 502 − 28`（28 = 折叠 banner 实高）。
+ * 背景：`MessageScrollerItem.vue` 用 `[contain-intrinsic-size:auto_10rem]`（占位 160 px）加
+ * `[content-visibility:auto]`，而真实行高是 78–662 px 不等。行被重测量时浏览器滚动锚定会补偿
+ * `scrollTop`，于是同一次上滚里出现 502 = 662 − 160 之类的漂移。
  *
- * 为什么必须是「行身份」：`contain-intrinsic-size: auto <length>` 的「记住上次尺寸」是**逐元素**的，
- * 虚拟化卸载行 ⇒ 元素被替换 ⇒ 记忆丢失 ⇒ 每次重挂载都重演一次 160 → 真实 翻转
- * （实测抓到同一 `data-message-id` 单窗内翻转 2 次）。这里把测量结果按行 key（由 messageId 派生）
- * 存在**模块级单例**里，比列表实例活得久：重挂载时直接给出上次实测值，占位 ≈ 真实，
- * 尺寸变化本身消失 —— 而不是靠全局关 `overflow-anchor` 把补偿层整体关掉。
+ * 为什么必须是行身份：`contain-intrinsic-size: auto <length>` 的「记住上次尺寸」是逐元素的，
+ * 虚拟化卸载行会替换元素并丢掉记忆，每次重挂载都重演 160 → 真实的翻转。这里把测量结果按行 key
+ * （由 messageId 派生）存在模块级单例里，比列表实例活得久：重挂载时直接给出上次实测值。
  *
- * **task-259 更正（2026-11-15，实测）：上面这条的前提只覆盖「重挂载」，不覆盖「首次测量」。**
- * 冷启动上滚时遇到的行是**第一次**测量，缓存里没有它 ⇒ 占位仍是 fallback 160、实测 675/314，
- * 尺寸变化真实存在（+515/+154），浏览器原生锚定据此把 scrollTop 补回去：钩子把库的 428 次补偿
- * 判定全部否掉之后，scrollTop 仍自己涨（无 JS 写入）⇒ 40×2000 上滚停在 9357。
- * 因此 chat 视口**就地**加了 `[overflow-anchor:none]`（`MessageList.vue`，不是全局），
- * 与库钩子一起才让序列逐步 -2000、末值 0。原注的「不靠关 overflow-anchor」在**全局**层面仍成立，
- * 但「尺寸变化本身消失」对首次测量不成立 —— 这是读数推翻前提，不是偏好之争。
+ * 首次测量没有缓存，占位仍是 160 而实测可能到 675，尺寸变化真实存在，浏览器原生锚定照样会把
+ * scrollTop 补回去。因此 chat 视口就地加 `[overflow-anchor:none]`（`MessageList.vue`，不是全局），
+ * 与库钩子一起才能让上滚序列稳定。
  *
  * 反应式：`MessageList` 模板里读 `rowHeightOf(row.key)` 给 `contain-intrinsic-size` 绑内联样式，
- * 读的值必须被追踪，否则行重挂载时占位不会更新。
+ * 读到的值必须被追踪，否则行重挂载时占位不会更新。
  */
 import { reactive } from "vue";
 

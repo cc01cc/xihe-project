@@ -3,25 +3,25 @@ import type { SessionParticipantView } from "../../../types/participant";
 import { participantDisplayName } from "../components/participantInitials";
 
 /**
- * PLAN-0659 T1.3：**投递语义展示**（消息头 `发送→(A) · 抄送→(B,C)`，被 @ 者高亮）。
+ * 投递语义展示：消息头渲染 `发送→(A) · 抄送→(B,C)`，被 @ 者高亮。
  *
  * 三态数据来源刻意分层：
- *  - **发送 / 抄送**：durable `Message.delivery` 的 `to[]` / `cc[]`，刷新后仍在。
- *  - **被 @**：从正文 + 会话花名册**重建**（`@显示名` 完整 token 匹配）。这是可以稳的：
- *    @ 属于投递语义（A2 裁定「@ = to-audience」），不是纯文本装饰，重建不需要 wire 改动。
+ *  - 发送 / 抄送：durable `Message.delivery` 的 `to[]` / `cc[]`，刷新后仍在。
+ *  - 被 @：从正文加会话花名册重建（要求完整 `@显示名` token）。@ 属于投递语义，
+ *    表示这条消息面向 to 受众，不是纯文本装饰，因此重建不需要改 wire。
  *
- * 未知 id/名字一律**不渲染**（不拿 UUID 上屏、不猜默认回答者，与 D31-08/DEV-032 同口径）。
+ * 未知 id 与未知名字一律不渲染：不拿 UUID 上屏，也不猜默认回答者（`DEV-032`）。
  */
 export interface ResolvedDelivery {
-    /** 「发送→」主体显示名（V120 起是集合：一条消息可定向多个 agent，各自起 run）。 */
+    /** 「发送→」主体显示名：是集合，一条消息可定向多个 agent，各自起 run。 */
     to: string[];
     /** 被 @ 的主体显示名（消息头高亮）。 */
     mentions: string[];
     /** 抄送主体显示名（已排除 to 与 mentions，避免同一人出现两次）。 */
     cc: string[];
     /**
-     * task-66①（D-1884-B）：花名册解析不掉的原文 @token——**不是显示名，也不是 id**。
-     * 必须按纯文本渲染（它来自用户/模型正文，不可信）；上限 20 与契约 `maxItems` 同口径。
+     * 花名册解析不掉的原文 @token：既不是显示名，也不是 id。
+     * 必须按纯文本渲染（来自用户或模型正文，不可信）；上限 20 与契约 `maxItems` 同口径。
      */
     unresolved: string[];
 }
@@ -120,9 +120,9 @@ export function resolveDelivery(input: ResolveDeliveryInput): ResolvedDelivery |
         .map((participantId) => nameOf(roster, participantId, unknownNameLabel))
         .filter((name): name is string => Boolean(name));
 
-    // task-66①：解析不掉的原文 token。它**不参与**上面的名字解析——不可信文本，只做非空过滤
-    // 与上限截断。只有它、没有 to/cc/mentions 时也必须出投影：agent 正文正是这种形状（那条消息
-    // 没有 TO/CC，却可能点了个空名字），而「说了要通知谁但什么都没发生」就是从这里被看见的。
+    // 解析不掉的原文 token。它不参与上面的名字解析：不可信文本，只做非空过滤与上限截断。
+    // 只有它、没有 to/cc/mentions 时也必须出投影——agent 正文正是这种形状（没有 TO/CC，
+    // 却可能出现解析不掉的 @），而「说了要通知谁但什么都没发生」就在这里被看见。
     const unresolved = (Array.isArray(delivery?.unresolved) ? delivery.unresolved : [])
         .map((token) => (typeof token === "string" ? token.trim() : ""))
         .filter((token) => token.length > 0)

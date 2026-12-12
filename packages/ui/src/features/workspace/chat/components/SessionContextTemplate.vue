@@ -17,9 +17,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger } from "@/components/u
 const props = defineProps<{
     sessionId: string;
     /**
-     * PLAN-0626 M2: the control itself moved to the dock's `context` panel. The chat
-     * summary keeps this component mounted with `summary-only`, so its "模板 + 版本 +
-     * 风险" projection keeps working without a second resolver.
+     * The control lives in the dock's `context` panel. The chat summary keeps this component
+     * mounted with `summary-only`, so its 「模板 + 版本 + 风险」 projection keeps working without a
+     * second resolver.
      */
     summaryOnly?: boolean;
 }>();
@@ -30,9 +30,9 @@ const { t } = useI18n();
 const sessionStore = useSessionStore(),
     configStore = useConfigStore();
 /**
- * task-253：可选项只来自实例/用户两层（`listVisibleTemplates()`），但**会话记录里已存的绑定**
- * 可能指向历史 workspace 层模板（CP Session 契约只标 deprecated、枚举未删）。UI 不再新增该层
- * 绑定，读回时仍须如实展示 —— 所以展示侧的 layer 放宽为 string，写入侧仍只发两层。
+ * 可选项只来自实例与用户两层（`listVisibleTemplates()`），但会话记录里已存的绑定可能指向工作区
+ * 层模板（CP Session 契约仍接受该枚举值）。UI 不再新增该层绑定，读回时仍须如实展示 ——
+ * 所以展示侧的 layer 放宽为 string，写入侧仍只发两层。
  */
 type TemplateDisplay = Omit<TemplateOption, "layer"> & { layer: string };
 
@@ -190,12 +190,11 @@ async function handleChange(selectedKey: string) {
         );
         if (generation !== currentGeneration || props.sessionId !== sessionId) return;
         binding.value = option;
-        // PLAN-0626 M2-3 made the summary row a *second* instance of this resolver
-        // (`summary-only`), so the pin must land in the shared Session projection —
-        // otherwise the summary keeps rendering the pre-pin value and its risk badge
-        // keeps showing the stale pre-pin summary after a successful pin. The PATCH response *is* the
-        // updated Session (OpenAPI: `updateSessionApiRequestTemplate` → `Session`), so
-        // apply it instead of issuing another GET.
+        // The summary row is a second instance of this resolver (`summary-only`), so the pin must
+        // land in the shared Session projection — otherwise the summary keeps rendering the pre-pin
+        // value and its risk badge keeps showing the stale summary after a successful pin. The PATCH
+        // response is the updated Session (OpenAPI: `updateSessionApiRequestTemplate` → `Session`),
+        // so apply it instead of issuing another GET.
         sessionStore.applySessionRecord(updated);
         toast.success(
             t("chat.contextTemplateLocked", { name: templateLabel(option.name, option.version) }),

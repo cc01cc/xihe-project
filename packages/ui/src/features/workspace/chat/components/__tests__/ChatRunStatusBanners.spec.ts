@@ -24,7 +24,7 @@ afterEach(() => {
     applyLocale("zh-Hans");
 });
 
-describe("task-1956 session stream banner", () => {
+describe("session stream banner", () => {
     it("stays silent while the session stream is connected", () => {
         const wrapper = mountBanners("connected");
         expect(wrapper.find('[data-testid="session-stream-banner"]').exists()).toBe(false);

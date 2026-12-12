@@ -5,7 +5,7 @@ import type { LlmProviderProfile } from "../../../services/llmProviderProfile";
 import type { SessionParticipantView } from "../../../types/participant";
 
 /**
- * PLAN-0555: read-only display resolver for the composer model label.
+ * Read-only display resolver for the composer model label.
  *
  * The server Session is authoritative for a bound run (CP reads
  * `providerConnectionId` and the Session model on dispatch), so the label uses
@@ -13,10 +13,12 @@ import type { SessionParticipantView } from "../../../types/participant";
  * profile. It never mutates config/session state and never changes what a run
  * dispatches.
  *
- * C1（2026-11-04 用户裁定）：`hasBinding` 只认**会话行**（`session.providerConnectionId`）。
- * 本地 binding 缓存与 profile 是"发送时会用的兜底"，不是"已经绑上"——把它们算进
- * `hasBinding` 会让裸会话显示成已绑模型（用户一发言就 409 `PROVIDER_REQUIRED`）。
- * 未绑定时触发器退回占位文案，不再展示"看起来像已绑定"的模型名。
+ * `hasBinding` only counts the Session row (`session.providerConnectionId`).
+ * The local binding cache and the profile answer "what a send would use", not
+ * "what is already bound"; counting them would show a bare Session as bound and
+ * the next send would fail with 409 `PROVIDER_REQUIRED`. While unbound the
+ * trigger falls back to placeholder copy instead of a model name that looks
+ * bound.
  */
 export type ConnectionDisplayState = "resolved" | "loading" | "unavailable" | "not-recorded";
 
@@ -106,7 +108,7 @@ export function resolveModelDisplay(input: ModelDisplayInput): ModelDisplay {
         connectionKey: string | undefined;
 
     // 1. A bound Session is what CP actually dispatches. Only the session row counts as
-    //    "bound" for display (C1); the branches below still resolve what the send would use.
+    //    "bound" for display; the branches below still resolve what the send would use.
     const boundBySession = Boolean(
         session?.providerConnectionId && session?.modelProvider && session?.modelName,
     );
@@ -172,9 +174,9 @@ export function resolveModelDisplay(input: ModelDisplayInput): ModelDisplay {
     const connectionLabel = connection ? (connection.label ?? "").trim() || null : null,
         resolvedKey = connection?.connectionKey ?? connectionKey ?? null;
 
-    // PLAN-0555 decision #16: uniqueness is per owner, so USER and WORKSPACE can
-    // still share a label. Within the visible set the key disambiguates the
-    // third segment instead of adding a fourth one.
+    // Uniqueness is per owner, so a USER and a WORKSPACE connection can still
+    // share a label. When the visible set collides, the connection key
+    // disambiguates the third segment instead of adding a fourth one.
     if (connection && connectionLabel) {
         const normalized = normalizeLabel(connectionLabel),
             conflicts = connections.filter(
@@ -187,7 +189,7 @@ export function resolveModelDisplay(input: ModelDisplayInput): ModelDisplay {
     }
 
     return {
-        // C1: 只有会话行真的绑了才叫"已绑"；profile/本地缓存兜底只回答"发送时会用什么"。
+        // 只有会话行真的绑了才叫「已绑」；profile 与本地缓存只回答「发送时会用什么」。
         hasBinding: boundBySession,
         model,
         providerId,
@@ -201,22 +203,23 @@ export function resolveModelDisplay(input: ModelDisplayInput): ModelDisplay {
 }
 
 /**
- * task-140（DSD-1508 / 卡面 J1~J3）：**运行期模型来源**的唯一解析实现。
+ * 运行期模型来源的唯一解析实现。
  *
- * 与 CP `ChatModelResolutionService.java:62-103` 同构（三步 + 兜底）：
- *   1. 会话覆盖（Session 的四列模型绑定完整 ⇒ source=`session`）；
+ * 与 CP `ChatModelResolutionService` 同构（三步加兜底）：
+ *   1. 会话覆盖：Session 的四列模型绑定完整 ⇒ source=`session`；
  *   2. 默认 TO Agent 的 `default_model_*`（binding 门在 `AgentPrincipalService#defaultModel`）；
  *   3. 生效的 model-config profile（source=`llm-profile`）；
  *   4. 全无 ⇒ `none`（CP 侧对应 409 `LLM_NOT_CONFIGURED`）。
  *
- * 两条与旧兼容层实现（已删，task-2196）的**刻意差异**：
- * - **本地模型清单不参与裁决**。清单（`/models` 缓存）只回答"这个模型在不在这台机器已发现的列表里"，
- *   不回答"发送时会用哪个模型"；CP 的链路从头到尾不看 UI 清单。旧实现在清单过期/未就绪时把
- *   会话绑定判成不可用，UI 显示"未绑定"而真发出去却能成功 —— 展示与事实反了（J1）。
- * - 清单里没有只给**中性角标**，不禁用发送（J3 / DSD-1508 ②）。
+ * 两条刻意边界：
+ * - 本地模型清单不参与裁决。清单（`/models` 缓存）只回答「这个模型在不在这台机器已发现的
+ *   列表里」，不回答「发送时会用哪个模型」，CP 的链路从头到尾不看 UI 清单。拿过期或未就绪的
+ *   清单判定会话绑定，会让 UI 显示「未绑定」而真发出去却能成功，展示与事实相反。
+ * - 清单里没有只给中性角标，不禁用发送。
  *
  * 这里是纯函数：store 只负责喂数据（会话本地镜像、默认 TO、profile、清单），组件只负责展示。
- * 三个消费方（composer chip / SSEStream 发送 / ChatPanel 幂等签名）必须读同一份结果，禁止各自再算（J4）。
+ * 三个消费方（composer chip / SSEStream 发送 / ChatPanel 幂等签名）必须读同一份结果，
+ * 禁止各自再算。
  */
 export type ChatModelSourceKind = "session" | "agent-principal" | "llm-profile" | "none";
 
@@ -273,7 +276,7 @@ export function resolveChatModelSource(input: ChatModelSourceInput): ChatModelSo
 }
 
 /**
- * task-2197: the Session's first default-TO Agent (enabled AGENT row whose deliveryDefaults
+ * The Session's first default-TO Agent (enabled AGENT row whose deliveryDefaults
  * contains "to"). An empty default TO set correctly returns null — the composer then falls back to
  * the effective model profile instead of inventing a responder.
  */

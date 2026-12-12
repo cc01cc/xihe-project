@@ -2,9 +2,9 @@
 import { useI18n } from "vue-i18n";
 
 /**
- * 空会话首屏：标语 + 建议按钮（task-1098 从 `ChatPanel.vue` 逐字外移）。
+ * 空会话首屏：标语与建议按钮。
  *
- * task-1528 / task-1796：欢迎语只在会话存在「可用 Agent」时出现；没有默认 TO 收件人时
+ * 欢迎语只在会话存在「可用 Agent」时出现；没有默认 TO 收件人时
  * 换成「消息只保存、不会触发回复」的说明，避免与 composer 的接收人提示同屏矛盾。
  */
 defineProps<{

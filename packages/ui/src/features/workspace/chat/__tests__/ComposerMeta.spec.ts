@@ -11,14 +11,14 @@ import ComposerModelChip from "../components/ComposerModelChip.vue";
 import type { SessionParticipantView } from "../../../../types/participant";
 
 /**
- * task-133（DSD-1508 ①② / DSD-1507 ④）：composer 的三个「有源才说、无源不占位」判据。
+ * （DS ①② / DS ④）：composer 的三个「有源才说、无源不占位」判据。
  *
  * <ol>
- *   <li><b>元信息行</b>：只有 token 用量有数据源（chat store 的上次 usage）。没有 usage 时
- *       <b>整行不渲染</b>，不许留一排 "—" 占位（旧 task-135 口径已被 task-133 取代）；轮 / 步 /
- *       tok·s / 缓存命中四条<b>代码路径与文案键仍在</b>，接上数据源即显示。</li>
- *   <li><b>模型 chip</b>：未绑定 = 警示态（虚线 + amber，aria 写明「发送前需绑定」）；已绑定 =
- *       中性态 provider · model；两态都可点，点开交给宿主页去 model-config 域。</li>
+ *  <li><b>元信息行</b>：只有 token 用量有数据源（chat store 的上次 usage）。没有 usage 时
+ * <b>整行不渲染</b>，不许留一排 "—" 占位（旧 口径已被 取代）；轮 / 步 /
+ *  tok·s / 缓存命中四条<b>代码路径与文案键仍在</b>，接上数据源即显示。</li>
+ *  <li><b>模型 chip</b>：未绑定 = 警示态（虚线 + amber，aria 写明「发送前需绑定」）；已绑定 =
+ *  中性态 provider · model；两态都可点，点开交给宿主页去 model-config 域。</li>
  * </ol>
  *
  * <p>高度与「token 变化时 composer 高度差 0」是排版判据，jsdom 没有布局引擎，由真机读数验
@@ -28,7 +28,7 @@ const modelBinding = vi.hoisted(() => ({
     value: null as null | { provider?: string; model: string },
 }));
 
-/** task-140：chip 的来源判定来自 config store 的 getChatModelSource；替身只提供可写的返回面。 */
+/** chip 的来源判定来自 config store 的 getChatModelSource；替身只提供可写的返回面。 */
 const modelSource = vi.hoisted(() => ({
     value: {
         status: "ready",
@@ -156,7 +156,7 @@ function readyConnection(model = "gpt-5"): void {
     providerConnections.error = false;
 }
 
-// task-1366：多 TO 时 chip 只说「本次将作答 N 个模型」并在 title 列全，不再暗示「主智能体」。
+// 多 TO 时 chip 只说「本次将作答 N 个模型」并在 title 列全，不再暗示「主智能体」。
 it("reports the answering set size when multiple TO targets are selected", async () => {
     seedRoster([
         participant({ displayName: "Alpha" }),
@@ -197,7 +197,7 @@ async function mountWithUsage(usage: Record<string, number | null>) {
     return wrapper;
 }
 
-/** task-140：造一个 ready 的来源判定结果（status 固定 ready，只改来源面）。 */
+/** 造一个 ready 的来源判定结果（status 固定 ready，只改来源面）。 */
 function readySource(partial: Partial<typeof modelSource.value>) {
     modelSource.value = {
         status: "ready",
@@ -229,7 +229,7 @@ beforeEach(() => {
     };
 });
 
-/** task-1161：VTU 默认 stub Teleport，弹窗内容仍挂在 wrapper 里（不查 document.body）。 */
+/** VTU 默认 stub Teleport，弹窗内容仍挂在 wrapper 里（不查 document.body）。 */
 function dialogEl(
     wrapper: ReturnType<typeof mountInputArea>,
     testid = "composer-model-source-dialog",
@@ -247,7 +247,7 @@ async function clickDialogButton(
     await flushPromises();
 }
 
-describe("task-133 元信息行：有值才渲染", () => {
+describe("元信息行：有值才渲染", () => {
     it("没有 usage 时整行不渲染，不留一排 — 占位", () => {
         const wrapper = mountInputArea();
         expect(wrapper.find('[data-testid="composer-meta"]').exists()).toBe(false);
@@ -313,7 +313,7 @@ describe("task-133 元信息行：有值才渲染", () => {
     });
 });
 
-describe("task-140 模型 chip：来源三态化，清单只做角标", () => {
+describe("模型 chip：来源三态化，清单只做角标", () => {
     it("session complete + participant null -> ready（会话层绑定优先）", async () => {
         seedRoster([participant({ defaultModelProvider: null, defaultModelName: null })]);
         readyConnection();
@@ -478,7 +478,7 @@ describe("task-140 模型 chip：来源三态化，清单只做角标", () => {
         expect(chip.classes()).not.toContain("border-dashed");
         await chip.trigger("click");
         await flushPromises();
-        // F23：点击不再直达用户层设置，而是先给出本会话实际生效模型与来源。
+        // 点击先给出本会话实际生效模型与来源，不直达用户层设置。
         expect(wrapper.emitted("settings")).toBeUndefined();
         expect(dialogEl(wrapper).exists()).toBe(true);
         expect(dialogEl(wrapper, "composer-model-source-dialog-model").text()).toContain(
@@ -506,7 +506,7 @@ describe("task-140 模型 chip：来源三态化，清单只做角标", () => {
         );
         expect(chip.attributes("data-bound")).toBe("true");
         expect(chip.attributes("data-in-catalog")).toBe("false");
-        // J3：清单外不得变成不可发送 —— 警示态 class 与 disabled 都不许出现。
+        // 清单外不得变成不可发送 —— 警示态 class 与 disabled 都不许出现。
         expect(chip.classes()).not.toContain("border-dashed");
         expect(chip.attributes("disabled")).toBeUndefined();
         expect(chip.attributes("title")).toContain("本地模型清单里没有它");

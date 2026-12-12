@@ -7,15 +7,15 @@ import RecipientField from "../components/RecipientField.vue";
 import type { SessionParticipantView } from "../../../../types/participant";
 
 /**
- * task-50（用户裁定 P-6）：composer 术语两词制 —— 「发送」= @ 重要通知，「抄送」= 普通通知。
+ * （用户裁定 P-6）：composer 术语两词制 —— 「发送」= @ 重要通知，「抄送」= 普通通知。
  *
  * <p>钉四件事，任何一条单独成立都不够：
  * ① 两个栏的 label 就是「发送 / 抄送」，身份选择叫「代发身份」（字典里不能再出现两个「发送」）；
  * ② 两栏各自的语义说明**可见**（用户看不出差别时，两个词等于一个词）；
  * ③ 抄送候选里**必须有人类参与者**（改前读数：mock 花名册 1 HUMAN + 1 AGENT，抄送栏有真人）；
  * ④ 发送候选仍**只列智能体** —— CP 侧对人类目标硬抛 400（`SessionParticipantService`
- *    `authorizeToTargets`，注释挂 BL-238），放开要等 task-48/task-49。这条是**护栏**，
- *    等 CP 放开时由 task-49 翻转成「人类也在发送候选里」。</p>
+ * `authorizeToTargets`，注释挂），放开要等 / 。这条是**护栏**，
+ * 等 CP 放开时由 翻转成「人类也在发送候选里」。</p>
  */
 const storeState = vi.hoisted(() => ({
     canSpeakAs: true,
@@ -40,9 +40,9 @@ const messages = {
             keyboardHelp: "Enter 发送 · Shift+Enter 换行",
             send: "发送",
             stop: "停止",
-            // task-135 起 InputArea 恒渲染 composer 元信息行；本夹具原先没这几个键，
-            // 自 5829a5cf5 起就落在「裸 i18n 键」护栏上（既有红，非 task-154 引入）。
-            // task-154 按台账口径「补齐夹具」修掉：键与值逐字对齐 src/i18n 的 zh-CN。
+            // 起 InputArea 恒渲染 composer 元信息行；本夹具原先没这几个键，
+            // 自 5829a5cf5 起就落在「裸 i18n 键」护栏上（既有红，非 引入）。
+            // 按台账口径「补齐夹具」修掉：键与值逐字对齐 src/i18n 的 zh-CN。
             composerMeta: {
                 model: "模型 · 路由",
                 modelUnbound: "未绑定模型",
@@ -53,7 +53,7 @@ const messages = {
                 speed: "{value} tok/s",
                 tokens: "{used} / {limit}",
                 cacheHit: "缓存命中 {percent}",
-                // task-140：chip 三态来源文案（夹具跟产品走，断言不放宽）。
+                // chip 三态来源文案（夹具跟产品走，断言不放宽）。
                 modelSourceSession: "会话覆盖",
                 modelSourcePrincipal: "主体默认",
                 modelSourceProfile: "全局配置",
@@ -70,10 +70,10 @@ const messages = {
             delegation: { button: "委派", reasonUnknown: "未知原因" },
             input: {
                 toLabel: "代发身份",
-                // task-114：夹具跟产品走（三栏都有栏外说明）。
+                // 夹具跟产品走（三栏都有栏外说明）。
                 toLabelHint: "本条以所选身份的账号发出，对方看到的是它，不是你",
                 toTargetsLabel: "发送给",
-                // task-102：夹具跟产品走 —— 两条都回答「会不会被免打扰屏蔽」（旧夹具只有 cc 回答，
+                // 夹具跟产品走 —— 两条都回答「会不会被免打扰屏蔽」（旧夹具只有 cc 回答，
                 // 且写的是「可能被」而代码两侧都不吃 muted，等于夹具在替过期文案背书）。
                 toHint: "相当于 {'@'}，会作为重要通知送达，不会被免打扰屏蔽（可多选）",
                 ccHint: "普通抄送通知（不会被免打扰屏蔽）",
@@ -188,8 +188,8 @@ beforeEach(() => {
     storeState.ensureLoaded.mockResolvedValue(undefined);
 });
 
-describe("task-50 composer 两词制（发送 / 抄送）", () => {
-    it("① 栏位定义：发送 = 收件人（多选），抄送 = 抄送；代发身份栏已移除（task-55 / D-1882③）", async () => {
+describe("composer 两词制（发送 / 抄送）", () => {
+    it("① 栏位定义：发送 = 收件人（多选），抄送 = 抄送；代发身份栏已移除（ / ③）", async () => {
         const wrapper = mountInputArea();
         await flushPromises();
 
@@ -230,7 +230,7 @@ describe("task-50 composer 两词制（发送 / 抄送）", () => {
         expect(wrapper.get('[data-testid="composer-send-hint"]').text()).toContain("相当于 @");
         expect(wrapper.get('[data-testid="composer-send-hint"]').text()).toContain("重要通知");
         expect(wrapper.get('[data-testid="composer-send-hint"]').text()).toContain("可多选");
-        // task-102：**同一条问题两条都要回答** —— 只让抄送说「不会被免打扰屏蔽」，读者会以为
+        // **同一条问题两条都要回答** —— 只让抄送说「不会被免打扰屏蔽」，读者会以为
         // 重要通知会被屏蔽（事实：HUMAN TO 在 muted 闸之前就 return 了）。
         expect(wrapper.get('[data-testid="composer-send-hint"]').text()).toContain("免打扰");
 
@@ -245,12 +245,12 @@ describe("task-50 composer 两词制（发送 / 抄送）", () => {
     });
 
     /**
-     * task-55（D-1882③）改写：代发身份栏的栏外说明随入口一起消失。
-     * 原判据里**仍然成立**的两条留着：① 说明是「tooltip 触发器 + sr-only 常驻文本」（task-38 C2，
-     * DEV-011 §13.4），不是整幅占行的段落；② 发送与抄送两条说明类名元组逐字相同（同一种东西）。
-     * 新增一条负判据：代发文案不得在没有代发控件时残留成幽灵说明。
+     * 代发身份栏的栏外说明随入口一起消失。
+     * 两条正判据：① 说明是「tooltip 触发器 + sr-only 常驻文本」（`DEV-011`），不是整幅占行的段落；
+     * ② 发送与抄送两条说明类名元组逐字相同（同一种东西）。
+     * 一条负判据：代发文案不得在没有代发控件时残留成幽灵说明。
      */
-    it("②b 代发栏说明随入口移除；发送/抄送两条说明仍同构（task-114 / task-38 C2）", async () => {
+    it("代发栏说明随入口缺席；发送/抄送两条说明仍同构", async () => {
         const wrapper = mountInputArea();
         await flushPromises();
 
@@ -286,7 +286,7 @@ describe("task-50 composer 两词制（发送 / 抄送）", () => {
 
         const kinds = candidateKinds("cc", wrapper);
         expect(kinds, "抄送栏必须渲染并带候选").not.toBeNull();
-        // task-2197: Alpha is the active default TO, so CC and TO stay disjoint while it is
+        // Alpha is the active default TO, so CC and TO stay disjoint while it is
         // selected. The remaining two humans and one agent are the CC pool.
         expect(kinds).toEqual({
             total: 3,
@@ -297,8 +297,8 @@ describe("task-50 composer 两词制（发送 / 抄送）", () => {
         wrapper.unmount();
     });
 
-    it("④ 发送候选含真人（task-88 放开；改前读数 humans=0 / agents=2）", async () => {
-        // task-88：task-65 起 CP 接受人类 TO（真人只收通知、不作答），UI 的 kind 过滤是能力缺失。
+    it("④ 发送候选含真人（ 放开；改前读数 humans=0 / agents=2）", async () => {
+        // 起 CP 接受人类 TO（真人只收通知、不作答），UI 的 kind 过滤是能力缺失。
         // 读数：花名册 2 AGENT + 2 HUMAN，两者都进候选 ⇒ total 4。
         const wrapper = mountInputArea();
         await flushPromises();

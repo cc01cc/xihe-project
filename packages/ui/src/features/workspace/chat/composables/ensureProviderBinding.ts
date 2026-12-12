@@ -1,7 +1,7 @@
 import { ApiError } from "../../../../composables/api";
 
 /**
- * task-1741 (D-1995): a provider-binding guard belongs to the Agent-Run address, not to a Session.
+ * A provider-binding guard belongs to the Agent-Run address, not to a Session.
  *
  * Plain messages (no TO/CC) never enter this module. When an active Agent is addressed, the only
  * thing that may be missing is that Agent's own default model intent. The UI never reads or writes

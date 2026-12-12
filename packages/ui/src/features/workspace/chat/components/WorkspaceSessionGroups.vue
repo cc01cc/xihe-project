@@ -1,21 +1,20 @@
 <script setup lang="ts">
 /**
- * task-352 / `D-1206`：左栏二级列表 = **工作区分组 + 会话项**，不是「先选工作区再进会话」。
+ * 左栏二级列表 = 工作区分组 + 会话项，不是「先选工作区再进会话」。
  *
- * <p>四条结构事实（`D-1206` ②，用户按 DSH 实拍逐项给的）：
+ * <p>四条结构事实：
  * ① 工作区是列表里的一级分组（可折叠、文件夹图标、可新建）；
  * ② 会话是分组下的二级项；
  * ③ 没有「选择一个工作区」这一页 —— 点会话右侧直接就是会话；
  * ④ 长列表懒加载。</p>
  *
- * <p><b>为什么必须懒加载（硬约束①）：</b>`GET /api/v1/sessions` 是 workspace 作用域的
- * （CP `SessionController#list` 取 `TenantContext`），而 `/workspaces/{id}/sessions` 只有 POST
- * ⇒ 按组取数 = 每组一次带 `X-Workspace-Id` 的请求。DSH 便宜是因为它读本地 manifest，我们是 HTTP，
- * 所以**首屏只拉「当前/最近」那一组**，展开别组时才拉该组（请求账本见 `groupRequests`）。</p>
+ * <p>为什么必须懒加载：`GET /api/v1/sessions` 是 workspace 作用域的（CP `SessionController#list`
+ * 取 `TenantContext`），而 `/workspaces/{id}/sessions` 只有 POST ⇒ 按组取数 = 每组一次带
+ * `X-Workspace-Id` 的请求。所以首屏只拉「当前或最近」那一组，展开别组时才拉该组
+ * （请求账本见 `groupRequests`）。</p>
  *
- * <p><b>两种空态不许合并（承接 `task-349` 的判据，`D-1205` ①）：</b>
- * 「分组展开但该组无会话」(`sidebar-empty-no-session`) 与「一个分组都没有」
- * (`sidebar-empty-no-workspace`) 的下一步动作不同（新建会话 / 新建工作区），
+ * <p>两种空态不许合并：「分组展开但该组无会话」(`sidebar-empty-no-session`) 与「一个分组都没有」
+ * (`sidebar-empty-no-workspace`) 的下一步动作不同（新建会话或新建工作区），
  * 所以各自一个 testid、各自一个出口，且永不写在同一块里。</p>
  */
 import { computed, onMounted, ref, watch } from "vue";
@@ -65,7 +64,7 @@ const auth = useAuthStore();
 const sessionStore = useSessionStore();
 
 /**
- * task-152 / `D-1221` ④：独立会话（L3）的用户顺序。
+ * 独立会话的用户顺序。
  *
  * <p>读一次、改一次都走 CP 的 global `sessionOrder`（`useUserLayout` 是唯一写手，
  * 本组件不碰 localStorage）。其他标签通过 BroadcastChannel 的 revision 重新读取。</p>
@@ -103,13 +102,13 @@ const isSearching = computed(() => searchQuery.value.length > 0);
 const hasWorkspace = computed(() => workspaces.value.length > 0);
 
 /**
- * 当前工作区排第一 —— `D-1174`：「我在哪」要在列表最上面看得见。
+ * 当前工作区排第一：「我在哪」要在列表最上面看得见。
  *
- * <p><b>与「独立会话在最上」是两条正交的轴，不要用一条去消解另一条：</b>
- * 本函数只管**工作区组之间**的相对顺序（当前组打头）；独立会话分组是独立项，按模板顺序
- * 排在所有工作区组**之前**（`D-1754` ③）。所以最终顺序 = 独立会话 → 当前工作区 → 其余工作区。
- * 若把 standalone 挪回 `v-for` 之后，`D-1754` ③ 被推翻；若把当前工作区挪出首位，
- * `D-1174` 被推翻 —— 两条各有断言 `WorkspaceSessionGroups.standalone.spec.ts` 同时钉。</p>
+ * <p>与「独立会话在最上」是两条正交的轴，不要用一条去消解另一条：本函数只管工作区组之间的
+ * 相对顺序（当前组打头）；独立会话分组是独立项，按模板顺序排在所有工作区组之前。
+ * 最终顺序 = 独立会话 → 当前工作区 → 其余工作区。把 standalone 挪回 `v-for` 之后、或把当前
+ * 工作区挪出首位，都会推翻其中一条 —— 两条各由
+ * `WorkspaceSessionGroups.standalone.spec.ts` 的断言钉住。</p>
  */
 const orderedWorkspaces = computed<ApiWorkspace[]>(() => {
     const current = workspaces.value.find((item) => item.id === currentWorkspaceId.value);
@@ -153,9 +152,9 @@ function searchableTitle(session: Session): string {
 }
 
 /**
- * task-1432 B（用户 2026-11-28 裁定）：每个工作区默认 **7 条**会话，底部「展开更多」一次 **+50**；
- * 展开态存在组件生命周期内（切换工作区、切换 tab 再回来仍保持）。搜索态不受 7 条限制 ——
- * 过滤后的命中全部显示，否则「搜到了但看不见」。
+ * 每个工作区默认 7 条会话，底部「展开更多」一次加 50 条；展开态存在组件生命周期内
+ * （切换工作区、切换 tab 再回来仍保持）。搜索态不受 7 条限制 —— 过滤后的命中全部显示，
+ * 否则「搜到了但看不见」。
  */
 const DEFAULT_VISIBLE_SESSIONS = 7;
 const SESSION_PAGE_SIZE = 50;
@@ -186,14 +185,13 @@ const showsSessionPager = (workspaceId: string): boolean =>
     !isSearching.value && visibleSessions(workspaceId).length > DEFAULT_VISIBLE_SESSIONS;
 
 /**
- * task-373 / `D-1228` + `D-1236`：独立会话分组（无工作区）。
+ * 独立会话分组（无工作区）。
  *
- * <p>三条裁定：命名「独立会话」；**为 0 隐藏分组**；**位置在最上**（`D-1754` ③，用户 2026-11-17
- * 裁定「上提」，该条明写作废 `D-1221` ①「位置：列表末尾」；其余三条硬约束继续有效）。它不属于任何
- * 工作区，所以不参与按组懒加载 —— 一个用户只有一份，首屏一次请求就够（要知道有没有，
+ * <p>三条约束：命名「独立会话」；为 0 时隐藏分组；位置在最上。它不属于任何工作区，
+ * 所以不参与按组懒加载 —— 一个用户只有一份，首屏一次请求就够（要知道有没有，
  * 才能决定渲不渲染）。</p>
  *
- * <p>读失败时**仍然渲染分组**并给重试：静默隐藏会把「读失败」伪装成「你没有独立会话」。</p>
+ * <p>读失败时仍然渲染分组并给重试：静默隐藏会把「读失败」伪装成「你没有独立会话」。</p>
  */
 const standaloneExpanded = ref(true);
 const standaloneLoading = ref(false);
@@ -215,7 +213,7 @@ async function loadStandalone(): Promise<void> {
     try {
         await sessionStore.loadWorkspacelessSessions();
     } catch (cause) {
-        // task-846：左栏错误行同样只给本地化文案 + 稳定错误码，不直出 CP 英文 detail。
+        // 左栏错误行同样只给本地化文案与稳定错误码，不直出 CP 英文 detail。
         standaloneError.value = causeErrorToastText(t, cause, t("sidebar.standaloneFailed"));
         logger.error("Load standalone sessions failed", cause);
     } finally {
@@ -242,13 +240,13 @@ const hasAnyVisibleSession = computed(
 );
 
 /**
- * task-172 / `DSD-1464`：左栏**当前渲染**的会话行总数（Sidebar 的会话区头计数只读这一个值）。
+ * 左栏当前渲染的会话行总数（Sidebar 的会话区头计数只读这一个值）。
  *
- * <p>纯派生：不取数、不改状态，逐条镜像本模板的分支条件 —— 只有「真的渲染出 `SessionList`
- * 的那几支」才计行，所以：① 顶层四块（loading / error / 无工作区且无独立会话 / 搜索零命中）
+ * <p>纯派生：不取数、不改状态，逐条镜像本模板的分支条件 —— 只有真的渲染出 `SessionList`
+ * 的那几支才计行，所以：① 顶层四块（loading / error / 无工作区且无独立会话 / 搜索零命中）
  * 一行都不渲染 ⇒ 0；② 独立会话区仅在 `standaloneExpanded` 且非 loading/error 时计
- * `visibleStandalone`；③ 每个工作区分组仅在**已展开**且非 loading/error 时计
- * `visibleSessions(ws)` —— 折叠（包括「展开过、现在折叠」）的行**不算**，否则区头数字
+ * `visibleStandalone`；③ 每个工作区分组仅在已展开且非 loading/error 时计
+ * `visibleSessions(ws)` —— 折叠（包括「展开过、现在折叠」）的行不算，否则区头数字
  * 与列表里看得见的行对不上，而这个数字存在的意义就是「可核」。</p>
  */
 const renderedSessionCount = computed(() => {
@@ -266,7 +264,7 @@ const renderedSessionCount = computed(() => {
     for (const workspace of orderedWorkspaces.value) {
         if (!isExpanded(workspace.id)) continue;
         if (loadingGroups.value[workspace.id] || failedGroups.value[workspace.id]) continue;
-        // task-1432：列表已按 7 条默认值截断 ⇒ 计数同源，否则「数字 > 看得见的行」。
+        // 列表已按 7 条默认值截断 ⇒ 计数同源，否则「数字 > 看得见的行」。
         total += limitedSessions(workspace.id).length;
     }
     return total;
@@ -306,11 +304,11 @@ async function loadWorkspaces(): Promise<void> {
 }
 
 /**
- * 拉某组会话。**命中缓存 ⇒ 0 请求**（「折叠再展开不重拉」的判据落在这个 early return）。
+ * 拉某组会话。命中缓存 ⇒ 0 请求（「折叠再展开不重拉」的判据落在这个 early return）。
  *
- * <p>task-937 / R74：默认路径保留缓存短路，但**读面不再把「列表非空」当成「不必重读」**——
- * 写动作（创建/改名/删除/发送）成功后 `sessionStore.readRevision` 会推进，`force = true`
- * 越过两处短路重读一次。派生字段（标题/成员）因此同动作内更新，不需要整页刷新。</p>
+ * <p>默认路径保留缓存短路，但读面不把「列表非空」当成「不必重读」：写动作（创建、改名、删除、
+ * 发送）成功后 `sessionStore.readRevision` 会推进，`force = true` 越过两处短路重读一次。
+ * 派生字段（标题、成员）因此同动作内更新，不需要整页刷新。</p>
  */
 async function ensureGroup(workspaceId: string, force = false): Promise<void> {
     if (failedGroups.value[workspaceId] || loadingGroups.value[workspaceId]) return;
@@ -405,7 +403,7 @@ watch(
     (workspaceId, previousWorkspaceId) => {
         if (!workspaceId) return;
         if (!isExpanded(workspaceId)) expanded.value = [...expanded.value, workspaceId];
-        // task-937 / R74：新建工作区成功后 `auth.workspace` 先切成新 id、列表却还是旧的
+        // 新建工作区成功后 `auth.workspace` 先切成新 id、列表却还是旧的
         // （创建动作只写了表单 store）。这里把「当前工作区不在列表里」当作写后失效信号，
         // 同动作内重读列表 —— 侧栏不再需要整页刷新才出现新工作区。
         if (!workspaces.value.some((item) => item.id === workspaceId)) {
@@ -419,11 +417,11 @@ watch(
 );
 
 /**
- * task-937 / R74：写后失效的统一订阅点。
+ * 写后失效的统一订阅点。
  *
  * <p>`sessionStore.readRevision` 由写动作或写后定向读回推进（见 `stores/session.ts` 的
- * `invalidateReadViews`）。这里**强制**重读当前组与独立会话投影，绕开 `ensureGroup` 的
- * 「非空即不读」缓存短路；别组仍按展开态懒加载，缓存命中不重拉（D-1206 判据②不变）。</p>
+ * `invalidateReadViews`）。这里强制重读当前组与独立会话投影，绕开 `ensureGroup` 的
+ * 「非空即不读」缓存短路；别组仍按展开态懒加载，缓存命中不重拉。</p>
  */
 watch(
     () => sessionStore.readRevision,
@@ -473,7 +471,7 @@ defineExpose({
     isExpanded,
     standaloneExpanded,
     loadStandalone,
-    // task-172 / `DSD-1464`：左栏会话区头的计数源（纯派生读数，见上面的注释）。
+    // 左栏会话区头的计数源（纯派生读数，见上面的注释）。
     renderedSessionCount,
 });
 </script>
@@ -502,7 +500,7 @@ defineExpose({
             </button>
         </div>
 
-        <!-- 空态一：一个分组都没有（不是「没选工作区」—— `D-1206` 废掉了那个态）。 -->
+        <!-- 空态一：一个分组都没有（不是「没选工作区」，那个态不存在）。 -->
         <div
             v-else-if="!hasWorkspace && !showStandalone"
             data-testid="sidebar-empty-no-workspace"
@@ -556,8 +554,7 @@ defineExpose({
                     {{ t("common.retry") }}
                 </button>
             </div>
-            <!-- task-373 / `D-1236`：独立会话**在最上** —— `D-1754` ③（用户 2026-11-17 裁定「上提」，
-                 该条明写作废 `D-1221` ①「位置：列表末尾」）。为 0 隐藏；读失败仍渲染 + 重试。 -->
+            <!-- 独立会话在最上；为 0 时隐藏；读失败仍渲染并给重试。 -->
             <section v-if="showStandalone" data-testid="sidebar-standalone-group" class="mb-1">
                 <div class="flex items-center gap-1">
                     <button
@@ -613,9 +610,8 @@ defineExpose({
                         </button>
                     </div>
                     <!--
-                        task-152（`D-1221` ④）：独立会话区是**全侧栏唯一**的可拖区域。
-                        搜索态传 `!isSearching` ⇒ 过滤后的子集不参与排序，避免把不可见的行
-                        从顺序里抹掉（`orderPure.moveInList` 的口径）。
+                        独立会话区是全侧栏唯一的可拖区域。搜索态传 `!isSearching` ⇒ 过滤后的
+                        子集不参与排序，避免把不可见的行从顺序里抹掉（`orderPure.moveInList` 的口径）。
                     -->
                     <SessionList
                         v-else-if="visibleStandalone.length"
@@ -636,10 +632,9 @@ defineExpose({
                 class="mb-1"
             >
                 <!--
-                    task-1432 B：工作区行只留折叠箭头 —— 箭头已经表达「可折叠」，再加文件夹图标
-                    是同一层级的第二个视觉信号（用户：「前面有箭头了，再加个 icon 这 UI 视觉重复了」）。
-                    task-1441：工作区行「＋新建会话」改为常显但低调（opacity-70，与 ⋯ 同档）——
-                    新建是最高频动作，hover-only 伤发现性与触摸；aria-label 仍带对象名。
+                    工作区行只留折叠箭头：箭头已经表达「可折叠」，再加文件夹图标是同一层级的第二个
+                    视觉信号。「＋新建会话」常显但低调（opacity-70，与 ⋯ 同档）—— 新建是最高频动作，
+                    hover-only 伤发现性与触摸；aria-label 仍带对象名。
                 -->
                 <div class="flex items-center gap-1">
                     <button
@@ -677,9 +672,9 @@ defineExpose({
                         <Plus class="size-3.5" aria-hidden="true" />
                     </button>
                     <!--
-                        task-89 ③：工作区行也有常驻可见的 ⋯（此前只有「+」= 新建会话）。
-                        配置类动作都指向**该工作区自己的**设置页/成员页；跨工作区时先写 tab 上下文，
-                        否则写请求会落到当前工作区（与 openForeignSession 同一判据）。
+                        工作区行也有常驻可见的 ⋯。配置类动作都指向该工作区自己的设置页或成员页；
+                        跨工作区时先写 tab 上下文，否则写请求会落到当前工作区（与 openForeignSession
+                        同一判据）。
                     -->
                     <DropdownMenu>
                         <DropdownMenuTrigger as-child>
@@ -693,7 +688,7 @@ defineExpose({
                                 <MoreHorizontal class="size-4" aria-hidden="true" />
                             </button>
                         </DropdownMenuTrigger>
-                        <!-- task-1446：对齐左栏面板 —— p-1.5、32px 行、rounded-lg、gap-2、图标 muted。 -->
+                        <!-- 对齐左栏面板：p-1.5、32px 行、rounded-lg、gap-2、图标 muted。 -->
                         <DropdownMenuContent align="end" class="w-56 p-1.5">
                             <DropdownMenuItem
                                 :data-testid="`sidebar-workspace-more-settings-${workspace.id}`"
@@ -774,7 +769,7 @@ defineExpose({
                             :sessions="limitedSessions(workspace.id)"
                             @select-foreign-session="openForeignSession(workspace, $event)"
                         />
-                        <!-- task-1432 B：每个工作区各自的 7 条上限；分页读数与计数同源。 -->
+                        <!-- 每个工作区各自的 7 条上限；分页读数与计数同源。 -->
                         <WorkspaceGroupSessionPager
                             :workspace-id="workspace.id"
                             :visible="showsSessionPager(workspace.id)"

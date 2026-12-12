@@ -18,7 +18,7 @@ import {
 } from "./ensureProviderBinding";
 
 /**
- * task-1741: Agent-Run model guard.
+ * Agent-Run model guard.
  *
  * <p>The Session is never a model-binding subject. Plain messages bypass this composable entirely;
  * an addressed Agent is checked against its own `defaultModelProvider/defaultModelName`. When that
@@ -268,10 +268,9 @@ export function useChatProviderBinding(opts: {
     }
 
     /**
-     * task-2284: the failed message itself is the replay source. The caller passes the
-     * exact durable content/delivery; after auto-bind (or an already-ready Agent) the
-     * same send is replayed once. If the profile cannot supply a candidate, the guide
-     * stays open instead of retrying forever.
+     * The failed message itself is the replay source. The caller passes the exact durable
+     * content/delivery; after auto-bind (or an already-ready Agent) the same send is replayed once.
+     * If the profile cannot supply a candidate, the guide stays open instead of retrying forever.
      */
     async function repairProviderForRequest(request: {
         prompt: string;

@@ -24,7 +24,7 @@ function participant(
 }
 
 /**
- * task-2197: an untouched composer omits `toParticipantIds` so CP applies the Session's default TO
+ * an untouched composer omits `toParticipantIds` so CP applies the Session's default TO
  * (never a role); an explicit clear is `[]`, and an `@Agent` token enters TO.
  */
 describe("useRecipientTargets default TO", () => {

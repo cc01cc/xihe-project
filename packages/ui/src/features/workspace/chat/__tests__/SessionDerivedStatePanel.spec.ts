@@ -3,7 +3,7 @@ import { mount } from "@vue/test-utils";
 import SessionDerivedStatePanel from "../components/SessionDerivedStatePanel.vue";
 import { i18n } from "../../../../i18n";
 
-describe("SessionDerivedStatePanel (PLAN-0408 T3.1)", () => {
+describe("SessionDerivedStatePanel", () => {
     it("shows active and terminal children separately and uses a generic label for a hidden name", () => {
         const wrapper = mount(SessionDerivedStatePanel, {
             props: {

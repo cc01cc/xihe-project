@@ -1,12 +1,11 @@
 /**
- * task-188 S2（MVP⑤）：TeamBoard 口径 SSOT —— wire 类型之外的**全部判定只许出现在本文件**
- * （组件/ store 不复制第二份；纯函数层先例：delegationGraph.ts / runView.ts）。
+ * TeamBoard 口径 SSOT —— wire 类型之外的全部判定只许出现在本文件
+ * （组件与 store 不复制第二份；纯函数层先例：delegationGraph.ts / runView.ts）。
  *
- * <p>契约 = ui-1/cp-1 W0 对齐读面（api.ts ApiTeamTask 14 字段，含 teamRootSessionId ——
- * 挡「非本队任务」必需）。ETA 字段确认无 schema 列，本层不做。</p>
+ * <p>契约见 `spec/session/team-tasks.md`：读面字段与 `ApiTeamTask` 对齐，含 teamRootSessionId ——
+ * 挡「非本队任务」必需。ETA 没有 schema 列，本层不做。</p>
  *
- * <p>纪律（settings-ui-issue-inventory ⑨ 类 + WorkspaceSkillsPanel 硬口径同源）：fail-closed —
- * 形状破坏行丢弃并计数；UI 再挡一层（foreign/deleted），挡了要记日志。</p>
+ * <p>纪律：fail-closed —— 形状破坏行丢弃并计数；UI 再挡一层（foreign/deleted），挡了要记日志。</p>
  */
 import type { ApiTeamTask } from "../../../composables/api";
 
@@ -16,7 +15,7 @@ export type TeamTaskWire = ApiTeamTask;
 export const TEAM_TASK_STATUSES = ["pending", "in_progress", "completed", "deleted"] as const;
 export type TeamTaskStatus = (typeof TEAM_TASK_STATUSES)[number];
 
-/** 行展示态：pending + !ready = blocked（琥珀），与方案 §2.2 映射表一一对应。 */
+/** 行展示态：pending + !ready = blocked（琥珀），任务板与会话板共用这一份映射。 */
 export type TeamBoardDisplayStatus = "pending" | "blocked" | "in_progress" | "completed";
 
 /** 状态点色只在 teamTasks.ts 定义；任务面板与会话板共用这一份。 */

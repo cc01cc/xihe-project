@@ -1,6 +1,6 @@
 /**
  * composer 的收件人状态：TO 多选、CC 旁听、`@` 自动入抄送与普通消息提示。
- * 来源：InputArea.vue（task-1584 结构拆分，三态 wire 契约与解析规则原样搬迁）。
+
  */
 import { computed, ref, watch, type ComputedRef } from "vue";
 import type { SessionParticipantView } from "../../../../../types/participant";
@@ -51,7 +51,7 @@ export function useRecipientTargets(deps: {
             .filter((c) => activeToTargetIds.value.includes(c.participantId))
             .map((c) => c.displayName),
     );
-    // task-450（D-1273）：清空 chips 必须显式发 []（省略该键 = 旧单响应者路径，CP 会照常 fanOut）。
+    // 清空 chips 必须显式发 []：省略该键等于没提收件人，CP 会照常 fanOut。
     const toTargetsTouched = ref(false);
     /** 手动移除过的自动 TO：文本里还挂着这个 @Agent 时不再自动加回。 */
     let toSuppressed = new Set<string>();
@@ -202,7 +202,7 @@ export function useRecipientTargets(deps: {
      * 词边界、名称贪婪最长匹配、后跟空白/结尾、重名歧义不落座、`@all` 不收），命中且未停用
      * 的参与者自动加入抄送 chips；文本里 @ 的用法不受影响。
      *
-     * <p>task-115：**镜像面不止解析算法，还包括喂给算法的名册**。CP 在 `ChatController.mentionRoster`
+     * <p>镜像面不止解析算法，还包括喂给算法的名册。CP 在 `ChatController.mentionRoster`
      * 里先剔掉调用者自己那一行（`isSelfPrincipal`）。所以这里对齐的是**输入名册**：匹配规则
      * 一行未动，也不在结果上打补丁。</p>
      */
@@ -269,7 +269,7 @@ export function useRecipientTargets(deps: {
     }
 
     /**
-     * task-2197: an `@Agent` is a TO target; a human mention keeps the existing notify-only CC
+     * An `@Agent` is a TO target; a human mention keeps the notify-only CC
      * meaning. The same token is never added to both: TO wins for Agents.
      */
     function syncMentionsToTargets(text: string): void {

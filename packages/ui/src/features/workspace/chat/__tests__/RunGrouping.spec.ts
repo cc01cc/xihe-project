@@ -7,7 +7,7 @@ import type { Message, SessionRunSummary } from "../../../../types";
 import { revealPromptsForCollapsedRuns } from "../composables/useChatMessages";
 
 /**
- * PLAN-0659 T1.1：run 分组渲染（两 run 各自分组 + 行归属 + 失败 run 默认折叠 + 单 run 单容器）。
+ * run 分组渲染（两 run 各自分组 + 行归属 + 失败 run 默认折叠 + 单 run 单容器）。
  * 只钉分组结构（DOM/testid），消息内部渲染用 stub；身份断言只认 `data-run-id` 全文。
  */
 const i18n = createI18n({
@@ -15,7 +15,7 @@ const i18n = createI18n({
     locale: "zh",
     messages: {
         zh: {
-            // T1.3 接上后 MessageList 会为每条消息解析投递语义（显示名 fallback 走这个 key）；
+            // 接上后 MessageList 会为每条消息解析投递语义（显示名 fallback 走这个 key）；
             // 本 spec 只钉分组结构，但保留该 key 以免 intlify 缺键告警淹没输出。
             workspace: { participantUnknownName: "未知用户" },
             chat: {
@@ -23,7 +23,7 @@ const i18n = createI18n({
                 runHeader: { toggle: "展开或折叠 run {run}" },
                 followUpStatusCompleted: "已完成",
                 followUpStatusFailed: "失败",
-                // BL-406：折叠 run 的摘要行也要渲染终态芯片，文案走同一 resolver。
+                // 折叠 run 的摘要行也要渲染终态芯片，文案走同一 resolver。
                 followUpStatusCancelled: "已取消",
                 derivedStateOutcome: { partial: "部分完成" },
                 streamErrorGeneric: "本次运行未能完成，请重试",
@@ -92,7 +92,7 @@ function mountList(messages: Message[], runs: SessionRunSummary[]) {
 
 setActivePinia(createPinia());
 
-describe("MessageList run grouping (PLAN-0659 T1.1)", () => {
+describe("MessageList run grouping", () => {
     it("groups two runs under their own headers, keeping run-id identity", () => {
         const wrapper = mountList(
             [
@@ -259,9 +259,9 @@ describe("MessageList run grouping (PLAN-0659 T1.1)", () => {
     });
 
     it("keeps two fan-out runs apart even though their origin values differ (scheduled wake)", () => {
-        // PLAN-0665 M1 真栈实测（2026-11-05）：TO 双目标消息派生出两条 run ——
-        //   首条（用户提交）：origin = user_submission
-        //   派生（wake 载体）：origin = scheduled（wake 的既有分类，不是 user_submission）
+        // 真栈实测（2026-11-05）：TO 双目标消息派生出两条 run ——
+        //  首条（用户提交）：origin = user_submission
+        //  派生（wake 载体）：origin = scheduled（wake 的既有分类，不是 user_submission）
         // 两者 trigger_source 都是 user、parent_run_id 都是 NULL。所以"按 origin 分组"会拆错/并错：
         // 分组只认 runId / durable delivery；origin 不同也不能合并，相同也不能合并。
         const groupA = runSummary(RUN_A, "succeeded", "success");

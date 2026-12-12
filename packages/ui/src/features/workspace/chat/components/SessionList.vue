@@ -35,9 +35,9 @@ const props = withDefaults(
         sessions?: Session[] | null;
         /** 这份列表属于哪个工作区（判只读、判 tab 上下文切换）。 */
         workspaceId?: string | null;
-        /** task-373：独立会话分组（无工作区）——只读快照 + 独立会话路由。 */
+        /** 独立会话分组（无工作区）—— 只读快照加独立会话路由。 */
         standalone?: boolean;
-        /** task-152：是否允许用户排序；默认 false，搜索态父层必须传 false。 */
+        /** 是否允许用户排序；默认 false，搜索态父层必须传 false。 */
         sortable?: boolean;
         /** 用户顺序；父层读存储，本组件只投影、不持久化。 */
         order?: string[];
@@ -48,7 +48,7 @@ const props = withDefaults(
 const emit = defineEmits<{
     "new-session": [];
     "select-foreign-session": [id: string];
-    /** task-152：拖拽/键盘产生的新顺序（顶层 id）；由父层负责写盘。 */
+    /** 拖拽或键盘产生的新顺序（顶层 id）；由父层负责写盘。 */
     reorder: [next: string[]];
 }>();
 const listSessions = computed<Session[]>(() => props.sessions || sessionStore.sessions);
@@ -58,7 +58,7 @@ const isForeignGroup = computed(
 /** 别组快照与独立会话都不可就地写：写入走的是 tab 工作区上下文，会打到别处。 */
 const canMutate = computed(() => !isForeignGroup.value && !props.standalone);
 /**
- * task-1432 B：时间桶（今天/昨天/更早）已取消 —— 会话在工作区分组内按最近更新排序，
+ * 会话在工作区分组内按最近更新排序，不按时间桶分组；
  * 长度控制由父层的「默认 7 条 + 展开更多」承担。
  */
 const orderedSessions = computed<Session[]>(() => {
@@ -67,7 +67,7 @@ const orderedSessions = computed<Session[]>(() => {
     return [...list].sort((a, b) => (b.updatedAt ?? "").localeCompare(a.updatedAt ?? ""));
 });
 
-/* task-152：独立会话顺序只存顶层 session id；未知 id 落最前；子行随父整块移动。 */
+/* 独立会话顺序只存顶层 session id；未知 id 落最前；子行随父整块移动。 */
 /** `aria-live` 的播报文本；先清空再写，重复按同一个键也要重播。 */
 const orderAnnouncement = ref("");
 /**
@@ -207,7 +207,7 @@ const pendingDeleteSession = computed(
 );
 
 function handleSelect(id: string) {
-    // 独立会话：没有工作区可切，直接进独立会话页（task-373 / `D-1228`）。
+    // 独立会话：没有工作区可切，直接进独立会话页。
     if (props.standalone) {
         sessionStore.selectSession(id);
         void router.push(standaloneChatPath(id));
@@ -226,8 +226,8 @@ function handleSelect(id: string) {
 
 function handleRename(id: string, title: string) {
     sessionStore.renameSession(id, title).catch((cause) => {
-        // task-45：`ApiError.message` 就是 CP detail（或 `API error <status>`），直接当文案用
-        // 等于英文 detail 直出 ⇒ 走统一入口取可读文案，原文交给下面那行 logger。
+        // `ApiError.message` 就是 CP detail（或 `API error <status>`），直接当文案用等于英文
+        // detail 直出 ⇒ 走统一入口取可读文案，原文交给下面那行 logger。
         const message = presentCauseError(t, cause, t("sidebar.renameFailed")).copy;
         logger.error("Rename session failed", cause);
         toast.error(message);
@@ -240,7 +240,7 @@ function handleDelete(id: string) {
 
 const terminalRunStatuses = new Set(["succeeded", "failed", "partial", "ambiguous", "cancelled"]);
 
-// ---- PLAN-0655 T1.5: delegation tree + read-only budget chips ------------------------------
+// ---- Delegation tree + read-only budget chips ----------------------------------------------
 /** Delegated children grouped under their parent session (children may live in any time group). */
 const childrenByParent = computed(() => {
     const map = new Map<string, Session[]>();
@@ -376,7 +376,7 @@ async function handleFork(id: string) {
         pendingForkKeys.delete(keyScope);
         toast.success(t("sidebar.forkCreated"));
     } catch (cause) {
-        // task-45：toast 面只给可读文案（改前会直出 `CODE: english detail`）。原有 logger 保留。
+        // toast 面只给可读文案，不直出 `CODE: english detail`；原文交给 logger。
         const message = presentCauseError(t, cause, t("sidebar.forkFailed")).copy;
         logger.error("Fork Session failed", cause);
         toast.error(message);
@@ -414,7 +414,7 @@ async function confirmDelete() {
         class="px-2 space-y-1"
         :class="standalone && 'flex-1 overflow-y-auto'"
     >
-        <!-- task-152 / D-1221：仅独立会话可排序；task-1432 B：列表作为单个拖拽单元序列。 -->
+        <!-- 仅独立会话可排序；整份列表作为单个拖拽单元序列。 -->
         <VueDraggable
             v-if="sortable"
             :key="keyboardSortRevision"

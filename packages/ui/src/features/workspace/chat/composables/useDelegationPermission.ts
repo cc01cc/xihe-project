@@ -4,16 +4,16 @@ import { api } from "../../../../composables/api";
 import { bareAtom } from "../../../../stores/auth";
 
 /**
- * PLAN-0655 T1.2 — delegation permission gate.
+ * Delegation permission gate.
  *
- * The read side is REAL and capability-atom based: `GET /me/permissions` returns the caller's
- * effective atoms, and the button is enabled iff `SPAWN_AGENT` is among them for this workspace.
- * No role name appears anywhere in this file (permission red line): `AGENT_DELEGATOR` is only one
- * way a human earns that atom, never the test.
+ * The read side is capability-atom based: `GET /me/permissions` returns the caller's effective
+ * atoms, and the button is enabled iff `SPAWN_AGENT` is among them for this workspace. No role name
+ * appears anywhere in this file (permission red line): `AGENT_DELEGATOR` is only one way a human
+ * earns that atom, never the test.
  *
  * Fail closed: an unreadable permission surface greys the button — it can never enable itself.
- * T1.4 wires the write side; the server re-evaluates the same atom, so this state decides only
- * grey vs. clickable, never authorization.
+ * The write side is evaluated by the server against the same atom, so this state decides only grey
+ * vs. clickable, never authorization.
  *
  * @param workspaceId the workspace the composer is speaking in (the atom is workspace-scoped)
  */
@@ -37,7 +37,7 @@ export function useDelegationPermission(workspaceId: () => string) {
         try {
             const self = await api.getSelfPermissions(),
                 workspace = self.workspaces?.find((row) => row.workspaceId === target),
-                // task-905: CP returns canonical `action:` names; normalize once at this read
+                // CP returns canonical `action:` names; normalize once at this read
                 // boundary into a Set (mirrors the auth store) instead of per-call-site compares.
                 atoms = new Set(
                     (workspace?.permissions ?? [])

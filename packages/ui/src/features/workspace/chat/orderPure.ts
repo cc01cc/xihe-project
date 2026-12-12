@@ -1,16 +1,16 @@
 /**
- * task-152 / `D-1221` ④：独立会话列表的**用户可控顺序**（L3）——纯函数侧。
+ * 独立会话列表的用户可控顺序（纯函数侧）。
  *
  * <p>只被 `components/SessionList.vue` 与其单测使用；持久化读写仍在
- * `composables/useWorkspaceLayout.ts`（单一 writer，`D-1222` ⑥）。</p>
+ * `composables/useWorkspaceLayout.ts`（唯一 writer）。</p>
  *
- * <p><b>三条纪律</b>（卡面判据 3/4/6 的纯函数侧）：</p>
+ * <p><b>三条纪律</b>：</p>
  * <ul>
- *   <li>顺序只存 **id 数组**、在读侧投影：`replaceFromServer` 会全量替换会话数组
- *       （`stores/session.ts`），把顺序存在组件里每次刷新/SSE 必丢。</li>
- *   <li>**未知 id 落最前**（= 最近在上），不是追加末尾 —— 追加末尾会把新会话压到
+ *   <li>顺序只存 id 数组、在读侧投影：`replaceFromServer` 会全量替换会话数组
+ *       （`stores/session.ts`），把顺序存在组件里每次刷新或 SSE 都会丢。</li>
+ *   <li>未知 id 落最前（= 最近在上），不是追加末尾 —— 追加末尾会把新会话压到
  *       列表底部，与「最近在上」的默认序正相反。</li>
- *   <li>认不出的 id（已删会话 / 换了分组）在写回时**静默丢弃**：不报错、不阻塞，
+ *   <li>认不出的 id（会话已删、换了分组）在写回时静默丢弃：不报错、不阻塞，
  *       也不留垃圾越滚越长。</li>
  * </ul>
  */

@@ -40,7 +40,7 @@ afterEach(() => {
     toastSuccess.mockClear();
 });
 
-describe("SessionList parent-child deletion warning (PLAN-0408 T3.2)", () => {
+describe("SessionList parent-child deletion warning", () => {
     it("warns that spawned children continue, and deletes only after confirmation", async () => {
         setActivePinia(createPinia());
         const sessionStore = useSessionStore();
@@ -187,7 +187,7 @@ describe("SessionList current-session fork action", () => {
         };
 
         await clickFork();
-        // task-45：toast 只给可读文案（改前 `toHaveBeenCalledWith("CODE: english detail")`
+        // toast 只给可读文案（改前 `toHaveBeenCalledWith("CODE: english detail")`
         // 把「英文码 + 英文兜底」钉成了契约）。
         const forkErrorText = String(toastError.mock.calls[0]?.[0] ?? "");
         expect(forkErrorText).not.toContain("IDEMPOTENCY_REQUEST_IN_PROGRESS");
@@ -212,7 +212,7 @@ describe("SessionList current-session fork action", () => {
     });
 });
 
-describe("SessionList delegation tree (PLAN-0655 T1.5)", () => {
+describe("SessionList delegation tree", () => {
     const PARENT_ID = "11111111-1111-4111-8111-111111111111";
     const DELEGATED_ID = "22222222-2222-4222-8222-222222222222";
 
@@ -301,9 +301,9 @@ describe("SessionList delegation tree (PLAN-0655 T1.5)", () => {
         wrapper.unmount();
     });
 
-    // PLAN-0668 T2.4：三处消费点（会话树层级 / 委派徽标 / DAG 数据源）必须从
+    // 三处消费点（会话树层级 / 委派徽标 / DAG 数据源）必须从
     // api.getSessions 的真实投影链路拿到 lineage，而不是靠测试直接塞 store 状态。
-    it("keeps the api projection → session tree chain for delegated children (PLAN-0668 T2.4)", async () => {
+    it("keeps the api projection → session tree chain for delegated children", async () => {
         const wire = {
             sessions: [
                 {
@@ -367,15 +367,15 @@ describe("SessionList delegation tree (PLAN-0655 T1.5)", () => {
 });
 
 /**
- * task-906：真栈读数里「`aria-current="page"` 落在 XIHE-E2E-SPAWN…」并不是子会话抢高亮 ——
- * 父会话建出来叫「未命名会话」，CP 按 `D-1866`/`SessionTitleDeriver` 从首条用户消息派生标题，
+ * 真栈读数里「`aria-current="page"` 落在 XIHE-E2E-SPAWN…」并不是子会话抢高亮 ——
+ * 父会话建出来叫「未命名会话」，CP 的 `SessionTitleDeriver` 从首条用户消息派生标题，
  * 子会话又继承父标题 ⇒ 父行与子行的可见标题**逐字相同**，光看标题分不出哪一行是高亮行。
  *
  * <p>本组钉的是组件侧的判据：高亮只认 `sessionStore.currentSessionId` 这一处
  * （`rowProps` 与 `v-else` 分支同源），子行即使与父行同名也不得抢。若哪天有人把「最近活动」
  * 或父子关系塞进高亮判定，这两条立即红。</p>
  */
-describe("SessionList aria-current 只认当前会话（task-906）", () => {
+describe("SessionList aria-current 只认当前会话", () => {
     const PARENT = "66666666-6666-4666-8666-666666666666";
     const CHILD = "77777777-7777-4777-8777-777777777777";
     const OTHER = "88888888-8888-4888-8888-888888888888";
@@ -445,14 +445,14 @@ describe("SessionList aria-current 只认当前会话（task-906）", () => {
 });
 
 /**
- * task-152 / `D-1221` ④：独立会话（L3）的可排序能力 —— 卡面判据 1/4/6 的组件侧。
+ * 独立会话行的可排序能力 —— 组件侧判据。
  *
- * <p>只钉三件事：① `sortable` 默认关时**不产生任何新 DOM**（判据 1 的形态：L2 零变化）；
+ * <p>只钉三件事：① `sortable` 默认关时**不产生任何新 DOM**（未启用排序时列表零变化）；
  * ② `order` 投影与「未知 id 落最前」；③ 子行随父（一个拖拽单元 = 父行 + 其子行）。</p>
  *
  * <p>真拖拽由 e2e 钉（jsdom 没有布局，Sortable 的落点计算不成立）；这里只验数据与结构。</p>
  */
-describe("SessionList 独立会话排序（task-152）", () => {
+describe("SessionList 独立会话排序", () => {
     function session(id: string, title: string, kind = "CHAT", spawnedFromSessionId?: string) {
         return {
             id,
@@ -480,7 +480,7 @@ describe("SessionList 独立会话排序（task-152）", () => {
             .map((row) => row.attributes("aria-label")!);
     }
 
-    it("sortable 默认关 ⇒ 不产生任何新 DOM（L2 零变化，判据 1）", () => {
+    it("sortable 默认关 ⇒ 不产生任何新 DOM（列表零变化）", () => {
         const wrapper = mountList({ sessions: [session("a", "A"), session("b", "B")] });
         expect(wrapper.findAll("[data-session-id]")).toHaveLength(0);
         expect(wrapper.findAll('[data-testid="session-order-status"]')).toHaveLength(0);

@@ -1,5 +1,5 @@
 /**
- * task-2187：审批「参数预览」的可读投影。
+ * 审批「参数预览」的可读投影。
  *
  * <p>CP 把参数序列化成 `{"tool":…,"arguments":{…}}` 文本（`ApprovalService.gateDetailsPreview`）。
  * 直接渲染这段文本会把 `cwd:null`、`rootId:null`、`cwd:"."` 这类线协议字面量当成业务语义。
@@ -91,7 +91,7 @@ export function presentApprovalDetails(details = ""): ApprovalDetailsPresentatio
 }
 
 /**
- * task-2283: one readable first-screen target. This is deliberately a narrow projection of
+ * One readable first-screen target. This is deliberately a narrow projection of
  * well-known argument keys, never a JSON dump. Unknown shapes return an empty string so the
  * caller can render an explicit "not provided" placeholder instead of hiding the column.
  */
