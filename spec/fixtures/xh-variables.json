@@ -1,7 +1,6 @@
 {
   "contract": "xh-variables",
   "version": 2,
-  "plan": "PLAN-0632 Gate G-0",
   "purpose": "Single machine-readable source for the ${xh.*} request-template slot set and its substitution/validation semantics. Both sides read THIS file in their tests: Agent (packages/agent/.../llm/api_request.py VARIABLES + render_request) and Control Plane (ApiRequestValidator SCALARS + publish validation). Adding, renaming or re-classifying a slot on one side only turns both suites red.",
   "owners": {
     "agent": "packages/agent/src/xihe_agent/llm/api_request.py",
@@ -48,19 +47,19 @@
       "name": "skill_catalog",
       "type": "str",
       "cpClass": "scalar",
-      "producerPlan": "0628",
+      "producer": "skills-listing",
       "agentDefault": "",
       "sampleValue": "SKILLS",
-      "description": "Model-visible skill catalog block. Content is produced by the skills listing component (PLAN-0628); until that producer lands the Agent supplies an empty string, which renders as an empty block. An empty block means 'no catalog available', it is never a licence to silently drop the slot."
+      "description": "Model-visible skill catalog block, produced by the skills listing component. An empty value renders as an empty block, meaning 'no catalog available'; it is never a licence to silently drop the slot."
     },
     {
       "name": "agent_memory",
       "type": "str",
       "cpClass": "scalar",
-      "producerPlan": "0629",
+      "producer": "memory-component",
       "agentDefault": "",
       "sampleValue": "MEMORY",
-      "description": "Model-visible agent memory block. Content is produced by the memory component (PLAN-0629); until that producer lands the Agent supplies an empty string (same rule as skill_catalog)."
+      "description": "Model-visible agent memory block, produced by the memory component. An empty value follows the same rule as skill_catalog."
     },
     {
       "name": "model",
@@ -76,7 +75,7 @@
       "type": "str",
       "cpClass": "rag",
       "sampleValue": "RAG",
-      "position": "RAG data-role content / tool_result only (PLAN-0416 whitelist)",
+      "position": "RAG data-role content / tool_result only",
       "description": "Retrieved context; placement is restricted to the frozen RAG path whitelist."
     },
     {

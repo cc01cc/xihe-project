@@ -55,13 +55,13 @@ def test_agent_registry_matches_shared_fixture() -> None:
 
 
 def test_new_slots_are_declared_scalars() -> None:
-    """G-0's two slots exist, are plain strings, and carry their producer plan."""
+    """The two model-visible slots exist, are plain strings, and name their producer."""
 
-    for name, producer in (("skill_catalog", "0628"), ("agent_memory", "0629")):
+    for name, producer in (("skill_catalog", "skills-listing"), ("agent_memory", "memory-component")):
         assert name in VARIABLES, f"{name} must be a model-visible slot, not a side channel"
         assert VARIABLES[name] is str
         assert SLOTS[name]["cpClass"] == "scalar", "CP mirror lives in ApiRequestValidator.SCALARS"
-        assert SLOTS[name]["producerPlan"] == producer
+        assert SLOTS[name]["producer"] == producer
 
 
 def test_chat_sender_declares_a_value_for_every_unproduced_slot() -> None:

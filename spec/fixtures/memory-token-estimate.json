@@ -1,5 +1,5 @@
 {
-  "$comment": "PLAN-0629 M1-4 cross-language contract: the memory token estimate must be ONE rule on both sides. CP (AgentMemoryInjectionService.estimateTokens) decides how many entries fit into a component's maxTokens; the Agent (context/injection_budget.conservative_token_count) decides how much the run ledger will charge. If the two drift, CP hands over more text than the ledger can pay for. Both test suites read THIS file, so the rule is pinned by machine, not by comments.",
+  "$comment": "Cross-language contract: the memory token estimate must be ONE rule on both sides. CP (AgentMemoryInjectionService.estimateTokens) decides how many entries fit into a component's maxTokens; the Agent (context/injection_budget.conservative_token_count) decides how much the run ledger will charge. If the two drift, CP hands over more text than the ledger can pay for. Both test suites read THIS file, so the rule is pinned by machine, not by comments.",
   "rule": "tokens(text) = 0 if text == '' else max(1, floor(len(text) / 2)), where len(text) counts Unicode code points (Python: len(str); Java: String.codePointCount(0, length), because String.length() counts UTF-16 units and would double a non-BMP character). Integer division of a non-negative operand agrees between Python // and Java /.",
   "cases": [
     { "input": "", "tokens": 0 },
