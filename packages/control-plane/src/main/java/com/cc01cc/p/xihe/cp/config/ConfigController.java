@@ -18,11 +18,7 @@ import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
-import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -37,9 +33,10 @@ import com.cc01cc.p.xihe.cp.workspace.service.WorkspaceService;
 @RestController
 public class ConfigController {
     @org.springframework.beans.factory.annotation.Autowired
-    private com.cc01cc.p.xihe.cp.provider.service.ApiRequestTemplateService apiRequestTemplates;
-    private static final Logger log = LoggerFactory.getLogger(ConfigController.class);
+    com.cc01cc.p.xihe.cp.provider.service.ApiRequestTemplateService apiRequestTemplates;
+    static final Logger log = LoggerFactory.getLogger(ConfigController.class);
     private final ConfigService configService;
+    private ConfigControllerSupport support;
     private final WorkspaceService workspaceService;
     private final ObjectMapper objectMapper;
     private final McpProxyCatalogService mcpProxyCatalogService;
@@ -56,6 +53,13 @@ public class ConfigController {
                             RequesterAuthority requesterAuthority,
                             ConfigBundleService configBundleService) {
         this.configService = configService;
+        this.support = new ConfigControllerSupport(
+                this,
+                configService,
+                workspaceService,
+                objectMapper,
+                mcpProxyCatalogService,
+                contextTemplateService);
         this.workspaceService = workspaceService;
         this.objectMapper = objectMapper;
         this.mcpProxyCatalogService = mcpProxyCatalogService;
@@ -64,8 +68,8 @@ public class ConfigController {
         this.requesterAuthority = requesterAuthority;
         this.configBundleService = configBundleService;
     }
-    private static final Set<String> ADMIN_ONLY_READ_DOMAINS = Set.of("agent-config");
-    private boolean canReadInstanceContent() {
+    static final Set<String> ADMIN_ONLY_READ_DOMAINS = Set.of("agent-config");
+    boolean canReadInstanceContent() {
         return holdsInstanceAtom(ToolFaceRegistry.ACTION_READ_INSTANCE_CONTENT);
     }
     private boolean canViewSecretContent() {
@@ -78,7 +82,7 @@ public class ConfigController {
     private static final String DOOR_I1 = "i1";
     private static final String DOOR_W1 = "w1";
     private static final String DOOR_H1 = "h1";
-    private boolean holdsWorkspaceAtom(String gate, String actionClass, String wsId) {
+    boolean holdsWorkspaceAtom(String gate, String actionClass, String wsId) {
         UUID subject = currentUserId();
         UUID workspaceId = parseUuid(wsId);
         if (subject != null && workspaceId != null
@@ -91,7 +95,7 @@ public class ConfigController {
                 workspaceId == null ? "-" : workspaceId);
         return false;
     }
-    private String maskIfNotAdmin(String key, String value) {
+    String maskIfNotAdmin(String key, String value) {
         if (value == null || value.isEmpty() || canViewSecretContent()) {
             return value;
         }
@@ -103,7 +107,7 @@ public class ConfigController {
         }
         return value;
     }
-    private static UUID parseUuid(String value) {
+    static UUID parseUuid(String value) {
         if (value == null || value.isBlank()) {
             return null;
         }
@@ -113,42 +117,8 @@ public class ConfigController {
             throw new ConfigService.ConfigAccessException("Invalid identifier: " + value);
         }
     }
-    private static UUID currentUserId() {
+    static UUID currentUserId() {
         return parseUuid(TenantContext.getUserId());
-    }
-    private static String currentWorkspaceId(String headerWorkspaceId, String queryWorkspaceId) {
-        String explicit = headerWorkspaceId != null && !headerWorkspaceId.isBlank()
-                ? headerWorkspaceId
-                : queryWorkspaceId;
-        TenantContext.requireWorkspaceMatches(explicit);
-        String normalized = TenantContext.normalizeWorkspaceId(explicit);
-        return normalized != null ? normalized : TenantContext.getWorkspaceId();
-    }
-    private String requireWorkspaceConfigPath(String pathWorkspaceId) {
-        String wsId = TenantContext.normalizeWorkspaceId(pathWorkspaceId);
-        if (wsId == null) {
-            return null;
-        }
-        String userId = TenantContext.getUserId();
-        if (userId == null) {
-            return null;
-        }
-        workspaceService.requireAccessibleWorkspace(wsId, userId);
-        return wsId;
-    }
-    private ResponseEntity<Map<String, Object>> requireWorkspaceConfigWriter(String wsId) {
-        String role = TenantContext.getWorkspaceRole();
-        if (role != null && WorkspaceWriteGuard.allows(role, WorkspaceWriteGuard.Requirement.READ)
-                && !WorkspaceWriteGuard.allows(role, WorkspaceWriteGuard.Requirement.WRITE)
-                && !WorkspaceWriteGuard.atomsFor(role).isEmpty()) {
-            return ProblemDetailsHandler.problemResponse(HttpStatus.FORBIDDEN, "WORKSPACE_READ_ONLY",
-                    "Viewer cannot modify this workspace");
-        }
-        if (!holdsWorkspaceAtom("h1", ToolFaceRegistry.ACTION_WRITE_WORKSPACE_CONTENT, wsId)) {
-            return ProblemDetailsHandler.problemResponse(HttpStatus.FORBIDDEN, "FORBIDDEN",
-                    "Workspace configuration is not writable by this member");
-        }
-        return null;
     }
     @PreAuthorize("isAuthenticated()")
     @GetMapping("/api/v1/config/{domain}")
@@ -163,8 +133,8 @@ public class ConfigController {
                     HttpStatus.BAD_REQUEST, "INVALID_LAYER",
                     "Workspace config is scoped to /api/v1/workspaces/{workspaceId}/config/{domain}");
         }
-        String wsId = currentWorkspaceId(headerWorkspaceId, queryWorkspaceId);
-        return readConfigView(domain, layer, includeMeta, wsId);
+        String wsId = ConfigControllerSupport.currentWorkspaceId(headerWorkspaceId, queryWorkspaceId);
+        return support.readConfigView(domain, layer, includeMeta, wsId);
     }
     @PreAuthorize("isAuthenticated()")
     @GetMapping("/api/v1/workspaces/{workspaceId}/config/{domain}")
@@ -173,7 +143,7 @@ public class ConfigController {
             @PathVariable String domain,
             @RequestParam(value = "layer", required = false) String layer,
             @RequestParam(value = "includeMeta", defaultValue = "false") boolean includeMeta) {
-        String wsId = requireWorkspaceConfigPath(pathWorkspaceId);
+        String wsId = support.requireWorkspaceConfigPath(pathWorkspaceId);
         if (wsId == null) {
             return ProblemDetailsHandler.workspaceContextRequired();
         }
@@ -185,7 +155,7 @@ public class ConfigController {
                     HttpStatus.BAD_REQUEST, "INVALID_LAYER",
                     "Workspace-scoped config only accepts layer=workspace or layer=merged");
         }
-        return readConfigView(domain, effectiveLayer, includeMeta, wsId);
+        return support.readConfigView(domain, effectiveLayer, includeMeta, wsId);
     }
     @PreAuthorize("isAuthenticated()")
     @GetMapping("/api/v1/workspaces/{workspaceId}/config/{domain}/meta")
@@ -193,7 +163,7 @@ public class ConfigController {
             @PathVariable("workspaceId") String pathWorkspaceId,
             @PathVariable String domain,
             @RequestParam(value = "layer", required = false) String layer) {
-        String wsId = requireWorkspaceConfigPath(pathWorkspaceId);
+        String wsId = support.requireWorkspaceConfigPath(pathWorkspaceId);
         if (wsId == null) {
             return ProblemDetailsHandler.workspaceContextRequired();
         }
@@ -202,114 +172,7 @@ public class ConfigController {
                     HttpStatus.BAD_REQUEST, "INVALID_LAYER",
                     "Workspace-scoped config only accepts layer=workspace");
         }
-        return readConfigMeta(domain, ConfigLayerResolver.LAYER_WORKSPACE, wsId);
-    }
-    private ResponseEntity<Map<String, Object>> readConfigView(
-            String domain, String layer, boolean includeMeta, String wsId) {
-        if (!ConfigService.DOMAINS.contains(domain)) {
-            return ProblemDetailsHandler.problemResponse(
-                    HttpStatus.BAD_REQUEST, "INVALID_DOMAIN", "Unknown config domain");
-        }
-        if ("context-templates".equals(domain) && layer == null) {
-            return ProblemDetailsHandler.problemResponse(
-                    HttpStatus.BAD_REQUEST, "INVALID_REQUEST", "Context templates require an explicit config layer");
-        }
-        if (!canReadInstanceContent()) {
-            boolean instanceTemplateRead = "instance".equals(layer)
-                    && ConfigService.MODEL_CONFIG_DOMAIN.equals(domain);
-            if ("instance".equals(layer) && !ConfigService.isExplicitOnlyDomain(domain) && !instanceTemplateRead) {
-                return ProblemDetailsHandler.problemResponse(
-                        HttpStatus.FORBIDDEN, "FORBIDDEN", "Instance config is not readable by this user");
-            }
-            if (layer != null && !ConfigService.isLayerReadable(layer, domain)) {
-                return ProblemDetailsHandler.problemResponse(
-                        HttpStatus.FORBIDDEN, "FORBIDDEN", "Configuration layer is not readable");
-            }
-            if (layer == null && !ConfigService.isReadableByNonAdmin(domain)) {
-                return ProblemDetailsHandler.problemResponse(
-                        HttpStatus.FORBIDDEN, "FORBIDDEN", "Configuration domain is not readable");
-            }
-        }
-        UUID userId = currentUserId();
-        if ("agent-config".equals(domain) && layer != null && !canReadInstanceContent()
-                && !ConfigService.isLayerReadable(layer, domain)) {
-            return ProblemDetailsHandler.problemResponse(
-                    HttpStatus.FORBIDDEN, "FORBIDDEN", "Instance Agent templates are not readable by this user");
-        }
-        if ("context-templates".equals(domain) && "instance".equals(layer) && !canReadInstanceContent()) {
-            return ProblemDetailsHandler.problemResponse(
-                    HttpStatus.FORBIDDEN, "FORBIDDEN", "Instance Context templates are not readable by this user");
-        }
-        UUID workspaceId = null;
-        if (wsId != null && !wsId.isBlank()) {
-            if (userId == null) {
-                return ProblemDetailsHandler.workspaceContextRequired();
-            }
-            workspaceService.requireAccessibleWorkspace(wsId, userId.toString());
-            workspaceId = parseUuid(wsId);
-        }
-        Map<String, String> raw;
-        try {
-            raw = layer != null
-                    ? readLayer(domain, layer, userId, workspaceId)
-                    : configService.resolveDomainWithReadFaceDefaults(domain, userId, workspaceId);
-        } catch (ConfigService.ConfigAccessException e) {
-            return ProblemDetailsHandler.problemResponse(
-                    HttpStatus.FORBIDDEN, "FORBIDDEN", "Configuration layer is not readable");
-        } catch (CpApiException e) {
-            return ProblemDetailsHandler.problemResponse(e.getStatus(), e.getCode(), e.getMessage());
-        }
-        if (raw == null) {
-            return ProblemDetailsHandler.problemResponse(
-                    HttpStatus.FORBIDDEN, "FORBIDDEN", "Configuration layer is not readable");
-        }
-        raw = new LinkedHashMap<>(raw);
-        if (ConfigPolicy.AGENT_CONFIG_DOMAIN.equals(domain)) {
-            raw.keySet().removeAll(ConfigJsoncIo.RETIRED_AGENT_TEMPLATE_KEYS);
-        }
-        if (!canReadInstanceContent()) {
-            raw = filterNonAdminEntries(domain, raw);
-            if (ConfigService.MODEL_CONFIG_DOMAIN.equals(domain)) {
-                raw.keySet().retainAll(ConfigService.TEMPLATE_KEYS);
-            }
-        }
-        Map<String, Object> shaped = new LinkedHashMap<>();
-        boolean hideAll = !canReadInstanceContent() && ADMIN_ONLY_READ_DOMAINS.contains(domain);
-        for (Map.Entry<String, String> e : raw.entrySet()) {
-            if (hideAll) {
-                shaped.put(e.getKey(), "****");
-            } else {
-                shaped.put(e.getKey(), maskIfNotAdmin(e.getKey(), e.getValue()));
-            }
-        }
-        if (includeMeta) {
-            Map<String, String> envOverridden = new LinkedHashMap<>();
-            for (Map.Entry<String, String> e : configService.envOverridden(domain).entrySet()) {
-                if (!canReadInstanceContent() && (!ConfigService.isReadableByNonAdmin(domain)
-                        || ConfigService.isInstanceOnlyKey(domain, e.getKey()))) {
-                    continue;
-                }
-                envOverridden.put(e.getKey(), hideAll ? "****" : maskIfNotAdmin(e.getKey(), e.getValue()));
-            }
-            Map<String, Object> body = new LinkedHashMap<>();
-            body.put("domain", domain);
-            body.put("entries", shaped);
-            body.put("envOverridden", envOverridden);
-            return ResponseEntity.ok(body);
-        }
-        return ResponseEntity.ok(shaped);
-    }
-    private static Map<String, String> filterNonAdminEntries(String domain, Map<String, String> entries) {
-        Map<String, String> filtered = new LinkedHashMap<>();
-        if (!ConfigService.isReadableByNonAdmin(domain)) {
-            return filtered;
-        }
-        for (Map.Entry<String, String> entry : entries.entrySet()) {
-            if (!ConfigService.isInstanceOnlyKey(domain, entry.getKey())) {
-                filtered.put(entry.getKey(), entry.getValue());
-            }
-        }
-        return filtered;
+        return support.readConfigMeta(domain, ConfigLayerResolver.LAYER_WORKSPACE, wsId);
     }
     @PreAuthorize("isAuthenticated()")
     @GetMapping("/api/v1/config/{domain}/meta")
@@ -324,86 +187,15 @@ public class ConfigController {
                     "Workspace config metadata is scoped to "
                             + "/api/v1/workspaces/{workspaceId}/config/{domain}/meta");
         }
-        return readConfigMeta(
-                domain, layer, currentWorkspaceId(headerWorkspaceId, queryWorkspaceId));
-    }
-    private ResponseEntity<Map<String, Object>> readConfigMeta(
-            String domain, String layer, String wsId) {
-        if (!ConfigService.UI_DOMAINS.contains(domain)) {
-            return ProblemDetailsHandler.problemResponse(
-                    HttpStatus.BAD_REQUEST, "INVALID_DOMAIN", "Config domain has no UI metadata");
-        }
-        if (!Set.of("instance", "user", "workspace-default", "workspace").contains(layer)) {
-            return ProblemDetailsHandler.problemResponse(
-                    HttpStatus.BAD_REQUEST, "INVALID_LAYER", "Unknown config layer");
-        }
-        if ("instance".equals(layer) && !canReadInstanceContent()) {
-            return ProblemDetailsHandler.problemResponse(
-                    HttpStatus.FORBIDDEN, "FORBIDDEN", "Instance config metadata is not readable by this user");
-        }
-        if (!"instance".equals(layer) && !ConfigService.isLayerReadable(layer, domain)) {
-            return ProblemDetailsHandler.problemResponse(
-                    HttpStatus.FORBIDDEN, "FORBIDDEN", "Configuration layer is not readable");
-        }
-        UUID userId = currentUserId();
-        UUID workspaceId = null;
-        if ("user".equals(layer) && userId == null) {
-            return ProblemDetailsHandler.missingPrincipal("User context is required");
-        }
-        if ("workspace".equals(layer)) {
-            if (wsId == null || wsId.isBlank()) {
-                return ProblemDetailsHandler.problemResponse(
-                        HttpStatus.BAD_REQUEST, "INVALID_LAYER_CONTEXT", "Workspace context is required");
-            }
-            if (userId == null) {
-                return ProblemDetailsHandler.missingPrincipal("User context is required");
-            }
-            workspaceService.requireAccessibleWorkspace(wsId, userId.toString());
-            workspaceId = parseUuid(wsId);
-        }
-        List<ConfigService.ConfigKeyMeta> keys = configService.meta(layer, domain, userId, workspaceId);
-        if (ConfigPolicy.AGENT_CONFIG_DOMAIN.equals(domain)) {
-            keys = keys.stream()
-                    .filter(key -> !ConfigJsoncIo.RETIRED_AGENT_TEMPLATE_KEYS.contains(key.key()))
-                    .toList();
-        }
-        Map<String, Object> body = new LinkedHashMap<>();
-        body.put("domain", domain);
-        body.put("layer", layer);
-        body.put("keys", keys);
-        return ResponseEntity.ok(body);
-    }
-    private Map<String, String> readLayer(String domain, String layer, UUID userId, UUID workspaceId) {
-        if ("model-config".equals(domain)) {
-            return apiRequestTemplates.readLayer(layer, userId, workspaceId);
-        }
-        if ("context-templates".equals(domain)) {
-            if ("user".equals(layer) && userId == null) {
-                return null;
-            }
-            if ("workspace".equals(layer) && workspaceId == null) {
-                return null;
-            }
-            return contextTemplateService.readLayer(layer, userId, workspaceId);
-        }
-        return switch (layer) {
-            case "instance" -> configService.layerEntries("instance", domain, null, null);
-            case "workspace-default" -> configService.layerEntries("workspace-default", domain, null, null);
-            case "user" -> userId == null
-                    ? null
-                    : configService.layerEntries("user", domain, userId, null);
-            case "workspace" -> workspaceId == null
-                    ? null
-                    : configService.layerEntries("workspace", domain, null, workspaceId);
-            default -> throw new ConfigService.ConfigAccessException("Unknown config layer: " + layer);
-        };
+        return support.readConfigMeta(
+                domain, layer, ConfigControllerSupport.currentWorkspaceId(headerWorkspaceId, queryWorkspaceId));
     }
     @PreAuthorize("@requesterAuthority.holdsActionAtom('WRITE_INSTANCE_CONTENT')")
     @PutMapping("/api/v1/config/instance/{domain}")
     public ResponseEntity<Map<String, Object>> putInstanceConfig(
             @PathVariable String domain,
             @RequestBody Map<String, String> body) {
-        return writeLayer("instance", domain, body, "admin", null, null, DOOR_I1);
+        return support.writeLayer("instance", domain, body, "admin", null, null, DOOR_I1);
     }
     @PreAuthorize("@requesterAuthority.holdsActionAtom('WRITE_INSTANCE_CONTENT')")
     @DeleteMapping("/api/v1/config/instance/{domain}/{key}")
@@ -423,7 +215,7 @@ public class ConfigController {
                     HttpStatus.CONFLICT, "CONFIG_ENV_LOCKED", "Env-locked config key cannot be deleted");
         }
         try {
-            return ResponseEntity.ok(cleared("instance", domain, key));
+            return ResponseEntity.ok(support.cleared("instance", domain, key));
         } catch (CpApiException e) {
             return ProblemDetailsHandler.problemResponse(e.getStatus(), e.getCode(), e.getMessage());
         } catch (ConfigService.ConfigAccessException e) {
@@ -439,17 +231,7 @@ public class ConfigController {
     public ResponseEntity<Map<String, Object>> putWorkspaceDefaultConfig(
             @PathVariable String domain,
             @RequestBody Map<String, String> body) {
-        return writeLayer("workspace-default", domain, body, "admin", null, null, DOOR_W1);
-    }
-    private Map<String, Object> cleared(String layer, String domain, String key) {
-        return cleared(layer, domain, key, "admin", null, null);
-    }
-    private Map<String, Object> cleared(String layer, String domain, String key,
-                                        String changedBy, UUID userId, UUID workspaceId) {
-        ConfigService.ClearedKey cleared =
-                configService.deleteKey(layer, domain, key, changedBy, userId, workspaceId);
-        return Map.of("status", "ok",
-                "cleared", Map.of("key", cleared.key(), "entries", cleared.entries()));
+        return support.writeLayer("workspace-default", domain, body, "admin", null, null, DOOR_W1);
     }
     @PreAuthorize("@requesterAuthority.holdsActionAtom('MANAGE_WORKSPACE_DEFAULT_CONFIG')")
     @DeleteMapping("/api/v1/config/workspace-default/{domain}/{key}")
@@ -469,7 +251,7 @@ public class ConfigController {
                     HttpStatus.CONFLICT, "CONFIG_ENV_LOCKED", "Env-locked config key cannot be deleted");
         }
         try {
-            return ResponseEntity.ok(cleared("workspace-default", domain, key));
+            return ResponseEntity.ok(support.cleared("workspace-default", domain, key));
         } catch (CpApiException e) {
             return ProblemDetailsHandler.problemResponse(e.getStatus(), e.getCode(), e.getMessage());
         } catch (ConfigService.ConfigAccessException e) {
@@ -489,7 +271,7 @@ public class ConfigController {
         if (userId == null) {
             return ProblemDetailsHandler.missingPrincipal("User context is required");
         }
-        return writeLayer("user", domain, body, "user", userId, null, null);
+        return support.writeLayer("user", domain, body, "user", userId, null, null);
     }
     @PreAuthorize("isAuthenticated()")
     @PutMapping("/api/v1/workspaces/{workspaceId}/config/{domain}")
@@ -497,15 +279,15 @@ public class ConfigController {
             @PathVariable("workspaceId") String pathWorkspaceId,
             @PathVariable String domain,
             @RequestBody Map<String, String> body) {
-        String wsId = requireWorkspaceConfigPath(pathWorkspaceId);
+        String wsId = support.requireWorkspaceConfigPath(pathWorkspaceId);
         if (wsId == null) {
             return ProblemDetailsHandler.workspaceContextRequired();
         }
-        ResponseEntity<Map<String, Object>> denied = requireWorkspaceConfigWriter(wsId);
+        ResponseEntity<Map<String, Object>> denied = support.requireWorkspaceConfigWriter(wsId);
         if (denied != null) {
             return denied;
         }
-        return writeLayer("workspace", domain, body, "user", null, parseUuid(wsId), DOOR_H1);
+        return support.writeLayer("workspace", domain, body, "user", null, parseUuid(wsId), DOOR_H1);
     }
     @PreAuthorize("isAuthenticated()")
     @DeleteMapping("/api/v1/workspaces/{workspaceId}/config/{domain}/{key}")
@@ -513,11 +295,11 @@ public class ConfigController {
             @PathVariable("workspaceId") String pathWorkspaceId,
             @PathVariable String domain,
             @PathVariable String key) {
-        String wsId = requireWorkspaceConfigPath(pathWorkspaceId);
+        String wsId = support.requireWorkspaceConfigPath(pathWorkspaceId);
         if (wsId == null) {
             return ProblemDetailsHandler.workspaceContextRequired();
         }
-        ResponseEntity<Map<String, Object>> denied = requireWorkspaceConfigWriter(wsId);
+        ResponseEntity<Map<String, Object>> denied = support.requireWorkspaceConfigWriter(wsId);
         if (denied != null) {
             return denied;
         }
@@ -535,7 +317,7 @@ public class ConfigController {
                     "Env-locked config key cannot be deleted");
         }
         try {
-            return ResponseEntity.ok(cleared("workspace", domain, key,
+            return ResponseEntity.ok(support.cleared("workspace", domain, key,
                     "user", null, parseUuid(wsId)));
         } catch (CpApiException e) {
             return ProblemDetailsHandler.problemResponse(e.getStatus(), e.getCode(), e.getMessage());
@@ -545,58 +327,6 @@ public class ConfigController {
         } catch (IllegalArgumentException e) {
             return ProblemDetailsHandler.problemResponse(
                     HttpStatus.BAD_REQUEST, "INVALID_REQUEST", e.getMessage());
-        }
-    }
-    private Map<String, Object> written(int keys) {
-        Map<String, Object> response = new LinkedHashMap<>();
-        response.put("status", "ok");
-        response.put("keys", keys);
-        return response;
-    }
-    private ResponseEntity<Map<String, Object>> writeLayer(
-            String layer, String domain, Map<String, String> body, String changedBy,
-        UUID userId, UUID workspaceId, String atomSource) {
-        try {
-            boolean templateOnlyWrite = ConfigService.allowsTemplateOnlyWrite(layer, domain, body == null ? Map.of() : body);
-            if (!ConfigService.isLayerWritable(layer, domain) && !templateOnlyWrite) {
-                return ProblemDetailsHandler.problemResponse(
-                        HttpStatus.BAD_REQUEST, "DOMAIN_NOT_WORKSPACE_WRITABLE",
-                        "Domain is not writable at the " + layer + " layer: " + domain);
-            }
-            boolean retiredAgentTemplateWrite = body != null && !body.isEmpty()
-                    && body.keySet().stream()
-                            .allMatch(key -> ConfigJsoncIo.isRetiredAgentTemplateKey(domain, key));
-            if (retiredAgentTemplateWrite) {
-                throw new CpApiException(HttpStatus.GONE, "AGENT_TEMPLATE_CONFIG_RETIRED",
-                        "Agent templates are no longer stored in agent-config; use /api/v1/agent-templates");
-            } else if (body != null && !body.isEmpty()
-                    && body.keySet().stream()
-                            .anyMatch(key -> ConfigJsoncIo.isRetiredAgentTemplateKey(domain, key))) {
-                throw new CpApiException(HttpStatus.BAD_REQUEST, "UNKNOWN_CONFIG_KEY",
-                        "Agent-template keys retired from agent-config cannot be mixed with other keys");
-            } else if ("context-templates".equals(domain)) {
-                throw new CpApiException(HttpStatus.GONE, "CONTEXT_TEMPLATE_CONFIG_RETIRED",
-                        "Context components live on the API request template; there is no separate context-template write face");
-            } else {
-                configService.putLayer(layer, domain, body, changedBy, userId, workspaceId, atomSource);
-            }
-            log.info("Config updated: layer={}, domain={}, keys={}", layer, domain, body.size());
-            return ResponseEntity.ok(written(body.size()));
-        } catch (ConfigService.ConfigOwnershipException e) {
-            return ProblemDetailsHandler.problemResponse(
-                    HttpStatus.FORBIDDEN,
-                    "CONFIG_OWNERSHIP_VIOLATION",
-                    "Provider credentials belong to provider_connections");
-        } catch (ConfigService.ConfigAccessException e) {
-            return ProblemDetailsHandler.problemResponse(
-                    HttpStatus.FORBIDDEN, "FORBIDDEN",
-                    "Configuration write is not allowed: " + e.getMessage());
-        } catch (CpApiException e) {
-            return ProblemDetailsHandler.problemResponse(e.getStatus(), e.getCode(), e.getMessage());
-        } catch (IllegalArgumentException e) {
-            return ProblemDetailsHandler.problemResponse(
-                    HttpStatus.BAD_REQUEST, "INVALID_REQUEST",
-                    "Configuration update is invalid: " + e.getMessage());
         }
     }
     @PreAuthorize("@requesterAuthority.holdsActionAtom('WRITE_INSTANCE_CONTENT')")
@@ -738,7 +468,7 @@ public class ConfigController {
             @PathVariable("workspaceId") String wsId) {
         workspaceService.requireActiveWorkspace(wsId);
         try {
-            StdioSnapshot snapshot = stdioSnapshot(wsId);
+            StdioSnapshot snapshot = support.stdioSnapshot(wsId);
             List<Map<String, Object>> servers = new ArrayList<>();
             for (Map.Entry<String, JsonNode> entry : snapshot.servers().entrySet()) {
                 Map<String, Object> item = new LinkedHashMap<>();
@@ -757,23 +487,5 @@ public class ConfigController {
                     HttpStatus.INTERNAL_SERVER_ERROR, "INVALID_MCP_CONFIG", "Persisted MCP configuration is invalid");
         }
     }
-    private record StdioSnapshot(long generation, String hash, Map<String, JsonNode> servers) {}
-    private StdioSnapshot stdioSnapshot(String wsId) throws Exception {
-        Map<String, JsonNode> servers = new LinkedHashMap<>();
-        long generation = 0L;
-        for (McpProxyCatalogService.StdioConfigView row :
-                mcpProxyCatalogService.listEnabledStdioConfigs(wsId)) {
-            servers.put(row.name(), row.config());
-            if (row.updatedAt() != null) {
-                generation = Math.max(generation, row.updatedAt().toEpochMilli());
-            }
-        }
-        String hash = "sha256:" + sha256(objectMapper.writeValueAsString(servers));
-        return new StdioSnapshot(generation, hash, servers);
-    }
-    private static String sha256(String value) throws NoSuchAlgorithmException {
-        byte[] digest = MessageDigest.getInstance("SHA-256")
-                .digest(value.getBytes(StandardCharsets.UTF_8));
-        return HexFormat.of().formatHex(digest);
-    }
+    record StdioSnapshot(long generation, String hash, Map<String, JsonNode> servers) {}
 }

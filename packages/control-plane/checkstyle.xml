@@ -26,77 +26,22 @@
        每个条目只抑制该文件实际命中的检查项，未命中的检查仍对其生效。
        每条抑制前必须有 `baseline:` 注释，携带数值基线
        （path / lines / maxLine / threshold / lineThreshold / date / shrinkTo / checks）。
-       这些数值由 scripts/check-length-gates.mjs 对账：文件比基线长 ⇒ exit 1；
-       比基线短 ⇒ 打「可收紧」提示；注释与 length-gates.config.json 不一致 ⇒ exit 1。
+       对账脚本已下线（xhkit 长度门随 4c67bbb2a 移除）：现在只有 checkstyle 的 FileLength
+       在拦，baseline: 注释是人工登记，缩短文件后应同步收紧 lines/date。
        抑制只减不增：缩短文件后同步收紧 lines/date。 -->
-    <!-- baseline: path=com/cc01cc/p/xihe/cp/chat/ApprovalService.java lines=1344 maxLine=159 threshold=500 lineThreshold=200 date=2026-11-26 shrinkTo=CP-12 checks=FileLength -->
-    <module name="SuppressionSingleFilter">
-      <property name="files" value="[/\\]ApprovalService\.java$"/>
-      <property name="checks" value="FileLength"/>
-    </module>
     <!-- baseline: path=com/cc01cc/p/xihe/cp/chat/ChatController.java lines=445 maxLine=170 threshold=500 lineThreshold=200 date=2026-11-26 shrinkTo=task-1265 已拆到 ≤500（实测 445 行） checks=FileLength|MethodLength -->
     <module name="SuppressionSingleFilter">
       <property name="files" value="[/\\]ChatController\.java$"/>
       <property name="checks" value="(FileLength|MethodLength)"/>
-    </module>
-    <!-- baseline: path=com/cc01cc/p/xihe/cp/chat/ChatRunTerminalService.java lines=690 maxLine=198 threshold=500 lineThreshold=200 date=2026-11-26 shrinkTo=CP-41 checks=FileLength -->
-    <module name="SuppressionSingleFilter">
-      <property name="files" value="[/\\]ChatRunTerminalService\.java$"/>
-      <property name="checks" value="FileLength"/>
-    </module>
-    <!-- baseline: path=com/cc01cc/p/xihe/cp/chat/ChatSubmissionService.java lines=645 maxLine=117 threshold=500 lineThreshold=200 date=2026-11-28 shrinkTo=CP-07-task-1232已拆实测645行未达≤500余量归后续卡 checks=FileLength -->
-    <module name="SuppressionSingleFilter">
-      <property name="files" value="[/\\]ChatSubmissionService\.java$"/>
-      <property name="checks" value="FileLength"/>
-    </module>
-    <!-- baseline: path=com/cc01cc/p/xihe/cp/chat/FollowUpQueueService.java lines=749 maxLine=124 threshold=500 lineThreshold=200 date=2026-11-26 shrinkTo=CP-36 checks=FileLength -->
-    <module name="SuppressionSingleFilter">
-      <property name="files" value="[/\\]FollowUpQueueService\.java$"/>
-      <property name="checks" value="FileLength"/>
     </module>
     <!-- baseline: path=com/cc01cc/p/xihe/cp/chat/MessageReadService.java lines=502 maxLine=138 threshold=500 lineThreshold=200 date=2026-11-26 shrinkTo=CP-67 checks=FileLength -->
     <module name="SuppressionSingleFilter">
       <property name="files" value="[/\\]MessageReadService\.java$"/>
       <property name="checks" value="FileLength"/>
     </module>
-    <!-- baseline: path=com/cc01cc/p/xihe/cp/chat/SessionForkService.java lines=680 maxLine=126 threshold=500 lineThreshold=200 date=2026-11-26 shrinkTo=CP-43 checks=FileLength -->
-    <module name="SuppressionSingleFilter">
-      <property name="files" value="[/\\]SessionForkService\.java$"/>
-      <property name="checks" value="FileLength"/>
-    </module>
     <!-- baseline: path=com/cc01cc/p/xihe/cp/chat/TeamTaskService.java lines=583 maxLine=117 threshold=500 lineThreshold=200 date=2026-11-26 shrinkTo=CP-56 checks=FileLength -->
     <module name="SuppressionSingleFilter">
       <property name="files" value="[/\\]TeamTaskService\.java$"/>
-      <property name="checks" value="FileLength"/>
-    </module>
-    <!-- baseline: path=com/cc01cc/p/xihe/cp/chat/UserQuestionService.java lines=753 maxLine=109 threshold=500 lineThreshold=200 date=2026-11-26 shrinkTo=CP-34 checks=FileLength -->
-    <module name="SuppressionSingleFilter">
-      <property name="files" value="[/\\]UserQuestionService\.java$"/>
-      <property name="checks" value="FileLength"/>
-    </module>
-    <!-- baseline: path=com/cc01cc/p/xihe/cp/chat/WakeFanOutService.java lines=781 maxLine=111 threshold=500 lineThreshold=200 date=2026-11-26 shrinkTo=CP-31 checks=FileLength -->
-    <module name="SuppressionSingleFilter">
-      <property name="files" value="[/\\]WakeFanOutService\.java$"/>
-      <property name="checks" value="FileLength"/>
-    </module>
-    <!-- baseline: path=com/cc01cc/p/xihe/cp/checkpoint/AgentGraphCheckpointService.java lines=875 maxLine=141 threshold=500 lineThreshold=200 date=2026-11-26 shrinkTo=CP-26 checks=FileLength -->
-    <module name="SuppressionSingleFilter">
-      <property name="files" value="[/\\]AgentGraphCheckpointService\.java$"/>
-      <property name="checks" value="FileLength"/>
-    </module>
-    <!-- baseline: path=com/cc01cc/p/xihe/cp/config/ConfigController.java lines=1082 maxLine=118 threshold=500 lineThreshold=200 date=2026-11-26 shrinkTo=CP-18 checks=FileLength -->
-    <module name="SuppressionSingleFilter">
-      <property name="files" value="[/\\]ConfigController\.java$"/>
-      <property name="checks" value="FileLength"/>
-    </module>
-    <!-- baseline: path=com/cc01cc/p/xihe/cp/config/ConfigService.java lines=2076 maxLine=137 threshold=500 lineThreshold=200 date=2026-11-26 shrinkTo=CP-06 checks=FileLength -->
-    <module name="SuppressionSingleFilter">
-      <property name="files" value="[/\\]ConfigService\.java$"/>
-      <property name="checks" value="FileLength"/>
-    </module>
-    <!-- baseline: path=com/cc01cc/p/xihe/cp/config/FirstRunContentSeeder.java lines=739 maxLine=131 threshold=500 lineThreshold=200 date=2026-11-26 shrinkTo=CP-37 checks=FileLength -->
-    <module name="SuppressionSingleFilter">
-      <property name="files" value="[/\\]FirstRunContentSeeder\.java$"/>
       <property name="checks" value="FileLength"/>
     </module>
     <!-- baseline: path=com/cc01cc/p/xihe/cp/config/SecurityConfig.java lines=252 maxLine=276 threshold=500 lineThreshold=200 date=2026-11-27 shrinkTo=CP-71 checks=LineLength -->
@@ -107,11 +52,6 @@
     <!-- baseline: path=com/cc01cc/p/xihe/cp/context/service/ContextProjectionService.java lines=1553 maxLine=134 threshold=500 lineThreshold=200 date=2026-11-26 shrinkTo=CP-09 checks=FileLength -->
     <module name="SuppressionSingleFilter">
       <property name="files" value="[/\\]ContextProjectionService\.java$"/>
-      <property name="checks" value="FileLength"/>
-    </module>
-    <!-- baseline: path=com/cc01cc/p/xihe/cp/context/service/ContextService.java lines=952 maxLine=149 threshold=500 lineThreshold=200 date=2026-11-26 shrinkTo=CP-20 checks=FileLength -->
-    <module name="SuppressionSingleFilter">
-      <property name="files" value="[/\\]ContextService\.java$"/>
       <property name="checks" value="FileLength"/>
     </module>
     <!-- baseline: path=com/cc01cc/p/xihe/cp/workspace/WorkspaceAgentController.java lines=538 maxLine=135 threshold=500 lineThreshold=200 date=2026-11-28 shrinkTo=CP-54-task-1362已迁实测538行未达≤500余量归后续卡 checks=FileLength -->
@@ -139,39 +79,14 @@
       <property name="files" value="[/\\]GrantPresetBinding\.java$"/>
       <property name="checks" value="LineLength"/>
     </module>
-    <!-- baseline: path=com/cc01cc/p/xihe/cp/files/ChatAttachmentService.java lines=663 maxLine=213 threshold=500 lineThreshold=200 date=2026-11-26 shrinkTo=CP-45 checks=FileLength|LineLength -->
-    <module name="SuppressionSingleFilter">
-      <property name="files" value="[/\\]ChatAttachmentService\.java$"/>
-      <property name="checks" value="(FileLength|LineLength)"/>
-    </module>
     <!-- baseline: path=com/cc01cc/p/xihe/cp/mcp/LineageInvocationService.java lines=530 maxLine=116 threshold=500 lineThreshold=200 date=2026-11-26 shrinkTo=CP-63 checks=FileLength -->
     <module name="SuppressionSingleFilter">
       <property name="files" value="[/\\]LineageInvocationService\.java$"/>
       <property name="checks" value="FileLength"/>
     </module>
-    <!-- baseline: path=com/cc01cc/p/xihe/cp/mcp/McpInvocationService.java lines=581 maxLine=130 threshold=500 lineThreshold=200 date=2026-11-26 shrinkTo=CP-57 checks=FileLength -->
-    <module name="SuppressionSingleFilter">
-      <property name="files" value="[/\\]McpInvocationService\.java$"/>
-      <property name="checks" value="FileLength"/>
-    </module>
-    <!-- baseline: path=com/cc01cc/p/xihe/cp/mcp/McpProxyController.java lines=683 maxLine=164 threshold=500 lineThreshold=200 date=2026-11-28 shrinkTo=CP-01-task-1264已拆实测683行未达≤500余量归后续卡 checks=FileLength|MethodLength -->
-    <module name="SuppressionSingleFilter">
-      <property name="files" value="[/\\]McpProxyController\.java$"/>
-      <property name="checks" value="(FileLength|MethodLength)"/>
-    </module>
-    <!-- baseline: path=com/cc01cc/p/xihe/cp/operation/JobStateService.java lines=913 maxLine=117 threshold=500 lineThreshold=200 date=2026-11-26 shrinkTo=CP-22 checks=FileLength -->
-    <module name="SuppressionSingleFilter">
-      <property name="files" value="[/\\]JobStateService\.java$"/>
-      <property name="checks" value="FileLength"/>
-    </module>
     <!-- baseline: path=com/cc01cc/p/xihe/cp/plugin/PluginBindingService.java lines=686 maxLine=104 threshold=500 lineThreshold=200 date=2026-11-26 shrinkTo=CP-42 checks=FileLength -->
     <module name="SuppressionSingleFilter">
       <property name="files" value="[/\\]PluginBindingService\.java$"/>
-      <property name="checks" value="FileLength"/>
-    </module>
-    <!-- baseline: path=com/cc01cc/p/xihe/cp/plugin/PluginManifestValidator.java lines=656 maxLine=104 threshold=500 lineThreshold=200 date=2026-11-26 shrinkTo=CP-47 checks=FileLength -->
-    <module name="SuppressionSingleFilter">
-      <property name="files" value="[/\\]PluginManifestValidator\.java$"/>
       <property name="checks" value="FileLength"/>
     </module>
     <!-- baseline: path=com/cc01cc/p/xihe/cp/plugin/records/PluginRecordsService.java lines=501 maxLine=105 threshold=500 lineThreshold=200 date=2026-11-26 shrinkTo=CP-68 checks=FileLength -->
@@ -214,64 +129,14 @@
       <property name="files" value="[/\\]ToolFaceRegistry\.java$"/>
       <property name="checks" value="FileLength"/>
     </module>
-    <!-- baseline: path=com/cc01cc/p/xihe/cp/provider/ProviderConnectionService.java lines=1303 maxLine=151 threshold=500 lineThreshold=200 date=2026-11-26 shrinkTo=CP-13 checks=FileLength -->
-    <module name="SuppressionSingleFilter">
-      <property name="files" value="[/\\]ProviderConnectionService\.java$"/>
-      <property name="checks" value="FileLength"/>
-    </module>
     <!-- baseline: path=com/cc01cc/p/xihe/cp/repository/RunTraceSourceRepository.java lines=552 maxLine=121 threshold=500 lineThreshold=200 date=2026-11-26 shrinkTo=CP-59 checks=FileLength -->
     <module name="SuppressionSingleFilter">
       <property name="files" value="[/\\]RunTraceSourceRepository\.java$"/>
       <property name="checks" value="FileLength"/>
     </module>
-    <!-- baseline: path=com/cc01cc/p/xihe/cp/runtime/RuntimeCheckpointClient.java lines=956 maxLine=128 threshold=500 lineThreshold=200 date=2026-11-26 shrinkTo=CP-19 checks=FileLength -->
-    <module name="SuppressionSingleFilter">
-      <property name="files" value="[/\\]RuntimeCheckpointClient\.java$"/>
-      <property name="checks" value="FileLength"/>
-    </module>
-    <!-- baseline: path=com/cc01cc/p/xihe/cp/scheduled/ScheduledTaskApiService.java lines=825 maxLine=117 threshold=500 lineThreshold=200 date=2026-11-26 shrinkTo=CP-29 checks=FileLength -->
-    <module name="SuppressionSingleFilter">
-      <property name="files" value="[/\\]ScheduledTaskApiService\.java$"/>
-      <property name="checks" value="FileLength"/>
-    </module>
     <!-- baseline: path=com/cc01cc/p/xihe/cp/service/AgentMemoryService.java lines=519 maxLine=107 threshold=500 lineThreshold=200 date=2026-11-26 shrinkTo=CP-65 checks=FileLength -->
     <module name="SuppressionSingleFilter">
       <property name="files" value="[/\\]AgentMemoryService\.java$"/>
-      <property name="checks" value="FileLength"/>
-    </module>
-    <!-- baseline: path=com/cc01cc/p/xihe/cp/service/AgentPrincipalService.java lines=372 maxLine=199 threshold=500 lineThreshold=200 date=2026-11-28 shrinkTo=task-1266-已拆到≤500实测372行 checks=FileLength -->
-    <module name="SuppressionSingleFilter">
-      <property name="files" value="[/\\]AgentPrincipalService\.java$"/>
-      <property name="checks" value="FileLength"/>
-    </module>
-    <!-- baseline: path=com/cc01cc/p/xihe/cp/service/AgentTemplateService.java lines=912 maxLine=125 threshold=500 lineThreshold=200 date=2026-11-26 shrinkTo=CP-23 checks=FileLength -->
-    <module name="SuppressionSingleFilter">
-      <property name="files" value="[/\\]AgentTemplateService\.java$"/>
-      <property name="checks" value="FileLength"/>
-    </module>
-    <!-- baseline: path=com/cc01cc/p/xihe/cp/service/ApiRequestTemplateService.java lines=1340 maxLine=304 threshold=500 lineThreshold=200 date=2026-11-26 shrinkTo=CP-11 checks=FileLength|LineLength -->
-    <module name="SuppressionSingleFilter">
-      <property name="files" value="[/\\]ApiRequestTemplateService\.java$"/>
-      <property name="checks" value="(FileLength|LineLength)"/>
-    </module>
-    <!-- baseline: path=com/cc01cc/p/xihe/cp/service/MxcManagedInstallService.java lines=581 maxLine=115 threshold=500 lineThreshold=200 date=2026-11-26 shrinkTo=CP-58 checks=FileLength -->
-    <module name="SuppressionSingleFilter">
-      <property name="files" value="[/\\]MxcManagedInstallService\.java$"/>
-      <property name="checks" value="FileLength"/>
-    </module>
-    <!-- baseline: path=com/cc01cc/p/xihe/cp/service/RunCheckpointService.java lines=1401 maxLine=129 threshold=500 lineThreshold=200 date=2026-11-26 shrinkTo=CP-10 checks=FileLength -->
-    <module name="SuppressionSingleFilter">
-      <property name="files" value="[/\\]RunCheckpointService\.java$"/>
-      <property name="checks" value="FileLength"/>
-    </module>
-    <!-- baseline: path=com/cc01cc/p/xihe/cp/service/SessionParticipantService.java lines=1131 maxLine=111 threshold=500 lineThreshold=200 date=2026-11-26 shrinkTo=CP-17 checks=FileLength -->
-    <module name="SuppressionSingleFilter">
-      <property name="files" value="[/\\]SessionParticipantService\.java$"/>
-      <property name="checks" value="FileLength"/>
-    </module>
-    <!-- baseline: path=com/cc01cc/p/xihe/cp/service/SessionService.java lines=706 maxLine=125 threshold=500 lineThreshold=200 date=2026-11-28 shrinkTo=CP-39-task-1373已减实测706行未达≤500余量归后续卡 checks=FileLength -->
-    <module name="SuppressionSingleFilter">
-      <property name="files" value="[/\\]SessionService\.java$"/>
       <property name="checks" value="FileLength"/>
     </module>
     <!-- baseline: path=com/cc01cc/p/xihe/cp/service/WakeDispatchService.java lines=607 maxLine=114 threshold=500 lineThreshold=200 date=2026-11-26 shrinkTo=CP-51 checks=FileLength -->

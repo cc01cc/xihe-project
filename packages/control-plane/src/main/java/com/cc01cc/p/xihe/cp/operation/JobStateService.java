@@ -2,14 +2,10 @@ package com.cc01cc.p.xihe.cp.operation;
 
 import com.cc01cc.p.xihe.cp.config.DbLockTimeout;
 import com.cc01cc.p.xihe.cp.operation.entity.WorkspaceJob;
-import com.cc01cc.p.xihe.cp.operation.entity.WorkspaceJobHistory;
 import com.cc01cc.p.xihe.cp.operation.repository.WorkspaceJobRepository;
 import com.cc01cc.p.xihe.cp.event.TriggerEventPublisher;
-import com.cc01cc.p.xihe.cp.event.TriggerRecords;
-import com.cc01cc.p.xihe.cp.event.TriggerTypes;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
-import tools.jackson.databind.node.ObjectNode;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.ApplicationContext;
@@ -21,7 +17,6 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
@@ -35,7 +30,6 @@ public class JobStateService {
     public static final String SCOPE_RUN = "run";
     public static final String SCOPE_SESSION = "session";
     public static final String SCOPE_WORKSPACE = "workspace";
-    private static final Set<String> SCOPES = Set.of(SCOPE_RUN, SCOPE_SESSION, SCOPE_WORKSPACE);
     public static final String STATUS_PENDING = "pending";
     public static final String STATUS_RUNNING = "running";
     public static final String STATUS_INTERRUPTED = "interrupted";
@@ -53,17 +47,14 @@ public class JobStateService {
     private static final String TOOL_GET = "get_background_process";
     private static final String TOOL_CANCEL = "cancel_background_process";
     private static final Set<String> JOB_TOOLS = Set.of(TOOL_START, TOOL_GET, TOOL_CANCEL);
-    private static final Set<String> SOURCES = Set.of("ui", "agent", "runtime", "system", "mcp");
-    private static final List<String> MERGE_KEYS =
-            List.of("jobId", "workspaceId", "scope", "status", "startedAt", "exitCode", "timeoutSecs",
-                    "cancelReason", "endedAt", "backendKind", "executionMode", "source", "actorType",
-                    "createdAt", "cleanupStatus", "errorCode", "runtimeBootId", "sessionId", "runId");
     private final WorkspaceJobRepository jobs;
     private final WorkspaceJobHistoryWriter historyWriter;
     private final DbLockTimeout dbLockTimeout;
     private final ObjectMapper objectMapper;
     private final ApplicationContext applicationContext;
     private final TriggerEventPublisher triggerEvents;
+    private final JobStateToolSync toolSync;
+    private final JobStateStateWriter stateWriter;
     public JobStateService(WorkspaceJobRepository jobs,
                            WorkspaceJobHistoryWriter historyWriter,
                            DbLockTimeout dbLockTimeout,
@@ -76,6 +67,8 @@ public class JobStateService {
         this.objectMapper = objectMapper;
         this.applicationContext = applicationContext;
         this.triggerEvents = triggerEvents;
+        this.toolSync = new JobStateToolSync(this, objectMapper);
+        this.stateWriter = new JobStateStateWriter(jobs, historyWriter, objectMapper, triggerEvents);
     }
     private JobStateService self() {
         return applicationContext.getBean(JobStateService.class);
@@ -83,129 +76,10 @@ public class JobStateService {
     public record ToolJobProvenance(String workspaceId, String userId,
                                     String sessionId, String runId, String toolCallId) { }
     public void applyToolResult(ToolJobProvenance provenance, String toolName, String responseBody) {
-        if (provenance == null || provenance.workspaceId() == null || toolName == null
-                || responseBody == null || !JOB_TOOLS.contains(toolName)) {
-            return;
-        }
-        try {
-            JsonNode root = objectMapper.readTree(responseBody);
-            JsonNode result = root.path("result");
-            if (!result.isObject() || result.path("isError").asBoolean(false)) {
-                return;
-            }
-            JsonNode content = result.path("content");
-            if (!content.isArray() || content.isEmpty()) {
-                return;
-            }
-            JsonNode textNode = content.get(0).path("text");
-            if (textNode.isMissingNode() || textNode.isNull()) {
-                return;
-            }
-            String text = textNode.asText();
-            switch (toolName) {
-                case TOOL_START -> onStartResult(provenance, text);
-                case TOOL_GET -> onGetResult(provenance, text);
-                case TOOL_CANCEL -> onCancelResult(provenance, text);
-                default -> { }
-            }
-        } catch (Exception e) {
-            logger.warn("[LIFECYCLE] service=cp event=job_state_sync_failed toolCallId={} tool={} error={}",
-                    provenance.toolCallId(), toolName, e.getMessage());
-        }
-    }
-    private void onStartResult(ToolJobProvenance provenance, String text) {
-        String jobId = text == null ? "" : text.trim();
-        if (jobId.length() >= 2 && jobId.startsWith("\"") && jobId.endsWith("\"")) {
-            jobId = jobId.substring(1, jobId.length() - 1);
-        }
-        if (jobId.isBlank()) {
-            return;
-        }
-        Map<String, Object> incoming = new LinkedHashMap<>();
-        incoming.put("jobId", jobId);
-        incoming.put("workspaceId", provenance.workspaceId());
-        incoming.put("status", STATUS_RUNNING);
-        incoming.put("scope", SCOPE_SESSION);
-        putIfPresent(incoming, "sessionId", provenance.sessionId());
-        putIfPresent(incoming, "runId", provenance.runId());
-        putIfPresent(incoming, "toolCallId", provenance.toolCallId());
-        upsertWithProvenance(provenance, incoming);
-    }
-    private void onGetResult(ToolJobProvenance provenance, String text) {
-        try {
-            JsonNode job = objectMapper.readTree(text);
-            if (job.isObject()) {
-                upsertWithProvenance(provenance, mapJobInfo(job, provenance.workspaceId()));
-            }
-        } catch (Exception e) {
-            logger.warn("[LIFECYCLE] service=cp event=job_state_get_parse_failed toolCallId={} error={}",
-                    provenance.toolCallId(), e.getMessage());
-        }
-    }
-    private void onCancelResult(ToolJobProvenance provenance, String text) {
-        String status = text == null ? "" : text.trim().replace("\"", "");
-        if (!"cancelled".equals(status)) {
-            return;
-        }
-        Map<String, Object> incoming = new LinkedHashMap<>();
-        incoming.put("workspaceId", provenance.workspaceId());
-        incoming.put("status", "cancelled");
-        incoming.put("cancelReason", "user_cancel");
-        upsertWithProvenance(provenance, incoming);
+        toolSync.apply(provenance, toolName, responseBody);
     }
     public void syncJobInfoById(UUID workspaceJobId, String workspaceId, JsonNode job) {
-        if (workspaceJobId == null || job == null || !job.isObject()) {
-            return;
-        }
-        upsertById(workspaceJobId, mapJobInfo(job, workspaceId));
-    }
-    private static void putIfPresent(Map<String, Object> target, String key, String value) {
-        if (value != null && !value.isBlank()) {
-            target.put(key, value);
-        }
-    }
-    private static void putIfPresent(ObjectNode target, String key, String value) {
-        if (value != null && !value.isBlank()) {
-            target.put(key, value);
-        }
-    }
-    private Map<String, Object> mapJobInfo(JsonNode job, String workspaceId) {
-        Map<String, Object> incoming = new LinkedHashMap<>();
-        String runtimeStatus = job.path("status").asText("");
-        String status = mapRuntimeStatus(runtimeStatus);
-        if (job.hasNonNull("jobId")) {
-            incoming.put("jobId", job.get("jobId").asText());
-        }
-        if (job.hasNonNull("scope")) {
-            incoming.put("scope", normalizeScope(job.get("scope").asText()));
-        }
-        incoming.put("workspaceId", workspaceId);
-        if (status != null) {
-            incoming.put("status", status);
-        }
-        if (job.hasNonNull("exitCode")) {
-            incoming.put("exitCode", job.get("exitCode").asInt());
-        }
-        if (job.hasNonNull("createdAt")) {
-            incoming.put("startedAt", job.get("createdAt").asText());
-        }
-        if (job.hasNonNull("timeoutSecs")) {
-            incoming.put("timeoutSecs", job.get("timeoutSecs").asLong());
-        }
-        if (status != null && TERMINAL.contains(status)) {
-            incoming.put("endedAt", Instant.now().toString());
-        }
-        return incoming;
-    }
-    private String mapRuntimeStatus(String runtimeStatus) {
-        return switch (runtimeStatus) {
-            case "running" -> "running";
-            case "succeeded" -> "succeeded";
-            case "cancelled" -> "cancelled";
-            case "timeout" -> "timeout";
-            case "failed" -> "orphaned";
-            default -> null;
-        };
+        toolSync.syncJobInfoById(workspaceJobId, workspaceId, job);
     }
     public void upsertWithProvenance(ToolJobProvenance provenance, Map<String, Object> incoming) {
         if (provenance == null || incoming == null || incoming.isEmpty()) {
@@ -232,22 +106,22 @@ public class JobStateService {
                                             Map<String, Object> incoming) {
         dbLockTimeout.apply();
         WorkspaceJob row = null;
-        UUID toolCallId = parseUuid(provenance.toolCallId());
+        UUID toolCallId = JobStateStateWriter.parseUuid(provenance.toolCallId());
         if (toolCallId != null) {
             row = jobs.findByToolCallIdForUpdate(toolCallId).orElse(null);
         }
         if (row == null) {
-            createFromProvenance(provenance, incoming);
+            stateWriter.createFromProvenance(provenance, incoming);
             return;
         }
-        applyIncoming(row, incoming);
+        stateWriter.applyIncoming(row, incoming);
     }
     public void upsertById(UUID workspaceJobId, Map<String, Object> incoming) {
         if (workspaceJobId == null || incoming == null || incoming.isEmpty()) {
             return;
         }
         Object incomingStatus = incoming.get("status");
-        if (incomingStatus != null && TERMINAL.contains(str(incomingStatus))) {
+        if (incomingStatus != null && TERMINAL.contains(JobStateStateWriter.str(incomingStatus))) {
             upsertByIdOrThrow(workspaceJobId, incoming);
             return;
         }
@@ -273,162 +147,10 @@ public class JobStateService {
         WorkspaceJob row = jobs.findByIdForUpdate(workspaceJobId)
                 .orElseThrow(() -> new IllegalStateException(
                         "workspace_jobs row not found: " + workspaceJobId));
-        applyIncoming(row, incoming);
+        stateWriter.applyIncoming(row, incoming);
     }
     public WorkspaceJob createJob(WorkspaceJob row, Map<String, Object> initialState) {
-        Map<String, Object> payload = initialPayload(initialState, row);
-        row.setState(writeJson(payload));
-        syncColumns(row, payload);
-        jobs.saveAndFlush(row);
-        appendHistory(row, null, row.getStatus(), WorkspaceJobHistory.EVENT_START);
-        logger.info("[LIFECYCLE] service=cp event=workspace_job_row_created jobId={} status={}",
-                row.getId(), row.getStatus());
-        return row;
-    }
-    private void createFromProvenance(ToolJobProvenance provenance, Map<String, Object> incoming) {
-        String workspaceId = str(incoming.get("workspaceId"));
-        if (workspaceId == null || workspaceId.isBlank()) {
-            workspaceId = provenance.workspaceId();
-        }
-        if (workspaceId == null || workspaceId.isBlank()) {
-            logger.warn("[LIFECYCLE] service=cp event=job_state_workspace_missing toolCallId={}",
-                    provenance.toolCallId());
-            return;
-        }
-        String userId = provenance.userId();
-        if (userId == null || userId.isBlank()) {
-            logger.warn("[LIFECYCLE] service=cp event=job_state_owner_missing toolCallId={}",
-                    provenance.toolCallId());
-            return;
-        }
-        String source = str(incoming.get("source"));
-        if (source == null || source.isBlank()) {
-            source = "mcp";
-        }
-        WorkspaceJob row = new WorkspaceJob();
-        row.setId(UUID.randomUUID());
-        row.setWorkspaceId(firstUuid(workspaceId, null));
-        row.setUserId(firstUuid(userId, null));
-        String sessionPreferred = provenance.sessionId() != null && !provenance.sessionId().isBlank()
-                ? provenance.sessionId() : str(incoming.get("sessionId"));
-        row.setSessionId(firstUuid(sessionPreferred, null));
-        String runPreferred = provenance.runId() != null && !provenance.runId().isBlank()
-                ? provenance.runId() : str(incoming.get("runId"));
-        row.setRunId(firstUuid(runPreferred, null));
-        row.setToolCallId(firstUuid(provenance.toolCallId(), null));
-        row.setSource(normalizeSource(source));
-        row.setScope(normalizeScope(incoming.get("scope")));
-        Map<String, Object> payload = initialPayload(incoming, row);
-        row.setState(writeJson(payload));
-        syncColumns(row, payload);
-        jobs.saveAndFlush(row);
-        appendHistory(row, null, row.getStatus(), WorkspaceJobHistory.EVENT_START);
-        logger.info("[LIFECYCLE] service=cp event=job_state_created jobId={} toolCallId={} runId={} status={}",
-                payload.get("jobId"), row.getToolCallId(), row.getRunId(), row.getStatus());
-    }
-    private void applyIncoming(WorkspaceJob row, Map<String, Object> incoming) {
-        Map<String, Object> current = readJson(row.getState());
-        current.putIfAbsent("scope", SCOPE_SESSION);
-        Map<String, Object> merged = mergeForward(current, incoming);
-        if (merged == null) {
-            logger.warn("[LIFECYCLE] service=cp event=job_state_stale_write_dropped jobId={} current={} incoming={}",
-                    row.getId(), current.get("status"), incoming.get("status"));
-            return;
-        }
-        sealTerminal(merged);
-        String before = row.getStatus();
-        row.setState(writeJson(merged));
-        syncColumns(row, merged);
-        jobs.saveAndFlush(row);
-        String after = row.getStatus();
-        boolean terminalTransition = before != null
-                && !TERMINAL.contains(before)
-                && TERMINAL.contains(after)
-                && !Objects.equals(before, after);
-        if (!Objects.equals(before, after)) {
-            appendHistory(row, before, after, historyEvent(after));
-        }
-        if (terminalTransition) {
-            publishJobTerminal(row, merged, after);
-        }
-        logger.info("[LIFECYCLE] service=cp event=job_state_updated jobId={} runtimeJobId={} status={}",
-                row.getId(), row.getRuntimeJobId(), after);
-    }
-    private void publishJobTerminal(WorkspaceJob row, Map<String, Object> state, String status) {
-        Instant endedAt = row.getEndedAt();
-        if (endedAt == null) {
-            endedAt = instantOrNull(str(state.get("endedAt")));
-        }
-        if (endedAt == null) {
-            endedAt = Instant.now();
-        }
-        String jobId = row.getId().toString();
-        ObjectNode payload = objectMapper.createObjectNode();
-        payload.put("jobId", jobId);
-        payload.put("status", status);
-        payload.put("scope", row.getScope());
-        putIfPresent(payload, "sessionId", row.getSessionId() == null
-                ? str(state.get("sessionId")) : row.getSessionId().toString());
-        putIfPresent(payload, "runId", row.getRunId() == null
-                ? str(state.get("runId")) : row.getRunId().toString());
-        payload.put("endedAt", endedAt.toString());
-        if (state.get("exitCode") instanceof Number exitCode) {
-            payload.put("exitCode", exitCode.intValue());
-        }
-        putIfPresent(payload, "cancelReason", row.getCancelReason());
-        putIfPresent(payload, "errorCode", row.getErrorCode());
-        TriggerRecords.Origin origin = TriggerRecords.Origin.fromJson(row.getTriggerContext());
-        triggerEvents.publish(new TriggerRecords.EventDraft(
-                "job.terminal:" + jobId,
-                TriggerTypes.EventType.JOB_TERMINAL,
-                row.getWorkspaceId(),
-                TriggerTypes.SourceKind.WORKSPACE_JOB,
-                jobId,
-                TriggerTypes.ActorKind.SYSTEM,
-                "system",
-                "workspace_job",
-                jobId,
-                null,
-                TriggerTypes.Visibility.WORKSPACE,
-                endedAt,
-                payload,
-                null,
-                origin.causationEventId(),
-                origin.rootEventId(),
-                origin.automationDepth()));
-    }
-    private void appendHistory(WorkspaceJob row, String fromStatus, String toStatus, String eventType) {
-        if (eventType == null || toStatus == null) {
-            return;
-        }
-        historyWriter.append(row.getId(), eventType, fromStatus, toStatus,
-                row.getCancelReason(), row.getErrorCode(), null);
-    }
-    private Map<String, Object> mergeForward(Map<String, Object> current, Map<String, Object> incoming) {
-        String currentStatus = str(current.get("status"));
-        String nextStatus = incoming.containsKey("status") ? str(incoming.get("status")) : null;
-        if (nextStatus != null) {
-            if (TERMINAL.contains(currentStatus) && !currentStatus.equals(nextStatus)) {
-                return null;
-            }
-            if (!TERMINAL.contains(currentStatus) && !TERMINAL.contains(nextStatus)
-                    && !STATUS_RUNNING.equals(nextStatus)) {
-                return null;
-            }
-        }
-        Map<String, Object> merged = new LinkedHashMap<>(current);
-        for (String key : MERGE_KEYS) {
-            Object value = incoming.get(key);
-            if (value != null) {
-                merged.put(key, value);
-            }
-        }
-        return merged;
-    }
-    private void sealTerminal(Map<String, Object> payload) {
-        if (TERMINAL.contains(str(payload.get("status"))) && payload.get("endedAt") == null) {
-            payload.put("endedAt", Instant.now().toString());
-        }
+        return stateWriter.createJob(row, initialState);
     }
     @Transactional(readOnly = true)
     public Optional<JobArchive> findByJobId(UUID workspaceJobId) {
@@ -464,12 +186,12 @@ public class JobStateService {
         if (workspaceId == null || workspaceId.isBlank()) {
             return false;
         }
-        UUID id = parseUuid(workspaceId);
+        UUID id = JobStateStateWriter.parseUuid(workspaceId);
         return id != null && jobs.existsByWorkspaceIdAndStatusIn(id, ACTIVE);
     }
     @Transactional(readOnly = true)
     public int activeJobCount(String workspaceId) {
-        UUID id = parseUuid(workspaceId);
+        UUID id = JobStateStateWriter.parseUuid(workspaceId);
         if (id == null) {
             return 0;
         }
@@ -479,7 +201,7 @@ public class JobStateService {
         if (workspaceId == null) {
             return 0;
         }
-        UUID id = parseUuid(workspaceId);
+        UUID id = JobStateStateWriter.parseUuid(workspaceId);
         if (id == null) {
             return 0;
         }
@@ -517,23 +239,23 @@ public class JobStateService {
     }
     public record ActiveJob(UUID workspaceJobId, JobArchive archive) { }
     JobArchive toArchive(WorkspaceJob row) {
-        Map<String, Object> payload = readJson(row.getState());
+        Map<String, Object> payload = stateWriter.readJson(row.getState());
         return new JobArchive(
                 row.getRuntimeJobId(),
                 row.getWorkspaceId().toString(),
                 row.getScope(),
                 row.getStatus(),
-                str(payload.get("startedAt")),
+                JobStateStateWriter.str(payload.get("startedAt")),
                 payload.get("exitCode") instanceof Number number ? number.intValue() : null,
                 payload.get("timeoutSecs") instanceof Number number ? number.longValue() : null,
                 row.getCancelReason(),
-                row.getEndedAt() == null ? str(payload.get("endedAt")) : row.getEndedAt().toString(),
-                str(payload.get("backendKind")), str(payload.get("executionMode")),
-                row.getSource(), str(payload.get("actorType")),
-                row.getCreatedAt() == null ? str(payload.get("createdAt"))
+                row.getEndedAt() == null ? JobStateStateWriter.str(payload.get("endedAt")) : row.getEndedAt().toString(),
+                JobStateStateWriter.str(payload.get("backendKind")), JobStateStateWriter.str(payload.get("executionMode")),
+                row.getSource(), JobStateStateWriter.str(payload.get("actorType")),
+                row.getCreatedAt() == null ? JobStateStateWriter.str(payload.get("createdAt"))
                         : row.getCreatedAt().toString(),
-                str(payload.get("cleanupStatus")),
-                row.getErrorCode(), str(payload.get("runtimeBootId")),
+                JobStateStateWriter.str(payload.get("cleanupStatus")),
+                row.getErrorCode(), JobStateStateWriter.str(payload.get("runtimeBootId")),
                 row.getSessionId() == null ? null : row.getSessionId().toString(),
                 row.getRunId() == null ? null : row.getRunId().toString());
     }
@@ -542,7 +264,7 @@ public class JobStateService {
         if (workspaceId == null || workspaceId.isBlank()) {
             return List.of();
         }
-        UUID id = parseUuid(workspaceId);
+        UUID id = JobStateStateWriter.parseUuid(workspaceId);
         if (id == null) {
             return List.of();
         }
@@ -554,11 +276,11 @@ public class JobStateService {
     }
     @Transactional(readOnly = true)
     public List<ActiveJob> findActiveForScope(String scope, String boundaryKey) {
-        String normalized = normalizeScope(scope);
+        String normalized = JobStateStateWriter.normalizeScope(scope);
         if (boundaryKey == null || boundaryKey.isBlank()) {
             return List.of();
         }
-        UUID key = parseUuid(boundaryKey);
+        UUID key = JobStateStateWriter.parseUuid(boundaryKey);
         if (key == null) {
             return List.of();
         }
@@ -605,7 +327,7 @@ public class JobStateService {
         if (workspaceId == null || workspaceId.isBlank()) {
             return List.of();
         }
-        UUID id = parseUuid(workspaceId);
+        UUID id = JobStateStateWriter.parseUuid(workspaceId);
         if (id == null) {
             return List.of();
         }
@@ -623,7 +345,7 @@ public class JobStateService {
         return jobs.findById(workspaceJobId).map(this::wireView);
     }
     public Map<String, Object> wireView(WorkspaceJob row) {
-        Map<String, Object> payload = readJson(row.getState());
+        Map<String, Object> payload = stateWriter.readJson(row.getState());
         Map<String, Object> view = new LinkedHashMap<>();
         view.put("jobId", row.getId().toString());
         view.put("runtimeJobId", row.getRuntimeJobId());
@@ -633,19 +355,19 @@ public class JobStateService {
         view.put("source", row.getSource());
         view.put("scope", row.getScope());
         view.put("status", row.getStatus());
-        view.put("startedAt", str(payload.get("startedAt")));
-        view.put("endedAt", row.getEndedAt() == null ? str(payload.get("endedAt"))
+        view.put("startedAt", JobStateStateWriter.str(payload.get("startedAt")));
+        view.put("endedAt", row.getEndedAt() == null ? JobStateStateWriter.str(payload.get("endedAt"))
                 : row.getEndedAt().toString());
         view.put("exitCode", payload.get("exitCode") instanceof Number number ? number.intValue() : null);
         view.put("timeoutSecs", payload.get("timeoutSecs") instanceof Number number
                 ? number.longValue() : null);
         view.put("cancelReason", row.getCancelReason());
-        view.put("backendKind", str(payload.get("backendKind")));
-        view.put("executionMode", str(payload.get("executionMode")));
-        view.put("actorType", str(payload.get("actorType")));
-        view.put("createdAt", row.getCreatedAt() == null ? str(payload.get("createdAt"))
+        view.put("backendKind", JobStateStateWriter.str(payload.get("backendKind")));
+        view.put("executionMode", JobStateStateWriter.str(payload.get("executionMode")));
+        view.put("actorType", JobStateStateWriter.str(payload.get("actorType")));
+        view.put("createdAt", row.getCreatedAt() == null ? JobStateStateWriter.str(payload.get("createdAt"))
                 : row.getCreatedAt().toString());
-        view.put("cleanupStatus", str(payload.get("cleanupStatus")));
+        view.put("cleanupStatus", JobStateStateWriter.str(payload.get("cleanupStatus")));
         view.put("errorCode", row.getErrorCode());
         return view;
     }
@@ -655,15 +377,15 @@ public class JobStateService {
         if (idempotencyKey == null || idempotencyKey.isBlank()) {
             return Optional.empty();
         }
-        UUID user = parseUuid(userId);
-        UUID workspace = parseUuid(workspaceId);
+        UUID user = JobStateStateWriter.parseUuid(userId);
+        UUID workspace = JobStateStateWriter.parseUuid(workspaceId);
         if (user == null || workspace == null) {
             return Optional.empty();
         }
         if (sessionId == null || sessionId.isBlank()) {
             return jobs.findSessionLessByKey(user, workspace, idempotencyKey);
         }
-        UUID session = parseUuid(sessionId);
+        UUID session = JobStateStateWriter.parseUuid(sessionId);
         if (session == null) {
             return Optional.empty();
         }
@@ -674,119 +396,11 @@ public class JobStateService {
         if (runId == null || runId.isBlank()) {
             return List.of();
         }
-        UUID id = parseUuid(runId);
+        UUID id = JobStateStateWriter.parseUuid(runId);
         if (id == null) {
             return List.of();
         }
         return jobs.findByRunIdOrderByCreatedAtAsc(id);
-    }
-    private Map<String, Object> initialPayload(Map<String, Object> incoming, WorkspaceJob row) {
-        Map<String, Object> payload = new LinkedHashMap<>();
-        payload.put("jobId", incoming.get("jobId"));
-        payload.put("workspaceId", row.getWorkspaceId().toString());
-        payload.put("scope", normalizeScope(incoming.get("scope") != null
-                ? incoming.get("scope") : row.getScope()));
-        payload.put("status", incoming.getOrDefault("status", STATUS_RUNNING));
-        payload.put("startedAt", incoming.get("startedAt"));
-        payload.put("exitCode", incoming.get("exitCode"));
-        payload.put("timeoutSecs", incoming.get("timeoutSecs"));
-        payload.put("cancelReason", incoming.get("cancelReason"));
-        payload.put("endedAt", incoming.get("endedAt"));
-        payload.put("backendKind", incoming.get("backendKind"));
-        payload.put("executionMode", incoming.get("executionMode"));
-        payload.put("source", incoming.getOrDefault("source", row.getSource()));
-        payload.put("actorType", incoming.get("actorType"));
-        payload.put("createdAt", incoming.getOrDefault("createdAt", Instant.now().toString()));
-        payload.put("cleanupStatus", incoming.getOrDefault("cleanupStatus", "not_started"));
-        payload.put("errorCode", incoming.get("errorCode"));
-        payload.put("runtimeBootId", incoming.get("runtimeBootId"));
-        payload.put("sessionId", row.getSessionId() == null ? str(incoming.get("sessionId"))
-                : row.getSessionId().toString());
-        payload.put("runId", row.getRunId() == null ? str(incoming.get("runId"))
-                : row.getRunId().toString());
-        sealTerminal(payload);
-        return payload;
-    }
-    private static void syncColumns(WorkspaceJob row, Map<String, Object> state) {
-        String status = str(state.get("status"));
-        if (status != null) {
-            row.setStatus(status);
-        }
-        row.setScope(normalizeScope(state.get("scope")));
-        row.setCancelReason(str(state.get("cancelReason")));
-        row.setErrorCode(str(state.get("errorCode")));
-        row.setRuntimeJobId(str(state.get("jobId")));
-        row.setStartedAt(instantOrNull(str(state.get("startedAt"))));
-        row.setEndedAt(instantOrNull(str(state.get("endedAt"))));
-    }
-    private static String historyEvent(String status) {
-        if (status == null) {
-            return null;
-        }
-        return switch (status) {
-            case STATUS_RUNNING -> WorkspaceJobHistory.EVENT_RUNNING;
-            case "succeeded", "timeout" -> WorkspaceJobHistory.EVENT_SETTLE;
-            case "cancelled" -> WorkspaceJobHistory.EVENT_CANCEL;
-            case "orphaned" -> WorkspaceJobHistory.EVENT_ORPHANED;
-            case STATUS_INTERRUPTED -> WorkspaceJobHistory.EVENT_INTERRUPTED;
-            default -> null;
-        };
-    }
-    private static String normalizeSource(String source) {
-        if (source == null || source.isBlank()) {
-            return "system";
-        }
-        String normalized = source.trim().toLowerCase(Locale.ROOT);
-        return SOURCES.contains(normalized) ? normalized : "system";
-    }
-    private Map<String, Object> readJson(String json) {
-        if (json == null || json.isBlank()) {
-            return new LinkedHashMap<>();
-        }
-        try {
-            return objectMapper.readValue(json, new tools.jackson.core.type.TypeReference<>() { });
-        } catch (Exception e) {
-            logger.warn("[LIFECYCLE] service=cp event=job_state_payload_unparseable error={}", e.getMessage());
-            return new LinkedHashMap<>();
-        }
-    }
-    private String writeJson(Map<String, Object> payload) {
-        try {
-            return objectMapper.writeValueAsString(payload);
-        } catch (Exception e) {
-            throw new IllegalStateException("workspace_jobs state serialization failed", e);
-        }
-    }
-    private static String normalizeScope(Object value) {
-        String scope = value == null ? SCOPE_SESSION : String.valueOf(value);
-        return SCOPES.contains(scope) ? scope : SCOPE_SESSION;
-    }
-    private static String str(Object value) {
-        return value == null ? null : String.valueOf(value);
-    }
-    private static UUID firstUuid(String preferred, String fallback) {
-        UUID value = parseUuid(preferred);
-        return value != null ? value : parseUuid(fallback);
-    }
-    private static UUID parseUuid(String value) {
-        if (value == null || value.isBlank()) {
-            return null;
-        }
-        try {
-            return UUID.fromString(value);
-        } catch (IllegalArgumentException e) {
-            return null;
-        }
-    }
-    private static Instant instantOrNull(String value) {
-        if (value == null || value.isBlank()) {
-            return null;
-        }
-        try {
-            return Instant.parse(value);
-        } catch (Exception e) {
-            return null;
-        }
     }
     static boolean isTerminal(String status) {
         return TERMINAL.contains(Objects.toString(status, ""));

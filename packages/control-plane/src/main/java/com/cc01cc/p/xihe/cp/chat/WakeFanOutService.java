@@ -25,10 +25,11 @@ public class WakeFanOutService {
     static final long DEFAULT_WAIT_SECONDS = 60;
     static final String EVENT_WAKE_DISPATCH = "wake_dispatch";
     private final WakeDispatchService wakeDispatchService;
-    private final ConfigService configService;
+    final ConfigService configService;
     private final EventStoreService eventStoreService;
+    WakeFanOutSupport wakeSupport;
     private final Map<String, CompletableFuture<Void>> terminalAwaiters = new ConcurrentHashMap<>();
-    private static final java.util.concurrent.ExecutorService WAKE_POOL =
+    static final java.util.concurrent.ExecutorService WAKE_POOL =
             java.util.concurrent.Executors.newFixedThreadPool(4, runnable -> {
                 Thread thread = new Thread(runnable, "wake-fanout");
                 thread.setDaemon(true);
@@ -56,6 +57,8 @@ public class WakeFanOutService {
         this.wakeDispatchService = wakeDispatchService;
         this.configService = configService;
         this.eventStoreService = eventStoreService;
+        this.wakeSupport = new WakeFanOutSupport(
+                this);
     }
     boolean isAwaiting(String runId) {
         return terminalAwaiters.containsKey(runId);
@@ -111,7 +114,7 @@ public class WakeFanOutService {
             return WakeHandoff.skipped("no_recipients");
         }
         long enqueuedAt = System.currentTimeMillis();
-        wakePool().submit(() -> {
+        WakeFanOutSupport.wakePool().submit(() -> {
             long waitedMs = System.currentTimeMillis() - enqueuedAt;
             if (waitedMs > QUEUE_WAIT_LOG_THRESHOLD_MS) {
                 logger.warn("[LIFECYCLE] service=cp event=wake_handoff_queued sessionId={} round={} waitMs={}",
@@ -179,7 +182,7 @@ public class WakeFanOutService {
             }
             if (result.dispatched() && result.runId() != null) {
                 runIds.add(result.runId());
-                observeTerminalAsync(result.runId().toString(), waitSeconds());
+                observeTerminalAsync(result.runId().toString(), wakeSupport.waitSeconds());
             } else {
                 String reason = result.outcome() == null ? "not_dispatched" : result.outcome();
                 if ("chain_refused".equals(reason) && "duplicate".equals(result.detail())) {
@@ -321,7 +324,7 @@ public class WakeFanOutService {
             }
             if (result.dispatched() && result.runId() != null) {
                 started++;
-                observeTerminalAsync(result.runId().toString(), waitSeconds());
+                observeTerminalAsync(result.runId().toString(), wakeSupport.waitSeconds());
             } else {
                 deferred++;
                 logger.info("[LIFECYCLE] service=cp event=wake_handoff_deferred sessionId={} "
@@ -435,15 +438,11 @@ public class WakeFanOutService {
         }
         try {
             return chatRunStatus.findById(UUID.fromString(runId))
-                    .map(view -> isTerminalStatus(view.status()))
+                    .map(view -> WakeFanOutSupport.isTerminalStatus(view.status()))
                     .orElse(false);
         } catch (RuntimeException unreadable) {
             return false;
         }
-    }
-    private static boolean isTerminalStatus(String status) {
-        return status != null && (status.equals("succeeded") || status.equals("failed")
-                || status.equals("partial") || status.equals("ambiguous") || status.equals("cancelled"));
     }
     record WakeRoundStats(String roundId, int enqueued, int recipients, int started, int deferred,
                           int dropped, int unresolved, int ccObservers) {
@@ -488,18 +487,5 @@ public class WakeFanOutService {
         } finally {
             terminalAwaiters.remove(runId, awaiter);
         }
-    }
-    private long waitSeconds() {
-        try {
-            String configured = configService == null ? null
-                    : configService.resolve("agent-config", "wakeDispatchWaitSeconds", null, null);
-            return configured == null ? DEFAULT_WAIT_SECONDS
-                    : Math.max(1, Long.parseLong(configured.trim()));
-        } catch (RuntimeException unreadable) {
-            return DEFAULT_WAIT_SECONDS;
-        }
-    }
-    private static java.util.concurrent.ExecutorService wakePool() {
-        return WAKE_POOL;
     }
 }

@@ -21,8 +21,9 @@ import java.util.Optional;
 
 @Service
 public class ContextService {
-    private static final Logger logger = LoggerFactory.getLogger(ContextService.class);
+    static final Logger logger = LoggerFactory.getLogger(ContextService.class);
     private final EventStoreService eventStoreService;
+    private ContextServiceSupport support;
     private final ContextProjectionService projectionService;
     private final ObjectMapper objectMapper;
     private final CompactionNoticePort compactionNotice;
@@ -41,6 +42,12 @@ public class ContextService {
                           com.cc01cc.p.xihe.cp.chat.service.BranchPathService branchPathService,
                           com.cc01cc.p.xihe.cp.principal.service.AgentMemoryPassiveWriter passiveMemoryWriter) {
         this.eventStoreService = eventStoreService;
+        this.support = new ContextServiceSupport(
+                this,
+                eventStoreService,
+                projectionService,
+                objectMapper,
+                compactionNotice);
         this.objectMapper = objectMapper;
         this.projectionService = projectionService;
         this.compactionNotice = compactionNotice;
@@ -68,7 +75,7 @@ public class ContextService {
         }
         return branchPathService.ensureRootBranchId(sessionId);
     }
-    private record BranchScope(String branchId, String runId,
+    record BranchScope(String branchId, String runId,
                                com.cc01cc.p.xihe.cp.chat.service.BranchPathService.BranchVisibility visibility) {
     }
     private BranchScope resolveScope(String sessionId, String runId, String branchId) {
@@ -124,7 +131,7 @@ public class ContextService {
     @Transactional(readOnly = true)
     public ObjectNode buildForkSeed(String sessionId, String branchId, long anchorCursor) {
         BranchScope scope = resolveScope(sessionId, null, branchId);
-        long branchLatest = latestVisibleSequence(sessionId, scope);
+        long branchLatest = support.latestVisibleSequence(sessionId, scope);
         if (anchorCursor < 0 || anchorCursor > branchLatest) {
             throw new com.cc01cc.p.xihe.cp.config.CpApiException(
                     org.springframework.http.HttpStatus.CONFLICT, "BRANCH_ANCHOR_UNAVAILABLE",
@@ -151,13 +158,13 @@ public class ContextService {
         }
         ObjectNode seed = objectMapper.createObjectNode();
         seed.set("messages", messages);
-        JsonNode summary = latestCompaction(sessionId, scope.visibility(), anchorCursor);
+        JsonNode summary = support.latestCompaction(sessionId, scope.visibility(), anchorCursor);
         if (summary != null && summary.path("summary").isTextual()
                 && !summary.path("summary").asText().isBlank()) {
             String summaryText = summary.path("summary").asText();
             String summaryHash = summary.path("summaryHash").asText("");
             seed.put("summary", summaryText);
-            seed.put("summaryHash", summaryHash.isBlank() ? computeSha256(summaryText) : summaryHash);
+            seed.put("summaryHash", summaryHash.isBlank() ? support.computeSha256(summaryText) : summaryHash);
         }
         return seed;
     }
@@ -223,10 +230,10 @@ public class ContextService {
                                 String trigger, String runId, String branchId,
                                 SummaryProvider.RunSummaryConfig runConfig) {
         BranchScope scope = resolveScope(sessionId, runId, branchId);
-        long branchLatest = latestVisibleSequence(sessionId, scope);
+        long branchLatest = support.latestVisibleSequence(sessionId, scope);
         long effectiveUpTo = upToSequence != null ? Math.min(upToSequence, branchLatest) : branchLatest;
         String effectiveTrigger = trigger == null || trigger.isBlank() ? "auto" : trigger;
-        tools.jackson.databind.JsonNode previous = latestCompaction(sessionId, scope.visibility());
+        tools.jackson.databind.JsonNode previous = support.latestCompaction(sessionId, scope.visibility());
         long previousCursor = previous != null && previous.has("up_to_sequence")
                 ? previous.get("up_to_sequence").asLong() : 0L;
         String previousSummary = previous != null && previous.has("summary")
@@ -254,7 +261,7 @@ public class ContextService {
             fallbackReason = "shrink_failed";
         }
         long afterTokens = estimateAfterCompaction(context, summary);
-        String summaryHash = computeSha256(summary);
+        String summaryHash = support.computeSha256(summary);
         String newEpochId = java.util.UUID.randomUUID().toString();
         java.util.List<String> keptItemIds = new java.util.ArrayList<>();
         tools.jackson.databind.JsonNode taskPlan = context.get("metadata").get("task_plan");
@@ -266,7 +273,7 @@ public class ContextService {
                 }
             }
         }
-        int keptRecent = countRecentWindow(context);
+        int keptRecent = support.countRecentWindow(context);
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("up_to_sequence", effectiveUpTo);
         payload.put("summary", summary);
@@ -381,7 +388,7 @@ public class ContextService {
     private void applyRecoveryBand(String sessionId, String workspaceId, String userId,
                                    ObjectNode context, String trigger, BranchScope scope) {
         long residual = estimateInputTokens(context);
-        long window = resolveWindowTokens(sessionId, scope, null);
+        long window = support.resolveWindowTokens(sessionId, scope, null);
         long bandLimit = (long) (window * SOFT_THRESHOLD_PCT * RECOVERY_BAND);
         if (residual < bandLimit) {
             return;
@@ -408,7 +415,7 @@ public class ContextService {
             return false;
         }
         long estimate = estimateInputTokens(context);
-        long threshold = resolveWindowTokens(sessionId, scope, configuredMaxInputTokens);
+        long threshold = support.resolveWindowTokens(sessionId, scope, configuredMaxInputTokens);
         long limit = (long) (threshold * SOFT_THRESHOLD_PCT * 1.10);
         boolean canRetry = estimate < limit;
         logger.info("[LIFECYCLE] service=cp event=context_overflow_preflight sessionId={} branchId={} estimate={} threshold={} limit={} canRetry={}",
@@ -419,7 +426,7 @@ public class ContextService {
         return message.has("nativeRecords") ? message.path("nativeRecords").toString().length()
                 : message.path("content").asText("").length();
     }
-    private long estimateInputTokens(ObjectNode context) {
+    long estimateInputTokens(ObjectNode context) {
         int chars = 0;
         tools.jackson.databind.JsonNode messages = context.get("messages");
         if (messages != null && messages.isArray()) {
@@ -439,20 +446,6 @@ public class ContextService {
         }
         return Math.max(1, chars / 4);
     }
-    private long resolveWindowTokens(String sessionId, BranchScope scope, Long configuredMaxInputTokens) {
-        if (configuredMaxInputTokens != null && configuredMaxInputTokens > 0) {
-            return configuredMaxInputTokens;
-        }
-        tools.jackson.databind.JsonNode usage = latestUsage(sessionId, scope.visibility());
-        if (usage != null) {
-            long window = usage.path("usage").path("windowTokens").asLong(
-                    usage.path("windowTokens").asLong(0));
-            if (window > 0) {
-                return window;
-            }
-        }
-        return 128_000L;
-    }
     public tools.jackson.databind.JsonNode latestCompaction(String sessionId, String branchId) {
         return latestCompaction(sessionId, branchId, null);
     }
@@ -461,70 +454,13 @@ public class ContextService {
         BranchScope scope = resolveScope(sessionId, null, branchId);
         long upperBound = upToSequence == null
                 ? Long.MAX_VALUE
-                : Math.min(upToSequence, latestVisibleSequence(sessionId, scope));
-        return latestCompaction(sessionId, scope.visibility(), upperBound);
-    }
-    private tools.jackson.databind.JsonNode latestCompaction(
-            String sessionId, com.cc01cc.p.xihe.cp.chat.service.BranchPathService.BranchVisibility visibility) {
-        return latestCompaction(sessionId, visibility, Long.MAX_VALUE);
-    }
-    private tools.jackson.databind.JsonNode latestCompaction(
-            String sessionId,
-            com.cc01cc.p.xihe.cp.chat.service.BranchPathService.BranchVisibility visibility,
-            long upperBound) {
-        List<com.cc01cc.p.xihe.cp.context.entity.ContextEvent> events =
-                eventStoreService.read(sessionId, 0L, visibility);
-        for (int i = events.size() - 1; i >= 0; i--) {
-            com.cc01cc.p.xihe.cp.context.entity.ContextEvent e = events.get(i);
-            if (e.getSequence() > upperBound) {
-                continue;
-            }
-            if ("compaction.applied".equals(e.getEventType())
-                    || "compaction.manual_applied".equals(e.getEventType())) {
-                try {
-                    return objectMapper.readTree(e.getPayload());
-                } catch (Exception ex) {
-                    logger.warn("[LIFECYCLE] service=cp event=compaction_payload_parse_failed sessionId={}", sessionId);
-                    return null;
-                }
-            }
-            if ("session.forked".equals(e.getEventType())) {
-                try {
-                    JsonNode payload = objectMapper.readTree(e.getPayload());
-                    JsonNode seed = payload.path("summary_seed");
-                    String summary = seed.path("summary").asText("");
-                    if (!summary.isBlank()) {
-                        ObjectNode normalized = objectMapper.createObjectNode();
-                        normalized.put("summary", summary);
-                        normalized.put("summaryHash", seed.path("summaryHash").asText(""));
-                        normalized.put("contextEpoch", seed.path("contextEpoch").asText(""));
-                        normalized.put("up_to_sequence", e.getSequence());
-                        return normalized;
-                    }
-                } catch (Exception ex) {
-                    logger.warn("[LIFECYCLE] service=cp event=fork_seed_payload_parse_failed sessionId={}",
-                            sessionId);
-                    return null;
-                }
-            }
-        }
-        return null;
-    }
-    private int countRecentWindow(ObjectNode context) {
-        tools.jackson.databind.JsonNode messages = context.get("messages");
-        if (messages == null || !messages.isArray()) {
-            return 0;
-        }
-        return Math.min(KEEP_RECENT_MESSAGES, messages.size());
-    }
-    private long latestVisibleSequence(String sessionId, BranchScope scope) {
-        List<ContextEvent> events = eventStoreService.read(sessionId, 0L, scope.visibility());
-        return events.isEmpty() ? 0L : events.get(events.size() - 1).getSequence();
+                : Math.min(upToSequence, support.latestVisibleSequence(sessionId, scope));
+        return support.latestCompaction(sessionId, scope.visibility(), upperBound);
     }
     @Transactional(readOnly = true)
     public long latestVisibleSequence(String sessionId, String branchId) {
         BranchScope scope = resolveScope(sessionId, null, branchId);
-        return latestVisibleSequence(sessionId, scope);
+        return support.latestVisibleSequence(sessionId, scope);
     }
     static final double SOFT_THRESHOLD_PCT = 0.70;
     static final int MIN_MESSAGES_TO_COMPACTION = 12;
@@ -533,144 +469,21 @@ public class ContextService {
     static final double RECOVERY_BAND = 0.8;
     static final double CIRCUIT_RECOVERY_GROWTH = 1.0;
     public tools.jackson.databind.JsonNode latestUsage(String sessionId) {
-        return latestUsage(sessionId, branchPathService.rootVisibility(sessionId));
+        return support.latestUsage(sessionId, branchPathService.rootVisibility(sessionId));
     }
     public tools.jackson.databind.JsonNode latestUsage(String sessionId, String branchId) {
         BranchScope scope = resolveScope(sessionId, null, branchId);
-        return latestUsage(sessionId, scope.visibility());
-    }
-    private tools.jackson.databind.JsonNode latestUsage(
-            String sessionId, com.cc01cc.p.xihe.cp.chat.service.BranchPathService.BranchVisibility visibility) {
-        List<com.cc01cc.p.xihe.cp.context.entity.ContextEvent> events =
-                eventStoreService.read(sessionId, 0L, visibility);
-        for (int i = events.size() - 1; i >= 0; i--) {
-            com.cc01cc.p.xihe.cp.context.entity.ContextEvent e = events.get(i);
-            if ("llm.usage".equals(e.getEventType())) {
-                try {
-                    return objectMapper.readTree(e.getPayload());
-                } catch (Exception ex) {
-                    logger.warn("[LIFECYCLE] service=cp event=usage_event_parse_failed sessionId={}", sessionId);
-                    return null;
-                }
-            }
-        }
-        return null;
+        return support.latestUsage(sessionId, scope.visibility());
     }
     public boolean shouldAutoCompact(String sessionId) {
         return shouldAutoCompact(sessionId, (String) null);
     }
     public boolean shouldAutoCompact(String sessionId, String runId) {
         BranchScope scope = resolveScope(sessionId, runId, null);
-        return shouldAutoCompact(sessionId, scope);
-    }
-    private boolean shouldAutoCompact(String sessionId, BranchScope scope) {
-        ObjectNode context = projectionService.projectUpTo(
-                sessionId, eventStoreService.getLatestSequence(sessionId), scope.visibility());
-        if (context == null) {
-            return false;
-        }
-        if (isCompactionCircuitOpen(sessionId, scope)) {
-            if (hasSignificantGrowth(sessionId, scope, context)) {
-                closeCompactionCircuit(sessionId, context, scope);
-                logger.info("[LIFECYCLE] service=cp event=context_compaction_circuit_closed sessionId={} branchId={}",
-                        sessionId, scope.branchId());
-            } else {
-                return false;
-            }
-        }
-        tools.jackson.databind.JsonNode previous = latestCompaction(sessionId, scope.visibility());
-        if (previous != null && previous.has("up_to_sequence")) {
-            String previousTrigger = previous.path("trigger").asText("auto");
-            if (!"overflow".equals(previousTrigger)) {
-                long latestSeq = latestVisibleSequence(sessionId, scope);
-                if (latestSeq - previous.get("up_to_sequence").asLong() < COMPACTION_COOLDOWN_EVENTS) {
-                    return false;
-                }
-            }
-        }
-        tools.jackson.databind.JsonNode messages = context.get("messages");
-        int messageCount = messages != null && messages.isArray() ? messages.size() : 0;
-        tools.jackson.databind.JsonNode usage = latestUsage(sessionId, scope.visibility());
-        if (usage != null) {
-            long inputTokens = usage.path("usage").path("inputTokens").asLong(
-                    usage.path("inputTokens").asLong(0));
-            long window = usage.path("usage").path("windowTokens").asLong(
-                    usage.path("windowTokens").asLong(0));
-            if (inputTokens > 0 && window > 0 && inputTokens >= (long) (window * SOFT_THRESHOLD_PCT)) {
-                return true;
-            }
-        }
-        if (messageCount >= MIN_MESSAGES_TO_COMPACTION && messageCount > 50) {
-            return true;
-        }
-        tools.jackson.databind.JsonNode meta = context.get("metadata");
-        if (meta != null && meta.has("token_count") && meta.get("token_count").asInt(0) > 100000) {
-            return true;
-        }
-        if (meta != null && meta.has("tool_calls")) {
-            tools.jackson.databind.JsonNode toolCalls = meta.get("tool_calls");
-            if (toolCalls.isArray() && toolCalls.size() > 20) {
-                return true;
-            }
-        }
-        return false;
+        return support.shouldAutoCompact(sessionId, scope);
     }
     public tools.jackson.databind.JsonNode latestOpenCircuit(String sessionId, String branchId) {
         BranchScope scope = resolveScope(sessionId, null, branchId);
-        return latestOpenCircuit(sessionId, scope);
-    }
-    private tools.jackson.databind.JsonNode latestOpenCircuit(String sessionId, BranchScope scope) {
-        List<ContextEvent> events = eventStoreService.read(sessionId, 0L, scope.visibility());
-        for (int i = events.size() - 1; i >= 0; i--) {
-            ContextEvent e = events.get(i);
-            if ("context.compaction_circuit".equals(e.getEventType())) {
-                try {
-                    var payload = objectMapper.readTree(e.getPayload());
-                    if ("open".equals(payload.path("state").asText())) {
-                        return payload;
-                    }
-                    return null;
-                } catch (Exception ex) {
-                    logger.warn("[LIFECYCLE] service=cp event=circuit_payload_parse_failed sessionId={}", sessionId);
-                    return null;
-                }
-            }
-        }
-        return null;
-    }
-    private boolean isCompactionCircuitOpen(String sessionId, BranchScope scope) {
-        return latestOpenCircuit(sessionId, scope) != null;
-    }
-    private boolean hasSignificantGrowth(String sessionId, BranchScope scope, ObjectNode context) {
-        var open = latestOpenCircuit(sessionId, scope);
-        if (open == null) {
-            return false;
-        }
-        long residualAtOpen = open.path("residualTokens").asLong(0);
-        long current = estimateInputTokens(context);
-        return residualAtOpen > 0 && current >= (long) (residualAtOpen * 1.15);
-    }
-    private void closeCompactionCircuit(String sessionId, ObjectNode context, BranchScope scope) {
-        eventStoreService.append(sessionId,
-                context.path("workspace_id").asText(""),
-                context.path("user_id").asText(""),
-                "context.compaction_circuit", Map.of(
-                        "state", "closed",
-                        "reason", "significant_growth"
-                ), scope.runId(), scope.branchId());
-        compactionNotice.sendCompactionNotice(sessionId, "closed", "significant_growth");
-    }
-    private String computeSha256(String data) {
-        try {
-            java.security.MessageDigest digest = java.security.MessageDigest.getInstance("SHA-256");
-            byte[] hash = digest.digest(data.getBytes(java.nio.charset.StandardCharsets.UTF_8));
-            StringBuilder sb = new StringBuilder();
-            for (byte b : hash) {
-                sb.append(String.format("%02x", b));
-            }
-            return sb.toString();
-        } catch (Exception e) {
-            return "hash_error";
-        }
+        return support.latestOpenCircuit(sessionId, scope);
     }
 }

@@ -13,12 +13,8 @@ import com.cc01cc.p.xihe.cp.chat.repository.ChatRunRepository;
 import com.cc01cc.p.xihe.cp.chat.repository.SessionFollowUpItemRepository;
 import com.cc01cc.p.xihe.cp.chat.repository.SessionRepository;
 import com.cc01cc.p.xihe.cp.chat.service.BranchPathService;
-import com.cc01cc.p.xihe.cp.timeout.ToolTimeoutPolicy;
-import tools.jackson.core.JacksonException;
 import tools.jackson.core.type.TypeReference;
-import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
-import tools.jackson.databind.node.ArrayNode;
 import jakarta.persistence.EntityManager;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -34,30 +30,25 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.time.Instant;
-import java.util.ArrayList;
-import java.util.HexFormat;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.TreeMap;
 import java.util.UUID;
 import java.util.function.Function;
 
 @Service
 public class FollowUpQueueService {
-    private static final Logger logger = LoggerFactory.getLogger(FollowUpQueueService.class);
+    static final Logger logger = LoggerFactory.getLogger(FollowUpQueueService.class);
     public static final int CAPACITY_LIMIT = 5;
     static final int MAX_ADMISSION_RETRIES = 1;
     private static final String PAUSE_STALE_ANCHOR = "anchor_unavailable";
-    private static final long LEASE_RECHECK_MARGIN_MILLIS = 50;
+    static final long LEASE_RECHECK_MARGIN_MILLIS = 50;
     private static final Set<String> SUCCESS_TRIGGER_STATUSES = Set.of("succeeded", "partial", "failed");
     private static final Set<String> TERMINAL_STATUSES = Set.of(
             "succeeded", "partial", "failed", "cancelled", "ambiguous");
     private final SessionRepository sessions;
+    private FollowUpQueueServiceSupport support;
     private final SessionFollowUpItemRepository items;
     private final ChatRunRepository runs;
     private final FileStorageService files;
@@ -83,6 +74,16 @@ public class FollowUpQueueService {
                                  ApplicationEventPublisher events,
                                  TaskScheduler taskScheduler) {
         this.sessions = sessions;
+        this.support = new FollowUpQueueServiceSupport(
+                this,
+                items,
+                runs,
+                files,
+                fileBindings,
+                branches,
+                mapper,
+                events,
+                taskScheduler);
         this.items = items;
         this.runs = runs;
         this.files = files;
@@ -101,7 +102,7 @@ public class FollowUpQueueService {
         int pausedMissingChildren = 0;
         for (String sessionId : items.findDistinctSessionsWithMissingAdmittedChild()) {
             lockTimeout.apply();
-            Session session = sessions.findByIdForUpdate(parseUuid(sessionId, "sessionId")).orElse(null);
+            Session session = sessions.findByIdForUpdate(FollowUpQueueServiceSupport.parseUuid(sessionId, "sessionId")).orElse(null);
             if (session == null) {
                 continue;
             }
@@ -114,7 +115,7 @@ public class FollowUpQueueService {
                 continue;
             }
             long firstMissingSequence = missing.getFirst().getQueueSequence();
-            List<SessionFollowUpItem> queue = outstanding(sessionId);
+            List<SessionFollowUpItem> queue = support.outstanding(sessionId);
             for (SessionFollowUpItem item : queue) {
                 if (item.getQueueSequence() < firstMissingSequence
                         || (!SessionFollowUpItem.STATUS_ADMITTED.equals(item.getStatus())
@@ -140,33 +141,33 @@ public class FollowUpQueueService {
     public EnqueueResult enqueue(String sessionId, String userId, String workspaceId,
                                  String idempotencyKey, FollowUpCreateRequest request) {
         Session session = lockAuthorizedSession(sessionId, userId, workspaceId);
-        validateIdempotencyKey(idempotencyKey);
+        FollowUpQueueServiceSupport.validateIdempotencyKey(idempotencyKey);
         boolean unboundProvider = session.getProviderConnectionId() == null;
-        Map<String, Integer> timeouts = validateRequest(request, unboundProvider);
+        Map<String, Integer> timeouts = FollowUpQueueServiceSupport.validateRequest(request, unboundProvider);
         String effectiveWorkspaceId = session.getWorkspaceId();
         var grants = sessionGrantService == null ? null : sessionGrantService.getIfAvailable();
         String toolMode = grants == null
                 ? (effectiveWorkspaceId == null || effectiveWorkspaceId.isBlank() ? "none" : "workspace")
                 : grants.effectiveToolMode(sessionId, userId, effectiveWorkspaceId).mode();
-        String hash = requestHash(sessionId, request, timeouts, unboundProvider, toolMode);
+        String hash = support.requestHash(sessionId, request, timeouts, unboundProvider, toolMode);
         SessionFollowUpItem previous = items.findBySessionIdAndIdempotencyKey(sessionId, idempotencyKey)
                 .orElse(null);
         if (previous != null) {
             if (!hash.equals(previous.getRequestHash())) {
-                throw conflict("IDEMPOTENCY_KEY_REUSED", "Idempotency-Key was used for a different request");
+                throw FollowUpQueueServiceSupport.conflict("IDEMPOTENCY_KEY_REUSED", "Idempotency-Key was used for a different request");
             }
-            return new EnqueueResult(snapshotLocked(sessionId), true);
+            return new EnqueueResult(support.snapshotLocked(sessionId), true);
         }
-        List<SessionFollowUpItem> outstanding = outstanding(sessionId);
+        List<SessionFollowUpItem> outstanding = support.outstanding(sessionId);
         boolean activeRun = runs.existsBySessionIdAndStatusIn(sessionId, ChatRunRepository.ACTIVE_LEASE_STATUSES);
         if (outstanding.isEmpty() && !activeRun) {
-            throw conflict("FOLLOW_UP_NOT_AVAILABLE", "Follow-up requires an active Run or outstanding queue");
+            throw FollowUpQueueServiceSupport.conflict("FOLLOW_UP_NOT_AVAILABLE", "Follow-up requires an active Run or outstanding queue");
         }
         if (outstanding.size() >= CAPACITY_LIMIT) {
-            throw conflict("FOLLOW_UP_QUEUE_FULL", "Session Follow-up queue is full");
+            throw FollowUpQueueServiceSupport.conflict("FOLLOW_UP_QUEUE_FULL", "Session Follow-up queue is full");
         }
-        String branchId = canonicalBranchId(sessionId, request.branchId());
-        List<FileStorageService.ChatAttachment> attachments = validateAttachmentOwnership(
+        String branchId = support.canonicalBranchId(sessionId, request.branchId());
+        List<FileStorageService.ChatAttachment> attachments = support.validateAttachmentOwnership(
                 session, request.attachments(), false);
         SessionFollowUpItem item = SessionFollowUpItem.create();
         item.setId(UUID.randomUUID());
@@ -175,7 +176,7 @@ public class FollowUpQueueService {
         item.setIdempotencyKey(idempotencyKey);
         item.setRequestHash(hash);
         item.setContent(request.content());
-        item.setAttachmentRefs(attachmentRefs(attachments));
+        item.setAttachmentRefs(support.attachmentRefs(attachments));
         item.setBranchId(UUID.fromString(branchId));
         item.setToolMode(toolMode);
         item.setToolTimeouts(mapper.valueToTree(timeouts));
@@ -186,37 +187,37 @@ public class FollowUpQueueService {
         item.setStatus(SessionFollowUpItem.STATUS_QUEUED);
         items.saveAndFlush(item);
         publishAfterCommit(new FollowUpQueueWakeupEvent(sessionId));
-        return new EnqueueResult(snapshotLocked(sessionId), false);
+        return new EnqueueResult(support.snapshotLocked(sessionId), false);
     }
     @Transactional(readOnly = true)
     public FollowUpQueueSnapshot snapshot(String sessionId, String userId, String workspaceId) {
         requireAuthorizedSession(sessionId, userId, workspaceId);
-        return snapshotLocked(sessionId);
+        return support.snapshotLocked(sessionId);
     }
     @Transactional
     public FollowUpQueueSnapshot withdraw(String sessionId, String userId, String workspaceId, UUID itemId) {
         lockAuthorizedSession(sessionId, userId, workspaceId);
         SessionFollowUpItem item = items.findBySessionIdAndIdForUpdate(sessionId, itemId)
-                .orElseThrow(() -> notFound("FOLLOW_UP_NOT_FOUND", "Follow-up item not found"));
+                .orElseThrow(() -> FollowUpQueueServiceSupport.notFound("FOLLOW_UP_NOT_FOUND", "Follow-up item not found"));
         if (SessionFollowUpItem.STATUS_WITHDRAWN.equals(item.getStatus())) {
-            return snapshotLocked(sessionId);
+            return support.snapshotLocked(sessionId);
         }
         if (SessionFollowUpItem.STATUS_ADMITTED.equals(item.getStatus()) || item.getChildRunId() != null) {
-            throw conflict("FOLLOW_UP_ALREADY_ADMITTED", "An admitted Follow-up cannot be withdrawn");
+            throw FollowUpQueueServiceSupport.conflict("FOLLOW_UP_ALREADY_ADMITTED", "An admitted Follow-up cannot be withdrawn");
         }
         if (!SessionFollowUpItem.STATUS_QUEUED.equals(item.getStatus())
                 && !SessionFollowUpItem.STATUS_PAUSED.equals(item.getStatus())) {
-            throw conflict("FOLLOW_UP_NOT_WITHDRAWABLE", "Follow-up item is no longer withdrawable");
+            throw FollowUpQueueServiceSupport.conflict("FOLLOW_UP_NOT_WITHDRAWABLE", "Follow-up item is no longer withdrawable");
         }
-        withdrawRow(item);
+        FollowUpQueueServiceSupport.withdrawRow(item);
         items.save(item);
         publishAfterCommit(new FollowUpQueueWakeupEvent(sessionId));
-        return snapshotLocked(sessionId);
+        return support.snapshotLocked(sessionId);
     }
     @Transactional
     public ContinueResult continueQueue(String sessionId, String userId, String workspaceId) {
         lockAuthorizedSession(sessionId, userId, workspaceId);
-        List<SessionFollowUpItem> outstanding = outstanding(sessionId);
+        List<SessionFollowUpItem> outstanding = support.outstanding(sessionId);
         boolean changed = false;
         for (SessionFollowUpItem item : outstanding) {
             if (!SessionFollowUpItem.STATUS_PAUSED.equals(item.getStatus())) {
@@ -239,21 +240,21 @@ public class FollowUpQueueService {
             items.saveAll(outstanding);
             publishAfterCommit(new FollowUpQueueWakeupEvent(sessionId));
         }
-        return new ContinueResult(snapshotLocked(sessionId), changed);
+        return new ContinueResult(support.snapshotLocked(sessionId), changed);
     }
     @Transactional
     public FollowUpQueueSnapshot settleTerminal(String sessionId, String runId, String status) {
-        UUID runUuid = parseUuid(runId, "runId");
+        UUID runUuid = FollowUpQueueServiceSupport.parseUuid(runId, "runId");
         Session session = lockSession(sessionId);
         ChatRun run = runs.findByIdForUpdate(runUuid).orElse(null);
         if (run == null || !sessionId.equals(run.getSessionId()) || !TERMINAL_STATUSES.contains(status)) {
-            return snapshotLocked(sessionId);
+            return support.snapshotLocked(sessionId);
         }
         entityManager.refresh(run);
         if (!status.equals(run.getStatus())) {
-            return snapshotLocked(sessionId);
+            return support.snapshotLocked(sessionId);
         }
-        List<SessionFollowUpItem> outstanding = outstanding(sessionId);
+        List<SessionFollowUpItem> outstanding = support.outstanding(sessionId);
         SessionFollowUpItem consumedChild = outstanding.stream()
                 .filter(item -> runUuid.equals(item.getChildRunId())
                         && SessionFollowUpItem.STATUS_ADMITTED.equals(item.getStatus()))
@@ -274,7 +275,7 @@ public class FollowUpQueueService {
                 item.setPauseRunId(runUuid);
             }
             items.saveAll(outstanding);
-            return snapshotLocked(sessionId);
+            return support.snapshotLocked(sessionId);
         }
         if (consumedChild != null) {
             consumedChild.setStatus(SessionFollowUpItem.STATUS_COMPLETED);
@@ -291,15 +292,15 @@ public class FollowUpQueueService {
             next.setPauseRunId(null);
         }
         items.saveAll(outstanding);
-        return snapshotLocked(sessionId);
+        return support.snapshotLocked(sessionId);
     }
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public AdmissionResult admitHead(String sessionId, Function<AdmissionContext, ChildAdmission> admission) {
         Session session = lockSession(sessionId);
-        List<SessionFollowUpItem> outstanding = outstanding(sessionId);
+        List<SessionFollowUpItem> outstanding = support.outstanding(sessionId);
         SessionFollowUpItem head = outstanding.isEmpty() ? null : outstanding.getFirst();
         if (head == null || !SessionFollowUpItem.STATUS_QUEUED.equals(head.getStatus())) {
-            return new AdmissionResult(false, null, null, snapshotLocked(sessionId));
+            return new AdmissionResult(false, null, null, support.snapshotLocked(sessionId));
         }
         if (outstanding.size() > 1 && outstanding.get(1).getQueueSequence() < head.getQueueSequence()) {
             throw new IllegalStateException("Follow-up FIFO ordering invariant was violated");
@@ -307,10 +308,10 @@ public class FollowUpQueueService {
         String blocked = headIneligibility(head);
         if (blocked != null) {
             if ("anchor_not_terminal".equals(blocked)) {
-                return new AdmissionResult(false, null, blocked, snapshotLocked(sessionId));
+                return new AdmissionResult(false, null, blocked, support.snapshotLocked(sessionId));
             }
             pauseQueue(outstanding, head.getAnchorRunId(), blocked);
-            return new AdmissionResult(false, null, blocked, snapshotLocked(sessionId));
+            return new AdmissionResult(false, null, blocked, support.snapshotLocked(sessionId));
         }
         AdmissionAttachments attachments;
         try {
@@ -321,7 +322,7 @@ public class FollowUpQueueService {
                     ? SessionFollowUpItem.PAUSE_BRANCH_UNAVAILABLE
                     : SessionFollowUpItem.PAUSE_ATTACHMENT_UNAVAILABLE;
             pauseQueue(outstanding, head.getAnchorRunId(), reason);
-            return new AdmissionResult(false, null, reason, snapshotLocked(sessionId));
+            return new AdmissionResult(false, null, reason, support.snapshotLocked(sessionId));
         }
         ChildAdmission created = admission.apply(new AdmissionContext(session, head, attachments));
         if (created == null || created.runId() == null || created.messageId() == null) {
@@ -341,21 +342,21 @@ public class FollowUpQueueService {
         items.saveAndFlush(head);
         publishAfterCommit(new FollowUpChildAdmittedEvent(
                 sessionId, head.getId(), created.runId().toString(), timeouts));
-        return new AdmissionResult(true, created.runId(), null, snapshotLocked(sessionId));
+        return new AdmissionResult(true, created.runId(), null, support.snapshotLocked(sessionId));
     }
     @Transactional(readOnly = true)
     public AdmissionAttachments revalidateAttachmentsForAdmission(String sessionId, String userId,
                                                                   String workspaceId, UUID itemId) {
         Session session = requireAuthorizedSession(sessionId, userId, workspaceId);
         SessionFollowUpItem item = items.findBySessionIdAndIdForUpdate(sessionId, itemId)
-                .orElseThrow(() -> notFound("FOLLOW_UP_NOT_FOUND", "Follow-up item not found"));
+                .orElseThrow(() -> FollowUpQueueServiceSupport.notFound("FOLLOW_UP_NOT_FOUND", "Follow-up item not found"));
         return revalidateAttachmentsForAdmission(session, item);
     }
     private AdmissionAttachments revalidateAttachmentsForAdmission(Session session, SessionFollowUpItem item) {
-        List<String> ids = attachmentIds(item.getAttachmentRefs());
+        List<String> ids = FollowUpQueueServiceSupport.attachmentIds(item.getAttachmentRefs());
         List<FileStorageService.ChatAttachment> attached =
-                validateAttachmentOwnership(session, ids, true);
-        return new AdmissionAttachments(List.copyOf(ids), List.copyOf(attached), attachmentInfos(item.getAttachmentRefs()));
+                support.validateAttachmentOwnership(session, ids, true);
+        return new AdmissionAttachments(List.copyOf(ids), List.copyOf(attached), support.attachmentInfos(item.getAttachmentRefs()));
     }
     private String headIneligibility(SessionFollowUpItem head) {
         if (head.getAnchorRunId() == null) {
@@ -393,32 +394,32 @@ public class FollowUpQueueService {
         Session session = lockSession(sessionId);
         if (!userId.equals(session.getUserId()) || !workspaceId.equals(session.getWorkspaceId())
                 || session.isArchived()) {
-            throw notFound("SESSION_NOT_FOUND", "Session not found");
+            throw FollowUpQueueServiceSupport.notFound("SESSION_NOT_FOUND", "Session not found");
         }
         if (session.getDeleteRequestedAt() != null) {
-            throw conflict("SESSION_DELETING", "Session is being deleted");
+            throw FollowUpQueueServiceSupport.conflict("SESSION_DELETING", "Session is being deleted");
         }
         return session;
     }
     private Session requireAuthorizedSession(String sessionId, String userId, String workspaceId) {
         requireTenant(userId, workspaceId);
-        UUID sessionUuid = parseUuid(sessionId, "sessionId");
+        UUID sessionUuid = FollowUpQueueServiceSupport.parseUuid(sessionId, "sessionId");
         Session session = sessions.findById(sessionUuid)
                 .filter(row -> userId.equals(row.getUserId()) && workspaceId.equals(row.getWorkspaceId())
                         && !row.isArchived() && row.getDeleteRequestedAt() == null)
-                .orElseThrow(() -> notFound("SESSION_NOT_FOUND", "Session not found"));
+                .orElseThrow(() -> FollowUpQueueServiceSupport.notFound("SESSION_NOT_FOUND", "Session not found"));
         return session;
     }
     private Session lockSession(String sessionId) {
         lockTimeout.apply();
-        Session session = sessions.findByIdForUpdate(parseUuid(sessionId, "sessionId"))
-                .orElseThrow(() -> notFound("SESSION_NOT_FOUND", "Session not found"));
+        Session session = sessions.findByIdForUpdate(FollowUpQueueServiceSupport.parseUuid(sessionId, "sessionId"))
+                .orElseThrow(() -> FollowUpQueueServiceSupport.notFound("SESSION_NOT_FOUND", "Session not found"));
         entityManager.refresh(session);
         if (session.isArchived()) {
-            throw notFound("SESSION_NOT_FOUND", "Session not found");
+            throw FollowUpQueueServiceSupport.notFound("SESSION_NOT_FOUND", "Session not found");
         }
         if (session.getDeleteRequestedAt() != null) {
-            throw conflict("SESSION_DELETING", "Session is being deleted");
+            throw FollowUpQueueServiceSupport.conflict("SESSION_DELETING", "Session is being deleted");
         }
         return session;
     }
@@ -429,242 +430,17 @@ public class FollowUpQueueService {
             throw new CpApiException(HttpStatus.NOT_FOUND, "SESSION_NOT_FOUND", "Session not found");
         }
     }
-    private List<SessionFollowUpItem> outstanding(String sessionId) {
-        return items.findBySessionIdAndStatusInOrderByQueueSequenceAsc(
-                sessionId, SessionFollowUpItemRepository.OUTSTANDING_STATUSES);
-    }
-    private FollowUpQueueSnapshot snapshotLocked(String sessionId) {
-        List<SessionFollowUpItem> rows = items.findBySessionIdAndStatusInOrderByQueueSequenceAsc(
-                sessionId, List.of(SessionFollowUpItem.STATUS_QUEUED, SessionFollowUpItem.STATUS_PAUSED,
-                        SessionFollowUpItem.STATUS_ADMITTED, SessionFollowUpItem.STATUS_COMPLETED,
-                        SessionFollowUpItem.STATUS_WITHDRAWN));
-        List<FollowUpItemView> views = new ArrayList<>(rows.size());
-        long count = 0;
-        boolean paused = false;
-        String pauseReason = null;
-        for (SessionFollowUpItem row : rows) {
-            boolean outstanding = SessionFollowUpItemRepository.OUTSTANDING_STATUSES.contains(row.getStatus());
-            if (outstanding) {
-                count++;
-            }
-            if (SessionFollowUpItem.STATUS_PAUSED.equals(row.getStatus())) {
-                paused = true;
-                if (pauseReason == null) {
-                    pauseReason = row.getPauseReason();
-                }
-            }
-            views.add(new FollowUpItemView(row.getId(), row.getQueueSequence(), row.getStatus(), row.getContent(),
-                    attachmentInfos(row.getAttachmentRefs()), row.getBranchId(), row.getAnchorRunId(),
-                    row.getPauseReason(), row.getChildRunId(), row.getChildMessageId(),
-                    row.getCreatedAt(), row.getUpdatedAt(),
-                    row.getSourceKind(),
-                    row.getFromSessionId() == null
-                            ? null : java.util.UUID.fromString(row.getFromSessionId()),
-                    row.getExpectedRevision()));
-        }
-        String state = paused ? "paused" : count == 0 ? "empty" : "queued";
-        return new FollowUpQueueSnapshot(sessionId, state, count, CAPACITY_LIMIT, pauseReason, List.copyOf(views));
-    }
-    private List<FileStorageService.ChatAttachment> validateAttachmentOwnership(
-            Session session, List<String> ids, boolean admission) {
-        List<FileStorageService.ChatAttachment> result = new ArrayList<>();
-        Set<UUID> seen = new java.util.HashSet<>();
-        for (String id : ids == null ? List.<String>of() : ids) {
-            UUID uuid = parseUuid(id, "attachmentId");
-            if (!seen.add(uuid)) {
-                throw new CpApiException(HttpStatus.BAD_REQUEST, "INVALID_REQUEST", "Duplicate attachment id");
-            }
-            FileStorageService.ChatAttachment file = fileBindings.findChatAttachment(uuid)
-                    .orElseThrow(() -> new CpApiException(HttpStatus.CONFLICT, "ATTACHMENT_NOT_FOUND",
-                            "Follow-up attachment is no longer available"));
-            if (!session.getId().equals(file.sessionId())
-                    || !session.getWorkspaceId().equals(
-                            file.content().file().workspaceId().toString())
-                    || !session.getUserId().equals(
-                            file.content().file().ownerUserId().toString())
-                    || (admission && file.messageId() != null)) {
-                throw new CpApiException(HttpStatus.CONFLICT, "ATTACHMENT_NOT_AVAILABLE",
-                        "Follow-up attachment is no longer available to this Session");
-            }
-            result.add(file);
-        }
-        return result;
-    }
-    private ArrayNode attachmentRefs(
-            List<FileStorageService.ChatAttachment> attachments) {
-        ArrayNode refs = mapper.createArrayNode();
-        for (FileStorageService.ChatAttachment file : attachments) {
-            refs.add(file.fileId().toString());
-        }
-        return refs;
-    }
-    private List<AttachmentInfo> attachmentInfos(JsonNode refs) {
-        List<String> ids = attachmentIds(refs);
-        if (ids.isEmpty()) {
-            return List.of();
-        }
-        Map<UUID, FileStorageService.FileContent> filesById = new LinkedHashMap<>();
-        files.findContents(ids.stream().map(id -> UUID.fromString(id)).toList())
-                .forEach(file -> filesById.put(file.file().id(), file));
-        List<AttachmentInfo> result = new ArrayList<>(ids.size());
-        for (String id : ids) {
-            FileStorageService.FileContent file = filesById.get(UUID.fromString(id));
-            if (file != null) {
-                result.add(new AttachmentInfo(
-                        file.file().id().toString(), file.file().filename(),
-                        file.mimeType(), file.sizeBytes(),
-                        "/api/v1/files/" + file.file().id()));
-            }
-        }
-        return List.copyOf(result);
-    }
-    private static List<String> attachmentIds(JsonNode refs) {
-        List<String> result = new ArrayList<>();
-        if (refs != null && refs.isArray()) {
-            refs.forEach(ref -> result.add(canonicalUuid(ref.asText(), "attachmentId")));
-        }
-        return List.copyOf(result);
-    }
-    private String canonicalBranchId(String sessionId, String requestedBranchId) {
-        String value;
-        try {
-            value = UUID.fromString(requestedBranchId).toString();
-        } catch (IllegalArgumentException invalid) {
-            throw new CpApiException(HttpStatus.BAD_REQUEST, "INVALID_REQUEST", "branchId must be a UUID");
-        }
-        branches.resolveVisibility(sessionId, value);
-        return value;
-    }
-    private String requestHash(String sessionId, FollowUpCreateRequest request,
-                               Map<String, Integer> timeouts, boolean unboundSession,
-                               String toolMode) {
-        Map<String, Object> canonical = new LinkedHashMap<>();
-        canonical.put("sessionId", sessionId);
-        canonical.put("content", request.content());
-        canonical.put("attachments", canonicalAttachmentIds(request.attachments()));
-        canonical.put("branchId", canonicalUuid(request.branchId(), "branchId"));
-        canonical.put("toolMode", toolMode == null || toolMode.isBlank() ? "none" : toolMode);
-        if (!timeouts.isEmpty()) {
-            canonical.put("toolTimeouts", new TreeMap<>(timeouts));
-        }
-        if (unboundSession) {
-            canonical.put("provider", request.provider() == null ? "" : request.provider());
-            canonical.put("model", request.model() == null ? "" : request.model());
-        }
-        try {
-            byte[] bytes = mapper.writeValueAsBytes(canonical);
-            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes));
-        } catch (JacksonException | NoSuchAlgorithmException e) {
-            throw new IllegalStateException("Unable to hash Follow-up request", e);
-        }
-    }
-    private static List<String> canonicalAttachmentIds(List<String> ids) {
-        if (ids == null) {
-            return List.of();
-        }
-        return ids.stream().map(id -> canonicalUuid(id, "attachmentId")).toList();
-    }
-    private static String canonicalUuid(String value, String field) {
-        try {
-            return UUID.fromString(value).toString();
-        } catch (RuntimeException e) {
-            throw new CpApiException(HttpStatus.BAD_REQUEST, "INVALID_REQUEST", field + " must be a UUID");
-        }
-    }
-    private static Map<String, Integer> validateRequest(FollowUpCreateRequest request, boolean unboundProvider) {
-        if (request == null || request.content() == null || request.content().isBlank()) {
-            throw new CpApiException(HttpStatus.BAD_REQUEST, "INVALID_REQUEST", "content is required");
-        }
-        if (unboundProvider && (request.provider() == null) != (request.model() == null)) {
-            throw new CpApiException(HttpStatus.BAD_REQUEST, "INVALID_REQUEST",
-                    "provider and model must be provided together");
-        }
-        if (request.branchId() == null || request.branchId().isBlank()) {
-            throw new CpApiException(HttpStatus.BAD_REQUEST, "INVALID_REQUEST", "branchId is required");
-        }
-        if (request.attachments() != null && request.attachments().size() > 20) {
-            throw new CpApiException(HttpStatus.BAD_REQUEST, "INVALID_REQUEST", "Too many attachments");
-        }
-        Map<String, Integer> timeouts = new LinkedHashMap<>();
-        if (request.toolTimeouts() != null) {
-            for (Map.Entry<String, Integer> entry : request.toolTimeouts().entrySet()) {
-                String tool = entry.getKey() == null ? "" : entry.getKey().trim();
-                Integer seconds = entry.getValue();
-                if (tool.isEmpty() || seconds == null || seconds < 1
-                        || seconds > ToolTimeoutPolicy.MAX_BUDGET_SECONDS) {
-                    throw new CpApiException(HttpStatus.BAD_REQUEST, "INVALID_REQUEST",
-                            "toolTimeouts values require a nonblank tool name and integer seconds from 1 to "
-                                    + ToolTimeoutPolicy.MAX_BUDGET_SECONDS);
-                }
-                if (timeouts.putIfAbsent(tool, seconds) != null) {
-                    throw new CpApiException(HttpStatus.BAD_REQUEST, "INVALID_REQUEST",
-                            "toolTimeouts contains duplicate tool names after trimming");
-                }
-            }
-        }
-        return Map.copyOf(timeouts);
-    }
-    private static void validateIdempotencyKey(String key) {
-        if (key == null || key.isBlank() || key.length() > 128) {
-            throw new CpApiException(HttpStatus.BAD_REQUEST, "INVALID_REQUEST",
-                    "Idempotency-Key must contain 1 to 128 characters");
-        }
-    }
-    private static void withdrawRow(SessionFollowUpItem item) {
-        item.setStatus(SessionFollowUpItem.STATUS_WITHDRAWN);
-        item.setWithdrawnAt(Instant.now());
-        item.setContent(null);
-        item.setAttachmentRefs(null);
-    }
-    private static UUID parseUuid(String value, String field) {
-        try {
-            return UUID.fromString(value);
-        } catch (RuntimeException e) {
-            throw new CpApiException(HttpStatus.BAD_REQUEST, "INVALID_REQUEST", field + " must be a UUID");
-        }
-    }
-    private static CpApiException conflict(String code, String detail) {
-        return new CpApiException(HttpStatus.CONFLICT, code, detail);
-    }
-    private static CpApiException notFound(String code, String detail) {
-        return new CpApiException(HttpStatus.NOT_FOUND, code, detail);
-    }
     void publishAfterCommit(Object event) {
         if (!TransactionSynchronizationManager.isSynchronizationActive()) {
-            publishEventOrDeferWake(event);
+            support.publishEventOrDeferWake(event);
             return;
         }
         TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
             @Override
             public void afterCommit() {
-                publishEventOrDeferWake(event);
+                support.publishEventOrDeferWake(event);
             }
         });
-    }
-    private void publishEventOrDeferWake(Object event) {
-        if (!(event instanceof FollowUpQueueWakeupEvent wake)) {
-            events.publishEvent(event);
-            return;
-        }
-        Instant now = Instant.now();
-        Instant leaseExpiry = runs.findLatestLeaseExpiryAfter(wake.sessionId(), now);
-        if (leaseExpiry == null) {
-            events.publishEvent(event);
-            return;
-        }
-        Instant retryAt = leaseExpiry.plusMillis(LEASE_RECHECK_MARGIN_MILLIS);
-        try {
-            var scheduled = taskScheduler.schedule(() -> publishEventOrDeferWake(wake), retryAt);
-            if (scheduled == null) {
-                throw new IllegalStateException("Task scheduler rejected Follow-up lease retry");
-            }
-            logger.info("[LIFECYCLE] service=cp event=follow_up_wakeup_deferred sessionId={} retryAt={}",
-                    wake.sessionId(), retryAt);
-        } catch (RuntimeException e) {
-            logger.error("[LIFECYCLE] service=cp event=follow_up_wakeup_schedule_failed sessionId={} retryAt={}",
-                    wake.sessionId(), retryAt, e);
-            throw e;
-        }
     }
     void scheduleAdmissionRetry(FollowUpQueueWakeupEvent failedEvent) {
         if (failedEvent.retryAttempt() >= MAX_ADMISSION_RETRIES) {

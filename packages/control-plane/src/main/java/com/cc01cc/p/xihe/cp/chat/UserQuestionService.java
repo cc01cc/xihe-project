@@ -37,7 +37,7 @@ import java.util.UUID;
 
 @Service
 public class UserQuestionService {
-    private static final Logger logger = LoggerFactory.getLogger(UserQuestionService.class);
+    static final Logger logger = LoggerFactory.getLogger(UserQuestionService.class);
     public static final int MAX_PROMPT_LENGTH = 2000;
     public static final int MAX_ANSWER_LENGTH = 2000;
     private static final int DEFAULT_PROJECTION_LIMIT = 20;
@@ -51,6 +51,7 @@ public class UserQuestionService {
     private static final List<String> RUN_CANCELLED_STATUSES =
             List.of("cancelled", "cancelling");
     private final UserQuestionRepository questions;
+    private UserQuestionServiceSupport support;
     private final ChatRunRepository runs;
     private final ChatApprovalRepository approvals;
     private final SessionRepository sessions;
@@ -98,6 +99,10 @@ public class UserQuestionService {
             ChatRunDispatchQueueService dispatchQueueService,
             RequesterAuthority requesterAuthority) {
         this.questions = questions;
+        this.support = new UserQuestionServiceSupport(
+                this,
+                sessions,
+                sessionReadAccess);
         this.runs = runs;
         this.approvals = approvals;
         this.sessions = sessions;
@@ -115,12 +120,12 @@ public class UserQuestionService {
     @Transactional
     public UserQuestion recordPending(String expectedSessionId, String expectedRunId, String userId,
             String workspaceId, String prompt, Instant expiresAt, UUID askedByParticipantId) {
-        String body = requirePrompt(prompt);
-        UUID runId = parseRunId(expectedRunId);
+        String body = UserQuestionServiceSupport.requirePrompt(prompt);
+        UUID runId = UserQuestionServiceSupport.parseRunId(expectedRunId);
         ChatRun run = runs.findByIdForUpdate(runId).orElseThrow(() -> new CpApiException(
                 HttpStatus.BAD_GATEWAY, "AGENT_EVENT_ID_MISMATCH",
                 "User question references an unknown chat run"));
-        requireRunOwnership(run, expectedSessionId, expectedRunId, userId, workspaceId);
+        UserQuestionServiceSupport.requireRunOwnership(run, expectedSessionId, expectedRunId, userId, workspaceId);
         requireQuestionSurface(run, askedByParticipantId);
         if (!approvals.findByRunIdAndStateIn(expectedRunId, APPROVAL_LIVE_STATES).isEmpty()) {
             logger.info("[LIFECYCLE] service=cp event=run_question_refused runId={} reason=approval_pending",
@@ -232,7 +237,7 @@ public class UserQuestionService {
         }
     }
     public UserQuestion answer(UUID questionId, String userId, String answer) {
-        UUID addressee = parseUserId(userId);
+        UUID addressee = UserQuestionServiceSupport.parseUserId(userId);
         Instant now = clock.instant();
         UserQuestion delivered = transactionTemplate.execute(status -> deliverAnswer(
                 questionId, userId, addressee, answer, now));
@@ -241,7 +246,7 @@ public class UserQuestionService {
         }
         String state = questions.findStateById(questionId).orElse(null);
         if (state == null) {
-            throw notFound();
+            throw UserQuestionServiceSupport.notFound();
         }
         if (!UserQuestion.STATE_PENDING.equals(state)) {
             if (UserQuestion.STATE_EXPIRED.equals(state) && deadlinePassed(questionId, now)) {
@@ -260,16 +265,16 @@ public class UserQuestionService {
     @Transactional
     public UserQuestion answerOnBehalf(UUID questionId, String guardPrincipalId,
             String onBehalfOfUserId, String answer, String workspaceId) {
-        UUID guardPrincipal = parseUserId(guardPrincipalId);
-        UUID represented = parseUserId(onBehalfOfUserId);
-        UserQuestion row = questions.findById(questionId).orElseThrow(UserQuestionService::notFound);
+        UUID guardPrincipal = UserQuestionServiceSupport.parseUserId(guardPrincipalId);
+        UUID represented = UserQuestionServiceSupport.parseUserId(onBehalfOfUserId);
+        UserQuestion row = questions.findById(questionId).orElseThrow(UserQuestionServiceSupport::notFound);
         if (!represented.equals(row.getAddresseeUserId())) {
-            throw notFound();
+            throw UserQuestionServiceSupport.notFound();
         }
         if (!hasDecisionGrant(guardPrincipal, represented, workspaceId)) {
-            throw notFound();
+            throw UserQuestionServiceSupport.notFound();
         }
-        String body = requireAnswer(answer);
+        String body = UserQuestionServiceSupport.requireAnswer(answer);
         Instant now = clock.instant();
         if (questions.markAnswered(questionId, body, now) != 1) {
             throw new CpApiException(HttpStatus.CONFLICT, "QUESTION_ALREADY_SETTLED",
@@ -280,7 +285,7 @@ public class UserQuestionService {
         row.setAnswer(body);
         row.setSettledAt(now);
         audit.recordDurableChange(guardPrincipal.toString(), null, "user_question_answered",
-                "user_question", questionId.toString(), auditDetail(row, body.length()),
+                "user_question", questionId.toString(), UserQuestionServiceSupport.auditDetail(row, body.length()),
                 represented);
         logger.info("[LIFECYCLE] service=cp event=run_question_answered_on_behalf questionId={}"
                         + " sessionId={} runId={} answerLength={} resumed={}",
@@ -307,11 +312,11 @@ public class UserQuestionService {
     }
     private UserQuestion deliverAnswer(UUID questionId, String userId, UUID addressee, String rawAnswer,
             Instant now) {
-        UserQuestion row = questions.findById(questionId).orElseThrow(UserQuestionService::notFound);
+        UserQuestion row = questions.findById(questionId).orElseThrow(UserQuestionServiceSupport::notFound);
         if (!addressee.equals(row.getAddresseeUserId()) && !holdsApproveAuthority(row, userId)) {
-            throw notFound();
+            throw UserQuestionServiceSupport.notFound();
         }
-        String body = requireAnswer(rawAnswer);
+        String body = UserQuestionServiceSupport.requireAnswer(rawAnswer);
         if (questions.markAnswered(questionId, body, now) != 1) {
             return null;
         }
@@ -320,7 +325,7 @@ public class UserQuestionService {
         row.setAnswer(body);
         row.setSettledAt(now);
         audit.recordDurableChange(userId, null, "user_question_answered", "user_question",
-                questionId.toString(), auditDetail(row, body.length()));
+                questionId.toString(), UserQuestionServiceSupport.auditDetail(row, body.length()));
         logger.info("[LIFECYCLE] service=cp event=run_question_answered questionId={}"
                         + " sessionId={} runId={} answerLength={} resumed={}",
                 questionId, row.getSessionId(), row.getRunId(), body.length(), resumed);
@@ -355,7 +360,7 @@ public class UserQuestionService {
         }
         int changed = questions.settlePending(questionId, targetState, now());
         if (changed > 0) {
-            logSettled(targetState, "questionId=" + questionId, 1);
+            UserQuestionServiceSupport.logSettled(targetState, "questionId=" + questionId, 1);
         }
         return changed;
     }
@@ -369,7 +374,7 @@ public class UserQuestionService {
                 : UserQuestion.STATE_EXPIRED;
         int changed = questions.settlePendingForRun(runId, target, now());
         if (changed > 0) {
-            logSettled(target, "runId=" + runId + " terminalStatus=" + terminalStatus, changed);
+            UserQuestionServiceSupport.logSettled(target, "runId=" + runId + " terminalStatus=" + terminalStatus, changed);
         }
         return changed;
     }
@@ -377,7 +382,7 @@ public class UserQuestionService {
     public List<UserQuestion> findProjection(String userId, String state, int limit) {
         String effectiveState = normalizeProjectionState(state);
         int size = normalizeProjectionLimit(limit);
-        UUID addressee = parseUserId(userId);
+        UUID addressee = UserQuestionServiceSupport.parseUserId(userId);
         expireOverdueForAddressee(addressee, now());
         return questions.findByAddresseeUserIdAndStateOrderByCreatedAtDesc(addressee,
                 effectiveState, PageRequest.of(0, size));
@@ -386,7 +391,7 @@ public class UserQuestionService {
     public ProjectionSnapshot findProjectionWithCount(String userId, String state, int limit) {
         String effectiveState = normalizeProjectionState(state);
         int size = normalizeProjectionLimit(limit);
-        UUID addressee = parseUserId(userId);
+        UUID addressee = UserQuestionServiceSupport.parseUserId(userId);
         Instant at = now();
         expireOverdueForAddressee(addressee, at);
         List<UserQuestion> items = questions.findByAddresseeUserIdAndStateOrderByCreatedAtDesc(
@@ -412,130 +417,45 @@ public class UserQuestionService {
     }
     @Transactional
     public long pendingCount(String userId) {
-        UUID addressee = parseUserId(userId);
+        UUID addressee = UserQuestionServiceSupport.parseUserId(userId);
         expireOverdueForAddressee(addressee, now());
         return questions.countByAddresseeUserIdAndState(addressee, UserQuestion.STATE_PENDING);
     }
     @Transactional
     public UserQuestion findForAddressee(UUID questionId, String userId) {
         expireOverdueQuestion(questionId, now());
-        return questions.findByIdAndAddresseeUserId(questionId, parseUserId(userId))
-                .orElseThrow(UserQuestionService::notFound);
+        return questions.findByIdAndAddresseeUserId(questionId, UserQuestionServiceSupport.parseUserId(userId))
+                .orElseThrow(UserQuestionServiceSupport::notFound);
     }
     @Transactional
     public UserQuestion findReadable(UUID questionId, String userId) {
         expireOverdueQuestion(questionId, now());
-        UserQuestion row = questions.findById(questionId).orElseThrow(UserQuestionService::notFound);
+        UserQuestion row = questions.findById(questionId).orElseThrow(UserQuestionServiceSupport::notFound);
         if (isAddressee(row, userId)) {
             return row;
         }
-        if (!isSessionVisible(row, userId)) {
-            throw notFound();
+        if (!support.isSessionVisible(row, userId)) {
+            throw UserQuestionServiceSupport.notFound();
         }
         return row;
     }
     private void expireOverdueForAddressee(UUID addresseeUserId, Instant now) {
         int changed = questions.settleExpiredForAddressee(addresseeUserId, now);
         if (changed > 0) {
-            logSettled(UserQuestion.STATE_EXPIRED,
+            UserQuestionServiceSupport.logSettled(UserQuestion.STATE_EXPIRED,
                     "addresseeUserId=" + addresseeUserId + " reason=read_after_deadline", changed);
         }
     }
     private void expireOverdueQuestion(UUID questionId, Instant now) {
         int changed = questions.settleExpiredById(questionId, now);
         if (changed > 0) {
-            logSettled(UserQuestion.STATE_EXPIRED,
+            UserQuestionServiceSupport.logSettled(UserQuestion.STATE_EXPIRED,
                     "questionId=" + questionId + " reason=read_after_deadline", changed);
         }
     }
     public static boolean isAddressee(UserQuestion row, String userId) {
         return row.getAddresseeUserId() != null && userId != null
                 && row.getAddresseeUserId().toString().equalsIgnoreCase(userId.trim());
-    }
-    private boolean isSessionVisible(UserQuestion row, String userId) {
-        if (userId == null || userId.isBlank() || row.getSessionId() == null) {
-            return false;
-        }
-        try {
-            var session = sessions.findById(row.getSessionId()).orElse(null);
-            if (session == null) {
-                return false;
-            }
-            return sessionReadAccess
-                    .resolve(userId, session.getWorkspaceId(), row.getSessionId().toString())
-                    .access()
-                    .readAllowed();
-        } catch (CpApiException notVisible) {
-            return false;
-        }
-    }
-    private static String requirePrompt(String prompt) {
-        String body = prompt == null ? "" : prompt.trim();
-        if (body.isEmpty()) {
-            throw new CpApiException(HttpStatus.BAD_GATEWAY, "AGENT_EVENT_INVALID",
-                    "The question is empty");
-        }
-        if (body.length() > MAX_PROMPT_LENGTH) {
-            throw new CpApiException(HttpStatus.BAD_GATEWAY, "AGENT_EVENT_INVALID",
-                    "The question exceeds the " + MAX_PROMPT_LENGTH + " character limit");
-        }
-        return body;
-    }
-    private static String requireAnswer(String answer) {
-        String body = answer == null ? "" : answer.trim();
-        if (body.isEmpty()) {
-            throw new CpApiException(HttpStatus.BAD_REQUEST, "INVALID_REQUEST",
-                    "answer is required");
-        }
-        if (body.length() > MAX_ANSWER_LENGTH) {
-            throw new CpApiException(HttpStatus.BAD_REQUEST, "INVALID_REQUEST",
-                    "answer exceeds the " + MAX_ANSWER_LENGTH + " character limit");
-        }
-        return body;
-    }
-    private static void requireRunOwnership(ChatRun run, String expectedSessionId,
-            String expectedRunId, String userId, String workspaceId) {
-        if (!userId.equals(run.getUserId()) || !workspaceId.equals(run.getWorkspaceId())
-                || !expectedSessionId.equals(run.getSessionId())) {
-            throw new CpApiException(HttpStatus.BAD_GATEWAY, "AGENT_EVENT_ID_MISMATCH",
-                    "User question ownership does not match the active chat run");
-        }
-        if (!expectedRunId.equals(run.getId().toString())) {
-            throw new CpApiException(HttpStatus.BAD_GATEWAY, "AGENT_EVENT_ID_MISMATCH",
-                    "User question run id does not match the active chat run");
-        }
-    }
-    private static UUID parseRunId(String runId) {
-        try {
-            return UUID.fromString(runId);
-        } catch (RuntimeException invalid) {
-            throw new CpApiException(HttpStatus.BAD_GATEWAY, "AGENT_EVENT_ID_MISMATCH",
-                    "The user question event carries an invalid runId", invalid);
-        }
-    }
-    private static UUID parseUserId(String userId) {
-        try {
-            return UUID.fromString(userId);
-        } catch (RuntimeException invalid) {
-            throw new CpApiException(HttpStatus.BAD_REQUEST, "INVALID_REQUEST",
-                    "userId is not a uuid", invalid);
-        }
-    }
-    private static CpApiException notFound() {
-        return new CpApiException(HttpStatus.NOT_FOUND, "QUESTION_NOT_FOUND",
-                "User question not found");
-    }
-    private static String auditDetail(UserQuestion row, int answerLength) {
-        return "{\"questionId\":\"" + row.getId() + "\",\"sessionId\":\"" + row.getSessionId()
-                + "\",\"state\":\"" + UserQuestion.STATE_ANSWERED + "\",\"answerLength\":"
-                + answerLength + "}";
-    }
-    private static void logSettled(String targetState, String scope, int count) {
-        if (UserQuestion.STATE_CANCELLED.equals(targetState)) {
-            logger.info("[LIFECYCLE] service=cp event=run_question_cancelled {} count={}", scope, count);
-        } else {
-            logger.info("[LIFECYCLE] service=cp event=run_question_expired {} count={}", scope, count);
-        }
     }
     @Transactional(readOnly = true)
     public Optional<String> stateOf(UUID questionId) {

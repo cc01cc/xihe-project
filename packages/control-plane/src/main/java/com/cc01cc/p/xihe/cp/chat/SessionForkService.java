@@ -5,7 +5,6 @@ import com.cc01cc.p.xihe.cp.config.DbLockTimeout;
 import com.cc01cc.p.xihe.cp.context.entity.ContextEvent;
 import com.cc01cc.p.xihe.cp.context.service.ContextService;
 import com.cc01cc.p.xihe.cp.context.service.EventStoreService;
-import com.cc01cc.p.xihe.cp.chat.entity.ChatRun;
 import com.cc01cc.p.xihe.cp.chat.entity.Message;
 import com.cc01cc.p.xihe.cp.chat.entity.MessageRole;
 import com.cc01cc.p.xihe.cp.chat.entity.Session;
@@ -13,7 +12,6 @@ import com.cc01cc.p.xihe.cp.chat.entity.SessionForkRequest;
 import com.cc01cc.p.xihe.cp.files.ChatAttachmentService;
 import com.cc01cc.p.xihe.cp.files.FileStorageService;
 import com.cc01cc.p.xihe.cp.files.SessionForkRecoveryService;
-import com.cc01cc.p.xihe.cp.files.dto.AttachmentInfo;
 import com.cc01cc.p.xihe.cp.chat.repository.ChatRunRepository;
 import com.cc01cc.p.xihe.cp.chat.repository.MessageRepository;
 import com.cc01cc.p.xihe.cp.chat.repository.SessionForkRequestRepository;
@@ -21,9 +19,6 @@ import com.cc01cc.p.xihe.cp.chat.repository.SessionRepository;
 import com.cc01cc.p.xihe.cp.chat.service.BranchPathService;
 import com.cc01cc.p.xihe.cp.chat.service.SessionParticipantService;
 import com.cc01cc.p.xihe.cp.chat.service.SessionService;
-import tools.jackson.core.JacksonException;
-import tools.jackson.core.type.TypeReference;
-import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.node.ObjectNode;
 import org.slf4j.Logger;
@@ -35,23 +30,18 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
 import jakarta.persistence.EntityManager;
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
-import java.util.HexFormat;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
-import java.util.TreeMap;
 import java.util.UUID;
 
 @Service
 public class SessionForkService {
-    private static final Logger logger = LoggerFactory.getLogger(SessionForkService.class);
+    static final Logger logger = LoggerFactory.getLogger(SessionForkService.class);
     private final TransactionTemplate newTransaction;
     private final SessionRepository sessions;
+    private SessionForkServiceSupport support;
     private final SessionForkRequestRepository forkRequests;
     private final MessageRepository messages;
     private final ChatRunRepository runs;
@@ -83,6 +73,17 @@ public class SessionForkService {
         this.newTransaction = new TransactionTemplate(transactionManager);
         this.newTransaction.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
         this.sessions = sessions;
+        this.support = new SessionForkServiceSupport(
+                this,
+                forkRequests,
+                messages,
+                runs,
+                eventStore,
+                branchPathService,
+                sessionService,
+                attachmentService,
+                recoveryService,
+                objectMapper);
         this.forkRequests = forkRequests;
         this.messages = messages;
         this.runs = runs;
@@ -99,34 +100,34 @@ public class SessionForkService {
     }
     public ForkResult fork(String sourceSessionId, String userId, String workspaceId,
                            String sourceBranchId, String anchorMessageId, String idempotencyKey) {
-        String normalizedKey = normalizeIdempotencyKey(idempotencyKey);
-        UUID sourceUuid = parseUuid(sourceSessionId, "sourceSessionId");
-        UUID branchUuid = parseUuid(sourceBranchId, "sourceBranchId");
-        UUID anchorUuid = parseUuid(anchorMessageId, "anchorMessageId");
-        String requestHash = requestHash(sourceUuid, branchUuid, anchorUuid);
+        String normalizedKey = SessionForkServiceSupport.normalizeIdempotencyKey(idempotencyKey);
+        UUID sourceUuid = SessionForkServiceSupport.parseUuid(sourceSessionId, "sourceSessionId");
+        UUID branchUuid = SessionForkServiceSupport.parseUuid(sourceBranchId, "sourceBranchId");
+        UUID anchorUuid = SessionForkServiceSupport.parseUuid(anchorMessageId, "anchorMessageId");
+        String requestHash = SessionForkServiceSupport.requestHash(sourceUuid, branchUuid, anchorUuid);
         SessionForkRequest prior = forkRequests.findBySourceSessionIdAndIdempotencyKey(
                 sourceUuid, normalizedKey).orElse(null);
         if (prior != null && SessionForkRequest.COMPLETED.equals(prior.getState())) {
-            ForkResult replay = replayChild(prior.getChildSessionId(), userId, workspaceId);
+            ForkResult replay = support.replayChild(prior.getChildSessionId(), userId, workspaceId);
             if (!requestHash.equals(prior.getRequestHash())) {
-                throw idempotencyConflict();
+                throw SessionForkServiceSupport.idempotencyConflict();
             }
             return replay;
         }
         sessionService.requireCurrent(sourceUuid.toString(), userId, workspaceId);
         if (prior != null) {
             if (!requestHash.equals(prior.getRequestHash())) {
-                throw idempotencyConflict();
+                throw SessionForkServiceSupport.idempotencyConflict();
             }
             if (SessionForkRequest.COMPLETED.equals(prior.getState())) {
-                return replayChild(prior.getChildSessionId(), userId, workspaceId);
+                return support.replayChild(prior.getChildSessionId(), userId, workspaceId);
             }
             if (SessionForkRequest.COPYING.equals(prior.getState())) {
-                throw idempotencyInProgress();
+                throw SessionForkServiceSupport.idempotencyInProgress();
             }
             if (SessionForkRequest.CLEANUP_PENDING.equals(prior.getState())
-                    && !retryCleanup(prior.getChildSessionId())) {
-                throw cleanupPending();
+                    && !support.retryCleanup(prior.getChildSessionId())) {
+                throw SessionForkServiceSupport.cleanupPending();
             }
         }
         RequestClaim claim;
@@ -141,29 +142,29 @@ public class SessionForkService {
             throw new IllegalStateException("Fork request reservation returned no result");
         }
         if (claim.kind() == ClaimKind.REPLAY) {
-            return replayChild(claim.childSessionId(), userId, workspaceId);
+            return support.replayChild(claim.childSessionId(), userId, workspaceId);
         }
         if (claim.kind() == ClaimKind.IN_PROGRESS) {
-            throw idempotencyInProgress();
+            throw SessionForkServiceSupport.idempotencyInProgress();
         }
         if (claim.kind() == ClaimKind.CLEANUP_PENDING) {
-            if (!retryCleanup(claim.childSessionId())) {
-                throw cleanupPending();
+            if (!support.retryCleanup(claim.childSessionId())) {
+                throw SessionForkServiceSupport.cleanupPending();
             }
             try {
                 claim = newTransaction.execute(status -> reserveRequest(
                         sourceUuid, userId, workspaceId, branchUuid, anchorUuid, normalizedKey, requestHash));
             } catch (CannotAcquireLockException e) {
-                throw idempotencyInProgress();
+                throw SessionForkServiceSupport.idempotencyInProgress();
             }
             if (claim == null) {
                 throw new IllegalStateException("Fork retry reservation returned no result");
             }
             if (claim.kind() == ClaimKind.REPLAY) {
-                return replayChild(claim.childSessionId(), userId, workspaceId);
+                return support.replayChild(claim.childSessionId(), userId, workspaceId);
             }
             if (claim.kind() == ClaimKind.IN_PROGRESS || claim.kind() == ClaimKind.CLEANUP_PENDING) {
-                throw idempotencyInProgress();
+                throw SessionForkServiceSupport.idempotencyInProgress();
             }
         }
         RequestClaim publishClaim = claim;
@@ -182,13 +183,13 @@ public class SessionForkService {
             }
             return new ForkResult(child, false);
         } catch (RequestRowBusyException e) {
-            throw idempotencyInProgress();
+            throw SessionForkServiceSupport.idempotencyInProgress();
         } catch (ForkPublishFailure e) {
-            return failAndRecover(publishClaim, e.original(), userId, workspaceId);
+            return support.failAndRecover(publishClaim, e.original(), userId, workspaceId);
         } catch (CannotAcquireLockException e) {
-            return failAndRecover(publishClaim, e, userId, workspaceId);
+            return support.failAndRecover(publishClaim, e, userId, workspaceId);
         } catch (RuntimeException e) {
-            return failAndRecover(publishClaim, e, userId, workspaceId);
+            return support.failAndRecover(publishClaim, e, userId, workspaceId);
         }
     }
     public int seedSpawnFork(Session source, Session child, String anchorMessageId,
@@ -214,7 +215,7 @@ public class SessionForkService {
         RequestClaim claim = new RequestClaim(ClaimKind.COPY, child.getId(), source.getId(),
                 userId, workspaceId, anchor.branchId(), anchor.messageId(), anchor.runId(),
                 anchor.cursor(), "spawn-fork");
-        List<Message> sourceMessages = visibleSourceMessages(claim, source);
+        List<Message> sourceMessages = support.visibleSourceMessages(claim, source);
         String childRootBranchId = branchPathService.ensureRootBranchId(child.getId().toString());
         copyMessages(claim, source, child, childRootBranchId, sourceMessages);
         ObjectNode seed = contextService.buildForkSeed(
@@ -290,7 +291,7 @@ public class SessionForkService {
                 sourceSessionId, idempotencyKey).orElse(null);
         if (existing != null) {
             if (!requestHash.equals(existing.getRequestHash())) {
-                throw idempotencyConflict();
+                throw SessionForkServiceSupport.idempotencyConflict();
             }
             if (SessionForkRequest.COMPLETED.equals(existing.getState())) {
                 return RequestClaim.replay(existing.getChildSessionId());
@@ -350,7 +351,7 @@ public class SessionForkService {
                     "Fork request is not ready to publish");
         }
         if (!claim.requestHash().equals(request.getRequestHash())) {
-            throw idempotencyConflict();
+            throw SessionForkServiceSupport.idempotencyConflict();
         }
         Session source = sessions.findById(claim.sourceSessionId())
                 .filter(candidate -> !candidate.isArchived()
@@ -365,7 +366,7 @@ public class SessionForkService {
             throw new CpApiException(HttpStatus.CONFLICT, "BRANCH_ANCHOR_UNAVAILABLE",
                     "The source anchor changed while the fork was being prepared");
         }
-        List<Message> sourceMessages = visibleSourceMessages(claim, source);
+        List<Message> sourceMessages = support.visibleSourceMessages(claim, source);
         ObjectNode seed = contextService.buildForkSeed(
                 claim.sourceSessionId().toString(), claim.sourceBranchId(), claim.anchorCursor());
         seed.put("contextEpoch", UUID.randomUUID().toString());
@@ -411,249 +412,10 @@ public class SessionForkService {
             childMessage.setToolCalls(sourceMessage.getToolCalls());
             childMessage.setReasoning(sourceMessage.getReasoning());
             childMessage = messages.saveAndFlush(childMessage);
-            childMessage.setAttachments(copyAttachments(sourceMessage, childMessage, claim,
+            childMessage.setAttachments(support.copyAttachments(sourceMessage, childMessage, claim,
                     sourceFilesByMessage.getOrDefault(sourceMessage.getId(), List.of())));
             messages.save(childMessage);
         }
-    }
-    private List<Message> visibleSourceMessages(RequestClaim claim, Session source) {
-        BranchPathService.BranchVisibility visibility = branchPathService.resolveVisibility(
-                claim.sourceSessionId().toString(), claim.sourceBranchId());
-        Map<Long, UUID> messageIdBySequence = new TreeMap<>();
-        Map<UUID, ChatRun> runCache = new HashMap<>();
-        List<ContextEvent> pathEvents = eventStore.read(claim.sourceSessionId().toString(), 0L, visibility);
-        for (ContextEvent event : pathEvents) {
-            if (event.getSequence() > claim.anchorCursor() || event.getCorrelationId() == null
-                    || event.getCorrelationId().isBlank()) {
-                continue;
-            }
-            if (!"prompt.admitted".equals(event.getEventType())
-                    && !"assistant.responded".equals(event.getEventType())) {
-                continue;
-            }
-            UUID runId = UUID.fromString(event.getCorrelationId());
-            ChatRun run = runCache.computeIfAbsent(runId, id -> runs.findById(id)
-                    .orElseThrow(() -> new CpApiException(HttpStatus.CONFLICT,
-                            "BRANCH_ANCHOR_UNAVAILABLE", "A visible context event has no durable Run")));
-            if (!claim.sourceSessionId().toString().equals(run.getSessionId())
-                    || !Objects.equals(runId.toString(), event.getCorrelationId())
-                    || !Objects.equals(run.getBranchId(), event.getBranchId())) {
-                throw new CpApiException(HttpStatus.CONFLICT, "BRANCH_ANCHOR_UNAVAILABLE",
-                        "A visible context event does not match its durable Run branch");
-            }
-            String messageId = "prompt.admitted".equals(event.getEventType())
-                    ? run.getUserMessageId() : run.getAssistantMessageId();
-            if (messageId == null || messageId.isBlank()) {
-                throw new CpApiException(HttpStatus.CONFLICT, "BRANCH_ANCHOR_UNAVAILABLE",
-                        "A visible prompt/assistant event has no durable Message row");
-            }
-            messageIdBySequence.put(event.getSequence(), UUID.fromString(messageId));
-        }
-        Map<UUID, Message> messagesById = new HashMap<>();
-        for (Message message : messages.findBySessionIdOrderByCreatedAtAsc(claim.sourceSessionId().toString())) {
-            messagesById.put(message.getId(), message);
-        }
-        List<Message> visible = new ArrayList<>();
-        if (Session.KIND_FORK.equals(source.getKind()) && hasChildSeed(pathEvents)) {
-            String rootBranchId = branchPathService.resolvePath(
-                    claim.sourceSessionId().toString(), claim.sourceBranchId());
-            for (Message message : messagesById.values()) {
-                if (!rootBranchId.equals(message.getBranchId())) {
-                    continue;
-                }
-                if (message.getRunId() == null || message.getRunId().isBlank()) {
-                    visible.add(message);
-                    continue;
-                }
-                ChatRun messageRun;
-                try {
-                    messageRun = runs.findById(UUID.fromString(message.getRunId())).orElse(null);
-                } catch (IllegalArgumentException invalidRunId) {
-                    messageRun = null;
-                }
-                if (messageRun == null || !claim.sourceSessionId().toString().equals(messageRun.getSessionId())) {
-                    visible.add(message);
-                }
-            }
-            visible.sort(java.util.Comparator.comparing(Message::getCreatedAt)
-                    .thenComparing(Message::getId));
-        }
-        for (Map.Entry<Long, UUID> entry : messageIdBySequence.entrySet()) {
-            Message message = messagesById.get(entry.getValue());
-            if (message == null
-                    || !claim.sourceSessionId().toString().equals(message.getSessionId())) {
-                throw new CpApiException(HttpStatus.CONFLICT, "BRANCH_ANCHOR_UNAVAILABLE",
-                        "A visible context message is missing from the source Session");
-            }
-            if (message.getRunId() == null) {
-                throw new CpApiException(HttpStatus.CONFLICT, "BRANCH_ANCHOR_UNAVAILABLE",
-                        "A visible Message has no durable Run");
-            }
-            ChatRun run = runCache.get(UUID.fromString(message.getRunId()));
-            if (run == null || !Objects.equals(message.getBranchId(), run.getBranchId())) {
-                throw new CpApiException(HttpStatus.CONFLICT, "BRANCH_ANCHOR_UNAVAILABLE",
-                        "A visible Message does not match its Run branch");
-            }
-            visible.add(message);
-        }
-        return visible;
-    }
-    private boolean hasChildSeed(List<ContextEvent> events) {
-        for (ContextEvent event : events) {
-            if (!"session.forked".equals(event.getEventType())) {
-                continue;
-            }
-            try {
-                JsonNode payload = objectMapper.readTree(event.getPayload());
-                if (payload.path("summary_seed").isObject()) {
-                    return true;
-                }
-            } catch (JacksonException e) {
-                throw new IllegalStateException("Fork lineage event payload is invalid", e);
-            }
-        }
-        return false;
-    }
-    private String copyAttachments(Message sourceMessage, Message childMessage, RequestClaim claim,
-                                   List<FileStorageService.ChatAttachment> sourceFiles) {
-        if (sourceFiles.isEmpty()) {
-            if (sourceMessage.getAttachments() != null && !sourceMessage.getAttachments().isBlank()) {
-                try {
-                    List<AttachmentInfo> metadata = objectMapper.readValue(sourceMessage.getAttachments(),
-                            new TypeReference<>() { });
-                    if (!metadata.isEmpty()) {
-                        throw new CpApiException(HttpStatus.CONFLICT, "FORK_SOURCE_ATTACHMENT_CHANGED",
-                                "A source attachment is missing its durable File row");
-                    }
-                } catch (JacksonException e) {
-                    throw new CpApiException(HttpStatus.CONFLICT, "FORK_SOURCE_ATTACHMENT_CHANGED",
-                            "Source attachment metadata is invalid", e);
-                }
-            }
-            return sourceMessage.getAttachments();
-        }
-        List<AttachmentInfo> childAttachments = new ArrayList<>();
-        for (FileStorageService.ChatAttachment sourceFile : sourceFiles) {
-            FileStorageService.ChatAttachment childFile = attachmentService.copyForFork(
-                    sourceFile.fileId(), claim.sourceSessionId().toString(),
-                    sourceMessage.getId().toString(),
-                    claim.childSessionId().toString(), childMessage.getId().toString(),
-                    claim.userId(), claim.workspaceId());
-            childAttachments.add(new AttachmentInfo(
-                    childFile.fileId().toString(),
-                    childFile.content().file().filename(),
-                    childFile.content().mimeType(),
-                    childFile.content().sizeBytes(),
-                    "/api/v1/files/" + childFile.fileId()));
-        }
-        try {
-            return objectMapper.writeValueAsString(childAttachments);
-        } catch (JacksonException e) {
-            throw new IllegalStateException("Failed to serialize copied fork attachments", e);
-        }
-    }
-    private boolean retryCleanup(UUID childSessionId) {
-        try {
-            return recoveryService.retryCleanup(childSessionId);
-        } catch (CannotAcquireLockException e) {
-            return false;
-        }
-    }
-    private boolean cleanupAfterFailure(UUID childSessionId, RuntimeException failure) {
-        boolean cleaned = retryCleanup(childSessionId);
-        SessionForkRequest request = forkRequests.findById(childSessionId).orElse(null);
-        if (request != null && SessionForkRequest.COMPLETED.equals(request.getState())) {
-            return true;
-        }
-        if (!cleaned) {
-            logger.error("[LIFECYCLE] service=cp event=fork_cleanup_required childSessionId={} failureType={}",
-                    childSessionId, failure.getClass().getSimpleName());
-        }
-        return cleaned;
-    }
-    private ForkResult failAndRecover(RequestClaim claim, RuntimeException failure,
-                                      String userId, String workspaceId) {
-        boolean cleaned;
-        try {
-            cleaned = cleanupAfterFailure(claim.childSessionId(), failure);
-        } catch (RuntimeException cleanupFailure) {
-            logger.error("[LIFECYCLE] service=cp event=fork_cleanup_reconcile_failed childSessionId={} "
-                            + "exceptionType={}",
-                    claim.childSessionId(), cleanupFailure.getClass().getSimpleName());
-            cleaned = false;
-        }
-        SessionForkRequest request = forkRequests.findById(claim.childSessionId()).orElse(null);
-        if (request != null && SessionForkRequest.COMPLETED.equals(request.getState())) {
-            return replayChild(claim.childSessionId(), userId, workspaceId);
-        }
-        if (!cleaned) {
-            throw cleanupPending();
-        }
-        if (failure instanceof CpApiException apiException) {
-            throw apiException;
-        }
-        if (failure instanceof CannotAcquireLockException) {
-            throw forkInProgress();
-        }
-        logger.error("[LIFECYCLE] service=cp event=session_fork_failed sourceSessionId={} childSessionId={} "
-                        + "exceptionType={}",
-                claim.sourceSessionId(), claim.childSessionId(), failure.getClass().getSimpleName());
-        throw new CpApiException(HttpStatus.INTERNAL_SERVER_ERROR, "INTERNAL_ERROR",
-                "Fork failed; retry with the same Idempotency-Key");
-    }
-    private ForkResult replayChild(UUID childSessionId, String userId, String workspaceId) {
-        Session child = sessionService.requireCurrent(childSessionId.toString(), userId, workspaceId);
-        return new ForkResult(child, true);
-    }
-    private static String normalizeIdempotencyKey(String key) {
-        if (key == null || key.isBlank()) {
-            throw new CpApiException(HttpStatus.BAD_REQUEST, "IDEMPOTENCY_KEY_REQUIRED",
-                    "Idempotency-Key is required to fork a Session");
-        }
-        String normalized = key.trim();
-        if (normalized.length() > 128) {
-            throw new CpApiException(HttpStatus.BAD_REQUEST, "INVALID_REQUEST",
-                    "Idempotency-Key exceeds 128 characters");
-        }
-        return normalized;
-    }
-    private static UUID parseUuid(String value, String field) {
-        try {
-            return UUID.fromString(value);
-        } catch (IllegalArgumentException e) {
-            throw new CpApiException(HttpStatus.BAD_REQUEST, "INVALID_REQUEST", field + " must be a UUID", e);
-        }
-    }
-    private static String requestHash(UUID sourceSessionId, UUID sourceBranchId, UUID anchorMessageId) {
-        String canonical = sourceSessionId + "\u0000" + sourceBranchId + "\u0000" + anchorMessageId;
-        try {
-            byte[] digest = MessageDigest.getInstance("SHA-256").digest(canonical.getBytes(StandardCharsets.UTF_8));
-            return HexFormat.of().formatHex(digest);
-        } catch (NoSuchAlgorithmException e) {
-            throw new IllegalStateException("SHA-256 is unavailable", e);
-        }
-    }
-    private static CpApiException idempotencyConflict() {
-        return new CpApiException(HttpStatus.CONFLICT, "IDEMPOTENCY_KEY_CONFLICT",
-                "Idempotency-Key was already used with a different fork request");
-    }
-    private static CpApiException idempotencyInProgress() {
-        return new CpApiException(HttpStatus.CONFLICT, "IDEMPOTENCY_REQUEST_IN_PROGRESS",
-                "A fork request with this key is still in progress; retry with the same key");
-    }
-    private static CpApiException forkInProgress() {
-        return new CpApiException(HttpStatus.CONFLICT, "FORK_REQUEST_IN_PROGRESS",
-                "The source Session is being changed; retry the fork request");
-    }
-    private static CpApiException cleanupPending() {
-        return new CpApiException(HttpStatus.SERVICE_UNAVAILABLE, "FORK_CLEANUP_PENDING",
-                "Fork cleanup is pending; retry with the same Idempotency-Key");
-    }
-    private static String safeDetail(RuntimeException failure) {
-        if (failure instanceof CpApiException apiException) {
-            return apiException.getMessage();
-        }
-        return "Fork failed; retry with the same Idempotency-Key";
     }
     public record ForkResult(Session session, boolean replayed) { }
     private enum ClaimKind {
@@ -662,7 +424,7 @@ public class SessionForkService {
         IN_PROGRESS,
         CLEANUP_PENDING
     }
-    private record RequestClaim(ClaimKind kind, UUID childSessionId, UUID sourceSessionId,
+    record RequestClaim(ClaimKind kind, UUID childSessionId, UUID sourceSessionId,
                                 String userId, String workspaceId, String sourceBranchId,
                                 String anchorMessageId, String anchorRunId, long anchorCursor,
                                 String requestHash) {

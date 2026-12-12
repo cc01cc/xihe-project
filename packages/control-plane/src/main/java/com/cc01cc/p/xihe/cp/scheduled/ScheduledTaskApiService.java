@@ -5,7 +5,6 @@ import com.cc01cc.p.xihe.cp.audit.AuditLogger;
 import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.principal.entity.AgentPrincipal;
 import com.cc01cc.p.xihe.cp.chat.entity.Session;
-import com.cc01cc.p.xihe.cp.auth.entity.User;
 import com.cc01cc.p.xihe.cp.workspace.entity.WorkspaceAgentId;
 import com.cc01cc.p.xihe.cp.event.WorkspaceEventManager;
 import com.cc01cc.p.xihe.cp.policy.GrantIntersectionEvaluator;
@@ -22,7 +21,6 @@ import com.cc01cc.p.xihe.cp.auth.repository.UserRepository;
 import com.cc01cc.p.xihe.cp.workspace.repository.WorkspaceAgentRepository;
 import com.cc01cc.p.xihe.cp.chat.service.SessionService;
 import com.cc01cc.p.xihe.cp.workspace.service.WorkspaceService;
-import tools.jackson.databind.JsonNode;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -33,7 +31,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.time.Duration;
 import java.time.Instant;
-import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.function.BiConsumer;
 import java.util.LinkedHashSet;
@@ -61,10 +58,11 @@ public class ScheduledTaskApiService {
             ScheduledTask.STATUS_MISSED, ScheduledTask.STATUS_EXPIRED);
     private static final String POLICY_TOOL_CREATE = "scheduled_task.create";
     private static final String POLICY_TOOL_DISPOSE = "scheduled_task.dispose";
-    private static final String ACTOR_HUMAN = "human";
-    private static final String ACTOR_AGENT = "agent";
+    static final String ACTOR_HUMAN = "human";
+    static final String ACTOR_AGENT = "agent";
     private static final String DEFAULT_TIMEZONE = "UTC";
     private final ScheduledTaskRepository scheduledTaskRepository;
+    private ScheduledTaskApiServiceSupport support;
     private final BiConsumer<ScheduledTask, String> rerunPublisher;
     private final WorkspaceService workspaceService;
     private final SessionService sessionService;
@@ -120,6 +118,14 @@ public class ScheduledTaskApiService {
                                     ScheduledTaskCursorCodec cursorCodec,
                                     WorkspaceMembershipService workspaceMembershipService) {
         this.scheduledTaskRepository = scheduledTaskRepository;
+        this.support = new ScheduledTaskApiServiceSupport(
+                this,
+                scheduledTaskRepository,
+                sessionService,
+                agentPrincipalRepository,
+                userRepository,
+                auditLogger,
+                sessionParticipants);
         this.rerunPublisher = rerunPublisher;
         this.workspaceService = workspaceService;
         this.sessionService = sessionService;
@@ -157,7 +163,7 @@ public class ScheduledTaskApiService {
                                 Integer intervalSeconds) {}
     public record DisposeRequest(String agentPrincipalId) {}
     public record PostponeRequest(String at, String agentPrincipalId) {}
-    private record Creator(UUID userId, UUID agentPrincipalId, String actorType) {}
+    record Creator(UUID userId, UUID agentPrincipalId, String actorType) {}
     public ListPage list(String workspaceId, String userId, int page, int size) {
         workspaceService.requireAccessibleWorkspace(workspaceId, userId);
         int safePage = Math.max(page, 0);
@@ -167,13 +173,13 @@ public class ScheduledTaskApiService {
                         UUID.fromString(workspaceId), ScheduledTask.ORIGIN_USER,
                         PageRequest.of(safePage, safeSize));
         List<TaskView> items = tasks.stream()
-                .map(task -> toView(task, true))
+                .map(task -> support.toView(task, true))
                 .toList();
         return new ListPage(workspaceId, safePage, safeSize, items);
     }
     public TaskView detail(String workspaceId, String userId, String taskId) {
         workspaceService.requireAccessibleWorkspace(workspaceId, userId);
-        return toView(requireTask(workspaceId, taskId), false);
+        return support.toView(support.requireTask(workspaceId, taskId), false);
     }
     public AggregatePage listAggregated(String userId, int size, String cursor) {
         int safeSize = safeSize(size);
@@ -242,7 +248,7 @@ public class ScheduledTaskApiService {
             items.add(new AutomationRow(
                     task.getWorkspaceId() == null ? null : task.getWorkspaceId().toString(),
                     task.getOrigin(),
-                    toView(task, PROMPT_SUMMARY_MAX)));
+                    support.toView(task, PROMPT_SUMMARY_MAX)));
         }
         String nextCursor = null;
         if (hasMore && !pageRows.isEmpty()) {
@@ -265,25 +271,25 @@ public class ScheduledTaskApiService {
         String targetKind = ScheduledTaskContracts.normalize(request.targetKind());
         ScheduledTaskContracts.TriggerRow trigger = contracts.requireTrigger(triggerKind);
         ScheduledTaskContracts.TargetRow target = contracts.requireTarget(targetKind);
-        UUID userUuid = parseUuid(userId, "INVALID_ACTOR");
-        UUID workspaceUuid = parseUuid(workspaceId, "INVALID_WORKSPACE");
+        UUID userUuid = ScheduledTaskApiServiceSupport.parseUuid(userId, "INVALID_ACTOR");
+        UUID workspaceUuid = ScheduledTaskApiServiceSupport.parseUuid(workspaceId, "INVALID_WORKSPACE");
         Creator creator = resolveCreator(userUuid, workspaceUuid, request.agentPrincipalId());
         requireActionPermission(creator, POLICY_TOOL_CREATE,
                 ToolFaceRegistry.ACTION_CREATE_SCHEDULED_TASK, workspaceUuid, userId);
         String timezone = request.timezone() == null || request.timezone().isBlank()
                 ? DEFAULT_TIMEZONE : request.timezone().trim();
         ScheduledTaskContracts.requireTimezone(timezone);
-        ScheduledTaskContracts.requireParams(trigger.requiredParams(), wirePresence(request));
-        ScheduledTaskContracts.forbidParams(trigger.forbiddenParams(), wirePresence(request));
-        ScheduledTaskContracts.requireParams(target.requiredParams(), wirePresence(request));
-        ScheduledTaskContracts.forbidParams(target.forbiddenParams(), wirePresence(request));
+        ScheduledTaskContracts.requireParams(trigger.requiredParams(), ScheduledTaskApiServiceSupport.wirePresence(request));
+        ScheduledTaskContracts.forbidParams(trigger.forbiddenParams(), ScheduledTaskApiServiceSupport.wirePresence(request));
+        ScheduledTaskContracts.requireParams(target.requiredParams(), ScheduledTaskApiServiceSupport.wirePresence(request));
+        ScheduledTaskContracts.forbidParams(target.forbiddenParams(), ScheduledTaskApiServiceSupport.wirePresence(request));
         Instant now = Instant.now();
         ScheduledTaskContracts.TriggerResolution schedule = trigger.schedule().resolve(
                 new ScheduledTaskContracts.TriggerInput(request.cronExpr(), timezone, request.at(),
                         request.intervalSeconds(), now));
         ScheduledTaskContracts.TargetResolution action = target.action().resolve(
-                new ScheduledTaskContracts.TargetContext(domainPayload(request.payload()), request.targetSessionId(),
-                        request.prompt(), targetSessionGate(creator, userId, workspaceId)));
+                new ScheduledTaskContracts.TargetContext(ScheduledTaskApiServiceSupport.domainPayload(request.payload()), request.targetSessionId(),
+                        request.prompt(), support.targetSessionGate(creator, userId, workspaceId)));
         requireQuota(workspaceUuid, userUuid);
         ScheduledTask task = new ScheduledTask();
         task.setWorkspaceId(workspaceUuid);
@@ -302,76 +308,76 @@ public class ScheduledTaskApiService {
         task.setExpiresAt(schedule.expiresAt());
         ScheduledTask saved = scheduledTaskRepository.save(task);
         workspaceEventManager.publishScheduledTasksChanged(workspaceId);
-        audit(userId, workspaceId, "scheduled_task_created", saved, creator,
+        support.audit(userId, workspaceId, "scheduled_task_created", saved, creator,
                 "triggerKind=" + triggerKind + " targetKind=" + targetKind);
-        return toView(saved, false);
+        return support.toView(saved, false);
     }
     public DisposeResult delete(String workspaceId, String userId, String taskId,
                                 String agentPrincipalId) {
         workspaceService.requireAccessibleWorkspace(workspaceId, userId);
-        ScheduledTask task = requireTask(workspaceId, taskId);
+        ScheduledTask task = support.requireTask(workspaceId, taskId);
         requireDisposePermission(task, userId, workspaceId, agentPrincipalId);
         String status = task.getStatus();
         if (ScheduledTask.STATUS_CANCELLED.equals(status)) {
-            return new DisposeResult(task.getId().toString(), status, false, toView(task, false));
+            return new DisposeResult(task.getId().toString(), status, false, support.toView(task, false));
         }
         if (!ScheduledTask.STATUS_SCHEDULED.equals(status)) {
-            throw stateConflict(task, "DELETE only cancels scheduled tasks; use /remove for missed or expired");
+            throw ScheduledTaskApiServiceSupport.stateConflict(task, "DELETE only cancels scheduled tasks; use /remove for missed or expired");
         }
         int updated = scheduledTaskRepository.markCancelled(task.getId(),
                 List.of(ScheduledTask.STATUS_SCHEDULED), "user_delete");
         if (updated == 0) {
-            throw stateConflict(task, "task state changed concurrently; reload and retry");
+            throw ScheduledTaskApiServiceSupport.stateConflict(task, "task state changed concurrently; reload and retry");
         }
         workspaceEventManager.publishScheduledTasksChanged(workspaceId);
-        ScheduledTask fresh = reload(task.getId());
-        audit(userId, workspaceId, "scheduled_task_cancelled", fresh,
+        ScheduledTask fresh = support.reload(task.getId());
+        support.audit(userId, workspaceId, "scheduled_task_cancelled", fresh,
                 disposeCreator(userId, agentPrincipalId), "via=delete");
-        return new DisposeResult(fresh.getId().toString(), fresh.getStatus(), true, toView(fresh, false));
+        return new DisposeResult(fresh.getId().toString(), fresh.getStatus(), true, support.toView(fresh, false));
     }
     public DisposeResult remove(String workspaceId, String userId, String taskId,
                                 String agentPrincipalId) {
         workspaceService.requireAccessibleWorkspace(workspaceId, userId);
-        ScheduledTask task = requireTask(workspaceId, taskId);
+        ScheduledTask task = support.requireTask(workspaceId, taskId);
         requireDisposePermission(task, userId, workspaceId, agentPrincipalId);
         String status = task.getStatus();
         if (ScheduledTask.STATUS_CANCELLED.equals(status)) {
-            return new DisposeResult(task.getId().toString(), status, false, toView(task, false));
+            return new DisposeResult(task.getId().toString(), status, false, support.toView(task, false));
         }
         if (!REMOVE_STATUSES.contains(status)) {
-            throw stateConflict(task, "remove accepts missed or expired tasks only");
+            throw ScheduledTaskApiServiceSupport.stateConflict(task, "remove accepts missed or expired tasks only");
         }
         int updated = scheduledTaskRepository.markCancelled(task.getId(), REMOVE_STATUSES, "user_remove");
         if (updated == 0) {
-            throw stateConflict(task, "task state changed concurrently; reload and retry");
+            throw ScheduledTaskApiServiceSupport.stateConflict(task, "task state changed concurrently; reload and retry");
         }
         workspaceEventManager.publishScheduledTasksChanged(workspaceId);
-        ScheduledTask fresh = reload(task.getId());
-        audit(userId, workspaceId, "scheduled_task_removed", fresh,
+        ScheduledTask fresh = support.reload(task.getId());
+        support.audit(userId, workspaceId, "scheduled_task_removed", fresh,
                 disposeCreator(userId, agentPrincipalId), "via=remove");
-        return new DisposeResult(fresh.getId().toString(), fresh.getStatus(), true, toView(fresh, false));
+        return new DisposeResult(fresh.getId().toString(), fresh.getStatus(), true, support.toView(fresh, false));
     }
     @Transactional
     public TaskView rerun(String workspaceId, String userId, String taskId, String agentPrincipalId) {
         workspaceService.requireAccessibleWorkspace(workspaceId, userId);
-        ScheduledTask task = requireTask(workspaceId, taskId);
+        ScheduledTask task = support.requireTask(workspaceId, taskId);
         requireDisposePermission(task, userId, workspaceId, agentPrincipalId);
         if (!RERUN_STATUSES.contains(task.getStatus())) {
-            throw stateConflict(task, "rerun accepts missed or expired tasks only");
+            throw ScheduledTaskApiServiceSupport.stateConflict(task, "rerun accepts missed or expired tasks only");
         }
         int claimed = scheduledTaskRepository.claimForRerun(task.getId(), RERUN_STATUSES);
         if (claimed == 0) {
-            throw stateConflict(reload(task.getId()),
+            throw ScheduledTaskApiServiceSupport.stateConflict(support.reload(task.getId()),
                     "task is not rerunnable anymore (already claimed or terminal)");
         }
-        ScheduledTask firing = reload(task.getId());
+        ScheduledTask firing = support.reload(task.getId());
         rerunPublisher.accept(firing,
                 rerunIdempotencyKey(firing.getId(), firing.getNextFireAt()));
-        ScheduledTask fresh = reload(task.getId());
-        audit(userId, workspaceId, "scheduled_task_rerun", fresh,
+        ScheduledTask fresh = support.reload(task.getId());
+        support.audit(userId, workspaceId, "scheduled_task_rerun", fresh,
                 disposeCreator(userId, agentPrincipalId), "via=rerun");
         workspaceEventManager.publishScheduledTasksChanged(workspaceId);
-        return toView(fresh, false);
+        return support.toView(fresh, false);
     }
     static String rerunIdempotencyKey(UUID taskId, Instant fireAt) {
         return "sched:" + taskId + ":" + fireAt.toEpochMilli() + ":retry:" + UUID.randomUUID();
@@ -379,15 +385,15 @@ public class ScheduledTaskApiService {
     public TaskView postpone(String workspaceId, String userId, String taskId,
                              String at, String agentPrincipalId) {
         workspaceService.requireAccessibleWorkspace(workspaceId, userId);
-        Instant newFireAt = parseInstant(at, "at is required (ISO-8601 UTC)");
+        Instant newFireAt = ScheduledTaskApiServiceSupport.parseInstant(at, "at is required (ISO-8601 UTC)");
         if (!newFireAt.isAfter(Instant.now())) {
             throw new CpApiException(HttpStatus.BAD_REQUEST, "INVALID_REQUEST",
                     "postpone at must be a future instant");
         }
-        ScheduledTask task = requireTask(workspaceId, taskId);
+        ScheduledTask task = support.requireTask(workspaceId, taskId);
         requireDisposePermission(task, userId, workspaceId, agentPrincipalId);
         if (!POSTPONE_STATUSES.contains(task.getStatus())) {
-            throw stateConflict(task, "postpone accepts missed, expired or scheduled tasks only");
+            throw ScheduledTaskApiServiceSupport.stateConflict(task, "postpone accepts missed, expired or scheduled tasks only");
         }
         if (ScheduledTask.TRIGGER_DELAY_ONCE.equals(task.getTriggerKind())
                 && task.getExpiresAt() != null && newFireAt.isAfter(task.getExpiresAt())) {
@@ -397,20 +403,20 @@ public class ScheduledTaskApiService {
         int updated = scheduledTaskRepository.postponeToScheduled(
                 task.getId(), POSTPONE_STATUSES, newFireAt);
         if (updated == 0) {
-            throw stateConflict(reload(task.getId()),
+            throw ScheduledTaskApiServiceSupport.stateConflict(support.reload(task.getId()),
                     "task state changed concurrently; reload and retry");
         }
         workspaceEventManager.publishScheduledTasksChanged(workspaceId);
-        ScheduledTask fresh = reload(task.getId());
-        audit(userId, workspaceId, "scheduled_task_postponed", fresh,
+        ScheduledTask fresh = support.reload(task.getId());
+        support.audit(userId, workspaceId, "scheduled_task_postponed", fresh,
                 disposeCreator(userId, agentPrincipalId), "via=postpone");
-        return toView(fresh, false);
+        return support.toView(fresh, false);
     }
     private Creator resolveCreator(UUID userUuid, UUID workspaceUuid, String agentPrincipalId) {
         if (agentPrincipalId == null || agentPrincipalId.isBlank()) {
             return new Creator(userUuid, null, ACTOR_HUMAN);
         }
-        UUID principalId = parseUuid(agentPrincipalId, "INVALID_AGENT_PRINCIPAL");
+        UUID principalId = ScheduledTaskApiServiceSupport.parseUuid(agentPrincipalId, "INVALID_AGENT_PRINCIPAL");
         AgentPrincipal principal = agentPrincipalRepository.findById(principalId)
                 .orElseThrow(() -> new CpApiException(HttpStatus.NOT_FOUND,
                         "AGENT_PRINCIPAL_NOT_FOUND", "Agent principal not found"));
@@ -482,141 +488,5 @@ public class ScheduledTaskApiService {
                     "Principal already has the maximum of " + PRINCIPAL_LIMIT
                             + " active scheduled tasks in this Workspace");
         }
-    }
-    private static ScheduledTaskContracts.ParamPresence wirePresence(CreateRequest request) {
-        return field -> switch (field) {
-            case "cronExpr" -> isPresent(request.cronExpr());
-            case "at" -> isPresent(request.at());
-            case "timezone" -> isPresent(request.timezone());
-            case "targetSessionId" -> isPresent(request.targetSessionId());
-            case "prompt" -> isPresent(request.prompt());
-            case "intervalSeconds" -> request.intervalSeconds() != null;
-            case "payload" -> request.payload() != null && request.payload().isObject();
-            default -> throw new IllegalStateException("undeclared wire field: " + field);
-        };
-    }
-    private static boolean isPresent(String value) {
-        return value != null && !value.isBlank();
-    }
-    private static JsonNode domainPayload(tools.jackson.databind.JsonNode wire) {
-        return wire;
-    }
-    private ScheduledTaskContracts.SessionGate targetSessionGate(Creator creator, String userId,
-                                                                String workspaceId) {
-        return targetSessionId -> {
-            UUID sessionId = parseUuid(targetSessionId, "INVALID_REQUEST");
-            Session session = sessionService.requireCurrent(sessionId.toString(), userId, workspaceId);
-            if (creator.agentPrincipalId() != null) {
-                UUID targetPrincipalId = sessionParticipants.defaultToPrincipalId(session.getId())
-                        .orElse(null);
-                if (!creator.agentPrincipalId().equals(targetPrincipalId)) {
-                    throw new CpApiException(HttpStatus.FORBIDDEN, "FORBIDDEN",
-                            "session_wakeup target must be a Session of the creating agent principal");
-                }
-            }
-            return sessionId;
-        };
-    }
-    private static Instant parseInstant(String value, String detail) {
-        if (value == null || value.isBlank()) {
-            throw new CpApiException(HttpStatus.BAD_REQUEST, "INVALID_REQUEST", detail);
-        }
-        try {
-            return Instant.parse(value.trim());
-        } catch (DateTimeParseException e) {
-            throw new CpApiException(HttpStatus.BAD_REQUEST, "INVALID_REQUEST",
-                    "at must be an ISO-8601 UTC instant, got: " + value);
-        }
-    }
-    private ScheduledTask requireTask(String workspaceId, String taskId) {
-        UUID id = parseUuid(taskId, "INVALID_REQUEST");
-        ScheduledTask task = scheduledTaskRepository.findById(id)
-                .orElseThrow(() -> new CpApiException(HttpStatus.NOT_FOUND,
-                        "SCHEDULED_TASK_NOT_FOUND", "Scheduled task not found"));
-        if (!workspaceId.equals(task.getWorkspaceId().toString())) {
-            throw new CpApiException(HttpStatus.NOT_FOUND,
-                    "SCHEDULED_TASK_NOT_FOUND", "Scheduled task not found");
-        }
-        return task;
-    }
-    private ScheduledTask reload(UUID taskId) {
-        return scheduledTaskRepository.findById(taskId)
-                .orElseThrow(() -> new CpApiException(HttpStatus.NOT_FOUND,
-                        "SCHEDULED_TASK_NOT_FOUND", "Scheduled task disappeared during disposition"));
-    }
-    private static CpApiException stateConflict(ScheduledTask task, String detail) {
-        return new CpApiException(HttpStatus.CONFLICT, "SCHEDULED_TASK_STATE",
-                "Task is " + task.getStatus() + "; " + detail);
-    }
-    private static UUID parseUuid(String value, String code) {
-        if (value == null || value.isBlank()) {
-            throw new CpApiException(HttpStatus.BAD_REQUEST, code, "a UUID value is required");
-        }
-        try {
-            return UUID.fromString(value.trim());
-        } catch (IllegalArgumentException e) {
-            throw new CpApiException(HttpStatus.BAD_REQUEST, code, "invalid UUID: " + value);
-        }
-    }
-    private void audit(String actorUserId, String workspaceId, String action, ScheduledTask task,
-                       Creator actor, String extra) {
-        String detail = "action=" + action
-                + " taskId=" + task.getId()
-                + " status=" + task.getStatus()
-                + " actorType=" + actor.actorType()
-                + (actor.agentPrincipalId() == null ? "" : " agentPrincipalId=" + actor.agentPrincipalId())
-                + " " + extra;
-        auditLogger.recordDurableChange(actorUserId, workspaceId, action,
-                "scheduled_task", task.getId().toString(), detail);
-    }
-    private TaskView toView(ScheduledTask task, boolean truncatePrompt) {
-        return toView(task, truncatePrompt ? LIST_PROMPT_MAX : 0);
-    }
-    private TaskView toView(ScheduledTask task, int promptMax) {
-        String prompt = task.getPrompt();
-        if (promptMax > 0 && prompt != null && prompt.length() > promptMax) {
-            prompt = prompt.substring(0, promptMax);
-        }
-        return new TaskView(
-                task.getId().toString(),
-                task.getTriggerKind(),
-                task.getCronExpr(),
-                task.getTimezone(),
-                task.getTargetKind(),
-                task.getTargetSessionId() == null ? null : task.getTargetSessionId().toString(),
-                prompt,
-                task.getStatus(),
-                task.getNextFireAt() == null ? null : task.getNextFireAt().toString(),
-                task.getExpiresAt() == null ? null : task.getExpiresAt().toString(),
-                task.getMissedCount(),
-                task.getLastMissedAt() == null ? null : task.getLastMissedAt().toString(),
-                task.getMissedReason(),
-                task.getLastRunId() == null ? null : task.getLastRunId().toString(),
-                resolveCreatedBy(task),
-                task.getCreatedAt() == null ? null : task.getCreatedAt().toString(),
-                task.getUpdatedAt() == null ? null : task.getUpdatedAt().toString());
-    }
-    private CreatedBy resolveCreatedBy(ScheduledTask task) {
-        UUID agentPrincipalId = task.getAgentPrincipalId();
-        if (agentPrincipalId != null) {
-            AgentPrincipal principal = agentPrincipalRepository.findById(agentPrincipalId)
-                    .orElse(null);
-            if (principal != null) {
-                return new CreatedBy(principal.getName(), ACTOR_AGENT);
-            }
-        }
-        UUID userId = task.getUserId();
-        if (userId == null) {
-            return new CreatedBy(null, ACTOR_HUMAN);
-        }
-        return userRepository.findById(userId)
-                .map(user -> new CreatedBy(displayName(user), ACTOR_HUMAN))
-                .orElseGet(() -> new CreatedBy(null, ACTOR_HUMAN));
-    }
-    private static String displayName(User user) {
-        if (user.getName() != null && !user.getName().isBlank()) {
-            return user.getName();
-        }
-        return user.getEmail();
     }
 }

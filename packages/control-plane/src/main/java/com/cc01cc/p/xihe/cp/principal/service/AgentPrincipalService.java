@@ -50,6 +50,7 @@ public class AgentPrincipalService implements ApplicationEventPublisherAware {
             SystemGrantPresetCatalog.DEFAULT_AGENT_WORKSPACE_PRESET;
     static final String DEFAULT_AGENT_INSTANCE_ROLE = "AGENT_USER";
     final AgentPrincipalRepository agentPrincipalRepository;
+    AgentPersonaSupport personaSupport;
     final AuthorizationGrantRepository grantRepository;
     final AuthService authService;
     final WorkspaceService workspaceService;
@@ -102,6 +103,9 @@ public class AgentPrincipalService implements ApplicationEventPublisherAware {
                                  AgentAvailabilityGuard availabilityGuard,
                                  CalendarIdentitySupport calendarIdentity) {
         this.agentPrincipalRepository = agentPrincipalRepository;
+        this.personaSupport = new AgentPersonaSupport(
+                this,
+                agentPrincipalRepository);
         this.grantRepository = grantRepository;
         this.authService = authService;
         this.workspaceService = workspaceService;
@@ -240,7 +244,7 @@ public class AgentPrincipalService implements ApplicationEventPublisherAware {
     @Transactional(readOnly = true)
     public List<PersonaRevision> personaRevisions(String actorUserId, UUID principalId) {
         getPrincipal(actorUserId, principalId);
-        return readPersonaRevisions(principalId);
+        return personaSupport.readPersonaRevisions(principalId);
     }
     @Transactional
     public PrincipalSettings restorePersonaRevision(String actorUserId, UUID principalId, int revision) {
@@ -249,8 +253,8 @@ public class AgentPrincipalService implements ApplicationEventPublisherAware {
     @Transactional
     public AgentPrincipal seedPersona(UUID principalId, String personaId, String systemPrompt) {
         AgentPrincipal principal = agentPrincipalRepository.findById(principalId)
-                .orElseThrow(AgentPrincipalService::principalNotFound);
-        ObjectNode snapshot = snapshot(principal);
+                .orElseThrow(AgentPersonaSupport::principalNotFound);
+        ObjectNode snapshot = AgentPersonaSupport.snapshot(principal);
         snapshot.put("personaId", personaId);
         snapshot.put("personaRevision", 1);
         snapshot.put("systemPrompt", systemPrompt);
@@ -346,16 +350,16 @@ public class AgentPrincipalService implements ApplicationEventPublisherAware {
     private PrincipalSettings applySettingsWithPersonaHistory(String actorUserId, UUID principalId,
                                                               PrincipalSettingsPatch patch) {
         AgentPrincipal principal = agentPrincipalRepository.findById(principalId)
-                .orElseThrow(AgentPrincipalService::principalNotFound);
-        ObjectNode snapshot = snapshot(principal);
+                .orElseThrow(AgentPersonaSupport::principalNotFound);
+        ObjectNode snapshot = AgentPersonaSupport.snapshot(principal);
         boolean changed = false;
         int nextRevision = snapshot.path("personaRevision").asInt(1);
         String nextPrompt = null;
         if (patch.systemPromptPresent()) {
-            nextPrompt = normalizePersonaPrompt(patch.systemPrompt());
-            String current = optionalText(snapshot, "systemPrompt");
+            nextPrompt = AgentPersonaSupport.normalizePersonaPrompt(patch.systemPrompt());
+            String current = AgentPersonaSupport.optionalText(snapshot, "systemPrompt");
             changed = !Objects.equals(current, nextPrompt);
-            ensureInitialPersonaRevision(snapshot, principal, current);
+            AgentPersonaSupport.ensureInitialPersonaRevision(snapshot, principal, current);
             principal.setTemplateSnapshot(snapshot);
         }
         PrincipalSettings result = this.settings.applyPrincipalSettings(actorUserId, principalId, patch);
@@ -363,9 +367,9 @@ public class AgentPrincipalService implements ApplicationEventPublisherAware {
             return result;
         }
         AgentPrincipal updated = agentPrincipalRepository.findById(principalId)
-                .orElseThrow(AgentPrincipalService::principalNotFound);
-        ObjectNode updatedSnapshot = snapshot(updated);
-        ensureInitialPersonaRevision(updatedSnapshot, updated, null);
+                .orElseThrow(AgentPersonaSupport::principalNotFound);
+        ObjectNode updatedSnapshot = AgentPersonaSupport.snapshot(updated);
+        AgentPersonaSupport.ensureInitialPersonaRevision(updatedSnapshot, updated, null);
         nextRevision = updatedSnapshot.path("personaRevision").asInt(1) + 1;
         ArrayNode revisions = updatedSnapshot.withArray("personaRevisions");
         ObjectNode revision = revisions.addObject();
@@ -385,8 +389,8 @@ public class AgentPrincipalService implements ApplicationEventPublisherAware {
     private PrincipalSettings restorePersonaRevisionInternal(String actorUserId, UUID principalId,
                                                              int revision) {
         AgentPrincipal principal = agentPrincipalRepository.findById(principalId)
-                .orElseThrow(AgentPrincipalService::principalNotFound);
-        PersonaRevision target = readPersonaRevisions(principal).stream()
+                .orElseThrow(AgentPersonaSupport::principalNotFound);
+        PersonaRevision target = personaSupport.readPersonaRevisions(principal).stream()
                 .filter(item -> item.revision() == revision)
                 .findFirst()
                 .orElseThrow(() -> new CpApiException(HttpStatus.NOT_FOUND,
@@ -396,78 +400,6 @@ public class AgentPrincipalService implements ApplicationEventPublisherAware {
                 null, false, null, false, null, false,
                 target.systemPrompt(), true);
         return applyPrincipalSettings(actorUserId, principalId, patch);
-    }
-    private List<PersonaRevision> readPersonaRevisions(UUID principalId) {
-        AgentPrincipal principal = agentPrincipalRepository.findById(principalId)
-                .orElseThrow(AgentPrincipalService::principalNotFound);
-        return readPersonaRevisions(principal);
-    }
-    private List<PersonaRevision> readPersonaRevisions(AgentPrincipal principal) {
-        ObjectNode snapshot = snapshot(principal);
-        ensureInitialPersonaRevision(snapshot, principal,
-                optionalText(snapshot, "systemPrompt"));
-        JsonNode revisions = snapshot.path("personaRevisions");
-        List<PersonaRevision> result = new java.util.ArrayList<>();
-        if (revisions.isArray()) {
-            for (JsonNode revision : revisions) {
-                result.add(new PersonaRevision(
-                        revision.path("revision").asInt(),
-                        revision.has("systemPrompt") && revision.get("systemPrompt").isTextual()
-                                ? revision.get("systemPrompt").asText() : null,
-                        revision.path("createdAt").asText(""),
-                        revision.path("createdBy").asText("")));
-            }
-        }
-        result.sort(java.util.Comparator.comparingInt(PersonaRevision::revision).reversed());
-        return List.copyOf(result);
-    }
-    private static ObjectNode snapshot(AgentPrincipal principal) {
-        JsonNode raw = principal.getTemplateSnapshot();
-        return raw != null && raw.isObject()
-                ? ((ObjectNode) raw).deepCopy()
-                : tools.jackson.databind.node.JsonNodeFactory.instance.objectNode();
-    }
-    private static void ensureInitialPersonaRevision(ObjectNode snapshot, AgentPrincipal principal,
-                                                     String currentPrompt) {
-        if (!snapshot.hasNonNull("personaId")) {
-            snapshot.put("personaId", UUID.randomUUID().toString());
-        }
-        ArrayNode revisions = snapshot.withArray("personaRevisions");
-        if (!revisions.isEmpty()) {
-            if (!snapshot.has("personaRevision")) {
-                snapshot.put("personaRevision",
-                        revisions.get(revisions.size() - 1).path("revision").asInt(1));
-            }
-            return;
-        }
-        String prompt = currentPrompt == null
-                ? optionalText(snapshot, "systemPrompt") : currentPrompt;
-        snapshot.put("personaRevision", 1);
-        ObjectNode first = revisions.addObject();
-        first.put("revision", 1);
-        if (prompt == null) {
-            first.putNull("systemPrompt");
-        } else {
-            first.put("systemPrompt", prompt);
-        }
-        first.put("createdAt", principal.getCreatedAt() == null
-                ? Instant.now().toString() : principal.getCreatedAt().toString());
-        first.put("createdBy", principal.getCreatedByUserId() == null
-                ? "" : principal.getCreatedByUserId());
-    }
-    private static String normalizePersonaPrompt(String value) {
-        return value == null || value.isBlank() ? null : value;
-    }
-    private static String optionalText(JsonNode node, String field) {
-        if (node == null || node.path(field).isMissingNode() || !node.path(field).isTextual()) {
-            return null;
-        }
-        String value = node.path(field).asText();
-        return value.isBlank() ? null : value;
-    }
-    private static CpApiException principalNotFound() {
-        return new CpApiException(HttpStatus.NOT_FOUND, "AGENT_PRINCIPAL_NOT_FOUND",
-                "Agent principal not found");
     }
     Set<GrantIntersectionEvaluator.PermissionAtom> retainCovered(
             Set<GrantIntersectionEvaluator.PermissionAtom> candidate,

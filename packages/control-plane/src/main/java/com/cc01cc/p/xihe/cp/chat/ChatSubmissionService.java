@@ -34,8 +34,9 @@ import java.util.UUID;
 public class ChatSubmissionService {
     public static final String SPAWN_TOOL_NAME = "spawn_agent";
     private final SpawnSubmissionCoordinator spawnCoordinator;
+    private ChatSubmissionServiceSupport support;
     private final DelegationSubmissionCoordinator delegationCoordinator;
-    private static final Logger logger = LoggerFactory.getLogger(ChatSubmissionService.class);
+    static final Logger logger = LoggerFactory.getLogger(ChatSubmissionService.class);
     private final ChatRunRepository chatRunRepository;
     private final InboxRepository inboxRepository;
     private final MessageRepository messageRepository;
@@ -97,6 +98,11 @@ public class ChatSubmissionService {
         this.sessionTitleDeriver = sessionTitleDeriver;
         this.trace = trace;
         this.spawnCoordinator = spawnCoordinator;
+        this.support = new ChatSubmissionServiceSupport(
+                this,
+                objectMapper,
+                sessionParticipantService,
+                persistence);
         this.delegationCoordinator = delegationCoordinator;
     }
     public Submission create(String runId, String sessionId, String userId, String workspaceId,
@@ -134,14 +140,14 @@ public class ChatSubmissionService {
             String responderParticipantId, String deliveryJson) {
         if (TransactionSynchronizationManager.isActualTransactionActive()) {
             List<UUID> agentPrincipalIds = agentPrincipalIdsForDelivery(sessionId, deliveryJson);
-            boolean humanOnlyDelivery = hasHumanOnlyDeliveryAudience(sessionId, deliveryJson);
+            boolean humanOnlyDelivery = support.hasHumanOnlyDeliveryAudience(sessionId, deliveryJson);
             if (agentPrincipalIds.isEmpty() && responderParticipantId != null
                     && !responderParticipantId.isBlank()) {
                 agentPrincipalIds = responderPrincipalIds(sessionId, responderParticipantId);
             }
             admission.bindOrValidateAgentSession(sessionId, userId, workspaceId);
             trace.lockAndRejectDisabledPrincipals(agentPrincipalIds);
-            Submission submission = persistPublic(ChatRun.ORIGIN_USER_SUBMISSION, runId, sessionId, userId,
+            Submission submission = support.persistPublic(ChatRun.ORIGIN_USER_SUBMISSION, runId, sessionId, userId,
                     workspaceId, branchId, idempotencyKey, requestHash, provider, model, toolMode,
                     providerConnectionId, connectionRevision, leaseOwner, requestId, content,
                     attachmentsJson, attachmentIds, responderParticipantId, false,
@@ -155,7 +161,7 @@ public class ChatSubmissionService {
             audiencePrincipals = responderPrincipalIds(sessionId, responderParticipantId);
         }
         final List<UUID> agentPrincipalIds = List.copyOf(audiencePrincipals);
-        final boolean humanOnlyDelivery = hasHumanOnlyDeliveryAudience(sessionId, deliveryJson);
+        final boolean humanOnlyDelivery = support.hasHumanOnlyDeliveryAudience(sessionId, deliveryJson);
         com.cc01cc.p.xihe.cp.chat.submit.SubmissionTrace.Preflight preflight = trace.inNewTransaction(() ->
                 trace.preflight(sessionId, userId, workspaceId, branchId, false, idempotencyKey,
                         agentPrincipalIds));
@@ -166,7 +172,7 @@ public class ChatSubmissionService {
             return trace.inNewTransaction(() -> {
                 admission.bindOrValidateAgentSession(sessionId, userId, workspaceId);
                 trace.lockAndRejectDisabledPrincipals(agentPrincipalIds);
-                Submission submission = persistPublic(ChatRun.ORIGIN_USER_SUBMISSION, runId, sessionId, userId,
+                Submission submission = support.persistPublic(ChatRun.ORIGIN_USER_SUBMISSION, runId, sessionId, userId,
                         workspaceId, branchId, idempotencyKey, requestHash, provider, model, toolMode,
                         providerConnectionId, connectionRevision, leaseOwner, requestId, content,
                         attachmentsJson, attachmentIds, responderParticipantId, false,
@@ -231,37 +237,6 @@ public class ChatSubmissionService {
                 ? List.of(explicit.principalId())
                 : List.of();
     }
-    private boolean hasHumanOnlyDeliveryAudience(String sessionId, String deliveryJson) {
-        if (sessionId == null || sessionId.isBlank()
-                || deliveryJson == null || deliveryJson.isBlank()) {
-            return false;
-        }
-        try {
-            JsonNode delivery = objectMapper.readTree(deliveryJson);
-            JsonNode to = delivery == null ? null : delivery.get("to");
-            if (to == null || !to.isArray() || to.isEmpty()) {
-                return false;
-            }
-            UUID sessionUuid = UUID.fromString(sessionId);
-            for (JsonNode entry : to) {
-                if (entry == null || !entry.isTextual() || entry.asText().isBlank()) {
-                    return false;
-                }
-                SessionParticipantService.Responder responder =
-                        sessionParticipantService.responderFor(sessionUuid, entry.asText());
-                if (responder == null
-                        || !SessionParticipant.KIND_HUMAN.equals(responder.principalKind())) {
-                    return false;
-                }
-            }
-            return true;
-        } catch (RuntimeException invalidAudience) {
-            logger.warn("[LIFECYCLE] service=cp event=chat_delivery_human_scan_unreadable "
-                    + "sessionId={} reason={}", sessionId,
-                    invalidAudience.getClass().getSimpleName());
-            return false;
-        }
-    }
     @Transactional
     public Message createMessageOnly(String sessionId, String userId, String workspaceId,
                                      String branchId, String idempotencyKey, String requestHash,
@@ -281,7 +256,7 @@ public class ChatSubmissionService {
                                     Long connectionRevision, String leaseOwner, String requestId,
                                     String content, String attachmentsJson, List<String> attachmentIds,
                                     String responderParticipantId) {
-        return persistPublic(ChatRun.ORIGIN_USER_SUBMISSION, runId, sessionId, userId, workspaceId,
+        return support.persistPublic(ChatRun.ORIGIN_USER_SUBMISSION, runId, sessionId, userId, workspaceId,
                 branchId, idempotencyKey, requestHash, provider, model, toolMode, providerConnectionId,
                 connectionRevision, leaseOwner, requestId, content, attachmentsJson, attachmentIds,
                 responderParticipantId, true, Message.VISIBILITY_USER, null,
@@ -319,7 +294,7 @@ public class ChatSubmissionService {
                                       String content, String attachmentsJson, List<String> attachmentIds,
                                       String responderParticipantId, String messageVisibility,
                                       ObjectNode triggerContext) {
-        Submission submission = persistPublic(ChatRun.ORIGIN_SCHEDULED, runId, sessionId, userId, workspaceId,
+        Submission submission = support.persistPublic(ChatRun.ORIGIN_SCHEDULED, runId, sessionId, userId, workspaceId,
                 branchId, idempotencyKey, requestHash, provider, model, toolMode, providerConnectionId,
                 connectionRevision, leaseOwner, requestId, content, attachmentsJson, attachmentIds,
                 responderParticipantId, false, messageVisibility, null,
@@ -401,7 +376,7 @@ public class ChatSubmissionService {
         assistantMessage.setReasoning(reasoning);
         var ownerRun = chatRunRepository.findById(UUID.fromString(runId));
         ownerRun.ifPresent(run -> assistantMessage.setBranchId(run.getBranchId()));
-        assistantMessage.setParticipantId(resolveResponderParticipantId(sessionId, ownerRun.orElse(null)));
+        assistantMessage.setParticipantId(support.resolveResponderParticipantId(sessionId, ownerRun.orElse(null)));
         messageRepository.save(assistantMessage);
         if (kind.stampsRunPointer) {
             ownerRun.ifPresent(run -> {
@@ -437,17 +412,6 @@ public class ChatSubmissionService {
         message.setDelivery(delivery.toString());
         messageRepository.save(message);
     }
-    private UUID resolveResponderParticipantId(String sessionId, ChatRun run) {
-        UUID principalId = run == null ? null : run.getAgentPrincipalId();
-        if (principalId == null) {
-            return null;
-        }
-        return sessionParticipantService
-                .participantIdForPrincipal(
-                        persistence.parseAttributionUuidOrNull(sessionId, "message_attribution"),
-                        principalId)
-                .orElse(null);
-    }
     public Optional<SubmissionReplay> findSubmissionReplay(String userId, String sessionId,
                                                             String idempotencyKey, String requestHash) {
         ChatRun existingRun = chatRunRepository
@@ -472,24 +436,6 @@ public class ChatSubmissionService {
     public void persistRunStatus(ChatRun run, String status) {
         run.setStatus(status);
         chatRunRepository.save(run);
-    }
-    private Submission persistPublic(String origin, String runId, String sessionId, String userId,
-                                     String workspaceId, String requestedBranchId, String idempotencyKey,
-                                     String requestHash, String provider, String model, String toolMode,
-                                     String providerConnectionId, Long connectionRevision, String leaseOwner,
-                                     String requestId, String content, String attachmentsJson,
-                                     List<String> attachmentIds, String responderParticipantId,
-                                     boolean followUpAdmission,
-                                     String messageVisibility, String deliveryJson,
-                                     String preResolvedBranchId, Message preexistingUserMessage) {
-        com.cc01cc.p.xihe.cp.chat.persist.SubmissionPersistence.Persisted persisted =
-                persistence.persist(origin, runId, sessionId, userId, workspaceId, requestedBranchId,
-                        idempotencyKey, requestHash, provider, model, toolMode, providerConnectionId,
-                        connectionRevision, leaseOwner, requestId, content, attachmentsJson,
-                        attachmentIds, responderParticipantId, followUpAdmission, messageVisibility, deliveryJson,
-                        preResolvedBranchId, preexistingUserMessage);
-        RunPrincipalStampDiagnostics.logIfDerivedNull(logger, persisted.run());
-        return new Submission(persisted.run(), persisted.userMessage());
     }
     @Transactional(readOnly = true)
     public SpawnInvocation prepareSpawnInvocation(String parentRunId, String toolCallId) {

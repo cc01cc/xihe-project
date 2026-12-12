@@ -24,7 +24,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.locks.ReentrantLock;
-import java.util.stream.Stream;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 import org.slf4j.Logger;
@@ -36,7 +35,7 @@ import org.springframework.stereotype.Service;
 
 @Service
 public class MxcManagedInstallService {
-    private static final Logger log = LoggerFactory.getLogger(MxcManagedInstallService.class);
+    static final Logger log = LoggerFactory.getLogger(MxcManagedInstallService.class);
     public static final String MXC_MANAGED_VERSION = "1.1.0";
     public static final String MXC_ARCHIVE_NAME = "mxc-release-binaries.zip";
     public static final long MXC_ARCHIVE_SIZE_BYTES = 533_829_612L;
@@ -68,6 +67,7 @@ public class MxcManagedInstallService {
     private final String expectedSha256;
     private final boolean allowInsecureSource;
     private final boolean pathProbeEnabled;
+    MxcInstallFileSupport fileSupport;
     private final ReentrantLock installLock = new ReentrantLock();
     @Autowired
     public MxcManagedInstallService(
@@ -102,6 +102,8 @@ public class MxcManagedInstallService {
         this.expectedSha256 = expectedSha256;
         this.allowInsecureSource = allowInsecureSource;
         this.pathProbeEnabled = pathProbeEnabled;
+        this.fileSupport = new MxcInstallFileSupport(
+                this);
     }
     public static Path resolveInstallDir(String raw) {
         if (raw != null && !raw.isBlank()) {
@@ -212,7 +214,7 @@ public class MxcManagedInstallService {
         body.put("systemInstallIsNotVersionControlled", WorkspaceBackendPolicy.MXC_INSTALL_SYSTEM.equals(state));
         if (reason != null) {
             body.put("reason", reason);
-            body.put("detail", detailFor(reason));
+            body.put("detail", MxcInstallFileSupport.detailFor(reason));
         }
         body.put("hostResourceErrorCode", WorkspaceBackendPolicy.MXC_HOST_RESOURCE_EXHAUSTED);
         body.put("hostResourceDetail", WorkspaceBackendPolicy.MXC_HOST_RESOURCE_DETAIL);
@@ -258,8 +260,8 @@ public class MxcManagedInstallService {
             throw new CpApiException(HttpStatus.BAD_GATEWAY, MXC_DOWNLOAD_FAILED,
                     "MXC installation failed: " + error.getMessage());
         } finally {
-            deleteQuietly(staging);
-            cleanupEmpty(stagingRoot);
+            MxcInstallFileSupport.deleteQuietly(staging);
+            MxcInstallFileSupport.cleanupEmpty(stagingRoot);
             installLock.unlock();
         }
     }
@@ -383,8 +385,8 @@ public class MxcManagedInstallService {
         manifest.put("archiveSha256", expectedSha256);
         manifest.put("sourceUrl", sourceUrl);
         manifest.put("installedAt", Instant.now().toString());
-        Files.writeString(versionDir.resolve(INSTALL_MANIFEST), toJson(manifest), StandardCharsets.UTF_8);
-        Files.writeString(installDir.resolve(INSTALL_MANIFEST), toJson(manifest), StandardCharsets.UTF_8);
+        Files.writeString(versionDir.resolve(INSTALL_MANIFEST), MxcInstallFileSupport.toJson(manifest), StandardCharsets.UTF_8);
+        Files.writeString(installDir.resolve(INSTALL_MANIFEST), MxcInstallFileSupport.toJson(manifest), StandardCharsets.UTF_8);
     }
     private void pruneOldVersions() throws IOException {
         List<Path> versions = listVersionDirs();
@@ -460,47 +462,7 @@ public class MxcManagedInstallService {
             throw new IllegalStateException(error.getMessage(), error);
         }
     }
-    private static String toJson(Map<String, Object> body) {
-        try {
-            return tools.jackson.databind.json.JsonMapper.builder().build().writeValueAsString(body);
-        } catch (tools.jackson.core.JacksonException error) {
-            throw new IllegalStateException(error);
-        }
-    }
-    private static String detailFor(String reason) {
-        return switch (reason) {
-            case MXC_NOT_INSTALLED -> "MXC is not installed. Use the one-click managed installer: it writes only "
-                    + "under the Xihe-owned directory (" + resolveInstallDir(null) + ").";
-            case MXC_CHECKSUM_MISMATCH -> "The managed MXC executable does not match its pinned sha256. "
-                    + "Reinstall from the pinned release; PATH fallback is intentionally refused.";
-            default -> reason;
-        };
-    }
-    private static void deleteQuietly(Path path) {
-        if (path == null || !Files.exists(path)) {
-            return;
-        }
-        try (Stream<Path> walk = Files.walk(path)) {
-            walk.sorted(Comparator.reverseOrder()).forEach(entry -> {
-                try {
-                    Files.deleteIfExists(entry);
-                } catch (IOException error) {
-                    log.warn("Cleaning MXC staging {} failed: {}", entry, error.getMessage());
-                }
-            });
-        } catch (IOException error) {
-            log.warn("Cleaning MXC staging root {} failed: {}", path, error.getMessage());
-        }
-    }
-    private static void cleanupEmpty(Path dir) {
-        try {
-            if (Files.isDirectory(dir) && isEmpty(dir)) {
-                Files.deleteIfExists(dir);
-            }
-        } catch (IOException ignored) {
-        }
-    }
-    private static boolean isEmpty(Path dir) throws IOException {
+    static boolean isEmpty(Path dir) throws IOException {
         try (DirectoryStream<Path> stream = Files.newDirectoryStream(dir)) {
             return !stream.iterator().hasNext();
         }

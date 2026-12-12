@@ -1,6 +1,5 @@
 package com.cc01cc.p.xihe.cp.chat;
 
-import com.cc01cc.p.xihe.cp.config.CpApiException;
 import com.cc01cc.p.xihe.cp.config.DbLockTimeout;
 import com.cc01cc.p.xihe.cp.chat.entity.ChatRun;
 import com.cc01cc.p.xihe.cp.chat.entity.ChatRunHistory;
@@ -16,14 +15,12 @@ import com.cc01cc.p.xihe.cp.checkpoint.service.RunCheckpointService;
 import com.cc01cc.p.xihe.cp.event.TriggerEventPublisher;
 import com.cc01cc.p.xihe.cp.event.TriggerRecords;
 import com.cc01cc.p.xihe.cp.event.TriggerTypes;
-import com.cc01cc.p.xihe.cp.event.EventKeys;
 import jakarta.persistence.EntityManager;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.node.ObjectNode;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.transaction.annotation.Propagation;
@@ -33,14 +30,13 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 import java.time.Instant;
 import java.util.Collection;
 import java.util.HashMap;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
 @Service
 public class ChatRunTerminalService {
-    private static final Logger logger = LoggerFactory.getLogger(ChatRunTerminalService.class);
+    static final Logger logger = LoggerFactory.getLogger(ChatRunTerminalService.class);
     private static final String TERMINAL_APPLICATION_NAME_PREFIX = "xihe-terminal-";
     private static final ObjectMapper SHARED_OBJECT_MAPPER = new ObjectMapper();
     public enum TerminalSource {
@@ -109,6 +105,7 @@ public class ChatRunTerminalService {
             boolean alreadyTerminal,
             String currentStatus) {}
     private final DbLockTimeout dbLockTimeout;
+    private ChatRunTerminalServiceSupport support;
     private final String datasourceUrl;
     private final EntityManager entityManager;
     private final ChatRunRepository chatRuns;
@@ -153,6 +150,14 @@ public class ChatRunTerminalService {
             @org.springframework.beans.factory.annotation.Autowired(required = false)
             org.springframework.context.ApplicationEventPublisher eventPublisher, com.cc01cc.p.xihe.cp.auth.AgentRunTokenService agentRunTokens) {
         this.dbLockTimeout = dbLockTimeout;
+        this.support = new ChatRunTerminalServiceSupport(
+                this,
+                jobScopeClosureService,
+                checkpoints,
+                inboxes,
+                sseEmitters,
+                transportAttempts,
+                governor);
         this.datasourceUrl = datasourceUrl;
         this.entityManager = entityManager;
         this.chatRuns = chatRuns;
@@ -211,7 +216,7 @@ public class ChatRunTerminalService {
                 || !sessionId.toString().equals(session.getId().toString())
                 || !session.getUserId().equals(run.getUserId())
                 || !java.util.Objects.equals(session.getWorkspaceId(), run.getWorkspaceId())) {
-            throw terminalInvariant("Run and Session ownership changed while acquiring terminal locks", runId);
+            throw support.terminalInvariant("Run and Session ownership changed while acquiring terminal locks", runId);
         }
         if (isTerminalStatus(run.getStatus())) {
             return new TerminalResult(Outcome.LOST, run.getStatus());
@@ -234,7 +239,7 @@ public class ChatRunTerminalService {
         }
         publishChatRunTerminal(run, session, terminalAt);
         run.setContextTruncation(request.contextTruncation());
-        releaseGovernorSlotsOnCommit(request.runId());
+        support.releaseGovernorSlotsOnCommit(request.runId());
         approvalService.expirePendingForTerminalRun(runId.toString(), request.status());
         userQuestionService.cancelPendingForTerminalRun(runId, request.status());
         run.setBudgetConsumed(budgetConsumedFrom(request.usagePayload()));
@@ -244,19 +249,19 @@ public class ChatRunTerminalService {
         writeUsageEvent(run, request.usagePayload());
         if (parentLink != null && !parentLink.missing()) {
             settleWaitingLink(run);
-            upsertChildTerminalInbox(parentLink.sessionId(), sessionId, runId, inboxState(request));
-            publishDerivedStateAfterCommit(parentLink.sessionId(), sessionId, runId,
-                    inboxState(request), run.getTerminalAt());
+            support.upsertChildTerminalInbox(parentLink.sessionId(), sessionId, runId, ChatRunTerminalServiceSupport.inboxState(request));
+            support.publishDerivedStateAfterCommit(parentLink.sessionId(), sessionId, runId,
+                    ChatRunTerminalServiceSupport.inboxState(request), run.getTerminalAt());
         } else if (parentLink != null) {
             logger.warn("[LIFECYCLE] service=cp event=derived_parent_missing runId={} parentSessionId={} parentRunId={}",
                     runId, parentLink.sessionId(), parentLink.runId());
         }
         followUpQueueService.settleTerminal(sessionId.toString(), runId.toString(), request.status());
         chatRunGuidanceService.settleTerminal(runId);
-        requestCheckpointAfterCommit(runId.toString());
-        requestRunScopeClosureAfterCommit(runId.toString());
+        support.requestCheckpointAfterCommit(runId.toString());
+        support.requestRunScopeClosureAfterCommit(runId.toString());
         settleStrandedInvocationsAfterCommit(runId.toString(), request);
-        reconcileTransportAttemptsAfterCommit(runId.toString(), terminalAt);
+        support.reconcileTransportAttemptsAfterCommit(runId.toString(), terminalAt);
         publishRunTerminalizedAfterCommit(sessionId, runId, request.status(), request.terminalOutcome());
         return new TerminalResult(Outcome.COMMITTED, request.status());
     }
@@ -352,7 +357,7 @@ public class ChatRunTerminalService {
         UUID creationParentSessionId = childSessionLocator.getSpawnedFromSessionId();
         UUID creationParentRunId = childSessionLocator.getSpawnedFromRunId();
         if (creationParentSessionId == null || creationParentRunId == null) {
-            throw terminalInvariant("Spawn child is missing parent provenance", childRunId);
+            throw support.terminalInvariant("Spawn child is missing parent provenance", childRunId);
         }
         if (childLocator == null) {
             return new ParentLink(creationParentSessionId, creationParentRunId, null, true, false, null);
@@ -361,10 +366,10 @@ public class ChatRunTerminalService {
         if (isTerminalStatus(childStatus)) {
             return new ParentLink(creationParentSessionId, creationParentRunId, null, false, true, childStatus);
         }
-        UUID waitingOnRunId = parseWaiting(childLocator.getWaitingOnRunId());
-        UUID waitingToolCallId = parseWaiting(childLocator.getWaitingToolCallId());
+        UUID waitingOnRunId = ChatRunTerminalServiceSupport.parseWaiting(childLocator.getWaitingOnRunId());
+        UUID waitingToolCallId = ChatRunTerminalServiceSupport.parseWaiting(childLocator.getWaitingToolCallId());
         if (waitingOnRunId == null || waitingToolCallId == null) {
-            throw terminalInvariant("Spawn child is missing its waiting link", childRunId);
+            throw support.terminalInvariant("Spawn child is missing its waiting link", childRunId);
         }
         UUID parentRunId = waitingOnRunId;
         ChatRun parentLocator = chatRuns.findById(parentRunId).orElse(null);
@@ -387,7 +392,7 @@ public class ChatRunTerminalService {
                 || !parentSession.getWorkspaceId().equals(parentRun.getWorkspaceId())
                 || !parentSession.getUserId().equals(childSessionLocator.getUserId())
                 || !parentSession.getWorkspaceId().equals(childSessionLocator.getWorkspaceId())) {
-            throw terminalInvariant("Live spawn parent ownership/provenance does not match", childRunId);
+            throw support.terminalInvariant("Live spawn parent ownership/provenance does not match", childRunId);
         }
         return new ParentLink(parentSessionId, parentRunId, waitingToolCallId, false, false, null);
     }
@@ -470,122 +475,6 @@ public class ChatRunTerminalService {
                 }
             }
         });
-    }
-    private void releaseGovernorSlotsOnCommit(String runId) {
-        try {
-            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-                @Override
-                public void afterCommit() {
-                    governor.releaseRun(runId);
-                }
-            });
-        } catch (RuntimeException error) {
-            logger.warn("[LIFECYCLE] service=cp event=governor_slot_release_registration_failed runId={} error={}",
-                    runId, error.getMessage());
-        }
-    }
-    private void upsertChildTerminalInbox(UUID parentSessionId, UUID childSessionId, UUID childRunId,
-                                          String state) {
-        String payload = "{\"sessionId\":\"" + childSessionId + "\",\"runId\":\"" + childRunId
-                + "\",\"state\":\"" + state + "\"}";
-        inboxes.upsertChildTerminal(UUID.randomUUID(), parentSessionId, childRunId, payload);
-        logger.debug("[LIFECYCLE] service=cp event=derived_inbox_upserted runId={} parentSessionId={} state={}",
-                childRunId, parentSessionId, state);
-    }
-    private static String inboxState(TerminalRequest request) {
-        if (request.terminalOutcome() != null) {
-            return request.terminalOutcome();
-        }
-        return switch (request.status()) {
-            case "succeeded" -> "success";
-            case "partial" -> "partial";
-            case "failed" -> "error";
-            case "cancelled" -> "cancelled";
-            case "ambiguous" -> "ambiguous";
-            default -> throw new IllegalArgumentException(
-                    "Unsupported terminal status for Inbox payload: " + request.status());
-        };
-    }
-    private void publishDerivedStateAfterCommit(UUID parentSessionId, UUID childSessionId, UUID childRunId,
-                                                String state, Instant terminalAt) {
-        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-            @Override
-            public void afterCommit() {
-                Map<String, String> payload = new LinkedHashMap<>();
-                payload.put("sessionId", childSessionId.toString());
-                payload.put("runId", childRunId.toString());
-                payload.put("state", state);
-                payload.put("at", terminalAt.toString());
-                try {
-                    boolean delivered = sseEmitters.send(parentSessionId.toString(),
-                            EventKeys.DERIVED_STATE_CHANGED.key(), payload);
-                    logger.info("[LIFECYCLE] service=cp event=derived_state_terminal_hint parentSessionId={} "
-                                    + "childRunId={} delivered={}", parentSessionId, childRunId, delivered);
-                } catch (RuntimeException error) {
-                    logger.warn("[LIFECYCLE] service=cp event=derived_state_sse_failed runId={} parentSessionId={}",
-                            childRunId, parentSessionId, error);
-                }
-            }
-        });
-    }
-    private void requestCheckpointAfterCommit(String runId) {
-        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-            @Override
-            public void afterCommit() {
-                try {
-                    checkpoints.requestCapture(runId);
-                } catch (RuntimeException error) {
-                    logger.warn("[LIFECYCLE] service=cp event=terminal_checkpoint_trigger_failed runId={} error={}",
-                            runId, error.getMessage(), error);
-                }
-            }
-        });
-    }
-    private void requestRunScopeClosureAfterCommit(String runId) {
-        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-            @Override
-            public void afterCommit() {
-                try {
-                    jobScopeClosureService.closeRunScope(runId);
-                } catch (RuntimeException error) {
-                    logger.warn("[LIFECYCLE] service=cp event=job_scope_run_close_failed runId={} error={}",
-                            runId, error.getMessage(), error);
-                }
-            }
-        });
-    }
-    private void reconcileTransportAttemptsAfterCommit(String runId, Instant terminalAt) {
-        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-            @Override
-            public void afterCommit() {
-                try {
-                    int reconciled = transportAttempts.reconcileRunAfterTerminal(runId, terminalAt);
-                    if (reconciled > 0) {
-                        logger.info("[LIFECYCLE] service=cp event=transport_attempts_partial_after_terminal "
-                                        + "runId={} count={}",
-                                runId, reconciled);
-                    }
-                } catch (RuntimeException error) {
-                    logger.warn("[LIFECYCLE] service=cp event=transport_attempts_after_commit_reconcile_failed "
-                                    + "runId={} failureType={}",
-                            runId, error.getClass().getName());
-                }
-            }
-        });
-    }
-    private CpApiException terminalInvariant(String detail, UUID runId) {
-        logger.error("[LIFECYCLE] service=cp event=terminal_invariant_failed runId={} detail={}", runId, detail);
-        return new CpApiException(HttpStatus.CONFLICT, "RUN_TERMINAL_INVARIANT_VIOLATION", detail);
-    }
-    private static UUID parseWaiting(String raw) {
-        if (raw == null || raw.isBlank()) {
-            return null;
-        }
-        try {
-            return UUID.fromString(raw);
-        } catch (IllegalArgumentException e) {
-            return null;
-        }
     }
     static boolean isTerminalStatus(String status) {
         return List.of("succeeded", "partial", "failed", "cancelled", "ambiguous").contains(status);

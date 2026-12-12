@@ -31,12 +31,13 @@ import java.util.UUID;
 
 @Service
 public class McpInvocationService {
-    private static final Logger logger = LoggerFactory.getLogger(McpInvocationService.class);
+    static final Logger logger = LoggerFactory.getLogger(McpInvocationService.class);
     private static final List<String> TERMINAL_STATUSES = List.of(
             McpInvocation.STATUS_COMPLETED, McpInvocation.STATUS_FAILED,
             McpInvocation.STATUS_UNKNOWN, McpInvocation.STATUS_CANCELLED);
     public enum McpDispatchVerdict { COMPLETED, TOOL_ERROR, PROTOCOL_ERROR, UNDECIDABLE }
     private final McpInvocationRepository invocations;
+    private McpInvocationServiceSupport support;
     private final McpAttemptRepository attempts;
     private final McpDispatchHistoryRepository history;
     private final ChatRunRepository chatRuns;
@@ -65,6 +66,10 @@ public class McpInvocationService {
                                 RunRootGrants runRootGrants,
                                 PlatformTransactionManager transactionManager) {
         this.invocations = invocations;
+        this.support = new McpInvocationServiceSupport(
+                this,
+                history,
+                terminalSandboxes);
         this.attempts = attempts;
         this.history = history;
         this.chatRuns = chatRuns;
@@ -128,7 +133,7 @@ public class McpInvocationService {
         if (scope == null) {
             return Optional.empty();
         }
-        String canonicalToolCallId = canonicalUuidString(toolCallId);
+        String canonicalToolCallId = McpInvocationServiceSupport.canonicalUuidString(toolCallId);
         if (canonicalToolCallId == null) {
             logger.info("[LIFECYCLE] service=cp event=mcp_invocation_open_skipped runId={} reason=invalid_tool_call_id",
                     scope.runId());
@@ -166,11 +171,11 @@ public class McpInvocationService {
                                                    String requestId, String argumentsPreview) {
         try {
             dbLockTimeout.apply();
-            String canonicalToolCallId = canonicalUuidString(toolCallId);
+            String canonicalToolCallId = McpInvocationServiceSupport.canonicalUuidString(toolCallId);
             if (canonicalToolCallId == null || workspaceId == null || userId == null) {
                 return Optional.empty();
             }
-            McpInvocation invocation = create(null, canonicalUuidString(sessionId), workspaceId, userId,
+            McpInvocation invocation = create(null, McpInvocationServiceSupport.canonicalUuidString(sessionId), workspaceId, userId,
                     canonicalToolCallId, toolName, McpInvocation.SOURCE_DIRECT_USER,
                     requestId, argumentsPreview);
             return Optional.of(invocation.getId());
@@ -192,18 +197,18 @@ public class McpInvocationService {
         invocation.setToolCallId(toolCallId);
         invocation.setToolName(toolName == null || toolName.isBlank() ? "unknown" : toolName);
         invocation.setSource(source);
-        invocation.setRequestId(canonicalUuidString(requestId));
-        invocation.setArgumentsPreview(boundedPreview(argumentsPreview));
+        invocation.setRequestId(McpInvocationServiceSupport.canonicalUuidString(requestId));
+        invocation.setArgumentsPreview(McpInvocationServiceSupport.boundedPreview(argumentsPreview));
         invocation.setStatus(McpInvocation.STATUS_ACTIVE);
         invocations.saveAndFlush(invocation);
-        appendHistory(invocation.getId(), null, McpDispatchHistory.EVENT_INVOCATION_OPENED,
+        support.appendHistory(invocation.getId(), null, McpDispatchHistory.EVENT_INVOCATION_OPENED,
                 null, McpInvocation.STATUS_ACTIVE, "system", null);
         logger.info("[LIFECYCLE] service=cp event=mcp_invocation_opened invocationId={} source={} runId={} toolCallId={}",
                 invocation.getId(), source, runId, toolCallId);
         return invocation;
     }
     private Optional<InvocationScope> agentScope(String runId) {
-        Optional<UUID> runUuid = canonicalUuid(runId);
+        Optional<UUID> runUuid = McpInvocationServiceSupport.canonicalUuid(runId);
         if (runUuid.isEmpty()) {
             return Optional.empty();
         }
@@ -233,7 +238,7 @@ public class McpInvocationService {
         if (invocations.findById(invocationId).isEmpty()) {
             return Optional.empty();
         }
-        String canonicalRequestId = canonicalUuidString(requestId);
+        String canonicalRequestId = McpInvocationServiceSupport.canonicalUuidString(requestId);
         if (canonicalRequestId != null) {
             Optional<McpAttempt> existing = attempts.findByInvocationIdAndStageAndRequestId(
                     invocationId, stage, canonicalRequestId);
@@ -260,7 +265,7 @@ public class McpInvocationService {
         attempt.setStatus(McpAttempt.STATUS_STARTED);
         attempt.setStartedAt(Instant.now());
         attempts.saveAndFlush(attempt);
-        appendHistory(invocationId, attempt.getId(), McpDispatchHistory.EVENT_ATTEMPT_STARTED,
+        support.appendHistory(invocationId, attempt.getId(), McpDispatchHistory.EVENT_ATTEMPT_STARTED,
                 null, McpAttempt.STATUS_STARTED, "system", null);
         logger.info("[LIFECYCLE] service=cp event=mcp_attempt_started invocationId={} attemptId={} stage={} retryNo={}",
                 invocationId, attempt.getId(), stage, attempt.getRetryNo());
@@ -290,7 +295,7 @@ public class McpInvocationService {
             case McpAttempt.STATUS_UNKNOWN -> McpDispatchHistory.EVENT_ATTEMPT_UNKNOWN;
             default -> McpDispatchHistory.EVENT_ATTEMPT_FAILED;
         };
-        appendHistory(invocationId, attemptId, event, McpAttempt.STATUS_STARTED, targetStatus,
+        support.appendHistory(invocationId, attemptId, event, McpAttempt.STATUS_STARTED, targetStatus,
                 "cp", null);
         if (unknown) {
             settle(invocationId, McpInvocation.STATUS_UNKNOWN, errorCode);
@@ -305,7 +310,7 @@ public class McpInvocationService {
         }
     }
     public void beginTerminalSandbox(UUID invocationId) {
-        TerminalSandboxRegistry registry = requireTerminalRegistry();
+        TerminalSandboxRegistry registry = support.requireTerminalRegistry();
         McpInvocation invocation = invocations.findById(invocationId)
                 .orElseThrow(() -> new CpApiException(HttpStatus.CONFLICT,
                         "MCP_INVOCATION_NOT_FOUND",
@@ -314,19 +319,19 @@ public class McpInvocationService {
                 invocation.getWorkspaceId(), invocation.getUserId(), invocation.getSessionId()));
     }
     public void activateTerminalSandbox(UUID invocationId, String responseBody) {
-        TerminalSandboxRegistry registry = terminalRegistryOrNull();
+        TerminalSandboxRegistry registry = support.terminalRegistryOrNull();
         if (registry != null) {
             registry.activate(invocationId, responseBody);
         }
     }
     public void failTerminalSandbox(UUID invocationId, String reason, boolean unknown) {
-        TerminalSandboxRegistry registry = terminalRegistryOrNull();
+        TerminalSandboxRegistry registry = support.terminalRegistryOrNull();
         if (registry != null) {
             registry.fail(invocationId, reason, unknown);
         }
     }
     public void closeTerminalSandbox(UUID invocationId, String responseBody) {
-        TerminalSandboxRegistry registry = terminalRegistryOrNull();
+        TerminalSandboxRegistry registry = support.terminalRegistryOrNull();
         if (registry == null || invocationId == null) {
             return;
         }
@@ -334,27 +339,16 @@ public class McpInvocationService {
         if (invocation == null) {
             return;
         }
-        UUID runId = canonicalUuid(invocation.getRunId()).orElse(null);
+        UUID runId = McpInvocationServiceSupport.canonicalUuid(invocation.getRunId()).orElse(null);
         if (runId != null) {
             registry.closeByRun(runId, responseBody);
         }
-    }
-    private TerminalSandboxRegistry requireTerminalRegistry() {
-        if (terminalSandboxes == null) {
-            throw new CpApiException(HttpStatus.SERVICE_UNAVAILABLE,
-                    "TERMINAL_REGISTRY_UNAVAILABLE",
-                    "terminal registry is unavailable");
-        }
-        return terminalSandboxes;
-    }
-    private TerminalSandboxRegistry terminalRegistryOrNull() {
-        return terminalSandboxes;
     }
     public Optional<String> rootGrantsHeaderForRun(String runId) {
         return runRootGrants == null ? Optional.empty() : runRootGrants.headerForRun(runId);
     }
     public Optional<String> workingRootIdForRun(String runId) {
-        Optional<UUID> runUuid = canonicalUuid(runId);
+        Optional<UUID> runUuid = McpInvocationServiceSupport.canonicalUuid(runId);
         if (runUuid.isEmpty()) {
             return Optional.empty();
         }
@@ -386,7 +380,7 @@ public class McpInvocationService {
                     attemptId, e.getClass().getName(), e);
             return;
         }
-        appendHistory(invocationId, attemptId,
+        support.appendHistory(invocationId, attemptId,
                 failed ? McpDispatchHistory.EVENT_ATTEMPT_FAILED : McpDispatchHistory.EVENT_ATTEMPT_SUCCEEDED,
                 McpAttempt.STATUS_STARTED, targetStatus, "agent", null);
         settle(invocationId, failed ? McpInvocation.STATUS_FAILED : McpInvocation.STATUS_COMPLETED,
@@ -406,7 +400,7 @@ public class McpInvocationService {
         invocation.setErrorCode(errorCode);
         invocation.setFinishedAt(Instant.now());
         invocations.save(invocation);
-        appendHistory(invocationId, null, McpDispatchHistory.EVENT_INVOCATION_SETTLED,
+        support.appendHistory(invocationId, null, McpDispatchHistory.EVENT_INVOCATION_SETTLED,
                 McpInvocation.STATUS_ACTIVE, status, "system", null);
         logger.info("[LIFECYCLE] service=cp event=mcp_invocation_settled invocationId={} status={}",
                 invocationId, status);
@@ -427,7 +421,7 @@ public class McpInvocationService {
             invocation.setErrorCode(errorCode);
             invocation.setFinishedAt(Instant.now());
             invocations.save(invocation);
-            appendHistory(invocation.getId(), null, McpDispatchHistory.EVENT_INVOCATION_SETTLED,
+            support.appendHistory(invocation.getId(), null, McpDispatchHistory.EVENT_INVOCATION_SETTLED,
                     McpInvocation.STATUS_ACTIVE, status, "system", null);
             settled++;
         }
@@ -453,7 +447,7 @@ public class McpInvocationService {
             invocation.setFinishedAt(Instant.now());
             invocations.save(invocation);
         }
-        appendHistory(invocationId, target != null ? target.getId() : null,
+        support.appendHistory(invocationId, target != null ? target.getId() : null,
                 McpDispatchHistory.EVENT_ATTEMPT_LATE_CONFIRMED, fromStatus, toStatus,
                 "runtime", "{\"confirmed\":" + confirmed + "}");
         if (budgetChargeService != null) {
@@ -482,8 +476,8 @@ public class McpInvocationService {
         invocations.save(invocation);
     }
     public Optional<UUID> findAgentInvocation(String runId, String toolCallId) {
-        Optional<UUID> runUuid = canonicalUuid(runId);
-        Optional<UUID> toolCallUuid = canonicalUuid(toolCallId);
+        Optional<UUID> runUuid = McpInvocationServiceSupport.canonicalUuid(runId);
+        Optional<UUID> toolCallUuid = McpInvocationServiceSupport.canonicalUuid(toolCallId);
         if (runUuid.isEmpty() || toolCallUuid.isEmpty()) {
             return Optional.empty();
         }
@@ -493,49 +487,5 @@ public class McpInvocationService {
     }
     public List<McpDispatchHistory> historyFor(UUID invocationId) {
         return history.findByInvocationIdOrderBySequenceAsc(invocationId);
-    }
-    private void appendHistory(UUID invocationId, UUID attemptId, String eventType,
-                               String fromStatus, String toStatus, String actorType, String payload) {
-        try {
-            McpDispatchHistory row = new McpDispatchHistory();
-            row.setId(UUID.randomUUID());
-            row.setInvocationId(invocationId);
-            row.setAttemptId(attemptId);
-            row.setSequence(history.findMaxSequence(invocationId) + 1);
-            row.setEventType(eventType);
-            row.setFromStatus(fromStatus);
-            row.setToStatus(toStatus);
-            row.setActorType(actorType);
-            row.setPayload(payload);
-            history.save(row);
-        } catch (RuntimeException e) {
-            logger.error("[LIFECYCLE] service=cp event=mcp_dispatch_history_failed invocationId={} eventType={} failureType={}",
-                    invocationId, eventType, e.getClass().getName(), e);
-        }
-    }
-    private static Optional<UUID> canonicalUuid(String raw) {
-        String canonical = canonicalUuidString(raw);
-        if (canonical == null) {
-            return Optional.empty();
-        }
-        return Optional.of(UUID.fromString(canonical));
-    }
-    private static String canonicalUuidString(String raw) {
-        if (raw == null || raw.isBlank()) {
-            return null;
-        }
-        try {
-            return UUID.fromString(raw.trim()).toString();
-        } catch (IllegalArgumentException e) {
-            return null;
-        }
-    }
-    private static String boundedPreview(String raw) {
-        if (raw == null) {
-            return null;
-        }
-        return raw.length() <= PreviewLimits.ARGUMENTS_PREVIEW_CHARS
-                ? raw
-                : raw.substring(0, PreviewLimits.ARGUMENTS_PREVIEW_CHARS);
     }
 }

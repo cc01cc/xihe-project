@@ -21,10 +21,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 import java.io.IOException;
-import java.io.InputStream;
 import java.time.Instant;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -32,16 +30,15 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
-import java.util.stream.Collectors;
 
 @Service
 public class ChatAttachmentService {
     private static final Logger logger = LoggerFactory.getLogger(ChatAttachmentService.class);
-    private static final long MAX_FILE_SIZE = 500L * 1024 * 1024;
+    static final long MAX_FILE_SIZE = 500L * 1024 * 1024;
     public static final int MAX_IMAGES_PER_MESSAGE = 4;
     private static final Set<String> SUPPORTED_IMAGE_MIMES =
             Set.of("image/png", "image/jpeg", "image/webp");
-    private static final Map<String, String> EXTENSION_TO_MIME = Map.ofEntries(
+    static final Map<String, String> EXTENSION_TO_MIME = Map.ofEntries(
             Map.entry("png", "image/png"),
             Map.entry("jpg", "image/jpeg"),
             Map.entry("jpeg", "image/jpeg"),
@@ -76,6 +73,7 @@ public class ChatAttachmentService {
             Map.entry("mkv", "video/x-matroska"));
     private final Set<String> allowedExtensions;
     private final FileStorageService storage;
+    private ChatAttachmentServiceSupport support;
     private final FileBindingService bindings;
     private final SessionAttachmentAnchorService sessionAnchor;
     private final WorkspaceRepository workspaceRepository;
@@ -92,7 +90,13 @@ public class ChatAttachmentService {
             WorkspaceMembershipService memberships,
             ObjectMapper objectMapper,
             MultiuserUsageService multiuserUsage) {
-        this.allowedExtensions = parseAllowedExtensions(allowedExtensionsConfig);
+        Set<String> extensions = ChatAttachmentServiceSupport.parseAllowedExtensions(allowedExtensionsConfig);
+        this.allowedExtensions = extensions;
+        this.support = new ChatAttachmentServiceSupport(
+                this,
+                extensions,
+                storage,
+                objectMapper);
         this.storage = storage;
         this.bindings = bindings;
         this.sessionAnchor = sessionAnchor;
@@ -130,9 +134,9 @@ public class ChatAttachmentService {
     private AttachmentInfo uploadOne(MultipartFile file, String sessionId, String userId,
                                      String workspaceId) throws IOException {
         String originalName = file.getOriginalFilename();
-        validateUpload(file);
-        String mimeType = resolveMimeType(
-                getExtension(originalName).toLowerCase(Locale.ROOT), file.getContentType());
+        support.validateUpload(file);
+        String mimeType = support.resolveMimeType(
+                support.getExtension(originalName).toLowerCase(Locale.ROOT), file.getContentType());
         UUID ownerId = UUID.fromString(userId);
         FileStorageService.NewFile request = new FileStorageService.NewFile(
                 ownerId, UUID.fromString(workspaceId), originalName,
@@ -140,7 +144,7 @@ public class ChatAttachmentService {
         FileRecord stored;
         try {
             stored = multiuserUsage.withBlobBytesAllowed(
-                    ownerId, file.getSize(), () -> storeDraft(file, request, sessionId));
+                    ownerId, file.getSize(), () -> support.storeDraft(file, request, sessionId));
         } catch (UploadIOException failure) {
             throw failure.ioError;
         }
@@ -156,7 +160,7 @@ public class ChatAttachmentService {
     public void delete(String sessionId, String fileId, String userId, String workspaceId) {
         verifyWorkspaceMembership(userId, workspaceId);
         requireOwnedSession(sessionId, workspaceId, userId);
-        ChatAttachment attachment = requireSessionAttachment(sessionId, parseFileId(fileId));
+        ChatAttachment attachment = requireSessionAttachment(sessionId, support.parseFileId(fileId));
         verifyFileOwnership(attachment, userId, workspaceId);
         bindings.deleteBindingsForFile(attachment.fileId());
         bindings.retireIfUnbound(attachment.fileId());
@@ -167,7 +171,7 @@ public class ChatAttachmentService {
                                       String workspaceId) {
         verifyWorkspaceMembership(userId, workspaceId);
         requireOwnedSession(sessionId, workspaceId, userId);
-        ChatAttachment attachment = requireSessionAttachment(sessionId, parseFileId(fileId));
+        ChatAttachment attachment = requireSessionAttachment(sessionId, support.parseFileId(fileId));
         verifyFileOwnership(attachment, userId, workspaceId);
         return attachment;
     }
@@ -203,7 +207,7 @@ public class ChatAttachmentService {
                                                          String sessionUserId) {
         List<AttachmentInfo> attachments = new ArrayList<>(fileIds.size());
         for (String fileId : fileIds) {
-            ChatAttachment attachment = bindings.findChatAttachment(parseFileId(fileId))
+            ChatAttachment attachment = bindings.findChatAttachment(support.parseFileId(fileId))
                     .orElseThrow(() -> new CpApiException(
                             HttpStatus.BAD_REQUEST, "ATTACHMENT_NOT_FOUND",
                             "Attachment not found"));
@@ -229,7 +233,7 @@ public class ChatAttachmentService {
         }
         List<AttachmentInfo> attachments = new ArrayList<>();
         for (JsonNode ref : refs) {
-            UUID fileId = parseFileId(ref.path("fileId").asText());
+            UUID fileId = support.parseFileId(ref.path("fileId").asText());
             FileStorageService.FileContent content = storage.findContent(fileId)
                     .orElseThrow(() -> new IllegalStateException(
                             "Admitted Follow-up File is missing"));
@@ -269,7 +273,7 @@ public class ChatAttachmentService {
     }
     @Transactional
     public void deleteSessionAttachments(String sessionId) {
-        UUID id = parseSessionId(sessionId);
+        UUID id = support.parseSessionId(sessionId);
         for (UUID fileId : bindings.deleteSessionAttachmentRows(id)) {
             bindings.softDeleteIfUnbound(fileId);
             logger.info("Session attachment retired session={} fileId={}", sessionId, fileId);
@@ -337,7 +341,7 @@ public class ChatAttachmentService {
                         "Message disappeared during Chat submission"));
         List<UUID> fileIds = new ArrayList<>(attachmentIds.size());
         for (String fileId : attachmentIds) {
-            UUID id = parseFileId(fileId);
+            UUID id = support.parseFileId(fileId);
             storage.findContent(id).orElseThrow(() -> new IllegalStateException(
                     "Attachment disappeared during Chat submission"));
             Optional<FileStorageService.AttachmentBinding> existing =
@@ -365,7 +369,7 @@ public class ChatAttachmentService {
             return List.of();
         }
         return bindings.lockMessageAttachments(messageIds.stream()
-                .map(this::parseMessageId)
+                .map(support::parseMessageId)
                 .toList());
     }
     @Transactional
@@ -382,7 +386,7 @@ public class ChatAttachmentService {
                     "A source attachment changed during fork copy");
         }
         verifyFileOwnership(source, userId, workspaceId);
-        UUID childMessage = parseMessageId(childMessageId);
+        UUID childMessage = support.parseMessageId(childMessageId);
         if (!childSessionId.equals(bindings.messageSessionId(childMessage)
                 .map(UUID::toString).orElse(null))) {
             throw new CpApiException(HttpStatus.CONFLICT, "FORK_SOURCE_ATTACHMENT_CHANGED",
@@ -396,7 +400,7 @@ public class ChatAttachmentService {
                             UUID.fromString(userId), UUID.fromString(workspaceId),
                             sourceFile.filename(), "chat_attachment",
                             source.content().mimeType(),
-                            fileMetadata(source.content().file().metadataJson())));
+                            support.fileMetadata(source.content().file().metadataJson())));
         } catch (FileStorageException e) {
             throw new CpApiException(HttpStatus.CONFLICT, "FORK_SOURCE_ATTACHMENT_CHANGED",
                     "A source attachment changed or became unavailable during fork copy", e);
@@ -474,108 +478,11 @@ public class ChatAttachmentService {
             throw new IllegalArgumentException("User is not a member of the workspace");
         }
     }
-    private void validateUpload(MultipartFile file) {
-        String originalName = file.getOriginalFilename();
-        if (originalName == null || originalName.isBlank()) {
-            throw new IllegalArgumentException("Filename is required");
-        }
-        if (originalName.contains("/") || originalName.contains("\\")) {
-            throw new IllegalArgumentException("Filename contains path separators");
-        }
-        if (file.getSize() > MAX_FILE_SIZE) {
-            throw new IllegalArgumentException(
-                    "File exceeds maximum size of " + MAX_FILE_SIZE + " bytes");
-        }
-        String extension = getExtension(originalName).toLowerCase(Locale.ROOT);
-        if (!allowedExtensions.contains(extension)) {
-            throw new IllegalArgumentException("File type not allowed: " + extension);
-        }
-        String contentType = file.getContentType();
-        if (contentType != null && !contentType.isBlank()
-                && !isKnownContentType(contentType)) {
-            throw new IllegalArgumentException("MIME type not allowed: " + contentType);
-        }
-    }
-    private FileRecord storeDraft(MultipartFile file, FileStorageService.NewFile request,
-                                  String sessionId) {
-        try (InputStream input = file.getInputStream()) {
-            return storage.storeSessionDraft(
-                    input, request, UUID.fromString(sessionId), MAX_FILE_SIZE);
-        } catch (IOException failure) {
-            throw new UploadIOException(failure);
-        }
-    }
-    private static final class UploadIOException extends RuntimeException {
+    static final class UploadIOException extends RuntimeException {
         private final IOException ioError;
-        private UploadIOException(IOException ioError) {
+        UploadIOException(IOException ioError) {
             super(ioError);
             this.ioError = ioError;
         }
-    }
-    private String getExtension(String filename) {
-        int lastDot = filename.lastIndexOf('.');
-        if (lastDot == -1 || lastDot == filename.length() - 1) {
-            throw new IllegalArgumentException("File must have an extension");
-        }
-        return filename.substring(lastDot + 1);
-    }
-    private String resolveMimeType(String extension, String contentType) {
-        String mapped = EXTENSION_TO_MIME.get(extension);
-        if (contentType != null && !contentType.isBlank()
-                && !"application/octet-stream".equals(contentType)) {
-            return contentType;
-        }
-        return mapped == null ? "application/octet-stream" : mapped;
-    }
-    private boolean isKnownContentType(String contentType) {
-        return contentType.startsWith("image/")
-                || contentType.startsWith("audio/")
-                || contentType.startsWith("video/")
-                || contentType.startsWith("application/")
-                || contentType.startsWith("text/");
-    }
-    private UUID parseFileId(String value) {
-        try {
-            return UUID.fromString(value);
-        } catch (RuntimeException e) {
-            throw new CpApiException(HttpStatus.BAD_REQUEST, "INVALID_REQUEST",
-                    "Attachment id is invalid");
-        }
-    }
-    private UUID parseSessionId(String value) {
-        try {
-            return UUID.fromString(value);
-        } catch (RuntimeException e) {
-            throw new IllegalArgumentException("Session not found", e);
-        }
-    }
-    private UUID parseMessageId(String value) {
-        try {
-            return UUID.fromString(value);
-        } catch (RuntimeException e) {
-            throw new CpApiException(HttpStatus.CONFLICT, "FORK_SOURCE_ATTACHMENT_CHANGED",
-                    "The fork message identifier is invalid");
-        }
-    }
-    private Map<String, Object> fileMetadata(String metadataJson) {
-        if (metadataJson == null || metadataJson.isBlank()) {
-            return Map.of();
-        }
-        try {
-            return objectMapper.readValue(metadataJson,
-                    new tools.jackson.core.type.TypeReference<Map<String, Object>>() { });
-        } catch (JacksonException e) {
-            throw new IllegalStateException("Attachment metadata is unreadable", e);
-        }
-    }
-    private Set<String> parseAllowedExtensions(String config) {
-        if (config == null || config.isBlank()) {
-            return Collections.emptySet();
-        }
-        return config.toLowerCase(Locale.ROOT).lines()
-                .flatMap(line -> java.util.Arrays.stream(line.split(",")))
-                .map(String::trim)
-                .filter(value -> !value.isEmpty())
-                .collect(Collectors.toSet());
     }
 }

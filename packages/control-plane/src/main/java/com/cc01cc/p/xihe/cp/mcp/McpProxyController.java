@@ -43,8 +43,6 @@ import com.cc01cc.p.xihe.cp.mcp.proxy.McpProxyTypes.GitToolArguments;
 import com.cc01cc.p.xihe.cp.mcp.proxy.McpProxyTypes.TeamTaskToolArguments;
 import java.net.http.HttpClient;
 import java.time.Duration;
-import java.util.HashMap;
-import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -59,7 +57,7 @@ public class McpProxyController extends McpProxyControllerRules {
     private static final Set<String> USER_WORKSPACE_FILE_TOOLS = Set.of(
             "list_directory", "read_file", "read_file_range", "get_file_info", "write_file",
             "delete_file", "move_file", "copy_file", "mkdir");
-    private static final List<String> OUTBOUND_POLICY_HEADERS = List.of(
+    static final List<String> OUTBOUND_POLICY_HEADERS = List.of(
             "X-Xihe-Tool-Timeout-S", "X-Xihe-Tool-Timeout-Origin", "X-Xihe-Tool-Output-Limit",
             "X-Xihe-Web-Fetch-Allowed-Hosts");
     private final HttpClient httpClient;
@@ -70,8 +68,9 @@ public class McpProxyController extends McpProxyControllerRules {
     private final AuditLogger audit;
     private final ApprovalService approvalService;
     private final ObjectMapper objectMapper;
+    private final McpProxyStdioToolsSupport stdioTools = new McpProxyStdioToolsSupport(this);
     private final SseEmitterManager sse;
-    private final McpProxyCatalogService catalogService;
+    final McpProxyCatalogService catalogService;
     private final ConfigService configService;
     private final ToolTimeoutPolicy toolTimeoutPolicy;
     private final org.springframework.core.env.Environment environment;
@@ -357,50 +356,7 @@ public class McpProxyController extends McpProxyControllerRules {
     public void mergeStdioServerTools(String wsId, String serverId, ResponseEntity<String> stdioResp,
                                Map<String, String> mapping, List<Map<String, Object>> allTools,
                                Set<String> seenNames) {
-        if (!stdioResp.getStatusCode().is2xxSuccessful()) {
-            int removed = 0;
-            for (Iterator<Map.Entry<String, String>> it = mapping.entrySet().iterator(); it.hasNext(); ) {
-                Map.Entry<String, String> entry = it.next();
-                if (serverId.equals(entry.getValue())) {
-                    it.remove();
-                    removed++;
-                }
-            }
-            logger.warn("Stdio tools/list failed, evicted stale mappings: wsId={} serverId={} status={} evicted={}",
-                    wsId, serverId, stdioResp.getStatusCode().value(), removed);
-            return;
-        }
-        List<Map<String, Object>> stdioTools = extractToolsFromResponse(stdioResp.getBody());
-        if (stdioTools == null) {
-            return;
-        }
-        McpProxyCatalogService.StdioServerView policy =
-                catalogService.findStdioServer(wsId, serverId).orElse(null);
-        String prefix = policy == null || policy.toolPrefix() == null ? "" : policy.toolPrefix();
-        Set<String> allowed = policy == null || policy.toolAllowlist() == null
-                ? null : Set.copyOf(policy.toolAllowlist());
-        for (Map<String, Object> tool : stdioTools) {
-            String backendName = (String) tool.get("name");
-            if (backendName == null || backendName.isBlank()) {
-                continue;
-            }
-            if (allowed != null && !allowed.contains(backendName)) {
-                logger.debug("Tool '{}' from server '{}' is outside the catalog allowlist, skipped",
-                        backendName, serverId);
-                continue;
-            }
-            String name = prefix + backendName;
-            if (!seenNames.contains(name)) {
-                mapping.put(name, serverId);
-                Map<String, Object> published = new HashMap<>(tool);
-                published.put("name", name);
-                allTools.add(published);
-                seenNames.add(name);
-            } else {
-                logger.warn("Tool '{}' from server '{}' conflicts with another tool, skipped",
-                        name, serverId);
-            }
-        }
+        stdioTools.mergeStdioServerTools(wsId, serverId, stdioResp, mapping, allTools, seenNames);
     }
     static Map<String, Object> spawnAgentToolDefinition() {
         return McpProxyCatalog.spawnAgentToolDefinition();
@@ -460,15 +416,7 @@ public class McpProxyController extends McpProxyControllerRules {
         return dispatch.dispatchCpOwnedGit(body, headers, sessionId, access, wsId, toolName, arguments, policySummary, lineageReservation);
     }
     public static HttpHeaders stripOutboundPolicyHeaders(HttpHeaders headers) {
-        boolean present = OUTBOUND_POLICY_HEADERS.stream()
-                .anyMatch(name -> headers.getFirst(name) != null);
-        if (!present) {
-            return headers;
-        }
-        HttpHeaders sanitized = new HttpHeaders();
-        sanitized.addAll(headers);
-        OUTBOUND_POLICY_HEADERS.forEach(sanitized::remove);
-        return sanitized;
+        return McpProxyStdioToolsSupport.stripOutboundPolicyHeaders(headers);
     }
     ResponseEntity<String> forwardToRuntime(
             String wsId,
@@ -507,10 +455,10 @@ public class McpProxyController extends McpProxyControllerRules {
     }
     @SuppressWarnings("unchecked")
     String extractMethod(String body) {
-        return auth.extractMethod(body);
+        return stdioTools.extractMethod(body);
     }
     String extractToolName(String body) {
-        return auth.extractToolName(body);
+        return stdioTools.extractToolName(body);
     }
     public record ForwardWait(
             long seconds, String source, String valueOrigin, Long overriddenValue,

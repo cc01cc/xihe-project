@@ -1,42 +1,31 @@
 package com.cc01cc.p.xihe.cp.chat.service;
 
 import com.cc01cc.p.xihe.cp.workspace.service.WorkspaceService;
-import com.cc01cc.p.xihe.cp.principal.service.AgentAvailabilityGuard;
 import com.cc01cc.p.xihe.cp.audit.AuditLogger;
 import com.cc01cc.p.xihe.cp.config.CpApiException;
-import com.cc01cc.p.xihe.cp.context.entity.ContextEvent;
 import com.cc01cc.p.xihe.cp.context.repository.EventStoreRepository;
-import com.cc01cc.p.xihe.cp.principal.entity.AgentPrincipal;
-import com.cc01cc.p.xihe.cp.chat.entity.Session;
 import com.cc01cc.p.xihe.cp.chat.entity.SessionParticipant;
-import com.cc01cc.p.xihe.cp.chat.entity.SessionParticipantCursor;
 import com.cc01cc.p.xihe.cp.auth.entity.User;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
-import tools.jackson.databind.node.ObjectNode;
 import com.cc01cc.p.xihe.cp.policy.GrantAuthorizationService;
 import com.cc01cc.p.xihe.cp.policy.RequesterAuthority;
 import com.cc01cc.p.xihe.cp.policy.GrantIntersectionEvaluator;
-import com.cc01cc.p.xihe.cp.policy.ToolFaceRegistry;
 import com.cc01cc.p.xihe.cp.principal.repository.AgentPrincipalRepository;
 import com.cc01cc.p.xihe.cp.chat.repository.SessionParticipantCursorRepository;
 import com.cc01cc.p.xihe.cp.chat.repository.SessionParticipantRepository;
 import com.cc01cc.p.xihe.cp.chat.repository.SessionRepository;
 import com.cc01cc.p.xihe.cp.auth.repository.UserRepository;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.time.Instant;
 import java.util.Collection;
-import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.ArrayList;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
-import java.util.Comparator;
 
 @Service
 public class SessionParticipantService {
@@ -44,13 +33,13 @@ public class SessionParticipantService {
     public static final String CAP_MANAGE = "manage";
     public static final String CAP_MENTION = "mention";
     public static final String CAP_SPEAK_AS = "speakAs";
-    private static final Set<String> KINDS = Set.of(SessionParticipant.KIND_HUMAN,
+    static final Set<String> KINDS = Set.of(SessionParticipant.KIND_HUMAN,
             SessionParticipant.KIND_AGENT);
-    private static final Set<String> ROLES = Set.of(SessionParticipant.ROLE_MEMBER,
+    static final Set<String> ROLES = Set.of(SessionParticipant.ROLE_MEMBER,
             SessionParticipant.ROLE_GUARD);
-    private static final Set<String> WAKES = Set.of(SessionParticipant.WAKE_ALL_MESSAGES,
+    static final Set<String> WAKES = Set.of(SessionParticipant.WAKE_ALL_MESSAGES,
             SessionParticipant.WAKE_MENTION, SessionParticipant.WAKE_SCHEDULE);
-    private static final Set<String> RESPONDS = Set.of(SessionParticipant.RESPOND_ALWAYS,
+    static final Set<String> RESPONDS = Set.of(SessionParticipant.RESPOND_ALWAYS,
             SessionParticipant.RESPOND_WHEN_MENTIONED, SessionParticipant.RESPOND_JUDGE,
             SessionParticipant.RESPOND_MUTED);
     private final SessionParticipantRepository participantRepository;
@@ -69,11 +58,14 @@ public class SessionParticipantService {
     private final EventStoreRepository eventStoreRepository;
     private static final org.slf4j.Logger logger =
             org.slf4j.LoggerFactory.getLogger(SessionParticipantService.class);
-    private static final String EVENT_WAKE_DISPATCH = "wake_dispatch";
-    private static final tools.jackson.databind.ObjectReader PAYLOAD_READER =
+    static final String EVENT_WAKE_DISPATCH = "wake_dispatch";
+    static final tools.jackson.databind.ObjectReader PAYLOAD_READER =
             new tools.jackson.databind.ObjectMapper().reader();
-    private static final ObjectMapper PERMISSION_MAPPER = new ObjectMapper();
+    static final ObjectMapper PERMISSION_MAPPER = new ObjectMapper();
     private final boolean sqlUnreadAggregation;
+    private SessionParticipantMutationSupport mutationSupport;
+    private SessionParticipantAccessSupport accessSupport;
+    private SessionParticipantPermissionSupport permissionSupport;
     @org.springframework.beans.factory.annotation.Autowired
     public SessionParticipantService(SessionParticipantRepository participantRepository,
                                      SessionParticipantCursorRepository cursorRepository,
@@ -93,7 +85,7 @@ public class SessionParticipantService {
             AuditLogger auditLogger) {
         this(participantRepository, cursorRepository, sessionRepository, agentPrincipalRepository,
                 userRepository, workspaceService, grantAuthorizationService, wakeScheduleProjectionService,
-                eventStoreRepository, isPostgres(dataSource), sessionReadAccess, requesterAuthority,
+                eventStoreRepository, SessionParticipantMutationSupport.isPostgres(dataSource), sessionReadAccess, requesterAuthority,
                 participantCapabilityService,
                 workspaceDefaultPermissionSource == null
                         ? null : workspaceDefaultPermissionSource.getIfAvailable(),
@@ -175,306 +167,85 @@ public class SessionParticipantService {
         this.workspaceService = workspaceService;
         this.grantAuthorizationService = grantAuthorizationService;
         this.sqlUnreadAggregation = sqlUnreadAggregation;
+        this.permissionSupport = new SessionParticipantPermissionSupport(
+                this,
+                participantRepository,
+                participantCapabilityService,
+                workspaceDefaultPermissionSource);
+        this.accessSupport = new SessionParticipantAccessSupport(
+                this,
+                participantRepository,
+                agentPrincipalRepository,
+                userRepository,
+                sessionReadAccess,
+                requesterAuthority,
+                eventStoreRepository,
+                sqlUnreadAggregation,
+                permissionSupport);
+        this.mutationSupport = new SessionParticipantMutationSupport(
+                this,
+                participantRepository,
+                cursorRepository,
+                sessionRepository,
+                auditLogger,
+                wakeScheduleProjectionService,
+                sqlUnreadAggregation,
+                accessSupport,
+                permissionSupport);
         this.sessionReadAccess = sessionReadAccess;
         this.requesterAuthority = requesterAuthority;
         this.participantCapabilityService = participantCapabilityService;
         this.workspaceDefaultPermissionSource = workspaceDefaultPermissionSource;
         this.auditLogger = auditLogger;
     }
-    private static boolean isPostgres(javax.sql.DataSource dataSource) {
-        if (dataSource == null) {
-            return false;
-        }
-        try (java.sql.Connection connection = dataSource.getConnection()) {
-            String product = connection.getMetaData().getDatabaseProductName();
-            return product != null && product.toLowerCase(java.util.Locale.ROOT).contains("postgresql");
-        } catch (java.sql.SQLException unreadable) {
-            logger.warn("[LIFECYCLE] service=cp event=unread_aggregation_probe_failed reason={}",
-                    unreadable.getClass().getSimpleName());
-            return false;
-        }
-    }
     boolean usesSqlUnreadAggregation() {
-        return sqlUnreadAggregation;
+        return mutationSupport.usesSqlUnreadAggregation();
     }
     @Transactional(readOnly = true)
     public ListView list(String actorId, String workspaceId, String sessionId) {
-        Session session = requireVisibleSession(actorId, workspaceId, sessionId);
-        List<SessionParticipant> rows = participantRepository
-                .findBySessionIdOrderByOrderIndexAsc(session.getId());
-        Map<UUID, SessionParticipantCursor> cursors = new LinkedHashMap<>();
-        if (!rows.isEmpty()) {
-            cursorRepository.findByParticipantIdIn(rows.stream().map(SessionParticipant::getId).toList())
-                    .forEach(cursor -> cursors.put(cursor.getParticipantId(), cursor));
-        }
-        Map<UUID, String> humanNames = humanDisplayNames(rows);
-        Map<UUID, AgentPrincipal> agents = agentPrincipals(rows);
-        Map<UUID, Integer> unread = derivedMentionCounts(session.getId(), cursorThresholds(cursors));
-        List<ParticipantView> views = new ArrayList<>(rows.size());
-        for (SessionParticipant row : rows) {
-            views.add(toView(row, cursors.get(row.getId()), humanNames.get(row.getPrincipalId()),
-                    isSelfOwned(row, actorId, session, agents),
-                    unread.getOrDefault(row.getId(), 0), workspaceId));
-        }
-        Map<String, Boolean> capabilities = new LinkedHashMap<>();
-        capabilities.put(CAP_VIEW, true);
-        capabilities.put(CAP_MANAGE, canManage(actorId, workspaceId, session));
-        capabilities.put(CAP_MENTION, true);
-        capabilities.put(CAP_SPEAK_AS, views.stream().anyMatch(ParticipantView::selfOwned));
-        return new ListView(views, capabilities);
+        return mutationSupport.list(actorId, workspaceId, sessionId);
     }
     @Transactional
     public CursorView advanceCursor(String actorId, String workspaceId, String sessionId,
                                     String participantId, Long requestedSeq) {
-        UUID sessionUuid = parseUuid(sessionId, "SESSION_NOT_FOUND");
-        UUID participantUuid = parseUuid(participantId, "PARTICIPANT_NOT_FOUND");
-        Session session = sessionRepository.findById(sessionUuid)
-                .filter(found -> found.getWorkspaceId() == null
-                        ? true
-                        : found.getWorkspaceId().equals(workspaceId))
-                .orElseThrow(() -> new CpApiException(HttpStatus.NOT_FOUND, "SESSION_NOT_FOUND",
-                        "Session not found"));
-        if (session.getWorkspaceId() == null) {
-            requireVisibleSession(actorId, null, sessionId);
-        }
-        SessionParticipant row = participantRepository.findByIdAndSessionId(participantUuid, session.getId())
-                .orElseThrow(() -> new CpApiException(HttpStatus.NOT_FOUND, "PARTICIPANT_NOT_FOUND",
-                        "Participant not found"));
-        boolean selfHuman = SessionParticipant.KIND_HUMAN.equals(row.getPrincipalKind())
-                && actorId != null
-                && row.getPrincipalId() != null
-                && actorId.equals(row.getPrincipalId().toString());
-        if (!selfHuman) {
-            throw new CpApiException(HttpStatus.FORBIDDEN, "CURSOR_SELF_ONLY",
-                    "The read cursor can only be advanced by its own human participant");
-        }
-        long requested = requestedSeq == null ? 0L : Math.max(0L, requestedSeq);
-        long clamped = Math.min(requested, lastEventSequence(session.getId()));
-        SessionParticipantCursor cursor = cursorRepository.findById(participantUuid)
-                .orElseGet(() -> new SessionParticipantCursor(participantUuid, 0L));
-        long current = cursor.getLastReadEventSeq() == null ? 0L : cursor.getLastReadEventSeq();
-        long next = Math.max(current, clamped);
-        cursor.setLastReadEventSeq(next);
-        SessionParticipantCursor saved = cursorRepository.save(cursor);
-        long threshold = saved.getLastReadEventSeq() == null ? 0L : saved.getLastReadEventSeq();
-        int unread = derivedMentionCounts(session.getId(), Map.of(participantUuid, threshold))
-                .getOrDefault(participantUuid, 0);
-        return new CursorView(saved.getLastReadEventSeq(), unread, saved.getUpdatedAt());
+        return mutationSupport.advanceCursor(actorId, workspaceId, sessionId, participantId, requestedSeq);
     }
     @Transactional
     public ParticipantView add(String actorId, String workspaceId, String sessionId, AddRequest request) {
-        Session session = requireVisibleSession(actorId, workspaceId, sessionId);
-        requireManage(actorId, workspaceId, session);
-        String kind = requireKind(request.principalKind());
-        UUID principalId = parseUuid(request.principalId(), "PARTICIPANT_INVALID_PRINCIPAL");
-        if (SessionParticipant.KIND_HUMAN.equals(kind)
-                && session.getUserId() != null
-                && session.getUserId().equals(principalId.toString())) {
-            throw new CpApiException(HttpStatus.CONFLICT, "PARTICIPANT_ALREADY_EXISTS",
-                    "The Session owner is derived from the Session row and is not a participant");
-        }
-        String role = request.role() == null || request.role().isBlank()
-                ? SessionParticipant.ROLE_MEMBER : requireRole(request.role());
-        requirePrincipalExists(kind, principalId);
-        requireDisplayNameNotReserved(kind, principalId);
-        if (participantRepository.existsBySessionIdAndPrincipalKindAndPrincipalId(
-                session.getId(), kind, principalId)) {
-            throw new CpApiException(HttpStatus.CONFLICT, "PARTICIPANT_ALREADY_EXISTS",
-                    "This principal is already a participant of the session");
-        }
-        String wake = request.wakePolicy() == null || request.wakePolicy().isBlank()
-                ? SessionParticipant.WAKE_MENTION : requireWake(request.wakePolicy());
-        tools.jackson.databind.JsonNode wakeConfig =
-                requireValidWakeConfig(wake, request.wakeConfig());
-        String respond = request.respondPolicy() == null || request.respondPolicy().isBlank()
-                ? SessionParticipant.defaultRespondPolicy(role)
-                : requireRespond(request.respondPolicy());
-        int orderIndex = participantRepository.maxOrderIndex(session.getId()) + 10;
-        SessionParticipant toSave = new SessionParticipant(
-                session.getId(), kind, principalId, role, orderIndex, wake, respond);
-        toSave.setWakeConfig(wakeConfig);
-        toSave.setDeliveryDefaults(SessionParticipantDeliveryDefaults.normalize(request.deliveryDefaults()));
-        Set<GrantIntersectionEvaluator.PermissionAtom> base =
-                resolveBasePermissions(kind, principalId, workspaceId);
-        if (request.sessionPermissionProvided()) {
-            toSave.setSessionPermission(encodePermissions(
-                    validateSessionPermission(request.sessionPermission(), base)));
-        } else {
-            toSave.setSessionPermission(defaultSessionPermission(
-                    session, kind, principalId, base));
-        }
-        SessionParticipant saved = participantRepository.save(toSave);
-        cursorRepository.save(new SessionParticipantCursor(saved.getId(),
-                lastEventSequence(session.getId())));
-        wakeScheduleProjectionService.syncParticipant(saved, session);
-        return toView(saved, null, humanDisplayName(saved),
-                isSelfOwned(saved, actorId, session, agentPrincipals(List.of(saved))), 0,
-                workspaceId);
+        return mutationSupport.add(actorId, workspaceId, sessionId, request);
     }
-    private static final int ORDER_STEP = 10;
     @Transactional
     public void ensureDefaultToParticipant(UUID sessionId, String agentPrincipalId) {
-        if (sessionId == null || agentPrincipalId == null || agentPrincipalId.isBlank()) {
-            return;
-        }
-        UUID principalId = parseUuid(agentPrincipalId, "INVALID_AGENT_PRINCIPAL");
-        SessionParticipant existing = participantRepository
-                .findFirstBySessionIdAndPrincipalId(sessionId, principalId)
-                .orElse(null);
-        if (existing != null) {
-            if (SessionParticipant.KIND_AGENT.equals(existing.getPrincipalKind())
-                    && !SessionParticipant.ROLE_GUARD.equals(existing.getRole())
-                    && existing.getDisabledAt() == null && !existing.hasDefaultTo()) {
-                existing.setDeliveryDefaults(SessionParticipantDeliveryDefaults.withTo(
-                        existing.getDeliveryDefaults(), true));
-                participantRepository.save(existing);
-            }
-            return;
-        }
-        Session session = sessionRepository.findById(sessionId).orElse(null);
-        int orderIndex = participantRepository.maxOrderIndex(sessionId) + ORDER_STEP;
-        SessionParticipant row = new SessionParticipant(
-                sessionId, SessionParticipant.KIND_AGENT,
-                principalId,
-                SessionParticipant.ROLE_MEMBER, orderIndex,
-                SessionParticipant.WAKE_ALL_MESSAGES, SessionParticipant.RESPOND_ALWAYS);
-        row.setDeliveryDefaults(SessionParticipantDeliveryDefaults.withTo(null, true));
-        row.setSessionPermission(defaultSessionPermission(session, SessionParticipant.KIND_AGENT,
-                principalId, resolveBasePermissions(SessionParticipant.KIND_AGENT, principalId,
-                        session == null ? null : session.getWorkspaceId())));
-        SessionParticipant saved = participantRepository.save(row);
-        cursorRepository.save(new SessionParticipantCursor(saved.getId(), 0L));
+        mutationSupport.ensureDefaultToParticipant(sessionId, agentPrincipalId);
     }
     @Transactional
     public ParticipantView update(String actorId, String workspaceId, String sessionId,
                                   String participantId, UpdateRequest request) {
-        Session session = requireVisibleSession(actorId, workspaceId, sessionId);
-        requireManage(actorId, workspaceId, session);
-        SessionParticipant row = participantRepository
-                .findByIdAndSessionId(parseUuid(participantId, "PARTICIPANT_NOT_FOUND"), session.getId())
-                .orElseThrow(SessionParticipantService::participantNotFound);
-        if (request.role() != null && !request.role().isBlank()) {
-            String role = requireRole(request.role());
-            row.setRole(role);
-        }
-        if (request.wakePolicy() != null && !request.wakePolicy().isBlank()) {
-            row.setWakePolicy(requireWake(request.wakePolicy()));
-        }
-        if (request.respondPolicy() != null && !request.respondPolicy().isBlank()) {
-            row.setRespondPolicy(requireRespond(request.respondPolicy()));
-        }
-        if (request.deliveryDefaults() != null) {
-            row.setDeliveryDefaults(
-                    SessionParticipantDeliveryDefaults.normalize(request.deliveryDefaults()));
-        }
-        boolean permissionChanged = request.sessionPermissionProvided();
-        if (permissionChanged) {
-            Set<GrantIntersectionEvaluator.PermissionAtom> base =
-                    resolveBasePermissions(row.getPrincipalKind(), row.getPrincipalId(), workspaceId);
-            row.setSessionPermission(request.sessionPermission() == null
-                    ? null
-                    : encodePermissions(validateSessionPermission(request.sessionPermission(), base)));
-        }
-        if (request.wakePolicy() != null && !request.wakePolicy().isBlank()) {
-            String wake = requireWake(request.wakePolicy());
-            row.setWakePolicy(wake);
-            row.setWakeConfig(requireValidWakeConfig(wake, request.wakeConfig()));
-        } else if (request.wakeConfig() != null) {
-            row.setWakeConfig(requireValidWakeConfig(row.getWakePolicy(), request.wakeConfig()));
-        }
-        if (request.disabled() != null) {
-            row.setDisabledAt(Boolean.TRUE.equals(request.disabled()) ? Instant.now() : null);
-        }
-        SessionParticipant saved = participantRepository.save(row);
-        if (permissionChanged && auditLogger != null) {
-            auditLogger.recordDurableChange(actorId, workspaceId,
-                    "session_participant_permission_changed", "session_participant",
-                    saved.getId().toString(),
-                    "mode=" + (saved.getSessionPermission() == null ? "inherit" : "explicit"));
-        }
-        wakeScheduleProjectionService.syncParticipant(saved, session);
-        SessionParticipantCursor savedCursor = cursorRepository.findById(saved.getId()).orElse(null);
-        long savedThreshold = savedCursor == null || savedCursor.getLastReadEventSeq() == null
-                ? 0L : savedCursor.getLastReadEventSeq();
-        return toView(saved, savedCursor, humanDisplayName(saved),
-                isSelfOwned(saved, actorId, session, agentPrincipals(List.of(saved))),
-                derivedMentionCounts(saved.getSessionId(), Map.of(saved.getId(), savedThreshold))
-                        .getOrDefault(saved.getId(), 0), workspaceId);
+        return mutationSupport.update(actorId, workspaceId, sessionId, participantId, request);
     }
     @Transactional
     public void remove(String actorId, String workspaceId, String sessionId, String participantId) {
-        Session session = requireVisibleSession(actorId, workspaceId, sessionId);
-        requireManage(actorId, workspaceId, session);
-        SessionParticipant row = participantRepository
-                .findByIdAndSessionId(parseUuid(participantId, "PARTICIPANT_NOT_FOUND"), session.getId())
-                .orElseThrow(SessionParticipantService::participantNotFound);
-        if (row.getDisabledAt() == null) {
-            row.setDisabledAt(Instant.now());
-            participantRepository.save(row);
-        }
-        wakeScheduleProjectionService.cancelProjection(row);
+        mutationSupport.remove(actorId, workspaceId, sessionId, participantId);
     }
     @Transactional(readOnly = true)
     public UUID responderPrincipalIdFor(UUID sessionId, String responderParticipantId) {
-        Responder responder = responderFor(sessionId, responderParticipantId);
-        return responder == null ? null : responder.principalId();
+        return accessSupport.responderPrincipalIdFor(sessionId, responderParticipantId);
     }
     @Transactional(readOnly = true)
     public Responder responderFor(UUID sessionId, String responderParticipantId) {
-        if (sessionId == null) {
-            return null;
-        }
-        SessionParticipant row;
-        if (responderParticipantId != null && !responderParticipantId.isBlank()) {
-            row = participantRepository
-                    .findByIdAndSessionId(parseUuid(responderParticipantId, "PARTICIPANT_NOT_FOUND"), sessionId)
-                    .orElseThrow(SessionParticipantService::participantNotFound);
-        } else {
-            row = defaultToParticipants(sessionId).stream().findFirst().orElse(null);
-        }
-        return row == null ? null : new Responder(row.getId(), row.getPrincipalKind(),
-                row.getPrincipalId());
+        return accessSupport.responderFor(sessionId, responderParticipantId);
     }
     @Transactional(readOnly = true)
     public List<Responder> defaultToResponders(UUID sessionId) {
-        if (sessionId == null) {
-            return List.of();
-        }
-        return defaultToParticipants(sessionId).stream()
-                .map(row -> new Responder(row.getId(), row.getPrincipalKind(), row.getPrincipalId()))
-                .toList();
-    }
-    private List<SessionParticipant> defaultToParticipants(UUID sessionId) {
-        return participantRepository.findBySessionIdOrderByOrderIndexAsc(sessionId).stream()
-                .filter(row -> SessionParticipant.KIND_AGENT.equals(row.getPrincipalKind()))
-                .filter(row -> row.getDisabledAt() == null)
-                .filter(SessionParticipant::hasDefaultTo)
-                .toList();
+        return accessSupport.defaultToResponders(sessionId);
     }
     @Transactional(readOnly = true)
     public List<UUID> defaultToParticipantIds(UUID sessionId) {
-        if (sessionId == null) {
-            return List.of();
-        }
-        return defaultToParticipants(sessionId).stream().map(SessionParticipant::getId).toList();
+        return accessSupport.defaultToParticipantIds(sessionId);
     }
     @Transactional
     public void replaceDefaultTo(UUID sessionId, Collection<UUID> requested) {
-        if (sessionId == null || requested == null) {
-            return;
-        }
-        Set<UUID> selected = new LinkedHashSet<>(requested);
-        for (SessionParticipant row : participantRepository.findBySessionIdOrderByOrderIndexAsc(sessionId)) {
-            boolean shouldCarry = SessionParticipant.KIND_AGENT.equals(row.getPrincipalKind())
-                    && row.getDisabledAt() == null
-                    && selected.contains(row.getId());
-            String[] next = SessionParticipantDeliveryDefaults.withTo(
-                    row.getDeliveryDefaults(), shouldCarry);
-            if (!java.util.Arrays.equals(next, row.getDeliveryDefaults())) {
-                row.setDeliveryDefaults(next);
-                participantRepository.save(row);
-            }
-        }
+        accessSupport.replaceDefaultTo(sessionId, requested);
     }
     public record Responder(UUID participantId, String principalKind, UUID principalId) {}
     @Transactional(readOnly = true)
@@ -496,13 +267,13 @@ public class SessionParticipantService {
     @Transactional(readOnly = true)
     public SessionParticipant authorizeAsParticipant(String actorId, String workspaceId,
                                                      String sessionId, String asParticipantId) {
-        return authorizeAsParticipantInTransaction(actorId, workspaceId, sessionId, asParticipantId);
+        return accessSupport.authorizeAsParticipantInTransaction(actorId, workspaceId, sessionId, asParticipantId);
     }
     @Transactional(readOnly = true)
     public SpeakDecision judgeSpeakAs(String actorId, String workspaceId, String sessionId,
                                       String asParticipantId) {
         try {
-            authorizeAsParticipantInTransaction(actorId, workspaceId, sessionId, asParticipantId);
+            accessSupport.authorizeAsParticipantInTransaction(actorId, workspaceId, sessionId, asParticipantId);
             return SpeakDecision.permit();
         } catch (CpApiException denied) {
             return SpeakDecision.refused(denied.getCode());
@@ -524,530 +295,25 @@ public class SessionParticipantService {
         }
         List<SessionParticipant> authorized = new ArrayList<>(targetParticipantIds.size());
         for (UUID target : targetParticipantIds) {
-            authorized.add(authorizeDeliverableInTransaction(actorId, workspaceId, sessionId,
+            authorized.add(accessSupport.authorizeDeliverableInTransaction(actorId, workspaceId, sessionId,
                     target.toString()));
         }
         return authorized;
     }
-    private SessionParticipant authorizeDeliverableInTransaction(String actorId, String workspaceId,
-                                                                 String sessionId, String targetId) {
-        Session session = requireVisibleSession(actorId, workspaceId, sessionId);
-        SessionParticipant row = participantRepository
-                .findByIdAndSessionId(parseUuid(targetId, "PARTICIPANT_NOT_FOUND"), session.getId())
-                .orElseThrow(SessionParticipantService::participantNotFound);
-        if (row.getDisabledAt() != null) {
-            throw new CpApiException(HttpStatus.FORBIDDEN, "PARTICIPANT_DISABLED",
-                    "This participant is disabled and cannot be a delivery target");
-        }
-        return row;
-    }
-    private SessionParticipant authorizeAsParticipantInTransaction(String actorId, String workspaceId,
-                                                                   String sessionId,
-                                                                   String asParticipantId) {
-        Session session = requireVisibleSession(actorId, workspaceId, sessionId);
-        SessionParticipant row = participantRepository
-                .findByIdAndSessionId(parseUuid(asParticipantId, "PARTICIPANT_NOT_FOUND"), session.getId())
-                .orElseThrow(SessionParticipantService::participantNotFound);
-        if (row.getDisabledAt() != null) {
-            throw new CpApiException(HttpStatus.FORBIDDEN, "PARTICIPANT_DISABLED",
-                    "This participant is disabled and cannot send messages");
-        }
-        UUID actorUuid = parseUuid(actorId, "PARTICIPANT_CAP_DENIED");
-        if (SessionParticipant.KIND_HUMAN.equals(row.getPrincipalKind())) {
-            if (!actorUuid.equals(row.getPrincipalId())) {
-                throw capDenied();
-            }
-            return row;
-        }
-        if (!actorId.equals(session.getUserId())) {
-            throw capDenied();
-        }
-        AgentPrincipal principal = agentPrincipalRepository.findById(row.getPrincipalId())
-                .orElseThrow(SessionParticipantService::principalNotFound);
-        if (!AgentAvailabilityGuard.isActivelyUsable(principal)) {
-            throw new CpApiException(HttpStatus.FORBIDDEN, "PARTICIPANT_DISABLED",
-                    "The agent principal of this participant is disabled");
-        }
-        return row;
-    }
-    private Session requireVisibleSession(String actorId, String workspaceId, String sessionId) {
-        SessionReadAccess.Resolved resolved = sessionReadAccess.resolve(actorId, workspaceId, sessionId);
-        if (!resolved.access().rosterAllowed()) {
-            throw new CpApiException(HttpStatus.FORBIDDEN, "SESSION_ACCESS_DENIED",
-                    "Only the session owner or an invited participant may read the participant list");
-        }
-        return resolved.session();
-    }
-    private void requireDisplayNameNotReserved(String kind, UUID principalId) {
-        String displayName = null;
-        if (SessionParticipant.KIND_AGENT.equals(kind)) {
-            displayName = agentPrincipalRepository.findById(principalId)
-                    .map(com.cc01cc.p.xihe.cp.principal.entity.AgentPrincipal::getName).orElse(null);
-        } else {
-            displayName = userRepository.findById(principalId)
-                    .map(com.cc01cc.p.xihe.cp.auth.entity.User::getUsername).orElse(null);
-        }
-        if (com.cc01cc.p.xihe.cp.chat.MentionParser.isReservedDisplayName(displayName)) {
-            throw new CpApiException(HttpStatus.BAD_REQUEST, "PARTICIPANT_RESERVED_DISPLAY_NAME",
-                    "The display name 'all' is reserved for @all");
-        }
-    }
     public String displayNameOf(SessionParticipant row) {
-        if (row == null || row.getPrincipalId() == null) {
-            return null;
-        }
-        if (SessionParticipant.KIND_AGENT.equals(row.getPrincipalKind())) {
-            return agentPrincipalRepository.findById(row.getPrincipalId())
-                    .map(com.cc01cc.p.xihe.cp.principal.entity.AgentPrincipal::getName).orElse(null);
-        }
-        return userRepository.findById(row.getPrincipalId())
-                .map(SessionParticipantService::displayNameOf).orElse(null);
-    }
-    private void requireManage(String actorId, String workspaceId, Session session) {
-        if (!canManage(actorId, workspaceId, session)) {
-            requesterAuthority.logActionAtomDenied(ToolFaceRegistry.ACTION_MANAGE_WORKSPACE_AGENTS,
-                    uuidOrNull(actorId), uuidOrNull(workspaceId));
-            throw new CpApiException(HttpStatus.FORBIDDEN, "PARTICIPANT_MANAGE_FORBIDDEN",
-                    "Managing participants requires the session owner or MANAGE_WORKSPACE_AGENTS");
-        }
-    }
-    private static UUID uuidOrNull(String value) {
-        if (value == null || value.isBlank()) {
-            return null;
-        }
-        try {
-            return UUID.fromString(value.trim());
-        } catch (IllegalArgumentException e) {
-            return null;
-        }
-    }
-    private Map<UUID, AgentPrincipal> agentPrincipals(List<SessionParticipant> rows) {
-        List<UUID> agentIds = rows.stream()
-                .filter(row -> SessionParticipant.KIND_AGENT.equals(row.getPrincipalKind()))
-                .map(SessionParticipant::getPrincipalId)
-                .filter(java.util.Objects::nonNull)
-                .distinct()
-                .toList();
-        if (agentIds.isEmpty()) {
-            return Map.of();
-        }
-        Map<UUID, AgentPrincipal> byId = new LinkedHashMap<>();
-        for (AgentPrincipal agent : agentPrincipalRepository.findAllById(agentIds)) {
-            byId.put(agent.getId(), agent);
-        }
-        return byId;
-    }
-    private boolean isSelfOwned(SessionParticipant row, String actorId, Session session,
-                                Map<UUID, AgentPrincipal> agents) {
-        if (actorId == null || session == null || !actorId.equals(session.getUserId())
-                || row.getDisabledAt() != null) {
-            return false;
-        }
-        UUID actor = UUID.fromString(actorId);
-        if (SessionParticipant.KIND_HUMAN.equals(row.getPrincipalKind())) {
-            return actor.equals(row.getPrincipalId());
-        }
-        AgentPrincipal agent = agents.get(row.getPrincipalId());
-        if (!AgentAvailabilityGuard.isActivelyUsable(agent)) {
-            return false;
-        }
-        return true;
-    }
-    private boolean canManage(String actorId, String workspaceId, Session session) {
-        return sessionReadAccess.canManage(actorId, workspaceId, session);
-    }
-    private void requirePrincipalExists(String kind, UUID principalId) {
-        if (SessionParticipant.KIND_HUMAN.equals(kind)) {
-            if (!userRepository.existsById(principalId)) {
-                throw principalNotFound();
-            }
-            return;
-        }
-        AgentPrincipal principal = agentPrincipalRepository.findById(principalId)
-                .orElseThrow(SessionParticipantService::principalNotFound);
-        if (!AgentAvailabilityGuard.isActivelyUsable(principal)) {
-            throw new CpApiException(HttpStatus.CONFLICT, "PARTICIPANT_PRINCIPAL_DISABLED",
-                    "A disabled agent principal cannot join a session");
-        }
-    }
-    private long lastEventSequence(UUID sessionId) {
-        return eventStoreRepository.findTopBySessionIdOrderBySequenceDesc(sessionId.toString())
-                .map(event -> event.getSequence() == null ? 0L : event.getSequence())
-                .orElse(0L);
-    }
-    private Map<UUID, Integer> derivedMentionCounts(UUID sessionId,
-                                                    Map<UUID, Long> cursorSeqByParticipant) {
-        if (cursorSeqByParticipant == null || cursorSeqByParticipant.isEmpty()) {
-            return Map.of();
-        }
-        if (sqlUnreadAggregation) {
-            Map<UUID, Integer> aggregated = new LinkedHashMap<>();
-            for (Object[] row : eventStoreRepository
-                    .countUnreadMentionsByParticipant(sessionId.toString())) {
-                if (row == null || row.length < 2 || !(row[0] instanceof UUID participant)
-                        || !(row[1] instanceof Number count)) {
-                    continue;
-                }
-                aggregated.put(participant, count.intValue());
-            }
-            return aggregated;
-        }
-        return derivedMentionCountsInJava(sessionId, cursorSeqByParticipant);
-    }
-    private Map<UUID, Integer> derivedMentionCountsInJava(UUID sessionId,
-                                                         Map<UUID, Long> cursorSeqByParticipant) {
-        List<ContextEvent> events = eventStoreRepository
-                .findBySessionIdAndEventTypeOrderBySequenceAsc(sessionId.toString(), EVENT_WAKE_DISPATCH);
-        Map<UUID, Integer> counts = new LinkedHashMap<>();
-        for (ContextEvent event : events) {
-            String participantId = notifyTargetParticipant(event.getPayload());
-            if (participantId == null || event.getSequence() == null) {
-                continue;
-            }
-            UUID participant;
-            try {
-                participant = UUID.fromString(participantId);
-            } catch (IllegalArgumentException malformed) {
-                continue;
-            }
-            Long threshold = cursorSeqByParticipant.get(participant);
-            if (threshold == null || event.getSequence() <= threshold) {
-                continue;
-            }
-            counts.merge(participant, 1, Integer::sum);
-        }
-        return counts;
-    }
-    private static String notifyTargetParticipant(String payloadJson) {
-        if (payloadJson == null || payloadJson.isBlank()) {
-            return null;
-        }
-        try {
-            JsonNode payload = PAYLOAD_READER.readTree(payloadJson);
-            if (!"notify".equals(payload.path("outcome").asText())) {
-                return null;
-            }
-            String participantId = payload.path("participantId").asText(null);
-            return participantId == null || participantId.isBlank() ? null : participantId;
-        } catch (tools.jackson.core.JacksonException malformed) {
-            logger.warn("[LIFECYCLE] service=cp event=wake_dispatch_payload_unparsable reason={}",
-                    malformed.getClass().getSimpleName());
-            return null;
-        }
-    }
-    private static Map<UUID, Long> cursorThresholds(Map<UUID, SessionParticipantCursor> cursors) {
-        Map<UUID, Long> thresholds = new LinkedHashMap<>();
-        cursors.forEach((participantId, cursor) -> thresholds.put(participantId,
-                cursor.getLastReadEventSeq() == null ? 0L : cursor.getLastReadEventSeq()));
-        return thresholds;
-    }
-    private ParticipantView toView(SessionParticipant row, SessionParticipantCursor cursor,
-                                     String humanDisplayName, boolean selfOwned, int unreadMentions,
-                                     String workspaceId) {
-        AgentPrincipal principal = SessionParticipant.KIND_AGENT.equals(row.getPrincipalKind())
-                ? agentPrincipalRepository.findById(row.getPrincipalId()).orElse(null)
-                : null;
-        Set<GrantIntersectionEvaluator.PermissionAtom> base =
-                resolveBasePermissions(row.getPrincipalKind(), row.getPrincipalId(),
-                        workspaceId);
-        Set<GrantIntersectionEvaluator.PermissionAtom> session = row.getSessionPermission() == null
-                ? null : decodePermissions(row.getSessionPermission());
-        Set<GrantIntersectionEvaluator.PermissionAtom> effective =
-                intersectWithBase(session == null ? base : session, base);
-        CursorView cursorView = cursor == null
-                ? null
-                : new CursorView(cursor.getLastReadEventSeq(), unreadMentions,
-                        cursor.getUpdatedAt());
-        return new ParticipantView(row.getId(), row.getPrincipalKind(), row.getPrincipalId(),
-                row.getRole(), row.getOrderIndex(), row.getWakePolicy(), row.getRespondPolicy(),
-                SessionParticipantDeliveryDefaults.viewOf(row.getDeliveryDefaults()),
-                row.getCreatedAt(), row.getDisabledAt(),
-                principal == null ? humanDisplayName : principal.getName(),
-                principal == null ? null : principal.getDefaultModelProvider(),
-                principal == null ? null : principal.getDefaultModelName(),
-                principal == null ? null : sourceOf(principal),
-                selfOwned, row.getWakeConfig(), cursorView,
-                permissionViews(base), session == null ? null : permissionViews(session),
-                permissionViews(effective));
-    }
-    private Map<UUID, String> humanDisplayNames(List<SessionParticipant> rows) {
-        List<UUID> humanIds = rows.stream()
-                .filter(row -> SessionParticipant.KIND_HUMAN.equals(row.getPrincipalKind()))
-                .map(SessionParticipant::getPrincipalId)
-                .filter(java.util.Objects::nonNull)
-                .distinct()
-                .toList();
-        if (humanIds.isEmpty()) {
-            return Map.of();
-        }
-        Map<UUID, String> names = new LinkedHashMap<>();
-        for (User user : userRepository.findAllById(humanIds)) {
-            String name = displayNameOf(user);
-            if (name != null) {
-                names.put(user.getId(), name);
-            }
-        }
-        return names;
-    }
-    private String humanDisplayName(SessionParticipant row) {
-        if (!SessionParticipant.KIND_HUMAN.equals(row.getPrincipalKind()) || row.getPrincipalId() == null) {
-            return null;
-        }
-        return userRepository.findById(row.getPrincipalId())
-                .map(SessionParticipantService::displayNameOf)
-                .orElse(null);
+        return accessSupport.displayNameOf(row);
     }
     static String displayNameOf(User user) {
-        if (user == null) {
-            return null;
-        }
-        String username = user.getUsername();
-        return username != null && !username.isBlank() ? username : null;
-    }
-    private static String sourceOf(AgentPrincipal principal) {
-        return "organization";
-    }
-    private static String requireKind(String value) {
-        if (value == null || !KINDS.contains(value)) {
-            throw new CpApiException(HttpStatus.BAD_REQUEST, "PARTICIPANT_INVALID_KIND",
-                    "principalKind must be HUMAN or AGENT");
-        }
-        return value;
-    }
-    private static String requireRole(String value) {
-        if (!ROLES.contains(value)) {
-            throw new CpApiException(HttpStatus.BAD_REQUEST, "PARTICIPANT_INVALID_ROLE",
-                    "role must be MEMBER or GUARD");
-        }
-        return value;
+        return SessionParticipantAccessSupport.displayNameOf(user);
     }
     static tools.jackson.databind.JsonNode requireValidWakeConfig(
             String wakePolicy, java.util.Map<String, Object> wakeConfig) {
-        boolean schedule = SessionParticipant.WAKE_SCHEDULE.equals(wakePolicy);
-        if (!schedule) {
-            if (wakeConfig != null && !wakeConfig.isEmpty()) {
-                throw new CpApiException(HttpStatus.BAD_REQUEST, "PARTICIPANT_INVALID_WAKE_CONFIG",
-                        "wakeConfig is only valid when wakePolicy is SCHEDULE; it must be omitted otherwise");
-            }
-            return null;
-        }
-        if (wakeConfig == null || wakeConfig.isEmpty()) {
-            throw new CpApiException(HttpStatus.BAD_REQUEST, "PARTICIPANT_INVALID_WAKE_CONFIG",
-                    "wakeConfig with intervalSeconds is required when wakePolicy is SCHEDULE");
-        }
-        Object rawInterval = wakeConfig.get("intervalSeconds");
-        if (!(rawInterval instanceof Number interval) || interval.intValue() < 60) {
-            throw new CpApiException(HttpStatus.BAD_REQUEST, "PARTICIPANT_INVALID_WAKE_CONFIG",
-                    "wakeConfig.intervalSeconds is required and must be >= 60");
-        }
-        Object jitter = wakeConfig.get("jitterSeconds");
-        if (jitter != null && (!(jitter instanceof Number) || ((Number) jitter).intValue() < 0)) {
-            throw new CpApiException(HttpStatus.BAD_REQUEST, "PARTICIPANT_INVALID_WAKE_CONFIG",
-                    "wakeConfig.jitterSeconds must be a non-negative integer");
-        }
-        Object maxConcurrent = wakeConfig.get("maxConcurrent");
-        if (maxConcurrent != null && (!(maxConcurrent instanceof Number)
-                || ((Number) maxConcurrent).intValue() < 1)) {
-            throw new CpApiException(HttpStatus.BAD_REQUEST, "PARTICIPANT_INVALID_WAKE_CONFIG",
-                    "wakeConfig.maxConcurrent must be a positive integer");
-        }
-        return new tools.jackson.databind.ObjectMapper().valueToTree(wakeConfig);
-    }
-    private static String requireWake(String value) {
-        if (!WAKES.contains(value)) {
-            throw new CpApiException(HttpStatus.BAD_REQUEST, "PARTICIPANT_INVALID_WAKE_POLICY",
-                    "wakePolicy must be ALL_MESSAGES or MENTION");
-        }
-        return value;
-    }
-    private static String requireRespond(String value) {
-        if (!RESPONDS.contains(value)) {
-            throw new CpApiException(HttpStatus.BAD_REQUEST, "PARTICIPANT_INVALID_RESPOND_POLICY",
-                    "respondPolicy must be ALWAYS, WHEN_MENTIONED, JUDGE or MUTED");
-        }
-        return value;
-    }
-    private Set<GrantIntersectionEvaluator.PermissionAtom> resolveBasePermissions(
-            String principalKind, UUID principalId, String workspaceId) {
-        if (participantCapabilityService == null || principalId == null
-                || workspaceId == null || workspaceId.isBlank()) {
-            return Set.of();
-        }
-        try {
-            UUID workspaceUuid = UUID.fromString(workspaceId);
-            JsonNode cap = participantCapabilityService.resolveParticipantCap(
-                    new Responder(null, principalKind, principalId), workspaceUuid);
-            return cap == null || !cap.isArray()
-                    ? Set.of() : new GrantIntersectionEvaluator().parse(cap);
-        } catch (RuntimeException unreadable) {
-            logger.warn("[POLICY] event=session_participant_base_unavailable participantId={}"
-                            + " reason={}", principalId, unreadable.getClass().getSimpleName());
-            return Set.of();
-        }
-    }
-    private String[] defaultSessionPermission(Session session, String principalKind,
-                                              UUID principalId,
-                                              Set<GrantIntersectionEvaluator.PermissionAtom> base) {
-        if (workspaceDefaultPermissionSource == null || session == null
-                || session.getWorkspaceId() == null
-                || session.getWorkspaceId().isBlank()) {
-            return null;
-        }
-        JsonNode requested = workspaceDefaultPermissionSource.permissionsFor(
-                session.getWorkspaceId(), principalKind, principalId);
-        if (requested == null || !requested.isArray()) {
-            return null;
-        }
-        try {
-            Set<GrantIntersectionEvaluator.PermissionAtom> defaults =
-                    new GrantIntersectionEvaluator().parse(requested);
-            return encodePermissions(intersectWithBase(defaults, base));
-        } catch (RuntimeException invalidDefault) {
-            logger.warn("[POLICY] event=session_workspace_default_unavailable workspaceId={}"
-                            + " reason={}", session.getWorkspaceId(),
-                    invalidDefault.getClass().getSimpleName());
-            return null;
-        }
-    }
-    private Set<GrantIntersectionEvaluator.PermissionAtom> validateSessionPermission(
-            List<PermissionAtomInput> requested,
-            Set<GrantIntersectionEvaluator.PermissionAtom> base) {
-        Set<GrantIntersectionEvaluator.PermissionAtom> atoms = new java.util.LinkedHashSet<>();
-        if (requested == null) {
-            return atoms;
-        }
-        for (PermissionAtomInput input : requested) {
-            if (input == null || input.actionClass() == null || input.actionClass().isBlank()) {
-                throw new CpApiException(HttpStatus.BAD_REQUEST,
-                        "PARTICIPANT_INVALID_SESSION_PERMISSION",
-                        "sessionPermission atoms require actionClass");
-            }
-            try {
-                atoms.add(new GrantIntersectionEvaluator.PermissionAtom(
-                        input.actionClass().trim(), input.resource()));
-            } catch (IllegalArgumentException invalidAtom) {
-                throw new CpApiException(HttpStatus.BAD_REQUEST,
-                        "PARTICIPANT_INVALID_SESSION_PERMISSION",
-                        "sessionPermission contains an invalid atom: " + input.actionClass(),
-                        invalidAtom);
-            }
-        }
-        List<String> exceeding = atoms.stream()
-                .filter(atom -> !isCoveredBy(atom, base))
-                .map(SessionParticipantService::atomLabel)
-                .distinct().sorted().toList();
-        if (!exceeding.isEmpty()) {
-            throw new CpApiException(HttpStatus.BAD_REQUEST,
-                    "PARTICIPANT_SESSION_PERMISSION_EXCEEDS_BASE",
-                    "sessionPermission cannot exceed the participant's base permission")
-                    .withExtra(Map.of("exceedingAtoms", exceeding));
-        }
-        return atoms;
-    }
-    private static Set<GrantIntersectionEvaluator.PermissionAtom> intersectWithBase(
-            Set<GrantIntersectionEvaluator.PermissionAtom> candidate,
-            Set<GrantIntersectionEvaluator.PermissionAtom> base) {
-        if (candidate == null || candidate.isEmpty() || base == null || base.isEmpty()) {
-            return Set.of();
-        }
-        Set<GrantIntersectionEvaluator.PermissionAtom> intersection =
-                new java.util.LinkedHashSet<>();
-        for (GrantIntersectionEvaluator.PermissionAtom atom : candidate) {
-            if (isCoveredBy(atom, base)) {
-                intersection.add(atom);
-            }
-        }
-        return Set.copyOf(intersection);
-    }
-    private static boolean isCoveredBy(GrantIntersectionEvaluator.PermissionAtom candidate,
-                                       Set<GrantIntersectionEvaluator.PermissionAtom> base) {
-        return base.stream().anyMatch(atom ->
-                atom.actionClass().equals(candidate.actionClass())
-                        && ToolFaceRegistry.resourceCovers(candidate.actionClass(),
-                        atom.resource(), candidate.resource()));
-    }
-    private static String[] encodePermissions(
-            Set<GrantIntersectionEvaluator.PermissionAtom> permissions) {
-        List<String> encoded = permissions.stream()
-                .sorted(Comparator.comparing(GrantIntersectionEvaluator.PermissionAtom::actionClass)
-                        .thenComparing(GrantIntersectionEvaluator.PermissionAtom::resource))
-                .map(atom -> {
-                    ObjectNode node = PERMISSION_MAPPER.createObjectNode();
-                    node.put("actionClass", atom.actionClass());
-                    node.put("resource", atom.resource());
-                    try {
-                        return PERMISSION_MAPPER.writeValueAsString(node);
-                    } catch (tools.jackson.core.JacksonException failure) {
-                        throw new IllegalStateException("Unable to encode session permission", failure);
-                    }
-                })
-                .toList();
-        return encoded.toArray(String[]::new);
-    }
-    private static Set<GrantIntersectionEvaluator.PermissionAtom> decodePermissions(
-            String[] encoded) {
-        if (encoded == null) {
-            return null;
-        }
-        Set<GrantIntersectionEvaluator.PermissionAtom> atoms = new java.util.LinkedHashSet<>();
-        for (String value : encoded) {
-            try {
-                JsonNode node = PERMISSION_MAPPER.readTree(value);
-                JsonNode action = node == null ? null : node.get("actionClass");
-                JsonNode resource = node == null ? null : node.get("resource");
-                if (action == null || !action.isTextual()
-                        || (resource != null && !resource.isTextual())) {
-                    throw new IllegalArgumentException("invalid stored permission atom");
-                }
-                atoms.add(new GrantIntersectionEvaluator.PermissionAtom(action.asText(),
-                        resource == null ? "*" : resource.asText()));
-            } catch (RuntimeException invalidAtom) {
-                logger.warn("[POLICY] event=session_participant_permission_unreadable reason={}",
-                        invalidAtom.getClass().getSimpleName());
-                return Set.of();
-            }
-        }
-        return Set.copyOf(atoms);
-    }
-    private static List<PermissionAtomView> permissionViews(
-            Set<GrantIntersectionEvaluator.PermissionAtom> permissions) {
-        return permissions.stream()
-                .sorted(Comparator.comparing(GrantIntersectionEvaluator.PermissionAtom::actionClass)
-                        .thenComparing(GrantIntersectionEvaluator.PermissionAtom::resource))
-                .map(atom -> new PermissionAtomView(atom.actionClass(), atom.resource()))
-                .toList();
-    }
-    private static String atomLabel(GrantIntersectionEvaluator.PermissionAtom atom) {
-        return atom.actionClass() + "@" + atom.resource();
+        return SessionParticipantAccessSupport.requireValidWakeConfig(wakePolicy, wakeConfig);
     }
     @Transactional(readOnly = true)
     public Set<GrantIntersectionEvaluator.PermissionAtom> sessionPermissionCeiling(
             String sessionId, String participantId) {
-        UUID sessionUuid = parseUuid(sessionId, "SESSION_NOT_FOUND");
-        UUID participantUuid = parseUuid(participantId, "PARTICIPANT_NOT_FOUND");
-        SessionParticipant row = participantRepository
-                .findByIdAndSessionId(participantUuid, sessionUuid)
-                .orElseThrow(() -> new IllegalArgumentException("Responder participant not found"));
-        return row.getSessionPermission() == null ? null : decodePermissions(row.getSessionPermission());
-    }
-    private static UUID parseUuid(String value, String code) {
-        try {
-            return UUID.fromString(value);
-        } catch (IllegalArgumentException | NullPointerException e) {
-            throw new CpApiException(HttpStatus.BAD_REQUEST, code, "A valid UUID is required");
-        }
-    }
-    private static CpApiException participantNotFound() {
-        return new CpApiException(HttpStatus.NOT_FOUND, "PARTICIPANT_NOT_FOUND",
-                "Session participant not found");
-    }
-    private static CpApiException principalNotFound() {
-        return new CpApiException(HttpStatus.NOT_FOUND, "PARTICIPANT_PRINCIPAL_NOT_FOUND",
-                "The referenced principal does not exist");
-    }
-    private static CpApiException capDenied() {
-        return new CpApiException(HttpStatus.FORBIDDEN, "PARTICIPANT_CAP_DENIED",
-                "You may only send as a participant you are authorized for");
+        return permissionSupport.sessionPermissionCeiling(sessionId, participantId);
     }
     public record AddRequest(String principalKind, String principalId, String role,
                              String wakePolicy, String respondPolicy,

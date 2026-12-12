@@ -1,54 +1,28 @@
 package com.cc01cc.p.xihe.cp.chat;
 
-import com.cc01cc.p.xihe.cp.integration.WorkspaceFixture;
-import com.cc01cc.p.xihe.cp.AbstractIntegrationTest;
 import com.cc01cc.p.xihe.cp.audit.AuditLogger;
 import com.cc01cc.p.xihe.cp.auth.AuthResponse;
 import com.cc01cc.p.xihe.cp.auth.RegisterRequest;
 import com.cc01cc.p.xihe.cp.config.CpApiException;
-import com.cc01cc.p.xihe.cp.config.JwtTokenProvider;
 import com.cc01cc.p.xihe.cp.chat.entity.ChatApproval;
 import com.cc01cc.p.xihe.cp.chat.entity.ChatRun;
 import com.cc01cc.p.xihe.cp.chat.entity.Session;
 import com.cc01cc.p.xihe.cp.auth.entity.User;
 import com.cc01cc.p.xihe.cp.workspace.entity.Workspace;
-import com.cc01cc.p.xihe.cp.workspace.entity.WorkspaceRole;
 import com.cc01cc.p.xihe.cp.integration.TestDataFactory;
-import com.cc01cc.p.xihe.cp.policy.SessionPolicyState;
 import com.cc01cc.p.xihe.cp.policy.PolicyEffect;
 import com.cc01cc.p.xihe.cp.policy.PolicyRule;
-import com.cc01cc.p.xihe.cp.chat.repository.ChatApprovalRepository;
-import com.cc01cc.p.xihe.cp.chat.repository.ChatRunRepository;
-import com.cc01cc.p.xihe.cp.policy.repository.PolicyRuleRepository;
-import com.cc01cc.p.xihe.cp.chat.repository.SessionRepository;
-import com.cc01cc.p.xihe.cp.auth.repository.UserRepository;
-import com.cc01cc.p.xihe.cp.workspace.repository.WorkspaceRepository;
-import com.sun.net.httpserver.HttpServer;
-import org.junit.jupiter.api.AfterAll;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.HttpStatusCode;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
-import org.springframework.web.client.DefaultResponseErrorHandler;
-import com.cc01cc.p.xihe.cp.support.TestRestClient;
-import tools.jackson.databind.ObjectMapper;
-import java.io.IOException;
-import java.io.OutputStream;
-import java.net.InetSocketAddress;
-import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import java.util.concurrent.atomic.AtomicReference;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
@@ -58,140 +32,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-class ApprovalIntegrationTest extends AbstractIntegrationTest {
-    private static HttpServer agentServer;
-    private static final AtomicReference<Integer> AGENT_DECISION_STATUS = new AtomicReference<>(200);
-    private static final AtomicReference<String> AGENT_DECISION_AUTH = new AtomicReference<>("");
-    private static final AtomicReference<String> AGENT_DECISION_BODY = new AtomicReference<>("");
-    @Autowired
-    private UserRepository userRepository;
-    @Autowired
-    private WorkspaceRepository workspaceRepository;
-    @Autowired
-    private WorkspaceFixture workspaceFixture;
-    @Autowired
-    private SessionRepository sessionRepository;
-    @Autowired
-    private ChatRunRepository chatRunRepository;
-    @Autowired
-    private ChatApprovalRepository approvalRepository;
-    @Autowired
-    private JwtTokenProvider jwtTokenProvider;
-    @Autowired
-    private ApprovalService approvalService;
-    @Autowired
-    private AuditLogger auditLogger;
-    @Autowired
-    private ObjectMapper objectMapper;
-    @Autowired
-    private SessionPolicyState sessionPolicyState;
-    @Autowired
-    private com.cc01cc.p.xihe.cp.policy.SessionApprovalMode sessionApprovalMode;
-    @Autowired
-    private PolicyRuleRepository policyRuleRepository;
-    @Autowired
-    private com.cc01cc.p.xihe.cp.policy.PolicyRevision policyRevision;
-    private String authToken;
-    private String userId;
-    private String workspaceId;
-    private String sessionId;
-    private String runId;
-    private String requestId;
-    @DynamicPropertySource
-    static void configureAgent(DynamicPropertyRegistry registry) {
-        try {
-            agentServer = HttpServer.create(new InetSocketAddress(0), 0);
-            agentServer.createContext("/internal/v1/agent/approval/respond", exchange -> {
-                String auth = exchange.getRequestHeaders().getFirst("Authorization");
-                AGENT_DECISION_AUTH.set(auth == null ? "" : auth);
-                AGENT_DECISION_BODY.set(new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
-                byte[] body = "{\"status\":\"accepted\"}".getBytes(StandardCharsets.UTF_8);
-                exchange.getResponseHeaders().set("Content-Type", MediaType.APPLICATION_JSON_VALUE);
-                exchange.sendResponseHeaders(AGENT_DECISION_STATUS.get(), body.length);
-                try (OutputStream output = exchange.getResponseBody()) {
-                    output.write(body);
-                }
-            });
-            agentServer.createContext("/internal/v1/agent/health", exchange -> {
-                byte[] body = "{\"status\":\"ok\",\"liveness\":\"up\",\"llmReady\":\"ready\",\"configRevision\":\"test-revision\"}"
-                        .getBytes(StandardCharsets.UTF_8);
-                exchange.getResponseHeaders().set("Content-Type", MediaType.APPLICATION_JSON_VALUE);
-                exchange.sendResponseHeaders(200, body.length);
-                try (OutputStream output = exchange.getResponseBody()) {
-                    output.write(body);
-                }
-            });
-            agentServer.start();
-        } catch (IOException e) {
-            throw new ExceptionInInitializerError(e);
-        }
-        registry.add("cp.agent-base-url", () -> "http://localhost:" + agentServer.getAddress().getPort());
-    }
-    @AfterAll
-    static void stopAgentServer() {
-        if (agentServer != null) {
-            agentServer.stop(0);
-        }
-    }
-    @BeforeEach
-    void setUp() {
-        AGENT_DECISION_STATUS.set(200);
-        AGENT_DECISION_BODY.set("");
-        String email = "approval-int-" + UUID.randomUUID().toString().substring(0, 8) + "@test.com";
-        RegisterRequest register = new RegisterRequest(email, TestDataFactory.PASSWORD, "ApprovalIntTest");
-        ResponseEntity<AuthResponse> regResponse = restClient.postForEntity(
-                baseUrl + "/api/v1/auth/register", register, AuthResponse.class);
-        authToken = regResponse.getBody().getAccessToken();
-        User user = userRepository.findByEmail(email).orElseThrow();
-        userId = user.getId().toString();
-        Workspace ws = workspaceFixture.ensureOwnedWorkspace(UUID.fromString(userId));
-        workspaceId = ws.getId().toString();
-        workspaceFixture.bindWorkspaceRole(workspaceId, userId, WorkspaceRole.OWNER);
-        authToken = jwtTokenProvider.createAccessToken(userId, email, "USER", workspaceId, 0);
-        sessionId = UUID.randomUUID().toString();
-        Session session = new Session(workspaceId, userId, "Approval Integration");
-        session.setId(UUID.fromString(sessionId));
-        sessionRepository.save(session);
-        runId = UUID.randomUUID().toString();
-        requestId = UUID.randomUUID().toString();
-    }
-    private ChatRun activeRun(String status) {
-        ChatRun run = new ChatRun(runId, sessionId, userId, workspaceId,
-                "idem-" + UUID.randomUUID(), "hash", "openai", "gpt-test", "workspace", status);
-        return chatRunRepository.save(run);
-    }
-    private ChatApproval pendingApproval(String reqId, Instant expiresAt) {
-        ChatApproval approval = new ChatApproval(
-                reqId,
-                runId,
-                sessionId,
-                userId,
-                workspaceId,
-                "request_approval",
-                "delete file",
-                "README.md",
-                "pending",
-                expiresAt);
-        return approvalRepository.save(approval);
-    }
-    private ResponseEntity<Map> decide(String reqId, boolean approved) {
-        HttpHeaders headers = new HttpHeaders();
-        headers.setBearerAuth(authToken);
-        headers.setContentType(MediaType.APPLICATION_JSON);
-        return restClient.exchange(
-                baseUrl + "/api/v1/chat/approvals/" + reqId + "/decision",
-                HttpMethod.POST, new HttpEntity<>(Map.of("decision", approved ? "once" : "reject"), headers), Map.class);
-    }
-    private TestRestClient noErrorClient() {
-        TestRestClient client = new TestRestClient();
-        client.setErrorHandler(new DefaultResponseErrorHandler() {
-            @Override
-            public boolean hasError(HttpStatusCode statusCode) {
-                return false;
-            }
-        });
-        return client;
-    }
+class ApprovalIntegrationTest extends ApprovalIntegrationTestBase {
     @Test
     void recordPendingPersistsApprovalForActiveRun() {
         activeRun("running");
@@ -209,6 +50,7 @@ class ApprovalIntegrationTest extends AbstractIntegrationTest {
         assertEquals("delete file", saved.getAction());
         assertNotNull(saved.getExpiresAt());
     }
+
     @Test
     @SuppressWarnings("unchecked")
     void recordPendingSnapshotsPolicyAndReplayDoesNotReevaluateAfterModeChanges() throws Exception {
@@ -244,6 +86,7 @@ class ApprovalIntegrationTest extends AbstractIntegrationTest {
         assertEquals(stored, replayPolicy);
         assertSame(creationAudit, auditLogger.getRecentRecords().get(auditKey));
     }
+
     @Test
     void replayReturnsOnlyLivePendingApprovalsForOwnedSession() {
         activeRun("running");
@@ -269,6 +112,7 @@ class ApprovalIntegrationTest extends AbstractIntegrationTest {
         assertEquals(Boolean.TRUE, replay.get(0).get("replayed"));
         assertFalse(replay.get(0).containsKey("policy"));
     }
+
     @Test
     void decideApprovesAndPersistsAfterAgentAccepts() {
         activeRun("running");
@@ -282,6 +126,7 @@ class ApprovalIntegrationTest extends AbstractIntegrationTest {
         assertNotNull(saved.getDecidedAt());
         assertTrue(AGENT_DECISION_AUTH.get().startsWith("Bearer "));
     }
+
     @Test
     void decideApprovedMovesRunOutOfAwaitingApproval() {
         activeRun("awaiting_approval");
@@ -292,6 +137,7 @@ class ApprovalIntegrationTest extends AbstractIntegrationTest {
         assertNotEquals("awaiting_approval", run.getStatus());
         assertEquals("running", run.getStatus());
     }
+
     @Test
     void decideRejectedMovesRunOutOfAwaitingApproval() {
         activeRun("awaiting_approval");
@@ -302,6 +148,7 @@ class ApprovalIntegrationTest extends AbstractIntegrationTest {
         assertNotEquals("awaiting_approval", run.getStatus());
         assertEquals("running", run.getStatus());
     }
+
     @Test
     void decideOnAlreadyTerminalRunDoesNotReviveTheRun() {
         activeRun("succeeded");
@@ -311,6 +158,7 @@ class ApprovalIntegrationTest extends AbstractIntegrationTest {
         assertEquals("succeeded",
                 chatRunRepository.findById(UUID.fromString(runId)).orElseThrow().getStatus());
     }
+
     @Test
     void decideIsIdempotentForSameDecision() {
         activeRun("running");
@@ -321,6 +169,7 @@ class ApprovalIntegrationTest extends AbstractIntegrationTest {
         assertEquals("accepted", second.getBody().get("status"));
         assertEquals("approved", approvalRepository.findById(UUID.fromString(requestId)).orElseThrow().getState());
     }
+
     @Test
     void decidePersistsModeAtGrantAndKeepsItAcrossLaterModeChanges() {
         activeRun("running");
@@ -338,6 +187,7 @@ class ApprovalIntegrationTest extends AbstractIntegrationTest {
         assertEquals("manual", approvalRepository.findById(UUID.fromString(requestId)).orElseThrow()
                 .getModeAtGrant());
     }
+
     @Test
     void decideConflictsOnDifferentDecision() {
         activeRun("running");
@@ -347,6 +197,7 @@ class ApprovalIntegrationTest extends AbstractIntegrationTest {
         assertEquals(HttpStatus.CONFLICT, conflict.getStatusCode());
         assertEquals("APPROVAL_DECISION_CONFLICT", conflict.getBody().get("code"));
     }
+
     @Test
     void decideReturns410ForExpiredApproval() {
         activeRun("running");
@@ -362,6 +213,7 @@ class ApprovalIntegrationTest extends AbstractIntegrationTest {
         assertEquals("expired", expired.getState());
         assertNotNull(expired.getDecidedAt());
     }
+
     @Test
     void decideReturns404ForUnknownApproval() {
         ResponseEntity<Map> response = noErrorClient().exchange(
@@ -372,12 +224,7 @@ class ApprovalIntegrationTest extends AbstractIntegrationTest {
         assertEquals(HttpStatus.NOT_FOUND, response.getStatusCode());
         assertEquals("APPROVAL_NOT_FOUND", response.getBody().get("code"));
     }
-    private HttpEntity<Map<String, Object>> authorizedBody(boolean approved) {
-        HttpHeaders headers = new HttpHeaders();
-        headers.setBearerAuth(authToken);
-        headers.setContentType(MediaType.APPLICATION_JSON);
-        return new HttpEntity<>(Map.of("decision", approved ? "once" : "reject"), headers);
-    }
+
     @Test
     void decideEnforcesOwnerBinding() {
         activeRun("running");
@@ -398,6 +245,7 @@ class ApprovalIntegrationTest extends AbstractIntegrationTest {
         assertEquals(HttpStatus.FORBIDDEN, response.getStatusCode());
         assertEquals("pending", approvalRepository.findById(UUID.fromString(requestId)).orElseThrow().getState());
     }
+
     @Test
     void decidePersistsTheApprovalWhenTheAgentRelayFails() {
         activeRun("running");
@@ -411,6 +259,7 @@ class ApprovalIntegrationTest extends AbstractIntegrationTest {
         assertEquals("approved", decided.getState());
         assertNotNull(decided.getDecidedAt());
     }
+
     @Test
     void retryDoesNotRewriteModeAtGrantAfterTheDurableDecision() {
         activeRun("running");
@@ -431,6 +280,7 @@ class ApprovalIntegrationTest extends AbstractIntegrationTest {
         assertEquals("manual", approvalRepository.findById(UUID.fromString(requestId)).orElseThrow()
                 .getModeAtGrant());
     }
+
     @Test
     void consumeApprovedGrantIsBoundToInvocationAndOneShot() {
         activeRun("running");
@@ -460,6 +310,7 @@ class ApprovalIntegrationTest extends AbstractIntegrationTest {
         assertFalse(approvalService.consumeApprovedGrant(
                 requestId, userId, workspaceId, sessionId, "write_file", body));
     }
+
     @Test
     void consumeRejectsLegacyRowWithoutV20GrantColumns() {
         activeRun("running");
@@ -482,6 +333,7 @@ class ApprovalIntegrationTest extends AbstractIntegrationTest {
                         + "\"params\":{\"name\":\"write_file\",\"arguments\":{\"path\":\"a.txt\"}},\"id\":1}"));
         assertNull(approvalRepository.findById(UUID.fromString(requestId)).orElseThrow().getGrantConsumedAt());
     }
+
     @Test
     void decideReturns400ForMalformedRequestId() {
         ResponseEntity<Map> response = noErrorClient().exchange(
@@ -490,6 +342,7 @@ class ApprovalIntegrationTest extends AbstractIntegrationTest {
         assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
         assertEquals("INVALID_REQUEST", response.getBody().get("code"));
     }
+
     @Test
     void decideRetriesDispatchUnknownWhenAgentRecovers() {
         activeRun("running");
@@ -513,6 +366,7 @@ class ApprovalIntegrationTest extends AbstractIntegrationTest {
         assertEquals("approved", saved.getState());
         assertNull(saved.getDispatchErrorCode());
     }
+
     @Test
     void retryClaimRefreshesRevisionGenerationAndScopeButKeepsTheFirstMode() {
         activeRun("running");
@@ -533,6 +387,7 @@ class ApprovalIntegrationTest extends AbstractIntegrationTest {
         assertEquals("manual", claimed.getModeAtGrant(),
                 "the first grant's mode must stay conservative across the retry");
     }
+
     @Test
     void retryAfterDispatchUnknownRefreshesTheGrantWindowAndStaysConsumable() {
         activeRun("running");
@@ -571,11 +426,7 @@ class ApprovalIntegrationTest extends AbstractIntegrationTest {
                         workspaceId, sessionId, "write_file", body),
                 "the retried grant must stay consumable under the decision-time revision");
     }
-    private ResponseEntity<Map> decideWithoutErrorHandling(String reqId, Map<String, Object> body) {
-        return noErrorClient().exchange(
-                baseUrl + "/api/v1/chat/approvals/" + reqId + "/decision",
-                HttpMethod.POST, new HttpEntity<>(body, authorizedHeaders()), Map.class);
-    }
+
     @Test
     void decideExpiresStaleDispatchUnknownApproval() {
         activeRun("running");
@@ -597,6 +448,7 @@ class ApprovalIntegrationTest extends AbstractIntegrationTest {
         assertEquals(HttpStatus.GONE, response.getStatusCode());
         assertEquals("expired", approvalRepository.findById(UUID.fromString(requestId)).orElseThrow().getState());
     }
+
     @Test
     void recordPendingRejectsDetailsBeyondAgentPreviewBound() {
         activeRun("running");
@@ -612,29 +464,7 @@ class ApprovalIntegrationTest extends AbstractIntegrationTest {
         assertEquals("AGENT_EVENT_INVALID", error.getCode());
         assertTrue(approvalRepository.findById(UUID.fromString(requestId)).isEmpty());
     }
-    private ChatApproval pendingToolApproval(String reqId, String tool, String run, String session,
-                                             String user, String workspace, Instant expiresAt) {
-        ChatApproval approval = new ChatApproval(
-                reqId,
-                run,
-                session,
-                user,
-                workspace,
-                tool,
-                "Execute " + tool,
-                "preview",
-                "pending",
-                expiresAt);
-        return approvalRepository.save(approval);
-    }
-    private ResponseEntity<Map> decideWithBody(String reqId, Map<String, Object> body) {
-        HttpHeaders headers = new HttpHeaders();
-        headers.setBearerAuth(authToken);
-        headers.setContentType(MediaType.APPLICATION_JSON);
-        return restClient.exchange(
-                baseUrl + "/api/v1/chat/approvals/" + reqId + "/decision",
-                HttpMethod.POST, new HttpEntity<>(body, headers), Map.class);
-    }
+
     @Test
     void sessionTierRecordsAnExactInvocationFingerprintInsteadOfACoarseRule() {
         activeRun("running");
@@ -660,6 +490,7 @@ class ApprovalIntegrationTest extends AbstractIntegrationTest {
         assertTrue(approvalService.tryReuseSessionGrant(sessionId, workspaceId, "write_file", body),
                 "the recorded fingerprint must authorize the same invocation at the gate");
     }
+
     @Test
     void gatePendingLookupIsIdempotentForTheSameInvocation() {
         activeRun("running");
@@ -680,6 +511,7 @@ class ApprovalIntegrationTest extends AbstractIntegrationTest {
         assertFalse(approvalService.tryReuseSessionGrant(sessionId, workspaceId, "write_file", body),
                 "a pending row without a session decision is not reusable");
     }
+
     @Test
     void savedTierWritesWorkspaceRuleAndApprovesRow() {
         activeRun("running");
@@ -698,6 +530,7 @@ class ApprovalIntegrationTest extends AbstractIntegrationTest {
                         .anyMatch(rule -> "write".equals(rule.getActionClass()) && "allow".equals(rule.getEffect())),
                 "saved tier must persist the workspace-layer allow rule");
     }
+
     @Test
     void rejectCarriesFeedbackToTheAgent() {
         activeRun("running");
@@ -711,6 +544,7 @@ class ApprovalIntegrationTest extends AbstractIntegrationTest {
                 "feedback must be forwarded to the Agent: " + AGENT_DECISION_BODY.get());
         assertTrue(AGENT_DECISION_BODY.get().contains("\"decision\":\"reject\""));
     }
+
     @Test
     void rejectPropagatesToOtherPendingRequestsOfTheSameSession() {
         activeRun("running");
@@ -725,6 +559,7 @@ class ApprovalIntegrationTest extends AbstractIntegrationTest {
         assertEquals("rejected", approvalRepository.findById(UUID.fromString(requestId)).orElseThrow().getState());
         assertEquals("rejected", approvalRepository.findById(UUID.fromString(otherId)).orElseThrow().getState());
     }
+
     @Test
     void savedTierRefusesUnclassifiedToolWithoutClaimingTheRow() {
         activeRun("running");
@@ -739,6 +574,7 @@ class ApprovalIntegrationTest extends AbstractIntegrationTest {
         assertEquals("TOOL_UNCLASSIFIED", response.getBody().get("code"));
         assertEquals("pending", approvalRepository.findById(UUID.fromString(requestId)).orElseThrow().getState());
     }
+
     @Test
     @SuppressWarnings("unchecked")
     void unknownToolCreatesOpaqueAskSnapshotAndOnlyOnceCanBeApproved() throws Exception {
@@ -766,6 +602,7 @@ class ApprovalIntegrationTest extends AbstractIntegrationTest {
         assertTrue(policyRuleRepository.findByLayerAndOwnerIdOrderByCreatedAtAscIdAsc("workspace", workspaceId)
                 .stream().noneMatch(rule -> "unclassified".equals(rule.getActionClass())));
     }
+
     @Test
     void pendingEndpointReturnsCountsScopedToUserAndSession() {
         activeRun("running");
@@ -800,11 +637,5 @@ class ApprovalIntegrationTest extends AbstractIntegrationTest {
         Map<String, Object> second = summaries.stream()
                 .filter(row -> otherSession.equals(row.get("sessionId"))).findFirst().orElseThrow();
         assertEquals(1, second.get("count"));
-    }
-    private HttpHeaders authorizedHeaders() {
-        HttpHeaders headers = new HttpHeaders();
-        headers.setBearerAuth(authToken);
-        headers.setContentType(MediaType.APPLICATION_JSON);
-        return headers;
     }
 }

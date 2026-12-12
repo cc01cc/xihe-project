@@ -11,7 +11,6 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
-import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -19,7 +18,7 @@ import java.util.Optional;
 
 @Component
 public class RuntimeCheckpointClient {
-    private static final Logger logger = LoggerFactory.getLogger(RuntimeCheckpointClient.class);
+    static final Logger logger = LoggerFactory.getLogger(RuntimeCheckpointClient.class);
     private static final Duration CONNECT_TIMEOUT = Duration.ofSeconds(3);
     private static final Duration CAPTURE_TIMEOUT = Duration.ofSeconds(12);
     private static final Duration PREVIEW_TIMEOUT = Duration.ofSeconds(12);
@@ -84,18 +83,21 @@ public class RuntimeCheckpointClient {
     private final HttpClient httpClient = HttpClient.newBuilder()
             .connectTimeout(CONNECT_TIMEOUT)
             .build();
-    private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
+    static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
     private final String runtimeUrl;
+    private RuntimeCheckpointClientSupport support;
     private final String serviceToken;
     public RuntimeCheckpointClient(
             @Value("${cp.mcp.runtime-url:http://localhost:12633}") String runtimeUrl,
             @Value("${cp.runtime-inbound-token:}") String serviceToken) {
         this.runtimeUrl = runtimeUrl;
+        this.support = new RuntimeCheckpointClientSupport(
+                this);
         this.serviceToken = serviceToken;
     }
     public CaptureResult capture(String workspaceId, String rootId, String runId, String actor,
                                  String callId, boolean abnormal) {
-        if (isBlank(workspaceId) || isBlank(rootId) || isBlank(runId)) {
+        if (RuntimeCheckpointClientSupport.isBlank(workspaceId) || RuntimeCheckpointClientSupport.isBlank(rootId) || RuntimeCheckpointClientSupport.isBlank(runId)) {
             return transportCapture(runId, "invalid_request");
         }
         Map<String, Object> payload = new LinkedHashMap<>();
@@ -110,31 +112,31 @@ public class RuntimeCheckpointClient {
             int status = response.statusCode();
             if (status == 400) {
                 return new CaptureResult(Outcome.INVALID_REQUEST, runId, false, null, null, null,
-                        null, List.of(), List.of(), null, errorReason(status, response.body()));
+                        null, List.of(), List.of(), null, RuntimeCheckpointClientSupport.errorReason(status, response.body()));
             }
             if (status == 404) {
                 return new CaptureResult(Outcome.NOT_FOUND, runId, false, null, null, null,
-                        null, List.of(), List.of(), null, errorReason(status, response.body()));
+                        null, List.of(), List.of(), null, RuntimeCheckpointClientSupport.errorReason(status, response.body()));
             }
             if (status == 503) {
                 return new CaptureResult(Outcome.UNAVAILABLE, runId, false, null, null, null,
-                        null, List.of(), List.of(), null, errorReason(status, response.body()));
+                        null, List.of(), List.of(), null, RuntimeCheckpointClientSupport.errorReason(status, response.body()));
             }
             if (status / 100 != 2) {
                 return new CaptureResult(Outcome.TRANSPORT, runId, false, null, null, null,
-                        null, List.of(), List.of(), null, errorReason(status, response.body()));
+                        null, List.of(), List.of(), null, RuntimeCheckpointClientSupport.errorReason(status, response.body()));
             }
-            Map<String, Object> body = parseBody(response.body());
+            Map<String, Object> body = support.parseBody(response.body());
             return new CaptureResult(Outcome.OK,
-                    stringValue(body, "runId") == null ? runId : stringValue(body, "runId"),
+                    RuntimeCheckpointClientSupport.stringValue(body, "runId") == null ? runId : RuntimeCheckpointClientSupport.stringValue(body, "runId"),
                     Boolean.TRUE.equals(body.get("noChange")),
-                    stringValue(body, "sliceRef"), stringValue(body, "commit"),
-                    stringValue(body, "capturedAt"), stringValue(body, "state"),
-                    parseChangedFiles(body.get("changedFiles")),
-                    parseStringList(body.get("opaqueNestedRepos")),
-                    stringValue(body, "predecessor"), null,
-                    stringValue(body, "rootId"),
-                    parseStringList(body.get("nestedRepos")));
+                    RuntimeCheckpointClientSupport.stringValue(body, "sliceRef"), RuntimeCheckpointClientSupport.stringValue(body, "commit"),
+                    RuntimeCheckpointClientSupport.stringValue(body, "capturedAt"), RuntimeCheckpointClientSupport.stringValue(body, "state"),
+                    RuntimeCheckpointClientSupport.parseChangedFiles(body.get("changedFiles")),
+                    RuntimeCheckpointClientSupport.parseStringList(body.get("opaqueNestedRepos")),
+                    RuntimeCheckpointClientSupport.stringValue(body, "predecessor"), null,
+                    RuntimeCheckpointClientSupport.stringValue(body, "rootId"),
+                    RuntimeCheckpointClientSupport.parseStringList(body.get("nestedRepos")));
         } catch (Exception e) {
             logger.warn("[LIFECYCLE] service=cp event=runtime_checkpoint_capture_unreachable workspaceId={} runId={} error={}",
                     workspaceId, runId, e.getMessage());
@@ -142,7 +144,7 @@ public class RuntimeCheckpointClient {
         }
     }
     public GcResult gc(String workspaceId) {
-        if (isBlank(workspaceId)) {
+        if (RuntimeCheckpointClientSupport.isBlank(workspaceId)) {
             return new GcResult(Outcome.TRANSPORT, Map.of(), "invalid_request");
         }
         String url = baseUrl(workspaceId) + "/gc";
@@ -150,11 +152,11 @@ public class RuntimeCheckpointClient {
             HttpResponse<String> response = send("gc", url, Map.of(), GC_TIMEOUT);
             int status = response.statusCode();
             if (status / 100 != 2) {
-                return new GcResult(Outcome.TRANSPORT, Map.of(), errorReason(status, response.body()));
+                return new GcResult(Outcome.TRANSPORT, Map.of(), RuntimeCheckpointClientSupport.errorReason(status, response.body()));
             }
-            Map<String, Object> body = parseBody(response.body());
+            Map<String, Object> body = support.parseBody(response.body());
             Map<String, Object> counts = body.get("counts") instanceof Map<?, ?> nested
-                    ? toObjectMap(nested) : body;
+                    ? RuntimeCheckpointClientSupport.toObjectMap(nested) : body;
             return new GcResult(Outcome.OK, counts, null);
         } catch (Exception e) {
             logger.warn("[LIFECYCLE] service=cp event=runtime_checkpoint_gc_unreachable workspaceId={} error={}",
@@ -163,7 +165,7 @@ public class RuntimeCheckpointClient {
         }
     }
     public CleanupResult cleanup(String workspaceId, List<String> rootIds) {
-        if (isBlank(workspaceId)) {
+        if (RuntimeCheckpointClientSupport.isBlank(workspaceId)) {
             return new CleanupResult(Outcome.INVALID_REQUEST, false, "invalid_request", Map.of());
         }
         String url = baseUrl(workspaceId) + "/cleanup";
@@ -172,14 +174,14 @@ public class RuntimeCheckpointClient {
         try {
             HttpResponse<String> response = send("cleanup", url, payload, CLEANUP_TIMEOUT);
             int status = response.statusCode();
-            Map<String, Object> problem = status / 100 == 2 ? Map.of() : parseBody(response.body());
+            Map<String, Object> problem = status / 100 == 2 ? Map.of() : support.parseBody(response.body());
             if (status / 100 != 2) {
                 Outcome outcome = status == 409
-                        && "CHECKPOINT_BUSY".equals(stringValue(problem, "code"))
-                        ? Outcome.CLEANUP_BUSY : failureOutcome(status, problem);
-                return new CleanupResult(outcome, false, errorReason(status, response.body()), problem);
+                        && "CHECKPOINT_BUSY".equals(RuntimeCheckpointClientSupport.stringValue(problem, "code"))
+                        ? Outcome.CLEANUP_BUSY : RuntimeCheckpointClientSupport.failureOutcome(status, problem);
+                return new CleanupResult(outcome, false, RuntimeCheckpointClientSupport.errorReason(status, response.body()), problem);
             }
-            Map<String, Object> body = parseBody(response.body());
+            Map<String, Object> body = support.parseBody(response.body());
             return new CleanupResult(Outcome.OK, Boolean.TRUE.equals(body.get("removed")), null, Map.of());
         } catch (Exception e) {
             logger.warn("[LIFECYCLE] service=cp event=runtime_checkpoint_cleanup_unreachable "
@@ -188,7 +190,7 @@ public class RuntimeCheckpointClient {
         }
     }
     public RevertPreview previewRevert(String workspaceId, String rootId, String sliceRef) {
-        if (isBlank(workspaceId) || isBlank(rootId) || isBlank(sliceRef)) {
+        if (RuntimeCheckpointClientSupport.isBlank(workspaceId) || RuntimeCheckpointClientSupport.isBlank(rootId) || RuntimeCheckpointClientSupport.isBlank(sliceRef)) {
             return transportPreview("invalid_request");
         }
         String url = baseUrl(workspaceId) + "/revert/preview";
@@ -199,15 +201,15 @@ public class RuntimeCheckpointClient {
             HttpResponse<String> response = send("revert_preview", url, payload, PREVIEW_TIMEOUT);
             int status = response.statusCode();
             if (status / 100 != 2) {
-                Map<String, Object> problem = parseBody(response.body());
-                return new RevertPreview(failureOutcome(status, problem), null, null, List.of(),
-                        false, problem, errorReason(status, response.body()), List.of());
+                Map<String, Object> problem = support.parseBody(response.body());
+                return new RevertPreview(RuntimeCheckpointClientSupport.failureOutcome(status, problem), null, null, List.of(),
+                        false, problem, RuntimeCheckpointClientSupport.errorReason(status, response.body()), List.of());
             }
-            Map<String, Object> body = parseBody(response.body());
-            return new RevertPreview(Outcome.OK, stringValue(body, "sliceRef"),
-                    parsePreviewCounts(body.get("counts")), parsePreviewEntries(body.get("entries")),
+            Map<String, Object> body = support.parseBody(response.body());
+            return new RevertPreview(Outcome.OK, RuntimeCheckpointClientSupport.stringValue(body, "sliceRef"),
+                    RuntimeCheckpointClientSupport.parsePreviewCounts(body.get("counts")), RuntimeCheckpointClientSupport.parsePreviewEntries(body.get("entries")),
                     Boolean.TRUE.equals(body.get("truncated")), Map.of(), null,
-                    parseNestedRepoAffected(body.get("nestedRepoAffected")));
+                    support.parseNestedRepoAffected(body.get("nestedRepoAffected")));
         } catch (Exception e) {
             logger.warn("[LIFECYCLE] service=cp event=runtime_checkpoint_revert_preview_unreachable "
                             + "workspaceId={} sliceRef={} error={}",
@@ -218,8 +220,8 @@ public class RuntimeCheckpointClient {
     public RevertResult revert(String workspaceId, String rootId, String sliceRef,
                                List<String> acknowledgeTypeChanges, boolean force,
                                List<String> acknowledgeNestedRepos) {
-        if (isBlank(workspaceId) || isBlank(rootId) || isBlank(sliceRef)) {
-            return transportRevert("invalid_request");
+        if (RuntimeCheckpointClientSupport.isBlank(workspaceId) || RuntimeCheckpointClientSupport.isBlank(rootId) || RuntimeCheckpointClientSupport.isBlank(sliceRef)) {
+            return support.transportRevert("invalid_request");
         }
         String url = baseUrl(workspaceId) + "/revert";
         Map<String, Object> payload = new LinkedHashMap<>();
@@ -237,28 +239,29 @@ public class RuntimeCheckpointClient {
             HttpResponse<String> response = send("revert_execute", url, payload, REVERT_TIMEOUT);
             int status = response.statusCode();
             if (status / 100 != 2) {
-                Map<String, Object> problem = parseBody(response.body());
-                return new RevertResult(failureOutcome(status, problem), null, null, List.of(), 0L,
-                        List.of(), List.of(), problem, errorReason(status, response.body()));
+                Map<String, Object> problem = support.parseBody(response.body());
+                return new RevertResult(RuntimeCheckpointClientSupport.failureOutcome(status, problem), null, null, List.of(), 0L,
+                        List.of(), List.of(), problem, RuntimeCheckpointClientSupport.errorReason(status, response.body()));
             }
-            Map<String, Object> body = parseBody(response.body());
-            return new RevertResult(Outcome.OK, stringValue(body, "sliceRef"),
-                    parseExecuteCounts(body.get("counts")), parseExecuteEntries(body.get("entries")),
-                    longValue(body.get("durationMs")), parseStringList(body.get("suspects")),
-                    parseNestedRepoAffected(body.get("nestedRepoAffected")), Map.of(), null);
+            Map<String, Object> body = support.parseBody(response.body());
+            return new RevertResult(Outcome.OK, RuntimeCheckpointClientSupport.stringValue(body, "sliceRef"),
+                    RuntimeCheckpointClientSupport.parseExecuteCounts(body.get("counts")), RuntimeCheckpointClientSupport.parseExecuteEntries(body.get("entries")),
+                    RuntimeCheckpointClientSupport.longValue(body.get("durationMs")), RuntimeCheckpointClientSupport.parseStringList(body.get("suspects")),
+                    support.parseNestedRepoAffected(body.get("nestedRepoAffected")), Map.of(), null);
         } catch (Exception e) {
             logger.warn("[LIFECYCLE] service=cp event=runtime_checkpoint_revert_unreachable "
                             + "workspaceId={} sliceRef={} error={}",
                     workspaceId, sliceRef, e.getMessage());
-            return transportRevert("unreachable");
+            return support.transportRevert("unreachable");
         }
     }
     public BlobResult checkpointBlob(String workspaceId, String rootId, String sliceRef, String path) {
-        if (isBlank(workspaceId) || isBlank(rootId) || isBlank(sliceRef) || isBlank(path)) {
+        if (RuntimeCheckpointClientSupport.isBlank(workspaceId) || RuntimeCheckpointClientSupport.isBlank(rootId)
+                || RuntimeCheckpointClientSupport.isBlank(sliceRef) || RuntimeCheckpointClientSupport.isBlank(path)) {
             return new BlobResult(Outcome.INVALID_REQUEST, path, sliceRef, null, "invalid_request", Map.of());
         }
-        String url = baseUrl(workspaceId) + "/blob?sliceRef=" + encodeQuery(sliceRef)
-                + "&path=" + encodeQuery(path) + "&rootId=" + encodeQuery(rootId);
+        String url = baseUrl(workspaceId) + "/blob?sliceRef=" + RuntimeCheckpointClientSupport.encodeQuery(sliceRef)
+                + "&path=" + RuntimeCheckpointClientSupport.encodeQuery(path) + "&rootId=" + RuntimeCheckpointClientSupport.encodeQuery(rootId);
         try {
             HttpRequest request = HttpRequest.newBuilder()
                     .uri(URI.create(url))
@@ -272,9 +275,9 @@ public class RuntimeCheckpointClient {
             if (status / 100 == 2) {
                 return new BlobResult(Outcome.OK, path, sliceRef, response.body(), null, Map.of());
             }
-            Map<String, Object> problem = parseBody(response.body());
-            return new BlobResult(failureOutcome(status, problem), path, sliceRef, null,
-                    errorReason(status, response.body()), problem);
+            Map<String, Object> problem = support.parseBody(response.body());
+            return new BlobResult(RuntimeCheckpointClientSupport.failureOutcome(status, problem), path, sliceRef, null,
+                    RuntimeCheckpointClientSupport.errorReason(status, response.body()), problem);
         } catch (Exception e) {
             logger.warn("[LIFECYCLE] service=cp event=runtime_checkpoint_blob_unreachable "
                             + "workspaceId={} sliceRef={} error={}",
@@ -283,7 +286,7 @@ public class RuntimeCheckpointClient {
         }
     }
     public GitStatusResult workspaceGitStatus(String workspaceId) {
-        if (isBlank(workspaceId)) {
+        if (RuntimeCheckpointClientSupport.isBlank(workspaceId)) {
             return new GitStatusResult(Outcome.INVALID_REQUEST, false, List.of(), "invalid_request");
         }
         String url = runtimeUrl + "/internal/v1/runtime/workspaces/" + workspaceId + "/git-status";
@@ -298,13 +301,13 @@ public class RuntimeCheckpointClient {
             HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
             int status = response.statusCode();
             if (status / 100 != 2) {
-                Map<String, Object> problem = parseBody(response.body());
-                return new GitStatusResult(failureOutcome(status, problem), false, List.of(),
-                        errorReason(status, response.body()));
+                Map<String, Object> problem = support.parseBody(response.body());
+                return new GitStatusResult(RuntimeCheckpointClientSupport.failureOutcome(status, problem), false, List.of(),
+                        RuntimeCheckpointClientSupport.errorReason(status, response.body()));
             }
-            Map<String, Object> body = parseBody(response.body());
+            Map<String, Object> body = support.parseBody(response.body());
             return new GitStatusResult(Outcome.OK, Boolean.TRUE.equals(body.get("isRepository")),
-                    parseGitStatusEntries(body.get("entries")), null);
+                    RuntimeCheckpointClientSupport.parseGitStatusEntries(body.get("entries")), null);
         } catch (Exception e) {
             logger.warn("[LIFECYCLE] service=cp event=runtime_git_status_unreachable workspaceId={} error={}",
                     workspaceId, e.getMessage());
@@ -312,7 +315,7 @@ public class RuntimeCheckpointClient {
         }
     }
     public GitDiffResult workspaceGitDiff(String workspaceId, List<String> paths) {
-        if (isBlank(workspaceId)) {
+        if (RuntimeCheckpointClientSupport.isBlank(workspaceId)) {
             return new GitDiffResult(Outcome.INVALID_REQUEST, false, null, false, 0, "invalid_request");
         }
         String url = runtimeUrl + "/internal/v1/runtime/workspaces/" + workspaceId + "/git-diff"
@@ -328,15 +331,15 @@ public class RuntimeCheckpointClient {
             HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
             int status = response.statusCode();
             if (status / 100 != 2) {
-                Map<String, Object> problem = parseBody(response.body());
-                return new GitDiffResult(failureOutcome(status, problem), false, null, false, 0,
-                        errorReason(status, response.body()));
+                Map<String, Object> problem = support.parseBody(response.body());
+                return new GitDiffResult(RuntimeCheckpointClientSupport.failureOutcome(status, problem), false, null, false, 0,
+                        RuntimeCheckpointClientSupport.errorReason(status, response.body()));
             }
-            Map<String, Object> body = parseBody(response.body());
+            Map<String, Object> body = support.parseBody(response.body());
             Object rawPatch = body.get("patch");
             return new GitDiffResult(Outcome.OK, Boolean.TRUE.equals(body.get("isRepository")),
                     rawPatch instanceof String patch ? patch : "", Boolean.TRUE.equals(body.get("truncated")),
-                    intValue(body.get("patchBytes")), null);
+                    RuntimeCheckpointClientSupport.intValue(body.get("patchBytes")), null);
         } catch (Exception e) {
             logger.warn("[LIFECYCLE] service=cp event=runtime_git_diff_unreachable workspaceId={} error={}",
                     workspaceId, e.getMessage());
@@ -344,7 +347,7 @@ public class RuntimeCheckpointClient {
         }
     }
     public GitLogResult workspaceGitLog(String workspaceId, int limit, List<String> paths, String range) {
-        if (isBlank(workspaceId)) {
+        if (RuntimeCheckpointClientSupport.isBlank(workspaceId)) {
             return new GitLogResult(Outcome.INVALID_REQUEST, false, List.of(), false, "invalid_request");
         }
         String url = runtimeUrl + "/internal/v1/runtime/workspaces/" + workspaceId + "/git-log"
@@ -360,13 +363,13 @@ public class RuntimeCheckpointClient {
             HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
             int status = response.statusCode();
             if (status / 100 != 2) {
-                Map<String, Object> problem = parseBody(response.body());
-                return new GitLogResult(failureOutcome(status, problem), false, List.of(), false,
-                        errorReason(status, response.body()));
+                Map<String, Object> problem = support.parseBody(response.body());
+                return new GitLogResult(RuntimeCheckpointClientSupport.failureOutcome(status, problem), false, List.of(), false,
+                        RuntimeCheckpointClientSupport.errorReason(status, response.body()));
             }
-            Map<String, Object> body = parseBody(response.body());
+            Map<String, Object> body = support.parseBody(response.body());
             return new GitLogResult(Outcome.OK, Boolean.TRUE.equals(body.get("isRepository")),
-                    parseGitLogEntries(body.get("entries")),
+                    RuntimeCheckpointClientSupport.parseGitLogEntries(body.get("entries")),
                     Boolean.TRUE.equals(body.get("truncated")), null);
         } catch (Exception e) {
             logger.warn("[LIFECYCLE] service=cp event=runtime_git_log_unreachable workspaceId={} error={}",
@@ -380,20 +383,20 @@ public class RuntimeCheckpointClient {
             query.append("limit=").append(limit);
         }
         if (range != null && !range.isBlank()) {
-            query.append(query.isEmpty() ? "" : "&").append("range=").append(encodeQuery(range));
+            query.append(query.isEmpty() ? "" : "&").append("range=").append(RuntimeCheckpointClientSupport.encodeQuery(range));
         }
         if (paths != null) {
             for (String path : paths) {
-                if (isBlank(path)) {
+                if (RuntimeCheckpointClientSupport.isBlank(path)) {
                     continue;
                 }
-                query.append(query.isEmpty() ? "" : "&").append("path=").append(encodeQuery(path));
+                query.append(query.isEmpty() ? "" : "&").append("path=").append(RuntimeCheckpointClientSupport.encodeQuery(path));
             }
         }
         return query.isEmpty() ? "" : "?" + query;
     }
     public Optional<List<NestedRepoItem>> nestedReposProbe(String workspaceId) {
-        if (isBlank(workspaceId)) {
+        if (RuntimeCheckpointClientSupport.isBlank(workspaceId)) {
             return Optional.empty();
         }
         String url = runtimeUrl + "/internal/v1/runtime/workspaces/" + workspaceId + "/nested-repos";
@@ -412,7 +415,7 @@ public class RuntimeCheckpointClient {
                 return Optional.empty();
             }
             List<NestedRepoItem> items = OBJECT_MAPPER.convertValue(
-                    parseBody(response.body()).get("items"),
+                    support.parseBody(response.body()).get("items"),
                     new TypeReference<List<NestedRepoItem>>() {});
             return items == null ? Optional.empty() : Optional.of(items);
         } catch (Exception e) {
@@ -422,7 +425,7 @@ public class RuntimeCheckpointClient {
         }
     }
     public Optional<List<NestedRepoItem>> classifyNestedRepos(String workspaceId, List<String> paths) {
-        if (isBlank(workspaceId) || paths == null || paths.isEmpty()) {
+        if (RuntimeCheckpointClientSupport.isBlank(workspaceId) || paths == null || paths.isEmpty()) {
             return Optional.empty();
         }
         String url = runtimeUrl + "/internal/v1/runtime/workspaces/" + workspaceId + "/nested-repos/classify";
@@ -444,7 +447,7 @@ public class RuntimeCheckpointClient {
                 return Optional.empty();
             }
             List<NestedRepoItem> items = OBJECT_MAPPER.convertValue(
-                    parseBody(response.body()).get("items"),
+                    support.parseBody(response.body()).get("items"),
                     new TypeReference<List<NestedRepoItem>>() {});
             return items == null ? Optional.empty() : Optional.of(items);
         } catch (Exception e) {
@@ -480,211 +483,5 @@ public class RuntimeCheckpointClient {
     private RevertPreview transportPreview(String reason) {
         return new RevertPreview(Outcome.TRANSPORT, null, null, List.of(), false, Map.of(), reason,
                 List.of());
-    }
-    private RevertResult transportRevert(String reason) {
-        return new RevertResult(Outcome.TRANSPORT, null, null, List.of(), 0L, List.of(), List.of(),
-                Map.of(), reason);
-    }
-    private List<NestedRepoAffected> parseNestedRepoAffected(Object raw) {
-        if (!(raw instanceof List<?> items)) {
-            return List.of();
-        }
-        List<NestedRepoAffected> parsed = new ArrayList<>();
-        for (Object item : items) {
-            if (!(item instanceof Map<?, ?> map)) {
-                continue;
-            }
-            parsed.add(new NestedRepoAffected(
-                    map.get("repoPath") == null ? "" : String.valueOf(map.get("repoPath")),
-                    map.get("kind") == null ? "" : String.valueOf(map.get("kind")),
-                    Boolean.TRUE.equals(map.get("dirty")),
-                    Boolean.TRUE.equals(map.get("headMoved"))));
-        }
-        return parsed;
-    }
-    private static Outcome failureOutcome(int status, Map<String, Object> problem) {
-        if (status == 404) {
-            return Outcome.NOT_FOUND;
-        }
-        if (status == 400) {
-            return Outcome.INVALID_REQUEST;
-        }
-        if (status == 409) {
-            String code = stringValue(problem, "code");
-            if (code == null) {
-                return Outcome.TRANSPORT;
-            }
-            return switch (code) {
-                case "CHECKPOINT_NOT_SEALED" -> Outcome.NOT_SEALED;
-                case "CHECKPOINT_TYPE_CHANGES_UNACKNOWLEDGED" -> Outcome.TYPE_CHANGES_UNACKNOWLEDGED;
-                case "CHECKPOINT_RESTORE_LOCKED" -> Outcome.RESTORE_LOCKED;
-                case "NESTED_REPO_DIRTY" -> Outcome.NESTED_REPO_DIRTY;
-                case "NESTED_REPO_UNCONFIRMED" -> Outcome.NESTED_REPO_UNCONFIRMED;
-                default -> Outcome.TRANSPORT;
-            };
-        }
-        if (status == 413) {
-            return Outcome.TOO_LARGE;
-        }
-        if (status == 503) {
-            return Outcome.UNAVAILABLE;
-        }
-        return Outcome.TRANSPORT;
-    }
-    private static PreviewCounts parsePreviewCounts(Object raw) {
-        if (!(raw instanceof Map<?, ?> map)) {
-            return new PreviewCounts(0, 0, 0);
-        }
-        return new PreviewCounts(intValue(map.get("restore")), intValue(map.get("delete")),
-                intValue(map.get("typeConflict")));
-    }
-    private static ExecuteCounts parseExecuteCounts(Object raw) {
-        if (!(raw instanceof Map<?, ?> map)) {
-            return new ExecuteCounts(0, 0, 0);
-        }
-        return new ExecuteCounts(intValue(map.get("restored")), intValue(map.get("deleted")),
-                intValue(map.get("failed")));
-    }
-    private static List<PreviewEntry> parsePreviewEntries(Object raw) {
-        if (!(raw instanceof List<?> list)) {
-            return List.of();
-        }
-        List<PreviewEntry> entries = new ArrayList<>();
-        for (Object item : list) {
-            if (item instanceof Map<?, ?> map) {
-                entries.add(new PreviewEntry(asString(map.get("path")), asString(map.get("action")),
-                        asString(map.get("state")), asString(map.get("reason"))));
-            }
-        }
-        return List.copyOf(entries);
-    }
-    private static List<ExecuteEntry> parseExecuteEntries(Object raw) {
-        if (!(raw instanceof List<?> list)) {
-            return List.of();
-        }
-        List<ExecuteEntry> entries = new ArrayList<>();
-        for (Object item : list) {
-            if (item instanceof Map<?, ?> map) {
-                entries.add(new ExecuteEntry(asString(map.get("path")), asString(map.get("outcome")),
-                        asString(map.get("reason"))));
-            }
-        }
-        return List.copyOf(entries);
-    }
-    private static List<GitStatusEntry> parseGitStatusEntries(Object raw) {
-        if (!(raw instanceof List<?> list)) {
-            return List.of();
-        }
-        List<GitStatusEntry> entries = new ArrayList<>();
-        for (Object item : list) {
-            if (item instanceof Map<?, ?> map) {
-                String status = asString(map.get("status"));
-                String path = asString(map.get("path"));
-                if (status != null || path != null) {
-                    entries.add(new GitStatusEntry(status, path));
-                }
-            }
-        }
-        return List.copyOf(entries);
-    }
-    private static List<GitLogEntry> parseGitLogEntries(Object raw) {
-        if (!(raw instanceof List<?> list)) {
-            return List.of();
-        }
-        List<GitLogEntry> entries = new ArrayList<>();
-        for (Object item : list) {
-            if (item instanceof Map<?, ?> map) {
-                Map<String, Object> entry = toObjectMap(map);
-                Object subject = entry.get("subject");
-                entries.add(new GitLogEntry(
-                        asString(entry.get("hash")), asString(entry.get("shortHash")),
-                        asString(entry.get("author")), asString(entry.get("committedAt")),
-                        subject instanceof String text ? text : null));
-            }
-        }
-        return List.copyOf(entries);
-    }
-    private static List<String> parseStringList(Object raw) {
-        if (!(raw instanceof List<?> list)) {
-            return List.of();
-        }
-        List<String> values = new ArrayList<>();
-        for (Object item : list) {
-            String value = asString(item);
-            if (value != null) {
-                values.add(value);
-            }
-        }
-        return List.copyOf(values);
-    }
-    private static int intValue(Object raw) {
-        return raw instanceof Number number ? number.intValue() : 0;
-    }
-    private static long longValue(Object raw) {
-        return raw instanceof Number number ? number.longValue() : 0L;
-    }
-    private static String encodeQuery(String value) {
-        return java.net.URLEncoder.encode(value, java.nio.charset.StandardCharsets.UTF_8)
-                .replace("+", "%20");
-    }
-    private static String errorReason(int status, String body) {
-        try {
-            Map<String, Object> parsed = OBJECT_MAPPER.readValue(
-                    body == null || body.isBlank() ? "{}" : body,
-                    new TypeReference<Map<String, Object>>() {});
-            Object reason = parsed.get("reason");
-            if (reason instanceof String value && !value.isBlank()) {
-                return value;
-            }
-            Object code = parsed.get("code");
-            if (code instanceof String value && !value.isBlank()) {
-                return value;
-            }
-        } catch (Exception e) {
-            logger.debug("[LIFECYCLE] service=cp event=runtime_checkpoint_error_reason_unparsable "
-                    + "status={} failureType={}", status, e.getClass().getName());
-        }
-        return "http_" + status;
-    }
-    private Map<String, Object> parseBody(String body) {
-        try {
-            if (body == null || body.isBlank()) {
-                return Map.of();
-            }
-            return OBJECT_MAPPER.readValue(body, new TypeReference<Map<String, Object>>() {});
-        } catch (Exception e) {
-            logger.warn("[LIFECYCLE] service=cp event=runtime_checkpoint_body_unparsable error={}", e.getMessage());
-            return Map.of();
-        }
-    }
-    private static List<ChangedFile> parseChangedFiles(Object raw) {
-        if (!(raw instanceof List<?> list)) {
-            return List.of();
-        }
-        List<ChangedFile> files = new ArrayList<>();
-        for (Object item : list) {
-            if (item instanceof Map<?, ?> map) {
-                String status = asString(map.get("status"));
-                String path = asString(map.get("path"));
-                if (status != null || path != null) {
-                    files.add(new ChangedFile(status, path));
-                }
-            }
-        }
-        return List.copyOf(files);
-    }
-    private static Map<String, Object> toObjectMap(Map<?, ?> raw) {
-        Map<String, Object> mapped = new LinkedHashMap<>();
-        raw.forEach((key, value) -> mapped.put(String.valueOf(key), value));
-        return mapped;
-    }
-    private static String stringValue(Map<String, Object> body, String key) {
-        return asString(body.get(key));
-    }
-    private static String asString(Object value) {
-        return value instanceof String text && !text.isBlank() ? text : null;
-    }
-    private static boolean isBlank(String value) {
-        return value == null || value.isBlank();
     }
 }
