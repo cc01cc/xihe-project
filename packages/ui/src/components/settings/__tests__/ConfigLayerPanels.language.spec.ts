@@ -11,11 +11,11 @@ import { DOMAIN_LABEL_KEY } from "../../../lib/settingsIa";
 import { applyLocale } from "../../../i18n/locale";
 
 /**
- * task-125（D-899，方案 B）ConfigLayerPanels 的三处拦截：
- *   1. handleSave 把 user-preference.language 从 CP payload 剥离，走 settings.setLanguage；
- *   2. 剥离后 payload 为空 ⇒ 跳过 putLayerConfig（空 PUT 有清库语义风险）；
- *   3. handleReset("language") = setLanguage(DEFAULT_LOCALE)，不写 CP；
- *   以及 entriesFor 薄皮肤：面板显示的 language = settings.language（不从 CP 读）。
+ * ConfigLayerPanels 的三处拦截：
+ *  1. handleSave 把 user-preference.language 从 CP payload 剥离，走 settings.setLanguage；
+ *  2. 剥离后 payload 为空 ⇒ 跳过 putLayerConfig（空 PUT 有清库语义风险）；
+ *  3. handleReset("language") = setLanguage(DEFAULT_LOCALE)，不写 CP；
+ *  以及 entriesFor 薄皮肤：面板显示的 language = settings.language（不从 CP 读）。
  *
  * ConfigDomainPanel 用桩替代：reka Select 的下拉交互 jsdom 覆盖不了
  * （AGENTS：交互行为用 Playwright 验证），本 spec 只锁父组件的拦截逻辑，
@@ -83,7 +83,7 @@ async function mountPanels() {
     return { wrapper, config, settings, putSpy };
 }
 
-describe("ConfigLayerPanels user-preference.language（task-125 方案 B）", () => {
+describe("ConfigLayerPanels user-preference.language", () => {
     beforeEach(() => {
         localStorage.clear();
         mockFetch();
@@ -141,7 +141,7 @@ describe("ConfigLayerPanels user-preference.language（task-125 方案 B）", ()
 });
 
 // ---------------------------------------------------------------------------
-// task-47：域名词条必须在**渲染/调用时**求值（原 setup 期 `const domainLabels = { … t(…) }`
+// 域名词条必须在**渲染/调用时**求值（原 setup 期 `const domainLabels = { … t(…) }`
 // 一次求值 ⇒ 切语言后 toast 出现「用户偏好 Saved」这种混合文案）。
 // 期望值一律由 `DOMAIN_LABEL_KEY`（唯一 key 表）+ locale message 现算，**不写死任何文案**。
 // ---------------------------------------------------------------------------
@@ -167,7 +167,7 @@ const CJK = /[\u3400-\u9fff\uf900-\ufaff]/;
 /** 拉丁字母：中文界面里出现域名词条算混语言（「已保存」等中文文案本身不含拉丁字母）。 */
 const LATIN = /[A-Za-z]/;
 
-describe("ConfigLayerPanels 域名文案随语言重算（task-47）", () => {
+describe("ConfigLayerPanels 域名文案随语言重算", () => {
     beforeEach(() => {
         localStorage.clear();
         mockFetch();

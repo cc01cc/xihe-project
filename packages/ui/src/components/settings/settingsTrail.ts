@@ -2,7 +2,7 @@ import { inject, onUnmounted, toValue, watchEffect } from "vue";
 import type { InjectionKey, MaybeRefOrGetter } from "vue";
 
 /**
- * task-153：设置区面包屑的「动态尾段」注入点。
+ * 设置区面包屑的「动态尾段」注入点。
  *
  * <p>为什么不是 route.meta：末段里含**运行时数据**（主体名 / 主体 id），元数据是静态表，
  * 塞进去就得让 router 依赖 api，且刷新/深链时会先渲染出错的段。所以由 SettingsLayout
@@ -27,13 +27,13 @@ export type SettingsTrailSetter = (trail: SettingsTrail | null) => void;
 export const SETTINGS_TRAIL_KEY: InjectionKey<SettingsTrailSetter> = Symbol("xihe-settings-trail");
 
 /**
- * 页面侧使用方式（task-153）：把运行时段写进设置区面包屑，卸载时清空。
+ * 页面侧使用方式：把运行时段写进设置区面包屑，卸载时清空。
  *
  * <pre>
- * useSettingsTrail(() => [
- *     { label: t("agentBindings.crumbSubjects"), to: "/members" },
- *     { label: displayName.value },
- *     { label: t("agentBindings.crumbBindings") },
+ * useSettingsTrail(=> [
+ *  { label: t("agentBindings.crumbSubjects"), to: "/members" },
+ *  { label: displayName.value },
+ *  { label: t("agentBindings.crumbBindings") },
  * ]);
  * </pre>
  *

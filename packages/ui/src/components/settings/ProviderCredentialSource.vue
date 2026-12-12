@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * task-1402（Q1）+ task-1401（P2）：连接弹窗的「密钥来源」块。
+ * （Q1）+ （P2）：连接弹窗的「密钥来源」块。
  *
  * <p><b>为什么搬出行</b>：`ProviderHub.vue` 的行数与字节**正好等于** `file-size-baseline.json`
  * 的基线（2832 / 146240），ratchet 只许变小，且超 error 阈值的条目 `--write-baseline` 一律拒写
@@ -43,7 +43,7 @@ const props = defineProps<{
     /** 候选凭据加载失败原文；空串 = 无错误。 */
     optionsError: string;
     readonly?: boolean;
-    /** task-1470：内联密钥独立保存进行中。 */
+    /** 内联密钥独立保存进行中。 */
     saving?: boolean;
 }>();
 

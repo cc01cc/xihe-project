@@ -7,14 +7,14 @@ import { i18n } from "../../../i18n";
 import { useConfigStore } from "../../../stores/config";
 
 /**
- * task-285 判据 ② 的**后半句**（Lead 2026-11-13 裁定要的可算读数）：
+ *  判据 ② 的**后半句**（Lead 2026-11-13 裁定要的可算读数）：
  * 「不改 ⇒ 深度相等 ⇒ 返回 null ⇒ **不发 PUT 也不报「已保存」**」。
  *
  * <p>为什么只测「没发请求」不够：只做到不发请求、成功 toast 照弹，用户会看到「已保存」
  * 而实际一个字节都没变 —— 那是假信号，比报错更糟（报错至少可追）。所以两个读数必须同时为 0。
  *</p>
  *
- * <p>为什么必须有正例（第二个用例）：`expect(toast.success).not.toHaveBeenCalled()` 在
+ * <p>为什么必须有正例（第二个用例）：`expect(toast.success).not.toHaveBeenCalled` 在
  * 「spy 根本没接上」「面板根本没挂载」时也会通过 —— **零触发通过是空断言**。正例证明这条
  * 通路真的会打请求、真的会弹提示，反例的 0 才有意义。</p>
  */
@@ -77,7 +77,7 @@ async function mountContextPolicy() {
 }
 
 async function clickSave(wrapper: Awaited<ReturnType<typeof mountContextPolicy>>["wrapper"]) {
-    // task-1411：合并域页面同时挂模板/按模型覆盖面板，按文案找会命中别人的保存按钮；
+    // 合并域页面同时挂模板/按模型覆盖面板，按文案找会命中别人的保存按钮；
     // 直接点名 ConfigDomainPanel 的 testid（`config-save-<domain>`）。
     const button = wrapper.find('[data-testid="config-save-model-config"]');
     expect(button.exists(), "找不到 ConfigDomainPanel 的保存按钮").toBe(true);
@@ -96,7 +96,7 @@ function contextPolicyPut(calls: FetchCall[]): FetchCall[] {
     );
 }
 
-describe("model-config「不改就不写」的两个读数（task-285 判据 ②）", () => {
+describe("model-config「不改就不写」的两个读数", () => {
     beforeEach(() => {
         vi.restoreAllMocks();
         vi.mocked(toast.success).mockClear();

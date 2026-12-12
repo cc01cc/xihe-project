@@ -3,8 +3,8 @@ import { ApiError } from "../../../composables/api";
 import { presetErrorMessage } from "../roleErrorMessages";
 
 /**
- * task-855：授权预设/绑定错误统一「本地化文案 + （CODE）」。
- * CP 的 Problem `detail` 只作诊断，不回到用户面（BL-288 detail-first 已撤销）。
+ * 授权预设/绑定错误统一「本地化文案 + （CODE）」。
+ * CP 的 Problem `detail` 只作诊断，不回到用户面。
  */
 const t = (key: string) => `copy:${key}`;
 
@@ -12,7 +12,7 @@ function apiError(code: string, detail?: string): ApiError {
     return new ApiError({ status: 409, code, requestId: "req-1", detail });
 }
 
-describe("presetErrorMessage (task-855)", () => {
+describe("presetErrorMessage", () => {
     it("never surfaces the Problem detail, even when it names offending atoms", () => {
         const text = presetErrorMessage(
             apiError(

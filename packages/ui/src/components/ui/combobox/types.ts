@@ -1,4 +1,4 @@
-/** task-152：>8 项选择器的选项形状（SearchableCombobox 用）。 */
+/** >8 项选择器的选项形状（SearchableCombobox 用）。 */
 export interface SearchableComboboxOption {
     /** 不能是空串：reka 用空串表示「清空选择」。 */
     value: string;

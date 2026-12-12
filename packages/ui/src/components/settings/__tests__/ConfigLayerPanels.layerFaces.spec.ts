@@ -8,12 +8,12 @@ import ConfigLayerPanels from "../ConfigLayerPanels.vue";
 import { useConfigStore } from "../../../stores/config";
 
 /**
- * task-2167 ui lane：从**已移除的死页** `views/settings/ConfigSettings.spec.ts` 迁来的
+ *  ui lane：从已下线的页级 spec `views/settings/ConfigSettings.spec.ts` 迁来的
  * 层×键读面断言（缺哪条迁哪条，不搬整套页级壳）。
  *
  * <p>为什么迁：死页只证明了「旧 tabbed 页能用」，而它背后真正在产的是
  * `ConfigLayerPanels` 的**逐键层属**语义 —— 实例专属键落到下层必须**可见 + 禁用 + 徽标**
- * （PLAN-0752 design §5.1「隐藏会让用户以为没有这项」），env 覆盖必须锁定值且与输入互斥。
+ * 且 env 覆盖必须锁定值且与输入互斥。
  * 这两条在全仓此前只有死页在断言；删页不迁就是静默丢守卫。</p>
  *
  * <p>已由现居 spec 覆盖、**不重复迁**的条目见票面：
@@ -29,7 +29,7 @@ const i18n = createI18n({
             ...realMessages.en,
             settings: {
                 ...(realMessages.en.settings as Record<string, unknown>),
-                // ConfigDomainPanel 只在锁定时读这两串；缺键会让 t() 原样回显裸键。
+                // ConfigDomainPanel 只在锁定时读这两串；缺键会让 t 原样回显裸键。
                 configSourceEnv: "env",
                 envLockedHint: "env override",
                 adminLockedBadge: "Admin locked",
@@ -156,7 +156,7 @@ describe("ConfigLayerPanels 层×键读面（迁自死页 ConfigSettings.spec）
 
     it("用户层：实例专属键保留为只读行 + 「仅实例层」徽标（不静默消失）", async () => {
         const wrapper = await mountAgentConfig("user");
-        // 值键与硬上限都要能取到行：隐藏会让用户以为没有这项（PLAN-0752 design §5.1）。
+        // 值键与硬上限都要能取到行：隐藏会让用户以为没有这项。
         expect(wrapper.find('[data-testid="config-field-agent-config-runMaxTurns"]').exists()).toBe(
             true,
         );
@@ -253,7 +253,7 @@ describe("ConfigLayerPanels 层×键读面（迁自死页 ConfigSettings.spec）
         for (const failMeta of [false, true]) {
             const wrapper = await mountModelConfig({ failMeta });
             expect(wrapper.find('[data-testid="provider-partition"]').exists()).toBe(true);
-            // WUI-004 / WUI-2164：模板编辑器只在资源区；设置页不得回退成第二编辑器或迁移卡。
+            // 模板编辑器只在资源区；设置页不得回退成第二编辑器或迁移卡。
             expect(wrapper.find('[data-testid="model-config-panel"]').exists()).toBe(false);
             expect(wrapper.find('[data-testid="model-templates-moved"]').exists()).toBe(false);
             wrapper.unmount();

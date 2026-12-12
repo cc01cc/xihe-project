@@ -15,7 +15,7 @@ const delegatedProps = reactiveOmit(props, "class");
 const forwardedProps = useForwardProps(delegatedProps);
 
 /**
- * task-152：条目文本单行截断（truncate），并用原生 title 兜底显示全文。
+ * 条目文本单行截断（truncate），并用原生 title 兜底显示全文。
  * 兜底只在**调用方没传 title** 时生效：那时 title 取实际渲染文本（异步渲染的选项文本也跟着更新）。
  * 调用方自己给了 title 就以它为准，并且**不建 MutationObserver**（按需观察，避免每个条目无条件挂 observer）。
  */

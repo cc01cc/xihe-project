@@ -79,7 +79,7 @@ afterEach(() => {
     wrappers = [];
 });
 
-describe("CredentialCreateDialog (PLAN-0498 T1.2)", () => {
+describe("CredentialCreateDialog", () => {
     it("creates a token credential with the entered fields", async () => {
         mockedApi.createCredential.mockResolvedValue({ id: "cred-1" } as never);
 
@@ -127,7 +127,7 @@ describe("CredentialCreateDialog (PLAN-0498 T1.2)", () => {
         await nextTick();
 
         expect(mockedApi.createCredential).not.toHaveBeenCalled();
-        // PLAN-0753 M2: client-side rules surface per-field, server errors stay on the generic node.
+        // client-side rules surface per-field, server errors stay on the generic node.
         expect(bodyEl('[data-testid="credentials-create-label-error"]')?.textContent).toContain(
             "名称",
         );

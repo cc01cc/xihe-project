@@ -7,7 +7,7 @@ import type { ConfigKeyMeta } from "../../../stores/config";
 import { messages as realMessages } from "@/i18n";
 
 /**
- * task-31（用户复审「我改了用户层配置，实例层看不出被覆盖」）：实例层「被个人层覆盖」徽标。
+ * 实例层「被个人层覆盖」徽标。
  *
  * <p>契约（`docs/api/openapi.yaml:3093-3094`）：`ConfigKeyMeta` 没有覆盖人字段，做法是
  * 「用 `layer=user` 检测覆盖」⇒ 徽标只能 UI 侧比对 instance 原始行与 user 原始行派生。
@@ -15,7 +15,7 @@ import { messages as realMessages } from "@/i18n";
  * ① user 层有该键 ⇒ 徽标出现 + 点它跳到用户层同一条目（`/settings/user/<domain>#<key>`）；
  * ② user 层**没有**该键 ⇒ 不出现（不是恒显示）；
  * ③ user 层**未加载**（`userEntries === undefined`）⇒ 不出现 —— 把"不知道"画成"没有覆盖"
- *    正是本卡要消灭的假阴性；④ 非实例层 / 无用户层路由的实例专属域 ⇒ 不出现。</p>
+ *  正是本卡要消灭的假阴性；④ 非实例层 / 无用户层路由的实例专属域 ⇒ 不出现。</p>
  */
 
 const i18n = createI18n({
@@ -78,7 +78,7 @@ async function mountPanel(options: {
     });
     await flushPromises();
     // 字段行只在域卡**展开后**才渲染（v-if）—— 不展开就断言"没有徽标"是假阴性。
-    // task-225 起默认展开 ⇒ 只有「字段行还不在 DOM 里」时才点一次（两态都可断言）。
+    // 默认展开 ⇒ 只有「字段行还不在 DOM 里」时才点一次（两态都可断言）。
     const toggle = wrapper.find("button");
     if (!wrapper.find('[data-testid^="config-field-"]').exists() && toggle.exists()) {
         await toggle.trigger("click");
@@ -91,7 +91,7 @@ afterEach(() => {
     document.body.innerHTML = "";
 });
 
-describe("ConfigDomainPanel 实例层·被个人层覆盖（task-31）", () => {
+describe("ConfigDomainPanel 实例层·被个人层覆盖", () => {
     it("user 层有该键 ⇒ 徽标出现，且点它跳到用户层同一条目", async () => {
         const { wrapper, router } = await mountPanel({ userEntries: { topK: "5" } });
         const badge = wrapper.find(`[data-testid="config-user-override-rag-topK"]`);

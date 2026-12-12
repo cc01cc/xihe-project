@@ -5,7 +5,7 @@ import { ApiError } from "../../../composables/api";
 import SettingsErrorSurface from "../SettingsErrorSurface.vue";
 
 /**
- * task-168（F-18）：设置区统一错误面。两类形态——
+ * 设置区统一错误面。两类形态——
  * ① 404 / MOCK_ENDPOINT_MISSING ⇒ 后端缺口（虚线卡 + 解释弹窗）；
  * ② 其余错误 ⇒ 本地化文案 + 可选重试出口。
  * 共同硬约束：任何形态都不得把原始负载（detail / code / mock 标记 / HTTP 状态原文）渲染进页面。
@@ -22,7 +22,7 @@ function mountSurface(cause: unknown, extra: { retry?: () => void; message?: str
     });
 }
 
-describe("SettingsErrorSurface（task-168 / F-18）", () => {
+describe("SettingsErrorSurface", () => {
     it("404 渲染后端缺口态（缺口徽标 + 解释弹窗），不渲染原始负载", async () => {
         const w = mountSurface(apiError(404, "NOT_FOUND", "API error 404"));
 

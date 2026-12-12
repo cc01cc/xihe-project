@@ -12,13 +12,13 @@ import InstanceCredentialsPanel from "../InstanceCredentialsPanel.vue";
 import type * as instanceResourcesModule from "../../../services/instanceResources";
 
 /**
- * task-165：实例层「凭据」面板。
+ * 实例层「凭据」面板。
  *
  * <p>锁三件事：①管理员看到的是**真列表**（渲染出行与计数，不是只有标题）；
  * ②非管理员拿到 **403 卡片**（`settings-atom-denied`）而**不是**信息条，且**一个请求都不发**；
  * ③空态有出口（`instance-credentials-empty-create`）——「空态没有出口」是用户点名的老毛病。</p>
  *
- * <p>task-69：鉴权面是**两件**——能力位（CP list 面的门，`InstanceCredentialController.java:61`）
+ * <p>：鉴权面是**两件**——能力位（CP list 面的门，`InstanceCredentialController.java:61`）
  * 与动作原子（CP 写面的第二道门，`CredentialAdminService.java:277`）。桩按 CP 守卫的形状给，
  * 不按组件内部变量名给；挂真 store 只会引入与判据无关的 `/auth/me` 取数噪音。</p>
  */
@@ -190,7 +190,7 @@ describe("InstanceCredentialsPanel", () => {
 
         // 注意：vendor `AlertDialogAction` 点下即关闭（先 `update:open(false)` 再派发 click），
         // 所以这里断言的是「确认后端点被调用」，不依赖弹窗仍然开着。
-        // 机器判据（钉 reka 陷阱，D-1008/task-165 §vendor）：确认按钮**不能**是
+        // 机器判据：确认按钮**不能**是
         // vendor `AlertDialogAction` —— 它点下即无条件关闭，先派发 update:open(false) 把动作对象
         // 清空，再派发我们的 click ⇒ 异步删除永远打不出去。本断言用 data-slot 认人：
         // 若有人把普通 Button 换回 AlertDialogAction，这里立刻红（不必等到"点了没反应"）：
@@ -207,7 +207,7 @@ describe("InstanceCredentialsPanel", () => {
         wrapper.unmount();
     });
     /**
-     * task-176：**标题层级不跳级**。资源页不走域页的 `SettingsDomainView`（域页才渲染 `h2`），
+     * **标题层级不跳级**。资源页不走域页的 `SettingsDomainView`（域页才渲染 `h2`），
      * 所以面板分节标题曾经是 `h3` ⇒ 屏幕/读屏读出来是 `h1（实例配置）→ h3（凭据）`，**跳过 h2**。
      * 判据用**整页序列**（层标题 h1 + 面板分节标题），不是"标题只有一个"：
      * 期望 `["H1", "H2"]`；改前是 `["H1", "H3"]` ⇒ 必红。

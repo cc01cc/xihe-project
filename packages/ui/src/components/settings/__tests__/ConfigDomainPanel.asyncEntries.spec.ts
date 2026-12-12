@@ -5,7 +5,7 @@ import { createMemoryHistory, createRouter } from "vue-router";
 import ConfigDomainPanel, { type DomainField } from "../ConfigDomainPanel.vue";
 
 /**
- * task-464（D-1317，cp-2 task-462 诊断 85d3ec4d3）：**草稿必须跟着异步到达的 entries 走**。
+ * **草稿必须跟着异步到达的 entries 走**。
  *
  * <p>缺陷机制（五环，逐环可核）：① 域卡容器是 `v-show`（`SettingsDomainView:373`）⇒ 面板**立即挂载**，
  * 早于 `loadLayerDomains` 的异步取数；② 草稿 `editing` 只由 `watch(expanded, {immediate:true})` 初始化一次
@@ -19,8 +19,8 @@ import ConfigDomainPanel, { type DomainField } from "../ConfigDomainPanel.vue";
  * **草稿的真出口是 save 载荷**（`handleSave:507-515` 过滤空串），所以「草稿有没有同步」用
  * 「点保存发出去的 body」钉，既确定又是用户真会遇到的后果。</p>
  *
- * <p>同时钉两个**不许被这次修复破坏**的既有语义：① task-74：不覆盖未保存编辑（`handleReset:517-523`
- * 的乐观清空也不许被 entries 到达复活）；② task-121：面板卸载↔取数自持循环 —— 本修复只写本地草稿、
+ * <p>同时钉两个**不许被这次修复破坏**的既有语义：①不覆盖未保存编辑（`handleReset:517-523`
+ * 的乐观清空也不许被 entries 到达复活）；②面板卸载↔取数自持循环 —— 本修复只写本地草稿、
  * 不 emit、不触发取数，且容器仍是 `v-show`（不改回 `v-if`）。</p>
  */
 
@@ -93,7 +93,7 @@ async function saveBody(wrapper: ReturnType<typeof mountPanel>) {
     return emitted![emitted!.length - 1][0];
 }
 
-describe("ConfigDomainPanel 草稿跟随异步 entries（task-464 / D-1317）", () => {
+describe("ConfigDomainPanel 草稿跟随异步 entries", () => {
     it("挂载时 entries 为空、取数后到达 ⇒ select 草稿同步（save 载荷带上 mode）", async () => {
         const wrapper = mountPanel({});
         expect(await saveBody(wrapper)).toEqual({});
@@ -118,7 +118,7 @@ describe("ConfigDomainPanel 草稿跟随异步 entries（task-464 / D-1317）", 
         ).toBe("hello");
     });
 
-    it("不覆盖未保存编辑（task-74）：用户改过的键保留，其它键照常同步", async () => {
+    it("不覆盖未保存编辑：用户改过的键保留，其它键照常同步", async () => {
         const wrapper = mountPanel({ mode: "auto", note: "server" });
         await wrapper
             .find('[data-testid="config-text-approval-policy-note"]')
@@ -133,7 +133,7 @@ describe("ConfigDomainPanel 草稿跟随异步 entries（task-464 / D-1317）", 
         expect(await saveBody(wrapper)).toEqual({ mode: "manual", note: "user-typed" });
     });
 
-    it("重置后 entries 到达不复活旧值（task-74 B1 的乐观清空不被推翻）", async () => {
+    it("重置后 entries 到达不复活旧值", async () => {
         const wrapper = mountPanel({ chunkSize: "1234" });
         const reset = wrapper.findAll("button").find((b) => b.text().includes("↺"));
         expect(reset, "实例层应有逐键 ↺").toBeDefined();

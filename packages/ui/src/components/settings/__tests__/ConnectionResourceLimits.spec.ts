@@ -52,7 +52,7 @@ function mountLimits(options: { connection?: ProviderConnection | null; readonly
     return { wrapper, emitted };
 }
 
-describe("PLAN-0622 ConnectionResourceLimits", () => {
+describe("ConnectionResourceLimits", () => {
     it("renders the configured limits of the connection being edited", async () => {
         const { wrapper } = mountLimits({
             connection: connection({

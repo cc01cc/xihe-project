@@ -6,12 +6,12 @@ import { i18n } from "../../../i18n";
 import AgentPrincipalGovernanceSummary from "../AgentPrincipalGovernanceSummary.vue";
 
 /**
- * task-1986 — 治理摘要的判据，只钉会静默翻车的契约：
- *   1. 真实端点：治理读面必须带 `workspaceId`，并且四档策略/数据分区来自单条主体读面；
- *   2. 不可读会话仍计数但不泄露标题，run 摘要只来自服务端给的那几个字段；
- *   3. 403 是权限结论、读失败是故障，两者不合并成一个空态；
- *   4. break-glass 入口只由真实 `action:AGENT_OWNER_BREAK_GLASS` 出现；
- *      没有逐资源读取端点时，不伪造「已获准」，也不发请求。
+ *  — 治理摘要的判据，只钉会静默翻车的契约：
+ *  1. 真实端点：治理读面必须带 `workspaceId`，并且四档策略/数据分区来自单条主体读面；
+ *  2. 不可读会话仍计数但不泄露标题，run 摘要只来自服务端给的那几个字段；
+ *  3. 403 是权限结论、读失败是故障，两者不合并成一个空态；
+ *  4. break-glass 入口只由真实 `action:AGENT_OWNER_BREAK_GLASS` 出现；
+ *  没有逐资源读取端点时，不伪造「已获准」，也不发请求。
  */
 
 vi.mock("../../../composables/api", async (importOriginal) => {
@@ -173,7 +173,7 @@ beforeEach(() => {
     ] as never);
 });
 
-describe("AgentPrincipalGovernanceSummary（task-1986）", () => {
+describe("AgentPrincipalGovernanceSummary", () => {
     it("治理读面带 workspaceId；四档策略与分区来自单条主体读面", async () => {
         const wrapper = mountSummary();
         await flushPromises();

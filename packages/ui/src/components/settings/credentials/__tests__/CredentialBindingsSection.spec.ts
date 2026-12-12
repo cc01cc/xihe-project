@@ -47,7 +47,7 @@ async function mountSection(): Promise<VueWrapper> {
 beforeEach(() => {
     vi.clearAllMocks();
     mockedApi.listWorkspaces.mockResolvedValue([{ id: "ws-1", name: "Workspace One" }] as never);
-    // PLAN-0622（CP `13e54cad`）：item 用 `permissionsSnapshot` 且 `source` 必填。
+    // item 用 `permissionsSnapshot` 且 `source` 必填。
     // 注意：这里 mock 的是 **api 客户端边界**（`api.getWorkspaceAgents` 已经解包成数组），
     // `{agents:[…]}` 信封由 `composables/__tests__/api.spec.ts` 用真实 fetch mock 断言。
     mockedApi.getWorkspaceAgents.mockResolvedValue([
@@ -91,7 +91,7 @@ afterEach(() => {
     wrappers = [];
 });
 
-describe("CredentialBindingsSection (PLAN-0498 T2.2)", () => {
+describe("CredentialBindingsSection", () => {
     it("lists workspace agents and marks the already bound principal", async () => {
         const wrapper = await mountSection();
         await setSelectValue(wrapper, '[data-testid="credential-bind-workspace"]', "ws-1");
@@ -102,7 +102,7 @@ describe("CredentialBindingsSection (PLAN-0498 T2.2)", () => {
         expect(wrapper.findAll('[data-testid="credential-bind-bound"]')).toHaveLength(1);
     });
 
-    // task-417 P1-6：「已绑定」由 permissionsSnapshot 判定，而快照是 CP 存的上限文档、不是实时求值
+    //  P1-6：「已绑定」由 permissionsSnapshot 判定，而快照是 CP 存的上限文档、不是实时求值
     // 结果（真源 resolveCapFor 无公开读面），角色授权（grant）那条轴也不在快照里 ⇒ 判据来源必须写明。
     // 本用例只钉「说清楚了」+「语义没变」，不改绑定/解绑行为（那两条写面只动工作区 cap）。
     it("states that the bound badge is judged from the cap snapshot, not live authority", async () => {

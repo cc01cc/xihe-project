@@ -1,4 +1,4 @@
-/** task-1494：注册 / 编辑共用表单的提交载荷（与 CP `InstanceMcpServerUpsert` 对齐）。 */
+/** 注册 / 编辑共用表单的提交载荷（与 CP `InstanceMcpServerUpsert` 对齐）。 */
 export interface InstanceMcpFormPayload {
     name: string;
     transport: string;

@@ -51,7 +51,7 @@ export function adapterLabel(t: Translate, provider: ProviderDefinition): string
 }
 
 export function pickerGroupLabel(t: Translate, provider: ProviderDefinition): string {
-    // PLAN-0364 M4：按协议族（catalog adapter）一级分组，未来可加组（如 Anthropic）。
+    // 按协议族（catalog adapter）一级分组，未来可加组（如 Anthropic）。
     if (provider.adapter === "openai-compatible") return t("settings.providerHub.groupOpenAi");
     if (provider.adapter === "native-litellm") return t("settings.providerHub.groupNative");
     return t("settings.providerHub.groupLocal");
@@ -66,7 +66,7 @@ export function templateOptionLabel(item: TemplateOption): string {
 }
 
 /**
- * D-2034：MVP 只暴露 `system` / `direct` 两档，缺省（null）按 `system` 解析。
+ * MVP 只暴露 `system` / `direct` 两档，缺省（null）按 `system` 解析。
  *
  * <p>`proxy:<key>` 注册表值只在后 MVP 出现；MVP 表单没有对应入口，因此这里收敛到
  * `system` 展示，保存行为仍由 CP 的 `validateProviderConnectionSelection` 复核。</p>

@@ -4,7 +4,7 @@ import { useI18n } from "vue-i18n";
 import { Switch } from "../ui/switch";
 
 /**
- * task-1921: explicit opt-in for the decision-guard advice surface.
+ * explicit opt-in for the decision-guard advice surface.
  *
  * <p>The hooks document has no session/workspace/instance scope field and no DECIDE_ON_BEHALF
  * action. This component therefore shows exactly what the write can do (one fixed ADVISE pair)

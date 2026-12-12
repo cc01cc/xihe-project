@@ -27,7 +27,7 @@ import {
 } from "./skillImport";
 
 /**
- * task-167 · 实例层「导入技能」对话框（技能定义的**唯一写面**）。
+ *  · 实例层「导入技能」对话框（技能定义的**唯一写面**）。
  *
  * <p>契约事实（`docs/api/openapi.yaml` 的 `importSkills`）：请求体是 **JSON 批**
  * `{definitionScope, skills[]}`（≤64 条），不是 zip/md 上传 —— 所以这里给的是「选一个 .json
@@ -36,11 +36,11 @@ import {
  *
  * <p>三条错误口径：</p>
  * <ul>
- *   <li><b>请求级失败</b>（整批 400/403/401）走 {@link mapSkillImportError} 的 i18n 映射，每条都给
- *       「下一步能做什么」；**CP 的英文 `detail` 只进 logger，不上屏**。</li>
- *   <li><b>逐条拒绝</b>（`rejected[].code`）用同一张码表渲染，且明写「批里其它条目已生效」——
- *       否则用户会以为整批没导进去，重复提交。</li>
- *   <li><b>本地预检</b>产生的码与 CP 稳定枚举同名同译（见 `skillImport.ts`），不另造一套说法。</li>
+ *  <li><b>请求级失败</b>（整批 400/403/401）走 {@link mapSkillImportError} 的 i18n 映射，每条都给
+ *  「下一步能做什么」；**CP 的英文 `detail` 只进 logger，不上屏**。</li>
+ *  <li><b>逐条拒绝</b>（`rejected[].code`）用同一张码表渲染，且明写「批里其它条目已生效」——
+ *  否则用户会以为整批没导进去，重复提交。</li>
+ *  <li><b>本地预检</b>产生的码与 CP 稳定枚举同名同译（见 `skillImport.ts`），不另造一套说法。</li>
  * </ul>
  *
  * <p>依赖注入：`submit` 由调用方给（面板传 `api.importSkillDefinitions`；预览页传 mock），
@@ -71,7 +71,7 @@ const targetScope = computed<SkillImportTargetScope>(() => props.scope ?? "insta
  * 一律不填 —— 服务端算，客户端塞了也会被忽略。
  *
  * <p>作用域随页面层走：个人层样例写 `{"type":"user"}`（**没有 id 字段** —— 归属人由服务端从
- * 登录态取，见 P-189-1），并且**不出现 `trusted`**（个人层带这个键整批 400）。</p>
+ * 登录态取），并且**不出现 `trusted`**（个人层带这个键整批 400）。</p>
  */
 const jsonSample = computed(() =>
     [
@@ -182,8 +182,8 @@ const rejectedRows = computed(() =>
 <template>
     <Dialog :open="open" @update:open="(next: boolean) => emit('update:open', next)">
         <!-- 宽度取 4xl：JSON 批是逐行结构，窄框折行会让人以为自己写错（12 号图实测 385px 时几乎每行都折）。 -->
-        <!-- task-190：JSON 批面板实测 736px 超出 1280×720 视口 16px（臂 A 形态）。补 BaseModal 同款形态约束：
-             max-h-[85vh] + overflow-y-auto（超长批可滚）。形态约束不等于可达性证明（task-173 裁定）。 -->
+        <!-- JSON 批面板实测 736px 超出 1280×720 视口 16px（臂 A 形态）。补 BaseModal 同款形态约束：
+             max-h-[85vh] + overflow-y-auto（超长批可滚）。形态约束不等于可达性证明。 -->
         <DialogContent
             width="workbench"
             data-testid="skills-import-dialog"
@@ -353,7 +353,7 @@ const rejectedRows = computed(() =>
                             }}
                         </p>
                         <!--
-                            task-61（同批 D-1879）：错误码**不再出现在正文**，只挪进折叠区。
+                            错误码**不再出现在正文**，只挪进折叠区。
 
                             ① 判据见 packages/ui/AGENTS.md §错误面 —— 新错误面的三件事：可读文案在 +
                                **不含错误码** + 不含 `API error \d+`。码本身是报障凭据，所以是**折叠**不是删除。

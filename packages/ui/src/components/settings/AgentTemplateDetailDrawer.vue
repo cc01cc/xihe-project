@@ -25,7 +25,7 @@ import {
 } from "../ui/dialog";
 
 /**
- * task-2074: read-only template detail drawer.
+ * read-only template detail drawer.
  *
  * <p>Three read faces already exist in CP and the UI client:
  * `GET /agent-templates/{id}`, `/{id}/versions`, `/{id}/references`. This drawer is the first

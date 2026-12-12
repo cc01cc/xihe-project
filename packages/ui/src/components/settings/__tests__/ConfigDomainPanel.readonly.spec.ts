@@ -9,7 +9,7 @@ import { i18n } from "../../../i18n";
 import type { ConfigKeyMeta } from "../../../stores/config";
 
 /**
- * task-23 / P2-6：JSON 长值在**只读态**不许单行截断。
+ * P2-6：JSON 长值在**只读态**不许单行截断。
  *
  * 为什么这条要单独立 spec：可编辑态本来就是 `<textarea rows="3">`（实测 74 px），
  * 缺陷只在 `readonly`（整域只读 / 实例专属键落到下层）时的取值 span —— 而那一路
@@ -52,14 +52,14 @@ async function mountReadonly(schema: DomainField[], entries: Record<string, stri
         },
         global: { plugins: [i18n, router] },
     });
-    // task-225 起域卡默认展开 ⇒ 字段行挂载即渲染；这里只为旧形态（字段行缺失）兜底点一次。
+    // 域卡默认展开 ⇒ 字段行挂载即渲染；这里只为旧形态（字段行缺失）兜底点一次。
     if (!wrapper.find('[data-testid^="config-field-"]').exists()) {
         await wrapper.find("button").trigger("click");
     }
     return wrapper;
 }
 
-describe("ConfigDomainPanel 只读长值（task-23 P2-6）", () => {
+describe("ConfigDomainPanel 只读长值", () => {
     it("JSON 字段的只读取值换行显示，不再 truncate", async () => {
         const wrapper = await mountReadonly(
             [
@@ -79,7 +79,7 @@ describe("ConfigDomainPanel 只读长值（task-23 P2-6）", () => {
         expect(classes).toContain("whitespace-pre-wrap");
         expect(classes).toContain("break-all");
         expect(classes).toContain("overflow-y-auto");
-        // task-337 R1 起：只读态**也**是缩进态（task-23 当时断言的「不格式化」已作废 —— 见下方 R1 用例）。
+        //  R1 起：只读态**也**是缩进态。
         expect(value!.text()).toContain('"keepRecentMessages": 12');
         wrapper.unmount();
     });
@@ -99,15 +99,15 @@ describe("ConfigDomainPanel 只读长值（task-23 P2-6）", () => {
 });
 
 /**
- * **task-337（R1）：只读态的 JSON 也要格式化，且只影响显示。**
+ * **（R1）：只读态的 JSON 也要格式化，且只影响显示。**
  *
  * 为什么单独立一节：格式化此前只发生在 `JsonFieldEditor`（可编辑态）里，只读分支渲染的是原文 span
- * ⇒ 「整域只读」时单行 JSON 仍是一行长文本。这条由 task-337 补（task-216 只做前提核查、未改源码）。
+ * ⇒ 「整域只读」时单行 JSON 仍是一行长文本。这条由 补。
  *
  * 两条判据都要钉（Lead 给的理由，照抄）：
  * 1. **只读显示是缩进态**；
  * 2. **`editing` 草稿逐字节不变** —— 只钉 ① 会掩盖「顺手改了草稿」，而草稿一变，用户一保存
- *    就把格式化写回数据库。
+ *  就把格式化写回数据库。
  *
  * 三种只读来源（整域只读 / 层只读 / 无权限）**各自给读数**：它们在代码里不是同一个分支 ——
  * 整域只读走 span，层只读与无权限仍渲染禁用控件走 `JsonFieldEditor` ⇒ 一种绿不代表三种绿。
@@ -158,8 +158,8 @@ function findSaveButton(wrapper: ReturnType<typeof mount>) {
     return wrapper.findAll("button").find((item) => item.text() === SAVE_LABEL);
 }
 
-describe("task-337 R1 · 只读来源二：层只读（实例专属键落到下层）", () => {
-    it("显示已格式化（task-286 既有），且该键不进 save 载荷", async () => {
+describe("R1 · 只读来源二：层只读（实例专属键落到下层）", () => {
+    it("显示已格式化，且该键不进 save 载荷", async () => {
         // 层只读的真实开关是 **schema 的 instanceOnly**（非实例层里 meta 根本没有这些键：
         // 见 ConfigDomainPanel 的 isInstanceOnlyField 注释 —— CP 对非实例层直接 continue）。
         const wrapper = await mountPanel({
@@ -171,7 +171,7 @@ describe("task-337 R1 · 只读来源二：层只读（实例专属键落到下�
 
         // 读数 1：走**禁用控件**这条路（不是 span）—— 与「整域只读」不是同一分支。
         expect(wrapper.find(JSON_HOST).exists()).toBe(true);
-        // 读数 2：文档已是缩进态（task-286 的 seedOnce），不是本卡新增的能力。
+        // 读数 2：文档已是缩进态，不是本卡新增的能力。
         expect(jsonDocText(wrapper, JSON_TESTID)).toBe(EXPECTED_PRETTY);
         // 读数 3（判据 ② 的边界，**如实登记**）：这条路的草稿是被 seed 改过的 —— 既有行为、非本卡引入。
         // 钉住它是为了让「按层推导出只读」不会悄悄退化成「不格式化」。
@@ -187,7 +187,7 @@ describe("task-337 R1 · 只读来源二：层只读（实例专属键落到下�
     });
 });
 
-describe("task-337 R1 · 只读来源三：无权限（meta.writable=false）", () => {
+describe("R1 · 只读来源三：无权限（meta.writable=false）", () => {
     it("显示已格式化，且该键不进 save 载荷", async () => {
         const wrapper = await mountPanel({
             layer: "instance",
@@ -208,7 +208,7 @@ describe("task-337 R1 · 只读来源三：无权限（meta.writable=false）", 
     });
 });
 
-describe("task-337 R1 · 只读来源一：整域只读（本卡补的那条）", () => {
+describe("R1 · 只读来源一：整域只读（本卡补的那条）", () => {
     it("显示为缩进态；entries 逐字节不变、无保存动作", async () => {
         const wrapper = await mountReadonly(
             [{ key: "defaults", label: "压缩默认值（JSON）", type: "json" }],

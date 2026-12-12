@@ -1,29 +1,29 @@
 /**
- * 机器判据：对话框宽度**只能来自档位表**（task-137；机制成因见 task-98 的注释与 evidence）。
+ * 机器判据：对话框宽度**只能来自档位表**。
  *
- * <p><b>为什么是「只能来自档位表」而不是「必须带 sm: 对家」</b>：task-98 只拦住了「裸 `max-w-*` 缺
+ * <p><b>为什么是「只能来自档位表」而不是「必须带 sm: 对家」</b>： 只拦住了「裸 `max-w-*` 缺
  * `sm:` 对家」这个形态，结果是 20 个调用点各自拼 `max-w-md sm:max-w-md` / `max-w-4xl sm:max-w-4xl`
  * 四套刻度，宽度照样被 vendor 默认值（`sm:max-w-sm`=384px）语言化地压回窄档 —— 用户看到的就是
- * 「弹窗都非常窄」（task-137 的全量盘点在 `internal/A03-xihe/evidence/2026-11-20-dialog-width-scale`）。
+ * 「弹窗都非常窄」。
  * 换成档位后，调用点只说**语义**：`<DialogContent width="config">`，class 里不再出现任何宽度 token；
  * 宽度只有一处可改（`dialogWidths.ts`）。</p>
  *
  * <p><b>三条规则</b>：</p>
  * <ol>
- *   <li><b>硬判（红）</b>：宽度类元素（`<DialogContent>` / `<AlertDialogContent>` /
- *       `<DialogScrollContent>`，含 kebab 拼法）的静态 class 里不得出现 `max-w-*` / `sm:max-w-*`
- *       宽度 token（白名单只留真正的布局值：`max-w-full` / `max-w-none` / `max-w-[calc(100%-2rem)]`）。</li>
- *   <li><b>硬判（红）</b>：`width` 属性若写成静态字符串，必须是档位表里的值（`confirm`/`form`/`config`/`workbench`）。</li>
- *   <li><b>report-only（永不红）</b>：静态判不了的调用点（`:class` 动态拼宽度、`width` 是表达式）记为
- *       「未归档」，只在测试输出里报警 —— 让新调用点漏登记时**看得见**，但不拿静态不可判当缺陷。
- *       真正拦回归的是规则 1（宽度 token 一律不许出现），它可静态判、无豁免表。</li>
+ *  <li><b>硬判（红）</b>：宽度类元素（`<DialogContent>` / `<AlertDialogContent>` /
+ *  `<DialogScrollContent>`，含 kebab 拼法）的静态 class 里不得出现 `max-w-*` / `sm:max-w-*`
+ *  宽度 token（白名单只留真正的布局值：`max-w-full` / `max-w-none` / `max-w-[calc(100%-2rem)]`）。</li>
+ *  <li><b>硬判（红）</b>：`width` 属性若写成静态字符串，必须是档位表里的值（`confirm`/`form`/`config`/`workbench`）。</li>
+ *  <li><b>report-only（永不红）</b>：静态判不了的调用点（`:class` 动态拼宽度、`width` 是表达式）记为
+ *  「未归档」，只在测试输出里报警 —— 让新调用点漏登记时**看得见**，但不拿静态不可判当缺陷。
+ *  真正拦回归的是规则 1（宽度 token 一律不许出现），它可静态判、无豁免表。</li>
  * </ol>
  *
  * <p><b>没有豁免表</b>：`src/**` 全部 `.vue` 逐文件扫，不进判定的只有三个 vendor 原语目录
  * （`components/ui/dialog`、`components/ui/alert-dialog`、`components/ui/sheet`）—— 那里是档位表的落地实现，
  * 不是被判的调用方。</p>
  *
- * <p><b>Sheet 已并入本判据（task-185）</b>：`<SheetContent>`（含 kebab 拼法）与 Dialog 同规则 ——
+ * <p><b>Sheet 已并入本判据</b>：`<SheetContent>`（含 kebab 拼法）与 Dialog 同规则 ——
  * 静态 class 里不得出现宽度 token，宽度只能来自 `width="confirm|form|config|workbench"`。
  * Sheet 与 Dialog 共用同一张 px 表，差别只在 Sheet 的宽度必须带 `data-[side=*]:` 前缀才能压过原语默认值
  * （跨变体不折叠，见下方「机制自证」用例），所以档位 class 由 `sheetWidthClass(side, tier)` 包一层前缀。</p>
@@ -292,7 +292,7 @@ function describeFinding(finding: Finding): string {
     return finding.file + ":" + finding.line + " <" + finding.element + "> " + finding.detail;
 }
 
-describe("对话框宽度只能来自档位表（task-137，承接 task-98）", () => {
+describe("对话框宽度只能来自档位表", () => {
     it("判据本体：class 里出现宽度 token ⇒ 红；width 档位 ⇒ 绿；非档位值 ⇒ report-only", () => {
         const bare = checkElement(
             "DialogContent",
@@ -382,7 +382,7 @@ describe("对话框宽度只能来自档位表（task-137，承接 task-98）", 
         ).toHaveLength(1);
     });
 
-    it("档位表本体：四档 + px 刻度与 Lead 裁定一致（task-137）", () => {
+    it("档位表本体：四档 + px 刻度与 Lead 裁定一致", () => {
         expect(Object.keys(DIALOG_WIDTH_TIERS)).toEqual(["confirm", "form", "config", "workbench"]);
         expect(DIALOG_WIDTH_TIER_PX).toEqual({
             confirm: 384,
@@ -417,7 +417,7 @@ describe("对话框宽度只能来自档位表（task-137，承接 task-98）", 
         expect(report.files).toBeGreaterThan(0);
         expect(report.elements).toBeGreaterThan(0);
         expect(report.findings.map(describeFinding)).toEqual([]);
-        // 阶段目标（task-137 全量盘点）：显式档位覆盖 ≥20 个调用点；其余走默认档 confirm。
+        // 阶段目标：显式档位覆盖 ≥20 个调用点；其余走默认档 confirm。
         expect(report.explicitTiers).toBeGreaterThanOrEqual(20);
         if (report.unarchived.length > 0) {
             // report-only：漏登记要看得见，但不判红（静态不可判 ≠ 缺陷）。
@@ -438,7 +438,7 @@ describe("对话框宽度只能来自档位表（task-137，承接 task-98）", 
     });
 });
 
-describe("Sheet 宽度必须来自档位表（task-185，J1/J2）", () => {
+describe("Sheet 宽度必须来自档位表", () => {
     it("正例：width 档位 ⇒ 绿且计入显式档位；反例：写死 sm:max-w-lg ⇒ 红", () => {
         const tier = checkElement(
             "SheetContent",

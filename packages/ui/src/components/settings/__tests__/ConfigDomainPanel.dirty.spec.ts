@@ -6,7 +6,7 @@ import { i18n } from "../../../i18n";
 import type { ConfigKeyMeta } from "../../../stores/config";
 
 /**
- * task-190 J1：面板把**本域**草稿状态暴露成 `dirty` 事件 + `data-draft-dirty`。
+ * 面板把**本域**草稿状态暴露成 `dirty` 事件 + `data-draft-dirty`。
  *
  * <p>这是整页离开守卫的唯一 dirty 源的上游：如果面板这里判错（改回原值仍 true、掩码串一挂载就 true），
  * 守卫会拦下没有改动的导航 —— 用户看到「有未保存的改动」却找不到改了什么，比不拦更糟。
@@ -64,7 +64,7 @@ function draftFlag(wrapper: Awaited<ReturnType<typeof mountPanel>>): string | un
     return wrapper.get(ROOT).attributes("data-draft-dirty");
 }
 
-describe("ConfigDomainPanel · 草稿 dirty 信号（task-190）", () => {
+describe("ConfigDomainPanel · 草稿 dirty 信号", () => {
     it("初始态不 dirty，且已向父组件广播 false", async () => {
         const wrapper = await mountPanel();
         expect(draftFlag(wrapper)).toBe("false");

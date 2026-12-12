@@ -30,7 +30,7 @@ function closeLabels(): string[] {
         .filter(Boolean);
 }
 
-describe("overlay close labels (BL-154)", () => {
+describe("overlay close labels", () => {
     it.each([
         ["DialogContent", DialogContent],
         ["DialogScrollContent", DialogScrollContent],

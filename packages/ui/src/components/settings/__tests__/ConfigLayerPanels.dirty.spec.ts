@@ -7,8 +7,8 @@ import { i18n } from "../../../i18n";
 import { useConfigStore } from "../../../stores/config";
 
 /**
- * task-26：三个**专用面板**（ProviderHub /
- * EmbeddingSettingsPanel / ContextModelOverrides）的脏状态必须汇进 task-190 J1 的**同一张**
+ * 三个**专用面板**（ProviderHub /
+ * EmbeddingSettingsPanel / ContextModelOverrides）的脏状态必须汇进 J1 的**同一张**
  * 聚合表（\`ConfigLayerPanels.draftDomains\`），再经 \`dirty-change\` 喂给路由离开守卫。
  *
  * 为什么本 spec 用 stub 而不是真面板：这里要锁的是**接线**（面板 emit 的 dirty 有没有进表、
@@ -103,7 +103,7 @@ function lastDirtyChange(wrapper: ReturnType<typeof mount>) {
     return events.at(-1)?.[0] as { count: number; labels: string[] } | undefined;
 }
 
-describe("ConfigLayerPanels 专用面板 dirty 接线（task-26）", () => {
+describe("ConfigLayerPanels 专用面板 dirty 接线", () => {
     beforeEach(() => {
         vi.restoreAllMocks();
     });

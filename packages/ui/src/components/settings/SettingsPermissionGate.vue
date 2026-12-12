@@ -6,14 +6,14 @@ import { formatPermissionAtom } from "../../lib/permissionAtomLabels";
 import { Alert, AlertDescription, AlertTitle } from "../ui/alert";
 
 /**
- * PLAN-0752 T4.4：设置区两个**不同**的权限面，必须长得不一样。
+ * 设置区两个**不同**的权限面，必须长得不一样。
  *
  * <p>用户裁定（2026-11-10）：**不许把「无 atom」当成「403」**。</p>
  * <ul>
- *   <li>`no-atom` —— 该页在 CP 侧根本没有权限原子（audit / monitoring / knowledge）：
- *       内容按归属自动收窄，空列表 ≠ 没权限，**不会** 403。用信息条（非阻断、可继续用页面）。</li>
- *   <li>`atom-denied` —— 该页有 atom 而这名账号没被授予（data 的 `WRITE_INSTANCE_CONTENT`、
- *       凭据的 `credential_manage` 等）：这是**授权**问题不是功能缺失，用 403 卡片并按需阻断请求。</li>
+ *  <li>`no-atom` —— 该页在 CP 侧根本没有权限原子（audit / monitoring / knowledge）：
+ *  内容按归属自动收窄，空列表 ≠ 没权限，**不会** 403。用信息条（非阻断、可继续用页面）。</li>
+ *  <li>`atom-denied` —— 该页有 atom 而这名账号没被授予（data 的 `WRITE_INSTANCE_CONTENT`、
+ *  凭据的 `credential_manage` 等）：这是**授权**问题不是功能缺失，用 403 卡片并按需阻断请求。</li>
  * </ul>
  *
  * <p>两者用不同的 data-testid（`settings-no-atom-notice` / `settings-atom-denied`）与不同图标/配色，
@@ -28,7 +28,7 @@ const props = defineProps<{
 const { t } = useI18n();
 
 /**
- * task-22 / P2-4：正文给「中文权限名 + 机器码」——中文名给用户读，机器码留给支持排查
+ * P2-4：正文给「中文权限名 + 机器码」——中文名给用户读，机器码留给支持排查
  * （与 `lib/errorMessages.ts#humanizeErrorCode` 同口径：未知原子回退原码，绝不吞掉）。
  */
 const atomLabel = computed(() => formatPermissionAtom(props.atom, t) || "—");
@@ -36,10 +36,10 @@ const atomLabel = computed(() => formatPermissionAtom(props.atom, t) || "—");
 
 <template>
     <!--
-        PLAN-0762 T1.3：两个警示块改用 vendor `components/ui/alert` 组件族。
+        两个警示块改用 vendor `components/ui/alert` 组件族。
         **语义不合并**：`no-atom` 仍是「非阻断信息条」，`atom-denied` 仍是「阻断式 403 卡片」；
         三个 data-testid 原样保号，正文仍走 `atomDeniedBody` 的 `{atom}` + `{code}` 两个占位
-        （中文权限名给用户读、机器码给支持排查 —— task-22/P2-4 的口径原样保留）。
+        。
 
         唯一在组件之外动的一处：信息条把 vendor 默认的 `role="alert"` 显式改成 `role="status"`
         （浏览器会读出 `role`：信息条不是紧急告警，`alert` 会在每次进页时抢占播报；

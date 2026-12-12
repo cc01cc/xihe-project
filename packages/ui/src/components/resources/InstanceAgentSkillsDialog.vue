@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * task-402 / `D-1243 G2`：**实例档**智能体的技能绑定面（列 / 绑 / 解绑）。
+ * ` G2`：**实例档**智能体的技能绑定面（列 / 绑 / 解绑）。
  *
  * <p>为什么是新组件而不是往面板里堆：工作区层已有一整套（`WorkspaceAgentsPanel:2165-2300`），
  * 但它的 api 调用强制拼 workspaceId；实例档是**另一个 scope**，混在一个两千行面板里会让
@@ -30,7 +30,7 @@ import {
     type AgentSkillSummary,
 } from "../../composables/api";
 import { logger } from "../../lib/logger";
-// 资格判定复用工作区层已有的纯函数（PLAN-0680 B-1：实例档只收实例库定义，未知 scope 丢弃，
+// 资格判定复用工作区层已有的纯函数（B-1：实例档只收实例库定义，未知 scope 丢弃，
 // 按绑定键去重）—— 不写第二份过滤器。components→features 的引用有既有先例
 // （WorkspacePicker / GlobalRail / Sidebar）。
 import { selectSkillCandidates } from "../../features/workspace/components/agentSkillCandidates";
@@ -176,7 +176,7 @@ watch(
             <div class="space-y-3">
                 <div v-if="loading" class="space-y-1.5" data-testid="instance-agent-skills-loading">
                     <!--
-                        D-1842 判据（保留 `h-9`，它不是布局站点）：本 Skeleton 是**列表行的占位替身**。
+                         判据（保留 `h-9`，它不是布局站点）：本 Skeleton 是**列表行的占位替身**。
                         真实行高由内容撑（`p-2` 上下 16px + 行内最高的 `h-6` 解绑键 24px ⇒ ≥40px），
                         本就不与 `h-8`/`h-9` 同轴 ⇒ 4px 栅格下不构成「按 3.5 算成 31.5」的补偿，
                         也无断言钉它。判据 = 占位只求近似，改它没有收益 ⇒ 保留原值，避免无谓抖动。

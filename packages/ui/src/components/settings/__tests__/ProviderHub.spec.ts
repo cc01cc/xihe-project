@@ -33,7 +33,7 @@ import { i18n } from "../../../i18n";
 import { formatApiType } from "../../../lib/apiTypeLabels";
 
 describe("ProviderHub master-detail", () => {
-    it("writes the default template binding to the user layer (task-253: no workspace layer)", async () => {
+    it("writes the default template binding to the user layer", async () => {
         const target = { ...workspace, apiTypeId: user.apiTypeId, workspaceId: "workspace-b" };
         vi.mocked(listProviderConnections).mockResolvedValue({ connections: [target] });
         vi.mocked(listVisibleTemplates).mockResolvedValue([
@@ -107,7 +107,7 @@ describe("ProviderHub master-detail", () => {
         wrapper.unmount();
     });
 
-    it("renders the registry requestShape with the template-boundary note (task-1363)", async () => {
+    it("renders the registry requestShape with the template-boundary note", async () => {
         vi.mocked(request).mockImplementation((input) => {
             const url = input;
             const path = new URL(url, "http://localhost").pathname;
@@ -201,10 +201,10 @@ describe("ProviderHub master-detail", () => {
         const wrapper = await mountHub();
         await selectCurrentConnection(wrapper, user);
         const modal = wrapper.get('[data-testid="provider-connection-detail"]');
-        // task-146：编辑既有连接默认停在「保留当前绑定」，密钥输入框根本不渲染 ⇒ 无从预填。
+        // 编辑既有连接默认停在「保留当前绑定」，密钥输入框根本不渲染 ⇒ 无从预填。
         expect(modal.find('input[type="password"]').exists()).toBe(false);
         expect(modal.find('[data-testid="provider-credential-current"]').exists()).toBe(true);
-        // BL-476 L1 pilot: discovery is the vendored reka `Select` now, so the
+        //  L1 pilot: discovery is the vendored reka `Select` now, so the
         // modal no longer holds a native <select>; the closed trigger must still
         // surface the stored value instead of rendering empty.
         expect(modal.get('[data-testid="provider-connection-detail-form"]').text()).toContain(
@@ -256,7 +256,7 @@ describe("ProviderHub master-detail", () => {
         await triggerDetailAction(wrapper, "delete");
         await flushPromises();
         expect(getDeleteImpact).toHaveBeenCalledWith(user.id);
-        // PLAN-0505: the confirm dialog must show before the DELETE is issued.
+        // the confirm dialog must show before the DELETE is issued.
         expect(deleteProviderConnection).not.toHaveBeenCalled();
         await wrapper.get('[data-testid="provider-delete-confirm"]').trigger("click");
         await flushPromises();
@@ -272,7 +272,7 @@ describe("ProviderHub master-detail", () => {
         wrapper.unmount();
     });
 
-    it("PLAN-0505: cancel closes the confirm dialog with zero mutations", async () => {
+    it("cancel closes the confirm dialog with zero mutations", async () => {
         vi.mocked(getDeleteImpact).mockResolvedValue({
             connectionId: user.id,
             providerId: user.providerId,
@@ -304,7 +304,7 @@ describe("ProviderHub master-detail", () => {
         wrapper.unmount();
     });
 
-    it("PLAN-0505: blocked connections disable deletion and show the session hint", async () => {
+    it("blocked connections disable deletion and show the session hint", async () => {
         vi.mocked(getDeleteImpact).mockResolvedValue({
             connectionId: user.id,
             providerId: user.providerId,
@@ -330,7 +330,7 @@ describe("ProviderHub master-detail", () => {
         wrapper.unmount();
     });
 
-    it("PLAN-0505: a failed delete keeps the dialog open and reports the error", async () => {
+    it("a failed delete keeps the dialog open and reports the error", async () => {
         vi.mocked(getDeleteImpact).mockResolvedValue({
             connectionId: user.id,
             providerId: user.providerId,
@@ -393,7 +393,7 @@ describe("ProviderHub master-detail", () => {
 
     it("clears a cancelled replacement key without writing the connection", async () => {
         const wrapper = await mountHub();
-        // task-146：替换密钥要先显式选「替换凭据」，再选「内联新建密钥」两态。
+        // 替换密钥要先显式选「替换凭据」，再选「内联新建密钥」两态。
         await selectCurrentConnection(wrapper, user);
         await wrapper.get('[data-testid="provider-credential-replace"]').trigger("click");
         await wrapper.get('[data-testid="provider-credential-mode-inline"]').trigger("click");
@@ -419,7 +419,7 @@ describe("ProviderHub master-detail", () => {
         // The shared load error is surfaced on the detail form; the model
         // section keeps the manual configuration instead of hiding it.
         expect(models.text()).toContain(i18n.global.t("settings.providerHub.modelsError"));
-        // PLAN-0523 T3.2 行改版：请求模板下拉移入模型行展开区（点击行展开）。
+        //  行改版：请求模板下拉移入模型行展开区（点击行展开）。
         await models
             .get('[data-testid="provider-model-preserved-manual-model"] button')
             .trigger("click");
@@ -431,7 +431,7 @@ describe("ProviderHub master-detail", () => {
     });
 });
 
-describe("ProviderHub orphan template bindings (PLAN-0503)", () => {
+describe("ProviderHub orphan template bindings", () => {
     it("lists bindings whose model left the catalog and clears them only on user action", async () => {
         // Fresh object per call: the component mutates the returned entries and
         // relies on a new reference to trigger reactivity (same as the service).
@@ -488,7 +488,7 @@ describe("ProviderHub orphan template bindings (PLAN-0503)", () => {
     });
 });
 
-describe("ProviderHub 就地默认与每模型配置 (PLAN-0523 T3.2/T3.3)", () => {
+describe("ProviderHub 就地默认与每模型配置", () => {
     const second: ProviderConnection = {
         ...user,
         id: "second-connection",
@@ -611,7 +611,7 @@ describe("ProviderHub 就地默认与每模型配置 (PLAN-0523 T3.2/T3.3)", () 
         wrapper.unmount();
     });
 
-    it("实例层把「设为默认」写到 instance 层（task-284 / D-1140：同一套数据流，只换层）", async () => {
+    it("实例层把「设为默认」写到 instance 层", async () => {
         mockHubFetch();
         vi.mocked(listProviderConnections).mockResolvedValue({ connections: [user, second] });
         // 实例层的挂载形态（ConfigLayerPanels）：scope=INSTANCE 决定新建连接归属，layer=instance 决定配置写哪层。
@@ -763,13 +763,13 @@ describe("ProviderHub 就地默认与每模型配置 (PLAN-0523 T3.2/T3.3)", () 
     });
 
     /**
-     * task-26：ProviderHub 必须把「每模型采样参数草稿 vs 已存值」接进离开守卫的同一套 dirty 信号。
+     * ProviderHub 必须把「每模型采样参数草稿 vs 已存值」接进离开守卫的同一套 dirty 信号。
      * 口径要点三条（对应 Lead 收紧 ⑤）：
      * ① 基准层 = 当前层的 `model-config.modelParams`（`storedModelParams`，ProviderHub.vue:411-419），不是内存历史拷贝；
      * ② 比较「解析后的数值」而不是输入框字符串（ProviderHub.vue:428-433 `parseParamValue` 与保存同一份解析）；
      * ③ 保存后必须自然回落 false —— 靠 `saveModelParams` :488 重取层配置驱动，不靠手动清标志。
      */
-    it("task-26：采样参数草稿脏状态按数值比较，未改不脏 / 改数值才脏 / 保存后回落", async () => {
+    it("采样参数草稿脏状态按数值比较，未改不脏 / 改数值才脏 / 保存后回落", async () => {
         let storedParams = JSON.stringify({ "mimo-v2.5": { maxTokens: 4096 } });
         vi.mocked(request).mockImplementation((input, init) => {
             const url = input,
@@ -818,7 +818,7 @@ describe("ProviderHub 就地默认与每模型配置 (PLAN-0523 T3.2/T3.3)", () 
         wrapper.unmount();
     });
 
-    it("shows model details with catalog metadata and 未知 fallbacks (T3.3)", async () => {
+    it("shows model details with catalog metadata and 未知 fallbacks", async () => {
         mockHubFetch({ profile: PROFILE_MAIN });
         vi.mocked(listProviderConnections).mockResolvedValue({ connections: [user] });
         const wrapper = await mountHub();
@@ -833,7 +833,7 @@ describe("ProviderHub 就地默认与每模型配置 (PLAN-0523 T3.2/T3.3)", () 
         wrapper.unmount();
     });
 
-    it("shows 未知 for catalog models without metadata (T3.3)", async () => {
+    it("shows 未知 for catalog models without metadata", async () => {
         mockHubFetch({ profile: PROFILE_MAIN });
         vi.mocked(listProviderConnections).mockResolvedValue({ connections: [user] });
         const wrapper = await mountHub();
@@ -845,7 +845,7 @@ describe("ProviderHub 就地默认与每模型配置 (PLAN-0523 T3.2/T3.3)", () 
     });
 });
 
-describe("ProviderHub label rules (PLAN-0555)", () => {
+describe("ProviderHub label rules", () => {
     async function openManageForm(wrapper: Awaited<ReturnType<typeof mountHub>>) {
         await selectCurrentConnection(wrapper, user);
         await wrapper.get('[data-testid="provider-credential-replace"]').trigger("click");
@@ -946,7 +946,7 @@ describe("ProviderHub label rules (PLAN-0555)", () => {
     });
 });
 
-describe("PLAN-0591 tool capability visibility", () => {
+describe("tool capability visibility", () => {
     it("shows the provider partial badge and per-API-Type capability detail", async () => {
         vi.mocked(listProviderCatalog).mockResolvedValue({
             catalogRevision: "v2",
@@ -954,10 +954,10 @@ describe("PLAN-0591 tool capability visibility", () => {
                 {
                     ...provider,
                     supports: { ...provider.supports, tools: true, toolsPartial: true },
-                    // task-465（D-1318）：类型 id 用 CP 真名（`api-input-types.json` / `providers.json:11`）。
+                    // 类型 id 用 CP 真名（`api-input-types.json` / `providers.json:11`）。
                     // **第二个是合成类型，不是 CP id**：CP 里 openai 只支持一个类型，这里造第二个只为测
                     // 「同 provider 两类型 capability 差异 ⇒ toolsPartial」这条 UI 判定。**不要改成某个真 id**
-                    // （那会造出「openai 支持别家类型」的新非法组合，正是 task-457 修掉的漂移）。Lead 裁定保留。
+                    // Lead 裁定保留这条判定。
                     supportedApiTypes: [
                         {
                             apiTypeId: "openai-chat-completions",
@@ -977,7 +977,7 @@ describe("PLAN-0591 tool capability visibility", () => {
         await wrapper.get('[data-testid="provider-picker-example"]').trigger("click");
         const modal = wrapper.get('[data-testid="provider-connection-modal"]');
         const detail = modal.get('[data-testid="connection-api-type-capabilities"]').text();
-        // task-465（D-1318 / D-1319）：夹具改用 CP 真名后，产品**显示本地化短名**而不是裸 id
+        // 夹具改用 CP 真名后，产品**显示本地化短名**而不是裸 id
         // （`lib/apiTypeLabels.ts:9-15` 只登记 CP 真名）⇒ 期望值跟着变，**匹配方式不变**（仍 toContain）。
         // 期望串**从产品自己的 formatter 派生**，不在 spec 里抄一份中文字面量（抄的那份会随译文漂）。
         expect(detail).toContain(
@@ -991,7 +991,7 @@ describe("PLAN-0591 tool capability visibility", () => {
         wrapper.unmount();
     });
 
-    it("PLAN-0591 P2-1: capability exists only on SupportedApiTypeEntry, never on ApiTypePair", () => {
+    it("P2-1: capability exists only on SupportedApiTypeEntry, never on ApiTypePair", () => {
         // OpenAPI contract: SupportedApiTypeEntry = ApiTypePair + optional capability;
         // defaultApiType and the change impact stay plain ApiTypePair.
         expectTypeOf<SupportedApiTypeEntry>().toExtend<ApiTypePair>();
@@ -1002,8 +1002,8 @@ describe("PLAN-0591 tool capability visibility", () => {
     });
 });
 
-// ── PLAN-0622 Resource Governor：连接页限额随 PATCH 提交（Block B 的接线证据） ─────────────
-describe("ProviderHub connection resource limits (PLAN-0622)", () => {
+// ── Resource Governor：连接页限额随 PATCH 提交（Block B 的接线证据） ─────────────
+describe("ProviderHub connection resource limits", () => {
     it("submits the edited limits together with the connection PATCH", async () => {
         const limited = { ...user, maxInflight: 2, maxQueue: 4 } as typeof user;
         vi.mocked(listProviderConnections).mockResolvedValue({ connections: [limited] });
@@ -1048,4 +1048,4 @@ describe("ProviderHub connection resource limits (PLAN-0622)", () => {
     });
 });
 
-// ── task-146（DSD-1512）：连接的密钥来源三态 = 保留绑定 / 绑定已有凭据 / 内联新建 ──────────────
+// ── 连接的密钥来源三态 = 保留绑定 / 绑定已有凭据 / 内联新建 ──────────────

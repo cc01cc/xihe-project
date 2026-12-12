@@ -8,7 +8,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from ".
 import SettingsSectionCard from "./SettingsSectionCard.vue";
 
 /**
- * task-1328 · 试发工具条从 `ContextTemplatesPanel.vue` 抽出的内聚块。
+ *  · 试发工具条从 `ContextTemplatesPanel.vue` 抽出的内聚块。
  *
  * <p>只搬位置，不改行为：连接筛选、模型联动、复位时机、四项回显与频控文案
  * 都与抽取前逐字相同。边界是 props/emit —— 父组件只提供「可选连接集合 + 当前模板的
@@ -94,10 +94,10 @@ watch(probeConnectionId, () => {
 });
 /**
  * 与抽取前逐条对齐的两处复位：
- * ① 换模板（`selected.id/version/apiTypeId` 变）⇒ `resetProbe()`；
- * ② 连接集合晚到（父组件 `onMounted` 异步取回后调 `resetProbe()`）⇒ 也必须复位一次，
- *    否则首次进入时 `probeConnectionId` 为空，试发按钮点了只会报「先选连接与模型」。
- *    抽取前这两处都是同一个 `resetProbe()`，这里保持同一份实现、只把触发源拆成两个 watch。
+ * ① 换模板（`selected.id/version/apiTypeId` 变）⇒ `resetProbe`；
+ * ② 连接集合晚到（父组件 `onMounted` 异步取回后调 `resetProbe`）⇒ 也必须复位一次，
+ *  否则首次进入时 `probeConnectionId` 为空，试发按钮点了只会报「先选连接与模型」。
+ *  抽取前这两处都是同一个 `resetProbe`，这里保持同一份实现、只把触发源拆成两个 watch。
  */
 watch(
     () => [props.templateId, props.templateVersion, props.apiTypeId] as const,

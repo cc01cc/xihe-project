@@ -43,7 +43,7 @@ export interface FirstRunProviderSetupResult {
 }
 
 /**
- * task-1671: one-page first-install credential path. It deliberately reuses the existing
+ * one-page first-install credential path. It deliberately reuses the existing
  * catalog / connection / verify / config services instead of introducing a second credential
  * or model store. The connection layer decides the profile layer: an instance administrator
  * updates the shared INSTANCE row, every other user writes their own USER override.
@@ -156,7 +156,7 @@ export async function completeFirstRunProviderSetup(
             model,
         }),
     });
-    // task-1727: the effective profile is not enough for a new Session. The seeded Agent's own
+    // the effective profile is not enough for a new Session. The seeded Agent's own
     // model intent is resolved first, so leave the same catalog-declared model on those subjects.
     // The server owns the owner check and the seeded-subject filter; the browser sends no ids.
     try {

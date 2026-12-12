@@ -7,12 +7,12 @@ import { i18n } from "../../i18n";
 const COMPLETED = i18n.global.t("common.operationCompleted");
 
 /**
- * task-150：ConfirmModal 的「成功」必须有依据 —— 组件旧实现把「用户点了确认」无条件当成
- * 「操作成功了」（D-1782 同族：UI 报告了它并不知道的结果）。现行契约（卡面形态①）：
+ * ConfirmModal 的「成功」必须有依据 —— 组件旧实现把「用户点了确认」无条件当成
+ * 「操作成功了」。现行契约（卡面形态①）：
  *
  * - @confirm 的 handler 返回 Promise：resolve ⇒ 才显示 "Operation completed" 并 1.5s 关窗；
- *   reject ⇒ 窗保持打开、[data-testid=confirm-error] 留在窗内、**不自动关**（卡面验收：
- *   模拟删除 API 500 ⇒ 用户看到失败原因，且窗口不自动关）。
+ *  reject ⇒ 窗保持打开、[data-testid=confirm-error] 留在窗内、**不自动关**（卡面验收：
+ *  模拟删除 API 500 ⇒ 用户看到失败原因，且窗口不自动关）。
  * - handler 同步 / 不返回 Promise：维持旧的「点击即成功」（向后兼容口，见组件头注）。
  *
  * 注意 emit 与 prop 的分工：@confirm 的模板绑定在编译产物里就是 onConfirm prop，有 prop 时
@@ -96,7 +96,7 @@ describe("ConfirmModal（存量行为：无 onConfirm 的 emit 路径，向后�
     });
 });
 
-describe("ConfirmModal（task-150 异步契约：成功才置 succeeded）", () => {
+describe("ConfirmModal", () => {
     beforeEach(() => vi.useFakeTimers());
     afterEach(() => vi.useRealTimers());
 
@@ -149,7 +149,7 @@ describe("ConfirmModal（task-150 异步契约：成功才置 succeeded）", () 
     });
 });
 
-describe("ConfirmModal（task-150 失败路径：卡面验收——API 500 时原因留在窗内、窗口不自动关）", () => {
+describe("ConfirmModal", () => {
     beforeEach(() => vi.useFakeTimers());
     afterEach(() => vi.useRealTimers());
 

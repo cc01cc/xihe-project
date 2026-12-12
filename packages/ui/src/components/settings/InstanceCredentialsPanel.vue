@@ -49,10 +49,10 @@ import SettingsErrorSurface from "./SettingsErrorSurface.vue";
 import SettingsPermissionGate from "./SettingsPermissionGate.vue";
 
 /**
- * task-165 · 实例层「凭据」面板（`/settings/instance/credentials`）。
+ *  · 实例层「凭据」面板（`/settings/instance/credentials`）。
  *
- * <p><b>为什么这页有 403 档</b>：实例凭据（D-1009）是**实例级资源**，写面只给 instance admin
- * （D-1006 B7）。读面同样按实例管理员收口——它与 `skills` 不同，`skills` 的读面对所有已认证
+ * <p><b>为什么这页有 403 档</b>：实例凭据是**实例级资源**，写面只给 instance admin
+ * 读面同样按实例管理员收口——它与 `skills` 不同，`skills` 的读面对所有已认证
  * 调用者开放（openapi 原文），所以那页用信息条而不是 403 卡片。这两档在
  * `SettingsPermissionGate` 里是两个 testid（`settings-no-atom-notice` / `settings-atom-denied`），
  * 混用会把「授权不足」说成「后端缺口」。</p>
@@ -71,7 +71,7 @@ const { t, locale } = useI18n();
 const auth = useAuthStore();
 
 /**
- * 读侧（task-69 行 1，PLAN-0767 T3）：镜像 CP **list 面**的门 —— `InstanceCredentialController.java:61`
+ * 读侧：镜像 CP **list 面**的门 —— `InstanceCredentialController.java:61`
  * 只有 `@requesterAuthority.holdsCapabilityAtom('instance:admin')`，没有动作原子（凭据含密文，
  * 读面比平台智能体严一档，这是 CP 的设计，不是笔误）。
  *
@@ -82,7 +82,7 @@ const auth = useAuthStore();
 const canRead = computed(() => auth.hasInstanceAdminCapability);
 
 /**
- * 写侧（task-69 行 1）：CP 是**双门** —— 控制器 `:80`（create）/`:118`（delete）/`:137`（reveal）的
+ * 写侧：CP 是**双门** —— 控制器 `:80`（create）/`:118`（delete）/`:137`（reveal）的
  * capability **加**服务层动作原子（类头 `:36-38` 契约原文：register 要 `credential_manage@credential:*`、
  * delete 要 `credential_manage@credential:<id>`、reveal 要 `credential_reveal@credential:<id>`；
  * 实现见 `policy/CredentialAdminService.java:277,289`）。动作原子这半也必须查，

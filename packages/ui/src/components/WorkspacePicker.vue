@@ -1,13 +1,13 @@
 <script setup lang="ts">
 /**
- * PLAN-0608 (T1.5 / review P0-2): the explicit workspace picker.
+ * the explicit workspace picker.
  *
  * Before this view the UI had no way to express "open THIS workspace": login
  * wrote the fallback into the tab context and every request followed it, while
  * a 409 had nowhere to go but a toast. The picker makes "not chosen yet" a real
  * state and gives the user a working path to any workspace they belong to.
  *
- * task-38（用户 2026-11-20 11:32 裁定）：`/workbench` 从「选择工作区」升级成**工作台详情页** ——
+ * `/workbench` 从「选择工作区」升级成**工作台详情页** ——
  * 原文「这个页面也能选择已有的工作区之类的，就是一个工作台的详情页，然后能做一些简单的操作或者
  * 跳转索引」。所以本页现在四个面：① 页头 + 主操作（新建会话 / 新建工作区）；② 已有工作区
  * （列表 / 搜索 / 空态，既有 testid 全部保留）；③ 最近的独立会话（实数据索引）；④ 全局跳转
@@ -42,17 +42,17 @@ const router = useRouter();
 const route = useRoute();
 
 /**
- * PLAN-0614 T2.1: 空态直接给"创建你的第一个工作区"入口（复用既有对话框，不新增页面/路由）。
+ * 空态直接给"创建你的第一个工作区"入口（复用既有对话框，不新增页面/路由）。
  *
  * 声明位置压在下面的 `?create=1` watcher **之前**：那条 watcher 是 `immediate: true`，
  * 回调在 setup 期间就跑，若 ref 还在后面声明就是 TDZ —— 带 `?create=1` 进来会
  * `ReferenceError: Cannot access 'createOpen' before initialization`，选择面整体挂不起来。
- * 这个顺序 bug 在拆左栏路由跳转时被子测抓出来（task-147），不是新引入的。
+ * 这个顺序 bug 在拆左栏路由跳转时被子测抓出来，不是新引入的。
  */
 const createOpen = ref(false);
 
 /**
- * D-1220 ②（task-365 B）：左栏「工作区」区头的 `+` 用 `?create=1` 唤起创建对话框 ——
+ * 左栏「工作区」区头的 `+` 用 `?create=1` 唤起创建对话框 ——
  * 左栏是全局 chrome、不持有本页状态，query 是它和页之间唯一的耦合面，
  * 顺带让「新建工作区」变成可分享深链。消费后立刻抹掉参数（与 `?newChat=1` 同形）。
  */
@@ -67,7 +67,7 @@ watch(
 );
 
 /**
- * task-537：从守卫回来时带着 `?invalidWorkspace=1` —— 说明用户手里那条链接里的工作区 id
+ * 从守卫回来时带着 `?invalidWorkspace=1` —— 说明用户手里那条链接里的工作区 id
  * 不是 UUID（旧书签、手改地址、复制粘贴残缺）。这里必须**明说**「链接无效」并给出下一步，
  * 不能让用户对着一份正常的列表猜自己刚才做错了什么。只消费一次，抹掉参数。
  */
@@ -86,7 +86,7 @@ const workspaces = ref<ApiWorkspace[]>([]);
 const loading = ref(true);
 const error = ref<string | null>(null);
 const selecting = ref<string | null>(null);
-/** task-169 / F-02：列表页三件套 —— 新建入口（header）+ 搜索过滤 + 空态出口。 */
+/** 列表页三件套 —— 新建入口（header）+ 搜索过滤 + 空态出口。 */
 const query = ref("");
 const workspaceLabel = (workspace: ApiWorkspace): string =>
     workspaceDisplayName(workspace.id, workspace.name, t("workspace.defaultName"));
@@ -102,7 +102,7 @@ const filteredWorkspaces = computed(() => {
 });
 
 /**
- * task-38 ③：最近的独立会话。`api.getWorkspacelessSessions()` = `GET /sessions?scope=workspaceless`
+ * 最近的独立会话。`api.getWorkspacelessSessions` = `GET /sessions?scope=workspaceless`
  * 加**显式空** `X-Workspace-Id`（独立会话本来就没有工作区上下文，见 `api.ts` 该方法注释）。
  *
  * <p>条数上限 5 是产品口径（详情页是索引，不是会话列表的第二份实现）；排序按 `updatedAt` 降序，
@@ -151,7 +151,7 @@ async function refreshWorkspaces(): Promise<void> {
 }
 
 /**
- * PLAN-0614 T2.1：刚在工作区对话框里建成 → 刷新列表 → 直接进入新工作区。
+ * 刚在工作区对话框里建成 → 刷新列表 → 直接进入新工作区。
  * 进入失败（比如 CP 还不可用）时保留列表态，用户可以再点一次，而不是白屏。
  */
 async function handleCreated(workspaceId: string): Promise<void> {
@@ -164,7 +164,7 @@ async function handleCreated(workspaceId: string): Promise<void> {
 }
 
 /**
- * task-38 ②：新建独立会话**复用左栏那个对话框**（同一个 `StandaloneSessionDialog`），只把
+ * 新建独立会话**复用左栏那个对话框**（同一个 `StandaloneSessionDialog`），只把
  * "建成之后去哪"换成独立会话地址 —— 选主体的逻辑（0/1/多个三态）不复制第二份。
  */
 function handleStandaloneCreated(sessionId: string): void {
@@ -176,8 +176,8 @@ function openStandalone(sessionId: string): void {
     void router.push(standaloneChatPath(sessionId));
 }
 
-/** task-1132 / A-02：卡面用名称 + 短标识区分同名工作区；完整 UUID 只在「详情」展开后出现。
- *  task-1533：原先此处自截前缀是独立一套口径，现统一走 `shortId()`。 */
+/** A-02：卡面用名称 + 短标识区分同名工作区；完整 UUID 只在「详情」展开后出现。
+ *  前缀只在这里截一次，统一走 `shortId`。 */
 function workspaceCode(id: string): string {
     return shortId(id);
 }
@@ -206,19 +206,19 @@ function goGlobal(path: string): void {
 }
 
 /**
- * task-1823：首页、移动抽屉与桌面 rail 必须从 `GLOBAL_MODULES` 单一投影。
+ * 首页、移动抽屉与桌面 rail 必须从 `GLOBAL_MODULES` 单一投影。
  * 工作台本身是当前页，不再重复列一条“回到工作台”的链接。
  */
 const homeModules = GLOBAL_MODULES.filter((module) => module.id !== "workbench");
 
 onMounted(async () => {
-    // BL-172: this view must never be able to sit on the loading state forever.
+    // this view must never be able to sit on the loading state forever.
     // The old early-return branch below redirected and returned *before* the `finally`
     // that clears `loading`, so a bounce-back (WorkspaceView answers 400
     // WORKSPACE_CONTEXT_CONFLICT / fails its authorization check and returns here per
-    // PLAN-0608 C′) showed "正在加载工作区…" indefinitely — an empty picker with a
+    //  C′) showed "正在加载工作区…" indefinitely — an empty picker with a
     // perfectly healthy `GET /workspaces`. Clearing the context before redirecting also
-    // matters: `readTabWorkspaceId()` would still be set, so the next mount would take
+    // matters: `readTabWorkspaceId` would still be set, so the next mount would take
     // the same branch again (bounce loop).
     // H4-c: an explicit picker entry is the user's intent to see the list. The
     // router guard already skips restoration for it; this component must not
@@ -241,7 +241,7 @@ onMounted(async () => {
         }
     }
     try {
-        // task-38 ③：两块数据互相独立 —— 工作区失败不影响会话索引，反之亦然（各自 try/catch）。
+        // 两块数据互相独立 —— 工作区失败不影响会话索引，反之亦然（各自 try/catch）。
         await Promise.all([refreshWorkspaces(), loadStandaloneSessions()]);
     } finally {
         loading.value = false;
@@ -252,7 +252,7 @@ onMounted(async () => {
 <template>
     <div class="mx-auto flex w-full max-w-3xl flex-col gap-6 p-6" data-testid="workspace-picker">
         <!--
-            task-537：链接无效必须说清「这是链接的问题、不是你没有工作区」，并给下一步。
+            链接无效必须说清「这是链接的问题、不是你没有工作区」，并给下一步。
             放在标题上方而不是 toast：toast 会消失，而用户此刻正需要知道**为什么**回到了列表页。
         -->
         <div
@@ -273,7 +273,7 @@ onMounted(async () => {
             </button>
         </div>
 
-        <!-- ① 页头 + 主操作。task-38：本页是「工作台详情页」，标题不再只是「选择工作区」。 -->
+        <!-- ① 页头 + 主操作。：本页是「工作台详情页」，标题不再只是「选择工作区」。 -->
         <header class="flex flex-wrap items-start justify-between gap-3">
             <div class="min-w-0 space-y-1">
                 <h1 class="text-lg font-semibold">{{ t("workspacePicker.workbenchTitle") }}</h1>
@@ -281,7 +281,7 @@ onMounted(async () => {
                     {{ t("workspacePicker.workbenchSubtitle") }}
                 </p>
                 <!--
-                BL-540：副标题原文是「你的账号属于多个工作区」，单工作区账号看到的就是假话。
+                副标题原文是「你的账号属于多个工作区」，单工作区账号看到的就是假话。
                 选择面本来只在「需要一个选择动作」时才有意义，所以按事实条件渲染：只有真的
                 多于一个工作区才说这句话（0 个走空态、1 个只剩标题、加载/失败时也不预先断言）。
             -->
@@ -290,9 +290,9 @@ onMounted(async () => {
                 </p>
             </div>
             <!--
-                task-38 ②：主操作两枚。**新建工作区只在已有工作区时出现在这里** —— 0 个工作区时
+                主操作两枚。**新建工作区只在已有工作区时出现在这里** —— 0 个工作区时
                 同一个动作由空态里的「创建你的第一个工作区」承担（既有 testid
-                `workspace-picker-create`，plan-0631-color 在捏它的样式），两处同时给入口就是
+                `workspace-picker-create`，实验页在捏它的样式），两处同时给入口就是
                 「语义重复的第二个入口」（DEV-011 五维）。
             -->
             <div
@@ -308,7 +308,7 @@ onMounted(async () => {
                     <MessageSquarePlus class="size-4" aria-hidden="true" />
                     {{ t("workspacePicker.newSession") }}
                 </button>
-                <!-- task-169 / F-02：有工作区时也要有一个「新建」入口（原先只有空态才有）。 -->
+                <!-- 有工作区时也要有一个「新建」入口（原先只有空态才有）。 -->
                 <button
                     v-if="!loading && !error && workspaces.length > 0"
                     type="button"
@@ -373,7 +373,7 @@ onMounted(async () => {
                     </EmptyHeader>
                     <EmptyContent>
                         <!--
-                PLAN-0631 反馈②（注意力预算 2026-11-03 用户裁定）：「新建工作区」低频、
+                 反馈②（注意力预算 2026-11-03 用户裁定）：「新建工作区」低频、
                 可逆、位置固定，不配主按钮层级 —— 降级为中性 ghost（透明底 + 1px 边 +
                 常规字重），不用 --action 填充。对话框里的「创建」确认按钮保持主层级。
             -->
@@ -434,7 +434,7 @@ onMounted(async () => {
                                     {{ workspaceRoleLabel(workspace.workspaceRole) }}
                                 </span>
                             </button>
-                            <!-- task-1132 / A-02：完整 UUID 收进原生 details（键盘可达、无额外状态）。 -->
+                            <!-- A-02：完整 UUID 收进原生 details（键盘可达、无额外状态）。 -->
                             <details class="border-t px-4 py-1.5 text-xs text-muted-foreground">
                                 <summary class="cursor-pointer select-none">
                                     {{ t("workspacePicker.details") }}
@@ -472,13 +472,13 @@ onMounted(async () => {
             </a>
         </nav>
 
-        <!-- PLAN-0614 T2.1：空态入口复用既有创建对话框（不新增页面/路由）。 -->
+        <!-- 空态入口复用既有创建对话框（不新增页面/路由）。 -->
         <WorkspaceCreateDialog
             :open="createOpen"
             @close="createOpen = false"
             @created="handleCreated"
         />
-        <!-- task-38 ②：独立会话对话框与左栏「新建会话（独立）」是同一个组件。 -->
+        <!-- 独立会话对话框与左栏「新建会话（独立）」是同一个组件。 -->
         <StandaloneSessionDialog
             :show="standaloneOpen"
             @close="standaloneOpen = false"

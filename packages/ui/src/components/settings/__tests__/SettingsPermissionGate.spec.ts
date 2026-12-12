@@ -4,7 +4,7 @@ import { createI18n } from "vue-i18n";
 import SettingsPermissionGate from "../SettingsPermissionGate.vue";
 
 /**
- * PLAN-0752 T4.4：两个权限面必须长得不一样（用户裁定「不许把无 atom 当成 403」）。
+ * 两个权限面必须长得不一样（用户裁定「不许把无 atom 当成 403」）。
  * 这里用 **不同的 testid + 不同的组件形态** 把两者钉死，避免以后有人把它们合成一个「提示」。
  */
 const messages = {
@@ -30,7 +30,7 @@ function i18n() {
     return createI18n({ legacy: false, locale: "zh-CN", messages });
 }
 
-describe("SettingsPermissionGate (PLAN-0752 T4.4)", () => {
+describe("SettingsPermissionGate", () => {
     it("renders a non-blocking info bar for pages without any atom", () => {
         const wrapper = mount(SettingsPermissionGate, {
             props: { variant: "no-atom" },
@@ -60,7 +60,7 @@ describe("SettingsPermissionGate (PLAN-0752 T4.4)", () => {
         expect(wrapper.find('[data-testid="settings-no-atom-notice"]').exists()).toBe(false);
     });
 
-    it("task-22 / P2-4：正文同时给中文权限名与机器码，未登记原子回退原码", () => {
+    it("/ P2-4：正文同时给中文权限名与机器码，未登记原子回退原码", () => {
         const wrapper = mount(SettingsPermissionGate, {
             props: { variant: "atom-denied", atom: "credential_manage" },
             global: { plugins: [i18n()] },
@@ -80,9 +80,9 @@ describe("SettingsPermissionGate (PLAN-0752 T4.4)", () => {
         );
     });
 
-    // PLAN-0762 T1.3：两块改由 vendor `components/ui/alert` 渲染（`data-slot="alert"`），
+    // 两块改由 vendor `components/ui/alert` 渲染（`data-slot="alert"`），
     // 但**语义分层不许合并**：信息条是 `role="status"`（非紧急播报），403 卡片是 `role="alert"`。
-    it("T1.3: both blocks come from the Alert component family, with distinct a11y roles", () => {
+    it("both blocks come from the Alert component family, with distinct a11y roles", () => {
         const info = mount(SettingsPermissionGate, {
             props: { variant: "no-atom" },
             global: { plugins: [i18n()] },

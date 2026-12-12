@@ -7,7 +7,7 @@ import InstanceAgentSkillsDialog from "../InstanceAgentSkillsDialog.vue";
 import type * as apiModule from "../../../composables/api";
 
 /**
- * task-402 / `D-1243 G2`：实例档技能绑定面。
+ * ` G2`：实例档技能绑定面。
  *
  * <p>**这组用例的核心判据是 wire 形状**：三个调用一律把 workspaceId 传 `null`
  * （⇒ 实例档，CP `deriveScope` 派生 instance 行）。真 HTTP 已在 stack-1 验过同一口径
@@ -114,7 +114,7 @@ beforeEach(() => {
     unbindAgentSkill.mockResolvedValue(undefined);
 });
 
-describe("InstanceAgentSkillsDialog（task-402 实例档）", () => {
+describe("InstanceAgentSkillsDialog", () => {
     it("打开即取两条读面，且 workspaceId 一律传 null（实例档 wire 判据）", async () => {
         const wrapper = mountDialog();
         await flushPromises();

@@ -4,7 +4,7 @@ import type { LlmProviderProfile } from "../../../services/llmProviderProfile";
 import type { ProviderConnection } from "../../../types/providerConnection";
 
 /**
- * task-385 / task-386（D-1233 / D-1232）：两条判据都是纯函数，正反两侧都钉。
+ * 两条判据都是纯函数，正反两侧都钉。
  * 承重负例：① 消费侧漏掉 scope 过滤（WORKSPACE/INSTANCE 行会被误判成「你自己的凭据」）；
  * ② 漏掉 enabled/READY（UNVERIFIED 时运行时回落 INSTANCE，标注就是假的）；
  * ③ 只比 connectionKey 不比 providerId（CP 按四元组找）。去掉任一条这里必红。
@@ -35,7 +35,7 @@ function connection(overrides: Partial<ProviderConnection> = {}): ProviderConnec
     };
 }
 
-describe("profileReadiness（task-385 写入侧：保存后要不要警示）", () => {
+describe("profileReadiness", () => {
     it("无 profile ⇒ null（不警示）", () => {
         expect(profileReadiness(null, [connection()])).toBeNull();
     });
@@ -67,7 +67,7 @@ describe("profileReadiness（task-385 写入侧：保存后要不要警示）", 
     });
 });
 
-describe("usesOwnCredential（task-386 消费侧：该不该标注用自己的凭据）", () => {
+describe("usesOwnCredential", () => {
     it("USER ∧ enabled ∧ READY ∧ 同 key 对 ⇒ true", () => {
         expect(usesOwnCredential(profile, [connection()])).toBe(true);
     });
@@ -76,7 +76,7 @@ describe("usesOwnCredential（task-386 消费侧：该不该标注用自己的�
         expect(usesOwnCredential(null, [connection()])).toBe(false);
     });
 
-    it("WORKSPACE 行同 key ⇒ false（T1.5 只找 OWNER_USER，工作区连接不算「你自己的」）", () => {
+    it("WORKSPACE 行同 key ⇒ false", () => {
         expect(usesOwnCredential(profile, [connection({ scope: "WORKSPACE" })])).toBe(false);
     });
 

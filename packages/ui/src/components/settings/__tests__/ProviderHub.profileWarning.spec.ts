@@ -16,10 +16,10 @@ import type * as providerConnectionServiceModule from "../../../services/provide
 import type * as apiModule from "../../../composables/api";
 
 /**
- * task-385（D-1233）：实例层保存 profile 时连接未就绪 / ghost ⇒ **inline 警示，不阻断保存**。
+ * 实例层保存 profile 时连接未就绪 / ghost ⇒ **inline 警示，不阻断保存**。
  * 三条判据逐条钉：① UNVERIFIED 保存 ⇒ 警示出现且 PUT 真的发了；② READY 保存 ⇒ 无警示；
- * ③ 警示可关闭且不禁用后续操作。纯前端判据（D-1203：不加 HTTP warning 字段）。
- * 承重负例：把 refreshProfileWarning() 从两个写入口任一去掉，①/ghost 用例必红；
+ * ③ 警示可关闭且不禁用后续操作。纯前端判据。
+ * 承重负例：把 refreshProfileWarning 从两个写入口任一去掉，①/ghost 用例必红；
  * 把警示改成阻断（return 在 PUT 之前），①的 putLayerConfig 断言必红。
  */
 (config.global.plugins ??= []).push(i18n);
@@ -79,7 +79,7 @@ function connection(overrides: Partial<ProviderConnection> = {}): ProviderConnec
 const WARNING = '[data-testid="provider-profile-warning"]';
 const DISMISS = '[data-testid="provider-profile-warning-dismiss"]';
 
-/** 扮演页面：取数由页面负责（task-121），这里显式给实例层一个空域 + 桩掉两个写动作。 */
+/** 扮演页面：取数由页面负责，这里显式给实例层一个空域 + 桩掉两个写动作。 */
 async function mountInstanceHub(conn: ProviderConnection, storedProfile?: string) {
     vi.mocked(listProviderConnections).mockResolvedValue({ connections: [conn] });
     const store = useConfigStore();
@@ -123,7 +123,7 @@ beforeEach(() => {
     vi.mocked(request).mockResolvedValue({});
 });
 
-describe("ProviderHub 实例层 profile 警示（task-385 / D-1233）", () => {
+describe("ProviderHub 实例层 profile 警示", () => {
     it("判据①：UNVERIFIED 连接设为默认 ⇒ 警示出现，且保存真的发生（不阻断）", async () => {
         const conn = connection({ status: "UNVERIFIED" });
         const { wrapper, put } = await mountInstanceHub(conn);

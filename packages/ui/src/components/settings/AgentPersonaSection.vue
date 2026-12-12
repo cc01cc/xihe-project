@@ -17,7 +17,7 @@ import { Textarea } from "../ui/textarea";
 import ErrorBlock from "./AgentPrincipalDetailErrorBlock.vue";
 
 /**
- * task-1675: the persona editor and its append-only revision history.
+ * the persona editor and its append-only revision history.
  *
  * <p>Why a child component: the drawer is under the file-size ratchet, and persona history is a
  * self-contained read/write face. The child owns only its draft and revision list; the drawer

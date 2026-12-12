@@ -1,7 +1,7 @@
 import { ApiError } from "../../../composables/api";
 
 /**
- * PLAN-0498: maps credential API failures onto user-readable text.
+ * maps credential API failures onto user-readable text.
  * 401/403/404/409/422 are domain outcomes the credential dialogs surface inline.
  */
 export function credentialErrorText(error: unknown, t: (key: string) => string): string {
@@ -18,7 +18,7 @@ export function credentialErrorText(error: unknown, t: (key: string) => string):
 }
 
 /**
- * PLAN-0498 T3.1: reveal failures are domain outcomes (wrong step-up password,
+ * reveal failures are domain outcomes (wrong step-up password,
  * rate limit, tier/status gates) — they stay inline in the reveal dialog.
  */
 export function credentialRevealErrorText(error: unknown, t: (key: string) => string): string {

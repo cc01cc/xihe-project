@@ -45,13 +45,13 @@ vi.mock("vue-sonner", () => ({
     },
 }));
 /**
- * task-126：只替 `useI18n`（组件取词那一处），其余保持真实（`importOriginal`）。
+ * 只替 `useI18n`（组件取词那一处），其余保持真实（`importOriginal`）。
  *
  * <p>`stores/config.ts` → `stores/session.ts` → `i18n/index.ts` 在模块加载期就调用
  * `createI18n`；整块 mock 掉 `vue-i18n` 会把它一并换成 undefined，报
  * `No "createI18n" export is defined on the "vue-i18n" mock` ⇒ 整份 spec 收集失败
  * （`Tests no tests`，不是某条用例红）。形态照抄仓内先例
- * `src/components/__tests__/WorkspacePicker.spec.ts`（task-52 同源根因）。</p>
+ * `src/components/__tests__/WorkspacePicker.spec.ts`。</p>
  */
 vi.mock<typeof vueI18nModule>("vue-i18n", async (importOriginal) => ({
     ...(await importOriginal()),
@@ -84,7 +84,7 @@ const mockedSave = vi.mocked(saveEmbeddingProfile);
 const mockedTest = vi.mocked(testEmbedding);
 
 beforeEach(() => {
-    // PLAN-0523 T3.5: the panel reads connections through the config store.
+    // the panel reads connections through the config store.
     setActivePinia(createPinia());
     vi.clearAllMocks();
     mockedConnections.mockResolvedValue({ connections: [] } as never);
@@ -125,7 +125,7 @@ describe("EmbeddingSettingsPanel", () => {
         await setOnlySelectValue(wrapper, "embed-1");
         await wrapper.find("button[data-testid='embedding-save']").trigger("click");
         await flushPromises();
-        // task-253：工作区层移除后只剩两个参数（层 + profile），不再带 workspaceId。
+        // 工作区层移除后只剩两个参数（层 + profile），不再带 workspaceId。
         expect(mockedSave).toHaveBeenCalledWith("user", {
             providerId: "dashscope-qwen",
             connectionKey: "embedding",
@@ -205,7 +205,7 @@ describe("EmbeddingSettingsPanel", () => {
         );
     });
 
-    it("本地化测试状态与错误文案，不直出 status/errorCode (F-07/R3)", async () => {
+    it("本地化测试状态与错误文案，不直出 status/errorCode", async () => {
         mockedConnections.mockResolvedValue({
             connections: [connection({ id: "embed-1" })],
         } as never);
@@ -227,7 +227,7 @@ describe("EmbeddingSettingsPanel", () => {
         await wrapper.find("button[data-testid='embedding-test']").trigger("click");
         await flushPromises();
         const result = wrapper.find("[data-testid='embedding-test-result']").text();
-        // task-14 / F-07：状态值走 i18n（本 spec 把 t 换成 key），错误码走统一中文文案。
+        // 状态值走 i18n（本 spec 把 t 换成 key），错误码走统一中文文案。
         expect(result).toContain("settings.embeddingTestFailed");
         expect(result).toContain("操作失败，请稍后重试");
         expect(result).not.toContain("status: error");
@@ -248,7 +248,7 @@ describe("EmbeddingSettingsPanel", () => {
         await setOnlySelectValue(wrapper, "embed-1");
         await wrapper.find("button[data-testid='embedding-save']").trigger("click");
         await flushPromises();
-        // PLAN-0764 T1.5：实例层同样发 profile 单元（CP validateEmbeddingLayer 只认 {profile}）。
+        // 实例层同样发 profile 单元（CP validateEmbeddingLayer 只认 {profile}）。
         expect(mockedSave).toHaveBeenCalledWith("instance", {
             providerId: "dashscope-qwen",
             connectionKey: "embedding",

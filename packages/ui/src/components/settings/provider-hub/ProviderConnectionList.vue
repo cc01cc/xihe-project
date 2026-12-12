@@ -129,14 +129,14 @@ function modelBindingValue(value: unknown): string {
             >
                 {{ t("settings.providerHub.empty") }}
             </div>
-            <!-- task-94：零连接时不能整枝跳过（原来这里是 v-else，空态命中即短路），
+            <!-- 零连接时不能整枝跳过（原来这里是 v-else，空态命中即短路），
                  否则 profile 指向的失效连接条目会被藏起来；只要存在漂移就渲染这一块，
                  连接列表与筛选提示各自再有条件渲染。 -->
             <div
                 v-if="props.state.connections.length > 0 || props.state.driftedProfile"
                 class="space-y-4"
             >
-                <!-- PLAN-0523 T3.2 漂移：存储的默认连接已不可见 → 顶部保留琥珀色失效条目 -->
+                <!--  漂移：存储的默认连接已不可见 → 顶部保留琥珀色失效条目 -->
                 <article
                     v-if="props.state.driftedProfile"
                     data-testid="provider-default-drift"
@@ -172,7 +172,7 @@ function modelBindingValue(value: unknown): string {
                 >
                     {{ t("settings.providerHub.noMatch") }}
                 </p>
-                <!-- PLAN-0523 T3.2 默认连接置顶（徽标） -->
+                <!--  默认连接置顶（徽标） -->
                 <article
                     v-if="props.state.defaultConnection"
                     data-testid="provider-default-connection"

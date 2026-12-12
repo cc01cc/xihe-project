@@ -6,16 +6,16 @@ import {
 } from "../../composables/api";
 
 /**
- * task-167 · 技能导入的**本地预检**与**错误码映射**（`POST /api/v1/skills/import`）。
+ *  · 技能导入的**本地预检**与**错误码映射**（`POST /api/v1/skills/import`）。
  *
  * <p>两条硬口径：</p>
  * <ol>
- *   <li><b>不直显 CP 英文 `detail`</b>（本仓 AGENTS.md / D-800 口径）：所有对外文案按
- *       {@link SkillImportErrorView.code} 取 i18n key；`detail` 只进 logger，不进 UI。</li>
- *   <li><b>预检与 CP 同判据**不是**"客户端说了算"</b>：本地只拦「发出去必然被逐条拒」的形状，
- *       服务端仍是权威（同一条既能被本地拦，也能被 CP 的 `rejected[].code` 拒）。所以本地预检
- *       直接产出 **CP 的稳定枚举码**，与 `rejected[].code` 共用同一张 i18n 表 —— 用户看到的措辞
- *       不因"哪一侧先发现"而变。</li>
+ *  <li><b>不直显 CP 英文 `detail`</b>：所有对外文案按
+ *  {@link SkillImportErrorView.code} 取 i18n key；`detail` 只进 logger，不进 UI。</li>
+ *  <li><b>预检与 CP 同判据**不是**"客户端说了算"</b>：本地只拦「发出去必然被逐条拒」的形状，
+ *  服务端仍是权威（同一条既能被本地拦，也能被 CP 的 `rejected[].code` 拒）。所以本地预检
+ *  直接产出 **CP 的稳定枚举码**，与 `rejected[].code` 共用同一张 i18n 表 —— 用户看到的措辞
+ *  不因"哪一侧先发现"而变。</li>
  * </ol>
  *
  * <p>判据来源：`docs/api/openapi.yaml` 的 `SkillImportRequest` / `SkillImportItem` /
@@ -41,7 +41,7 @@ export const LOCAL_IMPORT_CODES = {
     batchTooLarge: "SKILL_IMPORT_BATCH_TOO_LARGE",
     /**
      * `T2b.3`：个人层**整批 400** 的本地预检码。CP 的 `refusePersonalTrusted` 连 `trusted=false`
-     * 都拒（P-189-1）⇒ 不能等 CP 拒，否则用户看到的是一个"请求级失败"却不知道是哪条带了这个键。
+     * 都拒 ⇒ 不能等 CP 拒，否则用户看到的是一个"请求级失败"却不知道是哪条带了这个键。
      */
     trustedNotAllowed: "SKILL_IMPORT_TRUSTED_NOT_ALLOWED",
 } as const;
@@ -101,7 +101,7 @@ function asRecord(value: unknown): Record<string, unknown> | null {
 /**
  * 单条定义的**字段判据**（`name` / `description` / `body`），与 CP `SkillImportValidator` 同规则。
  *
- * <p>抽出来是给「导入」与「新建」两处共用（`task-312`）：新建只差一个 `sourcePath` 的来历
+ * <p>抽出来是给「导入」与「新建」两处共用：新建只差一个 `sourcePath` 的来历
  * （导入来自文件、新建由 name 派生），三个字段的判据必须**逐字相同** —— 否则同一条名字在两个
  * 入口一边收一边拒，用户只会觉得产品坏了。解析结果同时把值收敛为 `string`，调用方无需再断言类型。</p>
  */
@@ -185,7 +185,7 @@ function checkItem(
         }
     }
     if (targetScope === "user" && raw.trusted !== undefined) {
-        // P-189-1：个人层请求体里**不允许出现 trusted 这个键**（连 false 也 400 整批）
+        // 个人层请求体里**不允许出现 trusted 这个键**（连 false 也 400 整批）
         // ⇒ 本地先拦，并把措辞说成"删掉这个键"，而不是让用户去猜哪一条坏。
         return { code: LOCAL_IMPORT_CODES.trustedNotAllowed, hint: label };
     }
@@ -291,19 +291,19 @@ export type SkillCreateDraftResult =
     | { ok: false; code: string; field: "name" | "description" | "body" | "sourcePath" };
 
 /**
- * `task-312` · 「新建」一条个人技能 → 与 `POST /skills/import` **同形的单条批**（裁定 A：
+ * 「新建」一条个人技能 → 与 `POST /skills/import` **同形的单条批**（裁定 A：
  * 不新增 REST 端点）。
  *
  * <p>三条硬口径：</p>
  * <ol>
- *   <li><b>`definition_scope_id` 从不出现</b>：`SkillDefinitionScopePayload` 的 `user` 分支
- *       类型上就没有 id 字段（P-189-1：CP 从 token 取归属人），所以这里给的是 `{ type: "user" }`
- *       而不是"带 id 但省略"。</li>
- *   <li><b>`trusted` 从不出现</b>：个人层连 `false` 都整批 400（`SkillController.refusePersonalTrusted`），
- *       本函数不接收该字段 ⇒ 调用方连传的机会都没有。</li>
- *   <li><b>`sourcePath` 由 name 派生</b>（`manual/<name>/SKILL.md`）：CP 要求当路径尾段是
- *       `SKILL.md` 时其目录名必须等于 `name`（`SkillImportValidator.validateName:117-127`），
- *       派生保证这一条恒成立；name 的字符集不含 `/`（`NAME_PATTERN`），所以派生不会引入新段。</li>
+ *  <li><b>`definition_scope_id` 从不出现</b>：`SkillDefinitionScopePayload` 的 `user` 分支
+ *  类型上就没有 id 字段（CP 从 token 取归属人），所以这里给的是 `{ type: "user" }`
+ *  而不是"带 id 但省略"。</li>
+ *  <li><b>`trusted` 从不出现</b>：个人层连 `false` 都整批 400（`SkillController.refusePersonalTrusted`），
+ *  本函数不接收该字段 ⇒ 调用方连传的机会都没有。</li>
+ *  <li><b>`sourcePath` 由 name 派生</b>（`manual/<name>/SKILL.md`）：CP 要求当路径尾段是
+ *  `SKILL.md` 时其目录名必须等于 `name`（`SkillImportValidator.validateName:117-127`），
+ *  派生保证这一条恒成立；name 的字符集不含 `/`（`NAME_PATTERN`），所以派生不会引入新段。</li>
  * </ol>
  */
 export function buildPersonalSkillCreateRequest(fields: {

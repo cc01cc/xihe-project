@@ -19,7 +19,7 @@ import { Switch } from "../ui/switch";
 import { Textarea } from "../ui/textarea";
 import type { InstanceMcpFormPayload } from "./instanceMcpForm";
 
-/** task-1494：注册 / 编辑共用一个表单；名称在编辑态只读（资源身份不可改）。 */
+/** 注册 / 编辑共用一个表单；名称在编辑态只读（资源身份不可改）。 */
 
 const props = defineProps<{
     open: boolean;

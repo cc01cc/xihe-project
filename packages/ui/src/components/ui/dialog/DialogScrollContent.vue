@@ -25,7 +25,7 @@ const props = withDefaults(
     defineProps<
         DialogContentProps & {
             class?: HTMLAttributes["class"];
-            /** 宽度档位（task-137）：与 DialogContent 同一张表，默认 form（= 旧 max-w-lg）。 */
+            /** 宽度档位：与 DialogContent 同一张表，默认 form（= 旧 max-w-lg）。 */
             width?: DialogWidthTier;
         }
     >(),
@@ -39,7 +39,7 @@ const delegatedProps = reactiveOmit(props, "class", "width");
 
 const forwarded = useForwardPropsEmits(delegatedProps, emits);
 const { t } = useI18n();
-// task-49：条件产出 aria-modal（与 DialogContent 同一条判据）。
+// 条件产出 aria-modal（与 DialogContent 同一条判据）。
 const ariaModal = useAriaModal();
 </script>
 

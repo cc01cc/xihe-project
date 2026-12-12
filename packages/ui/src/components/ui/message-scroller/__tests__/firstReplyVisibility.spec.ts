@@ -89,7 +89,7 @@ function mountController() {
     };
 }
 
-describe("首答可视性（task-1983）", () => {
+describe("首答可视性", () => {
     afterEach(() => {
         vi.clearAllTimers();
     });

@@ -30,7 +30,7 @@ const props = withDefaults(
     defineProps<{
         open: boolean;
         /**
-         * task-146：从 ProviderHub 打开时由调用方定作用域（USER / WORKSPACE / INSTANCE），
+         * 从 ProviderHub 打开时由调用方定作用域（USER / WORKSPACE / INSTANCE），
          * 并锁住归属选择 —— 用户是在「给这条连接建凭据」，不是在管理页里自由选层。
          */
         defaultOwnerType?: CredentialOwnerType;
@@ -41,7 +41,7 @@ const props = withDefaults(
 
 const emit = defineEmits<{
     close: [];
-    /** task-146：带上新建出来的行，调用方要拿 id 直接回填绑定。 */
+    /** 带上新建出来的行，调用方要拿 id 直接回填绑定。 */
     created: [credential: CredentialSummary];
 }>();
 
@@ -60,7 +60,7 @@ const label = ref(""),
     accessKeyVisible = ref(false),
     secretKeyVisible = ref(false),
     submitting = ref(false),
-    /** PLAN-0753 M2: server-side errors keyed by field name, cleared by reka on edit. */
+    /** server-side errors keyed by field name, cleared by reka on edit. */
     serverErrors = ref<Record<string, string | string[]>>({});
 
 const workspaces = ref<ApiWorkspace[]>([]),
@@ -73,7 +73,7 @@ const selectedWorkspaceLabel = computed(() => {
         : undefined;
 });
 
-/** task-146：调用方锁定作用域时的只读展示。 */
+/** 调用方锁定作用域时的只读展示。 */
 const ownerScopeLabel = computed(() =>
     ownerType.value === "INSTANCE"
         ? t("credentials.ownerInstance")
@@ -124,7 +124,7 @@ async function ensureWorkspaces() {
     }
 }
 
-/** PLAN-0753 M2: field rules — one per `FieldRoot.validate`, each a pure function of the value. */
+/** field rules — one per `FieldRoot.validate`, each a pure function of the value. */
 function validateLabel(value: unknown): string | null {
     const raw = typeof value === "string" ? value : "";
     return raw.trim() ? null : t("credentials.errLabelRequired");

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * task-1363（D-1962 甲层）：连接详情的「接口类型」三行——技术标识、目录声明的 requestShape 原文、
+ * 连接详情的「接口类型」三行——技术标识、目录声明的 requestShape 原文、
  * 以及类型目录的边界说明（编译期资产，自定义走「复制为我的模板」，实例层不新建）。
  *
  * 单独成组件而不是写在 ProviderHub 里：ProviderHub 2835 行已在 file-size 的 error 阈值之上，

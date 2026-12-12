@@ -11,10 +11,10 @@ export const badgeVariants = cva(
             variant: {
                 default:
                     "border-transparent bg-primary text-primary-foreground [a]:hover:bg-primary/80",
-                /* PLAN-0631 色彩方案：中性徽标（底/字/边）独立成 token，C1/C2/C3 只覆盖它。 */
+                /*  色彩方案：中性徽标（底/字/边）独立成 token，C1/C2/C3 只覆盖它。 */
                 secondary:
                     "border-transparent bg-secondary text-secondary-foreground [a]:hover:bg-secondary/80",
-                /* task-89：本行**故意偏离 upstream shadcn 默认**（upstream = 红底红字 `bg-destructive/10
+                /* 本行**故意偏离 upstream shadcn 默认**（upstream = 红底红字 `bg-destructive/10
                    text-destructive`）。原因：浅色主题实测 4.30:1（叠 --card）/ 3.96:1（叠 --background）
                    < 正文 SC 1.4.3 的 4.5。改法与已入库的 `buttonVariants.destructive` 同口径：
                    中性底 + 红描边 + 红字 ⇒ 文字 4.73:1(light) / 6.85:1(dark)。

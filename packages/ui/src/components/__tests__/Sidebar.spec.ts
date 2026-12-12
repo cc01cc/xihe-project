@@ -12,13 +12,13 @@ import { api } from "../../composables/api";
 import WorkspaceSourceImportDialog from "../../features/workspace/components/WorkspaceSourceImportDialog.vue";
 
 /**
- * D-1162 ③：夹具**必须读真源**。
+ * 夹具**必须读真源**。
  *
  * 旧版在这里手抄了一份 `sidebar` 文案副本，于是文案改名后本文件那几条断言**仍然全绿**
  * —— 它们测的是副本，不是产品文案。这比变红更糟：**红的会被修，绿的不会**。
  * 现改为直接取 `src/i18n` 的真源；产品文案一旦改名，这里必然跟着红。
  */
-// task-365 B：左栏「工作区」区头的两个动作沿用 `workspace.*` 既有键（导入源 / 新建工作区），
+//  B：左栏「工作区」区头的两个动作沿用 `workspace.*` 既有键（导入源 / 新建工作区），
 // 所以夹具必须带上 workspace 分支 —— 否则裸键守卫（expectNoRawI18nKey）会在 mount 处红。
 type LocaleBranch = {
     sidebar: Record<string, string>;
@@ -74,7 +74,7 @@ function mockAuth(workspaceId = "ws-test") {
     return auth;
 }
 
-// PLAN-0668：成功的 Session 详情响应必须包含 archived；列表摘要夹具不能冒充详情。
+// 成功的 Session 详情响应必须包含 archived；列表摘要夹具不能冒充详情。
 function stubSessionResponse(record: { id: string; title?: string; createdAt?: string }) {
     return {
         id: record.id,
@@ -89,7 +89,7 @@ function stubSessionResponse(record: { id: string; title?: string; createdAt?: s
 beforeEach(() => {
     setActivePinia(createPinia());
     localStorage.clear();
-    // BL-365：tab 工作区上下文存在 **sessionStorage**（`lib/workspaceContext.ts` 的 `xihe-workspace`），
+    // tab 工作区上下文存在 **sessionStorage**（`lib/workspaceContext.ts` 的 `xihe-workspace`），
     // 只清 localStorage 会让上一条用例的 `writeTabWorkspaceId("ws-late")` 漏到后续用例 ⇒
     // 组件"有工作区"，把「无工作区时不该 push」的断言打红（`--sequence.shuffle.tests` 稳定复现）。
     sessionStorage.clear();
@@ -98,8 +98,7 @@ beforeEach(() => {
     routeState.name = "workbench-session";
     routeState.path = "/workbench/ws-test/session/session-1";
     routeState.params = {};
-    //
-    // task-352 / `D-1206`：左栏现在是「工作区分组 + 会话项」，它自己要两个取数面 ——
+    // 左栏现在是「工作区分组 + 会话项」，它自己要两个取数面 ——
     // `GET /workspaces`（分组头）与按组拉会话。这里给一份最小夹具（当前工作区、零会话），
     // 需要别的数据的用例自己再 `vi.spyOn`（后设者优先）即可。
     vi.spyOn(api, "listWorkspaces").mockResolvedValue([
@@ -109,7 +108,7 @@ beforeEach(() => {
         sessions: [],
         workspace: null,
     } as Awaited<ReturnType<typeof api.getSessions>>);
-    // task-373：左栏多了独立会话分组，它自己拉 `GET /sessions?scope=workspaceless`。
+    // 左栏多了独立会话分组，它自己拉 `GET /sessions?scope=workspaceless`。
     // 不桩就会在 jsdom 里打真 fetch（相对 URL 无法解析）⇒ 满屏 TypeError 噪声，
     // 还会吃掉用例里 `mockResolvedValueOnce` 的顺序配额。独立会话面本身由
     // WorkspaceSessionGroups.standalone.spec.ts 与 mock e2e 覆盖，这里给合法空集。
@@ -127,9 +126,9 @@ const i18n = createI18n({
 });
 
 /**
- * task-173：Popover 的焦点行为（打开后输入框获焦 / Esc 后焦点回触发器）只能用
+ * Popover 的焦点行为（打开后输入框获焦 / Esc 后焦点回触发器）只能用
  * `document.activeElement` 断言，而 VTU 默认把组件挂到**游离**容器上 —— 游离元素
- * `focus()` 之后 `document.activeElement` 仍是 `<body>`（jsdom 只认文档内节点），
+ * `focus` 之后 `document.activeElement` 仍是 `<body>`（jsdom 只认文档内节点），
  * 那样的断言测的是挂载位置而不是行为。需要焦点的用例显式 attachTo body，并在 afterEach 卸干净。
  */
 const attachedWrappers: { unmount: () => void }[] = [];
@@ -299,7 +298,7 @@ describe("Sidebar", () => {
     it("no longer owns module entries: settings/logout moved to the global rail", async () => {
         mockAuth();
         const wrapper = await mountSidebar();
-        // PLAN-0762 T2.1：设置 / 登出属于全局条（GlobalRail，App.vue 常驻），模块面板不再提供，
+        // 设置 / 登出属于全局条（GlobalRail，App.vue 常驻），模块面板不再提供，
         // 避免「同一入口两处按钮」（DEV-011 按钮意义判据）。
         expect(wrapper.text()).not.toContain("设置");
         expect(wrapper.text()).not.toContain("退出登录");
@@ -334,7 +333,7 @@ describe("Sidebar", () => {
         mockAuth();
         const wrapper = await mountSidebar({ open: false });
 
-        // PLAN-0762 T2.1：全局 rail 已提升到 App.vue 的全局层（GlobalRail），本组件不再自带
+        // 全局 rail 已提升到 App.vue 的全局层（GlobalRail），本组件不再自带
         // NavRail；桌面折叠态改渲染 56px 折叠条（宽度由壳层 splitter 的 collapsedSize 决定），
         // 「面板关闭后仍有可点的重新打开入口」这条 P-class 语义保持不变。
         expect(wrapper.find("aside").attributes("style")).toBeUndefined();
@@ -356,13 +355,13 @@ describe("Sidebar", () => {
         // 直接挂载 Sidebar（未传 mobileWidth）时保持旧的 `width: 100%` 契约，不写 aside 宽度。
         expect(wrapper.find("aside").attributes("style")).toBeUndefined();
         expect(wrapper.find("aside").attributes("aria-hidden")).toBe("true");
-        // PLAN-0762 T2.1：全局 rail 不在任何模块布局内（移动端也不渲染），移动端设置/工作台
+        // 全局 rail 不在任何模块布局内（移动端也不渲染），移动端设置/工作台
         // 仍走各自的抽屉入口。
         expect(wrapper.find('[data-testid="global-rail"]').exists()).toBe(false);
         expect(wrapper.find('[data-testid="sidebar-collapsed-strip"]').exists()).toBe(false);
     });
 
-    it("panel header is a section header, not a second copy of the workspace name (D-1229)", async () => {
+    it("panel header is a section header, not a second copy of the workspace name", async () => {
         mockAuth();
         routeState.name = "workbench-session";
         routeState.path = "/workbench/ws-test/session/session-1";
@@ -381,8 +380,8 @@ describe("Sidebar", () => {
         );
 
         // 栏头承载**列表级**动作 + 折叠（折叠按钮仍在原位）。
-        // task-1023：「新建工作区」是**一步直达**的常驻 32px 按钮；导入源在紧邻的 chevron
-        // 菜单里（菜单 Content 未展开时不渲染，故这里只钉触发器；菜单项由 task-89 用例钉）。
+        // 「新建工作区」是**一步直达**的常驻 32px 按钮；导入源在紧邻的 chevron
+        // 菜单里。
         expect(header.find('[data-testid="sidebar-new-workspace"]').exists()).toBe(true);
         expect(wrapper.find('[data-testid="sidebar-collapse"]').exists()).toBe(true);
 
@@ -427,7 +426,7 @@ describe("Sidebar", () => {
         expect(wrapper.text()).toContain("Beta review");
     });
 
-    it("shows the live width bubble only while the shell reports resizing (PLAN-0753 T3)", async () => {
+    it("shows the live width bubble only while the shell reports resizing", async () => {
         mockAuth();
         // 指针/键盘/双击三条 resize 路径整体上移到壳层（useSplitterPanelBridge 的
         // 6 条契约单测覆盖）；组件侧只剩 render-only 的显隐。
@@ -470,7 +469,7 @@ describe("Sidebar", () => {
         expect(collapse.element.parentElement?.classList.contains("shrink-0")).toBe(true);
     });
 
-    it("labels the sessions panel collapse apart from the global rail (task-2165 / WUI-008)", async () => {
+    it("labels the sessions panel collapse apart from the global rail", async () => {
         mockAuth();
         const wrapper = await mountSidebar();
         const collapse = wrapper.get('[data-testid="sidebar-collapse"]');
@@ -482,11 +481,11 @@ describe("Sidebar", () => {
         expect(collapse.attributes("title")).toBe(label);
     });
 });
-describe("Sidebar nav yield (PLAN-0582 S5-W2)", () => {
+describe("Sidebar nav yield", () => {
     it("renders rail-only when the shell yielded the panel, without touching the stored state", async () => {
         mockAuth();
         const wrapper = await mountSidebar({ open: true, forceCollapsed: true });
-        // PLAN-0753 T3: 收起由壳层的 collapse() 驱动（panelSizeBeforeCollapseRef 记住
+        // 收起由壳层的 collapse 驱动（panelSizeBeforeCollapseRef 记住
         // 原宽），Sidebar 不再写 aside 宽度 —— 宽度归 splitter panel。
         // 让位时改渲染折叠条，避免在 56px 内继续排版。
         expect(wrapper.find('[data-testid="sidebar-collapsed-strip"]').exists()).toBe(true);
@@ -509,24 +508,24 @@ describe("Sidebar nav yield (PLAN-0582 S5-W2)", () => {
 });
 
 /**
- * task-365 B（`D-1220` ②）：「新建工作区 / 导入源」从页内右上角搬进左栏「工作区」区头。
+ *  B：「新建工作区 / 导入源」从页内右上角搬进左栏「工作区」区头。
  * 三条判据：① 两个动作在区头可达；② 它们各自走 query 深链（页内不再持有按钮）；
  * ③ **两个 `+` 不许混语义** —— 区头 `+` = 新建工作区（无对象），分组行 `+` = 在该工作区新建会话。
  * 「如果我没做」这条会怎么红：区头不存在 ⇒ ①② 直接找不到 testid；语义混用 ⇒ ③ 的 aria-label 对不上。
  */
-describe("Sidebar workspace section header (task-365 B / D-1220 ②)", () => {
-    it("task-89 ① / task-1023：新建工作区一步直达，导入源在独立 chevron 菜单", async () => {
+describe("Sidebar workspace section header", () => {
+    it("/ 新建工作区一步直达，导入源在独立 chevron 菜单", async () => {
         mockAuth();
         const wrapper = await mountSidebar();
         const trigger = wrapper.get('[data-testid="sidebar-new-workspace"]');
         expect(trigger.attributes("aria-label")).toBe(zhSource.sidebar.newWorkspace);
-        // task-57（SC 2.5.8 24×24 AA）判据未放宽：命中区从当时的 24.5 涨到 32（h-8 w-8 = 32px，
+        // （SC 2.5.8 24×24 AA）判据未放宽：命中区从当时的 24.5 涨到 32（h-8 w-8 = 32px，
         // 4px 栅格同值）。
         expect(trigger.classes()).toContain("h-8");
 
         await trigger.trigger("click");
         await flushPromises();
-        // task-1023：一次点击直接开创建弹窗，不再要求点菜单项。
+        // 一次点击直接开创建弹窗，不再要求点菜单项。
         expect(wrapper.find('[data-testid="workspace-create-dialog"]').exists()).toBe(true);
 
         const actions = wrapper.get('[data-testid="sidebar-workspace-actions"]');
@@ -541,17 +540,17 @@ describe("Sidebar workspace section header (task-365 B / D-1220 ②)", () => {
     });
 
     /**
-     * task-147 / `DSD-1514`：「添加工作区」**不再**借 `?create=1` 把动作托付给路由落点。
+     * 「添加工作区」**不再**借 `?create=1` 把动作托付给路由落点。
      *
      * 旧实现 `router.push({path:'/workbench', query:{create:'1'}})` 的消费者只有选择面与工作区
      * 会话页；守卫把 `workbench-home` 重定向回工作区后，落点若是环境/设置/成员等**二级页**，
      * 那一跳没人消费 ⇒ 点上去就是「点了没反应」（真栈读数：
-     * internal/A03-xihe/evidence/2026-11-21-add-workspace-entry/README.md）。现在左栏自己挂
+     * 那一跳没人消费 ⇒ 点上去就是「点了没反应」（真栈读数已记入卡面）。现在左栏自己挂
      * 全局对话框 ⇒ **与路由无关**，且 URL 不动。
      *
      * 「如果我没做」这条会怎么红：改回 push ⇒ `pushSpy` 被调用；对话框没挂 ⇒ testid 找不到。
      */
-    it("task-147: 有工作区上下文时，「添加工作区」就地开对话框、不动 URL", async () => {
+    it("有工作区上下文时，「添加工作区」就地开对话框、不动 URL", async () => {
         mockAuth();
         const fetchSpy = vi.spyOn(globalThis, "fetch");
         const wrapper = await mountSidebar();
@@ -565,7 +564,7 @@ describe("Sidebar workspace section header (task-365 B / D-1220 ②)", () => {
         fetchSpy.mockRestore();
     });
 
-    it("task-147: 创建入口不依赖工作区上下文（无上下文时也能开对话框）", async () => {
+    it("创建入口不依赖工作区上下文（无上下文时也能开对话框）", async () => {
         mockAuth("");
         const fetchSpy = vi.spyOn(globalThis, "fetch");
         const wrapper = await mountSidebar();
@@ -577,7 +576,7 @@ describe("Sidebar workspace section header (task-365 B / D-1220 ②)", () => {
         fetchSpy.mockRestore();
     });
 
-    it("task-147: 导入源入口同判据 —— 就地开对话框，目标 = 当前工作区", async () => {
+    it("导入源入口同判据 —— 就地开对话框，目标 = 当前工作区", async () => {
         mockAuth();
         const fetchSpy = vi.spyOn(globalThis, "fetch");
         const wrapper = await mountSidebar();
@@ -597,7 +596,7 @@ describe("Sidebar workspace section header (task-365 B / D-1220 ②)", () => {
         fetchSpy.mockRestore();
     });
 
-    it("task-147: 无工作区上下文时，导入源入口仍走「先选工作区」提示而不是开对话框", async () => {
+    it("无工作区上下文时，导入源入口仍走「先选工作区」提示而不是开对话框", async () => {
         mockAuth("");
         const wrapper = await mountSidebar();
 
@@ -613,7 +612,7 @@ describe("Sidebar workspace section header (task-365 B / D-1220 ②)", () => {
     it("keeps the two plus buttons semantically distinct (header = workspace, row = session)", async () => {
         mockAuth();
         const wrapper = await mountSidebar();
-        // task-89 ①：区头新增/导入现在的载体是常驻触发器（菜单里才是两个具体动作）。
+        // 区头新增/导入现在的载体是常驻触发器（菜单里才是两个具体动作）。
         const header = wrapper.get('[data-testid="sidebar-new-workspace"]');
         expect(header.attributes("aria-label")).toBe(zhSource.sidebar.newWorkspace);
         const rowNew = wrapper
@@ -630,12 +629,12 @@ describe("Sidebar workspace section header (task-365 B / D-1220 ②)", () => {
     });
 
     /**
-     * task-150 / `DSD-1515`：左栏「工作区设置 / 成员」第二入口已删除。
+     * 左栏「工作区设置 / 成员」第二入口不存在。
      *
      * 判据：区头只留「新建工作区菜单 + 检索 + 折叠」三件套；`sidebar-workspace-config`
      * 与它的两个菜单项**一个都不能再渲染**（设置/成员只从工作区页导航进入，属页面导航职责）。
      */
-    it("task-150: header no longer renders the workspace config entry", async () => {
+    it("header no longer renders the workspace config entry", async () => {
         mockAuth();
         const wrapper = await mountSidebar();
         expect(wrapper.find('[data-testid="sidebar-workspace-config"]').exists()).toBe(false);
@@ -647,7 +646,7 @@ describe("Sidebar workspace section header (task-365 B / D-1220 ②)", () => {
         );
         // 区头其余动作不受影响：新建工作区触发器 + 折叠仍在。
         expect(wrapper.find('[data-testid="sidebar-new-workspace"]').exists()).toBe(true);
-        // task-1399：区头的放大镜按钮已删除 —— 同一件事（搜索会话）只留搜索框一个标记，
+        // 区头的放大镜按钮已删除 —— 同一件事（搜索会话）只留搜索框一个标记，
         // 框内图标是输入框的一部分，不再在 88px 内叠第二个放大镜按钮。
         expect(wrapper.find('[data-testid="sidebar-search-action"]').exists()).toBe(false);
         // 删的是 affordance，不是功能：带 placeholder 的输入框仍在，且同态只有一个检索入口。
@@ -657,12 +656,12 @@ describe("Sidebar workspace section header (task-365 B / D-1220 ②)", () => {
 });
 
 /**
- * task-1432 / task-1643：左栏是「会话」面板。
+ * 左栏是「会话」面板。
  *
- * 旧的合成区头与计数已随 task-1432 退役；层级改由结构表达：
+ * 旧的合成区头与计数已随 退役；层级改由结构表达：
  * 面板标题 → 工作区分组 → 会话行。这里钉住新结构，避免旧 testid 回潮。
  */
-describe("Sidebar sessions panel header (task-1432 / task-1643)", () => {
+describe("Sidebar sessions panel header", () => {
     function seedRow(id: string, title: string) {
         return {
             id,
@@ -716,14 +715,14 @@ describe("Sidebar sessions panel header (task-1432 / task-1643)", () => {
 });
 
 /**
- * task-173 / `DSD-1464`：rail（折叠）态检索入口，形态 A（图标按钮 + reka-ui Popover）。
+ * rail（折叠）态检索入口，形态 A（图标按钮 + reka-ui Popover）。
  *
  * <p>这里守的是三条用户可见行为：①折叠态确有检索入口且展开控件没被顶掉（e2e ⑥E2 同时断言两者）；
  * ②打开后焦点**直接**落在输入框（不是容器上再让用户 Tab）；③Esc 关闭后焦点回到触发器。
  * testid 复用 `sidebar-session-search` 是本卡口径，所以每条都顺手断言「同态只有一个」——
- * 复用 id 最怕的就是两态同时挂载出两个同名节点，让 `.get()` 与 e2e 的 count 变成掷骰子。</p>
+ * 复用 id 最怕的就是两态同时挂载出两个同名节点，让 `.get` 与 e2e 的 count 变成掷骰子。</p>
  */
-describe("Sidebar · rail 检索入口（task-173 / DSD-1464）", () => {
+describe("Sidebar · rail 检索入口", () => {
     it("折叠态渲染恰好一个检索入口，展开控件仍在，输入框未打开时不挂载", async () => {
         mockAuth();
         const wrapper = await mountSidebar({ open: false });

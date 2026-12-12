@@ -8,7 +8,7 @@ const bubbleVariants = cva(
     {
         variants: {
             variant: {
-                /* PLAN-0631 反馈③：自己的气泡 = 品牌蓝实心（--bubble），不跟随 --action
+    /* 自己的气泡 = 品牌蓝实心（--bubble），不跟随 --action
                  * （默认 C2′ 的主操作是白底描边），也不描边、不中性化。 */
                 default:
                     "*:data-[slot=bubble-content]:bg-primary *:data-[slot=bubble-content]:text-primary-foreground [&>[data-slot=bubble-content]:is(button,a):hover]:bg-primary/80",

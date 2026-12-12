@@ -1,13 +1,13 @@
 <script setup lang="ts">
 /**
- * task-1459：设置域统一分节外壳。
+ * 设置域统一分节外壳。
  *
  * <p>连接区 / 上下文策略 / 模型覆盖原先各自手写卡片：边框、阴影、头内距、标题字号与
  * 是否可折叠都不一致。这里收成一套：`bg-card` + `border` + `--shadow-card`，头部用
  * `bg-muted/40`（卡内第二级），标题 `text-sm font-semibold`，折叠箭头统一
  * `DisclosureChevron`。折叠性由 `collapsible` 决定，由调用方保证同页一致。</p>
  *
- * <p>task-1501：`variant="nested"` 给卡内二级分组用 —— 保留边框与头内距，但去掉阴影和
+ * <p>：`variant="nested"` 给卡内二级分组用 —— 保留边框与头内距，但去掉阴影和
  * 卡片底色，全页底色只有 `bg-card` 与 `bg-muted/40` 两级。`headingLevel` 保住原页面的
  * 标题语义层级，`padded=false` 留给自带行内距的列表体。</p>
  *

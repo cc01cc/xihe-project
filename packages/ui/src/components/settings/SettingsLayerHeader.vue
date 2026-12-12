@@ -4,17 +4,17 @@ import { useI18n } from "vue-i18n";
 import { DOMAIN_LABEL_KEY, type SettingsLayer } from "../../lib/settingsIa";
 
 /**
- * PLAN-0752 T1.1b：层标题 + 域标题，实例 / 用户两层归一。
+ * 层标题 + 域标题，实例 / 用户两层归一。
  *
- * task-253：**工作区层不再是设置区的一层**（全局设置只有实例/用户，工作区设置在各工作区内、
+ * **工作区层不再是设置区的一层**（全局设置只有实例/用户，工作区设置在各工作区内、
  * 且不再复用本组件）—— 所以这里只认两层，第三分支随该口径一起删除，不留死代码。
  *
  * <p>视觉重量原按 design.md §5.2 / V20 的三阈值（层 24px > 域 18px > 条目 14px）。
- * task-29（L-3，Lead 2026-11-17 裁定）把同屏孤档 15/18/20px 归并到既有 12/14/24 token：
+ * （L-3，Lead 2026-11-17 裁定）把同屏孤档 15/18/20px 归并到既有 12/14/24 token：
  * 域标题降为 14px（text-sm），与条目同字号、靠字重区分；层标题仍 <code>text-2xl
- * font-semibold</code>（24px/600）、sticky 固定。V20 的「域 18px」表述由 Lead 另行收口。</p>
+ * font-semibold</code>（24px/600）、sticky 固定。「域 18px」的表述另行收口。</p>
  *
- * <p>task-1435：配置域页的域名由域页 h2（或 model-config 的左栏）承担，页头不重复；
+ * <p>：配置域页的域名由域页 h2（或 model-config 的左栏）承担，页头不重复；
  * 运维/安全页仍保留域名段作为页标题。页头不 `sticky`，滚动归文档。</p>
  */
 const props = defineProps<{
@@ -27,7 +27,7 @@ const props = defineProps<{
 const { t } = useI18n();
 
 /**
- * PLAN-0766（task-160）：层标题/面包屑必须认第三层。用映射表而不是三元链 ——
+ * 层标题/面包屑必须认第三层。用映射表而不是三元链 ——
  * 上一版写成 instance ? ... : user，新增层时会安安静静地显示成「用户配置」
  * （第一次截图实测就是这么错的：/settings/workspace-default/rag 顶着「用户配置」）。
  */

@@ -1,5 +1,5 @@
 /**
- * task-285：`model-config` 两个 JSON 键 → 分键表单的**纯逻辑**。
+ * `model-config` 两个 JSON 键 → 分键表单的**纯逻辑**。
  *
  * <p>为什么要有这一层：CP 把 `model-config` 存成两个键 `defaults` / `models`，值是 JSON 文本
  * （`LlmSummaryProvider.java:269-270` 用 `parseObject(domain.get("defaults"))` 读）。UI 早先直接把

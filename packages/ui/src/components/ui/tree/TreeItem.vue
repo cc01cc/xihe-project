@@ -13,7 +13,7 @@ const emits = defineEmits<TreeItemEmits<T>>();
 const attrs = useAttrs();
 
 /**
- * task-33：本组件声明了 `inheritAttrs: false`，却只把**声明过的 props** 往下传 —— 于是
+ * 本组件声明了 `inheritAttrs: false`，却只把**声明过的 props** 往下传 —— 于是
  * 使用方附加的任何属性（`data-testid`、`aria-level`…）都被静默丢弃。那不是"用法问题"，
  * 是包装器自己的缺陷：包一层的目的就是「保留 vendor 行为 + 加我们的约定」，attrs 无出口
  * 等于把这个目的取消了。实证：org 组织树模板里写着 `:data-testid="'org-tree-node-' + key"`，

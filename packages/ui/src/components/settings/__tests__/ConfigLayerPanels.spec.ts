@@ -52,7 +52,7 @@ async function mountAgentConfig() {
     return wrapper;
 }
 
-describe("ConfigLayerPanels agent-config panel wiring (task-2074)", () => {
+describe("ConfigLayerPanels agent-config panel wiring", () => {
     beforeEach(() => {
         vi.restoreAllMocks();
     });

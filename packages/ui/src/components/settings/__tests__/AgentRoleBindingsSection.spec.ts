@@ -108,7 +108,7 @@ beforeEach(() => {
     mockedApi.unbindAgentRole.mockResolvedValue(undefined);
 });
 
-describe("AgentRoleBindingsSection (PLAN-0651 T5.2)", () => {
+describe("AgentRoleBindingsSection", () => {
     it("loads an agent's bindings, saves an added role, and shows seed bindings as read-only", async () => {
         mockedApi.getAgentRoles
             .mockResolvedValueOnce([binding("role-seed", "seed-1", true)])
@@ -220,13 +220,13 @@ describe("AgentRoleBindingsSection (PLAN-0651 T5.2)", () => {
 });
 
 /**
- * task-416（RBAC-3 P0-1②③，cp-1 408 盘点第 3 张）。
- * ② 角色可选性必须消费服务端 `agentPrincipalForbidden`（task-415 投影），不能只看 scopeClass：
- *    持 MANAGE_ROLES 的调用方拿的是**全量**预设（openapi listPresets 描述），禁用原子预设会混进选择器，
- *    选中后必然 409 AGENT_PRINCIPAL_FORBIDDEN_ATOMS。
+ * （RBAC-3 P0-1②③，cp-1 408 盘点第 3 张）。
+ * ② 角色可选性必须消费服务端 `agentPrincipalForbidden`，不能只看 scopeClass：
+ *  持 MANAGE_ROLES 的调用方拿的是**全量**预设（openapi listPresets 描述），禁用原子预设会混进选择器，
+ *  选中后必然 409 AGENT_PRINCIPAL_FORBIDDEN_ATOMS。
  * ③ 保存必须**先绑后解**：旧写法先解绑，绑定失败就把主体留在**零角色**态（权限被抹）。
  */
-describe("AgentRoleBindingsSection · task-416 P0-1②③", () => {
+describe("AgentRoleBindingsSection", () => {
     const FORBIDDEN_ROLE: apiModule.ApiPreset = {
         id: "role-forbidden",
         name: "HUMAN_ONLY",

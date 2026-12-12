@@ -5,7 +5,7 @@ import { i18n } from "../../../i18n";
 import AgentModelBindingFields from "../AgentModelBindingFields.vue";
 
 /**
- * task-138：白名单行复用本组件时隐藏 restrict 开关（`hideRestrict`）。
+ * 白名单行复用本组件时隐藏 restrict 开关（`hideRestrict`）。
  *
  * <p>白名单本身就是「只允许这些模型」的限制；再叠一个「只允许这个模型」的复选会让用户
  * 以为有两层限制。默认 false ⇒ InstanceAgentsPanel 的创建/编辑两处行为一字不变。</p>
@@ -97,7 +97,7 @@ describe("AgentModelBindingFields · hideRestrict", () => {
 });
 
 /**
- * task-138 J3：存量「裸 provider+model」（没有任何 chat 连接可映射）只警示、不清空、不自动改写。
+ * 存量「裸 provider+model」（没有任何 chat 连接可映射）只警示、不清空、不自动改写。
  * 半填仍是错误 —— 区分点是「是否与 intent 完全一致」。
  */
 describe("AgentModelBindingFields · 存量裸意图", () => {

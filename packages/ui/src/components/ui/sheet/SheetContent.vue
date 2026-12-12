@@ -27,7 +27,7 @@ interface SheetContentProps extends DialogContentProps {
     side?: SheetSide;
     showCloseButton?: boolean;
     /**
-     * task-185：Sheet 宽度档位，取值与 Dialog 共用 dialogWidths.ts 的四档。
+     * Sheet 宽度档位，取值与 Dialog 共用 dialogWidths.ts 的四档。
      * 默认 confirm(384) 与 vendor 原语历史行为等价；宽度只允许从档位表来，
      * 调用点不得再自带 `max-w-*`（静态门 dialogWidthSmVariants.spec.ts 已把 SheetContent 纳入判据）。
      */
@@ -49,7 +49,7 @@ const delegatedProps = reactiveOmit(props, "class", "side", "showCloseButton", "
 
 const forwarded = useForwardPropsEmits(delegatedProps, emits);
 const { t } = useI18n();
-// task-49：Sheet 也是 reka Dialog 原语 ⇒ 同一条条件产出（modal=false 不输出）。
+// Sheet 也是 reka Dialog 原语 ⇒ 同一条条件产出（modal=false 不输出）。
 const ariaModal = useAriaModal();
 </script>
 

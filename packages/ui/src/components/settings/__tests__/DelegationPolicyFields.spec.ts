@@ -7,7 +7,7 @@ import { Input } from "../../ui/input";
 import type { DelegationPolicyValue } from "../delegationPolicyValue";
 
 /**
- * task-45：委派预算输入在真栈不可编辑（setter 收到 number/null 却直接 `raw.trim()`）。
+ * 委派预算输入在真栈不可编辑（setter 收到 number/null 却直接 `raw.trim`）。
  *
  * <p>崩溃链：宿主 `Input.vue` 是 `useVModel(passive)` + `<input type="number" v-model>`，
  * Vue 的 vModelText 对 number 输入 `looseToNumber` 后**回灌 number**（清空时为 null）；
@@ -31,12 +31,12 @@ function lastEmitted(wrapper: ReturnType<typeof mountFields>): DelegationPolicyV
     return events![events!.length - 1]![0] as DelegationPolicyValue;
 }
 
-describe("DelegationPolicyFields 输入归一（task-45）", () => {
+describe("DelegationPolicyFields 输入归一", () => {
     it("number 回灌：键入被 Vue 转成 number 时不得抛 TypeError，且落成数字", async () => {
         const wrapper = mountFields({ maxCount: null, maxDepth: null });
         const input = wrapper.find("#delegation-policy-max-count");
         (input.element as HTMLInputElement).value = "3";
-        // 修复前：setter 收到 3（number）→ raw.trim() 抛 TypeError，测试在此变红
+        // 修复前：setter 收到 3（number）→ raw.trim 抛 TypeError，测试在此变红
         await input.trigger("input");
         expect(lastEmitted(wrapper).maxCount).toBe(3);
         expect(typeof lastEmitted(wrapper).maxCount).toBe("number");

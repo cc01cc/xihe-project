@@ -16,12 +16,12 @@ import type * as embeddingProfileModule from "../../../services/embeddingProfile
 import type * as apiModule from "../../../composables/api";
 
 /**
- * task-26：embedding 面板（profile 单元）的脏状态上报。
+ * embedding 面板（profile 单元）的脏状态上报。
  *
  * <p>为什么单开一个文件而不加进 `EmbeddingSettingsPanel.spec.ts`：那个文件的
  * `vi.mock("vue-i18n")` 只给 `useI18n`，而组件导入图里有 `stores/session.ts` →
- * `i18n/index.ts` 的 `createI18n`，收集期就抛 `No "createI18n" export is defined on the "vue-i18n" mock`
- * （**HEAD 上既有的红**，与本卡无关；见 task-26 证据）。本文件装真 i18n 插件，绕开那条既有红，只测脏信号。</p>
+ * `i18n/index.ts` 的 `createI18n`，收集期就抛 `No "createI18n" export is defined on the "vue-i18n" mock`。
+ * 本文件装真 i18n 插件，绕开那条既有红，只测脏信号。</p>
  */
 vi.mock("../../../services/providerConnectionService", () => ({
     listProviderConnections:
@@ -92,7 +92,7 @@ beforeEach(() => {
     mockedSave.mockResolvedValue(undefined);
 });
 
-describe("EmbeddingSettingsPanel dirty 上报（task-26）", () => {
+describe("EmbeddingSettingsPanel dirty 上报", () => {
     it("无已存 profile 时载入不脏；选连接才脏；卸载归零", async () => {
         const wrapper = await mountPanel();
         expect(wrapper.emitted("dirty")?.at(-1)).toEqual([false]);

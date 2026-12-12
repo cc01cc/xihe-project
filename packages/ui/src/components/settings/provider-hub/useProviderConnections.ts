@@ -133,7 +133,7 @@ export function useProviderConnections(input: UseProviderConnectionsInput) {
     const route = useRoute(),
         router = useRouter();
 
-    /** task-1582：只取一次 `?connection=<id>`（首个字符串 trim；空/非法 null），并清 query。 */
+    /** 只取一次 `?connection=<id>`（首个字符串 trim；空/非法 null），并清 query。 */
     function consumeDeepLinkConnectionId(): string | null {
         const raw = route.query.connection;
         if (raw !== undefined) {
@@ -426,7 +426,7 @@ export function useProviderConnections(input: UseProviderConnectionsInput) {
             toast.error(t("settings.providerHub.toastLabelTooLong"));
             return false;
         }
-        // oxlint-disable-next-line no-control-regex -- 有意匹配控制字符（PLAN-0563 校验）
+        // oxlint-disable-next-line no-control-regex -- 有意匹配控制字符
         if (/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/.test(label)) {
             toast.error(t("settings.providerHub.toastLabelControl"));
             return false;
@@ -654,7 +654,7 @@ export function useProviderConnections(input: UseProviderConnectionsInput) {
             input.configStore.invalidateProviderConnections();
             await load();
             toast.success(t("settings.providerHub.credentialSaved"));
-            // task-1671 ③: saving a new key must not leave the row in VERIFYING until a
+            // saving a new key must not leave the row in VERIFYING until a
             // second click. Reuse the existing verify entry, then let the terminal watcher
             // land the final READY / failure state.
             input.verifyTimeouts.clear(updated.id);

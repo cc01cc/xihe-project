@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { i18n } from "../../../i18n";
 
 /**
- * task-167 / task-152 定稿 resolver 文案断言。
+ *  定稿 resolver 文案断言。
  *
  * 最终语义：profile 整组按 workspace > workspace-default > user > instance 取第一组存在的配置（无键级合并）；
  * 连接归属提供该 profile 的那一层（owner 规则，不是优先序）；该层连接不可用时唯一末位
@@ -27,7 +27,7 @@ function providerHub(dict: Dict): Dict {
     return settings(dict).providerHub as Dict;
 }
 
-describe("provider resolver copy（task-152 定稿语义）", () => {
+describe("provider resolver copy", () => {
     it("长语境使用定稿句（连接作用域说明）", () => {
         expect(providerHub(zh).scopeNoteBody).toContain(ZH_FINAL);
         expect(providerHub(en).scopeNoteBody).toContain(EN_FINAL);
@@ -65,11 +65,11 @@ describe("provider resolver copy（task-152 定稿语义）", () => {
     });
 
     it("实例层分区描述不再声称 USER 直连", () => {
-        // providerPartitionDescInstance 经 task-284/D-1140 四层文案改写，改述「分区结构 + 默认身份是派生值」，
+        // providerPartitionDescInstance 经 / 四层文案改写，改述「分区结构 + 默认身份是派生值」，
         // 不再复述连接归属 —— 该语义由 providerHub.scopeNoteBody 承载（见上一条用例，
         // 仍 toBe 定稿句）⇒ 属合法改写而非文案回归。此处同步到现行正确文案的正向锚点。
         expect(String(settings(zh).providerPartitionDescInstance)).toContain("默认身份");
-        // task-1011：旧锚点「不是第二套真源」本身就是被禁的内部术语，改成改写后的用户语言锚点。
+        // 旧锚点「不是第二套真源」本身就是被禁的内部术语，改成改写后的用户语言锚点。
         expect(String(settings(zh).providerPartitionDescInstance)).toContain("不会另外保存一份");
         expect(String(settings(en).providerPartitionDescInstance)).toContain("default identity");
         expect(String(settings(en).providerPartitionDescInstance)).toContain(

@@ -2,7 +2,7 @@ import { computed, ref } from "vue";
 import { injectDialogRootContext } from "reka-ui";
 
 /**
- * task-49 第二批：给本仓的 vendor 弹层容器（`DialogContent` / `DialogScrollContent` /
+ *  第二批：给本仓的 vendor 弹层容器（`DialogContent` / `DialogScrollContent` /
  * `AlertDialogContent` / `SheetContent`）**条件**产出 `aria-modal`。
  *
  * <h3>为什么不是写死 `aria-modal="true"`</h3>
@@ -15,7 +15,7 @@ import { injectDialogRootContext } from "reka-ui";
  *
  * <h3>标志从哪里来（不猜、不用 useAttrs）</h3>
  * <p>`modal` 是 `DialogRoot` 的 prop（默认 `true`），它通过 `DialogRootContext` 下传，
- * 我们用 reka 导出的 `injectDialogRootContext()` 读同一个 context（[源码]
+ * 我们用 reka 导出的 `injectDialogRootContext` 读同一个 context（[源码]
  * `dist/Dialog/DialogRoot.js` 把 `modal` 放进 context）。`AlertDialogRoot` 转发到
  * `DialogRoot` 时**硬编码 `modal: true`**（[源码] `dist/AlertDialog/AlertDialogRoot.js`）
  * ⇒ AlertDialog 永远是模态，走同一条代码路径即可，不需要特例。</p>

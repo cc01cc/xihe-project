@@ -19,7 +19,7 @@ import type * as apiRequestTemplatesModule from "../../../services/apiRequestTem
 import type * as providerConnectionServiceModule from "../../../services/providerConnectionService";
 import type * as apiModule from "../../../composables/api";
 
-// PLAN-0523 T3.4: install the real i18n plugin so template strings resolve.
+// install the real i18n plugin so template strings resolve.
 config.global.plugins = [i18n];
 
 vi.mock("../../../services/apiRequestTemplates", async (importOriginal) => ({
@@ -28,7 +28,7 @@ vi.mock("../../../services/apiRequestTemplates", async (importOriginal) => ({
     readTemplateConfig: vi.fn<typeof readTemplateConfig>(),
 }));
 
-// task-284：改为 spread importOriginal —— `chatModelNamesOf` **保持真实现**（它是「一条连接下可用于
+// 改为 spread importOriginal —— `chatModelNamesOf` **保持真实现**（它是「一条连接下可用于
 // 对话的模型」的唯一口径，ProviderHub 现在委托它而不是持副本）。先前是 factory-only mock，只列了网络
 // 函数 ⇒ 组件一旦用到未列出的导出就是 undefined，渲染直接抛（本次迁移实测 8 条红）。与
 // InstanceAgentsPanel.spec.ts 同口径：只换需要断言的网络面，纯函数留真。
@@ -52,7 +52,7 @@ vi.mock("../../../composables/api", async (importOriginal) => {
     return {
         ...actual,
         request: vi.fn<typeof request>(),
-        // task-146：ProviderHub 的凭据候选走 api.listCredentials。其余 api 面保持真实现
+        // ProviderHub 的凭据候选走 api.listCredentials。其余 api 面保持真实现
         // （既有断言只看 request 的调用），只把这一个方法换成替身，避免 jsdom 里打真网络。
         api: { ...actual.api, listCredentials: vi.fn<typeof actual.api.listCredentials>() },
     };
@@ -105,7 +105,7 @@ export const workspace: ProviderConnection = {
 export async function mountHub(readonly = false) {
     const wrapper = mount(ProviderHub, { props: { scope: "USER", readonly } });
     await flushPromises();
-    // task-121：`ProviderHub` 不再在 mount 时自己取层配置（子组件不回写全局 loading 状态）。
+    // `ProviderHub` 不再在 mount 时自己取层配置（子组件不回写全局 loading 状态）。
     // 取数由**页面**负责 —— 测试里显式扮演这个角色，否则 `layerConfig` 恒空、profile 派生不出来。
     try {
         await useConfigStore().loadLayerDomains("user");
@@ -174,7 +174,7 @@ export async function selectCurrentConnection(wrapper: Hub, connection: Provider
 }
 
 beforeEach(() => {
-    // PLAN-0523 T3.5: ProviderHub reads connections from the config store — give
+    // ProviderHub reads connections from the config store — give
     // each test an isolated pinia so the store cache never leaks between cases.
     setActivePinia(createPinia());
     // ProviderHub consumes `?connection=` through useRoute; without a router

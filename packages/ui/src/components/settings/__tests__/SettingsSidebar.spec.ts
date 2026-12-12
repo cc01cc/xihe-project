@@ -8,13 +8,13 @@ import SettingsSidebar from "../SettingsSidebar.vue";
 import { SidebarMenuButton } from "@/components/ui/sidebar";
 
 /**
- * PLAN-0752 T1.6 / V15：左栏 = 层内二级。
+ *  / V15：左栏 = 层内二级。
  *
  * 这三条用例锁的是**权限面**与**矩阵**：实例块是否出现只看 cap:instance:admin 能力位，
  * presets 项只看 MANAGE_ROLES 原子；矩阵必须是 12 / 9 个域。这些数一旦被"顺手改一下"，
  * 用户报过的「域比层高 / 两层不对称」就会复发。
  *
- * task-227（合页不合域）之后，**条目数 ≠ 域数**：三个模型域在左栏折成一个组条目
+ * （合页不合域）之后，**条目数 ≠ 域数**：三个模型域在左栏折成一个组条目
  * （12 → 10、9 → 7）。所以这里的判据拆成两句 —— 矩阵数（防合并域）+ 派生条目数
  * （防把组折叠去掉），两个都从 settingsIa / stores 求值，不写死"10 / 7"。
  */
@@ -134,7 +134,7 @@ function mountSidebar(
 }
 
 describe("SettingsSidebar", () => {
-    it("shows Ctrl K on non-macOS platforms (WUI-057)", () => {
+    it("shows Ctrl K on non-macOS platforms", () => {
         const wrapper = mountSidebar("instance", "rag");
         expect(wrapper.get('[data-testid="settings-commandk-trigger"]').find("kbd").text()).toBe(
             "Ctrl K",
@@ -146,14 +146,14 @@ describe("SettingsSidebar", () => {
         state.capability = true;
         state.canManageRoles = true;
         const wrapper = mountSidebar("instance", "rag");
-        // task-1411：并域后矩阵 = 实例 8 域 / 用户 5 域；task-2184 加 provider-egress（导航归安全组）。
+        // 并域后矩阵 = 实例 8 域 / 用户 5 域； 加 provider-egress（导航归安全组）。
         // 判据写两句：谁把域加回来/合并掉，矩阵断言立刻红；谁恢复组折叠，条目数立刻红。
         expect(LAYER_DOMAINS.instance).toHaveLength(9);
         expect(LAYER_DOMAINS.user).toHaveLength(5);
-        // task-2188：实例导航末尾追加只读组件目录（不是配置域）。
+        // 实例导航末尾追加只读组件目录（不是配置域）。
         expect(navItemsForLayer("instance")).toHaveLength(9);
         expect(navItemsForLayer("user")).toHaveLength(5);
-        // task-253：左栏改成两个可折叠层分组 —— 当前层默认展开、另一层默认收起。
+        // 左栏改成两个可折叠层分组 —— 当前层默认展开、另一层默认收起。
         expect(wrapper.findAll('[data-testid^="settings-nav-domain-"]')).toHaveLength(9);
         await wrapper.find("#settings-nav-user").trigger("click");
         await flushPromises();
@@ -164,22 +164,22 @@ describe("SettingsSidebar", () => {
         // 未挂 router 插件时 router-link 是未解析元素，to 以原生属性渲染（组件产出的值仍可断言）
         // 首条是 model-config 域页（合并域）。
         expect(links[0]!.attributes("to")).toBe("/settings/instance/model-config");
-        // task-2188：实例层末尾是跨区入口「UI 组件目录」。
+        // 实例层末尾是跨区入口「UI 组件目录」。
         expect(links[8]!.attributes("data-testid")).toBe("settings-nav-domain-instance-components");
         expect(links[8]!.attributes("to")).toBe("/components");
         // 实例层 9 条之后是用户层第一条（同样是 model-config）。
         expect(links[9]!.attributes("to")).toBe("/settings/user/model-config");
-        // task-50 A 案：选中底色走 `--sidebar-accent` 组，且不再有 2px 左竖条（「半截括号」）。
+        //  A 案：选中底色走 `--sidebar-accent` 组，且不再有 2px 左竖条（「半截括号」）。
         expect(links[0]!.classes().join(" ")).toContain("bg-sidebar-accent");
         expect(links[0]!.classes().join(" ")).toContain("text-sidebar-accent-foreground");
         expect(links[0]!.classes().join(" ")).not.toContain("border-l-2");
-        // task-278 G1：条目由任意值 13px 收敛到 `text-sm`（14px，--text-sm: 0.875rem）。
+        // 条目由任意值 13px 收敛到 `text-sm`（14px，--text-sm: 0.875rem）。
         // 为什么不是 text-xs：13px → 12px 会与 14px 层组标题差 2px 反而不成阶，
         // 且用户 2026-11-13 要的是「收敛到既有 token」而不是「全部压到最小档」。
         expect(links[0]!.classes().join(" ")).toContain("text-sm");
         expect(links[0]!.classes().join(" ")).not.toContain("text-[13px]");
 
-        // task-172：per-domain id 必须带层 —— 12 实例域与 9 用户域有 9 个同名（model-config /
+        // per-domain id 必须带层 —— 12 实例域与 9 用户域有 9 个同名（model-config /
         // embedding / rag …），不带层会撞 id（getByTestId 在 strict mode 直接抛）。
         expect(links[0]!.attributes("data-testid")).toBe(
             "settings-nav-domain-instance-model-config",
@@ -187,9 +187,9 @@ describe("SettingsSidebar", () => {
         expect(links[9]!.attributes("data-testid")).toBe("settings-nav-domain-user-model-config");
         expect(new Set(links.map((link) => link.attributes("data-testid"))).size).toBe(14);
 
-        // task-171：运维/安全项有 per-item testid，顺序 = ops(monitoring,data) +
+        // 运维/安全项有 per-item testid，顺序 = ops(monitoring,data) +
         // security(browser-tools,file-storage,network-proxy,provider-egress,config-locks,presets,audit,authorization-overview)。
-        // task-8：`authorization-overview`（授权总览）加在安全组**末尾** —— 恒显、不受
+        // `authorization-overview`（授权总览）加在安全组**末尾** —— 恒显、不受
         // MANAGE_ROLES 门控（它只读登录者自己的 `/me/permissions` 与自我 explain），
         // 所以它是唯一一条「有无该原子都在」的安全项；本断言钉的是**全权档 9 条**。
         const ops = wrapper.findAll('[data-testid^="settings-nav-ops-"]');
@@ -224,7 +224,7 @@ describe("SettingsSidebar", () => {
         state.canManageRoles = false;
         const wrapper = mountSidebar("user", "rag");
         expect(wrapper.findAll('[data-testid="settings-nav-group-primary"]')).toHaveLength(1);
-        // task-1411：用户层并域后 5 域，一域一条。
+        // 用户层并域后 5 域，一域一条。
         expect(LAYER_DOMAINS.user).toHaveLength(5);
         expect(wrapper.findAll('[data-testid^="settings-nav-domain-"]')).toHaveLength(5);
         expect(wrapper.text()).not.toContain("配置锁定");
@@ -233,14 +233,14 @@ describe("SettingsSidebar", () => {
     });
 
     /**
-     * task-798：404 兜底路由故意不写 `meta.settingsLayer`（`router/index.ts:470-478`），
+     * 404 兜底路由故意不写 `meta.settingsLayer`（`router/index.ts:470-478`），
      * 此时层身份必须与 `SettingsLayout` 一样按 `settingsLayerForPath(route.path)` 推导。
      *
      * <p>修前 `activeLayer` 无 meta 就写死 `instance`：`/settings/user/logging` 的层标题在
      * Layout 里写着「用户」，左栏却把 `userOpen` 置 false ⇒ reka `CollapsibleContent` 卸载
      * 用户层，`settings-nav-domain-user-model-config` 不在 DOM（run7 `settings-ia-redirects:181` 失败）。</p>
      */
-    it("task-798: derives the layer from path when 404 fallback route has no meta.settingsLayer", async () => {
+    it("derives the layer from path when 404 fallback route has no meta.settingsLayer", async () => {
         state.capability = true;
         state.canManageRoles = true;
         const wrapper = mountSidebar(undefined, "", {
@@ -262,7 +262,7 @@ describe("SettingsSidebar", () => {
     });
 
     /**
-     * task-70 第三条分叉：「能力位与 MANAGE_ROLES 皆无」时实例段**整段不渲染**。
+     *  第三条分叉：「能力位与 MANAGE_ROLES 皆无」时实例段**整段不渲染**。
      *
      * <p>为什么这条值得单独钉：`SettingsSidebar.vue:343` 的 `v-if="canSeeInstanceLayer || canSeeInstanceOps"`
      * 是左栏唯一的「整段消失」分叉（:133 `canSeeInstanceLayer = auth.hasInstanceAdminCapability`、
@@ -272,11 +272,11 @@ describe("SettingsSidebar", () => {
      *
      * <p><b>三档语义差（改这里之前先读）</b>：
      * 17 = instance-admin（能力位 + MANAGE_ROLES）→ 域 8 条 + ops/安全 9 条（本文件首例）；
-     * 16 = atom-only（**有** MANAGE_ROLES、无能力位）→ 可见 ops/安全 8 条 + 徽标 16（BL-552 例）；
+     * 16 = atom-only（**有** MANAGE_ROLES、无能力位）→ 可见 ops/安全 8 条 + 徽标 16；
      * 「皆无」= 实例段整段不渲染 ⇒ **不存在 16 这个可见值**（16 只是 `instanceEntryCount` 的
      * 未渲染计算值：8 域条目 + 8 个不被能力位/权限门挡掉的 ops/安全项）。</p>
      */
-    it("task-70: renders no instance section at all when the capability and MANAGE_ROLES are both absent", () => {
+    it("renders no instance section at all when the capability and MANAGE_ROLES are both absent", () => {
         state.capability = false;
         state.canManageRoles = false;
         const wrapper = mountSidebar("user", "rag");
@@ -293,9 +293,9 @@ describe("SettingsSidebar", () => {
         expect(wrapper.findAll('[data-testid^="settings-nav-ops-"]')).toHaveLength(0);
     });
 
-    // BL-552 / PLAN-0651 T4.2 case 3：atom-only（有 MANAGE_ROLES、无 cap:instance:admin）
+    //  case 3：atom-only（有 MANAGE_ROLES、无 cap:instance:admin）
     // 必须仍看到 presets 入口 —— 修复前实例层整段被能力位遮住，该用例即当时真栈失败面。
-    it("BL-552: keeps the presets entry visible for an atom-only user (no capability)", async () => {
+    it("keeps the presets entry visible for an atom-only user (no capability)", async () => {
         state.capability = false;
         state.canManageRoles = true;
         const wrapper = mountSidebar("user", "rag");
@@ -304,21 +304,21 @@ describe("SettingsSidebar", () => {
         // 当前层是用户层 ⇒ 实例组默认收起；ops/安全组的可见性要在展开之后判。
         await wrapper.find("#settings-nav-instance").trigger("click");
         await flushPromises();
-        // PLAN-0772 M2：设置区**不再有资源组** —— 资源整段搬到 `/resources`（第三个顶层入口），
+        // 设置区**不再有资源组** —— 资源整段搬到 `/resources`（第三个顶层入口），
         // 所以「atom-only 用户看不到实例资源」这条现在退化成「谁都看不到」。
         expect(wrapper.findAll('[data-testid="settings-nav-resource-group"]')).toHaveLength(0);
-        // 但 ops/安全组里的 presets 项必须渲染（PLAN-0651 ruling ①）。
+        // 但 ops/安全组里的 presets 项必须渲染。
         expect(wrapper.find('[data-testid="settings-nav-ops-presets"]').exists()).toBe(true);
-        // config-locks 走能力位（BL-392），atom-only 下必须隐藏 —— 证明两组门没有互相污染。
+        // config-locks 走能力位，atom-only 下必须隐藏 —— 证明两组门没有互相污染。
         expect(wrapper.find('[data-testid="settings-nav-ops-config-locks"]').exists()).toBe(false);
-        // task-2182：审计入口也走能力位，atom-only 下与 config-locks 一起隐藏。
+        // 审计入口也走能力位，atom-only 下与 config-locks 一起隐藏。
         expect(wrapper.find('[data-testid="settings-nav-ops-audit"]').exists()).toBe(false);
         // 可见条目 = 7（2 ops + 4 恒显安全项 + presets）；徽标 = 9 实例导航 + 7 = 16。
         expect(wrapper.findAll('[data-testid^="settings-nav-ops-"]')).toHaveLength(7);
         expect(wrapper.find('[data-testid="settings-nav-count-instance"]').text()).toContain("16");
     });
 
-    it("T4.0 → M2：资源组已整体搬出设置区（两层都不再渲染任何资源条目）", async () => {
+    it("资源组已整体搬出设置区（两层都不再渲染任何资源条目）", async () => {
         state.capability = true;
         state.canManageRoles = true;
         const wrapper = mountSidebar("instance", "rag");
@@ -329,7 +329,7 @@ describe("SettingsSidebar", () => {
         expect(wrapper.findAll('[data-testid="settings-nav-resource-group"]')).toHaveLength(0);
         expect(wrapper.findAll('[data-testid^="settings-nav-resource-"]')).toHaveLength(0);
         expect(wrapper.findAll('[data-testid^="settings-nav-resource-gap-"]')).toHaveLength(0);
-        // 配置域与 ops/安全两组仍在（搬家只动资源面，D-1006 B6 的矩阵不受影响）。
+        // 配置域与 ops/安全两组仍在。
         expect(wrapper.find('[data-testid="settings-nav-domain-instance-rag"]').exists()).toBe(
             true,
         );
@@ -337,22 +337,22 @@ describe("SettingsSidebar", () => {
         expect(wrapper.find('[data-testid="settings-nav-ops-network-proxy"]').exists()).toBe(true);
         // 入口计数 = 条目数（不是域数）：实例层 = 9 条目 + 2 运维 + **8** 安全 = **19**。
         // 算式必须可复算（只改数字等于改断言凑绿）：**21 未折叠 − 3 折叠 = 18**
-        //   21 = 11 定位域 + 1 组件目录 + 2 运维 + 7 安全；
-        //   3 折叠 = 3 模型域折 1 组（−2）+ 2 智能体域折 1 组（−1）。
-        // task-8 把「授权总览」加进安全组；后续文件存储设置加入安全组 ⇒ 5 → 6。
+        //  21 = 11 定位域 + 1 组件目录 + 2 运维 + 7 安全；
+        //  3 折叠 = 3 模型域折 1 组（−2）+ 2 智能体域折 1 组（−1）。
+        //  把「授权总览」加进安全组；后续文件存储设置加入安全组 ⇒ 5 → 6。
         // **三档口径一起看，别与 `e2e/mock/resources-ia.spec.ts` 的 14 混**（那边只给
         // `isInstanceAdmin` 能力位、没有 `MANAGE_ROLES` 原子）：
-        //   · 能力位 + MANAGE_ROLES 都在 ⇒ **18**（本用例）
-        //   · 有 `isInstanceAdmin`、无 MANAGE_ROLES ⇒ **17**（presets 被权限门隐藏）
-        //   · atom-only（**有** MANAGE_ROLES、无 `isInstanceAdmin`）⇒ 徽标仍 **17**、可见条目 **8**
-        //     （9 实例导航条目被能力位挡住；ops/安全 8 条可见，config-locks 仍被能力位挡）—— 实测钉在
-        //     "BL-552: keeps the presets entry visible for an atom-only user" 用例里（task-70）。
-        //   · 两者皆无 ⇒ 实例段**整段不渲染**（能力位与 MANAGE_ROLES 都不在），此时"16"只是
-        //     `instanceEntryCount` 的未渲染计算值，**不是任何用户看得到的口径**，别拿它当断言。
+        //  · 能力位 + MANAGE_ROLES 都在 ⇒ **18**（本用例）
+        //  · 有 `isInstanceAdmin`、无 MANAGE_ROLES ⇒ **17**（presets 被权限门隐藏）
+        //  · atom-only（**有** MANAGE_ROLES、无 `isInstanceAdmin`）⇒ 徽标仍 **17**、可见条目 **8**
+        //  （9 实例导航条目被能力位挡住；ops/安全 8 条可见，config-locks 仍被能力位挡）—— 实测钉在
+        //  ": keeps the presets entry visible for an atom-only user" 用例里。
+        //  · 两者皆无 ⇒ 实例段**整段不渲染**（能力位与 MANAGE_ROLES 都不在），此时"16"只是
+        //  `instanceEntryCount` 的未渲染计算值，**不是任何用户看得到的口径**，别拿它当断言。
         // 与 `src/preview/mock/data.ts` 的 `NAV_COUNTS.instance = 18` **互证**：那边钉的是
         // 配置域与运维安全的总数（18），这边另加跨区组件目录 1 条 ⇒ 折叠后 19。
-        // 用户层 = 5 条目（task-227 把三个模型域折成一个组条目）。
-        // 2 + 5 也从 SSOT 现算（task-68）：旧写法 `+ 7` 是魔法常数，改一处计数就得回头猜 7 是什么。
+        // 用户层 = 5 条目。
+        // 2 + 5 也从 SSOT 现算：旧写法 `+ 7` 是魔法常数，改一处计数就得回头猜 7 是什么。
         const opsAndSecurityEntryCount = instanceOpsGroups()
             .filter((group) => group.id === "ops" || group.id === "security")
             .reduce((sum, group) => sum + group.items.length, 0);
@@ -381,12 +381,12 @@ describe("SettingsSidebar", () => {
     });
 
     /**
-     * PLAN-0762 T3.1 / (A)：**真用** `Sidebar` 组件族，但**不挂第二个 `SidebarProvider`**。
+     *  / (A)：**真用** `Sidebar` 组件族，但**不挂第二个 `SidebarProvider`**。
      * 这一条只看「产品有没有退化成手写 DOM / 有没有把 provider 带回来」两件事——
      * 机制级旁路（⌘B、cookie、宽度、tooltip）由 `settings-sidebar-context.spec.ts` 钉。
      * `16rem` 是 `SidebarProvider.vue:84` 的写死宽度，出现即说明有人把 provider 包回来了。
      */
-    it("T3.1: renders the vendored Sidebar family without mounting a SidebarProvider", () => {
+    it("renders the vendored Sidebar family without mounting a SidebarProvider", () => {
         state.capability = true;
         state.canManageRoles = true;
         clearCookies();
@@ -403,12 +403,12 @@ describe("SettingsSidebar", () => {
         for (const link of wrapper.findAll('[data-testid^="settings-nav-domain-"]')) {
             expect(link.attributes("data-slot")).toBe("sidebar-menu-button");
         }
-        // 条目总数同样是派生的（实例层 10 条目 + 5 运维/安全 = 15；WUI-006 安全组多 1 条）。
+        // 条目总数同样是派生的。
         expect(wrapper.findAll('[data-slot="sidebar-menu-button"]').length).toBeGreaterThanOrEqual(
             navItemsForLayer("instance").length + 6,
         );
         // 选中态走 vendor 的 `data-active` 语义（`bg-sidebar-accent` / `text-sidebar-accent-foreground`）；
-        // task-50 A 案去掉了条目自带的 2px 左竖条（用户看到的「半截括号」）。
+        //  A 案去掉了条目自带的 2px 左竖条（用户看到的「半截括号」）。
         const active = wrapper.find('[data-active="true"]');
         expect(active.exists()).toBe(true);
         expect(active.classes().join(" ")).toContain("bg-sidebar-accent");
@@ -422,13 +422,13 @@ describe("SettingsSidebar", () => {
     });
 
     /**
-     * task-1023：首击被吞的根因链是 `SidebarMenuButton as-child` + 内联 `<router-link>` ——
+     * 首击被吞的根因链是 `SidebarMenuButton as-child` + 内联 `<router-link>` ——
      * reka `Primitive` 的 `Slot` 会 `cloneVNode`，点击处理器与 `to` 落在克隆 vnode 上。
      * 条目必须改为 `:as="RouterLink"`（直接渲染根组件，无克隆层）。
      *
      * 反证：把任一条目改回 `as-child` + 内联 router-link ⇒ 本用例立刻红。
      */
-    it("task-1023: every settings entry renders RouterLink directly (no asChild clone path)", () => {
+    it("every settings entry renders RouterLink directly (no asChild clone path)", () => {
         state.capability = true;
         state.canManageRoles = true;
         const wrapper = mountSidebar("instance", "rag");
@@ -464,12 +464,11 @@ describe("SettingsSidebar", () => {
         // 判据是**机器计数**，不是注释：左栏曾把同一个常量 testid 挂在 5 处
         // （4 处本组标题 + ResourceNav 被渲染 2 次），任何 getByTestId 都可能命中错的那个。
         // 定性结论：这些标题**语义相同**（层内二级组标签），故作用域化而不是拆成语义名。
-        //
-        // task-87 修正判据（cp-1 第一版把两类锚点混在一起判唯一，必然假红）：
-        //   · 层无关锚点（primary / items / ops-* / group*Resources）每渲染一层就各有一份，跨层重复是设计意图
-        //     —— 同一事实在本文件 123 行「primary 期望 2 个」里早已断言；要求它们全局唯一等于逼着把层信息塞进 id，
-        //     而分层靠的是 #settings-nav-<layer> 容器。
-        //   · 作用域化锚点（domains-* 这类标识"某层里的某个组"的）必须树内唯一。
+        //  修正判据（cp-1 第一版把两类锚点混在一起判唯一，必然假红）：
+        //  · 层无关锚点（primary / items / ops-* / group*Resources）每渲染一层就各有一份，跨层重复是设计意图
+        //  —— 同一事实在本文件 123 行「primary 期望 2 个」里早已断言；要求它们全局唯一等于逼着把层信息塞进 id，
+        //  而分层靠的是 #settings-nav-<layer> 容器。
+        //  · 作用域化锚点（domains-* 这类标识"某层里的某个组"的）必须树内唯一。
         state.capability = true;
         state.canManageRoles = true;
         const wrapper = mountSidebar("instance", "rag");
@@ -491,7 +490,7 @@ describe("SettingsSidebar", () => {
         wrapper.unmount();
     });
 
-    // task-227 ⑨ 类 H-02（settings-ui-issue-inventory）：滚动交给 vendor `ScrollArea`。
+    //  ⑨ 类 H-02（settings-ui-issue-inventory）：滚动交给 vendor `ScrollArea`。
     // 判据锚 vendor 契约 `data-slot="scroll-area"` 而不是 import 路径 —— 换件就会红。
     // 同时钉住 `overflow-y-auto` 不在 nav 上：两层滚动容器（ScrollArea viewport + 原生 overflow）
     // 会让滚动条口径分叉，这正是 H-02 的原始缺陷。
@@ -513,7 +512,7 @@ describe("SettingsSidebar", () => {
         wrapper.unmount();
     });
 
-    // task-227 ⑨ 类 H-08：`truncate` 只是把长标签切掉，信息本身还在 —— 必须能通过 title 取回。
+    //  ⑨ 类 H-08：`truncate` 只是把长标签切掉，信息本身还在 —— 必须能通过 title 取回。
     // 判据扫**所有**截断标签（层组标题 3 处 + 条目 4 处），不逐个写死：以后新增条目忘了 title 也会红。
     it("H-08: 每个 truncate 的标签都带非空 title（截断后信息可恢复）", async () => {
         state.capability = true;
@@ -537,7 +536,7 @@ describe("SettingsSidebar", () => {
     });
 
     /*
-     * task-35（源 task-19 C-3）：左栏每个菜单列表都要有**互不相同**的可访问名。
+     * 左栏每个菜单列表都要有**互不相同**的可访问名。
      *
      * 修前实测 `aria-labelledby` = 0 ⇒ 读屏只念「列表 N 项」，且三层都叫「域」，不知道该念哪一层。
      * 修法不是写死 `aria-label`（会绕开 i18n），而是 `aria-labelledby` 指向两个**已存在的可见文本**：
@@ -548,7 +547,7 @@ describe("SettingsSidebar", () => {
      * 这里不只断属性在不在，而是**把名字解出来**：属性挂着却指向不存在的 id 是这条修法最容易出的假绿
      * （读屏拿到的仍是空名），所以每个 id 都要能在 DOM 里找到、且解出的文字非空。
      */
-    it("task-35: gives every sidebar menu a distinct accessible name", async () => {
+    it("gives every sidebar menu a distinct accessible name", async () => {
         state.capability = true;
         state.canManageRoles = true;
         const wrapper = mountSidebar("instance", "rag");

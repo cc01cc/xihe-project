@@ -41,7 +41,7 @@ import {
 const props = defineProps<{
     connection: ProviderConnection;
     provider?: ProviderDefinition | null;
-    /** task-1464：由 ProviderHub 的同一「缺凭据」判定传入。 */
+    /** 由 ProviderHub 的同一「缺凭据」判定传入。 */
     needsKey: boolean;
     apiInputTypes: ApiInputType[];
     workspaceId?: string;
@@ -50,7 +50,7 @@ const props = defineProps<{
     verifying: boolean;
     savingDefault: boolean;
     canSetDefault: boolean;
-    /** task-1470：模型目录拉取状态。 */
+    /** 模型目录拉取状态。 */
     modelsLoading: boolean;
     modelsError: string;
     modelsCount: number;
@@ -134,7 +134,7 @@ const linkedCredentialLabel = computed(
         linkedCredentialId.value,
 );
 
-/** task-1464：横幅出口的落点 —— 滚到凭据块，把焦点交给「添加凭据」。 */
+/** 横幅出口的落点 —— 滚到凭据块，把焦点交给「添加凭据」。 */
 async function focusCredential() {
     await nextTick();
     const section = credentialSectionRef.value;
@@ -241,7 +241,7 @@ function save() {
         toast.error(t("settings.providerHub.toastLabelTooLong"));
         return;
     }
-    // oxlint-disable-next-line no-control-regex -- 有意匹配控制字符（PLAN-0563 校验）
+    // oxlint-disable-next-line no-control-regex -- 有意匹配控制字符
     if (/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/.test(label)) {
         toast.error(t("settings.providerHub.toastLabelControl"));
         return;

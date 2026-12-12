@@ -1,8 +1,8 @@
 /**
- * task-1405 C3 / C4：上下文策略 13 项必须分组 + 组说明，并按「有代码默认 / 无默认」两种状态
+ *  C3 / C4：上下文策略 13 项必须分组 + 组说明，并按「有代码默认 / 无默认」两种状态
  * 显示不同的占位。
  *
- * <p>反证口径：本用例直接读输入框的 `placeholder` 属性。把 `defaultPlaceholder()` 的绑定去掉后，
+ * <p>反证口径：本用例直接读输入框的 `placeholder` 属性。把 `defaultPlaceholder` 的绑定去掉后，
  * `maxInputTokens` 的 placeholder 会变成 `undefined`，这两条断言必然变红 —— 不是「看一下像不像」。</p>
  */
 import { beforeEach, describe, expect, it } from "vitest";
@@ -102,7 +102,7 @@ async function mountPanel() {
     });
 }
 
-describe("ConfigDomainPanel · model-config（task-1405 C3/C4）", () => {
+describe("ConfigDomainPanel · model-config", () => {
     beforeEach(() => {
         i18n.global.locale.value = DEFAULT_LOCALE;
     });

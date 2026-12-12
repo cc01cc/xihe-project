@@ -1,5 +1,5 @@
 /**
- * task-191：委派预算（`agent_principals.delegation_policy`）的 UI 值模型与纯函数。
+ * 委派预算（`agent_principals.delegation_policy`）的 UI 值模型与纯函数。
  *
  * <p>为什么单独成模块：`AgentPrincipalDetailDrawer` 与（后续）创建表单都要做
  * 「JSON 文档 ↔ 表单值」的双向转换 + dirty 判定 + 校验，内联两份会漂移（与
@@ -7,10 +7,10 @@
  *
  * <p>**契约**（两侧 [源码]）：</p>
  * <ul>
- *   <li>openapi `AgentPrincipalView.delegationPolicy` = `{maxCount,maxDepth}`，
- *       `null` = 代码默认（8/3）；`maxCount = 0` = 禁止委派；`maxDepth >= 1`；</li>
- *   <li>只有委派树根主体的文档在 spawn 时被读（AgentPrincipal.java delegation_policy 注释），
- *       子代理自有预算在作为 subagent 期间惰性 —— 这条写进 UI 提示文案。</li>
+ *  <li>openapi `AgentPrincipalView.delegationPolicy` = `{maxCount,maxDepth}`，
+ *  `null` = 代码默认（8/3）；`maxCount = 0` = 禁止委派；`maxDepth >= 1`；</li>
+ *  <li>只有委派树根主体的文档在 spawn 时被读（AgentPrincipal.java delegation_policy 注释），
+ *  子代理自有预算在作为 subagent 期间惰性 —— 这条写进 UI 提示文案。</li>
  * </ul>
  *
  * <p>**成对规则**：与模型意图（both-or-neither）同款，预算两半也要求同填同清 —

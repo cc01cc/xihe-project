@@ -7,7 +7,7 @@ import { i18n } from "../../../i18n";
 import { useConfigStore } from "../../../stores/config";
 
 /**
- * task-284（D-1140）：model-config 域的层分派 —— 实例层与个人层挂**同一个** `ProviderHub`，
+ * model-config 域的层分派 —— 实例层与个人层挂**同一个** `ProviderHub`，
  * 只由 `layer`（写哪层配置）与 `scope`（连接归属）两个 prop 区分。
  *
  * 本 spec 锁两件事：① 两层都用 ProviderHub，且 layer/scope 逐层正确；
@@ -80,7 +80,7 @@ async function mountLlm(layer: "instance" | "user") {
     return wrapper;
 }
 
-describe("ConfigLayerPanels model-config 域分派（task-284 / D-1140）", () => {
+describe("ConfigLayerPanels model-config 域分派", () => {
     beforeEach(() => {
         vi.restoreAllMocks();
     });
@@ -90,12 +90,12 @@ describe("ConfigLayerPanels model-config 域分派（task-284 / D-1140）", () =
         expect(wrapper.findComponent(ProviderHubStub).exists()).toBe(true);
         expect(wrapper.findComponent(ProviderHubStub).props("layer")).toBe("instance");
         expect(wrapper.findComponent(ProviderHubStub).props("scope")).toBe("INSTANCE");
-        // task-1411：model-config 合并域同时承载 context-policy 的 typed 字段 ⇒ 通用面板也在。
+        // model-config 合并域同时承载 context-policy 的 typed 字段 ⇒ 通用面板也在。
         expect(wrapper.findComponent(DomainPanelStub).exists()).toBe(true);
         expect(wrapper.findComponent(DomainPanelStub).props("domain")).toBe("model-config");
         // 「前往个人层管理连接」入口随同构撤掉：实例层自己就有连接管理。
         expect(wrapper.find("[data-testid='provider-instance-go-user']").exists()).toBe(false);
-        // task-2164：模板编辑器只在资源区；M = context-policy 13 个 typed 叶子（连接管理本身仍 0）。
+        // 模板编辑器只在资源区；M = context-policy 13 个 typed 叶子（连接管理本身仍 0）。
         expect(wrapper.emitted("editable-count")?.at(-1)).toEqual([13]);
     });
 
@@ -107,7 +107,7 @@ describe("ConfigLayerPanels model-config 域分派（task-284 / D-1140）", () =
         expect(wrapper.emitted("editable-count")?.at(-1)).toEqual([13]);
     });
 
-    // task-227 ⑨ 类 H-04：分区卡不再是手搓 `border rounded-lg` + 灰头 div + 自造 h3，
+    //  ⑨ 类 H-04：分区卡不再是手搓 `border rounded-lg` + 灰头 div + 自造 h3，
     // 改用 vendor `Card` 族。判据锚 vendor 的 data-slot 契约（换件/退回手搓都会红），
     // 并钉住「换容器不许把标题语义降级」——`CardTitle` 只渲染 div，里层 h3 必须还在。
     it("H-04: provider-partition 是 vendor Card 族，标题语义仍是 h3", async () => {

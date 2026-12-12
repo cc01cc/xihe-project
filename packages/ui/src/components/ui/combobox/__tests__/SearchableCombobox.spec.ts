@@ -5,7 +5,7 @@ import { defineComponent, nextTick, ref } from "vue";
 import { SearchableCombobox, type SearchableComboboxOption } from "../index";
 
 /**
- * task-152：>8 项选择器统一载体的契约测试。
+ * >8 项选择器统一载体的契约测试。
  *
  * 覆盖四件本卡真正承诺的事：
  *  1. 收起态是「触发器 + 当前标签」，和 Select 的观感一致（调用点不需要自己拼 label）；
@@ -65,7 +65,7 @@ async function openPanel(wrapper: ReturnType<typeof mountHarness>) {
     await nextTick();
 }
 
-describe("ui/combobox SearchableCombobox (task-152)", () => {
+describe("ui/combobox SearchableCombobox", () => {
     it("renders the collapsed trigger with the selected label", () => {
         const wrapper = mountHarness();
         const trigger = wrapper.get('[data-testid="searchable-combobox"]');

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * task-286 —— JSON 字段编辑器：**加载即格式化 + 语法高亮**（判据 ①③）。
+ *  —— JSON 字段编辑器：**加载即格式化 + 语法高亮**（判据 ①③）。
  *
  * 选型：**CodeMirror 6**。不是新引入 —— 本包已在生产用 CM6
  * （`composables/useCodeMirror.ts` + `cmTheme.ts` token 主题 + `CodeEditor.vue` /
@@ -10,11 +10,11 @@
  * 判据分工（关键）：
  * - **格式化决策在纯函数 `jsonFieldFormat.ts` 里**，可被单测逐字节钉住（判据 ②④）；
  * - **本组件只负责渲染与事件接线**，不含任何「怎么算合法 JSON」的判断。
- *   这样「非法原文不被改写」不是靠组件实现者的自觉，而是被 24 条单测锁住的。
+ *  这样「非法原文不被改写」不是靠组件实现者的自觉，而是被 24 条单测锁住的。
  *
  * 「加载即格式化」的**时机**（易错点）：不是在 `onMounted` 里做。
  * `ConfigDomainPanel` 的草稿 `editing` 由 `watch(expanded, {immediate:true})` 初始化，
- * 而层数据是异步到达的 —— 挂载瞬间 `modelValue` 往往是 `""`（BL-625 已登记：
+ * 而层数据是异步到达的 —— 挂载瞬间 `modelValue` 往往是 `""`（已登记：
  * `ConfigDomainPanel` 无 `watch(props.entries)`，且父级用 `v-show` 保持挂载）。
  * 所以在 `onMounted` 格式化只会格式化一个空串。正确判据是**拿到外部新值的那一刻**
  * 格式化（含只读/内置模板），用户自己敲键的回灌不重排（否则每敲一个字符都被重排 + 报错刷屏）。
@@ -41,19 +41,19 @@ const props = defineProps<{
     /** 禁用态（只读 / 无权限 / 层只读）。 */
     disabled?: boolean;
     /**
-     * task-34：宿主高度/外观的**调用方**覆盖（Tailwind class）。
+     * 宿主高度/外观的**调用方**覆盖（Tailwind class）。
      *
      * <p>默认宿主是 `max-h-64`；API 请求模板需要更高的编辑区（原 `<textarea min-h-80>`）。
      * 用「调用方传 class」而不是在组件里加 height 枚举：差异留在调用方，其它使用者（配置域）
      * 的观感一个像素都不动。</p>
      *
-     * <p>task-1444：默认高度从 `max-h-64` 放宽到 `max-h-80`，且**调用方给了 hostClass 时
+     * <p>：默认高度从 `max-h-64` 放宽到 `max-h-80`，且**调用方给了 hostClass 时
      * 不再叠加默认 max-height**。两个 max-height 工具类同时出现时谁生效取决于生成顺序，
      * API 模板的 `max-h-[60vh]` 曾被 `max-h-64` 压回 256px，看起来像被折叠。</p>
      */
     hostClass?: string;
     /**
-     * task-1683：卡片本身已经提供容器边界时，去掉宿主边框，避免 JSON 编辑器出现
+     * 卡片本身已经提供容器边界时，去掉宿主边框，避免 JSON 编辑器出现
      * 内外两层边框。焦点环仍由 CodeMirror 的 `cmFocus` 提供，不随边框一起移除。
      */
     frameless?: boolean;
@@ -89,7 +89,7 @@ const frameClasses = computed(() =>
 );
 
 /**
- * task-34：**产品级**插入入口 —— 模板面板的「可用变量」要往光标处插 `${xh.xxx}`。
+ * **产品级**插入入口 —— 模板面板的「可用变量」要往光标处插 `${xh.xxx}`。
  * 这不是测试后门（测试仍走 `jsonEditorAsserts`），是给调用方的正常 API。
  */
 function insertText(text: string): void {
@@ -114,7 +114,7 @@ function replaceDoc(text: string): void {
 /**
  * 判据 ①：**首次**拿到值 → 格式化成缩进态。
  * 判据 ②：解析失败 ⇒ `formatJsonText` 返回原文，这里把原文写进编辑器 + 显示错误，
- *          **一个字都不改**。
+ *  **一个字都不改**。
  */
 function formatExternal(raw: string): void {
     if (raw === "") {
@@ -175,7 +175,7 @@ const { view, mount } = useCodeMirror({
         ]),
         EditorView.contentAttributes.of(props.labelId ? { "aria-labelledby": props.labelId } : {}),
         json(),
-        // task-286：lang-json 只负责解析，上色要主题给（cmTheme 是 Markdown 调的，
+        // lang-json 只负责解析，上色要主题给（cmTheme 是 Markdown 调的，
         // 与 @lezer/json 的 tag 只交集一个 `string`）。此处补 JSON 专用两级样式。
         ...buildJsonHighlighting(),
         EditorView.lineWrapping,

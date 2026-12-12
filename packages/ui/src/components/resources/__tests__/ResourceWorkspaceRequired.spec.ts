@@ -5,7 +5,7 @@ import ResourceWorkspaceRequired from "../ResourceWorkspaceRequired.vue";
 import { i18n } from "../../../i18n";
 
 /**
- * task-41（D-1239 裁 A）：工作区层「无上下文」诚实态组件的 focused 单测。
+ * 工作区层「无上下文」诚实态组件的 focused 单测。
  *
  * <p>此前 ResourceWorkspaceRequired 无单测。它是一条判据不是提示语（verify.md V11：
  * 各层数据来自各自契约，禁拿实例层冒充）——没有 workspaceId 时工作区层没有任何合法数据，

@@ -60,7 +60,7 @@ function templateDisplayName(item: RequestTemplate): string {
         >
             + {{ t("resources.modelTemplates.newTemplate") }}
         </button>
-        <!-- task-964：用户层也列出实例内置（只读），行级复制成自己的可编辑模板。 -->
+        <!-- 用户层也列出实例内置（只读），行级复制成自己的可编辑模板。 -->
         <div v-if="builtinRows.length" class="mb-2 space-y-1">
             <p class="px-3 text-sm font-semibold text-muted-foreground">
                 {{ t("resources.modelTemplates.editorBuiltinSection") }}
@@ -121,7 +121,7 @@ function templateDisplayName(item: RequestTemplate): string {
                     <span class="min-w-0 flex-1 truncate text-sm text-muted-foreground"
                         >v{{ item.version }} · {{ statusLabel(item.status) }}</span
                     >
-                    <!-- task-964 B2：内置行保留只读，复制出新 id 的草稿；用户改副本而不是改内置。 -->
+                    <!-- 内置行保留只读，复制出新 id 的草稿；用户改副本而不是改内置。 -->
                     <button
                         v-if="isBuiltinRow(item) && !readonly"
                         type="button"
@@ -136,7 +136,7 @@ function templateDisplayName(item: RequestTemplate): string {
             </SettingsNavRow>
         </div>
         <!--
-            task-1461：空态只说明「还没有模板」；新建入口统一收到列表头部的
+            空态只说明「还没有模板」；新建入口统一收到列表头部的
             `api-request-new`，不再在空态里重复一枚 CTA。
         -->
         <div v-if="latest.length === 0" class="p-3" data-testid="api-request-empty">

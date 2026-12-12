@@ -41,7 +41,7 @@ async function mountPanel(entry: ConfigKeyMeta) {
             layer: "instance",
         },
         // V6（af6ee270）给组件加了 route.hash 锚点 watch；这段 spec 当时没跟着装 router，
-        // 于是 setup 里 `route.hash` 直接抛错（develop 上就是红的，task-145 顺手补上）。
+        // 于是 setup 里 `route.hash` 直接抛错。
         global: {
             plugins: [
                 i18n,
@@ -54,7 +54,7 @@ async function mountPanel(entry: ConfigKeyMeta) {
             ],
         },
     });
-    // task-225 起域卡默认展开（用户「默认都是合拢的」）⇒ 只在字段行缺失时兜底点一次。
+    // 域卡默认展开（用户「默认都是合拢的」）⇒ 只在字段行缺失时兜底点一次。
     if (!wrapper.find('[data-testid^="config-field-"]').exists()) {
         await wrapper.find("button").trigger("click");
     }

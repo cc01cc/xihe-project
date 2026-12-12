@@ -22,7 +22,7 @@ const props = withDefaults(
         AlertDialogContentProps & {
             class?: HTMLAttributes["class"];
             size?: "default" | "sm";
-            /** 宽度档位（task-137）：确认类默认 confirm；宽度不再由 size 决定。 */
+            /** 宽度档位：确认类默认 confirm；宽度不再由 size 决定。 */
             width?: DialogWidthTier;
         }
     >(),
@@ -36,7 +36,7 @@ const emits = defineEmits<AlertDialogContentEmits>();
 const delegatedProps = reactiveOmit(props, "class", "size", "width");
 
 const forwarded = useForwardPropsEmits(delegatedProps, emits);
-// task-49：AlertDialogRoot 转发给 DialogRoot 时硬编码 `modal: true`
+// AlertDialogRoot 转发给 DialogRoot 时硬编码 `modal: true`
 // （dist/AlertDialog/AlertDialogRoot.js）⇒ 这里读到的永远是 true；仍走同一条条件判据，
 // 不写特例，将来 reka 若放开非模态 AlertDialog 自动正确。
 const ariaModal = useAriaModal();

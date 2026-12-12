@@ -34,7 +34,7 @@ vi.mock("../../../../composables/api", async (importOriginal) => {
 
 const mockedApi = vi.mocked(api, true);
 
-/** PLAN-0752 T4.4：写操作按 atom 门控；默认给「已授予」，各用例按需收回。 */
+/** 写操作按 atom 门控；默认给「已授予」，各用例按需收回。 */
 function selfPermissions(atoms: string[]) {
     return {
         userId: "user-1",
@@ -79,7 +79,7 @@ function bodyEl<T extends Element>(selector: string): T | null {
     return document.body.querySelector(selector) as T | null;
 }
 
-/** task-239：工作区层上下文来自 `lib/workspaceContext.ts` 的 sessionStorage 键（唯一 SSOT）。 */
+/** 工作区层上下文来自 `lib/workspaceContext.ts` 的 sessionStorage 键（唯一 SSOT）。 */
 const WORKSPACE_ID = "ws-1";
 
 function seedWorkspaceContext(id: string = WORKSPACE_ID) {
@@ -96,10 +96,10 @@ async function clickBody(selector: string) {
 beforeEach(() => {
     vi.clearAllMocks();
     document.body.innerHTML = "";
-    // task-239：层上下文逐 tab 存在 sessionStorage —— 每个用例都从「没有上下文」起步，
+    // 层上下文逐 tab 存在 sessionStorage —— 每个用例都从「没有上下文」起步，
     // 需要工作区的用例显式 seed。
     sessionStorage.removeItem("xihe-workspace");
-    // auth store 的 token 取自 localStorage；没有 token 时 ensureSelfPermissions() 直接 fail-closed。
+    // auth store 的 token 取自 localStorage；没有 token 时 ensureSelfPermissions 直接 fail-closed。
     localStorage.setItem("xihe-token", "test-token");
     setActivePinia(createPinia());
     // 默认：这台开发机的账号被授予凭据管理（V87:145 给默认角色的 credential_manage@credential:*）。
@@ -113,7 +113,7 @@ afterEach(() => {
     wrappers = [];
 });
 
-describe("CredentialsPanel (PLAN-0498 T1.1/T1.3)", () => {
+describe("CredentialsPanel", () => {
     it("renders sanitized list metadata without any plaintext", async () => {
         mockedApi.listCredentials.mockResolvedValue({
             credentials: [credential()],
@@ -140,7 +140,7 @@ describe("CredentialsPanel (PLAN-0498 T1.1/T1.3)", () => {
         expect(wrapper.find('[data-testid="credentials-create-button"]').exists()).toBe(true);
     });
 
-    it("localizes a failed load and reissues the request from the error surface (task-189)", async () => {
+    it("localizes a failed load and reissues the request from the error surface", async () => {
         mockedApi.listCredentials.mockRejectedValue(new Error("API error 404"));
 
         const wrapper = await mountPanel();
@@ -232,7 +232,7 @@ describe("CredentialsPanel (PLAN-0498 T1.1/T1.3)", () => {
         expect(bodyEl('[data-testid="credentials-reveal-password"]')).toBeTruthy();
     });
 
-    // PLAN-0752 T4.4：有 atom ⇒ 出「新建」按钮（正常路径）；没 atom ⇒ 403 说明 + **无按钮**，
+    // 有 atom ⇒ 出「新建」按钮（正常路径）；没 atom ⇒ 403 说明 + **无按钮**，
     // 但列表照旧加载（列表在 CP 侧没有 atom，整页 403 会骗人）。
     it("shows the create entry when credential_manage is granted", async () => {
         mockedApi.listCredentials.mockResolvedValue({ credentials: [], count: 0 });
@@ -254,20 +254,19 @@ describe("CredentialsPanel (PLAN-0498 T1.1/T1.3)", () => {
         expect(bodyEl('[data-testid="credentials-create-button"]')).toBeNull();
         const denied = bodyEl<HTMLElement>('[data-testid="settings-atom-denied"]');
         expect(denied?.textContent).toContain("credential_manage");
-        // PLAN-0772 M2 / Lead 裁定 a：**先判权限再判错误** —— 没有 atom 时连列表请求都不发，
+        //  M2 / Lead 裁定 a：**先判权限再判错误** —— 没有 atom 时连列表请求都不发，
         // 页面上也就不会同时出现「权限不足」卡片与「无法加载凭据列表」错误条（一件事说两遍）。
         expect(mockedApi.listCredentials).not.toHaveBeenCalled();
         expect(bodyEl('[data-testid="credentials-error"]')).toBeNull();
         expect(mockedApi.createCredential).not.toHaveBeenCalled();
     });
 
-    // PLAN-0752 T4.2：工作区层把同一份面板限定到 owner_type=WORKSPACE（凭据只有 USER/WORKSPACE
+    // 工作区层把同一份面板限定到 owner_type=WORKSPACE（凭据只有 USER/WORKSPACE
     // 两档，实例层没有承载 ⇒ 外层左栏走缺口说明，不进这个面板）。
-    //
-    // task-239（治本 task-237 真栈证实的 P1）：WORKSPACE 层**必须同时带**
+    // WORKSPACE 层**必须同时带**
     // `ownerType=WORKSPACE` 与 `ownerId=<workspaceId>`。**这条断言此前写的是
     // `{ ownerType: "WORKSPACE" }`（只传 ownerType）——那正是真栈返回 403 的那次请求**
-    // （D-1034：绿在错误期望上 = 把 bug 固化），所以必须把期望改对，而不是"改代码迁就测试"。
+    // 所以必须把期望改对，而不是"改代码迁就测试"。
     it("scopes the list and the create flow to WORKSPACE when mounted for the workspace layer", async () => {
         mockedApi.listCredentials.mockResolvedValue({
             credentials: [credential({ ownerType: "WORKSPACE", ownerId: "ws-1", label: "ws key" })],
@@ -281,7 +280,7 @@ describe("CredentialsPanel (PLAN-0498 T1.1/T1.3)", () => {
             ownerType: "WORKSPACE",
             ownerId: WORKSPACE_ID,
         });
-        // task-509（Lead 2026-11-14 裁 ①）：这一句在凭据页**用户可见**，不能把库里的归属列名
+        // 这一句在凭据页**用户可见**，不能把库里的归属列名
         // （owner_type）印上去。判据反向钉：说清"当前工作区"，且**明写不许出现列名** ——
         // 「必须出现 Y」抓不到「两个都出现」的半修状态。
         const scopeNote = bodyEl('[data-testid="credentials-scope-note"]')?.textContent ?? "";
@@ -291,7 +290,7 @@ describe("CredentialsPanel (PLAN-0498 T1.1/T1.3)", () => {
         expect(bodyEl('[data-testid="credentials-workspace-missing"]')).toBeNull();
     });
 
-    // task-239：没有工作区上下文时**不发请求**（缺 ownerId 的 WORKSPACE 请求在 CP 侧恒 403），
+    // 没有工作区上下文时**不发请求**（缺 ownerId 的 WORKSPACE 请求在 CP 侧恒 403），
     // 但**屏幕上必须解释**「为什么没有列表」——静默只对 toast 成立，对屏幕不成立；
     // 文案复用资源壳的同一组键 `resources.workspaceMissing.*`（不新增 i18n）。
     it("explains the missing workspace context instead of calling the API", async () => {
@@ -332,11 +331,11 @@ describe("CredentialsPanel (PLAN-0498 T1.1/T1.3)", () => {
 });
 
 /**
- * task-53 item 4/5（批次02 P2）—— 这两条都是"同屏重复/中英混排"这类**读起来才看得出**的问题，
+ *  item 4/5（批次02 P2）—— 这两条都是"同屏重复/中英混排"这类**读起来才看得出**的问题，
  * 单测原本一条都没钉（变异腿实测 gate-blind：把两处改回去，12 条用例全绿）。
  * 因此补两条判据，让"改回去"必然变红。
  */
-describe("CredentialsPanel 设置页文案细节（task-53 item 4/5）", () => {
+describe("CredentialsPanel 设置页文案细节", () => {
     it("item4: 页面标题与卡片标题不得复用同一个键（否则同屏出现两次「凭据管理」）", async () => {
         mockedApi.listCredentials.mockResolvedValue({ credentials: [], count: 0 });
         const wrapper = await mountPanel();
@@ -351,13 +350,13 @@ describe("CredentialsPanel 设置页文案细节（task-53 item 4/5）", () => {
         expect(listHeading.length).toBeGreaterThan(0);
     });
 
-    it("item5: 说明文案按 task-2285 用「模型服务」，不得暴露 Provider 或「提供商」", async () => {
+    it("说明文案用「模型服务」，不得暴露 Provider 或「提供商」", async () => {
         mockedApi.listCredentials.mockResolvedValue({ credentials: [], count: 0 });
         await mountPanel();
 
         const desc = i18n.global.t("credentials.desc") as string;
         /**
-         * task-2285 supersedes the older D-1664 wording: the primary UI says「模型服务」.
+         *  supersedes the older wording: the primary UI says「模型服务」.
          * Keep the semantic guards (standalone credentials + never echoed) so the sentence
          * cannot be reduced to a meaningless string just to pass the terminology gate.
          */

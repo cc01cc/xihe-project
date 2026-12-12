@@ -1,8 +1,8 @@
 /**
- * 配置来源词表与唯一来源判定（从 ConfigDomainPanel.vue 抽出，task-1405）。
+ * 配置来源词表与唯一来源判定。
  *
- * `layer` = 层名（生效层徽标、`sourceText()` 既有语义）；`badge` = 继承行的**来源类型短语**
- * （对齐 PLAN-0554 design.md:110 词表：`instance 默认` / `workspace 覆盖` / `user 覆盖` / `code default`；
+ * `layer` = 层名（生效层徽标、`sourceText` 既有语义）；`badge` = 继承行的**来源类型短语**
+ * （对齐 design.md:110 词表：`instance 默认` / `workspace 覆盖` / `user 覆盖` / `code default`；
  *  `workspace-default` 词表无对应短语，按"工作区默认"短语化。`env` / `none` 两面同文但**继承分支不可达**
  *  （`locked` 与 `source==="none"` 都在继承分支之前返回）。
  */
@@ -43,11 +43,11 @@ export function sourceTextForKey(
 }
 
 /**
- * task-251 / D-1046：**唯一的来源判定** —— 这一行的 badge 文案、说明文案、以及要不要显示 badge。
+ * **唯一的来源判定** —— 这一行的 badge 文案、说明文案、以及要不要显示 badge。
  *
  * 继承行（design.md:105 要求 badge + 继承说明**并存**）：
- *   badge = 来源类型短语（实例默认 / 工作区覆盖 / 代码默认），
- *   hint  = 「继承自 <具体层名>」（task-1444：用户裁定不再泛称「上层」）。
+ *  badge = 来源类型短语（实例默认 / 工作区覆盖 / 代码默认），
+ *  hint = 「继承自 <具体层名>」。
  * 自有层 / 锁定 / env / 只读行的文案一字不动。
  */
 // oxlint-disable-next-line eslint/max-params -- 与 sourceTextForKey 同源的四参签名
@@ -73,7 +73,7 @@ export function sourceDisplayFor(
         return { badge: t("settings.configSourceNone"), hint: "", showBadge: true };
     }
     /*
-     * task-1453：行内三态必须自解释 —— `本层` / `继承自 <具体层>` / `默认值`。
+     * 行内三态必须自解释 —— `本层` / `继承自 <具体层>` / `默认值`。
      * 旧实现把「继承自 <层>」只放进 hint，badge 仍是来源类型短语（实例默认/代码默认），
      * 实例层更整段短路成「可被覆盖」，读者要跨两处拼句子才知道值从哪来。
      */
@@ -107,7 +107,7 @@ export function sourceDisplayFor(
 }
 
 /**
- * task-1453：字段键与 CP meta 键不同构 —— `model-config` 的 13 个上下文叶子是
+ * 字段键与 CP meta 键不同构 —— `model-config` 的 13 个上下文叶子是
  * `defaults.<leaf>`，而 meta 只给整键 `defaults`。找不到精确键时回落父键，
  * 否则行内来源永远不渲染（「徽标已有、行内读不出来」的根因）。
  */
@@ -121,8 +121,8 @@ export function sourceMetaKey(
 }
 
 /**
- * task-1523: the declared range CP enforces, rendered from `meta[].bounds` — **never** from
- * `DomainField.max` and never from a hard-coded constant (task-1523a deleted the front-end
+ * the declared range CP enforces, rendered from `meta[].bounds` — **never** from
+ * `DomainField.max` and never from a hard-coded constant (deleted the front-end
  * `numberRule` for exactly that reason). Returns "" when the row declares no bound, so the
  * caller renders nothing rather than inventing one.
  *

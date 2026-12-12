@@ -3,12 +3,11 @@ import { mount } from "@vue/test-utils";
 import { createI18n } from "vue-i18n";
 import SettingsLayerHeader from "../SettingsLayerHeader.vue";
 
-// PLAN-0752 T1.1b（task-179）：层标题 + 面包屑模板是两层归一的单点实现，这里按
-// design.md §6「面包屑」V10 判据断言（模板 /^设置 (实例|用户)层( .+)?$/、
+// 层标题 + 面包屑模板是两层归一的单点实现，这里按
+// design.md §6「面包屑」V10 判据断言（模板 /^设置 (实例|用户)层(.+)?$/、
 // 末段 aria-current="page"、父级「设置」可点）。未挂 router 插件时 router-link 渲染
 // 为未解析元素，to 以原生属性断言。
-//
-// PLAN-0762 T1.2 + T3.3（2026-11-11）：面包屑改由 vendor `Breadcrumb` 组件族渲染，
+//  + （2026-11-11）：面包屑改由 vendor `Breadcrumb` 组件族渲染，
 // 分隔符从 `" › "` 文本换成 `BreadcrumbSeparator` 的 `ChevronRight` 图标 ⇒ 断言不再盯着
 // 那个字符，改为盯**可寻址性 + 段序 + aria 语义**（`settings-breadcrumb` testid /
 // `aria-label` / 唯一 `aria-current="page"` / 根链接目标），文字与段序一字不改。
@@ -19,7 +18,7 @@ const messages = {
             ia: {
                 breadcrumbRoot: "设置",
                 breadcrumbLabel: "面包屑",
-                // task-136：组件 :aria-label="t('settings.ia.headerLabel')" 用到的键，夹具漏配
+                // 组件 :aria-label="t('settings.ia.headerLabel')" 用到的键，夹具漏配
                 // ⇒ 8 条用例全在 expectNoRawI18nKey 上红（产品键在 i18n/index.ts:2436 存在）。
                 headerLabel: "设置区页头",
                 layerInstance: "实例配置",
@@ -41,7 +40,7 @@ function mountHeader(props: Record<string, unknown>, slot = "") {
     });
 }
 
-describe("SettingsLayerHeader (task-1435)", () => {
+describe("SettingsLayerHeader", () => {
     it("renders only the layer h1 when no domain is supplied", () => {
         const wrapper = mountHeader({ layer: "instance" });
         expect(wrapper.get('[data-testid="settings-layer-title"]').text()).toBe("实例配置");

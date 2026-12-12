@@ -12,7 +12,7 @@ import { Select } from "../../ui/select";
 import { selectModelValue, setSelectValue } from "../../../test-utils/select";
 
 /**
- * task-138：模型段改成「连接 → 模型」三级选择（复用 AgentModelBindingFields），
+ * 模型段改成「连接 → 模型」三级选择（复用 AgentModelBindingFields），
  * 数据只来自既有 config store（连接 + /models 目录）。这里给同形替身，`chatModelNamesOf`
  * 保持真实现（目录优先/manual 回退的策略必须被真跑到）。
  */
@@ -40,7 +40,7 @@ vi.mock("../../../services/providerConnectionService", async (importOriginal) =>
 });
 
 /**
- * task-1986: the governance block only mounts with a workspaceId and reads through the shared
+ * the governance block only mounts with a workspaceId and reads through the shared
  * `request`. Stub it to the same 404 the drawer already tolerates, so the drawer suite never issues
  * an unhandled governance read (msw rejects unhandled frames by design).
  */
@@ -60,7 +60,7 @@ vi.mock("../../../composables/api", async (importOriginal) => {
 });
 
 /**
- * task-92（缺口二，抽屉段）：抽屉里新接了路由级离开守卫（`useDraftLeaveGuard`），
+ * 抽屉里新接了路由级离开守卫（`useDraftLeaveGuard`），
  * 它要 `onBeforeRouteLeave/Update` 才能注册；这里把两条钩子收进数组，由用例手动触发。
  */
 const guardHooks = vi.hoisted(() => ({ leave: [] as Array<() => unknown> }));
@@ -86,16 +86,16 @@ vi.mock("vue-sonner", () => ({
 }));
 
 /**
- * task-191 · 主体详情抽屉（user 层可写口径）。
+ *  · 主体详情抽屉（user 层可写口径）。
  *
  * <p>要咬住的不是「字段渲没渲染」，而是四条会静默翻车的契约：</p>
  * <ol>
- *   <li><b>分区只发自己的键</b>：PATCH 是 `additionalProperties:false` + absent = 不触碰；
- *       多发一个键就会覆盖别的分区（尤其 `hooks`/`contextPolicy` 是整对象替换）；</li>
- *   <li><b>记忆是合并不是替换</b>：只翻 `memory.enabled`，`writeMode`/`types` 必须原样带回去；</li>
- *   <li><b>清空 = 显式 null</b>（不是省略、不是空对象）；</li>
- *   <li><b>授权/预设门在 CP</b>：403 `GUARD_*` / `AGENT_PRINCIPAL_OWNER_MISMATCH` 映射为可操作文案，
- *       页面不出现原始英文 detail（task-45 诊断面）。</li>
+ *  <li><b>分区只发自己的键</b>：PATCH 是 `additionalProperties:false` + absent = 不触碰；
+ *  多发一个键就会覆盖别的分区（尤其 `hooks`/`contextPolicy` 是整对象替换）；</li>
+ *  <li><b>记忆是合并不是替换</b>：只翻 `memory.enabled`，`writeMode`/`types` 必须原样带回去；</li>
+ *  <li><b>清空 = 显式 null</b>（不是省略、不是空对象）；</li>
+ *  <li><b>授权/预设门在 CP</b>：403 `GUARD_*` / `AGENT_PRINCIPAL_OWNER_MISMATCH` 映射为可操作文案，
+ *  页面不出现原始英文 detail。</li>
  * </ol>
  */
 
@@ -233,7 +233,7 @@ describe("AgentPrincipalDetailDrawer", () => {
         );
         expect(q('[data-testid="apd-identity"]').textContent).toContain("ResearchAgent");
         expect(q('[data-testid="apd-persona"]').textContent).toContain("Researcher");
-        // task-1675：模板来源仍记录在创建时，但人设本身可改并按版本保存。
+        // 模板来源仍记录在创建时，但人设本身可改并按版本保存。
         expect(q('[data-testid="apd-persona"]').textContent).toContain("按版本追加记录");
         // 人设区没有任何输入控件（只读不是靠 disabled 假装）。
         expect(q('[data-testid="apd-persona"]').querySelectorAll("input,button").length).toBe(0);
@@ -375,7 +375,7 @@ describe("AgentPrincipalDetailDrawer", () => {
         mountDrawer();
         await flushPromises();
 
-        // task-151 ①：布尔控件的提交点就是它自己 —— 保存按钮必须不存在。
+        // 布尔控件的提交点就是它自己 —— 保存按钮必须不存在。
         expect(maybe('[data-testid="apd-memory-save"]')).toBeNull();
         q('[data-testid="apd-memory-switch"]').click();
         await flushPromises();
@@ -421,11 +421,11 @@ describe("AgentPrincipalDetailDrawer", () => {
         ]);
     });
 
-    it("保存点收敛：三段表单共用一个提交点、分区保存键为 0，记忆组只有开关（task-34 / task-151 ①）", async () => {
+    it("保存点收敛：三段表单共用一个提交点、分区保存键为 0，记忆组只有开关", async () => {
         mountDrawer({ editableSections: ["model", "delegation", "memory", "hooks"] });
         await flushPromises();
 
-        // task-34 J1：分区保存键必须彻底消失（计数 0），只剩页脚统一提交点。
+        // 分区保存键必须彻底消失（计数 0），只剩页脚统一提交点。
         for (const testid of ["apd-model-save", "apd-delegation-save", "apd-hooks-save"]) {
             expect(document.body.querySelectorAll('[data-testid="' + testid + '"]').length).toBe(0);
         }
@@ -434,7 +434,7 @@ describe("AgentPrincipalDetailDrawer", () => {
         expect(document.body.querySelectorAll('[data-testid="apd-memory-switch"]').length).toBe(1);
     });
 
-    it("统一提交点：无草稿时禁用；多段有草稿时一次点击按段顺序 PATCH（task-34 J2）", async () => {
+    it("统一提交点：无草稿时禁用；多段有草稿时一次点击按段顺序 PATCH", async () => {
         const update = vi.spyOn(api, "updateAgentPrincipal").mockResolvedValue({
             principalId: "p-1",
             systemPrompt: null,
@@ -490,10 +490,10 @@ describe("AgentPrincipalDetailDrawer", () => {
     });
 
     /**
-     * task-1740：用户面只开放后端真实注册的固定组合。缺少任一半时添加入口
+     * 用户面只开放后端真实注册的固定组合。缺少任一半时添加入口
      * disabled，不能靠前端拼一条永远不触发的订阅。
      */
-    it("task-1740：固定组合只在 guard + approval.requested 同时可用时开放", async () => {
+    it("固定组合只在 guard + approval.requested 同时可用时开放", async () => {
         const wrapper = mountDrawer();
         await flushPromises();
 
@@ -509,7 +509,7 @@ describe("AgentPrincipalDetailDrawer", () => {
         unavailable.unmount();
     });
 
-    it("task-1921：决策守卫默认关闭，显式开启后只提交固定 guard 组合", async () => {
+    it("决策守卫默认关闭，显式开启后只提交固定 guard 组合", async () => {
         const update = vi.spyOn(api, "updateAgentPrincipal").mockResolvedValue({
             principalId: "p-1",
             systemPrompt: null,
@@ -551,7 +551,7 @@ describe("AgentPrincipalDetailDrawer", () => {
         wrapper.unmount();
     });
 
-    it("task-1921：关闭开关会移除 guard 订阅但不碰未知订阅", async () => {
+    it("关闭开关会移除 guard 订阅但不碰未知订阅", async () => {
         const update = vi.spyOn(api, "updateAgentPrincipal").mockResolvedValue({
             principalId: "p-1",
             systemPrompt: null,
@@ -584,7 +584,7 @@ describe("AgentPrincipalDetailDrawer", () => {
         });
     });
 
-    it("task-1740：主路径使用事件/动作回退，原始值只在高级详情；isSystem 显示默认绑定", async () => {
+    it("主路径使用事件/动作回退，原始值只在高级详情；isSystem 显示默认绑定", async () => {
         vi.spyOn(api, "getAgentRoles").mockResolvedValue([
             {
                 bindingId: "b-1",
@@ -624,7 +624,7 @@ describe("AgentPrincipalDetailDrawer", () => {
         expect(q('[data-testid="apd-permission-path-exec"]').textContent).toBeTruthy();
     });
 
-    it("task-1740：空态与列表互斥，空态下仍可添加固定组合", async () => {
+    it("空态与列表互斥，空态下仍可添加固定组合", async () => {
         mountDrawer({
             editableSections: ["hooks"],
             principal: principal({ hooks: null }),
@@ -639,7 +639,7 @@ describe("AgentPrincipalDetailDrawer", () => {
         expect(q('[data-testid="apd-hooks-notify-unavailable"]').textContent).toContain("通知人类");
     });
 
-    it("task-1740：添加的 fixed pair 按原 wire 形状提交", async () => {
+    it("添加的 fixed pair 按原 wire 形状提交", async () => {
         const update = vi.spyOn(api, "updateAgentPrincipal").mockResolvedValue({
             principalId: "p-1",
             systemPrompt: null,
@@ -669,7 +669,7 @@ describe("AgentPrincipalDetailDrawer", () => {
         });
     });
 
-    it("task-1740：只读态保留可读句子，但不渲染新增或删除控件", async () => {
+    it("只读态保留可读句子，但不渲染新增或删除控件", async () => {
         mountDrawer({ readonly: true, editableSections: ["hooks"] });
         await flushPromises();
 
@@ -679,7 +679,7 @@ describe("AgentPrincipalDetailDrawer", () => {
         expect(maybe('[data-testid="apd-hooks-remove-0"]')).toBeNull();
     });
 
-    it("task-1740：保存失败保留当前草稿与原有订阅", async () => {
+    it("保存失败保留当前草稿与原有订阅", async () => {
         vi.spyOn(api, "updateAgentPrincipal").mockRejectedValue(forbidden("GUARD_HOOKS_IMMUTABLE"));
         mountDrawer({
             editableSections: ["hooks"],
@@ -704,7 +704,7 @@ describe("AgentPrincipalDetailDrawer", () => {
         expect(q('[data-testid="apd-hooks"]').getAttribute("data-dirty")).toBe("true");
     });
 
-    it("授权预设：列表读到但为空 ⇒ apd-roles-none，且不是 404 的 apd-roles-empty（task-219）", async () => {
+    it("授权预设：列表读到但为空 ⇒ apd-roles-none，且不是 404 的 apd-roles-empty", async () => {
         mountDrawer({ workspaceId: "ws-1" });
         await flushPromises();
 
@@ -719,7 +719,7 @@ describe("AgentPrincipalDetailDrawer", () => {
         expect(maybe('[data-testid="apd-roles-bind"]'), "空列表不给去绑定入口").toBeNull();
     });
 
-    it("授权预设 404：走区块空态 + 去绑定入口 + 可重试，不占错误卡位（task-151 ④）", async () => {
+    it("授权预设 404：走区块空态 + 去绑定入口 + 可重试，不占错误卡位", async () => {
         const roles = vi
             .spyOn(api, "getAgentRoles")
             .mockRejectedValueOnce(forbidden("AGENT_PRINCIPAL_NOT_FOUND"))
@@ -738,7 +738,7 @@ describe("AgentPrincipalDetailDrawer", () => {
         expect(roles).toHaveBeenCalledTimes(2);
     });
 
-    it("未保存草稿：关抽屉先确认（保留不关 / 丢弃才 emit）（task-151 / §17.4）", async () => {
+    it("未保存草稿：关抽屉先确认（保留不关 / 丢弃才 emit）", async () => {
         const wrapper = mountDrawer();
         await flushPromises();
         await pickAnthropic(wrapper);
@@ -779,7 +779,7 @@ describe("AgentPrincipalDetailDrawer", () => {
         expect(maybe('[data-testid="apd-model-error-detail-toggle"]')).not.toBeNull();
     });
 
-    it("宿主 readonly 短路：不给保存键、输入全部 disabled（task-191 Q2 已由 D-1941 作废，本用例只钉组件开关）", async () => {
+    it("宿主 readonly 短路：不给保存键、输入全部 disabled", async () => {
         const wrapper = mountDrawer({ readonly: true, editableSections: [] });
         await flushPromises();
 
@@ -789,7 +789,7 @@ describe("AgentPrincipalDetailDrawer", () => {
         // 记忆组没有保存键，只读必须靠在控件自身 disabled 上（不是靠隐藏假装只读）。
         expect(q<HTMLButtonElement>('[data-testid="apd-memory-switch"]').disabled).toBe(true);
         expect(maybe('[data-testid="apd-hooks-save"]')).toBeNull();
-        // task-34：只读档连统一提交点都不给（不是靠禁用假装有写面）。
+        // 只读档连统一提交点都不给（不是靠禁用假装有写面）。
         expect(maybe('[data-testid="apd-save-all"]')).toBeNull();
         // 三段选择器全部 disabled（不是靠隐藏假装只读）。
         expect(wrapper.findAllComponents(Select)[0]!.props("disabled")).toBe(true);
@@ -936,7 +936,7 @@ describe("AgentPrincipalDetailDrawer", () => {
         ).toBe("gpt-3.5-legacy");
     });
 
-    it("R38：白名单已退役 —— 存量 allowedModels 不渲染、保存也不提交", async () => {
+    it("白名单停用 —— 存量 allowedModels 不渲染、保存也不提交", async () => {
         const update = vi.spyOn(api, "updateAgentPrincipal").mockResolvedValue({
             principalId: "p-1",
             systemPrompt: null,
@@ -965,19 +965,19 @@ describe("AgentPrincipalDetailDrawer", () => {
 });
 
 /**
- * task-92 缺口二（抽屉段）：换页（路由离开）与关抽屉是**两个动作**，草稿只判一次、提示各弹一个。
+ *  缺口二（抽屉段）：换页（路由离开）与关抽屉是**两个动作**，草稿只判一次、提示各弹一个。
  *
  * <p>钉两件事：① 关抽屉只弹「未保存，关不关」，路由守卫不被触碰；② 换页只弹「未保存，走不走」，
  * 抽屉不会自己关（`update:open` 一次都不发）。两条都断言另一个对话框不在场 —— 这就是「互不串」。</p>
  */
-describe("AgentPrincipalDetailDrawer · 换页与关抽屉互不串（task-92）", () => {
+describe("AgentPrincipalDetailDrawer · 换页与关抽屉互不串", () => {
     beforeEach(() => {
         guardHooks.leave.length = 0;
         document.body.innerHTML = "";
     });
 
     /**
-     * task-921（P0 回归）：抽屉是**常驻挂载**的（`open=false` 也在 setup 里注册守卫）。
+     * 抽屉是**常驻挂载**的（`open=false` 也在 setup 里注册守卫）。
      * 无主体时若基线停在空串而工作副本是空快照，dirty 会恒真 ⇒ 守卫挂起导航、确认框又因为
      * 抽屉未打开而不在 DOM 里 ⇒ 决策 Promise 永不 settle，整条全局导航失灵。
      */
@@ -1044,7 +1044,7 @@ describe("AgentPrincipalDetailDrawer · 换页与关抽屉互不串（task-92）
         await expect(decision, "继续编辑 = 取消导航").resolves.toBe(false);
         expect(wrapper.emitted("update:open")).toBeUndefined();
 
-        // 草稿仍在（task-98 验收②）：取消导航没有顺手清草稿 —— 关抽屉照样拦。
+        // 草稿仍在：取消导航没有顺手清草稿 —— 关抽屉照样拦。
         q('[data-slot="dialog-close"]').click();
         await flushPromises();
         expect(

@@ -86,7 +86,7 @@ function mountDialog(options: { proxySelection?: "system" | "direct"; readonly?:
     });
 }
 
-describe("provider proxy selection (D-2034)", () => {
+describe("provider proxy selection", () => {
     it("normalizes missing or legacy values to system and keeps direct", () => {
         expect(normalizeProviderProxySelection(undefined)).toBe("system");
         expect(normalizeProviderProxySelection(null)).toBe("system");

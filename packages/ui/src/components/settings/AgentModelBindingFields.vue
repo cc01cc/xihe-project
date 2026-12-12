@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * task-401 / `D-1248`：智能体**模型意图**三段（provider＞连接＞模型）+ 白名单开关。
+ * 智能体**模型意图**三段（provider＞连接＞模型）+ 白名单开关。
  *
  * <p>为什么抽成组件：创建与编辑两个弹窗都要它（两个真消费方，不是预想复用）。控件全部用栈内
  * vendor（`Select` / `Checkbox`），中性色 —— 低频可逆动作不上强调色（注意力预算 L2）。</p>
@@ -44,7 +44,7 @@ const props = withDefaults(
         /** 测试 id 前缀：创建与编辑两个弹窗同屏装配，必须可区分。 */
         fieldPrefix?: string;
         /**
-         * 白名单行复用本组件时隐藏 restrict 开关（task-138）：白名单本身已经是「限制」语义，
+         * 白名单行复用本组件时隐藏 restrict 开关：白名单本身已经是「限制」语义，
          * 再给一个「只允许这个模型」的复选只会让用户以为有两层限制。默认 false ⇒
          * InstanceAgentsPanel 的创建/编辑两处行为一字不变。
          */
@@ -72,7 +72,7 @@ const chatConnections = computed(() =>
 );
 const providerOptions = computed(() => {
     const ids = [...new Set(chatConnections.value.map((item) => item.providerId))];
-    // task-138 J3：存量意图的提供方可能已一条连接都不剩，仍要把它显示出来 —— 否则选择框
+    // 存量意图的提供方可能已一条连接都不剩，仍要把它显示出来 —— 否则选择框
     // 渲染成空占位，用户看不出「当前保留的是哪个 provider」。
     const current = props.modelValue.provider;
     if (current && !ids.includes(current)) ids.push(current);
@@ -104,7 +104,7 @@ const unavailable = computed(
 /** 半组选择不是合法载荷：要么三个都空（沿用平台默认），要么三个都有。 */
 /**
  * 存量「裸 provider+model」（写入时还没有连接这个概念）不是半填：它与 `intent` 完全一致时
- * 只是没有连接可映射，草稿保留原值即可（task-138 J3：只警示、不清空、不自动改写）。
+ * 只是没有连接可映射，草稿保留原值即可。
  */
 const legacyPair = computed(() => {
     const { provider, connectionId, model } = props.modelValue;

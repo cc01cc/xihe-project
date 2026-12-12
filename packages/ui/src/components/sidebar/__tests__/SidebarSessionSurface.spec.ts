@@ -9,7 +9,7 @@ import { useAuthStore } from "../../../stores/auth";
 import { api } from "../../../composables/api";
 
 /**
- * task-2225：侧栏会话栏常驻于工作台 picker、工作区概览与具体会话页。
+ * 侧栏会话栏常驻于工作台 picker、工作区概览与具体会话页。
  *
  * <p>进入会话、返回概览或切换工作区时，搜索与工作区分组保持同一份入口；任务、决策、
  * 成员、资源、自动化、环境与设置页仍不常驻会话栏。组件必须按路由 name 条件渲染，
@@ -118,7 +118,7 @@ function sessionRow(id: string, title: string) {
     };
 }
 
-describe("Sidebar 会话栏常驻工作台入口、概览与会话页（task-2225）", () => {
+describe("Sidebar 会话栏常驻工作台入口、概览与会话页", () => {
     it.each([
         ["workspace overview", "workbench-workspace"],
         ["workbench picker", "workbench-home"],

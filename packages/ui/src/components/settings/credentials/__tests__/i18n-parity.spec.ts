@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { i18n } from "../../../../i18n";
 
-describe("credentials i18n parity (PLAN-0498 T4.3)", () => {
+describe("credentials i18n parity", () => {
     it("zh-Hans and en expose the same credentials key tree", () => {
         const zh = i18n.global.getLocaleMessage("zh-Hans") as unknown as {
             credentials?: Record<string, string>;

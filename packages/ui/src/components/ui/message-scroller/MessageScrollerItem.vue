@@ -7,9 +7,9 @@ const props = defineProps<{
     scrollAnchor?: boolean;
     class?: string;
     /**
-     * task-179：该行的已知真实高度（px）。给了就绑成内联 `contain-intrinsic-size: auto <h>px`，
+     * 该行的已知真实高度（px）。给了就绑成内联 `contain-intrinsic-size: auto <h>px`，
      * 覆盖类里的 `auto 10rem`（160 px）—— 占位 ≈ 真实 ⇒ 行重测量不再产生尺寸差，
-     * 浏览器滚动锚定也就无可补偿（`task-170` E2：改占位 160→662 后 474 px 位移全消失）。
+     * 浏览器滚动锚定也就无可补偿。
      * 不给（没测过 / 非虚拟化）时行为与改动前逐字节一致。
      */
     intrinsicHeight?: number;

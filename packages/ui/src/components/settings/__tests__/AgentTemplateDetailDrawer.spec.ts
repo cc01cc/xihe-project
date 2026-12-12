@@ -6,7 +6,7 @@ import { i18n } from "../../../i18n";
 import AgentTemplateDetailDrawer from "../AgentTemplateDetailDrawer.vue";
 
 /**
- * task-2074: the template detail drawer consumes the three CP read faces directly.
+ * the template detail drawer consumes the three CP read faces directly.
  *
  * <p>The central negative assertion is the sync section: CP has no template-to-principal
  * apply route, so loading a target snapshot may render a diff but must never dispatch a write.

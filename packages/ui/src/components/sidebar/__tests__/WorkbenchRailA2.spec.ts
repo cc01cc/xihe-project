@@ -99,7 +99,7 @@ afterEach(() => {
     document.body.innerHTML = "";
 });
 
-describe("SidebarRail A2 workspace disclosure (task-1897)", () => {
+describe("SidebarRail A2 workspace disclosure", () => {
     it("opens the current workspace by default and keeps others collapsed", async () => {
         const wrapper = await mountRail();
 

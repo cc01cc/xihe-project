@@ -26,7 +26,7 @@ const { t } = useI18n();
 </script>
 
 <template>
-    <!-- PLAN-0505 删除二次确认：预览计数 → 确认 → 回显；取消即零变更。 -->
+    <!--  删除二次确认：预览计数 → 确认 → 回显；取消即零变更。 -->
     <AlertDialog :open="!!props.target" @update:open="(value) => emit('update:open', value)">
         <AlertDialogContent
             v-if="props.target"

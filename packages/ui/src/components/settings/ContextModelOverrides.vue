@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * task-285：「按模型覆盖」子表（`model-config.models`）。
+ * 「按模型覆盖」子表（`model-config.models`）。
  *
  * <p>为什么不再是 JSON 文本框：用户原话「模型窗口表又是什么」——`models` 是**按模型的覆盖表**
  * （`LlmSummaryProvider.java:282` 的 `models.path(baseModel)`，每行 `pick(modelCfg, defaults, key)`
@@ -34,7 +34,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{
     save: [payload: Record<string, string>];
-    /** task-26：接进设置页离开守卫的**同一套**域级 dirty 通道（父组件聚合表），不是第二套信号。 */
+    /** 接进设置页离开守卫的**同一套**域级 dirty 通道（父组件聚合表），不是第二套信号。 */
     dirty: [dirty: boolean];
 }>();
 
@@ -57,7 +57,7 @@ const nameProblem = computed<boolean>(() => {
 });
 
 /**
- * task-26：**本域**草稿是否有未保存编辑。
+ * **本域**草稿是否有未保存编辑。
  *
  * <p>判据直接复用 `composeModels` 的「有变化」谓词（`null` = 与原文深度相等）—— 不另写一套
  * 逐键比较：保存走的正是这个函数，两者分家就会出现「界面说脏、点保存却不发请求」的假脏。</p>
@@ -159,7 +159,7 @@ function submit(): void {
                 <div
                     class="grid grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)_auto] items-center gap-2 px-2 py-1.5"
                 >
-                    <!-- task-310：形态回落 vendor `Input` 默认，只保留描边覆盖 -->
+                    <!-- 形态回落 vendor `Input` 默认，只保留描边覆盖 -->
                     <Input
                         :id="`ctx-model-name-${index}`"
                         v-model="row.name"

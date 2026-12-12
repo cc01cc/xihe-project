@@ -97,7 +97,7 @@ beforeEach(() => {
     stubWorkspaceData();
 });
 
-describe("Sidebar 工作台展开与全局 rail 解耦（task-1681）", () => {
+describe("Sidebar 工作台展开与全局 rail 解耦", () => {
     it("全局 rail 展开时，点工作台展开只写工作台状态，不改 rail", async () => {
         useGlobalRailState().value = {
             open: true,

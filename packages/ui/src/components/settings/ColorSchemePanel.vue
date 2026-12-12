@@ -19,7 +19,7 @@ import { COLOR_SCHEMES, DEFAULT_COLOR_SCHEME, type ColorScheme } from "../../lib
 import SettingsSectionCard from "./SettingsSectionCard.vue";
 
 /**
- * 设置区 · 外观 · 配色方案（task-48 M2，用户 2026-11-11 裁定：统一用 shadcn-vue 官方 5 个 base color）。
+ * 设置区 · 外观 · 配色方案。
  *
  * 为什么是 RadioGroup 而不是自研按钮组：单选项语义 = `<input type="radio">`，键盘方向键、
  * 焦点环、`aria-checked` 全由 reka-ui 的 `RadioGroup` 提供（本仓已 vendor，见 `components/ui/radio-group`）。
@@ -180,7 +180,7 @@ function commitCodeFont(value: unknown): void {
                     {{ option.label }}
                 </Label>
                 <!--
-                    task-167：角标落在**选中行**的 bg-muted 上，而 text-muted-foreground 对 --muted
+                    角标落在**选中行**的 bg-muted 上，而 text-muted-foreground 对 --muted
                     五套配色**全部**不达 4.5（neutral 4.286 / gray 4.395 / slate 4.349 / stone 4.388
                     / zinc 4.392，浅色侧无一例外；深色侧 5.5–5.9 全过）⇒ 不是某一套配色的偶发。
                     换成 text-foreground/60：对 --muted 浅色 4.903–5.233、深色 5.97–6.17，五套都过。
@@ -238,7 +238,7 @@ function commitCodeFont(value: unknown): void {
             </RadioGroup>
         </div>
 
-        <!-- task-1433：代码配色与「明暗」正交：中性浅/深不跟系统，避免暗色页面里出现亮底白字。 -->
+        <!-- 代码配色与「明暗」正交：中性浅/深不跟系统，避免暗色页面里出现亮底白字。 -->
         <div class="mt-4 border-t border-border pt-3">
             <label for="settings-code-theme" class="text-xs font-medium text-card-foreground">
                 {{ t("settings.colorScheme.codeThemeLabel") }}

@@ -2,7 +2,7 @@
 import { GripVertical } from "@lucide/vue";
 
 /**
- * PLAN-0762 M4 (T4.1) — the ⋮ grip shown on hover/drag by a column separator.
+ *  M4 — the ⋮ grip shown on hover/drag by a column separator.
  *
  * The three separators (`sidebar-resizer` / `tree-resizer` / `dock-resizer`) share this
  * one definition so the affordance cannot drift per pane; the visual is a pill plus

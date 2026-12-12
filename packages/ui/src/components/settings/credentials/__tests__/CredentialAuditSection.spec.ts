@@ -69,7 +69,7 @@ afterEach(() => {
     wrappers = [];
 });
 
-describe("CredentialAuditSection (PLAN-0498 T3.2)", () => {
+describe("CredentialAuditSection", () => {
     it("renders references and the labelled event trail without any value", async () => {
         const wrapper = await mountSection();
 

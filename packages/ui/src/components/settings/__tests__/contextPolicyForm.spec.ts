@@ -10,7 +10,7 @@ import {
 } from "../contextPolicyForm";
 
 /**
- * task-285 判据 ②③④ 的机器形式：往返字节相等 / 按模型改互不影响 / 未登记键不丢。
+ *  判据 ②③④ 的机器形式：往返字节相等 / 按模型改互不影响 / 未登记键不丢。
  * 三条都跑在**纯函数**上 —— 不挂 DOM 也能复算，改了逻辑这里先红。
  */
 const DEFAULTS_RAW = JSON.stringify(

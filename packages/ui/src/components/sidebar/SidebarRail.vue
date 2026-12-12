@@ -33,7 +33,7 @@ import {
 } from "./workbenchRailModel";
 
 /**
- * task-1897 / A2: the collapsed workbench rail is a navigation surface, not a fake
+ * A2: the collapsed workbench rail is a navigation surface, not a fake
  * expanded panel. The current workspace is open by default; at most one other
  * workspace can be open. Clicking a workspace square only toggles that group.
  */

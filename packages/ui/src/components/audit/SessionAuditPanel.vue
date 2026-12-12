@@ -25,7 +25,7 @@ import {
 } from "./auditPresentation";
 
 /**
- * task-2183 · 会话详情右栏「审计」面板。
+ *  · 会话详情右栏「审计」面板。
  *
  * <p><b>默认 scope</b> = 当前 `sessionId`：请求只带 `sessionId` + `type`，既不叠加
  * workspace 也不叠加 principal，避免把「本会话」偷偷放大成「本工作区」。</p>
@@ -101,7 +101,7 @@ function ccLabelOf(entry: AuditEntry): string {
 }
 
 /**
- * task-2183 follow-up: the panel used to fetch once on mount, so a run that finished
+ *  follow-up: the panel used to fetch once on mount, so a run that finished
  * after the panel opened stayed invisible until the user switched sessions. Subscribe to
  * the session's existing SSE invalidation signal instead of opening a second stream, and
  * coalesce bursts with the same debounce shape the Monitor panel uses.

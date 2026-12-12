@@ -43,7 +43,7 @@ const token = ref(""),
     accessKeyVisible = ref(false),
     secretKeyVisible = ref(false),
     submitting = ref(false),
-    /** PLAN-0753 M2: server-side errors keyed by field name, cleared by reka on edit. */
+    /** server-side errors keyed by field name, cleared by reka on edit. */
     serverErrors = ref<Record<string, string | string[]>>({});
 
 watch(
@@ -62,7 +62,7 @@ watch(
     { immediate: true },
 );
 
-/** PLAN-0753 M2: field rules — one per FieldRoot.validate, pure functions of the value. */
+/** field rules — one per FieldRoot.validate, pure functions of the value. */
 function validateToken(value: unknown): string | null {
     return typeof value === "string" && value ? null : t("credentials.errTokenRequired");
 }

@@ -7,15 +7,15 @@ import type { ConfigKeyMeta } from "../../../stores/config";
 import { openSelect, selectItemTextsFor } from "../../../test-utils/select";
 
 /**
- * task-155 / task-139 D1：设置页下拉**不许空白**。
+ *  D1：设置页下拉**不许空白**。
  *
  * <p>层读面（GET /config/{domain}?layer=）只返回显式覆盖行，所以「本层没有这个键」是常态；
  * 旧实现把「继承」和「没值」都渲染成空 SelectValue，实测 19 个下拉 17 个空白，用户看不出
  * 生效值，也看不出到底配没配。本 spec 钉住新语义的三条分支：</p>
  * <ol>
- *   <li>继承态 ⇒ 生效值 + 来源短语（INFO（代码默认））；</li>
- *   <li>覆盖态 ⇒ 本层值，不出现继承标注；</li>
- *   <li>有合并读面但该键无生效值 ⇒「未设置」；调用方**没给**合并读面 ⇒ 维持旧渲染（不编造）。</li>
+ *  <li>继承态 ⇒ 生效值 + 来源短语（INFO（代码默认））；</li>
+ *  <li>覆盖态 ⇒ 本层值，不出现继承标注；</li>
+ *  <li>有合并读面但该键无生效值 ⇒「未设置」；调用方**没给**合并读面 ⇒ 维持旧渲染（不编造）。</li>
  * </ol>
  *
  * <p>为什么直接 mount 面板而不是整页：本 spec 判的是「effective prop 有无 / 值是什么」到显示的
@@ -80,14 +80,14 @@ async function mountPanel(props: Record<string, unknown> = {}) {
         },
         global: { plugins: [i18n, router] },
     });
-    // task-225 起域卡默认展开 ⇒ 字段行挂载即渲染；这里只为旧形态兜底点一次。
+    // 域卡默认展开 ⇒ 字段行挂载即渲染；这里只为旧形态兜底点一次。
     if (!wrapper.find('[data-testid^="config-field-"]').exists()) {
         await wrapper.find("button").trigger("click");
     }
     return wrapper;
 }
 
-describe("ConfigDomainPanel · 下拉继承值（task-155）", () => {
+describe("ConfigDomainPanel · 下拉继承值", () => {
     it("TC-E1: 继承态显示生效值 + 来源短语，且走的是 placeholder 通道", async () => {
         const wrapper = await mountPanel({ effective: { logLevel: "INFO" } });
         const trigger = wrapper.get(SELECT);

@@ -1,9 +1,9 @@
 /**
- * 对话框宽度档位表 —— **唯一 SSOT**（task-137 / DSD-1507 ①②）。
+ * 对话框宽度档位表 —— **唯一 SSOT**。
  *
  * <p><b>为什么要有表</b>：vendor 默认宽度是 `sm:max-w-sm`（384px），业务想改宽必须在 **同一响应式通道**
  * 覆写（`sm:max-w-*`），否则 twMerge 不视作冲突、默认值在 ≥640px 胜出，弹窗被静默压回 384px ——
- * 这就是用户反馈「弹窗都非常窄」的机制（task-98 的成因注释、task-137 的全量盘点）。
+ * 这就是用户反馈「弹窗都非常窄」的机制。
  * 与其让每个调用点自己拼 class，不如只允许四个档位，宽度只从这张表取。</p>
  *
  * <p><b>四档（Lead 2026-11-20 裁定）</b>：confirm=sm(384) / form=lg(512) / config=3xl(768) /
@@ -49,16 +49,16 @@ export function dialogWidthClass(tier?: DialogWidthTier | null): string {
 export type SheetSide = "top" | "right" | "bottom" | "left";
 
 /**
- * Sheet 宽度 class —— **档位值仍只从上面那张表取**，这里只加一层「侧向前缀」包装（task-185，Lead 裁定）。
+ * Sheet 宽度 class —— **档位值仍只从上面那张表取**，这里只加一层「侧向前缀」包装。
  *
  * <p><b>为什么必须带前缀</b>：vendor SheetContent 的默认宽度写成侧向变体
  * `data-[side=right]:sm:max-w-sm`。调用点给裸 `sm:max-w-lg` 时，两者**不在同一个变体命名空间**，
  * twMerge 不视作冲突 ⇒ 两条都下发；而 `data-[side=right]` 编译出的 `[data-side="right"]` 属性选择器
- * 特异性高于裸 `sm:` 媒体查询 ⇒ 默认 384px 胜出。这就是 task-182 实测「写了 `sm:max-w-lg` 仍是 384」
- * 的机制，也是 Dialog 侧同一类缺口的成因（task-98 / task-137）。</p>
+ * 特异性高于裸 `sm:` 媒体查询 ⇒ 默认 384px 胜出。这就是 实测「写了 `sm:max-w-lg` 仍是 384」
+ * 机制；Dialog 侧同一类缺口成因相同。</p>
  *
  * <p><b>为什么不另立 `sheetWidths.ts` 第二张表</b>：Sheet 与 Dialog 只是承载面不同，四档语义与 px
- * 完全一致；两张表存同一组数字必然漂移——task-98 时 20 个调用点各自拼四套刻度、宽度照样被默认值
+ * 完全一致；两张表存同一组数字必然漂移—— 时 20 个调用点各自拼四套刻度、宽度照样被默认值
  * 压回窄档，就是前车。所以这里只包一层前缀，宽度值仍然只有 `DIALOG_WIDTH_TIERS` 一处可改。</p>
  */
 export function sheetWidthClass(side: SheetSide, tier?: DialogWidthTier | null): string {

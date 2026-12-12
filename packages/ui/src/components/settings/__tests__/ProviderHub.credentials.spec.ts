@@ -19,7 +19,7 @@ import { listVisibleTemplates } from "../../../services/apiRequestTemplates";
 import { useConfigStore } from "../../../stores/config";
 import { i18n } from "../../../i18n";
 
-describe("ProviderHub credential binding (task-146)", () => {
+describe("ProviderHub credential binding", () => {
     type Hub = Awaited<ReturnType<typeof mountHub>>;
 
     function credentialRow(over: Partial<CredentialSummary> = {}): CredentialSummary {
@@ -121,7 +121,7 @@ describe("ProviderHub credential binding (task-146)", () => {
         wrapper.unmount();
     });
 
-    it("labels the key action as replace when the connection already has a key (task-1402 Q1)", async () => {
+    it("labels the key action as replace when the connection already has a key", async () => {
         const wrapper = await mountHub();
         const modal = await openManage(wrapper);
         const replaceAction = modal.find('[data-testid="provider-credential-replace"]');
@@ -134,7 +134,7 @@ describe("ProviderHub credential binding (task-146)", () => {
         wrapper.unmount();
     });
 
-    it("labels the key action as add when the connection has no key (task-1402 Q1)", async () => {
+    it("labels the key action as add when the connection has no key", async () => {
         vi.mocked(listProviderConnections).mockResolvedValue({
             connections: [{ ...user, hasKey: false }],
         });
@@ -219,7 +219,7 @@ describe("ProviderHub credential binding (task-146)", () => {
         wrapper.unmount();
     });
 
-    it("offers only two key-source modes, inline first and selected by default (task-953 R10)", async () => {
+    it("offers only two key-source modes, inline first and selected by default", async () => {
         const wrapper = await mountHub();
         const modal = await openCreate(wrapper);
         const modes = modal.findAll('[data-testid^="provider-credential-mode-"]');
@@ -236,7 +236,7 @@ describe("ProviderHub credential binding (task-146)", () => {
         wrapper.unmount();
     });
 
-    it("verifies an existing connection without writing it (task-953 R19)", async () => {
+    it("verifies an existing connection without writing it", async () => {
         const wrapper = await mountHub();
         const modal = await openManage(wrapper);
         await modal.get('[data-testid="provider-connection-detail-verify"]').trigger("click");
@@ -275,19 +275,19 @@ describe("ProviderHub credential binding (task-146)", () => {
         wrapper.unmount();
     });
 
-    it("saves then auto-verifies the connection once (task-1404)", async () => {
+    it("saves then auto-verifies the connection once", async () => {
         const wrapper = await mountHub();
         const modal = await openManage(wrapper);
         await modal.get('[data-testid="provider-connection-detail-save"]').trigger("click");
         await flushPromises();
         expect(updateProviderConnection).toHaveBeenCalledWith(user.id, expect.anything());
         // Inline detail save writes then reloads; auto-verify is only part of
-        // the legacy form flow, not the master-detail save path.
+        // the older form flow, not the master-detail save path.
         expect(verifyProviderConnection).not.toHaveBeenCalled();
         wrapper.unmount();
     });
 
-    it("blocks verify with a save-first prompt when an inline key is not saved (task-1404)", async () => {
+    it("blocks verify with a save-first prompt when an inline key is not saved", async () => {
         const wrapper = await mountHub();
         const modal = await openManage(wrapper);
         await modal.get('[data-testid="provider-credential-replace"]').trigger("click");
@@ -299,7 +299,7 @@ describe("ProviderHub credential binding (task-146)", () => {
         wrapper.unmount();
     });
 
-    it("asks for a key before verifying a connection with no saved credential (task-1404)", async () => {
+    it("asks for a key before verifying a connection with no saved credential", async () => {
         vi.mocked(listProviderConnections).mockResolvedValue({
             connections: [{ ...user, hasKey: false, credentialId: undefined }],
         });
@@ -311,7 +311,7 @@ describe("ProviderHub credential binding (task-146)", () => {
         wrapper.unmount();
     });
 
-    it("pulls the model catalog from the discovery field and reports the returned count (task-1402 Q2)", async () => {
+    it("pulls the model catalog from the discovery field and reports the returned count", async () => {
         // Start empty so the count can only come from an explicit pull, not the mount-time load.
         vi.mocked(request).mockResolvedValue({ providers: {} });
         const wrapper = await mountHub();
@@ -341,7 +341,7 @@ describe("ProviderHub credential binding (task-146)", () => {
         wrapper.unmount();
     });
 
-    it("shows the model pull error instead of a silent button (task-1402 Q2)", async () => {
+    it("shows the model pull error instead of a silent button", async () => {
         vi.mocked(request).mockResolvedValue({ providers: {} });
         const wrapper = await mountHub();
         const modal = await openManage(wrapper);
@@ -363,10 +363,10 @@ describe("ProviderHub credential binding (task-146)", () => {
     });
 });
 
-// ── task-1402 Q3：创建弹窗改用栈内 Dialog 原语，验证滚动锁 / dialog 语义 / 背景 AT 不可达 ──
+// ── Q3：创建弹窗改用栈内 Dialog 原语，验证滚动锁 / dialog 语义 / 背景 AT 不可达 ──
 // 当前产品契约：连接编辑是 master-detail 就地编辑，不再走 modal。这里保留
-// 的 dialog 原语断言只覆盖仍在使用的**新建连接**弹窗（provider-connection-modal）。
-describe("task-1402 Q3 dialog primitive", () => {
+    // dialog 原语断言只覆盖仍在使用的**新建连接**弹窗（provider-connection-modal）。
+describe("Q3 dialog primitive", () => {
     afterEach(() => {
         document.body.innerHTML = "";
     });
@@ -412,7 +412,7 @@ describe("task-1402 Q3 dialog primitive", () => {
     });
 });
 
-describe("task-953 R15 instance scope copy", () => {
+describe("instance scope copy", () => {
     it("shows Instance rather than User or an internal enum value", async () => {
         const wrapper = mount(ProviderHub, { props: { scope: "INSTANCE", layer: "instance" } });
         await flushPromises();
@@ -429,7 +429,7 @@ describe("task-953 R15 instance scope copy", () => {
     });
 });
 
-describe("task-953 R17 model discovery URL", () => {
+describe("model discovery URL", () => {
     it("falls back to {baseUrl}/models when the custom URL is empty", () => {
         expect(inspectModelDiscoveryUrl("https://api.example/v1", "")).toEqual({
             kind: "empty",
@@ -482,7 +482,7 @@ describe("task-953 R17 model discovery URL", () => {
 });
 
 /**
- * task-170（R7）：请求模板标签收敛到唯一拼接点 templateOptionLabel。
+ * 请求模板标签收敛到唯一拼接点 templateOptionLabel。
  *
  * 原来四处 SelectItem 各自在模板里写「名称 + 空格 + v + 版本号」，两个后果：
  * 1) 同一段格式散在四处，改一处漏三处；
@@ -512,7 +512,7 @@ function defaultTemplateTriggerSelector() {
     );
 }
 
-describe("ProviderHub request-template labels (task-170 R7)", () => {
+describe("ProviderHub request-template labels", () => {
     it("appends the version exactly once when the template name has no version suffix", async () => {
         const wrapper = await mountHubWithTemplates([{ name: "OpenAI 对话补全", version: 2 }]);
         await selectCurrentConnection(wrapper, user);
@@ -556,7 +556,7 @@ describe("ProviderHub request-template labels (task-170 R7)", () => {
     });
 });
 
-describe("task-1024 LLM 连接 UX", () => {
+describe("LLM 连接 UX", () => {
     async function openManageRow(wrapper: Awaited<ReturnType<typeof mountHub>>, index = 0) {
         const row = wrapper.findAll('[data-testid="provider-connection-example"]')[index]!;
         await row.get("button[aria-pressed]").trigger("click");
@@ -686,7 +686,7 @@ describe("task-1024 LLM 连接 UX", () => {
     });
 });
 
-describe("task-1401 walkthrough (banner / terms / sibling nav)", () => {
+describe("walkthrough (banner / terms / sibling nav)", () => {
     it("banner exposes a configure action that opens the first keyless connection (P1)", async () => {
         vi.mocked(listProviderConnections).mockResolvedValue({
             connections: [{ ...user, hasKey: false }],
@@ -724,10 +724,10 @@ describe("task-1401 walkthrough (banner / terms / sibling nav)", () => {
         }
     });
 
-    it("task-1411：并域后不再渲染组页回跳/兄弟域锚点（组页机制已删）", async () => {
+    it("并域后不再渲染组页回跳/兄弟域锚点（组页机制已删）", async () => {
         const wrapper = mount(ProviderHub, { props: { scope: "INSTANCE", layer: "instance" } });
         await flushPromises();
-        // 原 P3 的「回组页 + 兄弟域锚点」是并域前的临时补丁；task-1411 一域一页后
+    // 原 P3 的「回组页 + 兄弟域锚点」是并域前的临时补丁；一域一页后
         // model-config 自身就是那一页，兄弟域不再存在 ⇒ 组件退场（不是隐藏）。
         expect(wrapper.find('[data-testid="provider-sibling-nav"]').exists()).toBe(false);
         wrapper.unmount();

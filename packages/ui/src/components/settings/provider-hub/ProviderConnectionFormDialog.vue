@@ -314,7 +314,7 @@ defineExpose({
                             t("settings.providerHub.keyHint")
                         }}</span>
                     </label>
-                    <!-- task-146（DSD-1512）+ task-953（R10）+ task-1402（Q1）+ task-1458：密钥来源块搬出行到
+                    <!-- + + （Q1）+ ：密钥来源块搬出行到
                      `ProviderCredentialSource`（ProviderHub 已从 file-size 基线收缩，后续仍只能减不能增）。
                      Q1 修的是**状态分支**：改前按钮无 `v-if`，无密钥也写「替换凭据」⇒ 现按 hasKey 分支。 -->
                     <ProviderCredentialSource
@@ -384,7 +384,7 @@ defineExpose({
                         <span class="mt-1.5 block text-xs text-muted-foreground">{{
                             t("settings.providerHub.discoveryHint")
                         }}</span>
-                        <!-- task-1402（Q2）：卡面实测「这一栏只有下拉与说明，没有任何拉取动作」。
+                        <!-- 卡面实测「这一栏只有下拉与说明，没有任何拉取动作」。
                          拉取能力本来就在（`loadModels()` → `GET /models` → `modelCatalogs`/`modelsError`），
                          这里把出口接上，并把**条数**与**错误态**就地读回：条数走同一份目录、
                          失败落既有 `modelsError` 文案。零新增叶子键，标签复用既有刷新文案。 -->
@@ -477,7 +477,7 @@ defineExpose({
                             {{ t("settings.providerHub.modelDiscoveryUrlUnsupported") }}
                         </span>
                     </label>
-                    <!-- D-2034：连接级出网代理只有 system / direct 两档；系统未配置代理时
+                    <!-- 连接级出网代理只有 system / direct 两档；系统未配置代理时
                      system 等价直连。PAC、认证与自建代理注册表属于后 MVP，不在本表单出现。 -->
                     <fieldset class="mt-4" data-testid="provider-proxy-selection">
                         <legend class="mb-1.5 block text-xs font-semibold">
@@ -511,7 +511,7 @@ defineExpose({
                             {{ t("settings.providerHub.proxySelectionHint") }}
                         </p>
                     </fieldset>
-                    <!-- PLAN-0622 Resource Governor：连接级限额（只在编辑已有连接时出现；
+                    <!--  Resource Governor：连接级限额（只在编辑已有连接时出现；
                      无编辑权限时组件自身只读，保存时随 PATCH 一起提交）。 -->
                     <ConnectionResourceLimits
                         ref="limitsRef"
@@ -544,7 +544,7 @@ defineExpose({
                     </label>
                 </div>
                 <footer class="flex justify-end gap-2 border-t bg-muted/30 px-5 py-3.5">
-                    <!-- task-427 P2（ui-1 请求代做，卡归 ui-1）：连接弹窗的取消/提交补稳定 testid，
+                    <!--  P2（ui-1 请求代做，卡归 ui-1）：连接弹窗的取消/提交补稳定 testid，
                      让 e2e 不必靠文案或 button[type=submit] 定位（文案会随 locale 变）。 -->
                     <button
                         type="button"

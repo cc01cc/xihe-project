@@ -6,24 +6,24 @@ import type * as apiModule from "../../../composables/api";
 import type * as resourcesModule from "../../../services/instanceResources";
 
 /**
- * task-296（PLAN-0772 `T1.3` 冻结态）：**来源列现在一列都不许画** —— 本文件是「假门自白」的负断言。
+ * **来源列现在一列都不许画** —— 本文件是「假门自白」的负断言。
  *
- * <p><b>为什么现在不许画</b>（证据：`internal/A03-xihe/evidence/2026-11-12-t13-source-column-datagap/README.md`）：
- * 列是数据契约的投影（`D-1056` ②）——</p>
+ * <p><b>为什么现在不许画</b>：
+ * 列是数据契约的投影——</p>
  * <ul>
- *   <li><b>MCP 三值全无数据面</b>：实例注册表 `GET /api/v1/instance/mcp` 仍是
- *       `RouteContractParityTest.java:216-217` 里的 `PLANNED_APIS`（`PLAN-0771 M3`，「契约先落、实现待建」）；
- *       工作区 `GET .../mcp-config` 只回本区已存行（`ConfigController.java:919-947`，不合并实例注册表）
- *       ⇒ `继承自实例` / `覆盖实例同名` / 连 `自建` 都无法判定。</li>
- *   <li><b>智能体两值也无逐行判据</b>：`AgentPrincipalView`（`openapi.yaml:6593`）没有 creator/层字段；
- *       个人视图对持管理原子者返回 `findAll()`（`AgentPrincipalService.java:668-670`）、
- *       实例视图 `findAll()` 不筛（`:696-698`，`#40` 待裁）⇒ 两个 tab 行集重叠，
- *       硬贴「个人 / 平台」是**给别人的行贴错标签**，比没标签更糟。</li>
- *   <li><b>spec 自己就只要求这两处</b>：`resource-layer-matrix.md:50-54` 只给 MCP 与智能体主体画来源列；
- *       凭据/技能不画（技能侧已有同族负断言 `WorkspaceSkillsPanel.spec.ts:60`）。</li>
+ *  <li><b>MCP 三值全无数据面</b>：实例注册表 `GET /api/v1/instance/mcp` 仍是
+ *  `RouteContractParityTest.java:216-217` 里的 `PLANNED_APIS`；
+ *  工作区 `GET .../mcp-config` 只回本区已存行（`ConfigController.java:919-947`，不合并实例注册表）
+ *  ⇒ `继承自实例` / `覆盖实例同名` / 连 `自建` 都无法判定。</li>
+ *  <li><b>智能体两值也无逐行判据</b>：`AgentPrincipalView`（`openapi.yaml:6593`）没有 creator/层字段；
+ *  个人视图对持管理原子者返回 `findAll`（`AgentPrincipalService.java:668-670`）、
+ *  实例视图 `findAll` 不筛（`:696-698`，`#40` 待裁）⇒ 两个 tab 行集重叠，
+ *  硬贴「个人 / 平台」是**给别人的行贴错标签**，比没标签更糟。</li>
+ *  <li><b>spec 自己就只要求这两处</b>：`resource-layer-matrix.md:50-54` 只给 MCP 与智能体主体画来源列；
+ *  凭据/技能不画（技能侧已有同族负断言 `WorkspaceSkillsPanel.spec.ts:60`）。</li>
  * </ul>
  *
- * <p><b>本文件是绊线，不是永久禁令</b>：解冻条件 = ①MCP 等 `PLAN-0771 M3` 的实例注册表实现落地
+ * <p><b>本文件是绊线，不是永久禁令</b>：解冻条件 = ①MCP 等 ` M3` 的实例注册表实现落地
  * （并把 `instanceResources.ts:301-313` 的 `servers[]` 归一化改成契约的 `{mcpServers:{<name>:entry}}`）；
  * ②agents 行已有 `origin` 来源，但该字段是来源判别，不是资源层归属列；
  * <b>本文件仍只锁来源列不存在</b>（`spec §4:54` 要求断列值，不是断列存在）——
@@ -35,7 +35,7 @@ import WorkspaceMcpPanel from "../../../features/workspace/components/WorkspaceM
 
 const h = vi.hoisted(() => {
     /**
-     * 假 auth store：**必须覆盖组件真正读到的成员**，且用 Proxy 兜住漏项（task-154）。
+     * 假 auth store：**必须覆盖组件真正读到的成员**，且用 Proxy 兜住漏项。
      *
      * <p>假 auth store 仍需覆盖面板真正读到的成员；Proxy 让缺项当场抛错并点名字段。</p>
      *
@@ -49,15 +49,15 @@ const h = vi.hoisted(() => {
         hasInstanceAdminCapability: true,
         hasInstanceAtom: () => true,
         canWriteWorkspace: true,
-        // task-401：实例智能体面板现在自取 `/me/permissions` 投影（资源区路由上没有别人拉它）。
+        // 实例智能体面板现在自取 `/me/permissions` 投影（资源区路由上没有别人拉它）。
         ensureSelfPermissions: async () => true,
-        // task-420（D-1254）：写门三态化后 `useInstanceWriteGate` 读投影的**读取状态**，
-        // 不再只看原子集合。假 store 同批补这一项（Proxy 当场点名了它，正是 task-154 的设计目的）。
+        // 写门三态化后 `useInstanceWriteGate` 读投影的**读取状态**，
+        // 不再只看原子集合。假 store 同批补这一项。
         selfPermissionsStatus: "ready",
     };
     const auth = new Proxy(authBase, {
         get(target, prop) {
-            // 符号、已在表内的成员、以及 Vue 自身的探针（`__v_isRef` 等，模板里 `unref()` 会读）正常返回；
+            // 符号、已在表内的成员、以及 Vue 自身的探针（`__v_isRef` 等，模板里 `unref` 会读）正常返回；
             // 其余一律抛错 —— 只把「组件真的问了 store 一个没有的成员」这一种情况变成硬错。
             if (typeof prop === "symbol" || prop in target || prop.startsWith("__v_")) {
                 return target[prop];
@@ -179,7 +179,7 @@ function scanSourceColumn(wrapper: VueWrapper): SourceSignals {
  * 断言「这一层现在没有来源列」。
  *
  * <p>失败时三路信号一起打印：只喊一句「不该有列」无法区分**真有人画了列**与**检测器失效**，
- * 而后者会让这条用例变成永远绿的装饰（`task-296` 的教训：门要能解释自己为什么红）。</p>
+ * 而后者会让这条用例变成永远绿的装饰。</p>
  */
 function expectNoSourceColumn(wrapper: VueWrapper, panel: string): void {
     const signals = scanSourceColumn(wrapper);
@@ -211,7 +211,7 @@ function mountPanel(component: unknown, props: Record<string, unknown> = {}) {
 }
 
 beforeEach(() => {
-    // task-401：实例智能体面板现在读 `useConfigStore()`（模型三段的连接与目录来源）⇒
+    // 实例智能体面板现在读 `useConfigStore`（模型三段的连接与目录来源）⇒
     // 本文件必须有 active pinia，否则 mount 处直接抛「no active Pinia」。这里只给真 pinia，
     // 不桩 store：本文件的判据是「不渲染来源列」，与连接数据无关，空 store 就够。
     setActivePinia(createPinia());
@@ -286,7 +286,7 @@ beforeEach(() => {
     });
 });
 
-describe("来源列负断言 · MCP 两层（task-296 / T1.3 冻结）", () => {
+describe("来源列负断言 · MCP 两层", () => {
     /**
      * 实例层：注册表里的每一行都是实例自建，本来就没有「继承/覆盖」可画；
      * 而且实例注册表读面当前**未实现**（`PLANNED_APIS`），连「自建」这一列也只有常量值 ——

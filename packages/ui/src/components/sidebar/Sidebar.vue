@@ -38,7 +38,7 @@ import UserQuestionsEntry from "../../features/workspace/components/UserQuestion
 import WorkspaceCreateDialog from "../../features/workspace/components/WorkspaceCreateDialog.vue";
 import WorkspaceSourceImportDialog from "../../features/workspace/components/WorkspaceSourceImportDialog.vue";
 import { useWorkspaceStore } from "../../features/workspace/stores/workspace";
-// PLAN-0762 T2.1：NavRail 已提升到全局层（App.vue 常驻），本组件只管工作区导航面板。
+// NavRail 已提升到全局层（App.vue 常驻），本组件只管工作区导航面板。
 import { standaloneChatPath, WORKSPACE_PICKER_PATH, workspacePath } from "../../lib/routes";
 import { useSessionStore } from "../../stores/session";
 import { GLOBAL_MODULES } from "../../lib/globalModules";
@@ -60,7 +60,7 @@ const props = defineProps<{
      */
     mobileWidth?: number;
     /**
-     * PLAN-0753 T3: the shell's splitter bridge owns the pointer/keyboard resize;
+     * the shell's splitter bridge owns the pointer/keyboard resize;
      * this is render-only state for transition suppression, layer promotion and the
      * live width bubble. Never a width channel of its own.
      */
@@ -69,7 +69,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{
     "update:open": [value: boolean];
-    /** task-1469：rail 里的展开请求（半塌陷时 `open` 已是 true，需要壳层显式回到 min）。 */
+    /** rail 里的展开请求（半塌陷时 `open` 已是 true，需要壳层显式回到 min）。 */
     expand: [];
 }>();
 
@@ -80,7 +80,7 @@ const auth = useAuthStore();
 const sessionStore = useSessionStore();
 const isOpen = computed(() => Boolean(props.open) && !props.forceCollapsed);
 /**
- * task-2225：会话栏在工作台 picker、工作区概览与具体会话页常驻。
+ * 会话栏在工作台 picker、工作区概览与具体会话页常驻。
  *
  * <p>概览与 picker 都需要直接回答“有哪些会话”；任务/决策/成员/资源等
  * 工作区页与会话无关，左侧再挂一份会话列表会把“工作区层级”和“会话层级”混在一起。</p>
@@ -96,7 +96,7 @@ const mobileGlobalModules = computed(() =>
 );
 
 /**
- * task-1469：只看 `open` 不够 —— reka 会把面板塌到 `collapsed-size` 而不改 `open`
+ * 只看 `open` 不够 —— reka 会把面板塌到 `collapsed-size` 而不改 `open`
  * （拖到 rail / 视口把面板压到 min 以下）。实际宽度必须参与排版判定，否则 56px 面板
  * 仍走展开态（每行一个字竖排）。观测的是 aside 自身宽度，与 reka 的 flex 几何同源。
  */
@@ -111,10 +111,10 @@ const { railByWidth, beginExpand } = useSidebarRail({
 });
 
 /**
- * PLAN-0762 T2.1：全局条移到 App.vue 之后，桌面折叠态不再靠 rail 的展开按钮回归 ——
+ * 全局条移到 App.vue 之后，桌面折叠态不再靠 rail 的展开按钮回归 ——
  * 折叠后本组件渲染一条 56px 的"折叠条"（只含展开控件），宽度由 AppLayout 的
  * SplitterPanel `collapsed-size=RAIL_WIDTH` 决定，语义与原 P-class 修复一致：
- * 面板关闭时仍然有可见、可点的重新打开入口。task-1469：自动让位（forceCollapsed）
+ * 面板关闭时仍然有可见、可点的重新打开入口。：自动让位（forceCollapsed）
  * 也走 rail 排版（只隐藏展开按钮），不再把展开正文塞进 56px。
  */
 const showCollapsedStrip = computed(
@@ -137,7 +137,7 @@ const drawerFrameStyle = computed(() =>
 );
 
 /**
- * task-352 / `D-1206`：分组头与会话项各自的「新建」都落到**那个工作区**，不是当前工作区。
+ * 分组头与会话项各自的「新建」都落到**那个工作区**，不是当前工作区。
  * 「新建会话」⇒ 落工作区根页（概览），再以 `newChat=1` 创建并打开具体会话。
  */
 function startNewChatInWorkspace(workspaceId: string) {
@@ -145,7 +145,7 @@ function startNewChatInWorkspace(workspaceId: string) {
 }
 
 /**
- * task-1441：独立会话入口迁入区头「⋯」菜单（原搜索行「＋」两项菜单已删除）。
+ * 独立会话入口迁入区头「⋯」菜单（原搜索行「＋」两项菜单已删除）。
  * 独立会话不进任何工作区，所以它不复用工作区行「＋」。
  */
 const standaloneDialogOpen = ref(false);
@@ -163,7 +163,7 @@ function toggleSidebar() {
 }
 
 /**
- * PLAN-0753 T3: 指针 / 键盘 / 双击三条 resize 路径整体上移到壳层（AppLayout 的
+ * 指针 / 键盘 / 双击三条 resize 路径整体上移到壳层（AppLayout 的
  * `useSplitterPanelBridge`）——aside 现在是 splitter panel #1，宽度由 reka 的
  * flex-grow 拥有，本组件不再写 `style.width`、也不再 emit `update:width`。
  * 只剩两件 render-only 的事：`resizing` 驱动 will-change / transition 抑制，
@@ -230,7 +230,7 @@ function navigateMobileModule(module: { id: string; href: string }) {
 
 /**
  * 导入完成：关对话框，并在**文件树确实已加载**时刷新它（与 `WorkspaceView` 里
- * `@completed` 的 `ws.refreshTree()` 保平）。树从未加载过（例如用户停在二级页）
+ * `@completed` 的 `ws.refreshTree` 保平）。树从未加载过（例如用户停在二级页）
  * 就不凭空拉一次 —— 那也是原来的行为。
  */
 function onSourceImportCompleted() {
@@ -240,7 +240,7 @@ function onSourceImportCompleted() {
     if (ws.treeLoadedAt !== null) void ws.refreshTree();
 }
 
-/** task-1434：与 GlobalRail 同口径 —— 退出登录先确认，取消则原地不动、不产生登出请求。 */
+/** 与 GlobalRail 同口径 —— 退出登录先确认，取消则原地不动、不产生登出请求。 */
 const logoutConfirmOpen = ref(false);
 
 function requestLogout() {
@@ -275,7 +275,7 @@ function handleLogout() {
     >
         <!--
             桌面折叠态：56px 折叠条（展开控件 + 检索入口）。全局条在 App.vue，不在这里。
-            task-173 / `DSD-1464`：折叠后原先只剩展开按钮 ⇒ 检索功能**真丢**（其余两条缺口只是位置不对）。
+            折叠后只剩展开按钮 ⇒ 检索功能**真丢**（其余两条缺口只是位置不对）。
             现在补检索图标按钮 + reka-ui Popover 检索框（形态 A）；展开按钮原样保留（e2e ⑥E2 断言它可见）。
         -->
         <SidebarRail
@@ -295,12 +295,12 @@ function handleLogout() {
             :style="panelStyle"
         >
             <!--
-                D-1229（并入 task-365 B）：这一行是**左栏区头**，不再显示当前工作区名。
+                这一行是**左栏区头**，不再显示当前工作区名。
                 此前工作区名在左栏出现两次（本行 + 分组头）再加行2 面包屑 = 三重冗余；
                 现在名字只由分组头（列表内高亮）与面包屑表达，本行只回答「这一栏是什么」，
                 并承载**对一级列表做的事**（导入源 / 新建工作区 / 新建独立会话）。
-                位置与高度不变（h-14 = 14 × 4 = 56px，4px 栅格；D-1842 前曾是 14 × 3.5 = 49px）：
-                换内容不换组件（D-1229）。
+                位置与高度不变：
+                换内容不换组件。
             -->
             <div
                 data-testid="sidebar-workspaces-header"
@@ -312,12 +312,12 @@ function handleLogout() {
                     <span class="truncate">{{ t("sidebar.workspacesSection") }}</span>
                 </span>
                 <!--
-                    task-89 ①：区头三个动作**常驻可见**（32px 命中区、gap-1.5、hover 底、aria-label），
+                    区头三个动作**常驻可见**（32px 命中区、gap-1.5、hover 底、aria-label），
                     一律不做「hover 才出现」—— hover-only 在触摸与键盘下等于不存在。
-                    task-1023（2026-11-24 用户裁定）：「新建工作区」一步直达 —— `+` 本身直接打开
+                    「新建工作区」一步直达 —— `+` 本身直接打开
                     创建弹窗（旧实现是 `+` → 菜单 →「添加 Workspace」两步）。导入源不再是它的
                     同级菜单项，而是紧邻的独立 chevron 菜单（仍是一级列表动作）；与工作区行上的
-                    `+`（在该组新建会话）语义分开（D-1206）。
+                    `+`（在该组新建会话）语义分开。
                 -->
                 <button
                     type="button"
@@ -342,7 +342,7 @@ function handleLogout() {
                             <MoreHorizontal class="size-4" aria-hidden="true" />
                         </button>
                     </DropdownMenuTrigger>
-                    <!-- task-1446：与工作区行 ⋯ 菜单同口径（p-1.5 / 32px 行 / rounded-lg / gap-2）。 -->
+                    <!-- 与工作区行 ⋯ 菜单同口径（p-1.5 / 32px 行 / rounded-lg / gap-2）。 -->
                     <DropdownMenuContent align="end" class="w-56 p-1.5">
                         <DropdownMenuItem
                             data-testid="sidebar-all-workspaces"
@@ -360,7 +360,7 @@ function handleLogout() {
                             <FolderOpen class="size-4" aria-hidden="true" />
                             {{ t("workspace.importSource") }}
                         </DropdownMenuItem>
-                        <!-- task-1441：独立会话入口从搜索行「＋」菜单迁入区头「⋯」，作为带名项保留可发现性。 -->
+                        <!-- 独立会话入口从搜索行「＋」菜单迁入区头「⋯」，作为带名项保留可发现性。 -->
                         <DropdownMenuItem
                             data-testid="sidebar-new-chat-standalone"
                             class="gap-2 rounded-lg px-2 py-1.5 [&_svg]:text-muted-foreground"
@@ -373,17 +373,17 @@ function handleLogout() {
                 </DropdownMenu>
             </div>
 
-            <!-- PLAN-0660 T5.21：有欠答才占位；全局「消息」入口已归 GlobalRail。 -->
+            <!-- 有欠答才占位；全局「消息」入口已归 GlobalRail。 -->
             <div class="px-3 pb-2">
                 <UserQuestionsEntry />
             </div>
 
             <!--
-                task-1441：搜索行不再承载「新建」入口 —— 原先一个「＋」下拉同时代表
+                搜索行不再承载「新建」入口 —— 原先一个「＋」下拉同时代表
                 「在此工作区新建 / 新建独立会话」两义，已删除。工作区内新建交给工作区行常显「＋」，
                 独立会话入口迁入区头「⋯」菜单（`sidebar-new-chat-standalone`）。
             -->
-            <!-- task-2225：会话搜索与会话列表在工作台入口、概览与具体会话页渲染。 -->
+            <!-- 会话搜索与会话列表在工作台入口、概览与具体会话页渲染。 -->
             <div v-if="showSessionList" class="px-3 pb-2">
                 <div class="sidebar-search-row flex items-center gap-1 overflow-hidden">
                     <SidebarSearchField
@@ -396,7 +396,7 @@ function handleLogout() {
             </div>
 
             <!--
-                task-1432（B 方案）：合成区头「工作区 · 会话 N」已删除 —— 三层由结构表达
+                合成区头「工作区 · 会话 N」已删除 —— 三层由结构表达
                 （区头 = 面板标题，工作区组 = 一级分组，会话行 = 二级项），不再用一行拼接标题
                 兼做计数。工作区组自身的「展开更多（+50）」承载列表长度控制。
             -->
@@ -407,7 +407,7 @@ function handleLogout() {
             />
 
             <!--
-                task-1441：收起导航面板固定在左栏底部（区头不再承载），
+                收起导航面板固定在左栏底部（区头不再承载），
                 与移动端设置/退出同一底栏语义。
             -->
             <div v-if="!isMobile" class="mt-auto shrink-0 border-t border-sidebar-border px-3 py-2">
@@ -434,7 +434,7 @@ function handleLogout() {
             />
 
             <!--
-                task-147 / DSD-1514：区头两个动作的**全局载体**。挂在左栏（AppLayout 恒在）
+                区头两个动作的**全局载体**。挂在左栏（AppLayout 恒在）
                 而不是挂到某个路由落点，所以「点了有没有反应」不再取决于守卫把 workspace-home
                 重定向到了哪一页（会话页 / 环境页 / 设置页 / 成员页 …）。
             -->
@@ -460,7 +460,7 @@ function handleLogout() {
                 @logout="requestLogout"
             />
 
-            <!-- task-1434：移动端底部的退出登录与全局条同走二次确认。 -->
+            <!-- 移动端底部的退出登录与全局条同走二次确认。 -->
             <AlertDialog
                 :open="logoutConfirmOpen"
                 @update:open="(value: boolean) => (logoutConfirmOpen = value)"
@@ -488,7 +488,7 @@ function handleLogout() {
             </AlertDialog>
 
             <!--
-                PLAN-0753 T3: 宽度气泡的显隐由壳层桥接的 `resizing` 驱动，文本由桥接在
+                宽度气泡的显隐由壳层桥接的 `resizing` 驱动，文本由桥接在
                 `@resize` 里**命令式**写入（textContent）——不建响应式宽度通道。
             -->
             <span
@@ -504,12 +504,12 @@ function handleLogout() {
 
 <style scoped>
 /*
- * PLAN-0753 T3: reka 拥有 panel 宽度（flex-grow），拖拽期间抑制 transition 并把
- * 子节点设为 pointer-events: none —— 内容不会跟着每次 pointermove 重排，手感与
- * PLAN-0626 的"跟手不走响应式"一致。will-change 指向实际被动画的属性。
+ * reka 拥有 panel 宽度（flex-grow），拖拽期间抑制 transition 并把
+ * 子节点设为 pointer-events: none —— 内容不会跟着每次 pointermove 重排，手感与动画
+ * 的"跟手不走响应式"一致。will-change 指向实际被动画的属性。
  */
 /*
- * task-89 ④：面板是 inline-size 容器。展开动画期间 flex-grow 会把面板从 56px 拉到目标宽，
+ * 面板是 inline-size 容器。展开动画期间 flex-grow 会把面板从 56px 拉到目标宽，
  * 那一瞬 58px 的搜索框与 28px 的新建会话按钮会相交 —— 面板窄于任何可用宽度时整行让位。
  */
 #sidebar-panel {

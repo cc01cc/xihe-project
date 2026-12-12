@@ -73,7 +73,7 @@ onUnmounted(() => {
 
 <template>
     <!--
-        PLAN-0631 D31-12: `scrollbar-gutter: stable` on **this** scroller (M0 only set it on
+         : `scrollbar-gutter: stable` on **this** scroller (M0 only set it on
         `html`). Without it the scrollbar appearing/disappearing re-wraps the transcript and
         the list jumps horizontally during streaming.
     -->

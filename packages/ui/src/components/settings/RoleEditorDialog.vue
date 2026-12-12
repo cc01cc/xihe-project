@@ -21,14 +21,14 @@ import { Checkbox } from "../ui/checkbox";
 import LoaderCircle from "@/components/MotionStateIcon.vue";
 
 /**
- * PLAN-0610 W5b: create / edit one grant preset.
+ *  W5b: create / edit one grant preset.
  *
  * The atom list is **entirely** driven by `GET /presets/catalog` — the UI keeps no vocabulary of its
  * own, so adding an atom on the CP side shows up here without a front-end change. Atoms are grouped
  * by the catalog's `scopeClass`:
  *
  * - `instance` — only meaningful on an instance binding (`capability` atoms and the instance-only
- *   action atoms); the group says so;
+ *  action atoms); the group says so;
  * - `both` — work on instance *and* workspace bindings.
  *
  * System presets are display-name-only: CP answers `409 SYSTEM_ROLE_IMMUTABLE` for anything else, so
@@ -41,7 +41,7 @@ const props = defineProps<{
     catalog: ApiPresetCatalog | null;
     saving: boolean;
     /**
-     * task-126：「用当前工作区」按钮预填的 uuid（`auth.currentWorkspaceId`，取不到就不显示按钮）。
+     * 「用当前工作区」按钮预填的 uuid（`auth.currentWorkspaceId`，取不到就不显示按钮）。
      * 只做省粘贴，**不当校验**：输入框仍然接受任意文本，不存在的 uuid 要能一路走到 CP 拿到
      * `404 WORKSPACE_NOT_FOUND` 原文 —— 在 UI 里先拦住就等于替 CP 改口径。
      */
@@ -59,7 +59,7 @@ const name = ref(""),
     description = ref(""),
     selectedAtoms = ref<string[]>([]),
     /**
-     * task-126：每个原子「资源前缀」输入的原文（键 = 原子名，值 = 用户所见所输）。
+     * 每个原子「资源前缀」输入的原文（键 = 原子名，值 = 用户所见所输）。
      * 空/缺键 ⇒ 该原子不收窄，提交裸串（CP 落 canonical `*`）。
      */
     atomResources = reactive<Record<string, string>>({}),
@@ -71,8 +71,8 @@ const title = computed(() =>
 );
 
 /**
- * task-416 P1-3（D-1312）：原子目录条目多，平铺找不到东西。条目数以 GET /presets/catalog 返回为准，
- * 本文件不复制该数（D-1767；旧写「79 条」从未属实——词表规模演进见 PermissionAtomCatalog.java）。
+ *  P1-3：原子目录条目多，平铺找不到东西。条目数以 GET /presets/catalog 返回为准，
+ * 本文件不复制该数。
  * **只过滤可见集，不动 selectedAtoms** —— 搜索是视图操作，不是选择操作。
  * 被否决候选：换成 vendor `Command`（CommandItem 是**单选菜单项**语义，会把「多选原子」
  * 变成「单选触发」，a11y 与既有 toggle 交互都要重做）；这里保留多选 checkbox 列表，
@@ -149,7 +149,7 @@ function toggleAtom(atomName: string) {
 }
 
 /**
- * task-126：一个原子最终的 wire 形态。**输入框留空 = 不收窄 ⇒ 仍送裸串**，与 task-126 之前的
+ * 一个原子最终的 wire 形态。**输入框留空 = 不收窄 ⇒ 仍送裸串**，与 之前的
  * 请求字节完全一致（CP 的 `GrantResourcePattern.resolve` 对 null/blank 返回 canonical `*`），
  * 所以老行为不受影响；只有用户真填了前缀才切成对象形态。
  */
@@ -267,7 +267,7 @@ defineExpose({ error });
                         {{ t("settings.presetsEditorAtoms") }}
                     </legend>
 
-                    <!-- task-416 P1-3：只过滤可见集，多选语义与 toggle 路径保持不变。 -->
+                    <!--  P1-3：只过滤可见集，多选语义与 toggle 路径保持不变。 -->
                     <Input
                         v-model="atomQuery"
                         type="search"
@@ -301,7 +301,7 @@ defineExpose({ error });
                                         :disabled="isSystem"
                                         @update:model-value="toggleAtom(atom.name)"
                                     />
-                                    <!-- D51-37: 标签由服务端按 ?locale 解析，UI 不自建词表；wire 名保留为次级信息 -->
+                                    <!-- 标签由服务端按 ?locale 解析，UI 不自建词表；wire 名保留为次级信息 -->
                                     <span class="text-sm">{{ atom.displayName ?? atom.name }}</span>
                                     <span class="font-mono text-xs text-muted-foreground">
                                         {{ atom.name }}
@@ -313,7 +313,7 @@ defineExpose({ error });
                                         {{ t("settings.presetsEditorCapabilityBadge") }}
                                     </span>
                                 </label>
-                                <!-- task-126: 只有 both 作用域的原子能收窄；这两组不显示输入框，但要说明理由，不做静默丢弃 -->
+                                <!-- 只有 both 作用域的原子能收窄；这两组不显示输入框，但要说明理由，不做静默丢弃 -->
                                 <p
                                     v-if="selectedAtoms.includes(atom.name)"
                                     class="ml-6 text-xs text-muted-foreground"
@@ -346,13 +346,13 @@ defineExpose({ error });
                                         :disabled="isSystem"
                                         @update:model-value="toggleAtom(atom.name)"
                                     />
-                                    <!-- D51-37: 标签由服务端按 ?locale 解析，UI 不自建词表；wire 名保留为次级信息 -->
+                                    <!-- 标签由服务端按 ?locale 解析，UI 不自建词表；wire 名保留为次级信息 -->
                                     <span class="text-sm">{{ atom.displayName ?? atom.name }}</span>
                                     <span class="font-mono text-xs text-muted-foreground">
                                         {{ atom.name }}
                                     </span>
                                 </label>
-                                <!-- task-126: 留空 = 整域（送裸串，与旧客户端同字节）；填了就原样送，UI 不做本地预校验，
+                                <!-- 留空 = 整域（送裸串，与旧客户端同字节）；填了就原样送，UI 不做本地预校验，
                                      否则 CP 的 400/404/403 原文到不了用户。 -->
                                 <div
                                     v-if="selectedAtoms.includes(atom.name)"

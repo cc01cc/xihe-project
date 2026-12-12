@@ -5,9 +5,9 @@ import { formatDateTime } from "../../lib/dateFormat";
 import type { AuditEntryDetail, AuditTimelineEvent } from "@/types";
 
 /**
- * task-2183 · 执行链下钻（只读）。
+ *  · 执行链下钻（只读）。
  *
- * <p>与会话/MCP 两个入口面板共用这一份展示：数据只来自 `useAuditStore().selectedDetail`，
+ * <p>与会话/MCP 两个入口面板共用这一份展示：数据只来自 `useAuditStore.selectedDetail`，
  * 这里不持有第二个 detail 请求，也不改写 store 的筛选状态。</p>
  */
 const props = defineProps<{

@@ -6,9 +6,9 @@ import SearchableCombobox from "../SearchableCombobox.vue";
 import type { SearchableComboboxOption } from "../types";
 
 /**
- * task-215 · combobox 弹层的 Tab 停靠点契约。
+ *  · combobox 弹层的 Tab 停靠点契约。
  *
- * 背景（真栈实测，见 internal/A03-xihe/evidence/2026-11-21-combobox-a11y/README.md §12）：
+ * 背景（真栈实测，见 combobox a11y 读数）：
  * Chrome 130 起「没有可聚焦子项的可滚动容器」默认进入顺序焦点导航，于是 Tab 第一次会停在
  * `div[data-slot="combobox-viewport"]`（role=presentation），层不关；第二次 Tab 才离开。
  * 组件给出的对策是给 viewport 显式 `tabindex="-1"`：官方文档明确「negative tabindex ⇒ the scroller
@@ -43,13 +43,13 @@ async function openLayer() {
     return wrapper;
 }
 
-describe("task-215 · combobox 弹层不吞 Tab", () => {
+describe("· combobox 弹层不吞 Tab", () => {
     it('viewport 显式 tabindex="-1"（Chrome 130 起可滚动容器会被自动纳入 Tab 序，必须显式排除）', async () => {
         const wrapper = await openLayer();
         const viewport = document.querySelector('[data-slot="combobox-viewport"]');
         expect(viewport, "弹层没挂出来").not.toBeNull();
         expect(viewport?.getAttribute("role")).toBe("presentation");
-        // 这条就是 task-215 的回归点：删掉组件里的 tabindex="-1"，这里立刻红。
+        // 这条就是 的回归点：删掉组件里的 tabindex="-1"，这里立刻红。
         expect(viewport?.getAttribute("tabindex")).toBe("-1");
         wrapper.unmount();
     });

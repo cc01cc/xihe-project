@@ -4,7 +4,7 @@ import type { SessionParticipantView } from "../../types/participant";
 /**
  * 审计行需要的 run 侧上下文：执行者与 TO/CC。
  *
- * <p>审计读面只返回 `runId`，不返回 actor / delivery；这两项已经在会话消息里（
+ * <p>审计读面只返回 `runId`，不返回 actor / delivery；这两项已经在会话消息里。</p>
  * `Message.participantId` 与 `Message.delivery`），这里只做**按 run 归并的纯派生**。
  * 消息未加载时返回 `hasMessages=false`，调用方必须显示「未采集」，不能猜一个默认主体。</p>
  */

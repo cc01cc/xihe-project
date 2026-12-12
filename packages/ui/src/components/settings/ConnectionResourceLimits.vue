@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * PLAN-0622 Resource Governor（连接级限额）——只负责**展示 + 编辑 + 正数校验**，
+ *  Resource Governor（连接级限额）——只负责**展示 + 编辑 + 正数校验**，
  * 不改动连接的其它字段。父组件（ProviderHub）把 `v-model` 的值合并进 PATCH。
  *
  * 语义（冻结契约）：字段留空 = 不限额；填写则必须是 **正整数**。
@@ -70,7 +70,7 @@ watch(
 );
 
 /**
- * PLAN-0753 M2: per-field rule fed to reka FieldRoot. 空串 = 不限额（合法）；否则必须是正整数。
+ * per-field rule fed to reka FieldRoot. 空串 = 不限额（合法）；否则必须是正整数。
  */
 function validateLimit(value: unknown): string | null {
     const raw = typeof value === "string" ? value.trim() : "";

@@ -14,7 +14,7 @@ import SheetContent from "../sheet/SheetContent.vue";
 import SheetTitle from "../sheet/SheetTitle.vue";
 
 /**
- * task-49 第二批：`aria-modal` 必须**条件**产出 —— 默认模态输出 `"true"`，
+ *  第二批：`aria-modal` 必须**条件**产出 —— 默认模态输出 `"true"`，
  * `:modal="false"`（非模态、允许与背景并行操作）**不输出**该属性。
  *
  * <p>为什么这条负例必须存在：无条件写 `"true"` 也能让正例全绿，但那只是把一个错误约定
@@ -32,7 +32,7 @@ afterEach(() => {
     document.body.innerHTML = "";
 });
 
-describe("vendor 弹层容器的 aria-modal 条件产出（task-49）", () => {
+describe("vendor 弹层容器的 aria-modal 条件产出", () => {
     it("DialogContent：默认（modal 未设 ⇒ true）输出 aria-modal=true", async () => {
         const wrapper = mountTree(
             defineComponent({

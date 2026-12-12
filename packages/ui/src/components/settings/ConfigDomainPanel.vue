@@ -30,12 +30,12 @@ export interface DomainField {
     options?: { label: string; value: string }[];
     /** Written by the instance layer only (e.g. agent-config.instructions, decision #17). */
     instanceOnly?: boolean;
-    /** PLAN-0503: candidates from a sibling field's editing value. */
+    /** candidates from a sibling field's editing value. */
     optionsFor?: (dependencyValue: string) => { label: string; value: string }[];
-    /** PLAN-0503: sibling field whose editing value feeds `optionsFor`. */
+    /** sibling field whose editing value feeds `optionsFor`. */
     optionsDependsOn?: string;
     /**
-     * PLAN-0503: select keeps out-of-candidate values (drift) and offers a
+     * The select keeps out-of-candidate values (drift) and offers a
      * free-text escape, so a directory outage never blocks manual input.
      */
     allowCustom?: boolean;
@@ -50,24 +50,24 @@ const props = defineProps<{
     schema: DomainField[];
     /** domain key -> env-effective value when an env overlay wins (decision #22). */
     envLocked?: Record<string, string>;
-    /** PLAN-0503: optional directory-freshness line (revision / verifiedAt). */
+    /** optional directory-freshness line (revision / verifiedAt). */
     note?: string;
-    /** PLAN-0554: per-key provenance for this layer/domain. */
+    /** per-key provenance for this layer/domain. */
     meta?: Record<string, ConfigKeyMeta>;
     /**
-     * task-1523a：服务端拒绝消息，按字段键原样摆放（不解析边界、不推算范围）。
+     * 服务端拒绝消息，按字段键原样摆放（不解析边界、不推算范围）。
      * 只在保存失败后由调用方回填；成功/再次保存时清空。
      */
     serverErrors?: Record<string, string>;
-    /** PLAN-0554: current layer, used for inheritance wording. task-253：只剩实例/用户两层。 */
+    /** current layer, used for inheritance wording. ：只剩实例/用户两层。 */
     layer?: ConfigLayer;
     /**
-     * task-31：**当前查看者的 user 层原始行**（同一域），只用于在实例层派生「被个人层覆盖」。
+     * **当前查看者的 user 层原始行**（同一域），只用于在实例层派生「被个人层覆盖」。
      * 不传 = 未加载 —— 面板据此**不画**徽标，而不是画成「没有覆盖」（见 userOverrideActive）。
      */
     userEntries?: Record<string, string>;
     /**
-     * task-155：该域的**跨层生效值**（`GET /config/{domain}` 的合并读面），由调用方按域传入。
+     * 该域的**跨层生效值**（`GET /config/{domain}` 的合并读面），由调用方按域传入。
      * 不传 = 未加载 / 加载失败 —— 面板据此维持原渲染（空），**不画**「未设置」：
      * 「不知道」不能画成「没有生效值」（与本组件 userEntries 同一条纪律）。
      */
@@ -90,7 +90,7 @@ interface FieldSection {
 }
 
 /**
- * task-1022：把平铺字段切成「基础设置 + 三个阈值组」。
+ * 把平铺字段切成「基础设置 + 三个阈值组」。
  *
  * <p>分组键只看 key 形状（`loop*` / `runMax*` / `*Ceiling`），不另建一份字段清单 ——
  * schema 仍是唯一来源，CP 增删字段时分组自动跟随。非 `agent-config` 域只有「基础设置」
@@ -98,7 +98,7 @@ interface FieldSection {
  */
 const fieldSections = computed<FieldSection[]>(() => {
     if (props.domain === "model-config") {
-        // task-1405 C3：13 个键平铺时既看不出「这是什么」，也分不清阈值 / 读取上限 / 摘要三类。
+        // 13 个键平铺时既看不出「这是什么」，也分不清阈值 / 读取上限 / 摘要三类。
         return contextPolicySections(props.schema);
     }
     if (props.domain !== "agent-config") {
@@ -154,7 +154,7 @@ const emit = defineEmits<{
     save: [body: Record<string, string>];
     reset: [key: string];
     /**
-     * task-190 J1：本域草稿是否含未保存编辑。设置页整页离开守卫的**数据源在这里**，
+     * 本域草稿是否含未保存编辑。设置页整页离开守卫的**数据源在这里**，
      * 不在页面层 —— 草稿只存在于本组件（`editing`），页面层臆造第二个 dirty 判据必然与之漂移。
      */
     dirty: [dirty: boolean];
@@ -163,14 +163,14 @@ const emit = defineEmits<{
 /** Only the instance layer has a config DELETE endpoint; lower layers must not show ↺. */
 const canDeleteOverride = computed(() => props.layer === "instance");
 
-/** Domain cards default expanded; collapse stays an explicit user action (task-225). */
+/** Domain cards default expanded; collapse stays an explicit user action . */
 const expanded = ref(true),
     editing = ref<Record<string, string>>({});
 
 /**
  * 上一次草稿同步所依据的 entries 值 —— 判「这个键有没有未保存编辑」的**基准**。
  * 必须拿它与草稿比，不能拿**新到的** entries 与草稿比：后者会把「服务端刚改了这个键」
- * 误判成「用户改了这个键」，于是永远不同步（正是 task-464 的缺陷形态）。
+ * 误判成「用户改了这个键」，于是永远不同步。
  */
 const syncedEntries = shallowRef<Record<string, string>>({});
 
@@ -197,18 +197,18 @@ watch(
 );
 
 /**
- * task-464（D-1317，cp-2 task-462 诊断）：**entries 异步到达/变化时同步草稿**。
+ * **entries 异步到达/变化时同步草稿**。
  *
  * <p>缺陷：域卡容器是 `v-show`（`SettingsDomainView:373`）⇒ 面板立即挂载，早于 `loadLayerDomains`
  * 取数；草稿只由上面那个 `watch(expanded, {immediate:true})` 初始化一次，挂载那刻 entries 还是空 ⇒
  * 草稿全空串；取数到达后没有 watch entries ⇒ 草稿不重算 ⇒ Select 的 model-value 空 ⇒ trigger 空串
  * ⇒ e2e「手动审批」断言稳定红（fresh goto 确定性复现，不是 flaky）。CP/mock 数据都对，是 UI 渲染缺陷。</p>
  *
- * <p>**只同步没有未保存编辑的键**（task-74 语义）：草稿与 `syncedEntries` 相同 ⇒ 用户没动过 ⇒ 跟服务端走；
+ * <p>**只同步没有未保存编辑的键**：草稿与 `syncedEntries` 相同 ⇒ 用户没动过 ⇒ 跟服务端走；
  * 不同 ⇒ 用户正在编辑 ⇒ 保留。`handleReset` 的乐观清空因此也不会被随后到达的 entries 复活
  * （清空后草稿 "" 与旧基准不同 ⇒ 判为未保存编辑 ⇒ 保留空串，正是重置要的结果）。</p>
  *
- * <p>**不会造成 task-121 的自持循环**：本 watch 只写本地草稿，不 emit、不取数、不改 `expanded`；
+ * <p>**不会造成 的自持循环**：本 watch 只写本地草稿，不 emit、不取数、不改 `expanded`；
  * 容器仍是 `v-show` + 单调 `layerSettled`（不改回 `v-if`）。watch 源是 `props.entries` 而不是草稿，
  * 所以写草稿不会反过来触发自己。</p>
  */
@@ -230,12 +230,12 @@ watch(
 );
 
 /**
- * task-190 J1（Lead 2026-11-21「先建聚合 dirty 信号再挂守卫」）：**本域**草稿是否有未保存编辑。
+ *  J1（Lead 2026-11-21「先建聚合 dirty 信号再挂守卫」）：**本域**草稿是否有未保存编辑。
  *
- * <p>这是设置页离开守卫的**唯一** dirty 源：判据与 task-464 的同步基准同源（草稿 vs `syncedEntries`），
+ * <p>这是设置页离开守卫的**唯一** dirty 源：判据与同步基准同源（草稿 vs `syncedEntries`），
  * 不另立「用户动过哪些键」的第二份记录 —— 两份记录必然漂移。</p>
  *
- * <p>保存成功后会自然回落 false：`reloadLayer()` 把 entries 追平草稿 ⇒ 基准也追平 ⇒ 两侧相等。
+ * <p>保存成功后会自然回落 false：`reloadLayer` 把 entries 追平草稿 ⇒ 基准也追平 ⇒ 两侧相等。
  * 因此这里**不监听保存事件清标志** —— 保存失败时那样会把未保存改动误报成已保存。</p>
  *
  * <p>锁定 / 只读键用户改不动，两侧恒等，不必在这里额外排除。</p>
@@ -250,7 +250,7 @@ const draftDirty = computed(() => {
 });
 watch(draftDirty, (dirty) => emit("dirty", dirty), { immediate: true });
 /**
- * task-190：面板卸载时把 dirty 归零 —— 父组件的聚合表按域记录，域卡被切走/移除后残留 true
+ * 面板卸载时把 dirty 归零 —— 父组件的聚合表按域记录，域卡被切走/移除后残留 true
  * 会让离开守卫永远拦人。导航离开时路由守卫**先于**组件卸载执行，所以这条不会把该拦的离开放过。
  */
 onBeforeUnmount(() => emit("dirty", false));
@@ -267,19 +267,19 @@ function isLocked(key: string): boolean {
     );
 }
 
-/** PLAN-0556: administrator lock (distinct from the deployment env overlay). */
+/** administrator lock (distinct from the deployment env overlay). */
 function isAdminLocked(key: string): boolean {
     return !!props.meta?.[key]?.adminLocked && !props.meta?.[key]?.locked;
 }
 
-/** PLAN-0554: server-judged writability; absent meta keeps the legacy behaviour. */
+/** server-judged writability; absent meta keeps it writable. */
 function isWritable(key: string): boolean {
     const item = props.meta?.[key];
     return !item || item.writable;
 }
 
 /**
- * PLAN-0762 T1.5：字段块改走 `Field` 组件族。
+ * 字段块改走 `Field` 组件族。
  *
  * <p>**分工**（实测，不是取舍）：`src/components/ui/field` 是 shadcn-vue 的静态展示族，
  * 导出 `Field`/`FieldLabel`/`FieldDescription`/`FieldError` 等，**没有** `FieldRoot`/`FieldControl`；
@@ -295,21 +295,21 @@ function hasControl(field: DomainField): boolean {
     return !props.readonly && !isLocked(field.key);
 }
 
-/** 控件 id —— `FieldLabel` 的 `for` 指向它，点标签即聚焦控件（PLAN-0762 T1.5）。 */
+/** 控件 id —— `FieldLabel` 的 `for` 指向它，点标签即聚焦控件。 */
 function controlId(field: DomainField): string {
     return `config-ctl-${props.domain}-${field.key}`;
 }
 
 /**
- * PLAN-0752 T3.2「同域内不同键不同层」——逐键层属不是整域一个徽标。
+ *  「同域内不同键不同层」——逐键层属不是整域一个徽标。
  *
  * 判定来源是 CP 的 `ConfigService`，UI 不复制键清单：
  * - 实例层：`GET /config/{domain}/meta?layer=instance` 的 `overridable` 为 false 就是「只在实例层生效」
- *   （`ConfigService.java:580-583`：`overridable = instanceLayer && !isInstanceOnlyKey(...) && ...`）。
- *   这会同时覆盖「逐键实例专属」（`INSTANCE_ONLY_KEYS` 12 键）与「整域实例专属」
- *   （`INSTANCE_ONLY_DOMAINS` / 非 user/workspace 可写域）。
+ *  （`ConfigService.java:580-583`：`overridable = instanceLayer && !isInstanceOnlyKey(...) && ...`）。
+ *  这会同时覆盖「逐键实例专属」（`INSTANCE_ONLY_KEYS` 12 键）与「整域实例专属」
+ *  （`INSTANCE_ONLY_DOMAINS` / 非 user/workspace 可写域）。
  * - 非实例层：CP `ConfigService.java:564-566` 直接 `continue`，这些键根本不在 meta 里，所以退回本表单
- *   的 `instanceOnly` 标记（schema 侧与 CP 的 8 个键一一对应）。
+ *  退回本表单的 `instanceOnly` 标记（schema 侧与 CP 的 8 个键一一对应）。
  */
 function isInstanceOnlyField(field: DomainField): boolean {
     if (props.layer === "instance") {
@@ -320,7 +320,7 @@ function isInstanceOnlyField(field: DomainField): boolean {
     return field.instanceOnly === true;
 }
 
-/** 非实例层里实例专属键是只读行（PLAN-0752 design §5.1：不隐藏该行，只禁用 + 徽标解释原因）。 */
+/** 非实例层里实例专属键是只读行。 */
 function isLayerReadonly(field: DomainField): boolean {
     return props.layer !== "instance" && isInstanceOnlyField(field);
 }
@@ -340,7 +340,7 @@ function fieldReadonly(field: DomainField): boolean {
 }
 
 /**
- * task-23 / P2-6：JSON / textarea 类字段是**多行值**，只读态不能按单行截断。
+ * P2-6：JSON / textarea 类字段是**多行值**，只读态不能按单行截断。
  *
  * <p>实测（`evidence/2026-11-11-settings-p2/p02-probe.json`）：同一字段在可编辑态是
  * `<textarea rows="3">`（74 px、318 字符完整可见），但整域只读或实例专属键落到下层时，
@@ -352,10 +352,10 @@ function isMultilineValueField(field: DomainField): boolean {
 }
 
 /**
- * task-216 R1：**只读态的 JSON 也按「载入即格式化」显示**。
+ * **只读态的 JSON 也按「载入即格式化」显示**。
  *
  * <p>为什么补这一路：格式化此前只发生在 `JsonFieldEditor`（可编辑态）里，而只读分支渲染的是
- * 原文 span（见上条 task-23/P2-6）。于是「整域只读 / 层只读」时单行 JSON 仍是一行长文本 ——
+ * 原文 span。于是「整域只读 / 层只读」时单行 JSON 仍是一行长文本 ——
  * 用户看到的可读性取决于**存储里存得缩进没缩进**，而那不是他能控制的东西。</p>
  *
  * <p>为什么复用 `formatJsonText` 而不是就地 `JSON.parse`：它的失败语义已经是被 24 条单测钉住的
@@ -382,10 +382,10 @@ function sourceDisplay(field: DomainField): ReturnType<typeof sourceDisplayForFi
 
 function lockedValue(key: string): string {
     const envValue = props.envLocked?.[key] ?? "";
-    // PLAN-0556: an admin lock shows the pinned instance value on the instance
+    // an admin lock shows the pinned instance value on the instance
     // layer; other layers only know the lock, not the value (the lock table
     // never stores values). Non-instance layers must not pass their own layer
-    // entry off as the locked value (PLAN-0560 T2.5).
+    // entry off as the locked value .
     const adminValue =
         !envValue && props.layer === "instance" && isAdminLocked(key)
             ? (props.entries?.[key] ?? "")
@@ -398,7 +398,7 @@ function lockedValue(key: string): string {
 }
 
 /**
- * PLAN-0752 T2.4（task-133）：继承层徽标可点 + 锚点落地。
+ * 继承层徽标可点 + 锚点落地。
  *
  * <p>design.md:24 —— 被覆盖的继承层以浅色**可点**文字展示，点击跳到对应层同一条目并**短暂高亮**
  * （锚点 `#<setting-key>`）。「生效层」与「继承层」是两类：只有 `meta.source` 是**另一层**时才可点；
@@ -406,10 +406,10 @@ function lockedValue(key: string): string {
  *
  * <p>目标层只有 instance / user：它们是真实路由 `/settings/<layer>/<domain>`。</p>
  *
- * <p>**workspace 不是目标层（task-138 关闭的依据）**：CP `ConfigService.meta()` 只在 `layer=workspace`
- * 视图里加载 workspace 行，`sourceFor()` 因此只在该视图返回 `workspace`（`ConfigService.java:531-533,616-627`），
+ * <p>**workspace 不是目标层**：CP `ConfigService.meta` 只在 `layer=workspace`
+ * 视图里加载 workspace 行，`sourceFor` 因此只在该视图返回 `workspace`（`ConfigService.java:531-533,616-627`），
  * 而那里 workspace 是**生效层**、不该可点 ⇒ 真实世界不存在「继承自 workspace」的徽标。
- * 不要给它补跳转分支：一个永不执行的分支会让后来人以为「用户层能看到工作区覆盖」。</p>
+ * 不要给它补跳转分支：一个永不执行的分支会让读者以为「用户层能看到工作区覆盖」。</p>
  */
 function jumpLayer(field: DomainField): "instance" | "user" | null {
     const key = sourceMetaKey(props.meta, field.key);
@@ -430,7 +430,7 @@ function jumpToSource(field: DomainField): void {
 }
 
 /**
- * task-31（用户复审「我改了用户层配置，实例层看不出被覆盖」）：**实例层的反向可见性**。
+ * **实例层的反向可见性**。
  *
  * <p>契约（`docs/api/openapi.yaml:3093-3094`）给的做法是「merged 读生效值 + 用 `layer=user`
  * 检测覆盖」—— `ConfigKeyMeta` 里**没有**覆盖人字段，所以这个徽标只能 UI 侧派生：
@@ -482,8 +482,8 @@ const anchoredKey = computed(() => {
 });
 
 /**
- * 等目标行**真的能收焦点**。域页在层配置落定前是 `v-show` 隐藏 + `inert`（task-121/VW-31），
- * 隐藏子树里的 `focus()` 会被浏览器静默忽略 —— 当场聚焦会「高亮出现但焦点留在 body」。
+ * 等目标行**真的能收焦点**。域页在层配置落定前是 `v-show` 隐藏 + `inert`，
+ * 隐藏子树里的 `focus` 会被浏览器静默忽略 —— 当场聚焦会「高亮出现但焦点留在 body」。
  * 所以这里重试到聚焦成功为止（≤2 s），页面离开或一直不可聚焦就放弃，不假装成功。
  */
 async function focusRowWhenReady(row: HTMLElement): Promise<boolean> {
@@ -532,12 +532,12 @@ onBeforeUnmount(() => {
 });
 
 /**
- * 掩码渲染判据。task-190 起实现搬到 `configDraft.isMaskedFieldKey` —— 渲染与 dirty 判定
+ * 掩码渲染判据。实现搬到 `configDraft.isMaskedFieldKey` —— 渲染与 dirty 判定
  * 必须是**同一份**启发式，两处各写一份迟早对不上（渲染掩码而 dirty 判真，或反之）。
  */
 const isPasswordKey = isMaskedFieldKey;
 
-/** Sentinel option value that flips a select into free-text mode (PLAN-0503). */
+/** Sentinel option value that flips a select into free-text mode . */
 const CUSTOM_OPTION = "__custom__";
 
 const customMode = ref<Record<string, boolean>>({});
@@ -553,7 +553,7 @@ function fieldCandidates(field: DomainField): { label: string; value: string }[]
 }
 
 /**
- * PLAN-0503 I3 / design「目录更新处置矩阵」: any select whose stored value is
+ *  I3 / design「目录更新处置矩阵」: any select whose stored value is
  * outside the current candidate set must be annotated (catalog removal must not
  * leave a blank, unlabelled field). The free-text escape stays allowCustom-only.
  */
@@ -565,21 +565,21 @@ function isDrifted(field: DomainField): boolean {
 }
 
 /**
- * task-155：本层草稿是否「未覆盖」。
+ * 本层草稿是否「未覆盖」。
  *
  * <p>层读面（`GET /config/{domain}?layer=`）**只返回显式覆盖行**，所以「entries 里没有这个键」
  * 是常态（继承），不等于「这个键没有值」。旧实现把两者都渲染成空 `<SelectValue />`，
- * 用户既看不出继承了什么，也看不出到底有没有配置（task-139 D1 实测 16 个下拉全空白）。</p>
+ * 用户既看不出继承了什么，也看不出到底有没有配置。</p>
  */
 function draftUnset(field: DomainField): boolean {
     return (editing.value[field.key] ?? "") === "";
 }
 
 /**
- * task-155：生效值。
+ * 生效值。
  *
  * @returns `undefined` = 调用方没给这个域的合并读面（未加载 / 失败）；`""` = 给了，但该键
- *          确实没有生效值。两者必须分开 —— 前者维持旧渲染，后者才画「未设置」。
+ *  确实没有生效值。两者必须分开 —— 前者维持旧渲染，后者才画「未设置」。
  */
 function effectiveValue(field: DomainField): string | undefined {
     if (!props.effective) return undefined;
@@ -592,14 +592,14 @@ function effectiveLabel(field: DomainField, value: string): string {
     return hit ? hit.label : value;
 }
 
-/** task-1405 C4：`model-config` 叶子键 `defaults.<leaf>`（合并读面已由 flattenEffective 拆好）。 */
+/** `model-config` 叶子键 `defaults.<leaf>`（合并读面已由 flattenEffective 拆好）。 */
 function contextLeafOf(field: DomainField): string | null {
     if (props.domain !== "model-config") return null;
     if (!field.key.startsWith("defaults.")) return null;
     return field.key.slice("defaults.".length);
 }
 
-/** task-1405 C4：每个键至少一句 tooltip（影响面）。 */
+/** 每个键至少一句 tooltip（影响面）。 */
 function ctxFieldHint(field: DomainField): string | undefined {
     const leaf = contextLeafOf(field);
     if (!leaf) return undefined;
@@ -607,7 +607,7 @@ function ctxFieldHint(field: DomainField): string | undefined {
     return te(key) ? t(key) : undefined;
 }
 
-/** task-1405 C4：留空 = 代码默认（显示值）/ 该键无默认（显式标注）；读面未加载则不画。 */
+/** 留空 = 代码默认（显示值）/ 该键无默认（显式标注）；读面未加载则不画。 */
 function defaultPlaceholder(field: DomainField): string | undefined {
     if (!contextLeafOf(field) || !draftUnset(field)) return undefined;
     const effective = effectiveValue(field);
@@ -617,7 +617,7 @@ function defaultPlaceholder(field: DomainField): string | undefined {
 }
 
 /**
- * 控件 tooltip。task-1523a：被上层固定时只说明「由 {层} 锁定」，不解释机制；
+ * 控件 tooltip。：被上层固定时只说明「由 {层} 锁定」，不解释机制；
  * 数值上界不再由前端从 schema 推算（服务端拒绝消息负责给出真实边界）。
  */
 function controlTitle(field: DomainField): string | undefined {
@@ -629,7 +629,7 @@ function controlTitle(field: DomainField): string | undefined {
 }
 
 /**
- * task-155：空草稿时 trigger 的占位文案 —— 继承态的唯一入口（模板只读这一个值）。
+ * 空草稿时 trigger 的占位文案 —— 继承态的唯一入口（模板只读这一个值）。
  *
  * <p>三种可见结果与卡面第 3 条一一对应：① 有生效值 ⇒「生效值（来源短语）」，例如
  * `INFO（代码默认）`；② 有合并读面但该键无生效值 ⇒「未设置」；③ 没有合并读面（未传 /
@@ -659,7 +659,7 @@ function selectPlaceholder(field: DomainField): string {
     return t("settings.configSelectInherited", { value: label, source });
 }
 
-/** task-155：下拉里的「未设置」项 —— 有生效值时写明继承了什么，避免与同名具体值混淆。 */
+/** 下拉里的「未设置」项 —— 有生效值时写明继承了什么，避免与同名具体值混淆。 */
 function unsetOptionLabel(field: DomainField): string {
     const effective = effectiveValue(field);
     if (!effective) return t("settings.notSet");
@@ -679,7 +679,7 @@ function exitCustomMode(field: DomainField) {
 }
 
 /**
- * task-1523a：删除 `PLAN-0753 M2` 的 `numberRule`。它把 `field.max` 直接写成
+ * 删除 ` M2` 的 `numberRule`。它把 `field.max` 直接写成
  * `${label} ≤ ${limit}`，等于前端自行推算并声明边界，与 DEV-017「边界只由服务端裁决、
  * 前端不推算」冲突。数值合法性现在只由服务端拒绝消息给出（见 serverErrors）。
  */
@@ -699,26 +699,26 @@ function handleSave() {
 
 function handleReset(key: string) {
     // 乐观清空该键草稿：重置 = 删掉本层覆盖（父组件 DELETE 后整层 reload）。
-    // 历史缺陷（task-74 B1 浏览器量测）：DELETE 已发出、回读已完成，输入框仍显示 1234 =
+    // 历史缺陷：DELETE 已发出、回读已完成，输入框仍显示 1234 =
     // "点了重置没反应"，因为当时草稿只在展开那一刻初始化、entries 变了不重算。
-    // **task-464 起草稿会跟着 entries 同步**（见上面的 watch），但这里仍只清这一个键：
+    // **草稿会跟着 entries 同步**（见上面的 watch），但这里仍只清这一个键：
     // 清空后草稿 "" 与同步基准不同 ⇒ 被判为「未保存编辑」⇒ 随后到达的 entries **不会把它复活**，
     // 正是重置要的结果；其它键的未保存编辑同样不受影响。
     editing.value[key] = "";
     emit("reset", key);
 }
 
-/** task-310：`<Input type="number">` 上的 `v-model` 会被 Vue 自动转成 number
+/** `<Input type="number">` 上的 `v-model` 会被 Vue 自动转成 number
  *  （`vModelText` 对 `type=number` 恒做 `castToNumber`），而本面板的编辑草稿**必须保持字符串**
- *  —— PLAN-0753 M2 起 save body 里所有值都是字符串，`ConfigDomainPanel.spec.ts` 的 TC8 钉的就是这条。
- *  所以这里手动绑定并显式 `String()`。**别改回 `v-model`**，那会静默把 8192 变成数字。 */
+ *  —— M2 起 save body 里所有值都是字符串，`ConfigDomainPanel.spec.ts` 的 TC8 钉的就是这条。
+ *  所以这里手动绑定并显式 `String`。**别改回 `v-model`**，那会静默把 8192 变成数字。 */
 function onNumberDraft(key: string, v: string | number | null | undefined) {
     editing.value[key] = v === null || v === undefined || v === "" ? "" : String(v);
 }
 </script>
 
 <template>
-    <!-- task-190：`data-draft-dirty` 是「本域草稿是否有未保存编辑」的可断言出口（e2e / 单测读它，
+    <!-- `data-draft-dirty` 是「本域草稿是否有未保存编辑」的可断言出口（e2e / 单测读它，
          不必去点保存按钮再比 toast）。 -->
     <SettingsSectionCard
         v-model:open="expanded"
@@ -747,7 +747,7 @@ function onNumberDraft(key: string, v: string | number | null | undefined) {
         >
             {{ note }}
         </p>
-        <!-- task-1405 C3：上下文策略的组说明（触发条件 + 影响面），放在分组之前。 -->
+        <!-- 上下文策略的组说明（触发条件 + 影响面），放在分组之前。 -->
         <p
             v-if="domain === 'model-config'"
             :data-testid="`config-domain-context-intro-${domain}`"
@@ -756,7 +756,7 @@ function onNumberDraft(key: string, v: string | number | null | undefined) {
             {{ t("settings.ctxGroupIntro") }}
         </p>
         <!--
-                task-1022：运行时阈值分组折叠。
+                运行时阈值分组折叠。
 
                 `agent-config` 有 20+ 个阈值（循环保护 / 运行预算 / 硬上限），平铺时
                 「（未设置）」「代码默认」「仅实例层」重复占满首屏。这里按**展示语义**分组，
@@ -814,11 +814,11 @@ function onNumberDraft(key: string, v: string | number | null | undefined) {
                                 :data-testid="`config-source-${domain}-${field.key}`"
                                 class="mt-0.5 flex flex-wrap items-center gap-1 text-xs text-muted-foreground"
                             >
-                                <!-- T2.4：继承层可点（跳到目标层同一条目并聚焦）；生效层保持纯文本 -->
-                                <!-- task-251 / D-1043 B（verify 实读 design.md:105 后裁定 ⓐ）：
+                                <!-- 继承层可点（跳到目标层同一条目并聚焦）；生效层保持纯文本 -->
+                                <!--  B（verify 实读 design.md:105 后裁定 ⓐ）：
                              badge + 继承说明**必须并存**；缺陷对象只是「两半说同一个层名」。
                              ⇒ 继承行 badge = 来源类型短语（实例默认/工作区覆盖/代码默认），
-                             hint = 「继承自上层」（不复述源名）。判定唯一出处 = sourceDisplay()（D-1046）。 -->
+                             hint = 「继承自上层」（不复述源名）。判定唯一出处 = sourceDisplay。 -->
                                 <template v-if="sourceDisplay(field).showBadge">
                                     <button
                                         v-if="jumpLayer(field)"
@@ -840,7 +840,7 @@ function onNumberDraft(key: string, v: string | number | null | undefined) {
                                         {{ sourceDisplay(field).badge }}
                                     </span>
                                 </template>
-                                <!-- task-31：实例层「被个人层覆盖」——点它跳到用户层同一条目（复用锚点 + 高亮）。
+                                <!-- 实例层「被个人层覆盖」——点它跳到用户层同一条目（复用锚点 + 高亮）。
                              只在「本层 = instance 且 user 层对同键有显式行」时出现；user 层未加载时不画，
                              避免把"不知道"画成"没有覆盖"。文案用层名（个人覆盖），不写"被 N 个用户覆盖"。 -->
                                 <button
@@ -910,7 +910,7 @@ function onNumberDraft(key: string, v: string | number | null | undefined) {
                         />
 
                         <template v-else-if="!readonly && field.type === 'select'">
-                            <!-- task-310：形态回落 vendor `Input` 默认（h-8 / rounded-lg / px-2.5 py-1 / bg-transparent），
+                            <!-- 形态回落 vendor `Input` 默认（h-8 / rounded-lg / px-2.5 py-1 / bg-transparent），
                          只保留描边覆盖 —— `--input` 在 5 调色板里 9/10 格不达 WCAG 1.4.11 的 3:1，
                          实测见 evidence/2026-11-13-config-domain-selects/README.md §3。 -->
                             <Input
@@ -1036,7 +1036,7 @@ function onNumberDraft(key: string, v: string | number | null | undefined) {
                             :title="controlTitle(field)"
                         />
 
-                        <!-- task-23 / P2-6：多行值（JSON/textarea）的只读取值不再单行截断；其余类型保持 truncate。 -->
+                        <!-- P2-6：多行值（JSON/textarea）的只读取值不再单行截断；其余类型保持 truncate。 -->
                         <span
                             v-else
                             class="min-w-0 flex-1 text-sm"
@@ -1121,7 +1121,7 @@ function onNumberDraft(key: string, v: string | number | null | undefined) {
         <div v-if="!readonly" class="flex justify-end pt-1">
             <!-- H-05：手搓 primary 按钮换 vendor `Button`；`xs` 只贴住原形状，不改视觉重量。 -->
             <!--
-                    task-10 / batch-3（触控）：`size="xs"` = h-6，3.5px 栅格时代是 **21px**
+                    batch-3（触控）：`size="xs"` = h-6，3.5px 栅格时代是 **21px**
                     （`--spacing` 3.5px × 6 步），低于 WCAG 2.2 SC 2.5.8 的 24×24（ui-2 rect 表当时
                     实测 `config-save-model-config` = 47×21）。4px 栅格现值 h-6 = **24px**，
                     恰好压在下限上（零余量）。只顶命中盒、**不动 `size` 档位**（改档位会连带一串

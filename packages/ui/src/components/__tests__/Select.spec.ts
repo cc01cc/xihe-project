@@ -5,17 +5,17 @@ import { computed, defineComponent, nextTick, ref } from "vue";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../ui/select";
 
 /**
- * BL-476 L1 pilot contract for the vendored reka `Select`
+ *  L1 pilot contract for the vendored reka `Select`
  * (src/components/ui/select, provenance in src/components/ui/VENDOR.md).
  *
  * What this pins down — and what the native `<select>` this pilot replaced
  * could not give us:
  *  1. the trigger is a `role="combobox"` with `aria-expanded`, i.e. the
- *     collapsed/expanded state is machine readable;
+ *  collapsed/expanded state is machine readable;
  *  2. opening renders a real `role="listbox"` whose children are `role="option"`;
  *  3. Enter opens, `ArrowDown` moves the highlight, `Enter` commits, `Escape`
- *     closes without touching the value — the keyboard path is exercised here
- *     instead of a browser walkthrough (L0 tier: no stack, no host E2E).
+ *  closes without touching the value — the keyboard path is exercised here
+ *  instead of a browser walkthrough (L0 tier: no stack, no host E2E).
  *
  * Note the `SelectValue` slot: reka 2.10.5 resolves the closed-state label from
  * `SelectItemText` nodes, which only exist once the popup has been mounted, so
@@ -69,7 +69,7 @@ afterAll(() => {
     Element.prototype.scrollIntoView = originalScrollIntoView;
 });
 
-describe("ui/select (vendored reka Select, BL-476 L1 pilot)", () => {
+describe("ui/select", () => {
     it("renders a combobox trigger with collapsed ARIA state and the selected label", () => {
         const wrapper = mountHarness();
         const trigger = wrapper.get('[data-testid="select-trigger"]');

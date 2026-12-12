@@ -7,7 +7,7 @@ import type { ConfigKeyMeta } from "../../../stores/config";
 import { messages as realMessages } from "@/i18n";
 
 /**
- * PLAN-0752 T2.4 / T2.5（task-133）：继承层徽标可点 + 锚点落地。
+ * 继承层徽标可点 + 锚点落地。
  *
  * <p>design.md:24 —— 被覆盖的继承层以浅色**可点**文字展示，点击跳到对应层同一条目并**短暂高亮**
  * （锚点 `#<setting-key>`）。三条断言各自针对一件事，且都能被变异打红（见任务卡 A/B 表）：
@@ -73,7 +73,7 @@ async function mountAtUserRag(options: { hash?: string } = {}) {
 }
 
 async function expand(wrapper: Awaited<ReturnType<typeof mountAtUserRag>>["wrapper"]) {
-    // task-225 起域卡默认展开 ⇒ 只在字段行缺失时点一次（两态都成立）。
+    // 域卡默认展开 ⇒ 只在字段行缺失时点一次（两态都成立）。
     if (!wrapper.find('[data-testid^="config-field-"]').exists()) {
         await wrapper.find("button").trigger("click");
         await flushPromises();
@@ -84,7 +84,7 @@ afterEach(() => {
     vi.useRealTimers();
 });
 
-describe("ConfigDomainPanel anchor jump (T2.4 / T2.5)", () => {
+describe("ConfigDomainPanel anchor jump", () => {
     it("TC-A1: 点击继承层徽标 ⇒ 目标层域页 + #<setting-key>", async () => {
         const { wrapper, router } = await mountAtUserRag();
         await expand(wrapper);
@@ -102,7 +102,7 @@ describe("ConfigDomainPanel anchor jump (T2.4 / T2.5)", () => {
     it("TC-A2: 同页 hash 变化 ⇒ 目标行获得焦点与高亮 class（1.6 s 后撤销）", async () => {
         vi.useFakeTimers({ shouldAdvanceTime: true });
         const { wrapper, router } = await mountAtUserRag();
-        // task-225 起默认展开 ⇒ 先由用户收起，再验证「带 hash 会把它自动展开」（这条断言因此更强：
+        // 默认展开 ⇒ 先由用户收起，再验证「带 hash 会把它自动展开」（这条断言因此更强：
         // 不是「默认就没渲染」，而是「收起来之后还能被锚点重新打开」）。
         await wrapper.get("button").trigger("click");
         await flushPromises();
@@ -147,7 +147,7 @@ describe("ConfigDomainPanel anchor jump (T2.4 / T2.5)", () => {
         wrapper.unmount();
     });
 
-    // task-251 / D-1043 B（verify 实读 design.md:105 后裁定 ⓐ）：
+    //  B（verify 实读 design.md:105 后裁定 ⓐ）：
     // badge 与继承说明**必须并存**（design 原意），缺陷对象只是「两半说同一个层名」。
     // 现在：badge = 来源类型短语（实例默认），hint = 「继承自上层」（不复述源名）。
     it("TC-A4: 继承行 badge + 继承说明并存，且不重复层名", async () => {

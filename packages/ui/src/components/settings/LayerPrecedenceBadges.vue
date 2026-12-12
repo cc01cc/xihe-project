@@ -6,15 +6,15 @@ import type { ConfigLayer } from "../../stores/config";
 import { SETTINGS_LAYERS } from "../../lib/settingsIa";
 
 /**
- * PLAN-0766 T3.2：四层来源徽标 + 覆盖顺序说明。
+ * 四层来源徽标 + 覆盖顺序说明。
  *
  * <p>层序（**高 → 低**，与左栏组顺序同源 = `SETTINGS_LAYERS`）：工作区 → 工作区默认 → 个人 → 实例；
  * env 覆盖与管理员钉在所有 DB 层之上。徽标在这里只做**解释**（不是过滤控件）：用户要能一眼看出
  * 「这条默认值现在会被谁覆盖」，而不是只知道自己在编辑第几层。`workspace` 虽已从全局设置 UI 退役
- * （task-253），但它仍是层序里的最高 DB 优先级，所以四层徽标必须画它，否则
+ * 但它仍是层序里的最高 DB 优先级，所以四层徽标必须画它，否则
  * 「工作区默认会被工作区覆盖」这件事就没有承载面。</p>
  *
- * <p>task-77：**层顺序只许有一份真相** —— 中间三层从 `SETTINGS_LAYERS` 派生（高 → 低），
+ * <p>：**层顺序只许有一份真相** —— 中间三层从 `SETTINGS_LAYERS` 派生（高 → 低），
  * 禁止在这里再手写一份顺序数组；`workspace` 因为不在全局设置层枚举里，单独前置并注明理由。</p>
  */
 const props = defineProps<{ layer: ConfigLayer }>();
@@ -47,7 +47,7 @@ const badges = computed(() =>
             <div class="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1">
                 <template v-for="(badge, index) in badges" :key="badge.id">
                     <!--
-                    task-138：层序箭头原为 `text-muted-foreground/60` —— 单层 color alpha .6 叠在
+                    层序箭头原为 `text-muted-foreground/60` —— 单层 color alpha .6 叠在
                     `bg-muted/20` 的合成底上，实测浅 2.36 / 深 3.314（need 4.5，**两侧都不达**）。
                     修法 = **撤掉那一层 alpha**（不是换 token）：实色 `text-muted-foreground` 实测
                     浅 5.031 / 深 6.736，且与左右徽标文字同色 —— 箭头本来只是分隔符，比徽标更淡没有信息含义。
@@ -76,7 +76,7 @@ const badges = computed(() =>
                 </template>
             </div>
             <!--
-                task-1436：「查看详情」是假展开（说明本来就常显）。改成 ⓘ：
+                「查看详情」是假展开（说明本来就常显）。改成 ⓘ：
                 默认态只占一行徽标，悬停看 aria/title，点击才展开长说明（绝对定位，不撑高）。
             -->
             <span class="relative ml-auto inline-flex">

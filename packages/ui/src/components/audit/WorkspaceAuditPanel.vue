@@ -20,7 +20,7 @@ import {
 } from "./auditPresentation";
 
 /**
- * task-2183 · Workspace task-page audit block.
+ *  · Workspace task-page audit block.
  *
  * <p>The block is collapsed by default and only reads after the first expand. Its
  * default scope is exactly the current `workspaceId`; it does not add a type filter,

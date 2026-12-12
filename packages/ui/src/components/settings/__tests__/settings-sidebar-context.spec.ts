@@ -1,7 +1,7 @@
 /**
- * PLAN-0762 T3.1 回归契约 —— (A) 方案：复用 `Sidebar` 组件族、**手工 provide context**、
+ *  回归契约 —— (A) 方案：复用 `Sidebar` 组件族、**手工 provide context**、
  * **不注册第二个 `SidebarProvider`**（用户 2026-11-11 裁定；spike 读数与依据见
- * `internal/A03-xihe/evidence/2026-11-11-t31-spike/README.md`）。
+ * **不注册第二个 `SidebarProvider`**（用户 2026-11-11 裁定，判据见本文件用例）。
  *
  * <p>本文件是 (A) 唯一的机制级回归保护（产品侧消费者 = `settings/SettingsSidebar.vue`，
  * 它自己**不**断言这些旁路，只看结构）。四条锁：</p>
@@ -9,7 +9,7 @@
  *  ② 手工子树**不监听** ⌘/Ctrl+B（provider 子树照常响应，两者不串台）；
  *  ③ 手工子树**不写** `sidebar_state` cookie（单键写手只有 provider）；
  *  ④ `--sidebar-width` 由调用方注入，`Sidebar` 只按变量取宽；`SidebarMenuButton[tooltip]`
- *     需要自包 `TooltipProvider`（原本 provider 替我们包）。
+ *  需要自包 `TooltipProvider`（原本 provider 替我们包）。
  *
  * <p>为什么用 harness 而不是直接挂产品组件：这四条问的是「vendor 组件族 + 手工 context」这条
  * 路本身还成不成立，与设置区 IA 无关。产品结构由 `SettingsSidebar.spec.ts` 另测。</p>

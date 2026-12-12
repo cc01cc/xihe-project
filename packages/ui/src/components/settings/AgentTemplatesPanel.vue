@@ -26,7 +26,7 @@ type TemplateRow = Omit<AgentTemplateSummary, "toolMode"> & {
     provider?: string;
     model?: string;
 };
-/** task-2073: what the settings panel may write through the Agent-template table, not a second schema. */
+/** what the settings panel may write through the Agent-template table, not a second schema. */
 type TemplatePatch = {
     description?: string;
     systemPrompt?: string;

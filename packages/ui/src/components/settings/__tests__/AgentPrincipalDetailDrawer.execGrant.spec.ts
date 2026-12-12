@@ -9,15 +9,15 @@ import AgentPrincipalDetailDrawer, {
 } from "../AgentPrincipalDetailDrawer.vue";
 
 /**
- * task-994：实例层「允许执行」开关（WS_RUNNER @ instance scope）。
+ * 实例层「允许执行」开关（WS_RUNNER @ instance scope）。
  *
  * <p>咬住四件事，全部是「会静默错」的类型：</p>
  * <ol>
- *   <li><b>权限禁用不是角色判断</b>：没有 `MANAGE_AGENT_PRINCIPALS` 时开关必须 disabled 并说明原因
- *       （不是隐藏、不是点下去 403）；</li>
- *   <li><b>开启 = 绑实例档预设</b>：调用 `bindAgentRole(null, principalId, WS_RUNNER)`；</li>
- *   <li><b>关闭 = 按读面给的 bindingId 解绑</b>：不猜 id、不本地翻转；</li>
- *   <li><b>只认实例档</b>：同一主体在某个工作区绑了 WS_RUNNER 不等于实例层已授予执行。</li>
+ *  <li><b>权限禁用不是角色判断</b>：没有 `MANAGE_AGENT_PRINCIPALS` 时开关必须 disabled 并说明原因
+ *  （不是隐藏、不是点下去 403）；</li>
+ *  <li><b>开启 = 绑实例档预设</b>：调用 `bindAgentRole(null, principalId, WS_RUNNER)`；</li>
+ *  <li><b>关闭 = 按读面给的 bindingId 解绑</b>：不猜 id、不本地翻转；</li>
+ *  <li><b>只认实例档</b>：同一主体在某个工作区绑了 WS_RUNNER 不等于实例层已授予执行。</li>
  * </ol>
  */
 
@@ -136,7 +136,7 @@ beforeEach(() => {
     vi.spyOn(api, "unbindAgentRole").mockResolvedValue();
 });
 
-describe("AgentPrincipalDetailDrawer · 执行权限（task-994）", () => {
+describe("AgentPrincipalDetailDrawer · 执行权限", () => {
     it("没有 MANAGE_AGENT_PRINCIPALS 时开关禁用并说明原因，而不是隐藏", async () => {
         mountDrawer({ execToggleEditable: false });
         await flushPromises();

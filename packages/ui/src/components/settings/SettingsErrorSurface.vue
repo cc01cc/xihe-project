@@ -13,15 +13,15 @@ import {
 import { Button } from "@/components/ui/button";
 
 /**
- * task-168（F-18）：设置区统一错误面，替换四页（roles/monitoring/config-locks/audit）
+ * 设置区统一错误面，替换四页（roles/monitoring/config-locks/audit）
  * 把 `API error 404` / `MOCK_ENDPOINT_MISSING` / `Error: ...` 原始负载直渲页面的写法。
  *
  * 两类形态：
  * ① **后端缺口**（404 或 MOCK_ENDPOINT_MISSING）⇒ 中性虚线卡 + 「标缺口」解释弹窗 ——
- *   与 ResourceNav 缺口条目同源（backendGapBadgeGeneric 徽标 + 说明弹窗），
- *   不重试、不渲染 code/detail/endpoint。
+ *  与 ResourceNav 缺口条目同源（backendGapBadgeGeneric 徽标 + 说明弹窗），
+ *  不重试、不渲染 code/detail/endpoint。
  * ② **一般错误** ⇒ 本地化文案（problem.code 命中映射时用映射，否则通用句；调用方也可传
- *   预本地化的 `message` 覆盖）+ 可选重试/刷新出口。绝不渲染 problem.detail 原文。
+ *  预本地化的 `message` 覆盖）+ 可选重试/刷新出口。绝不渲染 problem.detail 原文。
  */
 const props = defineProps<{
     /** 捕获的原始异常；null/undefined ⇒ 不渲染。 */

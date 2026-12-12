@@ -1,9 +1,9 @@
 <script setup lang="ts">
 /**
- * task-373 / `D-1236`：新建独立会话 —— 选一个**个人**智能体作为默认 TO。
+ * 新建独立会话 —— 选一个**个人**智能体作为默认 TO。
  *
- * <p>为什么必须选：CP `SessionService#createAgentSession` 缺 `agentPrincipalId` 直接 400
- * （PLAN-0689 B3：会话身份在创建时确定，不留到首次发送再选）。独立会话没有工作区 ⇒ 候选只能
+ * <p>为什么必须选：CP `SessionService#createAgentSession` 缺 `agentPrincipalId` 直接 400。
+ * 独立会话没有工作区 ⇒ 候选只能
  * 来自个人视图 `listMyAgentPrincipals`，不是工作区智能体。</p>
  *
  * <p>三态各有出口，不做死路：0 个 ⇒ 指向个人智能体页；1 个 ⇒ 不打断（点「新建」已经是确认）；
@@ -56,8 +56,7 @@ async function create(): Promise<void> {
     if (!principalId || creating.value) return;
     creating.value = true;
     try {
-        // task-52 / batch-02 ②：**默认标题走 i18n**，与工作区会话同一条口径。
-        //
+        // **默认标题走 i18n**，与工作区会话同一条口径。
         // 原先这里不传 title ⇒ 标题由 CP 兜底 `"Untitled"`（`SessionService.normalizeTitle`）
         // ⇒ 独立会话也是「中文界面里出现英文默认名」，与本卡要修的侧栏 `New Chat` 同一个病、
         // 只是兜底在后端。改在调用点传值：CP 的兜底保持不动（它还要服务其它不传 title 的客户端），
@@ -80,7 +79,7 @@ async function create(): Promise<void> {
 
 function goToAgents(): void {
     emit("close");
-    // task-96：资源区的智能体页已摘除 ⇒ 个人智能体的新家是组织成员页（用户 2026-11-14 ④
+    // 资源区的智能体页已摘除 ⇒ 个人智能体的新家是组织成员页（用户 2026-11-14 ④
     // 「智能体个人属于成员管理」）。**不再经 `/resources/agents` 中转**：那条路径现在是 302，
     // 二次跳转会让「新建会话时发现没有智能体 ⇒ 去建一个」的路径多一次地址栏闪烁。
     void router.push("/members");
@@ -109,7 +108,7 @@ watch(
         <div class="space-y-3" data-testid="standalone-dialog">
             <p class="text-sm text-muted-foreground">{{ t("standaloneDialog.body") }}</p>
             <!--
-                task-547 F-A：**创建时就说清限制**，而不是让用户选完主体、进到会话、发出去才吃 400
+                 F-A：**创建时就说清限制**，而不是让用户选完主体、进到会话、发出去才吃 400
                 （CP：ChatController.java:616-629，workspace-less Session 不支持 TO/CC/代发/附件）。
             -->
             <p

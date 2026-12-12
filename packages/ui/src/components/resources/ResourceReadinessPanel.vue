@@ -15,7 +15,7 @@ import {
 } from "../../features/resources/readiness/useResourceReadiness";
 
 /**
- * task-2134/task-2135: the first-run "what do I already have" projection.
+ * the first-run "what do I already have" projection.
  *
  * <p>This panel only renders what the existing read faces returned. A missing permission or a
  * failed request is shown as its own state instead of being rendered as "not installed" —

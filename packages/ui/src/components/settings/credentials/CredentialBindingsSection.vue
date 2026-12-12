@@ -139,7 +139,7 @@ void loadWorkspaces();
 <template>
     <div class="space-y-3" data-testid="credential-bindings">
         <p class="text-xs text-muted-foreground">{{ t("credentials.bindScopeNote") }}</p>
-        <!-- task-417 P1-6：「已绑定」徽标由 permissionsSnapshot 判定，而快照是 CP 存的上限文档、
+        <!--  P1-6：「已绑定」徽标由 permissionsSnapshot 判定，而快照是 CP 存的上限文档、
              不是实时求值结果（真源 resolveCapFor 无公开读面）；角色授权（grant）那条轴也不在快照里。
              这里只把判据来源说清楚，**不改绑定/解绑语义**（那两条写面本来就只动工作区 cap）。 -->
         <p class="text-xs text-muted-foreground" data-testid="credential-bind-snapshot-note">
@@ -203,7 +203,7 @@ void loadWorkspaces();
                         @change="toggle(agent.principalId)"
                     />
                     <span class="font-medium">{{ agent.name }}</span>
-                    <!-- task-1533：勾选列表里的主键改短标识，完整 UUID 留给 title 与次级复制。 -->
+                    <!-- 勾选列表里的主键改短标识，完整 UUID 留给 title 与次级复制。 -->
                     <span class="min-w-0">
                         <ShortIdText :uuid="agent.principalId" :copyable="false" />
                     </span>

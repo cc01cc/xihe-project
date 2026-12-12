@@ -8,7 +8,7 @@ import type * as apiModule from "../../../composables/api";
 import { setSelectValue } from "../../../test-utils/select";
 
 /**
- * task-92 缺口二（用户段）：`RoleBindingsPanel` 的草稿基准**派生自 `bindingSet`**（不维护布尔），
+ *  缺口二（用户段）：`RoleBindingsPanel` 的草稿基准**派生自 `bindingSet`**（不维护布尔），
  * save 成功后随重新载入的 bindingSet 复位；且**非当前 subjectType 的草稿不参与 dirty**
  * （不可见也改不了，算进 dirty 会让用户在看不到那段时被拦下）。
  */
@@ -69,7 +69,7 @@ function lastDirty(wrapper: ReturnType<typeof mountPanel>): boolean | undefined 
     return events.length === 0 ? undefined : (events.at(-1)?.[0] as boolean);
 }
 
-describe("RoleBindingsPanel · dirty 派生（task-92）", () => {
+describe("RoleBindingsPanel · dirty 派生", () => {
     beforeEach(() => {
         setActivePinia(createPinia());
         mockedApi.getBindings.mockReset();

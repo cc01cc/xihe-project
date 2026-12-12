@@ -7,7 +7,7 @@ import type * as apiModule from "../../../composables/api";
 import type * as instanceResourcesModule from "../../../services/instanceResources";
 
 /**
- * task-2134/task-2135: the first-run readiness projection must stay honest.
+ * the first-run readiness projection must stay honest.
  *
  * <p>Each read face fails independently: an unreadable Agents list must not turn the Skills
  * section into "empty", and a missing instance-admin capability must render as "unavailable"

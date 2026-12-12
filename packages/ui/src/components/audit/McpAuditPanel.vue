@@ -10,7 +10,7 @@ import ToolChainPanel from "./ToolChainPanel.vue";
 import { auditEntryTitle, auditLoadState, type AuditLoadState } from "./auditPresentation";
 
 /**
- * task-2183 · MCP 资源详情内嵌的只读审计区块。
+ *  · MCP 资源详情内嵌的只读审计区块。
  *
  * <p><b>后端缺口</b>（已核 CP `AuditController.list` 与 `AuditReadService.listWhere`）：
  * `GET /api/v1/audit/entries` 有 `type/sessionId/workspaceId/principalId/status`，

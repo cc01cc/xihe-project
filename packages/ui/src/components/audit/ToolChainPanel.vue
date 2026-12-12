@@ -13,7 +13,7 @@ import {
 } from "./toolChainPresentation";
 
 /**
- * task-2229: read-only rendering of the `tool_search → tool_call` chain.
+ * read-only rendering of the `tool_search → tool_call` chain.
  *
  * <p>Uses the audit rows the caller already loaded (`mcp_invocation`); this panel never issues
  * its own request and never invents a second audit surface. Search/load/call/reject are

@@ -24,7 +24,7 @@ import { X } from "@lucide/vue";
 import LoaderCircle from "@/components/MotionStateIcon.vue";
 
 /**
- * PLAN-0610 W5b: `GET/PUT /api/v1/bindings?scope=&scopeId=`.
+ *  W5b: `GET/PUT /api/v1/bindings?scope=&scopeId=`.
  *
  * <p>The PUT is a **full replacement of one scope's user bindings**, so the panel always sends the
  * complete desired set (every row it shows) — never a delta. That is the contract's idempotency
@@ -56,8 +56,8 @@ const bindingSet = ref<ApiBindingSet | null>(null),
 const rows = ref<ApiBindingInput[]>([]);
 
 /**
- * task-92（缺口二）：草稿基准**派生自服务端回来的 `bindingSet`**（不维护布尔，「脏」永远等于
- * 「期望集合 ≠ 已存集合」）；`save()` 成功后 `syncRows()` 把两者重新对齐 ⇒ 自动复位，不需要手动清标志。
+ * 草稿基准**派生自服务端回来的 `bindingSet`**（不维护布尔，「脏」永远等于
+ * 「期望集合 ≠ 已存集合」）；`save` 成功后 `syncRows` 把两者重新对齐 ⇒ 自动复位，不需要手动清标志。
  *
  * <p>两段草稿的口径：只算**当前 subjectType** 那一段 —— 另一段此刻不可见也改不了，算进来会让用户
  * 在看不到它的界面上被拦下。切段后 `agentDirty` 由 `AgentRoleBindingsSection` 重挂时的广播复位。</p>
@@ -81,7 +81,7 @@ const selectedSubject = ref<ApiAdminUser | null>(null),
     selectedRoleId = ref("");
 
 /**
- * task-152：搜索结果一次最多回 11 个账号，Select 弹层宽度跟着 `min-w-56` 的触发器走，
+ * 搜索结果一次最多回 11 个账号，Select 弹层宽度跟着 `min-w-56` 的触发器走，
  * 长邮箱在弹层里被裁；改可搜索面板后搜索框本身就是过滤面（服务端搜索仍是外层输入框）。
  */
 const subjectOptions = computed<SearchableComboboxOption[]>(() =>
@@ -119,7 +119,7 @@ const grouped = computed(() => {
 });
 
 /**
- * task-948 R39：每主体「与模板对比」的差异角标。
+ * 每主体「与模板对比」的差异角标。
  *
  * <p>差异**只由服务端计算**（`GET /presets/governance/compare`）。这里不再从绑定预设本地求
  * 并集推导「有效能力」——那套推导已删除（本卡同批），原因与文件头注释相反：现在有服务端真值，
@@ -508,7 +508,7 @@ defineExpose({ load });
             </Button>
             <label class="flex flex-col gap-1 text-xs text-muted-foreground">
                 {{ t("settings.presetsBindingsSubject") }}
-                <!-- task-152 已登记例外：面板宽度覆写。实测 50 个账号、最长文本 229px（approvalpolicyreal…），
+                <!--  已登记例外：面板宽度覆写。实测 50 个账号、最长文本 229px（approvalpolicyreal…），
                      面板 224px 时裁 15 项 ⇒ 提到 320px 后裁 0。第三次出现同类覆写应停手报 lead，改为升成组件 tier prop。 -->
                 <SearchableCombobox
                     :model-value="selectedSubject?.id ?? ''"

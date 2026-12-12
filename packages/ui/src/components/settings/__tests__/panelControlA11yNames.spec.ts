@@ -1,5 +1,5 @@
 /**
- * task-1133 要求 3（A-09/A-10）：目标面板里每个 `input/select/textarea`（含 vendor
+ *  要求 3（A-09/A-10）：目标面板里每个 `input/select/textarea`（含 vendor
  * `Input` / `Textarea` / `SelectTrigger`）都必须有可访问名。
  *
  * <p>判据取「载体」而不是某个属性：以下任一成立即算有名 ——
@@ -7,7 +7,7 @@
  * ④ 控件被 `<label>` 直接包住（隐式关联）。</p>
  *
  * <p><b>空集必须是红</b>：同时断言「扫描到的控件数 ≥ 15」，否则「一个都没扫到」会被读成 0 无名
- * —— 这正是 task-1133 卡面要求 0 点名的假绿形态。</p>
+ * —— 这正是 卡面要求 0 点名的假绿形态。</p>
  */
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -118,7 +118,7 @@ function unnamedControls(rel: string): Array<{ line: number; tag: string; testid
     return findings;
 }
 
-describe("task-1133 目标面板表单控件可访问名", () => {
+describe("目标面板表单控件可访问名", () => {
     it("无名控件 = 0，且扫描面非空（空集必须红）", () => {
         let scanned = 0;
         const unnamed: Array<{ file: string; line: number; tag: string; testid: string | null }> =

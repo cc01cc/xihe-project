@@ -7,7 +7,7 @@ import { i18n } from "../../../i18n";
 import { useConfigStore } from "../../../stores/config";
 
 /**
- * PLAN-0764 T1.5：embedding 域的层分派。
+ * embedding 域的层分派。
  * 旧实现：实例层走通用 ConfigDomainPanel（model/dimensions 两键）⇒ CP 拒收（必 400）；
  * 新实现：实例层/用户层都走 EmbeddingSettingsPanel（profile 单元）。本 spec 只锁分派，
  * panel 自身行为由 EmbeddingSettingsPanel.spec.ts 与 services/__tests__/embeddingProfile.spec.ts 覆盖。
@@ -80,7 +80,7 @@ async function mountEmbedding(layer: "instance" | "user" | "workspace" | "worksp
     return wrapper;
 }
 
-describe("ConfigLayerPanels embedding 域分派（PLAN-0764 T1.5）", () => {
+describe("ConfigLayerPanels embedding 域分派", () => {
     beforeEach(() => {
         vi.restoreAllMocks();
     });
@@ -102,12 +102,11 @@ describe("ConfigLayerPanels embedding 域分派（PLAN-0764 T1.5）", () => {
     });
 
     /**
-     * D-1122 49A / PLAN-0766 T2.4（2026-11-13）：embedding 退出工作区层 ⇒ 那两层**一个写入口都不许画**。
+     *  embedding 退出工作区层 ⇒ 那两层**一个写入口都不许画**（2026-11-13 裁定）。
      *
-     * <p>为什么必须另立一条而不是"信矩阵"：矩阵保证**路由不注册**，但不保证组件在被人直挂时不出入口
-     * （D-1122 的验收就是「路由不注册」与「菜单不出现」分开断，这里同理再加第三条「组件不出写入口」）。
+     * <p>为什么必须另立一条而不是"信矩阵"：矩阵保证**路由不注册**，但不保证组件在被人直挂时不出入口。
      * 关键否定是**不许落回通用 ConfigDomainPanel** —— 那会画出 CP 必 400 的 model/dimensions 两键，
-     * 正是 PLAN-0764 修掉的错配；只断"没有专用面板"会让这个回退通道静默通过。</p>
+     * 正是这次修掉的错配；只断"没有专用面板"会让这个回退通道静默通过。</p>
      */
     it.each(["workspace", "workspace-default"] as const)(
         "%s 层不渲染任何 embedding 写入口（专用面板与通用表单都不画）",

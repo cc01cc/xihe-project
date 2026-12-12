@@ -5,10 +5,10 @@ import { Tree } from "@/components/ui/tree";
 import TreeItem from "@/components/ui/tree/TreeItem.vue";
 
 /**
- * PLAN-0773 M0-4（task-144）：**reka-ui 树三能力的最小复现**（第 4 条「虚拟化」不在这里，见
+ *  M0-4：**reka-ui 树三能力的最小复现**（第 4 条「虚拟化」不在这里，见
  * `src/preview/sections/TreeCapabilitiesSection.vue` + `e2e/mock/pl0773-tree-capabilities.spec.ts`）。
  *
- * 为什么虚拟化不做成单测：`jsdom` 没有布局，`offsetHeight` / `getBoundingClientRect()` 恒为 0，
+ * 为什么虚拟化不做成单测：`jsdom` 没有布局，`offsetHeight` / `getBoundingClientRect` 恒为 0，
  * 虚拟化窗口会算出「0 项可见」——这个 0 **既可能是假红也可能是假绿，且两者不可分辨**。
  *
  * 前提事实（证据包里同句）：`packages/ui/src/components/ui/tree/` 的 vendor 件在此之前
@@ -19,8 +19,8 @@ import TreeItem from "@/components/ui/tree/TreeItem.vue";
  * slot 暴露 `flattenItems`，每项带 `bind: { value, level, "aria-setsize", "aria-posinset" }`。
  * `TreeRoot` **没有** `loadChildren`/`async`（dist 全文无此符号）⇒ 懒加载不是库特性，是 app 侧模式（第三条）。
  *
- * 用 `h()` 而非字符串模板槽：**与生产构建一致、不依赖模块解析条件**（`packages/ui/AGENTS.md`「async 组件替身」
- * 约定 / `D-1195` ②）。本包单测解析到的 `vue` 其实**带**编译器，所以这里不是「模板编不出来」的问题。
+ * 用 `h` 而非字符串模板槽：**与生产构建一致、不依赖模块解析条件**（`packages/ui/AGENTS.md`「async 组件替身」
+ * 约定）。本包单测解析到的 `vue` 其实**带**编译器，所以这里不是「模板编不出来」的问题。
  */
 
 interface Node {
@@ -64,7 +64,7 @@ function TreeProbe(props: { items: Node[]; expanded?: string[] }) {
     });
 }
 
-describe("PLAN-0773 M0-4 reka-ui tree capabilities", () => {
+describe("-4 reka-ui tree capabilities", () => {
     it("① 1000 节点可渲染（给出相对耗时比，不写绝对 ms）", async () => {
         const flat = (n: number): Node[] =>
             Array.from({ length: n }, (_, i) => ({ key: "n" + i, label: "node-" + i }));

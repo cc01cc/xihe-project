@@ -17,11 +17,11 @@ import {
 } from ".";
 
 /**
- * task-152：>8 项选择器统一载体。
+ * >8 项选择器统一载体。
  *
- * 为什么不是 Select：Select 的弹层宽度跟着触发器走（这是 task-139 定的契约，保证「选项不会被裁在触发器外」），
+ * 为什么不是 Select：Select 的弹层宽度跟着触发器走，
  * 但 24 个审计状态 / 12 个配置域这种长列表塞进 62px 的触发器里就必须靠调用点 `min-w-*` 覆写兜底——
- * 那正是 task-152 要消掉的第二真相源。这里换成可搜索面板：宽度仍跟触发器，但面板自带搜索框，
+ * 那正是 要消掉的第二真相源。这里换成可搜索面板：宽度仍跟触发器，但面板自带搜索框，
  * 项数再多也是「输入收敛 → 点选」，不需要调用点改宽度。
  */
 defineOptions({
@@ -106,7 +106,7 @@ const selectedLabel = computed(
         <ComboboxList
             :class="
                 cn(
-                    // task-152：面板下限 14rem —— 62px 的域筛选触发器若让面板等宽，搜索框连一个域名都放不下。
+                    // 面板下限 14rem —— 62px 的域筛选触发器若让面板等宽，搜索框连一个域名都放不下。
                     // 这是组件级宽度下限（单一真相源在组件里），不是调用点覆写。
                     'min-w-[14rem]',
                     panelClass,
@@ -128,7 +128,7 @@ const selectedLabel = computed(
                     :value="option.value"
                     :text-value="option.label"
                 >
-                    <!-- task-152：面板宽度跟触发器（契约），长账号名/域名可能仍超出 → 与 SelectItem 一致补 title 兜底。 -->
+                    <!-- 面板宽度跟触发器（契约），长账号名/域名可能仍超出 → 与 SelectItem 一致补 title 兜底。 -->
                     <span class="min-w-0 flex-1 truncate" :title="option.label">{{
                         option.label
                     }}</span>

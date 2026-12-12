@@ -7,7 +7,7 @@ const props = defineProps<{
     class?: HTMLAttributes["class"];
 }>();
 
-// 上游 shadcn-vue 的 aria-label 是英文字面量；i18n 门（PLAN-0725）要求走 t()。
+// 上游 shadcn-vue 的 aria-label 是英文字面量；i18n 门要求走 t。
 const { t } = useI18n();
 </script>
 

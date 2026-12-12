@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * task-1411：`model-config` 合并域的「模型提供方」分区。
+ * `model-config` 合并域的「模型提供方」分区。
  *
  * <p>从 `ConfigLayerPanels.vue` 抽出（该文件已超 file-size error 阈值，合并域又必须加两段面板）：
  * 本组件只承载 ProviderHub + 来源摘要，保存与 dirty 汇总仍由父组件统一收口 —— 抽的是版式，
@@ -37,7 +37,7 @@ const { t } = useI18n();
             :readonly="readonly"
             @dirty="emit('dirty', $event)"
         />
-        <!-- task-1453：域级远程汇总已删，只保留凭据归属这条行内提示。 -->
+        <!-- 域级远程汇总已删，只保留凭据归属这条行内提示。 -->
         <p
             v-if="layer !== 'instance' && ownCredentialNote"
             :data-testid="`config-source-own-credential-model-config`"

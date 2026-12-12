@@ -27,10 +27,9 @@ import {
 } from "@/components/ui/select";
 
 const props = defineProps<{
-    // task-253：工作区层已从 UI 移除。PLAN-0764 T1.5：实例层也渲染本面板（写 profile 单元），
+    // 工作区层不渲染本面板：实例层也渲染（写 profile 单元），
     // 连接仍按消费用户 scope 解析（CP strictResolveConnection），实例层只负责默认身份。
-    //
-    // D-1122 / T2.4：embedding 退出工作区层 ⇒ 本面板**只在 instance / user 两层挂载**
+    // embedding 退出工作区层 ⇒ 本面板**只在 instance / user 两层挂载**
     // （分派守卫在 ConfigLayerPanels.vue）。prop 类型仍是 ConfigLayer（它由矩阵派生、
     // 不在这里收窄），真正的收窄在 saveEmbeddingProfile 的签名 + 下面的 persistLayer
     // 双保险：签名挡住"写了不该写的层"，persistLayer 挡住"渲染了不该渲染的层"。
@@ -42,7 +41,7 @@ const props = defineProps<{
 const emit = defineEmits<{
     (e: "saved"): void;
     /**
-     * task-26：接进设置页离开守卫的**同一套**域级 dirty 通道（父组件聚合表），不是第二套信号。
+     * 接进设置页离开守卫的**同一套**域级 dirty 通道（父组件聚合表），不是第二套信号。
      * 判据只有一处：本面板的选中连接 vs **已保存 profile 反解出来的连接**
      * （`currentProfileConnectionId`，:77-86 用 providerId+connectionKey 反查，不另存基准）。
      */
@@ -52,7 +51,7 @@ const emit = defineEmits<{
 const { t } = useI18n(),
     configStore = useConfigStore();
 /**
- * D-1122 / T2.4：只有 instance / user 能写 embedding profile（工作区层没有该写面）。
+ * 只有 instance / user 能写 embedding profile（工作区层没有该写面）。
  * 为 null 时两个写入口直接返回 —— 「前端不画不该做的按钮」在**类型层**也成立。
  */
 const persistLayer = computed<EmbeddingWriteLayer | null>(() =>
@@ -62,7 +61,7 @@ const persistLayer = computed<EmbeddingWriteLayer | null>(() =>
 const FALLBACK_MODEL = "tongyi-embedding-vision-flash-2026-03-06";
 const FALLBACK_DIMENSION = 768;
 
-/** PLAN-0523 T3.5: subscribe to the store's single-source connection list. */
+/** subscribe to the store's single-source connection list. */
 const connections = computed<ProviderConnection[]>(() => configStore.providerConnections);
 const effective = ref<EmbeddingEffectiveProfile | null>(null);
 const selectedConnectionId = ref<string>("");
@@ -92,14 +91,14 @@ const currentProfileConnectionId = computed(() => {
     );
 });
 
-/** F-07：`pinned-contract` 是 CP 内部来源值，正文必须给能读的说法；未知值原样显示。 */
+/** `pinned-contract` 是 CP 内部来源值，正文必须给能读的说法；未知值原样显示。 */
 function modelSourceText(source: string | null | undefined): string {
     if (!source) return "";
     if (source === "pinned-contract") return t("settings.embeddingModelSourcePinned");
     return source;
 }
 
-/** F-07：`profileScope` 是 meta 机器值（instance/user/workspace-default），正文用「实例层/个人层」。 */
+/** `profileScope` 是 meta 机器值（instance/user/workspace-default），正文用「实例层/个人层」。 */
 function profileScopeText(scope: string | null | undefined): string {
     const KEY: Record<string, string> = {
         instance: "settings.ia.layerInstanceShort",
@@ -148,7 +147,7 @@ const effectiveSourceText = computed(
 async function load() {
     loading.value = true;
     try {
-        // task-253：全局设置没有工作区上下文，effective 按实例/用户层求值即可。
+        // 全局设置没有工作区上下文，effective 按实例/用户层求值即可。
         const profile = await fetchEmbeddingEffective();
         await configStore.loadProviderConnections();
         effective.value = profile;
@@ -161,10 +160,10 @@ async function load() {
 }
 
 /**
- * task-26：本域草稿是否有未保存编辑。
+ * 本域草稿是否有未保存编辑。
  *
  * <p>为什么比较的是「连接 id」而不是整个 profile 对象：本面板唯一可编辑项就是连接选择
- * （model/dimension 是 CP 的 pinned 契约，只读展示）。载入后 `load()` 会把
+ * （model/dimension 是 CP 的 pinned 契约，只读展示）。载入后 `load` 会把
  * `selectedConnectionId` 设成 `currentProfileConnectionId`（:114），所以「没动」恒为 false ——
  * 不会出现一进页面就脏、离开就弹框的假拦截。</p>
  */
@@ -218,7 +217,7 @@ async function handleTest() {
         if (result.status === "ok") {
             toast.success(t("settings.embeddingTestOk"));
         } else {
-            // task-14 / F-07：CP 的 errorCode 不直出，走统一 error→中文文案（未知码保留在括号里供支持排查）。
+            // CP 的 errorCode 不直出，走统一 error→中文文案（未知码保留在括号里供支持排查）。
             toast.error(humanizeErrorCode(result.errorCode));
         }
     } catch (cause) {

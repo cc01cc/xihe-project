@@ -7,7 +7,7 @@ export interface NavSplitterPolicyOptions {
 }
 
 /**
- * task-1469：导航宽度持久化保持在产品最小宽以上。桥接先用 `clampNavWidth` 夹取
+ * 导航宽度持久化保持在产品最小宽以上。桥接先用 `clampNavWidth` 夹取
  * release 真值，因此下方小于最小宽的分支是防御兜底，不是正常拖拽出口。
  */
 export function useNavSplitterPolicy(options: NavSplitterPolicyOptions) {

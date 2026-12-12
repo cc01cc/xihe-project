@@ -37,7 +37,7 @@ import {
 } from "./skillImport";
 
 /**
- * `task-312` / `task-1696` · 单条「新建技能」对话框（裁定 A：不新增 REST 端点，复用
+ * 单条「新建技能」对话框（裁定 A：不新增 REST 端点，复用
  * `POST /skills/import` 提交**一条**）。
  *
  * <p><b>scope 是显式 prop</b>：默认 `user` 保持个人层原行为；实例技能页传 `instance`。请求体只替换
@@ -46,12 +46,12 @@ import {
  *
  * <p><b>两条会翻车的点（本组件的全部理由）</b>：</p>
  * <ol>
- *   <li><b>请求体永不出现 `definition_scope_id` / `trusted`</b>：前者类型上没有（`user` 分支无 id）；
- *       后者个人层连 `false` 都整批 400（`SkillController.refusePersonalTrusted`）⇒ 本组件没有这两个
- *       输入，payload 由 {@link buildPersonalSkillCreateRequest} 生成，单测直接断言"键不存在"。</li>
- *   <li><b>失败绝不静默</b>：请求级失败走 {@link mapSkillImportError}（CP 英文 `detail` 只进 logger）；
- *       **200 也可能是"什么都没建"** —— 单条被拒时 `rejected[0]` 就是结论，此时**不关窗**、就地给原因；
- *       `unchanged`（同名同正文）如实说"没有做任何修改"，**不报"已创建"**。</li>
+ *  <li><b>请求体永不出现 `definition_scope_id` / `trusted`</b>：前者类型上没有（`user` 分支无 id）；
+ *  后者个人层连 `false` 都整批 400（`SkillController.refusePersonalTrusted`）⇒ 本组件没有这两个
+ *  输入，payload 由 {@link buildPersonalSkillCreateRequest} 生成，单测直接断言"键不存在"。</li>
+ *  <li><b>失败绝不静默</b>：请求级失败走 {@link mapSkillImportError}（CP 英文 `detail` 只进 logger）；
+ *  **200 也可能是"什么都没建"** —— 单条被拒时 `rejected[0]` 就是结论，此时**不关窗**、就地给原因；
+ *  `unchanged`（同名同正文）如实说"没有做任何修改"，**不报"已创建"**。</li>
  * </ol>
  *
  * <p>同名覆盖确认：CP 的 upsert 键是 `(name, scopeType, scopeId)`（`SkillImportService:30-32`），

@@ -11,7 +11,7 @@ import { SidebarMenuBadge, SidebarMenuButton, SidebarMenuItem } from "../ui/side
  * `SidebarFooter` 里的「设置」）—— 复制一份标记语言就等于两份可各自演化的交互（aria 属性、
  * 间距迟早分叉）。</p>
  *
- * <p><b>没有子项下拉</b>（`task-1443`，用户 2026-11-28 裁定「子项箭头没意义，设置也一样」）：
+ * <p><b>没有子项下拉</b>：
  * 整行按钮直接导航到模块落地页，模块内的子面在模块页里自己选。原先的 `ChevronRight` 触发器、
  * `DropdownMenuContent` 子项列表与点击/键盘打开通道一并删除；二级菜单数据
  * （`globalModules` 的 `items`）保留为页面内导航的 SSOT 投影，不在这条 rail 上渲染。</p>
@@ -29,7 +29,7 @@ const emit = defineEmits<{
 const { t } = useI18n();
 
 /**
- * task-2070 / D-2005：认证主体安全访问通知的入口徽标。
+ * 认证主体安全访问通知的入口徽标。
  *
  * <p>只挂在既有消息模块上，不加第二个侧栏按钮；计数取服务端 `unreadCount`，
  * 页面与入口共用同一个读模型，不各拉一条。非消息模块的用户看不到这条徽标，
@@ -41,7 +41,7 @@ const { unreadCount } = useSecurityNotices();
 <template>
     <SidebarMenuItem>
         <!--
-            task-30（ui-2 自审 batch-1，四页复现的 P0）：折叠态（`collapsible=icon`）下标签
+            折叠态（`collapsible=icon`）下标签
             `<span>` 是 `display:none` ⇒ 这一排 28×28 的 icon-only 按钮**没有可访问名**
             （`readings/verify.json` 的 `ariaSnapshot` 五个全是 `- button`，WCAG 4.1.2
             Name/Role/Value 判红）。按钮名字直接复用 `module.labelKey`（与可见标签同源，

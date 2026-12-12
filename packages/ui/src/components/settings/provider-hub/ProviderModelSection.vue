@@ -78,7 +78,7 @@ const { t } = useI18n();
 
 <template>
     <section data-testid="provider-connection-models" class="border-t pt-4">
-        <!-- PLAN-0523 批注 v5-①: 模型区标题即「模型」，请求模板与参数配置地位相同（两个平级块）。 -->
+    <!-- 模型区标题即「模型」，请求模板与参数配置地位相同（两个平级块）。 -->
         <h5 class="text-sm font-semibold">
             {{ t("settings.providerHub.models") }}
         </h5>
@@ -135,7 +135,7 @@ const { t } = useI18n();
                         {{ t("settings.providerHub.setAsDefault") }}
                     </button>
                 </div>
-                <!-- 展开区：模型详情（T3.3）+ 请求模板 / 参数配置两个平级块（T3.2 批注⑤） -->
+                <!-- 展开区：模型详情+ 请求模板 / 参数配置两个平级块 -->
                 <div
                     v-if="props.state.expandedModel === model"
                     class="mt-2 space-y-3 rounded-md border bg-muted/20 p-3"

@@ -5,7 +5,7 @@ import ResourceDetailLink from "../ResourceDetailLink.vue";
 import { i18n } from "../../../i18n";
 
 /**
- * task-41（D-1239 裁 A：按真实缺口补，不凑文件数）：资源详情入口组件的 focused 单测。
+ * 资源详情入口组件的 focused 单测。
  *
  * <p>此前 ResourceDetailLink 无单测（资源区 7 个单测文件之一缺口）。它只做一件事——
  * 用 resourceDetailPath 拼「pk + 层 ⇒ 详情 URL」，三条交互约束（纯增量 / 不吞行点击 / 键盘可达）

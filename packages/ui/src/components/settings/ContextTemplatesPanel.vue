@@ -56,7 +56,7 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{
     save: [entries: Record<string, string>];
-    /** task-26：接进设置页离开守卫的**同一套**域级 dirty 通道（父组件聚合表），不是第二套信号。 */
+    /** 接进设置页离开守卫的**同一套**域级 dirty 通道（父组件聚合表），不是第二套信号。 */
     dirty: [dirty: boolean];
 }>();
 const { t } = useI18n();
@@ -76,11 +76,11 @@ const types = ref<ApiInputType[]>([]);
 const builtins = ref<RequestTemplate[]>([]);
 const selected = ref<RequestTemplate | null>(null);
 /**
- * task-964：选中项是不是「内置投影」决定详情区是否只读。用显式标记而不是按 id 猜，
+ * 选中项是不是「内置投影」决定详情区是否只读。用显式标记而不是按 id 猜，
  * 因为用户层也可能存在与内置同 id 的历史行（那是用户可编辑的模板）。
  */
 const selectedBuiltin = ref(false);
-/** task-34：JSON 编辑区（CodeMirror 6）句柄 —— 变量插入要落在光标处。 */
+/** JSON 编辑区（CodeMirror 6）句柄 —— 变量插入要落在光标处。 */
 const editorRef = ref<InstanceType<typeof JsonFieldEditor> | null>(null);
 const diagnostics = ref<TemplateDiagnostic[]>([]);
 const validating = ref(false);
@@ -89,7 +89,7 @@ const busy = computed(() => props.saving || submitting.value || validating.value
 const error = ref("");
 const componentsDraft = ref("");
 const componentsError = ref("");
-/** task-1328：试发面在 ContextTemplatesPanelProbeBar；父组件只保留连接全集。 */
+/** 试发面在 ContextTemplatesPanelProbeBar；父组件只保留连接全集。 */
 const connections = ref<ProviderConnection[]>([]);
 let generation = 0;
 onBeforeUnmount(() => {
@@ -97,7 +97,7 @@ onBeforeUnmount(() => {
 });
 const builtinIds = computed(() => new Set(builtins.value.map((item) => item.id)));
 /**
- * task-964：内置模板是实例层代码投影（task-944），读面可见但不可改。
+ * 内置模板是实例层代码投影，读面可见但不可改。
  * 判据用 (layer, id)：用户层的同名 id 只可能是用户自己的模板，不按实例内置名单收紧。
  */
 function isBuiltinRow(item: RequestTemplate): boolean {
@@ -114,7 +114,7 @@ const latest = computed(() => {
             result.set(item.id, item);
     return [...result.values()];
 });
-/** task-964：非实例层补「实例内置（只读）+ 复制成自己的模板」；实例层 CP 已合并进 entries，避免重复两行。 */
+/** 非实例层补「实例内置（只读）+ 复制成自己的模板」；实例层 CP 已合并进 entries，避免重复两行。 */
 const builtinRows = computed(() => {
     if (props.layer === "instance") return [];
     const byId = new Map<string, RequestTemplate>();
@@ -143,7 +143,7 @@ watch(
             validating.value = false;
         }
         templates.value = parseTemplates(raw);
-        // task-426：初始选中与左列同源（latest），避免首屏列表/详情版本不一致。
+        // 初始选中与左列同源（latest），避免首屏列表/详情版本不一致。
         if (!selected.value) {
             const preferredId = props.initialTemplateId ?? "";
             const revisionsOfPreferred = preferredId
@@ -265,7 +265,7 @@ function cancelDraft() {
     error.value = "";
 }
 /**
- * task-964 B2：内置行级「复制为我的模板」——复制 body 到一条**新 id 的草稿**，
+ * 内置行级「复制为我的模板」——复制 body 到一条**新 id 的草稿**，
  * 让用户在实例层（或用户层的新建路径）继续改名/保存；内置行本身仍只读。
  */
 function copyBuiltin(item: RequestTemplate) {
@@ -287,7 +287,7 @@ function copyBuiltin(item: RequestTemplate) {
 function insertVariable(name: string) {
     if (!selected.value) return;
     const token = "${xh." + name + "}";
-    // task-34：插入点由编辑器决定（CM6 光标）；旧实现的 textarea selectionStart 已不存在。
+    // 插入点由编辑器决定（CM6 光标）；旧实现的 textarea selectionStart 已不存在。
     const editor = editorRef.value;
     if (editor) editor.insertText(token);
     else selected.value.bodySource += token;
@@ -321,7 +321,7 @@ async function refreshTemplatesFromServer() {
 }
 
 /**
- * task-26：草稿是否有未保存编辑；新模板找不到同 id+version 即判脏，选中本身不算改动。
+ * 草稿是否有未保存编辑；新模板找不到同 id+version 即判脏，选中本身不算改动。
  */
 const draftDirty = computed(() => {
     const current = selected.value;
@@ -472,7 +472,7 @@ async function save(publish: boolean) {
                                     "
                                 />
                             </SelectTrigger>
-                            <!-- task-152 裁定保留 Select（4 项，不属 >8 项站点）；下限 min-w-60 让最长选项完整显示。 -->
+                            <!--  裁定保留 Select（4 项，不属 >8 项站点）；下限 min-w-60 让最长选项完整显示。 -->
                             <SelectContent class="min-w-60">
                                 <SelectItem
                                     v-for="type in types"
@@ -671,7 +671,7 @@ async function save(publish: boolean) {
                         {{ t("common.saving") }}
                     </span>
                 </div>
-                <!-- task-1328：试发面整体在 ContextTemplatesPanelProbeBar.vue；父组件只给连接全集与当前模板三元组。 -->
+                <!-- 试发面整体在 ContextTemplatesPanelProbeBar.vue；父组件只给连接全集与当前模板三元组。 -->
                 <ContextTemplatesPanelProbeBar
                     :template-id="selected?.id ?? null"
                     :template-version="selected?.version ?? null"
@@ -681,7 +681,7 @@ async function save(publish: boolean) {
                     :connections="connections"
                 />
             </div>
-            <!-- task-1461：右侧只说明「没选中模板」；新建入口在左列表头部，不在详情区重复。 -->
+            <!-- 右侧只说明「没选中模板」；新建入口在左列表头部，不在详情区重复。 -->
             <div v-else class="p-4">
                 <p class="text-sm text-muted-foreground">
                     {{ t("resources.modelTemplates.editorFallbackEmpty") }}

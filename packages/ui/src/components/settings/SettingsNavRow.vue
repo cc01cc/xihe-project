@@ -3,7 +3,7 @@ import { computed } from "vue";
 import { RouterLink } from "vue-router";
 
 /**
- * task-1433：设置区共享行原语。
+ * 设置区共享行原语。
  *
  * <p>侧栏导航与模板列表此前各写一套 `min-h` / `px` / hover 态，行间又没有 gap
  * （`gap-0.5` = 2px），用户看到的是「按钮粘在一起」。这里只收敛**版式契约**：

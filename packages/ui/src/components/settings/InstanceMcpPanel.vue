@@ -40,7 +40,7 @@ import SettingsErrorSurface from "./SettingsErrorSurface.vue";
 import { Alert, AlertDescription } from "../ui/alert";
 
 /**
- * task-1494 · 实例「MCP」工具页（资源区 · 工具组）。
+ *  · 实例「MCP」工具页（资源区 · 工具组）。
  *
  * <p>权限：五个端点都要求 `cap:instance:admin`，GET 也不例外；非管理员不取数、不渲染管理面。</p>
  * <p>动作：列表 / 注册 / 编辑 / 删除 / 探测；名称是资源身份，注册后不可改名。</p>

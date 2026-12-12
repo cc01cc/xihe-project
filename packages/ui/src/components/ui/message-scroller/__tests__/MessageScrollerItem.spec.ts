@@ -4,7 +4,7 @@ import MessageScrollerItem from "@/components/ui/message-scroller/MessageScrolle
 import { MessageScrollerItemContextKey } from "@/composables/messageScrollerVisibility";
 
 /**
- * task-170 E2 的根因面：`contain-intrinsic-size: auto 10rem`（160 px）与真实行高（实测 662 px）
+ *  E2 的根因面：`contain-intrinsic-size: auto 10rem`（160 px）与真实行高（实测 662 px）
  * 不符 ⇒ 行重测量时浏览器滚动锚定补偿 scrollTop（`502 = 662 − 160`）。
  * 本 spec 只验**绑定契约**（给值就写内联占位、不给就退回类里的 160 px）；
  * 「占位 ≈ 真实后位移真的消失」由浏览器 E2 复测（mock 车道）证明，jsdom 证明不了布局。
@@ -19,7 +19,7 @@ function mountItem(props: Record<string, unknown> = {}) {
     });
 }
 
-describe("task-179 MessageScrollerItem 占位高绑定", () => {
+describe("MessageScrollerItem 占位高绑定", () => {
     it("给了 intrinsicHeight 就写内联 contain-intrinsic-size（覆盖类里的 auto 10rem）", () => {
         const wrapper = mountItem({ messageId: "m-1", intrinsicHeight: 662 });
         expect(wrapper.attributes("style")).toContain("contain-intrinsic-size: auto 662px");

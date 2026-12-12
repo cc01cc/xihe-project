@@ -11,15 +11,15 @@ import AgentPrincipalDetailDrawer, {
 import WorkspaceMembersView from "../../../features/workspace/pages/WorkspaceMembersView.vue";
 
 /**
- * task-959 / R38：智能体配置信息架构。
+ * 智能体配置信息架构。
  *
  * <p>这一组用例钉的是**用户裁定后的信息架构**，不是某个具体原子名：</p>
  * <ol>
- *   <li>「允许模型白名单」退役：存量 `allowedModels` 可以读，但抽屉不再渲染、保存也不再提交；</li>
- *   <li>工作区维度（skill / MCP / 文件系统授权）只在工作区面出现 —— MCP 读面来自本工作区，
- *       授权通过 `mcp:&lt;serverId&gt;` 资源行落库；</li>
- *   <li>访问预设只是模板：导入后仍是可逐项编辑的草稿；</li>
- *   <li>未绑定工作区 / 本工作区没有 MCP 时是**带下一步入口的空态**，不是空白。</li>
+ *  <li>「允许模型白名单」退役：存量 `allowedModels` 可以读，但抽屉不再渲染、保存也不再提交；</li>
+ *  <li>工作区维度（skill / MCP / 文件系统授权）只在工作区面出现 —— MCP 读面来自本工作区，
+ *  授权通过 `mcp:&lt;serverId&gt;` 资源行落库；</li>
+ *  <li>访问预设只是模板：导入后仍是可逐项编辑的草稿；</li>
+ *  <li>未绑定工作区 / 本工作区没有 MCP 时是**带下一步入口的空态**，不是空白。</li>
  * </ol>
  */
 
@@ -251,7 +251,7 @@ beforeEach(() => {
     });
 });
 
-describe("R38 · 允许模型白名单退役", () => {
+describe("允许模型白名单停用", () => {
     it("存量 allowedModels 只读兼容：抽屉不渲染白名单编辑区，保存 payload 也不带它", async () => {
         const update = vi.fn<() => Promise<unknown>>(async () => ({
             principalId: PRINCIPAL_ID,
@@ -277,7 +277,7 @@ describe("R38 · 允许模型白名单退役", () => {
     });
 });
 
-describe("task-1675 · 人设版本", () => {
+describe("· 人设版本", () => {
     it("只开放人设时仍提供组保存条", async () => {
         apiMock.request.mockResolvedValue([
             {
@@ -334,7 +334,7 @@ describe("task-1675 · 人设版本", () => {
     });
 });
 
-describe("task-1682 · 保存条几何", () => {
+describe("· 保存条几何", () => {
     it("复用 DialogFooter、右对齐，且不再用 -mx-6 制造横向溢出", async () => {
         mountDrawer();
         await flushPromises();
@@ -346,7 +346,7 @@ describe("task-1682 · 保存条几何", () => {
     });
 });
 
-describe("R38 · 工作区维度（MCP + 访问预设）", () => {
+describe("工作区维度（MCP + 访问预设）", () => {
     it("MCP 读面来自本工作区；勾选 = 授出 mcp:<serverId> 通道行", async () => {
         apiMock.getWorkspaceAgents.mockResolvedValue([
             boundAgent([

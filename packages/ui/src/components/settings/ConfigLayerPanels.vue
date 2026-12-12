@@ -37,31 +37,31 @@ import {
 } from "./contextPolicyForm";
 
 /**
- * PLAN-0560 T2.4: 域清单 + 摘要 + 保存/重置 + 专用面板分派；全局设置域页共用，无 workspace 层分支。
+ * 域清单 + 摘要 + 保存/重置 + 专用面板分派；全局设置域页共用，无 workspace 层分支。
  * 只搬代码，不改 data-testid。
  */
 const props = withDefaults(
     defineProps<{
         layer: ConfigLayer;
         readonly?: boolean;
-        /** PLAN-0752 T1.2：只渲染这一个域（域页用）；不传 = 整层（沿用旧行为）。 */
+        /** 只渲染这一个域（域页用）；不传 = 整层（沿用旧行为）。 */
         domain?: ConfigDomain;
-        /** task-227：只渲染列出的域（多段）；每域仍各自 PUT 保存。清单由调用方派生。 */
+        /** 只渲染列出的域（多段）；每域仍各自 PUT 保存。清单由调用方派生。 */
         domains?: readonly ConfigDomain[];
-        /** task-1863: required for layer="workspace"; workspace-scoped routes take it from the path. */
+        /** required for layer="workspace"; workspace-scoped routes take it from the path. */
         workspaceId?: string | null;
     }>(),
     { readonly: false, domain: undefined, domains: undefined, workspaceId: null },
 );
 
 const emit = defineEmits<{
-    // 只有 instance 层的切层按钮会发出；task-253 起 go-workspace 引导已随工作区配置 tab 移除。
+    // 只有 instance 层的切层按钮会发出；工作区配置改走独立 tab，不经本事件。
     "switch-layer": [layer: "instance" | "user"];
-    /** task-157：当前域页的可编辑字段数（SettingsDomainView 的页头次量纲 M）。 */
+    /** 当前域页的可编辑字段数（SettingsDomainView 的页头次量纲 M）。 */
     "editable-count": [count: number];
-    /** task-285：计数口径附注；用 additive 事件而不是改 count 形状。 */
+    /** 计数口径附注；用 additive 事件而不是改 count 形状。 */
     "editable-count-note": [note: string];
-    /** task-190 J1：本层聚合草稿状态；页面只消费，不自己数面板。 */
+    /** 本层聚合草稿状态；页面只消费，不自己数面板。 */
     "dirty-change": [payload: { count: number; labels: string[] }];
 }>();
 
@@ -70,7 +70,7 @@ const { t } = useI18n(),
     configStore = useConfigStore();
 
 /**
- * task-47：域名文案**调用时**求值。
+ * 域名文案**调用时**求值。
  *
  * 原实现是 `const domainLabels: Record<string, string> = { …: t(…) }` —— setup 期只求值一次，
  * 页面内切语言不会重算，于是 `en-US` 界面保存后 toast 出现混合文案「用户偏好 Saved」
@@ -83,7 +83,7 @@ function domainLabel(domain: string): string {
 }
 
 /**
- * task-31：实例层「被个人层覆盖」徽标的数据面。
+ * 实例层「被个人层覆盖」徽标的数据面。
  *
  * <p>面板（ConfigDomainPanel）只负责渲染，**拉取只在这里做一次**：当前查看者的 user 层
  * 与实例层同域同键都有行 ⇒ 实例默认值对这个用户不生效。为什么要自己拉：ConfigKeyMeta
@@ -121,19 +121,19 @@ function userEntriesFor(domain: ConfigDomain): Record<string, string> | undefine
 }
 
 /**
- * PLAN-0503 T2.1: the provider list comes from the CP catalog; the builtin
+ * the provider list comes from the CP catalog; the builtin
  * list is only the offline fallback (its own comment declares the catalog as
  * the authoritative source).
  */
 const catalogProviders = ref<ProviderDefinition[]>([]);
 
-/** task-125：语言显示名只有 id → i18n key 映射；清单本体永远是 SUPPORTED_LOCALES。 */
+/** 语言显示名只有 id → i18n key 映射；清单本体永远是 SUPPORTED_LOCALES。 */
 const LANGUAGE_LABEL_KEY: Record<Language, string> = {
     "zh-Hans": "settings.languageZh",
     en: "settings.languageEn",
 };
 
-/** task-170 / F-11：日志级别是 CP 值（INFO/...），正文给中文名，值仍用原文。 */
+/** 日志级别是 CP 值（INFO/...），正文给中文名，值仍用原文。 */
 const LOG_LEVEL_LABEL_KEY: Record<string, string> = {
     TRACE: "settings.logLevelTrace",
     DEBUG: "settings.logLevelDebug",
@@ -153,7 +153,7 @@ function levelOptions(): Array<{ label: string; value: string }> {
     }));
 }
 /**
- * task-1022：布尔枚举人话化。旧标签直接写 wire 值 `true` / `false`，与来源短语拼起来会变成
+ * 布尔枚举人话化。旧标签直接写 wire 值 `true` / `false`，与来源短语拼起来会变成
  * 「true（代码默认）」——用户读不懂；改成「开启 / 关闭」后同一处渲染为「开启（代码默认）」。
  * 值（value）仍是 CP 的 wire 值，展示层单独改词不影响读写语义。
  */
@@ -173,7 +173,7 @@ function providerDisplayName(providerId: string): string {
 }
 
 /**
- * task-285：`model-config` 的控件按 catalog 的 typed 叶子生成，**不再手写两个 JSON 框**。
+ * `model-config` 的控件按 catalog 的 typed 叶子生成，**不再手写两个 JSON 框**。
  *
  * <p>用户原话：「压缩为什么用的是 JSON 呀？它不是就一个值就可以了吗？」——`defaults` 不是「一个值」，
  * 它是装了 13 个类型化键的包；**控件清单必须来自 `configSchemaCatalog`**（生成物，真源是 CP 的
@@ -219,7 +219,7 @@ function ctxPolicyFields(): DomainField[] {
             const max = CTX_POLICY_MAX[leaf.key];
             // 布尔字段这里用 select + boolOptions：本文件既有布尔键（useRegistry / useSupervisor /
             // providerRequestFingerprintEnabled）都是这个形态，保持一致；不新引入 Switch 控件类型
-            // 是为了不碰 ConfigDomainPanel 的渲染分支（task-286 正在改那一段，交界处已划死）。
+            // 是为了不碰 ConfigDomainPanel 的渲染分支。
             return max === undefined
                 ? { key, label, type: "number" }
                 : { key, label, type: "number", max };
@@ -229,10 +229,10 @@ function ctxPolicyFields(): DomainField[] {
 }
 
 const domainSchemas = computed<Record<string, DomainField[]>>(() => ({
-    // task-1411：`model-config` 是 llm-provider + context-policy + api-request-templates 的合并域。
-    // PLAN-0523 T3.6 (决策 #13)：profile / 每模型 modelParams 由「模型提供方」分区（ProviderHub）就地编辑，
+    // `model-config` 是 llm-provider + context-policy + api-request-templates 的合并域。
+    //  (决策 #13)：profile / 每模型 modelParams 由「模型提供方」分区（ProviderHub）就地编辑，
     // 所以这里只给 **context-policy 那一半**的字段。
-    // task-285：`defaults` 的 13 个类型化键逐个给控件；`models` 是按模型覆盖子表，
+    // `defaults` 的 13 个类型化键逐个给控件；`models` 是按模型覆盖子表，
     // 由下方 <ModelConfigOverridesSection> 渲染（**不在这里出现**，所以本域没有 json 字段了）。
     "model-config": ctxPolicyFields(),
     "approval-policy": [
@@ -293,7 +293,7 @@ const domainSchemas = computed<Record<string, DomainField[]>>(() => ({
             type: "select",
             options: boolOptions(),
         },
-        // PLAN-0679 B-1: provider-layer request fingerprint switch (workspace-writable,
+        //  B-1: provider-layer request fingerprint switch (workspace-writable,
         // default true); independent from the context-fingerprint key.
         {
             key: "providerRequestFingerprintEnabled",
@@ -315,7 +315,7 @@ const domainSchemas = computed<Record<string, DomainField[]>>(() => ({
             max: 30,
         },
         { key: "toolOutputLimitBytes", label: t("settings.fieldToolOutputLimit"), type: "number" },
-        // PLAN-0492: ChatRun 累计预算（值键 user/workspace 可写；*Ceiling 仅 instance
+        // ChatRun 累计预算（值键 user/workspace 可写；*Ceiling 仅 instance
         // 层可写，0 = 不钳制；runMaxTokens 当前观测模式）。
         { key: "runMaxTurns", label: t("settings.fieldRunMaxTurns"), type: "number" },
         {
@@ -342,7 +342,7 @@ const domainSchemas = computed<Record<string, DomainField[]>>(() => ({
             type: "number",
             instanceOnly: true,
         },
-        // PLAN-0493: 语义重复/无进展检测阈值与窗口（值键 user/workspace 可写；
+        // 语义重复/无进展检测阈值与窗口（值键 user/workspace 可写；
         // escalate/window 的 *Ceiling 仅 instance 层可写，0 = 不钳制）。
         { key: "loopRepeatWarn", label: t("settings.fieldLoopRepeatWarn"), type: "number" },
         { key: "loopRepeatRefuse", label: t("settings.fieldLoopRepeatRefuse"), type: "number" },
@@ -409,7 +409,7 @@ const domainSchemas = computed<Record<string, DomainField[]>>(() => ({
             key: "language",
             label: t("settings.language"),
             type: "select",
-            // task-125 / D-899：选项由 SSOT 派生，不写死两条；与 theme 同为 select（既有惯例）。
+            // 选项由 SSOT 派生，不写死两条；与 theme 同为 select（既有惯例）。
             options: SUPPORTED_LOCALES.map((locale) => ({
                 label: t(LANGUAGE_LABEL_KEY[locale]),
                 value: locale,
@@ -458,7 +458,7 @@ const domainSchemas = computed<Record<string, DomainField[]>>(() => ({
 
 const savingDomains = ref<Record<string, boolean>>({});
 
-/** task-1523a：保存被拒时按字段键回填服务端原文（消息自带 key；不解析边界）。 */
+/** 保存被拒时按字段键回填服务端原文（消息自带 key；不解析边界）。 */
 const serverErrorsByDomain = ref<Record<string, Record<string, string>>>({});
 
 const visibleDomains = computed(() => {
@@ -467,7 +467,7 @@ const visibleDomains = computed(() => {
 });
 
 /**
- * PLAN-0752 T3.2：实例专属键在下层**不再静默消失**，而是渲染成只读行 + 「仅实例层」徽标
+ * 实例专属键在下层**不再静默消失**，而是渲染成只读行 + 「仅实例层」徽标
  * （design §5.1「不隐藏该行，隐藏会让用户以为没有这项」）。可写性仍由 ConfigDomainPanel 按
  * CP meta 判定；本函数只负责「这一层该看到哪些键」。
  */
@@ -480,7 +480,7 @@ function envLockedFor(domain: string): Record<string, string> {
 }
 
 /**
- * task-157：页头「当前页可编辑 M 项」的唯一口径。
+ * 页头「当前页可编辑 M 项」的唯一口径。
  *
  * <p>数的是「这个域页允许编辑的字段数」，不是当前渲染出的输入框数 —— 通用表单卡默认折叠
  * （ConfigDomainPanel 的 expanded=false），照 DOM 数会恒为 0；「可编辑」是能力，不是可见性。
@@ -488,11 +488,11 @@ function envLockedFor(domain: string): Record<string, string> {
  * 的 fieldReadonly / isLocked / isWritable 三个判据同源。</p>
  *
  * <p>专用面板没有统一 schema，按各自面板的字段级控件数固定折算（见注释）；连接管理页
- * （model-config 的 ProviderHub，实例层与用户层同一个组件 —— task-284）没有行内字段，记 0 ——
+ * 没有行内字段，记 0 ——
  * 连接是「条目」不是「字段」，两种量纲不混。</p>
  */
 /**
- * task-284：`model-config` 域只出现在 instance / user 两层（层×域矩阵在 `lib/settingsIa.ts`），
+ * `model-config` 域只出现在 instance / user 两层（层×域矩阵在 `lib/settingsIa.ts`），
  * 而本组件的 `layer` prop 是 `ConfigLayer`（含 `workspace`）。在这里收窄一次，ProviderHub 的
  * `layer` prop 就能保持两值联合，不必在组件里处理一个永远不会到来的层。
  */
@@ -500,17 +500,17 @@ const llmProviderLayer = computed<"instance" | "user">(() =>
     props.layer === "instance" ? "instance" : "user",
 );
 /**
- * task-386（D-1232）：消费层（非实例层）展示实例模型时标注「此模型将使用你自己的凭据」。
+ * 消费层（非实例层）展示实例模型时标注「此模型将使用你自己的凭据」。
  * 三个条件缺一不可：① 该层 profile 的 source 是 instance（真的在消费实例模型）；
  * ② 生效 profile 取 mergedConfig（无 layer 合并读面，非管理员可读；**不读 layerConfig.instance**，
  * 非管理员 403）；③ 用户自己有同 (providerId, connectionKey) 的 USER 连接且 enabled ∧ READY。
- * 判据函数与 CP T1.5 语义对齐，见 llmProfileNotices.ts（不复用 ProviderHub.defaultConnection）。
+ * 判据函数与 CP 语义对齐，见 llmProfileNotices.ts（不复用 ProviderHub.defaultConnection）。
  */
 /**
- * task-386（D-1232）：标注要的两个读面在本页**不一定已加载** —— SettingsDomainView 只调
+ * 标注要的两个读面在本页**不一定已加载** —— SettingsDomainView 只调
  * `loadLayerDomains(layer)`（:183），不调 `loadAllDomains` ⇒ `mergedConfig` 可能是空的，
  * 判据就会恒假、标注永远不出现（这类「功能看起来做了但页面里从不渲染」正是本卡要防的）。
- * 按 task-31 的同一纪律补一次：inflight 去重 + **失败不画标注**（「不知道」不能画成「没有」）。
+ * 按同一纪律补一次：inflight 去重 + **失败不画标注**（「不知道」不能画成「没有」）。
  * 只补 model-config 一个域的合并读面（`GET /config/model-config`，非管理员白名单内，
  * 不读 `layerConfig.instance` —— 非管理员 403），写回 store 的 mergedConfig 缓存
  * （与 loadAllDomains 的落点一致），不引入第二份状态。
@@ -554,12 +554,12 @@ watch(
 );
 
 /**
- * task-155：**生效值**读面（`GET /config/{domain}` 合并结果），按域补一次。
+ * **生效值**读面（`GET /config/{domain}` 合并结果），按域补一次。
  *
  * <p>设置页只调 `loadLayerDomains(layer)`，而层读面**只含显式覆盖行** ⇒ 没有本层行的键在下拉里
- * 一片空白：用户看不出继承了什么，也看不出这个域到底配没配（task-139 D1 实测 19 个下拉里 17 个空）。</p>
+ * 一片空白：用户看不出继承了什么，也看不出这个域到底配没配。</p>
  *
- * <p>与 task-386 的 `ensureOwnCredentialFaces` 同一条纪律：按域 inflight 去重、写回 store 的
+ * <p>与 `ensureOwnCredentialFaces` 同一条纪律：按域 inflight 去重、写回 store 的
  * `mergedConfig`（与 `loadAllDomains` 同一落点，不引入第二份状态）、**失败不画** ——
  * 把「不知道」画成「没有生效值」就是本卡要修的同一类缺陷。命中 `mergedConfig` 缓存则不发请求。</p>
  */
@@ -570,7 +570,7 @@ const NO_GENERIC_SELECT_DOMAINS: ReadonlySet<string> = new Set(["embedding"]);
 
 /**
  * 合并读面里的键与面板字段键可能不同构：`model-config` 存的是 `defaults` 这一个 JSON，
- * 而字段键是 `defaults.<leaf>`（`ctxPolicyFields()` 由 `defaultsLeaves()` 展开）。
+ * 而字段键是 `defaults.<leaf>`（`ctxPolicyFields` 由 `defaultsLeaves` 展开）。
  * 这里用与保存侧同一个 `decomposeDefaults` 展平，避免两处各写一份拆解逻辑。
  */
 function flattenEffective(domain: string, raw: Record<string, string>): Record<string, string> {
@@ -633,12 +633,12 @@ const llmOwnCredentialNote = computed(() => {
 const editableFieldCount = computed<number>(() => {
     const domain = props.domain;
     if (!domain || props.readonly) return 0;
-    // 连接选择（EmbeddingSettingsPanel）。D-1122 / T2.4：embedding 已退出工作区层 ⇒
+    // 连接选择（EmbeddingSettingsPanel）。：embedding 已退出工作区层 ⇒
     // 那两层**没有**可编辑字段（面板根本不渲染，见下方分派守卫），不是"渲染了但禁用"。
     if (domain === "embedding") return isEmbeddingWriteLayer(props.layer) ? 1 : 0;
-    // task-1411：合并域 = 专用面板字段数 + 通用表单字段数，两者都算。
+    // 合并域 = 专用面板字段数 + 通用表单字段数，两者都算。
     // model-config：ProviderHub 0 + context-policy 的 typed 叶子；模板编辑已只在资源区。
-    // task-2073：agent-config 不再挂旧模板/角色编辑器，本域只数通用运行阈值。
+    // agent-config 不再挂旧模板/角色编辑器，本域只数通用运行阈值。
     const dedicated = 0;
     const meta = configStore.layerMeta[props.layer]?.[domain] ?? {};
     const envLocked = envLockedFor(domain);
@@ -672,7 +672,7 @@ const editableCountNote = computed<string>(() => {
         : t("settings.ia.domainEditableCountNoteEmpty");
 });
 /**
- * task-190 J1：域级 dirty 的聚合表（域名 → 是否含未保存编辑）。
+ * 域级 dirty 的聚合表（域名 → 是否含未保存编辑）。
  *
  * <p>为什么聚合放在这里而不是页面层：面板只存在于本组件的 `v-for="domain in visibleDomains"` 里，
  * 页面层拿不到面板实例；而本组件正是那个「知道当前有哪些域卡」的地方。</p>
@@ -688,7 +688,7 @@ function onDomainDirty(domain: string, dirty: boolean) {
     draftDomains.value = next;
 }
 /**
- * task-26：三个**专用面板**（ProviderHub / EmbeddingSettingsPanel /
+ * 三个**专用面板**（ProviderHub / EmbeddingSettingsPanel /
  * ModelConfigOverridesSection）的脏状态也走上面这张**同一张**聚合表。
  *
  * <p>为什么不另开一张表：离开守卫消费的是「哪几域有未保存编辑」这一个集合；两张表必然漂移，
@@ -713,13 +713,13 @@ watchEffect(() => emit("editable-count", editableFieldCount.value));
 watchEffect(() => emit("editable-count-note", editableCountNote.value));
 
 /**
- * task-125（D-899，方案 B）：user-preference.language 是 settings store 的**薄皮肤** ——
- * 显示值取 settings.language（localStorage SSOT，PLAN-0602 唯一状态机），不进 CP payload。
- * CP config 里的同名键此后无写方（BL-573 的「假可操作性」由本改动关闭）。
+ * user-preference.language 是 settings store 的**薄皮肤** ——
+ * 显示值取 settings.language，不进 CP payload。
+ * CP config 里的同名键此后无写方。
  */
 function entriesFor(domain: string): Record<string, string> {
     const entries = configStore.layerConfig[props.layer][domain] || {};
-    // task-285：`defaults` 是一段 JSON 文本，面板按「一个 key 一个控件」渲染，
+    // `defaults` 是一段 JSON 文本，面板按「一个 key 一个控件」渲染，
     // 所以这里把它摊成 `defaults.<leaf>` 的扁平行；写回时由 composeContextPolicyPayload 合回。
     if (domain === CONTEXT_POLICY_DOMAIN) {
         const out: Record<string, string> = {};
@@ -748,7 +748,7 @@ onMounted(() => {
     if (props.layer === "instance") void ensureUserLayerLoaded();
 });
 
-// task-31：从别的层切到实例层时也要有覆盖数据（首次进入实例页由 onMounted 负责）。
+// 从别的层切到实例层时也要有覆盖数据（首次进入实例页由 onMounted 负责）。
 watch(
     () => props.layer,
     (layer) => {
@@ -767,7 +767,7 @@ function generateSummary(domain: string): string {
     const entries = configStore.layerConfig[props.layer][domain] || {};
     if (Object.keys(entries).length === 0) return "";
     if (domain === "model-config") {
-        // PLAN-0504: summarize the resolved profile unit (legacy fields retired).
+        // summarize the resolved profile unit (profile + per-model overrides).
         const profile = parseLlmProfileValue(entries["profile"]);
         if (!profile) return "";
         const provider = providerDisplayName(profile.providerId);
@@ -779,7 +779,7 @@ function generateSummary(domain: string): string {
         return [cs && `chunk: ${cs}`, tk && `topK: ${tk}`].filter(Boolean).join(", ");
     }
     if (domain === "logging") {
-        // task-170 / F-11：折叠态摘要不许转储裸 key:value（原先唯一可见内容就是 "level: INFO"）。
+        // 折叠态摘要不许转储裸 key:value（原先唯一可见内容就是 "level: INFO"）。
         const level = entries["logLevel"] || entries["levelAgent"];
         return level ? t("settings.logSummary", { level: levelLabel(level) }) : "";
     }
@@ -787,8 +787,8 @@ function generateSummary(domain: string): string {
         return entries["userName"] || "";
     }
     if (domain === "user-preference") {
-        // task-169 / F-10：折叠态摘要行（原先用户偏好折叠后只剩域名 + 远距箭头）。
-        // theme 是 CP config 值；language 取自 settings store（D-899 唯一状态机，不在 CP 里）。
+        // 折叠态摘要行（原先用户偏好折叠后只剩域名 + 远距箭头）。
+        // theme 是 CP config 值；language 取自 settings store。
         const THEME_LABEL_KEY: Record<string, string> = {
             light: "settings.light",
             dark: "settings.dark",
@@ -802,11 +802,11 @@ function generateSummary(domain: string): string {
 }
 
 /**
- * task-285：把「逐字段草稿」合回 CP 认的两个键（`defaults` / `models` 的 JSON 文本）。
+ * 把「逐字段草稿」合回 CP 认的两个键（`defaults` / `models` 的 JSON 文本）。
  *
  * <p>三条判据的落点：
  * ② **往返字节不变** —— 深度相等时 `composeDefaults` 返回 `null`，这里就不往 payload 里放该键
- *   （`handleSave` 对空 payload 直接跳过 PUT）。真正改动过才重排版。
+ *  （`handleSave` 对空 payload 直接跳过 PUT）。真正改动过才重排版。
  * ④ **未登记键不丢** —— 重组以**原始对象**为底，只覆盖/删除本表单认识的键。
  *</p>
  *
@@ -849,8 +849,8 @@ function validateJsonFields(domain: string, body: Record<string, string>): strin
 
 /**
  * @param quiet 专用面板自己给反馈时置 true（模板/智能体模板面板）；通用表单照旧由这里 toast。
- *   task-1411 并域后 `model-config` / `agent-config` 同时承载「专用面板 + 通用表单」，
- *   不能再用「按域白名单」判断谁负责反馈 —— 那会让通用表单的保存静默无反馈。
+ *  并域后 `model-config` / `agent-config` 同时承载「专用面板 + 通用表单」，
+ *  不能再用「按域白名单」判断谁负责反馈 —— 那会让通用表单的保存静默无反馈。
  */
 async function handleSave(domain: string, body: Record<string, string>, quiet = false) {
     const panelOwnsFeedback = quiet;
@@ -860,7 +860,7 @@ async function handleSave(domain: string, body: Record<string, string>, quiet = 
         toast.error(jsonError);
         return;
     }
-    // task-125（D-899，方案 B）：user-preference.language 走 setLanguage（PLAN-0602 唯一
+    // user-preference.language 走 setLanguage（唯一
     // 状态机），从 CP payload 剥离 —— 双写必然漂移（启动只读 localStorage，CP 值是死水）。
     let payload = body;
     if (domain === CONTEXT_POLICY_DOMAIN) payload = composeContextPolicyPayload(body);
@@ -871,7 +871,7 @@ async function handleSave(domain: string, body: Record<string, string>, quiet = 
     }
     savingDomains.value[domain] = true;
     try {
-        // task-285：`model-config` 的逐字段表单在「什么都没改」时 payload 会是空对象
+        // `model-config` 的逐字段表单在「什么都没改」时 payload 会是空对象
         // （`composeDefaults` 深度相等就返回 null ⇒ 不放 defaults；models 子表 unchanged 直接不 emit）。
         // 这种情况必须**静默返回**：既不发空 PUT（有清库语义风险），也不报「已保存」——
         // 报成功而实际一个请求都没发，就是把「跳过」伪装成「通过」。
@@ -891,7 +891,7 @@ async function handleSave(domain: string, body: Record<string, string>, quiet = 
             toast.success(`${domainLabel(domain)} ${t("common.saved")}`);
         }
     } catch (e) {
-        // task-755：英文 detail 只进诊断日志，用户面走本地化文案 + 错误码。
+        // 英文 detail 只进诊断日志，用户面走本地化文案 + 错误码。
         logger.warn("Failed to save config layer", e);
         const message = e instanceof Error ? e.message : String(e);
         const mapped: Record<string, string> = {};
@@ -908,14 +908,14 @@ async function handleSave(domain: string, body: Record<string, string>, quiet = 
 
 async function handleReset(domain: string, key: string) {
     try {
-        // task-125：language 的重置 = 回默认语言（走同一状态机），不写 CP。
+        // language 的重置 = 回默认语言（走同一状态机），不写 CP。
         if (domain === "user-preference" && key === "language") {
             settings.setLanguage(DEFAULT_LOCALE);
             await reloadLayer();
             toast.success(`${key} ${t("common.reset")}`);
             return;
         }
-        // task-285：`defaults.<leaf>` 不是服务端的独立行，「重置」只能整键重写 —— 把该键从
+        // `defaults.<leaf>` 不是服务端的独立行，「重置」只能整键重写 —— 把该键从
         // `defaults` 对象里去掉后写回；去掉后对象为空且是实例层 ⇒ 直接删掉 `defaults` 整行，
         // 恢复「整域继承」，而不是把一个空对象钉在实例层。
         if (domain === CONTEXT_POLICY_DOMAIN && key.startsWith(DEFAULTS_PREFIX)) {
@@ -958,14 +958,14 @@ async function handleReset(domain: string, key: string) {
         toast.success(`${key} ${t("common.reset")}`);
     } catch (e) {
         logger.warn("Failed to reset config key", e);
-        // task-846：重置失败不再借用「保存失败」文案（P1-1 同类语义错位），错误码照常附上。
+        // 重置失败不再借用「保存失败」文案（P1-1 同类语义错位），错误码照常附上。
         toast.error(causeErrorToastText(t, e, t("settings.resetFailed")));
     }
 }
 </script>
 
 <template>
-    <!-- task-227：外层 `div` 只为**页内锚点**服务（`#settings-domain-<域>`），组页的分段导航
+    <!-- 外层 `div` 只为**页内锚点**服务（`#settings-domain-<域>`），组页的分段导航
          直接跳到这一段；单域页也带同一个 id，所以同一套锚点两处都成立。`scroll-mt-14` 让跳转后
          段落不被粘性页头顶掉。 -->
     <div
@@ -974,7 +974,7 @@ async function handleReset(domain: string, key: string) {
         :id="'settings-domain-' + domain"
         class="scroll-mt-14"
     >
-        <!-- PLAN-0523 T3.1: model-config 合并为「模型提供方」分区；旧 ProfilePanel 已退役。 -->
+        <!-- model-config 合并为「模型提供方」分区；旧 ProfilePanel 已退役。 -->
         <template v-if="domain === 'model-config'">
             <ModelProviderPartition
                 :layer="llmProviderLayer"
@@ -1030,9 +1030,9 @@ async function handleReset(domain: string, key: string) {
                 @dirty="onDomainDirty(domain, $event)"
             />
         </template>
-        <!-- PLAN-0764 T1.5：实例层同样走专用面板（profile 单元）；旧通用表单的 model/dimensions
+        <!-- 实例层同样走专用面板（profile 单元）；旧通用表单的 model/dimensions
              两键不在 CP schema 里（validateEmbeddingLayer 只收 profile），是必 400 的错配。
-             D-1122 / T2.4：**工作区层不渲染这一块** —— 那里的 PUT 必得 400（域已退出工作区层），
+             **工作区层不渲染这一块** —— 那里的 PUT 必得 400（域已退出工作区层），
              而卡级要求是「前端不画不该做的按钮」，不是「画了再禁用」。`isEmbeddingWriteLayer` 是
              同一条判据的机器形式（矩阵改回来时这里会自动恢复）。 -->
         <template v-else-if="domain === 'embedding' && isEmbeddingWriteLayer(layer)">
@@ -1043,9 +1043,9 @@ async function handleReset(domain: string, key: string) {
                 @dirty="onPanelDirty(domain, $event)"
             />
         </template>
-        <!-- D-1122 / T2.4 第二道保险：embedding 落到**非写层**（workspace / workspace-default）时
+        <!--  第二道保险：embedding 落到**非写层**（workspace / workspace-default）时
              整块不渲染 —— 既不挂 EmbeddingSettingsPanel，也**不许落回**下面的通用
-             ConfigDomainPanel（那会画出 CP 必 400 的 model/dimensions 两键，正是 PLAN-0764 修掉的错配）。
+             ConfigDomainPanel。
              该域在这两层已退出矩阵 ⇒ 页面本就不可达；这一支是给「将来矩阵被改回 / 有人绕过路由直挂」
              留的机器判据，不是产品路径。 -->
         <template v-else-if="domain === 'embedding'" />

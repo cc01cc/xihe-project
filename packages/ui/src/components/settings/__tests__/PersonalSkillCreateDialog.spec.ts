@@ -7,17 +7,17 @@ import { i18n } from "../../../i18n";
 import PersonalSkillCreateDialog from "../PersonalSkillCreateDialog.vue";
 
 /**
- * `task-312` · 个人层「新建技能」对话框（裁定 A：复用 `POST /skills/import` 的**单条**批）。
+ * · 个人层「新建技能」对话框（裁定 A：复用 `POST /skills/import` 的**单条**批）。
  *
  * <p>断言的重点不是"按钮在不在"，而是三件会翻车的事：</p>
  * <ol>
- *   <li><b>提交出去的形状</b>：`definition_scope_id` / `trusted` / `attachments` **键不存在**
- *       （用 `in` 判，不用 `=== undefined` —— 后者在"显式设成 undefined"时也会过，而那正是我们要禁的
- *       形态）；`sourcePath` 由 name 派生为 `manual/<name>/SKILL.md`。</li>
- *   <li><b>本地预检不发明规则、也不放过空正文</b>：名字按 CP 的 `NAME_PATTERN` 判；`body` trim 后
- *       为空 ⇒ 不发请求（单条 create 最容易出的错是"提交成功但建了个空技能"）。</li>
- *   <li><b>200 不等于成功</b>：`rejected[]` 与 `unchanged` 都不是 created —— 前者不关窗、就地给原因
- *       （CP 英文 `detail` 只进 logger），后者如实说"没有做任何修改"。</li>
+ *  <li><b>提交出去的形状</b>：`definition_scope_id` / `trusted` / `attachments` **键不存在**
+ *  （用 `in` 判，不用 `=== undefined` —— 后者在"显式设成 undefined"时也会过，而那正是我们要禁的
+ *  形态）；`sourcePath` 由 name 派生为 `manual/<name>/SKILL.md`。</li>
+ *  <li><b>本地预检不发明规则、也不放过空正文</b>：名字按 CP 的 `NAME_PATTERN` 判；`body` trim 后
+ *  为空 ⇒ 不发请求（单条 create 最容易出的错是"提交成功但建了个空技能"）。</li>
+ *  <li><b>200 不等于成功</b>：`rejected[]` 与 `unchanged` 都不是 created —— 前者不关窗、就地给原因
+ *  （CP 英文 `detail` 只进 logger），后者如实说"没有做任何修改"。</li>
  * </ol>
  *
  * <p>`Dialog` / `AlertDialog` 的内容都经 `Teleport` 落到 `document.body`，所以统一
@@ -103,7 +103,7 @@ const VALID_FIELDS = {
     body: "## 步骤\n\n1. 只对我生效",
 };
 
-describe("PersonalSkillCreateDialog（task-312）", () => {
+describe("PersonalSkillCreateDialog", () => {
     beforeEach(() => {
         vi.restoreAllMocks();
         document.body.innerHTML = "";

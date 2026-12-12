@@ -27,7 +27,7 @@ const props = withDefaults(
         DialogContentProps & {
             class?: HTMLAttributes["class"];
             showCloseButton?: boolean;
-            /** 宽度档位（task-137）：只允许 dialogWidths.ts 的四档，调用点不再传 max-w-*。 */
+            /** 宽度档位：只允许 dialogWidths.ts 的四档，调用点不再传 max-w-*。 */
             width?: DialogWidthTier;
         }
     >(),
@@ -42,7 +42,7 @@ const delegatedProps = reactiveOmit(props, "class", "width");
 
 const forwarded = useForwardPropsEmits(delegatedProps, emits);
 const { t } = useI18n();
-// task-49：条件产出 aria-modal（modal=false 时不输出，见 useAriaModal 注释）。
+// 条件产出 aria-modal（modal=false 时不输出，见 useAriaModal 注释）。
 const ariaModal = useAriaModal();
 </script>
 

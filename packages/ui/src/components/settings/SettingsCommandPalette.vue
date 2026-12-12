@@ -26,9 +26,9 @@ import { SUPPORTED_LOCALES } from "../../i18n/locale";
 import { useAuthStore } from "../../stores/auth";
 
 /**
- * PLAN-0762 T3.4：`⌘K` / `Ctrl+K` 搜索**配置域**并跳转。
+ * `⌘K` / `Ctrl+K` 搜索**配置域**并跳转。
  *
- * <p>**域清单只有一个来源**：`domainsForLayer()`（`lib/settingsIa.ts` 的层×域矩阵，矩阵本身
+ * <p>**域清单只有一个来源**：`domainsForLayer`（`lib/settingsIa.ts` 的层×域矩阵，矩阵本身
  * 镜像 CP 的 `LAYER_DOMAINS`）。本组件**不**另造域数组，也不按名字硬编码任何域 —— 加域/改
  * 层归属只改矩阵一处，这里自动跟上（card 硬约束的原话：「域清单必须来自 settingsIa.ts 的单一矩阵」）。</p>
  *
@@ -40,16 +40,16 @@ import { useAuthStore } from "../../stores/auth";
  * `⌘/Ctrl+B` 由 vendor `ui/sidebar/SidebarProvider.vue:57` 自己注册（全局条那一份），本组件
  * **不碰 b 键**、也不引入第三个全局监听器 —— 两个快捷键各自的属主清晰。</p>
  *
- * <p>**结果 = 层内配置域 + 实例层运维/安全页**（task-63）：左栏能点的实例层页，⌘K 必须也能搜到。
- * 运维/安全页同样来自 `instanceOpsGroups()` 一处定义（`path` 与 `labelKey` 都取自那里），
+ * <p>**结果 = 层内配置域 + 实例层运维/安全页**：左栏能点的实例层页，⌘K 必须也能搜到。
+ * 运维/安全页同样来自 `instanceOpsGroups` 一处定义（`path` 与 `labelKey` 都取自那里），
  * 本组件不再另写第二个页清单。</p>
  *
- * <p>**无权限的页绝不出现**（task-63 判据）：`config-locks` 需实例管理员能力、`presets` 需
+ * <p>**无权限的页绝不出现**：`config-locks` 需实例管理员能力、`presets` 需
  * `MANAGE_ROLES` 原子，其余恒显 —— 与 `SettingsSidebar.vue` 的过滤判据同一份。⌘K 的语义是
  * 「跳到我能打开的页」，把 403 页搜出来等于造死项。</p>
  *
- * <p>**缺口项不进结果**（判据）：`resourceGroups()` 里的 `gaps` 条目**不是配置域**、且**没有
- * path**（PLAN-0772 M2 起这些资源已搬出设置区，本组件只搜设置侧的域与运维项）——
+ * <p>**缺口项不进结果**（判据）：`resourceGroups` 里的 `gaps` 条目**不是配置域**、且**没有
+ * path**——
  * 而 ⌘K 的语义是「跳转」。把它们塞进结果会造出「按 Enter 什么都不发生」的死项，正是本卡
  * 与 B 批 P2-2 都在防的那类假入口。故不进，且不以「标不可达」代替（标了也是死项）。</p>
  */
@@ -66,7 +66,7 @@ const router = useRouter();
 const auth = useAuthStore();
 
 /**
- * 另一语言的标签（task-46）：中文界面要能用 `log` 搜到「日志」，英文界面要能用「日志」搜到
+ * 另一语言的标签：中文界面要能用 `log` 搜到「日志」，英文界面要能用「日志」搜到
  * `Logging` —— 候选集必须同时含**两种语言的标签 + 域名 key**，否则搜索面只有一个语言。
  *
  * <p>为什么不直接用 `t(key, { locale })`：vue-i18n 的 `t` 第二参在「命名插值 / 复数」之间有
@@ -108,15 +108,15 @@ interface PaletteEntry {
     path: string;
     /** 视觉隐藏的搜索别名（见 `searchAlias`），只喂 vendor 的 textContent 过滤器。 */
     alias: string;
-    /** 条目种类：配置域页 / 实例层运维安全页（task-63，供测试与样式区分，不参与过滤）。 */
+    /** 条目种类：配置域页 / 实例层运维安全页。 */
     kind: "domain" | "ops";
 }
 
 /**
- * 实例层运维/安全页里**当前用户能打开**的那些（task-63）。
+ * 实例层运维/安全页里**当前用户能打开**的那些。
  *
  * <p>判据与 `SettingsSidebar.vue` 的可见性过滤同一份：`config-locks` 要实例管理员能力、
- * `presets` 要 `MANAGE_ROLES` 原子，其余恒显（授权总览按 task-8 裁定对已登录者人人可见）。
+ * `presets` 要 `MANAGE_ROLES` 原子，其余恒显。
  * 本函数只做过滤，不新增页清单。</p>
  */
 function visibleOpsItems(): SettingsNavItem[] {
@@ -252,7 +252,7 @@ useEventListener("keydown", (event: KeyboardEvent) => {
                     @select="go(item.path)"
                 >
                     <span>{{ item.label }}</span>
-                    <!-- task-46 搜索别名：域名 key + 另一语言标签。`sr-only` 让它不出现在像素上，
+                    <!--  搜索别名：域名 key + 另一语言标签。`sr-only` 让它不出现在像素上，
                          `aria-hidden` 让它不出现在无障碍名里 —— 它只喂 vendor 的 textContent 索引
                          （`Command.vue:49-52` 用 `item.textContent` 建 `allItems`）。 -->
                     <span class="sr-only" aria-hidden="true" data-commandk-alias>{{

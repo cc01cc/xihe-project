@@ -2,11 +2,11 @@ import { useStorage } from "@vueuse/core";
 import { computed, type Ref, type WritableComputedRef } from "vue";
 
 /**
- * task-1513：全局 rail 状态（`{ open, width }`）的**模块级单例**。
+ * 全局 rail 状态（`{ open, width }`）的**模块级单例**。
  *
  * <p>GlobalRail 渲染双态，工作台几何决定「rail 折叠后左面板一并收起」；两边各自
  * `useStorage` 会在同一个 document 里各持一份 ref（storage 事件不回传同页写入）⇒
- * 折叠一个、另一个不更新。宽度仍按 PLAN-0582 的纪律存在同一个对象里：收起不改
+ * 折叠一个、另一个不更新。宽度仍按纪律存在同一个对象里：收起不改
  * `width`，展开回原宽；旧键 `xihe-global-rail-open` 的迁移仍由 GlobalRail 负责。</p>
  */
 export const GLOBAL_RAIL_STORAGE_KEY = "xihe-global-rail";

@@ -15,13 +15,13 @@ interface SidebarRailOptions {
 }
 
 /**
- * task-1469 / task-1485：桌面导航面板的 rail 判定。
+ * 桌面导航面板的 rail 判定。
  *
  * <p>只看 `open` 不够 —— reka 会把面板塌到 `collapsed-size` 而不改 `open`
  * （拖到 rail / 视口把面板压到 min 以下）。实际宽度必须参与排版判定，否则 56px
  * 面板仍走展开态（每行一个字竖排）。</p>
  *
- * <p>task-1485 两条边界：① 用 border-box 而不是 content-box —— aside 有 1px 右边框，
+ * <p> 两条边界：① 用 border-box 而不是 content-box —— aside 有 1px 右边框，
  * min 档（56 + 220 = 276）的 contentRect 是 275，会误判进 rail；② 非拖拽态先看父级
  * splitter group 宽度：容器放不下导航目标宽时仅切换 rail 排版，不能把 `open` 收回 false；
  * 容器恢复后按宽度自动回到展开排版。</p>

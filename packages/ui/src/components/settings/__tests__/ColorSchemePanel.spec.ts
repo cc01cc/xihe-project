@@ -22,7 +22,7 @@ import { NAMED_CODE_THEMES } from "../../../composables/codeThemes";
 import { findSelectRoot, openSelect } from "../../../test-utils/select";
 
 /**
- * task-48 M2：设置区 · 外观 · 配色方案面板。
+ * 设置区 · 外观 · 配色方案面板。
  *
  * 断言的是**契约**而不是外观：
  * 1. 5 个官方 base color + 明暗 3 档都在（少一个选项 = 用户看不到某个方案）；
@@ -189,7 +189,7 @@ describe("ColorSchemePanel", () => {
     });
 
     /**
-     * task-48 P2 残项（`task-65` 补钉）：整行都是可点区域。
+     *  P2 残项：整行都是可点区域。
      *
      * 修前只有行内的 radio 与 label 绑定了切换，而行容器有边框 + 内距 ⇒ 看起来整行可点、
      * 实际只有 14px 圆点响应 —— M3 第一版截图脚本正是"点行中央"拿到 10 张全 neutral，

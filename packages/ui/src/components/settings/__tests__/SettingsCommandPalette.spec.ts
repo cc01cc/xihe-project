@@ -15,7 +15,7 @@ import { SUPPORTED_LOCALES } from "../../../i18n/locale";
 import type { Locale } from "../../../i18n/locales";
 
 /**
- * task-63：面板数据源多出「实例层运维/安全页」，可见性按权限过滤 —— 与本 spec 同批钉住
+ * 面板数据源多出「实例层运维/安全页」，可见性按权限过滤 —— 与本 spec 同批钉住
  * 「无权限的页绝不出现」。用 `vi.hoisted` 是因为 `vi.mock` 的工厂在 import 期执行，
  * 普通 `const` 会撞 TDZ。
  */
@@ -33,11 +33,11 @@ vi.mock("../../../stores/auth", () => ({
 }));
 
 /**
- * PLAN-0762 T3.4：⌘K 搜配置域。
+ * ⌘K 搜配置域。
  *
  * 本 spec 钉四件最容易退化的东西：
- * ① **条目清单来自单一来源**：本层条目 = `domainsForLayer(layer)` + 实例层`instanceOpsGroups()`
- *    的**可见**页（task-63），每个条目都在结果里 —— 任何人想「顺手加一条硬编码入口」都会让这条红；
+ * ① **条目清单来自单一来源**：本层条目 = `domainsForLayer(layer)` + 实例层`instanceOpsGroups`
+     * 的**可见**页，每个条目都在结果里 —— 任何人想「顺手加一条硬编码入口」都会让这条红；
  * ①b **无权限页不出现**：`presets` 要 `MANAGE_ROLES`、`config-locks` 要实例管理员能力；
  * ② **跨层显式**：其他层条目必须带目标层徽标（不静默换层）；
  * ③ **空态有出口**：无匹配时给「清除搜索 / 打开本层默认页」两个按钮，不是只显示空列表。
@@ -51,7 +51,7 @@ vi.mock("../../../stores/auth", () => ({
 const routes = [
     { path: "/settings/:layer/:domain", component: { template: "<div />" } },
     { path: "/settings", component: { template: "<div />" } },
-    // 兜住初始空地址（否则 vue-router 每次挂载都打一条 R0004 噪声）
+    // 兜住初始空地址
     { path: "/:pathMatch(.*)*", component: { template: "<div />" } },
 ];
 
@@ -117,7 +117,7 @@ afterEach(() => {
 });
 
 // ---------------------------------------------------------------------------
-// task-46：搜索面必须是「当前语言标签 ∪ 另一语言标签 ∪ 域名 key」。
+// 搜索面必须是「当前语言标签 ∪ 另一语言标签 ∪ 域名 key」。
 // 期望集一律由 `domainsForLayer(layer)`（矩阵）+ i18n 两侧 message 现算 —— **不写死条数**：
 // 域增减时这里跟着动，不会变成假红（域变少）或假绿（域变多但没人测）。
 // ---------------------------------------------------------------------------
@@ -138,7 +138,7 @@ function otherLocaleOf(uiLocale: UiLocale): Locale {
 }
 
 /**
- * 面板的可见运维/安全页：与 `SettingsCommandPalette.vue` 的 `visibleOpsItems()` 同一判据
+ * 面板的可见运维/安全页：与 `SettingsCommandPalette.vue` 的 `visibleOpsItems` 同一判据
  * （`config-locks` 要实例管理员能力、`presets` 要 `MANAGE_ROLES`，其余恒显）。
  */
 function visibleOps(): SettingsNavItem[] {
@@ -204,7 +204,7 @@ function itemText(testid: string): string {
     return (node?.textContent ?? "").replace(/\s+/g, " ").trim();
 }
 
-describe("SettingsCommandPalette 搜索面（task-46 中英互搜）", () => {
+describe("SettingsCommandPalette 搜索面", () => {
     it("中文界面输 `log` 必须命中「日志」（期望集由矩阵算出，不写死条数）", async () => {
         await withLocale("zh-Hans", async () => {
             mountPalette("instance");
@@ -282,7 +282,7 @@ describe("SettingsCommandPalette 搜索面（task-46 中英互搜）", () => {
     });
 });
 
-describe("SettingsCommandPalette（T3.4 ⌘K 搜配置域）", () => {
+describe("SettingsCommandPalette", () => {
     it("⌘K / Ctrl+K 打开、已开时再按则关闭", () => {
         mountPalette("instance", false);
         pressK("meta");
@@ -369,7 +369,7 @@ describe("SettingsCommandPalette（T3.4 ⌘K 搜配置域）", () => {
 
         expect(q('[data-testid="commandk-item-instance:config-locks"]')).toBeNull();
         expect(q('[data-testid="commandk-item-instance:presets"]')).toBeNull();
-        // 恒显的运维/安全页仍在（授权总览对已登录者人人可见，task-8 裁定）
+        // 恒显的运维/安全页仍在
         for (const id of [
             "monitoring",
             "data",
@@ -393,8 +393,8 @@ describe("SettingsCommandPalette（T3.4 ⌘K 搜配置域）", () => {
         const badge = q('[data-testid="commandk-badge-instance:logging"]');
         expect(badge).toBeTruthy();
         expect(badge!.textContent ?? "").toContain("实例配置");
-        // task-43：「跨层」只由**跟随条目**的徽标表达一次；分组标题不再挂「（会切换层）」括注。
-        // 反向断言是这条的钉子 —— 谁把括注加回去，这里就红（语义重复属 D-926 五维 P1）。
+        // 「跨层」只由**跟随条目**的徽标表达一次；分组标题不再挂「（会切换层）」括注。
+        // 反向断言是这条的钉子 —— 谁把括注加回去，这里就红。
         expect(document.body.textContent ?? "").not.toContain("会切换层");
         expect(document.body.textContent ?? "").not.toContain("switches layer");
     });

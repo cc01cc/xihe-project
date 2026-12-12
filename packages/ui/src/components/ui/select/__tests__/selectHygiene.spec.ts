@@ -1,10 +1,10 @@
 /**
- * task-926：下拉基座与静态门的自证。
+ * 下拉基座与静态门的自证。
  *
  * jsdom 没有布局引擎，量不出 scrollWidth/clientWidth，所以这里钉两件事：
- *  1. vendor 基座源码必须带「可收缩 + 省略」约束（R11/R14/R26 的根因层，卡面要求基座一次修好）；
- *  2. 静态门的纯函数对 R53（互斥单选误用 Checkbox/aria-pressed）与宽度判定的正反例。
- * 真实像素由 evidence/2026-11-24-task-926 的修前/修后浏览器截图承担。
+ *  1. vendor 基座源码必须带「可收缩 + 省略」约束；
+ *  2. 静态门的纯函数对 （互斥单选误用 Checkbox/aria-pressed）与宽度判定的正反例。
+ * 真实像素由 evidence/2026-11-24- 的修前/修后浏览器截图承担。
  */
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
@@ -16,7 +16,7 @@ import {
 
 const source = (rel: string) => readFileSync(new URL(rel, import.meta.url), "utf8");
 
-describe("select/combobox vendor base (task-926)", () => {
+describe("select/combobox vendor base", () => {
     it("SelectTrigger 自身可收缩，SelectValue 可省略", () => {
         const trigger = source("../SelectTrigger.vue");
         expect(trigger).toContain("min-w-0 max-w-full");
@@ -42,7 +42,7 @@ describe("select/combobox vendor base (task-926)", () => {
         expect(list).toContain("reka-combobox-trigger-width");
     });
 
-    it("弹层默认方向统一为 start（R41）", () => {
+    it("弹层默认方向统一为 start", () => {
         expect(source("../../popover/PopoverContent.vue")).toContain('align: "start"');
         expect(source("../../dropdown-menu/DropdownMenuContent.vue")).toContain('align: "start"');
         expect(source("../SelectContent.vue")).toContain('align: "start"');
@@ -61,7 +61,7 @@ describe("check-select-hygiene pure rules", () => {
         });
     });
 
-    it("R53：两个 Checkbox 表达互斥单选 → 命中；RadioGroup → 不命中", () => {
+    it("两个 Checkbox 表达互斥单选 → 命中；RadioGroup → 不命中", () => {
         const bad = `<Checkbox :model-value="mode === 'a'" />\n<Checkbox :model-value="mode === 'b'" />`;
         expect(exclusiveToggleGroups(bad)).toHaveLength(1);
         expect(exclusiveToggleGroups(bad)[0]?.key).toBe("mode");

@@ -11,7 +11,7 @@ import {
     type AgentRoleBinding,
 } from "../../composables/api";
 import { presentCauseError, type ErrorPresentation } from "../../lib/errorMessages";
-// task-92（缺口二，抽屉段）：换页时的整页草稿守卫；与 widget 内 `unsavedConfirmOpen` 共用同一 dirty 真源。
+// 换页时的整页草稿守卫；与 widget 内 `unsavedConfirmOpen` 共用同一 dirty 真源。
 import { useDraftLeaveGuard } from "../../composables/useDraftLeaveGuard";
 import { formatDate } from "../../lib/dateFormat";
 import { Badge } from "../ui/badge";
@@ -64,19 +64,19 @@ import {
 } from "../../features/workspace/components/memoryPolicy";
 
 /**
- * task-191：组织成员与工作区成员共用的 **agent 主体详情抽屉**。
+ * 组织成员与工作区成员共用的 **agent 主体详情抽屉**。
  *
  * <p>宿主（OrgMemberInstanceAgentSection / 工作区成员表）把各自列表行
  * 归一化成 {@link AgentPrincipalDetail} 传入；所有主体都是组织成员，写分区（模型 / 委派预算 /
  * 记忆 / 钩子）统一走同一读写门，
  * **每个分区只带自己的键**（absent = 不触碰），响应回填本地与宿主行。</p>
  * <ul>
- *   <li>persona 自 task-974 起可改：PATCH 只替换 systemPrompt，模板 id 与其余快照键不动；</li>
- *   <li><b>可写分区由宿主给（{@link editableSections}），`readonly` 只是宿主层的短路开关</b>。
- *       旧的「某一层整体只读」已由 <b>D-1941 作废</b>；写门始终是同一主体路由；</li>
- *   <li>`origin=SYSTEM_PRESET` 只表示内建系统预置，不改变主体身份或写门；CP 的 GUARD_* 拒写
- *       仍经错误面呈现；</li>
- *   <li>授权不做客户端判定；CP 403 经错误面映射为可操作文案。</li>
+ *  <li>persona 自可改：PATCH 只替换 systemPrompt，模板 id 与其余快照键不动；</li>
+ *  <li><b>可写分区由宿主给（{@link editableSections}），`readonly` 只是宿主层的短路开关</b>。
+ *  旧的「某一层整体只读」已由 <b> 作废</b>；写门始终是同一主体路由；</li>
+ *  <li>`origin=SYSTEM_PRESET` 只表示内建系统预置，不改变主体身份或写门；CP 的 GUARD_* 拒写
+ *  仍经错误面呈现；</li>
+ *  <li>授权不做客户端判定；CP 403 经错误面映射为可操作文案。</li>
  * </ul>
  */
 
@@ -94,17 +94,17 @@ export interface AgentPrincipalDetail {
     defaultModelProvider: string | null;
     defaultModelName: string | null;
     /**
-     * @deprecated R38（2026-11-24 用户裁定）：Agent ↔ 模型是多对一，一个主体只绑一个
+     * 停用（2026-11-24 用户裁定）：Agent ↔ 模型是多对一，一个主体只绑一个
      * provider+model 意图，「允许模型白名单」概念退役。字段保留为只读兼容（存量行可能非空），
-     * **抽屉不再渲染/校验/提交它**；CP 侧字段待删（task-959 只标注，不改 schema）。
+     * **抽屉不再渲染/校验/提交它**；CP 侧字段待删。
      */
     allowedModels?: AgentModelRef[] | null;
     hooks: Record<string, unknown> | null;
     contextPolicy: Record<string, unknown> | null;
     delegationPolicy: Record<string, unknown> | null;
-    /** task-1889: target-side spawn consent; undefined = unknown list projection. */
+    /** target-side spawn consent; undefined = unknown list projection. */
     acceptsDelegation?: boolean;
-    /** task-974 / R35: the editable persona; null = unset/cleared. */
+    /** the editable persona; null = unset/cleared. */
     systemPrompt?: string | null;
 }
 
@@ -129,19 +129,19 @@ const props = withDefaults(
         unknownSections?: AgentPrincipalDetailSection[];
         /**
          * 钩子 advisor 的已注册 kind 集合（快照源：CP `HookAdvisorRegistry`）。
-         * task-1740 起主路径只呈现固定组合；该集合仅用于判断组合是否真实可用。
+         * 主路径只呈现固定组合；该集合仅用于判断组合是否真实可用。
          */
         advisorKinds?: string[];
         /** 钩子 `on` 白名单（快照源：CP `HookAdvisorRegistry.ALLOWED_ACTION_CLASSES`）。 */
         advisorEvents?: string[];
         /**
-         * task-994: render the instance-scope「允许执行」switch. Only the instance panel turns this on —
+         * render the instance-scope「允许执行」switch. Only the instance panel turns this on —
          * execution reach is an instance-layer fact (`WS_RUNNER` at instance scope), and the other two
          * layers would show a switch that writes into a scope they do not own.
          */
         execToggle?: boolean;
         /**
-         * task-994: whether the caller may flip that switch. `false` = disabled with the atom reason;
+         * whether the caller may flip that switch. `false` = disabled with the atom reason;
          * the judgment is `MANAGE_AGENT_PRINCIPALS` (the panel's double gate), never a role check.
          */
         execToggleEditable?: boolean;
@@ -193,7 +193,7 @@ function resolveConnectionId(provider: string, model: string): string {
 
 interface ModelDraft {
     provider: string;
-    /** 本地挑模型用的连接（task-138）；wire 仍然只写 provider + model。 */
+    /** 本地挑模型用的连接；wire 仍然只写 provider + model。 */
     connectionId: string;
     model: string;
 }
@@ -218,7 +218,7 @@ const advisors = ref<HookAdvisorDraft[]>([]);
 const advisorsBaseline = ref("");
 // 固定组合的可用性只认 CP 注入的能力面，不再提供任意 kind/on 输入。
 /**
- * task-1740: the current hook write contract is one fixed pair — "审批请求 →
+ * the current hook write contract is one fixed pair — "审批请求 →
  * 生成建议". notify_human belongs to the automation channel, not this hooks
  * document, so it is shown as unavailable instead of being written as a fake
  * subscription. The two capability sets still come from the host snapshot.
@@ -253,7 +253,7 @@ const modelSaving = ref(false);
 const delegationSaving = ref(false);
 const memorySaving = ref(false);
 const hooksSaving = ref(false);
-/** task-994: instance exec switch state (declared here so {@link resetDrafts} can clear it). */
+/** instance exec switch state (declared here so {@link resetDrafts} can clear it). */
 const execBusy = ref(false);
 const execError = ref<ErrorPresentation | null>(null);
 function isPlainRecord(raw: unknown): raw is Record<string, unknown> {
@@ -279,7 +279,7 @@ function snapshotModel(draft: ModelDraft): string {
 
 function resetDrafts() {
     const principal = props.principal;
-    // task-921：**不能因为「没有主体」就 early-return**。抽屉是常驻挂载的（`open=false` 时
+    // **不能因为「没有主体」就 early-return**。抽屉是常驻挂载的（`open=false` 时
     // 仍在 setup 里注册路由离开守卫），若基线停在初值 `""` 而工作副本是空对象快照
     // `["","",[]]`，`modelDirty` / `hooksDirty` 会恒为 true ⇒ 离开守卫以为有草稿、挂起导航，
     // 而确认框只在 `DialogContent`（抽屉打开时）里渲染 ⇒ 决策 Promise 永不 settle，整条全局
@@ -309,7 +309,7 @@ function resetDrafts() {
 watch(
     [() => props.open, () => props.principal?.principalId],
     () => {
-        // task-921：关闭态/无主体也要重置一次（见 resetDrafts 注释）——工作副本与基线必须
+        // 关闭态/无主体也要重置一次（见 resetDrafts 注释）——工作副本与基线必须
         // 始终同源，否则 dirty 会在抽屉根本没打开时成立，离开守卫随之悬挂。
         resetDrafts();
         skillsOpen.value = false;
@@ -349,11 +349,10 @@ async function loadRoles() {
     }
 }
 
-// ---- 执行权限（task-994，实例层） ----------------------------------------------------------
-//
-// 判据：执行 = 实例层 reach（WS_RUNNER，instance scope）+ 工作区层 cap 两级授权（task-987）。
+// ---- 执行权限 ----------------------------------------------------------
+// 判据：执行 = 实例层 reach（WS_RUNNER，instance scope）+ 工作区层 cap 两级授权。
 // 这里只读/写**实例层那一半**；工作区侧仍由各自快照生效，所以文案必须写明，不做「一开就全开」
-// 的暗示。行的可删性由 CP 决定（seed=false 才允许解绑），UI 不预判。
+// 暗示。行可删性由 CP 决定（seed=false 才允许解绑），UI 不预判。
 const WS_RUNNER_ROLE_NAME = "WS_RUNNER";
 /** CP's fixed system-preset id (V179); the fallback when the role list has no row to read it from. */
 const WS_RUNNER_PRESET_ID = "00000000-0000-4000-8000-000000000011";
@@ -442,7 +441,7 @@ const modelSaveBlocked = computed(
     () => props.readonly || !modelDirty.value || !modelValid.value || modelSaving.value,
 );
 
-/** task-1675: the child owns the persona draft/history; the drawer only asks its save state. */
+/** the child owns the persona draft/history; the drawer only asks its save state. */
 const personaSection = ref<{
     dirty: boolean;
     valid: boolean;
@@ -457,7 +456,7 @@ const modelProviderConnections = computed(() =>
 );
 
 /**
- * task-138 J2：连接诊断三态。文案对应后端真实后果 —— 建会话时
+ * 连接诊断三态。文案对应后端真实后果 —— 建会话时
  * SessionService.bindProviderConnection 按 provider 现查可用 chat 连接：0 条 ⇒ 400
  * 创建会话本身不再失败；恰 1 条会在发送时使用，≥2 条会在发送时产生
  * PROVIDER_CONNECTION_AMBIGUOUS。
@@ -544,7 +543,7 @@ const hooksDirty = computed(() => JSON.stringify(advisors.value) !== advisorsBas
 const hooksSaveBlocked = computed(() => props.readonly || !hooksDirty.value || hooksSaving.value);
 
 /**
- * task-34：模型 / 委派 / 钩子三段表单**共用一个提交点**（页脚「保存更改」），分区保存键已移除
+ * 模型 / 委派 / 钩子三段表单**共用一个提交点**（页脚「保存更改」），分区保存键不存在
  * （J1：apd-{model,delegation,hooks}-save 计数必须为 0）。记忆段仍是布尔即时写，不进这个组
  * —— §17.2 布尔控件的提交点就是它自己。
  * 只有「有草稿且校验通过」的段才计入待提交数：非法草稿不拦别的段，但也不被静默发出去。
@@ -580,13 +579,13 @@ async function saveDirtySections(): Promise<void> {
     if (hooksDirty.value) await saveHooks();
 }
 
-// task-151 / task-172 §17.4：开关类即时写不算 dirty；表单类（模型 / 委派 / 钩子）有草稿才算。
+//  §17.4：开关类即时写不算 dirty；表单类（模型 / 委派 / 钩子）有草稿才算。
 const unsavedDraft = computed(
     () => personaDirty.value || modelDirty.value || delegationDirty.value || hooksDirty.value,
 );
 
 /**
- * task-92（缺口二，抽屉段）：**路由级**离开守卫。
+ * **路由级**离开守卫。
  *
  * <p>与抽屉自己的关闭确认（`closeDrawer` / `apd-unsaved-confirm`）是两件事：那条守「关抽屉」，
  * 这条守「换页/换路由」。原先换页直接卸载抽屉，草稿静默丢失 —— 而 `closeDrawer` 只被
@@ -620,7 +619,7 @@ const memoryTypesMissing = computed(() => {
 // ---- 错误面 --------------------------------------------------------------------------------
 
 /**
- * task-45 诊断面：先把错误交给统一入口（拿 copy/错误码/技术详情三态），**再**把这四个码的
+ *  诊断面：先把错误交给统一入口（拿 copy/错误码/技术详情三态），**再**把这四个码的
  * copy 换成「怎么补救」的具体指引 —— 每个码说的事不一样（模型托管 / 钩子托管 / 记忆策略托管 /
  * 你不是它的创建者），一句通用兜底等于让用户去猜。码与技术详情保持原样（可复制给支持）。
  */
@@ -647,7 +646,7 @@ function principalGuard(principalId: string): boolean {
     return props.open && props.principal?.principalId === principalId;
 }
 
-/** task-1675: persona save lives in AgentPersonaSection; the drawer keeps the group entry. */
+/** persona save lives in AgentPersonaSection; the drawer keeps the group entry. */
 function onPersonaChanged(systemPrompt: string | null): void {
     const principalId = props.principal?.principalId;
     if (principalId) emit("changed", { principalId, systemPrompt });
@@ -736,7 +735,7 @@ async function saveDelegation() {
 }
 
 /**
- * task-151 ①：记忆是**纯布尔**开关，翻转即写，没有保存按钮（§17.2 布尔控件的提交点就是它自己）。
+ * 记忆是**纯布尔**开关，翻转即写，没有保存按钮（§17.2 布尔控件的提交点就是它自己）。
  * 失败必须回滚开关并留下重试入口 —— 否则界面显示的值和库里的值会分叉。
  */
 async function commitMemory() {
@@ -914,7 +913,7 @@ function discardAndClose() {
                     />
                 </section>
 
-                <!-- task-1986: governance summary needs a workspace context; ordinary members see no 403 block. -->
+                <!-- governance summary needs a workspace context; ordinary members see no 403 block. -->
                 <AgentPrincipalGovernanceSummary
                     v-if="workspaceId"
                     :principal-id="principal.principalId"
@@ -978,7 +977,7 @@ function discardAndClose() {
                     <p v-if="bothOrNeitherError" class="text-xs text-destructive" role="alert">
                         {{ t(K + "modelBothOrNeither") }}
                     </p>
-                    <!-- R38：白名单已退役（Agent ↔ 模型多对一）。存量行的
+                    <!-- 白名单已退役（Agent ↔ 模型多对一）。存量行的
                          `allowedModels` 只做读取兼容，抽屉不再渲染、校验或提交它。 -->
                     <p
                         v-if="isUnknown('model')"
@@ -1083,7 +1082,7 @@ function discardAndClose() {
                     </div>
                 </section>
 
-                <!-- 记忆（可写；instance 层只读）。task-151 ①：纯布尔 ⇒ 翻转即写，没有保存按钮。 -->
+                <!-- 记忆（可写；instance 层只读）：纯布尔 ⇒ 翻转即写，没有保存按钮。 -->
                 <section data-testid="apd-memory" class="space-y-2">
                     <h3 class="text-sm font-medium text-muted-foreground">
                         {{ t(K + "sectionMemory") }}
@@ -1155,7 +1154,7 @@ function discardAndClose() {
                     @set-exec-grant="setExecGrant"
                 />
                 <!-- 危险区：只有宿主没有自己 disable 入口时才渲染（user 层）。
-                     task-151 ④：这一块不是语义分区，是页脚动作区 —— 用 div 承接，
+                     这一块不是语义分区，是页脚动作区 —— 用 div 承接，
                      顶级 <section> 因此只剩 6 组（form-contract F4）。 -->
                 <div
                     v-if="showDanger && !readonly && !principal.disabled"
@@ -1183,7 +1182,7 @@ function discardAndClose() {
                         testid="apd-disable-error"
                     />
                 </div>
-                <!-- task-34：三段表单（模型 / 委派 / 钩子）的统一提交点。粘在抽屉底部滚到哪都能提交；
+                <!-- 三段表单（模型 / 委派 / 钩子）的统一提交点。粘在抽屉底部滚到哪都能提交；
                      分区保存键已删，记忆段仍即时写（它不进这个组）。
                      spacer 紧跟其前：粘性条是覆盖式的（sticky bottom-0），滚到底时会盖住最后一节
                      （真栈实测过「工作区角色」标题被盖掉一半），留一条与条等高的空白让覆盖区落在空处。 -->
@@ -1261,7 +1260,7 @@ function discardAndClose() {
                 </AlertDialogContent>
             </AlertDialog>
 
-            <!-- task-151 / task-172 §17.4：离开策略 —— 有未保存草稿时关抽屉要先确认。 -->
+            <!--  §17.4：离开策略 —— 有未保存草稿时关抽屉要先确认。 -->
             <AlertDialog
                 :open="unsavedConfirmOpen"
                 @update:open="(value: boolean) => !value && (unsavedConfirmOpen = false)"
@@ -1290,7 +1289,7 @@ function discardAndClose() {
             </AlertDialog>
 
             <!--
-                task-92：**换页**用的离开确认。与上面那条（关抽屉）刻意分成两个对话框：
+                **换页**用的离开确认。与上面那条（关抽屉）刻意分成两个对话框：
                 动作不同（关窗 vs 换页），用户的选择也不同；共用 `unsavedDraft` 一个真源保证
                 「有没有草稿」不会两条路径各判一次。两个 testid 各自独立，互不串。
             -->
@@ -1336,7 +1335,7 @@ function discardAndClose() {
 </template>
 
 <style scoped>
-/* task-137：config 档（768px）下 agent 配置弹窗改成「标签列 + 内容列」两列布局 —— 7.5rem 标签列，
+/* config 档（768px）下 agent 配置弹窗改成「标签列 + 内容列」两列布局 —— 7.5rem 标签列，
    其余子项统一落第二列；<640px 仍是单列堆叠，与旧 512px 形态一致（不引入新断点语义）。 */
 @media (min-width: 40rem) {
     .apd-two-col {

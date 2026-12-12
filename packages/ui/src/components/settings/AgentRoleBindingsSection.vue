@@ -18,8 +18,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from ".
 import { X } from "@lucide/vue";
 import LoaderCircle from "@/components/MotionStateIcon.vue";
 import SettingsSectionCard from "./SettingsSectionCard.vue";
-/** T5.2: agent preset bindings live here so RoleBindingsPanel stays small. CP owns the gate;
- * errors render localized copy + code via presetErrorMessage (task-855), never CP detail. */
+/** agent preset bindings live here so RoleBindingsPanel stays small. CP owns the gate;
+ * errors render localized copy + code via presetErrorMessage, never CP detail. */
 const props = defineProps<{
     scope: ApiBindingScope;
     scopeId: string;
@@ -45,7 +45,7 @@ const selectedAgent = computed(
     () => agents.value.find((agent) => agent.principalId === selectedPrincipalId.value) ?? null,
 );
 /**
- * task-948 R39：智能体主体也有「与模板对比 / 重新对齐」——差异与写面都由 CP 的同一套
+ * 智能体主体也有「与模板对比 / 重新对齐」——差异与写面都由 CP 的同一套
  * compare/realign 提供（subjectType=agent_principal），UI 只切换主体类型，不另做一套口径。
  */
 const driftOpen = ref(false);
@@ -58,7 +58,7 @@ const isDirty = computed(() => {
     return current !== [...desiredPresetIds.value].sort().join("\n");
 });
 /**
- * task-92（缺口二）：本段草稿（已绑定集合 vs 期望集合）**外报**给宿主 —— 段自己知道脏，
+ * 本段草稿（已绑定集合 vs 期望集合）**外报**给宿主 —— 段自己知道脏，
  * 宿主只知道「这一段挂了没」。判据同 `isDirty`，不另算一套。
  */
 watch(isDirty, (dirty) => emit("dirty", dirty), { immediate: true });
@@ -71,7 +71,7 @@ const availablePresets = computed(() =>
 );
 
 function presetFitsScope(preset: ApiPreset): boolean {
-    // task-416（P0-1②）：含**禁用原子**的预设对智能体主体永远不可绑（选了必然 409）。
+    // 含**禁用原子**的预设对智能体主体永远不可绑（选了必然 409）。
     // 判据消费服务端 agentPrincipalForbidden，不在 UI 重算原子词表；持 MANAGE_ROLES 的
     // 全量视图会把这些预设送过来，所以过滤必须在消费侧做。
     if (preset.atoms.some((atom) => atom.agentPrincipalForbidden)) return false;
@@ -175,7 +175,7 @@ async function save() {
     const currentRoleIds = new Set(bindings.value.map((binding) => binding.roleId));
     const toBind = [...desired].filter((roleId) => !currentRoleIds.has(roleId));
     try {
-        // task-416（P0-1③）：**先绑后解**。旧写法先解绑，一旦绑定被拒（禁用原子 / cap 上限）
+        // **先绑后解**。旧写法先解绑，一旦绑定被拒（禁用原子 / cap 上限）
         // 主体就停在**零角色**态 —— 一次失败的换角色把权限抹掉了，这是不可接受的失败模式。
         // 先绑的代价：换角色时可能先撞上 CP 的角色数上限而 409；但那种失败**保留旧角色集**，
         // 用户看到拒绝原因、权限不变，属于 fail-safe。两害相权取其可恢复的一侧。

@@ -5,7 +5,7 @@ import ContextModelOverrides from "../ContextModelOverrides.vue";
 import { messages as realMessages } from "@/i18n";
 
 /**
- * task-285 判据 ①②③④ 的组件面：每行只暴露该行真实可用的键；未登记键要**看得见**；
+ *  判据 ①②③④ 的组件面：每行只暴露该行真实可用的键；未登记键要**看得见**；
  * 不改就不 emit（不产生「看起来保存了」的假动作）。
  */
 const i18n = createI18n({
@@ -107,11 +107,11 @@ describe("ContextModelOverrides（按模型覆盖子表）", () => {
     });
 
     /**
-     * task-26：按模型覆盖草稿的脏状态必须上报给离开守卫，且**一进页面不能就脏**。
+     * 按模型覆盖草稿的脏状态必须上报给离开守卫，且**一进页面不能就脏**。
      * 判据基准：`composeModels(modelsRaw, rows)`（contextPolicyForm.ts:169-186）在「原样重放」时返回
      * null（:186 用 stableStringify 相等即 null）；行名为空的行被 :178 continue 跳过 ⇒ 空行不算脏。
      */
-    it("task-26：载入即不脏、改值才脏、改回原值回落", async () => {
+    it("载入即不脏、改值才脏、改回原值回落", async () => {
         const wrapper = mountPanel();
         expect(wrapper.emitted("dirty")?.at(-1)).toEqual([false]);
 
@@ -123,7 +123,7 @@ describe("ContextModelOverrides（按模型覆盖子表）", () => {
         expect(wrapper.emitted("dirty")?.at(-1)).toEqual([false]);
     });
 
-    it("task-26：空表 + 新增空行都不算脏（只在真正填了行名/值时才脏）", async () => {
+    it("空表 + 新增空行都不算脏（只在真正填了行名/值时才脏）", async () => {
         const wrapper = mountPanel("{}");
         expect(wrapper.emitted("dirty")?.at(-1)).toEqual([false]);
         await wrapper.find("[data-testid='ctx-models-add']").trigger("click");
@@ -132,7 +132,7 @@ describe("ContextModelOverrides（按模型覆盖子表）", () => {
         expect(wrapper.emitted("dirty")?.at(-1)).toEqual([true]);
     });
 
-    it("task-26：保存后父层回填新值 ⇒ 回落 false；卸载时归零", async () => {
+    it("保存后父层回填新值 ⇒ 回落 false；卸载时归零", async () => {
         const wrapper = mountPanel();
         await beginEdit(wrapper);
         await wrapper.find("[data-testid='ctx-model-0-summaryTimeoutMs']").setValue("12345");

@@ -12,14 +12,14 @@ import { Button } from "../ui/button";
 import ErrorBlock from "./AgentPrincipalDetailErrorBlock.vue";
 
 /**
- * task-1986 — Agent 治理摘要。
+ *  — Agent 治理摘要。
  *
- * <p>Read face is only `GET /agent-principals/{principalId}/governance?workspaceId=` (task-1995).
+ * <p>Read face is only `GET /agent-principals/{principalId}/governance?workspaceId=` .
  * The four-tier content policy and the data partition come from the single-principal read
- * (task-1910) because the governance projection deliberately does not carry them. The page never
+ *  because the governance projection deliberately does not carry them. The page never
  * re-implements CP authorization: 403 is a permission conclusion, a failure is an outage.</p>
  *
- * <p><b>Honest break-glass boundary</b>: D-2005 retired the principal-level receipt and the
+ * <p><b>Honest break-glass boundary</b>: retired the principal-level receipt and the
  * per-resource gate (`AgentUserDataReadGuard`) has no production resource consumer yet, so there
  * is no per-resource owner-read HTTP route to call. This component therefore only (1) decides
  * whether to show the entry from the real `AGENT_OWNER_BREAK_GLASS` atom at the same scope, and
@@ -46,7 +46,7 @@ const props = withDefaults(
 );
 
 /**
- * task-1986 keeps the governance wire parser in this component: the card's write scope is this
+ *  keeps the governance wire parser in this component: the card's write scope is this
  * file, its spec, the drawer, the bindings page and the i18n file — not `composables/api/*`.
  * Shapes follow `AgentGovernanceView` in `spec/protocol/http/openapi.yaml`; anything beyond
  * `AgentGovernanceRunSummary` is dropped, so a run summary can never carry prompts, messages or

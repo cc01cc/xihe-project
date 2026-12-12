@@ -1,8 +1,8 @@
 /**
- * task-286 —— `jsonFieldHighlight` 契约单测。
+ *  —— `jsonFieldHighlight` 契约单测。
  *
  * 为什么这些断言值得写：本文件的**正确性无法靠肉眼看出**。CM6 的
- * `highlightingFor()`（`@codemirror/language/dist/index.js:1753-1765`）把**所有**注册的
+ * `highlightingFor`（`@codemirror/language/dist/index.js:1753-1765`）把**所有**注册的
  * Highlighter 的 class **拼在一起**返回；两个 StyleModule 的 CSS 同特异性时，谁在样式表里
  * 靠后谁赢，而那由扩展注册顺序决定 —— 实测**先注册的 `cmExtensions` 赢**。
  *
@@ -13,7 +13,7 @@
  * 取数口径（踩过的坑）：`HighlightStyle` **不能用 `JSON.stringify`** —— 它的
  * `specs[].tag` 是 `Tag` 实例，带 `set -> Array -> 自身` 的循环引用，会抛
  * `TypeError: Converting circular structure to JSON`。正确读法是
- * `style.module.getRules()`（真 CSS 文本）与 `style.specs[].tag.toString()`（tag 名）。
+ * `style.module.getRules`（真 CSS 文本）与 `style.specs[].tag.toString`（tag 名）。
  */
 import { describe, expect, it } from "vitest";
 import { tags as t } from "@lezer/highlight";
@@ -91,7 +91,7 @@ describe("jsonFieldHighlight —— 必须覆盖 JSON 实际产出且 cmTheme �
     });
 });
 
-describe("jsonFieldHighlight —— task-1433：语义 token，不引图表色阶", () => {
+describe("jsonFieldHighlight —— 语义 token，不引图表色阶", () => {
     it("键 / 数字 / 布尔 / 变量只使用既有语义 token", () => {
         const css = cssText();
         for (const token of JSON_HIGHLIGHT_CONTRACT.requiredTokens) {

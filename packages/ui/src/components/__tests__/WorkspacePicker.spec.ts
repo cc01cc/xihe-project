@@ -1,13 +1,13 @@
 /**
- * 选择面：BL-172 回归护栏 + PLAN-0614 M2（空态可操作）。
+ * 选择面： 回归护栏 + M2（空态可操作）。
  *
- * BL-172：旧 `onMounted` 在"tab 上下文已存在"时 `router.replace(...)` 后**直接 return**，而
+ * 旧 `onMounted` 在"tab 上下文已存在"时 `router.replace(...)` 后**直接 return**，而
  * `loading` 的唯一复位点在那条路径后面的 `finally` 里 ⇒ 弹回选择面后永久停在"正在加载工作区…"。
  *
- * PLAN-0614 M2：注册不再自动建工作区 ⇒ 空态必须可操作（「创建你的第一个工作区」→ 既有创建
+ * 注册不再自动建工作区 ⇒ 空态必须可操作（「创建你的第一个工作区」→ 既有创建
  * 对话框 → 建成后刷新列表并进入新工作区）。这里把"空态 → 建 → 进入"整条链固化成用例。
  *
- * task-38（用户 2026-11-20 11:32 裁定）：本页升级成**工作台详情页** —— 主操作两枚（新建会话 /
+ * 本页升级成**工作台详情页** —— 主操作两枚（新建会话 /
  * 新建工作区）、最近的独立会话（实数据索引，最多 5 条）、全局跳转三入口。新增面在文件末尾成组覆盖。
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -26,7 +26,7 @@ const mocks = vi.hoisted(() => ({
     writeTabWorkspace: vi.fn<(ws: unknown) => void>(),
     clearTabWorkspace: vi.fn<() => void>(),
     tabWorkspaceId: { value: null as string | null },
-    // task-147：`?create=1` 深链的读取点在本页，用例需要按场景换 query
+    // `?create=1` 深链的读取点在本页，用例需要按场景换 query
     // （固定成 `{}` 就只能测「没有深链」那一半）。
     routeQuery: {} as Record<string, unknown>,
     redirectedFrom: null as { path: string } | null,
@@ -34,8 +34,8 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("vue-router", () => ({
     useRouter: () => ({ replace: mocks.replace, push: mocks.push }),
-    // task-412：`44d2e7e14`（task-365 A/B/C-1）给选择面加了 `?create=1` 深链 ⇒
-    // 组件开始读 `useRoute()`，而本 mock 只给了 useRouter ⇒ 9 条用例在 setup 处就红
+    // `44d2e7e14`给选择面加了 `?create=1` 深链 ⇒
+    // 组件开始读 `useRoute`，而本 mock 只给了 useRouter ⇒ 9 条用例在 setup 处就红
     // （No "useRoute" export is defined on the "vue-router" mock）。本文件的用例都由
     // **按钮**驱动创建对话框，不走 query 深链，所以空 query 是忠实的最小 stub。
     useRoute: () => ({ query: mocks.routeQuery, redirectedFrom: mocks.redirectedFrom }),
@@ -43,7 +43,7 @@ vi.mock("vue-router", () => ({
     // 那里在模块求值时调用 `createRouter`/`createWebHistory`，所以 mock 必须提供最小实现。
     createRouter: () => ({
         beforeEach: () => undefined,
-        // task-111：router/index.ts 模块级注册 afterEach，替身必须带齐同形方法。
+        // router/index.ts 模块级注册 afterEach，替身必须带齐同形方法。
         afterEach: () => undefined,
         push: async () => undefined,
         replace: async () => undefined,
@@ -74,7 +74,7 @@ vi.mock("../../lib/workspaceContext", () => ({
 /**
  * 只替 `useI18n`（组件取词那一处），**其余保持真实**（`importOriginal`）。
  *
- * <p>task-52 起 `stores/session.ts` 从 `../i18n` 取 `i18n.global.t` 作默认会话标题
+ * <p> `stores/session.ts` 从 `../i18n` 取 `i18n.global.t` 作默认会话标题
  * （默认参数在 store 里，没有组件实例可注入），而 `../i18n` 模块初始化会调用
  * `createI18n` —— 整块 mock 掉 `vue-i18n` 就把它也换成 undefined，报
  * `No "createI18n" export is defined on the "vue-i18n" mock`，**整份 spec 收集失败**
@@ -83,7 +83,7 @@ vi.mock("../../lib/workspaceContext", () => ({
  */
 vi.mock("vue-i18n", async (importOriginal) => ({
     ...(await importOriginal()),
-    // task-1132：新增用例要看到 `shortId` 的插值参数（工作区 8 位短码）。
+    // 新增用例要看到 `shortId` 的插值参数（工作区 8 位短码）。
     // 不传参数时仍返回 key 本身 ⇒ 既有断言逐字不变。
     useI18n: () => ({
         t: (key: string, params?: Record<string, unknown>) =>
@@ -99,7 +99,7 @@ const CreateDialogStub = {
     template: '<div data-testid="create-dialog-stub" :data-open="String(open)" />',
 };
 
-/** task-38：独立会话对话框与左栏「新建会话（独立）」是同一个组件 ⇒ 同样只桩契约点。 */
+/** 独立会话对话框与左栏「新建会话（独立）」是同一个组件 ⇒ 同样只桩契约点。 */
 const StandaloneDialogStub = {
     name: "StandaloneSessionDialog",
     props: { show: { type: Boolean, default: false } },
@@ -126,7 +126,7 @@ describe("WorkspacePicker", () => {
         mocks.replace.mockReset().mockResolvedValue(undefined);
         mocks.push.mockReset().mockResolvedValue(undefined);
         mocks.listWorkspaces.mockReset();
-        // task-38：默认「没有独立会话」—— 本文件大部分用例不关心那一块，空数组让它整块不渲染。
+        // 默认「没有独立会话」—— 本文件大部分用例不关心那一块，空数组让它整块不渲染。
         mocks.getWorkspacelessSessions.mockReset().mockResolvedValue({ sessions: [] });
         mocks.writeTabWorkspace.mockReset();
         mocks.clearTabWorkspace.mockReset();
@@ -135,7 +135,7 @@ describe("WorkspacePicker", () => {
         for (const key of Object.keys(mocks.routeQuery)) delete mocks.routeQuery[key];
     });
 
-    it("BL-172: 清掉过期 tab 上下文后再重定向", async () => {
+    it("清掉过期 tab 上下文后再重定向", async () => {
         mocks.tabWorkspaceId.value = "11111111-1111-1111-1111-111111111111";
         mocks.listWorkspaces.mockResolvedValue([]);
 
@@ -149,7 +149,7 @@ describe("WorkspacePicker", () => {
         });
     });
 
-    it("BL-172: 重定向失败时退回列表，不留在 loading", async () => {
+    it("重定向失败时退回列表，不留在 loading", async () => {
         mocks.tabWorkspaceId.value = "11111111-1111-1111-1111-111111111111";
         mocks.replace.mockRejectedValueOnce(new Error("bounced"));
         mocks.listWorkspaces.mockResolvedValue([{ id: NEW_ID, name: "Second" }]);
@@ -188,8 +188,8 @@ describe("WorkspacePicker", () => {
         expect(mocks.push).toHaveBeenCalledWith(`/workbench/${NEW_ID}`);
     });
 
-    // ── BL-540：副标题只在「真的多于一个工作区」时出现 ────────────────────────
-    it("BL-540: 单工作区时不渲染「属于多个工作区」的副标题", async () => {
+    // ── 副标题只在「真的多于一个工作区」时出现 ────────────────────────
+    it("单工作区时不渲染「属于多个工作区」的副标题", async () => {
         mocks.listWorkspaces.mockResolvedValue([{ id: NEW_ID, name: "Only one" }]);
 
         const wrapper = mountPicker();
@@ -220,7 +220,7 @@ describe("WorkspacePicker", () => {
         );
     });
 
-    it("BL-540: 多工作区时保留副标题（正向对照，避免上一条恒真）", async () => {
+    it("多工作区时保留副标题（正向对照，避免上一条恒真）", async () => {
         mocks.listWorkspaces.mockResolvedValue([
             { id: NEW_ID, name: "First" },
             { id: "44444444-4444-4444-4444-444444444444", name: "Second" },
@@ -233,8 +233,8 @@ describe("WorkspacePicker", () => {
         expect(wrapper.text()).toContain("workspacePicker.subtitle");
     });
 
-    // ── PLAN-0614 M2 ─────────────────────────────────────────────────────────
-    it("T3.5-①: 无工作区时渲染空态引导，点击打开创建对话框", async () => {
+    // ── M2 ─────────────────────────────────────────────────────────
+    it("无工作区时渲染空态引导，点击打开创建对话框", async () => {
         mocks.listWorkspaces.mockResolvedValue([]);
 
         const wrapper = mountPicker();
@@ -254,7 +254,7 @@ describe("WorkspacePicker", () => {
         );
     });
 
-    it("T3.5-③: 空态创建成功后刷新列表并进入新工作区", async () => {
+    it("空态创建成功后刷新列表并进入新工作区", async () => {
         mocks.listWorkspaces
             .mockResolvedValueOnce([])
             .mockResolvedValueOnce([
@@ -275,8 +275,8 @@ describe("WorkspacePicker", () => {
         // 选中工作区落到工作区根页；根页属于工作区层级，展示会话索引。
         expect(mocks.push).toHaveBeenCalledWith(`/workbench/${NEW_ID}`);
     });
-    // ── task-169 / F-02：列表页三件套（新建入口 / 搜索 / 空态出口）─────────────
-    it("F-02: 有工作区时 header 也提供「新建工作区」入口；单工作区不显示搜索", async () => {
+    // ── 列表页三件套（新建入口 / 搜索 / 空态出口）─────────────
+    it("有工作区时 header 也提供「新建工作区」入口；单工作区不显示搜索", async () => {
         mocks.listWorkspaces.mockResolvedValue([
             { id: "11111111-1111-1111-1111-111111111111", name: "Only one" },
         ]);
@@ -294,7 +294,7 @@ describe("WorkspacePicker", () => {
         expect(wrapper.find('[data-testid="workspace-picker-search"]').exists()).toBe(false);
     });
 
-    it("F-02: 多工作区时按名称或 ID 过滤列表", async () => {
+    it("多工作区时按名称或 ID 过滤列表", async () => {
         mocks.listWorkspaces.mockResolvedValue([
             { id: "11111111-1111-1111-1111-111111111111", name: "Alpha" },
             { id: "44444444-4444-4444-4444-444444444444", name: "Beta" },
@@ -328,7 +328,7 @@ describe("WorkspacePicker", () => {
         ).toBe(true);
     });
 
-    it("F-02: 搜索无命中给「无匹配」文案与清除搜索出口", async () => {
+    it("搜索无命中给「无匹配」文案与清除搜索出口", async () => {
         mocks.listWorkspaces.mockResolvedValue([
             { id: "11111111-1111-1111-1111-111111111111", name: "Alpha" },
             { id: "44444444-4444-4444-4444-444444444444", name: "Beta" },
@@ -347,8 +347,8 @@ describe("WorkspacePicker", () => {
         expect(wrapper.findAll("li").length).toBe(2);
         expect(wrapper.find('[data-testid="workspace-picker-search-empty"]').exists()).toBe(false);
     });
-    // ── task-38：工作台详情页（用户 2026-11-20 11:32 裁定）────────────────────────
-    it("task-38: 页头用工作台文案，主操作给「新建会话」并复用独立会话对话框", async () => {
+    // ── 工作台详情页（用户 2026-11-20 11:32 裁定）────────────────────────
+    it("页头用工作台文案，主操作给「新建会话」并复用独立会话对话框", async () => {
         mocks.listWorkspaces.mockResolvedValue([{ id: NEW_ID, name: "Only one" }]);
 
         const wrapper = mountPicker();
@@ -373,7 +373,7 @@ describe("WorkspacePicker", () => {
             "true",
         );
 
-        // 建成 → 关对话框并进入该会话；路径由 routes.ts 唯一决定（task-33 改名时本用例不该跟着红）。
+        // 建成 → 关对话框并进入该会话；路径由 routes.ts 唯一决定。
         wrapper.getComponent(StandaloneDialogStub).vm.$emit("created", "sess-1");
         await flushPromises();
         expect(mocks.push).toHaveBeenCalledWith(standaloneChatPath("sess-1"));
@@ -382,7 +382,7 @@ describe("WorkspacePicker", () => {
         );
     });
 
-    // ── task-1132：P2 批 A（F1 / A-02）──────────────────────────────────────
+    // ── P2 批 A（F1 / A-02）──────────────────────────────────────
     it("F1: 工作台容器内同名 CTA 唯一；页头入口叫「新建独立会话」以区别于工作区内新建", async () => {
         mocks.listWorkspaces.mockResolvedValue([{ id: NEW_ID, name: "Only one" }]);
 
@@ -416,7 +416,7 @@ describe("WorkspacePicker", () => {
         expect(card.text()).not.toContain(NEW_ID);
         expect(card.text()).toContain("workspacePicker.roleOwner");
         expect(card.text()).not.toMatch(/\bOWNER\b/);
-        // task-1533：短码口径统一后，断言引用 `shortId()` 本身，不再写死十六进制前 8 位。
+        // 短码口径统一后，断言引用 `shortId` 本身，不再写死十六进制前 8 位。
         // 短码走 i18n 插值（本 spec 的 t 会把参数序列化出来）。
         expect(card.text()).toContain(shortId(NEW_ID));
 
@@ -424,7 +424,7 @@ describe("WorkspacePicker", () => {
         expect(detail.text()).toContain(NEW_ID);
     });
 
-    it("task-38: 最近独立会话过滤已归档、按更新时间降序、最多 5 条，点击可进入", async () => {
+    it("最近独立会话过滤已归档、按更新时间降序、最多 5 条，点击可进入", async () => {
         mocks.listWorkspaces.mockResolvedValue([{ id: NEW_ID, name: "Only one" }]);
         mocks.getWorkspacelessSessions.mockResolvedValue({
             sessions: [
@@ -466,7 +466,7 @@ describe("WorkspacePicker", () => {
         expect(mocks.push).toHaveBeenCalledWith(standaloneChatPath("s-new"));
     });
 
-    it("task-38: 没有独立会话时整块不渲染（不占位、不留空标题）", async () => {
+    it("没有独立会话时整块不渲染（不占位、不留空标题）", async () => {
         mocks.listWorkspaces.mockResolvedValue([{ id: NEW_ID, name: "Only one" }]);
         mocks.getWorkspacelessSessions.mockResolvedValue({ sessions: [] });
 
@@ -478,7 +478,7 @@ describe("WorkspacePicker", () => {
         expect(wrapper.find(`[data-testid="workspace-picker-item-${NEW_ID}"]`).exists()).toBe(true);
     });
 
-    it("task-38: 独立会话请求失败时整块消失，但工作区列表不受影响", async () => {
+    it("独立会话请求失败时整块消失，但工作区列表不受影响", async () => {
         mocks.listWorkspaces.mockResolvedValue([{ id: NEW_ID, name: "Only one" }]);
         mocks.getWorkspacelessSessions.mockRejectedValue(new Error("boom"));
 
@@ -538,11 +538,11 @@ describe("WorkspacePicker", () => {
     });
 
     /**
-     * task-147 / `DSD-1514`：左栏「添加工作区」改为就地开全局对话框后，`?create=1` **仍然是
+     * 左栏「添加工作区」改为就地开全局对话框后，`?create=1` **仍然是
      * 可用深链** —— 它的落点场景是「没有工作区上下文、停在 /workbench 选择面」：守卫不重定向，
      * 选择面就是那一跳的消费者。这条用例钉住「拆掉左栏那条路由跳转，不等于把深链一起废了」。
      */
-    it("task-147: ?create=1 深链在选择面仍能打开创建对话框并抹掉参数", async () => {
+    it("?create=1 深链在选择面仍能打开创建对话框并抹掉参数", async () => {
         mocks.listWorkspaces.mockResolvedValue([]);
         mocks.routeQuery.create = "1";
 

@@ -4,7 +4,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "../ui/colla
 import type { ErrorPresentation } from "../../lib/errorMessages";
 
 /**
- * task-191：task-45 **诊断面**错误块 —— 可读文案 + 错误码（可复制）+ 折叠技术详情
+ *  **诊断面**错误块 —— 可读文案 + 错误码（可复制）+ 折叠技术详情
  * （默认折叠、为空不渲染空壳），与 ToolFacesView 的既有模式逐条同形。
  */
 defineProps<{

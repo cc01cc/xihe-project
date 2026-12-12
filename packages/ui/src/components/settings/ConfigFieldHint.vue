@@ -1,8 +1,8 @@
 <script setup lang="ts">
 /**
- * task-1523: one hint line beside a config field.
+ * one hint line beside a config field.
  *
- * The server's rejection text wins when present (task-1523a: the front end never
+ * The server's rejection text wins when present (: the front end never
  * rewrites or infers a limit). Otherwise the declared range CP sent in
  * `meta[].bounds` is shown verbatim. An empty range renders nothing.
  */

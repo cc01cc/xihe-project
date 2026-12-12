@@ -49,7 +49,7 @@ const props = withDefaults(
          * 本组件读写哪一层 `model-config` 配置（默认身份 `profile`、按模型采样参数、
          * 连接默认模板与按模型绑定）。
          *
-         * <p>task-284（D-1140）：默认 `user` 保持既有挂载不变；实例层显式传 `"instance"`，
+         * <p>：默认 `user` 保持既有挂载不变；实例层显式传 `"instance"`，
          * 于是两层共用<b>同一个组件与同一套数据流</b>，差别只在两处词表（层 / 连接归属三态）。</p>
          *
          * <p>只允许这两个值：`model-config` 域的设置层矩阵里本来就只有 instance / user
@@ -68,7 +68,7 @@ const props = withDefaults(
 
 const emit = defineEmits<{
     /**
-     * task-26：接进设置页离开守卫的**同一套**域级 dirty 通道（`ConfigLayerPanels.onDomainDirty`
+     * 接进设置页离开守卫的**同一套**域级 dirty 通道（`ConfigLayerPanels.onDomainDirty`
      * 聚合表），不是第二套 dirty 状态。本组件只在「按模型采样参数草稿」存在时发 true。
      */
     dirty: [dirty: boolean];
@@ -78,7 +78,7 @@ const { t } = useI18n();
 const { statusLabel, statusClass } = createProviderHubLabels(t);
 
 /**
- * BL-476 L1 pilot: options for the `Select` that replaced the native select
+ *  L1 pilot: options for the `Select` that replaced the native select
  * bound to `form.modelDiscovery`. reka's `SelectValue` can only read
  * labels from items that have been mounted (i.e. after the popup opened once),
  * so the trigger renders its label from this same list through the
@@ -88,28 +88,28 @@ const discoveryOptions = computed<ReturnType<typeof providerHubDiscoveryOptions>
     providerHubDiscoveryOptions(t),
 );
 
-/** F-07：`modelDiscovery` 是 CP 机器值（curated/...），展示必须走同一份选项标签。 */
+/** `modelDiscovery` 是 CP 机器值（curated/...），展示必须走同一份选项标签。 */
 function discoveryLabelOf(mode: ProviderDefinition["modelDiscovery"]): string {
     return discoveryOptionLabelOf(discoveryOptions.value, mode);
 }
 
 const discoveryLabel = computed(() => discoveryLabelOf(form.modelDiscovery));
 
-// PLAN-0523 T3.5: single-source connection list lives in the config store.
+// single-source connection list lives in the config store.
 const configStore = useConfigStore(),
     providers = ref<ProviderDefinition[]>([]),
     connections = computed<ProviderConnection[]>(() => configStore.providerConnections),
     search = ref("");
 
-// PLAN-0523 T3.2: layer-scope default identity (profile) and per-model
+// layer-scope default identity (profile) and per-model
 // sampling params, both read/written on the current scope layer's
 // model-config domain. The default connection is pinned to the top of the
 // list; a stored profile whose connection is no longer visible renders as an
 // amber "kept" entry (drift, spec/ui-surfaces.md S2).
 /**
- * task-284（D-1140）：本组件在用户层与实例层**同一个挂载点**（ConfigLayerPanels 一处 `ProviderHub`）。
+ * 本组件在用户层与实例层**同一个挂载点**（ConfigLayerPanels 一处 `ProviderHub`）。
  * `layer` 由父组件按当前设置层传入，读写都落该层 —— 原来这里硬编码 `"user"`，实例层因此只能挂一个
- * 3 字段面板（D-1140 判定的缺陷原始形态）。
+ * 3 字段面板。
  *
  * 注意两根轴别混：连接自身的 `scope`（ProviderConnection.scope = USER/WORKSPACE/INSTANCE）描述
  * 「这条连接属于谁」，`layer` 描述「这份配置写在哪一层」。
@@ -139,7 +139,7 @@ const loading = ref(false),
 const selectedProvider = ref<ProviderDefinition | null>(null),
     editingConnection = ref<ProviderConnection | null>(null);
 /**
- * PLAN-0622：连接级资源限额由 `ConnectionResourceLimits` 组件收集（它从 `editingConnection`
+ * 连接级资源限额由 `ConnectionResourceLimits` 组件收集（它从 `editingConnection`
  * 初始化并上抛变更），保存时随 PATCH 合并；`null` = 还没收到组件值（新建连接时为 null）。
  */
 const resourceLimits = ref<{
@@ -195,7 +195,7 @@ const credentialsLoading = ref(false);
 const credentialsError = ref("");
 const verifyingForm = ref(false);
 const verifyTimeouts = createVerifyTimeoutWatcher();
-// PLAN-0505: 删除走「预览 → 二次确认（展示数量）→ 删除 → 回显」流。
+// 删除走「预览 → 二次确认（展示数量）→ 删除 → 回显」流。
 const deleteTarget = ref<ProviderConnection | null>(null),
     deleteImpact = ref<DeleteImpact | null>(null),
     deleteImpactLoading = ref(false),
@@ -240,10 +240,10 @@ const formTemplates = computed(() =>
             item.apiTypeVersion === formType.value?.version,
     ),
 );
-// PLAN-0523 T3.2: in-place default identity + per-model sampling params.
+// in-place default identity + per-model sampling params.
 /**
- * task-385（D-1233）：保存 profile 时连接未就绪 / ghost ⇒ **inline 警示，不阻断保存**。
- * 纯前端判据（D-1203：不加 HTTP warning 字段、服务端行为不变）；两个写 profile 的入口
+ * 保存 profile 时连接未就绪 / ghost ⇒ **inline 警示，不阻断保存**。
+ * 纯前端判据；两个写 profile 的入口
  * （setAsDefault / saveModelParams）成功后按「当前 profile + 可见连接列表」重算。
  * 判据②：READY 连接保存 ⇒ 重算为 null ⇒ 无警示；判据③：可关闭，且不禁用任何后续操作。
  */
@@ -457,15 +457,15 @@ const {
 });
 
 /**
- * 一条连接下可用于对话的模型名。**task-284（D-1140 同构判据）：改为委托唯一口径**
- * `providerConnectionService.chatModelNamesOf`（task-401 抽出，`AgentModelBindingFields` 已在用，
+ * 一条连接下可用于对话的模型名。**：改为委托唯一口径**
+ * `providerConnectionService.chatModelNamesOf`（抽出，`AgentModelBindingFields` 已在用，
  * 且有专门 spec `providerConnectionService.chatModels.spec.ts` 钉住）。此前本组件持一份**逐字同逻辑的副本**，
  * 该 helper 的注释里就写着「迁移到本 helper 是后续项」—— 同构判据要的是「同一套数据流」，
  * 两份副本迟早漂（例如目录校验或 manual 回落条件改一处忘另一处）。行为不变：入参仍是本组件的
  * `modelCatalogs`（`GET /models` 的 providers 映射），只是算法不再重复实现。
  */
 /**
- * 连接归属层的展示文案（三态）。task-284 之前只有 WORKSPACE/USER 两态，且实例层的连接在 mock 里是小写
+ * 连接归属层的展示文案（三态）。 之前只有 WORKSPACE/USER 两态，且实例层的连接在 mock 里是小写
  * `"instance"` ⇒ 落到 else 分支被渲染成「User」。词表唯一来源是 `ProviderScope`，这里穷举它，
  * 未知名不再静默降级成「个人」。
  */
@@ -558,7 +558,7 @@ const {
 </script>
 
 <template>
-    <!-- task-1457：外层 ModelProviderPartition 已提供唯一卡片框与分节标题，这里只渲染内容。 -->
+    <!-- 外层 ModelProviderPartition 已提供唯一卡片框与分节标题，这里只渲染内容。 -->
     <section data-testid="provider-hub" class="space-y-6">
         <div v-if="loading" class="py-10 text-center text-sm text-muted-foreground">
             {{ t("settings.providerHub.loading") }}
@@ -570,7 +570,7 @@ const {
                     class="flex flex-1 items-center gap-2.5 rounded-lg border bg-background px-3.5 py-2.5"
                 >
                     <Search class="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-                    <!-- task-794: a placeholder is not an accessible name. Keep a real label
+                    <!-- a placeholder is not an accessible name. Keep a real label
                          (sr-only) plus an explicit aria-label so AX cannot read an empty textbox. -->
                     <span class="sr-only">{{ t("settings.providerHub.searchLabel") }}</span>
                     <input
@@ -592,7 +592,7 @@ const {
                 </button>
             </div>
 
-            <!-- D-2034：MVP 只有“跟随系统 / 直连”两档，按连接配置；这里给出 IA 级说明，
+            <!-- MVP 只有“跟随系统 / 直连”两档，按连接配置；这里给出 IA 级说明，
                  避免把实例页的 Node 运行时下载代理误当成全局出网代理。 -->
             <p
                 data-testid="provider-proxy-egress-note"
@@ -611,9 +611,9 @@ const {
                 <span class="mr-auto">{{
                     t("settings.providerHub.needsKeyBanner", { count: needsKeyConnections.length })
                 }}</span>
-                <!-- task-1401（P1）：改前这块是**纯文本**（零交互控件）⇒ 用户被通知「有 N 条要配」
+                <!-- 改前这块是**纯文本**（零交互控件）⇒ 用户被通知「有 N 条要配」
                      但既不知道是哪条、也不知道要点进右侧详情卡的凭据区才有按钮。
-                     task-1464：出口改为选中第一条缺凭据连接并滚动/聚焦详情凭据块，
+                     出口改为选中第一条缺凭据连接并滚动/聚焦详情凭据块，
                      已选中该连接时也执行同样的定位与聚焦。 -->
                 <button
                     v-if="!props.readonly"
@@ -626,7 +626,7 @@ const {
                 </button>
             </div>
 
-            <!-- task-385（D-1233）：inline 警示不阻断 —— 保存已成功，这里只说明「现在解析不了」。
+            <!-- inline 警示不阻断 —— 保存已成功，这里只说明「现在解析不了」。
                  配色沿用本组件既有 amber 提示块（drift/kept 同族），不引入第二套设计语言。 -->
             <Alert
                 v-if="profileWarning"

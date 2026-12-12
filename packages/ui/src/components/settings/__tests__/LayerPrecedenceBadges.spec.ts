@@ -6,7 +6,7 @@ import { i18n } from "../../../i18n";
 import { SETTINGS_LAYERS } from "../../../lib/settingsIa";
 
 /**
- * PLAN-0766 T3.2：四层徽标必须同时画「工作区 / 工作区默认 / 个人 / 实例」并标注当前层，
+ * 四层徽标必须同时画「工作区 / 工作区默认 / 个人 / 实例」并标注当前层，
  * 且给出覆盖顺序说明 —— 只画当前层等于让用户看不出「这条默认值会被谁覆盖」。
  */
 describe("LayerPrecedenceBadges", () => {
@@ -45,7 +45,7 @@ describe("LayerPrecedenceBadges", () => {
         });
         const text = wrapper.text();
         expect(text).toContain("生效顺序");
-        // task-1436 起长说明只在点击 ⓘ 后展开；折叠态只保留徽标行。
+        // 长说明只在点击 ⓘ 后展开；折叠态只保留徽标行。
         await wrapper.get('[aria-label="生效顺序说明"]').trigger("click");
         await nextTick();
         const expanded = wrapper.text();

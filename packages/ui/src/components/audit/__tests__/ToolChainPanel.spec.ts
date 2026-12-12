@@ -21,7 +21,7 @@ function mountPanel(entries: AuditEntry[] = [], loading = false) {
     });
 }
 
-describe("ToolChainPanel (task-2229)", () => {
+describe("ToolChainPanel", () => {
     it("renders search, load, call and reject with countable kinds", () => {
         const wrapper = mountPanel([
             entry({

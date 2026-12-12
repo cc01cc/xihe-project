@@ -71,7 +71,7 @@ afterEach(() => {
     vi.useRealTimers();
 });
 
-describe("CredentialRevealDialog (PLAN-0498 T3.1)", () => {
+describe("CredentialRevealDialog", () => {
     it("reveals once after step-up and auto-hides after the countdown", async () => {
         vi.useFakeTimers();
         mockedApi.revealCredential.mockResolvedValue({

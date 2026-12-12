@@ -7,7 +7,7 @@ import { i18n } from "../../../i18n";
 import { useConfigStore } from "../../../stores/config";
 
 /**
- * task-31 接线面：实例层的「个人覆盖」徽标**数据从哪来**。
+ *  接线面：实例层的「个人覆盖」徽标**数据从哪来**。
  *
  * 面板自己的派生规则见 ConfigDomainPanel.userOverride.spec.ts；这里只锁一件事 ——
  * 父组件确实把「当前查看者 user 层的同域条目」传下去了，且三种失配都不传（undefined）。
@@ -76,7 +76,7 @@ function panelProps(wrapper: Awaited<ReturnType<typeof mountPanels>>["wrapper"])
         | undefined;
 }
 
-describe("ConfigLayerPanels 把 user 层条目下发给实例层（task-31 接线）", () => {
+describe("ConfigLayerPanels 把 user 层条目下发给实例层", () => {
     beforeEach(() => {
         vi.restoreAllMocks();
     });

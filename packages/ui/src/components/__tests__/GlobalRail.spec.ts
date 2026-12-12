@@ -58,7 +58,7 @@ vi.mock("vue-router", () => ({
     createWebHistory: () => ({}),
     useRouter: () => ({
         push: pushSpy,
-        // task-11：rail 不再派生工作区面板项（`useWorkspaceNav` 已从 GlobalRail 摘除），
+        // rail 不再派生工作区面板项（`useWorkspaceNav` 已从 GlobalRail 摘除），
         // 这两条记录只剩「不用的桩也不许留下假证据」意义 —— 保留 `getRoutes` / `resolve`
         // 是因为同一份 mock 也被其它 spec 复用（vue-router 的模块级 mock 是文件级的）。
         getRoutes: () => mockRouteRecords,
@@ -110,7 +110,7 @@ function railState(wrapper: ReturnType<typeof mount>): string | null {
 }
 
 /**
- * footer 里**三个相关控件**的 DOM 顺序（task-214）。只取这三个 id 而不是整个
+ * footer 里**三个相关控件**的 DOM 顺序。只取这三个 id 而不是整个
  * `[data-testid]` 列表：`GlobalRailModule` 内部还渲染了自己的 testid
  * （`global-rail-menu-settings`），把它算进来会让断言在「模块内部结构变了」时假红 ——
  * 本卡要证明的是**这三者的先后**，不是 footer 里恰好只有三项。
@@ -141,15 +141,14 @@ beforeEach(() => {
     routeState.path = "/workbench/ws-1";
 });
 
-describe("GlobalRail (PLAN-0762 T2.1/T2.3/T2.4)", () => {
-    it("主区 = 工作台 → 资源；footer = 消息 → 设置 → 登出（D-933 + PLAN-0772 第三入口）", async () => {
+describe("GlobalRail", () => {
+    it("主区 = 工作台 → 资源；footer = 消息 → 设置 → 登出", async () => {
         patchAuth(true); // 即便管理员：D-933 —— 管理按钮已直接移除，不设替代入口。
         const wrapper = await mountRail();
         expect(wrapper.find('[data-testid="global-rail"]').exists()).toBe(true);
-        // PLAN-0772 M2 起主区**不再只有工作台**：资源是第三个顶层入口。
-        // （本用例原名为 "workbench only in the main area"，PLAN-0772 之后那句话已是假话 ⇒ task-293 改掉。）
+        //  M2 起主区**不再只有工作台**：资源是第三个顶层入口。
         // `dc3603db6`（组织成员页）又加了 `org-members` 模块，但本断言没跟着改 ⇒ 本文件在 HEAD 上
-        // 就红（"主区只有两项"是过期事实）。task-259 同批修正：顺序 = GLOBAL_MODULES 的声明序。
+        // 就红（"主区只有两项"是过期事实）。 同批修正：顺序 = GLOBAL_MODULES 的声明序。
         const main = wrapper.get('[data-testid="global-rail"] [data-slot="sidebar-content"]');
         expect(
             main
@@ -160,7 +159,7 @@ describe("GlobalRail (PLAN-0762 T2.1/T2.3/T2.4)", () => {
             "global-rail-module-calendar",
             "global-rail-module-org-members",
             "global-rail-module-resources",
-            // task-11（D-1220 ③ 回退）：自动化任务从工作区面板项回退成实例级模块，落 content 区末位。
+            // 自动化任务从工作区面板项回退成实例级模块，落 content 区末位。
             "global-rail-module-scheduled-tasks",
         ]);
         expect(wrapper.get('[data-testid="global-rail-module-workbench"]').text()).toContain(
@@ -169,7 +168,7 @@ describe("GlobalRail (PLAN-0762 T2.1/T2.3/T2.4)", () => {
         expect(wrapper.get('[data-testid="global-rail-module-resources"]').text()).toContain(
             "资源",
         );
-        // 消息与设置一起收在 footer，设置居登出上方（D-933）；消息居设置上方。
+        // 消息与设置一起收在 footer，设置居登出上方；消息居设置上方。
         const footer = wrapper.get('[data-testid="global-rail"] [data-slot="sidebar-footer"]');
         expect(
             footer
@@ -196,7 +195,7 @@ describe("GlobalRail (PLAN-0762 T2.1/T2.3/T2.4)", () => {
     });
 
     /**
-     * task-214（Lead 裁定）：footer 里**动作项**（设置 / 退出登录）与**框架控件**（收起/展开）
+     * footer 里**动作项**（设置 / 退出登录）与**框架控件**（收起/展开）
      * 不许混排 —— 收起属于「栏的边界」，必须贴最底。
      *
      * <p>判据用 **DOM 顺序**（`[data-testid]` 序列）而不是坐标：jsdom 没有布局，坐标只会
@@ -205,7 +204,7 @@ describe("GlobalRail (PLAN-0762 T2.1/T2.3/T2.4)", () => {
      */
     it("footer 顺序：动作组（消息 → 设置 → 登出）在上，收起控件贴最底（折起/展开两态同构）", async () => {
         patchAuth();
-        // task-2165：工作台模块隐藏 rail 收起键，这条顺序断言读非工作台模块。
+        // 工作台模块隐藏 rail 收起键，这条顺序断言读非工作台模块。
         routeState.path = "/settings/instance/model-config";
         const wrapper = await mountRail();
         // 折起态（默认 56px 图标栏）
@@ -229,7 +228,7 @@ describe("GlobalRail (PLAN-0762 T2.1/T2.3/T2.4)", () => {
         await toggle.trigger("click");
         await flushPromises();
         expect(railState(wrapper)).toBe("expanded");
-        // task-2165 / WUI-008：rail 的收起键只说「全局导航」，不得与会话面板
+        // rail 的收起键只说「全局导航」，不得与会话面板
         // 的「收起导航面板 · 会话面板」同词。
         const expandedToggle = wrapper.get('[data-testid="global-rail-toggle"]');
         expect(expandedToggle.attributes("aria-label")).toBe("收起全局导航");
@@ -243,7 +242,7 @@ describe("GlobalRail (PLAN-0762 T2.1/T2.3/T2.4)", () => {
         ]);
     });
 
-    it("工作台模块仍渲染全局 rail 收起键（task-2198 / WUI-010）", async () => {
+    it("工作台模块仍渲染全局 rail 收起键", async () => {
         patchAuth();
         routeState.path = "/workbench/ws-1/session/s-1";
         const wrapper = await mountRail();
@@ -266,17 +265,17 @@ describe("GlobalRail (PLAN-0762 T2.1/T2.3/T2.4)", () => {
     });
 
     /**
-     * task-224（用户 2026-11-13 直述「展开全局导航栏后，左上角的 LOGO 不用移动位置」）：
+     *
      * logo 槽位原来写 `self-center` —— 那句「天然居中 (56 − 28) / 2 = 14」只对**折起态**成立；
      * 展开态栏宽 192px，`self-center` 是「居中于当前宽度」⇒ logo 右移 (192 − 56) / 2 = 68px。
      * 改成固定左内距 `ml-3.5`（= 3.5 个单位 × `--spacing`；4px 栅格起为 14px）+ `self-start`。
-     * 判据是「两态同 x」，不依赖 `--spacing` 的具体值 —— D-1842 改栅格后同一类名仍满足判据。
+     * 判据是「两态同 x」，不依赖 `--spacing` 的具体值 —— 改栅格后同一类名仍满足判据。
      *
-     * <p>为什么断言落在 class 而不落在坐标：jsdom 没有布局，`getBoundingClientRect()` 恒 0
-     * ⇒ 坐标断言恒真（假绿）。这里只证明**决定位置的类被换掉了**，真实 x 由 task-224 卡面的
+     * <p>为什么断言落在 class 而不落在坐标：jsdom 没有布局，`getBoundingClientRect` 恒 0
+     * ⇒ 坐标断言恒真（假绿）。这里只证明**决定位置的类被换掉了**，真实 x 由 卡面的
      * 1920 双态截图读数承担：两态 x 相同；反证 = 换回 `self-center` ⇒ 展开态右移 68px。</p>
      */
-    it("logo 用固定左内距（两态同 x），不用 self-center（task-224）", async () => {
+    it("logo 用固定左内距（两态同 x），不用 self-center", async () => {
         patchAuth();
         const wrapper = await mountRail();
         const logo = wrapper.get('[data-testid="global-rail-logo"]');
@@ -285,7 +284,7 @@ describe("GlobalRail (PLAN-0762 T2.1/T2.3/T2.4)", () => {
         expect(classes).toContain("self-start");
         expect(classes).toContain("ml-3.5");
         // 本卡不改这些（`size-8` = 32px、`my-2` = 上下各 8px，4px 栅格）：写进断言是为了
-        // 让「顺手改样式」当场红。D-1842 前这两者是 28px / 7px，值随栅格变、类名不变。
+        // 让「顺手改样式」当场红。 前这两者是 28px / 7px，值随栅格变、类名不变。
         expect(classes).toContain("size-8");
         expect(classes).toContain("my-2");
         // 两态都只有这一个 logo 槽位（展开态不渲染第二份）。
@@ -301,18 +300,17 @@ describe("GlobalRail (PLAN-0762 T2.1/T2.3/T2.4)", () => {
         await flushPromises();
 
         expect(railState(wrapper)).toBe("expanded");
-        // 双态持久化口径随 task-189（0126ef771，2026-11-13）改成状态对象 `xihe-global-rail`
+        // 双态持久化口径随 （0126ef771，2026-11-13）改成状态对象 `xihe-global-rail`
         // = `{ open, width }`；旧布尔键 `xihe-global-rail-open` 只作一次性迁移输入、随后清除。
-        // （本条与 task-214 的 footer 移位无关：旧断言写的是**迁移前**的键 ⇒ 自 task-189 起一直红。）
         expect(JSON.parse(localStorage.getItem("xihe-global-rail") ?? "{}").open).toBe(true);
         expect(localStorage.getItem("xihe-global-rail-open")).toBeNull();
-        // 独立 key；绝不写全局布局键 xihe-layout-global（T2.4 防串味）。
+        // 独立 key；绝不写全局布局键 xihe-layout-global。
         expect(localStorage.getItem("xihe-layout-global")).toBeNull();
     });
 
     it("restores the persisted expanded state on the next mount", async () => {
         patchAuth();
-        // 同 task-189 口径：新键是 `{ open, width }`。种子必须写新键 —— 写旧布尔键时
+        // 同 口径：新键是 `{ open, width }`。种子必须写新键 —— 写旧布尔键时
         // `useStorage` 会先落默认值、迁移逻辑随即因「新键已存在」放弃迁移 ⇒ 永远读不到。
         localStorage.setItem("xihe-global-rail", JSON.stringify({ open: true, width: 288 }));
         useGlobalRailState().value = { open: true, width: 288 };
@@ -399,14 +397,14 @@ describe("GlobalRail (PLAN-0762 T2.1/T2.3/T2.4)", () => {
         expect(pushSpy).toHaveBeenLastCalledWith("/login");
     });
 
-    it("marks the active module; config-locks/presets count as settings after D-933", async () => {
+    it("marks the active module; config-locks/presets count as settings", async () => {
         patchAuth(true);
         routeState.path = "/settings/instance/logging";
         const wrapper = await mountRail();
         expect(
             wrapper.get('[data-testid="global-rail-module-settings"]').attributes("data-active"),
         ).toBe("true");
-        // D-933 回归守卫：config-locks 不再有独立 admin 态，归设置模块激活。
+        //  回归守卫：config-locks 不再有独立 admin 态，归设置模块激活。
         routeState.path = "/settings/config-locks";
         const wrapperLocks = await mountRail();
         expect(
@@ -428,7 +426,7 @@ describe("GlobalRail (PLAN-0762 T2.1/T2.3/T2.4)", () => {
     });
 
     /**
-     * task-30（ui-2 自审 batch-1 的 S/D 维，四页复现的 P0）：折叠态（`collapsible=icon`）下
+     * 折叠态（`collapsible=icon`）下
      * 模块标签的 `<span>` 是 `display:none` ⇒ 这一排 icon-only 按钮**没有可访问名**
      * （`readings/verify.json` 里 `ariaSnapshot` 五个全是 `- button`），违反 WCAG 4.1.2。
      *
@@ -437,9 +435,9 @@ describe("GlobalRail (PLAN-0762 T2.1/T2.3/T2.4)", () => {
      * 而展开态若写成别的值就会和可见文本打架（读屏念两遍/念错）。`tooltip` 不算名字 ——
      * 退出登录按钮在改前一直带 `tooltip`，`ariaSnapshot` 仍是 `- button`，这就是反例。</p>
      */
-    it("折叠态 icon-only 按钮都有可访问名，展开态不变（task-30 / WCAG 4.1.2）", async () => {
+    it("折叠态 icon-only 按钮都有可访问名，展开态不变", async () => {
         patchAuth();
-        // task-2165：工作台模块内 rail 收起键由侧栏承担，rail 只保留折叠态
+        // 工作台模块内 rail 收起键由侧栏承担，rail 只保留折叠态
         // 的展开入口；本用例读的是名字，不能落在「展开后整键消失」的路由。
         routeState.path = "/settings/instance/model-config";
         const wrapper = await mountRail();
@@ -474,7 +472,7 @@ describe("GlobalRail (PLAN-0762 T2.1/T2.3/T2.4)", () => {
 
     it("rail 模块、登出与折叠按钮都有 token 焦点环（P1-07）", async () => {
         patchAuth();
-        // task-2165：工作台模块隐藏 rail 收起键，这里测非工作台模块的完整入口集。
+        // 工作台模块隐藏 rail 收起键，这里测非工作台模块的完整入口集。
         routeState.path = "/settings/instance/model-config";
         const wrapper = await mountRail();
         const controls = wrapper.findAll(
@@ -495,11 +493,11 @@ describe("GlobalRail (PLAN-0762 T2.1/T2.3/T2.4)", () => {
 });
 
 /**
- * task-1400 M4：图标列纵向间距实测为 0（pitch 32 = 高 32 + gap 0）⇒ 命中区相贴。
+ * 图标列纵向间距实测为 0（pitch 32 = 高 32 + gap 0）⇒ 命中区相贴。
  * 这里钉住的是一条**结构契约**：每个 `SidebarMenu` 带纵向 gap；同时横向的 56px 等式由
  * `SidebarGroup` 的 `p-3` 保证，任何把左右内距改小的"修间距"都会先在这里红。
  */
-describe("GlobalRail — 图标列纵向间距（task-1400 M4）", () => {
+describe("GlobalRail — 图标列纵向间距", () => {
     it("每个顶层 SidebarMenu 有 gap-2（不再是 gap-0），SidebarGroup 仍保留 p-3", async () => {
         const wrapper = await mountRail();
         const menus = wrapper.findAll('[data-slot="sidebar-menu"]');
@@ -525,24 +523,24 @@ describe("GlobalRail — 图标列纵向间距（task-1400 M4）", () => {
 });
 
 /**
- * task-11（`D-1220` ③ **部分回退**）：rail 不再渲染工作区面板组。自动化任务改成**实例级模块**
+ * rail 不再渲染工作区面板组。自动化任务改成**实例级模块**
  * （`lib/globalModules.ts` 第五项 + 顶层 `/scheduled-tasks` 页），入口不再随工作区上下文
  * 出现/消失 —— 旧形态在无工作区时整组消失，等于同一功能有两种可见性。
  *
  * 三条判据（正向断言，不是「找不到就算过」）：
  * ① 模块行是 rail **唯一**的入口族，且行数/顺序/标签名逐条对齐（数字基线带名字，
- *    加一个模块或改一个标签都会红，而不是只比个数）；
+ *  加一个模块或改一个标签都会红，而不是只比个数）；
  * ② 面板组 testid 族（`global-rail-panels` / `global-rail-panel-*`）在任何上下文都不存在；
  * ③ 有工作区上下文也不还原面板项（否则「回退」只回退了一半）。
  */
-describe("GlobalRail renders modules only (task-11 / D-1220 ③ 回退)", () => {
+describe("GlobalRail renders modules only", () => {
     /** 模块行的带名基线：testid → 收起态 aria-label（名来自 i18n，不是硬编码中文）。 */
     const MODULE_ROW_BASELINE: ReadonlyArray<readonly [string, string]> = [
         ["global-rail-module-workbench", "工作台"],
         ["global-rail-module-calendar", "日历"],
         ["global-rail-module-org-members", "组织成员"],
         ["global-rail-module-resources", "资源"],
-        // task-11：第五个模块的标签复用 `workspaceNav.scheduledTasks`（值「自动化任务」未动）。
+        // 第五个模块的标签复用 `workspaceNav.scheduledTasks`（值「自动化任务」未动）。
         ["global-rail-module-scheduled-tasks", "自动化任务"],
         ["global-rail-module-notifications", "消息"],
         ["global-rail-module-settings", "设置"],
@@ -581,12 +579,12 @@ describe("GlobalRail renders modules only (task-11 / D-1220 ③ 回退)", () => 
 });
 
 /**
- * task-84（rail 可寻址 + 可跳过）与 task-89（标签唯一性）：HEAD 里这两段挂在「工作区面板组」
- * describe 之下，但它们与面板项无关；task-11 回退会把面板组整段删掉，所以单独起一个 describe，
+ * （rail 可寻址 + 可跳过）与 （标签唯一性）：HEAD 里这两段挂在「工作区面板组」
+ * describe 之下，但它们与面板项无关； 回退会把面板组整段删掉，所以单独起一个 describe，
  * 免得删那一段时顺带把这两段带走（也就不会再出现「删功能顺手删掉别的守卫」）。
  */
-describe("GlobalRail landmarks and label uniqueness (task-84 / task-89)", () => {
-    // task-84（rail 可寻址 + 可跳过）与 task-89（标签唯一性）的行为断言。
+describe("GlobalRail landmarks and label uniqueness", () => {
+    // （rail 可寻址 + 可跳过）与 （标签唯一性）的行为断言。
     // monitor 报的是「源码变更未伴配对测试」：本文件在 HEAD 里有，但一条也没测这两件事。
     it("rail 是可寻址的 navigation 地标，且 skip-link 是第一个可交互元素", async () => {
         patchAuth(true);
@@ -600,8 +598,8 @@ describe("GlobalRail landmarks and label uniqueness (task-84 / task-89)", () => 
         expect(wrapper.findAll('[role="complementary"]')).toHaveLength(0);
         expect(wrapper.findAll("aside")).toHaveLength(0);
         // ③ 可跳过：DOM 序里第一个可聚焦元素就是 skip-link，且指向 main 的锚点。
-        //    「Enter 后焦点真的落进 main」jsdom 证不了（不实现 fragment 导航）——
-        //    那一半由真栈探针承担：evidence/…-task84…/landmarks 的 焦点是main 读数。
+        //  「Enter 后焦点真的落进 main」jsdom 证不了（不实现 fragment 导航）——
+        //  那一半由真栈探针承担：evidence/…-…/landmarks 的 焦点是main 读数。
         const focusable = wrapper.findAll(
             "a[href], button:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex='-1'])",
         );

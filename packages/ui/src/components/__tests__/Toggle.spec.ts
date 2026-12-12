@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import { Toggle } from "../ui/toggle";
 
-/** PLAN-0697 contract: pressed state is machine readable, disabled propagates, variants apply. */
+/**  contract: pressed state is machine readable, disabled propagates, variants apply. */
 function mountToggle(props: Record<string, unknown> = {}) {
     return mount(Toggle, { props, slots: { default: "Bold" } });
 }

@@ -5,13 +5,13 @@ import { i18n } from "../../../i18n";
 import BackToChatButton from "../BackToChatButton.vue";
 
 /**
- * task-36 ②：「返回聊天」的两条路径。
+ * 「返回聊天」的两条路径。
  *
  * 判据来自卡片：从聊天进设置再点返回，**不能**每次都 push 一条新历史（否则浏览器后退键要按很多下）；
  * 但控件文案承诺的是「返回聊天」，所以上一条历史不是聊天/工作区时（直链进入、或刚在设置区里横跳），
  * 必须直接 push 到聊天，而不是退回上一个设置页。
  *
- * <p><b>task-40（H-07）加钉两条</b>：①这个控件是**导航**，渲染结果必须是真实 `<a href>`
+ * <p><b>（H-07）加钉两条</b>：①这个控件是**导航**，渲染结果必须是真实 `<a href>`
  * （中键/右键/⌘-click 才能开新标签）——只断言"点了会跳"测不出这件事，因为原生 button 也能跳；
  * ②带修饰键或非主键的点击**不许**被我们拦（拦了就等于把刚恢复的原生能力又收回去）。</p>
  */
@@ -76,7 +76,7 @@ beforeEach(() => {
     sessionState.workspaceId = "ws-1";
 });
 
-describe("BackToChatButton history handling (task-36 ②)", () => {
+describe("BackToChatButton history handling", () => {
     it("uses router.back() when the previous entry is the chat page (no history pile-up)", async () => {
         routerState.back = "/workbench/ws-1/session/s-1";
         const wrapper = mountButton();
@@ -119,7 +119,7 @@ describe("BackToChatButton history handling (task-36 ②)", () => {
     });
 });
 
-describe("BackToChatButton 是链接不是按钮（task-40 / H-07）", () => {
+describe("BackToChatButton 是链接不是按钮", () => {
     it("渲染真实 <a href>（中键 / 右键 / ⌘-click 开新标签的前提）", () => {
         const wrapper = mountButton();
         const link = wrapper.get('[data-testid="settings-back-to-chat"]');
@@ -160,7 +160,7 @@ describe("BackToChatButton 是链接不是按钮（task-40 / H-07）", () => {
         expect(backSpy).not.toHaveBeenCalled();
     });
 
-    it("普通左键仍走 SPA 历史语义（preventDefault + 既有 task-36 ② 判定不变）", async () => {
+    it("普通左键仍走 SPA 历史语义", async () => {
         routerState.back = "/workbench/ws-1";
         const wrapper = mountButton();
 

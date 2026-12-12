@@ -101,7 +101,7 @@ beforeEach(() => {
     });
 });
 
-describe("AgentTemplatesPanel table-driven read face (task-2073)", () => {
+describe("AgentTemplatesPanel table-driven read face", () => {
     it("lists rows from getAgentTemplates and exposes all required columns", async () => {
         const wrapper = await mountPanel();
 
@@ -285,7 +285,7 @@ describe("AgentTemplatesPanel table-driven read face (task-2073)", () => {
     });
 });
 
-describe("AgentTemplatesResourceView composition (task-2199)", () => {
+describe("AgentTemplatesResourceView composition", () => {
     it("reaches the real detail drawer through the resource host", async () => {
         const pinia = createPinia();
         setActivePinia(pinia);

@@ -20,7 +20,7 @@ import { readTabWorkspaceId } from "../../../lib/workspaceContext";
 import type { CredentialOwnerType, CredentialSummary } from "../../../types";
 
 /**
- * PLAN-0752 T4.2：**按层收窄的凭据面板**。
+ * **按层收窄的凭据面板**。
  *
  * <p>凭据后端只有 `owner_type ∈ {USER, WORKSPACE}` 两档（`V63__credential_core.sql:37`
  * 的 CHECK 约束），所以同一份面板在用户层（默认，不带 scope = 我可见的全部）与工作区层
@@ -36,7 +36,7 @@ const { t } = useI18n(),
     auth = useAuthStore();
 
 /**
- * PLAN-0752 T4.4：凭据页**不是**整页 403 —— 列表在 CP 侧没有 atom（只按归属收窄，
+ * 凭据页**不是**整页 403 —— 列表在 CP 侧没有 atom（只按归属收窄，
  * `CredentialController:57-58`），整页拒绝会骗人。有 atom 的是**写操作**：注册需要
  * `credential_manage@credential:*`（`CredentialAdminService:265-286`）。所以这里把 403 语义
  * 落在「新建」这个动作上：没被授予就换成 403 说明，而不是给一个点了必然 403 的按钮。
@@ -44,7 +44,7 @@ const { t } = useI18n(),
 const canManage = computed(() => auth.hasInstanceAtom("credential_manage"));
 
 /**
- * task-228：详情链接要落在**本面板正在渲染的那一层**（`ownerType` 不传 = 服务端默认的用户层）。
+ * 详情链接要落在**本面板正在渲染的那一层**（`ownerType` 不传 = 服务端默认的用户层）。
  * 层不在这里二次判定 —— `ResourceDetailLink` 只负责把 (资源, 层, pk) 拼成 URL。
  */
 const detailLayer = computed(() => props.ownerType ?? "USER");
@@ -55,7 +55,7 @@ const scopeNote = computed(() =>
 );
 
 /**
- * task-239：WORKSPACE 层的 `ownerId` 从**既有层上下文入口**取 —— `readTabWorkspaceId()`
+ * WORKSPACE 层的 `ownerId` 从**既有层上下文入口**取 —— `readTabWorkspaceId`
  * （`lib/workspaceContext.ts:33`，sessionStorage 键 `xihe-workspace`）。唯一产品挂载点
  * `views/resources/CredentialsResourceView.vue:21` 用的就是同一个函数 ⇒ 两处取值必然同源，
  * 不自造「全局当前工作区」。不传 = 服务端默认（用户层）；INSTANCE 层不在这里
@@ -67,8 +67,7 @@ function workspaceIdForLoad(): string | undefined {
 }
 
 /**
- * 本面板唯一发列表请求的入口。缺工作区上下文时 store 置 `scopeMissing` 且**不发请求**
- * （缺 `ownerId` 的 WORKSPACE 请求在 CP 侧恒 403，`task-237` 真栈实测）。
+ * 本面板唯一发列表请求的入口。缺工作区上下文时 store 置 `scopeMissing` 且**不发请求**。
  */
 function loadCurrent(): Promise<void> {
     return store.load(props.ownerType, workspaceIdForLoad());
@@ -97,18 +96,18 @@ function openLink(credential: CredentialSummary) {
     activeDialog.value = "link";
 }
 
-/** PLAN-0498: bind/unbind keeps the detail dialog open — refresh the list only.
+/** bind/unbind keeps the detail dialog open — refresh the list only.
  *  Deletion closes the detail dialog itself (the detail emits `close` after `changed`). */
 function refreshAfterChange() {
     void loadCurrent();
 }
 
 /**
- * task-189（P1-1）：刷新必须「真的重发 + 有可见反馈」。store.load 本身会重新请求，
+ * 刷新必须「真的重发 + 有可见反馈」。store.load 本身会重新请求，
  * 这里补上成功/失败两种 toast —— 旧版失败时页面只是把同一条 404 原样再画一遍，
  * 用户看不出刷新到底有没有发生。
  *
- * task-239：缺工作区上下文时不重发、也不弹任何 toast —— **静默只对 toast 成立，对屏幕不成立**：
+ * 缺工作区上下文时不重发、也不弹任何 toast —— **静默只对 toast 成立，对屏幕不成立**：
  * 屏幕上那块 `credentials-workspace-missing` 已经解释「为什么没有列表」。
  */
 async function refresh() {
@@ -139,7 +138,7 @@ function ownerLabel(credential: CredentialSummary): string {
 
 onMounted(async () => {
     await auth.ensureSelfPermissions();
-    // PLAN-0772 M2 / Lead 2026-11-12 裁定 a：**先判权限再判错误**。没有 `credential_manage` 时不再发
+    //  M2 / Lead 2026-11-12 裁定 a：**先判权限再判错误**。没有 `credential_manage` 时不再发
     // 列表请求 —— 否则同一件事会出现两遍（「权限不足」403 卡片 + 「无法加载凭据列表」错误条），
     // 用户会以为后端坏了（实测见 `.tmp/xh/shots-188/01-credentials-user.png`）。
     if (!canManage.value) return;
@@ -154,7 +153,7 @@ onMounted(async () => {
                 <p class="mb-1 text-xs tracking-widest text-muted-foreground">
                     {{ t("settings.eyebrow.credentials") }}
                 </p>
-                <!-- task-189（P1-2）：页面标题是 h2；层标题（settings-layer-title）才是唯一 h1。 -->
+                <!-- 页面标题是 h2；层标题（settings-layer-title）才是唯一 h1。 -->
                 <h2 data-testid="settings-page-title" class="text-xl font-semibold tracking-tight">
                     {{ t("credentials.heading") }}
                 </h2>
@@ -198,7 +197,7 @@ onMounted(async () => {
             <SettingsPermissionGate variant="atom-denied" atom="credential_manage" />
         </div>
 
-        <!-- task-189（P1-1）：接 168 统一错误面 —— 本地化文案 + 重试出口，绝不渲染 ApiError.message 原文。
+        <!-- 接 168 统一错误面 —— 本地化文案 + 重试出口，绝不渲染 ApiError.message 原文。
              外层保留 credentials-error 作为本页定位点（SettingsErrorSurface 内部自带 settings-error-panel /
              settings-error-retry 两个 testid）。 -->
         <!-- 同上：权限不足时这条错误面**不出现**（防的是权限晚到 / ownerType 切换时 store 里留着旧错误）。 -->
@@ -211,7 +210,7 @@ onMounted(async () => {
             />
         </div>
 
-        <!-- task-239：WORKSPACE 层没有工作区上下文 ⇒ 本来就不发列表请求（store 置 `scopeMissing`）。
+        <!-- WORKSPACE 层没有工作区上下文 ⇒ 本来就不发列表请求（store 置 `scopeMissing`）。
              屏幕上必须解释「为什么没有列表」：静默只对 toast 成立，对屏幕不成立。
              文案复用资源壳的同一组键（`resources.workspaceMissing.*`），不新增 i18n。 -->
         <div
@@ -326,7 +325,7 @@ onMounted(async () => {
                     >
                         {{ t("credentials.linkAction") }}
                     </Button>
-                    <!-- task-228：行尾的详情入口（纯增量链接，不改行内容与既有 testid）。 -->
+                    <!-- 行尾的详情入口（纯增量链接，不改行内容与既有 testid）。 -->
                     <ResourceDetailLink
                         resource-id="credentials"
                         :layer="detailLayer"

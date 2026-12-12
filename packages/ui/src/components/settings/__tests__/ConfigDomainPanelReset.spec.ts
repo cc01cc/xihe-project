@@ -5,7 +5,7 @@ import { createMemoryHistory, createRouter } from "vue-router";
 import ConfigDomainPanel, { type DomainField } from "../ConfigDomainPanel.vue";
 
 /**
- * BL-542 / task-145：非实例层的「↺ 重置为默认」被收起。
+ * 非实例层的「↺ 重置为默认」被收起。
  *
  * <p>为什么必须是实例层：CP 只有 `DELETE /config/instance/{domain}/{key}`；user/workspace 层的
  * ↺ 走 `PUT {key: ""}`，通用写入路径把空串原样入库（只有 model-config/embedding 有空值=删行
@@ -61,14 +61,14 @@ async function mountForLayer(layer: "instance" | "user") {
         props: {
             domain: "rag",
             title: "RAG",
-            // mode 的值 "legacy" 不在候选集里 ⇒ 漂移徽标出现（用来验证「收起按钮但不收起提示」）
+            // mode 的值不在候选集里 ⇒ 漂移徽标出现（用来验证「收起按钮但不收起提示」）
             entries: { chunkSize: "1024", mode: "legacy" },
             schema,
             layer,
         },
         global: { plugins: [i18n, makeRouter()] },
     });
-    // task-225 起域卡默认展开 ⇒ 行已渲染；只在旧形态（字段行缺失）下点一次。
+    // 域卡默认展开 ⇒ 行已渲染；只在旧形态（字段行缺失）下点一次。
     if (!wrapper.find('[data-testid^="config-field-"]').exists()) {
         await wrapper.find("button").trigger("click");
     }
@@ -79,7 +79,7 @@ function resetButtons(wrapper: Awaited<ReturnType<typeof mountForLayer>>) {
     return wrapper.findAll("button").filter((button) => button.text().includes("↺"));
 }
 
-describe("ConfigDomainPanel 重置按钮的层可见性（BL-542）", () => {
+describe("ConfigDomainPanel 重置按钮的层可见性", () => {
     it("TC-R1: 实例层保留逐键 ↺ 与漂移清理（这里才是真删行）", async () => {
         const wrapper = await mountForLayer("instance");
         expect(resetButtons(wrapper).length, "实例层两个可写字段各有一个 ↺").toBe(2);
@@ -99,7 +99,7 @@ describe("ConfigDomainPanel 重置按钮的层可见性（BL-542）", () => {
     });
 
     /**
-     * H-05（task-227 ⑨ 类）：逐键动作按钮（漂移清理 / ↺ / 保存）原先手搓 `<button>`，
+     * H-05：逐键动作按钮（漂移清理 / ↺ / 保存）原先手搓 `<button>`，
      * 同一套 `text-xs text-muted-foreground px-1` 抄了三遍、禁用态也是手写的。
      * 判据锚 vendor 契约 `data-slot="button"`，并覆盖**全部**动作按钮（不写死某一个）：
      * 以后新增逐键动作若退回手搓，这条会红。

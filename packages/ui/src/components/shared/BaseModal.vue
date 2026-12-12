@@ -5,13 +5,13 @@
  * The card content is teleported to `<body>`, so nested modals have no common component
  * ancestor to provide/inject through — the arbitration has to live at module scope.
  *
- * - `openStack`: innermost-first Escape arbitration (BL-477). Before this, every open
- *   instance listened on `document` and all of them closed on one Escape — an enclosing
- *   `Sheet` plus a teleported modal closed in the same keypress.
+ * - `openStack`: innermost-first Escape arbitration . Before this, every open
+ *  instance listened on `document` and all of them closed on one Escape — an enclosing
+ *  `Sheet` plus a teleported modal closed in the same keypress.
  *
  * The body-scroll counter that used to live here moved to `composables/useScrollLock` so
  * that overlays which are not `BaseModal` (and not a reka `Dialog`) can share the same
- * counter instead of keeping a second one (BL-477).
+ * counter instead of keeping a second one .
  */
 const openModalStack: symbol[] = [];
 </script>
@@ -32,7 +32,7 @@ const props = withDefaults(
         title?: string;
         show: boolean;
         /**
-         * 宽度档位（task-1576）：**必填，无默认值**，值只能来自 `dialogWidths.ts` 的
+         * 宽度档位：**必填，无默认值**，值只能来自 `dialogWidths.ts` 的
          * `DIALOG_WIDTH_TIERS`（confirm / form / config / workbench）。
          *
          * <p>为什么不给默认档：`BaseModal` 过去自带 448px 裸宽，落在两档之间，等于绕开这张 SSOT；

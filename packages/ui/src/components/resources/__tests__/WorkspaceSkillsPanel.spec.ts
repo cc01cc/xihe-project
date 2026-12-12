@@ -14,8 +14,7 @@ import type * as apiModule from "../../../composables/api";
  * 的实现是 `findByDefinitionScope(WORKSPACE, workspaceId)`（`SkillLibraryService.list:70-71`）⇒
  * 返回的每一条都是**本区定义**；「继承自平台」不是一条技能定义行（继承发生在 agent 绑定，
  * `SkillBindingCreateRequest.skillId` 指向实例定义），本页拿不到该关系；`SkillView`
- * （`openapi.yaml:8531-8550`）也没有逐行来源字段。计划自己的 spec 同样写明不画
- * （`plans/PLAN-0772-.../spec/resource-layer-matrix.md:53`）。
+ * （`openapi.yaml:8531-8550`）也没有逐行来源字段。计划自己的 spec 同样写明不画来源列。
  *
  * <p>⇒ 画一个"本区自建 / 继承自平台"两值列 = 编数据。本 spec 钉住两件事：
  * ①**不存在**来源列与两个编造值（含拟议的第三值 `覆盖平台同名`）；

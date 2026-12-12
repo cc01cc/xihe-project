@@ -17,13 +17,13 @@ const RouterLinkStub = defineComponent({
 });
 
 /**
- * task-165：实例层「MCP 注册表」面板。判据同凭据面板 —— 真列表 / 403 卡片 / 空态出口。
+ * 实例层「MCP 注册表」面板。判据同凭据面板 —— 真列表 / 403 卡片 / 空态出口。
  *
- * <p>多锁一条：凭据下拉**只列实例凭据**（D-1006 B5「只可引用实例凭据」）——
- * 它取的是 `listInstanceCredentials()`，不是个人凭据端点。</p>
+ * <p>多锁一条：凭据下拉**只列实例凭据**——
+ * 它取的是 `listInstanceCredentials`，不是个人凭据端点。</p>
  */
 /**
- * task-1494：实例 MCP 注册表五个端点（含读面）统一要求 `cap:instance:admin`。
+ * 实例 MCP 注册表五个端点（含读面）统一要求 `cap:instance:admin`。
  * 替身故意保留可分离的 `isAdmin`，用来钉「面板读的是能力位访问器，不是 isAdmin 字面量」。
  */
 const authState = vi.hoisted(() => ({
@@ -122,7 +122,7 @@ describe("InstanceMcpPanel", () => {
         const detail = row.get('[data-testid="instance-mcp-detail-mcp-1"]');
         expect(detail.attributes("href")).toBe("/resources/mcp/mcp-1?layer=INSTANCE");
         expect(detail.attributes("title")).toContain("internal-docs");
-        // task-165 五维自审 P2：传输方式按语义显示（wire 的 "http" → 展示 "HTTP"），不再直出小写字面量。
+        //  五维自审 P2：传输方式按语义显示（wire 的 "http" → 展示 "HTTP"），不再直出小写字面量。
         expect(row.text()).toContain("HTTP");
         expect(wrapper.text()).toContain("1 个服务");
         // 表单的凭据候选来自**实例**凭据端点。
@@ -198,8 +198,8 @@ describe("InstanceMcpPanel", () => {
         expect(wrapper.find('[data-testid="instance-mcp-delete-mcp-1"]').exists()).toBe(false);
         const notice = wrapper.find('[data-testid="instance-mcp-admin-only"]');
         expect(notice.exists()).toBe(true);
-        // task-26（P1 修复）：原断言是 toContain("instance:admin") —— 它把**wire 标识**当成了
-        // 判据，于是 task-18/22 把文案改成用户语言后它红了。判据要的是「点名了哪个能力」，
+        // 原断言是 toContain("instance:admin") —— 它把**wire 标识**当成了
+        // 判据，于是 /22 把文案改成用户语言后它红了。判据要的是「点名了哪个能力」，
         // 不是「印出了内部标识」⇒ 改成用户语言正断言 + 两条负断言（旧断言位不删，改成反例）。
         expect(notice.text()).toContain("实例管理员");
         expect(notice.text()).not.toContain("cap:");

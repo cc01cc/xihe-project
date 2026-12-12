@@ -7,7 +7,7 @@ import { i18n } from "../../../i18n";
 import { useConfigStore } from "../../../stores/config";
 
 /**
- * task-170 / F-11：logging 折叠态原先唯一可见内容就是 `level: INFO`（裸 key:value 转储）。
+ * logging 折叠态原先唯一可见内容就是 `level: INFO`（裸 key:value 转储）。
  * 摘要必须给人话（「日志级别：信息」），选择器选项也要中文名、值仍是 CP 原值。
  */
 const DomainPanelStub = defineComponent({
@@ -67,7 +67,7 @@ async function mountLogging(level: string) {
     return wrapper;
 }
 
-describe("ConfigLayerPanels logging（F-11 折叠摘要）", () => {
+describe("ConfigLayerPanels logging", () => {
     beforeEach(() => {
         localStorage.clear();
         mockFetch();

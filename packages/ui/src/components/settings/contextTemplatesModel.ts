@@ -1,6 +1,6 @@
 import type { ApiRequestTemplate } from "../../services/apiRequestTemplates";
 
-/** A request-template revision also carries the context components (task-2199 / WUI-018). */
+/** A request-template revision also carries the context components . */
 export type RequestTemplate = ApiRequestTemplate & { components?: unknown[] };
 
 /** 正文的格式无关形态：能解析就按 JSON 值比较，否则退回原文。 */

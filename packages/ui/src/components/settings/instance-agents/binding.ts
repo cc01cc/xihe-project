@@ -1,5 +1,5 @@
 /**
- * 模型意图草稿（task-1123：从 `InstanceAgentsPanel.vue` 切出的纯函数，创建与编辑共用）。
+ * 模型意图草稿。
  * 只描述「用户选了什么」，与 `AgentModelBindingFields` 的 v-model 形状结构一致。
  */
 export interface ModelBindingDraft {

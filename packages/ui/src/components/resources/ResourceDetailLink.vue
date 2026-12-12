@@ -7,7 +7,7 @@ import { resourceDetailPath } from "../../lib/resourceDetail";
 import { hasResourceDetail } from "../../lib/resourceViews";
 
 /**
- * 资源列表行尾的**详情**入口（PLAN-0772 M2 / task-228）。
+ * 资源列表行尾的**详情**入口。
  *
  * <p>为什么单独一个组件而不是每行抄一段：资源列表（凭据、统一技能列表、工作区技能）的行
  * 都要拿同一份「pk + 层 ⇒ 详情 URL」口径；抄三遍就会漂成三种
@@ -17,9 +17,9 @@ import { hasResourceDetail } from "../../lib/resourceViews";
  *
  * <p>三条交互约束（Lead 2026-11-12 裁定 (a)）：</p>
  * <ul>
- *   <li><b>纯增量</b>：只加这一个链接，不改行内容、不动既有 testid、不改布局层级；</li>
- *   <li><b>不吞行点击</b>：`@click.stop` —— 行本身可能有点击/展开行为，详情入口不许抢走它；</li>
- *   <li><b>键盘可达</b>：`<router-link>` 原生 tab 可达，不用 `div + click` 仿链接。</li>
+ *  <li><b>纯增量</b>：只加这一个链接，不改行内容、不动既有 testid、不改布局层级；</li>
+ *  <li><b>不吞行点击</b>：`@click.stop` —— 行本身可能有点击/展开行为，详情入口不许抢走它；</li>
+ *  <li><b>键盘可达</b>：`<router-link>` 原生 tab 可达，不用 `div + click` 仿链接。</li>
  * </ul>
  */
 const props = defineProps<{

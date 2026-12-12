@@ -49,57 +49,37 @@ import {
 } from "../../lib/settingsIa";
 
 /**
- * 设置区左栏（**不**复用工作区 Sidebar）。task-253 起按用户 2026-11-10 裁定改为
- * **两个可折叠层分组**；task-175（2026-11-11 用户审阅「导航栏糟糕透顶」）在不动
- * 层×域矩阵与权限面的前提下重做**视觉层级**：
+ * 设置区左栏（**不**复用工作区 Sidebar）：两个可折叠层分组，视觉层级按 DEV-011 与
+ * spec/ui/design-system.md 的字阶 / 三级缩进（pl-2 → pl-4 → pl-6）/ 选中态 / 图标口径实现。
  *
- * - **字阶**（DEV-011）：层组标题 14px semibold（原 11px uppercase 过小）；二级组标签
- *   12px（原 11px）；条目维持 14px。组标题 ≥12px 且与条目有明确阶差。
- * - **三级缩进可辨**：层组标题 pl-2 → 组标签 pl-4 → 条目 pl-6（8px 步进），
- *   层组 / 域组·资源组·运维组 / 条目三层不再挤在同一缩进。
- * - **选中态**：条目左侧 2px 指示条 + 浅底（DEV-011 §10 注意力预算：selected 不整行重染），
- *   idle 态保留透明 border 避免切换跳动。
- * - **图标**（skill A13：左栏 0 图标是已知缺陷）：层组头 + 每条目配 @lucide/vue 图标。
- * - **组成部分**（PLAN-0762 T3.1，(A) 方案，用户 2026-11-11 裁定）：从「参考语义结构」升级为
- *   **真用** `components/ui/sidebar` 组件族 —— `Sidebar`（`collapsible="none"`，只做族外壳，
- *   **不接管列宽/定位**）+ `SidebarGroup` / `SidebarGroupLabel` / `SidebarMenu` /
- *   `SidebarMenuItem` / `SidebarMenuButton`（条目、选中态、hover 都走 vendor）。
- *   **但绝不注册第二个 `SidebarProvider`** —— 它自带三件我们不想要的副作用（逐条实证，
- *   读数见 `internal/A03-xihe/evidence/2026-11-11-t31-spike/README.md`）：
- *   ① **单键 cookie**：`SIDEBAR_COOKIE_NAME = "sidebar_state"`（`ui/sidebar/utils.ts:4`），
- *      provider 每次 `setOpen` 覆写它（`SidebarProvider.vue:45`）且默认值也从同一键读（`:24`）；
- *      全局条已有一个 provider，第二个会与它**共用同一键**互相覆写；
- *   ② **document 级 ⌘/Ctrl+B**：每个 provider 各注册一份监听（`SidebarProvider.vue:57-62`），
- *      多一个 provider 就多一次「按 ⌘B 把别处也翻了」（实测：手工子树 `setOpen` 调用数 0，
- *      provider 子树照常翻）；
- *   ③ **wrapper 写死宽度与高地**：`--sidebar-width: 16rem` + `flex min-h-svh w-full`
- *      （`SidebarProvider.vue:80-97`），会把设置左栏拉成整屏高地并顶掉本布局的单一宽度口径。
- *   因此本组件**手工** `provideSidebarContext`（形状见 `ui/sidebar/utils.ts:12-20` 的 7 字段），
- *   列宽由调用方注入（`SettingsLayout.vue` 的 `--sidebar-width`，本组件只读不写）。折叠态是
- *   settings-rail 的页面内状态，不写 `user_layout_preferences`，也不新建第二份布局状态。
- *   **条目不启用 tooltip**（代价见模板注释：`as-child` + tooltip 会丢
- *   `data-slot="sidebar-menu-button"` 这族标记，而 `collapsible="none"` 也用不到 tooltip）。
- *   vendor 升级时按 spike 文档 §「vendor 升级耦合点」五处 grep + 跑 `settings-sidebar-context.spec.ts`。
+ * - **组成部分**：真用 `components/ui/sidebar` 组件族 —— `Sidebar`（`collapsible="none"`，
+ *  只做族外壳，**不接管列宽/定位**）+ `SidebarGroup` / `SidebarGroupLabel` / `SidebarMenu` /
+ *  `SidebarMenuItem` / `SidebarMenuButton`（条目、选中态、hover 都走 vendor）。
+ *  **绝不注册第二个 `SidebarProvider`**：① 单键 cookie `sidebar_state` 会与全局条互相覆写；
+ *  ② document 级 ⌘/Ctrl+B 每个 provider 各注册一份监听，多一个就多一次「按 ⌘B 把别处也翻了」；
+ *  ③ wrapper 写死 `--sidebar-width: 16rem` + `flex min-h-svh w-full`，会把左栏拉成整屏并
+ *  顶掉本布局的宽度口径。因此本组件**手工** `provideSidebarContext`（7 字段，形状见
+ *  `ui/sidebar/utils.ts:12-20`），列宽由调用方注入（`SettingsLayout.vue` 的 `--sidebar-width`），
+ *  本组件只读不写。折叠态是页面内状态，不写 `user_layout_preferences`，不新建第二份布局状态。
  *
- * - **task-1023（首击被吞）**：条目**不再**用 `SidebarMenuButton as-child` + 内联 `<router-link>`。
- *   `as-child` 走 reka `Primitive` 的 Slot `cloneVNode` 路径：点击处理器与 `to` 挂在**克隆出来的
- *   vnode** 上，冻结构建上首击出现「只获焦、不导航」（第二次才进）。改为 `:as="SettingsNavRow"`：
- *   `Primitive` 直接把 `RouterLink` 当根组件渲染，事件与 `to` 落在同一个组件实例上，没有克隆层。
- *   视觉/`data-slot`/键盘行为不变（仍然是一个 `<a href>`）。
+ *  **条目不启用 tooltip**：`as-child` + tooltip 会丢 `data-slot="sidebar-menu-button"` 这族标记，
+ *  而 `collapsible="none"` 也用不到它；升级 vendor 时以 `settings-sidebar-context.spec.ts` 验收。
  *
- * - **滚动与截断**（task-227 ⑨ 类 H-02 / H-08）：左栏滚动换 vendor `ScrollArea`（原 `nav` 自带的
- *   `overflow-y-auto` 原生滚动条）；层组标题与条目标签 `truncate` 处一律补 `:title`，截断后信息可恢复。
- * 权限面（V15）：实例块（域 + 实例资源）可见性来自 CP 投影的 cap:instance:admin 能力位
- * （auth.hasInstanceAdminCapability），不是角色名判断；ops/安全组另按 canSeeInstanceOps
- * 渲染（BL-552）——presets 项要求 MANAGE_ROLES 原子，atom-only 用户无能力位也须看到该入口。
- * 两者都 fail-closed：投影没回来就不显示。
+ * - **首击被吞**：条目不用 `SidebarMenuButton as-child` + 内联 `<router-link>` —— `as-child` 走
+ *  reka `Primitive` 的 Slot `cloneVNode` 路径，点击处理器与 `to` 挂在克隆出的 vnode 上，首击只
+ *  获焦不导航。改为 `:as="SettingsNavRow"` 后事件与 `to` 落在同一实例，无克隆层；视觉 /
+ *  `data-slot` / 键盘行为不变（仍是一个 `<a href>`）。
+ *
+ * - **滚动与截断**：左栏滚动用 vendor `ScrollArea`；`truncate` 处一律补 `:title`。权限面
+ *  fail-closed：实例块可见性来自 CP 投影的 `cap:instance:admin` 能力位（不是角色名判断）；
+ *  ops/安全组另按 `canSeeInstanceOps` 渲染，presets 项要求 `MANAGE_ROLES` 原子。
  */
 const { t } = useI18n();
 const route = useRoute();
 const auth = useAuthStore();
 const commandShortcut = /^(Mac|iP)/i.test(navigator.platform) ? "⌘K" : "Ctrl K";
 /**
- * task-1451：搜索设置项入口从页头移到左栏顶部（桌面与移动抽屉共用）。
+ * 搜索设置项入口从页头移到左栏顶部（桌面与移动抽屉共用）。
  * `triggerTestId` 让两处实例各带唯一 testid（抽屉实例传 `-mobile` 后缀），
  * 避免同一 `data-testid` 在 DOM 里出现两次。
  */
@@ -109,7 +89,7 @@ withDefaults(defineProps<{ triggerTestId?: string }>(), {
 const emit = defineEmits<{ "open-command-palette": [] }>();
 
 /**
- * task-1023：`:as="SettingsNavRowComponent"` 会进 `SidebarMenuButton` 的 `reactiveOmit(props, …)`（对象变
+ * `:as="SettingsNavRowComponent"` 会进 `SidebarMenuButton` 的 `reactiveOmit(props, …)`（对象变
  * reactive），Vue 会对组件对象报 `Component that was made a reactive object`。组件引用不需要
  * 响应式，`markRaw` 是官方建议的写法（只标记一次，不改渲染结果）。
  */
@@ -118,16 +98,16 @@ const SettingsNavRowComponent = markRaw(SettingsNavRow);
 /**
  * (A) 方案的手工侧栏 context（见文件头注释的三条副作用依据）。
  *
- * <p>`Sidebar` 在 setup 里就 `useSidebar()`（`Sidebar.vue:20`），reka 的 `createContext`
+ * <p>`Sidebar` 在 setup 里就 `useSidebar`（`Sidebar.vue:20`），reka 的 `createContext`
  * **没有 fallback** ⇒ 不 provide 直接抛 `Injection "Sidebar" not found`。这里按
  * `ui/sidebar/utils.ts:12-20` 的 7 字段形状自建：</p>
  * - `open`：**不新建第二份布局状态** —— settings 左栏的折叠是页面内状态；
  * - `state` 由 `open` 派生（`expanded` / `collapsed`）；`Sidebar` 的 `collapsible="none"`
- *   分支不渲染它（`Sidebar.vue:24-33`），`SidebarMenuButton` 只在传 `tooltip` 时才消费它
- *   （`SidebarMenuButton.vue:42`）——本栏两者都不走，所以它是给下一档（icon 折叠）预置的合同字段；
+ *  分支不渲染它（`Sidebar.vue:24-33`），`SidebarMenuButton` 只在传 `tooltip` 时才消费它
+ *  （`SidebarMenuButton.vue:42`）——本栏两者都不走，所以它是给下一档（icon 折叠）预置的合同字段；
  * - `isMobile` / `openMobile`：`Sidebar` 只在 `collapsible !== 'none'` 时才走移动 Sheet 分支
- *   （`Sidebar.vue:35`）。本栏用 `collapsible="none"`（列宽与定位归 `SettingsLayout` 的
- *   `<aside>`），所以这两个字段当前是**合同占位**，但按真实断点接好，将来换 `icon` 折叠时无需再改；
+ *  （`Sidebar.vue:35`）。本栏用 `collapsible="none"`（列宽与定位归 `SettingsLayout` 的
+ *  `<aside>`），所以这两个字段当前是**合同占位**，但按真实断点接好，将来换 `icon` 折叠时无需再改；
  * - `toggleSidebar`：与 `setOpen` 同一写手，保证 cookie/快捷键两条旁路都不存在。
  */
 const isMobile = useMediaQuery("(max-width: 1023px)");
@@ -159,15 +139,15 @@ onMounted(() => {
 const canSeeInstanceLayer = computed(() => auth.hasInstanceAdminCapability);
 
 /**
- * BL-552：ops/安全组不能整体挂在能力位下 —— presets 项的唯一门是 MANAGE_ROLES 原子
- * （PLAN-0651 T4.2 / Lead ruling ①）。atom-only 用户（有原子、无 cap:instance:admin）
+ * ops/安全组不能整体挂在能力位下 —— presets 项的唯一门是 MANAGE_ROLES 原子
+ * 上；atom-only 用户（有原子、无 cap:instance:admin）
  * 必须仍能看到该入口；域与实例资源保持能力位门不变。
  */
 const canSeeInstanceOps = computed(() => canSeeInstanceLayer.value || auth.canManageRoles);
 
 const activeLayer = computed(() => {
     const layer = route.meta.settingsLayer;
-    // task-798：404 兜底路由故意不写 meta.settingsLayer，层身份必须与 SettingsLayout 一样
+    // 404 兜底路由故意不写 meta.settingsLayer，层身份必须与 SettingsLayout 一样
     // 按 path 推导，否则 /settings/user/logging 会被当成实例层并卸载用户层左栏。
     return isSettingsLayer(layer) ? layer : settingsLayerForPath(route.path);
 });
@@ -193,7 +173,7 @@ watch(activeLayer, (layer) => {
     userOpen.value = layer === "user";
 });
 
-// task-227：左栏条目**统一由 settingsIa.navItemsForLayer 派生**（组折叠只在那一个函数里发生），
+// 左栏条目**统一由 settingsIa.navItemsForLayer 派生**（组折叠只在那一个函数里发生），
 // 三个层都走同一条，避免"某层折叠了、某层没折叠"这类不一致。
 const instanceDomains = computed<SettingsNavItem[]>(() => navItemsForLayer("instance"));
 
@@ -204,11 +184,11 @@ const workspaceDefaultDomains = computed<SettingsNavItem[]>(() =>
 const userDomains = computed<SettingsNavItem[]>(() => navItemsForLayer("user"));
 
 /**
- * PLAN-0772 M2（design.md 目标 1）：**资源组已整体搬出设置区**，左栏只剩「配置域 + 实例运维与安全」。
+ *  M2（design.md 目标 1）：**资源组已整体搬出设置区**，左栏只剩「配置域 + 实例运维与安全」。
  *
  * <p>为什么不再保留资源组：资源条目现在挂在顶层「资源」入口（`/resources/*`，层由页内 tab 表达），
- * 留在设置区会让同一个「凭据」出现两次（task-88 修掉的重名病会以另一种形式回来）。
- * 计数也随之变化：实例层 22 → **17**（11 域 + 2 运维 + 4 安全），task-8 加「授权总览」后 → **18**
+ * 留在设置区会让同一个「凭据」出现两次。
+ * 计数也随之变化：实例层 22 → **17**（11 域 + 2 运维 + 4 安全）， 加「授权总览」后 → **18**
  * （11 域 + 2 运维 + 5 安全；算式与 `preview/mock/__tests__/navReconciliation.spec.ts` 保持一致），
  * 用户层 12 → **9**（只剩 9 域）。</p>
  */
@@ -247,7 +227,7 @@ const instanceEntryCount = computed(
 const userEntryCount = computed(() => userDomains.value.length);
 const workspaceDefaultEntryCount = computed(() => workspaceDefaultDomains.value.length);
 
-/** task-175：条目图标（skill A13）。键 = 域 id / ops id；未知项回落 Circle。 */
+/** 条目图标（skill A13）。键 = 域 id / ops id；未知项回落 Circle。 */
 const DOMAIN_ICONS: Record<string, Component> = {
     "model-config": Brain,
     embedding: Fingerprint,
@@ -269,12 +249,12 @@ const OPS_ICONS: Record<string, Component> = {
     "browser-tools": Globe,
     "network-proxy": Network,
     "provider-egress": Network,
-    // task-8：授权总览（已登录者视角的读面补充）——盾牌表示「授权」而非「审计记录」。
+    // 授权总览（已登录者视角的读面补充）——盾牌表示「授权」而非「审计记录」。
     "authorization-overview": ShieldCheck,
 };
 const LAYER_ICONS: Record<string, Component> = {
     instance: Server,
-    // PLAN-0766：共享层用 Layers（"层的默认值"语义，与 Server/User 两个具体归属区分）。
+    // 共享层用 Layers（"层的默认值"语义，与 Server/User 两个具体归属区分）。
     "workspace-default": Layers,
     user: User,
 };
@@ -292,7 +272,7 @@ function isOpsActive(path: string): boolean {
 }
 
 /**
- * task-35：组标签 id 与菜单可访问名。
+ * 组标签 id 与菜单可访问名。
  *
  * <p>三层都有同名「域」列表（实例 / 用户 / 默认），只把组标签挂上去会让三层可访问名全是「域」——
  * 读屏仍然不知道该念的是哪一层的列表（卡面点名的就是这条）。所以 `aria-labelledby` 用**两个 id**
@@ -317,18 +297,18 @@ function menuLabelledBy(layer: NavLayerKey, group: string): string {
 /**
  * 组标题就是折叠开关。刻意**不**在 CollapsibleTrigger 上再绑 click —— reka 的 trigger 自带
  * 切换行为，绑第二次会双重翻转（packages/ui/AGENTS.md「Reka UI 交互陷阱」）。
- * task-175：层组标题 14px semibold（原 11px uppercase），与 12px 组标签、14px 条目形成阶差。
+ * 层组标题 14px semibold（原 11px uppercase），与 12px 组标签、14px 条目形成阶差。
  */
 const layerHeaderClass =
         "flex w-full items-center gap-1.5 rounded-md px-2 py-1.5 text-left text-sm font-semibold text-foreground hover:bg-muted/60",
     countBadgeClass =
         "shrink-0 rounded px-1.5 py-px font-mono text-xs font-normal ring-1 ring-border ring-inset",
-    /** 二级组标签（域 / 资源 / 运维·安全）：12px + uppercase + tracking（task-50 C1）。 */
+    /** 二级组标签（域 / 资源 / 运维·安全）：12px + uppercase + tracking。 */
     sectionLabelClass =
         "h-auto px-0 pb-1 pl-4 pr-2 pt-2 text-xs font-medium tracking-wider text-muted-foreground",
     /**
-     * 条目：`pl-6` 三级缩进；13px（task-50 C1：与 14px 层组标题拉开一档）。
-     * task-50：删掉 `border-l-2 border-l-transparent` —— 6px 圆角 + 2px 竖线 = 用户看到的「半截括号」。
+     * 条目：`pl-6` 三级缩进；13px。
+     * 删掉 `border-l-2 border-l-transparent` —— 6px 圆角 + 2px 竖线 = 用户看到的「半截括号」。
      * 选中态不再靠边框：vendor `SidebarMenuButton` 自带 `data-active:bg-sidebar-accent`
      * `data-active:text-sidebar-accent-foreground` `data-active:font-medium`（`[实测]` 注入判别色后
      * 选中行背景确为 `--sidebar-accent`），因此本栏只需要补一个 shadcn 原生维度：选中图标上 `--sidebar-primary`。
@@ -360,7 +340,7 @@ const layerHeaderClass =
     -->
     <Sidebar collapsible="none" class="h-full w-full">
         <!--
-            task-227 ⑨ 类 H-02（settings-ui-issue-inventory）：左栏滚动换 vendor `ScrollArea`。
+             ⑨ 类 H-02（settings-ui-issue-inventory）：左栏滚动换 vendor `ScrollArea`。
             修前 `nav` 自己带 `overflow-y-auto` —— 原生滚动条：无跨平台一致性、内容在视口底被硬切。
             `h-full` 必须有：ScrollAreaRoot 是 `relative`、viewport 是 `size-full`，高度不来自内容，
             所以这里的高度链仍由 `SettingsLayout` 的 `aside`（h-full）给。`nav` 保留语义与 testid，
@@ -372,7 +352,7 @@ const layerHeaderClass =
                 :aria-label="t('settings.ia.navLabel')"
                 class="flex min-h-full flex-col gap-2 px-3 py-4"
             >
-                <!-- task-1451：⌘K 的可见入口。按钮与快捷键都只发同一个事件，开合状态仍归
+                <!-- ⌘K 的可见入口。按钮与快捷键都只发同一个事件，开合状态仍归
                      `SettingsLayout` 的唯一 `paletteOpen`。 -->
                 <Button
                     variant="outline"
@@ -470,7 +450,7 @@ const layerHeaderClass =
                                 </SidebarMenu>
                             </template>
 
-                            <!-- BL-552：ops/安全组按 canSeeInstanceOps 渲染，不被实例层能力位整段遮住。 -->
+                            <!-- ops/安全组按 canSeeInstanceOps 渲染，不被实例层能力位整段遮住。 -->
                             <template v-if="canSeeInstanceOps">
                                 <div v-for="group in opsGroups" :key="group.id" class="mt-1">
                                     <SidebarGroupLabel
@@ -519,7 +499,7 @@ const layerHeaderClass =
                     </SidebarGroup>
                 </Collapsible>
 
-                <!-- PLAN-0766（task-160）：共享工作区默认层。它不是"某个工作区"的设置，而是对所有
+                <!-- 共享工作区默认层。它不是"某个工作区"的设置，而是对所有
                  没有显式 workspace 覆盖的工作区生效的部署级默认值；入口形态与实例/用户层一致。 -->
                 <!-- 层序：左栏按高 → 低显示（instance → personal → workspace default），故个人层排在默认层之前。 -->
                 <Collapsible v-model:open="userOpen" class="mt-[16px]">

@@ -4,13 +4,13 @@ import { withErrorCode } from "../../lib/errorMessages";
 /**
  * Grant-preset/binding error copy: **localized copy + stable code**（`文案（CODE）`）。
  *
- * <p>task-855 收口：BL-288 的 detail-first 口径已撤销 — CP 的 `Problem.detail` 可能是英文原文，
+ * <p> 收口： 的 detail-first 口径已撤销 — CP 的 `Problem.detail` 可能是英文原文，
  * 只能进日志/诊断，不能当用户主文案。这里统一返回本地化映射文案，并附上稳定错误码供支持引用。</p>
  *
  * <p>The four codes the wave explicitly requires are the first four; the rest exist because the CP
  * can answer them on the same endpoints and a generic fallback would hide the reason.</p>
  *
- * <p>PLAN-0651 V17 B4: `AGENT_PRINCIPAL_FORBIDDEN_ATOMS` 的 `detail` 是未本地化的原子清单，
+ * <p> V17 B4: `AGENT_PRINCIPAL_FORBIDDEN_ATOMS` 的 `detail` 是未本地化的原子清单，
  * 因此它同样只能走本地化文案（现在所有码都走本地化文案，这条只是保留语义说明）。</p>
  */
 export type PresetErrorKey =
@@ -25,8 +25,8 @@ export type PresetErrorKey =
     | "invalidPresetName"
     | "invalidPresetAtoms"
     /**
-     * task-81 / task-126：`resource` 前缀不合法（400 INVALID_GRANT_RESOURCE）。CP 的 detail 会点名
-     * 具体原子与原因，按 BL-288 走 detail-first；这条只是 detail 缺失时的兜底。
+     * `resource` 前缀不合法（400 INVALID_GRANT_RESOURCE）。CP 的 detail 会点名
+     * 具体原子与原因，按 走 detail-first；这条只是 detail 缺失时的兜底。
      */
     | "invalidGrantResource"
     | "invalidScope"

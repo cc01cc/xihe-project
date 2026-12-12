@@ -6,7 +6,7 @@ import { presentCauseError, problemDetailText } from "../../lib/errorMessages";
 export type Translate = (key: string, named?: Record<string, unknown>) => string;
 
 /**
- * task-1024：连接列表/详情的展示词表。
+ * 连接列表/详情的展示词表。
  *
  * <p>从 `ProviderHub.vue`（2844 行的存量热点）迁出，避免本卡新增行为继续把该文件涨大；
  * 函数签名与返回值逐项不变，模板调用点无需改写。</p>
@@ -24,7 +24,7 @@ export function createProviderHubLabels(t: Translate) {
     }
 
     /* READY 用 -700 而非 -600：-600 对 --background 达不到正文 4.5:1（读数见证据包
-       internal/A03-xihe/evidence/2026-11-17-ui-contrast-probe/，本注释不复制读数 D-1767）。
+      在纯 --background/--card 面上实测的比值，本注释不复制读数）。
        本状态值落在纯 --background/--card 面（详情 dd 与其外的卡面 chip 同底），不是自身 tint，
        故按 WorkspaceView.vue:603 同口径取 -700；深色侧 -400 不变。 */
     function statusClass(status: ProviderConnection["status"]): string {
@@ -73,7 +73,7 @@ export function sameProviderConnectionCount(
 }
 
 /**
- * task-1024（F19）：同 Provider 多连接时，列表行除 label 外必须再给一项可判别信息。
+ * 同 Provider 多连接时，列表行除 label 外必须再给一项可判别信息。
  * 优先用 baseUrl 主机（用户真正用来区分连接的东西），取不到再退回凭据来源。
  */
 export function connectionDiscriminator(t: Translate, connection: ProviderConnection): string {
@@ -97,7 +97,7 @@ export function connectionDiscriminator(t: Translate, connection: ProviderConnec
 const VERIFY_DETAIL_MAX_LENGTH = 120;
 
 /**
- * task-1024：验证失败 toast 的**唯一**取文案方式。
+ * 验证失败 toast 的**唯一**取文案方式。
  *
  * <p>本地化文案仍走 `lib/errorMessages` 的 `presentCauseError`（未知码回退本面文案，
  * 不把英文码当主文案）；另把运维定位必需的两件东西补在括号里：HTTP 状态 + 稳定 code。
@@ -136,7 +136,7 @@ export interface VerifyTimeoutWatcher {
 }
 
 /**
- * task-1024：验证进入 VERIFYING 后必须有终态 —— 超时仍未落 READY/失败即回调。
+ * 验证进入 VERIFYING 后必须有终态 —— 超时仍未落 READY/失败即回调。
  * 定时器按连接 id 管理，重试与卸载都要清掉。
  */
 export function createVerifyTimeoutWatcher(timeoutMs = 15_000): VerifyTimeoutWatcher {

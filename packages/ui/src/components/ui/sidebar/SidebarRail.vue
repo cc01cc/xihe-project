@@ -10,7 +10,7 @@ const props = defineProps<{
 
 const { toggleSidebar } = useSidebar();
 
-// 上游 shadcn-vue 把 aria-label / title 写成英文字面量；i18n 门（PLAN-0725/0726）要求走 t()。
+// 上游 shadcn-vue 把 aria-label / title 写成英文字面量；i18n 门要求走 t。
 const { t } = useI18n();
 </script>
 

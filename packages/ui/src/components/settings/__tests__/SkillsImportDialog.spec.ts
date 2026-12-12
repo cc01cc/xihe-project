@@ -6,15 +6,15 @@ import { i18n } from "../../../i18n";
 import SkillsImportDialog from "../SkillsImportDialog.vue";
 
 /**
- * task-167 · 导入对话框：**断言的是"码 → 文案"的映射与提交形状**，不是"按钮在不在"。
+ *  · 导入对话框：**断言的是"码 → 文案"的映射与提交形状**，不是"按钮在不在"。
  *
  * <p>三条卡的验收对应这里的三组：</p>
  * <ul>
- *   <li>成功路径：提交出去的批与 CP 契约同形（`definitionScope.type=instance` + 每条必填四字段），
- *       逐条拒绝用**同一张码表**渲染（不因"哪一侧先发现"而换措辞）。</li>
- *   <li>失败路径：`problem.code` → i18n 文案 + 「下一步能做什么」；**CP 的英文 `detail` 绝不能上屏**
- *       （本文件用 `detail: "you may not import into this skill library"` 做反向断言）。</li>
- *   <li>本地预检：非法 JSON / 超 64 条**不发请求**（CP 对超限是整批 400，本地提前拦省一次往返）。</li>
+ *  <li>成功路径：提交出去的批与 CP 契约同形（`definitionScope.type=instance` + 每条必填四字段），
+ *  逐条拒绝用**同一张码表**渲染（不因"哪一侧先发现"而换措辞）。</li>
+ *  <li>失败路径：`problem.code` → i18n 文案 + 「下一步能做什么」；**CP 的英文 `detail` 绝不能上屏**
+ *  （本文件用 `detail: "you may not import into this skill library"` 做反向断言）。</li>
+ *  <li>本地预检：非法 JSON / 超 64 条**不发请求**（CP 对超限是整批 400，本地提前拦省一次往返）。</li>
  * </ul>
  *
  * <p>`Dialog` 的内容经 `DialogPortal` → `Teleport` 落到 `document.body`，**不在 `wrapper` 子树里**；
@@ -65,7 +65,7 @@ async function fillAndSubmit(_wrapper: ReturnType<typeof mountDialog>, json: str
 }
 
 /**
- * task-61：错误卡**可见区**文本 = 标题 + 正文 + 动作三行。
+ * 错误卡**可见区**文本 = 标题 + 正文 + 动作三行。
  * 折叠区（技术详情）刻意不算进来 —— 判据要的是「用户不展开时看不到码」。
  */
 function errorCardVisibleText(): string {
@@ -79,8 +79,8 @@ function errorCardVisibleText(): string {
 /**
  * 展开「技术详情」折叠区（reka `CollapsibleTrigger` 自带切换，不额外绑 click）。
  *
- * <p>内容在**折叠态是未挂载**（`Presence`），展开要走 watcher 调度 ⇒ 必须 `flushPromises()`，
- * 只 `nextTick()` 不够（第一版就是这么红的：节点 missing，症状像"折叠坏了"，其实是断言太早）。
+ * <p>内容在**折叠态是未挂载**（`Presence`），展开要走 watcher 调度 ⇒ 必须 `flushPromises`，
+ * 只 `nextTick` 不够（第一版就是这么红的：节点 missing，症状像"折叠坏了"，其实是断言太早）。
  * 写法对齐 `ToolFacesView.spec.ts:349-355` 的既有范式。</p>
  */
 async function revealTechnicalDetail(): Promise<void> {
@@ -96,7 +96,7 @@ function apiError(status: number, code: string, detail: string): ApiError {
     return new ApiError({ status, code, detail, requestId: `req-${code}` });
 }
 
-describe("SkillsImportDialog（task-167）", () => {
+describe("SkillsImportDialog", () => {
     beforeEach(() => {
         vi.restoreAllMocks();
         document.body.innerHTML = "";
@@ -158,16 +158,16 @@ describe("SkillsImportDialog（task-167）", () => {
     });
 
     /**
-     * task-61：判据本体换成 `packages/ui/AGENTS.md` §错误面 的**三件事**，并加一条反向判据「码不消失」。
+     * 判据本体换成 `packages/ui/AGENTS.md` §错误面 的**三件事**，并加一条反向判据「码不消失」。
      *
      * <p>旧断言只钉「码在屏上」（`toContain("SKILL_IMPORT_FORBIDDEN")`）—— 那正好是**记录缺陷**的写法：
      * 码常显在正文第四行，用户先看到一串常量。现在拆成四条：</p>
      * <ol>
-     *   <li>可读文案在（标题/正文/动作）—— 旧的标题与动作断言保留，不减；</li>
-     *   <li>**正文不含错误码**，也不含 `API error \d+`（§错误面 判据）；</li>
-     *   <li>**码不消失**：默认折叠 ⇒ 未渲染；展开后出现 —— 这是"只挪不删"的机器判据，
-     *       少了它下一个人会以为「既然不进正文，那就删掉这行」，报障凭据就此消失；</li>
-     *   <li>CP 英文 detail 永不进 UI（原断言保留）。</li>
+     *  <li>可读文案在（标题/正文/动作）—— 旧的标题与动作断言保留，不减；</li>
+     *  <li>**正文不含错误码**，也不含 `API error \d+`（§错误面 判据）；</li>
+     *  <li>**码不消失**：默认折叠 ⇒ 未渲染；展开后出现 —— 这是"只挪不删"的机器判据，
+     *  少了它下一个人会以为「既然不进正文，那就删掉这行」，报障凭据就此消失；</li>
+     *  <li>CP 英文 detail 永不进 UI（原断言保留）。</li>
      * </ol>
      */
     it("403 越权：正文不含错误码，码只在折叠区里（不删只挪）", async () => {
@@ -209,7 +209,7 @@ describe("SkillsImportDialog（task-167）", () => {
     });
 
     /**
-     * task-61 的第二个泄露点：`fallback` slug 把码**插进了 action 文案**（`把错误码 {code} 和时间点报给管理员`），
+     * 第二个泄露点：`fallback` slug 把码**插进了 action 文案**（`把错误码 {code} 和时间点报给管理员`），
      * 于是整卡里码出现两次。真机读数见证据 §3。
      */
     it("未知码（fallback）：码不在 action 里，只在折叠区出现一次", async () => {

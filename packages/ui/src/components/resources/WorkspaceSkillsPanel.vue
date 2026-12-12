@@ -13,22 +13,22 @@ import { logger } from "../../lib/logger";
 import { presentCauseError, type ErrorPresentation } from "../../lib/errorMessages";
 
 /**
- * PLAN-0772 M2（Lead 裁定一）：技能「本工作区」层的**只读**面板。
+ *  M2（Lead 裁定一）：技能「本工作区」层的**只读**面板。
  *
  * <p>为什么需要它（而不是继续给"未接线"）：后端读面早就就绪 —— `GET /api/v1/skills?
- * definitionScope=workspace&workspaceId=`（`api.ts` 的 `getWorkspaceSkills`，PLAN-0680 M2 T2.3），
+ * definitionScope=workspace&workspaceId=`，
  * 但全仓唯一调用点是把候选塞进智能体绑定下拉（`WorkspaceAgentsPanel`）。没有列表 UI ⇒
  * 用户切到「本工作区技能」看不到任何东西，会以为"这一层没有技能"。只读列表把"看见"补上。</p>
  *
  * <p>三条硬口径：</p>
  * <ul>
- *   <li><b>读失败必须显式</b>（Lead 原话）：失败 ⇒ 错误态 + 理由 + 重试，**不许静默成空列表**
- *       —— 空列表会把"接口挂了"说成"没有技能"。</li>
- *   <li><b>写面不接线、如实写明</b>：`SkillsImportDialog` 只接实例层与个人层
- *       （`SkillImportTargetScope = "instance" | "user"`），本页**不提供导入/编辑入口**，
- *       也不预填工作区作用域（那等于把对话框改成"看起来支持工作区"的入口）。</li>
- *   <li><b>数据只来自本层契约</b>：只调 `getWorkspaceSkills(workspaceId)`，不拿实例层列表兜底
- *       （那会让两层显示同一批数据，正是 V11 禁的"拿别人层的数据冒充本层"）。</li>
+ *  <li><b>读失败必须显式</b>（Lead 原话）：失败 ⇒ 错误态 + 理由 + 重试，**不许静默成空列表**
+ *  —— 空列表会把"接口挂了"说成"没有技能"。</li>
+ *  <li><b>写面不接线、如实写明</b>：`SkillsImportDialog` 只接实例层与个人层
+ *  （`SkillImportTargetScope = "instance" | "user"`），本页**不提供导入/编辑入口**，
+ *  也不预填工作区作用域（那等于把对话框改成"看起来支持工作区"的入口）。</li>
+ *  <li><b>数据只来自本层契约</b>：只调 `getWorkspaceSkills(workspaceId)`，不拿实例层列表兜底
+ *  （那会让两层显示同一批数据，正是 V11 禁的"拿别人层的数据冒充本层"）。</li>
  * </ul>
  */
 const props = defineProps<{
@@ -119,7 +119,7 @@ watch(
             返回的每一条都是本区定义；「继承自平台」不是一条技能定义行（继承发生在 agent 绑定，
             `SkillBindingCreateRequest.skillId` 指向实例定义），本页拿不到该关系；`SkillView`
             （`openapi.yaml:8531-8550`）也没有逐行来源字段。计划自己的 spec 同样写明不画
-            （`plans/PLAN-0772-.../spec/resource-layer-matrix.md:53`）。
+            。
             画一个两值列就等于编数据 ⇒ 改成一句话说清"本层只有自建、平台定义走绑定"。
         -->
         <p
@@ -211,7 +211,7 @@ watch(
                     <Badge variant="secondary" class="text-xs font-normal">
                         {{ scopeLabel(skill) }}
                     </Badge>
-                    <!-- task-228：行尾详情入口（纯增量链接；本面板恒为本工作区层）。 -->
+                    <!-- 行尾详情入口（纯增量链接；本面板恒为本工作区层）。 -->
                     <ResourceDetailLink
                         resource-id="skills"
                         layer="WORKSPACE"
@@ -219,7 +219,7 @@ watch(
                         :name="skill.name"
                     />
                 </div>
-                <!-- task-1533：列表行原先直接印 36 字符 UUID，改为短标识 + 一键复制。 -->
+                <!-- 列表行原先直接印 36 字符 UUID，改为短标识 + 一键复制。 -->
                 <p class="mt-1 text-xs text-muted-foreground">
                     <ShortIdText :uuid="skill.skillId" />
                 </p>

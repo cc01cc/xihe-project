@@ -23,14 +23,14 @@ const i18n = createI18n({
                     "This key only takes effect at the instance layer: user and workspace layers neither inherit nor can modify it",
                 configCardFieldCount: "{count} fields",
                 configCardExpandHint: "Expand to see all settings",
-                // task-1022：运行时阈值分组（基础/循环/预算/硬上限）新增 5 个键。
-                // 局部夹具缺键时 t() 原样回显，被「裸 i18n 键」护栏按真判据抓到 —— 补键不放宽断言。
+                // 运行时阈值分组（基础/循环/预算/硬上限）新增 5 个键。
+                // 局部夹具缺键时 t 原样回显，被「裸 i18n 键」护栏按真判据抓到 —— 补键不放宽断言。
                 configGroupBasic: "Basics",
                 configGroupLoop: "Loop protection",
                 configGroupBudget: "Run budgets",
                 configGroupCeiling: "Hard ceilings",
                 configGroupCount: "{count} items",
-                // task-225（默认展开）暴露的夹具缺口：这些行原先被折叠挡住、从未渲染，
+                // （默认展开）暴露的夹具缺口：这些行原先被折叠挡住、从未渲染，
                 // 于是「裸 i18n 键」守卫一直是**空过**的。补键不放宽断言（守卫照旧全量扫渲染结果）。
                 configSourceInstance: "instance",
                 configSourceEnv: "环境变量锁定",
@@ -52,8 +52,8 @@ const i18n = createI18n({
                 customOption: "自定义",
                 customPlaceholder: "输入",
                 customBack: "回到候选列表",
-                // task-411：json 域走 JsonFieldEditor，它渲染 settings.jsonValid / jsonFormat。
-                // 夹具缺这两键 ⇒「裸 i18n 键」守卫在 TC9 上红（与上面 task-225 同一类缺口）。
+                // json 域走 JsonFieldEditor，它渲染 settings.jsonValid / jsonFormat。
+                // 夹具缺这两键 ⇒「裸 i18n 键」守卫在 TC9 上红。
                 // 补键不放宽断言：守卫照旧全量扫渲染结果。
                 jsonValid: "Valid JSON",
                 jsonFormat: "Format",
@@ -78,7 +78,7 @@ const schema: DomainField[] = [
     { key: "maxTokens", label: "Max Tokens", type: "number" },
 ];
 
-/** task-133：组件现在读 `route.hash` 并在徽标点击时 `router.push`，单测必须挂真路由。 */
+/** 组件现在读 `route.hash` 并在徽标点击时 `router.push`，单测必须挂真路由。 */
 function makeRouter() {
     return createRouter({
         history: createMemoryHistory(),
@@ -103,7 +103,7 @@ function mountPanel(props: Record<string, unknown> = {}) {
 }
 
 async function expandPanel(wrapper: ReturnType<typeof mountPanel>) {
-    // task-225 起域卡默认展开 ⇒ 只在字段行缺失时点一次（两态都成立）。
+    // 域卡默认展开 ⇒ 只在字段行缺失时点一次（两态都成立）。
     if (!wrapper.find('[data-testid^="config-field-"]').exists()) {
         await wrapper.find("button").trigger("click");
     }
@@ -111,7 +111,7 @@ async function expandPanel(wrapper: ReturnType<typeof mountPanel>) {
 
 describe("ConfigDomainPanel", () => {
     /**
-     * task-225（用户 2026-11-13：「默认都是合拢的，用户还得多次点击」）：域卡**默认展开**。
+     * 域卡**默认展开**。
      *
      * <p>判据分两半，且两半都必须有数：①**初始 DOM 里字段就可见**（零点击，数的是
      * `config-field-*` 节点数而不是 class 名）；②折叠**能力保留**且可逆 —— 点一下才出现
@@ -154,21 +154,21 @@ describe("ConfigDomainPanel", () => {
         expect(wrapper.findAll('[data-testid^="config-field-"]')).toHaveLength(4);
     });
     /**
-     * task-225 判据①：可读性（对比度有数）。**数值判定在卡面**（token 计算值，WCAG 2.x 公式，
-     * 由 `oklch → sRGB → 相对亮度` 推得，见 task-225 卡面 §对比度读数）：
-     *   标签：`--muted-foreground`(108,108,108) 对 `--background`(245,245,245) = **4.84:1**（过 4.5，余量仅 8%）
-     *         ⇒ 改 `text-foreground`(10,10,10) = **18.15:1**
-     *   锁定值：`--muted-foreground` 对 `--muted`(232,232,232) = **4.30:1（未过 4.5）**
-     *         ⇒ 改 `text-foreground` = **16.11:1**
-     *   控件边框：裸 `border` 取 `--border`(229) 对 `--background` = **1.15:1（白底上几乎看不见）**
-     *         ⇒ task-225 改成 `border-foreground/50`（3.62:1）；**task-310 已撤掉这个覆盖**：
-     *         `--input` 这个 token 本身提到了 3.10:1 以上，控件回落 vendor 默认 `border-input` 即可，
-     *         不再需要在每个调用点手写 `border-foreground/50`（9 处同款 class 是重复，不是判据）。
+     * 判据①：可读性（对比度有数）。数值判定用 token 计算值（WCAG 2.x 公式，
+     * 由 `oklch → sRGB → 相对亮度` 推得，见 卡面 §对比度读数）：
+     *  标签：`--muted-foreground`(108,108,108) 对 `--background`(245,245,245) = **4.84:1**（过 4.5，余量仅 8%）
+     *  ⇒ 改 `text-foreground`(10,10,10) = **18.15:1**
+     *  锁定值：`--muted-foreground` 对 `--muted`(232,232,232) = **4.30:1（未过 4.5）**
+     *  ⇒ 改 `text-foreground` = **16.11:1**
+     *  控件边框：裸 `border` 取 `--border`(229) 对 `--background` = **1.15:1（白底上几乎看不见）**
+     *  ⇒ 改成 `border-foreground/50`（3.62:1）；** 已撤掉这个覆盖**：
+     *  `--input` 这个 token 本身提到了 3.10:1 以上，控件回落 vendor 默认 `border-input` 即可，
+     *  不再需要在每个调用点手写 `border-foreground/50`（9 处同款 class 是重复，不是判据）。
      *
      * <p>jsdom 没有级联与布局 ⇒ 这里只能钉住**决定对比度的类**（数值断言在真实浏览器里做，
      * 否则 @supports/变量解析差异会让断言在 jsdom 里恒真）。</p>
      */
-    it("可读性：标签/锁定值/控件边框都用够对比度的既有 token（task-225）", async () => {
+    it("可读性：标签/锁定值/控件边框都用够对比度的既有 token", async () => {
         const wrapper = mountPanel({
             entries: { model: "db-model", maxTokens: "4096" },
             envLocked: { maxTokens: "8192" },
@@ -182,9 +182,9 @@ describe("ConfigDomainPanel", () => {
         expect(labelBlock.find("label").classes()).toContain("text-foreground");
 
         // ② 可编辑控件的边框：走 vendor 默认的 `border-input`（= `--input` token）。
-        //    **注意这条断言守的是「用了哪个 token」，不是「对比度够不够」** ——
-        //    task-310 起对比度本身由 `src/styles/__tests__/input-contrast.spec.ts` 直接断言
-        //    （10 格 × 5 底面最差 ≥ 3.10，含反例自检）。改 token 值请改那边，别改这里。
+        //  **注意这条断言守的是「用了哪个 token」，不是「对比度够不够」** ——
+        // 对比度本身由 `src/styles/__tests__/input-contrast.spec.ts` 直接断言
+        //  （10 格 × 5 底面最差 ≥ 3.10，含反例自检）。改 token 值请改那边，别改这里。
         const control = wrapper.get('[data-testid="config-field-test-model"] input');
         expect(control.classes()).toContain("border-input");
         expect(control.classes()).not.toContain("border-foreground/50");
@@ -297,7 +297,7 @@ describe("ConfigDomainPanel", () => {
     });
 
     it("TC7b: reset clears that field's draft so the input does not keep the deleted value", async () => {
-        // task-74 B1 实测缺陷：editing 草稿只在展开时初始化，重置（父层 DELETE + 整层 reload）后
+        //  B1 实测缺陷：editing 草稿只在展开时初始化，重置（父层 DELETE + 整层 reload）后
         // props.entries 变了草稿不重算 ⇒ 输入框留着刚被删掉的旧值（"点了重置没反应"）。
         const wrapper = mountPanel({ layer: "instance", entries: { model: "db-model" } });
         await expandPanel(wrapper);
@@ -341,19 +341,19 @@ describe("ConfigDomainPanel", () => {
 
         const emitted = wrapper.emitted("save");
         expect(emitted).toBeTruthy();
-        // PLAN-0753 M2: number fields now emit the string draft (reka FieldControl
+        // number fields now emit the string draft (reka FieldControl
         // model is string-typed); the config save body keeps all values as strings.
         expect(emitted![0][0]).toEqual({ apiKey: "sk-old", maxTokens: "8192" });
         expect(emitted![0][0]).not.toHaveProperty("model");
     });
 
     /**
-     * task-411：json 域自 task-286 起走 `JsonFieldEditor`（CodeMirror 6，宿主是 div，
+     * json 域自走 `JsonFieldEditor`（CodeMirror 6，宿主是 div，
      * **没有原生 textarea**）⇒ 旧断言 `wrapper.find("textarea")` 是规格落后产品。
      * 这里按 `settings/__tests__/jsonEditorAsserts.ts` 的「翻面不放松」口径改钉真实渲染面：
      * 判据仍是**同一件事**——「写进这个字段的值会原样进 save payload」，只是入口从
      * `textarea.value` 换成 `EditorState.doc`（官方 `EditorView.findFromDOM`，不给产品开测试后门）。
-     * 另补一条旧版没有的判据：加载即格式化（task-286 判据①）后的文档逐字节等于缩进态期望串。
+     * 另补一条旧版没有的判据：加载即格式化后的文档逐字节等于缩进态期望串。
      */
     it("TC9: json 字段渲染 CodeMirror 编辑器，键入值原样进 save payload", async () => {
         const jsonSchema: DomainField[] = [{ key: "defaults", label: "Defaults", type: "json" }],
@@ -382,7 +382,7 @@ describe("ConfigDomainPanel", () => {
         expect(wrapper.emitted("save")![0][0]).toEqual({ defaults: '{"softThresholdPct":0.9}' });
     });
 
-    // PLAN-0752 T3.2：徽标要表达「同域内不同键不同层」，不是整域一个徽标。
+    // 徽标要表达「同域内不同键不同层」，不是整域一个徽标。
     const layerSchema: DomainField[] = [
         { key: "runMaxTurns", label: "Run Max Turns", type: "number" },
         {
@@ -490,10 +490,10 @@ describe("ConfigDomainPanel", () => {
     });
 
     /**
-     * H-05（task-227 ⑨ 类，`settings-ui-issue-inventory.md`）：折叠卡标题行与保存按钮原先都是手搓
+     * H-05：折叠卡标题行与保存按钮原先都是手搓
      * `<button>` —— 标题行一套外观、保存按钮又自带手写的 `hover:opacity-90 disabled:opacity-50`。
      * 判据锚 vendor 契约 `data-slot="button"`（换件或退回手搓都会红），并钉住「换壳不许改形状语义」
-     * 的那几个覆盖类：少了 `whitespace-normal` 摘要行会被 nowrap 压成一行，少了 `items-start`
+     * 以及「换壳不许改形状语义」的那几个覆盖类：少了 `whitespace-normal` 摘要行会被 nowrap 压成一行，少了 `items-start`
      * 箭头会跑到两行中间 —— 这两条都是宽度无关的**行为级**差异，截图看不出来，只能钉 class。
      */
     it("H-05: 折叠卡标题行与保存按钮都是 vendor Button，覆盖类保住了两行标题", async () => {

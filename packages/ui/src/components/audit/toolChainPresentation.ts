@@ -1,7 +1,7 @@
 import type { AuditEntry } from "@/types";
 
 /**
- * task-2229: derive the `tool_search → tool_load → tool_call` chain from the existing audit
+ * derive the `tool_search → tool_load → tool_call` chain from the existing audit
  * read model.
  *
  * <p>CP currently exposes one `mcp_invocation` row per tool call and no dedicated search/load
@@ -24,7 +24,7 @@ export interface ToolChainStep {
     /** Optional rejection reason from status / error code / decision. */
     reason: string;
     createdAt: string | null;
-    /** `structured` = CP tool_bridge row; `derived` = legacy mcp_invocation inference. */
+    /** `structured` = CP tool_bridge row; `derived` = inference from mcp_invocation rows. */
     provenance: "structured" | "derived";
 }
 

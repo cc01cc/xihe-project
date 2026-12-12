@@ -27,7 +27,7 @@ import {
 import SettingsErrorSurface from "./SettingsErrorSurface.vue";
 
 /**
- * task-1677: curated MCP recommendations.
+ * curated MCP recommendations.
  *
  * <p>The backend catalog is metadata; one-click add creates an instance registry row. Runtime
  * requirements are owned by the parent panel's 1678 status/install controls; this section only
@@ -124,7 +124,7 @@ const submitting = ref(false);
 const addError = ref<string | null>(null);
 const locallyAddedIds = ref<Set<string>>(new Set());
 /**
- * task-1741: the add endpoint only proves startup when it actually started a server
+ * the add endpoint only proves startup when it actually started a server
  * (`playwright` + enabled). The UI must not turn "added" into a claimed tools/list
  * verification; `verifiedIds` is populated only after the backend accepted that enabled add.
  */
