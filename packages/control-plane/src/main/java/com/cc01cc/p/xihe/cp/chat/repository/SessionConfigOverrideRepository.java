@@ -7,7 +7,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
-/** task-1859: Session desired values, independent from the effective snapshot. */
+/** Session desired values, independent from the effective snapshot. */
 public interface SessionConfigOverrideRepository
         extends JpaRepository<SessionConfigOverrideEntity, SessionConfigOverrideEntity.Key> {
 

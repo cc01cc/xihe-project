@@ -13,13 +13,13 @@ import java.time.Instant;
 import java.util.UUID;
 
 /**
- * PLAN-0646 MVP: one conversation line (thread). Scope lives only here; messages stay session-scoped.
+ * One conversation line (thread). Scope lives only here; messages stay session-scoped.
  *
  * <p>{@code (scope_type, scope_id)} is a discriminator pair with no FK: the target is one of
  * {@code users}, {@code agent_principals} or {@code workspaces} depending on the type, which a single
  * FK cannot express (same shape as {@code session_participants(principal_kind, principal_id)}).
  * MVP resolves {@code user} and {@code agent}; {@code workspace} is accepted by the DB CHECK but the
- * service fails closed (V4 deferred, D-671).
+ * service fails closed: the kind is accepted by the schema but not served yet.
  */
 @Entity
 @Table(name = "conversation_threads")

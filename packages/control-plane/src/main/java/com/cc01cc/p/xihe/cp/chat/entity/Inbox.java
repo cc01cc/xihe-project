@@ -14,16 +14,16 @@ import java.time.Instant;
 import java.util.UUID;
 
 /**
- * PLAN-0407 T2.6b on the PLAN-0408 V45 schema: one durable child-terminal
- * notice row for a parent Session (spec/session/derived-collaboration-inbox.md).
+ * One durable child-terminal notice row for a parent Session
+ * ({@code spec/session/derived-collaboration-inbox.md}).
  *
- * <p>Frozen shape (PLAN-0408 tasks T1.1): seven columns, fixed
+ * <p>Frozen shape: seven columns, fixed
  * {@code type='child_terminal'}, unique {@code (to_session_id, type, ref)},
  * {@code payload_pointer} whitelisted to {@code sessionId/runId/state}. The row
  * never references a child Session/ChatRun with a foreign key, so parent
  * deletion clears its own rows through the {@code to_session_id} cascade while
- * the child lifecycle stays independent. CHECKs and the cascade live in
- * {@code V45__inbox.sql}; PostgreSQL is the schema gate.
+ * the child lifecycle stays independent. CHECKs and the cascade live in the
+ * {@code inbox} table DDL; PostgreSQL is the schema gate.
  */
 @Entity
 @Table(name = "inbox", uniqueConstraints = @UniqueConstraint(

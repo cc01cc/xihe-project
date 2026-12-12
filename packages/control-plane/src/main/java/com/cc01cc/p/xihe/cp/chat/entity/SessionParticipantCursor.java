@@ -11,7 +11,7 @@ import java.time.Instant;
 import java.util.UUID;
 
 /**
- * PLAN-0623 R7: the read pointer of one participant.
+ * The read pointer of one participant.
  *
  * <p>0623 is <b>read-only</b> here: the server advances the pointer off the event stream, the
  * client-side reporting lands in 0624 with notifications. A pointer (not a counter) is used so the
@@ -33,7 +33,7 @@ public class SessionParticipantCursor {
 
     public SessionParticipantCursor() {}
 
-    /** PLAN-0660 T5.3: the pointer is the whole row — unread is derived, never stored (D66-07 / B-4). */
+    /** The pointer is the whole row — unread is derived, never stored. */
     public SessionParticipantCursor(UUID participantId, Long lastReadEventSeq) {
         this.participantId = participantId;
         this.lastReadEventSeq = lastReadEventSeq;

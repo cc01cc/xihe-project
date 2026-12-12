@@ -5,10 +5,10 @@ import java.util.Objects;
 import java.util.UUID;
 
 /**
- * task-103 (D-1869①): composite identity of a per-step provider record.
+ * Composite identity of a per-step provider record.
  *
- * <p>One row per (run, provider step) - V132 reserved this shape as B-6, V175 lifts it to the
- * primary key so a re-dispatched run records step 1 and step 2 instead of colliding on run_id.</p>
+ * <p>The identity is the primary key, so a re-dispatched run records step 1 and step 2 instead of
+ * colliding on {@code run_id}.</p>
  */
 public class ChatRunProviderRequestId implements Serializable {
 

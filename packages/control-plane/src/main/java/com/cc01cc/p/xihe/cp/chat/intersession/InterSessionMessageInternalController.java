@@ -21,7 +21,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * task-1880: the Agent-facing inter-session message wire.
+ * The Agent-facing inter-session message wire.
  *
  * <p>The run in the path is the actor. A run-scoped token must not be able to name a different
  * run; an instance-wide service token remains accepted because this is the existing CP↔Agent

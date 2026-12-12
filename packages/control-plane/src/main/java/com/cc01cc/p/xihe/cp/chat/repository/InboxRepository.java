@@ -10,7 +10,7 @@ import java.util.UUID;
 import java.util.List;
 
 /**
- * PLAN-0407 T2.6b / PLAN-0408: Inbox terminal-notice upsert and parent-Run claim.
+ * Inbox terminal-notice upsert and parent-Run claim.
  *
  * <p>{@link #upsertChildTerminal} runs inside the unified terminal transaction
  * (last write, after Session/Run locks per design #45). The unique key

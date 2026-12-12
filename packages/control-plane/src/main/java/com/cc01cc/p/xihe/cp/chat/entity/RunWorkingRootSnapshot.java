@@ -7,7 +7,7 @@ import java.time.Instant;
 import java.util.UUID;
 
 /**
- * task-2088: the working root frozen on one Run. The host path is CP-private audit state;
+ * The working root frozen on one Run. The host path is CP-private audit state;
  * Runtime execution keeps resolving the path from {@code rootId}.
  */
 @Embeddable

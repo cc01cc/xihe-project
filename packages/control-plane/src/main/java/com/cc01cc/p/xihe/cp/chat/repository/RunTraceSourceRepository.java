@@ -84,7 +84,7 @@ public class RunTraceSourceRepository {
             + "e.payload #>> '{call_id}') AND p.created_at <= :asOf) = 1 ELSE TRUE END "
             + "FROM context_events e WHERE e.correlation_id = :runId "
             + "AND e.created_at <= :asOf "
-            // PLAN-0532 M3: `assistant.responded` is a run-outcome marker with no
+            // `assistant.responded` is a run-outcome marker with no
             // correlation facts of its own; the terminal outcome is already carried by
             // chat_run/run.lifecycle. Leaving it unmapped degraded trace completeness to
             // `partial` for every normally answered run, so it is explicitly excluded

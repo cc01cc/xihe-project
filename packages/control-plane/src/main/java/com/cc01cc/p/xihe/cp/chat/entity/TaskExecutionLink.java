@@ -11,7 +11,7 @@ import java.time.Instant;
 import java.util.UUID;
 
 /**
- * task-1649: one execution slice attached to a workspace task.
+ * One execution slice attached to a workspace task.
  *
  * <p>A task may have many links; a link may name a Session, a ChatRun, an Agent principal, or a
  * combination. Retiring a link is a soft operation so a task survives session/run cleanup.</p>

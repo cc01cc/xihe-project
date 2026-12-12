@@ -18,7 +18,7 @@ public interface SessionRepository extends JpaRepository<Session, UUID> {
             String workspaceId, String userId);
 
     /**
-     * PLAN-0668 D1/D5: the read-face list — owned sessions plus sessions where the caller is an
+     * The read-face list — owned sessions plus sessions where the caller is an
      * enabled HUMAN participant. Managers are deliberately absent (D1b: no content read), and the
      * roster guard remains the only manager-facing read.
      */
@@ -39,12 +39,12 @@ public interface SessionRepository extends JpaRepository<Session, UUID> {
                                                     @Param("actorId") UUID actorId);
 
     /**
-     * D-1236 (task-390): the workspace-less read face. Same D1/D5 rule as
+     * The workspace-less read face. Same visibility rule as
      * {@link #findReadableByWorkspaceIdAndActor} (owner OR enabled HUMAN participant, managers
      * absent, archived excluded) with the workspace predicate replaced by {@code workspaceId is null}.
-     * Serves the V145 partial index idx_sessions_user_active_no_workspace
-     * (user_id, archived, created_at DESC) WHERE workspace_id IS NULL — the legacy composite index
-     * cannot serve NULL rows (V145:21-24).
+     * Serves the partial index idx_sessions_user_active_no_workspace
+     * (user_id, archived, created_at DESC) WHERE workspace_id IS NULL — the plain composite index
+     * cannot serve NULL rows.
      */
     @Query("""
             select s from Session s
@@ -64,7 +64,7 @@ public interface SessionRepository extends JpaRepository<Session, UUID> {
             UUID id, String userId, String workspaceId);
 
     /**
-     * PLAN-0346 (gap E): pessimistic lock used to serialize per-Session
+     * Pessimistic lock used to serialize per-Session
      * context_events sequence allocation while allowing other Sessions to proceed.
      */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
@@ -72,13 +72,13 @@ public interface SessionRepository extends JpaRepository<Session, UUID> {
     Optional<Session> findByIdForUpdate(@Param("id") UUID id);
 
     /**
-     * PLAN-0407 T2.5：停止传播的派生边查询。调用方必须固定 kind=spawn——
+     * 停止传播的派生边查询。调用方必须固定 kind=spawn——
      * fork Session 不入传播链（design #5/#14），由谓词而不是调用点约定保证。
      */
     List<Session> findBySpawnedFromRunIdAndKind(UUID spawnedFromRunId, String kind);
 
     List<Session> findBySpawnedFromSessionIdAndKind(UUID spawnedFromSessionId, String kind);
 
-    /** PLAN-0646 MVP: the thread's sessions, oldest first (bounded by the caller's page). */
+    /** The thread's sessions, oldest first (bounded by the caller's page). */
     List<Session> findByConversationThreadIdOrderByCreatedAtAsc(UUID conversationThreadId);
 }

@@ -26,7 +26,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
- * task-1880: durable inter-session messages inside one root session tree.
+ * Durable inter-session messages inside one root session tree.
  *
  * <p>One direction, one target Session; the row is never auto-injected into any Agent context.
  * {@code contextEligible} defaults to false and {@link #markInjected} records the run that

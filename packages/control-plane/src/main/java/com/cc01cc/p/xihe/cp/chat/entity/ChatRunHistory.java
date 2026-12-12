@@ -10,7 +10,7 @@ import java.time.Instant;
 import java.util.UUID;
 
 /**
- * PLAN-0464 T1.3 (decision #8): append-only transition history for one ChatRun.
+ * Append-only transition history for one ChatRun.
  *
  * <p>Rows are never updated or deleted individually; the sequence is allocated
  * per run inside the writer transaction while the run row is locked. The four

@@ -14,12 +14,11 @@ import java.time.Instant;
 import java.util.UUID;
 
 /**
- * PLAN-0410: one row per branch path segment inside a Session. Every Session
+ * One row per branch path segment inside a Session. Every Session
  * has exactly one root row ({@code parent_branch_id IS NULL}); child rows
  * carry a complete anchor (message/run/sequence) plus request idempotency per
- * field-matrix §1. Root/child partial uniques and CHECKs live in the V43
- * Flyway migration (PostgreSQL is the schema gate; H2 legacy tests only get
- * the JPA mapping).
+ * field-matrix §1. Root/child partial uniques and CHECKs live in the table DDL
+ * (PostgreSQL is the schema gate; the H2 test profile only gets the JPA mapping).
  */
 @Entity
 @Table(name = "session_branches", uniqueConstraints = @UniqueConstraint(

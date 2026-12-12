@@ -12,7 +12,7 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * PLAN-0679 T2.1 + task-103 (D-1869①): per-(run, provider step) records.
+ * Per-(run, provider step) records.
  *
  * <p>{@code insertStep} is the only writer. It is idempotent on the natural key
  * {@code (run_id, provider_step)} - an SSE replay of the same step re-writes nothing, and a

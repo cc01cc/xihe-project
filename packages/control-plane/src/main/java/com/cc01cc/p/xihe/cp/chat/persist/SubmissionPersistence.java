@@ -33,16 +33,14 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * task-1232 split (cp-chat-submission-service), cut 2: the admission write path.
+ * The admission write path.
  *
  * <p>{@code persist} is the one place a ChatRun, its user Message, the skills/plugin snapshots and
- * the Session title all become durable. It lived in {@code ChatSubmissionService} and called back
- * into that class for four private helpers; they moved with it here, so the remaining class does not
- * have to keep them alive just for this path.</p>
+ * the Session title all become durable. The four private helpers it needs live here with it, so the
+ * public submission service does not have to keep them alive just for this path.</p>
  *
- * <p>Behaviour is unchanged (same lock, same order, same codes/wording). The only shape difference:
- * the result is this class's own {@link Persisted}, and the caller wraps it into the public
- * {@code ChatSubmissionService.Submission} — that record stays where external callers
+ * <p>The result is this class's own {@link Persisted}; the caller wraps it into the public
+ * {@code ChatSubmissionService.Submission}, which stays where external callers
  * ({@code McpProxyController} and the tests) resolve it by qualified name.</p>
  */
 @Component
@@ -64,7 +62,7 @@ public class SubmissionPersistence {
     private final SessionTitleDeriver sessionTitleDeriver;
     private final ApiRequestTemplateService apiRequestTemplates;
     private final SubmissionAdmission admission;
-    /** DEV-017 §4 / task-1521: freezes the Session configuration, permission path and binding. */
+    /** DEV-017 §4: freezes the Session configuration, permission path and binding. */
     private final com.cc01cc.p.xihe.cp.chat.RunConfigFreeze runConfigFreeze;
     private final org.springframework.beans.factory.ObjectProvider<SessionGrantService> sessionGrants;
 
@@ -114,7 +112,7 @@ public class SubmissionPersistence {
                              String preResolvedBranchId, Message preexistingUserMessage) {
         Session session = admission.bindOrValidateAgentSession(sessionId, userId, workspaceId);
         // Resolve the admission responder once: it is both the Run principal stamp and the default-TO
-        // Agent whose declared model intent feeds runtime resolution (D42-03 step 3).
+        // Agent whose declared model intent feeds runtime resolution.
         SessionParticipantService.Responder admissionResponder = sessionParticipantService.responderFor(
                 parseUuidOrNull(sessionId, "run_principal_stamp"),
                 responderParticipantId == null || responderParticipantId.isBlank()
@@ -123,7 +121,7 @@ public class SubmissionPersistence {
                 && SessionParticipant.KIND_AGENT.equals(admissionResponder.principalKind())
                 ? admissionResponder.principalId() : null;
         var requestSnapshot = apiRequestTemplates.admissionSnapshot(session);
-        // PLAN-0642 D42-05/D42-08: the Session's model columns are an OPTIONAL override. A complete
+        // The Session's model columns are an OPTIONAL override. A complete
         // bundle wins (the admission revision gate above already validated it); otherwise the model
         // identity is resolved at run time and written to chat_runs only — never back to the Session.
         if (ApiRequestTemplateService.isModelBindingComplete(session)) {
@@ -143,7 +141,7 @@ public class SubmissionPersistence {
             throw new CpApiException(HttpStatus.CONFLICT, "SESSION_DELETING",
                     "Session deletion is in progress");
         }
-        // task-2207 / task-2206: the Session grant is the ninth admission fact. Its tool face is
+        // The Session grant is the ninth admission fact. Its tool face is
         // derived here (never from the request) and the whole grant is frozen before the Run row.
         SessionGrantService grants = sessionGrants.getIfAvailable();
         if (grants != null) {
@@ -165,7 +163,7 @@ public class SubmissionPersistence {
             if (requestedBranchId == null || requestedBranchId.isBlank()) {
                 throw new CpApiException(HttpStatus.BAD_REQUEST, "INVALID_REQUEST", "branchId is required");
             }
-            // PLAN-0410 T1.3: resolve the explicitly selected durable branch before
+            // Resolve the explicitly selected durable branch before
             // any Run/Message row is written; a missing path aborts the transaction.
             branchId = branchPathService.resolveVisibility(sessionId, requestedBranchId).currentBranchId();
         }
@@ -175,22 +173,22 @@ public class SubmissionPersistence {
                 provider, model, toolMode, "accepted");
         chatRun.setOrigin(origin);
         chatRun.setBranchId(branchId);
-        // PLAN-0414 T1.4: admission fixes one atomic Context Template snapshot
+        // Admission fixes one atomic Context Template snapshot
         // from the Session binding; template edits cannot mutate a live Run.
         chatRun.setContextTemplateSnapshot(requestSnapshot);
-        // PLAN-0628 M2a (D28-35/D28-39): the skills listing is frozen in the SAME transaction as
+        // The skills listing is frozen in the SAME transaction as
         // the template snapshot, so "which template" and "which capability set" belong to one
-        // admission. The listing is scoped to the Session's bound Agent principal (the AGENT tier
-        // of D28-14) — the same identity this Run's instructions are resolved from at dispatch.
+        // admission. The listing is scoped to the Session's bound Agent principal, which is the same
+        // identity this Run's instructions are resolved from at dispatch.
         // A capture failure is recorded inside the document and never blocks the Run.
-        // PLAN-0689 A1 (T1.1 / design §3-A): the Run principal is the responder resolved from
+        // the Run principal is the responder resolved from
         // admission (session_participants default TO), not the Session column — that column is being
         // dropped. A HUMAN default responder can never be stored here: chat_runs.agent_principal_id carries a
-        // FK to agent_principals (V92), so it persists NULL and attribution falls back to nothing
+        // FK to agent_principals, so it persists NULL and attribution falls back to nothing
         // rather than to a wrong actor (design §2.6). Resolved once so the skills capture and the
         // stamp cannot disagree.
         chatRun.setSkillsSnapshot(freezeSkillsListing(requestSnapshot, admissionPrincipalId, userId, workspaceId));
-        // PLAN-0691 T1.6b (design S4 / D-62): freeze the Session's attached plugin catalog in the
+        // Freeze the Session's attached plugin catalog in the
         // SAME admission transaction, so an attach/detach that lands while this Run is in flight
         // cannot change its tool face. The capture is plugin-feature-gated and never blocks a Run
         // (it answers {} = "not captured" on the feature-off default or on a capture failure).
@@ -199,7 +197,7 @@ public class SubmissionPersistence {
         chatRun.setLeaseExpiresAt(Instant.now().plus(LEASE_TTL));
         chatRun.setProviderConnectionId(providerConnectionId);
         chatRun.setConnectionRevision(connectionRevision);
-        // DEV-017 §4 (task-1521): freeze the Session configuration, the permission path and the
+        // DEV-017 §4: freeze the Session configuration, the permission path and the
         // binding fingerprint in the SAME admission transaction that writes the template/skills/
         // plugin captures. `provider`/`model`/`providerConnectionId`/`connectionRevision` above are
         // already the values this Run will actually use (either the validated Session bundle or the
@@ -207,23 +205,21 @@ public class SubmissionPersistence {
         runConfigFreeze.freeze(chatRun, session, provider, model, providerConnectionId,
                 connectionRevision, ApiRequestTemplateService.isModelBindingComplete(session),
                 admissionResponder);
-        // BL-280: every persisted Run gets its responder stamp here. Before this, only the main
-        // submission tried to stamp it (and lost the write to a detached entity); derived paths
-        // (follow-up / scheduled / spawn) never did, so chat_runs.agent_principal_id was NULL for
-        // them and the dispatch read (memory / skill_catalog components) lost the principal.
-        // PLAN-0689 A1: the stamp now comes from the admission responder resolved above — AGENT-only,
-        // because a HUMAN responder can never be stored (V92 FK) and NULL is better than a wrong
-        // actor. create() still narrows it to the TO-owned responder when the caller passed one
-        // (task-1864 removed the retired caller-supplied speaker field).
+        // Every persisted Run gets its responder stamp here, including the derived paths (follow-up /
+        // scheduled / spawn), so the dispatch read (memory / skill_catalog components) always has the
+        // principal. The stamp comes from the admission responder resolved above — AGENT-only,
+        // because a HUMAN responder can never be stored (FK to agent_principals) and NULL is better
+        // than a wrong actor. create() still narrows it to the TO-owned responder when the caller
+        // passed one.
         chatRun.setAgentPrincipalId(admissionPrincipalId);
-        // PLAN-0464 T1.1: ChatRun is the only admission root. Conflicts are owned
+        // ChatRun is the only admission root. Conflicts are owned
         // by the chat_runs unique indexes; a race that slips past the in-memory
         // and locked pre-checks surfaces on this insert and maps to the same 409.
         try {
             // Assigned @Id without @Version: saveAndFlush() goes through merge(), so the managed
             // instance is the RETURN value — callers below (create(): responder attribution) mutate
             // it and rely on dirty checking. Keeping the detached original silently dropped those
-            // updates (PLAN-0669 M1 found it while stamping chat_runs.agent_principal_id).
+            // updates, which is why the responder stamp must go through the returned instance.
             chatRun = chatRunRepository.saveAndFlush(chatRun);
         } catch (DataIntegrityViolationException e) {
             throw admissionConflict(e);
@@ -232,30 +228,30 @@ public class SubmissionPersistence {
         if (frozenGrants != null) {
             frozenGrants.freezeForRun(runId, sessionId, admissionPrincipalId);
         }
-        // D-2019: the freeze row has a FK to chat_runs, so it lands immediately after the Run
+        // The freeze row has a FK to chat_runs, so it lands immediately after the Run
         // insert in the same transaction. ProviderConnection null means the Run has no provider
         // egress to freeze; a connection with no explicit choice resolves the three-layer policy.
         runConfigFreeze.freezeProxy(chatRun, providerConnectionId);
-        // BL-354's derived-NULL-principal warn stays in the caller (ChatSubmissionService): it is
-        // package-private to com.cc01cc.p.xihe.cp.chat and a visibility widening was not in this
-        // cut's write scope. Same logger call, same transaction, just one frame up.
+        // The derived-NULL-principal warn stays in the caller (ChatSubmissionService): it is
+        // package-private to com.cc01cc.p.xihe.cp.chat, and widening that visibility would only move
+        // one log line. Same logger call, same transaction, just one frame up.
 
         Message userMessage = preexistingUserMessage;
         if (userMessage == null) {
             userMessage = new Message(sessionId, MessageRole.USER, content);
-            // PLAN-0630 M5b / D3: the wake instruction is model input, not a user-facing turn.
+            // The wake instruction is model input, not a user-facing turn.
             userMessage.setVisibility(messageVisibility == null ? Message.VISIBILITY_USER : messageVisibility);
             userMessage.setRunId(runId);
             userMessage.setBranchId(branchId);
             userMessage.setAttachments(attachmentsJson);
-            // PLAN-0665 D3: the delivery audience is durable on the Message itself (nullable).
+            // The delivery audience is durable on the Message itself (nullable).
             userMessage.setDelivery(deliveryJson);
             messageRepository.save(userMessage);
             // ChatAttachmentService resolves the message session through JdbcTemplate. Flush the
             // JPA insert before that cross-ORM read, or the row is invisible until commit.
             messageRepository.flush();
         } else {
-            // task-931: the Message already committed in its own transaction. Admission only
+            // The Message already committed in its own transaction. Admission only
             // binds it to the Run it finally admitted; a rollback leaves the row (and its old
             // failed-run link, when this is a retry of a failed trace) untouched.
             userMessage = messageRepository.findById(userMessage.getId())
@@ -264,7 +260,7 @@ public class SubmissionPersistence {
             userMessage.setBranchId(branchId);
             // Dirty checking flushes this bind at commit; no extra save() round-trip.
         }
-        // D-1866 (task-24): rule-based naming — the ONE funnel for every first-message origin
+        // Rule-based naming — the ONE funnel for every first-message origin
         // (user submission / follow-up / scheduled / spawn / delegation), inside the admission
         // transaction that already holds this Session's row lock. A manual rename therefore can
         // never be clobbered: it either committed first (the title is no longer a default ⇒ the
@@ -276,7 +272,7 @@ public class SubmissionPersistence {
         chatRun.setUserMessageId(userMessage.getId().toString());
         chatRunRepository.save(chatRun);
 
-        // PLAN-0470 (decision #23): Files owns the attachment->Message link;
+        // Files owns the attachment->Message link;
         // same transaction, no physical deletion, no wire change.
         chatAttachmentService.linkToMessage(attachmentIds, userMessage.getId().toString());
 
@@ -290,7 +286,7 @@ public class SubmissionPersistence {
     }
 
     /**
-     * PLAN-0628 M2a: the frozen listing document, or {@code null} when this template carries no
+     * The frozen listing document, or {@code null} when this template carries no
      * enabled listing component (the column then keeps its {@code {}} "not captured" default).
      */
     private JsonNode freezeSkillsListing(JsonNode requestSnapshot, UUID principalId,
@@ -332,7 +328,7 @@ public class SubmissionPersistence {
         }
     }
 
-    /** Unique-index admission conflicts are 409s, never 500s (V2 equivalence). */
+    /** Unique-index admission conflicts are 409s, never 500s (same outcome as the pre-check). */
     private static CpApiException admissionConflict(DataIntegrityViolationException e) {
         String reason = e.getMostSpecificCause() != null
                 ? e.getMostSpecificCause().getMessage() : e.getMessage();

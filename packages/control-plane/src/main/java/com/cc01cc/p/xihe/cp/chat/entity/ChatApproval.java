@@ -73,7 +73,7 @@ public class ChatApproval {
     @Column(name = "arguments_hash", length = 96)
     private String argumentsHash;
 
-    /** Wire name of the terminal decision (V16); null for rows decided before the column existed. */
+    /** Wire name of the terminal decision; null when the row carries none. */
     @Column(name = "decision_kind", length = 32)
     private String decisionKind;
 
@@ -83,22 +83,22 @@ public class ChatApproval {
     @Column(name = "mode_at_grant", length = 32)
     private String modeAtGrant;
 
-    /** T1.7: durable policy revision (V21 monotonic counter, bumped by rule/face mutations; null = legacy). */
+    /** Durable policy revision (monotonic counter, bumped by rule/face mutations); null = not recorded. */
     @Column(name = "policy_revision")
     private Long policyRevision;
 
-    /** T1.7: workspace.generation captured by the atomic decision claim; null = legacy. */
+    /** workspace.generation captured by the atomic decision claim; null = not recorded. */
     @Column(name = "sandbox_generation")
     private Integer sandboxGeneration;
 
-    /** T1.7: granted reuse tier (once|session|saved); null legacy rows are treated as once. */
+    /** Granted reuse tier (once|session|saved); a null value is read as once. */
     @Column(name = "reuse_scope", length = 16)
     private String reuseScope;
 
     /**
-     * PLAN-0337 (V25): durable creation provenance — {@code cp_gate} (CP policy gate asked for
+     * Durable creation provenance — {@code cp_gate} (CP policy gate asked for
      * approval) or {@code agent_relay} (model explicitly requested approval via
-     * {@code request_approval}); {@code null} = legacy row predating the column.
+     * {@code request_approval}); {@code null} = origin not recorded.
      */
     @Column(name = "origin", length = 16)
     private String origin;

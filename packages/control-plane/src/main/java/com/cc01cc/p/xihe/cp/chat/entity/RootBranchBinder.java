@@ -3,10 +3,10 @@ package com.cc01cc.p.xihe.cp.chat.entity;
 import java.util.function.Function;
 
 /**
- * PLAN-0410 T1.3: entity-side hook that binds a root Branch id to rows whose
+ * Entity-side hook that binds a root Branch id to rows whose
  * {@code branch_id} is still empty at persist time.
  *
- * <p>V43 makes {@code messages.branch_id}/{@code chat_runs.branch_id}/
+ * <p>The schema makes {@code messages.branch_id}/{@code chat_runs.branch_id}/
  * {@code context_projections.branch_id} NOT NULL, but hundreds of existing
  * callers persist {@code new Message(...)} / {@code new ChatRun(...)} fixtures
  * directly. Instead of touching every call site, the entities lazily resolve

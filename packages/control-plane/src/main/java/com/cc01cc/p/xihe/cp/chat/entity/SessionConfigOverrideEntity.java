@@ -14,7 +14,7 @@ import java.util.Objects;
 import java.util.UUID;
 
 /**
- * task-1859: the Session's desired value for one config key.
+ * The Session's desired value for one config key.
  *
  * <p>{@code sessions.config_snapshot} keeps the clamped effective value. This table keeps what the
  * user asked for, so an instance bound tightening and later loosening can restore the original

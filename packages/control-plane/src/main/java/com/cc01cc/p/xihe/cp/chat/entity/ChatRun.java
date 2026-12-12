@@ -26,25 +26,25 @@ public class ChatRun {
 
     public static final String ORIGIN_USER_SUBMISSION = "user_submission";
     public static final String ORIGIN_SPAWN = "spawn";
-    /** PLAN-0489 决策 #7: idle-session scheduled wakeup carrier (V59). */
+    /** Idle-session scheduled wakeup carrier. */
     public static final String ORIGIN_SCHEDULED = "scheduled";
 
     @Id
     @Column(name = "id", columnDefinition = "uuid")
     private UUID id;
 
-    /** R1 (PLAN-0623): the responder of this run — the participant who answered (V92 column). */
+    /** The responder of this run — the participant who answered. */
     @Column(name = "agent_principal_id", columnDefinition = "uuid")
     private UUID agentPrincipalId;
 
-    /** PLAN-0624 V93 G-24: who triggered this run; DB default 'user' for legacy rows. */
+    /** Who triggered this run; the column default is 'user'. */
     @jakarta.persistence.Column(name = "trigger_source", nullable = false)
     private String triggerSource = "user";
     @Column(name = "session_id", nullable = false, length = 36)
     @Convert(converter = UuidStringConverter.class)
     private String sessionId;
 
-    /** PLAN-0410 T1.3: durable branch binding (V43 NOT NULL, immutable). */
+    /** Durable branch binding (NOT NULL, immutable). */
     @Column(name = "branch_id", nullable = false, length = 36, updatable = false)
     @Convert(converter = UuidStringConverter.class)
     private String branchId;
@@ -91,72 +91,72 @@ public class ChatRun {
     private JsonNode contextTemplateSnapshot = JsonNodeFactory.instance.objectNode();
 
     /**
-     * PLAN-0628 M2a (D28-35): the skills listing frozen when this run was admitted.
+     * The skills listing frozen when this run was admitted.
      *
-     * <p>An empty object means <b>not captured</b> (a run created before M2a, D28-40), not "no
-     * skills" — the latter is {@code {"status":"empty"}}. Dispatch renders from this column only
-     * (D28-39), so mutating bindings later cannot change what this run's model sees.</p>
+     * <p>An empty object means <b>not captured</b>, not "no skills" — the latter is
+     * {@code {"status":"empty"}}. Dispatch renders from this column only, so mutating bindings
+     * later cannot change what this run's model sees.</p>
      */
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(name = "skills_snapshot", nullable = false, columnDefinition = "jsonb")
     private JsonNode skillsSnapshot = JsonNodeFactory.instance.objectNode();
 
     /**
-     * PLAN-0691 T1.6b (V143, design S4 / D-62): the session plugin catalog frozen when this run was
+     * The session plugin catalog frozen when this run was
      * admitted.
      *
      * <p>Same shape discipline as {@link #skillsSnapshot}: an empty object means <b>not captured</b>
-     * (plugin feature off, or a run created before T1.6b), never "this run has no plugins" — the
+     * (plugin feature off, or no catalog captured), never "this run has no plugins" — the
      * latter is {@code {"catalogVersion":0,"items":[]}}. Attach/detach takes effect next turn
-     * (D-62), so the set this run was admitted with is the set its tool face keeps; the T2.1
+     * so the set this run was admitted with is the set its tool face keeps; the
      * {@code /api/v1/mcp} {@code tools/list} filter reads this column rather than the live
      * attachment rows, which is why capture and the Run insert share one admission transaction.</p>
      *
      * <p>Written once at admission; a continuation child inherits the parent document verbatim
-     * (same "a binding added while the parent ran must not appear here" rule as D28-39 ②).</p>
+     * (same "a binding added while the parent ran must not appear here" rule as the skills listing).</p>
      */
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(name = "plugin_snapshot", nullable = false, columnDefinition = "jsonb")
     private JsonNode pluginSnapshot = JsonNodeFactory.instance.objectNode();
 
     /**
-     * DEV-017 §4 (V204): the Session configuration document frozen when this run was admitted —
+     * DEV-017 §4: the Session configuration document frozen when this run was admitted —
      * the same shape {@code sessions.config_snapshot} holds, copied verbatim.
      *
      * <p>Same "empty object means not captured" discipline as {@link #skillsSnapshot}: a run that
-     * predates V204 keeps {@code {}}. A Session edit that lands while this run is in flight never
-     * reaches it (task-1521 requirement 3); to change the configuration, cancel and resubmit.</p>
+     * carries no snapshot keeps {@code {}}. A Session edit that lands while this run is in flight
+     * never reaches it; to change the configuration, cancel and resubmit.</p>
      */
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(name = "config_snapshot", nullable = false, columnDefinition = "jsonb")
     private JsonNode configSnapshot = JsonNodeFactory.instance.objectNode();
 
     /**
-     * DEV-017 §4 (V204): the permission path frozen at admission (grants + the binding's own atoms
+     * DEV-017 §4: the permission path frozen at admission (grants + the binding's own atoms
      * + each hop's ceiling). A later grant revoke must not change what this run was admitted with.
      */
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(name = "permission_snapshot", nullable = false, columnDefinition = "jsonb")
     private JsonNode permissionSnapshot = JsonNodeFactory.instance.objectNode();
 
-    /** D-1980: causal context for an automation-created run; NULL for non-automation runs. */
+    /** Causal context for an automation-created run; NULL for non-automation runs. */
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(name = "trigger_context", columnDefinition = "jsonb")
     private JsonNode triggerContext;
 
     /**
-     * DEV-017 §4 (V204): the Context Template revision pinned for this run, lifted out of
+     * DEV-017 §4: the Context Template revision pinned for this run, lifted out of
      * {@code contextTemplateSnapshot} so the binding gate can compare one integer instead of
      * re-reading the live Session.
      *
-     * <p>Nullable on purpose: rows written before V204 have no frozen value, and NULL is the honest
-     * answer for them (the same convention as {@code contextFingerprint}).</p>
+     * <p>Nullable on purpose: a row with no frozen value keeps NULL, which is the honest answer
+     * (the same convention as {@code contextFingerprint}).</p>
      */
     @Column(name = "template_version")
     private Integer templateVersion;
 
     /**
-     * DEV-017 §4 (V204): {@code sha256:} over (providerConnectionId, connectionRevision, provider,
+     * DEV-017 §4: {@code sha256:} over (providerConnectionId, connectionRevision, provider,
      * model) — the fingerprint {@code API_TYPE_REBIND_REQUIRED} compares against.
      *
      * <p>Nullable for the same reason as {@link #templateVersion}.</p>
@@ -165,7 +165,7 @@ public class ChatRun {
     private String modelBindingFingerprint;
 
     /**
-     * PLAN-0666 M1b (BL-269): layered context fingerprint of the FIRST dispatch.
+     * Layered context fingerprint of the FIRST dispatch.
      *
      * <p>Nullable on purpose: rows written before the plan and runs that never dispatched have no
      * document, and the read API names that absence explicitly (`pre_plan` / `not_dispatched`)
@@ -177,7 +177,7 @@ public class ChatRun {
     private JsonNode contextFingerprint;
 
     /**
-     * PLAN-0670 M2c / BL-293: the Agent's inbound truncation marker for this run, in the same wire
+     * The Agent's inbound truncation marker for this run, in the same wire
      * shape as the terminal {@code done.agentContextTruncation} object ({@code Truncation.to_wire()}:
      * dropped/kept messages+bytes, limits, strategy).
      *
@@ -190,10 +190,10 @@ public class ChatRun {
     private JsonNode contextTruncation;
 
     /**
-     * task-1731: CP-retrieved RAG context frozen before the first Agent dispatch.
+     * CP-retrieved RAG context frozen before the first Agent dispatch.
      *
      * <p>Nullable on purpose: {@code NULL} means this Run never captured RAG (the request
-     * template has no RAG slot, or the row predates task-1731). Dispatch reads this column
+     * template has no RAG slot, or retrieval never ran). Dispatch reads this column
      * only, so a restart cannot re-run retrieval against a different knowledge-base state.
      * The document never carries instructions authority; it is reference material.</p>
      */
@@ -227,7 +227,7 @@ public class ChatRun {
     @Column(name = "token_count", nullable = false)
     private int tokenCount;
 
-    // task-101 (B): the budget-charged amount under the resolved budgetAccounting
+    // The budget-charged amount under the resolved budgetAccounting
     // mode. Deliberately nullable: NULL means "this run predates B / no accounting
     // payload" and must never be read as 0 (= "spent nothing"). tokenCount above
     // keeps the real provider-reported consumption; the two are recorded together.
@@ -244,9 +244,9 @@ public class ChatRun {
     private Instant leaseExpiresAt;
 
     /**
-     * PLAN-0464 T2.1 (V52): the spawn waiting link lives on the child run row —
+     * The spawn waiting link lives on the child run row —
      * which parent run it waits for and which parent tool call the wait belongs
-     * to. Nullable: pre-V52 rows are never backfilled (design 风险画像).
+     * to. Nullable, and never backfilled: a row without a link reports none.
      */
     @Column(name = "waiting_on_run_id", columnDefinition = "uuid")
     @Convert(converter = UuidStringConverter.class)
@@ -257,7 +257,7 @@ public class ChatRun {
     private String waitingToolCallId;
 
     /**
-     * task-1232 (D-1958, V191): the parent-side half of the spawn join — which child run this
+     * The parent-side half of the spawn join — which child run this
      * run is suspended on, and which parent tool call (spawn_agent) the suspension belongs to.
      * Written only when the parent enters {@code awaiting_child}; cleared in the same transaction
      * that wakes it. The child-side mirror stays {@link #waitingOnRunId}.
@@ -271,16 +271,16 @@ public class ChatRun {
     private String awaitingChildToolCallId;
 
     /**
-     * PLAN-0630 M2 (V105): the durable wake edge — which run's output woke this run.
+     * The durable wake edge — which run's output woke this run.
      * Written only for {@code trigger_source ∈ {chain, judge}} wake runs (same transaction as the
      * run row); NULL = root. Spawn rows never write it — their parent already lives on
-     * {@link #waitingOnRunId} (D30-01: one fact, one column), and user/schedule wakes are roots.
+     * {@link #waitingOnRunId} (one fact, one column), and user/schedule wakes are roots.
      */
     @Column(name = "parent_run_id", columnDefinition = "uuid")
     @Convert(converter = UuidStringConverter.class)
     private String parentRunId;
 
-    /** PLAN-0510: controlled continuation provenance; null on ordinary Runs. */
+    /** Controlled continuation provenance; null on ordinary Runs. */
     @Column(name = "continuation_source_run_id", columnDefinition = "uuid")
     @Convert(converter = UuidStringConverter.class)
     private String continuationSourceRunId;

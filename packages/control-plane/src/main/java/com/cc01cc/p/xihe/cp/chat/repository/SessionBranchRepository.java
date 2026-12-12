@@ -22,7 +22,7 @@ public interface SessionBranchRepository extends JpaRepository<SessionBranch, UU
 
     /**
      * Session DELETE must remove branch rows before messages: child branches hold
-     * an ON DELETE RESTRICT anchor FK to messages (V43), so message-first deletion
+     * an ON DELETE RESTRICT anchor FK to messages, so message-first deletion
      * fails with an FK violation as soon as a non-root branch exists. A single
      * bulk statement lets the branch self-CFK / messages / chat_runs /
      * context_events / context_projections cascades resolve at end of statement.

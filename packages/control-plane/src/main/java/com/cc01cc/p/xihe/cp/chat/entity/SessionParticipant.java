@@ -10,19 +10,19 @@ import java.time.Instant;
 import java.util.UUID;
 
 /**
- * PLAN-0623 R2: one row per conversation participant.
+ * One row per conversation participant.
  *
  * <p>The reference to the principal is <b>polymorphic</b> ({@code principal_kind} +
  * {@code principal_id}) and carries no foreign key — the same shape as
- * {@code grant_preset_bindings(subject_type, subject_id)} (V87). A HUMAN participant points at
+ * {@code grant_preset_bindings(subject_type, subject_id)}. A HUMAN participant points at
  * {@code users.id}, an AGENT participant at {@code agent_principals.id}; the database cannot
  * enforce that with a single FK, so the service layer validates the referenced row exists.</p>
  *
- * <p>R4: {@code orderIndex} is a monotonically increasing integer (10, 20, 30 …) with gaps left by
+ * <p>{@code orderIndex} is a monotonically increasing integer (10, 20, 30 …) with gaps left by
  * removals and never renumbered — callers must order by it, never by list position.</p>
  *
  * <p>Deliberately absent: a cap snapshot. The cap is resolved live via
- * {@code resolveCapFor(principalId, workspaceId)} (Lead ruling 2026-11-02).</p>
+ * {@code resolveCapFor(principalId, workspaceId)}; the cap is user-owned configuration.</p>
  */
 @Entity
 @Table(name = "session_participants")
@@ -36,7 +36,7 @@ public class SessionParticipant {
 
     public static final String WAKE_ALL_MESSAGES = "ALL_MESSAGES";
     public static final String WAKE_MENTION = "MENTION";
-    // PLAN-0624 M2 (V93 widened the CHECK; the constant arrives with the scheduler).
+    // Allowed by the CHECK constraint; the scheduler that writes it is not part of this layer.
     public static final String WAKE_SCHEDULE = "SCHEDULE";
 
     public static final String RESPOND_ALWAYS = "ALWAYS";
@@ -62,7 +62,7 @@ public class SessionParticipant {
         return deliveryTo ? RESPOND_ALWAYS : defaultRespondPolicy(role);
     }
 
-    /** PLAN-0690 T2.1 wire token: this participant is part of the Session's default TO set. */
+    /** Wire token: this participant is part of the Session's default TO set. */
     public static final String DELIVERY_TO = "to";
 
     @Id
@@ -89,21 +89,21 @@ public class SessionParticipant {
     @Column(name = "respond_policy", nullable = false)
     private String respondPolicy;
 
-    /** PLAN-0624 M2 (V93): per-participant schedule parameters; required when wake=SCHEDULE. */
+    /** Per-participant schedule parameters; required when wake=SCHEDULE. */
     @org.hibernate.annotations.JdbcTypeCode(org.hibernate.type.SqlTypes.JSON)
     @jakarta.persistence.Column(name = "wake_config", columnDefinition = "jsonb")
     private tools.jackson.databind.JsonNode wakeConfig;
 
     /**
-     * PLAN-0690 T2.1 (V134): roster-level default delivery roles. Nullable on purpose — "not
-     * configured" is distinct from an empty set and the column is additive (D-215: no backfill).
+     * Roster-level default delivery roles. Nullable on purpose — "not
+     * configured" is distinct from an empty set; the column is additive and never backfilled.
      */
     @org.hibernate.annotations.JdbcTypeCode(org.hibernate.type.SqlTypes.ARRAY)
     @jakarta.persistence.Column(name = "delivery_defaults", columnDefinition = "text array")
     private String[] deliveryDefaults;
 
     /**
-     * task-1688: the participant-scoped permission subset. Null deliberately means "inherit the
+     * The participant-scoped permission subset. Null deliberately means "inherit the
      * principal's live base permission"; an explicit empty array means "no permission in this
      * session". Atoms are persisted as compact JSON strings because the column is text[] and the
      * resource component may contain characters that are awkward in a delimiter format.

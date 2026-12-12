@@ -35,7 +35,7 @@ public class SessionFollowUpItem {
     public static final String PAUSE_SESSION_BINDING_STALE = "session_binding_stale";
     public static final String PAUSE_CHILD_MISSING = "child_missing";
 
-    /** task-188 S3 (V173): attribution vocabulary — who put this item in the queue. */
+    /** Attribution vocabulary — who put this item in the queue. */
     public static final String SOURCE_HUMAN = "human";
     public static final String SOURCE_AGENT_STEER = "agent_steer";
 
@@ -104,7 +104,7 @@ public class SessionFollowUpItem {
     private Instant updatedAt;
 
     /**
-     * task-188 S3 (V173): NULL (every pre-V173 row and every ordinary human Follow-up) |
+     * NULL (no recorded source kind, i.e. every ordinary human Follow-up) |
      * {@code human} | {@code agent_steer} (the Lead's 指挥插话). Deliberately nullable with no
      * default: "no attribution says nothing" is the wire contract the badge follows.
      */
@@ -117,7 +117,7 @@ public class SessionFollowUpItem {
     private String fromSessionId;
 
     /**
-     * task-188 S3 (V173): ADVISORY-ONLY (D-1830) — the board revision the steering Lead assumed.
+     * ADVISORY-ONLY: the board revision the steering Lead assumed.
      * Persisted and echoed for the reader; never a gate on the queue. It is its own column rather
      * than a key inside {@code tool_timeouts}, because that document is a tool-name-to-seconds map
      * that admission reads (FollowUpQueueService), so parking this integer there would look like a

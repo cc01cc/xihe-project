@@ -28,7 +28,7 @@ public interface ChatApprovalRepository extends JpaRepository<ChatApproval, UUID
     List<ChatApproval> findBySessionIdAndUserIdAndWorkspaceIdAndStateInOrderByCreatedAtAsc(
             String sessionId, String userId, String workspaceId, Collection<String> states);
 
-    /** PLAN-0341 T1.5: decided approvals for SC constraint extraction. */
+    /** Decided approvals for SC constraint extraction. */
     List<ChatApproval> findBySessionIdAndStateInOrderByCreatedAtDesc(
             String sessionId, Collection<String> states);
 
@@ -37,8 +37,8 @@ public interface ChatApprovalRepository extends JpaRepository<ChatApproval, UUID
             String userId, String workspaceId, Collection<String> states);
 
     /**
-     * Same view with the expiry predicate pushed into SQL (V16 index
-     * {@code idx_approval_requests_user_workspace_state}); expired actionable rows are never returned.
+     * Same view with the expiry predicate pushed into SQL ({@code idx_approval_requests_user_workspace_state});
+     * expired actionable rows are never returned.
      */
     List<ChatApproval> findByUserIdAndWorkspaceIdAndStateInAndExpiresAtAfterOrderByCreatedAtAsc(
             String userId, String workspaceId, Collection<String> states, Instant now);
@@ -48,8 +48,8 @@ public interface ChatApprovalRepository extends JpaRepository<ChatApproval, UUID
     List<ChatApproval> findByRunIdAndStateIn(String runId, Collection<String> states);
 
     /**
-     * G3-a C4-approval (task-188 D-1834): the newest approval row of the run among the
-     * waiting-mouth states — i.e. the run's current waiting fact for the Agent's resume claim.
+     * The newest approval row of the run among the waiting-mouth states — i.e. the run's current
+     * waiting fact for the Agent's resume claim.
      * requestId breaks the createdAt tie deterministically (two rows of one run can share a
      * createdAt within one transaction's clock granularity).
      */
@@ -57,9 +57,9 @@ public interface ChatApprovalRepository extends JpaRepository<ChatApproval, UUID
             String runId, Collection<String> states);
 
     /**
-     * G3-a C4-approval (task-188 D-1834): the lazy settle the Agent resume READ mouth performs
-     * on an overdue pending row. Unlike {@link #markExpired} the guard is ONLY 'pending':
-     * dispatching / dispatch_unknown are in-flight dispatch states (C5 explicit retry) and a
+     * The lazy settle the Agent resume READ mouth performs on an overdue pending row. Unlike
+     * {@link #markExpired} the guard is ONLY 'pending': dispatching / dispatch_unknown are in-flight
+     * dispatch states (the explicit retry is a separate mechanism) and a
      * read must never touch them. The settlement lands in the DB (same discipline as the
      * user-question mouth); the row's decidedAt records when the read observed the lapse.
      */
@@ -70,7 +70,7 @@ public interface ChatApprovalRepository extends JpaRepository<ChatApproval, UUID
     int settleExpiredPendingById(@Param("requestId") UUID requestId, @Param("at") Instant at);
 
     /**
-     * T1.7 gate-side idempotency: live (non-terminal) rows for one exact invocation, oldest first.
+     * Gate-side idempotency: live (non-terminal) rows for one exact invocation, oldest first.
      * The gate must reuse an existing row instead of archiving a duplicate approval request.
      */
     List<ChatApproval> findBySessionIdAndToolAndArgumentsHashAndStateInOrderByCreatedAtAsc(

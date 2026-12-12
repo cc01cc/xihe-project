@@ -20,10 +20,10 @@ public interface MessageRepository extends JpaRepository<Message, UUID> {
     boolean existsBySessionId(String sessionId);
 
     /**
-     * BL-279: session-wide message count for the export precheck. Backed by
-     * {@code idx_messages_session_id}; deliberately counts every branch/visibility row because the
-     * export cap protects CP memory *before* any message is materialised (see
-     * {@code SessionExportController}).
+     * Session-wide message count for the export precheck. Backed by
+     * {@code idx_messages_session_id}; the count deliberately covers every branch/visibility row,
+     * because the export cap protects CP memory *before* any message is materialised. See
+     * {@code SessionExportController}.
      */
     long countBySessionId(String sessionId);
 
@@ -31,7 +31,7 @@ public interface MessageRepository extends JpaRepository<Message, UUID> {
     long deleteBySessionId(String sessionId);
 
     /**
-     * PLAN-0670 M2c/B: streaming export read. Same order as {@code findBySessionIdOrderByCreatedAtAsc}
+     * Streaming export read. Same order as {@code findBySessionIdOrderByCreatedAtAsc}
      * but exposed as a JDBC-cursor stream (fetch size 200) so the export never materialises the whole
      * session. The caller must consume it inside a read-only transaction and close the stream.
      */
@@ -40,13 +40,13 @@ public interface MessageRepository extends JpaRepository<Message, UUID> {
             + " ORDER BY m.createdAt ASC, m.id ASC")
     Stream<Message> streamBySessionIdOrderByCreatedAtAsc(@Param("sessionId") String sessionId);
 
-    /** PLAN-0670 M2: newest page of one Session (newest-first; caller reverses for rendering). */
+    /** Newest page of one Session (newest-first; caller reverses for rendering). */
     @Query("SELECT m FROM Message m WHERE m.sessionId = :sessionId"
             + " ORDER BY m.createdAt DESC, m.id DESC")
     List<Message> findLatestPage(@Param("sessionId") String sessionId, Pageable pageable);
 
     /**
-     * PLAN-0670 M2: strictly older than the composite {@code (createdAt, id)} cursor. The composite
+     * Strictly older than the composite {@code (createdAt, id)} cursor. The composite
      * key is mandatory — equal timestamps (batch writes in the same millisecond) would otherwise skip
      * or duplicate rows while paging.
      */

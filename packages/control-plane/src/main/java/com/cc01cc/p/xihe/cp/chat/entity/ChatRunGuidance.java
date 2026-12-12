@@ -11,13 +11,12 @@ import java.time.Instant;
 import java.util.UUID;
 
 /**
- * PLAN-0528: CP-owned durable record for Run-scoped Guidance (in-run Steering).
+ * CP-owned durable record for Run-scoped Guidance (in-run Steering).
  *
- * <p>Frozen contract: {@code spec/session/chat-run-operation.md} §Run Guidance
- * (PLAN-0528) and the parent contract in PLAN-0468. Separate from Message,
+ * <p>Frozen contract: {@code spec/session/chat-run-operation.md} §Run Guidance. Separate from Message,
  * Follow-up Queue and the EventStore. {@code sourceKind} is fail-closed to
  * {@code user} at the DB level (CHECK constraint); guard submission requires a
- * new migration plus a Security-track ruling.
+ * new migration plus a security review.
  */
 @Entity
 @Table(name = "chat_run_guidance")

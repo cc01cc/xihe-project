@@ -14,13 +14,12 @@ import java.time.Instant;
 import java.util.UUID;
 
 /**
- * PLAN-0679 (design D1) + task-103 (D-1869①): one provider request record per (run, provider step).
+ * One provider request record per (run, provider step).
  *
- * <p>v1 stored a single write-once document per run; task-103 lifts the V132 B-6 reservation into
- * the primary key {@code (run_id, provider_step)} so a re-dispatched run keeps every step, and the
- * retry count becomes row count - 1.</p>
+ * <p>The primary key is {@code (run_id, provider_step)}, so a re-dispatched run keeps every step
+ * instead of colliding on {@code run_id}, and the retry count is row count - 1.</p>
  *
- * <p><b>Verbatim bytes (user ruling 2026-11-19, DEV-004 6.5b):</b> {@code request_body} /
+ * <p><b>Verbatim bytes:</b> {@code request_body} /
  * {@code response_body} / {@code error_body} are the raw wire bytes as captured by the Agent - not
  * redacted, not rewritten. {@code sha256} + byte count travel next to them so byte equality is
  * checkable. {@code providerAudit=off} leaves them NULL: never 0, never an empty string.</p>
@@ -33,7 +32,7 @@ import java.util.UUID;
 @IdClass(ChatRunProviderRequestId.class)
 public class ChatRunProviderRequest {
 
-    /** v1 wrote exactly one document per run; per-step rows arrive with task-103. */
+    /** The first attempt and first provider step of a run. */
     public static final int V1_DISPATCH_ATTEMPT = 1;
     public static final int V1_PROVIDER_STEP = 1;
 

@@ -11,7 +11,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 /**
- * task-188 MVP⑤ S2 (V172): the team-task board rows.
+ * The team-task board rows.
  *
  * <p>Derived reads and CAS writes only — no @Lock pessimistic shapes (the board is advisory CAS,
  * bl-354). {@link #casUpdateStatus(UUID, long, String, java.time.Instant)} returns the affected-row

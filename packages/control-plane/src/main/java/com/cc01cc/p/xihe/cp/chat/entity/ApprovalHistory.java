@@ -10,7 +10,7 @@ import java.time.Instant;
 import java.util.UUID;
 
 /**
- * PLAN-0464 T1.5 (decision #8): append-only流转记录 for one approval request.
+ * Append-only流转记录 for one approval request.
  *
  * <p>Covers {@code requested → dispatching → decided / expired /
  * dispatch_unknown}. Rows are never updated; the sequence is allocated

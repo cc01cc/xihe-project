@@ -13,9 +13,9 @@ import java.time.Instant;
 import java.util.UUID;
 
 /**
- * PLAN-0624 M0/M1: one row of the {@code judge_decisions} audit table (G-15).
+ * One row of the {@code judge_decisions} audit table.
  *
- * <p>One row per judge invocation, <b>including failures</b> (Q2 is fail-closed — a refusal that
+ * <p>One row per judge invocation, <b>including failures</b> (the gate is fail-closed — a refusal that
  * leaves no row is undiagnosable). For failed / timed-out / throttled rows there is no judge
  * output, so {@code verdict} carries the explicit non-speak placeholder {@code {"speak":false}};
  * the success path stores the judge's raw output untouched.</p>

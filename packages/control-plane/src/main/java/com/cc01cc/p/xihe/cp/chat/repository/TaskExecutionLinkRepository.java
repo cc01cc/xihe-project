@@ -8,7 +8,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
-/** task-1649: execution slices attached to a workspace task. */
+/** Execution slices attached to a workspace task. */
 public interface TaskExecutionLinkRepository extends JpaRepository<TaskExecutionLink, UUID> {
 
     List<TaskExecutionLink> findByTaskIdOrderByCreatedAtAsc(UUID taskId);

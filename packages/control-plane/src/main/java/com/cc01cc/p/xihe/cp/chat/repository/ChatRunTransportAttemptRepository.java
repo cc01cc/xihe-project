@@ -20,7 +20,7 @@ public interface ChatRunTransportAttemptRepository
 
     List<ChatRunTransportAttempt> findByRunIdOrderBySequenceAsc(String runId);
 
-    /** PLAN-0666 M1b: read-side dispatch hint — "did this run ever reach transport?" */
+    /** Read-side dispatch hint — "did this run ever reach transport?" */
     boolean existsByRunId(String runId);
 
     @Query(value = "SELECT COUNT(*) AS attempt_count, "

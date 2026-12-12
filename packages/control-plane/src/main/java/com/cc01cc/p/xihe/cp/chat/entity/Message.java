@@ -20,7 +20,7 @@ import java.util.UUID;
 public class Message {
 
     /**
-     * PLAN-0630 M5b / D3: the wake pipeline hands the woken agent its instruction through the Run's
+     * The wake pipeline hands the woken agent its instruction through the Run's
      * user Message, which used to render in the conversation stream. {@code visibility} is the
      * explicit channel for that distinction — the alternative (marker prefixes on {@code content})
      * was rejected because every read path would have to re-parse untrusted text.
@@ -41,7 +41,7 @@ public class Message {
     @Convert(converter = UuidStringConverter.class)
     private String runId;
 
-    /** PLAN-0410 T1.3: durable branch binding (V43 NOT NULL). */
+    /** Durable branch binding (NOT NULL). */
     @Column(name = "branch_id", nullable = false, length = 36)
     @Convert(converter = UuidStringConverter.class)
     private String branchId;
@@ -58,24 +58,24 @@ public class Message {
     private String attachments;
 
     /**
-     * PLAN-0761 (BL-555): the reasoning text of this assistant Message, stored verbatim
+     * The reasoning text of this assistant Message, stored verbatim
      * (the Agent already redacted it through {@code StreamingSecretRedactor} before it left
-     * the process). Nullable and never backfilled: rows written before V150 have no reasoning
-     * record and the read side omits the field, exactly like {@link #toolCalls}.
+     * the process). Nullable and never backfilled: a row with no reasoning record keeps NULL, and
+     * the read side omits the field, exactly like {@link #toolCalls}.
      */
     @Column(name = "reasoning", columnDefinition = "TEXT")
     private String reasoning;
 
-    /** PLAN-0572 D1=A: bounded tool-call snapshot for this assistant Message (JSONB). */
+    /** Bounded tool-call snapshot for this assistant Message (JSONB). */
     @Column(name = "tool_calls", columnDefinition = "jsonb")
     @org.hibernate.annotations.JdbcTypeCode(org.hibernate.type.SqlTypes.JSON)
     private String toolCalls;
 
     /**
-     * PLAN-0665 D3 (V120): the composer's TO / CC audience for this user Message, as JSONB
-     * ({@code {"to":[...],"cc":[...]}} of participant ids). Nullable — Messages written before V120
-     * (and internal Wake prompts) simply have no delivery record. This is the durable carrier that
-     * ends BL-239 (the audience used to live only in the client's local send-state).
+     * The composer's TO / CC audience for this user Message, as JSONB
+     * ({@code {"to":[...],"cc":[...]}} of participant ids). Nullable — a Message written without an
+     * audience (and every internal Wake prompt) simply has no delivery record. This is the durable
+     * carrier that keeps the audience out of the client's local send-state.
      */
     @Column(name = "delivery", columnDefinition = "jsonb")
     @org.hibernate.annotations.JdbcTypeCode(org.hibernate.type.SqlTypes.JSON)
@@ -84,16 +84,16 @@ public class Message {
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
-    /** V110: {@code user} (default, rendered in the conversation) or {@code internal} (pipeline only). */
+    /** {@code user} (default, rendered in the conversation) or {@code internal} (pipeline only). */
     @Column(name = "visibility", nullable = false, length = 16)
     private String visibility = VISIBILITY_USER;
 
     /**
-     * PLAN-0669 M1 (V121): durable actor attribution — the session participant that produced this
+     * Durable actor attribution — the session participant that produced this
      * Message. Assistant rows carry the Run's responder participant (resolved once at the single
      * assistant-write point); user rows stay NULL in v1 because the composer's {@code asParticipantId}
-     * is a target identity (an AGENT participant), not the author. Rows written before
-     * V121 also keep NULL: "no attribution" renders no badge, never "unknown" (DEV-032: no UUID on wire).
+     * is a target identity (an AGENT participant), not the author. A row with no attribution keeps
+     * NULL: "no attribution" renders no badge, never "unknown" (DEV-032: no UUID on wire).
      */
     @Column(name = "participant_id", columnDefinition = "uuid")
     private UUID participantId;
@@ -136,7 +136,7 @@ public class Message {
     public String getAttachments() { return attachments; }
     public void setAttachments(String attachments) { this.attachments = attachments; }
 
-    /** PLAN-0761 (BL-555): reasoning text of this Message; {@code null} = no record. */
+    /** Reasoning text of this Message; {@code null} = no record. */
     public String getReasoning() { return reasoning; }
     public void setReasoning(String reasoning) { this.reasoning = reasoning; }
 
@@ -146,7 +146,7 @@ public class Message {
     public String getDelivery() { return delivery; }
     public void setDelivery(String delivery) { this.delivery = delivery; }
 
-    /** PLAN-0669 M1: the participant that produced this Message; {@code null} = no attribution. */
+    /** The participant that produced this Message; {@code null} = no attribution. */
     public UUID getParticipantId() { return participantId; }
     public void setParticipantId(UUID participantId) { this.participantId = participantId; }
 

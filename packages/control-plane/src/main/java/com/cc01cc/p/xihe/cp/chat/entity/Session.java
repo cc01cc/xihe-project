@@ -22,9 +22,9 @@ public class Session {
 
     public static final String KIND_SPAWN = "spawn";
     public static final String KIND_FORK = "fork";
-    /** D-1982: per-run minimal root set (read roots stay read; unneeded roots are dropped). */
+    /** Per-run minimal root set (read roots stay read; unneeded roots are dropped). */
     public static final String ISOLATION_SCOPED = "scoped";
-    /** D-1982: today's behaviour — the whole workspace is granted at write. */
+    /** Today's behaviour — the whole workspace is granted at write. */
     public static final String ISOLATION_WORKSPACE = "workspace";
 
     @Id
@@ -36,7 +36,7 @@ public class Session {
     private String workspaceId;
 
     /**
-     * task-2088: optional Session override of the Workspace default working root. {@code null}
+     * Optional Session override of the Workspace default working root. {@code null}
      * means "inherit the Workspace default at each Run admission".
      */
     @Column(name = "working_root_id", columnDefinition = "uuid")
@@ -56,8 +56,8 @@ public class Session {
     private Integer contextTemplateVersion;
 
     /**
-     * PLAN-0646 MVP (D-671): the conversation thread this Session belongs to. Nullable on purpose —
-     * existing Sessions keep today's behaviour (V1/V6); thread-scoped sessions are attached through
+     * The conversation thread this Session belongs to. Nullable on purpose — a Session created
+     * without a thread keeps {@code NULL}; thread-scoped sessions are attached through
      * {@code POST /api/v1/conversation-threads/{id}/sessions}.
      */
     @Column(name = "conversation_thread_id", columnDefinition = "uuid")
@@ -93,14 +93,14 @@ public class Session {
 
     /**
      * Explicit session-scoped approval mode. {@code null} inherits the workspace
-     * {@code approval-policy.mode}; only {@code manual} / {@code auto} may be stored (V24 CHECK).
+     * {@code approval-policy.mode}; only {@code manual} / {@code auto} may be stored (CHECK constraint).
      * It is independent of member permission atoms and has no permission-tier derivation.
      */
     @Column(name = "approval_mode", length = 16)
     private String approvalMode;
 
     /**
-     * D-1982 (V232): the MXC isolation mode this Session's <b>next</b> Run freezes. Existing rows
+     * The MXC isolation mode this Session's <b>next</b> Run freezes. Existing rows
      * default to {@code workspace}; a change here never rewrites an in-flight Run's snapshot.
      */
     @Column(name = "isolation_mode", nullable = false, length = 16)
@@ -110,7 +110,7 @@ public class Session {
     private boolean archived;
 
     /**
-     * PLAN-0409 design #22 durable delete-intent barrier (V47): set inside the
+     * Durable delete-intent barrier: set inside the
      * short locking precheck of Session DELETE, blocks fork claims and mutation
      * guards until the row is physically removed. Irreversible, no undo.
      */
@@ -121,8 +121,8 @@ public class Session {
      * DEV-017 §3: the frozen session configuration document written at creation. Session reads
      * return this column; they never re-resolve the upper layers.
      *
-     * <p>NOT NULL from V208: every Session creation path writes one, and task-1521 derives the run
-     * freeze from this column, so a NULL here would become a special case on the run side.</p>
+     * <p>NOT NULL: every Session creation path writes one, and the run freeze is derived from this
+     * column, so a NULL here would become a special case on the run side.</p>
      */
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(name = "config_snapshot", nullable = false, columnDefinition = "jsonb")
@@ -150,7 +150,7 @@ public class Session {
     }
 
     /**
-     * PLAN-0410 spec §7: the Session root Branch must exist in the same CP
+     * The Session root Branch must exist in the same CP
      * transaction as the Session row — one hook covers every Session creation
      * entry (create/import/upload/Agent spawn).
      */

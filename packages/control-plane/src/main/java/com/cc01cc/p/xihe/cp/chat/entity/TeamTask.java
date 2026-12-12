@@ -18,7 +18,7 @@ import java.time.Instant;
 import java.util.UUID;
 
 /**
- * task-188 MVP⑤ S2: one row of the shared team-task board (V172).
+ * One row of the shared team-task board.
  *
  * <p>One board per tree — the board key is the tree's root session
  * ({@code team_root_session_id}), established by {@code DelegationChainWalker} the moment the
@@ -109,7 +109,7 @@ public class TeamTask {
         // Assigned eagerly (not only in @PrePersist) so callers outside a JPA persistence context —
         // unit tests, the service's audit line — see the real id immediately.
         row.id = UUID.randomUUID();
-        // task-188: the same reasoning covers the two stamps. TeamTaskService.create() projects its
+        // The same reasoning covers the two stamps. TeamTaskService.create() projects its
         // TeamTaskView from the row it just handed to save(), before any flush, so a @PrePersist-only
         // stamp left createdAt/updatedAt null there and toWire() threw on the very create that made
         // the row. Stamp eagerly; onCreate() keeps its null-tolerant fallback for rows built through
