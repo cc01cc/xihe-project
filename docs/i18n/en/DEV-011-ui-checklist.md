@@ -158,17 +158,17 @@ The page canvas token `--background` = `oklch(0.985 0 0)` ≈ `rgb(250,250,250)`
 - [ ] Link text does not show raw keys (e.g., `login.login`)
 - [ ] Form validation error messages have corresponding translations
 - [ ] Zero key-set difference between locales (measured 2026-11-10: `packages/ui/src/i18n/index.ts`
-  zh 2307 / en 2307) — machine check: `xhkit gate run check:ui-hygiene` (a standing gate since then;
+  zh 2307 / en 2307) — machine check: `xhkit gate run check:ui-hygiene` (a standing gate until the 2026-12-13 slim refactor;
   read-only, silent on success)
 - [ ] A key's `{placeholder}` set is identical on both sides (drift renders "undefined" at runtime)
 - **Known trap (measured 2026-11-10)**: a wrong prefix inside a same-named family only shows up at runtime — the second line of `ApprovalModal.vue`'s "handled in another window" notice used
   `chat.approvalResolvedElsewhereDraftKept` while the key lives under `workspace.*`, so users saw the bare key (fixed in `efa527a0`). Scan recipe: key diff + placeholder drift + static
-  `t("…")` references; the scanner is now a standing repo gate: `xhkit gate run check:ui-hygiene` (`scripts/i18n-scan.mjs`).
+  `t("…")` references; the scanner (`scripts/i18n-scan.mjs`) was a standing gate (`check:ui-hygiene`) until removed in the 2026-12-13 slim refactor.
 - **Known trap (measured 2026-11-10) | ellipsis glyph**: a hand-written `Loading...` (three ASCII dots) and the actual i18n value `common.loading` = `加载中…` (**single U+2026 character**)
   are different strings ⇒ a `text=Loading...` / `textContent` assertion fails even though the page renders it (the product was already fixed and the test still failed).
   **Rules**: ① assert on structural anchors first (`data-testid`, role, `aria-*`); ② when text must be asserted, take the value from the i18n source instead of a literal; ③ if a literal is
   unavoidable, match only a punctuation-free stable prefix. Same family of character diffs: full-width vs half-width brackets, `：`vs`:`, `·`vs`-`, and non-breaking spaces (U+00A0).
-- **New-gate first-day false-positive audit (measured 2026-11-10)**: on day one `xhkit gate run check:ui-hygiene` **false-positived 3 times** under its `literal-brace` rule — the vue-i18n
+- **New-gate first-day false-positive audit (measured 2026-11-10)**: on day one the `check:ui-hygiene` gate **false-positived 3 times** under its `literal-brace` rule — the vue-i18n
   literal interpolation `{'@'}` in `chat.delivery.mentioned`, and the mcpServers JSON sample in `settings.jsonPlaceholder` (one per locale); it only became usable after "allow when the
   brace content is an identifier / a `'…'` literal / contains a quote". Three requirements: ① **audit for false positives on day one** — run the gate on the real repo and classify every hit
  as a real defect or a rule false positive; **shipping with un-triaged noise means nobody reads it later** (a gate nobody reads is not a gate); ② **false-positive criteria** — a real

@@ -1,7 +1,0 @@
-{
-  "$comment": "check:e2e-bypass allowlist：仅登记历史残留。新增 in-page fetch 用 `// fixture-only:` 或 `// read-only:` 注明理由；产品行为调用必须走产品 UI，不得洗白 bypass。判据见 gate 脚本文件头。",
-  "version": 1,
-  "generatedBy": "packages/xhkit/src/gates/check-e2e-inpage-bypass.mts（初始为空表：2026-11-07 改判后 14 处均走源码标注）",
-  "generatedAt": "2026-11-07",
-  "entries": []
-}

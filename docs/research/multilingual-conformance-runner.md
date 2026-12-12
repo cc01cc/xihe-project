@@ -117,7 +117,7 @@ MoonBit 当前只有纯模型，不能把 `SKIP` 当 `PASS`。本轮没有创建
    `4BB4CA89033935A8ADAF1ADD1D5E778A31A707799434335C9FEFC3B1D00E1F09`。
    `internal/openapi/api.gen.go` 不含 scratchpad 路由；
    不能在脏工作树上把 Go codegen 当 green。
-   同批 `check:api-types-drift` 返回 `E_STALE_ARTIFACT`：UI 产物戳
+   同批 `check:api-types-drift`（门已移除，历史结论）返回 `E_STALE_ARTIFACT`：UI 产物戳
    `4bb4ca…` 与 HEAD 契约 `066ad656…` 不一致。
    HEAD 中 UI 产物戳本身是 `066ad656…`，因此该失败来自未提交的
    OpenAPI WIP，不是本 lane 文档；该门在干净 HEAD 上是否通过仍需复验。

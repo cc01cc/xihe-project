@@ -77,7 +77,7 @@ doc_type: standard
 
 - 包级 `pnpm run lint` 的 warnings 总数是基线。
 - 改代码不得提高 warnings 总数；能清零的同批清零。
-- 生成物漂移门 `check:config-schema` 是 error，不是 warning。
+- `check:config-schema` 等生成物门已在 2026-12-13 精简中移除；生成物一致性以构建与 `pnpm run typecheck` 为准。
 
 ## 4. spec 类型门
 
@@ -100,11 +100,11 @@ mise run lint
 cd packages/ui; pnpm run lint
 cd packages/ui; pnpm run typecheck
 mise run test:ui
-node packages/xhkit/src/cli.mts gate run check:length-gates
+node packages/xhkit/src/cli.mts gate list
 ```
 
 - 包级 lint 走 `pnpm run lint`，只覆盖 UI 包；仓根脚本走 `mise run lint:scripts`。
-- `check:length-gates` 是元门：逐模块读原生配置，缺门即红。
+- 门清单用 `xhkit gate list` 现查；本文不再抄写门名。
 
 ## 6. 附录：规则查询
 

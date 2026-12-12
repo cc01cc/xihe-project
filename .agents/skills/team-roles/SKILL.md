@@ -41,7 +41,7 @@ description: XH 交付线在 DSH 中的常驻团队工位制（正式；仅 DSH�
 
 它管的是**判断本身可不可信**：门脚本坏了，所有「绿」都不可信。
 
-**实证（BL-572，2026-11-11）**：`scripts/l2/shard-report.mjs` 缺一个 import ⇒ 一个验收脚本**永远 exit 0**，而没人知道它到底验过什么。同类还有本会话的三条：`check:event-keys` / `check:a11y-refs` / `check:e2e-bypass` 默认 `--report-only` ⇒ **裸命令恒 exit 0**，写进窗口清单等于免死金牌。
+**实证（BL-572，2026-11-11）**：`scripts/l2/shard-report.mjs` 缺一个 import ⇒ 一个验收脚本**永远 exit 0**，而没人知道它到底验过什么。同类还有本会话的三条：`check:event-keys` / `check:a11y-refs` / `check:e2e-bypass`（均已移除）默认 `--report-only` ⇒ **裸命令恒 exit 0**，写进窗口清单等于免死金牌。
 
 **判据**：一个工位是否值得常驻，看它「坏了会不会让别的结论失真」。模块代码坏了坏一个模块；**门脚本坏了坏全部结论**。
 

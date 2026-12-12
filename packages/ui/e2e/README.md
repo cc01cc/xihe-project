@@ -40,10 +40,10 @@ node -e "const s=require('./e2e/mock-baseline.json').counts;console.log('expecte
 (Select-String -Path e2e/mock/*.spec.ts -Pattern '\[mock-self\]' -AllMatches).Count
 ```
 
-## 2. mock 基线门
+## 2. mock 报告（基线门已移除）
 
-`mise run test:mock` 先分 3 片跑 mock 车道，合并成 `e2e/.mock-report.json`，再跑
-`check:mock-baseline`（实现在 `packages/xhkit/src/gates/check-mock-baseline.mts`）。
+`mise run test:mock` 分 3 片跑 mock 车道并合并成 `e2e/.mock-report.json`。
+`check:mock-baseline` 门已在 2026-12-13 精简中移除；以下判据保留为历史说明。
 
 - 判据：报告计数与 skip 标题要跟 `e2e/mock-baseline.json` 一致，不一致即 `E_MOCK_BASELINE_DRIFT`。
 - 计数自跟随：`failed=0` 时就地改写 `counts.expected/skipped`；`failed≠0` 时一个字都不写，仍按 drift 判红。

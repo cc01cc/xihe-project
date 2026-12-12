@@ -76,7 +76,7 @@ tags:
 | `check:openapi` | 模块化源 lint、bundle 对账、切片与 SSE 同步 |
 | `RouteContractParityTest` | live `RequestMappingHandlerMapping` 与契约的路由读数 |
 | `check:api-docs` | 生成物与契约一致 |
-| `check:api-types-drift` | UI 生成类型与 OpenAPI bundle 一致 |
+| `check:api-types-drift`（已移除） | UI 生成类型对账改由 `check:openapi` 覆盖 |
 
 各服务原生文档（`/v3/api-docs`、`/openapi.json`）只用于调试与对账，不是 SSOT。
 

@@ -55,7 +55,7 @@ node packages/xhkit/src/cli.mts gate list
 | Runtime | `mise run test:runtime` | `--lib` only |
 | Repo-root scripts | `mise run test:cli` | Explicit list; a new test must be registered |
 | Integration | `mise run test:integration` | Tier T2; T3 needs Docker |
-| Host E2E | `mise run test:e2e:host` | Boots an isolated stack and its own build target |
+| Host E2E | `mise run test:e2e:host:real` | Boots an isolated stack and its own build target |
 | Mock smoke | `pnpm exec playwright test --config e2e/playwright.config.ts --workers=4 <spec…>` | `XIHE_UI_PORT` must be set explicitly |
 | Fixture self-test | `mise run test:e2e:fixtures` | No stack; seconds |
 
@@ -70,16 +70,20 @@ A script with no aggregate or explicit entry point is a true orphan.
 
 | Gate | Criterion | Executor |
 |---|---|---|
-| `check:config-schema` | Generated artifact matches CP schemas | `mise run lint` |
-| `lint:cp` | Every Checkstyle rule at error severity | `mise run lint` |
+| `lint` | Language lint aggregate (ui / agent / cp / runtime / scripts / log-secrets) | `mise run lint` |
+| `lint:ui` | UI package lint | `mise run lint` |
 | `lint:agent` | mypy blocks over `src/` | `mise run lint` |
-| `lint:runtime` | Clippy `-D warnings` plus length gates | `mise run lint` |
-| `check:length-gates` | All four module length gates exist | `mise run lint` |
-| `lint:i18n` | zh/en key sets, placeholders, static references | `mise run lint` |
-| `check:form-validation` | Controlled inputs use the shared validator | `mise run lint` and package lint |
-| `check:filetree-ia` | Files panel position contract | `mise run lint` and package lint |
-| `check:docs-gates` | Docs index, bytes and tables | Monitor polling; not in `validate` |
-| `check:dev-i18n-drift` | zh/en DEV id symmetric difference | Report-only |
+| `lint:cp` | Every Checkstyle rule at error severity | `mise run lint` |
+| `lint:runtime` | Clippy `-D warnings` | `mise run lint` |
+| `lint:scripts` | Root scripts oxlint | `mise run lint` |
+| `lint:log-secrets` | Secret scan over logs and evidence | `mise run lint` |
+| `check:types` | UI typecheck (including e2e types) | `mise run typecheck` |
+| `check:openapi` | OpenAPI bundle lint and SSE schema sync | `mise run check:openapi` |
+| `check:migrations` | Migration numbers unique and contiguous | `mise run validate` |
+| `check:ports` | Port source-of-truth mirrors agree | `mise run validate` |
+| `check:runtime-target` | Runtime target rules | `mise run validate` |
+| `check:public-provenance` | Public-repo provenance and sensitive-surface baseline | `mise run validate` |
+| `check:ci` | Blocking-gate aggregate | `mise run validate:ci` |
 
 Rules:
 

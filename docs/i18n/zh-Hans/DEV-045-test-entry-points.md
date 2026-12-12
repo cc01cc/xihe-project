@@ -55,7 +55,7 @@ node packages/xhkit/src/cli.mts gate list
 | Runtime | `mise run test:runtime` | 只跑 `--lib` |
 | 仓根脚本 | `mise run test:cli` | 显式清单，新增测试要同批登记 |
 | 集成 | `mise run test:integration` | T2；T3 需要 Docker |
-| host E2E | `mise run test:e2e:host` | 自举隔离栈与独立构建 target |
+| host E2E | `mise run test:e2e:host:real` | 自举隔离栈与独立构建 target |
 | mock 快车道 | `pnpm exec playwright test --config e2e/playwright.config.ts --workers=4 <spec…>` | `XIHE_UI_PORT` 必须显式设置 |
 | 夹具自测 | `mise run test:e2e:fixtures` | 不起栈，秒级 |
 
@@ -69,16 +69,20 @@ compose E2E 车道已冻结，不得用于验收。
 
 | 门 | 判据 | 执行面 |
 |---|---|---|
-| `check:config-schema` | 生成物与 CP schema 一致 | `mise run lint` |
-| `lint:cp` | Checkstyle 全部规则按 error | `mise run lint` |
+| `lint` | 语言 lint 聚合（ui / agent / cp / runtime / scripts / log-secrets） | `mise run lint` |
+| `lint:ui` | UI 包 lint | `mise run lint` |
 | `lint:agent` | mypy 对 `src/` 真实阻断 | `mise run lint` |
-| `lint:runtime` | clippy `-D warnings` 加长度门 | `mise run lint` |
-| `check:length-gates` | 四模块长度门都在 | `mise run lint` |
-| `lint:i18n` | zh/en 键集合、占位符、静态引用 | `mise run lint` |
-| `check:form-validation` | 受控输入接共享校验器 | `mise run lint` 与包级 lint |
-| `check:filetree-ia` | 文件面板位置契约 | `mise run lint` 与包级 lint |
-| `check:docs-gates` | 文档索引、字节、表格 | monitor 轮询，不进 validate |
-| `check:dev-i18n-drift` | 中英 DEV 编号对称差与登记面 | report-only |
+| `lint:cp` | Checkstyle 全部规则按 error | `mise run lint` |
+| `lint:runtime` | clippy `-D warnings` | `mise run lint` |
+| `lint:scripts` | 仓根脚本 oxlint | `mise run lint` |
+| `lint:log-secrets` | 日志与证据中的 secret 扫描 | `mise run lint` |
+| `check:types` | UI 类型检查（含 e2e 类型） | `mise run typecheck` |
+| `check:openapi` | OpenAPI bundle lint 与 SSE schema 同步 | `mise run check:openapi` |
+| `check:migrations` | 迁移编号唯一且连续 | `mise run validate` |
+| `check:ports` | 端口事实源镜像副本一致 | `mise run validate` |
+| `check:runtime-target` | Runtime target 规则 | `mise run validate` |
+| `check:public-provenance` | 公开仓来源与敏感面基线 | `mise run validate` |
+| `check:ci` | 阻断门聚合 | `mise run validate:ci` |
 
 规则：
 

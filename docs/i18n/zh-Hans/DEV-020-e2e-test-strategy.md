@@ -10,7 +10,7 @@ updated: 2026-11-30
 doc_type: standard
 ---
 
-> 2026-12-13 slim 重构：xhkit 的 e2e 车道已整体移除；本文的 `xhkit e2e ...` 命令仅作历史记录，真实栈验收改走 `mise run test:e2e:host:real`。
+> 2026-12-13 slim 重构：xhkit 的 e2e 车道已整体移除；本文的 `xhkit e2e ...` 命令仅作历史记录，真实栈验收改走 `mise run test:e2e:host:real:real`。
 
 # DEV-020: E2E 测试策略
 
@@ -56,7 +56,7 @@ host lane 每轮创建独立 PostgreSQL、构建 target、host root 与日志目
 ## 4. 运行与排障
 
 ```powershell
-mise run test:e2e:host
+mise run test:e2e:host:real
 pnpm exec playwright test --config e2e/playwright.config.ts --workers=4 <spec…>
 mise run test:e2e:fixtures
 ```
