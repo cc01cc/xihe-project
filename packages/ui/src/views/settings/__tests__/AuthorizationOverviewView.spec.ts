@@ -7,7 +7,7 @@ import type * as apiModule from "../../../composables/api";
 import AuthorizationOverviewView from "../AuthorizationOverviewView.vue";
 
 /**
- * task-8（DSD-1516 收窄后）：授权总览 = 已登录者视角。
+ * 授权总览 = 已登录者视角。
  *
  * <p>这里钉的都是**判据**而不是文案：三档读面（有 / 仅反向 / 无）不许互相顶替、
  * 缺读面的来源不许渲染推断数据、explain 的请求体不许出现主体参数、分页 20 是硬上限。</p>
@@ -308,7 +308,7 @@ describe("按主体（读面能到的部分）", () => {
         // 命中来源要翻成短标签：真栈上这里原先直接把 wire 枚举 binding-snapshot 塞进中文句子。
         expect(note).toContain("绑定快照");
         expect(note).not.toContain("binding-snapshot");
-        // task-91：来源标签随 grantSources 进来；unknown 是前端防御值，不回落成授权预设。
+        // 来源标签随 grantSources 进来；unknown 是前端防御值，不回落成授权预设。
         expect(note).toContain("授权预设");
         expect(note).toContain("来源未知");
         await w.get('[data-testid="authorization-workspace-tab-ws-2"]').trigger("click");

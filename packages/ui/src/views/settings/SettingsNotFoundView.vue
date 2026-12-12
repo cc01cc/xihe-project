@@ -6,8 +6,8 @@ import SettingsSectionCard from "../../components/settings/SettingsSectionCard.v
 import { defaultLayerPath } from "../../lib/settingsIa";
 
 /**
- * PLAN-0752 T1.5 / V3：层×域矩阵里不存在的组合 ⇒ 404 视图（不是 403、更不是空页）。
- * 入口分层（verify.md）：直链/书签走这里；UI 内可预见动作走 V26 拦截，两者不互替。
+ * 层×域矩阵里不存在的组合 ⇒ 404 视图（不是 403、更不是空页）。
+ * 入口分层（verify.md）：直链/书签走这里；UI 内可预见动作由路由守卫拦截，两者不互替。
  */
 const { t } = useI18n();
 const route = useRoute();

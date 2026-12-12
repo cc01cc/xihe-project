@@ -26,7 +26,7 @@ import PersonalSkillCreateDialog from "../../components/settings/PersonalSkillCr
 import SkillsImportDialog from "../../components/settings/SkillsImportDialog.vue";
 
 /**
- * task-2224: one skill list with definition-layer filters.
+ * One skill list with definition-layer filters.
  *
  * <p>USER, WORKSPACE and INSTANCE are rows in the same `skill_definitions` collection.
  * The resource page has no page-level layer tabs; the filter pills narrow this one list.

@@ -262,7 +262,7 @@ describe("ToolDescriptorsView", () => {
         expect(service.listWorkspaceToolDescriptors).not.toHaveBeenCalled();
     });
 
-    it("WUI-021: the workspace deep link falls back to the instance surface", async () => {
+    it("the workspace deep link falls back to the instance surface", async () => {
         const service = await import("../../../services/toolDescriptors");
         routeQuery.value = { layer: "WORKSPACE" };
 
@@ -276,7 +276,7 @@ describe("ToolDescriptorsView", () => {
         expect(service.listWorkspaceToolDescriptors).not.toHaveBeenCalled();
     });
 
-    it("task-2229 groups by namespace and shows load/risk badges", async () => {
+    it("groups by namespace and shows load/risk badges", async () => {
         const service = await import("../../../services/toolDescriptors");
         const mcpDescriptor: ToolDescriptorView = {
             ...descriptor,
@@ -314,7 +314,7 @@ describe("ToolDescriptorsView", () => {
         );
     });
 
-    it("task-2234 renders the CP catalog fields instead of the builtin fallback", async () => {
+    it("renders the CP catalog fields instead of the builtin fallback", async () => {
         const service = await import("../../../services/toolDescriptors");
         vi.mocked(service.listToolDescriptors).mockResolvedValue([
             {

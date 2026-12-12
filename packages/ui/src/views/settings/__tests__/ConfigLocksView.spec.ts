@@ -136,7 +136,7 @@ describe("ConfigLocksView", () => {
         );
     });
 
-    it("404 走统一错误面的后端缺口态，不直渲 code/detail (F-18)", async () => {
+    it("404 走统一错误面的后端缺口态，不直渲 code/detail", async () => {
         const { ApiError } = await import("../../../composables/api");
         request.mockImplementation((path: string) => {
             if (path.startsWith("/config-locks")) {
@@ -153,7 +153,7 @@ describe("ConfigLocksView", () => {
         expect(wrapper.text()).not.toContain("MOCK_ENDPOINT_MISSING");
         expect(wrapper.text()).not.toContain("API error");
         expect(wrapper.find('[data-testid="config-lock-error"]').exists()).toBe(false);
-        // task-22 / P2-5：gap 态不得渲染空表与「已锁定 N 个键」——「取不到」不是「没有」。
+        // gap 态不得渲染空表与「已锁定 N 个键」——「取不到」不是「没有」。
         expect(wrapper.find('[data-testid="config-lock-table"]').exists()).toBe(false);
         expect(wrapper.text()).not.toContain("已锁定");
     });
@@ -188,7 +188,7 @@ describe("ConfigLocksView", () => {
         });
     });
 
-    it("层名与状态词全中文：不出现 instance / code default 裸词 (F-07/R1)", async () => {
+    it("层名与状态词全中文：不出现 instance / code default 裸词", async () => {
         const wrapper = await mountView();
         expect(wrapper.find('[data-testid="config-lock-not-lockable-pinnedKey"]').text()).toContain(
             "仅实例层",
@@ -219,12 +219,12 @@ describe("ConfigLocksView", () => {
     });
 });
 /**
- * task-152 / task-198：域选择器由 shadcn `Select` 换成可搜索的 `SearchableCombobox`
+ * 域选择器由 shadcn `Select` 换成可搜索的 `SearchableCombobox`
  * （12 个域超过「> 8 项就别用 Select」阈值）。这一节只钉**迁移带来的新行为**：
  * 旧 Select 没有任何搜索框，所以「展开后输入即可收敛」这条在迁移前必然红
  * （负向自证读数见 evidence/2026-11-21-select-contract/README.md §10）。
  */
-describe("ConfigLocksView · task-152 域选择器迁移", () => {
+describe("ConfigLocksView · 域选择器迁移", () => {
     beforeEach(() => {
         admin.value = true;
         request.mockReset();

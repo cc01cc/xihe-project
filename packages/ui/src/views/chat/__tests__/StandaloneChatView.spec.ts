@@ -72,7 +72,7 @@ async function mountPage() {
     return wrapper;
 }
 
-describe("StandaloneChatView (task-373 / D-1228)", () => {
+describe("StandaloneChatView", () => {
     it("mounts ChatPanel for a workspace-less session and clears the workspace context", async () => {
         const auth = useAuthStore();
         auth.$patch({ workspace: { id: WORKSPACE_ID, name: "Ws" } });

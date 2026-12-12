@@ -31,7 +31,7 @@ let active = true;
 let copiedTimer: ReturnType<typeof setTimeout> | null = null;
 
 /**
- * task-2282: the rewrite face now answers with the same sign-in payload as `/auth/login`. The
+ * The rewrite face answers with the same sign-in payload as `/auth/login`. The
  * generated contract is the type source; the handwritten api wrapper intentionally stays narrower
  * (it predates this field set), so the view reads the signed-in shape here.
  */
@@ -40,14 +40,14 @@ type RewriteResponse = Omit<components["schemas"]["FirstRunAccountRewriteRespons
 };
 
 /**
- * task-1398 缺陷 A：410 有两个来源——本 boot 已经披露过，或账号已经改写。
+ * 410 有两个来源：本 boot 已经披露过，或账号已经改写。
  * 前者 `rewrite()` 仍然可用（后端只在 `REWRITTEN` 才 409），所以表单必须照常渲染；
  * 后者在提交时返回 409，转成「已保存」出口。两种情况都不再是零入口的死页。
  */
 const canRewrite = computed(() => disclosure.value !== null || consumed.value);
 
 /**
- * task-1013：用户名输入框在披露后被预填（首启种子账号是 `admin`），
+ * 用户名输入框在披露后被预填（首启种子账号是 `admin`），
  * 直接键入会变成 `adminadmin`。获得焦点时全选即可让键入替换原值；
  * 鼠标点击还要吞掉紧随其后的 mouseup，否则浏览器会把光标落到点击位置、
  * 覆盖掉 select() 的结果。只在「这次按下会带来焦点」时介入，避免影响

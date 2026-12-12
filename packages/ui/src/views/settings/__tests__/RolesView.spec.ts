@@ -42,14 +42,14 @@ vi.mock("../../../composables/api", async (importOriginal) => {
 });
 
 /**
- * PLAN-0610 W5b / BL-393: the page guard reads the `MANAGE_ROLES` action atom
+ * The page guard reads the `MANAGE_ROLES` action atom
  * (`auth.canManageRoles`); the `isInstanceAdmin` capability flag (`auth.isAdmin`) is kept on the
  * mock so a case can prove it no longer opens the page on its own.
  */
 const authState = vi.hoisted(() => ({
     isAdmin: true,
     canManageRoles: true,
-    /** task-126：「用当前工作区」按钮读它；null 时按钮不渲染。 */
+    /** 「用当前工作区」按钮读它；null 时按钮不渲染。 */
     currentWorkspaceId: null as string | null,
 }));
 const authEnsureSelfPermissions = vi.hoisted(() =>
@@ -132,13 +132,13 @@ function problemError(status: number, code: string): ApiError {
 }
 
 /**
- * task-36 ②：RolesView 现在由设置区公共壳渲染（返回聊天 + SettingsNav），两者都用真实
+ * RolesView 现在由设置区公共壳渲染（返回聊天 + SettingsNav），两者都用真实
  * vue-router API（useRoute/useRouter/RouterLink），所以挂载时必须给一个 router —— 用内存历史
- * 而不是再把 vue-router 整个 mock 掉：本 spec 还要验证「页面自己拉权限」这条 D-713 契约，
+ * 而不是再把 vue-router 整个 mock 掉：本 spec 还要验证「页面自己拉权限」这条契约，
  * 真实 router 更接近产品里的直链进入。
  */
 const SETTINGS_ROUTE_PATHS = [
-    // PLAN-0772 M2：`/settings/credentials`、`/settings/knowledge` 已随资源面搬去 `/resources/*`
+    // `/settings/credentials`、`/settings/knowledge` 已随资源面搬去 `/resources/*`
     // 删除（决策 10 无 redirect）⇒ 这份替身路由表里不能再留旧路径，否则替身与真 IA 悄悄漂开。
     "/settings/config",
     "/settings/tool-faces",
@@ -227,11 +227,11 @@ afterEach(() => {
 });
 
 describe("RolesView access control", () => {
-    it("D-713/B7: direct mount asks auth for self permissions before rendering the page", async () => {
+    it("direct mount asks auth for self permissions before rendering the page", async () => {
         // Direct route frames may arrive before SettingsNav mounted; the page must not 403 on
         // an unknown projection just because the nav did not fetch it first.
         await mountView();
-        // task-36 ②：页面外面现在套了设置区公共壳，壳里的 SettingsNav 也会在 onMounted 拉一次，
+        // 页面外面现在套了设置区公共壳，壳里的 SettingsNav 也会在 onMounted 拉一次，
         // 所以「被调用」从 1 次变 2 次。真正的不变式是：**页面自己也拉了**（直链进入不等导航），
         // 网络请求仍只有一条 —— stores/auth.ts 的 ensureSelfPermissions 是缓存 + 单飞。
         expect(authEnsureSelfPermissions).toHaveBeenCalled();
@@ -249,7 +249,7 @@ describe("RolesView access control", () => {
         expect(mockedApi.presetsCatalog).not.toHaveBeenCalled();
     });
 
-    it("BL-393: opens the page for a principal holding only the MANAGE_ROLES atom", async () => {
+    it("opens the page for a principal holding only the MANAGE_ROLES atom", async () => {
         // CP serves this face on the atom (`RoleController`/`BindingController`), so a custom role
         // without the `instance:admin` capability must not be refused by the UI guard.
         authState.isAdmin = false;
@@ -261,7 +261,7 @@ describe("RolesView access control", () => {
         await vi.waitFor(() => expect(mockedApi.listPresets).toHaveBeenCalledTimes(1));
     });
 
-    it("BL-393: the instance-admin capability alone no longer opens the page", async () => {
+    it("the instance-admin capability alone no longer opens the page", async () => {
         // Fail-closed and consistent with CP: the capability flag is not a stand-in for the atom.
         authState.isAdmin = true;
         authState.canManageRoles = false;
@@ -292,7 +292,7 @@ describe("RolesView role list", () => {
         expect(customRow.find('[data-testid="role-system-badge"]').exists()).toBe(false);
     });
 
-    it("F-19: renders an empty state with a create path when there are no roles", async () => {
+    it("renders an empty state with a create path when there are no roles", async () => {
         mockedApi.listPresets.mockResolvedValue([]);
         const wrapper = await mountView();
 
@@ -307,7 +307,7 @@ describe("RolesView role list", () => {
         expect(await bodyEl('[data-testid="role-editor-name"]')).toBeTruthy();
     });
 
-    it("shows the unified error surface when the role list cannot be loaded (F-18)", async () => {
+    it("shows the unified error surface when the role list cannot be loaded", async () => {
         mockedApi.listPresets.mockRejectedValue(problemError(403, "FORBIDDEN"));
         const wrapper = await mountView();
 
@@ -319,7 +319,7 @@ describe("RolesView role list", () => {
         expect(panel.text()).not.toContain("API error");
     });
 
-    it("treats a 404 on the roles endpoints as a backend gap, not a raw error (F-18)", async () => {
+    it("treats a 404 on the roles endpoints as a backend gap, not a raw error", async () => {
         mockedApi.listPresets.mockRejectedValue(problemError(404, "MOCK_ENDPOINT_MISSING"));
         const wrapper = await mountView();
 
@@ -329,13 +329,13 @@ describe("RolesView role list", () => {
         expect(wrapper.text()).not.toContain("API error");
         expect(wrapper.find('[data-testid="settings-error-panel"]').exists()).toBe(false);
         expect(wrapper.find('[data-testid="roles-error"]').exists()).toBe(false);
-        // task-189（P1-4）：gap/error 与 empty 互斥 —— 不渲染空态，也不渲染两枚「新建角色」。
+        // gap/error 与 empty 互斥 —— 不渲染空态，也不渲染两枚「新建角色」。
         expect(wrapper.find('[data-testid="roles-empty"]').exists()).toBe(false);
         expect(wrapper.find('[data-testid="roles-create"]').exists()).toBe(false);
         expect(wrapper.find('[data-testid="roles-empty-create"]').exists()).toBe(false);
     });
 
-    it("renders the page title as h2 with the shared testid (task-189 P1-2)", async () => {
+    it("renders the page title as h2 with the shared testid", async () => {
         mockedApi.presetsCatalog.mockResolvedValue(CATALOG);
         mockedApi.listPresets.mockResolvedValue([role({ system: true })]);
         const wrapper = await mountView();
@@ -417,12 +417,12 @@ describe("RoleEditorDialog catalog wiring", () => {
 });
 
 /**
- * task-126：角色编辑器改送 `{actionClass, resource}`（task-81 收窄写面）。
+ * 角色编辑器改送 `{actionClass, resource}`。
  * 口径（Lead 2026-11-20 裁定 a：纯文本完整形态）：UI **不做本地预校验** —— 先在 UI 里拦就等于替 CP
  * 改口径，用户永远看不到 400/404/403 原文。所以这里既钉「怎么送」，也钉「原文怎么显示」。
  * 只有 both 作用域的行有输入框；capability 与 instance-only 行不给输入框，但必须给理由文案。
  */
-describe("RoleEditorDialog · task-126 资源前缀", () => {
+describe("RoleEditorDialog · 资源前缀", () => {
     const WS = "e005df0b-5464-45a2-a2a1-122bd85a7ddc";
 
     async function openCreate() {
@@ -585,7 +585,7 @@ describe("RoleEditorDialog · task-126 资源前缀", () => {
 
     /**
      * 三条错误都用真实报文（2026-11-20 对运行中 stack-2 / CP=12641 的实测 HTTP 响应正文）。
-     * task-855 起文案是本地化映射 + （CODE），CP 英文 detail 不再原样展示。
+     * CP 英文 detail 不原样展示：文案改用本地化映射 + （CODE）。
      */
     it("400 INVALID_GRANT_RESOURCE 显示本地化文案 + 错误码", async () => {
         const detail =
@@ -661,7 +661,7 @@ describe("RolesView delete flow", () => {
         await mountView();
 
         await clickBody('[data-testid="role-delete-AUDITOR"]');
-        // task-49：删除角色的 AlertDialog 也要能读出「这是模态弹层 + 名字来自标题」。
+        // 删除角色的 AlertDialog 也要能读出「这是模态弹层 + 名字来自标题」。
         expectModalDialog("role-delete-dialog", "alertdialog", "删除授权预设？");
         await clickBody('[data-testid="role-delete-confirm"]');
 
@@ -700,10 +700,10 @@ describe("RolesView delete flow", () => {
 
 describe("RoleBindingsPanel", () => {
     /**
-     * task-948 R39：差异角标只来自服务端 `compare` 真值（本地 effectiveAtoms 推导已随本卡删除）。
+     * 差异角标只来自服务端 `compare` 真值（本地不推导 effectiveAtoms）。
      * 反证：把下一次 compare 清空后，角标必须消失 —— 证明它不是写死展示。
      */
-    it("tasks-948 反证：服务端对比清空后差异角标消失", async () => {
+    it("服务端 compare 反证：清空对比后差异角标消失", async () => {
         mockedApi.getBindings.mockResolvedValue({
             scopeType: "instance",
             scopeId: null,
@@ -829,7 +829,7 @@ describe("RoleBindingsPanel", () => {
             { subjectType: "user", subjectId: "user-1", roleId: "role-sys" },
             { subjectType: "user", subjectId: "user-2", roleId: "role-1" },
         ]);
-        // task-948：本地 effectiveAtoms 推导已删除；返回集只驱动绑定行自身（差异角标走服务端 compare）。
+        // 本地不推导 effectiveAtoms；返回集只驱动绑定行自身（差异角标走服务端 compare）。
         expect(wrapper.get('[data-testid="role-binding-row-user-1"]').text()).toContain(
             "Super admin",
         );
@@ -935,14 +935,14 @@ describe("presetErrorMessages", () => {
 });
 
 /**
- * task-416 P1-3 / P1-4（Lead D-1312 修订裁）。
- * P1-3：原子目录条目多、平铺无搜索 ⇒ 加 **vendor 搜索输入**过滤可见集（条目数以 GET /presets/catalog
- * 返回为准，不复制该数——D-1767；旧写「79 条」从未属实，演进见 PermissionAtomCatalog.java）；
+ * 原子搜索与角色列表信息量。
+ * 原子目录条目多、平铺无搜索 ⇒ 加 **vendor 搜索输入**过滤可见集（条目数以 GET /presets/catalog
+ * 返回为准，不复制该数；旧稿的「79 条」从未属实，演进见 PermissionAtomCatalog.java）；
  * **不换 Command** —— CommandItem 是单选菜单语义，会把「多选原子」变成「单选触发」，
  * a11y 与既有交互都要重做（被否决候选，写进 commit body）。
- * P1-4：角色列表原来只有计数 ⇒ 补前 3 条原子标签 + 余量 + 禁用原子提示。
+ * 角色列表不能只有计数 ⇒ 前 3 条原子标签 + 余量 + 禁用原子提示。
  */
-describe("RolesView · task-416 P1-3 原子搜索", () => {
+describe("RolesView · 原子搜索", () => {
     async function openCreate() {
         await mountView();
         await clickBody('[data-testid="roles-create"]');
@@ -1020,7 +1020,7 @@ describe("RolesView · task-416 P1-3 原子搜索", () => {
     });
 });
 
-describe("RolesView · task-416 P1-4 角色列表关键信息", () => {
+describe("RolesView · 角色列表关键信息", () => {
     const manyAtoms: apiModule.ApiPresetAtom[] = [1, 2, 3, 4, 5].map((n) => ({
         name: `atom_${n}`,
         scopeClass: "both",

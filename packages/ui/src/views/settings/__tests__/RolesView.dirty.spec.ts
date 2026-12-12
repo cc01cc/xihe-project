@@ -6,7 +6,7 @@ import { api } from "../../../composables/api";
 import type * as apiModule from "../../../composables/api";
 
 /**
- * task-92 缺口二（页面段）：`RolesView` 两段草稿（用户绑定 / 智能体角色）原先无人拦 —— 改完不保存
+ * 页面段的接线判据：`RolesView` 的两段草稿（用户绑定 / 智能体角色）不允许静默丢失 —— 改完不保存
  * 就切走，草稿静默丢失。这里钉**接线**：面板广播 dirty ⇒ 守卫拦导航 ⇒ 确认框点名本页；
  * 还原（广播 false）⇒ 不弹。真导航语义由 `useDraftLeaveGuard.spec.ts` 覆盖。
  */
@@ -90,7 +90,7 @@ async function openBindings(wrapper: ReturnType<typeof mountView>) {
     await flushPromises();
 }
 
-describe("RolesView · 整页草稿离开确认（task-92）", () => {
+describe("RolesView · 整页草稿离开确认", () => {
     beforeEach(() => {
         guardHooks.leave.length = 0;
         authState.canManageRoles = true;

@@ -31,10 +31,10 @@ const { t } = useI18n(),
  */
 const importWarnings = ref<string[]>([]);
 
-// PLAN-0339: informational retention view + explicit workspace shadow cleanup.
+// informational retention view + explicit workspace shadow cleanup.
 // Constants are server-reported (N=50 / TTL 30d); the UI never invents them.
 /**
- * task-5（D-1521 #3=A）：**按动作分判** —— 每个按钮用**它真正调用的端点**的判据，整页一个 OR/AND
+ * **按动作分判** —— 每个按钮用**它真正调用的端点**的判据，整页一个 OR/AND
  * 都算错层（要么窄化一半、要么放宽另一半）：
  *
  * <ul>
@@ -43,11 +43,11 @@ const importWarnings = ref<string[]>([]);
  *   <li><b>导出设置</b> → `GET /api/v1/config/export`，CP 门 = **能力位**
  *       `hasAuthority('cap:instance:admin')`（`ConfigController.java:607-610`，注释写明那是
  *       「读内容 ∧ 看密文」的复合门，没有单一动作原子可表达 ⇒ 不能改成原子）；</li>
- *   <li><b>保留期清理</b> → 工作区成员面（那半条判据归 `task-153`，本次不动）。</li>
+ *   <li><b>保留期清理</b> → 工作区成员面。</li>
  * </ul>
  *
- * **task-76（2026-11-20）：「导出会话」不再是导出动作。** 原实现两个按钮都打
- * `GET /api/v1/config/export` ⇒ 点「导出会话」会**成功下载**一份配置 JSON，只是命名为
+ * **「导出会话」不是导出动作。** 它没有独立端点：若两个按钮都打
+ * `GET /api/v1/config/export`，点「导出会话」会**成功下载**一份配置 JSON，只是命名为
  * `xihe-chats.json`：可点击、无报错、内容是错的（比 403 更难发现）。CP 侧已核：实例层配置
  * 导出只有 `ConfigController.java:631`（`:637` 硬限 instance 层，产物 = config KV + provider
  * 连接），会话导出只有**单会话 Markdown** `chat/SessionExportController.java:78`
@@ -73,7 +73,7 @@ const permissionsChecked = ref(false);
 /**
  * 403 卡片只在**实例数据面的两个动作都不可用**时出现（否则会连坐另一半：比如把「只有能力位」的
  * 账号挡在导出之外）。403 卡片仍点名 import 那一半的原子，因为它是唯一"可被授予"的机器码。
- * task-20（D-1667）：这层门只守 import / export；保留期清理属 workspace 成员面，已拆到门外。
+ * 这层门只守 import / export；保留期清理属 workspace 成员面，已拆到门外。
  */
 const dataDenied = computed(() => permissionsChecked.value && !canImport.value && !canExport.value);
 
@@ -86,7 +86,7 @@ const workspaceId = computed(() => authStore.currentWorkspaceId),
     cleanupResult = ref<string | null>(null);
 
 /**
- * task-45：**单一入口**取错误呈现（不再本地拼 `<code>: <detail>`）。
+ * **单一入口**取错误呈现（不再本地拼 `<code>: <detail>`）。
  *
  * <p>改前的 `errorText` 会渲染出 `AUDIT_ERROR: API error 500` 这种「英文码 + 英文兜底」，
  * 违反 DEV-011。现在三件事由 `presentError` 拆开：本页是**诊断面**（设置区），所以原始
@@ -137,10 +137,10 @@ async function cleanupCheckpoints() {
 }
 
 onMounted(async () => {
-    // 先拿原子投影（单飞、失败 fail-closed），再决定取不取实例数据：无权限时不发请求（T4.4 判据②）。
+    // 先拿原子投影（单飞、失败 fail-closed），再决定取不取实例数据：无权限时不发请求。
     await authStore.ensureSelfPermissions();
     permissionsChecked.value = true;
-    // task-20（D-1667）：保留期清理的判据是 **workspace 成员面**（CP 只校验 `isAuthenticated()`
+    // 保留期清理的判据是 **workspace 成员面**（CP 只校验 `isAuthenticated()`
     // + `requireAccessibleWorkspace` → `memberships.isMember`），与实例原子无关 ⇒ 只要有工作区
     // 上下文就取保留期，不再被 canImport / canExport 连坐。无工作区时不发请求（走空态）。
     if (workspaceId.value) await loadRetention();
@@ -225,7 +225,7 @@ function downloadBlob(blob: Blob, filename: string) {
 
         <template v-if="permissionsChecked">
             <!-- 实例数据面（import 门 = 写原子 / export 门 = 能力位）：无授权时只留 403 说明；
-                 实例主体不挂载 ⇒ 不会发出无谓请求。task-20（D-1667）：这层门**不再连坐**下面的
+                 实例主体不挂载 ⇒ 不会发出无谓请求。这层门**不再连坐**下面的
                  工作区切片保留 / 清理（那半条判据是 workspace 成员面，见本段下方）。 -->
             <SettingsPermissionGate
                 v-if="dataDenied"
@@ -241,7 +241,7 @@ function downloadBlob(blob: Blob, filename: string) {
                 >
                     {{ t("settings.exportSettings") }}
                 </button>
-                <!-- task-76：CP 无批量会话导出能力（单会话走 /export 命令）⇒ 停用并常显原因，
+                <!-- CP 无批量会话导出能力（单会话走 /export 命令）⇒ 停用并常显原因，
                      详见本文件头部注释与证据档 2026-11-20-data-controls-export。 -->
                 <button
                     data-testid="settings-data-export-chats"
@@ -309,7 +309,7 @@ function downloadBlob(blob: Blob, filename: string) {
                 />
             </div>
 
-            <!-- 工作区切片保留 / 清理：判据是 **workspace 成员面**，不是实例原子（task-20 / D-1667）。
+            <!-- 工作区切片保留 / 清理：判据是 **workspace 成员面**，不是实例原子。
                  CP `RunCheckpointController` 的 retention:183-198 / cleanup:214-232 都是
                  `@PreAuthorize("isAuthenticated()")` + `requireWorkspaceAccess` →
                  `WorkspaceService.requireAccessibleWorkspace`:278-288 的 `memberships.isMember`；
@@ -341,7 +341,7 @@ function downloadBlob(blob: Blob, filename: string) {
                         {{ retentionError.copy }}
                     </p>
                     <!--
-                        task-45：原始 detail 是**诊断信息**，不是主文案 —— 本页属诊断面（设置区），
+                        原始 detail 是**诊断信息**，不是主文案 —— 本页属诊断面（设置区），
                         所以收进 vendor Collapsible 默认折叠；toast 面（聊天/变更面板）不放折叠控件，
                         那些地方只 logger.warn 留痕。没有 detail 时不渲染空折叠区。
                     -->

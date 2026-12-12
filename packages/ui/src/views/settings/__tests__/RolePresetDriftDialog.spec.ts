@@ -6,7 +6,7 @@ import type * as apiModule from "../../../composables/api";
 import RolePresetDriftDialog from "../RolePresetDriftDialog.vue";
 
 /**
- * task-948 R39（UI 段）：差异四桶完全来自服务端；重新对齐必须先二次确认，回执显示
+ * 差异四桶完全来自服务端；重新对齐必须先二次确认，回执显示
  * created/deleted；无 `MANAGE_ROLES` 时不出现写按钮。
  */
 vi.mock("../../../composables/api", async (importOriginal) => {
@@ -105,7 +105,7 @@ afterEach(() => {
     document.body.innerHTML = "";
 });
 
-describe("RolePresetDriftDialog · task-948", () => {
+describe("RolePresetDriftDialog", () => {
     it("renders the server-provided four buckets and never derives a diff locally", async () => {
         await mountDialog();
         expect(mockedApi.comparePresetGovernance).toHaveBeenCalledWith("user", SUBJECT_ID);

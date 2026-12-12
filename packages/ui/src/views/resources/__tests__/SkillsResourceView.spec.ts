@@ -4,7 +4,7 @@ import SkillsResourceView from "../SkillsResourceView.vue";
 import { i18n } from "../../../i18n";
 
 /**
- * task-2224: USER, WORKSPACE and INSTANCE share one list. The filter pills narrow
+ * USER, WORKSPACE and INSTANCE share one list. The filter pills narrow
  * that list; no page-level layer tabs are involved.
  */
 const mocks = vi.hoisted(() => ({

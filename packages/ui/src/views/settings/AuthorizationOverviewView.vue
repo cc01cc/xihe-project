@@ -21,12 +21,11 @@ import {
 } from "../../composables/api";
 
 /**
- * task-8（DSD-1516 收窄后）：授权总览 = **已登录者视角**。
+ * 授权总览 = **已登录者视角**。
  *
  * <p>为什么是「自己的」而不是「按主体列六来源」：六来源里四个（spawn / template /
  * credential_binding / plugin_binding）**没有按主体读的读面**——按主体读是新增 CP 端点 =
- * 新增产品能力，不在 Lead 代裁范围内（证据档
- * `internal/A03-xihe/evidence/2026-11-21-task8-grant-readface/README.md` 有逐来源端点表）。
+ * 新增产品能力，超出本视图的裁决范围（逐来源端点表见证据档）。
  * 所以本页三层：</p>
  * <ol>
  *   <li>**我的生效授权**：`GET /api/v1/me/permissions`——CP 的权威投影，每个 atom 都带
@@ -62,7 +61,7 @@ const OBSERVABLE_SOURCES = [
 ] as const;
 type ObservableSource = (typeof OBSERVABLE_SOURCES)[number];
 
-/** 每页 20 条硬上限（DSD-1471）：纯前端切页，wire 上没有 page 参数。 */
+/** 每页 20 条硬上限：纯前端切页，wire 上没有 page 参数。 */
 const PAGE_SIZE = 20;
 
 // ---------------- 我的生效授权 ----------------
@@ -309,7 +308,7 @@ function capBindingLabel(binding: string): string {
 }
 
 /**
- * task-91：`provenance.grantSources` 的来源分布摘要。按两个 id 数组的并集计数，
+ * `provenance.grantSources` 的来源分布摘要。按两个 id 数组的并集计数，
  * 所以「有 grant 行但缺 source 键」的行会落进「来源未知」而不是从摘要里消失；
  * 词表外的值原样显示 + 标「来源未知」，不回落成默认来源。
  */
@@ -386,7 +385,7 @@ onMounted(async () => {
 <template>
     <div class="space-y-6" data-testid="authorization-overview">
         <header class="space-y-1">
-            <!-- task-189/task-63：页面标题必须是 h2 —— 层标题（SettingsLayerHeader）是唯一 h1。 -->
+            <!-- 页面标题必须是 h2 —— 层标题（SettingsLayerHeader）是唯一 h1。 -->
             <h2 class="text-lg font-semibold text-foreground">
                 {{ t("settings.authorizationOverview.title") }}
             </h2>
@@ -395,7 +394,7 @@ onMounted(async () => {
             </p>
         </header>
 
-        <!-- 口径句：照 task-8 裁定原文，不许改写成「部分来源暂未支持」这类模糊话。 -->
+        <!-- 口径句按产品裁定：不许改写成「部分来源暂未支持」这类模糊话。 -->
         <p
             class="rounded-md border border-border bg-muted/40 px-3 py-2 text-xs leading-5 text-muted-foreground"
             data-testid="authorization-overview-scope-note"

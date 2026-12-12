@@ -53,7 +53,7 @@ async function fetchVersion() {
     versionError.value = null;
     try {
         const info = await api.getVersionInfo();
-        // BL-530：200 但缺 modules（旧 CP / 网关空 JSON / 字段裁剪）不能让模板崩。
+        // 200 但缺 modules（旧 CP / 网关空 JSON / 字段裁剪）不能让模板崩。
         // 归入既有 versionError 分支（模板显示 settings.versionUnavailable），不新增文案键。
         if (!info || !info.modules) throw new Error("version payload missing modules");
         versionInfo.value = info;
@@ -114,7 +114,7 @@ onUnmounted(() => {
 
 <template>
     <div class="max-w-2xl mx-auto px-4 py-6">
-        <!-- PLAN-0752 T4.4：监控页在 CP 侧只有 isAuthenticated（StatusController:31 / VersionController:49）
+        <!-- 监控页在 CP 侧只有 isAuthenticated（StatusController:31 / VersionController:49）
              —— 没有 atom，所以给信息条，不给 403。 -->
         <SettingsPermissionGate variant="no-atom" />
         <div class="flex items-center justify-between mb-6">

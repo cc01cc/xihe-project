@@ -3,11 +3,11 @@ import { useI18n } from "vue-i18n";
 import { Info } from "@lucide/vue";
 
 /**
- * task-5（D-1521 M-2=B）：实例层「能读、不能写」的信息条。
+ * 实例层「能读、不能写」的信息条。
  *
  * <p>**为什么不复用 `settings-ws-default-readonly-notice`**：那个 testid 表达的是
  * 「缺 `MANAGE_WORKSPACE_DEFAULT_CONFIG`」（工作区默认层）。一个 testid 只能表达一种语义
- * （见 `SettingsDomainView` 里 task-31 的注释）—— 复用会让 e2e 的 `getByTestId` 命中相反含义。</p>
+ * （见 `SettingsDomainView` 的同类注释）—— 复用会让 e2e 的 `getByTestId` 命中相反含义。</p>
  *
  * <p>**为什么点名字母原子而不是笼统说「只读」**：CP 的写面门就是
  * `ConfigController.java:384/:392`（PUT/DELETE）与 `:572`（import）上的

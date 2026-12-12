@@ -10,7 +10,7 @@ import { SearchableCombobox, type SearchableComboboxOption } from "@/components/
 import { configDomainLabel, configKeyLabel } from "../../lib/settingsDisplayLabels";
 
 /**
- * PLAN-0556: the admin-only lock page. Ordinary config pages only render the
+ * The admin-only lock page. Ordinary config pages only render the
  * resulting badge; locking lives here exclusively.
  */
 interface ConfigLockKey {
@@ -38,8 +38,8 @@ const isAdmin = computed(() => auth.isAdmin);
 
 const domains = INSTANCE_DOMAINS;
 /**
- * task-152：12 个配置域塞进 62px 的 Select 触发器后，长域名（model-config）
- * 在弹层里被裁掉半个词，只能靠调用点 `min-w-*` 覆写救——改可搜索面板，宽度不再靠覆写。
+ * 12 个配置域用 Select 触发器太窄：长域名（model-config）在弹层里被裁掉半个词；
+ * 改用可搜索面板，宽度不再靠调用点 `min-w-*` 覆写。
  */
 const domainOptions = computed<SearchableComboboxOption[]>(() =>
     domains.map((item) => ({ value: item, label: configDomainLabel(t, item) })),
@@ -176,7 +176,7 @@ watch(domain, () => {
 
         <template v-else>
             <header class="mb-4">
-                <!-- PLAN-0766 后续 task-189：页面标题必须是 h2（层标题才是唯一 h1），并统一 testid。 -->
+                <!-- 页面标题必须是 h2（层标题才是唯一 h1），并统一 testid。 -->
                 <h2 data-testid="settings-page-title" class="text-lg font-semibold">
                     {{ t("settings.configLockTitle") }}
                 </h2>
@@ -224,7 +224,7 @@ watch(domain, () => {
                 {{ notice }}
             </p>
 
-            <!-- task-22 / P2-5：拿不到目录（gap/error）时不渲染空表与「已锁定 0 个键」——
+            <!-- 拿不到目录（gap/error）时不渲染空表与「已锁定 0 个键」——
                  「取不到」不能被推成「该域没有键」，计数只由真实目录推出。 -->
             <div v-if="catalog" class="overflow-x-auto border rounded-lg">
                 <table class="w-full text-sm" data-testid="config-lock-table">

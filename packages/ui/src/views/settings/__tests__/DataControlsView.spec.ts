@@ -55,11 +55,11 @@ const mockedApi = vi.mocked(api, true),
     WORKSPACE_ID = "66666666-6666-4666-8666-666666666666",
     messages = {
         "zh-CN": {
-            // task-45：错误面统一入口的兜底文案。**task-69 B 更正措辞**：本 fixture 是 errors.* 的**子集副本**，
-            // 作用是让本组件的分支在离线夹具下可判；字面**手工随真值同步**（下面 unknownCode 已随 task-64 裁 ②
-            // 改成「展开技术详情」那版），但**同步不受任何保证** —— 真值以 src/i18n/index.ts 为准，等值性不由本
-            // 文件保证。原注释写「同值」，而 check:i18n-fixture-copies 比的是引用关系不是字符串，不会提醒下
-            // 一个人，所以那半句必须删掉而不是并列保留。也别改成「等值断言」：那等于把局部夹具钉成全仓契约。
+            // 错误面统一入口的兜底文案。本 fixture 是 errors.* 的**子集副本**，
+            // 作用是让本组件的分支在离线夹具下可判；字面**手工随真值同步**（下面 unknownCode 是
+            // 「展开技术详情」那版），但**同步不受任何保证** —— 真值以 src/i18n/index.ts 为准，
+            // 等值性不由本文件保证。这里不并列写「同值」，也不改成「等值断言」：前者是假陈述，
+            // 后者等于把局部夹具钉成全仓契约；check:i18n-fixture-copies 比的是引用关系，不会提醒。
             errors: {
                 requestFailed: "请求失败，请稍后重试；若多次失败请联系管理员。",
                 unknownCode:
@@ -70,19 +70,19 @@ const mockedApi = vi.mocked(api, true),
                 dataControls: "数据控制",
                 exportSettings: "导出设置",
                 exportChats: "导出会话",
-                // task-76：该按钮已停用，说明文案常显（值随真源手工同步，等值性不由本文件保证）。
+                // 该按钮已停用，说明文案常显（值随真源手工同步，等值性不由本文件保证）。
                 exportChatsUnavailable:
                     "批量会话导出暂未实现；需要导出单个会话时，在会话输入框里发送 {command} 命令（下载 Markdown 文件）。",
                 import: "导入",
                 knowledge: "知识库",
-                // PLAN-0752 T4.4：权限面文案（无 atom 信息条 / atom 缺失 403 卡片）。
+                // 权限面文案（无 atom 信息条 / atom 缺失 403 卡片）。
                 ia: {
                     noAtomTitle: "本页没有权限原子：",
                     noAtomBody: "内容按你的归属自动收窄，这里不会出现 403。",
                     atomDeniedTitle: "权限不足",
                     atomDeniedBody: "缺少「{atom}」权限（{code}）。这是授权问题，不是功能缺失。",
                     atomDeniedNotGap: "本页不是后端缺口。",
-                    // task-5（D-1521 #3=A）：按动作分判的两条就地说明。
+                    // 按动作分判的两条就地说明。
                     instanceWriteAtomNeeded: "导入需要 {atom} 原子。",
                     instanceExportCapabilityNeeded: "导出需要能力位 {capability}。",
                 },
@@ -129,7 +129,7 @@ function createI18nInstance() {
 }
 
 /**
- * task-5（D-1521 #3=A）：能力位来自 `/auth/me` 缓存的 `user.capabilities`（`stores/auth.ts:68-70`）。
+ * 能力位来自 `/auth/me` 缓存的 `user.capabilities`（`stores/auth.ts:68-70`）。
  * 本文件的 auth 是真 store（只 mock api），所以能力位要用 localStorage 种子控制 —— 且必须在
  * store 实例化（组件 mount）之前种下。
  */
@@ -146,7 +146,7 @@ function seedCapability(isInstanceAdmin: boolean) {
 }
 
 /**
- * task-76：抓下载。`downloadBlob` 的可见效果是「造一个 `<a download=…>` 并点它」，所以判据落在
+ * 抓下载。`downloadBlob` 的可见效果是「造一个 `<a download=…>` 并点它」，所以判据落在
  * **被创建的 anchor 的 download 属性**上（这比 spy 组件内部函数更贴近用户看到的结果：到底有没有
  * 文件名落盘）。
  *
@@ -162,7 +162,7 @@ vi.spyOn(document, "createElement").mockImplementation(((tag: string, options?: 
     return element;
 }) as typeof document.createElement);
 
-/** PLAN-0752 T4.4：数据面按实例原子门控；默认「已授予」，denied 用例显式收回。 */
+/** 数据面按实例原子门控；默认「已授予」，denied 用例显式收回。 */
 function selfPermissions(atoms: string[]) {
     return {
         userId: "user-1",
@@ -173,11 +173,11 @@ function selfPermissions(atoms: string[]) {
 }
 
 beforeEach(() => {
-    // task-467：本块此前**只设 token、不清场**，而同文件下一块（snapshot retention）既写
-    // `xihe-workspace` 又真的调用 getWorkspaceCheckpointRetention。顺序跑时两块先后固定所以恒绿；
-    // `--sequence.shuffle` 把两块的用例交错后，下一块记录的调用会留在同一个 vi.fn 的历史里，
-    // 于是 403 用例的 `not.toHaveBeenCalled()` 被**别人的调用**判红（实测 4/4 种子单文件即复现）。
-    // 清场对齐下一块：mock 调用历史 + 两个 storage 都清，再设本块自己要的 token。
+    // 本块必须自己清场：同文件下一块（snapshot retention）既写 `xihe-workspace`
+    // 又真的调用 getWorkspaceCheckpointRetention。`--sequence.shuffle` 把两块用例交错后，
+    // 下一块记录的调用会留在同一个 vi.fn 的历史里 ⇒ 403 用例的 `not.toHaveBeenCalled()`
+    // 被**别人的调用**判红（实测 4/4 种子单文件即复现）。
+    // 所以这里对齐下一块：mock 调用历史 + 两个 storage 都清，再设本块自己要的 token。
     vi.clearAllMocks();
     localStorage.clear();
     sessionStorage.clear();
@@ -208,12 +208,12 @@ describe("DataControlsView", () => {
     });
 
     /**
-     * task-76：**CP 没有批量会话导出能力**（实例层只有 `GET /api/v1/config/export`；会话只有单会话
+     * **CP 没有批量会话导出能力**（实例层只有 `GET /api/v1/config/export`；会话只有单会话
      * Markdown `GET /api/v1/sessions/{id}/export?branchId=`；`ExportService.exportChats` 是未接线孤儿）
      * ⇒ 原按钮点下去会「成功下载」一份配置 JSON 并命名成 `xihe-chats.json`：可点、无报错、内容是错的。
      * 这里锁住替代形态：按钮**停用**且**常显**当前可执行的指路（不写「即将支持」这类未来态）。
      */
-    it("task-76: the chats export button is disabled and states what works today", async () => {
+    it("the chats export button is disabled and states what works today", async () => {
         const { default: DataControlsView } = await import("../DataControlsView.vue"),
             wrapper = mount(DataControlsView, { global: { plugins: [createI18nInstance()] } });
         await flushPromises();
@@ -232,12 +232,12 @@ describe("DataControlsView", () => {
     });
 
     /**
-     * task-76 的行为判据（Lead 裁定 ②）：断言**请求与下载**，不是「按钮有 disabled 属性」。
+     * 「导出会话」的行为判据（Lead 裁定 ②）：断言**请求与下载**，不是「按钮有 disabled 属性」。
      * (a) 点「导出会话」⇒ 一个 `/config/export` 请求都不发、也不产生任何下载；
      * (b) 点「导出设置」⇒ 恰好一次 `/config/export`，且落盘文件名仍是 `xihe-settings.json`
      *     —— 别把唯一能用的那个一起弄坏。
      */
-    it("task-76: clicking chats requests nothing and creates no download", async () => {
+    it("clicking chats requests nothing and creates no download", async () => {
         seedCapability(true);
         const { default: DataControlsView } = await import("../DataControlsView.vue"),
             wrapper = mount(DataControlsView, { global: { plugins: [createI18nInstance()] } });
@@ -252,7 +252,7 @@ describe("DataControlsView", () => {
         expect(downloadAnchors.map((anchor) => anchor.download)).toEqual([]);
     });
 
-    it("task-76: export settings still requests /config/export once and keeps its filename", async () => {
+    it("export settings still requests /config/export once and keeps its filename", async () => {
         seedCapability(true);
         const { default: DataControlsView } = await import("../DataControlsView.vue"),
             wrapper = mount(DataControlsView, { global: { plugins: [createI18nInstance()] } });
@@ -286,7 +286,7 @@ describe("DataControlsView", () => {
         expect(fileInput.exists()).toBe(true);
     });
 
-    // PLAN-0752 T4.4：数据面是**有 atom**的页 —— 没被授予时给 403 视图，并且**不取数**（judge ②）。
+    // 数据面是**有 atom**的页 —— 没被授予时给 403 视图，并且**不取数**（判据②）。
     it("renders the 403 view and skips all requests when WRITE_INSTANCE_CONTENT is missing", async () => {
         vi.mocked(api, true).getSelfPermissions.mockResolvedValue(selfPermissions([]) as never);
         const { default: DataControlsView } = await import("../DataControlsView.vue"),
@@ -295,12 +295,12 @@ describe("DataControlsView", () => {
 
         expect(wrapper.find('[data-testid="settings-atom-denied"]').exists()).toBe(true);
         expect(wrapper.text()).toContain("WRITE_INSTANCE_CONTENT");
-        // task-22 / P2-4：中文权限名与机器码同时在屏
+        // 中文权限名与机器码同时在屏
         expect(wrapper.text()).toContain("写入实例内容");
         expect(mockedApi.getWorkspaceCheckpointRetention).not.toHaveBeenCalled();
         // 实例数据主体不挂载：导出 / 导入按钮不在 DOM（403 只守实例数据面）。
         expect(wrapper.text()).not.toContain("导出设置");
-        // task-20（D-1667）：保留期属 workspace 成员面，已拆出实例原子门 ⇒ 区块仍在 DOM；本用例
+        // 保留期属 workspace 成员面，已拆出实例原子门 ⇒ 区块仍在 DOM；本用例
         // 无工作区上下文，走「无工作区」空态，与 403 互不连坐（旧断言「保留区块不在 DOM」正是被修的错层）。
         expect(wrapper.find('[data-testid="settings-checkpoint-retention"]').exists()).toBe(true);
         expect(wrapper.find('[data-testid="settings-checkpoint-no-workspace"]').exists()).toBe(
@@ -308,7 +308,7 @@ describe("DataControlsView", () => {
         );
     });
 
-    // task-20（D-1667）：保留期清理的判据是 **workspace 成员面**，不是实例原子门。
+    // 保留期清理的判据是 **workspace 成员面**，不是实例原子门。
     // CP 端点（`RunCheckpointController`）retention:183-198 / cleanup:214-232 都是
     // `@PreAuthorize("isAuthenticated()")` + `requireWorkspaceAccess` → `WorkspaceService
     // .requireAccessibleWorkspace`:278-288（`memberships.isMember`）；而 import 是写原子
@@ -348,7 +348,7 @@ describe("DataControlsView", () => {
         ).toBe(true);
     });
 
-    // task-5（D-1521 #3=A）：**按动作分判** —— import 门 = 写原子；export 门 = 能力位。
+    // **按动作分判** —— import 门 = 写原子；export 门 = 能力位。
     it("disables only the import button when WRITE_INSTANCE_CONTENT is missing but the capability is held", async () => {
         seedCapability(true);
         vi.mocked(api, true).getSelfPermissions.mockResolvedValue(selfPermissions([]) as never);
@@ -407,7 +407,7 @@ describe("DataControlsView", () => {
         expect(mockedApi.getWorkspaceCheckpointRetention).toHaveBeenCalled();
     });
 
-    it("no longer mounts its own settings nav (task-74 B0: the layout owns navigation)", async () => {
+    it("does not mount its own settings nav; the layout owns navigation", async () => {
         const { default: DataControlsView } = await import("../DataControlsView.vue"),
             wrapper = mount(DataControlsView, { global: { plugins: [createI18nInstance()] } });
         await flushPromises();
@@ -415,7 +415,7 @@ describe("DataControlsView", () => {
     });
 });
 
-describe("DataControlsView snapshot retention (PLAN-0328 M3)", () => {
+describe("DataControlsView snapshot retention", () => {
     beforeEach(() => {
         vi.clearAllMocks();
         localStorage.clear();
@@ -532,13 +532,13 @@ describe("DataControlsView snapshot retention (PLAN-0328 M3)", () => {
     });
 
     /**
-     * task-45（batch-2 实拍形态）：**未知码 + 客户端兜底英文 detail 都不许直出**。
+     * **未知码 + 客户端兜底英文 detail 都不许直出**。
      *
      * <p>复现口径与实拍一致：码是后端没有的假码（`AUDIT_ERROR`），detail 是客户端兜底
      * （`api.ts:2550` 的 `API error <status>`）。改前本页渲染出 `AUDIT_ERROR: API error 500`；
      * 现在主文案是本地化句子，原始 detail 收进**默认折叠**的技术详情（可展开、原文不丢）。</p>
      */
-    it("task-45：未知码与英文 detail 不直出，原文收进默认折叠的技术详情", async () => {
+    it("未知码与英文 detail 不直出，原文收进默认折叠的技术详情", async () => {
         mockedApi.getWorkspaceCheckpointRetention.mockRejectedValueOnce(
             new ApiError({
                 status: 500,
@@ -652,9 +652,9 @@ describe("DataControlsView import warnings", () => {
 });
 
 /**
- * task-75: the four checkpoint constant cells are NOT guarded, on purpose.
+ * The four checkpoint constant cells are NOT guarded, on purpose.
  *
- * Measured on the real page (mock lane 5199, .local/task75 harness, SettingsLayout main
+ * Measured on the real page (mock lane 5199, local task harness, SettingsLayout main
  * column): desktop cell 1910 wide -> dt 36-60px. Phone 390 -> cell 165.5 wide, dt still
  * 36-60px with the real values. Phone 320 -> cell 130.5 wide; padding a dd to 7 digits
  * finally wraps the label (dt 44.16x38.38). The dd is an integer count of slices in a
@@ -663,7 +663,7 @@ describe("DataControlsView import warnings", () => {
  * This test pins the absence so a later "guard every dl row" sweep has to argue with a
  * measurement rather than quietly widen the change.
  */
-describe("DataControlsView checkpoint constants stay unguarded (task-75)", () => {
+describe("DataControlsView checkpoint constants stay unguarded", () => {
     beforeEach(() => {
         vi.clearAllMocks();
         localStorage.clear();

@@ -6,7 +6,7 @@ import NetworkProxyView from "../NetworkProxyView.vue";
 import type * as apiModule from "../../../composables/api";
 
 /**
- * WUI-006（方案 A）：只读网络代理页。
+ * 只读网络代理页。
  *
  * <p>判据钉三件事：</p>
  * ① **只读**：不发 PUT/PATCH/POST（页面没有写入口）；
@@ -112,7 +112,7 @@ beforeEach(() => {
     mocks.request.mockReset();
 });
 
-describe("NetworkProxyView（WUI-006 只读页）", () => {
+describe("NetworkProxyView", () => {
     it("实例管理员：展示运行时代理解析、环境变量与 Provider 连接的代理现状", async () => {
         stubReadFaces();
         const view = await mountView();

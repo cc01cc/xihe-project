@@ -227,7 +227,7 @@ function requestsFor(path: string): number {
     return mockedRequest.mock.calls.filter(([candidate]) => candidate === path).length;
 }
 
-describe("OnboardingView validation (BL-151)", () => {
+describe("OnboardingView validation", () => {
     it("布局标志只在 providerSetup 完成态出现，不改变首登表单语义", () => {
         const wrapper = mountView();
         expect(wrapper.get('[data-testid="onboarding-shell"]').classes()).toContain("max-w-md");
@@ -287,7 +287,7 @@ describe("OnboardingView validation (BL-151)", () => {
         await settle();
         expect(wrapper.find('[data-testid="onboarding-email-error"]').exists()).toBe(false);
 
-        // PLAN-0758: the password is required (no local-mode exemption), so the
+        // The password is required (no local-mode exemption), so the
         // first submit surfaces the inline password error and registers nothing.
         await wrapper.find("form").trigger("submit");
         await settle();
@@ -301,7 +301,7 @@ describe("OnboardingView validation (BL-151)", () => {
         expect(pushMock).toHaveBeenCalled();
     });
 
-    it("lands a non-first-run registration in the default workspace (task-2282)", async () => {
+    it("lands a non-first-run registration in the default workspace", async () => {
         const wrapper = mountView();
         await settle();
         await wrapper.find("#email").setValue("new@test.com");

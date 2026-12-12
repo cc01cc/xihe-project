@@ -5,7 +5,7 @@ import { i18n } from "../../i18n";
 import { applyLocale } from "../../i18n/locale";
 
 /**
- * P1-04 组合验证：英文成员页的 UI 标签走英文，同时请求头把 CP 的 seed 名带成英文。
+ * 组合验证：英文成员页的 UI 标签走英文，同时请求头把 CP 的 seed 名带成英文。
  * seed 名本身由 CP 返回，UI 不翻译用户数据，也不在页面散拼 locale 参数。
  */
 describe("workspace member locale boundary", () => {

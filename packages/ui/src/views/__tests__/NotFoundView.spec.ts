@@ -25,7 +25,7 @@ function mountView(locale: "zh-Hans" | "en" = "zh-Hans") {
     return { wrapper, i18n };
 }
 
-describe("D-02 NotFoundView", () => {
+describe("NotFoundView", () => {
     afterEach(() => {
         document.documentElement.lang = "zh-Hans";
     });

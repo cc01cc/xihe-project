@@ -8,7 +8,7 @@ function settingsDescription(locale: "zh-Hans" | "en"): string {
     return String(messages.workspace?.settingsDesc ?? "");
 }
 
-describe("workspace settings resource copy (task-1852)", () => {
+describe("workspace settings resource copy", () => {
     it("describes the current IA instead of promising every resource lives in Resources", () => {
         const zh = settingsDescription("zh-Hans");
 

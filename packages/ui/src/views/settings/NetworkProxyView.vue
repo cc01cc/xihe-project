@@ -13,7 +13,7 @@ import type { ProviderProxySelection } from "../../types/providerConnection";
 import type { NodeDownloadProxyView } from "../../components/settings/useInstanceMcpRuntime";
 
 /**
- * WUI-006（方案 A）：网络代理的只读入口。
+ * 网络代理的只读入口。
  *
  * <p>这一页只回答「代理配置在哪里、现在生效什么」，不提供实例级写面。
  * 写面仍只在两个既有位置：

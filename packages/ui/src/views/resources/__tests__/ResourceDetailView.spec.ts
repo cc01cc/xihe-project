@@ -7,12 +7,12 @@ import type * as workspaceContextModule from "../../../lib/workspaceContext";
 import ResourceDetailView from "../ResourceDetailView.vue";
 import { i18n } from "../../../i18n";
 /**
- * task-228：详情页**四态 + 数据接线**（组件级）。
+ * 详情页**四态 + 数据接线**（组件级）。
  *
  * <p>判据纪律：每条状态都断言"看得见的那句话的键 + 关键 DOM"，而不是只断言"没崩"；
  * 未接线态必须**不调**该资源没有的读面（用 mock 调用次数当负数判据）。</p>
  *
- * <p>task-254：凭据的 USER/WORKSPACE 读面改走 `useCredentialsStore().load()`（"缺工作区上下文
+ * <p>凭据的 USER/WORKSPACE 读面走 `useCredentialsStore().load()`（"缺工作区上下文
  * 就不请求"的守卫只有 `store.load` 一处），所以本 spec 需要 active Pinia；`api` 仍走本文件的
  * `vi.mock("../../../composables/api")`，store 也从同一路径 import ⇒ mock 对 store 同样生效。</p>
  */
@@ -82,7 +82,7 @@ vi.mock("../../../stores/auth", () => ({
     useAuthStore: () => ({ hasInstanceAdminCapability: adminMock.hasInstanceAdminCapability }),
 }));
 /**
- * task-2183：MCP 审计区块经 `useAuditStore` 读面；这里只替身 store，
+ * MCP 审计区块经 `useAuditStore` 读面；这里只替身 store，
  * 让「非 MCP 不请求」与「MCP 默认 scope」两条断言都不打到真实 API。
  */
 vi.mock("../../../stores/audit", async (importOriginal) => {
@@ -160,7 +160,7 @@ const credentialRow = {
 beforeEach(() => {
     vi.clearAllMocks();
     adminMock.hasInstanceAdminCapability = false;
-    // task-254：凭据读面走 store ⇒ 每个用例都要一个新的 active Pinia（store 是单例，跨用例复用
+    // 凭据读面走 store ⇒ 每个用例都要一个新的 active Pinia（store 是单例，跨用例复用
     // 会把上一个用例的 `credentials`/`error`/`scopeMissing` 带进来）。
     setActivePinia(createPinia());
     routeMock.meta = { resourceId: "credentials" };
@@ -210,7 +210,7 @@ describe("ResourceDetailView — 凭据（USER/WORKSPACE/INSTANCE）", () => {
         expect(wrapper.get('[data-testid="resource-detail-section-events"]').text()).toContain(
             "REVEALED",
         );
-        // task-254：读面改走 `store.load("USER", undefined)` ⇒ 调用参数不再带显式
+        // 读面改走 `store.load("USER", undefined)` ⇒ 调用参数不再带显式
         // `ownerId: undefined`（store 只在有值时才展开）。**HTTP wire 没变**：`ownerId` 无论
         // 显式 undefined 还是缺键，axios 都不发这个参数 ⇒ 仍是 `?ownerType=USER`。
         expect(apiMock.listCredentials).toHaveBeenCalledWith({ ownerType: "USER" });
@@ -255,10 +255,10 @@ describe("ResourceDetailView — 凭据（USER/WORKSPACE/INSTANCE）", () => {
         await flushPromises();
 
         expect(wrapper.get('[data-testid="resource-detail-body"]').text()).toContain("平台令牌");
-        // task-70：task-57（`b1466c698`，D-1879）把这句里「读面/契约」的行话去掉了，**语义没变**：
+        // 这句话只用用户词，不带「读面/契约」行话，**语义没变**：
         // 实例层凭据的两块数据（谁在引用、审计记录）都不存在，所以两个区块不渲染 —— 但「不渲染」
         // 不等于「没有引用」，这句必须留着，否则用户会把「没展示」读成「没人用」。
-        // 所以这里钉**语义三件**而不是旧长句，措辞可改、承诺不可丢。
+        // 所以这里钉**语义三件**而不是整句，措辞可改、承诺不可丢。
         const note = wrapper.get('[data-testid="resource-detail-note"]').text();
         expect(note).toContain("实例层凭据");
         expect(note).toContain("谁在引用它");
@@ -266,12 +266,12 @@ describe("ResourceDetailView — 凭据（USER/WORKSPACE/INSTANCE）", () => {
         expect(note, "「没展示」不许被读成「没有引用」").toContain("这不等于");
         expect(apiMock.listCredentials).not.toHaveBeenCalled();
         expect(apiMock.getCredentialReferences).not.toHaveBeenCalled();
-        // task-254：实例层分支一行未动 —— 仍然只打 `/instance/credentials` 那一条读面。
+        // 实例层分支一行未动 —— 仍然只打 `/instance/credentials` 那一条读面。
         expect(instanceMock.listInstanceCredentials).toHaveBeenCalledTimes(1);
     });
 });
 
-describe("ResourceDetailView — task-254：WORKSPACE 缺上下文就不请求（复用 store 守卫）", () => {
+describe("ResourceDetailView — WORKSPACE 缺上下文就不请求（复用 store 守卫）", () => {
     it("无 workspaceId ⇒ 一个列表请求都不发，走既有 unwired 诚实块（不是「0 条」）", async () => {
         setRoute({
             resourceId: "credentials",
@@ -402,9 +402,9 @@ describe("ResourceDetailView — 技能/知识库（未接线诚实态）", () =
     });
 
     it("工作区层缺工作区上下文 ⇒ 未接线（说明是「没有上下文」，不是产品缺口）", async () => {
-        // task-145 / DSD-1511：skills / mcp 的 WORKSPACE 层已迁到「工作区设置」，资源区里**只剩
-        // credentials 还有 WORKSPACE 层** ⇒ 「缺工作区上下文」这条语义现在由它承载（技能/技能页
-        // 的 WORKSPACE 深链会被 resolveResourceLayer 归一成 USER，不再进无上下文分支）。
+        // skills / mcp 的 WORKSPACE 层已迁到「工作区设置」，资源区里**只剩
+        // credentials 的 WORKSPACE 层** ⇒ 「缺工作区上下文」这条语义现在由它承载
+        // （技能页的 WORKSPACE 深链会被 resolveResourceLayer 归一成 USER，不再进无上下文分支）。
         setRoute({ resourceId: "credentials", layer: "WORKSPACE", pk: "cred-1" });
         const wrapper = mountView();
         await flushPromises();
@@ -417,7 +417,7 @@ describe("ResourceDetailView — 技能/知识库（未接线诚实态）", () =
         expect(apiMock.getWorkspaceSkills).not.toHaveBeenCalled();
     });
 
-    it("知识库（0 层 + G3）⇒ 不放行详情，一个字的数据请求都不发", async () => {
+    it("知识库（0 层 + 已知缺口）⇒ 不放行详情，一个字的数据请求都不发", async () => {
         setRoute({ resourceId: "knowledge", layer: "WORKSPACE", pk: "kb-1" });
         const wrapper = mountView();
         await flushPromises();
@@ -431,7 +431,7 @@ describe("ResourceDetailView — 技能/知识库（未接线诚实态）", () =
     });
 });
 
-// task-96：智能体详情（三层）随资源区摘除一并删除 —— 该资源不再有详情页，
+// 智能体详情（三层）随资源区摘除一并删除 —— 该资源不再有详情页，
 // 旧 URL 在 `router/index.ts` 里 302 到新落点（判据在 `router/__tests__/agentLandingRoutes.spec.ts`）。
 describe("ResourceDetailView — MCP（全平台层；本工作区层已迁）", () => {
     beforeEach(() => {
@@ -439,12 +439,12 @@ describe("ResourceDetailView — MCP（全平台层；本工作区层已迁）",
     });
 
     /**
-     * task-145 / DSD-1511：mcp 的 WORKSPACE 层已迁到「工作区设置」，资源区里只剩 INSTANCE
+     * mcp 的 WORKSPACE 层已迁到「工作区设置」，资源区里只剩 INSTANCE
      * ⇒ 深链 `?layer=WORKSPACE` 会被 `resolveResourceLayer` 归一成 INSTANCE（同批判据见
      * `router/__tests__/resourceDetailRoutes.spec.ts` 的两条回落断言）。
      *
-     * <p>所以这两条用例从「工作区层两个读面」改为「全平台层一条读面」，并用**负断言**钉住
-     * 迁移的后果：`getStdioServers` / `getMcpServerStatus` 不再被这一页调用。</p>
+     * <p>所以这两条用例只钉「全平台层一条读面」，并用**负断言**钉住本页不调
+     * `getStdioServers` / `getMcpServerStatus`。</p>
      */
     it("MCP 全平台层：读面来自 listInstanceMcpServers，按 id 或 name 命中", async () => {
         setRoute({ resourceId: "mcp", layer: "INSTANCE", pk: "fs-server" });
@@ -484,7 +484,7 @@ describe("ResourceDetailView — MCP（全平台层；本工作区层已迁）",
         expect(apiMock.getMcpServerStatus).not.toHaveBeenCalled();
     });
 
-    it("task-2183：MCP 详情渲染审计区块，默认 type=mcp_invocation + 当前 workspace", async () => {
+    it("MCP 详情渲染审计区块，默认 type=mcp_invocation + 当前 workspace", async () => {
         setRoute({
             resourceId: "mcp",
             layer: "INSTANCE",
@@ -533,7 +533,7 @@ describe("ResourceDetailView — MCP（全平台层；本工作区层已迁）",
         );
     });
 
-    it("task-2183：非 MCP 资源详情不渲染审计区块，也不请求审计读面", async () => {
+    it("非 MCP 资源详情不渲染审计区块，也不请求审计读面", async () => {
         setRoute({ resourceId: "credentials", layer: "INSTANCE", pk: "ic-1" });
         instanceMock.listInstanceCredentials.mockResolvedValue({
             credentials: [
@@ -591,7 +591,7 @@ describe("ResourceDetailView — 错误态与返回栈", () => {
     });
 
     it("无应用内历史 ⇒ 返回列表（回落到当前层）", async () => {
-        // 回落到「当前层」的判据要看**真的还存在的层**：skills 的 WORKSPACE 已迁（DSD-1511）⇒
+        // 回落到「当前层」的判据要看**真的还存在的层**：skills 的 WORKSPACE 已迁 ⇒
         // 用 credentials 的 WORKSPACE 层承载这条语义。
         setRoute({
             resourceId: "credentials",
@@ -633,16 +633,16 @@ describe("ResourceDetailView — 错误态与返回栈", () => {
 });
 
 /**
- * task-42：**三态**在页面上的可读差异 + 冻结期的负断言。
+ * **三态**在页面上的可读差异 + 冻结期的负断言。
  *
  * <p>为什么要在组件层再钉一次：`detailFieldStates.spec.ts` 钉的是装配逻辑（纯函数），
  * 但「用户到底看到什么」取决于模板 —— 装配对了、模板把 `empty` 也当 `value` 画成空串，
  * 页面依旧长得一样。所以这一组断言 `data-field-state` 与可见文本两头。</p>
  *
- * <p>`data-field-state` 是给机器读的那一路（与 `task-296` 来源列冻结的三路信号同源：
+ * <p>`data-field-state` 是给机器读的那一路（与来源列冻结的三路信号同源：
  * 列头文案 / 取值单元格 / 结构化 testid）；只断文本会漏掉「文本恰好相同」的情形。</p>
  */
-describe("ResourceDetailView — 字段三态（task-42）", () => {
+describe("ResourceDetailView — 字段三态", () => {
     it("键在但空 ⇒ 画「（空）」；键不在 ⇒ 进「接口未返回」清单（两者不再都消失）", async () => {
         setRoute({ resourceId: "credentials", layer: "USER", pk: "cred-1" });
         const row: Record<string, unknown> = { ...credentialRow, fingerprint: "" };
@@ -689,7 +689,7 @@ describe("ResourceDetailView — 字段三态（task-42）", () => {
         expect(wrapper.find('[data-testid="resource-detail-absent-fields"]').exists()).toBe(false);
     });
 
-    it("来源列仍不渲染（task-296 冻结期：只加负断言，不改列）", async () => {
+    it("来源列仍不渲染（冻结期只加负断言，不改列）", async () => {
         setRoute({ resourceId: "credentials", layer: "USER", pk: "cred-1" });
         apiMock.listCredentials.mockResolvedValue({ credentials: [credentialRow], count: 1 });
         apiMock.getCredentialReferences.mockResolvedValue({ references: [] });

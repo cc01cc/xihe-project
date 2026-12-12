@@ -18,10 +18,10 @@ import {
 } from "../../lib/settingsIa";
 import LayerPrecedenceBadges from "../../components/settings/LayerPrecedenceBadges.vue";
 import { Button } from "../../components/ui/button";
-// task-510：加载态改用 vendor 件（Skeleton）。
+// 加载态改用 vendor 件（Skeleton）。
 import { Skeleton } from "../../components/ui/skeleton";
 import { Alert, AlertAction, AlertDescription } from "../../components/ui/alert";
-// task-190 J1：离开确认复用 vendor AlertDialog（与抽屉关闭确认同一族，不自造 modal）。
+// 离开确认复用 vendor AlertDialog（与抽屉关闭确认同一族，不自造 modal）。
 import {
     AlertDialog,
     AlertDialogCancel,
@@ -35,13 +35,13 @@ import { logger } from "../../lib/logger";
 import { useDraftLeaveGuard } from "../../composables/useDraftLeaveGuard";
 
 /**
- * PLAN-0752 T1.2 / M1 骨架：一个域页（后续 M3 按批铺其余域，不在此一次铺开）。
+ * 域页壳：一个组件承接所有 layer×domain 组合，按矩阵注册。
  *
  * <p>层的入口三分支（verify.md「入口分层」）：矩阵里没有该组合 ⇒ 404 视图；层存在但当前
  * 账号无 cap:instance:admin ⇒ 403 视图且**不请求数据**；否则渲染域页。</p>
  *
- * <p>V26：实例独占域（logging / approval-policy / job-policy）给「切到用户层」入口，点击
- * 只出提示不跳转——即使用户手滑，也不会被 404 吓一跳；直链 404 由路由兜底（V3/V25）。</p>
+ * <p>实例独占域（logging / approval-policy / job-policy）给「切到用户层」入口，点击
+ * 只出提示不跳转——即使用户手滑，也不会被 404 吓一跳；直链 404 由路由兜底。</p>
  */
 const props = defineProps<{
     /** 路由 props：只在矩阵里存在的组合才会挂上这个组件（router/index.ts 逐域注册）。 */
@@ -62,7 +62,7 @@ const domainLabel = computed(() =>
 );
 
 /**
- * task-170（用户审阅补充）：内部术语域（如 agent-config）只靠域名读不出「这页是干嘛的」，
+ * 内部术语域（如 agent-config）只靠域名读不出「这页是干嘛的」，
  * 给一句白话副标题；只登记确实需要解释的域，其余域不加噪声。
  */
 const DOMAIN_HINT_KEY: Record<string, string> = {
@@ -76,7 +76,7 @@ const domainHintKey = computed(() =>
 const INSTANCE_WRITE_ATOM = "WRITE_INSTANCE_CONTENT";
 
 /**
- * 三态（`stores/auth.ts:102-110`，task-420 / D-1254）：原子投影是**异步**的，
+ * 三态：原子投影是**异步**的，
  * "idle/loading" 既不是"有权限"也不是"没权限"。未落定就判 403，会让真管理员先看到一屏
  * 确定性拒绝（假 403）—— 所以这段时间既不 403，也不发取数请求。
  */
@@ -84,11 +84,11 @@ const projectionPending = computed(
     () => auth.selfPermissionsStatus === "idle" || auth.selfPermissionsStatus === "loading",
 );
 /**
- * task-5（D-1521 M-1=B）：实例层**读面**判据是 CP 的动作原子 `READ_INSTANCE_CONTENT`
+ * 实例层**读面**判据是 CP 的动作原子 `READ_INSTANCE_CONTENT`
  * （`ConfigController.java:89-90` 的 `canReadInstanceContent()`，整域读 `:207-220`、meta 读
  * `:319-322` 同源），**不是**能力位 `cap:instance:admin`。两者互不蕴含：
- * ① 持原子、无能力位的定制角色 ⇒ CP 会服务，旧判据却给 403（UI 比 CP 窄）；
- * ② 持能力位、无原子 ⇒ 旧判据放行、CP 返 403（UI 比 CP 宽）。
+ * ① 持原子、无能力位的定制角色 ⇒ CP 会服务，按能力位判就会给 403（UI 比 CP 窄）；
+ * ② 持能力位、无原子 ⇒ CP 返 403，按能力位判会放行（UI 比 CP 宽）。
  *
  * <p>只有"已读到且确实缺原子"才判 403。`error`（读取失败）**不**冒充拒绝：CP 仍是权威，
  * 让它用 403 回答比 UI 自己猜更诚实（同族取舍见 `composables/useInstanceWriteGate.ts:38-46`）。
@@ -114,7 +114,7 @@ const blocked = ref(false);
 const fetchError = ref(false);
 
 /**
- * PLAN-0766 T3.3：workspace-default 层**可读人人、可写仅原子持有者**。没有
+ * workspace-default 层**可读人人、可写仅原子持有者**。没有
  * `MANAGE_WORKSPACE_DEFAULT_CONFIG` 时不是 403 死页（CP 仍允许读），而是「只读 + 说明」：
  * 页面照常取数，控件禁用，信息条点名缺哪个原子。权限判据只认原子投影
  * （auth.hasInstanceAtom），**不写 isInstanceAdmin 之类的角色名特判**。
@@ -126,7 +126,7 @@ const workspaceDefaultReadonly = computed(
         !auth.hasInstanceAtom?.(WORKSPACE_DEFAULT_CONFIG_ATOM),
 );
 /**
- * task-5（D-1521 M-2=B）：实例层缺写原子 ⇒ **只读**而不是 403 —— 读面由另一个原子守
+ * 实例层缺写原子 ⇒ **只读**而不是 403 —— 读面由另一个原子守
  * （`READ_INSTANCE_CONTENT`），把它连坐成 403 会让"只能读"的账号丢掉可读信息。
  * 投影未落定同样按只读处理（fail-closed 但不谎报原因：信息条只在落定后出现）。
  */
@@ -136,7 +136,7 @@ const instanceWriteReadonly = computed(
         resolved.value.layer === "instance" &&
         (projectionPending.value || !auth.hasInstanceAtom?.(INSTANCE_WRITE_ATOM)),
 );
-/** 未落定前不点名原子（那时"缺原子"可能只是还没读到，见 task-420 的假拒绝事故）。 */
+/** 未落定前不点名原子：那时「缺原子」可能只是投影还没读到。 */
 const showInstanceReadonlyNotice = computed(
     () => instanceWriteReadonly.value && !projectionPending.value,
 );
@@ -149,13 +149,13 @@ const panelReadonly = computed(
 );
 
 /**
- * 三态而不是两态（task-112）：数据回来前 `keyCount` 必然是 0，若照常渲染「本域 0 项配置」+ 空表单，
+ * 三态而不是两态：数据回来前 `keyCount` 必然是 0，若照常渲染「本域 0 项配置」+ 空表单，
  * 就是把 unknown 折成结论 —— **「还没回来」≠「没有配置」**（同族前例：无 atom ≠ 403、未落定 ≠ 拒绝）。
  *
  * 判据必须**单调**，所以用的不是 `configStore.layerLoading`（瞬时标志）而是「该层是否已有任何域载荷」
  * —— `layerConfig[layer]` 非空 ⇐ `loadLayerDomains` 成功写入（`stores/config.ts:299`），一旦落定就不会退回。
  *
- * **为什么不能用 `layerLoading`（task-121 回归）**：`ProviderHub.load()` 在面板挂载时也会调
+ * **为什么不能用 `layerLoading`**：`ProviderHub.load()` 在面板挂载时也会调
  * `loadLayerDomains`（`ProviderHub.vue:763`）⇒ 「面板挂载 → 触发 load → `layerLoading` 真 → pending 真
  * → 面板卸载 → 取数结束 → 面板重挂」自持循环（dev-3 e2e 实测：5.357 s 内 672 次 `/provider-catalog`、
  * 9 个域各 337 次）。单调判据下，重挂后的那次 load 不改变 pending，循环不成立。
@@ -175,19 +175,19 @@ const pending = computed(
 /**
  * 失败时同样不渲染计数——「取数失败」也不是「没有配置」。
  *
- * task-157 两量纲（D-926 E 维）：页头主文案只陈述「本域 N 个配置键」（N = 本层 entries 键数，
+ * 两量纲：页头主文案只陈述「本域 N 个配置键」（N = 本层 entries 键数，
  * 不含继承/生效值）；可编辑字段数 M 由面板上报（M = 本页允许编辑的**字段**数）。
  * N=0 时连主文案也不显示（DEV-011 §1 P0-C-01：不再出现「本域 0 项配置」与说明卡并存的矛盾）。
  *
- * task-78：M 从「右侧整句次量纲」降级为**标题右侧极小号徽标**（用户点名第 5 条）。
+ * M 显示为**标题右侧极小号徽标**。
  * 保留而不删的理由 = 字段行只在域卡展开后存在（`ConfigDomainPanel.vue:462`），默认折叠 ⇒
  * 用户看不见也数不出，M 是唯一线索。
  */
 const showSummary = computed(() => !pending.value && !fetchError.value && keyCount.value > 0);
-/** M>0 才显示；纯引导页/连接管理页没有可编辑字段 ⇒ 不显示徽标（task-78）。 */
+/** M>0 才显示；纯引导页/连接管理页没有可编辑字段 ⇒ 不显示徽标。 */
 const editableCount = ref(0);
 /**
- * task-285：计数的口径附注（`ConfigLayerPanels` 用第二个事件给）。只有「静态字段数 != 全部可编辑项」
+ * 计数的口径附注（`ConfigLayerPanels` 用第二个事件给）。只有「静态字段数 != 全部可编辑项」
  * 的域才非空（目前是 `model-config`：`models` 是行数随数据变化的按模型覆盖子表）。
  * 为什么不写成「N 项」的一部分：句子由子表所在组件算（它才知道有几行），这里只负责显示。
  */
@@ -197,7 +197,7 @@ const showEditableCount = computed(
 );
 
 /**
- * task-1686：审批策略只保留工具分类的**只读摘要 + 去资源页链接**。
+ * 审批策略只保留工具分类的**只读摘要 + 去资源页链接**。
  *
  * <p>工具分类的编辑入口已归位到「资源 > 内置工具」；本页不再渲染 `ToolFacesView` 或页签，
  * 否则同一张工具表会继续从实例审批策略进入，形成两个可写入口。</p>
@@ -240,7 +240,7 @@ watch(projectionPending, (projectionReady) => {
 });
 
 /**
- * task-190（J1/J2）：设置页**整页草稿**的离开守卫 —— 判定与监听全在 `useDraftLeaveGuard`，
+ * 设置页**整页草稿**的离开守卫 —— 判定与监听全在 `useDraftLeaveGuard`，
  * 这里只负责把 `ConfigLayerPanels` 聚合出的 dirty 标签推进去（页面层不自己推断草稿）。
  */
 const {
@@ -257,7 +257,7 @@ const {
     <SettingsForbiddenView v-else-if="forbidden" />
     <section v-else data-testid="settings-domain-view">
         <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
-            <!-- task-29：域标题归并到 text-sm；task-1435：model-config 页不再重复域名。 -->
+            <!-- 域标题用 text-sm；model-config 页不再重复域名。 -->
             <h2
                 v-if="resolved.ok && resolved.domain !== 'model-config'"
                 data-testid="settings-domain-title"
@@ -265,7 +265,7 @@ const {
             >
                 {{ domainLabel }}
             </h2>
-            <!-- task-78：可编辑字段数降为标题右侧徽标；字段行展开后才存在，默认折叠时这是唯一线索。
+            <!-- 可编辑字段数降为标题右侧徽标；字段行展开后才存在，默认折叠时这是唯一线索。
                  量纲保留「可编辑 N 项」，避免与域卡的字段数徽标混读（证据见 copy-sweep/domain-editable-count）。 -->
             <span
                 v-if="showEditableCount"
@@ -274,7 +274,7 @@ const {
             >
                 {{ t("settings.ia.domainEditableCount", { count: editableCount }) }}
             </span>
-            <!-- task-285：计数只数静态可枚举字段；子表行数另计，必须在计数旁自述口径。 -->
+            <!-- 计数只数静态可枚举字段；子表行数另计，必须在计数旁自述口径。 -->
             <span
                 v-if="showEditableCount && editableCountNote"
                 data-testid="settings-domain-editable-count-note"
@@ -289,9 +289,9 @@ const {
             >
                 {{ t("settings.ia.domainKeysCount", { count: keyCount }) }}
             </p>
-            <!-- 右侧只留层切换入口（task-78：可编辑字段数已降级为标题徽标） -->
+            <!-- 右侧只留层切换入口 -->
             <div class="ml-auto flex items-center gap-3">
-                <!-- H-05：这枚「改去个人层」是低频逃生入口，视觉权重必须保持中性（不是 link 变体的
+                <!-- 这枚「改去个人层」是低频逃生入口，视觉权重必须保持中性（不是 link 变体的
                      primary 蓝）⇒ 取 ghost + 显式 muted 前景色，只把焦点环交给 vendor。 -->
                 <Button
                     v-if="instanceOnly"
@@ -314,12 +314,10 @@ const {
         </p>
 
         <!--
-            task-39（源 task-227 ⑨ 类 H-04 残余 + H-05 残余）：这条「本域只在实例层」提示条
-            与同区 `SettingsPermissionGate.vue:48-59` 是同一个形状，却一直是手搓的
-            （自写 `rounded-md border bg-muted/40` 容器 + 自造标题 + 裸 `<button>` 关闭键）。
-            改走 vendor `Alert` 族：容器 = `Alert`，正文 = `AlertDescription`，
-            右上角动作 = `AlertAction`，关闭键 = vendor `Button`（ghost/xs，中性权重，
-            与 `settings-switch-layer` 同口径 —— 低频逃生入口不许抢主 CTA 的注意力预算）。
+            这条「本域只在实例层」提示条与同区 `SettingsPermissionGate.vue:48-59` 是同一个形状，
+            必须复用同一组 vendor 件，不手搓（自写容器 + 自造标题 + 裸 `<button>` 关闭键都不允许）：
+            容器 = `Alert`，正文 = `AlertDescription`，右上角动作 = `AlertAction`，关闭键 = vendor `Button`
+            （ghost/xs，中性权重，与 `settings-switch-layer` 同口径 —— 低频逃生入口不许抢主 CTA 的注意力预算）。
 
             语义不动：仍是**非阻断信息条**，所以把 vendor 默认的 `role="alert"` 显式改成
             `role="status"`（`alert` 会在每次进页时抢占播报；这里只是对一次点击的温和回应）。
@@ -340,7 +338,7 @@ const {
             </AlertDescription>
             <AlertAction>
                 <!--
-                    task-10 / batch-3（触控）：`size="xs"` + `h-auto` ⇒ 高度只有 text-xs 行盒（≈18.6px），
+                    触控命中盒：`size="xs"` + `h-auto` ⇒ 高度只有 text-xs 行盒（≈18.6px），
                     低于 SC 2.5.8 的 24×24（3.5px 栅格时代连 h-6 = 21px 都不到；4px 栅格 h-6 = 24px
                     恰好压在下限上、零余量）。只补 `min-h-7`（4px × 7 = 28px 命中盒，比下限多 4px 余量），
                     **不动 `size` 档位、不动 `h-auto`** —— 这是行内逃生入口，视觉重量要保持中立；
@@ -358,11 +356,11 @@ const {
             </AlertAction>
         </Alert>
 
-        <!-- PLAN-0766 T3.2：四层徽标 + 覆盖顺序说明（存量工作区即时生效）。 -->
+        <!-- 四层徽标 + 覆盖顺序说明（存量工作区即时生效）。 -->
         <LayerPrecedenceBadges v-if="resolved.ok" class="mt-3" :layer="layer" />
 
         <!--
-            task-31：本信息条**不是** `SettingsPermissionGate` 的 `no-atom`，两者语义相反，故 testid 必须分开：
+            本信息条**不是** `SettingsPermissionGate` 的 `no-atom`，两者语义相反，故 testid 必须分开：
               · Gate `settings-no-atom-notice` ＝「CP 侧本页**根本没有**权限原子」（audit / monitoring /
                 knowledge 这类页）⇒ 本页不做额外权限筛选，也不会出现 403；
               · 本处 `settings-ws-default-readonly-notice` ＝「原子**存在**，但当前账号未持有
@@ -372,7 +370,7 @@ const {
             但**互斥只是路由的偶然结果，不是可依赖的不变式**；要守的是「一个 testid 只表达一种语义」——
             否则 e2e 里 `getByTestId("settings-no-atom-notice")` 命中的可能是相反的含义。
         -->
-        <!-- task-5（D-1521 M-2=B）：实例层缺写原子 ⇒ 只读 + 点名 WRITE_INSTANCE_CONTENT（不是 403）。 -->
+        <!-- 实例层缺写原子 ⇒ 只读 + 点名 WRITE_INSTANCE_CONTENT（不是 403）。 -->
         <InstanceReadonlyNotice
             v-if="showInstanceReadonlyNotice"
             atom="WRITE_INSTANCE_CONTENT"
@@ -394,8 +392,7 @@ const {
         </div>
 
         <!--
-            task-509（E-03）：取数失败**不得**借用「保存失败」文案。修前这里渲染的是
-            「保存失败，请重试」（与真正保存失败共用同一个 key），用户会把"读取失败"读成
+            取数失败**不得**借用「保存失败」文案：那会让用户把"读取失败"读成
             "我的修改丢了"，于是重复保存或报「数据被覆盖」——而实际一个 PUT 都没发生。
             两种失败指向两个不同的用户动作（重试读取 / 检查我的编辑），所以文案分开、并给可点的重试。
             注意：注释里也不要写裸 i18n key —— dev 构建保留注释，兜底守卫会把注释里的 key 当成
@@ -418,7 +415,7 @@ const {
         </div>
 
         <!--
-            task-1857 / D-2003：工具参数的唯一编辑入口是「资源 > 内置工具」（descriptor
+            工具参数的唯一编辑入口是「资源 > 内置工具」（descriptor
             详情页）。审批策略页只保留只读摘要与跳转链接；分类与审批形状仍在
             `ToolFacesView`，这里不再挂第二张可编辑工具表。
         -->
@@ -440,11 +437,10 @@ const {
         </SettingsSectionCard>
 
         <!--
-            task-510（H-06 + C-05）：加载态换 vendor `ui/skeleton`。
+            加载态用 vendor `ui/skeleton`。
 
-            修前这里是一行 11px 灰字（`text-xs`），数据到达时说明文字消失、标签与卡片同时出现 ⇒
-            整块内容跳变。骨架没让等待变短，但它把「即将出现的形状」先占好位（同目录
-            `InstanceMcpPanel` / `InstanceCredentialsPanel` 等 3 处已在用同一个件）。
+            数据到达时说明文字消失、标签与卡片同时出现会造成整块跳变；骨架把「即将出现的形状」先占好位
+            （同目录 `InstanceMcpPanel` / `InstanceCredentialsPanel` 等 3 处已在用同一个件）。
 
             判据：`[data-slot="skeleton"]` 存在且 ≥2 块（单行骨架 = 还是那行灰字换了个形状）。
             `role="status"` + `sr-only` 文本：骨架是纯视觉件，读屏仍要读出「加载中」。
@@ -458,10 +454,9 @@ const {
             class="mt-4 space-y-3"
         >
             <!--
-                task-536：加载期必须有**可见**反馈。修前这里是 `sr-only` 文本 ——
-                读屏能听见、屏幕上只有一个字都没有的灰块（实测该页首屏 1504 ms 全是灰块），
-                用户分不清「在加载」和「坏了」。「加载慢」不是这条判据的对象：网络慢时灰块期照旧存在，
-                反馈是底线不是优化。
+                加载期必须有**可见**反馈：`sr-only` 文本只有读屏能听见，屏幕上只有一个字都没有的灰块
+                （实测该页首屏 1504 ms 全是灰块），用户分不清「在加载」和「坏了」。
+                「加载慢」不是这条判据的对象：网络慢时灰块期照旧存在，反馈是底线不是优化。
             -->
             <p class="text-sm text-muted-foreground">{{ t("settings.ia.domainLoading") }}</p>
             <Skeleton class="h-4 w-40" />
@@ -469,13 +464,13 @@ const {
             <Skeleton class="h-20 w-full rounded-lg" />
         </div>
         <!--
-            task-121：面板树用 `v-show` 而不是 `v-if`/`v-else` —— 加载态**只切换可见性，不卸载面板**。
-            `v-if` 会让「面板挂载 ⇒ 有组件回写 `layerLoading`（如旧 ProviderHub.vue:763）⇒ pending 真 ⇒
+            面板树用 `v-show` 而不是 `v-if`/`v-else` —— 加载态**只切换可见性，不卸载面板**。
+            `v-if` 会让「面板挂载 ⇒ 有组件回写 `layerLoading`（如 `ProviderHub.vue:763`）⇒ pending 真 ⇒
             面板卸载 ⇒ 重挂」形成自持循环（dev-3 实测 63 轮/秒）；卸载闸门一旦存在，任何回写方都会复现，
             所以这一层用「常挂 + 隐藏」把该类缺陷整体挡掉。
         -->
         <!--
-            task-48 M2：配色方案（5 个 shadcn-vue base color + 明暗）挂在「用户偏好」域页。
+            配色方案（5 个 shadcn-vue base color + 明暗）挂在「用户偏好」域页。
             它是**纯客户端偏好**（localStorage `xihe-color-scheme` + `<html data-xh-color>`），
             不是 CP 配置键，所以不进 `ConfigLayerPanels` 的字段树（那里每个字段都要有
             GET /config/{domain}/meta 的 source 与 PUT 通道；硬塞进去会让「未保存/继承」语义说谎）。
@@ -500,7 +495,7 @@ const {
             />
         </div>
         <!--
-            task-190 J1：整页草稿的离开确认。与抽屉关闭确认（apd-unsaved-confirm）**同族不复用**：
+            整页草稿的离开确认。与抽屉关闭确认（apd-unsaved-confirm）**同族不复用**：
             那条守的是「关抽屉」，这条守的是「换页 / 切层 / 切域」；两处的动作集合也不同
             （抽屉是 keep/close，这里是 keep/navigate）。复用同一个 testid 会让 e2e 分不清
             拦下来的是哪一种离开。

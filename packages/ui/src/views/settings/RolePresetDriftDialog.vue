@@ -24,7 +24,7 @@ import { Badge } from "../../components/ui/badge";
 import LoaderCircle from "@/components/MotionStateIcon.vue";
 
 /**
- * task-948 R39：一个主体的「与模板对比」面。
+ * 一个主体的「与模板对比」面。
  *
  * <p>差异本身**完全由服务端计算**（CP `PresetGovernanceService.classifyDiff`，与 realign 同一个
  * 内核）。本组件只渲染四桶，并在用户确认后调用 realign 重放导入组；它不维护任何本地差异推导，
@@ -55,7 +55,7 @@ const comparison = ref<ApiPresetGovernanceCompare | null>(null),
     receipt = ref<ApiPresetGovernanceRealignResult | null>(null);
 
 /**
- * task-949 / R78：canonical 原子名不上屏。动作类与 `cap:` 家族沿用 workspace 命名空间里既有
+ * canonical 原子名不上屏：动作类与 `cap:` 家族沿用 workspace 命名空间里既有
  * 的本地化键；大写原子按 camel 形态映射同名键；认不出的收敛成「其他权限」，不回落到裸名。
  */
 const ACTION_KEYS: Record<string, string> = {

@@ -8,9 +8,9 @@ import { i18n } from "../../../i18n";
 /**
  * MCP 资源页壳的单测。
  *
- * <p><b>task-145 / DSD-1511（2026-11-20 用户裁定：MVP 前不留「请到别处」的空壳）</b>：
- * D-1432 / task-41 引入的 WORKSPACE 指路卡（`WorkspaceLayerMovedNotice`）整件删除。
- * 本页现在**只剩实例层**；`?layer=WORKSPACE` 与 `?layer=USER` 都由
+ * <p><b>层归属（2026-11-20 用户裁定：MVP 前不留「请到别处」的空壳）</b>：
+ * 本页不渲染 WORKSPACE 指路卡（`WorkspaceLayerMovedNotice`）。
+ * 本页**只剩实例层**；`?layer=WORKSPACE` 与 `?layer=USER` 都由
  * `visibleLayersForResource` 过滤后静默回落到 INSTANCE（不再渲染任何指路节点）。</p>
  *
  * <p>三条承重判据：① WORKSPACE 深链 ⇒ 实例面板在、指路节点为 0；② 退役节点反查为 0
@@ -61,7 +61,7 @@ beforeEach(() => {
     mocks.admin.hasInstanceAdminCapability = true;
 });
 
-describe("McpResourceView — 层映射（task-145 后：只剩实例层，已迁层静默回落）", () => {
+describe("McpResourceView — 层映射（只剩实例层，已迁层静默回落）", () => {
     it("INSTANCE → InstanceMcpPanel", () => {
         mocks.query = { layer: "INSTANCE" };
         expect(mountView().find('[data-testid="stub-mcp-instance"]').exists()).toBe(true);
@@ -85,7 +85,7 @@ describe("McpResourceView — 层映射（task-145 后：只剩实例层，已�
         expect(mountView().find('[data-testid="stub-mcp-instance"]').exists()).toBe(true);
     });
 
-    it("task-210：prop 钉层盖过 ?layer=（深链交给调用方决定）", () => {
+    it("prop 钉层盖过 ?layer=（深链交给调用方决定）", () => {
         mocks.query = { layer: "WORKSPACE" };
         const w = mountView({ layer: "INSTANCE" });
         expect(w.find('[data-testid="stub-mcp-instance"]').exists()).toBe(true);

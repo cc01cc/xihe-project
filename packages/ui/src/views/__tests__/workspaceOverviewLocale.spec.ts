@@ -7,7 +7,7 @@ import type { Session } from "../../types";
 import WorkspaceSessionsIndex from "../../features/workspace/pages/WorkspaceSessionsIndex.vue";
 
 /**
- * P1-05 口径：概览英文 chrome 必须走英文 locale，但用户自己写的会话标题是数据，不能翻译。
+ * 口径：概览英文 chrome 必须走英文 locale，但用户自己写的会话标题是数据，不能翻译。
  * 这条测试同时钉住“修 UI 文案”不等于“翻译用户数据”。
  */
 describe("workspace overview locale boundary", () => {

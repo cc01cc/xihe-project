@@ -41,7 +41,7 @@ function rateLimitMessage(): string | null {
 }
 
 async function handleSubmit() {
-    // task-1413: email is optional — only the password is required to submit.
+    // Email is optional — only the password is required to submit.
     if (phase.value !== "idle" || !password.value) return;
     if (usernameInvalid.value) {
         // 不发请求：规则在客户端就能判定，没必要让用户等一次 400。
@@ -63,7 +63,7 @@ async function handleSubmit() {
     }
     phase.value = "entering";
     try {
-        // task-2282: a new account on an initialized instance lands in its default workspace,
+        // A new account on an initialized instance lands in its default workspace,
         // not on the empty picker. Same resolver as login/onboarding.
         const failure = await router.push(await defaultWorkspacePath(auth.workspace?.id ?? null));
         if (failure) {
@@ -78,7 +78,7 @@ async function handleSubmit() {
 </script>
 
 <template>
-    <!-- task-81：页面根即主内容区 ⇒ 用 HTML main 元素给出顶层 landmark
+    <!-- 页面根即主内容区 ⇒ 用 HTML main 元素给出顶层 landmark
          （W3C ARIA APG · Main Landmark：每页一个、应为顶层地标、用 main 元素定义）。
          auth 面无侧栏，故不套 SidebarInset（它带 sidebar 布局语义，产品代码里也零引用）。 -->
     <main class="flex items-center justify-center min-h-screen bg-muted/30">

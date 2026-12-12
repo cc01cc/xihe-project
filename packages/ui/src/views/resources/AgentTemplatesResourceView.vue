@@ -5,7 +5,7 @@ import AgentTemplatesPanel from "../../components/settings/AgentTemplatesPanel.v
 import { resolveResourceLayer, type ResourceLayer } from "../../lib/settingsIa";
 
 /**
- * task-2199 / WUI-033: the resource-area host for agent templates.
+ * The resource-area host for agent templates.
  * The settings page keeps runtime thresholds and the default-principal form only.
  */
 const props = defineProps<{ layer?: ResourceLayer }>();

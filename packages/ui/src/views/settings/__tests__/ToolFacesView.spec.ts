@@ -81,17 +81,16 @@ const unclassifiedFace: PolicyToolFaceView = {
 };
 
 /**
- * PLAN-0610 W5a: instance administration is the capability projection, not a role string.
+ * Instance administration is the capability projection, not a role string.
  *
- * task-74：工具面的 instance scope 对端是 `MANAGE_WORKSPACE_POLICY` **动作原子**
+ * 工具面的 instance scope 对端是 `MANAGE_WORKSPACE_POLICY` **动作原子**
  * （`policy/PolicyController.java:166-168` 的 `isAdmin()` 就是它），不是 `cap:instance:admin`。
  * `atoms` 默认跟随 `admin` 开关（本 spec 不测判据轴，只测页面行为）；给 `atoms` 单独赋值才测轴。
  *
- * task-416 补（归因：task-414 `58a57c9e3` 漏改的消费方）：`canManageWorkspace` 已改为
- * **只认 `workspace:admin` 能力位 / 工作区投影**，不再由 `ownerId` 推断属主。
+ * `canManageWorkspace` **只认 `workspace:admin` 能力位 / 工作区投影**，不再由 `ownerId` 推断属主。
  * CP 的 `CapabilityProjectionService` 对属主本就下发 `workspaceAdminOf` ⇒ 真实属主一定带这一位。
- * 旧夹具只写 `ownerId`、`workspaceAdminOf: []`，那是**现实中不存在的属主**；三条用例因此变红。
- * 修法是让夹具与 CP 投影一致（属主 ⇒ 带 `workspaceAdminOf`），不是放宽产品判据。
+ * 夹具必须与 CP 投影一致（属主 ⇒ 带 `workspaceAdminOf`）；只写 `ownerId`、`workspaceAdminOf: []`
+ * 描述的是**现实中不存在的属主**，三条用例会因此变红 —— 修夹具，不放宽产品判据。
  */
 function seedIdentity(
     options: { admin?: boolean; workspaceOwner?: boolean; atoms?: string[] } = {},
@@ -104,7 +103,7 @@ function seedIdentity(
             capabilities: {
                 isInstanceAdmin: options.admin === true,
                 isInstanceSuper: false,
-                // 属主 ⇒ CP 投影里必带 workspace:admin（见上方 task-416 注）
+                // 属主 ⇒ CP 投影里必带 workspace:admin
                 workspaceAdminOf: options.workspaceOwner === false ? [] : [WORKSPACE_ID],
             },
         }),
@@ -264,7 +263,7 @@ describe("ToolFacesView", () => {
     });
 
     /**
-     * task-74 判据轴：instance scope 由 `MANAGE_WORKSPACE_POLICY` 原子决定
+     * instance scope 的判据轴：instance scope 由 `MANAGE_WORKSPACE_POLICY` 原子决定
      * （`policy/PolicyController.java:166-168`），能力位既不能替代它、也不该拦它。
      */
     it("gates the instance scope on the MANAGE_WORKSPACE_POLICY atom, not the instance capability", async () => {
@@ -308,7 +307,7 @@ describe("ToolFacesView", () => {
             .trigger("submit");
         await flushPromises();
 
-        // task-45：分类失败的提示只放可读文案，CP 英文码/detail 不进用户面（原文进折叠区）。
+        // 分类失败的提示只放可读文案，CP 英文码/detail 不进用户面（原文进折叠区）。
         const validationText = wrapper
             .find('[data-testid="settings-tool-face-classify-validation-mcp__third_party__do"]')
             .text();
@@ -320,7 +319,7 @@ describe("ToolFacesView", () => {
     });
 
     /**
-     * task-78：本页错误卡是**诊断面** ⇒ 三个字段各自可判。改前只渲染 copy —— 而 copy 的兜底
+     * 本页错误卡是**诊断面** ⇒ 三个字段各自可判。copy 的兜底
      * 一句是 errors.unknownCode（"…请联系管理员并**提供错误码**"），文案要求用户出示一个界面
      * 没给的码。这条用例钉的就是「屏上真的出现了码 + 码可选可复制 + 原文默认不露」。
      */
@@ -391,7 +390,7 @@ describe("ToolFacesView", () => {
     });
 
     /**
-     * task-1686：资源 > 内置工具复用本视图，但钉死在 instance scope。
+     * 资源 > 内置工具复用本视图，但钉死在 instance scope。
      * 非管理员仍能读列表（CP 读面只要求已认证），编辑入口必须消失。
      */
     it("resource mode pins instance scope, hides the single-option picker, and stays read-only without the atom", async () => {

@@ -2,9 +2,9 @@ import { describe, expect, it } from "vitest";
 import { collectFields, formatFieldValue, pushField, createFields } from "../detailFields";
 
 /**
- * task-42：资源详情页的**三态装配**（纯函数层）。
+ * 资源详情页的**三态装配**（纯函数层）。
  *
- * <p>判据纪律：三种状态各自断言，并且**每条都带阳性对照**（`D-1182`）—— 只断「缺席时不进数据行」
+ * <p>判据纪律：三种状态各自断言，并且**每条都带阳性对照**—— 只断「缺席时不进数据行」
  * 而不证明「有值时会进」，实现写成「永远登记缺席」也能过。
  *
  * <p>「（空）」不是文案细节而是判据：键在值为空 ⇒ 画一行 `empty`；键不在 ⇒ 进「接口未返回」清单。

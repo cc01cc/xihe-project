@@ -21,13 +21,13 @@ import { logger } from "../../lib/logger";
 import { formatDateTime } from "../../lib/dateFormat";
 import { listInstanceCredentials, listInstanceMcpServers } from "../../services/instanceResources";
 import { collectFields, type BooleanLabels, type DetailFields } from "./detailFields";
-// task-96：`AgentRoleBinding` / `AgentSkillBinding` 随智能体详情读面一起删除（该资源已撤出资源区）。
+// `AgentRoleBinding` / `AgentSkillBinding` 随智能体详情读面一起删除（该资源已撤出资源区）。
 import type { CredentialEventView, CredentialReference } from "../../types";
 import { Button } from "../../components/ui/button";
 import McpAuditPanel from "../../components/audit/McpAuditPanel.vue";
 
 /**
- * 资源**详情单页**（`/resources/<id>/:pk`，PLAN-0772 M2 / task-228）。
+ * 资源**详情单页**（`/resources/<id>/:pk`）。
  *
  * <p>本文件只做两件事：**读已接线的数据** + **诚实呈现四种状态**。它不做写操作、不做权限判断
  * （写面与授权本来就在各自面板/CP 里），也不新写层口径 —— 层来自 `?layer=` 并经
@@ -124,7 +124,7 @@ function scopeLabel(value: unknown): unknown {
 /**
  * 布尔值文案（`pushField` 时代由组件内联，现在下传给 `collectFields`）。
  *
- * <p>task-42：字段装配挪到 `detailFields.ts`（三态判定是纯函数，要能单测），本组件只提供文案。</p>
+ * <p>字段装配在 `detailFields.ts`（三态判定是纯函数，要能单测），本组件只提供文案。</p>
  */
 function boolLabels(): BooleanLabels {
     return {
@@ -184,12 +184,12 @@ async function loadCredentials(): Promise<void> {
     }
 
     /**
-     * task-254：USER / WORKSPACE 两层的列表读面**统一走凭据 store**（`stores/credentials.ts`）。
+     * USER / WORKSPACE 两层的列表读面**统一走凭据 store**（`stores/credentials.ts`）。
      *
      * <p>为什么不再自己拼参数：`ownerId: layer === "WORKSPACE" ? workspaceId : undefined` 在
      * `workspaceId` 为空时等于发"**无 `ownerId` 的 WORKSPACE 请求**" —— 契约要求 WORKSPACE/USER
      * 都带 `ownerId`，CP 缺省会把它回落成调用者自己的 user id，随后 membership 恒 false ⇒
-     * `403 "Workspace membership is required"`（`task-237` 真栈实测，`task-239` 治本）。更坏的是
+     * `403 "Workspace membership is required"`。更坏的是
      * 它可以被静默退化成"无参调用"，把工作区凭据读成个人凭据 —— 那正是本坑的反面。
      * 所以这条"缺上下文就不请求"的判断只允许存在**一处**（`store.load` 里"层是 WORKSPACE 且
      * 没有 `ownerId`"那条分支 ⇒ `scopeMissing`），详情页**消费裁决**，不复制口径（同文件
@@ -357,7 +357,7 @@ async function loadSkills(): Promise<void> {
 
 async function loadMcp(): Promise<void> {
     if (layer.value === "INSTANCE") {
-        // task-1494 / task-1493 真栈口径：GET /instance/mcp 也要求实例管理员能力
+        // 真栈口径：GET /instance/mcp 也要求实例管理员能力
         // （注册表含出口地址与凭据引用）。非管理员在此直接给「这一层没有详情面」，
         // 不去打一个注定 403 的请求，也不把 403 原文渲染成加载失败。
         if (!auth.hasInstanceAdminCapability) {
@@ -455,7 +455,7 @@ async function load(): Promise<void> {
         return;
     }
     if ((resourceDef(id).gaps ?? []).length > 0) {
-        // knowledge：0 层 + G3 缺口，**不放行**详情（口径 4）。
+        // knowledge：0 层 + 已知缺口，**不放行**详情。
         unwiredReasonKey.value = "resources.detail.unwired.reasons.knowledgeGap";
         phase.value = "unwired";
         return;
@@ -508,7 +508,7 @@ watch(
 );
 
 /**
- * 返回栈（口径 2）：**后退优先**；没有应用内历史时回落该层列表页。
+ * 返回栈：**后退优先**；没有应用内历史时回落该层列表页。
  *
  * 判据只用 `history.state.back`（vue-router 写的上一个内部路由）：直接粘贴 URL / 新标签页时为
  * `null`，此时 `router.back()` 会把人送出应用。E2E 的两条断言分别对应这两支。
@@ -627,7 +627,7 @@ function goBack(): void {
             </dl>
 
             <!--
-                task-42：「字段不存在」与「字段存在但为空」在界面上原本长得一模一样（都整行消失）。
+                「字段不存在」与「字段存在但为空」在界面上原本长得一模一样（都整行消失）。
                 空值现在画成显式的「（空）」（数据问题：这条没填）；没有返回的字段在这里**点名**
                 （契约问题：读面没给这个键），两件事分开说，谁也不冒充谁。
             -->
@@ -694,7 +694,7 @@ function goBack(): void {
             </p>
 
             <!--
-                task-2183：仅 MCP 资源详情渲染只读审计区块。资源名取自当前 pk；
+                仅 MCP 资源详情渲染只读审计区块。资源名取自当前 pk；
                 workspace 缺省时由面板自身按空集合/错误态如实呈现，不臆造关联。
             -->
             <McpAuditPanel

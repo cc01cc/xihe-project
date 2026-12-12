@@ -103,7 +103,7 @@ describe("RegisterView submission lock", () => {
         expect(wrapper.text()).toContain("9");
     });
 
-    it("lands in the default workspace instead of the empty picker (task-2282)", async () => {
+    it("lands in the default workspace instead of the empty picker", async () => {
         authMock.register.mockResolvedValue(true);
         const wrapper = mountView();
         await fillAndSubmit(wrapper);
@@ -116,7 +116,7 @@ describe("RegisterView submission lock", () => {
 
 // 2026-11-04 用户裁定：用户名规则（字母/中文汉字/数字、不得数字开头、不含空格、≤32 位）必须在**前端**拦住，
 // 否则用户填完提交才被 CP 以 400 USERNAME_INVALID 打回（且 detail 是英文）。
-describe("RegisterView username validation (PLAN-0621 F-05)", () => {
+describe("RegisterView username validation", () => {
     async function fillWithUsername(wrapper: ReturnType<typeof mountView>, username: string) {
         await wrapper.find("#email").setValue("a@test.com");
         await wrapper.find("#username").setValue(username);

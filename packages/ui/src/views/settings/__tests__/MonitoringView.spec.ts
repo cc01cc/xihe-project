@@ -6,8 +6,8 @@ import type * as apiModule from "../../../composables/api";
 import MonitoringView from "../MonitoringView.vue";
 
 /**
- * BL-530（task-103）：版本卡片原先只守 `v-if="versionInfo"`，而 `{}` 也是真值 ⇒
- * 直接读 `versionInfo.modules.cp.version` 抛
+ * 版本卡片必须同时判 `versionInfo.modules` 存在：`{}` 也是真值，
+ * 直接读 `versionInfo.modules.cp.version` 会抛
  * `TypeError: Cannot read properties of undefined (reading 'cp')`（真栈实测 34s 8 条 pageerror，
  * 卡片永久停在「加载中」）。
  *
@@ -69,7 +69,7 @@ afterEach(() => {
     wrapper = null;
 });
 
-describe("MonitoringView 版本卡片（BL-530）", () => {
+describe("MonitoringView 版本卡片", () => {
     it("完整响应：三层版本与 commit 截断照常渲染", async () => {
         const w = await mountView();
         const text = cardText(w);
@@ -105,7 +105,7 @@ describe("MonitoringView 版本卡片（BL-530）", () => {
         expect(text).toContain("0.4.0");
     });
 
-    it("服务状态加载失败走统一错误面，不直渲原始负载 (F-18)", async () => {
+    it("服务状态加载失败走统一错误面，不直渲原始负载", async () => {
         mockedApi.getServiceStatus.mockRejectedValue(new Error("network down"));
         const w = await mountView();
 
@@ -114,7 +114,7 @@ describe("MonitoringView 版本卡片（BL-530）", () => {
         expect(w.text()).not.toContain("network down");
     });
 
-    it("服务状态 404 按后端缺口处理：虚线缺口卡 + 解释弹窗，不出现 mock 标记 (F-18)", async () => {
+    it("服务状态 404 按后端缺口处理：虚线缺口卡 + 解释弹窗，不出现 mock 标记", async () => {
         mockedApi.getServiceStatus.mockRejectedValue(
             new ApiError({ status: 404, code: "MOCK_ENDPOINT_MISSING", requestId: "t" }),
         );

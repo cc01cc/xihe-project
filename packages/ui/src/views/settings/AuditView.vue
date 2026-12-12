@@ -16,7 +16,7 @@ import {
 } from "../../lib/settingsDisplayLabels";
 
 /**
- * task-2182: the instance audit page.
+ * The instance audit page.
  *
  * <p>This page used to be the session/MCP four-domain view. It is now the instance ledger:
  * `audit_logs` rows without a workspace plus `config_audit` at layer=instance. The four-domain
@@ -32,7 +32,7 @@ const { t } = useI18n(),
     actionFilter = ref(""),
     resourceTypeFilter = ref(""),
     selectedId = ref<string | null>(null),
-    // task-2182: both filters are free-text exact matches, so the shared validator only contributes
+    // Both filters are free-text exact matches, so the shared validator only contributes
     // the same trim/control-char/length guard every other settings input uses. There is no
     // `FormFieldRuleId` for an audit action yet, so these stay optional with an inline bound check.
     actionIssue = ref<string>(""),
@@ -55,7 +55,7 @@ async function load(page = 0) {
 }
 
 /**
- * task-2182: both filters go through the shared rule table (`instance.auditFilter`), so the
+ * Both filters go through the shared rule table (`instance.auditFilter`), so the
  * control-character set and the 64-char column bound live in exactly one place.
  */
 function filterIssue(value: string): string {
@@ -69,7 +69,7 @@ function retryLoad() {
 
 function applyFilter() {
     selectedId.value = null;
-    // task-2182: filtering is a new query, so it must restart at page 1. Reusing the current
+    // Filtering is a new query, so it must restart at page 1. Reusing the current
     // cursor is how a page-2 view could re-request page 2 against a now-empty filter and render
     // `2 / 1` under an empty table.
     void load(0);

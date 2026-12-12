@@ -3,7 +3,7 @@ import { apiAuthHeaders, apiGet } from "../../composables/api";
 import { applyLocale } from "../../i18n/locale";
 
 /**
- * P1-04：CP 的 seed 名只认 `?locale=` 或 `Accept-Language`，缺省回退 zh-CN。
+ * CP 的 seed 名只认 `?locale=` 或 `Accept-Language`，缺省回退 zh-CN。
  * 统一请求头是 UI→CP 的语言边界；页面不得各自拼 locale 参数。
  */
 describe("apiAuthHeaders Accept-Language", () => {

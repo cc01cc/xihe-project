@@ -28,7 +28,7 @@ import {
 } from "../../components/ui/alert-dialog";
 import { Pencil, Plus, ShieldCheck, Trash2 } from "@lucide/vue";
 import LoaderCircle from "@/components/MotionStateIcon.vue";
-// task-92（缺口二）：两段绑定草稿的整页离开守卫，复用域页/组页同一套 composable 与确认框形态。
+// 两段绑定草稿的整页离开守卫，复用域页/组页同一套 composable 与确认框形态。
 import { useDraftLeaveGuard } from "../../composables/useDraftLeaveGuard";
 import {
     Empty,
@@ -40,7 +40,7 @@ import {
 } from "../../components/ui/empty";
 
 /**
- * PLAN-0610 W5b: `/settings/presets` — the grant-preset definition surface plus the binding panel.
+ * `/settings/presets` — the grant-preset definition surface plus the binding panel.
  *
  * <p>Two rules drive the whole page:</p>
  *
@@ -55,7 +55,7 @@ import {
 const { t } = useI18n();
 const auth = useAuthStore();
 /**
- * BL-393: CP gates this face on the `MANAGE_ROLES` action atom
+ * CP gates this face on the `MANAGE_ROLES` action atom
  * (`RoleController:52-53`, `BindingController:35-36`), not on the `instance:admin` capability.
  * The guard therefore reads the same atom the settings nav uses (`auth.canManageRoles`) — a
  * custom preset that holds the atom without the capability may open the page, while an
@@ -64,7 +64,7 @@ const auth = useAuthStore();
 const canManageRoles = computed(() => auth.canManageRoles);
 
 /**
- * task-92（缺口二）：`RoleBindingsPanel` 只报「当前段脏没脏」，这里只负责把它翻成一个能给用户
+ * `RoleBindingsPanel` 只报「当前段脏没脏」，这里只负责把它翻成一个能给用户
  * 点名的标签推进守卫（页面层不自己推断草稿 —— 与 `SettingsDomainView` 同一分工）。
  */
 const {
@@ -113,7 +113,7 @@ async function loadAll() {
         catalog.value = loadedCatalog;
         presets.value = loadedPresets;
     } catch (cause) {
-        // task-168（F-18）：加载错误走统一错误面（缺口态给解释弹窗），不直渲 detail。
+        // 加载错误走统一错误面（缺口态给解释弹窗），不直渲 detail。
         loadCause.value = cause;
     } finally {
         loading.value = false;
@@ -131,7 +131,7 @@ async function loadWorkspaces() {
 }
 
 function openCreate() {
-    // task-189：目录未加载时打开编辑器只会得到一个无法完成的表单 —— 直接拦在入口。
+    // 目录未加载时打开编辑器只会得到一个无法完成的表单 —— 直接拦在入口。
     if (!catalog.value) return;
     resetFeedback();
     editorPreset.value = null;
@@ -188,7 +188,7 @@ function atomSummary(preset: ApiPreset): string {
 }
 
 /**
- * task-416 P1-4（D-1314）：列表原来只有「N 个原子」，看不出这个授权预设到底给了什么。
+ * 列表不能只有「N 个原子」（看不出这个授权预设到底给了什么）：
  * 补前 3 条**服务端已解析的** displayName（缺省回退 name），余量按服务端给的数组长度算，
  * **不本地重算原子词表**；含禁用原子的预设额外标一笔，避免用户拿去绑智能体才吃 409。
  */
@@ -210,7 +210,7 @@ function hasForbiddenAtom(preset: ApiPreset): boolean {
 }
 
 onMounted(() => {
-    // D-713/B7: the page is direct-linkable (/settings/presets), so it cannot rely on SettingsNav
+    // The page is direct-linkable (/settings/presets), so it cannot rely on SettingsNav
     // having loaded the projection first. ensureSelfPermissions is idempotent (cached promise),
     // hence calling it here is cheap when the nav already did; the watch below loads the page
     // once the atom turns allowed (initial frame may be "unknown" = false).
@@ -247,7 +247,7 @@ watch(
 
             <template v-else>
                 <header class="mb-4">
-                    <!-- task-189：页面标题降为 h2（层标题 settings-layer-title 是唯一 h1）。 -->
+                    <!-- 页面标题降为 h2（层标题 settings-layer-title 是唯一 h1）。 -->
                     <h2 data-testid="settings-page-title" class="text-lg font-semibold">
                         {{ t("settings.presetsTitle") }}
                     </h2>
@@ -305,7 +305,7 @@ watch(
                     {{ notice }}
                 </p>
 
-                <!-- task-189：gap/error 与 empty 互斥 —— 加载失败时只留错误面，不渲染空态与新建入口。 -->
+                <!-- gap/error 与 empty 互斥 —— 加载失败时只留错误面，不渲染空态与新建入口。 -->
                 <section
                     v-if="tab === 'presets' && !loadCause"
                     data-testid="roles-list-section"
@@ -332,7 +332,7 @@ watch(
                         {{ t("settings.presetsLoading") }}
                     </div>
 
-                    <!-- task-169 / F-19：表格原先在 0 行时只剩表头 + 一片空白。空态给文案 + 出口。 -->
+                    <!-- 表格原先在 0 行时只剩表头 + 一片空白。空态给文案 + 出口。 -->
                     <Empty v-else-if="presets.length === 0" data-testid="roles-empty" class="mt-1">
                         <EmptyHeader>
                             <EmptyMedia variant="icon">
@@ -514,7 +514,7 @@ watch(
                 </AlertDialog>
 
                 <!--
-                    task-92：整页草稿的离开确认。与 `RoleEditorDialog`（模态内草稿，D 类）不是一回事：
+                    整页草稿的离开确认。与 `RoleEditorDialog`（模态内草稿，D 类）不是一回事：
                     那条守的是「关弹窗」，这条守的是「换页」。testid 与域页/组页同一套（同一个动作）。
                 -->
                 <AlertDialog

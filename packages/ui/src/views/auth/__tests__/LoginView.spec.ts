@@ -55,7 +55,7 @@ function mountView() {
 }
 
 async function fillAndSubmit(wrapper: ReturnType<typeof mountView>) {
-    // PLAN-0565 ruling #7: the login field is the dual identifier (email or username).
+    // The login field is the dual identifier (email or username).
     await wrapper.find("#identifier").setValue("a@test.com");
     await wrapper.find("#password").setValue("pw-12345678");
     await wrapper.find("form").trigger("submit");
@@ -109,7 +109,7 @@ describe("LoginView submission lock", () => {
         expect(wrapper.find('button[type="submit"]').attributes("disabled")).toBeUndefined();
     });
 
-    it("uses the sanitized redirect target after a successful login (task-224)", async () => {
+    it("uses the sanitized redirect target after a successful login", async () => {
         authMock.login.mockResolvedValue(true);
         pushMock.mockResolvedValue(undefined);
         // 正常站内路径原样消费
@@ -122,7 +122,7 @@ describe("LoginView submission lock", () => {
         expect(pushMock).toHaveBeenCalledWith("/workspace/ws-1/sessions?s=abc");
     });
 
-    it("falls back to the default workspace for a nested or entry redirect (task-224/2282)", async () => {
+    it("falls back to the default workspace for a nested or entry redirect", async () => {
         authMock.login.mockResolvedValue(true);
         pushMock.mockResolvedValue(undefined);
         routeMock.query = { redirect: "/login?redirect=/workspace" };
@@ -135,7 +135,7 @@ describe("LoginView submission lock", () => {
         expect(pushMock).toHaveBeenCalledWith("/workbench/ws-default");
     });
 
-    it("opens the default workspace instead of the empty picker (task-2282)", async () => {
+    it("opens the default workspace instead of the empty picker", async () => {
         authMock.login.mockResolvedValue(true);
         pushMock.mockResolvedValue(undefined);
         const wrapper = mountView();
@@ -183,7 +183,7 @@ describe("LoginView submission lock", () => {
         expect(alert.text()).not.toMatch(/\b(workspace|auth|settings|chat)\./);
     });
 
-    it("passes a username identifier through unchanged (task-1013)", async () => {
+    it("passes a username identifier through unchanged", async () => {
         // CP AuthService 对不含 @ 的 identifier 走 findByUsername；UI 不得改写它。
         authMock.login.mockResolvedValue(false);
         const wrapper = mountView();
@@ -194,7 +194,7 @@ describe("LoginView submission lock", () => {
         expect(authMock.login).toHaveBeenCalledWith("admin", "pw-12345678");
     });
 
-    it("passes an email identifier through unchanged (task-1013)", async () => {
+    it("passes an email identifier through unchanged", async () => {
         authMock.login.mockResolvedValue(false);
         const wrapper = mountView();
         await wrapper.find("#identifier").setValue("admin@xihe.local");
@@ -204,7 +204,7 @@ describe("LoginView submission lock", () => {
         expect(authMock.login).toHaveBeenCalledWith("admin@xihe.local", "pw-12345678");
     });
 
-    it("names email and username as the two sign-in identifiers (task-1013)", () => {
+    it("names email and username as the two sign-in identifiers", () => {
         // 与 CP 契约（LoginRequest.identifier = email 含 @ 或 username）及 AuthService 分支一致。
         const label = i18n.global.t("login.username");
         const hint = i18n.global.t("login.identifierHint");

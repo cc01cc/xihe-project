@@ -32,7 +32,7 @@ import {
 } from "../../services/toolDescriptors";
 
 /**
- * task-1857 / D-2003: schema-driven tool detail surface.
+ * Schema-driven tool detail surface.
  *
  * <p>The list and detail use the same descriptor contract. The page is a shared component for
  * instance, workspace, and session scope; it never hard-codes parameter names. Instance may set

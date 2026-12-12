@@ -11,15 +11,15 @@ import type * as apiModule from "../../../composables/api";
 import RolesView from "../RolesView.vue";
 
 /**
- * PLAN-0610 W5c — **retirement spec** (this file used to exercise `PrincipalGrantsView`).
+ * **Retirement spec** — the executable statement that `PrincipalGrantsView` stays retired.
  *
- * CP retired `/api/v1/principal-grants/*` with `410 PRINCIPAL_GRANTS_RETIRED` (W2 / decision #28) and
- * the admin page is gone as well: component deleted, nav entry deleted, i18n copy deleted, and the
- * old path became a redirect to `/settings/presets` so an existing bookmark does not hit a blank route.
+ * `/api/v1/principal-grants/*` answers `410 PRINCIPAL_GRANTS_RETIRED`; the admin page is gone
+ * (component, nav entry and i18n copy deleted), and its path redirects to `/settings/presets`
+ * so an existing bookmark does not hit a blank route.
  *
  * The file is **kept and rewritten** rather than deleted (removing a tracked spec needs wave
- * approval), and it is now the executable statement that the surface stays retired: every assertion
- * below fails if the page, its API client methods, its nav entry, its copy or the redirect return.
+ * approval): every assertion below fails if the page, its API client methods, its nav entry,
+ * its copy or the redirect return.
  */
 vi.mock("../../../composables/api", async (importOriginal) => {
     const actual = await importOriginal<typeof apiModule>();
@@ -39,7 +39,7 @@ vi.mock("../../../composables/api", async (importOriginal) => {
 const authState = vi.hoisted(() => ({ isAdmin: true }));
 vi.mock("../../../stores/auth", () => ({
     useAuthStore: () => ({
-        // D-713/B7: RolesView now asks auth for its own permission projection on mount (direct
+        // RolesView asks auth for its own permission projection on mount (direct
         // route may mount before SettingsNav). The mock must expose the real store API.
         ensureSelfPermissions: vi.fn<() => Promise<boolean>>(() => Promise.resolve(true)),
         get isAdmin() {
@@ -49,7 +49,7 @@ vi.mock("../../../stores/auth", () => ({
 }));
 
 /**
- * task-36 ②：RolesView 现在由设置区公共壳渲染（返回聊天 + SettingsNav），需要真实 router。
+ * RolesView 现在由设置区公共壳渲染（返回聊天 + SettingsNav），需要真实 router。
  * 本文件刻意**不** mock vue-router —— 上面还要 import 产品 router 断言退役路由表，
  * 所以这里只额外造一个内存 router 给挂载用。
  */
@@ -91,7 +91,7 @@ afterEach(() => {
     document.body.innerHTML = "";
 });
 
-describe("principal-grant retirement (PLAN-0610 W5c)", () => {
+describe("principal-grant retirement", () => {
     it("has no page component and no API client methods left", async () => {
         // The component module must not resolve at all: it is deleted, not merely hidden. The
         // specifier is assembled at runtime and marked `@vite-ignore` so Vite cannot rewrite this
@@ -120,7 +120,7 @@ describe("principal-grant retirement (PLAN-0610 W5c)", () => {
     });
 
     it("keeps no nav entry, only the role surface", () => {
-        // task-74 B4：旧 SettingsNav 组件已回收（零使用者），导航唯一实现是 SettingsSidebar +
+        // 旧 SettingsNav 组件已回收（零使用者），导航唯一实现是 SettingsSidebar +
         // settingsIa 的分组数据 —— 判据跟着搬家，断言对象换到当前实现上。
         const sidebarSource = readFileSync(
             resolve(UI_SRC, "components/settings/SettingsSidebar.vue"),
@@ -129,7 +129,7 @@ describe("principal-grant retirement (PLAN-0610 W5c)", () => {
         expect(sidebarSource).not.toContain("principal-grants");
         const iaSource = readFileSync(resolve(UI_SRC, "lib/settingsIa.ts"), "utf8");
         expect(iaSource).not.toContain("principal-grants");
-        // task-2093：设置左栏分组数据拆到 settingsOpsGroups.ts，settingsIa.ts 只做 re-export；
+        // 设置左栏分组数据拆到 settingsOpsGroups.ts，settingsIa.ts 只做 re-export；
         // 判据跟随当前实现，必须在真正拥有该条目的文件里断言。
         const opsGroupsSource = readFileSync(resolve(UI_SRC, "lib/settingsOpsGroups.ts"), "utf8");
         expect(opsGroupsSource).toContain("/settings/presets");
@@ -171,16 +171,16 @@ describe("principal-grant retirement (PLAN-0610 W5c)", () => {
         }
     });
 
-    it("points the F-02 agent guidance link at the role surface", () => {
-        // PLAN-0626 M3: the guidance link lives in the panel body that the dock's `agents`
+    it("points the agent guidance link at the role surface", () => {
+        // the guidance link lives in the panel body that the dock's `agents`
         // tab renders (`WorkspaceAgentsPanel.vue`); the dialog file is only a mobile shell.
         const panelSource = readFileSync(
             resolve(UI_SRC, "features/workspace/components/WorkspaceAgentsPanel.vue"),
             "utf8",
         );
         expect(panelSource).not.toContain("/settings/principal-grants");
-        // task-1044：F-02 指引已随智能体主体迁移到组织成员页（`/members`）。
-        // 旧断言钉的是已不存在的 surface，必须跟着换，而不是删掉。
+        // 智能体指引指向组织成员页（`/members`）——智能体主体归属在那里。
+        // 断言必须钉当前 surface；删掉这条覆盖会让指引回退到无归属页。
         expect(panelSource).not.toContain("/settings/presets");
         expect(panelSource).toContain('to="/members"');
         expect(panelSource).toContain('data-testid="agent-principals-page-link"');

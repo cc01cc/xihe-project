@@ -14,14 +14,14 @@ const { t } = useI18n(),
     auth = useAuthStore(),
     config = useConfigStore();
 
-// PLAN-0565 ruling #7: identifier is email or username.
+// The identifier field accepts either email or username.
 const identifier = ref(""),
     password = ref(""),
     errorMsg = ref<string | null>(null),
     phase = ref<"idle" | "submitting" | "entering">("idle"),
     busy = computed(() => phase.value !== "idle");
 
-/** task-758：错误码与原始 detail 分开渲染；detail 只进可展开区。 */
+/** 错误码与原始 detail 分开渲染；detail 只进可展开区。 */
 const authErrorCode = computed(() => (errorMsg.value ? (auth.lastError?.code ?? null) : null));
 const authErrorDetail = computed(() => (errorMsg.value ? (auth.errorDetail ?? null) : null));
 
@@ -34,17 +34,16 @@ function rateLimitMessage(): string | null {
 /** Shared post-authentication transition so both entries behave identically. */
 async function enterWorkspace() {
     phase.value = "entering";
-    // task-74：与 `App.vue` 同一契约，判据同 CP 的 `READ_INSTANCE_CONTENT` 原子
+    // 与 `App.vue` 同一契约，判据同 CP 的 `READ_INSTANCE_CONTENT` 原子
     // （`ConfigController.java:89-90`），不查能力位。
     config.loadAllDomains({ canReadInstanceContent: auth.canReadInstanceContent }).catch(() => {
         // 后端不可用时使用本地持久化配置；错误已在 store 中记录
     });
-    // task-224 档 4：`?redirect=` 是外来输入（可能被手工改、也可能是登出链遗留的嵌套串），
-    // 一律过 `safeRedirect`：入口页/已嵌套/站外/超长都回落到 `/workbench`（模块入口，
-    // `task-34` / `D-1122`；fallback 在 `router/safeRedirect.ts` 里）。原文写的是 `/workspace`，
-    // 入口改名后这句成了过期注释（`task-146` 收口）。
+    // `?redirect=` 是外来输入（可能被手工改、也可能是登出链里的嵌套串），
+    // 一律过 `safeRedirect`：入口页/已嵌套/站外/超长都回落到 `/workbench`（模块入口；
+    // fallback 在 `router/safeRedirect.ts`）。
     const redirect = safeRedirect(route.query.redirect);
-    // task-2282: `/workbench` is the picker. An account that authenticated without an explicit
+    // `/workbench` is the picker. An account that authenticated without an explicit
     // workspace belongs in its default workspace, resolved by the same `/workspaces/current`
     // path login itself uses. A deeper redirect is an explicit destination and stays untouched.
     const target =
@@ -80,7 +79,7 @@ async function handleSubmit() {
 </script>
 
 <template>
-    <!-- task-81：页面根即主内容区 ⇒ 用 HTML main 元素给出顶层 landmark
+    <!-- 页面根即主内容区 ⇒ 用 HTML main 元素给出顶层 landmark
          （W3C ARIA APG · Main Landmark：每页一个、应为顶层地标、用 main 元素定义）。
          auth 面无侧栏，故不套 SidebarInset（它带 sidebar 布局语义，产品代码里也零引用）。 -->
     <main class="flex items-center justify-center min-h-screen bg-muted/30">
@@ -124,7 +123,7 @@ async function handleSubmit() {
                     />
                 </div>
                 <!--
-                    task-125：禁用观感不靠整行 opacity，且文字色**按分支给全**。
+                    禁用观感不靠整行 opacity，且文字色**按分支给全**。
                     ① 原静态 text-primary-foreground 与禁用分支的 text-muted-foreground 同特异性
                     （0,1,0），源码序前者恒胜 ⇒ 分支文字色一直是死类，禁用键实际=白字 on washed 灰底
                     （light 实测 1.539 / dark 1.529）。② 原 disabled:opacity-40 再把整体压到

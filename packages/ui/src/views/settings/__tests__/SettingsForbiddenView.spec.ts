@@ -5,9 +5,9 @@ import { i18n as sourceI18n } from "../../../i18n";
 import SettingsForbiddenView from "../SettingsForbiddenView.vue";
 
 /**
- * task-227 ⑨ 类 H-11：403 视图从手搓 `<section class="mx-auto max-w-xl rounded-lg border p-6">`
- * 换成 vendor `Alert` 族。判据是**行为**不是外形 —— 修前那块 section 没有 role/aria-live，
- * 权限拒绝不会被屏幕阅读器播报；换件后 `Alert` 自带 `role="alert"`。
+ * 403 视图用 vendor `Alert` 族，不手搓 `<section>`。
+ * 判据是**行为**不是外形：`Alert` 自带 `role="alert"`；手搓 section 没有 role/aria-live，
+ * 权限拒绝不会被屏幕阅读器播报。
  *
  * 与 `SettingsPermissionGate` 的 `no-atom` 那条不许混：那边是 `role="status"`（非紧急信息条），
  * 这里是 `role="alert"`（阻断态）。两个 testid 也各自独立（settings-forbidden / settings-no-atom-notice）。
@@ -26,7 +26,7 @@ function mountView() {
     });
 }
 
-describe("SettingsForbiddenView（task-227 ⑨ 类 H-11）", () => {
+describe("SettingsForbiddenView", () => {
     it("是 vendor Alert（data-slot=alert）且带 role=alert —— 403 必须被读屏播报", () => {
         const wrapper = mountView();
         const card = wrapper.get('[data-testid="settings-forbidden"]');
@@ -36,14 +36,14 @@ describe("SettingsForbiddenView（task-227 ⑨ 类 H-11）", () => {
         expect(card.element.tagName).not.toBe("SECTION");
         expect(card.text()).toContain("这一层需要「读取实例内容」权限");
         expect(card.text()).toContain("不加载配置");
-        // task-18（C-4）：① 不把内部能力位标识印给用户 ② 必须给出"下一步去哪授予"。
+        // ① 不把内部能力位标识印给用户 ② 必须给出"下一步去哪授予"。
         expect(card.text()).not.toContain("cap:");
         expect(card.text()).toContain("授权预设与绑定");
-        // task-69：判据是**动作原子**，文案就必须点名缺的是哪个原子 —— 中文名 + 机器码同时在屏
+        // 判据是**动作原子**，文案就必须点名缺的是哪个原子 —— 中文名 + 机器码同时在屏
         // （与 SettingsPermissionGate 的 atom-denied 同一口径，不另造第二套）。
         expect(card.text()).toContain("READ_INSTANCE_CONTENT");
         expect(card.text()).toContain("读取实例内容");
-        // 能力位措辞已清走：它是「持能力位、缺原子」这一格里的假陈述（D-1521 M-1 反面②）。
+        // 能力位措辞已清走：它是「持能力位、缺原子」这一格里的假陈述。
         expect(card.text()).not.toContain("实例管理员");
         wrapper.unmount();
     });
@@ -68,8 +68,8 @@ describe("SettingsForbiddenView（task-227 ⑨ 类 H-11）", () => {
     });
 
     /**
-     * task-69：`atom` 是 prop 而不是写死的常量 —— 视图壳只负责"把缺的原子说清楚"，
-     * 判据归调用方（`SettingsDomainView:87-93` 的原子口径是 D-1521 M-1=B 的裁定结果，本卡不动）。
+     * `atom` 是 prop 而不是写死的常量 —— 视图壳只负责"把缺的原子说清楚"，
+     * 判据归调用方。
      * 这条同时钉住「机器码原样输出」：未登记词表的原子**回退原码**，不许拿中文名吞掉它。
      */
     it("atom prop 可换，且机器码原样输出（未登记词表时回退原码，不吞）", () => {

@@ -7,20 +7,16 @@ import { findLeaks, summarizeLeaks } from "../../../lib/copyLeakPatterns";
 /**
  * 知识库缺口页的**文案判据**（不是"渲染出来了"就算）。
  *
- * <p><b>判据在 D-1879 裁定一改过一次方向，改这里之前先读那段。</b></p>
+ * <p><b>判据方向由受众口径裁定：</b>面向用户的渲染文本不得出现「审查者形态」的字符串
+ * （LEAK_PATTERNS）。可核验性属于测试面与证据面，不属于文案面；把审查者的验证义务写进用户正文，
+ * 页面就必然长成工程工作日志 —— 而要求「带核法」的断言会**主动维持**那个畸形
+ * （改掉文案不改断言，下一个人会把文案改回来）。依据：受众口径裁定（见工作区决策记录）。</p>
  *
- * <p>task-42 曾把两条口径写进本文件（原文「正断言的要求来自 Lead 的两条口径：① 每条缺口带自己的
- * 核法读面 ② 必须点名缺的是 CP 库实体」），并据此断言 `toContain("怎么核")` 与
- * `toContain("CP"/"实体"/"文档列表"/"分区")`。那两条**已废止**：可核验性属于测试面与证据面，
- * 不属于文案面；把审查者的验证义务写进用户正文，页面就必然长成工程工作日志 —— 而这两条断言会
- * **主动维持**那个畸形（改掉文案不改断言，下一个人会把文案改回来）。
- * 依据：`internal/A03-xihe/docs/lead-decisions-ledger.md` D-1879 裁定一。</p>
+ * <p>另一半判据**保留**：干掉不可兑现的时间承诺。所以「不承诺时间」与「不用兜底文案」
+ * 两条判据原样不动 —— 它们不产生泄露。</p>
  *
- * <p>task-42 的另一半目的**保留**：干掉不可兑现的时间承诺。所以「不承诺时间」与「不用兜底文案」
- * 两条判据原样不动 —— 它们不产生泄露，且正是当初要解决的问题。</p>
- *
- * <p>新增的方向是**负向**的：面向用户的渲染文本里不得出现「审查者形态」的字符串（LEAK_PATTERNS）。
- * 判据从「要求带核法」翻成「要求不带核法」，畸形才不会被反向改回去。机器判据正文见 DEV-011 §14。</p>
+ * <p>方向是**负向**的：断言从「要求带核法」翻成「要求不带核法」，畸形才不会被反向改回去。
+ * 机器判据正文见 DEV-011 §14。</p>
  */
 function mountView() {
     return mount(KnowledgeResourceView, { global: { plugins: [i18n] } });
@@ -46,16 +42,15 @@ const FALLBACK_PATTERNS: [string, RegExp][] = [
 ];
 
 /**
- * 9 形态判据**不在本文件维护**（task-57 收口）：唯一来源是 `src/lib/copyLeakPatterns.ts`，
+ * 9 形态判据**不在本文件维护**：唯一来源是 `src/lib/copyLeakPatterns.ts`，
  * 门脚本 `scripts/check-copy-leak.mjs` 那份由 `src/lib/__tests__/copyLeakPatterns.spec.ts` 逐条对齐。
- * 原先这里有一份字面量副本 —— 同一契约写两份会各自漂移，仓库里已为此留过话
+ * 字面量副本不许留在本文件 —— 同一契约写两份会各自漂移
  * （`e2e/mock/resource-detail.spec.ts` 末尾那条注释）。用形态而不是枚举具体词，
- * 因为枚举追不上新形态（task-39 主结论）；四条缺口的读数原文在
- * `internal/A03-xihe/evidence/2026-11-13-task-42-resource-detail/README.md`，不在页面复述。
+ * 因为枚举追不上新形态；四条缺口的读数原文留在证据档，不在页面复述。
  */
 
 describe("KnowledgeResourceView — 缺口文案", () => {
-    it("四条缺口逐条渲染，且都不带审查者形态的字符串（D-1879 裁定二）", () => {
+    it("四条缺口逐条渲染，且都不带审查者形态的字符串", () => {
         const wrapper = mountView();
         const ids = ["noLibrary", "noDocList", "partition", "noWriteEntry", "chatSide"];
         for (const id of ids) {
@@ -64,7 +59,7 @@ describe("KnowledgeResourceView — 缺口文案", () => {
             const leaks = findLeaks(item.text());
             expect(leaks, `条目 ${id} 命中审查者形态：${summarizeLeaks(leaks)}`).toEqual([]);
         }
-        // 阳性对照：缺口清单之外不应多出条目（task-59 起为 5 个：加了「⑤ 提问不会触发知识库检索」），
+        // 阳性对照：缺口清单之外不应多出条目，
         // 否则是模板漏了 v-for 边界。这条计数**跟着 GAPS 走**，改一处必须改两处。
         expect(wrapper.findAll("li")).toHaveLength(5);
     });

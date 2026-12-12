@@ -8,8 +8,8 @@ function toolFacesItem(): ResourceNavItem {
     return item;
 }
 
-describe("task-1686 内置工具 IA 归位", () => {
-    it("task-1857: 内置工具主入口是 descriptor 详情页，不是分类页", () => {
+describe("内置工具 IA 归位", () => {
+    it("内置工具主入口是 descriptor 详情页，不是分类页", () => {
         const item = toolFacesItem();
 
         expect(item.path).toBe("/resources/tool-descriptors");

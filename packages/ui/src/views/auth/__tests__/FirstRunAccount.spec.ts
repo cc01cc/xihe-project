@@ -239,7 +239,7 @@ describe("first-run account", () => {
         );
     });
 
-    it("selects the prefilled username on focus so typing replaces it (task-1013)", async () => {
+    it("selects the prefilled username on focus so typing replaces it", async () => {
         mocks.disclose.mockResolvedValue({
             state: "operator-provided",
             account: { email: "admin@example.invalid", username: "admin" },
@@ -266,7 +266,7 @@ describe("first-run account", () => {
         expect(element.value).toBe("root");
     });
 
-    it("explains that both the email and the username can sign in (task-1013)", async () => {
+    it("explains that both the email and the username can sign in", async () => {
         mocks.disclose.mockResolvedValue({
             state: "operator-provided",
             account: { email: "admin@example.invalid", username: "admin" },
@@ -322,7 +322,7 @@ describe("first-run account", () => {
         expect(wrapper.text()).toContain(i18n.global.t("onboarding.firstRunLogin"));
     });
 
-    it("keeps the rewrite form usable after a consumed disclosure (task-1398)", async () => {
+    it("keeps the rewrite form usable after a consumed disclosure", async () => {
         mocks.disclose.mockRejectedValue(
             new ApiError({
                 status: 410,

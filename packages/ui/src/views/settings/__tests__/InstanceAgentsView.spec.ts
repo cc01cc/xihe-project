@@ -2,7 +2,7 @@ import { existsSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
-describe("retired instance-agent settings host (task-1471)", () => {
+describe("retired instance-agent settings host", () => {
     it("keeps the old host view and its dedicated panel deleted", () => {
         expect(
             existsSync(resolve(process.cwd(), "src/views/settings/InstanceAgentsView.vue")),

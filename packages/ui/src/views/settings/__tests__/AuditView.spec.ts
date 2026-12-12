@@ -111,7 +111,7 @@ beforeEach(() => {
     mocks.listAuditInstance.mockResolvedValue(page());
 });
 
-describe("AuditView instance audit records (task-2182)", () => {
+describe("AuditView instance audit records", () => {
     it("reads the instance API, not the four-domain session view", async () => {
         const wrapper = await mountView();
 

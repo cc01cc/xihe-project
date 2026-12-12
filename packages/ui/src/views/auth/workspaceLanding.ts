@@ -4,10 +4,10 @@ import { workspacePath } from "../../lib/routes";
 /**
  * Post-authentication landing.
  *
- * <p>task-2282 (Lead ruling): an account without an explicit tab workspace must land in the
+ * <p>An account without an explicit tab workspace must land in the
  * account's default workspace instead of stopping on the empty picker. The default is the same
  * server-side resolver login already uses — {@code GET /workspaces/current}, i.e.
- * {@code firstActiveWorkspace} (PLAN-0614) — so this is reuse, not a second concept.</p>
+ * {@code firstActiveWorkspace} — so this is reuse, not a second concept.</p>
  */
 export async function resolveDefaultWorkspaceId(
     currentWorkspaceId: string | null | undefined,

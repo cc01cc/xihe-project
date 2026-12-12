@@ -6,7 +6,7 @@ import type { ResourceLayer } from "../../lib/settingsIa";
 import { readTabWorkspaceId } from "../../lib/workspaceContext";
 
 /**
- * PLAN-0772 M2：凭据资源页（`/resources/credentials?layer=USER|WORKSPACE|INSTANCE`）。
+ * 凭据资源页（`/resources/credentials?layer=USER|WORKSPACE|INSTANCE`）。
  *
  * <p>**只做宿主**：全局资源页渲染统一表（`features/resources/credentials`），三层以「归属」列
  * 合并；工作区资源页仍钉死本工作区面板，避免把工作区页变成跨层入口。</p>
@@ -15,7 +15,7 @@ import { readTabWorkspaceId } from "../../lib/workspaceContext";
  * 不是设置区的层（`RESOURCE_DEFS` 是唯一口径，见 `settingsIa`）。</p>
  */
 /**
- * task-210（PLAN-0773 M4-2）：**两个可选 prop** 让工作区资源页
+ * **两个可选 prop** 让工作区资源页
  * （`/workspace/:id/resources`）**钉死本工作区层**。
  *
  * <p>不传时行为与全局资源页逐字节相同：层仍由 `?layer=` 解析、workspace 仍取本页签上下文

@@ -7,7 +7,7 @@ import { LAYER_DOMAINS, useConfigStore } from "../../../stores/config";
 import type * as apiModule from "../../../composables/api";
 
 /**
- * task-122：把 task-121 的**推理**变成测试。
+ * 把「pending 判据必须单调」的**推理**变成测试。
  *
  * `SettingsDomainView` 的单调判据是「`layerConfig[layer]` 是否有**域键**」，不是「域里有没有值」。
  * 依据 `stores/config.ts:292-299`：`loadLayerDomains` 对每个域无条件
@@ -28,7 +28,7 @@ vi.mock("../../../composables/api", async () => {
 vi.mock("vue-router", () => ({
     useRoute: () => ({ query: {} }),
     useRouter: () => ({ replace: vi.fn<() => Promise<void>>(() => Promise.resolve()) }),
-    // task-190：域页经 useDraftLeaveGuard 注册两条路由守卫 —— 整模块 mock 会缺这两个导出。
+    // 域页经 useDraftLeaveGuard 注册两条路由守卫 —— 整模块 mock 会缺这两个导出。
     onBeforeRouteLeave: () => undefined,
     onBeforeRouteUpdate: () => undefined,
 }));
@@ -82,7 +82,7 @@ beforeEach(() => {
     requestMock.mockReset();
 });
 
-describe("SettingsDomainView 层落定判据（task-122）", () => {
+describe("SettingsDomainView 层落定判据", () => {
     it("空值层也算落定：9 个域全空 ⇒ 不显示加载面，也不显示「已设置 0 项」（C-01）", async () => {
         respondWithEmptyDomains();
         const wrapper = mountView();
@@ -94,7 +94,7 @@ describe("SettingsDomainView 层落定判据（task-122）", () => {
         expect(store.layerConfig.user["rag"]).toEqual({});
 
         expect(wrapper.find('[data-testid="settings-domain-loading"]').exists()).toBe(false);
-        // task-157 / DEV-011 §1 P0-C-01：没有键就不写「本层存有 0 个配置值」，更不写旧口径「0 项配置」。
+        // DEV-011 §1 P0-C-01：没有键就不写「本层存有 0 个配置值」，更不写旧口径「0 项配置」。
         expect(wrapper.find('[data-testid="settings-domain-summary"]').exists()).toBe(false);
         expect(wrapper.text()).not.toContain("本层存有 0 个配置值");
         expect(wrapper.text()).not.toContain("本域 0 项配置");

@@ -120,7 +120,7 @@ async function refreshRuntimeProgress(): Promise<void> {
     }
 }
 
-/** task-758：错误码与原始 detail 分开渲染；detail 只进可展开区。 */
+/** 错误码与原始 detail 分开渲染；detail 只进可展开区。 */
 const authErrorCode = computed(() => (errorMsg.value ? (auth.lastError?.code ?? null) : null));
 const authErrorDetail = computed(() => (errorMsg.value ? (auth.errorDetail ?? null) : null));
 
@@ -147,7 +147,7 @@ const canSubmit = () =>
 
 async function handleSubmit() {
     // The submit button stays clickable when the form is incomplete so the inline errors can
-    // explain what is missing (BL-151: a disabled button plus zero feedback was the bug).
+    // explain what is missing.
     emailTouched.value = true;
     passwordTouched.value = true;
     if (!canSubmit()) return;
@@ -236,7 +236,7 @@ function finishProviderSetup() {
 }
 
 /**
- * task-2282: READY lands in the default workspace's fresh-session surface instead of asking for a
+ * READY lands in the default workspace's fresh-session surface instead of asking for a
  * second click. The workspace id comes from the shared default resolver (`/workspaces/current`),
  * which is also what login/register use; `?newChat=1` is the existing welcome-session entry.
  */
@@ -370,7 +370,7 @@ async function installMcpRuntime(): Promise<void> {
 </script>
 
 <template>
-    <!-- task-81：页面根即主内容区 ⇒ 用 HTML main 元素给出顶层 landmark
+    <!-- 页面根即主内容区 ⇒ 用 HTML main 元素给出顶层 landmark
          （W3C ARIA APG · Main Landmark：每页一个、应为顶层地标、用 main 元素定义）。
          auth 面无侧栏，故不套 SidebarInset（它带 sidebar 布局语义，产品代码里也零引用）。 -->
     <main
@@ -595,7 +595,7 @@ async function installMcpRuntime(): Promise<void> {
                     </p>
                 </div>
 
-                <!-- task-125：同 LoginView——字色按分支给全（原 text-primary-foreground 压死分支的
+                <!-- 同 LoginView——字色按分支给全（原 text-primary-foreground 压死分支的
                     text-muted-foreground），撤 disabled:opacity-40（详见 LoginView 同款注释）。 -->
                 <button
                     type="submit"
@@ -647,7 +647,7 @@ async function installMcpRuntime(): Promise<void> {
             </form>
         </div>
         <!--
-            task-2282: resources, recommended MCP and the managed Node runtime are on-demand
+            Resources, recommended MCP and the managed Node runtime are on-demand
             guidance, not a first-screen step. They stay reachable here without blocking the
             first sentence in the welcome session.
         -->
