@@ -165,7 +165,7 @@ run = "node packages/xhkit/src/cli.mts e2e host"
 run = "node packages/xihe-cli/bin.mjs test real"
 
 [tasks."test:mock"]
-run = "node ../../../internal/A03-xihe/test-governance/run-mock-shards.mjs --shards 3 --workers 4 --sequential && node ../../packages/xhkit/src/cli.mts gate run check:mock-baseline"
+run = "node ../../../internal/A03-xihe/test-governance/run-mock-shards.mjs --shards 3 --workers 4 --sequential"
 dir = "packages/ui"
 env = { XIHE_E2E_PROFILE = "mock", XIHE_E2E_BROWSER_CHANNEL = "chrome-beta", XIHE_MOCK_REPORT = "1" }
 

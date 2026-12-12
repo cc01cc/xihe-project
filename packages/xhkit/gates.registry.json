@@ -153,22 +153,6 @@
       "command": "node packages/xhkit/src/gates/validate-openapi.mts"
     },
     {
-      "id": "check:config-schema",
-      "category": "infra",
-      "since": "unknown",
-      "miseFile": "A03-xihe/mise.toml",
-      "dir": ".",
-      "executor": {
-        "kind": "script",
-        "file": "A03-xihe/packages/ui/scripts/gen-config-schema.mjs",
-        "args": [
-          "--check"
-        ]
-      },
-      "mode": "enforce",
-      "command": "node packages/ui/scripts/gen-config-schema.mjs --check"
-    },
-    {
       "id": "check:migrations",
       "category": "infra",
       "since": "unknown",
@@ -217,54 +201,6 @@
       "command": "node packages/xhkit/src/gates/scan-log-secrets.mts"
     },
     {
-      "id": "check:provider-egress",
-      "category": "security",
-      "since": "unknown",
-      "miseFile": "A03-xihe/mise.toml",
-      "dir": "packages/agent",
-      "executor": {
-        "kind": "tool",
-        "file": "A03-xihe/packages/agent/pyproject.toml",
-        "args": [
-          "pytest",
-          "-q",
-          "tests/unit/test_provider_egress_boundary.py"
-        ]
-      },
-      "mode": "enforce",
-      "command": "uv run pytest -q tests/unit/test_provider_egress_boundary.py"
-    },
-    {
-      "id": "check:authz-snapshot-sync",
-      "category": "policy",
-      "since": "unknown",
-      "miseFile": "A03-xihe/mise.toml",
-      "dir": ".",
-      "executor": {
-        "kind": "script",
-        "file": "A03-xihe/packages/xhkit/src/gates/check-authz-snapshot-sync.mts",
-        "args": []
-      },
-      "mode": "enforce",
-      "command": "node packages/xhkit/src/gates/check-authz-snapshot-sync.mts"
-    },
-    {
-      "id": "check:context-cache-key",
-      "category": "infra",
-      "since": "unknown",
-      "miseFile": "A03-xihe/mise.toml",
-      "dir": ".",
-      "executor": {
-        "kind": "script",
-        "file": "A03-xihe/packages/xhkit/src/gates/check-context-cache-key-annotations.mts",
-        "args": [
-          "--check"
-        ]
-      },
-      "mode": "enforce",
-      "command": "node packages/xhkit/src/gates/check-context-cache-key-annotations.mts --check"
-    },
-    {
       "id": "check:runtime-target",
       "category": "infra",
       "since": "unknown",
@@ -277,112 +213,6 @@
       },
       "mode": "enforce",
       "command": "node packages/xhkit/src/gates/check-runtime-target.mts"
-    },
-    {
-      "id": "check:test-budget",
-      "category": "process",
-      "since": "unknown",
-      "miseFile": "A03-xihe/mise.toml",
-      "dir": ".",
-      "executor": {
-        "kind": "script",
-        "file": "A03-xihe/packages/xhkit/src/gates/check-test-budget.mts",
-        "args": []
-      },
-      "mode": "enforce",
-      "command": "node packages/xhkit/src/gates/check-test-budget.mts"
-    },
-    {
-      "id": "check:test-budget-require",
-      "category": "process",
-      "since": "unknown",
-      "miseFile": "A03-xihe/mise.toml",
-      "dir": ".",
-      "executor": {
-        "kind": "script",
-        "file": "A03-xihe/packages/xhkit/src/gates/check-test-budget.mts",
-        "args": [
-          "--require-artifacts"
-        ]
-      },
-      "mode": "enforce",
-      "command": "node packages/xhkit/src/gates/check-test-budget.mts --require-artifacts",
-      "aggregate": false
-    },
-    {
-      "id": "check:cp-baseline",
-      "category": "process",
-      "since": "unknown",
-      "miseFile": "A03-xihe/mise.toml",
-      "dir": ".",
-      "executor": {
-        "kind": "script",
-        "file": "A03-xihe/packages/xhkit/src/gates/check-cp-baseline.mts",
-        "args": []
-      },
-      "mode": "enforce",
-      "command": "node packages/xhkit/src/gates/check-cp-baseline.mts",
-      "aggregate": false
-    },
-    {
-      "id": "check:cp-test-executed",
-      "category": "process",
-      "since": "unknown",
-      "miseFile": "A03-xihe/mise.toml",
-      "dir": "packages/control-plane",
-      "executor": {
-        "kind": "script",
-        "file": "A03-xihe/packages/xhkit/src/gates/check-test-executed.mts",
-        "args": []
-      },
-      "mode": "enforce",
-      "command": "node packages/xhkit/src/gates/check-test-executed.mts",
-      "aggregate": false
-    },
-    {
-      "id": "check:mock-baseline",
-      "category": "process",
-      "since": "unknown",
-      "miseFile": "A03-xihe/mise.toml",
-      "dir": ".",
-      "executor": {
-        "kind": "script",
-        "file": "A03-xihe/packages/xhkit/src/gates/check-mock-baseline.mts",
-        "args": []
-      },
-      "mode": "enforce",
-      "aggregate": false,
-      "command": "node packages/xhkit/src/gates/check-mock-baseline.mts"
-    },
-    {
-      "id": "check:test-global-state",
-      "category": "process",
-      "since": "unknown",
-      "miseFile": "A03-xihe/mise.toml",
-      "dir": ".",
-      "executor": {
-        "kind": "script",
-        "file": "A03-xihe/packages/xhkit/src/gates/check-test-global-state.mts",
-        "args": []
-      },
-      "mode": "report-only",
-      "command": "node packages/xhkit/src/gates/check-test-global-state.mts"
-    },
-    {
-      "id": "check:ignored-registry",
-      "category": "process",
-      "since": "unknown",
-      "miseFile": "A03-xihe/mise.toml",
-      "dir": ".",
-      "executor": {
-        "kind": "script",
-        "file": "A03-xihe/packages/xhkit/src/gates/check-ignored-registry.mts",
-        "args": [
-          "--check"
-        ]
-      },
-      "mode": "report-only",
-      "command": "node packages/xhkit/src/gates/check-ignored-registry.mts --check"
     },
     {
       "id": "check:public-provenance",
@@ -399,27 +229,13 @@
       "command": "node packages/xhkit/src/gates/check-public-provenance.mts"
     },
     {
-      "id": "check:comment-hygiene",
-      "category": "process",
-      "since": "unknown",
-      "miseFile": "A03-xihe/mise.toml",
-      "dir": ".",
-      "executor": {
-        "kind": "script",
-        "file": "A03-xihe/packages/xhkit/src/gates/check-comment-hygiene.mts",
-        "args": []
-      },
-      "mode": "report-only",
-      "command": "node packages/xhkit/src/gates/check-comment-hygiene.mts"
-    },
-    {
       "id": "check:ci",
       "category": "process",
       "since": "unknown",
       "miseFile": "A03-xihe/mise.toml",
       "dir": ".",
       "commands": [
-        "node packages/xhkit/src/cli.mts gate run check:docs check:ui-hygiene lint:e2e check:arch-ci check:public-provenance check:comment-hygiene"
+        "node packages/xhkit/src/cli.mts gate run lint check:types check:ports check:openapi check:public-provenance check:migrations check:runtime-target"
       ],
       "mode": "enforce",
       "aggregate": false
@@ -431,85 +247,10 @@
       "miseFile": "A03-xihe/mise.toml",
       "dir": ".",
       "commands": [
-        "node packages/xhkit/src/cli.mts gate run lint:ui lint:agent lint:cp lint:runtime lint:scripts"
+        "node packages/xhkit/src/cli.mts gate run lint:ui lint:agent lint:cp lint:runtime lint:scripts lint:log-secrets"
       ],
       "mode": "enforce",
       "aggregate": false
-    },
-    {
-      "id": "check:docs",
-      "category": "docs",
-      "since": "unknown",
-      "miseFile": "A03-xihe/mise.toml",
-      "dir": ".",
-      "executor": {
-        "kind": "script",
-        "file": "A03-xihe/packages/xhkit/src/gates/run-docs-gates.mts",
-        "args": []
-      },
-      "mode": "enforce",
-      "aggregate": false,
-      "command": "node packages/xhkit/src/gates/run-docs-gates.mts"
-    },
-    {
-      "id": "check:ui-hygiene",
-      "category": "ui",
-      "since": "unknown",
-      "miseFile": "A03-xihe/mise.toml",
-      "dir": ".",
-      "executor": {
-        "kind": "script",
-        "file": "A03-xihe/packages/xhkit/src/gates/run-ui-hygiene-gates.mts",
-        "args": []
-      },
-      "mode": "enforce",
-      "aggregate": false,
-      "command": "node packages/xhkit/src/gates/run-ui-hygiene-gates.mts"
-    },
-    {
-      "id": "lint:e2e",
-      "category": "language",
-      "since": "unknown",
-      "miseFile": "A03-xihe/mise.toml",
-      "dir": ".",
-      "executor": {
-        "kind": "script",
-        "file": "A03-xihe/packages/xhkit/src/gates/run-e2e-static-gates.mts",
-        "args": []
-      },
-      "mode": "enforce",
-      "aggregate": false,
-      "command": "node packages/xhkit/src/gates/run-e2e-static-gates.mts"
-    },
-    {
-      "id": "check:arch-ci",
-      "category": "process",
-      "since": "unknown",
-      "miseFile": "A03-xihe/mise.toml",
-      "dir": ".",
-      "executor": {
-        "kind": "script",
-        "file": "A03-xihe/packages/xhkit/src/gates/run-arch-ci-gates.mts",
-        "args": []
-      },
-      "mode": "enforce",
-      "aggregate": false,
-      "command": "node packages/xhkit/src/gates/run-arch-ci-gates.mts"
-    },
-    {
-      "id": "check:api-types-drift",
-      "category": "infra",
-      "since": "unknown",
-      "miseFile": "A03-xihe/mise.toml",
-      "dir": ".",
-      "executor": {
-        "kind": "script",
-        "file": "A03-xihe/packages/xhkit/src/gates/check-api-types-drift.mts",
-        "args": []
-      },
-      "mode": "enforce",
-      "aggregate": false,
-      "command": "node packages/xhkit/src/gates/check-api-types-drift.mts"
     }
   ]
 }

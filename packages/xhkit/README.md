@@ -56,7 +56,7 @@ block-beta
 - 每条门声明 `mode`（`enforce` / `report-only`）、`category`、`executor`、`dir`。
 - 加载时校验 `executor.file` 存在；缺失 exit 2，不出现「能 list 不能 run」。
 - 门在注册表 `dir` 指定的目录执行；门失败 exit 1，结构或启动错误 exit 2，用法错误 exit 4。
-- 聚合器（`check:docs`、`check:ui-hygiene`、`lint:e2e`、`check:arch-ci`）只组合成员，不改判据。
+- 聚合器（`lint`、`check:ci`）只组合成员，不改判据。
 - `report-only` 保留真实退出码；WARN 照常打印，由门自己决定是否阻断。
 - 共享 markdown 门委派 `onekit check <id>`；独立 clone 缺 onekit 时非静默 skip。
 

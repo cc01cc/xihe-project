@@ -1,5 +1,0 @@
-const A = 1;
-/**
- * 兜底路由是 page.route("**\/api\/v1\/**") 这种形态。
- */
-export const B = A + 1;

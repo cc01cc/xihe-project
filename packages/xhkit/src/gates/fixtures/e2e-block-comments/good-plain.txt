@@ -1,5 +1,0 @@
-const A = 1;
-/**
- * 兜底路由覆盖 /api/v1/ 前缀（不写星号）。
- */
-export const B = A + 1;
