@@ -7,7 +7,7 @@ import com.cc01cc.p.xihe.cp.policy.ToolFaceRegistry;
 import java.util.List;
 import java.util.Map;
 
-/** task-1264：tools/list 的 server 可见性求值（按 MCP grant 逐 server 判定）。 */
+/** Tools/list 的 server 可见性求值（按 MCP grant 逐 server 判定）。 */
 public final class McpProxyCatalogVisibility {
 
     private final McpProxyCatalog catalog;

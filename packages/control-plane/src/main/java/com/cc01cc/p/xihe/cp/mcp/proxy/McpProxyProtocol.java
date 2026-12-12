@@ -14,7 +14,7 @@ import java.util.Map;
 import com.cc01cc.p.xihe.cp.mcp.ToolNameRewriter;
 
 
-/** task-1264：MCP 协议层纯函数（JSON-RPC 信封 / SSE 解包 / 协议版本协商）。 */
+/** MCP 协议层纯函数（JSON-RPC 信封 / SSE 解包 / 协议版本协商）。 */
 public final class McpProxyProtocol {
 
     private final ObjectMapper objectMapper;
@@ -144,7 +144,7 @@ public final class McpProxyProtocol {
     }
 
     /**
-     * task-1736: web_fetch targets are a CP-owned policy axis. The header is
+     * Web_fetch targets are a CP-owned policy axis. The header is
      * written only for that tool; every other tool gets no target list at all,
      * so Runtime's environment fallback cannot make a non-web tool inherit it.
      */

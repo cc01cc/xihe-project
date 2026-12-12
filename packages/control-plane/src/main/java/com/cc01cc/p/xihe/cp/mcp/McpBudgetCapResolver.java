@@ -18,7 +18,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 /**
- * task-1524 (DEV-018 §2.1/§2.4): resolves the effective cap of every node on a session path.
+ * Resolves the effective cap of every node on a session path.
  *
  * <p>A stored child cap is clamped to its parent and a null cap inherits the parent, so the
  * effective chain is always {@code run <= session <= ... <= workspace <= instance}. Clamping is
@@ -80,7 +80,7 @@ public class McpBudgetCapResolver {
     }
 
     /**
-     * task-1866: the read face needs both the stored child value and the inherited effective
+     * The read face needs both the stored child value and the inherited effective
      * value, not only the clamped chain {@link #resolve} returns. This method shares the same
      * stored rows and the same tighten order; it never re-evaluates a different policy.
      */
@@ -189,7 +189,7 @@ public class McpBudgetCapResolver {
     }
 
     /**
-     * task-1545 (DEV-018 §5.2 boundary): MCP responses carry no token usage, so a token cap can
+     * MCP responses carry no token usage, so a token cap can
      * never be settled. New writes are refused by {@code McpBudgetCapService}; a row that
      * predates that refusal is surfaced here instead of silently pretending to enforce a
      * dimension that always reads zero.

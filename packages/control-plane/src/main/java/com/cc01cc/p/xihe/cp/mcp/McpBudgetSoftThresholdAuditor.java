@@ -11,7 +11,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import java.util.List;
 
 /**
- * task-1545 (DEV-018 §5.2): fires one durable audit row when a layer crosses its soft_pct.
+ * Fires one durable audit row when a layer crosses its soft_pct.
  *
  * <p>The threshold never changes the verdict: the strict cap test stays in
  * {@link McpBudgetStore#reserveLayer}. Only the first crossing inside one budget window is
@@ -42,7 +42,7 @@ public class McpBudgetSoftThresholdAuditor {
         try {
             newTransaction.executeWithoutResult(status -> recordCrossings(caps, reservation, readings));
         } catch (RuntimeException auditFailure) {
-            // DEV-018 §5.2: the soft threshold only warns. A failed audit row must never turn a
+            // The soft threshold only warns. A failed audit row must never turn a
             // settled, successful tool call into an error.
             logger.warn("[MCP_BUDGET] event=soft_threshold_audit_failed server={} window={} "
                             + "failureType={}", caps.serverName(), caps.windowStart(),
@@ -76,10 +76,10 @@ public class McpBudgetSoftThresholdAuditor {
     }
 
     /**
-     * task-1545: the durable row's resource id is the window; the server name is a leading
+     * The durable row's resource id is the window; the server name is a leading
      * {@code key=value;} field, so a prefix test on already-read detail rows is exact and needs
      * no LIKE. The same detail is also (server, level, scope, threshold) keyed, which is what
-     * "one row per layer, window and threshold" means in DEV-018 §5.2.
+     * "one row per layer, window and threshold" means.
      */
     private boolean recordOnce(String actor, String workspace, McpBudgetTypes.Caps caps,
                                McpBudgetTypes.Layer layer, String metric,

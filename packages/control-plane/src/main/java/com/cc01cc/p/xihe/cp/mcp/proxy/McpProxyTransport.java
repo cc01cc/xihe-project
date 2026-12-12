@@ -36,7 +36,7 @@ import org.slf4j.LoggerFactory;
 import com.cc01cc.p.xihe.cp.mcp.McpProxyController.AccessContext;
 import com.cc01cc.p.xihe.cp.mcp.McpProxyController.ForwardWait;
 
-/** task-1264：stream 段 —— Runtime / remote MCP 转发、SSE 解包与协议版本协商。 */
+/** Stream 段 —— Runtime / remote MCP 转发、SSE 解包与协议版本协商。 */
 public class McpProxyTransport {
 
     private static final Logger logger = LoggerFactory.getLogger(McpProxyTransport.class);
@@ -77,7 +77,7 @@ public class McpProxyTransport {
         this.host = host;
     }
 
-    /** task-1264：段间协作者后注入（构造环不可解）。 */
+    /** 段间协作者后注入（构造环不可解）。 */
     public JsonNode readJsonRpcId(String body) {
         return protocol.readJsonRpcId(body);
     }
@@ -85,11 +85,11 @@ public class McpProxyTransport {
     public void wire(McpProxyAttempt attempt) {
         this.attempt = attempt;
     }
-    /** task-1264：段间协作者后注入（构造环不可解）。 */
+    /** 段间协作者后注入（构造环不可解）。 */
     public void wire(McpProxyCatalog catalog) {
         this.catalog = catalog;
     }
-    /** task-1264：段间协作者后注入（构造环不可解）。 */
+    /** 段间协作者后注入（构造环不可解）。 */
     public void wire(McpProxyDispatch dispatch) {
         this.dispatch = dispatch;
     }
@@ -126,7 +126,7 @@ public class McpProxyTransport {
         long startedMs = System.currentTimeMillis();
         McpDispatch dispatch = null;
         try {
-            // PLAN-242 M2: McpServer rows win over stdio config keys. A serverId
+            // McpServer rows win over stdio config keys. A serverId
             // present in the table is a remote MCP server, never a bridge.
             if (serverId != null) {
                 Optional<McpProxyCatalogService.RemoteServerView> remote = catalog.remoteServer(wsId, serverId);
@@ -154,7 +154,7 @@ public class McpProxyTransport {
             String outboundBody = McpProxyToolNames.rewriteStdioToolName(
                     objectMapper, catalogService.findEnabledStdioServer(wsId, serverId).orElse(null), body);
 
-            // PLAN-0308 M2（决策 #34）：上游按 MCP 规范**同时**声明两种 Accept
+            // 上游按 MCP 规范**同时**声明两种 Accept
             // （rmcp 对只声明 application/json 的请求回 406 Not Acceptable），
             // 但下游由 CP 把 SSE 应答解包成纯 JSON（unwrapSseToJson）——调用方只见 JSON，
             // 不触发 SSE 解析与可恢复（Last-Event-ID）语义；协议会话亦不下发/不转发。
@@ -214,7 +214,7 @@ public class McpProxyTransport {
 
             HttpResponse<String> response = httpClient.send(forwardRequest, HttpResponse.BodyHandlers.ofString());
 
-            // 决策 #34②：下游只见 JSON——SSE 应答在此解包（客户端不接触 SSE 帧与可恢复语义）。
+            // 下游只见 JSON——SSE 应答在此解包（客户端不接触 SSE 帧与可恢复语义）。
             String responseBody = protocol.unwrapSseToJson(response.body());
             boolean unwrapped = responseBody != response.body();
 
@@ -224,20 +224,20 @@ public class McpProxyTransport {
             audit.record(sessionId, auth.extractMethod(body), "allow", responseBody);
 
             HttpHeaders responseHeaders = new HttpHeaders();
-            // 决策 #34：不再签发/回传 mcp-session-id（无会话语义），也不回传可恢复相关头。
+            // 不签发/回传 mcp-session-id（无会话语义），也不回传可恢复相关头。
             String contentType = unwrapped
                     ? MediaType.APPLICATION_JSON_VALUE
                     : response.headers().firstValue("content-type").orElse(MediaType.APPLICATION_JSON_VALUE);
             responseHeaders.set("Content-Type", contentType);
-            // task-785: the response header must echo the version carried by THIS body.
+            // The response header must echo the version carried by THIS body.
             // `initialize` negotiates `2025-11-25` (the 2026-07-28 generation has no
             // handshake), while `server/discover` advertises `2026-07-28`; a fixed
-            // generation constant made the header contradict the body.
+            // generation constant would make the header contradict the body.
             String negotiatedVersion = protocol.negotiatedProtocolVersion(responseBody);
             responseHeaders.set("MCP-Protocol-Version",
                     negotiatedVersion != null ? negotiatedVersion : STATELESS_PROTOCOL_VERSION);
             if (forwardWait != null) {
-                // 转发结果署名的“下游”侧：状态码由 Runtime 给出（spec S5.1 的 origin 仅标注到界方）。
+                // 转发结果署名的“下游”侧：状态码由 Runtime 给出（origin 仅标注到界方）。
                 logger.info(
                         "[LIFECYCLE] service=cp event=tool_forward_result tool={} toolCallId={} runId={}"
                                 + " outcome={} status={} durationMs={} origin={}",
@@ -403,11 +403,11 @@ public class McpProxyTransport {
                     .timeout(Duration.ofSeconds(waitSeconds > 0 ? waitSeconds : 30))
                     .build();
             HttpResponse<String> response = httpClient.send(forwardRequest, HttpResponse.BodyHandlers.ofString());
-            // PLAN-0510 A类修复：Runtime 的 remote-mcp/call 契约返回的是 MCP `result` 对象本体
+            // Runtime 的 remote-mcp/call 契约返回的是 MCP `result` 对象本体
             // （runtime `remote_call_reaches_fake_without_container` 断言 result.content[0].text）。
             // CP 是 Agent 侧逻辑 MCP 端点的协议 owner，必须补齐 JSON-RPC 2.0 信封并回显调用方 id，
-            // 否则官方 MCP 客户端把裸 result 当非法 JSON-RPC 消息拒收（xc-cross-cutting-checklist
-            // §响应合成点：id 回显 + 协议必填字段）。非 2xx 仍走 problem 透传，不包装。
+            // 否则官方 MCP 客户端把裸 result 当非法 JSON-RPC 消息拒收（id 回显 + 协议必填字段）。
+            // 非 2xx 仍走 problem 透传，不包装。
             String agentBody = protocol.jsonRpcEnvelope(response.statusCode(), body, response.body());
             attempt.finishMcpDispatchAttempt(dispatch, response.statusCode(), null, agentBody);
             HttpHeaders responseHeaders = new HttpHeaders();
@@ -461,7 +461,7 @@ public class McpProxyTransport {
                 return new RemoteToolFetch(Collections.emptyList(), failure,
                         new RemoteServerFailure(failure.reason(), null, failure.retryable()));
             }
-            // PLAN-0654 T2.1/T2.2: prefer the Runtime problem body's code (single vocabulary,
+            // Prefer the Runtime problem body's code (single vocabulary,
             // unknown codes pass through); fall back to status bucketing when unparsable.
             String reason = support.reasonFromRuntimeCode(support.runtimeProblemCode(resp.getBody()));
             if (reason != null) {

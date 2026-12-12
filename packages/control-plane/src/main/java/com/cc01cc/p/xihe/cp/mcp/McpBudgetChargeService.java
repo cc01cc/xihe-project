@@ -20,15 +20,14 @@ import java.util.UUID;
 import java.util.function.Supplier;
 
 /**
- * task-1531 (DEV-018 §2-§3): the bridge between a real MCP {@code tools/call} and the budget
- * pool. One call becomes one reserve -> settle/release cycle keyed by the durable invocation id
- * (the old operation-item id was retired with the operation record in V56, so the invocation is now the
- * single execution record per call).
+ * The bridge between a real MCP {@code tools/call} and the budget
+ * pool. One call becomes one reserve -> settle/release cycle keyed by the durable invocation id,
+ * the single execution record per call.
  *
  * <p>The pre-call estimate only knows one fact: the call itself. Tokens are not observable before
  * the server answers, so the estimate is {@code calls=1, tokens=0, bytes=<request size>}; the
  * settled entry books the real response size, which is exactly the "multi-refund / short-charge"
- * behaviour DEV-018 §3 asks for. A 5xx or transport failure is left held: the tool may still be
+ * behaviour required here. A 5xx or transport failure is left held: the tool may still be
  * running, so release waits for the Runtime termination confirmation.</p>
  */
 @Service
@@ -114,7 +113,7 @@ public class McpBudgetChargeService {
 
     /**
      * Reserve every node of the session path before the call is sent. A missing/blank leaf
-     * session is refused outright: an unattributed consumption is never allowed (card rule 3).
+     * session is refused outright: an unattributed consumption is never allowed.
      */
     public Charge begin(UUID operationItemId, String workspaceId, String serverId,
                         String leafSessionId, String runId, String principalId, String requestBody) {
@@ -191,7 +190,7 @@ public class McpBudgetChargeService {
 
     /**
      * Runtime confirmed the call terminated after an unknown outcome: the held reservation can be
-     * refunded now (DEV-018 §3.1, timeout branch).
+     * refunded now (timeout branch).
      */
     public void releaseOnConfirmedTermination(UUID operationItemId, boolean confirmed) {
         if (operationItemId == null || !confirmed) {

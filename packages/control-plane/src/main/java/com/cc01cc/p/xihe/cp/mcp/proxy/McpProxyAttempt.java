@@ -18,7 +18,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import com.cc01cc.p.xihe.cp.mcp.McpProxyController.AccessContext;
 
-/** task-1264：派发尝试账 —— lineage reservation、结果解析与 job state 落账。 */
+/** 派发尝试账 —— lineage reservation、结果解析与 job state 落账。 */
 public class McpProxyAttempt {
 
     private static final Logger logger = LoggerFactory.getLogger(McpProxyAttempt.class);
@@ -44,7 +44,7 @@ public class McpProxyAttempt {
 
     }
 
-    /** task-1264：段间协作者后注入（构造环不可解）。 */
+    /** 段间协作者后注入（构造环不可解）。 */
     public void wire(McpProxyDispatch dispatch) {
         this.dispatch = dispatch;
     }
@@ -220,7 +220,7 @@ public class McpProxyAttempt {
                 || (errorCode != null && errorCode.endsWith("_UNKNOWN"));
     }
 
-    /** task-1723: CP-frozen scoped roots for the Runtime tool call, when present. */
+    /** CP-frozen scoped roots for the Runtime tool call, when present. */
     public String rootGrantsHeader(HttpHeaders headers) {
         if (headers == null) {
             return null;
@@ -260,7 +260,7 @@ public class McpProxyAttempt {
         return true;
     }
 
-    /** task-2089: the Run's frozen working root for default-root tool calls. */
+    /** The Run's frozen working root for default-root tool calls. */
     public String workingRootHeader(HttpHeaders headers) {
         if (headers == null) {
             return null;
@@ -270,7 +270,7 @@ public class McpProxyAttempt {
                 .orElse(null);
     }
 
-    /** task-1745: CP narrows by this call's tool + target inside the frozen Run set. */
+    /** CP narrows by this call's tool + target inside the frozen Run set. */
     public String rootGrantsHeaderForCall(HttpHeaders headers, String body) {
         if (headers == null) {
             return null;

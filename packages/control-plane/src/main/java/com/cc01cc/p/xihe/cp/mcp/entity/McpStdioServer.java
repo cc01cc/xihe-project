@@ -16,7 +16,7 @@ import java.time.Instant;
 import java.util.UUID;
 
 /**
- * PLAN-0307 decision #27: stdio MCP servers (Claude Desktop format) live in
+ * Stdio MCP servers (Claude Desktop format) live in
  * their own carrier table; the config table is pure instance/user/workspace KV.
  */
 @Entity

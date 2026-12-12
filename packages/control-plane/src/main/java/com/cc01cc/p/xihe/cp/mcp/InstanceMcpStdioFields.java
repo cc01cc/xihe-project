@@ -6,7 +6,7 @@ import org.springframework.http.HttpStatus;
 import java.util.List;
 import java.util.Locale;
 
-/** task-1676: validation for the structured stdio program + argv fields. */
+/** Validation for the structured stdio program + argv fields. */
 public final class InstanceMcpStdioFields {
 
     private static final int MAX_COMMAND_LENGTH = 512;

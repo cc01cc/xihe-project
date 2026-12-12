@@ -5,7 +5,7 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * task-1524 (DEV-018 §2-§3): wire-neutral value types shared by the MCP budget resolver, store
+ * Wire-neutral value types shared by the MCP budget resolver, store
  * and budget service. A null cap means "inherit the parent" and, at the instance layer, "no limit".
  */
 public final class McpBudgetTypes {
@@ -92,7 +92,7 @@ public final class McpBudgetTypes {
     }
 
     /**
-     * task-1866: the HTTP read face's per-layer budget row. The stored cap is what the caller
+     * The HTTP read face's per-layer budget row. The stored cap is what the caller
      * configured on this layer; the effective cap is that value after every ancestor has been
      * applied. Usage is the counter projection of the same window. {@code sourceLayer} names the
      * layer whose configured value actually produced the effective cap, so "inherited from
@@ -117,7 +117,7 @@ public final class McpBudgetTypes {
                          String sourceLayer) {
     }
 
-    /** task-1866: the whole layer chain plus instance-wide depth/fan-out limits. */
+    /** The whole layer chain plus instance-wide depth/fan-out limits. */
     public record Snapshot(
             String serverName,
             String period,
@@ -150,7 +150,7 @@ public final class McpBudgetTypes {
     }
 
     /**
-     * task-1866: one layer with both the value written on that layer and the value after the
+     * One layer with both the value written on that layer and the value after the
      * ancestor chain has tightened it. {@code sourceLayer} names the layer that produced the
      * effective value; a child row that widens its parent is still clamped at read time, so a
      * pre-existing bad row cannot hide behind a "configured" number.
@@ -169,7 +169,7 @@ public final class McpBudgetTypes {
             String sourceBytes) {
     }
 
-    /** task-1866: full effective chain for one server; usage is read from the same counters. */
+    /** Full effective chain for one server; usage is read from the same counters. */
     public record DetailedCaps(
             String serverName,
             String period,

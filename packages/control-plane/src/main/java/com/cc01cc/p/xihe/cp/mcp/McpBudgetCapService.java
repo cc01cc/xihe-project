@@ -57,7 +57,7 @@ public class McpBudgetCapService {
         requireRead(kind, scopeId, workspaceId);
         MapSqlParameterSource params = new MapSqlParameterSource()
                 .addValue("kind", kind).addValue("scope", scopeId).addValue("workspace", workspaceId);
-        // task-1545: maxTokens is always null on the read face — MCP calls expose no token
+        // maxTokens is always null on the read face — MCP calls expose no token
         // usage, so a stored token cap would name a dimension that can never be enforced.
         return jdbc.query("""
                 SELECT c.scope_kind, c.scope_id, c.server_name, c.max_calls, c.max_tokens,
@@ -78,7 +78,7 @@ public class McpBudgetCapService {
                 row.getBoolean("matched")));
     }
 
-    /** task-1866: resolve the addressable budget scope and its authorization in one place. */
+    /** Resolve the addressable budget scope and its authorization in one place. */
     @Transactional(readOnly = true)
     public McpBudgetScope resolveScope(String kind, UUID scopeId) {
         if ("instance".equals(kind)) {
@@ -187,7 +187,7 @@ public class McpBudgetCapService {
     }
 
     /**
-     * task-1866: the instance layer stores its cap in two existing rows. The calls/bytes cap is
+     * The instance layer stores its cap in two existing rows. The calls/bytes cap is
      * the per-server budget row keyed by the deterministic instance scope UUID, while the
      * period and depth/fan-out limits stay in mcp_budget_instance_limits. A single PUT therefore
      * upserts both sides and reads them back as one view, never a second budget record.
@@ -226,7 +226,7 @@ public class McpBudgetCapService {
                 .filter(cap -> server.equals(cap.serverName())).findFirst().orElseThrow();
     }
 
-    /** task-1866: pure payload checks, split so a unit test can prove the refusal codes. */
+    /** Pure payload checks, split so a unit test can prove the refusal codes. */
     static ValidatedPayload validateInstanceRequest(McpBudgetCapController.CapRequest request) {
         if (request.scopeId() != null) {
             throw invalid("scopeId must be omitted for the instance layer");
@@ -260,7 +260,7 @@ public class McpBudgetCapService {
         return new ValidatedPayload(server, period, softPct, depth, fanout);
     }
 
-    /** task-1866: the run layer is derived-only; refuse any write before touching storage. */
+    /** The run layer is derived-only; refuse any write before touching storage. */
     static void validateWriteScope(McpBudgetCapController.CapRequest request) {
         if (request == null) {
             throw invalid("A cap is required");
@@ -359,7 +359,7 @@ public class McpBudgetCapService {
     }
 
     /**
-     * task-1866: a child row may tighten the parent but never widen it. This is checked at the
+     * A child row may tighten the parent but never widen it. This is checked at the
      * write boundary so the UI receives a readable 409 instead of a silently clamped value.
      */
     void requireParentCeiling(String kind, UUID scopeId, UUID workspaceId, String server,

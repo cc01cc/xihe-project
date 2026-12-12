@@ -6,7 +6,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
-/** task-1676: installed MCP package versions. */
+/** Installed MCP package versions. */
 public interface McpPackageRepository extends JpaRepository<McpPackage, UUID> {
 
     List<McpPackage> findAllByOrderByPackageIdAscInstalledAtDesc();

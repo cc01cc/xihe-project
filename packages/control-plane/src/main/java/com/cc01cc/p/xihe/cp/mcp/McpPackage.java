@@ -14,7 +14,7 @@ import java.time.Instant;
 import java.util.UUID;
 
 /**
- * task-1676: one installed version of an MCP server package.
+ * One installed version of an MCP server package.
  *
  * <p>The package row is the immutable install record; {@code mcp_instance_servers.package_id +
  * package_version} is the binding. The install directory is stored relative to

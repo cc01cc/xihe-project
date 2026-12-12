@@ -24,16 +24,15 @@ import com.cc01cc.p.xihe.cp.chat.service.SessionService;
 import com.cc01cc.p.xihe.cp.workspace.service.WorkspaceService;
 
 /**
- * task-1264（刀 3b）：入站鉴权与请求体取值 —— 谁在调用、是否内部服务、run/session 归属核对。
+ * 入站鉴权与请求体取值 —— 谁在调用、是否内部服务、run/session 归属核对。
  *
- * <p>{@code authorize} 的 403 语义与 {@code runContext.covers(...)} 三条件是 task-1231 的判据，
- * 切分只搬家不改判据。</p>
+ * <p>{@code authorize} 的 403 语义与 {@code runContext.covers(...)} 三条件是固定判据。</p>
  */
 public class McpProxyAuth {
 
     private static final Logger logger = LoggerFactory.getLogger(McpProxyController.class);
 
-    /** PLAN-0559：VIEWER 可调只读工具面（与 runtime 只读集对齐）。 */
+    /** VIEWER 可调只读工具面（与 runtime 只读集对齐）。 */
     static final Set<String> VIEWER_READ_ONLY_TOOLS = Set.of(
             "read_file", "read_file_range", "list_directory", "get_file_info",
             "glob", "grep", "watch_directory", "extract_pdf_text");
@@ -89,7 +88,7 @@ public class McpProxyAuth {
         String workspaceId;
         String userId;
         if (internalService) {
-            // task-1231: the credential is the identity; a contradicting claim is refused, not overridden.
+            // The credential is the identity; a contradicting claim is refused, not overridden.
             var runContext = com.cc01cc.p.xihe.cp.auth.AgentRunTokenAuthentication.contextOf(authentication);
             String declaredWorkspaceId = firstNonBlank(headerWorkspaceId, bodyWorkspaceId);
             if (runContext.isPresent() && !runContext.orElseThrow().covers(declaredWorkspaceId, applicationSessionId)) {
@@ -123,7 +122,7 @@ public class McpProxyAuth {
                     return AuthorizationResult.failure(support.problem(
                             HttpStatus.FORBIDDEN, "FORBIDDEN", "User context requires an owned session"));
                 }
-                // PLAN-0610 W4b: the owner is the WS_OWNER binding (workspaces.owner_id is gone).
+                // The owner is the WS_OWNER binding (there is no workspaces.owner_id column).
                 userId = workspaceService.ownerIdOf(workspace.getId());
                 if (userId == null) {
                     return AuthorizationResult.failure(support.problem(HttpStatus.NOT_FOUND, "WORKSPACE_NOT_FOUND", "Workspace has no owner"));
@@ -131,8 +130,8 @@ public class McpProxyAuth {
             }
         } else {
             userId = TenantContext.getUserId();
-            // PLAN-0559: the tenant comes from the request context resolved by
-            // TenantContextInterceptor (header → legacy claim → default), not
+            // The tenant comes from the request context resolved by
+            // TenantContextInterceptor (header → token claim → default), not
             // from a workspace claim on the user-level access token.
             String effectiveWorkspaceId = TenantContext.getWorkspaceId();
             if (userId == null || effectiveWorkspaceId == null) {

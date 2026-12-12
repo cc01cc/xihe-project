@@ -30,7 +30,7 @@ import com.cc01cc.p.xihe.cp.timeout.ToolTimeoutPolicy;
 import com.cc01cc.p.xihe.cp.util.CredentialTokenFormat;
 
 /**
- * task-1264（刀 3a）：Problem Details 响应、转发等待与 job 时限解析、调用 id 归一、
+ * Problem Details 响应、转发等待与 job 时限解析、调用 id 归一、
  * 参数预览与依赖失败词汇。
  *
  * <p>这些方法被 discover / invoke / dispatch / transport 各段共同调用，因此单独成类，
@@ -44,7 +44,7 @@ public class McpProxySupport {
 
     private static final Logger logger = LoggerFactory.getLogger(McpProxyController.class);
 
-    /** PLAN-0557 / PLAN-0654：依赖失败词汇（未知值透传，见 reasonFromRuntimeCode）。 */
+    /** 依赖失败词汇（未知值透传，见 reasonFromRuntimeCode）。 */
     private static final Set<String> DEPENDENCY_REASONS = Set.of(
             "unreachable", "timeout", "auth_failed", "upstream_error",
             "protocol_not_acceptable", "not_found", "dns_failed", "connect_refused",

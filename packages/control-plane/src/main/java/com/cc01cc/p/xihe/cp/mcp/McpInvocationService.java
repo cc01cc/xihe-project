@@ -31,15 +31,14 @@ import java.util.Optional;
 import java.util.UUID;
 
 /**
- * PLAN-0463 T1.2: write paths for the MCP execution domain
+ * Write paths for the MCP execution domain
  * ({@code mcp_invocations} / {@code mcp_attempts} / {@code mcp_dispatch_history}).
  *
  * <p>Every write runs in its own {@code REQUIRES_NEW} transaction bounded by
  * {@link DbLockTimeout}, so an execution-domain bookkeeping failure can never
  * poison or widen the dispatch transaction: the Agent gate fails closed when
  * no invocation could be opened, while the direct-user path is best-effort by
- * design (design key 3/4: creation failure is logged as a known gap and never
- * blocks the mutation).</p>
+ * design: creation failure is logged as a known gap and never blocks the mutation.</p>
  *
  * <p>Nothing here persists a prompt, unbounded arguments or any secret; the
  * preview column keeps the bounded-prefix rule in {@link PreviewLimits} and history
@@ -66,7 +65,7 @@ public class McpInvocationService {
     private final TerminalSandboxRegistry terminalSandboxes;
     private final RunRootGrants runRootGrants;
     /**
-     * PLAN-0510 A类修复：并发 relay/gate 对同一 (run, toolCallId) 双写时，唯一约束违规会把
+     * 并发 relay/gate 对同一 (run, toolCallId) 双写时，唯一约束违规会把
      * 事务标记为 aborted / rollback-only。因此在**独立新事务**里执行插入尝试，并在另一个
      * 新事务里回读赢家；绝不在被污染的事务中继续（否则报 25P02 或提交时 UnexpectedRollback）。
      */
@@ -106,7 +105,7 @@ public class McpInvocationService {
     }
 
     /**
-     * Bounded spawn provenance view (PLAN-0470 decision #16): the fields the
+     * Bounded spawn provenance view: the fields the
      * Chat spawn gate validates — no {@link McpInvocation} Entity leaves MCP.
      */
     public record SpawnInvocationView(UUID id, String runId, String source, String toolName,
@@ -136,7 +135,7 @@ public class McpInvocationService {
     }
 
     /**
-     * Bounded authorization view (PLAN-0470 decision #18): the correlation and
+     * Bounded authorization view: the correlation and
      * status fields the policy path validates — no Entity leaves MCP.
      */
     public record InvocationContextView(String status, String sessionId, String userId,
@@ -153,9 +152,9 @@ public class McpInvocationService {
     }
 
     /**
-     * PLAN-0470 (decision #15): session-scoped history cleanup for the Session
+     * Session-scoped history cleanup for the Session
      * deletion path. Required propagation joins the caller's transaction; leaf
-     * dispatch history → attempts → invocations preserves the V50 restrictive
+     * dispatch history → attempts → invocations preserves the restrictive
      * FK order. Never REQUIRES_NEW: a rollback must roll the delete back too.
      */
     @Transactional
@@ -181,18 +180,17 @@ public class McpInvocationService {
     }
 
     /**
-     * T1.2 gate path: create (or idempotently return) the {@code source=agent}
+     * Gate path: create (or idempotently return) the {@code source=agent}
      * invocation for this {@code (runId, toolCallId)}.
      *
      * <p>Returns {@code empty} when the run context is unusable (missing/invalid
      * ids, ChatRun row absent) or when the write failed — the caller's invocation
-     * context gate then rejects the dispatch. No legacy owner fallback is used.</p>
+     * context gate then rejects the dispatch. There is no owner fallback.</p>
      *
-     * <p>PLAN-0510 A类修复：本方法不再整体置于单个事务中。并发 relay/gate 对同一
-     * {@code (run, toolCallId)} 双写时，唯一约束违规会把事务标记为 aborted /
-     * rollback-only；若仍在事务内"正常返回"，提交时会抛 {@code UnexpectedRollbackException}
-     * （500），在异常事务内回读也会报 25P02。改为编程式事务：插入尝试自成一个新事务
-     * （失败即干净回滚），竞态回读在另一个新事务里进行。</p>
+     * <p>本方法不是单个事务：并发 relay/gate 对同一 {@code (run, toolCallId)} 双写时，唯一约束违规
+     * 会把事务标记为 aborted / rollback-only；若仍在事务内"正常返回"，提交时会抛
+     * {@code UnexpectedRollbackException}（500），在异常事务内回读也会报 25P02。插入尝试自成
+     * 一个新事务（失败即干净回滚），竞态回读在另一个新事务里进行。</p>
      */
     public Optional<UUID> openAgentInvocation(String runId, String toolCallId, String toolName,
                                               String requestId, String argumentsPreview) {
@@ -236,8 +234,8 @@ public class McpInvocationService {
     }
 
     /**
-     * T1.2 direct-user path: create the {@code source=direct_user} invocation
-     * best-effort (review round-1 #2 / design key 3). Never throws; a failure is
+     * Direct-user path: create the {@code source=direct_user} invocation best-effort. Never
+     * throws; a failure is
      * logged as the documented known gap and the mutation proceeds untouched.
      */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
@@ -300,7 +298,7 @@ public class McpInvocationService {
     }
 
     /**
-     * T1.2 dispatch: start a {@code cp_forward} attempt on the invocation.
+     * Dispatch: start a {@code cp_forward} attempt on the invocation.
      * Empty when the invocation does not exist (nothing to account for).
      */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
@@ -309,8 +307,8 @@ public class McpInvocationService {
     }
 
     /**
-     * T1.2 SSE relay (review round-1 #1): the {@code agent_tool} attempt lands in
-     * {@code mcp_attempts} beside the still-live legacy row.
+     * SSE relay: the {@code agent_tool} attempt lands in {@code mcp_attempts} beside the
+     * still-live attempt row.
      */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public Optional<UUID> startAgentToolAttempt(UUID invocationId, String requestId) {
@@ -362,10 +360,10 @@ public class McpInvocationService {
     }
 
     /**
-     * T1.2 dispatch settlement. A {@code *_UNKNOWN} transport failure finishes as
-     * {@code unknown} and flips the invocation to {@code unknown} (left for the
-     * late-termination report); a decidable result settles the invocation only
-     * from {@code active}, mirroring the legacy {@code ambiguous} semantics.
+     * Dispatch settlement. A {@code *_UNKNOWN} transport failure finishes as {@code unknown}
+     * and flips the invocation to {@code unknown} (left for the late-termination report); a
+     * decidable result settles the invocation only from {@code active}, with the same
+     * {@code ambiguous} semantics.
      */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void finishDispatchAttempt(UUID invocationId, UUID attemptId, int httpStatus,
@@ -407,7 +405,7 @@ public class McpInvocationService {
     }
 
     /**
-     * task-1726 (D-1985): write the pending projection before the first Runtime
+     * Write the pending projection before the first Runtime
      * byte. This is deliberately separate from dispatch-attempt bookkeeping so
      * a failure here aborts the tool call instead of opening an untracked PTY.
      */
@@ -468,13 +466,13 @@ public class McpInvocationService {
         return terminalSandboxes;
     }
 
-    /** task-1723: the CP-frozen scoped root set for the MCP call, if any. */
+    /** The CP-frozen scoped root set for the MCP call, if any. */
     public Optional<String> rootGrantsHeaderForRun(String runId) {
         return runRootGrants == null ? Optional.empty() : runRootGrants.headerForRun(runId);
     }
 
     /**
-     * task-2089: the Run's frozen working root, sent as a trusted Runtime
+     * The Run's frozen working root, sent as a trusted Runtime
      * header so a tool call without an explicit {@code rootId} resolves to the
      * Run's default root instead of a first/primary fallback.
      */
@@ -490,7 +488,7 @@ public class McpInvocationService {
                 .map(UUID::toString);
     }
 
-    /** task-1745: the per-call subset of the CP-frozen roots for this tool call. */
+    /** The per-call subset of the CP-frozen roots for this tool call. */
     public Optional<String> rootGrantsHeaderForCall(String runId, String toolName,
                                                     tools.jackson.databind.JsonNode arguments) {
         if (runRootGrants == null) {
@@ -500,7 +498,7 @@ public class McpInvocationService {
     }
 
     /**
-     * T1.2 relay settlement: the Agent-side tool result settles the
+     * Relay settlement: the Agent-side tool result settles the
      * {@code agent_tool} attempt and the invocation while it is still active.
      */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
@@ -547,7 +545,7 @@ public class McpInvocationService {
     }
 
     /**
-     * PLAN-0463 handoff gap 2 / PLAN-0464: a run that reaches a terminal state
+     * A run that reaches a terminal state
      * reconciles every {@code source=agent} invocation of that run that is still
      * {@code active} (gate-created, relay lost or tool result never relayed).
      * Called after the terminal commit; idempotent and bounded by the run's own
@@ -577,7 +575,7 @@ public class McpInvocationService {
     }
 
     /**
-     * T1.2/T2.2 late termination on the new target: append-only history, then
+     * Late termination: append-only history, then
      * {@code unknown → late_confirmed} when Runtime confirms the termination.
      * An already-settled invocation is never rewritten.
      */
@@ -604,8 +602,8 @@ public class McpInvocationService {
         appendHistory(invocationId, target != null ? target.getId() : null,
                 McpDispatchHistory.EVENT_ATTEMPT_LATE_CONFIRMED, fromStatus, toStatus,
                 "runtime", "{\"confirmed\":" + confirmed + "}");
-        // task-1531: a confirmed termination is the moment an unknown-outcome reservation may be
-        // refunded (DEV-018 §3.1: never release before the underlying call is confirmed stopped).
+        // A confirmed termination is the moment an unknown-outcome reservation may be
+        // refunded — never release before the underlying call is confirmed stopped.
         if (budgetChargeService != null) {
             budgetChargeService.releaseOnConfirmedTermination(invocationId, confirmed);
         }

@@ -28,7 +28,7 @@ import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 
 /**
- * task-1676: fetch and unpack the two supported MCP package sources.
+ * Fetch and unpack the two supported MCP package sources.
  *
  * <p>Url packages are zip archives; directory packages live under the configured source root.
  * Both are bounded (entries, per-file bytes, total bytes) and path-safe before the installer can

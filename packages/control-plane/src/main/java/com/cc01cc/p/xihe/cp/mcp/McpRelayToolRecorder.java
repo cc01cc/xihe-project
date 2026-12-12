@@ -12,13 +12,12 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * PLAN-0464 T2.2: records the SSE-relay half of the MCP execution domain.
+ * Records the SSE-relay half of the MCP execution domain.
  *
- * <p>It opens the {@code source=agent} invocation
- * for a relayed {@code tool_call} (so an early relay event wins the
- * {@code (runId, toolCallId)} key before the MCP gate) and running the
- * {@code agent_tool} attempt in {@code mcp_attempts}. Every write is
- * best-effort — a bookkeeping failure is logged and never breaks the relay.</p>
+ * <p>It opens the {@code source=agent} invocation for a relayed {@code tool_call}, so an early
+ * relay event wins the {@code (runId, toolCallId)} key before the MCP gate, and records the
+ * {@code agent_tool} attempt in {@code mcp_attempts}. Every write is best-effort — a
+ * bookkeeping failure is logged and never breaks the relay.</p>
  */
 @Component
 public class McpRelayToolRecorder {
@@ -120,10 +119,10 @@ public class McpRelayToolRecorder {
     }
 
     /**
-     * PLAN-0649 M2 (T2.3, design decision #9): the Agent's authoritative {@code status} decides the
-     * attempt outcome. The legacy {@code "Tool error: "} text prefix is only a fallback for events
-     * that predate the field (old Agent ↔ new CP must keep the previous accounting); deriving the
-     * outcome from a body that CP itself replaces with a placeholder was the bug being fixed.
+     * The Agent's authoritative {@code status} decides the attempt outcome. The
+     * {@code "Tool error: "} text prefix is only a fallback for an event without the field, so an
+     * older Agent and a newer CP keep the same accounting; deriving the outcome from a body that
+     * CP replaces with a placeholder is not allowed.
      */
     static boolean toolResultFailed(Map<?, ?> payload) {
         Object status = payload.get("status");

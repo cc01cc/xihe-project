@@ -6,7 +6,7 @@ import java.util.List;
 import java.util.Set;
 import com.cc01cc.p.xihe.cp.chat.ApprovalService;
 
-/** task-1264：拆分后各段共享的静态常量（工具名 / 策略键 / 头名 / 依赖原因）。 */
+/** 拆分后各段共享的静态常量（工具名 / 策略键 / 头名 / 依赖原因）。 */
 public final class McpProxyConstants {
 
     public static final String CP_MCP_SERVER_ID = "__cp__";
@@ -51,7 +51,7 @@ public final class McpProxyConstants {
 
     public static final String SCRATCHPAD_OVERVIEW_TOOL = "scratchpad_overview";
 
-    /** task-2205: one container, many notebooks; every notebook verb names its notebook. */
+    /** One container, many notebooks; every notebook verb names its notebook. */
     public static final Set<String> CP_OWNED_SCRATCHPAD_TOOLS = Set.of(
             SCRATCHPAD_CREATE_TOOL, SCRATCHPAD_APPEND_TOOL,
             SCRATCHPAD_IMPORT_TOOL, SCRATCHPAD_REPLACE_RANGE_TOOL,

@@ -30,7 +30,7 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * task-1676: projects the instance registry into the workspace execution carriers.
+ * Projects the instance registry into the workspace execution carriers.
  *
  * <p>The proxy and runtime still read {@code mcp_stdio_servers} / {@code mcp_remote_servers};
  * this service is the only writer of the rows it owns. The instance registry remains the single

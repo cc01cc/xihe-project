@@ -8,10 +8,11 @@ import java.util.Optional;
 import java.util.UUID;
 
 /**
- * task-1591: resolves the responder identity of one run-bound tool call.
+ * Resolves the responder identity of one run-bound tool call.
  *
- * <p>Empty means <b>deny</b>. The caller must fail closed rather than fall back to the Session
- * the default TO: that fallback is exactly the "two principals for one Run" defect this card removes.</p>
+ * <p>Empty means <b>deny</b>. The caller must fail closed rather than fall back to the Session's
+ * default TO: that fallback is exactly the "two principals for one Run" defect this resolver
+ * prevents.</p>
  */
 public final class McpProxyResponderResolver {
 

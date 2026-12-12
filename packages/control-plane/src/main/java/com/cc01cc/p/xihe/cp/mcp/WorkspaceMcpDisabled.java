@@ -10,7 +10,7 @@ import java.time.Instant;
 import java.util.UUID;
 
 /**
- * task-1504 (tool-and-mcp-design §7): one "turned off" entry for a workspace.
+ * One "turned off" entry for a workspace.
  *
  * <p>The instance registry is default-on, so a workspace stores only the names it closed; there is
  * no per-workspace copy of the catalog. {@code serverName} references

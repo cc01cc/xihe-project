@@ -13,7 +13,7 @@ import java.util.UUID;
 
 public interface McpInvocationRepository extends JpaRepository<McpInvocation, UUID> {
 
-    /** Agent idempotency key (V50 partial unique index on (run_id, tool_call_id)). */
+    /** Agent idempotency key (partial unique index on (run_id, tool_call_id)). */
     Optional<McpInvocation> findByRunIdAndToolCallIdAndSource(
             String runId, String toolCallId, String source);
 
@@ -26,7 +26,7 @@ public interface McpInvocationRepository extends JpaRepository<McpInvocation, UU
 
     List<McpInvocation> findByRunIdOrderByCreatedAtAsc(String runId);
 
-    /** PLAN-0464: run-terminal reconciliation looks up stranded active rows. */
+    /** Run-terminal reconciliation looks up stranded active rows. */
     List<McpInvocation> findByRunIdAndStatus(String runId, String status);
 
     List<McpInvocation> findByWorkspaceIdAndStatus(String workspaceId, String status);

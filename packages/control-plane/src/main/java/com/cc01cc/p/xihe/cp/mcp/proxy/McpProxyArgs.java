@@ -16,7 +16,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-/** task-1264：CP-owned 工具的参数解析与结果封装（纯函数，无状态）。 */
+/** CP-owned 工具的参数解析与结果封装（纯函数，无状态）。 */
 public final class McpProxyArgs {
 
     private McpProxyArgs() {
@@ -179,11 +179,10 @@ public final class McpProxyArgs {
         text.put("type", "text");
         if (errorCode != null) {
             result.put("isError", true);
-            // PLAN-0649 M2 (T2.1, spec §1/§2 I2): the model-visible text stays byte-identical
-            // ("Tool error: CODE"), and the *structured* code rides beside it so the Agent can
-            // classify a refusal without parsing text. Same `structuredContent.code` shape the
-            // PLAN-0628 skill_read envelope already uses; `detail`/`status` are deliberately not
-            // added here (spec §5 keeps CP internals off the wire).
+            // The model-visible text stays byte-identical ("Tool error: CODE"), and the
+            // *structured* code rides beside it so the Agent can classify a refusal without parsing
+            // text. Same `structuredContent.code` shape the skill_read envelope uses; `detail` and
+            // `status` are deliberately not added here — CP internals stay off the wire.
             result.putObject("structuredContent").put("code", errorCode);
             text.put("text", "Tool error: " + errorCode);
             return response.toString();

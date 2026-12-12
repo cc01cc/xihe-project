@@ -20,7 +20,7 @@ import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
 
 /**
- * task-1524 (DEV-018 §3): the reserve -> settle/release state machine.
+ * The reserve -> settle/release state machine.
  *
  * <p>Reservation is one REQUIRES_NEW transaction. Every node of the session path gets a
  * conditional increment in fixed order (instance -> workspace -> session* -> run); a zero-row
@@ -191,7 +191,7 @@ public class McpBudgetRecordService {
     }
 
     /**
-     * task-1866: the HTTP snapshot face. It reads the stored child value and the clamped effective
+     * The HTTP snapshot face. It reads the stored child value and the clamped effective
      * value from the same resolver, then joins the existing counter projection for used/remaining;
      * there is no second accounting table.
      */
@@ -224,7 +224,7 @@ public class McpBudgetRecordService {
     }
 
     /**
-     * task-1866: the instance layer has no workspace anchor. It is still one row of the same
+     * The instance layer has no workspace anchor. It is still one row of the same
      * budget pool: the instance limit supplies configured/effective, and the window counter supplies
      * used/remaining. No workspace, session or run layer is invented.
      */

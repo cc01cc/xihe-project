@@ -30,9 +30,9 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * task-1493: the instance-level MCP registry (CRUD, credential reference validation and an
- * outbound-host gate). Design §3 makes the instance the only registration point; §7.1 requires the
- * entry to reference an existing credential instead of inventing a second secret store.
+ * The instance-level MCP registry (CRUD, credential reference validation and an
+ * outbound-host gate). The instance is the only registration point, and the entry must reference an
+ * existing credential instead of inventing a second secret store.
  *
  * <p>The outbound gate mirrors the existing OAuth endpoint policy
  * ({@code cp.oauth.allowed-hosts}): https only (plain http only for loopback /
@@ -206,7 +206,7 @@ public class InstanceMcpRegistryService {
     }
 
     /**
-     * task-1676: stdio is a structured program + argv pair. The old single command line is
+     * Stdio is a structured program + argv pair. The old single command line is
      * refused instead of parsed, so a shell string can never sneak back into the execution face.
      */
     private void applyStdio(InstanceMcpServer row, UpsertRequest request, boolean create) {

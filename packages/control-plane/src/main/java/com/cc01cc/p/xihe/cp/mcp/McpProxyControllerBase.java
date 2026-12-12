@@ -17,7 +17,7 @@ import tools.jackson.databind.ObjectMapper;
 import org.springframework.core.env.Environment;
 
 /**
- * task-1264：{@link McpProxyController} 的委派基类。
+ * {@link McpProxyController} 的委派基类。
  *
  * <p>本类只做一件事：把调用转给 {@code proxy/} 下的分段实现（catalog / invoke /
  * dispatch / attempt / transport / approval / support / auth / protocol）。

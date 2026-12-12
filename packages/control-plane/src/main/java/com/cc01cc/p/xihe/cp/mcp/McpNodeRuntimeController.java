@@ -83,7 +83,7 @@ public class McpNodeRuntimeController {
         }
     }
 
-    /** task-1990: readable effective source and instance boundary; no credential value. */
+    /** Readable effective source and instance boundary; no credential value. */
     @PreAuthorize("@requesterAuthority.holdsCapabilityAtom('instance:admin')")
     @GetMapping("/proxy")
     public ResponseEntity<?> proxy() {
@@ -98,7 +98,7 @@ public class McpNodeRuntimeController {
         }
     }
 
-    /** task-1990: writes the instance default/boundary in the task-1989 policy store. */
+    /** Writes the instance default/boundary in the policy store. */
     @PreAuthorize("@requesterAuthority.holdsCapabilityAtom('instance:admin')")
     @PutMapping("/proxy")
     public ResponseEntity<?> writeProxy(@RequestBody(required = false) ProxyWrite request) {
@@ -119,7 +119,7 @@ public class McpNodeRuntimeController {
         }
     }
 
-    /** task-1990: saves the proxy registry entry and selects it in one request. */
+    /** Saves the proxy registry entry and selects it in one request. */
     @PreAuthorize("@requesterAuthority.holdsCapabilityAtom('instance:admin')")
     @PutMapping("/proxy/entry")
     public ResponseEntity<?> writeProxyEntry(@RequestBody(required = false) ProxyEntryWrite request) {
@@ -141,7 +141,7 @@ public class McpNodeRuntimeController {
         }
     }
 
-    /** task-1990: never logs/returns the credential value; failures use NODE_PROXY_TEST_FAILED. */
+    /** Never logs/returns the credential value; failures use NODE_PROXY_TEST_FAILED. */
     @PreAuthorize("@requesterAuthority.holdsCapabilityAtom('instance:admin')")
     @PostMapping("/proxy/test")
     public ResponseEntity<?> testProxy(@RequestBody(required = false) ProxyTest request) {
@@ -175,7 +175,7 @@ public class McpNodeRuntimeController {
     public record ProxyWrite(String defaultSelection, List<String> approvedProxyKeys,
                              Boolean allowDirect) {}
 
-    /** task-1990: one form saves the registry entry and the instance default together. */
+    /** One form saves the registry entry and the instance default together. */
     public record ProxyEntryWrite(String proxyKey, String label, String protocol, String host,
                                   Integer port, String credentialId, List<String> noProxy) {}
 

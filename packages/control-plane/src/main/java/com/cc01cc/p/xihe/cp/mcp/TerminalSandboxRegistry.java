@@ -21,7 +21,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * task-1726 (D-1985): durable CP projection of the Runtime-owned terminal
+ * Durable CP projection of the Runtime-owned terminal
  * lifecycle.
  *
  * <p>This is deliberately a projection: it never provisions, never authorizes
@@ -74,7 +74,7 @@ public class TerminalSandboxRegistry implements WorkspaceTerminalLifecyclePort {
     /**
      * Persists the one terminal row for this invocation before CP calls Runtime.
      * A second run or invocation is rejected while the first row exists, even
-     * after release; this is the CP-side half of D-1985's one-run limit.
+     * after release; this is the CP-side half of the one-run limit.
      */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public Registration begin(BeginContext context) {

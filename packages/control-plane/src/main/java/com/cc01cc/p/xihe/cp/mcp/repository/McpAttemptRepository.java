@@ -42,7 +42,7 @@ public interface McpAttemptRepository extends JpaRepository<McpAttempt, UUID> {
             @Param("finishedAt") Instant finishedAt,
             @Param("updatedAt") Instant updatedAt);
 
-    /** unknown → late_confirmed (owner-matrix §3), only from the unknown state. */
+    /** unknown → late_confirmed, only from the unknown state. */
     @Modifying
     @Transactional
     @Query("update McpAttempt a set a.status = 'late_confirmed', a.finishedAt = :finishedAt, "

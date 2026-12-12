@@ -17,10 +17,10 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * PLAN-0463 T2.2: internal late-termination entry point targeting the MCP
+ * Internal late-termination entry point targeting the MCP
  * execution domain.
  *
- * <p>Contract (see {@code plans/PLAN-0463-xh-mcp-execution-domain/evidence/wire-contract.md} §3):
+ * <p>Contract:
  * the invocation is addressed by its execution-domain UUID; a Runtime
  * confirmation appends {@code unknown → late_confirmed} to the history and
  * never rewrites an already settled invocation.</p>

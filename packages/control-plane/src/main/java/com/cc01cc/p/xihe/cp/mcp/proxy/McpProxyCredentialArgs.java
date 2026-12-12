@@ -7,7 +7,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import org.springframework.http.HttpStatus;
 
-/** task-1264: the argument parser for the CP-owned {@code acquire_credential} tool. */
+/** The argument parser for the CP-owned {@code acquire_credential} tool. */
 public final class McpProxyCredentialArgs {
 
     private McpProxyCredentialArgs() {

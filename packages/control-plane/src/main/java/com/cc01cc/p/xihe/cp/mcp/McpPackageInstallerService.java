@@ -27,15 +27,15 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.locks.ReentrantLock;
 
 /**
- * task-1676: installable MCP server packages.
+ * Installable MCP server packages.
  *
  * <p>An install fetches a zip (url) or copies a directory, verifies a SHA-256 digest, validates
  * {@code mcp-manifest.json}, and extracts it under {@code cp.mcp.package-root}. The registry row
  * only stores the relative install path and package identity, so the database never carries a
  * host-specific absolute path.</p>
  *
- * <p>v1 intentionally supports SHA-256 only. The card also names signatures; unsigned packages
- * are accepted when the digest is pinned, and a future signing key would be an additive field.
+ * <p>v1 intentionally supports SHA-256 only. Signatures are not implemented; unsigned packages are
+ * accepted when the digest is pinned, and a future signing key would be an additive field.
  * stdio env is rejected by {@link McpPackageManifest} before it can reach an instance row.</p>
  */
 @Service

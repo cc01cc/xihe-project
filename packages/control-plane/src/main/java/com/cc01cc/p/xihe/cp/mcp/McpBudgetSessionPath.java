@@ -10,7 +10,7 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * task-1524 (DEV-018 §2.1/§2.4): canonical root -> leaf session path carried by every budget
+ * Canonical root -> leaf session path carried by every budget
  * entry. Nodes are session ids, not names; a repeated node is a malformed tree and is rejected.
  */
 public final class McpBudgetSessionPath {
@@ -33,7 +33,7 @@ public final class McpBudgetSessionPath {
 
     /**
      * A workspace-scoped call has no session path, but the budget record still needs an attributable,
-     * non-null {@code session_path} (V199 is NOT NULL + non-blank). The marker names the owning
+     * non-null, non-blank {@code session_path}. The marker names the owning
      * workspace and is never parsed as a session id; the resolver only sees the empty node list.
      */
     public static McpBudgetSessionPath workspace(String workspaceId) {

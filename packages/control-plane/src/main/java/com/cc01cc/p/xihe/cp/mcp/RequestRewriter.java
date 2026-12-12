@@ -9,7 +9,7 @@ import org.springframework.stereotype.Component;
 
 /**
  * RequestRewriter handles path rewriting and parameter injection
- * for sandbox compatibility (DESIGN-007 §4).
+ * for sandbox compatibility.
  */
 @Component
 public class RequestRewriter {
@@ -73,7 +73,7 @@ public class RequestRewriter {
 
         // Models often emit workspace-root paths as "/foo.md". Runtime only
         // accepts relative workspace paths; strip a single leading "/" so
-        // "/foo.md" means workspace-relative foo.md (journey A Host 2026-09-09).
+        // "/foo.md" means workspace-relative foo.md.
         if (path.startsWith("/") && path.length() > 1 && !path.startsWith("//")) {
             String relative = path.substring(1);
             if (!relative.contains("..") && args.isObject()) {
@@ -98,7 +98,7 @@ public class RequestRewriter {
             throw new IllegalArgumentException("Blocked command: " + command);
         }
 
-        // For MVP, pass through unchanged
+        // Pass through unchanged
         // Future: inject sandbox environment variables
         return root.toString();
     }

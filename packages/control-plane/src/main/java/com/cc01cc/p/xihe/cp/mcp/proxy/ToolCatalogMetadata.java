@@ -10,7 +10,7 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * task-2227: the single CP-owned catalog metadata for every MCP tool.
+ * The single CP-owned catalog metadata for every MCP tool.
  *
  * <p>The metadata rides on the ordinary MCP {@code _meta} field, under one namespace, so no
  * parallel tool list is introduced: {@code tools/list} remains the only catalog. The Agent reads
@@ -140,7 +140,7 @@ public final class ToolCatalogMetadata {
     }
 
     /**
-     * task-2283: one user-facing action label for an approval card. Known tools reuse the same
+     * One user-facing action label for an approval card. Known tools reuse the same
      * Chinese catalog name that {@link #catalog} publishes; an unknown tool gets a stable
      * "执行工具 {name}" fallback instead of the internal wire name standing alone. No second
      * name table is introduced here.

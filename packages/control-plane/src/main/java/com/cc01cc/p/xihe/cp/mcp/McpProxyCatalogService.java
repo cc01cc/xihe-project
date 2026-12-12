@@ -44,7 +44,7 @@ public class McpProxyCatalogService {
     }
 
     /**
-     * PLAN-0470: OAuth binding reads a workspace-scoped enabled remote server
+     * OAuth binding reads a workspace-scoped enabled remote server
      * through the MCP owner instead of touching {@code McpServerRepository}.
      */
     @Transactional(readOnly = true)
@@ -103,7 +103,7 @@ public class McpProxyCatalogService {
     }
 
     /**
-     * PLAN-0759 / BL-548 (D2): the OAuth start path reads the stored server-level OAuth
+     * The OAuth start path reads the stored server-level OAuth
      * block so stored values win over blank request parameters. Returns the raw row.
      */
     public Optional<McpServer> findEnabledRemoteServerRow(String workspaceId, String serverId) {
@@ -126,7 +126,7 @@ public class McpProxyCatalogService {
     }
 
     /**
-     * task-870 / D-1921: positive enumeration for the {@code mcp:} resource. A gateway id is
+     * Positive enumeration for the {@code mcp:} resource. A gateway id is
      * appended only when it resolves to a real catalog row (an enabled remote UUID, or an enabled
      * stdio server name). CP-owned ids ({@code __system__}/{@code __cp__}) have no row and are
      * therefore excluded structurally, not by a growing exception list.

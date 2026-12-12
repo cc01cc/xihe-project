@@ -11,8 +11,8 @@ import java.time.Instant;
 import java.util.UUID;
 
 /**
- * Append-only transition history for the MCP execution domain (PLAN-0463 V50,
- * PLAN-0462 decision #8). Rows are never updated during an invocation's
+ * Append-only transition history for the MCP execution domain. Rows are never updated during an
+ * invocation's
  * lifetime; Session hard-delete removes its owned history. The sequence is
  * allocated per invocation inside the write transaction.
  */

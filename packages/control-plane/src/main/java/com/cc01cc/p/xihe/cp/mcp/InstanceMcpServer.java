@@ -13,15 +13,15 @@ import java.time.Instant;
 import java.util.UUID;
 
 /**
- * task-1493 / tool-and-mcp-design §7: one entry of the instance-level MCP registry.
+ * One entry of the instance-level MCP registry.
  *
  * <p>This is NOT the workspace-scoped carrier ({@code mcp_remote_servers} /
- * {@code mcp_stdio_servers}): design §3 makes the instance the only registration point, so the row
- * has no {@code workspace_id}. Workspaces inherit the enabled subset by default and keep their own
- * close-list; task-1676 projects these rows into the workspace execution carriers.</p>
+ * {@code mcp_stdio_servers}): the instance is the only registration point, so the row has no
+ * {@code workspace_id}. Workspaces inherit the enabled subset by default and keep their own
+ * close-list; the registry projects these rows into the workspace execution carriers.</p>
  *
  * <p>{@code credentialId} references the existing {@code credentials} row (never a second secret
- * store). {@code credentialScope} is written as {@code instance} in the MVP but the column already
+ * store). {@code credentialScope} is written as {@code instance}, but the column already
  * admits {@code workspace}/{@code user}, so the future layered resolution
  * (instance -&gt; workspace -&gt; user) needs no migration of this table.</p>
  */
@@ -48,7 +48,7 @@ public class InstanceMcpServer {
     private String transport = TRANSPORT_HTTP;
 
     /**
-     * Remote endpoint (http/sse). For stdio this stays NULL: task-1676 made the command a
+     * Remote endpoint (http/sse). For stdio this stays NULL: the command is a
      * structured {@code command + args} pair, never a single shell line.
      */
     @Column(length = 512)

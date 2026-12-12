@@ -21,17 +21,17 @@ import org.springframework.stereotype.Component;
 
 /**
  * MCP tool→server mapping cache plus timeout budget resolution
- * (PLAN-0470 Session/Chat S2: extracted from McpProxyController so the Chat
+ * (extracted from McpProxyController so the Chat
  * adapter depends on this application component instead of an HTTP adapter).
  *
- * Semantics are unchanged: 5-minute TTL refresh, config-side budget inputs
+ * Semantics: 5-minute TTL refresh, config-side budget inputs
  * and the run-payload assembly consumed by Agent/Runtime.
  */
 @Component
 public class McpToolTimeoutService {
 
     private static final Logger logger = LoggerFactory.getLogger(McpToolTimeoutService.class);
-    /** PLAN-0583 决策 #5：默认 5 分钟；覆盖通道只给测试/栈（不进 ConfigService 域、不进 UI）。 */
+    /** 默认 5 分钟；覆盖通道只给测试/栈（不进 ConfigService 域、不进 UI）。 */
     static final long DEFAULT_CACHE_TTL_SECONDS = 300L;
 
     @Value("${cp.mcp.toolmap.ttl-seconds:300}")
@@ -43,7 +43,7 @@ public class McpToolTimeoutService {
     private final Map<String, Map<String, String>> toolServerCache = new ConcurrentHashMap<>();
     private final Map<String, Instant> cacheTimestamps = new ConcurrentHashMap<>();
     /**
-     * PLAN-0583 T1.2：映射世代。整表被替换（TTL 清空或 {@link #putMapping}）即 +1，
+     * 映射世代。整表被替换（TTL 清空或 {@link #putMapping}）即 +1，
      * 供「每 ws 每世代最多一次未命中重建」判定（抑制幻觉工具名的全量扇出放大）。
      * 用 epoch 而非复算时间戳：TTL 清空会把时间戳刷成 now，时间戳无法表达「表被换过」。
      */
@@ -78,7 +78,7 @@ public class McpToolTimeoutService {
     }
 
     /**
-     * PLAN-0583 T1.2：当前映射世代——`tools/list` 整表固化或 TTL 清空都会让它前进，
+     * 当前映射世代——`tools/list` 整表固化或 TTL 清空都会让它前进，
      * 因此它标识「这一份映射内容」而不是「离上次刷新多久」。
      */
     public long mappingEpoch(String wsId) {
@@ -98,8 +98,8 @@ public class McpToolTimeoutService {
     }
 
     /**
-     * 配置侧预算输入（spec S1）：remote 行 → {@code tool_timeout_s}；
-     * 系统工具 → {@code agent-config.systemToolTimeoutS}（决策 #22a/#24）。
+     * 配置侧预算输入：remote 行 → {@code tool_timeout_s}；
+     * 系统工具 → {@code agent-config.systemToolTimeoutS}。
      */
     public Integer resolveConfigTimeoutSeconds(String wsId, String serverId, String userId) {
         if (serverId != null && !"__system__".equals(serverId)) {
@@ -110,7 +110,7 @@ public class McpToolTimeoutService {
                     if (configured <= ToolTimeoutPolicy.MAX_BUDGET_SECONDS) {
                         return configured;
                     }
-                    // T3.1：数据库预算与 per-call 同顶 30s；遗留大值告警一次，并回落到
+                    // 数据库预算与 per-call 同顶 30s；配置中的大值告警一次，并回落到
                     // **系统工具预算**（而非代码默认）——保证 Agent/CP/Runtime 三跳取同一
                     // 来源；此前落 null 会让 Agent 用 systemToolWait 而 CP/Runtime 用默认值，
                     // 内层被外层提前掐断（评审 WARNING）。
@@ -140,10 +140,10 @@ public class McpToolTimeoutService {
     }
 
     /**
-     * PLAN-0308 M1（spec S2.1）：为 run payload 组装下发片段——
+     * 为 run payload 组装下发片段——
      * {@code toolWaits}（remote 工具的 Agent 最终值）、{@code toolWaitOrigins}、
-     * {@code systemToolWait}（系统工具统一值）、{@code budgetCoverage}（冷缓存可见化，决策 #23）。
-     * T1.9 增补：{@code toolTimeouts}（原始 per-call 值，供 Agent 随工具调用附带入站头）。
+     * {@code systemToolWait}（系统工具统一值）、{@code budgetCoverage}（冷缓存可见化）。
+     * {@code toolTimeouts}（原始 per-call 值，供 Agent 随工具调用附带入站头）。
      * 计算只在 CP；Agent/Runtime 只消费。
      */
     public Map<String, Object> toolTimeoutPayload(
@@ -164,7 +164,7 @@ public class McpToolTimeoutService {
             origins.put(entry.getKey(), resolved.origin());
         }
         // per-call 条目可能不在映射里（冷缓存 / 系统工具）：显式补条目，使 Agent 取到 per-call
-        // 最终值而不是落回系统工具统一值（决策 #27/#28）。
+        // 最终值而不是落回系统工具统一值。
         for (Map.Entry<String, Integer> entry : perCall.entrySet()) {
             if (waits.containsKey(entry.getKey())) {
                 continue;
@@ -218,7 +218,7 @@ public class McpToolTimeoutService {
             toolServerCache.remove(wsId);
             toolServerCache.put(wsId, new ConcurrentHashMap<>());
             cacheTimestamps.put(wsId, Instant.now());
-            // 表被换成空表也是一代（PLAN-0583）：未命中重建的「每世代一次」判据随之重置。
+            // 表被换成空表也是一代：未命中重建的「每世代一次」判据随之重置。
             mappingEpochs.computeIfAbsent(wsId, key -> new AtomicLong()).incrementAndGet();
         }
     }

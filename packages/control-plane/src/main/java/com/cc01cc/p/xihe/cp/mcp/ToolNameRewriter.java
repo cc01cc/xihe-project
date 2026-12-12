@@ -3,7 +3,7 @@ package com.cc01cc.p.xihe.cp.mcp;
 import org.springframework.stereotype.Component;
 
 /**
- * ToolNameRewriter handles namespace isolation for MCP tools (DESIGN-009).
+ * ToolNameRewriter handles namespace isolation for MCP tools.
  * Adds/removes prefixes to prevent tool name conflicts across MCP servers.
  */
 @Component

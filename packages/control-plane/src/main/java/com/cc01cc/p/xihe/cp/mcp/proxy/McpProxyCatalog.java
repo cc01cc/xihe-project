@@ -49,7 +49,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import com.cc01cc.p.xihe.cp.mcp.McpProxyController.AccessContext;
 
-/** task-1264：discover 段 —— initialize / tools-list / 目录重建 / 工具别名与映射世代。 */
+/** Discover 段 —— initialize / tools-list / 目录重建 / 工具别名与映射世代。 */
 public class McpProxyCatalog {
 
     private static final Logger logger = LoggerFactory.getLogger(McpProxyCatalog.class);
@@ -100,7 +100,7 @@ public class McpProxyCatalog {
         this.transport = transport;
     }
 
-    /** task-2207: optional for hand-built fixtures; Spring wires the real gate in production. */
+    /** Optional for hand-built fixtures; Spring wires the real gate in production. */
     public void wire(com.cc01cc.p.xihe.cp.mcp.SessionToolGrantGate gate) {
         this.sessionGrantGate = gate;
     }
@@ -124,7 +124,7 @@ public class McpProxyCatalog {
         Map<String, String> mapping = toolTimeoutService.mappingFor(wsId);
 
         try {
-            // PLAN-0557/BL-109: an unreachable Runtime is not an empty catalog. Fail closed
+            // An unreachable Runtime is not an empty catalog. Fail closed
             // instead of returning a partial 200 that silently drops every system tool.
             SystemToolSurface surface = populateSystemTools(wsId, headers, access);
             if (surface.failure() != null) {
@@ -136,24 +136,24 @@ public class McpProxyCatalog {
             List<Map<String, Object>> allTools = new ArrayList<>(surface.tools());
             mapping = toolTimeoutService.mappingFor(wsId);
 
-            // PLAN-0583 T1.1: stdio/remote 合并抽成 refreshToolMapping，与 tools/call 的
-            // 未命中兜底共用**同一**合并例程（I1/I4：别名粘滞与 generation 只有一套实现）。
+            // Stdio/remote 合并抽成 refreshToolMapping，与 tools/call 的
+            // 未命中兜底共用**同一**合并例程（别名粘滞与 generation 只有一套实现）。
             MappingRefresh refresh =
                     refreshToolMapping(wsId, body, headers, sessionId, access, mapping, allTools);
 
-            // PLAN-0691 T2.1 (design S4 / D-62): serve only the plugin tools the Run was admitted
-            // with (chat_runs.plugin_snapshot via T1.6b); non-plugin items and their shape are
-            // untouched, provenance fields pass through verbatim. A tools/list without a run
-            // identity (workspace-scoped discovery) is a no-op, never a mass drop.
+            // Serve only the plugin tools the Run was admitted with (chat_runs.plugin_snapshot);
+            // non-plugin items and their shape are untouched, provenance fields pass through
+            // verbatim. A tools/list without a run identity (workspace-scoped discovery) is a no-op,
+            // never a mass drop.
             com.cc01cc.p.xihe.cp.plugin.PluginToolCatalogFilter.FilterResult pluginSelection =
                     pluginToolCatalogFilter.apply(headers.getFirst("X-Chat-Run-Id"), allTools);
             allTools = new ArrayList<>(pluginSelection.tools());
-            // task-870 / D-1921 §3.4: external server tools are visible only to a principal that
+            // External server tools are visible only to a principal that
             // holds `read × mcp:<serverId>`. Built-in (`__system__`/`__cp__`) tools have no catalog
             // row and are untouched — this is the same face/criteria as tools/call, not a matrix.
             allTools = new ArrayList<>(filterToolsByMcpGrants(wsId, allTools,
                     toolTimeoutService.mappingFor(wsId), sessionId, access));
-            // task-2207: grant narrows (Run freeze first), then the schema budget caps; cuts are reported.
+            // Grant narrows (Run freeze first), then the schema budget caps; cuts are reported.
             boolean faceEnabled = sessionGrantGate != null || toolRuntimeSettings != null;
             com.cc01cc.p.xihe.cp.mcp.SessionToolFaceFilter.Applied face = faceEnabled
                     ? new com.cc01cc.p.xihe.cp.mcp.SessionToolFaceFilter(
@@ -195,7 +195,7 @@ public class McpProxyCatalog {
             }
         }
 
-        // PLAN-0307 decision #27: stdio carriers come from mcp_stdio_servers.
+        // stdio carriers come from mcp_stdio_servers.
         int stdioMerged = 0;
         int stdioFailed = 0;
         DependencyFailure failure = null;
@@ -223,7 +223,7 @@ public class McpProxyCatalog {
             host.mergeStdioServerTools(wsId, serverId, stdioResp, mapping, allTools, seenNames);
         }
 
-        // PLAN-242 M2: merge enabled remote servers (sorted for determinism),
+        // Merge enabled remote servers (sorted for determinism),
         // then sticky-issue names and persist alias rows (never promoted).
         long generation = nextGeneration(wsId);
         Map<String, McpProxyCatalogService.ToolAliasView> known = new HashMap<>();
@@ -251,7 +251,7 @@ public class McpProxyCatalog {
                     failure = fetch.failure();
                 }
                 if (fetch.remoteFailure() != null) {
-                    // PLAN-0654 T2.1: surface the per-server failure on the wire so agents
+                    // Surface the per-server failure on the wire so agents
                     // (and the UI) can see *which* server was skipped and *why*, instead of
                     // silently merging a smaller tool face. Additive result field only.
                     RemoteServerFailure detail = fetch.remoteFailure();
@@ -327,24 +327,24 @@ public class McpProxyCatalog {
         if (access != null && access.internalService()) {
             mapping.put(SPAWN_AGENT_TOOL, CP_MCP_SERVER_ID);
             result.add(spawnAgentToolDefinition());
-            // PLAN-0497 T2.1: the credential delivery tool shares the CP-owned surface.
+            // The credential delivery tool shares the CP-owned surface.
             mapping.put(ACQUIRE_CREDENTIAL_TOOL, CP_MCP_SERVER_ID);
             result.add(com.cc01cc.p.xihe.cp.mcp.proxy.ToolDefinitions.acquireCredential());
-            // PLAN-0628 M2b: skill body reader shares the same CP-owned surface.
+            // Skill body reader shares the same CP-owned surface.
             mapping.put(SKILL_READ_TOOL, CP_MCP_SERVER_ID);
             result.add(com.cc01cc.p.xihe.cp.mcp.proxy.ToolDefinitions.skillRead());
-            // PLAN-0686 G8: these read-only Git tools share the CP-owned surface.
+            // These read-only Git tools share the CP-owned surface.
             mapping.put(GIT_STATUS_TOOL, CP_MCP_SERVER_ID);
             result.add(com.cc01cc.p.xihe.cp.mcp.proxy.ToolDefinitions.gitStatus());
             mapping.put(GIT_DIFF_TOOL, CP_MCP_SERVER_ID);
             result.add(com.cc01cc.p.xihe.cp.mcp.proxy.ToolDefinitions.gitDiff());
             mapping.put(GIT_LOG_TOOL, CP_MCP_SERVER_ID);
             result.add(com.cc01cc.p.xihe.cp.mcp.proxy.ToolDefinitions.gitLog());
-            // task-188 MVP5: team-task tools use the CP-owned board without a Runtime endpoint.
+            // Team-task tools use the CP-owned board without a Runtime endpoint.
             mapping.putAll(Map.of(TEAM_TASK_CREATE_TOOL, CP_MCP_SERVER_ID, TEAM_TASK_LIST_TOOL, CP_MCP_SERVER_ID, TEAM_TASK_GET_TOOL, CP_MCP_SERVER_ID, TEAM_TASK_UPDATE_TOOL, CP_MCP_SERVER_ID));
             result.addAll(List.of(ToolDefinitions.teamTaskCreate(), ToolDefinitions.teamTaskList(),
                     ToolDefinitions.teamTaskGet(), ToolDefinitions.teamTaskUpdate()));
-            // task-2205: one container, many notebooks; seed mappings and definitions stay together.
+            // One container, many notebooks; seed mappings and definitions stay together.
             CP_OWNED_SCRATCHPAD_TOOLS.forEach(name -> mapping.put(name, CP_MCP_SERVER_ID));
             result.addAll(ToolDefinitions.scratchpadTools());
         }
@@ -440,7 +440,7 @@ public class McpProxyCatalog {
     }
 
     public static String stickyIssuedName(String serverId, String backendName, boolean bareFree) {
-        // PLAN-242 M2: ToolNameRewriter wired as the conflict-only naming policy.
+        // ToolNameRewriter wired as the conflict-only naming policy.
         return bareFree ? backendName : new ToolNameRewriter().addPrefix(serverId, backendName);
     }
 

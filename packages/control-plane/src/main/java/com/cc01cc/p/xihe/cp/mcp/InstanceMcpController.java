@@ -25,7 +25,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * task-1493 (tool-and-mcp-design §7): the instance MCP registry controller —
+ * The instance MCP registry controller —
  * {@code GET/POST /api/v1/instance/mcp}, {@code PATCH/DELETE /api/v1/instance/mcp/{name}} and
  * {@code POST /api/v1/instance/mcp/{name}/probe}.
  *

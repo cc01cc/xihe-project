@@ -36,7 +36,7 @@ import org.springframework.http.ResponseEntity;
 
 
 /**
- * task-1264：{@link McpProxyController} 的委派规则层。
+ * {@link McpProxyController} 的委派规则层。
  *
  * <p>本类只把调用转给 {@code proxy/} 下的分段实现；父类保留字段与 bind 装配。
  * 再抽一层是为了让每一份文件都落在 FileLength(500) 之内。</p>

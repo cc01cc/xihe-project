@@ -11,7 +11,7 @@ import java.time.Instant;
 import java.util.UUID;
 
 /**
- * task-1726 (D-1985): one Runtime IsolationSession terminal observed by CP.
+ * One Runtime IsolationSession terminal observed by CP.
  *
  * <p>The OS agent user is recorded as an opaque fact and is intentionally not
  * linked to any XH member. This row does not grant anything; Runtime owns the

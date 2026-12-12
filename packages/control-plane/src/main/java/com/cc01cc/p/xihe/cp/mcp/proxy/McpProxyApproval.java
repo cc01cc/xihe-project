@@ -20,7 +20,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import com.cc01cc.p.xihe.cp.mcp.McpProxyController.AccessContext;
 
-/** task-1264：approval 段 —— 何时需要审批、审批帧生成与拒绝、三判。 */
+/** Approval 段 —— 何时需要审批、审批帧生成与拒绝、三判。 */
 public class McpProxyApproval {
 
     private static final Logger logger = LoggerFactory.getLogger(McpProxyApproval.class);
@@ -47,7 +47,7 @@ public class McpProxyApproval {
 
     }
 
-    /** task-1264：段间协作者后注入（构造环不可解）。 */
+    /** 段间协作者后注入（构造环不可解）。 */
     public void wire(McpProxyTransport transport) {
         this.transport = transport;
     }
@@ -67,8 +67,8 @@ public class McpProxyApproval {
     }
 
     public static boolean isWorkspaceUserMutationTool(String toolName) {
-        // PLAN-292 T4: write_file_binary removed — Gateway never exposes it,
-        // so a user-direct MCP call with that name cannot exist.
+        // Gateway never exposes write_file_binary, so a user-direct MCP call with that name cannot
+        // exist.
         return switch (toolName) {
             case "write_file", "edit_file", "delete_file",
                  "delete_directory", "move_file", "copy_file", "mkdir" -> true;
@@ -99,7 +99,7 @@ public class McpProxyApproval {
         }
         ChatApproval row = outcome.row();
         if (!outcome.parked()) {
-            // task-2185 dedupe: an already decided ask must not re-card, only refuse visibly.
+            // An already decided ask must not re-card, only refuse visibly.
             return approvalRejectedFrame(body, toolName, row);
         }
         sse.send(applicationSessionId, "approval_request", approvalService.livePayload(row));

@@ -41,7 +41,7 @@ import org.slf4j.LoggerFactory;
 import com.cc01cc.p.xihe.cp.mcp.McpProxyController.AccessContext;
 import com.cc01cc.p.xihe.cp.scratchpad.ScratchpadService;
 
-/** task-1264：CP-owned 工具派发与结果封装（spawn / team_task / credential / skill / git）。 */
+/** CP-owned 工具派发与结果封装（spawn / team_task / credential / skill / git）。 */
 public class McpProxyDispatch {
     private static final Logger logger = LoggerFactory.getLogger(McpProxyDispatch.class);
     private final AuditLogger audit;
@@ -83,27 +83,27 @@ public class McpProxyDispatch {
 
     }
 
-    /** task-1264：段间协作者后注入（构造环不可解）。 */
+    /** 段间协作者后注入（构造环不可解）。 */
     public void wire(McpProxyTransport transport) {
         this.transport = transport;
     }
-    /** task-1264：段间协作者后注入（构造环不可解）。 */
+    /** 段间协作者后注入（构造环不可解）。 */
     public void wire(McpProxyAttempt attempt) {
         this.attempt = attempt;
     }
 
-    /** task-2207: optional for hand-built fixtures; Spring wires the real gate in production. */
+    /** Optional for hand-built fixtures; Spring wires the real gate in production. */
     public void wire(com.cc01cc.p.xihe.cp.mcp.SessionToolGrantGate gate) {
         this.sessionGrantGate = gate;
     }
 
-    /** task-2207: descriptor enabled/effectiveValues are runtime facts, not UI-only state. */
+    /** Descriptor enabled/effectiveValues are runtime facts, not UI-only state. */
     public void wire(com.cc01cc.p.xihe.cp.mcp.ToolRuntimeSettings settings) {
         this.toolRuntimeSettings = settings;
     }
 
     /**
-     * task-2207: refuses a tool the Session's frozen grant does not contain. Returns {@code null}
+     * Refuses a tool the Session's frozen grant does not contain. Returns {@code null}
      * when the call is allowed, otherwise the coded tool-result envelope the model already knows.
      */
     public com.cc01cc.p.xihe.cp.mcp.ToolCallGate.Decision preDispatchGate(
@@ -275,7 +275,7 @@ public class McpProxyDispatch {
                 throw new CpApiException(HttpStatus.FORBIDDEN, "CREDENTIAL_GRANT_OUT_OF_BOUNDS",
                         "This credential is outside the Session's frozen grant");
             }
-            // PLAN-0689 A3b (T1.5 / design §3-A): a credential lease belongs to the run's own
+            // A credential lease belongs to the run's own
             // principal. A run without a stamp is refused — never fall back to the Session column.
             String principalId = chatRunStatusReadService.agentPrincipalIdByRunId(runId)
                     .map(UUID::toString)
@@ -287,7 +287,7 @@ public class McpProxyDispatch {
                     "token", issued.token(),
                     "expiresAt", issued.expiresAt().toString(),
                     "leaseId", issued.leaseId()), null);
-            // Identifiers only — never the value (0497 I5).
+            // Identifiers only — never the value.
             audit.record(sessionId, ACQUIRE_CREDENTIAL_TOOL, "allow",
                     "credentialId=" + credentialId + " leaseId=" + issued.leaseId());
         } catch (CpApiException e) {
@@ -319,10 +319,9 @@ public class McpProxyDispatch {
                 throw new CpApiException(HttpStatus.BAD_REQUEST, "RUN_CONTEXT_REQUIRED",
                         "skill_read requires a chat run context");
             }
-            // PLAN-0689 A3b (T1.3 / design §3-A): D28-43's premise was "capture used the Session's
-            // Agent principal", so the legacy fallback had to match it. Capture is run-based now
-            // (ChatSubmissionService stamps the run), so this read must be the run's stamp too. A
-            // run without a stamp is refused rather than borrowing the Session's default-TO row.
+            // Capture is run-based: ChatSubmissionService stamps the run, so this read must be the
+            // run's stamp too. A run without a stamp is refused rather than borrowing the Session's
+            // default-TO row.
             String principalId = chatRunStatusReadService.agentPrincipalIdByRunId(runId)
                     .map(UUID::toString)
                     .orElseThrow(() -> new CpApiException(HttpStatus.FORBIDDEN, "FORBIDDEN",

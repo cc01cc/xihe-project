@@ -9,9 +9,9 @@ import java.util.Locale;
 import java.util.regex.Pattern;
 
 /**
- * task-1676: the {@code mcp-manifest.json} at the root of an installable MCP package.
+ * The {@code mcp-manifest.json} at the root of an installable MCP package.
  *
- * <p>The manifest deliberately has no env map. stdio MCP v1 rejects env (task-1666), so seeing an
+ * <p>The manifest deliberately has no env map. stdio MCP v1 rejects env, so seeing an
  * {@code env} key anywhere in the manifest is an install error, not a silently ignored field.</p>
  */
 @JsonIgnoreProperties(ignoreUnknown = true)

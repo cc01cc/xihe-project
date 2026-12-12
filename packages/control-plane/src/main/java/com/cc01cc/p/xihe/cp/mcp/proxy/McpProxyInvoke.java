@@ -42,7 +42,7 @@ import com.cc01cc.p.xihe.cp.mcp.McpProxyController;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import com.cc01cc.p.xihe.cp.mcp.McpProxyController.AccessContext;
-/** task-1264：invoke 段 —— tools/call 的准入、路由与派发编排。 */
+/** Invoke 段 —— tools/call 的准入、路由与派发编排。 */
 public class McpProxyInvoke {
     private static final Logger logger = LoggerFactory.getLogger(McpProxyInvoke.class);
     private final McpToolTimeoutService toolTimeoutService;
@@ -121,7 +121,7 @@ public class McpProxyInvoke {
     public void wire(McpProxyApproval approval) {
         this.approval = approval;
     }
-    /** task-1737: optional segment wired by the Spring controller after construction. */
+    /** Optional segment wired by the Spring controller after construction. */
     public void wireCredentialTokenSubstitution(CredentialTokenSubstitutionService service) {
         this.credentialTokenSubstitution = service;
     }
@@ -139,7 +139,7 @@ public class McpProxyInvoke {
             return dispatch.cpToolErrorResponse(body, e.getCode());
         }
     }
-    /** task-1264：tools/call 前置 —— 取工具名、身份校验、映射解析与 CP-owned 改名。 */
+    /** Tools/call 前置 —— 取工具名、身份校验、映射解析与 CP-owned 改名。 */
     private Route routeToolCall(String wsId, String body, HttpHeaders headers, String sessionId,
             AccessContext access) {
         String toolName = auth.extractToolName(body);
@@ -166,14 +166,14 @@ public class McpProxyInvoke {
         SystemToolSurface refreshed = null;
 
         if (serverId == null) {
-            // PLAN-0557/BL-109: remember why the refresh failed. A dependency outage must
+            // Remember why the refresh failed. A dependency outage must
             // never be reported as an unknown tool.
             refreshed = catalog.populateSystemTools(wsId, headers, access);
             mapping = toolTimeoutService.mappingFor(wsId);
             serverId = mapping.get(toolName);
         }
 
-        // PLAN-0628 M2b / task-188 MVP5: every CP-owned tool is Agent-surface only, and the route
+        // Every CP-owned tool is Agent-surface only, and the route
         // and its handler stay one edit on purpose (a routable tool without a handler reports
         // "broken tool", which is worse than a tool nobody can call).
         if (isCpOwnedTool(toolName)) {
@@ -190,10 +190,10 @@ public class McpProxyInvoke {
                         failure.dependency() + ":" + failure.reason());
                 return new Route(toolName, serverId, support.dependencyProblem(failure));
             }
-            // PLAN-0583 T1.2（决策 #2）：stdio/remote 名字只由合并例程写入，populateSystemTools
+            // Stdio/remote 名字只由合并例程写入，populateSystemTools
             // 只恢复 __system__/CP-owned。仍未命中 ⇒ 该 ws 的映射已被 TTL 清空或从未填充 →
             // 按 ws 单飞重建**一次**（每世代一次）。触发条件是「未命中」而非「已过期」：
-            // tools/call 到达时过期标志已被 Run 派发的 refreshCacheIfNeeded 消费（见 m0-recon §T0.2）。
+            // tools/call 到达时过期标志已被 Run 派发的 refreshCacheIfNeeded 消费。
             logger.info("[LIFECYCLE] service=cp event=tool_map_miss wsId={} tool={}", wsId, toolName);
             RebuildOutcome rebuild = catalog.rebuildMappingOnMiss(wsId, toolName, headers, sessionId, access);
             serverId = rebuild.serverId();
@@ -211,13 +211,13 @@ public class McpProxyInvoke {
                         "Requested tool is not available in this workspace"));
             }
         }
-        // PLAN-0463 T1.2/T1.3 (gate order): the agent-source invocation must exist
+        // The agent-source invocation must exist
         // BEFORE grant context validation, so the new ChatRun+invocation verdict
         // never depends on an operation/item row. Creation is idempotent on
         // (runId, toolCallId); the SSE relay may win the same key earlier.
         // Without a caller-supplied tool-call key there is nothing stable to key
         // on (a body-derived id would not match the relay's derivation), so the
-        // invocation is skipped and validation keeps the legacy path.
+        // invocation is skipped and validation keeps the existing path.
         String gateToolCallId = support.canonicalToolCallIdFromHeader(headers);
         if (access.internalService() && gateToolCallId != null) {
             mcpInvocationService.openAgentInvocation(
@@ -241,11 +241,11 @@ public class McpProxyInvoke {
         }
         return new Route(toolName, serverId, null);
     }
-    /** task-1264：tools/call 策略段 —— 调用上下文、授权/策略、审批、lineage 预留与派发编排。 */
+    /** Tools/call 策略段 —— 调用上下文、授权/策略、审批、lineage 预留与派发编排。 */
     private ResponseEntity<String> applyPolicy(
             String wsId, String toolName, String serverId, String body, HttpHeaders headers,
             String sessionId, AccessContext access) {
-        // task-2207: descriptor enabled / Session grant / effective defaults are one pre-dispatch
+        // Descriptor enabled / Session grant / effective defaults are one pre-dispatch
         // decision. A refused call answers with the coded tool-result envelope the model knows.
         com.cc01cc.p.xihe.cp.mcp.ToolCallGate.Decision gate =
                 dispatch.preDispatchGate(wsId, body, toolName, serverId, headers, sessionId,
@@ -256,7 +256,7 @@ public class McpProxyInvoke {
         final String gatedBody = gate.body();
         String policyToolName = McpProxyToolNames.backendName(
                 catalog.findStdioServer(wsId, serverId).orElse(null), toolName);
-        // Only the Agent path is run-bound; a direct user MCP mutation keeps DEV-016.
+        // Only the Agent path is run-bound; a direct user MCP mutation is not.
         String runId = headers.getFirst("X-Chat-Run-Id");
         String responderPrincipalId = access.internalService()
                 ? responderResolver.resolve(runId).orElse(null) : null;
@@ -271,15 +271,15 @@ public class McpProxyInvoke {
             return dispatch.cpToolErrorResponse(gatedBody, e.getCode());
         }
 
-        // PLAN-275 M1: all tools, including __system__, pass policy; unknown tools deny.
+        // All tools, including __system__, pass policy; unknown tools deny.
         String rewritten = rewriter.rewrite(policyToolName, gatedBody, sessionId);
-        // PLAN-0328 M1: Verdict uses the same context as the tool face; no second load.
+        // Verdict uses the same context as the tool face; no second load.
         PolicyContext policyContext = policy.loadContext(access.userId(), wsId, sessionId);
         boolean userPrincipalOnly = !access.internalService();
-        // task-870 / D-1921: an external MCP server is a resource of its own. Append it to the
+        // An external MCP server is a resource of its own. Append it to the
         // object resources so the grant intersection requires BOTH; never replace them. The
         // CP-owned ids (`__system__`/`__cp__`) are not servers and must stay out, or every agent
-        // preset would fail the built-in file tools (task-853 regression).
+        // preset would fail the built-in file tools.
         List<String> gatewayResources = catalog.mcpGatewayResources(wsId, serverId);
         if (gatewayResources == null) {
             audit.record(sessionId, toolName, "mcp_resource_unresolved",
@@ -292,10 +292,10 @@ public class McpProxyInvoke {
         if (!grantAllowed) {
             sendToolNotice(sessionId, EventKeys.TOOL_EXEC_DENIED, toolName, "authorization grant denied");
             audit.record(sessionId, toolName, "authorization_grant_denied", "no matching grant or workspace membership");
-            // PLAN-0649 follow-up (2026-11-04): a pre-dispatch refusal must still answer with the
-            // tool-result envelope. A bare 403 is turned by the MCP SDK into the generic
-            // "Server returned an error response", so the model cannot classify the refusal and the
-            // card carries no `refusalCode` — the opaque-failure shape 0649 exists to remove.
+            // A pre-dispatch refusal must still answer with the tool-result envelope. A bare 403 is
+            // turned by the MCP SDK into the generic "Server returned an error response", so the
+            // model cannot classify the refusal and the card carries no `refusalCode` — exactly the
+            // opaque-failure shape this path exists to remove.
             return dispatch.cpToolErrorResponse(gatedBody, ToolRefusalCodes.TOOL_GRANT_DENIED);
         }
         PolicyVerdict verdict = policy.evaluateVerdict(policyContext, policyToolName, rewritten, sessionId, null,
@@ -320,22 +320,22 @@ public class McpProxyInvoke {
                 deferredApprovalGrantId = grantId;
             } else if (grantId != null && approvalService.consumeApprovedGrant(
                     grantId, access.userId(), wsId, sessionId, toolName, gatedBody)) {
-                // T1.7 R7: approval_grant_consumed is audited inside the consume transaction.
+                // approval_grant_consumed is audited inside the consume transaction.
             } else if (approvalService.tryReuseSessionGrant(sessionId, wsId, toolName, gatedBody)) {
-                // T1.7: an exact session fingerprint authorizes this dispatch without a new
+                // An exact session fingerprint authorizes this dispatch without a new
                 // pending approval (audited as grant_reused scope=session by the service).
                 reusedSessionGrant = true;
             } else if (McpProxyApproval.isUserDirectMutation(headers, access) && McpProxyApproval.isWorkspaceUserMutationTool(toolName)) {
-                // PLAN-290 B2: user file-panel mutations are UI-confirmed, not Agent-gated.
+                // User file-panel mutations are UI-confirmed, not Agent-gated.
                 audit.record(sessionId, toolName, "user_direct_allow", "no agent grant required");
             } else {
                 if (McpProxyConstants.CP_MCP_SERVER_ID.equals(serverId)
                         && McpProxyConstants.SPAWN_AGENT_TOOL.equals(toolName)) {
-                    // PLAN-0663 M1: the delegation budget is a "can this happen" fact, an approval is
+                    // The delegation budget is a "can this happen" fact, an approval is
                     // a "may this happen" decision. Check the budget BEFORE parking an approval
                     // request so a human is never asked to approve a spawn the current snapshot
                     // already forbids — and so the UI never opens a second modal for a spawn that
-                    // cannot run (the BL-240 step4 residue). Read-only: the authoritative locked
+                    // cannot run. Read-only: the authoritative locked
                     // check still runs inside createSpawnFromParent (TOCTOU).
                     try {
                         delegationBudgetService.precheckBeforeApproval(
@@ -343,11 +343,11 @@ public class McpProxyInvoke {
                                 spawnInvocation.toolCallId());
                     } catch (com.cc01cc.p.xihe.cp.chat.DelegationRefusedException refused) {
                         // The refusal happens before any approval/dispatch transaction, so this is its
-                        // durable home (INV-7). Detail carries phase=precheck; no prompt/arguments.
+                        // durable home. Detail carries phase=precheck; no prompt/arguments.
                         audit.recordDurableChange(access.userId(), wsId, "agent_spawn_refused",
                                 "chat_session", sessionId, refused.auditDetail());
                         audit.record(sessionId, toolName, "tool_error", refused.getCode());
-                        // PLAN-0649 envelope: a CP decision must reach the model as a coded tool
+                        // A CP decision must reach the model as a coded tool
                         // result, otherwise the refusal is opaque and the card carries no refusalCode.
                         return dispatch.cpToolErrorResponse(gatedBody, refused.getCode());
                     }
@@ -359,20 +359,20 @@ public class McpProxyInvoke {
             }
         }
         // ALLOW：引擎已记 policy_check / policy_verdict；模式放行另有 policy_allowed_by_mode。
-        // PLAN-0328 T1.15：只为**实际派发**的调用构建安全 Verdict 快照（deny/未获批不落操作记录，
+        // 只为**实际派发**的调用构建安全 Verdict 快照（deny/未获批不落操作记录，
         // 也不得凭空造 Verdict）；快照随后挂到该次派发的既有记录条目上。
-        // T1.7：会话指纹命中判为 reused=true（可审计），其余为 null（不适用）。
+        // 会话指纹命中判为 reused=true（可审计），其余为 null（不适用）。
         ToolFaceRegistry.Face face = policy.faceOf(policyContext, policyToolName);
-        // PLAN-0338：捕获改由 Run 终止触发（单次补拍）；派发前不再建立 checkpoint。
+        // 捕获由 Run 终止触发（单次补拍）；派发前不建立 checkpoint。
         String policySummary = SafePolicySummary.buildSnapshot(
                 verdict, face, policyContext,
                 reusedSessionGrant ? Boolean.TRUE : null).orElse(null);
 
-        // PLAN-0510 T1.3 reserves lineage after authorization, before dispatch; provider IDs never reach MCP or Runtime.
+        // Reserve lineage after authorization, before dispatch; provider IDs never reach MCP or Runtime.
         LineageInvocationService.Reservation lineageReservation = owned.reserveLineage(
                 wsId, gatedBody, headers, sessionId, access, toolName, face);
 
-        // task-1531 (DEV-018 §3): reserve before the first byte leaves CP, then settle or refund.
+        // Reserve before the first byte leaves CP, then settle or refund.
         final String approvalGrantId = deferredApprovalGrantId;
         boolean workspaceBudget = !access.internalService() && access.applicationSessionId() == null
                 && McpProxyController.userWorkspaceFileTools().contains(toolName);
@@ -394,12 +394,12 @@ public class McpProxyInvoke {
                 });
     }
 
-    /** task-1264：预算头、job 覆写与最终转发（__system__ / remote / stdio 三出口）。 */
+    /** 预算头、job 覆写与最终转发（__system__ / remote / stdio 三出口）。 */
     private ResponseEntity<String> applyForward(String wsId, String toolName, String serverId,
             String body, HttpHeaders headers, String sessionId, AccessContext access,
             String rewritten, String policySummary,
             LineageInvocationService.Reservation lineageReservation) {
-        // PLAN-0308 M1（spec S1/S2）：预算由 CP 唯一计算并下发；出站头只由 CP 写入，
+        // 预算由 CP 唯一计算并下发；出站头只由 CP 写入，
         // 且先剥离上游同名头。此块位于 __system__ 分支之前——系统工具同样受管。
         String perCallRaw = headers.getFirst("X-Xihe-Tool-Timeout-Per-Call");
         Long perCallSeconds = null;
@@ -419,13 +419,13 @@ public class McpProxyInvoke {
         mutable.set("X-Xihe-Tool-Timeout-S", String.valueOf(waits.runtimeSeconds()));
         mutable.set("X-Xihe-Tool-Timeout-Origin", waits.origin());
         McpProxyProtocol.applyWebFetchTargetPolicy(mutable, toolName, host.webFetchAllowedHosts());
-        // T3.4②（决策 #31）：输出上限授权（调用方只可收窄）；未配置时不下发该头。
+        // 输出上限授权（调用方只可收窄）；未配置时不下发该头。
         Long outputLimit = support.resolveConfigOutputLimit(wsId, access.userId());
         if (outputLimit != null) {
             mutable.set("X-Xihe-Tool-Output-Limit", String.valueOf(outputLimit));
         }
         headers = mutable;
-        // PLAN-0308 M1 + PLAN-0407 T2.10（spec S2/S5.1）：三跳日志共用 LangChain tool
+        // 三跳日志共用 LangChain tool
         // callback run_id; Agent and Runtime correlate through the canonical toolCallId.
         ForwardWait forwardWait = host.forwardWaitFor(waits, perCallSeconds);
         forwardWait = forwardWait.withIdentity(
@@ -439,7 +439,7 @@ public class McpProxyInvoke {
                 waits.agentSeconds(),
                 outputLimit == null ? "-" : outputLimit, sessionId);
 
-        // PLAN-0373 T1.5 + 决策 #9（supersede #5 字面「全 tools/call」）：job 时限注入面
+        // Job 时限注入面
         // = 仅 start_background_process 每次覆写；其他工具（execute_command/web_fetch 等
         // 共享 timeout 键、remote MCP 严格 schema）完全不碰 body、不产 clamp 日志。
         // 注入点仍在 rewrite()/policy/approval 之后、路由分叉之前，且同时回写 body 与
@@ -480,7 +480,7 @@ public class McpProxyInvoke {
                 forwardWait, policySummary, lineageReservation);
     }
 
-    /** task-1264：routeToolCall 的定位结果（error 非空表示已生成终态响应）。 */
+    /** RouteToolCall 的定位结果（error 非空表示已生成终态响应）。 */
     private record Route(String toolName, String serverId, ResponseEntity<String> error) {
     }
 

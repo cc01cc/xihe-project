@@ -9,7 +9,7 @@ import java.util.Map;
 import java.util.Optional;
 
 /**
- * task-2207: one place that applies the Session grant and the schema budget to a tool face.
+ * One place that applies the Session grant and the schema budget to a tool face.
  *
  * <p>Both {@code tools/list} and the guard fact use the same order — grant narrows, budget caps —
  * so "what the model was offered" and "what the reading says" cannot disagree.</p>

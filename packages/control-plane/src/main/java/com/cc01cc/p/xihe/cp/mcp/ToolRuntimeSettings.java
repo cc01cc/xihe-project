@@ -13,7 +13,7 @@ import java.util.Optional;
 import java.util.Set;
 
 /**
- * task-2207: makes the tool descriptor's {@code enabled} and {@code effectiveValues} runtime facts.
+ * Makes the tool descriptor's {@code enabled} and {@code effectiveValues} runtime facts.
  *
  * <p>Before this class the instance→workspace→session parameter resolution only reached a
  * Controller/UI. Two consequences are closed here:</p>

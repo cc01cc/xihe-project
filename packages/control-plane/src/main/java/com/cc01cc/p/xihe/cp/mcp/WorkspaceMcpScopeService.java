@@ -16,7 +16,7 @@ import java.util.UUID;
 import java.util.stream.Collectors;
 
 /**
- * task-1504 (tool-and-mcp-design §7): the workspace close-list over the instance MCP registry.
+ * The workspace close-list over the instance MCP registry.
  *
  * <p>The instance catalog is default-on: {@link #effective(String)} projects "instance enabled AND
  * not closed by this workspace". A workspace therefore stores only the names it turns off, and a
@@ -112,7 +112,7 @@ public class WorkspaceMcpScopeService {
             if (!row.isEnabled() || closed.contains(row.getName())) {
                 continue;
             }
-            // The registry has no provider column in the MVP; `label` is the display fallback.
+            // The registry has no provider column; `label` is the display fallback.
             list.add(new EffectiveServer(row.getName(), row.getTransport(), row.getName(), true));
         }
         return new EffectiveList(list, list.size());

@@ -6,7 +6,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
-/** task-1493: persistence for the instance-level MCP registry ({@code mcp_instance_servers}). */
+/** Persistence for the instance-level MCP registry ({@code mcp_instance_servers}). */
 public interface InstanceMcpServerRepository extends JpaRepository<InstanceMcpServer, UUID> {
 
     List<InstanceMcpServer> findAllByOrderByNameAsc();

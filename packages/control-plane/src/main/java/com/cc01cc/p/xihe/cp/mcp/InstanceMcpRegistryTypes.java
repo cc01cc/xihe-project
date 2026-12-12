@@ -3,7 +3,7 @@ package com.cc01cc.p.xihe.cp.mcp;
 import java.time.Instant;
 import java.util.List;
 
-/** task-1676: wire types shared by the registry, installer and controllers. */
+/** Wire types shared by the registry, installer and controllers. */
 public final class InstanceMcpRegistryTypes {
 
     private InstanceMcpRegistryTypes() {}
@@ -30,7 +30,7 @@ public final class InstanceMcpRegistryTypes {
     }
 
     /**
-     * Create/replace input. Absent keys keep the stored value on update; a blank
+     * The create/replace input. Absent keys keep the stored value on update; a blank
      * {@code credentialId} clears the binding; an empty {@code toolAllowlist} clears the allowlist
      * (= every tool).
      */
@@ -51,7 +51,7 @@ public final class InstanceMcpRegistryTypes {
             String catalogId) {
 
         /**
-         * task-2245: a remote transport must not carry stdio-only keys at all. Returning the
+         * A remote transport must not carry stdio-only keys at all. Returning the
          * offending names lets the client point at the field instead of a generic sentence.
          */
         public List<String> stdioOnlyFields() {

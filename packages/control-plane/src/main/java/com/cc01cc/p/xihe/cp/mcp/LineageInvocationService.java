@@ -289,8 +289,8 @@ public class LineageInvocationService {
                 McpAttempt.STAGE_CP_FORWARD, lineageId, lineageId);
         java.util.Set<UUID> matchedRecordIds = new java.util.HashSet<>();
         for (McpInvocationProjection mcp : mcpRows) {
-            // PLAN-0510（2026-10-16 用户裁定）：SSE relay 记账半会为"计划中"的 tool call 先建
-            // source=agent invocation（PLAN-0464 T2.2），此时 MCP gate 尚未运行。未进入 CP 派发
+            // SSE relay 记账半会为"计划中"的 tool call 先建
+            // source=agent invocation，此时 MCP gate 尚未运行。未进入 CP 派发
             // 尝试（无 cp_forward attempt）的行没有产生任何外部副作用——无论其状态是 active /
             // unknown / failed，都不得按"未决 lineage mutation"阻塞续跑。
             if (!mcp.dispatched()) {

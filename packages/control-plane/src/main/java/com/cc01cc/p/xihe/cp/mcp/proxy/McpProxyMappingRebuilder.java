@@ -11,7 +11,7 @@ import org.springframework.http.HttpHeaders;
 import java.util.ArrayList;
 import java.util.Map;
 
-/** task-1264: the single-flight rebuild of one workspace's tool mapping on a call miss. */
+/** The single-flight rebuild of one workspace's tool mapping on a call miss. */
 public final class McpProxyMappingRebuilder {
 
     private static final Logger logger = LoggerFactory.getLogger(McpProxyMappingRebuilder.class);

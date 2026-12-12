@@ -4,7 +4,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * task-1264（第一刀）：CP-owned MCP 工具的**冻结 wire 定义**。
+ * CP-owned MCP 工具的**冻结 wire 定义**。
  *
  * <p>这些是纯静态数据（无依赖/无状态/无副作用），从 {@code McpProxyController} 搬出以缩短后者；
  * wire 形态与措辞逐字节保持原样（{@code McpProxyControllerTest} 的 schema 快照按 keySet + 稳定措辞断言）。
@@ -39,7 +39,7 @@ public final class ToolDefinitions {
     }
 
     /**
-     * PLAN-0630 M4 T4.1: the description carries two stable phrases (frozen wording, mirrored by
+     * The description carries two stable phrases (frozen wording, mirrored by
      * {@code McpProxyControllerTest}'s schema snapshot) so the consumer model learns that the
      * delegation budget is enforced by CP and that a refused spawn must not be retried verbatim.
      */
@@ -76,11 +76,11 @@ public final class ToolDefinitions {
     }
 
     /**
-     * PLAN-0628 M2b: read one bound skill's body.
+     * Read one bound skill's body.
      *
      * <p>The listing injected at admission only carries name/description; the body is the full
      * definition and is a different permission level — hence the tool checks that the caller is
-     * <b>bound</b> to the skill, not merely that it exists (README D28-36/D28-38, design §2.5).</p>
+     * <b>bound</b> to the skill, not merely that it exists.</p>
      */
     public static Map<String, Object> skillRead() {
         return Map.of(
@@ -103,7 +103,7 @@ public final class ToolDefinitions {
     }
 
     /**
-     * PLAN-0686 G8: working-tree status of the workspace's own user repository.
+     * Working-tree status of the workspace's own user repository.
      *
      * <p>Read-only and argument-free: the workspace is the call's context. A workspace directory
      * that is not a git repository answers {@code isRepository=false} — a success, not an error.</p>
@@ -121,7 +121,7 @@ public final class ToolDefinitions {
     }
 
     /**
-     * PLAN-0686 G8: bounded patch of the uncommitted changes.
+     * Bounded patch of the uncommitted changes.
      *
      * <p>{@code paths} is the same explicit workspace-relative narrowing the Runtime read accepts;
      * omitting it means the whole work tree. The Runtime caps the patch (256 KiB, UTF-8 boundary),
@@ -144,7 +144,7 @@ public final class ToolDefinitions {
     }
 
     /**
-     * PLAN-0686 G8: bounded commit log, newest first.
+     * Bounded commit log, newest first.
      *
      * <p>{@code limit} mirrors the Runtime window (1..=200, default 20) and is validated CP-side so
      * an out-of-window value is a tool-result argument error rather than a Runtime round trip;
@@ -175,7 +175,7 @@ public final class ToolDefinitions {
     }
 
     /**
-     * task-188 MVP5: create one task on this tree's shared board. The board is keyed by the tree
+     * Create one task on this tree's shared board. The board is keyed by the tree
      * root session (CP resolves it from the calling session) — the task is visible to every
      * member session of the same team.
      */
@@ -204,7 +204,7 @@ public final class ToolDefinitions {
                         "additionalProperties", false));
     }
 
-    /** task-188 MVP5: the whole board (tombstones included), in taskNo order. */
+    /** The whole board (tombstones included), in taskNo order. */
     public static Map<String, Object> teamTaskList() {
         return Map.of(
                 "name", TEAM_TASK_LIST_TOOL,
@@ -216,7 +216,7 @@ public final class ToolDefinitions {
                         "additionalProperties", false));
     }
 
-    /** task-188 MVP5: one board card by taskId. */
+    /** One board card by taskId. */
     public static Map<String, Object> teamTaskGet() {
         return Map.of(
                 "name", TEAM_TASK_GET_TOOL,
@@ -233,7 +233,7 @@ public final class ToolDefinitions {
     }
 
     /**
-     * task-188 MVP5: lifecycle transitions. expectedRevision is mandatory: it is checked against
+     * Lifecycle transitions. expectedRevision is mandatory: it is checked against
      * the row's current revision and a mismatch answers 409 TEAM_TASK_CONFLICT, so re-read the row
      * (team_task_get / team_task_list) before every mutation.
      */
@@ -322,7 +322,7 @@ public final class ToolDefinitions {
                         "additionalProperties", false));
     }
 
-    /** task-2205: one container, many notebooks; every notebook verb names its notebook. */
+    /** One container, many notebooks; every notebook verb names its notebook. */
     public static List<Map<String, Object>> scratchpadTools() {
         return List.of(
                 scratchpadCreate(),

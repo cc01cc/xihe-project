@@ -20,11 +20,11 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * PLAN-0366 T1.1：stdio MCP 会话状态查询（CP 薄代理；契约见 spec/ui-contract.md §一）。
+ * Stdio MCP 会话状态查询（CP 薄代理）。
  *
- * <p>Runtime 拥有状态事实（0347 `SessionSnapshot`，wire 为 snake_case、`state` 小写字面量）；
+ * <p>Runtime 拥有状态事实（`SessionSnapshot`，wire 为 snake_case、`state` 小写字面量）；
  * 本层做**唯一一次显式键名映射**（`serverId/lastError/sinceMs/epoch`，`state` 保持小写），
- * 只做映射、鉴权与错误转译，不重算状态语义、不反向修改 Runtime（决策 #2/#13）。
+ * 只做映射、鉴权与错误转译，不重算状态语义、不反向修改 Runtime。
  * 错误表：Runtime 404/409/503 生命周期码白名单透传；其余非 2xx、不可达、响应不可解析
  * 一律 502 `RUNTIME_UNAVAILABLE`。
  */
@@ -43,7 +43,7 @@ public class McpSessionStatusController {
         this.objectMapper = objectMapper;
     }
 
-    /** Runtime 生命周期错误码 → CP 透传映射（spec §一错误表冻结白名单）。 */
+    /** Runtime 生命周期错误码 → CP 透传映射（冻结白名单）。 */
     private static final Map<String, HttpStatus> RUNTIME_ERROR_STATUS = Map.of(
             "WORKSPACE_NOT_FOUND", HttpStatus.NOT_FOUND,
             "WORKSPACE_DESTROYING", HttpStatus.CONFLICT,
@@ -86,7 +86,7 @@ public class McpSessionStatusController {
             return ProblemDetailsHandler.problemResponse(
                     HttpStatus.BAD_GATEWAY, "RUNTIME_UNAVAILABLE", "Runtime MCP session query failed");
         }
-        // PLAN-0706 / BL-152: code only — the UI maps it; CP does not ship an English sentence.
+        // Code only — the UI maps it; CP does not ship an English sentence.
         return ProblemDetailsHandler.problemResponse(mapped, code, null);
     }
 

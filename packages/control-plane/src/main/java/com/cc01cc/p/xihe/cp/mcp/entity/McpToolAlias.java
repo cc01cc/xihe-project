@@ -13,7 +13,7 @@ import java.util.Objects;
 import java.util.UUID;
 
 /**
- * Sticky tool-name alias rows (PLAN-242 M2).
+ * Sticky tool-name alias rows.
  * issued_name is the name once published to Agents via tools/list and never
  * reassigned (no promotion): history replay joins on
  * (workspace_id, server_id, backend_name, generation), never on the live name.

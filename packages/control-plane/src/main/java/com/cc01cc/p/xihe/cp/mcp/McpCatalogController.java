@@ -15,7 +15,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * task-1677: curated MCP catalog and one-click add.
+ * Curated MCP catalog and one-click add.
  *
  * <p>Read and write are instance-admin only for the same reason as the registry: the catalog is a
  * curated outbound surface and adding an entry creates a registry row that every workspace

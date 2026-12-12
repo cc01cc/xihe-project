@@ -13,7 +13,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 
-/** task-1264：CP-owned 派发分流、spawn 上下文预备与 lineage 预留。 */
+/** CP-owned 派发分流、spawn 上下文预备与 lineage 预留。 */
 public final class McpProxyDispatchOwned {
 
     private final McpProxyInvoke invoke;
@@ -36,7 +36,7 @@ public final class McpProxyDispatchOwned {
         }
     }
 
-    /** task-1889: the pre-approval target gate, answered as the same coded tool-error envelope. */
+    /** The pre-approval target gate, answered as the same coded tool-error envelope. */
     public void requireTargetConsentBeforeApproval(ChatSubmissionService.SpawnInvocation spawnInvocation) {
         invoke.agentSpawnExecutionService.requireTargetAcceptsBeforeApproval(spawnInvocation);
     }
@@ -49,7 +49,7 @@ public final class McpProxyDispatchOwned {
         boolean cpOwnedSkillRead = McpProxyConstants.CP_MCP_SERVER_ID.equals(serverId) && McpProxyConstants.SKILL_READ_TOOL.equals(toolName);
         boolean cpOwnedGit = McpProxyConstants.CP_MCP_SERVER_ID.equals(serverId) && McpProxyConstants.CP_OWNED_GIT_TOOLS.contains(toolName);
         if (cpOwnedAcquire) {
-            // PLAN-0497 T2.1: gates above already ran the credential_use evaluation
+            // Gates above already ran the credential_use evaluation
             // (allow/ask on the extracted credential:<id> resource) and opened the
             // durable invocation — the handler now issues and delivers the lease.
             return invoke.dispatch.dispatchCpOwnedAcquire(body, headers, sessionId, access, policySummary, lineageReservation);
@@ -61,7 +61,7 @@ public final class McpProxyDispatchOwned {
         }
 
         if (cpOwnedSkillRead) {
-            // PLAN-0628 M2b 收尾 A: validate the address form here, not inside the dispatch
+            // Validate the address form here, not inside the dispatch
             // handler. An invalid form must not open a dispatch attempt or touch the Run/service —
             // otherwise "qualified name" would still enter the dispatch path and be distinguishable
             // from the handler's own rejections.
@@ -72,7 +72,7 @@ public final class McpProxyDispatchOwned {
                 invoke.audit.record(sessionId, McpProxyConstants.SKILL_READ_TOOL, "tool_error", e.getCode());
                 return invoke.dispatch.mcpJsonResponse(invoke.dispatch.cpSkillReadErrorResult(body, e));
             }
-            // PLAN-0628 M2b: the gates above already evaluated the `read` face (and skipped the
+            // The gates above already evaluated the `read` face (and skipped the
             // lineage reservation, which only applies to mutations) — the handler now resolves the
             // Run's frozen listing and returns current content.
             return invoke.dispatch.dispatchCpOwnedSkillRead(body, headers, sessionId, access, policySummary,
@@ -80,7 +80,7 @@ public final class McpProxyDispatchOwned {
         }
 
         if (cpOwnedGit) {
-            // PLAN-0686 G8: argument validation happens here, before the dispatch attempt is
+            // Argument validation happens here, before the dispatch attempt is
             // opened — an out-of-window `limit` or a non-string path must not look like a Runtime
             // failure, and must not touch the Runtime at all.
             GitToolArguments gitArguments;
@@ -97,7 +97,7 @@ public final class McpProxyDispatchOwned {
         boolean cpOwnedTeamTask = McpProxyConstants.CP_MCP_SERVER_ID.equals(serverId)
                 && McpProxyConstants.CP_OWNED_TEAM_TASK_TOOLS.contains(toolName);
         if (cpOwnedTeamTask) {
-            // task-188 MVP5: argument validation happens here, before the dispatch attempt is
+            // Argument validation happens here, before the dispatch attempt is
             // opened — a missing taskId / action / expectedRevision or a wrong-typed argument
             // must read as a CP argument refusal (INVALID_ARGUMENTS), never as a board failure.
             TeamTaskToolArguments teamTaskArguments;

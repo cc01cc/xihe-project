@@ -14,9 +14,9 @@ import java.time.Instant;
 import java.util.Locale;
 
 /**
- * task-1493: connectivity probe for one instance MCP entry.
+ * Connectivity probe for one instance MCP entry.
  *
- * <p>The three outcomes the card requires are the only ones emitted:</p>
+ * <p>These three outcomes are the only ones emitted:</p>
  * <ul>
  *   <li>{@code unreachable} — DNS/TLS/connect/timeout failure, a non-auth error status, or a body
  *       that is not a JSON-RPC response;</li>

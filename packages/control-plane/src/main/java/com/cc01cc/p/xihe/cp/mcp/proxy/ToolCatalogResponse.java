@@ -13,7 +13,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-/** task-2227: the `tools/list` result envelope, kept out of the catalogue's discovery logic. */
+/** The `tools/list` result envelope, kept out of the catalogue's discovery logic. */
 final class ToolCatalogResponse {
 
     private ToolCatalogResponse() {

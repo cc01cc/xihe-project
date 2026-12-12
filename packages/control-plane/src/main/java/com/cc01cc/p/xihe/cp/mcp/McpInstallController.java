@@ -20,7 +20,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * task-1676: MCP package installation and binding.
+ * MCP package installation and binding.
  *
  * <p>All operations are instance-admin only: a package install writes executables into the XH data
  * directory and can later be bound to every workspace. The route set is intentionally separate from

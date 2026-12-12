@@ -16,7 +16,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * task-1504 (tool-and-mcp-design §7): workspace-level MCP scope.
+ * Workspace-level MCP scope.
  *
  * <ul>
  *   <li>{@code GET/PUT /api/v1/workspaces/{workspaceId}/mcp-settings} — the close-list, gated by the

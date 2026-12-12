@@ -41,7 +41,7 @@ public class McpBudgetCapController {
     }
 
     /**
-     * task-1866: read-only snapshot for one scope and server. The scope resolver reuses the
+     * Read-only snapshot for one scope and server. The scope resolver reuses the
      * dispatch provenance path; the budget service joins the same counters, so effective/used/remaining
      * cannot disagree with reservation.
      */

@@ -5,7 +5,7 @@ import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
 
 /**
- * task-1726: a CP restart leaves any in-flight pending terminal projection
+ * A CP restart leaves any in-flight pending terminal projection
  * untraceable to a live Runtime call. A context without the Flyway table
  * (notably H2 unit tests) skips this sweep; a PostgreSQL schema that lost its
  * table also refuses rather than pretending recovery happened.

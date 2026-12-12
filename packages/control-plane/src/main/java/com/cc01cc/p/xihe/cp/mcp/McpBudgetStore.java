@@ -17,7 +17,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 /**
- * task-1524 (DEV-018 §2.3/§3.2): the SQL surface of the MCP budget pool.
+ * The SQL surface of the MCP budget pool.
  *
  * <p>The conditional UPDATE is the concurrency primitive: the cap test and the increment happen
  * in one statement, so a zero row count means "this layer is at its cap" and the caller rolls the
@@ -181,7 +181,7 @@ public class McpBudgetStore {
                 .addValue("scopeId", instanceScopeId(serverName)), INSTANCE_LIMIT_MAPPER);
     }
 
-    /** task-1866: upsert the instance hard bounds (calls/bytes/period/depth/fanout). */
+    /** Upsert the instance hard bounds (calls/bytes/period/depth/fanout). */
     public void upsertInstanceLimit(String serverName, String period, Long maxCalls,
                                     Long maxBytes, int depthLimit, int runFanoutLimit) {
         jdbc.update(h2 ? UPSERT_INSTANCE_LIMIT_H2 : UPSERT_INSTANCE_LIMIT,
@@ -334,7 +334,7 @@ public class McpBudgetStore {
     }
 
     /**
-     * task-1545 (DEV-018 §5.2): at most one soft-threshold audit row per window, server and
+     * At most one soft-threshold audit row per window, server and
      * threshold. The audit row is keyed by the window start in {@code resource_id} and carries
      * the numeric threshold in its detail, so the caller can test "already emitted" with one
      * indexed action lookup and never needs a second read table.
@@ -352,7 +352,7 @@ public class McpBudgetStore {
     }
 
     /**
-     * task-1545: serializes "check then insert" for one workspace window inside the caller's
+     * Serializes "check then insert" for one workspace window inside the caller's
      * transaction, so two concurrent settlements cannot both believe no soft row exists. The
      * two-key form takes {@code int4} arguments, so the UUID halves are narrowed (collision
      * means serialization, never a lost row) and the window epoch seconds are folded in.

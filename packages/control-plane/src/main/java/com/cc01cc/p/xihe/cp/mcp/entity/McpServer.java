@@ -12,7 +12,7 @@ import jakarta.persistence.Table;
 import java.time.Instant;
 import java.util.UUID;
 
-/** Remote (HTTP + OAuth) MCP servers; V12 renamed the table to mcp_remote_servers. */
+/** Remote (HTTP + OAuth) MCP servers ({@code mcp_remote_servers}). */
 @Entity
 @Table(name = "mcp_remote_servers")
 public class McpServer {
@@ -37,12 +37,12 @@ public class McpServer {
     @Column(nullable = false)
     private boolean enabled;
 
-    // PLAN-301 M2: per-server tool execution timeout in seconds. NULL =
+    // Per-server tool execution timeout in seconds. NULL =
     // inherit the Agent-side global default (XIHE_MCP_TOOL_TIMEOUT_S).
     @Column(name = "tool_timeout_s")
     private Integer toolTimeoutS;
 
-    // PLAN-0759 / BL-548: server-level OAuth client configuration (shared by all
+    // Server-level OAuth client configuration (shared by all
     // users of the workspace). All nullable: rows created before the OAuth block
     // was persisted carry NULLs and stay valid as plain http endpoints.
     @Column(name = "oauth_client_id", length = 255)

@@ -13,7 +13,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 /**
- * task-2207: the runtime face of the Session grant.
+ * The runtime face of the Session grant.
  *
  * <p>{@code tools/list} and {@code tools/call} both consult this gate. The gate reads the
  * <b>Run's frozen grant</b> when the call carries {@code X-Chat-Run-Id}; a missing freeze is

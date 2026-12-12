@@ -27,10 +27,10 @@ import java.util.Locale;
 import java.util.Set;
 
 /**
- * task-1677: the curated MCP catalog.
+ * The curated MCP catalog.
  *
  * <p>The catalog is metadata only. A ready remote entry becomes an instance registry row; stdio
- * entries are surfaced now but installed by the runtime manager (task-1679). Secrets never appear
+ * entries are surfaced now but installed by the runtime manager. Secrets never appear
  * in the catalog file and are never accepted by this service.</p>
  */
 @Service

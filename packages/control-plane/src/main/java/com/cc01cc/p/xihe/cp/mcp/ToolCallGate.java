@@ -6,7 +6,7 @@ import com.cc01cc.p.xihe.cp.chat.service.SessionGrantService;
 import java.util.Optional;
 
 /**
- * task-2207: the pre-dispatch decision shared by {@code tools/call}.
+ * The pre-dispatch decision shared by {@code tools/call}.
  *
  * <p>Order: descriptor disabled → Session grant → effective defaults. The first refusal wins, and
  * the reason is an audit token, so "the UI says off" and "CP refused" are the same fact.</p>
