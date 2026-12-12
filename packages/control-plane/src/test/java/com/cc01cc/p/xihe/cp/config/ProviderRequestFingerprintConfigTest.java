@@ -17,7 +17,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * PLAN-0679 M2a: the B-1 provider-request-fingerprint switch lands in the existing
+ * The provider-request-fingerprint switch lands in the existing
  * {@code agent-config} domain as {@code providerRequestFingerprintEnabled}. This test
  * pins the four contract surfaces: code default true, schema acceptance, schema
  * rejection of non-boolean values, and the user-layer writable / workspace-writable path.

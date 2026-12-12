@@ -28,7 +28,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * task-1821: providerAudit is a declared, layered agent-config key whose frozen
+ * providerAudit is a declared, layered agent-config key whose frozen
  * Session value and Agent effective view agree.
  */
 class ProviderAuditConfigIntegrationTest extends AbstractIntegrationTest {

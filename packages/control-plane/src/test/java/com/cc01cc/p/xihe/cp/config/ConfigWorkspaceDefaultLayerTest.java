@@ -17,10 +17,10 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * D-928 / PLAN-0766 M2: the shared workspace-default layer over HTTP.
+ * The shared workspace-default layer over HTTP.
  *
- * <p>Covers the card's gates: 403 without the MANAGE_WORKSPACE_DEFAULT_CONFIG atom,
- * 200 with it (the seeded ADMIN fixed set carries the atom via Flyway V153),
+ * <p>Covers the gate pair: 403 without the MANAGE_WORKSPACE_DEFAULT_CONFIG atom,
+ * 200 with it (the seeded ADMIN fixed set carries the atom),
  * 400 DOMAIN_NOT_WORKSPACE_WRITABLE on a non-writable domain, DELETE clearing one
  * row so the chain inherits again, and the raw layer read for non-admins.
  */
@@ -73,7 +73,7 @@ class ConfigWorkspaceDefaultLayerTest extends AbstractIntegrationTest {
 
     @Test
     void put_adminWithAtom_succeedsAndLayerIsReadable() {
-        // T2.4: rag left the workspace-default layer with the model 4 domains, so the
+        // The model domains are not writable at the workspace-default layer, so the
         // positive write runs on a behavior domain (job-policy).
         String admin = adminToken();
         ResponseEntity<Map> put = restClient.exchange(
@@ -99,7 +99,7 @@ class ConfigWorkspaceDefaultLayerTest extends AbstractIntegrationTest {
 
     @Test
     void put_modelDomainsAnswer400DomainNotWorkspaceWritable_onThisLayer() {
-        // T2.4 refusal pin (half of the 4-domains × 2-layers pair; the workspace-layer half
+        // Refusal pin (the workspace-layer half
         // lives in ConfigControllerTest): each model domain that left the workspace layer
         // must answer the layer verdict — 400 + DOMAIN_NOT_WORKSPACE_WRITABLE — on this
         // layer, before any body validation could answer a different 400.
@@ -139,7 +139,7 @@ class ConfigWorkspaceDefaultLayerTest extends AbstractIntegrationTest {
 
     @Test
     void put_contextTemplatesDomain_isRetired() {
-        // task-2236: context components live on the API request template. The generic config
+        // Context components live on the API request template. The generic config
         // write face must not keep a second, independent context-template write path.
         ResponseEntity<Map> resp = restClient.exchange(
             url("/api/v1/config/workspace-default/context-templates"), HttpMethod.PUT,
@@ -151,7 +151,7 @@ class ConfigWorkspaceDefaultLayerTest extends AbstractIntegrationTest {
 
     @Test
     void put_contextTemplatesDomain_isRetiredBeforeBodyValidation() {
-        // task-2236: the generic config face no longer forwards this domain at all. A body
+        // The generic config face does not forward this domain at all. A body
         // that would once have reached the template validator now answers the retirement code,
         // so no second context-template write path can survive behind the generic route.
         ResponseEntity<Map> resp = restClient.exchange(
@@ -178,7 +178,7 @@ class ConfigWorkspaceDefaultLayerTest extends AbstractIntegrationTest {
 
     @Test
     void delete_clearsRow_andChainInheritsAgain() {
-        // T2.4: the clear-chain runs on a behavior domain (rag left the layer).
+        // The clear-chain runs on a behavior domain.
         String admin = adminToken();
         restClient.exchange(url("/api/v1/config/instance/job-policy"), HttpMethod.PUT,
             new HttpEntity<>(Map.of("defaultTimeoutSecs", "30"), authHeaders(admin)), Map.class);
@@ -212,7 +212,7 @@ class ConfigWorkspaceDefaultLayerTest extends AbstractIntegrationTest {
 
     @Test
     void meta_layerViewsExposeWorkspaceDefaultProvenance() {
-        // T2.4: rag left the layer, so the provenance assertions run on job-policy.
+        // The provenance assertions run on job-policy.
         String admin = adminToken();
         restClient.exchange(url("/api/v1/config/workspace-default/job-policy"), HttpMethod.PUT,
             new HttpEntity<>(Map.of("defaultTimeoutSecs", "70"), authHeaders(admin)), Map.class);

@@ -9,7 +9,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * D-1535 ③ (task-5): pins the local gate axis by axis. Each case names the one input that flips the
+ * Pins the local gate axis by axis. Each case names the one input that flips the
  * answer, so a regression cannot hide behind "some check still refuses".
  */
 class FirstRunLocalAccessTest {

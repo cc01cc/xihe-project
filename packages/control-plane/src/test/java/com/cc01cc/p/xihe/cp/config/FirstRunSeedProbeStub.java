@@ -11,7 +11,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
- * The direct-attach capability probe the first-run seed talks to, without a real runtime (task-148).
+ * The direct-attach capability probe the first-run seed talks to, without a real runtime.
  *
  * <p>A local {@link HttpServer} on an ephemeral port is the cheapest honest stub: the seed only asks
  * one question of the runtime ({@code POST /internal/v1/runtime/capabilities/direct-attach/probe}),

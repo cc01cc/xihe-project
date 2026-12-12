@@ -46,13 +46,13 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * D-1535 (task-5, formerly task-149): the wire face of {@code POST
+ * The wire face of {@code POST
  * /api/v1/bootstrap/first-run-account} and its rewrite sibling.
  *
  * <p>This is an assembly-level test on purpose (the checklist's "new route" rule): the real
  * controller, the real {@link FirstRunAccountService}, the real password encoder and the real
  * problem-details advice are wired together, and only the repository is mocked. The questions it
- * answers are the four the card freezes: the first call returns the one-time payload; the second is
+ * answers are the four frozen readings: the first call returns the one-time payload; the second is
  * 410; a rewrite makes the old password fail and the new one succeed; and no log event carries either
  * value.</p>
  *

@@ -18,8 +18,8 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 /**
- * task-1859: the Session document keeps the desired value beside the clamped effective one and
- * carries the bounds revision, so task-1860 can freeze exactly what admission saw.
+ * The Session document keeps the desired value beside the clamped effective one and carries the
+ * bounds revision, so admission can freeze exactly what it saw.
  *
  * <p>Dependencies are stubs: this proves the snapshot contract, not a database row.</p>
  */

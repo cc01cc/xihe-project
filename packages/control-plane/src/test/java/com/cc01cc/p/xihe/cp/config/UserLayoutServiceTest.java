@@ -24,7 +24,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/** task-1867: default read, partial patch, revision CAS, and workspace membership. */
+/** Default read, partial patch, revision CAS, and workspace membership. */
 class UserLayoutServiceTest {
 
     private UserLayoutPreferenceRepository repository;

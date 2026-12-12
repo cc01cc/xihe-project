@@ -20,15 +20,15 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 /**
- * PLAN-0581 D9 / verify V11: {@code GET /internal/v1/config/effective/{domain}}
+ * {@code GET /internal/v1/config/effective/{domain}}
  * must refuse a {@code (userId, workspaceId)} pair that is not a membership.
  *
- * <p>Before this fix the endpoint was authenticated as a service
+ * <p>The endpoint is authenticated as a service
  * ({@code cap:internal_service}) but never checked that the user belongs to the
  * workspace, so an internal caller could read any user's layer by pairing that
- * id with any workspace (reproduced as "ws + foreign userId → 200" in PLAN-0590).
+ * id with any workspace.
  *
- * <p>The five cases below are the frozen boundary (contract §8): the pair is
+ * <p>The five cases below are the frozen boundary: the pair is
  * checked only when <b>both</b> parameters are present, the failure is the
  * existing {@code 403 WORKSPACE_FORBIDDEN} code, and the domain validation still
  * answers first.
@@ -61,7 +61,7 @@ class D9MembershipIntegrationTest extends AbstractReusableIntegrationTest {
         assertEquals(HttpStatus.CREATED, admin.getStatusCode(), admin.getBody());
         adminToken = objectMapper.readTree(admin.getBody()).path("accessToken").asText();
         String adminId = objectMapper.readTree(admin.getBody()).path("user").path("id").asText();
-        // PLAN-0610 W4b: an instance administrator is the ADMIN role binding (users.role is gone).
+        // An instance administrator is the ADMIN role binding.
         jdbc.update("INSERT INTO grant_preset_bindings (id, role_id, subject_type, subject_id, scope_type)"
                 + " SELECT gen_random_uuid(), id, 'user', CAST(? AS UUID), 'instance'"
                 + " FROM grant_presets WHERE name = 'ADMIN'"
@@ -74,7 +74,7 @@ class D9MembershipIntegrationTest extends AbstractReusableIntegrationTest {
                         "password", USER_PASSWORD, "name", "D9 Member"), String.class);
         assertEquals(HttpStatus.CREATED, member.getStatusCode(), member.getBody());
         memberId = objectMapper.readTree(member.getBody()).path("user").path("id").asText();
-        // PLAN-0614: register no longer creates a workspace; the fixture creates the member's own.
+        // Register does not create a workspace; the fixture creates the member's own.
         workspaceId = workspaceFixture
                 .createOwnedWorkspace("D9 member workspace", UUID.fromString(memberId).toString())
                 .getId().toString();

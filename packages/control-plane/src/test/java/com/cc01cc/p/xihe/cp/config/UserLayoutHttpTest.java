@@ -25,7 +25,7 @@ import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
-/** task-1867: the real HTTP surface, including stale revisions and cross-user isolation. */
+/** The real HTTP surface, including stale revisions and cross-user isolation. */
 class UserLayoutHttpTest extends AbstractIntegrationTest {
 
     @Autowired private UserRepository users;

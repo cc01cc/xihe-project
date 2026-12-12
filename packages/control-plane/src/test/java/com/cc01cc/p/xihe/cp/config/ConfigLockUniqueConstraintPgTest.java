@@ -25,9 +25,9 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * task-375: the "(domain, config_key) is unique" rule behind
+ * The "(domain, config_key) is unique" rule behind
  * {@link ConfigLockService#upsert}'s {@code catch (DataIntegrityViolationException)} lives in
- * PostgreSQL (V81 {@code uq_config_locks_key}), never in Java.
+ * PostgreSQL ({@code uq_config_locks_key}), never in Java.
  *
  * <p>The H2 lane runs {@code create-drop} with Flyway off, so {@code ConfigLockServiceTest} can only
  * reach the <em>revision CAS</em> conflict in {@code ConfigLockAdminService}; the constraint-backed
@@ -36,7 +36,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * as exactly the exception type the service catch handles.
  *
  * <p>Mutation check (local only, never committed as a schema change): run with
- * {@code -Dxihe.task375.dropUnique=true} to drop the constraint in this class's own cloned database
+ * a dedicated {@code -D} switch to drop the constraint in this class's own cloned database
  * before each test. The four constraint-side tests must then go red; the advisory-lock test stays
  * green because it exercises the application path, not the constraint.
  *

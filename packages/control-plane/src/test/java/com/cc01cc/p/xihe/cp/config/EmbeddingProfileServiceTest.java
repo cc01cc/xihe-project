@@ -21,7 +21,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-/** PLAN-0485: whole-unit profile parsing, workspace-wins resolution, env gate. */
+/** Whole-unit profile parsing, workspace-wins resolution, env gate. */
 class EmbeddingProfileServiceTest {
 
     private final ConfigJpaRepository configs = mock(ConfigJpaRepository.class);
@@ -143,7 +143,7 @@ class EmbeddingProfileServiceTest {
                 eq("USER"), eq(USER.toString()), eq("dashscope-qwen"), eq("embedding")))
                 .thenReturn(Optional.of(userConnection));
 
-        // D-918 / BL-581: the instance default is the last whole-unit fallback and the
+        // The instance default is the last whole-unit fallback and the
         // connection still resolves in the consuming user's own scope.
         EmbeddingProfileService.ResolvedProfile resolved = service.resolve(USER, WORKSPACE);
         assertEquals("instance", resolved.profileScope());

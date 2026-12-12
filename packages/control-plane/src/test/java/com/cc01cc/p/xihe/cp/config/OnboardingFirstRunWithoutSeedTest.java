@@ -10,8 +10,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * task-172（D-1532 ④ / 用户裁定 39D-2）**读数 1**：空库 + 开关关 ⇒ 管理员数 0，且 onboarding 判定接口
- * 报 {@code initialized:false}。
+ * Reading 1: empty database, switch off ⇒ zero administrators, and the onboarding check
+ * answers {@code initialized:false}.
  *
  * <p>为什么这两条读数就是判据：{@code /onboarding} 页由 UI 侧
  * {@code router/index.ts:584-591} 决定 —— 它只读 {@code GET /api/v1/auth/bootstrap-status} 的

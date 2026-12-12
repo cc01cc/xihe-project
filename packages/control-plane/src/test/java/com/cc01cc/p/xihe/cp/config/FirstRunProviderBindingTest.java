@@ -28,7 +28,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * task-1727: the credential step must also bind the model intent that a new Session resolves first.
+ * The credential step must also bind the model intent that a new Session resolves first.
  * These tests are intentionally on the seeder method (the single seed-scoped writer), not a mocked
  * controller: they assert exactly which principals get a PATCH-shaped settings write and that an
  * existing operator choice is not overwritten.

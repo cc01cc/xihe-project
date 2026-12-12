@@ -16,15 +16,17 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * PLAN-0621 F-06（M3）：框架级 4xx 不得被 {@code @ExceptionHandler(Exception.class)} 兜底吞成 500。
+ * Framework-level 4xx must not be swallowed into a 500 by the {@code Exception} fallback handler.
  *
- * <p>有头走查实测：对只支持 POST 的集合端点发 {@code GET /api/v1/workspaces/{id}/sessions}，CP 返回
- * {@code 500 INTERNAL_ERROR "Request failed"}，而正确的答案应是 405（方法不支持）。根因不在该端点，
- * 而在本 handler 的兜底：Spring MVC 抛出的 {@code HttpRequestMethodNotSupportedException}（以及
- * {@code HttpMediaTypeNotSupportedException} 等）没有显式映射，落进了 {@code Exception} 分支。</p>
+ * <p>Measured: a {@code GET} on a POST-only collection endpoint
+ * ({@code /api/v1/workspaces/{id}/sessions}) answered {@code 500 INTERNAL_ERROR "Request failed"}
+ * where 405 is correct. The cause is this handler's fallback: Spring MVC throws
+ * {@code HttpRequestMethodNotSupportedException} (and {@code HttpMediaTypeNotSupportedException}
+ * and peers), which had no explicit mapping and landed in the {@code Exception} branch.</p>
  *
- * <p>这两个用例就是 F-06 的**复现断言**：先红（当前 500），修好 handler 后转绿；同时约束"错误码不能是
- * INTERNAL_ERROR"，避免有人把它映射成 405 但仍复用 500 的 code。</p>
+ * <p>These two cases are the reproduction: red while the handler answers 500, green once the
+ * mapping exists. They also pin that the error code is never {@code INTERNAL_ERROR}, so a 405
+ * cannot be reached while still carrying the 500 code.</p>
  */
 class ProblemDetailsHandlerFrameworkExceptionsTest {
 

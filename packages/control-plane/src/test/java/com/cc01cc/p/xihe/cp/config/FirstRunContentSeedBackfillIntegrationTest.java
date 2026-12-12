@@ -40,11 +40,11 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * task-148 / DSD-1513 degradation path: a runtime that answers the direct-attach capability probe with
+ * Degradation path: a runtime that answers the direct-attach capability probe with
  * {@code available:false} must not cost the rest of the seed, and the missing workspace must be filled
  * in later without duplicating anything.
  *
- * <p>This is the card's "attached behaviour change" in test form. {@code preflightDirectAttach} returns
+ * <p>The attached behaviour change in test form. {@code preflightDirectAttach} returns
  * normally when the runtime is reachable but cannot serve the requested attach, and
  * {@link WorkspaceService#createWorkspace} would turn that same answer into a 503 — inside
  * {@code DataSeeder}'s transaction a 503 raised mid-run marks it rollback-only and the whole boot dies of
@@ -99,10 +99,10 @@ class FirstRunContentSeedBackfillIntegrationTest extends AbstractIntegrationTest
     private Environment environment;
     @Autowired
     private ProviderCatalogService providerCatalog;
-    /** task-932: the seeder now writes the instance default agent set through the real config face. */
+    /** The seeder writes the instance default agent set through the real config face. */
     @Autowired
     private ConfigService configService;
-    /** task-994: the instance exec grant writes one binding row and materializes it in transaction. */
+    /** The instance exec grant writes one binding row and materializes it in transaction. */
     @Autowired
     private GrantPresetBindingRepository presetBindings;
     @Autowired
@@ -130,7 +130,7 @@ class FirstRunContentSeedBackfillIntegrationTest extends AbstractIntegrationTest
         degraded.seed(admin);
 
         assertEquals(0, count("workspaces"), "available=false must leave no workspace row behind");
-        // task-963: the expected count is the seeder's declared default set, never a literal.
+        // The expected count is the seeder's declared default set, never a literal.
         assertEquals(FirstRunContentSeeder.SEED_CONNECTIONS.size(), count("provider_connections"),
                 "the declared connections do not depend on the workspace");
         assertEquals(seedProviderIds(), instanceProviderIds(),
@@ -216,7 +216,7 @@ class FirstRunContentSeedBackfillIntegrationTest extends AbstractIntegrationTest
         return rows;
     }
 
-    /** task-963: the declared first-run default set, not a literal provider-name array. */
+    /** The declared first-run default set, not a literal provider-name array. */
     private static Set<String> seedProviderIds() {
         return FirstRunContentSeeder.SEED_CONNECTIONS.stream()
                 .map(FirstRunContentSeeder.SeedConnection::providerId)

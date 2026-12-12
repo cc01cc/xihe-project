@@ -11,7 +11,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
 /**
- * task-167 (DSD-1519 R1): the merged read face answers the documented code defaults, and does so
+ * The merged read face answers the documented code defaults, and does so
  * without touching the execution face. The merge itself is pure, so this class needs no context;
  * {@link ConfigServiceTest} carries the one assertion that the execution resolver stays empty.
  */

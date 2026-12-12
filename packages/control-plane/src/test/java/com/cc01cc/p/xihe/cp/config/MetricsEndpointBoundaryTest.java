@@ -34,7 +34,7 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * M1a (task-1149): the CP metrics surface, pinned in three independent layers.
+ * The CP metrics surface, pinned in three independent layers.
  *
  * <ol>
  *   <li><b>Boundary.</b> The management surface answers on loopback only
@@ -51,7 +51,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  *       gets read off {@code /application.properties} directly.</li>
  * </ol>
  *
- * <p>Note on the card text: it calls the template tag {@code route}. Spring Boot 4.1.2's
+ * <p>Note on the template tag name: the tag is {@code uri}, not {@code route}. Spring Boot 4.1.2's
  * {@code DefaultServerRequestObservationConvention} publishes {@code uri}, {@code method},
  * {@code status}, {@code outcome} and {@code exception}; {@code route} does not exist. The
  * whitelist below is the measured set - see
@@ -77,7 +77,7 @@ class MetricsEndpointBoundaryTest {
     /**
      * Every low-cardinality label Spring publishes on http.server.requests. Measured, not guessed.
      *
-     * <p>Two corrections against the card face, both found by running this test rather than reading it:
+     * <p>Two corrections found by running this test rather than reading it:
      * the template tag is {@code uri}, not {@code route}; and {@code error} is published alongside
      * {@code exception} (Boot 4.1.2 / spring-web 7.1.0). The set below is what the scrape actually emits.
      */
@@ -129,7 +129,7 @@ class MetricsEndpointBoundaryTest {
         // caller therefore proves nothing about the deny rule - anyRequest().authenticated()
         // alone produces the same 401. The real question is whether a *authenticated* user
         // still gets refused: if the denyAll rule were missing or misordered, a valid JWT
-        // would sail past authenticated() and read the metrics. That is the leak this card
+        // would sail past authenticated() and read the metrics. That is the leak this test
         // exists to prevent, so the assertion mints a token first.
         String token = registerToken("metrics-probe-anonymous-vs-authenticated@test.com");
         HttpHeaders headers = new HttpHeaders();
@@ -169,9 +169,9 @@ class MetricsEndpointBoundaryTest {
                 continue;
             }
             // Identity check runs against EVERY series in the payload, not just the
-            // http.server.requests family. Counterproof 丙 proved the narrow version was
+            // http.server.requests family. A counterproof proved the narrow version was
             // worthless: a counter registered with tag("sessionId", <uuid>) sailed past a
-            // sweep that only looked at http_server_requests_*, even though the card's rule
+            // sweep that only looked at http_server_requests_*, even though the rule
             // is "no sessionId/workspaceId/userId in any label". The whitelist check below
             // still applies only to http.server.requests (that is the family whose key set
             // is contract-bound), but the identity sweep is global.
@@ -231,7 +231,7 @@ class MetricsEndpointBoundaryTest {
     /**
      * The optional separate-listener topology, in its own context because it needs the one
      * property pair a single context cannot hold two variants of. Keeping it in this file
-     * (rather than a second test class) respects the card's "one new test file" limit while
+     * (rather than a second test class) keeps the suite to one new test file while
      * still proving that promoting metrics to a loopback listener leaves the business port
      * intact and reachable only from the loopback address.
      */

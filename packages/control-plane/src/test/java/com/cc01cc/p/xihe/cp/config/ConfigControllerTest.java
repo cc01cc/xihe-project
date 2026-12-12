@@ -38,7 +38,7 @@ class ConfigControllerTest extends AbstractIntegrationTest {
 
     private String workspaceIdFor(String token) {
         String userId = jwtTokenProvider.getUserIdFromToken(token);
-        // PLAN-0614: register no longer creates a workspace; the fixture creates the caller's own.
+        // Register does not create a workspace; the fixture creates the caller's own.
         return workspaceFixture.createOwnedWorkspace("Config fixture workspace", userId).getId().toString();
     }
 
@@ -105,7 +105,7 @@ class ConfigControllerTest extends AbstractIntegrationTest {
             url("/api/v1/config/user/model-config"), HttpMethod.PUT,
             new HttpEntity<>(Map.of("imageProvider", "deepseek"), authHeaders(userToken())), Map.class);
 
-        // V201 declares model-config.imageProvider instance-only. The old 200 expectation
+        // model-config.imageProvider is declared instance-only. The old 200 expectation
         // contradicted that declaration; the service layer answers the key-level refusal.
         assertEquals(HttpStatus.FORBIDDEN, resp.getStatusCode(), String.valueOf(resp.getBody()));
         assertEquals("FORBIDDEN", resp.getBody().get("code"));
@@ -127,12 +127,9 @@ class ConfigControllerTest extends AbstractIntegrationTest {
             url("/api/v1/config/user/logging"), HttpMethod.PUT,
             new HttpEntity<>(Map.of("logLevel", "DEBUG"), authHeaders(userToken())), Map.class);
 
-        // MEASURED (task-229): this expectation said 403 since 2026-09-11; the D-928 guard
-        // (`b2c568b79`, 2026-11-11, task-196: "gate non-writable domains BEFORE the template
-        // dispatch") made a non-writable domain answer 400 DOMAIN_NOT_WORKSPACE_WRITABLE at every
-        // layer. That commit did not touch this test, so the 403 was a pre-existing red unrelated
-        // to this card. The assertion now also pins WHICH answer it is: a status-only check would
-        // let a future guard silently change the verdict while staying "green".
+        // A non-writable domain answers 400 DOMAIN_NOT_WORKSPACE_WRITABLE at every layer: the
+        // layer gate runs before the template dispatch. The assertion pins WHICH answer it is — a
+        // status-only check would let a future guard change the verdict while staying "green".
         assertEquals(HttpStatus.BAD_REQUEST, resp.getStatusCode(), String.valueOf(resp.getBody()));
         assertEquals("DOMAIN_NOT_WORKSPACE_WRITABLE", resp.getBody().get("code"));
     }
@@ -161,7 +158,7 @@ class ConfigControllerTest extends AbstractIntegrationTest {
 
     @Test
     void workspaceLayer_resolvesOverUserAndInstance() {
-        // T2.4: model-config left the workspace layer with the model 4 domains; the
+        // model-config is not writable at the workspace layer; the
         // resolution chain now runs on a behavior domain (job-policy).
         String token = userToken();
         String workspaceId = workspaceIdFor(token);
@@ -273,7 +270,7 @@ class ConfigControllerTest extends AbstractIntegrationTest {
 
     @Test
     void put_modelDomainsAnswer400DomainNotWorkspaceWritable_onWorkspaceLayer() {
-        // T2.4 refusal pin (workspace-layer half of 4-domains × 2-layers; the
+        // Workspace-layer refusal pin (the workspace-default half
         // workspace-default half lives in ConfigWorkspaceDefaultLayerTest). The caller
         // reaches the layer gate (member with the H1 atom), and the layer verdict —
         // 400 DOMAIN_NOT_WORKSPACE_WRITABLE — must precede any body validation.
@@ -391,7 +388,7 @@ class ConfigControllerTest extends AbstractIntegrationTest {
 
     @Test
     void exportConfig_includeSecretsBoundaryAndNoStoreHeader() {
-        // PLAN-0307 T2.25: the boundary is explicit and the response must not
+        // The export boundary is explicit and the response must not
         // be cached; ciphertext/key columns are never part of the export.
         ResponseEntity<String> resp = restClient.exchange(
             url("/api/v1/config/export?layer=instance&includeSecrets=false"), HttpMethod.GET,
@@ -405,7 +402,7 @@ class ConfigControllerTest extends AbstractIntegrationTest {
 
     @Test
     void getConfig_includeMetaExposesEnvLockMetadata() {
-        // PLAN-0307 T2.14: the UI lock contract rides on the resolved endpoint;
+        // The UI lock contract rides on the resolved endpoint;
         // no env overlay is active in tests, so the map is present but empty.
         ResponseEntity<Map> resp = restClient.exchange(
             url("/api/v1/config/model-config?includeMeta=true"), HttpMethod.GET,
@@ -419,7 +416,7 @@ class ConfigControllerTest extends AbstractIntegrationTest {
 
     @Test
     void getConfig_layerViewIncludeMetaReportsEnvLockShape() {
-        // PLAN-0307 T2.17: the env layer is global, so layer tabs get the same
+        // The env layer is global, so layer tabs get the same
         // lock metadata surface as the resolved view.
         ResponseEntity<Map> resp = restClient.exchange(
             url("/api/v1/config/model-config?layer=instance&includeMeta=true"), HttpMethod.GET,
@@ -564,7 +561,7 @@ class ConfigControllerTest extends AbstractIntegrationTest {
         }
     }
 
-    /** PLAN-0773 / task-229: the config write face still carries the workspace atom gate. */
+    /** The config write face still carries the workspace atom gate. */
     @Test
     void aWorkspaceEditorWritesTheConfigFace() {
         String ownerToken = userToken();
@@ -576,7 +573,7 @@ class ConfigControllerTest extends AbstractIntegrationTest {
 
         HttpHeaders headers = authHeaders(editorToken);
         headers.setContentType(MediaType.APPLICATION_JSON);
-        // T2.4: model-config left the workspace layer; the editor write runs on job-policy.
+        // model-config is not writable at the workspace layer; the editor write runs on job-policy.
         ResponseEntity<Map> config = restClient.exchange(
                 url("/api/v1/workspaces/" + targetWorkspaceId + "/config/job-policy"),
                 HttpMethod.PUT, new HttpEntity<>(Map.of("defaultTimeoutSecs", "60"), headers),
@@ -587,7 +584,7 @@ class ConfigControllerTest extends AbstractIntegrationTest {
 
     /**
      * H1's denial for a viewer is answered by the <b>coarse</b> guard before the atom gate can run:
-     * with {@code X-Workspace-Id} the context workspace IS the target, so {@code PLAN-0559}'s
+     * with {@code X-Workspace-Id} the context workspace IS the target, so the
      * {@code WorkspaceWriteGuard} rejects the WRITE with WORKSPACE_READ_ONLY. Pinned here so the
      * layering stays visible — the atom is defence in depth on this face, not the answering layer.
      */
@@ -604,7 +601,7 @@ class ConfigControllerTest extends AbstractIntegrationTest {
         headers.setContentType(MediaType.APPLICATION_JSON);
         headers.set("X-Workspace-Id", targetWorkspaceId);
 
-        // T2.4: job-policy keeps this test measuring the coarse guard, not the domain gate
+        // job-policy keeps this test measuring the coarse guard, not the domain gate
         // (model-config would be refused by the domain gate too, muddying the measured layer).
         ResponseEntity<Map> put = restClient.exchange(
                 url("/api/v1/workspaces/" + targetWorkspaceId + "/config/job-policy"), HttpMethod.PUT,

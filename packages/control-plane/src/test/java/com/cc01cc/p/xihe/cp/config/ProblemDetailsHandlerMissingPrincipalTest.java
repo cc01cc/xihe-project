@@ -18,7 +18,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * PLAN-0615 (BL-182): a context guard that sees no principal is an <b>invariant fuse</b>.
+ * A context guard that sees no principal is an <b>invariant fuse</b>.
  *
  * <p>{@code @PreAuthorize} guarantees a principal, so this branch should never run. When it does, the
  * response must be {@code 403 FORBIDDEN} (not 401 — the caller is authenticated and clients treat 401

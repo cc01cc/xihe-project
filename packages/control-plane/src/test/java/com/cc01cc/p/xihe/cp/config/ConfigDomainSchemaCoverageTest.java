@@ -21,7 +21,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * task-384 (B+): the authority for the legal {@code {domain}} set is {@link ConfigService#DOMAINS},
+ * The authority for the legal {@code {domain}} set is {@link ConfigService#DOMAINS},
  * not the {@code config-schemas/*.json} file set. Thirteen domains carry a schema; the fourteenth
  * ({@code model-config}) is carried whole by {@code ApiRequestTemplateService}, which
  * {@link ConfigService#putLayerInternal} forwards to before any schema validation could run.
@@ -33,7 +33,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  *       {@code constraint.locked=clear} that the dedicated delete guard consumes.</li>
  * </ul>
  *
- * <p>task-1988: the class runs on the PostgreSQL integration lane. The H2 lane only seeded three
+ * <p>The class runs on the PostgreSQL integration lane. The H2 lane only seeds three
  * {@code config_keys} rows, so it could not prove that the Flyway declarations carry the
  * template-key clear guard; a migrated template database is the only lane where that assertion
  * has its real premise.
@@ -53,8 +53,8 @@ class ConfigDomainSchemaCoverageTest extends AbstractIntegrationTest {
                         ConfigService.DOMAINS));
 
         Set<String> withoutSchema = difference(ConfigService.DOMAINS, schemaDomains);
-        // task-1411 批 B：model-config 并进 model-config 后带上 schema，
-        // 「唯一无 schema 的域」这个例外消失 —— 断言从「恰好一个例外」改成「一个都不许有」。
+        // Every domain now carries a schema, so the former "exactly one exception" reading
+        // becomes "no exception at all".
         assertEquals(Set.of(), withoutSchema,
                 "every domain must carry a schema after the task-1411 merge; a schema-less domain "
                         + "would let the generic path accept arbitrary keys");
@@ -78,8 +78,9 @@ class ConfigDomainSchemaCoverageTest extends AbstractIntegrationTest {
         UUID user = UUID.randomUUID();
         TenantContext.setUserId(user.toString());
         try {
-            // task-1411 批 B：转发从「按域」改成「按 key」—— 模板三键仍归 ApiRequestTemplateService，
-            // 所以整行清 templates 必须拿模板服务自己的 409（published 修订不可抹）。
+            // Forwarding is per key, not per domain: the template keys belong to
+            // ApiRequestTemplateService, so clearing the whole templates row must answer that
+            // service's own 409 — a published revision is not erasable.
             CpApiException rejected = assertThrows(CpApiException.class,
                     () -> configService.deleteKey("instance", "model-config", "templates",
                             "probe", null, null));

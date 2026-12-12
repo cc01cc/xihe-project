@@ -9,7 +9,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * PLAN-0556 PostgreSQL schema gate: V80 must create config_locks and the
+ * PostgreSQL schema gate: the migration must create config_locks and the
  * runtime path (value write + lock row + advisory lock) must work on real PG,
  * which the H2 create-drop suite cannot prove.
  */

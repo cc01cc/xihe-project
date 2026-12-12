@@ -22,7 +22,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * PLAN-0556: the admin-only HTTP surface — catalog, lock/unlock, revision
+ * The admin-only HTTP surface — catalog, lock/unlock, revision
  * conflict, NOT_LOCKABLE, and the non-admin 403 that must not leak key names.
  */
 class ConfigLockControllerTest extends AbstractIntegrationTest {

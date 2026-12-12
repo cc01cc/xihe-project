@@ -10,7 +10,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 /**
- * task-172（D-1532 ④）：把**发布形态的默认值**钉在配置行上。
+ * Pins the shipped default value on the configuration row.
  *
  * <p>为什么需要单独一条：H2 / Testcontainers 两个测试档都把开关 opt-in 成 true（它们的夹具假设
  * 启动即有 admin），所以在测试里「不传属性」并不等于「生产默认」。产品默认只写在

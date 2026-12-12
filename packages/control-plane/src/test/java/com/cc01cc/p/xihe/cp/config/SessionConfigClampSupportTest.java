@@ -10,7 +10,7 @@ import java.util.Map;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/** task-1859: a creation-path cap is reported with desired, clampedBy and boundsRevision. */
+/** A creation-path cap is reported with desired, clampedBy and boundsRevision. */
 class SessionConfigClampSupportTest {
 
     @Test

@@ -14,11 +14,11 @@ import java.util.Map;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /**
- * task-1255 W1: {@code /internal/v1/**} judges the capability, not the role name.
+ * {@code /internal/v1/**} judges the capability, not the role name.
  *
  * <p>The Runtime service credential reaches only its infrastructure whitelist; the run credential
  * keeps {@code cap:internal_service} for agent traffic. These two readings are the counter-proof
- * the card asks for; the run-token half stays covered by {@code McpProxyRunContextTest} and
+ * this class asks for; the run-token half stays covered by {@code McpProxyRunContextTest} and
  * {@code AgentRunTokenServiceTest}.</p>
  */
 class InternalServiceCapabilityRuleTest extends AbstractIntegrationTest {

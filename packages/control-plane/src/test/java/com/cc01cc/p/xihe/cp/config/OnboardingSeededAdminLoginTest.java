@@ -18,12 +18,13 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * task-172（D-1532 ④ / 用户裁定 39D-2）**读数 2**：空库 + 开关开 ⇒ 种子管理员存在且能登录。
+ * Reading 2: empty database, switch on ⇒ the seeded administrator exists and can log in.
  *
- * <p>这一条同时是**补救路径的实跑**：运维忘了开开关、库已经空着启动过一轮时，补救办法是
- * 「带着 XIHE_SEED_ADMIN=true 重启一次」（见 DEV-002 §首跑建号）。本用例做的就是这件事的
- * Spring 形态 —— 同一份 DataSeeder 代码、同一个 CommandLineRunner、真实 HTTP 登录，唯一区别是
- * 开关值由 @TestPropertySource 给（进程级 env / .env 文件层无法在 JVM 内注入，见卡面「证不了什么」）。</p>
+ * <p>This is also the remedy path in practice: when an operator forgot the switch and the
+ * database already booted empty, restarting once with XIHE_SEED_ADMIN=true is the repair. The case
+ * runs that in Spring form — same DataSeeder code, same CommandLineRunner, real HTTP login — with
+ * the switch value supplied by @TestPropertySource, since process-level env / .env cannot be
+ * injected inside the JVM.</p>
  *
  * <p>幂等性由 DataSeeder 自身保证（findByEmail 存在就复用），所以「重启一次」不会造出第二个
  * admin；本类不重复钉那条，它属于既有行为。</p>
@@ -52,7 +53,7 @@ class OnboardingSeededAdminLoginTest extends AbstractH2Test {
         HttpHeaders headers = new HttpHeaders();
         headers.setContentType(MediaType.APPLICATION_JSON);
         Map<String, String> credentials = new LinkedHashMap<>();
-        // LoginRequest.identifier 是双形态（邮箱含 @ 或 username），PLAN-0565 裁定 #7 把它从 email 改名而来。
+        // LoginRequest.identifier takes either shape: an email (contains @) or a username.
         credentials.put("identifier", "admin@xihe.local");
         credentials.put("password", DataSeeder.seededAdminPassword());
         ResponseEntity<String> login = restClient.postForEntity(

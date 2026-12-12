@@ -40,14 +40,14 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * task-994 (user ruling 2026-11-24, option A): the first-run exec grant.
+ * The first-run exec grant.
  *
  * <p>What this file pins, group by group:</p>
  * <ol>
  *   <li><b>Lead only</b> — a fresh seed writes exactly one instance-scope {@code WS_RUNNER} binding
  *       and the subject is the Lead principal; WorkerA/WorkerB get none (the refutation is inside
  *       the assertion: a second saved row — e.g. a worker — fails {@code saveCount == 1}).</li>
- *   <li><b>Missing rows are warnings, not writes</b> — no Lead subject / no {@code V179} preset row
+ *   <li><b>Missing rows are warnings, not writes</b> — no Lead subject / no preset row
  *       must leave the binding table untouched (the class rule: check before writing, and inside
  *       {@code DataSeeder}'s transaction a caught throw would poison the boot).</li>
  *   <li><b>Reversible by the instance-admin gate</b> — the seeded row is {@code seed=false}, so

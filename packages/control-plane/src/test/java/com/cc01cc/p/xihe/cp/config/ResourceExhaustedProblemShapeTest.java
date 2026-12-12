@@ -13,7 +13,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 /**
- * PLAN-0622 M1.5 (R6/R7): the rendered refusal shape.
+ * The rendered refusal shape.
  *
  * <p>Header and body must never disagree about the retry delay, the body must name the resource that
  * ran out, and the status must stay 429 (a governor refusal is not a backend outage).</p>

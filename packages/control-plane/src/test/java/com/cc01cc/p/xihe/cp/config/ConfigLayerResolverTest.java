@@ -9,7 +9,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
 /**
- * D-928 / PLAN-0766: the shared layer order is one list; every consumer (domain
+ * The shared layer order is one list; every consumer (domain
  * resolution, llm profile, embedding profile, context-template defaults) walks it.
  */
 class ConfigLayerResolverTest {

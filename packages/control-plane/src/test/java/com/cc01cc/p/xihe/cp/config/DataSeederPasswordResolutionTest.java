@@ -13,11 +13,11 @@ import java.util.function.Supplier;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * PLAN-0547: pins the dev admin password priority contract
+ * Pins the dev admin password priority contract
  * (OS env > system property > random) for {@link DataSeeder#resolveSeededPassword}.
  * Pure-function tests — no global state mutation.
  *
- * <p>task-172 follow-up (Lead ruling 2026-11-15) adds the sibling question the disclosure log
+ * <p>The sibling question the disclosure log
  * depends on: {@link DataSeeder#isPasswordConfigured} must answer "configured?" with exactly the
  * same priority (env, then property, blank counts as absent). If the two drift, the boot either
  * prints an operator's secret or stays silent about a generated one — both are the failure this
@@ -81,8 +81,8 @@ class DataSeederPasswordResolutionTest {
 
     @Test
     void notConfiguredWhenBothAbsent() {
-        // == the generated branch. Since D-1753 ② (task-62) even this case must NOT log the value:
-        // cp.out.log is a permanent-retention surface, so "printed exactly once" was still a leak.
+        // == the generated branch. Even this case must NOT log the value:
+        // cp.out.log is a permanent-retention surface, so "printed exactly once" is still a leak.
         assertThat(DataSeeder.isPasswordConfigured(fixed(null), fixed(null))).isFalse();
     }
 
@@ -104,7 +104,7 @@ class DataSeederPasswordResolutionTest {
         assertThat(result).hasSize(32).doesNotContain("=").matches("[A-Za-z0-9_-]{32}");
     }
 
-    /* ---------------- D-1753 ② (task-62): the disclosure log must never carry the value -------- */
+    /* ---------------- the disclosure log must never carry the value ----------------------------- */
 
     /**
      * The disclosure method only reads static fields and the logger, so a bare instance is enough —

@@ -20,9 +20,9 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * D-928 / PLAN-0766 M2: service-level semantics of the shared layer — the five-hop
+ * Service-level semantics of the shared layer — the five-hop
  * priority, whole-unit (EXPLICIT_ONLY) semantics, the domain guard, and the
- * BL-581 same-fixture agreement between the llm and embedding profile chains.
+ * same-fixture agreement between the llm and embedding profile chains.
  */
 @SpringBootTest
 @ActiveProfiles("h2")
@@ -63,7 +63,7 @@ class ConfigWorkspaceDefaultProfileTest {
 
     @Test
     void fiveHopPriority_defaultBeatsUserAndInstanceLosesToWorkspace() {
-        // T2.4: the model 4 domains left both workspace-scoped layers, so the five-hop
+        // The model domains are not writable at either workspace-scoped layer, so the five-hop
         // chain is pinned on agent-config (writable at instance / user /
         // workspace-default / workspace alike).
         configService.putLayer("instance", "agent-config",
@@ -116,8 +116,8 @@ class ConfigWorkspaceDefaultProfileTest {
 
     @Test
     void workspaceDefaultWritableSet_includesContextTemplatesButExcludesModelDomains() {
-        // T2.4 (D-1122 49A): the model 4 domains left BOTH workspace-scoped layers.
-        // task-1862 adds context-templates as an inheritable whole unit.
+        // The model domains are not writable at BOTH workspace-scoped layers.
+        // context-templates is an inheritable whole unit.
         for (String domain : java.util.List.of("agent-config", "approval-policy", "job-policy")) {
             assertTrue(ConfigService.isLayerWritable("workspace-default", domain), domain);
         }
@@ -131,8 +131,9 @@ class ConfigWorkspaceDefaultProfileTest {
         // The per-workspace layer holds the four behavior domains plus the service-only
         // context-templates; the model 4 domains are gone here too.
         assertTrue(ConfigService.isLayerWritable("workspace", "context-templates"));
-        // task-1411 批 B：api-request-templates 并进 model-config 后，workspace 层不再整体可写
-        // model-config（T2.4 仍禁模型域）；只有模板三键按 key 例外（见 isTemplateOnlyWrite）。
+        // api-request-templates merged into model-config, so the workspace layer cannot write
+        // model-config as a whole (the model domains stay refused); only the three template keys
+        // are exempt, per key (see isTemplateOnlyWrite).
         assertFalse(ConfigService.isLayerWritable("workspace", "model-config"));
         for (String domain : java.util.List.of("agent-config", "approval-policy", "job-policy")) {
             assertTrue(ConfigService.isLayerWritable("workspace", domain), domain);
@@ -144,7 +145,7 @@ class ConfigWorkspaceDefaultProfileTest {
 
     @Test
     void explicitOnlyEmbedding_wholeUnitWriteAndClear() {
-        // T2.4: embedding left the workspace layers; the whole-unit write/clear mechanic is
+        // embedding is not writable at the workspace layers; the whole-unit write/clear mechanic is
         // pinned on the user layer, where embedding stays writable.
         String profile = "{\"providerId\":\"dashscope\",\"connectionKey\":\"emb\","
             + "\"model\":\"" + EmbeddingProfileService.FIXED_MODEL + "\"}";
@@ -181,7 +182,7 @@ class ConfigWorkspaceDefaultProfileTest {
         assertEquals("workspace-default", llmScope);
         assertEquals(llmScope, embeddingScope);
 
-        // D-931: the shared default outranks the user layer in both chains.
+        // The shared workspace default outranks the user layer in both chains.
         repo.save(row("user", "model-config", "profile",
             "{\"providerId\":\"p\",\"connectionKey\":\"k\",\"model\":\"m\"}", userA));
         repo.save(row("user", "embedding", "profile", embeddingProfile, userA));

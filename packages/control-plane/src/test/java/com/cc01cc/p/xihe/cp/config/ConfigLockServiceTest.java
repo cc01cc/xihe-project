@@ -24,7 +24,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * PLAN-0556: lock resolution (env &gt; lock &gt; workspace &gt; user &gt; instance &gt; code),
+ * Lock resolution (env &gt; lock &gt; workspace &gt; user &gt; instance &gt; code),
  * write guard, catalog derivation, unlock semantics and audit.
  */
 @SpringBootTest
@@ -63,7 +63,7 @@ class ConfigLockServiceTest {
             List<ConfigEntity> rows = configRepo.findByLayerAndDomain("instance", domain);
             configRepo.deleteAll(rows);
         }
-        // T2.4: the workspace-layer rows in this class live on agent-config (rag left the layer).
+        // The workspace-layer rows in this class live on agent-config.
         for (UUID ws : List.of(wsA)) {
             configRepo.deleteAll(configRepo.findByWorkspaceIdAndDomain(ws, "agent-config"));
         }
@@ -72,7 +72,7 @@ class ConfigLockServiceTest {
 
     @Test
     void lockPinsInstanceValueAboveWorkspaceAndUser() {
-        // T2.4: rag left the workspace layer; the pin runs on agent-config, which is
+        // The pin runs on agent-config, which is
         // writable at both user and workspace layers.
         configService.putLayer("workspace", "agent-config", Map.of("runMaxTurns", "80"), "test", null, wsA);
         configService.putLayer("user", "agent-config", Map.of("runMaxTurns", "70"), "test", userA, null);
@@ -133,7 +133,7 @@ class ConfigLockServiceTest {
         assertEquals("INSTANCE_ONLY", runtime.get("instructions").notLockableReason());
 
         Map<String, ConfigLockAdminService.KeyView> logging = byKey(adminService.catalog("logging"));
-        // V201 declares logging.logLevel with layers=['instance']; the derived reason is now
+        // logging.logLevel is declared with layers=['instance']; the derived reason is now
         // INSTANCE_ONLY (the earlier NOT_OVERRIDABLE came from the removed static table).
         assertEquals("INSTANCE_ONLY", logging.get("logLevel").notLockableReason());
 
@@ -185,7 +185,7 @@ class ConfigLockServiceTest {
 
     @Test
     void unlockKeepsValueByDefaultAndCanClear() {
-        // T2.4: agent-config replaces rag (see lockPinsInstanceValueAboveWorkspaceAndUser).
+        // The layer pin runs on agent-config (see lockPinsInstanceValueAboveWorkspaceAndUser).
         configService.putLayer("workspace", "agent-config", Map.of("runMaxTurns", "80"), "test", null, wsA);
         ConfigLockAdminService.KeyView lock =
                 adminService.lock("agent-config", "runMaxTurns", null, "临时", "40", 0L, "admin");

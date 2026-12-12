@@ -47,14 +47,14 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * task-148 / DSD-1513: the first-run <b>content</b> seed on a real PostgreSQL database — one default
+ * The first-run <b>content</b> seed on a real PostgreSQL database — one default
  * workspace, the declared instance-layer connection set, three Agent subjects and their org-unit
- * placement — plus the idempotency reading the card demands: the second start inserts nothing.
+ * placement — plus the idempotency reading: the second start inserts nothing.
  *
- * <p>task-963: the connection assertions are derived from
+ * <p>The connection assertions are derived from
  * {@link FirstRunContentSeeder#SEED_CONNECTIONS} (the product's declared first-run default set) and
  * cross-checked against the provider catalog, never written as a literal provider-name array; the
- * retired single-Ollama default is pinned as an <b>absence</b> instead.</p>
+ * single-Ollama default is pinned as an <b>absence</b> instead.</p>
  *
  * <p>The class builds {@link FirstRunContentSeeder} by hand instead of flipping
  * {@code cp.bootstrap.seed-content} for the context: the gate is a constructor argument, so a hand-built
@@ -62,7 +62,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * idempotency key), then {@code auto} (exercise the emptiness gate) inside one test method — no test
  * method ordering, no per-method database reset.</p>
  *
- * <p>Counts are read with {@code count(*)} on the five tables the card names, and the applied Flyway
+ * <p>Counts are read with {@code count(*)} on the five tables the seed writes, and the applied Flyway
  * head is read from {@code flyway_schema_history} both times: "second start inserts nothing" has to be
  * a database reading, not a log line.</p>
  */
@@ -109,10 +109,10 @@ class FirstRunContentSeedIntegrationTest extends AbstractIntegrationTest {
     private Environment environment;
     @Autowired
     private ProviderCatalogService providerCatalog;
-    /** task-932: the seeder now writes the instance default agent set through the real config face. */
+    /** The seeder writes the instance default agent set through the real config face. */
     @Autowired
     private com.cc01cc.p.xihe.cp.config.ConfigService configService;
-    /** task-994: the instance exec grant writes one binding row and materializes it in transaction. */
+    /** The instance exec grant writes one binding row and materializes it in transaction. */
     @Autowired
     private GrantPresetBindingRepository presetBindings;
     @Autowired
@@ -138,17 +138,17 @@ class FirstRunContentSeedIntegrationTest extends AbstractIntegrationTest {
         String adminId = admin.getId().toString();
 
         // The emptiness gate is only honest if the instance really is empty for the three groups the
-        // seeder owns; the org tree itself is a V181 fact and the admin already sits in its root.
+        // seeder owns; the org tree itself is a migration fact and the admin already sits in its root.
         assertEquals(0, count("workspaces"), "the seeded admin branch must not pre-create a workspace");
         assertEquals(0, count("provider_connections"), "no provider connection before the content seed");
         assertEquals(0, count("agent_principals"), "no agent subject before the content seed");
-        // task-1909/V275 added the fourth organization root; the content seed still owns zero
-        // org units, so this remains the migration baseline the emptiness gate compares against.
+        // The migration tree has four organization roots; the content seed still owns zero
+        // org units, so this remains the baseline the emptiness gate compares against.
         assertEquals(4, count("org_units"), "V181 + V275 leave exactly the four-unit tree");
         assertEquals(1, count("org_unit_members"), "only the seeded admin is placed before the content seed");
-        // Wave 2 squashed 281 migrations into V1/V2/V3. The org tree is part of the V2 seed now,
-        // so "the baseline has been applied" is the honest precondition; pinning a pre-squash
-        // version would go stale on every future baseline regeneration.
+        // The schema is three baseline migrations, and the org tree is part of the V2 seed, so
+        // "the baseline has been applied" is the honest precondition; pinning an exact version
+        // would go stale on every future baseline regeneration.
         assertTrue(appliedMigrationHead() >= 1,
                 "the baseline schema+seed must already be applied in this lane (head="
                         + appliedMigrationHead() + ")");
@@ -161,9 +161,9 @@ class FirstRunContentSeedIntegrationTest extends AbstractIntegrationTest {
         assertEquals(List.of(), first.lastRunWarnings(), "a first start on a healthy instance warns about nothing");
 
         assertEquals(1, count("workspaces"), "exactly one default workspace");
-        // task-963: the expected set comes from the seeder's declared default set, so the next
-        // default-set adjustment does not redden this class (the old "1 connection / ollama" literals
-        // did exactly that after task-944).
+        // The expected set comes from the seeder's declared default set, so a default-set
+        // adjustment does not redden this class (hard-coded "1 connection / ollama" literals
+        // would).
         assertEquals(FirstRunContentSeeder.SEED_CONNECTIONS.size(), count("provider_connections"),
                 "the first run creates exactly the declared instance-layer default set");
         assertEquals(seedProviderIds(), instanceProviderIds(),
@@ -179,8 +179,8 @@ class FirstRunContentSeedIntegrationTest extends AbstractIntegrationTest {
         assertEquals(3, countWhere("agent_principals", "origin = 'USER'"), "Lead + WorkerA + WorkerB");
         assertEquals(4, countWhere("agent_principals", "origin = 'SYSTEM_PRESET'"),
                 "one principal per guard template");
-        // task-994: a fresh install grants instance-scope WS_RUNNER (exec reach) to the Lead only.
-        // This is the DB reading behind the "default surface stays minimal" ruling — Workers must
+        // A fresh install grants instance-scope WS_RUNNER (exec reach) to the Lead only.
+        // This is the DB reading behind "the default surface stays minimal" — Workers must
         // not be executable by default, and the row must be deletable (is_seed=false).
         assertEquals(1, jdbc.queryForObject("SELECT count(*) FROM grant_preset_bindings b"
                 + " JOIN grant_presets r ON r.id = b.role_id"
@@ -219,7 +219,7 @@ class FirstRunContentSeedIntegrationTest extends AbstractIntegrationTest {
                 Integer.class, adminId, workspace.getId().toString()),
                 "the seeded admin owns the seeded workspace");
 
-        // task-963: every declared entry must land with catalog-derived fields — a row may not name a
+        // Every declared entry must land with catalog-derived fields — a row may not name a
         // provider, base URL, or API type pair the catalog does not declare.
         for (FirstRunContentSeeder.SeedConnection spec : FirstRunContentSeeder.SEED_CONNECTIONS) {
             ProviderConnection connection = providerConnections
@@ -257,7 +257,7 @@ class FirstRunContentSeedIntegrationTest extends AbstractIntegrationTest {
                 .filter(subject -> AgentPrincipal.ORIGIN_SYSTEM_PRESET.equals(subject.getOrigin()))
                 .collect(Collectors.toMap(AgentPrincipal::getName, subject -> subject));
         for (AgentPrincipal subject : subjects) {
-            // task-1670: the DeepSeek catalog entry now declares its machine-readable default, so the
+            // The DeepSeek catalog entry declares its machine-readable default, so the
             // first-run subjects must land with that provider/model pair instead of staying 待绑定.
             assertEquals("deepseek", subject.getDefaultModelProvider(),
                     "the first seeded provider is DeepSeek");
@@ -296,9 +296,9 @@ class FirstRunContentSeedIntegrationTest extends AbstractIntegrationTest {
                                     guardName + " must sit in the central unit")));
         }
 
-        // task-932 (D-1922 / 根源1): the default agent SET is materialized onto the seeded workspace
-        // through the ordinary create path (not written by the seed itself), so a fresh install no
-        // longer answers「此工作区尚未绑定智能体」 the first time a session is created there.
+        // The default agent SET is materialized onto the seeded workspace through the ordinary
+        // create path — never written by the seed itself — so a fresh install answers with the
+        // bound agents the first time a session is created there.
         assertEquals(7, count("workspace_agents"),
                 "the seeded workspace carries Lead, both workers and the four guards");
         assertEquals(4, jdbc.queryForObject(
@@ -377,11 +377,11 @@ class FirstRunContentSeedIntegrationTest extends AbstractIntegrationTest {
                 "auto must not touch a non-empty instance");
         assertEquals(8, count("org_unit_members"), "auto must not touch a non-empty instance");
 
-        // task-1702: losing the placement half must be repairable without re-creating a subject,
+        // Losing the placement half must be repairable without re-creating a subject,
         // re-granting a preset, or appending a second persona revision.
         assertPlacementRecovery(admin, byName, roleBindingsAfterFirst);
 
-        // DSD-1520 Q3: place() is an upsert, so an unconditional call would silently undo an operator's
+        // place() is an upsert, so an unconditional call would silently undo an operator's
         // move. Move Lead to the execution group behind the seeder's back, force the seed again, and the
         // row must still be where the operator put it.
         UUID leadId = byName.get("Lead").getId();
@@ -395,7 +395,7 @@ class FirstRunContentSeedIntegrationTest extends AbstractIntegrationTest {
                         + " findUnitOf(...).isPresent() check, not the INSERT's own semantics");
         assertEquals(8, count("org_unit_members"), "no extra placement row appeared");
 
-        // task-932 reverse proof on the seed path: changing the instance default AFTER the seeded
+        // Reverse proof on the seed path: changing the instance default AFTER the seeded
         // workspace exists must leave its local rows untouched (materialization is forward-only).
         configService.putLayer("instance", "agent-config",
                 Map.of("defaultParticipants", "[{\"principalKind\":\"AGENT\",\"principalId\":\""
@@ -413,7 +413,7 @@ class FirstRunContentSeedIntegrationTest extends AbstractIntegrationTest {
     }
 
     /**
-     * task-1702: drop the three seeded org-unit memberships, then re-run the seed with a fresh status
+     * Drop the three seeded org-unit memberships, then re-run the seed with a fresh status
      * root (so {@code MODE_TRUE} re-runs every group). The repair must restore only the missing
      * memberships and leave every create-keyed row exactly as it was.
      */
@@ -540,7 +540,7 @@ class FirstRunContentSeedIntegrationTest extends AbstractIntegrationTest {
     }
 
     /**
-     * task-2181: the four guard principals are created from V276's template/preset pairs, and the
+     * The four guard principals are created from the shipped template/preset pairs, and the
      * seed neither enables a decision profile nor injects them into a session. As default workspace
      * members they may project their declared subscriptions; that is not a default TO.
      */
@@ -621,7 +621,7 @@ class FirstRunContentSeedIntegrationTest extends AbstractIntegrationTest {
         return rows;
     }
 
-    /** task-963: the declared first-run default set, not a literal provider-name array. */
+    /** The declared first-run default set, not a literal provider-name array. */
     private static Set<String> seedProviderIds() {
         return FirstRunContentSeeder.SEED_CONNECTIONS.stream()
                 .map(FirstRunContentSeeder.SeedConnection::providerId)

@@ -95,7 +95,7 @@ class ConfigServiceTest {
     }
 
     // ------------------------------------------------------------------------------
-    // D-1438 (task-48): agent-config.defaultParticipants — the default roster a NEW
+    // agent-config.defaultParticipants — the default roster a NEW
     // workspace-less (independent) session starts with. Shape = config-schemas/agent-config.json;
     // the two per-entry rules are enforced on the same write path (ConfigService).
     // ------------------------------------------------------------------------------
@@ -133,8 +133,8 @@ class ConfigServiceTest {
 
     @Test
     void defaultParticipants_agentEntryIsAcceptedAtInstanceAndWorkspaceDefaultLayers() {
-        // task-932 / D-1922 supersedes D-1438's "AGENT only at the user layer" refusal: what is
-        // written is a default *template*, materialized per workspace, not a global assignment.
+        // The value is a default *template*, materialized per workspace, not a global
+        // assignment, so "AGENT only at the user layer" is not a refusal here.
         // The write path must accept it at every layer that can carry the domain, and keep the
         // value verbatim so the creation path can copy it.
         String value = String.format(AGENT_ENTRY, userA);
@@ -161,8 +161,8 @@ class ConfigServiceTest {
 
     @Test
     void defaultParticipants_humanEntryStillCannotDefaultToTo() {
-        // task-1537: the write path no longer runs the JSON Schema; the retained participant rule
-        // is the semantic HUMAN->'to' refusal (the V92 unique index owns PHYSICAL immutability).
+        // The write path does not run the JSON Schema; the retained participant rule
+        // is the semantic HUMAN->'to' refusal (the database unique index owns physical immutability).
         String value = "[{\"principalKind\":\"HUMAN\",\"principalId\":\"" + userA
                 + "\",\"role\":\"PRIMARY\",\"deliveryDefaults\":[\"to\"]}]";
         IllegalArgumentException rejected = assertThrows(IllegalArgumentException.class,
@@ -173,8 +173,8 @@ class ConfigServiceTest {
 
     @Test
     void resolve_modelConfigIsInstanceOnlyAtTheUserLayer() {
-        // V201 declares imageProvider at instance scope only (model-config left the workspace
-        // layer in T2.4 / D-1122 49A), so the user write is refused and instance stays the source.
+        // imageProvider is declared at instance scope only (model-config is not writable at the
+        // workspace layer), so the user write is refused and instance stays the source.
         configService.putLayer("instance", "model-config",
             Map.of("imageProvider", "inst"), "admin", null, null);
 
@@ -211,7 +211,7 @@ class ConfigServiceTest {
 
     @Test
     void resolve_workspaceLayerIsIsolatedByWorkspaceId() {
-        // T2.4: rag left the workspace layer; the isolation mechanic is pinned on
+        // The workspace isolation mechanic is pinned on
         // agent-config, which is writable at both user and workspace layers.
         configService.putLayer("workspace", "agent-config",
             Map.of("runMaxTurns", "256"), "user", null, wsA);
@@ -266,8 +266,8 @@ class ConfigServiceTest {
 
     @Test
     void putLayer_approvalPolicyAtInstanceLayer_isAcceptedAsDefaultOverriddenByWorkspace() {
-        // PLAN-0364 决策 #9（supersede PLAN-0337 选项①）：instance 层可写默认，workspace 覆盖；
-        // 审计来源层由 effective(...).source 反映真实层级。
+        // The instance layer can write a default and the workspace overrides it;
+        // effective(...).source reports the layer that actually answered.
         configService.putLayer("instance", "approval-policy", Map.of("mode", "auto"), "admin", null, null);
 
         assertEquals("auto", configService.resolve("approval-policy", "mode", null, wsA));
@@ -374,7 +374,7 @@ class ConfigServiceTest {
 
     @Test
     void importJsonc_acceptsNumericValues() {
-        // PLAN-0523 T3.6: model-config no longer carries scalar numeric keys;
+        // model-config does not carry scalar numeric keys;
         // job-policy defaultTimeoutSecs keeps exercising the numeric coercion.
         String jsonc = "{\"job-policy\":{\"defaultTimeoutSecs\":30}}";
         configService.importJsonc(jsonc, "instance", null, null);
@@ -391,7 +391,7 @@ class ConfigServiceTest {
 
     @Test
     void importJsonc_mergesByDomainWithoutDroppingOtherKeys() {
-        // PLAN-0307 T2.12 (decision #20): import semantics = per-domain merge;
+        // Merge semantics are per domain;
         // a second import updates only the keys it carries.
         configService.importJsonc(
             "{\"model-config\":{\"imageProvider\":\"deepseek\",\"modelParams\":\"{\\\"m\\\":{}}\"}}",
@@ -406,7 +406,7 @@ class ConfigServiceTest {
 
     @Test
     void putLayer_contextPolicyAcceptsStructuredJsonText() {
-        // PLAN-0307 T2.17: nested domains travel as JSON text (decision #24);
+        // Nested domains travel as JSON text;
         // the CP parses container text for schema validation before storing.
         String defaults = "{\"softThresholdPct\":0.8,\"hardThresholdPct\":0.95,\"keepRecentMessages\":30}";
         configService.putLayer("instance", "model-config",
@@ -428,7 +428,7 @@ class ConfigServiceTest {
 
     @Test
     void importJsonc_preservesNestedStructuredValues() {
-        // PLAN-0307 T2.17: nested import values must not flatten to empty
+        // Nested import values must not flatten to empty
         // strings; they round-trip to config_value JSON text.
         configService.importJsonc(
             "{\"model-config\":{\"defaults\":{\"softThresholdPct\":0.8}}}", "instance", null, null);
@@ -449,12 +449,12 @@ class ConfigServiceTest {
     }
 
     // ------------------------------------------------------------------
-    // PLAN-0307 T2.7: run-payload overrides (decision #3)
+    // run-payload overrides
     // ------------------------------------------------------------------
 
     @Test
     void overrides_returnsExplicitLayerRowsPerDomain() {
-        // V201 declares imageProvider instance-only and profile needs a ready connection on the
+        // imageProvider is declared instance-only and profile needs a ready connection on the
         // user layer; models is a plain json key declared at instance and user.
         configService.putLayer("instance", "model-config",
             Map.of("models", "{\"m\":\"inst\"}", "imageProvider", "inst"),
@@ -463,7 +463,7 @@ class ConfigServiceTest {
             Map.of("models", "{\"m\":\"usr\"}"), "user", userA, null);
         configService.putLayer("user", "agent-profile",
             Map.of("userName", "Alice"), "user", userA, null);
-        // T2.4: model-config left the workspace layer; the workspace hop runs on job-policy.
+        // model-config is not writable at the workspace layer; the workspace hop runs on job-policy.
         configService.putLayer("workspace", "job-policy",
             Map.of("defaultTimeoutSecs", "120"), "user", userA, wsA);
 
@@ -482,7 +482,7 @@ class ConfigServiceTest {
 
     @Test
     void overrides_areScopedByUserAndWorkspace() {
-        // T2.4: model-config left the workspace layer; the scoping mechanic runs on
+        // model-config is not writable at the workspace layer, so the scoping mechanic runs on
         // agent-config, the one behavior domain writable at BOTH user and workspace.
         configService.putLayer("user", "agent-config",
             Map.of("runMaxTurns", "60"), "user", userA, null);
@@ -510,8 +510,8 @@ class ConfigServiceTest {
     }
 
     // ------------------------------------------------------------------
-    // PLAN-0504: model-config profile — shape / visibility / READY / clear /
-    // legacy-key rejection / effective resolution / conflict
+    // model-config profile — shape / visibility / READY / clear / retired-key rejection /
+    // effective resolution / conflict
     // ------------------------------------------------------------------
 
     private void saveConnection(String ownerType, String ownerId, String providerId,
@@ -541,7 +541,7 @@ class ConfigServiceTest {
             + connectionKey + "\",\"model\":\"" + model + "\"}";
     }
 
-    /** Insert a profile row without validation (simulates pre-0552 data). */
+    /** Save a profile row without validation, bypassing the profile-unit parser. */
     private void saveRawProfile(String layer, UUID userId, UUID workspaceId, String value) {
         ConfigEntity entity = new ConfigEntity();
         entity.setLayer(layer);
@@ -638,7 +638,7 @@ class ConfigServiceTest {
 
     @Test
     void putLayer_llmProfileWorkspaceLayerVerdictPrecedesReadyWorkspaceConnection() {
-        // T2.4 (B-3): the layer verdict runs before connection validation — a ready
+        // The layer verdict runs before connection validation — a ready
         // WORKSPACE connection no longer makes a workspace-layer llm profile writable.
         saveConnection("WORKSPACE", wsA.toString(), "xiaomi", "default", true, "READY");
 
@@ -698,7 +698,7 @@ class ConfigServiceTest {
 
     @Test
     void effectiveLlmProfile_userWinsThenInstance_workspaceLayerGone() {
-        // T2.4 / D-1122 49A: the workspace layer no longer holds model-config, so the chain
+        // The workspace layer does not hold model-config, so the chain
         // tops out at user over instance even when a workspace is addressed.
         saveConnection("USER", userA.toString(), "openai", true, "READY");
         configService.putLayer("instance", "model-config",
@@ -750,9 +750,9 @@ class ConfigServiceTest {
 
     @Test
     void resolveLlmProfile_workspaceRowStillWinsWhenPresentAsLegacyData() {
-        // T2.4: the API can no longer create a workspace-layer llm profile (the write answers
-        // the layer verdict), but the read chain still honours a legacy row — pinned via a raw
-        // row so the evaluation order stays tested after the write path closed.
+        // The API cannot create a workspace-layer llm profile (the write answers the layer
+        // verdict), but the read chain still honours an existing row — pinned via a raw row so
+        // the evaluation order stays tested even though the write path is closed.
         saveConnection("WORKSPACE", wsA.toString(), "deepseek", "default", true, "READY");
         saveRawProfile("workspace", null, wsA, profile("deepseek", "default", "deepseek-chat"));
 
@@ -853,7 +853,7 @@ class ConfigServiceTest {
 
     @Test
     void putLayer_llmProfileWorkspaceLayerVerdictPrecedesConnectionValidation() {
-        // T2.4 (B-3): with only a USER connection ready, the workspace-layer write now dies
+        // With only a USER connection ready, the workspace-layer write dies
         // at the layer gate — the "No ready provider connection" verdict is unreachable here.
         saveConnection("USER", userA.toString(), "deepseek", "default", true, "READY");
 
@@ -878,7 +878,7 @@ class ConfigServiceTest {
     }
 
     // ------------------------------------------------------------------
-    // PLAN-0503 T1.1: catalog-derived provider acceptance (now on profile.providerId)
+    // Catalog-derived provider acceptance (on profile.providerId)
     // ------------------------------------------------------------------
 
     @Test
@@ -895,8 +895,8 @@ class ConfigServiceTest {
 
     @Test
     void putLayer_rejectsProviderOutsideCatalog() {
-        // Legacy inline "dashscope" is not a catalog id (the catalog id is
-        // dashscope-qwen) and must be rejected after the single-source switch.
+        // A provider id outside the catalog ("dashscope" is not the catalog id
+        // dashscope-qwen) must be rejected: the catalog is the single source.
         IllegalArgumentException error = assertThrows(IllegalArgumentException.class, () ->
             configService.putLayer("instance", "model-config",
                 Map.of("profile", profile("dashscope", "default", "some-model")),
@@ -925,7 +925,7 @@ class ConfigServiceTest {
     }
 
     // ------------------------------------------------------------------
-    // PLAN-0307 T2.15 (decision #23): logging hot reload
+    // logging hot reload
     // ------------------------------------------------------------------
 
     @Test
@@ -942,7 +942,7 @@ class ConfigServiceTest {
     }
 
     // ------------------------------------------------------------------
-    // PLAN-0307 T2.21/T2.25: credential-aware import/export
+    // credential-aware import/export
     // ------------------------------------------------------------------
 
     @Test
@@ -1021,7 +1021,7 @@ class ConfigServiceTest {
     }
 
     // ------------------------------------------------------------------
-    // PLAN-0373 (BL-22): job-policy domain — 写层 / schema / 代码默认 / env 锁定
+    // job-policy domain — write layers / schema / code defaults / env lock
     // ------------------------------------------------------------------
 
     @Test
@@ -1105,8 +1105,8 @@ class ConfigServiceTest {
     }
 
     // ------------------------------------------------------------------
-    // PLAN-0492: agent-config run budget — 值键写层 / ceiling 键级 instance 锁 /
-    // schema / 代码默认 / token 键不被凭据拦截
+    // agent-config run budget — value-key layers / per-key instance lock on the ceilings /
+    // schema / code defaults / token keys are not intercepted by the credential guard
     // ------------------------------------------------------------------
 
     @Test
@@ -1157,7 +1157,7 @@ class ConfigServiceTest {
         assertEquals("default", effective.source());
         assertEquals("25", effective.entries().get("runMaxTurns"));
         assertEquals("600", effective.entries().get("runMaxElapsedSeconds"));
-        // PLAN-0492 T0.3 回填（2026-10-13 真实数据标定，见 evidence/m0-token-calibration.md）。
+        // The token ceiling is calibrated against measured real data, not a round number.
         assertEquals("500000", effective.entries().get("runMaxTokens"));
         assertEquals("100", effective.entries().get("runMaxTurnsCeiling"));
         assertEquals("3600", effective.entries().get("runMaxElapsedSecondsCeiling"));
@@ -1165,8 +1165,8 @@ class ConfigServiceTest {
     }
 
     // ------------------------------------------------------------------
-    // PLAN-0493: agent-config loop guard — 值键写层 / ceiling 键级 instance 锁 /
-    // schema（值键 0 拒绝 + 通配符拒绝）/ 代码默认
+    // agent-config loop guard — value-key layers / per-key instance lock on the ceilings /
+    // schema (0 refused for value keys, wildcards refused) / code defaults
     // ------------------------------------------------------------------
 
     @Test
@@ -1228,7 +1228,7 @@ class ConfigServiceTest {
 
     @Test
     void putLayer_loopGuardDeclarationRejectsOutOfRangeValues() {
-        // task-1537: the single validator is config_keys type+constraint. The value keys are
+        // The single validator is config_keys type+constraint. The value keys are
         // min:1 ints; the ceiling keys still allow 0 (0 = no clamp); loopExemptTools is an
         // array with a max only, so a wildcard-shaped entry is data, not a schema error.
         assertThrows(IllegalArgumentException.class, () ->
@@ -1277,7 +1277,7 @@ class ConfigServiceTest {
     }
 
     // ------------------------------------------------------------------
-    // PLAN-0523 T2.1: imageProfile / modelParams additive schema
+    // imageProfile / modelParams additive schema
     // ------------------------------------------------------------------
 
     @Test
@@ -1331,7 +1331,7 @@ class ConfigServiceTest {
 
     @Test
     void putLayer_imageProfileRejectsPartialUnit() {
-        // The profile-unit parser is the only shape gate now (task-1537); provider validation
+        // The profile-unit parser is the only shape gate; provider validation
         // runs after the complete unit parses.
         IllegalArgumentException error = assertThrows(IllegalArgumentException.class, () ->
             configService.putLayer("instance", "model-config",
@@ -1360,7 +1360,7 @@ class ConfigServiceTest {
 
     @Test
     void putLayer_modelParamsStillRequiresAnObject() {
-        // task-1537: nested sampling fields are no longer schema-validated; the declared type is
+        // Nested sampling fields are not schema-validated; the declared type is
         // json, so the write path only refuses a non-object unit.
         IllegalArgumentException error = assertThrows(IllegalArgumentException.class, () ->
             configService.putLayer("instance", "model-config",
@@ -1401,7 +1401,7 @@ class ConfigServiceTest {
         ConfigEntity row = new ConfigEntity();
         row.setLayer("user");
         row.setUserId(userA);
-        // task-2084 retired agent-config.templates; model-config keeps the template keys.
+        // model-config keeps the template keys; agent-config does not carry them.
         row.setDomain("model-config");
         row.setConfigKey("templates");
         row.setConfigValue("[]");
@@ -1421,16 +1421,18 @@ class ConfigServiceTest {
     }
 
     /**
-     * task-1411 反证 1（Lead 2026-11-28 改写版）：来源算法是**键级**的，且模板键随
-     * {@code model-config} **逐层回落**（用户裁定：模板不该 fail-closed）。
+     * The source algorithm is key-level, and the template keys fall back layer by layer: a
+     * template must never fail closed.
      *
-     * <p>同一个 {@code model-config} 域：实例层写了 {@code profile} 与 {@code templates}，
-     * 用户层只写了 {@code templates}。于是同一份 user 视图里 ——
-     * {@code templates} = {@code user}（本层有行），{@code profile} = {@code instance}（回落）。
-     * 旧的全域算法只能给出同一种来源，两个键不可能不同 ⇒ 这条用例证明按键判定生效。</p>
+     * <p>Same {@code model-config} domain: the instance layer writes {@code profile} and
+     * {@code templates}, the user layer writes only {@code templates}. In one user view
+     * {@code templates} = {@code user} (this layer has a row) while {@code profile} =
+     * {@code instance} (fallback). A domain-level algorithm could only report one source for both
+     * keys, so this case proves the key-level verdict is in force.</p>
      *
-     * <p>第二段证明裁定里的「必须回落」：workspace 层两行都没写，{@code templates} 必须回落到
-     * {@code instance}，不能是 {@code none}（旧 explicit-only 语义会答 none，等于「未绑定」）。</p>
+     * <p>The second part proves the mandated fallback: with neither row written at the workspace
+     * layer, {@code templates} must fall back to {@code instance}, never {@code none} — an
+     * explicit-only reading would answer {@code none}, which means "not bound".</p>
      */
     @Test
     void meta_sourceIsKeyLevelNotDomainLevel() {
@@ -1524,7 +1526,7 @@ class ConfigServiceTest {
 
     @Test
     void declaredDefaultsReachTheDomainResolverButNotResolveConfigured() {
-        // task-1519: CODE_DEFAULTS and READ_FACE_DEFAULTS merged into config_keys.default, so
+        // CODE_DEFAULTS and READ_FACE_DEFAULTS live in config_keys.default, so
         // resolveDomain/effective now answer the declared fallback. resolveConfigured is the
         // "operator explicitly set this" channel and still must not return a declared default.
         assertEquals("manual",

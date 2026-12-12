@@ -25,7 +25,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * task-2281 negative matrix: a run Lease is not an internal master key, and the
+ * Negative matrix: a run Lease is not an internal master key, and the
  * Runtime service credential is only a transport identity for its whitelist.
  */
 class RunLeaseNegativeMatrixTest extends AbstractH2Test {

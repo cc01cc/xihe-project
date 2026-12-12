@@ -12,7 +12,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * task-18 J4 (gap B): the first-run subjects' model intent is resolved from what the provider catalog
+ * The first-run subjects' model intent is resolved from what the provider catalog
  * declares, and an entry that declares nothing yields the "待绑定" intent instead of a literal name.
  *
  * <p>The synthetic entries below pin the reader itself: a catalog entry that declares a

@@ -63,7 +63,7 @@ class JwtTokenProviderTest {
 
     @Test
     void accessTokenNoLongerCarriesTheRetiredRoleClaim() {
-        // PLAN-0610 W3-2b (decision #17): authorization is the cap:* authority projection; the
+        // Authorization is the cap:* authority projection; the
         // signed role string is gone, so the only issue path must not emit it.
         String token = provider.createAccessToken("user-1", "test@test.com", 0);
         String payload = new String(java.util.Base64.getUrlDecoder().decode(token.split("\\.")[1]),

@@ -39,7 +39,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * task-1943: packaged startup is CP -> Agent -> Runtime, so the first seed's direct-attach probe
+ * Packaged startup is CP -> Agent -> Runtime, so the first seed's direct-attach probe
  * can see a runtime that is not listening yet. That must keep the workspace group pending (and
  * therefore retryable through {@code FirstRunContentSeedTrigger.retryIfPending()}), not turn into
  * a permanent skip. Once the probe becomes reachable, a second seed completes the workspace

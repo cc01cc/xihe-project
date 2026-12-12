@@ -10,9 +10,9 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 /**
- * task-1859: a declared bound plus per-layer narrowing, without a database or Spring context.
+ * A declared bound plus per-layer narrowing, without a database or Spring context.
  *
- * <p>The acceptance ladder is the card's: instance max 500000 caps a Session desired 1000000;
+ * <p>The acceptance ladder: instance max 500000 caps a Session desired 1000000;
  * raising instance to 900000 lets workspace 800000 win; raising it to 1200000 lets the Session
  * desired value survive unchanged.</p>
  */

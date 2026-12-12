@@ -38,13 +38,13 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * task-84 (DSD-1480): the zip bundle pair is additive next to the single-JSONC import/export pair.
+ * The zip bundle pair is additive next to the single-JSONC import/export pair.
  *
- * <p>Positive/negative pairing (DSD-1476): 正1 round trip + manifest/product equivalence, 正2 response
- * shape parity, 反1 tampered payload is a zero-write 400, 反2 missing manifest / unknown version,
- * 反3 traversal / absolute / symlink entries, 反5 provider connections stay skipped. 反4 (the existing
- * single-JSONC suite stays green) cannot run on H2 at all (see below), so the three single-JSONC
- * faces are mirrored here and run on the same lane as the bundle pair.
+ * <p>Positive/negative pairing: round trip + manifest/product equivalence, response shape parity,
+ * a tampered payload is a zero-write 400, missing manifest / unknown version, traversal /
+ * absolute / symlink entries, and provider connections stay skipped. The "single-JSONC suite
+ * stays green" case cannot run on H2 at all (see below), so the three single-JSONC faces are
+ * mirrored here and run on the same lane as the bundle pair.
  *
  * <p>Why the PostgreSQL lane and not H2: every instance-scope action-atom gate goes through
  * RequesterAuthority#actionAtoms, which unions org-unit grants; that query is raw JDBC over
@@ -223,7 +223,7 @@ class ConfigBundleControllerTest extends AbstractIntegrationTest {
     }
 
     // ------------------------------------------------------------------
-    // 反5 (DSD-1482 unchanged): provider connections are never restored by a bundle either.
+    // provider connections are never restored by a bundle either.
     // ------------------------------------------------------------------
 
     @Test
@@ -244,7 +244,7 @@ class ConfigBundleControllerTest extends AbstractIntegrationTest {
     }
 
     // ------------------------------------------------------------------
-    // Trivial refusals: no file entry to verify (DSD-1476 negative pair).
+    // Trivial refusals: no file entry to verify.
     // ------------------------------------------------------------------
 
     @Test

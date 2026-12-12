@@ -18,7 +18,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 
 /**
- * task-1803: agent-config is a mixed domain. Runtime keys participate in the merged
+ * The agent-config domain is mixed: runtime keys participate in the merged
  * effective view, while per-layer template lists and undeclared rows do not.
  */
 class AgentConfigEffectiveTest extends AbstractIntegrationTest {

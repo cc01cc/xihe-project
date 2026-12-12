@@ -32,7 +32,7 @@ class JwtAuthenticationFilterTest {
         SecurityContextHolder.clearContext();
     }
 
-    /** PLAN-0580: a matching epoch authenticates with the principal being the user id. */
+    /** A matching epoch authenticates with the principal being the user id. */
     @Test
     void validToken_setsAuthentication() throws Exception {
         var request = mock(HttpServletRequest.class);
@@ -50,7 +50,7 @@ class JwtAuthenticationFilterTest {
         var auth = SecurityContextHolder.getContext().getAuthentication();
         assertNotNull(auth);
         assertEquals(USER_ID, auth.getPrincipal());
-        // PLAN-0610 W3-2b: the legacy ROLE_<claim role> authority is retired; only cap:* carries
+        // The ROLE_<claim role> authority does not exist; only cap:* carries
         // authorization (this fixture's AuthzContext stub grants nothing).
         assertFalse(auth.getAuthorities().stream()
             .anyMatch(a -> a.getAuthority().startsWith("ROLE_")),

@@ -41,7 +41,7 @@ class WorkspaceWriteGuardTest {
     void workspaceLifecycleRequiresOwner() {
         assertEquals(WorkspaceWriteGuard.Requirement.MANAGE,
                 WorkspaceWriteGuard.requirement("PATCH", "/api/v1/workspaces/abc"));
-        // BL-174: workspace delete is capability-based, so the service authorizes it and the coarse
+        // Workspace delete is capability-based, so the service authorizes it and the coarse
         // role gate must not veto an instance admin / workspace-scoped delete atom holder.
         assertEquals(WorkspaceWriteGuard.Requirement.SERVICE_CHECKED,
                 WorkspaceWriteGuard.requirement("DELETE", "/api/v1/workspaces/abc"));
@@ -71,7 +71,7 @@ class WorkspaceWriteGuardTest {
 
     @Test
     void pathAddressedWorkspaceConfigIsGradedByItsController() {
-        // The path workspace is the tenant context for this face (task-1863), so the guard
+        // The path workspace is the tenant context for this face, so the guard
         // grades it as a WRITE against that workspace's role; the controller keeps the atom gate.
         assertEquals(WorkspaceWriteGuard.Requirement.WRITE,
                 WorkspaceWriteGuard.requirement("PUT", "/api/v1/workspaces/abc/config/job-policy"));

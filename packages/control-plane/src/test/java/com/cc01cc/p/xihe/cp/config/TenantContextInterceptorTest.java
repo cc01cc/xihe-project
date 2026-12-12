@@ -41,10 +41,10 @@ class TenantContextInterceptorTest {
         jwtTokenProvider = mock(JwtTokenProvider.class);
         userRepository = mock(UserRepository.class);
         workspaceService = mock(WorkspaceService.class);
-        // PLAN-0580: the interceptor shares the real epoch decision with the
-        // security filter (decision #21), so the test wires the real
+        // The interceptor shares the real epoch decision with the
+        // security filter, so the test wires the real
         // AccessTokenAuthenticator over a mocked provider + repository.
-        // PLAN-0610 W1b: capabilities come from AuthzContext; this test pins the tenant
+        // Capabilities come from AuthzContext; this test pins the tenant
         // resolution only, so the capability source stays empty.
         authzContext = mock(com.cc01cc.p.xihe.cp.policy.AuthzContext.class);
         when(authzContext.authoritiesFor(org.mockito.ArgumentMatchers.any())).thenReturn(java.util.Set.of());
@@ -136,7 +136,7 @@ class TenantContextInterceptorTest {
         assertEquals(WORKSPACE_ID, TenantContext.getWorkspaceId());
     }
 
-    // ── PLAN-0608 T1.6 / review P1-5: the resolution source must be observable ──
+    // ── the resolution source must be observable ──
     @Test
     void headerSourceIsRecorded() throws Exception {
         assertTrue(interceptor.preHandle(request("POST", "/api/v1/sessions", WORKSPACE_ID),
@@ -178,10 +178,9 @@ class TenantContextInterceptorTest {
     }
 
     /**
-     * PLAN-0580 V4.1 / round-1 F8: a token whose epoch no longer matches the row
-     * must not write the tenant context — including on {@code isTenantExempt}
-     * paths ({@code /api/v1/auth/**}), where userId/userRole used to be written
-     * before the exemption was evaluated.
+     * A token whose epoch no longer matches the row must not write the tenant context —
+     * including on {@code isTenantExempt} paths ({@code /api/v1/auth/**}), where the
+     * exemption is evaluated before any userId/userRole write.
      */
     @Test
     void staleEpochDoesNotWriteTenantContextOnExemptPath() throws Exception {

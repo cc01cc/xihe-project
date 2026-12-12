@@ -199,7 +199,7 @@ class InternalTokenFilterTest {
         verify(chain).doFilter(request, response);
     }
 
-    // ---- task-1231: per-run credential channel --------------------------------------------------
+    // ---- per-run credential channel -------------------------------------------------------------
 
     @Test
     void validRunTokenAuthenticatesAsThatRun() throws Exception {

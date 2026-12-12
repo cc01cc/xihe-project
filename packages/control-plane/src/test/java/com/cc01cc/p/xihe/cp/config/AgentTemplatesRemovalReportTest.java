@@ -30,11 +30,10 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * task-1923: the retired Agent-template document keys are gone, not silently accepted.
+ * The Agent-template document keys are not accepted by the write face.
  *
- * <p>The old task-207 removal receipt is deliberately retired with the write face: a caller that
- * still sends {@code presets} or {@code templates} must get an explicit 410 and must not have any
- * other key in the same body written. Import drops the retired keys with a warning, and export
+ * <p>A caller that still sends {@code presets} or {@code templates} gets an explicit 410, and no
+ * other key in the same body is written. Import drops those keys with a warning, and export
  * never re-emits them.</p>
  */
 class AgentTemplatesRemovalReportTest extends AbstractReusableIntegrationTest {

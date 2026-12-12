@@ -24,14 +24,14 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * PLAN-0773 M1-6 (task-260): both halves of the org-unit seed, on a real PostgreSQL database.
+ * Both halves of the org-unit seed, on a real PostgreSQL database.
  *
- * <p>The card was opened because the real {@code /members} page said 「无法查看组织单元」. The root
+ * <p>The real {@code /members} page reported that it could not read the org units. The root
  * cause was two missing rows, and each is asserted separately here because fixing either one alone
  * leaves the page empty:</p>
  *
  * <ol>
- *   <li><b>V167's root unit</b> — asserted through startup, not through Flyway: this class extends
+ *   <li><b>The seeded root unit</b> — asserted through startup, not through Flyway: this class extends
  *       {@link AbstractIntegrationTest}, whose database is a clone of the migrated template, so
  *       "the migration ran" is not what is being claimed. What is claimed is that a database
  *       that went through the whole chain <i>and then booted the application</i> has a root.</li>
@@ -42,7 +42,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  *
  * <p>The two halves are pinned to each other: the unit id asserted here is
  * {@link DataSeeder#ROOT_ORG_UNIT_ID}, the constant the seeder queries by, and the unit it finds
- * must be the one V167 wrote. A test that asserted only "some root exists" would pass while the
+ * must be the one the migration wrote. A test that asserted only "some root exists" would pass while the
  * seeder placed the admin somewhere the migration never created.</p>
  *
  * <p><b>Re-runnability is part of the assertion, not a bonus</b>: {@code run()} is what a restart
@@ -54,9 +54,9 @@ class OrgUnitRootSeedIntegrationTest extends AbstractIntegrationTest {
 
     private static final String ROOT_NAME = "默认组织";
     private static final String ORG_UNITS = "/api/v1/org-units";
-    /** V167's ltree path for the root; the user-created unit below hangs off it (D-1116). */
+    /** The seeded ltree path for the root; the user-created unit below hangs off it. */
     private static final String ROOT_PATH = "000000000000400080000000000000e1";
-    /** task-1909/V275 inserted the central group between the root and the two V181 groups. */
+    /** The central group sits between the root and the two groups below it. */
     private static final String CENTRAL_ORG_UNIT_ID = "00000000-0000-4000-8000-0000000000e4";
     private static final String CENTRAL_LABEL = "000000000000400080000000000000e4";
 
@@ -120,11 +120,10 @@ class OrgUnitRootSeedIntegrationTest extends AbstractIntegrationTest {
     }
 
     /**
-     * DSD-1513 changed this case's answer. The old assertion —「exactly one node, hasChildren=false」—
-     * was the correct fact while V167 was the whole org seed; V181 now hangs two groups under the
-     * root, so the same request returns the root <em>with</em> children. Keeping the old numbers
-     * would have made the tree look unseeded again, which is exactly the bug this class was opened
-     * for (task-260), so the assertion moves to the decided shape instead of being deleted.
+     * The seeded tree hangs two groups under the root, so the same request returns the root
+     * <em>with</em> children. Asserting "exactly one node, hasChildren=false" would make a
+     * correctly seeded tree look unseeded — the very symptom this class exists to catch — so the
+     * assertion pins the current shape instead.
      */
     @Test
     void theAdminSeesTheRootOverHttpInsteadOfAnEmptyTree() {
@@ -149,9 +148,9 @@ class OrgUnitRootSeedIntegrationTest extends AbstractIntegrationTest {
     }
 
     /**
-     * The lazy second level, i.e. what {@code hasChildren=true} promises. After task-1909/V275 the
-     * chain is root -> 中枢组 (depth 1) -> 负责人组 / 执行组 (depth 2, siblings). Each level is asked
-     * separately and each answer is asserted by name.
+     * The lazy second level, i.e. what {@code hasChildren=true} promises. The chain is
+     * root -> central group (depth 1) -> owner group / execution group (depth 2, siblings). Each
+     * level is asked separately and each answer is asserted by name.
      *
      * <p>Assertions are looked up <b>by name</b>, not by position: {@code findChildren} orders by
      * {@code name, id} under the database collation, and asserting a zh name order would pin a
@@ -194,7 +193,7 @@ class OrgUnitRootSeedIntegrationTest extends AbstractIntegrationTest {
     }
 
     /**
-     * DSD-1520 D3(c): the seeded names are translatable at the READ FACE, and the wire response stays
+     * The seeded names are translatable at the READ FACE, and the wire response stays
      * one string. This is the pg-lane proof that the locale plumbing is actually wired to the org tree
      * rather than merely compiled: the en label comes from {@code config/OrgUnitNameKeys}, the stored
      * zh literal stays untouched in the row, and a user-created unit (no key) is never translated.
@@ -206,8 +205,8 @@ class OrgUnitRootSeedIntegrationTest extends AbstractIntegrationTest {
                 HttpMethod.GET, new HttpEntity<>(adminHeaders()), Map.class);
         assertEquals(HttpStatus.OK, en.getStatusCode());
         List<Map<String, Object>> nodes = (List<Map<String, Object>>) en.getBody().get("nodes");
-        // task-1909/V275 inserted 中枢组 between the root and the two V181 groups, so the first
-        // child is now the central group, and it is translated by the same name_key mechanism.
+        // The central group sits between the root and the two groups below it, so the first
+        // child is the central group, and it is translated by the same name_key mechanism.
         assertEquals(List.of("Central group"), nodes.stream()
                 .map(node -> (String) node.get("name")).toList(),
                 "en-US must translate the seeded central group through its name_key");
@@ -228,7 +227,7 @@ class OrgUnitRootSeedIntegrationTest extends AbstractIntegrationTest {
                 String.class),
                 "translation happens on the way out only: the stored name is still the zh literal");
 
-        // A unit a user created has no row-level key by construction (V181 writes keys only for the
+        // A unit a user created has no row-level key by construction (the seed writes keys only for the
         // three sentinels), so an en-US request must still answer with the stored name. Inserted
         // straight into the table on purpose: the claim is about the READ face's fallback, not about
         // the write face's authorization, and routing through POST would drag MANAGE_ORG_UNITS into
@@ -264,7 +263,7 @@ class OrgUnitRootSeedIntegrationTest extends AbstractIntegrationTest {
     void aCallerWithoutTheReadAtomNeverSeesTheSameTree() {
         ResponseEntity<Map> list = restClient.exchange(
                 url(ORG_UNITS), HttpMethod.GET, new HttpEntity<>(nonMemberHeaders()), Map.class);
-        // V275 auto-places accounts in the default tree, so the caller is a member but does not
+        // The seed auto-places accounts in the default tree, so the caller is a member but does not
         // hold READ_ORG_UNIT_MEMBERS; the negative now closes with 403 instead of "no membership".
         assertEquals(HttpStatus.FORBIDDEN, list.getStatusCode());
         assertEquals("FORBIDDEN", list.getBody().get("code"));

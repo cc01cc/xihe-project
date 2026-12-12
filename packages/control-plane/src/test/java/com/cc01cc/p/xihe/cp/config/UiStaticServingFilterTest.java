@@ -23,7 +23,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * PLAN-0632 D32-06 / M2-3: the three behaviours the same-origin static serving must never lose.
+ * The three behaviours the same-origin static serving must never lose.
  *
  * <ol>
  *   <li><b>Off means off.</b> With no {@code cp.ui.static-root} the filter is a pure pass-through —
@@ -41,7 +41,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  *
  * <p>Deliberately a plain unit test: the filter's contract is "which chain gets the request", so it
  * is asserted without Spring, PostgreSQL or a servlet container. The end-to-end wiring (property →
- * bean → real HTTP) is covered by the installer smoke (M2-3 evidence) and by {@code ui-static}
+ * bean → real HTTP) is covered by the installer smoke and by {@code ui-static}
  * launcher phase, which fails when the CP answers {@code /} with anything but 200.</p>
  */
 class UiStaticServingFilterTest {

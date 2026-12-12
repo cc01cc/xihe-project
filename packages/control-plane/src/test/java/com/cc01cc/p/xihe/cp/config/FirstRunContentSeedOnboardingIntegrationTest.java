@@ -36,7 +36,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * task-18 J1/J5: the first-run content seed must land on the <b>real first-install path</b> — an
+ * The first-run content seed must land on the <b>real first-install path</b> — an
  * empty instance whose first account is created by the onboarding
  * {@code POST /api/v1/auth/register} — and not only through {@code DataSeeder}'s seeded-admin branch.
  *
@@ -47,13 +47,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * trigger bound to the real register request ({@link FirstRunContentSeedRequestFilter} ->
  * {@link FirstRunContentSeedTrigger}).</p>
  *
- * <p>D-1912 (task-725) supersedes the old "fresh onboarding account is USER tier only" premise:
- * the first account now claims {@code instance_owner} and receives SUPER_ADMIN <b>before</b> the
+ * <p>The first account claims {@code instance_owner} and receives SUPER_ADMIN <b>before</b> the
  * first-run content trigger runs. The seeder's owner gate therefore passes and the declared
  * instance-layer default set must be created; every row stays credential-less and {@code UNVERIFIED}
- * and is never claimed as a verified provider (task-963).</p>
+ * and is never claimed as a verified provider.</p>
  *
- * <p>The three readings J5 asks for are in one method, in the card's order: the full first install,
+ * <p>The three readings are in one method, in order: the full first install,
  * the second login/registration inserting nothing, and the three subjects landing on the catalog
  * default {@code deepseek/deepseek-flash} instead of the retired "待绑定" reading.</p>
  */
@@ -64,7 +63,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class FirstRunContentSeedOnboardingIntegrationTest extends AbstractIntegrationTest {
 
     static {
-        // task-752: this class owns the "empty instance" premise. A reusable class may have installed
+        // This class owns the "empty instance" premise. A reusable class may have installed
         // a JVM-level snapshotSource (startup seeds) earlier in the same fork; ignore it for this class
         // so the database is cloned from the Flyway-only template instead of the seeded snapshot.
         TestDatabaseProvider.beginTemplateOnlyIsolation();
@@ -154,8 +153,8 @@ class FirstRunContentSeedOnboardingIntegrationTest extends AbstractIntegrationTe
                 Integer.class, first.getId().toString(), workspace.getId().toString()),
                 "the onboarding account owns the workspace it got by default");
 
-        // D-1912 (task-725): the first account claims instance_owner + SUPER_ADMIN on registration,
-        // so by the time the content trigger runs the owner gate passes. task-963: the expected count
+        // The first account claims instance_owner + SUPER_ADMIN on registration, so by the time
+        // the content trigger runs the owner gate passes. The expected count
         // is the seeder's declared default set, not a literal; every row must remain credential-less /
         // UNVERIFIED (no forged READY), and each provider must resolve in the catalog.
         assertEquals(FirstRunContentSeeder.SEED_CONNECTIONS.size(), count("provider_connections"),
@@ -190,7 +189,7 @@ class FirstRunContentSeedOnboardingIntegrationTest extends AbstractIntegrationTe
                 "the three first-run subjects are created by the onboarding account");
         for (AgentPrincipal subject : subjects) {
             assertEquals(first.getId().toString(), subject.getCreatedByUserId());
-            // task-1670 / task-1702: the shipped catalog declares DeepSeek's defaultModel, so the
+            // The shipped catalog declares DeepSeek's defaultModel, so the
             // onboarding lane must land on the same truth as the seeded-admin lane.
             assertEquals("deepseek", subject.getDefaultModelProvider(),
                     "the first seeded provider is DeepSeek");
@@ -277,7 +276,7 @@ class FirstRunContentSeedOnboardingIntegrationTest extends AbstractIntegrationTe
         return rows;
     }
 
-    /** task-963: the declared first-run default set, not a literal provider-name array. */
+    /** The declared first-run default set, not a literal provider-name array. */
     private static Set<String> seedProviderIds() {
         return FirstRunContentSeeder.SEED_CONNECTIONS.stream()
                 .map(FirstRunContentSeeder.SeedConnection::providerId)

@@ -14,7 +14,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * task-1668: the machine-readable credential is a delivery file below the existing data root.
+ * The machine-readable credential is a delivery file below the existing data root.
  * These cases pin the two easy regressions: adding a new environment variable, or reading the
  * credential from a second location that the launcher never writes.
  */

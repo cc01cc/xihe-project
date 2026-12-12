@@ -29,15 +29,15 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 /**
- * task-932 (D-1922 / 根源1): a default <b>set</b> is materialized, never read through.
+ * A default <b>set</b> is materialized, never read through.
  *
- * <p>The four readings the card demands, each against a real PostgreSQL database and the real
+ * <p>The four readings, each against a real PostgreSQL database and the real
  * creation path (not a hand-built fixture row):</p>
  * <ol>
  *   <li>creating a workspace writes {@code workspace_agents} rows with {@code cap_source='baseline'};</li>
  *   <li>re-running the pass never duplicates a row and never rewrites an existing local one;</li>
  *   <li>the reverse proof — editing the upper default leaves an already-created workspace untouched,
- *       while the next workspace is born with the new set;</li>
+ *       and the next workspace is born with the new set;</li>
  *   <li>a missing or disabled default principal is skipped with a WARN and the create still succeeds.</li>
  * </ol>
  *

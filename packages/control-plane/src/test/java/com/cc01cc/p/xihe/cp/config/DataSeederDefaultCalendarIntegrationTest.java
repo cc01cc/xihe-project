@@ -20,9 +20,9 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * task-2021 requirement 11: every creation path leaves the new principal with a default calendar.
+ * Every creation path leaves the new principal with a default calendar.
  *
- * <p>{@code V252} backfills only subjects that already existed at migration time. The seeded
+ * <p>The migration-time backfill covers only subjects that already existed. The seeded
  * administrator is the one creation path that runs <em>after</em> that migration on a fresh boot,
  * so this class asserts the boot itself, not a fixture that happens to look like it. The database
  * is a per-class clone of the migrated template plus the real {@code DataSeeder} run, and the

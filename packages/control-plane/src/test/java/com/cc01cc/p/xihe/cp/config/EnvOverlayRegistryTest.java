@@ -40,7 +40,7 @@ class EnvOverlayRegistryTest {
 
     @Test
     void activeOverrides_mapsJobTimeoutKeysFromEnv() {
-        // PLAN-0373 decision #7：job-policy 两键为注册表第二组成 overlap（装机注入类）。
+        // The two job-policy timeout keys are the registry's second overlap group (install-time injection).
         EnvOverlayRegistry registry = registryWith(Map.of(
             "XIHE_JOB_TIMEOUT_DEFAULT_SECS", "7200",
             "XIHE_JOB_TIMEOUT_MAX_SECS", "3600"));

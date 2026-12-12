@@ -12,14 +12,14 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 /**
- * PLAN-0610 W3-2a (round-4 handoff): the two "retryable database conflict" outcomes must not be
+ * The two "retryable database conflict" outcomes must not be
  * confused.
  *
  * <ul>
  *   <li>{@code 40P01 deadlock_detected} / {@code 40001 serialization_failure} — the transaction was
  *       aborted while the request is fine: {@code 409 CONCURRENT_MODIFICATION}, safe to retry.</li>
  *   <li>{@code 55P03 lock_not_available} — the lock wait exceeded {@code cp.lock-timeout-ms}:
- *       {@code 503 OPERATION_LOCK_TIMEOUT}, unchanged from PLAN-0346.</li>
+ *       {@code 503 OPERATION_LOCK_TIMEOUT}.</li>
  * </ul>
  *
  * <p>Both arrive as {@code PessimisticLockingFailureException} subclasses, so the resolution order
