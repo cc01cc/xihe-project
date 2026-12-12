@@ -2,9 +2,9 @@
 
 > 契约状态：`proposed`；实现状态：`partial`；Profile：`protocol`。
 > Owner：CP/Runtime/Agent 跨边界 owner。
-> 来源：PLAN-0385；PLAN-0408 承接 Session 派生状态事件；PLAN-0660 M5-B 承接用户问答；
-> task-1693 承接自动化事件；task-1721 收口七事件 wire、Action 与事务边界；
-> task-1715 承接 webhook.received（D-1981）。更新：2026-12-01。
+> 来源：；承接 Session 派生状态事件；-B 承接用户问答；
+> 承接自动化事件；收口七事件 wire、Action 与事务边界；
+> 承接 webhook.received。更新：2026-12-01。
 > 消费者：CP、UI、Agent、Runtime
 
 ## 1. Chat Session SSE
@@ -14,12 +14,12 @@
 本文冻结生命周期和 ownership：
 
 - 一个 `sessionId` **MUST** 只有一个 active emitter；新连接替换旧连接并递增 generation。
-- `POST /api/v1/chat` **MUST** 先通过 SSE subscription 与每会话 run 上限 gate（`maxConcurrentRunsPerSession`，默认 2；cap 满 → 409 `CHAT_IN_PROGRESS`，PLAN-0645），再持久化消息/run。
+- `POST /api/v1/chat` **MUST** 先通过 SSE subscription 与每会话 run 上限 gate（`maxConcurrentRunsPerSession`，默认 2；cap 满 → 409 `CHAT_IN_PROGRESS`），再持久化消息/run。
 - `done` **MUST** 只结束当前 ChatRun，不得关闭 Session SSE。
 - `heartbeat` 是 transport event，不得进入 UI MessagePart。
-- `derived_state_changed` 是 child terminal 提交后的 best-effort refresh hint，
+- `derived_state_changed` 是 child terminal 提交后的 best-effort refresh hint
   发送到**父 Session**的 SSE channel。
-  data JSON 恰好 `{sessionId,runId,state,at}` 四键；`sessionId/runId/state` 标识 child Run，
+  data JSON 恰好 `{sessionId,runId,state,at}` 四键；`sessionId/runId/state` 标识 child Run
   `at` 等于其 durable `chat_runs.terminal_at`。
   接收端只据此重新读取父 Session derived-state API。
   Inbox 是通知事实源，SSE 不承诺必达、replay 或与 DB 原子。
@@ -28,7 +28,7 @@
 - `requestId`、`runId`、`sessionId`、`workspaceId` 必须贯通日志、durable record 和 UI 本地视图；不得把 raw tool arguments 放入 approval event。
 - **`session_question_asked` 不是会话 SSE 事件**：它出现在 CP ↔ Agent 的内部流上，由 CP 消费后转成 durable 行 + 用户通道 hint，**不转发**给 `GET /api/v1/events`（见 §4）。
 
-## Context durable append（PLAN-0416）
+## Context durable append
 
 - caller 在首次 append 前生成稳定 `eventId`，复用现有 `context_events` UUID 主键；超时或响应丢失后重试沿用同一身份。同 owner/identity/content 返回原 sequence，owner 或内容冲突必须拒绝。
 - append 重试不重放 provider 请求或工具 dispatch，不增加第二套事件身份或持久化表。Context projection 和 UI 不应把同一逻辑事件显示两次。
@@ -56,9 +56,9 @@
 | Automation event | CP 领域服务或 Runtime ingress | `trigger_events` + `trigger_deliveries` | 固定 Action 执行器 |
 | Domain history / audit projection | CP domain services/Runtime callback | Owning ChatRun, Workspace Job, MCP invocation or Approval record; CP audit read model | UI audit、内部 trace |
 
-会话与用户通道的 wire schema 不在本文复制；自动化事件 wire 以 §5 为准。来源和语义冲突必须登记到 PLAN-0385 evidence。
+会话与用户通道的 wire schema 不在本文复制；自动化事件 wire 以 §5 为准。来源和语义冲突必须登记到 evidence。
 
-## 4. 用户问答事件（PLAN-0660 M5-B）
+## 4. 用户问答事件（-B）
 
 > 事件名以代码为准（`grep -n "session_question_asked\|user_question"`）。
 > **没有** `user_question_asked` / `user_question_answered` /
@@ -78,21 +78,21 @@
 1. **顺序 = durable 先、hint 后**：CP 先在同一事务里落 `user_questions` 行，再推 `user_question`。hint 是 fire-and-forget，推送失败只记日志，不回滚、不影响 Agent 的等待。
 2. **正文不出 CP**：问答正文只出现在 `session_question_asked` 与内部 respond wire。
    不写日志、审计或 problem detail，不进任何 SSE 公开载荷。
-   会话流里 grep 不到问题或回答正文（T5.11 判定）。
+   会话流里 grep 不到问题或回答正文（ 判定）。
 3. **结算不产生事件**：`answered`/`expired`/`cancelled` 不推新事件，也不重推 hint。
    作答方从 `POST /api/v1/user-questions/{id}/answer` 收敛，其他端重读投影
    （`spec/session/user-channel.md` §6a.4）。
 4. **被拒的提问没有事件**：relay 门拒绝只记 CP 日志，不落行、不推 hint。
-   UI 不会出现“卡片没有对应行”；子 run 上也不会发出该事件（T5.16）。
+   UI 不会出现“卡片没有对应行”；子 run 上也不会发出该事件。
 5. **通道无 replay**：用户通道没有 `Last-Event-ID` 语义，订阅晚于发送就丢 hint。
    重连是全新订阅；hint 只是 refresh 提示，事实源是用户问答读面与派生 `pendingCount`。
 6. 事件名集合封闭：用户通道只有 `connected` / `participant_notified` / `user_question` /
-   `announcement_changed` / `security_notice_created` 五个（`spec/session/user-channel.md` §4），
+   `announcement_changed` / `security_notice_created` 五个（`spec/session/user-channel.md` §4）
    内部 `wake_*` 名永不过该通道。
 
 ## 5. Automation event stream
 
-> 实现状态：八事件与固定 Action 已落地；task-1721 收口前七事件，task-1715 收口第八事件。
+> 实现状态：八事件与固定 Action 已落地；收口前七事件，收口第八事件。
 > 语言无关 canonical model、固定 catalog 与机器契约见 [`../events/README.md`](../events/README.md)。
 > 本节只保留当前 CP wire/实现映射；HTTP 订阅面以 OpenAPI 为准。
 > 当前 wire 的 `type`、`schemaVersion`、`eventKey` 对应 canonical
@@ -166,7 +166,7 @@
 | `workspace_task.completed` | `taskId,revision,completedAt,completedBy,ownerPrincipalId,refs` | `leaderAssigned,taskLeaderPrincipalId?` |
 | `webhook.received` | `externalEventId,receivedAt,contentType,bodySha256,body` | `—` |
 
-必填列来自 `TriggerValidation.requirePayloadShape`；publisher 追加列是当前实际写入，
+必填列来自 `TriggerValidation.requirePayloadShape`；publisher 追加列是当前实际写入
 消费方必须容忍额外字段。
 
 - `approval.requested` 的 actor 取产生审批的 run 主体，不是审批决定人。
@@ -208,14 +208,14 @@
 - Action 执行前按 owner 当前权限重新鉴权，不能信任订阅创建时的权限快照。
 - `notify_human` 收件人必须是 active human 且当前可读 source；不存在任意 userId 广播。
 
-源码事实修正：`notify_human` 以 `(delivery_id,recipient_user_id)` 唯一约束幂等，
+源码事实修正：`notify_human` 以 `(delivery_id,recipient_user_id)` 唯一约束幂等
 resultRef 为 `notification:<deliveryId>`。`automation:<deliveryId>` 只用于
 `wake_agent`、`start_agent_run`、`start_workspace_job` 的领域命令；不要把四者写成
 同一个落库键。
 
 ### 5.5 Action catalog v1
 
-固定 Action 共 5 个；automation 仅允许 4 个。`advise` 是 advice 通道，
+固定 Action 共 5 个；automation 仅允许 4 个。`advise` 是 advice 通道
 不进入 automation worker。
 
 | Action | handler | 允许事件 |
@@ -237,13 +237,13 @@ resultRef 为 `notification:<deliveryId>`。`automation:<deliveryId>` 只用于
 - `start_agent_run`：要求 `SPAWN_AGENT` 与会话准入；容量拒绝重试，目标消失 cancelled。
 - `start_workspace_job`：actionSpec `{command,args?,cwd?,timeoutSecs?,scope?}`；
   入口 `WorkspaceJobStartService.startForWorkspace`。
-- `start_workspace_job`：只允许 human owner；要求可访问 workspace、`EXEC`、
+- `start_workspace_job`：只允许 human owner；要求可访问 workspace、`EXEC`
   `USE_WORKSPACE_RUNTIME` 与 backend policy。
 - `start_workspace_job`：容量或 5xx 重试；参数、鉴权或 4xx 永久错误 dead-letter。
 - 三个命令型 Action 把 `automation:<deliveryId>` 传给领域命令；重放返回原 run 或 job。
 - `webhook.received` 只允许 `notify_human`、`start_agent_run`、`start_workspace_job`；
   `wake_agent` 与 `advise` 被拒绝。
-- actionSpec 上限以 `TriggerActionSpec` 与 OpenAPI 为准：prompt 20000、command 4096、
+- actionSpec 上限以 `TriggerActionSpec` 与 OpenAPI 为准：prompt 20000、command 4096
   cwd 1024、args 128 项且单项 4096、timeoutSecs 1..86400、scope 为 `run|session|workspace`。
 - 订阅 HTTP 面为 `GET/POST /api/v1/workspaces/{workspaceId}/automation/subscriptions`
   与 `PATCH/DELETE /api/v1/workspaces/{workspaceId}/automation/subscriptions/{id}`。
@@ -253,7 +253,7 @@ resultRef 为 `notification:<deliveryId>`。`automation:<deliveryId>` 只用于
 
 - `approval.requested`：`ApprovalService.recordPending`（`@Transactional`）在 pending 行保存后发布；
   事件失败回滚 pending 与 history；重复 requestId 返回原行，不补第二条事件。
-- `chat.run.terminal`：`ChatRunTerminalService.terminalize`（`REQUIRES_NEW`）在 CAS 成功后、
+- `chat.run.terminal`：`ChatRunTerminalService.terminalize`（`REQUIRES_NEW`）在 CAS 成功后
   同一事务发布；事件失败回滚终态与 history；进程内终态通知仍在提交后单独发送。
 - `job.terminal`：`JobStateService.applyIncoming` 在持有行锁的 Job 事务内、首次非终态到终态时发布；
   事件失败回滚 Job 与 history；后续补字段不重发。
@@ -292,7 +292,7 @@ resultRef 为 `notification:<deliveryId>`。`automation:<deliveryId>` 只用于
 
 ### 5.8 与 OpenAPI 和 inventory 对齐
 
-- OpenAPI `AutomationSubscriptionCreateRequest.eventType` 只列七个 automation 事件，
+- OpenAPI `AutomationSubscriptionCreateRequest.eventType` 只列七个 automation 事件
   不含 `approval.requested`；后者由 hooks 投影为 advice 订阅。
 - 八个事件的 wire 与 payload 以本节为准；OpenAPI 冻结订阅管理、webhook ingress 与 Runtime ingress 的 HTTP 面。
 - Runtime ingress `POST /internal/v1/runtime/workspaces/{workspaceId}/events` 的

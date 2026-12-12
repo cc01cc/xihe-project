@@ -1,16 +1,16 @@
-# 多语言 CP conformance runner 研究（task-1792）
+# 多语言 CP conformance runner 研究
 
 > 结论先行：现有 Go `authconformance` 已具备统一 runner 的核心骨架，可直接扩展为
 > `run-a03-conformance` 的语义；HTTP、RAG、event 三类夹具格式尚未统一，不能宣称已有
-> 一套跨语言 runner。研究期建议「一个 manifest + 分域 executor + 显式 SKIP」，
+> 一套跨语言 runner。研究期建议「一个 manifest + 分域 executor + 显式 SKIP」
 > 不接生产门，不 dual-write。
 
 ## 1. 盘点范围
 
 - 冻结基线：A03 `1d6c0d0eb48458138963d481b5112d85c6454f76`。
-- 只读核对：`packages/control-plane-go/`、`packages/control-plane-moonbit/`、
+- 只读核对：`packages/control-plane-go/`、`packages/control-plane-moonbit/`
   `spec/` 与 `docs/research/`。
-- 工作树含他人 scratchpad 与 UI WIP；本轮未改 `packages/control-plane/**`、
+- 工作树含他人 scratchpad 与 UI WIP；本轮未改 `packages/control-plane/**`
   `packages/agent/**`、`packages/ui/**`、`packages/runtime/**`、`packages/pkg/**`。
 
 ## 2. 可复用能力
@@ -41,9 +41,9 @@ fixtureCases=60 probes=1 pass=58 knownGap=3 fail=0
 `conformance/results/auth-policy.json` 冻结了每例结果与 fixture SHA-256；
 `verify.mjs` 报告版本 1、JWT 26、BCrypt 12、Atom 22。
 
-`go test ./...` 本轮通过；`internal/httpapi` 与 `internal/buildinfo` 为
+`go test./...` 本轮通过；`internal/httpapi` 与 `internal/buildinfo` 为
 `ok (cached)`，`cmd/*` 与 `internal/openapi` 为 `[no test files]`。
-`go vet ./...` 本轮 exit 0。
+`go vet./...` 本轮 exit 0。
 
 ### 2.2 Java 与 Node 实测
 
@@ -94,14 +94,14 @@ MoonBit 当前只有纯模型，不能把 `SKIP` 当 `PASS`。本轮没有创建
 
 ## 3. 缺口
 
-1. **入口不统一**：Go auth 用 `authconformance`，HTTP 用 `internal/conformance`，
+1. **入口不统一**：Go auth 用 `authconformance`，HTTP 用 `internal/conformance`
    MoonBit 用 PowerShell `smoke.ps1`，RAG/event 只有 Node `verify.mjs`。
 2. **fixture 格式不统一**：auth-policy 是 `manifest.json + 三份向量`；
    HTTP 是 `version + cases`；RAG 是 `rag-seed.json`；event 是
    `AsyncAPI + JSON Schema + fixtures/manifest.json`。没有共同顶层描述。
 3. **SKIP 语义缺失**：MoonBit 尚未实现 JWT/RAG/event；当前 smoke 只测 HTTP。
    没有显式 `SKIP` 结果，无法把「MVP 未实现」和「已实现但失败」区分。
-4. **状态轴未统一**：`auth-policy` 有 PASS/KNOWN_GAP/FAIL，
+4. **状态轴未统一**：`auth-policy` 有 PASS/KNOWN_GAP/FAIL
    HTTP runner 只有 PASS/FAIL，MoonBit 有 PASS/FAIL/negatives。
    没有统一的 `SKIP` 与 `NOT_IMPLEMENTED`。
 5. **RAG fixture 不是可执行 runner**：`seed.sql` 只面向隔离 PostgreSQL；
@@ -112,7 +112,7 @@ MoonBit 当前只有纯模型，不能把 `SKIP` 当 `PASS`。本轮没有创建
    自 `1c2a06d95` 起固定为
    `002a9c94c0565b5db18127103553bc1f073986fcc88f30bea4fb195917f82ef6`。
    HEAD `spec/protocol/http/openapi.yaml` 的 LF 规范化 SHA-256 是
-   `066ad6560632ee489c19f6c4342789528d80ac4fa4d7772d324f2c7a7f44efdd`，
+   `066ad6560632ee489c19f6c4342789528d80ac4fa4d7772d324f2c7a7f44efdd`
    两者不一致；工作树 raw SHA-256 为
    `4BB4CA89033935A8ADAF1ADD1D5E778A31A707799434335C9FEFC3B1D00E1F09`。
    `internal/openapi/api.gen.go` 不含 scratchpad 路由；
@@ -192,7 +192,7 @@ id, domain, status, expected, actual, detail, durationMs
 - runner 输出写到各包 `conformance/results/`，不得进入安装器。
 - 每次读数区分「设计」「已落地」「未验证」。
 
-### 4.5 raw 结果入库口径（task-1976）
+### 4.5 raw 结果入库口径
 
 可复核的机器结果按精确路径入库：
 
@@ -206,7 +206,7 @@ id, domain, status, expected, actual, detail, durationMs
 - `*.jsonl`（当前是原始测试流，不是结构化结果清单）
 
 `.gitignore` 为两个 raw 域的 JSON 增加后缀级放行，并只在这两个域忽略
-`*.jsonl`；`*.log`、`tmp/`、`*.tmp` 的既有限制不变。若未来父目录被忽略，
+`*.jsonl`；`*.log`、`tmp/`、`*.tmp` 的既有限制不变。若未来父目录被忽略
 必须先为该父目录增加放行，再用 `git check-ignore -v` 验证子文件。
 本条目不改变 Go/MoonBit 代码，也不把研究轨接入 MVP 关键路径。
 
@@ -219,7 +219,7 @@ id, domain, status, expected, actual, detail, durationMs
 3. Java 侧复用现有 4 个测试，输出 per-case JSON；不改生产测试栈。
 4. MoonBit 在 `conformance/results/` 写 `SKIP` 表，先覆盖
    `auth-policy`、`rag`、`event`，再逐步实现只读切片。
-5. RAG 与 event 分别做独立 executor；RAG 必须用隔离库，
+5. RAG 与 event 分别做独立 executor；RAG 必须用隔离库
    event 先做 schema + dedupe，再做 outbox。
 
 ## 6. 本轮结论

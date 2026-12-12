@@ -8,7 +8,7 @@
 
 ## 1. 范围与权威
 
-本目录冻结 `Event -> Subscription -> Handler -> Action` 的语言无关模型、
+本目录冻结 `Event -> Subscription -> Handler -> Action` 的语言无关模型
 固定事件目录、两套投递语义和机器可读契约。
 
 - 本文是本目录的规范正文；AsyncAPI、JSON Schema 与 fixtures 是同一契约的机器表达。
@@ -70,7 +70,7 @@
 
 - `origin.kind` 封闭为 `control_plane`、`runtime`、`agent`、`scheduler`、`calendar`、`webhook`。
 - `actor.kind=user/agent` 时 `actor.id` 是 principal id；`system` 时是 producer 名。
-- `subject.type` 封闭为 `approval_request`、`chat_run`、`workspace_job`、`file`、`schedule`、
+- `subject.type` 封闭为 `approval_request`、`chat_run`、`workspace_job`、`file`、`schedule`
   `calendar_event`、`workspace_task`、`webhook_receipt`。
 - `refs[].type` 封闭为 catalog 声明的引用类型；无值时为 `[]`。
 - envelope 与 payload 都必须 `additionalProperties=false`；新增字段属于契约变更。
@@ -104,7 +104,7 @@
 
 ## 6. Subscription
 
-Subscription 的必填身份为 `subscriptionId`、`workspaceId`、`owner`、`eventTypes`、`handler`、
+Subscription 的必填身份为 `subscriptionId`、`workspaceId`、`owner`、`eventTypes`、`handler`
 `action`、`enabled`、`revision` 与 `enabledSince`。
 
 - `owner` 只允许 active `user` 或 `agent` principal；执行权限不得使用创建时快照。
@@ -172,7 +172,7 @@ automation 使用 durable outbox / consumer record，不以进程内 after-commi
 - `eventId` 是事实身份，`dedupeKey` 是事件去重键；重复 dedupeKey 返回原 eventId。
 - `(dedupeKey, subscriptionId)` 唯一决定一次副作用；重复投递只允许一个成功结果。
 - 至少一次投递；瞬时错误重试，永久错误 dead-letter。
-- 默认最多 8 次尝试，2 秒起指数退避，封顶 300 秒；每次写 `attempts`、`lastError`、
+- 默认最多 8 次尝试，2 秒起指数退避，封顶 300 秒；每次写 `attempts`、`lastError`
   `nextAttemptAt` 与 `deadLetterAt`。
 - worker 在 claim 后重放必须复用同一 `deliveryId`；lease 过期回到可 claim 状态。
 - `notify_human` 以 `(deliveryId,recipient)` 唯一约束保证不会重复通知。

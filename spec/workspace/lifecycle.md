@@ -4,7 +4,7 @@
 > 实现状态：`partial`  
 > Owner：CP Workspace + Runtime lifecycle  
 > 消费者：Session、UI、Agent、Runtime、Security  
-> 来源：PLAN-0389、PLAN-0345、DEV-015、DEV-017  
+> 来源：DEV-015、DEV-017  
 > 更新日期：2026-09-21
 
 ## 分层
@@ -41,6 +41,6 @@ CP/UI 可有状态映射层（projection state）：`materializing` 对应 Runti
 
 ## 验证映射
 
-- 当前事实：PLAN-0389 `evidence/current-state.md`、`owner-matrix.md`。
-- Session 边界：`spec/session/chat-session.md`、PLAN-0387。
-- 真实 lifecycle/recovery：PLAN-0389 T3/V7，尚未完成。
+- 当前事实：`evidence/current-state.md`、`owner-matrix.md`。
+- Session 边界：`spec/session/chat-session.md`、。
+- 真实 lifecycle/recovery：/V7，尚未完成。

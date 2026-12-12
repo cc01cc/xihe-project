@@ -1,7 +1,7 @@
 # 共享任务板与 steer 通道（team-tasks / steers）
 
-两张面：**读** = 任务板只读投影，**写** = steer 复用既有 Follow-up 队列。
-本文件是这两张面的词汇与语义权威；`spec/protocol/http/openapi.yaml` 与 `docs/api/inventory.md` 同批登记，
+两张面：**读**= 任务板只读投影，**写** = steer 复用既有 Follow-up 队列。
+本文件是这两张面的词汇与语义权威；`spec/protocol/http/openapi.yaml` 与 `docs/api/inventory.md` 同批登记
 路由的机器判据在 CP 侧（`RouteContractParityTest`）。
 
 ## 1 任务板读面（GET /api/v1/sessions/{sessionId}/team-tasks）
@@ -22,21 +22,21 @@
    - `writeScopeWarnings` = 与本行 `writeScopes` 有路径前缀重叠的**非终态**行，文案带 `task-<n>`。
    `writeScopes` **原文不出服务端**（投影里只有派生 warning）——advisory 面的存储形态不是 wire 契约。
 6. **无分页**（MVP 单投影全量，最多数百行）。加页是新增面，不是本批留白。
-7. **不引入 `team_id`（task-1880）**。团队 = 以 root session 为根的 session tree；同一棵树用
+7. **不引入 `team_id`**。团队 = 以 root session 为根的 session tree；同一棵树用
    `DelegationChainWalker` 的 root 判定，spawn 复用、delegation budget 与任务板共享这一事实。
    跨子会话通信走独立的 inter-session message，不并入任务板，也不把 handoff 扩成通用消息。
    Agent 读写面走 `GET/POST /internal/v1/chat/runs/{runId}/inter-session-messages`
-   （显式拉入为 `POST .../{messageId}/inject`）；由 run、workspace、owner 与 root tree 校验，
+   （显式拉入为 `POST.../{messageId}/inject`）；由 run、workspace、owner 与 root tree 校验
    目标 Session 必须对当前用户可读。本批不新增 `/api/v1/sessions/**` 的消息读写路由。
 
 ## 2 任务写面（agent 工具 `team_task_create` / `list` / `get` / `update`）
 
 1. **一个原子四个面**：全部映射 `TEAM_TASK_MANAGE`（`ToolFaceRegistry`），**不进**
-   `AGENT_FORBIDDEN_ATOMS`（teammate 是 agent principal，claim/complete 是它的本职，
+   `AGENT_FORBIDDEN_ATOMS`（teammate 是 agent principal，claim/complete 是它的本职
    MANAGE_SKILL_LIBRARY N5-N9 先例）。
 2. **advisory CAS**：每次变更带 `expectedRevision`，落库是 `WHERE revision = :expected` 的守卫更新；
    0 行受影响则 `409 TEAM_TASK_CONFLICT`（行是裁判，不信调用方的读快照）。`revision` 单调 +1。
-3. **没有租约、没有过期**（bl-354：不做 leased claim 形状）。claim 只在「行未被占」时成立。
+3. **没有租约、没有过期**(不做 leased claim 形状）。claim 只在「行未被占」时成立。
 4. **行本地授权**（原子之外的第二层，都是关系判定，不做角色名特判）：
    - `claim`：行必须未被占；
    - `complete` / `reopen` / `move` / `update_details`：调用者会话**就是** owner；
@@ -48,13 +48,13 @@
 
 ## 3 steer 通道（POST /api/v1/sessions/{childSessionId}/steers）
 
-1. **复用，不另建队列**（默认③）：steer 就是 child 会话 V49 队列里的一个普通 item，
-   归因靠 V173 两列（`source_kind='agent_steer'` + `from_session_id` = 树根会话）。容量、准入、
+1. **复用，不另建队列**（默认③）：steer 就是 child 会话 V49 队列里的一个普通 item
+   归因靠 V173 两列（`source_kind='agent_steer'` + `from_session_id` = 树根会话）。容量、准入
    结算、重启恢复、唤醒事件全部沿用既有实现 —— 只有一个写点（两处各造一半会直接分叉）。
 2. **非抢占**：在途 child run 让队首 ineligible（既有 `anchor_not_terminal`），所以 steer 在
    **下一个 admission 边界**送达。它是「迟一点送达的持久指令」，**不是中断信号**；按中断理解
    会等一个永不到来的 abort。
-3. **归因必须在列，不能在 content**：admission 会 `setContent(null)`（FollowUpQueueService），
+3. **归因必须在列，不能在 content**：admission 会 `setContent(null)`（FollowUpQueueService）
    把来源塞进正文等于重启/准入后必丢。这是本批的硬判据。
 4. **`null` = 无归因**：`source_kind` 可空、无 DEFAULT、零回填；人类 follow-up 与所有存量行都是
    `NULL`。「无归因不渲染徽标」，客户端**不得**把 null 替换成 `human`（DEV-032）。
@@ -65,7 +65,7 @@
    顺序是「先授权后队列形状」，否则错误码会变成「这个 child 忙不忙 / 满没满」的探针。
 7. **`expectedRevision` = advisory-only**：随 item 持久化并回显（V173 专列
    `expected_revision`），**不作 CAS 闸门**。给队列加全局 revision 是新机制（膨胀门不过）；要防
-   陈旧插话属独立裁定，不在本批默认内。**不许塞进 `tool_timeouts`**：那是「工具名 → 秒数」的表，
+   陈旧插话属独立裁定，不在本批默认内。**不许塞进 `tool_timeouts`**：那是「工具名 → 秒数」的表
    admission 真会按工具名读它，把无关整数塞进去等于伪造一个叫 `expectedRevision` 的工具。
 8. **幂等**：`Idempotency-Key` 必填 1..128；首次 `202`、同键同文 `200` 且**不重复写**（不重盖归
    因、不再记审计）。同键异文 `409 IDEMPOTENCY_KEY_REUSED`。
@@ -81,7 +81,7 @@
 ## 5 承接与验证
 
 - 实现：板/原子面（迁移 V172）、steer/归因面（迁移 V173）。
-- 迁移号取号三查与登记见 `internal/A03-xihe/docs/migration-numbers.md` §0/§4。
+- 迁移号取号三查与登记见 `私有 evidence（未随仓库发布）` §0/§4。
 - L0：`TeamTaskServiceTest` / `TeamTaskControllerTest` / `TeamTasksMigrationTest` /
   `SteerServiceTest` / `FollowUpItemSourceMigrationTest` + CP 四门
   （`RouteContractParityTest` / `DefaultSetAtomMatrixTest` / `PermissionAtomLabelsTest` /

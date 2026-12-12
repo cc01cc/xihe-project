@@ -2,11 +2,11 @@
 
 > 契约状态：`proposed`；实现状态：`partial`。
 > 拓扑、Windows 一次性执行、Job 引擎、`root + access` 双隔离、MXC Rust SDK 与 IsolationSession PTY 已落地
-> （PLAN-0379/0393/0394/0395/0397、D-1982/task-1723、D-1985/task-1726）。
+> 。
 > release/resume 与 Docker Job adapter 未完成。
 > Profile：`architecture`；Owner：Runtime owner；
 > 消费者：CP Workspace/Job owner、Agent tool path、UI Workspace、Security capability owner、审查者；
-> 来源：PLAN-0389（用户指示补充）；更新：2026-12-01。
+> 来源：（用户指示补充）；更新：2026-12-01。
 > 跨域持久状态、所有权与生命周期矩阵见 [mvp-state-ownership.md](mvp-state-ownership.md)。
 
 ## 1. 范围
@@ -60,7 +60,7 @@ flowchart LR
 读图结论与适用边界：
 
 - 控制面（CP）与执行面（Runtime）均为宿主机原生进程，UI 只连 CP；PostgreSQL 经 Docker 运行且只由 CP 访问，Runtime 不触达数据库。
-- 图中的 CP/Agent/Runtime 语言标注描述当前参考实现；协议边界仍以 `spec/` 为准，
+- 图中的 CP/Agent/Runtime 语言标注描述当前参考实现；协议边界仍以 `spec/` 为准
   Go/MoonBit CP 是部分研究轨，不改变本拓扑的通信契约。
 - 每个 Workspace 对应一个由 `executionMode` 选定的 Sandbox 执行实体：
   `docker` 是容器，`windows-mxc` 是宿主侧 MXC `ProcessContainer`，`windows-host` 是宿主裸进程。
@@ -127,9 +127,9 @@ flowchart TB
 读图结论与适用边界：
 
 - `executionMode` 决定执行实体；通道决定一次操作如何进出执行实体。
-  Docker backend 支持三条通道；host/MXC 的 stdio MCP 是宿主进程（D-1983），不走 Docker `exec attach`。
+  Docker backend 支持三条通道；host/MXC 的 stdio MCP 是宿主进程，不走 Docker `exec attach`。
   `session` 仍是可选能力，缺失时按 `UNSUPPORTED` 显式返回。
-- MXC 与宿主执行均已支持一次性命令与后台 Job（Job Object 归属、kill-on-close、有界输出、取消确认，PLAN-0393/0397）；`windows-host` 直接在宿主产生裸进程，不经过任何收容。
+- MXC 与宿主执行均已支持一次性命令与后台 Job（Job Object 归属、kill-on-close、有界输出、取消确认）；`windows-host` 直接在宿主产生裸进程，不经过任何收容。
 
 执行通道语义：
 
@@ -153,23 +153,23 @@ Sandbox 容器隔离基线（Docker backend 当前事实）：workspace 目录 b
 
 条款：
 
-- `windows-host/unrestricted` **MUST** 由用户显式选择，**MUST NOT** 由 Docker/MXC 失败自动触发；且必须有权限、确认、审计、超时与取消。
+- `windows-host/unrestricted` **MUST**由用户显式选择，**MUST NOT** 由 Docker/MXC 失败自动触发；且必须有权限、确认、审计、超时与取消。
 - `windows-mxc` **MUST** 对 policy 与 UI 消费者可见 experimental 状态；能力缺失显式 `UNSUPPORTED` 并给出 reason。
 - `windows-mxc` 的 `ProcessContainer` 路径授权与 `IsolationSession` 的独立 OS 账户是两档不重叠能力，均已接线。
   `IsolationSession` 拒绝全部 `policy.filesystem`，其 Windows agent user 与 XH 成员没有映射；
-  不得把任一档写成「路径级授权 + 独立 OS 身份」的单一 backend（D-1984/D-1985）。
+  不得把任一档写成「路径级授权 + 独立 OS 身份」的单一 backend。
 - 缺能力、探测失败、未知 Workspace **MUST** fail-closed；禁止静默 fallback 到其他 backend 或只读降级。
 - Windows 进程收容机制与进程树不变式（Job Object 回收归引擎、无 PID namespace、超时/取消/父退出清空整树）见 `spec/workspace/sandbox-backend.md`「Windows 进程收容与进程树语义」；Job 生命周期与恢复语义见 `spec/workspace/execution-job.md`。
-- 执行模式切换（MXC ↔ 宿主）复用既有 Workspace generation/operation identity；切换时旧模式的 Job 与在飞一次性执行由 Runtime 引擎终止，CP 侧另有 `WORKSPACE_BUSY` 门禁（PLAN-0379 T3.5）。
+- 执行模式切换（MXC ↔ 宿主）复用既有 Workspace generation/operation identity；切换时旧模式的 Job 与在飞一次性执行由 Runtime 引擎终止，CP 侧另有 `WORKSPACE_BUSY` 门禁。
 
 ## 7. 当前实现差距
 
 - 部分REST 文件操作仍直连 host filesystem（未统一走 executor router），已登记 Runtime 技术债（A03 AGENTS Known Issues）。
-- CP `Workspace.hostPath` 原值持久化与「CP 保存逻辑 binding、Runtime 保存 canonical path」目标存在 drift（PLAN-0389 `evidence/current-state.md`）。
+- CP `Workspace.hostPath` 原值持久化与「CP 保存逻辑 binding、Runtime 保存 canonical path」目标存在 drift（ `evidence/current-state.md`）。
 - `ensure/destroy` 接缝当前位于 WorkspaceManager/WorkspaceRegistry 双路径，收敛由后续生命周期专项承接（DEV-031 §1）。
-- `windows-mxc` / `windows-host` backend 实现与真实运行证据已落地（PLAN-0379 一次性执行 + 0393 Job 引擎 + 0394/0395 adapter + 0397 one-shot 收敛；10 条 conformance 两适配器 10/10，浏览器证据见 0396）。
-- MXC Rust SDK、官方 PTY（`spawn_with_pty`）与 `IsolationSession` 已由 `task-1726` 接线
-  （D-1985 冻结上限、工具面归属与 exe 兜底）；生产构建必须显式启用
+- `windows-mxc` / `windows-host` backend 实现与真实运行证据已落地（ 一次性执行 + 0393 Job 引擎 + 0394/0395 adapter + 0397 one-shot 收敛；10 条 conformance 两适配器 10/10，浏览器证据见 0396）。
+- MXC Rust SDK、官方 PTY（`spawn_with_pty`）与 `IsolationSession` 已由 `` 接线
+  （ 冻结上限、工具面归属与 exe 兜底）；生产构建必须显式启用
   `mxc-sdk-isolation-session`，缺失时显式 `UNSUPPORTED`，不静默回退 `wxc-exec.exe`。
 
 ## 8. 验证映射
@@ -178,5 +178,5 @@ Sandbox 容器隔离基线（Docker backend 当前事实）：workspace 目录 b
 - 资源归属与路径安全：`spec/workspace/lifecycle.md`、`spec/workspace/storage-checkpoint.md`、`storage.rs`、`checkpoint.rs`。
 - 执行模式与 probe：`spec/workspace/sandbox-backend.md`、DEV-031、`process_guard.rs`。
 - Job durable 记录与 start / `bootId` 对账：`spec/workspace/execution-job.md`、`packages/runtime/src/main.rs`（`jobs/start`、`diagnostics`）、`packages/control-plane/.../WorkspaceJobStartService.java`、DEV-014 §9。
-- 六态生命周期：`spec/workspace/lifecycle.md`、`lifecycle.rs`、PLAN-0345。
-- 真实 backend 证据（MXC/host）：PLAN-0379、PLAN-0389 T3.2/V7，尚未完成。
+- 六态生命周期：`spec/workspace/lifecycle.md`、`lifecycle.rs`、。
+- 真实 backend 证据（MXC/host）：/V7，尚未完成。

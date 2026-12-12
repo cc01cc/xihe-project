@@ -50,10 +50,10 @@ mise run dev
 3. 填写邮箱、密码（≥8 位）、名称；可选填**用户名**（小写字母开头，仅小写字母与数字，≤32 位）——留空则由邮箱自动生成唯一默认用户名
 4. 登录后进入 `/workspace`：**新账号没有任何工作区**（注册不再自动创建），页面是空态 → 点「创建你的第一个工作区」（选 `direct_attach` + 宿主目录）后才会进入工作区。
 
-登录时「邮箱/用户名」输入框二选一：填注册邮箱或用户名均可（PLAN-0565）。
+登录时「邮箱/用户名」输入框二选一：填注册邮箱或用户名均可。
 
 **空白实例首跑（确认种子管理员 → DeepSeek key → 欢迎会话 → 首条回复）不在本节**：
-那是一条独立路径（首账号即实例级 `SUPER_ADMIN`、无需自授权），
+那是一条独立路径（首账号即实例级 `SUPER_ADMIN`、无需自授权）
 步骤与「看到什么算成功」见 [DEV-033](DEV-033-first-run-gold-path.md)。
 本节适用于已有账号的常规注册/登录。
 
@@ -85,7 +85,7 @@ mise run validate:full  # validate + test:runtime + test:integration（不含 E2
 
 发送失败时，输入内容会保留在输入框中。未创建 run 的失败不会进入历史消息，也不会留下空助手气泡；确定性失败可直接重试。若提示 provider 可能已经执行但连接中断，状态会显示为 `ambiguous`，系统不会自动重试，确认可能的重复调用/计费后才使用新的重试轮次。
 
-**连续对话与流式验证（PLAN-230）**：在开发者工具查看 `Network → events` 的 `token`/`done` 事件数量——
+**连续对话与流式验证**：在开发者工具查看 `Network → events` 的 `token`/`done` 事件数量——
 
 - 真实长回复应产生多个 `token` 事件，助手气泡在 `done` 前可观察到多次文本增长。
 - 若仅一次出现即为单包回落（provider 不支持流式时的兼容路径）。
@@ -109,7 +109,7 @@ Agent 可通过 MCP 反向代理调用 Runtime 工具：
 | `read_file` | 读取文件 | "读取 /tmp/test.txt" |
 | `write_file` | 写入文件 | "写入 /tmp/output.txt 内容为 hello" |
 | `list_directory` | 列出目录 | "列出 /tmp 目录内容" |
-| `glob` | 文件匹配 | "查找所有 .py 文件" |
+| `glob` | 文件匹配 | "查找所有.py 文件" |
 | `grep` | 文本搜索 | "搜索包含 TODO 的文件" |
 | `execute_command` | 执行命令 | "运行 ls -la" |
 
@@ -130,9 +130,9 @@ Agent 可通过 MCP 反向代理调用 Runtime 工具：
 - **Workspace**：工作区管理
 - **知识库**：文档上传、分块、Embedding
 
-**工作区设置（PLAN-0560）**：每个工作区有自己的设置页（工具栏齿轮或 `/workspace/:workspaceId/settings`），分「常规 / 配置 / 成员 / MCP」四块——常规区 OWNER 可改名、删除工作区；配置区管理本工作区的连接、审批策略、任务策略等（覆盖个人与实例默认）；MCP 区管理本工作区的 MCP Server。全局设置页只保留实例与个人两层，页面顶部提供前往工作区设置的入口。
+**工作区设置**：每个工作区有自己的设置页（工具栏齿轮或 `/workspace/:workspaceId/settings`），分「常规 / 配置 / 成员 / MCP」四块——常规区 OWNER 可改名、删除工作区；配置区管理本工作区的连接、审批策略、任务策略等（覆盖个人与实例默认）；MCP 区管理本工作区的 MCP Server。全局设置页只保留实例与个人两层，页面顶部提供前往工作区设置的入口。
 
-**工作区成员（PLAN-0565）**：工作区设置的「成员」tab——OWNER 可按用户名添加已有账号（角色选「可编辑 / 只读」）、修改成员角色、移除成员；「可编辑」（EDITOR）能看到成员列表但不能改；「只读」（VIEWER）看不到该 tab。唯一所有者不能被移除或降级（服务端强制）。目标用户名未注册时提示「该用户不存在，请对方先注册」。每次添加/改角色/移除都会记入审计日志。
+**工作区成员**：工作区设置的「成员」tab——OWNER 可按用户名添加已有账号（角色选「可编辑 / 只读」）、修改成员角色、移除成员；「可编辑」（EDITOR）能看到成员列表但不能改；「只读」（VIEWER）看不到该 tab。唯一所有者不能被移除或降级（服务端强制）。目标用户名未注册时提示「该用户不存在，请对方先注册」。每次添加/改角色/移除都会记入审计日志。
 
 ### 2.6. 工作区执行后端
 
@@ -188,7 +188,7 @@ Provider 可在设置页面的模型配置中管理，选择预设后自动填�
 | 登录态 | 401 错误 | 未登录或 Token 过期 | 重新登录；持久 SSE 会在过期前关闭并清理本地 token，需重新登录 |
 | Network `/events` | `409 SSE_SUBSCRIPTION_REQUIRED` | 页面未建立 `GET /api/v1/events` 订阅就发送 | 刷新页面或等待 SSE `connected` 后重发；发送前 `SSEStream` 会手工确认连接（无自动 409 重试分支） |
 | 等待 `done` | `409 CHAT_IN_PROGRESS` | 同一会话的在生成回复已达上限（默认 2 条） | 等待其中一条 `done` 结束后再发送；刷新不会清除服务端状态 |
-| Network + `logs/cp.log` | 发送后仅用户气泡、无助手回复 | 曾为 `SSE_SUBSCRIPTION_REQUIRED` 误判；已由 PLAN-230 修复（持久 SSE + 代数隔离） | 确认 `Network` 中 `/events` 仍为 `200 text/event-stream` 且 `POST /api/v1/chat` 返回 `202`；检查 `logs/cp.log` 的 `stale_cleanup_ignored` / `replaced` |
+| Network + `logs/cp.log` | 发送后仅用户气泡、无助手回复 | 曾为 `SSE_SUBSCRIPTION_REQUIRED` 误判；已由修复（持久 SSE + 代数隔离） | 确认 `Network` 中 `/events` 仍为 `200 text/event-stream` 且 `POST /api/v1/chat` 返回 `202`；检查 `logs/cp.log` 的 `stale_cleanup_ignored` / `replaced` |
 | Network `token` 数 | 长回复只有一次内容变化 | provider 不支持流式，触发单 `token` 回落 | 属兼容路径：查看 `Network → events` 的 `token` 数量；真实 MiMo 应产生 ≥2 `token` |
 | 等待重连 | SSE 断开（网络抖动） | 网络问题或心跳超时 | 自动重连（指数退避 250ms 起，上限 5s）；重连后重新加载 `/api/v1/sessions/{id}/messages` 恢复最终内容 |
 | 服务状态 | PostgreSQL 连接失败 | Docker 容器未运行 | `docker compose up -d postgres` 或 `mise run dev`（自动等待 Postgres） |

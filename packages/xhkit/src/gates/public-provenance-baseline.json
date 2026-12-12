@@ -3,15 +3,15 @@
   "generatedAt": "2026-12-12",
   "totals": {
     "path:machine": 121,
-    "ledger:BL": 1622,
-    "ledger:D": 2953,
-    "path:private": 245,
-    "ledger:task": 13918,
-    "ledger:PLAN": 9087,
-    "ledger:T": 2950,
+    "ledger:BL": 1550,
+    "ledger:D": 2750,
+    "path:private": 198,
+    "ledger:task": 13463,
+    "ledger:PLAN": 7962,
+    "ledger:T": 2800,
     "filename:ledger": 158,
     "ledger:CP": 84,
     "filename:decision": 2
   },
-  "digest": "sha256:4be4efc814ed3d47486e43b1a3eb2976781e7c397d92441d6f5f7c1f5bbec6f8"
+  "digest": "sha256:26f23b49303910407e040d0ee96190815923f51c2026cc19a6db0e995f1508ba"
 }

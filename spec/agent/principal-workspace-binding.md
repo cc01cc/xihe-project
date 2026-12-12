@@ -1,12 +1,12 @@
 # Agent principal 与 Workspace 绑定
 
 > 契约状态：`active`  
-> amendment 承接：PLAN-0680（2026-11-07 登记并落章：技能绑定写入面双轴——workspace 轴仅授本工作区原子、服务端定档；新章见下方「技能绑定双轴」，既有正文条款未改）；PLAN-0689（2026-11-07：删除 Session 级主体列（`sessions.agent_principal_id`，V133/A7）；Session 身份改由 `session_participants` 名册承载，Chat 不再接受 per-run `agentPrincipalId`）；task-2197（2026-12-10：删除单值主参与者角色与会话 cap 副本（V295/V193）；默认 TO 为 0..N 集合）  
-> 实现状态：`partial`（PLAN-0374 principal/Workspace binding、T3.1b/T3.3、V5/V6/V7 已验收；**scope 三档 `PERSONAL`/`WORKSPACE`/`INSTANCE` 与三段授权由 PLAN-0622 承接，尚未实现**；fork/branch producer 归 PLAN-0409/0410，Agent 铸造/多层审批后置）
+> amendment 承接：（2026-11-07 登记并落章：技能绑定写入面双轴——workspace 轴仅授本工作区原子、服务端定档；新章见下方「技能绑定双轴」，既有正文条款未改）；（2026-11-07：删除 Session 级主体列（`sessions.agent_principal_id`，V133/A7）；Session 身份改由 `session_participants` 名册承载，Chat 不再接受 per-run `agentPrincipalId`）；（2026-12-10：删除单值主参与者角色与会话 cap 副本（V295/V193）；默认 TO 为 0..N 集合）  
+> 实现状态：`partial`（ principal/Workspace binding、/、V5/V6/V7 已验收；**scope 三档 `PERSONAL`/`WORKSPACE`/`INSTANCE` 与三段授权由承接，尚未实现**；fork/branch producer 归，Agent 铸造/多层审批后置）
 > Profile：`security`  
-> Owner：PLAN-0374（canonical binding；spawn caller amendment per PLAN-0407 #53）；scope 三档与三段授权 amendment per PLAN-0622；技能绑定双轴 amendment per PLAN-0680  
-> 消费者：CP 授权/Session/Chat admission、Workspace Agent 管理 API、UI Agent 管理与 Session 选择、PLAN-0407/0409/0410、PLAN-0622/0623  
-> 来源：PLAN-0374（2026-09-23 G2 已冻结入 PLAN-0407 承接，执行中；本地稿 `plans/PLAN-0374-XH-agent-workspace-scope/spec/agent/principal-workspace-binding.md`）  
+> Owner：（canonical binding；spawn caller amendment per #53）；scope 三档与三段授权 amendment per；技能绑定双轴 amendment per  
+> 消费者：CP 授权/Session/Chat admission、Workspace Agent 管理 API、UI Agent 管理与 Session 选择  
+> 来源：（2026-09-23 G2 已冻结入承接，执行中；本地稿 `plans/-XH-agent-workspace-scope/spec/agent/principal-workspace-binding.md`）  
 > 更新日期：2026-12-10
 
 ## 范围
@@ -15,10 +15,10 @@ Agent 独立主体（`agent_principals`）、Workspace 绑定 cap（`workspace_a
 
 ## 非目标
 
-- 授权模型 canonical（grant/路径交集/派生规则正文）归 `spec/security/principal-workspace-scope.md`（PLAN-0407）。
-- 不修改 PLAN-0387 active `spec/agent/role-scope-binding.md` 与 Session 生命周期 SPEC。
-- fork 创建/分支上下文归 PLAN-0409/0410；独立 `agent_templates` 表、`CREATE_TEMPLATE` 授权/审计与
-  `approval-policy.askActionClasses` Settings 字段归 PLAN-0374 T3.1b；principal 创建/管理表单归 T3.3。
+- 授权模型 canonical（grant/路径交集/派生规则正文）归 `spec/security/principal-workspace-scope.md`。
+- 不修改 active `spec/agent/role-scope-binding.md` 与 Session 生命周期 SPEC。
+- fork 创建/分支上下文归；独立 `agent_templates` 表、`CREATE_TEMPLATE` 授权/审计与
+  `approval-policy.askActionClasses` Settings 字段归；principal 创建/管理表单归。
   Agent 自助 `CREATE_ACCOUNT/CREATE_TEMPLATE` 与多层审批后置。
 
 ## 静态模型
@@ -32,9 +32,9 @@ Agent 独立主体（`agent_principals`）、Workspace 绑定 cap（`workspace_a
 
 principal grants、Workspace binding cap、Session instance cap 是三个独立约束面；不引入 `users.type` Agent 身份或 polymorphic membership。
 
-Fork 实现归属：0374 定义并验证 stable principal 与独立授权 root 不变量；fork API、child Session producer 与复制流程由 PLAN-0409 唯一实现。
+Fork 实现归属：0374 定义并验证 stable principal 与独立授权 root 不变量；fork API、child Session producer 与复制流程由唯一实现。
 
-## MVP 主体责任、数据分区与模板边界（task-1908）
+## MVP 主体责任、数据分区与模板边界
 
 本节是既有主体绑定契约的 MVP amendment。它冻结目标边界，不表示尚未落地的
 数据分区、模板或记忆能力已实现。
@@ -43,7 +43,7 @@ Fork 实现归属：0374 定义并验证 stable principal 与独立授权 root �
 
 `agent_owner_user_id` 是 Agent 唯一的人类问责关系；`created_by_user_id`
 只记录创建来源。Owner 不是 Workspace Owner、资源 owner 或默认权限角色。
-Owner 权限按 D-2002 从该字段派生，不按角色名称判断。
+Owner 权限按从该字段派生，不按角色名称判断。
 
 Agent 的 `data_partition` 只有以下值：
 
@@ -53,7 +53,7 @@ Agent 的 `data_partition` 只有以下值：
 | `acting_user` | 当前被授权服务的用户 | 必须有认证派生的 `acting_for_user_id` |
 | `workspace` | 当前 Workspace | 必须通过该 Workspace 的成员与 grant 检查 |
 
-默认分区为 `principal`。`acting_for_user_id` 必须由已验证的认证主体、
+默认分区为 `principal`。`acting_for_user_id` 必须由已验证的认证主体
 有效 Session/Run 与显式代理关系共同派生；请求体、工具参数和模型输出均不得
 自报该值。该上下文只允许访问对应用户的数据，不得借用另一用户的 grant。
 Agent Owner 对用户分区默认只读治理元数据；正文需要用户授权或 break-glass。
@@ -71,12 +71,12 @@ Agent Owner 对用户分区默认只读治理元数据；正文需要用户授�
 - Workspace 分区按 Workspace membership、资源授权与 grant 判定。
 - `agent_owner_user_id` 本身不扩大 Workspace 或用户分区的内容可见性。
 
-该边界承接 D-2002 与 task-1855；实例隔离沿用 D-1999/D-2000；
-代操作上下文由 task-1910 定义，用户停用与保留由 task-1853 定义。
+该边界承接与；实例隔离沿用；
+代操作上下文由定义，用户停用与保留由定义。
 
 ### Agent 模板与克隆
 
-模板只承载可复用配置，不承载运行或用户数据。配置快照可包括 persona、
+模板只承载可复用配置，不承载运行或用户数据。配置快照可包括 persona
 模型意图、工具/技能、hooks、context policy、delegation policy 与默认 grants。
 模板及快照不得包含记忆、日历、便签、token、Run、Session、凭据或审计。
 
@@ -87,10 +87,10 @@ MVP 创建路径固定为：
 3. Agent 配置另存为模板。
 
 复制只复制获准的配置字段，不复制上述状态与数据。新 Agent 的 Owner 必须按
-D-2002 重新解析；模板来源或被复制 Agent 的 Owner 不自动继承。
+ 重新解析；模板来源或被复制 Agent 的 Owner 不自动继承。
 已创建 Agent 的配置快照不随模板后续修改而改变。
 
-本节承接 task-1914；不复制其表字段、API 或迁移清单。
+本节承接；不复制其表字段、API 或迁移清单。
 
 ### 守卫 Agent
 
@@ -101,26 +101,26 @@ principal。四类模板（`decision_guard`、`context_guard`、`tool_guard`、`
 模板 ID 已退役且不复活。
 
 每个模板附带只读投影 `trigger_subscriptions`，其事件闭集为
-`user.question.asked`、`approval.requested`、`run.context.assembled`、
-`tool.surface.assembled`、`skill.surface.assembled`。投影是声明与校验来源，
+`user.question.asked`、`approval.requested`、`run.context.assembled`
+`tool.surface.assembled`、`skill.surface.assembled`。投影是声明与校验来源
 执行仍只读 `hooks` 与 `trigger_subscriptions` 表，不另建守卫注册表。
 
 四类模板默认 `enabled=false`：从模板创建 principal 时，只有历史
-`approval.requested` 订阅自动启用；其余四类守卫事件只落 disabled 订阅，
+`approval.requested` 订阅自动启用；其余四类守卫事件只落 disabled 订阅
 由显式生命周期启用（opt-in）后才生效。决策守卫同样默认关闭。
 
-守卫不得进入组织汇报链或成为可分派目标。旧审批守卫退役由 task-1907 承接；
-四类守卫的模板 seed、订阅投影与默认关闭由 task-1924 承接，advisor 执行由
-task-1912/1913 承接；独立 `agent_templates` 表与 UI 选择器由 task-1914/1915
+守卫不得进入组织汇报链或成为可分派目标。旧审批守卫退役由承接；
+四类守卫的模板 seed、订阅投影与默认关闭由承接，advisor 执行由
+/1913 承接；独立 `agent_templates` 表与 UI 选择器由 /1915
 承接。不得新增 `guard_policy`、`guard_kind` 或通用 `assignable` 主体字段。
 
-## scope 三档与三段授权（PLAN-0622 增补，实现状态 `partial`）
+## scope 三档与三段授权（ 增补，实现状态 `partial`）
 
-> 本节由 PLAN-0622 承接；**契约先定、实现随 M1 推进**。动作/atom 的 canonical 正文仍在 `spec/security/principal-workspace-scope.md`，本节只写 Agent 侧的档位与三段关系。
+> 本节由承接；**契约先定、实现随 M1 推进**。动作/atom 的 canonical 正文仍在 `spec/security/principal-workspace-scope.md`，本节只写 Agent 侧的档位与三段关系。
 >
-> **supersede（2026-11-05，V126）**：`agent_principals.scope` 三档列与两 CHECK 已整体删除——下文 `PERSONAL/WORKSPACE/INSTANCE` 档位表与「三段授权」中的创建段为**历史记录**；现行模型 = 遗留 `owner_user_id` 列 + 绑定，~~创建唯一路径 = workspace 上下文 + `MANAGE_WORKSPACE_AGENTS`~~。~~**supersede（2026-11-09，V147）**：`CREATE_OWN_AGENT` 原子已从词表与种子中移除，user 层创建通道不复存在。~~ `owner_user_id` 仍是**遗留**归属列；**可见性**（个人视图）自 PLAN-0750 M2 起按 `created_by_user_id` 派生（用户级创建不写 owner，owner 臂恒空）。
+> **supersede（2026-11-05，V126）**：`agent_principals.scope` 三档列与两 CHECK 已整体删除——下文 `PERSONAL/WORKSPACE/INSTANCE` 档位表与「三段授权」中的创建段为**历史记录**；现行模型 = 遗留 `owner_user_id` 列 + 绑定，~~创建唯一路径 = workspace 上下文 + `MANAGE_WORKSPACE_AGENTS`~~。~~**supersede（2026-11-09，V147）**：`CREATE_OWN_AGENT` 原子已从词表与种子中移除，user 层创建通道不复存在。~~ `owner_user_id` 仍是**遗留**归属列；**可见性**（个人视图）自起按 `created_by_user_id` 派生（用户级创建不写 owner，owner 臂恒空）。
 >
-> **PLAN-0750 M1 supersede（2026-11-10，V148）**：`CREATE_OWN_AGENT` 以**用户级语义**恢复（instance scope、resource `*`、非 capability，只表达「建自己的主体」），**用户级创建通道重新成立**：无显式 workspace 上下文即可创建，缺该原子 ⇒ 403（不再 409 `WORKSPACE_CONTEXT_REQUIRED`）。这次删除的是**档位列**（`scope`），不是该原子本身——上面两句划掉的「创建唯一路径」与「通道不复存在」均为历史记录；现行两扇门见下方「三段授权」表创建段。
+> **supersede（2026-11-10，V148）**：`CREATE_OWN_AGENT` 以**用户级语义**恢复（instance scope、resource `*`、非 capability，只表达「建自己的主体」），**用户级创建通道重新成立**：无显式 workspace 上下文即可创建，缺该原子 ⇒ 403（不再 409 `WORKSPACE_CONTEXT_REQUIRED`）。这次删除的是**档位列**（`scope`），不是该原子本身——上面两句划掉的「创建唯一路径」与「通道不复存在」均为历史记录；现行两扇门见下方「三段授权」表创建段。
 
 ### scope 属于绑定，不属于 principal
 
@@ -142,11 +142,11 @@ task-1912/1913 承接；独立 `agent_templates` 表与 UI 选择器由 task-191
 
 | 段 | 动作 | action | 作用域 | 说明 |
 |---|---|---|---|---|
-| **创建** | 建用户级主体（无 Workspace） | **`CREATE_OWN_AGENT`**（PLAN-0750 M1 / V148 以用户级语义恢复；instance scope，resource `*`） | instance | 普通用户建自己的主体：**无显式 workspace 上下文**即可（`source=default` 视为无上下文），不需要任何工作区管理权；**不得**用它建工作区档（`MANAGE_WORKSPACE_AGENTS` + 显式上下文）或 INSTANCE 档（`CREATE_ACCOUNT`）——三动作独立、永不别名合并。该原子在去档位时曾整体移除（V147），旧形状随之作废。 |
+| **创建**| 建用户级主体（无 Workspace） |**`CREATE_OWN_AGENT`**（ / V148 以用户级语义恢复；instance scope，resource `*`） | instance | 普通用户建自己的主体：**无显式 workspace 上下文**即可（`source=default` 视为无上下文），不需要任何工作区管理权；**不得**用它建工作区档（`MANAGE_WORKSPACE_AGENTS` + 显式上下文）或 INSTANCE 档（`CREATE_ACCOUNT`）——三动作独立、永不别名合并。该原子在去档位时曾整体移除（V147），旧形状随之作废。|
 | | 建 `WORKSPACE` | `MANAGE_WORKSPACE_AGENTS` | workspace | 在工作区内建 |
 | | 建 `INSTANCE` | `CREATE_ACCOUNT` | instance（resource `*`） | 仅 ADMIN |
 | **绑定** | 挂到 Workspace | `MANAGE_WORKSPACE_AGENTS` | workspace（具体 UUID，禁 `*`） | 可授予他人 ⇒ 被授予者能在别人的 Workspace 里绑**自己**的 `PERSONAL` 主体；**不能**绑别人的 `PERSONAL` |
-| **使用** | 会话里选用 | **无额外 action** | — | = 成员身份 + 可见性（三档可见集）+ 该主体的 grants ∩ binding cap；不新增「使用」原子 |
+| **使用**| 会话里选用 |**无额外 action** | — | = 成员身份 + 可见性（三档可见集）+ 该主体的 grants ∩ binding cap；不新增「使用」原子 |
 
 不变式：
 
@@ -155,9 +155,9 @@ task-1912/1913 承接；独立 `agent_templates` 表与 UI 选择器由 task-191
 3. `INSTANCE` 档无需绑定，但**使用仍受 cap 与会话 default TO 主体的当前 workspace binding cap 收口**；「无需绑定」不等于「不受限」。
 4. 授权判定仍唯一由 `GrantAuthorizationService` 内核承担；本 SPEC 不建第二裁决点。
 
-## 技能绑定双轴（PLAN-0680 增补，实现状态 `partial`）
+## 技能绑定双轴（ 增补，实现状态 `partial`）
 
-> 本节由 PLAN-0680 作为 **R-8 amendment** 追加：上方 PLAN-0622 章与既有条款正文不变。`skill_bindings` 的 DDL 与解析/快照链自 PLAN-0628 起即为双轴；本计划打开的是 **agent 主体技能绑定写入面**的 workspace 轴，并把「工作区轴只授本工作区原子」写成条款。角色轴显式不开放（见末段）。
+> 本节由作为 **R-8 amendment**追加：上方章与既有条款正文不变。`skill_bindings` 的 DDL 与解析/快照链自起即为双轴；本计划打开的是**agent 主体技能绑定写入面**的 workspace 轴，并把「工作区轴只授本工作区原子」写成条款。角色轴显式不开放（见末段）。
 
 ### 双轴与定档
 
@@ -167,7 +167,7 @@ task-1912/1913 承接；独立 `agent_templates` 表与 UI 选择器由 task-191
 |---|---|---|---|
 | `agent_principal` | `instance` | **DEFAULT 绑定**：主体在任何工作区都携带该技能 | agent 绑定面，无授权工作区上下文 |
 | `agent_principal` | `workspace` | **显式绑定**：只在该工作区内携带 | agent 绑定面，带授权工作区上下文 |
-| `user` | 两轴 | 用户侧技能（PLAN-0628），不参与 agent 快照 | 用户面 `/api/v1/skill-bindings`（本计划不改） |
+| `user` | 两轴 | 用户侧技能，不参与 agent 快照 | 用户面 `/api/v1/skill-bindings`（本计划不改） |
 
 - **档位由服务端派生，客户端不可指定**：请求体只带 `skillId`；带授权工作区上下文 ⇒ 写 `workspace(caller.workspaceId)`，无上下文 ⇒ 写 `instance`。请求体出现 `scopeType`/`scopeId` ⇒ 400 `INVALID_REQUEST`，因此调用方不能把行写到自己无权覆盖的轴。
 - **显式绑定优先于默认绑定**：解析顺序冻结为「`agent_principal` 先于 `user` → `workspace` 先于 `instance` → 技能名」；同一技能在 `instance` 行与 `workspace` 行并存时只列一次，取优先级最高的档。工作区外（无该工作区上下文）只能看到 `instance` 行，故显式绑定不波及他工作区。
@@ -194,7 +194,7 @@ task-1912/1913 承接；独立 `agent_templates` 表与 UI 选择器由 task-191
 
 ### 角色轴暂不开放
 
-`role_bindings` 的 workspace 行只作为**可达性/cap 输入**（PLAN-0629 语义），agent 主体的角色绑定面**维持单轴**（instance 派生 + cap 天花板）：本轮只开技能轴，角色轴的 cap 按轴求值另案。因此「技能已双轴」不等于「角色可绕过 cap」——两轴共用同一授权门，但能力上限规则不同。
+`role_bindings` 的 workspace 行只作为**可达性/cap 输入**（ 语义），agent 主体的角色绑定面**维持单轴**（instance 派生 + cap 天花板）：本轮只开技能轴，角色轴的 cap 按轴求值另案。因此「技能已双轴」不等于「角色可绕过 cap」——两轴共用同一授权门，但能力上限规则不同。
 
 ### 测试锚点
 
@@ -202,11 +202,11 @@ task-1912/1913 承接；独立 `agent_templates` 表与 UI 选择器由 task-191
 - 解析与快照：`SkillCatalogSourceServiceTest`、`SkillCatalogSnapshotServiceTest`（`tier` 三元组 `subjectType/scopeType/definitionScopeType` 与去重优先级）。
 - 用户面回归：`SkillBindingServiceTest`（`/api/v1/skill-bindings` 契约不变）。
 - UI：`packages/ui/src/features/workspace/components/__tests__/WorkspaceAgentsPanel.spec.ts`（档位徽标 `agent-skill-scope-{instance|workspace}`）。
-- 真栈（待窗口）：host E2E 单 spec 断言 `skills_snapshot.items[].tier`；证据与窗口记录见 `plans/PLAN-0680-XH-spec13-skill-dual-axis/`。
+- 真栈（待窗口）：host E2E 单 spec 断言 `skills_snapshot.items[].tier`；证据与窗口记录见 `plans/-XH-spec13-skill-dual-axis/`。
 
 ### Spec Impact
 
-- 承接 PLAN：PLAN-0680；同批同步 `spec/protocol/http/openapi.yaml` 的两条 agent-principal 技能绑定面与 `DEV-014` §14b/§14c。
+- 承接 PLAN：；同批同步 `spec/protocol/http/openapi.yaml` 的两条 agent-principal 技能绑定面与 `DEV-014` §14b/§14c。
 - 不新增权限原子、不新增 Flyway 迁移；`spec/security/principal-workspace-scope.md` 只登记指针，principal/role/scope 授权正文仍归 Security。
 
 ## 规范条款与不变式
@@ -214,10 +214,10 @@ task-1912/1913 承接；独立 `agent_templates` 表与 UI 选择器由 task-191
 1. Agent action 判定 = principal grants ∩ 当前 Workspace binding cap ∩ 会话 default TO 主体与每个 spawn ancestor hop 的当前 Workspace binding cap ∩ 成员 `sessionPermission`（只能收窄）；fork 不沿 spawn ancestor 链（fork 是授权 root）。任一环缺失/撤销/非法路径 fail-closed。
 2. `user_id` 不参与 Agent grants；user-only 路径与 Agent 路径互不替代，WorkspaceUser 成员关系与 WorkspaceAgent binding 独立生效。
 3. cap 写入 subset 判据：actionClass 一致；ceiling resource `*` 可覆盖具体 resource，其余 resource pattern 必须全等；不推断一般 glob 包含。写入同时受操作者当前 grants 与 principal grants 限定。
-4. `CREATE_ACCOUNT`、`CREATE_TEMPLATE`、`MANAGE_WORKSPACE_AGENTS` 是三个独立授权 action，默认 deny，不得别名合并或由模板 config 写权限替代。人类 USER 的 `CREATE_ACCOUNT`/`MANAGE_WORKSPACE_AGENTS` 授予只经 PLAN-0585 管理员最小写面（`GET/PATCH /api/v1/principal-grants/{username}`）：仅 instance ADMIN 可调用，允许 self-grant（响应不含 `self` 字段，仅审计记 `self=true`），写只落该 USER 的 `source='direct'` 行（`uq_grants_direct_subject`），**不改 `source='default'` 默认集**；`CREATE_TEMPLATE` 不在该写面（仍无授予路径）。
+4. `CREATE_ACCOUNT`、`CREATE_TEMPLATE`、`MANAGE_WORKSPACE_AGENTS` 是三个独立授权 action，默认 deny，不得别名合并或由模板 config 写权限替代。人类 USER 的 `CREATE_ACCOUNT`/`MANAGE_WORKSPACE_AGENTS` 授予只经管理员最小写面（`GET/PATCH /api/v1/principal-grants/{username}`）：仅 instance ADMIN 可调用，允许 self-grant（响应不含 `self` 字段，仅审计记 `self=true`），写只落该 USER 的 `source='direct'` 行（`uq_grants_direct_subject`），**不改 `source='default'` 默认集**；`CREATE_TEMPLATE` 不在该写面（仍无授予路径）。
 5. CP internal spawn service route（`POST /internal/v1/agents/spawn`）仅认 service Bearer；请求严格 `{parentRunId, toolCallId}`，principal/owner/workspace/tool 由 durable parent run + 匹配的 MCP invocation（`source='agent'`、`run_id=parentRunId`、`tool_call_id`）派生；忽略/拒绝任何注入字段（400/401/403/404/409）。该 route 不是 Agent 的 tool caller。
 6. Agent 生产 spawn caller 必须是 CP logical MCP endpoint 发布的 CP-owned `spawn_agent` tool；`LCToolAdapter` 以 LangChain callback `run_manager.run_id` 贯通 EventStore、Agent SSE 和 MCP `X-Tool-Call-Id` header。provider ToolMessage ID 仅是 LangGraph 内部关联，不作为 CP MCP invocation key。CP 在 grant/approval gate 后本地派发，禁止 Agent 直调 internal spawn route。
-7. `POST /api/v1/sessions` 可显式携带 `agentPrincipalId`，也可省略后按 agent-config 默认链解析；给定或解析到的主体 MUST 通过 active binding 校验，并写成一条普通 `MEMBER` 行 + `delivery_defaults=['to']`（task-2197 起没有单值主角色）。Chat admission **无 lazy-create、无 principal-null 占位首绑**；Chat 请求 MUST NOT 携带 per-run `agentPrincipalId`（wire 字段已删），目标由 `toParticipantIds` 或 default TO 集合表达；run 解析不到 active Agent principal 时 fail closed（`AGENT_PRINCIPAL_MISSING`），不按角色回落。参与者行可按策略编辑/停用，MUST NOT 维护一条不可移除的单一角色行。
+7. `POST /api/v1/sessions` 可显式携带 `agentPrincipalId`，也可省略后按 agent-config 默认链解析；给定或解析到的主体 MUST 通过 active binding 校验，并写成一条普通 `MEMBER` 行 + `delivery_defaults=['to']`（ 起没有单值主角色）。Chat admission **无 lazy-create、无 principal-null 占位首绑**；Chat 请求 MUST NOT 携带 per-run `agentPrincipalId`（wire 字段已删），目标由 `toParticipantIds` 或 default TO 集合表达；run 解析不到 active Agent principal 时 fail closed（`AGENT_PRINCIPAL_MISSING`），不按角色回落。参与者行可按策略编辑/停用，MUST NOT 维护一条不可移除的单一角色行。
 8. 每项变更写 `audit_logs`（`agent_principal_created`、`workspace_agent_bound`/`workspace_agent_cap_updated`/`workspace_agent_unbound`，以及授权写面的 `principal_grant_added`/`principal_grant_removed`），含 actor、authorizationAction、object 与 permission diff；授权行审计以 `resource_id=<目标 userId>` 定位、`workspace_id` 对实例级 `CREATE_ACCOUNT` 为 null、对 `MANAGE_WORKSPACE_AGENTS` 为目标 Workspace；snapshot/API/audit 不含 systemPrompt 原文、provider secret 或 token。
 9. 人类创建账户与创建模板是分离授权/审计的两种操作；可创建权限不得超出操作者当前权限子集。V1 仅 human 执行；Agent 自助与多层审批后置，不得由模板 CRUD、spawn 或 config 写权限旁路。
 
@@ -236,11 +236,11 @@ task-1912/1913 承接；独立 `agent_templates` 表与 UI 选择器由 task-191
 
 ## 跨模块数据流
 
-UI → `POST /api/v1/agent-principals`、`GET/PUT/DELETE /api/v1/workspaces/{id}/agents`、`GET/PATCH /api/v1/principal-grants/{username}`（仅 ADMIN 的授权写面，PLAN-0585）；Agent → CP logical MCP tool `spawn_agent`（MCPProxy gate 后 CP 本地执行）；`POST /internal/v1/agents/spawn` 保留为 CP internal service surface，不是 Agent caller。wire 字段、错误码与 schema 以 `spec/protocol/http/openapi.yaml` 与 `docs/api/inventory.md` 为准；本文件不复制字段表。
+UI → `POST /api/v1/agent-principals`、`GET/PUT/DELETE /api/v1/workspaces/{id}/agents`、`GET/PATCH /api/v1/principal-grants/{username}`（仅 ADMIN 的授权写面）；Agent → CP logical MCP tool `spawn_agent`（MCPProxy gate 后 CP 本地执行）；`POST /internal/v1/agents/spawn` 保留为 CP internal service surface，不是 Agent caller。wire 字段、错误码与 schema 以 `spec/protocol/http/openapi.yaml` 与 `docs/api/inventory.md` 为准；本文件不复制字段表。
 
 ## 兼容与迁移
 
-- V42（PLAN-0374）：schema + root-only backfill（仅 `kind IS NULL`、恰一条 Agent default grant 且被 owner User default 覆盖的 root；derived/orphan/越权 default 阻断），audit `agent_principal_backfilled`，失败整事务回滚。
+- V42：schema + root-only backfill（仅 `kind IS NULL`、恰一条 Agent default grant 且被 owner User default 覆盖的 root；derived/orphan/越权 default 阻断），audit `agent_principal_backfilled`，失败整事务回滚。
 - 迁移序列冻结：V42（0374）→ V43（0410）→ V44（0407）→ V45（0408）→ V46（0409）；下游不得改号或覆盖 V42。
 
 ## 验证映射
@@ -248,12 +248,12 @@ UI → `POST /api/v1/agent-principals`、`GET/PUT/DELETE /api/v1/workspaces/{id}
 - 授权交集/链/独立性：`GrantAuthorizationServiceIntegrationTest`（真实 PostgreSQL；含多级 spawn 链、fork root、WorkspaceUser/WorkspaceAgent 双向独立、user_id-only deny、撤权边界）。
 - Migration/schema：`DomainSchemaMigrationTest`、`AgentPrincipalMigrationTest`。
 - Spawn route：`AgentSpawnPrincipalContractTest`；管理/创建 API：`WorkspaceAgentControllerContractTest`、`AgentPrincipalControllerContractTest`；授权写面：`PrincipalGrantAdminControllerContractTest`（读/写/幂等/审计/越权/并发）、`PrincipalGrantAuthorizationIntegrationTest`（授权后 create 201 + 绑定成功、撤销后 403）；Session entrypoint：`ChatSubmissionServiceIntegrationTest`、`ChatIntegrationTest`、`SessionIntegrationTest`。
-- 真实浏览器：`packages/ui/e2e/real/workspace-agent-management.spec.ts`（PLAN-0374 evidence `t4-4-workspace-agent-browser.md`）。
-- 技能绑定双轴（PLAN-0680）：`AgentPrincipalSkillBindingContractTest`（服务端定档 / 跨工作区 404 / 解绑授权）；解析与快照 tier 见 `SkillCatalogSourceServiceTest`、`SkillCatalogSnapshotServiceTest`；UI 档位徽标见 `WorkspaceAgentsPanel.spec.ts`；真栈证据见 PLAN-0680 evidence（待窗口）。
+- 真实浏览器：`packages/ui/e2e/real/workspace-agent-management.spec.ts`（ evidence `t4-4-workspace-agent-browser.md`）。
+- 技能绑定双轴：`AgentPrincipalSkillBindingContractTest`（服务端定档 / 跨工作区 404 / 解绑授权）；解析与快照 tier 见 `SkillCatalogSourceServiceTest`、`SkillCatalogSnapshotServiceTest`；UI 档位徽标见 `WorkspaceAgentsPanel.spec.ts`；真栈证据见 evidence（待窗口）。
 
 ## 来源与变更关系
 
-由 PLAN-0374 本地 spec 在实施波次晋升为 canonical；spawn caller 边界由 PLAN-0407 design #53 修订（Agent 经 CP-owned MCP tool；internal route 不变但不再作为 caller），caller 通道已随 0407 T2.10 交付（CP logical MCP `spawn_agent` + 既有 grant/approval gate）。技能绑定双轴章由 PLAN-0680 于 2026-11-07 追加（R-8 amendment）：DDL/解析链保持 PLAN-0628 双轴不变，只打开写入面 workspace 轴并把原子来源限定写成条款。实现状态仍为 `partial` 的后置项：fork 创建（PLAN-0409）、branch context（PLAN-0410）、Agent 自助铸造及多层审批。PLAN-0374 T3.3/V5/V6/V7 当前实现与真实浏览器/审计证据见 `plans/PLAN-0374-XH-agent-workspace-scope/evidence/t3-3-template-ui.md`；本 SPEC 描述目标，不替代该证据。
+由本地 spec 在实施波次晋升为 canonical；spawn caller 边界由 design #53 修订（Agent 经 CP-owned MCP tool；internal route 不变但不再作为 caller），caller 通道已随 0407 交付（CP logical MCP `spawn_agent` + 既有 grant/approval gate）。技能绑定双轴章由于 2026-11-07 追加（R-8 amendment）：DDL/解析链保持双轴不变，只打开写入面 workspace 轴并把原子来源限定写成条款。实现状态仍为 `partial` 的后置项：fork 创建、branch context、Agent 自助铸造及多层审批。/V5/V6/V7 当前实现与真实浏览器/审计证据见 `plans/-XH-agent-workspace-scope/evidence/t3-3-template-ui.md`；本 SPEC 描述目标，不替代该证据。
 
 ## 决策
 

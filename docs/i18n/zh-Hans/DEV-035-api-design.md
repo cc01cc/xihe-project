@@ -55,7 +55,7 @@ tags:
 
 [已落地·服务层] 组绑定的治理白名单拒绝返回 `409 ORG_SCOPE_ROLE_FORBIDDEN`。角色的原子集合不在组治理白名单内即拒，未知角色按 fail closed 处理，未知不等于空集。实现位于 `BindingAdminService.requireOrgUnitRoleBindingsAreGovernance`。
 
-该 409 目前还没有 HTTP 端点；组绑定写入端点属于 `PLAN-0773` `M2-11`。因此 `openapi.yaml` 只登记响应形态 `components.responses.OrgScopeRoleForbidden`，不挂到任何路径上。契约只描述存在的东西。客户端只认 `status` 和 `code`，不解析 `detail` 文本。
+该 409 目前还没有 HTTP 端点；组绑定写入端点属于 `` `M2-11`。因此 `openapi.yaml` 只登记响应形态 `components.responses.OrgScopeRoleForbidden`，不挂到任何路径上。契约只描述存在的东西。客户端只认 `status` 和 `code`，不解析 `detail` 文本。
 
 [内部·禁止入契约] `XH001` 是 PostgreSQL 的 SQLSTATE，来自 `V165` 环检测触发器；它属于 DB 内部码，不出现在任何 problem body 的 `code` 里，客户端不得依赖。
 
@@ -136,4 +136,4 @@ tags:
 
 ## 附录 B：证据索引
 
-调研证据（task-126 三件套）在 `plans/PLAN-0763-XH-api-contract-docs/evidence/task-126-dev-035/`，包含碎片清单、业界来源和复算命令。裁定批次是 D-909（2026-11-11）。
+调研证据（ 三件套）在 `plans/-XH-api-contract-docs/evidence/-dev-035/`，包含碎片清单、业界来源和复算命令。裁定批次是 （2026-11-11）。

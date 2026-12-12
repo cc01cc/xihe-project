@@ -13,7 +13,7 @@ url_slug: packages-runtime
 
 ## 技术栈
 
-- **Rust** + **Axum** — HTTP 服务
+- **Rust**+**Axum** — HTTP 服务
 - **Cargo** — 构建工具
 
 ## 开发

@@ -66,8 +66,8 @@ Hierarchical fallback chain: `XIHE_LOG_LEVEL_<MODULE>` → `XIHE_LOG_LEVEL` → 
 
 CP and Agent support dynamic log level adjustment through ConfigService:
 
-- **CP**: `LoggingConfigInitializer` reads `levelCp`/`logLevel` from ConfigService `logging` domain at startup, calls `LoggingSystem.setLogLevel()`
-- **Agent**: Fetches `logging.levelAgent` at startup; polls every 30s in the background (`_poll_log_level`), switching in real-time via `logger.remove()` + `logger.add()`
+- **CP**: `LoggingConfigInitializer` reads `levelCp`/`logLevel` from ConfigService `logging` domain at startup, calls `LoggingSystem.setLogLevel`
+- **Agent**: Fetches `logging.levelAgent` at startup; polls every 30s in the background (`_poll_log_level`), switching in real-time via `logger.remove` + `logger.add`
 
 ConfigService `logging` domain fields: see `config-schemas/logging.json`.
 
@@ -131,17 +131,17 @@ tracing::warn!("Failed to X: {}", e);
 tracing::error!("Failed to X: {e:?}");
 ```
 
-File output is JSONL (`fmt().json()`), no ANSI color codes (`.with_ansi(false)`).
+File output is JSONL (`fmt.json`), no ANSI color codes (`.with_ansi(false)`).
 
-Sub-binaries (`xihe-container-runtime`) use the same `XIHE_*` environment variable system, not depending on `RUST_LOG`; `xihe-mcp-bridge` was retired by PLAN-0347 (no in-container HTTP bridge and no published ports, see DEV-016 §5).
+Sub-binaries (`xihe-container-runtime`) use the same `XIHE_*` environment variable system, not depending on `RUST_LOG`; `xihe-mcp-bridge` was retired by (no in-container HTTP bridge and no published ports, see DEV-016 §5).
 
 Workspace execution events (`info` level, always through `RedactingWriter`; the three backends docker / windows-mxc / windows-host share one dispatch, but the two `timeout`-target records below come from the docker collect path):
 
 | Event | Structured fields |
 |-------|-------------------|
-| `tool exec wait` (`target: "timeout"`) | `operation`, `workspace_id`, effective timeout signature; correlation keys `toolCallId` / `runId` / `requestId` / `invocationId` / `jobId` (PLAN-0308 M1, propagated from request headers) |
+| `tool exec wait` (`target: "timeout"`) | `operation`, `workspace_id`, effective timeout signature; correlation keys `toolCallId` / `runId` / `requestId` / `invocationId` / `jobId` (propagated from request headers) |
 | `tool exec abort` (`target: "timeout"`, `warn`) | same as above plus `reason` (`cancel` / `timeout`) |
-| Execution-mode switch termination | `workspace_id`, `previous_mode`, `current_mode`, `jobs`, `inflight` (PLAN-0379 T3.5: executions left over from the previous mode must be terminated) |
+| Execution-mode switch termination | `workspace_id`, `previous_mode`, `current_mode`, `jobs`, `inflight` (executions left over from the previous mode must be terminated) |
 | job cleanup | `workspace_id`, `cleaned` (number of expired jobs reclaimed by the periodic sweep) |
 
 ### 3.4. UI (TypeScript/Vue) — Output Channels
@@ -163,7 +163,7 @@ catch (e) {
 | IndexedDB | Dexie (`XiheLogDB.logs`) | Local persistence, 10k entry limit, auto-cleanup |
 | Telemetry batch | POST `/api/v1/telemetry/logs` | 5s interval, ≤50 entries/batch, UTF-8 64KiB cap; the batch is posted to the same-instance CP local sink (JSONL); a single in-flight batch, failures drop the central copy (best-effort) |
 
-Supports `logger.exportLogs()` / `logger.download()` for exporting and downloading logs.
+Supports `logger.exportLogs` / `logger.download` for exporting and downloading logs.
 
 ## 4. Telemetry
 
@@ -173,11 +173,11 @@ CP `TelemetryController` receives frontend telemetry logs:
 |----------|------|------------|-------------|
 | `POST /api/v1/telemetry/logs` | JWT (`@PreAuthorize`) | None | Logged-in user telemetry |
 
-> The former `POST /api/v1/telemetry/anonymous` endpoint has been removed (PLAN-245): it was blocked by the `/api/v1/**` role gate, never reachable anonymously, and had no consumers. Telemetry uses the JWT endpoint only.
+> The former `POST /api/v1/telemetry/anonymous` endpoint has been removed: it was blocked by the `/api/v1/**` role gate, never reachable anonymously, and had no consumers. Telemetry uses the JWT endpoint only.
 
 Writes to `{XIHE_LOG_DIR}/telemetry.log` (daily rotation, 7d / 500MB / 100MB, JSONL; redacted via `RedactingLogstashEncoder`).
 
-**Central TLM relay (PLAN-0522 / PLAN-0527)**: when the instance-domain `logging.centralTelemetryEnabled` is `"true"` (ADMIN-writable, default false) and both `XIHE_TLM_URL` / `XIHE_TLM_INGEST_TOKEN` are configured, CP relays entries that carry an explicit `eventId`/`eventType` to the shared TLM service per the frozen A11/TLM contract (server-to-server Bearer); only allowlisted metadata (`level`/`errorCode`/`serviceVersion`/`releaseChannel`/`osFamily`/`browserFamily`/`lang`/`screenBucket`/`anonSessionId`, plus the server-side instance-level `deploymentId`; `appVersion` is retired) is relayed while `message`/`data` stay in the local sink. The relay is best-effort: 5s timeout, bounded queue (256), central copies dropped on overflow, and failures never block the local sink or business requests; a missing URL/token fails closed for the central copy only. `200 {"status":"ok"}` acknowledges the local sink only.
+**Central TLM relay**: when the instance-domain `logging.centralTelemetryEnabled` is `"true"` (ADMIN-writable, default false) and both `XIHE_TLM_URL` / `XIHE_TLM_INGEST_TOKEN` are configured, CP relays entries that carry an explicit `eventId`/`eventType` to the shared TLM service per the frozen A11/TLM contract (server-to-server Bearer); only allowlisted metadata (`level`/`errorCode`/`serviceVersion`/`releaseChannel`/`osFamily`/`browserFamily`/`lang`/`screenBucket`/`anonSessionId`, plus the server-side instance-level `deploymentId`; `appVersion` is retired) is relayed while `message`/`data` stay in the local sink. The relay is best-effort: 5s timeout, bounded queue (256), central copies dropped on overflow, and failures never block the local sink or business requests; a missing URL/token fails closed for the central copy only. `200 {"status":"ok"}` acknowledges the local sink only.
 
 ## 5. Audit Logging
 
@@ -187,11 +187,11 @@ CP's `AuditLogger` records all MCP tool calls and policy decisions:
 - Console output controlled by `XIHE_CP_AUDIT_LOG_TO_CONSOLE`
 - **Persistence**: written to `{XIHE_LOG_DIR}/audit.log` via the logback `AUDIT` logger (daily rotation, 30d / 1GB / 100MB, JSONL, redacted encoder); replayable after restarts
 - In-memory `recentRecords` keeps only the latest 1000 entries as a query view
-- PLAN-0558 auth audit: `login_failed` goes to the AUDIT JSONL stream; `login_locked`/`login_unlocked` also persist to `audit_logs`. Fields are masked email, IP, reason, and requestId only — never a password, hash, or token.
+- auth audit: `login_failed` goes to the AUDIT JSONL stream; `login_locked`/`login_unlocked` also persist to `audit_logs`. Fields are masked email, IP, reason, and requestId only — never a password, hash, or token.
 
-### 5.1 Policy Denial Stream (PLAN-0651 T1.5, proposal B)
+### 5.1 Policy Denial Stream (proposal B)
 
-The CP permission face logs action-atom denial decisions as a **single WARN line stream**, separate from AUDIT/`audit_logs`: `RequesterAuthority.logActionAtomDenied` emits `event=action_atom_denied` under the `[POLICY]` prefix — one line per denied atom, **never written to audit_logs**.
+The CP permission face logs action-atom denial decisions as a **single WARN line stream**, separate from AUDIT/`audit_logs`: `RequesterAuthority.logActionAtomDenied` emits `event=action_atom_denied` under the `[POLICY]` prefix — one line per denied atom,**never written to audit_logs**.
 
 | Field | Value | Constraint |
 |-------|-------|------------|
@@ -207,7 +207,7 @@ Hard constraints (B4): uuids and enum values only — **no usernames/emails/cont
 
 ### 6.1 Redaction at the Serialization Boundary
 
-Every module redacts at the log serialization boundary rather than relying on call-site discipline (PLAN-196):
+Every module redacts at the log serialization boundary rather than relying on call-site discipline:
 
 | Module | Boundary | Implementation |
 |--------|----------|----------------|
@@ -225,9 +225,9 @@ Rules: sensitive keys (`token/secret/password/authorization/cookie/accessToken/r
 - Agent FastAPI middleware reads/generates `X-Request-Id`, binds it via `logger.contextualize(request_id=...)`, and echoes the header.
 - `workspaceId` has a reserved MDC key (`RequestIdFilter.MDC_WORKSPACE`), set by controllers after workspace resolution.
 
-### 6.3 Chat SSE Observability (PLAN-230)
+### 6.3 Chat SSE Observability
 
-Chat SSE and streaming logs follow PLAN-197 Appendix C canonical fields plus these component fields:
+Chat SSE and streaming logs follow Appendix C canonical fields plus these component fields:
 
 | Field | Where required | Notes |
 |-------|----------------|-------|
@@ -243,7 +243,7 @@ Chat SSE and streaming logs follow PLAN-197 Appendix C canonical fields plus the
 
 **Agent stable events**: `chat_stream_started`, `chat_stream_chunk` (`eventIndex` + `tokenChars`), `chat_stream_finished` (`tokenCount` + `assistantChars`), `chat_stream_failed` (`errorCode` + `stacktrace`). `token` logs never include `content`; provider logs record only `provider`/`model`/`status`/`durationMs`/`errorCode`.
 
-**Log safety**: `main.py` sets `litellm.suppress_debug_info=True` and `log_redact` masks `Authorization:`; `application.properties` reserves `spring.security.user.*` to suppress `Using generated security password`; `RequestIdFilter` is not implicitly inherited across `new Thread()`; the UI `logger` explicitly logs IndexedDB/telemetry failure paths without message body.
+**Log safety**: `main.py` sets `litellm.suppress_debug_info=True` and `log_redact` masks `Authorization:`; `application.properties` reserves `spring.security.user.*` to suppress `Using generated security password`; `RequestIdFilter` is not implicitly inherited across `new Thread`; the UI `logger` explicitly logs IndexedDB/telemetry failure paths without message body.
 
 ### 6.4 Leak Scan Gate
 
@@ -252,26 +252,26 @@ node packages/xhkit/src/gates/scan-log-secrets.mts [path ...]   # default roots=
 node packages/xhkit/src/gates/scan-log-secrets.mts --selftest   # built-in fixtures (6 cases)
 ```
 
-Scans for `Bearer`/JWT/PEM/`Authorization:`/JSON sensitive fields. **Scan face (task-174)**: only **git-tracked** `.log/.jsonl/.txt` files (via `git ls-files`); untracked files are skipped with a printed skip count. It previously scanned `logs/` unconditionally and fired on gitignored runtime logs (`logs/cp.out.log:125`), keeping `mise run lint` permanently red — a standing false signal drowning real ones (D-1005 family). **Runtime logs are not the secrets surface**: a secret printed into a runtime log is a defect of the printer (redaction discipline, `RedactingWriter` etc.), never something this gate should patch. A hit in a tracked file exits 1; an unreadable file or permission failure itself fails the gate (throws instead of silent `continue`). **git cannot answer ⇒ exit 2** (git unavailable / cwd not a repository): a gate that cannot run must never look green. Reverse control + fixtures: `--selftest`. This command is the gate for PLAN-195 M6 and PLAN-230 M4.
+Scans for `Bearer`/JWT/PEM/`Authorization:`/JSON sensitive fields. **Scan face**: only **git-tracked** `.log/.jsonl/.txt` files (via `git ls-files`); untracked files are skipped with a printed skip count. It previously scanned `logs/` unconditionally and fired on gitignored runtime logs (`logs/cp.out.log:125`), keeping `mise run lint` permanently red — a standing false signal drowning real ones ( family). **Runtime logs are not the secrets surface**: a secret printed into a runtime log is a defect of the printer (redaction discipline, `RedactingWriter` etc.), never something this gate should patch. A hit in a tracked file exits 1; an unreadable file or permission failure itself fails the gate (throws instead of silent `continue`). **git cannot answer ⇒ exit 2** (git unavailable / cwd not a repository): a gate that cannot run must never look green. Reverse control + fixtures: `--selftest`. This command is the gate for and.
 
-### 6.5 ChatRun and Provider Audit (PLAN-247)
+### 6.5 ChatRun and Provider Audit
 
 - Chat lifecycle logs carry `requestId`, `runId`, `sessionId`, `outcome`, and the relevant `errorCode`; asynchronous CP workers receive correlation IDs explicitly.
-- Provider logs carry provider/model/status/duration/errorCode and token/character counts; **credential values are excluded** (`Authorization`/Cookie/API key/JWT/PEM/passwords). **Prompt and response bodies do not go into the log stream; they are stored as durable audit records** (§6.5b).
+- Provider logs carry provider/model/status/duration/errorCode and token/character counts; **credential values are excluded**(`Authorization`/Cookie/API key/JWT/PEM/passwords).**Prompt and response bodies do not go into the log stream; they are stored as durable audit records** (§6.5b).
 - Run Trace read projections keep full bodies out of **logs**; bodies live in the §6.5b durable audit record and projections reference only record ids/summaries.
 - ConfigAudit stores only `present`/`missing` plus an irreversible fingerprint for provider secrets. The development Admin raw-read exception must never enter logs, traces, screenshots, or evidence.
 
 ### 6.5b Durable recording of provider request/response bodies (user ruling, 2026-11-19)
 
-**Bodies are recorded verbatim — no redaction, no inspection, no rewriting.** The former prohibition on "untrusted request bodies" is **withdrawn**: the request/response payload does not carry tokens (credentials live in the `Authorization` header and the configuration plane), and refusing to record it makes a call's real input/output unrecoverable, which breaks accounting, budget and audit reproducibility.
+**Bodies are recorded verbatim — no redaction, no inspection, no rewriting.**The former prohibition on "untrusted request bodies" is**withdrawn**: the request/response payload does not carry tokens (credentials live in the `Authorization` header and the configuration plane), and refusing to record it makes a call's real input/output unrecoverable, which breaks accounting, budget and audit reproducibility.
 
-**Responsibility boundary (user ruling, 2026-11-19)**: **our request/response records are the raw records.** Redaction, inspection and rewriting are the **upstream gateway's** job; this layer must **never tamper with request/response content**. Any sanitization this layer needs is an **additional gateway configuration**, not an edit of the record. **Byte-exactness is the criterion**: store the body byte-identical to what arrived and keep its sha256 — rewriting "for safety" is a defect.
+**Responsibility boundary (user ruling, 2026-11-19)**:**our request/response records are the raw records.**Redaction, inspection and rewriting are the**upstream gateway's**job; this layer must**never tamper with request/response content**. Any sanitization this layer needs is an**additional gateway configuration**, not an edit of the record.**Byte-exactness is the criterion**: store the body byte-identical to what arrived and keep its sha256 — rewriting "for safety" is a defect.
 
-- **Where**: durable audit records (`chat_run_provider_requests` and its extensions) — **not the log stream**; logs stay lightweight (ids, summaries, counts).
-- **No rewriting at storage time**: store the body verbatim (including any `Authorization` header), with **no redaction, no scanning, no replacement, no trimmed counts**; integrity is guaranteed by **sha256 + byte length** only. If upstream needs redaction, that is a gateway configuration concern — this layer records what upstream sent.
-- **Volume and retention (user ruling, 2026-11-19)**: **bodies are always kept — no retention limit, no automatic cleanup**; **the MVP does not implement watermarks, archival, or expiry deletion**. Retention, watermarks and external archival become **separate configuration after the MVP** (sized from measured volume then; see `provider-call-audit-gaps-20261119.md`). **The record is evidence; reclamation is a later configuration concern.**
+- **Where**: durable audit records (`chat_run_provider_requests` and its extensions) —**not the log stream**; logs stay lightweight (ids, summaries, counts).
+- **No rewriting at storage time**: store the body verbatim (including any `Authorization` header), with**no redaction, no scanning, no replacement, no trimmed counts**; integrity is guaranteed by**sha256 + byte length** only. If upstream needs redaction, that is a gateway configuration concern — this layer records what upstream sent.
+- **Volume and retention (user ruling, 2026-11-19)**:**bodies are always kept — no retention limit, no automatic cleanup**;**the MVP does not implement watermarks, archival, or expiry deletion**. Retention, watermarks and external archival become**separate configuration after the MVP**(sized from measured volume then; see `provider-call-audit-gaps-20261119.md`).**The record is evidence; reclamation is a later configuration concern.**
 - **Switch**: `providerAudit = full-redacted` (**default**) / `metadata` (counts, hashes, latency only) / `off` (rollback position; body columns are `NULL`, never `0` and never an empty string).
-- **Relation to "no credentials in logs"**: the **log stream** (which is collected and shipped) still carries no credential plaintext; the **durable audit record keeps bytes verbatim**. The two are not in conflict — **the record is evidence, the log is forwarding.**
+- **Relation to "no credentials in logs"**: the**log stream**(which is collected and shipped) still carries no credential plaintext; the**durable audit record keeps bytes verbatim**. The two are not in conflict —**the record is evidence, the log is forwarding.**
 
 ## 7. Error Logging Standards
 
@@ -282,7 +282,7 @@ Core principles:
 - Exception logs must include stacktrace (`exc_info=True` / `e` as parameter / `{e:?}`)
 - Forbidden: `except: pass` / `catch {}` / `catch (Exception ignored)`
 
-## 8. Logging Rules (LogRecord v1, PLAN-245)
+## 8. Logging Rules (LogRecord v1)
 
 ### 8.1 Field Contract
 
@@ -324,12 +324,12 @@ Every cross-module structured log line (JSONL) carries at least the required fie
 
 ### 8.4 Forbidden List (Red Lines)
 
-- Tokens, cookies, passwords, raw `Authorization` headers, API keys (**log stream only**; **durable audit records keep them verbatim**, see §6.5b).
-- **(Obsolete, user ruling 2026-11-19)** The former ban on "prompt / message body / raw tool arguments / stdout content" **no longer applies to durable audit records**: request/response bodies, tool arguments and results **may be persisted**, see §6.5b; the **log stream only** still never stores full bodies.
+- Tokens, cookies, passwords, raw `Authorization` headers, API keys (**log stream only**;**durable audit records keep them verbatim**, see §6.5b).
+- **(Obsolete, user ruling 2026-11-19)**The former ban on "prompt / message body / raw tool arguments / stdout content"**no longer applies to durable audit records**: request/response bodies, tool arguments and results**may be persisted**, see §6.5b; the**log stream only** still never stores full bodies.
 - Host absolute paths, container IPs, full environments.
-- Raw provider error bodies: **the log records status plus `errorCode` only**; the **full error body may go to the durable audit record** (§6.5b) and is redacted before it is stored.
+- Raw provider error bodies: **the log records status plus `errorCode` only**; the**full error body may go to the durable audit record** (§6.5b) and is redacted before it is stored.
 
-## 9. Log Collection Boundary (external collectors, PLAN-245)
+## 9. Log Collection Boundary (external collectors)
 
 ### 9.1 Architecture
 
@@ -340,7 +340,7 @@ module stdout / local JSONL (LogRecord v1 fields)
    -> HTTPS / OTLP / vendor log service
 ```
 
-CP is not a log hub: no CP log-aggregation endpoint is added; `/api/v1/logs` and `/api/v1/telemetry/logs` are client-event entry points only. Collection failures must never block business requests; delivery is at-least-once and downstream deduplicates by log ID. (Narrow PLAN-0522 exception: for UI structured events that already arrive through the client telemetry entry, an explicitly enabled per-instance downstream relay is allowed; no aggregation endpoint and no tailing of its own/Agent/Runtime logs.)
+CP is not a log hub: no CP log-aggregation endpoint is added; `/api/v1/logs` and `/api/v1/telemetry/logs` are client-event entry points only. Collection failures must never block business requests; delivery is at-least-once and downstream deduplicates by log ID. (Narrow exception: for UI structured events that already arrive through the client telemetry entry, an explicitly enabled per-instance downstream relay is allowed; no aggregation endpoint and no tailing of its own/Agent/Runtime logs.)
 
 ### 9.2 Collection Paths
 
@@ -362,7 +362,7 @@ Logs answer "what happened"; metrics answer "how much, right now". Both share on
 
 - Endpoint: `/actuator/prometheus` (Prometheus text format, provided by `micrometer-registry-prometheus`; the version comes from the `spring-boot-dependencies` BOM and is never pinned in `pom.xml`).
 - Binding: the management surface is always `management.server.address=127.0.0.1` (hard-bound to loopback, **not overridable by env**). Setting `XIHE_METRICS_PORT` moves the whole management surface (health included) to that loopback port; without it the management surface stays on the business port, because launcher / `e2e-host` / `dev-host-watch` / `wait-for-cp` / `service-supervisor` all probe `/actuator/health` there.
-- Business-port guard: `SecurityConfig` registers `/actuator/**` deny **after** the `/actuator/health` permit, so metrics are never anonymously readable on the business port (the answer is 403, not a generic 401).
+- Business-port guard: `SecurityConfig` registers `/actuator/**` deny**after** the `/actuator/health` permit, so metrics are never anonymously readable on the business port (the answer is 403, not a generic 401).
 
 ### 10.2 Defaults and Switches
 
@@ -372,7 +372,7 @@ Turning it on needs both env values: `XIHE_METRICS_ENABLED=true` (build the expo
 
 ### 10.3 Privacy Boundary
 
-- Metric labels are **templates and enums only**: the low-cardinality keys on `http.server.requests` are `method` / `status` / `uri` / `outcome` / `exception`, and `uri` must be a mapping template (e.g. `/api/v1/sessions/{sessionId}`). **Never** put a UUID, `sessionId`, `workspaceId` or `userId` in a label: that is both a privacy leak and a cardinality explosion.
+- Metric labels are **templates and enums only**: the low-cardinality keys on `http.server.requests` are `method` / `status` / `uri` / `outcome` / `exception`, and `uri` must be a mapping template (e.g. `/api/v1/sessions/{sessionId}`).**Never** put a UUID, `sessionId`, `workspaceId` or `userId` in a label: that is both a privacy leak and a cardinality explosion.
 - `management.endpoint.health.show-details=never`: no datasource / disk / component detail is published over HTTP.
 - Usage, cost and audit facts are authoritative in PostgreSQL tables (`operation_extensions`, `llm_usage`, `audit_logs`, ...); business facts must **not** be duplicated into metrics.
 

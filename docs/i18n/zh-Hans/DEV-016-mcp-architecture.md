@@ -46,8 +46,8 @@ flowchart LR
 6. pre-dispatch 过三道闸：上下文、授权、策略。
 7. 通过后派发，结果走统一信封。
 
-目录元数据与稳定桥（task-2227）：每个 `tools/list` 条目携带 `_meta.xihe/catalog`，
-字段为 `namespace`（`core` / `cp` / `mcp:<serverId>`）、`loading`（`eager` / `deferred`）、
+目录元数据与稳定桥：每个 `tools/list` 条目携带 `_meta.xihe/catalog`
+字段为 `namespace`（`core` / `cp` / `mcp:<serverId>`）、`loading`（`eager` / `deferred`）
 `alwaysLoad`、`risk` 与中英 `displayName` / `description`。不另建工具表。
 开启稳定桥时，首轮 `tools[]` 只含 eager 工具与 `tool_search`、`tool_call`；
 deferred 的 schema 只作为 `tool_search` 输出返回，调用前必须核对本 Run 的 schema 指纹。
@@ -97,7 +97,7 @@ verdict 为空一律 fail-closed。UI-direct MCP 走独立路径。
 会话授予的唯一写路径是 `GET|PUT /api/v1/sessions/{sessionId}/grant`，落 `session_grants`。
 读面返回生效值、`sources`、`available`、`fileRoot` 与推导出的 `toolMode`。
 `NULL` 表示继承上层，`[]` 表示显式不给；越界选择返回 `*_GRANT_OUT_OF_BOUNDS`，不静默截断。
-Run admission 冻结 `chat_run_grants`；绑定 Run 的 `tools/list`、`tools/call`、`skill_read`、
+Run admission 冻结 `chat_run_grants`；绑定 Run 的 `tools/list`、`tools/call`、`skill_read`
 `acquire_credential` 只读冻结值。
 缺少冻结时返回 `SESSION_GRANT_NOT_FROZEN`，不回读实时会话。
 `toolMode=none` 只表示无工作区会话，不初始化 MCP，也不注入 Skill 目录；目录与 `skill_read`
@@ -106,7 +106,7 @@ MVP 的文件根只有 `sessions.working_root_id` 覆盖或工作区默认根，
 
 ## 7. stdio 与配置同步
 
-stdio server 由 CP 管配置，Runtime 起会话。容器内 bridge 已在 PLAN-0347 退役；当前由 CP 直连或 Runtime 执行。
+stdio server 由 CP 管配置，Runtime 起会话。容器内 bridge 已在退役；当前由 CP 直连或 Runtime 执行。
 
 v1 的 stdio 配置不接受 `env`：实例 MCP 注册表的写入口返回 `400 STDIO_ENV_UNSUPPORTED`。
 Runtime 目前不会把配置里的 env 注入会话进程，静默保存会制造
@@ -118,8 +118,8 @@ Runtime 目前不会把配置里的 env 注入会话进程，静默保存会制�
 
 `mcp-init` 不是 Session；Run 或 Invocation 的 headers 不会把 User caller 转成 Agent。
 
-plugin runner 的 env 是独立生命周期：只来自 `PluginRunnerSpec.env`，仍先 `env_clear`，
-不继承宿主 secret，也不灌入工作区 Job env。HTTP/SSE MCP 只有 endpoint、header 和 credential，
+plugin runner 的 env 是独立生命周期：只来自 `PluginRunnerSpec.env`，仍先 `env_clear`
+不继承宿主 secret，也不灌入工作区 Job env。HTTP/SSE MCP 只有 endpoint、header 和 credential
 没有进程环境变量注入面。
 
 ## 8. 工具清单
@@ -160,7 +160,7 @@ curl.exe -s http://127.0.0.1:12631/api/v1/mcp -H "Authorization: Bearer <token>"
 
 安装与回滚：
 
-- 下载支持 Range 续传与最多 3 次尝试；出网按 D-2034 的 `system`/`direct` 档位，`system` 读取静态 `HTTP(S)_PROXY` 并在无代理时直连。
+- 下载支持 Range 续传与最多 3 次尝试；出网按的 `system`/`direct` 档位，`system` 读取静态 `HTTP(S)_PROXY` 并在无代理时直连。
 - 离线包用 `cp.mcp.node.archive-path`；镜像用 `cp.mcp.node.mirror-base-url`；镜像必须是 HTTPS。
 - SHA-256、zip 路径与解压上限、`node --version` 全部通过后才原子发布版本目录。
 - 校验、解压或探测失败会清理 `.staging`；替换安装失败会恢复上一份可用版本。

@@ -47,7 +47,7 @@ doc_type: standard
 不使用 symlink 的原因：GitHub 网页端不解析软链，只显示路径字符串；
 两个入口都含大量相对仓根的链接，软链会引入「文件所在目录 / 仓根」双基准。
 
-文档站首页**不复用 README**：站点首页由独立概览页承接，
+文档站首页**不复用 README**：站点首页由独立概览页承接
 两个 README 都不扫描进站、不加 frontmatter、不参与 `check:dev-i18n-drift` 的篇目配对。
 
 包级 README 同样是实体文件：`packages/*/README.md`（中文）与 `packages/*/README.en.md`（英文）
@@ -55,7 +55,7 @@ doc_type: standard
 
 包 README 不再使用软链：GitHub 网页端不解析软链，clone 到 `core.symlinks=false` 的机器上还会
 退化成内容是路径字符串的普通文件。实体化后两类读者都能直接看到正文，代价是改文案要改两处——
-`packages/*/README.md` 是包内读者入口，`docs/i18n/{lang}/packages/*/README.md` 是文档站页面，
+`packages/*/README.md` 是包内读者入口，`docs/i18n/{lang}/packages/*/README.md` 是文档站页面
 改任一处必须同批改另一处。
 
 ## 2. 统一 Frontmatter Schema
@@ -90,7 +90,7 @@ family: DEV-014                   # text, 可选。拆分后指向原册稳定�
 
 > `config`、`api`、`adr` 等 category 在 LYJ 中暂未渲染。如需新增分区，需同步更新 `LingYiJu/packages/project/generate-config.ts` 的 `catOrder`。
 >
-> > 待复核（PLAN-239）：LYJ 已冻结迁移 EW，渲染管线未知；本节保留，待确认新渲染路径后更新。
+> > 待复核：LYJ 已冻结迁移 EW，渲染管线未知；本节保留，待确认新渲染路径后更新。
 
 ### 2.2. lang 字段
 
@@ -108,8 +108,8 @@ BCP 47 语言标签，使用 script-based 而非 region-based：
 | 排除规则 | 效果 | 依据 |
 | -------- | ---- | ---- |
 | `**/INDEX.md` | 所有 INDEX.md 不生成页面 | LYJ `DocSource.excludePatterns` |
-| 无 frontmatter | 跳过渲染 | `scan()` 检测 |
-| category 不在 `catOrder` 中 | 跳过渲染 | `scan()` 检测 |
+| 无 frontmatter | 跳过渲染 | `scan` 检测 |
+| category 不在 `catOrder` 中 | 跳过渲染 | `scan` 检测 |
 
 `skip_doc_render` 字段作为每文件覆盖开关仍然有效，但正常情况下不需要设置。
 
@@ -206,8 +206,8 @@ INDEX.md 等纯导航文件不需要特殊设置——LYJ 端自动排除。
 引用该目录之外的资源（例如仓库根 `assets/`）时，EW 导入必须硬失败，并在错误中给出
 文档路径、引用行和迁移提示，不得退化成线上静默 404。
 迁移方式是把资源移入 `docs/i18n/{lang}/` 下的就近目录，再以相对路径引用。
-导入器对 SVG 另有硬限制：单文件 ≤1 MiB，禁 `foreignObject`、`iframe`、`object`、`embed`，
-禁外链、`@import` 与远程 `url()`。
+导入器对 SVG 另有硬限制：单文件 ≤1 MiB，禁 `foreignObject`、`iframe`、`object`、`embed`
+禁外链、`@import` 与远程 `url`。
 
 **最终产物形态**（由脚本产出，勿手改坐标；`viewBox` 定比例、`width="100%"` 不超正文宽、`role="img"` + `<title>` 供无障碍）：
 
@@ -222,7 +222,7 @@ INDEX.md 等纯导航文件不需要特殊设置——LYJ 端自动排除。
 
 > 不要包成 `svg` 围栏：代码围栏语言白名单（`packages/libs/utils/src/code-fence.ts:12`）没有 `svg`，会被按纯文本高亮成代码块并原样打印；必须是裸内联 HTML。
 
-## 7. 文档归属制（PLAN-239 防漂移门禁）
+## 7. 文档归属制（ 防漂移门禁）
 
 每篇文档指定归属模块；修改该模块代码的 PLAN 收尾必须同步其归属文档（见 A03-xihe/AGENTS.md 收尾检查清单）：
 

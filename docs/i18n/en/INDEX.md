@@ -60,7 +60,7 @@ General-purpose multi-agent collaboration platform.
 
 ### Chinese-only guides (not translated yet)
 
-These guides exist only as Chinese originals in [`zh-Hans`](../zh-Hans/) today. Where an English page needs one, it links to the Chinese file with a `(zh)` marker instead of keeping a stale English stub — that is the convention this tree follows (see DEV-033 and DEV-034 for examples). Gap census, per-document decisions and the translation backlog are recorded in `plans/PLAN-0763-XH-api-contract-docs/evidence/en-docs-gap.md`.
+These guides exist only as Chinese originals in [`zh-Hans`](../zh-Hans/) today. Where an English page needs one, it links to the Chinese file with a `(zh)` marker instead of keeping a stale English stub — that is the convention this tree follows (see DEV-033 and DEV-034 for examples). Gap census, per-document decisions and the translation backlog are recorded in `plans/-XH-api-contract-docs/evidence/en-docs-gap.md`.
 
 - [DEV-003: Configuration Management](../zh-Hans/DEV-003-config-management.md)
 - [DEV-012: UI/UX Reference Projects](../zh-Hans/DEV-012-ui-ux-references.md)
@@ -79,10 +79,10 @@ Repository READMEs are GitHub entry points, not documentation-site pages: the En
 - [ADR-001: Session Store Boundary](ADR-001-session-store-boundary.md)
 - [RFC-001: Session Domain Model](RFC-001-session-domain-model.md) — deprecated; kept as the historical design record, not translated.
 
-## Contract Entry (PLAN-0328)
+## Contract Entry
 
 - [API OpenAPI](../../../spec/protocol/http/openapi.yaml) and [API inventory](../../api/inventory.md) are the canonical contract for current public/internal routes and JSON fields.
-- Approval, checkpoint and revert evidence for PLAN-0328 lives in [M3 evidence](../../../../plans/archive/20260918/PLAN-0328-XH-change-safety-net/evidence/m3-revert-and-ui-2026-09-16.md); this index does not duplicate design details.
+- Approval, checkpoint and revert evidence for lives in M3 evidence (private archive, not published); this index does not duplicate design details.
 - The sandbox backend contract (DEV-031) and terminology (DEV-032) are listed under "Standards"; PLAN narrative wording follows DEV-032.
 
 ## User Guide

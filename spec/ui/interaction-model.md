@@ -5,7 +5,7 @@
 > Profile：`ui`  
 > Owner：UI + 跨边界 owner  
 > 消费者：UI、CP、Agent、Session、Workspace、可访问性审查者  
-> 来源：PLAN-0388、PLAN-0401、DEV-010/017、UI stores/SSE/E2E  
+> 来源：DEV-010/017、UI stores/SSE/E2E  
 > 更新日期：2026-12-03
 
 ## 范围
@@ -79,7 +79,7 @@ XH 只额外要求：字段由 types/OpenAPI/事件事实源提供，optimistic 
 ## 验证映射
 
 - 通用六维与证据分层：根池 `ui-review` skill。
-- 动作矩阵：PLAN-0388 `evidence/action-matrix.md`。
+- 动作矩阵：`evidence/action-matrix.md`。
 - Session/Agent/Workspace 边界：`../session/`、`../agent/`、`../security/` 与 Workspace proposed SPEC。
-- 真实浏览器闭环：PLAN-0388 T3/V5/V6。
-- Workspace-first 导航落地：PLAN-0401 `spec/ui-shell.md` 草案与 `evidence/browser-flows.md`。
+- 真实浏览器闭环：/V5/V6。
+- Workspace-first 导航落地：`spec/ui-shell.md` 草案与 `evidence/browser-flows.md`。

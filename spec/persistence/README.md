@@ -3,9 +3,9 @@
 > Contract status: `active`; implementation status: `partial`.
 > Canonical owner: CP persistence owner.
 > Consumers: CP Flyway/runtime, Java/Go/MoonBit conformance runners, review agents.
-> Source: task-1758/task-1892; generated head 绑定最新迁移文件的引入提交。
+> Source: /; generated head 绑定最新迁移文件的引入提交。
 
-本目录把 PostgreSQL 作为 XH 契约的一部分，冻结语言无关的表清单、所有权、workspace 边界、
+本目录把 PostgreSQL 作为 XH 契约的一部分，冻结语言无关的表清单、所有权、workspace 边界
 RLS 目标态、事务边界和 RAG seed 样例。
 它不复制生产 schema，也不替代 Flyway。
 
@@ -58,7 +58,7 @@ RLS 目标态、事务边界和 RAG seed 样例。
 
 ## 4. RLS 目标态
 
-当前已对 `document_chunks`、V243 的五个 harness 基础表、V255 的 ingress 表、
+当前已对 `document_chunks`、V243 的五个 harness 基础表、V255 的 ingress 表
 V256 的 DSH v4 投影表和 V258 的 raw replay 表执行 `ENABLE + FORCE ROW LEVEL SECURITY`。
 其他 workspace 表仍主要依赖 CP 应用层过滤；`rls.target=force` 是目标，不是已落地声明。
 
@@ -71,9 +71,9 @@ RLS 不变式：
 5. 表 owner 是 `xihe_migrator`；`FORCE RLS` 不能靠 owner 豁免。
 6. CP 运行账号必须是 `xihe_cp_app`，不能是 superuser 或 `BYPASSRLS`。
 
-### 主体数据分区目标（task-1908）
+### 主体数据分区目标
 
-每实例数据库是持久化隔离边界，沿用 D-1999/D-2000。实例内按资源的权威 owner
+每实例数据库是持久化隔离边界，沿用。实例内按资源的权威 owner
 执行行级授权；Agent Owner 只表达问责，不作为读取用户正文的替代授权。
 
 Agent 数据分区目标为 `principal | acting_user | workspace`：
@@ -144,7 +144,7 @@ node spec/persistence/verify.mjs
 
 `persistence-manifest.json#knownGaps` 是机器可读的差集清单。
 
-- `V201` 的 `embedding.profile` 只允许 instance/user 层；embedding 契约描述了 workspace 层，
+- `V201` 的 `embedding.profile` 只允许 instance/user 层；embedding 契约描述了 workspace 层
   但本轮 fixture 固定使用 user 层，不把未落地层写成事实。
 - 除 `document_chunks` 与 V243/V255/V256/V258 的 harness 表外，其他 workspace 表的
   `FORCE RLS` 仍是目标态；在后续迁移与双 workspace 探针落地前，不得宣称表级 RLS 已全覆盖。

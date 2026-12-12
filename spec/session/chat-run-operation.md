@@ -9,14 +9,14 @@
 > Owner：CP ChatRun + Follow-up Queue + Run Guidance domains
 >
 > 消费者：Agent、Runtime、UI、Audit
-> 来源：PLAN-0387、PLAN-0442、PLAN-0463–0467、PLAN-0528、PLAN-0529、PLAN-0530、PLAN-0536、PLAN-0630、DEV-014、DEV-017
+> 来源：–0467、DEV-014、DEV-017
 > 更新日期：2026-11-19
 
 ## 三类对象
 
 | 对象 | 作用 | canonical owner |
 |---|---|---|
-| ChatRun | 一次用户 Chat submission 或 CP 内部 spawn 派生执行与终态；**Chat 生命周期的唯一根（PLAN-0464）** | CP Chat |
+| ChatRun | 一次用户 Chat submission 或 CP 内部 spawn 派生执行与终态；**Chat 生命周期的唯一根** | CP Chat |
 | Message | 用户输入与助手输出；ChatRun 生命周期的消息事实 | CP Chat |
 | Follow-up QueueItem | 入队 payload、FIFO 顺序、暂停/撤回/admission 状态；admission 后只作队列投影 | CP Follow-up Queue |
 | mcp_invocations / mcp_attempts / mcp_dispatch_history | Agent 工具调用的执行域事实（gate 建行、relay attempt、流转历史） | CP MCP execution domain |
@@ -28,20 +28,20 @@ ChatRun 是 Chat 生命周期的唯一执行根。工具调用、Workspace Job �
 
 - ChatRun MUST 关联一个 `sessionId` 和一个 effective `workspaceId`。
 - CP admission 创建 ChatRun 与 user Message；不创建/关联跨域 Operation root，也不传播 `operationId`。Admission 冲突由 `chat_runs` 唯一索引映射为 409。
-- User submission 的幂等键沿用 `(userId, sessionId, idempotencyKey)` 当前实现；spawn 另按 V39 的父 durable event key 全局防重；principal 泛化由 Security/PLAN-0374 承接。
+- User submission 的幂等键沿用 `(userId, sessionId, idempotencyKey)` 当前实现；spawn 另按 V39 的父 durable event key 全局防重；principal 泛化由 Security/ 承接。
 - `origin` 是持久化来源标签：`user_submission` / `spawn`。公开 `POST /api/v1/chat` 恒为 `user_submission`，请求体不得控制该字段。
-- CP 内部 `spawn_agent` 创建不经过浏览器 SSE subscription gate。其 spawn event key = 父 run 下 `spawn_agent` 的 canonical `toolCallId`（PLAN-0464 T2.1；旧 `operation_items.id` 身份退役），并作为 child ChatRun 的 `idempotency_key`；同事件+同 request hash 返回既有 run，不同 hash 冲突。V39 以 `(user_id, idempotency_key) WHERE origin='spawn'` 唯一索引防并发重复。
-- Internal spawn MUST 校验父 run、父 `mcp_invocations(source=agent)` 行与 child Session 的 user/workspace/parent provenance 一致；child run 行记录 waiting link（`waiting_on_run_id`/`waiting_tool_call_id`，V52 无回填，pre-V52 子 run 按 legacy 处理、不阻断终态）；只有子会话派生首条 run 使用 spawn，子会话后续用户输入仍走现有 `/api/v1/chat` 门禁。唤醒链另见 `chat_runs.parent_run_id`（V105）：它是 wake 边，spawn 边仍只用 `waiting_on_run_id`，两者不互相填充；深度不落库，由 CP 每次沿双链现算，祖先缺失 fail-closed（PLAN-0630 M3）。
+- CP 内部 `spawn_agent` 创建不经过浏览器 SSE subscription gate。其 spawn event key = 父 run 下 `spawn_agent` 的 canonical `toolCallId`(旧 `operation_items.id` 身份退役），并作为 child ChatRun 的 `idempotency_key`；同事件+同 request hash 返回既有 run，不同 hash 冲突。V39 以 `(user_id, idempotency_key) WHERE origin='spawn'` 唯一索引防并发重复。
+- Internal spawn MUST 校验父 run、父 `mcp_invocations(source=agent)` 行与 child Session 的 user/workspace/parent provenance 一致；child run 行记录 waiting link（`waiting_on_run_id`/`waiting_tool_call_id`，V52 无回填，pre-V52 子 run 按 legacy 处理、不阻断终态）；只有子会话派生首条 run 使用 spawn，子会话后续用户输入仍走现有 `/api/v1/chat` 门禁。唤醒链另见 `chat_runs.parent_run_id`（V105）：它是 wake 边，spawn 边仍只用 `waiting_on_run_id`，两者不互相填充；深度不落库，由 CP 每次沿双链现算，祖先缺失 fail-closed。
 - Spawn 不接受调用方自行提交的 attachment JSON；CP 根据 File 表重建只读摘要并把规范化 fileId 纳入 request hash。附件必须归 child Session 所有，不隐式共享 parent Session 的 fileId；跨 Session 携带文件须走 fork 的显式复制或未来显式授权路径。
 - 工具关联使用 `toolCallId` 作为跨 Agent/CP/Runtime 关联键，禁止按事件时间或工具名启发式配对。
 
-### 团队 spawn 复用与 contextMode（task-1880）
+### 团队 spawn 复用与 contextMode
 
 - 团队作用域 = 以 root session 为根的 session tree，不引入 `team_id`；树身份由 `DelegationChainWalker` 的同一 root 计算得出，spawn 复用与 delegation budget 共享这一事实。
 - `spawn_agent` 参数闭集：`prompt` / `agentPrincipalId` / `targetSessionId` / `contextMode` / `contextRefs` / `snapshotId`；未知键一律 `400 SPAWN_ARGUMENTS_INVALID`，规范化参数整体进入 approval hash。
 - `contextMode` 默认值：新建 child 为 `fresh`，带 `targetSessionId` 为 `continue`；`continue` 缺 target 直接拒绝，不静默降级。
 - `fresh` / `refs` / `snapshot` 永远新建 child，携带 `targetSessionId` 直接 `400 SPAWN_ARGUMENTS_INVALID`；`fork` 可选 target，缺省从父会话分叉。
-- `targetSessionId` 必须指向同一 root tree、同一 workspace、同一 owner、
+- `targetSessionId` 必须指向同一 root tree、同一 workspace、同一 owner
   且首个 default TO Agent principal 与本次 spawn 目标一致的既有 `kind=spawn` 子会话；
   任一不符 fail closed（`SPAWN_TARGET_*`），不创建新 session。
 - fan-out 上限只看树级 `delegation_policy.maxCount`；“一 Run 一 child”硬限制已移除。
@@ -54,7 +54,7 @@ ChatRun 是 Chat 生命周期的唯一执行根。工具调用、Workspace Job �
   `GET/POST /internal/v1/chat/runs/{runId}/inter-session-messages`；持久消息默认
   `context_eligible=false`，不会改变 run 的等待/结算状态。
 - `contextMode=fork` 复制目标会话的可见历史与附件并写 `session.forked` seed；`refs` 只解析显式且调用方可见的 refs 并写 seed，零可见 ref 返回 `409 SPAWN_CONTEXT_REFS_UNRESOLVED`，不降级为 `fresh`。
-- `contextMode=snapshot` 依赖 `task-1860` 的持久快照契约；契约未闭合前返回 `409 SPAWN_CONTEXT_MODE_UNSUPPORTED` 并写 `agent_spawn_refused` 审计，不伪造注入。
+- `contextMode=snapshot` 依赖 `` 的持久快照契约；契约未闭合前返回 `409 SPAWN_CONTEXT_MODE_UNSUPPORTED` 并写 `agent_spawn_refused` 审计，不伪造注入。
 - 成功与拒绝审计始终包含 `targetSessionId` / `contextMode` / `contextRefs` / `snapshotId` / `injectedAmount` 五个字段；不适用时写 `null` 或空数组，`continue/fresh` 的 `injectedAmount=0`。
 
 ## 状态与终态所有权
@@ -68,26 +68,26 @@ ChatRun 当前可经过 `accepted`、`queued`、`running`、`streaming`、`await
 5. 每类 durable audit/history MUST 保留其 owner-domain 身份、关联键、attempt 和安全错误/策略摘要，但不得持久化原始 secret/arguments。
 6. `llm.usage` ContextEvent 由终态从 relay 内存 usage payload 直写（无 usageData ⇒ 不写事件）；run 终态事务后 best-effort 触发 `closeRunScope` 并对账仍 `active` 的 agent invocation。
 
-## Follow-up 队列（PLAN-0442）
+## Follow-up 队列
 
 - 队列是 CP-owned 的 durable 投影（V49 `session_follow_up_items`），不是 ChatRun；item 行是队列事实源，SSE/snapshot 只作刷新提示。
 - 入队（`POST /api/v1/sessions/{sessionId}/follow-ups`，`Idempotency-Key` 必带）返回 202 = durable 入队，不代表 child Run 已创建；普通 `POST /api/v1/chat` 在队列未清空时 MUST 409 `FOLLOW_UP_QUEUE_NOT_EMPTY`，Run 中排队必须走显式 Queue 动作。
-- 每 Session 至多一个 active child：`admitHead` 先锁 Session 行再锁 item 行，QueueItem 状态转换与 child ChatRun/Message 在同一 REQUIRES_NEW 事务写入，失败整体回滚；claim 与 withdraw 并发时至多一方转换成功，已 claim 后撤回返回 409 `FOLLOW_UP_ALREADY_ADMITTED`。**队列单活 ≠ 会话单飞**：本条只约束队列自身的 active child 数；普通 `POST /api/v1/chat` 的并发上限是 `maxConcurrentRunsPerSession`（默认 2，PLAN-0645 M0/M1，cap 满才 409 `CHAT_IN_PROGRESS`），两者互不替代——回滚单飞只需把该键设回 `1`。
-- 父/child Run 进入终态由既有 settlement 路径同事务推进队列：succeeded/partial/failed → consumed child `completed` 并推进下一项；cancelled/ambiguous → 整队 `paused`（`parent_cancelled`/`child_cancelled`/`child_ambiguous`）。已 admission 的 cancelled/ambiguous child MUST NOT 重放；继续（`POST .../continue`）把已消耗 child 收敛为 `completed`，只放行其后项目。
+- 每 Session 至多一个 active child：`admitHead` 先锁 Session 行再锁 item 行，QueueItem 状态转换与 child ChatRun/Message 在同一 REQUIRES_NEW 事务写入，失败整体回滚；claim 与 withdraw 并发时至多一方转换成功，已 claim 后撤回返回 409 `FOLLOW_UP_ALREADY_ADMITTED`。**队列单活 ≠ 会话单飞**：本条只约束队列自身的 active child 数；普通 `POST /api/v1/chat` 的并发上限是 `maxConcurrentRunsPerSession`（默认 2，/M1，cap 满才 409 `CHAT_IN_PROGRESS`），两者互不替代——回滚单飞只需把该键设回 `1`。
+- 父/child Run 进入终态由既有 settlement 路径同事务推进队列：succeeded/partial/failed → consumed child `completed` 并推进下一项；cancelled/ambiguous → 整队 `paused`（`parent_cancelled`/`child_cancelled`/`child_ambiguous`）。已 admission 的 cancelled/ambiguous child MUST NOT 重放；继续（`POST.../continue`）把已消耗 child 收敛为 `completed`，只放行其后项目。
 - admission 前重验附件所有权、branch 可见性与 binding，失败置 `paused`（如 `attachment_unavailable`）而非切换分支或放行。
 - Session 删除意图期间队列变更与普通 Chat 均 MUST 409 `SESSION_DELETING`；CP 启动恢复暂停 admitted-without-child 项并唤醒 queued head（幂等）。
-- PLAN-0442 V1 runtime constraint: deployments using Follow-up MUST run exactly one active CP instance. The after-commit wake is process-local and startup recovery only runs on application startup; this is not cross-instance durable delivery. Multi-instance Follow-up support requires a separately approved design and verification before scaling CP.
+- V1 runtime constraint: deployments using Follow-up MUST run exactly one active CP instance. The after-commit wake is process-local and startup recovery only runs on application startup; this is not cross-instance durable delivery. Multi-instance Follow-up support requires a separately approved design and verification before scaling CP.
 
-## Run Guidance（PLAN-0528/0529/0530/0536）
+## Run Guidance
 
 > 实现状态：`implemented`（CP 0528、Agent 0529、UI 0530、竞态收口 0536；2026-10-19）。
 
 - Guidance 是 Run-scoped 的 CP durable 记录（V77 `chat_run_guidance`），独立于 Message、Follow-up Queue、Context EventStore 与 Operation audit；同一事实不得在四处重复宣称。来源首版仅 `user`（DB `CHECK source_kind='user'` fail-closed；guard 接入须新迁移 + Security 立项），作者由 CP 从 TenantContext 派生，请求体不得自报来源。
 - 仅活跃 Run（`running`、`streaming`、`awaiting_approval`）接受提交，其余状态 `409 GUIDANCE_RUN_NOT_ACTIVE`；`Idempotency-Key` 必带，同键回放返回原记录。正文 ≤8000 字符，日志/审计只记 id/sequence/status，不记正文原文。
-- 状态机仅 `pending → consumed`（Agent consume 确认，幂等）与 `pending → terminal_expired`（Run 终态事务内收敛，与 Follow-up settle 同位；启动恢复对存量收敛一次性清扫）；两终态互斥且不可回转。terminal 后未消费 Guidance MUST NOT 迁移到续跑新 Run（PLAN-0510 continuation 读不到源 Run pending）。
-- Agent 消费协议（`GET /internal/v1/chat/runs/{runId}/guidance/pending` + `POST .../{guidanceId}/consume`）：consume 幂等；consume 命中 terminal-expired 返回 `409 GUIDANCE_ALREADY_TERMINAL_EXPIRED`，Agent MUST 停止重试且不注入。
+- 状态机仅 `pending → consumed`（Agent consume 确认，幂等）与 `pending → terminal_expired`（Run 终态事务内收敛，与 Follow-up settle 同位；启动恢复对存量收敛一次性清扫）；两终态互斥且不可回转。terminal 后未消费 Guidance MUST NOT 迁移到续跑新 Run（ continuation 读不到源 Run pending）。
+- Agent 消费协议（`GET /internal/v1/chat/runs/{runId}/guidance/pending` + `POST.../{guidanceId}/consume`）：consume 幂等；consume 命中 terminal-expired 返回 `409 GUIDANCE_ALREADY_TERMINAL_EXPIRED`，Agent MUST 停止重试且不注入。
 - **无 Guidance 专属 SSE 事件**（裁定候选①）：提交/消费/失效的 UI 可见性一律通过 `GET /api/v1/chat/runs/{runId}/guidance` 快照重读（提交后 + Run 终态事件时）。
-- PLAN-0528 V1 runtime constraint: Guidance 与 Follow-up 同源——deployments using Guidance MUST run exactly one active CP instance；跨实例可靠投递需另行设计验收后方可扩展 CP。
+- V1 runtime constraint: Guidance 与 Follow-up 同源——deployments using Guidance MUST run exactly one active CP instance；跨实例可靠投递需另行设计验收后方可扩展 CP。
 
 ### 持久模型（V77）
 
@@ -105,7 +105,7 @@ ChatRun 当前可经过 `accepted`、`queued`、`running`、`streaming`、`await
 | `sequence` | `bigint` | NOT NULL，Run 内单调递增（1 起，取 `max(sequence)+1`，行锁内） |
 | `status` | `text` | NOT NULL，`pending` / `consumed` / `terminal_expired` |
 | `idempotency_key` | `text` | NOT NULL（`Idempotency-Key` 头）；`(run_id, idempotency_key)` 唯一 |
-| `created_at` / `updated_at` | `timestamptz` | NOT NULL DEFAULT now() |
+| `created_at` / `updated_at` | `timestamptz` | NOT NULL DEFAULT now |
 | `consumed_at` | `timestamptz` | NULL（consumed 时写） |
 | `terminal_expired_at` | `timestamptz` | NULL（terminal_expired 时写） |
 
@@ -158,7 +158,7 @@ ChatRun 当前可经过 `accepted`、`queued`、`running`、`streaming`、`await
 - 语义：处于自己 run 中的 agent 把会话**指派**给同会话的其他参与者，等价于人在 composer 上点 TO，但不需要人手。
 - 调用方 = 路径里的 `runId`：session / workspace / owner / 回复主体一律从 `chat_runs` 行派生，body **不带任何身份字段**，因此命名他人永远不会以他人名义说话（Q2 裁定：因此不需要新能力原子；speak-as 仍是会话 owner）。
 - 受众与投递语义与**人发起 TO 完全同构**：`toParticipantIds` 里的 AGENT 用自己的 run 接手、HUMAN 只收通知；`ccParticipantIds` 一律只收通知、**永不开 run**；已在 TO 里的 id 不会被 CC 二次通知。
-- 响应 `to` 落六桶 `runIds/failedTargets/deferredTargets/notifiedTargets/suppressedTargets/alreadyTargeted`，守恒式沿用 `TargetedWake.accounted()` 的同一不变量。
+- 响应 `to` 落六桶 `runIds/failedTargets/deferredTargets/notifiedTargets/suppressedTargets/alreadyTargeted`，守恒式沿用 `TargetedWake.accounted` 的同一不变量。
 - `alreadyTargeted` 是**只读事实**：本提交的 `messages.delivery.to` 已覆盖该成员，或父 run 已唤醒同一主体。
 - 它不是失败、不是免打扰；此时 `runIds=0` 是正常结果，Agent 只能说“平台已投递”，不得说“没启动”。
 - 必带 `Idempotency-Key`（1..128）。
@@ -168,10 +168,10 @@ ChatRun 当前可经过 `accepted`、`queued`、`running`、`streaming`、`await
 > **人发起 vs agent 发起靠审计面区分、不靠 run 行**；origin 侧 wake run 一律 `scheduled` 那条限制，请用 `wake_dispatch` 审计行的 `triggerSource="to"` 补齐。
 
 - 被本面开出的 run 记 `trigger_source="chain"`（`chat_runs.trigger_source` 的 CHECK 本就允许该值 ⇒ 零迁移）；人发起的 TO 仍记 `user`。
-- 三件套判据（读 `context_events` 里 `event_type=wake_dispatch` 的行）：`payload.parentRunId != null` ∧
+- 三件套判据（读 `context_events` 里 `event_type=wake_dispatch` 的行）：`payload.parentRunId!= null` ∧
   `payload.triggerSource` 为 `to` ∧ `payload.wakeRoundId` 以 `wake:to:agent:` 起头。
 - 实测例外（真栈 2026-11-19 读数，勿按 label 一刀切）：`outcome=chain_refused` 的行走既有漏斗
-  `chainRefused(...)`，它把**原始** `triggerSource` 写进审计（本面记 `chain`；人发起的 TO 重复一跳记 `user`），
+  `chainRefused(...)`，它把**原始** `triggerSource` 写进审计（本面记 `chain`；人发起的 TO 重复一跳记 `user`）
   不是审计 label。所以「label=to」只对 `submitted`/`notify`/`refused` 成立；**判定委派边存在**请用
   `parentRunId` + `wakeRoundId` 前缀这两条。
 - `agent_to`（在 run 行上直接区分发起方）是**未来升级项，不是本批欠账**；不得以「先加列再说」绕过上面这段注释。
@@ -199,9 +199,9 @@ ChatRun 当前可经过 `accepted`、`queued`、`running`、`streaming`、`await
 
 ## 验证映射
 
-- 事实矩阵：PLAN-0387 `evidence/consumer-matrix.md`。
-- Domain owner audit/retirement: PLAN-0462 and PLAN-0467; the historical Operation Ledger is not a runtime contract.
-- 真实状态机、取消和 recovery：PLAN-0387 T3.1/V7；Follow-up Queue admission/recovery：PLAN-0442 evidence。
+- 事实矩阵：`evidence/consumer-matrix.md`。
+- Domain owner audit/retirement: the historical Operation Ledger is not a runtime contract.
+- 真实状态机、取消和 recovery：/V7；Follow-up Queue admission/recovery：evidence。
 
 ## 决策
 

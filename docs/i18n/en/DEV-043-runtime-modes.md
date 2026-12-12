@@ -14,7 +14,7 @@ doc_type: runbook
 # DEV-043: Runtime Modes and Parallel Stacks
 
 This is the run-mode volume split from [DEV-002](DEV-002-developer-guide.md).
-It covers daily development, detached stacks, a single CP on H2, parallel stacks,
+It covers daily development, detached stacks, a single CP on H2, parallel stacks
 and the packaged product.
 Debugging is [DEV-044](DEV-044-fullstack-debugging.md); test entry points are
 [DEV-045](DEV-045-test-entry-points.md); build and versioning are
@@ -187,7 +187,7 @@ There are two launchers with different jobs:
 
 - `packages/pkg/launcher.mjs` is the dev/smoke supervisor.
   It does no first-run work; an uninitialised data directory fails explicitly.
-- The bundled Java launcher owns the product first run: extract PostgreSQL, `initdb`,
+- The bundled Java launcher owns the product first run: extract PostgreSQL, `initdb`
   generate secrets, choose the data root, bootstrap JDBC and open the browser.
 
 Build artifacts land only under `.tmp/pkg/` and are never committed.

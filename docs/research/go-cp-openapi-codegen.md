@@ -1,6 +1,6 @@
-# Go CP OpenAPI codegen research（task-1760）
+# Go CP OpenAPI codegen research
 
-> 结论先行：OpenAPI 3.1 全量生成 Go 类型与 chi server 可行；研究切片只实现 system 面，
+> 结论先行：OpenAPI 3.1 全量生成 Go 类型与 chi server 可行；研究切片只实现 system 面
 > 其余 operation 保持 501。该目录不进入生产构建，也不改变 Java CP 契约语义。
 > 代码位置：`A03-xihe/packages/control-plane-go/`；不再使用顶层 `research/` 目录。
 
@@ -26,7 +26,7 @@
 
 ## 契约 owner 待确认项
 
-- `status`、`health`、`version` 的 200 响应没有命名 schema，Go 生成器只能产出路由，
+- `status`、`health`、`version` 的 200 响应没有命名 schema，Go 生成器只能产出路由
   不能产出响应类型。研究切片的三个响应 DTO 是手写件。
 - 若后续要跨语言共享响应类型，应由 OpenAPI owner 评估补命名 schema；
   不应在 Go 研究 lane 反向修改 spec。

@@ -1,6 +1,6 @@
-# MoonBit CP 兼容性与成本结论（task-1768）
+# MoonBit CP 兼容性与成本结论
 
-> 结论先行：MoonBit 研究切片可以复现 JWT fixture、HTTP ProblemDetails、
+> 结论先行：MoonBit 研究切片可以复现 JWT fixture、HTTP ProblemDetails
 > 最小 PostgreSQL/RLS 和 pgvector 探针，但仍为 `NOT ADOPTED`，当前不能作为
 > Java CP 的生产等价实现。
 
@@ -86,7 +86,7 @@
 - 纯 MoonBit driver 可编译并连接 PG17.10；事务提交和回滚读数符合预期。
 - `FORCE RLS` 在 workspace A/B 隔离，跨 workspace 写入被拒绝。
 - 768 维 upsert、HNSW 索引存在和 `<->` 近邻查询 PASS。
-- 当前结果：`commit=1`、`rollback=0`、`visible_a=1`、`visible_b=1`、
+- 当前结果：`commit=1`、`rollback=0`、`visible_a=1`、`visible_b=1`
   `cross_denied=true`、`vectors=2`、`dims=768`、`hnsw_index=1`、`nearest=one`。
 
 ## 成本读数
@@ -150,7 +150,7 @@
 - `RESEARCH REUSABLE`：fixture、runner、ProblemDetails 和 PG 探针模式可复用。
 - 若重新评估，先补 TLS/SCRAM、独立账号、连接池并发、真实 schema 和可观测性。
 
-## task-1768 卡面读数
+## 卡面读数
 
 - HEAD：`a169e373bf46aa4b4f0c7c74ad1e711fdc8467e3`。
 - 结论：`NOT ADOPTED`，MoonBit 不作为生产 CP 等价实现。

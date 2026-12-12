@@ -5,13 +5,13 @@
 > Profile：`ui`  
 > Owner：UI owner  
 > 消费者：UI 组件、页面、视觉/交互审查者  
-> 来源：PLAN-0388、DEV-010/011/012、reka-ui/shadcn-vue 约定  
+> 来源：DEV-010/011/012、reka-ui/shadcn-vue 约定  
 > 更新日期：2026-12-03
 
 ## 范围
 
 通用状态表达、注意力预算、组件模式、字阶/对比度与行业基线以根池 `ui-review` skill 为准。
-本文只冻结 XH 的 token、组件选择、状态语义、响应式断点与 Chat/Workspace 组件边界，
+本文只冻结 XH 的 token、组件选择、状态语义、响应式断点与 Chat/Workspace 组件边界
 不创建第二套设计系统。
 
 ## XH token 与组件
@@ -49,12 +49,12 @@
 ## 语言
 
 - UI locale 规范值只有 `zh-Hans` 与 `en`；`zh-CN`/`en-US` 只作为 `normalizeLocale` 的输入别名。
-- 组件文案必须走 `t()`；不得硬编码中文或英文句子。
+- 组件文案必须走 `t`；不得硬编码中文或英文句子。
 - 语言切换后布局不得因英文长词撑破；日期、数字、时区格式随 locale 变化。
 
 ## 验证映射
 
 - 通用组件模式、状态通道、字号/对比度：根池 `ui-review` skill。
 - 视觉清单：`DEV-011`。
-- 当前状态/并发边界：PLAN-0388 `evidence/current-state.md`。
-- action-after screenshot、computed style 和 viewport 验证：PLAN-0388 V5/V6。
+- 当前状态/并发边界：`evidence/current-state.md`。
+- action-after screenshot、computed style 和 viewport 验证：V5/V6。

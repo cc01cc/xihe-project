@@ -20,7 +20,7 @@
 - `observed-gap` 不是通过背书；它只防止实现缺口被误读成已落地。
 - 抽取用例使用测试内 `literal-remember-prefix-v1`，不调用真实模型。
 - 所有 fixture 只在一次性 PostgreSQL 17 测试库重放，不连接开发库。
-- 用例通过数不能当作记忆质量分数，也不替代 `task-1917/1931` 的产品验收。
+- 用例通过数不能当作记忆质量分数，也不替代 `/1931` 的产品验收。
 
 ## 字段映射
 
@@ -50,13 +50,13 @@ node spec/fixtures/memory/verify.mjs
 
 ```powershell
 cd packages/control-plane
-mvn -o test "-Dxihe.target.dir=G:/zeotmp/task-1919-memory-eval/mvn-target" "-Dtest=MemoryEvaluationFixtureTest"
+mvn -o test "-Dxihe.target.dir=G:/zeotmp/-memory-eval/mvn-target" "-Dtest=MemoryEvaluationFixtureTest"
 ```
 
 或从 A03 根使用单树锁包装器：
 
 ```powershell
-node packages/xhkit/src/cp-test-run.mts "-Dxihe.target.dir=G:/zeotmp/task-1919-memory-eval/target" "-Dtest=MemoryEvaluationFixtureTest" test
+node packages/xhkit/src/cp-test-run.mts "-Dxihe.target.dir=G:/zeotmp/-memory-eval/target" "-Dtest=MemoryEvaluationFixtureTest" test
 ```
 
 ## 失败定位

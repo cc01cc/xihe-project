@@ -10,7 +10,7 @@ tags: [testing, unit, vitest, pytest, junit, cargo]
 
 # DEV-022: Unit Test Strategy
 
-> Persistent documentation for xihe project four-module unit test architecture design, Mock strategy, coverage targets, and PLAN-020 status tracking.
+> Persistent documentation for xihe project four-module unit test architecture design, Mock strategy, coverage targets, and status tracking.
 
 ## 1. Four-Module Test Architecture
 
@@ -34,7 +34,7 @@ xihe is a four-module architecture, each with different tech stacks and test fra
 | E2E Mock | 19 spec | ~66 | — | — |
 | E2E Real | 13 spec | ~37 | — | — |
 
-> Data source: PLAN-020 §1 baseline + file scan update. PLAN-034 fixed the E2E test debt; 66 mock + 37 real tests are green.
+> Data source: §1 baseline + file scan update. fixed the E2E test debt; 66 mock + 37 real tests are green.
 
 ## 2. UI Unit Test Strategy
 
@@ -43,19 +43,19 @@ xihe is a four-module architecture, each with different tech stacks and test fra
 - Vitest + jsdom + `@vue/test-utils`
 - `vue-router-mock` for routing tests
 - `fake-indexeddb` for IndexedDB tests (rarely used, xihe primarily uses CP backend)
-- Component tests use `mount()` / `shallowMount()`
+- Component tests use `mount` / `shallowMount`
 
 ### 2.2 Mock Principles
 
 | Dependency | Mock Method | Description |
 |-----------|-------------|-------------|
-| `cpFetch` (API) | `globalThis.cpFetch = vi.fn()` | Intercept all backend API calls |
-| `useToast` | `vi.mock()` or spy | Verify Toast call parameters |
+| `cpFetch` (API) | `globalThis.cpFetch = vi.fn` | Intercept all backend API calls |
+| `useToast` | `vi.mock` or spy | Verify Toast call parameters |
 | `useRouter` / `useRoute` | `vue-router-mock` | Route navigation tests |
-| `HTMLCanvasElement` | `HTMLCanvasElement.prototype.toBlob = vi.fn()` | Image compression tests |
-| `SpeechSynthesis` | `window.speechSynthesis = vi.fn()` | TTS tests |
-| `webkitGetUserMedia` | `navigator.mediaDevices.getUserMedia = vi.fn()` | Screenshot/voice tests |
-| Pinia Store | `setActivePinia(createPinia())` | Store state tests |
+| `HTMLCanvasElement` | `HTMLCanvasElement.prototype.toBlob = vi.fn` | Image compression tests |
+| `SpeechSynthesis` | `window.speechSynthesis = vi.fn` | TTS tests |
+| `webkitGetUserMedia` | `navigator.mediaDevices.getUserMedia = vi.fn` | Screenshot/voice tests |
+| Pinia Store | `setActivePinia(createPinia)` | Store state tests |
 
 ### 2.3 Directory Standards
 
@@ -90,9 +90,9 @@ packages/ui/src/
 | Dependency | Mock Method | Description |
 |-----------|-------------|-------------|
 | External HTTP calls (Agent/Runtime) | WireMock (T2) or Mockito | T2 integration tests use WireMock |
-| HttpServletRequest | `new MockHttpServletRequest()` | Controller tests |
+| HttpServletRequest | `new MockHttpServletRequest` | Controller tests |
 | JWT Token | `JwtTokenProvider` real implementation | Can use real JWT directly |
-| ConfigService | `@MockBean` or `Mockito.mock()` | Service layer tests |
+| ConfigService | `@MockBean` or `Mockito.mock` | Service layer tests |
 
 ### 3.3 Concrete Class Test Notes
 
@@ -154,11 +154,11 @@ packages/agent/tests/
 
 | Dependency Type | UI | CP | Agent | Runtime |
 |----------------|-----|-----|-------|---------|
-| HTTP calls | `vi.fn()` (cpFetch) | WireMock / Mockito | pytest-httpx | mockito / temp server |
+| HTTP calls | `vi.fn` (cpFetch) | WireMock / Mockito | pytest-httpx | mockito / temp server |
 | Database | ❌ (rarely used) | H2 / Testcontainers PG | pytest-asyncio + mock | ❌ (not directly used) |
-| External services | `vi.fn()` | `@MockBean` | AsyncMock | mockall |
+| External services | `vi.fn` | `@MockBean` | AsyncMock | mockall |
 | Routing | vue-router-mock | ❌ | ❌ | ❌ |
-| Browser APIs | `vi.fn()` (speech/canvas) | ❌ | ❌ | ❌ |
+| Browser APIs | `vi.fn` (speech/canvas) | ❌ | ❌ | ❌ |
 
 ## 7. Current Coverage Gaps
 
@@ -171,9 +171,9 @@ packages/agent/tests/
 | CP | ~67% | ≥ 80% | ~13% | ImportService, ExportService, security filters, etc. 16 files |
 | Runtime | ~55% | ≥ 70% | ~15% | fetch.rs, workspace.rs, dotenv_loader no inline tests |
 
-See `plans/PLAN-052-unit-test-gap-fill.md` §2.1 for the complete gap list.
+See `plans/-unit-test-gap-fill.md` §2.1 for the complete gap list.
 
-### 7.2 PLAN-247 additions
+### 7.2 additions
 
 - Agent tests cover readiness fail-closed behavior, provider error classification, pure-chat MCP suppression, and workspace-context conflict detection.
 - CP tests cover ChatRun persistence, idempotency conflict/replay, missing `done` ambiguity, provider/model forwarding, and configuration audit fingerprinting.
@@ -187,7 +187,7 @@ See `plans/PLAN-052-unit-test-gap-fill.md` §2.1 for the complete gap list.
 
 ## 8. PLAN Status Tracking
 
-### PLAN-020 — Test Coverage Fill
+### — Test Coverage Fill
 
 | Milestone | Status | Description |
 |-----------|--------|-------------|
@@ -195,7 +195,7 @@ See `plans/PLAN-052-unit-test-gap-fill.md` §2.1 for the complete gap list.
 | M5 | ⚠️ Partial | Fake LLM Host cases have partial `--skip-runtime` evidence; Chrome Beta headed and full Runtime evidence remain pending |
 | Coverage targets met | ⚠️ Not reached | All modules below target |
 
-### PLAN-052 — Unit Test Gap Fill (Current)
+### — Unit Test Gap Fill (Current)
 
 New PLAN created for coverage gaps, split into P0/P1/P2 three phases. Current progress:
 
@@ -212,6 +212,6 @@ New PLAN created for coverage gaps, split into P0/P1/P2 three phases. Current pr
 | P1 | Agent mcp_client | ⏳ Pending |
 | P2 | CP security filters + Runtime fetch + Agent main (partial) | ⏳ Pending |
 
-See `plans/PLAN-052-unit-test-gap-fill.md`.
+See `plans/-unit-test-gap-fill.md`.
 
-See `plans/PLAN-052-unit-test-gap-fill.md`.
+See `plans/-unit-test-gap-fill.md`.

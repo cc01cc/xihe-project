@@ -1,6 +1,6 @@
 # Provider Platform Delta
 
-Status: proposed implementation slice for task-1833.
+Status: proposed implementation slice for.
 
 This file records only deltas not yet projected into `spec/protocol/http/openapi.yaml`.
 The existing Provider connection, credential lease and public API contracts remain authoritative
@@ -19,15 +19,15 @@ until the OpenAPI and UI types are regenerated in a separate contract batch.
   `host:port` allowlist entry are both required.
 - Private and shared address space remains disabled by default.
 - `cp.egress.allow-private=true` is required in addition to an allowlist entry for a private endpoint.
-- Link-local, cloud metadata (`169.254.169.254`, `100.100.100.200`, `fd00:ec2::254`),
+- Link-local, cloud metadata (`169.254.169.254`, `100.100.100.200`, `fd00:ec2::254`)
   loopback-on-public-DNS, multicast and unspecified addresses are never released by the private grant.
 - Plain HTTP remains limited to explicitly enabled loopback development.
 
 ## Capability Profile
 
 - A connection resolves to one named profile:
-  `openai-chat-basic`, `openai-chat-tools`, `openai-responses-basic`,
-  `openai-responses-tools`, `anthropic-messages-basic`,
+  `openai-chat-basic`, `openai-chat-tools`, `openai-responses-basic`
+  `openai-responses-tools`, `anthropic-messages-basic`
   `anthropic-messages-tools`, `openai-embeddings`, `dashscope-embeddings` or `unsupported`.
 - Catalog capability is the default decision source. Missing capability is false.
 - A connection override must carry evidence. Enabling tools on a non-chat wire shape is rejected.
@@ -62,7 +62,7 @@ until the OpenAPI and UI types are regenerated in a separate contract batch.
 
 - `provider_connections.model_discovery` remains the single source for discovery intent. V244 extends
   its check constraint with `auto`; the profile document does not duplicate the mode.
-- V244 adds one `provider_connection_profiles` row per connection for the versioned endpoint,
+- V244 adds one `provider_connection_profiles` row per connection for the versioned endpoint
   capability evidence/overrides and transport-header document.
 - Existing rows receive an explicit `V244_LEGACY` marker. Create, update and verify derive and persist
   the current profile; an unknown document version, unknown field or invalid value is rejected.

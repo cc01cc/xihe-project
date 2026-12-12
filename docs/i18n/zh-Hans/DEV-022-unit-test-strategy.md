@@ -56,7 +56,7 @@ xihe 是四模块架构，技术栈不同，测试框架也不同：
 | E2E Mock | 19 spec | 约 66 | — | — |
 | E2E Real | 21 spec | 约 37+ | — | — |
 
-数据来源是 PLAN-020 §1 基线加文件扫描更新。PLAN-034 已修复 E2E 测试债，mock 66 加 real 37 用例全绿。
+数据来源是 §1 基线加文件扫描更新。已修复 E2E 测试债，mock 66 加 real 37 用例全绿。
 
 ## 2. UI
 
@@ -64,19 +64,19 @@ xihe 是四模块架构，技术栈不同，测试框架也不同：
 
 UI 使用 Vitest、jsdom、`@vue/test-utils`。路由测试用真实 `createRouter` 加 `createWebHistory`，或用 `vi.mock('vue-router')`；仓库没有 `vue-router-mock` 依赖。
 
-IndexedDB 测试手 mock `dexie`，没有 `fake-indexeddb` 依赖，因为 xihe 以 CP 后端为主。组件测试使用 `mount()` 或 `shallowMount()`。
+IndexedDB 测试手 mock `dexie`，没有 `fake-indexeddb` 依赖，因为 xihe 以 CP 后端为主。组件测试使用 `mount` 或 `shallowMount`。
 
 ### 2.2 Mock 原则
 
 | 依赖 | Mock 方式 | 说明 |
 |---|---|---|
 | API 调用 | spy 全局 `fetch`，`composables/api.ts` 导出 `api` 和 `apiRaw` | 拦截所有后端 API 调用 |
-| `useToast` | `vi.mock()` 或 spy | 验证 Toast 调用参数 |
+| `useToast` | `vi.mock` 或 spy | 验证 Toast 调用参数 |
 | `useRouter` / `useRoute` | 真实 `createRouter` 加 `createWebHistory`，或 `vi.mock('vue-router')` | 路由导航测试 |
 | `HTMLCanvasElement.toBlob` | 当前无 mock | 图片压缩测试需要时补 |
-| `SpeechSynthesis` | `window.speechSynthesis = vi.fn()` | TTS 测试 |
-| `webkitGetUserMedia` | `navigator.mediaDevices.getUserMedia = vi.fn()` | 截图或语音测试 |
-| Pinia Store | `setActivePinia(createPinia())` | Store 状态测试 |
+| `SpeechSynthesis` | `window.speechSynthesis = vi.fn` | TTS 测试 |
+| `webkitGetUserMedia` | `navigator.mediaDevices.getUserMedia = vi.fn` | 截图或语音测试 |
+| Pinia Store | `setActivePinia(createPinia)` | Store 状态测试 |
 
 ### 2.3 目录
 
@@ -100,9 +100,9 @@ H2 内存库用于非 JSONB 字段的实体测试；JSONB 字段必须用 Testco
 | 依赖 | Mock 方式 | 说明 |
 |---|---|---|
 | 外部 HTTP 调用（Agent、Runtime） | WireMock（T2）或 Mockito；Spring Boot 4 用 `@MockitoBean` | 不用已退役的 `@MockBean` |
-| HttpServletRequest | `new MockHttpServletRequest()` | Controller 测试 |
+| HttpServletRequest | `new MockHttpServletRequest` | Controller 测试 |
 | JWT Token | `JwtTokenProvider` 真实实现 | 可以直接用真实 JWT |
-| ConfigService | `@MockitoBean` 或 `Mockito.mock()` | Service 层测试 |
+| ConfigService | `@MockitoBean` 或 `Mockito.mock` | Service 层测试 |
 
 ### 3.3 实体测试注意事项
 
@@ -158,11 +158,11 @@ Runtime 用 `cargo test --lib`，单元测试不启动容器。部分测试需�
 
 | 依赖类型 | UI | CP | Agent | Runtime |
 |---|---|---|---|---|
-| HTTP 调用 | `vi.fn()`（`api` / `apiRaw`） | WireMock 或 Mockito | pytest-httpx | mockito 或临时 server |
+| HTTP 调用 | `vi.fn`（`api` / `apiRaw`） | WireMock 或 Mockito | pytest-httpx | mockito 或临时 server |
 | 数据库 | 极少使用 | H2 或 Testcontainers PG | pytest-asyncio 加 mock | 不直接使用 |
-| 外部服务 | `vi.fn()` | `@MockitoBean` | AsyncMock | mockall |
+| 外部服务 | `vi.fn` | `@MockitoBean` | AsyncMock | mockall |
 | 路由 | 真实 `createRouter` 或 `vi.mock('vue-router')` | — | — | — |
-| 浏览器 API | `vi.fn()`（speech、canvas） | — | — | — |
+| 浏览器 API | `vi.fn`（speech、canvas） | — | — | — |
 
 ## 7. 覆盖率缺口
 
@@ -175,17 +175,17 @@ Runtime 用 `cargo test --lib`，单元测试不启动容器。部分测试需�
 | CP | 约 67% | ≥80% | 约 13% | ImportService、ExportService、安全过滤器等 16 个文件 |
 | Runtime | 约 55% | ≥70% | 约 15% | fetch.rs、workspace.rs、dotenv_loader 无 inline test |
 
-完整缺口见 `plans/archive/20260629/A03-xihe/PLAN-052-unit-test-gap-fill.md` §2.1。
+完整缺口见 `plans/archive/20260629/A03-xihe/-unit-test-gap-fill.md` §2.1。
 
 ### 7.2 已知限制
 
 - UI 有 9 个 api-integration 测试需要后端，不是纯单元测试。
-- Runtime timeout 已由 PLAN-235 M2 实现，对应测试见 `container_runtime` 超时用例。
+- Runtime timeout 已由实现，对应测试见 `container_runtime` 超时用例。
 - ScreenshotCapture 和 VoiceInput E2E 需要用户手动授权，CI 不可用。
 
 ## 8. 历史跟踪
 
-### 8.1 覆盖率补齐（原 PLAN-020）
+### 8.1 覆盖率补齐（原 ）
 
 | 里程碑 | 状态 | 说明 |
 |---|---|---|
@@ -193,16 +193,16 @@ Runtime 用 `cargo test --lib`，单元测试不启动容器。部分测试需�
 | M5 | 部分完成 | fake LLM Host 场景已建立，部分 `--skip-runtime` 验证完成；Chrome Beta headed 加 Runtime 全栈证据仍待补 |
 | 覆盖率达标 | 未达到 | 全部模块低于目标 |
 
-### 8.2 缺口补齐（原 PLAN-052）
+### 8.2 缺口补齐（原 ）
 
-原 PLAN 分 P0、P1、P2 三阶段。P0 已完成 UI auth/chat/provider stores、fileService、
+原 PLAN 分 P0、P1、P2 三阶段。P0 已完成 UI auth/chat/provider stores、fileService
 LangChain SSE、CP ToolNameRewriter、PolicyEngine 与 Runtime error.rs。
-仍在待实施的是 Agent models/watcher、UI 6 个关键组件、CP ExportService、ImportService、
+仍在待实施的是 Agent models/watcher、UI 6 个关键组件、CP ExportService、ImportService
 AuditLogger、SseEmitter、Agent mcp_client、CP 安全过滤器与 Runtime fetch。
 
-Runtime dotenv_loader 已解决：PLAN-235 M3 全量 210+ 通过，dotenv CWD 测试用 mutex 串行化，见 DEV-018。
+Runtime dotenv_loader 已解决：全量 210+ 通过，dotenv CWD 测试用 mutex 串行化，见 DEV-018。
 
-### 8.3 状态机与契约测试（原 PLAN-247）
+### 8.3 状态机与契约测试（原 ）
 
 Agent 覆盖 `llmReady` fail-closed、provider error classification、纯 Chat MCP suppression、workspace context conflict 和 workspace MCP init failure。
 

@@ -5,14 +5,14 @@
 > Profile：`lifecycle`  
 > Owner：Runtime/MCP owner  
 > 消费者：CP Runtime client、Agent MCP adapter、Workspace lifecycle  
-> 来源：PLAN-0347、PLAN-0385、PLAN-0387、DEV-015/016  
+> 来源：DEV-015/016  
 > 更新日期：2026-09-20
 
 ## 边界
 
 Runtime MCP session 是某个 stdio MCP server 的执行承载，不是 Chat Session、ChatRun 或 Agent principal。
 
-进程落点按 Workspace 的 `executionMode` 决定（D-1983）：
+进程落点按 Workspace 的 `executionMode` 决定：
 
 | executionMode | stdio MCP 进程 | 说明 |
 | --- | --- | --- |
@@ -34,7 +34,7 @@ Runtime 当前状态为：
 ## 规范条款
 
 1. Runtime MCP session 在 `windows-host`/`windows-mxc` 下 MUST 以宿主子进程运行，不向 CP/Agent 泄漏
-   Docker 或 transport 细节；`docker` 模式 MUST 显式失败，不得回落到宿主（D-1983）。
+   Docker 或 transport 细节；`docker` 模式 MUST 显式失败，不得回落到宿主。
    当前 `windows-mxc` lane 与 `windows-host` 共用同一宿主 spawn，尚未单独施加 MXC policy；
    不得把这一 lane 声明为“MXC 隔离后的 MCP”。
 2. v1 请求 MUST FIFO 单飞；JSON-RPC response 只能按 request `id` 配对，无 id notification 不得充当响应。
@@ -53,6 +53,6 @@ Runtime 当前状态为：
 
 ## 验证映射
 
-- 当前实现：Runtime `mcp_session.rs` 与 PLAN-0347 既有测试。
-- 与 Chat/Agent 生命周期分离：PLAN-0387 `evidence/current-state.md`、`consumer-matrix.md`。
-- 跨 CP/Runtime/Agent 真实链路：PLAN-0387 V7，尚未在本批宣称完成。
+- 当前实现：Runtime `mcp_session.rs` 与既有测试。
+- 与 Chat/Agent 生命周期分离：`evidence/current-state.md`、`consumer-matrix.md`。
+- 跨 CP/Runtime/Agent 真实链路：V7，尚未在本批宣称完成。

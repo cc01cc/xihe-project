@@ -43,9 +43,9 @@ In one sentence: **evaluation reads action atoms, capability atoms (entry gate) 
 - Canonical resource: `PermissionAtomCatalog.actionResource`; defaults to `*`, credential action classes use `credential:*`.
 - Tool-face to action-class mapping: `policy/ToolFaceRegistry.java`.
 
-**Does evaluation read it?** Yes. Every requested `(actionClass, resource)` must match at **every level** of the subject derivation chain; an unknown `actionClass` fails closed.
+**Does evaluation read it?**Yes. Every requested `(actionClass, resource)` must match at**every level** of the subject derivation chain; an unknown `actionClass` fails closed.
 
-**Why it is designed this way**: atoms are a **closed judgement set** — enumerable, individually testable, and auditable when a new one is added. If the judgement were free text or a preset name, a new permission could not be reasoned about against existing rules, and golden cases could not pin it. The closed set also separates "tool-face mapping" from "authorization judgement": renaming a tool does not rename an atom, and growing the vocabulary requires an explicit catalog change.
+**Why it is designed this way**: atoms are a**closed judgement set** — enumerable, individually testable, and auditable when a new one is added. If the judgement were free text or a preset name, a new permission could not be reasoned about against existing rules, and golden cases could not pin it. The closed set also separates "tool-face mapping" from "authorization judgement": renaming a tool does not rename an atom, and growing the vocabulary requires an explicit catalog change.
 
 ## 3. Capability atoms (3)
 
@@ -53,13 +53,13 @@ In one sentence: **evaluation reads action atoms, capability atoms (entry gate) 
 
 **Where to read**: `PermissionAtomCatalog.CAPABILITY_ATOM_NAMES`; `policy/AuthzContext.java` resolves the current subject's capability snapshot at authentication time and caches it briefly under `cp.capability-cache-ttl-ms` (default 30000 ms). `instance:super` implies `instance:admin` and `workspace:admin`; `instance:admin` implies `workspace:admin` (`PermissionAtomCatalog.IMPLIES`).
 
-**Does evaluation read it?** Yes, but at the **entry gate**, not in the `(actionClass, resource)` intersection scan. They are **never materialized**: `PresetGrantMaterializer.materializableAtom` returns `null` and skips a capability atom, so it never appears in the `grants` table and cannot be submitted as a grant.
+**Does evaluation read it?**Yes, but at the**entry gate**, not in the `(actionClass, resource)` intersection scan. They are**never materialized**: `PresetGrantMaterializer.materializableAtom` returns `null` and skips a capability atom, so it never appears in the `grants` table and cannot be submitted as a grant.
 
-**Why it is designed this way**: capability atoms are an **entry gate**. The management-plane question is "may this subject enter the room", not "may it perform this action on this resource". Treating `instance:admin` as a grantable resource would let administrator authority be assembled from ordinary grants; filtering it out at materialization keeps it derivable only from presets/bindings at authentication time. One collision must be called out: `workspace:admin` is an **atom name**, not a resource namespace; `workspace:` is forbidden as a resource prefix (see [DEV-037](DEV-037-authorization-model.md) §5.1).
+**Why it is designed this way**: capability atoms are an**entry gate**. The management-plane question is "may this subject enter the room", not "may it perform this action on this resource". Treating `instance:admin` as a grantable resource would let administrator authority be assembled from ordinary grants; filtering it out at materialization keeps it derivable only from presets/bindings at authentication time. One collision must be called out: `workspace:admin` is an **atom name**, not a resource namespace; `workspace:` is forbidden as a resource prefix (see [DEV-037](DEV-037-authorization-model.md) §5.1).
 
 ## 4. Grant presets (11)
 
-**What it is**: a named set of atoms whose job is to **materialize** atoms into `grants` rows. The external primary name is **grant preset**; the historical `role` / "角色" in older docs and code refers to this layer. Since task-832 the external name is no longer used, and the Java types are `GrantPreset`, `PresetGrantMaterializer` and `SystemGrantPresetCatalog`.
+**What it is**: a named set of atoms whose job is to**materialize**atoms into `grants` rows. The external primary name is**grant preset**; the historical `role` / "角色" in older docs and code refers to this layer. Since the external name is no longer used, and the Java types are `GrantPreset`, `PresetGrantMaterializer` and `SystemGrantPresetCatalog`.
 
 ### 4.1 Built-in presets and atom counts
 
@@ -79,11 +79,11 @@ In one sentence: **evaluation reads action atoms, capability atoms (entry gate) 
 
 The first 8 are the base built-in presets; the last 3 were added by DSD-1500 to pull "execution" out of the default sets. Two counts differ from older cards because DSD-1500 retired exec from defaults: `WS_EDITOR` went from 12 to 11, `AGENT_USER` from 7 to 6 ([source] `SystemGrantPresetCatalog`).
 
-**Where to read**: `presetSeeds()` in `policy/SystemGrantPresetCatalog.java`; Flyway migrations only project the catalog (V88 / V111 / V114 / V127 / V153 / V156 / V157 / V162 / V172 / V178 and so on), and `DefaultSetMigrationParityTest` keeps code and seeds aligned.
+**Where to read**: `presetSeeds` in `policy/SystemGrantPresetCatalog.java`; Flyway migrations only project the catalog (V88 / V111 / V114 / V127 / V153 / V156 / V157 / V162 / V172 / V178 and so on), and `DefaultSetMigrationParityTest` keeps code and seeds aligned.
 
-**Does evaluation read it?** **No.** The evaluator reads only `grants` rows (the materialized `source='preset'` result) and per-level snapshots; the preset definition itself does not participate in matching. Changing a preset definition does not retroactively change existing grants — it requires re-materialization. Stale snapshots produce "changed but not effective" or "revoked but still allowed".
+**Does evaluation read it?No.** The evaluator reads only `grants` rows (the materialized `source='preset'` result) and per-level snapshots; the preset definition itself does not participate in matching. Changing a preset definition does not retroactively change existing grants — it requires re-materialization. Stale snapshots produce "changed but not effective" or "revoked but still allowed".
 
-**Why it is designed this way**: a preset is a **materialization package**, not a judgement dimension. Judgement must be enumerable and testable, so it stays at the atom layer; a preset is just a convenient bundle of commonly used atoms. Making it a judgement dimension has two consequences: changing a preset definition changes all decision semantics, and every new combination needs a new preset. The current shape separates "combination" from "judgement": combinations can be many, while the judgement is always 42 + 3.
+**Why it is designed this way**: a preset is a**materialization package**, not a judgement dimension. Judgement must be enumerable and testable, so it stays at the atom layer; a preset is just a convenient bundle of commonly used atoms. Making it a judgement dimension has two consequences: changing a preset definition changes all decision semantics, and every new combination needs a new preset. The current shape separates "combination" from "judgement": combinations can be many, while the judgement is always 42 + 3.
 
 `ORG_LEADER` currently exists **only in code comments and migration comments, with no seed row (M2-3)**; it is not a bindable preset and must not be presented as available in UI or docs.
 
@@ -99,14 +99,14 @@ The first 8 are the base built-in presets; the last 3 were added by DSD-1500 to 
 | Skill | `skill:<uuid>` / `skill:*` | Yes | Skill faces match by prefix |
 | MCP server | `mcp:<canonicalServerId>` / `mcp:*` | Yes | A gateway call is evaluated together with the object resource; `*` does not cover `mcp:` |
 | Agent unit | `agent-unit:<ltree path>` (`/` segments) | **No** (`EVALUATION_ONLY`) | The spawn judgement appends the caller's own unit subtree; the `tree` matcher covers descendants |
-| Agent principal | `agent:<principalId>` | **No** (`EVALUATION_ONLY`) | D-2002 principal governance boundary (ownership lives on `agent_principals`) |
+| Agent principal | `agent:<principalId>` | **No** (`EVALUATION_ONLY`) | principal governance boundary (ownership lives on `agent_principals`) |
 | Bare shape | bare path / URL / `*` | `*` only | Handed to the layered matcher |
 
-**Where to read**: `policy/ResourceNamespaces.java` is the single registry of namespaces, matchers and canonicalizers (created by task-830, extended with `mcp:` by task-870); `policy/ResourceIdentity.java` parses `fs:` / `phys:`; `PermissionAtomCatalog.actionResource` supplies the default `*` and the credential-class `credential:*`. Registration and matcher rules are in [DEV-037](DEV-037-authorization-model.md) §5.1; the `mcp:` channel-gate semantics are in §5.5.
+**Where to read**: `policy/ResourceNamespaces.java` is the single registry of namespaces, matchers and canonicalizers (created by, extended with `mcp:` by ); `policy/ResourceIdentity.java` parses `fs:` / `phys:`; `PermissionAtomCatalog.actionResource` supplies the default `*` and the credential-class `credential:*`. Registration and matcher rules are in [DEV-037](DEV-037-authorization-model.md) §5.1; the `mcp:` channel-gate semantics are in §5.5.
 
 **Does evaluation read it?** Yes, and it is the only second axis. Both `fs:` sides are expanded and compared as physical identity, never falling back to string comparison; `credential:*` is only the wide management-plane shape and cannot replace a concrete uuid for `credential_use`.
 
-**Why it is designed this way**: resources are a **prefix-matchable second axis**. With actions alone, the model cannot say "only this directory subtree". If directories, workspaces and org paths were all stuffed into the resource string, resource identity would drift with context. So only "part of the object's identity" enters the resource string, while workspace and org tree stay in grant scope / visibility scope (see DEV-037). `workspace:` and `session:` are forbidden as resource namespaces — they are context, not objects.
+**Why it is designed this way**: resources are a**prefix-matchable second axis**. With actions alone, the model cannot say "only this directory subtree". If directories, workspaces and org paths were all stuffed into the resource string, resource identity would drift with context. So only "part of the object's identity" enters the resource string, while workspace and org tree stay in grant scope / visibility scope (see DEV-037). `workspace:` and `session:` are forbidden as resource namespaces — they are context, not objects.
 
 ## 6. Why these four layers
 
@@ -136,6 +136,6 @@ The UI uses three words and keeps member relations separate from authorization b
 - **Permission atom**: `(actionClass, resource)`, the smallest grantable unit.
 
 `isSystem=true` means "default binding, platform-managed, cannot be unbound" and renders as
-**默认绑定**, not "system role". The Hook section names **Hook type** and **trigger event**:
+**默认绑定**, not "system role". The Hook section names**Hook type**and**trigger event**:
 `guard` renders as "守门（guard）" and `approval.ask` as "审批请求（approval.ask）"; unknown
 values fall back to the raw wire value and are never hidden.

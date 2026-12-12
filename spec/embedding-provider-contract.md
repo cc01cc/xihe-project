@@ -1,8 +1,8 @@
 # XH Embedding Provider Contract
 
 > Contract status: `proposed`; implementation status: `partial`; Profile: `protocol`.
-> Canonical owner: CP Provider owner; active writer: task-1728/1729; checked 2026-12-01.
-> Consumers: CP RAG data plane, CP embedding dispatch, UI KnowledgeBase/EmbeddingSettings, downstream PLAN-0416.
+> Canonical owner: CP Provider owner; active writer: /1729; checked 2026-12-01.
+> Consumers: CP RAG data plane, CP embedding dispatch, UI KnowledgeBase/EmbeddingSettings, downstream.
 
 This file freezes embedding profile resolution and the CP-owned RAG data plane. Wire truth stays in
 `spec/protocol/http/openapi.yaml` / `docs/api/inventory.md`; this file records the contract shape and its invariants.
@@ -42,11 +42,11 @@ CP resolves the profile, issues a CP-internal one-use lease, builds the pinned p
 dispatches it through `LlmDispatcher`. The provider key and lease remain inside CP; the Agent is not
 called for embedding or model discovery.
 
-The Agent exposes no embedding or model-discovery route. It does not receive `XIHE_PG_DSN`,
+The Agent exposes no embedding or model-discovery route. It does not receive `XIHE_PG_DSN`
 does not connect to PostgreSQL, and does not create, read or query `document_chunks`.
 
 For Chat, CP performs retrieval before dispatch and sends the already-rendered `rag_context`
-string in the Agent request. The Agent only consumes that value; it has no embedding profile,
+string in the Agent request. The Agent only consumes that value; it has no embedding profile
 credential lease, vector query or provider call.
 
 ## Partitioning

@@ -1,6 +1,6 @@
 # XH 工具能力门契约（Tool Capability Gate）
 
-> 契约状态：`active`（由 PLAN-0591 冻结）；实现状态：`implemented`；Profile：`protocol`；Owner：CP Provider/Agent LLM 联合作者；来源：PLAN-0591；更新：2026-10-31。
+> 契约状态：`active`（由冻结）；实现状态：`implemented`；Profile：`protocol`；Owner：CP Provider/Agent LLM 联合作者；来源：；更新：2026-10-31。
 > 消费者：CP Provider catalog/Connection、Agent LLM 发送路径、UI ProviderHub、后续工具/模型能力相关 PLAN。
 
 ## 1. 判定源
@@ -12,15 +12,15 @@
 
 ## 2. 门的位置与次序
 
-- Agent 发送路径的次序 MUST 为：模板渲染 → `validate_body` → **capability gate** → `begin_attempt()`（`packages/agent/src/xihe_agent/llm/api_sender.py:425-432`）。
+- Agent 发送路径的次序 MUST 为：模板渲染 → `validate_body` → **capability gate** → `begin_attempt`（`packages/agent/src/xihe_agent/llm/api_sender.py:425-432`）。
 - 当渲染后的请求体 `tools` 非空而该路由 `capability.tools=false` 时，MUST 以稳定终态码 `LLM_TOOL_ROUTE_UNSUPPORTED` 失败，且：
   - MUST NOT 发起任何 provider 出网（传输尝试数 `attempt=0`）；
   - MUST NOT 产生 `tools/call`、MUST NOT 写文件、MUST NOT 生成 assistant 内容；
   - MUST NOT 静默改用其他 apiType/provider（无隐式路由切换）。
 
-## 2a. Vision 渲染顺序（PLAN-0605；M2 裁定 B：渲染器后置变换）
+## 2a. Vision 渲染顺序(M2 裁定 B：渲染器后置变换）
 
-- 顺序 MUST 为：模板渲染 → `validate_body` → 能力门（`tools` 门、`vision` 门）→ **渲染器变换** → `begin_attempt()` → 出网。
+- 顺序 MUST 为：模板渲染 → `validate_body` → 能力门（`tools` 门、`vision` 门）→ **渲染器变换** → `begin_attempt` → 出网。
 - 渲染器变换 MUST 同时满足三个条件才生效：`images` 非空、该 `apiTypeId` 在 `VISION_RENDERERS` 内、本轮存在 `role=user` 消息。
 - 变换范围 MUST 仅限**本轮最后一条 user 消息**：`content` 由字符串改写为 `[{type:"text",text:<原字符串>}, {type:"image_url",image_url:{url:"data:<mime>;base64,…"}}…]`；**原文本 MUST 逐字保留**，其它消息与字段 MUST 原样透传。
 - 字节来源 MUST 唯一：Agent 凭 `runId` 调 CP 内部路由 `GET /internal/v1/attachments/{id}/content?runId=`（run/workspace/attachment 三元归属 + lease 已 redeem）；字节 MUST 只在内存中组装 data URL，MUST NOT 落盘、MUST NOT 进日志/SSE/DB/审计。
@@ -50,10 +50,10 @@
 ## 7. 变更流程
 
 - 翻转任一 `capability.tools`（含 `supports.tools`/`toolsPartial` 联动）MUST 附带证据指针，且 MUST 为纯数据变更 + `catalogRevision` 语义复核，不得与逻辑改动混在同一提交。
-- 翻转触发条件：厂商/模型宣称支持工具、注册新 apiType 或版本、出现工具相关 provider 400、季度复核到期。触发后 MUST 先按 PLAN-0591 `evidence/m0-hypotheses.md` 的 E2/E3 实验区分「provider 忽略 tools」与「模型本轮不调用」；真实调用至多 1 次、须用户书面批准、不 retry、不用于判定 H1/H2。
+- 翻转触发条件：厂商/模型宣称支持工具、注册新 apiType 或版本、出现工具相关 provider 400、季度复核到期。触发后 MUST 先按 `evidence/m0-hypotheses.md` 的 E2/E3 实验区分「provider 忽略 tools」与「模型本轮不调用」；真实调用至多 1 次、须用户书面批准、不 retry、不用于判定 H1/H2。
 
 ## 8. 判据与证据
 
 - 关闭判据：显式失败 / 0 出网 / `attempt=0` / 0 `tools/call` / 0 文件 / 支持即执行 / 真实预算合规 / 模型级残余已登记。
-- 证据：`plans/PLAN-0591-XH-provider-tool-capability/evidence/` 下 `v1-fail-closed.md`、`v2-support-executes.md`、`v3-capability-matrix.md`、`v4-text-path.md`、`v6-ui.md`、`v7-audit.md`、`m3-e2e-verification.md`、`m4-real-lane.md`、`m5-bl149-closeout.md`。
+- 证据：`plans/-XH-provider-tool-capability/evidence/` 下 `v1-fail-closed.md`、`v2-support-executes.md`、`v3-capability-matrix.md`、`v4-text-path.md`、`v6-ui.md`、`v7-audit.md`、`m3-e2e-verification.md`、`m4-real-lane.md`、`m5-bl149-closeout.md`。
 

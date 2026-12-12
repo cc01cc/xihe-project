@@ -150,9 +150,9 @@ Using `mise` in the root directory is recommended for toolchain management and c
 mise install
 ```
 
-If the current shell hasn't executed `mise activate`, root tasks are recommended to use `mise run ...` format. `task` / `Taskfile.yml` have been removed; `mise run ...` is the only entry point.
+If the current shell hasn't executed `mise activate`, root tasks are recommended to use `mise run...` format. `task` / `Taskfile.yml` have been removed; `mise run...` is the only entry point.
 
-> **This repository runs from a single clone** — no parent ONE workspace required. Port defaults are **sourced from this repository** (`packages/xhkit/src/lib/stack-ports.mts`); the ONE-side `scripts/ports.mjs` is only a mirror for orchestration (see [DEV-043](DEV-043-runtime-modes.md)).
+> **This repository runs from a single clone**— no parent ONE workspace required. Port defaults are**sourced from this repository** (`packages/xhkit/src/lib/stack-ports.mts`); the ONE-side `scripts/ports.mjs` is only a mirror for orchestration (see [DEV-043](DEV-043-runtime-modes.md)).
 
 ```bash
 node --version  # v22+
@@ -190,7 +190,7 @@ The root directory now uses `XIHE_ENV` to select environment files:
 `mise run dev:*` uses `XIHE_ENV=dev` by default.
 If the merged result of these files contains `XIHE_DEEPSEEK_API_KEY` and `XIHE_LLM_PROVIDER` is not explicitly set, the Agent automatically switches to `deepseek`; if no key is present, falls back to `mock`.
 
-> **Checkpoint storage**: `XIHE_CHECKPOINT_STORAGE=git|dual|self`, **default `git`**; `self` must be set explicitly and requires `XIHE_ENV=dev|staging` plus `XIHE_CHECKPOINT_SELF_ACK=1` (an installed image must not pre-set `self`). `XIHE_CHECKPOINT_STORE_PATH` points at a dedicated directory outside the workspace (default `<hostRoot>/.xihe-store`). Under `self`, **the store is the primary path and the git shadow is a best-effort backup**: a missing git only degrades the backup (WARN + `shadowBackupFailures`) and never blocks capture/startup, so **the self lane no longer treats git as a hard prerequisite** (git mode, `dual`, and the `Opaque`/`Reject` policies still need it). Migration and rollback notes live in the internal evidence store.
+> **Checkpoint storage**: `XIHE_CHECKPOINT_STORAGE=git|dual|self`,**default `git`**; `self` must be set explicitly and requires `XIHE_ENV=dev|staging` plus `XIHE_CHECKPOINT_SELF_ACK=1` (an installed image must not pre-set `self`). `XIHE_CHECKPOINT_STORE_PATH` points at a dedicated directory outside the workspace (default `<hostRoot>/.xihe-store`). Under `self`, **the store is the primary path and the git shadow is a best-effort backup**: a missing git only degrades the backup (WARN + `shadowBackupFailures`) and never blocks capture/startup, so**the self lane no longer treats git as a hard prerequisite** (git mode, `dual`, and the `Opaque`/`Reject` policies still need it). Migration and rollback notes live in the internal evidence store.
 
 Equivalent module-level commands:
 
@@ -210,7 +210,7 @@ cd packages/runtime && cargo fetch
 
 **Root directory tasks**
 
-> Dev hot-loop policy (dev channel "edit → see effect ≤30 s", verification channel keeps per-sha build roots, two prohibitions) lives in the ONE workspace: `internal/A03-xihe/docs/archive/deprecated/dev-hot-loop.md` — a cross-repo historical path, not part of this repo's body.
+> Dev hot-loop policy (dev channel "edit → see effect ≤30 s", verification channel keeps per-sha build roots, two prohibitions) lives in the ONE workspace: `私有 evidence（未随仓库发布）` — a cross-repo historical path, not part of this repo's body.
 
 ```bash
 mise run dev:ui
@@ -231,7 +231,7 @@ The root directory no longer uses pnpm workspace. `packages/ui/` is itself the p
 ### 2.1 First-boot administrator
 
 
-CP defaults to `cp.bootstrap.seed-admin=${XIHE_SEED_ADMIN:false}`, so a fresh install has an empty `users` table, `GET /api/v1/auth/bootstrap-status` returns `{"initialized": false}`, and the UI sends the first user to `/onboarding` where the first registered account carries the admin duty (user ruling: keep first-run account creation). To get a ready-made `admin@xihe.local` for dev/test/demo, export `XIHE_SEED_ADMIN=true` plus `XIHE_DEV_ADMIN_PASSWORD` **before starting the stack**; seed insert is idempotent (`findByEmail` reuses an existing row and never overwrites the password), so a restart never creates a second account. Supersede (current behavior): the generated-password branch no longer prints the value (logs are a permanent-retention surface) — it only points at `mise run reset-admin`, and `DataSeeder` writes no persistent file, so "an account exists but nobody knows the password" **does happen** and the remedy is `mise run reset-admin` (an accepted cost, not a malfunction). `mise run reset-admin` is **not** a substitute for the switch: it only UPDATEs and exits 3 when the row is missing. The packaged launcher below opts in for you.
+CP defaults to `cp.bootstrap.seed-admin=${XIHE_SEED_ADMIN:false}`, so a fresh install has an empty `users` table, `GET /api/v1/auth/bootstrap-status` returns `{"initialized": false}`, and the UI sends the first user to `/onboarding` where the first registered account carries the admin duty (user ruling: keep first-run account creation). To get a ready-made `admin@xihe.local` for dev/test/demo, export `XIHE_SEED_ADMIN=true` plus `XIHE_DEV_ADMIN_PASSWORD` **before starting the stack**; seed insert is idempotent (`findByEmail` reuses an existing row and never overwrites the password), so a restart never creates a second account. Supersede (current behavior): the generated-password branch no longer prints the value (logs are a permanent-retention surface) — it only points at `mise run reset-admin`, and `DataSeeder` writes no persistent file, so "an account exists but nobody knows the password" **does happen**and the remedy is `mise run reset-admin` (an accepted cost, not a malfunction). `mise run reset-admin` is**not** a substitute for the switch: it only UPDATEs and exits 3 when the row is missing. The packaged launcher below opts in for you.
 
 ### 2.2 Model defaults and configuration management
 
@@ -249,7 +249,7 @@ CP ConfigService is the unified configuration management entry point, using a tw
 **Phase 3 Changes**:
 - `XIHE_LOAD_DOTENV=0` — Modules no longer read application-layer configuration from `.env`/`.env.dev`
 - All application-layer configuration (LLM provider, API key, model, log level, embedding, etc.) managed through CP ConfigService
-- Only bootstrap variables retained for infrastructure startup (`XIHE_CP_URL`, the directional service tokens,
+- Only bootstrap variables retained for infrastructure startup (`XIHE_CP_URL`, the directional service tokens
   `XIHE_RUNTIME_HOST/PORT`, `XIHE_DATASOURCE_*`, etc.)
 
 **Configuration methods**

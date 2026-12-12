@@ -14,7 +14,7 @@ doc_type: runbook
 # DEV-045: 测试入口
 
 本文是 [DEV-002](DEV-002-developer-guide.md) 拆出的测试入口册，只列命令与边界；
-测试分层与断言纪律见 [DEV-020](DEV-020-e2e-test-strategy.md)、
+测试分层与断言纪律见 [DEV-020](DEV-020-e2e-test-strategy.md)
 [DEV-021](DEV-021-integration-test-strategy.md) 与
 [DEV-022](DEV-022-unit-test-strategy.md)。
 本页不抄实测用例数、门数或路由数。

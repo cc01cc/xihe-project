@@ -29,7 +29,7 @@ token plus workspace isolation would be enough; the implementation is not on tha
 
 Criterion (all three must hold for this goal):
 
-- The credential carries run / session / workspace binding; the principal is resolved from the run row,
+- The credential carries run / session / workspace binding; the principal is resolved from the run row
   rather than the credential merely proving "came from inside".
 - A declaration that contradicts the credential is **refused**, not overridden. Error code `RUN_CONTEXT_MISMATCH`.
 - A missing credential is **fail-closed**; there is no fallback to the instance-level token.
@@ -61,7 +61,7 @@ Principals live in `agent_principals`. Status is one column, `disabled_at`; ther
 
 - Create and bind: `principal/service/AgentPrincipalService.java` (the write entry for `agent_principals`).
 - Disable: `disablePrincipal` / `disableInstancePrincipal` in the same file.
-- Enable: `enablePrincipal` / `enableInstancePrincipal` in the same file (delivered by task-1237).
+- Enable: `enablePrincipal` / `enableInstancePrincipal` in the same file (delivered by ).
 - Query views: the `AGENT_PRINCIPAL_DISABLED` branches in the same file; search by symbol rather than line.
 
 How to verify:
@@ -123,7 +123,7 @@ git -C A03-xihe grep -n "RUN_LEASE_MISSING\|RUN_LEASE_REVOKED\|RUN_LEASE_SCOPE_D
 - Runtime currently shares the inbound HMAC key with CP, so a compromised Runtime can forge a lease.
   This is the remaining B1 hardening item and must not be described as "Runtime cannot forge".
 - Provider keys still come from provider environment variables. `llm/base.py` defines `env_api_key`;
-  task-1203 owns its removal and is **not complete**.
+   owns its removal and is **not complete**.
 
 How to verify:
 
@@ -225,7 +225,7 @@ B1 and B2 are architecture trade-offs; this page lists options and costs only.
 | B3 | no credential rotation mechanism | depends on B1; only long-lived credentials need rotation |
 | B4 | no external identity federation | add OIDC / SAML / SCIM or build a user pool |
 | B5 | audit view by principal exists (section 5) | cross-principal reporting would need a separate aggregation surface |
-| B6 | explicit Deny is covered by DEV-037 and task-1229 | out of scope here, not repeated |
+| B6 | explicit Deny is covered by DEV-037 and | out of scope here, not repeated |
 | B7 | no per-principal concurrency or rate limit | reuse the existing concurrency gate; or build a per-principal quota |
 
 ### B1 options in full

@@ -12,9 +12,9 @@ doc_type: standard
 
 # DEV-031: 沙盒后端契约
 
-> 面向 Runtime 开发者与换后端评估者：定义 `SandboxBackend` 的必备接口（动词 + 能力查询）、能力声明与跨后端语义约束（§1–5）、长驻 stdio MCP 的三档映射（§6），以及 Docker 后端的现状对照（§7）。能力快照还必须区分稳定 backend identity、成熟度、Runtime/执行平台和 provider 版本。设计原则见 `sandbox-backend-abstraction` skill；泄漏审计记录见 PLAN-0329。
+> 面向 Runtime 开发者与换后端评估者：定义 `SandboxBackend` 的必备接口（动词 + 能力查询）、能力声明与跨后端语义约束（§1–5）、长驻 stdio MCP 的三档映射（§6），以及 Docker 后端的现状对照（§7）。能力快照还必须区分稳定 backend identity、成熟度、Runtime/执行平台和 provider 版本。设计原则见 `sandbox-backend-abstraction` skill；泄漏审计记录见。
 >
-> PLAN-0389 Workspace/Sandbox proposed SPEC 只引用本契约的 capability/fail-closed 语义，不把当前 Docker 实现当作 Windows MXC/host evidence。
+> Workspace/Sandbox proposed SPEC 只引用本契约的 capability/fail-closed 语义，不把当前 Docker 实现当作 Windows MXC/host evidence。
 
 ## Runtime ExecutionRoot 与 backend policy
 
@@ -24,7 +24,7 @@ Runtime 的统一执行抽象使用 `ExecutionRoot`/`ExecutionRoots`/`ExecutionS
 - Runtime 外侧负责 root/path preflight、capability、policy 组装、worker 生命周期和审计；执行 backend 只接收转换后的 policy。
 - MXC 将 ExecutionRoots 转换为 `readwritePaths`/`readonlyPaths`；Docker 将其转换为 mounts；Host 只做 path guard，不得宣称进程级隔离。
 - `ExecutionRoot`/宿主绝对路径不得泄漏到 Agent/UI 公共契约；对外使用能力/可用性摘要（按权限裁剪的响应）和 Workspace-relative path。
-- v1 跨 ExecutionRoot `move/copy` 返回 `UNSUPPORTED`；长驻 watcher、PDF transform 和 Docker file worker 分别由 BL-62、后续 transform 计划和 PLAN-0380 承接。
+- v1 跨 ExecutionRoot `move/copy` 返回 `UNSUPPORTED`；长驻 watcher、PDF transform 和 Docker file worker 分别由 后续 transform 计划和承接。
 
 ## 1. 定位与边界
 
@@ -45,7 +45,7 @@ Runtime 的统一执行抽象使用 `ExecutionRoot`/`ExecutionRoots`/`ExecutionS
 | `ensure(spec) -> handle` | 确保执行环境存在并返回句柄（provision：创建或激活执行环境；幂等：重复调用结果一致） | 可重建；**重建/销毁不得删除 WorkspaceStorage**；spec 不满足时按拒绝处理（fail-closed），不得以本地默认替换 |
 | `destroy(handle)` | 销毁执行实体（容器/VM/进程树） | 可重复调用；失败可区分（`cleanup_failed`），不得以退出 0 掩盖残留 |
 | `execute(op) -> result` | 操作粒度执行：argv/cwd/env 显式；流式输出；可取消；带超时与 exit code | 有界、可取消；不提供隐式 shell 状态 |
-| `capabilities() -> map` | 能力查询：返回各能力的声明与实测结果（定义见 §3） | 必备；所有后端都要实现；调用未声明能力返回 `UNSUPPORTED` |
+| `capabilities -> map` | 能力查询：返回各能力的声明与实测结果（定义见 §3） | 必备；所有后端都要实现；调用未声明能力返回 `UNSUPPORTED` |
 
 判定标准：**某接口若某后端只能抛「不支持」，它就不能进必备集**，应降为该后端的能力声明。
 
@@ -119,7 +119,7 @@ capabilities() -> { available, reason, diagnostics? }
     - 复制（copy）：进出各一次，最简单、最慢。
 沙盒内文件与工作区存储不一致时，一律以工作区存储为准。`windows-host/unrestricted` 是显式宿主执行模式，不得伪装成受限 sandbox；它仍使用同一 WorkspaceStorage 根目录，但不提供 workspace 外写范围保护。
 6. **实现字段不外泄**：Runtime 实现字段（`pid`、`wrapperPid`、`policyPath`、`mxcTier` 等）只在 runtime 内部与本地日志可见，**不得透传到 API**；CP/API view 必须显式过滤内部与敏感字段（走白名单，不靠「记得删」）。
-7. **运行时 env 由上层解析，执行面只接收显式键值**：Job 的有效 env 由 CP 按实例允许键、
+7. **运行时 env 由上层解析，执行面只接收显式键值**：Job 的有效 env 由 CP 按实例允许键
    工作区声明和 Job 覆盖解析后显式下发；执行后端不得读取宿主环境来补全。
    - host 路径延续 `env_clear` + `INHERITED_ENV_KEYS` + allowlist；未授权键在 spawn 前失败。
    - MXC 的 `process.env` 是替换语义；必须补齐 `SANDBOX_ENV_ALLOWLIST` 的启动键，不能倒入整个宿主环境。
@@ -134,7 +134,7 @@ capabilities() -> { available, reason, diagnostics? }
 > stdio（标准输入输出管道）是 MCP 连接本地进程的默认传输方式。
 > 这类 server 需要所在执行环境内的文件与环境。
 > 当前实现按 `executionMode` 选择 lane（`mcp_session.rs`）：`windows-host` / `windows-mxc` 拉起宿主子进程；
-> `docker` lane 已 retired，显式失败，不回退宿主（D-1983）。
+> `docker` lane 已 retired，显式失败，不回退宿主。
 > 本节「三档」指契约对这类长驻进程的支持等级。
 
 | 档 | 条件 | 行为 |
@@ -146,7 +146,7 @@ capabilities() -> { available, reason, diagnostics? }
 现状：stdio MCP 的宿主子进程承载已落地（`windows-host` / `windows-mxc`，`McpExecutionLane`）。
 Docker 的 `exec attach` lane 已 retired，不得作为当前产品路径。
 驱动式交互式 PTY 是另一档能力，已通过 `terminal_*` 工具面接入
-（D-1985，`task-1726`）：MXC `spawn_in_container_with_pty` 落在 IsolationSession sandbox。
+(``）：MXC `spawn_in_container_with_pty` 落在 IsolationSession sandbox。
 该面要求显式启用 `mxc-sdk-isolation-session` Cargo feature；未启用时 fail-closed。
 不得用一次性执行伪装长驻终端。
 
@@ -159,8 +159,8 @@ Docker 的 `exec attach` lane 已 retired，不得作为当前产品路径。
 | `session` | 宿主子进程会话（`mcp_session.rs`，`windows-host` / `windows-mxc`）；Docker lane retired | PTY 是独立的 IsolationSession 工具面（`terminal_*`） |
 | `endpoint(port)` | 无端口发布（原 39001 发布方案已退役） | 「vestigial（残留、已无消费者）」 |
 | `network(policy)` | `network_mode` none/bridge + 代理 env | 接缝下实现 |
-| 快照/回滚 | 不在沙盒层（属工作区文件变更层，归 PLAN-0328 范围） | 与执行实体解耦 |
-| 运行时 env | 契约已定（task-1663）；host 声明/注入由 task-1664 接；MXC 由 task-1665 接 | Docker 冻结路径忽略 env |
+| 快照/回滚 | 不在沙盒层（属工作区文件变更层，归范围） | 与执行实体解耦 |
+| 运行时 env | 契约已定；host 声明/注入由接；MXC 由接 | Docker 冻结路径忽略 env |
 
 | 后端 | 当前状态 | 能力边界 |
 |---|---|---|
@@ -168,22 +168,22 @@ Docker 的 `exec attach` lane 已 retired，不得作为当前产品路径。
 | `windows-host` | 可用，需用户显式选择 | 只做路径守卫；path scope 仅 advisory，不是进程级隔离 |
 | `docker` | 完全冻结 | `managed_import` 保留 identity，产品与测试面一起冻 |
 
-当前 backend 方向：`windows-mxc` 由 PLAN-0379 承接，成熟度通过 `maturity: "experimental"` 报告；`windows-host/unrestricted` 是用户显式选择的宿主执行兜底，不宣称 workspace 外写保护；`docker` 保持稳定 backend identity，但 Docker 卷/guard 线由 PLAN-0377/0380 后置。三者共用 `contractVersion: "v1"`，消费方按 `available/reason` 和 executionMode 分支，platform/provider version 只作 diagnostics，不按 backend 名称拼接传输细节。
+当前 backend 方向：`windows-mxc` 由承接，成熟度通过 `maturity: "experimental"` 报告；`windows-host/unrestricted` 是用户显式选择的宿主执行兜底，不宣称 workspace 外写保护；`docker` 保持稳定 backend identity，但 Docker 卷/guard 线由后置。三者共用 `contractVersion: "v1"`，消费方按 `available/reason` 和 executionMode 分支，platform/provider version 只作 diagnostics，不按 backend 名称拼接传输细节。
 
-MXC 两档能力不得混写（D-1984）：
+MXC 两档能力不得混写：
 
 - `ProcessContainer` + `readwritePaths`/`readonlyPaths` 是路径前缀授权。
 - `IsolationSession` 每次 provision 创建独立 Windows agent user 与会话，拒绝全部 `policy.filesystem`；
   其 agent user 与 XH 成员没有映射。
 - `ephemeralWorkspacePath` 是 calling user 与 agent user 的共享暂存目录；
-  caller 能访问所有并发 sandbox 的 workspace，
+  caller 能访问所有并发 sandbox 的 workspace
   因此 per-sandbox OS 边界不是 per-XH-member 文件边界。
 - 路径冲突/写冲突检测属 agent/CP 编排层，不属沙箱。
 
-`docker` 没有退役，但**当前不可用**：它仍是 `managed_import` 的唯一执行后端（backend identity 保留、代码不删），按 PLAN-0618（2026-11-01 用户裁定）**完全冻结**——产品面（新建/执行/聊天）+ 测试面 + 默认值一起冻，CP 以 `503/409 BACKEND_DISABLED` fail-closed，不静默回退宿主。解冻后行为恢复（改 `XIHE_WORKSPACE_DOCKER_BACKEND` + 恢复冻结测试组，见 [DEV-018](DEV-018-known-issues.md)「docker 后端冻结范围」）。用户侧入口（新建 direct-attach、挂载已有目录、MXC 与宿主的能力/风险差异、受管工作区不可转换）见 USER-001 §2.6。
+`docker` 没有退役，但**当前不可用**：它仍是 `managed_import` 的唯一执行后端（backend identity 保留、代码不删），按 （2026-11-01 用户裁定）**完全冻结**——产品面（新建/执行/聊天）+ 测试面 + 默认值一起冻，CP 以 `503/409 BACKEND_DISABLED` fail-closed，不静默回退宿主。解冻后行为恢复（改 `XIHE_WORKSPACE_DOCKER_BACKEND` + 恢复冻结测试组，见 [DEV-018](DEV-018-known-issues.md)「docker 后端冻结范围」）。用户侧入口（新建 direct-attach、挂载已有目录、MXC 与宿主的能力/风险差异、受管工作区不可转换）见 USER-001 §2.6。
 
 ## 8. 变更规则
 
 - 契约向「能力扩展」演进，不回退为后端名分支；冻结后修改须在对应 PLAN 记录 supersede。
-- 新增后端只实现契约 + `capabilities()`；消费方按能力分支，缺失能力显式 `UNSUPPORTED`。
+- 新增后端只实现契约 + `capabilities`；消费方按能力分支，缺失能力显式 `UNSUPPORTED`。
 

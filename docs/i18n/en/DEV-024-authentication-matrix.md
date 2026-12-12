@@ -23,8 +23,8 @@ XH uses **two** authentication mechanisms. Do not mix them:
 
 - **External**: user JWT signed with `XIHE_CP_JWT_SECRET`, carried by the browser as `Authorization: Bearer`.
 - **Internal**: three directional credentials, each with exactly one holder and one direction:
-  `XIHE_RUNTIME_INBOUND_TOKEN` (CP→Runtime),
-  `XIHE_RUNTIME_SERVICE_TOKEN` (Runtime→CP),
+  `XIHE_RUNTIME_INBOUND_TOKEN` (CP→Runtime)
+  `XIHE_RUNTIME_SERVICE_TOKEN` (Runtime→CP)
   and `XIHE_AGENT_API_TOKEN` (CP↔Agent).
 - **Operator face**: `XIHE_OPERATOR_TOKEN` is a per-stack credential-rotation credential injected only into CP. It works only on the credential rotation surface and cannot call any other internal API.
 
@@ -32,7 +32,7 @@ User JWTs, directional service credentials and the operator credential are not i
 
 The MCP logical endpoint has **no protocol session**: CP neither issues nor accepts `mcp-session-id`.
 
-### 1.1 Workspace context (PLAN-0559)
+### 1.1 Workspace context
 
 - Access tokens are **user-level**: new tokens carry no `workspace_id`; the workspace comes from `X-Workspace-Id` on each request.
 - Resolution: `X-Workspace-Id` -> legacy token claim (transition) -> the account's
@@ -79,7 +79,7 @@ L1 and L2–L5 are independent mechanisms; L6/L7 are external boundaries, not pl
 - **Never logged**: no token may appear in ordinary logs, audit payloads, or documentation examples.
 - **Sessionless MCP**: `/api/v1/mcp` accepts `USER`/`ADMIN`/`INTERNAL_SERVICE`; any `mcp-session-id` returns 403 `MCP_SESSION_INVALID`.
 - **Separate Runtime boundaries**: the `Authorization` header in L4/L5 is CP↔Runtime service auth; `mcp-session-id` in L6 is a Runtime ↔ upstream MCP session — same name, different meaning.
-- **Login throttling (PLAN-0558)**: `POST /api/v1/auth/login` counts credential failures per
+- **Login throttling**: `POST /api/v1/auth/login` counts credential failures per
   account and per client IP, returning 429 `AUTH_RATE_LIMITED` + `Retry-After` at the threshold.
   Unknown accounts share the same shape and run a dummy BCrypt.
   `X-Forwarded-For` is ignored unless the source is covered by `cp.auth.login.trusted-proxies`;
@@ -99,8 +99,8 @@ L1 and L2–L5 are independent mechanisms; L6/L7 are external boundaries, not pl
 
 ## 6. History
 
-- PLAN-0308 M2 (2026-09-13): logical MCP became sessionless; CP stopped issuing, echoing, and forwarding `mcp-session-id`.
-- PLAN-0407 T1.3 (2026-09-24): the HMAC signing key was externalized into a required environment variable.
-- PLAN-0537 (2026-10-19): that key was retired entirely (the issuing side no longer exists); inbound headers now fail closed with 403; Agent-side token resolution was unified.
-- task-2281 / commit `09ce6629` (2026-12-11): the shared service token became three directional credentials; credential rotation moved to an independent operator credential or an administrator JWT.
-- task-2288 (2026-12-11): the operator credential joined launcher / stack secret generation, Compose and config validation; the CLI no longer reads the retired `XIHE_CP_API_TOKEN`.
+- (2026-09-13): logical MCP became sessionless; CP stopped issuing, echoing, and forwarding `mcp-session-id`.
+- (2026-09-24): the HMAC signing key was externalized into a required environment variable.
+- (2026-10-19): that key was retired entirely (the issuing side no longer exists); inbound headers now fail closed with 403; Agent-side token resolution was unified.
+- / commit `09ce6629` (2026-12-11): the shared service token became three directional credentials; credential rotation moved to an independent operator credential or an administrator JWT.
+- (2026-12-11): the operator credential joined launcher / stack secret generation, Compose and config validation; the CLI no longer reads the retired `XIHE_CP_API_TOKEN`.

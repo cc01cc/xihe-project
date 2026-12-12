@@ -4,7 +4,7 @@
 > 实现状态：`partial`  
 > Owner：CP Import durable job + Runtime copy executor + WorkspaceStorage target  
 > 消费者：UI Add Workspace、CP、Runtime、Workspace events  
-> 来源：PLAN-0389、PLAN-0376、PLAN-0384、DEV-015  
+> 来源：DEV-015  
 > 更新日期：2026-09-21
 
 ## Owner 分工
@@ -34,6 +34,6 @@ Runtime source missing、permission denied、target non-empty、symlink/exclude/
 ## 验证映射
 
 - 当前 executor：Runtime `import_job.rs`。
-- CP job owner：PLAN-0376。
-- UI flow/mode：PLAN-0384。
-- round-trip、cancel、failure cleanup：PLAN-0389 T3.1/V7，尚未完成。
+- CP job owner：。
+- UI flow/mode：。
+- round-trip、cancel、failure cleanup：/V7，尚未完成。

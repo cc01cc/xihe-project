@@ -4,7 +4,7 @@
 > 实现状态：`partial`（持久身份、CP ingress、显式文件订阅，以及统一 automation 事件/订阅/投递底座已落地；真实 watcher 全链路未验收）
 > Owner：Runtime watcher（持久 spool）+ CP trigger ingress/sequence/SSE 映射
 > 消费者：UI Workspace store、CP refresh、Runtime file tools  
-> 来源：PLAN-0389、PLAN-0350、DEV-015；自动化事件底座 task-1704，文件事件 task-1713/1714
+> 来源：DEV-015；自动化事件底座，文件事件 /1714
 > 更新日期：2026-12-01
 
 ## 事件语义
@@ -62,11 +62,11 @@ CP 分配 sequence、做 Workspace authorization 并向 UI 发送 Workspace SSE�
 
 ## 验证映射
 
-- 当前实现：Runtime `workspace_events.rs` + `ws_file_handler.rs` 持久 spool、PLAN-0350。
+- 当前实现：Runtime `workspace_events.rs` + `ws_file_handler.rs` 持久 spool、。
 - CP ingress：`RuntimeWorkspaceEventIngressService` 写 `trigger_events`，controller 在事务后发布 SSE。
 - CP route/SSE/OpenAPI：CP Workspace Event controller/inventory。
 - 文件订阅校验：`TriggerFileSubscriptionService`；限速与投递门禁：`TriggerFileRateLimiter`。
-- 自动化事件登记、订阅与 delivery：task-1704 底座。
-- 领域事件：approval/chat/job/schedule/calendar/task 分别由 task-1709/1710/1711/1712/1705/1706 接入。
-- webhook 事件：task-1715/1716 接入。
-- queue overflow、断线、snapshot refresh：PLAN-0389 T3.3/V7，尚未完成。
+- 自动化事件登记、订阅与 delivery：底座。
+- 领域事件：approval/chat/job/schedule/calendar/task 分别由 /1710/1711/1712/1705/1706 接入。
+- webhook 事件：/1716 接入。
+- queue overflow、断线、snapshot refresh：/V7，尚未完成。

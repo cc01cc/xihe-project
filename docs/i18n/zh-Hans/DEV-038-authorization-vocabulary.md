@@ -60,7 +60,7 @@ doc_type: standard
 
 ## 4. 授权预设（11）
 
-**是什么**：一组原子的命名集合，作用是把原子**物化**成 `grants` 行。对外主名是「授权预设 / grant preset」；历史文档与旧代码里的 `role` / 「角色」指的就是这一层，task-832 起对外不再使用该词，代码类名已改为 `GrantPreset`、`PresetGrantMaterializer`、`SystemGrantPresetCatalog`。
+**是什么**：一组原子的命名集合，作用是把原子**物化**成 `grants` 行。对外主名是「授权预设 / grant preset」；历史文档与旧代码里的 `role` / 「角色」指的就是这一层，起对外不再使用该词，代码类名已改为 `GrantPreset`、`PresetGrantMaterializer`、`SystemGrantPresetCatalog`。
 
 ### 4.1 内置预设与原子数
 
@@ -80,7 +80,7 @@ doc_type: standard
 
 前 8 个是基础内置预设；后 3 个由 DSD-1500 增加，用来把「执行」从默认集里拆出来。两个数字与旧卡片不同，原因是 DSD-1500 的 exec 退役：`WS_EDITOR` 从 12 降到 11，`AGENT_USER` 从 7 降到 6（[源码] `SystemGrantPresetCatalog`）。
 
-**从哪读**：`policy/SystemGrantPresetCatalog.java` 的 `presetSeeds()`；Flyway 迁移只做投影（V88 / V111 / V114 / V127 / V153 / V156 / V157 / V162 / V172 / V178 等），`DefaultSetMigrationParityTest` 保证代码目录与种子一致。
+**从哪读**：`policy/SystemGrantPresetCatalog.java` 的 `presetSeeds`；Flyway 迁移只做投影（V88 / V111 / V114 / V127 / V153 / V156 / V157 / V162 / V172 / V178 等），`DefaultSetMigrationParityTest` 保证代码目录与种子一致。
 
 **求值期是否读**：**不读**。求值器只看 `grants` 行（`source='preset'` 的物化结果）与各级快照；预设定义本身不参与匹配。改预设定义不会自动改既有 grants，必须重新物化；快照不同步就会出现「改了没生效 / 撤了还在」。
 
@@ -100,10 +100,10 @@ doc_type: standard
 | 技能 | `skill:<uuid>` / `skill:*` | 能 | 技能面按前缀匹配 |
 | MCP server | `mcp:<canonicalServerId>` / `mcp:*` | 能 | 网关调用与对象资源同时求值；`*` 不覆盖 `mcp:` |
 | 智能体单元 | `agent-unit:<ltree path>`（`/` 分段） | **不能**（`EVALUATION_ONLY`） | spawn 判据追加调用方自身单元子树；`tree` matcher 覆盖后代 |
-| 智能体主体 | `agent:<principalId>` | **不能**（`EVALUATION_ONLY`） | D-2002 主体治理边界（owner 关系在 `agent_principals` 表） |
+| 智能体主体 | `agent:<principalId>` | **不能**（`EVALUATION_ONLY`） | 主体治理边界（owner 关系在 `agent_principals` 表） |
 | 裸形态 | 裸路径 / URL / `*` | `*` 能 | 交分层匹配器 |
 
-**从哪读**：`policy/ResourceNamespaces.java` 是命名空间、matcher 与 canonicalizer 的单一注册表（task-830 建、task-870 增 `mcp:`）；`policy/ResourceIdentity.java` 解析 `fs:` / `phys:`；`PermissionAtomCatalog.actionResource` 给默认 `*` 与凭证类 `credential:*`。登记与 matcher 口径见 [DEV-037](DEV-037-authorization-model.md) §5.1，`mcp:` 的通道闸语义见 §5.5。
+**从哪读**：`policy/ResourceNamespaces.java` 是命名空间、matcher 与 canonicalizer 的单一注册表（ 建、增 `mcp:`）；`policy/ResourceIdentity.java` 解析 `fs:` / `phys:`；`PermissionAtomCatalog.actionResource` 给默认 `*` 与凭证类 `credential:*`。登记与 matcher 口径见 [DEV-037](DEV-037-authorization-model.md) §5.1，`mcp:` 的通道闸语义见 §5.5。
 
 **求值期是否读**：读，且是唯一的第二轴。`fs:` 两侧都展开后比物理身份，绝不回退成字符串比较；`credential:*` 只表示管理面的宽口径，不能替代 `credential_use` 的具体 uuid。
 
@@ -136,7 +136,7 @@ doc_type: standard
 - **授权预设**：主体绑定的 grant preset，回答“能做什么”。
 - **权限原子**：`(actionClass, resource)`，最小可授予项。
 
-主体详情里的 `isSystem=true` 表示“默认绑定、由平台维护、不能解绑”，显示为**默认绑定**，
-不是“系统角色”。Hook 区显示**Hook 类型**与**触发事件**；`guard` 显示为“守门（guard）”，
+主体详情里的 `isSystem=true` 表示“默认绑定、由平台维护、不能解绑”，显示为**默认绑定**
+不是“系统角色”。Hook 区显示**Hook 类型**与**触发事件**；`guard` 显示为“守门（guard）”
 `approval.ask` 显示为“审批请求（approval.ask）”，未知值原样回退显示，不隐藏。
 

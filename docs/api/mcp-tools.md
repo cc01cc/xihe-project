@@ -3,11 +3,11 @@
 The MCP tool surface that the **Runtime** exposes as an MCP server, plus the two CP-side views of it.
 
 > **Authority**: the tool catalog is a *runtime property*. The authoritative value is always what the
-> server answers to a live `tools/list` handshake — this document is a **snapshot** of that answer,
+> server answers to a live `tools/list` handshake — this document is a **snapshot** of that answer
 > cross-checked line by line against the registration site in source. If they disagree, the handshake
 > wins and this file is the thing that is wrong. Regeneration and re-verification: §6.
 >
-> Snapshot (live handshake): **2026-11-11**, dev stack `stack-2` (CP :12641, Runtime :12643), Runtime
+> Snapshot (live handshake): **2026-11-11**, dev stack `stack-2` (CP:12641, Runtime:12643), Runtime
 > `rmcp 3.7.0`, base `4b5a7a3d44ab` (`dev-stack status`: `verdict=fresh`, `runningCommit == headCommit`).
 > Probe: 23 tools on the Runtime surface, 23 on the CP user face, 29 on the CP internal-service face
 > (§2).
@@ -19,16 +19,16 @@ The MCP tool surface that the **Runtime** exposes as an MCP server, plus the two
 > extras); the one thing **not** re-run is the Runtime-direct `_meta` path (§5, §6).
 > Provenance: stack-1 was another lane's verify window, so this snapshot was taken on stack-2.
 >
-> **Snapshot numbers**: CP user face **23** tools, CP internal-service face **29** tools, source ↔
+> **Snapshot numbers**: CP user face**23**tools, CP internal-service face**29** tools, source ↔
 > handshake **0 diff**. The two commands behind those numbers (run from the ONE workspace root, against
 > a stack you own; password/token resolution and stack bring-up/teardown: §6):
 >
 > ```pwsh
-> # static side -> prints "tools: 23 ..."
-> node plans/PLAN-0763-XH-api-contract-docs/evidence/m3-tools-snapshot/extract-tools-static.mjs A03-xihe/packages/runtime/src/main.rs .tmp/tools-static.json
-> # handshake side -> prints "user face: 23 ..." and "service face: 29 ..."
-> # (that script reads .env.local; when dev-stack auto-generated the password, use the §6 recipe)
-> node plans/PLAN-0763-XH-api-contract-docs/evidence/m3-tools-snapshot/mcp-tools-verify.mjs 12641
+> # static side -> prints "tools: 23..."
+> node plans/-XH-api-contract-docs/evidence/m3-tools-snapshot/extract-tools-static.mjs A03-xihe/packages/runtime/src/main.rs.tmp/tools-static.json
+> # handshake side -> prints "user face: 23..." and "service face: 29..."
+> # (that script reads.env.local; when dev-stack auto-generated the password, use the §6 recipe)
+> node plans/-XH-api-contract-docs/evidence/m3-tools-snapshot/mcp-tools-verify.mjs 12641
 > ```
 
 ## 1. Three faces, one catalog
@@ -45,12 +45,12 @@ Runtime MCP server (23 tools)                    ← §3, this is "the Runtime t
 | CP logical entry, user/agent token | Agent, user-facing MCP clients | 23 | Workspace-configured STDIO/remote MCP tools (none on a fresh workspace) |
 | CP logical entry, internal service token | CP-internal callers (sub-agent, credential, skill, git faces) | 29 | 6 CP-owned tools (§4) |
 
-The CP-owned tools are gated on `access.internalService()` in `populateSystemTools`
+The CP-owned tools are gated on `access.internalService` in `populateSystemTools`
 (`McpProxyController.java:601-622`), so **a normal agent/user token never sees them**.
 
 ## 2. Measured evidence
 
-Evidence files are archived under `plans/PLAN-0763-XH-api-contract-docs/evidence/` (paths are relative
+Evidence files are archived under `plans/-XH-api-contract-docs/evidence/` (paths are relative
 to the ONE workspace root — `plans/` belongs to the ONE repo, not this one; the run is the 2026-11-11
 stack-2 one). The extractor and handshake scripts themselves live in the `evidence/m3-tools-snapshot/`
 subdirectory (§6).
@@ -58,8 +58,8 @@ subdirectory (§6).
 | Check | Result | Evidence |
 |---|---|---|
 | `#[tool(...)]` registration sites in `packages/runtime/src/main.rs` | **23** (`:455`–`:806`, `#[tool_router] impl` at `:439`, base `4b5a7a3d44ab`) | `m3-tools-static.json` |
-| Runtime `tools/list` (direct to `/internal/v1/runtime/workspaces/{id}/mcp`, stateless `_meta` path) | **23** tools — 2026-11-10 measurement, **not** re-run on 2026-11-11 (see §6) | `m3-tools-snapshot/stack-probe.md` (prior run) |
-| CP user face `tools/list` (`admin@xihe.local`, stack-2 :12641) | **23** tools (2026-11-11) | `m3-handshake-stack2.json` |
+| Runtime `tools/list` (direct to `/internal/v1/runtime/workspaces/{id}/mcp`, stateless `_meta` path) | **23**tools — 2026-11-10 measurement,**not** re-run on 2026-11-11 (see §6) | `m3-tools-snapshot/stack-probe.md` (prior run) |
+| CP user face `tools/list` (`admin@xihe.local`, stack-2:12641) | **23** tools (2026-11-11) | `m3-handshake-stack2.json` |
 | CP internal-service face `tools/list` (`XIHE_AGENT_API_TOKEN` bearer) | **29** tools = 23 + 6 CP-owned (2026-11-11) | `m3-handshake-stack2.json` |
 | Name set source ↔ handshake | identical (0 only-in-source, 0 only-in-handshake) (2026-11-11) | `m3-alignment-report.json` |
 | `description` string source ↔ handshake | identical for all 23, byte-level (2026-11-11) | `m3-alignment-report.json` |
@@ -72,7 +72,7 @@ subdirectory (§6).
 
 Every tool advertises `name`, `description` and `inputSchema` (JSON Schema draft 2020-12, `$defs` for
 nested objects). **13 of the 23 also advertise `outputSchema`** (structured JSON results); the other 10
-(`read_file`, `write_file`, `delete_file`, `delete_directory`, `move_file`, `copy_file`, `mkdir`,
+(`read_file`, `write_file`, `delete_file`, `delete_directory`, `move_file`, `copy_file`, `mkdir`
 `extract_pdf_text`, `start_background_process`, `cancel_background_process`) return plain text and carry
 no `outputSchema` — callers must not expect a structured result from those. The static side agrees with
 this split: 13 handlers return `Json<…>`, the other 10 return a plain `String`. Required parameters are
@@ -92,8 +92,8 @@ serialization difference, not a schema difference.
 | `read_file_range` | Read with line range, binary detection, line numbers (binary → base64 `is_binary=true`, capped 16 MiB) | **path**, offset, limit | none |
 | `list_directory` | List directory contents with file metadata | **path** | none |
 | `get_file_info` | File or directory metadata | **path** | none |
-| `glob` | Match files using a glob pattern | **pattern**, **path** | none |
-| `grep` | Search files using a regular expression | **pattern**, **path** | none |
+| `glob` | Match files using a glob pattern | **pattern**,**path** | none |
+| `grep` | Search files using a regular expression | **pattern**,**path** | none |
 | `watch_directory` | Watch a directory for fs events (2s poll) | **path** | none (bounded snapshot read) |
 | `extract_pdf_text` | Extract text content from a PDF | **path** | none |
 | `read_command_output` | Read one page of retained command output by `artifact_id` (`stream=stdout\|stderr`, byte offset/limit; `available=false` + reason when expired/missing) | **artifact_id**, stream, offset, limit | none |
@@ -104,13 +104,13 @@ serialization difference, not a schema difference.
 
 | Tool | What it does | Parameters | Side effect |
 |---|---|---|---|
-| `write_file` | Write file (creates parent directories) | **path**, **content** | creates/overwrites file |
-| `edit_file` | Search and replace in a file (single by default, `replace_all=true` for all) | **file_path**, **old_string**, **new_string**, replace_all | in-place edit |
+| `write_file` | Write file (creates parent directories) | **path**,**content** | creates/overwrites file |
+| `edit_file` | Search and replace in a file (single by default, `replace_all=true` for all) | **file_path**,**old_string**,**new_string**, replace_all | in-place edit |
 | `apply_patch` | Atomic multi-file patch with expected content hashes (`patches[]: {path, expectedHash, hunks[{before, after}]}`) | **patches** | multi-file write, rollback on failure |
 | `delete_file` | Delete a file | **path** | destructive |
 | `delete_directory` | Delete a directory (non-empty needs `recursive=true`) | **path**, recursive | destructive |
-| `move_file` | Move or rename file/directory | **from**, **to** | destructive |
-| `copy_file` | Copy a file | **from**, **to** | creates file |
+| `move_file` | Move or rename file/directory | **from**,**to** | destructive |
+| `copy_file` | Copy a file | **from**,**to** | creates file |
 | `mkdir` | Create directory (recursive) | **path** | creates directory |
 
 ### 3.3 Exec (face `exec` / `INTERPRETER`)
@@ -118,7 +118,7 @@ serialization difference, not a schema difference.
 | Tool | What it does | Parameters | Side effect |
 |---|---|---|---|
 | `execute_command` | Execute a shell command inside a sandboxed container | **command**, args, timeout, truncate_limit | runs code in the sandbox |
-| `start_background_process` | Long-running command in background, returns `jobId`; `timeout` in seconds, clamped to the configured maximum (omitted = default, explicit 0 = clamped to max, max 0 = no limit). Returns **no output** — read it page-wise with `read_command_output` (each stream is retained up to 1 MiB and `truncated=true` marks that cap) | **command**, args, timeout | spawns a detached job |
+| `start_background_process` | Long-running command in background, returns `jobId`; `timeout` in seconds, clamped to the configured maximum (omitted = default, explicit 0 = clamped to max, max 0 = no limit). Returns **no output**— read it page-wise with `read_command_output` (each stream is retained up to 1 MiB and `truncated=true` marks that cap) |**command**, args, timeout | spawns a detached job |
 | `cancel_background_process` | Cancel a background process by `jobId` | **jobId** | kills the job |
 
 > `INTERPRETER` shape is why `execute_command` arguments are not path-listed for policy matching —
@@ -132,7 +132,7 @@ serialization difference, not a schema difference.
 
 ### 3.5 Browser (face `network` / `STRUCTURED`, ASK-only)
 
-task-993 (verdict-989 option B): a four-tool slice of native browser control. Everything else
+ (verdict-989 option B): a four-tool slice of native browser control. Everything else
 (`browser_evaluate`, `browser_run_code_unsafe`, cookies, tabs, routes, uploads) is **not
 registered**, so the model cannot reach it. All four tools reuse the `network` atom for the
 grant gate, but `PolicyEngine` pins every call to a plain ASK — never auto-allowed, never
@@ -163,7 +163,7 @@ the exact origin and points to that Settings page.
 
 ## 4. CP-owned tools (service face only, +6)
 
-Registered in `McpProxyController.populateSystemTools` (`:601`, the `internalService()` gate block at
+Registered in `McpProxyController.populateSystemTools` (`:601`, the `internalService` gate block at
 `:605-622`) with their schemas built in `gitStatusToolDefinition` (`:842-852`) /
 `gitDiffToolDefinition` (`:861-875`) / `gitLogToolDefinition` (`:884-906`) and
 `spawnAgentToolDefinition` (`:779`) / `acquireCredentialToolDefinition` (`:796`) /
@@ -177,7 +177,7 @@ Registered in `McpProxyController.populateSystemTools` (`:601`, the `internalSer
 `acquire_credential` returns no plaintext. CP replaces the token only at the
 `tools/call` boundary; the token is never logged, persisted or echoed.
 | `skill_read` | **skill** (uuid shown in the run's skill listing) | `read` / `STRUCTURED` | returns body + version + content hash; invisible and non-existent skills are reported identically |
-| `git_status` | — | `read` / `STRUCTURED` | uncommitted changes of the workspace repo; `isRepository=false` when not a repo (PLAN-0686 G8) |
+| `git_status` | — | `read` / `STRUCTURED` | uncommitted changes of the workspace repo; `isRepository=false` when not a repo ( G8) |
 | `git_diff` | paths[] | `read` / `STRUCTURED` | bounded unified diff; `truncated=true` means cut, not complete |
 | `git_log` | range, limit (1–200, default 20), paths[] | `read` / `STRUCTURED` | newest first; `truncated=true` when more commits matched than `limit` |
 
@@ -187,11 +187,11 @@ model can only reach them through the CP face (`DEV-016` §3.2.1).
 ## 5. Schema and protocol notes worth knowing
 
 - **`outputSchema` is not universal.** 13 of 23 tools have it; the 10 listed in §3 return plain text.
-- **Optional ≠ absent.** Optional parameters are `type: ["T","null"]` (e.g. `timeout: ["integer","null"]`),
+- **Optional ≠ absent.** Optional parameters are `type: ["T","null"]` (e.g. `timeout: ["integer","null"]`)
   not missing keys. `execute_command.args` additionally carries `"default": []`.
 - **camelCase where the wire says so**: `jobId` (not `job_id`) and `expectedHash` (not `expected_hash`)
   are the advertised names; the Rust structs rename them with `#[serde(rename)]`.
-- **Extra arguments**: Runtime tools do **not** set `additionalProperties:false` (serde ignores unknown
+- **Extra arguments**: Runtime tools do**not** set `additionalProperties:false` (serde ignores unknown
   fields); CP-owned tools **do** (unknown fields are rejected). Do not rely on either — send exactly
   the documented keys.
 - **`args` accepts a JSON-encoded string.** The schema says array, but the deserializer also accepts
@@ -222,7 +222,7 @@ model can only reach them through the CP face (`DEV-016` §3.2.1).
 
 ## 6. How to regenerate / re-verify this catalog
 
-**Last verified run: 2026-11-11, stack-2** (CP :12641, base `4b5a7a3d44ab`) — source side and handshake
+**Last verified run: 2026-11-11, stack-2** (CP:12641, base `4b5a7a3d44ab`) — source side and handshake
 both ran; §2 is that run. The recipe below is the one that actually ran, including the two traps that
 cost the first attempt: a **fresh stack database has no workspace** (create one before `tools/list`, or
 the tenant filter answers `401`), and **never borrow stack-1 while another lane's verify window is
@@ -249,7 +249,7 @@ Select-String -Path src/main.rs -Pattern '#\[tool\(|^\s*async fn \w+\(' | ForEac
 ```
 
 **Runtime side** — handshake through the CP logical entry (the recipe that needs no `_meta` surgery).
-Run this as a one-off script; it resolves the dev admin password the same way `dev-stack` does (D-766:
+Run this as a one-off script; it resolves the dev admin password the same way `dev-stack` does (
 env → `.env` chain → `.local/dev/admin-password`) and prints only counts and names. No secret is printed.
 The workspace-create branch is required on a fresh stack (first run), and is a no-op afterwards.
 
@@ -318,18 +318,18 @@ build — check `dev-stack status --json` / `mise run dev:status`) or someone ed
 If only `inputSchema` differs, that is a **true bug**: report it with the file:line of the registration
 and both sides of the schema — do not "fix" this snapshot to match, because the snapshot is the
 evidence. The reusable scripts (static extractor, handshake probe) live in
-`plans/PLAN-0763-XH-api-contract-docs/evidence/m3-tools-snapshot/`; the archived outputs of the
-2026-11-11 stack-2 run are `m3-tools-static.json`, `m3-handshake-stack2.json`,
+`plans/-XH-api-contract-docs/evidence/m3-tools-snapshot/`; the archived outputs of the
+2026-11-11 stack-2 run are `m3-tools-static.json`, `m3-handshake-stack2.json`
 `m3-alignment-report.json` and `m3-probes-protocol.json` one level up, in
-`plans/PLAN-0763-XH-api-contract-docs/evidence/` (§2 maps each check to its file).
+`plans/-XH-api-contract-docs/evidence/` (§2 maps each check to its file).
 
 ## 7. Known discrepancies (as of the snapshot)
 
 | # | Observation | Severity | Status |
 |---|---|---|---|
-| 1 | `start_background_process` used to advertise `truncate_limit` while its handler ignored it. | low | **fixed (task-241), re-verified 2026-11-11 on `4b5a7a3d44ab`**: the field was removed from `StartBackgroundProcessRequest` (inert on the background path — output is retained per stream up to 1 MiB, `job_engine/mod.rs:33 STREAM_CAP_BYTES`, read back via `read_command_output` which reports `truncated`); `execute_command` keeps the parameter because there it sizes the inline wire preview (`src/container_runtime.rs:450`, truncation applied `:620-640`); Rust tests pin both (`main.rs:7382-7450`); historical callers still passing the field are tolerated (serde ignores unknown fields). |
+| 1 | `start_background_process` used to advertise `truncate_limit` while its handler ignored it. | low | **fixed, re-verified 2026-11-11 on `4b5a7a3d44ab`**: the field was removed from `StartBackgroundProcessRequest` (inert on the background path — output is retained per stream up to 1 MiB, `job_engine/mod.rs:33 STREAM_CAP_BYTES`, read back via `read_command_output` which reports `truncated`); `execute_command` keeps the parameter because there it sizes the inline wire preview (`src/container_runtime.rs:450`, truncation applied `:620-640`); Rust tests pin both (`main.rs:7382-7450`); historical callers still passing the field are tolerated (serde ignores unknown fields). |
 | 2 | `DEV-016` §1 states the protocol is `2026-07-28`; the Runtime `initialize` result advertises `2025-11-25` (rmcp 3.7.0). The CP *enforces* `2026-07-28` on the wire, so this is a doc-vs-negotiation wording gap, not a broken handshake. | doc | clarified in this file; DEV-016 now points here |
-| 3 | `DEV-016` §3.2.1 can read as "the git tools are in every `tools/list`". They are injected only when `access.internalService()` is true, i.e. the user face never sees them. | doc | clarified in DEV-016 §10 |
+| 3 | `DEV-016` §3.2.1 can read as "the git tools are in every `tools/list`". They are injected only when `access.internalService` is true, i.e. the user face never sees them. | doc | clarified in DEV-016 §10 |
 | 4 | `DEV-016` §1 note "Runtime 侧按该协议全程无会话" holds only with `MCP-Protocol-Version: 2026-07-28` + `_meta`; without the header the endpoint is sessionful (`400 Session ID is required`). | doc | clarified in DEV-016 §10 |
 | 5 | Omitting `X-Workspace-Id` still returned the same 23 tools in the single-workspace dev stack (re-confirmed 2026-11-11 on stack-2 with exactly one workspace: `200`, 23 tools); whether that is a fallback or a single-owner shortcut is unverified for multi-workspace instances. | unverified | do not document the header as optional |
 | 6 | Runtime tool schemas omit `additionalProperties:false` (re-confirmed 2026-11-11: none of the 23 carry it); CP-owned schemas set it. Unknown arguments are therefore tolerated in one place and rejected in the other. | low | open question for the tool-surface owner |
@@ -338,7 +338,7 @@ evidence. The reusable scripts (static extractor, handshake probe) live in
 
 - Protocol/transport details (headers, SSE unwrapping, failure classification, tool-map lifecycle):
   [`DEV-016`](../i18n/zh-Hans/DEV-016-mcp-architecture.md), [`mcp-protocol-matrix.md`](mcp-protocol-matrix.md)
-- Wire contracts for the HTTP endpoints behind the tools: [`openapi.yaml`](../../spec/protocol/http/openapi.yaml),
+- Wire contracts for the HTTP endpoints behind the tools: [`openapi.yaml`](../../spec/protocol/http/openapi.yaml)
   [`inventory.md`](inventory.md)
 - Policy faces and approval gating: `ToolFaceRegistry.java`, `spec/protocol/mcp.md`
 
@@ -371,7 +371,7 @@ the prefix before forwarding to the backend MCP server. The catalog `toolAllowli
 `tools/list`; because `tools/call` resolves through that mapping, an unlisted tool such as
 `browser_evaluate` or `browser_run_code_unsafe` has no route.
 
-The stdio process was smoke-tested with `initialize`, `tools/list`, a loopback `browser_navigate`,
+The stdio process was smoke-tested with `initialize`, `tools/list`, a loopback `browser_navigate`
 `browser_snapshot`, `browser_click`, and `browser_take_screenshot`. Workspace-container launch is
 still `UNMEASURED` until the Runtime mounts the managed Node directory into the workspace
 container; `mcp_session.rs` currently receives the host absolute command path inside `docker exec`.

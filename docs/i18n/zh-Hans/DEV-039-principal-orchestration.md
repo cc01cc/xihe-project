@@ -16,7 +16,7 @@ doc_type: reference
 
 # DEV-039：主体级编排（Principal Orchestration）
 
-> 本文只写**当前实现**。每条断言标证据等级：`[源码]` 给 `文件:行`，`[实测]` 给命令与读数，
+> 本文只写**当前实现**。每条断言标证据等级：`[源码]` 给 `文件:行`，`[实测]` 给命令与读数
 > `[文档]` 给契约或设计文档出处。找不到实现依据的能力一律写「未实现」，不写目标态。
 
 ## 1. 一句话结论：编排单位是 run
@@ -24,7 +24,7 @@ doc_type: reference
 - `[源码]` 编排与授权的持久单位是 ChatRun，一次用户提交或一次 spawn 产生一行；Session 是 run 的容器
   （`packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/entity/ChatRun.java:151`）。
 - `[源码]` Session 上承载 spawn 关系的字段是 `kind='spawn'`、`spawned_from_session_id`、`spawned_from_run_id`
-  （`packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/entity/Session.java:21`、
+  （`packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/entity/Session.java:21`
   `packages/control-plane/src/main/resources/db/migration/V37__session_provenance.sql:8`）。
 - `[文档]` 所以「多 Agent」在 XH 里表现为**多个 run 的父子边与唤醒边**，不是一张图里的多个节点（见第 7 节）。
 
@@ -46,7 +46,7 @@ doc_type: reference
 
 ### 2.2 两条边：spawn 边与 wake 边
 
-- `[源码]` spawn 边是子 run 的 `waiting_on_run_id` 与 `waiting_tool_call_id`，
+- `[源码]` spawn 边是子 run 的 `waiting_on_run_id` 与 `waiting_tool_call_id`
   父 run 侧由 V191 的 `awaiting_child_run_id` 与 `awaiting_child_tool_call_id` 做镜像；
   写入点在子 run 创建时，读取点见
   `packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/chat/ChatRunReadService.java:251`。
@@ -77,9 +77,9 @@ doc_type: reference
   `child_summary_truncated`；子 run 终态在同一事务内写摘要。
 - `[源码]` 最后一个子 run 终态后，`claimLastChildWake` 以 CAS 把父 run 从 `awaiting_child`
   改回 `queued`，清空兼容列；仍有 live child 时父 run 保持等待。
-- `[源码]` `RunWakeupService` 读取 `childResultsForParent`，校验七字段、最多 32 条、
+- `[源码]` `RunWakeupService` 读取 `childResultsForParent`，校验七字段、最多 32 条
   summary 最多 4000 个 code point；格式不合法时保持 `awaiting_child`，不伪造结果。
-- `[源码]` `SpawnJoinDispatch` 用同一个 `parentRunId` 和最近安全 checkpoint 续跑，
+- `[源码]` `SpawnJoinDispatch` 用同一个 `parentRunId` 和最近安全 checkpoint 续跑
   `childResults` 作为旁路输入；不会新建一个父 run。
 - `[源码]` 进程重启时 `ChatRunDispatchRecoveryService` 重建 queued spawn join；
   `CP_RESTARTED` 不会埋葬已排队的父 run。
@@ -87,7 +87,7 @@ doc_type: reference
 
 ### 3.3 汇合结果与剩余边界
 
-- `[源码]` `childResults` 的七字段是 `toolCallId`、`childSessionId`、`childRunId`、`state`、
+- `[源码]` `childResults` 的七字段是 `toolCallId`、`childSessionId`、`childRunId`、`state`
   `summary`、`errorCode`、`truncated`；`state` 只接受五个终态。
 - `[源码]` 子 run 终态通知仍写父 Session 的 inbox，作为协作提示；权威结论走 join 行与
   `childResults`，父侧不再需要自行再读子 run。
@@ -96,7 +96,7 @@ doc_type: reference
 
 ## 4. 授权判据在哪一层
 
-- `[源码]` 能力原子在 CP 侧定义与求值：`PermissionAtomCatalog` 维护动作原子清单，
+- `[源码]` 能力原子在 CP 侧定义与求值：`PermissionAtomCatalog` 维护动作原子清单
   其中 `ACTION_SPAWN_AGENT` 是其中一个原子
   （`packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/policy/PermissionAtomCatalog.java:160`）。
 - `[源码]` spawn 的层级判据不是一个独立的后代检查，而是**普通 grant 轴上的资源**：
@@ -114,7 +114,7 @@ doc_type: reference
 
 ### 5.1 spawn 幂等：键是父 run 的工具调用 id
 
-- `[文档]` 契约：spawn 事件键 = 父 run 下 `spawn_agent` 的 canonical `toolCallId`，
+- `[文档]` 契约：spawn 事件键 = 父 run 下 `spawn_agent` 的 canonical `toolCallId`
   并作为子 ChatRun 的 `idempotency_key`；同事件同 request hash 返回既有 run，不同 hash 冲突
   （`spec/session/chat-run-operation.md:33`）。
 - `[源码]` 并发防重由唯一索引兜住：`(user_id, idempotency_key) WHERE origin='spawn'`
@@ -140,17 +140,17 @@ doc_type: reference
 ### 5.3 深度与环：现算且 fail-closed
 
 - `[源码]` 委托预算是每次现算，遍历节点数有上限，超过即按「已耗尽」处理（fail-closed）
-  （`packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/chat/DelegationBudgetService.java:63`、
+  （`packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/chat/DelegationBudgetService.java:63`
   `DelegationBudgetService.java:174`）。
 - `[源码]` 唤醒链同时计算 wake 深度与 spawn 深度，两者各自对照上限，均 fail-closed；
-  环检测以主体为键（`packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/chat/WakeChainService.java:40`、
+  环检测以主体为键（`packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/chat/WakeChainService.java:40`
   `WakeChainService.java:194`）。
 - `[文档]` 祖先缺失按 fail-closed 判，不靠 DB 外键
   （`spec/session/chat-run-operation.md:34`）。
 
 ### 5.4 会话级并发闸：等人不占执行槽
 
-- `[源码]` `SessionRunConcurrencyGate` 是「一个 Session 允许多少个 ChatRun」的权威判定点，
+- `[源码]` `SessionRunConcurrencyGate` 是「一个 Session 允许多少个 ChatRun」的权威判定点
   在持有 Session 行锁的同一事务内计数
   （`packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/chat/SessionRunConcurrencyGate.java:20-28`）。
 - `[源码]` 等人工输入的 run 不计入执行槽；准入条件是「执行中 + 排队 < 上限」
@@ -162,7 +162,7 @@ doc_type: reference
 
 - `[源码]` 续跑模式只有两种：`resume_pending` 与 `append_user_turn`
   （`packages/agent/src/xihe_agent/agent_runner/langgraph_runner.py:267`）。
-- `[源码]` 续跑前校验 `threadId`、`lineageId`、`sourceRunId`、`branchId` 与 CP 准入一致，
+- `[源码]` 续跑前校验 `threadId`、`lineageId`、`sourceRunId`、`branchId` 与 CP 准入一致
   不一致直接 `RuntimeError`
   （`langgraph_runner.py:274-281`）。
 - `[源码]` 再校验 checkpoint 的 `checkpointId`、已完成工具调用与事件序号
@@ -172,7 +172,7 @@ doc_type: reference
 
 ## 6. 取消与恢复
 
-- `[源码]` 级联取消从根 run 出发，按 `spawned_from_run_id` 找第一层子 Session，
+- `[源码]` 级联取消从根 run 出发，按 `spawned_from_run_id` 找第一层子 Session
   再按 `spawned_from_session_id` 逐层下钻；`visited` 集合防重复与自环
   （`packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/chat/ChatRunCancellationService.java:262-278`）。
 - `[源码]` 每层只取消该 Session 的在飞 run，不删除 Session 或历史 run
@@ -181,14 +181,14 @@ doc_type: reference
   （`ChatRunCancellationService.java:279-281`）。
 - `[源码]` 恢复侧的派生投影由 `SessionDerivedStateService` 提供，包含 `activeChildren`
   与 `terminalNotices` 两个列表
-  （`packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/service/SessionDerivedStateService.java:60`、
+  （`packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/service/SessionDerivedStateService.java:60`
   `SessionDerivedStateService.java:74-90`）。
 - `[源码]` `terminalNotices` 的条目来自 inbox payload，字段与 3.3 相同，因此也不含结论正文
   （`SessionDerivedStateService.java:86`）。
 
 ## 7. 与 LangGraph 的分工
 
-- `[文档]` 分工是：LangGraph 负责**单个 run 内**的图执行与工具循环；CP 负责**跨 run** 的创建、
+- `[文档]` 分工是：LangGraph 负责**单个 run 内**的图执行与工具循环；CP 负责**跨 run** 的创建
   授权、状态与唤醒。
 - `[源码]` 监督者图与 workspace 工具模式当前互斥：两者同时开启会抛
   `ApprovalExecutorUnsupportedError`

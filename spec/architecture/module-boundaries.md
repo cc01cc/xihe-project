@@ -1,6 +1,6 @@
 # XH 模块边界
 
-> 契约状态：`proposed`；实现状态：`partial`；Profile：`architecture`；Owner：XH 跨边界 owner；来源：PLAN-0385；更新：2026-09-20。
+> 契约状态：`proposed`；实现状态：`partial`；Profile：`architecture`；Owner：XH 跨边界 owner；来源：；更新：2026-09-20。
 > 消费者：UI、CP、Agent、Runtime、跨模块实现者
 
 ## 1. 范围
@@ -29,13 +29,13 @@ flowchart LR
 ## 3. 硬约束
 
 - UI **MUST** 只通过 CP 访问 Agent/Runtime 能力。
-- Agent **MUST** 通过 CP logical MCP 入口访问工具，**MUST NOT** 直连 Runtime。
+- Agent **MUST**通过 CP logical MCP 入口访问工具，**MUST NOT** 直连 Runtime。
 - Runtime **MUST** 把执行结果和 Workspace 事件回送 CP；不得向 UI 建立第二条业务通道。
 - CP **MUST** 先持久化 durable 状态，再向 UI/Agent 广播需要恢复的事件。
 - 领域 owner 不能因方便读取而跨过另一个模块的 canonical 边界。
 
 ## 4. 当前差距与来源
 
-当前 DEV-001/014/015/016 仍包含部分历史 bridge/容器传输叙述。PLAN-0385 只把当前 backend-neutral 和 CP hub 边界写入根级 SPEC；旧叙述按来源矩阵由后续批次改为摘要、历史或 supersede。
+当前 DEV-001/014/015/016 仍包含部分历史 bridge/容器传输叙述。只把当前 backend-neutral 和 CP hub 边界写入根级 SPEC；旧叙述按来源矩阵由后续批次改为摘要、历史或 supersede。
 
 验证入口：`docs/api/inventory.md`、OpenAPI、CP/Agent/Runtime integration tests、真实 UI E2E。

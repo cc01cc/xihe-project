@@ -2,7 +2,7 @@
 
 This page is the readable projection of `config_keys`.
 The declaration table remains authoritative for every key and every layer.
-Task-1862 classifies the declarations and closes the `context-templates` workspace-default gap.
+ classifies the declarations and closes the `context-templates` workspace-default gap.
 
 ## Inheritance Classes
 
@@ -46,7 +46,7 @@ Every remaining `session_surface=true` key has a runtime consumer or is an insta
 | workspace-default | `agent-config`, `approval-policy`, `job-policy`, `context-templates`, and `model-config.templates`. |
 | workspace | `agent-config`, `approval-policy`, `job-policy`, `context-templates`, and the three `model-config` template keys. |
 
-`embedding` and `rag` stay out of every workspace-scoped layer (D-1122 49A).
+`embedding` and `rag` stay out of every workspace-scoped layer ( 49A).
 `logging`, `mcp` and `pricing` remain instance-only.
 `model-config.connectionDefaultTemplates` and `providerModelBindings` stay off workspace-default because they need a connection owner.
 `context-templates` is served by its dedicated service; the generic config face does not expose its metadata view.
@@ -60,7 +60,7 @@ Every remaining `session_surface=true` key has a runtime consumer or is an insta
 | `PUT /api/v1/config/user/{domain}` | Authenticated caller. |
 | `PUT /api/v1/config/instance/{domain}` | Instance administrator boundary. |
 
-The OpenAPI description for the new `context-templates` workspace-default declaration is a task-2009 integration item.
+The OpenAPI description for the new `context-templates` workspace-default declaration is a integration item.
 This repository change deliberately does not edit `openapi.yaml` or generated client types.
 
 ## Consistency Gate

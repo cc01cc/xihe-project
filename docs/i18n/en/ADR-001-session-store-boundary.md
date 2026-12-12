@@ -10,11 +10,11 @@ updated: 2026-09-19
 
 # ADR-001: Session Store Boundary
 
-> This ADR records the responsibility boundaries and cross-store synchronization mechanism of `useSessionStore`, `useChatStore`, and `useWorkspaceStore`. It is a key decision document for PLAN-029-XH-unified-session-architecture.
+> This ADR records the responsibility boundaries and cross-store synchronization mechanism of `useSessionStore`, `useChatStore`, and `useWorkspaceStore`. It is a key decision document for -XH-unified-session-architecture.
 
 ## 1. Decision Topic
 
-PLAN-029 needs a Session layer for chat context while preserving the rendering-state autonomy of Chat and the independent Workspace resource. The core decisions are:
+ needs a Session layer for chat context while preserving the rendering-state autonomy of Chat and the independent Workspace resource. The core decisions are:
 
 - How should state be layered?
 - Where does cross-view state live?
@@ -58,7 +58,7 @@ Located at `packages/ui/src/stores/session.ts`.
 
 **Core methods**:
 
-- `createSession()` / `selectSession(id)` / `deleteSession(id)` / `renameSession(id, title)`
+- `createSession` / `selectSession(id)` / `deleteSession(id)` / `renameSession(id, title)`
 - `updateSessionContext(id, context)` / `setSessionAgents(id, agentIds)` / `setRAGContext(id, ragContext)` / `setMCPContext(id, mcpContext)` / `setFileContext(id, fileContext)`
 - `addAttachment(id, attachment)` / `removeAttachment(id, attachmentId)` / `clearAttachments(id)` / `getAttachments(id)`
 
@@ -100,10 +100,10 @@ Located at `packages/ui/src/stores/workspace.ts`.
 
 **Core methods**:
 
-- `loadTree()` / `refreshTree()` / `toggleExpand(path)` / `highlightFile(path)`
+- `loadTree` / `refreshTree` / `toggleExpand(path)` / `highlightFile(path)`
 - `openFile(path)` / `closeFile(path)` / `updateFileContent(path, content)` / `saveFile(path)`
 - `createFile(parentDir, name)` / `deleteNode(path)` / `splitPdf(path)` / `loadFullContent(path)`
-- `syncActiveFileToSession()`: syncs current file context to `useSessionStore`
+- `syncActiveFileToSession`: syncs current file context to `useSessionStore`
 
 **Boundary**: the workspace store does not store Session metadata or Agent state. When a Session is selected it may write file context back to that Session via `setFileContext`; Workspace file state and Workspace-level event subscriptions remain valid without a Session.
 
@@ -126,7 +126,7 @@ const fileContext = computed(() => sessionStore.currentSessionFileContext)
 
 - Creating/deleting/renaming a Session: only `useSessionStore` does this.
 - Uploading an attachment: `ChatPanel` calls `sessionStore.addAttachment(id, attachment)` and also binds the attachment to the current Message.
-- Updating file context: `useWorkspaceStore.syncActiveFileToSession()` calls `sessionStore.setFileContext(...)`.
+- Updating file context: `useWorkspaceStore.syncActiveFileToSession` calls `sessionStore.setFileContext(...)`.
 - Updating Agent/RAG/MCP context: view or settings components call the dedicated `useSessionStore` methods.
 
 ### 5.3. No Event Bus
@@ -178,4 +178,4 @@ graph TD
 
 - RFC-001-session-domain-model.md
 - DEV-017-session-architecture.md
-- PLAN-029-XH-unified-session-architecture
+- -XH-unified-session-architecture

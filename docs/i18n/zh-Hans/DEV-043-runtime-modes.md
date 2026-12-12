@@ -13,7 +13,7 @@ doc_type: runbook
 
 # DEV-043: 运行方式与多栈
 
-本文是 [DEV-002](DEV-002-developer-guide.md) 拆出的运行方式册，覆盖日常开发、
+本文是 [DEV-002](DEV-002-developer-guide.md) 拆出的运行方式册，覆盖日常开发
 detached 全栈、单 CP 调试、多栈并行与打包产物。
 调试见 [DEV-044](DEV-044-fullstack-debugging.md)，测试入口见
 [DEV-045](DEV-045-test-entry-points.md)，构建与版本见
@@ -62,7 +62,7 @@ Runtime 的 `XIHE_WORKSPACE_HOST_ROOT` 是进程级宿主存储基目录，works
 | `dirty` | 按非 fresh 处理 |
 
 CP 构建目录按栈和 commit 隔离。
-清理旧槽位用 `node packages/xhkit/src/cli.mts dev cp-clean`，默认 dry-run，
+清理旧槽位用 `node packages/xhkit/src/cli.mts dev cp-clean`，默认 dry-run
 加 `-- --apply` 才删除。
 外部复用栈跑 E2E 时，runner 会断言 CP build commit 与期望值一致；不匹配或
 build-info 不可读都会 fail-fast。
@@ -152,7 +152,7 @@ node packages/xhkit/src/stack-run.mts env-json --stack 2
 - E2E 使用独立构建 target，不要求先停 dev 栈。
 
 cargo target 家族见 [DEV-046](DEV-046-build-version-and-worktree.md)。
-`CARGO_TARGET_DIR` 优先于 `XH_CARGO_TARGET_ROOT`；非默认栈自动派生独立 target，
+`CARGO_TARGET_DIR` 优先于 `XH_CARGO_TARGET_ROOT`；非默认栈自动派生独立 target
 避免两个栈互相覆盖同一个可执行文件。
 
 ## 5. 打包产物
@@ -173,7 +173,7 @@ node packages/pkg/build-installer.mjs
 
 - `packages/pkg/launcher.mjs` 是开发与冒烟用 supervisor，不负责 first-run；
   数据目录未初始化时会显式失败。
-- 随包 Java Launcher 负责产品首启：解压 PG、`initdb`、生成 secrets、选择数据根、
+- 随包 Java Launcher 负责产品首启：解压 PG、`initdb`、生成 secrets、选择数据根
   bootstrap JDBC 并打开浏览器。
 
 产物只落 `.tmp/pkg/`，已被 git 忽略，不入库。

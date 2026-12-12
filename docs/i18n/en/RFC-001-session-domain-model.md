@@ -10,13 +10,13 @@ updated: 2026-09-02
 
 # RFC-001: Session Domain Model
 
-> This RFC defines the unified Session domain model, state diagram, lifecycle, and relationships to Message, Attachment, and File for the xihe UI. It is the core design output of PLAN-029-XH-unified-session-architecture and sets boundary conventions for PLAN-030 (attachment backend) and PLAN-031 (attachment frontend).
+> This RFC defines the unified Session domain model, state diagram, lifecycle, and relationships to Message, Attachment, and File for the xihe UI. It is the core design output of -XH-unified-session-architecture and sets boundary conventions for (attachment backend) and (attachment frontend).
 >
-> **Superseded by PLAN-222 (2026-09-02)**: This file remains as a historical design record. Current Session/Message data uses the CP server API as canonical source; Chat uses `sessionId`, Workspace uses `workspaceId`, and business Session/Message localStorage is no longer supported.
+> **Superseded by (2026-09-02)**: This file remains as a historical design record. Current Session/Message data uses the CP server API as canonical source; Chat uses `sessionId`, Workspace uses `workspaceId`, and business Session/Message localStorage is no longer supported.
 
 ## 1. Background
 
-Before PLAN-029, xihe had two independent entry points:
+Before, xihe had two independent entry points:
 
 - `/chat/:sessionId` for the conversation flow, managed by `useChatStore`.
 - `/workspace` for the file editor, managed by `useWorkspaceStore`.
@@ -126,7 +126,7 @@ erDiagram
 - Attachments are **Session-scoped**, not message-scoped or workspace-scoped.
 - Files uploaded in chat are written both to `sessionStore.attachments` and the current Message.
 - The workspace has **read-only access** to Session attachments, so it can use them as Agent context.
-- PLAN-030 will implement the backend Session-scoped attachment store; PLAN-029 only defines the frontend access boundary.
+- will implement the backend Session-scoped attachment store; only defines the frontend access boundary.
 
 ### 3.3. Session and File
 
@@ -148,11 +148,11 @@ stateDiagram-v2
 
 - **Active**: the Session the user is currently interacting with; both chat and workspace views point to it.
 - **Archived**: no longer loaded in the frontend; retention and cleanup follow the server Session contract.
-- Deletion is a frontend operation that removes the Session from the `sessions` list; backend cleanup is decided by PLAN-030.
+- Deletion is a frontend operation that removes the Session from the `sessions` list; backend cleanup is decided by.
 
 ## 5. Lifecycle
 
-1. **Create**: when the user opens Xihe or clicks “New Chat”, `useSessionStore.createSession()` creates a Session.
+1. **Create**: when the user opens Xihe or clicks “New Chat”, `useSessionStore.createSession` creates a Session.
 2. **Select**: clicking in the sidebar or switching routes calls `selectSession(id)` to activate the Session.
 3. **Chat**: under `/chat/:sessionId`, messages are appended to `chatStore.messages[sessionId]`.
 4. **Switch to workspace**: `/workspace/:workspaceId` selects a Session within the current Workspace; the embedded `ChatPanel` continues to show the message history.
@@ -178,6 +178,6 @@ stateDiagram-v2
 
 ## 8. References
 
-- PLAN-029-XH-unified-session-architecture
+- -XH-unified-session-architecture
 - ADR-001-session-store-boundary.md
 - DEV-017-session-architecture.md

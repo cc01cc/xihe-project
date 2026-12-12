@@ -84,13 +84,13 @@ per apiType (single-attempt, no SDK reconstruction or automatic retry); CP does 
 - **LLM Provider Management**: chat goes through `ApiChatModel` + `ApiSender` per apiType — the request body is
   rendered from the request template and sent over httpx directly (single-attempt, no SDK reconstruction or
   automatic retry); CP does not assemble LLM calls. Adding a Provider still requires no Agent code change: add a
-  record to the CP provider catalog (`packages/control-plane/src/main/resources/provider-catalog/providers.json`,
-  served by `GET /api/v1/provider-catalog`). `litellm` remains only for summarize, embedding,
+  record to the CP provider catalog (`packages/control-plane/src/main/resources/provider-catalog/providers.json`
+  served by `GET /api/v1/provider-catalog`). `litellm` remains only for summarize, embedding
   tokenizer and the price/window map. The UI `BUILTIN_PROVIDERS` list is an offline fallback only and no longer
   carries model defaults.
 - **LLM egress (current and decided target)**: current chat traffic is sent by `ApiSender`; the decided target is
   CP-proxied egress only (no direct/proxy dual mode), CP-scanned usage, the Responses protocol under
-  `openai-responses` (the old id is replaced outright, no alias — D-1953), no user-defined apiType in MVP with templates limited to the request body (bodySource +
+  `openai-responses` (the old id is replaced outright, no alias — ), no user-defined apiType in MVP with templates limited to the request body (bodySource +
   variable bindings, never the response/stream shape), and audit recorded on the sending side with CP forwarding
   the body read-only. See DEV-013 §2.3.
 - **Internal Freedom**: LangChain ecosystem, custom Agents, new framework replacements — none affect other modules
@@ -99,7 +99,7 @@ per apiType (single-attempt, no SDK reconstruction or automatic retry); CP does 
 
 **Responsibility**: Agent-side local execution surface — file system, Shell, commands, background jobs, stdio MCP sessions, checkpoints, and remote MCP egress.
 
-**Execution backends (current implementation)**: every workspace operation dispatches on `ExecutionSpec.executionMode` to one of three backends — `docker` (per-request exec of `xihe-container-runtime --oneshot` inside the container), `windows-mxc` (host-side MXC restricted sandbox: `wxc-exec` plus a policy file carrying `readwritePaths`/`readonlyPaths`), `windows-host` (host-direct with path guards only, `canIsolateFilesystem=false`). All three share the `WorkspaceExecutionRouter` and the `SandboxBackend` seam; consumers branch on declared capabilities and a missing capability fails explicitly with `UNSUPPORTED` (see DEV-031). `docker` is frozen — gated by PLAN-0612 M4 from 2026-10-31 and frozen completely by PLAN-0618 on 2026-11-01: CP defaults `XIHE_WORKSPACE_DOCKER_BACKEND` to `disabled` and fails closed with `409/503 BACKEND_DISABLED` (see DEV-014 §8b). Historical note: under PLAN-235 the model was "the Strict / Coding / Isolated profiles of every workspace file, command, PDF and background operation executed through `WorkspaceExecutionRouter` as a per-request Docker exec inside the Sandbox"; MXC and host have since taken over the execution surface, and the three profiles now apply to the docker path only (`SecurityProfile` in `sandbox.rs` is still consumed by docker container creation).
+**Execution backends (current implementation)**: every workspace operation dispatches on `ExecutionSpec.executionMode` to one of three backends — `docker` (per-request exec of `xihe-container-runtime --oneshot` inside the container), `windows-mxc` (host-side MXC restricted sandbox: `wxc-exec` plus a policy file carrying `readwritePaths`/`readonlyPaths`), `windows-host` (host-direct with path guards only, `canIsolateFilesystem=false`). All three share the `WorkspaceExecutionRouter` and the `SandboxBackend` seam; consumers branch on declared capabilities and a missing capability fails explicitly with `UNSUPPORTED` (see DEV-031). `docker` is frozen — gated by from 2026-10-31 and frozen completely by on 2026-11-01: CP defaults `XIHE_WORKSPACE_DOCKER_BACKEND` to `disabled` and fails closed with `409/503 BACKEND_DISABLED` (see DEV-014 §8b). Historical note: under the model was "the Strict / Coding / Isolated profiles of every workspace file, command, PDF and background operation executed through `WorkspaceExecutionRouter` as a per-request Docker exec inside the Sandbox"; MXC and host have since taken over the execution surface, and the three profiles now apply to the docker path only (`SecurityProfile` in `sandbox.rs` is still consumed by docker container creation).
 
 Constraints that hold across all three backends:
 
@@ -153,15 +153,15 @@ Both interfaces share underlying core functions like `fs.rs` — the same busine
 | `POST /internal/v1/runtime/workspaces` | CP → Runtime | Create workspace |
 | `POST /internal/v1/runtime/workspaces/delete` | CP → Runtime | Delete workspace |
 
-> `POST /internal/v1/runtime/workspaces/{workspaceId}/mcp/spawn` is retired: it is still routed but always answers `410 MCP_SESSION_ENDPOINT_RETIRED` (stdio sessions are managed lazily by configuration polling plus first call, PLAN-0347).
+> `POST /internal/v1/runtime/workspaces/{workspaceId}/mcp/spawn` is retired: it is still routed but always answers `410 MCP_SESSION_ENDPOINT_RETIRED` (stdio sessions are managed lazily by configuration polling plus first call).
 
 **MCP Server** (`rmcp` SDK + `#[tool]` macro): Automatically generates JSON Schema. Runtime has four binaries:
 - `xihe-runtime`: Gateway main process, registers `/internal/v1/runtime/workspaces/{ws_id}/mcp` series routes; workspace operations are dispatched by `ExecutionSpec.executionMode` through `WorkspaceExecutionRouter` — `docker` (per-request exec inside the Sandbox), `windows-mxc` (host-side MXC restricted sandbox), `windows-host` (host-direct with path guards only). All three share the `SandboxBackend` seam and branch on declared capabilities (no HTTP channel, no instance token, no long-lived worker)
 - `xihe-container-runtime`: In-container executor with `--oneshot` CLI mode (single operation JSON on stdin → single result JSON on stdout, EOF-delimited); handles built-in file/command tools
 - `xihe-stdio-fixture`: Test-only stdio echo process (not a product binary)
-- `xihe-plugin-fixture`: Plugin T2.4a craft sample, only used by `tests/plugin_runner_test.rs` (not a product plugin)
+- `xihe-plugin-fixture`: Plugin craft sample, only used by `tests/plugin_runner_test.rs` (not a product plugin)
 
-> `xihe-mcp-bridge` was retired by PLAN-0347: the in-container HTTP bridge, published ports, and container-IP resolution are gone, and stdio MCP now runs as a long-lived `exec attach` session from the host side (see [DEV-016-mcp-architecture.md](DEV-016-mcp-architecture.md) §5).
+> `xihe-mcp-bridge` was retired by: the in-container HTTP bridge, published ports, and container-IP resolution are gone, and stdio MCP now runs as a long-lived `exec attach` session from the host side (see [DEV-016-mcp-architecture.md](DEV-016-mcp-architecture.md) §5).
 
 Tool names are mapped by CP reverse proxy when building the tool→server mapping table. When Agent calls a tool, CP looks up the table for routing. See [DEV-016-mcp-architecture.md](DEV-016-mcp-architecture.md).
 
@@ -178,13 +178,13 @@ The MCP tool set is fixed at 23 tools in `main.rs`; the public surface is frozen
 
 ### 1.4. Control Plane Module — System Core (Reference Implementation)
 
-**Responsibility**: Control Plane (abbreviated CP) is the heart of the system, responsible for routing + permission control + data processing + state broadcasting + session management + **unified configuration management**. Abbreviated as CP in the chain diagrams and protocol examples below.
+**Responsibility**: Control Plane (abbreviated CP) is the heart of the system, responsible for routing + permission control + data processing + state broadcasting + session management +**unified configuration management**. Abbreviated as CP in the chain diagrams and protocol examples below.
 
 The Control Plane contract is language-neutral and lives under `spec/`.
 Java + Spring Boot is the current reference implementation used by the main runtime
 and installer. The Go and MoonBit implementations are partial research tracks that
 consume the same HTTP, auth, event, and persistence fixtures; they are not yet
-production-equivalent replacements. The row below describes the reference assembly,
+production-equivalent replacements. The row below describes the reference assembly
 not a requirement imposed by the architecture.
 
 | Aspect | Decision |
@@ -207,9 +207,9 @@ not a requirement imposed by the architecture.
 **CP Three-Channel Responsibilities**:
 
 - **Chat Channel** (`POST /api/v1/chat` + persistent `GET /api/v1/events` SSE): UI commands relayed through CP → Agent, Agent streaming responses distributed through CP to UI
-  - **Session-scoped persistent SSE** (PLAN-230): `GET /api/v1/events?sessionId=` maintains one live emitter per session (`SseEmitterManager` stores `{sessionId, generation, emitter}` with `compareAndRemove`), each `POST /api/v1/chat` creates a `runId` and `done` ends the run only — **not** the session SSE, which is reused for subsequent turns. A `heartbeat` every 15s keeps the connection observable without entering `MessagePart` or resetting run counters.
-  - **Run-cap gate**: `POST /api/v1/chat` validates `hasEmitter(sessionId)` (`409 SSE_SUBSCRIPTION_REQUIRED`) before persisting and admits up to `maxConcurrentRunsPerSession` (default 2, PLAN-0645 M0/M1) concurrent runs per session — only a full cap is rejected (`409 CHAT_IN_PROGRESS`); setting the key back to `1` restores the frozen single-flight behaviour without a code change. `requestId`/`runId` from `RequestIdFilter` are explicitly propagated via `X-Request-Id`/`X-Chat-Run-Id` to `execAsync` and the Agent (never inherited via thread-local `MDC`).
-  - **UI transport**: `chatTransport` enforces single flight per session (`connectionGeneration` + `intentionalStops`), bounded backoff reconnect (`onerror` returns 250ms→5s, `onclose` schedules at most one reconnect, no second retry loop), `useSSE.ensureConnected()` plus at most one `SSE_SUBSCRIPTION_REQUIRED` recovery; `SSEStream` replaces streaming parts on every `token` via `chatStore.replaceStreamingParts`, fixing the old `lastSentCount`-only-on-`parts.length`-growth truncation.
+  - **Session-scoped persistent SSE** : `GET /api/v1/events?sessionId=` maintains one live emitter per session (`SseEmitterManager` stores `{sessionId, generation, emitter}` with `compareAndRemove`), each `POST /api/v1/chat` creates a `runId` and `done` ends the run only — **not** the session SSE, which is reused for subsequent turns. A `heartbeat` every 15s keeps the connection observable without entering `MessagePart` or resetting run counters.
+  - **Run-cap gate**: `POST /api/v1/chat` validates `hasEmitter(sessionId)` (`409 SSE_SUBSCRIPTION_REQUIRED`) before persisting and admits up to `maxConcurrentRunsPerSession` (default 2, /M1) concurrent runs per session — only a full cap is rejected (`409 CHAT_IN_PROGRESS`); setting the key back to `1` restores the frozen single-flight behaviour without a code change. `requestId`/`runId` from `RequestIdFilter` are explicitly propagated via `X-Request-Id`/`X-Chat-Run-Id` to `execAsync` and the Agent (never inherited via thread-local `MDC`).
+  - **UI transport**: `chatTransport` enforces single flight per session (`connectionGeneration` + `intentionalStops`), bounded backoff reconnect (`onerror` returns 250ms→5s, `onclose` schedules at most one reconnect, no second retry loop), `useSSE.ensureConnected` plus at most one `SSE_SUBSCRIPTION_REQUIRED` recovery; `SSEStream` replaces streaming parts on every `token` via `chatStore.replaceStreamingParts`, fixing the old `lastSentCount`-only-on-`parts.length`-growth truncation.
 - **MCP Reverse Proxy Channel** (`POST /mcp`): Agent's MCP tool calls parsed by CP as JSON-RPC → tool name extracted → permission check → request rewriting → three-layer routing forwarding:
   - **Layer 1 (CP)**: Authentication + tool-name routing, system tools → Runtime `/internal/v1/runtime/workspaces/{ws_id}/mcp`, user STDIO tools → `/internal/v1/runtime/workspaces/{ws_id}/mcp/stdio/{server_id}`
   - **Layer 2 (Runtime Gateway)**: Per-workspace dispatch, `CURRENT_WS_ID` task-local injection
@@ -225,10 +225,10 @@ See Sprint 1 `DESIGN-007-mcp-gateway-reverse-proxy.md`.
 |------|-------------------|--------|
 | UI ↔ CP (chat command) | `POST /api/v1/chat` (`202` + `runId`) | `fetch POST` sent only after `GET /api/v1/events?sessionId=` persistent SSE is active; no emitter → `409 SSE_SUBSCRIPTION_REQUIRED`, session already at `maxConcurrentRunsPerSession` (default 2) → `409 CHAT_IN_PROGRESS` |
 | UI ↔ CP (chat stream) | persistent `GET /api/v1/events?sessionId=` SSE (`fetch-event-source`) | `done` ends run only, SSE stays open; `heartbeat` every 15s never enters bubble; single active emitter + `generation` shields against stale callbacks |
-| CP ↔ Agent (Chat) | `POST /internal/v1/agent/chat` → SSE (`text/event-stream`, `stream=true`) | Agent as HTTP Server receives CP-forwarded commands, `XiheLiteLLM._astream()` yields real `on_chat_model_stream` chunks converted via `LangGraphEventAdapter` per `run_id` into `token` → `done`, falling back to a single `token` only when streaming is unavailable |
+| CP ↔ Agent (Chat) | `POST /internal/v1/agent/chat` → SSE (`text/event-stream`, `stream=true`) | Agent as HTTP Server receives CP-forwarded commands, `XiheLiteLLM._astream` yields real `on_chat_model_stream` chunks converted via `LangGraphEventAdapter` per `run_id` into `token` → `done`, falling back to a single `token` only when streaming is unavailable |
 | CP ↔ Agent (Tools) | MCP Streamable HTTP | Agent connects to CP reverse proxy via MCP Client, all tool calls unified through JSON-RPC over HTTP |
-| **CP ↔ Runtime (REST)** | **HTTP** | UI-initiated file read/write/upload/management operations forwarded through CP REST API to Runtime REST endpoints. Supports binary direct transfer |
-| **CP ↔ Runtime (MCP)** | **MCP Streamable HTTP** | Agent's tool calls reverse-proxied through CP to Runtime MCP Server. Runtime state changes notified to CP via MCP notifications |
+| **CP ↔ Runtime (REST)**|**HTTP** | UI-initiated file read/write/upload/management operations forwarded through CP REST API to Runtime REST endpoints. Supports binary direct transfer |
+| **CP ↔ Runtime (MCP)**|**MCP Streamable HTTP** | Agent's tool calls reverse-proxied through CP to Runtime MCP Server. Runtime state changes notified to CP via MCP notifications |
 | CP ↔ External MCP Server | MCP Streamable HTTP | External tools (websearch, etc.) transparently proxied by CP; Agent is unaware of external addresses |
 
 ### 1.5. Communication Protocol Summary
@@ -237,10 +237,10 @@ MVP uses the following protocols, each with a clear purpose:
 
 | Protocol | Purpose | Link | Key contract |
 |----------|---------|------|--------------|
-| persistent SSE + `POST /api/v1/chat` | Chat messages: `GET /api/v1/events?sessionId=` builds a session long-lived connection (reused); `POST /api/v1/chat` (`202`) triggers a run; `token` streaming → `done` ends the run, SSE retained | UI ↔ CP ↔ Agent | `done` ≠ close SSE; `heartbeat` 15s not in bubble; one live emitter + `generation`; up to `maxConcurrentRunsPerSession` (default 2) concurrent runs per session (PLAN-0645) |
+| persistent SSE + `POST /api/v1/chat` | Chat messages: `GET /api/v1/events?sessionId=` builds a session long-lived connection (reused); `POST /api/v1/chat` (`202`) triggers a run; `token` streaming → `done` ends the run, SSE retained | UI ↔ CP ↔ Agent | `done` ≠ close SSE; `heartbeat` 15s not in bubble; one live emitter + `generation`; up to `maxConcurrentRunsPerSession` (default 2) concurrent runs per session |
 | MCP Streamable HTTP | Agent tool invocation: JSON-RPC over HTTP, unified through CP reverse proxy | Agent → CP → Runtime / External MCP Server | — |
 | MCP notification | State synchronization: Runtime events distributed through CP to UI and Agent | Runtime → CP → UI / Agent | — |
-| **HTTP (REST)** | **File operations/upload/management command-type operations: binary direct transfer** | **UI → CP → Runtime** | — |
+| **HTTP (REST)**|**File operations/upload/management command-type operations: binary direct transfer**|**UI → CP → Runtime** | — |
 
 > Runtime dual interface design: Agent tool invocation goes through MCP, UI file operations go through REST. State flow maintains MCP notification (§3.2), unchanged by the introduction of REST API.
 >
@@ -263,7 +263,7 @@ All inter-module communication falls into two types of flows:
 1. **Command Flow** — Module A requests Module B to execute, with a complete request → execute → response lifecycle
 2. **State Flow** — Modules asynchronously broadcast state changes, with no response expected, one-to-many distribution
 
-**Command flow** — RPC pattern. Module A requests Module B to perform an operation. B can be any module — RT (tool), Agent (task), UI (human interaction). Responses are divided into **one-shot** (complete result) and **streaming** (token-by-token output, real-time stdout) types.
+**Command flow**— RPC pattern. Module A requests Module B to perform an operation. B can be any module — RT (tool), Agent (task), UI (human interaction). Responses are divided into**one-shot**(complete result) and**streaming** (token-by-token output, real-time stdout) types.
 
 ```mermaid
 %%{init: {'theme': 'neutral'}}%%
@@ -274,7 +274,7 @@ sequenceDiagram
   participant Agent as Agent (Python)
   participant RT as Runtime (Rust)
 
-  Note over Human,RT: Scenario A: Chat Message Flow — persistent session SSE (PLAN-230)
+  Note over Human,RT: Scenario A: Chat Message Flow — persistent session SSE ()
   UI->>CP: GET /api/v1/events?sessionId=xxx (persistent SSE per session, 1 emitter/session, heartbeat 15s)
   CP-->>UI: event: connected (generation bumps, replaces prior emitter)
   Human->>UI: Input message #1
@@ -345,7 +345,7 @@ State flow: Runtime/Workspace storage watcher → CP `POST /internal/v1/runtime/
 
 1. **Multi-process Decoupling** — Compared to the single-process monoliths of Codex/OpenCode/PI/Kimi, xihe's modules can be independently deployed, scaled, and isolated. Agent crashes don't affect UI; Runtime OOM doesn't affect Agent.
 2. **Contract-first module assembly** — The HTTP/event/persistence contracts are language-neutral.
-   The current reference stack uses Vue for UI, LangChain/Python for Agent,
+   The current reference stack uses Vue for UI, LangChain/Python for Agent
    Java + Spring Boot for Control Plane, and Rust for Runtime.
    Go and MoonBit Control Plane slices demonstrate that a module can be implemented
    in another ecosystem without changing the external contract; they remain research
@@ -396,7 +396,7 @@ Chat and workspace can collaborate in the same work surface, but Workspace is an
 - Fake OAuth/Fake MCP are real integration/E2E fixtures only.
 - The frozen data path, fields, and error codes live in DEV-016 (MCP) and DEV-014 (CP).
 
-## 6. ChatRun and tool boundary (PLAN-247)
+## 6. ChatRun and tool boundary
 
 - `POST /api/v1/chat` is the only chat submission endpoint; `GET /api/v1/events?sessionId=` is persistent session SSE and `done` terminates only the current run.
 - After the CP gate passes, CP persists a `ChatRun` and user `Message`, deduplicated by `(userId, sessionId, Idempotency-Key)`; the request hash includes the selected `branchId`, which is persisted on Run/Message; `Message.runId` links the durable terminal outcome.

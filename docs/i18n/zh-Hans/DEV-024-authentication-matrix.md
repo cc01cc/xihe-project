@@ -82,7 +82,7 @@ L8 只接受 operator 凭据或管理员 JWT，服务凭据一律拒绝。
 - **不落日志**：任何 token 不得进入普通日志、审计 payload 或文档示例。
 - **MCP 入口无会话**：`/api/v1/mcp` 接受 `USER`/`ADMIN`/`INTERNAL_SERVICE`；携带 `mcp-session-id` 一律 403 `MCP_SESSION_INVALID`。
 - **Runtime 边界分离**：L4/L5 的 `Authorization` 是 CP↔Runtime 服务认证；L6 的 `mcp-session-id` 是 Runtime 与上游 MCP server 的会话，同名不同义。
-- **登录限流（PLAN-0558）**：`POST /api/v1/auth/login` 按账号 + 客户端 IP 双维度失败计数，
+- **登录限流**：`POST /api/v1/auth/login` 按账号 + 客户端 IP 双维度失败计数
   达到阈值返回 429 `AUTH_RATE_LIMITED` + `Retry-After`；未知账号同形并执行 dummy BCrypt。
   `X-Forwarded-For` 默认忽略，仅 `cp.auth.login.trusted-proxies` 命中的来源才解析。
   本地模式与 `/refresh` 豁免，`/register` 按 IP 限流且默认豁免回环。
@@ -101,10 +101,10 @@ L8 只接受 operator 凭据或管理员 JWT，服务凭据一律拒绝。
 
 ## 6. 历史变更
 
-- PLAN-0308 M2（2026-09-13）：逻辑 MCP 改为无会话，CP 停止签发/回传/转发 `mcp-session-id`。
-- PLAN-0407 T1.3（2026-09-24）：HMAC 签名密钥外置为必需环境变量。
-- PLAN-0537（2026-10-19）：该密钥整体退役（签发端已不存在），入站携带改为显式 403；Agent 侧 token 解析统一。
-- task-2281 / commit `09ce6629`（2026-12-11）：共享服务 token 退役为三把方向性凭据；credential rotation 改由独立 operator 凭据或管理员 JWT 授权。
-- task-2288（2026-12-11）：operator 凭据进入 launcher / stack secrets 生成与 compose、配置校验；CLI 不再读取旧 `XIHE_CP_API_TOKEN`。
+- （2026-09-13）：逻辑 MCP 改为无会话，CP 停止签发/回传/转发 `mcp-session-id`。
+- （2026-09-24）：HMAC 签名密钥外置为必需环境变量。
+- （2026-10-19）：该密钥整体退役（签发端已不存在），入站携带改为显式 403；Agent 侧 token 解析统一。
+- / commit `09ce6629`（2026-12-11）：共享服务 token 退役为三把方向性凭据；credential rotation 改由独立 operator 凭据或管理员 JWT 授权。
+- （2026-12-11）：operator 凭据进入 launcher / stack secrets 生成与 compose、配置校验；CLI 不再读取旧 `XIHE_CP_API_TOKEN`。
 
 

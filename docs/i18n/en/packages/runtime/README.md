@@ -13,7 +13,7 @@ Xihe Runtime — Rust-based Agent container runtime responsible for MCP Server l
 
 ## Tech Stack
 
-- **Rust** + **Axum** — HTTP service
+- **Rust**+**Axum** — HTTP service
 - **Cargo** — Build tool
 
 ## Development

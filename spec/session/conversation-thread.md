@@ -1,13 +1,13 @@
 # Session conversation thread (MVP)
 
-> Status: `active` (MVP contract, PLAN-0646, 2026-11-08)  
+> Status: `active` (MVP contract, -11-08)  
 > Implementation: `partial` — user/agent scopes implemented; workspace audience (`workspace:message:receive`) is deferred (V4/V5).  
 > Owner: CP/Session owner  
-> Consumers: UI composer/sidebar (later), CP thread API, PLAN-0647 (session without workspace).
+> Consumers: UI composer/sidebar (later), CP thread API, (session without workspace).
 
 ## 1. 术语与边界
 
-- **对话线（thread）**：跨 session 延续的一段对话；`1 thread : N sessions`，session 仍是工作现场（文件/checkpoint/run 隔离）。
+- **对话线（thread）**：跨 session 延续的一段对话；`1 thread: N sessions`，session 仍是工作现场（文件/checkpoint/run 隔离）。
 - **通信作用域（message scope）**：线按哪一层寻址 —— 三档 `user` / `agent` / `workspace`（用户 2026-11-03 冻结）。
 - 本契约**不**引入消息表、群组概念、新授权原子；消息仍归 session，作用域只存线实体。
 
@@ -26,7 +26,7 @@
 | `agent` | `scope_id` 指向的 agent principal 的 owner（`owner_user_id`，缺省 `created_by_user_id`）可读；其他用户 → 404 | 同上，且创建时 `scope_id` 必须是自己的主体 | 同上 |
 | `workspace` | **fail-closed** `403 THREAD_SCOPE_UNRESOLVED`（V4 延后） | 创建与 attach 同样 403 | 同上 |
 
-- attach 语义：同 thread 重复 attach ⇒ **200 幂等**（`changed=false`）；attach 到另一 thread ⇒ **覆盖**（旧关系只解绑、不级联删除）；非 owner ⇒ `403 THREAD_WRITE_FORBIDDEN`。
+- attach 语义：同 thread 重复 attach ⇒ **200 幂等**（`changed=false`）；attach 到另一 thread ⇒**覆盖**（旧关系只解绑、不级联删除）；非 owner ⇒ `403 THREAD_WRITE_FORBIDDEN`。
 - 读取路径**不得**读角色名/`isInstanceAdmin`/capability 字符串特判；`ThreadScopeResolutionScanTest` 静态钉死。
 
 ## 4. API（最小面）

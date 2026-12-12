@@ -57,7 +57,7 @@ git -C A03-xihe grep -n "RUN_TOKEN_MISSING" -- packages/agent/src
 
 - 创建与绑定：`principal/service/AgentPrincipalService.java`（`agent_principals` 写入入口）。
 - 停用：同文件的 `disablePrincipal` / `disableInstancePrincipal`。
-- 启用：同文件的 `enablePrincipal` / `enableInstancePrincipal`（task-1237 交付）。
+- 启用：同文件的 `enablePrincipal` / `enableInstancePrincipal`（ 交付）。
 - 查询视图：同文件的 `AGENT_PRINCIPAL_DISABLED` 分支；具体行号会漂移，按符号检索。
 
 怎么验：
@@ -92,9 +92,9 @@ git -C A03-xihe grep -n "public boolean enablePrincipal\|public boolean disableP
   `x-xh-run-lease`。CP 的 `InternalTokenFilter` 只从该头读取租约，Bearer 中形似租约的值会被拒绝。
 - CP 校验：签名、audience、过期、吊销、run 终态、Agent disabled，以及
   `RunLeaseEndpointPolicy` 的正列表；未命中的路径直接 fail-closed。
-- Runtime 校验：`run_lease.rs` 用 inbound token 做 HMAC，验 audience、run/workspace 绑定、
+- Runtime 校验：`run_lease.rs` 用 inbound token 做 HMAC，验 audience、run/workspace 绑定
   operation mask、时钟偏移与本地吊销副本。
-- 吊销：run 终态在同一事务内写吊销；提交后由 `RunLeaseRevocationNotifier` 把吊销 id 复制到 Runtime，
+- 吊销：run 终态在同一事务内写吊销；提交后由 `RunLeaseRevocationNotifier` 把吊销 id 复制到 Runtime
   Runtime 持久化，重启后仍拒绝旧租约。
 - TTL 默认 24 小时，上限 168 小时；吊销才是主控制，过期只是兜底。
 - 身份来源仍是租约上下文；`X-User-Id` 只做交叉校验，不是身份来源。声明与租约矛盾时
@@ -112,7 +112,7 @@ git -C A03-xihe grep -n "RUN_LEASE_MISSING\|RUN_LEASE_REVOKED\|RUN_LEASE_SCOPE_D
 - Runtime 的 inbound/service 两把凭据仍覆盖非 Run 基础设施面；run-scoped 请求在此基础上还要过租约。
 - Runtime 当前与 CP 共享 inbound HMAC key，因此被攻陷的 Runtime 可以伪造租约；
   这是 §8 B1 的剩余加固项，不得写成「Runtime 已完全不可伪造」。
-- provider key 仍按 provider 环境变量取用；`llm/base.py` 的 `env_api_key` 移除由 task-1203 负责，**未完成**。
+- provider key 仍按 provider 环境变量取用；`llm/base.py` 的 `env_api_key` 移除由负责，**未完成**。
 
 怎么验：
 
@@ -211,7 +211,7 @@ B1 与 B2 属架构取舍，这里只给选项与代价。
 | B3 | 无凭据轮转机制 | 依赖 B1 选型；长期凭据才需要轮转 |
 | B4 | 无外部身份联邦 | 接 OIDC / SAML / SCIM 或自建用户池 |
 | B5 | 按主体审计视图已具备（§5） | 若要跨主体聚合报表，需另建聚合面 |
-| B6 | 显式 Deny 见 DEV-037 与 task-1229 | 与本文件无关，不重复 |
+| B6 | 显式 Deny 见 DEV-037 与 | 与本文件无关，不重复 |
 | B7 | 无主体级并发/速率上限 | 复用既有并发闸；或按 principal 建配额 |
 
 ### B1 选项全量

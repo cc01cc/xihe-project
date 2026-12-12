@@ -49,7 +49,7 @@ First-time use requires account registration:
 3. Fill in email, password (≥8 characters), name; optionally a **username** (must start with a lowercase letter, lowercase letters/digits only, ≤32 characters) — leave it blank and a unique default is derived from the email
 4. After login, automatically redirects to chat interface
 
-The login field accepts either value: enter the registered email or the username (PLAN-0565).
+The login field accepts either value: enter the registered email or the username.
 
 ### 1.5. Testing
 
@@ -81,7 +81,7 @@ mise run validate:full  # validate + test:runtime + test:integration (no E2E)
 
 When sending fails, the input remains in the composer. A failure before a run is created is not added to history and leaves no empty assistant bubble; deterministic failures can be retried. If the provider may already have executed when the connection drops, the run is marked `ambiguous`; the system does not retry automatically, and a confirmed retry uses a new run.
 
-**Consecutive & streaming verification (PLAN-230)**: Real long replies should produce multiple `token` events with several visible growths before `done`; a single-shot appearance means the single-token fallback (provider without streaming). Inspect `Network → events` for `token`/`done` counts.
+**Consecutive & streaming verification**: Real long replies should produce multiple `token` events with several visible growths before `done`; a single-shot appearance means the single-token fallback (provider without streaming). Inspect `Network → events` for `token`/`done` counts.
 
 ### 2.2. Multimodal
 
@@ -102,7 +102,7 @@ Agent can invoke Runtime tools through MCP reverse proxy:
 | `read_file` | Read file | "Read /tmp/test.txt" |
 | `write_file` | Write file | "Write /tmp/output.txt with content hello" |
 | `list_directory` | List directory | "List /tmp directory contents" |
-| `glob` | File matching | "Find all .py files" |
+| `glob` | File matching | "Find all.py files" |
 | `grep` | Text search | "Search for files containing TODO" |
 | `execute_command` | Execute command | "Run ls -la" |
 
@@ -123,9 +123,9 @@ Click the settings icon at the bottom of the sidebar:
 - **Workspace**: Workspace management
 - **Knowledge Base**: Document upload, chunking, Embedding
 
-**Workspace settings (PLAN-0560)**: every workspace has its own settings page (toolbar gear or `/workspace/:workspaceId/settings`) with General / Config / Members / MCP sections — General lets an OWNER rename or delete the workspace; Config manages this workspace's connections, approval policy, job policy, etc. (overriding user and instance defaults); MCP manages this workspace's MCP servers. The global settings page keeps only the instance and personal layers and links to the workspace settings page.
+**Workspace settings**: every workspace has its own settings page (toolbar gear or `/workspace/:workspaceId/settings`) with General / Config / Members / MCP sections — General lets an OWNER rename or delete the workspace; Config manages this workspace's connections, approval policy, job policy, etc. (overriding user and instance defaults); MCP manages this workspace's MCP servers. The global settings page keeps only the instance and personal layers and links to the workspace settings page.
 
-**Workspace members (PLAN-0565)**: the Members tab in the workspace settings — the OWNER adds existing accounts by username (role "Editor" or "Viewer"), changes member roles and removes members; "Editor" (EDITOR) can see the member list but cannot change it; "Viewer" (VIEWER) does not see the tab at all. The unique owner cannot be removed or downgraded (server-enforced). An unregistered username shows "This user does not exist yet. Ask them to register first." Every add / role change / removal is recorded in the audit log.
+**Workspace members**: the Members tab in the workspace settings — the OWNER adds existing accounts by username (role "Editor" or "Viewer"), changes member roles and removes members; "Editor" (EDITOR) can see the member list but cannot change it; "Viewer" (VIEWER) does not see the tab at all. The unique owner cannot be removed or downgraded (server-enforced). An unregistered username shows "This user does not exist yet. Ask them to register first." Every add / role change / removal is recorded in the audit log.
 
 ### 2.6. Workspace execution backends
 
@@ -179,9 +179,9 @@ The model selector shows only verified, chat-capable models. ASR/TTS models are 
 | Agent MCP retry | CP not yet ready | Wait for CP startup to complete (~10s) |
 | Registration returns 400 | Password less than 8 characters | Use ≥8 character password |
 | 401 error | Not logged in or token expired | Re-login; the persistent SSE is closed before expiry and local token is cleared — re-login is required |
-| `409 SSE_SUBSCRIPTION_REQUIRED` | Sent without an active `GET /api/v1/events` subscription | Refresh the page or wait for `connected`, then retry; UI's `ensureConnected()` will attempt one reconnect |
+| `409 SSE_SUBSCRIPTION_REQUIRED` | Sent without an active `GET /api/v1/events` subscription | Refresh the page or wait for `connected`, then retry; UI's `ensureConnected` will attempt one reconnect |
 | `409 CHAT_IN_PROGRESS` | This session already has the maximum number of replies generating (2 by default) | Wait for one of the `done` events before sending; refreshing does not clear the server-side state |
-| Sent but only user bubble, no assistant reply | Previously `SSE_SUBSCRIPTION_REQUIRED`; fixed by PLAN-230 (persistent SSE + generation isolation) | Verify `Network` shows `/events` as `200 text/event-stream` and `POST /api/v1/chat` as `202`; check `logs/cp.log` for `stale_cleanup_ignored` / `replaced` |
+| Sent but only user bubble, no assistant reply | Previously `SSE_SUBSCRIPTION_REQUIRED`; fixed by (persistent SSE + generation isolation) | Verify `Network` shows `/events` as `200 text/event-stream` and `POST /api/v1/chat` as `202`; check `logs/cp.log` for `stale_cleanup_ignored` / `replaced` |
 | Long reply shows only one content change | Provider without streaming, single `token` fallback | Expected fallback — inspect `Network → events` `token` count; real MiMo should yield ≥2 `token`s |
 | SSE disconnect (jitter) | Network issue or heartbeat timeout | Auto-reconnect (backoff 250ms→5s); shows `recovering` and reloads `/messages` after `done` |
 | PostgreSQL connection failure | Docker container not running | `docker compose up -d postgres` or `mise run dev` (auto-waits for Postgres) |

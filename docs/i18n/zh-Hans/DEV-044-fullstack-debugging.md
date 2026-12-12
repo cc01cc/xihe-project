@@ -30,7 +30,7 @@ doc_type: runbook
 日志级别优先级从高到低：
 
 1. `XIHE_RUNTIME_LOG_FILTER`
-2. 模块级 `XIHE_LOG_LEVEL_UI`、`XIHE_LOG_LEVEL_AGENT`、
+2. 模块级 `XIHE_LOG_LEVEL_UI`、`XIHE_LOG_LEVEL_AGENT`
    `XIHE_LOG_LEVEL_CP`、`XIHE_LOG_LEVEL_RUNTIME`
 3. 全局 `XIHE_LOG_LEVEL`
 
@@ -91,7 +91,7 @@ mise run xihe -- verify --stack 2 --email admin@xihe.local --workspace <wsId> --
 密码来源依次是 `XIHE_VERIFY_PASSWORD`、`XIHE_DEV_ADMIN_PASSWORD`、无回显 TTY；
 缺密码退出 2，token 不会被打印。
 
-A 档全部必过：CP health、登录、workspace 访问、principal、session 与 branch、
+A 档全部必过：CP health、登录、workspace 访问、principal、session 与 branch
 messages、SSE、model list、Agent health。
 B 档要求聊天受理并返回 `runId`。
 退出码：0 成功，1 失败，2 缺目标或凭据，4 B 档前置缺失，5 run 等待超时。
@@ -163,7 +163,7 @@ CLI 会自动解析；缺模板报 `VERIFY_TEMPLATE_MISSING`，缺连接报
 轮换用 `mise run reset-admin`，成功后把同一个值写回持久文件。
 直接调用 `scripts/reset-admin.ps1` 默认不写回。
 
-裸起 CP 且设置了 `XIHE_SEED_ADMIN=true` 但没有密码时，`DataSeeder` 会随机生成，
+裸起 CP 且设置了 `XIHE_SEED_ADMIN=true` 但没有密码时，`DataSeeder` 会随机生成
 任何通道都不披露；必须用 `reset-admin` 设置已知密码。
 账号行不存在时，先用 `XIHE_SEED_ADMIN=true` 与 `XIHE_DEV_ADMIN_PASSWORD` 重启 CP
 建行，再 reset。

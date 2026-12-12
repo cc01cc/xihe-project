@@ -2,12 +2,12 @@
 
 > 契约状态：`draft`
 > 实现状态：`partial`
-> Owner：CP harness / task-1840
-> 契约集成：OpenAPI 与 generated types 归 `task-2009`，本文件只交草稿
+> Owner：CP harness /
+> 契约集成：OpenAPI 与 generated types 归 ``，本文件只交草稿
 > 更新：2026-12-07
 
-本文件定义 task-1840 的最小纵向切片：人类只读浏览与 Agent
-`harness_history_search` / `harness_history_read`。它不改变导入协议，
+本文件定义的最小纵向切片：人类只读浏览与 Agent
+`harness_history_search` / `harness_history_read`。它不改变导入协议
 也不把导入历史写成 XH 原生会话。
 
 ## 1. 人类只读面
@@ -71,7 +71,7 @@ GET /api/v1/harness/history/detections
 - `errorCode`
 - `errorDetail`
 
-`GET .../sessions/{sessionId}` 返回 `SessionDetailView`：
+`GET.../sessions/{sessionId}` 返回 `SessionDetailView`：
 
 ```json
 {
@@ -86,7 +86,7 @@ GET /api/v1/harness/history/detections
 CP files/blob。附件只返回 `fileId` 与 `href`；`href` 指向
 `/api/v1/files/{fileId}`，非 `materialized` 附件没有 `href`。
 
-`GET .../search` 只返回元数据与命中计数，返回体不含 `contentText`。
+`GET.../search` 只返回元数据与命中计数，返回体不含 `contentText`。
 响应顶层与每条 hit 都固定 `contextEligible=false`。
 
 访问原子：
@@ -137,7 +137,7 @@ GET /internal/v1/harness/runs/{runId}/history/sessions/{sessionId}
 
 ### 2.1 能力原子
 
-两个独立 action atom 已进入 `ToolFaceRegistry`、`PermissionAtomCatalog`、
+两个独立 action atom 已进入 `ToolFaceRegistry`、`PermissionAtomCatalog`
 `PermissionAtomLabels` 与 `V285__task1840_harness_history_atoms.sql`：
 
 - `action:harness_history.search`
@@ -177,12 +177,12 @@ UI 功能目录是 `packages/ui/src/features/harness`：
 独立入口语义：该页面不读取 `sessions` / `messages`，也不混入“我的会话”。
 路由记录由 feature 导出为 `harnessHistoryRoute`；本 lane 不修改
 `main.ts` 或 `router/index.ts`。共享 router 的精确注册片段写在
-task-1840 卡面 `## 读数`，由 LEAD 单写手合并（D-2013）。
+ 卡面 `## 读数`，由 LEAD 单写手合并。
 共享导航与资源 IA 位置仍归后续集成，本卡不新增导航项。
 
 ## 5. 当前差距
 
-- OpenAPI、generated types、inventory 未改，归 `task-2009`。
+- OpenAPI、generated types、inventory 未改，归 ``。
 - `harnessHistoryRoute` 已由 feature 导出，但尚未挂到共享 router；
   注册片段待 LEAD 单写手合并。
 - UI 文案使用 feature 内本地字典，未进共享 i18n。

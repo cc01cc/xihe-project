@@ -26,7 +26,7 @@ tags:
   (`packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/entity/ChatRun.java:151`).
 - `[source]` The Session carries the spawn provenance fields `kind='spawn'`, `spawned_from_session_id`
   and `spawned_from_run_id`
-  (`packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/entity/Session.java:21`,
+  (`packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/entity/Session.java:21`
   `packages/control-plane/src/main/resources/db/migration/V37__session_provenance.sql:8`).
 - `[doc]` Therefore "multi-agent" in XH is **parent/child and wake edges between runs**, not several
   nodes inside one graph (see section 7).
@@ -94,7 +94,7 @@ tags:
 
 ### 3.3 Join result and remaining boundaries
 
-- `[source]` The seven `childResults` fields are `toolCallId`, `childSessionId`, `childRunId`, `state`,
+- `[source]` The seven `childResults` fields are `toolCallId`, `childSessionId`, `childRunId`, `state`
   `summary`, `errorCode` and `truncated`; `state` accepts only the five terminal values.
 - `[source]` The child terminal notice still writes into the parent Session inbox as a collaboration hint;
   the authoritative result is the join row and `childResults`, so the parent no longer has to re-read the child.
@@ -155,11 +155,11 @@ tags:
 
 - `[source]` The delegation budget is computed on each derivation, the traversal node count has a cap and
   going over it is treated as exhausted (fail-closed)
-  (`packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/chat/DelegationBudgetService.java:63`、
+  (`packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/chat/DelegationBudgetService.java:63`
   `DelegationBudgetService.java:174`).
 - `[source]` The wake chain computes both wake depth and spawn depth, each against its own ceiling, both
   fail-closed; cycle detection is keyed on the principal
-  (`packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/chat/WakeChainService.java:40`、
+  (`packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/chat/WakeChainService.java:40`
   `WakeChainService.java:194`).
 - `[doc]` A missing ancestor is judged fail-closed, not by a DB foreign key
   (`spec/session/chat-run-operation.md:34`).
@@ -196,16 +196,16 @@ tags:
   historical runs (`ChatRunCancellationService.java:275-277`).
 - `[source]` When a cancellation happens, a `spawn_cancel_propagation` log records the session count and run count
   (`ChatRunCancellationService.java:279-281`).
-- `[source]` The recovery-side projection is provided by `SessionDerivedStateService` with two lists,
+- `[source]` The recovery-side projection is provided by `SessionDerivedStateService` with two lists
   `activeChildren` and `terminalNotices`
-  (`packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/service/SessionDerivedStateService.java:60`,
+  (`packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/service/SessionDerivedStateService.java:60`
   `SessionDerivedStateService.java:74-90`).
 - `[source]` `terminalNotices` entries come from the inbox payload, with the same fields as 3.3, so they
   also carry no result body (`SessionDerivedStateService.java:86`).
 
 ## 7. Division of labour with LangGraph
 
-- `[doc]` The split: LangGraph runs the graph and tool loop **inside one run**; CP owns **cross-run**
+- `[doc]` The split: LangGraph runs the graph and tool loop **inside one run**; CP owns**cross-run**
   creation, authorization, state and wake-up.
 - `[source]` The supervisor graph and workspace tool mode are mutually exclusive today: enabling both
   raises `ApprovalExecutorUnsupportedError`

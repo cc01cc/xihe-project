@@ -102,7 +102,7 @@ Session fork MUST 复制 binding，不复制 blob 字节。
 ```
 
 默认 root 为 `rootId=default`，部署环境变量为 `XIHE_FILES_BASE_PATH`，默认 `/data/xihe/blobs`。
-packaged Windows 的实例根为 `%LOCALAPPDATA%\Xihe\instances\<instanceId>`，
+packaged Windows 的实例根为 `%LOCALAPPDATA%\Xihe\instances\<instanceId>`
 blob root 为其下 `data/blobs`，由启动器注入 `XIHE_FILES_BASE_PATH`。
 同一实例可配置多个 local root；`XIHE_BLOB_STORAGE_ROOTS` 接受 JSON 数组：
 
@@ -121,7 +121,7 @@ blob root 为其下 `data/blobs`，由启动器注入 `XIHE_FILES_BASE_PATH`。
 
 `rootId`、`kind`、`path`、`quotaBytes`、`priority`、`enabled` 与
 `instance.json.storageRoots[]` 同形；在线状态、用量和故障不写入 manifest。
-数据库只存 `storage_backend + storage_root_id + storage_key`，
+数据库只存 `storage_backend + storage_root_id + storage_key`
 API、日志和前端不暴露绝对路径。
 
 `staging` 与 `objects` MUST 位于同一文件系统。
@@ -185,7 +185,7 @@ orphan sweep，并保留 `blob_objects` 元数据；不能把离线误判成可�
 - ETag 使用 SHA-256；下载保留 MIME 与 Content-Disposition。
 - Range 只支持单个 `bytes` 区间；多区间、非 `bytes` 或畸形头返回
   `400 INVALID_RANGE`，不可满足返回 `416 RANGE_NOT_SATISFIABLE`。
-- 单个区间响应受服务端预览预算约束：超出预算时截断响应字节，
+- 单个区间响应受服务端预览预算约束：超出预算时截断响应字节
   `Content-Range` 仍报告真实总长；预算常量以 `WorkspaceFileController` 为准。
 - `If-None-Match` 支持 `*`、逗号分隔列表与弱验证器比较。
 - 下载命中当前 SHA-256 ETag 时返回 `304`，不得读取对象字节。
@@ -203,7 +203,7 @@ orphan sweep，并保留 `blob_objects` 元数据；不能把离线误判成可�
 3. 短事务更新 `storage_root_id` 与 `storage_key`；
 4. 提交成功后删除源对象。
 
-字节复制 MUST NOT 放在数据库大事务内。数据库更新失败只能留下可 GC 的目标孤儿，
+字节复制 MUST NOT 放在数据库大事务内。数据库更新失败只能留下可 GC 的目标孤儿
 不能留下指向缺失字节的 committed 行。
 
 ### 4.8 实例边界
@@ -212,11 +212,11 @@ orphan sweep，并保留 `blob_objects` 元数据；不能把离线误判成可�
 本契约不增加 `instance_id` schema 列；实例边界由实例数据库与 dataRoot 共同承载。
 
 未配置 `quotaBytes` 时，CP 使用默认每实例配额
-（`FileStorageConfiguration.DEFAULT_INSTANCE_QUOTA_BYTES`）；配额按实例独立计算，
+（`FileStorageConfiguration.DEFAULT_INSTANCE_QUOTA_BYTES`）；配额按实例独立计算
 不跨实例合并。
 GC、orphan sweep 与 quarantine 只扫描当前实例 root。
 备份、恢复与卸载 MUST 按实例执行，不得把两个实例的 blob root 合并成一份备份。
-备份 manifest MUST 记录每个 `rootId` 与相对路径映射；恢复可映射新盘符/新目录，
+备份 manifest MUST 记录每个 `rootId` 与相对路径映射；恢复可映射新盘符/新目录
 但 `rootId` 不改变。任一 root 离线时备份 MUST 失败或明确标记不完整。
 
 ### 4.9 备份与恢复
@@ -244,7 +244,7 @@ manifest MUST NOT 出现主机绝对路径、盘符、blob root path 或运行�
 - 全部对象校验通过后才原子发布 manifest；无 manifest 的目录不是有效备份。
 
 恢复 MUST 由调用方提供 `rootId -> {path, quotaBytes}` 的显式映射，可映射新盘符或目录。
-恢复前 MUST 校验 manifest 格式、rootId、相对 key、`backupKey`、大小与摘要，
+恢复前 MUST 校验 manifest 格式、rootId、相对 key、`backupKey`、大小与摘要
 拒绝绝对路径、`..`、符号链接和重叠目标；按 root 汇总字节数并预检配额。
 恢复写入 MUST 复用 local backend 的内容寻址与原子移动语义，每个对象写入后再次校验
 SHA-256。重复恢复 MUST 幂等，不得因已有同内容对象而产生第二份字节。
@@ -269,14 +269,14 @@ SHA-256。重复恢复 MUST 幂等，不得因已有同内容对象而产生第�
 
 - `blob_objects`、`files` 与三张 typed binding 的 PostgreSQL schema；
 - local backend 的 streaming、SHA-256、fsync、原子 move、去重、配额、路径约束与 GC sweep；
-- 同一实例多 local root：`BlobStoreRegistry` / `FileStorageRouter`、`storage_root_id`、
+- 同一实例多 local root：`BlobStoreRegistry` / `FileStorageRouter`、`storage_root_id`
   `uq_blob_objects_root_key`、旧行回填 `default`、default 优先与容量 fallback；
 - 离线 root fail closed、逐 root GC、引用保护、复制校验后更新元数据的显式迁移；
-- 多 root 备份清单与恢复入口：`rootId` + 相对 `storageKey`、逐对象 SHA-256 校验、
+- 多 root 备份清单与恢复入口：`rootId` + 相对 `storageKey`、逐对象 SHA-256 校验
   离线失败、目标配额预检与新目录映射；
 - 聊天附件上传改走 `session_draft_files`，消息提交改走 `message_attachments`；
 - Session fork 复制逻辑文件与 binding，共享同一个物理 blob；
-- `/api/v1/files/{fileId}` 从 blob 流式提供，保留单段 Range、ETag、MIME、
+- `/api/v1/files/{fileId}` 从 blob 流式提供，保留单段 Range、ETag、MIME
   Content-Disposition、nosniff 与 sandbox CSP；
 - `/api/v1/workspaces/{workspaceId}/files/upload` 承载 Runtime 工作区上传语义；
 - instance manifest typed 读写 API（`GET/PATCH /api/v1/instance/manifest`）与
@@ -301,10 +301,10 @@ SHA-256。重复恢复 MUST 幂等，不得因已有同内容对象而产生第�
 - WebUI 仍不能原地编辑现有 root 的 `kind` / `quotaBytes` / `priority` / `enabled`；
   新增 root 由 launcher 填默认值。typed patch 当前写面只覆盖 `rootId` / `path`。
 - harness importer 的真导入链、DSH 真实样本/高级视图与首次空态多 adapter 选择仍未验收
-  （`task-1840` 读数）；OpenAPI/generated 由 `task-2009` 单窗口合并。
-- 跨实例 fileId 负例（B 用 A 的 fileId 读取）仍 `UNVERIFIED`；`task-2095` 已覆盖
+  （`` 读数）；OpenAPI/generated 由 `` 单窗口合并。
+- 跨实例 fileId 负例（B 用 A 的 fileId 读取）仍 `UNVERIFIED`；`` 已覆盖
   A/B workspace 互读 404、五服务、CORS 与同 instanceId backup/restore。
-- manager 侧 backup-v1 / DB restore 已由 `task-2095` 的 packaged A/B 读数覆盖；
+- manager 侧 backup-v1 / DB restore 已由 `` 的 packaged A/B 读数覆盖；
   跨版本、跨实例恢复按本契约拒绝，后续升级迁移不在本契约范围。
 
 ## 决策

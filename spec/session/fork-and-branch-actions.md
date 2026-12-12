@@ -3,14 +3,13 @@
 > 契约状态：`active`  
 > 实现状态：`partial`  
 > Profile：`protocol`  
-> Owner：CP Session owner（PLAN-0409）  
-> 消费者：CP Session/Chat API、UI、PLAN-0410 Context projection 读模型、Agent Context  
-> 来源：PLAN-0409  
+> Owner：CP Session owner  
+> 消费者：CP Session/Chat API、UI、Context projection 读模型、Agent Context  
 > 更新日期：2026-09-29
 
 ## 范围
 
-本规范定义跨 Session fork、同 Session branch actions、消息/附件复制、幂等与失败恢复。分支 path、Run cursor、ContextEvent/EventStore 读模型与 Agent context 消费由 [Session 分支上下文隔离](branch-context-isolation.md)（PLAN-0410）唯一拥有；本规范定义其 fork 消费方式，不重复实现 branch resolver 或 Agent context filter。
+本规范定义跨 Session fork、同 Session branch actions、消息/附件复制、幂等与失败恢复。分支 path、Run cursor、ContextEvent/EventStore 读模型与 Agent context 消费由 [Session 分支上下文隔离](branch-context-isolation.md)唯一拥有；本规范定义其 fork 消费方式，不重复实现 branch resolver 或 Agent context filter。
 
 ## Fork 身份与 anchor
 
@@ -19,12 +18,12 @@
 - `POST /api/v1/sessions/{sourceSessionId}/fork` 必须携带 `Idempotency-Key`，body 显式包含 `sourceBranchId`、`anchorMessageId`。CP 验证 owner、Workspace、branch path membership、message/run 归属与 terminal 状态。
 - Source Session 的其他 active Run 不阻止对更早 terminal anchor 的 fork；锚点及 seed 严格截止该 anchor cursor，不能包含后来写入。active Run 本身不能作为 anchor。
 - Request claim 短暂锁 source Session 以串行化 anchor snapshot 与 source deletion；它释放 Session lock 后才开始复制 bytes。Parent deletion 在存在 `copying` fork request 时返回 retryable `409 FORK_REQUEST_IN_PROGRESS`；request 不在 copying 后，parent 可独立删除。
-- Session DELETE 在同一短锁内（copying 预检之后、任何取消/job-close 副作用之前）记录持久删除意图（V47 `sessions.delete_requested_at`）。意图记录后，新的 fork claim 与变更面（`lockCurrentForMutation`）返回 `409 SESSION_DELETING`，直至行被物理删除；意图不可撤销，中断后的 DELETE 重试从该点续跑（re-entrant），不提供 undo，也不自动清扫。该互斥保证取消副作用发出时不可能再有在途 fork claim（PLAN-0409 design #22）。
+- Session DELETE 在同一短锁内（copying 预检之后、任何取消/job-close 副作用之前）记录持久删除意图（V47 `sessions.delete_requested_at`）。意图记录后，新的 fork claim 与变更面（`lockCurrentForMutation`）返回 `409 SESSION_DELETING`，直至行被物理删除；意图不可撤销，中断后的 DELETE 重试从该点续跑（re-entrant），不提供 undo，也不自动清扫。该互斥保证取消副作用发出时不可能再有在途 fork claim（ design #22）。
 - 新建成功返回 `201 Created`、`Location: /api/v1/sessions/{childSessionId}` 和 Child Session view；completed same-key replay 返回 `200 OK`、相同 Location/body。错误使用 RFC 9457 Problem Details。
 
 ## Child Context Seed
 
-Child 通过现有 `session.forked` Session/global root event 接收 PLAN-0410 生成的 anchor 截止上下文种子（Context projection 读模型），不新增 EventType 或第二套 EventStore：
+Child 通过现有 `session.forked` Session/global root event 接收生成的 anchor 截止上下文种子（Context projection 读模型），不新增 EventType 或第二套 EventStore：
 
 ```json
 {
@@ -67,6 +66,6 @@ Child 通过现有 `session.forked` Session/global root event 接收 PLAN-0410 �
 
 ## In-Session Branch Actions
 
-- Rewind/edit/path selection remain within the same Session and preserve original path rows. Branch path reads, anchor mapping and Context projection 读模型 use PLAN-0410 services.
-- Mutating an in-session branch while a Run is active returns `409 BRANCH_LOCK`; when a session is already at `maxConcurrentRunsPerSession` (default 2, PLAN-0645) the next `POST /api/v1/chat` returns `409 CHAT_IN_PROGRESS`.
+- Rewind/edit/path selection remain within the same Session and preserve original path rows. Branch path reads, anchor mapping and Context projection 读模型 use services.
+- Mutating an in-session branch while a Run is active returns `409 BRANCH_LOCK`; when a session is already at `maxConcurrentRunsPerSession` (default 2) the next `POST /api/v1/chat` returns `409 CHAT_IN_PROGRESS`.
 - Every public action enforces Bearer authentication, Session owner/Workspace visibility and RFC 9457 Problem Details; browser clients cannot synthesize branch membership or child context.

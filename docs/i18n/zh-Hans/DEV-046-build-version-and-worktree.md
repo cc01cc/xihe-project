@@ -56,7 +56,7 @@ wrapper 继承 stdio，原样透传退出码，并且只在设置了 `XH_CARGO_T
 多个 worktree 共用一个 target 会在 target lock 上串行；Windows 上运行中的服务还会
 占用 exe，导致另一个构建失败。
 
-`mise run clean:runtime-sweep` 只作用于当前 `cargo metadata` 解析出的单个 target，
+`mise run clean:runtime-sweep` 只作用于当前 `cargo metadata` 解析出的单个 target
 不扫描其它项目。
 大小阈值与单位以脚本自身的 help/config 为准，不在文档抄固定数字。
 `mise run clean` 是永久删除入口，不进回收站；执行前先停服务和构建。
@@ -94,7 +94,7 @@ Go/MoonBit 研究实现使用各自 manifest，不进入主线 release version�
 - `releaseChannel`：`XIHE_RELEASE_CHANNEL`（`stable|beta|dev`，默认 `dev`）。
 - `startedAt`：CP 进程启动时间。
 - `commit` 与 `modules.*.commit`：`XIHE_BUILD_COMMIT`；未注入时为 `null`。
-- `modules.cp/agent/runtime`：模块版本；Agent 或 Runtime 不可达时该模块为 `null`，
+- `modules.cp/agent/runtime`：模块版本；Agent 或 Runtime 不可达时该模块为 `null`
   端点仍返回 200。
 - 不含 `modules.ui`：UI 显示自己的 `VITE_XIHE_SERVICE_VERSION`。
 

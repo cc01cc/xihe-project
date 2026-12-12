@@ -33,7 +33,7 @@ return `200` or `204`, but the code always returns 405.
 
 Contract readers implementing from the YAML get the wrong expectation. Runtime behavior
 itself is unaffected. Closure is to revise the OpenAPI contract and run
-`check:openapi` in the same batch; do not change runtime behavior. Evidence: PLAN-0537.
+`check:openapi` in the same batch; do not change runtime behavior. Evidence: .
 
 ## 2. Context Epoch Contract and Implementation Mismatch
 
@@ -46,7 +46,7 @@ are masked by `context.source_changed`, so the problem rarely appears in ordinar
 
 Closure is one of three choices: register a known issue without changing the spec;
 revise the spec to state that it is not implemented; or create a task that adds the
-producer. Evidence: PLAN-0416
+producer. Evidence:
 `evidence/host-verification-2026-10-13.md`. Recovery-path expression mismatches have
 already been closed; this item leaves only the producer and payload key mapping.
 
@@ -60,8 +60,8 @@ When git is missing, only the backup is downgraded with a WARN; capture is not b
 growth needs explicit handling.
 
 Real-machine migration and the store-cleanup policy have not been executed and need a
-separate card. V3 symlink restore parity is a registered exception. Evidence: BL-207,
-PLAN-0653.
+separate card. V3 symlink restore parity is a registered exception. Evidence:
+.
 
 ## 4. Runtime Observability Gap
 
@@ -70,7 +70,7 @@ fabricated. CP sees only a static WARN.
 
 As a result, file-read failures and non-file-read 403s produce zero logs on the Runtime
 side; triage depends on CP and browser evidence. This is a separate observability debt
-and does not close with the 403-to-404 semantic fix. Evidence: PLAN-0427, PLAN-0365.
+and does not close with the 403-to-404 semantic fix. Evidence: .
 
 ## 5. Docker Blind Spot in Workspace Resource Release
 
@@ -83,7 +83,7 @@ check-then-act window.
 
 Add a shared lock with the Docker thaw batch, or explicitly register the unavailable
 surface. `cleanupFailed` is currently always false and is a contract placeholder.
-Evidence: PLAN-0391.
+Evidence: .
 
 ## 6. Docker Backend Freeze Scope
 
@@ -94,7 +94,7 @@ Existing Docker workspaces return 503 for materialize, Job, upload, and chat. Re
 surfaces and the execution-mode migration exit remain available.
 
 Thaw according to DEV-031 §7; do not describe the freeze as a Runtime defect. Evidence:
-PLAN-0618 `evidence/m3-frozen-tests.md`.
+ `evidence/m3-frozen-tests.md`.
 
 ## 7. Tool Capability and Multimodal Residue
 
@@ -105,7 +105,7 @@ Capability data needs manual evidence maintenance. Changing `catalogRevision` mu
 an evidence pointer. `supports.toolsPartial` expresses mixed states.
 
 Model-level differences are not subdivided inside the capability gate; add evidence in
-the same batch when adding an apiType. Evidence: PLAN-0591,
+the same batch when adding an apiType. Evidence:
 [DEV-013 §5.3](../zh-Hans/DEV-013-agent-architecture.md) (zh).
 
 ## 8. Test and Build Identity Debt
@@ -118,8 +118,8 @@ Read-only stage reports drift. Old jars without a manifest use content criteria.
 discipline.
 
 Baselines may only shrink; delete entries when they turn green. New build-identity
-artifacts must be listed by the producing path. Evidence: DEV-045,
-DEV-020 §3.6.1, PLAN-0328.
+artifacts must be listed by the producing path. Evidence: DEV-045
+DEV-020 §3.6.1, .
 
 ## 9. In-Process Ledger and No-Scheduler Boundary
 
@@ -132,4 +132,4 @@ never reach a terminal state can remain `pending` for a long time.
 
 Before multi-instance deployment, add an external ledger or explicitly declare a
 single-instance boundary. Q&A settle needs a scheduler or read-face coverage. Evidence:
-BL-129, PLAN-0660 `evidence/v13-asktimed.md`.
+`evidence/v13-asktimed.md`.

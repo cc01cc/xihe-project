@@ -12,13 +12,13 @@ doc_type: architecture
 
 # DEV-012: UI/UX Reference Projects
 
-这篇是设计参考索引，不是组件库清单。羲和使用 Vue 3、reka-ui（含 shadcn-vue 封装层）和 Tailwind v4，
+这篇是设计参考索引，不是组件库清单。羲和使用 Vue 3、reka-ui（含 shadcn-vue 封装层）和 Tailwind v4
 因此只能借鉴其他产品的布局、交互模式、信息架构和视觉层级，不能直接搬 React/Vue 组件或整套样式系统。
 
 参考项目不是 XH UI 的契约事实源。全局交互、设计系统与无障碍规则以 [`spec/ui/`](../../../spec/ui/)
 和 DEV-010、DEV-011 为准；当参考产品的做法与契约冲突时，以契约为准。
 
-通用标准与行业基线不在本文复制：WCAG 2.2、NN/g 十启发式、Apple HIG、Material 3、
+通用标准与行业基线不在本文复制：WCAG 2.2、NN/g 十启发式、Apple HIG、Material 3
 IBM Carbon、Refactoring UI 的判据与阈值以根池 `ui-review` skill 的行业基线参考为唯一入口。
 
 新增参考前先问两个问题：它对应哪个模块？它提供了哪一种我们还没有的能力？答不上来就不要加进清单。
@@ -31,7 +31,7 @@ IBM Carbon、Refactoring UI 的判据与阈值以根池 `ui-review` skill 的行
 | **Lobe Chat** | `lobehub/lobe-chat` | 暗色/亮色主题一致性、消息气泡、模型选择 Popover、插件市场、PWA 布局 | `packages/ui/src/components/chat/` |
 | **Open WebUI** | `open-webui/open-webui` | 3-tier 配置分层、Admin Panel、文档 RAG、pipeline 式模型管理 | `packages/ui/src/views/settings/ConfigSettings.vue` |
 | **NextChat** | `ChatGPTNextWeb/NextChat` | 极简输入区、Preset/Mask、Artifact 弹窗、响应式侧边栏 | `packages/ui/src/components/chat/` |
-| **pi-coding-agent** | `badlogic/pi-mono` / [pi.dev](https://pi.dev/) | 运行中 steering、完成后 follow-up、可分支 session tree；仅借鉴交互语义，不复制实现 | `packages/ui/src/components/chat/`（后置，见 BL-63） |
+| **pi-coding-agent** | `badlogic/pi-mono` / [pi.dev](https://pi.dev/) | 运行中 steering、完成后 follow-up、可分支 session tree；仅借鉴交互语义，不复制实现 | `packages/ui/src/components/chat/`（后置，见 ） |
 
 ## Agent 编排与可视化
 
@@ -64,15 +64,15 @@ IBM Carbon、Refactoring UI 的判据与阈值以根池 `ui-review` skill 的行
 | **shadcn-admin-kit** | `marmelab/shadcn-admin-kit` | CRUD、数据表、RBAC 权限矩阵、侧边栏导航 | `packages/ui/src/views/settings/` |
 | **shadcn/ui Dashboard** | `https://ui.shadcn.com/examples/dashboard` | 数据展示、卡片布局、表单、响应式 | `packages/ui/src/views/settings/` |
 
-## shadcn-vue 官方新组件调研（2026-07/08，详见 PLAN-243 附录 A）
+## shadcn-vue 官方新组件调研（2026-07/08，详见附录 A）
 
 版本已最新（`^2.8.2`），无需升级。按落地状态分三档：
 
 | 状态 | 组件 | 结论 |
 |------|------|------|
-| 已落地 | Typeset（排版节律）、审批剧本测试（替 `@shadcn/helpers`，其 peer 依赖 AI SDK 不兼容）、shimmer/scroll-fade（早已存在） | PLAN-243 M2 |
-| 暂不用 | Questionnaire（无多步 intake 可承载；触发条件：规划澄清式追问时直接采用） | PLAN-243 M3 |
-| 评估入库 | 聊天五件套：Attachment 换展示层首选、Marker 信息架构升级次选、Scroller 绝不动、Bubble 随缘 | PLAN-243 M4 |
+| 已落地 | Typeset（排版节律）、审批剧本测试（替 `@shadcn/helpers`，其 peer 依赖 AI SDK 不兼容）、shimmer/scroll-fade（早已存在） | |
+| 暂不用 | Questionnaire（无多步 intake 可承载；触发条件：规划澄清式追问时直接采用） | |
+| 评估入库 | 聊天五件套：Attachment 换展示层首选、Marker 信息架构升级次选、Scroller 绝不动、Bubble 随缘 | |
 
 注意：官方五件套与自研五族**同名**，文档中必须加“自研版/官方版”前缀区分。
 

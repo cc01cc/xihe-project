@@ -1,17 +1,17 @@
-# Agent 模板表（task-1914 / task-1926）
+# Agent 模板表
 
-> 状态：已落地（A03 `develop`，V280 建表、V282 版本不变量）。本文只记表结构、创建路径、
+> 状态：已落地（A03 `develop`，V280 建表、V282 版本不变量）。本文只记表结构、创建路径
 > 版本/引用/同步语义与契约草稿；
-> OpenAPI 由 `task-2009` B3 窗口合并，本文不复制 schema。
+> OpenAPI 由 `` B3 窗口合并，本文不复制 schema。
 
 ## 1. 存储
 
 - `agent_template_presets`：一行一个权限原子集，`(scope, scope_id, preset_id)` 唯一。
-- `agent_templates`：一行一个模板；`scope` 取 `instance | workspace-default | user | workspace`，
+- `agent_templates`：一行一个模板；`scope` 取 `instance | workspace-default | user | workspace`
   `scope_id` 在 `user` 时为用户、`workspace` 时为工作区、部署级两层为 `NULL`。
 - 模板只承载配置；Agent 上的 `template_snapshot` 仍是冻结副本，模板升级不回溯改已建 Agent。
-- `agent_principals.cloned_from_principal_id` / `clone_root_principal_id` 记克隆来源链，
-  **不是** Owner 关系（Owner 仍是 `agent_owner_user_id`，D-2002）。
+- `agent_principals.cloned_from_principal_id` / `clone_root_principal_id` 记克隆来源链
+  **不是** Owner 关系（Owner 仍是 `agent_owner_user_id`）。
 - 旧 `agent-config.presets` / `agent-config.templates` 两个文档键在 V280 一次性移除；
   无别名、无双读、无兼容层。
 
@@ -49,16 +49,16 @@
 ## 5. 同步到 Agent
 
 - `GET /api/v1/agent-templates/{id}/sync-diff?principalId=` 只读预览，返回字段级
-  before/after、受影响字段、`touchesPermissions/touchesTools/touchesSkills/touchesModel`、
+  before/after、受影响字段、`touchesPermissions/touchesTools/touchesSkills/touchesModel`
   被拦截字段和 `confirmToken`。
 - `POST /api/v1/agent-templates/{id}/sync` 必须带 `principalId` 与预览返回的
-  `confirmToken`；缺失返回 `400 AGENT_TEMPLATE_SYNC_CONFIRMATION_REQUIRED`，
+  `confirmToken`；缺失返回 `400 AGENT_TEMPLATE_SYNC_CONFIRMATION_REQUIRED`
   预览后行已变化返回 `409 AGENT_TEMPLATE_SYNC_STALE`。
 - 同步不是自动同步；没有预览令牌不写入。
-- 同步只写配置字段：模板 id/版本/名称、description、persona、systemPrompt、toolMode、
+- 同步只写配置字段：模板 id/版本/名称、description、persona、systemPrompt、toolMode
   modelIntent、hooks、contextPolicy、delegationPolicy、allowedTools、allowedSkills。
 - `permissions` 从模板复制到 Agent 的快照权限**永不改写**；Agent 冻结快照仍是权限唯一源。
-- 模板权限超出 Agent 快照、toolMode 从 `none` 扩到 `workspace`、tool/skill 集合扩大、
+- 模板权限超出 Agent 快照、toolMode 从 `none` 扩到 `workspace`、tool/skill 集合扩大
   模型不在 `allowedModels` 内，均返回 `409 AGENT_TEMPLATE_SYNC_PRIVILEGE_ESCALATION`。
 - 同步只更新 `agent_principals.template_snapshot` / 配置列；不改任何
   `chat_runs.context_template_snapshot`，运行中 run 继续使用准入时快照。
@@ -73,7 +73,7 @@
 - `category='system'` 的守卫模板：额外要求 `WRITE_INSTANCE_CONTENT`，不论 `scope` 在哪一层。
 - 模板声明的原子必须在写入者当前 grants 内，逐原子求值；不得借模板绕过角色绑定。
 
-## 7. 契约草稿（给 task-2009 B3）
+## 7. 契约草稿（给 B3）
 
 ```
 GET    /api/v1/agent-templates?layer=&workspaceId=
@@ -92,5 +92,5 @@ POST   /api/v1/agent-principals/{principalId}/save-as-template
 
 `GET /agent-templates?layer=` 的返回仍为 `{layer, workspaceId, templates[]}`；
 行字段以 `AgentTemplateView` 为准：除 `id/name/description/systemPrompt/toolMode/presetId`
-之外还携带 `scope/scopeId/category/template_kind/version/status/createdFrom/sourcePrincipalId/createdBy/createdAt/updatedAt`，
+之外还携带 `scope/scopeId/category/template_kind/version/status/createdFrom/sourcePrincipalId/createdBy/createdAt/updatedAt`
 以及可空配置文档 `modelIntent/allowedTools/allowedSkills/hooks/contextPolicy/delegationPolicy/defaultGrants`。

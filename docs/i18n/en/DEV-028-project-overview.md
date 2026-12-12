@@ -32,7 +32,7 @@ Three platform planes each own one concern:
 | Runtime | Process and file execution inside a constrained workspace |
 
 For the subject and authorization model, see
-[DEV-037](DEV-037-authorization-model.md),
+[DEV-037](DEV-037-authorization-model.md)
 [DEV-038](DEV-038-authorization-vocabulary.md), and
 [DEV-040](DEV-040-agent-identity.md).
 
@@ -49,7 +49,7 @@ entry point.
 ## 3. Read by Role
 
 - **First run**:
-  [DEV-002 Developer Guide](DEV-002-developer-guide.md),
+  [DEV-002 Developer Guide](DEV-002-developer-guide.md)
   [DEV-033 First Run](DEV-033-first-run-gold-path.md).
 - **Overall architecture**:
   [DEV-001 System Architecture](DEV-001-system-architecture.md).
@@ -62,12 +62,12 @@ entry point.
 - **Change the Runtime**:
   [DEV-015 Runtime Architecture](../zh-Hans/DEV-015-runtime-architecture.md) (zh).
 - **Write tests**:
-  [DEV-020 E2E](DEV-020-e2e-test-strategy.md),
-  [DEV-021 Integration](DEV-021-integration-test-strategy.md),
+  [DEV-020 E2E](DEV-020-e2e-test-strategy.md)
+  [DEV-021 Integration](DEV-021-integration-test-strategy.md)
   [DEV-022 Unit](DEV-022-unit-test-strategy.md).
 - **Write docs or contracts**:
-  [DEV-030 Documentation Rules](DEV-030-documentation-layout-and-frontmatter.md),
-  [DEV-034 Contract Map](DEV-034-spec-contract-map.md),
+  [DEV-030 Documentation Rules](DEV-030-documentation-layout-and-frontmatter.md)
+  [DEV-034 Contract Map](DEV-034-spec-contract-map.md)
   [DEV-035 API Design](DEV-035-api-design.md).
 - **Use the product**:
   [USER-001 User Guide](USER-001-user-guide.md).

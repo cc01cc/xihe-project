@@ -14,7 +14,7 @@ doc_type: runbook
 # DEV-044: Full-stack Debugging
 
 This is the debugging volume split from [DEV-002](DEV-002-developer-guide.md).
-It covers logs, the shortest real chat chain, the one-shot verifier, stack leases,
+It covers logs, the shortest real chat chain, the one-shot verifier, stack leases
 the dev administrator password, and the springdoc debug surface.
 Run modes are [DEV-043](DEV-043-runtime-modes.md); tests are
 [DEV-045](DEV-045-test-entry-points.md).
@@ -98,7 +98,7 @@ workspace from the login response.
 The password comes from `XIHE_VERIFY_PASSWORD`, then `XIHE_DEV_ADMIN_PASSWORD`, then a
 no-echo TTY prompt; a missing password exits 2 and the token is never echoed.
 
-Tier A must pass: CP health, login, workspace access, principal, session and branch,
+Tier A must pass: CP health, login, workspace access, principal, session and branch
 messages, SSE, model list and Agent health.
 Tier B requires chat acceptance and a returned `runId`.
 Exit codes: `0` success, `1` failure, `2` missing target or credentials, `4` tier B
@@ -166,7 +166,7 @@ Source precedence, highest first:
 3. The `.env` chain, used only as the first seed when no persisted file exists.
 4. Generate 24 bytes of base64url and persist it.
 
-`dev-stack start` writes the value into the child environment before spawning anything,
+`dev-stack start` writes the value into the child environment before spawning anything
 so CP `DataSeeder` seeds `admin@xihe.local` with it on an empty database.
 After all services pass readiness, it reuses the reset-admin entry point for an UPDATE;
 `DataSeeder` creates but never updates.

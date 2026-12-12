@@ -5,7 +5,6 @@
 > Profile：`governance`  
 > Owner：XH 项目维护者  
 > 消费者：XH Agent、后续 PLAN、跨模块实现者、审查者  
-> 来源：PLAN-0383
 
 ## 1. 目录角色
 
@@ -55,32 +54,32 @@ spec/
 
 | 领域 | 契约状态 | 实现状态 | Canonical owner | 消费者 | 所在仓库 | 承接关系 |
 |---|---|---|---|---|---|---|
-| architecture / communication | proposed | partial | 跨边界 owner | UI、CP、Agent、Runtime | A03-xihe | PLAN-0385；Session 派生状态 SSE extension 顺序承接至 PLAN-0408；Runtime 运行拓扑见 `architecture/runtime-topology.md` |
-| ui interaction | proposed | partial | UI + 跨边界 owner | UI、CP、Agent、Session、Workspace | A03-xihe | PLAN-0388；PLAN-0384 仅负责 feature flow |
-| architecture / UI feature boundaries | proposed | partial | UI owner | Workspace/Chat UI、Sidebar/Auth shell、router、tests | A03-xihe | PLAN-0472；Chat UI/ChatStore belongs to Workspace; Session/CP canonical unchanged |
-| agent execution / Context | proposed | partial | Agent owner | Agent、CP、Runtime、UI、Security | A03-xihe | PLAN-0387；PLAN-0381/0382 局部规范状态见其文件级消费者/来源字段 |
-| agent run guardrails（总览索引） | proposed | partial | Agent owner（索引 owner，不裁决跨域规则） | Agent、CP、Runtime、Security、UI、后续 XH PLAN | A03-xihe | PLAN-0429；只导航风险类别/执行层/实现状态，领域细则仍归各 owner SPEC |
-| session boundaries | proposed | partial | CP/Session owner | UI、CP/Session、Agent、Context、Workspace、Runtime/MCP | A03-xihe | PLAN-0387；Chat Session、ChatRun 与 MCP session 分开；fork/branch actions 见 PLAN-0409；派生协作 Inbox 见 PLAN-0408；Ledger 根行由 PLAN-0467 退役 |
-| session conversation thread (MVP) | active | partial | CP/Session owner | UI（后续）、CP thread API、PLAN-0647 | A03-xihe | PLAN-0646 MVP（2026-11-08）：V144 `conversation_threads` + `sessions.conversation_thread_id`（可空）；`user`/`agent` 两档可读、`workspace` fail-closed（V4/V5 延后）；clean-slate `NOT NULL/RESTRICT` 对 MVP 记为 `superseded` |
-| session branch context isolation | active | partial | CP Context + Agent Context owners | CP Chat/EventStore/Context、Agent Context、UI | A03-xihe | PLAN-0410；V43 数据面已实现并承接 child `session.forked` seed consumer（T3.6），公开 branch selector、fork action 与浏览器验收由 PLAN-0409 消费；不覆盖 PLAN-0387 的 Session 生命周期 SPEC |
-| authentication / authorization | proposed | partial | Security owner | Authentication：CP API、UI 登录、Agent/Runtime 内部客户端；Authorization：CP policy、Workspace API、MCP 工具门、UI 结果 | A03-xihe | PLAN-0386；PLAN-0526 本地模式例外；PLAN-0537 模块认证矩阵与 `mcp-session-id` 退役；principal/role/scope 归 Security |
-| **authz atom contract（权限面原子契约）** | **active** | partial | **Security owner（CP `policy/`）** | CP `PermissionAtomCatalog`/`AuthzContext`/`RequesterAuthority`/`SystemAccessRoleCatalog`、Flyway 种子、UI `/me/permissions` | A03-xihe | **PLAN-0651**：`atom-contract.md`；冻结「面→action atom→默认授予集」、两域求值、唯一隐含、种子两段回填与审查判据（V1/V15）；P0 原子 M1 落地、P1 原子 M2 落地 |
-| agent role/scope binding | proposed | partial | Agent owner | CP、Agent、Runtime、UI 审计 | A03-xihe | PLAN-0387；只写绑定、传播和消费，不复制授权模型 |
-| agent principal / Workspace binding | active | partial | Agent binding owner（PLAN-0374；Security canonical 归 PLAN-0407） | CP authorization/session/MCP、Workspace Agent API、Agent、UI Agent 管理与 Session 选择 | A03-xihe | PLAN-0374 principal/Workspace binding、template CRUD/form 与 V5/V6/V7 已完成；fork 创建归 PLAN-0409/0410；Agent 铸造与多层审批后置 |
-| capability / approval / audit | proposed | partial | Runtime/Security/CP owners | Capability：Runtime、CP、UI；Approval：CP、Agent、UI、Audit；Audit：CP、授权/审批调用方 | A03-xihe | PLAN-0386/0389；能力策略、审批、审计分别建模 |
-| credential management | proposed | partial | Security（授权/审计）+ CP ConfigService（存储/密钥） | 0496 授权接入与 API、0497 交付通道、0498 UI、运维轮换 | A03-xihe | PLAN-0495；存储/生命周期/轮换已实现（M1–M3）；交付与用户 API 归 0496/0497，UI 归 0498；`security/credential-management.md` |
-| workspace / sandbox / checkpoint | proposed | partial | Workspace/Runtime owners | CP、Runtime、UI、Agent | A03-xihe | PLAN-0389 |
-| execution job / scope / durable continuation | proposed | partial | CP durable-record + Runtime Job owners | CP Job API/durable record、Runtime Job backend、UI、Agent | A03-xihe | PLAN-0390; backend adapters PLAN-0392–0395; Workspace release PLAN-0391 |
-| workspace / task board（G6） | active | unimplemented | CP 任务板 owner（PLAN-0686） | CP 任务板 API/durable record、UI 任务板与 SSE 订阅方、Security（`WORKSPACE_TASK_READ`/`WORKSPACE_TASK_WRITE` 原子与默认集） | A03-xihe | PLAN-0686；`workspace/task-semantics.md`；契约随 M0 T0.3 冻结，实现与 V134 建表待落（需 PLAN-0689 V133 先行） |
-| configuration / env | proposed | partial | CP ConfigService owner | CP、Agent、Runtime、UI、Audit | A03-xihe | PLAN-0389；以现行配置模型整合历史来源；env 危险默认清单见 `config-env-target.md` §6 |
-| telemetry reporting | proposed | partial | XH owner（接收端契约归 A11/TLM） | UI logger、CP、A11/TLM 接收端 | A03-xihe | PLAN-0522、PLAN-0527；上游接收契约为 A11 PLAN-0521；`security/telemetry-reporting.md` |
+| architecture / communication | proposed | partial | 跨边界 owner | UI、CP、Agent、Runtime | A03-xihe | Session 派生状态 SSE extension 顺序承接至；Runtime 运行拓扑见 `architecture/runtime-topology.md` |
+| ui interaction | proposed | partial | UI + 跨边界 owner | UI、CP、Agent、Session、Workspace | A03-xihe | 仅负责 feature flow |
+| architecture / UI feature boundaries | proposed | partial | UI owner | Workspace/Chat UI、Sidebar/Auth shell、router、tests | A03-xihe | Chat UI/ChatStore belongs to Workspace; Session/CP canonical unchanged |
+| agent execution / Context | proposed | partial | Agent owner | Agent、CP、Runtime、UI、Security | A03-xihe | 局部规范状态见其文件级消费者/来源字段 |
+| agent run guardrails（总览索引） | proposed | partial | Agent owner（索引 owner，不裁决跨域规则） | Agent、CP、Runtime、Security、UI、后续 XH PLAN | A03-xihe | 只导航风险类别/执行层/实现状态，领域细则仍归各 owner SPEC |
+| session boundaries | proposed | partial | CP/Session owner | UI、CP/Session、Agent、Context、Workspace、Runtime/MCP | A03-xihe | Chat Session、ChatRun 与 MCP session 分开；fork/branch actions 见；派生协作 Inbox 见；Ledger 根行由退役 |
+| session conversation thread (MVP) | active | partial | CP/Session owner | UI（后续）、CP thread API、| A03-xihe | MVP（2026-11-08）：V144 `conversation_threads` + `sessions.conversation_thread_id`（可空）；`user`/`agent` 两档可读、`workspace` fail-closed（V4/V5 延后）；clean-slate `NOT NULL/RESTRICT` 对 MVP 记为 `superseded` |
+| session branch context isolation | active | partial | CP Context + Agent Context owners | CP Chat/EventStore/Context、Agent Context、UI | A03-xihe | V43 数据面已实现并承接 child `session.forked` seed consumer，公开 branch selector、fork action 与浏览器验收由消费；不覆盖的 Session 生命周期 SPEC |
+| authentication / authorization | proposed | partial | Security owner | Authentication：CP API、UI 登录、Agent/Runtime 内部客户端；Authorization：CP policy、Workspace API、MCP 工具门、UI 结果 | A03-xihe | 本地模式例外；模块认证矩阵与 `mcp-session-id` 退役；principal/role/scope 归 Security |
+| **authz atom contract（权限面原子契约）**|**active**| partial |**Security owner（CP `policy/`）** | CP `PermissionAtomCatalog`/`AuthzContext`/`RequesterAuthority`/`SystemAccessRoleCatalog`、Flyway 种子、UI `/me/permissions` | A03-xihe | ：`atom-contract.md`；冻结「面→action atom→默认授予集」、两域求值、唯一隐含、种子两段回填与审查判据（V1/V15）；P0 原子 M1 落地、P1 原子 M2 落地 |
+| agent role/scope binding | proposed | partial | Agent owner | CP、Agent、Runtime、UI 审计 | A03-xihe | 只写绑定、传播和消费，不复制授权模型 |
+| agent principal / Workspace binding | active | partial | Agent binding owner(Security canonical 归 ） | CP authorization/session/MCP、Workspace Agent API、Agent、UI Agent 管理与 Session 选择 | A03-xihe | principal/Workspace binding、template CRUD/form 与 V5/V6/V7 已完成；fork 创建归；Agent 铸造与多层审批后置 |
+| capability / approval / audit | proposed | partial | Runtime/Security/CP owners | Capability：Runtime、CP、UI；Approval：CP、Agent、UI、Audit；Audit：CP、授权/审批调用方 | A03-xihe | 能力策略、审批、审计分别建模 |
+| credential management | proposed | partial | Security（授权/审计）+ CP ConfigService（存储/密钥） | 0496 授权接入与 API、0497 交付通道、0498 UI、运维轮换 | A03-xihe | 存储/生命周期/轮换已实现（M1–M3）；交付与用户 API 归 0496/0497，UI 归 0498；`security/credential-management.md` |
+| workspace / sandbox / checkpoint | proposed | partial | Workspace/Runtime owners | CP、Runtime、UI、Agent | A03-xihe | |
+| execution job / scope / durable continuation | proposed | partial | CP durable-record + Runtime Job owners | CP Job API/durable record、Runtime Job backend、UI、Agent | A03-xihe | backend adapters –0395; Workspace release |
+| workspace / task board（G6） | active | unimplemented | CP 任务板 owner | CP 任务板 API/durable record、UI 任务板与 SSE 订阅方、Security（`WORKSPACE_TASK_READ`/`WORKSPACE_TASK_WRITE` 原子与默认集） | A03-xihe | `workspace/task-semantics.md`；契约随 M0 冻结，实现与 V134 建表待落（需 V133 先行） |
+| configuration / env | proposed | partial | CP ConfigService owner | CP、Agent、Runtime、UI、Audit | A03-xihe | 以现行配置模型整合历史来源；env 危险默认清单见 `config-env-target.md` §6 |
+| telemetry reporting | proposed | partial | XH owner（接收端契约归 A11/TLM） | UI logger、CP、A11/TLM 接收端 | A03-xihe | 上游接收契约为 A11；`security/telemetry-reporting.md` |
 | event contract | active | partial | CP 事件契约 owner | CP、Runtime、Agent、UI、Go/MoonBit conformance lanes | A03-xihe | `events/README.md`；固定 catalog、两通道投递、AsyncAPI 与 JSON Schema |
-| persistence contract | active | partial | CP persistence owner | CP、Java/Go/MoonBit runners | A03-xihe | task-1758；当前 manifest/verify、RLS 与 RAG fixtures |
+| persistence contract | active | partial | CP persistence owner | CP、Java/Go/MoonBit runners | A03-xihe | 当前 manifest/verify、RLS 与 RAG fixtures |
 | files / blob storage | active | partial | CP files owner | CP、harness、generated | A03-xihe | FILE-001 |
-| protocol | proposed | partial | 对应协议 owners | UI、CP、Agent、Runtime | A03-xihe | PLAN-0385；HTTP 契约正文在 `protocol/http/`，inventory 与生成物留在 `docs/api/` |
-| protocol / Provider API Type + Connection identity | proposed | partial | CP Provider owner | CP Provider/Models/Lease、UI ProviderHub | A03-xihe | PLAN-0438 completed at 692b89fb; PLAN-0439 active writer; downstream PLAN-0485/0416 consume by sequential handoff; `protocol/provider-api-types.md` |
-| protocol / Embedding provider + CP RAG data plane | proposed | partial | CP Provider owner | CP RAG data plane、CP embedding dispatch、UI KnowledgeBase/EmbeddingSettings | A03-xihe | task-1728/1729/1736；profile/lease 留在 CP，Chat 只向 Agent 传 `rag_context`；见 `embedding-provider-contract.md` |
-| Operation Ledger data model | superseded | retired | replaced by ChatRun/MCP/Workspace Job/Approval owners | historical consumers only | A03-xihe | PLAN-0467 / V56；参见 retired SPEC 与 migration/recovery evidence |
+| protocol | proposed | partial | 对应协议 owners | UI、CP、Agent、Runtime | A03-xihe | HTTP 契约正文在 `protocol/http/`，inventory 与生成物留在 `docs/api/` |
+| protocol / Provider API Type + Connection identity | proposed | partial | CP Provider owner | CP Provider/Models/Lease、UI ProviderHub | A03-xihe | completed at 692b89fb; active writer; downstream consume by sequential handoff; `protocol/provider-api-types.md` |
+| protocol / Embedding provider + CP RAG data plane | proposed | partial | CP Provider owner | CP RAG data plane、CP embedding dispatch、UI KnowledgeBase/EmbeddingSettings | A03-xihe | /1729/1736；profile/lease 留在 CP，Chat 只向 Agent 传 `rag_context`；见 `embedding-provider-contract.md` |
+| Operation Ledger data model | superseded | retired | replaced by ChatRun/MCP/Workspace Job/Approval owners | historical consumers only | A03-xihe | / V56；参见 retired SPEC 与 migration/recovery evidence |
 
 ## 4. Agent 读取规则
 
@@ -96,7 +95,7 @@ Agent 处理 XH 任务时：
 
 ## 4.1 当前领域草案
 
-PLAN-0385 已建立第一批架构/通信/事件/账本草案。它们仍为 `proposed`，必须完成真实消费者、schema、错误/重试、幂等和 evidence 验证后才可转为 `active`。其中 Session 派生 child-terminal refresh hint 由 PLAN-0408 顺序承接 event-stream root SPEC 扩展；其余 0385 文件仍由原 owner 管理：
+ 已建立第一批架构/通信/事件/账本草案。它们仍为 `proposed`，必须完成真实消费者、schema、错误/重试、幂等和 evidence 验证后才可转为 `active`。其中 Session 派生 child-terminal refresh hint 由顺序承接 event-stream root SPEC 扩展；其余 0385 文件仍由原 owner 管理：
 
 - [模块边界](architecture/module-boundaries.md)
 - [模块通信](architecture/communication.md)
@@ -106,15 +105,15 @@ PLAN-0385 已建立第一批架构/通信/事件/账本草案。它们仍为 `pr
 - [HTTP Contract](protocol/http/README.md)
 - [事件流](protocol/event-stream.md)
 - [MCP 通信边界](protocol/mcp.md)
-- [Provider API Types / Connection identity](protocol/provider-api-types.md) (PLAN-0439 handoff from PLAN-0438; proposed/partial)
-- [Embedding provider / CP RAG data plane](embedding-provider-contract.md) (task-1728/1729; proposed/partial)
-- [Operation Ledger (superseded by PLAN-0467)](data/operation-ledger.md)
+- [Provider API Types / Connection identity](protocol/provider-api-types.md) ( handoff from; proposed/partial)
+- [Embedding provider / CP RAG data plane](embedding-provider-contract.md) (/1729; proposed/partial)
+- [Operation Ledger (superseded by )](data/operation-ledger.md)
 
-PLAN-0472 建立 UI 内部 feature module boundaries proposed 草案；Chat UI/ChatStore 归 Workspace Chat 子能力，Session/CP canonical owner 保持；只定义 UI code owner、目录组织和 feature dependency direction，不改 route/API/SSE/wire contract：
+ 建立 UI 内部 feature module boundaries proposed 草案；Chat UI/ChatStore 归 Workspace Chat 子能力，Session/CP canonical owner 保持；只定义 UI code owner、目录组织和 feature dependency direction，不改 route/API/SSE/wire contract：
 
 - [UI Feature Boundaries](architecture/ui-feature-boundaries.md)
 
-PLAN-0386 已建立 Security proposed 草案；当前 User/JWT/USER-ADMIN 实现与 DEV-032 的 independent Agent principal 目标仍存在 gap，未标记 active：
+ 已建立 Security proposed 草案；当前 User/JWT/USER-ADMIN 实现与 DEV-032 的 independent Agent principal 目标仍存在 gap，未标记 active：
 
 - [身份认证](security/authentication.md)
 - [Principal、Workspace Scope 与资源归属](security/principal-workspace-scope.md)
@@ -123,7 +122,7 @@ PLAN-0386 已建立 Security proposed 草案；当前 User/JWT/USER-ADMIN 实现
 - [审批契约](security/approval.md)
 - [安全审计](security/audit.md)
 
-PLAN-0387 已建立 Agent/Session proposed 草案；它们只冻结执行、绑定传播、Context 消费和生命周期边界，不替代 Security、OpenAPI、Flyway 或 PLAN-0381/0382 未冻结字段：
+ 已建立 Agent/Session proposed 草案；它们只冻结执行、绑定传播、Context 消费和生命周期边界，不替代 Security、OpenAPI、Flyway 或未冻结字段：
 
 - [Agent 执行模型](agent/execution.md)
 - [Agent role/scope 绑定与传播](agent/role-scope-binding.md)
@@ -132,41 +131,41 @@ PLAN-0387 已建立 Agent/Session proposed 草案；它们只冻结执行、绑�
 - [ChatRun 与 Session Follow-up/Guidance 生命周期](session/chat-run-operation.md)
 - [Runtime MCP Session 生命周期](session/mcp-session.md)
 
-PLAN-0429 建立 Agent Run 护栏的跨域总览索引（风险类别、执行层、canonical owner 与实现状态导航；不复制领域细则、不新建策略裁决点，缺口盘点与 backlog 去向以 XH 台账为准）：
+ 建立 Agent Run 护栏的跨域总览索引（风险类别、执行层、canonical owner 与实现状态导航；不复制领域细则、不新建策略裁决点，缺口盘点与 backlog 去向以 XH 台账为准）：
 
 - [Agent Run 护栏总览](agent/run-guardrails.md)
 
-PLAN-0528 冻结的 Run Guidance CP wire/durable 契约已实现（V77 `chat_run_guidance`；route/状态机/字段），并于 2026-10-22 并入 `session/chat-run-operation.md` 的 `## Run Guidance` 唯一 owner；`cp-guidance-contract.md` 保留为历史指针，不再承载正文：
+ 冻结的 Run Guidance CP wire/durable 契约已实现（V77 `chat_run_guidance`；route/状态机/字段），并于 2026-10-22 并入 `session/chat-run-operation.md` 的 `## Run Guidance` 唯一 owner；`cp-guidance-contract.md` 保留为历史指针，不再承载正文：
 
-- [CP Run Guidance 契约（历史指针）](cp-guidance-contract.md) (PLAN-0528；superseded by `session/chat-run-operation.md`)
+- [CP Run Guidance 契约（历史指针）](cp-guidance-contract.md) (superseded by `session/chat-run-operation.md`)
 
-PLAN-0408 建立 parent Session 派生 child terminal Inbox 的独立生命周期规范；不修改 PLAN-0387 的 Session 生命周期规范：
+ 建立 parent Session 派生 child terminal Inbox 的独立生命周期规范；不修改的 Session 生命周期规范：
 
 - [派生协作 Inbox 生命周期](session/derived-collaboration-inbox.md)
 
-PLAN-0374 冻结 Agent principal 与 Workspace 绑定契约（V42 schema、Session admission、管理 API/UI 波次已实现；fork 创建归 PLAN-0409、`agent-templates` 写入授权归 T3.1b、模板/角色表单归 T3.3；Security principal/grant canonical 归 PLAN-0407）：
+ 冻结 Agent principal 与 Workspace 绑定契约（V42 schema、Session admission、管理 API/UI 波次已实现；fork 创建归 `agent-templates` 写入授权归 模板/角色表单归；Security principal/grant canonical 归 ）：
 
 - [Agent principal 与 Workspace 绑定](agent/principal-workspace-binding.md)
 
-PLAN-0473 冻结 Agent 包内模块结构规范（`api/` 域分组、`app_state` 共享单例、`agent_runner/tool_adapter` 与 `graph_builder` 框架细节归属、依赖方向与运行行为不变量；2026-10-10 实施完成并归档，`active/implemented`）：
+ 冻结 Agent 包内模块结构规范（`api/` 域分组、`app_state` 共享单例、`agent_runner/tool_adapter` 与 `graph_builder` 框架细节归属、依赖方向与运行行为不变量；2026-10-10 实施完成并归档，`active/implemented`）：
 
 - [Agent 模块边界与目录规范](agent/agent-module-boundaries.md)
 
-PLAN-0409 冻结跨 Session fork 与同 Session branch actions；child fork seed 消费由 PLAN-0410 独占维护：
+ 冻结跨 Session fork 与同 Session branch actions；child fork seed 消费由独占维护：
 
 - [Session Fork 与 Branch Actions](session/fork-and-branch-actions.md)
 
-PLAN-0410 拥有 Session branch-aware Context 契约、分支祖先路径、Run cursor、EventStore 投影读模型与 compaction/prune 隔离，并承接 child `session.forked` seed 的 CP/Agent 消费；用户可见 fork/branch API 与浏览器验收由 PLAN-0409 承接：
+ 拥有 Session branch-aware Context 契约、分支祖先路径、Run cursor、EventStore 投影读模型与 compaction/prune 隔离，并承接 child `session.forked` seed 的 CP/Agent 消费；用户可见 fork/branch API 与浏览器验收由承接：
 
 - [Session 分支上下文隔离](session/branch-context-isolation.md)
 
-PLAN-0388 已建立 UI interaction/design/accessibility proposed 草案；它们只定义全局交互状态、设计系统和无障碍规则，不复制 OpenAPI/SSE schema 或 feature flow：
+ 已建立 UI interaction/design/accessibility proposed 草案；它们只定义全局交互状态、设计系统和无障碍规则，不复制 OpenAPI/SSE schema 或 feature flow：
 
 - [UI 交互模型](ui/interaction-model.md)
 - [UI 设计系统与状态表现](ui/design-system.md)
 - [UI 无障碍与键盘契约](ui/accessibility.md)
 
-PLAN-0389 已建立 Workspace/Configuration proposed 草案；Workspace logical resource、execution binding、storage/checkpoint、import/events 和进程可见配置来源保持分层：
+ 已建立 Workspace/Configuration proposed 草案；Workspace logical resource、execution binding、storage/checkpoint、import/events 和进程可见配置来源保持分层：
 
 - [Workspace 生命周期与绑定](workspace/lifecycle.md)
 - [Execution Job scope 与 durable continuation](workspace/execution-job.md)
@@ -177,15 +176,15 @@ PLAN-0389 已建立 Workspace/Configuration proposed 草案；Workspace logical 
 - [配置 Effective Source 与进程可见性](configuration/env-effective.md)
 - [Provider audit 配置](configuration/provider-audit.md)
 
-PLAN-0495 建立凭据管理 proposed 草案（存储、生命周期与轮换；用户管理 API、交付通道与 UI 分别归 PLAN-0496/0497/0498）：
+ 建立凭据管理 proposed 草案（存储、生命周期与轮换；用户管理 API、交付通道与 UI 分别归 ）：
 
 - [凭据管理](security/credential-management.md)
 
-task-1715 建立入站 webhook 契约（endpoint 鉴权、重放/幂等、大小与速率、Action 边界）：
+ 建立入站 webhook 契约（endpoint 鉴权、重放/幂等、大小与速率、Action 边界）：
 
 - [入站 Webhook](security/webhook.md)
 
-PLAN-0522 建立前端遥测上报与中央中继 proposed 草案（本地 sink 与实例级中继边界；接收端契约与 wire 归 A11 PLAN-0521）：
+ 建立前端遥测上报与中央中继 proposed 草案（本地 sink 与实例级中继边界；接收端契约与 wire 归 A11 ）：
 
 - [遥测上报与中央中继](security/telemetry-reporting.md)
 

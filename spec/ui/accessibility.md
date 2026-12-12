@@ -5,13 +5,13 @@
 > Profile：`ui`  
 > Owner：UI owner + 可访问性审查者  
 > 消费者：UI 组件、E2E、人工审查者  
-> 来源：PLAN-0388、DEV-010/011、UI AGENTS、现有 mock/real E2E  
+> 来源：DEV-010/011、UI AGENTS、现有 mock/real E2E  
 > 更新日期：2026-12-03
 
 ## 范围
 
 通用 WCAG 2.2 AA、焦点、键盘、触控、读屏、开关控制、远程控制与 reduced-motion 基线以根池
-`ui-review` skill 为准。本文只冻结 XH 特有语义：Chat/SSE/审批、Workspace/Session 路由、
+`ui-review` skill 为准。本文只冻结 XH 特有语义：Chat/SSE/审批、Workspace/Session 路由
 移动 Sheet/dock、`dispatch_unknown` 与语言切换。
 
 ## Chat 与流式状态
@@ -53,6 +53,6 @@
 
 ## 验证映射
 
-- 当前 UI 事实与 E2E：PLAN-0388 `evidence/current-state.md`、`action-matrix.md`。
-- M3 手动步骤：PLAN-0388 `evidence/manual-verification-runbook.md`。
+- 当前 UI 事实与 E2E：`evidence/current-state.md`、`action-matrix.md`。
+- M3 手动步骤：`evidence/manual-verification-runbook.md`。
 - V5/V6 尚未完成，本文保持 `proposed`。

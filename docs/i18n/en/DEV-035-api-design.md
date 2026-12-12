@@ -16,13 +16,13 @@ tags:
 
 # DEV-035 - API Design Standard
 
-> **Three-state tags**: **[Landed]** = the current code already works this way, with file:line evidence (see 01-fragments-inventory.md);
-> **[Industry guidance]** = new items drawn from RFC/Zalando/AIP/Microsoft; **[Ruling needed]** = conflicts with the current state or involves trade-offs, **ruled by the user**.
+> **Three-state tags**:**[Landed]** = the current code already works this way, with file:line evidence (see 01-fragments-inventory.md);
+> **[Industry guidance]**= new items drawn from RFC/Zalando/AIP/Microsoft;**[Ruling needed]**= conflicts with the current state or involves trade-offs,**ruled by the user**.
 
 ## 0. Positioning and scope
 
 - In scope: the HTTP REST surface CP exposes (public + service-to-service), including the error contract, naming, idempotency, pagination, long-running operations, deprecation, and governance.
-- Out of scope (pointed to the DEV-034 map): SSE event payload shapes (see xh-event-naming-audit / BL-303), the MCP protocol surface (docs/api/mcp-protocol-matrix.md), persistence/Flyway (packages/control-plane/AGENTS.md §migration discipline).
+- Out of scope (pointed to the DEV-034 map): SSE event payload shapes (see xh-event-naming-audit / ), the MCP protocol surface (docs/api/mcp-protocol-matrix.md), persistence/Flyway (packages/control-plane/AGENTS.md §migration discipline).
 - Relationship to existing files: **converge, not rewrite**. The fragments are scattered across AGENTS.md / DEV-014 / inventory.md; this document is the single point of reference. Where older wording conflicts with this document, this document wins and the old wording is fixed in the same batch (handled at landing).
 
 ## 1. Routes and versioning
@@ -37,17 +37,17 @@ tags:
 - **[Landed]** user / service both use Bearer; service-to-service calls must not carry user context (B1/B2).
 - **[Landed]** X-Workspace-Id is the authoritative header; the exemption list for the four endpoint classes is fixed (auth/health/actuator/internal) (B2).
 - **[Landed]** Error semantics: missing principal = 403; authenticated but missing workspace context = 409 WORKSPACE_CONTEXT_REQUIRED (B3).
-- **[Industry guidance]** Credentials and sensitive parameters **must not appear in the query string** (put them in headers / body; the log egress already redacts, and query strings bypass it). No violation found in the current state; recorded as a forward rule.
+- **[Industry guidance]**Credentials and sensitive parameters**must not appear in the query string** (put them in headers / body; the log egress already redacts, and query strings bypass it). No violation found in the current state; recorded as a forward rule.
 
 ## 3. Error contract
 
 - **[Landed]** The only error format is RFC 9457 Problem Details (application/problem+json); the shape follows spec/protocol/http/problem-details.schema.json (C1/C2).
 - **[Landed]** code pattern ^[A-Z][A-Z0-9_]+$, SNAKE_UPPER; requestId is required (C2).
-- **[Industry guidance]** The type member is **always "about:blank"**; all finer-grained semantics go through code; do not stand up a site problem-type URI registry (YAGNI — a single app has no multi-service shared-type need). **Closes gap G6**.
-- **[Industry guidance]** title uses the standard phrase for that status (RFC 9457 SHOULD); detail writes a human-readable fix hint; machine branching keys only on code + status. **Closes half of gap C5** (the instance member stays unused; the reason is stated explicitly in this document).
-- **[Landed · service layer]** The org-unit governance whitelist refusal is `409 ORG_SCOPE_ROLE_FORBIDDEN` (`D-1118`): a role whose action-atom set is outside the org-unit governance whitelist is rejected, and an unknown role is treated as fail-closed (unknown is not empty). Implemented in `BindingAdminService.requireOrgUnitRoleBindingsAreGovernance`; **no HTTP endpoint returns this 409 yet** (the org-unit binding write endpoint belongs to `PLAN-0773` `M2-11`), so `openapi.yaml` registers the response shape only (`components.responses.OrgScopeRoleForbidden`) and **attaches it to no path** — a contract describes what exists. Clients branch on `status` + `code`, never on the `detail` text.
-- **[Internal · never in the contract]** `XH001` is a PostgreSQL **SQLSTATE** raised by the `V165` cycle-guard trigger (`RAISE EXCEPTION USING ERRCODE = 'XH001'`). It is a **DB-internal code**: it never appears in a problem body's `code`, and **clients must not depend on it**. This repo's service layer has **no mapping** to a 409 business code yet (that mapping lands with the `M2-11` endpoint; what is exposed outward is still only the stable business code). The rule behind it: never branch on message text — text changes, gets translated, and is not part of any contract, which is why the cycle guard uses its own SQLSTATE instead of an integrity-violation code.
-- **[Ruled · scheduling pending]** **Central error-code registry** (approved by the user, 2026-11-11): collect every code scattered across DEV-014/inventory prose (WORKSPACE_CONTEXT_REQUIRED, BRANCH_RUN_MISMATCH, FOLLOW_UP_QUEUE_NOT_EMPTY, BRANCH_LOCK, etc.) into the code table in this document's appendix, with openapi referencing per endpoint. The table is created at landing; switching DEV-014 to references is scheduled with the window.
+- **[Industry guidance]**The type member is**always "about:blank"**; all finer-grained semantics go through code; do not stand up a site problem-type URI registry (YAGNI — a single app has no multi-service shared-type need).**Closes gap G6**.
+- **[Industry guidance]**title uses the standard phrase for that status (RFC 9457 SHOULD); detail writes a human-readable fix hint; machine branching keys only on code + status.**Closes half of gap C5** (the instance member stays unused; the reason is stated explicitly in this document).
+- **[Landed · service layer]** The org-unit governance whitelist refusal is `409 ORG_SCOPE_ROLE_FORBIDDEN` (``): a role whose action-atom set is outside the org-unit governance whitelist is rejected, and an unknown role is treated as fail-closed (unknown is not empty). Implemented in `BindingAdminService.requireOrgUnitRoleBindingsAreGovernance`; **no HTTP endpoint returns this 409 yet**(the org-unit binding write endpoint belongs to `` `M2-11`), so `openapi.yaml` registers the response shape only (`components.responses.OrgScopeRoleForbidden`) and**attaches it to no path** — a contract describes what exists. Clients branch on `status` + `code`, never on the `detail` text.
+- **[Internal · never in the contract]**`XH001` is a PostgreSQL**SQLSTATE**raised by the `V165` cycle-guard trigger (`RAISE EXCEPTION USING ERRCODE = 'XH001'`). It is a**DB-internal code**: it never appears in a problem body's `code`, and**clients must not depend on it**. This repo's service layer has**no mapping** to a 409 business code yet (that mapping lands with the `M2-11` endpoint; what is exposed outward is still only the stable business code). The rule behind it: never branch on message text — text changes, gets translated, and is not part of any contract, which is why the cycle guard uses its own SQLSTATE instead of an integrity-violation code.
+- **[Ruled · scheduling pending]Central error-code registry** (approved by the user, 2026-11-11): collect every code scattered across DEV-014/inventory prose (WORKSPACE_CONTEXT_REQUIRED, BRANCH_RUN_MISMATCH, FOLLOW_UP_QUEUE_NOT_EMPTY, BRANCH_LOCK, etc.) into the code table in this document's appendix, with openapi referencing per endpoint. The table is created at landing; switching DEV-014 to references is scheduled with the window.
 
 ## 4. Naming and data formats
 
@@ -58,20 +58,20 @@ tags:
 ## 5. Idempotency and retries
 
 - **[Landed]** Write idempotency uses the Idempotency-Key header (17 sites today: jobs start / workspace creation / guidance) (E1).
-- **[Industry guidance]** Three uniform rules: ① idempotency keys are MUST only for **write** endpoints; read endpoints must not require them; ② key collision with a different body = 409, same body = return the first result (current semantics kept, written down); ③ the key TTL (suggested 24h) is written into this document to prevent "same key reused months later" ambiguity.
+- **[Industry guidance]**Three uniform rules: ① idempotency keys are MUST only for**write** endpoints; read endpoints must not require them; ② key collision with a different body = 409, same body = return the first result (current semantics kept, written down); ③ the key TTL (suggested 24h) is written into this document to prevent "same key reused months later" ambiguity.
 
 ## 6. Pagination and filtering
 
-- **[Ruling needed]** **Uniform pagination parameters**. Four different names are mixed today: cursor×1 / limit×2 / page×1 / size×1 (G1).
+- **[Ruling needed]Uniform pagination parameters**. Four different names are mixed today: cursor×1 / limit×2 / page×1 / size×1 (G1).
   - Option A (aligned with AIP-158): page_size + page_token (opaque), optional skip. Friendly to offset semantics.
   - Option B (aligned with Zalando [159]): limit + cursor (opaque), forward-only. Simplest to implement.
   - **Ruling (user, 2026-11-11, relayed by Lead): Option B (limit + cursor)**. Renaming the existing 4 endpoints is a breaking batch; it is scheduled by window after DEV-035 lands, with UI/CLI/tests changed in the same wave.
-- **[Industry guidance]** filter/sort/fields query parameters **stay closed for now** (YAGNI; the existing 24 parameters have no such need); when needed later, add them in a "collection-endpoint specific" section, not in the general standard.
+- **[Industry guidance]**filter/sort/fields query parameters**stay closed for now** (YAGNI; the existing 24 parameters have no such need); when needed later, add them in a "collection-endpoint specific" section, not in the general standard.
 
 ## 7. Long-running operations (LRO)
 
 - **[Landed]** Async submission returns 202 + runId/jobId (chat 202; 14 occurrences of 202 in openapi) (E2).
-- **[Industry guidance]** Converge into one written rule: a POST that may run long ⇒ 202 + poll GET on the same resource until a terminal state; **do not** fake synchrony with 200 + an in-body status field. SSE notification is only a side-channel accelerator, not the state authority (consistent with the DEV-014 jobs section, written down).
+- **[Industry guidance]**Converge into one written rule: a POST that may run long ⇒ 202 + poll GET on the same resource until a terminal state;**do not** fake synchrony with 200 + an in-body status field. SSE notification is only a side-channel accelerator, not the state authority (consistent with the DEV-014 jobs section, written down).
 
 ## 8. Deprecation and evolution
 
@@ -102,5 +102,5 @@ tags:
 
 ## Appendix B · Evidence index
 
-- Research evidence (task-126 three-piece set): `plans/PLAN-0763-XH-api-contract-docs/evidence/task-126-dev-035/` (fragments inventory / industry sources / recompute commands)
-- Ruling batch: D-909 (2026-11-11)
+- Research evidence ( three-piece set): `plans/-XH-api-contract-docs/evidence/-dev-035/` (fragments inventory / industry sources / recompute commands)
+- Ruling batch: (2026-11-11)

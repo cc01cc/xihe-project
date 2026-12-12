@@ -23,19 +23,19 @@ tags:
 
 **Terminology (applies to the whole document)**
 
-- **grant scope**: the tier a grant binding lives in. The code type is `AccessScope`, with exactly two values: `instance` and `workspace`. It is **not** a matching dimension. It does two things only: it limits which grant rows a decision draws candidates from, and it decides whether an atom may be bound at that tier at write time.
-- **visibility scope**: an ltree path in the org tree. The code type is `OrgUnitAccess.Scope`. It belongs to conditions / context and answers "which org units may this subject see"; it does **not** enter the resource axis or the `(actionClass, resource)` pair.
+- **grant scope**: the tier a grant binding lives in. The code type is `AccessScope`, with exactly two values: `instance` and `workspace`. It is**not** a matching dimension. It does two things only: it limits which grant rows a decision draws candidates from, and it decides whether an atom may be bound at that tier at write time.
+- **visibility scope**: an ltree path in the org tree. The code type is `OrgUnitAccess.Scope`. It belongs to conditions / context and answers "which org units may this subject see"; it does**not** enter the resource axis or the `(actionClass, resource)` pair.
 - This document never uses a bare "scope". Every occurrence carries a qualifier: grant scope or visibility scope. Code identifiers (`AccessScope`, `OrgUnitAccess.Scope`, and so on) keep their original names.
 
 ## 1. One-sentence conclusion: call it intersection-grant authorization, not a role-based permission system
 
-**Intersection-grant Authorization**: whether a tool call passes depends on whether **(action atom × resource prefix) are both explicitly granted on two axes, and every level of the subject's derivation chain holds that atom**. Default deny. A grant preset is only the channel that materializes atoms into grants; evaluation never reads a grant-preset variable.
+**Intersection-grant Authorization**: whether a tool call passes depends on whether**(action atom × resource prefix) are both explicitly granted on two axes, and every level of the subject's derivation chain holds that atom**. Default deny. A grant preset is only the channel that materializes atoms into grants; evaluation never reads a grant-preset variable.
 
 An acceptance sentence: *given a principal, actionClass, and resource, the three intersect non-emptily, the resource prefix covers the real target, and every level of the subject derivation chain holds the atom — only then ALLOW; otherwise DENY.*
 
 | Candidate | Claim | Verdict |
 |---|---|---|
-| **Intersection-grant Authorization** | The name points directly at the invariant: two axes intersect + default deny | **Adopted** (DSD-1499, user ruling 2026-11-20) |
+| **Intersection-grant Authorization**| The name points directly at the invariant: two axes intersect + default deny |**Adopted** (DSD-1499, user ruling 2026-11-20) |
 | Capability-boundary Authorization | Emphasizes "every level of the subject chain has a ceiling" | Alternative: states only the ceiling side, not the resource-axis intersection |
 | Atom-grant Authorization | Emphasizes that the atom is the unit of judgement | Alternative: easily read as an ABAC "attribute atom" |
 
@@ -47,24 +47,24 @@ Three counterexamples (why it must not be read as a role-based permission system
 | Capability atoms never enter grants | Platform/instance capability atoms are not grantable actions; materialization returns null and skips them | `policy/PresetGrantMaterializer.java:381-383`; `policy/PermissionAtomCatalog.java:414`, `:419` |
 | Composition is not "multi-preset union amplification" | Multiple grants for one subject do union (source labels create no precedence), but after the union the decision still applies resource-prefix coverage and the **write-time** ceiling: a bound cap must not exceed the atom sets held by both the subject and the operator, otherwise 403 `AGENT_PERMISSION_SCOPE_EXCEEDED` | `policy/GrantIntersectionEvaluator.java:152-165`; `service/AgentPrincipalService.java:539-563` |
 
-**Forbidden terms** (never use in writing or review): `RBAC`, `role-based permission system`, `scope intersection`. The last one is wrong because it treats grant scope as a matching axis: grant scope only limits the candidate set and write-time bindability, while the real intersection is `actionClass × resource`. The bare word "scope" is insufficient here; write **grant scope** or **visibility scope**, and treat a bare "scope" as a terminology defect. `RBAC` may appear only in the comparison table and source links (comparison context), never as a description of this model.
+**Forbidden terms** (never use in writing or review): `RBAC`, `role-based permission system`, `scope intersection`. The last one is wrong because it treats grant scope as a matching axis: grant scope only limits the candidate set and write-time bindability, while the real intersection is `actionClass × resource`. The bare word "scope" is insufficient here; write **grant scope**or**visibility scope**, and treat a bare "scope" as a terminology defect. `RBAC` may appear only in the comparison table and source links (comparison context), never as a description of this model.
 
 ## 2. Decision inputs: two judgement axes + per-level holding on the subject chain + grant scope limiting the candidate set
 
 A decision has three parts, but **only two matching dimensions**:
 
 1. **Two judgement axes**: `actionClass × resource`. This is the only matching surface and the thing that truly intersects grant rows with a request.
-2. **Per-level holding on the subject chain**: the principal is not a single point. It is the entire derivation chain resolved from the session leaf plus agent bindings. **Every level** must hold that `(actionClass, resource)` atom; any level without it denies.
-3. **grant scope limiting the candidate set**: `AccessScope`'s `instance` / `workspace` only decides "which tier of grants to draw candidates from", and at write time decides "may this atom be bound at this tier". It is **not a third matching dimension**. A request body must not carry the grant scope that decides authorization, and it must **not** be stuffed into `PermissionAtom`.
+2. **Per-level holding on the subject chain**: the principal is not a single point. It is the entire derivation chain resolved from the session leaf plus agent bindings.**Every level** must hold that `(actionClass, resource)` atom; any level without it denies.
+3. **grant scope limiting the candidate set**: `AccessScope`'s `instance` / `workspace` only decides "which tier of grants to draw candidates from", and at write time decides "may this atom be bound at this tier". It is**not a third matching dimension**. A request body must not carry the grant scope that decides authorization, and it must**not** be stuffed into `PermissionAtom`.
 
 | Input | Source | Must not do | Anchor |
 |---|---|---|---|
 | **actionClass (axis 1)** | Tool-to-action-class mapping (built-in tools + third-party MCP tools' extraFaces) | The caller does not declare the action class; an unclassified tool falls to `UNCLASSIFIED_ACTION` | `policy/ToolFaceRegistry.java:277-299`; `policy/PolicyRequest.java:24-27` |
 | **resource (axis 2)** | Target string parsed from tool arguments (`fs:` declaration key, `phys:` evaluation key, `credential:<uuid>`, `skill:<uuid>`, and so on) | A credential-use request must carry a concrete `credential:<uuid>`; `credential:*` and a bare `*` throw on `credential_use` (fail-closed) | `policy/PolicyRequest.java:28-37`; `policy/ToolFaceRegistry.java:423-445` |
 | **principal chain (per-level holding)** | Session-leaf participant + agent bindings; `resolveAgent` returns the leaf principal and the whole session chain | Do not trust a principal supplied by the request; a tenant mismatch, missing principal, or cycle anywhere in the chain is fail-closed | `policy/GrantPrincipalPathResolver.java:78-106` |
-| **grant scope (candidate partition)** | `AccessScope`, derived from `workspaceId` / `sessionId`, **not a request parameter** | It does not participate in `(actionClass, resource)` matching; a request body must not carry it; cross-workspace reads/writes are decided by the repository's scoped queries | `spec/security/authorization.md` §2 step 2; `service/AgentPrincipalService.java:536-540` |
+| **grant scope (candidate partition)**| `AccessScope`, derived from `workspaceId` / `sessionId`,**not a request parameter** | It does not participate in `(actionClass, resource)` matching; a request body must not carry it; cross-workspace reads/writes are decided by the repository's scoped queries | `spec/security/authorization.md` §2 step 2; `service/AgentPrincipalService.java:536-540` |
 
-**One-sentence acceptance rule**: ALLOW only when the `actionClass × resource` axes both match, every level of the subject chain holds the atom, and the candidate rows fall inside the tier allowed by the current grant scope; default deny. grant scope provides **partitioning** and **write-time bindability**, not a third axis.
+**One-sentence acceptance rule**: ALLOW only when the `actionClass × resource` axes both match, every level of the subject chain holds the atom, and the candidate rows fall inside the tier allowed by the current grant scope; default deny. grant scope provides **partitioning**and**write-time bindability**, not a third axis.
 
 ### 2.1 Context: a third input, not a third axis
 
@@ -74,14 +74,14 @@ Workspace, org unit, and session are **context**. They answer "where does this r
 - **org unit** is expressed by visibility scope (`OrgUnitAccess.Scope`, see §5.4) and decides which data is visible;
 - **session** is a container identity that carries the subject chain and its snapshots.
 
-Context **MAY** be read by conditions (§4.1), but **MUST NOT** become a third matching axis. The cost of pushing the org unit onto the resource axis is in §5.4.
+Context **MAY**be read by conditions (§4.1), but**MUST NOT** become a third matching axis. The cost of pushing the org unit onto the resource axis is in §5.4.
 
 ### 2.2 Canonical names and display names: one atom, two vocabularies
 
 - **Canonical names belong to the contract side.** The `action:<class>` / `cap:<...>` spellings, and the upper-case capability atoms such as `MANAGE_WORKSPACE_MCP`, are what the API contract, audit records, stored rows, and permission-atom evaluation use. They are an implementation vocabulary, and a review must be able to trace a decision back to these exact strings.
-- **The UI always shows a display name.** Every surface that renders an atom goes through `atomDisplayLabel` (or an equivalent localization function): registered atoms get their localized label, and unregistered atoms collapse to "Other permission". **Never** fall back to the bare canonical string — this task removed exactly that `return bare` path, because printing `action:xxx` to a user is the same family of defect as treating an implementation constraint as product design. <!-- task-949 -->
+- **The UI always shows a display name.** Every surface that renders an atom goes through `atomDisplayLabel` (or an equivalent localization function): registered atoms get their localized label, and unregistered atoms collapse to "Other permission". **Never** fall back to the bare canonical string — this task removed exactly that `return bare` path, because printing `action:xxx` to a user is the same family of defect as treating an implementation constraint as product design. <!-- -->
 - **One exception: hook subscription `on`.** `advisors[].on` is an open action class, not a permission atom. Recognized values are localized; the rest (for example `approval.ask`) stay as written, because translating them would hide which tool action is subscribed. Canonical prefixes and upper-case atoms on the snapshot surface still go through `atomDisplayLabel`.
-- **Enforced, not remembered.** this task landed the static gate `check:atom-display` (`packages/ui/scripts/check-atom-display.mjs`, a member of `mise run lint`): a template that interpolates `.actionClass` without a localizer fails, and the existing surfaces are pinned in `packages/ui/scripts/atom-display-baseline.json`. **The baseline may only shrink** — migrating a surface requires deleting its baseline entry in the same change. <!-- task-949 -->
+- **Enforced, not remembered.** this task landed the static gate `check:atom-display` (`packages/ui/scripts/check-atom-display.mjs`, a member of `mise run lint`): a template that interpolates `.actionClass` without a localizer fails, and the existing surfaces are pinned in `packages/ui/scripts/atom-display-baseline.json`. **The baseline may only shrink** — migrating a surface requires deleting its baseline entry in the same change. <!-- -->
 
 ## 3. The nine-step evaluation chain
 
@@ -129,18 +129,18 @@ This section is the **current** chain. The MVP target inserts "condition" betwee
 | Closed source set | Grants participating in a decision come from the closed `EVALUATION_SOURCES` (6 sources); source labels create no precedence | `policy/GrantSources.java:59-63`; `policy/GrantIntersectionEvaluator.java:152-165` |
 | Write-time ceiling | A bound cap must be ⊆ atoms held by the subject and ⊆ atoms held by the operator, otherwise 403 naming the exceeding atom | `service/AgentPrincipalService.java:539-563` |
 
-**One implementation detail that must be stated**: the javadoc of `GrantIntersectionEvaluator.allows` (`:97`, "Every requested atom must be granted by every principal in the operation path.") matches the implementation. **Every level** of `principalPath` must hold that `(actionClass × resource)` atom; any level whose `noneMatch` is true makes the whole call `return false` (`:103-120`). Intersection-on-the-path therefore holds **at evaluation time**, not only at write time. Review reading: `path` is resolved by `policy/GrantPrincipalPathResolver` along the subject derivation chain (`:78-106` validates each agent level), and a missing atom anywhere on the chain denies the whole call; loosening one level alone has no effect. There is also a write-time **pre-ceiling** (cap ⊆ subject-held atoms and ⊆ operator-held atoms, `service/AgentPrincipalService.java:539-563`, otherwise 403 `AGENT_PERMISSION_SCOPE_EXCEEDED`): it is a pre-persistence boundary check and cannot replace the read-time decision.
+**One implementation detail that must be stated**: the javadoc of `GrantIntersectionEvaluator.allows` (`:97`, "Every requested atom must be granted by every principal in the operation path.") matches the implementation.**Every level**of `principalPath` must hold that `(actionClass × resource)` atom; any level whose `noneMatch` is true makes the whole call `return false` (`:103-120`). Intersection-on-the-path therefore holds**at evaluation time**, not only at write time. Review reading: `path` is resolved by `policy/GrantPrincipalPathResolver` along the subject derivation chain (`:78-106` validates each agent level), and a missing atom anywhere on the chain denies the whole call; loosening one level alone has no effect. There is also a write-time **pre-ceiling** (cap ⊆ subject-held atoms and ⊆ operator-held atoms, `service/AgentPrincipalService.java:539-563`, otherwise 403 `AGENT_PERMISSION_SCOPE_EXCEEDED`): it is a pre-persistence boundary check and cannot replace the read-time decision.
 
 ### 4.1 Conditions: extra limits outside the grant
 
 A condition is a second check stored in the policy layer, separate from grants. It reads fields from the request context and **can only narrow, never widen**: it never grants permission and never participates in `(actionClass, resource)` matching.
 
-**MVP baseline (implemented by this task)** — this stage implements only the two fail-closed rules; the five operators are not implemented yet: <!-- task-863 -->
+**MVP baseline (implemented by this task)** — this stage implements only the two fail-closed rules; the five operators are not implemented yet: <!-- -->
 
 - **Unregistered condition key ⇒ deny**: the key must come from the single registry (`policy/condition/ConditionKeys.java`). A key outside it (including null, blank, or a case/whitespace variant) makes the carrying grant row inapplicable; unknown keys **MUST NOT** be ignored or treated as passing.
 - **Missing field ⇒ not satisfied**: when the context field a condition reads is absent or blank, the condition is not satisfied ⇒ narrowing fails ⇒ deny.
 - The two rules have a precedence: in a mixed set, "unregistered key" wins, because that is a configuration error.
-- Conditions attach per grant row and **MUST NOT** be written into the permission atoms; another row granting the same atom unconditionally still holds it (union semantics). The carrier is currently separate from the `grants` table — **do not** add a conditions column to `grants` for this.
+- Conditions attach per grant row and **MUST NOT**be written into the permission atoms; another row granting the same atom unconditionally still holds it (union semantics). The carrier is currently separate from the `grants` table —**do not** add a conditions column to `grants` for this.
 - Refusals are explainable: `condition-key-unregistered` / `condition-field-missing` appear in explain results with the level index.
 
 **After the MVP (not implemented)** — value-comparing operators:
@@ -155,7 +155,7 @@ A condition is a second check stored in the policy layer, separate from grants. 
 
 Hard rules:
 
-- The operator set **MUST** stay closed to these five; custom operators or expression languages are **MUST NOT**. Until the operators land, a condition is only a key (no operator, no value): "satisfied" in the baseline means "registered key + field present", **not** "value compared".
+- The operator set **MUST**stay closed to these five; custom operators or expression languages are**MUST NOT**. Until the operators land, a condition is only a key (no operator, no value): "satisfied" in the baseline means "registered key + field present",**not** "value compared".
 - Changing a condition **MUST NOT** require re-issuing grants: conditions and grants are two separate stores.
 - Endpoint-level visibility checks (the org tree's "non-members see 404") **MUST NOT** be called conditions; they are visibility guards. `in_subtree` is therefore not part of the operator set.
 
@@ -175,7 +175,7 @@ Who may approve (MVP target, **not implemented**):
 - Who cannot: the requester itself, or anything upstream or downstream of it.
 - How long: valid for this one request only; timeout or rejection both count as deny.
 
-Status: ASK currently matches by action class only (`policy/PolicyEngine.java:187-200`, the `askActionClasses[]` list) and ignores the resource; the addressee is hard-coded to the run owner (`chat/UserQuestionService.java:209-212`, non-owners get a uniform 404 at `:305`), and grants are never read. Both are hidden predicates and **MUST** converge onto permission decisions. `action:approve` is currently **not** among the 42 built-in action atoms and must be added.
+Status: ASK currently matches by action class only (`policy/PolicyEngine.java:187-200`, the `askActionClasses[]` list) and ignores the resource; the addressee is hard-coded to the run owner (`chat/UserQuestionService.java:209-212`, non-owners get a uniform 404 at `:305`), and grants are never read. Both are hidden predicates and **MUST**converge onto permission decisions. `action:approve` is currently**not** among the 42 built-in action atoms and must be added.
 
 Request identity, state machine, reuse levels, and restart reconciliation live in `spec/security/approval.md`; this section does not repeat them.
 
@@ -191,13 +191,13 @@ Only two things differ from §3: step 7 adds "condition", and step 8 "approval" 
 | 4 | What is done, to what | tool-face mapping + resource string parsing (§3 step 4) | implemented |
 | 5 | Hard guard | L0 hard guard, ahead of all grants (§3 step 5) | implemented |
 | 6 | Both axes match | the only matching point; every level on the chain must hold (§3 step 6) | implemented |
-| 7 | Condition | §4.1, narrow only | **partial**: the two fail-closed baseline rules are implemented (this task); the five operators are not  <!-- task-863 --> |
+| 7 | Condition | §4.1, narrow only | **partial**: the two fail-closed baseline rules are implemented (this task); the five operators are not <!-- --> |
 | 8 | Approval | §4.2, approver right via `(action:approve, resource)` | **partial**: action class only; approver hard-coded |
 | 9 | Execution | Runtime no longer judges permissions (§3 step 8) | implemented |
 | 10 | Record | denial reasons explainable (§3 step 9, §10) | partial: evaluation failures still only WARN |
 
 - Step 6 is the only matching point; steps 3, 5, 7, and 8 only add gates, conditions, or confirmations and **MUST NOT** turn a denied call back into an allowed one.
-- Figure (visualisation of the judgement, the ten-step chain, and the three-layer intersection): `internal/A03-xihe/evidence/2026-11-22-authz-mvp-figure/xh-authz-mvp.png`; source and render script live in the same directory.
+- Figure (visualisation of the judgement, the ten-step chain, and the three-layer intersection): `私有 evidence（未随仓库发布）`; source and render script live in the same directory.
 
 ### 4.4 Workspace-layer policy rules require the workspace owner
 
@@ -224,11 +224,11 @@ applies only to `LAYER_WORKSPACE` and returns immediately for every other layer
 
 ## 5. Resources and the atom catalog
 
-- Atom catalog: **44 action atoms + 3 capability atoms** (`policy/PermissionAtomCatalog.java`; this task adds `action:clone`). <!-- task-935 -->
+- Atom catalog: **44 action atoms + 3 capability atoms** (`policy/PermissionAtomCatalog.java`; this task adds `action:clone`). <!-- -->
 - Action classes with a tool-face entry: **7** — `read`, `write`, `exec`, `network`, `credential_use`, `spawn_agent`, `team_task_manage` (`policy/ToolFaceRegistry.java:280-296`). The `delete` action class exists, but no tool maps to it today and `WRITE_TOOLS` contains no delete tool (`policy/ToolFaceRegistry.java:193-195`, `:254`), so that atom is unreachable through the tool chain.
 - Resource families (the value shapes on the resource axis): `fs:` declaration keys (**the only path form that may be written to a grant**), `phys:` evaluation keys (expanded only at evaluation time), `credential:` (`credential:*` or `credential:<uuid>`), `skill:` (`skill:*` or `skill:<uuid>`), `mcp:` (`mcp:*` or `mcp:<canonicalServerId>`, see §5.5), plus bare paths / URLs / `*`. Namespaces and matchers are registered once in `policy/ResourceNamespaces.java`; `fs:` / `phys:` parsing stays in `policy/ResourceIdentity.java`.
 
-Default action-atom counts for the built-in grant presets ([measured]; this task's `action:clone` is agent-only): <!-- task-935 -->
+Default action-atom counts for the built-in grant presets ([measured]; this task's `action:clone` is agent-only): <!-- -->
 
 | Grant preset | Default action atoms | Category | Definition |
 |---|---|---|---|
@@ -251,15 +251,15 @@ Default action-atom counts for the built-in grant presets ([measured]; this task
 
 - `ORG_LEADER` currently exists **only in code comments and the governance whitelist description; no seed has been written (M2-3)**. Do not present it as an available grant preset or a bindable item in UI or documentation.
 
-PEP coverage: only 7 of the 42 atoms (about 17%) have a tool-face entry; the Windows host channel has neither sandbox nor policy gate (`packages/runtime/src/job_host_adapter.rs:1-5`). The coverage list and gaps are in `internal/A03-xihe/evidence/2026-11-20-pep-coverage/README.md`.
+PEP coverage: only 7 of the 42 atoms (about 17%) have a tool-face entry; the Windows host channel has neither sandbox nor policy gate (`packages/runtime/src/job_host_adapter.rs:1-5`). The coverage list and gaps are in `私有 evidence（未随仓库发布）`.
 
 ### 5.1 Resource namespaces and name collisions
 
-A resource string has the canonical shape "namespace + value": `fs:<workspaceId>[/<rel>]`, `credential:<uuid>`, `skill:<uuid>`, `mcp:<serverId>`, and so on. The namespace registry (the single registration point delivered by this task and extended to `mcp:` by this task) is the source of truth: **an unregistered prefix in a grant resource must fail closed**; "it looks like a prefix" is not enough. The registry also declares matcher types (`exact` / `prefix` / `tree`); only `exact` and `prefix` are active today, and `tree` is a reserved type with no `org:` namespace registered (see §5.4). <!-- task-830 task-870 -->
+A resource string has the canonical shape "namespace + value": `fs:<workspaceId>[/<rel>]`, `credential:<uuid>`, `skill:<uuid>`, `mcp:<serverId>`, and so on. The namespace registry (the single registration point delivered by this task and extended to `mcp:` by this task) is the source of truth: **an unregistered prefix in a grant resource must fail closed**; "it looks like a prefix" is not enough. The registry also declares matcher types (`exact` / `prefix` / `tree`); only `exact` and `prefix` are active today, and `tree` is a reserved type with no `org:` namespace registered (see §5.4). <!-- -->
 
 **Two name collisions must be kept apart**:
 
-- The capability atom `workspace:admin` (`policy/PermissionAtomCatalog.java:62`) is an **atom name**. It answers "is this subject a workspace administrator", not a resource string. The resource namespace **must not** use `workspace:`: a workspace is context (expressed by grant scope), not object identity. Putting it into a resource string would split one object into two identities across workspaces.
+- The capability atom `workspace:admin` (`policy/PermissionAtomCatalog.java:62`) is an **atom name**. It answers "is this subject a workspace administrator", not a resource string. The resource namespace**must not** use `workspace:`: a workspace is context (expressed by grant scope), not object identity. Putting it into a resource string would split one object into two identities across workspaces.
 - The action atom `session:permission:configure` is likewise an **atom name**, not a resource namespace. `session:` is explicitly forbidden as a resource key: a session is a context container, not a grantable object. Putting a session on the resource axis would make the judgement depend on "which session" rather than "which object".
 
 Once the registry lands, `workspace:` / `session:` as resource prefixes should be rejected outright. When you see them in a document, first check whether the text means an atom name or a resource string.
@@ -269,15 +269,15 @@ Once the registry lands, `workspace:` / `session:` as resource prefixes should b
 | Track | Shape | May enter grants? | May be submitted through the API? | Purpose |
 |---|---|---|---|---|
 | Declaration key | `fs:<workspaceId>[/<rel>]` | **Yes, and this is the only form** | Yes | Auditable and stable across machines; a moved workspace still points at the same logical path |
-| Physical key | `phys:<normalized absolute path>` | **Never** | **Never**; submitting it returns 400 `INVALID_GRANT_RESOURCE` | Expanded from a declaration key only at evaluation time, to compare whether two declaration keys point at the same physical identity |
+| Physical key | `phys:<normalized absolute path>` | **Never**|**Never**; submitting it returns 400 `INVALID_GRANT_RESOURCE` | Expanded from a declaration key only at evaluation time, to compare whether two declaration keys point at the same physical identity |
 
 Rationale: `phys:` is a host absolute path. It changes when the machine, container, or restored backup changes. Writing it into a grant would pin the permission to one machine, while a grant is a long-lived authorization and must not drift with deployment. The write face `policy/GrantResourcePattern.java` accepts only `*`, `credential:*` / `credential:<uuid>`, and `fs:` declaration keys; every other shape is 400. The evaluation face `policy/ResourceIdentity.java:104-130` expands two `fs:` sides to `phys:` and compares, and **never** falls back to string comparison.
 
-Two acceptance criteria (pinned by this task tests, not reimplemented here): (1) submitting a `phys:` grant must return 400; (2) the same `fs:` declaration key must still hit the same grant after expansion under two different host roots. <!-- task-830 -->
+Two acceptance criteria (pinned by this task tests, not reimplemented here): (1) submitting a `phys:` grant must return 400; (2) the same `fs:` declaration key must still hit the same grant after expansion under two different host roots. <!-- -->
 
 ### 5.3 `credential:*` is for the management surface only
 
-`credential:*` is the canonical resource of the credential **management** surface (the default wide grant of atoms such as `credential_manage`). It is **not** an authorization reading of "may use every credential". A credential-use decision must carry a concrete `credential:<uuid>`; a **decision request** whose resource is `credential:*` with actionClass `credential_use` must be rejected. The code boundary is `policy/ToolFaceRegistry.java:423-445`: `isCanonicalCredentialResource` accepts only `credential:*` and a canonical lowercase UUID, and `isConcreteCredentialResource` excludes the wildcard. Request parsing `policy/PolicyRequest.java:28-37` requires a concrete UUID for credential requests and throws on `credential:*` and a bare `*`. A wide grant row is still a ceiling spelling; it does not let a request skip the concrete uuid.
+`credential:*` is the canonical resource of the credential **management**surface (the default wide grant of atoms such as `credential_manage`). It is**not**an authorization reading of "may use every credential". A credential-use decision must carry a concrete `credential:<uuid>`; a**decision request** whose resource is `credential:*` with actionClass `credential_use` must be rejected. The code boundary is `policy/ToolFaceRegistry.java:423-445`: `isCanonicalCredentialResource` accepts only `credential:*` and a canonical lowercase UUID, and `isConcreteCredentialResource` excludes the wildcard. Request parsing `policy/PolicyRequest.java:28-37` requires a concrete UUID for credential requests and throws on `credential:*` and a bare `*`. A wide grant row is still a ceiling spelling; it does not let a request skip the concrete uuid.
 
 The distinction is "which credentials may be managed" versus "which single credential may be used". The former may be wide; the latter must name one object, otherwise a single grant hands over use of every credential.
 
@@ -285,7 +285,7 @@ The distinction is "which credentials may be managed" versus "which single crede
 
 The org tree is **visibility scope** (`OrgUnitAccess.Scope`, an ltree path) and permanently stays in conditions / context: it answers "which org units may be seen", not "which object may receive which action". Putting it on the resource axis would break two things at once: 404 semantics (a non-member must be told "does not exist", not "not permitted") and query-scope semantics (the read face filters by ltree `<@`, rather than doing per-row resource-prefix matching).
 
-The resource registry **does not register an `org:` namespace**: visibility scope stays in conditions / context. This task registers a different namespace, `agent-unit:` (`tree` matcher, `EVALUATION_ONLY`), with values such as `agent-unit:root/team`. It answers "is this spawn target inside the caller's own unit subtree". It is derived from `org_unit_members` at evaluation time and is never written to a grant; seeing both is not a typo: `org:` answers "which units may I see", `agent-unit:` answers "inside which unit may I derive". <!-- task-935 -->
+The resource registry **does not register an `org:` namespace**: visibility scope stays in conditions / context. This task registers a different namespace, `agent-unit:` (`tree` matcher, `EVALUATION_ONLY`), with values such as `agent-unit:root/team`. It answers "is this spawn target inside the caller's own unit subtree". It is derived from `org_unit_members` at evaluation time and is never written to a grant; seeing both is not a typo: `org:` answers "which units may I see", `agent-unit:` answers "inside which unit may I derive". <!-- -->
 
 ### 5.6 Delegation hierarchy: `action:spawn × agent-unit:<subtree>`
 
@@ -301,12 +301,12 @@ The resource registry **does not register an `org:` namespace**: visibility scop
 
 ### 5.5 `mcp:` is a channel gate, not the object being acted on
 
-An external MCP server enters the judgement as a **channel resource**: every gateway tool call **appends** `mcp:<canonicalServerId>` to `PolicyRequest.resources`, and the object resource(s) parsed from the arguments are evaluated **at the same time**. Two hard constraints:
+An external MCP server enters the judgement as a **channel resource**: every gateway tool call**appends**`mcp:<canonicalServerId>` to `PolicyRequest.resources`, and the object resource(s) parsed from the arguments are evaluated**at the same time**. Two hard constraints:
 
 1. **Append, never replace.** Replacing the object resource with `mcp:<sid>` would let `write × mcp:server` cover any object on that server — a widening, not a narrowing. Acceptance counterexample: an agent holding only `mcp:<sid>` + `mcp:*` and no object resource must still be refused when it calls a write tool.
 2. **`*` does not cover `mcp:`.** The channel gate must be granted explicitly; otherwise every preset holding `write@*` (including every agent preset) would silently pass it. Only `mcp:*` / `mcp:<id>` cover `mcp:<id>`.
 
-**Positive enumeration**: only a serverId that resolves to a catalog row (an `mcp_remote_servers` UUID or an `mcp_stdio_servers` name) is appended. CP-owned gateway ids (`__system__` / `__cp__`) have no catalog row and are excluded structurally — built-in `write_file` / `read_file` are unaffected by the channel gate (this task's first-install regression guard). The instance MCP registry rejects `__`-prefixed server names so an instance admin cannot register a same-named server to inherit the built-in exclusion. <!-- task-853 -->
+**Positive enumeration**: only a serverId that resolves to a catalog row (an `mcp_remote_servers` UUID or an `mcp_stdio_servers` name) is appended. CP-owned gateway ids (`__system__` / `__cp__`) have no catalog row and are excluded structurally — built-in `write_file` / `read_file` are unaffected by the channel gate (this task's first-install regression guard). The instance MCP registry rejects `__`-prefixed server names so an instance admin cannot register a same-named server to inherit the built-in exclusion. <!-- -->
 
 **Canonical shape**: a UUID is lowercased verbatim; a non-UUID (stdio server name) becomes a stable lowercase slug, with an 8-hex SHA-256 suffix when the reduction is lossy (case, spaces, punctuation, truncation). The function is idempotent; the grant write face accepts only the canonical value and returns 400 with the suggested form otherwise. Cost: **renaming a stdio server changes the canonical id and invalidates the old grant** — fail-closed and visible, never a silent widening.
 
@@ -336,11 +336,11 @@ To add a resource category such as memory or plugin later, follow this order; sk
 | Cedar / AVP [doc] | `permit` / `forbid` policies + entity attributes | forbid overrides permit; no cross-layer intersection primitive | Entity attributes | Deny | Yes (forbid) | Yes (attributes / context) | High (formal analysis) | Embeddable engine, managed AVP | High | High |
 | OPA / Rego [doc] | Arbitrary Rego decision function | Defined by the policy author | Arbitrary | Policy-defined | Policy-defined | Yes (data documents) | Medium (`explain`) | Sidecar or service | High (dual-write consistency) | Medium |
 | Casbin [doc] | Model matcher + policy rows | Multi-policy union | Model-defined | Model-defined | Only indirectly through the matcher | Weak | Low | In-process library | Medium | Low |
-| **This model (intersection-grant)** | `PermissionAtom(actionClass, resource)` + resource-prefix coverage | Multi-source union for one subject + **write-time ceiling narrowing** + default deny at evaluation | `fs:` declaration keys (expanded to `phys:` at evaluation); `credential:<uuid>`; `skill:<uuid>` | Deny | **No explicit deny** | No (pure atoms, no attributes) | Low (WARN logs only; explain is being built) | Pure in-repo, zero external components | — | — |
+| **This model (intersection-grant)**| `PermissionAtom(actionClass, resource)` + resource-prefix coverage | Multi-source union for one subject +**write-time ceiling narrowing**+ default deny at evaluation | `fs:` declaration keys (expanded to `phys:` at evaluation); `credential:<uuid>`; `skill:<uuid>` | Deny |**No explicit deny** | No (pure atoms, no attributes) | Low (WARN logs only; explain is being built) | Pure in-repo, zero external components | — | — |
 
 Two conclusions:
 
-- The closest match to AWS IAM is three things: **Action × Resource two axes**, **default deny**, and a **boundary ceiling** (SCP to IAM corresponds to this model's write-time ceiling to grants). The biggest difference is that this model has no explicit deny.
+- The closest match to AWS IAM is three things: **Action × Resource two axes**,**default deny**, and a**boundary ceiling** (SCP to IAM corresponds to this model's write-time ceiling to grants). The biggest difference is that this model has no explicit deny.
 - The furthest is the Zanzibar family: this model has no relation graph and no userset rewriting; the judgement is "atom + prefix", not "relation". Any requirement that needs authorization-graph reasoning (sharing, transitivity along a delegation chain) can only be laid out here as explicit grant rows; if that cannot be done, it is time to change families (see §9).
 
 Sources ([doc] grade, official documentation):
@@ -401,14 +401,14 @@ Counterfactual (what happens if the requirement is pushed back into a role model
 |---|---|---|
 | 1 Judgement lives in the evaluator, not in grant presets | A reviewer who assumes "editing a grant-preset definition = changing the authorization surface" will miss the two things that really decide an allow: materialized `grants` rows with `source='preset'`, and each level's snapshot on the subject derivation chain. Editing `grants` by hand around `PresetGrantMaterializer`, or changing a grant preset without catching snapshots up, produces "the preset changed but the authorization surface did not" | By design: grant-preset/binding edits go through `/api/v1/presets`, `/bindings`, and the materializer; snapshot catch-up is pitfall 4 |
 | 2 No explicit deny | Cannot write an absolute "never allow"; today only HardGuard's hard-coded rules cover critical paths | By design |
-| 3 A denial cannot explain itself | A failed decision only logs WARN (`policy/GrantAuthorizationService.java:119-121`); there is no decision chain saying "which level lacks which atom" | explain is being built (this task)  <!-- task-110 --> |
+| 3 A denial cannot explain itself | A failed decision only logs WARN (`policy/GrantAuthorizationService.java:119-121`); there is no decision chain saying "which level lacks which atom" | explain is being built (this task) <!-- --> |
 | 4 Three snapshots drift | `grants` rows, a binding's `permissionsSnapshot`, and a session's `agentPermissionsSnapshot` are three copies; changing a grant without catching snapshots up produces "changed but ineffective" or "revoked but still allowed" | Untouched |
 | 5 Revocation is delayed | Capability atoms use the `cp.capability-cache-ttl-ms` short TTL cache (default 30000 ms); revocation takes effect at worst 30 s late | By design (configurable) |
-| 6 Incomplete PEP coverage | Only 7 of 42 atoms have a tool-face entry; the `delete` atom is unreachable through the tool chain; the Windows host channel has neither sandbox nor policy gate | Evidence recorded (`internal/A03-xihe/evidence/2026-11-20-pep-coverage/README.md`); the fix is not ruled |
+| 6 Incomplete PEP coverage | Only 7 of 42 atoms have a tool-face entry; the `delete` atom is unreachable through the tool chain; the Windows host channel has neither sandbox nor policy gate | Evidence recorded (`私有 evidence（未随仓库发布）`); the fix is not ruled |
 | 7 Path-prefix boundary semantics | Grants write only `fs:` declaration keys; evaluation expands them to `phys:` physical identity (never string equality); `phys:` never enters grants and is never accepted by the API; `*` still goes through the layered matcher — one mistake is a boundary escape | By design |
 | 8 Delegation can escalate | Widening a session tier needs "holds `session:permission:configure` + is the session creator"; narrowing is open to any participant | Implemented (`policy/SessionPermissionGuard.java:20-34`) |
 | 9 Atom-catalog growth | Atom names and action classes keep evolving (this repo has grown from a dozen to 42); adding an atom has no mandatory process | Untouched |
-| 10 No model-analysis toolchain | No Cedar-analyzer-like "prove there is no hole"; only golden cases and human review | Golden design is being built (this task)  <!-- task-110 --> |
+| 10 No model-analysis toolchain | No Cedar-analyzer-like "prove there is no hole"; only golden cases and human review | Golden design is being built (this task) <!-- --> |
 
 Advantages (the positive reasons for the in-house choice, each checkable):
 
@@ -427,18 +427,18 @@ Advantages (the positive reasons for the in-house choice, each checkable):
 | Need a model-level proof | Any "no hole" claim must be formally proven | Introduce an engine such as Cedar / AVP |
 | A second matching axis that participates in `(actionClass × resource)` evaluation appears | Not a post-condition such as a time window or an approval flow; those are covered by the next row | Rename the model (it is no longer a two-axis intersection) and re-evaluate the thresholds |
 | Post-conditions (narrowing only; not part of matching) | Condition operators including time windows, and `action:approve` dual-axis hits | **Do not rename**. Approval is not a judgement axis: `approvalVerdict` in `policy/PolicyEngine.java:240-258` runs after the grants decision and reads only the action class, so `ASK` is an output modality; `action:approve` remains one action atom and adds no evaluation axis. |
-| Quantitative sentinel | More than **12** condition keys, or more than **2** levels of condition nesting on a single grant, or a condition that needs to read a second subject's attributes | Do not rename, but **re-evaluate whether the two-axis model is still sufficient** |
+| Quantitative sentinel | More than **12**condition keys, or more than**2**levels of condition nesting on a single grant, or a condition that needs to read a second subject's attributes | Do not rename, but**re-evaluate whether the two-axis model is still sufficient** |
 
 Conditions in §2.2 / §4.1 narrow only and do not participate in matching; approval in §4.2 remains an `(action:approve, resource)` dual-axis hit. Both belong to the post-condition row above, neither is a second matching axis, and neither declares a model change. The "MVP target ten-step chain" in §4.3 describes the full execution order over the same judgement axis; it is not a migration declaration.
 
 | Mechanism | Purpose | Status (2026-11-20) |
 |---|---|---|
-| explain (decision-chain explanation) | State "which level matched, which level lacks which atom" | **Landed (this task / DSD-1497 mechanism 1, 2026-11-20)**: `POST /api/v1/authorization/explain`, sharing one kernel with the judgement; criteria in §10  <!-- task-125 --> |
-| golden (judgement regression baseline) | A fixed triple-to-ALLOW/DENY case set | **Landed (this task / DSD-1497)**: `packages/control-plane/src/test/java/com/cc01cc/p/xihe/cp/policy/authz-golden-baseline.json`, 59 lines (30 allow / 29 deny); `AuthzGoldenBaselineTest` decides each line; since this task explain recomputes the same 59 lines  <!-- task-110 task-125 --> |
-| PEP inventory | Which tool faces and channels are actually wired to the judgement | Evidence produced (`internal/A03-xihe/evidence/2026-11-20-pep-coverage/README.md`) |
+| explain (decision-chain explanation) | State "which level matched, which level lacks which atom" | **Landed (this task / DSD-1497 mechanism 1, 2026-11-20)**: `POST /api/v1/authorization/explain`, sharing one kernel with the judgement; criteria in §10 <!-- --> |
+| golden (judgement regression baseline) | A fixed triple-to-ALLOW/DENY case set | **Landed (this task / DSD-1497)**: `packages/control-plane/src/test/java/com/cc01cc/p/xihe/cp/policy/authz-golden-baseline.json`, 59 lines (30 allow / 29 deny); `AuthzGoldenBaselineTest` decides each line; since this task explain recomputes the same 59 lines <!-- --> |
+| PEP inventory | Which tool faces and channels are actually wired to the judgement | Evidence produced (`私有 evidence（未随仓库发布）`) |
 
 ## 10. Explainability: the explain surface (DSD-1497 mechanism 1）
-> 依据：task-125
+> 依据：
 
 "Why was this denied" is not answered by guessing from logs. A read-only endpoint answers it directly: `POST /api/v1/authorization/explain`, request `{actionClass, resource, sessionId?}`, response `{allowed, deepestMissingLevel, missingAtom, missingLevels[], matchedGrantRefs[], evaluatedLevels[]}`.
 
@@ -446,7 +446,7 @@ Conditions in §2.2 / §4.1 narrow only and do not participate in matching; appr
 
 explain is not a second judgement. `GrantIntersectionEvaluator` has exactly one `decide(request, levels, record)`:
 
-- Authorization calls `allows(...)` ≡ `decide(..., record=false).allowed()`;
+- Authorization calls `allows(...)` ≡ `decide(..., record=false).allowed`;
 - explain calls `explain(...)` ≡ `decide(..., record=true)` (the same guards, the same `matchesResource`, the same intersection scan; it simply records the matched rows and missing levels along the way).
 
 Why change the kernel for this instead of recomputing in the controller: recomputing is a second judgement, and when the two diverge, "explain says allow, the real call is denied" becomes a bug that can never be resolved. The anti-divergence evidence is `ExplainMatchesGoldenBaselineTest`: it feeds all 49 gate=intersection lines of the baseline to both `allows` and `explain`, asserts the two conclusions match line by line, and requires allow lines to have `deepestMissingLevel = -1`, `missingAtom = null`, and a non-empty `matchedGrantRefs`.
@@ -466,7 +466,7 @@ Why change the kernel for this instead of recomputing in the controller: recompu
 
 ### 10.3 Capability atoms are not on the explain surface
 
-`actionClass` accepts only the action-class vocabulary (`ToolFaceRegistry.builtinActionClasses()`). Passing a capability atom as `actionClass` (for example `instance:admin`) is denied before any level is scanned, returning `allowed=false` + `reason=unknown-action-class` + `deepestMissingLevel=-1`. This is deliberate: capability atoms are not evaluated in the intersection, and explain would be inventing an answer if it pretended to explain them.
+`actionClass` accepts only the action-class vocabulary (`ToolFaceRegistry.builtinActionClasses`). Passing a capability atom as `actionClass` (for example `instance:admin`) is denied before any level is scanned, returning `allowed=false` + `reason=unknown-action-class` + `deepestMissingLevel=-1`. This is deliberate: capability atoms are not evaluated in the intersection, and explain would be inventing an answer if it pretended to explain them.
 
 ### 10.4 Exposure boundary
 
@@ -480,18 +480,18 @@ Why change the kernel for this instead of recomputing in the controller: recompu
 | Location | Purpose |
 |---|---|
 | `packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/policy/GrantIntersectionEvaluator.java` | The single kernel `decide` + the `allows` / `explain` faces + `GrantExplanation` recording |
-| `packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/policy/RequesterAuthority.java` | `explainForUser` assembles the user path; `allowsForUser` is its `.allowed()` |
+| `packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/policy/RequesterAuthority.java` | `explainForUser` assembles the user path; `allowsForUser` is its `.allowed` |
 | `packages/control-plane/src/main/java/com/cc01cc/p/xihe/cp/policy/AuthorizationExplainController.java` | HTTP surface (`POST /api/v1/authorization/explain`) and wire shape |
 | `packages/control-plane/src/test/java/com/cc01cc/p/xihe/cp/policy/ExplainMatchesGoldenBaselineTest.java` | Proof that the 59-line baseline and explain agree |
 | `packages/control-plane/src/test/java/com/cc01cc/p/xihe/cp/policy/GrantExplanationKernelTest.java` | Level index and reason assertions for six missing-surface cases (intersection / two-level parent chain / fs prefix / instance-only / capability atom / empty grants) |
 
 ## 11. Session-level temporary capability tokens ( / DSD-1509 2)
-> 依据：task-124
+> 依据：
 
-- **One sentence**: this is the only explicit exception in intersection-grant authorization. A temporary table keyed by the **leaf session** makes a few `(actionClass, resource)` pairs reachable **inside that one session**. It is not a sixth evaluation layer; for those pairs it **replaces** the "every level must hold" judgement, while all other action classes still go through the per-level intersection.
+- **One sentence**: this is the only explicit exception in intersection-grant authorization. A temporary table keyed by the**leaf session**makes a few `(actionClass, resource)` pairs reachable**inside that one session**. It is not a sixth evaluation layer; for those pairs it**replaces** the "every level must hold" judgement, while all other action classes still go through the per-level intersection.
 - **Why it exists**: DSD-1500 R2 removed exec from both `AGENT_USER` (instance level) and `WS_EDITOR` (workspace level), while session snapshots are frozen at creation and cannot gain atoms afterward. Without this token, "a running session needs a one-off exec" would only have the option "give the principal permanent exec", which puts back what DSD-1500 removed.
-- **How it takes part**: after `GrantAuthorizationService.allows` builds `permissionPath`, it appends `liveSessionTokens(...)` (direct lookup by `request.sessionId()` + the resolved leaf principal + workspace). `GrantIntersectionEvaluator.decide` checks the token first inside the `actionClass × resource` loop: a hit skips the per-level scan (explain records `level=-1`, `levelLabel=session-token`); a miss still runs the original triple loop. Resource matching is still `matchesResource`, and `fs:` declaration-key prefix semantics are not bypassed.
-- **Why no cache and no scheduled task**: liveness is an SQL predicate (`revoked_at IS NULL AND expires_at > now()`); `cp.capability-cache-ttl-ms` caches only principal capabilities, not this table, so revocation and expiry take effect on the next decision.
+- **How it takes part**: after `GrantAuthorizationService.allows` builds `permissionPath`, it appends `liveSessionTokens(...)` (direct lookup by `request.sessionId` + the resolved leaf principal + workspace). `GrantIntersectionEvaluator.decide` checks the token first inside the `actionClass × resource` loop: a hit skips the per-level scan (explain records `level=-1`, `levelLabel=session-token`); a miss still runs the original triple loop. Resource matching is still `matchesResource`, and `fs:` declaration-key prefix semantics are not bypassed.
+- **Why no cache and no scheduled task**: liveness is an SQL predicate (`revoked_at IS NULL AND expires_at > now`); `cp.capability-cache-ttl-ms` caches only principal capabilities, not this table, so revocation and expiry take effect on the next decision.
 - **Three write gates** (`SessionTemporaryGrantService.issue`): session creator (`sessions.user_id`) + holds `session:permission:configure` in that workspace + subset gate (every atom must be covered by an atom of the same actionClass held by the caller in that workspace; `fs:` is compared by in-root prefix; capability atoms are always rejected). TTL `[60, 28800]` seconds, default 900; out of range is 400, never silently truncated.
 - **Read and revoke faces**: neither read nor revoke introduces a new atom — anyone who can read the session (creator or invited human) may list and revoke (the same rule as the tier face: narrowing needs no extra authorization). Revoke writes only `revoked_at`/`revoked_by_user_id`; a repeated revoke or a revoke of someone else's session row is always 404 `TEMPORARY_GRANT_NOT_FOUND`. A caller who cannot read the session gets 404 `SESSION_NOT_FOUND` first and then the creator check; **403 is never used as an existence oracle**.
 - **Lifecycle**: `session_temporary_grants` (V180) has `session_id` foreign key `ON DELETE CASCADE`, so deleting the session clears the rows; revoke sets `revoked_at` instead of deleting (audit trail). Audit actions `session.temporary_grant.granted` / `session.temporary_grant.revoked`.

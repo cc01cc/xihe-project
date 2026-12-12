@@ -30,13 +30,13 @@ doc_type: runbook
 | Agent | LLM 编排、工具选择、记忆与技能装配 |
 | Runtime | 受限工作区里的进程与文件执行 |
 
-主体与权限模型见 [DEV-037](DEV-037-authorization-model.md)、
+主体与权限模型见 [DEV-037](DEV-037-authorization-model.md)
 [DEV-038](DEV-038-authorization-vocabulary.md)、[DEV-040](DEV-040-agent-identity.md)。
 
 ## 2. 当前状态
 
 项目处于积极开发期：API 与数据结构会变，不可用于生产环境。
-能力全景只有一张表，在 [README.zh-Hans.md §4](../../../README.zh-Hans.md)，
+能力全景只有一张表，在 [README.zh-Hans.md §4](../../../README.zh-Hans.md)
 本页不复述状态图标。
 
 最短可运行路径同样在 README §1；`mise run dev` 是唯一日常入口。

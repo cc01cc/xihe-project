@@ -92,7 +92,7 @@ mainline release version.
 4. Add an entry under `[Unreleased]` in the root `CHANGELOG.md`.
    On release, move it to the version heading.
 5. Run `node packages/xhkit/src/gates/check-versions.mts`.
-6. Restart the module and confirm Agent health, Runtime `/ready`,
+6. Restart the module and confirm Agent health, Runtime `/ready`
    `GET /api/v1/version` and Settings → Monitoring agree.
 7. Update affected doc references in the same batch; do not copy a drifting version
    number into a README.
@@ -121,7 +121,7 @@ Commits are never fabricated; without build or deploy injection the UI shows
 
 ### Commit messages
 
-The first line is `<type>(<scope>): <summary>`; it has no emoji, no trailing period,
+The first line is `<type>(<scope>): <summary>`; it has no emoji, no trailing period
 and does not start with "update", "modify", "adjust", "optimise", "handle", "improve"
 or "tidy".
 Say what changed.

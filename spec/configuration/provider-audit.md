@@ -3,7 +3,7 @@
 > 契约状态：`active`；实现状态：`partial`；Profile：`configuration`。
 > Owner：CP ConfigService（声明、解析、审计）；Agent provider audit consumer（tier 消费）。
 > 消费者：CP config、ChatRun provider request audit、Agent LLM transport、UI settings。
-> 来源：task-103、task-1821；更新：2026-12-04。
+> 来源：；更新：2026-12-04。
 
 ## 配置声明
 
@@ -32,7 +32,7 @@
 
 ## UI 交付 delta
 
-The following UI/config-codegen files are outside task-1821's write scope and remain owned by the UI lane:
+The following UI/config-codegen files are outside 's write scope and remain owned by the UI lane:
 
 - `packages/ui/src/components/settings/ConfigLayerPanels.vue`: add a `providerAudit` select after `providerRequestFingerprintEnabled`.
 - `packages/ui/src/i18n/messages/settings-preferences.ts`: add `fieldProviderAudit` and help copy in `zh-Hans` and `en`.

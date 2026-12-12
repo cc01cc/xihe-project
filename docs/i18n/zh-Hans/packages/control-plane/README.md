@@ -9,16 +9,16 @@ lang: zh-Hans
 
 # xihe-control-plane
 
-羲和控制平面 — 语言无关 CP 契约的当前参考实现，负责配置管理、用户认证、
+羲和控制平面 — 语言无关 CP 契约的当前参考实现，负责配置管理、用户认证
 权限裁决、审计、LLM 代发和 Agent 编排。
 
 外部行为以 `A03-xihe/spec/` 为准，不由这个 Java 包定义。
-Go 与 MoonBit 的 control-plane 目录是消费同一契约的部分研究轨，
+Go 与 MoonBit 的 control-plane 目录是消费同一契约的部分研究轨
 不是生产等价替代。
 
 ## 参考实现
 
-- **Java 25** + **Spring Boot**（版本以 `pom.xml` 为准）
+- **Java 25**+**Spring Boot**（版本以 `pom.xml` 为准）
 - **PostgreSQL** — 数据存储
 - **Maven** — 构建工具
 
@@ -31,7 +31,7 @@ Go 与 MoonBit 的 control-plane 目录是消费同一契约的部分研究轨�
 
 ## 实验性 Native Image（仅 Windows x64）
 
-当前原生镜像兼容性工作只针对 Windows x64，工具链选择 GraalVM Community Edition 25.4.4.1.1（JDK 25.0.4.1.1）。`native-compat` host lane 已在隔离栈上验收通过（`journey-a` + `plan0584-native-config-schema`，2 passed / 1 skipped / 0 failed），但该 executable 仍为实验产物，不作为受支持的发布产物。日常 `dev:cp` / `spring-boot:run` 仍使用普通 JVM。
+当前原生镜像兼容性工作只针对 Windows x64，工具链选择 GraalVM Community Edition 25.4.4.1.1（JDK 25.0.4.1.1）。`native-compat` host lane 已在隔离栈上验收通过（`journey-a` + `-native-config-schema`，2 passed / 1 skipped / 0 failed），但该 executable 仍为实验产物，不作为受支持的发布产物。日常 `dev:cp` / `spring-boot:run` 仍使用普通 JVM。
 
 在 PowerShell 当前进程中设置 portable GraalVM 的 `JAVA_HOME` 并将其 `bin` 加入 `PATH`。AOT 会启动 CP 应用上下文，因此使用每轮独立的临时 PostgreSQL 与 Runtime channel；不要连接日常开发数据库。
 
@@ -49,7 +49,7 @@ $env:XIHE_LOAD_DOTENV = '0'
 mvn -Pnative,native-build,native-aot -DskipTests prepare-package native:compile-no-fork
 ```
 
-独立 PostgreSQL project/port 与 teardown 步骤见 DEV-002 / PLAN-0584 smoke runbook。
+独立 PostgreSQL project/port 与 teardown 步骤见 DEV-002 / smoke runbook。
 
 Windows 原生产物为 `target/control-plane.exe`。构建还需要受支持的 Visual Studio C/C++ build tools 和 Windows SDK。已验证的构建 envelope：Native Image builder heap 8 GiB、单 worker、Maven heap 512 MiB、deadline 2700 秒，H: 至少保留 20 GiB 空闲；supervisor 强制执行 deadline 与磁盘保留线。
 
@@ -65,17 +65,17 @@ mvn -PnativeTest,native-build,native-test-probe -Dtest=NativeImageCompatibilityP
 
 Native runtime 限制：测试所用 GraalVM native executable 不支持 Tomcat platform MBean 路径，因此 `native-aot` profile 排除 `TomcatMetricsAutoConfiguration`；普通 JVM metrics 配置不变。native executable 仍为实验产物，暂不作为受支持的 release artifact。
 
-### 已验证平台矩阵（PLAN-0584）
+### 已验证平台矩阵
 
 | 范围 | 验证状态 |
 | --- | --- |
-| OS 与架构 | Windows 11 Pro x64（10.0.26300），当前唯一选择并实测的 builder 平台；Linux/macOS 未验证。 |
-| GraalVM | Community Edition 25.4.4.1.1 / JDK 25.0.4.1.1，portable、进程级配置。 |
-| Native 编译前置 | Visual Studio 18 Community、MSVC 14.51.36231、Windows SDK 10.0.26100.0；`cl.exe`、`link.exe`、Windows headers 与 UCRT libraries 存在，且较早代码版本曾成功生成 full CP executable。 |
-| NativeTest 组件探针 | 选择性 Native Image probe 四项通过：JWT round-trip、AuthResponse JSON、ConfigDomainSchema、PDFBox。 |
-| Full CP host lane | **已验收（2026-10-31）**：隔离栈上 `--jar-mode=native --batch=native-compat` 为 2 passed / 1 skipped / 0 failed（`journey-a` + `plan0584-native-config-schema`）；覆盖 provider connection、CP→Agent chat、`write_file` 审批、SSE 终态、消息读回、checkpoint capture、Runtime MCP 与 channel handshake（`channel_connected` + `heartbeat: suppressed`），teardown 后容器/卷/网络/Sandbox 反查为 0。 |
-| Native metadata 来源 | `NativeAotRuntimeHints` 的 record hint 来自 GraalVM tracing agent 在 JVM host lane 的实测采集（`evidence/agent-metadata-r5`），只注册 `INVOKE_PUBLIC_METHODS` + `INVOKE_PUBLIC_CONSTRUCTORS`，无包级放行；其中请求侧 record 属防御性注册，后续 host run 证明冗余即可裁剪。 |
-| Native 专属限制 | `native-aot` 禁用 Tomcat platform-MBean metrics；普通 JVM 行为不变。`/ready` 需鉴权（匿名访问返回 401）；Linux/macOS 未验证。 |
-| 构建 envelope | builder heap 8 GiB、单 worker、Maven heap 512 MiB、deadline 2700 秒、H: 空闲至少 20 GiB；supervisor 强制磁盘保留线。 |
+| OS 与架构 | Windows 11 Pro x64（10.0.26300），当前唯一选择并实测的 builder 平台；Linux/macOS 未验证。|
+| GraalVM | Community Edition 25.4.4.1.1 / JDK 25.0.4.1.1，portable、进程级配置。|
+| Native 编译前置 | Visual Studio 18 Community、MSVC 14.51.36231、Windows SDK 10.0.26100.0；`cl.exe`、`link.exe`、Windows headers 与 UCRT libraries 存在，且较早代码版本曾成功生成 full CP executable。|
+| NativeTest 组件探针 | 选择性 Native Image probe 四项通过：JWT round-trip、AuthResponse JSON、ConfigDomainSchema、PDFBox。|
+| Full CP host lane | **已验收（2026-10-31）**：隔离栈上 `--jar-mode=native --batch=native-compat` 为 2 passed / 1 skipped / 0 failed（`journey-a` + `-native-config-schema`）；覆盖 provider connection、CP→Agent chat、`write_file` 审批、SSE 终态、消息读回、checkpoint capture、Runtime MCP 与 channel handshake（`channel_connected` + `heartbeat: suppressed`），teardown 后容器/卷/网络/Sandbox 反查为 0。|
+| Native metadata 来源 | `NativeAotRuntimeHints` 的 record hint 来自 GraalVM tracing agent 在 JVM host lane 的实测采集（`evidence/agent-metadata-r5`），只注册 `INVOKE_PUBLIC_METHODS` + `INVOKE_PUBLIC_CONSTRUCTORS`，无包级放行；其中请求侧 record 属防御性注册，后续 host run 证明冗余即可裁剪。|
+| Native 专属限制 | `native-aot` 禁用 Tomcat platform-MBean metrics；普通 JVM 行为不变。`/ready` 需鉴权（匿名访问返回 401）；Linux/macOS 未验证。|
+| 构建 envelope | builder heap 8 GiB、单 worker、Maven heap 512 MiB、deadline 2700 秒、H: 空闲至少 20 GiB；supervisor 强制磁盘保留线。|
 
 该矩阵记录本机实测兼容范围，不构成 release 支持承诺。

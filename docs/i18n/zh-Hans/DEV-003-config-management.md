@@ -60,7 +60,7 @@ Session 面是运行时子集，不是所有声明键：
 - `context-templates.*`、`job-policy.*`、`mcp.*` 不进入会话编辑器。
 - `agent-config.defaultParticipants` / `defaultAgentPrincipalId` 是创建期事实，不属于会话运行配置。
 - `model-config.templates` / `connectionDefaultTemplates` / `providerModelBindings` 由模板解析链承接，不属于会话运行参数。
-- `context-templates` 的 `tool_definitions` 组件已删除（task-2231）：它没有 producer、没有生产渲染调用，写回 schema 会被 400 拒绝。
+- `context-templates` 的 `tool_definitions` 组件已删除：它没有 producer、没有生产渲染调用，写回 schema 会被 400 拒绝。
 
 ### 1.2 工作区配置走工作区作用域路由
 
@@ -167,10 +167,10 @@ secret 值在任何角色、任何参数下都不回显。
 
 | 域 | 内容 |
 |---|---|
-| `model-config` | Provider profile、默认身份、模型参数与模板绑定（task-1411 合并域） |
+| `model-config` | Provider profile、默认身份、模型参数与模板绑定（ 合并域） |
 | `pricing` | 每 MTok 的输入、输出价格 |
 | `approval-policy` | mode 与 askActionClasses |
-| `agent-config` | run 并发、超时、工具输出上限与指令（task-1411 合并域） |
+| `agent-config` | run 并发、超时、工具输出上限与指令（ 合并域） |
 | `agent-profile` | 用户显示的 Agent 名称 |
 | `context-templates` | 上下文模板修订 |
 | `embedding` | Embedding profile |

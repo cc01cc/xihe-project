@@ -1,9 +1,9 @@
 # Workspace 任务板语义（Task Board Semantics）
 
-> 契约状态：`active`（由 PLAN-0686 M0 T0.3 冻结，2026-11-07）；实现状态：`unimplemented`（M1 实施；建表 V134 在 PLAN-0689 V133 之后）；Profile：`workspace/lifecycle/protocol`；Owner：CP 任务板（durable record + API）；来源：PLAN-0686；更新：2026-11-07。
+> 契约状态：`active`（由冻结，2026-11-07）；实现状态：`unimplemented`（M1 实施；建表 V134 在 V133 之后）；Profile：`workspace/lifecycle/protocol`；Owner：CP 任务板（durable record + API）；来源：；更新：2026-11-07。
 > 消费者：CP 任务板 API/durable record、UI 任务板、Agent workspace 工具（后续）、Security（`WORKSPACE_TASK_READ`/`WORKSPACE_TASK_WRITE` 原子与默认授予集）。
 
-本文件是 workspace 级任务板的唯一权威；PLAN-0686 M1 实施不得自行改语义。
+本文件是 workspace 级任务板的唯一权威；实施不得自行改语义。
 
 范围：workspace 级 durable task board；不引入 session/run，不接死表 `task_plans`/`task_items`。
 
@@ -72,7 +72,7 @@ CREATE INDEX idx_workspace_task_deps_blocked_by ON workspace_task_deps (blocked_
 ```
 
 - 同 workspace 仅 service 校验；DB 只保证 FK/PK/自依赖（判据见 [`conflict-and-cycle`](#conflict-and-cycle)）。V134 只建两表；无对死表 FK。
-- `revision` 变更（含 `blocked_by` 增删）统一 CAS +1；**迁移（V134）前置 = PLAN-0689 `V133` 已落**，未落不抢号。
+- `revision` 变更（含 `blocked_by` 增删）统一 CAS +1；**迁移（V134）前置 = `V133` 已落**，未落不抢号。
 - 无 `session_id`/`run_id`；所有新 G6 文件 `rg` 0 命中。
 
 ## 3. 状态转移
@@ -112,11 +112,11 @@ CREATE INDEX idx_workspace_task_deps_blocked_by ON workspace_task_deps (blocked_
 | AGENT_DELEGATOR / AGENT_USER | — | — |
 
 - `scope_class=both`；不进 `READ_TOOLS/WRITE_TOOLS`；授权只 `holdsActionAtom` + workspace 上下文，禁止角色名特判。
-- 29→31 同批：`builtinActionClasses()`、`ACTION_ATOM_NAMES`、`SkillReadFaceTest:32`、`P0ManagementAtomSeedMigrationTest:174`；新增 `WorkspaceTaskDefaultSetTest` 锁 6 个 workspace 格。
+- 29→31 同批：`builtinActionClasses`、`ACTION_ATOM_NAMES`、`SkillReadFaceTest:32`、`P0ManagementAtomSeedMigrationTest:174`；新增 `WorkspaceTaskDefaultSetTest` 锁 6 个 workspace 格。
 - `authorization_atom_hit` detail：`atom/grant_source/workspace_id/task_id`；动作审计：`workspace_task_created|updated|deleted|claimed|released|reassigned|completed|reopened`；`changed_fields` create/delete=`*`、update=实际字段名。
 
 ## 6. API / SSE / 分页
-- 路由：`GET/POST /api/v1/workspaces/{workspaceId}/tasks`；`GET/PATCH/DELETE .../{taskId}`；`POST .../{taskId}/claim|release|reassign|complete`；camelCase。
+- 路由：`GET/POST /api/v1/workspaces/{workspaceId}/tasks`；`GET/PATCH/DELETE.../{taskId}`；`POST.../{taskId}/claim|release|reassign|complete`；camelCase。
 - 视图：`{id, workspaceId, subject, description, status, ownerUserId, writeScopes, blockedBy, blocked, revision, createdAt, updatedAt}`；`ownerUserId` 可空；`blockedBy` 为任务 id 数组；PATCH 只改 subject/description/writeScopes/blockedBy/status（blockedBy 全量替换），owner 只走 action；无 session/run。
 - 列表：`?after=<opaque>&limit=<1..200>`，默认 50；排序 `created_at DESC, id DESC`；`after` 为上一页末条的不透明 cursor；响应 `{items, nextCursor}`。
 - `snapshot_required`：从空 cursor 逐页拉取，单页 ≤200，累计 ≤500；超过 500 停止并提示截断。

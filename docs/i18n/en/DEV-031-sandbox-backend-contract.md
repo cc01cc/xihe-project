@@ -10,9 +10,9 @@ created: 2026-09-15
 
 # DEV-031: Sandbox Backend Contract
 
-> For Runtime developers and backend-swap evaluations: the `SandboxBackend` required interface (verbs plus the capability query), capability declaration, and cross-backend semantic constraints (§1–5); the three-tier mapping for long-running stdio MCP (§6); and the Docker backend status map (§7). Capability snapshots also distinguish stable backend identity, maturity, Runtime/execution platforms, and provider version. Design principles live in the `sandbox-backend-abstraction` skill; the leak audit record is in PLAN-0329.
+> For Runtime developers and backend-swap evaluations: the `SandboxBackend` required interface (verbs plus the capability query), capability declaration, and cross-backend semantic constraints (§1–5); the three-tier mapping for long-running stdio MCP (§6); and the Docker backend status map (§7). Capability snapshots also distinguish stable backend identity, maturity, Runtime/execution platforms, and provider version. Design principles live in the `sandbox-backend-abstraction` skill; the leak audit record is in.
 
-> PLAN-0389 Workspace/Sandbox proposed SPEC only cites this contract's capability/fail-closed semantics; it does not treat the current Docker implementation as Windows MXC/host evidence.
+> Workspace/Sandbox proposed SPEC only cites this contract's capability/fail-closed semantics; it does not treat the current Docker implementation as Windows MXC/host evidence.
 
 ## Runtime ExecutionRoot and Backend Policy
 
@@ -22,7 +22,7 @@ The Runtime's unified execution abstraction uses `ExecutionRoot`/`ExecutionRoots
 - The Runtime side owns root/path preflight, capability, policy assembly, worker lifecycle and audit; the execution backend only receives the translated policy.
 - MXC maps ExecutionRoots to `readwritePaths`/`readonlyPaths`; Docker maps them to mounts; Host only performs path guards and must not claim process-level isolation.
 - `ExecutionRoot` and host absolute paths must not leak into the Agent/UI public contract; expose capability/availability summaries (permission-trimmed responses) and workspace-relative paths instead.
-- In v1 a cross-ExecutionRoot `move/copy` returns `UNSUPPORTED`; long-running watchers, PDF transforms and the Docker file worker are owned by BL-62, the follow-up transform plan and PLAN-0380 respectively.
+- In v1 a cross-ExecutionRoot `move/copy` returns `UNSUPPORTED`; long-running watchers, PDF transforms and the Docker file worker are owned by, the follow-up transform plan and respectively.
 ## 1. Scope and Boundaries
 
 - The contract describes *how upper layers request an execution environment*; Docker, port publishing, and in-sandbox HTTP never cross this layer.
@@ -42,7 +42,7 @@ The Runtime's unified execution abstraction uses `ExecutionRoot`/`ExecutionRoots
 | `ensure(spec) -> handle` | Ensure the execution environment exists and return a handle (provision: create or activate the execution environment; idempotent: repeated calls yield the same result) | Rebuildable; rebuild/destroy MUST NOT delete WorkspaceStorage; an unsatisfiable spec fails closed (refuse rather than allow) instead of substituting local defaults |
 | `destroy(handle)` | Destroy the execution entity (container/VM/process tree) | Repeatable; failures must be distinguishable (`cleanup_failed`) and never masked by exit code 0 |
 | `execute(op) -> result` | Operation-scoped execution: explicit argv/cwd/env; streaming output; cancellable; timeout and exit code | Bounded and cancellable; no implicit shell state |
-| `capabilities() -> map` | Capability query: returns declared support and measured results (defined in §3) | Required on every backend; calling an undeclared capability returns `UNSUPPORTED` |
+| `capabilities -> map` | Capability query: returns declared support and measured results (defined in §3) | Required on every backend; calling an undeclared capability returns `UNSUPPORTED` |
 
 Rule: if an interface can only raise "unsupported" on some backend, it cannot be required — demote it to that backend's capability declaration.
 
@@ -115,7 +115,7 @@ The identity portion of a capability snapshot includes at least:
    - sync: a copy is pushed in and synced back to workspace storage, with delay and conflict handling;
     - copy: one transfer in and out; simplest, slowest.
 When the sandbox files and workspace storage diverge, workspace storage wins. `windows-host/unrestricted` is an explicit host execution mode, not a constrained sandbox; it uses the same WorkspaceStorage root but does not provide workspace-outside write protection.
-6. **No implementation fields on the wire**: Runtime implementation fields (`pid`, `wrapperPid`, `policyPath`, `mxcTier`, ...) stay inside the runtime and local logs and **must not be passed through to the API**; CP/API views must filter internal and sensitive fields explicitly (through an allowlist, not by "remembering to delete").
+6. **No implementation fields on the wire**: Runtime implementation fields (`pid`, `wrapperPid`, `policyPath`, `mxcTier`, ...) stay inside the runtime and local logs and**must not be passed through to the API**; CP/API views must filter internal and sensitive fields explicitly (through an allowlist, not by "remembering to delete").
 7. **Runtime env is resolved above the execution layer; the backend receives explicit keys and values**:
    CP resolves the Job's effective env from the instance allowlist, the workspace declaration
    and the Job overrides, then sends it explicitly. An execution backend must never read the
@@ -139,7 +139,7 @@ When the sandbox files and workspace storage diverge, workspace storage wins. `w
 > These server processes need the files and environment of the execution environment they live in.
 > The current implementation selects a lane by `executionMode` (`mcp_session.rs`):
 > `windows-host` / `windows-mxc` start a host child process; the `docker` lane is retired and fails
-> explicitly instead of falling back to the host (D-1983).
+> explicitly instead of falling back to the host.
 > "Three tiers" below means the support level the contract defines for such long-running processes.
 
 | Tier | Condition | Behavior |
@@ -151,7 +151,7 @@ When the sandbox files and workspace storage diverge, workspace storage wins. `w
 Status: the stdio MCP host-child carrier is live (`windows-host` / `windows-mxc`, `McpExecutionLane`).
 The Docker `exec attach` lane is retired and is not a current product path.
 Driven interactive PTY is a separate capability and is wired through the `terminal_*` face
-(D-1985, `task-1726`): MXC `spawn_in_container_with_pty` on an IsolationSession sandbox.
+(``): MXC `spawn_in_container_with_pty` on an IsolationSession sandbox.
 The `mxc-sdk-isolation-session` Cargo feature is required; without it the face fails closed.
 A one-shot execution must never pretend to be a long-lived terminal.
 
@@ -164,17 +164,17 @@ A one-shot execution must never pretend to be a long-lived terminal.
 | `session` | host-child session (`mcp_session.rs`, `windows-host` / `windows-mxc`); Docker lane retired | PTY is a separate IsolationSession face (`terminal_*`) |
 | `endpoint(port)` | no published port (the former 39001 publish scheme is retired) | "Vestigial" |
 | `network(policy)` | `network_mode` none/bridge + proxy env | Below-seam implementation |
-| Snapshot/rollback | Not in the sandbox layer (belongs to the workspace file-change layer, owned by PLAN-0328) | Kept separate from the execution entity |
-| Runtime env | Contract fixed (task-1663); host declaration/injection lands in task-1664; MXC in task-1665 | The frozen Docker path ignores env |
+| Snapshot/rollback | Not in the sandbox layer (belongs to the workspace file-change layer, owned by ) | Kept separate from the execution entity |
+| Runtime env | Contract fixed; host declaration/injection lands in; MXC in | The frozen Docker path ignores env |
 
-Current backend direction: PLAN-0379 owns `windows-mxc`, reported with `maturity: "experimental"`;
+Current backend direction: owns `windows-mxc`, reported with `maturity: "experimental"`;
 `windows-host/unrestricted` is an explicitly user-selected host-execution fallback and does not claim
 workspace-outside write protection; `docker` remains the stable backend identity, while the Docker
-volume/guard line is deferred by PLAN-0377/0380.
-All three share `contractVersion: "v1"`; consumers branch on `available/reason` and execution mode,
+volume/guard line is deferred by.
+All three share `contractVersion: "v1"`; consumers branch on `available/reason` and execution mode
 while platform/provider versions remain diagnostics, not on backend-specific transport names.
 
-MXC has two capabilities that must not be conflated (D-1984):
+MXC has two capabilities that must not be conflated:
 
 - `ProcessContainer` + `readwritePaths`/`readonlyPaths` is path-prefix authorization.
 - `IsolationSession` provisions a separate Windows agent user and Windows session per run, rejects all
@@ -184,9 +184,9 @@ MXC has two capabilities that must not be conflated (D-1984):
   per-XH-member file boundary.
 - Path/write conflict detection belongs to the agent/CP orchestration layer, not the sandbox.
 
-`docker` is not retired but is **currently unavailable**: it remains the only execution backend for `managed_import` (backend identity kept, code not deleted), yet PLAN-0618 (user ruling, 2026-11-01) **freezes it completely** — product surface (create/execute/chat), test surface and defaults are frozen together, CP fails closed with `503/409 BACKEND_DISABLED`, and there is no silent fallback to the host. Unfreezing restores the previous behaviour (set `XIHE_WORKSPACE_DOCKER_BACKEND` and re-enable the frozen test group; see [DEV-018 (zh)](../zh-Hans/DEV-018-known-issues.md) "docker backend freeze scope"). See USER-001 §2.6 for the user-facing entry (creating direct-attach workspaces, mounting existing directories, MXC vs host capability/risk, and the non-convertibility of managed workspaces).
+`docker` is not retired but is **currently unavailable**: it remains the only execution backend for `managed_import` (backend identity kept, code not deleted), yet (user ruling, 2026-11-01)**freezes it completely** — product surface (create/execute/chat), test surface and defaults are frozen together, CP fails closed with `503/409 BACKEND_DISABLED`, and there is no silent fallback to the host. Unfreezing restores the previous behaviour (set `XIHE_WORKSPACE_DOCKER_BACKEND` and re-enable the frozen test group; see [DEV-018 (zh)](../zh-Hans/DEV-018-known-issues.md) "docker backend freeze scope"). See USER-001 §2.6 for the user-facing entry (creating direct-attach workspaces, mounting existing directories, MXC vs host capability/risk, and the non-convertibility of managed workspaces).
 
 ## 8. Change Rules
 
 - The contract evolves by adding capabilities, never by introducing backend-name branches; once frozen, changes must be recorded as a supersede entry in the owning PLAN.
-- New backends implement the contract plus `capabilities()`; consumers branch on capabilities and fail with `UNSUPPORTED` where support is missing.
+- New backends implement the contract plus `capabilities`; consumers branch on capabilities and fail with `UNSUPPORTED` where support is missing.

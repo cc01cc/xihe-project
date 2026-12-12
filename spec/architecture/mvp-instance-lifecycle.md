@@ -2,7 +2,7 @@
 
 > 契约状态：`active`；实现状态：`partial`。
 > Owner：launcher/manager；消费者：CP、installer、UI、support bundle。
-> 来源：D-2000/D-2001；基线：A03 `b08af07ec`；更新：2026-12-08。
+> 来源：；基线：A03 `b08af07ec`；更新：2026-12-08。
 > 本文只冻结实例身份、cache、backup-v1、升级失败和边界；实现细节由各实施卡承担。
 > 跨域持久状态、所有权、失败与兼容性矩阵见 [mvp-state-ownership.md](mvp-state-ownership.md)。
 
@@ -16,14 +16,14 @@
 
 ## 1.1 Manifest 分层
 
-- `instance.json` 只放部署拓扑：`schemaVersion`、`instanceId`、`purpose`、
+- `instance.json` 只放部署拓扑：`schemaVersion`、`instanceId`、`purpose`
   `description`、`dataRoot`、`versions`、`ports`、`storageRoots`、`labels`、`notes`。
 - `manager` SQLite 保存 `displayName`、`autoStart`、`desiredState`、`lastExit`。
 - `runtime.json` 保存健康、实际端口和进程读数；不写入 manifest。
 - 密码、密钥和 token 保存到 OS secret store；manifest 不存明文。
 - `instance.schema.json` 是字段说明与校验唯一来源；
   `additionalProperties=false`，未知键报错，未来扩展通过 `schemaVersion` 升级。
-- WebUI 通过 typed API 写入；使用 revision/ETag、临时文件 + fsync + 原子 replace、
+- WebUI 通过 typed API 写入；使用 revision/ETag、临时文件 + fsync + 原子 replace
   `.bak`、canonical JSON（2 空格、LF、UTF-8 no BOM、稳定键序、尾随换行）。
 - JSON 路径统一序列化为 `/`，读取时兼容 `\` 并内部规范化。
 
@@ -40,7 +40,7 @@
 - 物理目录按 `{app,pgsql,node,mxc}/<version>` 并列保存多个版本。
 - 实例 manifest 固定 `appVersion`、`pgVersion`、`nodeVersion`、`mxcVersion`。
 - `dbSchemaVersion` 当前由 manager 状态与 backup-v1 manifest 记录，不在 `instance.json`；
-  是否把它加入 manifest 仍待 D-2000/D-2001 口径收口（见 `mvp-state-ownership.md` OPEN-01）。
+  是否把它加入 manifest 仍待口径收口（见 `mvp-state-ownership.md` OPEN-01）。
 - 活跃实例只能使用 manifest 指向的当前 app/PG 版本。
 - 不同 app/PG 版本的实例不得同时运行；启动探测发现版本混跑必须拒绝。
 - 旧版本目录可以保留；删除必须扫描实例引用，不能被实例内进程直接删除。

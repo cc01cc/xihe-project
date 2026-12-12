@@ -1,6 +1,6 @@
 # Tool Result entityRefs Contract Delta
 
-Status: backend contract slice for task-1806.
+Status: backend contract slice for.
 
 This file is the delta for the existing tool-result observation contract.
 It does not modify `spec/protocol/http/openapi.yaml` or generated UI types.
@@ -79,7 +79,7 @@ The backend persistence path is wired end to end:
 - `Message.toolCalls` remains a JSON text projection, so no table migration is needed for this
   additive field.
 
-Numeric result fields such as `refs` remain inside the bounded `result` text. The live SSE frame,
+Numeric result fields such as `refs` remain inside the bounded `result` text. The live SSE frame
 durable `tool.result`, and refreshed message `toolCalls` therefore carry the same normalized shape.
 
 ## OpenAPI Delta

@@ -5,7 +5,7 @@
 > Profile：`architecture`
 > Owner：UI owner
 > 消费者：Workspace feature、Sidebar/Auth shell integration、SessionStore/CP、UI tests、后续 UI PLAN
-> 来源：PLAN-0472（workspace plan）；M0 owner/import inventory 见该计划 evidence
+> 来源：（workspace plan）；M0 owner/import inventory 见该计划 evidence
 > 更新日期：2026-10-10
 
 ## 范围
@@ -28,10 +28,10 @@
 
 | 术语 | 约定 |
 |---|---|
-| Feature | 按一个用户可识别能力聚合、拥有其私有页面/组件/状态适配器/测试的模块；它不因此取得其他域的状态或 wire contract 所有权。 |
-| Feature-private code | 只被该 feature 使用、且语义归该 feature 的 UI 实现；默认放入该 feature 目录。 |
-| Shared code | 由多个 feature 使用或属于跨层/wire contract 的实现；只有在有真实多个消费者时才进入 shared，不作为未分类文件的默认落点。 |
-| Composition root | 路由页面可组合其他 feature 的公开组件和公开 props/events；不得直接依赖其他 feature 的私有 store/composable。 |
+| Feature | 按一个用户可识别能力聚合、拥有其私有页面/组件/状态适配器/测试的模块；它不因此取得其他域的状态或 wire contract 所有权。|
+| Feature-private code | 只被该 feature 使用、且语义归该 feature 的 UI 实现；默认放入该 feature 目录。|
+| Shared code | 由多个 feature 使用或属于跨层/wire contract 的实现；只有在有真实多个消费者时才进入 shared，不作为未分类文件的默认落点。|
+| Composition root | 路由页面可组合其他 feature 的公开组件和公开 props/events；不得直接依赖其他 feature 的私有 store/composable。|
 
 ## Workspace 目标目录
 
@@ -73,7 +73,7 @@ src/
   router/                            # URL/name mapping
 ```
 
-`src/features/workspace/` 收纳 Workspace pages/store/components 和其 Chat 子能力。ChatStore 是 Session-keyed 本地 UI cache，不拥有 Session/Message canonical data；SessionStore/CP lifecycle 仍留 shared/domain owner。精确 source-to-target manifest 由 PLAN-0472 M1 维护；每个迁移批次开工前必须按当前 imports 重核。
+`src/features/workspace/` 收纳 Workspace pages/store/components 和其 Chat 子能力。ChatStore 是 Session-keyed 本地 UI cache，不拥有 Session/Message canonical data；SessionStore/CP lifecycle 仍留 shared/domain owner。精确 source-to-target manifest 由维护；每个迁移批次开工前必须按当前 imports 重核。
 
 本计划中下列文件留在当前 shared/owner 目录：`composables/api.ts`、`types/index.ts`、`services/chatTransport.ts`、`stores/session.ts`、`stores/auth.ts`、全局 `i18n/index.ts`、`router/index.ts` 和 `e2e/**`。AuthStore 只可调用 `features/workspace/chat/lifecycle.ts` 的 cache-cleanup public action；Sidebar 只通过 public SessionList component 组合 Chat UI。只有获批文件移动确有需要时才更新其 importers。
 
@@ -98,7 +98,7 @@ src/
 
 ## 迁移与恢复
 
-PLAN-0472 按独立批次迁移代码：(1) Workspace pages 与 router lazy imports；(2) Workspace components/store/file adapters；(3) Chat UI components/ChatStore/Chat stream/parser/tests；(4) Sidebar SessionList 与 Auth user-switch cleanup public entry；(5) DEV/AGENTS/SPEC index 同步。每批通过 scoped static/unit checks 后再开始下一批。
+ 按独立批次迁移代码：(1) Workspace pages 与 router lazy imports；(2) Workspace components/store/file adapters；(3) Chat UI components/ChatStore/Chat stream/parser/tests；(4) Sidebar SessionList 与 Auth user-switch cleanup public entry；(5) DEV/AGENTS/SPEC index 同步。每批通过 scoped static/unit checks 后再开始下一批。
 
 若某批失败，只停止该批；将该批已移动/imported paths 恢复至最后一个集成状态，保留此前已验证批次并重跑本批检查。本计划无持久化数据迁移，也不新增 API compatibility bridge。
 

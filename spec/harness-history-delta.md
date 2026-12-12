@@ -1,6 +1,6 @@
 # Harness History Import API Delta
 
-Status: proposed backend contract slice for task-1819/task-1839.
+Status: proposed backend contract slice for /.
 Scope: minimal generic slice only; the versioned-domain target is defined in
 `spec/files/harness-history-import.md` and is not implemented here.
 
@@ -60,17 +60,17 @@ The endpoint requires `action:WRITE_WORKSPACE_CONTENT` in the current workspace.
 }
 ```
 
-`SessionOutcome.status` is one of `IMPORTED`, `WOULD_IMPORT`, `SKIPPED`,
+`SessionOutcome.status` is one of `IMPORTED`, `WOULD_IMPORT`, `SKIPPED`
 `WOULD_SKIP`, or `FAILED`.
 
-`ImportIssue.code` values currently include `SOURCE_LIST_FAILED`,
-`SESSION_SCAN_LIMIT`, `SESSION_IMPORT_FAILED`, `EVENT_INVALID`,
-`EVENT_CONTENT_LIMIT`, `EVENT_SCAN_LIMIT`, `ATTACHMENT_INVALID`,
+`ImportIssue.code` values currently include `SOURCE_LIST_FAILED`
+`SESSION_SCAN_LIMIT`, `SESSION_IMPORT_FAILED`, `EVENT_INVALID`
+`EVENT_CONTENT_LIMIT`, `EVENT_SCAN_LIMIT`, `ATTACHMENT_INVALID`
 `ATTACHMENT_SCAN_LIMIT`, `ATTACHMENT_FILE_REJECTED`, and
-`ATTACHMENT_FILE_IGNORED`, `ATTACHMENT_QUOTA_EXCEEDED`,
-`EVENT_BLOB_UNAVAILABLE`, `EVENT_BLOB_QUOTA_EXCEEDED`, `EVENT_BLOB_FAILED`,
+`ATTACHMENT_FILE_IGNORED`, `ATTACHMENT_QUOTA_EXCEEDED`
+`EVENT_BLOB_UNAVAILABLE`, `EVENT_BLOB_QUOTA_EXCEEDED`, `EVENT_BLOB_FAILED`
 `EVENT_BLOB_DISCARD_FAILED`, and `ATTACHMENT_QUOTA_CHECK_FAILED`.
-Issue entries never contain message body,
+Issue entries never contain message body
 attachment bytes, credentials, or absolute source paths.
 
 Adapter availability is explicit:

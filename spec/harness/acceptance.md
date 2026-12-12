@@ -2,10 +2,9 @@
 
 > 契约状态：`proposed`
 > 验收状态：`partial`
-> 来源：task-1887
 > 更新：2026-12-04
 
-本文件定义 task-1887 的独立只读验收边界。验收只证明外部历史导入、版本探测、
+本文件定义的独立只读验收边界。验收只证明外部历史导入、版本探测
 版本化投影与 raw replay 不会写入 XH 原生状态，不把最小切片表述为完整历史导入。
 
 ## 验收矩阵
@@ -41,7 +40,7 @@ HarnessReplayControllerTest
 
 ```powershell
 cd H:\zeogit\one\A03-xihe\packages\control-plane
-& ../../scripts/cp-mvn.ps1 -TargetDir G:/zeotmp/task-1887 -o -q test "-Dtest=HarnessReadOnlyAcceptancePostgresTest,HarnessRawSnapshotPostgresTest,HarnessReplayControllerTest"
+& ../../scripts/cp-mvn.ps1 -TargetDir G:/zeotmp/ -o -q test "-Dtest=HarnessReadOnlyAcceptancePostgresTest,HarnessRawSnapshotPostgresTest,HarnessReplayControllerTest"
 ```
 
 Docker 不可用时类会被跳过；跳过不等于通过。真实 PG 读数必须来自
@@ -49,17 +48,17 @@ Testcontainers + Flyway 迁移后的数据库，不得用内存 store 冒充。
 
 ## 证据边界
 
-- 真实 PG 用例使用 CP `JdbcHarnessHistoryStore`、`JdbcHarnessIngressStore`、
+- 真实 PG 用例使用 CP `JdbcHarnessHistoryStore`、`JdbcHarnessIngressStore`
   `JdbcHarnessDomainStore`、`JdbcHarnessRawSnapshotStore` 与 `FileStorageService`。
 - DSH fixture 只构造源文件，不写宿主真实 harness 目录。
 - raw replay 删除投影后从 CP-owned raw snapshot 重建，不访问源目录。
 - 搜索结果无正文组件；正文只能经显式 `read` 获取。
 - 当前测试不宣称 Agent 上下文已完成：未发现自动注入 seam，端到端上下文属于
-  task-1840。
+  。
 
 ## 未闭合项
 
-- 同一 harness 的两个格式版本并存尚未可验收：当前 DSH adapter 只声明 v4，
+- 同一 harness 的两个格式版本并存尚未可验收：当前 DSH adapter 只声明 v4
   store 只有 `harness_dsh_v4_*`。v5 探测按契约 fail closed，但“新版本域与旧版本域
   并存且旧域只读”需要先有 v5 域，不能由 v4 测试替代。
 - 未显式 search/read 的 Agent 上下文注入无法在 CP 内做端到端断言，因为当前没有

@@ -3,9 +3,9 @@
 > 契约状态：`active`；实现状态：`partial`。
 > Profile：`architecture`；Owner：XH 跨边界 owner；各资源 owner 见 §3–§4。
 > 消费者：launcher/manager、CP、Runtime、Agent、UI、support bundle、发布审查者。
-> 来源：task-1835；D-1999/D-2000/D-2001/D-2023；基线 A03 `b08af07ec` / one `2e4516acc`；更新 2026-12-08。
+> 来源：；；基线 A03 `b08af07ec` / one `2e4516acc`；更新 2026-12-08。
 > 本文冻结跨域状态、所有权、失败、兼容与发布门；字段级定义仍以
-> `persistence-manifest.json`、`files/blob-storage.md`、`mvp-instance-lifecycle.md`、
+> `persistence-manifest.json`、`files/blob-storage.md`、`mvp-instance-lifecycle.md`
 > `runtime-topology.md` 为准。本文取代 2026-12-04 plan-inventory 中的矩阵表，后者只保留审查历史。
 
 ## 1. 范围与非目标
@@ -149,15 +149,15 @@ S08 的 `runtime-state` 子项以 `device.rs`、`job-output` 和 `ws_file_handle
 
 | 失败 | 必须行为 | 不得行为 | 验证 owner |
 | --- | --- | --- | --- |
-| 磁盘满 | 写入前检查；staging 失败；返回稳定错误 | committed DB 行指向缺失字节 | task-1818/1828 |
-| 端口冲突 | 启动前探测；拒绝本实例启动 | 静默漂移到其他实例端口 | task-1825 |
-| DB 损坏 | 拒绝 ready；进入 failed/degraded；保留诊断 | 自动 `initdb` 覆盖现有 cluster | task-1828 |
-| 半写入 | Blob 原子 move；DB 事务；manifest 原子写 | 写一半后标记成功 | task-1818/1825 |
-| 并发启动 | `launcher.lock` + 端口探测；一个成功 | 两个 launcher 同时写 runtime.json | task-1825 |
-| 版本混跑 | 活跃实例只允许当前 app/PG；清单不一致拒绝 | 不同 app/PG 版本实例同时运行 | task-1829/D-2000 |
-| 共享 cache 删除 | 扫描实例引用；有引用拒绝 | 实例 admin 直接删共享版本 | task-1829 |
-| secrets 缺失/ACL 失效 | 启动前命名拒绝；不生成开发默认密钥 | 静默使用默认密钥 | task-1825 |
-| 备份/恢复并发 | 实例锁 + DB/文件一致性检查 | 在线覆盖正在写入的实例 | task-1828 |
+| 磁盘满 | 写入前检查；staging 失败；返回稳定错误 | committed DB 行指向缺失字节 | /1828 |
+| 端口冲突 | 启动前探测；拒绝本实例启动 | 静默漂移到其他实例端口 | |
+| DB 损坏 | 拒绝 ready；进入 failed/degraded；保留诊断 | 自动 `initdb` 覆盖现有 cluster | |
+| 半写入 | Blob 原子 move；DB 事务；manifest 原子写 | 写一半后标记成功 | /1825 |
+| 并发启动 | `launcher.lock` + 端口探测；一个成功 | 两个 launcher 同时写 runtime.json | |
+| 版本混跑 | 活跃实例只允许当前 app/PG；清单不一致拒绝 | 不同 app/PG 版本实例同时运行 | / |
+| 共享 cache 删除 | 扫描实例引用；有引用拒绝 | 实例 admin 直接删共享版本 | |
+| secrets 缺失/ACL 失效 | 启动前命名拒绝；不生成开发默认密钥 | 静默使用默认密钥 | |
+| 备份/恢复并发 | 实例锁 + DB/文件一致性检查 | 在线覆盖正在写入的实例 | |
 | manager schema 漂移 | 检测 `user_version`；拒绝未知结构 | 用 `IF NOT EXISTS` 静默沿用旧表 | OPEN-03 |
 
 ## 6. 兼容性矩阵
@@ -165,7 +165,7 @@ S08 的 `runtime-state` 子项以 `device.rs`、`job-output` 和 `ws_file_handle
 | 面 | 当前契约 | 版本/迁移 | 回滚 | Owner | 状态 |
 | --- | --- | --- | --- | --- | --- |
 | HTTP API | `/api/v1`；service `/internal/v1` | 不兼容变更走新路径/新契约 | 新端点重生成；不保留双面 | CP API | `partial` |
-| OpenAPI/UI types | OpenAPI 为 SSOT；生成物同 HEAD | task-2009 单写手合并 delta | 重新生成；禁止手改 | CP/UI contract | `partial`：delta |
+| OpenAPI/UI types | OpenAPI 为 SSOT；生成物同 HEAD | 单写手合并 delta | 重新生成；禁止手改 | CP/UI contract | `partial`：delta |
 | SSE/WS | durable state 权威；事件是 hint | `schemaVersion=1`；用户通道无 replay | 断线按 durable state 重建 | CP event | `partial` |
 | MCP | stateless gateway；不签发 `mcp-session-id` | Runtime `rmcp`；协议头按当前版本 | 不引入有 session client | CP MCP/Runtime | `partial` |
 | Instance manifest | `schemaVersion=1`；UUID；未知键拒绝 | 升级显式改 manifest | 恢复旧 manifest + backup-v1 | launcher | `partial` |
@@ -179,19 +179,19 @@ S08 的 `runtime-state` 子项以 `device.rs`、`job-output` 和 `ws_file_handle
 
 | ID | 事项 | 状态 | 依据 | 实现/验证 | 已裁边界 |
 | --- | --- | --- | --- | --- | --- |
-| ARCH-01 | Runtime cache 版本策略 | `effective` | D-2000 | task-1825/1829 | 物理多版本；活跃实例固定当前 app/PG |
-| ARCH-02 | 备份封套与恢复语义 | `effective` | D-2000 | task-1828 | backup-v1；默认无 secrets；保留 3 份；同版本空/停止 |
-| ARCH-03 | DB 回滚语义 | `effective` | D-2000 | task-1822/1828 | 不做 down migration；失败只从同版本备份恢复 |
-| ARCH-04 | 实例身份映射 | `effective` | D-2000 | task-1825/1829 | launcher 生成 UUID；CP 只消费；不是安全主体 |
-| ARCH-05 | 安装/卸载保留策略 | `effective` | D-2000/D-2001 | task-1828 | 卸载默认保留数据；按实例删除 |
-| ARCH-06 | 文件授权边界 | `effective` | D-2000/FILE-001 | task-1818 | principal/workspace 授权；不跨实例共享 |
-| ARCH-07 | Provider 本地/私网边界 | `effective` | D-2000 | task-1833/1821 | local/private 显式 allowlist；metadata/link-local 拒绝 |
-| ARCH-08 | Harness 落库边界 | `effective` | D-2000 | V243–V258/V285 | 不伪装原生 session/message；15 表已落库 |
-| ARCH-09 | Candidate 实例边界 | `effective` | D-2000 | task-1825/1828 | 只可创建/快照启动；不自晋升、不共享可写 |
-| ARCH-10 | 工作根四轴分离 | `effective` | D-2023 | V286/task-2088 | 默认根、Session 覆盖、Run 快照、权限根集分离 |
-| ARCH-11 | 用户身份与实例边界 | `effective` | D-1999/D-2000/D-1984 | MULTIUSER | 每实例 users；无跨实例 SSO；principal ≠ OS account |
-| ARCH-12 | Scratchpad 多记事簿 | `effective` | task-2205 | V294/task-2205 | 每主体一个容器 + 多本独立记事簿；归档可恢复 |
-| OPEN-01 | `dbSchemaVersion` 是否进入 `instance.json` | `blocked_by decision` | D-2000/D-2001 口径未完全一致 | 当前在 manager/backup，不在 manifest | 不在本卡自行选默认 |
+| ARCH-01 | Runtime cache 版本策略 | `effective` | | /1829 | 物理多版本；活跃实例固定当前 app/PG |
+| ARCH-02 | 备份封套与恢复语义 | `effective` | | | backup-v1；默认无 secrets；保留 3 份；同版本空/停止 |
+| ARCH-03 | DB 回滚语义 | `effective` | | /1828 | 不做 down migration；失败只从同版本备份恢复 |
+| ARCH-04 | 实例身份映射 | `effective` | | /1829 | launcher 生成 UUID；CP 只消费；不是安全主体 |
+| ARCH-05 | 安装/卸载保留策略 | `effective` | | | 卸载默认保留数据；按实例删除 |
+| ARCH-06 | 文件授权边界 | `effective` | /FILE-001 | | principal/workspace 授权；不跨实例共享 |
+| ARCH-07 | Provider 本地/私网边界 | `effective` | | /1821 | local/private 显式 allowlist；metadata/link-local 拒绝 |
+| ARCH-08 | Harness 落库边界 | `effective` | | V243–V258/V285 | 不伪装原生 session/message；15 表已落库 |
+| ARCH-09 | Candidate 实例边界 | `effective` | | /1828 | 只可创建/快照启动；不自晋升、不共享可写 |
+| ARCH-10 | 工作根四轴分离 | `effective` | | V286/ | 默认根、Session 覆盖、Run 快照、权限根集分离 |
+| ARCH-11 | 用户身份与实例边界 | `effective` | | MULTIUSER | 每实例 users；无跨实例 SSO；principal ≠ OS account |
+| ARCH-12 | Scratchpad 多记事簿 | `effective` | | V294/ | 每主体一个容器 + 多本独立记事簿；归档可恢复 |
+| OPEN-01 | `dbSchemaVersion` 是否进入 `instance.json` | `blocked_by decision` | 口径未完全一致 | 当前在 manager/backup，不在 manifest | 不在本卡自行选默认 |
 | OPEN-02 | `persistence-manifest` 落后 `V286` | `open` | 本文 §2 | `verify.mjs` exit 1 | CP persistence 必须在封板 HEAD 前重建 |
 | OPEN-03 | manager SQLite 无 schema 版本 | `open` | `ManagerState.java` | 需版本/迁移守卫 | manager/launcher owner |
 | OPEN-04 | 文档表数/迁移数陈旧 | `open` | `spec/README.md`、DEV-019 | 需同批刷新 | docs owner |
@@ -205,12 +205,12 @@ S08 的 `runtime-state` 子项以 `device.rs`、`job-output` 和 `ws_file_handle
 | `gate:instance-scope` | `packages/pkg`、CP 配置、Runtime env | 新增 `stack-1`/`xihe_1` 或安装目录级 dataRoot | launcher；测试 fixture 显式 allowlist |
 | `gate:instance-manifest` | `instance.json`/`runtime.json` | 缺 schemaVersion、UUID、路径越界或未知键 | launcher |
 | `gate:shared-write` | pkg/CP/Runtime | 实例写共享 cache/blob/log/pid/payload | manager/installer |
-| `gate:cache-refcount` | cache delete | 未扫描实例引用即删除版本 | task-1829 |
-| `gate:egress` | Agent/Runtime/CP provider 调用 | 私网/回环/metadata 默认放行 | task-1833/security |
-| `gate:durable-idempotency` | trigger/webhook/scheduled action | 无幂等键、超时、attempts/dead-letter | task-1763 |
+| `gate:cache-refcount` | cache delete | 未扫描实例引用即删除版本 | |
+| `gate:egress` | Agent/Runtime/CP provider 调用 | 私网/回环/metadata 默认放行 | /security |
+| `gate:durable-idempotency` | trigger/webhook/scheduled action | 无幂等键、超时、attempts/dead-letter | |
 | `gate:persistent-version` | manifest/blob/backup/event/checkpoint | 新持久格式无 schemaVersion/storage_format | domain owner |
-| `gate:backup-v1` | manager/installer | 默认打包 secrets、跨版本/活实例恢复、超 3 份 | task-1828 |
-| `gate:support-bundle` | launcher/support export | 缺 instanceId、版本、manifest、健康或日志 | task-1828 |
+| `gate:backup-v1` | manager/installer | 默认打包 secrets、跨版本/活实例恢复、超 3 份 | |
+| `gate:support-bundle` | launcher/support export | 缺 instanceId、版本、manifest、健康或日志 | |
 | `gate:persistence-manifest` | `spec/persistence` | `verify.mjs` 非 0 或 `generatedFrom.head` 落后 | CP persistence |
 | `gate:manager-state` | `ManagerState` | 无 schema 版本；未知旧结构被静默沿用 | launcher/manager |
 | `gate:state-owner` | 新持久状态 PR | 未声明 owner/路径/实例级/版本/备份/GC | 架构审查者 |
@@ -231,7 +231,7 @@ S08 的 `runtime-state` 子项以 `device.rs`、`job-output` 和 `ws_file_handle
 - `instance.json`/manager/backup 的版本字段口径已裁定；manager SQLite 有显式 schema 版本或等价守卫。
 - 支持包可定位 instanceId、manifest、版本、健康、日志和失败阶段；不得包含 secrets 或明文凭据。
 - 没有把 mock 绿、旧 build 截图或未提交 WIP 写成真实栈验收。
-- 验证债按 D-2024 分桶：clean-tree 桶、真实栈桶、用户桶；W4 必须用户本人在场。
+- 验证债按分桶：clean-tree 桶、真实栈桶、用户桶；W4 必须用户本人在场。
 
 ## 10. 验证映射
 
@@ -258,12 +258,12 @@ S08 的 `runtime-state` 子项以 `device.rs`、`job-output` 和 `ws_file_handle
   [../persistence/README.md](../persistence/README.md)。
 - Blob/File 身份、写入、GC、多 root 与备份：
   [../files/blob-storage.md](../files/blob-storage.md)。
-- 决策正文：`internal/A03-xihe/docs/lead-decisions-ledger-2.md` 的
-  D-1999、D-2000、D-2001、D-2006、D-2010、D-2023、D-2024。
+- 决策正文：`私有 evidence（未随仓库发布）` 的
+  。
 
 变更规则：
 
-- 新增持久状态必须在本文件或对应 domain SPEC 声明 owner、路径、实例级、版本、备份、
+- 新增持久状态必须在本文件或对应 domain SPEC 声明 owner、路径、实例级、版本、备份
   GC/删除和恢复；没有这些字段不得进入实现卡。
 - 改变不可逆边界必须升级 decision；不得用实现默认值替代裁定。
 - 本文的 `open`/`unverified` 项不得被引用为已交付或已验收。

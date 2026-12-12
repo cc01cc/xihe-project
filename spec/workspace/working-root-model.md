@@ -21,11 +21,11 @@ MXC 安装流程。Docker 工作区在目标态中继续 fail closed，不进入
 
 | 名称 | 持久化位置 | 语义 |
 | --- | --- | --- |
-| `declaredRoot` | `workspace_roots` | 用户声明的实体根；唯一稳定键是 `rootId`。 |
-| `defaultWorkingRootId` | `workspaces.default_working_root_id` | Workspace 层默认工作根，必须引用同 Workspace 的活动 `declaredRoot`。 |
-| `sessionWorkingRootId` | `sessions.working_root_id` | Session 可选覆盖；`NULL` 表示该 Session 未覆盖，每个新 Run 继承 Workspace 当前默认值。 |
-| `runWorkingRoot` | `chat_runs.working_root_*` | Run 创建时解析一次并冻结的 `{rootId, hostPathRef, source, resolvedAt}`；continuation 复制路径快照并把来源记为 `continuation`。 |
-| `permissionRootSet` | `chat_runs.permission_snapshot.roots` | 按 subject 与 grant 冻结的可访问根集合；不是工作根，也不能由工作根替代。 |
+| `declaredRoot` | `workspace_roots` | 用户声明的实体根；唯一稳定键是 `rootId`。|
+| `defaultWorkingRootId` | `workspaces.default_working_root_id` | Workspace 层默认工作根，必须引用同 Workspace 的活动 `declaredRoot`。|
+| `sessionWorkingRootId` | `sessions.working_root_id` | Session 可选覆盖；`NULL` 表示该 Session 未覆盖，每个新 Run 继承 Workspace 当前默认值。|
+| `runWorkingRoot` | `chat_runs.working_root_*` | Run 创建时解析一次并冻结的 `{rootId, hostPathRef, source, resolvedAt}`；continuation 复制路径快照并把来源记为 `continuation`。|
+| `permissionRootSet` | `chat_runs.permission_snapshot.roots` | 按 subject 与 grant 冻结的可访问根集合；不是工作根，也不能由工作根替代。|
 
 `rootId` 是不透明字符串。`position` 只表示显示顺序，不表示权限、默认值或 Run 解析优先级。
 工作根必须是 `declaredRoot`；派生的 `.git` 元数据根不是工作根候选。
@@ -66,7 +66,7 @@ ChatRun   1 --- 1 permissionRootSet            (frozen, subject/grant)
 `runWorkingRoot` 必须属于 `permissionRootSet`。`permissionRootSet` 可以包含多个声明根和派生 `.git` 根；
 `runWorkingRoot` 只能是其中一个声明根。
 
-`source` 表示该 Run 取得路径快照的路径：新 Run 只写 `workspace_default|session_override`，
+`source` 表示该 Run 取得路径快照的路径：新 Run 只写 `workspace_default|session_override`
 continuation 子 Run 写 `continuation`。迁移前无快照的旧 Run 只在读面投影为
 `legacy_unresolved`，不是新 Run 可写入的 source 值。
 
@@ -107,12 +107,12 @@ Runtime 每次开始工具调用或启动进程前 MUST 复核：冻结 `rootId`
 访问、canonical 路径仍等于 admission 快照。任一不满足即 `WORKING_ROOT_UNAVAILABLE` /
 `ROOT_ID_INVALID`，不得回退到当前默认根。
 
-**WR-5 工作根不是权限根。** `permissionRootSet` 仍按 subject 与 grant 求值。工作根只决定默认 cwd、
+**WR-5 工作根不是权限根。** `permissionRootSet` 仍按 subject 与 grant 求值。工作根只决定默认 cwd
 默认相对路径基准和主 AGENTS.md；它 MUST NOT 增加、扩大或替代权限根。工作根没有写权限时，写工具按
 该根自身的 access/grant fail closed，不得把工作根自动提升为 write。
 
-**WR-6 continuation。** continuation 子 Run MUST 原样复制父 Run 的 `working_root_id`、
-`working_root_host_path` 和工作根 AGENTS.md 快照，把 `working_root_source` 写为 `continuation`，
+**WR-6 continuation。** continuation 子 Run MUST 原样复制父 Run 的 `working_root_id`
+`working_root_host_path` 和工作根 AGENTS.md 快照，把 `working_root_source` 写为 `continuation`
 并把解析时间写成子 Run 的 admission 时间。MUST NOT 重新读取 Workspace 默认值、Session 覆盖或
 当前根列表。父 Run 缺少工作根快照时，continuation MUST 返回 `WORKING_ROOT_SNAPSHOT_MISSING`；
 父 Run 的工作根已软删或路径不可用时 MUST 返回 `WORKING_ROOT_UNAVAILABLE`，不得推断或回退。
@@ -137,7 +137,7 @@ MUST fail closed，不得退回主根或宿主进程。
 - 在映射后端落地前，`terminal_start` 对“必须看到工作根”的调用 MUST fail closed，不得静默退化。
 
 **WR-10 按 rootId 的 AGENTS.md。** 每个声明根有独立指令命名空间。工作根根目录的 `AGENTS.md` 是
-Run 的主规则（L1）；嵌套指令从被访问路径向上解析到该声明根为止，MUST NOT 越过声明根到父目录、
+Run 的主规则（L1）；嵌套指令从被访问路径向上解析到该声明根为止，MUST NOT 越过声明根到父目录
 父根或 Workspace 外部。
 
 访问另一个权限根时，Runtime/CP MUST 以“最深声明根”选择该根的 rootId 和根相对路径；该根的根
@@ -172,7 +172,7 @@ Capture MUST 记录 `excludePolicyHash`；restore MUST 使用捕获时记录的�
 `.gitignore` 变化只影响后续 capture。根软删后，历史 `run_checkpoints.root_id` MUST 仍可解析为
 历史根；list/diff/preview 可读，execute-revert MUST 返回 `ROOT_DELETED` 或等价 fail-closed 错误。
 
-**WR-14 生命周期。** 根删除 MUST 先检查：默认根引用、未归档 Session 显式覆盖、非终态 Run 快照、
+**WR-14 生命周期。** 根删除 MUST 先检查：默认根引用、未归档 Session 显式覆盖、非终态 Run 快照
 非终态 Run 的 slice 归属。任一命中 MUST 返回 409，不得级联改写 Session 或 Run。删除是软删；
 shadow/store 历史不随根删除回收。根路径不可变；需要换路径时新建根并显式换绑默认/Session。
 
@@ -221,7 +221,7 @@ rootId 分组，默认根/工作根用徽标区分；默认根缺失时 MUST 显
    失败，直到清除或换绑。
 3. **Session 覆盖只影响后续 Run。** Run1 冻结 X；Session 改为 Y；Run2 使用 Y；Run1 及其 continuation
    继续使用 X。Run1 的活动工具、checkpoint 和 AGENTS.md 快照不得切到 Y。
-4. **AGENTS.md 跨界。** 工作根是 `repo/app`；`repo/app/AGENTS.md` 是主规则，
+4. **AGENTS.md 跨界。** 工作根是 `repo/app`；`repo/app/AGENTS.md` 是主规则
    `repo/app/pkg/AGENTS.md` 是嵌套规则；`repo/AGENTS.md` 和未声明根 `repo/vendor/AGENTS.md`
    不得进入该 Run。若 `repo/vendor` 是另一个声明根且被工具访问，只能使用它自己的 rootId 和
    根相对链。
@@ -242,16 +242,16 @@ canonicalization、执行边界和 checkpoint；Agent 只消费 root-scoped 上�
 
 ## 8. 兼容与迁移
 
-初始设计时迁移最大号为 `V285`；`V286` 已由 task-2088 落地。
-`V287` 已分配给 task-1862 的配置矩阵；`V288` 由 task-2090 用于
+初始设计时迁移最大号为 `V285`；`V286` 已由落地。
+`V287` 已分配给的配置矩阵；`V288` 由用于
 `context_source_hashes.root_id`；工作根的旧列删除顺延到 `V289`。
 
-- `V286`：增加 `workspaces.default_working_root_id`、`sessions.working_root_id`、
+- `V286`：增加 `workspaces.default_working_root_id`、`sessions.working_root_id`
   `chat_runs.working_root_id/host_path/source/resolved_at`；为每个 direct_attach Workspace 补齐
   声明根实体（V103 行、roots[] 创建行和 legacy hostPath 无行三种来源都要归一）；把相对根路径
   按宿主路径解析为绝对路径；按 `host_path` 回填默认根；`sessions.working_root_id` 全部为 NULL；
   清空可重建的 `context_source_hashes` 后增加 `root_id`，唯一键扩展为
-  `(workspace_id, root_id, source_key)`；为 `workspace_roots(id, workspace_id)` 增加复合唯一约束，
+  `(workspace_id, root_id, source_key)`；为 `workspace_roots(id, workspace_id)` 增加复合唯一约束
   供默认根/Session/Run 的复合外键使用。
 - `V289`：代码不再读取 `workspaces.host_path/access` 后删除这两列；保留 `storage_ref` 和
   `storage_mode`。`Workspace.hostPath` 改为默认根路径的只读投影。
@@ -294,7 +294,7 @@ Workspace 级 `host_path` 回退重新引入。代码门 MUST 扫描并拒绝上
 - `.../chat/RunConfigFreeze.java:344-353`：只冻结文件权限根；增加工作根冻结与 fail-closed 校验。
 - `.../chat/RunConfigFreeze.java:252-257`：continuation 只继承四类事实；增加工作根快照。
 - `.../chat/ChatRunContinuationService.java:137-163`：子 Run 复制身份/快照；加入工作根复制，禁止重解析。
-- `.../service/RunCheckpointService.java:280,312,375-390,594-613,1052-1078`：主根优先 capture、
+- `.../service/RunCheckpointService.java:280,312,375-390,594-613,1052-1078`：主根优先 capture
   主根走旧无 rootId wire、旧切片合成主根；改为从 Run 冻结权限根取声明根，旧历史无法解析时 fail closed。
 - `.../repository/RunCheckpointRepository.java:22-25`、`.../repository/ChatRunRepository.java:254-272`：
   主根投影/补偿把空 root_id 或 `workspaceId` 当主根；改为显式历史根解析。
@@ -324,7 +324,7 @@ Workspace 级 `host_path` 回退重新引入。代码门 MUST 扫描并拒绝上
 - `.../executor/file_ops.rs:192-208`：rootId 空时加载空根列表并回退主根；改为 working-root scope。
 - `.../executor/router.rs:11-33,317-340`：exec 以 primary path 组装，rootId 为空即主根；
   改为工作根/显式根。
-- `.../call_scope.rs:314-320,372-390`：无 target 时整包放行，相对路径基准取 `roots.first()`；
+- `.../call_scope.rs:314-320,372-390`：无 target 时整包放行，相对路径基准取 `roots.first`；
   改为默认 cwd = 工作根、基准 = 工作根。
 - `.../run_scope.rs`：已有 per-run root grant task-local；扩展携带 `workingRootId`，不得新增第二授权源。
 - `.../checkpoint.rs:196-215`：`ExcludeProfile` 用 `root_id == workspaceId` 分主根/附加根；
@@ -336,7 +336,7 @@ Workspace 级 `host_path` 回退重新引入。代码门 MUST 扫描并拒绝上
 - `.../checkpoint/capture.rs:17-40,313-320`：按 root 捕获与嵌套根排除已有接缝；改为消费 Run 冻结根集。
 - `.../checkpoint/init.rs:369-375,567-580`：嵌套仓路径仍以 primary work tree 为父根基准；
   改为按当前声明根相对路径，不得把父根/primary 冒充 deepest root。
-- `.../checkpoint/store.rs:670-690`：sidecar 迁移把 `root_id` 固定为 `workspace_id`；历史可保留，
+- `.../checkpoint/store.rs:670-690`：sidecar 迁移把 `root_id` 固定为 `workspace_id`；历史可保留
   新记录必须使用真实 rootId。
 - `.../http/mcp_tools.rs:904-955`：`terminal_start` 的 `cwd: None` 与 IsolationSession 无文件策略；
   按 WR-9 显式建模，不能宣称宿主工作根 cwd。
@@ -351,7 +351,7 @@ Workspace 级 `host_path` 回退重新引入。代码门 MUST 扫描并拒绝上
 - `.../context/entity/ContextSourceHash.java:17-19,27-32` 与
   `.../db/migration/V1__init_schema.sql:319-330`：唯一键只有 `(workspace_id, source_key)`；
   V286 增加 `root_id`，迁移可清空该可重建缓存。
-- `.../context/service/NestedAgentsMdResolver.java:18-25,117-136,217-240`：上界是 workspace root，
+- `.../context/service/NestedAgentsMdResolver.java:18-25,117-136,217-240`：上界是 workspace root
   根文件被排除；改为声明根边界，按 rootId 解析。
 - `.../runtime/RuntimeContextSourceClient.java:88-89,101-110,226-232`：readAgents/readFile/gitFacts
   都没有 rootId；增加 rootId 参数并保持三态读契约。
@@ -367,7 +367,7 @@ Workspace 级 `host_path` 回退重新引入。代码门 MUST 扫描并拒绝上
 
 - `packages/ui/src/features/workspace/stores/workspace.ts:252-267`：`primaryRootId = roots[0]`；
   改为 `defaultWorkingRootId` + 显示排序。
-- `.../stores/workspace.ts:617-619`：主根 group 走 `loadTree()` 特判；改为按 rootId 统一加载。
+- `.../stores/workspace.ts:617-619`：主根 group 走 `loadTree` 特判；改为按 rootId 统一加载。
 - `.../stores/workspace.ts:680-695`：`rootIdOf(path)` 依赖已加载树；改为根路径键，不把未匹配当主根。
 - `packages/ui/src/composables/api/_types.ts:23-29,40-41`：`ApiWorkspaceRoot` 无 access/default；
   `ApiWorkspace` 无 `defaultWorkingRootId`；补契约。
@@ -376,9 +376,9 @@ Workspace 级 `host_path` 回退重新引入。代码门 MUST 扫描并拒绝上
 
 ## 10. 验证映射
 
-- CP：Workspace 创建（单根/多根/显式默认）、默认根换绑、根删除 409、Session 覆盖只影响后续 Run、
+- CP：Workspace 创建（单根/多根/显式默认）、默认根换绑、根删除 409、Session 覆盖只影响后续 Run
   Run 冻结/continuation 复制、scoped 排除工作根 fail closed。
-- Runtime：无 root[0] 的 storage/hydrate、显式 rootId 文件路由、相对/绝对/`..`/UNC/symlink 边界、
+- Runtime：无 root[0] 的 storage/hydrate、显式 rootId 文件路由、相对/绝对/`..`/UNC/symlink 边界
   MXC job cwd grant、checkpoint 逐根排除与嵌套根。
 - Context/Agent：工作根 AGENTS.md L1、嵌套边界、跨根拒绝、root-scoped hash/cache、env/Git facts
   不得单值冒充、continuation 不重读。
@@ -391,9 +391,9 @@ Workspace 级 `host_path` 回退重新引入。代码门 MUST 扫描并拒绝上
 
 ## 11. 未决边界与风险
 
-- `windows-mxc` IsolationSession 的 PTY 没有宿主根映射；WR-9 只能先定义 sandbox-local cwd，
+- `windows-mxc` IsolationSession 的 PTY 没有宿主根映射；WR-9 只能先定义 sandbox-local cwd
   若产品坚持宿主工作根 PTY，需要独立后端决策。
-- 现有 `fs:` grant 词汇只有 Workspace 级 read/write，无法表达逐根成员；工作根在集合内可验证，
+- 现有 `fs:` grant 词汇只有 Workspace 级 read/write，无法表达逐根成员；工作根在集合内可验证
   但“某根只读/某根可写”的细粒度仍受 grant 词汇限制。
 - 把所有根统一到“各自 `.gitignore`”会改变附加根 capture 体积；没有 `.gitignore` 的根可能捕获
   构建产物，需要 workspace owner 显式维护忽略文件。

@@ -71,14 +71,14 @@ uv、长驻后端服务；不碰文件系统/Shell，只做"思考"。
   chat/摘要路径上 Agent 不持有 provider 凭据与 base URL，CP 对转发 body 只读。
   RAG embedding 仍按既有请求级租约在 Agent 内请求，见 DEV-013 §3.7。
 - 约束：LLM 出口只保留 CP 代发这一条路，不保留 direct/proxy 双模；usage 由 CP 自扫；
-  Responses 协议统一用 `openai-responses`（旧 id 直接替换、不保留别名，D-1953）；MVP 不开放用户自定义 apiType，模板只能改请求体
+  Responses 协议统一用 `openai-responses`（旧 id 直接替换、不保留别名）；MVP 不开放用户自定义 apiType，模板只能改请求体
   （bodySource + 变量绑定）、改不了响应/流式形状；审计按发送侧记录，CP 转发对 body 只读。
 - 详见 DEV-013 §2.3。
 
 关键能力：
 
 - 经 CP 获取工具清单并决策；Agent 间委派 / 并行 / 合并。
-- Event Sourcing 上下文（PLAN-035）：只消费 CP Context projection 读模型（由事件重建）的 `AgentContext` 快照。
+- Event Sourcing 上下文：只消费 CP Context projection 读模型（由事件重建）的 `AgentContext` 快照。
 - MCP 集成经 CP 单一入口。
 - `AgentRunner` / `BaseAgentTool` / `EventAdapter` / `LLMProvider` 接口隔离实现。
 
@@ -86,7 +86,7 @@ uv、长驻后端服务；不碰文件系统/Shell，只做"思考"。
 
 ### 1.3. Runtime 模块 — 参考实现：Rust
 
-职责：Agent 的本地执行面，包括文件系统、Shell、命令、后台 Job、stdio MCP 会话、
+职责：Agent 的本地执行面，包括文件系统、Shell、命令、后台 Job、stdio MCP 会话
 checkpoint 与远程 MCP 出网。Rust 加 cargo。
 
 **执行后端（现实现）**：Workspace 操作按 `ExecutionSpec.executionMode` 分三种后端。
@@ -98,10 +98,10 @@ checkpoint 与远程 MCP 出网。Rust 加 cargo。
 三者共用 `WorkspaceExecutionRouter` 与 `SandboxBackend` 接缝，消费方按能力声明分支。
 缺失能力显式 `UNSUPPORTED`，不静默回退，见 DEV-031。
 
-**`docker` 已冻结**：PLAN-0612 M4 自 2026-10-31 起门禁，PLAN-0618 于 2026-11-01 裁定完全冻结。
+**`docker` 已冻结**：自 2026-10-31 起门禁，于 2026-11-01 裁定完全冻结。
 CP 侧 `XIHE_WORKSPACE_DOCKER_BACKEND` 默认 disabled，以 `409/503 BACKEND_DISABLED` fail-closed，见 DEV-014 §8b。
 
-历史沿革：PLAN-235 时执行模型是 Strict、Coding、Isolated 三 profile 的 Workspace 文件、命令、PDF、
+历史沿革：时执行模型是 Strict、Coding、Isolated 三 profile 的 Workspace 文件、命令、PDF
 后台操作全部经 `WorkspaceExecutionRouter` 以 per-request Docker exec 在 Sandbox 内执行。
 此后 MXC 与 host 两条后端路径承接执行面，三 profile 现在只作用于 docker 路径；
 `sandbox.rs` 的 `SecurityProfile` 仍由 docker 容器创建消费。详见 DEV-015。
@@ -119,9 +119,9 @@ CP 侧 `XIHE_WORKSPACE_DOCKER_BACKEND` 默认 disabled，以 `409/503 BACKEND_DI
 | `xihe-runtime` | Gateway 主进程 + MCP server |
 | `xihe-container-runtime` | 容器内执行器（`--oneshot` 单帧 EOF） |
 | `xihe-stdio-fixture` | 测试用 stdio 回显进程（非产品 binary） |
-| `xihe-plugin-fixture` | 插件 T2.4a 工艺样本，只给 `tests/plugin_runner_test.rs` 用（不是产品插件） |
+| `xihe-plugin-fixture` | 插件工艺样本，只给 `tests/plugin_runner_test.rs` 用（不是产品插件） |
 
-> `xihe-mcp-bridge` 已随 PLAN-0347 退役：容器内 HTTP bridge、发布端口与容器 IP 解析全部删除，stdio MCP 改为宿主 `exec attach` 长驻会话直连（见 DEV-016 §5）。
+> `xihe-mcp-bridge` 已随退役：容器内 HTTP bridge、发布端口与容器 IP 解析全部删除，stdio MCP 改为宿主 `exec attach` 长驻会话直连（见 DEV-016 §5）。
 
 CP→Runtime REST 端点（Axum，`/internal/v1/runtime/...`）——完整路由表见 `packages/runtime/src/main.rs` 的 `build_app_router`：
 
@@ -152,7 +152,7 @@ MCP 工具（rmcp `#[tool]`，`main.rs` 共 23 个）：
 
 Control Plane 契约是语言无关的，正文位于 `spec/`。
 Java + Spring Boot 是当前主线与安装器使用的参考实现；
-Go 与 MoonBit 实现是消费同一套 HTTP、认证、事件与持久化夹具的部分研究轨，
+Go 与 MoonBit 实现是消费同一套 HTTP、认证、事件与持久化夹具的部分研究轨
 尚未达到生产等价替代。下表中的技术选型描述当前参考装配，不是架构强制的语言要求。
 
 | 方面 | 选型 |
@@ -178,7 +178,7 @@ CP 三通道：
 
 | 协议 | 用途 | 链路 | 关键契约 |
 |------|------|------|----------|
-| 持久 SSE + `POST /api/v1/chat` | 聊天：`GET /api/v1/events?sessionId=` 建会话长连接；`token` 增量 → `done` 结束 run，SSE 保留 | UI ↔ CP ↔ Agent | `done` ≠ 关 SSE；单活 emitter + generation；同会话并发上限 `maxConcurrentRunsPerSession`（默认 2，PLAN-0645） |
+| 持久 SSE + `POST /api/v1/chat` | 聊天：`GET /api/v1/events?sessionId=` 建会话长连接；`token` 增量 → `done` 结束 run，SSE 保留 | UI ↔ CP ↔ Agent | `done` ≠ 关 SSE；单活 emitter + generation；同会话并发上限 `maxConcurrentRunsPerSession`（默认 2） |
 | MCP Streamable HTTP | Agent 工具调用（JSON-RPC over HTTP，经 CP 反代） | Agent → CP → Runtime / 外部 | tool-name 路由 |
 | MCP notification | 状态同步 | Runtime → CP → UI / Agent | — |
 | HTTP (REST) | 文件操作/上传/管理（二进制直传） | UI → CP → Runtime | `/internal/v1/runtime/...` |
@@ -188,7 +188,7 @@ MVP 零额外基础设施（无消息队列/WS 网关）；后续可按需引入
 ### 1.6. 设计备注
 
 - **统一 MCP 反向代理**：Agent 所有 MCP 调用指向 CP 单一入口，按工具名前缀路由后端；Agent 不感知后端分布。（历史设计名：DESIGN-007）
-- **工具名命名空间**：`ToolNameRewriter`（`read_file` ↔ `serverId__read_file`）冲突时策略，已接线（PLAN-242 M2；无冲突零改名，映射落盘永不晋升）。（历史设计名：DESIGN-009）
+- **工具名命名空间**：`ToolNameRewriter`（`read_file` ↔ `serverId__read_file`）冲突时策略，已接线(无冲突零改名，映射落盘永不晋升）。（历史设计名：DESIGN-009）
 - **工具自发现**：Runtime 经标准 `tools/list` 暴露 Schema，Agent 经 CP 自动发现，零手动同步。
 - **零 MCP SDK 依赖（CP 侧）**：CP 纯 HTTP 反代，直接解析 JSON-RPC 做权限检查与改写。（历史设计名：DESIGN-001）
 
@@ -206,7 +206,7 @@ sequenceDiagram
   participant Agent as Agent (Python)
   participant RT as Runtime (Rust)
 
-  Note over Human,RT: 场景 A: 聊天消息流 — 持久会话 SSE (PLAN-230)
+  Note over Human,RT: 场景 A: 聊天消息流 — 持久会话 SSE ()
   UI->>CP: GET /api/v1/events?sessionId=xxx (会话级持久 SSE, heartbeat 15s)
   Human->>UI: 输入消息 #1
   UI->>CP: POST /api/v1/chat {sessionId, branchId, content} (202 + runId)
