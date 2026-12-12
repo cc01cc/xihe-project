@@ -85,6 +85,42 @@ test("block rule counts long uninterrupted comment runs", () => {
     assert.equal(scan.entries[0].rule, "block");
 });
 
+test("ledger and design-code rules flag private identifiers", () => {
+    const ledger = scanCommentText("a.ts", "// see " + "task-" + "1234 and " + "BL-" + "77");
+    assert.equal(ledger.entries[0].rule, "ledger");
+    assert.equal(ledger.entries[0].count, 1);
+    const design = scanCommentText("a.ts", "// " + "D28-" + "15 says marked only");
+    assert.equal(design.entries[0].rule, "design-code");
+});
+
+test("private-path rule flags workspace paths", () => {
+    const scan = scanCommentText("a.ts", "// evidence lives in internal/" + "A03-xihe/docs/x.md");
+    assert.equal(scan.entries[0].rule, "private-path");
+});
+
+test("history rule ignores inline code but flags narrative", () => {
+    const codeOnly = scanCommentText("a.ts", "// `" + "LegacySliceBoundary" + "` explains the cut");
+    assert.deepEqual(codeOnly.entries, []);
+    const narrative = scanCommentText("a.ts", "// legacy path kept for compatibility");
+    assert.equal(narrative.entries[0].rule, "history");
+});
+
+test("empty and commented-code rules flag dead comment lines", () => {
+    const empty = scanCommentText("a.ts", "//\nconst x = 1;");
+    assert.equal(empty.entries[0].rule, "empty");
+    const dead = scanCommentText("a.ts", "// if (ready) { start(); }");
+    assert.equal(dead.entries[0].rule, "commented-code");
+});
+
+test("--path filters the report and refuses to rewrite the global baseline", () => {
+    const root = makeRepo({ "a.ts": "// TODO a\n", "b.ts": "// TODO b\n" });
+    const filtered = run(root, "--path", "a.ts");
+    assert.equal(filtered.status, 0);
+    assert.match(filtered.stdout, /scanned=1/);
+    const refused = run(root, "--path", "a.ts", "--write-baseline");
+    assert.equal(refused.status, 2);
+});
+
 test("gate seeds a baseline, then rejects a new comment violation", () => {
     const root = makeRepo({ "a.ts": "// clean\n" });
     assert.equal(run(root, "--write-baseline").status, 0);

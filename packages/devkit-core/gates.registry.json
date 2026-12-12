@@ -20,7 +20,7 @@
     {
       "id": "lint:ui",
       "category": "language",
-      "since": "task-1181",
+      "since": "unknown",
       "miseFile": "A03-xihe/mise.toml",
       "dir": "packages/ui",
       "executor": {
@@ -58,7 +58,7 @@
     {
       "id": "lint:cp",
       "category": "language",
-      "since": "task-583",
+      "since": "unknown",
       "miseFile": "A03-xihe/mise.toml",
       "dir": "packages/control-plane",
       "executor": {
@@ -97,7 +97,7 @@
     {
       "id": "lint:scripts",
       "category": "language",
-      "since": "task-59",
+      "since": "unknown",
       "miseFile": "A03-xihe/mise.toml",
       "dir": ".",
       "executor": {
@@ -142,7 +142,7 @@
     {
       "id": "check:openapi",
       "category": "infra",
-      "since": "task-313",
+      "since": "unknown",
       "miseFile": "A03-xihe/mise.toml",
       "dir": ".",
       "executor": {
@@ -156,7 +156,7 @@
     {
       "id": "check:config-schema",
       "category": "infra",
-      "since": "task-101",
+      "since": "unknown",
       "miseFile": "A03-xihe/mise.toml",
       "dir": ".",
       "executor": {
@@ -172,7 +172,7 @@
     {
       "id": "check:migrations",
       "category": "infra",
-      "since": "task-134",
+      "since": "unknown",
       "miseFile": "A03-xihe/mise.toml",
       "dir": ".",
       "executor": {
@@ -190,7 +190,7 @@
     {
       "id": "check:ports",
       "category": "infra",
-      "since": "task-88",
+      "since": "unknown",
       "miseFile": "A03-xihe/mise.toml",
       "dir": ".",
       "executor": {
@@ -206,7 +206,7 @@
     {
       "id": "lint:log-secrets",
       "category": "security",
-      "since": "task-174",
+      "since": "unknown",
       "miseFile": "A03-xihe/mise.toml",
       "dir": ".",
       "executor": {
@@ -220,7 +220,7 @@
     {
       "id": "check:provider-egress",
       "category": "security",
-      "since": "task-1736",
+      "since": "unknown",
       "miseFile": "A03-xihe/mise.toml",
       "dir": "packages/agent",
       "executor": {
@@ -238,7 +238,7 @@
     {
       "id": "check:authz-snapshot-sync",
       "category": "policy",
-      "since": "task-1236",
+      "since": "unknown",
       "miseFile": "A03-xihe/mise.toml",
       "dir": ".",
       "executor": {
@@ -252,7 +252,7 @@
     {
       "id": "check:context-cache-key",
       "category": "infra",
-      "since": "task-1303",
+      "since": "unknown",
       "miseFile": "A03-xihe/mise.toml",
       "dir": ".",
       "executor": {
@@ -268,7 +268,7 @@
     {
       "id": "check:runtime-target",
       "category": "infra",
-      "since": "task-2313",
+      "since": "unknown",
       "miseFile": "A03-xihe/mise.toml",
       "dir": ".",
       "executor": {
@@ -282,7 +282,7 @@
     {
       "id": "check:test-budget",
       "category": "process",
-      "since": "task-2313",
+      "since": "unknown",
       "miseFile": "A03-xihe/mise.toml",
       "dir": ".",
       "executor": {
@@ -296,7 +296,7 @@
     {
       "id": "check:test-budget-require",
       "category": "process",
-      "since": "task-2313",
+      "since": "unknown",
       "miseFile": "A03-xihe/mise.toml",
       "dir": ".",
       "executor": {
@@ -313,7 +313,7 @@
     {
       "id": "check:cp-baseline",
       "category": "process",
-      "since": "task-2313",
+      "since": "unknown",
       "miseFile": "A03-xihe/mise.toml",
       "dir": ".",
       "executor": {
@@ -328,7 +328,7 @@
     {
       "id": "check:cp-test-executed",
       "category": "process",
-      "since": "task-2313",
+      "since": "unknown",
       "miseFile": "A03-xihe/mise.toml",
       "dir": "packages/control-plane",
       "executor": {
@@ -343,7 +343,7 @@
     {
       "id": "check:mock-baseline",
       "category": "process",
-      "since": "task-2309",
+      "since": "unknown",
       "miseFile": "A03-xihe/mise.toml",
       "dir": ".",
       "executor": {
@@ -358,7 +358,7 @@
     {
       "id": "check:test-global-state",
       "category": "process",
-      "since": "task-2309",
+      "since": "unknown",
       "miseFile": "A03-xihe/mise.toml",
       "dir": ".",
       "executor": {
@@ -372,7 +372,7 @@
     {
       "id": "check:ignored-registry",
       "category": "process",
-      "since": "task-2309",
+      "since": "unknown",
       "miseFile": "A03-xihe/mise.toml",
       "dir": ".",
       "executor": {
@@ -416,7 +416,7 @@
     {
       "id": "check:ci",
       "category": "process",
-      "since": "task-2313",
+      "since": "unknown",
       "miseFile": "A03-xihe/mise.toml",
       "dir": ".",
       "commands": [
@@ -428,7 +428,7 @@
     {
       "id": "lint",
       "category": "language",
-      "since": "task-2313",
+      "since": "unknown",
       "miseFile": "A03-xihe/mise.toml",
       "dir": ".",
       "commands": [
@@ -440,7 +440,7 @@
     {
       "id": "check:docs",
       "category": "docs",
-      "since": "task-2270",
+      "since": "unknown",
       "miseFile": "A03-xihe/mise.toml",
       "dir": ".",
       "executor": {
@@ -455,7 +455,7 @@
     {
       "id": "check:ui-hygiene",
       "category": "ui",
-      "since": "task-2270",
+      "since": "unknown",
       "miseFile": "A03-xihe/mise.toml",
       "dir": ".",
       "executor": {
@@ -470,7 +470,7 @@
     {
       "id": "lint:e2e",
       "category": "language",
-      "since": "task-66",
+      "since": "unknown",
       "miseFile": "A03-xihe/mise.toml",
       "dir": ".",
       "executor": {
@@ -485,7 +485,7 @@
     {
       "id": "check:arch-ci",
       "category": "process",
-      "since": "task-2270",
+      "since": "unknown",
       "miseFile": "A03-xihe/mise.toml",
       "dir": ".",
       "executor": {
@@ -500,7 +500,7 @@
     {
       "id": "check:api-types-drift",
       "category": "infra",
-      "since": "task-242",
+      "since": "unknown",
       "miseFile": "A03-xihe/mise.toml",
       "dir": ".",
       "executor": {

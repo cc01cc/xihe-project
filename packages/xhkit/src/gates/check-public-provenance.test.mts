@@ -61,8 +61,15 @@ test("scanText counts each provenance family without printing match text", () =>
 });
 
 test("scanText ignores prose that merely resembles an identifier", () => {
-    const scan = scanText("const data = { day: 'D-1' };\nconst plan = 'planning';\n", "sample.ts");
+    const scan = scanText("const data = { day: 'D1' };\nconst plan = 'planning';\n", "sample.ts");
     assert.deepEqual(scan.entries, []);
+});
+
+test("scanText counts private design codes as their own families", () => {
+    const scan = scanText(`// ${"D28-" + "15"} and ${"P-189-" + "1"}\n`, "sample.ts");
+    const rules = Object.fromEntries(scan.entries.map((entry) => [entry.rule, entry.count]));
+    assert.equal(rules["design:D"], 1);
+    assert.equal(rules["design:P"], 1);
 });
 
 test("scanFilename flags ledger identifiers in file names", () => {

@@ -76,6 +76,8 @@ export const CONTENT_RULES: ContentRule[] = [
     { rule: "ledger:CP", pattern: /\bCP-\d{1,3}\b/g },
     { rule: "ledger:BL", pattern: /\bBL-\d{1,4}\b/g },
     { rule: "ledger:T", pattern: /\bT\d+\.\d+\b/g },
+    { rule: "design:D", pattern: /\bD\d{1,3}-\d{1,3}\b/g },
+    { rule: "design:P", pattern: /\bP-\d{1,4}-\d{1,3}\b/g },
     {
         rule: "path:private",
         pattern: /(?:^|[^A-Za-z0-9_-])(?:internal\/A03-xihe|one\/(?:internal|docs|scripts|packages|config|AGENTS\.md))\b/g,

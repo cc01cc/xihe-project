@@ -2,12 +2,25 @@
 /**
  * Comment hygiene gate: comments must stay readable and owned.
  *
- * Rules (v1):
- *   width  full-line comment text must fit 120 display columns (CJK counts 2);
- *          a line whose only overlong token is a URL is allowed.
- *   block  more than 24 consecutive comment lines in one run is a smell;
- *          move durable explanation to `spec/` and leave a one-line pointer.
- *   todo   待办标记必须带归属：`<标记>(owner): 原因`。
+ * Rules:
+ *   width        full-line comment text must fit 120 display columns (CJK counts 2);
+ *                a line whose only overlong token is a URL is allowed.
+ *   block        more than 24 consecutive comment lines in one run is a smell;
+ *                move durable explanation to `spec/` and leave a one-line pointer.
+ *   todo         待办标记必须带归属：`<标记>(owner): 原因`。
+ *   ledger       workspace ledger identifiers (D-, task, PLAN, BL, CP, T<n>.<n>)
+ *                do not belong in a public repository.
+ *   design-code  private design codes (D<nn>-<nn>, P-<n>-<n>, R<n>-<n>) are
+ *                unreadable outside the workspace; state the rule instead.
+ *   private-path comments must not point into the private workspace or a
+ *                machine-specific drive path.
+ *   history      migration and compatibility narrative ("legacy", "deprecated",
+ *                "formerly", "superseded", 已废弃/已迁移) belongs in the
+ *                internal record, not in a code comment.
+ *   empty        bare line comments, empty block comments or `<!-- -->` carry
+ *                no information.
+ *   commented-code  code-shaped lines kept behind a comment marker should be
+ *                deleted; version control already keeps the history.
  *
  * Only full-line comments and block interiors are inspected. Trailing
  * comments after code are not measured yet; keep the rule in review until a
@@ -20,6 +33,7 @@
  * Usage:
  *   node packages/xhkit/src/gates/check-comment-hygiene.mts [--root DIR]
  *   node ... --json
+ *   node ... --path <prefix> [--path <prefix>...]   report one batch; no baseline write
  *   node ... --write-baseline [--allow-new|--allow-grow --reason TEXT]
  *
  * Exit: 0 = within baseline; 1 = new/grown violation; 2 = structural error.
@@ -49,6 +63,26 @@ const C_LIKE = new Set([".java", ".ts", ".tsx", ".vue", ".mts", ".mjs", ".js", "
 const HASH_LINE = new Set([".py", ".yaml", ".yml", ".toml", ".properties", ".ps1"]);
 const SQL_LIKE = new Set([".sql"]);
 const TEXT_EXTENSIONS = new Set([...C_LIKE, ...HASH_LINE, ...SQL_LIKE]);
+
+const LEDGER_PATTERNS: RegExp[] = [
+    /\bD-\d{1,4}\b/,
+    /\btask[-_]?\d{1,4}\b/i,
+    /\bPLAN[-_]?\d{1,4}\b/i,
+    /\bBL-\d{1,4}\b/,
+    /\bCP-\d{1,3}\b/,
+    /\bT\d+\.\d+[a-z]?\b/,
+];
+const DESIGN_CODE_PATTERNS: RegExp[] = [/\bD\d{1,3}-\d{1,3}\b/, /\bP-\d{1,4}-\d{1,3}\b/, /\bR\d{1,2}-\d{1,2}\b/];
+const PRIVATE_PATH_PATTERNS: RegExp[] = [
+    /(?:^|[^A-Za-z0-9_-])internal\/A03-xihe\b/,
+    /(?:^|[^A-Za-z0-9_-])one\/(?:internal|docs|scripts|packages|config)\b/,
+    /\b[A-Za-z]:[\\/](?:zeogit|zeotmp|zeolib|Users)\b/,
+];
+const HISTORY_WORDS =
+    /\b(?:legacy|deprecated|formerly|superseded|backward[- ]compat\w*|back-compat|dual[- ]write)\b|(?:已废弃|已移除|已迁移|以前|后来|历史上)/i;
+const COMMENTED_CODE =
+    /^(?:if|for|while|switch|return|const|let|var|function|class|import|export|public|private|protected|static|final|SELECT|INSERT|UPDATE|DELETE|CREATE)\b.*[;{()=]|=>.*;/i;
+const EMPTY_COMMENT = /^(?:\/\/|#|--)\s*$|^\/\*\s*\*\/$|^<!--\s*-->$/;
 
 export interface CommentLine {
     line: number;
@@ -183,11 +217,38 @@ function todoViolation(content: string): boolean {
     return !/\b(?:TODO|FIXME|HACK|XXX)\([A-Za-z0-9._/-]+\):/.test(content);
 }
 
+function matchesAny(content: string, patterns: RegExp[]): boolean {
+    return patterns.some((pattern) => pattern.test(content));
+}
+
+function historyViolation(content: string): boolean {
+    const withoutCode = content.replace(/`[^`]*`/g, "");
+    return HISTORY_WORDS.test(withoutCode);
+}
+
+function commentedCodeViolation(content: string): boolean {
+    if (/^(?:TODO|FIXME|HACK|NOTE|See|Example|Returns?|Throws?)\b/i.test(content)) return false;
+    return COMMENTED_CODE.test(content);
+}
+
+function emptyCommentViolation(line: string): boolean {
+    return EMPTY_COMMENT.test(line.trim());
+}
+
 export function scanCommentText(filePath: string, text: string, maxWidth = MAX_WIDTH, maxBlock = MAX_BLOCK): FileScan {
     const comments = extractCommentLines(filePath, text);
     let widthCount = 0;
     let todoCount = 0;
     let blockCount = 0;
+    const ruleCounts: Record<string, number> = {
+        ledger: 0,
+        "design-code": 0,
+        "private-path": 0,
+        history: 0,
+        empty: 0,
+        "commented-code": 0,
+    };
+    const ruleLines: Record<string, number[]> = {};
     const widthLines: number[] = [];
     const todoLines: number[] = [];
     const blockLines: number[] = [];
@@ -199,6 +260,11 @@ export function scanCommentText(filePath: string, text: string, maxWidth = MAX_W
             if (blockLines.length < 3) blockLines.push(runStart);
         }
         run = 0;
+    };
+    const record = (rule: string, line: number): void => {
+        ruleCounts[rule] += 1;
+        const lines = ruleLines[rule] ?? (ruleLines[rule] = []);
+        if (lines.length < 3) lines.push(line);
     };
     let previousLine = 0;
     for (const comment of comments) {
@@ -212,10 +278,18 @@ export function scanCommentText(filePath: string, text: string, maxWidth = MAX_W
             todoCount += 1;
             if (todoLines.length < 3) todoLines.push(comment.line);
         }
+        if (matchesAny(comment.content, LEDGER_PATTERNS)) record("ledger", comment.line);
+        if (matchesAny(comment.content, DESIGN_CODE_PATTERNS)) record("design-code", comment.line);
+        if (matchesAny(comment.content, PRIVATE_PATH_PATTERNS)) record("private-path", comment.line);
+        if (historyViolation(comment.content)) record("history", comment.line);
+        if (commentedCodeViolation(comment.content)) record("commented-code", comment.line);
         if (run === 0) runStart = comment.line;
         run += 1;
     }
     flushRun();
+    for (const [index, raw] of text.split(/\r?\n/).entries()) {
+        if (emptyCommentViolation(raw)) record("empty", index + 1);
+    }
     const entries: RatchetEntry[] = [];
     const samples: Record<string, number[]> = {};
     if (widthCount > 0) {
@@ -229,6 +303,11 @@ export function scanCommentText(filePath: string, text: string, maxWidth = MAX_W
     if (todoCount > 0) {
         entries.push({ rule: "todo", path: filePath, count: todoCount });
         samples.todo = todoLines;
+    }
+    for (const [rule, count] of Object.entries(ruleCounts)) {
+        if (count === 0) continue;
+        entries.push({ rule, path: filePath, count });
+        samples[rule] = ruleLines[rule] ?? [];
     }
     return { entries, samples };
 }
@@ -258,7 +337,13 @@ export interface ScanResult {
     totals: Record<string, number>;
 }
 
-export function scanTrackedTree(root: string, baselineRelative: string, maxWidth = MAX_WIDTH, maxBlock = MAX_BLOCK): ScanResult {
+export function scanTrackedTree(
+    root: string,
+    baselineRelative: string,
+    maxWidth = MAX_WIDTH,
+    maxBlock = MAX_BLOCK,
+    prefixes: string[] = [],
+): ScanResult {
     const files = trackedFiles(root);
     const entries: RatchetEntry[] = [];
     const samples: Record<string, Record<string, number[]>> = {};
@@ -272,6 +357,10 @@ export function scanTrackedTree(root: string, baselineRelative: string, maxWidth
             continue;
         }
         if (file === baselineRelative) {
+            skippedFiles += 1;
+            continue;
+        }
+        if (prefixes.length > 0 && !prefixes.some((prefix) => file === prefix || file.startsWith(prefix))) {
             skippedFiles += 1;
             continue;
         }
@@ -305,6 +394,7 @@ interface Options {
     reason: string;
     maxWidth: number;
     maxBlock: number;
+    paths: string[];
 }
 
 function parseArgs(argv: string[]): Options {
@@ -318,6 +408,7 @@ function parseArgs(argv: string[]): Options {
         reason: "",
         maxWidth: MAX_WIDTH,
         maxBlock: MAX_BLOCK,
+        paths: [],
     };
     for (let index = 0; index < argv.length; index += 1) {
         const arg = argv[index];
@@ -330,10 +421,14 @@ function parseArgs(argv: string[]): Options {
         else if (arg === "--reason") options.reason = argv[++index] ?? "";
         else if (arg === "--max-width") options.maxWidth = Number(argv[++index] ?? options.maxWidth);
         else if (arg === "--max-block") options.maxBlock = Number(argv[++index] ?? options.maxBlock);
+        else if (arg === "--path") options.paths.push(argv[++index] ?? "");
         else throw new Error(`E_USAGE unknown argument: ${arg}`);
     }
     if ((options.allowNew || options.allowGrow) && options.reason.trim() === "") {
         throw new Error("E_USAGE --reason is required with --allow-new/--allow-grow");
+    }
+    if (options.paths.length > 0 && options.writeBaseline) {
+        throw new Error("E_USAGE --path is a report-mode filter; do not combine it with --write-baseline");
     }
     if (!Number.isInteger(options.maxWidth) || options.maxWidth < 40) throw new Error("E_USAGE --max-width invalid");
     if (!Number.isInteger(options.maxBlock) || options.maxBlock < 4) throw new Error("E_USAGE --max-block invalid");
@@ -363,46 +458,48 @@ function main(argv: string[]): number {
     const errors: string[] = [];
     let report: GateReport;
     try {
-        const scan = scanTrackedTree(options.root, baselineRelative, options.maxWidth, options.maxBlock);
+        const scan = scanTrackedTree(options.root, baselineRelative, options.maxWidth, options.maxBlock, options.paths);
         if (scan.trackedFiles === 0) throw new Error(`E_EMPTY_TRACKED_TREE ${options.root}`);
-        const baseline = loadBaseline(options.baseline, BASELINE_SCHEMA);
         let wroteBaseline = false;
         let comparison: RatchetComparison | null = null;
         let exit = 0;
-        if (baseline === null) {
-            if (!options.writeBaseline) {
-                throw new Error(`E_BASELINE_MISSING ${options.baseline}; rerun with --write-baseline`);
-            }
-            saveBaseline(options.baseline, BASELINE_SCHEMA, scan.entries);
-            wroteBaseline = true;
-        } else {
-            comparison = compareEntries(scan.entries, baseline);
-            if (growthBlocked(comparison)) {
-                if (options.writeBaseline) {
-                    const blockedNew = comparison.addedRules.length > 0 && !options.allowNew;
-                    const blockedGrow = comparison.grown.length > 0 && !options.allowGrow;
-                    if (blockedNew || blockedGrow) {
-                        errors.push(
-                            `E_COMMENT_GROWTH new=${comparison.addedRules.length} grown=${comparison.grown.length}; ` +
-                                "fix the comments or pass --allow-new/--allow-grow with --reason",
-                        );
-                        exit = 1;
-                    } else {
-                        saveBaseline(options.baseline, BASELINE_SCHEMA, scan.entries);
-                        wroteBaseline = true;
-                    }
-                } else {
-                    errors.push(
-                        `E_COMMENT_GROWTH new=${comparison.addedRules.length} grown=${comparison.grown.length}`,
-                    );
-                    exit = 1;
+        if (options.paths.length === 0) {
+            const baseline = loadBaseline(options.baseline, BASELINE_SCHEMA);
+            if (baseline === null) {
+                if (!options.writeBaseline) {
+                    throw new Error(`E_BASELINE_MISSING ${options.baseline}; rerun with --write-baseline`);
                 }
-            } else if (
-                options.writeBaseline &&
-                (comparison.shrunk.length > 0 || comparison.droppedRules.length > 0 || comparison.digestChanged)
-            ) {
                 saveBaseline(options.baseline, BASELINE_SCHEMA, scan.entries);
                 wroteBaseline = true;
+            } else {
+                comparison = compareEntries(scan.entries, baseline);
+                if (growthBlocked(comparison)) {
+                    if (options.writeBaseline) {
+                        const blockedNew = comparison.addedRules.length > 0 && !options.allowNew;
+                        const blockedGrow = comparison.grown.length > 0 && !options.allowGrow;
+                        if (blockedNew || blockedGrow) {
+                            errors.push(
+                                `E_COMMENT_GROWTH new=${comparison.addedRules.length} grown=${comparison.grown.length}; ` +
+                                    "fix the comments or pass --allow-new/--allow-grow with --reason",
+                            );
+                            exit = 1;
+                        } else {
+                            saveBaseline(options.baseline, BASELINE_SCHEMA, scan.entries);
+                            wroteBaseline = true;
+                        }
+                    } else {
+                        errors.push(
+                            `E_COMMENT_GROWTH new=${comparison.addedRules.length} grown=${comparison.grown.length}`,
+                        );
+                        exit = 1;
+                    }
+                } else if (
+                    options.writeBaseline &&
+                    (comparison.shrunk.length > 0 || comparison.droppedRules.length > 0 || comparison.digestChanged)
+                ) {
+                    saveBaseline(options.baseline, BASELINE_SCHEMA, scan.entries);
+                    wroteBaseline = true;
+                }
             }
         }
         report = {
