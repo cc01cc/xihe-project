@@ -33,9 +33,8 @@ import java.util.regex.Pattern;
 /**
  * CP-owned provider model catalog.
  *
- * <p>task-1736 removed the Agent from this path: CP resolves the caller's
- * visible connections, applies the shared outbound URL policy, decrypts a
- * credential only for its bound origin, and returns the same
+ * <p>All of it happens in CP: resolve the caller's visible connections, apply the shared outbound URL
+ * policy, decrypt a credential only for its bound origin, and return the same
  * {@code {providers, models, configRevision}} envelope the UI already consumes.</p>
  */
 @Service

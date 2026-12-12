@@ -9,57 +9,55 @@ import java.util.Objects;
 import java.util.regex.Pattern;
 
 /**
- * PLAN-0691 T1.4: decides <em>whether</em> and <em>how</em> one plugin binding may reach its
- * declared runtime — the pure judgement half of the remote MCP connector adapter.
+ * Decides <em>whether</em> and <em>how</em> one plugin binding may reach its declared runtime — the
+ * pure judgement half of the remote MCP connector adapter.
  *
  * <p>Everything here is frozen contract, nothing is invented:</p>
  *
  * <ul>
- *   <li>runtime shape — {@code spec/manifest.schema.json} {@code $defs/mcpHttp}
- *       ({@code kind=mcp-http}, {@code endpoint}) and {@code $defs/mcpStdio}
- *       ({@code kind=mcp-stdio}, {@code command}); any other {@code kind} is a manifest fault
+ *   <li>runtime shape — a manifest declares either {@code kind=mcp-http} with an {@code endpoint} or
+ *       {@code kind=mcp-stdio} with a {@code command}; any other {@code kind} is a manifest fault
  *       ({@code 422 PLUGIN_MANIFEST_INVALID}).</li>
- *   <li>limits — same file {@code $defs/limits}: {@code timeoutMs} 1000..60000 default 5000,
- *       {@code maxConcurrency} 1..32 default 4. The install-time validator already enforces them;
- *       the clamp here is defence in depth for rows written before that validator existed.</li>
- *   <li>binding states — {@code spec/data-plane.md} SEC-2, lowercase
- *       {@code pending|enabled|degraded|suspended|disabled}; anything but {@code enabled}/
- *       {@code degraded} is {@code 403 PLUGIN_BINDING_INACTIVE}.</li>
- *   <li>invocation atom — {@code spec/authz-plugin-atoms.md} {@code plugin:invoke}. The atom set
- *       itself is T1.3's output; this class only consumes it.</li>
+ *   <li>limits — {@code timeoutMs} 1000..60000 default 5000, {@code maxConcurrency} 1..32 default 4.
+ *       The install-time validator already enforces them; the clamp here is defence in depth for rows
+ *       written before that validator existed.</li>
+ *   <li>binding states — lowercase {@code pending|enabled|degraded|suspended|disabled}; anything but
+ *       {@code enabled}/{@code degraded} is {@code 403 PLUGIN_BINDING_INACTIVE}.</li>
+ *   <li>invocation atom — {@code plugin:invoke}, the only atom that opens a plugin tool surface; this
+ *       class only consumes the binding's effective atom set.</li>
  * </ul>
  *
  * <p>No IO, no Spring, no database: the resolver takes the registry row plus the binding facts and
- * returns a {@link Decision}. {@code pending}/{@code suspended}/{@code disabled} bindings are
- * denied here, which is the read-side half of D-62 (a global disable takes effect at the
+ * returns a {@link Decision}. A {@code pending}/{@code suspended}/{@code disabled} binding is denied
+ * here, which is the read-side half of the global-disable rule (a global disable takes effect at the
  * invocation point; in-flight runs keep their snapshot).</p>
  */
 public class PluginConnectorResolver {
 
-    /** {@code $defs/limits.timeoutMs}: default / inclusive bounds. */
+    /** Manifest {@code limits.timeoutMs}: default / inclusive bounds. */
     public static final int DEFAULT_TIMEOUT_MS = 5000;
     public static final int MIN_TIMEOUT_MS = 1000;
     public static final int MAX_TIMEOUT_MS = 60000;
-    /** {@code $defs/limits.maxConcurrency}: default / inclusive bounds. */
+    /** Manifest {@code limits.maxConcurrency}: default / inclusive bounds. */
     public static final int DEFAULT_MAX_CONCURRENCY = 4;
     public static final int MIN_MAX_CONCURRENCY = 1;
     public static final int MAX_MAX_CONCURRENCY = 32;
 
-    /** {@code $defs/mcpHttp} / {@code $defs/mcpStdio} discriminators. */
+    /** Manifest runtime {@code kind} discriminators. */
     public static final String KIND_MCP_HTTP = "mcp-http";
     public static final String KIND_MCP_STDIO = "mcp-stdio";
-    /** {@code $defs/mcpHttp.endpoint}: {@code ^https?://[^\s]+$}, maxLength 512. */
+    /** Manifest endpoint URL: {@code ^https?://[^\s]+$}, maxLength 512. */
     public static final int ENDPOINT_MAX_CHARS = 512;
     private static final Pattern ENDPOINT_PATTERN = Pattern.compile("^https?://\\S+$");
 
-    /** {@code spec/data-plane.md} SEC-2 binding state vocabulary (authoritative, lowercase). */
+    /** Binding state vocabulary (authoritative, lowercase). */
     public static final String STATE_PENDING = "pending";
     public static final String STATE_ENABLED = "enabled";
     public static final String STATE_DEGRADED = "degraded";
     public static final String STATE_SUSPENDED = "suspended";
     public static final String STATE_DISABLED = "disabled";
 
-    /** {@code spec/authz-plugin-atoms.md}: the only atom that opens a plugin tool surface. */
+    /** The only atom that opens a plugin tool surface. */
     public static final String ATOM_INVOKE = "plugin:invoke";
 
     /** Namespace prefix for plugin tools, so they can never collide with {@code backend__tool}. */
@@ -88,7 +86,7 @@ public class PluginConnectorResolver {
         this.runnerAvailable = runnerAvailable;
     }
 
-    /** Binding facts as the (not yet delivered) T1.2 store will expose them. */
+    /** The binding facts the authorization decision needs. */
     public record BindingFacts(
             String bindingId,
             String pluginId,
@@ -186,7 +184,7 @@ public class PluginConnectorResolver {
      * Resolves one invocation attempt.
      *
      * @param plugin the current registry row, or {@code null} when the id is not installed
-     * @param binding the binding facts (T1.2 shape)
+     * @param binding the binding facts
      * @param actor the acting principal for the audit projection; may be empty
      * @param requestId the request correlation id; may be empty
      */

@@ -16,29 +16,29 @@ import java.util.Date;
 import java.util.UUID;
 
 /**
- * PLAN-0691 T1.5: issues and verifies the binding-scoped KV service token (spec/data-plane.md SEC-1).
+ * Issues and verifies the binding-scoped KV service token.
  *
  * <p>Claims are exactly {@code binding_id / plugin_id / digest / scope / exp} and the TTL is fixed at
- * {@value #TTL_SECONDS} seconds — SEC-1 freezes both, so there is no property for them. A 300 s TTL
- * is what makes SEC-2's "binding is no longer enabled" check cheap: a plugin cannot keep writing for
- * longer than five minutes after a suspend even if it never calls back.
+ * {@value #TTL_SECONDS} seconds — both are part of the contract, so there is no property for them. A
+ * 300 s TTL is what makes the "binding is no longer enabled" check cheap: a plugin cannot keep writing
+ * for longer than five minutes after a suspend even if it never calls back.
  *
  * <p>The signing key is derived from {@code cp.jwt.secret} with a {@code -plugin-kv} suffix, i.e. the
  * same pattern {@code JwtTokenProvider} uses for its refresh key ({@code -refresh}). One secret,
  * three disjoint keys: a KV token can never be replayed as a user access token or vice versa, because
  * the key differs, not the claim shape.
  *
- * <p>M1 has no issuer endpoint yet: the token is minted by the CP-side caller that hands a plugin its
- * credential (T1.4/lane A). This class deliberately exposes {@link #issue} publicly so that lane can
- * reuse it instead of copying the key derivation.
+ * <p>There is no issuer endpoint yet: the token is minted by the CP-side caller that hands a plugin its
+ * credential. This class deliberately exposes {@link #issue} publicly so that lane can reuse it
+ * instead of copying the key derivation.
  */
 @Component
 public class PluginKvTokenService {
 
-    /** SEC-1: fixed TTL, not configurable. */
+    /** Fixed TTL, not configurable. */
     public static final long TTL_SECONDS = 300;
 
-    /** SEC-1 claim names. */
+    /** Claim names. */
     public static final String CLAIM_BINDING_ID = "binding_id";
     public static final String CLAIM_PLUGIN_ID = "plugin_id";
     public static final String CLAIM_DIGEST = "digest";
@@ -80,11 +80,11 @@ public class PluginKvTokenService {
     }
 
     /**
-     * Verifies signature and expiry and returns the SEC-1 claims.
+     * Verifies signature and expiry and returns the token claims.
      *
      * <p>Errors are 401 {@code AUTHORIZATION_REQUIRED}, the CP-wide "not authenticated" contract; a
      * 403 here would tell an unauthenticated caller that the path exists and the token was merely
-     * insufficient, which is the wrong side of SEC-2's "no existence leak".
+     * insufficient, which is the wrong side of the "no existence leak" rule.
      *
      * @throws CpApiException 401 when the token is missing claims, malformed or expired
      */

@@ -4,54 +4,50 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 /**
- * PLAN-0691 T2.3: plugin records quota / limit values (spec/data-plane.md §2 QUOTA-6, QUOTA-7,
- * QUOTA-13 and the §2.1 property names).
+ * Plugin records quota / limit values.
  *
- * <p>Same contract as {@code PluginKvLimits}: every number is copied from spec §2, the {@code HARD_*}
- * constant is the spec's ceiling, and exceeding it is a startup failure rather than a runtime 429
- * (spec §2.1: {@code env <= 上限}, fail-fast).
+ * <p>Same contract as {@code PluginKvLimits}: the {@code HARD_*} constant is the ceiling, and
+ * exceeding it is a startup failure rather than a runtime 429 ({@code env <= cap}, fail-fast).
  *
  * <p>The env variable is spelled out as the placeholder default because Spring's
  * {@code SystemEnvironmentPropertySource} maps {@code .} to {@code _} but not {@code -} to
  * {@code _}: {@code cp.plugin.records.max-docs} alone would never resolve
- * {@code XIHE_CP_PLUGIN_RECORDS_MAX_DOCS} (spec §2.1 prescribes exactly this placeholder form).
+ * {@code XIHE_CP_PLUGIN_RECORDS_MAX_DOCS} (the placeholder form is prescribed).
  *
- * <p>QUOTA-13 ({@code statement_timeout} 5s) is the one number here that is not a plugin quota: §2.1
- * says it <b>reuses the existing</b> {@code cp.lock-timeout-ms} (default 5000) instead of minting a
- * new env name. The records surface is the first plugin surface that runs caller-shaped SQL against
- * {@code plugin_records}, so it is the first one that has a use for the value — the KV surface
- * declared it as "no consumer" in T1.5 and that note stays true for KV.
+ * <p>The {@code statement_timeout} of 5s is the one number here that is not a plugin quota: it reuses
+ * the existing {@code cp.lock-timeout-ms} (default 5000) instead of minting a new env name. The records
+ * surface is the first plugin surface that runs caller-shaped SQL against {@code plugin_records}, so
+ * it is the first one that has a use for the value; the KV surface has no consumer.
  */
 @Component
 public class PluginRecordsLimits {
 
-    /** QUOTA-6 hard cap: {@code records.maxDocs} 50000 (default) / 200000 (hard). */
+    /** Hard cap for {@code records.maxDocs}: 50000 (default) / 200000 (hard). */
     static final int HARD_MAX_DOCS = 200_000;
-    /** QUOTA-7 hard cap: {@code records.docBytesMax} 262144 (default) / 1048576 (hard). */
+    /** Hard cap for {@code records.docBytesMax}: 262144 (default) / 1048576 (hard). */
     static final int HARD_DOC_BYTES_MAX = 1_048_576;
     /**
-     * QUOTA-13 upper bound for {@code statement_timeout}. The spec fixes the value at 5s and gives no
-     * hard cap; a ceiling is needed anyway because an unbounded timeout would silently disable the
-     * 429 path it exists for. 60000 ms mirrors the largest {@code limits.timeoutMs} a manifest may
-     * declare (QUOTA-11), so the two "how long may a plugin run" numbers cannot contradict.
+     * Upper bound for {@code statement_timeout}. The value is 5s and has no documented hard cap; a
+     * ceiling is needed anyway because an unbounded timeout would silently disable the 429 path it
+     * exists for. 60000 ms mirrors the largest {@code limits.timeoutMs} a manifest may declare, so the
+     * two "how long may a plugin run" numbers cannot contradict.
      */
     static final int HARD_STATEMENT_TIMEOUT_MS = 60_000;
 
     /**
-     * API-12 ceiling for one page (spec §5: {@code limit ≤ 200}). Same number as the KV listing
-     * ceiling because both are the same clause family; a different value would need a spec change,
-     * not a local constant.
+     * Ceiling for one page ({@code limit ≤ 200}). Same number as the KV listing ceiling because both
+     * are the same clause family; a different value would be a contract change, not a local constant.
      */
     static final int MAX_PAGE_LIMIT = 200;
 
-    /** API-12 gives a ceiling but no default; using the ceiling avoids inventing a second number. */
+    /** The contract gives a ceiling but no default; using the ceiling avoids inventing a second number. */
     static final int DEFAULT_PAGE_LIMIT = MAX_PAGE_LIMIT;
 
     /**
-     * API-12 {@code in(...)} arity ceiling. The spec bounds pages and documents, not the size of one
-     * filter, so this is an implementation guard: an {@code in} list is expanded to one JDBC
-     * placeholder per element, and an unbounded list would both blow the prepared-statement parameter
-     * budget and defeat "no unbounded scan" (spec §5 pagination row).
+     * {@code in(...)} arity ceiling. Pages and documents are bounded, not the size of one filter, so
+     * this is an implementation guard: an {@code in} list is expanded to one JDBC placeholder per
+     * element, and an unbounded list would both blow the prepared-statement parameter budget and
+     * defeat "no unbounded scan".
      */
     static final int MAX_IN_VALUES = 200;
 
@@ -71,7 +67,7 @@ public class PluginRecordsLimits {
                 HARD_STATEMENT_TIMEOUT_MS);
     }
 
-    /** spec §2.1: {@code env <= 上限} is checked at startup and fails fast when violated. */
+    /** {@code env <= cap} is checked at startup and fails fast when violated. */
     private static int requireWithin(String name, int value, int hardCap) {
         if (value < 1 || value > hardCap) {
             throw new IllegalStateException(
@@ -82,17 +78,17 @@ public class PluginRecordsLimits {
         return value;
     }
 
-    /** QUOTA-6: max documents per collection (counted per binding + collection). */
+    /** Max documents per collection (counted per binding + collection). */
     public int maxDocs() {
         return maxDocs;
     }
 
-    /** QUOTA-7: CP-side ceiling for one serialised document, before a manifest narrows it. */
+    /** CP-side ceiling for one serialised document, before a manifest narrows it. */
     public int docBytesMax() {
         return docBytesMax;
     }
 
-    /** QUOTA-13: {@code statement_timeout} applied to every records statement, in milliseconds. */
+    /** {@code statement_timeout} applied to every records statement, in milliseconds. */
     public int statementTimeoutMs() {
         return statementTimeoutMs;
     }

@@ -19,6 +19,11 @@ final class ContextProjectionPruneSupport {
         this.toolMasker = toolMasker;
     }
 
+    /**
+     * Apply prune tombstones in place. Matching tool messages are replaced with
+     * the placeholder so replay or a changed window constant cannot resurrect the
+     * original content. Tombstones target sequence/call-id occurrence pairs.
+     */
     void applyPrune(ObjectNode context, ObjectNode payload, ContextProjectionToolMasker.ReplayState replay) {
         if (!payload.has("tombstones") || !payload.get("tombstones").isArray()) {
             return;
@@ -87,8 +92,8 @@ final class ContextProjectionPruneSupport {
     }
 
     /**
-     * PLAN-0416 T2.2: sequence identifies an occurrence; an optional call id
-     * must agree. Only a target without sequence falls back to call id.
+     * Sequence identifies an occurrence; an optional call id must agree. Only a
+     * target without a sequence falls back to the call id.
      */
     static boolean matchesPrecise(JsonNode node, java.util.List<JsonNode> targets, ContextProjectionToolMasker.ReplayState replay) {
         return matchesOccurrence(node, targets)
@@ -140,11 +145,11 @@ final class ContextProjectionPruneSupport {
     }
 
     /**
-     * PLAN-0341 T1.4 (V4): compaction writes SUM only. The summary lives in
-     * {@code epoch.system_messages} + {@code summary_hash}; {@code messages}
-     * is truncated to the keep-recent tail and never receives the summary
-     * (the old double-write put it at risk of the 20-item fuse, duplicate
-     * injection, and order drift). L1 / sources are preserved (PLAN-0340).
+     * Compaction writes SUM only. The summary lives in
+     * {@code epoch.system_messages} + {@code summary_hash}; {@code messages} is
+     * truncated to the keep-recent tail and never receives the summary (writing
+     * it in both places would risk the pair fuse, duplicate injection and order
+     * drift). L1 and sources are preserved.
      */
     void applyCompaction(ObjectNode context, ObjectNode payload) {
         if (payload.has("summary")) {
@@ -152,13 +157,12 @@ final class ContextProjectionPruneSupport {
             if (messages != null) {
                 int size = messages.size();
                 int keepFrom = Math.max(0, size - ContextService.KEEP_RECENT_MESSAGES);
-                // PLAN-0381 T3.1 / m3-contract §2.1 pair-preserving fuse (same
-                // rule as Agent _align_truncation_start): the keep-recent window
-                // must never begin on a tool result whose declaration was cut —
-                // walk the cut point back over leading tool results so the
-                // declaration and its results stay in the window together.
-                // Walk-back may push kept past KEEP_RECENT_MESSAGES by the
-                // walked-back declaration side (registered in contract §6).
+                // Pair-preserving fuse, same rule as the Agent's
+                // _align_truncation_start: the keep-recent window must never begin
+                // on a tool result whose declaration was cut — walk the cut point
+                // back over leading tool results so declaration and results stay
+                // in the window together. Walk-back may push the kept count past
+                // KEEP_RECENT_MESSAGES by the declaration side.
                 while (keepFrom > 0 && ContextProjectionToolMasker.isToolResult(messages.get(keepFrom))) {
                     keepFrom--;
                 }
@@ -169,7 +173,7 @@ final class ContextProjectionPruneSupport {
                 context.set("messages", kept);
             }
         }
-        // PLAN-0340: compaction writes SUM only; must not wipe L1 (source_hash / l1_*).
+        // Compaction writes SUM only and must not wipe L1 (source_hash / l1_*).
         ObjectNode epoch = (ObjectNode) context.get("epoch");
         if (epoch == null) {
             epoch = objectMapper.createObjectNode();

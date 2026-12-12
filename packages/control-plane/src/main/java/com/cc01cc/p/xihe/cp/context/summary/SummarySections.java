@@ -4,10 +4,9 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * PLAN-0354 spec §4: shared summary section vocabulary and parser.
+ * Shared summary section vocabulary and parser.
  *
- * <p>The sectioned summary format originates from PLAN-294 decision #3 /
- * PLAN-0341 T1.3. Both providers (rule/llm) and ContextService (truncation
+ * <p>Both providers (rule and LLM) and {@code ContextService} (truncation
  * degradation) render the same headers, so the constants live here instead of
  * inside a provider.
  */
@@ -59,7 +58,7 @@ public final class SummarySections {
     }
 
     /**
-     * PLAN-0354 spec §4 (I3): drop one section (header + body) from a summary.
+     * Drop one section (header + body) from a summary.
      * Used to strip {@code [Constraints]} before the text reaches the LLM.
      */
     public static String withoutSection(String summary, String section) {

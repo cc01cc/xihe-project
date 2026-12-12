@@ -38,7 +38,7 @@ public class ContextTemplateSourceService {
     private static final int DEFAULT_MAX_DEPTH = 8;
     private static final int DEFAULT_MAX_ENTRIES = 2000;
     private static final List<String> DEFAULT_AGENTS_FILES = List.of("AGENTS.md");
-    /** PLAN-0678 T2.3: the run's frozen template carries neither memory nor skill component. */
+    /** The run's frozen template carries neither a memory nor a skill component. */
     public static final String DIAGNOSTIC_NO_COMPONENTS = "no_components";
 
     private final RuntimeContextSourceClient runtimeClient;
@@ -49,8 +49,8 @@ public class ContextTemplateSourceService {
     private final AgentActingUserContextResolver actingUserContextResolver;
     private final AgentPrincipalRepository agentPrincipalRepository;
     /**
-     * task-2207: the Session grant's Skill half. Optional so hand-built fixtures keep working; the
-     * production container always provides it.
+     * The Session grant's Skill half. Optional so hand-built fixtures keep working; the production
+     * container always provides it.
      */
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private SessionSkillSurfaceFilter skillGrantFilter;
@@ -77,9 +77,9 @@ public class ContextTemplateSourceService {
             return Map.of();
         }
         if (run.workspaceId() == null) {
-            // PLAN-0647 §2.4 (D-678): a workspace-less Run has no workspace_tree / agents_md_tree /
-            // agent_memory / skill_catalog source to resolve — all four are workspace-scoped and the
-            // design forbids them on the pure-chat path. The template components are simply absent.
+            // A workspace-less Run has no workspace_tree / agents_md_tree / agent_memory /
+            // skill_catalog source to resolve — all four are workspace-scoped, so they are absent
+            // on the pure-chat path.
             logger.info("[INJECTION] service=cp event=workspace_less_sources_skipped runId={}", run.runId());
             return Map.of();
         }
@@ -109,14 +109,14 @@ public class ContextTemplateSourceService {
                 continue;
             }
             if ("agent_memory".equals(type)) {
-                // PLAN-0629 M1-4: the memory snapshot is read per run and never cached across runs.
+                // The memory snapshot is read per run and never cached across runs.
                 Map<String, Object> memory = resolveMemory(component.path("config"), run, validBinding);
                 result.put(instanceId, memory);
                 logSkippedSource(run, AgentMemoryInjectionService.SOURCE, memory);
                 continue;
             }
             if ("skill_catalog".equals(type)) {
-                // PLAN-0628 M1: the listing subset — a count bound here, the token budget in Agent.
+                // The listing subset — a count bound here, the token budget in the Agent.
                 Map<String, Object> skills = resolveSkillCatalog(component.path("config"), run, validBinding);
                 result.put(instanceId, skills);
                 logSkippedSource(run, SkillCatalogSourceService.SOURCE, skills);
@@ -133,8 +133,8 @@ public class ContextTemplateSourceService {
     }
 
     /**
-     * PLAN-0678 T2.3: a skipped injection must never be silent. The component view already carries
-     * the machine-readable diagnostics ({@code missing_agent_principal} / {@code no_memories} /
+     * A skipped injection must never be silent. The component view already carries the
+     * machine-readable diagnostics ({@code missing_agent_principal} / {@code no_memories} /
      * {@code budget_trimmed} / {@code skill_snapshot_absent} ...); this mirrors them into the log so
      * an empty slot is distinguishable from a component that never ran.
      */
@@ -150,7 +150,7 @@ public class ContextTemplateSourceService {
     }
 
     /**
-     * PLAN-0629 M1-4 (D29-20): the memory component's per-run source document.
+     * The memory component's per-run source document.
      *
      * <p>Reads exactly one {@code (principal, workspace)} pair — never a union, never a fallback to
      * "any workspace of this principal" — and reports failure explicitly instead of injecting an empty
@@ -190,7 +190,7 @@ public class ContextTemplateSourceService {
                 actorUserId, actingForUserId, maxEntries, maxTokens);
     }
 
-    /** task-1931: the acting-user context must describe this exact run, session, workspace, and user. */
+    /** The acting-user context must describe this exact run, session, workspace, and user. */
     private UUID resolveActingUser(RunContext run, UUID principalId, UUID workspaceId) {
         AgentPrincipal principal = agentPrincipalRepository.findById(principalId).orElse(null);
         if (principal == null || !AgentPrincipal.DATA_PARTITION_ACTING_USER.equals(principal.getDataPartition())) {
@@ -226,19 +226,19 @@ public class ContextTemplateSourceService {
     }
 
     /**
-     * PLAN-0628 M1 (D28-16): the skills listing component's per-run source document.
+     * The skills listing component's per-run source document.
      *
      * <p>A skill listing is subject-scoped, so the same {@code validBinding} guard the memory
      * component uses applies: an invalid session/workspace binding must not resolve anyone's library.
      * CP passes {@code maxSkills} (a count) and never a token number — the budget belongs to the
      * Agent's budget pool.</p>
      *
-     * <p><b>PLAN-0628 M2a (D28-39): the Run's snapshot is the only read source.</b> When the Run was
-     * admitted with a captured listing, this method renders from {@code chat_runs.skills_snapshot}
-     * and never consults {@code skill_bindings} — so a binding added or removed after admission
-     * cannot change what this Run's model sees. Only a pre-M2a Run ({@code {}} = "not captured",
-     * D28-40) falls back to live resolution, and it says so in the view's diagnostics and in the log:
-     * a historical Run must not silently look like "this was always the listing".</p>
+     * <p><b>The Run's snapshot is the only read source.</b> When the Run was admitted with a captured
+     * listing, this method renders from {@code chat_runs.skills_snapshot} and never consults
+     * {@code skill_bindings} — so a binding added or removed after admission cannot change what this
+     * Run's model sees. Only a Run admitted without a captured listing ({@code {}} = "not captured")
+     * falls back to live resolution, and it says so in the view's diagnostics and in the log: such a
+     * Run must not silently look like "this was always the listing".</p>
      */
     private Map<String, Object> resolveSkillCatalog(JsonNode config, RunContext run,
                                                     boolean validBinding) {
@@ -269,9 +269,9 @@ public class ContextTemplateSourceService {
                             : skillGrantFilter.narrowSnapshot(run.skillsSnapshot(), allowed), request)
                     .toMap();
         }
-        // D28-40 legacy fallback: the Run predates M2a, so nothing was captured. Resolve live (an
-        // empty listing would make the capability set vanish overnight), mark the view, log the
-        // reason — and never write the result back: a fabricated capture is worse than a missing one.
+        // No captured snapshot: resolve live (an empty listing would make the capability set
+        // vanish), mark the view, log the reason — and never write the result back: a fabricated
+        // capture is worse than a missing one.
         Map<String, Object> fallback = skillGrantFilter == null || allowed == null
                 ? skillCatalogSourceService.resolve(request).toMap()
                 : skillGrantFilter.narrowView(skillCatalogSourceService.resolveListing(request),
@@ -449,12 +449,13 @@ public class ContextTemplateSourceService {
     }
 
 
-    /** Immutable run identifiers and frozen snapshots; consumers must treat the JsonNodes as read-only. */
     /**
-     * @param runId the Run this resolution belongs to — carried for the D28-40 legacy-fallback log
-     *     line, so "this Run had no snapshot" can be traced to the Run that rendered it
-     * @param skillsSnapshot PLAN-0628 M2a: the listing frozen at admission; {@code {}} means "not
-     *     captured" (D28-40), which is the only case that still resolves live
+     * Immutable run identifiers and frozen snapshots; consumers must treat the JsonNodes as read-only.
+     *
+     * @param runId the Run this resolution belongs to — carried for the fallback log line, so
+     *     "this Run had no snapshot" can be traced to the Run that rendered it
+     * @param skillsSnapshot the listing frozen at admission; {@code {}} means "not captured",
+     *     which is the only case that still resolves live
      * @param agentPrincipalId the subject whose memory may be injected (null for runs without a bound
      *     principal — the memory component then reports {@code missing_agent_principal} and injects
      *     nothing rather than falling back to a wider scope)

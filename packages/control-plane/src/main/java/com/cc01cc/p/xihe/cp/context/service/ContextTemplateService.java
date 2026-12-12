@@ -33,16 +33,15 @@ public class ContextTemplateService {
     private static final UUID BUILTIN_PROMPT_COMPONENT = UUID.fromString("00000000-0000-4000-8000-000000000011");
     private static final UUID BUILTIN_HISTORY_COMPONENT = UUID.fromString("00000000-0000-4000-8000-000000000012");
     /**
-     * BL-284: the built-in context template carries the memory component by default. Without it the
-     * component manifest has no {@code agent_memory} entry, so CP never resolves a memory source and
-     * the Agent's {@code ${xh.agent_memory}} slot stays empty even when the principal is correct —
-     * that was the second half of BL-281 ("fix landed but memory still never reaches outbound").
+     * The built-in context template carries the memory component by default. Without it the component
+     * manifest has no {@code agent_memory} entry, so CP never resolves a memory source and the
+     * Agent's {@code ${xh.agent_memory}} slot stays empty even when the principal is correct.
      */
     private static final UUID BUILTIN_MEMORY_COMPONENT = UUID.fromString("00000000-0000-4000-8000-000000000013");
     /**
-     * BL-285: the same gap existed for skills — the built-in manifest had no {@code skill_catalog}
-     * entry, so {@code ${xh.skill_catalog}} stayed empty on a fresh install even though the component
-     * implementation (PLAN-0628) was complete.
+     * The same rule for skills: without a {@code skill_catalog} entry the built-in manifest leaves
+     * {@code ${xh.skill_catalog}} empty on a fresh install even though the component implementation is
+     * complete.
      */
     private static final UUID BUILTIN_SKILLS_COMPONENT = UUID.fromString("00000000-0000-4000-8000-000000000014");
     private static final Pattern COMPONENT_MARKER = Pattern.compile("\\{\\{component:([0-9a-fA-F-]{36})}}");
@@ -132,17 +131,17 @@ public class ContextTemplateService {
     }
 
     /**
-     * BL-284: the context-template revision that supplies the <b>component manifest</b> for a run's
-     * admission snapshot.
+     * The context-template revision that supplies the <b>component manifest</b> for a run's admission
+     * snapshot.
      *
      * <p>Resolution order is fixed and deterministic — {@code workspace → user → instance → built-in} —
      * because the API request template (which supplies {@code bodySource}) and the context template
      * (which supplies {@code components}) are two different domains with different refs. A broken
      * layer (ref points at a missing revision) fails the admission instead of silently falling back:
-     * a silent empty manifest is exactly what kept BL-281's memory invisible.</p>
+     * a silent empty manifest would leave the memory component invisible.</p>
      */
     public TemplateBinding defaultBinding(UUID userId, UUID workspaceId) {
-        // PLAN-0766: the hop order comes from ConfigLayerResolver, the same list the
+        // The hop order comes from ConfigLayerResolver, the same list the
         // llm/embedding profile chains walk (workspace > workspace-default > user > instance).
         for (String layer : ConfigLayerResolver.DB_LAYERS_HIGH_TO_LOW) {
             if (ConfigLayerResolver.LAYER_WORKSPACE.equals(layer) && workspaceId == null) {
@@ -224,8 +223,8 @@ public class ContextTemplateService {
     }
 
     private void validateLayerShape(String layer, ObjectNode config) {
-        // PLAN-0766: the shared workspace-default layer is workspace-shaped for v1 — it may
-        // hold templates but cannot define defaults.
+        // The shared workspace-default layer is workspace-shaped: it may hold
+        // templates but cannot define defaults.
         if (("workspace".equals(layer) || "workspace-default".equals(layer))
                 && (config.has("defaultTemplate") || config.has("userDefault")
                 || (config.path("providerModelDefaults").isArray()
@@ -381,19 +380,18 @@ public class ContextTemplateService {
             prompt.put("enabled", true);
             prompt.set("config", objectMapper.createObjectNode().put("source", "system")
                     .put("includeAgentPrompt", true));
-            // BL-284: memory is part of the built-in manifest (defaults mirror
+            // Memory is part of the built-in manifest (defaults mirror
             // AgentMemoryInjectionService.DEFAULT_MAX_ENTRIES / DEFAULT_MAX_TOKENS).
             ObjectNode memory = components.addObject();
             memory.put("instanceId", BUILTIN_MEMORY_COMPONENT.toString());
             memory.put("type", "agent_memory");
             memory.put("enabled", true);
             memory.set("config", objectMapper.createObjectNode().put("maxEntries", 24).put("maxTokens", 4000));
-            // BL-285: skills listing joins the built-in manifest. The config keys are the ones
+            // Skills listing joins the built-in manifest. The config keys are the ones
             // SkillCatalogSourceService.requestFrom reads (maxSkills/includeDescriptions/sort) —
-            // CP owns the count bound, the Agent owns the token budget (PLAN-0628 D28-16).
-            // maxSkills MUST be the frozen default (40): adding the component must not change the
-            // value an omitted component used to fall back to ("no component means the frozen
-            // defaults", not a new number).
+            // CP owns the count bound, the Agent owns the token budget. maxSkills MUST be the
+            // frozen default (40): adding the component must not change the value an omitted
+            // component falls back to ("no component means the frozen defaults", not a new number).
             ObjectNode skills = components.addObject();
             skills.put("instanceId", BUILTIN_SKILLS_COMPONENT.toString());
             skills.put("type", "skill_catalog");

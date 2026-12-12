@@ -25,45 +25,46 @@ import java.util.UUID;
 import java.util.regex.Pattern;
 
 /**
- * PLAN-0691 T2.3: the records data plane's application service (spec/data-plane.md §2 QUOTA, §4 API,
- * §5 read surface) — {@code /internal/v1/plugin-bindings/{bindingId}/records/{collection}}.
+ * The records data plane's application service:
+ * {@code /internal/v1/plugin-bindings/{bindingId}/records/{collection}}.
  *
  * <p><b>Request order is the security design, not an implementation detail.</b> Every operation walks
  * the same five steps in this order:
  * <ol>
- *   <li><b>SEC-2 authorization</b> — token↔path binding match, binding exists, state is
- *       {@code enabled}, binding's plugin version exists and matches the token's digest.</li>
- *   <li><b>QUOTA-4/QUOTA-5</b> — per-binding rate and concurrency via the shared
- *       {@link PluginKvRateLimiter}: the budget is per binding, so KV and records share it rather than
- *       each getting a private allowance.</li>
- *   <li><b>Collection declared?</b> — the manifest projection is the only whitelist (§5 API-12: 未声明字段
- *       ⇒ 400). An undeclared collection answers 404 {@code PLUGIN_NOT_FOUND}: from the caller's side it
- *       does not exist, and saying "exists but not declared" would leak manifest content.</li>
- *   <li><b>Quota and size</b> — QUOTA-6 document count (429) and QUOTA-7 document bytes (413).</li>
- *   <li><b>The statement</b> — DP-2, one row per {@code (binding_id, collection, id)}.</li>
+ *   <li><b>Authorization</b> — token↔path binding match, binding exists, state is {@code enabled},
+ *       binding's plugin version exists and matches the token's digest.</li>
+ *   <li><b>Rate and concurrency</b> — per-binding, via the shared {@link PluginKvRateLimiter}: the
+ *       budget is per binding, so KV and records share it rather than each getting a private
+ *       allowance.</li>
+ *   <li><b>Collection declared?</b> — the manifest projection is the only whitelist (an undeclared
+ *       field is 400). An undeclared collection answers 404 {@code PLUGIN_NOT_FOUND}: from the
+ *       caller's side it does not exist, and saying "exists but not declared" would leak manifest
+ *       content.</li>
+ *   <li><b>Quota and size</b> — document count (429) and document bytes (413).</li>
+ *   <li><b>The statement</b> — one row per {@code (binding_id, collection, id)}.</li>
  * </ol>
  * Authorization and rate limiting precede every read of caller-provided state, so a rejected caller
  * cannot probe another binding's collections, quota or documents.
  *
- * <p><b>SEC-3 / OBS-1 audit.</b> Every operation writes one audit row — success and rejection alike —
- * with {@code action} from OBS-2 ({@code plugin.data.read|write|delete}), the binding as resource id and
- * a detail string carrying the collection, document id, outcome and the authorization source that
- * matched. The actor is left null: a binding token represents a plugin, not a user, and inventing a
- * user id here would put a lie in the audit trail.
+ * <p><b>Audit.</b> Every operation writes one audit row — success and rejection alike — with
+ * {@code action} from the data-plane vocabulary ({@code plugin.data.read|write|delete}), the binding
+ * as resource id and a detail string carrying the collection, document id, outcome and the
+ * authorization source that matched. The actor is left null: a binding token represents a plugin, not
+ * a user, and inventing a user id here would put a lie in the audit trail.
  *
- * <p><b>Deliberately absent: CAS.</b> API-9 L90 keeps records on plain {@code id} upsert; {@code PUT}
- * has no {@code If-Match}/{@code 412} and {@code version} is a CP-owned counter (DP-7) that only ever
- * increases. A client cannot pin a version, and no code here pretends otherwise.
+ * <p><b>Deliberately absent: CAS.</b> Records stay on plain {@code id} upsert; {@code PUT} has no
+ * {@code If-Match}/{@code 412} and {@code version} is a CP-owned counter that only ever increases.
+ * A client cannot pin a version, and no code here pretends otherwise.
  *
- * <p><b>Statement timeout (QUOTA-13).</b> A PostgreSQL {@code 57014} surfaces as
+ * <p><b>Statement timeout.</b> A PostgreSQL {@code 57014} surfaces as
  * {@link QueryTimeoutException} and becomes 429 {@code PLUGIN_RATE_LIMITED} without a
- * {@code Retry-After} header: QUOTA-13 names the status, not a wait time, and the retry hint belongs to
- * the QUOTA-4/5 path that {@code PluginKvProblemAdvice} already renders.
+ * {@code Retry-After} header: the timeout rule names the status, not a wait time, and the retry hint
+ * belongs to the rate-limit path that {@code PluginKvProblemAdvice} already renders.
  */
 @Service
 public class PluginRecordsService {
 
-    /** spec/data-plane.md API-11 error codes used by this surface. */
+    /** Error codes used by this surface. */
     public static final String CODE_NOT_FOUND = "PLUGIN_NOT_FOUND";
     public static final String CODE_GRANT_DENIED = "PLUGIN_GRANT_DENIED";
     public static final String CODE_BINDING_INACTIVE = "PLUGIN_BINDING_INACTIVE";
@@ -73,7 +74,7 @@ public class PluginRecordsService {
     public static final String CODE_INVALID_REQUEST = "INVALID_REQUEST";
     public static final String CODE_RATE_LIMITED = "PLUGIN_RATE_LIMITED";
 
-    /** OBS-2's data-plane action vocabulary. */
+    /** The data-plane audit action vocabulary. */
     public static final String ACTION_READ = "plugin.data.read";
     public static final String ACTION_WRITE = "plugin.data.write";
     public static final String ACTION_DELETE = "plugin.data.delete";
@@ -116,7 +117,7 @@ public class PluginRecordsService {
         this.objectMapper = objectMapper;
     }
 
-    /** One document as the wire sees it: the {@code doc} is a Jackson 3 node (PLAN-0633 C1). */
+    /** One document as the wire sees it: the {@code doc} is a Jackson 3 node. */
     public record Item(String id, JsonNode doc, long version, Instant updatedAt) {
     }
 
@@ -124,7 +125,7 @@ public class PluginRecordsService {
     public record Page(List<Item> items, String nextCursor) {
     }
 
-    /** API-6 {@code GET /records/{collection}/{id}}; API-7: absent ⇒ 404. */
+    /** {@code GET /records/{collection}/{id}}; a missing document is 404. */
     public Item read(PluginKvClaims claims, UUID bindingId, String collection, String id) {
         Audit trail = new Audit(ACTION_READ, bindingId, collection, id);
         try {
@@ -142,7 +143,7 @@ public class PluginRecordsService {
         }
     }
 
-    /** API-6 {@code GET /records/{collection}} — filter/sort/limit/cursor per §5 API-12. */
+    /** {@code GET /records/{collection}} — filter/sort/limit/cursor per the query grammar. */
     public Page list(PluginKvClaims claims, UUID bindingId, String collection, String filter,
             String sort, Integer limit, String cursor) {
         Audit trail = new Audit(ACTION_READ, bindingId, collection, null);
@@ -178,8 +179,8 @@ public class PluginRecordsService {
     }
 
     /**
-     * API-5 {@code POST}/{@code PUT}. A {@code null} {@code id} means {@code POST} (CP mints one); a
-     * present id means {@code PUT}, which upserts and increments {@code version} (API-10).
+     * {@code POST}/{@code PUT}. A {@code null} {@code id} means {@code POST} (CP mints one); a
+     * present id means {@code PUT}, which upserts and increments {@code version}.
      */
     public Item write(PluginKvClaims claims, UUID bindingId, String collection, String id,
             JsonNode doc) {
@@ -215,7 +216,7 @@ public class PluginRecordsService {
         }
     }
 
-    /** API-7 {@code DELETE}: 404 when there was nothing to remove, 204 on success. */
+    /** {@code DELETE}: 404 when there was nothing to remove, 204 on success. */
     public void delete(PluginKvClaims claims, UUID bindingId, String collection, String id) {
         Audit trail = new Audit(ACTION_DELETE, bindingId, collection, id);
         try {
@@ -235,7 +236,7 @@ public class PluginRecordsService {
         }
     }
 
-    /** SEC-2, in the order {@code PluginKvService.authorize} established for the KV surface. */
+    /** The authorization checks, in the order {@code PluginKvService.authorize} established for KV. */
     private Authorized authorize(PluginKvClaims claims, UUID bindingId, Audit trail) {
         if (claims == null) {
             throw new CpApiException(HttpStatus.UNAUTHORIZED, "AUTHORIZATION_REQUIRED",
@@ -274,7 +275,7 @@ public class PluginRecordsService {
     }
 
     /**
-     * Decodes the cursor and decides its status in SEC-2-first order (Lead ruling 2026-11-08):
+     * Decodes the cursor and decides its status in authorization-first order:
      * a cursor that belongs to another binding is 403 {@code PLUGIN_GRANT_DENIED} even if some other
      * aspect of it would be a 400, because the binding check is the security decision.
      */
@@ -332,7 +333,7 @@ public class PluginRecordsService {
     }
 
     /**
-     * QUOTA-7: the deployment ceiling ({@code cp.plugin.records.doc-bytes-max}) and the manifest's own
+     * The deployment ceiling ({@code cp.plugin.records.doc-bytes-max}) and the manifest's own
      * {@code docBytesMax} both apply, and the smaller one wins — a manifest may narrow the deployment
      * limit but never widen it (§2.1 L59: 不得高于上限).
      */
@@ -348,7 +349,7 @@ public class PluginRecordsService {
     }
 
     /**
-     * The write half of the {@code date} lane (DP-2), and the reason the index can stay a plain text
+     * The write half of the {@code date} lane, and the reason the index can stay a plain text
      * expression: a declared {@code date} must be the normalized fixed-width UTC instant
      * {@code 2026-11-08T13:40:00Z} (see {@link #NORMALIZED_UTC_INSTANT}). Only that 20-character form
      * orders lexicographically exactly like it orders chronologically, so {@code (doc ->> 'f')} is a
@@ -390,11 +391,11 @@ public class PluginRecordsService {
     }
 
     /**
-     * QUOTA-13 / API-5: database-level refusals that are part of the data plane's contract.
+     * Database-level refusals that are part of the data plane's contract.
      *
-     * <p>A cancelled statement (QUOTA-13, DP-7's {@code statement_timeout}) is a resource refusal, not a
+     * <p>A cancelled statement (the {@code statement_timeout}) is a resource refusal, not a
      * server error. A unique violation is the only way a manifest-declared unique index can answer, and
-     * API-11 names it: 409 {@code PLUGIN_RECORD_CONFLICT}. Mapping it here rather than relying on the
+     * It is 409 {@code PLUGIN_RECORD_CONFLICT}. Mapping it here rather than relying on the
      * shared handler keeps the code the spec named — the generic handler answers 409 with a code of its
      * own (or none), which would satisfy the status but not the contract.
      */
@@ -411,11 +412,11 @@ public class PluginRecordsService {
     }
 
     /**
-     * API-5 {@code POST} mints the id.
+     * {@code POST} mints the id.
      *
-     * <p>TODO(§11 L168): the id format (ULID vs UUIDv7) is explicitly undecided in the spec. This uses
+     * <p>TODO(cp-plugin): the id format (ULID vs UUIDv7) is explicitly undecided in the contract. This uses
      * the platform's existing generator and asserts only "non-empty and unique"; switching formats is a
-     * one-line change here once §11 is decided.
+     * one-line change here once that is decided.
      */
     private String mintId() {
         return UUID.randomUUID().toString();
@@ -446,7 +447,7 @@ public class PluginRecordsService {
 
     /**
      * Mutable per-request audit state. One instance per call, filled as the request progresses and
-     * written in a {@code finally} so a rejection is recorded as faithfully as a success (SEC-3).
+     * written in a {@code finally} so a rejection is recorded as faithfully as a success.
      */
     private final class Audit {
 

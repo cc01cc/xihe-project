@@ -8,11 +8,11 @@ import java.util.Optional;
 import java.util.UUID;
 
 /**
- * PLAN-0691 T1.2 (V136 / DP-6): workspace-scoped bindings.
+ * Workspace-scoped bindings.
  *
  * <p>Every finder takes the workspace on purpose — a binding is never looked up by id alone, so the
- * cross-workspace check cannot be forgotten at a call site (spec/openapi-delta.md §4: a foreign
- * binding answers 403 <em>before</em> existence is disclosed).</p>
+ * cross-workspace check cannot be forgotten at a call site (a foreign binding answers 403
+ * <em>before</em> existence is disclosed).</p>
  */
 @Repository
 public interface PluginBindingRepository extends JpaRepository<PluginBinding, UUID> {
@@ -25,6 +25,6 @@ public interface PluginBindingRepository extends JpaRepository<PluginBinding, UU
 
     Optional<PluginBinding> findByWorkspaceIdAndPluginId(UUID workspaceId, String pluginId);
 
-    /** D-65 ③ uninstall guard: a plugin with live bindings must not lose its version rows. */
+    /** Uninstall guard: a plugin with live bindings must not lose its version rows. */
     long countByPluginId(String pluginId);
 }

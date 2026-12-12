@@ -9,7 +9,7 @@ import jakarta.persistence.Table;
 import java.util.UUID;
 
 /**
- * PLAN-0622 M1.5 (V90): per-model overrides of a connection's resource limits.
+ * Per-model overrides of a connection's resource limits.
  *
  * <p>An omitted column inherits the connection-level value; {@code null} everywhere means the model
  * behaves like its connection. The row is configuration only — the governor keeps the runtime

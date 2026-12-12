@@ -7,12 +7,11 @@ import java.util.Arrays;
 import java.util.List;
 
 /**
- * PLAN-0691 T1.2 (spec/data-plane.md SEC-2): the binding state machine vocabulary.
+ * The binding state machine vocabulary.
  *
- * <p>The wire vocabulary is the lowercase five-state set frozen in
- * {@code spec/openapi-delta.md} §2 — {@code pending / enabled / degraded / suspended / disabled} —
- * shared with the T2.5 plugin health machine. Two properties matter for T1.2 and are encoded here
- * instead of being re-typed in the service:</p>
+ * <p>The wire vocabulary is the lowercase five-state set
+ * {@code pending / enabled / degraded / suspended / disabled}, shared with the plugin health machine.
+ * Two properties are encoded here instead of being re-typed in the service:</p>
  *
  * <ul>
  *   <li>{@link #PENDING} and {@link #SUSPENDED} are <b>not operator-writable</b>: a binding stays

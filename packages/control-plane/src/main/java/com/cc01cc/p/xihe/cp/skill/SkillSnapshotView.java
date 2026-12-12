@@ -6,7 +6,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * PLAN-0628 M2a-③ (D28-42): the <b>read-only replay</b> projection of a Run's frozen skills listing.
+ * The <b>read-only replay</b> projection of a Run's frozen skills listing.
  *
  * <p>The stored document ({@code chat_runs.skills_snapshot}) is a JSON {@link JsonNode}. This record
  * is the explicit typed exit: every field below is projected through a scalar read
@@ -14,7 +14,7 @@ import java.util.List;
  * source gate therefore sees a plain record.
  *
  * <p><b>Replay only, never a gate.</b> Nothing in this projection is consulted while a Run executes —
- * the listing the model sees is rendered from the same document at dispatch (D28-39); this view exists
+ * the listing the model sees is rendered from the same document at dispatch; this view exists
  * so a reader can answer "what capability set did this Run start with, and at which version of each
  * skill" after the fact. The projection is deliberately closed: a snapshot written by a newer CP
  * ({@code version} &gt; {@link #VERSION}) loses the fields this code does not know, and the client can
@@ -36,24 +36,24 @@ public record SkillSnapshotView(
 
     /**
      * One listing entry: what the model was shown, plus the provenance the snapshot exists to keep
-     * (D28-35: {@code contentHash} answers "which version was listed", {@code oversize} explains the
+     * ({@code contentHash} answers "which version was listed", {@code oversize} explains the
      * admission-time trade-off). The body is deliberately absent — it is read on demand, not frozen.
      */
     public record Item(String skillId, String qualifiedName, String name, String description,
                        int version, String contentHash, boolean oversize, Tier tier) {
     }
 
-    /** D28-31's three-segment qualified name, split into its binding/definition axes. */
+    /** The three-segment qualified name, split into its binding/definition axes. */
     public record Tier(String subjectType, String scopeType, String definitionScopeType) {
     }
 
     /**
      * Projects one stored snapshot, or {@code null} when the Run captured none.
      *
-     * <p>{@code null} is the contract for "not captured" ({@code {}}, D28-40) and is deliberately not
-     * an empty object: an empty listing is {@code status: empty}, and conflating the two would tell a
-     * reader "this Run had no skills" when the truth is "this Run predates the snapshot" (its listing
-     * is resolved live at dispatch, which this replay cannot represent).
+     * <p>{@code null} is the contract for "not captured" ({@code {}}) and is deliberately not an empty
+     * object: an empty listing is {@code status: empty}, and conflating the two would tell a reader
+     * "this Run had no skills" when the truth is "this Run captured no snapshot" (its listing is
+     * resolved live at dispatch, which this replay cannot represent).
      */
     public static SkillSnapshotView of(JsonNode snapshot) {
         if (SkillCatalogSnapshotService.isAbsent(snapshot)) {

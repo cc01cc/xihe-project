@@ -17,24 +17,24 @@ import java.util.Optional;
 import java.util.UUID;
 
 /**
- * PLAN-0628 M1 (D28-17): manual import — the only writer of {@code skills}.
+ * Manual import — the only writer of {@code skills}.
  *
  * <p>Everything the caller could get wrong about bookkeeping is computed <b>here</b>, never read
  * from the request: {@code content_hash} (sha256 over name/description/body/canonical attachments),
  * {@code body_tokens_est} ({@link SkillTokenEstimator}, the Python-mirrored formula),
- * {@code oversize} (D28-15: marked, never rejected) and {@code version} (a content change bumps it;
- * identical content does not). The DTO {@link SkillImportItem} therefore has no such components — a
- * forged field is a deserialisation error rather than a silent override, and
+ * {@code oversize} (marked, never rejected) and {@code version} (a content change bumps it; identical
+ * content does not). The DTO {@link SkillImportItem} therefore has no such components — a forged
+ * field is a deserialisation error rather than a silent override, and
  * {@code SkillImportServiceTest} pins that by reflection.</p>
  *
- * <p>Idempotency is by the qualified identity {@code (name, definitionScopeType, scope id)}: re-importing
- * identical content is {@code unchanged} (no write, no version bump), which is what makes "import the
- * whole skills directory again" cheap instead of a churn of versions. The scope id is the workspace
- * id for a workspace library and the owner's user id for the personal layer (V156) — one record, two
- * distinct columns, so a personal row never occupies a workspace id.</p>
+ * <p>Idempotency is by the qualified identity {@code (name, definitionScopeType, scope id)}:
+ * re-importing identical content is {@code unchanged} (no write, no version bump), which is what makes
+ * "import the whole skills directory again" cheap instead of a churn of versions. The scope id is the
+ * workspace id for a workspace library and the owner's user id for the personal layer — one record,
+ * two distinct columns, so a personal row never occupies a workspace id.</p>
  *
  * <p>Item-level problems land in {@code rejected[]} and the batch continues — one bad SKILL.md must
- * not block the other 110. Only "batch too large" and "you may not write this library" throw.</p>
+ * not block the rest. Only "batch too large" and "you may not write this library" throw.</p>
  */
 @Service
 public class SkillImportService {
@@ -53,8 +53,8 @@ public class SkillImportService {
 
     /**
      * Which library a definition is imported into. {@code id} is the workspace id for a workspace
-     * scope and the <b>owner's user id</b> for the personal scope (V156); the two id columns are
-     * distinct on purpose, see {@link Skill#getDefinitionScopeUserId()}.
+     * scope and the <b>owner's user id</b> for the personal scope; the two id columns are distinct on
+     * purpose, see {@link Skill#getDefinitionScopeUserId()}.
      */
     public record DefinitionScope(String type, UUID id) {
 
@@ -94,9 +94,9 @@ public class SkillImportService {
      *
      * @param authorized the caller's write right for {@code scope}, resolved by the controller
      *     (instance ⇒ instance admin; workspace ⇒ workspace manager or instance admin)
-     * @param callerIsInstanceAdmin separate from {@code authorized} on purpose: D28-09 rule 1 lets
-     *     <b>only</b> an instance administrator import {@code trusted: true}, and a workspace
-     *     manager is authorized to import without being one
+     * @param callerIsInstanceAdmin separate from {@code authorized} on purpose: <b>only</b> an
+     *     instance administrator may import {@code trusted: true}, and a workspace manager is
+     *     authorized to import without being one
      */
     @Transactional
     public ImportResult importSkills(List<SkillImportItem> items, DefinitionScope scope,
@@ -178,8 +178,8 @@ public class SkillImportService {
         skill.setBodyTokensEst(tokens);
         skill.setOversize(SkillTokenEstimator.isOversize(tokens));
         skill.setAttachments(attachmentsNode(item));
-        // D-1019 / V156: a personal definition is always untrusted; the controller already refuses
-        // any request that carries the member, so this line also holds for a direct service call.
+        // A personal definition is always untrusted; the controller already refuses any request that
+        // carries the member, so this line also holds for a direct service call.
         skill.setTrusted(!personal && Boolean.TRUE.equals(item.trusted()));
         skill.setSourcePath(item.sourcePath());
         skill.setContentHash(hash);

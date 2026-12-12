@@ -21,17 +21,17 @@ public final class ContextEventPayloadSafety {
             "<credential variable token; five minute TTL>";
 
     /**
-     * task-988: the Agent marks an intentional, redacted, bounded presentation projection with this
-     * field. Only a marked object may replace the legacy placeholder — arbitrary legacy strings and
-     * unmarked objects stay withheld, so old records never suddenly surface a body and no tool can
-     * smuggle raw output past the durable sanitizer.
+     * The Agent marks an intentional, redacted, bounded presentation projection
+     * with this field. Only a marked object may replace the withheld-result
+     * placeholder — arbitrary strings and unmarked objects stay withheld, so no
+     * tool can smuggle raw output past the durable sanitizer.
      */
     public static final String TOOL_RESULT_PRESENTATION_MARKER = "xiheToolResultPresentation";
     public static final int TOOL_RESULT_PRESENTATION_VERSION = 1;
     public static final int TOOL_RESULT_PREVIEW_CHARS = 4096;
     private static final String TOOL_RESULT_TRUNCATION_TEMPLATE =
             "\n[truncated: first %d of %d chars]";
-    /** PLAN-0628 M2b: the CP-owned tool whose result carries a skill body. */
+    /** The CP-owned tool whose result carries a skill body. */
     public static final String SKILL_READ_TOOL = "skill_read";
     public static final String SCRATCHPAD_RESULT_PLACEHOLDER =
             "Scratchpad note content withheld from durable history.";
@@ -41,28 +41,26 @@ public final class ContextEventPayloadSafety {
             "scratchpad_create", "scratchpad_append", "scratchpad_import",
             "scratchpad_replace_range",
             "scratchpad_clear", "scratchpad_read", "scratchpad_overview");
-    /** task-1798: the whole Scratchpad family fails closed, including tools added later. */
+    /** The whole Scratchpad family fails closed by prefix, so a new {@code scratchpad_*} tool is covered. */
     static boolean isScratchpadTool(String name) {
         return SCRATCHPAD_TOOLS.contains(name) || name.startsWith("scratchpad_");
     }
     /**
-     * PLAN-0628 M2b: how much of a withheld skill body may appear as a durable preview.
+     * How much of a withheld skill body may appear as a durable preview.
      *
-     * <p><b>This is a new convention introduced here — it is not inherited.</b> This layer holds no
-     * preview constant to follow: the {@code head}/{@code tail} previews and the
-     * {@code artifact_ref}/{@code size_bytes}/{@code truncated} metadata are produced on the artifact
-     * side, and this class only decides what survives. 256 characters is therefore this tool's own
-     * bound, sized so the durable record still answers "what was read, how big, and did it look
-     * sane" while staying a record rather than a second copy of workspace-private content.</p>
+     * <p>The artifact side produces the {@code head}/{@code tail} previews and the
+     * {@code artifact_ref}/{@code size_bytes}/{@code truncated} metadata; this class only decides
+     * what survives. 256 characters is this tool's own bound, sized so the durable record still
+     * answers "what was read, how big, and did it look sane" while staying a record rather than a
+     * second copy of workspace-private content.</p>
      */
     public static final int SKILL_BODY_PREVIEW_CHARS = 256;
     private static final Set<String> TOOL_STATUSES = Set.of(
             "completed", "failed", "interrupted", "expired", "denied", "timeout", "cancelled", "unknown", "pending");
     /**
-     * PLAN-0649 M2 (spec §1/§3 I2/I3): the only refusal-code shape durable history and the read
-     * projection may keep. Shape-only — the value vocabulary belongs to CP (`DelegationRefused*`,
-     * `McpProxyController` error codes), so adding a code never needs a change here. A value that
-     * does not match is dropped, which is byte-identical to the pre-0649 payload.
+     * The only refusal-code shape durable history and the read projection may keep. Shape-only — the
+     * value vocabulary belongs to CP ({@code DelegationRefused*}, {@code McpProxyController} error
+     * codes), so adding a code never needs a change here. A value that does not match is dropped.
      */
     public static final java.util.regex.Pattern REFUSAL_CODE_PATTERN =
             java.util.regex.Pattern.compile("^[A-Z][A-Z0-9_]{0,63}$");
@@ -91,9 +89,9 @@ public final class ContextEventPayloadSafety {
     }
 
     /**
-     * task-1798: a tool declaration is durable history, but its arguments are model input and
-     * may carry Scratchpad bodies. Keep the pairing fields and replace only the argument object;
-     * every other tool keeps its bounded arguments unchanged.
+     * A tool declaration is durable history, but its arguments are model input and may carry
+     * Scratchpad bodies. Keep the pairing fields and replace only the argument object; every other
+     * tool keeps its bounded arguments unchanged.
      */
     private static ObjectNode sanitizeToolCalled(ObjectNode source, ObjectMapper mapper) {
         ObjectNode safe = mapper.createObjectNode();
@@ -115,8 +113,8 @@ public final class ContextEventPayloadSafety {
         if (TOOL_STATUSES.contains(status)) {
             safe.put("status", status);
         }
-        // PLAN-0649 M2 (T2.2): refusal metadata is shape-checked and kept — it is an enum-shaped
-        // code, not body content, so it does not open a result path (spec I1/I2). Placed before the
+        // Refusal metadata is shape-checked and kept — it is an enum-shaped code,
+        // not body content, so it does not open a result path. Placed before the
         // skill_read branch on purpose: a refused skill_read must keep its code too.
         String refusalCode = source.path("refusalCode").asText("");
         if (REFUSAL_CODE_PATTERN.matcher(refusalCode).matches()) {
@@ -129,9 +127,9 @@ public final class ContextEventPayloadSafety {
                     source.path("workspaceId").asText(null), mapper);
         }
         if (SKILL_READ_TOOL.equals(name)) {
-            // PLAN-0628 M2b (design §2, "payload 安全"): a skill body is workspace-private content
-            // and can be hundreds of kilobytes, and the event table is a long-lived asset. Keep
-            // hash + length + bounded preview; the body itself never enters durable history.
+            // A skill body is workspace-private content and can be hundreds of kilobytes, and the
+            // event table is a long-lived asset. Keep hash + length + bounded preview; the body
+            // itself never enters durable history.
             safe.set("result", skillBodyMetadata(
                     SkillBodyDigest.from(source.get("result"), SKILL_BODY_PREVIEW_CHARS), mapper));
             return safe;
@@ -149,8 +147,8 @@ public final class ContextEventPayloadSafety {
     }
 
     /**
-     * task-988: keep an Agent-marked presentation projection, bound it again on this side, and
-     * leave every other shape at the legacy placeholder.
+     * Keep an Agent-marked presentation projection, bound it again on this side, and leave every
+     * other shape at the withheld placeholder.
      */
     private static JsonNode presentation(JsonNode raw, ObjectMapper mapper) {
         if (raw == null
@@ -201,7 +199,7 @@ public final class ContextEventPayloadSafety {
     }
 
     /**
-     * PLAN-0628 M2b: the same ceiling for tool-role messages, where {@code content} is a string.
+     * The same ceiling for tool-role messages, where {@code content} is a string.
      *
      * <p>Both the assistant-response and the fork-seed paths route tool-role messages through
      * {@link #sanitizeMessage}; one helper keeps the three call sites from drifting into three
@@ -299,7 +297,7 @@ public final class ContextEventPayloadSafety {
                     source.path("apiTypeId").asText(""), source.get("nativeRecords"), mapper));
         } else if ("tool".equals(source.path("role").asText(""))) {
             String name = source.path("tool_name").asText("");
-            // PLAN-0628 M2b: the durable copy of a skill body keeps the same bounded metadata as
+            // The durable copy of a skill body keeps the same bounded metadata as
             // the tool.result path — never the body itself.
             if (SKILL_READ_TOOL.equals(name)) {
                 safe.put("content", skillBodyContent(source.get("content")));
@@ -318,8 +316,8 @@ public final class ContextEventPayloadSafety {
         ObjectNode safe = source.deepCopy();
         if ("tool".equals(source.path("role").asText(""))) {
             String name = source.path("tool_name").asText("");
-            // PLAN-0628 M2b: the durable copy of a skill body keeps the same bounded metadata as
-            // the tool.result path — never the body itself.
+            // Same bound as above for a tool-role message reached through the
+            // fork-seed or message path.
             if (SKILL_READ_TOOL.equals(name)) {
                 safe.put("content", skillBodyContent(source.get("content")));
             } else if (isScratchpadTool(name)) {

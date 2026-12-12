@@ -15,18 +15,18 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * PLAN-0627 M1 / D27-21: resolve the ancestor {@code AGENTS.md} chain for one touched path.
+ * Resolve the ancestor {@code AGENTS.md} chain for one touched path.
  *
- * <p>Contract frozen by the M0/M1 rulings:
+ * <p>Contract:
  * <ul>
  *   <li>chain starts at the touched path's directory, walking <b>up</b> to the explicit
  *       declared root and stops there — it never crosses into a parent directory or parent
  *       declared root;</li>
  *   <li>the <b>declared-root</b> {@code AGENTS.md} is <b>not</b> part of the chain: it is
  *       already injected eagerly by {@code root_agents_md}/L1, so including it would double
- *       the root rules and let eviction reach the root (D27-21);</li>
+ *       the root rules and let eviction reach the root;</li>
  *   <li>at most {@link #MAX_ANCESTORS} sub-directory layers are returned, keeping the
- *       nearest ones (frozen "超限保留最近祖先");</li>
+ *       nearest ones (超限保留最近祖先);</li>
  *   <li>entries are returned <b>root -&gt; nearest</b> so rendering is deterministic and the
  *       most specific file comes last;</li>
  *   <li>authorization reuses the ordinary tool policy: a grant denial / ASK / DENY for a
@@ -35,15 +35,15 @@ import java.util.Map;
  *       whole resolution closed with no entries.</li>
  * </ul>
  *
- * <p>The resolver is stateless and does not cache: PLAN-0627 keeps the run-scoped dedupe and
- * the injection budget pool on the Agent side ({@code context/injection_budget.py}).
+ * <p>The resolver is stateless and does not cache: run-scoped dedupe and the injection budget
+ * pool live on the Agent side ({@code context/injection_budget.py}).
  */
 @Service
 public class NestedAgentsMdResolver {
 
     private static final Logger logger = LoggerFactory.getLogger(NestedAgentsMdResolver.class);
 
-    /** Frozen single candidate file name (D27-04: exact case, no CLAUDE.md/GEMINI.md). */
+    /** The single candidate file name: exact case, no CLAUDE.md or GEMINI.md. */
     static final String AGENTS_FILE = "AGENTS.md";
     /** Depth bound; keeps the nearest layers when a path is deeper than this. */
     static final int MAX_ANCESTORS = 32;
@@ -129,7 +129,7 @@ public class NestedAgentsMdResolver {
             var verdict = policyEngine.evaluateVerdict(policy, "read_file", policyBody,
                     sessionId, null, userId, workspaceId);
             if (verdict.effect() == PolicyEffect.ASK) {
-                // System-initiated read: never open an approval prompt for it (D27-10).
+                // System-initiated read: never open an approval prompt for it.
                 diagnostics.add(DIAG_POLICY_ASK);
                 continue;
             }
@@ -228,9 +228,8 @@ public class NestedAgentsMdResolver {
     /**
      * Byte-bounded UTF-8 cut on a code-point boundary.
      *
-     * <p>Package-private (NOT public) so PLAN-0635's {@code MentionPathResolver} reuses it instead
-     * of copying a second truncation implementation. The public surface of this resolver is
-     * unchanged.</p>
+     * <p>Package-private (NOT public) so {@code MentionPathResolver} reuses it instead of copying a
+     * second truncation implementation. The public surface of this resolver is unchanged.</p>
      */
     static String cutToBytes(String text, int maxBytes) {
         byte[] raw = text.getBytes(StandardCharsets.UTF_8);

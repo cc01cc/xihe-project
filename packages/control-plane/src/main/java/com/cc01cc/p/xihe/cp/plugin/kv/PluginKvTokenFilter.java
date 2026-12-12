@@ -17,26 +17,23 @@ import java.io.IOException;
 import java.util.List;
 
 /**
- * PLAN-0691 T1.5: authenticates the binding-scoped token on the KV data plane
- * (spec/data-plane.md SEC-1).
+ * Authenticates the binding-scoped token on the KV data plane.
  *
- * <p>SEC-1 requires that a binding token is the <em>only</em> accepted credential on this surface and
- * that the global service-token credential is rejected with 403. That is enforced in two
- * halves: this filter turns a valid binding token into the {@value #AUTHORITY} authority, and
- * {@code SecurityConfig} requires that authority on exactly {@link #KV_PATH_PATTERN} and
- * {@link #RECORDS_PATH_PATTERN}. The internal
+ * <p>A binding token is the <em>only</em> accepted credential on this surface, and the global
+ * service-token credential is rejected with 403. That is enforced in two halves: this filter turns a
+ * valid binding token into the {@value #AUTHORITY} authority, and {@code SecurityConfig} requires that
+ * authority on exactly {@link #KV_PATH_PATTERN} and {@link #RECORDS_PATH_PATTERN}. The internal
  * service token authenticates through {@code InternalTokenFilter} with a different authority, so it
- * ends up authenticated-but-forbidden (403), not unauthenticated (401) — the distinction SEC-1 asks
- * for.
+ * ends up authenticated-but-forbidden (403), not unauthenticated (401).
  *
  * <p>The filter only <em>authenticates</em>; it never decides 403. Path/token binding mismatch and
- * binding state are checked in {@link PluginKvService} (SEC-2) so that the check sits next to the
- * binding row read and applies to every endpoint, including future ones.
+ * binding state are checked in {@link PluginKvService} so that the check sits next to the binding row
+ * read and applies to every endpoint, including future ones.
  *
  * <p>A rejected token leaves the request unauthenticated instead of throwing: the filter chain then
- * reaches Spring Security's entry point, which renders the CP-wide 401
- * {@code AUTHORIZATION_REQUIRED} problem document. Throwing here would bypass the configured entry
- * point and produce a differently shaped error body on the same surface.
+ * reaches Spring Security's entry point, which renders the CP-wide 401 {@code AUTHORIZATION_REQUIRED}
+ * problem document. Throwing here would bypass the configured entry point and produce a differently
+ * shaped error body on the same surface.
  */
 @Component
 public class PluginKvTokenFilter extends OncePerRequestFilter {
@@ -48,11 +45,11 @@ public class PluginKvTokenFilter extends OncePerRequestFilter {
     public static final String KV_PATH_PATTERN = "/internal/v1/plugin-bindings/*/kv/**";
 
     /**
-     * Security-matcher pattern for the records data plane (PLAN-0691 T2.3), registered next to
+     * Security-matcher pattern for the records data plane, registered next to
      * {@link #KV_PATH_PATTERN}.
      *
      * <p>The same filter and the same authority serve both surfaces on purpose: they share one
-     * credential (SEC-1's binding-scoped token, TTL 300s) and one claim shape, so a second filter would
+     * credential (the binding-scoped token, TTL 300s) and one claim shape, so a second filter would
      * only duplicate the verification and risk the two surfaces drifting apart.
      */
     public static final String RECORDS_PATH_PATTERN = "/internal/v1/plugin-bindings/*/records/**";

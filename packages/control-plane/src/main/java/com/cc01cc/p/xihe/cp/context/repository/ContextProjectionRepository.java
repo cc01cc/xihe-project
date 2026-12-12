@@ -10,9 +10,9 @@ import java.util.UUID;
 @Repository
 public interface ContextProjectionRepository extends JpaRepository<ContextProjection, UUID> {
 
-    // PLAN-0410 field-matrix §2 #3/#4: the V1 "one projection per Session"
-    // assumption is gone — locate by the durable V43 key
-    // (session_id, projection_type, branch_id).
+    // Locate by the durable (session_id, projection_type, branch_id) key: a
+    // Session may own one projection per branch, so a lookup that omits the
+    // branch would silently pick an arbitrary one.
     Optional<ContextProjection> findBySessionIdAndProjectionTypeAndBranchId(
             String sessionId, String projectionType, String branchId);
 

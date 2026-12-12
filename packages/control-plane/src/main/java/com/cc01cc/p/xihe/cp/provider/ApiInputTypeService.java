@@ -161,7 +161,7 @@ public class ApiInputTypeService {
         return Objects.toString(profile.get("renderer"), "");
     }
 
-    /** Static base-URL path prefix required by this API Type (e.g. `/v1`). */
+    /** Base-URL path prefix this API Type requires, e.g. {@code /v1}. */
     public String requiredBaseSuffix(String apiTypeId, int version) {
         return Objects.toString(require(apiTypeId, version).get("requiredBaseSuffix"), "");
     }

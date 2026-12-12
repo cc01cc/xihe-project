@@ -3,12 +3,11 @@ package com.cc01cc.p.xihe.cp.context;
 import java.util.Set;
 
 /**
- * PLAN-0410 T0.3 — frozen event-type taxonomy (field-matrix §4).
+ * Frozen event-type taxonomy for {@code context_events}.
  *
  * <p>CP is the single choke point for {@code context_events} appends: any type
- * that is not registered here is rejected before a row is written (design #7
- * two-step tightening, step 2 — the inventory pass found no production writer
- * outside this set, see PLAN-0410 {@code evidence/t0-3-taxonomy-freeze.md}).
+ * that is not registered here is rejected before a row is written. An
+ * unregistered type never defaults to global.
  *
  * <p>The classification drives branch derivation: Session/global events keep
  * {@code correlation_id}/{@code branch_id} NULL, ChatRun-scoped events must
@@ -18,7 +17,7 @@ import java.util.Set;
  */
 public final class EventTypeTaxonomy {
 
-    /** field-matrix §4 row 1 — both slots stay NULL. */
+    /** Session/global: both correlation and branch slots stay NULL. */
     private static final Set<String> SESSION_GLOBAL = Set.of(
             "session.created",
             "context.source_changed",
@@ -26,10 +25,10 @@ public final class EventTypeTaxonomy {
             "epoch.started",
             "epoch.replaced",
             "session.forked",
-            // PLAN-0624 M4 (D24-14): per-recipient wake fan-out audit — the D24-05 event.
+            // Per-recipient wake fan-out record: one durable row per wakee, outside any Run.
             "wake_dispatch");
 
-    /** field-matrix §4 row 2 — {@code correlation_id = ChatRun.id}. */
+    /** ChatRun-scoped: {@code correlation_id = ChatRun.id}, branch derived from that Run. */
     private static final Set<String> RUN_SCOPED = Set.of(
             "prompt.admitted",
             "llm.token",
@@ -45,10 +44,9 @@ public final class EventTypeTaxonomy {
             "runtime.state_cleared");
 
     /**
-     * field-matrix §4 row 3 (D7-B1=C, 2026-09-26): branch-targeted events are
-     * written by a user-triggered action with no Run — {@code correlation_id}
-     * stays NULL and {@code branch_id} is the CP-validated explicit branch
-     * (field-matrix §6 {@code POST compact + branchId}).
+     * Branch-targeted: written by a user-triggered action that has no Run —
+     * {@code correlation_id} stays NULL and {@code branch_id} is the
+     * CP-validated explicit branch of the manual compaction request.
      */
     private static final Set<String> BRANCH_TARGETED = Set.of(
             "compaction.manual_applied");
@@ -77,8 +75,8 @@ public final class EventTypeTaxonomy {
     }
 
     /**
-     * field-matrix §4 row 4: an unregistered type must never default to
-     * global — it is rejected at the append choke point instead.
+     * An unregistered type must never default to global — it is rejected at the
+     * append choke point instead.
      */
     public static boolean isRegistered(String eventType) {
         return isSessionGlobal(eventType) || isRunScoped(eventType)

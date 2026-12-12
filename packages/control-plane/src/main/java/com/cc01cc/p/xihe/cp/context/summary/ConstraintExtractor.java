@@ -11,14 +11,13 @@ import java.util.LinkedHashSet;
 import java.util.List;
 
 /**
- * PLAN-0341 T1.5 (decision #31) / PLAN-0354 spec §4: rule-based SC subset.
+ * Rule-based extraction of the {@code [Constraints]} section body.
  *
  * <p>Approval decisions and explicit user constraints are code-extracted and
- * kept verbatim; they never participate in the LLM summarizer's take-data
- * (invariant I3). Moved out of ContextService unchanged when the SummaryProvider
- * seam landed (PLAN-0354 T1.1). PLAN-0470 (decision #18): decided approvals are
- * read through the Approval owner service's bounded view — Context never
- * touches {@code ChatApprovalRepository} directly.
+ * kept verbatim; they never pass through the LLM summarizer, which could
+ * paraphrase them away. Decided approvals are read through the Approval owner
+ * service's bounded view — Context never touches
+ * {@code ChatApprovalRepository} directly.
  */
 @Component
 public class ConstraintExtractor {

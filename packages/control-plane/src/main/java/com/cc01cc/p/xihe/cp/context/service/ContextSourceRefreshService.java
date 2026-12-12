@@ -26,11 +26,12 @@ import java.util.Optional;
 import java.util.TreeMap;
 
 /**
- * PLAN-0340: per-run context source refresh with L1-slot replacement events.
+ * Per-run context source refresh with L1-slot replacement events.
  *
- * <p>task-2090 makes every source, hash and cache entry root-scoped. The Run's frozen working root
- * is resolved once by {@link WorkingRootContextResolver}; continuation never re-reads Workspace or
- * Session defaults. Nested instructions are separate, tool-triggered additions on the Agent budget pool.
+ * <p>Every source, hash and cache entry is root-scoped. The Run's frozen working root is resolved
+ * once by {@link WorkingRootContextResolver}; a continuation never re-reads Workspace or Session
+ * defaults. Nested instructions are separate, tool-triggered additions charged to the Agent budget
+ * pool.
  */
 @Service
 public class ContextSourceRefreshService {

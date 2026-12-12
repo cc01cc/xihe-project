@@ -5,13 +5,12 @@ import tools.jackson.databind.node.ObjectNode;
 import java.util.Map;
 
 /**
- * PLAN-0354 spec §1: minimal SummaryProvider seam frozen by PLAN-0341 §2.2 and
- * implemented here.
+ * The summarizer seam: input is the pruned projection view plus the prior
+ * summary, output is a sectioned summary plus token accounting.
  *
- * <p>Input = pruned projection view + prior summary; output = sectioned summary
- * + token accounting. Implementations must not throw for operational failures:
- * the LLM implementation degrades to the rule implementation and records a
- * {@code fallbackReason} (invariant I1).
+ * <p>Implementations must not throw for operational failures: the LLM
+ * implementation degrades to the rule implementation and records a
+ * {@code fallbackReason}. Section vocabulary lives in {@link SummarySections}.
  */
 public interface SummaryProvider {
 
@@ -40,7 +39,7 @@ public interface SummaryProvider {
     }
 
     /**
-     * task-2093: the Run's admission-frozen summary configuration.
+     * The Run's admission-frozen summary configuration.
      *
      * <p>{@code payload} is the projected Agent {@code runConfig} document
      * ({@code values}/{@code digest}/{@code boundsRevision}/{@code capturedAt});
@@ -60,10 +59,11 @@ public interface SummaryProvider {
      * @param model          provider/model for llm, "" for rule
      * @param durationMs     provider wall time (includes the rule fallback leg)
      * @param source         real | estimated | fallback token accounting basis
-     * @param fallbackReason non-null only after a fallback (spec §5 enum)
-     * @param usage          non-null only when an LLM call completed (0343-named
-     *                       fields); may coexist with a rule provider when the
-     *                       LLM result failed shrink validation
+     * @param fallbackReason non-null only after a fallback; one of the fallback
+     *                       codes, never free text
+     * @param usage          non-null only when an LLM call completed; may
+     *                       coexist with a rule provider when the LLM result
+     *                       failed shrink validation
      */
     record SummaryResult(
             String summary,

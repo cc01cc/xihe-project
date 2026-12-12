@@ -23,15 +23,14 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.LongSupplier;
 
 /**
- * task-1206: one-shot probe of a saved API request template.
+ * One-shot probe of a saved API request template.
  *
  * <p>CP owns authorisation, the credential lease and the rate limit; the provider call is
- * delegated to the Agent (ruling 2 form (b)) because CP has no template renderer and adding
- * one here would create a second parser for the same contract.</p>
+ * delegated to the Agent because CP has no template renderer and adding one here would create a
+ * second parser for the same contract.</p>
  *
  * <p>No run is created: the lease is minted with a null session and run, the Agent writes no
- * Event Sourcing events and no {@code chat_run} row appears. That is the counterproof, not
- * an ambition.</p>
+ * Event Sourcing events and no {@code chat_run} row appears.</p>
  */
 @Service
 public class TemplateProbeService {

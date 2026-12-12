@@ -20,7 +20,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 /**
- * task-1674: the starter skill set is content, not Java string literals. Each body lives under
+ * The starter skill set is content, not Java string literals. Each body lives under
  * {@code src/main/resources/skills/}; the database row keeps its source path, trust, version and
  * conservative token estimate so the existing Agent injection budget remains the only truncation
  * authority.

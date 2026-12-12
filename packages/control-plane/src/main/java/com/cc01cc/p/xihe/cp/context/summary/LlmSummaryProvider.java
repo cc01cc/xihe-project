@@ -20,17 +20,15 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * PLAN-0354 T1.3 / spec §2–§5: LLM summarizer with rule fallback.
+ * LLM summarizer with rule fallback.
  *
- * <p>Default provider is rule since PLAN-0355 M2 (2026-09-19): the quality/cost
- * gate measured 35% timeout fallback, p95 44.4s latency and constraint loss
- * under {xiaomi}/{mimo-v2.5}, so the shipped default keeps the deterministic
- * rule summary. Explicit {@code summaryProvider=llm} still enables the seam.
- * Every failure path (no credential, lease, timeout, upstream error, unusable
- * output) degrades to the rule implementation with a frozen
- * {@code fallbackReason} — never throws, never blocks a run (invariant I1).
- * Input is bounded before the hop (invariant I2) and {@code [Constraints]}
- * never reaches the LLM (invariant I3).
+ * <p>The shipped default is the deterministic rule summary: the quality/cost
+ * gate measured a 35% timeout fallback rate and lost constraints on the
+ * candidate model, so {@code summaryProvider=llm} is opt-in per model. Every
+ * failure path (no credential, lease, timeout, upstream error, unusable output)
+ * degrades to the rule implementation with a frozen {@code fallbackReason} —
+ * never throws, never blocks a run. Input is bounded before the hop and
+ * {@code [Constraints]} never reaches the LLM.
  */
 @Service
 @Primary
@@ -46,7 +44,7 @@ public class LlmSummaryProvider implements SummaryProvider {
     static final int DEFAULT_PRUNE_WINDOW_CHARS = 80_000;
     static final int MIN_PRUNE_WINDOW_CHARS = 2_000;
     static final int MAX_PRUNE_WINDOW_CHARS = 2_000_000;
-    /** PLAN-0354 §3: short lease TTL > summaryTimeoutMs upper bound (60s). */
+    /** Short lease TTL outlives the summary timeout upper bound (60s). */
     static final Duration SUMMARY_LEASE_TTL = Duration.ofMinutes(2);
 
     private final ConfigService configService;
@@ -86,7 +84,8 @@ public class LlmSummaryProvider implements SummaryProvider {
                 return ruleFallback(request, started, "run_config_missing", null);
             }
         } else {
-            // task-2093: manual compaction keeps the live path; Run entries are frozen.
+            // No Run: manual compaction resolves the live routing config rather
+            // than reading a document frozen at admission.
             runConfig = resolveManualRunConfig(request);
         }
         SummarySettings settings;
@@ -123,9 +122,9 @@ public class LlmSummaryProvider implements SummaryProvider {
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("sessionId", request.sessionId());
         payload.put("runId", request.runId());
-        // PLAN-0590: the Agent resolves its own run-scoped config snapshot from
-        // these identity keys; without them it must use code defaults (never the
-        // process workspace snapshot).
+        // The Agent resolves its own run-scoped config snapshot from these
+        // identity keys; without them it must use code defaults, never the
+        // process workspace snapshot.
         if (request.workspaceId() != null && !request.workspaceId().isBlank()) {
             payload.put("workspaceId", request.workspaceId());
         }
@@ -202,9 +201,9 @@ public class LlmSummaryProvider implements SummaryProvider {
     }
 
     /**
-     * Bound the summarizer input (spec §4, I2): per-message cap + newest-first
-     * accumulation within the prune-window budget, oldest messages dropped with
-     * an explicit marker.
+     * Bound the summarizer input: per-message cap plus newest-first accumulation
+     * within the prune-window budget, oldest messages dropped with an explicit
+     * marker.
      */
     String buildInput(SummaryRequest request, int budget) {
         ArrayNode messages = (ArrayNode) request.context().get("messages");
@@ -242,7 +241,7 @@ public class LlmSummaryProvider implements SummaryProvider {
         return sb.toString().trim();
     }
 
-    /** Ensure the 0343-named fields exist; duration/model come from the CP side. */
+    /** Fill in the usage fields the Agent may omit; duration/model come from the CP side. */
     private Map<String, Object> normalizeUsage(Map<String, Object> raw, String modelKey, long durationMs) {
         if (raw == null || raw.isEmpty()) {
             return null;
@@ -268,10 +267,9 @@ public class LlmSummaryProvider implements SummaryProvider {
     }
 
     /**
-     * PLAN-0470 #24/D1a: read only the routing fields through the Session
-     * domain's narrow view; the Session entity never enters the Context domain.
-     * A lookup failure still degrades to {@code null} (rule fallback), matching
-     * the previous behaviour.
+     * Read only the routing fields through the Session domain's narrow view; the
+     * Session entity never enters the Context domain. A lookup failure degrades
+     * to {@code null}, which routes the caller to the rule fallback.
      */
     private SessionReadService.SummaryRoutingView lookupRouting(String sessionId) {
         try {
@@ -282,15 +280,15 @@ public class LlmSummaryProvider implements SummaryProvider {
         }
     }
 
-    // task-2093: manual compaction (no Run) keeps the live path and projects it.
+    // No Run: manual compaction keeps the live routing path and projects it.
     private RunSummaryConfig resolveManualRunConfig(SummaryRequest request) {
         SessionReadService.SummaryRoutingView routing = lookupRouting(request.sessionId());
         Map<String, String> domain = resolveDomainSafely(
                 "model-config", uuidOrNull(request.userId()), uuidOrNull(request.workspaceId()));
         ConfigService.EffectiveLlmProfile llmProfile = resolveLlmProfileSafely(
                 uuidOrNull(request.userId()), uuidOrNull(request.workspaceId()));
-        // PLAN-0504: the default identity is the resolved profile unit; the
-        // legacy defaultProvider/defaultModel/{provider}Model reads are retired.
+        // The default identity is the resolved profile unit (provider + model);
+        // the per-provider model keys are not consulted.
         String profileProvider = llmProfile.profile() == null
                 ? null : llmProfile.profile().providerId();
         String profileModel = llmProfile.profile() == null
@@ -323,9 +321,8 @@ public class LlmSummaryProvider implements SummaryProvider {
         String baseModel = text(runConfig.model());
         JsonNode modelCfg = !isBlank(baseModel) ? models.path(baseModel) : objectMapper.createObjectNode();
 
-        // PLAN-0355 M2 (2026-09-19): gate outcome = reject → shipped default is
-        // the deterministic rule summary; explicit "llm" re-enables the seam.
-        // Evidence: plans/archive/20260919/PLAN-0355-XH-quality-cost-gate/evidence/gate-decision.md
+        // The gate rejected LLM-by-default, so the shipped default is the
+        // deterministic rule summary; an explicit "llm" re-enables the seam.
         String providerMode = pick(modelCfg, defaults, "summaryProvider", "rule");
         String modelOverride = pick(modelCfg, defaults, "summaryModel", null);
         String model = !isBlank(modelOverride) ? modelOverride : baseModel;
@@ -390,7 +387,7 @@ public class LlmSummaryProvider implements SummaryProvider {
         return value;
     }
 
-    /** Never let a config lookup failure break the compaction path (I1). */
+    /** Never let a config lookup failure break the compaction path. */
     private Map<String, String> resolveDomainSafely(String domain, UUID userId, UUID workspaceId) {
         try {
             Map<String, String> entries = configService.resolveDomain(domain, userId, workspaceId);
@@ -402,7 +399,7 @@ public class LlmSummaryProvider implements SummaryProvider {
         }
     }
 
-    /** PLAN-0504: a profile parse/lookup failure degrades to the rule path (I1). */
+    /** A profile parse or lookup failure degrades to the rule path. */
     private ConfigService.EffectiveLlmProfile resolveLlmProfileSafely(UUID userId, UUID workspaceId) {
         try {
             return configService.effectiveLlmProfile(userId, workspaceId);

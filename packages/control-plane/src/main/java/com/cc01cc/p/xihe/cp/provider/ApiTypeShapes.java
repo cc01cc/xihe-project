@@ -16,8 +16,8 @@ import java.util.Map;
  * only for static consumers that have no registry handle (durable/response sanitizers), and reads
  * the same resource instead of maintaining a second id table.</p>
  *
- * <p>There are no aliases: D-1953 forbids compatibility layers before MVP, so a renamed id is
- * replaced outright. An id that is not in this map has no shape, and callers must fail closed.</p>
+ * <p>There are no aliases: a renamed id is replaced outright rather than kept as a compatibility
+ * layer. An id that is not in this map has no shape, and callers must fail closed.</p>
  */
 public final class ApiTypeShapes {
     public static final String CHAT_COMPLETIONS = "chat-completions";

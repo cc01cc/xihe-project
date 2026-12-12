@@ -18,34 +18,33 @@ import java.util.Objects;
 import java.util.UUID;
 
 /**
- * PLAN-0628 M2b (D28-39/D28-40, design §2/§2.5/§3/§4): the read side of {@code skill_read}.
+ * The read side of {@code skill_read}.
  *
  * <h2>Why this is not {@link SkillLibraryService}</h2>
  *
  * <p>{@code SkillLibraryService.require(...)} answers "may this <b>caller</b> see this definition" by
  * asking {@link SkillAccessGuard}, which reads {@code TenantContext} — the HTTP request context. The
- * MCP logical entrypoint has no HTTP tenant context (DEV-016); the only caller facts available are
+ * MCP logical entrypoint has no HTTP tenant context; the only caller facts available are
  * {@code AccessContext(userId, workspaceId, applicationSessionId)}. Reusing that service would mean
  * <b>fabricating a {@code TenantContext} for the duration of an MCP call</b>, and a fabricated
  * authorization input is worse than a second, narrower rule: the day the two disagree, the forgery
  * decides.</p>
  *
  * <p>So the reuse here is real but <b>not at the class level</b>: the credential that authorizes a
- * read is the Run's frozen {@code skills_snapshot} (the same document M2a freezes, D28-39), and the
- * legacy path ({@code {}} — pre-M2a Runs) reuses the <i>existing</i> scope resolution
- * {@link SkillCatalogSourceService#resolveListing}, which takes principal/user/workspace as plain
- * arguments and therefore needs no {@code TenantContext} at all. Nothing here re-implements scope
- * filtering.</p>
+ * read is the Run's frozen {@code skills_snapshot}, and a Run without one reuses the <i>existing</i>
+ * scope resolution {@link SkillCatalogSourceService#resolveListing}, which takes
+ * principal/user/workspace as plain arguments and therefore needs no {@code TenantContext} at all.
+ * Nothing here re-implements scope filtering.</p>
  *
- * <h2>Two facts, two roles (§4)</h2>
+ * <h2>Two facts, two roles</h2>
  *
  * <p>The snapshot answers "what was this Run admitted with"; the database answers "what is this
  * definition now". Neither is subordinate: the read <b>always</b> returns current content and then
- * reports the difference, so the model can distinguish "I misremembered" from "it changed" (D28-38
- * ③). With no snapshot there is nothing to compare against, so no comparison is made — and the
- * response <b>never claims "unchanged"</b> in that case (D28-40).</p>
+ * reports the difference, so the model can distinguish "I misremembered" from "it changed". With no
+ * snapshot there is nothing to compare against, so no comparison is made — and the response
+ * <b>never claims "unchanged"</b> in that case.</p>
  *
- * <h2>No existence oracle (§2.5, #9)</h2>
+ * <h2>No existence oracle</h2>
  *
  * <p>Three different situations — the skill exists but the caller cannot see it, the caller can see
  * it but this Run was never bound to it, and it does not exist at all — are answered by one and the
@@ -55,8 +54,8 @@ import java.util.UUID;
  * about the rest of the database.</p>
  *
  * <p>The one visible-text difference is "in the snapshot but the row is gone". That case is not an
- * oracle either — the model was already shown that entry at admission — and D28-38 ② requires it to
- * say so out loud instead of silently omitting the skill.</p>
+ * oracle either — the model was already shown that entry at admission — so it must say so out loud
+ * instead of silently omitting the skill.</p>
  */
 @Service
 public class SkillReadService {
@@ -70,16 +69,16 @@ public class SkillReadService {
     public static final String INVALID_ARGUMENTS = "INVALID_ARGUMENTS";
     public static final String RUN_NOT_FOUND = "RUN_NOT_FOUND";
 
-    /** Design §2: the body always comes from the live row, never from the snapshot. */
+    /** The body always comes from the live row, never from the snapshot. */
     public static final String CONTENT_SOURCE_CURRENT = "current";
 
-    /** D28-38 ②: the Run was admitted with this entry and the definition has since been deleted. */
+    /** The Run was admitted with this entry and the definition has since been deleted. */
     public static final String NOTICE_DELETED = "该 skill 在你看到清单之后被删除";
 
-    /** D28-38 ③: the visible text must let the model tell "it changed" from "I misremembered". */
+    /** The visible text must let the model tell "it changed" from "I misremembered". */
     public static final String NOTICE_UPDATED = "该 skill 在你看到清单之后被更新过";
 
-    /** Design §5: oversize is not approval-gated, but it must warn the model (D28-15). */
+    /** Oversize is not approval-gated, but it must warn the model. */
     public static final String NOTICE_OVERSIZE = "这次读取可能占用显著上下文预算";
 
     private static final Logger logger = LoggerFactory.getLogger(SkillReadService.class);
@@ -96,14 +95,15 @@ public class SkillReadService {
     }
 
     /**
-     * One read request. {@code agentPrincipalId} is the identity M2a would have captured under
-     * (D28-43: the Session's Agent principal), used only by the legacy fallback; {@code sessionId}
-     * scopes the Run lookup so a mismatched run id cannot read another session's snapshot.
+     * One read request. {@code agentPrincipalId} is the identity the admission snapshot would have
+     * captured under (the Session's Agent principal), used only by the live-resolution fallback;
+     * {@code sessionId} scopes the Run lookup so a mismatched run id cannot read another session's
+     * snapshot.
      */
     public record Query(UUID runId, String sessionId, UUID agentPrincipalId, String rawArgument) {
     }
 
-    /** A resolved read. Scalars only — nothing here can carry a Jackson-2 node to the wire (PLAN-0633 C1). */
+    /** A resolved read. Scalars only — nothing here can carry a Jackson node to the wire. */
     public record Result(UUID skillId, String qualifiedName, String name, String description,
                          int version, String contentHash, String body, int bodyTokensEst,
                          boolean oversize, String contentSource, String notice,
@@ -117,9 +117,9 @@ public class SkillReadService {
             view.put("description", description);
             view.put("version", version);
             view.put("contentHash", contentHash);
-            // D28-38 ③ names the current pair explicitly so the model never has to infer which side
-            // of the comparison a field belongs to. They are the same values as version/contentHash
-            // above by construction — that duplication is deliberate, not an oversight.
+            // Name the current pair explicitly so the model never has to infer which side of the
+            // comparison a field belongs to. They are the same values as version/contentHash above by
+            // construction — that duplication is deliberate, not an oversight.
             view.put("currentVersion", version);
             view.put("currentHash", contentHash);
             view.put("body", body);
@@ -128,7 +128,8 @@ public class SkillReadService {
             view.put("contentSource", contentSource);
             List<String> diagnostics = new ArrayList<>();
             if (snapshotAbsent) {
-                // D28-40 ①: the Run predates M2a. Say so where the caller reads it, not only in logs.
+                // The Run has no captured snapshot. Say so where the caller reads it, not only in
+                // logs.
                 diagnostics.add(SkillCatalogSnapshotService.DIAG_ABSENT);
             }
             view.put("diagnostics", List.copyOf(diagnostics));
@@ -147,10 +148,10 @@ public class SkillReadService {
      * layer binds rules to {@code skill:<uuid>}; accepting a second spelling would let a caller
      * address the same skill without matching a rule written against its uuid.</p>
      *
-     * <p>A <b>bare name</b> is also refused rather than resolved because V101's 双存 allows the same
-     * name in the instance library and in several workspaces: picking one would be picking a
-     * permission the caller may not have (D28-31). The listing's {@code skillId} is the only
-     * unambiguous address the model already holds.</p>
+     * <p>A <b>bare name</b> is also refused rather than resolved because the same name may exist in
+     * the instance library and in several workspaces: picking one would be picking a permission the
+     * caller may not have. The listing's {@code skillId} is the only unambiguous address the model
+     * already holds.</p>
      */
     public static UUID requireSkillIdArgument(String rawArgument) {
         String candidate = rawArgument == null ? "" : rawArgument.trim();
@@ -178,7 +179,7 @@ public class SkillReadService {
                 ? resolveLegacy(run, query.agentPrincipalId(), target)
                 : match(SkillCatalogSourceService.itemsFromSnapshot(snapshot), target);
         if (entry == null) {
-            // The single absence branch: invisible / not-bound / nonexistent all land here (#9).
+            // The single absence branch: invisible / not-bound / nonexistent all land here.
             throw notFound();
         }
         if (entry.skillId() == null) {
@@ -189,8 +190,8 @@ public class SkillReadService {
 
         Skill current = skillRepository.findById(entry.skillId()).orElse(null);
         if (current == null) {
-            // D28-38 ②: the model holds the name from the listing, so silence would let it conclude
-            // the skill never existed. Only reachable for entries this Run was actually shown.
+            // The model holds the name from the listing, so silence would let it conclude the skill
+            // never existed. Only reachable for entries this Run was actually shown.
             throw deletedDuringRun();
         }
 
@@ -202,7 +203,7 @@ public class SkillReadService {
     }
 
     /**
-     * D28-40: a Run without a snapshot falls back to <b>live</b> resolution, visibly.
+     * A Run without a snapshot falls back to <b>live</b> resolution, visibly.
      *
      * <p>Three things happen together and none of them is optional: the response carries the
      * {@code snapshot_absent} diagnostic, a structured log line records run + reason, and the result
@@ -258,11 +259,11 @@ public class SkillReadService {
     }
 
     /**
-     * The model-visible notice (§3 ③, §5). Composed from independent fragments so a read can be
-     * simultaneously "changed since the listing" and "expensive to read in full".
+     * The model-visible notice. Composed from independent fragments so a read can be simultaneously
+     * "changed since the listing" and "expensive to read in full".
      *
      * <p>With {@code snapshotAbsent} there is nothing to compare against, so no change is claimed —
-     * and "unchanged" is not claimed either (D28-40, design §4).</p>
+     * and "unchanged" is not claimed either.</p>
      */
     private static String buildNotice(boolean snapshotAbsent, SkillCatalogSourceService.Item entry,
                                       Skill current) {

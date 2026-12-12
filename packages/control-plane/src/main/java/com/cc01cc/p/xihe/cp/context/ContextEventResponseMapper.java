@@ -54,10 +54,10 @@ public class ContextEventResponseMapper {
     }
 
     private ObjectNode replaySnapshot(Map<String, Object> result) {
-        // PLAN-0416 T2.4: the replay snapshot must be the same projected object
-        // the snapshot endpoint returns. Jackson tree types reach the Spring
-        // Boot 4 converter as bean metadata (isInt/nodeType/pojo/...), so the
-        // tree is carried explicitly rather than through the legacy Map.
+        // The replay snapshot must be the same projected object the snapshot
+        // endpoint returns. Jackson tree types reach the Spring Boot 4 converter
+        // as bean metadata (isInt/nodeType/pojo/...), so the tree is carried
+        // explicitly rather than through a plain Map.
         Object value = result.get("snapshot");
         if (!(value instanceof ObjectNode snapshot)) {
             throw failure(null, "invalid_replay_snapshot");

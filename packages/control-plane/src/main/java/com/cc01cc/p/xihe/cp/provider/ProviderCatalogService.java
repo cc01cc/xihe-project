@@ -32,7 +32,7 @@ public class ProviderCatalogService {
         this(objectMapper, apiTypes, new ClassPathResource("provider-catalog/providers.json"));
     }
 
-    /** PLAN-0591 T1.2: test-only seam; production wiring keeps the classpath catalog. */
+    /** Test-only seam; production wiring keeps the classpath catalog. */
     ProviderCatalogService(ObjectMapper objectMapper, ApiInputTypeService apiTypes, Resource catalogResource) {
         this.objectMapper = objectMapper;
         this.apiTypes = apiTypes;
@@ -106,9 +106,9 @@ public class ProviderCatalogService {
                     anyTools |= tools.asBoolean();
                     allTools &= tools.asBoolean();
                 }
-                // PLAN-0605: per-API-Type vision capability. Missing = unsupported (fail-closed);
+                // Per-API-Type vision capability. Missing = unsupported (fail-closed); the
                 // provider-level `supports.vision` is only a declaration and may stay true while the
-                // per-pair value is still "待证" (verified=false), so equality is not enforced.
+                // per-pair value is still unproven (verified=false), so equality is not enforced.
                 JsonNode vision = capability.get("vision");
                 if (vision == null || vision.isNull()) {
                     logger.warn("Provider capability.vision missing; treated as unsupported provider={} apiType={}@{}",
@@ -171,8 +171,8 @@ public class ProviderCatalogService {
     }
 
     /**
-     * PLAN-0503 T1.1: the catalog id set is the single source for provider
-     * acceptance in config validation (replaces the legacy inline whitelist).
+     * The catalog id set is the single source for provider acceptance in config
+     * validation; no inline whitelist duplicates it.
      */
     public Set<String> providerIds() {
         return providerIds;
@@ -209,7 +209,7 @@ public class ProviderCatalogService {
     }
 
     /**
-     * PLAN-0591: the single capability decision source. Missing/explicit-null
+     * The single capability decision source. Missing/explicit-null
      * {@code capability.tools} is treated as unsupported at runtime.
      */
     public boolean toolsSupported(String providerId, String apiTypeId, int version) {
@@ -218,7 +218,7 @@ public class ProviderCatalogService {
     }
 
     /**
-     * PLAN-0605: the single vision decision source, mirroring {@link #toolsSupported}.
+     * The single vision decision source, mirroring {@link #toolsSupported}.
      * Missing/explicit-null {@code capability.vision} is treated as unsupported at
      * runtime; provider-level {@code supports.vision} is a declaration only.
      */

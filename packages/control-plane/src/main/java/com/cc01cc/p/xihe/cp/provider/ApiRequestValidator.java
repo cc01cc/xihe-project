@@ -18,14 +18,15 @@ import java.util.regex.Pattern;
 @Service
 public class ApiRequestValidator {
     /**
-     * PLAN-0632 Gate G-0: scalar slots usable anywhere except the tools array. This set mirrors the
-     * Agent registry ({@code xihe_agent.llm.api_request.VARIABLES}) and the shared contract fixture
+     * Scalar slots usable anywhere except the tools array. This set mirrors the Agent registry
+     * ({@code xihe_agent.llm.api_request.VARIABLES}) and the shared contract fixture
      * {@code spec/fixtures/xh-variables.json}; both sides test against that fixture, so adding a slot
      * on one side only fails a suite instead of silently diverging.
      *
-     * {@code skill_catalog} (PLAN-0628) and {@code agent_memory} (PLAN-0629) are declared before their
-     * producers exist: the Agent supplies an empty string until then, and a *missing* value still fails
-     * at render time. Declaring them here is what lets a template be authored and published at all.
+     * {@code skill_catalog} and {@code agent_memory} are declared as contract slots even though a
+     * given run may have nothing to inject: the Agent then supplies an empty string, and a *missing*
+     * value still fails at render time. Declaring them here is what lets a template be authored and
+     * published at all.
      */
     // Package-private so ApiRequestXhVariableFixtureTest can assert set equality against the shared
     // fixture; a CP-only slot must fail a test, not silently become authorable-but-unrenderable.
@@ -60,13 +61,11 @@ public class ApiRequestValidator {
 
     private Result validateChat(String type, int version, String source) {
         List<Diagnostic> errors = new ArrayList<>();
-        // task-1078 requirement 7: the conversation container comes from the API Type declaration
-        // (requestShape), never from a type-name guess. The old rule -- one hard-coded id pair
-        // choosing between top-level "messages" and "input" -- accepted a shape the declaration did
-        // not name and rejected the declared one: that is the CP half of the cross-layer false-green
-        // in task-1070 FIND-1.
+        // The conversation container comes from the API Type declaration (requestShape), never from a
+        // type-name guess: a hard-coded id pair choosing between top-level "messages" and "input"
+        // would accept a shape the declaration did not name and reject the declared one.
         // An undeclarable shape is a hard contract failure, NOT a fallback to "messages" -- a second
-        // accepted shape would be requirement 5's forbidden relaxation in another spelling.
+        // accepted shape would be the forbidden relaxation in another spelling.
         String declaredContainer;
         try {
             declaredContainer = conversationContainer(
@@ -167,12 +166,12 @@ public class ApiRequestValidator {
     }
 
     /**
-     * task-1078 requirement 7: the declared conversation container of a chat API Type, derived from
-     * its {@code requestShape} -- the dotted path whose last segment carries the message array
-     * ({@code messages} / {@code contents}), or a bare {@code input} when the declaration addresses
-     * the array itself. {@code null} means the declaration cannot drive validation: the caller must
-     * fail with {@code API_TYPE_CONTRACT_INVALID}, never fall back to a guessed container, because
-     * accepting two shapes is exactly the forbidden relaxation of requirement 5.
+     * The declared conversation container of a chat API Type, derived from its {@code requestShape} --
+     * the dotted path whose last segment carries the message array ({@code messages} /
+     * {@code contents}), or a bare {@code input} when the declaration addresses the array itself.
+     * {@code null} means the declaration cannot drive validation: the caller must fail with
+     * {@code API_TYPE_CONTRACT_INVALID}, never fall back to a guessed container, because accepting two
+     * shapes is exactly the forbidden relaxation.
      */
     static String conversationContainer(String requestShape) {
         String inputFallback = null;
@@ -279,12 +278,11 @@ public class ApiRequestValidator {
     }
 
     /**
-     * task-1078 requirement 7: the RAG slot is located inside the DECLARED conversation container
-     * ({@code input}, the requestShape path) instead of a hard-coded {@code input}/{@code messages}
-     * prefix, so a nested declaration such as {@code input.messages} is reachable and an
-     * out-of-declaration literal key can no longer impersonate a content path. The per-type role
-     * rules are deliberately unchanged: a shape that never accepted RAG matches neither branch
-     * below and still rejects it, which is what the reverse probe in the task-1078 evidence pins.
+     * The RAG slot is located inside the DECLARED conversation container ({@code input}, the
+     * requestShape path) instead of a hard-coded {@code input}/{@code messages} prefix, so a nested
+     * declaration such as {@code input.messages} is reachable and an out-of-declaration literal key
+     * can no longer impersonate a content path. The per-type role rules are deliberately unchanged: a
+     * shape that never accepted RAG matches neither branch below and still rejects it.
      */
     private boolean ragPosition(JsonNode root, String path, String shape, String input) {
         String prefix = "\\$\\." + Pattern.quote(input);

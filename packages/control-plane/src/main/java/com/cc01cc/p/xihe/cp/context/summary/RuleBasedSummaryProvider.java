@@ -14,11 +14,11 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * PLAN-0354 T1.1: rule-based implementation of the SummaryProvider seam.
+ * Rule-based implementation of the {@link SummaryProvider} seam.
  *
- * <p>The body is the PLAN-294 decision #3 / PLAN-0341 T1.3 structured sectioned
- * summary moved verbatim out of ContextService (V1: behaviour identical to the
- * 0341 baseline, including the [Constraints] position before [Files&Artifacts]).
+ * <p>The body is a structured, sectioned summary: {@code [Goal]},
+ * {@code [Work State]}, {@code [Next Move]}, then {@code [Constraints]} before
+ * {@code [Files&Artifacts]}, {@code [Errors]} and {@code [Recent]}.
  */
 @Service
 public class RuleBasedSummaryProvider implements SummaryProvider {
@@ -27,9 +27,9 @@ public class RuleBasedSummaryProvider implements SummaryProvider {
     private static final int ERRORS_KEPT = 3;
     private static final int NEXT_MOVE_MAX_CHARS = 300;
 
-    // PLAN-294 decision #7 (M2): messages inside the recent window are kept
-    // verbatim in the projection and excluded from summarization (PLAN-0354:
-    // mirrors ContextService.KEEP_RECENT_MESSAGES).
+    // Messages inside the recent window stay verbatim in the projection and are
+    // excluded from summarization; ContextService.KEEP_RECENT_MESSAGES is the
+    // same count, so the two views never disagree.
     static final int KEEP_RECENT_MESSAGES = 10;
 
     private static final Pattern FILE_PATH_PATTERN = Pattern.compile(
@@ -184,9 +184,9 @@ public class RuleBasedSummaryProvider implements SummaryProvider {
         if (nextMove.length() > 0) {
             sb.append(SummarySections.NEXT).append(' ').append(nextMove).append('\n');
         }
-        // PLAN-0341 T1.5 (I6): code-extracted constraints — verbatim, never
-        // summarized away. Prior Constraints are carried forward; new ones from
-        // this window and decided approvals are merged with dedup.
+        // Code-extracted constraints stay verbatim, never summarized away. Prior
+        // constraints are carried forward; new ones from this window and decided
+        // approvals are merged with dedup.
         List<String> constraints = constraintExtractor.extract(
                 sessionId, messages, prior.get(SummarySections.CONSTRAINTS));
         if (!constraints.isEmpty()) {

@@ -29,9 +29,9 @@ public class ApiInputTypeController {
     }
 
     /**
-     * task-1206: the same pre-dispatch validation route also carries the "试发" action
-     * ({@code dryRun=true}), so no new public path is added. Without {@code dryRun} the
-     * response is byte-identical to the validation-only contract.
+     * The same pre-dispatch validation route also carries a dry run ({@code dryRun=true}), so no new
+     * route is added. Without {@code dryRun} the response is byte-identical to the validation-only
+     * contract.
      */
     @PreAuthorize("isAuthenticated()")
     @org.springframework.web.bind.annotation.PostMapping("/{apiTypeId}/versions/{version}/validate")

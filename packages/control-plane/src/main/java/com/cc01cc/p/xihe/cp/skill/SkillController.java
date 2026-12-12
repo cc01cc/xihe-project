@@ -25,22 +25,22 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * PLAN-0628 M1: the skill definition library.
+ * The skill definition library.
  *
  * <p>Thin by design: this class resolves HTTP shape and delegates. It holds no repository
  * ({@code CpArchitectureTest.controllersDoNotDependOnRepositories}) and no authorization logic of its
  * own — {@link SkillAccessGuard} answers "who is calling", {@link SkillLibraryService} answers "may
  * they", so <b>a controller can never assert a right it has not resolved</b>.</p>
  *
- * <p>Response types are scalar projections ({@link SkillView}): the entity's Jackson-2
- * {@code attachments} node is converted to typed records and never reaches the wire (PLAN-0633 C1).</p>
+ * <p>Response types are scalar projections ({@link SkillView}): the entity's {@code attachments} node
+ * is converted to typed records and never reaches the wire.</p>
  *
- * <p><b>Import binds the body strictly</b> (D-1019 / V156): the request is read as a Jackson-3 tree
- * first and converted with a mapper that has {@code FAIL_ON_UNKNOWN_PROPERTIES} on, so the
- * {@code additionalProperties: false} of {@code SkillImportRequest}, {@code SkillDefinitionScope} and
- * {@code SkillImportItem} is actually enforced. Without it, the schema's promise "no userId member
- * exists, so no request can address another user's library" would be unimplemented: an extra member
- * is not merely ignored, it is {@code 400 INVALID_REQUEST} with zero rows written.</p>
+ * <p><b>Import binds the body strictly:</b> the request is read as a tree first and converted with a
+ * mapper that has {@code FAIL_ON_UNKNOWN_PROPERTIES} on, so the {@code additionalProperties: false}
+ * of {@code SkillImportRequest}, {@code SkillDefinitionScope} and {@code SkillImportItem} is actually
+ * enforced. Without it, the schema's promise "no userId member exists, so no request can address
+ * another user's library" would be unimplemented: an extra member is not merely ignored, it is
+ * {@code 400 INVALID_REQUEST} with zero rows written.</p>
  */
 @RestController
 @RequestMapping("/api/v1/skills")
@@ -90,8 +90,8 @@ public class SkillController {
     /**
      * The personal layer accepts no {@code trusted} member at all: the definition is always stored
      * {@code trusted=false}, and a request that carries the member — even {@code false} — is refused
-     * as a whole ({@code openapi.yaml} {@code SkillDefinitionScope.type} description, P-189-1).
-     * Runs before the service so the refusal writes zero rows.
+     * as a whole ({@code openapi.yaml} {@code SkillDefinitionScope.type} description). Runs before the
+     * service so the refusal writes zero rows.
      */
     private static void refusePersonalTrusted(SkillImportRequest request,
                                               SkillImportService.DefinitionScope scope) {

@@ -24,10 +24,10 @@ public class ContextProjectionService {
     private static final String AGENT_CONTEXT_TYPE = "agent_context";
 
     /**
-     * BL-302 ② (D-163, 2026-11-05): the durable payload carries a *window* view of the conversation
-     * tail. Nothing in the database is deleted — older content stays in the event log (and in the
-     * rows that predate this change); the window only decides what is materialized into the stored
-     * and served payload, and the read path rebuilds earlier content from the event log on demand.
+     * The durable payload carries a *window* view of the conversation tail. Nothing in the database
+     * is deleted — older content stays in the event log; the window only decides what is
+     * materialized into the stored and served payload, and the read path rebuilds earlier content
+     * from the event log on demand.
      *
      * <p>Budget: serialized UTF-8 bytes of the {@code messages} array is the primary budget
      * ({@link #WINDOW_MAX_BYTES}); the message count is a hard cap ({@link #WINDOW_MAX_MESSAGES})
@@ -60,8 +60,8 @@ public class ContextProjectionService {
     }
 
     /**
-     * PLAN-0470 (decision #15): session-scoped projection cleanup owned by
-     * Context; runs inside the caller's Session deletion transaction.
+     * Session-scoped projection cleanup owned by Context; runs inside the
+     * caller's Session deletion transaction.
      */
     @Transactional
     public long deleteSessionProjection(String sessionId) {
@@ -69,8 +69,8 @@ public class ContextProjectionService {
     }
 
     /**
-     * PLAN-0410 T2.1: Session-root scoped read (the pre-branch default; a
-     * Session without a root row can only hold Session/global events).
+     * Session-root scoped read: a Session without a root row can only hold
+     * Session/global events.
      */
     @Transactional(readOnly = true)
     public ObjectNode projectUpTo(String sessionId, long upToSequence) {
@@ -78,8 +78,8 @@ public class ContextProjectionService {
     }
 
     /**
-     * PLAN-0410 T2.1: branch-path filtered projection up to
-     * {@code upToSequence} (global + ancestor prefix + current branch events).
+     * Branch-path filtered projection up to {@code upToSequence}
+     * (global + ancestor prefix + current branch events).
      */
     @Transactional(readOnly = true)
     public ObjectNode projectUpTo(String sessionId, long upToSequence,
@@ -102,8 +102,7 @@ public class ContextProjectionService {
     }
 
     /**
-     * PLAN-0410 T2.1 / PLAN-0416 T2.4: branch-path filtered projection of the
-     * visible events.
+     * Branch-path filtered projection of the visible events.
      *
      * <p>The projection always replays the full visible history. {@code
      * afterSequence} is a caller cursor/cache hint only and never a read
@@ -135,7 +134,7 @@ public class ContextProjectionService {
     }
 
     /**
-     * PLAN-0666 M1b: read the stored projection's {@code messages} array without replaying events.
+     * Read the stored projection's {@code messages} array without replaying events.
      *
      * <p>The dispatch path needs the pre-turn history for the context fingerprint (one jsonb read by
      * the {@code (session_id, projection_type, branch_id)} key); replaying the whole event stream
@@ -163,30 +162,31 @@ public class ContextProjectionService {
     }
 
     /**
-     * BL-305: event types whose projection effect is strictly "append a message" or "replace a
-     * whole top-level slot" — safe to apply on top of a stored projection. Everything else
-     * (carrier-mode {@code assistant.responded}, compaction, prune, fork, unknown types) can
-     * rewrite earlier facts and therefore forces the full replay.
+     * Event types whose projection effect is strictly "append a message" or "replace a whole
+     * top-level slot" — safe to apply on top of a stored projection. Everything else
+     * (carrier-mode {@code assistant.responded}, compaction, prune, fork, unknown types) can rewrite
+     * earlier facts and therefore forces the full replay.
      */
     private static final java.util.Set<String> APPEND_ONLY_EVENT_TYPES = java.util.Set.of(
             "prompt.admitted", "llm.token", "assistant.responded", "tool.called", "tool.result",
             "context.source_changed", "context.env_updated", "epoch.started", "epoch.replaced",
             "runtime.state_cleared");
 
-    /** BL-305: the stored projection plus the number of suffix events replayed onto it. */
+    /** The stored projection plus the number of suffix events replayed onto it. */
     public record IncrementalProjection(ObjectNode context, int suffixEvents) {
     }
 
     /**
-     * BL-305 (P1): build the snapshot from the stored projection plus the event suffix instead of
-     * replaying the whole visible history. {@link Optional#empty()} means "the stored projection
-     * cannot be trusted for an incremental append" (missing, carrier-bearing, unparsable, ahead of
-     * the event log, or the suffix can rewrite earlier facts) — the caller then does the full
-     * replay, so correctness never depends on this fast path.
+     * Build the snapshot from the stored projection plus the event suffix instead of replaying the
+     * whole visible history. {@link Optional#empty()} means the stored projection cannot be trusted
+     * as an incremental base (missing, carrier-bearing, unparsable, ahead of the event log, or the
+     * suffix can rewrite earlier facts) — the caller then does the full replay, so correctness never
+     * depends on this fast path.
      *
      * <p>Why it is safe: {@link #apply} is deterministic and, for the append-only whitelist, reads
-     * only the current context. Carrier bookkeeping lives in {@link ContextProjectionToolMasker.ReplayState} and can name
-     * earlier events, so a carrier anywhere (stored payload or suffix) forces the full replay.</p>
+     * only the current context. Carrier bookkeeping lives in
+     * {@link ContextProjectionToolMasker.ReplayState} and can name earlier events, so a carrier
+     * anywhere (stored payload or suffix) forces the full replay.</p>
      */
     public Optional<IncrementalProjection> tryIncrementalProjection(
             String sessionId, String branchId,
@@ -247,14 +247,15 @@ public class ContextProjectionService {
         for (ContextEvent event : suffix) {
             incremental = apply(incremental, event, replay);
         }
-        // BL-302 ②: the returned context is the same windowed view projectAndSave persists/serves, so
-        // incremental catch-up stays byte-identical to a windowed full replay (idempotent re-window).
+        // The returned context is the same windowed view projectAndSave persists
+        // and serves, so incremental catch-up stays byte-identical to a windowed
+        // full replay (re-windowing is idempotent).
         applyWindow(incremental);
         return Optional.of(new IncrementalProjection(incremental, suffix.size()));
     }
 
     /**
-     * BL-305 (P1): the stored payload when the projection is exactly at the event-log head.
+     * The stored payload when the projection is exactly at the event-log head.
      *
      * <p>This is the read path for a dispatch that has nothing new to fold in: the caller can write
      * the stored JSON straight to the response instead of reparsing and re-serializing it. Any other
@@ -278,10 +279,10 @@ public class ContextProjectionService {
         if (storedSequence != latest) {
             return Optional.empty();
         }
-        // BL-302 ②: a payload without the current window metadata predates the windowing change
-        // (or was written by an older build). Returning it verbatim would keep serving the old
-        // multi-megabyte body, so the caller falls back to projectAndSave, which re-windows the
-        // stored context in place (no DB row is deleted or recreated).
+        // A payload without the current window metadata still carries the full
+        // body. Returning it verbatim would serve a multi-megabyte response, so
+        // the caller falls back to projectAndSave, which re-windows the stored
+        // context in place (no DB row is deleted or recreated).
         if (!hasCurrentWindow(projection.getPayload())) {
             logger.debug("[LIFECYCLE] service=cp event=context_projection_window_migrate sessionId={} branchId={}",
                     sessionId, branchId);
@@ -291,7 +292,7 @@ public class ContextProjectionService {
     }
 
     /**
-     * BL-302 ②: apply the conversation window to {@code context} in place.
+     * Apply the conversation window to {@code context} in place.
      *
      * <p>The window is the largest suffix of whole turns whose serialized messages fit
      * {@code maxBytes} and {@code maxMessages}; turns are delimited by {@code human} messages so an
@@ -331,10 +332,9 @@ public class ContextProjectionService {
     }
 
     /**
-     * PLAN-0410 T2.1/T2.3: projection upsert keyed by
-     * (session_id, projection_type, branch_id) — the cache key carries the
-     * branchId. A null branchId bootstraps the Session root (legacy callers);
-     * a supplied branchId must resolve inside this Session (fail-closed).
+     * Projection upsert keyed by (session_id, projection_type, branch_id) — the
+     * cache key carries the branchId. A null branchId bootstraps the Session
+     * root; a supplied branchId must resolve inside this Session (fail-closed).
      * The projected payload carries {@code branch_id} so Agent-side consumers
      * know which branch CP resolved for them.
      */
@@ -344,15 +344,15 @@ public class ContextProjectionService {
         String effectiveBranch = (branchId == null || branchId.isBlank())
                 ? branchPathService.ensureRootBranchId(sessionId)
                 : branchId;
-        // PLAN-0410 T3.1: serialize the three-key upsert on the Session row
-        // BEFORE reading the event set — concurrent first writes otherwise
-        // both INSERT and the loser dies on uq_context_projections_*
-        // (HTTP 500); serializing also keeps the stored payload monotonic.
+        // Serialize the three-key upsert on the Session row BEFORE reading the
+        // event set — concurrent first writes otherwise both INSERT and the loser
+        // dies on uq_context_projections_* (HTTP 500); serializing also keeps the
+        // stored payload monotonic.
         branchPathService.lockSessionRow(sessionId);
         com.cc01cc.p.xihe.cp.chat.service.BranchPathService.BranchVisibility visibility =
                 branchPathService.resolveVisibility(sessionId, effectiveBranch);
-        // BL-305: reuse the stored projection and replay only the suffix when that is provably
-        // equivalent to a full replay; otherwise fall back to the historical full rebuild.
+        // Reuse the stored projection and replay only the suffix when that is provably equivalent
+        // to a full replay; otherwise fall back to the full rebuild.
         Optional<IncrementalProjection> incremental =
                 tryIncrementalProjection(sessionId, effectiveBranch, visibility);
         ObjectNode context;
@@ -367,8 +367,9 @@ public class ContextProjectionService {
         }
         long latestSequence = context.get("latest_sequence").asLong();
         context.put("branch_id", effectiveBranch);
-        // BL-302 ②: materialize only the conversation tail; latest_sequence stays the event-log head
-        // and window.firstKeptSequence records where the materialized window starts.
+        // Materialize only the conversation tail; latest_sequence stays the
+        // event-log head and window.firstKeptSequence records where the
+        // materialized window starts.
         boolean alreadyWindowed = ContextProjectionWindow.hasCurrentWindow(context);
         applyWindow(context);
 
@@ -378,7 +379,7 @@ public class ContextProjectionService {
             return context;
         }
 
-        // PLAN-0410 field-matrix §2 #6: explicit three-key lookup + insert.
+        // Explicit three-key lookup + insert: a save never assumes the row exists.
         Optional<ContextProjection> existing =
                 projectionRepository.findBySessionIdAndProjectionTypeAndBranchId(
                         sessionId, AGENT_CONTEXT_TYPE, effectiveBranch);
@@ -418,9 +419,9 @@ public class ContextProjectionService {
             }
             case "prompt.admitted" -> addMessage(context, payload, "human", sequence);
             case "llm.token" -> addMessage(context, payload, "ai", sequence);
-            // PLAN-294 M1: durable assistant reply (decision #2/#6) — same
-            // projection shape as llm.token so snapshots carry the AI side of
-            // the conversation for history assembly and compaction.
+            // Durable assistant reply: same projection shape as llm.token, so
+            // snapshots carry the AI side of the conversation for history
+            // assembly and compaction.
             case "assistant.responded" -> {
                 if (carrier) {
                     addNativeCarrier(context, payload, runId, sequence, replay);
@@ -428,21 +429,21 @@ public class ContextProjectionService {
                     addMessage(context, payload, "ai", sequence);
                 }
             }
-            // PLAN-0381 T1.3 (contract §6): assistant tool-call declarations
-            // join history so tool results pair by call id, never by adjacency.
+            // Assistant tool-call declarations join history so tool results pair
+            // by call id, never by adjacency.
             case "tool.called" -> toolMasker.addToolCalled(context, payload, runId, replay);
-            // PLAN-0381 T1.3 (contract §3): shape-based result read — B1 fix,
-            // object/array results must never collapse to an empty string.
+            // Shape-based result read: an object or array result must never
+            // collapse to an empty string.
             case "tool.result" -> toolMasker.addToolResult(context, payload, sequence, runId, replay);
-            // PLAN-0340: source updates replace the epoch L1 slot; they must not
-            // append into messages (old path was truncated by HISTORY_LIMIT).
+            // Source updates replace the epoch L1 slot; they must not append into
+            // messages, where the history limit would truncate them.
             case "context.source_changed" -> epochSupport.applySourceChanged(context, payload);
             case "context.env_updated" -> epochSupport.applyEnvUpdated(context, payload);
             case "epoch.started", "epoch.replaced" -> epochSupport.setEpoch(context, payload);
             case "runtime.state_cleared" -> epochSupport.clearRuntimeState(context);
             case "session.forked" -> recordFork(context, payload, replay);
             case "compaction.applied", "compaction.manual_applied" -> pruneSupport.applyCompaction(context, payload);
-            // PLAN-0341 T1.2: prune tombstones are durable anti-resurrection facts.
+            // Prune tombstones are durable anti-resurrection facts.
             case "context.prune" -> pruneSupport.applyPrune(context, payload, replay);
             default -> logger.debug("Unhandled event type in projection: {}", type);
         }
@@ -487,8 +488,8 @@ public class ContextProjectionService {
         ObjectNode message = objectMapper.createObjectNode();
         message.put("role", role);
         message.put("content", content);
-        // PLAN-0416 T2.2: origin event sequence keeps prune targeting precise;
-        // equal content in different events stays independently addressable.
+        // Origin event sequence keeps prune targeting precise; equal content in
+        // different events stays independently addressable.
         ContextProjectionPruneSupport.putSequence(message, sequence);
         String callId = payload.path("toolCallId").asText("");
         if (!callId.isBlank()) {
@@ -544,15 +545,15 @@ public class ContextProjectionService {
         replay.runOfMessage.put(message, runId);
     }
 
-    // ------------------------------------------------------------------
-    // PLAN-0381 M1 — cross-language contract (Agent evidence/m1-contract.md).
-    // Python mirrors: interfaces/context.py (bound_tool_arguments,
-    // parse_tool_result, apply_event) and langgraph_runner mapping rules.
-    // ------------------------------------------------------------------
+    // Cross-language contract: the Python side mirrors these rules in
+    // interfaces/context.py (bound_tool_arguments, parse_tool_result,
+    // apply_event) and in the langgraph_runner event mapping.
 
-    /** ARG/preview bounds (contract §4): Python slices by code point; Java
-     * slices UTF-16 units with a surrogate-pair guard so a surrogate pair is
-     * never split. */
+    /**
+     * Record a fork seed on the child projection: the seed's messages replace
+     * the conversation, its summary becomes the SUM slot, and runtime state is
+     * cleared so nothing from the source Session leaks into the child.
+     */
     private void recordFork(ObjectNode context, ObjectNode payload, ContextProjectionToolMasker.ReplayState replay) {
         ObjectNode metadata = (ObjectNode) context.get("metadata");
         ObjectNode forkInfo = objectMapper.createObjectNode();
@@ -584,12 +585,11 @@ public class ContextProjectionService {
                     || !sourceMessage.path("content").isTextual()) {
                 throw invalidForkSeed(context, "invalid projected message");
             }
-            // PLAN-0381 T3.1 / m3-contract §2.2: whole-object copy — the
-            // projection's pairing fields (tool_calls / tool_call_id /
-            // tool_name / status / truncated / artifact_ref / size_bytes /
-            // error_code / degraded / legacy_normalized / pruned) must reach
-            // the child unchanged. No field whitelist; the role/content checks
-            // above stay fail-closed.
+            // Whole-object copy: the projection's pairing fields (tool_calls /
+            // tool_call_id / tool_name / status / truncated / artifact_ref /
+            // size_bytes / error_code / degraded / legacy_normalized / pruned)
+            // must reach the child unchanged. No field whitelist; the
+            // role/content checks above stay fail-closed.
             ObjectNode message = objectMapper.createObjectNode();
             for (String field : sourceMessage.propertyNames()) {
                 message.set(field, sourceMessage.get(field));
@@ -640,10 +640,8 @@ public class ContextProjectionService {
     }
 
     /**
-     * PLAN-0341 T1.2 (I5 anti-resurrection): apply prune tombstones in-place.
-     * Matching tool messages are replaced with the placeholder so replay or a
-     * changed window constant cannot resurrect the original content.
-     * Tombstones target sequence/call-id occurrence pairs.
+     * Parse a stored event payload. A missing or malformed payload degrades to
+     * an empty object so one bad row cannot abort a replay.
      */
     private ObjectNode parsePayload(String payload) {
         try {

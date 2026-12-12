@@ -14,24 +14,24 @@ import java.time.Instant;
 import java.util.Objects;
 
 /**
- * PLAN-0691 T1.1 (V135 / D-65): one installed plugin <b>version row</b>.
+ * One installed plugin <b>version row</b>.
  *
  * <p>The identity is {@code (id, digest)} — a plugin may keep several versions side by side so a
- * rollback is just a flag flip ({@code is_current}) instead of a re-install. {@code manifest} is
- * the canonical JSON exactly as it was validated at install time; it is a Jackson-2 node held
- * <b>internally</b> (the same discipline as {@code Skill.attachments}) and must never reach the wire
- * — {@code PluginView} projects the scalar fields (PLAN-0633 C1).</p>
+ * rollback is just a flag flip ({@code is_current}) instead of a re-install. {@code manifest} is the
+ * canonical JSON exactly as it was validated at install time; it is a JSON node held
+ * <b>internally</b> (the same discipline as {@code Skill.attachments}) and must never reach the wire —
+ * {@code PluginView} projects the scalar fields.</p>
  */
 @Entity
 @Table(name = "plugins")
 @IdClass(Plugin.PluginKey.class)
 public class Plugin {
 
-    /** PLAN-0691/D-66 vocabulary: a plugin row is either enabled or disabled (fail-closed default). */
+    /** A plugin row is either enabled or disabled (fail-closed default). */
     public static final String STATE_ENABLED = "enabled";
     public static final String STATE_DISABLED = "disabled";
 
-    /** B-3: builtin packages live under {@code plugins/official/}, third-party under {@code plugins/local/}. */
+    /** Builtin packages live under {@code plugins/official/}, third-party under {@code plugins/local/}. */
     public static final String SOURCE_BUILTIN = "builtin";
     public static final String SOURCE_THIRD_PARTY = "third-party";
 
@@ -126,7 +126,7 @@ public class Plugin {
         return updatedAt;
     }
 
-    /** {@code @IdClass} key for the {@code (id, digest)} primary key (D-65). */
+    /** {@code @IdClass} key for the {@code (id, digest)} primary key. */
     public static class PluginKey implements Serializable {
 
         private static final long serialVersionUID = 1L;

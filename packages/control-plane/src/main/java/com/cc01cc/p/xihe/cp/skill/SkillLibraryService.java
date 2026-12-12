@@ -9,7 +9,7 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * PLAN-0628 M1: the read/delete side of the definition library.
+ * The read/delete side of the definition library.
  *
  * <p>Exists so the controllers hold no repository (an architecture rule, and a good one: a
  * controller that queries the database grows its own authorization logic). Visibility lives here:</p>
@@ -21,7 +21,7 @@ import java.util.UUID;
  *       existence oracle. Read surfaces say "does not exist" rather than "not allowed";</li>
  *   <li>listing a workspace library the caller is not a member of returns an <b>empty set</b> for
  *       the same reason;</li>
- *   <li>a <b>personal</b> definition (V156) is visible to its owner only, and to anyone else it is
+ *   <li>a <b>personal</b> definition is visible to its owner only, and to anyone else it is
  *       the same 404 {@code SKILL_NOT_FOUND} as a random UUID — the owner id is never a parameter,
  *       so no request can even ask for another user's library.</li>
  * </ul>
@@ -95,7 +95,7 @@ public class SkillLibraryService {
     }
 
     /**
-     * Deletes a definition; its bindings cascade (V101 {@code ON DELETE CASCADE}) — being bound is
+     * Deletes a definition; its bindings cascade ({@code ON DELETE CASCADE}) — being bound is
      * not an obstacle, the bindings are the subject of the change.
      */
     @Transactional

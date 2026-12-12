@@ -24,13 +24,13 @@ public class ContextProjection {
     @Column(name = "id", length = 36)
     private UUID id;
 
-    // PLAN-0410 field-matrix §2 #2: the V1 unique(session_id) is dropped by
-    // V43; the durable key is (session_id, projection_type, branch_id).
+    // The durable key is (session_id, projection_type, branch_id): one Session
+    // holds one projection per branch and type, never a single Session-wide row.
     @Column(name = "session_id", nullable = false, length = 36)
     @Convert(converter = UuidStringConverter.class)
     private String sessionId;
 
-    /** PLAN-0410 T1.1: branch dimension of the projection key (V43 NOT NULL). */
+    /** Branch dimension of the projection key; the Session root has its own branch id, never NULL. */
     @Column(name = "branch_id", nullable = false, length = 36)
     @Convert(converter = UuidStringConverter.class)
     private String branchId;

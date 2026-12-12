@@ -23,15 +23,16 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * PLAN-0691 T1.1: catalog/lifecycle routes 1–7 of spec/openapi-delta.md.
+ * Catalog and lifecycle routes for installed plugins.
  *
- * <p>PLAN-0691/D-66: the whole surface is behind {@code cp.plugin.enabled}; while the flag is off the
- * controller bean does not exist and these paths answer <b>404</b> (never 400), so an M1 deployment
- * with plugins off looks exactly like a build without the feature.</p>
+ * <p>The whole surface is behind {@code cp.plugin.enabled}; while the flag is off the controller bean
+ * does not exist and these paths answer <b>404</b> (never 400), so a deployment with plugins off looks
+ * exactly like a build without the feature.</p>
  *
  * <p>Thin by design (CP architecture gate): no repository access, every decision in
- * {@link PluginCatalogService}; errors travel as one RFC 9457 problem+json body. Authorization in
- * T1.1 is authentication-only — the {@code plugin:manage} atom lands with T1.3.</p>
+ * {@link PluginCatalogService}; errors travel as one RFC 9457 problem+json body. Authorization is
+ * authentication-only at this layer; the catalog service records which actor performed each lifecycle
+ * action.</p>
  */
 @RestController
 @RequestMapping("/api/v1/plugins")
@@ -160,7 +161,7 @@ public class PluginController {
                 actions, atoms, limitView, plugin.getCreatedAt(), plugin.getUpdatedAt());
     }
 
-    /** Wire view of spec/openapi-delta.md {@code PluginView}; the jsonb manifest never surfaces. */
+    /** Wire view of {@code PluginView}; the jsonb manifest never surfaces. */
     public record PluginView(String pluginId, String version, String digest, String source,
             String state, String manifestVersion, List<ActionView> actions,
             List<String> requestedAtoms, LimitsView limits, Instant createdAt,
@@ -171,6 +172,6 @@ public class PluginController {
 
     public record LimitsView(int timeoutMs, int maxConcurrency) {}
 
-    /** {@code PluginInstallRequest}/{@code PluginUpgradeRequest}: packagePath only (B-3). */
+    /** {@code PluginInstallRequest}/{@code PluginUpgradeRequest}: packagePath only. */
     public record PackageRequest(String packagePath) {}
 }

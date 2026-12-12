@@ -15,7 +15,7 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.UUID;
 
 /**
- * PLAN-0628 M1: the two-axis binding writer.
+ * The two-axis binding writer.
  *
  * <p>Thin by design: no repository (architecture rule) and no rules of its own.
  * {@link SkillAccessGuard} resolves who is calling; {@link SkillBindingService} owns the order

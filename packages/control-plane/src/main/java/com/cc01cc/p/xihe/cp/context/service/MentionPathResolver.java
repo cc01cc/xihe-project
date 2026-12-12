@@ -17,10 +17,10 @@ import java.util.Map;
 import java.util.function.Predicate;
 
 /**
- * PLAN-0635 M2 (D35-03): resolve {@code @文件/目录} tokens in a user message into injectable
- * entries that CP hands to the Agent.
+ * Resolve {@code @文件/目录} tokens in a user message into injectable entries that CP hands to the
+ * Agent.
  *
- * <p><b>Reuse, not re-implementation</b> (rulings in the PLAN):</p>
+ * <p><b>Reuse, not re-implementation:</b></p>
  * <ul>
  *   <li>path rejection is {@link NestedAgentsMdResolver#normalizeTouchedPath} — same package, so
  *       the frozen rules (absolute path / {@code ..} / drive letter / NUL) are shared verbatim
@@ -33,9 +33,9 @@ import java.util.function.Predicate;
  * </ul>
  *
  * <p><b>Token counting is deliberately absent.</b> CP does not estimate tokens: the Agent owns
- * the run-scoped {@code InjectionLedger} and {@code conservative_token_count} (same split as
- * PLAN-0629 memory and PLAN-0627 nested rules). CP only reports {@code truncated} so the Agent
- * can tell the model that a read was cut short.</p>
+ * the run-scoped {@code InjectionLedger} and {@code conservative_token_count}, the same split as the
+ * memory and nested-rules sources. CP only reports {@code truncated} so the Agent can tell the model
+ * that a read was cut short.</p>
  *
  * <p><b>Participant-first.</b> A token that the session roster already resolves as a member
  * mention is never treated as a path (the caller supplies that predicate, so the roster matching
@@ -46,7 +46,7 @@ public class MentionPathResolver {
 
     private static final Logger logger = LoggerFactory.getLogger(MentionPathResolver.class);
 
-    /** Top-level entries listed for an {@code @directory} mention (D35-03: bounded). */
+    /** Top-level entries listed for an {@code @directory} mention; bounded per turn. */
     static final int MAX_DIRECTORY_ENTRIES = 20;
     /** Upper bound of distinct path mentions resolved per message (bounded work per turn). */
     static final int MAX_MENTIONS_PER_MESSAGE = 8;
@@ -125,7 +125,7 @@ public class MentionPathResolver {
                 break;
             }
             if ("all".equalsIgnoreCase(token) || isParticipantToken.test(token)) {
-                // Participant-first: the roster owns this token, it is not a path (D35-03).
+                // Participant-first: the roster owns this token, it is not a path.
                 continue;
             }
             if (!looksLikePath(token)) {
@@ -184,7 +184,7 @@ public class MentionPathResolver {
         return tokens;
     }
 
-    /** A mention token is a path candidate only when it carries a path shape (D35-03). */
+    /** A mention token is a path candidate only when it carries a path shape. */
     static boolean looksLikePath(String token) {
         return token.indexOf('/') >= 0 || token.indexOf('.') >= 0;
     }
@@ -209,7 +209,7 @@ public class MentionPathResolver {
         PolicyEffect fileEffect = policyEngine.evaluateVerdict(policy, "read_file", readFileBody,
                 sessionId, null, userId, workspaceId).effect();
         if (fileEffect == PolicyEffect.ASK) {
-            // System-initiated read: never raise an approval prompt (mirrors D27-10).
+            // System-initiated read: never raise an approval prompt.
             diagnostics.add(DIAG_POLICY_ASK);
             return null;
         }

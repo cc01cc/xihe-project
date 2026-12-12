@@ -13,11 +13,11 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * PLAN-0691 T1.1 (V135): the {@code plugins} version rows.
+ * The {@code plugins} version rows.
  *
- * <p>Every finder is hand-written because the primary key is composite {@code (id, digest)}
- * (D-65) — a Spring Data {@code findById} would need the {@code @IdClass} key, and callers ask
- * "the current row for this plugin" instead.</p>
+ * <p>Every finder is hand-written because the primary key is composite {@code (id, digest)} — a
+ * Spring Data {@code findById} would need the {@code @IdClass} key, and callers ask "the current row
+ * for this plugin" instead.</p>
  */
 @Repository
 public interface PluginRepository extends JpaRepository<Plugin, Plugin.PluginKey> {
@@ -34,7 +34,7 @@ public interface PluginRepository extends JpaRepository<Plugin, Plugin.PluginKey
     @Query("select p from Plugin p where p.id = :id and p.current = true")
     Optional<Plugin> findCurrentById(@Param("id") String id);
 
-    /** D-65: the current row is flipped under the service's per-plugin advisory lock; FOR UPDATE
+    /** The current row is flipped under the service's per-plugin advisory lock; FOR UPDATE
      * keeps a concurrent reader from observing the half-applied upgrade. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select p from Plugin p where p.id = :id and p.current = true")

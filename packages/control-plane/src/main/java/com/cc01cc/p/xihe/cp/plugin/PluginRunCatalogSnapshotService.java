@@ -18,20 +18,18 @@ import java.util.Optional;
 import java.util.UUID;
 
 /**
- * PLAN-0691 T1.6b (design S4 / D-62): the session plugin catalog <b>frozen at Run admission</b>.
+ * The session plugin catalog <b>frozen at Run admission</b>.
  *
- * <p><b>Why a frozen document and not a live read.</b> Attach/detach takes effect on the next turn
- * ("next turn, not this one", D-62): the set a Run was admitted with is the set its tool face keeps,
- * even if a binding is attached or detached while it is in flight. A live read of
- * {@code session_plugin_bindings} cannot answer that question — a row is revived by a re-attach, so
- * the current row state does not remember which run saw which older set. The admission-time copy is
- * therefore captured in the same transaction as the Run row ({@code chat_runs.plugin_snapshot}, V143)
- * and never rewritten afterwards; T2.1's {@code /api/v1/mcp} {@code tools/list} filter reads that
- * document instead of the table.</p>
+ * <p><b>Why a frozen document and not a live read.</b> Attach/detach takes effect on the next turn:
+ * the set a Run was admitted with is the set its tool face keeps, even if a binding is attached or
+ * detached while it is in flight. A live read of {@code session_plugin_bindings} cannot answer that
+ * question — a row is revived by a re-attach, so the current row state does not remember which run
+ * saw which older set. The admission-time copy is therefore captured in the same transaction as the
+ * Run row ({@code chat_runs.plugin_snapshot}) and never rewritten afterwards.</p>
  *
  * <p><b>Document shape</b> (JSONB, internal — this is a column, not a wire contract):</p>
  * <pre>
- * {}                                                  // not captured (feature off / pre-T1.6b)
+ * {}                                                  // not captured (feature off)
  * {"catalogVersion":0,"items":[],"capturedAt":"…",
  *  "snapshotSource":"admission"}                      // captured: admitted with no plugins
  * {"catalogVersion":2,"snapshotSource":"admission",  // captured: two attached bindings
@@ -43,12 +41,11 @@ import java.util.UUID;
  * <p>{@code catalogVersion} is copied from the same per-session high-water mark
  * ({@code max(revision)}) the attach/detach API reports, so a Run's frozen catalog is comparable with
  * the live one without a second counter. Marker {@code snapshotSource} distinguishes a fresh capture
- * ({@code admission}) from a continuation child inheriting its parent's document ({@code inherited},
- * the D28-39 ② analogue: "a binding added while the parent ran must not appear here").</p>
+ * ({@code admission}) from a continuation child inheriting its parent's document ({@code inherited}:
+ * "a binding added while the parent ran must not appear here").</p>
  *
  * <p><b>Ownership boundary.</b> This class only answers "what was this Run admitted with"; it does
  * <b>not</b> filter tools. Filtering {@code /api/v1/mcp} {@code tools/list} by the frozen document
- * (and the global {@code disabled}/{@code suspended} exception at the invoke gate) is T2.1, which
  * consumes {@link PluginRunSnapshot#contains(String, String, String)}.</p>
  */
 @Service
@@ -129,7 +126,7 @@ public class PluginRunCatalogSnapshotService {
     }
 
     /**
-     * Read-side entry point T2.1 will use: the frozen catalog of the Run named by
+     * Read-side entry point for the tool-listing filter: the frozen catalog of the Run named by
      * {@code X-Chat-Run-Id}, without trusting the caller's Session.
      *
      * @param runId the Run id as it arrives on the wire; a malformed id answers empty (not 500)
@@ -148,9 +145,9 @@ public class PluginRunCatalogSnapshotService {
     }
 
     /**
-     * Continuation-child inheritance (D28-39 ② analogue): a child that continues a Run must see the
-     * parent's plugin catalog verbatim, so a binding attached while the parent ran does not appear
-     * mid-conversation. The marker is rewritten so the document stays self-describing, while
+     * Continuation-child inheritance: a child that continues a Run must see the parent's plugin
+     * catalog verbatim, so a binding attached while the parent ran does not appear mid-conversation.
+     * The marker is rewritten so the document stays self-describing, while
      * {@code catalogVersion}/{@code items} are inherited unchanged. An uncaptured parent
      * ({@code {}}) stays uncaptured.
      */
@@ -200,8 +197,8 @@ public class PluginRunCatalogSnapshotService {
 
     /**
      * One frozen attachment: the binding identity plus the catalog sequence value it was admitted
-     * at. Enough for T2.1 to filter a merged {@code tools/list} by provenance without reading the
-     * plugin registry per call.
+     * at. Enough to filter a merged {@code tools/list} by provenance without reading the plugin
+     * registry per call.
      */
     public record Item(UUID bindingId, String pluginId, String version, String digest,
             String state, int revision) {
@@ -213,7 +210,7 @@ public class PluginRunCatalogSnapshotService {
      */
     public record PluginRunSnapshot(int catalogVersion, List<Item> items) {
 
-        /** T2.1 predicate: does this frozen catalog license this plugin tool provenance? */
+        /** Does this frozen catalog license this plugin tool provenance? */
         public boolean contains(String pluginId, String version, String digest) {
             for (Item item : items) {
                 if (item.pluginId().equals(pluginId) && item.version().equals(version)

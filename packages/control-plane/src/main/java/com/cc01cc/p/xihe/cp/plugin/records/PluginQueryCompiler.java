@@ -13,27 +13,24 @@ import java.util.Set;
 import java.util.regex.Pattern;
 
 /**
- * PLAN-0691 T2.3: turns the untrusted {@code filter}/{@code sort}/{@code limit} query parameters of
- * {@code GET /records/{collection}} into a parameterised SQL fragment (spec/data-plane.md §5 API-12).
+ * Turns the untrusted {@code filter}/{@code sort}/{@code limit} query parameters of
+ * {@code GET /records/{collection}} into a parameterised SQL fragment.
  *
- * <p><b>Why a compiler instead of string building at the call site.</b> API-12 is a whitelist, so the
- * cheapest way to keep it is to make one place that can say "no": every operator, every field name and
- * every literal passes through here, and what leaves is a fragment whose identifiers all came from the
- * manifest projection ({@link PluginRecordSchema}) and whose values are all JDBC placeholders. No
- * caller-shaped byte ever reaches the SQL text — the compiler has no access to a
- * {@code JdbcTemplate} and cannot execute anything.
+ * <p><b>Why a compiler instead of string building at the call site.</b> The operator set is a
+ * whitelist, so the cheapest way to keep it is to make one place that can say "no": every operator,
+ * every field name and every literal passes through here, and what leaves is a fragment whose
+ * identifiers all came from the manifest projection ({@link PluginRecordSchema}) and whose values are
+ * all JDBC placeholders. No caller-shaped byte ever reaches the SQL text — the compiler has no access
+ * to a {@code JdbcTemplate} and cannot execute anything.</p>
  *
- * <p><b>Comparison semantics are text, per Lead ruling 2026-11-08.</b> {@code doc->>...} yields
- * {@code text}, and {@code manifest.schema.json} declares <i>names only</i> for {@code fields}
- * (no type vocabulary), so {@code gt}/{@code gte}/{@code lt}/{@code lte} compare
- * <b>lexicographically, not numerically</b>: {@code gt(n,9)} matches {@code "99"} but not {@code "10"}
- * because {@code "10" < "9"}. The expression {@code (doc->>'f')} is byte-identical to the text
- * expression DP-2 builds its declared indexes on, so a declared index is usable by the planner.
+ * <p><b>Comparison semantics are text.</b> {@code doc->>...} yields {@code text}, and a manifest
+ * declares <i>names only</i> for {@code fields} (no type vocabulary at this layer), so
+ * {@code gt}/{@code gte}/{@code lt}/{@code lte} compare <b>lexicographically, not numerically</b>:
+ * {@code gt(n,9)} matches {@code "99"} but not {@code "10"} because {@code "10" < "9"}. The
+ * expression {@code (doc->>'f')} is byte-identical to the text expression the declared indexes are
+ * built on, so a declared index is usable by the planner.</p>
  *
- * <p>range/prefix 为<b>字典序</b>；数值/时间语义需 manifest 字段类型词表（未冻结，见 BL 待登记）。
- *
- * <p><b>Grammar</b> (API-12 names the operators, not the syntax; this is the T2.3 wire form, documented
- * here because it is the only definition that exists):
+ * <p><b>Grammar</b> (this is the wire form, and the only definition that exists):
  * <pre>
  * filter := predicate ( AND predicate )*            // "AND" case-insensitive, nothing else
  * predicate := eq|ne|gt|gte|lt|lte|prefix ( field , json-scalar )
@@ -43,7 +40,7 @@ import java.util.regex.Pattern;
  * </pre>
  * Anything else — {@code OR}, {@code NOT}, a nested path, an undeclared field, a non-scalar value,
  * an empty or oversized {@code in} list, a malformed literal — is 400 {@code INVALID_FILTER}, which is
- * API-11's code for exactly this clause ({@code sort}: one declared field; {@code limit ≤ 200}).
+ * the frozen code for exactly this clause ({@code sort}: one declared field; {@code limit ≤ 200}).
  *
  * <p>{@code sort} accepts {@code <field>} or {@code <field> asc|desc} (case-insensitive). Default is
  * {@code id asc}. Multi-field, expression and {@code nulls first/last} sorts are rejected; the tie
@@ -51,22 +48,23 @@ import java.util.regex.Pattern;
  *
  * <p><b>DML only.</b> The fragment is always a conjunction of predicates (plus the keyset predicate);
  * {@code GROUP BY}, {@code JOIN}, sub-selects and window functions cannot be expressed by the grammar,
- * so §5's "no aggregation / no cross-document read" is a property of the parser rather than a check.
+ * so the "no aggregation / no cross-document read" rule is a property of the parser rather than a
+ * check.
  */
 public final class PluginQueryCompiler {
 
-    /** API-11 code for every §5 violation. */
+    /** The error code for every grammar violation. */
     public static final String CODE_INVALID_FILTER = "INVALID_FILTER";
 
     /**
-     * Manifest collection fields follow this shape ({@code manifest.schema.json} {@code $defs/field}).
-     * Re-checked here even though the name already came from the manifest projection: the whitelist and
-     * the identifier rule are two independent gates, and a manifest that slipped past install
-     * validation must still not be able to contribute arbitrary SQL text.
+     * Manifest collection fields follow this shape. Re-checked here even though the name already came
+     * from the manifest projection: the whitelist and the identifier rule are two independent gates,
+     * and a manifest that slipped past install validation must still not be able to contribute
+     * arbitrary SQL text.
      */
     private static final Pattern FIELD_NAME = Pattern.compile("^[a-z][a-z0-9_]{0,31}$");
 
-    /** API-12's operator vocabulary, mapped to the SQL comparison each one becomes. */
+    /** The operator vocabulary, mapped to the SQL comparison each one becomes. */
     private static final Set<String> OPERATORS =
             Set.of("eq", "ne", "in", "gt", "gte", "lt", "lte", "prefix");
 
@@ -309,7 +307,7 @@ public final class PluginQueryCompiler {
         predicates.add(column + " IN (" + String.join(", ", placeholders) + ")");
     }
 
-    /** The one place a column expression is formed, so the DP-2 index expression stays byte-identical. */
+    /** The one place a column expression is formed, so the declared-index expression stays byte-identical. */
     private static String column(String field) {
         if (!FIELD_NAME.matcher(field).matches()) {
             throw invalid("field '" + field + "' does not match the manifest field-name pattern");
@@ -388,7 +386,7 @@ public final class PluginQueryCompiler {
     /**
      * Minimal scanner for the grammar above: identifiers, {@code (},{@code ,},{@code )} and one JSON
      * literal per predicate. Deliberately not a general expression parser — anything it cannot read is a
-     * 400, which is the bound API-12 asks for.
+     * 400, which is the bound the grammar asks for.
      */
     private static final class Scanner {
 

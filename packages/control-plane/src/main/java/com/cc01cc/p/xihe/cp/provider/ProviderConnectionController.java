@@ -289,7 +289,7 @@ public class ProviderConnectionController {
         }
 
         /**
-         * PLAN-0622 M1.5: {@code absent} keeps the rows, {@code null} and {@code []} clear them, any
+         * {@code absent} keeps the rows, {@code null} and {@code []} clear them, any
          * array replaces them wholesale. A malformed entry is a 400, never a silent skip.
          */
         private List<ProviderConnectionService.ModelLimitInput> parsedModelLimits() {

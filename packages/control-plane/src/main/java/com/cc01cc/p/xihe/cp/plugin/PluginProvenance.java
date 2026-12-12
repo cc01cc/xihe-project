@@ -9,26 +9,24 @@ import java.util.Map;
 import java.util.Objects;
 
 /**
- * PLAN-0691 T1.4: the frozen identity of one plugin binding surface — "which plugin version,
- * bound where, on whose behalf".
+ * The frozen identity of one plugin binding surface — "which plugin version, bound where, on whose
+ * behalf".
  *
  * <p>Two disjoint projections on purpose:</p>
  *
  * <ul>
- *   <li>{@link #wireFields()} — exactly {@code pluginId/version/digest}, the three keys
- *       `spec/cross-layer-matrix.md` L44 adds to {@code GET /api/v1/mcp} {@code tools/list} items.
- *       It must stay a plain scalar projection: the binding id and the acting principal are
- *       control-plane facts, not client facts, and no Jackson-2 {@code JsonNode} may ever leave
- *       (PLAN-0633 C1).</li>
+ *   <li>{@link #wireFields()} — exactly {@code pluginId/version/digest}, the three keys added to
+ *       {@code GET /api/v1/mcp} {@code tools/list} items. It must stay a plain scalar projection: the
+ *       binding id and the acting principal are control-plane facts, not client facts, and no
+ *       Jackson-2 {@code JsonNode} may ever leave.</li>
  *   <li>{@link #auditFields()} — {@code bindingId} + {@code actor} for {@code audit_logs}. Only
- *       identifiers: never arguments, never tool results, never a credential (DEV-004 / CP
- *       AGENTS "Policy、audit 记录不得写入原始 arguments").</li>
+ *       identifiers: never arguments, never tool results, never a credential (policy and audit
+ *       records must not carry raw arguments).</li>
  * </ul>
  *
- * <p>{@link DenialCode} is a verbatim copy of the frozen code set in
- * {@code plans/PLAN-0691-XH-plugin-mechanism/spec/data-plane.md} API-11 — this class adds
- * <b>no</b> new code. The 412 pair is carried here so T1.5 (KV CAS) reuses one table instead of
- * re-declaring it; the connector face itself only ever emits the 403/404/422 members.</p>
+ * <p>{@link DenialCode} is the frozen code set of the plugin data plane — this class adds
+ * <b>no</b> new code. The 412 pair is carried here so the KV compare-and-swap paths reuse one table
+ * instead of re-declaring it; the connector face itself only ever emits the 403/404/422 members.</p>
  */
 public record PluginProvenance(
         String pluginId,
@@ -129,8 +127,8 @@ public record PluginProvenance(
     }
 
     /**
-     * Frozen plugin error codes (data-plane.md API-11). Status numbers are pinned by tests so a
-     * silent re-classification cannot slip through.
+     * Frozen plugin error codes; status numbers are pinned by tests so a silent re-classification
+     * cannot slip through.
      */
     public enum DenialCode {
 
@@ -138,9 +136,9 @@ public record PluginProvenance(
         PLUGIN_BINDING_INACTIVE(403),
         PLUGIN_GRANT_DENIED(403),
         PLUGIN_MANIFEST_INVALID(422),
-        /** T1.5 KV CAS: existing key written without {@code If-Match}. */
+        /** KV compare-and-swap: existing key written without {@code If-Match}. */
         PLUGIN_PRECONDITION_REQUIRED(412),
-        /** T1.5 KV CAS: {@code If-Match} does not match the current version. */
+        /** KV compare-and-swap: {@code If-Match} does not match the current version. */
         PLUGIN_PRECONDITION_FAILED(412);
 
         private final int status;

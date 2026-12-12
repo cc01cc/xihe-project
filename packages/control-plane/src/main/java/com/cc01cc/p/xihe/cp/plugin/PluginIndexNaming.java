@@ -9,7 +9,7 @@ import java.util.UUID;
 import java.util.regex.Pattern;
 
 /**
- * PLAN-0691 T2.2: the only place that turns a manifest declaration into a PostgreSQL identifier.
+ * The only place that turns a manifest declaration into a PostgreSQL identifier.
  *
  * <p>Two properties are load bearing and both are asserted by
  * {@code PluginRecordsIndexNamingTest} / {@code PluginRecordsIndexExecutorTest}:</p>
@@ -18,13 +18,13 @@ import java.util.regex.Pattern;
  *   <li><b>Determinism</b> — the same declaration always maps to the same name, so a retried install
  *       does not accumulate parallel indexes.</li>
  *   <li><b>Recomputability</b> — the inputs are exactly {@code (binding_id, collection, index_name)},
- *       which are the three key columns of {@code plugin_index_declarations} (spec/data-plane.md
- *       DP-3). Uninstall cleanup therefore recomputes the physical name from the index record alone and
- *       can issue {@code DROP INDEX IF EXISTS}, i.e. cleanup stays idempotent after a crash without
- *       storing a fourth, derived column.</li>
+ *       which are the three key columns of {@code plugin_index_declarations}. Uninstall cleanup
+ *       therefore recomputes the physical name from the index record alone and can issue
+ *       {@code DROP INDEX IF EXISTS}, i.e. cleanup stays idempotent after a crash without storing a
+ *       fourth, derived column.</li>
  * </ul>
  *
- * <p>{@code version}/{@code digest} are deliberately <b>not</b> hash inputs: DP-3 keeps one index record
+ * <p>{@code version}/{@code digest} are deliberately <b>not</b> hash inputs: one index record is kept
  * per {@code (binding_id, collection, index_name)}, so an upgrade rewrites that row's {@code fields}
  * instead of creating a second identity. A digest or version in the name would leave the previous
  * index undeletable (no index record names it any more) and {@code CREATE INDEX IF NOT EXISTS} would
@@ -33,7 +33,7 @@ import java.util.regex.Pattern;
  *
  * <p>Every segment is validated before use. Identifiers cannot be bound as statement parameters, so
  * a value that does not match the manifest's own grammar is rejected rather than escaped
- * (fail-closed, QUOTA-8 → 422).</p>
+ * (fail-closed → 422).</p>
  */
 public final class PluginIndexNaming {
 

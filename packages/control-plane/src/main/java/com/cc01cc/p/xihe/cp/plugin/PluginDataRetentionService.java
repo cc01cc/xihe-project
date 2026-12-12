@@ -14,54 +14,26 @@ import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 
 /**
- * PLAN-0691 T3.2 (DP-6a / LC-6 / V6): the grace-period reclamation job for the plugin data planes.
+ * The grace-period reclamation job for the plugin data planes.
  *
- * <p><b>Why a job and not a foreign key.</b> Uninstall deletes the binding row physically (SEC-2: no
- * {@code removed} tombstone) while V6 requires {@code plugin_kv} / {@code plugin_records} rows to
- * survive a grace period, so the two data planes cannot be tied to {@code plugin_bindings} by a
- * foreign key: {@code ON DELETE CASCADE} would destroy user data on uninstall and delete the rows V6
- * says must still be there, while {@code RESTRICT} would refuse the uninstall and the
- * {@code uq_plugin_bindings_workspace_plugin} slot would stay blocked for the seven days the orphan
- * rows live. DP-6a therefore keeps {@code binding_id} as a plain column and puts the grace semantics
- * on <b>orphan rows outliving their binding</b>. This class is the reader that eventually reaps them,
- * and it is the only place where that rule is executable code.
+ * <p>Uninstall deletes the binding row physically (no {@code removed} tombstone) while the data planes
+ * must survive a grace period, so neither {@code ON DELETE CASCADE} (destroys user data on uninstall)
+ * nor {@code RESTRICT} (blocks the uninstall) can tie them to {@code plugin_bindings}.
+ * {@code binding_id} stays a plain column and the grace semantics live on <b>orphan rows outliving
+ * their binding</b>; this job is the only place that rule is executable.</p>
  *
- * <p><b>The two data planes are not judged the same way, on purpose.</b> This is the fact most likely
- * to be re-derived incorrectly later, so it is written down here rather than inferred from two SQL
- * files:
- * <ul>
- *   <li>{@code plugin_kv} has an explicit {@code orphaned_at} column (V141) whose intended writer is
- *       the binding-delete path of T1.4 — that path is not delivered yet, so <b>nothing in the tree
- *       writes the column</b> and the statement below reads
- *       {@code COALESCE(orphaned_at, updated_at)}, exactly DP-6a's documented fallback. Its partial
- *       index {@code idx_plugin_kv_orphaned_at} therefore cannot serve this predicate today.</li>
- *   <li>{@code plugin_records} has <b>no</b> {@code orphaned_at} column: V142 deliberately did not add
- *       one because DP-2 does not declare it and a second clock must not exist before a writer does.
- *       The grace period there reads {@code updated_at} only — the fallback made unconditional.</li>
- * </ul>
- * Consequence, stated instead of hidden: the clock is "last written at" (or the explicit stamp when a
- * future lane adds one), not "binding deleted at". LC-6 names the binding-deletion moment as the start
- * of the clock; with no stamper the two moments differ, so a binding deleted long after its last write
- * is reaped sooner than seven days. Closing that gap means writing {@code orphaned_at} on binding
- * deletion (T1.4's path), not changing this job. Both statements are otherwise identical: a row is
- * orphaned when its {@code binding_id} is absent from {@code plugin_bindings} <b>and</b> it is older
- * than the cutoff.
+ * <p>The two planes differ on purpose: {@code plugin_kv} has an {@code orphaned_at} column whose writer
+ * is not wired yet, so its predicate falls back to {@code COALESCE(orphaned_at, updated_at)};
+ * {@code plugin_records} has no such column and reads {@code updated_at} only. The clock is therefore
+ * "last written at", not "binding deleted at", until a writer stamps the column.</p>
  *
- * <p><b>What it must never do.</b> No {@code CASCADE}, no unbounded {@code DELETE}, and no index-record
- * reclamation: {@code plugin_index_declarations} is permanent (DP-3 / LC-6), so it is not passed in
- * here at all. Work is bounded twice — {@code batch-size} rows per statement and {@code max-batches}
- * statements per table per run — so a backlog costs several runs instead of one long table scan.
+ * <p>No {@code CASCADE}, no unbounded {@code DELETE}, no index-record reclamation (index declarations
+ * are permanent). Work is bounded twice: {@code batch-size} rows per statement, {@code max-batches}
+ * statements per table per run.</p>
  *
- * <p><b>Known gap, not claimed as done.</b> V141's comment also promises that <i>expired</i>
- * {@code plugin_kv} rows ({@code expires_at}) are recycled hourly. That is not implemented here: an
- * expired row is already invisible (API-1) and deleting it would change the {@code version} a fresh
- * write starts from, which is a separate decision. This job reaps orphans only.
- *
- * <p><b>Gating and the time seam.</b> The bean is conditional on {@code cp.plugin.enabled} for the same
- * reason the plugin controllers are (PLAN-0691/D-66) plus one of its own: the two tables only exist where
- * Flyway ran, and the H2 lane creates them for no JPA entity, so an ungated hourly job would fail on
- * every H2 context. {@link #purgeBefore(Instant)} takes the cutoff as an argument instead of reading a
- * clock bean, which lets tests prove both the grace arithmetic and the SQL without sleeping.
+ * <p>The bean is conditional on {@code cp.plugin.enabled} because the tables only exist where Flyway
+ * ran; {@link #purgeBefore(Instant)} takes the cutoff as an argument so tests prove the grace
+ * arithmetic and the SQL without sleeping.</p>
  */
 @Service
 @ConditionalOnProperty(name = "cp.plugin.enabled", havingValue = "true")
@@ -69,13 +41,13 @@ public class PluginDataRetentionService {
 
     private static final Logger log = LoggerFactory.getLogger(PluginDataRetentionService.class);
 
-    /** LC-6: the grace period is seven days, spelled in the unit this class computes with. */
+    /** The grace period is seven days, spelled in the unit this class computes with. */
     static final long DEFAULT_GRACE_HOURS = 7L * 24L;
 
     static final int DEFAULT_BATCH_SIZE = 500;
     static final int DEFAULT_MAX_BATCHES = 20;
 
-    /** OBS-2 vocabulary: the durable action of this job. */
+    /** The durable audit action of this job. */
     static final String ACTION_PURGE = "plugin.purge";
 
     private final PluginKvRepository kvRepository;
@@ -91,7 +63,7 @@ public class PluginDataRetentionService {
             @Value("${cp.plugin.retention.batch-size:500}") int batchSize,
             @Value("${cp.plugin.retention.max-batches:20}") int maxBatches) {
         // Fail-fast instead of clamping: a negative grace would delete rows younger than the grace
-        // period (the opposite of LC-6) and a zero batch would make a run a no-op forever.
+        // period (the opposite of the permanent-record rule) and a zero batch would make a run a no-op forever.
         if (graceHours < 0) {
             throw new IllegalArgumentException(
                     "cp.plugin.retention.grace-hours must be >= 0, got " + graceHours);
@@ -118,7 +90,7 @@ public class PluginDataRetentionService {
      * <p>The audit entry is written by {@link #purgeBefore(Instant)} rather than here, so that every
      * deletion — including one driven through the seam — is accounted for. A row for every empty
      * hourly run would add twenty-four "nothing happened" lines a day and bury the runs that mattered,
-     * so the empty case stays silent (OBS-2 names the action, not a heartbeat).
+     * so the empty case stays silent.
      */
     @Scheduled(fixedRateString = "${cp.plugin.retention.interval-ms:3600000}")
     public void scheduledPurge() {

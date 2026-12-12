@@ -9,21 +9,20 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
 
 /**
- * PLAN-0691 T1.5: per-binding rate and concurrency gate for the KV data plane
- * (spec/data-plane.md §2 末条: 「限流按 binding 维度在 CP 进程内滑动窗口 + 信号量实现」).
+ * Per-binding rate and concurrency gate for the KV data plane: a sliding window plus a semaphore,
+ * scoped to one binding and held in the CP process.
  *
  * <p>Implementation choice, and the simpler alternative that was rejected:
  * {@code cp/policy} already has a resource governor with a {@code ResourceKey.Kind} enum, but that
- * enum is frozen at six storage kinds with no {@code RATE} member, and {@code policy/**} is out of
- * this task's scope. Reusing it would mean widening a frozen vocabulary to describe a plugin-only
- * concern. So this class is a token bucket (the sliding-window budget, refilled continuously instead
- * of in per-minute steps so a burst at a minute boundary cannot double-spend) plus an in-flight
- * counter (the semaphore), local to the plugin KV package.
+ * enum is frozen at six storage kinds with no {@code RATE} member. Reusing it would mean widening a
+ * frozen vocabulary to describe a plugin-only concern. So this class is a token bucket (the
+ * sliding-window budget, refilled continuously instead of in per-minute steps so a burst at a minute
+ * boundary cannot double-spend) plus an in-flight counter (the semaphore), local to the plugin KV
+ * package.
  *
- * <p>Scope is one CP process. §2 already states multi-instance deployments divide the budget by
- * instance count (M2 review), so the budget here is deliberately <em>not</em> shared across
- * processes: pretending to be global with no shared store would be worse than the documented
- * per-process semantics.
+ * <p>Scope is one CP process. A multi-instance deployment divides the budget by instance count, so
+ * the budget here is deliberately <em>not</em> shared across processes: pretending to be global with
+ * no shared store would be worse than the documented per-process semantics.
  *
  * <p>Buckets live in a map keyed by binding id. That is bounded work, not unbounded growth: entries
  * are one small object per binding ever seen, and once the map passes

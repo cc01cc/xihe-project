@@ -11,20 +11,18 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * PLAN-0628 M1 (V101): one skill binding, expressed on the <b>two axes</b> of D28-14 — exactly the
- * {@code grant_preset_bindings} shape (V87:40-61), not a single four-value enum.
+ * One skill binding, expressed on two axes — subject and scope — not a single four-value enum.
  *
- * <p>{@code (subject_type × scope_type)} yields four combinations to a client; the fifth
+ * <p>{@code (subject_type × scope_type)} yields four combinations to a client; a fifth
  * "instance-wide shared" tier is deliberately <b>not</b> in v1 (no {@code subject_type='instance'}
  * and no nullable {@code subject_id} — the CHECK rejects both):</p>
  *
  * <table border="1">
- *   <caption>2×2 semantics (README D28-14; also in DEV-014)</caption>
+ *   <caption>2×2 subject × scope semantics</caption>
  *   <tr><th>subject</th><th>scope</th><th>meaning</th></tr>
  *   <tr><td>{@code user}</td><td>{@code instance}</td><td>that user, in every workspace it may run
  *       in</td></tr>
- *   <tr><td>{@code user}</td><td>{@code workspace}</td><td>that user, only inside that workspace
- *       (the extra tier D28-14 gains over a single enum)</td></tr>
+ *   <tr><td>{@code user}</td><td>{@code workspace}</td><td>that user, only inside that workspace</td></tr>
  *   <tr><td>{@code agent_principal}</td><td>{@code instance}</td><td>that subject, every
  *       workspace</td></tr>
  *   <tr><td>{@code agent_principal}</td><td>{@code workspace}</td><td>that subject, only that
@@ -33,13 +31,13 @@ import java.util.UUID;
  *
  * <p>{@code uq_skill_bindings UNIQUE NULLS NOT DISTINCT (skill_id, subject_type, subject_id,
  * scope_type, scope_id)} makes a duplicate binding impossible — including the instance tier where
- * {@code scope_id} is NULL (the V87 round-2 P0 precedent).</p>
+ * {@code scope_id} is NULL.</p>
  */
 @Entity
 @Table(name = "skill_bindings")
 public class SkillBinding {
 
-    /** Same vocabulary as {@code grant_preset_bindings} (V87:43,49); mirrors the V101 CHECK. */
+    /** Subject vocabulary; the CHECK on {@code subject_type} enforces the same two values. */
     public static final String SUBJECT_USER = "user";
     public static final String SUBJECT_AGENT_PRINCIPAL = "agent_principal";
     public static final List<String> SUBJECT_TYPES = List.of(SUBJECT_USER, SUBJECT_AGENT_PRINCIPAL);

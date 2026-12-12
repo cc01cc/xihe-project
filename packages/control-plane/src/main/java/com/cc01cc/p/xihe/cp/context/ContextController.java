@@ -97,8 +97,8 @@ public class ContextController {
     }
 
     /**
-     * PLAN-0410 field-matrix §6: the request body never chooses the branch —
-     * CP derives it from a durable {@code correlation_id} run binding.
+     * The request body never chooses the branch; CP derives it from a durable
+     * {@code correlation_id} run binding.
      */
     private void rejectBranchOverride(Map<String, Object> body) {
         if (body.containsKey("branch_id")) {
@@ -117,7 +117,7 @@ public class ContextController {
         return value.isEmpty() || "null".equals(value) ? null : value;
     }
 
-    /** PLAN-0416 T2.1: caller-stable {@code event_id} for idempotent retries. */
+    /** Caller-stable {@code event_id}, so a retry reuses the stored event instead of appending. */
     private String eventIdOf(Map<String, Object> body) {
         Object eventId = body.get("event_id");
         if (eventId == null) {
@@ -129,11 +129,11 @@ public class ContextController {
 
 
     /**
-     * PLAN-0410 T2.3 (field-matrix §6): the snapshot selector is either a
-     * CP-validated {@code branchId} or a {@code runId} whose durable branch
-     * resolves it — when both are supplied they must agree (409). Invalid or
-     * foreign selectors fail closed (404/409) and never fall back to the
-     * Session root. Omitting both keeps the legacy Session-root snapshot.
+     * The snapshot selector is either a CP-validated {@code branchId} or a
+     * {@code runId} whose durable branch resolves it — when both are supplied
+     * they must agree (409). Invalid or foreign selectors fail closed (404/409)
+     * and never fall back to the Session root. Omitting both reads the Session
+     * root.
      */
     @PreAuthorize("hasAuthority('cap:internal_service')")
     @GetMapping("/{sessionId}/snapshot")
@@ -145,14 +145,15 @@ public class ContextController {
         if (!verifyAccess(sessionId)) {
             return forbidden();
         }
-        // BL-305 (P1): the service returns the already-stored payload when the projection is at
-        // the event-log head, otherwise the incremental-or-full build; both are the JSON body.
+        // Returns the already-stored payload when the projection is at the
+        // event-log head, otherwise the incremental-or-full build; both are the
+        // JSON body.
         String snapshot = contextService.getSnapshotJson(
                 sessionId, resolveWorkspaceId(sessionId), resolveUserId(sessionId), afterSequence,
                 branchId, runId);
-        // Jackson tree types from the legacy mapper are serialized as bean
-        // metadata by the Spring Boot 4 converter. Return the JSON payload
-        // explicitly so Agent receives the projected context object.
+        // Jackson tree types are serialized as bean metadata by the Spring Boot 4
+        // converter. Return the JSON payload explicitly so the Agent receives the
+        // projected context object.
         return ResponseEntity.ok()
                 .contentType(MediaType.APPLICATION_JSON)
                 .body(snapshot);
@@ -178,7 +179,7 @@ public class ContextController {
     }
 
     /**
-     * PLAN-0627 M1 (D27-06): resolve the ancestor AGENTS.md chain for one touched path.
+     * Resolve the ancestor {@code AGENTS.md} chain for one touched path.
      *
      * <p>This is the single internal (Agent-only) route for nested AGENTS.md; no public
      * surface is added and no body content is ever exposed to the browser. The response is
@@ -262,9 +263,9 @@ public class ContextController {
         var result = contextService.replay(
                 sessionId, resolveWorkspaceId(sessionId), resolveUserId(sessionId), afterSequence);
         // The service transaction completes before response mapping begins.
-        // Jackson tree types from the legacy mapper are serialized as bean
-        // metadata by the Spring Boot 4 converter, so the payload is returned
-        // explicitly - same guard as the snapshot endpoint (PLAN-0416 T2.4).
+        // Jackson tree types are serialized as bean metadata by the Spring Boot 4
+        // converter, so the payload is returned explicitly - same guard as the
+        // snapshot endpoint.
         var response = responseMapper.replay(result);
         return ResponseEntity.ok()
                 .contentType(MediaType.APPLICATION_JSON)
@@ -272,9 +273,9 @@ public class ContextController {
     }
 
     /**
-     * PLAN-0410 T2.2 (field-matrix §6): manual compaction accepts the
-     * CP-validated {@code branchId} — the whole flow (input projection,
-     * prior summary, recovery band, written events) stays on that branch path.
+     * Manual compaction accepts the CP-validated {@code branchId} — the whole
+     * flow (input projection, prior summary, recovery band, written events)
+     * stays on that branch path.
      */
     @PreAuthorize("hasAuthority('cap:internal_service')")
     @PostMapping("/{sessionId}/compact")

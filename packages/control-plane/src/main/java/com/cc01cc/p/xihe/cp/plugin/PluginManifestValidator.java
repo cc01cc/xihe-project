@@ -22,17 +22,16 @@ import java.util.Set;
 import java.util.regex.Pattern;
 
 /**
- * PLAN-0691 T1.1 (spec/manifest-rules.md §1): the manifest validation chain.
+ * The manifest validation chain.
  *
  * <p>Order is fixed and fail-closed: JSON parse (≤256 KiB) → JSON-Schema shape (draft 2020-12 with
- * {@code additionalProperties=false}) → cross-field semantics (§2) → digest recompute (§3) →
- * source-directory/allowlist/`compatibility.xhApi` (§4). Every failure is one 422
+ * {@code additionalProperties=false}) → cross-field semantics → digest recompute →
+ * source-directory/allowlist/{@code compatibility.xhApi} checks. Every failure is one 422
  * {@code PLUGIN_MANIFEST_INVALID} — install never guesses or repairs a manifest.</p>
  *
- * <p>The schema itself is a fixed file in {@code plans/PLAN-0691-XH-plugin-mechanism/spec/}; this
- * class is the executable twin of that file for the fields the registry actually reads. The digest
- * uses the canonical form §3 freezes: keys sorted by Unicode code point, compact separators, no
- * top-level {@code digest}.</p>
+ * <p>This class is the executable definition of the manifest format for the fields the registry
+ * actually reads; the digest uses the frozen canonical form: keys sorted by Unicode code point,
+ * compact separators, no top-level {@code digest}.</p>
  */
 public final class PluginManifestValidator {
 
@@ -86,7 +85,7 @@ public final class PluginManifestValidator {
      * Validates {@code rawBytes} against the frozen schema and returns the registry projection.
      *
      * @param expectedSource the source directory the package was read from ({@code builtin} or
-     *                       {@code third-party}); B-3 rechecks the declared {@code source} against
+     *                       {@code third-party}); the validator rechecks the declared {@code source} against
      *                       it and applies the {@code official.} prefix rule.
      * @throws CpApiException 422 {@code PLUGIN_MANIFEST_INVALID} on the first failure
      */
@@ -409,12 +408,11 @@ public final class PluginManifestValidator {
     }
 
     /**
-     * PLAN-0691 §5.2: {@code storage.collections[].fields[]} is an <b>object</b> array of
-     * {@code {name, type}}, and {@code type} is one of the four frozen types (string/number/boolean/
-     * date). The type is validated here, with the field name and its position in the message, rather
-     * than being discovered at DDL time: a manifest that asks for {@code text} or {@code datetime}
-     * must be a 422 naming the field, not a {@code CREATE INDEX} that silently orders lexicographically
-     * (spec/data-plane.md DP-2, {@code "10" < "9"}).
+     * {@code storage.collections[].fields[]} is an <b>object</b> array of {@code {name, type}}, and
+     * {@code type} is one of the four frozen types (string/number/boolean/date). The type is validated
+     * here, with the field name and its position in the message, rather than being discovered at DDL
+     * time: a manifest that asks for {@code text} or {@code datetime} must be a 422 naming the field,
+     * not a {@code CREATE INDEX} that silently orders lexicographically ({@code "10" < "9"}).
      */
     private static List<PluginIndexDeclaration.DeclaredField> declaredFields(JsonNode collection,
             String path) {

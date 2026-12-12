@@ -15,7 +15,7 @@ public interface ProviderCredentialLeaseRepository extends JpaRepository<Provide
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     Optional<ProviderCredentialLease> findByLeaseHash(String leaseHash);
 
-    /** PLAN-0605: the redeemed lease bound to a run gates the internal attachment byte channel. */
+    /** The redeemed lease bound to a run gates the internal attachment byte channel. */
     Optional<ProviderCredentialLease> findFirstByRunIdAndRedeemedAtIsNotNullAndRevokedAtIsNullOrderByCreatedAtDesc(
             String runId);
 

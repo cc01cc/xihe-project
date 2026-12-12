@@ -10,19 +10,19 @@ import java.util.Optional;
 import java.util.regex.Pattern;
 
 /**
- * PLAN-0628 M1: the <b>single validation seam</b> for skill import (mirrors
- * {@code ContextPolicyValidator}'s "one seam" rule — the CLI, the future UI and any importer all
- * pass through here, so the stored document can never disagree with the wire).
+ * The <b>single validation seam</b> for skill import (mirrors {@code ContextPolicyValidator}'s "one
+ * seam" rule — the CLI, the UI and any importer all pass through here, so the stored document can
+ * never disagree with the wire).
  *
- * <p>Two layers of protection exist on purpose (D28-29): the DDL also rejects an empty body and a
+ * <p>Two layers of protection exist on purpose: the DDL also rejects an empty body and a
  * whitespace-only description, because a direct insert must not be able to persist what the seam
  * refuses. Neither layer is redundant — a test asserts both independently.</p>
  *
  * <p><b>Why the path rules are duplicated here instead of calling
  * {@code NestedAgentsMdResolver.normalizeTouchedPath}:</b> {@code cp.skill} must not depend on
- * {@code cp.context}, and that edge is now a build failure: {@code CpArchitectureRules} asserts it (task-132 —
- * before that card this comment described a gate that only wrote a report). The <i>rule family</i> is the same
- * (normalise backslashes, reject absolute / drive prefix / {@code ..} / NUL); the local spelling is the guard.</p>
+ * {@code cp.context}, and {@code CpArchitectureRules} asserts that edge as a build failure. The
+ * <i>rule family</i> is the same (normalise backslashes, reject absolute / drive prefix / {@code ..}
+ * / NUL); the local spelling is the guard.</p>
  *
  * <p>Item-level problems are returned (the import endpoint reports them in {@code rejected[]} and
  * keeps going); only request-level problems throw.</p>
@@ -32,12 +32,11 @@ public final class SkillImportValidator {
     /** Mirrors {@code skills.name} CHECK and the {@code ':'} qualifier rule. */
     public static final Pattern NAME_PATTERN = Pattern.compile("^[a-z0-9][a-z0-9._-]{0,63}$");
     /**
-     * PLAN-0628 M3-②: {@code Cc} = every control character (CR, LF, tab, NUL, BEL, ESC…);
-     * {@code Zl}/{@code Zp} = the Unicode line and paragraph separators, which break a line without
-     * being control characters.
+     * {@code Cc} = every control character (CR, LF, tab, NUL, BEL, ESC…); {@code Zl}/{@code Zp} = the
+     * Unicode line and paragraph separators, which break a line without being control characters.
      */
     private static final Pattern DESCRIPTION_CONTROL = Pattern.compile("[\\p{Cc}\\p{Zl}\\p{Zp}]");
-    /** D28-16: one request carries at most this many skills (whole-batch refusal). */
+    /** One request carries at most this many skills (whole-batch refusal). */
     public static final int MAX_SKILLS_PER_REQUEST = 64;
     public static final int MAX_SOURCE_PATH_LENGTH = 512;
     private static final Pattern SHA256_PATTERN = Pattern.compile("^[0-9a-f]{64}$");
@@ -46,10 +45,10 @@ public final class SkillImportValidator {
     public static final String SKILL_NAME_INVALID = "SKILL_NAME_INVALID";
     public static final String SKILL_DESCRIPTION_REQUIRED = "SKILL_DESCRIPTION_REQUIRED";
     public static final String SKILL_DESCRIPTION_TOO_LONG = "SKILL_DESCRIPTION_TOO_LONG";
-    /** PLAN-0628 M3-②: a description whose edges {@code strip()} would change. */
+    /** A description whose edges {@code strip()} would change. */
     public static final String SKILL_DESCRIPTION_EDGE_WHITESPACE =
             "SKILL_DESCRIPTION_EDGE_WHITESPACE";
-    /** PLAN-0628 M3-②: a description that is not on one line (line break / control character). */
+    /** A description that is not on one line (line break / control character). */
     public static final String SKILL_DESCRIPTION_CONTROL_CHARACTER =
             "SKILL_DESCRIPTION_CONTROL_CHARACTER";
     public static final String SKILL_BODY_EMPTY = "SKILL_BODY_EMPTY";
@@ -67,8 +66,8 @@ public final class SkillImportValidator {
     /**
      * Validates one item.
      *
-     * @param callerIsInstanceAdmin only an instance admin may import {@code trusted: true}
-     *     (D28-09 rule 1); everyone else gets {@link #SKILL_TRUSTED_FORBIDDEN}
+     * @param callerIsInstanceAdmin only an instance admin may import {@code trusted: true}; everyone
+     *     else gets {@link #SKILL_TRUSTED_FORBIDDEN}
      * @return the first violation, or empty when the item may be written
      */
     public static Optional<Rejection> validate(SkillImportItem item, boolean callerIsInstanceAdmin) {
@@ -146,25 +145,24 @@ public final class SkillImportValidator {
     }
 
     /**
-     * PLAN-0628 M3-②: the description must be exactly what the listing will render, one item per
-     * line.
+     * The description must be exactly what the listing will render, one item per line.
      *
-     * <p><b>Reject, do not trim</b> (the deliberate choice, second option of the裁定): silently
-     * trimming would make "what the importer stored" differ from "what the caller sent", and the
-     * caller has no way to see that — the next {@code unchanged}/{@code updated} answer would then
-     * describe a document they never wrote. The listing renderer still normalises
-     * ({@link SkillCatalogSourceService} — historical rows exist), but a <i>new</i> write must be
-     * clean rather than quietly corrected. Note also that {@code content_hash} covers the
-     * description: a silent trim would change the hash of a document the caller believes is
-     * byte-identical.</p>
+     * <p><b>Reject, do not trim:</b> silently trimming would make "what the importer stored" differ
+     * from "what the caller sent", and the caller has no way to see that — the next
+     * {@code unchanged}/{@code updated} answer would then describe a document they never wrote. The
+     * listing renderer still normalises ({@link SkillCatalogSourceService} — stored rows may carry
+     * older text), but a <i>new</i> write must be clean rather than quietly corrected. Note also that
+     * {@code content_hash} covers the description: a silent trim would change the hash of a document
+     * the caller believes is byte-identical.</p>
      *
      * <p><b>Why a line break is a refusal and not a formatting nit:</b> one listing item is one
      * prompt line. The Agent joins rendered items with {@code "\n"}, so a description containing a
      * break puts half of it on the next line, where the model reads it as <b>a second skill</b>
      * (with a name it can try to load). Splitting one binding into two hallucinated ones is a
      * semantic corruption of the listing, so CR/LF and every other control character (NUL/BEL/ESC
-     * also reach logs and the prompt) are refused outright. The V101 CHECK only bounds the trimmed
-     * <i>length</i>; it cannot express this rule, hence the second layer lives in the seam.</p>
+     * also reach logs and the prompt) are refused outright. The CHECK on {@code description} only
+     * bounds the trimmed <i>length</i>; it cannot express this rule, hence the second layer lives in
+     * the seam.</p>
      */
     private static Rejection validateDescription(SkillImportItem item) {
         String description = item.description();

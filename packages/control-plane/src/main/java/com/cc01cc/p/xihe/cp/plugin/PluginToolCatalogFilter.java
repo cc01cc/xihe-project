@@ -12,16 +12,16 @@ import java.util.Objects;
 import java.util.Optional;
 
 /**
- * PLAN-0691 T2.1 (design S4 / D-62): filter the merged {@code /api/v1/mcp} {@code tools/list}
- * catalog down to the plugin tools the <b>Run's frozen snapshot</b> licenses, and pass the
- * {@code pluginId/version/digest} provenance fields through untouched.
+ * Filter the merged {@code /api/v1/mcp} {@code tools/list} catalog down to the plugin tools the
+ * <b>Run's frozen snapshot</b> licenses, and pass the {@code pluginId/version/digest} provenance
+ * fields through untouched.
  *
- * <p><b>Where the license comes from.</b> T1.6b froze the session plugin catalog into
+ * <p><b>Where the license comes from.</b> The session plugin catalog is frozen into
  * {@code chat_runs.plugin_snapshot} at admission; {@link PluginRunCatalogSnapshotService} reads it.
  * A plugin tool item is licensed iff its provenance triple is one of that snapshot's items. The
  * live {@code session_plugin_bindings} rows are deliberately <b>not</b> consulted: an attach/detach
- * that lands while the Run is in flight takes effect on the next turn (D-62), so the live set is
- * the wrong answer for "this Run's tool face".</p>
+ * that lands while the Run is in flight takes effect on the next turn, so the live set is the wrong
+ * answer for "this Run's tool face".</p>
  *
  * <p><b>Fail-closed corners.</b></p>
  * <ul>
@@ -33,9 +33,8 @@ import java.util.Optional;
  *   <li>run id absent ⇒ <b>no-op</b> ({@code no-run-context}). The header is the licence source; a
  *       workspace-scoped discovery call (the Agent's current shard discovery does not carry a run
  *       id) must not be silently reduced to "all plugin tools dropped" — that would hide plugins
- *       from every workspace the moment one is registered. The run-scoped path is what T3.1's
- *       real-stack validation exercises.</li>
- *   <li>{@code cp.plugin.enabled=false} (PLAN-0691/D-66 shipped default) ⇒ no-op ({@code feature-off}); the
+ *       from every workspace the moment one is registered.</li>
+ *   <li>{@code cp.plugin.enabled=false} (the shipped default) ⇒ no-op ({@code feature-off}); the
  *       filter is plugin behaviour and must not appear while the plugin surface is 404.</li>
  * </ul>
  *

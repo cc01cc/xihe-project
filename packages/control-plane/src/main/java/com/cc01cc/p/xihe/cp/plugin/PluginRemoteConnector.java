@@ -15,8 +15,8 @@ import java.util.Objects;
 import java.util.concurrent.TimeoutException;
 
 /**
- * PLAN-0691 T1.4: the remote MCP connector adapter — turns one plugin binding into a ready-to-send
- * invocation intent, and classifies what comes back.
+ * The remote MCP connector adapter — turns one plugin binding into a ready-to-send invocation intent,
+ * and classifies what comes back.
  *
  * <p>Three things are deliberately <b>reused</b> rather than re-invented:</p>
  *
@@ -24,29 +24,29 @@ import java.util.concurrent.TimeoutException;
  *   <li><b>namespace</b> — {@link ToolNameRewriter} ({@code serverId__tool}), the very class
  *       {@code McpProxyController} uses; a plugin tool is {@code plugin_<id>__<tool>}, so the
  *       existing {@code tools/list} merge, sticky alias and {@code tools/call} echo rules apply
- *       unchanged ("wire 形状与 id 回显规则不变", cross-layer matrix).</li>
+ *       unchanged (the wire shape and id echo rules do not fork).</li>
  *   <li><b>failure vocabulary</b> — {@code auth_failed / timeout / unreachable / upstream_error}
  *       with a {@code retryable} flag, copied verbatim from
  *       {@code McpProxyController#classifyUpstreamStatus} / {@code #classifyTransportFailure}
  *       so a plugin failure lands in the same buckets the proxy already logs and diagnoses.</li>
  *   <li><b>error codes</b> — {@link PluginProvenance.DenialCode} only. No new code is invented;
- *       the not-yet-delivered M2 runner reuses {@code MCP_TOOLS_UNAVAILABLE}.</li>
+ *       the local stdio runner reuses {@code MCP_TOOLS_UNAVAILABLE}.</li>
  * </ul>
  *
  * <p>The actual HTTP call is <b>not</b> here: {@link Transport} is the seam for the connection
- * layer (PLAN-0681 / T1.6). Nothing in {@code src/main} implements it — a fake implementation in
- * the production path would fake the very integration this task must not claim. Tests supply
- * their own, which also proves the classification without touching a network.</p>
+ * layer. Nothing in {@code src/main} implements it — a fake implementation in the production path
+ * would fake the very integration this code must not claim. Tests supply their own, which also
+ * proves the classification without touching a network.</p>
  *
- * <p>Short-lived credentials follow {@code spec/data-plane.md} SEC-1: {@code 300}s TTL and claims
+ * <p>Short-lived credentials: {@code 300}s TTL and claims
  * {@code binding_id/plugin_id/digest/scope}. This class produces the <b>request</b> for such a
- * token ({@link CredentialRequest}); minting belongs to T1.5, and no secret ever appears in
- * {@link CallIntent} (B-5: CP injects the connector secret, the plugin only sees a short-lived
+ * token ({@link CredentialRequest}); minting belongs elsewhere, and no secret ever appears in
+ * {@link CallIntent} (CP injects the connector secret, the plugin only sees a short-lived
  * credential).</p>
  */
 public class PluginRemoteConnector {
 
-    /** {@code spec/data-plane.md} SEC-1: binding scoped service token TTL. */
+    /** Binding-scoped service token TTL. */
     public static final int CREDENTIAL_TTL_SECONDS = 300;
     public static final String CREDENTIAL_HEADER = "Authorization";
     public static final String CREDENTIAL_SCHEME = "Bearer";
@@ -130,7 +130,7 @@ public class PluginRemoteConnector {
 
     /**
      * Credential request for one binding. {@code exp} is not a claim here: the minter derives it as
-     * {@code issuedAt + ttlSeconds} (SEC-1: 300s, binding scoped only — the global
+     * {@code issuedAt + ttlSeconds} (300s, binding scoped only — the global
      * service-token credential must never be used for this face).
      */
     public static CredentialRequest credentialRequest(PluginProvenance provenance) {
@@ -219,7 +219,7 @@ public class PluginRemoteConnector {
     }
 
     /**
-     * What a credential minter needs (T1.5). Holds claim <em>names</em> and non-secret values only.
+     * What a credential minter needs. Holds claim <em>names</em> and non-secret values only.
      */
     public record CredentialRequest(
             String headerName,
@@ -247,7 +247,7 @@ public class PluginRemoteConnector {
         }
     }
 
-    /** Connection-layer seam (PLAN-0681 / T1.6); no production implementation in T1.4. */
+    /** Connection-layer seam; no production implementation, so tests supply a fake. */
     public interface Transport {
 
         Outcome invoke(CallRequest request);
@@ -321,7 +321,7 @@ public class PluginRemoteConnector {
         }
 
         /**
-         * Every classified failure is a binding-level fault, so it counts toward the QUOTA-12
+         * Every classified failure is a binding-level fault, so it counts toward the
          * breaker (3 consecutive failures within 300s → {@code suspended}). A tool-level error
          * never becomes a {@link Failure}: it is a successful invocation with {@code isError}.
          */

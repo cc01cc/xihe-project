@@ -16,7 +16,7 @@ import java.nio.file.Path;
 import java.util.List;
 
 /**
- * PLAN-0691 T1.1 (D-65 / LC-1): the plugin catalog lifecycle.
+ * The plugin catalog lifecycle.
  *
  * <p>Install reads the manifest <b>server-side</b> from the caller-provided {@code packagePath}
  * under the configured package root — the wire carries no url/digest/signature. The directory
@@ -29,8 +29,8 @@ import java.util.List;
  * function, so the lock step is property-gated for the H2 L0 slice
  * ({@code cp.plugin.advisory-lock=false}) — the PG integration wave keeps it on.</p>
  *
- * <p>T1.1 freeze (review round-2 §45): install only registers a version row; it does not grant
- * atoms, does not create bindings, and does not auto-enable. The row starts {@code disabled}.</p>
+ * <p>Install only registers a version row; it does not grant atoms, does not create bindings, and
+ * does not auto-enable. The row starts {@code disabled}.</p>
  */
 @Service
 public class PluginCatalogService {
@@ -95,8 +95,8 @@ public class PluginCatalogService {
         }
         Plugin plugin = new Plugin(manifest.id(), manifest.digest(), manifest.version(),
                 manifest.source(), manifest.raw());
-        // D-65: a freshly installed version is the current one (state stays disabled — T1.1 does
-        // not auto-enable); without the flag the row would be invisible to every catalog finder.
+        // A freshly installed version is the current one (state stays disabled — install does not
+        // auto-enable); without the flag the row would be invisible to every catalog finder.
         plugin.setCurrent(true);
         repository.save(plugin);
         audit(ACTION_INSTALL, actorUserId, workspaceId, manifest.id(),
@@ -164,7 +164,7 @@ public class PluginCatalogService {
         if (repository.countVersions(pluginId) == 0) {
             throw notFound(pluginId);
         }
-        // D-65 ③: the composite FK plugin_bindings(plugin_id, digest) → plugins(id, digest) is
+        // The composite FK plugin_bindings(plugin_id, digest) → plugins(id, digest) is
         // ON DELETE RESTRICT, so this delete would fail with a raw 23503. Fail first, in the API's own
         // vocabulary, and tell the caller the removal is explicit: delete the bindings (which audits
         // each one) and then uninstall. No silent cascade and no "removed" tombstone state.

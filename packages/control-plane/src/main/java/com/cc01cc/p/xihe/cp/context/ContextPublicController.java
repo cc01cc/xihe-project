@@ -18,7 +18,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * PLAN-0340 U1/U2 public read surface: source summary metadata only (no body).
+ * Public read surface for context sources: summary metadata only, never a body.
  */
 @RestController
 @RequestMapping("/api/v1/context")

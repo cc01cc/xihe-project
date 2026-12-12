@@ -25,17 +25,16 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * PLAN-0691 T2.2: creates and drops the physical indexes a plugin manifest declares, and keeps
- * {@code plugin_index_declarations} (spec/data-plane.md DP-3) as the index record of what exists.
+ * Creates and drops the physical indexes a plugin manifest declares, and keeps
+ * {@code plugin_index_declarations} as the index record of what exists.
  *
  * <h2>Why the index record is written after the DDL, not before</h2>
  *
- * <p>LC-8 requires a failed install to roll back with no half index while still leaving a
- * {@code failed} index record. Those two demands pull in opposite directions on one row, and the naive
- * shape — insert {@code pending} in the install transaction, then rewrite the same row to
- * {@code failed} from a {@code REQUIRES_NEW} transaction — <b>self-deadlocks</b>: the install
- * transaction still holds the uncommitted row lock when the nested transaction tries to update the
- * same primary key.</p>
+ * <p>A failed install must roll back with no half index while still leaving a {@code failed} index
+ * record. Those two demands pull in opposite directions on one row, and the naive shape — insert
+ * {@code pending} in the install transaction, then rewrite the same row to {@code failed} from a
+ * {@code REQUIRES_NEW} transaction — <b>self-deadlocks</b>: the install transaction still holds the
+ * uncommitted row lock when the nested transaction tries to update the same primary key.</p>
  *
  * <p>So the ordering is: run every {@code CREATE INDEX} first (PostgreSQL DDL is transactional, so a
  * later failure undoes them), then write the index records as {@code applied} inside the install
@@ -58,8 +57,8 @@ import java.util.regex.Pattern;
  *
  * <ul>
  *   <li>{@link #applyForBinding} and {@link #dropForBinding} are {@code MANDATORY}: index DDL and the
- *       binding row must commit or roll back together (LC-8).</li>
- *   <li>{@code lock_timeout} 3 s / {@code statement_timeout} 5 s (QUOTA-13) are set with
+ *       binding row must commit or roll back together.</li>
+ *   <li>{@code lock_timeout} 3 s / {@code statement_timeout} 5 s are set with
  *       {@code SET LOCAL}, so they last exactly as long as the surrounding transaction and never
  *       leak into the pool connection. The index-record transaction does not inherit them (a fresh
  *       transaction re-defaults) and additionally resets {@code lock_timeout} explicitly, so a
@@ -73,7 +72,7 @@ public class PluginIndexDdlExecutor {
     private static final Logger log = LoggerFactory.getLogger(PluginIndexDdlExecutor.class);
 
     /**
-     * LC-1/LC-8: index DDL belongs to the install face, so the audit rows use that same action. The
+     * Index DDL belongs to the install face, so the audit rows use that same action. The
      * action word list is a contract — no {@code plugin.index.*} verb is introduced here.
      */
     static final String ACTION = "plugin.install";
@@ -147,7 +146,7 @@ public class PluginIndexDdlExecutor {
             log.info("plugin index declarations applied binding={} indexes={}", bindingId, names);
             return names;
         } catch (RuntimeException failure) {
-            // The install transaction must not commit a half install (LC-8). The outer service already
+            // The install transaction must not commit a half install. The outer service already
             // treats this exception as fatal; this makes the rollback explicit even if it does not.
             TransactionAspectSupport.currentTransactionStatus().setRollbackOnly();
             recordFailure(bindingId, declarations, actorUserId, workspaceId, failure.getMessage());
@@ -156,7 +155,7 @@ public class PluginIndexDdlExecutor {
     }
 
     /**
-     * Drops the physical indexes of one binding and keeps its index records (LC-6: the record survives
+     * Drops the physical indexes of one binding and keeps its index records (the record survives
      * uninstall and purge).
      *
      * <p>Names are recomputed from index records only, so calling this twice — or after a crash between
@@ -178,7 +177,7 @@ public class PluginIndexDdlExecutor {
             } catch (IllegalArgumentException e) {
                 // Only reachable if an index record was written outside this executor (the refuse path
                 // writes no rows): nothing can name that index, so the sweep cannot drop it. Keep the
-                // row — LC-6 — and surface the anomaly instead of silently reporting a clean sweep.
+                // row — and surface the anomaly instead of silently reporting a clean sweep.
                 log.warn("skipping unrecomputable plugin index name binding={} collection={}"
                         + " index={}", bindingId, row[0], row[1], e);
                 continue;
@@ -202,7 +201,7 @@ public class PluginIndexDdlExecutor {
         }
         if (existing != null) {
             // Same identity, different definition: an upgrade changed the fields, the uniqueness, or a
-            // field's type. DP-3 keeps field types in the manifest only, so a type change cannot be
+            // field's type. Field types live in the manifest only, so a type change cannot be
             // seen in the records — the physical index definition is the evidence. CREATE INDEX IF NOT
             // EXISTS would silently keep the stale cast, so the rebuild is explicit. Only the cast
             // types can differ physically; a string⇄date swap reaches the early return above because
@@ -216,7 +215,7 @@ public class PluginIndexDdlExecutor {
      * Whether the physical index under {@code name} still carries, <b>per field</b>, the cast that
      * field's declared type asks for.
      *
-     * <p>The index record stores field <b>names only</b> (DP-3: the manifest is the single source of field
+     * <p>The index record stores field <b>names only</b> (the manifest is the single source of field
      * types), so "did an upgrade change a type" cannot be answered from the record. The index
      * definition can answer it for the <b>cast</b> types: PostgreSQL prints the cast we emitted
      * ({@code ::numeric}, {@code ::boolean}) right after each {@code (doc ->> 'f'::text)} element.
@@ -304,15 +303,14 @@ public class PluginIndexDdlExecutor {
     /**
      * The exact {@code CREATE INDEX} text for one declaration. Static and package-private so
      * {@code PluginRecordsIndexCastTest} can assert it <b>character for character</b> against the forms
-     * frozen in spec/data-plane.md (including the date lane's uncrasted text form); a database
-     * round-trip would only show PostgreSQL's re-printed definition, not the statement the executor
-     * sent.
+     * frozen by the tests (including the date lane's uncast text form); a database round-trip would
+     * only show PostgreSQL's re-printed definition, not the statement the executor sent.
      */
     static String createStatement(UUID bindingId, PluginIndexDeclaration declaration,
             String name) {
         StringBuilder sql = new StringBuilder("CREATE ");
         if (declaration.unique()) {
-            // DP-2: a declared unique index becomes a partial unique index, scoped to one binding and
+            // A declared unique index becomes a partial unique index, scoped to one binding and
             // collection, so two workspaces binding the same plugin cannot collide with each other.
             sql.append("UNIQUE ");
         }
@@ -328,15 +326,15 @@ public class PluginIndexDdlExecutor {
     }
 
     /**
-     * DP-2/§5.3: the declared field is a scalar expression over the document, not a generated
-     * column, and the field's frozen type selects the expression — {@code string} and {@code date} ⇒
+     * The declared field is a scalar expression over the document, not a generated column, and the
+     * field's frozen type selects the expression — {@code string} and {@code date} ⇒
      * {@code (doc ->> 'f')}, {@code number} ⇒ {@code ((doc ->> 'f')::numeric)}, {@code boolean} ⇒
-     * {@code ((doc ->> 'f')::boolean)}. The forms in {@code data-plane.md} are the <b>elements</b> of
-     * the column list: the executor wraps them in the list parentheses, so a single string field
-     * becomes {@code ON plugin_records ((doc ->> 'email'))} — verbatim the §6.3 unique sample. The
-     * extra parenthesis around a cast is load-bearing: PostgreSQL's {@code index_elem} grammar is
-     * {@code '(' a_expr ')'}, so {@code (doc ->> 'f')::numeric} is a syntax error ("at or near ::"),
-     * while {@code ((doc ->> 'f')::numeric)} is accepted.
+     * {@code ((doc ->> 'f')::boolean)}. These forms are the <b>elements</b> of the column list: the
+     * executor wraps them in the list parentheses, so a single string field becomes
+     * {@code ON plugin_records ((doc ->> 'email'))}. The extra parenthesis around a cast is
+     * load-bearing: PostgreSQL's {@code index_elem} grammar is {@code '(' a_expr ')'}, so
+     * {@code (doc ->> 'f')::numeric} is a syntax error ("at or near ::"), while
+     * {@code ((doc ->> 'f')::numeric)} is accepted.
      *
      * <p>{@code date} is <b>not</b> cast: casting a document text to {@code timestamptz} needs
      * {@code timestamptz_in}, which is {@code STABLE}, so PostgreSQL refuses it outright
@@ -479,7 +477,7 @@ public class PluginIndexDdlExecutor {
     /**
      * One index record, read back to decide between "already applied" and "rebuild".
      *
-     * <p>{@code fields} is the index record's own name list; the <b>types</b> are not stored there (DP-3),
+     * <p>{@code fields} is the index record's own name list; the <b>types</b> are not stored there,
      * which is why the definition comparison in {@link #physicalExpressionMatches} is needed before
      * an install may skip the rebuild.</p>
      */

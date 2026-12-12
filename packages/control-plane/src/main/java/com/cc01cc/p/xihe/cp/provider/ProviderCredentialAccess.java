@@ -20,10 +20,9 @@ import java.util.Optional;
 import java.util.UUID;
 
 /**
- * PLAN-0553: the only provider-side gateway to credential plaintext. Provider
- * connections store an owner-neutral credential id; every use is gated by
- * credential kind/tier/status and by the credential-domain RBAC
- * ({@code credential_use@credential:<id>} or owner match).
+ * The only provider-side gateway to credential plaintext. Provider connections store an
+ * owner-neutral credential id; every use is gated by credential kind/tier/status and by the
+ * credential-domain RBAC ({@code credential_use@credential:<id>} or owner match).
  */
 @Service
 public class ProviderCredentialAccess {
@@ -62,20 +61,19 @@ public class ProviderCredentialAccess {
     }
 
     /**
-     * PLAN-0622 M1.4 (design §2, K2/K4): the agent-principal arm.
+     * The agent-principal arm.
      *
-     * <p><b>Conjunction, never disjunction.</b> The three legacy arms are the primary authority and
-     * are evaluated first, unchanged. The principal's own {@code credential_use} grant only adds
-     * the case those arms do not cover, and it is vetoed when the credential must not be borrowed:
+     * <p><b>Conjunction, never disjunction.</b> The three base arms are the primary authority and
+     * are evaluated first, unchanged. The principal's own {@code credential_use} grant only adds the
+     * case those arms do not cover, and it is vetoed when the credential must not be borrowed:
      * another account's USER credential, or a WORKSPACE credential of a different workspace. A
      * principal grant therefore can never spend someone else's key, and it can never widen what
      * {@code canUse} already decided.</p>
      *
-     * <p>Every credential in the current model is USER- or WORKSPACE-owned (V63
-     * {@code ck_credentials_owner_type}), so the arm is structurally redundant with arms ①②③ for
-     * today's data; it becomes the deciding authority the moment an instance-level owner type is
-     * introduced, which is exactly why the veto lives here and not only at the binding site. Only
-     * ids are logged (K5).</p>
+     * <p>Every credential in the current model is USER- or WORKSPACE-owned, so this arm is
+     * structurally redundant with the base arms for today's data; it becomes the deciding authority
+     * the moment an instance-level owner type is introduced, which is exactly why the veto lives
+     * here and not only at the binding site. Only ids are logged.</p>
      */
     @Transactional(readOnly = true)
     public Credential requireUsableForAgentPrincipal(UUID credentialId, String userId, String workspaceId,
@@ -102,9 +100,9 @@ public class ProviderCredentialAccess {
     }
 
     /**
-     * task-1659: denial-to-JSONL audit. The durable audit rule (security/audit.md §3) keeps 403
-     * denials out of audit_logs, so this goes to the AUDIT stream only; ids and a closed reason
-     * vocabulary are recorded, never plaintext.
+     * Denial-to-JSONL audit. The durable audit rule ({@code spec/security/audit.md}) keeps 403
+     * denials out of {@code audit_logs}, so this goes to the AUDIT stream only; ids and a closed
+     * reason vocabulary are recorded, never plaintext.
      */
     private void auditDenied(String agentPrincipalId, Credential credential, String userId,
                              String workspaceId, String reason) {
@@ -118,7 +116,7 @@ public class ProviderCredentialAccess {
                 workspaceId, actor);
     }
 
-    /** K4: never borrow another account's personal key, nor another workspace's shared key. */
+    /** Never borrow another account's personal key, nor another workspace's shared key. */
     private boolean borrowingRefused(Credential credential, String userId, String workspaceId) {
         if (Credential.OWNER_USER.equals(credential.getOwnerType())) {
             return userId == null || !userId.equalsIgnoreCase(credential.getOwnerId());
@@ -142,9 +140,9 @@ public class ProviderCredentialAccess {
     }
 
     /**
-     * D-922: an INSTANCE connection leases the credential owned by an instance administrator. The
-     * consumer already passed the connection gate (it may not own the credential), so only the
-     * lease-tier shape is validated here — never the consumer's ownership.
+     * An INSTANCE connection leases the credential owned by an instance administrator. The consumer
+     * already passed the connection gate (it may not own the credential), so only the lease-tier
+     * shape is validated here — never the consumer's ownership.
      */
     public void requireUsableForSharedConnection(UUID credentialId) {
         requireUsableShape(credentialId);

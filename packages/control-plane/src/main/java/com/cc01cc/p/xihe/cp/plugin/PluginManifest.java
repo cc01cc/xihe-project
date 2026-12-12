@@ -5,11 +5,12 @@ import tools.jackson.databind.JsonNode;
 import java.util.List;
 
 /**
- * PLAN-0691 T1.1: the validated projection of a plugin manifest (spec/manifest.schema.json v1).
+ * The validated projection of a plugin manifest (version 1 of the manifest format; see
+ * {@code plugins/official/official.kv-selftest/manifest.json} for a complete example).
  *
- * <p>Only the fields the registry needs are projected. {@link #raw()} keeps the parsed document so
- * the digest-verified JSON is what gets persisted into {@code plugins.manifest}; it is <b>not</b> a
- * wire type (PLAN-0633 C1) — {@code PluginView} carries the scalars.</p>
+ * <p>Only the fields the registry needs are projected. {@link #raw()} keeps the parsed document so the
+ * digest-verified JSON is what gets persisted into {@code plugins.manifest}; it is <b>not</b> a wire
+ * type — {@code PluginView} carries the scalars.</p>
  */
 public record PluginManifest(
         String id,

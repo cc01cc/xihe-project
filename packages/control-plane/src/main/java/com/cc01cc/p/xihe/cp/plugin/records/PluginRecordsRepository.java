@@ -15,14 +15,13 @@ import java.util.Optional;
 import java.util.UUID;
 
 /**
- * PLAN-0691 T2.3: all SQL against {@code plugin_records} (DP-2; table created by the merged,
- * immutable V142).
+ * All SQL against {@code plugin_records}.
  *
  * <p>Plain {@link JdbcTemplate} like {@code PluginKvRepository}: the data plane has no JPA entity, so
- * a plugin document never becomes a managed object and {@code version} stays a CP-owned column
- * (DP-7) rather than something an ORM can dirty.
+ * a plugin document never becomes a managed object and {@code version} stays a CP-owned column rather
+ * than something an ORM can dirty.
  *
- * <p><b>Statement timeout (QUOTA-13).</b> Every statement runs inside a short transaction whose first
+ * <p><b>Statement timeout.</b> Every statement runs inside a short transaction whose first
  * statement is {@code SELECT set_config('statement_timeout', …, true)}. The {@code true} makes the
  * setting transaction-local, so it cannot leak onto the next borrower of a pooled connection, and it
  * is applied per statement rather than once per pool entry. A cancelled statement surfaces as
@@ -57,7 +56,7 @@ public class PluginRecordsRepository {
     public record Row(String id, String docJson, long version, Instant updatedAt, String sortKey) {
     }
 
-    /** API-6 point read. */
+    /** Point read. */
     public Optional<Row> find(UUID bindingId, String collection, String id) {
         List<Row> rows = timed(() -> jdbc.query(
                 "SELECT " + COLUMNS + " FROM plugin_records WHERE binding_id = ?"
@@ -67,7 +66,7 @@ public class PluginRecordsRepository {
     }
 
     /**
-     * API-6 listing.
+     * Listing.
      *
      * @param fetchLimit one more than the page size, so the caller can tell "has more" without a
      *                   second count query (§5: no unbounded scan, no separate total)
@@ -85,7 +84,7 @@ public class PluginRecordsRepository {
         return timed(() -> jdbc.query(sql, (rs, index) -> row(rs, true), args.toArray()));
     }
 
-    /** QUOTA-6: documents currently stored for one binding + collection. */
+    /** Documents currently stored for one binding + collection. */
     public long count(UUID bindingId, String collection) {
         Long count = timed(() -> jdbc.queryForObject(
                 "SELECT COUNT(*) FROM plugin_records WHERE binding_id = ? AND collection = ?",
@@ -94,7 +93,7 @@ public class PluginRecordsRepository {
     }
 
     /**
-     * API-5 / API-10: upsert by {@code id}, bumping {@code version} (the version is the CP's, DP-7).
+     * Upsert by {@code id}, bumping {@code version} (the version is the CP's).
      *
      * <p>{@code ON CONFLICT (binding_id, collection, id)} covers exactly the primary key, so a
      * manifest-declared unique index violated by this write is <i>not</i> swallowed here — it propagates
@@ -111,7 +110,7 @@ public class PluginRecordsRepository {
                 (rs, index) -> row(rs, false), bindingId, collection, id, docJson));
     }
 
-    /** API-5 {@code POST}: CP generates the id, so the insert is plain and a PK clash is a bug. */
+    /** {@code POST}: CP generates the id, so the insert is plain and a PK clash is a bug. */
     public Row insert(UUID bindingId, String collection, String id, String docJson) {
         return timed(() -> jdbc.queryForObject(
                 "INSERT INTO plugin_records (binding_id, collection, id, doc, version, updated_at)"
@@ -119,7 +118,7 @@ public class PluginRecordsRepository {
                 (rs, index) -> row(rs, false), bindingId, collection, id, docJson));
     }
 
-    /** API-7: {@code true} when a row was removed, {@code false} when there was nothing to remove. */
+    /** {@code true} when a row was removed, {@code false} when there was nothing to remove. */
     public boolean delete(UUID bindingId, String collection, String id) {
         Integer removed = timed(() -> jdbc.update(
                 "DELETE FROM plugin_records WHERE binding_id = ? AND collection = ? AND id = ?",
@@ -130,7 +129,7 @@ public class PluginRecordsRepository {
     /**
      * The {@code statement_timeout} actually in force for a records statement.
      *
-     * <p>Exists for the QUOTA-13 test: whether the timeout is <i>applied</i> and whether a timeout
+     * <p>Exists for the timeout test: whether the timeout is <i>applied</i> and whether a timeout
      * <i>maps to 429</i> are two facts, and only the first one can be asserted without a slow query.
      * Not used by production code.
      */
@@ -140,24 +139,23 @@ public class PluginRecordsRepository {
     }
 
     /**
-     * PLAN-0691 T3.2 (DP-6a / LC-6): deletes one bounded batch of <b>orphaned</b> rows.
+     * Deletes one bounded batch of <b>orphaned</b> rows.
      *
-     * <p><b>This table has one clock, not two.</b> V142 deliberately did not create the
-     * {@code orphaned_at} column that DP-6a's wording mentions: DP-2 does not list it, and the earlier
-     * ruling was to add no second clock before a writer exists. The grace period here therefore reads
-     * {@code updated_at} only, which is DP-6a's documented fallback made unconditional. That is the
-     * whole difference from {@code PluginKvRepository.deleteOrphanedBefore}, which combines
+     * <p><b>This table has one clock, not two.</b> The table deliberately has no {@code orphaned_at}
+     * column: no second clock is added before a writer exists. The grace period here therefore reads
+     * {@code updated_at} only. That is the whole difference from
+     * {@code PluginKvRepository.deleteOrphanedBefore}, which combines
      * {@code COALESCE(orphaned_at, updated_at)} because {@code plugin_kv} does have the column; both
      * statements are otherwise the same rule — the row is orphaned when its {@code binding_id} is gone
-     * from {@code plugin_bindings} (DP-6a: no foreign key) and it is older than the cutoff.
+     * from {@code plugin_bindings} and it is older than the cutoff.
      *
-     * <p>{@code plugin_index_declarations} is <b>not</b> touched: DP-3/LC-6 keep the declared-index
-     * index record forever, so uninstalling a plugin never erases the record that its indexes once existed.
+     * <p>{@code plugin_index_declarations} is <b>not</b> touched: the declared-index record is
+     * permanent, so uninstalling a plugin never erases the record that its indexes once existed.
      *
      * <p>Shape: {@code DELETE … WHERE ctid IN (SELECT … LIMIT ?)} — PostgreSQL has no
      * {@code DELETE … LIMIT}, and {@code ctid} bounds the batch without a second pass. The statement
      * runs through {@link #timed} like every other statement of this repository, so a batch can never
-     * outlive {@code cp.lock-timeout-ms} (QUOTA-13).
+     * outlive {@code cp.lock-timeout-ms}.
      *
      * @param cutoff rows strictly older than this instant are eligible
      * @return rows actually deleted by this batch; {@code 0} means the table is clean
@@ -176,7 +174,7 @@ public class PluginRecordsRepository {
 
     private <T> T timed(java.util.function.Supplier<T> body) {
         return transactions.execute(status -> {
-            // QUOTA-13 / §2.1 L58: the value is the existing cp.lock-timeout-ms, not a plugin env.
+            // The value is the existing cp.lock-timeout-ms, not a plugin env.
             jdbc.queryForObject("SELECT set_config('statement_timeout', ?, true)", String.class,
                     Integer.toString(limits.statementTimeoutMs()));
             return body.get();

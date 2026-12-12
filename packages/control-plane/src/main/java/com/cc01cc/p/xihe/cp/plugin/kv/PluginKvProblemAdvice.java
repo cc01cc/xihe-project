@@ -14,8 +14,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * PLAN-0691 T1.5: renders {@code 429 PLUGIN_RATE_LIMITED} with a {@code Retry-After} header
- * (spec/data-plane.md QUOTA-4; verify.md V5 asserts the header, not just the status).
+ * Renders {@code 429 PLUGIN_RATE_LIMITED} with a {@code Retry-After} header.
  *
  * <p>Why a local advice instead of the shared handler: {@code ProblemDetailsHandler} carries the
  * header channel only for the resource-governor's {@code RESOURCE_EXHAUSTED} path, and that code is

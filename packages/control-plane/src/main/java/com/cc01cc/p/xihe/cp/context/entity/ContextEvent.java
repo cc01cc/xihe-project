@@ -21,10 +21,10 @@ public class ContextEvent implements org.springframework.data.domain.Persistable
     private UUID id;
 
     /**
-     * PLAN-0416 T2.1: the primary key is caller-stable — the id is assigned by
-     * the caller (idempotent retry identity) or generated once in
-     * {@code onCreate}. {@link Persistable#isNew()} keeps Spring Data on the
-     * insert path for an explicitly assigned id.
+     * The primary key is caller-stable: the id is assigned by the caller
+     * (idempotent retry identity) or generated once in {@code onCreate}.
+     * {@link Persistable#isNew()} keeps Spring Data on the insert path for an
+     * explicitly assigned id.
      */
     @Transient
     private boolean newEntity = true;
@@ -58,9 +58,9 @@ public class ContextEvent implements org.springframework.data.domain.Persistable
     private String causationId;
 
     /**
-     * PLAN-0410 T1.4: NULL only for Session/global facts; run-scoped events
-     * derive it from {@code correlation_id} resolving to a ChatRun of the same
-     * Session (never from the request body).
+     * NULL only for Session/global facts; run-scoped events derive it from
+     * {@code correlation_id} resolving to a ChatRun of the same Session (never
+     * from the request body).
      */
     @Column(name = "branch_id", length = 36)
     @Convert(converter = UuidStringConverter.class)

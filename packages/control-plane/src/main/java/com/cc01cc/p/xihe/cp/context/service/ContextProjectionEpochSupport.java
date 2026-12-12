@@ -52,8 +52,8 @@ final class ContextProjectionEpochSupport {
         }
         epoch.set("l1_sources", l1Sources);
         epoch.put("l1_rendered", payload.path("l1_rendered").asText(""));
-        // PLAN-0382: restore state/fact keys when an epoch payload carries them
-        // (additive; absent keys keep the spec §5 legacy inference).
+        // Restore state/fact keys when an epoch payload carries them; an absent
+        // key stays unwritten and the reader applies its default inference.
         for (String field : java.util.List.of(
                 "l1_status", "l1_root_id", "env_status", "env_cwd", "env_platform", "env_shell",
                 "env_observed_at")) {
@@ -72,7 +72,7 @@ final class ContextProjectionEpochSupport {
         context.set("epoch", epoch);
     }
 
-    /** PLAN-0340 T1.5/T1.4: replace L1 slot only; preserve SUM (system_messages / summary_hash). */
+    /** Replace the L1 slot only; preserve SUM ({@code system_messages} / {@code summary_hash}). */
     void applySourceChanged(ObjectNode context, ObjectNode payload) {
         ObjectNode epoch = (ObjectNode) context.get("epoch");
         if (epoch == null) {
@@ -88,17 +88,17 @@ final class ContextProjectionEpochSupport {
         }
         String status = payload.path("status").asText("updated");
         String hash = payload.path("source_hash").asText("");
-        // PLAN-0382 (spec §3/§5): canonical l1_status — prefer the new key, else
-        // derive from the legacy emission vocabulary so replaying old events
-        // yields the frozen enum without rewriting history.
+        // Canonical l1_status: prefer the explicit key, else derive from the
+        // emission vocabulary so replaying an older event yields the frozen enum
+        // without rewriting stored rows.
         String l1Status = resolveL1Status(payload, status);
         boolean clearSlot = L1_CLEAR_STATUSES.contains(l1Status);
         if (clearSlot) {
             epoch.put("source_hash", "");
             epoch.put("l1_rendered", "");
             ((ArrayNode) epoch.get("l1_sources")).removeAll();
-            // PLAN-0382/BL-48: a cleared slot must also drop the legacy
-            // `sources` array — otherwise replay can fall back to it unmarked.
+            // A cleared slot must also drop the {@code sources} array —
+            // otherwise replay can fall back to it unmarked.
             ((ArrayNode) epoch.get("sources")).removeAll();
         } else {
             epoch.put("source_hash", hash);
@@ -121,7 +121,8 @@ final class ContextProjectionEpochSupport {
         if (l1Status != null) {
             epoch.put("l1_status", l1Status);
         }
-        // Dual-write metadata for U1 without inventing a new projection root key.
+        // Mirror the source facts under metadata.context_sources without
+        // inventing a new projection root key.
         ObjectNode meta = (ObjectNode) context.get("metadata");
         ObjectNode sourcesMeta = objectMapper.createObjectNode();
         sourcesMeta.put("status", status);
@@ -133,7 +134,10 @@ final class ContextProjectionEpochSupport {
         meta.set("context_sources", sourcesMeta);
     }
 
-    /** PLAN-0382 spec §3/§5: new key wins; legacy events map created/updated→ok, failed→failed. */
+    /**
+     * New key wins; an event without one maps created/updated to ok and keeps
+     * failed/missing/unavailable as reported.
+     */
     static String resolveL1Status(ObjectNode payload, String legacyStatus) {
         if (payload.hasNonNull("l1_status")) {
             String value = payload.get("l1_status").asText();
@@ -144,11 +148,11 @@ final class ContextProjectionEpochSupport {
         return switch (legacyStatus) {
             case "created", "updated" -> "ok";
             case "failed", "missing", "unavailable", "unknown" -> legacyStatus;
-            default -> null; // unchanged/absent: leave the key unwritten (legacy inference).
+            default -> null; // unchanged/absent: leave the key unwritten so the reader infers.
         };
     }
 
-    /** Statuses that clear the L1 slot (fail-closed family, spec §3). */
+    /** Statuses that clear the L1 slot: the fail-closed family. */
     static final java.util.Set<String> L1_CLEAR_STATUSES =
             java.util.Set.of("failed", "missing", "unavailable");
 
@@ -170,9 +174,9 @@ final class ContextProjectionEpochSupport {
             epoch.put("env_branch", payload.path("branch").asText(""));
             epoch.put("env_head", payload.path("head").asText(""));
             epoch.put("env_is_repository", payload.path("is_repository").asBoolean(false));
-            // PLAN-0382 (additive): status/observation + Runtime-reported env facts.
-            // Old events lack these keys → keys stay unwritten → readers apply the
-            // spec §5 legacy table (no env_status → unknown).
+            // Status, observation time and Runtime-reported env facts. An older
+            // event lacks these keys, so they stay unwritten and the reader treats
+            // a missing env_status as unknown.
             copyEnvFact(payload, epoch, "env_status");
             copyEnvFact(payload, epoch, "env_cwd");
             copyEnvFact(payload, epoch, "env_platform");

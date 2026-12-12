@@ -9,12 +9,12 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * PLAN-0628 M1: the wire projection of a skill definition.
+ * The wire projection of a skill definition.
  *
- * <p><b>Wire-safe by construction</b> (PLAN-0633 C1): every component is a scalar, a {@link String},
- * a {@link UUID}, an {@link Instant} or a {@link SkillAttachmentView} list. The entity holds its
- * {@code attachments} as a Jackson-2 {@link JsonNode}; that node is converted here and never leaves
- * the process — sending it would reach the client as Jackson 3's bean introspection
+ * <p><b>Wire-safe by construction:</b> every component is a scalar, a {@link String}, a
+ * {@link UUID}, an {@link Instant} or a {@link SkillAttachmentView} list. The entity holds its
+ * {@code attachments} as a {@link JsonNode}; that node is converted here and never leaves the
+ * process — sending it would reach the client as Jackson's bean introspection
  * ({@code {"array":false,…,"nodeType":"OBJECT"}}).</p>
  *
  * @param body the SKILL.md body, present only when the caller asked for it ({@code includeBody}) —
@@ -29,13 +29,12 @@ public record SkillView(UUID skillId, String name, DefinitionScopeView definitio
     /**
      * The {@code definition_scope_type} × definition-scope pair, as the wire sees it.
      *
-     * <p><b>I-2 (task-222): {@code workspaceId} is absent unless the definition really is
-     * workspace-private.</b> The contract ({@code openapi.yaml} {@code SkillDefinitionScope}
-     * {@code workspaceId}) says "required exactly when type=workspace; must be absent when
-     * type=instance or type=user", and CP has no global {@code NON_NULL}, so before this the field
-     * serialised as {@code "workspaceId": null} for <b>all three</b> types — the instance row was
-     * already wrong, not only the new user row. The scope id of a user row is the owner's
-     * {@code definition_scope_user_id} (A2/D-1019) and never travels on the wire.</p>
+     * <p><b>{@code workspaceId} is absent unless the definition really is workspace-private.</b> The
+     * contract ({@code openapi.yaml} {@code SkillDefinitionScope} {@code workspaceId}) says "required
+     * exactly when type=workspace; must be absent when type=instance or type=user", and CP has no
+     * global {@code NON_NULL}, so the field would otherwise serialise as {@code "workspaceId": null}
+     * for <b>all three</b> types. The scope id of a user row is the owner's
+     * {@code definition_scope_user_id} and never travels on the wire.</p>
      */
     public record DefinitionScopeView(
             String type,

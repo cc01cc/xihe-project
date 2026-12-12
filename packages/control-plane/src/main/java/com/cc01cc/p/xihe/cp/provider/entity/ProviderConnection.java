@@ -22,7 +22,7 @@ public class ProviderConnection {
 
     public static final String OWNER_WORKSPACE = "WORKSPACE";
     public static final String OWNER_USER = "USER";
-    /** D-922: instance-shared connections live at instance scope, administered by cap:instance:admin. */
+    /** Instance-shared connections live at instance scope, administered by {@code cap:instance:admin}. */
     public static final String OWNER_INSTANCE = "INSTANCE";
     public static final String STATUS_UNVERIFIED = "UNVERIFIED";
     public static final String STATUS_VERIFYING = "VERIFYING";
@@ -62,7 +62,7 @@ public class ProviderConnection {
     @Column(name = "credential_id", columnDefinition = "uuid")
     private UUID credentialId;
 
-    /** D-2019: null inherits the three-layer policy; otherwise {@code direct|proxy:<key>}. */
+    /** Null inherits the three-layer policy; otherwise {@code direct|proxy:<key>}. */
     @Column(name = "proxy_selection", length = 80)
     private String proxySelection;
 
@@ -93,7 +93,7 @@ public class ProviderConnection {
     @Column(nullable = false)
     private long revision = 1;
 
-    /** PLAN-0622 M1.5: resource-governor ceilings; {@code null} = not configured = unlimited. */
+    /** Resource-governor ceilings; {@code null} = not configured = unlimited. */
     @Column(name = "max_inflight")
     private Integer maxInflight;
 

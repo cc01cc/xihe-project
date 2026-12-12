@@ -34,19 +34,17 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * PLAN-0691 T1.2 (spec/openapi-delta.md §1 routes 8–16): binding CRUD, authorization summary and the
- * session attach/detach skeleton.
+ * Binding CRUD, authorization summary and the session attach/detach lifecycle.
  *
- * <p>Scope of this task, stated so the skeleton is not mistaken for the finished feature:</p>
+ * <p>Three properties define the surface:</p>
  * <ul>
- *   <li>The <b>atom machinery is T1.3</b>. {@code plugin_binding_grants}, the grant intersection and
- *       the {@code plugin:*} catalog entries do not exist yet, so the granted set is stored on the
- *       binding and {@code effectiveAtoms} is reported as {@code granted ∩ requested}. T1.3 replaces
- *       that line, not the contract around it.</li>
- *   <li>The <b>catalogVersion sequence is T1.6</b>. Attach reports the per-session revision counter,
- *       which is monotonic, instead of inventing a sequence T1.6 would have to renumber.</li>
- *   <li>Authorization is <b>not</b> authentication-only any more (T1.3): every write path calls
- *       {@link #requireBindAtom(UUID, String)} as its first statement, so a missing
+ *   <li><b>Atoms.</b> {@code plugin_binding_grants} materializes one grant row per binding, the
+ *       grant intersection is computed from it, and {@code effectiveAtoms} is reported as
+ *       {@code granted ∩ requested}.</li>
+ *   <li><b>Catalog version.</b> Attach reports the per-session revision counter, which is monotonic;
+ *       the {@code catalogVersion} the API returns is its high-water mark.</li>
+ *   <li><b>Authorization is mandatory on writes.</b> Every write path calls
+ *       {@link #requireBindAtom(String, String)} as its first statement, so a missing
  *       {@code PLUGIN_BIND} answers {@code 403 PLUGIN_GRANT_DENIED} before a single row or audit
  *       entry exists. The read paths stay authentication-only — read visibility is the same
  *       workspace-scoped disclosure rule as the rest of the surface, not an atom.</li>
@@ -72,15 +70,15 @@ public class PluginBindingService {
     private static final String ACTION_DETACH = "plugin.binding.detach";
 
     /**
-     * PLAN-0691 T1.6: the coarse cause carried by the kind-only {@code plugin_binding} SSE event.
+     * The coarse cause carried by the kind-only {@code plugin_binding} SSE event.
      *
      * <p>Diagnostic text only — consumers must not branch on it (the event's contract is "the
-     * attached set moved, re-read it"; per-binding payload fields are T1.6b).</p>
+     * attached set moved, re-read it").</p>
      */
     private static final String EVENT_REASON_ATTACH = "attach";
     private static final String EVENT_REASON_DETACH = "detach";
 
-    /** B-4: the only atom a builtin binding gets by default (spec/authz-plugin-atoms.md §1). */
+    /** The only atom a builtin binding gets by default. */
     private static final String ATOM_INVOKE = "plugin:invoke";
 
     private static final ObjectMapper MAPPER = new ObjectMapper();
@@ -114,7 +112,7 @@ public class PluginBindingService {
     // ------------------------------------------------------------------ authorization gate
 
     /**
-     * PLAN-0691 T1.3: the atom gate. <b>Called as the first statement of every write path</b>
+     * The atom gate. <b>Called as the first statement of every write path</b>
      * (create / update / delete / attach / detach) so the decision belongs to the pre-effect phase.
      *
      * <p>Two different things are observable, and only one of them is about ordering. The <b>row
@@ -127,11 +125,10 @@ public class PluginBindingService {
      * {@code PluginBindingAuthorizationGateTest} asserts both, and it was mutation-checked: moving
      * this call below the conflict check turns the class red.</p>
      *
-     * <p>The atom is {@code PLUGIN_BIND} for all five verbs: spec/authz-plugin-atoms.md line 10 puts
-     * "binding CRUD、enable/disable、session attach/detach" under {@code plugin:bind}, and M1 narrows
-     * <i>who holds it</i> (SUPER_ADMIN + ADMIN, not {@code WS_OWNER}) without re-mapping the verbs —
-     * see V137's header. An agent principal cannot reach this path with the atom at all
-     * ({@code AGENT_FORBIDDEN_ATOMS}).</p>
+     * <p>The atom is {@code PLUGIN_BIND} for all five verbs: binding CRUD, enable/disable and session
+     * attach/detach all sit under {@code plugin:bind}, and the role mapping narrows <i>who holds it</i>
+     * (SUPER_ADMIN + ADMIN, not {@code WS_OWNER}) without re-mapping the verbs. An agent principal
+     * cannot reach this path with the atom at all ({@code AGENT_FORBIDDEN_ATOMS}).</p>
      *
      * @param workspaceId the {@code X-Workspace-Id} scope, parsed first (no I/O) so the scoped grant
      *                    read can happen before anything else
@@ -242,15 +239,15 @@ public class PluginBindingService {
         PluginBinding binding = new PluginBinding(workspace, plugin, initial,
                 atomsNode(grant.atoms()), grant.source());
         bindings.save(binding);
-        // T1.3: the binding now carries its own PLUGIN_BIND hold, issued to its creator in this same
+        // The binding carries its own PLUGIN_BIND hold, issued to its creator in this same
         // transaction (create ⇒ issue). The row is what makes `plugin_binding` a real grant source
         // instead of a documented one; see PluginBindingGrantWriter.
         grantWriter.materialize(AuthzContext.SUBJECT_USER, subject(actorUserId), workspace,
                 binding.getId());
-        // T2.2: the binding is the unit that owns plugin_records (DP-2's indexes are partial on
-        // binding_id, DP-3's index record is keyed by binding_id), so declared index DDL runs here — in the
-        // binding transaction — and a DDL failure fails the binding instead of leaving a half install
-        // (LC-8). Uninstall cleanup is the mirrored drop in delete().
+        // The binding is the unit that owns plugin_records (the record indexes are partial on
+        // binding_id, and the index record is keyed by binding_id), so declared index DDL runs here —
+        // in the binding transaction — and a DDL failure fails the binding instead of leaving a half
+        // install. Uninstall cleanup is the mirrored drop in delete().
         List<String> indexes = indexDdl.applyForBinding(binding.getId(),
                 PluginIndexDeclaration.from(plugin.getManifest()), actorUserId,
                 workspace.toString());
@@ -293,7 +290,7 @@ public class PluginBindingService {
                     "provide state and/or grantedAtoms");
         }
         bindings.save(binding);
-        // T1.3: the binding row is the source of truth for the atom set, so the grant follows it
+        // The binding row is the source of truth for the atom set, so the grant follows it
         // (update ⇒ replace in place). No new grantee: an update must not move authority.
         grantWriter.refresh(binding.getWorkspaceId(), binding.getId(),
                 AuthzContext.SUBJECT_USER, subject(actorUserId));
@@ -307,13 +304,13 @@ public class PluginBindingService {
         UUID workspace = requireBindAtom(workspaceId, actorUserId);
         PluginBinding binding = require(workspace, bindingId);
         long attached = attachments.countByBindingId(binding.getId());
-        // T2.2: drop the binding's declared indexes in the same transaction. The index records stay
-        // (LC-6: they are permanent), which is what lets a retried delete/reconcile sweep them again
-        // via DROP INDEX IF EXISTS without needing a second source of truth.
+        // Drop the binding's declared indexes in the same transaction. The index records stay (they
+        // are permanent), which is what lets a retried delete/reconcile sweep them again via
+        // DROP INDEX IF EXISTS without needing a second source of truth.
         int indexesDropped = indexDdl.dropForBinding(binding.getId());
         bindings.delete(binding);
-        // T1.3: delete ⇒ revoke, in the same transaction, so the authority cannot outlive the
-        // binding it was derived from. A rollback restores both together.
+        // Delete ⇒ revoke, in the same transaction, so the authority cannot outlive the binding it
+        // was derived from. A rollback restores both together.
         int revoked = grantWriter.revoke(binding.getId());
         audit(ACTION_DELETE, actorUserId, binding.getWorkspaceId(), binding,
                 "plugin=" + binding.getPluginId() + " sessions_detached=" + attached
@@ -331,8 +328,8 @@ public class PluginBindingService {
         List<AtomSource> sources = new ArrayList<>();
         for (String atom : requested) {
             boolean isGranted = granted.contains(atom);
-            // T1.3 replaces this with the real intersection (GrantIntersectionEvaluator); today the
-            // granted set is the authority, so an effective atom simply echoes its grant source.
+            // An effective atom is granted-and-requested; today the granted set is the authority, so
+            // it simply echoes its grant source.
             if (isGranted) {
                 effective.add(atom);
                 sources.add(new AtomSource(atom, binding.grantSource()));
@@ -368,7 +365,7 @@ public class PluginBindingService {
     /**
      * Route 14 ({@code GET /api/v1/sessions/{sessionId}/plugins}): the attached set projected as
      * scalars. The snapshot node never leaves the service — a Jackson-2 node on the wire would be
-     * serialised as a bean by Jackson 3 (PLAN-0633 C1).
+     * serialised as a bean by Jackson 3.
      */
     @Transactional(readOnly = true)
     public List<SessionView> listSessionViews(String workspaceId, String sessionId) {
@@ -436,12 +433,11 @@ public class PluginBindingService {
     /**
      * Route 15: detach a binding from one session.
      *
-     * <p>T1.3 boundary, stated so the missing revoke is not read as an oversight: attaching and
-     * detaching issue <b>no</b> grant rows. Authority here is workspace-scoped and belongs to the
-     * binding, not to a session, so there is nothing session-shaped to revoke — and revoking the
-     * workspace-scoped hold on a detach would strip the creator's management rights for the whole
-     * workspace because one session was detached. The revocation unit is the binding
-     * ({@link #delete}), not the attachment.</p>
+     * <p>Attach and detach issue <b>no</b> grant rows, and that is deliberate: authority here is
+     * workspace-scoped and belongs to the binding, not to a session, so there is nothing
+     * session-shaped to revoke — and revoking the workspace-scoped hold on a detach would strip the
+     * creator's management rights for the whole workspace because one session was detached. The
+     * revocation unit is the binding ({@link #delete}), not the attachment.</p>
      */
     @Transactional
     public void detach(String workspaceId, String sessionId, String bindingId,
@@ -469,21 +465,21 @@ public class PluginBindingService {
     }
 
     /**
-     * The next value of the session's catalog sequence (PLAN-0691 T1.6): one past the highest revision
-     * ever handed out for this session.
+     * The next value of the session's catalog sequence: one past the highest revision ever handed out
+     * for this session.
      *
      * <p>Read from the table rather than counted in memory: the high-water mark <b>is</b> the
-     * {@code catalogVersion} the API reports, so assigning a fresh row the same value twice (the
-     * pre-T1.6 skeleton did: every new attachment started at 1) would make {@code max(revision)} stand
-     * still while the attached set changed. A per-row {@code revision + 1} is also wrong for detach,
-     * because another attachment may already hold a higher value.</p>
+     * {@code catalogVersion} the API reports, so assigning a fresh row the same value twice would make
+     * {@code max(revision)} stand still while the attached set changed. A per-row
+     * {@code revision + 1} is also wrong for detach, because another attachment may already hold a
+     * higher value.</p>
      */
     private int nextCatalogRevision(Session session) {
         return attachments.maxRevision(session.getId()) + 1;
     }
 
     /**
-     * PLAN-0691 T1.6: announce one session-catalog change on the workspace's SSE stream.
+     * Announce one session-catalog change on the workspace's SSE stream.
      *
      * <p><b>Commit first, push second.</b> The attach/detach methods are transactional, so publishing
      * inline would let a rolled-back write announce a catalog that never moved (and a client would
@@ -492,8 +488,8 @@ public class PluginBindingService {
      * is active (a direct service call in a test) the publish happens immediately.</p>
      *
      * <p>The event is kind-only ({@code plugin_binding}) and announces the <i>session</i> change on
-     * the workspace stream; the per-binding payload is T1.6b's cross-wire decision, so nothing here
-     * pretends to carry {@code revision}/{@code catalogVersion} in the envelope.</p>
+     * the workspace stream; it deliberately carries no {@code revision}/{@code catalogVersion} in the
+     * envelope.</p>
      */
     private void publishCatalogChanged(UUID workspaceId, String reason) {
         Runnable publish = () -> events.publishPluginBindingChanged(workspaceId.toString(), reason);
@@ -512,7 +508,7 @@ public class PluginBindingService {
     // ------------------------------------------------------------------ grant resolution
 
     /**
-     * B-4 / spec/authz-plugin-atoms.md §1: a builtin plugin's binding defaults to the workspace
+     * A builtin plugin's binding defaults to the workspace
      * default set ({@code plugin:invoke}); a third-party binding must be granted explicitly. Either
      * way the granted set is bounded by the manifest's {@code requestedAtoms} — a plugin can never be
      * granted an atom it did not ask for.
@@ -666,21 +662,21 @@ public class PluginBindingService {
 
     private record Grant(List<String> atoms, String source) {}
 
-    /** spec/openapi-delta.md §2 {@code PluginAuthorizationSummary}. */
+    /** {@code PluginAuthorizationSummary}. */
     public record AuthorizationSummary(UUID bindingId, List<String> requestedAtoms,
             List<String> grantedAtoms, List<String> effectiveAtoms, List<AtomSource> sources) {}
 
     /** Registry projection for the binding view ({@code PluginBindingView}). */
     public record Detail(String source, List<String> requestedAtoms, List<String> effectiveAtoms) {}
 
-    /** One {@code {atom, source}} entry; {@code source} uses the S5 vocabulary. */
+    /** One {@code {atom, source}} entry; {@code source} uses the frozen source vocabulary. */
     public record AtomSource(String atom, String source) {}
 
-    /** spec/openapi-delta.md §2 {@code PluginAttachResult}. */
+    /** {@code PluginAttachResult}. */
     public record AttachResult(UUID bindingId, int revision, int catalogVersion,
             boolean effectiveNextTurn) {}
 
-    /** spec/openapi-delta.md §2 {@code SessionPluginView}, projected from the frozen snapshot. */
+    /** {@code SessionPluginView}, projected from the frozen snapshot. */
     public record SessionView(UUID bindingId, String pluginId, String version, String digest,
             String state, int revision, Instant attachedAt) {}
 }

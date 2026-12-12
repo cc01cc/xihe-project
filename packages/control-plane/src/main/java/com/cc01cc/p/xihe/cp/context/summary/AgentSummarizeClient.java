@@ -17,9 +17,8 @@ import java.time.Duration;
 import java.util.Map;
 
 /**
- * PLAN-0354 spec §8: CP → Agent summarize hop. The Agent is the only LLM holder
- * (PLAN-0341 boundary); this client carries the CP-issued short lease and an
- * explicit request timeout.
+ * CP to Agent summarize hop. The Agent is the only LLM holder; this client
+ * carries the CP-issued short lease and an explicit request timeout.
  *
  * <p>Transport failures are surfaced as {@link AgentSummarizeException} with a
  * coarse reason so the caller can map them onto the frozen {@code

@@ -19,33 +19,32 @@ import java.util.Optional;
 import java.util.UUID;
 
 /**
- * PLAN-0691 T1.5: the plugin KV data plane's application service (spec/data-plane.md §2 QUOTA,
- * §4 API/SEC).
+ * The plugin KV data plane's application service.
  *
  * <p>Responsibilities, in the order a request goes through them:
  * <ol>
- *   <li><b>SEC-2 authorization</b> — token/path binding match, binding exists, state is
- *       {@code enabled}. This is the layer that replaced the foreign key DP-6a removed: nothing in the
- *       database stops a row from existing for a deleted binding, so every write has to prove the
- *       binding is real and live <em>before</em> the row is touched.</li>
- *   <li><b>QUOTA-4/QUOTA-5</b> — per-binding rate and concurrency, via {@link PluginKvRateLimiter}.</li>
- *   <li><b>QUOTA-1/QUOTA-2/QUOTA-3</b> — key budget, value size, TTL ceiling.</li>
- *   <li><b>API-9 CAS</b> — {@code If-Match} semantics, decided by the row count of one conditional
- *       statement so two concurrent writers cannot both "win".</li>
+ *   <li><b>Authorization</b> — token/path binding match, binding exists, state is {@code enabled}. This
+ *       is the layer that replaced the foreign key the orphan policy removed: nothing in the database
+ *       stops a row from existing for a deleted binding, so every write has to prove the binding is
+ *       real and live <em>before</em> the row is touched.</li>
+ *   <li><b>Rate and concurrency</b> — per binding, via {@link PluginKvRateLimiter}.</li>
+ *   <li><b>Quota</b> — key budget, value size, TTL ceiling.</li>
+ *   <li><b>CAS</b> — {@code If-Match} semantics, decided by the row count of one conditional statement
+ *       so two concurrent writers cannot both "win".</li>
  * </ol>
  *
  * <p>Validation order is deliberate: authorization before quota, quota before storage. A rejected
  * caller must not be able to probe another binding's key budget, and a 413 must not be reported from
  * inside a CAS attempt that already mutated a version.
  *
- * <p><b>Who writes {@code orphaned_at} (DP-6a / LC-6):</b> not this class, and not the purge job
- * either — there are exactly two owners, and neither is here:
+ * <p><b>Who writes {@code orphaned_at}:</b> not this class, and not the purge job either — there are
+ * exactly two owners, and neither is here:
  * <ul>
- *   <li><b>writer</b> — lane A's uninstall/detach path ({@code cp/plugin/PluginBindingService},
- *       T1.4), which stamps {@code orphaned_at = now()} at the moment the binding row is physically
- *       deleted. That stamp is the clock LC-6's grace period is measured from;</li>
- *   <li><b>reader</b> — T3.2's purge job, which reclaims rows whose {@code binding_id} no longer
- *       exists <em>and</em> whose stamp (falling back to {@code updated_at} when unset) is older than
+ *   <li><b>writer</b> — the uninstall/detach path ({@code cp/plugin/PluginBindingService}), which
+ *       stamps {@code orphaned_at = now()} at the moment the binding row is physically deleted. That
+ *       stamp is the clock the grace period is measured from;</li>
+ *   <li><b>reader</b> — the purge job, which reclaims rows whose {@code binding_id} no longer exists
+ *       <em>and</em> whose stamp (falling back to {@code updated_at} when unset) is older than
  *       604800s.</li>
  * </ul>
  * This class only ever <em>clears</em> the column: {@link PluginKvRepository} sets it back to
@@ -56,7 +55,7 @@ import java.util.UUID;
 @Service
 public class PluginKvService {
 
-    /** spec/data-plane.md API-11 error codes used by this surface. */
+    /** Error codes used by this surface. */
     public static final String CODE_NOT_FOUND = "PLUGIN_NOT_FOUND";
     public static final String CODE_VALUE_TOO_LARGE = "PLUGIN_VALUE_TOO_LARGE";
     public static final String CODE_QUOTA_EXCEEDED = "PLUGIN_KV_QUOTA_EXCEEDED";
@@ -67,14 +66,15 @@ public class PluginKvService {
     public static final String CODE_INVALID_REQUEST = "INVALID_REQUEST";
     public static final String CODE_CONCURRENT_MODIFICATION = "CONCURRENT_MODIFICATION";
 
-    /** DP-1 column widths; see V141 for why these numbers are a CP-side guard, not a spec value. */
+    /** Column widths; these are a CP-side guard, not a contract value. */
     static final int MAX_NAMESPACE_LENGTH = 64;
     static final int MAX_KEY_LENGTH = 256;
-    /** API-4 ceiling. */
+    /** Ceiling of the list operation. */
     static final int MAX_LIST_LIMIT = 200;
     /**
-     * API-4 gives only the ceiling ("limit ≤ 200"), no default. The ceiling is used as the default
-     * rather than inventing a second number that the spec would then have to be reconciled with.
+     * The contract gives only the ceiling ("limit ≤ 200"), no default. The ceiling is used as the
+     * default rather than inventing a second number the contract would then have to be reconciled
+     * with.
      */
     static final int DEFAULT_LIST_LIMIT = MAX_LIST_LIMIT;
 
@@ -94,7 +94,7 @@ public class PluginKvService {
         this.objectMapper = objectMapper;
     }
 
-    /** API-1: read one key; expired rows are reported as absent (404 {@code PLUGIN_NOT_FOUND}). */
+    /** Read one key; expired rows are reported as absent (404 {@code PLUGIN_NOT_FOUND}). */
     public Item read(PluginKvClaims claims, UUID bindingId, String namespace, String key) {
         authorize(claims, bindingId);
         requireName(namespace, MAX_NAMESPACE_LENGTH, "namespace");
@@ -107,7 +107,7 @@ public class PluginKvService {
     }
 
     /**
-     * API-2 / API-9: create or overwrite one key.
+     * Create or overwrite one key.
      *
      * @param ifMatchVersion the {@code version} the caller expects, or {@code null} when it sent
      *                       neither the header nor the body field
@@ -143,7 +143,7 @@ public class PluginKvService {
                     throw preconditionFailed(key, ifMatchVersion, null);
                 }
             } else {
-                // API-9: a brand new key may omit If-Match; overwriting an existing one may not.
+                // A brand new key may omit If-Match; overwriting an existing one may not.
                 requireKeyBudget(bindingId);
                 if (!repository.insert(bindingId, namespace, key, valueJson, expiresAt)) {
                     // Lost the create race: the key now exists, so the CAS rules apply to it.
@@ -163,7 +163,7 @@ public class PluginKvService {
         }
     }
 
-    /** API-3 / API-9: delete one key, optionally guarded by {@code If-Match}. */
+    /** Removes one key, optionally guarded by {@code If-Match}. */
     public void delete(PluginKvClaims claims, UUID bindingId, String namespace, String key,
                        Long ifMatchVersion) {
         authorize(claims, bindingId);
@@ -185,7 +185,7 @@ public class PluginKvService {
         }
     }
 
-    /** API-4: prefix listing with an opaque cursor (the last key of the previous page). */
+    /** Prefix listing with an opaque cursor (the last key of the previous page). */
     public Page list(PluginKvClaims claims, UUID bindingId, String namespace, String prefix,
                      String cursor, Integer limit) {
         authorize(claims, bindingId);
@@ -211,9 +211,9 @@ public class PluginKvService {
     }
 
     /**
-     * SEC-2: everything that can make a request forbidden, checked against the live binding row.
+     * Everything that can make a request forbidden, checked against the live binding row.
      *
-     * <p>Both halves of SEC-2 answer 403 and neither reveals whether the key exists — a caller must not
+     * <p>Both halves of the check answer 403 and neither reveals whether the key exists — a caller must not
      * be able to tell "wrong binding" from "binding suspended" from the shape of the error, and both
      * must be checked before any data statement runs.
      */
@@ -239,7 +239,7 @@ public class PluginKvService {
         }
     }
 
-    /** QUOTA-2: serialise once, measure UTF-8 bytes, keep the text for storage. */
+    /** Serialise once, measure UTF-8 bytes, keep the text for storage. */
     private String requireValueJson(JsonNode value) {
         if (value == null || value.isNull()) {
             throw invalidRequest("value is required (API-2)");
@@ -260,7 +260,7 @@ public class PluginKvService {
         return valueJson;
     }
 
-    /** QUOTA-3: TTL ceiling; a non-positive TTL is a request error, not "no expiry". */
+    /** TTL ceiling; a non-positive TTL is a request error, not "no expiry". */
     private Instant resolveExpiresAt(Long ttlSeconds) {
         if (ttlSeconds == null) {
             return null;
@@ -276,7 +276,7 @@ public class PluginKvService {
         return Instant.now().plusSeconds(ttlSeconds);
     }
 
-    /** QUOTA-1: one more key would exceed the per-binding budget. */
+    /** One more key would exceed the per-binding budget. */
     private void requireKeyBudget(UUID bindingId) {
         long live = repository.countLiveKeys(bindingId);
         if (live >= limits.maxKeys()) {
@@ -319,7 +319,7 @@ public class PluginKvService {
         return new CpApiException(HttpStatus.BAD_REQUEST, CODE_INVALID_REQUEST, detail);
     }
 
-    /** API-9: an existing key cannot be overwritten blind. */
+    /** An existing key cannot be overwritten blind. */
     private static CpApiException preconditionRequired(String namespace, String key, Long storedVersion) {
         return new CpApiException(HttpStatus.PRECONDITION_FAILED, CODE_PRECONDITION_REQUIRED,
                 "key " + namespace + "/" + key + " already exists (version "
@@ -327,7 +327,7 @@ public class PluginKvService {
                         + "); send If-Match with the current version or If-Match: * to force (API-9)");
     }
 
-    /** API-9: the caller's expected version is not the stored one. */
+    /** The caller's expected version is not the stored one. */
     private static CpApiException preconditionFailed(String key, Long expected, Long stored) {
         return new CpApiException(HttpStatus.PRECONDITION_FAILED, CODE_PRECONDITION_FAILED,
                 "version mismatch for key " + key + ": expected " + expected + ", stored "
@@ -339,7 +339,7 @@ public class PluginKvService {
                 "key " + key + " changed concurrently; retry the request");
     }
 
-    /** API-4: the cursor is opaque, so it is only ever produced and consumed here. */
+    /** The cursor is opaque, so it is only ever produced and consumed here. */
     private static String encodeCursor(String key) {
         return Base64.getUrlEncoder().withoutPadding()
                 .encodeToString(key.getBytes(StandardCharsets.UTF_8));
@@ -373,12 +373,12 @@ public class PluginKvService {
      * One KV entry as it reaches the wire.
      *
      * <p>{@code value} is a Jackson <b>3</b> node, which is the mapper Boot 4 serialises for HTTP, so
-     * the document is emitted as JSON rather than as a bean projection (PLAN-0633 C1).
+     * the document is emitted as JSON rather than as a bean projection.
      */
     public record Item(String key, JsonNode value, long version, Instant expiresAt) {
     }
 
-    /** API-4 response: items plus the opaque cursor for the next page ({@code null} on the last). */
+    /** The listing response: items plus the opaque cursor for the next page ({@code null} on the last). */
     public record Page(List<Item> items, String nextCursor) {
     }
 }

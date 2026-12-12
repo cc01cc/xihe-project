@@ -52,7 +52,7 @@ public class ProviderConnectionService {
     private static final Pattern CONNECTION_KEY_PATTERN =
             Pattern.compile("[a-z0-9]+(?:-[a-z0-9]+)*");
     private static final int MODEL_DISCOVERY_URL_MAX_LENGTH = 2048;
-    /** PLAN-0563: display names are short, single-line labels. */
+    /** Display names are short, single-line labels. */
     private static final int LABEL_MAX_CODE_POINTS = 40;
 
     private final ProviderConnectionRepository repository;
@@ -129,8 +129,8 @@ public class ProviderConnectionService {
             connections.addAll(repository.findByOwnerTypeAndOwnerId(
                     ProviderConnection.OWNER_WORKSPACE, workspaceId));
         }
-        // D-922: INSTANCE rows are visible only to cap:instance:admin; runtime resolution still
-        // consumes them for every consumer through the profile chain.
+        // INSTANCE rows are visible only to cap:instance:admin; runtime resolution still consumes
+        // them for every consumer through the profile chain.
         if (isInstanceAdmin()) {
             connections.addAll(repository.findByOwnerTypeAndOwnerId(
                     ProviderConnection.OWNER_INSTANCE, instanceIdentity.ownerId()));
@@ -145,9 +145,9 @@ public class ProviderConnectionService {
                                    String modelDiscovery, String manualModels, String apiKey) {}
 
     /**
-     * PLAN-0470: ConfigService consumes a provider-owned export projection, not
-     * ProviderConnection entities. Credential plaintext is materialized only
-     * when the caller's already-authorized export explicitly requests secrets.
+     * ConfigService consumes a provider-owned export projection, not ProviderConnection entities.
+     * Credential plaintext is materialized only when the caller's already-authorized export
+     * explicitly requests secrets.
      */
     @Transactional(readOnly = true)
     public List<ConfigExportView> listForConfigExport(boolean includeSecrets) {
@@ -164,18 +164,16 @@ public class ProviderConnectionService {
                 .toList();
     }
 
-    /** PLAN-0470: connection count for the config export audit record. */
+    /** Connection count for the config export audit record. */
     @Transactional(readOnly = true)
     public long countForConfigExport() {
         return repository.count();
     }
 
     /**
-     * PLAN-0504: ready connection lookup by logical key, consumed by the
-     * model-config profile write validation and profile resolution (the
-     * connection is identified by owner scope + provider + connectionKey; V57
-     * unique constraint). Returns empty unless the connection is enabled and
-     * READY.
+     * Ready connection lookup by logical key, consumed by the model-config profile write validation
+     * and profile resolution (the connection is identified by owner scope + provider + connectionKey,
+     * enforced by the unique constraint). Returns empty unless the connection is enabled and READY.
      */
     @Transactional(readOnly = true)
     public Optional<ProviderConnection> findReadyByKey(String ownerType, String ownerId,
@@ -187,19 +185,18 @@ public class ProviderConnectionService {
     }
 
     /**
-     * D-922 / task-152: profile connection resolution. The connection belongs to the layer that
-     * supplied the profile (workspace profile -> WORKSPACE, user or instance profile -> the
-     * consuming user's USER scope per T1.5); a missing layer connection falls through to the
-     * INSTANCE shared connection as the last resort. It never searches the other personal or
-     * workspace layer (that would be the BL-581 divergence).
+     * Profile connection resolution. The connection belongs to the layer that supplied the profile
+     * (workspace profile → WORKSPACE, user or instance profile → the consuming user's USER scope); a
+     * missing layer connection falls through to the INSTANCE shared connection as the last resort. It
+     * never searches the other personal or workspace layer.
      */
     @Transactional(readOnly = true)
     public Optional<ProviderConnection> findReadyForProfileScope(
             String profileScope, String userId, String workspaceId,
             String provider, String connectionKey) {
         Optional<ProviderConnection> own = Optional.empty();
-        // PLAN-0766 (task-158 contract): a workspace-default profile owns its connection in the
-        // current WORKSPACE layer; only a missing workspace connection falls through to INSTANCE.
+        // A workspace-default profile owns its connection in the current WORKSPACE layer; only a
+        // missing workspace connection falls through to INSTANCE.
         if (("workspace".equals(profileScope) || "workspace-default".equals(profileScope))
                 && workspaceId != null && !workspaceId.isBlank()) {
             own = findReadyByKey(ProviderConnection.OWNER_WORKSPACE, workspaceId, provider, connectionKey);
@@ -453,8 +450,8 @@ public class ProviderConnectionService {
             return markVerificationFailure(connection, "LLM_PROVIDER_URL_INVALID", previousStatus);
         }
         boolean sameOrigin = outboundUrlPolicy.isSameOrigin(URI.create(baseUrl), modelsUri);
-        // D-922: INSTANCE verifies the admin-owned credential by shape only. A required provider
-        // with no link is a diagnosed failure, not a 500; credential-less providers verify (task-1403).
+        // INSTANCE verifies the admin-owned credential by shape only. A required provider with no
+        // link is a diagnosed failure, not a 500; credential-less providers verify for real.
         // A cross-origin discovery URL is deliberately anonymous, so it must not trigger decryption.
         if (connection.getCredentialId() == null
                 && catalog.requiresCredential(connection.getProviderId())) {
@@ -521,10 +518,9 @@ public class ProviderConnectionService {
         ProviderConnection connection = requestTemplates.lockConnection(id);
         requireVisible(id);
         ensureCanManage(connection);
-        // PLAN-0505 I6: session references block the delete inside the same
-        // transaction and connection lock as the cleanup below (no
-        // check-then-act window against SessionService.bindProviderConnection,
-        // which takes the same lock since this PLAN).
+        // Session references block the delete inside the same transaction and connection lock as the
+        // cleanup below: no check-then-act window against SessionService.bindProviderConnection, which
+        // takes the same lock.
         long sessionCount = requestTemplates.sessionReferenceCount(connection.getId().toString());
         if (sessionCount > 0) {
             throw new SessionBlockedException(connection.getId().toString(), sessionCount);
@@ -545,7 +541,7 @@ public class ProviderConnectionService {
         repository.delete(connection);
     }
 
-    /** PLAN-0505 I6: the delete is rejected while sessions reference the connection. */
+    /** The delete is rejected while sessions reference the connection. */
     public static class SessionBlockedException extends RuntimeException {
         private final String connectionId;
         private final long sessionCount;
@@ -565,7 +561,7 @@ public class ProviderConnectionService {
         }
     }
 
-    /** PLAN-0505 T2.1: read-only delete impact preview (no locks, no writes). */
+    /** Read-only delete impact preview (no locks, no writes). */
     @Transactional(readOnly = true)
     public java.util.Map<String, Object> deleteImpact(String id) {
         ProviderConnection connection = requireVisible(id);
@@ -603,9 +599,9 @@ public class ProviderConnectionService {
     }
 
     /**
-     * Admission-time freeze owner check. The Run carries the exact user/workspace it was admitted
-     * for, so a direct service call (workspace jobs, tests, continuation) does not depend on an
-     * ambient request thread. Instance-owned connections still use the full instance-admin gate.
+     * Admission-time freeze owner check. The Run carries the exact user/workspace it was admitted for,
+     * so a direct service call (workspace jobs, tests, continuation) does not depend on an ambient
+     * request thread. Instance-owned connections still use the full instance-admin gate.
      */
     public ProviderConnection requireVisibleForRun(String id, String userId, String workspaceId) {
         ProviderConnection connection = repository.findById(UUID.fromString(id))
@@ -656,8 +652,8 @@ public class ProviderConnectionService {
                 && connection.getOwnerId().equals(userId))
                 || (ProviderConnection.OWNER_WORKSPACE.equals(connection.getOwnerType())
                 && connection.getOwnerId().equals(workspaceId))
-                // D-922: an INSTANCE connection is usable by any authenticated consumer bound to
-                // it (listing/writing stays admin-only).
+                // An INSTANCE connection is usable by any authenticated consumer bound to it
+                // (listing and writing stay admin-only).
                 || (ProviderConnection.OWNER_INSTANCE.equals(connection.getOwnerType())
                 && instanceIdentity.isInstanceOwnerId(connection.getOwnerId())
                 && userId != null && !userId.isBlank());
@@ -671,7 +667,7 @@ public class ProviderConnectionService {
         return toView(connection);
     }
 
-    /** D-2019: the Run admission copy of the connection-level selection; never resolves a default. */
+    /** The Run admission copy of the connection-level selection; never resolves a default. */
     @Transactional(readOnly = true)
     public ProxySelection proxySelectionForRun(String connectionId) {
         UUID id;
@@ -689,7 +685,7 @@ public class ProviderConnectionService {
                 : ProxySelection.parse(selection);
     }
 
-    /** D-2034: a NULL provider selection means "follow the system", not "bypass it". */
+    /** A NULL provider selection means "follow the system", not "bypass it". */
     private static ProxySelection storedProxySelection(ProviderConnection connection) {
         String selection = connection.getProxySelection();
         return selection == null || selection.isBlank()
@@ -706,7 +702,7 @@ public class ProviderConnectionService {
         }
         if (ProviderConnection.OWNER_WORKSPACE.equals(connection.getOwnerType())) {
             String role = TenantContext.getWorkspaceRole();
-            // PLAN-0610 W1b (R2-9): the instance-level bypass is a capability.
+            // The instance-level bypass is a capability, not a role name.
             if (!connection.getOwnerId().equals(TenantContext.getWorkspaceId())
                     || !(WorkspaceRole.canWrite(role)
                     || canManageProviderConnections())) {
@@ -714,7 +710,7 @@ public class ProviderConnectionService {
             }
             return;
         }
-        // D-922: the INSTANCE write surface is cap:instance:admin only; non-admins get 403.
+        // The INSTANCE write surface is cap:instance:admin only; non-admins get 403.
         if (ProviderConnection.OWNER_INSTANCE.equals(connection.getOwnerType())) {
             if (!instanceIdentity.isInstanceOwnerId(connection.getOwnerId())
                     || !isInstanceAdmin()) {
@@ -764,13 +760,6 @@ public class ProviderConnectionService {
         return repository.saveAndFlush(updated);
     }
 
-    /**
-     * PLAN-0651 M3 T3.4 (A16/A17): the workspace provider-connection face is the N6 atom,
-     * {@code MANAGE_PROVIDER_CONNECTIONS}, evaluated at workspace scope (instance rows always
-     * participate, so the built-in ADMIN/SUPER_ADMIN bypass is preserved). The existing
-     * {@code WorkspaceRole.canWrite(role)} judgement is kept (D51-28) so a plain EDITOR keeps
-     * today's reach even without an explicit atom grant.
-     */
     private boolean isInstanceAdmin() {
         return requesterAuthority.holdsCapabilityAtom(PermissionAtomCatalog.CAP_INSTANCE_ADMIN);
     }
@@ -780,8 +769,8 @@ public class ProviderConnectionService {
     }
 
     /**
-     * D-922: an INSTANCE connection may only link the calling admin's own USER lease-tier
-     * credential, so the consumer leases a credential whose owner is an instance administrator.
+     * An INSTANCE connection may only link the calling admin's own USER lease-tier credential, so the
+     * consumer leases a credential whose owner is an instance administrator.
      */
     private void requireInstanceOwnCredential(UUID credentialId, String userId) {
         com.cc01cc.p.xihe.cp.credentials.entity.Credential credential =
@@ -794,6 +783,12 @@ public class ProviderConnectionService {
         }
     }
 
+    /**
+     * The workspace provider-connection face is the {@code MANAGE_PROVIDER_CONNECTIONS} atom,
+     * evaluated at workspace scope (instance rows always participate, so the built-in
+     * ADMIN/SUPER_ADMIN bypass is preserved). The {@code WorkspaceRole.canWrite(role)} judgement is
+     * kept as well, so a plain EDITOR keeps this reach even without an explicit atom grant.
+     */
     private boolean canManageProviderConnections() {
         String actor = TenantContext.getUserId();
         if (actor == null) {
@@ -824,7 +819,7 @@ public class ProviderConnectionService {
         if (ProviderConnection.OWNER_WORKSPACE.equals(scope)) {
             String workspaceId = TenantContext.getWorkspaceId();
             String role = TenantContext.getWorkspaceRole();
-            // PLAN-0610 W1b (R2-9): the instance-level bypass is a capability.
+            // The instance-level bypass is a capability, not a role name.
             if (workspaceId == null || !(WorkspaceRole.canWrite(role)
                     || canManageProviderConnections())) {
                 throw new IllegalArgumentException("Workspace editor permission is required");
@@ -945,10 +940,8 @@ public class ProviderConnectionService {
                             "Base URL must end with the API Type path prefix " + requiredSuffix);
                 }
             }
-            // PLAN-0485 spec §API Type: the embedding type contract pins this
-            // host (probe evidence: the workspace endpoint rejected the key).
-            // This is a type-contract pin, not a generic policy — other types
-            // keep legitimate custom endpoints.
+            // The embedding type contract pins this host. This is a type-contract pin, not a generic
+            // policy — other types keep legitimate custom endpoints.
             if (ApiTypeShapes.DASHSCOPE_MULTIMODAL_EMBEDDING.equals(apiTypes.shape(apiTypeId, apiTypeVersion))) {
                 String host = uri.getHost();
                 if (host == null || !host.equalsIgnoreCase("dashscope.aliyuncs.com")) {
@@ -984,9 +977,8 @@ public class ProviderConnectionService {
     }
 
     /**
-     * PLAN-0553 decision #10: a connection can link an existing credential
-     * (owner/use/manage checked by the credential domain) or quick-create a
-     * USER lease-tier token from the dialog's apiKey. It never stores a secret.
+     * A connection can link an existing credential (owner/use/manage checked by the credential domain)
+     * or quick-create a USER lease-tier token from the dialog's apiKey. It never stores a secret.
      */
     private UUID resolveCredentialLink(String apiKey, String credentialId, String scope,
                                        String userId, String workspaceId, String label) {
@@ -1097,10 +1089,10 @@ public class ProviderConnectionService {
     }
 
     /**
-     * D-922 (task-152 F2): one secret-free consumption row per lease issued against an INSTANCE
-     * connection. The consumer (user/workspace) and source=INSTANCE are stored explicitly so usage
-     * is readable from provider_connection_audit instead of inferred from the lease table; USER and
-     * WORKSPACE connections keep their historical management-only audit surface.
+     * One secret-free consumption row per lease issued against an INSTANCE connection. The consumer
+     * (user/workspace) and source=INSTANCE are stored explicitly so usage is readable from
+     * {@code provider_connection_audit} instead of inferred from the lease table; USER and WORKSPACE
+     * connections keep their management-only audit surface.
      */
     @Transactional
     public void recordConsumptionAudit(ProviderConnection connection, String userId, String workspaceId) {
@@ -1160,12 +1152,11 @@ public class ProviderConnectionService {
     }
 
     /**
-     * task-976 / R18: display names are unique per owner layer, case-insensitively and
-     * after trimming. Cross-layer duplicates stay legal (INSTANCE and USER may both own
-     * a "DeepSeek" connection). The layer-wide DB expression index is the authority;
-     * this pre-check gives a stable 409 on the common path and keeps the error inside
-     * the request transaction. The provider-scoped query is a subset of the same rule
-     * and is merged in so the pre-check and the persisted rows never diverge.
+     * Display names are unique per owner layer, case-insensitively and after trimming. Cross-layer
+     * duplicates stay legal (INSTANCE and USER may both own a "DeepSeek" connection). The layer-wide
+     * DB expression index is the authority; this pre-check gives a stable 409 on the common path and
+     * keeps the error inside the request transaction. The provider-scoped query is a subset of the
+     * same rule and is merged in so the pre-check and the persisted rows never diverge.
      */
     private void requireUniqueLabel(String ownerType, String ownerId, String providerId,
                                     String label, UUID excludeId) {
@@ -1274,11 +1265,11 @@ public class ProviderConnectionService {
     }
 
     /**
-     * PLAN-0622 M1.5 (A6 blocker): writes the resource-limit configuration. Scalars are set-only (an
-     * absent field keeps the stored value); {@code modelLimits} is <b>full replacement</b> — any list,
-     * including the empty one, replaces every row, so a caller clears them with {@code []}. Values are
-     * validated through {@link LimitSpec}, the same type the governor enforces at admission, so a
-     * stored value can never disagree with the admission rule.
+     * Writes the resource-limit configuration. Scalars are set-only (an absent field keeps the stored
+     * value); {@code modelLimits} is <b>full replacement</b> — any list, including the empty one,
+     * replaces every row, so a caller clears them with {@code []}. Values are validated through
+     * {@link LimitSpec}, the same type the governor enforces at admission, so a stored value can never
+     * disagree with the admission rule.
      */
     private void applyLimits(ProviderConnection connection, ConnectionInput input) {
         new LimitSpec(input.maxInflight(), input.maxQueue(), input.windowTokenBudget(), input.windowSeconds());
@@ -1370,7 +1361,7 @@ public class ProviderConnectionService {
                     null);
         }
 
-        /** PLAN-0622 M1.5: {@code modelLimits == null} keeps the rows; any list replaces them. */
+        /** {@code modelLimits == null} keeps the rows; any list replaces them. */
         public ConnectionInput(String providerId, String label, String scope, String apiKey,
                                String baseUrl, String modelDiscovery, List<String> manualModels,
                                Boolean enabled, String connectionKey, String credentialId,
@@ -1400,7 +1391,7 @@ public class ProviderConnectionService {
                     null);
         }
 
-        /** Pre-D-2019 callers keep the exact 18-argument shape and inherit the proxy policy. */
+        /** Keeps the 18-argument shape and inherits the proxy policy. */
         public ConnectionInput(String providerId, String label, String scope, String apiKey,
                                String baseUrl, String modelDiscovery, List<String> manualModels,
                                Boolean enabled, String connectionKey, String credentialId,
@@ -1476,11 +1467,11 @@ public class ProviderConnectionService {
     public record CapabilityOverrideInput(
             Boolean streaming, Boolean tools, Boolean vision, String evidence) {}
 
-    /** PLAN-0622 M1.5: one per-model limit override as accepted on PATCH. */
+    /** One per-model limit override as accepted on PATCH. */
     public record ModelLimitInput(String provider, String model, Integer maxInflight,
                                   Long windowTokenBudget, Integer windowSeconds) {}
 
-    /** PLAN-0622 M1.5: one per-model limit override as projected on read. */
+    /** One per-model limit override as projected on read. */
     public record ModelLimitView(String provider, String model, Integer maxInflight,
                                  Long windowTokenBudget, Integer windowSeconds) {}
 
@@ -1488,7 +1479,7 @@ public class ProviderConnectionService {
         public KeyInvalidException(String message) { super(message); }
     }
 
-    /** PLAN-0555: label validation failure (empty or too long). */
+    /** Label validation failure (empty or too long). */
     public static final class LabelInvalidException extends IllegalArgumentException {
         public LabelInvalidException(String message) { super(message); }
     }
@@ -1498,7 +1489,7 @@ public class ProviderConnectionService {
         public ModelDiscoveryUrlInvalidException(String message) { super(message); }
     }
 
-    /** PLAN-0555: duplicate display name inside one owner + provider. */
+    /** Duplicate display name inside one owner + provider. */
     public static final class LabelConflictException extends IllegalStateException {
         public LabelConflictException(String label) {
             super("A connection with the label \"" + label + "\" already exists in this scope");

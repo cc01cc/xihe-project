@@ -23,10 +23,10 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * PLAN-0691 T1.2: binding routes 8–13 of {@code spec/openapi-delta.md} §1.
+ * Binding routes for a workspace's plugin bindings.
  *
- * <p>PLAN-0691/D-66: like the catalog surface, the whole controller is behind {@code cp.plugin.enabled} — with
- * the flag off these paths answer <b>404</b>, exactly as if the build had no plugin feature.</p>
+ * <p>Like the catalog surface, the whole controller is behind {@code cp.plugin.enabled} — with the flag
+ * off these paths answer <b>404</b>, exactly as if the build had no plugin feature.</p>
  *
  * <p>Thin by design (CP architecture gate): no repository, no rules; the workspace comes from
  * {@code X-Workspace-Id} via {@link TenantContext} and every decision (existence → 403 before
@@ -35,9 +35,9 @@ import java.util.UUID;
  * <p>Authorization: the annotation stays {@code isAuthenticated()} on purpose. The atom check is
  * <b>not</b> a SpEL precondition here — {@code PLUGIN_BIND} is evaluated inside
  * {@link PluginBindingService} as the first statement of each write path, so a denial is produced
- * before the transaction has written anything (spec/authz-plugin-atoms.md line 10 assigns binding
- * CRUD and session attach/detach to {@code plugin:bind}). Adding a second evaluation point here
- * would put the authoritative decision outside the scope that owns the rows.</p>
+ * before the transaction has written anything (binding CRUD and session attach/detach belong to
+ * {@code plugin:bind}). A second evaluation point here would put the authoritative decision outside
+ * the scope that owns the rows.</p>
  */
 @RestController
 @RequestMapping("/api/v1/plugin-bindings")
@@ -140,16 +140,15 @@ public class PluginBindingController {
         return ProblemDetailsHandler.problemResponse(e.getStatus(), e.getCode(), e.getMessage());
     }
 
-    /** spec/openapi-delta.md §2 {@code PluginBindingCreateRequest}: pluginId + optional atoms. */
+    /** {@code PluginBindingCreateRequest}: pluginId + optional atoms. */
     public record CreateRequest(String pluginId, List<String> grantedAtoms) {}
 
     /** {@code PluginBindingUpdateRequest}: optional {@code state} and/or {@code grantedAtoms}. */
     public record UpdateRequest(String state, List<String> grantedAtoms) {}
 
     /**
-     * spec/openapi-delta.md §2 {@code PluginBindingView}. {@code state} is the lowercase five-state
-     * wire value; {@code source} is the plugin's {@code builtin|third-party} label (no secret, no
-     * manifest node — PLAN-0633 C1).
+     * {@code state} is the lowercase five-state wire value; {@code source} is the plugin's
+     * {@code builtin|third-party} label (no secret, no manifest node).
      */
     public record PluginBindingView(UUID bindingId, String pluginId, UUID workspaceId,
             String source, String state, String version, String digest,

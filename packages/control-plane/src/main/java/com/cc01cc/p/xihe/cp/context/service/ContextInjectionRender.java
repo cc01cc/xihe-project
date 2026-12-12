@@ -6,14 +6,14 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * PLAN-0340: deterministic rendering helpers for L1 blocks (unit-testable).
+ * Deterministic rendering helpers for L1 blocks (unit-testable).
  */
 public final class ContextInjectionRender {
 
     private ContextInjectionRender() {
     }
 
-    /** Root→cwd concatenation with per-file headers. M1 often has a single root path. */
+    /** Root-to-cwd concatenation with per-file headers; most workspaces carry a single root path. */
     public static String renderAgentsChain(List<SourceEntry> entries) {
         if (entries == null || entries.isEmpty()) {
             return "";
@@ -30,7 +30,7 @@ public final class ContextInjectionRender {
         return sb.toString();
     }
 
-    /** Stable order: by path with forward slashes (decision #11 path rules). */
+    /** Stable order: by path with forward slashes, so two runs render the same block. */
     public static List<SourceEntry> sortStable(List<SourceEntry> entries) {
         Map<String, SourceEntry> byPath = new LinkedHashMap<>();
         if (entries != null) {

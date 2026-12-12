@@ -10,7 +10,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 /**
- * PLAN-0628 M1 (V101): skill definitions.
+ * Skill definitions.
  *
  * <p><b>Why every scope-bearing finder is hand-written:</b> the instance tier stores
  * {@code definition_scope_id = NULL}, and a Spring Data derived query renders that as
@@ -29,17 +29,16 @@ public interface SkillRepository extends JpaRepository<Skill, UUID> {
                                   @Param("scopeId") UUID scopeId);
 
     /**
-     * The qualified identity of a <b>personal</b> definition (V156): its owner is stored in the
-     * separate {@code definition_scope_user_id} column, so it is a different query rather than a
-     * bigger one — {@code definition_scope_id} keeps its foreign key to {@code workspaces} and must
-     * stay NULL here.
+     * The qualified identity of a <b>personal</b> definition: its owner is stored in the separate
+     * {@code definition_scope_user_id} column, so it is a different query rather than a bigger one —
+     * {@code definition_scope_id} keeps its foreign key to {@code workspaces} and must stay NULL here.
      */
     @Query("select s from Skill s where s.name = :name "
             + "and s.definitionScopeType = 'user' and s.definitionScopeUserId = :ownerUserId")
     Optional<Skill> findQualifiedPersonal(@Param("name") String name,
                                           @Param("ownerUserId") UUID ownerUserId);
 
-    /** Library listing (D28-17 v1 import is manual; the CLI lists what was imported). */
+    /** Library listing: import is manual, so the CLI lists exactly what was imported. */
     @Query("select s from Skill s where s.definitionScopeType = :scopeType "
             + "and ((:scopeId is null and s.definitionScopeId is null) "
             + "or s.definitionScopeId = :scopeId) order by s.name, s.id")

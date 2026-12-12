@@ -56,14 +56,15 @@ public class ContextService {
     }
 
     /**
-     * PLAN-0410 T2.2/T2.3: one resolved branch scope shared by every
-     * compaction / usage / circuit read and write of a call.
+     * One resolved branch scope shared by every compaction / usage / circuit read
+     * and write of a call.
      *
      * <p>Selector precedence: an explicit CP-validated {@code branchId}
      * (409 {@code BRANCH_RUN_MISMATCH} when it disagrees with {@code runId});
      * else the durable branch derived from {@code runId} (fail-closed on
-     * unknown/cross-Session runs); else the Session root (legacy entry points
-     * without any selector — bootstrap, not a fallback for a FAILED lookup).
+     * unknown/cross-Session runs); else the Session root, which is the bootstrap
+     * path for a caller without any selector — never the result of a failed
+     * lookup.
      */
     private String resolveScopeBranch(String sessionId, String runId, String branchId) {
         boolean explicit = branchId != null && !branchId.isBlank();
@@ -85,7 +86,7 @@ public class ContextService {
         return branchPathService.ensureRootBranchId(sessionId);
     }
 
-    /** PLAN-0410 T2.2: resolved branch scope carried through one compaction/gate call. */
+    /** Resolved branch scope carried through one compaction/gate call. */
     private record BranchScope(String branchId, String runId,
                                com.cc01cc.p.xihe.cp.chat.service.BranchPathService.BranchVisibility visibility) {
     }
@@ -101,14 +102,14 @@ public class ContextService {
         return appendEvent(sessionId, workspaceId, userId, eventType, payload, null);
     }
 
-    /** PLAN-0410 T1.4: pass-through for the internal {@code correlation_id}. */
+    /** Pass-through for the internal {@code correlation_id}. */
     @Transactional
     public ContextEvent appendEvent(String sessionId, String workspaceId, String userId,
             String eventType, Object payload, String correlationId) {
         return appendEvent(sessionId, workspaceId, userId, eventType, payload, correlationId, null);
     }
 
-    /** PLAN-0416 T2.1: pass-through for the caller-stable {@code event_id}. */
+    /** Pass-through for the caller-stable {@code event_id}. */
     @Transactional
     public ContextEvent appendEvent(String sessionId, String workspaceId, String userId,
             String eventType, Object payload, String correlationId, String eventId) {
@@ -122,16 +123,16 @@ public class ContextService {
         return eventStoreService.appendBatch(sessionId, workspaceId, userId, payloads);
     }
 
-    // PLAN-0410 T2.1: snapshot/replay upsert the durable projection cache row
-    // (per-branch key), so their transaction is write-capable — the former
-    // readOnly hint could silently skip the INSERT on PostgreSQL.
+    // Snapshot/replay upsert the durable projection cache row (per-branch key), so
+    // their transaction is write-capable: a readOnly hint can silently skip the
+    // INSERT on PostgreSQL.
     @Transactional
     public ObjectNode getSnapshot(String sessionId, String workspaceId, String userId, Long afterSequence) {
         return getSnapshot(sessionId, workspaceId, userId, afterSequence, null, null);
     }
 
     /**
-     * PLAN-0410 T2.3: internal snapshot with a CP-validated branch selector.
+     * Internal snapshot with a CP-validated branch selector.
      * {@code branchId} and {@code runId} may both be supplied and must then
      * agree; invalid/foreign selectors fail closed (404/409) instead of
      * silently falling back to the Session root.
@@ -145,9 +146,9 @@ public class ContextService {
     }
 
     /**
-     * BL-305 (P1): the snapshot body. When the stored projection is already at the event-log head the
-     * body is the stored payload itself — no event replay and no re-serialization of a multi-megabyte
-     * JSON tree. Every other state (missing/behind) goes through the incremental-or-full build.
+     * The snapshot body. When the stored projection is already at the event-log head the body is the
+     * stored payload itself — no event replay and no re-serialization of a multi-megabyte JSON tree.
+     * Every other state (missing/behind) goes through the incremental-or-full build.
      */
     @Transactional
     public String getSnapshotJson(String sessionId, String workspaceId, String userId, Long afterSequence,
@@ -165,9 +166,9 @@ public class ContextService {
     }
 
     /**
-     * PLAN-0410 T3.6: build the normalized child history from one selected
-     * source branch, bounded by the terminal anchor cursor. Parent identifiers
-     * and the source cursor are intentionally not part of this seed.
+     * Build the normalized child history from one selected source branch, bounded
+     * by the terminal anchor cursor. Parent identifiers and the source cursor are
+     * intentionally not part of this seed.
      */
     @Transactional(readOnly = true)
     public ObjectNode buildForkSeed(String sessionId, String branchId, long anchorCursor) {
@@ -192,11 +193,11 @@ public class ContextService {
                     || !sourceMessage.path("content").isTextual()) {
                 throw new IllegalStateException("Branch projection contains an invalid message");
             }
-            // PLAN-0381 T3.1 / m3-contract §2.2: whole-object copy — carry every
-            // projection field (tool_calls / tool_call_id / tool_name / status /
-            // truncated / artifact_ref / size_bytes / error_code / degraded /
-            // legacy_normalized / pruned) into the seed. No whitelist; the
-            // role/content validation above stays fail-closed.
+            // Whole-object copy: carry every projection field (tool_calls /
+            // tool_call_id / tool_name / status / truncated / artifact_ref /
+            // size_bytes / error_code / degraded / legacy_normalized / pruned)
+            // into the seed. No whitelist; the role/content validation above stays
+            // fail-closed.
             ObjectNode message = objectMapper.createObjectNode();
             for (String field : sourceMessage.propertyNames()) {
                 message.set(field, sourceMessage.get(field));
@@ -236,9 +237,9 @@ public class ContextService {
     }
 
     /**
-     * PLAN-0470 (decision #15): one Context-owned cleanup entry for the Session
-     * deletion path — projections first, then events (the pre-existing order).
-     * Joins the caller's transaction; adds no rollback/compensation semantics.
+     * One Context-owned cleanup entry for the Session deletion path —
+     * projections first, then events, matching the foreign-key order. Joins the
+     * caller's transaction; adds no rollback/compensation semantics.
      */
     @Transactional
     public void deleteSessionData(String sessionId) {
@@ -258,15 +259,15 @@ public class ContextService {
         return eventStoreService.getLatestSequence(newSessionId);
     }
 
-    // PLAN-294 decision #7 (M2): messages inside the recent window are kept
-    // verbatim in the projection and excluded from summarization.
+    // Messages inside the recent window stay verbatim in the projection and are
+    // excluded from summarization.
     static final int KEEP_RECENT_MESSAGES = 10;
 
-    // PLAN-0354 spec §7: compaction is intentionally NOT @Transactional — the
-    // summary hop may spend up to summaryTimeoutMs (60s max) on an external
-    // HTTP call, which must never hold a DB transaction/connection (0346 lock
-    // timeout is 5s). Projection reads and event appends keep their own short
-    // transactions inside the collaborators.
+    // Compaction is intentionally NOT @Transactional — the summary hop may spend
+    // up to summaryTimeoutMs (60s max) on an external HTTP call, which must never
+    // hold a DB transaction or connection (the 0346 lock timeout is 5s). Projection
+    // reads and event appends keep their own short transactions inside the
+    // collaborators.
     public ContextEvent compact(String sessionId, String workspaceId, String userId, Long upToSequence) {
         return compact(sessionId, workspaceId, userId, upToSequence, "auto", null);
     }
@@ -277,9 +278,9 @@ public class ContextService {
     }
 
     /**
-     * PLAN-0341 T1.1 (decision #3): overflow-forced compaction. Bypasses the
-     * auto-compact cooldown gate and tags the event with trigger=overflow so
-     * the next shouldAutoCompact call clears the cooldown window (冷却门清零).
+     * Overflow-forced compaction. Bypasses the auto-compact cooldown gate and
+     * tags the event with trigger=overflow so the next shouldAutoCompact call
+     * clears the cooldown window.
      */
     public ContextEvent compactForOverflow(String sessionId, String workspaceId, String userId) {
         return compactForOverflow(sessionId, workspaceId, userId, null);
@@ -292,7 +293,7 @@ public class ContextService {
     public ContextEvent compactForOverflow(String sessionId, String workspaceId, String userId, String runId,
                                            SummaryProvider.RunSummaryConfig runConfig) {
         logger.info("[LIFECYCLE] service=cp event=context_overflow_compaction sessionId={}", sessionId);
-        // Overflow bypasses the recovery-band circuit (I4) and the cooldown gate.
+        // Overflow bypasses the recovery-band circuit and the cooldown gate.
         // Shrink failure still records the attempt; preflight decides the retry.
         return compact(sessionId, workspaceId, userId, null, "overflow", runId, null, runConfig);
     }
@@ -303,10 +304,10 @@ public class ContextService {
     }
 
     /**
-     * PLAN-0410 T2.2: the whole compaction flow — projection input, prior
-     * summary cursor, recovery band and the events it writes — runs on ONE
-     * resolved branch path (auto/overflow derive it from the triggering Run,
-     * manual compaction from the CP-validated branchId of field-matrix §6).
+     * The whole compaction flow — projection input, prior summary cursor, recovery
+     * band and the events it writes — runs on ONE resolved branch path: auto and
+     * overflow derive it from the triggering Run, manual compaction from the
+     * CP-validated {@code branchId}.
      */
     public ContextEvent compact(String sessionId, String workspaceId, String userId, Long upToSequence,
                                 String trigger, String runId, String branchId) {
@@ -317,16 +318,16 @@ public class ContextService {
                                 String trigger, String runId, String branchId,
                                 SummaryProvider.RunSummaryConfig runConfig) {
         BranchScope scope = resolveScope(sessionId, runId, branchId);
-        // PLAN-0410 T2.2: the cursor is clamped to this branch path's latest
-        // visible sequence — sibling Run events never enter the compacted
-        // prefix nor the cooldown math that reuses this cursor.
+        // The cursor is clamped to this branch path's latest visible sequence —
+        // sibling Run events never enter the compacted prefix nor the cooldown
+        // math that reuses this cursor.
         long branchLatest = latestVisibleSequence(sessionId, scope);
         long effectiveUpTo = upToSequence != null ? Math.min(upToSequence, branchLatest) : branchLatest;
         String effectiveTrigger = trigger == null || trigger.isBlank() ? "auto" : trigger;
 
-        // PLAN-294 decision #16 (appendix D.3): resume from the previous
-        // compaction cursor instead of re-summarizing from sequence 0 — the
-        // prior summary is merged with the increment, never recomputed.
+        // Resume from the previous compaction cursor instead of re-summarizing
+        // from sequence 0 — the prior summary is merged with the increment, never
+        // recomputed.
         tools.jackson.databind.JsonNode previous = latestCompaction(sessionId, scope.visibility());
         long previousCursor = previous != null && previous.has("up_to_sequence")
                 ? previous.get("up_to_sequence").asLong() : 0L;
@@ -335,8 +336,8 @@ public class ContextService {
 
         ObjectNode context = projectionService.projectUpTo(sessionId, effectiveUpTo, scope.visibility());
 
-        // PLAN-0354 Q4/Q5: statistical observation fields around the provider
-        // hop; summary text remains in the existing `summary` field only.
+        // Statistical observation fields around the provider hop; summary text
+        // remains in the existing `summary` field only.
         long beforeTokens = estimateInputTokens(context);
         SummaryProvider.SummaryResult result = summaryProvider.summarize(new SummaryProvider.SummaryRequest(
                 sessionId, workspaceId, userId, context, previousSummary, previousCursor, effectiveTrigger, runId,
@@ -349,11 +350,11 @@ public class ContextService {
         String fallbackReason = result.fallbackReason();
         Map<String, Object> usage = result.usage();
 
-        // PLAN-0341 T1.3 shrink validation (I2): a summary that does not shrink
-        // its source is abandoned — never write back a bloated summary.
-        // Degradation: truncation-only summary (keep-recent, no prior carry).
-        // PLAN-0354 §6: the applied summary is report as provider=rule with
-        // fallbackReason=shrink_failed; the LLM usage stays (cost incurred).
+        // Shrink validation: a summary that does not shrink its source is
+        // abandoned — never write back a bloated summary.
+        // Degradation: truncation-only summary (keep-recent, no prior carry), then
+        // report provider=rule with fallbackReason=shrink_failed; the LLM usage
+        // stays because the cost was incurred.
         if (!passesShrinkValidation(context, previousSummary, summary)) {
             logger.warn("[LIFECYCLE] service=cp event=compaction_shrink_failed sessionId={} trigger={} summaryChars={} priorChars={}",
                     sessionId, effectiveTrigger, summary.length(),
@@ -405,20 +406,19 @@ public class ContextService {
             payload.put("fallbackReason", fallbackReason);
         }
         if (usage != null) {
-            // PLAN-0354 Q5-A: cost mapping happens here, inside the event that
-            // carries the usage (single pricing implementation, 0343 names).
-            // The pricing key is the usage model (survives a shrink_failed
-            // degradation that blanks the event-level model field).
+            // Cost mapping happens here, inside the event that carries the usage:
+            // one pricing implementation and one set of usage field names. The
+            // pricing key is the usage model, which survives a shrink_failed
+            // degradation that blanks the event-level model field.
             String usageModel = usage.get("model") instanceof String s && !s.isBlank() ? s : model;
             payload.put("usage", usageCostMapper.withCost(usageModel, usage, sessionId));
         }
-        // PLAN-0410 D7-B1=C (2026-09-26 用户裁定): the TRIGGER decides the type —
-        // manual compaction has no Run, so it writes the branch-targeted type
-        // (correlation NULL + CP-validated explicit branch, field-matrix §4 row 3);
-        // auto/overflow keep `compaction.applied` as a pure ChatRun-scoped type
-        // that always carries correlation. Classifying by trigger (not by "is a
-        // Run active") keeps one type = one rule even when a user compacts
-        // while a run is streaming.
+        // The TRIGGER decides the type: manual compaction has no Run, so it writes
+        // the branch-targeted type (correlation NULL + CP-validated explicit
+        // branch); auto/overflow keep `compaction.applied` as a pure ChatRun-scoped
+        // type that always carries correlation. Classifying by trigger (not by "is
+        // a Run active") keeps one type = one rule even when a user compacts while
+        // a run is streaming.
         String appliedType = "manual".equals(effectiveTrigger)
                 ? "compaction.manual_applied"
                 : "compaction.applied";
@@ -426,15 +426,15 @@ public class ContextService {
                 sessionId, workspaceId, userId, appliedType, payload,
                 scope.runId(), scope.branchId());
 
-        // PLAN-0341 T1.3 recovery band (I3): residual must fall below
-        // recoveryBand × window, else pause auto compaction (event, no table).
+        // Recovery band: residual must fall below recoveryBand × window, else
+        // pause auto compaction (event only, no table).
         applyRecoveryBand(sessionId, workspaceId, userId, context, effectiveTrigger, scope);
         writePassiveMemory(sessionId, workspaceId, effectiveTrigger, effectiveUpTo, summary);
         return applied;
     }
 
     /**
-     * PLAN-0629 M1-6 (D29-26): attach the passive memory producer to the compaction that just landed.
+     * Attach the passive memory producer to the compaction that just landed.
      *
      * <p>The summary above is the artifact this reuses — no second summarisation call is made. The write
      * itself is candidate-only and idempotent (see {@code AgentMemoryPassiveWriter}); this call site only
@@ -456,8 +456,8 @@ public class ContextService {
     }
 
     /**
-     * PLAN-0354 spec §6: post-compaction estimate = new summary + keep-recent
-     * window + L1 (same chars/4 estimator as beforeTokens).
+     * Post-compaction estimate = new summary + keep-recent window + L1, using the
+     * same chars/4 estimator as beforeTokens.
      */
     private long estimateAfterCompaction(ObjectNode context, String summary) {
         int chars = summary == null ? 0 : summary.length();
@@ -477,9 +477,9 @@ public class ContextService {
     }
 
     /**
-     * PLAN-0341 T1.3 / I2: the new summary must be strictly smaller than the
-     * pre-window source it replaces (prior summary + non-recent messages).
-     * First compaction (no prior) always passes — there is nothing to bloat.
+     * The new summary must be strictly smaller than the pre-window source it
+     * replaces (prior summary + non-recent messages). A first compaction (no
+     * prior) always passes — there is nothing to bloat.
      */
     private boolean passesShrinkValidation(ObjectNode context, String previousSummary, String summary) {
         if (previousSummary == null || previousSummary.isBlank()) {
@@ -504,9 +504,8 @@ public class ContextService {
         ArrayNode messages = (ArrayNode) context.get("messages");
         StringBuilder sb = new StringBuilder();
         sb.append(SummarySections.GOAL).append(" (compacted by truncation)\n");
-        // PLAN-0367 decision #1 (F1): [Constraints] must survive the truncation
-        // degradation (0354 I3) — same code extractor as both providers, with
-        // prior constraints carried forward.
+        // [Constraints] must survive the truncation degradation — same code
+        // extractor as both providers, with prior constraints carried forward.
         Map<String, String> prior = SummarySections.parse(previousSummary);
         String constraints = constraintExtractor.renderSection(
                 sessionId, messages, prior.get(SummarySections.CONSTRAINTS));
@@ -535,14 +534,14 @@ public class ContextService {
 
     private void recordIneffectiveCompaction(String sessionId, String workspaceId, String userId,
                                              BranchScope scope) {
-        // Consecutive ineffective counter is auxiliary (#23); recovery band is
-        // the primary circuit. This event is the observability trail (V8).
+        // The consecutive-ineffective counter is auxiliary; the recovery band is
+        // the primary circuit. This event is the observability trail.
         eventStoreService.append(sessionId, workspaceId, userId, "context.compaction_ineffective", Map.of(
                 "reason", "shrink_validation_failed"
         ), scope.runId(), scope.branchId());
     }
 
-    /** PLAN-0341 T1.3 I3: open the auto-compact circuit when residual stays high. */
+    /** Open the auto-compact circuit when residual stays high. */
     private void applyRecoveryBand(String sessionId, String workspaceId, String userId,
                                    ObjectNode context, String trigger, BranchScope scope) {
         long residual = estimateInputTokens(context);
@@ -560,27 +559,27 @@ public class ContextService {
                 "bandLimit", bandLimit,
                 "trigger", trigger == null ? "auto" : trigger
         ), scope.runId(), scope.branchId());
-        // PLAN-0341 U4 / PLAN-0470 #24/D1b: surface the circuit to the session
-        // UI through the narrow notice port; the notice impl owns the wire
-        // payload and never throws, so this call carries no try/catch.
+        // Surface the circuit to the session UI through the narrow notice port;
+        // the notice impl owns the wire payload and never throws, so this call
+        // carries no try/catch.
         compactionNotice.sendCompactionNotice(sessionId, "open", "recovery_band");
     }
 
     /**
-     * PLAN-0341 T1.1 preflight (decision #2 ②): after an overflow compaction,
-     * estimate the post-compaction input size. Returns false when the estimate
-     * (plus safety margin) still exceeds the soft threshold — the retry would
-     * almost certainly overflow again, so fail fast instead of burning a call.
+     * Preflight after an overflow compaction: estimate the post-compaction input
+     * size. Returns false when the estimate (plus safety margin) still exceeds the
+     * soft threshold — the retry would almost certainly overflow again, so fail
+     * fast instead of burning a call.
      *
-     * @param configuredMaxInputTokens optional model window from model-config
-     *                                 (T1.6); when null, falls back to the last
-     *                                 usage-reported window, then a conservative default
+     * @param configuredMaxInputTokens optional model window from model-config; when
+     *                                 null, falls back to the last usage-reported
+     *                                 window, then a conservative default
      */
     public boolean preflightRetryAfterOverflow(String sessionId, Long configuredMaxInputTokens) {
         return preflightRetryAfterOverflow(sessionId, configuredMaxInputTokens, null);
     }
 
-    /** PLAN-0410 T2.2: preflight estimates the SAME branch path the run compacts. */
+    /** Preflight estimates the SAME branch path the run compacts. */
     public boolean preflightRetryAfterOverflow(String sessionId, Long configuredMaxInputTokens, String runId) {
         BranchScope scope = resolveScope(sessionId, runId, null);
         ObjectNode context = projectionService.projectUpTo(
@@ -598,7 +597,7 @@ public class ContextService {
         return canRetry;
     }
 
-    /** Rough chars/4 estimate over messages + SUM + L1. Refined by T1.6 tokenizer path. */
+    /** Rough chars/4 estimate over a message: native records or content text. */
     private static int historyChars(JsonNode message) {
         return message.has("nativeRecords") ? message.path("nativeRecords").toString().length()
                 : message.path("content").asText("").length();
@@ -626,10 +625,10 @@ public class ContextService {
     }
 
     /**
-     * Window resolution priority (T1.6): configured maxInputTokens → last
-     * usage-reported windowTokens → conservative code default. The usage
-     * lookup is branch-scoped (PLAN-0410 T2.2): a sibling Run's window never
-     * sets this branch's threshold.
+     * Window resolution priority: configured maxInputTokens, then the last
+     * usage-reported windowTokens, then a conservative code default. The usage
+     * lookup is branch-scoped, so a sibling Run's window never sets this branch's
+     * threshold.
      */
     private long resolveWindowTokens(String sessionId, BranchScope scope, Long configuredMaxInputTokens) {
         if (configuredMaxInputTokens != null && configuredMaxInputTokens > 0) {
@@ -649,14 +648,14 @@ public class ContextService {
     }
 
     /**
-     * Latest compaction.applied payload visible on {@code branchId}'s path
-     * (PLAN-0410 T2.2: sibling summaries never feed this branch's cursor).
+     * Latest compaction payload visible on {@code branchId}'s path: sibling
+     * summaries never feed this branch's cursor.
      */
     public tools.jackson.databind.JsonNode latestCompaction(String sessionId, String branchId) {
         return latestCompaction(sessionId, branchId, null);
     }
 
-    /** PLAN-0410 T3.6: return the last summary visible at or before an anchor cursor. */
+    /** The last summary visible at or before an anchor cursor. */
     public tools.jackson.databind.JsonNode latestCompaction(
             String sessionId, String branchId, Long upToSequence) {
         BranchScope scope = resolveScope(sessionId, null, branchId);
@@ -725,9 +724,9 @@ public class ContextService {
     }
 
     /**
-     * PLAN-0410 T2.2: max sequence visible on this branch path (0 when empty).
-     * Session/global events are always visible, so this sits between the
-     * global cursor and the branch's own cursor and never counts siblings.
+     * Max sequence visible on this branch path (0 when empty). Session/global
+     * events are always visible, so this sits between the global cursor and the
+     * branch's own cursor and never counts siblings.
      */
     private long latestVisibleSequence(String sessionId, BranchScope scope) {
         List<ContextEvent> events = eventStoreService.read(sessionId, 0L, scope.visibility());
@@ -741,16 +740,15 @@ public class ContextService {
         return latestVisibleSequence(sessionId, scope);
     }
 
-    // PLAN-294 decisions #5/#11/#18 (M3): the pre-run compaction gate.
-    // Soft threshold (default 70% of the model window) triggers a从容 compaction
-    // before the run; hysteresis parameters (appendix G / E.5) keep a full
-    // session from oscillating between compress and grow every turn.
+    // The pre-run compaction gate. Soft threshold (default 70% of the model
+    // window) triggers a compaction before the run; the hysteresis parameters keep
+    // a full session from oscillating between compress and grow every turn.
     static final double SOFT_THRESHOLD_PCT = 0.70;
     static final int MIN_MESSAGES_TO_COMPACTION = 12;
     static final int COMPACTION_COOLDOWN_EVENTS = 10;
     static final int MAX_CONSECUTIVE_INEFFECTIVE = 3;
-    /** PLAN-0341 T1.3 (Q1 freeze): recovery band — residual must fall below this
-     *  fraction of the window after compaction, else auto-compact is paused. */
+    /** Recovery band: residual must fall below this fraction of the window after
+     *  compaction, else auto-compact is paused. */
     static final double RECOVERY_BAND = 0.8;
     /** Significant growth (× soft threshold) that closes an open circuit. */
     static final double CIRCUIT_RECOVERY_GROWTH = 1.0;
@@ -761,8 +759,8 @@ public class ContextService {
     }
 
     /**
-     * PLAN-0410 T2.2: latest llm.usage visible on {@code branchId}'s path —
-     * a sibling Run's usage never drives this branch's compaction threshold.
+     * Latest {@code llm.usage} visible on {@code branchId}'s path — a sibling
+     * Run's usage never drives this branch's compaction threshold.
      */
     public tools.jackson.databind.JsonNode latestUsage(String sessionId, String branchId) {
         BranchScope scope = resolveScope(sessionId, null, branchId);
@@ -795,9 +793,9 @@ public class ContextService {
     }
 
     /**
-     * PLAN-0410 T2.2: the pre-run gate evaluates ONE branch path — cooldown
-     * cursor, usage signal, circuit and projection all come from the Run's
-     * branch (a null runId keeps the legacy Session-root path).
+     * The pre-run gate evaluates ONE branch path — cooldown cursor, usage signal,
+     * circuit and projection all come from the Run's branch (a null runId reads
+     * the Session root).
      */
     public boolean shouldAutoCompact(String sessionId, String runId) {
         BranchScope scope = resolveScope(sessionId, runId, null);
@@ -805,19 +803,18 @@ public class ContextService {
     }
 
     private boolean shouldAutoCompact(String sessionId, BranchScope scope) {
-        // projectUpTo (inclusive of the latest event) — the historical
-        // shouldAutoCompact passed latestSeq into project(afterSequence),
-        // whose exclusive-lower-bound semantics made the projection EMPTY
-        // (the dead-code bug that stayed hidden while nothing called it).
+        // projectUpTo (inclusive of the latest event) is the correct read here:
+        // project(afterSequence) takes an exclusive lower bound, so passing the
+        // latest sequence would yield an EMPTY projection.
         ObjectNode context = projectionService.projectUpTo(
                 sessionId, eventStoreService.getLatestSequence(sessionId), scope.visibility());
         if (context == null) {
             return false;
         }
 
-        // PLAN-0341 T1.3: recovery-band circuit. Open circuit pauses AUTO
-        // compaction only; overflow force-compact bypasses this gate entirely.
-        // Recovery criterion (#53): significant growth past the soft threshold.
+        // Recovery-band circuit. An open circuit pauses AUTO compaction only;
+        // overflow force-compact bypasses this gate entirely. The recovery
+        // criterion is significant growth past the soft threshold.
         if (isCompactionCircuitOpen(sessionId, scope)) {
             if (hasSignificantGrowth(sessionId, scope, context)) {
                 closeCompactionCircuit(sessionId, context, scope);
@@ -828,12 +825,11 @@ public class ContextService {
             }
         }
 
-        // Hysteresis ①: cooldown — a compaction must be followed by at least
-        // COMPACTION_COOLDOWN_EVENTS new events before the next one.
-        // PLAN-0341 decision #3: overflow-triggered compaction clears the
-        // cooldown gate so the next normal turn can still auto-compact.
-        // PLAN-0410 T2.2: both sides of the cooldown math are branch-scoped —
-        // sibling Run events must not age out this branch's cooldown.
+        // Hysteresis: cooldown — a compaction must be followed by at least
+        // COMPACTION_COOLDOWN_EVENTS new events before the next one. Overflow
+        // compaction clears the cooldown gate so the next normal turn can still
+        // auto-compact. Both sides of the cooldown math are branch-scoped: sibling
+        // Run events must not age out this branch's cooldown.
         tools.jackson.databind.JsonNode previous = latestCompaction(sessionId, scope.visibility());
         if (previous != null && previous.has("up_to_sequence")) {
             String previousTrigger = previous.path("trigger").asText("auto");
@@ -848,9 +844,9 @@ public class ContextService {
         tools.jackson.databind.JsonNode messages = context.get("messages");
         int messageCount = messages != null && messages.isArray() ? messages.size() : 0;
 
-        // Primary signal: the provider/estimated token count of the last run
-        // (decision #5 ②③; real when available, estimated otherwise). The
-        // window size comes from the compaction contextPolicy when present.
+        // Primary signal: the provider or estimated token count of the last run
+        // (real when available, estimated otherwise). The window size comes from
+        // the compaction contextPolicy when present.
         tools.jackson.databind.JsonNode usage = latestUsage(sessionId, scope.visibility());
         if (usage != null) {
             long inputTokens = usage.path("usage").path("inputTokens").asLong(
@@ -862,10 +858,10 @@ public class ContextService {
             }
         }
 
-        // Fallback signals (decision #5 ④): no usable token data — message
-        // count and tool-call volume thresholds remain the deterministic
-        // backstop. They also gate the token signal below a minimum volume so
-        // a single giant paste cannot thrash the gate.
+        // Fallback signals when there is no usable token data: message count and
+        // tool-call volume remain the deterministic backstop. They also gate the
+        // token signal below a minimum volume so a single giant paste cannot
+        // thrash the gate.
         if (messageCount >= MIN_MESSAGES_TO_COMPACTION && messageCount > 50) {
             return true;
         }
@@ -886,9 +882,9 @@ public class ContextService {
     }
 
     /**
-     * PLAN-0410 T2.2: latest non-closed compaction circuit visible on
-     * {@code branchId}'s path, or null — a sibling branch's open circuit
-     * never pauses this branch's auto compaction.
+     * Latest non-closed compaction circuit visible on {@code branchId}'s path, or
+     * null — a sibling branch's open circuit never pauses this branch's auto
+     * compaction.
      */
     public tools.jackson.databind.JsonNode latestOpenCircuit(String sessionId, String branchId) {
         BranchScope scope = resolveScope(sessionId, null, branchId);
@@ -919,8 +915,8 @@ public class ContextService {
         return latestOpenCircuit(sessionId, scope) != null;
     }
 
-    /** PLAN-0341 T1.3 recovery criterion (#53): growth past the residual
-     *  recorded when the circuit opened — not merely re-crossing soft. */
+    /** Recovery criterion: growth past the residual recorded when the circuit
+     *  opened — not merely re-crossing soft. */
     private boolean hasSignificantGrowth(String sessionId, BranchScope scope, ObjectNode context) {
         var open = latestOpenCircuit(sessionId, scope);
         if (open == null) {
@@ -940,8 +936,7 @@ public class ContextService {
                         "state", "closed",
                         "reason", "significant_growth"
                 ), scope.runId(), scope.branchId());
-        // PLAN-0470 #24/D1b: wire payload and failure handling live in the
-        // notice implementation.
+        // Wire payload and failure handling live in the notice implementation.
         compactionNotice.sendCompactionNotice(sessionId, "closed", "significant_growth");
     }
 

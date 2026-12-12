@@ -1,6 +1,6 @@
 package com.cc01cc.p.xihe.cp.provider.entity;
 
-/** PLAN-0622 M1.5: composite id of {@link ProviderConnectionModelLimit}. */
+/** Composite id of {@link ProviderConnectionModelLimit}. */
 public class ProviderConnectionModelLimitId implements java.io.Serializable {
 
     private java.util.UUID connectionId;

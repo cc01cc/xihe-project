@@ -21,17 +21,17 @@ import java.util.UUID;
 import java.util.regex.Pattern;
 
 /**
- * PLAN-0628 M1 (§6.2): resolves the <b>listing subset</b> a run may see — the CP half of D28-16.
+ * Resolves the <b>listing subset</b> a run may see — the CP half of the skills injection contract.
  *
- * <p>Division of labour (D28-19): CP decides <i>which</i> skills and renders one line per skill; the
- * Agent decides <i>how many</i> fit the prompt's budget. CP therefore never estimates tokens or
- * window percentages — that arithmetic lives only in the Agent's
- * {@code context/injection_budget.py}. The one number CP does bound is a count ({@code maxSkills}),
- * because "40 skills" is a product decision, not a budget computation.</p>
+ * <p>Division of labour: CP decides <i>which</i> skills and renders one line per skill; the Agent
+ * decides <i>how many</i> fit the prompt's budget. CP therefore never estimates tokens or window
+ * percentages — that arithmetic lives only in the Agent's {@code context/injection_budget.py}. The one
+ * number CP does bound is a count ({@code maxSkills}), because "40 skills" is a product decision, not
+ * a budget computation.</p>
  *
- * <p>Priority is frozen (D28-14 + README #4) and comes from the SQL order: AGENT bindings before
- * USER, then the narrower workspace scope before the instance tier, then name. Dedupe keeps the
- * first row per {@code skill_id}, so a skill bound at two tiers is listed once, at its best tier.</p>
+ * <p>Priority is frozen and comes from the SQL order: AGENT bindings before USER, then the narrower
+ * workspace scope before the instance tier, then name. Dedupe keeps the first row per
+ * {@code skill_id}, so a skill bound at two tiers is listed once, at its best tier.</p>
  *
  * <p><b>Never silent:</b> every reduction carries a diagnostic — truncation, a name collision (which
  * is why qualified names appear), an empty result, or a resolve failure. A short listing without a
@@ -43,7 +43,7 @@ public class SkillCatalogSourceService {
     /** The wire {@code source} value; also what a UI shows as provenance. */
     public static final String SOURCE = "skill_bindings";
 
-    /** D28-16: 40 × ~24.5 tok ≈ 980 tok, comfortably inside 1 % of a 128k window (1280). */
+    /** 40 × ~24.5 tok ≈ 980 tok, comfortably inside 1 % of a 128k window (1280). */
     public static final int DEFAULT_MAX_SKILLS = 40;
 
     /** Mirrors {@code context-templates.json#skillCatalogConfig.maxSkills}: the config bound wins. */
@@ -99,8 +99,8 @@ public class SkillCatalogSourceService {
     }
 
     /**
-     * The component-source view handed to the Agent. Scalars and string lists only — no Jackson-2
-     * node can reach the wire through this type (PLAN-0633 C1).
+     * The component-source view handed to the Agent. Scalars and string lists only — no Jackson node
+     * can reach the wire through this type.
      */
     public record ComponentView(String status, String source, List<String> items, boolean truncated,
                                 List<String> diagnostics) {
@@ -117,8 +117,8 @@ public class SkillCatalogSourceService {
     }
 
     /**
-     * One listing entry plus the provenance a later milestone (M2b's {@code skill_read} comparison)
-     * needs. {@code qualifiedName} is the D28-31 three-segment display name — it is always the full
+     * One listing entry plus the provenance a later {@code skill_read} comparison needs.
+     * {@code qualifiedName} is the three-segment display name — it is always the full
      * {@code <subject>:<scope>:<definitionScope>:<name>} form, even when the rendered line falls back
      * to the bare {@code name} because nothing collides.
      */
@@ -130,10 +130,10 @@ public class SkillCatalogSourceService {
     /**
      * A resolved listing <b>before</b> it is flattened into wire lines.
      *
-     * <p>PLAN-0628 M2a (D28-35): the run snapshot stores these items, not the lines. The lines are a
-     * pure function of the items plus {@code collision}/{@code includeDescriptions}, and both the
-     * live path and the snapshot path render through {@link #view(Listing)} — so freezing cannot
-     * drift from what a live resolve would have produced.</p>
+     * <p>The run snapshot stores these items, not the lines. The lines are a pure function of the
+     * items plus {@code collision}/{@code includeDescriptions}, and both the live path and the
+     * snapshot path render through {@link #view(Listing)} — so freezing cannot drift from what a live
+     * resolve would have produced.</p>
      */
     public record Listing(String status, List<Item> items, boolean truncated,
                           List<String> diagnostics, int maxSkills, boolean includeDescriptions,
@@ -149,17 +149,17 @@ public class SkillCatalogSourceService {
         try {
             return view(resolveListing(request));
         } catch (RuntimeException failure) {
-            // D27-22: a missing listing only removes discoverability; it must not fail the run.
+            // A missing listing only removes discoverability; it must not fail the run.
             return new ComponentView(STATUS_FAILED, SOURCE, List.of(), false,
                     List.of(DIAG_RESOLVE_FAILED));
         }
     }
 
     /**
-     * Resolves the structured listing (PLAN-0628 M2a): the same ordering, dedupe, qualification and
-     * count bound {@link #resolve(Request)} applies, but without flattening the entries into lines.
-     * Data problems are reported as a {@code failed} listing instead of throwing, exactly like the
-     * wire path, so callers that freeze a snapshot never fail a Run over the listing.
+     * Resolves the structured listing: the same ordering, dedupe, qualification and count bound
+     * {@link #resolve(Request)} applies, but without flattening the entries into lines. Data problems
+     * are reported as a {@code failed} listing instead of throwing, exactly like the wire path, so
+     * callers that freeze a snapshot never fail a Run over the listing.
      */
     public Listing resolveListing(Request request) {
         if (request == null) {
@@ -178,17 +178,17 @@ public class SkillCatalogSourceService {
     /**
      * Flattens a listing into the wire view — the single renderer for live and snapshot reads.
      *
-     * <p>{@code collision} decides whether the qualified or the bare name leads the line (M1's
-     * behaviour, preserved): unique names stay bare so the listing reads naturally, and only a real
-     * collision pays the qualified-name tax.</p>
+     * <p>{@code collision} decides whether the qualified or the bare name leads the line: unique
+     * names stay bare so the listing reads naturally, and only a real collision pays the
+     * qualified-name tax.</p>
      *
-     * <p><b>Why the description is normalised here and not at import (PLAN-0628 M3-②):</b> this
-     * renderer is the rendering authority (D28-19) — the Agent only budget-cuts what it is handed
-     * and re-<i>strips</i> each line defensively. Import-time validation now refuses dirty
-     * descriptions, but rows written by the previous import path (and by a direct insert that the
-     * V101 CHECK still allows: it bounds the trimmed length, it does not forbid surrounding spaces
-     * or an embedded newline) already exist. Normalising at render is what makes the two sides
-     * agree for <b>historical</b> data as well, so the fix does not depend on a backfill.</p>
+     * <p><b>Why the description is normalised here and not only at import:</b> this renderer is the
+     * rendering authority — the Agent only budget-cuts what it is handed and re-<i>strips</i> each
+     * line defensively. Import validation refuses dirty descriptions, but rows from an earlier import
+     * path already exist, as do rows from a direct insert that the CHECK still allows: it bounds the
+     * trimmed length and does not forbid surrounding spaces or an embedded newline. Normalising at
+     * render is what makes the two sides agree for those rows too, so the rule does not depend on a
+     * backfill.</p>
      */
     public static ComponentView view(Listing listing) {
         List<String> lines = new ArrayList<>();
@@ -205,13 +205,13 @@ public class SkillCatalogSourceService {
     }
 
     /**
-     * task-441 (F-11, D-1277): the rendered line carries the skillId so the model can call
-     * {@code skill_read} (uuid-only, PLAN-0628 M2b) — with only a name on the line the read
-     * credential check has nothing to address. The token is a <b>suffix</b> bracket
-     * ({@code [skillId=<uuid>]}) on purpose: the Agent keys its budget pool on everything before the
-     * first {@code SEPARATOR} ({@code line.split(" — ", 1)[0]}), so a suffix leaves that name — and
-     * every budget-pool/dedupe key — unchanged, while a prefix would rewrite them. A null skillId (a
-     * snapshot row predating the id) renders no token rather than the literal {@code null}.
+     * The rendered line carries the skillId so the model can call {@code skill_read} (uuid-only) —
+     * with only a name on the line the read credential check has nothing to address. The token is a
+     * <b>suffix</b> bracket ({@code [skillId=<uuid>]}) on purpose: the Agent keys its budget pool on
+     * everything before the first {@code SEPARATOR} ({@code line.split(" — ", 1)[0]}), so a suffix
+     * leaves that name — and every budget-pool/dedupe key — unchanged, while a prefix would rewrite
+     * them. A null skillId (a snapshot row without the id) renders no token rather than the literal
+     * {@code null}.
      */
     private static String skillIdSuffix(UUID skillId) {
         return skillId == null ? "" : " [skillId=" + skillId + "]";
@@ -244,7 +244,7 @@ public class SkillCatalogSourceService {
     }
 
     /**
-     * PLAN-0628 M2a (D28-39): renders a Run's listing <b>only</b> from its frozen snapshot.
+     * Renders a Run's listing <b>only</b> from its frozen snapshot.
      *
      * <p>This is a pure function of the snapshot and the component's render flags: it never consults
      * {@code skill_bindings}, so a binding added or removed after admission cannot change what this
@@ -267,7 +267,7 @@ public class SkillCatalogSourceService {
     }
 
     /**
-     * PLAN-0628 M2b: the frozen entries <b>as data</b>, not as rendered lines.
+     * The frozen entries <b>as data</b>, not as rendered lines.
      *
      * <p>{@code skill_read} needs the entry (id, version, hash) to decide whether the caller holds a
      * read credential and whether the content moved; the rendered line has already dropped all of
@@ -419,7 +419,7 @@ public class SkillCatalogSourceService {
      * <p>README #4 only fixes the <i>shape</i> ("principal:skill-name") and the taskbook simplifies
      * it to {@code <subjectLabel>:<scopeLabel>:}. That formula still collides for two skills with the
      * same name but different <b>definition</b> scopes bound on the same axis (exactly the "双存"
-     * case V101 allows), so the definition scope is included as a segment — otherwise two distinct
+     * case the constraint allows), so the definition scope is included as a segment — otherwise two distinct
      * skills would render identically and the model could not address either one.</p>
      */
     private static String qualifier(BindingPlusSkill entry, Map<UUID, String> principalNames,
@@ -435,18 +435,16 @@ public class SkillCatalogSourceService {
     }
 
     /**
-     * I-3 (task-222): the third segment names the definition's own home and must not fold two
-     * different homes into one word.
+     * The third segment names the definition's own home and must not fold two different homes into
+     * one word.
      *
-     * <p>Before this the arm was a two-way {@code workspace-or-instance} test, so a {@code user}
-     * row (A2/D-1019: {@code definition_scope_id} NULL, owner in
-     * {@code definition_scope_user_id}) fell into the {@code instance} arm — the rendering would
-     * claim a personal definition is the shared library's. The contract
-     * ({@code openapi.yaml} {@code SkillQualifiedName.qualifiedName}) says "a personal row renders
-     * {@code user} in that segment". Reachability note: after I-4/I-6 no personal definition can be
-     * bound, and {@code SkillBindingRepository.findResolvable} now excludes user rows explicitly
-     * (I-5), so this branch is <b>defensive</b> today — it exists for rows written before those
-     * gates and for the day one of them is relaxed; a wrong word here would be silent shape drift.</p>
+     * <p>A two-way {@code workspace-or-instance} test would put a {@code user} row
+     * ({@code definition_scope_id} NULL, owner in {@code definition_scope_user_id}) into the
+     * {@code instance} arm, so the rendering would claim a personal definition is the shared
+     * library's. The contract ({@code openapi.yaml} {@code SkillQualifiedName.qualifiedName}) says "a
+     * personal row renders {@code user} in that segment". The branch is <b>defensive</b> today —
+     * {@code SkillBindingRepository.findResolvable} excludes user rows — yet it keeps the word right
+     * whenever a row reaches this path; a wrong word here would be silent shape drift.</p>
      */
     private static String definitionSegment(Skill skill, Map<UUID, String> workspaceNames) {
         if (Skill.DEFINITION_SCOPE_WORKSPACE.equals(skill.getDefinitionScopeType())) {

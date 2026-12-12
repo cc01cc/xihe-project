@@ -47,18 +47,17 @@ public class EventStoreService {
         this.branchPathService = branchPathService;
     }
 
-    // PLAN-0346 (gap E): context_events sequence allocation previously ran
-    // unlocked (getLatest+1 → insert), so two concurrent appends to one session
-    // (e.g. assistant.responded vs the llm.usage mirror at run settle) could
-    // both compute the same sequence and one INSERT died on the unique index —
-    // silent event loss. Lock the session row first to serialize per-session
-    // appends. Cross-session writes stay parallel.
-    //
-    // The lock is taken only when the anchor row exists: a missing session has
-    // no sequence timeline to serialize, and on PostgreSQL the insert is
-    // rejected by fk_context_events_session anyway (H2 legacy tests operate
-    // without session rows). PLAN-0470 #24/D1d: the lock itself is the
-    // Session-owned seam (SessionLockService), no entity leaves Session.
+    // context_events sequence allocation must be serialized per session: an
+    // unlocked getLatest+1 to insert lets two concurrent appends (e.g.
+    // assistant.responded vs the llm.usage mirror at run settle) compute the same
+    // sequence, and the loser dies on the unique index — silent event loss.
+    // Cross-session writes stay parallel.
+
+    // The lock is taken only when the anchor row exists: a missing session has no
+    // sequence timeline to serialize, and on PostgreSQL the insert is rejected by
+    // fk_context_events_session anyway (the H2 unit lane runs without session rows).
+    // The lock itself is the Session-owned seam (SessionLockService), so no entity
+    // leaves Session.
     private void lockSessionForSequence(UUID sessionId) {
         sessionLockService.lockRow(sessionId);
     }
@@ -70,10 +69,10 @@ public class EventStoreService {
     }
 
     /**
-     * PLAN-0410 T1.4: a non-blank {@code correlation_id} must resolve to a
-     * ChatRun of the SAME Session before anything is written (fail-closed, no
-     * Event row on failure); the resolved branch is derived from that durable
-     * Run. Session/global appends keep both slots NULL.
+     * A non-blank {@code correlation_id} must resolve to a ChatRun of the SAME
+     * Session before anything is written (fail-closed, no Event row on failure);
+     * the resolved branch is derived from that durable Run. Session/global
+     * appends keep both slots NULL.
      */
     @Transactional
     public ContextEvent append(String sessionId, String workspaceId, String userId,
@@ -82,19 +81,9 @@ public class EventStoreService {
     }
 
     /**
-     * PLAN-0410 T2.2/T2.3: run-scoped writers additionally carry the resolved
-     * branch. A derived branch (from {@code correlation_id}) always wins; an
-     * explicitly supplied branch that disagrees fails closed. An explicit
-     * branch without correlation is validated against the Session before the
-     * row is written (manual compaction on a CP-validated branch — field-matrix
-     * §6), so the caller never chooses a foreign Session's branch.
-     */
-    /**
-     * PLAN-0410 T0.3 / design #7 step 2: the frozen taxonomy (field-matrix §4)
-     * is enforced at this single choke point — an unregistered type is rejected
-     * before any lock or row exists, on both the single and the batch path.
-     * Inventory evidence: production writers are all registered, so this gate
-     * only rejects previously-ungoverned callers and test fixtures.
+     * The frozen taxonomy is enforced at this single choke point — an unregistered
+     * type is rejected before any lock or row exists, on both the single and the
+     * batch path.
      */
     private void requireRegistered(String eventType) {
         if (!EventTypeTaxonomy.isRegistered(eventType)) {
@@ -103,6 +92,13 @@ public class EventStoreService {
         }
     }
 
+    /**
+     * Run-scoped writers additionally carry the resolved branch. A derived branch
+     * (from {@code correlation_id}) always wins; an explicitly supplied branch that
+     * disagrees fails closed. An explicit branch without correlation is validated
+     * against the Session before the row is written (manual compaction on a
+     * CP-validated branch), so the caller never chooses a foreign Session's branch.
+     */
     @Transactional
     public ContextEvent append(String sessionId, String workspaceId, String userId,
             String eventType, Object payload, String correlationId,
@@ -111,10 +107,10 @@ public class EventStoreService {
     }
 
     /**
-     * PLAN-0416 T2.1: a caller-stable {@code eventId} reuses the existing
-     * primary key. The same identity with identical Session/type/payload/
-     * correlation/branch returns the original row without inserting; any
-     * differing content or owner is a conflict and nothing is written.
+     * A caller-stable {@code eventId} reuses the existing primary key. The same
+     * identity with identical Session/type/payload/correlation/branch returns the
+     * original row without inserting; any differing content or owner is a conflict
+     * and nothing is written.
      */
     @Transactional
     public ContextEvent append(String sessionId, String workspaceId, String userId,
@@ -265,9 +261,9 @@ public class EventStoreService {
     }
 
     /**
-     * PLAN-0470 (decision #15): session-scoped event cleanup owned by Context.
-     * Called inside the Session deletion transaction (REQUIRED propagation), so
-     * a rollback rolls the whole Session delete back with the event rows.
+     * Session-scoped event cleanup owned by Context. Called inside the Session
+     * deletion transaction (REQUIRED propagation), so a rollback rolls the whole
+     * Session delete back with the event rows.
      */
     @Transactional
     public long deleteSessionEvents(String sessionId) {
@@ -275,9 +271,9 @@ public class EventStoreService {
     }
 
     /**
-     * PLAN-0470 (decision #16): bounded admission read — does this Session own
-     * any durable Context event? Used by ChatSubmission under its Session row
-     * lock to decide whether a principal-null Session is still empty.
+     * Bounded admission read — does this Session own any durable Context event?
+     * Used by ChatSubmission under its Session row lock to decide whether a
+     * principal-null Session is still empty.
      */
     @Transactional(readOnly = true)
     public boolean hasEventsForSession(String sessionId) {
@@ -293,9 +289,9 @@ public class EventStoreService {
     }
 
     /**
-     * PLAN-0410 T2.1: branch-path filtered read (global + ancestor prefix +
-     * current branch events, field-matrix §5). {@code visibility == null}
-     * keeps the legacy Session-wide read for callers without a branch scope.
+     * Branch-path filtered read (global + ancestor prefix + current branch
+     * events). {@code visibility == null} falls back to the Session-wide read for
+     * callers without a branch scope.
      */
     @Transactional(readOnly = true)
     public List<ContextEvent> read(String sessionId, Long afterSequence,
@@ -332,10 +328,9 @@ public class EventStoreService {
             );
             copy.setCorrelationId(source.getCorrelationId());
             copy.setCausationId(source.getCausationId());
-            // PLAN-0410 spec §7 (M0 frozen disposition): a copied correlation
-            // must resolve to a ChatRun of the TARGET Session. Otherwise the
-            // whole fork aborts here — never silently cleared, never kept as an
-            // unresolvable orphan row.
+            // A copied correlation must resolve to a ChatRun of the TARGET Session.
+            // Otherwise the whole fork aborts here — never silently cleared, never
+            // kept as an unresolvable orphan row.
             if (source.getCorrelationId() != null && !source.getCorrelationId().isBlank()) {
                 copy.setBranchId(branchPathService.deriveBranchForRun(newSessionId, source.getCorrelationId()));
             }
@@ -370,9 +365,9 @@ public class EventStoreService {
     }
 
     /**
-     * PLAN-0410 T2.2: combine correlation-derived and explicitly requested
-     * branch assignment. Both present must agree (409); explicit-only is
-     * validated against the Session path; neither present stays Session/global.
+     * Combine correlation-derived and explicitly requested branch assignment. Both
+     * present must agree (409); explicit-only is validated against the Session
+     * path; neither present stays Session/global.
      */
     private String resolveEffectiveBranch(String sessionId, String correlationId, String branchId) {
         String derived = resolveBranchForCorrelation(sessionId, correlationId);

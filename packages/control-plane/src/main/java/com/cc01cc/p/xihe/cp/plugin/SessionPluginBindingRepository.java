@@ -10,7 +10,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 /**
- * PLAN-0691 T1.2 (V136 / DP-6): per-session frozen snapshots.
+ * Per-session frozen snapshots.
  *
  * <p>Detached rows stay in the table (they are evidence), so every read that means "currently
  * attached" must filter {@code detachedAt is null} — the finder name carries that predicate instead
@@ -28,15 +28,14 @@ public interface SessionPluginBindingRepository
     long countByBindingId(UUID bindingId);
 
     /**
-     * The session's <b>catalog version</b> (PLAN-0691 T1.6): the highest revision ever handed out for
-     * this session.
+     * The session's <b>catalog version</b>: the highest revision ever handed out for this session.
      *
      * <p>It is a sequence rather than a stored counter because {@code revision} already is one:
      * every catalog change takes the next value of this high-water mark (fresh attach 1, detach 2,
      * re-attach 3; a second binding attached into the same session takes 2) — see
      * {@link SessionPluginBinding#detach} and {@code PluginBindingService#nextCatalogRevision}.
      * The API exposes it as {@code PluginAttachResult.catalogVersion} and the SSE
-     * {@code plugin_binding} event announces that it moved; no second column, hence no migration.</p>
+     * {@code plugin_binding} event announces that it moved.</p>
      */
     @Query("select coalesce(max(a.revision), 0) from SessionPluginBinding a"
             + " where a.sessionId = :sessionId")
