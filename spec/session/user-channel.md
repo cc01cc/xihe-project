@@ -5,7 +5,6 @@
 > Profile：`cross-boundary`（CP durable + 用户级 SSE + UI + Agent）\
 > Owner：CP Notification / UserChannel\
 > 消费者：CP、Agent、UI\
-> 来源：用户通道设计\
 > 更新日期：2026-11-06
 
 ## 1 范围与边界

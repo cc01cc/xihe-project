@@ -5,7 +5,6 @@
 > Profile：`security`
 > Owner：Agent binding owner
 > 消费者：CP 授权与 Session/Chat admission、Workspace Agent 管理 API、UI Agent 管理与 Session 选择
-> 来源：本仓 Agent principal 与 Workspace 绑定契约
 > 更新日期：2026-12-12
 
 ## 范围与边界

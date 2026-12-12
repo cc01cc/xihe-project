@@ -2,7 +2,6 @@
 
 > 契约状态：`proposed`；实现状态：`partial`；Profile：`security`；Owner：XH owner（接收端契约归 A11/TLM）
 >
-> 来源：`logging-observability-security`、A11/TLM
 >
 > 消费者：UI logger、CP TelemetryController / TelemetryRelayService、A11/TLM 接收端
 >

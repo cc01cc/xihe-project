@@ -5,7 +5,6 @@
 > Profile：`lifecycle`\
 > Owner：CP ChatRun + Follow-up Queue + Run Guidance domains\
 > 消费者：Agent、Runtime、UI、Audit\
-> 来源：DEV-014、DEV-017（ChatRun 生命周期、Follow-up 与 Guidance 设计）\
 > 更新日期：2026-11-19
 
 ## 对象与事实源

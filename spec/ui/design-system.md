@@ -5,7 +5,6 @@
 > Profile：`ui`  
 > Owner：UI owner  
 > 消费者：UI 组件、页面、视觉/交互审查者  
-> 来源：DEV-010/011/012、reka-ui/shadcn-vue 约定  
 > 更新日期：2026-12-03
 
 ## 范围

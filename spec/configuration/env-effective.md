@@ -4,7 +4,6 @@
 > 实现状态：`partial`  
 > Owner：CP ConfigService + process-specific consumers  
 > 消费者：CP、Agent、Runtime、UI、Audit  
-> 来源：DEV-003、ConfigService、config-management
 > 更新日期：2026-12-08
 
 继承类别与逐层域矩阵见 [`layer-matrix.md`](layer-matrix.md)。

@@ -5,7 +5,6 @@
 > Profile：`files/harness`
 > Owner：CP files / harness history owner
 > 消费者：CP importer、历史浏览 UI、Agent 历史检索工具面
-> 来源：harness 历史导入与 DSH adapter 设计
 > 更新：2026-12-04
 
 ## 1. 范围

@@ -1,8 +1,9 @@
 # XH Embedding Provider Contract
 
 > Contract status: `proposed`; implementation status: `partial`; Profile: `protocol`.
-> Canonical owner: CP Provider owner; active writer: /1729; checked 2026-12-01.
+> Canonical owner: CP Provider owner.
 > Consumers: CP RAG data plane, CP embedding dispatch, UI KnowledgeBase/EmbeddingSettings, downstream.
+> Updated: 2026-12-12.
 
 This file freezes embedding profile resolution and the CP-owned RAG data plane. Wire truth stays in
 `spec/protocol/http/openapi.yaml` / `docs/api/inventory.md`; this file records the contract shape and its invariants.

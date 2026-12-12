@@ -5,7 +5,6 @@
 > Profile：`ui`  
 > Owner：UI + 跨边界 owner  
 > 消费者：UI、CP、Agent、Session、Workspace、可访问性审查者  
-> 来源：DEV-010/017、UI stores/SSE/E2E  
 > 更新日期：2026-12-03
 
 ## 范围

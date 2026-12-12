@@ -4,7 +4,6 @@
 > 实现状态：`partial`（shadow Git slice 已有）
 > Owner：Runtime storage/checkpoint + CP checkpoint 切片记录
 > 消费者：CP workspace API、UI、Runtime、Operation audit
-> 来源：DEV-015、多根与嵌套仓设计、windows-storage-safety
 > 更新日期：2026-12-12
 
 ## Storage binding

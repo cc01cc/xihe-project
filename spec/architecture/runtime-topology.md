@@ -1,7 +1,7 @@
 # XH Runtime 运行拓扑
 
 > 契约状态：`proposed`；实现状态：`partial`。
-> Profile：`architecture`；Owner：Runtime owner；来源：`packages/runtime/src`；更新 2026-12-01。
+> Profile：`architecture`；Owner：Runtime owner；更新 2026-12-01。
 > 消费者：CP Workspace/Job owner、Agent tool path、UI Workspace、Security capability owner、审查者。
 
 ## 1. 范围

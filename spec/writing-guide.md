@@ -2,7 +2,7 @@
 
 > 本文件是 A03 根级 SPEC 的唯一写作指南。根级 SPEC 使用中文为主，面向实现者、跨模块协作者、审查者和 Agent。
 >
-> 契约状态：`active`；实现状态：`implemented`；Profile：`governance`；Owner：XH 项目维护者；来源：本仓 SPEC 写作惯例（2026-12-12 修订）。
+> 契约状态：`active`；实现状态：`implemented`；Profile：`governance`；Owner：XH 项目维护者
 > 消费者：XH Agent、SPEC 作者、实现者、跨模块协作者、审查者
 
 ## 1. 语言与术语

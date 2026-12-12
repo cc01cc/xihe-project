@@ -4,7 +4,6 @@
 > 实现状态：`partial`  
 > Owner：CP Workspace + Runtime lifecycle  
 > 消费者：Session、UI、Agent、Runtime、Security  
-> 来源：DEV-015、DEV-017  
 > 更新日期：2026-09-21
 
 ## 分层

@@ -5,7 +5,6 @@
 > Profile：`protocol`  
 > Owner：CP Context/Projection + Agent Context consumer  
 > 消费者：Agent、CP、Runtime、UI  
-> 来源：DEV-013  
 > 更新日期：2026-12-12
 
 ## 范围

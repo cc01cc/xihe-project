@@ -5,7 +5,6 @@
 > Profile：`lifecycle`\
 > Owner：CP Session owner\
 > 消费者：UI、Agent、Context、Operation、Workspace\
-> 来源：会话生命周期设计（DEV-017）\
 > 更新日期：2026-12-10
 
 ## 领域边界

@@ -5,7 +5,6 @@
 > Profile：`files`  
 > Owner：CP files owner  
 > 消费者：CP 聊天附件、harness 导入、CP 生成证据、统一文件下载面  
-> 来源：FILE-001 文件托管基础  
 > 更新：2026-12-11
 
 ## 1. 范围

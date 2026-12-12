@@ -5,7 +5,6 @@
 > Profile：`resource`
 > Owner：CP Workspace/Session/Run、Runtime 执行面、Agent Context、UI
 > 消费者：CP、Runtime、Agent、UI
-> 来源：工作根模型设计
 > 更新日期：2026-12-12
 
 ## 1. 范围与非目标

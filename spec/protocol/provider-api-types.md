@@ -1,8 +1,9 @@
 # XH Provider API Types and Connection Identity
 
 > Contract status: `proposed`; implementation status: `partial`; Profile: `protocol`.
-> Canonical owner: CP Provider owner; active writer: none; checked 2026-10-13.
+> Canonical owner: CP Provider owner.
 > Consumers: CP Provider/Models/Lease, Agent model catalog, UI ProviderHub, downstream.
+> Updated: 2026-12-12.
 
 ## Registry
 

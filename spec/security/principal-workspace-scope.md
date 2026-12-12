@@ -1,7 +1,7 @@
 # XH Principal、Workspace Scope 与资源归属
 
 > 契约状态：`proposed`；实现状态：`partial`；Profile：`security`；Owner：Security + Workspace  
-> 来源：本仓授权模型、Agent 绑定与术语规范（DEV-032）；更新日期：2026-11-09  
+> 更新日期：2026-11-09
 > 消费者：CP authorization/session/MCP、Workspace Agent API、Agent、UI Agent 管理与 Session 选择
 
 ## 1. 术语

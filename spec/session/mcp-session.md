@@ -5,7 +5,6 @@
 > Profile：`lifecycle`  
 > Owner：Runtime/MCP owner  
 > 消费者：CP Runtime client、Agent MCP adapter、Workspace lifecycle  
-> 来源：DEV-015/016  
 > 更新日期：2026-09-20
 
 ## 边界

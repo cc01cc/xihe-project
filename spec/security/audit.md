@@ -2,7 +2,6 @@
 
 > 契约状态：`proposed`；实现状态：`partial`；Profile：`security`；Owner：CP/Security
 >
-> 来源：`logging-observability-security`
 >
 > 消费者：CP AuditLogger、授权 / 审批调用方、Operation audit
 >

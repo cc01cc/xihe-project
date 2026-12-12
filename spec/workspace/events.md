@@ -4,8 +4,7 @@
 > 实现状态：`partial`（持久身份、CP ingress、显式文件订阅，以及统一 automation 事件/订阅/投递底座已落地；真实 watcher 全链路未验收）
 > Owner：Runtime watcher（持久 spool）+ CP trigger ingress/sequence/SSE 映射
 > 消费者：UI Workspace store、CP refresh、Runtime file tools  
-> 来源：DEV-015；自动化事件底座，文件事件 /1714
-> 更新日期：2026-12-01
+> 更新日期：2026-12-12
 
 ## 事件语义
 

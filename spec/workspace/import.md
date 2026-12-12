@@ -4,7 +4,6 @@
 > 实现状态：`partial`  
 > Owner：CP Import durable job + Runtime copy executor + WorkspaceStorage target  
 > 消费者：UI Add Workspace、CP、Runtime、Workspace events  
-> 来源：DEV-015  
 > 更新日期：2026-09-21
 
 ## Owner 分工

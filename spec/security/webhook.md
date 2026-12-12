@@ -2,7 +2,6 @@
 
 > 契约状态：`active`；实现状态：`implemented`；Profile：`security`。
 > Owner：CP Security/Trigger owner。
-> 来源：/ 实现。更新：2026-12-01。
 > 消费者：CP webhook ingress、automation subscription 管理、外部系统集成方。
 
 ## 1. 边界

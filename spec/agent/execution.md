@@ -5,7 +5,6 @@
 > Profile：`architecture`  
 > Owner：Agent owner  
 > 消费者：CP、Runtime、UI、Security  
-> 来源：DEV-013  
 > 更新日期：2026-10-18
 
 ## 范围

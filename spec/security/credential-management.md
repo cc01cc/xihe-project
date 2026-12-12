@@ -2,7 +2,6 @@
 
 > 契约状态：`proposed`；实现状态：`partial`；Profile：`security`；Owner：Security（授权/审计）+ CP ConfigService（存储/密钥）
 >
-> 来源：凭据域设计（AAD v2、HMAC 指纹、密钥环轮换）
 >
 > 消费者：CP 凭据域、授权接入与管理 API、交付通道、UI、运维轮换
 >

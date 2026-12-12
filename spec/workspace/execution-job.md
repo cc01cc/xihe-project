@@ -2,7 +2,6 @@
 
 > 契约状态：`proposed`；实现状态：`partial`（start/list、幂等、`interrupted` 对账与 Windows 进程 Job 引擎已落地；release/resume 与 Docker adapter 未完成）
 > Profile：`workspace/data/security`；Owner：CP durable-record + Runtime Job
-> 来源：Execution Job scope 与 durable continuation 设计
 > 消费者：CP Job API、Runtime Job backend、UI Job 状态/输出/取消、Agent Job 启动
 > 更新：2026-12-12
 

@@ -5,7 +5,6 @@
 > Profile：`ui`  
 > Owner：UI owner + 可访问性审查者  
 > 消费者：UI 组件、E2E、人工审查者  
-> 来源：DEV-010/011、UI AGENTS、现有 mock/real E2E  
 > 更新日期：2026-12-03
 
 ## 范围

@@ -1,7 +1,6 @@
 # XH 授权模型
 
 > 契约状态：`proposed`；实现状态：`implemented`；Profile：`security`；Owner：Security/CP  
-> 来源：授权模型设计（`../../docs/i18n/zh-Hans/DEV-037-authorization-model.md`）  
 > 消费者：CP 授权/policy、Workspace API、MCP 工具调用门、UI 授权结果  
 > 更新：2026-12-01
 
