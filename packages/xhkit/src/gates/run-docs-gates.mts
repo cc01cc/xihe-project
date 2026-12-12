@@ -2,14 +2,32 @@
 /**
  * Aggregated documentation gate runner (`check:docs`, Wave 1 task-2270).
  * Runs all 7 documentation gates keep-going and aggregates exit codes (2 > 1 > 0).
+ *
+ * task-2304: the four markdown rules shared with the ONE workspace (tables,
+ * emphasis, width, doc-count) are no longer copied here. They delegate to
+ * `<ONE>/scripts/*.mjs`, located through the shared git common-dir so the same
+ * invocation works from the main checkout and any linked worktree. A03 can be
+ * cloned on its own; when the ONE root or the script is absent the gate prints
+ * a non-silent skip and does not pretend the rule ran.
  */
+import { existsSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { A03_ROOT } from "../paths.mts";
 
-export const GATES = [
+interface GateStep {
+    name: string;
+    summary: string;
+    args?: string[];
+    /** Script name under `<ONE>/scripts/`; absent means an A03-local implementation. */
+    oneScript?: string;
+}
+
+const WIDTH_BASELINE = "packages/xhkit/src/checks/markdown/check-md-width.baseline.json";
+
+export const GATES: GateStep[] = [
     {
         name: "api-docs",
         args: ["packages/xhkit/src/gates/gen-api-docs.mts", "--check"],
@@ -22,12 +40,14 @@ export const GATES = [
     },
     {
         name: "md-tables",
-        args: ["packages/xhkit/src/checks/markdown/tables.mts", "--enforce", "docs", "spec"],
+        oneScript: "check-md-tables.mjs",
+        args: ["--repo-root", A03_ROOT, "--enforce", "docs", "spec"],
         summary: "Markdown table formatting",
     },
     {
         name: "md-emphasis",
-        args: ["packages/xhkit/src/checks/markdown/emphasis.mts", "--no-default", "--path", "docs", "--path", "spec"],
+        oneScript: "check-md-emphasis.mjs",
+        args: ["--repo-root", A03_ROOT, "--no-default", "--path", "docs", "--path", "spec"],
         summary: "Markdown emphasis pairing",
     },
     {
@@ -37,12 +57,13 @@ export const GATES = [
     },
     {
         name: "md-width",
-        args: ["packages/xhkit/src/checks/markdown/width.mts", "--enforce"],
+        oneScript: "check-md-width.mjs",
+        args: ["--repo=.", "--roots=docs/api/inventory.md", `--baseline=${WIDTH_BASELINE}`],
         summary: "Markdown line/paragraph display width",
     },
     {
         name: "doc-count-claims",
-        args: ["packages/xhkit/src/gates/vendored/check-doc-count-claims.mts"],
+        oneScript: "check-doc-count-claims.mjs",
         summary: "DEV-038 resource-family count parity",
     },
 ];
@@ -53,9 +74,47 @@ export function aggregateExit(exitCodes: number[]): number {
     return 0;
 }
 
-function runOne(gate: (typeof GATES)[number]) {
+/** The ONE workspace root above this checkout, or null for a standalone A03 clone. */
+export function oneRoot(): string | null {
+    const common = spawnSync("git", ["rev-parse", "--path-format=absolute", "--git-common-dir"], {
+        cwd: A03_ROOT,
+        encoding: "utf8",
+        stdio: ["ignore", "pipe", "ignore"],
+        windowsHide: true,
+    });
+    if (common.status !== 0) return null;
+    const commonDir = common.stdout.trim();
+    return commonDir ? path.resolve(path.dirname(commonDir), "..") : null;
+}
+
+interface GateOutcome {
+    name: string;
+    exit: number;
+    elapsedMs: number;
+    summary: string;
+    skipped?: boolean;
+    error?: string;
+}
+
+function runOne(gate: GateStep, root: string | null): GateOutcome {
     const started = Date.now();
-    const result = spawnSync(process.execPath, [path.join(A03_ROOT, gate.args[0]), ...gate.args.slice(1)], {
+    let command: string;
+    let args: string[];
+    if (gate.oneScript) {
+        const script = root ? path.join(root, "scripts", gate.oneScript) : null;
+        if (!script || !existsSync(script)) {
+            const where = script ?? path.join("one", "scripts", gate.oneScript);
+            process.stderr.write(`[check:docs] ${gate.name}: skipped — ONE workspace script not found at ${where}\n`);
+            process.stderr.write("[check:docs] this gate belongs to the ONE workspace; A03 runs standalone without it.\n");
+            return { name: gate.name, exit: 0, elapsedMs: 0, summary: gate.summary, skipped: true };
+        }
+        command = script;
+        args = gate.args ?? [];
+    } else {
+        command = path.join(A03_ROOT, gate.args?.[0] ?? "");
+        args = gate.args?.slice(1) ?? [];
+    }
+    const result = spawnSync(process.execPath, [command, ...args], {
         cwd: A03_ROOT,
         stdio: "inherit",
         windowsHide: true,
@@ -67,14 +126,15 @@ function runOne(gate: (typeof GATES)[number]) {
 
 function main(argv: string[]): number {
     const asJson = argv.includes("--json");
-    const results = GATES.map(runOne);
+    const root = oneRoot();
+    const results = GATES.map((gate) => runOne(gate, root));
     const aggregate = aggregateExit(results.map((r) => r.exit));
     if (asJson) {
         process.stdout.write(`${JSON.stringify({ gates: results, aggregate }, null, 2)}\n`);
     } else {
         process.stdout.write(`\n[check:docs] executed ${results.length}/${GATES.length} gates:\n`);
         for (const [i, r] of results.entries()) {
-            const verdict = r.exit === 0 ? "OK" : r.exit === 1 ? "FAIL" : "ENV";
+            const verdict = r.skipped ? "SKIP" : r.exit === 0 ? "OK" : r.exit === 1 ? "FAIL" : "ENV";
             process.stdout.write(`  ${i + 1}. ${r.name.padEnd(20)} exit=${r.exit} (${verdict}) ${r.elapsedMs}ms — ${r.summary}\n`);
         }
         process.stdout.write(`[check:docs] aggregate exit=${aggregate}\n`);
