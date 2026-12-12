@@ -239,6 +239,7 @@ watch(
         <form
             class="grid gap-3 rounded-lg border bg-card p-3 md:grid-cols-2 xl:grid-cols-4"
             data-testid="workspace-audit-filters"
+            data-form-kind="filter"
             @submit.prevent="applyFilters"
         >
             <label class="grid min-w-0 gap-1 text-xs text-muted-foreground">

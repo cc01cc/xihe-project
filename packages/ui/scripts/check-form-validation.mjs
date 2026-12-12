@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * task-927：表单受控输入 → 共享校验器接入普查门（R9 / R13 / R24）。
+ * 表单受控输入 → 共享校验器接入普查门。
  *
  * 判据：产品面 `.vue` 里，位于表单容器（`<form>` / `FormRoot` / `FieldRoot` /
  * `FieldGroup` / dialog 内容 / `label` 等）内的受控输入（`input` / `textarea` / `select`
@@ -12,7 +12,10 @@
  * 校验器产出」；显式标记是唯一可机械判定的接入契约。规则 id 本身由
  * `src/lib/__tests__/formValidation.spec.ts` 校验（未知 id 在那里红）。
  *
- * 存量只减不增：默认对照 `internal/A03-xihe/evidence/<日期>-task-927/baseline.json`。
+ * 查询过滤表单不属于本门：它们的输入只拼检索参数，没有逐字段校验规则，非法值由查询构造
+ * 直接忽略或报错。此类 `<form>` 必须显式标 `data-form-kind="filter"`，扫描跳过其子树。
+ *
+ * 存量只减不增：默认对照 `scripts/form-validation-baseline.json`（随仓库分发）。
  * 新增未接入输入 ⇒ exit 1；基线只允许通过 `--write-baseline` **收缩**（拒绝增长）。
  *
  * 已知盲区（诚实登记）：① 只扫产品面 `src/**`，排除 `src/components/ui/**`（vendor
@@ -31,10 +34,7 @@ import { dirname, join, resolve } from "node:path";
 import { parse } from "vue/compiler-sfc";
 
 const ROOT = resolve(import.meta.dirname, "..");
-const DEFAULT_BASELINE = resolve(
-    ROOT,
-    "../../../internal/A03-xihe/evidence/2026-11-24-form-validation/baseline.json",
-);
+const DEFAULT_BASELINE = resolve(ROOT, "scripts/form-validation-baseline.json");
 const FORM_CONTAINERS = new Set([
     "form",
     "FormRoot",
@@ -53,7 +53,7 @@ const FORM_CONTAINERS = new Set([
 const CONTROLLED_TAGS = new Set(["input", "textarea", "select", "Input", "Textarea", "Select"]);
 const VALIDATOR_IMPORT = /from\s+["'][^"']*lib\/formValidation["']/;
 
-/** 退出判定（task-1080）：扫描集 0 个 .vue 必须 exit 1（「没扫到」不等于绿）。纯函数，供 selftest 反证。 */
+/** 退出判定：扫描集 0 个 .vue 必须 exit 1（「没扫到」不等于绿）。纯函数，供 selftest 反证。 */
 export function verdict(scannedCount) {
     return scannedCount === 0 ? 1 : 0;
 }
@@ -99,6 +99,15 @@ function markerValue(props) {
     return (marker.exp?.content ?? "").replace(/\s+/g, " ").trim() || null;
 }
 
+function isFilterForm(node) {
+    return (node.props ?? []).some(
+        (prop) =>
+            prop.type === 6 &&
+            prop.name === "data-form-kind" &&
+            prop.value?.content === "filter",
+    );
+}
+
 function analyzeSfc(source, file) {
     const parsed = parse(source, { filename: file });
     if (parsed.errors.length > 0) {
@@ -115,6 +124,7 @@ function analyzeSfc(source, file) {
         if (!node || typeof node !== "object") return;
         if (node.type === 1) {
             const tag = node.tag;
+            if (tag === "form" && isFilterForm(node)) return;
             const model = modelExpression(node.props ?? []);
             const inForm = ancestors.some((ancestor) => FORM_CONTAINERS.has(ancestor));
             if (CONTROLLED_TAGS.has(tag) && model && inForm) {
@@ -194,8 +204,6 @@ function compare(sites, baseline) {
 function writeBaseline(path, sites) {
     mkdirSync(dirname(path), { recursive: true });
     const payload = {
-        task: "task-927",
-        generatedAt: "2026-11-24",
         scanner: "packages/ui/scripts/check-form-validation.mjs",
         note: "只减不增：新接入字段后重跑 --write-baseline 收缩；不要手改 key。",
         entries: sites.map((site) => ({
@@ -261,6 +269,16 @@ import { validateField } from "@/lib/formValidation";
             expect: 1,
         },
         {
+            name: "filter form subtree is out of scope",
+            source: `
+<script setup lang="ts"></script>
+<template>
+  <form data-form-kind="filter"><Input v-model="query" /></form>
+  <form><Input v-model="name" /></form>
+</template>`,
+            expect: 1,
+        },
+        {
             name: "uncontrolled select (no v-model) ignored",
             source: `
 <script setup lang="ts"></script>
@@ -284,7 +302,7 @@ import { validateField } from "@/lib/formValidation";
             for (const site of result.violations) console.log(`  ${formatSite(site)}`);
         }
     }
-    // task-1080 空集反证：扫描集 0 个 .vue 必须判红（与「扫到 0 条违规」区分开）
+    // 空集反证：扫描集 0 个 .vue 必须判红（与「扫到 0 条违规」区分开）
     for (const [name, scanned, want] of [
         ["empty 扫描集 ⇒ exit 1", 0, 1],
         ["有 .vue 文件 ⇒ exit 0", 246, 0],
@@ -300,10 +318,10 @@ import { validateField } from "@/lib/formValidation";
 function printHelp() {
     console.log(
         [
-            "check-form-validation.mjs — task-927 form validation adoption gate",
+            "check-form-validation.mjs — form validation adoption gate",
             "",
             "Usage: node scripts/check-form-validation.mjs [options]",
-            "  --baseline <path>   baseline file (default: internal/A03-xihe/evidence/2026-11-24-task-927/baseline.json)",
+            "  --baseline <path>   baseline file (default: scripts/form-validation-baseline.json)",
             "  --write-baseline    shrink/refresh the baseline; refuses to add new sites",
             "  --json              machine-readable output",
             "  --selftest          run in-memory fixture checks",
@@ -341,7 +359,7 @@ function main(argv) {
 
     if (result.files === 0) {
         console.error(
-            "FAIL E_NOTHING_SCANNED: 扫描集 0 个 .vue ⇒ 「什么都没扫到」不等于绿（task-1080 空集守卫）",
+            "FAIL E_NOTHING_SCANNED: 扫描集 0 个 .vue ⇒ 「什么都没扫到」不等于绿（空集守卫）",
         );
         return verdict(result.files);
     }
