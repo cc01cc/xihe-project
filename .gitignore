@@ -127,10 +127,8 @@ packages/ui/usage-line-*.png
 # Keep the deployable Runtime resolver state reproducible
 !packages/runtime/Cargo.lock
 
-# DSH watchdog 命令监管日志（Temp/xh-series-runs），由对话式监管产生，非构建产物
+# 本地运行时临时目录
 /Temp/
-# 运行时截图产物
-packages/ui/e2e/evidence/0702/
 # 门禁 receipt 探针的运行产物
 .tmp-probe/
 

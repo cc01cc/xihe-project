@@ -18,7 +18,7 @@
 - `src/features/workspace/`：Workspace 页面、组件、状态与交互；`src/features/workspace/chat/`：Workspace Chat UI、ChatStore、Session 列表与 Chat SSE composables。
 - `src/components/`、`src/composables/`、`src/stores/`：跨 feature 共享 UI、composables 与状态；`src/types/`：跨层类型；`src/i18n/`：本地化。
 - `src/**/__tests__/`：Vitest 单测；`e2e/mock/`：Mock E2E；`e2e/real/`：真实链路 E2E；`e2e/headed/`：真实有头（单窗口串行）；`e2e/page-objects/`、`e2e/helpers/`、`e2e/fixtures/`：
-  共享 Page Object、辅助与固定数据；`e2e/dual-lane/`、`e2e/scripts/`：双车道编排与脚本；`e2e/assets/`、`e2e/evidence/`、`e2e/test-results/`：素材与产物目录（后两者为产物）。
+  共享 Page Object、辅助与固定数据；`e2e/dual-lane/`、`e2e/scripts/`：双车道编排与脚本；`e2e/assets/`、`e2e/test-results/`：素材与产物目录（后者为产物）。
 - UI 是 XH 唯一 pnpm 包；`pnpm-workspace.yaml`、pnpm 安全策略和唯一 lock 都归本目录。运行 `pnpm install` 或通过 `mise` UI 任务时使用该包根；不要加 `--ignore-workspace`。
 
 Session/ChatRun、Workspace Job、MCP invocation、Agent 可见状态及 UI 交互 / 设计 / 无障碍的目标态见 `../../spec/` 对应 proposed SPEC，不能当作已实现事实；
