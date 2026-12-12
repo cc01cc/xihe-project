@@ -3,12 +3,13 @@
  * Aggregated documentation gate runner (`check:docs`, Wave 1 task-2270).
  * Runs all 7 documentation gates keep-going and aggregates exit codes (2 > 1 > 0).
  *
- * task-2304: the four markdown rules shared with the ONE workspace (tables,
- * emphasis, width, doc-count) are no longer copied here. They delegate to
- * `<ONE>/scripts/*.mjs`, located through the shared git common-dir so the same
- * invocation works from the main checkout and any linked worktree. A03 can be
- * cloned on its own; when the ONE root or the script is absent the gate prints
- * a non-silent skip and does not pretend the rule ran.
+ * task-2304/2313: the four markdown rules shared with the ONE workspace (tables,
+ * emphasis, width) are no longer copied here. They delegate to `onekit check <id>`,
+ * located through the shared git common-dir so the same invocation works from the
+ * main checkout and any linked worktree. `doc-count-claims` is A03-specific and
+ * lives in this package. A03 can be cloned on its own; when the ONE root or the
+ * onekit CLI is absent the gate prints a non-silent skip and does not pretend the
+ * rule ran.
  */
 import { existsSync } from "node:fs";
 import { spawnSync } from "node:child_process";
@@ -21,11 +22,11 @@ interface GateStep {
     name: string;
     summary: string;
     args?: string[];
-    /** Script name under `<ONE>/scripts/`; absent means an A03-local implementation. */
-    oneScript?: string;
+    /** Check id under `<ONE>/packages/onekit`; absent means an A03-local implementation. */
+    oneCheck?: string;
 }
 
-const WIDTH_BASELINE = "packages/xhkit/src/checks/markdown/check-md-width.baseline.json";
+const WIDTH_CONFIG = "packages/xhkit/src/checks/markdown/md-width.config.json";
 
 export const GATES: GateStep[] = [
     {
@@ -40,13 +41,13 @@ export const GATES: GateStep[] = [
     },
     {
         name: "md-tables",
-        oneScript: "check-md-tables.mjs",
-        args: ["--repo-root", A03_ROOT, "--enforce", "docs", "spec"],
+        oneCheck: "md-tables",
+        args: ["--repo-root", A03_ROOT, "docs", "spec"],
         summary: "Markdown table formatting",
     },
     {
         name: "md-emphasis",
-        oneScript: "check-md-emphasis.mjs",
+        oneCheck: "md-emphasis",
         args: ["--repo-root", A03_ROOT, "--no-default", "--path", "docs", "--path", "spec"],
         summary: "Markdown emphasis pairing",
     },
@@ -57,13 +58,13 @@ export const GATES: GateStep[] = [
     },
     {
         name: "md-width",
-        oneScript: "check-md-width.mjs",
-        args: ["--repo=.", "--roots=docs/api/inventory.md", `--baseline=${WIDTH_BASELINE}`],
+        oneCheck: "md-width",
+        args: ["--repo=.", `--config=${WIDTH_CONFIG}`],
         summary: "Markdown line/paragraph display width",
     },
     {
         name: "doc-count-claims",
-        oneScript: "check-doc-count-claims.mjs",
+        args: ["packages/xhkit/src/gates/check-doc-count-claims.mjs"],
         summary: "DEV-038 resource-family count parity",
     },
 ];
@@ -100,16 +101,16 @@ function runOne(gate: GateStep, root: string | null): GateOutcome {
     const started = Date.now();
     let command: string;
     let args: string[];
-    if (gate.oneScript) {
-        const script = root ? path.join(root, "scripts", gate.oneScript) : null;
-        if (!script || !existsSync(script)) {
-            const where = script ?? path.join("one", "scripts", gate.oneScript);
-            process.stderr.write(`[check:docs] ${gate.name}: skipped — ONE workspace script not found at ${where}\n`);
+    if (gate.oneCheck) {
+        const cli = root ? path.join(root, "packages", "onekit", "src", "cli.mts") : null;
+        if (!cli || !existsSync(cli)) {
+            const where = cli ?? path.join("one", "packages", "onekit", "src", "cli.mts");
+            process.stderr.write(`[check:docs] ${gate.name}: skipped — ONE workspace onekit CLI not found at ${where}\n`);
             process.stderr.write("[check:docs] this gate belongs to the ONE workspace; A03 runs standalone without it.\n");
             return { name: gate.name, exit: 0, elapsedMs: 0, summary: gate.summary, skipped: true };
         }
-        command = script;
-        args = gate.args ?? [];
+        command = cli;
+        args = ["check", gate.oneCheck, ...(gate.args ?? [])];
     } else {
         command = path.join(A03_ROOT, gate.args?.[0] ?? "");
         args = gate.args?.slice(1) ?? [];

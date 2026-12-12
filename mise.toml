@@ -64,7 +64,7 @@ run = "node packages/xhkit/src/cli.mts dev runtime"
 run = "node packages/xhkit/src/cli.mts dev ui"
 
 [tasks."check:runtime-target"]
-run = "node packages/xhkit/src/gates/check-runtime-target.mts"
+run = "node packages/xhkit/src/cli.mts gate run check:runtime-target"
 
 [tasks.xihe]
 run = "node packages/xihe-cli/bin.mjs"
@@ -136,17 +136,16 @@ run = "node ../../packages/xhkit/src/cp-test-run.mts"
 dir = "packages/control-plane"
 
 [tasks."test:cp:executed"]
-run = "node ../../packages/xhkit/src/gates/check-test-executed.mts"
-dir = "packages/control-plane"
+run = "node packages/xhkit/src/cli.mts gate run check:cp-test-executed"
 
 [tasks."test:cp:baseline"]
-run = "node packages/xhkit/src/gates/check-cp-baseline.mts"
+run = "node packages/xhkit/src/cli.mts gate run check:cp-baseline"
 
 [tasks."test:budget"]
-run = "node packages/xhkit/src/gates/check-test-budget.mts"
+run = "node packages/xhkit/src/cli.mts gate run check:test-budget"
 
 [tasks."test:budget:require"]
-run = "node packages/xhkit/src/gates/check-test-budget.mts --require-artifacts"
+run = "node packages/xhkit/src/cli.mts gate run check:test-budget-require"
 
 [tasks."test:cp:migration"]
 run = "node packages/xhkit/src/run-migration-tests.mts"
@@ -186,28 +185,28 @@ run = "node --test \"packages/xihe-cli/__tests__/**/*.test.mjs\""
 run = "pnpm --dir packages/xhkit test"
 
 [tasks.lint]
-run = "node packages/xhkit/src/cli.mts gate run lint:ui lint:agent lint:cp lint:runtime lint:scripts"
+run = "node packages/xhkit/src/cli.mts gate run lint"
 
 [tasks.validate]
 run = "node packages/xhkit/src/cli.mts gate run --all"
 
 [tasks."validate:ci"]
-run = "node packages/xhkit/src/cli.mts gate run check:docs check:ui-hygiene lint:e2e check:arch-ci"
+run = "node packages/xhkit/src/cli.mts gate run check:ci"
 
 [tasks."validate:full"]
 depends = ["validate", "validate:ci", "test:runtime", "test:integration"]
 
 [tasks."check:docs"]
-run = "node packages/xhkit/src/gates/run-docs-gates.mts"
+run = "node packages/xhkit/src/cli.mts gate run check:docs"
 
 [tasks."check:ui-hygiene"]
-run = "node packages/xhkit/src/gates/run-ui-hygiene-gates.mts"
+run = "node packages/xhkit/src/cli.mts gate run check:ui-hygiene"
 
 [tasks."check:arch-ci"]
-run = "node packages/xhkit/src/gates/run-arch-ci-gates.mts"
+run = "node packages/xhkit/src/cli.mts gate run check:arch-ci"
 
 [tasks."check:openapi"]
-run = "node packages/xhkit/src/gates/validate-openapi.mts"
+run = "node packages/xhkit/src/cli.mts gate run check:openapi"
 
 [tasks.typecheck]
 depends = ["typecheck:ui", "typecheck:xhkit"]
