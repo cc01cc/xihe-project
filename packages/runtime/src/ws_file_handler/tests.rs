@@ -13,3 +13,4 @@ use xihe_runtime::hydrate::{ExecutionSpecClient, WorkspaceEnsurer};
 use xihe_runtime::workspace::WorkspaceManager;
 
 include!("tests_handlers.rs");
+include!("tests_handlers_b.rs");

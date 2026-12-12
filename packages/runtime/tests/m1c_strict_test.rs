@@ -5,11 +5,7 @@ use xihe_runtime::workspace::WorkspaceManager;
 #[tokio::test]
 async fn test_strict_isolation_probes_pass() {
     let dir = TempDir::new().unwrap();
-    let ws_path = dir
-        .path()
-        .join("ws_strict")
-        .to_string_lossy()
-        .to_string();
+    let ws_path = dir.path().join("ws_strict").to_string_lossy().to_string();
     let ws_id = format!("strict-{}", uuid::Uuid::new_v4());
     let mut mgr = WorkspaceManager::new();
     let state = mgr
@@ -45,11 +41,7 @@ async fn test_strict_isolation_probes_pass() {
 #[tokio::test]
 async fn test_coding_does_not_run_strict_probes() {
     let dir = TempDir::new().unwrap();
-    let ws_path = dir
-        .path()
-        .join("ws_coding")
-        .to_string_lossy()
-        .to_string();
+    let ws_path = dir.path().join("ws_coding").to_string_lossy().to_string();
     let ws_id = format!("coding-{}", uuid::Uuid::new_v4());
     let mut mgr = WorkspaceManager::new();
     let state = mgr

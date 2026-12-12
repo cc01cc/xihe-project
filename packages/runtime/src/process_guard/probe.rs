@@ -5,7 +5,7 @@ use super::*;
 
 #[cfg(windows)]
 #[derive(Debug)]
-pub(super) enum MxcProbeCommandFailure {
+pub(crate) enum MxcProbeCommandFailure {
     Spawn(String),
     TimedOut,
 }
@@ -14,7 +14,7 @@ pub(super) enum MxcProbeCommandFailure {
 /// matters because dropping the timeout future must not leave a probe running
 /// after we already answered CP "unavailable".
 #[cfg(windows)]
-pub(super) async fn run_mxc_probe_command(
+pub(crate) async fn run_mxc_probe_command(
     executable: &str,
     args: &[&str],
     timeout: Duration,
@@ -29,7 +29,7 @@ pub(super) async fn run_mxc_probe_command(
     }
 }
 
-pub(super) async fn probe_mxc() -> Result<BackendCapabilitySnapshot> {
+pub(crate) async fn probe_mxc() -> Result<BackendCapabilitySnapshot> {
     #[cfg(not(windows))]
     {
         return Ok(BackendCapabilitySnapshot::unavailable(

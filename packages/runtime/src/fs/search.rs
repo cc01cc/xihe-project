@@ -210,7 +210,10 @@ pub fn search_files(
 /// ignored area" for the common case, and claiming per-nested-file fidelity
 /// would require a matcher stack the walker does not expose. This is a known,
 /// stated approximation — it can under-report, never over-report.
-fn count_ignored_surface(full_path: &Path, ws_str: &str) -> (usize, Vec<FileSearchIgnoredRule>) {
+pub(crate) fn count_ignored_surface(
+    full_path: &Path,
+    ws_str: &str,
+) -> (usize, Vec<FileSearchIgnoredRule>) {
     let mut builder = ignore::gitignore::GitignoreBuilder::new(full_path);
     let mut loaded = false;
     for candidate in [

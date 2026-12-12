@@ -17,14 +17,14 @@ use tokio::sync::Mutex;
 use tokio::task::JoinHandle;
 
 #[test]
-fn overflow_event_uses_reason_not_snapshot_version() {
+pub(crate) fn overflow_event_uses_reason_not_snapshot_version() {
     let payload = snapshot_required_payload();
     assert_eq!(payload["kind"], "snapshot_required");
     assert_eq!(payload["reason"], "overflow");
     assert!(payload.get("snapshotVersion").is_none());
 }
 
-fn roots() -> Vec<(String, PathBuf)> {
+pub(crate) fn roots() -> Vec<(String, PathBuf)> {
     vec![
         ("ws-1".to_string(), PathBuf::from("H:/ws/primary")),
         (
@@ -37,7 +37,7 @@ fn roots() -> Vec<(String, PathBuf)> {
 /// An event under the nested declared root is attributed to
 /// that root, and the emitted path is relative to it — not to the primary root.
 #[test]
-fn deepest_declared_root_wins_for_a_nested_path() {
+pub(crate) fn deepest_declared_root_wins_for_a_nested_path() {
     let attributed = deepest_declared_root(&roots(), "H:/ws/primary/vendor/lib/src/a.rs").unwrap();
     assert_eq!(attributed.0, "root-b");
     assert_eq!(attributed.1, "src/a.rs");
@@ -45,7 +45,7 @@ fn deepest_declared_root_wins_for_a_nested_path() {
 
 /// A path only under the primary root keeps the primary attribution.
 #[test]
-fn primary_root_keeps_paths_outside_nested_roots() {
+pub(crate) fn primary_root_keeps_paths_outside_nested_roots() {
     let attributed = deepest_declared_root(&roots(), "H:/ws/primary/src/main.ts").unwrap();
     assert_eq!(attributed.0, "ws-1");
     assert_eq!(attributed.1, "src/main.ts");
@@ -53,7 +53,7 @@ fn primary_root_keeps_paths_outside_nested_roots() {
 
 /// Windows canonicalize prefixes `\\?\`; comparison must not depend on it.
 #[test]
-fn normalized_paths_strip_the_windows_extended_prefix() {
+pub(crate) fn normalized_paths_strip_the_windows_extended_prefix() {
     assert_eq!(
         normalized_host_path(Path::new(r"\\?\H:\ws\primary\a.txt")),
         "H:/ws/primary/a.txt"
@@ -62,7 +62,7 @@ fn normalized_paths_strip_the_windows_extended_prefix() {
 
 /// Sibling-prefix must not be treated as containment (`/a/bc` is not inside `/a/b`).
 #[test]
-fn path_relative_to_requires_a_segment_boundary() {
+pub(crate) fn path_relative_to_requires_a_segment_boundary() {
     assert!(path_relative_to("H:/ws/primary", "H:/ws/primary-b/a.txt").is_none());
     assert_eq!(
         path_relative_to("H:/ws/primary", "H:/ws/primary/a.txt").as_deref(),
@@ -73,13 +73,13 @@ fn path_relative_to_requires_a_segment_boundary() {
 /// Out-of-tree paths get no attribution, so the caller falls back (and otherwise
 /// drops the event) instead of inventing a root.
 #[test]
-fn unrelated_paths_have_no_declared_root() {
+pub(crate) fn unrelated_paths_have_no_declared_root() {
     assert!(deepest_declared_root(&roots(), "H:/elsewhere/a.txt").is_none());
     assert!(deepest_declared_root(&[], "H:/ws/primary/a.txt").is_none());
 }
 
 #[tokio::test]
-async fn spool_restart_restores_the_same_source_event_id() {
+pub(crate) async fn spool_restart_restores_the_same_source_event_id() {
     let directory = tempfile::tempdir().expect("temporary spool root");
     let spool_path = directory.path().join("workspace-events");
     let spool = WorkspaceEventSpool::new(spool_path.clone(), 8);
@@ -96,7 +96,7 @@ async fn spool_restart_restores_the_same_source_event_id() {
 }
 
 #[tokio::test]
-async fn server_500_retries_the_same_id_and_2xx_removes_the_spool_row() {
+pub(crate) async fn server_500_retries_the_same_id_and_2xx_removes_the_spool_row() {
     let cp = CapturedCp::start(vec![
         StatusCode::INTERNAL_SERVER_ERROR,
         StatusCode::ACCEPTED,
@@ -134,7 +134,7 @@ async fn server_500_retries_the_same_id_and_2xx_removes_the_spool_row() {
 }
 
 #[tokio::test]
-async fn spool_overflow_emits_only_snapshot_required() {
+pub(crate) async fn spool_overflow_emits_only_snapshot_required() {
     let cp = CapturedCp::start(vec![
         StatusCode::INTERNAL_SERVER_ERROR,
         StatusCode::ACCEPTED,
@@ -174,7 +174,7 @@ async fn spool_overflow_emits_only_snapshot_required() {
 }
 
 #[tokio::test]
-async fn client_error_is_an_explicit_dead_letter_and_is_discarded() {
+pub(crate) async fn client_error_is_an_explicit_dead_letter_and_is_discarded() {
     let cp = CapturedCp::start(vec![StatusCode::BAD_REQUEST]).await;
     let directory = tempfile::tempdir().expect("temporary spool root");
     let spool = WorkspaceEventSpool::new(directory.path().join("spool"), 8);
@@ -190,12 +190,12 @@ async fn client_error_is_an_explicit_dead_letter_and_is_discarded() {
 }
 
 #[derive(Clone)]
-struct StubState {
+pub(crate) struct StubState {
     statuses: Arc<Mutex<VecDeque<StatusCode>>>,
     bodies: Arc<Mutex<Vec<Value>>>,
 }
 
-struct CapturedCp {
+pub(crate) struct CapturedCp {
     endpoint: WorkspaceEventEndpoint,
     state: StubState,
     task: JoinHandle<()>,
@@ -243,7 +243,10 @@ impl Drop for CapturedCp {
     }
 }
 
-async fn stub_publish(State(state): State<StubState>, Json(body): Json<Value>) -> StatusCode {
+pub(crate) async fn stub_publish(
+    State(state): State<StubState>,
+    Json(body): Json<Value>,
+) -> StatusCode {
     state.bodies.lock().await.push(body);
     state
         .statuses

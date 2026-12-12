@@ -237,7 +237,7 @@ pub async fn edit_file_checked(
     })
 }
 
-fn normalize_expected_sha256(expected_sha256: Option<&str>) -> Result<Option<String>> {
+pub(crate) fn normalize_expected_sha256(expected_sha256: Option<&str>) -> Result<Option<String>> {
     let Some(raw) = expected_sha256 else {
         return Ok(None);
     };
@@ -253,7 +253,7 @@ fn normalize_expected_sha256(expected_sha256: Option<&str>) -> Result<Option<Str
     Ok(Some(value.to_ascii_lowercase()))
 }
 
-async fn verify_expected_sha256(
+pub(crate) async fn verify_expected_sha256(
     display_path: &str,
     full_path: &std::path::Path,
     expected_sha256: Option<&str>,

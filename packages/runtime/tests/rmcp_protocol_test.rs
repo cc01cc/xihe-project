@@ -584,11 +584,7 @@ async fn undeclared_capabilities_are_rejected_while_declared_tools_stay_usable()
         (4, "prompts/list", json!({})),
         (5, "resources/list", json!({})),
         (6, "prompts/get", json!({"name": "absent-prompt"})),
-        (
-            7,
-            "resources/read",
-            json!({"uri": "file:///absent.txt"}),
-        ),
+        (7, "resources/read", json!({"uri": "file:///absent.txt"})),
     ];
     for (id, method, params) in negatives {
         let rejected = harness.rpc(id, method, params, Some(&session)).await;

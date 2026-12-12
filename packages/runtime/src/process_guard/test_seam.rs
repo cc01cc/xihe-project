@@ -7,7 +7,7 @@ static INJECTED: Mutex<Option<RuntimeError>> = Mutex::new(None);
 static TAKEN: AtomicUsize = AtomicUsize::new(0);
 
 /// Clears the slot when the test ends, so leakage is bounded to a single test.
-pub(super) struct Injection;
+pub(crate) struct Injection;
 
 impl Drop for Injection {
     fn drop(&mut self) {
@@ -15,13 +15,13 @@ impl Drop for Injection {
     }
 }
 
-pub(super) fn inject(error: RuntimeError) -> Injection {
+pub(crate) fn inject(error: RuntimeError) -> Injection {
     *INJECTED.lock().unwrap_or_else(PoisonError::into_inner) = Some(error);
     Injection
 }
 
 /// Consumes the injected error; `None` afterwards, so at most one caller can be affected.
-pub(super) fn take() -> Option<RuntimeError> {
+pub(crate) fn take() -> Option<RuntimeError> {
     let injected = INJECTED
         .lock()
         .unwrap_or_else(PoisonError::into_inner)
@@ -35,6 +35,6 @@ pub(super) fn take() -> Option<RuntimeError> {
 /// How many injections actually fired. A test asserting "the original error survived" must also
 /// assert this is exactly 1 -- an un-fired seam would otherwise read as green: "did not reach it"
 /// and "reached it and it worked" look identical.
-pub(super) fn take_count() -> usize {
+pub(crate) fn take_count() -> usize {
     TAKEN.load(Ordering::SeqCst)
 }

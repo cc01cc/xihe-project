@@ -250,7 +250,7 @@ pub(crate) fn utf8_safe_chunk(
 }
 #[path = "container_runtime/exec.rs"]
 mod exec;
-#[path = "container_runtime/jobs.rs"]
+#[path = "container_runtime/jobs/mod.rs"]
 mod jobs;
 #[path = "container_runtime/oneshot.rs"]
 mod oneshot;

@@ -150,6 +150,10 @@ async fn runner_answers_requests_and_survives_a_method_error() {
 
 #[tokio::test]
 #[allow(unsafe_code)]
+#[expect(
+    clippy::await_holding_lock,
+    reason = "Env isolation must span the whole async test body: the lock serializes process-wide env mutation read by the spawned child, so it cannot be released before later awaits."
+)]
 async fn parent_environment_is_not_inherited_but_spec_env_is() {
     static ENV_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
     let _guard = ENV_LOCK.lock().expect("env lock");

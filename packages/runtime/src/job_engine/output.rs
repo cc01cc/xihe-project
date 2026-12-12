@@ -170,4 +170,3 @@ fn utf8_rune_len(lead: u8) -> usize {
 fn is_boundary_byte(byte: u8) -> bool {
     (byte & 0xC0) != 0x80
 }
-

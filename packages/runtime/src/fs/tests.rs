@@ -9,7 +9,7 @@ include!("tests_ops.rs");
 include!("tests_io.rs");
 
 #[test]
-fn watch_event_config_matches_notify_v8_event_set() {
+pub(crate) fn watch_event_config_matches_notify_v8_event_set() {
     let expected = notify::EventKindMask::CORE
         | notify::EventKindMask::ACCESS_OPEN
         | notify::EventKindMask::ACCESS_CLOSE;
@@ -21,7 +21,7 @@ fn watch_event_config_matches_notify_v8_event_set() {
 }
 
 #[test]
-fn watch_directory_reports_create_modify_remove_event_kinds() {
+pub(crate) fn watch_directory_reports_create_modify_remove_event_kinds() {
     let dir = tempfile::tempdir().expect("temp dir");
     let root = dir.path().to_path_buf();
     let writer_root = root.clone();

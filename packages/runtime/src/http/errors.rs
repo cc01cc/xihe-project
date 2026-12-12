@@ -192,20 +192,6 @@ fn workspace_id_from_path(path: &str) -> Option<String> {
     parts.get(marker + 1).map(|value| (*value).to_string())
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn file_conflict_maps_to_409_file_conflict() {
-        let error = RuntimeError::FileConflict {
-            path: "guarded.txt".to_string(),
-        };
-        assert_eq!(runtime_error_status(&error), StatusCode::CONFLICT);
-        assert_eq!(runtime_error_code(&error), "FILE_CONFLICT");
-    }
-}
-
 fn run_lease_problem(error: xihe_runtime::run_lease::LeaseError) -> Response {
     let status = if error.is_scope_denied() {
         StatusCode::FORBIDDEN
@@ -226,4 +212,18 @@ fn run_lease_problem(error: xihe_runtime::run_lease::LeaseError) -> Response {
         })),
     )
         .into_response()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn file_conflict_maps_to_409_file_conflict() {
+        let error = RuntimeError::FileConflict {
+            path: "guarded.txt".to_string(),
+        };
+        assert_eq!(runtime_error_status(&error), StatusCode::CONFLICT);
+        assert_eq!(runtime_error_code(&error), "FILE_CONFLICT");
+    }
 }

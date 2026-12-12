@@ -143,6 +143,10 @@ async fn call(
 
 #[tokio::test]
 #[allow(unsafe_code)]
+#[expect(
+    clippy::await_holding_lock,
+    reason = "Env isolation must span the whole async test body: the lock serializes process-wide env mutation read by the spawned child, so it cannot be released before later awaits."
+)]
 async fn windows_mxc_stdio_child_is_a_host_child_with_os_pipes_and_filtered_env() {
     static ENV_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
     let _guard = ENV_LOCK.lock().expect("env lock");

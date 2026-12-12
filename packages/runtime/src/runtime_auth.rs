@@ -67,7 +67,10 @@ pub fn credential_violations(lookup: &dyn Fn(&str) -> Option<String>) -> Vec<Str
     let inbound = lookup(INBOUND_ENV).unwrap_or_default().trim().to_string();
     let service = lookup(SERVICE_ENV).unwrap_or_default().trim().to_string();
     let mut violations = Vec::new();
-    for (key, value) in [(INBOUND_ENV, inbound.as_str()), (SERVICE_ENV, service.as_str())] {
+    for (key, value) in [
+        (INBOUND_ENV, inbound.as_str()),
+        (SERVICE_ENV, service.as_str()),
+    ] {
         if value.is_empty() {
             violations.push(format!("{key}: required in every environment"));
         } else if value == PUBLIC_DEV_TOKEN {

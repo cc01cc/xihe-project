@@ -6,7 +6,7 @@
 
 use super::*;
 
-pub(super) async fn probe_mxc() -> Result<BackendCapabilitySnapshot> {
+pub(crate) async fn probe_mxc() -> Result<BackendCapabilitySnapshot> {
     Ok(BackendCapabilitySnapshot::unavailable(
         "windows-mxc",
         "builtin",

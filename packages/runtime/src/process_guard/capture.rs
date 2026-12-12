@@ -5,7 +5,7 @@ use std::time::Duration;
 use super::{DEFAULT_OUTPUT_CAP_BYTES, RuntimeError};
 use crate::error::Result;
 
-pub(super) fn read_capped_blocking<R: std::io::Read>(mut reader: R, cap: usize) -> (Vec<u8>, bool) {
+pub(crate) fn read_capped_blocking<R: std::io::Read>(mut reader: R, cap: usize) -> (Vec<u8>, bool) {
     let mut collected: Vec<u8> = Vec::with_capacity(cap.min(16 * 1024));
     let mut buffer = [0u8; 16 * 1024];
     let mut truncated = false;
@@ -34,18 +34,18 @@ pub(super) fn read_capped_blocking<R: std::io::Read>(mut reader: R, cap: usize) 
 }
 
 #[cfg_attr(not(windows), allow(dead_code))]
-pub(super) struct CappedCapture {
-    pub(super) exit_code: Option<i32>,
-    pub(super) stdout: String,
-    pub(super) stderr: String,
-    pub(super) stdout_truncated: bool,
-    pub(super) stderr_truncated: bool,
+pub(crate) struct CappedCapture {
+    pub(crate) exit_code: Option<i32>,
+    pub(crate) stdout: String,
+    pub(crate) stderr: String,
+    pub(crate) stdout_truncated: bool,
+    pub(crate) stderr_truncated: bool,
 }
 
 #[cfg_attr(not(windows), allow(dead_code))]
 /// Waits for the child with a deadline while capturing both streams under a
 /// per-stream cap; the remainder is drained (never buffered) and flagged.
-pub(super) async fn capture_capped(
+pub(crate) async fn capture_capped(
     child: &mut tokio::process::Child,
     timeout_ms: u64,
     output_limit_bytes: Option<u64>,
