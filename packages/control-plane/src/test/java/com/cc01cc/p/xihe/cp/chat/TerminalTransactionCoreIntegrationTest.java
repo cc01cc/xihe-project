@@ -54,9 +54,9 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
 
 /**
- * PLAN-0464 T1.2/T1.3/T2.1: the terminal transaction's durable faces are the
+ * The terminal transaction's durable faces are the
  * ChatRun row, its {@code chat_run_history} row, the child waiting link and the
- * Inbox notice — the Operation settlement face is gone.
+ * Inbox notice; there is no Operation settlement face.
  */
 class TerminalTransactionCoreIntegrationTest extends AbstractIntegrationTest {
     @Autowired private UserRepository userRepository;

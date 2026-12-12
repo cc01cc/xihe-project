@@ -43,10 +43,10 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * task-188 J3: the create projection's timestamps are the ones PostgreSQL actually stored.
+ * The create projection's timestamps are the ones PostgreSQL actually stored.
  *
  * <p>Real PostgreSQL lane, real {@link TeamTaskService}, real row: the defect this class guards
- * against was a null {@code createdAt} on the in-memory row the service projects — invisible to a
+ * against is a null {@code createdAt} on the in-memory row the service projects — invisible to a
  * mock repository (no {@code @PrePersist} runs there) and invisible to a flush-first assertion.
  * Here the returned instant is compared with {@code team_tasks.created_at} read back over JDBC,
  * within a one-second tolerance (the JVM and the database clock are two sources).</p>
@@ -57,7 +57,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * of that path — principal grants, the workspace-agent binding snapshot, each session's snapshot —
  * must hold {@code TEAM_TASK_MANAGE}. A hand-saved user with a workspace role therefore gets
  * "an explicit TEAM_TASK_MANAGE grant is required"; the shape below is what the product's own spawn
- * path writes (see {@code chat/AgentSpawnPrincipalContractTest.java:943-972}).</p>
+ * path writes.</p>
  */
 class TeamTaskCreatePersistenceTest extends AbstractReusableIntegrationTest {
 
@@ -143,7 +143,7 @@ class TeamTaskCreatePersistenceTest extends AbstractReusableIntegrationTest {
         bindAgentDoor();
 
         Session root = saveSession(null, null, "board root");
-        // V40's ck_sessions_provenance_shape wants all three provenance fields plus the kind:
+        // ck_sessions_provenance_shape wants all three provenance fields plus the kind:
         // a spawn session needs a real parent run row, exactly like the product's spawn path.
         String parentRunId = saveRun(root);
         Session child = saveSession(root.getId(), parentRunId, "board child");

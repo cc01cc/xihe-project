@@ -30,7 +30,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.when;
 
 /**
- * PLAN-0624 M4 (D24-10/15): the serial fan-out — order, @all expansion, terminal-driven
+ * The serial fan-out — order, @all expansion, terminal-driven
  * continuation and the bounded wait (Q3 超时 failed 续行).
  */
 class WakeFanOutServiceTest {
@@ -101,7 +101,7 @@ class WakeFanOutServiceTest {
 
         fanOut.fanOut(SESSION_ID, "ws-1", "owner-1", ROOT_RUN.toString(), "@Ann @John", roster());
 
-        // PLAN-0648 task-34: dispatching never waits for the previous recipient's run — the wait is an
+        // Dispatching never waits for the previous recipient's run — the wait is an
         // observation on its own thread, so both recipients fire even though the first run is slow.
         verify(dispatch, timeout(2000)).fire(eq(ANN), eq("mention"), anyString(), eq(SESSION_ID),
                 isNull(), anyString());
@@ -149,7 +149,7 @@ class WakeFanOutServiceTest {
         assertEquals(1, stats.dropped());
         assertEquals(0, stats.deferred());
     }
-    // ── PLAN-0648 task-34: every enqueued round must reach a terminal outcome ─────────────
+    // ── every enqueued round must reach a terminal outcome ─────────────────────────────────
 
     @Test
     void consecutiveRoundsDrainIndependentlyEvenWhenTheFirstRunNeverFinishes() {
@@ -210,7 +210,7 @@ class WakeFanOutServiceTest {
 
     @Test
     void aFailingRecipientStillKeepsEveryOtherRecipientAndTheCcObserversDelivered() {
-        // PLAN-0660 T2.3 (I3): one recipient blowing up must not end the round, and the cc observers
+        // One recipient blowing up must not end the round, and the cc observers
         // must still be notified. Assertions: later recipients still fire, the observer's durable
         // notify row is written exactly once per observer (notifyObserver is private — the append is
         // its first observable effect), and the round counters stay balanced.
@@ -266,15 +266,15 @@ class WakeFanOutServiceTest {
                 eq("wake:mention:" + nextRoot), eq(SESSION_ID), isNull(), anyString());
     }
 
-    // ---------------- task-40 S3 (D-1884 / D-1885): the agent round and the explicit CC half
+    // ---------------- the agent round and the explicit CC half
 
     /**
-     * N3/N5: the coordinates of an agent-initiated hand-off. triggerSource "chain" is what Q1 chose
-     * over a migration; the audit label "to" and the round prefix "wake:to:agent:" are what a reader
-     * of the durable rows joins to tell the agent round apart; and parentRunId MUST be the calling
-     * run — the duplicate-hop gate in WakeDispatchService.refuseBrokenChain only exists when a parent
-     * is present, so a NULL parent here would silently allow one run to wake the same participant
-     * twice.
+     * The coordinates of an agent-initiated hand-off. triggerSource "chain" is the frozen
+     * value (not a migration), the audit label "to" and the round prefix "wake:to:agent:" are
+     * what a reader of the durable rows joins to tell the agent round apart; and parentRunId
+     * MUST be the calling run — the duplicate-hop gate in WakeDispatchService.refuseBrokenChain
+     * only exists when a parent is present, so a NULL parent here would silently allow one run
+     * to wake the same participant twice.
      */
     @Test
     void agentRoundFiresChainSourceWithCallingParentAndToLabel() {

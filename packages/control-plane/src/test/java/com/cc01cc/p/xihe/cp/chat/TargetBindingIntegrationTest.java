@@ -36,7 +36,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * task-2209: explicit TO target binding.
+ * Explicit TO target binding.
  *
  * <p>Three states share one contract: the Session is created without a fake binding; an explicit
  * TO target resolves its OWN model; a target without a usable connection fails with that target's

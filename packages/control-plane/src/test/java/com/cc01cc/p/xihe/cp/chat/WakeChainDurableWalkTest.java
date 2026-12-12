@@ -38,14 +38,14 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * PLAN-0630 M2 (T2.6): the durable wake edge lands on the run row — real PostgreSQL, real
+ * The durable wake edge lands on the run row — real PostgreSQL, real
  * submission state machine.
  *
  * <p>The column contract per trigger source: a {@code chain}/{@code judge} wake run remembers which
  * run woke it ({@code parent_run_id} = the causal parent, written in the same transaction as the run
  * row); a {@code schedule}/user run stays a root (NULL); a {@code spawn} row never writes the wake
  * edge — its parent already lives on {@code waiting_on_run_id}, and writing both would be a second
- * source of truth (D30-01). M3 extends this class with the durable depth walk; the column pins are
+ * source of truth. The durable depth walk continues in this class; the column pins are
  * its fixture.</p>
  */
 class WakeChainDurableWalkTest extends AbstractReusableIntegrationTest {
@@ -225,10 +225,10 @@ class WakeChainDurableWalkTest extends AbstractReusableIntegrationTest {
         assertEquals(parentRunId, reloaded.getWaitingOnRunId());
     }
 
-    // ------------------------------------------------------------------ M3 (T3.4) two readings, two ceilings
+    // ------------------------------------------------------------------ two readings, two ceilings
 
     /**
-     * T3.4 wake-only reading: with {@code wakeChainMaxDepth=1} the hop out of a depth-1 run refuses
+     * Wake-only reading: with {@code wakeChainMaxDepth=1} the hop out of a depth-1 run refuses
      * with {@code depth_exceeded} and creates no run — spawn depth 0 is inside the delegation
      * ceiling, so this refusal is purely the wake chain's own gate.
      */
@@ -265,7 +265,7 @@ class WakeChainDurableWalkTest extends AbstractReusableIntegrationTest {
     }
 
     /**
-     * T3.4 spawn-only reading: a run inside a two-spawn-deep session wakes at wakeDepth 3 (inside
+     * Spawn-only reading: a run inside a two-spawn-deep session wakes at wakeDepth 3 (inside
      * the default wake ceiling) but spawnDepth 2; with {@code delegationMaxDepthCeiling=1} the SAME
      * effective limit the spawn gate enforces refuses with {@code delegation_limit_exceeded}.
      */
@@ -298,7 +298,7 @@ class WakeChainDurableWalkTest extends AbstractReusableIntegrationTest {
                 "the wake ceiling (3) is not touched — only the spawn reading refuses: " + payload);
     }
 
-    /** T3.4 priority: both readings over their ceilings refuse with the wake-depth reason first. */
+    /** Priority: both readings over their ceilings refuse with the wake-depth reason first. */
     @Test
     void bothCeilingsBreachedWakeDepthReasonWins() {
         ensureWorkspace();
@@ -352,10 +352,10 @@ class WakeChainDurableWalkTest extends AbstractReusableIntegrationTest {
     }
 
     /**
-     * Marks a fixture principal as one that may receive delegation-derived runs (task-86): the tool
+     * Marks a fixture principal as one that may receive delegation-derived runs: the tool
      * surface of such a run comes from the WOKEN principal's own
      * {@code context_policy->>'derivedRunToolMode'}, and a missing key is a refusal
-     * ({@code derived_tool_surface_no_key}), not a default. Fixture-only change (task-203 J1).
+     * ({@code derived_tool_surface_no_key}), not a default; the rule itself lives in product code.
      */
     private AgentPrincipal withDerivedRunSurface(AgentPrincipal principal) {
         var policy = objectMapper.createObjectNode();
@@ -366,7 +366,7 @@ class WakeChainDurableWalkTest extends AbstractReusableIntegrationTest {
 
     /**
      * Renders a wake result for assertion messages so a refusal carries its reason
-     * ({@code refused|derived_tool_surface_no_key}, …) instead of a bare boolean (task-203 J2).
+     * ({@code refused|derived_tool_surface_no_key}, …) instead of a bare boolean.
      */
     private static String describe(WakeDispatchService.WakeFireResult result) {
         return result == null ? "null"
@@ -385,7 +385,7 @@ class WakeChainDurableWalkTest extends AbstractReusableIntegrationTest {
         return saved;
     }
 
-    /** A spawn child session: same principal as the parent (design §5.1), V40 provenance set. */
+    /** A spawn child session: same principal as the parent, provenance fields set. */
     private Session spawnSessionOf(Session parent, String title, UUID spawnedFromRunId) {
         Session session = new Session(workspaceId, userId, title + " " + UUID.randomUUID());
         session.setId(UUID.randomUUID());

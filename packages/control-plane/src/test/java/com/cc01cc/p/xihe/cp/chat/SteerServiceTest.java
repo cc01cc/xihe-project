@@ -30,9 +30,9 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * task-188 MVP⑤ S3: the steer channel.
+ * The steer channel.
  *
- * <p>Pins what a second queue would have silently lost: the Lead gate is a RELATIONSHIP (root
+ * <p>Pins what a second queue would silently lose: the gate is a RELATIONSHIP (root
  * ownership, not a role name), the attribution is stamped IN THE SAME transaction as the enqueue
  * (never observable as "queued without attribution"), an idempotent replay does NOT re-stamp, and
  * cross-tenant probing answers 404 rather than 403 (steering must not be an existence oracle).</p>
@@ -201,7 +201,7 @@ class SteerServiceTest {
     void authorizationRunsBeforeTheQueueRulesSoErrorsAreNotABusyOracle() {
         // Ordering invariant: an unauthorized caller must NOT be able to tell "this child is
         // full" from "this child is idle" via the error code. The queue would answer
-        // FOLLOW_UP_QUEUE_FULL here; the Lead gate must fire first and answer STEER_FORBIDDEN.
+        // FOLLOW_UP_QUEUE_FULL here; the steer gate must fire first and answer STEER_FORBIDDEN.
         tenant(OTHER_USER, WS);
         when(queue.enqueue(anyString(), anyString(), anyString(), anyString(), any()))
                 .thenThrow(new CpApiException(HttpStatus.CONFLICT, "FOLLOW_UP_QUEUE_FULL", "full"));
@@ -245,7 +245,7 @@ class SteerServiceTest {
 
     @Test
     void theQueueRulesPassThroughUntouched() {
-        // Capacity / availability / key reuse belong to the V49 queue; the steer channel must not
+        // Capacity / availability / key reuse belong to the follow-up queue; the steer channel must not
         // reinterpret them into steer-specific codes (a second vocabulary would drift).
         tenant(USER, WS);
         CpApiException full = new CpApiException(HttpStatus.CONFLICT, "FOLLOW_UP_QUEUE_FULL", "full");

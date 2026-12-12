@@ -46,7 +46,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * PLAN-0660 M5-B / T5.9: the question state machine against <b>real PostgreSQL</b>.
+ * The question state machine against <b>real PostgreSQL</b>.
  *
  * <p>What a mock cannot prove and this class can:</p>
  * <ul>
@@ -57,7 +57,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  *   <li>the run row lock makes the two-table "one pending human interaction" gate atomic against a
  *       real {@code approval_requests} row;</li>
  *   <li>terminal cleanup is idempotent and can never overwrite an {@code answered} row.</li>
- *   <li>a callback the Agent refuses leaves the question <b>pending</b> (T5.12 fail-closed: no
+ *   <li>a callback the Agent refuses leaves the question <b>pending</b> (fail-closed: no
  *       fabricated {@code answered}, and a later retry can still deliver).</li>
  * </ul>
  */
@@ -181,7 +181,7 @@ class UserQuestionServiceIntegrationTest extends AbstractIntegrationTest {
     }
 
     /**
-     * V13 / PLAN-0660 audit P1: the deadline must be visible <b>before</b> somebody clicks answer.
+     * The deadline must be visible <b>before</b> somebody clicks answer.
      * The inbox read faces settle overdue rows lazily (CP owns no scheduler and the Agent timeout is
      * not a CP callback), so the projection and the badge agree with the durable row. The late-answer
      * path keeps the frozen {@code QUESTION_EXPIRED} code even when a read settled the row first.
@@ -298,8 +298,8 @@ class UserQuestionServiceIntegrationTest extends AbstractIntegrationTest {
     }
 
     /**
-     * G3-a C3 (task-161 / D-1786, cp-2 rewrite): answering is <b>durable-first</b>. A respond
-     * the Agent refuses (500) no longer rolls the answer back — the row settles {@code answered}
+     * Answering is <b>durable-first</b>. A respond
+     * the Agent refuses (500) does not roll the answer back — the row settles {@code answered}
      * with the body durable, the run is parked {@code queued} for replay
      * ({@code chat_run_respond_failed_park_for_replay}), and once the Agent accepts again the
      * queue drain (here triggered by a sibling run's terminal event) replays the respond and
@@ -377,7 +377,7 @@ class UserQuestionServiceIntegrationTest extends AbstractIntegrationTest {
                 () -> ask(run, null)).getCode());
 
         ChatRun child = newRun(newSession(), UUID.randomUUID());
-        // task-1880: a child run is a first-class conversation, not a refusal shape. Its own
+        // A child run is a first-class conversation, not a refusal shape. Its own
         // human surface is the session owner, so the ask is accepted once the per-run pending
         // gate is clear (this child has no other question).
         UserQuestion childQuestion = ask(child, null);
@@ -429,7 +429,7 @@ class UserQuestionServiceIntegrationTest extends AbstractIntegrationTest {
         UserQuestion asked = ask(run, null);
         assertEquals(UserQuestion.STATE_PENDING, service.stateOf(asked.getId()).orElseThrow());
 
-        // The real terminal choke point — this exercises the T5.11 wiring, not a direct service call.
+        // The real terminal choke point — this exercises the wiring, not a direct service call.
         terminalService.terminalize(new ChatRunTerminalService.TerminalRequest(
                 run.getId().toString(), List.of("streaming"), "succeeded", "success", null, null,
                 0, 0, ChatRunTerminalService.TerminalSource.STREAM, null));
@@ -454,7 +454,7 @@ class UserQuestionServiceIntegrationTest extends AbstractIntegrationTest {
     }
 
     /**
-     * V14（问答与审批不互串）的 SQL 半边：走完"发问 + 作答"整条问答路径后，审批域与策略域的表行数必须
+     * （问答与审批不互串）的 SQL 半边：走完“发问 + 作答”整条问答路径后，审批域与策略域的表行数必须
      * **一字不变** —— 问答不写 rule/grant/approval_requests。这是真实计数，不是依赖面论证。
      */
     @Test

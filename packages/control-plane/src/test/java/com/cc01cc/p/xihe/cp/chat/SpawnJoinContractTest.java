@@ -19,7 +19,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
 
 /**
- * task-2279: CP must emit exactly the task-2274 childResults fixture.
+ * CP must emit exactly the childResults fixture.
  *
  * <p>The fixture is the cross-lane contract. The CP test resource is a copy; the last test
  * compares it byte-for-byte with the Agent-owned file so a one-sided edit fails loudly instead

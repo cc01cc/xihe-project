@@ -20,7 +20,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 /**
- * task-2207: an out-of-bounds Session selection is refused, never truncated. Each case names the
+ * An out-of-bounds Session selection is refused, never truncated. Each case names the
  * layer it violated so the UI can point at the right control.
  */
 class SessionGrantValidatorTest {

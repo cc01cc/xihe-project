@@ -49,7 +49,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * 2026-11-04 P0（task-24）：{@code SessionService.createAgentSession} 的默认绑定行为。
+ * {@code SessionService.createAgentSession} 的默认绑定行为。
  *
  * <p>四个契约：①三件套全空 + 有默认 ⇒ 补齐 connection/model/template 且 revision 快照正确；
  * ②显式传值优先（不查默认、不被覆盖）；③解析不到默认 ⇒ 仍可创建未绑定会话；
@@ -107,8 +107,8 @@ class SessionServiceProviderDefaultsTest {
     }
 
     private void stubCapAndSave() {
-        // task-1373: create no longer resolves a cap payload (the per-Session column is gone, V193); the
-        // D-49 gate it carried is now requireActiveWorkspaceBinding, a void call on the mock.
+        // A cap payload is not resolved (there is no per-Session column); the
+        // workspace-binding gate is requireActiveWorkspaceBinding, a void call on the mock.
         when(sessionRepository.save(any(Session.class))).thenAnswer(invocation -> invocation.getArgument(0));
     }
 
@@ -144,7 +144,7 @@ class SessionServiceProviderDefaultsTest {
         assertEquals("instance", session.getContextTemplateLayer());
         assertEquals(UUID.fromString(TEMPLATE_ID), session.getContextTemplateId());
         assertEquals(3, session.getContextTemplateVersion());
-        // task-1373: the D-49 fail-closed gate that used to ride on resolveCapFor stays explicit.
+        // The fail-closed workspace-binding gate stays explicit.
         verify(agentPrincipalService).requireActiveWorkspaceBinding(PRINCIPAL, WORKSPACE);
     }
 

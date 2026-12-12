@@ -58,7 +58,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * PLAN-0407 T2.5/T2.5b：spawn/cancel 序列化与 Session-first 删除（真实 PostgreSQL）。
+ * spawn/cancel 序列化与 Session-first 删除（真实 PostgreSQL）。
  *
  * <p>覆盖：① spawn 与 cancel 按 Session→Run 共用同一事务锁序（两种确定胜序 +
  * CyclicBarrier 真实竞态）；② 序列化后终态一致（parent/child 状态与零半行）；
@@ -127,7 +127,7 @@ class SpawnCancelSerializationTest extends AbstractIntegrationTest {
     private UUID principalId;
 
     /**
-     * task-97: the chat runs this fixture created. {@code cleanFixtures} hands them to the cleanup
+     * The chat runs this fixture creates. {@code cleanFixtures} hands them to the cleanup
      * gate as the explicitly declared wait scope (they are inserted non-terminal on purpose); a
      * non-terminal run outside this list still fails the gate loudly.
      */
@@ -161,7 +161,7 @@ class SpawnCancelSerializationTest extends AbstractIntegrationTest {
         }
     }
 
-    /** T2.5 胜序 A：cancel 先认领 → 新 spawn 被拒，零半行。 */
+    /** 胜序 A：cancel 先认领 → 新 spawn 被拒，零半行。 */
     @Test
     void cancelWinsRejectsNewSpawnAndLeavesZeroHalfRows() {
         ParentFixture parent = fixture("spawn_agent", "{\"prompt\":\"after cancel\"}");
@@ -182,7 +182,7 @@ class SpawnCancelSerializationTest extends AbstractIntegrationTest {
         assertEquals(runsBefore, runCount(), "rejected spawn must leave zero half rows");
     }
 
-    /** T2.5 胜序 B：spawn 先提交 → cancel 的传播看到已提交 child，链上 spawn 后代全停，fork 不跟随。 */
+    /** 胜序 B：spawn 先提交 → cancel 的传播看到已提交 child，链上 spawn 后代全停，fork 不跟随。 */
     @Test
     void spawnWinsCancelSeesCommittedChildStopsSpawnChainAndSkipsFork() {
         ParentFixture parent = fixture("spawn_agent", "{\"prompt\":\"chain\"}");
@@ -219,7 +219,7 @@ class SpawnCancelSerializationTest extends AbstractIntegrationTest {
                 "cancel never deletes sessions");
     }
 
-    /** T2.5 真实竞态：CyclicBarrier 同时放行 spawn 与 cancel，只允许两种一致结局。 */
+    /** 真实竞态：CyclicBarrier 同时放行 spawn 与 cancel，只允许两种一致结局。 */
     @Test
     void spawnAndCancelRaceSerializesToOneConsistentOutcome() throws Exception {
         ParentFixture parent = fixture("spawn_agent", "{\"prompt\":\"race\"}");
@@ -270,7 +270,7 @@ class SpawnCancelSerializationTest extends AbstractIntegrationTest {
         }
     }
 
-    /** T2.5 删除父 Session 零级联：child Session 与其 run 照常独立存活。 */
+    /** 删除父 Session 零级联：child Session 与其 run 照常独立存活。 */
     @Test
     void deletingParentSessionKeepsSpawnChildSessionAndRun() {
         ParentFixture parent = fixture("spawn_agent", "{\"prompt\":\"delete parent\"}");
@@ -457,7 +457,7 @@ class SpawnCancelSerializationTest extends AbstractIntegrationTest {
             lockHolder = executor.submit(() -> transactions.execute(status -> {
                 sessionRepository.findByIdForUpdate(UUID.fromString(parent.parentSessionId)).orElseThrow();
                 sessionLocked.countDown();
-                // task-1001: 本用例要的是「锁超时」而不是「持锁方自己放弃」——持锁方必须活得比
+                // 本用例要的是「锁超时」而不是「持锁方自己放弃」——持锁方必须活得比
                 // cp.lock-timeout-ms(5s) 更长，否则先释放锁会把断言变成"到底谁先超时"的赛跑。
                 awaitLatch(releaseLock, "session lock release", 30);
                 return null;
@@ -466,9 +466,9 @@ class SpawnCancelSerializationTest extends AbstractIntegrationTest {
             assertTrue(sessionLocked.await(5, TimeUnit.SECONDS), "lock holder must own the Session row");
             Future<ChatRunCancellationService.CancelClaim> cancellation = executor.submit(
                     () -> transactions.execute(status -> {
-                        // task-1001: 显式信号取代固定窗口——先给本线程事务打上 application_name，
+                        // 显式信号取代固定窗口——先给本线程事务打上 application_name，
                         // 再用 pg_stat_activity 确认它**真的**阻塞在 Session 行锁上，避免"5s 锁超时 vs
-                        // 8s 等待窗只剩 3s 余量"在整机负载下被吃穿（同文件 :330-343 同一套路）。
+                        // 8s 等待窗只剩 3s 余量”在整机负载下被吃穿。
                         jdbcTemplate.execute("SET LOCAL application_name = 't25-cancel-lock-timeout'");
                         return cancellationService.cancelSerialized(
                                 parent.parentRunId, parent.parentSessionId, userId, workspaceId, "timeout");
@@ -499,7 +499,7 @@ class SpawnCancelSerializationTest extends AbstractIntegrationTest {
         }
     }
 
-    /** T2.5 端点契约：认领获胜 → 200 收敛；已终态 → 409；已 cancelling → 200 幂等不改写。 */
+    /** 端点契约：认领获胜 → 200 收敛；已终态 → 409；已 cancelling → 200 幂等不改写。 */
     @Test
     void cancelEndpointMapsClaimOutcomesToHttpContract() {
         ParentFixture parent = fixture("spawn_agent", "{\"prompt\":\"endpoint\"}");
@@ -617,7 +617,7 @@ class SpawnCancelSerializationTest extends AbstractIntegrationTest {
                 submissionService.prepareSpawnInvocation(parentRunId, toolCallId);
         ChatSubmissionService.SpawnResult created = submissionService.createSpawnFromParent(parentRunId, toolCallId,
                 new ChatSubmissionService.SpawnAuthorization(invocation.authorizationBody(), null, null));
-        // task-97: the spawned child run is a fixture product too — the suite drives it by hand, so
+        // The spawned child run is a fixture product too — the suite drives it by hand, so
         // its non-terminal status is declared here instead of being read as a leak.
         fixtureRunIds.add(created.runId());
         return created;
@@ -712,7 +712,7 @@ class SpawnCancelSerializationTest extends AbstractIntegrationTest {
     }
 
 
-    /** task-70：命名线程工厂 —— 死锁/超时现场能认出是哪个用例的哪处提交（替代 `pool-N-thread-M`）。 */
+    /** 命名线程工厂：死锁/超时现场能认出是哪个用例的哪处提交。 */
     private static java.util.concurrent.ThreadFactory namedFactory(final String purpose) {
         final java.util.concurrent.atomic.AtomicInteger seq = new java.util.concurrent.atomic.AtomicInteger();
         return runnable -> {

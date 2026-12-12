@@ -24,9 +24,9 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 /**
- * PLAN-0668 D1/V1.4: the roster face and the read face consume ONE decision. This table pins the
- * two documented shapes: read = owner ∨ invited (manager excluded, D1b); roster = owner ∨ invited
- * ∨ manager (shipped contract, D2).
+ * The roster face and the read face consume ONE decision. This table pins the
+ * two documented shapes: read = owner ∨ invited (manager excluded); roster = owner ∨ invited
+ * ∨ manager (shipped contract).
  */
 class SessionReadAccessParityTest {
 

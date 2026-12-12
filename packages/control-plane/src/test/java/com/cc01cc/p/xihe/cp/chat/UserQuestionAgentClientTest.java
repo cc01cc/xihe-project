@@ -23,10 +23,10 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * PLAN-0660 M5-B / T5.12: the CP→Agent delivery wire, on a real HTTP stub.
+ * The CP→Agent delivery wire, on a real HTTP stub.
  *
  * <p>Freezes the contract the Agent side must implement (the question counterpart of
- * {@code api/approval.py:15-34}): {@code POST /internal/v1/agent/user-question/respond}, service
+ * the approval client): {@code POST /internal/v1/agent/user-question/respond}, service
  * bearer, camelCase body, 2xx = delivered. Every other outcome is one fail-closed error, because the
  * service rolls the state advance back on it.</p>
  */

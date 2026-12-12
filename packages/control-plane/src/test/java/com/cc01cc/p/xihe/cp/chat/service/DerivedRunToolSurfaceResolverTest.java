@@ -14,9 +14,9 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 /**
- * task-86 (decision = (a)): the three branches of the derived run's tool surface are each observable,
+ * The three branches of the derived run's tool surface are each observable,
  * and the no-key branch is a refusal — never the entity default. Granted / not-granted / unwired map
- * one-to-one onto the audit states the card requires, so a reviewer can read the grant decision off
+ * one-to-one onto the audit states, so a reviewer can read the grant decision off
  * the log line instead of inferring it from a run that quietly got no tools.
  */
 class DerivedRunToolSurfaceResolverTest {

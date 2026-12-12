@@ -41,7 +41,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * PLAN-0660 M5-B / T5.10: the three public question routes over real HTTP + real PostgreSQL.
+ * The three public question routes over real HTTP + real PostgreSQL.
  *
  * <p>The point of this class is the <b>visibility matrix</b>, not the happy path:</p>
  * <ul>
@@ -262,7 +262,7 @@ class UserQuestionControllerIntegrationTest extends AbstractIntegrationTest {
     }
 
     /**
-     * V13 / PLAN-0660 audit P1 at the wire level: an overdue question disappears from the list and
+     * At the wire level: an overdue question disappears from the list and
      * the badge at the deadline, the single read reports the durable {@code expired} projection, and
      * a late answer still gets {@code 409 QUESTION_EXPIRED} instead of a generic "already settled".
      */

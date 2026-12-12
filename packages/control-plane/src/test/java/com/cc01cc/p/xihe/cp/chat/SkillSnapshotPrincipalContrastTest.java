@@ -49,16 +49,16 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * task-2223: a Run's frozen capability set, permission snapshot and principal stamp all belong to
+ * A Run's frozen capability set, permission snapshot and principal stamp all belong to
  * the Agent that will answer it. A default-TO identity is never a substitute for an explicitly
  * targeted wake/spawn/continuation.
  *
- * <p>The regression these tests pin is concrete: {@code createScheduled} used to persist with no
- * responder, so admission froze the Session's default TO (Lead). {@code wakeupAs} then rewrote
- * {@code chat_runs.agent_principal_id} to WorkerA after the fact, leaving the row stamped as
- * WorkerA while its {@code skills_snapshot}, permission root and run grant still described Lead.
- * The target participant id is now passed into admission before persistence, so every frozen fact
- * and the stamp resolve from one target.</p>
+ * <p>The invariant: {@code createScheduled} passes the target participant into admission
+ * before persistence, so every frozen fact and the stamp resolve from one target. A wake
+ * that persisted with no responder would freeze the Session's default TO, then rewrite
+ * {@code chat_runs.agent_principal_id} to the woken Agent — leaving the row stamped as WorkerA
+ * although its {@code skills_snapshot}, permission root and run grant still described the default
+ * TO.</p>
  */
 class SkillSnapshotPrincipalContrastTest extends AbstractIntegrationTest {
 
@@ -162,7 +162,7 @@ class SkillSnapshotPrincipalContrastTest extends AbstractIntegrationTest {
                 "the USER tier was visible before and still is: " + legacyLive);
     }
 
-    /** task-2223: a targeted wake freezes and stamps the target Agent, never the default TO. */
+    /** A targeted wake freezes and stamps the target Agent, never the default TO. */
     @Test
     void aWakeupAsRunFreezesTheTargetAgentsListing() {
         Fixture fixture = fixture("wakeup-principal");
@@ -417,7 +417,7 @@ class SkillSnapshotPrincipalContrastTest extends AbstractIntegrationTest {
         bindings.saveAndFlush(binding);
     }
 
-    /** The listing names a Run was admitted with, read from its frozen snapshot (D28-35/D28-39). */
+    /** The listing names a Run was admitted with, read from its frozen snapshot. */
     private static List<String> snapshotNames(ChatRun run) {
         JsonNode items = run.getSkillsSnapshot().path("items");
         assertTrue(items.isArray() && !items.isEmpty(),
@@ -427,7 +427,7 @@ class SkillSnapshotPrincipalContrastTest extends AbstractIntegrationTest {
         return names;
     }
 
-    /** The pre-M2a read source: live resolution for one principal (D28-40's fallback shape). */
+    /** The live read source: resolution for one principal (the no-snapshot fallback shape). */
     private List<String> liveNames(SkillCatalogSourceService.Request request) {
         List<String> names = new ArrayList<>();
         for (String line : skillCatalog.resolve(request).items()) {

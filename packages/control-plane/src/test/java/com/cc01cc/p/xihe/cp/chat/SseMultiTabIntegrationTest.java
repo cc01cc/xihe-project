@@ -25,7 +25,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * BL-306: the SSE registry must survive multiple connections of one user (two tabs) and must not
+ * The SSE registry must survive multiple connections of one user (two tabs) and must not
  * leak an entry when a tab reconnects with the same connection instance.
  */
 class SseMultiTabIntegrationTest extends AbstractIntegrationTest {
@@ -136,7 +136,7 @@ class SseMultiTabIntegrationTest extends AbstractIntegrationTest {
                 Map.of("runId", "after-reconnect", "type", "usage"));
         assertEquals(1, sseManager.activeConnectionCount(sessionId.toString()),
                 "reconnects with the same connection instance must not leak entries");
-        // task-269: a surviving entry that receives nothing would still satisfy the count check.
+        // A surviving entry that receives nothing would still satisfy the count check.
         waitUntil(latest.lines, payload -> payload.contains("\"runId\":\"after-reconnect\""), 10_000,
                 "the reconnected tab receiving a post-reconnect event");
     }
@@ -153,10 +153,10 @@ class SseMultiTabIntegrationTest extends AbstractIntegrationTest {
     }
 
     /**
-     * task-269: the timeout path MUST fail. The previous version fell out of the loop and returned
-     * normally, so "wait until tab B received the event" silently passed when tab B received
-     * nothing at all — the broadcast claim was never actually asserted (and the slower the machine,
-     * the greener it looked). Any wait/poll/retry helper has to fail on its timeout path.
+     * The timeout path MUST fail. A helper that falls out of the loop and returns
+     * normally lets "wait until tab B received the event" pass when tab B received
+     * nothing at all — the broadcast claim is then never asserted (and the slower the machine,
+     * the greener it looks). Any wait/poll/retry helper has to fail on its timeout path.
      */
     private static void waitUntil(List<String> lines, java.util.function.Predicate<String> condition,
                                   long timeoutMs, String what) throws InterruptedException {

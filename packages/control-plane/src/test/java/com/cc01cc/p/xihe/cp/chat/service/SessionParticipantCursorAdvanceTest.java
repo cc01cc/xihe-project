@@ -29,7 +29,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 /**
- * PLAN-0660 T5.1 / T5.2 — the read cursor contract (`spec/session/user-channel.md` §2/§3).
+ * The read cursor contract.
  *
  * <p>Five frozen behaviours, one test each: advance, idempotent repeat, never regress, clamp to the
  * session's max sequence, and the self-only refusal (AGENT row and "someone else's HUMAN row" both
@@ -97,7 +97,7 @@ class SessionParticipantCursorAdvanceTest {
     }
 
     /**
-     * BL-273: the derived aggregate is dialect-neutral now — {@code wake_dispatch} rows are fetched
+     * The derived aggregate is dialect-neutral — {@code wake_dispatch} rows are fetched
      * and the payload is interpreted in Java, so the stub returns real events with real sequences.
      */
     private void givenNotifyEvents(long... sequences) {
@@ -202,7 +202,7 @@ class SessionParticipantCursorAdvanceTest {
         SessionParticipantService.CursorView before = service.advanceCursor(HUMAN_ID.toString(),
                 WORKSPACE, SESSION_ID.toString(), PARTICIPANT_ID.toString(), 5L);
 
-        // The aggregate no longer counts the two notifies the pointer just passed (T5.2 derivation).
+        // The aggregate does not count the two notifies the pointer just passed.
         givenNotifyEvents(6L, 7L, 9L);
         SessionParticipantService.CursorView after = service.advanceCursor(HUMAN_ID.toString(),
                 WORKSPACE, SESSION_ID.toString(), PARTICIPANT_ID.toString(), 9L);

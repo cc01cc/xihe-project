@@ -36,16 +36,16 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * PLAN-0624 M3 + PLAN-0630 M3 (T3.1-T3.5): wake-chain depth (default 3), cycle and the two durable
+ * Wake-chain depth (default 3), cycle and the two durable
  * readings on the walked chain. The runs live in an in-memory map — the service walks them through
  * {@link DelegationChainWalker} exactly as it does against PostgreSQL, so these are the same
- * assertions M3's integration tests prove on the real edges.
+ * assertions the integration tests prove on the real edges.
  */
 class WakeChainServiceTest {
 
     private static final String SESSION_ID = UUID.randomUUID().toString();
     private static final UUID SESSION_UUID = UUID.fromString(SESSION_ID);
-    // PLAN-0689 A3b: chat_runs.agent_principal_id is a UUID column, so the run stamp fixture must
+    // chat_runs.agent_principal_id is a UUID column, so the run stamp fixture must
     // be a real UUID string — a readable placeholder cannot be mirrored onto the Run any more.
     private static final String ROOT_PRINCIPAL = "00000000-0000-0000-0000-0000000000a1";
     private static final UUID B = UUID.randomUUID();
@@ -108,14 +108,14 @@ class WakeChainServiceTest {
 
     /**
      * A user-rooted run in the main session. The walk over it is a single-node path, so a mention
-     * from it opens a depth-1 link — exactly the "parent == null" branch the M2 registry had.
+     * from it opens a depth-1 link — the "parent == null" branch.
      */
     private String rootRun() {
         UUID id = UUID.randomUUID();
         ChatRun run = new ChatRun(id.toString(), SESSION_ID, "owner-1", "ws-1",
                 "idem-" + id, "hash-" + id, null, null, "none", "succeeded");
         run.setOrigin(ChatRun.ORIGIN_USER_SUBMISSION);
-        // PLAN-0689 A3b: the walker no longer falls back to the Session column, so a root run
+        // The walker does not fall back to a Session column, so a root run
         // without its own stamp would fail closed with root_principal_missing before any depth
         // rule is evaluated. Fixtures must stamp the run, as production dispatch now does.
         run.setAgentPrincipalId(UUID.fromString(ROOT_PRINCIPAL));
@@ -168,7 +168,7 @@ class WakeChainServiceTest {
                 java.util.Map.of("view", true));
     }
 
-    // ------------------------------------------------------------------ M3 chain progression
+    // ------------------------------------------------------------------ chain progression
 
     @Test
     void chainProgressesDepthOneTwoThree() {
@@ -220,10 +220,10 @@ class WakeChainServiceTest {
     }
 
     /**
-     * V6 diamond (design §3.2 path-scoped cycle detection): A→B→D and A→C→D both end at D, and D's
+     * Diamond (path-scoped cycle detection): A→B→D and A→C→D both end at D, and D's
      * principal is on <b>neither</b> path. The key is the walked path, not the whole tree: D is not a
      * cycle, so both paths admit a run. A visited-set keyed on the tree would refuse the second leg —
-     * this is the regression the verify gate asks for.
+     * this is the case a visited-set keyed on the tree would break.
      */
     @Test
     void diamondEndingAtAFreshPrincipalIsAllowedOnBothPaths() {
@@ -258,9 +258,9 @@ class WakeChainServiceTest {
     }
 
     /**
-     * PLAN-0630 M1 (taskbook §3.4-②): a spawn child now owns a PRIMARY, so its roster is non-empty —
-     * the regression to pin is that an ordinary reply <b>without</b> {@code @} wakes nobody. Before the
-     * PRIMARY fix this held trivially (empty roster); after it, "no mention" must still mean "no wake",
+     * A spawn child owns a PRIMARY, so its roster is non-empty —
+     * the case to pin is that an ordinary reply <b>without</b> {@code @} wakes nobody. A
+     * roster with a PRIMARY makes that non-trivial: "no mention" must still mean "no wake",
      * otherwise every sub-conversation turn would fan out.
      */
     @Test
@@ -273,8 +273,8 @@ class WakeChainServiceTest {
     }
 
     /**
-     * task-21 (P1): this same {@code parse} call is the chain entry point, so a fenced code block that
-     * happens to name a real participant must wake nobody. The reported bug only looked harmless
+     * This same {@code parse} call is the chain entry point, so a fenced code block that
+     * happens to name a real participant must wake nobody. The case looks harmless only
      * because {@code @click="toTop"} matches no display name; a pasted sample containing
      * {@code @Bee } would really start a chain run.
      */
@@ -292,7 +292,7 @@ class WakeChainServiceTest {
     }
 
     /**
-     * PLAN-0630 M1 (taskbook §3.4-② second half): with a PRIMARY present, an agent that prints its own
+     * With a PRIMARY present, an agent that prints its own
      * display name mentions itself. The chain must terminate with a visible refusal instead of looping —
      * either the cycle guard (same principal on the same path) or the depth gate stops it.
      */
@@ -323,10 +323,10 @@ class WakeChainServiceTest {
         }
     }
 
-    // ------------------------------------------------------------------ T3.4 two readings, two ceilings
+    // ------------------------------------------------------------------ two readings, two ceilings
 
     /**
-     * T3.4: a two-spawn-deep run (root → spawn → spawn) wakes at wakeDepth 3 / spawnDepth 2. With the
+     * A two-spawn-deep run (root → spawn → spawn) wakes at wakeDepth 3 / spawnDepth 2. With the
      * wake ceiling still satisfied, only the delegation depth refuses — and the reason names
      * DELEGATION_LIMIT_EXCEEDED, the same code the spawn gate answers.
      */
@@ -344,7 +344,7 @@ class WakeChainServiceTest {
         assertEquals(2, body.path("spawnDepth").asInt(), "spawnDepth 2 exceeds the stubbed max 1");
     }
 
-    /** T3.4 priority: both readings over their ceilings refuse with the wake-depth reason FIRST. */
+    /** Priority: both readings over their ceilings refuse with the wake-depth reason FIRST. */
     @Test
     void wakeDepthTakesPriorityOverTheSpawnGate() {
         maxDepth = "2";
@@ -393,9 +393,9 @@ class WakeChainServiceTest {
         return session;
     }
 
-    // ------------------------------------------------------------------ T3.5 observability fields
+    // ------------------------------------------------------------------ observability fields
 
-    /** T3.5: the refusal payload gains parentRunId/rootRunId/wakeDepth/spawnDepth — no new event name. */
+    /** The refusal payload gains parentRunId/rootRunId/wakeDepth/spawnDepth — no new event name. */
     @Test
     void refusedPayloadCarriesParentRootAndBothDepths() {
         maxDepth = "1";
@@ -414,7 +414,7 @@ class WakeChainServiceTest {
                 "the M2 wake-round string shape is preserved: " + body.path("wakeRoundId").asText());
     }
 
-    /** T3.5: only the pre-existing event names are ever appended — zero new event names. */
+    /** Only the pre-existing event names are ever appended — zero new event names. */
     @Test
     void onlyExistingEventNamesAreAppended() {
         stubChainRuns();
@@ -432,13 +432,13 @@ class WakeChainServiceTest {
 
     // ------------------------------------------------------------------ payload helpers
 
-    // ------------------------------------------------- task-63: unresolved mentions stay audible
+    // ------------------------------------------------- unresolved mentions stay audible
 
     @Test
     void unresolvedMentionLeavesADurableRefusedReading() {
         String root = rootRun();
-        // A token the roster cannot resolve: nobody is woken, and before task-63 that was also the
-        // only reading — the run settled as if nothing had been asked for.
+        // A token the roster cannot resolve: nobody is woken, and that must not be the
+        // only reading — the run would settle as if nothing had been asked for.
         chain.onAssistantContent(SESSION_ID, root, "请把下一步交给 @Zed 接手");
         verify(dispatch, never()).fire(any(), anyString(), anyString(), any(), anyString());
         tools.jackson.databind.node.ObjectNode body = onlyWakeDispatchPayload(1);
@@ -468,7 +468,7 @@ class WakeChainServiceTest {
     }
 
     /**
-     * task-66①: the token must NOT enter the durable payload (the case below), but it MUST leave
+     * The token must NOT enter the durable payload (the case below), but it MUST leave
      * the chain through the return value — that is how the caller that just wrote the assistant
      * Message projects the miss onto {@code messages.delivery}, which is the only surface a human can see.
      * Both directions asserted here so neither half can be dropped silently.

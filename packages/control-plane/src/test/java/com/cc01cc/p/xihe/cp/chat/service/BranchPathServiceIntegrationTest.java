@@ -43,7 +43,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * PLAN-0410 T1.2/T1.4: BranchPathService anchor/cursor validation and the
+ * BranchPathService anchor/cursor validation and the
  * fail-closed Event append derivation on real PostgreSQL.
  *
  * <p>Acceptance covered here: valid User/Assistant anchors resolve their
@@ -98,7 +98,7 @@ class BranchPathServiceIntegrationTest extends AbstractReusableIntegrationTest {
     }
 
     // ------------------------------------------------------------------
-    // valid anchors (spec §2 / round-13 cursor formula)
+    // valid anchors (the cursor formula)
     // ------------------------------------------------------------------
 
     @Test
@@ -177,7 +177,7 @@ class BranchPathServiceIntegrationTest extends AbstractReusableIntegrationTest {
     void unmappableCursorsAndLegacyMessagesFailClosed() {
         String sessionId = newSession("anchor-unmappable");
 
-        // Legacy content without a Run cannot produce a cursor.
+        // A Message with no Run produces no cursor.
         Message runless = newMessage(sessionId, MessageRole.USER, null);
         CpApiException runlessFailure = assertThrows(CpApiException.class,
                 () -> branchPathService.resolveAnchor(
@@ -185,7 +185,7 @@ class BranchPathServiceIntegrationTest extends AbstractReusableIntegrationTest {
         assertEquals("BRANCH_ANCHOR_UNAVAILABLE", runlessFailure.getCode());
 
         // Terminal Run without any correlated prompt.admitted event: no trusted
-        // cursor exists — reject instead of guessing (spec §2, no wall-clock).
+        // cursor exists — reject instead of guessing (no wall-clock).
         ChatRun silentRun = newRun(sessionId, "succeeded");
         Message silentMessage = newMessage(sessionId, MessageRole.USER, silentRun.getId().toString());
         CpApiException cursorFailure = assertThrows(CpApiException.class,
@@ -238,7 +238,7 @@ class BranchPathServiceIntegrationTest extends AbstractReusableIntegrationTest {
     }
 
     // ------------------------------------------------------------------
-    // T1.4 append derivation + fork guard + payload diff
+    // append derivation + fork guard + payload diff
     // ------------------------------------------------------------------
 
     @Test

@@ -26,9 +26,9 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * PLAN-0623 M1b-③: SSE distribution — every event carries {@code participantId}, a declared
+ * SSE distribution — every event carries {@code participantId}, a declared
  * {@code asParticipantId} view receives only its producer's events plus producer-less system
- * events (D23-28: filter by producer, not visibility), and the undeclared observer view receives
+ * events (filter by producer, not visibility), and the undeclared observer view receives
  * everything (existing consumers keep working).
  */
 class SseParticipantDispatchTest extends AbstractIntegrationTest {
@@ -165,8 +165,8 @@ class SseParticipantDispatchTest extends AbstractIntegrationTest {
     }
 
     /**
-     * BL-306: owner observer and a declared participant view are two independent connections.
-     * Before BL-306 the second subscribe replaced the first (single session key); now both stay
+     * Owner observer and a declared participant view are two independent connections.
+     * A second subscribe must not replace the first (single session key); both stay
      * alive and receive their own view.
      */
     @Test

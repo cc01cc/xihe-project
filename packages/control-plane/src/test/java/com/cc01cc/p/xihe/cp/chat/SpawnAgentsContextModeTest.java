@@ -12,7 +12,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * task-1880: the durable spawn argument parser is the single owner of
+ * The durable spawn argument parser is the single owner of
  * {@code targetSessionId}/{@code contextMode}/{@code contextRefs}/{@code snapshotId}.
  *
  * <p>These are branch-level assertions over the canonical body; the reuse transaction itself is

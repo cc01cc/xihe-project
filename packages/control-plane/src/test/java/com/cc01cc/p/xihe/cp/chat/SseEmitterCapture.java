@@ -11,7 +11,7 @@ import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
- * task-269: captures what an {@link SseEmitter} actually hands to the transport, so a fan-out test
+ * Captures what an {@link SseEmitter} actually hands to the transport, so a fan-out test
  * can assert <b>delivered content</b> instead of "two emitter objects exist".
  *
  * <p>Why reflection: {@code ResponseBodyEmitter.initialize(Handler)} and {@code Handler} are

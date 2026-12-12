@@ -27,7 +27,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 /**
- * PLAN-0690 T1.2b (CP-2) / spec §4: the judge input window, roster, duty line and prompt are
+ * The judge input window, roster, duty line and prompt are
  * assembled from durable facts with fixed caps — not from a one-line "trigger=… round=…" string.
  */
 class JudgeInputAssemblerTest {

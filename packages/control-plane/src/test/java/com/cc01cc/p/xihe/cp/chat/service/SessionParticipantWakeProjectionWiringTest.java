@@ -42,9 +42,9 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * BL-448 / PLAN-0716: the participant -> SCHEDULE projection wiring.
+ * The participant -> SCHEDULE projection wiring.
  *
- * <p>The defect was structural: {@code WakeScheduleProjectionService.syncParticipant} had zero
+ * <p>The risk is structural: {@code WakeScheduleProjectionService.syncParticipant} with zero
  * callers, so a participant configured with {@code wakePolicy=SCHEDULE} never produced a
  * {@code scheduled_tasks} projection row. These tests pin three things:</p>
  * <ol>

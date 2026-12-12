@@ -26,7 +26,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-/** task-2207: toolMode derivation, freeze document and the revision fence. */
+/** toolMode derivation, freeze document and the revision fence. */
 class SessionGrantServiceTest {
 
     private static final ObjectMapper JSON = new ObjectMapper();

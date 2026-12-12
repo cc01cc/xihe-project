@@ -12,7 +12,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-/** task-188 MVP⑤ S2: the read-face wire shape — the ui-1 ApiTeamTask contract, field for field. */
+/** The read-face wire shape — the ApiTeamTask contract, field for field. */
 class TeamTaskControllerTest {
 
     private final TeamTaskService service = mock(TeamTaskService.class);

@@ -33,7 +33,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 /**
- * PLAN-0624 M4 (D24-10/15 + the task-73 D23-08 ruling): the filled wake dispatch.
+ * The filled wake dispatch.
  */
 class WakeDispatchServiceTest {
 
@@ -72,7 +72,7 @@ class WakeDispatchServiceTest {
         service = new WakeDispatchService(participants, sessions, participantService, wakeupService,
                 judgeInputAssembler, judgeService, eventStore, new ObjectMapper(), chatRuns, dbLockTimeout,
                 derivedRunToolSurface);
-        // task-86: the default stub grants a surface so the pre-existing dispatch cases keep their
+        // The default stub grants a surface so the dispatch cases keep their
         // shape; the new tests below re-stub it to prove the refusal and the value transfer.
         when(derivedRunToolSurface.resolve(any())).thenReturn(
                 new DerivedRunToolSurfaceResolver.Resolution(true, "workspace", "granted"));
@@ -84,7 +84,7 @@ class WakeDispatchServiceTest {
         agent = new SessionParticipant(SESSION_ID, "AGENT", UUID.randomUUID(), "MEMBER", 20,
                 "MENTION", "ALWAYS");
         when(participants.findById(PARTICIPANT_ID)).thenReturn(Optional.of(agent));
-        // PLAN-0660 T2.1: the speak-as gate now answers with a value, so every test that reaches the
+        // The speak-as gate answers with a value, so every test that reaches the
         // AGENT branch needs a default. Refusal cases override this stub.
         when(participantService.judgeSpeakAs(anyString(), anyString(), anyString(), anyString()))
                 .thenReturn(SessionParticipantService.SpeakDecision.permit());
@@ -106,7 +106,7 @@ class WakeDispatchServiceTest {
 
     @Test
     void agentRefusalIsAResultNotAnException() {
-        // PLAN-0660 T3.2: the refusal must come back as a value — no exception may leave fire(), and
+        // The refusal must come back as a value — no exception may leave fire(), and
         // the durable refused row must be written in the same (still committable) transaction.
         // Deliberately no assertThrows here: the signature of this test IS the criterion.
         when(participantService.judgeSpeakAs(anyString(), anyString(), anyString(), anyString()))
@@ -126,8 +126,8 @@ class WakeDispatchServiceTest {
 
     @Test
     void systemTriggeredStillNeedsAuthorization() {
-        // PLAN-0660 T2.1: the gate answers with a refusal VALUE (it used to throw across the
-        // transactional boundary, which is what poisoned the shared transaction).
+        // The gate answers with a refusal VALUE (throwing across the
+        // transactional boundary poisons the shared transaction).
         when(participantService.judgeSpeakAs(anyString(), anyString(), anyString(), anyString()))
                 .thenReturn(SessionParticipantService.SpeakDecision
                         .refused("PARTICIPANT_IMPERSONATION_FORBIDDEN"));
@@ -140,7 +140,7 @@ class WakeDispatchServiceTest {
         assertAuditOutcome("refused");
     }
 
-    // ── task-65: the HUMAN path must be deliverable, and muted must not reach it ─────────────
+    // ── the HUMAN path must be deliverable, and muted must not reach it ──────────────────────
 
     @Test
     void humanRespondMutedIsStillNotified() {
@@ -181,7 +181,7 @@ class WakeDispatchServiceTest {
         assertEquals("notify", result.outcome(), "the durable notify row is still written");
         assertEquals("notify_hint_unavailable", result.detail(),
                 "task-65: a notify nobody can be pushed to is NOT a silent success");
-        // D-1571 (task-190): the loudness is the ERROR level plus the reason token; the NAME stays the
+        // The loudness is the ERROR level plus the reason token; the NAME stays the
         // frozen 'user_channel_push_failed' (a new event name would be a contract change).
         assertTrue(appender.list.stream().anyMatch(event ->
                         event.getLevel() == ch.qos.logback.classic.Level.ERROR
@@ -227,9 +227,9 @@ class WakeDispatchServiceTest {
 
     @Test
     void humanRecipientIsNotifiedNotRun() {
-        // PLAN-0660 T3.1: make the fake speak-as gate actually refuse, the way it always does in
-        // production for another human (SessionParticipantService:334-340). Before the fix this drove
-        // the recipient to "refused", so the case now really fails if the HUMAN branch ever moves back
+        // Make the fake speak-as gate actually refuse, the way it does in
+        // production for another human. Otherwise it drives
+        // the recipient to "refused", so this case really fails if the HUMAN branch ever moves back
         // behind the authorization.
         when(participantService.judgeSpeakAs(anyString(), anyString(), anyString(), anyString()))
                 .thenReturn(SessionParticipantService.SpeakDecision.refused("PARTICIPANT_CAP_DENIED"));
@@ -242,8 +242,8 @@ class WakeDispatchServiceTest {
 
         assertEquals("notify", result.outcome());
         assertFalse(result.dispatched(), "人=通知：a HUMAN recipient never gets a run");
-        // PLAN-0660 T5.3: the notify no longer advances a stored counter — unread is derived from the
-        // durable wake_dispatch row (`spec/session/user-channel.md` §3), so there is no cursor write
+        // The notify does not advance a stored counter — unread is derived from the
+        // durable wake_dispatch row, so there is no cursor write
         // to assert here; the audit outcome below is the observable effect.
         verify(participantService, never()).judgeSpeakAs(anyString(), anyString(), anyString(),
                 anyString());
@@ -257,8 +257,8 @@ class WakeDispatchServiceTest {
 
     @Test
     void participantFromAnotherSessionIsRefusedNotNotified() {
-        // PLAN-0660 T1.3: a foreign participantId must not be notified/counted in this session's
-        // round. The speak-as gate used to be the only participant↔session binding; the HUMAN branch
+        // A foreign participantId must not be notified/counted in this session's
+        // round. The speak-as gate is not the only participant↔session binding; the HUMAN branch
         // no longer reaches it, so fire() owns that check now.
         SessionParticipant foreign = new SessionParticipant(UUID.randomUUID(), "HUMAN", UUID.randomUUID(),
                 "MEMBER", 30, "MENTION", "ALWAYS");
@@ -308,7 +308,7 @@ class WakeDispatchServiceTest {
                 "task-60: judged_no used to audit reason=null, so a decision and a failure looked alike");
     }
 
-    // ── task-60: each producer of refused / judged_no names its own cause (the detail token) ──
+    // ── each producer of refused / judged_no names its own cause (the detail token) ──────────
 
     @Test
     void missingParticipantReportsGoneToken() {
@@ -379,7 +379,7 @@ class WakeDispatchServiceTest {
         assertEquals("submitted", result.outcome());
         verify(wakeupService).wakeupAs(eq(SESSION_ID.toString()), eq("owner-1"), eq("ws-1"), anyString(),
                 eq(ROUND), eq(agent.getPrincipalId()), eq("mention"), isNull(), isNull(), any());
-        // CP-2 (PLAN-0690 T1.2b): the judge input is assembled, not inlined in the dispatch path.
+        // The judge input is assembled, not inlined in the dispatch path.
         verify(judgeInputAssembler).assemble(eq(session), eq(agent), eq("mention"), eq(ROUND));
         ArgumentCaptor<JudgeDecisionService.JudgeInput> judgeInput =
                 ArgumentCaptor.forClass(JudgeDecisionService.JudgeInput.class);
@@ -389,7 +389,7 @@ class WakeDispatchServiceTest {
         assertAuditOutcome("submitted");
     }
 
-    /** CP-2: the assembler owns window/roster/duty/prompt; this unit only checks the wiring. */
+    /** The assembler owns window/roster/duty/prompt; this unit only checks the wiring. */
     private void stubJudgeInput() {
         when(judgeInputAssembler.assemble(any(), any(), anyString(), anyString()))
                 .thenReturn(new JudgeDecisionService.JudgeInput(SESSION_ID, null, PARTICIPANT_ID, ROUND,
@@ -398,7 +398,7 @@ class WakeDispatchServiceTest {
     }
 
     /**
-     * BL-283: a Session at its run cap answers {@code deferred} — the wake must come back as a result
+     * A Session at its run cap answers {@code deferred} — the wake must come back as a result
      * (never as an exception), the audit keeps {@code outcome=deferred}, and the caller can keep
      * counting it as "queued" instead of "failed".
      */
@@ -429,7 +429,7 @@ class WakeDispatchServiceTest {
                 eq(SESSION_ID.toString()), eq(PARTICIPANT_ID.toString()));
     }
 
-    /** task-60: the durable row's {@code reason} — it must agree with the response detail token. */
+    /** The durable row's {@code reason} — it must agree with the response detail token. */
     private String auditReason() {
         ArgumentCaptor<Object> payload = ArgumentCaptor.forClass(Object.class);
         verify(eventStore).append(eq(SESSION_ID.toString()), eq("ws-1"), eq("owner-1"),
@@ -447,7 +447,7 @@ class WakeDispatchServiceTest {
         assertEquals(outcome, body.path("outcome").asText());
         assertEquals(ROUND, body.path("wakeRoundId").asText());
     }
-    // ── PLAN-0648 task-31 (P0): the wake prompt must carry the triggering message ──────────
+    // ── the wake prompt must carry the triggering message ──────────────────────────────────
 
     @Test
     void wakePromptCarriesTheTriggeringMessageBody() {
@@ -548,7 +548,7 @@ class WakeDispatchServiceTest {
         return prompt.getValue();
     }
     /**
-     * task-86 (decision = (a)): a delegation hop whose woken principal carries no
+     * A delegation hop whose woken principal carries no
      * context_policy.derivedRunToolMode must be REFUSED, not admitted with the entity default. This is
      * the no-key side of the grant-set audit; the granted side is the value-transfer test below.
      */
@@ -571,7 +571,7 @@ class WakeDispatchServiceTest {
         assertAuditOutcome("refused");
     }
 
-    /** task-86: a granted surface is handed to the submission verbatim, never inherited. */
+    /** A granted surface is handed to the submission verbatim, never inherited. */
     @Test
     void derivedHopPassesTheResolvedSurfaceToTheSubmission() {
         stubAgentWake();
@@ -590,9 +590,9 @@ class WakeDispatchServiceTest {
     }
 
     /**
-     * task-86 boundary, stated rather than smuggled: a wake with no causal parent (schedule/mention)
+     * Boundary: a wake with no causal parent (schedule/mention)
      * is not widened by this card, so the submission gets a null surface and today's value stays in
-     * SessionWakeupService. That gap is registered on the card, not silently included here.
+     * SessionWakeupService. That gap is out of scope here.
      */
     @Test
     void wakeWithoutParentRunKeepsTheHistoricalSurface() {
@@ -605,7 +605,7 @@ class WakeDispatchServiceTest {
                 any(), eq("mention"), isNull(), isNull(), any());
     }
     /**
-     * Chain admission for a delegation hop (PLAN-0630 M2): the parent row must be lock-readable,
+     * Chain admission for a delegation hop: the parent row must be lock-readable,
      * the ancestor walk must complete, and this parent must not have woken the same responder yet.
      * Without these three the hop is refused as chain_refused before the tool-surface gate is even
      * reached, which is the right order and is why the tests below need this stub.
@@ -619,7 +619,7 @@ class WakeDispatchServiceTest {
                 .thenReturn(false);
     }
 
-    /** task-2232: the duplicate-hop cause must survive to the fan-out, not just the audit row. */
+    /** The duplicate-hop cause must survive to the fan-out, not just the audit row. */
     @Test
     void duplicateHopRefusalCarriesItsDetailToken() {
         stubAgentWake();

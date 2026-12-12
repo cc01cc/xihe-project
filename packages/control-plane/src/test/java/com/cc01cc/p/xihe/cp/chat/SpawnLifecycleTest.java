@@ -48,7 +48,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * PLAN-0407 T2.9 / V4：spawn 生命周期集成缺口（真实 PostgreSQL）。
+ * spawn 生命周期集成缺口（真实 PostgreSQL）。
  *
  * <p>只断言既有测试未覆盖的缺口，明确不复制：
  * <ul>
@@ -65,7 +65,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  *       waiting link/audit 全量回滚）。</li>
  * </ul>
  *
- * <p>task-1880: the V191 {@code awaiting_child_*} columns remain the single-child compatibility
+ * <p>The {@code awaiting_child_*} columns remain the single-child compatibility
  * anchor. Complete fan-out join uses the {@code chat_run_child_joins} projection; the tests below
  * distinguish that projection from the scalar mirror.</p>
  */
@@ -142,7 +142,7 @@ class SpawnLifecycleTest extends AbstractIntegrationTest {
     private UUID principalId;
 
     /**
-     * task-97: the chat runs this fixture created. {@code cleanFixtures} hands them to the cleanup
+     * The chat runs this fixture creates. {@code cleanFixtures} hands them to the cleanup
      * gate as the explicitly declared wait scope (they are inserted non-terminal on purpose); a
      * non-terminal run outside this list still fails the gate loudly.
      */
@@ -180,7 +180,7 @@ class SpawnLifecycleTest extends AbstractIntegrationTest {
     }
 
     /**
-     * T2.9 同滚（V2 / spec session §2）：spawn 创建事务在 ChatRun 写入点被注入的
+     * 同滚：spawn 创建事务在 ChatRun 写入点被注入的
      * PostgreSQL 失败打断后，child Session（含 provenance 与 snapshot）、child
      * ChatRun、parent waiting link 与 spawn audit 必须全部回滚，parent item
      * 随后仍可再次 spawn 成功。
@@ -194,7 +194,7 @@ class SpawnLifecycleTest extends AbstractIntegrationTest {
         assertTrue(mcpInvocationRepository.findById(parent.invocationId()).isPresent(),
                 "the parent invocation is the durable spawn caller");
 
-        // PLAN-0464 T2.1: the spawn idempotency key is now the canonical toolCallId.
+        // The spawn idempotency key is the canonical toolCallId.
         installSpawnRunFailureTrigger(parent.toolCallId);
         RuntimeException failure = assertThrows(RuntimeException.class,
                 () -> spawnDirect(parent.parentRunId, parent.toolCallId));
@@ -233,7 +233,7 @@ class SpawnLifecycleTest extends AbstractIntegrationTest {
     }
 
     /**
-     * T2.9 / V4 停止传播 + 有界收口：停父后活跃 spawn child 被链式取消并落终态；
+     * 停止传播 + 有界收口：停父后活跃 spawn child 被链式取消并落终态；
      * child 的 relay lease 卡死（无人 release）时，传播等待只到文档上界
      * （SPAWN_DESCENDANT_WAIT=2s）即记 {@code session_delete_sse_wait_timeout}
      * 返回，不无限阻塞，且不留任何非终态的 dangling child。
@@ -288,7 +288,7 @@ class SpawnLifecycleTest extends AbstractIntegrationTest {
     }
 
     /**
-     * T2.9 / V4 删父零级联（完整形态）：真实 SessionService 删除父 Session 后，
+     * 删父零级联（完整形态）：真实 SessionService 删除父 Session 后，
      * child Session 与 provenance 保留，且 child run 仍能经统一终态事务独立走到
      * 终态（parent 缺失 → child-local 收口 + {@code derived_parent_missing} 诊断）。
      */
@@ -369,8 +369,8 @@ class SpawnLifecycleTest extends AbstractIntegrationTest {
                                  String toolCallId, UUID invocationId) {}
 
     /**
-     * PLAN-0678 T2.2 (BL-347): the spawn path must refuse a NULL-principal parent explicitly —
-     * before this, the child Session copied the NULL principal and persist() stamped NULL again, so
+     * The spawn path must refuse a NULL-principal parent explicitly —
+     * otherwise the child Session copies the NULL principal and persist() stamps NULL again, so
      * the derived run carried a principal no memory/skill component could resolve.
      */
     @Test
@@ -401,9 +401,9 @@ class SpawnLifecycleTest extends AbstractIntegrationTest {
     }
 
     /**
-     * task-1880: the single-child hard limit is gone — the tree-level {@code delegation_policy.maxCount}
+     * There is no single-child hard limit — the tree-level {@code delegation_policy.maxCount}
      * is the only fan-out ceiling, so two different tool calls may each create a child while the same
-     * tool call still replays the existing one. The parent-side awaiting mirror is a scalar (V191),
+     * tool call still replays the existing one. The parent-side awaiting mirror is a scalar,
      * so a fan-out keeps the FIRST child as the compatibility anchor; the complete child set is
      * projected separately for join and restart reconciliation.
      */
@@ -495,7 +495,7 @@ class SpawnLifecycleTest extends AbstractIntegrationTest {
     }
 
     /**
-     * task-1880: fork is a real context mode, not a validation-only 409. The child keeps the
+     * Fork is a real context mode, not a validation-only 409. The child keeps the
      * visible parent history and receives the same {@code session.forked} summary seed the Agent
      * path already applies to normal forks.
      */
@@ -558,12 +558,12 @@ class SpawnLifecycleTest extends AbstractIntegrationTest {
     }
 
     /**
-     * task-1596 / task-1232 (D-1958): the parent-side suspension mirror is written by the real
+     * The parent-side suspension mirror is written by the real
      * spawn transaction, not by a test SQL fixture.
      *
-     * <p>{@code awaiting_child} has to survive a reload because it remains the compatibility anchor
-     * for a single child. The parent is driven through {@code createSpawnFromParent}; the rollback
-     * test above proves the child insert and both parent columns share that one transaction.</p>
+     * <p>{@code awaiting_child} has to survive a reload — it remains the compatibility
+     * anchor for a single child. The parent is driven through {@code createSpawnFromParent}; the
+     * rollback test above proves the child insert and both parent columns share that one transaction.</p>
      */
     @Test
     void spawnWritesSingleChildAwaitingMirrorAndItRoundTripsThroughTheDatabase() {
@@ -589,7 +589,7 @@ class SpawnLifecycleTest extends AbstractIntegrationTest {
     }
 
     /**
-     * task-1596 / task-1232 (D-1958): a real child terminal transition wakes the single-child
+     * A real child terminal transition wakes the single-child
      * parent back to {@code queued}, and a repeated wake is a no-op.
      *
      * <p>The wakeup is driven by the terminal event, not by a test update of the parent row; the
@@ -629,7 +629,7 @@ class SpawnLifecycleTest extends AbstractIntegrationTest {
     }
 
     /**
-     * task-1596 / task-1232 (D-1958): restart reconciliation must not bury a suspended parent while
+     * Restart reconciliation must not bury a suspended parent while
      * its single child is still running. The recovery-service unit test covers the
      * {@code ChatRunRecoveryService} filter itself.
      *
@@ -673,7 +673,7 @@ class SpawnLifecycleTest extends AbstractIntegrationTest {
                 toolCallId, invocationId);
     }
 
-    /** V208 requires a frozen document; spawn derives the child snapshot from this one. */
+    /** The session document must be a frozen shape; spawn derives the child snapshot from this one. */
     private Session newParentSession(String title) {
         Session session = new Session(workspaceId, userId, title);
         session.setId(UUID.randomUUID());
@@ -689,7 +689,7 @@ class SpawnLifecycleTest extends AbstractIntegrationTest {
                 submissionService.prepareSpawnInvocation(parentRunId, toolCallId);
         ChatSubmissionService.SpawnResult created = submissionService.createSpawnFromParent(parentRunId, toolCallId,
                 new ChatSubmissionService.SpawnAuthorization(invocation.authorizationBody(), null, null));
-        // task-97: the spawned child run is a fixture product too — the suite drives it by hand, so
+        // The spawned child run is a fixture product too — the suite drives it by hand, so
         // its non-terminal status is declared here instead of being read as a leak.
         fixtureRunIds.add(created.runId());
         return created;
@@ -719,7 +719,7 @@ class SpawnLifecycleTest extends AbstractIntegrationTest {
         AgentPrincipal principal = TestAgentPrincipals.newUserAgentPrincipal(UUID.fromString(userId));
         principal.setName("Spawn lifecycle principal");
         principal.setCreatedByUserId(userId);
-        // V247/D-2002: every agent principal needs an ACTIVE human owner. This fixture's creator
+        // Every agent principal needs an ACTIVE human owner. This fixture's creator
         // is the workspace owner it just inserted, so that is the honest owner here.
         principal.setAgentOwnerUserId(UUID.fromString(userId));
         var snapshot = objectMapper.createObjectNode();

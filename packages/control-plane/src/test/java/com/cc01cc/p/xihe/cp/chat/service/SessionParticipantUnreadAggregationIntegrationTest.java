@@ -31,13 +31,13 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * PLAN-0670 M2b (T2b.2): the roster's derived unread-mention aggregate must be computed by
+ * The roster's derived unread-mention aggregate must be computed by
  * PostgreSQL, and it must agree with the semantics the Java fallback implements.
  *
- * <p>BL-273 forbids native JSONB SQL on the H2 legacy lane, so the production path is selected by
+ * <p>Native JSONB SQL is not available on the H2 lane, so the production path is selected by
  * the {@code DataSource} product name and the H2 path keeps the Java scan. This test runs against the
  * PostgreSQL integration lane and therefore is the one that <b>really executes</b> the native query —
- * the rule BL-273 wrote down after a mocked-only test hid a broken SQL.</p>
+ * the rule that exists because a mocked-only test hid a broken SQL.</p>
  *
  * <p>Fixture semantics (mirrors the Java loop exactly):</p>
  * <ul>

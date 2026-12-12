@@ -29,7 +29,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 /**
- * PLAN-0647 V8 (D-678): run/session workspace parity INCLUDING null. There is no "one null, one
+ * run/session workspace parity INCLUDING null. There is no "one null, one
  * non-null" pair: a pure-chat Run carries the Session's NULL, a workspace Run carries the same
  * non-null workspace. The scan also covers every pre-existing row in the class database.
  */
@@ -79,7 +79,7 @@ class WorkspaceLessChatRunWorkspaceParityTest extends AbstractIntegrationTest {
         ProviderConnection connection = providerConnections.findById(
                 UUID.fromString(session.getProviderConnectionId())).orElseThrow();
         String runId = UUID.randomUUID().toString();
-        // task-2088: a Run resolves and freezes a workspace working root at admission. A
+        // A Run resolves and freezes a workspace working root at admission. A
         // workspace-less Session has no root namespace, so it must fail closed instead of
         // persisting a null-workspace Run; message-only sends remain legal (SessionNoAgent...).
         CpApiException refused = assertThrows(CpApiException.class,

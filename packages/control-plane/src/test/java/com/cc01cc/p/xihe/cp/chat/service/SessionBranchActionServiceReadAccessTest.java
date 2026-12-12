@@ -29,7 +29,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * PLAN-0668 BL-298: the branch list is a read face. An invited HUMAN must be able to read the
+ * The branch list is a read face. An invited HUMAN must be able to read the
  * branch path (UI needs it before it can load messages), while non-participants/cross-workspace
  * callers still get the single 404 and the owner path is unchanged. Branch creation stays
  * owner-only — this test pins the list read only.
@@ -87,7 +87,7 @@ class SessionBranchActionServiceReadAccessTest {
 
         assertEquals(SESSION_ID.toString(), list.sessionId());
         assertEquals(1, list.items().size());
-        // BL-298: the branch list must not go through the owner-only requireCurrent anymore.
+        // The branch list must not go through the owner-only requireCurrent.
         verify(sessionService, never()).requireCurrent(any(), any(), any());
     }
 

@@ -63,8 +63,8 @@ import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
 
 /**
- * PLAN-0407 T2.6b: Inbox upsert inside the single terminal transaction, on the
- * PLAN-0408 V45 schema (real PostgreSQL).
+ * Inbox upsert inside the single terminal transaction, on the
+ * migrated schema (real PostgreSQL).
  *
  * <p>Covers the mandated acceptance face: Inbox fault injection (all-face
  * rollback), missing-parent and live-link-mismatch branches, duplicate
@@ -74,14 +74,14 @@ import static org.mockito.Mockito.verify;
  * Every barrier proves real contention through
  * {@code pg_stat_activity.wait_event_type='Lock'} before the winner is
  * released, and asserts no deadlock/lock-timeout, one Inbox row per child
- * terminal, and settled parent items/waiting links (design #42/#44/#45).
+ * terminal, and settled parent items/waiting links.
  *
- * <p>The V44→V45 upgrade path is covered by PLAN-0408
- * {@code InboxV44UpgradeMigrationTest} (separate class/command/evidence); this
- * class runs on the migrated V45 chain the Spring context boots.
+ * <p>The upgrade path is covered by
+ * {@code InboxV44UpgradeMigrationTest} (separate class/command); this
+ * class runs on the migrated chain the Spring context boots.
  */
 class TerminalInboxAtomicityIntegrationTest extends AbstractIntegrationTest {
-    /** task-70：命名线程工厂 —— 死锁/超时现场能认出是哪个用例的哪处提交（替代 `pool-N-thread-M`）。 */
+    /** 命名线程工厂：死锁/超时现场能认出是哪个用例的哪处提交。 */
     private static java.util.concurrent.ThreadFactory namedFactory(final String purpose) {
         final java.util.concurrent.atomic.AtomicInteger seq = new java.util.concurrent.atomic.AtomicInteger();
         return runnable -> {
@@ -687,7 +687,7 @@ class TerminalInboxAtomicityIntegrationTest extends AbstractIntegrationTest {
         try {
             Future<ChatRunTerminalService.TerminalResult> terminal = executor.submit(() -> {
                 start.await(5, TimeUnit.SECONDS);
-                // task-1880: a spawn-winning parent is suspended in awaiting_child, which is an
+                // A spawn-winning parent is suspended in awaiting_child, which is an
                 // in-flight lease state, not the pre-spawn "running" snapshot.
                 return terminalService.terminalize(requestExpected(parent, List.of("awaiting_child"),
                         "succeeded", "success", null, ChatRunTerminalService.TerminalSource.STREAM));
@@ -890,7 +890,7 @@ class TerminalInboxAtomicityIntegrationTest extends AbstractIntegrationTest {
         ChatRun updatedChild = chatRunRepository.findById(child.run().getId()).orElseThrow();
         updatedChild.setOrigin(ChatRun.ORIGIN_SPAWN);
         updatedChild.setAssistantMessageId(assistantMessageId);
-        // PLAN-0464 T2.1: the waiting link lives on the child run row.
+        // The waiting link lives on the child run row.
         updatedChild.setWaitingOnRunId(parent.run().getId().toString());
         updatedChild.setWaitingToolCallId(toolCallId);
         chatRunRepository.saveAndFlush(updatedChild);

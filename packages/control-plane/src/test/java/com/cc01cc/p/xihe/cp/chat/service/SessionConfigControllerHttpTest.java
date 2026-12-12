@@ -27,7 +27,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * task-1877: the reset face is a DELETE on the same session-config route, with the same digest
+ * The reset face is a DELETE on the same session-config route, with the same digest
  * precondition and the same write guard as PATCH. These tests pin the wire contract (status +
  * Problem code), not the service internals.
  */

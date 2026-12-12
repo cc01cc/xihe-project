@@ -28,22 +28,22 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 /**
- * PLAN-0660 T5.2b — the derived unread count must equal the value the retired counter would hold,
+ * The derived unread count must equal the value the reference counter holds,
  * and must fall (never grow) when the pointer advances.
  *
- * <p>T5.2b is the second leg of the four-leg equivalence check the Lead asked for: the stored column is
- * gone (V112), so the pre-drop semantics are re-created <b>here, literally</b>, from its two sources —
- * V92's "default 0" plus the two increment sites that T5.3 removed
- * ({@code WakeDispatchService.notifyHuman}, {@code WakeFanOutService.notifyObserver}) — and compared
- * against the derived count the service returns.</p>
+ * <p>The reference value is computed here, literally, from the two sites that increment a
+ * notify count ({@code WakeDispatchService.notifyHuman},
+ * {@code WakeFanOutService.notifyObserver}) starting from zero, so the stored column's
+ * semantics are re-created without the column, and compared against the derived count
+ * the service returns.</p>
  *
  * <p>Why this is not circular: the reference value below counts notify events **from the moment the
- * cursor was created** (V92 backfills {@code last_read_event_seq} with the session's max sequence, so
+ * cursor was created** (the cursor starts at the session's max sequence, so
  * "joined at sequence J" ⇒ every later notify is an increment). The derived value instead filters by
  * the <b>current</b> pointer. They agree while the pointer has not moved, and they diverge exactly as
  * designed once it does — both facts are asserted.</p>
  *
- * <p>Scope note (BL-273): the counting logic is Java and is exercised here for real; the SQL/H2 path is
+ * <p>Scope note: the counting logic is Java and is exercised here for real; the SQL/H2 path is
  * covered by {@code ChatControllerTest} on the H2 lane, which is where a dialect mistake would surface.</p>
  */
 class SessionParticipantDerivedUnreadTest {
@@ -89,7 +89,7 @@ class SessionParticipantDerivedUnreadTest {
         when(cursors.findByParticipantIdIn(any())).thenReturn(List.of());
         when(cursors.save(any(SessionParticipantCursor.class))).thenAnswer(call -> call.getArgument(0));
 
-        // The participant joined at sequence 10 (V92: the cursor starts at the session's max sequence).
+        // The participant joined at sequence 10 (the cursor starts at the session's max sequence).
         // Three notifies follow: 11 and 13 are past the join point, 12 belongs to someone else.
         final UUID someoneElse = UUID.randomUUID();
         List<ContextEvent> sessionEvents = List.of(
@@ -113,7 +113,7 @@ class SessionParticipantDerivedUnreadTest {
     }
 
     /**
-     * The pre-drop semantics, spelled out literally: start at 0 (V92 default) and add one per notify
+     * The reference semantics, spelled out literally: start at 0 and add one per notify
      * this participant received at or after the join sequence. This is the value a counter would hold.
      */
     private static int preDropCounterValue(long joinSequence, List<Long> notifySequences) {

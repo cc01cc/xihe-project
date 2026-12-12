@@ -29,7 +29,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * PLAN-0668 D1/D1b: the single visibility primitive. Owner/invited/manager classification and
+ * The single visibility primitive. Owner/invited/manager classification and
  * the two guard modes are pinned here; the roster-vs-read parity table lives in
  * {@link SessionReadAccessParityTest}.
  */
@@ -171,7 +171,7 @@ class SessionReadAccessTest {
     }
 
     /**
-     * BL-294 (Lead ruling 2026-11-05): parameter legality precedes resource visibility. A value that
+     * Parameter legality precedes resource visibility. A value that
      * is not an id at all is a request error (400), not a hidden resource; a well-formed but unknown
      * id still answers the single 404 SESSION_NOT_FOUND (no existence oracle — see the stranger /
      * other-workspace cases above).
@@ -201,14 +201,14 @@ class SessionReadAccessTest {
     }
 
     /**
-     * D-1436 (task-48 phase-1 finding): a workspace-less session has no workspace tier to consult,
+     * A workspace-less session has no workspace tier to consult,
      * so the manager lookup answers {@code false} instead of parsing a null workspace id.
      *
      * <p>The manager tier is scoped by {@code grant_preset_bindings.scope_type ∈ {instance, workspace}}
-     * (V87:49-52) — there is no session-scoped role binding, so "no workspace context" cannot mean
-     * "manager". Before this guard the null id flowed into
+     * — there is no session-scoped role binding, so "no workspace context" cannot mean
+     * "manager". Without this guard the null id flows into
      * {@code WorkspaceService.isWorkspaceMember} → {@code UUID.fromString(null)} (NPE), which the
-     * roster face surfaced as a 500 to an invited HUMAN.</p>
+     * roster face surfaces as a 500 to an invited HUMAN.</p>
      */
     @Test
     void workspacelessSessionManagerLookupAnswersFalseInsteadOfNpe() {

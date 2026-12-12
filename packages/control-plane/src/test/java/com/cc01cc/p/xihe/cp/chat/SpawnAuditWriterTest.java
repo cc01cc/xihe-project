@@ -18,7 +18,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 
 /**
- * task-1880: the five context fields are present on both success and refusal, including explicit
+ * The five context fields are present on both success and refusal, including explicit
  * null/empty values, so an operator never has to guess whether a field was absent or not applicable.
  */
 class SpawnAuditWriterTest {

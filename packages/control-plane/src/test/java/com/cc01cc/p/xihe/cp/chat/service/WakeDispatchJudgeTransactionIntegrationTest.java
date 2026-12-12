@@ -52,9 +52,9 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * PLAN-0660 T2.1（审计升级为 P1）：judge 审计写失败时的事务边界。
+ * judge 审计写失败时的事务边界。
  *
- * <p>修复契约（A03 {@code 96bb76b2}）：{@link JudgeDecisionService#decide} 的 REQUIRES_NEW
+ * <p>契约：{@link JudgeDecisionService#decide} 的 REQUIRES_NEW
  * 事务让 judge 写失败只回滚独立事务；{@code WakeDispatchService.judgeSaysSpeak()} 记录
  * {@code wake_judge_failed} 后返回 false，外层 {@code fire()} 继续写 durable
  * {@code wake_dispatch outcome=judged_no} 并正常提交。若 judge 事务自身抛出
@@ -95,7 +95,7 @@ class WakeDispatchJudgeTransactionIntegrationTest extends AbstractH2Test {
     /**
      * Boundary 3: a spy, not a mock — the durable judge row is written for real unless a test stubs
      * the insert to fail. The two transaction-boundary cases above need the forced failure; the
-     * T1.2 zero-side-effect case below needs the real {@code judge_decisions} row.
+     * zero-side-effect case below needs the real {@code judge_decisions} row.
      */
     @MockitoSpyBean
     private JudgeDecisionRepository judgeDecisionRepository;
@@ -204,7 +204,7 @@ class WakeDispatchJudgeTransactionIntegrationTest extends AbstractH2Test {
     }
 
     /**
-     * PLAN-0690 T1.2: the JUDGE branch decides only <em>whether to speak</em>.
+     * The JUDGE branch decides only <em>whether to speak</em>.
      *
      * <p>One real {@link WakeDispatchService#fire} on a JUDGE participant whose verdict says
      * {@code speak=false} triggers exactly one {@code decide} and must write exactly one
@@ -213,7 +213,7 @@ class WakeDispatchJudgeTransactionIntegrationTest extends AbstractH2Test {
      * four enum values are snapshotted), no {@code chat_runs} insertion, and no audit beyond the
      * pre-existing fire path's own durable {@code wake_dispatch} row. The fixture seeds real
      * users/workspaces/sessions/chat_runs rows, so the pending question's foreign keys are real
-     * ({@code V128:58-71}) rather than dangling ids.</p>
+     * (real foreign keys) rather than dangling ids.</p>
      */
     @Test
     void judgeDecisionWritesNoUserQuestionsNorRespondPolicy() throws JudgeModelClient.JudgeException {
@@ -286,13 +286,13 @@ class WakeDispatchJudgeTransactionIntegrationTest extends AbstractH2Test {
         verify(judgeDecisionRepository, times(1)).save(any(JudgeDecision.class));
     }
 
-    /** Ids of the T1.2 fixture; every foreign key behind the pending question is a real row. */
+    /** Ids of the fixture; every foreign key behind the pending question is a real row. */
     private record JudgeZeroSideEffects(UUID judgeParticipantId, UUID sessionId, UUID questionId) {}
 
     /**
-     * PLAN-0690 T1.2 fixture: real {@code users} / {@code workspaces} / {@code sessions} /
+     * Fixture: real {@code users} / {@code workspaces} / {@code sessions} /
      * {@code chat_runs} rows so the {@code user_questions} row satisfies
-     * {@code fk_user_questions_session|run|asked_by_participant|addressee} (V128:58-71) instead of
+     * {@code fk_user_questions_session|run|asked_by_participant|addressee} instead of
      * pointing at dangling ids. All four {@code respond_policy} values are present in the session.
      */
     private JudgeZeroSideEffects seedJudgeZeroSideEffects() {
@@ -308,7 +308,7 @@ class WakeDispatchJudgeTransactionIntegrationTest extends AbstractH2Test {
         session.setTitle("T1.2 judge zero side effects");
         sessions.saveAndFlush(session);
 
-        // chat_runs has real FK targets in V1:144-146; the seed row must not be dangling either.
+        // chat_runs has real FK targets; the seed row must not be dangling either.
         ChatRun run = chatRuns.saveAndFlush(new ChatRun(UUID.randomUUID().toString(),
                 session.getId().toString(), addressee.getId().toString(),
                 workspace.getId().toString(), "plan-0690-t12-" + UUID.randomUUID(),
@@ -339,7 +339,7 @@ class WakeDispatchJudgeTransactionIntegrationTest extends AbstractH2Test {
         return new JudgeZeroSideEffects(judgeParticipantId, session.getId(), questionId);
     }
 
-    /** Snapshot ① of PLAN-0690 verify command 4: ids and policies, ordered by id. */
+    /** Snapshot ①: ids and policies, ordered by id. */
     private Map<String, String> respondPolicySnapshot(UUID sessionId) {
         Map<String, String> snapshot = new LinkedHashMap<>();
         for (Map<String, Object> row : jdbc.queryForList(
@@ -351,7 +351,7 @@ class WakeDispatchJudgeTransactionIntegrationTest extends AbstractH2Test {
         return snapshot;
     }
 
-    /** Snapshot ② of PLAN-0690 verify command 4: per-state counts of the session's questions. */
+    /** Snapshot ②: per-state counts of the session's questions. */
     private Map<String, Long> userQuestionStateCounts(UUID sessionId) {
         Map<String, Long> counts = new LinkedHashMap<>();
         for (Map<String, Object> row : jdbc.queryForList(
@@ -418,7 +418,7 @@ class WakeDispatchJudgeTransactionIntegrationTest extends AbstractH2Test {
     }
 
     private long judgeDecisionCount(UUID sessionId) {
-        // judge_decisions.session_id is UUID (V93:67), not varchar.
+        // judge_decisions.session_id is UUID, not varchar.
         return jdbc.queryForObject(
                 "SELECT count(*) FROM judge_decisions WHERE session_id = ?",
                 Long.class, sessionId);

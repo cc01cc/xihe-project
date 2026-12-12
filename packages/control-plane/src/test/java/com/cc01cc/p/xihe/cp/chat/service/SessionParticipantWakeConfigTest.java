@@ -26,7 +26,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 /**
- * PLAN-0624 task-74 (wire 补丁): wakeConfig is parsed, validated and persisted on add/update,
+ * wakeConfig is parsed, validated and persisted on add/update,
  * projected by the view, and cleared explicitly when the policy leaves SCHEDULE.
  */
 class SessionParticipantWakeConfigTest {

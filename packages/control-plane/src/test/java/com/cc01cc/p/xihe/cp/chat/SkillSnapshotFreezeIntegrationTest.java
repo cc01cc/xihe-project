@@ -56,7 +56,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
 /**
- * PLAN-0628 M2a (D28-39): the Run's listing is frozen at admission and read back from the snapshot.
+ * The Run's listing is frozen at admission and read back from the snapshot.
  *
  * <p>Why this test drives <b>real admission</b> ({@link ChatSubmissionService#create}) instead of
  * hand-writing a {@code chat_runs} row: the thing under test is "what the model will see for this
@@ -66,7 +66,7 @@ import static org.mockito.Mockito.verify;
  *
  * <p>Acceptance mapping: #2 (binding add/delete after admission ⇒ identical listing), #3 (a later Run
  * in the same Session does see the new binding), #4 (a continuation inherits the parent's frozen
- * listing), plus the D28-39 assertion that the live resolver is never called for a frozen Run, and
+ * listing), plus the assertion that the live resolver is never called for a frozen Run, and
  * #5's "oversized listing is recorded, the Run still exists".</p>
  */
 class SkillSnapshotFreezeIntegrationTest extends AbstractIntegrationTest {
@@ -124,7 +124,7 @@ class SkillSnapshotFreezeIntegrationTest extends AbstractIntegrationTest {
 
     /**
      * Spies the real service rather than replacing it: the freeze itself must keep working, and the
-     * assertion is about the <b>dispatch</b> path not calling the live resolver (D28-39).
+     * assertion is about the <b>dispatch</b> path not calling the live resolver.
      */
     @MockitoSpyBean
     private SkillCatalogSourceService skillCatalog;
@@ -141,12 +141,12 @@ class SkillSnapshotFreezeIntegrationTest extends AbstractIntegrationTest {
     }
 
     /**
-     * skill-wiring ruling 2026-11-04: the <b>production</b> shape is a template without a
+     * The <b>production</b> shape is a template without a
      * {@code skill_catalog} component (the built-in api-request template carries only
-     * {@code bodySource}), and the skill set always comes from {@code skill_bindings}. Before the fix
-     * this Run froze {@code {}} — the binding was accepted by every layer and silently never reached
-     * the model. The binding here is on the AGENT tier on purpose: it proves the snapshot is resolved
-     * for the Session's PRIMARY participant principal, which is the
+     * {@code bodySource}), and the skill set always comes from {@code skill_bindings}. A Run that
+     * froze {@code {}} here would accept the binding at every layer and silently never reach
+     * the model, so the binding is on the AGENT tier on purpose: it proves the snapshot is
+     * resolved for the Session's PRIMARY participant principal, which is the
      * identity this milestone wires.
      */
     @Test
@@ -171,7 +171,7 @@ class SkillSnapshotFreezeIntegrationTest extends AbstractIntegrationTest {
     }
 
     /**
-     * The other half of the ruling: no binding must keep {@code {}} — the column must not start
+     * The other half: no binding must keep {@code {}} — the column must not start
      * claiming "a listing was captured" for every Run.
      */
     @Test
@@ -185,7 +185,7 @@ class SkillSnapshotFreezeIntegrationTest extends AbstractIntegrationTest {
     }
 
     // ---------------------------------------------------------------------------------------------
-    // D28-39: the snapshot is the read source
+    // the snapshot is the read source
     // ---------------------------------------------------------------------------------------------
 
     @Test
@@ -213,15 +213,15 @@ class SkillSnapshotFreezeIntegrationTest extends AbstractIntegrationTest {
         assertTrue(item.hasNonNull("skillId"));
 
         clearInvocations(skillCatalog);
-        // D-1277 (F-11): the rendered row carries the [skillId=...] suffix because skill_read is
-        // uuid-only; a SUFFIX (not a prefix) keeps the agent budget pool's dedupe key (the text before
-        // " — ") unchanged — a prefix was measured and rejected. The suffix is therefore part of
+        // The rendered row carries the [skillId=...] suffix because skill_read is
+        // uuid-only; a SUFFIX (not a prefix) keeps the agent budget pool's dedupe key (the text
+        // before " — ") unchanged — a prefix breaks that key. The suffix is therefore part of
         // the frozen row, not decoration.
         assertEquals(alpha.toString(), item.path("skillId").asText(),
                 "the frozen row and the rendered row must name the same skill id");
         assertEquals(List.of("alpha — desc of alpha [skillId=" + alpha + "]"), listingOf(runId, fixture));
 
-        // D28-39: rendering a frozen Run must not touch the live resolver at all.
+        // Rendering a frozen Run must not touch the live resolver at all.
         verify(skillCatalog, never()).resolve(any());
         verify(skillCatalog, never()).resolveListing(any());
     }
@@ -237,7 +237,7 @@ class SkillSnapshotFreezeIntegrationTest extends AbstractIntegrationTest {
         bind(fixture, alpha);
         String runId = submit(fixture, "frozen message");
         List<String> frozen = listingOf(runId, fixture);
-        // D-1277: the [skillId=...] suffix is part of the frozen row, so it must survive bindings too.
+        // The [skillId=...] suffix is part of the frozen row, so it must survive bindings too.
         assertEquals(List.of("alpha — desc of alpha [skillId=" + alpha + "]"), frozen);
 
         bind(fixture, insertSkill(fixture, "beta", "desc of beta"));
@@ -268,7 +268,7 @@ class SkillSnapshotFreezeIntegrationTest extends AbstractIntegrationTest {
         UUID beta = insertSkill(fixture, "beta", "desc of beta");
         bind(fixture, beta);
 
-        // D-1277: the [skillId=...] suffix is part of the rendered row (see test #1).
+        // The [skillId=...] suffix is part of the rendered row (see test #1).
         assertEquals(List.of("alpha — desc of alpha [skillId=" + alpha + "]"), listingOf(runA, fixture));
 
         terminalize(runA);
@@ -313,7 +313,7 @@ class SkillSnapshotFreezeIntegrationTest extends AbstractIntegrationTest {
                 child.getSkillsSnapshot().path("snapshotSource").asText());
         assertEquals(parentListing, listingOf(child.getId().toString(), fixture),
                 "the child must see exactly what its parent saw");
-        // Prefix match on purpose: D-1277 renders "beta — desc of beta [skillId=<id>]", so a plain
+        // Prefix match on purpose: the row renders "beta — desc of beta [skillId=<id>]", so a plain
         // contains("beta — desc of beta") would pass even if the row were absent for a different
         // reason — the assertion has to say "no row starts with this name".
         assertTrue(listingOf(child.getId().toString(), fixture).stream()
@@ -322,12 +322,12 @@ class SkillSnapshotFreezeIntegrationTest extends AbstractIntegrationTest {
                         + listingOf(child.getId().toString(), fixture));
     }
 
-    /** Acceptance #5/#6: an oversized record is reported, and the Run is still created (D27-22). */
+    /** An oversized record is reported, and the Run is still created. */
     @Test
     void anOversizedListingIsRecordedAsFailedAndTheRunStillExists() {
         // A template may set maxSkills up to 200 (schema bound), so a legal library of ~1 KiB
         // descriptions is the one realistic way to cross 64 KB — exactly the "description bloat"
-        // signal D28-35 wants to be seen rather than silently truncated.
+        // condition must be seen rather than silently truncated.
         Fixture fixture = fixture("oversize", 200);
         for (int index = 0; index < 70; index++) {
             bind(fixture, insertSkill(fixture, "bulk-" + index, "d".repeat(1024)));
@@ -345,7 +345,7 @@ class SkillSnapshotFreezeIntegrationTest extends AbstractIntegrationTest {
     }
 
     // ---------------------------------------------------------------------------------------------
-    // D28-42 (M2a-③): the read face replays the snapshot, over real HTTP
+    // the read face replays the snapshot, over real HTTP
     // ---------------------------------------------------------------------------------------------
 
     /**
@@ -387,9 +387,9 @@ class SkillSnapshotFreezeIntegrationTest extends AbstractIntegrationTest {
     }
 
     /**
-     * D28-40's contract decision: a Run that captured nothing ({@code {}}) reads back as {@code null},
+     * A Run that captured nothing ({@code {}}) reads back as {@code null},
      * never as an empty listing — "not captured" and "had no skills" are different statements, and the
-     * legacy Run's listing is resolved live at dispatch, which no replay can represent.
+     * a Run without a snapshot has its listing resolved live at dispatch, which no replay can represent.
      */
     @Test
     void aPreM2aRunReadsBackWithANullSnapshot() {
@@ -467,11 +467,11 @@ class SkillSnapshotFreezeIntegrationTest extends AbstractIntegrationTest {
         session.setContextTemplateLayer("user");
         session.setContextTemplateId(UUID.fromString(templateId));
         session.setContextTemplateVersion(1);
-        // PLAN-0689 A7: admission needs both the frozen cap and the PRIMARY participant; the Session
-        // column that used to carry this identity is gone. These eight cases assert ONLY the frozen
+        // Admission needs both the frozen cap and the PRIMARY participant; no Session
+        // column carries that identity. These eight cases assert ONLY the frozen
         // skill listing / read face (no tool or MCP call), so this scenario's minimal atom set is the
         // empty array — not a blanket grant. The PRIMARY bind below is the same session id the run
-        // reads back through ChatController (A7 reads PRIMARY, never the dropped Session column).
+        // reads back through ChatController (the read path resolves PRIMARY).
         Session persisted = sessions.saveAndFlush(session);
         bindPrimaryParticipant(persisted.getId().toString(), principal.getId().toString());
         return new Fixture(user, workspace, persisted, principal);

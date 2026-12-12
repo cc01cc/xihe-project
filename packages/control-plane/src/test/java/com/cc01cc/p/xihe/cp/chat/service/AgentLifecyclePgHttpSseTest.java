@@ -46,7 +46,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.fail;
 
 /**
- * task-1855: the real PostgreSQL + HTTP + SSE acceptance lane for Agent lifecycle.
+ * The real PostgreSQL + HTTP + SSE acceptance lane for Agent lifecycle.
  *
  * <p>This class deliberately uses no mocks. Disable/enable run through the public HTTP faces,
  * the run token reaches {@code /internal/v1/**} through {@link com.cc01cc.p.xihe.cp.config.InternalTokenFilter},

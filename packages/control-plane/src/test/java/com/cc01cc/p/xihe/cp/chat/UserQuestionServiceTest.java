@@ -39,7 +39,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * PLAN-0660 M5-B / T5.9: the question state machine, its 409 vocabulary, and the run-level lock that
+ * The question state machine, its 409 vocabulary, and the run-level lock that
  * makes the two-table "one pending human interaction" gate atomic.
  *
  * <p>These are the branch-level assertions (mocked persistence). The real CAS, the real lock and the
@@ -56,7 +56,7 @@ class UserQuestionServiceTest {
     private static final String PARENT_RUN_ID = "77777777-7777-7777-7777-777777777777";
     private static final String PROMPT = "which branch should I rebase onto?";
     private static final String ANSWER = "rebase onto develop";
-    /** BL-423: frozen instant for the clock-seam tests (nothing here depends on wall time). */
+    /** Frozen instant for the clock-seam tests (nothing here depends on wall time). */
     private static final java.time.Instant PROJECTION_INSTANT =
             java.time.Instant.parse("2026-11-07T00:00:00Z");
 
@@ -81,8 +81,8 @@ class UserQuestionServiceTest {
         public void rollback(TransactionStatus status) { }
     };
     /**
-     * task-161：恢复闸的替身。默认走「拿到槽」路径 —— 直接把 respond 转发给 agentClient，
-     * 于是原有断言（谁在什么时机被 respond）保持原义；park 路径在专门用例里改成 return false。
+     * 恢复闸的替身。默认走「拿到槽」路径 —— 直接把 respond 转发给 agentClient，
+     * 于是断言（谁在什么时机被 respond）保持原义；park 路径在专门用例里改成 return false。
      */
     private final ChatRunDispatchQueueService dispatchQueue =
             org.mockito.Mockito.mock(ChatRunDispatchQueueService.class);
@@ -102,7 +102,7 @@ class UserQuestionServiceTest {
     private final UserQuestionService service = new UserQuestionService(questions, runs, approvals,
             sessions, agentClient, sessionReadAccess, audit, TX_MANAGER, dispatchQueue, null);
 
-    /** task-161 / D-1786 面 B：拿不到执行槽时答案仍 durable，但 Agent 不被唤醒。 */
+    /** 拿不到执行槽时答案仍 durable，但 Agent 不被唤醒。 */
     @Test
     void answer_parksTheResumeWhenTheSessionHasNoExecutionSlot() {
         UserQuestion row = pendingRow();
@@ -163,7 +163,7 @@ class UserQuestionServiceTest {
     }
 
     /**
-     * task-1880: a child run is a first-class conversation member; {@code parent_run_id} alone is no
+     * A child run is a first-class conversation member; {@code parent_run_id} alone is no
      * longer a refusal. With no Spring wiring (this mocked lane) the addressee/session rule applies
      * and the ask is accepted, exactly like a root run.
      */
@@ -305,7 +305,7 @@ class UserQuestionServiceTest {
     }
 
     /**
-     * V13: after a list/badge read lazily settled the row, the late answer still belongs to the
+     * After a list/badge read lazily settled the row, the late answer still belongs to the
      * <b>deadline</b> conflict vocabulary. It must not degrade into a generic
      * {@code QUESTION_ALREADY_SETTLED} just because a read persisted the expiry first.
      */
@@ -350,7 +350,7 @@ class UserQuestionServiceTest {
     }
 
     // ---------------------------------------------------------------------------------------
-    // T5.12: the callback is part of the answer
+    // the callback is part of the answer
     // ---------------------------------------------------------------------------------------
 
     @Test
@@ -498,7 +498,7 @@ class UserQuestionServiceTest {
         return row;
     }
 
-    /** The projection window is bounded here so T5.10 cannot ask for an unbounded page. */
+    /** The projection window is bounded here so no caller can ask for an unbounded page. */
     @Test
     void findProjection_boundsTheWindowAndDefaultsToPending() {
         when(questions.findByAddresseeUserIdAndStateOrderByCreatedAtDesc(
@@ -516,7 +516,7 @@ class UserQuestionServiceTest {
     }
 
     /**
-     * V13: the two inbox read faces settle overdue rows before they read, so the badge and the list
+     * The two inbox read faces settle overdue rows before they read, so the badge and the list
      * use the same durable state. The repository predicate is asserted on PostgreSQL; here we pin
      * that the read path actually invokes the settle (a projection-only filter would not).
      */
@@ -544,18 +544,18 @@ class UserQuestionServiceTest {
     }
 
     // ---------------------------------------------------------------------------------------
-    // BL-423: one snapshot per request (list + pendingCount must not straddle the deadline)
+    // one snapshot per request (list + pendingCount must not straddle the deadline)
     // ---------------------------------------------------------------------------------------
 
     /**
-     * BL-423: one request asks the clock <b>once</b>.
+     * One request asks the clock <b>once</b>.
      *
-     * <p>The defect was not a rounding error. {@code findProjection} and {@code pendingCount} each
+     * <p>The failure is not a rounding error: {@code findProjection} and {@code pendingCount} each
      * read {@link java.time.Instant#now()} inside their own transaction, so a {@code expiresAt}
      * landing between the two reads produced a response that listed a row and simultaneously
-     * excluded it from {@code pendingCount} — a card on screen whose badge says 0. Two reads is
-     * exactly what the old pair did (see {@link #inboxReadsSettleOverdueRowsBeforeProjectingAndCounting},
-     * which pins {@code times(2)} on the old path); one read is what makes straddling impossible.</p>
+     * excluded it from {@code pendingCount} — a card on screen whose badge says 0. Two reads
+     * is exactly what a per-read clock allows; one read is what makes straddling
+     * impossible.</p>
      */
     @Test
     void findProjectionWithCount_readsTheClockExactlyOnce() {
@@ -572,7 +572,7 @@ class UserQuestionServiceTest {
     }
 
     /**
-     * BL-423: the lazy settle also runs once, before both reads — not once per read. A double settle
+     * The lazy settle also runs once, before both reads — not once per read. A double settle
      * would let the first call expire the row while the second call's own clock read already moved
      * the boundary.
      */
@@ -589,7 +589,7 @@ class UserQuestionServiceTest {
     }
 
     /**
-     * BL-423: an empty inbox logs nothing at all.
+     * An empty inbox logs nothing at all.
      *
      * <p>{@code findProjectionWithCount} deliberately carries no logging: the {@code [LIFECYCLE]}
      * lines mark state transitions (asked / answered / expired / cancelled / refused), and reading
@@ -633,8 +633,8 @@ class UserQuestionServiceTest {
     }
 
     /**
-     * BL-423, the boundary itself: with a clock that steps forward on <b>every</b> read, the old
-     * two-read implementation would see two different instants and disagree with itself. The single
+     * The boundary itself: with a clock that steps forward on <b>every</b> read, a
+     * two-read implementation sees two different instants and disagrees with itself. The single
      * read makes "listed" and "counted" the same instant by construction, so both values stay
      * consistent no matter where {@code expiresAt} sits.
      */

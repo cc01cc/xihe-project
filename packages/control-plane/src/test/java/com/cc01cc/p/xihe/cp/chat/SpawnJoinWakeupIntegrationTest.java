@@ -50,7 +50,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * task-2279: real PostgreSQL + terminal + wakeup + dispatch wiring for parent/child joins.
+ * Real PostgreSQL + terminal + wakeup + dispatch wiring for parent/child joins.
  *
  * <p>The Agent endpoint is a deterministic local SSE stub. That lets the real wakeup listener
  * drain the queue and dispatch the SAME parent Run while the test observes the outgoing

@@ -35,7 +35,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * task-1880: the ask gate when the SessionParticipant repository is wired (production shape).
+ * The ask gate when the SessionParticipant repository is wired (production shape).
  *
  * <p>The main {@link UserQuestionServiceTest} runs the no-Spring seam (participant gate skipped);
  * this class proves the real gate: a child run is admitted when the Session has a readable human

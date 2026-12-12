@@ -18,7 +18,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 /**
- * task-2197: {@link SessionParticipantRepository#defaultToPrincipalId(UUID)} /
+ * {@link SessionParticipantRepository#defaultToPrincipalId(UUID)} /
  * {@link SessionParticipantRepository#defaultToPrincipalIds(java.util.Collection)} are the single
  * read entry for the Session's first default-TO Agent. These cases pin the absence policy: rows
  * without the {@code to} flag, HUMAN rows, disabled rows and a row with a null principal are all

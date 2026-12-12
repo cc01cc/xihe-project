@@ -15,10 +15,10 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 /**
- * PLAN-0689 A2c: the authorization path view's identity comes from the Session's PRIMARY
- * participant row. The {@code sessions.agent_principal_id} column is no longer read here (it is
- * dropped in A7), so a Session without a PRIMARY row must render {@code null} instead of silently
- * falling back to the column.
+ * The authorization path view's identity comes from the Session's PRIMARY
+ * participant row. No {@code sessions.agent_principal_id} column is read here (it is
+ * not part of the schema), so a Session without a PRIMARY row must render {@code null} instead of
+ * silently falling back to a stale value.
  */
 class SessionReadServiceTest {
 
@@ -46,7 +46,7 @@ class SessionReadServiceTest {
     void missingPrimaryRendersNullInsteadOfFallingBackToTheColumn() {
         SessionRepository sessions = mock(SessionRepository.class);
         SessionParticipantRepository participants = mock(SessionParticipantRepository.class);
-        // The legacy column still names a principal: it must be ignored, not used as a fallback.
+        // A stored principal in that column must be ignored, not used as a fallback.
         when(sessions.findById(SESSION_ID)).thenReturn(Optional.of(session()));
         when(participants.defaultToPrincipalId(SESSION_ID)).thenReturn(Optional.empty());
 

@@ -18,8 +18,8 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * BL-306: a session holds multiple SSE connections; different connection instances coexist and
- * only the same instance is replaced. The legacy single-entry semantics are gone by default.
+ * A session holds multiple SSE connections; different connection instances coexist and
+ * only the same instance is replaced. One session key holds a set, not a single entry.
  */
 class SseEmitterManagerTest {
 
@@ -134,7 +134,7 @@ class SseEmitterManagerTest {
     }
 
     /**
-     * task-269: the fan-out claim must be about <b>content</b>. Every other test in this class
+     * The fan-out claim must be about <b>content</b>. Every other test in this class
      * counts entries or compares emitter identity — none of them would notice a broadcast that
      * only reaches the first connection. This one reads what each transport actually received.
      */
@@ -156,7 +156,7 @@ class SseEmitterManagerTest {
     }
 
     /**
-     * task-269 (card criterion 5): a broken connection may only remove itself. The healthy
+     * A broken connection may only remove itself. The healthy
      * connection must still receive the very same event, and the broadcast must still report
      * success.
      */
@@ -178,7 +178,7 @@ class SseEmitterManagerTest {
     }
 
     /**
-     * task-269: a declared participant view is filtered per connection, not per session — the
+     * A declared participant view is filtered per connection, not per session — the
      * owner connection keeps the full stream while the declared view only gets its own producer.
      * Asserted on delivered content, so a filter that silently drops everything cannot pass.
      */
@@ -202,7 +202,7 @@ class SseEmitterManagerTest {
     }
 
     /**
-     * task-1150 criterion 5, first bullet: three live connections must read as 3, and every
+     * Three live connections must read as 3, and every
      * disconnect must bring the gauge back down. The reading goes through the registered meter, so
      * a gauge that never observes the map cannot pass.
      */
@@ -225,7 +225,7 @@ class SseEmitterManagerTest {
     }
 
     /**
-     * task-1150 criterion 6: the counterproof for the strong-reference trap. Micrometer holds a
+     * The counterproof for the strong-reference trap. Micrometer holds a
      * gauge's subject through a {@code WeakReference}, so the defective shape (an inline number
      * array nobody holds) reads {@code NaN} after a GC. Both shapes are measured side by side, so
      * "去掉强引用这条坑被覆盖" is a reading rather than a comment.

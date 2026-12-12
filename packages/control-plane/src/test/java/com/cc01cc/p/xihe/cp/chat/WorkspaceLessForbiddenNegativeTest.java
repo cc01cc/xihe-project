@@ -33,7 +33,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verifyNoInteractions;
 
 /**
- * PLAN-0705 / BL-513: the ten capabilities forbidden to a workspace-less (pure-chat) session are
+ * The ten capabilities forbidden to a workspace-less (pure-chat) session are
  * refused at their CP entry points with a problem code and zero durable side effects. This class
  * uses a fresh user with NO workspace: the capability guards must answer 4xx (fail-closed), not
  * silently fall back to an instance/first-active workspace.

@@ -17,22 +17,22 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import static org.awaitility.Awaitility.await;
 
 /**
- * PLAN-0464 T2.1: shared spawn-test seeding for the execution-domain invocation
- * row that the spawn path now reads (the MCP gate creates it in production).
+ * Shared spawn-test seeding for the execution-domain invocation
+ * row that the spawn path reads (the MCP gate creates it in production).
  */
 final class SpawnTestSupport {
 
     /**
-     * task-27 (task-221): upper bound for a chat run to reach a terminal status before
+     * Upper bound for a chat run to reach a terminal status before
      * the fixtures are deleted. Aligned with the profile-wide 10s await budget used by
      * ChatIntegrationTest; a run that needs longer is a real defect, not slowness.
      */
     private static final Duration TERMINAL_WAIT = Duration.ofSeconds(10);
 
-    /** task-27: sampling step for the post-terminal quiescence check. */
+    /** Sampling step for the post-terminal quiescence check. */
     private static final Duration QUIESCENCE_SAMPLE = Duration.ofMillis(250);
 
-    /** task-27: upper bound for the quiescence check (after the terminal wait). */
+    /** Upper bound for the quiescence check (after the terminal wait). */
     private static final Duration QUIESCENCE_BUDGET = Duration.ofSeconds(5);
 
     private SpawnTestSupport() {
@@ -56,14 +56,14 @@ final class SpawnTestSupport {
     }
 
     /**
-     * task-27 (task-221): delete the execution-domain rows of one workspace.
+     * Delete the execution-domain rows of one workspace.
      *
      * <p>The three DELETEs below run as three autocommit statements, and
      * {@code mcp_dispatch_history.invocation_id} is a RESTRICT foreign key into
      * {@code mcp_invocations}. A chat run that is still converging writes its last
      * history transitions from the terminal path (and from the {@code afterCommit}
      * stranded-invocation sweep, {@code ChatRunTerminalService.settleStrandedInvocationsAfterCommit}),
-     * so deleting without waiting re-created a row between statement 1 and statement 3:
+     * so deleting without waiting can re-create a row between statement 1 and statement 3:
      *
      * <pre>
      * DELETE FROM mcp_invocations ... violates foreign key constraint
@@ -92,7 +92,7 @@ final class SpawnTestSupport {
     }
 
     /**
-     * task-97: same cleanup, with the run ids this fixture leaves non-terminal <em>on purpose</em>
+     * Same cleanup, with the run ids this fixture leaves non-terminal <em>on purpose</em>
      * declared up front.
      *
      * <p>The primary gate above means "no run of this workspace is non-terminal". Several spawn
@@ -158,7 +158,7 @@ final class SpawnTestSupport {
     }
 
     /**
-     * task-97: the primary-gate predicate. Every non-terminal run of the workspace is in scope
+     * The primary-gate predicate. Every non-terminal run of the workspace is in scope
      * unless the caller declared it deliberately unsettled; {@code args} is filled in query order.
      */
     private static String activeRunsCondition(List<String> declared, List<Object> args, String workspaceId) {
@@ -173,7 +173,7 @@ final class SpawnTestSupport {
         return condition.toString();
     }
 
-    /** task-97: {@code id=status} of the runs the gate is waiting for; empty when it may proceed. */
+    /** {@code id=status} of the runs the gate is waiting for; empty when it may proceed. */
     private static List<String> unsettledRuns(JdbcTemplate jdbc, String workspaceId, List<String> declared) {
         List<Object> args = new ArrayList<>();
         String sql = "SELECT CAST(id AS VARCHAR) || '=' || status FROM chat_runs WHERE "

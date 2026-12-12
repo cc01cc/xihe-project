@@ -38,8 +38,8 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * PLAN-0647 MVP (D-678/D-687): POST /api/v1/sessions with no workspace surface creates a
- * workspace-less session; an explicit body/header workspace keeps today's behaviour byte-identical.
+ * POST /api/v1/sessions with no workspace surface creates a
+ * workspace-less session; an explicit body/header workspace keeps the workspace behaviour byte-identical.
  */
 class WorkspaceLessSessionCreationIntegrationTest extends AbstractIntegrationTest {
 
@@ -76,7 +76,7 @@ class WorkspaceLessSessionCreationIntegrationTest extends AbstractIntegrationTes
                 {"name":"WslessAgent"}""").body();
         principalId = principal.path("principalId").asText();
         // A workspace-scoped Session resolves the principal's cap through its active workspace
-        // binding (D-49); bind the fixture principal in both workspaces it may be created under.
+        // binding; bind the fixture principal in both workspaces it may be created under.
         assertEquals(200, send(workspaceId, "PUT",
                 "/api/v1/workspaces/" + workspaceId + "/agents/" + principalId,
                 "{\"permissions\":[]}").status(), "fixture must bind the principal to the workspace");
@@ -145,12 +145,12 @@ class WorkspaceLessSessionCreationIntegrationTest extends AbstractIntegrationTes
         assertEquals("WORKSPACE_LESS_FEATURE_FORBIDDEN", attachments.body().path("code").asText());
         assertTrue(chatRuns.findBySessionIdOrderByCreatedAtDescIdDesc(sessionId, Pageable.ofSize(10)).isEmpty());
 
-        // D-1438 / task-65: TO is no longer AGENT-only — a HUMAN target is DELIVERED as a
+        // TO is not AGENT-only — a HUMAN target is DELIVERED as a
         // notification (zero runs), so the participant gate asks for deliverability, not speak-as.
-        // This harness has no agent, so admission now stops at a LATER gate (202, or 503
-        // AGENT_UNAVAILABLE/readiness) — the point is that it is no longer the TO gate's refusal.
-        // task-2197: the caller/owner is derived from the Session row, so persisting a HUMAN row
-        // for the owner is refused; a peer human stays admissible.
+        // This harness has no agent, so admission stops at a LATER gate (202, or 503
+        // AGENT_UNAVAILABLE/readiness) — the point is that the TO gate is not the refusal.
+        // The caller/owner is derived from the Session row, so a HUMAN row
+        // of the owner is refused; a peer human stays admissible.
         String peerUserId = register("wsless-peer").getUser().getId();
         Reply joined = send(null, "POST", "/api/v1/sessions/" + sessionId + "/participants",
                 """
@@ -168,9 +168,9 @@ class WorkspaceLessSessionCreationIntegrationTest extends AbstractIntegrationTes
                     {"sessionId":"%s","branchId":"%s","content":"hi","toolMode":"none",
                     "toParticipantIds":["%s"]}"""
                             .formatted(sessionId, branchId, humanParticipantId));
-            // task-2088: a workspace-less Session now stops at the working-root admission
-            // (409 WORKING_ROOT_REQUIRED) before any run can be dispatched. The task-65
-            // assertion below is about the TO gate itself: it must no longer refuse a HUMAN
+            // A workspace-less Session stops at the working-root admission
+            // (409 WORKING_ROOT_REQUIRED) before any run is dispatched. The
+            // assertion below is about the TO gate itself: it must not refuse a HUMAN
             // target with INVALID_REQUEST, whichever later gate produced the outcome.
             assertTrue(fanout.status() == 202 || fanout.status() == 503
                             || fanout.status() == 409,
@@ -198,8 +198,8 @@ class WorkspaceLessSessionCreationIntegrationTest extends AbstractIntegrationTes
                             .formatted(sessionId, branchId, defaultToId));
             // The harness has no agent, so admission may stop at the LLM-readiness gate (503
             // AGENT_UNAVAILABLE) — that gate runs AFTER this one, which is exactly the proof the
-            // cc request is no longer refused for being workspace-less. Before D-1438 it never
-            // got that far: it answered 400 WORKSPACE_LESS_FEATURE_FORBIDDEN here.
+            // cc request is not refused for being workspace-less. Without that contract it never
+            // gets that far: it answers 400 WORKSPACE_LESS_FEATURE_FORBIDDEN here.
             assertTrue(cc.status() == 202 || cc.status() == 503,
                     "D-1438: cc is admitted past the workspace-less gate: " + cc.body());
             assertNotEquals("WORKSPACE_LESS_FEATURE_FORBIDDEN", cc.body().path("code").asText(),
@@ -220,9 +220,9 @@ class WorkspaceLessSessionCreationIntegrationTest extends AbstractIntegrationTes
     }
 
     /**
-     * D-1438 (task-48): the SSE declared participant view used to answer
-     * {@code WORKSPACE_LESS_FEATURE_FORBIDDEN} and had <b>no test at all</b> pinning either
-     * behaviour. The gate is gone, so this is the positive pin that keeps it from coming back.
+     * The SSE declared participant view answered
+     * {@code WORKSPACE_LESS_FEATURE_FORBIDDEN} and had <b>no test</b> pinning either
+     * behaviour; this is the positive pin that keeps the gate from coming back.
      */
     @Test
     void workspaceLessSessionAllowsADeclaredParticipantViewOnTheEventStream() throws Exception {
@@ -241,7 +241,7 @@ class WorkspaceLessSessionCreationIntegrationTest extends AbstractIntegrationTes
     }
 
     /**
-     * D-1438 ruling 2: the default roster is seeded from {@code agent-config.defaultParticipants}
+     * The default roster is seeded from {@code agent-config.defaultParticipants}
      * and a stale principal is <b>skipped with a WARN</b> — never a failed session create.
      */
     @Test
@@ -358,9 +358,9 @@ class WorkspaceLessSessionCreationIntegrationTest extends AbstractIntegrationTes
         String branchId = rootBranch(sessionId);
         Session row = sessions.findById(UUID.fromString(sessionId)).orElseThrow();
         ProviderConnection connection = providerConnections.findById(UUID.fromString(connectionId)).orElseThrow();
-        // task-2088 supersedes the pre-2088 "persist a null-workspace Run" contract:
+        // A Run must not be persisted with a null workspace:
         // a Run resolves and freezes a working root at admission, and a workspace-less
-        // Session has no root namespace, so it must fail closed instead.
+        // Session has no root namespace, so it fails closed instead.
         var refused = assertThrows(com.cc01cc.p.xihe.cp.config.CpApiException.class,
                 () -> chatSubmissionService.create(
                         UUID.randomUUID().toString(), sessionId, userId, null, branchId,

@@ -42,7 +42,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * task-2130 / task-2131: reuse lifecycle against real PostgreSQL.
+ * Reuse lifecycle against real PostgreSQL.
  *
  * <p>The unit suites pin argument parsing and each refusal shape. This class pins the two facts
  * a mock cannot: a reused child run settles against the round that spawned it (not the Session's

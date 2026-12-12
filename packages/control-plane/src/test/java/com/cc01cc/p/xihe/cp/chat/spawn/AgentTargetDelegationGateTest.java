@@ -24,7 +24,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * task-1889: the target-side gate is independent of the caller's CLONE/spawn grant. It answers only
+ * The target-side gate is independent of the caller's CLONE/spawn grant. It answers only
  * "does this Agent accept being named as a spawn target", and a refusal must be distinguishable from
  * a caller-grant refusal by code and durable audit detail.
  */

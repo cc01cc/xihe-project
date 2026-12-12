@@ -32,7 +32,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * PLAN-0608 C′ (M1, review P1): HTTP-level role matrix for the path-addressed
+ * HTTP-level role matrix for the path-addressed
  * session route.
  *
  * <p>Both pure-unit classes (resolver, interceptor) missed this bug because
@@ -64,7 +64,7 @@ class WorkspaceSessionControllerHttpTest {
         when(jwt.validateToken(TOKEN)).thenReturn(true);
         when(jwt.getUserIdFromToken(TOKEN)).thenReturn(USER_ID);
         when(jwt.getWorkspaceIdFromToken(TOKEN)).thenReturn(null);
-        // PLAN-0580 decision #21: the interceptor takes userId/role from the shared
+        // The interceptor takes userId/role from the shared
         // epoch-checking authenticator, so the test stubs that boundary instead.
         AccessTokenAuthenticator authenticator = mock(AccessTokenAuthenticator.class);
         when(authenticator.authenticate(TOKEN)).thenReturn(Optional.of(
@@ -87,7 +87,7 @@ class WorkspaceSessionControllerHttpTest {
                 });
 
         SessionCreationService creationService = new SessionCreationService(sessionService, workspaceService);
-        // PLAN-0689 A2c: the response's agentPrincipalId is the PRIMARY participant principal, so
+        // The response's agentPrincipalId is the PRIMARY participant principal, so
         // the controller resolves it through the participant service.
         SessionParticipantService participantService = mock(SessionParticipantService.class);
         when(participantService.defaultToPrincipalIdFor(any()))

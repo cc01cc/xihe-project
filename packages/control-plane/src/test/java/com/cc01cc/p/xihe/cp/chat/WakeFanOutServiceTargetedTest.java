@@ -26,19 +26,19 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * PLAN-0665 M1 (D1 a'/Q1/Q2) + the 2026-11-05 real-stack finding.
+ * The targeted fan-out: dispatch order, trigger label, buckets and conservation.
  *
  * <p>Pins: (a) dispatch order = selection order, (b) the run column gets {@code "user"} while the
  * audit label stays {@code "to"} (writing {@code "to"} into {@code chat_runs.trigger_source} violates
- * its CHECK — the real-stack defect this class now guards), (c) {@code parentRunId} stays NULL
+ * its CHECK — the defect this class guards), (c) {@code parentRunId} stays NULL
  * (Q2), (d) one target's failure never aborts the others AND is reported in {@code failedTargets[]},
  * (e) {@code runIds + failedTargets + deferredTargets + notifiedTargets + suppressedTargets
  * == targets} always.</p>
  *
- * <p>task-53 (D-1438 precondition): a HUMAN target's outcome is {@code notify} — a delivered
+ * <p>A HUMAN target's outcome is {@code notify} — a delivered
  * notification IS the delivery, not a failure. It gets its own bucket, an INFO line and no ERROR
  * log. The guard that still refuses human TO lives in
- * {@code SessionParticipantService#authorizeToTargets} and opens with task-48.</p>
+ * {@code SessionParticipantService#authorizeToTargets}.</p>
  */
 class WakeFanOutServiceTargetedTest {
 
@@ -102,7 +102,7 @@ class WakeFanOutServiceTargetedTest {
     }
 
     /**
-     * task-2232: the duplicate-hop refusal is not a failure and not a suppression — the target
+     * The duplicate-hop refusal is not a failure and not a suppression — the target
      * already has the run this parent would have created. It gets its own bucket so the Agent
      * transport can answer "already delivered" instead of "nothing started".
      */
@@ -167,7 +167,7 @@ class WakeFanOutServiceTargetedTest {
         assertThat(result.runIds()).containsExactly(reviewerRun);
     }
 
-    // ── task-60: suppression is a (outcome, detail) decision, not an outcome decision ─────────
+    // ── suppression is a (outcome, detail) decision, not an outcome decision ──────────────────
 
     private static WakeDispatchService.WakeFireResult outcome(String outcome, String detail) {
         return new WakeDispatchService.WakeFireResult(false, null, outcome, detail);
@@ -202,7 +202,7 @@ class WakeFanOutServiceTargetedTest {
                 .reduce("", (left, right) -> left + " || " + right);
     }
 
-    /** task-60 judgement 1 (config state): muted is an outcome, not a malfunction — INFO. */
+    /** Muted is an outcome, not a malfunction — INFO. */
     @Test
     void mutedTarget_landsInSuppressedTargets_atInfoLevel() {
         Captured captured = fanOutCapturing(outcome("skipped_muted", "respond_policy_muted"));
@@ -218,7 +218,7 @@ class WakeFanOutServiceTargetedTest {
                 .as("task-60: suppression must not log WARN/ERROR").isFalse();
     }
 
-    /** task-60 judgement 1 (model decision): the judge answered and said "do not speak". */
+    /** The judge answered and said "do not speak" — an outcome, not a malfunction. */
     @Test
     void judgeDeclined_landsInSuppressedTargets_withNoErrorLog() {
         Captured captured = fanOutCapturing(outcome("judged_no", "judge_declined"));
@@ -229,7 +229,7 @@ class WakeFanOutServiceTargetedTest {
         assertThat(loggedAtLeast(captured.events(), Level.WARN)).isFalse();
     }
 
-    /** task-60 judgement 1 (user-actionable): only an authorization refusal is a suppression. */
+    /** Only an authorization refusal is a suppression; anything else stays a failure. */
     @Test
     void authorizationRefusal_landsInSuppressedTargets_atInfoLevel() {
         Captured captured = fanOutCapturing(outcome("refused", "authorization:PARTICIPANT_CAP_DENIED"));
@@ -242,9 +242,9 @@ class WakeFanOutServiceTargetedTest {
     }
 
     /**
-     * task-60 judgement 3 (the mirror of task-53): {@code refused} also covers targets that are
+     * {@code refused} also covers targets that are
      * disabled / gone / cross-session. Those are NOT user-actionable suppressions, so they must stay
-     * failures at ERROR — otherwise this card would launder real problems into "nothing to see here".
+     * failures at ERROR — otherwise the suppression bucket would launder real problems away.
      */
     @Test
     void disabledTarget_staysInFailedTargets_withErrorLog() {
@@ -259,7 +259,7 @@ class WakeFanOutServiceTargetedTest {
     }
 
     /**
-     * task-60 judgement 3: {@code judged_no} is a MIXED label — an unanswered judge, a malformed
+     * {@code judged_no} is a MIXED label — an unanswered judge, a malformed
      * verdict and a judge call that threw all produce it, and only "the verdict said no" is a
      * decision. A thrown judge must stay a failure.
      */
@@ -276,11 +276,11 @@ class WakeFanOutServiceTargetedTest {
     }
 
     /**
-     * task-53 judgement 2/3: a HUMAN target returns {@code outcome=notify} — the durable
+     * A HUMAN target returns {@code outcome=notify} — the durable
      * {@code wake_dispatch} row and the actual delivery are WakeDispatchService's job and are already
      * done by the time this returns. The target must land in {@code notifiedTargets[]}, never in
      * {@code failedTargets[]}, and must not log {@code to_target_dispatch_failed} at ERROR: that
-     * ERROR was the projection bug this card removes. Both halves are asserted — the bucket AND the
+     * ERROR is the projection bug this test forbids. Both halves are asserted — the bucket AND the
      * absence of any WARN/ERROR event — because a fix that only moved the bucket would still be
      * lying in the logs.
      */
@@ -302,7 +302,7 @@ class WakeFanOutServiceTargetedTest {
                 .isFalse();
     }
 
-    /** BL-283: a target deferred by the run cap is QUEUED, not failed (Lead ruling 2026-11-05). */
+    /** A target deferred by the run cap is QUEUED, not failed. */
     @Test
     void deferredOutcome_landsInDeferredTargets_notInFailedTargets() {
         when(dispatch.fire(eq(PLANNER), eq("user"), eq("to"), anyString(), eq(SESSION_ID), isNull(),
@@ -320,7 +320,7 @@ class WakeFanOutServiceTargetedTest {
         assertThat(result.accounted()).isEqualTo(1);
     }
 
-    /** BL-283 conservation: every requested target is exactly one of dispatched / deferred / failed. */
+    /** Conservation: every requested target is exactly one of dispatched / deferred / failed. */
     @Test
     void everyTargetIsAccountedFor_acrossTheThreeBuckets() {
         UUID reviewerRun = UUID.randomUUID();

@@ -31,7 +31,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * task-1913: the delegated ask-user answer path.
+ * The delegated ask-user answer path.
  *
  * <p>Only the question's own addressee can be represented, only with an explicit enabled grant,
  * and the durable audit records both the acting guard and {@code on_behalf_of_user_id}. A

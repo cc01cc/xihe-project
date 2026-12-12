@@ -34,7 +34,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * task-188 MVP⑤ S2: TeamTaskService — CAS 身份、行本地授权（owner/creator 链）、ready/warnings
+ * TeamTaskService — CAS 身份、行本地授权（owner/creator 链）、ready/warnings
  * 派生、TEAM_TASK_MANAGE 门禁。纯 Mockito：walker 返回手捏的 ChainWalk，仓储按 CAS 形状打桩。
  */
 class TeamTaskServiceTest {
@@ -158,7 +158,7 @@ class TeamTaskServiceTest {
                 eq("team_task"), anyString(), anyString());
     }
 
-    // task-188 J1: the projection is built from the row the service just saved — no flush, no
+    // The projection is built from the row the service just saved — no flush, no
     // re-read — so the stamps must already be there when toWire() serializes them.
     @Test
     void createStampsBothTimestampsWithoutWaitingForAFlush() {
@@ -173,8 +173,8 @@ class TeamTaskServiceTest {
                 "a just-created row carries one instant on both stamps");
     }
 
-    // task-188 J7: real service + real entity + real toWire — the wire row must keep the 15-key
-    // ui-1 ApiTeamTask contract and hand out RFC-3339 instants a client can parse.
+    // Real service + real entity + real toWire — the wire row must keep the
+    // ApiTeamTask contract and hand out RFC-3339 instants a client can parse.
     @Test
     void createWireRowKeepsTheFifteenFieldContractWithParsableTimestamps() {
         when(teamTasks.countByTeamRootSessionId(ROOT)).thenReturn(0L);

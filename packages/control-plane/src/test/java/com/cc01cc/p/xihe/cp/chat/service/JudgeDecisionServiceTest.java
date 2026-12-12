@@ -21,9 +21,9 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * PLAN-0624 M1 commit 1 — the four paths of the judge core (Q2 fail-closed / D24-02 throttle),
+ * The four paths of the judge core (fail-closed / throttle),
  * provider-agnostic: the {@link JudgeModelClient} is mocked; the concrete Agent-side transport
- * lands in commit 2 after the Q6 probe fixes the model wire shape.
+ * is a separate seam.
  */
 class JudgeDecisionServiceTest {
 
@@ -172,7 +172,7 @@ class JudgeDecisionServiceTest {
         assertEquals("throttled", secondOutcome.outcome());
         assertNotNull(secondOutcome.error());
         verify(client, times(1)).decide(any());
-        // exactly one transport call — the duplicate never reached the model (D24-02)
+        // exactly one transport call — the duplicate never reached the model
         org.mockito.ArgumentCaptor<JudgeDecision> saved = org.mockito.ArgumentCaptor.forClass(JudgeDecision.class);
         verify(repository, times(2)).save(saved.capture());
         assertEquals("succeeded", saved.getAllValues().get(0).getOutcome());

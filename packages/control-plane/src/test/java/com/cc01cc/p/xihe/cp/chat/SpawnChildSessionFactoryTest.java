@@ -25,7 +25,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * task-1880: every targetSessionId reuse violation is refused before a child Run exists.
+ * Every targetSessionId reuse violation is refused before a child Run exists.
  *
  * <p>The real factory is unit-tested because the web of provenance checks (tree, workspace, owner,
  * kind, PRIMARY principal) is exactly the part that must not drift when the controller/coordinator

@@ -24,9 +24,9 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 /**
- * task-2197: the default TO set is stored on roster rows as the {@code to} delivery flag. It is
+ * The default TO set is stored on roster rows as the {@code to} delivery flag. It is
  * 0..N Agents, can be explicitly cleared, and the previous turn's selection is the next turn's
- * default. A legacy PRIMARY row without the flag is not a fallback.
+ * default. A PRIMARY row without the flag is not a fallback.
  */
 class SessionDefaultToTest {
 
@@ -34,7 +34,7 @@ class SessionDefaultToTest {
     private static final UUID AGENT_A = UUID.randomUUID();
     private static final UUID AGENT_B = UUID.randomUUID();
     private static final UUID LEGACY_PRIMARY = UUID.randomUUID();
-    /** Historical V92 role token, kept only to prove it is not a fallback. */
+    /** The role token a PRIMARY row may carry; it alone must not make that row the default. */
     private static final String LEGACY_ROLE_PRIMARY = "PRIMARY";
 
     private final SessionParticipantRepository participants = mock(SessionParticipantRepository.class);

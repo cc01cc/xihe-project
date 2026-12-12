@@ -16,7 +16,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * PLAN-0629 M1-6 (D29-26): the judge seam of the passive path, pinned without a model or a stack.
+ * The judge seam of the passive path, pinned without a model or a stack.
  *
  * <p>The rule under test is fail-closed in both directions: an unanswerable judge must yield
  * "unavailable" (so the writer skips instead of writing the summary anyway), and only an explicit

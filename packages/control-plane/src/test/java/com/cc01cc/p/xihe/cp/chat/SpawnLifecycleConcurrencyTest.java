@@ -50,7 +50,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * task-1905: concurrent last-child join regression on real PostgreSQL.
+ * Concurrent last-child join on real PostgreSQL.
  *
  * <p>Two controlled interleavings must both produce one singleton parent wake. The test listener
  * runs before production wake handling but only parks the after-commit publishing thread; it never

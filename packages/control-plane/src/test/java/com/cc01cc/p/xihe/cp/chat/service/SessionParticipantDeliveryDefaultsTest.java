@@ -12,7 +12,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
-/** PLAN-0690 T2.1: validation/normalisation of the roster-level default delivery set. */
+/** Validation/normalisation of the roster-level default delivery set. */
 class SessionParticipantDeliveryDefaultsTest {
 
     @Test

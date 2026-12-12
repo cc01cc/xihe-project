@@ -19,7 +19,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 /**
- * task-1859: a session-config PATCH must carry the current digest, and a stale one is a 409.
+ * A session-config PATCH must carry the current digest, and a stale one is a 409.
  *
  * <p>This is a plain unit test: the conflict happens before any desired-row write, so no
  * transaction or database is needed to prove the lost-update guard.</p>

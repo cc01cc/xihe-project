@@ -62,7 +62,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * task-1985: real PostgreSQL failure and cleanup acceptance for Agent lifecycle disable.
+ * Real PostgreSQL failure and cleanup acceptance for Agent lifecycle disable.
  *
  * <p>No lifecycle writer is mocked here. The run row is seeded as an already in-flight run — the
  * one condition the task allows repository seeding for — and then disable goes through the public
@@ -220,7 +220,7 @@ class AgentLifecycleFailurePathPgTest extends AbstractIntegrationTest {
 
         // A new admission after enable is governed by AgentAvailabilityGuard. The principal is
         // active again, so the guard returns the principal; the actual chat run path is covered by
-        // task-1984. This assertion pins that enable restored the guard's source fact.
+        // the chat-run lane. This assertion pins that enable restored the guard's source fact.
         assertNotNull(agentAvailabilityGuard.requireActive(agentId));
     }
 

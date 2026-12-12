@@ -43,7 +43,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
- * PLAN-0623 M1a: participant invariants and the two authorization paths (D23-13 / D23-08).
+ * Participant invariants and the two authorization paths.
  *
  * <p>Unit level on purpose: every rule here is a decision in this service, not a Spring wiring
  * detail. The HTTP envelope (`{participants:[…], capabilities:{…}}`) is pinned by
@@ -134,7 +134,7 @@ class SessionParticipantServiceTest {
         return array;
     }
 
-    // ------------------------------------------------------------ R4 ordering
+    // ------------------------------------------------------------ ordering
 
     @Test
     void newParticipantsTakeTheNextTenStepAndDeletesLeaveTheGap() {
@@ -203,7 +203,7 @@ class SessionParticipantServiceTest {
         verify(participants).save(member);
     }
 
-    // ------------------------------------------------------------ task-2197 role vocabulary
+    // ------------------------------------------------------------ role vocabulary
 
     @Test
     void theHistoricalPrimaryRoleIsNoLongerAccepted() {
@@ -371,7 +371,7 @@ class SessionParticipantServiceTest {
 
         SessionParticipantService.ListView ownerView =
                 service.list(OWNER, WORKSPACE, SESSION_ID.toString());
-        // D23-27: the owner can speak as somebody only when a row is selfOwned; in this fixture the
+        // The owner can speak as somebody only when a row is selfOwned; in this fixture the
         // only participant is an AGENT whose owner is not the caller, so both projections are false.
         assertEquals(Map.of("view", true, "manage", true, "mention", true, "speakAs", false),
                 ownerView.capabilities(),
@@ -381,7 +381,7 @@ class SessionParticipantServiceTest {
         assertEquals(1, ownerView.participants().size());
     }
 
-    // ------------------------------------------------------------ D23-08 send-as
+    // ------------------------------------------------------------ send-as
 
     @Test
     void aHumanMayOnlySpeakAsThemselves() {
@@ -406,7 +406,7 @@ class SessionParticipantServiceTest {
         assertEquals(HttpStatus.FORBIDDEN, refused.getStatus());
     }
 
-    // ------------------------------------------------------------ task-65: TO = delivery, not speak-as
+    // ------------------------------------------------------------ TO = delivery, not speak-as
 
     @Test
     void toTargetsAcceptAnotherHumanBecauseDeliveryIsNotImpersonation() {
@@ -546,7 +546,7 @@ class SessionParticipantServiceTest {
         verify(cursors).findByParticipantIdIn(any());
     }
 
-    // ------------------------------------------------------------ PLAN-0684 D-183 / B2
+    // ------------------------------------------------------------ displayName
 
     @Test
     void humanDisplayIsTheUsernameAloneEvenWhenTheLegacyNameDiffers() {
