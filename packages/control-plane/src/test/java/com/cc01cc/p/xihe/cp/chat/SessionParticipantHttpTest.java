@@ -1,0 +1,206 @@
+package com.cc01cc.p.xihe.cp.chat;
+
+import com.cc01cc.p.xihe.cp.support.TestAgentPrincipals;
+import com.cc01cc.p.xihe.cp.AbstractIntegrationTest;
+import com.cc01cc.p.xihe.cp.auth.AuthResponse;
+import com.cc01cc.p.xihe.cp.auth.RegisterRequest;
+import com.cc01cc.p.xihe.cp.principal.entity.AgentPrincipal;
+import com.cc01cc.p.xihe.cp.chat.entity.Session;
+import com.cc01cc.p.xihe.cp.workspace.entity.WorkspaceRole;
+import com.cc01cc.p.xihe.cp.integration.TestDataFactory;
+import com.cc01cc.p.xihe.cp.integration.WorkspaceFixture;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.time.Duration;
+import java.util.UUID;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+class SessionParticipantHttpTest extends AbstractIntegrationTest {
+    @Autowired private WorkspaceFixture workspaceFixture;
+    @Autowired private ObjectMapper json;
+    @Autowired private com.cc01cc.p.xihe.cp.chat.repository.SessionRepository sessions;
+    @Autowired private com.cc01cc.p.xihe.cp.chat.repository.SessionParticipantRepository participantRepository;
+    @Autowired private com.cc01cc.p.xihe.cp.principal.repository.AgentPrincipalRepository principals;
+    private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
+    private String ownerToken;
+    private String strangerToken;
+    private String ownerId;
+    private String workspaceId;
+    private String sessionId;
+    private String agentId;
+    @BeforeEach
+    void fixture() {
+        AuthResponse owner = register("p623-owner");
+        AuthResponse stranger = register("p623-stranger");
+        ownerToken = owner.getAccessToken();
+        strangerToken = stranger.getAccessToken();
+        ownerId = owner.getUser().getId();
+        workspaceId = workspaceFixture.createOwnedWorkspace("P623 ws", ownerId).getId().toString();
+        AgentPrincipal principal = TestAgentPrincipals.newUserAgentPrincipal(UUID.fromString(ownerId));
+        principal.setName("P623 agent");
+        principal.setCreatedByUserId(ownerId);
+        principal = principals.saveAndFlush(principal);
+        agentId = principal.getId().toString();
+        Session session = new Session();
+        session.setId(UUID.randomUUID());
+        session.setWorkspaceId(workspaceId);
+        session.setUserId(ownerId);
+        session.setTitle("P623 session");
+        sessionId = sessions.saveAndFlush(session).getId().toString();
+    }
+    @Test
+    void aNonMemberGetsAProblemDocumentRatherThanAnEmptyList() throws Exception {
+        Reply reply = send(strangerToken, "GET", participantsPath(), null);
+        assertEquals(403, reply.status(), reply.body().toString());
+        assertFalse(reply.body().path("code").isMissingNode(),
+                "the UI distinguishes 'no permission' from 'no members' by the code, not by an empty list");
+    }
+    @Test
+    void aWorkspaceMemberWhoIsNotTheOwnerReadsTheRosterWithoutAnError() throws Exception {
+        AuthResponse member = register("p623member");
+        String memberToken = member.getAccessToken();
+        String memberId = member.getUser().getId();
+        Reply addedMember = send(ownerToken, "POST", "/api/v1/workspaces/" + workspaceId + "/members",
+                """
+                {"username":"%s","role":"EDITOR"}""".formatted(member.getUser().getUsername()));
+        assertEquals(201, addedMember.status(), addedMember.body().toString());
+        assertEquals(201, send(ownerToken, "POST", participantsPath(),
+                """
+                {"principalKind":"HUMAN","principalId":"%s","role":"MEMBER"}"""
+                        .formatted(memberId)).status());
+        Reply memberRead = send(memberToken, "GET", participantsPath(), null);
+        assertEquals(200, memberRead.status(), memberRead.body().toString());
+        assertFalse(memberRead.body().path("capabilities").path("manage").asBoolean(),
+                "a member who is not the session owner must not manage the roster: " + memberRead.body());
+        Reply ownerRead = send(ownerToken, "GET", participantsPath(), null);
+        assertEquals(200, ownerRead.status(), ownerRead.body().toString());
+        assertTrue(ownerRead.body().path("capabilities").path("manage").asBoolean(),
+                "the owner keeps the manage capability: " + ownerRead.body());
+    }
+    @Test
+    void aStrangerWhoIsNeitherMemberNorParticipantIsRefusedWithoutAnError() throws Exception {
+        Reply reply = send(strangerToken, "GET", participantsPath(), null);
+        assertEquals(403, reply.status(), reply.body().toString());
+        assertTrue(reply.status() < 500, "a refused read is a 4xx, never a 5xx: " + reply.body());
+        assertFalse(reply.body().path("code").isMissingNode(), reply.body().toString());
+    }
+    @Test
+    void deleteSoftDisablesAndTheRowStaysVisible() throws Exception {
+        AuthResponse invited = register("P623 Delete Target");
+        Reply added = send(ownerToken, "POST", participantsPath(),
+                """
+                {"principalKind":"HUMAN","principalId":"%s","role":"MEMBER"}"""
+                        .formatted(invited.getUser().getId()));
+        assertEquals(201, added.status(), added.body().toString());
+        String participantId = added.body().path("participantId").asText();
+        assertEquals(204, send(ownerToken, "DELETE", participantsPath() + "/" + participantId, null).status());
+        assertEquals(204, send(ownerToken, "DELETE", participantsPath() + "/" + participantId, null).status(),
+                "a second DELETE stays an idempotent 204");
+        JsonNode list = send(ownerToken, "GET", participantsPath(), null).body();
+        JsonNode row = find(list.path("participants"), participantId);
+        assertNotNull(row, "the soft-disabled row must still be listed");
+        assertFalse(row.path("disabledAt").isNull(), "soft disable sets disabledAt");
+        assertTrue(list.path("capabilities").path("manage").asBoolean(), "capabilities ride every list read");
+    }
+    private String participantsPath() {
+        return "/api/v1/sessions/" + sessionId + "/participants";
+    }
+    private JsonNode find(JsonNode rows, String key) {
+        for (JsonNode row : rows) {
+            if (key.equals(row.path("participantId").asText()) || key.equals(row.path("principalId").asText())) {
+                return row;
+            }
+        }
+        return null;
+    }
+    @Test
+    void aHumanRowIsShownByUsernameNotByUuid() throws Exception {
+        AuthResponse named = register("P623 Named Human");
+        assertEquals(201, send(ownerToken, "POST", participantsPath(),
+                """
+                {"principalKind":"HUMAN","principalId":"%s","role":"MEMBER"}"""
+                        .formatted(named.getUser().getId())).status());
+        JsonNode list = send(ownerToken, "GET", participantsPath(), null).body();
+        JsonNode row = find(list.path("participants"), named.getUser().getId());
+        assertFalse(row.path("selfOwned").asBoolean(), "another account is not a legal speak-as target: " + row);
+        assertEquals(named.getUser().getUsername(), row.path("displayName").asText(),
+                "PLAN-0684 (D-183): HUMAN rows carry the username — the account identity; the legacy "
+                        + "display name is never the projection and a UUID is not a person: " + row);
+    }
+    @Test
+    void anUnresolvableHumanIsNullInsteadOfAFakedName() throws Exception {
+        java.util.UUID ghost = java.util.UUID.randomUUID();
+        var row = new com.cc01cc.p.xihe.cp.chat.entity.SessionParticipant(java.util.UUID.fromString(sessionId),
+                com.cc01cc.p.xihe.cp.chat.entity.SessionParticipant.KIND_HUMAN, ghost,
+                com.cc01cc.p.xihe.cp.chat.entity.SessionParticipant.ROLE_MEMBER, 30,
+                com.cc01cc.p.xihe.cp.chat.entity.SessionParticipant.WAKE_MENTION,
+                com.cc01cc.p.xihe.cp.chat.entity.SessionParticipant.RESPOND_WHEN_MENTIONED);
+        participantRepository.saveAndFlush(row);
+        JsonNode listed = find(send(ownerToken, "GET", participantsPath(), null).body().path("participants"),
+                ghost.toString());
+        assertNotNull(listed, "the orphan row is still listed");
+        assertTrue(listed.path("displayName").isNull(), "an unresolvable user is null, never invented: " + listed);
+    }
+    @Test
+    void speakAsIsTrueForTheOwnerAndFalseForEveryoneElse() throws Exception {
+        JsonNode beforeAnyRow = send(ownerToken, "GET", participantsPath(), null).body();
+        assertFalse(beforeAnyRow.path("capabilities").path("speakAs").asBoolean(),
+                "no participant row means nothing to speak as, even for the conversation owner: "
+                        + beforeAnyRow);
+        Reply addedAgent = send(ownerToken, "POST", participantsPath(),
+                """
+                {"principalKind":"AGENT","principalId":"%s","role":"MEMBER"}"""
+                        .formatted(agentId));
+        assertEquals(201, addedAgent.status(), addedAgent.body().toString());
+        JsonNode ownerView = send(ownerToken, "GET", participantsPath(), null).body();
+        assertTrue(ownerView.path("capabilities").path("speakAs").asBoolean(),
+                "the owner can speak for the agent row they own");
+        assertNull(find(ownerView.path("participants"), ownerId),
+                "the owner is derived from the Session row and has no persisted HUMAN row: " + ownerView);
+        assertTrue(find(ownerView.path("participants"), agentId).path("selfOwned").asBoolean(),
+                "the agent row is the speak-as target: " + ownerView);
+        AuthResponse other = register("P623 Other Owner");
+        workspaceFixture.bindWorkspaceRole(workspaceId, other.getUser().getId(), WorkspaceRole.OWNER);
+        JsonNode foreign = send(other.getAccessToken(), "GET", participantsPath(), null).body();
+        assertFalse(foreign.path("capabilities").path("speakAs").asBoolean(),
+                "speaking is the conversation owner's right, not a workspace role: " + foreign);
+    }
+    private AuthResponse register(String label) {
+        var response = restClient.postForEntity(url("/api/v1/auth/register"),
+                new RegisterRequest(label.toLowerCase(java.util.Locale.ROOT).replaceAll("[^a-z0-9]", "")
+                        + "-" + UUID.randomUUID() + "@test.com",
+                        TestDataFactory.PASSWORD, label), AuthResponse.class);
+        assertEquals(201, response.getStatusCode().value());
+        assertNotNull(response.getBody());
+        return response.getBody();
+    }
+    private Reply send(String token, String method, String path, String body) throws Exception {
+        HttpRequest request = HttpRequest.newBuilder(URI.create(url(path)))
+                .header("Authorization", "Bearer " + token)
+                .header("Content-Type", "application/json")
+                .header("X-Workspace-Id", workspaceId)
+                .method(method, body == null ? HttpRequest.BodyPublishers.noBody()
+                        : HttpRequest.BodyPublishers.ofString(body))
+                .build();
+        HttpResponse<String> response = http.send(request, HttpResponse.BodyHandlers.ofString());
+        return new Reply(response.statusCode(), json.readTree(
+                response.body() == null || response.body().isBlank() ? "{}" : response.body()));
+    }
+    private record Reply(int status, JsonNode body) {
+    }
+    @SuppressWarnings("unused")
+    private String workspaceToken(String userId, String email) {
+        return TestDataFactory.createWorkspaceToken(userId, email, WorkspaceRole.OWNER.name(), workspaceId, 0);
+    }
+}

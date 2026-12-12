@@ -1,0 +1,514 @@
+package com.cc01cc.p.xihe.cp.principal.service;
+
+import com.cc01cc.p.xihe.cp.support.TestWorkspaceCleanup;
+import com.cc01cc.p.xihe.cp.AbstractReusableIntegrationTest;
+import com.cc01cc.p.xihe.cp.principal.entity.AgentTemplate;
+import com.cc01cc.p.xihe.cp.principal.entity.AgentTemplatePreset;
+import com.cc01cc.p.xihe.cp.policy.entity.GrantPreset;
+import com.cc01cc.p.xihe.cp.policy.entity.GrantPresetBinding;
+import com.cc01cc.p.xihe.cp.principal.entity.AgentPrincipal;
+import com.cc01cc.p.xihe.cp.auth.entity.User;
+import com.cc01cc.p.xihe.cp.workspace.entity.Workspace;
+import com.cc01cc.p.xihe.cp.integration.TestDataFactory;
+import com.cc01cc.p.xihe.cp.integration.WorkspaceFixture;
+import com.cc01cc.p.xihe.cp.policy.AccessScope;
+import com.cc01cc.p.xihe.cp.policy.HookAdvisorRegistry;
+import com.cc01cc.p.xihe.cp.policy.ToolFaceRegistry;
+import com.cc01cc.p.xihe.cp.policy.GrantDefaultService;
+import com.cc01cc.p.xihe.cp.policy.PresetGrantMaterializer;
+import com.cc01cc.p.xihe.cp.policy.repository.GrantPresetBindingRepository;
+import com.cc01cc.p.xihe.cp.policy.repository.GrantPresetRepository;
+import com.cc01cc.p.xihe.cp.principal.repository.AgentTemplatePresetRepository;
+import com.cc01cc.p.xihe.cp.principal.repository.AgentTemplateRepository;
+import com.cc01cc.p.xihe.cp.principal.repository.AgentPrincipalRepository;
+import com.cc01cc.p.xihe.cp.policy.repository.AuthorizationGrantRepository;
+import com.cc01cc.p.xihe.cp.auth.repository.UserRepository;
+import com.cc01cc.p.xihe.cp.workspace.repository.WorkspaceAgentRepository;
+import com.cc01cc.p.xihe.cp.workspace.repository.WorkspaceRepository;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ObjectNode;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpEntity;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.http.client.ClientHttpResponse;
+import org.springframework.http.client.JdkClientHttpRequestFactory;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.web.client.DefaultResponseErrorHandler;
+import com.cc01cc.p.xihe.cp.support.TestRestClient;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+class AgentPrincipalHooksHttpTest extends AbstractReusableIntegrationTest {
+    private static final String HOOKS_JSON =
+            "{\"advisors\":[{\"kind\":\"guard\",\"on\":[\"approval.requested\"]}]}";
+    @Autowired private UserRepository userRepository;
+    @Autowired private AgentPrincipalRepository principalRepository;
+    @Autowired private WorkspaceAgentRepository bindingRepository;
+    @Autowired private WorkspaceRepository workspaceRepository;
+    @Autowired private AuthorizationGrantRepository grantRepository;
+    @Autowired private GrantPresetRepository accessRoleRepository;
+    @Autowired private GrantPresetBindingRepository roleBindingRepository;
+    @Autowired private PresetGrantMaterializer materializer;
+    @Autowired private GrantDefaultService grantDefaultService;
+    @Autowired private WorkspaceFixture workspaceFixture;
+    @Autowired private AgentPrincipalService agentPrincipalService;
+    @Autowired private AgentTemplateService agentTemplateService;
+    @Autowired private AgentTemplateRepository agentTemplateRepository;
+    @Autowired private AgentTemplatePresetRepository agentTemplatePresetRepository;
+    @Autowired private ObjectMapper objectMapper;
+    @Autowired private JdbcTemplate jdbcTemplate;
+    private TestRestClient patchClient;
+    private UUID adminUserId;
+    private UUID strangerUserId;
+    private UUID workspaceId;
+    private final List<UUID> seededRoleBindingIds = new ArrayList<>();
+    private final List<UUID> principalIds = new ArrayList<>();
+    private final List<UUID> templateIds = new ArrayList<>();
+    private final List<UUID> presetIds = new ArrayList<>();
+    @BeforeEach
+    void initPatchClient() {
+        patchClient = new TestRestClient(new JdkClientHttpRequestFactory());
+        patchClient.setErrorHandler(new DefaultResponseErrorHandler() {
+            @Override
+            public boolean hasError(ClientHttpResponse response) {
+                return false;
+            }
+        });
+    }
+    @AfterEach
+    void cleanFixtures() {
+        for (UUID principalId : principalIds) {
+            bindingRepository.deleteAll(bindingRepository.findByIdPrincipalId(principalId));
+            grantRepository.deleteAll(
+                    grantRepository.findBySubjectTypeAndSubjectId("agent_principal", principalId));
+            jdbcTemplate.update("DELETE FROM audit_logs WHERE resource_type = 'agent_principal' "
+                    + "AND CAST(resource_id AS VARCHAR) = ?", principalId.toString());
+            principalRepository.deleteById(principalId);
+        }
+        principalIds.clear();
+        agentTemplateRepository.deleteAllById(templateIds);
+        templateIds.clear();
+        agentTemplatePresetRepository.deleteAllById(presetIds);
+        presetIds.clear();
+        if (workspaceId != null) {
+            jdbcTemplate.update("DELETE FROM audit_logs WHERE CAST(workspace_id AS VARCHAR) = ?",
+                    workspaceId.toString());
+            workspaceFixture.unbindWorkspace(workspaceId);
+            TestWorkspaceCleanup.deleteWorkspace(jdbcTemplate, workspaceId);
+            workspaceId = null;
+        }
+        for (UUID roleBindingId : seededRoleBindingIds) {
+            roleBindingRepository.deleteById(roleBindingId);
+        }
+        seededRoleBindingIds.clear();
+        deleteUser(adminUserId);
+        adminUserId = null;
+        deleteUser(strangerUserId);
+        strangerUserId = null;
+    }
+    private void deleteUser(UUID userId) {
+        if (userId == null) {
+            return;
+        }
+        jdbcTemplate.update("DELETE FROM audit_logs WHERE user_id = CAST(? AS UUID)", userId.toString());
+        grantRepository.deleteAll(grantRepository.findBySubjectTypeAndSubjectId("user", userId));
+        roleBindingRepository.deleteAll(
+                roleBindingRepository.findBySubjectTypeAndSubjectId("user", userId));
+        userRepository.deleteById(userId);
+    }
+    @Test
+    void workspaceAgentListProjectsHooksAsTheAdvisorsObject() {
+        fixture();
+        UUID hooked = createPrincipal("HookedAgent", HOOKS_JSON);
+        UUID plain = createPrincipal("PlainAgent", null);
+        bindToWorkspace(hooked);
+        bindToWorkspace(plain);
+        List<Map<String, Object>> agents = listAgents();
+        Object hooks = hooksOf(agents, hooked);
+        assertInstanceOf(Map.class, hooks,
+                "Gap I: hooks must stay the {advisors:[…]} object — the permissions-array projection "
+                        + "answered [] for every row: " + agents);
+        List<?> advisors = (List<?>) ((Map<?, ?>) hooks).get("advisors");
+        assertNotNull(advisors, "hooks.advisors is the wire shape: " + hooks);
+        assertEquals(1, advisors.size(), String.valueOf(hooks));
+        assertEquals("guard", ((Map<?, ?>) advisors.get(0)).get("kind"));
+        assertEquals(List.of("approval.requested"), ((Map<?, ?>) advisors.get(0)).get("on"));
+        assertNull(hooksOf(agents, plain), "no subscriptions must project as null, never as []");
+    }
+    @Test
+    void createResponseCarriesHooksAndAllowedModelsAsDocuments() {
+        fixture();
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("name", "ExplicitHooksAgent");
+        body.put("hooks", plainJson(HOOKS_JSON));
+        body.put("allowedModels", List.of(Map.of("provider", "openai", "model", "gpt-4.1")));
+        ResponseEntity<Map> response = exchange(HttpMethod.POST, "/api/v1/agent-principals",
+                workspaceToken(), body);
+        assertEquals(HttpStatus.CREATED, response.getStatusCode(), String.valueOf(response.getBody()));
+        Map<String, Object> created = response.getBody();
+        assertNotNull(created);
+        assertNoJacksonBeanMetadata(created);
+        assertEquals(Map.of("advisors", List.of(Map.of("kind", "guard",
+                        "on", List.of("approval.requested")))), created.get("hooks"),
+                "Gap J: the response must carry the subscription document: " + created);
+        assertEquals(List.of(Map.of("provider", "openai", "model", "gpt-4.1")),
+                created.get("allowedModels"),
+                "Gap J sibling: allowedModels is a Jackson-2 node too and must not be bean metadata");
+        principalIds.add(UUID.fromString(String.valueOf(created.get("principalId"))));
+    }
+    @Test
+    void principalListCarriesHooksAsADocument() {
+        fixture();
+        UUID hooked = createPrincipal("ListedHooksAgent", HOOKS_JSON);
+        ResponseEntity<Map> response = exchange(HttpMethod.GET,
+                "/api/v1/agent-principals", globalToken(), null);
+        assertEquals(HttpStatus.OK, response.getStatusCode(), String.valueOf(response.getBody()));
+        List<Map<String, Object>> principals =
+                (List<Map<String, Object>>) response.getBody().get("principals");
+        assertNotNull(principals, String.valueOf(response.getBody()));
+        Map<String, Object> row = principals.stream()
+                .filter(item -> hooked.toString().equals(String.valueOf(item.get("principalId"))))
+                .findFirst()
+                .orElseThrow(() -> new AssertionError("principal not listed: " + principals));
+        assertNoJacksonBeanMetadata(row);
+        assertEquals(Map.of("advisors", List.of(Map.of("kind", "guard",
+                        "on", List.of("approval.requested")))), row.get("hooks"),
+                "the scoped list is the same projection and had the same defect: " + row);
+    }
+    @Test
+    void templateHooksReachTheDatabaseThroughTheRealResolver() {
+        fixture();
+        UUID roleId = UUID.randomUUID();
+        UUID templateId = UUID.randomUUID();
+        seedUserTemplate(templateId, roleId, "guard", "Frozen guard", HOOKS_JSON);
+        AgentTemplateService.ResolvedTemplate resolved = agentTemplateService.resolveForCreation(
+                adminUserId.toString(), null, templateId.toString());
+        assertEquals("user", resolved.sourceLayer());
+        assertEquals(readJson(HOOKS_JSON), resolved.snapshot().path("hooks"),
+                "Gap H: the real resolver dropped the template's hooks — the snapshot is what the "
+                        + "create path reads its default subscription from");
+        UUID created = createPrincipal("TemplateHookedAgent", null, templateId.toString());
+        JsonNode stored = principalRepository.findById(created).orElseThrow().getHooks();
+        assertNotNull(stored, "Gap H: a guard created from a template with hooks must not land NULL");
+        assertEquals(readJson(HOOKS_JSON), stored);
+    }
+    @Test
+    void templateWithoutHooksLeavesThePrincipalWithoutSubscriptions() {
+        fixture();
+        UUID roleId = UUID.randomUUID();
+        UUID templateId = UUID.randomUUID();
+        seedUserTemplate(templateId, roleId, "plain", "Plain template", null);
+        AgentTemplateService.ResolvedTemplate resolved = agentTemplateService.resolveForCreation(
+                adminUserId.toString(), null, templateId.toString());
+        assertTrue(resolved.snapshot().path("hooks").isMissingNode(),
+                "no declaration ⇒ no hooks node at all (the create path reads absent as 'none')");
+        UUID created = createPrincipal("PlainAgent", null, templateId.toString());
+        assertNull(principalRepository.findById(created).orElseThrow().getHooks(),
+                "a template without hooks must still create a principal without subscriptions");
+    }
+    @Test
+    void patchReplacesSubscriptionsAndWritesTheAuditTrail() {
+        fixture();
+        UUID principalId = createPrincipal("MutableAgent", null);
+        ResponseEntity<Map> response = patch(principalId, hooksBody(plainJson(HOOKS_JSON)),
+                globalToken());
+        assertEquals(HttpStatus.OK, response.getStatusCode(), String.valueOf(response.getBody()));
+        assertEquals(principalId.toString(), response.getBody().get("principalId"));
+        assertNoJacksonBeanMetadata(response.getBody());
+        assertEquals(Map.of("advisors", List.of(Map.of("kind", "guard",
+                        "on", List.of("approval.requested")))), response.getBody().get("hooks"),
+                "the response echoes the stored document: " + response.getBody());
+        assertEquals(readJson(HOOKS_JSON),
+                principalRepository.findById(principalId).orElseThrow().getHooks());
+        assertEquals(1, jdbcTemplate.queryForObject(
+                "SELECT count(*) FROM audit_logs WHERE action = 'agent_principal_hooks_updated' "
+                        + "AND CAST(resource_id AS VARCHAR) = ?",
+                Integer.class, principalId.toString()), "the mutation is durable-audited");
+    }
+    @Test
+    void patchClearsSubscriptionsWithNull() {
+        fixture();
+        UUID principalId = createPrincipal("ClearableAgent", HOOKS_JSON);
+        ResponseEntity<Map> response = patch(principalId, hooksBody(null), globalToken());
+        assertEquals(HttpStatus.OK, response.getStatusCode(), String.valueOf(response.getBody()));
+        assertTrue(response.getBody().containsKey("hooks"), String.valueOf(response.getBody()));
+        assertNull(response.getBody().get("hooks"), "null = every subscription cleared");
+        assertNull(principalRepository.findById(principalId).orElseThrow().getHooks());
+        assertEquals(1, jdbcTemplate.queryForObject(
+                "SELECT count(*) FROM audit_logs WHERE action = 'agent_principal_hooks_updated' "
+                        + "AND CAST(resource_id AS VARCHAR) = ?",
+                Integer.class, principalId.toString()));
+    }
+    @Test
+    void patchRefusesPresetGuardsWithTheirOwnCode() {
+        fixture();
+        UUID guardId = seedPresetGuard("PresetGuard");
+        ResponseEntity<Map> response = patch(guardId, hooksBody(plainJson(HOOKS_JSON)), globalToken());
+        assertEquals(HttpStatus.FORBIDDEN, response.getStatusCode(), String.valueOf(response.getBody()));
+        assertEquals("GUARD_HOOKS_IMMUTABLE", response.getBody().get("code"),
+                "the refusal keeps its own code, distinct from GUARD_CAP_IMMUTABLE");
+        assertNull(principalRepository.findById(guardId).orElseThrow().getHooks(),
+                "a refused write must not touch the row");
+        assertEquals(0, jdbcTemplate.queryForObject(
+                "SELECT count(*) FROM audit_logs WHERE action = 'agent_principal_hooks_updated' "
+                        + "AND CAST(resource_id AS VARCHAR) = ?",
+                Integer.class, guardId.toString()), "a refused write must not be audited as applied");
+    }
+    @Test
+    void patchRequiresTheTierAuthority() {
+        fixture();
+        UUID principalId = createPrincipal("OwnerOnlyAgent", HOOKS_JSON);
+        ResponseEntity<Map> response = patch(principalId, hooksBody(plainJson(HOOKS_JSON)),
+                tokenOf(strangerUserId));
+        assertEquals(HttpStatus.FORBIDDEN, response.getStatusCode(), String.valueOf(response.getBody()));
+        assertEquals("AGENT_PRINCIPAL_MANAGE_FORBIDDEN", response.getBody().get("code"),
+                "a stranger cannot manage another creator's organization member");
+        assertEquals(readJson(HOOKS_JSON),
+                principalRepository.findById(principalId).orElseThrow().getHooks(),
+                "a stranger must not rewrite somebody else's subscriptions");
+    }
+    @Test
+    void patchRejectsUnknownKeysAndUnknownActionClasses() {
+        fixture();
+        UUID principalId = createPrincipal("BodyShapeAgent", HOOKS_JSON);
+        Map<String, Object> extraKey = hooksBody(plainJson(HOOKS_JSON));
+        extraKey.put("name", "renamed");
+        assertBadRequest(principalId, extraKey, "additionalProperties:false — no key outside hooks/contextPolicy is accepted");
+        assertBadRequest(principalId, new LinkedHashMap<>(), "an empty body is not a hooks document");
+        assertBadRequest(principalId, hooksBody(plainJson(
+                        "{\"advisors\":[{\"kind\":\"guard\",\"on\":[\"approval.deny\"]}]}")),
+                "an action class outside the frozen whitelist (D25-12) must answer 400, not store a "
+                        + "subscription that can never fire");
+        assertEquals(readJson(HOOKS_JSON),
+                principalRepository.findById(principalId).orElseThrow().getHooks(),
+                "none of the rejected bodies may change the stored document");
+    }
+    @Test
+    void guardEventSubscriptionsAreProjectedDisabledWhileApprovalStaysEnabled() {
+        fixture();
+        String hooks = "{\"advisors\":["
+                + "{\"kind\":\"decision-guard\",\"on\":[\"user.question.asked\",\"approval.requested\"]},"
+                + "{\"kind\":\"context-guard\",\"on\":[\"run.context.assembled\"]},"
+                + "{\"kind\":\"tool-guard\",\"on\":[\"tool.surface.assembled\"]},"
+                + "{\"kind\":\"skill-guard\",\"on\":[\"skill.surface.assembled\"]}]}";
+        UUID principalId = createPrincipal("FourGuardEventsAgent", hooks);
+        bindToWorkspace(principalId);
+        List<Map<String, Object>> rows = jdbcTemplate.queryForList("""
+                SELECT event_type, enabled
+                FROM trigger_subscriptions
+                WHERE owner_principal_kind = 'agent' AND owner_principal_id = ?
+                  AND handler_kind = 'advice' AND action_kind = 'advise'
+                """, principalId);
+        assertEquals(5, rows.size(), "one durable advice row per declared event: " + rows);
+        for (Map<String, Object> row : rows) {
+            String eventType = String.valueOf(row.get("event_type"));
+            String enabled = String.valueOf(row.get("enabled"));
+            if (HookAdvisorRegistry.ACTION_APPROVAL_REQUESTED.equals(eventType)) {
+                assertEquals("true", enabled,
+                        "the historical approval fact must keep auto-enabling: " + rows);
+            } else {
+                assertEquals("false", enabled,
+                        "a guard event is opt-in and must start disabled: " + eventType + " " + rows);
+            }
+        }
+    }
+    @Test
+    void anExplicitEnabledFlagTurnsAGuardSubscriptionOnAndOffWithoutATestRoute() {
+        fixture();
+        String on = "{\"advisors\":[{\"kind\":\"tool-guard\",\"on\":[\"tool.surface.assembled\"],"
+                + "\"enabled\":true}]}";
+        UUID principalId = createPrincipal("ToolGuardOptedIn", on);
+        bindToWorkspace(principalId);
+        assertEquals("true", subscriptionEnabled(principalId, "tool.surface.assembled"),
+                "an explicit enabled:true must survive the projection");
+        Map<String, Object> body = hooksBody(plainJson(
+                "{\"advisors\":[{\"kind\":\"tool-guard\","
+                        + "\"on\":[\"tool.surface.assembled\"],\"enabled\":false}]}"));
+        ResponseEntity<Map> response = patch(principalId, body, globalToken());
+        assertEquals(HttpStatus.OK, response.getStatusCode(), String.valueOf(response.getBody()));
+        assertEquals("false", subscriptionEnabled(principalId, "tool.surface.assembled"),
+                "turning the declaration off must disable the durable row");
+    }
+    private String subscriptionEnabled(UUID principalId, String eventType) {
+        return String.valueOf(jdbcTemplate.queryForMap("""
+                SELECT enabled
+                FROM trigger_subscriptions
+                WHERE owner_principal_kind = 'agent' AND owner_principal_id = ?
+                  AND event_type = ?
+                """, principalId, eventType).get("enabled"));
+    }
+    private void fixture() {
+        User admin = userRepository.saveAndFlush(new User(
+                "hooks-http-" + UUID.randomUUID() + "@test.com", "hash", "Hooks HTTP admin"));
+        adminUserId = admin.getId();
+        grantDefaultService.ensureUserDefault(admin);
+        GrantPreset adminRole = accessRoleRepository.findByName("ADMIN")
+                .orElseThrow(() -> new IllegalStateException("ADMIN role missing (V87)"));
+        GrantPresetBinding binding = roleBindingRepository.save(new GrantPresetBinding(adminRole.getId(),
+                "user", adminUserId, AccessScope.INSTANCE, null, adminUserId));
+        seededRoleBindingIds.add(binding.getId());
+        materializer.materializeSubject("user", adminUserId, adminUserId, null);
+        Workspace workspace = workspaceFixture.createOwnedWorkspace("Hooks ws", adminUserId.toString());
+        workspaceId = workspace.getId();
+        User stranger = userRepository.saveAndFlush(new User(
+                "hooks-http-stranger-" + UUID.randomUUID() + "@test.com", "hash", "Hooks HTTP stranger"));
+        strangerUserId = stranger.getId();
+        grantDefaultService.ensureUserDefault(stranger);
+        workspaceFixture.bindWorkspaceRole(workspaceId, strangerUserId,
+                com.cc01cc.p.xihe.cp.workspace.entity.WorkspaceRole.MEMBER);
+    }
+    private UUID createPrincipal(String name, String hooksJson) {
+        return createPrincipal(name, hooksJson, null);
+    }
+    private UUID seedPresetGuard(String name) {
+        ObjectNode snapshot = objectMapper.createObjectNode();
+        snapshot.putNull("templateId");
+        snapshot.put("templateName", "守卫 Guard");
+        snapshot.putArray("permissions");
+        AgentPrincipal guard = agentPrincipalService.createPrincipal(
+                adminUserId.toString(), name, null, snapshot,
+                null, null, null, null,
+                AgentPrincipal.ORIGIN_SYSTEM_PRESET, "00000000-0000-4000-8000-0000000000a2", null,
+                ToolFaceRegistry.ACTION_MANAGE_AGENT_PRINCIPALS);
+        guard = principalRepository.saveAndFlush(guard);
+        principalIds.add(guard.getId());
+        return guard.getId();
+    }
+    private Map<String, Object> hooksBody(Object hooks) {
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("hooks", hooks);
+        return body;
+    }
+    private ResponseEntity<Map> patch(UUID principalId, Map<String, Object> body, String token) {
+        HttpHeaders headers = new HttpHeaders();
+        headers.setBearerAuth(token);
+        headers.setContentType(MediaType.APPLICATION_JSON);
+        headers.set("X-Workspace-Id", workspaceId.toString());
+        return patchClient.exchange(url("/api/v1/agent-principals/" + principalId),
+                HttpMethod.PATCH, new HttpEntity<>(body, headers), Map.class);
+    }
+    private void assertBadRequest(UUID principalId, Map<String, Object> body, String why) {
+        ResponseEntity<Map> response = patch(principalId, body, globalToken());
+        assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode(),
+                why + " — " + response.getBody());
+        assertEquals("INVALID_REQUEST", response.getBody().get("code"), why);
+    }
+    private void seedUserTemplate(UUID templateId, UUID presetId, String presetName,
+                                  String templateName, String hooksJson) {
+        AgentTemplatePreset preset = new AgentTemplatePreset();
+        preset.setScope(AgentTemplate.SCOPE_USER);
+        preset.setScopeId(adminUserId);
+        preset.setPresetId(presetId);
+        preset.setName(presetName);
+        preset.setPermissions(readJson("[{\"actionClass\":\"read\",\"resource\":\"*\"}]"));
+        presetIds.add(agentTemplatePresetRepository.saveAndFlush(preset).getId());
+        AgentTemplate template = new AgentTemplate();
+        template.setId(templateId);
+        template.setScope(AgentTemplate.SCOPE_USER);
+        template.setScopeId(adminUserId);
+        template.setName(templateName);
+        template.setDescription(templateName + " description");
+        template.setSystemPrompt("You are a fixture agent.");
+        template.setDefaultGrants(objectMapper.createArrayNode());
+        template.setPresetId(presetId);
+        template.setCreatedBy(adminUserId);
+        if (hooksJson != null) {
+            template.setHooks(readJson(hooksJson));
+        }
+        templateIds.add(agentTemplateRepository.saveAndFlush(template).getId());
+    }
+    private UUID createPrincipal(String name, String hooksJson, String templateId) {
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("name", name);
+        if (templateId != null) {
+            body.put("templateId", templateId);
+        }
+        if (hooksJson != null) {
+            body.put("hooks", plainJson(hooksJson));
+        }
+        ResponseEntity<Map> response = exchange(HttpMethod.POST, "/api/v1/agent-principals",
+                workspaceToken(), body);
+        assertEquals(HttpStatus.CREATED, response.getStatusCode(), String.valueOf(response.getBody()));
+        UUID principalId = UUID.fromString(String.valueOf(response.getBody().get("principalId")));
+        principalIds.add(principalId);
+        return principalId;
+    }
+    private void bindToWorkspace(UUID principalId) {
+        ResponseEntity<Map> response = exchange(HttpMethod.PUT,
+                "/api/v1/workspaces/" + workspaceId + "/agents/" + principalId,
+                workspaceToken(), Map.of("permissions", List.of()));
+        assertEquals(HttpStatus.OK, response.getStatusCode(), String.valueOf(response.getBody()));
+    }
+    private List<Map<String, Object>> listAgents() {
+        ResponseEntity<Map> response = exchange(HttpMethod.GET,
+                "/api/v1/workspaces/" + workspaceId + "/agents", workspaceToken(), null);
+        assertEquals(HttpStatus.OK, response.getStatusCode(), String.valueOf(response.getBody()));
+        List<Map<String, Object>> agents = (List<Map<String, Object>>) response.getBody().get("agents");
+        assertNotNull(agents, "the frozen {agents:[...]} envelope: " + response.getBody());
+        return agents;
+    }
+    private Object hooksOf(List<Map<String, Object>> agents, UUID principalId) {
+        Map<String, Object> row = agents.stream()
+                .filter(item -> principalId.toString().equals(String.valueOf(item.get("principalId"))))
+                .findFirst()
+                .orElseThrow(() -> new AssertionError("principal not listed: " + principalId + " in " + agents));
+        assertTrue(row.containsKey("hooks"), "every row carries the hooks key: " + row);
+        return row.get("hooks");
+    }
+    private JsonNode readJson(String json) {
+        try {
+            return objectMapper.readTree(json);
+        } catch (Exception e) {
+            throw new IllegalStateException("fixture JSON is invalid: " + json, e);
+        }
+    }
+    private void assertNoJacksonBeanMetadata(Object value) {
+        if (value instanceof Map<?, ?> map) {
+            for (String forbidden : List.of("nodeType", "containerNode", "missingNode", "valueNode")) {
+                assertTrue(!map.containsKey(forbidden),
+                        "response carries Jackson bean metadata ('" + forbidden + "'): " + map);
+            }
+            map.values().forEach(this::assertNoJacksonBeanMetadata);
+        } else if (value instanceof List<?> list) {
+            list.forEach(this::assertNoJacksonBeanMetadata);
+        }
+    }
+    private Object plainJson(String json) {
+        return objectMapper.convertValue(readJson(json), Object.class);
+    }
+    private String globalToken() {
+        return tokenOf(adminUserId);
+    }
+    private String workspaceToken() {
+        return TestDataFactory.createWorkspaceToken(adminUserId.toString(), emailOf(adminUserId), "USER",
+                workspaceId.toString(), 0);
+    }
+    private String tokenOf(UUID userId) {
+        return TestDataFactory.createGlobalToken(userId.toString(), emailOf(userId), "USER", 0);
+    }
+    private String emailOf(UUID userId) {
+        return userRepository.findById(userId).orElseThrow().getEmail();
+    }
+    private ResponseEntity<Map> exchange(HttpMethod method, String path, String token, Object body) {
+        HttpHeaders headers = new HttpHeaders();
+        headers.setBearerAuth(token);
+        headers.setContentType(MediaType.APPLICATION_JSON);
+        return restClient.exchange(url(path), method, new HttpEntity<>(body, headers), Map.class);
+    }
+}
