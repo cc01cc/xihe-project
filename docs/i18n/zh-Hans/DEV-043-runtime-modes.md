@@ -38,7 +38,7 @@ PG 只绑回环地址，dev 允许空口令，prod 仍强制要求口令。
 它不会自动把 `.env.dev` 当成应用配置；服务间凭据由
 `packages/xhkit/src/lib/stack-secrets.mts` 按栈生成/读取，并只向每个目标注入它
 自己的方向键。
-显式覆盖时必须同时提供四把键，部分覆盖会被拒绝；旧 `XIHE_CP_API_TOKEN` 不再读取。
+显式覆盖时必须同时提供 `STACK_SECRET_KEYS` 中的四把键，部分覆盖会被拒绝。
 
 没有导入 `llm-provider` profile 时，聊天会返回 `503 LLM_NOT_CONFIGURED`。
 配置导入只接受纯 JSON。
