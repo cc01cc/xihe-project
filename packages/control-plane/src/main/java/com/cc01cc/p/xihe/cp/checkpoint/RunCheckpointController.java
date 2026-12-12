@@ -77,7 +77,7 @@ public class RunCheckpointController {
         body.put("counts", preview.counts());
         body.put("entries", preview.entries());
         body.put("truncated", preview.truncated());
-        // PLAN-0641 M3 (T4.3): cross-root impact block on the preview face.
+        // Cross-root impact block on the preview face.
         body.put("nestedRepoAffected", preview.nestedRepoAffected());
         body.put("opaqueNestedRepos", outcome.details().getOrDefault("opaqueNestedRepos", List.of()));
         body.put("descendantsAffected",
@@ -94,7 +94,7 @@ public class RunCheckpointController {
         if (denied != null) {
             return denied;
         }
-        // PLAN-0641 M3 T4.2: the execute route also carries `force` / `acknowledgeNestedRepos`.
+        // The execute route also carries `force` / `acknowledgeNestedRepos`.
         String sliceRef = requiredSliceRef(request, true, "force", "acknowledgeNestedRepos");
         if (sliceRef == null) {
             return invalidRequest("sliceRef is required");
@@ -107,8 +107,8 @@ public class RunCheckpointController {
         if (rawAcknowledgements instanceof List<?> values && values.size() != acknowledgeTypeChanges.size()) {
             return invalidRequest("acknowledgeTypeChanges must contain only non-empty strings");
         }
-        // PLAN-0641 M3 (T4.2): force overrides the dirty-nested-repo gate; every
-        // head-drifted repo must be listed in acknowledgeNestedRepos (ruling (a)).
+        // Force overrides the dirty-nested-repo gate; every
+        // head-drifted repo must be listed in acknowledgeNestedRepos.
         boolean force = Boolean.TRUE.equals(request == null ? null : request.get("force"));
         List<String> acknowledgeNestedRepos = List.of();
         Object rawNested = request == null ? null : request.get("acknowledgeNestedRepos");
@@ -130,7 +130,7 @@ public class RunCheckpointController {
         body.put("entries", result.entries());
         body.put("durationMs", result.durationMs());
         body.put("suspects", result.suspects());
-        // PLAN-0641 M3 (T4.3): cross-root impact of this revert.
+        // Cross-root impact of this revert.
         body.put("nestedRepoAffected", result.nestedRepoAffected());
         body.put("descendantsAffected",
                 outcome.details().getOrDefault("descendantsAffected", List.of()));

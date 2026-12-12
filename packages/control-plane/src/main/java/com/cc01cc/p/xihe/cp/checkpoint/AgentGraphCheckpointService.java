@@ -267,7 +267,7 @@ public class AgentGraphCheckpointService {
         Map<String, Object> metadata = parseMetadata(checkpoint.metadataJson());
         Long eventSequence = exactLong(metadata.get("eventSequence"));
         if (eventSequence == null || eventSequence < 0) {
-            // task-142 lead ruling: the row EXISTS here -- only its cursor is unreadable. Wording must
+            // The row EXISTS here -- only its cursor is unreadable. Wording must
             // not read like "nothing was stored", or callers will treat an undecidable checkpoint as an
             // absent one and start a fresh branch instead of repairing the producer.
             throw targetNotFound(CheckpointBranch.CHECKPOINT_CURSOR_UNDECIDABLE,
@@ -345,11 +345,10 @@ public class AgentGraphCheckpointService {
                      WHERE lineage_id = ? AND thread_id = ? AND checkpoint_ns = ? AND checkpoint_id = ?
                     """, CHECKPOINT_ROW, scope.lineageId(), scope.threadId(), checkpointNs, checkpointId);
             if (existing.isEmpty()) {
-                // task-142 lead ruling #1 ("only a proven conflict may answer 409"): the upsert says the
-                // saver key was taken, yet the scoped read-back finds no row -- so CP cannot claim the
-                // key is bound to *different data*. Answering 409 here would assert a comparison that
-                // never happened. The status stays 404 as before (this card changes no status); the
-                // distinguishability comes from the code + branch.
+                // Only a proven conflict may answer 409: the upsert says the saver key was taken, yet
+                // the scoped read-back finds no row -- so CP cannot claim the key is bound to
+                // *different data*. Answering 409 here would assert a comparison that never happened.
+                // The status stays 404; the distinguishability comes from the code + branch.
                 throw targetNotFound(CheckpointBranch.CONFLICTED_CHECKPOINT_ROW_MISSING);
             }
             CheckpointRow row = existing.getFirst();
@@ -742,7 +741,7 @@ public class AgentGraphCheckpointService {
     }
 
     /**
-     * task-142: one rejection predicate, one code, one branch. Fifteen sites used to share
+     * One rejection predicate, one code, one branch. Fifteen sites used to share
      * {@code 404 CHECKPOINT_LINEAGE_NOT_FOUND} + one sentence, so an incident could not be located
      * from the error code (window 2: run {@code 7bac51bf}, {@code user_questions} 0 rows, one 404).
      * The status of every branch is unchanged: each 404 stays 404 and each 409 stays 409, because the
@@ -819,7 +818,7 @@ public class AgentGraphCheckpointService {
     }
 
     /**
-     * task-142: which predicate rejected the request. Carried in the RFC 9457 body as {@code branch}
+     * Which predicate rejected the request. Carried in the RFC 9457 body as {@code branch}
      * ({@code CpApiException#getExtra()} is published by {@code ProblemDetailsHandler}); the wire value
      * is this constant name, so a log line pins the branch without reading the source.
      */

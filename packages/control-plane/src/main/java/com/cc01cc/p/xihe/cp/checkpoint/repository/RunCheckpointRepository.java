@@ -21,15 +21,14 @@ public interface RunCheckpointRepository extends JpaRepository<RunCheckpoint, UU
 
     /**
      * Every slice row of one Run in one workspace — one per captured root
-     * (PLAN-0639 M8). Callers that only care about the primary root filter on
+     * Callers that only care about the primary root filter on
      * {@code rootId.equals(workspaceId)}.
      */
     List<RunCheckpoint> findBySourceRunIdAndWorkspaceId(String sourceRunId, String workspaceId);
 
     /**
-     * The single row of one (run, workspace, root): the per-root idempotency
-     * lookup, replacing the pre-M8 (run, workspace) lookup whose uniqueness no
-     * longer holds once a run is captured per declared root.
+     * The single row of one (run, workspace, root): the per-root idempotency lookup. A
+     * (run, workspace) pair is not unique once a run is captured per declared root.
      */
     Optional<RunCheckpoint> findBySourceRunIdAndWorkspaceIdAndRootId(
             String sourceRunId, String workspaceId, String rootId);
@@ -76,7 +75,7 @@ public interface RunCheckpointRepository extends JpaRepository<RunCheckpoint, UU
 
     /**
      * Declared roots currently projected for one workspace. Cleanup reads this before deleting
-     * rows so the Runtime can remove every root's shadow/store artifacts, not just the legacy
+     * rows so the Runtime can remove every root's shadow/store artifacts, not just the
      * primary one.
      */
     @Query("select distinct c.rootId from RunCheckpoint c "

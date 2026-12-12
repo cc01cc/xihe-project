@@ -45,7 +45,7 @@ import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.atomic.AtomicLong;
 
 /**
- * PLAN-0338: Run slice-checkpoint lifecycle on the CP side.
+ * Run slice-checkpoint lifecycle on the CP side.
  *
  * <p>The Runtime owns the slice refs; this service keeps the durable CP
  * projection and wires it to the chat Run lifecycle:</p>
@@ -98,7 +98,7 @@ public class RunCheckpointService implements AuditFailOpenMetricSource {
     static final int MAX_VIEW_FILES = 20;
     /** Suspect entries kept in the revert summary. */
     static final int MAX_SUMMARY_SUSPECTS = 20;
-    /** PLAN-0338: startup compensation batch bound per boot. */
+    /** Startup compensation batch bound per boot. */
     static final int MAX_SWEEP_RUNS = 100;
 
     /** SSE event announcing checkpoint lifecycle changes on the session channel. */
@@ -112,16 +112,16 @@ public class RunCheckpointService implements AuditFailOpenMetricSource {
     private static final List<String> NON_TERMINAL_RUN_STATUSES = List.of(
             "accepted", "queued", "running", "streaming", "awaiting_approval", "dispatching", "cancelling");
 
-    /** PLAN-0338: a terminal Run counts as abnormal unless it succeeded or was cancelled. */
+    /** A terminal Run counts as abnormal unless it succeeded or was cancelled. */
     private static final List<String> NORMAL_RUN_STATUSES = List.of("succeeded", "cancelled");
 
     private final RunCheckpointRepository checkpoints;
     private final RuntimeCheckpointClient runtime;
-    /** PLAN-0641 M3 T4.2: durable audit for forced (dirty-nested-repo) reverts. */
+    /** Durable audit for forced (dirty-nested-repo) reverts. */
     @org.springframework.beans.factory.annotation.Autowired
     private com.cc01cc.p.xihe.cp.audit.AuditLogger auditLogger;
 
-    /** task-548：回滚进 audit_logs（fail-open，效果已在 Runtime 发生、不可撤销）。 */
+    /** 回滚进 audit_logs（fail-open，效果已在 Runtime 发生、不可撤销）。 */
     private com.cc01cc.p.xihe.cp.audit.CheckpointRevertAudit revertAudit;
 
     /** 未注入审计组件时被静默跳过的回滚数（0 才正常；非 0 = 有回滚没进审计面）。 */
@@ -166,7 +166,7 @@ public class RunCheckpointService implements AuditFailOpenMetricSource {
     private final ChatRunRepository chatRuns;
     private final SessionRepository sessions;
     private final WorkspaceRootRepository workspaceRoots;
-    /** PLAN-0641 T7.2 fix: legacy-gate root paths resolve against the workspace hostPath. */
+    /** The pre-root-declaration gate resolves root paths against the workspace hostPath. */
     @org.springframework.beans.factory.annotation.Autowired
     private com.cc01cc.p.xihe.cp.workspace.repository.WorkspaceRepository workspaceRepository;
     private final ObjectMapper objectMapper;
@@ -175,7 +175,7 @@ public class RunCheckpointService implements AuditFailOpenMetricSource {
     private final java.util.Set<String> captureInFlight = ConcurrentHashMap.newKeySet();
     private final ExecutorService captureExecutor;
 
-    /** PLAN-0641 F1 warm (contract §3): best-effort cache warm from every captured root. */
+    /** Best-effort cache warm from every captured root. */
     private final WorkspaceNestedReposService nestedReposService;
 
     public RunCheckpointService(RunCheckpointRepository checkpoints,
@@ -222,28 +222,24 @@ public class RunCheckpointService implements AuditFailOpenMetricSource {
     }
 
     /**
-     * Captures one Run into one slice **per declared root** (PLAN-0639 M8).
+     * Captures one Run into one slice **per declared root**.
      *
-     * <p>Before M8 this method issued exactly one capture, so a workspace with a
-     * second declared root got no slice for it (the "silent no-op" M7 exposed).
-     * Now the Run is captured once per frozen permission root: the Run's frozen
-     * working root first, then every other declared root in stable root-id order.
-     * Each root is independent — a failing root records its
-     * own {@code degraded} row and never blocks the remaining roots — and the
-     * aggregate is one {@code run_checkpoint_capture_summary} log line.</p>
+     * <p>The Run is captured once per frozen permission root: the Run's frozen working root
+     * first, then every other declared root in stable root-id order. Each root is independent —
+     * a failing root records its own {@code degraded} row and never blocks the remaining roots —
+     * and the aggregate is one {@code run_checkpoint_capture_summary} log line.</p>
      *
      * <p>Idempotent per (run, root): an already captured root is skipped. The
      * boolean result means "this call persisted the frozen working root's captured
-     * row". task-578: that is **not** the same fact as "how many
-     * rows this round wrote" — a multi-root Run can persist a secondary root while
-     * its primary root degrades — so the startup sweep no longer derives its
-     * counter from this boolean; it reads {@link CaptureOutcome#rowsCaptured()}.</p>
+     * row". That is **not** the same fact as "how many rows this round wrote" — a multi-root Run
+     * can persist a secondary root while its primary root degrades — so the startup sweep derives
+     * its counter from {@link CaptureOutcome#rowsCaptured()}, not from this boolean.</p>
      */
     public boolean captureCheckpoint(String runId) {
         return captureRun(runId).primaryPersisted();
     }
 
-    /** task-578: one Run's capture round told apart by what it persisted. */
+    /** One Run's capture round told apart by what it persisted. */
     private record CaptureOutcome(boolean primaryPersisted, int rowsCaptured) {
         static final CaptureOutcome NONE = new CaptureOutcome(false, 0);
     }
@@ -319,7 +315,7 @@ public class RunCheckpointService implements AuditFailOpenMetricSource {
                     captureCallId(runId), abnormal);
             return switch (result.outcome()) {
                 case OK -> {
-                    // PLAN-0641 F1 warm (contract §3): best-effort, never fails the capture.
+                    // Best-effort cache warm; never fails the capture.
                     nestedReposService.warmFromCapture(workspaceId, rootId, result.nestedRepos());
                     yield persistCaptured(run, rootId, result, abnormal);
                 }
@@ -361,9 +357,9 @@ public class RunCheckpointService implements AuditFailOpenMetricSource {
     }
 
     /**
-     * The declared roots frozen into this Run. The working root is captured first
-     * for a stable summary, but it is not a privilege class; derived {@code :git}
-     * metadata roots never become checkpoint trees.
+     * The declared roots frozen into this Run. The working root is captured first for a stable
+     * summary, but it is not a privilege class; derived {@code :git} metadata roots never become
+     * checkpoint trees.
      */
     private List<String> captureRoots(ChatRun run) {
         JsonNode snapshot = run.getPermissionSnapshot();
@@ -415,9 +411,9 @@ public class RunCheckpointService implements AuditFailOpenMetricSource {
     }
 
     /**
-     * Startup sweep (PLAN-0338 slice model): capture terminal Runs whose **primary root** has no
+     * Startup sweep: capture terminal Runs whose **primary root** has no
      * captured row — a CP crash before the terminal capture, an upgrade from the interval model, or
-     * (task-591) a multi-root Run where the primary root degraded while a secondary root succeeded.
+     * a multi-root Run where the primary root degraded while a secondary root succeeded.
      * The selection predicate and {@link #capturedRoots} must agree on what "captured" means, at the
      * root level, or a partially captured Run is never repaired.
      * Bounded to {@link #MAX_SWEEP_RUNS} rows per boot; each capture is
@@ -434,7 +430,7 @@ public class RunCheckpointService implements AuditFailOpenMetricSource {
                     e.getClass().getName());
             return 0;
         }
-        // task-578: two facts, two names. "How many Runs did this round capture" and "how many rows did
+        // Two facts, two names. "How many Runs did this round capture" and "how many rows did
         // it write" differ on multi-root Runs (a secondary root can persist while the primary degrades),
         // so the log no longer prints one number called "captured" for both readers.
         int runsCaptured = 0;
@@ -453,7 +449,7 @@ public class RunCheckpointService implements AuditFailOpenMetricSource {
         return runsCaptured;
     }
 
-    // ── PLAN-0328 M3 W2: public checkpoint surface (view / revert / file / git) ──
+    // ── public checkpoint surface (view / revert / file / git) ──
 
     /** Service-level gate verdict; the controller maps each value to one HTTP shape. */
     public enum Gate {
@@ -482,7 +478,7 @@ public class RunCheckpointService implements AuditFailOpenMetricSource {
         NESTED_REPO_DIRTY,
         /** 409 NESTED_REPO_UNCONFIRMED — head-drifted nested repos not fully acknowledged. */
         NESTED_REPO_UNCONFIRMED,
-        /** 409 CROSS_ROOT_LEGACY_SLICE — the slice predates a child root declaration (PLAN-0641 M4). */
+        /** 409 CROSS_ROOT_LEGACY_SLICE — the slice predates a child root declaration. */
         CROSS_ROOT_LEGACY_SLICE
     }
 
@@ -491,16 +487,16 @@ public class RunCheckpointService implements AuditFailOpenMetricSource {
                              int attemptCount) {}
 
     /**
-     * PLAN-0640 T1: one descendant session whose post-target work overlaps the
+     * One descendant session whose post-target work overlaps the
      * paths a revert to the target slice will roll back. Explanatory only — the
-     * warning never blocks the restore (D40-2: data is forward-recoverable).
+     * warning never blocks the restore (data is forward-recoverable).
      */
     public record DescendantImpact(String sessionId, List<String> overlappingPaths) {}
 
     /**
-     * Public workspace slice projection. Expired rows are omitted by {@link #list}.
-     * {@code actorPrincipalId} mirrors {@code chat_runs.agent_principal_id}
-     * (PLAN-0623 V92); it stays null on legacy rows — no backfill, no migration.
+     * The public workspace slice projection. Expired rows are omitted by {@link #list}.
+     * {@code actorPrincipalId} mirrors {@code chat_runs.agent_principal_id}; null means no actor
+     * was recorded.
      */
     public record View(UUID id, String sliceRef, Instant capturedAt, String sourceRunId,
                        String sourceSessionId, String actorPrincipalId, String predecessorRef,
@@ -542,7 +538,7 @@ public class RunCheckpointService implements AuditFailOpenMetricSource {
     }
 
     /**
-     * PLAN-0640 T2: one batch lookup of {@code chat_runs.agent_principal_id} for the
+     * One batch lookup of {@code chat_runs.agent_principal_id} for the
      * whole projection (JOIN via {@code findAllById}), keeping the run table the single
      * source of truth instead of a second durable column.
      */
@@ -586,10 +582,9 @@ public class RunCheckpointService implements AuditFailOpenMetricSource {
     }
 
     /**
-     * PLAN-0641 M4 T5.1/T5.2: legacy-slice boundary for one row — see
-     * {@link LegacySliceBoundary}. The roots are read through the same active-root query the capture
-     * path uses, so a soft-deleted root never re-enters the gate (its slices are refused earlier with
-     * ROOT_DELETED).
+     * Boundary for a slice captured before its child root was declared; the roots are read through
+     * the same active-root query the capture path uses, so a soft-deleted root never re-enters the
+     * gate (its slices are refused earlier with ROOT_DELETED).
      */
     private List<LegacySliceBoundary.LegacyRoot> legacySliceConflicts(RunCheckpoint row) {
         String workspaceId = row.getWorkspaceId();
@@ -679,7 +674,7 @@ public class RunCheckpointService implements AuditFailOpenMetricSource {
     public RevertOutcome revert(String workspaceId, String sliceRef,
                                 List<String> acknowledgeTypeChanges, boolean force,
                                 List<String> acknowledgeNestedRepos) {
-        // task-548: 审计要回答「谁」。调用面（controller/tests）不带 principal，这里从租户上下文取；
+        // 审计要回答「谁」。调用面（controller/tests）不带 principal，这里从租户上下文取；
         // 取不到就记 none —— 不编造主体，也不因此阻断回滚。
         String actorUserId = com.cc01cc.p.xihe.cp.config.TenantContext.getUserId();
         if (hasActiveRun(workspaceId)) {
@@ -691,18 +686,18 @@ public class RunCheckpointService implements AuditFailOpenMetricSource {
             return new RevertOutcome(verdict.gate(), verdict.reason(), null, Map.of());
         }
         RunCheckpoint capturedRow = Objects.requireNonNull(row);
-        // PLAN-0639 D39-3: a soft-deleted root keeps its historical slices readable (preview
-        // still works) but must never be written back. The root's host path is no longer in the
+        // A soft-deleted root keeps its existing slices readable (preview
+        // still works) but must never be written back. The root's host path is absent from the
         // declared set, so a restore could only fail later as a SymlinkEscape at the fs layer;
         // the service layer answers the explicit 409 ROOT_DELETED instead.
         if (rootWasDeleted(capturedRow)) {
             return new RevertOutcome(Gate.ROOT_DELETED, "ROOT_DELETED", null,
                     Map.of("rootId", capturedRow.getRootId()));
         }
-        // PLAN-0641 M4 T5.2 (B4=(a)): a slice captured before a child root was declared still carries
-        // that child path flat inside this root's shadow slice; writing it back would land in another
-        // declared root's host directory (per-root invariant). Refuse the execute; the read faces
-        // (list/diff/preview) stay available and the rescue path is documented in the PLAN evidence.
+        // A slice captured before a child root was declared still carries that child path flat
+        // inside this root's shadow slice; writing it back would land in another declared root's
+        // host directory (per-root invariant). Refuse the execute; the read faces (list/diff/preview)
+        // stay available.
         List<LegacySliceBoundary.LegacyRoot> legacyRoots = legacySliceConflicts(capturedRow);
         if (!legacyRoots.isEmpty()) {
             Map<String, Object> details = new LinkedHashMap<>();
@@ -729,7 +724,7 @@ public class RunCheckpointService implements AuditFailOpenMetricSource {
         return switch (result.outcome()) {
             case OK -> {
                 recordRevert(capturedRow, result, actorUserId);
-                // PLAN-0641 M3 T4.2: a forced revert over dirty nested repos is audited
+                // A forced revert over dirty nested repos is audited
                 // with the repository roots (never file content / arguments).
                 if (force) {
                     List<String> dirtyRepos = result.nestedRepoAffected().stream()
@@ -748,7 +743,7 @@ public class RunCheckpointService implements AuditFailOpenMetricSource {
             }
             case TYPE_CHANGES_UNACKNOWLEDGED -> new RevertOutcome(Gate.TYPE_CHANGES_UNACKNOWLEDGED,
                     "TYPE_CHANGES_UNACKNOWLEDGED", null, Map.of());
-            // PLAN-0641 M3 T4.2: the Runtime names the repo roots in the problem's `nestedRepos`;
+            // The Runtime names the repo roots in the problem's `nestedRepos`;
             // the client keeps the parsed problem, so pass the list through for the UI.
             case NESTED_REPO_DIRTY -> new RevertOutcome(Gate.NESTED_REPO_DIRTY,
                     "NESTED_REPO_DIRTY", null, problemDetails(result.problem(), "nestedRepos"));
@@ -932,7 +927,7 @@ public class RunCheckpointService implements AuditFailOpenMetricSource {
                             + "workspaceId={} checkpointId={} sliceRef={} revertState={} reason={}",
                     row.getSourceRunId(), row.getWorkspaceId(), row.getId(), result.sliceRef(),
                     revertState, bookkeepingFailed ? "bookkeeping_failed" : "state_changed");
-            // task-548: 记的是「谁尝试做了什么」——被跳过/记账失败的尝试同样要留行，结果标准确值。
+            // 记的是「谁尝试做了什么」——被跳过/记账失败的尝试同样要留行，结果标准确值。
             writeRevertAudit(actorUserId, row,
                     bookkeepingFailed
                             ? com.cc01cc.p.xihe.cp.audit.CheckpointRevertAudit.RESULT_FAILED
@@ -945,7 +940,7 @@ public class RunCheckpointService implements AuditFailOpenMetricSource {
         row.setRevertSummary(summary);
         row.setRevertedAt(now);
         row.setRevertAttemptCount(row.getRevertAttemptCount() + 1);
-        // task-548: 记账成功后才记审计 —— 记账被跳过（状态被并发改过）的回滚不造假记录。
+        // 记账成功后才记审计 —— 记账被跳过（状态被并发改过）的回滚不造假记录。
         writeRevertAudit(actorUserId, row, revertState, result.sliceRef(), counts.restored(),
                 counts.deleted(), counts.failed(), row.getRevertAttemptCount());
         logger.info("[LIFECYCLE] service=cp event=run_checkpoint_reverted runId={} workspaceId={} "
@@ -961,8 +956,8 @@ public class RunCheckpointService implements AuditFailOpenMetricSource {
         payload.put("marker", "revert");
         payload.put("checkpointId", row.getId().toString());
         payload.put("sourceRunId", row.getSourceRunId());
-        // PLAN-0338: the Runtime no longer writes a rollback audit ref; the
-        // restored slice ref is recorded instead (until the PLAN-0339 rebuild).
+        // The Runtime does not write a rollback audit ref; the restored slice ref is recorded
+        // instead.
         payload.put("sliceRef", result.sliceRef());
         Map<String, Object> countView = new LinkedHashMap<>();
         countView.put("restored", counts.restored());
@@ -1069,9 +1064,9 @@ public class RunCheckpointService implements AuditFailOpenMetricSource {
     }
 
     /**
-     * PLAN-0639 D39-3: whether the slice's root is **known and soft-deleted**.
+     * Whether the slice's root is **known and soft-deleted**.
      *
-     * <p>A missing historical root row is not a fallback opportunity: execute-revert
+     * <p>A missing root row is not a fallback opportunity: execute-revert
      * fails closed with the same ROOT_DELETED gate used for a soft-deleted root.</p>
      */
     private boolean rootWasDeleted(RunCheckpoint row) {
@@ -1104,7 +1099,7 @@ public class RunCheckpointService implements AuditFailOpenMetricSource {
     }
 
     /**
-     * PLAN-0640 T1: BFS the durable V37 spawn edge
+     * BFS the durable spawn edge
      * ({@code sessions.spawned_from_session_id}, kind={@code spawn}) starting from the
      * reverted slice's session, then intersect each descendant session's post-target
      * slice paths with the paths the revert will roll back (the union of all captured

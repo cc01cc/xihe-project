@@ -17,20 +17,18 @@ import java.util.UUID;
 /**
  * CP projection of one Runtime-owned workspace checkpoint slice.
  *
- * <p>PLAN-0639 M8: the uniqueness key carries {@code root_id}, so one Run captured
- * across N declared roots holds N rows. The database already enforces exactly that —
- * `V103__workspace_roots.sql:60-68` replaced {@code uq_run_checkpoints_workspace_source_run}
- * with {@code uq_run_checkpoints_workspace_root_source_run}. This annotation is the
- * JPA declaration of the same key and must not drift: H2 test profiles build their
- * schema from these annotations ({@code ddl-auto=create-drop}), so a stale key here
+ * <p>The uniqueness key carries {@code root_id}, so one Run captured across N declared roots
+ * holds N rows. The database enforces {@code uq_run_checkpoints_workspace_root_source_run};
+ * this annotation is the JPA declaration of the same key and must not drift: H2 test profiles
+ * build their schema from these annotations ({@code ddl-auto=create-drop}), so a stale key here
  * would silently restore the single-row-per-run model in those tests.</p>
  *
- * <p>Rollback note (PLAN-0639 M8): reverting to the old single-row key requires
+ * <p>Schema rollback: reverting to the single-row key requires
  * {@code ALTER TABLE run_checkpoints DROP CONSTRAINT uq_run_checkpoints_workspace_root_source_run,
  * ADD CONSTRAINT uq_run_checkpoints_workspace_source_run UNIQUE (workspace_id, source_run_id)},
  * whose precondition is <b>one row per (workspace_id, source_run_id)</b>:
  * {@code SELECT count(*) FROM (SELECT 1 FROM run_checkpoints GROUP BY workspace_id, source_run_id
- * HAVING count(*) > 1) d} must be 0. The M8 code path stops producing multi-root rows once
+ * HAVING count(*) > 1) d} must be 0. The multi-root code path stops producing multi-root rows once
  * reverted, but rows already written by it violate that precondition and must be collapsed
  * first.</p>
  */
@@ -52,7 +50,7 @@ public class RunCheckpoint {
     /** Retention removed the slice; the row remains for audit. */
     public static final String STATE_EXPIRED = "expired";
 
-    /** PLAN-0328 M3 (V23): no revert attempted yet. */
+    /** No revert attempted yet. */
     public static final String REVERT_NONE = "none";
     /** Every listed item restored/deleted; no conflict and no failure. */
     public static final String REVERT_ROLLED_BACK = "rolled_back";
@@ -74,7 +72,7 @@ public class RunCheckpoint {
     private String workspaceId;
 
     /**
-     * PLAN-0502 seam A: the root this slice belongs to. Single-root model keeps
+     * The root this slice belongs to. Single-root model keeps
      * it equal to {@code workspaceId}; multi-root carries the per-root key.
      */
     @Column(name = "root_id", nullable = false, length = 64)
@@ -104,7 +102,7 @@ public class RunCheckpoint {
     @Column(name = "opaque_nested_repos", nullable = false, columnDefinition = "TEXT")
     private String opaqueNestedRepos = "[]";
 
-    /** PLAN-0338: capture-failure reason (degraded rows only). */
+    /** Capture-failure reason (degraded rows only). */
     @Column(name = "unrollable_reason", length = 64)
     private String unrollableReason;
 

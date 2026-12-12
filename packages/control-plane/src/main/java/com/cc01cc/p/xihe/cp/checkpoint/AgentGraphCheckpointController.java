@@ -25,11 +25,11 @@ public class AgentGraphCheckpointController {
     private final AgentGraphCheckpointService service;
 
     /**
-     * task-142: the Problem Details body this face answers with must carry the rejection branch
+     * The Problem Details body this face answers with must carry the rejection branch
      * ({@code CpApiException#getExtra()}). The three-argument {@code problemResponse} overload drops
      * {@code extra}, so every handler here routes through the overload that publishes it; without it
-     * the split codes would be distinguishable in the log but not on the wire, which was the whole
-     * point of the card.
+     * the split codes would be distinguishable in the log but not on the wire, so the distinction
+     * would not reach the caller.
      */
     private static ResponseEntity<Map<String, Object>> problem(CpApiException e) {
         return ProblemDetailsHandler.problemResponse(
